@@ -3,10 +3,10 @@
 
     python3 mobile/scripts/make_fixtures.py
 
-The phone app's places, dates, timeline and export readers are a port of toolkit/lifekeeper. These fixtures are what
-the original says for thousands of locations, made-up years of travel, every format its own tests check, and the demo
-person's exports, so a test fails the moment the two disagree. Run it again after changing places.py or lifekeeper.py,
-and commit the result.
+The phone app's places, dates, timeline, export readers and Ask are a port of toolkit/lifekeeper. These fixtures are
+what the original says for thousands of locations, made-up years of travel, every format its own tests check, the demo
+person's exports and the questions asked about her, so a test fails the moment the two disagree. Run it again after
+changing places.py, lifekeeper.py or ask.py, and commit the result.
 """
 import base64
 import csv
@@ -21,6 +21,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "toolkit" / "lifekeeper"))
+import ask  # noqa: E402
 import lifekeeper  # noqa: E402
 import places  # noqa: E402
 
@@ -189,6 +190,53 @@ def demo_life():
             "months": {month: {"photos": life.photos[month], "places": list(life.places[month].items())} for month in sorted(life.photos)}}
 
 
+QUESTIONS = [
+    "When did I meet Leo?", "When did I move in with Leo?", "When did I adopt Pixel?", "When did Grandpa turn 90?",
+    "When did I start at the bookshop?", "When was my first design job?", "What happened in 2021?", "What did I do in March 2021?",
+    "What did I do last May?", "What did I listen to in August 2021?", "How did I feel in May 2024?",
+    "How did I feel when I started the design course?", "Who did I talk to most in 2024?", "When did I first talk to Anna Berg?",
+    "When was my trip to Japan?", "When did I go to Lisbon?", "Photos from Kraków", "What books did I read?",
+    "What did I watch in 2023?", "How many hours did I work in 2024?", "What did I search for in March 2022?",
+    "Когда я познакомилась с Лео?", "Когда у мамы день рождения?", "Что было в мае 2023?", "Did I ever go to Mars?",
+]
+
+
+def demo_ask():
+    """Ask on the demo person's life: every record ask.py makes from her exports, the ones it finds for each question (by
+    their place in that list), the words and dates it reads in a question, what a model is sent, and how a model's answer
+    is checked. The phone makes its records from the same downloads and photos, so the two lists must be the same."""
+    found = ask.records(lifekeeper.build(ROOT / "demo" / "exports", []))
+    place = {id(record): n for n, record in enumerate(found)}
+    numbered = lambda records: [place[id(record)] for record in records]  # noqa: E731
+    questions = []
+    for question in QUESTIONS:
+        years, months = ask.dates_in(question)
+        questions.append({"question": question, "words": ask.words(question), "years": sorted(years), "months": sorted(months),
+                          "found": numbered(ask.search(found, question)), "closest": numbered(ask.search(found, question, 10))})
+    sent = {}
+    ask.answer(found, "When did I meet Leo?", lambda system, prompt: sent.update(system=system, prompt=prompt) or ask.NO_ANSWER)
+    leo = ask.search(found, "When did I meet Leo?")
+    note = 1 + next(n for n, record in enumerate(leo) if record["text"].startswith("Met Leo"))
+    person = 1 + next(n for n, record in enumerate(leo) if record["kind"] == "person")
+    answers = [f"You met Leo on Mar 14, 2021, at Anna's birthday party [{note}].",
+               f"You met Leo on Mar 14, 2021 [{note}]. It was love at first sight.",
+               f"You met Leo in 2019 [{note}].",
+               "You met Leo at a party [99].",
+               f"You met Leo on Mar. 14, 2021. [{note}]",
+               f"You met Leo on Mar 14, 2021 [{note}]. Since then you have written 1,122 messages to each other [{person}][{note}].",
+               f"You met Leo at Anna's party [{note}][99]! He wrote to you the same day [{person}]. Dr. Lee was there, too [{note}].",
+               f"Вы познакомились с Лео 14 марта 2021 года [{note}].",
+               f"You met Leo on Mar 14, 2021 [{note}] and moved in with him in 2023 [{note}]."]
+    in_leo = {id(record): n for n, record in enumerate(leo)}
+    checks = []
+    for written in answers:
+        text, sources = ask.checked(written, leo)
+        checks.append({"answer": written, "sentences": ask.sentences(written), "text": text, "sources": [in_leo[id(s)] for s in sources]})
+    return {"records": [[record["day"], record["kind"], record["text"]] for record in found], "lines": [ask.line(record) for record in found],
+            "questions": questions, "system": sent["system"], "prompt": sent["prompt"], "no_answer": ask.NO_ANSWER,
+            "leo": numbered(leo), "checks": checks}
+
+
 def zip64():
     """A small zip written the way zips over 4 GB, or with over 65,535 files, are written (ZIP64)."""
     limits = zipfile.ZIP64_LIMIT, zipfile.ZIP_FILECOUNT_LIMIT
@@ -206,8 +254,9 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     zip64()
     for name, make in (("towns", towns), ("journeys", journeys), ("dates", dates), ("demo-photos", demo_photos),
-                       ("formats", formats), ("demo-life", demo_life), ("demo-snapshot", demo_snapshot)):
-        (OUT / f"{name}.json").write_text(json.dumps(make(), ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+                       ("formats", formats), ("demo-life", demo_life), ("demo-snapshot", demo_snapshot), ("demo-ask", demo_ask)):
+        # bytes, so the file ends in "\n" on Windows too
+        (OUT / f"{name}.json").write_bytes((json.dumps(make(), ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8"))
         print(f"wrote {name}.json")
 
 

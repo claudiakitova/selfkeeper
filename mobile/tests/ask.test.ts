@@ -1,0 +1,170 @@
+// Ask on the phone against ask.py on the computer (fixture demo-ask.json): the same records from Mira's made-up life, the
+// same records found for each question, the same instructions for a model, and the same check of what a model writes.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { gunzipSync } from 'node:zlib';
+
+import {
+  answer,
+  checked,
+  datesIn,
+  examples,
+  fitting,
+  line,
+  NO_ANSWER,
+  prompt,
+  rank,
+  records,
+  search,
+  sentences,
+  SYSTEM,
+  words,
+  type Entry,
+} from '../src/core/ask.ts';
+import { buildLife } from '../src/core/life.ts';
+import { Towns } from '../src/core/places.ts';
+import { FileLife, readFiles } from '../src/core/readers.ts';
+import { exportEntries, folderFiles } from './walk.ts';
+
+const read = (path: string) => readFileSync(new URL(path, import.meta.url));
+const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
+const want = JSON.parse(read('fixtures/demo-ask.json').toString());
+const photos = JSON.parse(read('fixtures/demo-photos.json').toString()).photos;
+
+/** Mira's downloads read by the phone's readers, and her photos as the phone's library gives them. */
+async function mira() {
+  const files = new FileLife();
+  await readFiles(await exportEntries(folderFiles(new URL('../../demo/exports', import.meta.url)), files.skipped), [], towns, files);
+  return { files, life: buildLife(photos, [], [], towns, files) };
+}
+
+const found = (async () => {
+  const { files, life } = await mira();
+  return records(files, life);
+})();
+
+test('the same records as the computer, from the same downloads and photos', async () => {
+  const mine = await found;
+  assert.deepEqual(
+    mine.map((entry) => [entry.day, entry.kind, entry.text]),
+    want.records,
+  );
+  assert.deepEqual(mine.map(line), want.lines);
+  assert.ok(want.lines.includes("Mar 14, 2021 · my note · Met Leo: At Anna's birthday party."));
+});
+
+test('every question finds the same records, from its words and dates', async () => {
+  const mine = await found;
+  const numbered = (entries: Entry[]) => entries.map((entry) => mine.indexOf(entry));
+  for (const q of want.questions) {
+    assert.deepEqual(words(q.question), q.words, q.question);
+    const { years, months } = datesIn(q.question);
+    assert.deepEqual([...years].sort(), q.years, q.question);
+    assert.deepEqual([...months].sort((a, b) => a - b), q.months, q.question);
+    assert.deepEqual(numbered(search(mine, q.question)), q.found, q.question);
+    assert.deepEqual(numbered(search(mine, q.question, 10)), q.closest, q.question);
+  }
+});
+
+test('questions that need a date find the right record first', async () => {
+  const mine = await found;
+  const best = (question: string) => line(rank(mine, question, 1)[0]);
+  assert.equal(best('When did I meet Leo?'), "Mar 14, 2021 · my note · Met Leo: At Anna's birthday party.");
+  assert.equal(best('When did I adopt Pixel?'), 'Mar 9, 2024 · my note · Adopted Pixel the cat');
+  assert.equal(best('When did Grandpa turn 90?'), 'Jun 18, 2023 · my note · Grandpa turned 90: The whole family came.');
+  assert.equal(search(mine, 'Did I ever go to Mars?').length, 0);
+});
+
+test('a model gets the same instructions and the same numbered records', async () => {
+  const mine = await found;
+  assert.equal(SYSTEM, want.system);
+  assert.equal(NO_ANSWER, want.no_answer);
+  assert.equal(prompt(search(mine, 'When did I meet Leo?'), 'When did I meet Leo?'), want.prompt);
+});
+
+test("a model's answer is checked sentence by sentence, as on the computer", async () => {
+  const mine = await found;
+  const leo = search(mine, 'When did I meet Leo?');
+  assert.deepEqual(
+    leo.map((entry) => mine.indexOf(entry)),
+    want.leo,
+  );
+  for (const c of want.checks) {
+    assert.deepEqual(sentences(c.answer), c.sentences, c.answer);
+    const { text, sources } = checked(c.answer, leo);
+    assert.equal(text, c.text, c.answer);
+    assert.deepEqual(
+      sources.map((entry) => leo.indexOf(entry)),
+      c.sources,
+      c.answer,
+    );
+  }
+});
+
+test('without a model, the matching records; with one, an answer that cites them', async () => {
+  const mine = await found;
+  const question = 'When did I meet Leo?';
+  const shown = await answer(mine, question);
+  assert.equal(shown.kind, 'found');
+  assert.ok(shown.kind === 'found' && shown.records.length === 30 && line(shown.top[0]).includes('Met Leo'));
+  assert.ok(shown.kind === 'found' && shown.top.length === 5 && shown.top.every((entry) => shown.records.includes(entry)));
+
+  const leo = search(mine, question);
+  const note = leo.findIndex((entry) => entry.text.startsWith('Met Leo')) + 1;
+  const sent: string[] = [];
+  const written = await answer(mine, question, async (system, text) => {
+    sent.push(system, text);
+    return `You met Leo on Mar 14, 2021 [${note}]. You have been inseparable ever since.`;
+  });
+  assert.deepEqual(written.kind === 'written' && [written.text, written.sources.map(line)], [
+    'You met Leo on Mar 14, 2021 [1].',
+    ["Mar 14, 2021 · my note · Met Leo: At Anna's birthday party."],
+  ]);
+  assert.equal(sent[0], SYSTEM);
+  assert.ok(sent[1].endsWith('\n\nQuestion: When did I meet Leo?'));
+  assert.ok(sent[1].includes(`[${note}] Mar 14, 2021 · my note · Met Leo`));
+
+  const unsure = await answer(mine, question, async () => "The records don't say");
+  assert.equal(unsure.kind, 'unsure');
+  assert.ok(unsure.kind === 'unsure' && unsure.records.length === 10);
+  const unchecked = await answer(mine, question, async () => 'You met Leo in Paris in 2015.');
+  assert.equal(unchecked.kind, 'unchecked');
+  assert.equal((await answer(mine, 'Did I ever go to Mars?', async () => 'Yes.')).kind, 'nothing');
+});
+
+test('a small model gets as many of the best records as fit', async () => {
+  const mine = await found;
+  const question = 'What happened in 2021?';
+  const all = search(mine, question);
+  const some = fitting(mine, question, 2500);
+  assert.ok(some.length < all.length && some.length >= 5);
+  assert.ok(SYSTEM.length + prompt(some, question).length <= 2500);
+  const best = rank(mine, question, some.length);
+  assert.deepEqual(new Set(some), new Set(best), 'the best ones, not the oldest ones');
+  assert.deepEqual(fitting(mine, question), all);
+});
+
+test("notes written in the app are the person's own account, like my_events.csv", async () => {
+  const { files, life } = await mira();
+  const mine = records(files, life, [{ id: 'n', date: '2025-05-02', title: 'Started piano lessons', note: 'With Leo.' }]);
+  assert.equal(line(rank(mine, 'When did I start piano?', 1)[0]), 'May 2, 2025 · my note · Started piano lessons: With Leo.');
+});
+
+test('the questions to try come from the life, and each finds what it asks about', async () => {
+  const { files, life } = await mira();
+  const mine = records(files, life);
+  const best = (question: string) => line(rank(mine, question, 1)[0]);
+  assert.deepEqual(examples(life), ['When did I first talk to Anna?', 'When did I go to Tokyo?', 'What happened in 2019?']);
+  assert.equal(best('When did I first talk to Anna?'), 'Jan 7, 2019 · person · Anna Berg: first message Jan 7, 2019, last message Aug 28, 2025, 1,240 messages');
+  assert.match(best('When did I go to Tokyo?'), /^Apr 5, 2025 · /);
+  assert.match(best('What happened in 2019?'), /^Mar 1, 2019 · my note · Started at the bookshop/);
+  assert.deepEqual(examples(life, 'When did I meet Leo?')[0], 'When did I meet Leo?');
+});
+
+test('hours are written the way the computer writes them', async () => {
+  const files = new FileLife();
+  files.hours.set('2021-08', new Map([['Work', 8.5], ['Reading', 9.5], ['Walks', 0.4]]));
+  const mine = records(files, { trips: [], months: new Map() });
+  assert.deepEqual(mine.map(line), ['Aug 2021 · time · Time spent: Reading (10 h), Work (8 h)']);
+});
