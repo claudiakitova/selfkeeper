@@ -73,6 +73,12 @@ export function thousands(n: number): string {
   return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
+/** Python's f"{x:,.0f}": an exact half rounds to even, so 8.5 hours is "8" and 9.5 is "10". */
+export function whole(x: number): string {
+  const doubled = x * 2;
+  return thousands(Number.isInteger(doubled) && Math.abs(doubled) % 2 === 1 ? 2 * Math.round(x / 2) : Math.round(x));
+}
+
 /** "1 photo", "12 photos", "1,204 photos". */
 export function count(n: number, word: string, many = `${word}s`): string {
   return `${thousands(n)} ${n === 1 ? word : many}`;

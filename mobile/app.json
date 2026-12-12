@@ -66,6 +66,7 @@
       ],
       "./plugins/with-android-signing.js",
       "./plugins/with-home-network.js",
+      "./plugins/with-on-device-model.js",
       "expo-font"
     ],
     "experiments": {

@@ -1,6 +1,6 @@
 # The iPhone app
 
-Selfkeeper for iPhone puts your life together in one place: your photos, chats, posts and music, month by month, with where you lived, your trips, the people you talked to, and notes in your own words. It looks back (On this day), around (who you're in touch with now) and ahead (anniversaries and your plans). Nothing leaves the phone. The code is in [`mobile/`](../mobile/).
+Selfkeeper for iPhone puts your life together in one place: your photos, chats, posts and music, month by month, with where you lived, your trips, the people you talked to, and notes in your own words. It looks back (On this day), around (who you're in touch with now) and ahead (anniversaries and your plans), and answers questions about your life. Nothing leaves the phone. The code is in [`mobile/`](../mobile/).
 
 <p align="center"><img src="images/iphone-app.png" alt="The iPhone app with a made-up life: My life with the years, a year, a month, People, Places and Now" width="800"></p>
 
@@ -8,13 +8,14 @@ This page is the way from here to the App Store, step by step. Steps 1 and 2 are
 
 ## What it does
 
-- Before anything is read, four short pages introduce your digital self: everything about you in one place, on the phone. They say how Selfkeeper makes it, what happens under the hood (no server and no AI; a town list inside the app; only the text parts of downloads; the same rules as the computer app), how long it takes (it starts today from your photos and fills in over a few weeks as each company sends your copy) and what it gives you, then lead to Where to start. My data opens them again under How Selfkeeper works.
+- Before anything is read, four short pages introduce your digital self: everything about you in one place, on the phone. They say how Selfkeeper makes it, what happens under the hood (no server, and AI answers made on the phone too; a town list inside the app; only the text parts of downloads; the same rules as the computer app), how long it takes (it starts today from your photos and fills in over a few weeks as each company sends your copy) and what it gives you, then lead to Where to start. My data opens them again under How Selfkeeper works.
 - Five tabs at the bottom: My life (the years, then months, then photos), Now, People, Places (where I lived and trips) and My data (what it has read and keeps, adding more, starting over).
 - It reads the day and place of every photo in the library, except screenshots. Photos aren't copied or sent anywhere.
 - "Add chats, posts and music" (under My data) has plain steps for each service, a button that opens the service's page in your browser (WhatsApp and Google Maps open their apps), and "Add files" to bring the download in from Files or iCloud Drive. It reads the same exports as the computer version: WhatsApp (zipped or not), Telegram (`result.json`), Messenger and Instagram chats, Google location history and Timeline, Facebook, Instagram and X posts, stories and comments, calendars, Google Keep, LinkedIn, Spotify, YouTube, Netflix, Goodreads, Google searches, ChatGPT, time trackers, mood diaries, Flo, Android texts, and `my_events.csv`, `my_homes.csv` and `my_trips.csv`. Zips can be any size: only the text files inside are taken out, never the photos or videos. Gmail's `.mbox` is read on a computer for now.
 - Each year and month shows things in the page's order: your notes first, then trips, work, where you were, who you talked to, what you listened to, watched and read, and your posts, diary, calendar and searches, folded until opened.
 - "Your life so far" lists the years, photos, people, messages, trips, countries and homes, your first photo, your longest trip, who you wrote to most.
 - "On this day" shows what happened on today's date in other years: notes, trips, photos, first messages, posts.
+- "Ask about my life", at the top of My life, finds the lines of your life that answer a question, the same way as the computer app (the tests check that both find the same ones), and shows the closest first, with its date and kind. Every line opens its month. On an iPhone with Apple Intelligence (iOS 26 or later), Apple's model writes a short answer on the phone from those lines only: a sentence stays only if it points to the lines it comes from and its dates and numbers are in them. In Expo Go (the model needs a build of the app) and on iPhones without Apple Intelligence, Ask shows the lines that match.
 - "Now" shows who you're in touch with lately and who you've drifted from, anniversaries coming up, and your plans, written as notes with a date ahead.
 - "People" lists who you wrote to most, the first and the last time, and your busiest year together.
 - Under Places, what you say about where you lived wins over the guess, as `my_homes.csv` does on a computer.
@@ -99,7 +100,7 @@ App Store Connect asks for screenshots at the largest iPhone size it lists. The 
 
 ## What comes next
 
-1. Asking Claude about your past ("when did I first talk to Anna?"), your present ("what's changed lately?") and your future ("help me plan August, like the trips I loved"). Selfkeeper searches your records on the phone and sends only the question and the few lines that match; every sentence of an answer has to point to a record, as on a computer. People use their own Claude key, so the app stays free; the model built into newer iPhones is the free choice that never leaves the phone.
+1. Answers from Claude with your own key, for phones without their own AI: Selfkeeper would send only the question and the few lines that match, after showing them. Ask already finds those lines on the phone, and the phone's own AI writes answers where there is one.
 2. Telegram without a computer. You sign in to Telegram inside Selfkeeper once, and it fetches your history straight from Telegram through its official export (the Takeout API that Telegram Desktop uses), then signs out. Needs a development build.
 3. Sending a WhatsApp chat or a Safari download straight to Selfkeeper from the share sheet. Needs a development build.
 4. Finding the people in your photos on the phone. iPhone's own names for people in Photos aren't available to other apps, so naming happens in Selfkeeper.

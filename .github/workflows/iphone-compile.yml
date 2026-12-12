@@ -1,0 +1,44 @@
+name: iphone-compile
+
+# Compiles the iPhone app (mobile/) on a Mac when its own native code or what it's built from changes, so a mistake
+# shows up here and not at the first App Store build. It builds for the simulator, without signing: nothing is signed,
+# uploaded or published. Then it checks that Apple's Foundation Models (Apple Intelligence, iOS 26 and later) is linked
+# weakly, so the app still opens on iPhones with older iOS.
+on:
+  pull_request:
+    paths: ["mobile/modules/**", "mobile/plugins/**", "mobile/app.json", "mobile/package.json", "mobile/package-lock.json", ".github/workflows/iphone-compile.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-26
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - name: the iPhone project, made from app.json
+        run: npx expo prebuild --platform ios
+      - name: compile for the simulator
+        working-directory: mobile/ios
+        run: |
+          xcodebuild -version
+          set -o pipefail
+          xcodebuild -workspace Selfkeeper.xcworkspace -scheme Selfkeeper -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build \
+            | grep -E "error:|warning: .*OnDeviceModel|BUILD (SUCCEEDED|FAILED)|\*\* " || true
+          test -d build/Build/Products/Debug-iphonesimulator/Selfkeeper.app
+      - name: Foundation Models is linked weakly
+        working-directory: mobile/ios
+        run: |
+          app=build/Build/Products/Debug-iphonesimulator/Selfkeeper.app
+          lines=$(for f in "$app/Selfkeeper" "$app/Selfkeeper.debug.dylib"; do [ -f "$f" ] && otool -L "$f"; done | grep FoundationModels || true)
+          echo "$lines"
+          if [ -z "$lines" ]; then echo "Foundation Models isn't linked: Ask can't use Apple Intelligence"; exit 1; fi
+          if echo "$lines" | grep -v "weak"; then echo "Foundation Models must be linked weakly, or the app won't open before iOS 26"; exit 1; fi

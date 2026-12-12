@@ -6,7 +6,7 @@ import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Alert, Pressable, useWindowDimensions, View } from 'react-native';
 
-import { count, span, when } from '../core/dates.ts';
+import { count, span, when, whole } from '../core/dates.ts';
 import { moodLine, tripPlaces, type Life, type MonthView, type Note, type YearView } from '../core/life.ts';
 import type { Trip } from '../core/places.ts';
 import { Icon, T, Thumb, type IconName } from './kit';
@@ -217,13 +217,6 @@ export function TripLine({ trip }: { trip: Trip }) {
       <T kind="small" soft>{`  ${tripLine(trip)}`}</T>
     </Fact>
   );
-}
-
-/** Python's f"{x:,.0f}": an exact half rounds to even. */
-function whole(x: number): string {
-  const doubled = x * 2;
-  const rounded = Number.isInteger(doubled) && Math.abs(doubled) % 2 === 1 ? 2 * Math.round(x / 2) : Math.round(x);
-  return rounded.toLocaleString('en-US');
 }
 
 function counts(items: [string, number][], limit: number, unit: string) {

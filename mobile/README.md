@@ -1,8 +1,8 @@
 # Selfkeeper for iPhone and Android
 
-The phone version of Selfkeeper: your photos, chats, posts and music in one place, month by month, with trips, homes, people, On this day, and notes and plans of your own. It reads the same exports as the computer version, and nothing leaves the phone. For what it does and how to get it onto an iPhone, see [docs/iphone-app.md](../docs/iphone-app.md); for Android, [docs/android-app.md](../docs/android-app.md).
+The phone version of Selfkeeper: your photos, chats, posts and music in one place, month by month, with trips, homes, people, On this day, notes and plans of your own, and answers to questions about your life. It reads the same exports as the computer version, and nothing leaves the phone. For what it does and how to get it onto an iPhone, see [docs/iphone-app.md](../docs/iphone-app.md); for Android, [docs/android-app.md](../docs/android-app.md).
 
-It's an [Expo](https://expo.dev) app (React Native, TypeScript), SDK 58. Everything it uses is in Expo Go, so it runs on an iPhone or an Android phone without a build.
+It's an [Expo](https://expo.dev) app (React Native, TypeScript), SDK 58. Everything but the phone's own AI is in Expo Go, so it runs on an iPhone or an Android phone without a build. Answers written by Apple Intelligence or Gemini Nano need a build of the app (`modules/on-device-model`); in Expo Go, Ask shows the lines that match.
 
 ## Run it
 
@@ -26,10 +26,12 @@ The tests need nothing but Node 22.
 
 | Folder | What's in it |
 |---|---|
-| `src/core/` | Plain TypeScript with no phone code, tested with Node: the export readers (`readers.ts`), zips of any size (`zip.ts`), Python-like text and CSV (`text.ts`), places, homes and trips (`places.ts`), the timeline (`life.ts`), On this day, life so far, lately and coming up (`moments.ts`), the made-up life and the list of services. |
+| `src/core/` | Plain TypeScript with no phone code, tested with Node: the export readers (`readers.ts`), zips of any size (`zip.ts`), Python-like text and CSV (`text.ts`), places, homes and trips (`places.ts`), the timeline (`life.ts`), On this day, life so far, lately and coming up (`moments.ts`), Ask's records, search and answer check (`ask.ts`), the made-up life and the list of services. |
 | `src/data/` | The phone: reading the photo library, taking in downloads from Files (`imports.ts`), keeping JSON files in the app's folder, loading the town list, and Mira's made-up life (`sample-life.json`, made by `npm run sample`). |
 | `src/ui/` | Shared pieces: the colors, text, cards, buttons, and the state every screen shares (`LifeContext`). |
 | `src/app/` | The screens, one file each ([Expo Router](https://docs.expo.dev/router/introduction/)): the five tabs in `(tabs)/`, and the year, month, photo, note, Where I lived, Add chats and How Selfkeeper works screens that open over them. The first screen, before anything is read, is in `src/ui/start.tsx` and `src/ui/intro.tsx`. |
+| `modules/` | `on-device-model`, a small local Expo module for Ask's answers: Apple's Foundation Models with Apple Intelligence on iPhone (Swift), and Gemini Nano through Google's ML Kit on Android (Kotlin). Both run on the phone. |
+| `plugins/` | Config plugins for the native builds: the Android signing key, Send to my phone on the home network, and the model on the phone (Android 8.0 or later, and ML Kit's usage reports cut off). |
 | `tests/` | Node tests, and `fixtures/`: what the Python toolkit answers, made by `scripts/make_fixtures.py`. `walk.ts` walks a folder of exports the way the toolkit does. |
 | `store/` | App Store texts, the privacy policy, notes for App Review. |
 
@@ -39,6 +41,7 @@ The readers, places and timeline rules are ports of [`toolkit/lifekeeper/lifekee
 
 - every case in the toolkit's own format tests (`tests/test_page.py`), with the files each test writes, picked up automatically;
 - the demo person's whole folder of exports, and her trips;
+- Ask (`ask.py`) on the demo person's life: every record it makes, the ones it finds for 25 questions, what a model is sent, and how a model's answer is checked;
 - thousands of locations and made-up years of travel.
 
 `npm test` replays them through the app and fails if it gives a different answer. GitHub makes the fixtures again from the current Python code on every push, so a change on either side that breaks the match shows up. Photos inside downloads and Gmail's `.mbox` are the two things the phone reads differently (it has its own photo library; mail stays on the computer for now). A snapshot (`lifekeeper.py --snapshot`, read by `mergeSnapshot` in `readers.ts`) carries both to the phone: `tests/snapshot.test.ts` checks that the demo's snapshot gives the same months and trips as the demo's folder, and that photos on the phone and in the snapshot are counted once.
@@ -49,7 +52,7 @@ When you change a reader, `places.py` or how the page shows things, change both 
 
 The [toolkit's rules](../CONTRIBUTING.md) hold here too:
 
-- Nothing goes over the internet. The app opens a service's app or download page only when someone presses the button. The one thing it downloads is the person's own file from Send to my phone on their computer: only from an address on the home network (`src/core/link.ts` checks it), and only after they tap Add it.
+- Nothing goes over the internet. Answers are written by the phone's own AI, on the phone. Gemini Nano comes through Google's ML Kit, which is built to send Google usage reports: `plugins/with-on-device-model.js` removes the part they would leave through, and the android-app workflow checks every build. The app opens a service's app or download page only when someone presses the button. The one thing it downloads is the person's own file from Send to my phone on their computer: only from an address on the home network (`src/core/link.ts` checks it), and only after they tap Add it. On Android, Get Gemini Nano asks Android for Gemini Nano, and Android's AICore downloads it from Google.
 - Photos are only read: never copied, changed or deleted. The app keeps each photo's day and place.
 - From downloads, only the text parts the readers use are kept (`wanted()` in `readers.ts`); photos and videos inside them never are.
 - What someone says wins: notes and homes are kept apart from what's worked out, and are applied again after every read.

@@ -107,12 +107,13 @@ function Waits() {
 }
 
 /** What happens inside the phone, for anyone who wants to know before trusting it with their life. Each line is what the
- * code does: photos.ts, towns.ts, imports.ts, store.ts, and the tests that compare the phone with the computer app. */
+ * code does: photos.ts, towns.ts, imports.ts, store.ts, ask.ts with modules/on-device-model, and the tests that compare
+ * the phone with the computer app. */
 function UnderTheHood() {
   return (
     <>
       <T kind="display">Under the hood</T>
-      <T soft>There&apos;s no Selfkeeper server and no AI. Your digital self is made inside this phone.</T>
+      <T soft>There&apos;s no Selfkeeper server. Your digital self and its AI answers are made inside this phone.</T>
       <Point icon="camera" tint="photo" title="Photos: when and where">
         It reads only the date and place saved with each photo. The pictures stay in your photo library, never copied or
         changed.
@@ -155,7 +156,7 @@ function HowLong() {
   );
 }
 
-/** What a digital self is good for, in the phone app as it is today. */
+/** What a digital self is good for, in the phone app as it is today, and the twin it will be one day. */
 function WhatItGives() {
   return (
     <>
@@ -167,11 +168,18 @@ function WhatItGives() {
         On this day brings back today&apos;s date in other years. People and Places show who you talked to most, where you
         lived and every trip.
       </Point>
+      <Point icon="search" tint="search" title="Answers about your life">
+        Ask &quot;When did I meet Leo?&quot; and see what your notes and chats say. Phones with their own AI write the
+        answer too.
+      </Point>
       <Point icon="sun" tint="trip" title="A look ahead">
         Who you&apos;ve been in touch with lately, anniversaries coming up, and the plans you write down.
       </Point>
       <Point icon="heart" tint="mood" title="Yours to keep">
         What it holds stays on this phone, even if you leave a service or lose an account.
+      </Point>
+      <Point icon="person" tint="people" title="Later, a twin">
+        One day it will be a twin that sounds like you.
       </Point>
     </>
   );
