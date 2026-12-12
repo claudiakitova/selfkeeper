@@ -233,4 +233,20 @@ export const SOURCES: Source[] = [
   },
 ];
 
+/** How long the services take to get a copy ready, quickest first: each card's wait under one of four plain times. */
+export const WAITS: { when: string; waits: string[] }[] = [
+  { when: 'Right away', waits: ['Ready right away'] },
+  { when: 'Minutes to an hour', waits: ['Ready in minutes', 'Ready in an hour or so'] },
+  { when: 'Hours to a few days', waits: ['Ready in hours to a few days', 'Ready in about a day', 'Ready in a day or more'] },
+  { when: 'Up to a month', waits: ['Can take up to a month'] },
+];
+
+/** The services under each of the four times, for the first screen's "How long it takes". */
+export function byWait(sources: Source[] = SOURCES): { when: string; names: string[] }[] {
+  return WAITS.map(({ when, waits }) => ({
+    when,
+    names: sources.filter((source) => waits.includes(source.wait)).map((source) => source.name),
+  }));
+}
+
 export type SourceState = { status: 'asked' | 'have' | 'skip'; on: string };

@@ -41,7 +41,7 @@ Selfkeeper is the phone version of a free, open-source toolkit for keeping your 
 
 - App icon (512 × 512): [play/icon-512.png](play/icon-512.png)
 - Feature graphic (1024 × 500): [play/feature-graphic.png](play/feature-graphic.png)
-- Phone screenshots (2 to 8): on your phone, open Selfkeeper, tap "Look around a made-up life first", and take screenshots of the first screen, a year, a month, Trips and Where I lived (power and volume down). The made-up life keeps your own out of the store.
+- Phone screenshots (2 to 8): on your phone, open Selfkeeper and take screenshots of the first three pages (How Selfkeeper works, How long it takes, What you get). Then tap "Look around a made-up life first" on Where to start, and take a year, a month, Trips and Where I lived (power and volume down). The made-up life keeps your own out of the store.
 
 ## Store settings
 
@@ -83,4 +83,4 @@ A personal account made after November 13, 2023 can publish only after a closed 
 
 What to send testers:
 
-> I'm testing my app, Selfkeeper, on Google Play before it goes public, and Google asks for 12 people to keep it for 14 days. Could you join? Open this link on your Android phone, tap "Become a tester", then install Selfkeeper from Google Play: [link]. It reads only your photos' dates and places, and nothing leaves your phone. To look around without your own photos, tap "Look around a made-up life first".
+> I'm testing my app, Selfkeeper, on Google Play before it goes public, and Google asks for 12 people to keep it for 14 days. Could you join? Open this link on your Android phone, tap "Become a tester", then install Selfkeeper from Google Play: [link]. It reads only your photos' dates and places, and nothing leaves your phone. To look around without your own photos, tap "Skip", then "Look around a made-up life first".
