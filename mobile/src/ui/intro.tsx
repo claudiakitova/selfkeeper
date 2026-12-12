@@ -113,7 +113,7 @@ function UnderTheHood() {
   return (
     <>
       <T kind="display">Under the hood</T>
-      <T soft>There&apos;s no Selfkeeper server. Your digital self is made inside this phone, AI answers too.</T>
+      <T soft>There&apos;s no Selfkeeper server. Your digital self and its AI answers are made inside this phone.</T>
       <Point icon="camera" tint="photo" title="Photos: when and where">
         It reads only the date and place saved with each photo. The pictures stay in your photo library, never copied or
         changed.
