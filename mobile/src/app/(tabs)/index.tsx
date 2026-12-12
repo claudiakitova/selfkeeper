@@ -46,6 +46,7 @@ export default function MyLife() {
       >
         <Pill title="Note" icon="plus" label="Add a note: a moment, or a plan" onPress={() => router.push('/note')} />
       </Title>
+      <AskBar />
 
       {sample ? (
         <Card tint="accent" style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
@@ -125,6 +126,25 @@ export default function MyLife() {
 
 /** A diary line stays folded on the first screen, and opens in its month: personal text waits until it's asked for. */
 const shown = (moment: Moment) => (moment.kind === 'diary' ? 'From my diary' : moment.text);
+
+/** The way into Ask: a field that says what it's for, at the top, where Photos and Journal keep their search. */
+function AskBar() {
+  const c = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Ask about my life"
+      accessibilityHint="Opens a screen to ask a question about your life"
+      onPress={() => router.push('/ask')}
+      style={({ pressed }) => [styles.ask, { backgroundColor: c.card, borderColor: c.border, boxShadow: c.shadow, opacity: pressed ? 0.85 : 1 }]}
+    >
+      <Icon name="search" size={18} color={c.accent} />
+      <T soft style={{ flex: 1 }} lines={1}>
+        Ask about my life
+      </T>
+    </Pressable>
+  );
+}
 
 /** This day in other years, as cards to swipe through: a photo from that day, or what happened. */
 function OnThisDay({ days, sample, today }: { days: ReturnType<typeof onThisDay>; sample: boolean; today: string }) {
@@ -294,6 +314,7 @@ function YearCard({ year }: { year: YearView }) {
 }
 
 const styles = StyleSheet.create({
+  ask: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 13 },
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   stat: { flexBasis: '30%', flexGrow: 1, borderRadius: 14, borderCurve: 'continuous', paddingVertical: 11, paddingHorizontal: 12, gap: 3 },
   day: { width: 168, borderRadius: 18, borderCurve: 'continuous', overflow: 'hidden' },

@@ -45,6 +45,8 @@ type Value = {
   progress: { done: number; total: number } | null;
   importing: { label: string; done: number; total: number } | null;
   life: Life | null;
+  /** what the downloads say, in the order they were read: Ask's records come from here, as on a computer */
+  files: FileLife;
   towns: Towns | null;
   /** today, by this phone's clock: checked again whenever the app comes back */
   today: string;
@@ -441,6 +443,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     progress,
     importing,
     life,
+    files: fileLife,
     towns,
     today,
     photos: photoMap,
