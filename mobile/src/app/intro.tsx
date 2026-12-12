@@ -1,4 +1,4 @@
-// How Selfkeeper works, how long it takes and what you get: the first screen's pages again, opened from My data.
+// Your digital self, how long it takes and what it gives you: the first screen's pages again, opened from My data.
 
 import { router } from 'expo-router';
 

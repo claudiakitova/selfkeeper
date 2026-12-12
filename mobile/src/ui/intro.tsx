@@ -1,5 +1,6 @@
-// The first pages: how Selfkeeper works, how long it takes and what you get. Swipe or press Next. Before anything is
-// read they lead to Where to start (start.tsx); My data opens them again (app/intro.tsx).
+// The first pages: your digital self (what it is and how Selfkeeper makes it), how long it takes, and what it gives you.
+// Swipe or press Next. Before anything is read they lead to Where to start (start.tsx); My data opens them again
+// (app/intro.tsx).
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
@@ -7,19 +8,21 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { byWait } from '../core/sources.ts';
 import { PHONE } from './device';
-import { Button, Card, IconTile, T, Thumb, type IconName } from './kit';
+import { Button, IconTile, T, Thumb, type IconName } from './kit';
 import { hue, space, useColors, type Hue } from './theme';
 
-/** Three made-up photos as prints on a table: what Selfkeeper is about, before anything is read. */
-export function Prints() {
+/** Three made-up photos as prints on a table: what Selfkeeper is about, before anything is read. `size` is a print's
+ * side in points. */
+export function Prints({ size = 132 }: { size?: number }) {
   const c = useColors();
+  const apart = Math.round(size * 0.53);
   const prints: [string, string, string, number, number][] = [
-    ['welcome-a', 'Lisbon', '', -10, -70],
-    ['welcome-b', 'Tokyo', '', 9, 70],
+    ['welcome-a', 'Lisbon', '', -10, -apart],
+    ['welcome-b', 'Tokyo', '', 9, apart],
     ['welcome-c', 'Berlin', 'Berlin, 2019', -2, 0],
   ];
   return (
-    <View style={styles.prints}>
+    <View style={[styles.prints, { height: Math.round(size * 1.74) }]}>
       {prints.map(([id, place, caption, turn, shift]) => (
         <View
           key={id}
@@ -28,7 +31,7 @@ export function Prints() {
             { backgroundColor: c.card, transform: [{ translateX: shift }, { rotate: `${turn}deg` }], boxShadow: '0px 6px 18px rgba(33, 28, 23, 0.16)' },
           ]}
         >
-          <Thumb id={id} size={132} height={132} radius={3} sample place={place} />
+          <Thumb id={id} size={size} height={size} radius={3} sample place={place} />
           <T kind="tiny" soft style={{ textAlign: 'center', marginTop: 6, minHeight: 18 }}>
             {caption}
           </T>
@@ -53,21 +56,24 @@ function Point({ icon, tint, title, children }: { icon: IconName; tint: Hue; tit
   );
 }
 
-function HowItWorks() {
+/** What a digital self is, and how Selfkeeper makes one. */
+function DigitalSelf() {
   return (
     <>
-      <Prints />
-      <T kind="display">How Selfkeeper works</T>
-      <T soft>It puts your photos, chats and music together month by month, all on this {PHONE}.</T>
-      <Point icon="camera" tint="photo" title="Your photos">
-        Selfkeeper reads the day and place of each one and works out your months, where you lived and your trips.
+      <Prints size={104} />
+      <T kind="display">Your digital self</T>
+      <T soft>
+        Your photos, chats and posts are held by a dozen companies. Selfkeeper puts them together into your digital self:
+        everything about you in one place.
+      </T>
+      <Point icon="person" tint="people" title="It gathers what's yours">
+        The day and place of each photo, and the copies of your data that companies give you when you ask.
       </Point>
-      <Point icon="download" tint="post" title="Your downloads">
-        Google, Instagram, WhatsApp, Spotify and others give you a copy of your data when you ask. Selfkeeper shows you
-        how, then adds your chats, posts and music.
+      <Point icon="lock" tint="book" title={`It stays on this ${PHONE}`}>
+        No account and no cloud. Nothing about you is sent anywhere.
       </Point>
-      <Point icon="note" tint="note" title="Your own notes">
-        A move, a job, a person or a plan, in your own words. They come first in every month.
+      <Point icon="note" tint="note" title="You correct it">
+        Fix what it gets wrong and add what only you know: a move, a job, a person, a plan.
       </Point>
     </>
   );
@@ -101,46 +107,43 @@ function Waits() {
   );
 }
 
+/** How your digital self grows: today from the photos, over the next weeks from the copies, then on its own. */
 function HowLong() {
   return (
     <>
       <T kind="display">How long it takes</T>
-      <Point icon="camera" tint="photo" title="Your photos">
-        Reading them can take a minute or two for a big library.
+      <T soft>Your digital self starts today and fills in over the next few weeks.</T>
+      <Point icon="camera" tint="photo" title="Today">
+        Your photos give it your months, where you lived and your trips, in a minute or two.
       </Point>
-      <Point icon="download" tint="post" title="Your downloads">
-        Asking for each copy takes a few steps. How soon it&apos;s ready depends on the service:
+      <Point icon="download" tint="post" title="Over the next weeks">
+        Ask each company for a copy of your data. Most email you when it&apos;s ready:
       </Point>
       <Waits />
-      <Card tint="note">
-        <T kind="small">
-          You don&apos;t have to wait for all of them. Start with your photos and add each download when it comes. Most
-          services email you when yours is ready.
-        </T>
-      </Card>
+      <Point icon="refresh" tint="time" title="After that">
+        It keeps growing: new photos join each time you open Selfkeeper, and you add notes and plans as life goes on.
+      </Point>
     </>
   );
 }
 
-function WhatYouGet() {
+/** What a digital self is good for, in the phone app as it is today. */
+function WhatItGives() {
   return (
     <>
-      <T kind="display">What you get</T>
-      <T soft>Your life so far, in the five tabs at the bottom of the screen.</T>
-      <Point icon="book" tint="book" title="My life">
-        Your years, month by month: photos, places, people, music and posts, and today&apos;s date in other years.
+      <T kind="display">What it gives you</T>
+      <Point icon="book" tint="book" title="Your story, month by month">
+        Open any year or month to see where you were, who you talked to, and what you listened to and posted.
       </Point>
-      <Point icon="sun" tint="trip" title="Now">
-        Who you&apos;ve been in touch with lately, anniversaries coming up, and your plans.
+      <Point icon="past" tint="time" title="Help remembering">
+        On this day brings back today&apos;s date in other years. People and Places show who you talked to most, where you
+        lived and every trip.
       </Point>
-      <Point icon="people" tint="people" title="People">
-        Who you wrote to most, from the first message to the last.
+      <Point icon="sun" tint="trip" title="A look ahead">
+        Who you&apos;ve been in touch with lately, anniversaries coming up, and the plans you write down.
       </Point>
-      <Point icon="map" tint="place" title="Places">
-        Where you lived, year by year, and every trip with its dates and photos.
-      </Point>
-      <Point icon="archive" tint="plain" title="My data">
-        What Selfkeeper has read, and where to add more.
+      <Point icon="heart" tint="mood" title="Yours to keep">
+        What it holds stays on this {PHONE}, even if you leave a service or lose an account.
       </Point>
     </>
   );
@@ -148,11 +151,11 @@ function WhatYouGet() {
 
 export type Page = { name: string; body: ReactNode };
 
-/** How it works, how long it takes, what you get: the pages before Where to start, and in My data. */
+/** Your digital self, how long it takes, what it gives you: the pages before Where to start, and in My data. */
 export const INTRO: Page[] = [
-  { name: 'How Selfkeeper works', body: <HowItWorks /> },
+  { name: 'Your digital self', body: <DigitalSelf /> },
   { name: 'How long it takes', body: <HowLong /> },
-  { name: 'What you get', body: <WhatYouGet /> },
+  { name: 'What it gives you', body: <WhatItGives /> },
 ];
 
 /** The dots under the pages: the wide one is where you are, and each takes you to its page. */
@@ -262,7 +265,7 @@ export function Pager({
 }
 
 const styles = StyleSheet.create({
-  prints: { height: 230, alignItems: 'center', justifyContent: 'center', marginTop: space.gap, marginBottom: 6 },
+  prints: { alignItems: 'center', justifyContent: 'center', marginTop: space.gap, marginBottom: 6 },
   print: { position: 'absolute', padding: 8, paddingBottom: 8, borderRadius: 4 },
   point: { flexDirection: 'row', gap: 14, alignItems: 'flex-start' },
   dot: { width: 12, height: 12, borderRadius: 6, marginTop: 5 },

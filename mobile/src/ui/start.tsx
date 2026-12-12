@@ -18,7 +18,7 @@ export function Loading() {
   );
 }
 
-/** The first screen: how it works, how long it takes, what you get, then where to start. Someone who was already
+/** The first screen: your digital self, how long it takes, what it gives you, then where to start. Someone who was already
  * asked for their photos, or hit a problem, opens on Where to start, where the answer is. */
 export function Welcome() {
   const { access, problem, canReadPhotos } = useLife();
@@ -34,7 +34,7 @@ function WhereToStart() {
     <>
       <View style={{ gap: 8 }}>
         <T kind="display">Where to start</T>
-        <T soft>Start with your photos and add the rest later.</T>
+        <T soft>Your digital self starts with your photos. You can add the rest later.</T>
       </View>
       <Card style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
         <IconTile name="lock" tint="book" />
