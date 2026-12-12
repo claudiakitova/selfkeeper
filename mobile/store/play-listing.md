@@ -26,6 +26,7 @@ WHAT IT GIVES YOU
 • Where you lived, year by year. If Selfkeeper guesses wrong, say where you lived, and that wins.
 • Your life so far: your years, people, trips, countries and homes, your first photo, your longest trip.
 • On this day: what happened on today's date in other years.
+• Answers about your life: ask "When did I meet Leo?" and see what your notes and chats say. On phones with Gemini Nano, the answer is written for you too, on the phone.
 • Now: who you're in touch with lately, anniversaries coming up, and the plans you write down.
 • Notes of your own: a move, a job, a person, a birth, a loss. They come first in every month.
 • Plain words and real dates, easy to read on a hard day. Large text and dark mode follow your phone's settings.
@@ -34,7 +35,7 @@ HOW LONG IT TAKES
 Your photos give it your months, homes and trips today. For the rest, Selfkeeper shows you, step by step, how to ask Google, Instagram, Facebook, WhatsApp, Telegram, Spotify, Netflix, LinkedIn, X, ChatGPT and more for a copy of your data. Some copies are ready right away and most within a few days; Spotify and Netflix can take up to a month. When a copy arrives, add it, and Selfkeeper reads it on your phone. Big zips are fine: it keeps only the text parts, never the photos or videos inside.
 
 UNDER THE HOOD
-Places are worked out offline, from a list of towns inside the app. What Selfkeeper keeps is in its own folder on your phone, backed up with the rest of it. The rules are the same as in the Selfkeeper computer app, and the code is open.
+Places are worked out offline, from a list of towns inside the app. What Selfkeeper keeps is in its own folder on your phone, backed up with the rest of it. On phones with Gemini Nano, answers are written on the phone. The rules are the same as in the Selfkeeper computer app, and the code is open.
 
 LOOK AROUND FIRST
 Not ready to share anything? Look around a made-up life first: her photos, chats, posts and music.
@@ -57,7 +58,7 @@ Selfkeeper is free and open source. There's also a Selfkeeper computer app: gith
 
 ## Release notes (500)
 
-The first version: your digital self on your phone, made from your photos and the copies of your data you add, with your months, trips, homes, people, On this day, and notes and plans of your own.
+The first version: your digital self on your phone, made from your photos and the copies of your data you add, with your months, trips, homes, people, On this day, answers to your questions, and notes and plans of your own.
 
 # Play Console's questions (Policy → App content)
 
