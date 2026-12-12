@@ -52,7 +52,7 @@ export const SOURCES: Source[] = [
     steps: [
       'Sign in, then press "Deselect all".',
       'Tick Calendar, My Activity and YouTube, and anything else you want to keep.',
-      'Leave Google Photos out: Selfkeeper already reads your photos on this iPhone.',
+      'Leave Google Photos out: Selfkeeper already reads your photos on this phone.',
       'Press "Next step", choose "Export once" and ".zip", then "Create export".',
       'Google emails you a link when it is ready.',
     ],
@@ -223,7 +223,7 @@ export const SOURCES: Source[] = [
     steps: [
       'Telegram exports only from its computer app, Telegram Desktop.',
       'There: Settings → Advanced → Export Telegram data, format "Machine-readable JSON".',
-      'Send result.json to this iPhone (AirDrop or iCloud Drive) and add it here.',
+      'Send result.json to this phone (AirDrop or iCloud Drive) and add it here.',
     ],
     android: [
       'Telegram exports only from its computer app, Telegram Desktop.',

@@ -3,7 +3,7 @@
 import { ActivityIndicator, Linking, StyleSheet, View } from 'react-native';
 
 import { thousands } from '../core/dates.ts';
-import { PHONE, android } from './device';
+import { android } from './device';
 import { INTRO, Pager, Prints } from './intro';
 import { Button, Card, Gap, IconTile, Screen, T } from './kit';
 import { useLife } from './LifeContext';
@@ -39,7 +39,7 @@ function WhereToStart() {
       <Card style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
         <IconTile name="lock" tint="book" />
         <View style={{ flex: 1, gap: 2 }}>
-          <T kind="subheading">Nothing leaves this {PHONE}</T>
+          <T kind="subheading">Nothing leaves this phone</T>
           <T kind="small" soft>
             No account, no cloud. Selfkeeper reads the day and place of each photo and keeps what it finds on this phone.
             Your photos are never copied, changed or sent anywhere.
@@ -60,7 +60,7 @@ function WhereToStart() {
       )}
       {!canReadPhotos ? (
         <T kind="small" soft>
-          Photos can be read on an iPhone or an Android phone. Here you can look at the made-up life.
+          Photos can be read only on a phone. Here you can look at the made-up life.
         </T>
       ) : null}
       <Button title="Look around a made-up life first" kind="plain" onPress={startWithSample} />

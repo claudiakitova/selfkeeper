@@ -7,7 +7,6 @@ import { BackHandler, Pressable, ScrollView, StyleSheet, View, useWindowDimensio
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { byWait } from '../core/sources.ts';
-import { PHONE } from './device';
 import { Button, IconTile, T, Thumb, type IconName } from './kit';
 import { hue, space, useColors, type Hue } from './theme';
 
@@ -69,7 +68,7 @@ function DigitalSelf() {
       <Point icon="person" tint="people" title="It gathers what's yours">
         The day and place of each photo, and the copies of your data that companies give you when you ask.
       </Point>
-      <Point icon="lock" tint="book" title={`It stays on this ${PHONE}`}>
+      <Point icon="lock" tint="book" title="It stays on this phone">
         No account and no cloud. Nothing about you is sent anywhere.
       </Point>
       <Point icon="note" tint="note" title="You correct it">
@@ -113,7 +112,7 @@ function UnderTheHood() {
   return (
     <>
       <T kind="display">Under the hood</T>
-      <T soft>There&apos;s no Selfkeeper server and no AI. Your digital self is made inside this {PHONE}.</T>
+      <T soft>There&apos;s no Selfkeeper server and no AI. Your digital self is made inside this phone.</T>
       <Point icon="camera" tint="photo" title="Photos: when and where">
         It reads only the date and place saved with each photo. The pictures stay in your photo library, never copied or
         changed.
@@ -126,7 +125,7 @@ function UnderTheHood() {
         read again after an update.
       </Point>
       <Point icon="archive" tint="work" title="Kept in its own folder">
-        Small files in Selfkeeper&apos;s folder, backed up with the rest of your {PHONE}. A save never leaves a
+        Small files in Selfkeeper&apos;s folder, backed up with the rest of your phone. A save never leaves a
         half-written file.
       </Point>
       <Point icon="code" tint="plain" title="Open rules">
@@ -172,7 +171,7 @@ function WhatItGives() {
         Who you&apos;ve been in touch with lately, anniversaries coming up, and the plans you write down.
       </Point>
       <Point icon="heart" tint="mood" title="Yours to keep">
-        What it holds stays on this {PHONE}, even if you leave a service or lose an account.
+        What it holds stays on this phone, even if you leave a service or lose an account.
       </Point>
     </>
   );
