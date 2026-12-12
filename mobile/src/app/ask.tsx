@@ -223,7 +223,8 @@ function Written({ text, sources, all }: { text: string; sources: Entry[]; all: 
   const rest = all.filter((entry) => !sources.includes(entry));
   return (
     <>
-      <Card tint="accent">
+      {/* a plain card: the accent color reads well on it (4.5:1 and more), and less well on the tinted one */}
+      <Card>
         <Label color={c.accent}>Answer</Label>
         <T>
           {text.split(/(\[\d+\])/).map((part, i) =>
