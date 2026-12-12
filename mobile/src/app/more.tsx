@@ -9,7 +9,7 @@ import { count, localDay, thousands, when } from '../core/dates.ts';
 import { countList } from '../core/life.ts';
 import { SOURCES, type Opener, type Source } from '../core/sources.ts';
 import { Button, Card, Chip, Counts, Icon, IconTile, Screen, T, type IconName } from '../ui/kit';
-import { PHONE, android } from '../ui/device';
+import { android } from '../ui/device';
 import { useLife } from '../ui/LifeContext';
 import { hue, useColors, type Hue } from '../ui/theme';
 
@@ -35,7 +35,7 @@ export default function More() {
     <Screen padTop={false}>
       <T soft>
         Your chats, posts and music are held by the services you use, and each one lets you download a copy. Ask for
-        yours, then add the file here. Selfkeeper reads it on this {PHONE}.
+        yours, then add the file here. Selfkeeper reads it on this phone.
       </T>
 
       <Card>

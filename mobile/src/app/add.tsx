@@ -7,7 +7,6 @@ import { View } from 'react-native';
 
 import { fromComputer, isLifeFile } from '../core/link.ts';
 import { Button, Card, IconTile, Screen, T } from '../ui/kit';
-import { PHONE } from '../ui/device';
 import { useLife } from '../ui/LifeContext';
 import { useColors } from '../ui/theme';
 
@@ -27,12 +26,12 @@ export default function Add() {
           <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
             <IconTile name="lock" tint="plain" />
             <T kind="subheading" style={{ flex: 1 }}>
-              {link ? `Open this link on your ${PHONE}` : 'This link isn’t from your computer'}
+              {link ? 'Open this link on your phone' : 'This link isn’t from your computer'}
             </T>
           </View>
           <T kind="small" soft>
             Selfkeeper takes a file only from Selfkeeper on a computer on your own Wi-Fi. On the computer, make your page, press
-            Send to my phone, and scan the code with your {PHONE}&apos;s camera.
+            Send to my phone, and scan the code with your phone&apos;s camera.
           </T>
         </Card>
       </Screen>
@@ -59,14 +58,14 @@ export default function Add() {
         </View>
         {state === 'done' ? (
           <T kind="small" soft>
-            Everything Selfkeeper read on your computer is on this {PHONE} now. Next time you add something there, press Send
+            Everything Selfkeeper read on your computer is on this phone now. Next time you add something there, press Send
             to my phone again: the newer file replaces this one.
           </T>
         ) : (
           <>
             <T kind="small" soft>
               Selfkeeper on your computer is sending what it read: chats, posts, music, places and more. It comes over your
-              Wi-Fi from {link.host} and stays on this {PHONE}.
+              Wi-Fi from {link.host} and stays on this phone.
             </T>
             {source !== 'mine' ? (
               <T kind="small" soft>

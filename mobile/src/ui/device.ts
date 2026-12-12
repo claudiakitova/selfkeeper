@@ -1,5 +1,4 @@
-// How the screens name the phone they run on: "iPhone" on an iPhone, "phone" on Android.
+// Whether the app runs on Android, for the few steps that differ from an iPhone's. The screens say "phone" on both.
 import { Platform } from 'react-native';
 
 export const android = Platform.OS === 'android';
-export const PHONE = android ? 'phone' : 'iPhone';

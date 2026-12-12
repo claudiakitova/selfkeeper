@@ -380,6 +380,9 @@ const ICONS = {
   refresh: { ios: 'arrow.clockwise', android: 'refresh' },
   heart: { ios: 'heart.fill', android: 'favorite' },
   past: { ios: 'clock.arrow.circlepath', android: 'history' },
+  sun: { ios: 'sun.max.fill', android: 'wb_sunny' },
+  archive: { ios: 'archivebox.fill', android: 'inventory_2' },
+  info: { ios: 'info.circle.fill', android: 'info' },
 } as const;
 export type IconName = keyof typeof ICONS;
 

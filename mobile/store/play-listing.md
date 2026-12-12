@@ -6,42 +6,47 @@ Copy these into Play Console. The limits are Google's. The steps from a new acco
 
 Selfkeeper
 
-If Google says the name is too close to another app's: **Selfkeeper: My Life Timeline** (28).
+If Google says the name is too close to another app's: **Selfkeeper: My Digital Self** (27).
 
 ## Short description (80)
 
-Your photos, chats and posts, month by month. Nothing leaves your phone.
+Your digital self: everything about you in one place. Nothing leaves your phone.
 
 ## Full description (4,000)
 
-Selfkeeper puts your life together in one place: your photos, chats, posts and music, month by month. Where you lived, every trip, the people you talked to, the songs of each summer, and the moments you add in your own words.
+Selfkeeper makes your digital self on your phone: everything about you in one place. Your photos, chats and posts are held by a dozen companies, and you only see them through their apps. Selfkeeper puts them together, for you to read and correct.
 
-Nothing leaves your phone. Selfkeeper has no account, no ads and no tracking. It reads the day and place of each photo, and the downloads you choose to add. Your pictures are never copied, changed or sent anywhere.
+It starts with your photos. Selfkeeper reads the day and place of each one and works out your months, where you lived and your trips, in a minute or two. Then you ask each company for a copy of your data, and your chats, posts, music and more join as the copies arrive.
 
-WHAT YOU GET
-• Your years, month by month: where you were, who you talked to most, what you listened to, watched and read, and what you posted.
+Nothing leaves your phone. There's no account, no Selfkeeper server, no ads and no tracking. Your pictures are never copied, changed or sent anywhere.
+
+WHAT IT GIVES YOU
+• Your story, month by month: where you were, who you talked to most, what you listened to, watched and read, and what you posted.
 • Your trips, worked out for you: "Lisbon (Portugal), Aug 13–21, 2021, 9 days, 22 photos".
+• Where you lived, year by year. If Selfkeeper guesses wrong, say where you lived, and that wins.
 • Your life so far: your years, people, trips, countries and homes, your first photo, your longest trip.
 • On this day: what happened on today's date in other years.
 • Now: who you're in touch with lately, anniversaries coming up, and the plans you write down.
 • Notes of your own: a move, a job, a person, a birth, a loss. They come first in every month.
-• Where you lived, year by year. If Selfkeeper guesses wrong, say where you lived, and that wins.
 • Plain words and real dates, easy to read on a hard day. Large text and dark mode follow your phone's settings.
 
-ADD YOUR DOWNLOADS
-Every service lets you download a copy of your data. Selfkeeper shows you how, step by step, for Google, Instagram, Facebook, WhatsApp, Telegram, Spotify, Netflix, LinkedIn, X, ChatGPT and more, then reads the file on your phone. Big zips are fine: it keeps only the text parts, never the photos or videos inside.
+HOW LONG IT TAKES
+Your photos give it your months, homes and trips today. For the rest, Selfkeeper shows you, step by step, how to ask Google, Instagram, Facebook, WhatsApp, Telegram, Spotify, Netflix, LinkedIn, X, ChatGPT and more for a copy of your data. Some copies are ready right away and most within a few days; Spotify and Netflix can take up to a month. When a copy arrives, add it, and Selfkeeper reads it on your phone. Big zips are fine: it keeps only the text parts, never the photos or videos inside.
+
+UNDER THE HOOD
+Places are worked out offline, from a list of towns inside the app. What Selfkeeper keeps is in its own folder on your phone, backed up with the rest of it. The rules are the same as in the Selfkeeper computer app, and the code is open.
 
 LOOK AROUND FIRST
 Not ready to share anything? Look around a made-up life first: her photos, chats, posts and music.
 
 FREE AND OPEN
-Selfkeeper is the phone version of a free, open-source toolkit for keeping your own life archive on your own devices: github.com/claudiakitova/selfkeeper
+Selfkeeper is free and open source. There's also a Selfkeeper computer app: github.com/claudiakitova/selfkeeper
 
 ## Graphics
 
 - App icon (512 × 512): [play/icon-512.png](play/icon-512.png)
 - Feature graphic (1024 × 500): [play/feature-graphic.png](play/feature-graphic.png)
-- Phone screenshots (2 to 8): on your phone, open Selfkeeper, tap "Look around a made-up life first", and take screenshots of the first screen, a year, a month, Trips and Where I lived (power and volume down). The made-up life keeps your own out of the store.
+- Phone screenshots (2 to 8): on your phone, open Selfkeeper and take screenshots of the first four pages (Your digital self, Under the hood, How long it takes, What it gives you). Then tap "Look around a made-up life first" on Where to start, and take a year, a month, Trips and Where I lived (power and volume down). The made-up life keeps your own out of the store.
 
 ## Store settings
 
@@ -52,7 +57,7 @@ Selfkeeper is the phone version of a free, open-source toolkit for keeping your 
 
 ## Release notes (500)
 
-The first version: your photos, chats, posts and music in one place, month by month, with trips, homes, people, On this day, and notes and plans of your own.
+The first version: your digital self on your phone, made from your photos and the copies of your data you add, with your months, trips, homes, people, On this day, and notes and plans of your own.
 
 # Play Console's questions (Policy → App content)
 
@@ -83,4 +88,4 @@ A personal account made after November 13, 2023 can publish only after a closed 
 
 What to send testers:
 
-> I'm testing my app, Selfkeeper, on Google Play before it goes public, and Google asks for 12 people to keep it for 14 days. Could you join? Open this link on your Android phone, tap "Become a tester", then install Selfkeeper from Google Play: [link]. It reads only your photos' dates and places, and nothing leaves your phone. To look around without your own photos, tap "Look around a made-up life first".
+> I'm testing my app, Selfkeeper, on Google Play before it goes public, and Google asks for 12 people to keep it for 14 days. Could you join? Open this link on your Android phone, tap "Become a tester", then install Selfkeeper from Google Play: [link]. It reads only your photos' dates and places, and nothing leaves your phone. To look around without your own photos, tap "Skip", then "Look around a made-up life first".

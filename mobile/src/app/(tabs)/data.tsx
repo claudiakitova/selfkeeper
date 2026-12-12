@@ -7,7 +7,6 @@ import { Alert, Linking, View } from 'react-native';
 
 import { countList, counted } from '../../core/life.ts';
 import { SAMPLE_PERSON } from '../../core/sample.ts';
-import { PHONE } from '../../ui/device';
 import { Button, Card, Counts, Group, IconTile, Label, Row, Screen, Segmented, T, Title } from '../../ui/kit';
 import { useLife } from '../../ui/LifeContext';
 import { useColors } from '../../ui/theme';
@@ -49,7 +48,7 @@ export default function MyData() {
             value={look}
             onChange={(value) => changePrefs({ look: value })}
             options={[
-              { title: `Same as ${PHONE}`, value: 'phone' },
+              { title: 'Same as phone', value: 'phone' },
               { title: 'On', value: 'dark' },
               { title: 'Off', value: 'light' },
             ]}
@@ -58,6 +57,7 @@ export default function MyData() {
       </Group>
 
       <Group>
+        <Row icon="info" tint="plain" title="How Selfkeeper works" detail="Your digital self, and what's under the hood" onPress={() => router.push('/intro')} />
         <Row
           icon="lock"
           tint="book"
@@ -73,7 +73,7 @@ export default function MyData() {
               never their photos or videos; and the notes, homes and plans you write.
             </T>
             <T kind="small">
-              It&apos;s all kept in Selfkeeper on this {PHONE}, and goes into your {PHONE}&apos;s own backup like every app&apos;s
+              It&apos;s all kept in Selfkeeper on this phone, and goes into your phone&apos;s own backup like every app&apos;s
               data. Selfkeeper sends nothing anywhere. Your photos are never copied, changed or deleted.
             </T>
           </View>

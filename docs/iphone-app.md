@@ -8,6 +8,7 @@ This page is the way from here to the App Store, step by step. Steps 1 and 2 are
 
 ## What it does
 
+- Before anything is read, four short pages introduce your digital self: everything about you in one place, on the phone. They say how Selfkeeper makes it, what happens under the hood (no server and no AI; a town list inside the app; only the text parts of downloads; the same rules as the computer app), how long it takes (it starts today from your photos and fills in over a few weeks as each company sends your copy) and what it gives you, then lead to Where to start. My data opens them again under How Selfkeeper works.
 - Five tabs at the bottom: My life (the years, then months, then photos), Now, People, Places (where I lived and trips) and My data (what it has read and keeps, adding more, starting over).
 - It reads the day and place of every photo in the library, except screenshots. Photos aren't copied or sent anywhere.
 - "Add chats, posts and music" (under My data) has plain steps for each service, a button that opens the service's page in your browser (WhatsApp and Google Maps open their apps), and "Add files" to bring the download in from Files or iCloud Drive. It reads the same exports as the computer version: WhatsApp (zipped or not), Telegram (`result.json`), Messenger and Instagram chats, Google location history and Timeline, Facebook, Instagram and X posts, stories and comments, calendars, Google Keep, LinkedIn, Spotify, YouTube, Netflix, Goodreads, Google searches, ChatGPT, time trackers, mood diaries, Flo, Android texts, and `my_events.csv`, `my_homes.csv` and `my_trips.csv`. Zips can be any size: only the text files inside are taken out, never the photos or videos. Gmail's `.mbox` is read on a computer for now.
@@ -31,7 +32,7 @@ You need a computer (Mac or Windows) and your iPhone on the same Wi-Fi.
 3. Open a terminal and run:
    ```
    git clone https://github.com/claudiakitova/selfkeeper.git
-   cd lifekeeper/mobile
+   cd selfkeeper/mobile
    npm install
    npx expo start
    ```
@@ -44,7 +45,7 @@ In Expo Go, the photo permission question says "Expo Go" instead of "Selfkeeper"
 Expo builds the real app in its cloud, so you don't need a Mac or Xcode.
 
 1. Sign up at expo.dev.
-2. In `lifekeeper/mobile`, run `npx eas-cli@latest login`, then `npx eas-cli@latest init`. This links the app to your account and adds its project ID to `app.json`. Commit that change, or send me the ID and I'll add it.
+2. In `selfkeeper/mobile`, run `npx eas-cli@latest login`, then `npx eas-cli@latest init`. This links the app to your account and adds its project ID to `app.json`. Commit that change, or send me the ID and I'll add it.
 
 ## 3. An Apple Developer account ($99 a year)
 
@@ -60,7 +61,7 @@ The app's ID is `io.github.claudiakitova.lifekeeper`. It can be changed in `mobi
 
 ## 4. The first real build, to TestFlight
 
-On your computer, in `lifekeeper/mobile`:
+On your computer, in `selfkeeper/mobile`:
 
 ```
 npx eas-cli@latest build --platform ios --profile production
