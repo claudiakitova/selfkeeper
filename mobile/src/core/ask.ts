@@ -203,29 +203,47 @@ export function datesIn(question: string): { years: Set<string>; months: Set<num
   return { years, months };
 }
 
+type Prepared = { lengths: number[]; counts: Map<string, number>[]; inHowMany: Map<string, number>; average: number };
+
+/** The words of every record, counted once for a list of records: a question runs the search several times, and a long
+ * life has tens of thousands of records. */
+const prepared = new WeakMap<Entry[], Prepared>();
+
+function prepare(found: Entry[]): Prepared {
+  let ready = prepared.get(found);
+  if (!ready) {
+    const texts = found.map((entry) => words(`${entry.kind} ${entry.text}`));
+    const counts = texts.map((text) => {
+      const n = new Map<string, number>();
+      for (const word of text) n.set(word, (n.get(word) ?? 0) + 1);
+      return n;
+    });
+    const inHowMany = new Map<string, number>();
+    for (const n of counts) for (const word of n.keys()) inHowMany.set(word, (inHowMany.get(word) ?? 0) + 1);
+    const average = texts.length ? texts.reduce((sum, text) => sum + text.length, 0) / texts.length : 1;
+    prepared.set(found, (ready = { lengths: texts.map((text) => text.length), counts, inHowMany, average }));
+  }
+  return ready;
+}
+
 /** The records that best match the question, best first: by its words, and by any year or month it names. */
 export function rank(found: Entry[], question: string, limit = 30): Entry[] {
   const { years, months } = datesIn(question);
   const asked = words(question).filter((word) => !MONTH_WORDS.has(word));
   if (asked.some((word) => FEELINGS.has(word))) asked.push('mood', 'diary'); // "how did I feel" is answered by moods and diaries
   for (const word of [...asked]) asked.push(...(TOPICS.get(word) ?? [])); // everyday words find the records' own words
-  const texts = found.map((entry) => words(`${entry.kind} ${entry.text}`));
-  const inHowMany = new Map<string, number>();
-  for (const text of texts) for (const word of new Set(text)) inHowMany.set(word, (inHowMany.get(word) ?? 0) + 1);
-  const average = texts.length ? texts.reduce((sum, text) => sum + text.length, 0) / texts.length : 1;
+  const { lengths, counts: allCounts, inHowMany, average } = prepare(found);
   const dated = years.size > 0 || months.size > 0;
   const scored: { score: number; kind: number; day: string; n: number; entry: Entry }[] = [];
   found.forEach((entry, i) => {
-    const text = texts[i];
-    const counts = new Map<string, number>();
-    for (const word of text) counts.set(word, (counts.get(word) ?? 0) + 1);
+    const counts = allCounts[i];
     let score = 0;
     for (const word of asked) {
       const n = counts.get(word) ?? 0;
       if (n) {
         const seen = inHowMany.get(word) ?? 0;
         const rarity = Math.log(1 + (found.length - seen + 0.5) / (seen + 0.5));
-        score += (rarity * n * 2.2) / (n + 1.2 * (0.25 + (0.75 * text.length) / average));
+        score += (rarity * n * 2.2) / (n + 1.2 * (0.25 + (0.75 * lengths[i]) / average));
       }
     }
     const inYear = years.has(entry.day.slice(0, 4));
