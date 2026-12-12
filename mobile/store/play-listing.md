@@ -26,7 +26,7 @@ WHAT IT GIVES YOU
 • Where you lived, year by year. If Selfkeeper guesses wrong, say where you lived, and that wins.
 • Your life so far: your years, people, trips, countries and homes, your first photo, your longest trip.
 • On this day: what happened on today's date in other years.
-• Answers about your life: ask "When did I meet Leo?" and see what your notes and chats say. On phones with Gemini Nano, the answer is written for you too, on the phone.
+• Answers about your life: type or say "When did I meet Leo?" and see what your notes and chats say. On phones with Gemini Nano, the answer is written for you too, on the phone.
 • Now: who you're in touch with lately, anniversaries coming up, and the plans you write down.
 • Notes of your own: a move, a job, a person, a birth, a loss. They come first in every month.
 • Plain words and real dates, easy to read on a hard day. Large text and dark mode follow your phone's settings.
@@ -70,7 +70,7 @@ The first version: your digital self on your phone, made from your photos and th
 - **News app:** No.
 - **Advertising ID:** No. The app doesn't use it.
 - **Government app, financial features, health app:** No, none, no.
-- **Data safety:** "Does your app collect or share any of the required user data types?" No. That's accurate because the app makes no network requests of its own; the day and place of photos, the text of downloads the person adds, notes and homes stay on the phone; and it has no analytics, ads or crash reports. If anything that sends data is ever added, these answers have to change first.
+- **Data safety:** "Does your app collect or share any of the required user data types?" No. That's accurate because the app makes no network requests of its own; the day and place of photos, the text of downloads the person adds, notes and homes stay on the phone; a question spoken into Ask is turned into text on the phone, and the voice isn't kept or sent; and it has no analytics, ads or crash reports. If anything that sends data is ever added, these answers have to change first.
 
 ## Photo and video permissions declaration
 

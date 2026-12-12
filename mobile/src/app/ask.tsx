@@ -1,7 +1,8 @@
 // Ask about my life: a question in your own words, and what your life says. The search is Ask in src/core/ask.ts, the
 // same as Selfkeeper on a computer. Where the phone has its own AI (Apple Intelligence, or Gemini Nano on Android), it also
 // writes the answer on the phone, and a sentence stays only if it points to the lines it comes from. Every line opens its
-// month.
+// month. Where the phone can turn speech into text on the phone, a microphone in the field takes a spoken question
+// (src/data/speech.ts).
 
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -10,6 +11,7 @@ import { ActivityIndicator, Keyboard, Platform, Pressable, StyleSheet, TextInput
 import { downloadModel, MODEL_NAME, modelStatus, PHONE_CHARS, writeOnPhone, type ModelStatus } from '../../modules/on-device-model';
 import { answer, examples, records, type Answer, type Entry } from '../core/ask.ts';
 import { when } from '../core/dates.ts';
+import { listen, listenLanguage, stopListening, type Unheard } from '../data/speech';
 import { Button, Card, Chip, Group, Icon, IconTile, Label, Screen, T, type IconName } from '../ui/kit';
 import { useLife } from '../ui/LifeContext';
 import { Loading } from '../ui/start';
@@ -44,6 +46,14 @@ const LOOK: Record<string, [IconName, Hue]> = {
 
 const byDay = (a: Entry, b: Entry) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0);
 
+/** What to say when the microphone heard no question. */
+const UNHEARD: Record<Unheard, string> = {
+  'no-permission': 'To speak a question, allow the microphone for Selfkeeper in the phone’s Settings.',
+  nothing: 'No words came through. Tap the microphone and try again.',
+  language: 'This phone can’t turn speech into text in its language without the internet. Type the question instead.',
+  failed: 'The microphone didn’t work this time. Type the question instead.',
+};
+
 export default function Ask() {
   const params = useLocalSearchParams<{ q?: string }>();
   const { life, files, notes, source } = useLife();
@@ -57,9 +67,14 @@ export default function Ask() {
   const [failed, setFailed] = useState(false);
   const latest = useRef('');
   const fromLink = useRef(false);
+  const [lang] = useState(listenLanguage); // null: no microphone on this phone
+  const [listening, setListening] = useState(false);
+  const [unheard, setUnheard] = useState<Unheard | null>(null);
+  const stop = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     modelStatus().then(setStatus);
+    return stopListening; // leaving the screen stops the microphone
   }, []);
 
   const run = useCallback(
@@ -89,6 +104,31 @@ export default function Ask() {
     [found],
   );
 
+  // the microphone: what's heard fills the field, and the whole question is asked as soon as it's heard
+  const speak = async () => {
+    if (!lang) return;
+    if (listening) {
+      stop.current?.();
+      return;
+    }
+    Keyboard.dismiss();
+    setUnheard(null);
+    const stopNow = await listen(lang, {
+      words: (heard, final) => (final ? run(heard) : setText(heard)),
+      done: () => {
+        setListening(false);
+        stop.current = null;
+      },
+      failed: (why) => {
+        setListening(false);
+        setUnheard(why);
+      },
+    });
+    if (!stopNow) return;
+    stop.current = stopNow;
+    setListening(true);
+  };
+
   // a question that comes with the link is asked at once
   useEffect(() => {
     if (!params.q || fromLink.current || !found.length) return;
@@ -106,7 +146,7 @@ export default function Ask() {
             style={[styles.input, { color: c.ink }]}
             value={text}
             onChangeText={setText}
-            placeholder={tries[0] ?? 'When did I meet Leo?'}
+            placeholder={listening ? 'Listening…' : (tries[0] ?? 'When did I meet Leo?')}
             placeholderTextColor={c.soft}
             returnKeyType="search"
             onSubmitEditing={() => run(text)}
@@ -114,9 +154,25 @@ export default function Ask() {
             autoFocus={!params.q && Platform.OS !== 'web'}
             accessibilityLabel="Your question"
           />
+          {lang ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={listening ? 'Stop listening' : 'Speak your question'}
+              onPress={speak}
+              hitSlop={8}
+              style={[styles.mic, { backgroundColor: listening ? c.accent : 'transparent' }]}
+            >
+              <Icon name={listening ? 'stop' : 'mic'} size={17} color={listening ? c.onAccent : c.accent} />
+            </Pressable>
+          ) : null}
         </View>
         <Button title="Ask" disabled={!text.trim()} onPress={() => run(text)} />
       </View>
+      {unheard ? (
+        <T kind="small" soft>
+          {UNHEARD[unheard]}
+        </T>
+      ) : null}
 
       {result === null ? (
         <>
@@ -335,6 +391,7 @@ function Line({ entry, n, last, big }: { entry: Entry; n?: number; last?: boolea
 const styles = StyleSheet.create({
   ask: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   field: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, paddingHorizontal: 12 },
+  mic: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', marginRight: -4 },
   input: { flex: 1, fontSize: 17, paddingVertical: 13 },
   tries: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },

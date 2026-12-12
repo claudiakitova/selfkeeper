@@ -42,7 +42,7 @@
       [
         "expo-media-library",
         {
-          "photosPermission": "Selfkeeper reads the day and place of your photos to put your life together month by month. Your photos stay on this iPhone and are never sent anywhere.",
+          "photosPermission": "Selfkeeper reads the day and place of your photos to put your life together month by month. Your photos stay on this phone and are never sent anywhere.",
           "savePhotosPermission": false,
           "preventAutomaticLimitedAccessAlert": true,
           "granularPermissions": [
@@ -67,7 +67,15 @@
       "./plugins/with-android-signing.js",
       "./plugins/with-home-network.js",
       "./plugins/with-on-device-model.js",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Selfkeeper listens only when you tap the microphone in Ask, and turns your question into text on this phone. Your voice is not saved or sent anywhere.",
+          "speechRecognitionPermission": "Your question is turned into text on this phone and never sent anywhere.",
+          "androidSpeechServicePackages": ["com.google.android.as"]
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false

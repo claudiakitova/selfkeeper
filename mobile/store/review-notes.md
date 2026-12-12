@@ -12,6 +12,8 @@ Paste into App Store Connect → the version → App Review Information → Note
 >
 > "Ask about my life", the field at the top of My life, searches the person's own data on the device. On devices with Apple Intelligence (iOS 26 or later), Apple's Foundation Models framework writes a short answer from the lines that match, with the on-device model (SystemLanguageModel); nothing is sent. In the made-up life, try "When did I meet Leo?".
 >
+> The microphone button in that field asks for microphone access. Speech is recognized on the device only (SFSpeechRecognitionRequest.requiresOnDeviceRecognition), the recognized words fill the question field, and the audio is neither stored nor sent. The button appears only where the device can recognize speech on the device.
+>
 > "Add chats, posts and music" links to services' own data-download pages (for example takeout.google.com) or opens their apps (WhatsApp, Google Maps). The app doesn't sign in to them. "Add files" opens the system file picker; the app reads only the files the person picks, on the device, and keeps their text parts in its own storage.
 
 No demo account is needed: there is no sign-in.
@@ -23,6 +25,7 @@ App Store Connect → App Privacy → "Do you or your third-party partners colle
 That's accurate because:
 - the app makes no network requests of its own, except downloading the person's own file from their own computer on their home Wi-Fi when they ask (nothing is sent from the phone);
 - the day and place of photos, the text of downloads the person adds, notes and homes are stored only on the device;
+- a question spoken into Ask is recognized on the device, and the audio is neither stored nor sent;
 - it includes no analytics, ads or crash-reporting code.
 
 If you ever add crash reports or anything else that sends data, these answers have to change first.
