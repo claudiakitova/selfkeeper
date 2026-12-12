@@ -1,6 +1,6 @@
-// The first pages: your digital self (what it is and how Selfkeeper makes it), how long it takes, and what it gives you.
-// Swipe or press Next. Before anything is read they lead to Where to start (start.tsx); My data opens them again
-// (app/intro.tsx).
+// The first pages: your digital self (what it is and how Selfkeeper makes it), what's under the hood, how long it takes,
+// and what it gives you. Swipe or press Next. Before anything is read they lead to Where to start (start.tsx); My data
+// opens them again (app/intro.tsx).
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
@@ -107,6 +107,35 @@ function Waits() {
   );
 }
 
+/** What happens inside the phone, for anyone who wants to know before trusting it with their life. Each line is what the
+ * code does: photos.ts, towns.ts, imports.ts, store.ts, and the tests that compare the phone with the computer app. */
+function UnderTheHood() {
+  return (
+    <>
+      <T kind="display">Under the hood</T>
+      <T soft>There&apos;s no Selfkeeper server and no AI. Your digital self is made inside this {PHONE}.</T>
+      <Point icon="camera" tint="photo" title="Photos: when and where">
+        It reads only the date and place saved with each photo. The pictures stay in your photo library, never copied or
+        changed.
+      </Point>
+      <Point icon="map" tint="place" title="Places: worked out offline">
+        From a list of towns inside the app. Home is where your photos keep coming back to; shorter stays are trips.
+      </Point>
+      <Point icon="download" tint="post" title="Downloads: only the text">
+        It takes only the text out of each download (chats, posts, lists), never the photos or videos, and keeps it to
+        read again after an update.
+      </Point>
+      <Point icon="archive" tint="work" title="Kept in its own folder">
+        Small files in Selfkeeper&apos;s folder, backed up with the rest of your {PHONE}. A save never leaves a
+        half-written file.
+      </Point>
+      <Point icon="code" tint="plain" title="Open rules">
+        The same rules as the Selfkeeper computer app, with tests that compare the two. The code is open on GitHub.
+      </Point>
+    </>
+  );
+}
+
 /** How your digital self grows: today from the photos, over the next weeks from the copies, then on its own. */
 function HowLong() {
   return (
@@ -151,9 +180,11 @@ function WhatItGives() {
 
 export type Page = { name: string; body: ReactNode };
 
-/** Your digital self, how long it takes, what it gives you: the pages before Where to start, and in My data. */
+/** Your digital self, under the hood, how long it takes, what it gives you: the pages before Where to start, and in My
+ * data. */
 export const INTRO: Page[] = [
   { name: 'Your digital self', body: <DigitalSelf /> },
+  { name: 'Under the hood', body: <UnderTheHood /> },
   { name: 'How long it takes', body: <HowLong /> },
   { name: 'What it gives you', body: <WhatItGives /> },
 ];

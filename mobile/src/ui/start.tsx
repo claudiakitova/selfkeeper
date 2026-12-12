@@ -18,7 +18,7 @@ export function Loading() {
   );
 }
 
-/** The first screen: your digital self, how long it takes, what it gives you, then where to start. Someone who was already
+/** The first screen: your digital self, under the hood, how long it takes, what it gives you, then where to start. Someone who was already
  * asked for their photos, or hit a problem, opens on Where to start, where the answer is. */
 export function Welcome() {
   const { access, problem, canReadPhotos } = useLife();

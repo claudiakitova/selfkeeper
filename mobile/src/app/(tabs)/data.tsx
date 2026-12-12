@@ -58,7 +58,7 @@ export default function MyData() {
       </Group>
 
       <Group>
-        <Row icon="info" tint="plain" title="How Selfkeeper works" detail="Your digital self: how long it takes and what it gives you" onPress={() => router.push('/intro')} />
+        <Row icon="info" tint="plain" title="How Selfkeeper works" detail="Your digital self, and what's under the hood" onPress={() => router.push('/intro')} />
         <Row
           icon="lock"
           tint="book"
