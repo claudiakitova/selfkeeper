@@ -58,6 +58,8 @@ export function Screen({ children, padTop = true, tab = false }: { children: Rea
       style={{ flex: 1, backgroundColor: c.bg }}
       contentContainerStyle={{ paddingHorizontal: space.gutter, paddingTop: top, paddingBottom: bottom, gap: space.gap }}
       contentInsetAdjustmentBehavior={tab && ios ? 'automatic' : 'never'}
+      // a button pressed while the keyboard is up works on the first tap, instead of only closing the keyboard
+      keyboardShouldPersistTaps="handled"
     >
       {children}
     </ScrollView>

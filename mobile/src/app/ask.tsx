@@ -5,7 +5,7 @@
 
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Keyboard, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { downloadModel, MODEL_NAME, modelStatus, PHONE_CHARS, writeOnPhone, type ModelStatus } from '../../modules/on-device-model';
 import { answer, examples, records, type Answer, type Entry } from '../core/ask.ts';
@@ -66,6 +66,7 @@ export default function Ask() {
     async (given: string) => {
       const question = given.trim();
       if (!question) return;
+      Keyboard.dismiss(); // the answer needs the room
       latest.current = question;
       setText(question);
       setFailed(false);
