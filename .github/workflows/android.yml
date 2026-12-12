@@ -54,6 +54,14 @@ jobs:
           tasks="assembleRelease"
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then tasks="assembleRelease bundleRelease"; fi
           ./gradlew $tasks --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+      - name: nothing leaves the phone (ML Kit's usage reports have nowhere to go)
+        run: |
+          # Gemini Nano comes through Google's ML Kit, which is built to send Google usage reports through the data
+          # transport library. plugins/with-on-device-model.js removes the entry that library sends them through.
+          manifests=$(grep -rl "MlKitInitProvider" android/app/build/intermediates --include=AndroidManifest.xml || true)
+          if [ -z "$manifests" ]; then echo "The app's merged manifest wasn't found"; exit 1; fi
+          if grep -l "TransportBackendDiscovery" $manifests; then echo "ML Kit's usage reports could leave the phone"; exit 1; fi
+          echo "Checked: $manifests"
       - name: name the files
         run: |
           version=$(node -p "require('./app.json').expo.version")

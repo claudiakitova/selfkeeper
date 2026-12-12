@@ -1,0 +1,24 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.ondevicemodel'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.ondevicemodel"
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+  }
+  lintOptions {
+    abortOnError false
+  }
+}
+
+dependencies {
+  // Gemini Nano, the model Android keeps on some phones (AICore), through Google's ML Kit. Needs Android 8.0 or later,
+  // which plugins/with-on-device-model.js sets. That plugin also cuts off ML Kit's usage reports to Google.
+  implementation 'com.google.mlkit:genai-prompt:1.0.0'
+}
