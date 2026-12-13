@@ -862,12 +862,47 @@ const looseLatin = (text: string) => {
  * alphabet ("Ле" and "Лео" find "Leo Hart"), with ё read as е, or by a short or full name ("Аня" finds "Anna Berg",
  * "Даниэль" finds "Daniel Ross"). */
 export function nameHas(name: string, typed: string): boolean {
+  return nameHasTyped(name, typedName(typed));
+}
+
+/** A name with everything it is compared by, worked out once: People search runs on every letter typed, over a
+ * thousand people, and working these out again each time took a phone half a second a letter. */
+type NameForms = { lower: string; folded: string; loose: string; parts: { folded: string; cyrillic: boolean; keys: NameKeys }[] };
+const nameForms = new Map<string, NameForms>();
+function formsOf(name: string): NameForms {
+  let forms = nameForms.get(name);
+  if (!forms) {
+    forms = {
+      lower: name.toLocaleLowerCase(),
+      folded: fold(name),
+      loose: looseLatin(name),
+      parts: (name.match(/[\p{L}\p{N}]+/gu) ?? []).map((part) => ({ folded: fold(part), cyrillic: isCyrillic(part), keys: nameKeys(part) })),
+    };
+    nameForms.set(name, forms);
+  }
+  return forms;
+}
+
+/** A typed word with what it is compared by, and the names it can stand for, worked out once for a whole list. */
+export type TypedName = { word: string; folded: string; asked: { loose: string; folded: string; cyrillic: boolean; keys: NameKeys }[] };
+export function typedName(typed: string): TypedName {
   const word = typed.toLocaleLowerCase();
-  if (name.toLocaleLowerCase().includes(word) || fold(name).includes(fold(word))) return true;
-  const parts = name.match(/[\p{L}\p{N}]+/gu) ?? [];
-  for (const asked of [word, ...otherNames(word)]) {
-    if (looseLatin(name).includes(looseLatin(asked))) return true;
-    if (parts.some((part) => sameName(asked, part) || (isCyrillic(asked) === isCyrillic(part) && fold(asked) === fold(part)))) return true;
+  return {
+    word,
+    folded: fold(word),
+    asked: [word, ...otherNames(word)].map((one) => ({ loose: looseLatin(one), folded: fold(one), cyrillic: isCyrillic(one), keys: nameKeys(one) })),
+  };
+}
+
+/** nameHas for a typed word made ready with typedName: the same answer, without the work done again for every name. */
+export function nameHasTyped(name: string, typed: TypedName): boolean {
+  const forms = formsOf(name);
+  if (forms.lower.includes(typed.word) || forms.folded.includes(typed.folded)) return true;
+  for (const asked of typed.asked) {
+    if (forms.loose.includes(asked.loose)) return true;
+    for (const part of forms.parts) {
+      if (asked.cyrillic !== part.cyrillic ? keysMatch(asked.keys, part.keys) : asked.folded === part.folded) return true;
+    }
   }
   return false;
 }
