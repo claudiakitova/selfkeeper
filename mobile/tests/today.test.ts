@@ -4,14 +4,14 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
-import { answer, records } from '../src/core/ask.ts';
+import { answer, records, summary } from '../src/core/ask.ts';
 import { buildLife } from '../src/core/life.ts';
 import type { Day } from '../src/core/moments.ts';
 import { Towns } from '../src/core/places.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 import {
-  addMonths, backInTouch, dailyQuestions, dataEnd, dataEndLine, dateLabel, greeting, howSoon, memories, memoryCards, memoryPages, nextStep,
-  personNamed, questionPool, upcoming, worth, yearlyText,
+  addMonths, askExample, backInTouch, dailyQuestions, dataEnd, dataEndLine, dataNotice, dateLabel, earlyEnds, firstSentence, greeted, greeting, howSoon,
+  memories, memoryCards, monthQuestions, newNote, nextStep, personNamed, questionPool, savedNote, upcoming, worth, yearlyDates, yearlyText,
 } from '../src/core/today.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
@@ -32,51 +32,83 @@ test('the date and a greeting by the clock', () => {
   assert.equal(greeting(23), 'Good evening');
 });
 
-const pagesOn = (today: string) => {
-  const { days } = memories(life, today, placeOf);
-  return memoryPages(days, placeOf);
-};
+const pagesOn = (today: string) => memories(life, today, placeOf, files.replies).cards;
+const keyOf = (card: { day: string; kind: string }) => `${card.day}:${card.kind}`;
 
-test('on this exact day: my own words first, then the photos, never on one card', () => {
-  const { days, shift } = memories(life, '2026-03-14', placeOf);
-  assert.equal(shift, 0);
-  assert.deepEqual(days.map((d) => d.year), ['2021', '2020']);
-  const [met, photo] = pagesOn('2026-03-14');
+test('on this exact day: my own words lead, and a photo and words are never on one card', () => {
+  const { cards, near } = memories(life, '2026-03-14', placeOf, files.replies);
+  const [met] = cards;
   assert.equal(met.ago, '5 years ago');
   assert.equal(met.title, 'Met Leo'); // the note's title, not its whole text
   assert.equal(met.detail, 'my note');
   assert.equal(met.body, "At Anna's birthday party.");
   assert.equal(met.photoId, null);
   assert.equal(met.day, '2021-03-14'); // a card opens its day
-  assert.equal(photo.title, 'Berlin');
-  assert.equal(photo.detail, '1 photo that day');
-});
-
-test('a day with a note and a photo: a words page, then a photos page, both opening that day', () => {
-  const cards = pagesOn('2026-04-05');
-  assert.deepEqual(
-    cards.map((c) => [c.title, c.detail, !!c.photoId]),
-    [['Two weeks in Japan', 'my note', false], ['Tokyo', '1 photo that day', true]],
-  );
-  assert.ok(cards.every((c) => c.day === '2025-04-05'));
+  assert.ok(near, 'other pages come from the days around it');
+  assert.equal(pagesOn('2026-04-05')[0].title, 'Two weeks in Japan');
   // no card ever has both a photo and words of mine, on any day of the year
   for (let n = 0; n < 366; n += 1) {
     const today = new Date(Date.UTC(2026, 0, 1 + n)).toISOString().slice(0, 10);
     for (const card of pagesOn(today)) {
-      if (card.photoId) assert.ok(card.kind === 'photos' && !card.body && !/note|post|diary/.test(card.detail), `${today}: ${card.title}`);
+      if (card.photoId) assert.ok(card.kind === 'photos' && !card.body && !card.before && !/note|post|diary|reply/.test(card.detail), `${today}: ${card.title}`);
     }
   }
 });
 
-test('nothing on this day: the nearest days within three days, each with its date and that day\'s photos', () => {
-  const { days, shift } = memories(life, '2026-12-13', placeOf);
-  assert.equal(shift, 2);
-  assert.deepEqual(days.map((d) => d.day), ['2021-12-15', '2021-12-10']);
-  const card = pagesOn('2026-12-13')[0];
-  assert.equal(card.ago, '5 years ago · Dec 15');
-  assert.equal(card.title, 'Berlin'); // only photos: the place is the main line
-  assert.equal(card.detail, '2 photos that day'); // that day's photos, not the month's 3
-  assert.equal(card.day, '2021-12-15');
+test('memories for variety: other years first, words before a photo count, one Berlin week is one memory', () => {
+  // Dec 13, 2026: the testers saw two pages of "5 years ago, Berlin" from Dec 15 and Dec 10, 2021
+  const cards = pagesOn('2026-12-13');
+  assert.ok(cards.length >= 3);
+  assert.deepEqual(
+    cards.map((c) => [c.ago, c.before, c.title, c.detail]),
+    [
+      ['2 years ago', 'Anna wrote: Did you get home ok?', 'just got in. thank you for tonight ✨', 'my reply to Anna'],
+      ['5 years ago · Dec 15', '', 'Berlin', '2 photos that day'],
+      ['4 years ago', 'Grandpa wrote: Come visit soon', 'Next weekend, I promise', 'my reply to Grandpa'],
+      ['7 years ago · Dec 15', 'Mom wrote: Как ты?', 'всё хорошо, мам. позвоню вечером', 'my reply to Mom'],
+    ],
+  );
+  assert.equal(new Set(cards.map((c) => c.day.slice(0, 4))).size, cards.length, 'every page from another year');
+  const berlin2021 = cards.filter((c) => c.kind === 'photos' && c.day.startsWith('2021') && c.who === 'Berlin');
+  assert.equal(berlin2021.length, 1);
+  assert.notEqual(cards[0].kind, 'photos', 'words of mine lead, a photo count follows');
+});
+
+test('thirty days in a row: the first memory and both questions are new every day', () => {
+  const found = records(files, life, []);
+  let before: { lead: string; questions: string[] } | null = null;
+  const leads = new Set<string>();
+  for (let n = 0; n < 30; n++) {
+    const today = new Date(Date.UTC(2026, 11, 13 + n)).toISOString().slice(0, 10);
+    const cards = pagesOn(today);
+    const questions = dailyQuestions(life, found, today);
+    assert.ok(cards.length, today);
+    assert.equal(questions.length, 2, today);
+    if (before) {
+      assert.notEqual(keyOf(cards[0]), before.lead, `${today}: the same first memory as yesterday`);
+      for (const q of questions) assert.ok(!before.questions.includes(q), `${today}: "${q}" again`);
+    }
+    leads.add(keyOf(cards[0]));
+    before = { lead: keyOf(cards[0]), questions };
+  }
+  assert.ok(leads.size >= 20, `${leads.size} first memories in 30 days`);
+  // and the same all through two years, so no day of the year falls back to yesterday's
+  let lead = '';
+  for (let n = 0; n < 730; n++) {
+    const today = new Date(Date.UTC(2026, 0, 1 + n)).toISOString().slice(0, 10);
+    const first = pagesOn(today)[0];
+    const now = first ? keyOf(first) : '';
+    assert.ok(!now || now !== lead, `${today}: ${now}`);
+    lead = now;
+  }
+});
+
+test('what Mira sees on Dec 13 and Dec 14, 2026: another memory and two other questions', () => {
+  const found = records(files, life, []);
+  assert.deepEqual(dailyQuestions(life, found, '2026-12-13'), ['What was I listening to in December 2022?', 'Who did I talk to most in December 2021?']);
+  assert.deepEqual(dailyQuestions(life, found, '2026-12-14'), ['What did I do in December 2021?', 'What was I listening to in December 2021?']);
+  assert.equal(pagesOn('2026-12-13')[0].title, 'just got in. thank you for tonight ✨');
+  assert.equal(pagesOn('2026-12-14')[0].title, 'long. tell you over dinner');
 });
 
 test('what a day has to remember: words, a trip or a first message, then photos away, then photos at home', () => {
@@ -90,34 +122,39 @@ test('what a day has to remember: words, a trip or a first message, then photos 
   // the exact day has only photos at home, two days later has a note: the note comes first, with its date
   const notes = [{ id: 'a', date: '2021-12-12', title: 'Bought a piano', note: '' }];
   const life2 = buildLife(photos, notes, [], towns, files);
-  const today = '2026-12-10'; // Dec 10, 2021 has one photo in Berlin
-  const { days } = memories(life2, today, placeOf);
-  assert.deepEqual(days.map((d) => d.day), ['2021-12-12', '2021-12-10']); // Dec 15's photos at home don't come in
-  const cards = memoryPages(days, placeOf);
+  const cards = memories(life2, '2026-12-12', placeOf).cards;
   assert.equal(cards[0].title, 'Bought a piano');
-  assert.equal(cards[0].ago, '5 years ago · Dec 12');
-  assert.equal(cards[1].ago, '5 years ago');
-  assert.ok(cards.length <= 6);
+  assert.equal(cards[0].ago, '5 years ago');
+  assert.ok(cards.length <= 4);
+  // my reply in a chat is a memory of its own: what they wrote over it, my answer as the main line
+  const reply = memoryCards(
+    { year: '2021', yearsAgo: 5, day: '2021-12-15', moments: [{ kind: 'reply', text: "pasta. it's always pasta", person: 'Leo Hart', said: 'What do you want for dinner?' }, { kind: 'photos', text: '2 photos', photoIds: ['p', 'q'] }] },
+    0,
+    () => 'Berlin',
+  );
+  assert.deepEqual(reply.map((c) => [c.kind, c.before, c.title, c.detail, c.photoId]), [
+    ['reply', 'Leo wrote: What do you want for dinner?', "pasta. it's always pasta", 'my reply to Leo', null],
+    ['photos', '', 'Berlin', '2 photos that day', 'p'],
+  ]);
 });
 
-test('the day before wins a tie, and nothing further than three days away', () => {
-  assert.deepEqual(memories(buildLife([], [], [], towns), '2026-12-13'), { days: [], shift: 0 });
+test('a memory leads on its own day, and nothing further than two weeks away', () => {
+  assert.deepEqual(memories(buildLife([], [], [], towns), '2026-12-13'), { cards: [], near: false });
   const withNotes = buildLife([], [{ id: 'a', date: '2024-06-08', title: 'Before', note: '' }, { id: 'b', date: '2024-06-12', title: 'After', note: '' }], [], towns);
-  const near = memories(withNotes, '2026-06-10');
-  assert.equal(near.shift, -2);
-  assert.equal(memoryPages(near.days, placeOf)[0].title, 'Before');
-  assert.equal(memories(withNotes, '2026-06-16').days.length, 0, 'four days away is not this day');
+  assert.equal(memories(withNotes, '2026-06-12').cards[0].title, 'After');
+  assert.equal(memories(withNotes, '2026-06-12').cards[0].ago, '2 years ago');
+  assert.deepEqual(memories(withNotes, '2026-06-10').cards.map((c) => c.ago), ['2 years ago · Jun 12', '2 years ago · Jun 8']);
+  assert.equal(memories(withNotes, '2026-06-27').cards.length, 0, 'fifteen days away is not around this day');
 });
 
 test('across new year: a memory from the next days keeps its years right', () => {
   const life2 = buildLife([], [{ id: 'a', date: '2025-01-01', title: 'New year in Kraków', note: '' }], [], towns);
-  const { days, shift } = memories(life2, '2026-12-31');
-  assert.equal(shift, 1);
-  assert.equal(days[0].day, '2025-01-01');
-  assert.equal(days[0].yearsAgo, 2);
-  const lastYear = memories(life2, '2025-12-31');
-  assert.equal(memoryCards(lastYear.days[0], lastYear.shift, placeOf)[0].ago, '1 year ago · Jan 1');
-  assert.equal(memories(life2, '2025-01-02').days.length, 0, 'yesterday is not a memory yet');
+  const { cards, near } = memories(life2, '2026-12-31');
+  assert.ok(near);
+  assert.equal(cards[0].day, '2025-01-01');
+  assert.equal(cards[0].ago, '2 years ago · Jan 1');
+  assert.equal(memories(life2, '2025-12-31').cards[0].ago, '1 year ago · Jan 1');
+  assert.equal(memories(life2, '2025-01-02').cards.length, 0, 'yesterday is not a memory yet');
 });
 
 test('a diary line stays folded', () => {
@@ -144,6 +181,8 @@ test('two questions a day, from this life only, that Ask can answer, and none tw
   // every question the rules can make, on days all through the year, finds records from the time it names
   const all = new Set<string>();
   for (const today of ['2026-12-13', '2026-03-10', '2026-07-01', '2027-02-20']) for (const q of questionPool(life, found, today)) all.add(q);
+  // and every question of this month in other years, all through the year
+  for (let month = 0; month < 12; month++) for (let day = 1; day <= 28; day += 9) for (const q of dailyQuestions(life, found, new Date(Date.UTC(2026, month, day)).toISOString().slice(0, 10))) all.add(q);
   assert.ok(all.has('When did I last talk to Daniel Ross?'));
   assert.ok(all.has('What did I do in December 2024?'));
   assert.ok(all.has('Who did I talk to most in 2022?'));
@@ -186,11 +225,16 @@ test('coming up: birthdays from my calendar come back every year, with the perso
 
 test('coming up: at most three in the next 45 days, or the next one however far', () => {
   const soon = upcoming(life, '2026-03-14');
-  assert.deepEqual(soon.map((c) => c.when), ['in 3 weeks', 'in 3 weeks']);
-  assert.deepEqual(soon.map((c) => c.text), ['4 years since: Moved in with Leo', '1 year since: Two weeks in Japan']); // today's is in On this day
+  assert.deepEqual(soon.map((c) => c.when), ['in 3 weeks', 'in 3 weeks', 'in 8 weeks']);
+  // today's is in On this day; the next birthday is always there, however far
+  assert.deepEqual(soon.map((c) => c.text), ['4 years since: Moved in with Leo', '1 year since: Two weeks in Japan', "Mom's birthday"]);
   assert.ok(upcoming(life, '2026-06-18').some((c) => c.text === '4 years since I set off for Lisbon, Cascais'));
-  // nothing within 45 days: the single next one, with how long
-  assert.deepEqual(upcoming(life, '2026-12-13').map((c) => [c.text, c.when, c.day]), [['8 years since: Started at the bookshop', 'in 3 months', '2027-03-01']]);
+  // nothing within 45 days: the next birthday however far (it lost to an anniversary 12 days earlier before), then the
+  // next of the rest
+  assert.deepEqual(upcoming(life, '2026-12-13').map((c) => [c.text, c.when, c.day]), [
+    ["Anna's birthday", 'in 3 months', '2027-03-13'],
+    ['8 years since: Started at the bookshop', 'in 3 months', '2027-03-01'],
+  ]);
   const withPlans = buildLife(
     photos,
     [
@@ -203,7 +247,7 @@ test('coming up: at most three in the next 45 days, or the next one however far'
   );
   const items = upcoming(withPlans, '2026-03-14');
   assert.equal(items.length, 3);
-  assert.deepEqual(items[0], { key: 'planp', day: '2026-03-20', text: 'Visit Grandpa', when: 'plan · in 6 days', plan: true, person: null });
+  assert.deepEqual(items[0], { key: 'planp', day: '2026-03-20', text: 'Visit Grandpa', when: 'plan · in 6 days', plan: true, person: null, birthday: false, from: '2026-03-20', note: 'p' });
   assert.equal(upcoming(withPlans, '2026-12-13').find((c) => c.text === 'Japan again')?.when, 'plan · 2027');
   assert.equal(howSoon('2026-12-13', '2026-12-13'), 'today');
   assert.equal(howSoon('2026-12-14', '2026-12-13'), 'tomorrow');
@@ -211,6 +255,92 @@ test('coming up: at most three in the next 45 days, or the next one however far'
   assert.equal(howSoon('2027-01-03', '2026-12-13'), 'in 3 weeks');
   assert.equal(howSoon('2027-03-01', '2026-12-13'), 'in 3 months');
   assert.equal(howSoon('2028-12-13', '2026-12-13'), 'in 2 years');
+});
+
+test('coming up: birthdays from clear words in my posts and my own chat messages, never from a greeting sent to me', () => {
+  // "С днём рождения, мама! Happy birthday, Mom." on May 9, 2021 is Mom's birthday
+  const mom = upcoming(life, '2026-04-20').find((c) => c.birthday);
+  assert.deepEqual(mom && [mom.text, mom.day, mom.person, mom.from], ["Mom's birthday", '2026-05-09', 'Mom', '2021-05-09']);
+  assert.deepEqual(greeted('С днём рождения, мама! Happy birthday, Mom.'), { name: 'Mom', bare: false });
+  assert.deepEqual(greeted('с днем рождения, Маша!'), { name: 'Маша', bare: false });
+  assert.deepEqual(greeted('Happy birthday!!'), { name: null, bare: true });
+  assert.equal(greeted('Happy birthday to me'), null, 'never my own');
+  assert.equal(greeted('Happy birthday my love'), null);
+  assert.equal(greeted('Birthday gift ideas for a friend'), null);
+  // Anna wrote me "Happy birthday!!" on 16 dates: none of them is anybody's birthday
+  const all = yearlyDates(life, '2026-12-13', files.replies, files.me).filter((c) => c.birthday);
+  assert.deepEqual(all.map((c) => c.text).sort(), ["Anna's birthday", "Mom's birthday"]);
+  // my own bare "Happy birthday!" to someone counts once it is on the same day in two years; named, at once
+  const replies: [string, string, string, string][] = [
+    ['2022-10-02', 'Sofia Lind', 'hi', 'Happy birthday!!'],
+    ['2023-10-02', 'Sofia Lind', 'hi', 'happy birthday 🎂'],
+    ['2023-11-20', 'Leo Hart', 'call me', 'Happy birthday, Grandpa!'],
+    ['2024-06-01', 'Daniel Ross', 'thanks', 'Happy birthday!'],
+  ];
+  const mine = yearlyDates(life, '2026-09-01', replies).filter((c) => c.birthday);
+  assert.ok(mine.some((c) => c.text === "Sofia's birthday" && c.day === '2026-10-02'));
+  assert.ok(mine.some((c) => c.text === "Grandpa's birthday" && c.person === 'Grandpa'));
+  assert.ok(!mine.some((c) => c.person === 'Daniel Ross'), 'one bare greeting is not enough');
+  // and never mine, even when a post greets me by name
+  const me = upcoming(buildLife([], [], [], towns), '2026-01-01', 3, [['2024-02-02', 'Anna Berg', 'hey', 'Happy birthday, Mira!']], new Set(['mira novak', 'mira']));
+  assert.deepEqual(me, []);
+});
+
+test('coming up: every row opens something', () => {
+  for (const today of ['2026-12-13', '2026-03-10', '2026-04-20', '2026-06-18']) {
+    for (const item of upcoming(life, today, 3, files.replies, files.me)) assert.ok(item.person || item.from || item.note, `${today}: ${item.text}`);
+  }
+  const [anna, bookshop] = upcoming(life, '2026-12-13', 3, files.replies, files.me);
+  assert.equal(anna.person, 'Anna Berg'); // opens her page
+  assert.equal(bookshop.from, '2019-03-01'); // opens the day it happened
+  assert.ok(upcoming(life, '2026-06-18').some((c) => c.text === '4 years since I set off for Lisbon, Cascais' && c.from === '2022-07-02'));
+});
+
+test('one question with its answer from my own numbers, another each day, never one of the two chips', () => {
+  const found = records(files, life, []);
+  const answerOf = (today: string) => (q: string) => summary(found, q, today)?.text ?? null;
+  const shown: string[] = [];
+  for (let n = 0; n < 10; n++) {
+    const today = new Date(Date.UTC(2026, 11, 13 + n)).toISOString().slice(0, 10);
+    const chips = dailyQuestions(life, found, today);
+    const example = askExample(life, today, answerOf(today), chips);
+    assert.ok(example, today);
+    assert.ok(!chips.includes(example.question));
+    assert.ok(/\d/.test(example.answer), `${example.answer}: an answer from my numbers`);
+    assert.ok(!example.answer.includes('Then '), 'one sentence');
+    if (shown.length) assert.notEqual(example.question, shown[shown.length - 1]);
+    shown.push(example.question);
+  }
+  assert.deepEqual(askExample(life, '2026-12-13', answerOf('2026-12-13')), { question: 'Who did I talk to most in 2023?', answer: 'In 2023 I wrote most with Anna Berg: 174 messages.' });
+  const day = Array.from({ length: 20 }, (_, n) => new Date(Date.UTC(2026, 11, 13 + n)).toISOString().slice(0, 10)).find(
+    (today) => askExample(life, today, answerOf(today))?.question === 'Who did I talk to most?',
+  );
+  assert.ok(day, 'the plainest question comes in its turn');
+  assert.equal(askExample(life, day, answerOf(day))?.answer, 'I wrote most with Anna Berg: 1,240 messages.');
+  assert.equal(firstSentence('My last trip was to Tokyo and Kyoto (Japan), Apr 5 to 18, 2025, 14 days.'), 'My last trip was to Tokyo and Kyoto (Japan), Apr 5 to 18, 2025, 14 days.');
+  assert.equal(askExample(buildLife([], [], [], towns), '2026-12-13', () => 'x'), null);
+});
+
+test('questions about this month in other years: a first message, a trip, who and what', () => {
+  const found = records(files, life, []);
+  const happened = new Set(found.filter((e) => e.day.length >= 7 && !['messages', 'music'].includes(e.kind)).map((e) => e.day.slice(0, 7)));
+  const december = monthQuestions(life, { happened }, '2026-12-13');
+  assert.equal(december[0], 'When did I first talk to Daniel Ross?'); // Dec 2, 2020
+  assert.ok(december.includes('Who did I talk to most in December 2021?'));
+  assert.ok(monthQuestions(life, { happened }, '2026-08-01').includes('What did I do in Lisbon in 2021?'));
+  assert.ok(december.every((q) => !/What happened in \d{4}\?/.test(q)), 'nothing as general as a whole year');
+});
+
+test('a note I just saved shows on Today, with its day to open', () => {
+  const notes = [
+    { id: 'a', date: '2021-03-14', title: 'Met Leo', note: '' },
+    { id: 'b', date: '2026-12-13', title: 'Snow at last', note: '' },
+  ];
+  assert.equal(newNote(new Set(['a', 'b']), notes), null);
+  assert.equal(newNote(new Set(['a']), notes)?.id, 'b');
+  assert.deepEqual(savedNote(notes[1], '2026-12-13'), { line: 'I saved my note: Snow at last.', link: "Open today's page", day: '2026-12-13', month: null });
+  assert.equal(savedNote(notes[0], '2026-12-13').link, 'Open Mar 14, 2021');
+  assert.equal(savedNote({ id: 'c', date: '2027-02', title: 'Japan again', note: '' }, '2026-12-13').link, 'Open February 2027');
 });
 
 test('someone to get back in touch with: by the end of my data, one to one, the same all week', () => {
@@ -229,7 +359,12 @@ test('someone to get back in touch with: by the end of my data, one to one, the 
 test('where my data ends, said once it is more than three months old', () => {
   const end = dataEnd(life, '2026-12-13');
   assert.equal(end, '2025-08-28');
-  assert.equal(dataEndLine(end, '2026-12-13'), 'My data runs to Aug 28, 2025. Newer copies of my chats and posts bring it up to now.');
+  assert.equal(dataEndLine(end, '2026-12-13'), 'My data runs to Aug 28, 2025.');
+  // sleep and steps end two months before the rest: said, so a question about last summer's sleep isn't a surprise
+  assert.equal(earlyEnds(life, end), 'My sleep and steps stop at Jun 30, 2025.');
+  assert.equal(dataNotice(life, '2026-12-13'), 'My data runs to Aug 28, 2025. My sleep and steps stop at Jun 30, 2025.');
+  assert.equal(dataNotice(life, '2025-09-01'), 'My sleep and steps stop at Jun 30, 2025.', 'fresh data, but two kinds end early');
+  assert.equal(earlyEnds(buildLife([], [], [], towns), null), null);
   assert.equal(dataEndLine(end, '2025-11-28'), null, 'three months is still fresh');
   assert.ok(dataEndLine(end, '2025-11-29'));
   assert.equal(dataEndLine(null, '2026-12-13'), null);

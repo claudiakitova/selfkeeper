@@ -1,5 +1,5 @@
-// Memories from this day in other years, as big cards to swipe, one thing on each: words of mine (a note, a post, a
-// trip) on a calm card, or that day's photos filling the card with the place over them. A photo and my words are never
+// Memories from this day in other years, as big cards to swipe, one thing on each: words of mine (a note, a post, my
+// reply in a chat with what they wrote over it, a trip) on a calm card, or that day's photos filling the card with the place over them. A photo and my words are never
 // on one card, so a picture is never read as a picture of what I wrote. Dots under the pages show where I am and take
 // me to a page. A tap on a card opens that day.
 
@@ -126,6 +126,7 @@ const ICONS: Record<string, [IconName, Hue]> = {
   note: ['note', 'note'],
   trip: ['trip', 'trip'],
   first: ['message', 'people'],
+  reply: ['message', 'people'],
   post: ['post', 'post'],
   diary: ['diary', 'note'],
   calendar: ['calendar', 'calendar'],
@@ -142,7 +143,12 @@ function WordsMemory({ card }: { card: MemoryCard }) {
         <T kind="tiny" soft style={styles.ago}>
           {card.ago.toUpperCase()}
         </T>
-        <T kind="display" lines={3}>
+        {card.before ? (
+          <T kind="small" soft lines={2}>
+            {card.before}
+          </T>
+        ) : null}
+        <T kind="display" lines={card.before ? 2 : 3}>
           {card.title}
         </T>
         {card.body ? (
