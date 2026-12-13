@@ -37,12 +37,31 @@ export function LifeTurn({ asked, next, ask }: { asked: Asked; next?: string[]; 
           {`${MODEL_NAME} couldn’t write an answer this time. Here’s what matches.`}
         </T>
       ) : null}
+      {/* a typo read as a word my life has: say which, so the lines below make sense */}
+      {result?.meant?.length ? (
+        <T kind="small" soft>
+          {`Searched for ${result.meant.map(([typed, used]) => `“${used}” instead of “${typed}”`).join(', ')}.`}
+        </T>
+      ) : null}
       {/* I asked about a time with nothing in it: say so, so the closest lines aren't taken for that time */}
       {result && result.kind !== 'nothing' && result.outside ? (
         <Card tint="accent">
           <T kind="subheading">{`Nothing from ${result.outside}`}</T>
-          <T kind="small">My life has nothing dated then. These are the closest in time.</T>
+          <T kind="small">
+            {result.latest
+              ? `My life’s lines end in ${result.latest}. These are the latest.`
+              : 'My life has nothing dated then. These are the closest in time.'}
+          </T>
         </Card>
+      ) : null}
+      {/* counted from my own lines with no AI: the answer itself, above the lines it comes from */}
+      {result && result.kind !== 'nothing' && result.summary ? (
+        <>
+          <Label>From my numbers</Label>
+          <Card>
+            <T kind="heading">{result.summary}</T>
+          </Card>
+        </>
       ) : null}
       {result?.kind === 'written' ? <Written text={result.text} sources={result.sources} all={result.records} /> : null}
       {result?.kind === 'unsure' || result?.kind === 'unchecked' ? (

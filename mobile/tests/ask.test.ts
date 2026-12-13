@@ -9,6 +9,8 @@ import {
   answer,
   askedTime,
   checked,
+  corrected,
+  dataEnds,
   datesIn,
   examples,
   fitting,
@@ -20,6 +22,7 @@ import {
   records,
   search,
   sentences,
+  summary,
   SYSTEM,
   words,
   type Entry,
@@ -69,6 +72,11 @@ test('every question finds the same records, from its words and dates', async ()
     assert.deepEqual(numbered(search(mine, q.question, 10, want.today)), q.closest, q.question);
     assert.equal(askedTime(q.question, want.today), q.asked, q.question);
     assert.equal(outsideTime(search(mine, q.question, 30, want.today), q.question, want.today), q.outside, q.question);
+    assert.equal(dataEnds(mine, q.question, want.today), q.ends, q.question);
+    assert.deepEqual(corrected(mine, q.question, want.today).meant, q.meant, q.question);
+    const said = summary(mine, q.question, want.today);
+    assert.equal(said?.text ?? null, q.summary, q.question);
+    assert.deepEqual(numbered(said?.records ?? []), q.backing, q.question);
   }
 });
 
@@ -83,8 +91,8 @@ test("a tester's everyday questions about Mira, as on the computer", async () =>
   ]);
   assert.equal(best('Did I ever go to Mars?', 30).length, 0); // a name no record has
   assert.equal(best('Did I read "War and Peace"?', 30).length, 0); // a phrase no record has
-  // feelings find the mood diary, not a chat line that says "Happy birthday!!"
-  assert.equal(line(best('was I happy last year?', 1)[0]), 'Jan 2025 · mood · Mood mostly bad (14 days)');
+  // feelings find the mood diary, not a chat line that says "Happy birthday!!", and "happy" puts the happiest month first
+  assert.equal(line(best('was I happy last year?', 1)[0]), 'Apr 2025 · mood · Mood mostly rad (14 days)');
   assert.ok(!best('was I happy last year?', 10).some((entry) => entry.kind === 'chat'));
   assert.match(line(best('How many steps did I walk in April 2025?', 1)[0]), /^Apr 2025 · steps/);
   // everyday times

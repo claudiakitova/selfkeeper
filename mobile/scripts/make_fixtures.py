@@ -6,8 +6,8 @@
 The phone app's places, dates, timeline, export readers, Ask, How I think and the twin are a port of toolkit/lifekeeper.
 These fixtures are what the original says for thousands of locations, made-up years of travel, every format its own
 tests check, the demo person's exports, the questions asked about her and the messages sent to her twin, so a test fails
-the moment the two disagree. Run it again after changing places.py, lifekeeper.py, ask.py, think.py or twin.py, and
-commit the result.
+the moment the two disagree. Run it again after changing places.py, lifekeeper.py, ask.py, answers.py, think.py or
+twin.py, and commit the result.
 """
 import base64
 import csv
@@ -215,14 +215,29 @@ QUESTIONS = [
     "When did I last talk to Sofia?", "Was I more active since 2025?", "Did I see Grandpa recently?", "What did I do in the last 3 years?",
     "Как я спала в прошлом году?", "Что было позапрошлым летом?", "Что я делала два года назад?", "Мне было грустно недавно?",
     "What did I do last week?", "How was I yesterday?", "the summer before last", "Was I lonely in 2020?",
+    # what seven testers asked, word for word: a sentence from the numbers, or better lines
+    "who do i text the most", "what was my last trip", "what did I do last Christmas", "who did I talk to least",
+    "which year did I take the most photos", "how many countries have I been to", "how many books did I read in 2023",
+    "how many messages did I send Anna in 2020", "when was I happiest", "what happened", "what have I been up to recently",
+    "when did I get my cat?", "when was i sad", "lisbn", "what did i do for my bday", "did i ever go to brazil",
+    "How does this year compare with last year?",
+    # more of the same shapes and words
+    "who did I talk to least in 2025", "what was my longest trip", "what was my shortest trip", "how many trips did I take in 2023",
+    "how many photos did I take in 2025", "how many posts did I write in 2021", "how many facebook posts did I write",
+    "how many AI chats did I start in 2023", "how many calendar events in 2021", "how many msgs with mum in 2021",
+    "when did I last text my mum", "which year did I post the most", "which year did I text the most", "do I walk less than before",
+    "How do 2024 and 2023 compare?", "when did I last go to Lisbon", "when was I happiest in 2023", "what was my last trip with Leo",
+    "mvoe", "what's new", "what did I do last Halloween", "what did I do on New Year's Eve 2023", "Что я делала на Новый год?",
+    "в прошлое Рождество", "have I ever been to Peru", "Did I ever go to Brazil?", "what did I do in 2010", "pics from lisbon",
+    'what did I do on "first day"',
 ]
 TODAY = "2026-12-13"  # "last summer" and the like are read as of this day, so the fixtures stay the same
 
 
 def demo_ask():
     """Ask on the demo person's life: every record ask.py makes from her exports, the ones it finds for each question (by
-    their place in that list), the words and dates it reads in a question, what a model is sent, and how a model's answer
-    is checked. The phone makes its records from the same downloads and photos, so the two lists must be the same."""
+    their place in that list), the words and dates it reads in a question, its typos, the sentence from the records'
+    numbers (answers.py) with the records behind it, what a model is sent, and how a model's answer is checked. The phone makes its records from the same downloads and photos, so the two lists must be the same."""
     found = ask.records(lifekeeper.build(ROOT / "demo" / "exports", []))
     place = {id(record): n for n, record in enumerate(found)}
     numbered = lambda records: [place[id(record)] for record in records]  # noqa: E731
@@ -230,10 +245,13 @@ def demo_ask():
     for question in QUESTIONS:
         years, months, spans = ask.dates_in(question, TODAY)
         chosen = ask.search(found, question, today=TODAY)
+        said = ask.summary(found, question, TODAY)
         questions.append({"question": question, "words": ask.words(question), "years": sorted(years), "months": sorted(months),
                           "spans": [list(span) for span in spans], "found": numbered(chosen),
                           "closest": numbered(ask.search(found, question, 10, TODAY)),
-                          "asked": ask.asked_time(question, TODAY), "outside": ask.outside(chosen, question, TODAY)})
+                          "asked": ask.asked_time(question, TODAY), "outside": ask.outside(chosen, question, TODAY),
+                          "ends": ask.data_ends(found, question, TODAY), "meant": [list(pair) for pair in ask.corrected(found, question, TODAY)[1]],
+                          "summary": said and said["text"], "backing": numbered(said["records"]) if said else []})
     sent = {}
     ask.answer(found, "When did I meet Leo?", lambda system, prompt: sent.update(system=system, prompt=prompt) or ask.NO_ANSWER)
     ask.answer(found, "Why did I leave Studio Kran?", lambda system, prompt: sent.update(why=prompt) or ask.NO_ANSWER)
