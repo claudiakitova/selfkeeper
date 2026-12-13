@@ -30,7 +30,7 @@ WHAT IT GIVES YOU
 • Where you lived, year by year. If Selfkeeper guesses wrong, say where you lived, and that wins.
 • Your life so far: your years, people, trips, countries and homes, your first photo, your longest trip.
 • On this day: what happened on today's date in other years.
-• Answers about your life: ask "When did I meet Leo?" and see what your notes and chats say. With Apple Intelligence, the answer is written for you too, on the phone.
+• Answers about your life: type or say "When did I meet Leo?" and see what your notes and chats say. With Apple Intelligence, the answer is written for you too, on the phone.
 • Now: who you're in touch with lately, anniversaries coming up, and the plans you write down.
 • Notes of your own: a move, a job, a person, a birth, a loss. They come first in every month.
 • Plain words and real dates, easy to read on a hard day. Large text and dark mode follow your phone's settings.
