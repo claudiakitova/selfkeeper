@@ -106,8 +106,9 @@ export default function Year() {
             {year.months.map((month, i) => {
               const name = MONTH_NAMES[Number(month.month.slice(5)) - 1];
               const home = life.homes.get(month.month);
-              // every row alike: what happened in words (or where home was), then the same small counts
-              const line = monthLine(month, home) || (home ? `At home in ${home}` : '');
+              // every row alike: what happened in words (or where home was, when it isn't the year's home the title
+              // already names), then the same small counts
+              const line = monthLine(month, home) || (home && home !== year.home ? `At home in ${home}` : '');
               return (
                 <PictureRow
                   key={month.month}
