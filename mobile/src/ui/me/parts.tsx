@@ -1,5 +1,5 @@
-// The pieces Me, People and "Add to my digital self" share: my face and name, the three numbers, a progress bar,
-// a person's row and a field to find someone by name.
+// The pieces Me, People, What made me well and What's kept share: my face and name, a progress bar, a person's row,
+// a row that opens in place, and a field to find someone by name.
 
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
@@ -7,7 +7,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { count, thousands, when } from '../../core/dates.ts';
 import type { Person } from '../../core/life.ts';
-import { chatName, initials, type Figure } from '../../core/me.ts';
+import { chatName, initials } from '../../core/me.ts';
 import { Avatar, Group, Icon, IconTile, T, type IconName } from '../kit';
 import { hue, space, type, useColors, type Hue } from '../theme';
 
@@ -32,30 +32,6 @@ export function Face({ name, sub }: { name: string | null; sub: string }) {
         </T>
       </View>
     </View>
-  );
-}
-
-/** Up to three numbers side by side, on white tiles; the whole row opens My life so far. */
-export function Figures({ items, onPress }: { items: Figure[]; onPress: () => void }) {
-  const c = useColors();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${items.map((x) => `${x.n} ${x.what}`).join(', ')}. My life so far`}
-      onPress={onPress}
-      style={({ pressed }) => [styles.figures, { opacity: pressed ? 0.8 : 1 }]}
-    >
-      {items.map((x) => (
-        <View key={x.what} style={[styles.figure, { backgroundColor: c.card, borderColor: c.border, boxShadow: c.shadow }]}>
-          <Text style={[type.number, { color: c.ink }]} numberOfLines={1} adjustsFontSizeToFit>
-            {x.n}
-          </Text>
-          <T kind="tiny" soft lines={1}>
-            {x.what}
-          </T>
-        </View>
-      ))}
-    </Pressable>
   );
 }
 
@@ -180,8 +156,6 @@ export function FindField({ value, onChange, placeholder }: { value: string; onC
 const styles = StyleSheet.create({
   face: { flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 4 },
   circle: { alignItems: 'center', justifyContent: 'center' },
-  figures: { flexDirection: 'row', gap: 8 },
-  figure: { flex: 1, borderWidth: 1, borderRadius: 16, borderCurve: 'continuous', paddingVertical: 12, paddingHorizontal: 12, gap: 1 },
   person: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 16 },
   personBody: { flex: 1, gap: 4, paddingVertical: 12, paddingRight: 16 },
   fold: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 13 },

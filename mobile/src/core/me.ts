@@ -1,4 +1,4 @@
-// Me, People and "Add to my digital self" in words: the name and three numbers at the top of Me, the parts of my
+// Me, People and "Add to my digital self" in words: the name and three numbers on Me, the parts of my
 // digital self sorted by where they stand, the next step in plain words, and the people I wrote to in an order I can
 // search.
 
@@ -38,7 +38,7 @@ export function sinceLine(life: Life | null): string {
 
 export type Figure = { n: string; what: string };
 
-/** The three numbers at the top of Me: photos, messages and countries when this life has them, else the next ones. */
+/** The three numbers on Me's "My life in numbers" row: photos, messages and countries when this life has them, else the next ones. */
 export function topNumbers(life: Life | null, countries: number): Figure[] {
   if (!life) return [];
   const people = life.people.filter((p) => !p.group).length;

@@ -1,11 +1,11 @@
-// Me: who I am, not where my data came from. My name and three numbers from my life so far, then how I think, what
-// made me well and my twin. Adding to my digital self and what Selfkeeper keeps are one row each at the bottom, then
-// the settings: dark mode, reading my photos again, the made-up life, and starting again.
+// Me: who I am, not where my data came from. My name and since when, then how I think, what made me well, my twin and
+// one quiet row with my life in numbers. Adding to my digital self and what Selfkeeper keeps are one row each, then the
+// settings: dark mode, reading my photos again and the made-up life. Starting over sits apart, at the very bottom.
 
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useMemo } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Alert, View } from 'react-native';
 
 import { myName, progressLine, sinceLine, topNumbers } from '../../../core/me.ts';
 import { lifeSoFar } from '../../../core/moments.ts';
@@ -13,13 +13,11 @@ import { building } from '../../../core/progress.ts';
 import { SAMPLE_PERSON } from '../../../core/sample.ts';
 import { Button, Card, Group, IconTile, Label, Row, Screen, Segmented, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
-import { Face, Figures } from '../../../ui/me/parts';
-import { useColors } from '../../../ui/theme';
+import { Face } from '../../../ui/me/parts';
 
 export default function Me() {
   const { startAgain, source, usesPhotos, startWithSample, startWithPhotos, canReadPhotos, readAgain, life, photos, files, me, checklist, look, changePrefs } =
     useLife();
-  const c = useColors();
   const sample = source === 'sample';
   const sofar = useMemo(() => (life ? lifeSoFar(life, photos) : null), [life, photos]);
   const numbers = topNumbers(life, sofar?.countries.length ?? 0);
@@ -30,19 +28,7 @@ export default function Me() {
     <Screen tab>
       <Face name={name} sub={sinceLine(life)} />
 
-      {numbers.length ? (
-        <View style={{ gap: 8 }}>
-          <Pressable accessibilityRole="button" onPress={() => router.push('/sofar')} hitSlop={6} style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <View style={{ flex: 1 }}>
-              <Label>My life so far</Label>
-            </View>
-            <T kind="tiny" style={{ color: c.accent, fontWeight: '600' }}>
-              All numbers
-            </T>
-          </Pressable>
-          <Figures items={numbers} onPress={() => router.push('/sofar')} />
-        </View>
-      ) : (
+      {numbers.length ? null : (
         <Card tint="accent">
           <T kind="subheading">Nothing in yet</T>
           <T kind="small">My digital self starts with my photos. Then my chats, posts and music, a part at a time.</T>
@@ -60,8 +46,18 @@ export default function Me() {
           title="My twin"
           detail="Drafts my reply to a message, the way I write"
           onPress={() => router.push({ pathname: '/ask', params: { reply: '' } })}
-          last
+          last={!numbers.length}
         />
+        {numbers.length ? (
+          <Row
+            icon="star"
+            tint="trip"
+            title="My life in numbers"
+            detail={numbers.map((x) => `${x.n} ${x.what}`).join(' · ')}
+            onPress={() => router.push('/sofar')}
+            last
+          />
+        ) : null}
       </Group>
 
       <Label>My data</Label>
@@ -88,7 +84,7 @@ export default function Me() {
           />
         </View>
         {!sample && usesPhotos ? <Row icon="refresh" tint="photo" title="Read my photos again" onPress={readAgain} /> : null}
-        {sample && canReadPhotos ? <Row icon="camera" tint="photo" title="My own life" detail="Leave the made-up life and read my photos" onPress={startWithPhotos} /> : null}
+        {sample && canReadPhotos ? <Row icon="camera" tint="photo" title="My own life" detail="Leave the made-up life and read my photos" onPress={startWithPhotos} last /> : null}
         {!sample ? (
           <Row
             icon="ai"
@@ -96,29 +92,40 @@ export default function Me() {
             title="Look at the made-up life"
             detail={`${SAMPLE_PERSON}, who doesn't exist`}
             onPress={() => startWithSample().then(() => router.navigate('/(home)'))}
+            last
           />
         ) : null}
-        <Row
-          icon="restart"
-          tint="calendar"
-          title="Delete everything and start over"
-          danger
-          onPress={() =>
-            Alert.alert(
-              'Delete everything and start over?',
-              'Selfkeeper forgets everything it kept: what it read from your photos and downloads, your notes, homes and plans. Your photos and files stay as they are.',
-              [
-                { text: 'Keep everything', style: 'cancel' },
-                { text: 'Forget everything', style: 'destructive', onPress: () => void startAgain() },
-              ],
-            )
-          }
-          last
-        />
       </Group>
       <T kind="tiny" soft style={{ textAlign: 'center' }}>
         Selfkeeper {Constants.expoConfig?.version ?? ''} · Free and open source (MIT)
       </T>
+
+      {/* apart from everything, at the very bottom: not the setting I'd touch by mistake */}
+      <View style={{ gap: 8, marginTop: 28 }}>
+        <Label>Start over</Label>
+        <Group>
+          <Row
+            icon="restart"
+            tint="calendar"
+            title="Delete everything and start over"
+            danger
+            onPress={() =>
+              Alert.alert(
+                'Delete everything and start over?',
+                'Selfkeeper forgets everything it kept: what it read from my photos and downloads, my notes, homes and plans. My photos and files stay where they are.',
+                [
+                  { text: 'Keep everything', style: 'cancel' },
+                  { text: 'Forget everything', style: 'destructive', onPress: () => void startAgain() },
+                ],
+              )
+            }
+            last
+          />
+        </Group>
+        <T kind="tiny" soft>
+          Removes everything Selfkeeper kept on this phone. My photos and files stay where they are.
+        </T>
+      </View>
     </Screen>
   );
 }
