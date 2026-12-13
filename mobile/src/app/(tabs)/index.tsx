@@ -35,6 +35,7 @@ export default function MyLife() {
     useLife();
   const sofar = useMemo(() => (life ? lifeSoFar(life, photos) : null), [life, photos]);
   const days = useMemo(() => (life ? onThisDay(life, today) : []), [life, today]);
+  const c = useColors();
   if (!life) return <Loading />;
   const sample = source === 'sample';
   const years = newestFirst ? [...life.years].reverse() : life.years;
@@ -83,6 +84,18 @@ export default function MyLife() {
 
       {days.length ? <OnThisDay days={days} sample={sample} today={today} /> : null}
       {sofar ? <SoFarCard sofar={sofar} /> : null}
+      <TapCard label="How I think" hint="My big choices and what matters to me, in my own words" onPress={() => router.push('/think')}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+          <IconTile name="diary" tint="note" size={36} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <T kind="subheading">How I think</T>
+            <T kind="small" soft>
+              My big choices and what matters to me, in my own words
+            </T>
+          </View>
+          <Icon name="chevron" size={14} color={c.faint} />
+        </View>
+      </TapCard>
 
       {!sample && !usesPhotos && canReadPhotos ? (
         <Card>

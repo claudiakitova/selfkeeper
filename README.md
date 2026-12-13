@@ -87,6 +87,10 @@ python toolkit/lifekeeper/ask.py path/to/your/exports "When did I meet Leo?"
 
 With no AI, it shows the records that match, and nothing leaves your computer. For a written answer, add a model you choose: one on your own computer (`--ollama gemma3`) or Google Gemini with your own key (`--gemini`). Every sentence of an answer has to cite a record, and a sentence with a date or number that isn't in its records is left out. A question that asks why also finds what you wrote around the time it happened. [Details](toolkit/lifekeeper/#ask-a-question).
 
+## How I think
+
+The page also shows my big choices, each with what I wrote around it about why, and what I say matters to me. It uses only my own words, quoted with their dates. [Details](toolkit/lifekeeper/#how-i-think).
+
 ## Getting your data
 
 - In the app, Get your data opens each service's download page, moves each export from your Downloads folder into your folder when it arrives, and copies iMessage, texts and every WhatsApp chat from an iPhone backup on your computer. [Details](toolkit/lifekeeper/#getting-your-data).

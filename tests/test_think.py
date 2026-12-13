@@ -1,0 +1,43 @@
+"""How I think: my big choices with what I wrote about why, and what matters to me. Only my own words, never quotes of
+others, the same on the computer as on the phone (mobile/tests/think.test.ts checks the phone against these rules).
+
+    python -m unittest discover -s tests
+"""
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "toolkit" / "lifekeeper"))
+import lifekeeper  # noqa: E402
+import think  # noqa: E402
+
+
+def entry(day, kind, text):
+    return {"day": day, "kind": kind, "text": text}
+
+
+class Think(unittest.TestCase):
+    def test_choices_values_and_why(self):
+        mind = think.thinking([
+            entry("2021-01-15", "X post", 'First real client feedback: "we love it, change everything". Welcome to design.'),
+            entry("2022-03-01", "my note", "Quit my job: I need more time for drawing."),
+            entry("2022-03-02", "diary", "Я решила уйти, потому что устала."),
+            entry("2022-03-05", "my note", "Grandpa turned 90"),
+            entry("2022-03", "LinkedIn", "Left Studio Kran"),
+        ])
+        self.assertEqual([value["text"] for value in mind["values"]], ["Quit my job: I need more time for drawing."])
+        self.assertEqual([choice["text"] for choice in mind["choices"]],
+                         ["Quit my job: I need more time for drawing.", "Я решила уйти, потому что устала.", "Left Studio Kran"])
+        self.assertEqual([why["text"] for why in mind["choices"][0]["why"]], ["Я решила уйти, потому что устала."])
+        self.assertEqual([why["text"] for why in mind["choices"][2]["why"]],
+                         ["Quit my job: I need more time for drawing.", "Я решила уйти, потому что устала."])
+
+    def test_the_demo_page_has_how_i_think(self):
+        page = lifekeeper.render(lifekeeper.build(str(ROOT / "demo" / "exports"), []), "Mira")
+        self.assertIn("<h2>How I think</h2>", page)
+        self.assertIn("“I want to lead projects of my own, and Lumen lets me.”", page)
+
+
+if __name__ == "__main__":
+    unittest.main()

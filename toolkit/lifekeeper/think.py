@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""How I think, in my own words: my big choices, each with what I wrote around it about why, and the sentences where I
+say what I want, need, love or believe.
+
+    python think.py EXPORTS
+
+Only quotes: nothing is summed up, scored or guessed. The words come from my notes, diary, posts, comments and Keep
+notes, the way Ask reads them (ask.py: records). The phone does the same (mobile/src/core/think.ts). Standard library
+only.
+"""
+import argparse
+import re
+import sys
+from pathlib import Path
+
+try:  # installed with pip: part of the lifekeeper package
+    from . import ask, lifekeeper
+except ImportError:  # run as a script from this folder
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import ask  # noqa: E402
+    import lifekeeper  # noqa: E402
+
+# where I speak in my own voice (AI chats are left out: their titles are made by the AI)
+VOICE = ("my note", "diary", "Facebook post", "Instagram post", "X post", "Instagram story", "comment", "Keep note")
+
+# a note that starts with a step I took: "Started at the bookshop", "Moved in with Leo"
+STEP = re.compile(r"^(?:started|moved|left|quit|adopted|married|bought|joined|signed|enrolled|graduated|начала|начал|переехала|"
+                  r"переехал|переехали|ушла|ушёл|ушел|уволилась|уволился|купила|купил|поступила|поступил)\b", re.IGNORECASE)
+
+# a sentence where I say I chose something: "I decided to stay", "я решила уйти"
+CHOSE = re.compile(r"\b(?:i|we)\s+(?:(?:finally|just|have|had)\s+)?(?:decided|chose|quit|resigned|said yes|said no|accepted|"
+                   r"turned down|gave up|handed in)\b"
+                   r"|\b(?:я|мы)\s+(?:решил\w*|выбрал\w*|уволил\w*|согласил\w*|отказал\w*)", re.IGNORECASE)
+
+# a sentence where I say what matters to me: "I want to lead projects of my own", "для меня важно"
+MATTERS = re.compile(r"\b(?:i|we)\s+(?:really\s+|still\s+|just\s+)?(?:want|need|love|believe|hope|care about|value|wish|miss)\w*"
+                     r"|\b(?:matters?|important|proud)\b"
+                     r"|\b(?:хочу|хотела|хотел|хотим|нужно|люблю|верю|надеюсь|ценю|важно|горжусь|мечтаю|скучаю)\b", re.IGNORECASE)
+
+# a sentence that gives a reason
+BECAUSE = re.compile(r"\b(?:because|so that)\b|\bпотому что\b|\bчтобы\b", re.IGNORECASE)
+
+# what someone else said, quoted: "we love it, change everything" is the client's, not mine
+QUOTED = re.compile(r'"[^"]*"|“[^”]*”|«[^»]*»')
+
+
+def said(found):
+    """Every sentence I wrote in my own voice, with the record it's from, oldest first."""
+    return [(record, sentence) for record in found if record["kind"] in VOICE for sentence in ask.sentences(record["text"])]
+
+
+def mine(sentence, pattern):
+    """Whether my own words in the sentence, leaving out what I quote, match the pattern."""
+    return bool(pattern.search(QUOTED.sub("", sentence)))
+
+
+def quote(record, sentence):
+    return {"day": record["day"], "kind": record["kind"], "text": sentence}
+
+
+def thinking(found):
+    """{"choices": [{day, kind, text, why: [quotes]}], "values": [quotes]}, oldest first. A choice is a step in my notes,
+    a job LinkedIn says I left, or a sentence where I say I chose; its "why" are my own sentences from the month before to
+    the month after that say what I wanted or give a reason, the nearest first (three at most)."""
+    own = said(found)
+    values = [quote(record, sentence) for record, sentence in own if mine(sentence, MATTERS)]
+    choices = []
+    for record in found:
+        step = ((record["kind"] == "my note" and STEP.search(record["text"]))
+                or (record["kind"] == "LinkedIn" and record["text"].startswith("Left "))
+                or (record["kind"] in VOICE and mine(record["text"], CHOSE)))
+        if not step or len(record["day"]) < 7:
+            continue
+        month = ask.month_number(record["day"])
+        near = [(abs(ask.month_number(other["day"]) - month), other["day"], n, other, sentence)
+                for n, (other, sentence) in enumerate(own)
+                if other is not record and len(other["day"]) >= 7 and abs(ask.month_number(other["day"]) - month) <= 1
+                and (mine(sentence, MATTERS) or mine(sentence, BECAUSE))]
+        near.sort(key=lambda item: item[:3])
+        choices.append({"day": record["day"], "kind": record["kind"], "text": record["text"],
+                        "why": [quote(other, sentence) for _, _, _, other, sentence in near[:3]]})
+    return {"choices": choices, "values": values}
+
+
+def main():
+    parser = argparse.ArgumentParser(description="How I think, in my own words: my big choices and what matters to me.")
+    parser.add_argument("exports", help="the folder with your exports (the same one Selfkeeper reads)")
+    args = parser.parse_args()
+    found = ask.records(lifekeeper.build(args.exports, []))
+    mind = thinking(found)
+    if not mind["choices"] and not mind["values"]:
+        print("Your notes, diary and posts don't say yet what you chose or what matters to you.")
+        return
+    print("My big choices:")
+    for choice in mind["choices"]:
+        print(f"  {lifekeeper.when(choice['day'])} · {choice['text']}")
+        for why in choice["why"]:
+            print(f"      \"{why['text']}\" ({lifekeeper.when(why['day'])}, {why['kind']})")
+    print("\nWhat matters to me:")
+    for value in mind["values"]:
+        print(f"  \"{value['text']}\" ({lifekeeper.when(value['day'])}, {value['kind']})")
+
+
+if __name__ == "__main__":
+    main()
