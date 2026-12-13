@@ -72,7 +72,16 @@ def thinking(found):
     choice nearest to it in time, so a note I add in the same month doesn't borrow the reason I gave for another. A job
     LinkedIn says I left has no day, only a month, so it keeps every reason from around that month."""
     own = said(found)
-    values = [quote(record, sentence) for record, sentence in own if mine(sentence, MATTERS)]
+    # Each sentence is read once: whether it says what matters to me, and whether it can be a reason. The reasons are
+    # kept by month, so a choice looks only at the three months around it: a long life has tens of thousands of
+    # sentences and hundreds of choices.
+    values, reasons = [], {}
+    for n, (other, sentence) in enumerate(own):
+        matters = mine(sentence, MATTERS)
+        if matters:
+            values.append(quote(other, sentence))
+        if len(other["day"]) >= 7 and (matters or mine(sentence, BECAUSE)):
+            reasons.setdefault(ask.month_number(other["day"]), []).append((n, other, sentence))
     steps = []
     for record in found:
         step = ((record["kind"] == "my note" and STEP.search(record["text"]))
@@ -81,10 +90,10 @@ def thinking(found):
         if not step or len(record["day"]) < 7:
             continue
         month = ask.month_number(record["day"])
-        near = [(abs(ask.month_number(other["day"]) - month), other["day"], n, other, sentence)
-                for n, (other, sentence) in enumerate(own)
-                if other is not record and len(other["day"]) >= 7 and abs(ask.month_number(other["day"]) - month) <= 1
-                and (mine(sentence, MATTERS) or mine(sentence, BECAUSE))]
+        near = [(abs(around - month), other["day"], n, other, sentence)
+                for around in (month - 1, month, month + 1)
+                for n, other, sentence in reasons.get(around, ())
+                if other is not record]
         near.sort(key=lambda item: item[:3])
         steps.append((record, near))
     nearest = {}  # sentence → (days away, choice): the choice it explains

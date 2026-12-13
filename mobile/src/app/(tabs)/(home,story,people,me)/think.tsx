@@ -1,14 +1,16 @@
 // How I think: my big choices, each with what I wrote around it about why, and what I say matters to me, in my own
 // words (src/core/think.ts; think.py on a computer). Only quotes, each with its date and where it's from; every one opens
-// its month. A quote already shown with a choice isn't shown again under what matters to me.
+// its month. A quote already shown with a choice isn't shown again under what matters to me. Reading a long life takes
+// a phone a second or more, so the screen opens first and fills in after, the reading is kept for as long as the life
+// doesn't change, and long lists show a first part with "Show more".
 
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { records } from '../../../core/ask.ts';
 import { when } from '../../../core/dates.ts';
-import { thinking, type Choice, type Quote } from '../../../core/think.ts';
+import { thinking, type Choice, type Mind, type Quote } from '../../../core/think.ts';
 import { Button, Card, Group, Icon, IconTile, Label, Screen, T, type IconName } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { Loading } from '../../../ui/start';
@@ -22,17 +24,47 @@ const LOOK: Record<string, [IconName, Hue]> = {
   'Keep note': ['note', 'note'],
 };
 
-/** The same words from the same day: a quote that's already on the screen. */
-const same = (a: Quote, b: Quote) => a.day === b.day && a.text.trim() === b.text.trim();
+/** The same words from the same day make the same key: a quote that's already on the screen. */
+const keyOf = (quote: Quote) => `${quote.day}\n${quote.text.trim()}`;
+
+/** What was read from a life, kept while that life is the one in use: opening the screen again costs nothing. */
+const read = new WeakMap<object, Mind>();
+/** How many choices, and how many more quotes, show at a time. */
+const STEP = 12;
 
 const open = (day: string) => router.push(day.length >= 7 ? `/month/${day.slice(0, 7)}` : `/year/${day}`);
 
 export default function Think() {
   const { life, files, notes } = useLife();
-  const mind = useMemo(() => (life ? thinking(records(files, life, notes, false)) : null), [life, files, notes]);
-  if (!life || !mind) return <Loading />;
-  const shown = mind.choices.flatMap((choice) => [choice, ...choice.why]);
-  const values = mind.values.filter((quote) => !shown.some((other) => same(quote, other)));
+  const [, readNow] = useState(0);
+  const [choices, setChoices] = useState(STEP);
+  // read after the screen is up, so the tap that opens it answers at once
+  useEffect(() => {
+    if (!life || read.has(life)) return;
+    const later = setTimeout(() => {
+      read.set(life, thinking(records(files, life, notes, false)));
+      readNow((n) => n + 1);
+    }, 60);
+    return () => clearTimeout(later);
+  }, [life, files, notes]);
+  const mind = life ? read.get(life) : undefined;
+  const values = useMemo(() => {
+    if (!mind) return [];
+    const shown = new Set(mind.choices.flatMap((choice) => [choice, ...choice.why]).map(keyOf));
+    return mind.values.filter((quote) => !shown.has(keyOf(quote)));
+  }, [mind]);
+  if (!life) return <Loading />;
+  if (!mind) {
+    return (
+      <Screen padTop={false}>
+        <T soft>What I value and how I made my big choices, in my own words: from my notes, diary and posts.</T>
+        <T kind="small" soft>
+          Reading my own words…
+        </T>
+      </Screen>
+    );
+  }
+  const more = Math.min(STEP, mind.choices.length - choices);
   return (
     <Screen padTop={false}>
       <T soft>What I value and how I made my big choices, in my own words: from my notes, diary and posts.</T>
@@ -49,10 +81,11 @@ export default function Think() {
         <>
           <Label>My big choices</Label>
           <Group>
-            {mind.choices.map((choice, i) => (
-              <ChoiceLine key={`${choice.day}${choice.text}`} choice={choice} last={i === mind.choices.length - 1} />
+            {mind.choices.slice(0, choices).map((choice, i, list) => (
+              <ChoiceLine key={`${choice.day}${choice.text}`} choice={choice} last={i === list.length - 1} />
             ))}
           </Group>
+          {more > 0 ? <Button title={`Show ${more} more of ${mind.choices.length}`} kind="quiet" onPress={() => setChoices(choices + STEP)} /> : null}
         </>
       ) : null}
       {values.length ? (
@@ -100,8 +133,9 @@ function ChoiceLine({ choice, last }: { choice: Choice; last: boolean }) {
 /** What I say matters to me: the first five, and the rest folded until asked for. */
 function Quotes({ quotes }: { quotes: Quote[] }) {
   const c = useColors();
-  const [all, setAll] = useState(false);
-  const shown = all ? quotes : quotes.slice(0, 5);
+  const [count, setCount] = useState(5);
+  const shown = quotes.slice(0, count);
+  const more = Math.min(STEP, quotes.length - count);
   return (
     <>
       <Group>
@@ -123,9 +157,7 @@ function Quotes({ quotes }: { quotes: Quote[] }) {
           </Pressable>
         ))}
       </Group>
-      {quotes.length > 5 ? (
-        <Button title={all ? 'Show fewer' : `Show ${quotes.length - 5} more`} kind="quiet" onPress={() => setAll(!all)} />
-      ) : null}
+      {more > 0 ? <Button title={`Show ${more} more of ${quotes.length}`} kind="quiet" onPress={() => setCount(count + STEP)} /> : null}
     </>
   );
 }

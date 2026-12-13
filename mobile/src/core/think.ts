@@ -65,7 +65,21 @@ export function thinking(found: Entry[]): Mind {
   const own: [Entry, string][] = [];
   for (const entry of found) if (VOICE.includes(entry.kind)) for (const sentence of sentences(entry.text)) own.push([entry, sentence]);
   const quote = (entry: Entry, text: string): Quote => ({ day: entry.day, kind: entry.kind, text });
-  const values = own.filter(([, sentence]) => mine(sentence, MATTERS)).map(([entry, sentence]) => quote(entry, sentence));
+  // Each sentence is read once: whether it says what matters to me, and whether it can be a reason. The reasons are
+  // kept by month, so a choice looks only at the three months around it. A long life has tens of thousands of
+  // sentences and hundreds of choices, and reading every sentence again for every choice took a phone many seconds.
+  type Reason = { month: number; other: Entry; sentence: string; n: number };
+  const values: Quote[] = [];
+  const reasons = new Map<number, Reason[]>();
+  own.forEach(([other, sentence], n) => {
+    const matters = mine(sentence, MATTERS);
+    if (matters) values.push(quote(other, sentence));
+    if (other.day.length < 7 || !(matters || mine(sentence, BECAUSE))) return;
+    const month = monthNumber(other.day);
+    const same = reasons.get(month);
+    if (same) same.push({ month, other, sentence, n });
+    else reasons.set(month, [{ month, other, sentence, n }]);
+  });
   type Near = { far: number; other: Entry; sentence: string; n: number };
   const steps: [Entry, Near[]][] = [];
   for (const entry of found) {
@@ -75,12 +89,10 @@ export function thinking(found: Entry[]): Mind {
       (VOICE.includes(entry.kind) && mine(entry.text, CHOSE));
     if (!step || entry.day.length < 7) continue;
     const month = monthNumber(entry.day);
-    const near = own
-      .map(([other, sentence], n) => ({ far: Math.abs(monthNumber(other.day) - month), other, sentence, n }))
-      .filter(
-        ({ far, other, sentence }) =>
-          other !== entry && other.day.length >= 7 && far <= 1 && (mine(sentence, MATTERS) || mine(sentence, BECAUSE)),
-      );
+    const near: Near[] = [month - 1, month, month + 1]
+      .flatMap((around) => reasons.get(around) ?? [])
+      .filter(({ other }) => other !== entry)
+      .map(({ month: theirs, other, sentence, n }) => ({ far: Math.abs(theirs - month), other, sentence, n }));
     near.sort((a, b) => a.far - b.far || (a.other.day < b.other.day ? -1 : a.other.day > b.other.day ? 1 : 0) || a.n - b.n);
     steps.push([entry, near]);
   }
