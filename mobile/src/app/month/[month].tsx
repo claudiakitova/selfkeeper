@@ -1,68 +1,121 @@
-// A month: what happened, then every photo, edge to edge like the Photos app.
+// A month: one picture, my own words first, then what happened in labeled parts, the photos in a calm row (all of them
+// when asked), and the way on to the month before and after, or the whole year.
 
 import { router, useLocalSearchParams } from 'expo-router';
-import { useWindowDimensions, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { View } from 'react-native';
 
-import { count, monthTitle } from '../../core/dates.ts';
-import { Button, Card, Label, Screen, T, Thumb } from '../../ui/kit';
+import { count, monthTitle, when } from '../../core/dates.ts';
+import { monthCover } from '../../core/story.ts';
+import { Button, Screen, T, Thumb } from '../../ui/kit';
 import { useLife } from '../../ui/LifeContext';
-import { MonthFacts } from '../../ui/parts';
-import { space, useColors } from '../../ui/theme';
+import { Strip } from '../../ui/parts';
+import { MonthParts, MyWords } from '../../ui/story/month';
+import { BigPicture, Section, StepLinks } from '../../ui/story/rows';
+import { space } from '../../ui/theme';
 
 const SHOWN = 300; // a month with more photos shows the first 300; the rest are counted
+const COLUMNS = 3;
+const GAP = 3;
 
 export default function Month() {
   const { month: key } = useLocalSearchParams<{ month: string }>();
   const { life, photos, source } = useLife();
-  const { width } = useWindowDimensions();
-  const c = useColors();
+  const [all, setAll] = useState(false);
+  const [gridWidth, setGridWidth] = useState(0);
   const month = life?.months.get(key);
-  const columns = 3;
-  const gap = 2;
-  const full = Math.min(width, 700);
-  const size = Math.floor((full - gap * (columns - 1)) / columns);
-  if (!month) {
+  const cover = useMemo(() => (month ? monthCover(month, (id) => photos.get(id)) : null), [month, photos]);
+  if (!life || !month) {
     return (
       <Screen padTop={false}>
         <T soft>Nothing here yet.</T>
       </Screen>
     );
   }
+  const keys = [...life.months.keys()];
+  const index = keys.indexOf(month.month);
+  const before = index > 0 ? keys[index - 1] : undefined;
+  const after = index >= 0 && index < keys.length - 1 ? keys[index + 1] : undefined;
+  const year = month.month.slice(0, 4);
+  const home = life.homes.get(month.month);
+  const sub = [home ? `Home: ${home}` : '', month.photos ? count(month.photos, 'photo') : ''].filter(Boolean).join(' · ');
+  const coverPhoto = cover ? photos.get(cover) : undefined;
+  const size = gridWidth ? Math.floor((gridWidth - GAP * (COLUMNS - 1)) / COLUMNS) : 0;
+  const strip = cover ? [cover, ...month.photoIds.filter((id) => id !== cover)] : month.photoIds;
+
   return (
     <Screen padTop={false}>
-      <T kind="title">{monthTitle(month.month)}</T>
-      <Card>
-        <MonthFacts month={month} />
-        <Button
-          title="Add a note for this month"
-          icon="note"
-          kind="plain"
-          onPress={() => router.push({ pathname: '/note', params: { date: month.month } })}
+      <View style={{ gap: 2 }}>
+        <T kind="title">{monthTitle(month.month)}</T>
+        {sub ? <T soft>{sub}</T> : null}
+      </View>
+
+      {cover ? (
+        <BigPicture
+          id={cover}
+          caption={[coverPhoto ? when(coverPhoto.day) : '', coverPhoto?.place ?? ''].filter(Boolean).join(' · ')}
         />
-      </Card>
-      {month.photoIds.length ? (
-        <>
-          <Label color={c.accent}>{count(month.photos, 'photo')}</Label>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap, marginHorizontal: -space.gutter }}>
-            {month.photoIds.slice(0, SHOWN).map((id) => (
-              <Thumb
-                key={id}
-                id={id}
-                size={size}
-                radius={0}
-                sample={source === 'sample'}
-                place={photos.get(id)?.place}
-                onPress={() => router.push({ pathname: '/photo/[id]', params: { id } })}
-              />
-            ))}
-          </View>
-          {month.photoIds.length > SHOWN ? (
+      ) : null}
+
+      <MyWords
+        month={month}
+        add={
+          <Button
+            title="Add a note for this month"
+            icon="note"
+            kind="quiet"
+            onPress={() => router.push({ pathname: '/note', params: { date: month.month } })}
+          />
+        }
+      />
+
+      <MonthParts month={month} />
+
+      {month.photoIds.length > 1 ? (
+        <Section label="My photos" detail={count(month.photos, 'photo')}>
+          {all ? (
+            <View
+              onLayout={(e) => setGridWidth(e.nativeEvent.layout.width)}
+              style={{ flexDirection: 'row', flexWrap: 'wrap', gap: GAP }}
+            >
+              {size
+                ? month.photoIds.slice(0, SHOWN).map((id) => (
+                    <Thumb
+                      key={id}
+                      id={id}
+                      size={size}
+                      radius={6}
+                      sample={source === 'sample'}
+                      place={photos.get(id)?.place}
+                      onPress={() => router.push({ pathname: '/photo/[id]', params: { id } })}
+                    />
+                  ))
+                : null}
+            </View>
+          ) : (
+            <Strip ids={strip.slice(1)} n={4} onPress={(id) => router.push({ pathname: '/photo/[id]', params: { id } })} />
+          )}
+          {all && month.photoIds.length > SHOWN ? (
             <T kind="small" soft>
               And {count(month.photoIds.length - SHOWN, 'more photo')}.
             </T>
           ) : null}
-        </>
+          {month.photoIds.length > 5 ? (
+            <Button
+              title={all ? 'Show fewer' : `Show all ${count(month.photoIds.length, 'photo')}`}
+              kind="quiet"
+              onPress={() => setAll(!all)}
+            />
+          ) : null}
+        </Section>
       ) : null}
+
+      <StepLinks
+        before={before ? { title: monthTitle(before).replace(` ${year}`, ''), go: () => router.replace(`/month/${before}`) } : undefined}
+        after={after ? { title: monthTitle(after).replace(` ${year}`, ''), go: () => router.replace(`/month/${after}`) } : undefined}
+        up={{ title: `All of ${year}`, go: () => router.navigate(`/year/${year}`) }}
+      />
+      <View style={{ height: space.gap }} />
     </Screen>
   );
 }
