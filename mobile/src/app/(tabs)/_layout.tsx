@@ -23,7 +23,7 @@ export default function TabsLayout() {
       indicatorColor={c.accentSoft}
     >
       <NativeTabs.Trigger name="index">
-        <NativeTabs.Trigger.Icon sf={{ default: 'sun.max', selected: 'sun.max.fill' }} md="wb_sunny" />
+        <NativeTabs.Trigger.Icon sf="calendar" md="today" />
         <NativeTabs.Trigger.Label>Today</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="story">
