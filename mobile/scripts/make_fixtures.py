@@ -208,6 +208,13 @@ QUESTIONS = [
     "Where was I in summer 2021?", "What did I watch last year?", "How did I sleep last winter?", "What music did I listen to 2 years ago?",
     "Who did I talk to this year?", "What did I write down about Japan?", "What photos did I take last month?",
     "How did I feel in the spring of 2024?", "Show me the books I read", "Куда я ездила прошлым летом?", "Что я делала 3 года назад?",
+    "am I sleeping worse than I used to?", "was I happy last year?", "what was going on with me two summers ago?",  # a tester's
+    "how did I end up being friends with Anna?", "Who did I talk to in March 2021?", "did i ever go to mars", 'Did I read "War and Peace"?',
+    "How have I been sleeping lately?", "Was I stressed in the spring of 2024?", "Was I tired in May 2024?",  # more everyday phrasings
+    "How many steps did I walk in April 2025?", "What did I do the year before last?", "Who did I talk to a couple of years ago?",
+    "When did I last talk to Sofia?", "Was I more active since 2025?", "Did I see Grandpa recently?", "What did I do in the last 3 years?",
+    "Как я спала в прошлом году?", "Что было позапрошлым летом?", "Что я делала два года назад?", "Мне было грустно недавно?",
+    "What did I do last week?", "How was I yesterday?", "the summer before last", "Was I lonely in 2020?",
 ]
 TODAY = "2026-12-13"  # "last summer" and the like are read as of this day, so the fixtures stay the same
 
@@ -222,9 +229,11 @@ def demo_ask():
     questions = []
     for question in QUESTIONS:
         years, months, spans = ask.dates_in(question, TODAY)
+        chosen = ask.search(found, question, today=TODAY)
         questions.append({"question": question, "words": ask.words(question), "years": sorted(years), "months": sorted(months),
-                          "spans": [list(span) for span in spans], "found": numbered(ask.search(found, question, today=TODAY)),
-                          "closest": numbered(ask.search(found, question, 10, TODAY))})
+                          "spans": [list(span) for span in spans], "found": numbered(chosen),
+                          "closest": numbered(ask.search(found, question, 10, TODAY)),
+                          "asked": ask.asked_time(question, TODAY), "outside": ask.outside(chosen, question, TODAY)})
     sent = {}
     ask.answer(found, "When did I meet Leo?", lambda system, prompt: sent.update(system=system, prompt=prompt) or ask.NO_ANSWER)
     ask.answer(found, "Why did I leave Studio Kran?", lambda system, prompt: sent.update(why=prompt) or ask.NO_ANSWER)

@@ -93,6 +93,22 @@ test('a reply keeps only what the model was given', async () => {
   assert.equal((await draft(found, life, 'See you at 7?', async () => 'at 9:30, with 12 friends')).kind, 'unchecked');
 });
 
+test('a pause splits a run of messages: my reply goes with the last burst only', () => {
+  const life = new FileLife();
+  life.conversation('Bo', [
+    ['2021-05-01', false, 'Yes, after 8', 0], ['2021-05-01', false, 'Look at this view', 3600], ['2021-05-01', false, 'the lake!', 4000],
+    ['2021-05-01', true, 'wow', 4100], ['2021-05-01', true, 'later: home now', 9000],
+  ]);
+  life.conversation('Zoë', [ // no time of day: what one side writes that day is one message
+    ['2021-05-01', false, 'Yes, after 8', null], ['2021-05-01', false, 'Look at this view', null],
+    ['2021-05-01', true, 'wow', null], ['2021-05-01', true, 'so pretty', null],
+  ]);
+  assert.deepEqual(life.replies, [
+    ['2021-05-01', 'Bo', 'Look at this view\nthe lake!', 'wow'],
+    ['2021-05-01', 'Zoë', 'Yes, after 8\nLook at this view', 'wow\nso pretty'],
+  ]);
+});
+
 test('the phone keeps the latest replies, in the order found', () => {
   const many: Reply[] = Array.from({ length: 50 }, (_, n) => [`20${String(n % 20).padStart(2, '0')}-01-01`, 'Leo', 'hi', String(n)]);
   assert.deepEqual(latestReplies(many, 3), [many[19], many[38], many[39]]);
