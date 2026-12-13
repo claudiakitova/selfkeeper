@@ -521,7 +521,7 @@ function moodSaid(months: Entry[], time: Time | null, reading: Reading, sad: boo
     const items_ = [`${many(counts.get(kept[0]) as number, ...MONTHS_RU)} в основном «${say(kept[0])}»`, ...kept.slice(1).map((m) => `${counts.get(m)} в основном «${say(m)}»`)];
     const sentence = `${marked}: ${ru.inWords(items_)}.`;
     const named: string[] = [];
-    for (const [group, one, several] of [[best, 'лучший месяц', 'лучшие месяцы'], [hardest, 'самый трудный месяц', 'самые трудные месяцы']] as [Entry[], string, string][]) {
+    for (const [group, one, several] of [[best, 'лучший месяц', 'лучшие месяцы'], [hardest, 'месяц с самым низким настроением', 'месяцы с самым низким настроением']] as [Entry[], string, string][]) {
       if (group.length && group.length <= 3) named.push(`${group.length === 1 ? one : several}: ${ru.inWords(group.map((entry) => ru.date(when(entry.day))))}`);
     }
     if (sad) named.reverse();
@@ -534,7 +534,7 @@ function moodSaid(months: Entry[], time: Time | null, reading: Reading, sad: boo
   const top = counts.get(kept[0]) as number;
   const items_ = [`${top} ${top === 1 ? 'month was' : 'months were'} mostly ${kept[0]}`, ...kept.slice(1).map((m) => `${counts.get(m)} mostly ${m}`)];
   const sentence = `${marked}: ${joined(items_)}.`;
-  const named = ([[best, 'best'], [hardest, 'hardest']] as [Entry[], string][]).filter(([group]) => group.length && group.length <= 3);
+  const named = ([[best, 'best'], [hardest, 'lowest']] as [Entry[], string][]).filter(([group]) => group.length && group.length <= 3);
   if (sad) named.reverse();
   const parts = named.map(([group, name], n) => {
     const noun = n === 0 ? (group.length === 1 ? 'month was' : 'months were') : group.length === 1 ? 'was' : 'were';

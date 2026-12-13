@@ -507,7 +507,7 @@ def mood_said(months, time, reading, sad):
             [f"{counts[m]} в основном «{MOODS_RU[m]}»" for m in kept[1:]]
         sentence = f"{marked}: {ru.in_words(items_)}."
         named = []
-        for group, one, several in ((best, "лучший месяц", "лучшие месяцы"), (hardest, "самый трудный месяц", "самые трудные месяцы")):
+        for group, one, several in ((best, "лучший месяц", "лучшие месяцы"), (hardest, "месяц с самым низким настроением", "месяцы с самым низким настроением")):
             if group and len(group) <= 3:
                 named.append(f"{one if len(group) == 1 else several}: {ru.in_words([ru.date(when(record['day'])) for record in group])}")
         if sad:
@@ -522,7 +522,7 @@ def mood_said(months, time, reading, sad):
     items_ = [f"{counts[kept[0]]} {'month was' if counts[kept[0]] == 1 else 'months were'} mostly {kept[0]}"] + \
         [f"{counts[m]} mostly {m}" for m in kept[1:]]
     sentence = f"{marked}: {in_words(items_)}."
-    named = [(group, name) for group, name in ((best, "best"), (hardest, "hardest")) if group and len(group) <= 3]
+    named = [(group, name) for group, name in ((best, "best"), (hardest, "lowest")) if group and len(group) <= 3]
     if sad:
         named.reverse()
     parts_ = []

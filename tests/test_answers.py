@@ -57,9 +57,9 @@ SAID = {
     "When did I last talk to Sofia?": "The last message between Sofia Lind and me was on Aug 24, 2025.",
     "when did I last text my mum": "The last message between Mom and me was on Aug 28, 2025.",
     # mood
-    "when was I happiest": "From January 2023 to August 2025 I marked my mood on 448 days: 2 months were mostly rad, 22 mostly good, 5 mostly meh and 3 mostly bad. My best months were May 2023 and Apr 2025, and my hardest were Dec 2023, Nov 2024 and Jan 2025.",
-    "when was i sad": "From January 2023 to August 2025 I marked my mood on 448 days: 2 months were mostly rad, 22 mostly good, 5 mostly meh and 3 mostly bad. My hardest months were Dec 2023, Nov 2024 and Jan 2025, and my best were May 2023 and Apr 2025.",
-    "was I happy last year?": "In 2025 I marked my mood on 112 days: 1 month was mostly rad, 5 mostly good, 1 mostly meh and 1 mostly bad. My best month was Apr 2025, and my hardest was Jan 2025.",
+    "when was I happiest": "From January 2023 to August 2025 I marked my mood on 448 days: 2 months were mostly rad, 22 mostly good, 5 mostly meh and 3 mostly bad. My best months were May 2023 and Apr 2025, and my lowest were Dec 2023, Nov 2024 and Jan 2025.",
+    "when was i sad": "From January 2023 to August 2025 I marked my mood on 448 days: 2 months were mostly rad, 22 mostly good, 5 mostly meh and 3 mostly bad. My lowest months were Dec 2023, Nov 2024 and Jan 2025, and my best were May 2023 and Apr 2025.",
+    "was I happy last year?": "In 2025 I marked my mood on 112 days: 1 month was mostly rad, 5 mostly good, 1 mostly meh and 1 mostly bad. My best month was Apr 2025, and my lowest was Jan 2025.",
     "Was I stressed in the spring of 2024?": "From March to May 2024 I marked my mood on 42 days, and every month was mostly good.",
     "how did I feel in May 2024": "In May 2024 I marked my mood on 14 days, mostly good.",
     # sleep and steps
@@ -352,7 +352,7 @@ class Answers(unittest.TestCase):
             # 18. the days I marked my mood, as a person would say it
             "what was my mood in March 2023": "In March 2023 I marked my mood on 14 days, mostly good.",
             "was I happy in 2024": "In 2024 I marked my mood on 168 days: 9 months were mostly good, 2 mostly meh and 1 mostly bad. "
-                                   "My hardest month was Nov 2024.",
+                                   "My lowest month was Nov 2024.",
         }
         for question, sentence in said.items():
             self.assertEqual(self.summary(question), sentence, question)
