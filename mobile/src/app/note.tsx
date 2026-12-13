@@ -213,7 +213,7 @@ export default function NoteEditor() {
           style={[field, { minHeight: 80, textAlignVertical: 'top' }]}
           value={text}
           onChangeText={setText}
-          placeholder="More about it, if you like"
+          placeholder="More about it, if I like"
           placeholderTextColor={c.soft}
           multiline
           accessibilityLabel="More about it"
