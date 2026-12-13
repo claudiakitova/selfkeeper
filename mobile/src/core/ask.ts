@@ -1133,6 +1133,7 @@ function across(own: string[], typed: string[], capital: boolean[]): { alts: Set
     const short = SHORT_NAMES.get(word);
     if (short && (capital[n] || !short.capital)) for (const name of short.names) alts[n].add(stem(name));
     if (capital[n]) alts[n].add(otherAlphabet(said));
+    for (const english of ru.meanings(said)) alts[n].add(stem(english)); // «познакомилась» also finds "Met"
   });
   return { alts, fulls, places };
 }

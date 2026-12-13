@@ -1045,6 +1045,7 @@ def across(own, typed, capital):
             alts[n].update(stem(short) for short in shorts)
         if capital[n]:
             alts[n].add(other_alphabet(said))
+        alts[n].update(stem(english) for english in ru.meanings(said))  # «познакомилась» also finds "Met"
     return alts, fulls, places
 
 

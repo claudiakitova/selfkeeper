@@ -341,3 +341,21 @@ test('every sentence in the question\'s language, with Russian cases, family wor
   assert.equal(summary(mine, 'skolko soobshenii ot dedushki', TODAY), null);
   assert.equal((await answer(mine, 'skolko soobshenii ot dedushki', undefined, Infinity, 30, TODAY)).kind, 'nothing');
 });
+
+/** The checker's round 4 follow-up (Dec 13, 2026), as tests/test_answers.py has it: each English sentence fires for its
+ * Russian question too. */
+const PAIRS: [string, string][] = [
+  ['when did I meet Leo', "On Mar 14, 2021, my note says: “Met Leo: At Anna's birthday party.”"],
+  ['когда я познакомилась с Лео', "14 марта 2021, из моей заметки: «Met Leo: At Anna's birthday party»."],
+  ['when did I get my cat', 'On Mar 9, 2024, my note says: “Adopted Pixel the cat.”'],
+  ['когда у меня появился кот', '9 марта 2024, из моей заметки: «Adopted Pixel the cat».'],
+  ['when did I first talk to Anna', 'The first message between Anna Berg and me was on Jan 7, 2019.'],
+  ['когда мы с Аней начали переписываться', 'Первое сообщение между мной и Anna Berg: 7 января 2019.'],
+  ['when did Leo and I start texting', 'The first message between Leo Hart and me was on Mar 14, 2021.'],
+  ['когда я впервые поговорила с Лео', 'Первое сообщение между мной и Leo Hart: 14 марта 2021.'],
+];
+
+test("the checker's round 4 follow-up, as on the computer", async () => {
+  const mine = await found;
+  for (const [question, said] of PAIRS) assert.equal(summary(mine, question, TODAY)?.text, said, question);
+});

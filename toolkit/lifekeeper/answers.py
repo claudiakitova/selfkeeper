@@ -327,18 +327,19 @@ def with_person(found, reading):
 def first_or_last(found, reading):
     """When I first or last wrote with one person, from their record."""
     text = reading["text"]
-    asked = re.search(r"\b(first|last|latest|most\s+recently)\b", text)
+    asked = re.search(r"\b(first|last|latest|most\s+recently|start(?:ed)?|began|begin)\b", text)
     if not asked or not re.search(r"\b(?:talk\w*|text\w*|messag\w*|chat\w*|wr[io]te|writ\w*|spoke|speak\w*|heard?|contact\w*)\b", text) \
             or len(reading["people"]) != 1 or reading["times"] or reading["vague"] or set(reading["kinds"]) - {"person", "messages"}:
         return None
     name = reading["people"][0]
-    if leftover(reading, {"text", "texted", "message", "messages", "contact", "contacted", "hear", "heard", "spoke", "speak"}, [name]):
+    if leftover(reading, {"text", "texted", "message", "messages", "contact", "contacted", "hear", "heard", "spoke", "speak", "start", "started", "began",
+                          "begin", "texting", "talking", "writing", "chatting"}, [name]):
         return None
     person = next((person for person in people(found) if person["name"] == name), None)
     if person is None:
         return None
     said = PERSON.match(person["record"]["text"])
-    first = asked.group(1) == "first"
+    first = asked.group(1) not in ("last", "latest") and not asked.group(1).startswith("most")  # "when did we start texting": the first
     return (f"The {'first' if first else 'last'} message between {name} and me was on {said.group(2 if first else 3)}.",
             [person["record"]])
 
@@ -1729,7 +1730,7 @@ FILLER_RU = ("всего", "раз", "было", "есть", "вообще", "и
              "мои", "моих", "мой", "моя", "мое", "моем", "мне")
 MOODS_RU = {"rad": "супер", "good": "хорошо", "meh": "так себе", "bad": "плохо", "awful": "ужасно"}
 SAD_RU = B + r"(?:грустн|печал|тревож|тяжел|трудн|худш|плох|одинок|стресс|устал|несчаст|депресс)"
-TALK_RU = ("общал", "перепис", "писал", "написал", "говорил", "разговарив", "болтал", "сообщ", "отправил", "получил", "связ",
+TALK_RU = ("общал", "общат", "перепис", "писал", "написал", "говорил", "поговорил", "заговорил", "разговарив", "болтал", "сообщ", "отправил", "получил", "связ",
            "слышал", "звонил")
 
 
@@ -1823,12 +1824,12 @@ def with_person_ru(found, reading):
 
 def first_or_last_ru(found, reading):
     text = reading["text"]
-    asked = re.search(B + r"(перв|впервые|последн)", text)
+    asked = re.search(B + r"(перв|впервые|последн|начал)", text)
     if not asked or not re.search(B + "(?:" + "|".join(TALK_RU) + ")", text) or len(reading["people"]) != 1 \
             or reading["times"] or reading["vague"] or set(reading["kinds"]) - {"person", "messages"}:
         return None
     name = reading["people"][0]
-    if leftover_ru(reading, TALK_RU, [name]):
+    if leftover_ru(reading, TALK_RU + ("начал",), [name]):
         return None
     person = next((person for person in people(found) if person["name"] == name), None)
     if person is None:

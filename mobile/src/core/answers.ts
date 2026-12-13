@@ -351,17 +351,17 @@ const withPerson: Shape = (found, reading) => {
 /** When I first or last wrote with one person, from their record. */
 const firstOrLast: Shape = (found, reading) => {
   const { text } = reading;
-  const asked = rx('\\b(first|last|latest|most\\s+recently)\\b').exec(text);
+  const asked = rx('\\b(first|last|latest|most\\s+recently|start(?:ed)?|began|begin)\\b').exec(text);
   if (!asked || !has('\\b(?:talk\\w*|text\\w*|messag\\w*|chat\\w*|wr[io]te|writ\\w*|spoke|speak\\w*|heard?|contact\\w*)\\b', text)) return null;
   if (reading.people.length !== 1 || reading.times.length || reading.vague || !onlyKinds(reading, ['person', 'messages'])) return null;
   const name = reading.people[0];
-  if (leftover(reading, ['text', 'texted', 'message', 'messages', 'contact', 'contacted', 'hear', 'heard', 'spoke', 'speak'], [name]).length) {
+  if (leftover(reading, ['text', 'texted', 'message', 'messages', 'contact', 'contacted', 'hear', 'heard', 'spoke', 'speak', 'start', 'started', 'began', 'begin', 'texting', 'talking', 'writing', 'chatting'], [name]).length) {
     return null;
   }
   const person = people(found).find((one) => one.name === name);
   if (!person) return null;
   const said = PERSON.exec(person.entry.text) as RegExpExecArray;
-  const first = asked[1] === 'first';
+  const first = asked[1] !== 'last' && asked[1] !== 'latest' && !asked[1].startsWith('most'); // "when did we start texting" asks for the first
   return { text: `The ${first ? 'first' : 'last'} message between ${name} and me was on ${said[first ? 2 : 3]}.`, records: [person.entry] };
 };
 
@@ -1604,7 +1604,7 @@ const FILLER_RU = ['всего', 'раз', 'было', 'есть', 'вообще
   'моих', 'мой', 'моя', 'мое', 'моем', 'мне'];
 const MOODS_RU = new Map([['rad', 'супер'], ['good', 'хорошо'], ['meh', 'так себе'], ['bad', 'плохо'], ['awful', 'ужасно']]);
 const SAD_RU = `${B}(?:грустн|печал|тревож|тяжел|трудн|худш|плох|одинок|стресс|устал|несчаст|депресс)`;
-const TALK_RU = ['общал', 'перепис', 'писал', 'написал', 'говорил', 'разговарив', 'болтал', 'сообщ', 'отправил', 'получил', 'связ', 'слышал',
+const TALK_RU = ['общал', 'общат', 'перепис', 'писал', 'написал', 'говорил', 'поговорил', 'заговорил', 'разговарив', 'болтал', 'сообщ', 'отправил', 'получил', 'связ', 'слышал',
   'звонил'];
 
 /** leftover for a Russian question (answers.py: leftover_ru): its words that start with none of the filler or `allowed`
@@ -1679,11 +1679,11 @@ const withPersonRu: Shape = (found, reading) => {
 
 const firstOrLastRu: Shape = (found, reading) => {
   const { text } = reading;
-  const asked = ruRx(`${B}(перв|впервые|последн)`).exec(text);
+  const asked = ruRx(`${B}(перв|впервые|последн|начал)`).exec(text);
   if (!asked || !hasRu(`${B}(?:${TALK_RU.join('|')})`, text) || reading.people.length !== 1) return null;
   if (reading.times.length || reading.vague || !onlyKindsRu(reading, ['person', 'messages'])) return null;
   const name = reading.people[0];
-  if (leftoverRu(reading, TALK_RU, [name]).length) return null;
+  if (leftoverRu(reading, [...TALK_RU, 'начал'], [name]).length) return null;
   const person = people(found).find((one) => one.name === name);
   if (!person) return null;
   const said = PERSON.exec(person.entry.text) as RegExpExecArray;
