@@ -714,18 +714,25 @@ const monthSaid = (n: number, russian = false) => (russian ? ru.monthLabel(n) : 
 /** "March 13"; in Russian "13 марта". */
 const daySaid = (month: number, day: number, russian = false) => (russian ? `${day} ${ru.OF_MONTHS[month - 1]}` : `${FULL_MONTHS[month - 1]} ${day}`);
 
-/** The last month any record covers. */
-function dataEnd(found: Entry[]): number | null {
+/** Today as "YYYY-MM-DD", as the question was read. */
+const dayOf = (reading: Reading) =>
+  reading.day ?? `${String(Math.floor(reading.today / 12)).padStart(4, '0')}-${String((reading.today % 12) + 1).padStart(2, '0')}-01`;
+
+/** True when a record is dated after today: a plan, not where my data ends ("2030" is after "2026-12-13"). */
+const afterToday = (day: string, today: string) => day > today.slice(0, day.length);
+
+/** The last month any record up to today covers. */
+function dataEnd(found: Entry[], today: string): number | null {
   let end: number | null = null;
-  for (const entry of found) end = Math.max(end ?? -Infinity, monthsOf(entry.day)[1]);
+  for (const entry of found) if (!afterToday(entry.day, today)) end = Math.max(end ?? -Infinity, monthsOf(entry.day)[1]);
   return end;
 }
 
-/** The last day my data has, as "YYYY-MM-DD": the latest dated record or last message. */
-function endDay(found: Entry[]): string | null {
+/** The last day my data has up to today, as "YYYY-MM-DD": the latest dated record or last message. */
+function endDay(found: Entry[], today: string): string | null {
   let out: string | null = null;
   for (const entry of found) {
-    const days = entry.day.length === 10 ? [entry.day] : [];
+    const days = entry.day.length === 10 && !afterToday(entry.day, today) ? [entry.day] : [];
     if (entry.kind === 'person') {
       const said = PERSON.exec(entry.text);
       const day = said ? /^(\w{3}) (\d+), (\d{4})$/u.exec(said[3]) : null;
@@ -739,7 +746,7 @@ function endDay(found: Entry[]): string | null {
 /** The newest records, when that is all a question asks (ask.ts: newest): where my data ends. */
 const newestShape: Shape = (found, reading) => {
   if (!reading.newest) return null;
-  const day = endDay(found);
+  const day = endDay(found, dayOf(reading));
   if (!day) return null;
   if (reading.russian) return { text: `Мои данные заканчиваются ${ru.dayLabel(day)}: вот самое новое, что у меня есть.`, records: [] };
   return { text: `My data ends on ${when(day)}: these are the newest things I have.`, records: [] };
@@ -884,7 +891,7 @@ const lostTouch: Shape = (found, reading) => {
     }
   } else if (!has('\\bwho(?:m)?\\b', text) || !has(LOST_TOUCH, text)) return null;
   if (reading.people.length || reading.times.length) return null;
-  const end = dataEnd(found);
+  const end = dataEnd(found, dayOf(reading));
   const everyone = people(found).filter((person) => person.last !== null);
   if (!everyone.length || end === null) return null;
   const order = [...everyone].sort((a, b) => (a.last as number) - (b.last as number) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
@@ -930,7 +937,7 @@ const homesShape: Shape = (found, reading) => {
     if (said) runs.push([said[1], monthFrom(said[2]) as number, monthFrom(said[3]) as number, entry]);
   }
   if (!runs.length) return null;
-  const end = dataEnd(found) as number;
+  const end = dataEnd(found, dayOf(reading)) as number;
   const time = reading.times.length ? reading.times[0] : null;
   const inRu = (place: string) => ru.placeIn(place) ?? `в ${place}`;
   if (time) {

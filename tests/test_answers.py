@@ -257,6 +257,13 @@ class Answers(unittest.TestCase):
         for question in ("what is the latest thing you know about me", "what's the newest"):
             self.assertEqual(self.summary(question), "My data ends on Aug 28, 2025: these are the newest things I have.")
             self.assertEqual(top(question)[0][:8], "Aug 2025")
+        # checker, round 4: a line dated after today is a plan, not where my data ends
+        planned = self.found + [{"day": "2030-01-01", "kind": "calendar", "text": "Flight to Tokyo"}]
+        self.assertEqual(ask.summary(planned, "what is the latest thing you know about me", TODAY)["text"],
+                         "My data ends on Aug 28, 2025: these are the newest things I have.")
+        self.assertNotIn("2030", " ".join(ask.line(record) for record in ask.best(planned, "what is the latest thing you know about me", 5, TODAY)))
+        self.assertEqual(ask.data_ends(planned, "what did I do last summer", TODAY), "August 2025")
+        self.assertEqual(ask.notice(planned, "what did I do last month", TODAY)[1], "My data ends in August 2025. These are the latest.")
         # 5. who I lost touch with: the oldest last message, never the people I talk to most
         for question in ("who haven't I talked to in a while", "who did I lose touch with"):
             self.assertEqual(self.summary(question), "I haven't written with Daniel Ross since Jun 25, 2024. Group chats are left out.")

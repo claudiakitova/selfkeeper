@@ -689,14 +689,24 @@ def day_said(month, day, russian=False):
     return f"{day} {ru.OF_MONTHS[month - 1]}" if russian else f"{MONTH_NAMES[month - 1]} {day}"
 
 
-def data_end(found):
-    """The last month any record covers."""
-    return max((months_of(record["day"])[1] for record in found), default=None)
+def day_of(reading):
+    """Today as "YYYY-MM-DD", as the question was read."""
+    return reading.get("day") or f"{reading['today'] // 12:04d}-{reading['today'] % 12 + 1:02d}-01"
 
 
-def end_day(found):
-    """The last day my data has, as "YYYY-MM-DD": the latest dated record or last message."""
-    days = [record["day"] for record in found if len(record["day"]) == 10]
+def after_today(day, today):
+    """True when a record is dated after today: a plan, not where my data ends ("2030" is after "2026-12-13")."""
+    return day > today[:len(day)]
+
+
+def data_end(found, today):
+    """The last month any record up to today covers."""
+    return max((months_of(record["day"])[1] for record in found if not after_today(record["day"], today)), default=None)
+
+
+def end_day(found, today):
+    """The last day my data has up to today, as "YYYY-MM-DD": the latest dated record or last message."""
+    days = [record["day"] for record in found if len(record["day"]) == 10 and not after_today(record["day"], today)]
     for person in found:
         if person["kind"] == "person":
             said = PERSON.match(person["text"])
@@ -710,7 +720,7 @@ def newest(found, reading):
     """The newest records, when that is all a question asks (ask.newest): where my data ends."""
     if not reading.get("newest"):
         return None
-    day = end_day(found)
+    day = end_day(found, day_of(reading))
     if not day:
         return None
     if reading.get("russian"):
@@ -972,7 +982,7 @@ def lost_touch(found, reading):
         return None
     if reading["people"] or reading["times"]:
         return None
-    end = data_end(found)
+    end = data_end(found, day_of(reading))
     everyone = [person for person in people(found) if person["last"] is not None]
     if not everyone or end is None:
         return None
@@ -1019,7 +1029,7 @@ def homes(found, reading):
             runs.append((said.group(1), month_from(said.group(2)), month_from(said.group(3)), record))
     if not runs:
         return None
-    end = data_end(found)
+    end = data_end(found, day_of(reading))
     time = reading["times"][0] if reading["times"] else None
     if time:
         runs = [run for run in runs if run[1] <= time[2] and run[2] >= time[1]]

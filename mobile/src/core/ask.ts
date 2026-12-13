@@ -810,12 +810,17 @@ export function askedTime(question: string, today?: string): string | null {
 }
 
 /** The last month any record covers, chat lines aside, as a month number; null with no records (ask.py: data_end). */
-export function dataEnd(found: Entry[]): number | null {
-  const { rest } = parts(found);
-  if (!rest.length) return null;
-  let end = -Infinity;
-  for (const entry of rest) end = Math.max(end, monthsOf(entry.day)[1]);
+export function dataEnd(found: Entry[], today?: string): number | null {
+  const day = (today ?? todayHere()).slice(0, 10);
+  let end: number | null = null;
+  for (const entry of parts(found).rest) if (!afterToday(entry.day, day)) end = Math.max(end ?? -Infinity, monthsOf(entry.day)[1]);
   return end;
+}
+
+/** True when a record is dated after today: a plan, not where my data ends (ask.py: after_today). "2030" is after
+ * "2026-12-13"; "2026-12" is not. */
+export function afterToday(day: string, today: string): boolean {
+  return day > today.slice(0, day.length);
 }
 
 /**
@@ -824,10 +829,8 @@ export function dataEnd(found: Entry[]): number | null {
  */
 export function dataEnds(found: Entry[], question: string, today?: string): string | null {
   const { times, vague } = timesIn(question, today);
-  const { rest } = parts(found);
-  if (!times.length || vague || !rest.length) return null;
-  let end = -Infinity;
-  for (const entry of rest) end = Math.max(end, monthsOf(entry.day)[1]);
+  const end = dataEnd(found, today);
+  if (!times.length || vague || end === null) return null;
   if (!times.every(([, first]) => first > end)) return null;
   return inRussian(question) ? ru.monthLabel(end) : `${MONTH_NAMES[end % 12]} ${Math.floor(end / 12)}`;
 }
@@ -917,7 +920,7 @@ export function notice(found: Entry[], question: string, today?: string, shifted
   const time = russian && times.length
     ? day ? `за ${ru.dayLabel(day)}` : ru.inWords(times.map(([, first, last]) => ru.forTime(first, last)))
     : (askedTime(question, today) as string);
-  const end = dataEnd(found);
+  const end = dataEnd(found, today);
   const ends = end !== null && times.length > 0 && times.every(([, first]) => first > end);
   const line: string[] = [];
   if (ends) line.push(fill(say.ends, { month: russian ? ru.inMonth(end as number) : `${MONTH_NAMES[(end as number) % 12]} ${Math.floor((end as number) / 12)}` }));
@@ -1569,13 +1572,16 @@ const EVER = new RegExp(
  * month the person's own words (MINE) first. Chat lines are other people's words and aren't shown.
  */
 function latest(found: Entry[], question: string, limit = 30, today?: string): Entry[] {
-  const records = found.filter((entry) => entry.kind !== 'chat');
-  if (!records.length) return [];
+  let records = found.filter((entry) => entry.kind !== 'chat');
   const { years, spans } = datesIn(question, today);
   let nearTo: [number, number][] = [
     ...spans.map(([first, last]) => [monthNumber(first), monthNumber(last)] as [number, number]),
     ...[...years].map((year) => [Number(year) * 12, Number(year) * 12 + 11] as [number, number]),
   ];
+  // the latest things I have are from today or before: a line dated after today is a plan
+  const day = (today ?? todayHere()).slice(0, 10);
+  if (!nearTo.length) records = records.filter((entry) => !afterToday(entry.day, day));
+  if (!records.length) return [];
   if (!nearTo.length) {
     let end = -Infinity;
     for (const entry of records) end = Math.max(end, monthsOf(entry.day)[1]);

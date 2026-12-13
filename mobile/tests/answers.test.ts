@@ -223,6 +223,12 @@ test('what seven testers asked on Dec 13, 2026 and got the wrong top result for,
     assert.equal(said(question), 'My data ends on Aug 28, 2025: these are the newest things I have.');
     assert.match(top(question)[0], /^Aug 2025/);
   }
+  // checker, round 4: a line dated after today is a plan, not where my data ends
+  const planned = [...mine, { day: '2030-01-01', kind: 'calendar', text: 'Flight to Tokyo' }];
+  assert.equal(summary(planned, 'what is the latest thing you know about me', TODAY)?.text, 'My data ends on Aug 28, 2025: these are the newest things I have.');
+  assert.ok(!rank(planned, 'what is the latest thing you know about me', 5, TODAY).map(line).join(' ').includes('2030'));
+  assert.equal(dataEnds(planned, 'what did I do last summer', TODAY), 'August 2025');
+  assert.equal(notice(planned, 'what did I do last month', TODAY).line, 'My data ends in August 2025. These are the latest.');
   // 5. who I lost touch with
   for (const question of ["who haven't I talked to in a while", 'who did I lose touch with']) {
     assert.equal(said(question), "I haven't written with Daniel Ross since Jun 25, 2024. Group chats are left out.");
