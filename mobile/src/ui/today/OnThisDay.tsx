@@ -1,11 +1,11 @@
-// One memory from this day in other years, as a big card. Photos alone fill the card, with the place over them. Words
-// of mine (a note, a post) sit on a calm card with no picture, even when there are photos from the same day: a picture
-// next to my words is taken for a picture of them. Other years are pages to swipe, with dots under them. A tap opens
-// that month.
+// Memories from this day in other years, as big cards to swipe, one thing on each: words of mine (a note, a post, a
+// trip) on a calm card, or that day's photos filling the card with the place over them. A photo and my words are never
+// on one card, so a picture is never read as a picture of what I wrote. Dots under the pages show where I am and take
+// me to a page. A tap on a card opens that day.
 
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
 
 import type { MemoryCard } from '../../core/today.ts';
 import { IconTile, Label, T, Thumb, type IconName } from '../kit';
@@ -30,6 +30,7 @@ export function OnThisDay({
   const c = useColors();
   const [width, setWidth] = useState(0);
   const [page, setPage] = useState(0);
+  const pager = useRef<ScrollViewInstance>(null);
   const pageWidth = width + space.gutter * 2;
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     if (!pageWidth) return;
@@ -41,6 +42,7 @@ export function OnThisDay({
       <Label>{near ? 'Around this day' : 'On this day'}</Label>
       {width ? (
         <ScrollView
+          ref={pager}
           horizontal
           pagingEnabled
           showsHorizontalScrollIndicator={false}
@@ -49,22 +51,21 @@ export function OnThisDay({
           style={{ marginHorizontal: -space.gutter }}
         >
           {cards.map((card) => (
-            <View key={card.month + card.ago} style={{ width: pageWidth, paddingHorizontal: space.gutter, paddingBottom: 6 }}>
+            <View key={card.day + card.kind} style={{ width: pageWidth, paddingHorizontal: space.gutter, paddingBottom: 6 }}>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={card.label}
-                accessibilityHint="Opens that month"
-                onPress={() => router.push(`/month/${card.month}`)}
+                accessibilityHint="Opens that day"
+                onPress={() => router.push({ pathname: '/day/[day]', params: { day: card.day } })}
                 style={({ pressed }) => [
                   styles.card,
-                  { backgroundColor: card.photoId && !card.photoLine ? c.field : c.note, transform: [{ scale: pressed ? 0.985 : 1 }] },
+                  { backgroundColor: card.photoId ? c.field : c.note, transform: [{ scale: pressed ? 0.985 : 1 }] },
                 ]}
               >
-                {/* words of mine never share a card with a photo: a picture from the same day isn't a picture of them */}
-                {!card.photoId || card.photoLine ? (
-                  <WordsMemory card={card} />
-                ) : (
+                {card.photoId ? (
                   <PhotoMemory card={card} width={width} sample={sample} place={placeOf(card.photoId)} />
+                ) : (
+                  <WordsMemory card={card} />
                 )}
               </Pressable>
             </View>
@@ -74,9 +75,22 @@ export function OnThisDay({
         <View style={{ height: HEIGHT + 6 }} />
       )}
       {cards.length > 1 ? (
-        <View style={styles.dots} accessibilityLabel={`${page + 1} of ${cards.length}`}>
+        <View style={styles.dots}>
           {cards.map((card, i) => (
-            <View key={card.month + card.ago} style={[styles.dot, { backgroundColor: i === page ? c.accent : c.line }]} />
+            <Pressable
+              key={card.day + card.kind}
+              accessibilityRole="button"
+              accessibilityLabel={`Memory ${i + 1} of ${cards.length}`}
+              accessibilityState={{ selected: i === page }}
+              hitSlop={6}
+              onPress={() => {
+                pager.current?.scrollTo({ x: i * pageWidth, animated: true });
+                setPage(i);
+              }}
+              style={styles.dotTap}
+            >
+              <View style={[styles.dot, { backgroundColor: i === page ? c.accent : c.line }]} />
+            </Pressable>
           ))}
         </View>
       ) : null}
@@ -137,7 +151,7 @@ function WordsMemory({ card }: { card: MemoryCard }) {
           </T>
         ) : null}
         <T kind="small" soft lines={1}>
-          {card.photoLine ? `${card.detail} · ${card.photoLine} that day` : card.detail}
+          {card.detail}
         </T>
       </View>
     </View>
@@ -148,6 +162,7 @@ const styles = StyleSheet.create({
   card: { height: HEIGHT, borderRadius: space.radius, borderCurve: 'continuous', overflow: 'hidden' },
   words: { position: 'absolute', left: 18, right: 18, bottom: 16, gap: 2 },
   ago: { fontWeight: '700', letterSpacing: 0.7 },
-  dots: { flexDirection: 'row', gap: 7, justifyContent: 'center' },
+  dots: { flexDirection: 'row', justifyContent: 'center' },
+  dotTap: { paddingHorizontal: 5, paddingVertical: 6 },
   dot: { width: 7, height: 7, borderRadius: 4 },
 });

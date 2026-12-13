@@ -1,7 +1,8 @@
 // The notices a first screen needs, under the Ask field so they never push it down: photos I picked only, a file being
-// read, photos not added yet, and nothing with a date yet.
+// read, photos not added yet, and nothing with a date yet. And one quiet line at the bottom when my data is old.
 
-import { Linking, View } from 'react-native';
+import { router } from 'expo-router';
+import { Linking, Pressable, View } from 'react-native';
 
 import { thousands } from '../../core/dates.ts';
 import { choosePhotos } from '../../data/photos';
@@ -53,5 +54,22 @@ export function NothingYet() {
         Add your chats, posts and music, or write a note of your own. My story starts with the first thing that has a date.
       </T>
     </Card>
+  );
+}
+
+/** One quiet line at the bottom of Today when my data stops long before today. A tap opens where newer copies come in. */
+export function DataEnds({ line }: { line: string }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityHint="Opens Add to my digital self"
+      onPress={() => router.push('/more')}
+      hitSlop={6}
+      style={({ pressed }) => ({ marginTop: 8, paddingHorizontal: 4, opacity: pressed ? 0.6 : 1 })}
+    >
+      <T kind="small" soft>
+        {line}
+      </T>
+    </Pressable>
   );
 }
