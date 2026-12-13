@@ -10,7 +10,7 @@
 // Links: /ask, /ask?q=<question> asks at once, /ask?listen=1 starts the microphone, /ask?reply=<person, or nothing>
 // opens Draft my reply to a message, and with &say=<message> drafts at once.
 
-import { useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
@@ -56,11 +56,18 @@ export default function Ask() {
     for (const pair of replies) n.set(pair.person, (n.get(pair.person) ?? 0) + 1);
     return [...n].sort((a, b) => b[1] - a[1]).map(([name]) => name);
   }, [replies]);
-  // messages people really sent me, to try
-  const messages = useMemo(() => {
-    const got = latest(replies, 8).map((pair) => pair.said.split('\n')[0]).filter((text) => text.length <= 40);
-    return [...new Set(source === 'sample' ? ['See you at 7?', ...got] : got)].slice(0, 3);
-  }, [replies, source]);
+  // messages people really sent me, to try, each with who sent it: the latest short ones, from anyone
+  const received = useMemo(() => {
+    const seen = new Set<string>();
+    const out: { text: string; person: string }[] = [];
+    for (const pair of latest(replies, 40)) {
+      const text = pair.said.split('\n')[0];
+      if (text.length > 40 || seen.has(text)) continue;
+      seen.add(text);
+      out.push({ text, person: pair.person });
+    }
+    return out;
+  }, [replies]);
 
   // ---------- the conversation: questions and drafted replies in one thread, in the order they came ----------
   const [text, setText] = useState('');
@@ -69,6 +76,8 @@ export default function Ask() {
   const [drafting, setDrafting] = useState(params.reply !== undefined);
   const [person, setPerson] = useState<string | null>(params.reply || null);
   const [status, setStatus] = useState<ModelStatus>('none');
+  // with someone chosen, only what they really wrote: an example never puts words in another person's mouth
+  const messages = (person ? received.filter((one) => one.person === person) : received).slice(0, 3);
   const next = useRef(1);
   const fromLink = useRef(false);
   const keyboard = useKeyboardUp();
@@ -148,6 +157,8 @@ export default function Ask() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [life, found.length, replies.length]);
 
+  // the screen is named for what I came to do
+  const title = drafting || (params.reply !== undefined && asked.length === 0) ? 'Draft my reply' : 'Ask';
   if (!life) return <Loading />;
 
   const lastAsked = asked.length ? asked[asked.length - 1] : null;
@@ -166,6 +177,7 @@ export default function Ask() {
       behavior={Platform.OS === 'web' ? undefined : 'padding'}
       keyboardVerticalOffset={Platform.OS === 'web' ? 0 : header}
     >
+      <Stack.Screen options={{ title }} />
       <Thread
         turns={turns}
         before={
@@ -173,16 +185,19 @@ export default function Ask() {
             <>
               <View style={{ gap: 6 }}>
                 <T>Someone wrote to me? I paste the message below, and my twin drafts my reply the way I&apos;d write it.</T>
+                <T kind="small" style={{ fontWeight: '600' }}>
+                  It&apos;s only a draft for me to read. Nothing is sent to anyone.
+                </T>
                 <T kind="small" soft>
-                  {`It has read ${count(replies.length, 'reply', 'replies')} I wrote to ${count(people.length, 'person', 'people')}. Nothing leaves this phone.`}
+                  {`My twin has read ${count(replies.length, 'reply', 'replies')} I wrote to ${count(people.length, 'person', 'people')}.`}
                 </T>
               </View>
               {messages.length ? (
                 <View style={{ gap: 10 }}>
                   <Label>Try a message I got</Label>
                   <View style={styles.chips}>
-                    {messages.map((message) => (
-                      <Chip key={message} title={message} onPress={() => reply(message, person)} />
+                    {messages.map((one) => (
+                      <Chip key={one.text} title={one.text} onPress={() => reply(one.text, one.person)} />
                     ))}
                   </View>
                 </View>

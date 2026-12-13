@@ -20,6 +20,8 @@ export type Chapter = {
   from: string;
   until: string;
   now: boolean;
+  /** when what I know stops well before today, the month it stops at ("Aug 2025"), for the home I'm still in; else "" */
+  asOf: string;
   /** how long, in words: "7 years", "8 months" */
   length: string;
   years: string[];
@@ -49,10 +51,13 @@ export function stayLength(months: number): string {
  * - Years next to each other with the same home make one chapter. A town that comes back later is a new chapter.
  * - A chapter's span is when that town was home (from the runs), not just its years. The last chapter is "to now" when
  *   its home reaches the last month any home is known for; if years with no known home come after it, it isn't.
+ * - With `today` ("YYYY-MM-DD"): when that last month is more than three months back, my data has stopped, not my stay.
+ *   The chapter then says since when and up to which month it knows (asOf), so "to now · 7 years" never counts a stay
+ *   to a day the data doesn't reach.
  *
  * Oldest first; newestFirst turns both the chapters and the years inside them around.
  */
-export function chapters(years: Pick<YearView, 'year' | 'home'>[], runs: Run[], newestFirst = false): Chapter[] {
+export function chapters(years: Pick<YearView, 'year' | 'home'>[], runs: Run[], newestFirst = false, today = ''): Chapter[] {
   const sorted = [...years].sort((a, b) => (a.year < b.year ? -1 : a.year > b.year ? 1 : 0));
   const lastMonth = runs.length ? runs[runs.length - 1].until : '';
   const covering = (year: string) => runs.find((run) => yearOf(run.from) <= year && year <= yearOf(run.until))?.place ?? null;
@@ -61,7 +66,7 @@ export function chapters(years: Pick<YearView, 'year' | 'home'>[], runs: Run[], 
     const place = year.home ?? covering(year.year);
     const last = out[out.length - 1];
     if (last && last.place === place) last.years.push(year.year);
-    else out.push({ place, again: false, from: '', until: '', now: false, length: '', years: [year.year] });
+    else out.push({ place, again: false, from: '', until: '', now: false, asOf: '', length: '', years: [year.year] });
   }
   const seen = new Set<string>();
   for (const chapter of out) {
@@ -75,6 +80,7 @@ export function chapters(years: Pick<YearView, 'year' | 'home'>[], runs: Run[], 
       chapter.from = mine.length ? mine[0].from : `${first}-01`;
       chapter.until = mine.length ? mine[mine.length - 1].until : `${end}-12`;
       chapter.now = chapter.until === lastMonth && chapter === out[out.length - 1];
+      if (chapter.now && today && monthsBetween(lastMonth, today.slice(0, 7)) > 4) chapter.asOf = when(lastMonth);
       chapter.length = stayLength(monthsBetween(chapter.from, chapter.until));
     } else {
       chapter.from = `${first}-01`;
@@ -87,9 +93,10 @@ export function chapters(years: Pick<YearView, 'year' | 'home'>[], runs: Run[], 
 }
 
 /** "2019 to now", "2019 to 2022", "2022": a chapter's years, never as a dash between two years. */
-export function chapterSpan(chapter: Pick<Chapter, 'from' | 'until' | 'now'>): string {
+export function chapterSpan(chapter: Pick<Chapter, 'from' | 'until' | 'now'> & { asOf?: string }): string {
   const a = yearOf(chapter.from);
   const b = yearOf(chapter.until);
+  if (chapter.now && chapter.asOf) return `since ${a}`;
   if (chapter.now) return `${a} to now`;
   return a === b ? a : `${a} to ${b}`;
 }

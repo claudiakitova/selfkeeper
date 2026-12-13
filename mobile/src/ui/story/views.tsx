@@ -25,10 +25,10 @@ import { PictureRow, RowCard } from './rows';
 
 /** Years, in chapters by where I lived: one picture, the year and one line each. */
 export function YearsView({ life }: { life: Life }) {
-  const { photos, newestFirst, changePrefs } = useLife();
+  const { photos, newestFirst, changePrefs, today } = useLife();
   const c = useColors();
   const runs = useMemo(() => homeRuns(life.homes), [life]);
-  const story = useMemo(() => chapters(life.years, runs, newestFirst), [life, runs, newestFirst]);
+  const story = useMemo(() => chapters(life.years, runs, newestFirst, today), [life, runs, newestFirst, today]);
   const rows = useMemo(() => {
     const photoOf = (id: string) => photos.get(id);
     return new Map(life.years.map((year) => [year.year, { cover: yearCover(year, life.months, photoOf), line: yearLine(year, runs), year }]));
@@ -55,7 +55,7 @@ export function YearsView({ life }: { life: Life }) {
               {chapterTitle(chapter, only)}
             </T>
             <T kind="small" soft>
-              {`${chapterSpan(chapter)} · ${chapter.length}`}
+              {`${chapterSpan(chapter)} · ${chapter.length}${chapter.asOf ? ` by ${chapter.asOf}` : ''}`}
             </T>
           </View>
           <RowCard>

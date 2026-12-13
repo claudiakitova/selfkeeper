@@ -40,6 +40,11 @@ test("Mira: one chapter, Berlin, 2019 to now", () => {
   const [berlin] = story;
   assert.equal(chapterTitle(berlin, true), 'Berlin');
   assert.equal(chapterSpan(berlin), '2019 to now');
+  // opened long after the data stops: the stay isn't counted to a day the data doesn't reach
+  const later = chapters(life.years, runs, false, '2026-12-13')[0];
+  assert.equal(chapterSpan(later), 'since 2019');
+  assert.equal(later.asOf, 'Aug 2025');
+  assert.equal(chapters(life.years, runs, false, '2025-10-01')[0].asOf, '', 'two months on, it is still now');
   assert.equal(berlin.length, '7 years');
   assert.deepEqual(berlin.years, ['2019', '2020', '2021', '2022', '2023', '2024', '2025']);
   assert.deepEqual(chapters(life.years, runs, true)[0].years, ['2025', '2024', '2023', '2022', '2021', '2020', '2019']);

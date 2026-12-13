@@ -94,7 +94,7 @@ export default function NoteEditor() {
           style={field}
           value={title}
           onChangeText={setTitle}
-          placeholder="Met Leo"
+          placeholder="A few words, like: Met Leo"
           placeholderTextColor={c.soft}
           returnKeyType="next"
           accessibilityLabel="What happened"
@@ -142,7 +142,15 @@ export default function NoteEditor() {
         </View>
         {problem ? <T kind="small" style={{ color: c.bad }}>{problem}</T> : null}
         <Button title="Save" onPress={done} />
-        {existing ? <Button title="Delete this note" kind="quiet" onPress={remove} /> : null}
+        {existing ? (
+          // apart from Save, so a slip of the thumb doesn't reach it; it still asks before deleting
+          <View style={{ marginTop: 36, gap: 4, alignItems: 'center' }}>
+            <Button title="Delete this note" kind="quiet" onPress={remove} />
+            <T kind="tiny" soft>
+              It asks me once more before deleting.
+            </T>
+          </View>
+        ) : null}
       </Screen>
     </KeyboardAvoidingView>
   );

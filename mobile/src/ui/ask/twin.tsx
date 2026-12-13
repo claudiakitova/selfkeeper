@@ -49,7 +49,7 @@ export function TwinTurn({ said }: { said: Said }) {
           <Text selectable style={[type.body, { color: c.ink }]}>
             {result.text}
           </Text>
-          <T kind="tiny" soft>{`Written by ${MODEL_NAME} on this phone, from my own replies. Read it before sending.`}</T>
+          <T kind="tiny" soft>{`Written by ${MODEL_NAME} on this phone, from my own replies. Nothing is sent: I read it, then share or copy it myself.`}</T>
           <Button title="Share or copy" icon="share" kind="plain" onPress={() => share(result.text)} />
         </Card>
       ) : null}
