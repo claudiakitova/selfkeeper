@@ -1,7 +1,8 @@
 // People: who I talked to. First who I'm close to now and who I've drifted from (the last three months that have
 // messages, against the same months a year before), then everyone, most messages first or A to Z, with a field to
-// find someone by name, and group chats apart. Every row is a name and one line: how much we wrote and when last. A
-// tap on someone opens a page about them, which has the rest. When my newest chats are months old, the heading says
+// find someone by name, and group chats apart. Every row is a name and one line: when we last wrote (and how much, when
+// sorted A to Z, since then the order no longer says it). A tap on someone opens a page about them, which has the
+// rest. When my newest chats are months old, the heading says
 // when they are from instead of "Lately", and the line under People no longer says "close to now". The top block shows
 // or not by the same rule whatever the sort, so the screen keeps its shape; at large text names get rows of their own.
 
@@ -169,7 +170,7 @@ export default function People() {
       {shown.length ? (
         <Group>
           {shown.map((person, i) => (
-            <PersonRow key={person.name} person={person} last={i === shown.length - 1} stacked={stacked} />
+            <PersonRow key={person.name} person={person} last={i === shown.length - 1} stacked={stacked} order={order} />
           ))}
         </Group>
       ) : (
@@ -185,7 +186,7 @@ export default function People() {
           <SectionHeading title="Group chats" detail={`${found.groups.length}`} label={headingWords('Group chats', found.groups.length, 'group chat', 'group chats')} />
           <Group>
             {groups.map((person, i) => (
-              <PersonRow key={person.name} person={person} last={i === groups.length - 1} stacked={stacked} />
+              <PersonRow key={person.name} person={person} last={i === groups.length - 1} stacked={stacked} order={order} />
             ))}
           </Group>
         </>

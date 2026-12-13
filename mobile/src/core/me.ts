@@ -136,9 +136,14 @@ export function chatName(person: Person): string {
   return person.group ? person.name.replace(/ \(group\)$/, '') : person.name;
 }
 
-/** The one soft line under a name on People: "1,240 messages · last in Aug 2025". */
-export function personRowLine(person: Pick<Person, 'messages' | 'last'>): string {
-  return `${count(person.messages, 'message')} · last in ${when(person.last.slice(0, 7))}`;
+/**
+ * The one soft line under a name on People: "Last in Aug 2025". Sorted by messages, the order already says who I wrote
+ * to most, so the count only shows when the list is A to Z: "1,240 messages · last in Aug 2025". The person's own page
+ * always has it.
+ */
+export function personRowLine(person: Pick<Person, 'messages' | 'last'>, order: Order = 'most'): string {
+  const last = when(person.last.slice(0, 7));
+  return order === 'name' ? `${count(person.messages, 'message')} · last in ${last}` : `Last in ${last}`;
 }
 
 /**

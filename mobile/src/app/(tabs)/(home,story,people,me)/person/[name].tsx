@@ -1,16 +1,39 @@
-// A page about one person I wrote to, or one group chat: the name and one line on since when and how much, a button to
-// draft my reply to them (never sent), what I wrote to them lately, my own notes and posts that name them, and then,
-// folded, when we talked (by year and our busiest months). Parts with nothing in them aren't shown. People, Me and a
-// month's "Who I talked to" open it.
+// A page about one person I wrote to, or one group chat: the name and one line on since when and how much, their
+// birthday when my calendar or notes have it, a button to draft my reply to them or, when we haven't written for
+// months, to write to them first (never sent), my last answers to them, my own notes and posts that name them, and
+// then, folded, when we talked (by year and our busiest months). Parts with nothing in them aren't shown. People, Me,
+// Today and a month's "Who I talked to" open it.
+//
+// The name, the line, the button and my answers show at once. Finding my notes that name them reads every line of my
+// life, so it waits until the page is on screen; the notes and the fold then come in together below everything
+// already shown, so nothing moves. What every page needs once (all lines, all replies, all birthdays) is kept per life.
 
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Text, useWindowDimensions, View } from 'react-native';
 
-import { records } from '../../../../core/ask.ts';
+import { records, type Entry } from '../../../../core/ask.ts';
+import type { Life, Note } from '../../../../core/life.ts';
+import type { FileLife } from '../../../../core/readers.ts';
 import { chatName } from '../../../../core/me.ts';
-import { busiestMonths, busiestToShow, byYear, canDraft, firstName, lastReplies, mentions, personLine, repliesHeading, stacked as isStacked } from '../../../../core/person.ts';
-import { pairs } from '../../../../core/twin.ts';
+import {
+  birthdayLine,
+  birthdays,
+  busiestMonths,
+  busiestToShow,
+  byYear,
+  canDraft,
+  chatsEnd,
+  draftButton,
+  firstName,
+  lastReplies,
+  mentions,
+  personLine,
+  repliesHeading,
+  stacked as isStacked,
+  type Birthday,
+} from '../../../../core/person.ts';
+import { pairs, type Pair } from '../../../../core/twin.ts';
 import { Lines } from '../../../../ui/ask/lines';
 import { Avatar, Button, Card, Screen, T } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
@@ -21,6 +44,25 @@ import { type, useColors } from '../../../../ui/theme';
 const FIRST = 5; // notes and posts shown before "Show more"
 const STEP = 20; // how many more each tap shows
 
+// worked out once per life and kept while it lasts, so the second person's page opens without reading it all again
+const allLines = new WeakMap<Life, { files: FileLife; notes: Note[]; lines: Entry[] }>();
+const allPairs = new WeakMap<FileLife, Pair[]>();
+const allBirthdays = new WeakMap<Life, Map<string, Birthday>>();
+const allEnds = new WeakMap<Life, string>();
+
+function linesOf(life: Life, files: FileLife, notes: Note[]): Entry[] {
+  const kept = allLines.get(life);
+  if (kept && kept.files === files && kept.notes === notes) return kept.lines;
+  const lines = records(files, life, notes, false);
+  allLines.set(life, { files, notes, lines });
+  return lines;
+}
+
+function keep<K extends object, V>(map: WeakMap<K, V>, key: K, make: () => V): V {
+  if (!map.has(key)) map.set(key, make());
+  return map.get(key) as V;
+}
+
 export default function PersonPage() {
   const { name } = useLocalSearchParams<{ name: string }>();
   const { life, files, notes } = useLife();
@@ -29,9 +71,21 @@ export default function PersonPage() {
   const { width, fontScale } = useWindowDimensions();
   const stacked = isStacked(width, fontScale);
   const person = life?.people.find((p) => p.name === name);
-  const lines = useMemo(() => (life ? records(files, life, notes, false) : []), [life, files, notes]);
-  const found = useMemo(() => pairs(files), [files]);
-  const named = useMemo(() => (person ? mentions(lines, person) : []), [lines, person]);
+  const found = useMemo(() => keep(allPairs, files, () => pairs(files)), [files]);
+  const replies = useMemo(() => (person ? lastReplies(found, person) : []), [found, person]);
+  const drafts = useMemo(() => (person ? canDraft(found, person) : false), [found, person]);
+  const end = useMemo(() => (life ? keep(allEnds, life, () => chatsEnd(life.people)) : ''), [life]);
+  const birthday = useMemo(() => (life && person ? keep(allBirthdays, life, () => birthdays(life)).get(person.name) : undefined), [life, person]);
+  const years = useMemo(() => (person ? byYear(files.talk, person.name) : []), [files, person]);
+  const months = useMemo(() => (person ? busiestToShow(busiestMonths(files.talk, person.name)) : []), [files, person]);
+
+  // my notes that name them, once the page is on screen; kept with whose they are, so another person's never show
+  const [named, setNamed] = useState<{ who: string; entries: Entry[] } | null>(null);
+  useEffect(() => {
+    if (!life || !person) return;
+    const handle = setTimeout(() => setNamed({ who: person.name, entries: mentions(linesOf(life, files, notes), person) }), 0);
+    return () => clearTimeout(handle);
+  }, [life, files, notes, person]);
 
   if (!life || !person) {
     return (
@@ -49,10 +103,9 @@ export default function PersonPage() {
 
   const title = chatName(person);
   const first = firstName(person);
-  const years = byYear(files.talk, person.name);
-  const months = busiestToShow(busiestMonths(files.talk, person.name));
-  const replies = lastReplies(found, person);
-  const more = Math.min(STEP, named.length - shown);
+  const button = draftButton(person, end);
+  const ready = named?.who === person.name ? named.entries : null;
+  const more = ready ? Math.min(STEP, ready.length - shown) : 0;
 
   return (
     <Screen padTop={false}>
@@ -64,38 +117,43 @@ export default function PersonPage() {
           </Text>
           {person.group ? (
             <T kind="small" soft>
-              Group chat
+              A group chat
             </T>
           ) : null}
         </View>
       </View>
-      <T soft>{personLine(person)}</T>
+      <View style={{ gap: 4 }}>
+        <T soft>{personLine(person)}</T>
+        {birthday ? <T soft>{birthdayLine(birthday)}</T> : null}
+      </View>
 
-      {canDraft(found, person) ? (
-        <View style={{ gap: 6 }}>
-          <Button title={`Draft my reply to ${first}`} icon="message" onPress={() => router.push({ pathname: '/ask', params: { reply: person.name } })} />
-          <T kind="tiny" soft style={{ textAlign: 'center' }}>
-            Only a draft, for me to read. Nothing is sent.
-          </T>
+      {drafts ? (
+        <View style={{ gap: 8 }}>
+          <Button
+            title={button.title}
+            icon="message"
+            onPress={() => router.push({ pathname: '/ask', params: button.first ? { reply: person.name, first: '1' } : { reply: person.name } })}
+          />
+          <T style={{ textAlign: 'center' }}>Only a draft, for me to read. Nothing is sent.</T>
         </View>
       ) : null}
 
       {replies.length ? (
         <>
-          <SectionHeading title={repliesHeading(person, replies)} />
+          <SectionHeading title={repliesHeading(person)} />
           <Replies found={replies} />
         </>
       ) : null}
 
-      {named.length ? (
+      {ready?.length ? (
         <>
           <SectionHeading title={`My notes and posts that name ${first}`} />
-          <Lines entries={named.slice(0, shown)} />
+          <Lines entries={ready.slice(0, shown)} />
           {more > 0 ? <Button title={`Show ${more} more`} kind="quiet" onPress={() => setShown(shown + STEP)} /> : null}
         </>
       ) : null}
 
-      {years.length ? (
+      {ready && years.length ? (
         <Fold icon="calendar" tint="calendar" title="When we talked" detail={months.length ? 'Messages each year, and our busiest months' : 'Messages each year'}>
           <YearBars years={years} />
           {months.length ? (

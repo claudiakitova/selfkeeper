@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { count, monthTitle, thousands, when } from '../core/dates.ts';
+import { answeredLine } from '../core/person.ts';
 import type { Pair } from '../core/twin.ts';
 import { Group, Heading, Row, T, Title } from './kit';
 import { type, useColors } from './theme';
@@ -90,7 +91,7 @@ export function MonthRows({ months }: { months: { month: string; messages: numbe
   );
 }
 
-/** What they wrote, what I answered, and the day, as Ask shows my past replies. */
+/** My answers, each with its day on top, my words as the main line and what they wrote, smaller, under it. */
 export function Replies({ found }: { found: Pair[] }) {
   const c = useColors();
   return (
@@ -99,14 +100,18 @@ export function Replies({ found }: { found: Pair[] }) {
         <View
           key={`${pair.day}${i}`}
           accessible
-          accessibilityLabel={`${pair.person} wrote: ${pair.said}. I answered: ${pair.reply}. ${when(pair.day)}`}
+          accessibilityLabel={`${when(pair.day)}. I answered: ${pair.reply}. ${answeredLine(pair)}`}
           style={[styles.reply, { borderBottomWidth: i === found.length - 1 ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line }]}
         >
-          <T kind="small" soft>{`${pair.person.split(' ')[0]} wrote: ${pair.said}`}</T>
+          <T kind="small" style={{ fontWeight: '600' }}>
+            {when(pair.day)}
+          </T>
           <Text selectable style={[type.body, { color: c.ink }]}>
             {pair.reply}
           </Text>
-          <T kind="tiny" soft>{`I answered, ${when(pair.day)}`}</T>
+          <T kind="small" soft>
+            {answeredLine(pair)}
+          </T>
         </View>
       ))}
     </Group>
