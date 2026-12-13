@@ -13,6 +13,7 @@ import { mostCommon, moodLine, sleepLine, stepsLine, type Life, type Note } from
 import type { Counter, FileLife } from './readers.ts';
 import { casefold, squash } from './text.ts';
 import { summarize, type Summary } from './answers.ts';
+import * as ru from './words.ts';
 
 /** One dated line of a life: "Mar 14, 2021 · my note · Met Leo: At Anna's birthday party." */
 export type Entry = { day: string; kind: string; text: string };
@@ -140,17 +141,22 @@ export const STOP = new Set(
 mine you your we our us it its this that these those what when where who whom whose which how why about any ever there then than
 so not no yes if into over out up down all some more most much many can could would should will shall
 я мне меня мой моя моё мои ты вы он она оно мы они что когда где кто как почему зачем и или но в во на с со по о об к ко у за из
-от до для это этот эта эти был была было были ли же не да бы то куда`.split(/\s+/),
+от до для это этот эта эти был была было были ли же не да бы то куда себя какой какая какое какие каком какую каких какого
+год году года годы годах годом лет делала делал делали делать делаю сделала сделал`.split(/\s+/),
 );
-const SAME: Record<string, string> = {
-  met: 'meet', went: 'go', gone: 'go', bought: 'buy', began: 'begin', got: 'get', left: 'leave', saw: 'see', seen: 'see',
-  took: 'take', wrote: 'write', read: 'read', ate: 'eat', ran: 'run', flew: 'fly', made: 'make',
-};
+/** Irregular English verbs, read as their base form. A Map, so a word like "constructor" is only a word. */
+const SAME = new Map(
+  Object.entries({
+    met: 'meet', went: 'go', gone: 'go', bought: 'buy', began: 'begin', got: 'get', left: 'leave', saw: 'see', seen: 'see',
+    took: 'take', wrote: 'write', read: 'read', ate: 'eat', ran: 'run', flew: 'fly', made: 'make',
+  }),
+);
 const MONTHS = new Map<string, number>();
 [
-  'january jan январь января', 'february feb февраль февраля', 'march mar март марта', 'april apr апрель апреля', 'may май мая',
-  'june jun июнь июня', 'july jul июль июля', 'august aug август августа', 'september sep sept сентябрь сентября',
-  'october oct октябрь октября', 'november nov ноябрь ноября', 'december dec декабрь декабря',
+  'january jan январь января январе', 'february feb февраль февраля феврале', 'march mar март марта марте',
+  'april apr апрель апреля апреле', 'may май мая мае', 'june jun июнь июня июне', 'july jul июль июля июле',
+  'august aug август августа августе', 'september sep sept сентябрь сентября сентябре', 'october oct октябрь октября октябре',
+  'november nov ноябрь ноября ноябре', 'december dec декабрь декабря декабре',
 ].forEach((names, i) => names.split(' ').forEach((name) => MONTHS.set(name, i + 1)));
 
 const isAscii = (word: string) => /^[\x00-\x7f]*$/.test(word);
@@ -186,10 +192,12 @@ function inFull(lowered: string): string {
   return lowered.replace(SHORT_FORM, (word) => SHORT_FORMS[word]);
 }
 
-/** A rough base form, so "moved", "moves" and "moving" find "move", and Russian endings matter less. */
+/** A rough base form, so "moved", "moves" and "moving" find "move", and the case forms of a Russian word share one
+ * ("озеру" and "озером" find "озеро": words.ts stemRu). `given` is casefolded. */
 export function stem(given: string): string {
-  let word = SAME[given] ?? given;
+  let word = SAME.get(given) ?? given;
   if (!isAscii(word)) {
+    if (ru.isCyrillic(word)) return ru.stemRu(word);
     const letters = [...word]; // Python counts letters, not UTF-16 units
     return letters.length > 5 ? letters.slice(0, 5).join('') : word;
   }
@@ -206,28 +214,43 @@ export function stem(given: string): string {
 const HINTS = new Map<string, string[]>();
 for (const [group, kinds] of [
   [
-    'vacation vacations holiday holidays trip trips travel traveled travelled traveling travelling go went gone going visit ' +
-      'visited visiting abroad fly flew flight flights отпуск отпуске отпуска путешествие путешествовала поездка поездке поездку ' +
-      'ездила ездил летала',
+    'vacation vacations holiday holidays trip trips travel traveled travelled traveling travelling go ' +
+      'went gone going visit visited visiting abroad fly flew flight flights отпуск путешествие путешествия ' +
+      'путешествовала путешествовал путешествовать поездка поездок ездила ездил съездила съездил летала ' +
+      'летал посетила посетил побывала побывал отдыхала отдыхал',
     ['trip'],
   ],
-  ['who кто talk talked talking chat chatted text texted message messages messaged wrote write friend friends', ['person', 'messages']],
-  ['listen listened listening music song songs band bands', ['music']],
-  ['watch watched watching show shows series film films movie movies', ['watched']],
-  ['read book books', ['book read']],
-  ['sleep slept sleeping asleep insomnia tired woke awake спала спал сон высыпалась', ['sleep']],
-  ['walk walked walking steps step active activity exercise ходила шаги', ['steps']],
+  [
+    'who кто кем кому кого talk talked talking chat chatted text texted message messages messaged wrote ' +
+      'write friend friends общалась общался переписывалась переписывался переписка писала писал написала ' +
+      'написал сообщение сообщений болтала болтал разговаривала разговаривал друзья подруга',
+    ['person', 'messages'],
+  ],
+  ['listen listened listening music song songs band bands слушала слушал музыка песня песни', ['music']],
+  [
+    'watch watched watching show shows series film films movie movies смотрела смотрел посмотрела ' +
+      'посмотрел фильм сериал кино',
+    ['watched'],
+  ],
+  ['read book books читала читал прочитала прочитал книга книжка', ['book read']],
+  [
+    'sleep slept sleeping asleep insomnia tired woke awake спала спал сплю сон высыпалась высыпался ' +
+      'выспалась бессонница',
+    ['sleep'],
+  ],
+  ['walk walked walking steps step active activity exercise ходила ходил хожу шаги шаг гуляла гулял', ['steps']],
   ['period месячные цикл', ['period']],
   [
-    'mood moods feel felt feeling feelings happy happier happiest happiness unhappy sad sadder saddest sadness depressed ' +
-      'anxious anxiety stressed stress lonely angry upset calm настроение чувствовала чувствовал чувство счастлива счастлив ' +
-      'грустно тревожно устала устал',
+    'mood moods feel felt feeling feelings happy happier happiest happiness unhappy sad sadder saddest ' +
+      'sadness depressed anxious anxiety stressed stress lonely angry upset calm настроение чувствовала ' +
+      'чувствовал чувство счастлива счастлив счастье счастливая счастливый грустно грусть грустная грустный ' +
+      'тревожно тревога стресс одиноко устала устал радость спокойно',
     ['mood', 'diary'],
   ],
-  ['work worked working job jobs hours busy', ['LinkedIn', 'time']],
-  ['photo photos picture pictures', ['photos']],
-  ['note notes', ['my note', 'Keep note']],
-  ['search searched google googled', ['searches']],
+  ['work worked working job jobs hours busy работала работал работать работа', ['LinkedIn', 'time']],
+  ['photo photos picture pictures фото фотография фотографии фотка снимок снимки', ['photos']],
+  ['note notes заметка заметок записала записал', ['my note', 'Keep note']],
+  ['search searched google googled искала искал гуглила гуглил', ['searches']],
 ] as [string, string[]][]) {
   for (const word of group.split(' ')) HINTS.set(stem(word), kinds);
 }
@@ -255,6 +278,11 @@ const HINT_PHRASES: [RegExp, string[]][] = [
     ),
     [],
   ],
+  [
+    new RegExp(`(?<!${W})где\\s+(?:же\\s+)?(?:я\\s+)?был[аи]?(?:\\s+я)?(?!${W})|(?<!${W})был[аи]?\\s+(?:ли\\s+)?(?:я\\s+)?в(?!${W})`, 'gu'),
+    ['trip'],
+  ],
+  [new RegExp(`(?<!${W})что\\s+(?:случилось|произошло)(?!${W})|(?<!${W})чем\\s+я\\s+занимал(?:ась|ся)(?!${W})`, 'gu'), []],
 ];
 const HINT_ALONE = 1.0; // a record of a hinted kind with none of the question's words: as much as a record that only has its date
 const HINT_LIFT = 2.0; // a record of a hinted kind that has the question's words counts twice
@@ -265,18 +293,23 @@ const MONTH_WORDS = new Set([...MONTHS.keys()].map(stem));
 /** Words that choose or count among the records ("my last trip", "who did I text the most") rather than say what to
  * look for: searched, "last" would find every "last message". Only inside quotation marks are they searched as words. */
 const SELECTORS = new Set(
-  'last latest first most least longest shortest many much total average top best worst compare compared comparison'.split(' ').map(stem),
+  `last latest first most least longest shortest many much total average top best worst compare compared comparison сколько
+больше меньше всего чаще реже первый первая первое первую впервые последний последняя последнее последнюю самый самая самое самую
+самые длинная долгая короткая лучший худший сравни сравнить сравнение`
+    .split(/\s+/)
+    .map(stem),
 );
 
 /** Feeling words with a side, and the diary's mood words on that side, the strongest first (ask.py: SAD, HAPPY,
  * MOODS_ON): "when was I sad" is answered by the months that were mostly awful or bad and by the diary lines that say
  * "sad", not by the earliest diary line. */
 const SAD = new Set(
-  'unhappy sad sadder saddest sadness depressed anxious anxiety stressed stress lonely angry upset грустно тревожно устала устал'
-    .split(' ')
+  `unhappy sad sadder saddest sadness depressed anxious anxiety stressed stress lonely angry upset грустно грусть грустная
+грустный тревожно тревога стресс одиноко устала устал`
+    .split(/\s+/)
     .map(stem),
 );
-const HAPPY = new Set('happy happier happiest happiness calm счастлива счастлив'.split(' ').map(stem));
+const HAPPY = new Set('happy happier happiest happiness calm счастлива счастлив счастье счастливая счастливый радость спокойно'.split(' ').map(stem));
 const MOODS_ON: Record<string, [string, string]> = { sad: ['awful', 'bad'], happy: ['rad', 'good'] };
 const MOOD_WORD = /^Mood mostly (.+) \(\d+ days?\)$/u;
 
@@ -285,11 +318,23 @@ const MOOD_WORD = /^Mood mostly (.+) \(\d+ days?\)$/u;
 const MINE = ['my note', 'diary', 'Facebook post', 'Instagram post', 'X post', 'Instagram story', 'comment', 'Keep note'];
 const DIGESTS = ['searches', 'music', 'watched'];
 
+/** A word as found in a record → its stem: a life of 45,000 records says the same words again and again. */
+const STEMS = new Map<string, string>();
+
+/** The words of a text as the search counts them: casefolded, stemmed, without stop words and numbers. */
 export function words(text: string): string[] {
-  return (text.match(WORD) ?? [])
-    .map(casefold)
-    .filter((word) => !STOP.has(word) && !/^\p{Nd}+$/u.test(word))
-    .map((word) => stem(ONE_WORD.get(word) ?? word));
+  const out: string[] = [];
+  for (const found of text.match(WORD) ?? []) {
+    let stemmed = STEMS.get(found);
+    if (stemmed === undefined) {
+      const word = casefold(found);
+      stemmed = STOP.has(word) || /^\p{Nd}+$/u.test(word) ? '' : stem(ONE_WORD.get(word) ?? word);
+      if (STEMS.size > 200000) STEMS.clear();
+      STEMS.set(found, stemmed);
+    }
+    if (stemmed) out.push(stemmed);
+  }
+  return out;
 }
 
 /** The kinds of record a question's everyday words point to, and the question without the phrases that said so
@@ -352,6 +397,7 @@ const EVERYDAY_DATES: [string, RegExp][] = (
     ['last season', `(?<!${W})(прошл${W}*|эт${W}*)\\s+(зим|весн|лет|осен)${W}*`], // прошлым летом, этой зимой
     ['last year', `(?<!${W})(?:в\\s+)?(прошл${W}*|эт${W}*)\\s+(год|месяц)${W}*`], // в прошлом году, в этом месяце
     ['ago', `(?<!${W})${COUNT_RU}\\s+(год|года|лет|месяц|месяца|месяцев)\\s+назад(?!${W})`], // 3 года назад, два года назад
+    ['season year', `(?<!${W})(зим|весн|лет|осен)${W}*\\s+((?:19|20)[0-9]{2})(?:\\s+(?:года|г\\.?))?(?!${W})`], // весной 2024
     ['any year', `${B}(?:in\\s+(?:the\\s+)?)${SEASON}${E}|(?<!${W})(летом|зимой|весной|осенью)(?!${W})`], // in summer, летом
   ] as [string, string][]
 ).map(([kind, pattern]) => [kind, new RegExp(pattern, 'gu')]);
@@ -439,7 +485,7 @@ function everydayDates(lowered: string, today?: string): { spans: [string, strin
       if (one === 'easter') return whole; // its month changes from year to year: no time, only the word
       months.add(Number(holiday(one, 2001).slice(5, 7)));
     } else if (kind === 'season year') {
-      const start = SEASONS[one];
+      const start = SEASONS[one] ?? SEASONS_RU[one];
       const first = Number(two) * 12 + start - 1 - (start === 12 ? 12 : 0); // the winter of 2023 is Dec 2022 to Feb 2023
       spans.push([first, first + 2]);
     } else if (kind === 'last season') {
@@ -542,6 +588,8 @@ type Prepared = {
   people: Map<string, Set<string>>;
   /** the words by their length in letters, as letters: made the first time a typo is looked for (byLength) */
   byLength?: Map<number, string[][]>;
+  /** the words of people's names with their keys: made the first time a question looks for a name (peopleIn) */
+  keys?: NameWord[];
 };
 
 /** The words of every record, counted once for a list of records: a question runs the search several times, and a long
@@ -639,15 +687,53 @@ export function timesIn(question: string, today?: string): { times: Time[]; vagu
   return { times, vague: months.size > 0 && !years.size };
 }
 
+/** Whether a question is asked in Russian: it has more Cyrillic letters than Latin ones (ask.py: in_russian). */
+export function inRussian(question: string): boolean {
+  let cyrillic = 0;
+  let latin = 0;
+  for (const letter of question) {
+    if (ru.CYRILLIC.test(letter)) cyrillic++;
+    else if (/^[a-z]$/i.test(letter)) latin++;
+  }
+  return cyrillic > latin;
+}
+
+/** Words that end like a past tense and aren't one, so they don't say whether a man or a woman asks: "дела", "стол". */
+const NOT_PAST = new Set(
+  `дела села сила скала школа пчела стрела игла метла акула мила кола лола гала юла стол пол вол зал бал мол тыл пыл ил сериал
+журнал канал финал вокзал футбол баскетбол волейбол идеал материал павел михаил даниил нил непал сенегал`.split(/\s+/),
+);
+
+/** "f" when a Russian question's past tense is a woman's ("общалась", "ездила"), "m" when it is a man's ("общался",
+ * "ездил"), null when it shows neither, or both (ask.py: gender). */
+export function gender(question: string): 'f' | 'm' | null {
+  const said = new Set<'f' | 'm'>();
+  const asked = (question.match(WORD) ?? []).map(ru.fold);
+  for (const word of asked) {
+    if (NOT_PAST.has(word)) continue;
+    if (/^[а-я]+[аеиоуыя]л(?:а|ась)$/u.test(word)) said.add('f');
+    else if (/^[а-я]+[аеиоуыя]л(?:ся)?$/u.test(word) && !asked.includes('кто')) said.add('m'); // "кто мне писал": the verb is theirs
+  }
+  return said.size === 1 ? [...said][0] : null;
+}
+
+/** What peopleIn found: the people each of a question's own words names, and what each word stands for. */
+type Matched = { names: Set<string>[]; alts: Set<string>[] };
+
 /**
  * The time a question names, in the words a person would say it, or null (ask.py: asked_time): "June to August 2026"
  * for "last summer" (as of `today`), "2025", "March 2021", "December 2026", "2024 to 2026".
  */
 export function askedTime(question: string, today?: string): string | null {
   const { times, vague } = timesIn(question, today);
-  const said = times.map(([label]) => label);
-  if (vague) said.push(inWords([...datesIn(question, today).months].sort((a, b) => a - b).map((n) => MONTH_NAMES[n - 1])));
-  return said.length ? inWords(said) : null;
+  const russian = inRussian(question);
+  const said = times.map(([label, first, last]) => (russian ? ru.timeLabel(first, last) : label));
+  if (vague) {
+    const months = [...datesIn(question, today).months].sort((a, b) => a - b);
+    said.push(russian ? ru.inWords(months.map((n) => ru.MONTHS[n - 1])) : inWords(months.map((n) => MONTH_NAMES[n - 1])));
+  }
+  if (!said.length) return null;
+  return russian ? ru.inWords(said) : inWords(said);
 }
 
 /**
@@ -660,7 +746,8 @@ export function dataEnds(found: Entry[], question: string, today?: string): stri
   if (!times.length || vague || !rest.length) return null;
   let end = -Infinity;
   for (const entry of rest) end = Math.max(end, monthsOf(entry.day)[1]);
-  return times.every(([, first]) => first > end) ? `${MONTH_NAMES[end % 12]} ${Math.floor(end / 12)}` : null;
+  if (!times.every(([, first]) => first > end)) return null;
+  return inRussian(question) ? ru.monthLabel(end) : `${MONTH_NAMES[end % 12]} ${Math.floor(end / 12)}`;
 }
 
 /**
@@ -683,11 +770,23 @@ const CALENDAR = new Set([
 ]);
 const QUOTED = /"([^"]+)"|“([^”]+)”|«([^»]+)»/g;
 
+/** The words a question writes with a capital letter, other than at its start or a sentence's start, casefolded: the
+ * names it may hold (ask.py: capitals). "When did I meet Leo?" → {"leo"}. */
+function capitals(question: string): Set<string> {
+  const out = new Set<string>();
+  for (const match of question.matchAll(WORD)) {
+    const word = match[0];
+    const before = question.slice(0, match.index).trimEnd();
+    if (/^\p{Lu}/u.test(word) && word !== 'I' && before && !'.!?'.includes(before[before.length - 1])) out.add(casefold(word));
+  }
+  return out;
+}
+
 /** What a question names that is its own (ask.py: specific): the names in it (a word with a capital letter that doesn't
  * start the question or a sentence, other than "I", a month or a weekday), in their base form, and any phrase in
  * quotation marks. "Did I ever go to Mars?" names Mars. */
 function specific(question: string): { names: string[]; phrases: string[] } {
-  const phrases = [...question.matchAll(QUOTED)].map((m) => squash(casefold((m[1] ?? '') + (m[2] ?? '') + (m[3] ?? '')))).filter(Boolean);
+  const phrases = [...question.matchAll(QUOTED)].map((m) => squash(ru.fold((m[1] ?? '') + (m[2] ?? '') + (m[3] ?? '')))).filter(Boolean);
   const names: string[] = [];
   for (const match of question.matchAll(WORD)) {
     const word = match[0];
@@ -715,6 +814,24 @@ function personNames(found: Entry[]): Map<string, Set<string>> {
   return out;
 }
 
+/** A word of a person's name, with its keys for a name in the other alphabet, its stem and the name it's in. */
+type NameWord = { word: string; cyrillic: boolean; keys: ru.NameKeys; stem: string; name: string };
+
+/** Each word of the people's names with its keys for a name in the other alphabet (words.ts nameKeys) and the name
+ * it's in, made the first time a question looks for one (ask.py: person_keys). */
+function personKeys(people: Map<string, Set<string>>): NameWord[] {
+  const out: NameWord[] = [];
+  const names = [...new Set([...people.values()].flatMap((each) => [...each]))].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  for (const name of names) {
+    for (const found of name.match(WORD) ?? []) {
+      const word = casefold(found);
+      if (STOP.has(word) || /^\p{Nd}+$/u.test(word)) continue;
+      out.push({ word, cyrillic: ru.isCyrillic(word), keys: ru.nameKeys(word), stem: stem(ONE_WORD.get(word) ?? word), name });
+    }
+  }
+  return out;
+}
+
 /** How many words each kind's name has, as `words` counts them. */
 const kindSize = new Map<string, number>();
 
@@ -732,10 +849,157 @@ function putUnder(group: Item[], above: Item[]): void {
   if (highest >= lowest) for (const item of group) item.score = item.score * ((lowest * 0.5) / highest);
 }
 
+// ---------- names and places in two languages ----------
+
+/** The stems of a Russian name's common case forms, made from the name as a dictionary writes it, so a place is found
+ * whatever case a question puts it in (ask.py: ru_forms): "краков" → "крак" (Краков) and "краков" (в Кракове). */
+function ruForms(word: string): Set<string> {
+  const bases = [word];
+  const last = word.slice(-1);
+  if (['а', 'я', 'й', 'ь'].includes(last)) bases.push(word.slice(0, -1)); // Япония → Япони-и, Казань → Казан-и
+  else if (ru.VOWELS.has(last)) return new Set([stem(word)]); // Токио, Сочи, Батуми: the same in every case
+  const out = new Set<string>();
+  for (const base of bases) for (const ending of ['', 'а', 'у', 'е', 'и', 'ы', 'ю', 'я', 'ом', 'ем', 'ой', 'ей', 'ах']) out.add(stem(base + ending));
+  return out;
+}
+
+const nameWords = (name: string) => (name.match(WORD) ?? []).map(casefold).filter((word) => !STOP.has(word));
+
+/** A place of the place table: every stem of every name it has, and its first English name, as the records write it. */
+type Place = { stems: Set<string>; english: string };
+/** One way of writing a place: a stem set per word, and whether it needs a capital letter. */
+type Way = { each: Set<string>[]; capital: boolean; place: Place };
+
+/** The place table (words.ts PLACES) as a lookup: the stems a name's first word can have → each way of writing the
+ * name, the longest first (ask.py: _places). */
+const PLACE_START = (() => {
+  const start = new Map<string, Way[]>();
+  for (const [russian, english] of ru.PLACES) {
+    const place: Place = { stems: new Set(), english: english[0] };
+    const ways: [Set<string>[], boolean][] = russian.map((name) => [nameWords(ru.fold(name.replace(/\*$/, ''))).map(ruForms), name.endsWith('*')]);
+    for (const name of english) ways.push([nameWords(name).map((word) => new Set([stem(word)])), false]);
+    for (const [each, capital] of ways) {
+      if (!each.length) continue;
+      for (const stems of each) for (const one of stems) place.stems.add(one);
+      for (const first of each[0]) {
+        if (!start.has(first)) start.set(first, []);
+        start.get(first)?.push({ each, capital, place });
+      }
+    }
+  }
+  for (const found of start.values()) found.sort((a, b) => b.each.length - a.each.length); // "Новая Зеландия" before a word of it
+  return start;
+})();
+
+/** The short-name table (words.ts NAMES) as lookups by stem: a short name → the full names, and a Russian full name →
+ * its short names, each with whether it needs a capital letter (ask.py: _short_names). */
+const [FULL_NAMES, SHORT_NAMES] = (() => {
+  const full = new Map<string, { names: string[]; capital: boolean }>();
+  const short = new Map<string, { names: string[]; capital: boolean }>();
+  for (const [shorts, fulls] of ru.NAMES) {
+    for (const name of shorts) {
+      const word = ru.fold(name.replace(/\*$/, ''));
+      const key = stem(word);
+      if (!full.has(key)) full.set(key, { names: [], capital: name.endsWith('*') });
+      full.get(key)?.names.push(...fulls.map((each) => each.replace(/\*$/, '')));
+      for (const each of fulls) {
+        if (!ru.isCyrillic(each)) continue;
+        const back = stem(ru.fold(each.replace(/\*$/, '')));
+        if (!short.has(back)) short.set(back, { names: [], capital: each.endsWith('*') });
+        short.get(back)?.names.push(word);
+      }
+    }
+  }
+  return [full, short];
+})();
+
+/** The stem of a casefolded word written in the other alphabet: "лео" → "leo", "leo" → "ле". */
+function otherAlphabet(word: string): string {
+  return ru.isCyrillic(word) ? stem(ru.latin(ru.fold(word))) : stem(ru.cyrillic(word));
+}
+
+/**
+ * What each of a question's own words also stands for, as stems searched with it (ask.py: across): a place in the other
+ * language ("японии" also finds "Japan", and "Japan" finds «Япония»), the full names of a short one ("Аня" finds "Анна"
+ * and "Anna"), a Russian name's short ones ("Анны" finds "Аня"), and a capitalized name in the other alphabet ("Лео"
+ * finds "Leo"). A short or full name that is a word too ("Слава", "Надежда") counts as a name only with a capital letter
+ * (`capital`). Also each word's full names (for people's names) and the place it is part of.
+ */
+function across(own: string[], typed: string[], capital: boolean[]): { alts: Set<string>[]; fulls: string[][]; places: (Place | null)[] } {
+  const alts = own.map((word) => new Set([word]));
+  const fulls: string[][] = own.map(() => []);
+  const places: (Place | null)[] = own.map(() => null);
+  for (let n = 0; n < own.length; n++) {
+    for (const { each, capital: needsCapital, place } of PLACE_START.get(own[n]) ?? []) {
+      const size = each.length;
+      if (n + size <= own.length && each.every((stems, k) => stems.has(own[n + k])) && (!needsCapital || capital[n])) {
+        for (let k = n; k < n + size; k++) {
+          for (const one of place.stems) alts[k].add(one);
+          places[k] = place;
+        }
+        n += size - 1;
+        break;
+      }
+    }
+  }
+  own.forEach((word, n) => {
+    if (places[n]) return;
+    const said = typed[n];
+    const full = FULL_NAMES.get(word);
+    if (full && (capital[n] || !full.capital)) {
+      fulls[n] = [...full.names];
+      for (const name of full.names) {
+        for (const part of nameWords(ru.fold(name))) {
+          alts[n].add(stem(part));
+          if (ru.isCyrillic(part)) alts[n].add(otherAlphabet(part));
+        }
+      }
+    }
+    const short = SHORT_NAMES.get(word);
+    if (short && (capital[n] || !short.capital)) for (const name of short.names) alts[n].add(stem(name));
+    if (capital[n]) alts[n].add(otherAlphabet(said));
+  });
+  return { alts, fulls, places };
+}
+
+/**
+ * The people each of a question's own words names, and what it also stands for then (ask.py: people_in): their name's
+ * word (stem), and that word in the other alphabet. A word names a person by a word of their name ("Leo"), through a
+ * short name ("Аня" names "Anna Berg" through "Анна"), or as the same name in the other alphabet ("Лео" names "Leo
+ * Hart"; words.ts sameName).
+ */
+function peopleIn(reading: Reading, ready: Prepared): { names: Set<string>[]; alts: Set<string>[] } {
+  const people = ready.people;
+  if (!ready.keys) ready.keys = personKeys(people);
+  const keys = ready.keys;
+  const names: Set<string>[] = [];
+  const alts: Set<string>[] = [];
+  reading.own.forEach((_, n) => {
+    const typed = reading.typed[n];
+    const more = new Set(reading.alts[n]);
+    const found = new Set<string>();
+    for (const alt of reading.alts[n]) for (const name of people.get(alt) ?? []) found.add(name);
+    if (found.size) more.add(otherAlphabet(typed));
+    if (keys.length && !reading.places[n]) {
+      const asked = [typed, ...reading.fulls[n]].map((word) => ({ cyrillic: ru.isCyrillic(word), keys: ru.nameKeys(word) }));
+      for (const part of keys) {
+        if (asked.some((one) => one.cyrillic !== part.cyrillic && ru.keysMatch(one.keys, part.keys))) {
+          found.add(part.name);
+          more.add(part.stem);
+        }
+      }
+    }
+    names.push(found);
+    alts.push(more);
+  });
+  return { names, alts };
+}
+
 /** How the search reads a question (ask.py: read): the times it names, the kinds of record its everyday words point
  * to, and its own words, as the records' words are stemmed (`own`) and as typed (`typed`, casefolded, short forms
  * written out). A word that only selects or counts ("last", "most") is its own word only inside quotation marks.
- * `side` is "sad" or "happy" when its feeling words lean one way, and `feelings` are those words. */
+ * `side` is "sad" or "happy" when its feeling words lean one way, and `feelings` are those words. `alts`, `fulls` and
+ * `places` say what each own word also stands for in the other language or alphabet (across). */
 type Reading = {
   years: Set<string>;
   months: Set<number>;
@@ -746,18 +1010,25 @@ type Reading = {
   typed: string[];
   side: string | null;
   feelings: Set<string>;
+  /** what each own word also stands for (across) */
+  alts: Set<string>[];
+  /** each own word's full names, when it is a short one */
+  fulls: string[][];
+  /** the place each own word is part of */
+  places: (Place | null)[];
 };
 
 function read(question: string, today?: string): Reading {
   const { years, months, spans } = datesIn(question, today);
   const { kinds, rest } = hints(everydayDates(inFull(casefold(question)), today).rest);
   const quoted = [...rest.matchAll(QUOTED)].map((m) => (m[1] ?? '') + (m[2] ?? '') + (m[3] ?? '')).join(' ');
+  const named = capitals(question);
   const own: string[] = [];
   const typed: string[] = [];
   const feelings = new Set<string>();
   for (const found of rest.replace(QUOTED, ' ').match(WORD) ?? []) {
     let word = casefold(found);
-    if (STOP.has(word) || /^\p{Nd}+$/u.test(word)) continue;
+    if (/^\p{Nd}+$/u.test(word) || (STOP.has(word) && !(named.has(word) && FULL_NAMES.has(stem(word))))) continue; // "Will" may be a name
     word = ONE_WORD.get(word) ?? word;
     const stemmed = stem(word);
     if (SAD.has(stemmed) || HAPPY.has(stemmed)) feelings.add(stemmed);
@@ -775,9 +1046,12 @@ function read(question: string, today?: string): Reading {
       typed.push(word);
     }
   }
+  const upper = new Set((question.match(WORD) ?? []).filter((word) => /^\p{Lu}/u.test(word)).map(casefold)); // a name may start the question
+  const { alts, fulls, places } = across(own, typed, typed.map((word) => upper.has(word)));
   const sad = [...feelings].some((word) => SAD.has(word));
   const happy = [...feelings].some((word) => HAPPY.has(word));
-  return { years, months, spans, kinds, rest, own, typed, side: sad && !happy ? 'sad' : happy && !sad ? 'happy' : null, feelings };
+  const side = sad && !happy ? 'sad' : happy && !sad ? 'happy' : null;
+  return { years, months, spans, kinds, rest, own, typed, side, feelings, alts, fulls, places };
 }
 
 /** Words a question uses for what it asks, which a typo can't be (ask.py: NEVER_CORRECTED): corrected, "grandma" would
@@ -786,7 +1060,9 @@ const NEVER_CORRECTED = new Set(
   `country countries year years month months week weeks day days times often people person birthday favorite photo photos
 picture pictures message messages text texts conversation chat chats post posts note notes book books trip trips journey
 journeys event events appointment appointments calendar busiest hardest christmas easter halloween thanksgiving mom dad
-grandpa grandma boyfriend girlfriend worse better`
+grandpa grandma boyfriend girlfriend worse better страна страны стран месяц месяца месяцев неделя день дни раз часто люди
+человек рождения рождение фото сообщения чат пост поста постов заметка книга поездка событие календарь мама папа бабушка дедушка
+хуже лучше`
     .split(/\s+/)
     .map(stem),
 );
@@ -854,10 +1130,13 @@ export function corrected(found: Entry[], question: string, today?: string): { q
   const { rest, chats } = parts(found);
   const known = [prepare(rest), prepare(chats)];
   const reading = read(question, today);
+  const { alts } = peopleIn(reading, known[0]);
   const meant: [string, string][] = [];
   reading.own.forEach((word, i) => {
     const typed = reading.typed[i];
-    if (NEVER_CORRECTED.has(word) || known.some((ready) => ready.inHowMany.has(word)) || meant.some(([seen]) => seen === typed)) return;
+    if (NEVER_CORRECTED.has(word) || known.some((ready) => [...alts[i]].some((alt) => ready.inHowMany.has(alt))) || meant.some(([seen]) => seen === typed)) {
+      return;
+    }
     const letters = [...word];
     const near = new Set<string>();
     if (letters.length >= 5) {
@@ -911,43 +1190,57 @@ export function corrected(found: Entry[], question: string, today?: string): { q
  * didn't, so it counts ECHO times as much, and a record with more to say (the trip to Japan) comes first. Short records
  * otherwise win, as they should: "Left Studio Kran" is the answer to "When did I leave Studio Kran?".
  */
-function ranked(found: Entry[], question: string, chat = false, today?: string): Scored[] {
+function ranked(found: Entry[], question: string, chat = false, today?: string, matched?: Matched): Scored[] {
   const reading = read(question, today);
   const { years, months, spans: named, own } = reading;
   const kinds = chat ? new Set<string>() : reading.kinds;
   const side = chat ? null : reading.side;
-  const { lengths, counts: allCounts, inHowMany, average, people: everyone } = prepare(found);
-  const rarity = new Map<string, number>();
-  for (const word of own) {
-    if (rarity.has(word)) continue;
-    const seen = inHowMany.get(word) ?? 0;
-    rarity.set(word, Math.log(1 + (found.length - seen + 0.5) / (seen + 0.5)));
-  }
-  const ownOnce = [...new Set(own)];
-  const asked = new Set(own);
+  const ready = prepare(found);
+  const { lengths, counts: allCounts, inHowMany, average } = ready;
+  const { names: namesOf, alts } = matched ?? (chat ? { names: own.map(() => new Set<string>()), alts: reading.alts } : peopleIn(reading, ready));
+  // only the stems some record has: a place stands for dozens of forms, and each is looked up in every record
+  const looks = alts.map((alt, n) => {
+    const kept = [...alt].filter((word) => inHowMany.get(word));
+    return kept.length ? kept : [own[n]];
+  });
+  const first: number[] = []; // each word's first place: a word asked twice counts once
+  own.forEach((word, n) => {
+    if (own.indexOf(word) === n) first.push(n);
+  });
+  const rarity = looks.map((look) => {
+    let seen = 0;
+    for (const word of look) seen += inHowMany.get(word) ?? 0;
+    seen = Math.min(found.length, seen);
+    return Math.log(1 + (found.length - seen + 0.5) / (seen + 0.5));
+  });
   let whole = 0;
-  for (const word of ownOnce) whole += rarity.get(word) as number;
+  for (const n of first) whole += rarity[n];
+  const asked = new Set(looks.flat());
   const dated = years.size > 0 || months.size > 0 || named.length > 0;
-  const spans = named.map(([first, last]) => [monthNumber(first), monthNumber(last)] as [number, number]);
+  const spans = named.map(([start, last]) => [monthNumber(start), monthNumber(last)] as [number, number]);
   const nearTo = [...spans, ...[...years].map((year) => [Number(year) * 12, Number(year) * 12 + 11] as [number, number])]; // the times a record can be near to
-  const people = chat ? new Map<string, Set<string>>() : everyone;
-  const namedWords = dated ? new Set<string>() : new Set(own.filter((word) => people.has(word)));
+  const namedWords = new Set<number>(dated || chat ? [] : own.map((_, n) => n).filter((n) => namesOf[n].size));
   const theirNames = new Set<string>();
-  for (const word of namedWords) for (const name of people.get(word) ?? []) theirNames.add(name);
-  const nameWords = new Set(own.filter((word) => [...(people.get(word) ?? [])].some((name) => theirNames.has(name))));
+  for (const n of namedWords) for (const name of namesOf[n]) theirNames.add(name);
+  const nameWords = new Set(own.map((_, n) => n).filter((n) => [...namesOf[n]].some((name) => theirNames.has(name))));
   const afterMessages = KINDS.indexOf('messages') + 0.5; // where a person's record goes in a question with a time
   const scored: Item[] = [];
   const alone: Item[] = [];
   found.forEach((entry, i) => {
     const counts = allCounts[i];
     let score = 0;
-    for (const word of own) {
-      const n = counts.get(word) ?? 0;
-      if (n) score += ((rarity.get(word) as number) * n * 2.2) / (n + 1.2 * (0.25 + (0.75 * lengths[i]) / average));
-    }
+    const times = looks.map((look) => {
+      if (look.length === 1) return counts.get(look[0]) ?? 0;
+      let sum = 0;
+      for (const word of look) sum += counts.get(word) ?? 0;
+      return sum;
+    });
+    times.forEach((n, k) => {
+      if (n) score += (rarity[k] * n * 2.2) / (n + 1.2 * (0.25 + (0.75 * lengths[i]) / average));
+    });
     if (chat) {
       let shared = 0;
-      for (const word of ownOnce) if (counts.get(word)) shared += rarity.get(word) as number;
+      for (const n of first) if (times[n]) shared += rarity[n];
       if (score <= 0 || shared < CHAT_CLOSE * whole) return;
     }
     const hasWords = score > 0;
@@ -996,11 +1289,11 @@ function ranked(found: Entry[], question: string, chat = false, today?: string):
     if (namedWords.size && hasWords) {
       let names = false;
       let more = false;
-      for (const word of ownOnce) {
-        if (!counts.get(word)) continue;
-        if (nameWords.has(word)) names = true;
+      times.forEach((n, k) => {
+        if (!n) return;
+        if (nameWords.has(k)) names = true;
         else more = true;
-      }
+      });
       const theirs = entry.kind === 'person' && theirNames.has(entry.text.split(': first message')[0]);
       item.place =
         names && more && entry.kind !== 'person' && entry.kind !== 'messages' ? 0
@@ -1026,8 +1319,8 @@ function ranked(found: Entry[], question: string, chat = false, today?: string):
   if (alone.length) {
     const { names, phrases } = specific(question);
     const unknown =
-      names.some((name) => asked.has(name) && !inHowMany.get(name)) ||
-      phrases.some((phrase) => !found.some((entry) => casefold(entry.text).includes(phrase)));
+      own.some((word, n) => names.includes(word) && !looks[n].some((alt) => inHowMany.get(alt))) ||
+      phrases.some((phrase) => !found.some((entry) => ru.fold(entry.text).includes(phrase)));
     if (!unknown) {
       // found by the hint alone: under every record with the question's own words
       putUnder(alone, scored);
@@ -1087,12 +1380,15 @@ export function rank(found: Entry[], given: string, limit = 30, today?: string):
   const { question } = corrected(found, given, today);
   const { rest, chats } = parts(found);
   const reading = read(question, today);
-  if (EVER.test(question) && reading.own.some((word) => !prepare(rest).inHowMany.has(word) && !prepare(chats).inHowMany.has(word))) return [];
-  let main = ranked(rest, question, false, today);
+  const matched = peopleIn(reading, prepare(rest));
+  const unknown = (alts: Set<string>) => ![...alts].some((word) => prepare(rest).inHowMany.has(word) || prepare(chats).inHowMany.has(word));
+  if (EVER.test(question) && matched.alts.some(unknown)) return [];
+  let main = ranked(rest, question, false, today, matched);
   if (WHY.test(question)) main = around(rest, main); // "why" is answered by what the person wrote around the time
   const side: Scored[] = [];
   const seen = new Set<string>();
-  for (const item of chats.length ? ranked(chats, question, true, today) : []) {
+  const noOne = { names: matched.names.map(() => new Set<string>()), alts: matched.alts }; // chat lines count the same words, but name no one
+  for (const item of chats.length ? ranked(chats, question, true, today, noOne) : []) {
     const key = casefold(item.entry.text);
     if (seen.has(key)) continue;
     seen.add(key);
@@ -1119,17 +1415,31 @@ export function summary(found: Entry[], given: string, today?: string): Summary 
   const { rest } = parts(found);
   const reading = read(question, today);
   const { times, vague } = timesIn(question, today);
-  const people = prepare(rest).people;
-  const named = new Set<string>();
-  for (const word of reading.own) for (const name of people.get(word) ?? []) named.add(name);
+  const { names } = peopleIn(reading, prepare(rest));
   const day = (today ?? todayHere()).slice(0, 10);
+  const russian = inRussian(question);
+  const own: string[] = [];
+  const done = new Set<Place>();
+  reading.typed.forEach((typed, n) => {
+    const place = reading.places[n];
+    if (russian && place) {
+      // a place is said as the records write it: "лиссабоне" is "lisbon"
+      if (!done.has(place)) {
+        done.add(place);
+        own.push(...(place.english.match(WORD) ?? []).map(casefold));
+      }
+    } else own.push(ru.fold(typed));
+  });
   return summarize(rest, {
-    text: squash(reading.rest),
-    own: reading.typed,
+    text: ru.fold(squash(reading.rest)),
+    own,
     kinds: [...reading.kinds].sort(),
     times,
     vague,
-    people: [...named].sort(),
+    people: [...new Set(names.flatMap((each) => [...each]))].sort(),
+    named: [...new Set(reading.typed.filter((_, n) => names[n].size).map(ru.fold))].sort(),
+    russian,
+    gender: russian ? gender(question) : null,
     today: Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1,
   });
 }

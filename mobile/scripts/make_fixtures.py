@@ -6,8 +6,8 @@
 The phone app's places, dates, timeline, export readers, Ask, How I think and the twin are a port of toolkit/lifekeeper.
 These fixtures are what the original says for thousands of locations, made-up years of travel, every format its own
 tests check, the demo person's exports, the questions asked about her and the messages sent to her twin, so a test fails
-the moment the two disagree. Run it again after changing places.py, lifekeeper.py, ask.py, answers.py, think.py or
-twin.py, and commit the result.
+the moment the two disagree; and the same for a small made-up life in Russian (tests/russian_life.py). Run it again after
+changing places.py, lifekeeper.py, ask.py, answers.py, words.py, think.py or twin.py, and commit the result.
 """
 import base64
 import csv
@@ -22,7 +22,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "toolkit" / "lifekeeper"))
+sys.path.insert(0, str(ROOT / "tests"))
 import ask  # noqa: E402
+import russian_life  # noqa: E402
+import words  # noqa: E402
 import think  # noqa: E402
 import twin  # noqa: E402
 import well  # noqa: E402
@@ -234,6 +237,35 @@ QUESTIONS = [
 TODAY = "2026-12-13"  # "last summer" and the like are read as of this day, so the fixtures stay the same
 
 
+def asked(found, questions, today):
+    """What Ask makes of each question on a list of records: the words and dates it reads, the records it finds (by their
+    place in the list), its typos, the time it names, and the sentence from the records' numbers with the records behind it."""
+    place = {id(record): n for n, record in enumerate(found)}
+    numbered = lambda records: [place[id(record)] for record in records]  # noqa: E731
+    out = []
+    for question in questions:
+        years, months, spans = ask.dates_in(question, today)
+        chosen = ask.search(found, question, today=today)
+        said = ask.summary(found, question, today)
+        out.append({"question": question, "words": ask.words(question), "years": sorted(years), "months": sorted(months),
+                    "spans": [list(span) for span in spans], "found": numbered(chosen),
+                    "closest": numbered(ask.search(found, question, 10, today)),
+                    "asked": ask.asked_time(question, today), "outside": ask.outside(chosen, question, today),
+                    "ends": ask.data_ends(found, question, today), "meant": [list(pair) for pair in ask.corrected(found, question, today)[1]],
+                    "summary": said and said["text"], "backing": numbered(said["records"]) if said else []})
+    return out
+
+
+def russian_ask():
+    """Ask on a small made-up life that is mostly in Russian (tests/russian_life.py): the same as demo_ask for its
+    questions, the word tables of words.py as they are written, and the stems of the word forms the tests check."""
+    found = [{"day": day, "kind": kind, "text": text} for day, kind, text in russian_life.RECORDS]
+    forms = [word for group in russian_life.FORMS + russian_life.APART for word in group.split()]
+    return {"records": [list(record) for record in russian_life.RECORDS], "today": russian_life.TODAY,
+            "questions": asked(found, russian_life.QUESTIONS, russian_life.TODAY), "names": words.NAMES_TEXT,
+            "places": words.PLACES_TEXT, "stems": {word: ask.stem(word.casefold()) for word in forms}}
+
+
 def demo_ask():
     """Ask on the demo person's life: every record ask.py makes from her exports, the ones it finds for each question (by
     their place in that list), the words and dates it reads in a question, its typos, the sentence from the records'
@@ -241,17 +273,7 @@ def demo_ask():
     found = ask.records(lifekeeper.build(ROOT / "demo" / "exports", []))
     place = {id(record): n for n, record in enumerate(found)}
     numbered = lambda records: [place[id(record)] for record in records]  # noqa: E731
-    questions = []
-    for question in QUESTIONS:
-        years, months, spans = ask.dates_in(question, TODAY)
-        chosen = ask.search(found, question, today=TODAY)
-        said = ask.summary(found, question, TODAY)
-        questions.append({"question": question, "words": ask.words(question), "years": sorted(years), "months": sorted(months),
-                          "spans": [list(span) for span in spans], "found": numbered(chosen),
-                          "closest": numbered(ask.search(found, question, 10, TODAY)),
-                          "asked": ask.asked_time(question, TODAY), "outside": ask.outside(chosen, question, TODAY),
-                          "ends": ask.data_ends(found, question, TODAY), "meant": [list(pair) for pair in ask.corrected(found, question, TODAY)[1]],
-                          "summary": said and said["text"], "backing": numbered(said["records"]) if said else []})
+    questions = asked(found, QUESTIONS, TODAY)
     sent = {}
     ask.answer(found, "When did I meet Leo?", lambda system, prompt: sent.update(system=system, prompt=prompt) or ask.NO_ANSWER)
     ask.answer(found, "Why did I leave Studio Kran?", lambda system, prompt: sent.update(why=prompt) or ask.NO_ANSWER)
@@ -357,7 +379,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     zip64()
     for name, make in (("towns", towns), ("journeys", journeys), ("dates", dates), ("demo-photos", demo_photos),
-                       ("formats", formats), ("demo-life", demo_life), ("demo-snapshot", demo_snapshot), ("demo-ask", demo_ask), ("demo-think", demo_think), ("demo-twin", demo_twin), ("demo-well", demo_well)):
+                       ("formats", formats), ("demo-life", demo_life), ("demo-snapshot", demo_snapshot), ("demo-ask", demo_ask), ("russian-ask", russian_ask), ("demo-think", demo_think), ("demo-twin", demo_twin), ("demo-well", demo_well)):
         # bytes, so the file ends in "\n" on Windows too
         (OUT / f"{name}.json").write_bytes((json.dumps(make(), ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8"))
         print(f"wrote {name}.json")
