@@ -9,8 +9,9 @@ import { records, type Entry } from '../src/core/ask.ts';
 import { buildLife } from '../src/core/life.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife, latestReplies, readFiles, type Reply } from '../src/core/readers.ts';
-import { checked, draft, latest, loose, pairs, similar, SYSTEM, tokens, voice, type Pair } from '../src/core/twin.ts';
+import { askedWords, checked, draft, latest, loose, pairs, similar, SYSTEM, tokens, voice, type Pair } from '../src/core/twin.ts';
 import { boxWords } from '../src/ui/ask/box.ts';
+import { dateIn, FROM_MY_NUMBERS, langOf, lifeWords, nextQuestions, opens, twinWords } from '../src/ui/ask/say.ts';
 import { exportEntries, folderFiles } from './walk.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
@@ -35,7 +36,7 @@ test('the same past replies for the same message as the computer', async () => {
     assert.deepEqual(numbered(loose(found, message, person)), closest, message);
     const result = await draft(found, [], message, undefined, person);
     assert.ok(result.kind === 'found');
-    assert.deepEqual({ examples: numbered(result.examples), loose: result.loose ?? false }, shown, message);
+    assert.deepEqual({ examples: numbered(result.examples), loose: result.loose ?? false, language: result.language ?? null }, shown, message);
   }
   const first = similar(found, 'See you at 7?')[0];
   assert.deepEqual([first.person, first.reply.split('\n')[0]], ['Leo Hart', "yes! I'll bring wine"]);
@@ -43,16 +44,41 @@ test('the same past replies for the same message as the computer', async () => {
 
 test('when no message is close enough, the closest ones that share a word, marked loose', async () => {
   const { found, life } = await mira();
-  const result = await draft(found, life, 'Hey! Are you free for coffee on Saturday?', undefined, 'Anna Berg');
+  const result = await draft(found, life, 'Hey! Shall we get coffee next month?', undefined, 'Anna Berg');
   assert.ok(result.kind === 'found' && result.loose === true);
-  assert.ok(result.kind === 'found' && result.examples.some((pair) => pair.reply === 'after 7, yes'));
+  assert.ok(result.kind === 'found' && result.examples.some((pair) => pair.reply === 'yes! the usual place at 11?'));
   assert.deepEqual(await draft(found, life, 'hey!'), { kind: 'found', examples: [] }); // a greeting isn't a shared word
   const how = await draft(found, life, 'how are you?');
   assert.ok(how.kind === 'found' && how.examples.length > 0 && !how.loose); // close enough: not marked
   const sent: string[] = [];
-  const written = await draft(found, life, 'Hey! Are you free for coffee on Saturday?', async (_, asked) => (sent.push(asked), 'yes'), 'Anna Berg');
+  const written = await draft(found, life, 'Hey! Shall we get coffee next month?', async (_, asked) => (sent.push(asked), 'yes'), 'Anna Berg');
   assert.ok(written.kind === 'written' && written.loose === true);
-  assert.ok(sent[0].includes('They replied: after 7, yes')); // the model gets the closest ones too
+  assert.ok(sent[0].includes('They replied: yes! the usual place at 11?')); // the model gets the closest ones too
+  // a greeting no message I answered has doesn't hold a message back: this one is close, not loose
+  assert.equal(similar(found, 'Hey! Are you free for coffee on Saturday?')[0].reply, 'yes! the usual place at 11?');
+});
+
+test('a Russian message finds my replies to English ones, and says so (testers, Dec 13, 2026)', async () => {
+  const { found } = await mira();
+  for (const [russian, english, reply] of [
+    ['Ты покормила Пикселя?', 'Did you feed Pixel?', 'twice. she says it was once'],
+    ['С днём рождения!!', 'Happy birthday!!', 'thank you!! cake at mine on Sunday'],
+    ['С днем рождения!!', 'Happy birthday!!', 'thank you!! cake at mine on Sunday'],
+    ['Кофе в субботу?', 'Coffee on Saturday?', 'yes! the usual place at 11?'],
+    ['КАК ДЕЛА НА РАБОТЕ', 'How is work?', 'busy, but I like it'],
+  ]) {
+    const shown = await draft(found, [], russian);
+    assert.ok(shown.kind === 'found', russian);
+    assert.equal(shown.examples[0].reply, reply, russian);
+    assert.deepEqual([shown.loose, shown.language], [undefined, 'en'], russian);
+    const same = await draft(found, [], english);
+    assert.ok(same.kind === 'found' && same.language === undefined, english);
+  }
+  assert.deepEqual(tokens('С днём рождения!!'), tokens('Happy birthday!!'));
+  const night = await draft(found, [], 'Good night, honey');
+  assert.ok(night.kind === 'found' && !night.language);
+  assert.deepEqual(night.examples.slice(0, 2).map((pair) => pair.said), ['Good night, my dear', 'Спокойной ночи']); // the same language first
+  assert.equal(askedWords(found, 'Пиксель поел?')[0], 'pixel'); // a name in the other alphabet
 });
 
 test('how she writes is counted the same way', async () => {
@@ -137,4 +163,35 @@ test('the reply box stays a reply box until I close it, and the screen says whic
       if (mode !== 'ask') assert.notEqual(words.placeholder, 'Ask something else');
     }
   }
+});
+
+test('the words around a result are in the language of the question or the message (testers, Dec 13, 2026)', () => {
+  assert.equal(langOf('Кофе в субботу?'), 'ru');
+  assert.equal(langOf('Did you feed Pixel?'), 'en');
+  const ru = twinWords('ru', 'AI', { language: 'en' });
+  assert.equal(ru.heading, 'Мои ответы на такие сообщения, на английском');
+  assert.equal(twinWords('ru', 'AI', { loose: true }).heading, 'Мои ответы на самые похожие сообщения');
+  assert.equal(twinWords('en', 'AI', { loose: true, language: 'ru' }).heading, 'The closest messages I answered, in Russian');
+  assert.equal(twinWords('en', 'AI').heading, 'What I answered to messages like this');
+  // when nothing is found, say what the twin looks for
+  assert.match(twinWords('en', 'AI').lookFor, /^I look for messages like this one that I answered before\./);
+  assert.ok(/[а-я]/.test(twinWords('ru', 'AI').never) && /[а-я]/.test(twinWords('ru', 'AI').lookFor));
+  assert.equal(twinWords('ru', 'AI').answered(dateIn('ru', 'Nov 22, 2024')), 'Мой ответ, 22 ноября 2024');
+  const life = lifeWords('ru', 'AI');
+  assert.deepEqual([life.best, life.others, life.numbers], ['Лучшее совпадение', 'Другие совпадения', FROM_MY_NUMBERS.ru]);
+  assert.equal(life.outside('июнь–август 2026'), 'Ничего за июнь–август 2026');
+  assert.equal(life.ends('август 2025'), 'Последний месяц в моих данных: август 2025. Это самое позднее.');
+  assert.equal(lifeWords('en', 'AI').ends('August 2025'), 'My data ends in August 2025. These are the latest.');
+  assert.equal(life.meant([['лисабоне', 'лиссабоне']]), 'Поиск: «лиссабоне» вместо «лисабоне».');
+  assert.deepEqual(nextQuestions('ru', '2020-03').map(([q]) => q), ['Что ещё было в марте 2020?', 'Какое у меня было настроение в марте 2020?', 'Кто мне писал в марте 2020?']);
+  assert.equal(nextQuestions('ru', '2021')[0][0], 'Что ещё было в 2021 году?');
+  assert.equal(nextQuestions('en', '2020-03')[0][0], 'What else happened in March 2020?');
+  for (const lang of ['en', 'ru'] as const) for (const words of [lifeWords(lang, 'AI'), twinWords(lang, 'AI')]) assert.ok(!JSON.stringify(words).includes('—'));
+});
+
+test('a line with a day opens that day, a month line the month (testers, Dec 13, 2026)', () => {
+  assert.equal(opens({ day: '2020-03-13', kind: 'calendar', text: "Anna's birthday" }).path, '/day/2020-03-13');
+  assert.equal(opens({ day: '2020-03', kind: 'messages', text: 'Anna Berg 54' }).path, '/month/2020-03');
+  assert.equal(opens({ day: '2020', kind: 'searches', text: 'x' }).path, '/year/2020');
+  assert.equal(opens({ day: '2021-03-14', kind: 'person', text: 'Leo Hart: first message Mar 14, 2021' }).path, '/person/Leo%20Hart');
 });

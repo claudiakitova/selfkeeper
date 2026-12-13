@@ -1,7 +1,8 @@
-// Lines of my life, as an answer shows them: each with its kind's icon and color, its date and its words. Every line
-// opens the month (or year) it's from; a line about a person opens that person's page.
+// Lines of my life, as an answer shows them: each with its kind's icon and color, its date and its words. A line with a
+// day opens that day, a line about a month opens the month (or year) it's from, and a line about a person opens that
+// person's page.
 
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -9,6 +10,7 @@ import type { Entry } from '../../core/ask.ts';
 import { when } from '../../core/dates.ts';
 import { Button, Group, Icon, IconTile, T, type IconName } from '../kit';
 import { useColors, type Hue } from '../theme';
+import { fold, opens, type Lang } from './say.ts';
 
 /** Each kind of line with its icon and color, as months show them. */
 const LOOK: Record<string, [IconName, Hue]> = {
@@ -46,44 +48,37 @@ const NAMED: Record<string, string> = { 'Keep note': 'Google Keep note', time: '
 /** Lines on their own card, or `bare` inside a card that's already there. */
 export function Lines({ entries, numbered, big, bare }: { entries: Entry[]; numbered?: boolean; big?: boolean; bare?: boolean }) {
   const rows = entries.map((entry, i) => (
-    <Line
-      key={`${entry.day}${entry.kind}${i}`}
-      entry={entry}
-      n={numbered ? i + 1 : undefined}
-      last={i === entries.length - 1}
-      big={big}
-    />
+    <View key={`${entry.day}${entry.kind}${i}`} role="listitem">
+      <Line entry={entry} n={numbered ? i + 1 : undefined} last={i === entries.length - 1} big={big} />
+    </View>
   ));
-  return bare ? <View>{rows}</View> : <Group>{rows}</Group>;
+  // a list for a screen reader: it says how many lines there are
+  const list = <View role="list">{rows}</View>;
+  return bare ? list : <Group>{list}</Group>;
 }
 
 /** More lines that match, folded until asked for: long lists wait until they're wanted. */
-export function More({ entries }: { entries: Entry[] }) {
+export function More({ entries, lang = 'en' }: { entries: Entry[]; lang?: Lang }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button title={open ? 'Show fewer' : `Show ${entries.length} more`} kind="quiet" onPress={() => setOpen(!open)} />
+      <Button title={fold(lang, open, entries.length)} kind="quiet" onPress={() => setOpen(!open)} />
       {open ? <Lines entries={entries} /> : null}
     </>
   );
 }
 
-/** One line of a life: its kind's icon, the date and kind, and the words. It opens the month (or year) it's from. */
+/** One line of a life: its kind's icon, the date and kind, and the words. It opens its day, month, year or person. */
 function Line({ entry, n, last, big }: { entry: Entry; n?: number; last?: boolean; big?: boolean }) {
   const c = useColors();
   const [icon, tint] = LOOK[entry.kind] ?? ['note', 'plain'];
-  // "Leo Hart: first message Mar 14, 2021, ..." is about Leo Hart
-  const person = entry.kind === 'person' && entry.text.includes(': ') ? entry.text.slice(0, entry.text.indexOf(': ')) : null;
-  const open = () =>
-    person
-      ? router.push({ pathname: '/person/[name]', params: { name: person } })
-      : router.push(entry.day.length >= 7 ? `/month/${entry.day.slice(0, 7)}` : `/year/${entry.day}`);
+  const { path, hint } = opens(entry);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${n ? `${n}. ` : ''}${when(entry.day)}, ${NAMED[entry.kind] ?? entry.kind}. ${entry.text}`}
-      accessibilityHint={person ? `Opens ${person}'s page` : entry.day.length >= 7 ? 'Opens that month' : 'Opens that year'}
-      onPress={open}
+      accessibilityHint={hint}
+      onPress={() => router.push(path as Href)}
       style={({ pressed }) => [styles.line, { backgroundColor: pressed ? c.field : 'transparent' }]}
     >
       <IconTile name={icon} tint={tint} size={30} />

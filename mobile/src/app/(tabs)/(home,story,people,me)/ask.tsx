@@ -13,10 +13,10 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Platform, StyleSheet, View, type TextInputInstance } from 'react-native';
+import { AccessibilityInfo, Keyboard, KeyboardAvoidingView, Platform, StyleSheet, View, type TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { modelStatus, PHONE_CHARS, writeOnPhone, type ModelStatus } from '../../../../modules/on-device-model';
+import { MODEL_NAME, modelStatus, PHONE_CHARS, writeOnPhone, type ModelStatus } from '../../../../modules/on-device-model';
 import { answer, examples, records } from '../../../core/ask.ts';
 import { count } from '../../../core/dates.ts';
 import { draft, latest, pairs, type Turn } from '../../../core/twin.ts';
@@ -24,6 +24,7 @@ import { boxWords } from '../../../ui/ask/box.ts';
 import { Composer, DraftBar } from '../../../ui/ask/composer';
 import { useKeyboardUp, useMic } from '../../../ui/ask/hooks';
 import { followUps, LifeTurn, type Asked } from '../../../ui/ask/life';
+import { langOf, lifeWords, twinWords } from '../../../ui/ask/say.ts';
 import { Thread } from '../../../ui/ask/thread';
 import { useHideTabBar } from '../../../ui/tabs';
 import { TwinTurn, type Said } from '../../../ui/ask/twin';
@@ -37,6 +38,12 @@ import { useColors } from '../../../ui/theme';
 // after a question or a message: in a browser the focus stays in the box, for the next one; on a phone the keyboard
 // goes down, so the answer has the room
 const settle = (field: TextInputInstance | null) => (Platform.OS === 'web' ? field?.focus() : Keyboard.dismiss());
+
+// a new answer is read out: the answer's area is a live region (aria-live) in a browser and on Android; an iPhone's
+// screen reader needs to be told
+const announce = (text: string | undefined) => {
+  if (Platform.OS === 'ios' && text) AccessibilityInfo.announceForAccessibility(text);
+};
 
 export default function Ask() {
   const params = useLocalSearchParams<{ q?: string; listen?: string; reply?: string; say?: string }>();
@@ -103,6 +110,8 @@ export default function Ask() {
       setText('');
       const matches = await answer(found, question);
       show({ result: matches });
+      const say = lifeWords(langOf(question), MODEL_NAME);
+      announce(matches.kind === 'nothing' ? say.nothing : (matches.summary ?? (matches.kind === 'written' ? matches.text : matches.top[0]?.text)));
       const now = await modelStatus();
       setStatus(now);
       if (matches.kind === 'nothing' || now !== 'ready') return;
@@ -130,6 +139,9 @@ export default function Ask() {
     );
     setSaid((all) => [...all, first]);
     setText('');
+    if (first.result.kind !== 'nothing' && first.result.examples.length) {
+      announce(`${twinWords(langOf(message), MODEL_NAME, first.result).heading}: ${first.result.examples[0].reply}`);
+    } else announce(twinWords(langOf(message), MODEL_NAME).never);
     // the box stays for messages, and who wrote it stays chosen, until I close Draft my reply myself
     const now = await modelStatus();
     setStatus(now);
@@ -163,12 +175,12 @@ export default function Ask() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [life, found.length, replies.length]);
 
+  const lastAsked = asked.length ? asked[asked.length - 1] : null;
+  // the questions to ask next search my life: once per answer, not on every letter typed in the box
+  const more = useMemo(() => (lastAsked ? followUps(found, lastAsked) : []), [found, lastAsked]);
   // the screen is named for what the box does now
   const words = boxWords({ mode: drafting ? 'reply' : 'ask', person, drafted: said.length, asked: asked.length, listening });
   if (!life) return <Loading />;
-
-  const lastAsked = asked.length ? asked[asked.length - 1] : null;
-  const more = lastAsked ? followUps(found, lastAsked) : [];
   const turns = [
     ...asked.map((one) => ({ id: one.id, node: <LifeTurn asked={one} ask={ask} next={one === lastAsked && !said.some((s) => s.id > one.id) ? more : undefined} /> })),
     ...said.map((one) => ({ id: one.id, node: <TwinTurn said={one} /> })),

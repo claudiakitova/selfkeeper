@@ -309,7 +309,10 @@ MESSAGES = [("See you at 7?", None), ("see you at seven?", "Leo Hart"), ("Как
             ("Are you coming to the party on Sunday?", None), ("I love you", None), ("can you send me the photo", "Mom"),
             ("When did you meet Leo?", "Anna Berg"), ("Lunch?", "daniel ross"), ("zzz", None), ("", None),
             ("Hey! Are you free for coffee on Saturday?", "Anna Berg"), ("Hey! Are you free for coffee on Saturday?", None),
-            ("Hi! Did you see the game?", None), ("hey!", None), ("Привет! Как прошёл концерт?", "Mom")]
+            ("Hi! Did you see the game?", None), ("hey!", None), ("Привет! Как прошёл концерт?", "Mom"),
+            ("Ты покормила Пикселя?", None), ("С днём рождения!!", "Anna Berg"), ("Кофе в субботу?", None), ("КАК ДЕЛА НА РАБОТЕ", None),
+            ("Спокойной ночи", None), ("Good night, honey", "Mom"), ("Как ты, дочка?", None), ("Hey! Shall we get coffee next month?", "Anna Berg"),
+            ("Пиксель поел?", "Leo Hart"), ("Когда я тебя увижу?", None)]
 WRITTEN = [('"yes! see you at 7"', "See you at 7?"), ("Their reply: yes! I'll bring 12 bottles. see you at 7", "See you at 7?"),
            ("«да, в 7»\n", "в 7?"), ("on my way\nthere by 9", "See you at 7?"), ("We met on Mar 14, 2021.", "When did we meet?"),
            ("They replied:  'ok. 1,122 messages later, still here!'", "1122"), ("“miss you more. home by 8”", "home by 8"), ("  ", "x")]
@@ -321,7 +324,8 @@ def draft_of(found, message, person):
     """What the twin shows without a model: the replies (by their place in the list) and whether they are only the closest."""
     result = twin.draft(found, [], message, person=person)
     place = {id(pair): n for n, pair in enumerate(found)}
-    return {"examples": [place[id(pair)] for pair in result["examples"]], "loose": result.get("loose", False)}
+    return {"examples": [place[id(pair)] for pair in result["examples"]], "loose": result.get("loose", False),
+            "language": result.get("language")}
 
 
 def demo_twin():
