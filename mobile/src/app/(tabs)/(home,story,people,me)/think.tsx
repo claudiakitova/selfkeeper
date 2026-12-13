@@ -1,6 +1,6 @@
 // How I think: my big choices, each with what I wrote around it about why, and what I say matters to me, in my own
 // words (src/core/think.ts; think.py on a computer). Only quotes, each with its date and where it's from; every one opens
-// its month.
+// its month. A quote already shown with a choice isn't shown again under what matters to me.
 
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
@@ -22,12 +22,17 @@ const LOOK: Record<string, [IconName, Hue]> = {
   'Keep note': ['note', 'note'],
 };
 
+/** The same words from the same day: a quote that's already on the screen. */
+const same = (a: Quote, b: Quote) => a.day === b.day && a.text.trim() === b.text.trim();
+
 const open = (day: string) => router.push(day.length >= 7 ? `/month/${day.slice(0, 7)}` : `/year/${day}`);
 
 export default function Think() {
   const { life, files, notes } = useLife();
   const mind = useMemo(() => (life ? thinking(records(files, life, notes, false)) : null), [life, files, notes]);
   if (!life || !mind) return <Loading />;
+  const shown = mind.choices.flatMap((choice) => [choice, ...choice.why]);
+  const values = mind.values.filter((quote) => !shown.some((other) => same(quote, other)));
   return (
     <Screen padTop={false}>
       <T soft>What I value and how I made my big choices, in my own words: from my notes, diary and posts.</T>
@@ -50,10 +55,10 @@ export default function Think() {
           </Group>
         </>
       ) : null}
-      {mind.values.length ? (
+      {values.length ? (
         <>
           <Label>What matters to me</Label>
-          <Quotes quotes={mind.values} />
+          <Quotes quotes={values} />
         </>
       ) : null}
     </Screen>
