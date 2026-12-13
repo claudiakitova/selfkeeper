@@ -387,6 +387,7 @@ const ICONS = {
   info: { ios: 'info.circle.fill', android: 'info' },
   mic: { ios: 'mic.fill', android: 'mic' },
   stop: { ios: 'stop.fill', android: 'stop' },
+  share: { ios: 'square.and.arrow.up', android: 'share' },
 } as const;
 export type IconName = keyof typeof ICONS;
 

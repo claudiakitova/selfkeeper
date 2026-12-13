@@ -3,10 +3,11 @@
 
     python3 mobile/scripts/make_fixtures.py
 
-The phone app's places, dates, timeline, export readers and Ask are a port of toolkit/lifekeeper. These fixtures are
-what the original says for thousands of locations, made-up years of travel, every format its own tests check, the demo
-person's exports and the questions asked about her, so a test fails the moment the two disagree. Run it again after
-changing places.py, lifekeeper.py or ask.py, and commit the result.
+The phone app's places, dates, timeline, export readers, Ask, How I think and the twin are a port of toolkit/lifekeeper.
+These fixtures are what the original says for thousands of locations, made-up years of travel, every format its own
+tests check, the demo person's exports, the questions asked about her and the messages sent to her twin, so a test fails
+the moment the two disagree. Run it again after changing places.py, lifekeeper.py, ask.py, think.py or twin.py, and
+commit the result.
 """
 import base64
 import csv
@@ -23,6 +24,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "toolkit" / "lifekeeper"))
 import ask  # noqa: E402
 import think  # noqa: E402
+import twin  # noqa: E402
 import lifekeeper  # noqa: E402
 import places  # noqa: E402
 
@@ -245,6 +247,41 @@ def demo_think():
     return think.thinking(ask.records(lifekeeper.build(ROOT / "demo" / "exports", [])))
 
 
+MESSAGES = [("See you at 7?", None), ("see you at seven?", "Leo Hart"), ("Как ты, дочка?", None), ("did you eat?", None), ("❤️", None),
+            ("What time is the meeting?", "Daniel Ross"), ("dinner tonight?", None), ("how are you", "Grandpa"),
+            ("Are you coming to the party on Sunday?", None), ("I love you", None), ("can you send me the photo", "Mom"),
+            ("When did you meet Leo?", "Anna Berg"), ("Lunch?", "daniel ross"), ("zzz", None), ("", None)]
+WRITTEN = [('"yes! see you at 7"', "See you at 7?"), ("Their reply: yes! I'll bring 12 bottles. see you at 7", "See you at 7?"),
+           ("«да, в 7»\n", "в 7?"), ("on my way\nthere by 9", "See you at 7?"), ("We met on Mar 14, 2021.", "When did we meet?"),
+           ("They replied:  'ok. 1,122 messages later, still here!'", "1122"), ("“miss you more. home by 8”", "home by 8"), ("  ", "x")]
+VOICES = [["ok", "on my way 🙂", "haha yes", "no idea 🙂", "see you there ✨", "fine", "Maybe.", "sure\nat 7", "ok!\nbringing wine", "yes\nyes\nyes"],
+          ["Thank you. I will call you tomorrow!"] * 20, ["ок", "Да.", "уже еду", "Хорошо.", "нет...", "ёлки ❤️"], ["one", "two", "three", "four"]]
+
+
+def demo_twin():
+    """The twin on the demo person's chats (twin.py): for each message, the words it's read as and her replies to the
+    messages most like it (by their place in the list of her replies); her latest replies; how she writes; what a
+    model is sent, whole and cut to a phone's size; and how a model's reply is checked."""
+    life = lifekeeper.build(ROOT / "demo" / "exports", [])
+    found, records = twin.pairs(life), ask.records(life)
+    place = {id(pair): n for n, pair in enumerate(found)}
+    numbered = lambda pairs: [place[id(pair)] for pair in pairs]  # noqa: E731
+    sent = {}
+    whole = twin.draft(found, records, "When did you meet Leo?", lambda system, asked: sent.update(system=system, prompt=asked) or "in 2021, at Anna's party",
+                       "Anna Berg", [("hi", "hey"), ("how are you", "good, you?")])
+    twin.draft(found, records, "See you at 7?", lambda system, asked: sent.update(short=asked) or "yes", "Leo Hart",
+               [("one", "1"), ("two", "2"), ("three", "3"), ("four", "4")], chars=len(twin.SYSTEM) + 700)
+    twin.draft(found, records, "zzz", lambda system, asked: sent.update(unknown=asked) or "yes")
+    return {"count": len(found), "voice": twin.voice(found), "latest": numbered(twin.latest(found)),
+            "messages": [{"message": message, "person": person, "tokens": twin.tokens(message), "similar": numbered(twin.similar(found, message, person))}
+                         for message, person in MESSAGES],
+            "system": sent["system"], "prompt": sent["prompt"], "short": sent["short"], "unknown": sent["unknown"],
+            "written": {"kind": whole["kind"], "text": whole["text"], "examples": numbered(whole["examples"]),
+                        "records": [[record["day"], record["kind"], record["text"]] for record in whole["records"]]},
+            "checks": [{"written": written, "evidence": evidence, "text": twin.checked(written, evidence)} for written, evidence in WRITTEN],
+            "voices": [{"replies": replies, "voice": twin.voice([{"reply": reply} for reply in replies])} for replies in VOICES]}
+
+
 def zip64():
     """A small zip written the way zips over 4 GB, or with over 65,535 files, are written (ZIP64)."""
     limits = zipfile.ZIP64_LIMIT, zipfile.ZIP_FILECOUNT_LIMIT
@@ -262,7 +299,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     zip64()
     for name, make in (("towns", towns), ("journeys", journeys), ("dates", dates), ("demo-photos", demo_photos),
-                       ("formats", formats), ("demo-life", demo_life), ("demo-snapshot", demo_snapshot), ("demo-ask", demo_ask), ("demo-think", demo_think)):
+                       ("formats", formats), ("demo-life", demo_life), ("demo-snapshot", demo_snapshot), ("demo-ask", demo_ask), ("demo-think", demo_think), ("demo-twin", demo_twin)):
         # bytes, so the file ends in "\n" on Windows too
         (OUT / f"{name}.json").write_bytes((json.dumps(make(), ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8"))
         print(f"wrote {name}.json")

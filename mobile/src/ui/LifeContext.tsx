@@ -7,7 +7,7 @@ import { AppState, Platform } from 'react-native';
 import { localDay } from '../core/dates.ts';
 import { buildLife, type Home, type Life, type Note, type PhotoRecord } from '../core/life.ts';
 import type { Towns } from '../core/places.ts';
-import { bump, FileLife, lifeFromJson, lifeToJson, readFiles } from '../core/readers.ts';
+import { bump, FileLife, lifeFromJson, lifeToJson, READERS, readFiles } from '../core/readers.ts';
 import { sampleFromJson } from '../core/sample.ts';
 import type { SourceState } from '../core/sources.ts';
 import type { File } from 'expo-file-system';
@@ -167,7 +167,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     const life = await readFiles(downloadFiles(list), me, t);
     for (const d of list) for (const [why, n] of d.left) bump(life.skipped, why, n);
     setFiles(life);
-    await save('files-life', lifeToJson(life));
+    await save('files-life', { ...(lifeToJson(life) as object), readers: READERS });
     return life;
   }, []);
 
@@ -181,7 +181,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         load<Home[]>('homes', []),
         load<Record<string, SourceState>>('checklist', {}),
         loadDownloads(),
-        load<unknown>('files-life', null),
+        load<{ readers?: number } | null>('files-life', null),
         load<Partial<Prefs>>('prefs', {}),
       ]);
       const chosen: Prefs = {
@@ -208,7 +208,9 @@ export function LifeProvider({ children }: { children: ReactNode }) {
       setDownloads(list);
       const t = await loadTowns();
       setTowns(t);
-      if (cached) setFiles(lifeFromJson(cached));
+      // what was read last time shows at once, unless the readers have learned something new since: then the kept
+      // downloads are read again
+      if (cached && (cached.readers === READERS || !list.length)) setFiles(lifeFromJson(cached));
       else if (list.length) await readDownloads(list, now.me);
       const allowed = await photoAccess().catch((): Access => 'not asked');
       setAccess(allowed);

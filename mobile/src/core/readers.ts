@@ -11,6 +11,45 @@ import { casefold, csvRecords, decode, readable, splitLines, squash, unescapeHtm
 
 export type Counter = Map<string, number>;
 type Card = { first: string; last: string; messages: number; mine: number };
+/** A reply I wrote, with the message before it: [day, person, what they wrote, what I answered]. */
+export type Reply = [string, string, string, string];
+/** One message of a chat, oldest first: [day, mine, text]. */
+type Turn = [string, boolean, string];
+
+/** Raised when the readers learn something new from the same files (2: my replies, for my twin), so the downloads the
+ * phone kept are read again once. */
+export const READERS = 2;
+export const REPLY_CHARS = 400; // a longer message is cut here: enough to hear how I write
+export const REPLIES_KEPT = 20000; // how many replies the phone keeps: the latest ones
+
+/** The first `limit` letters: Python counts letters, not UTF-16 units. */
+function cut(text: string, limit = REPLY_CHARS): string {
+  return text.length <= limit ? text : [...text].slice(0, limit).join('');
+}
+
+/** A chat message on one line, cut to REPLY_CHARS. */
+function chatText(text: string): string {
+  return cut(squash(text));
+}
+
+function daysApart(first: string, second: string): number {
+  if (first === second) return 0;
+  const at = (day: string) => Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)));
+  const days = Math.round((at(second) - at(first)) / 86400000);
+  return Number.isNaN(days) ? 99 : days;
+}
+
+/** A message's time as a number, to put a chat in order. */
+function stampNumber(value: unknown): number {
+  return Number(value) || 0;
+}
+
+/** The latest `limit` replies, in the order they were found. */
+export function latestReplies(replies: Reply[], limit = REPLIES_KEPT): Reply[] {
+  if (replies.length <= limit) return replies;
+  const order = replies.map((_, n) => n).sort((a, b) => (replies[a][0] < replies[b][0] ? -1 : replies[a][0] > replies[b][0] ? 1 : a - b));
+  return order.slice(-limit).sort((a, b) => a - b).map((n) => replies[n]);
+}
 
 export const PHOTO_TYPES = new Set(['.jpg', '.jpeg', '.png', '.heic', '.webp']);
 export const SAMPLE_MARKER = '.lifekeeper-sample';
@@ -67,6 +106,7 @@ export class FileLife {
   toldTrips: [string, string, string][] = []; // (from, until, note) from my_trips.csv: days that were one trip
   photoMonths = new Map<string, { photos: number; places: Counter }>(); // month → photos counted on a computer (from a snapshot)
   countries = new Map<string, string>(); // town → country, for towns the town list doesn't know (from a snapshot)
+  replies: Reply[] = []; // my replies, each with the message before it: for my twin (twin.ts)
 
   constructor(me: string[] = []) {
     for (const name of me) if (name.trim()) this.me.add(casefold(name));
@@ -82,6 +122,32 @@ export class FileLife {
       if (day > card.last) card.last = day;
       card.messages += 1;
       card.mine += mine ? 1 : 0;
+    }
+  }
+
+  /**
+   * My replies in a chat with one person, each with the message before it, for my twin. `rows` are oldest first. What
+   * one of us writes in a row on the same day is one message. A reply counts when it comes the same day or the next. A
+   * picture or a sticker has no words, so it ends the exchange. Group chats and people without a name are left out.
+   */
+  conversation(person: string | null, rows: Turn[]): void {
+    if (!person || person.endsWith(' (group)') || person.startsWith('an unknown ')) return;
+    let before: [string, string] | null = null; // their latest message: day, text
+    let answer: Reply | null = null; // the reply I'm writing, already in this.replies
+    for (const [day, mine, words] of rows) {
+      const said = chatText(words);
+      if (mine) {
+        if (said && answer && answer[0] === day) answer[3] = cut(`${answer[3]}\n${said}`);
+        else if (said && before && daysApart(before[0], day) <= 1) {
+          answer = [day, person, before[1], said];
+          this.replies.push(answer);
+        } else answer = null;
+        before = null;
+      } else {
+        if (said && before && before[0] === day) before[1] = cut(`${before[1]}\n${said}`);
+        else before = said ? [day, said] : null;
+        answer = null;
+      }
     }
   }
 
@@ -146,6 +212,15 @@ function mostCommon(counter: Counter): string | undefined {
   return best;
 }
 
+/** The words of a Telegram message: plain text is a string, text with links or bold is a list of parts. A forwarded
+ * message is someone else's words, so it counts as a message without words. */
+function telegramText(message: Json): string {
+  if (truthy(message.forwarded_from) || truthy(message.forwarded_from_id)) return '';
+  const said = message.text;
+  if (Array.isArray(said)) return said.map((part) => (typeof part === 'string' ? part : isDict(part) ? text(part.text || '') : '')).join('');
+  return typeof said === 'string' ? said : '';
+}
+
 export function telegram(life: FileLife, data: Json): void {
   const info = dict(data.personal_information);
   let owner: string | null = info.user_id ? `user${text(info.user_id)}` : null;
@@ -170,12 +245,15 @@ export function telegram(life: FileLife, data: Json): void {
     let person: string | null = text(chat.name) || 'deleted account';
     if (kind === 'private_group' || kind === 'private_supergroup') person += ' (group)';
     else if (kind !== 'personal_chat') person = null; // channels and public groups: only my own messages count
+    const rows: Turn[] = [];
     for (const message of list(chat.messages).map(dict)) {
       const day = dayOf(message.date);
       if (message.type !== 'message' || !day) continue;
       const mine = (!!owner && text(message.from_id) === owner && message.from_id != null) || life.me.has(casefold(text(message.from)));
       life.message(day, person, mine);
+      rows.push([day, mine, telegramText(message)]);
     }
+    if (kind === 'personal_chat') life.conversation(person, rows);
   }
   bump(life.read, 'Telegram chats', chats.length);
 }
@@ -185,18 +263,31 @@ const WHATSAPP = new RegExp(
     '([^:]{1,60}?):\\s',
 );
 
-/** (day, sender) for every message line. The date order (day first or month first) is worked out from the file itself. */
+/** A line that starts a message or a notice. */
+const WHATSAPP_STAMP = /^\u200e?\[?\d{1,4}[./-]\d{1,2}[./-]\d{2,4},?\s+\d{1,2}:\d{2}/;
+/** A message without words: a picture left out of the export ("<Media omitted>", "image omitted", "<attached: …>"), a deleted one. */
+const WHATSAPP_NO_WORDS =
+  /^\u200e|^<[^<>]*>$|^(?:image|video|audio|sticker|gif|document|contact card) omitted$|^(?:this message was deleted|you deleted this message)\.?$/i;
+
+/** (day, sender) for every message line. */
 export function whatsappLines(content: string): [string, string][] {
+  return whatsappMessages(content).map(([day, sender]) => [day, sender]);
+}
+
+/** (day, sender, text) for every message. The date order (day first or month first) is worked out from the file itself.
+ * A message can run over several lines; a notice ("Pat changed the subject") belongs to no one. */
+export function whatsappMessages(content: string): [string, string, string][] {
   const rows: string[][] = [];
   for (const line of splitLines(content)) {
     const match = WHATSAPP.exec(line);
-    if (match) rows.push(match.slice(1));
+    if (match) rows.push([...match.slice(1), line.slice(match[0].length)]);
+    else if (rows.length && !WHATSAPP_STAMP.test(line)) rows[rows.length - 1][7] += `\n${line}`;
   }
   if (!rows.length) return [];
   let monthFirst = rows.some((row) => row[5]) && !rows.some((row) => Number(row[0]) > 12);
   if (rows.some((row) => Number(row[1]) > 12)) monthFirst = true;
   if (rows.some((row) => Number(row[0]) > 12 && row[0].length <= 2)) monthFirst = false;
-  const out: [string, string][] = [];
+  const out: [string, string, string][] = [];
   for (const row of rows) {
     const [a, b] = row;
     let year = row[2];
@@ -208,7 +299,7 @@ export function whatsappLines(content: string): [string, string][] {
       if (year.length === 2) year = `20${year}`;
     }
     const date = realDate(Number(year), Number(month), Number(day));
-    if (date) out.push([date, row[6].trim()]);
+    if (date) out.push([date, row[6].trim(), WHATSAPP_NO_WORDS.test(row[7].trim()) ? '' : row[7]]);
   }
   return out;
 }
@@ -249,7 +340,7 @@ function whatsappChatName(name: string, senders: Counter, me: Set<string>): stri
 
 /** All WhatsApp chats together: whoever writes in most of them is me (unless my name was given). */
 export function whatsapp(life: FileLife, files: [string, string][]): void {
-  const parsed = files.map(([name, content]) => [name, whatsappLines(content)] as const).filter(([, rows]) => rows.length);
+  const parsed = files.map(([name, content]) => [name, whatsappMessages(content)] as const).filter(([, rows]) => rows.length);
   if (!life.me.size) {
     const presence: Counter = new Map();
     for (const [, rows] of parsed) for (const sender of new Set(rows.map(([, s]) => s))) bump(presence, sender);
@@ -262,6 +353,7 @@ export function whatsapp(life: FileLife, files: [string, string][]): void {
     let person = whatsappChatName(name, senders, life.me);
     if (others.length >= (life.me.size ? 2 : 3)) person += ' (group)'; // more than one other person writes: a group
     for (const [day, sender] of rows) life.message(day, person, life.me.has(casefold(sender)));
+    life.conversation(person, rows.map(([day, sender, said]) => [day, life.me.has(casefold(sender)), said]));
     bump(life.read, 'WhatsApp chats');
   }
 }
@@ -332,6 +424,9 @@ export function instagramPosts(life: FileLife, items: unknown[]): void {
   bump(life.read, 'Instagram posts', count);
 }
 
+/** What Meta writes in place of a picture or a reaction: not anyone's words. */
+const META_NO_WORDS = /^(?:.{0,80} sent an attachment\.|Reacted .{0,16} to your message ?|Liked a message)$/;
+
 /** Messenger and Instagram chats (message_1.json in each chat's folder). Whoever is in every chat is me. */
 export function metaThreads(life: FileLife, threads: [string, Json][]): void {
   if (!life.me.size) {
@@ -347,10 +442,17 @@ export function metaThreads(life: FileLife, threads: [string, Json][]): void {
     const others = people.filter((person) => !life.me.has(casefold(person)));
     const person =
       people.length === 2 && others.length ? others[0] : `${readable(text(data.title || '')) || others.slice(0, 3).join(', ')} (group)`;
+    const rows: [number, ...Turn][] = [];
     for (const message of list(data.messages).map(dict)) {
       const day = dayOf(message.timestamp_ms);
-      if (day) life.message(day, person, life.me.has(casefold(readable(text(message.sender_name)))));
+      if (!day) continue;
+      const mine = life.me.has(casefold(readable(text(message.sender_name))));
+      life.message(day, person, mine);
+      const said = typeof message.content === 'string' ? readable(message.content) : '';
+      rows.push([stampNumber(message.timestamp_ms), day, mine, META_NO_WORDS.test(said) ? '' : said]);
     }
+    rows.sort((a, b) => a[0] - b[0]); // Meta lists the newest message first
+    life.conversation(person, rows.map(([, day, mine, said]) => [day, mine, said]));
     bump(life.read, where);
   }
 }
@@ -501,6 +603,7 @@ export function keepNote(life: FileLife, data: Json): void {
 
 /** Android text messages saved by the "SMS Backup & Restore" app. Numbers never reach the page. */
 export function textMessages(life: FileLife, content: string): void {
+  const chats = new Map<string, { person: string; rows: [number, ...Turn][] }>(); // the other side's number → their name and messages
   for (const sms of xmlElements(content, 'sms')) {
     const day = dayOf(sms.date);
     const name = sms.contact_name || '';
@@ -508,7 +611,12 @@ export function textMessages(life: FileLife, content: string): void {
     if (day) {
       life.message(day, person, sms.type === '2');
       bump(life.read, 'text messages');
+      within(chats, `${person}\u0000${sms.address || ''}`, () => ({ person, rows: [] })).rows.push([stampNumber(sms.date), day, sms.type === '2', sms.body || '']);
     }
+  }
+  for (const { person, rows } of chats.values()) {
+    rows.sort((a, b) => a[0] - b[0]);
+    life.conversation(person, rows.map(([, day, mine, said]) => [day, mine, said]));
   }
 }
 
@@ -715,6 +823,8 @@ export async function readFiles(files: ExportFile[], me: string[], towns: Towns,
   }
   whatsapp(life, whatsappFiles);
   metaThreads(life, threads);
+  if (life.replies.length) life.read.set('replies I wrote', life.replies.length);
+  life.replies = latestReplies(life.replies);
   return life;
 }
 
@@ -773,6 +883,7 @@ export function lifeToJson(life: FileLife): unknown {
     stories: pairs(life.stories),
     comments: pairs(life.comments),
     periods: pairs(life.periods),
+    replies: life.replies,
     read: pairs(life.read),
     skipped: pairs(life.skipped),
     located: nested(life.located),
@@ -810,6 +921,7 @@ export function lifeFromJson(json: unknown): FileLife {
   life.stories = maps('stories');
   life.comments = maps('comments');
   life.periods = maps('periods');
+  life.replies = ((data.replies ?? []) as Reply[]).map((reply) => [...reply] as Reply);
   life.read = maps('read');
   life.skipped = maps('skipped');
   life.located = counters('located');
@@ -828,7 +940,8 @@ export const SNAPSHOT_VERSION = 1;
 
 /** A snapshot is what Selfkeeper on a computer read (lifekeeper.py --snapshot, or Claudia), as one file. It is added to
  * what the downloads on the phone say, like one more download: counts add up, lists join, people's first and last days
- * widen. Photos in it are counts by month; buildLife uses them only for months without photos on this phone. */
+ * widen. Photos in it are counts by month; buildLife uses them only for months without photos on this phone. My replies
+ * come with it, for my twin. */
 export function mergeSnapshot(life: FileLife, data: Json): void {
   if (Number(data.version) > SNAPSHOT_VERSION) throw new Error('This file was made by a newer Selfkeeper.');
   const other = lifeFromJson(data);
@@ -840,7 +953,8 @@ export function mergeSnapshot(life: FileLife, data: Json): void {
     }
   }
   for (const [month, n] of other.sent) bump(life.sent, month, n);
-  for (const [what, n] of other.read) if (what !== 'photos' && what !== 'trips') bump(life.read, what, n); // worked out again here
+  for (const [what, n] of other.read) if (!['photos', 'trips', 'replies I wrote'].includes(what)) bump(life.read, what, n); // worked out again here
+  for (const reply of other.replies) life.replies.push(reply);
   for (const [why, n] of other.skipped) bump(life.skipped, why, n);
   for (const key of ['posts', 'notes', 'work', 'books', 'calendar', 'kept', 'asked', 'moods', 'diary', 'stories', 'comments', 'periods'] as const) {
     for (const [month, items] of other[key] as Map<string, unknown[]>) for (const item of items) add(life[key] as Map<string, unknown[]>, month, item);
