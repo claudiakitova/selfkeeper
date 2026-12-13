@@ -85,6 +85,16 @@ class Twin(unittest.TestCase):
         self.assertNotIn("Records about their life", sent["asked"])  # the records go first, then the least close replies
         self.assertEqual(sent["asked"].count("They replied:"), 3)
 
+    def test_a_pause_splits_a_run_of_messages(self):
+        life = lifekeeper.Life([])
+        life.conversation("Bo", [("2021-05-01", False, "Yes, after 8", 0), ("2021-05-01", False, "Look at this view", 3600),
+                                 ("2021-05-01", False, "the lake!", 4000), ("2021-05-01", True, "wow", 4100),
+                                 ("2021-05-01", True, "later: home now", 9000)])
+        life.conversation("Zoë", [("2021-05-01", False, "Yes, after 8", None), ("2021-05-01", False, "Look at this view", None),
+                                  ("2021-05-01", True, "wow", None), ("2021-05-01", True, "so pretty", None)])  # no time: the day
+        self.assertEqual(life.replies, [["2021-05-01", "Bo", "Look at this view\nthe lake!", "wow"],
+                                        ["2021-05-01", "Zoë", "Yes, after 8\nLook at this view", "wow\nso pretty"]])
+
     def test_mira(self):
         life = lifekeeper.build(str(ROOT / "demo" / "exports"), [])
         found = twin.pairs(life)
@@ -94,7 +104,7 @@ class Twin(unittest.TestCase):
         first = twin.similar(found, "See you at 7?")[0]
         self.assertEqual((first["person"], first["reply"].split("\n")[0]), ("Leo Hart", "yes! I'll bring wine"))
         self.assertEqual(twin.similar(found, "Как ты, дочка?")[0]["reply"].split("\n")[0], "всё хорошо, мам. позвоню вечером")
-        self.assertEqual(twin.voice(found)[:3], ["A usual reply is about 6 words long.", "Replies usually start with a small letter, not a capital.",
+        self.assertEqual(twin.voice(found)[:3], ["A usual reply is about 5 words long.", "Replies usually start with a small letter, not a capital.",
                                                  "Replies rarely end with a period."])
         written = twin.draft(found, ask.records(life, chats=False), "See you at 7?", lambda system, asked: "yes! I'll bring wine", "Leo Hart")
         self.assertEqual(written["text"], "yes! I'll bring wine")
