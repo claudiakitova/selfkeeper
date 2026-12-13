@@ -1,0 +1,30 @@
+// The words Ask says about the phone's own AI and the microphone, in one place: About my life and As me each have their
+// own lines for the AI, and share the ones for the microphone.
+
+import { MODEL_NAME } from '../../../modules/on-device-model';
+import type { Unheard } from '../../data/speech';
+import type { ModelWords } from '../model';
+
+/** What the phone's own AI can do for questions about my life. */
+export const LIFE_WORDS: ModelWords = {
+  ready: `${MODEL_NAME} writes the answer on this phone, from my life only.`,
+  off: 'Turn on Apple Intelligence in Settings, and Selfkeeper will write answers too.',
+  downloadable: 'Gemini Nano can write answers on this phone. Android downloads it from Google, once.',
+  downloading: `${MODEL_NAME} is still downloading. Until it’s ready, Selfkeeper shows what matches.`,
+};
+
+/** What the phone's own AI can do for my twin. */
+export const TWIN_WORDS: ModelWords = {
+  ready: `${MODEL_NAME} writes the reply on this phone, from my own replies.`,
+  off: 'Turn on Apple Intelligence in Settings, and my twin will write new replies too.',
+  downloadable: 'Gemini Nano can write new replies on this phone. Android downloads it from Google, once.',
+  downloading: `${MODEL_NAME} is still downloading. Until it’s ready, my twin shows what I answered before.`,
+};
+
+/** What to say when the microphone heard nothing. */
+export const UNHEARD: Record<Unheard, string> = {
+  'no-permission': 'To speak, allow the microphone for Selfkeeper in the phone’s Settings.',
+  nothing: 'No words came through. Tap the microphone and try again.',
+  language: 'This phone can’t turn speech into text in its language without the internet. Type it instead.',
+  failed: 'The microphone didn’t work this time. Type it instead.',
+};
