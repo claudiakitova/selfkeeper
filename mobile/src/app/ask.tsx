@@ -49,7 +49,10 @@ export default function Ask() {
   const { life, files, notes, source } = useLife();
   const c = useColors();
   const found = useMemo(() => (life ? records(files, life, notes) : []), [life, files, notes]);
-  const tries = useMemo(() => (life ? examples(life, source === 'sample' ? 'When did I meet Leo?' : undefined) : []), [life, source]);
+  const tries = useMemo(
+    () => (life ? examples(life, source === 'sample' ? 'When did I meet Leo?' : undefined, found) : []),
+    [life, source, found],
+  );
   const [text, setText] = useState(params.q ?? '');
   const [result, setResult] = useState<Answer | null>(null);
   const [status, setStatus] = useState<ModelStatus>('none');

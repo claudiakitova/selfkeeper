@@ -184,6 +184,8 @@ Records that match (no AI was used):
   Mar 14, 2021 · person · Leo Hart: first message Mar 14, 2021, last message Aug 28, 2025, 1,122 messages
 ```
 
+A question that asks why ("Why did I leave Studio Kran?", "Почему я ушла?") also finds what you wrote in the month before and after the best match: your notes, diary, posts, comments, searches and moods, even when they don't use the question's words. A model is told to give only the reasons those records state.
+
 ### A model on your own computer
 
 Install [Ollama](https://ollama.com), get a model (`ollama pull gemma3`), and add `--ollama` with the model's name:
