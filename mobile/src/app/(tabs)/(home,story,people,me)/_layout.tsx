@@ -17,6 +17,8 @@ export const unstable_settings = {
   me: { anchor: 'me' },
 };
 
+const FIRST = ['index', 'story', 'people', 'me'];
+
 export default function TabStack() {
   const c = useColors();
   // in a browser the tabs float over the top of the page: the screens start under them
@@ -33,19 +35,17 @@ function Body() {
   const c = useColors();
   return (
     <Stack
-      screenOptions={{
+      // a tab's own first screen (each tab has one of these four) has no header, and is "Back" to the screens over it
+      screenOptions={({ route }) => ({
         headerStyle: { backgroundColor: c.bg },
         headerTintColor: c.accent,
         headerTitleStyle: { color: c.ink },
         headerShadowVisible: false,
         headerBackTitle: 'Back',
         contentStyle: { backgroundColor: c.bg },
-      }}
+        ...(FIRST.includes(route.name) ? { headerShown: false, title: 'Back' } : {}),
+      })}
     >
-      <Stack.Screen name="index" options={{ headerShown: false, title: 'Back' }} />
-      <Stack.Screen name="story" options={{ headerShown: false, title: 'Back' }} />
-      <Stack.Screen name="people" options={{ headerShown: false, title: 'Back' }} />
-      <Stack.Screen name="me" options={{ headerShown: false, title: 'Back' }} />
       <Stack.Screen name="year/[year]" options={{ title: '' }} />
       <Stack.Screen name="month/[month]" options={{ title: '' }} />
       <Stack.Screen name="person/[name]" options={{ title: '' }} />
