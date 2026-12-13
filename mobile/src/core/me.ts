@@ -247,7 +247,7 @@ export function keptKinds(life: Life): KeptKind[] {
   read.sort((a, b) => (order.includes(a[0]) ? order.indexOf(a[0]) : order.length) - (order.includes(b[0]) ? order.indexOf(b[0]) : order.length));
   const covered = spans(life, read.map(([what]) => what));
   return read.map(([what, n]) => {
-    const kind = KINDS[what];
+    const kind = Object.hasOwn(KINDS, what) ? KINDS[what] : undefined;
     const span = covered.get(what) ?? null;
     const words = `${thousands(n)} ${kind ? (n === 1 ? kind.one : kind.many) : what}`;
     return { what, line: span ? `${words}, ${spanWords(span)}` : words, span, from: kind ? `From ${kind.from}` : '' };

@@ -271,3 +271,9 @@ test('words that every object has by birth are just words', async () => {
   const result = await answer(found, 'lisbn');
   assert.notEqual(result.kind, 'nothing');
 });
+
+test("a kind's name from the data is never looked up in a plain object (me.ts keptKinds, checker round 4)", async () => {
+  const { keptKinds } = await import('../src/core/me.ts');
+  const life = { photos: 0, read: [['toString', 3], ['constructor', 1]], months: new Map() } as unknown as Parameters<typeof keptKinds>[0];
+  assert.deepEqual(keptKinds(life).map((kind) => [kind.line, kind.from]), [['3 toString', ''], ['1 constructor', '']]);
+});
