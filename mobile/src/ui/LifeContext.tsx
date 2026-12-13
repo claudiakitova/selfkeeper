@@ -5,7 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState, Platform } from 'react-native';
 
 import { localDay } from '../core/dates.ts';
-import { buildLife, type Home, type Life, type Note, type PhotoRecord } from '../core/life.ts';
+import { buildLife, shownNotes, withoutChanged, type Home, type Life, type Note, type PhotoRecord } from '../core/life.ts';
 import type { Towns } from '../core/places.ts';
 import { bump, FileLife, lifeFromJson, lifeToJson, READERS, readFiles } from '../core/readers.ts';
 import { sampleFromJson } from '../core/sample.ts';
@@ -350,8 +350,10 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   const sample = settings.source === 'sample';
   const usesPhotos = sample || (settings.source === 'mine' && settings.photos);
   const photos = sample ? SAMPLE.photos : usesPhotos ? photoList : NO_PHOTOS;
-  const fileLife = sample ? SAMPLE.files : files;
-  const notes = sample ? sampleNotes : myNotes;
+  const keptNotes = sample ? sampleNotes : myNotes; // with the ones that stand instead of a file's note
+  const allFiles = sample ? SAMPLE.files : files;
+  const fileLife = useMemo(() => withoutChanged(allFiles, keptNotes), [allFiles, keptNotes]);
+  const notes = useMemo(() => shownNotes(keptNotes), [keptNotes]);
   const homes = sample ? sampleHomes : myHomes;
 
   const life = useMemo(
@@ -375,10 +377,12 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   );
   const deleteNote = useCallback(
     (id: string) => {
-      if (sample) setSampleNotes((list) => list.filter((n) => n.id !== id));
+      // a note that stands instead of a file's note stays, as deleted, so the file's note doesn't come back
+      const without = (list: Note[]) => list.flatMap((n) => (n.id !== id ? [n] : n.instead ? [{ ...n, removed: true }] : []));
+      if (sample) setSampleNotes(without);
       else
         setMyNotes((list) => {
-          const next = list.filter((n) => n.id !== id);
+          const next = without(list);
           save('notes', next);
           return next;
         });

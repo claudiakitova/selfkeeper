@@ -1,12 +1,81 @@
-// The pieces every turn of the conversation uses: what I wrote, on the right in the soft accent color, and the line that
-// shows the phone's AI is still writing.
+// The thread of Ask and of My twin, which keeps the newest turn in view, and the pieces every turn uses: what I wrote,
+// on the right in the soft accent color, and the line that shows the phone's AI is still writing.
 
-import type { ReactNode } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { useRef, type ReactNode } from 'react';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
 import { MODEL_NAME } from '../../../modules/on-device-model';
 import { Card, T } from '../kit';
-import { type, useColors } from '../theme';
+import { space, type, useColors } from '../theme';
+
+/** The turns, oldest first, with what comes before the first one and after the last. A new turn scrolls into view: its
+ * start at the top when it's long, the end otherwise, and it stays followed while it grows until I scroll myself. */
+export function Thread({
+  turns,
+  before,
+  after,
+}: {
+  turns: { id: number; node: ReactNode }[];
+  before?: ReactNode;
+  after?: ReactNode;
+}) {
+  const scroller = useRef<ScrollViewInstance>(null);
+  const follow = useRef(true);
+  const followed = useRef(0); // the turn being followed
+  const newest = useRef(0); // where it starts
+  const seen = useRef(0); // how much of the thread shows
+  const tall = useRef(0); // how long the thread is
+  const toNewest = () => {
+    if (!follow.current) return;
+    const most = Math.max(0, tall.current - seen.current);
+    scroller.current?.scrollTo({
+      y: Math.min(most, Math.max(0, newest.current - 12)),
+      animated: true,
+    });
+  };
+  const last = turns.length ? turns[turns.length - 1].id : 0;
+  return (
+    <ScrollView
+      ref={scroller}
+      style={{ flex: 1 }}
+      contentContainerStyle={styles.thread}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="interactive"
+      onLayout={(event) => {
+        seen.current = event.nativeEvent.layout.height;
+      }}
+      onContentSizeChange={(_, height) => {
+        tall.current = height;
+        toNewest();
+      }}
+      onScrollBeginDrag={() => {
+        follow.current = false;
+      }}
+    >
+      {before}
+      {turns.map((turn) => (
+        <View
+          key={turn.id}
+          onLayout={
+            turn.id === last
+              ? (event) => {
+                  newest.current = event.nativeEvent.layout.y;
+                  if (followed.current !== turn.id) {
+                    followed.current = turn.id;
+                    follow.current = true;
+                  }
+                  toNewest();
+                }
+              : undefined
+          }
+        >
+          {turn.node}
+        </View>
+      ))}
+      {after}
+    </ScrollView>
+  );
+}
 
 /** What I typed or said, on the right. */
 export function Mine({ children }: { children: string }) {
@@ -30,7 +99,11 @@ export function Theirs({ children, tint }: { children: ReactNode; tint?: 'field'
         styles.theirs,
         field
           ? { backgroundColor: c.field, borderColor: 'transparent' }
-          : { backgroundColor: c.card, borderColor: c.border, boxShadow: c.shadow },
+          : {
+              backgroundColor: c.card,
+              borderColor: c.border,
+              boxShadow: c.shadow,
+            },
       ]}
     >
       {children}
@@ -78,4 +151,10 @@ const styles = StyleSheet.create({
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   turn: { gap: 10 },
+  thread: {
+    paddingHorizontal: space.gutter,
+    paddingTop: 12,
+    paddingBottom: 20,
+    gap: space.gap + 4,
+  },
 });

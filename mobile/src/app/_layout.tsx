@@ -27,7 +27,7 @@ export default function Layout() {
           <Stack.Screen name="photo/[id]" options={{ title: '' }} />
           <Stack.Screen name="ask" options={{ title: 'Ask' }} />
           <Stack.Screen name="think" options={{ title: 'How I think' }} />
-          <Stack.Screen name="twin" options={{ title: 'Ask' }} />
+          <Stack.Screen name="twin" options={{ title: 'My twin' }} />
           <Stack.Screen name="well" options={{ title: 'What made me well' }} />
           <Stack.Screen name="homes" options={{ title: 'Where I lived' }} />
           <Stack.Screen name="more" options={{ title: 'Add to my digital self' }} />

@@ -12,7 +12,7 @@ Paste into App Store Connect → the version → App Review Information → Note
 >
 > "Ask about my life", the field at the top of the first tab (Today), takes a question and opens Ask with the answer. Ask searches the person's own data on the device. On devices with Apple Intelligence (iOS 26 or later), Apple's Foundation Models framework writes a short answer from the lines that match, with the on-device model (SystemLanguageModel); nothing is sent. In the made-up life, try "When did I meet Leo?".
 >
-> In Ask, "As me (my twin)" answers a message the way the person writes. It finds the replies they wrote to similar messages in their own chats, on the device. On devices with Apple Intelligence, the on-device model (SystemLanguageModel) drafts a new reply from those; nothing is sent. "Share or copy" opens the system share sheet with that text. In the made-up life, try "See you at 7?".
+> "My twin", on the Me tab, drafts a reply to a message the way the person writes. It finds the replies they wrote to similar messages in their own chats, on the device. On devices with Apple Intelligence, the on-device model (SystemLanguageModel) drafts a new reply from those; nothing is sent. "Share or copy" opens the system share sheet with that text. In the made-up life, try "See you at 7?".
 >
 > The microphone button in that field asks for microphone access. Speech is recognized on the device only (SFSpeechRecognitionRequest.requiresOnDeviceRecognition), the recognized words fill the question field, and the audio is neither stored nor sent. The button appears only where the device can recognize speech on the device.
 >

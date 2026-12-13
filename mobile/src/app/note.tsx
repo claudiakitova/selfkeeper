@@ -1,20 +1,26 @@
 // A note of one's own: a moment in your words, dated by a year, a month or a day. Notes come first in every month,
-// and a note on a day inside a trip describes the trip. They are the phone's my_events.csv.
+// and a note on a day inside a trip describes the trip. They are the phone's my_events.csv. A note that came from a
+// file I added can be changed or deleted here too: the phone keeps my version instead, and the file stays as it is.
 
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, StyleSheet, TextInput, View } from 'react-native';
 
 import { noteDate, SHORT } from '../core/dates.ts';
+import { findNote, noteKey } from '../core/life.ts';
 import { Button, Chip, Screen, T } from '../ui/kit';
 import { newId, useLife } from '../ui/LifeContext';
 import { useColors } from '../ui/theme';
 
 export default function NoteEditor() {
   const params = useLocalSearchParams<{ id?: string; date?: string }>();
-  const { notes, saveNote, deleteNote } = useLife();
+  const { life, notes, saveNote, deleteNote } = useLife();
   const c = useColors();
-  const existing = notes.find((n) => n.id === params.id);
+  // found once: saving a file's note changes the ids of the others
+  const [existing] = useState(() => notes.find((n) => n.id === params.id) ?? (life && params.id ? findNote(life, params.id) : undefined));
+  // a note from a file gets a note on the phone that stands instead of it
+  const mine = () =>
+    existing?.fromFile ? { id: newId(), instead: noteKey(existing) } : existing ? { id: existing.id, instead: existing.instead } : { id: newId() };
   const start = existing?.date ?? params.date ?? '';
   const [year, setYear] = useState(start.slice(0, 4) || String(new Date().getFullYear()));
   const [month, setMonth] = useState(start.length >= 7 ? String(Number(start.slice(5, 7))) : '');
@@ -35,7 +41,7 @@ export default function NoteEditor() {
       setProblem('Write what happened, in a few words.');
       return;
     }
-    saveNote({ id: existing?.id ?? newId(), date, title: title.trim(), note: text.trim() });
+    saveNote({ ...mine(), date, title: title.trim(), note: text.trim() });
     router.back();
   };
 
@@ -46,7 +52,8 @@ export default function NoteEditor() {
         text: 'Delete',
         style: 'destructive',
         onPress: () => {
-          if (existing) deleteNote(existing.id);
+          if (existing?.fromFile) saveNote({ ...mine(), date: existing.date, title: existing.title, note: existing.note, removed: true });
+          else if (existing) deleteNote(existing.id);
           router.back();
         },
       },

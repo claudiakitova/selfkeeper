@@ -58,8 +58,8 @@ export default function Me() {
           icon="message"
           tint="post"
           title="My twin"
-          detail="Answers a message the way I would"
-          onPress={() => router.push({ pathname: '/ask', params: { mode: 'twin' } })}
+          detail="Drafts my reply to a message, the way I write"
+          onPress={() => router.push('/twin')}
           last
         />
       </Group>

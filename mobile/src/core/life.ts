@@ -17,8 +17,39 @@ export type PhotoRecord = {
 };
 
 /** A line of one's own, like a row of my_events.csv. date: "2021", "2021-03" or "2021-03-14".
- * fromFile: it came from a my_events.csv in a download, so it's changed there, not in the app. */
-export type Note = { id: string; date: string; title: string; note: string; fromFile?: boolean };
+ * fromFile: it came from a my_events.csv in a download. Changing or deleting it on the phone leaves the file as it is:
+ * the phone keeps a note of its own that stands `instead` of the file's (the file note's noteKey), and `removed` when
+ * I deleted it, so the file's note stops showing. */
+export type Note = { id: string; date: string; title: string; note: string; fromFile?: boolean; instead?: string; removed?: boolean };
+
+/** What tells one note of a file from another: its date, title and text. */
+export function noteKey(note: Pick<Note, 'date' | 'title' | 'note'>): string {
+  return `${note.date}\n${note.title}\n${note.note}`;
+}
+
+/** The notes kept on the phone that show: all but the ones that only say a file's note was deleted. */
+export function shownNotes(kept: Note[]): Note[] {
+  return kept.some((note) => note.removed) ? kept.filter((note) => !note.removed) : kept;
+}
+
+/** What the downloads say, without the notes I changed or deleted on the phone. The same object when there are none. */
+export function withoutChanged(files: FileLife, kept: Note[]): FileLife {
+  const changed = new Set(kept.flatMap((note) => (note.instead ? [note.instead] : [])));
+  if (!changed.size) return files;
+  const notes: FileLife['notes'] = new Map();
+  for (const [month, items] of files.notes) {
+    const left = items.filter(([date, title, note]) => !changed.has(noteKey({ date, title, note })));
+    if (left.length) notes.set(month, left);
+  }
+  return Object.assign(Object.create(Object.getPrototypeOf(files)) as FileLife, files, { notes });
+}
+
+/** A note of this life by its id, wherever it came from. */
+export function findNote(life: Pick<Life, 'months' | 'years'>, id: string): Note | undefined {
+  for (const month of life.months.values()) for (const note of month.notes) if (note.id === id) return note;
+  for (const year of life.years) for (const note of year.yearNotes) if (note.id === id) return note;
+  return undefined;
+}
 export type Home = ToldHome & { id: string };
 
 type Dated2 = [string, string];

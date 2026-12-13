@@ -4,7 +4,7 @@
 
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { Alert, Pressable, useWindowDimensions, View } from 'react-native';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 
 import { count, span, when, whole } from '../core/dates.ts';
 import { moodLine, sleepLine, stepsLine, tripPlaces, type Life, type MonthView, type Note, type YearView } from '../core/life.ts';
@@ -98,14 +98,11 @@ export function tripPhotos(trip: Trip, life: Life, photos: Map<string, { day: st
 
 export function NoteLine({ note, showDate = true }: { note: Note; showDate?: boolean }) {
   const c = useColors();
-  const open = () =>
-    note.fromFile
-      ? Alert.alert(note.title, 'This note comes from my_events.csv in your downloads. To change it, change that file and add it again.')
-      : router.push({ pathname: '/note', params: { id: note.id } });
+  const open = () => router.push({ pathname: '/note', params: { id: note.id } });
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityHint={note.fromFile ? undefined : 'Change this note'}
+      accessibilityHint="Change this note"
       onPress={open}
       style={({ pressed }) => ({
         flexDirection: 'row',
