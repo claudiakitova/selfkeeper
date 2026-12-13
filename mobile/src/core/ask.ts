@@ -203,6 +203,45 @@ export function datesIn(question: string): { years: Set<string>; months: Set<num
   return { years, months };
 }
 
+/** A question that asks why (ask.py: WHY). It's answered by what the person wrote around the time it happened. */
+export const WHY = /(?<![\p{L}\p{N}_])(?:why|how come|what made me|reasons?|почему|зачем|отчего|причин[\p{L}\p{N}_]*)(?![\p{L}\p{N}_])/iu;
+export const WHY_NOTE = 'This question asks why: give only the reasons the records state.';
+/** The person's own words and feelings: where the reasons for a change are written down. */
+const OWN = ['my note', 'diary', 'Facebook post', 'Instagram post', 'X post', 'Instagram story', 'comment', 'Keep note', 'AI chat',
+  'mood', 'searches'];
+
+const monthNumber = (day: string) => Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1;
+
+type Scored = { score: number; kind: number; day: string; n: number; entry: Entry };
+
+const order = (a: Scored, b: Scored) =>
+  a.score - b.score || a.kind - b.kind || (a.day < b.day ? -1 : a.day > b.day ? 1 : 0) || a.n - b.n;
+
+/**
+ * For a "why" question (ask.py: around): what the person wrote from the month before to the month after the best match
+ * (notes, diary, posts, searches, moods), even with none of the question's words. Each ranks under the match it's
+ * around, the nearest month first.
+ */
+function around(found: Entry[], scored: Scored[], anchors = 1, each = 8): Scored[] {
+  const best = new Map<Entry, Scored>(scored.map((item) => [item.entry, item]));
+  let count = scored.length;
+  for (const anchor of scored.filter((item) => item.entry.day.length >= 7).slice(0, anchors)) {
+    const month = monthNumber(anchor.entry.day);
+    const far = (entry: Entry) => Math.abs(monthNumber(entry.day) - month);
+    const near = found.filter((entry) => OWN.includes(entry.kind) && entry.day.length >= 7 && far(entry) <= 1);
+    near.sort((a, b) => far(a) - far(b) || OWN.indexOf(a.kind) - OWN.indexOf(b.kind) || (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+    for (const entry of near.slice(0, each)) {
+      const score = (anchor.score * 0.5) / (1 + far(entry));
+      const old = best.get(entry);
+      if (!old || score < old.score) {
+        best.set(entry, { score, kind: kindIndex(entry.kind), day: entry.day, n: old ? old.n : count, entry });
+        if (!old) count += 1;
+      }
+    }
+  }
+  return [...best.values()].sort(order);
+}
+
 type Prepared = { lengths: number[]; counts: Map<string, number>[]; inHowMany: Map<string, number>; average: number };
 
 /** The words of every record, counted once for a list of records: a question runs the search several times, and a long
@@ -234,7 +273,7 @@ export function rank(found: Entry[], question: string, limit = 30): Entry[] {
   for (const word of [...asked]) asked.push(...(TOPICS.get(word) ?? [])); // everyday words find the records' own words
   const { lengths, counts: allCounts, inHowMany, average } = prepare(found);
   const dated = years.size > 0 || months.size > 0;
-  const scored: { score: number; kind: number; day: string; n: number; entry: Entry }[] = [];
+  let scored: Scored[] = [];
   found.forEach((entry, i) => {
     const counts = allCounts[i];
     let score = 0;
@@ -253,7 +292,8 @@ export function rank(found: Entry[], question: string, limit = 30): Entry[] {
     else if (onDate) score = 1.0; // only the date matches: these fill the rest, the person's own notes first
     if (score > 0) scored.push({ score: -score, kind: kindIndex(entry.kind), day: entry.day, n: scored.length, entry });
   });
-  scored.sort((a, b) => a.score - b.score || a.kind - b.kind || (a.day < b.day ? -1 : a.day > b.day ? 1 : 0) || a.n - b.n);
+  scored.sort(order);
+  if (WHY.test(question)) scored = around(found, scored); // "why" is answered by what the person wrote around the time
   return scored.slice(0, limit).map((item) => item.entry);
 }
 
@@ -315,7 +355,8 @@ export function checked(answer: string, chosen: Entry[]): { text: string; source
 
 /** What a model is given after SYSTEM: the numbered records, then the question. */
 export function prompt(chosen: Entry[], question: string): string {
-  return `Records:\n${chosen.map((entry, i) => `[${i + 1}] ${line(entry)}`).join('\n')}\n\nQuestion: ${question}`;
+  const asked = `Records:\n${chosen.map((entry, i) => `[${i + 1}] ${line(entry)}`).join('\n')}\n\nQuestion: ${question}`;
+  return WHY.test(question) ? `${asked}\n\n${WHY_NOTE}` : asked;
 }
 
 /** As many of the best records as fit in `chars` together with SYSTEM: a model on a phone reads about 4,000 tokens. */
@@ -328,17 +369,20 @@ export function fitting(found: Entry[], question: string, chars = Infinity, limi
 }
 
 /** Three questions this life can answer, to try: `first`, or when you first talked to the person you wrote to most;
- * the place of the latest trip; the year with the most notes of your own. */
-export function examples(life: Pick<Life, 'people' | 'trips' | 'years'>, first?: string): string[] {
+ * why you left your latest job, when LinkedIn says you left one; the place of the latest trip; the year with the most
+ * notes of your own. */
+export function examples(life: Pick<Life, 'people' | 'trips' | 'years'>, first?: string, found: Entry[] = []): string[] {
   const out: string[] = [];
   const person = life.people.find((p) => !p.group);
   if (first) out.push(first);
   else if (person) out.push(`When did I first talk to ${person.name.split(' ')[0]}?`);
+  const left = found.filter((entry) => entry.kind === 'LinkedIn' && entry.text.startsWith('Left ')).pop();
+  if (left) out.push(`Why did I leave ${left.text.slice(5)}?`);
   const trip = life.trips[life.trips.length - 1];
   if (trip) out.push(`When did I go to ${trip.places[0]}?`);
   const year = [...life.years].sort((a, b) => b.notes - a.notes || (a.year < b.year ? 1 : -1))[0];
   if (year) out.push(`What happened in ${year.year}?`);
-  return out;
+  return out.slice(0, 3);
 }
 
 /** A model: the instructions and the prompt in, its answer out. */

@@ -186,6 +186,38 @@ def words(text):
     return [stem(word) for word in (found.casefold() for found in WORD.findall(text)) if word not in STOP and not word.isdigit()]
 
 
+WHY = re.compile(r"\b(?:why|how come|what made me|reasons?|почему|зачем|отчего|причин\w*)\b", re.IGNORECASE)
+WHY_NOTE = "This question asks why: give only the reasons the records state."
+# the person's own words and feelings: where the reasons for a change are written down
+OWN = ("my note", "diary", "Facebook post", "Instagram post", "X post", "Instagram story", "comment", "Keep note", "AI chat",
+       "mood", "searches")
+
+
+def month_number(day):
+    return int(day[:4]) * 12 + int(day[5:7]) - 1
+
+
+def around(found, scored, anchors=1, each=8):
+    """For a "why" question: what the person wrote from the month before to the month after the best match (notes,
+    diary, posts, searches, moods), even with none of the question's words. Each ranks under the match it's around, the
+    nearest month first. `scored` items are (-score, kind, day, n, record), best first."""
+    best = {id(item[4]): item for item in scored}
+    count = len(scored)
+    for anchor in [item for item in scored if len(item[4]["day"]) >= 7][:anchors]:
+        month = month_number(anchor[4]["day"])
+        near = [record for record in found
+                if record["kind"] in OWN and len(record["day"]) >= 7 and abs(month_number(record["day"]) - month) <= 1]
+        near.sort(key=lambda record: (abs(month_number(record["day"]) - month), OWN.index(record["kind"]), record["day"]))
+        for record in near[:each]:
+            score = anchor[0] * 0.5 / (1 + abs(month_number(record["day"]) - month))
+            old = best.get(id(record))
+            if old is None or score < old[0]:
+                kind = KINDS.index(record["kind"]) if record["kind"] in KINDS else len(KINDS)
+                best[id(record)] = (score, kind, record["day"], old[3] if old else count, record)
+                count += 0 if old else 1
+    return sorted(best.values(), key=lambda item: item[:4])
+
+
 def dates_in(question):
     lowered = question.casefold()
     years = set(re.findall(r"\b(?:19|20)\d{2}\b", lowered))
@@ -225,6 +257,8 @@ def search(found, question, limit=30):
             kind = KINDS.index(record["kind"]) if record["kind"] in KINDS else len(KINDS)
             scored.append((-score, kind, record["day"], len(scored), record))
     scored.sort(key=lambda item: item[:4])
+    if WHY.search(question):  # "why" is answered by what the person wrote around the time it happened
+        scored = around(found, scored)
     return sorted((item[4] for item in scored[:limit]), key=lambda record: record["day"])
 
 
@@ -343,6 +377,8 @@ def answer(found, question, write=None, limit=30, note=None):
     if note:
         note(len(chosen))
     prompt = "Records:\n" + "\n".join(f"[{number}] {line(record)}" for number, record in enumerate(chosen, 1)) + f"\n\nQuestion: {question}"
+    if WHY.search(question):
+        prompt += f"\n\n{WHY_NOTE}"
     written = write(SYSTEM, prompt).strip()
     closest = "\n".join(f"  {line(record)}" for record in search(found, question, 10))
     if written.rstrip(".").casefold() == NO_ANSWER.rstrip(".").casefold():

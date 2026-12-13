@@ -198,6 +198,7 @@ QUESTIONS = [
     "When was my trip to Japan?", "When did I go to Lisbon?", "Photos from Kraków", "What books did I read?",
     "What did I watch in 2023?", "How many hours did I work in 2024?", "What did I search for in March 2022?",
     "Когда я познакомилась с Лео?", "Когда у мамы день рождения?", "Что было в мае 2023?", "Did I ever go to Mars?",
+    "Why did I leave Studio Kran?", "When did I leave Studio Kran?", "Почему я ушла из Studio Kran?", "How come I moved in with Leo?",
 ]
 
 
@@ -215,6 +216,7 @@ def demo_ask():
                           "found": numbered(ask.search(found, question)), "closest": numbered(ask.search(found, question, 10))})
     sent = {}
     ask.answer(found, "When did I meet Leo?", lambda system, prompt: sent.update(system=system, prompt=prompt) or ask.NO_ANSWER)
+    ask.answer(found, "Why did I leave Studio Kran?", lambda system, prompt: sent.update(why=prompt) or ask.NO_ANSWER)
     leo = ask.search(found, "When did I meet Leo?")
     note = 1 + next(n for n, record in enumerate(leo) if record["text"].startswith("Met Leo"))
     person = 1 + next(n for n, record in enumerate(leo) if record["kind"] == "person")
@@ -233,7 +235,7 @@ def demo_ask():
         text, sources = ask.checked(written, leo)
         checks.append({"answer": written, "sentences": ask.sentences(written), "text": text, "sources": [in_leo[id(s)] for s in sources]})
     return {"records": [[record["day"], record["kind"], record["text"]] for record in found], "lines": [ask.line(record) for record in found],
-            "questions": questions, "system": sent["system"], "prompt": sent["prompt"], "no_answer": ask.NO_ANSWER,
+            "questions": questions, "system": sent["system"], "prompt": sent["prompt"], "why_prompt": sent["why"], "no_answer": ask.NO_ANSWER,
             "leo": numbered(leo), "checks": checks}
 
 

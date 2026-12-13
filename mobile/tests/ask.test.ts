@@ -81,6 +81,17 @@ test('a model gets the same instructions and the same numbered records', async (
   assert.equal(SYSTEM, want.system);
   assert.equal(NO_ANSWER, want.no_answer);
   assert.equal(prompt(search(mine, 'When did I meet Leo?'), 'When did I meet Leo?'), want.prompt);
+  assert.equal(prompt(search(mine, 'Why did I leave Studio Kran?'), 'Why did I leave Studio Kran?'), want.why_prompt);
+});
+
+test('a why question also finds what you wrote around the time, even without its words', async () => {
+  const mine = await found;
+  const why = search(mine, 'Why did I leave Studio Kran?', 10).map(line);
+  const when = search(mine, 'When did I leave Studio Kran?', 10).map(line);
+  assert.ok(why.includes('Jun 3, 2024 · diary · First day at Lumen. Everyone was kind.'));
+  assert.ok(!when.includes('Jun 3, 2024 · diary · First day at Lumen. Everyone was kind.'));
+  assert.ok(why.some((text) => text.includes('I want to lead projects of my own')));
+  assert.equal(line(rank(mine, 'Почему я ушла из Studio Kran?', 1)[0]), 'May 2024 · LinkedIn · Left Studio Kran');
 });
 
 test("a model's answer is checked sentence by sentence, as on the computer", async () => {
@@ -160,6 +171,7 @@ test('the questions to try come from the life, and each finds what it asks about
   assert.match(best('When did I go to Tokyo?'), /^Apr 5, 2025 · /);
   assert.match(best('What happened in 2019?'), /^Mar 1, 2019 · my note · Started at the bookshop/);
   assert.deepEqual(examples(life, 'When did I meet Leo?')[0], 'When did I meet Leo?');
+  assert.deepEqual(examples(life, 'When did I meet Leo?', mine), ['When did I meet Leo?', 'Why did I leave Studio Kran?', 'When did I go to Tokyo?']);
 });
 
 test('hours are written the way the computer writes them', async () => {

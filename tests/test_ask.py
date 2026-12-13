@@ -34,7 +34,8 @@ class Ask(unittest.TestCase):
         posts.mkdir(parents=True)
         (posts / "your_posts__check_ins__photos_and_videos_1.json").write_text(json.dumps([
             {"timestamp": 1629115200, "data": [{"post": meta("Lisbon, you have my heart.")}]},
-            {"timestamp": 1567425600, "data": [{"post": meta("First day of the course. Nervous.")}]}]), encoding="utf-8")
+            {"timestamp": 1567425600, "data": [{"post": meta("First day of the course. Nervous.")}]},
+            {"timestamp": 1647770400, "data": [{"post": meta("The sea and the light. I need both.")}]}]), encoding="utf-8")
         (root / "goodreads_library_export.csv").write_text(
             "Title,Author,Date Read\nKlara and the Sun,Kazuo Ishiguro,2021/04/11\n", encoding="utf-8")
         (root / "result.json").write_text(json.dumps({
@@ -59,6 +60,14 @@ class Ask(unittest.TestCase):
         self.assertEqual((first["kind"], first["day"]), ("my note", "2021-03-14"))  # "meet" finds "Met"
         moved = ask.search(self.found, "When did I move?", limit=1)[0]
         self.assertIn("Moved to Lisbon", moved["text"])  # "move" finds "Moved"
+
+    def test_a_why_question_finds_what_was_written_around_then(self):
+        why = [ask.line(record) for record in ask.search(self.found, "Why did I move to Lisbon?", limit=5)]
+        when = [ask.line(record) for record in ask.search(self.found, "When did I move to Lisbon?", limit=5)]
+        sea = "Mar 20, 2022 · Facebook post · The sea and the light. I need both."
+        self.assertIn(sea, why)  # none of the question's words, but written the month before the move
+        self.assertNotIn(sea, when)
+        self.assertTrue(ask.WHY.search("Почему я переехала?") and not ask.WHY.search("When did I move?"))
 
     def test_search_finds_by_year_and_month(self):
         in_2021 = ask.search(self.found, "What happened in 2021?")

@@ -298,7 +298,7 @@ def newer():
     (OUT / "timelogger-mira.csv").write_text("\n".join(rows) + "\n", encoding="utf-8", newline="\n")
 
     said = {"2024-03-09": "Brought Pixel home. She hid under the sofa for three hours.", "2024-04-03": "Long day. Drew for an hour and felt better.",
-            "2024-05-27": "Last week at the studio. Cried a little, laughed more.", "2024-06-03": "First day at Lumen. Everyone was kind."}
+            "2024-05-27": "Last week at the studio. I want to lead projects of my own, and Lumen lets me. Cried a little, laughed more.", "2024-06-03": "First day at Lumen. Everyone was kind."}
     rows = ["full_date,date,weekday,time,mood,activities,note_title,note"]
     for year, month in months("2024-03", "2024-06"):
         for day in range(1, 29, 2):
