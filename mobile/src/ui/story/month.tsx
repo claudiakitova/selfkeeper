@@ -1,48 +1,85 @@
 // A month, in labeled parts: my own words first, then trips, where I was, the people I talked to, what I listened to,
 // watched and read, how my days went, and what I wrote and looked up. Long and personal lists stay folded. Parts with
-// nothing in them aren't shown. A person I talked to opens their page.
+// nothing in them aren't shown. A person I talked to opens their page; past five, "Show 3 more" opens the rest in place.
+// A note, a diary line or a post with its day opens that day.
 
 import { router } from 'expo-router';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable } from 'react-native';
 
 import { count, when, whole } from '../../core/dates.ts';
 import { moodLine, sleepLine, stepsLine, type MonthView } from '../../core/life.ts';
 import { Avatar, Icon, T } from '../kit';
 import { useColors } from '../theme';
-import { Fact, Folded, NoteLine, TripLine } from '../parts';
+import { DayFolded, NoteOfMonth } from '../day/parts';
+import { Fact, Folded, TripLine } from '../parts';
 import { Section } from './rows';
 
 const cut = (text: string, length: number) => (text.length > length ? `${text.slice(0, length)}…` : text);
 
-/** My notes and diary: the words I wrote myself, at the top. The add button sits here, where a note goes. */
+/** My notes and diary: the words I wrote myself, at the top, with the add button where a note goes. Nothing at all
+ * when the month has neither: the screen shows a small link to add one instead. */
 export function MyWords({ month, add }: { month: MonthView; add: ReactNode }) {
+  if (!month.notes.length && !month.diary.length) return null;
   return (
     <Section label="My notes" tint="note">
       {month.notes.map((note) => (
-        <NoteLine key={note.id} note={note} />
+        <NoteOfMonth key={note.id} note={note} />
       ))}
       {month.diary.length ? (
-        <Folded
+        <DayFolded
           icon="diary"
           tint="note"
           noun={['diary day', 'diary days']}
           glimpse={cut(month.diary[0][1], 70)}
-          items={month.diary.map(([day, text], i) => ({ key: `${day}${i}`, when: when(day), text: cut(text, 600) }))}
+          items={month.diary.map(([day, text], i) => ({ key: `${day}${i}`, day, when: when(day), text: cut(text, 600) }))}
         />
-      ) : null}
-      {!month.notes.length && !month.diary.length ? (
-        <T kind="small" soft>
-          Nothing in my own words for this month yet.
-        </T>
       ) : null}
       {add}
     </Section>
   );
 }
 
-export function MonthParts({ month }: { month: MonthView }) {
+const TALK = 5; // people shown before "Show more"
+
+/** The people I talked to most this month, each opening their page; the rest open in place. */
+function Talked({ talk }: { talk: [string, number][] }) {
   const c = useColors();
+  const [all, setAll] = useState(false);
+  const shown = all ? talk : talk.slice(0, TALK);
+  return (
+    <>
+      {shown.map(([name, n]) => (
+        <Pressable
+          key={name}
+          accessibilityRole="button"
+          accessibilityLabel={`${name}, ${count(n, 'message')}`}
+          accessibilityHint="Opens a page about them"
+          onPress={() => router.push({ pathname: '/person/[name]', params: { name } })}
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.6 : 1 })}
+        >
+          <Avatar name={name} size={34} />
+          <T kind="small" style={{ flex: 1 }} lines={1}>
+            {name}
+          </T>
+          <T kind="small" soft>
+            {count(n, 'message')}
+          </T>
+          <Icon name="chevron" size={14} color={c.faint} />
+        </Pressable>
+      ))}
+      {talk.length > TALK ? (
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: all }} onPress={() => setAll(!all)} hitSlop={8}>
+          <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
+            {all ? 'Show fewer' : `Show ${talk.length - TALK} more`}
+          </T>
+        </Pressable>
+      ) : null}
+    </>
+  );
+}
+
+export function MonthParts({ month }: { month: MonthView }) {
   const time = month.hours.filter(([, h]) => h >= 0.5).slice(0, 4);
   const captions = month.stories.filter(([, caption]) => caption);
   const where = month.places.length || month.visited.length;
@@ -99,30 +136,7 @@ export function MonthParts({ month }: { month: MonthView }) {
 
       {month.talk.length ? (
         <Section label="Who I talked to" detail="most messages first">
-          {month.talk.slice(0, 5).map(([name, n]) => (
-            <Pressable
-              key={name}
-              accessibilityRole="button"
-              accessibilityLabel={`${name}, ${count(n, 'message')}`}
-              accessibilityHint="Opens a page about them"
-              onPress={() => router.push({ pathname: '/person/[name]', params: { name } })}
-              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.6 : 1 })}
-            >
-              <Avatar name={name} size={34} />
-              <T kind="small" style={{ flex: 1 }} lines={1}>
-                {name}
-              </T>
-              <T kind="small" soft>
-                {count(n, 'message')}
-              </T>
-              <Icon name="chevron" size={14} color={c.faint} />
-            </Pressable>
-          ))}
-          {month.talk.length > 5 ? (
-            <T kind="small" soft>
-              And {count(month.talk.length - 5, 'more chat')}.
-            </T>
-          ) : null}
+          <Talked talk={month.talk} />
         </Section>
       ) : null}
 
@@ -192,21 +206,21 @@ export function MonthParts({ month }: { month: MonthView }) {
       {wrote ? (
         <Section label="What I posted and wrote">
           {month.posts.length ? (
-            <Folded
+            <DayFolded
               icon="post"
               tint="post"
               noun={['post', 'posts']}
               glimpse={cut(month.posts[0][2], 70)}
-              items={month.posts.map(([day, place, text], i) => ({ key: `${day}${i}`, when: `${when(day)} · ${place}`, text: cut(text, 600) }))}
+              items={month.posts.map(([day, place, text], i) => ({ key: `${day}${i}`, day, when: `${when(day)} · ${place}`, text: cut(text, 600) }))}
             />
           ) : null}
           {captions.length ? (
-            <Folded
+            <DayFolded
               icon="camera"
               tint="post"
               noun={['story', 'stories']}
               glimpse={cut(captions[0][1], 70)}
-              items={captions.map(([day, text], i) => ({ key: `${day}${i}`, when: when(day), text: cut(text, 300) }))}
+              items={captions.map(([day, text], i) => ({ key: `${day}${i}`, day, when: when(day), text: cut(text, 300) }))}
             />
           ) : month.stories.length ? (
             <Fact label="stories" icon="camera" tint="post">
@@ -214,21 +228,21 @@ export function MonthParts({ month }: { month: MonthView }) {
             </Fact>
           ) : null}
           {month.comments.length ? (
-            <Folded
+            <DayFolded
               icon="post"
               tint="post"
               noun={['comment', 'comments']}
               glimpse={cut(month.comments[0][2], 70)}
-              items={month.comments.map(([day, place, text], i) => ({ key: `${day}${i}`, when: `${when(day)} · ${place}`, text: cut(text, 400) }))}
+              items={month.comments.map(([day, place, text], i) => ({ key: `${day}${i}`, day, when: `${when(day)} · ${place}`, text: cut(text, 400) }))}
             />
           ) : null}
           {month.kept.length ? (
-            <Folded
+            <DayFolded
               icon="note"
               tint="note"
               noun={['kept note', 'kept notes']}
               glimpse={cut(month.kept[0][1], 70)}
-              items={month.kept.map(([day, text], i) => ({ key: `${day}${i}`, when: when(day), text: cut(text, 300) }))}
+              items={month.kept.map(([day, text], i) => ({ key: `${day}${i}`, day, when: when(day), text: cut(text, 300) }))}
             />
           ) : null}
         </Section>

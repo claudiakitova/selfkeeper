@@ -1,9 +1,10 @@
-// A month: one picture, my own words first, then what happened in labeled parts, the photos in a calm row (all of them
-// when asked), and the way on to the month before and after, or the whole year.
+// A month: one picture, my own words first (or, when I have none, a small link to add a note), then what happened in
+// labeled parts, the photos in a calm row (all of them when asked), and the way on to the month before and after, or
+// the whole year. A day with words of mine opens on its own.
 
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { count, monthTitle, SHORT, when } from '../../../../core/dates.ts';
 import { monthCover } from '../../../../core/story.ts';
@@ -12,7 +13,7 @@ import { useLife } from '../../../../ui/LifeContext';
 import { Strip } from '../../../../ui/parts';
 import { MonthParts, MyWords } from '../../../../ui/story/month';
 import { BigPicture, Section, StepLinks } from '../../../../ui/story/rows';
-import { space } from '../../../../ui/theme';
+import { space, useColors } from '../../../../ui/theme';
 
 const SHOWN = 300; // a month with more photos shows the first 300; the rest are counted
 const COLUMNS = 3;
@@ -23,6 +24,7 @@ export default function Month() {
   const { life, photos, source } = useLife();
   const [all, setAll] = useState(false);
   const [gridWidth, setGridWidth] = useState(0);
+  const c = useColors();
   const month = life?.months.get(key);
   const cover = useMemo(() => (month ? monthCover(month, (id) => photos.get(id)) : null), [month, photos]);
   if (!life || !month) {
@@ -44,6 +46,8 @@ export default function Month() {
   const sub = [home ? `Home: ${home}` : '', month.photos ? count(month.photos, 'photo') : ''].filter(Boolean).join(' · ');
   const coverPhoto = cover ? photos.get(cover) : undefined;
   const size = gridWidth ? Math.floor((gridWidth - GAP * (COLUMNS - 1)) / COLUMNS) : 0;
+  const mine = month.notes.length > 0 || month.diary.length > 0;
+  const addNote = () => router.push({ pathname: '/note', params: { date: month.month } });
   const strip = cover ? [cover, ...month.photoIds.filter((id) => id !== cover)] : month.photoIds;
 
   return (
@@ -60,17 +64,15 @@ export default function Month() {
         />
       ) : null}
 
-      <MyWords
-        month={month}
-        add={
-          <Button
-            title="Add a note for this month"
-            icon="note"
-            kind="quiet"
-            onPress={() => router.push({ pathname: '/note', params: { date: month.month } })}
-          />
-        }
-      />
+      {mine ? (
+        <MyWords month={month} add={<Button title="Add a note for this month" icon="note" kind="quiet" onPress={addNote} />} />
+      ) : (
+        <Pressable accessibilityRole="button" onPress={addNote} hitSlop={8} style={{ alignSelf: 'flex-start', paddingHorizontal: 4 }}>
+          <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
+            Add a note for this month
+          </T>
+        </Pressable>
+      )}
 
       <MonthParts month={month} />
 

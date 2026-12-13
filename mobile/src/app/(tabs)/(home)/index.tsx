@@ -1,21 +1,24 @@
-// Today: why I open Selfkeeper today. Asking my digital self is the main thing; then one memory from this day in other
-// years, what's coming up, and the one next step in building my digital self.
+// Today: why I open Selfkeeper today. Asking my digital self is the main thing, with two questions that change every
+// day; then memories from this day in other years, what's coming up, someone to get back in touch with, the one next
+// step in building my digital self, and a quiet line when my data stops long before today. Each part only when it has
+// something.
 
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppState, View } from 'react-native';
 
-import { examples, records } from '../../../core/ask.ts';
+import { records } from '../../../core/ask.ts';
 import { building } from '../../../core/progress.ts';
 import { SAMPLE_PERSON } from '../../../core/sample.ts';
-import { chips, dateLabel, greeting, memories, memoryCard, upcoming, yearAgoQuestion } from '../../../core/today.ts';
+import { backInTouch, dailyQuestions, dataEnd, dataEndLine, dateLabel, greeting, memories, memoryPages, upcoming } from '../../../core/today.ts';
 import { Label, Pill, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { Loading } from '../../../ui/start';
 import { AskField } from '../../../ui/today/AskField';
+import { BackInTouch } from '../../../ui/today/BackInTouch';
 import { BuildingCard, SampleCard } from '../../../ui/today/Building';
 import { ComingUp } from '../../../ui/today/ComingUp';
-import { AddPhotos, Importing, LimitedPhotos, NothingYet } from '../../../ui/today/Notices';
+import { AddPhotos, DataEnds, Importing, LimitedPhotos, NothingYet } from '../../../ui/today/Notices';
 import { OnThisDay } from '../../../ui/today/OnThisDay';
 
 export default function Today() {
@@ -31,17 +34,13 @@ export default function Today() {
     return () => back.remove();
   }, [look]);
   const found = useMemo(() => (life ? records(files, life, notes) : []), [life, files, notes]);
-  const questions = useMemo(
-    () => (life ? chips(yearAgoQuestion(found, today), examples(life, sample ? 'When did I meet Leo?' : undefined, found)) : []),
-    [life, found, today, sample],
-  );
-  const placeOf = (id: string) => photos.get(id)?.place;
-  const memory = useMemo(() => (life ? memories(life, today) : { days: [], shift: 0 }), [life, today]);
-  const cards = useMemo(
-    () => memory.days.slice(0, 6).map((day) => memoryCard(day, memory.shift, (id) => photos.get(id)?.place)),
-    [memory, photos],
-  );
+  const questions = useMemo(() => (life ? dailyQuestions(life, found, today) : []), [life, found, today]);
+  const placeOf = useCallback((id: string) => photos.get(id)?.place, [photos]);
+  const memory = useMemo(() => (life ? memories(life, today, placeOf) : { days: [], shift: 0 }), [life, today, placeOf]);
+  const cards = useMemo(() => memoryPages(memory.days, placeOf), [memory, placeOf]);
   const soon = useMemo(() => (life ? upcoming(life, today) : []), [life, today]);
+  const lost = useMemo(() => (life ? backInTouch(life, today) : null), [life, today]);
+  const ends = useMemo(() => (life ? dataEndLine(dataEnd(life, today), today) : null), [life, today]);
   const now = useMemo(() => (life ? building(life.read, usesPhotos, checklist) : null), [life, usesPhotos, checklist]);
   if (!life || !now) return <Loading />;
 
@@ -69,14 +68,13 @@ export default function Today() {
       {!sample && !usesPhotos && canReadPhotos && !photosNext ? <AddPhotos onAdd={startWithPhotos} /> : null}
       {life.years.length === 0 ? <NothingYet /> : null}
 
-      {cards.length ? <OnThisDay cards={cards} near={memory.shift !== 0} sample={sample} placeOf={placeOf} /> : null}
+      {cards.length ? <OnThisDay cards={cards} near={memory.days.some((day) => day.shift !== 0)} sample={sample} placeOf={placeOf} /> : null}
       <ComingUp items={soon} />
+      {lost ? <BackInTouch person={lost} /> : null}
 
-      {sample ? (
-        <SampleCard onStart={canReadPhotos ? startWithPhotos : null} />
-      ) : (
-        <BuildingCard now={now} onPhotos={canReadPhotos ? startWithPhotos : null} />
-      )}
+      {sample ? null : <BuildingCard now={now} onPhotos={canReadPhotos ? startWithPhotos : null} />}
+      {ends ? <DataEnds line={ends} /> : null}
+      {sample ? <SampleCard onStart={canReadPhotos ? startWithPhotos : null} /> : null}
     </Screen>
   );
 }
