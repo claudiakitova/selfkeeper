@@ -11,15 +11,25 @@ import {
   busiestMonths,
   busiestToShow,
   byYear,
+  answeredLine,
+  birthdayLine,
+  birthdays,
   canDraft,
+  chatsEnd,
+  draftButton,
   firstName,
+  headingWords,
   lastReplies,
   latelyHeading,
   mentions,
   monthsWords,
   personLine,
   repliesHeading,
+  stacked,
+  writeFirst,
+  type Birthday,
 } from '../src/core/person.ts';
+import { backInTouch } from '../src/core/today.ts';
 import { Towns } from '../src/core/places.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 import { pairs } from '../src/core/twin.ts';
@@ -71,7 +81,10 @@ test('the busiest months, most first, at most five, none when we talked in only 
     ['2020-02', new Map([['Sam', 3]])],
     ['2020-01', new Map([['Sam', 3]])],
   ]);
-  assert.deepEqual(busiestMonths(tie, 'Sam').map((m) => m.month), ['2020-01', '2020-02']);
+  // Leo's four months at 54 come newest first (Dec 13: "four months tie at 54 messages")
+  assert.deepEqual(busiestMonths(tie, 'Sam').map((m) => m.month), ['2020-02', '2020-01']);
+  const leos = busiestMonths(files.talk, 'Leo Hart').filter((m) => m.messages === months[0].messages).map((m) => m.month);
+  assert.deepEqual(leos, [...leos].sort().reverse());
 });
 
 test('the busiest months are left out when they all have the same count', () => {
@@ -85,12 +98,53 @@ test('the busiest months are left out when they all have the same count', () => 
   assert.deepEqual(busiestToShow(two), two);
 });
 
-test('what I wrote to someone is "lately" only when the newest is within a year of our last message', () => {
-  assert.equal(repliesHeading(leo, lastReplies(found, leo)), 'What I wrote to Leo lately');
-  const sam = { name: 'Sam Ortiz', group: false, last: '2025-08-28' };
-  assert.equal(repliesHeading(sam, [{ day: '2024-08-28' }]), 'What I wrote to Sam lately'); // a year exactly
-  assert.equal(repliesHeading(sam, [{ day: '2024-08-27' }, { day: '2024-01-01' }]), 'What I wrote to Sam');
-  assert.equal(repliesHeading(sam, []), 'What I wrote to Sam');
+test('my last answers say what they are, never "lately", and lead with my words', () => {
+  // Dec 13: "What I wrote to Daniel lately" showed Nov 17, 2023 though our last message was Jun 25, 2024
+  const daniel = who('Daniel Ross');
+  assert.equal(repliesHeading(daniel), 'My last answers to Daniel');
+  assert.equal(repliesHeading(leo), 'My last answers to Leo');
+  assert.equal(lastReplies(found, daniel)[0].day, '2023-11-17');
+  assert.ok(!/lately/.test(repliesHeading(daniel)));
+  // their message is the small line under my answer, saying what it answered
+  assert.equal(answeredLine({ person: 'Anna Berg', said: 'cake on Sunday?' }), 'In answer to Anna: cake on Sunday?');
+});
+
+test('the button writes first when we have not written for months, else drafts my reply', () => {
+  const end = chatsEnd(life.people);
+  assert.equal(end, '2025-08-28');
+  // Dec 13: Today nudged me about Daniel; his page said "Draft my reply" and the reply screen "Paste what Daniel wrote"
+  assert.deepEqual(draftButton(who('Daniel Ross'), end), { title: 'Write to Daniel first', first: true });
+  assert.deepEqual(draftButton(leo, end), { title: 'Draft my reply to Leo', first: false });
+  assert.deepEqual(draftButton(who('Sofia Lind'), end), { title: 'Draft my reply to Sofia', first: false });
+  // whoever Today asks me to get back in touch with is someone to write to first
+  const nudge = backInTouch(life, '2026-12-13');
+  assert.ok(nudge);
+  assert.equal(writeFirst(who(nudge.name), end), true);
+  // three months before the end of my chats is the line, not today: an old copy doesn't make everyone lost
+  assert.equal(writeFirst({ last: '2025-05-28' }, end), false);
+  assert.equal(writeFirst({ last: '2025-05-27' }, end), true);
+  assert.equal(writeFirst({ last: '2024-11-14' }, '2025-02-15'), true);
+  assert.equal(writeFirst({ last: '2025-01-01' }, ''), false);
+  // a group chat doesn't count toward the end of my chats
+  assert.equal(chatsEnd([{ last: '2025-01-01', group: false }, { last: '2026-01-01', group: true }]), '2025-01-01');
+});
+
+test("a person's birthday from my calendar or notes, in one line", () => {
+  const known = birthdays(life);
+  assert.equal(birthdayLine(known.get('Anna Berg') as Birthday), 'Birthday: March 13, from my calendar');
+  assert.equal(known.get('Leo Hart'), undefined);
+  // only people in my chats, only birthdays, the newest line when two disagree, notes said as notes
+  const month = (calendar: [string, string][], notes: { date: string; title: string }[] = []) => ({ calendar, notes });
+  const made = {
+    people: [leo, who('Mom')],
+    months: new Map([
+      ['2020-05', month([['2020-05-09', "Leo's birthday"], ['2020-05-10', 'Wedding anniversary'], ['2020-05-11', "Kim's birthday"]])],
+      ['2022-06', month([], [{ date: '2022-06-02', title: "Leo's birthday party" }])],
+    ]),
+  } as unknown as Parameters<typeof birthdays>[0];
+  const found = birthdays(made);
+  assert.deepEqual([...found.keys()], ['Leo Hart']);
+  assert.equal(birthdayLine(found.get('Leo Hart') as Birthday), 'Birthday: June 2, from my notes');
 });
 
 test('my own notes and posts that name someone, as a whole word, oldest first', () => {
@@ -140,6 +194,21 @@ test('my latest replies to someone, and the draft button only for one-to-one cha
   assert.equal(canDraft(found, club), false);
   assert.deepEqual(lastReplies(found, club), []);
   assert.equal(canDraft(found, { name: 'Nobody', group: false }), false);
+});
+
+test('large text gives a name its own row; a phone at the usual size keeps rows side by side', () => {
+  assert.equal(stacked(390, 1), false); // a usual phone
+  assert.equal(stacked(375, 1), false);
+  assert.equal(stacked(390, 1.12), false); // one size up
+  assert.equal(stacked(390, 1.35), true); // Dec 13: "An... 1,24..." at large text
+  assert.equal(stacked(390, 2), true);
+  assert.equal(stacked(195, 1), true); // a browser zoomed to 200% in a phone-wide window
+});
+
+test('a heading says its count with the noun, never a bare number', () => {
+  assert.equal(headingWords('Everyone', 6, 'person', 'people', 'most messages first'), 'Everyone, 6 people, most messages first');
+  assert.equal(headingWords('Group chats', 1, 'group chat', 'group chats'), 'Group chats, 1 group chat');
+  assert.equal(headingWords('Found', 1, 'person', 'people'), 'Found, 1 person');
 });
 
 test('the heading over my newest chats says how old they are when they are not recent', () => {

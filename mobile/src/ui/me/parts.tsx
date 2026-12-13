@@ -6,7 +6,7 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import type { Person } from '../../core/life.ts';
-import { chatName, initials, personRowLine } from '../../core/me.ts';
+import { chatName, initials, personRowLine, type Order } from '../../core/me.ts';
 import { Avatar, Group, Icon, IconTile, T, type IconName } from '../kit';
 import { hue, space, type, useColors, type Hue } from '../theme';
 
@@ -44,12 +44,13 @@ export function Bar({ done, total, track }: { done: number; total: number; track
   );
 }
 
-/** Someone I wrote to: their initials, name, and one soft line with how much we wrote and when last. A tap opens their
- * page, which has the rest. */
-export function PersonRow({ person, last }: { person: Person; last?: boolean }) {
+/** Someone I wrote to: their initials, name, and one soft line with when we last wrote (and how much, sorted A to Z).
+ * A tap opens their page, which has the rest. The name is never cut: it wraps on spaces, and when the text is large
+ * (`stacked`) the initials make way so the name has the whole row. */
+export function PersonRow({ person, last, stacked, order }: { person: Person; last?: boolean; stacked?: boolean; order?: Order }) {
   const c = useColors();
   const name = chatName(person);
-  const line = personRowLine(person);
+  const line = personRowLine(person, order);
   return (
     <Pressable
       accessibilityRole="button"
@@ -58,13 +59,11 @@ export function PersonRow({ person, last }: { person: Person; last?: boolean }) 
       onPress={() => router.push({ pathname: '/person/[name]', params: { name: person.name } })}
       style={({ pressed }) => [styles.person, { backgroundColor: pressed ? c.field : 'transparent' }]}
     >
-      <Avatar name={name} size={40} />
+      {stacked ? null : <Avatar name={name} size={40} />}
       <View style={[styles.personBody, { borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line }]}>
         <View style={{ flex: 1, gap: 2 }}>
-          <T kind="subheading" lines={1}>
-            {name}
-          </T>
-          <T kind="tiny" soft lines={1}>
+          <T kind="subheading">{name}</T>
+          <T kind="tiny" soft>
             {line}
           </T>
         </View>

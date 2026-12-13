@@ -1,21 +1,24 @@
 // People: who I talked to. First who I'm close to now and who I've drifted from (the last three months that have
 // messages, against the same months a year before), then everyone, most messages first or A to Z, with a field to
-// find someone by name, and group chats apart. Every row is a name and one line: how much we wrote and when last. A
-// tap on someone opens a page about them, which has the rest. When my newest chats are months old, the heading says
-// when they are from instead of "Lately", and the line under People no longer says "close to now".
+// find someone by name, and group chats apart. Every row is a name and one line: when we last wrote (and how much, when
+// sorted A to Z, since then the order no longer says it). A tap on someone opens a page about them, which has the
+// rest. When my newest chats are months old, the heading says
+// when they are from instead of "Lately", and the line under People no longer says "close to now". The top block shows
+// or not by the same rule whatever the sort, so the screen keeps its shape; at large text names get rows of their own.
 
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 
 import { count } from '../../../core/dates.ts';
 import type { Person } from '../../../core/life.ts';
 import { chatName, driftLine, findPeople, showInTouch, type Order } from '../../../core/me.ts';
 import { lately } from '../../../core/moments.ts';
-import { latelyHeading } from '../../../core/person.ts';
-import { Avatar, Button, Card, Group, Heading, IconTile, Label, Screen, Segmented, T, Title } from '../../../ui/kit';
+import { headingWords, latelyHeading, stacked as isStacked } from '../../../core/person.ts';
+import { Avatar, Button, Card, Group, IconTile, Label, Screen, Segmented, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { FindField, PersonRow } from '../../../ui/me/parts';
+import { SectionHeading, TitleHeading } from '../../../ui/person';
 import { useColors } from '../../../ui/theme';
 
 /** How many people show before "Show everyone": a long life has a thousand. */
@@ -29,11 +32,16 @@ export default function People() {
   const [all, setAll] = useState(false);
   const recent = useMemo(() => (life ? lately(life, today) : null), [life, today]);
   const found = useMemo(() => findPeople(life?.people ?? [], query, order), [life, query, order]);
+  // "In touch most" only when it isn't the same people as the first rows of Everyone, sorted by messages whatever the
+  // order chosen: before, sorting A to Z made the block appear
+  const inTouch = useMemo(() => showInTouch((recent?.people ?? []).map(([name]) => name), life?.people ?? []), [recent, life]);
+  const { width, fontScale } = useWindowDimensions();
+  const stacked = isStacked(width, fontScale);
 
   if (!life?.people.length) {
     return (
       <Screen tab>
-        <Title title="People" />
+        <TitleHeading title="People" />
         <Card style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
           <IconTile name="message" tint="people" />
           <View style={{ flex: 1, gap: 8 }}>
@@ -59,22 +67,17 @@ export default function People() {
   const shown = all || searching ? found.people : found.people.slice(0, FIRST);
   const groups = all || searching ? found.groups : found.groups.slice(0, FIRST);
 
-  // "In touch most" only when it isn't the same people as the first rows of Everyone
-  const inTouch = showInTouch(
-    close.map(([person]) => person.name),
-    shown.map((person) => person.name),
-  );
   const nowWords = heading && !heading.old ? "Who I talked to, and who I'm close to now." : 'Who I talked to.';
 
   return (
     <Screen tab>
-      <Title title="People" sub={nowWords} />
+      <TitleHeading title="People" sub={nowWords} />
 
-      <FindField value={query} onChange={setQuery} placeholder="Find someone by name" />
+      <FindField value={query} onChange={setQuery} placeholder="Find someone" />
 
       {!searching && (inTouch || newer.length || drifted.length) ? (
         <>
-          <Heading title={heading?.title ?? 'Lately'} detail={heading?.detail} />
+          <SectionHeading title={heading?.title ?? 'Lately'} detail={heading?.detail} label={[heading?.title ?? 'Lately', heading?.detail].filter(Boolean).join(', ')} />
           <Card>
             {heading?.old ? (
               <T kind="tiny" soft>
@@ -84,17 +87,25 @@ export default function People() {
             {inTouch ? (
               <>
                 <Label>In touch most</Label>
-                <View style={{ flexDirection: 'row', gap: 8 }}>
+                <View style={{ flexDirection: stacked ? 'column' : 'row', gap: 8 }}>
                   {close.map(([person, n]) => (
                     <Pressable
                       key={person.name}
                       accessibilityRole="button"
-                      accessibilityLabel={`${chatName(person)}, ${n} messages lately`}
+                      accessibilityLabel={`${chatName(person)}, ${count(n, 'message')} ${heading?.old ? 'in those months' : 'lately'}`}
                       onPress={() => open(person.name)}
-                      style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: 6, paddingVertical: 6, borderRadius: 14, backgroundColor: pressed ? c.field : 'transparent' })}
+                      style={({ pressed }) => ({
+                        flex: stacked ? undefined : 1,
+                        alignItems: stacked ? 'flex-start' : 'center',
+                        gap: stacked ? 2 : 6,
+                        minHeight: 44,
+                        paddingVertical: 6,
+                        borderRadius: 14,
+                        backgroundColor: pressed ? c.field : 'transparent',
+                      })}
                     >
-                      <Avatar name={chatName(person)} size={52} />
-                      <T kind="small" lines={1} style={{ fontWeight: '600', textAlign: 'center' }}>
+                      {stacked ? null : <Avatar name={chatName(person)} size={52} />}
+                      <T kind="small" style={{ fontWeight: '600', textAlign: stacked ? 'left' : 'center' }}>
                         {chatName(person)}
                       </T>
                       <T kind="tiny" soft>
@@ -118,10 +129,11 @@ export default function People() {
                   <Pressable
                     key={d.name}
                     accessibilityRole="button"
+                    accessibilityLabel={`${d.name}, ${driftLine(d.then, d.now)}`}
                     onPress={() => open(d.name)}
-                    style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 }}
                   >
-                    <Avatar name={d.name} size={34} />
+                    {stacked ? null : <Avatar name={d.name} size={34} />}
                     <View style={{ flex: 1 }}>
                       <T kind="small" style={{ fontWeight: '600' }}>
                         {d.name}
@@ -138,7 +150,11 @@ export default function People() {
         </>
       ) : null}
 
-      <Heading title={searching ? 'Found' : 'Everyone'} detail={`${found.people.length}`} />
+      <SectionHeading
+        title={searching ? 'Found' : 'Everyone'}
+        detail={`${found.people.length}`}
+        label={headingWords(searching ? 'Found' : 'Everyone', found.people.length, 'person', 'people', searching ? '' : order === 'most' ? 'most messages first' : 'A to Z')}
+      />
       {!searching ? (
         <View style={{ alignSelf: 'flex-start' }}>
           <Segmented
@@ -154,7 +170,7 @@ export default function People() {
       {shown.length ? (
         <Group>
           {shown.map((person, i) => (
-            <PersonRow key={person.name} person={person} last={i === shown.length - 1} />
+            <PersonRow key={person.name} person={person} last={i === shown.length - 1} stacked={stacked} order={order} />
           ))}
         </Group>
       ) : (
@@ -167,10 +183,10 @@ export default function People() {
 
       {found.groups.length ? (
         <>
-          <Heading title="Group chats" detail={`${found.groups.length}`} />
+          <SectionHeading title="Group chats" detail={`${found.groups.length}`} label={headingWords('Group chats', found.groups.length, 'group chat', 'group chats')} />
           <Group>
             {groups.map((person, i) => (
-              <PersonRow key={person.name} person={person} last={i === groups.length - 1} />
+              <PersonRow key={person.name} person={person} last={i === groups.length - 1} stacked={stacked} order={order} />
             ))}
           </Group>
         </>

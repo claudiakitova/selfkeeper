@@ -1,11 +1,13 @@
-// A page about one person I wrote to (or one group chat): since when, how much and until when, my latest replies to
-// them and the heading over them, my own notes and posts that name them, and our messages by year and our busiest
-// months. Also the heading over the newest chats on People, which says how old they are when they aren't recent.
+// A page about one person I wrote to (or one group chat): since when, how much and until when, their birthday from my
+// calendar or notes, whether to draft my reply or write first, my last answers to them and the heading over them, my
+// own notes and posts that name them, and our messages by year and our busiest months. Also the heading over the newest chats on People, which says how old they are when they aren't recent, the
+// words a screen reader says for People's headings, and when the text is too large for a name to share its row.
 
 import type { Entry } from './ask.ts';
-import { count, monthTitle, when } from './dates.ts';
-import type { Person } from './life.ts';
+import { count, MONTH_NAMES, monthTitle, when } from './dates.ts';
+import type { Life, Person } from './life.ts';
 import type { Counter } from './readers.ts';
+import { personNamed, yearly, yearlyText } from './today.ts';
 import { latest, type Pair } from './twin.ts';
 
 /** "Leo Hart" → "Leo", "Book club (group)" → "Book club": a group chat keeps its whole name. */
@@ -34,7 +36,8 @@ export function byYear(talk: Map<string, Counter>, name: string): { year: string
   return out;
 }
 
-/** The months we wrote the most, most first (the earlier month on a tie). None when we talked in only one month. */
+/** The months we wrote the most, most first (the newer month on a tie: it's the one I'm more likely to remember). None
+ * when we talked in only one month. */
 export function busiestMonths(talk: Map<string, Counter>, name: string, limit = 5): { month: string; messages: number }[] {
   const months: { month: string; messages: number }[] = [];
   for (const [month, people] of talk) {
@@ -42,7 +45,7 @@ export function busiestMonths(talk: Map<string, Counter>, name: string, limit = 
     if (n && month.length === 7) months.push({ month, messages: n });
   }
   if (months.length < 2) return [];
-  return months.sort((a, b) => b.messages - a.messages || (a.month < b.month ? -1 : 1)).slice(0, limit);
+  return months.sort((a, b) => b.messages - a.messages || (a.month < b.month ? 1 : -1)).slice(0, limit);
 }
 
 /** The busiest months, or none when they all have the same count: then "most" says nothing. */
@@ -51,15 +54,82 @@ export function busiestToShow(months: { month: string; messages: number }[]): { 
 }
 
 /**
- * The heading over my latest replies: "What I wrote to Leo lately", or "What I wrote to Leo" when the newest of them is
- * more than a year before our last message, since then it isn't lately. `replies` are newest first (lastReplies).
+ * The heading over my latest replies: "My last answers to Daniel". They are only my answers to their messages, so the
+ * newest can be months older than our last message; the heading says what they are and never "lately", and each card
+ * has its date.
  */
-export function repliesHeading(person: Pick<Person, 'name' | 'group' | 'last'>, replies: Pick<Pair, 'day'>[]): string {
-  const words = `What I wrote to ${firstName(person)}`;
-  const newest = replies[0]?.day;
-  if (!newest) return words;
-  const yearBefore = `${Number(person.last.slice(0, 4)) - 1}${person.last.slice(4)}`;
-  return newest < yearBefore ? words : `${words} lately`;
+export function repliesHeading(person: Pick<Person, 'name' | 'group'>): string {
+  return `My last answers to ${firstName(person)}`;
+}
+
+/** The small line under one of my answers, saying what it answered: "In answer to Anna: are you coming Sunday?" */
+export function answeredLine(pair: Pick<Pair, 'person' | 'said'>): string {
+  return `In answer to ${firstName({ name: pair.person, group: false })}: ${pair.said}`;
+}
+
+/** The last day of my one-to-one chats: the newest last message of anyone. Empty when there are none. */
+export function chatsEnd(people: Pick<Person, 'last' | 'group'>[]): string {
+  let end = '';
+  for (const person of people) if (!person.group && person.last > end) end = person.last;
+  return end;
+}
+
+/** How many months without a message make it my turn to write first. */
+export const QUIET_MONTHS = 3;
+
+/**
+ * True when nobody has written for over three months before the end of my chats: then there's no message of theirs
+ * to answer, and the button offers to write first. Measured from the end of my chats, not from today, so an old copy
+ * of my chats doesn't make everyone look lost. `end` is chatsEnd.
+ */
+export function writeFirst(person: Pick<Person, 'last'>, end: string): boolean {
+  if (!end) return false;
+  const month = monthIndex(end.slice(0, 7)) - QUIET_MONTHS;
+  const before = `${Math.floor(month / 12)}-${String((month % 12) + 1).padStart(2, '0')}${end.slice(7)}`;
+  return person.last < before;
+}
+
+/** The words of the button on a person's page, and whether it opens the reply screen to write first. */
+export function draftButton(person: Pick<Person, 'name' | 'group' | 'last'>, end: string): { title: string; first: boolean } {
+  const first = writeFirst(person, end);
+  return { title: first ? `Write to ${firstName(person)} first` : `Draft my reply to ${firstName(person)}`, first };
+}
+
+/** A month and day as words: "03-13" → "March 13". */
+function monthDay(md: string): string {
+  return `${MONTH_NAMES[Number(md.slice(0, 2)) - 1]} ${Number(md.slice(3, 5))}`;
+}
+
+export type Birthday = { day: string; from: 'calendar' | 'notes' };
+
+/**
+ * Everyone's birthday that my calendar or my own notes name ("Anna's birthday" on Mar 13 is Anna Berg's), found once
+ * for the whole life: person → month and day ("03-13"). When the lines give a person two dates, the newest line wins.
+ * Anniversaries and birthdays of nobody in my chats are left out. Uses Today's own rules for what a birthday is.
+ */
+export function birthdays(life: Pick<Life, 'months' | 'people'>): Map<string, Birthday> {
+  const lines: [string, string, Birthday['from']][] = [];
+  for (const month of life.months.values()) {
+    for (const [day, text] of month.calendar) if (day.length === 10) lines.push([day, text, 'calendar']);
+    for (const note of month.notes) if (note.date.length === 10) lines.push([note.date, note.title, 'notes']);
+  }
+  lines.sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0));
+  const out = new Map<string, Birthday>();
+  const asked = new Map<string, string | null>(); // a name → the person in my chats, worked out once
+  for (const [day, text, from] of lines) {
+    if (!yearly(text)) continue;
+    const { name } = yearlyText(text);
+    if (!name) continue; // a name is found only for a birthday, never for an anniversary
+    if (!asked.has(name)) asked.set(name, personNamed(life.people, name));
+    const person = asked.get(name);
+    if (person && !out.has(person)) out.set(person, { day: day.slice(5), from });
+  }
+  return out;
+}
+
+/** "Birthday: March 13, from my calendar". */
+export function birthdayLine(birthday: Birthday): string {
+  return `Birthday: ${monthDay(birthday.day)}, from my ${birthday.from}`;
 }
 
 /** The kinds of lines I wrote myself, apart from chats. */
@@ -120,6 +190,21 @@ export function lastReplies(found: Pair[], person: Pick<Person, 'name' | 'group'
 /** True when I have replies to this person in a one-to-one chat, so my twin can draft the next one. */
 export function canDraft(found: Pair[], person: Pick<Person, 'name' | 'group'>): boolean {
   return !person.group && found.some((pair) => pair.person === person.name);
+}
+
+/**
+ * True when the text is so large for the screen that a row can't hold a name beside other things: then the name gets
+ * a line of its own. `width` is the window's width in points and `fontScale` the phone's text size (1 is the usual).
+ * A phone at the usual size (390 wide) keeps rows side by side; the larger accessibility sizes, or a narrow window,
+ * stack them.
+ */
+export function stacked(width: number, fontScale: number): boolean {
+  return width / Math.max(fontScale, 0.5) < 340;
+}
+
+/** A heading as a screen reader says it, the count with its noun: "Everyone, 6 people", "Group chats, 1 group chat". */
+export function headingWords(title: string, n: number, one: string, many: string, more = ''): string {
+  return `${title}, ${count(n, one, many)}${more ? `, ${more}` : ''}`;
 }
 
 const monthIndex = (month: string) => Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1;

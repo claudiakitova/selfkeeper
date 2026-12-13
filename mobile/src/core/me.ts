@@ -136,15 +136,33 @@ export function chatName(person: Person): string {
   return person.group ? person.name.replace(/ \(group\)$/, '') : person.name;
 }
 
-/** The one soft line under a name on People: "1,240 messages · last in Aug 2025". */
-export function personRowLine(person: Pick<Person, 'messages' | 'last'>): string {
-  return `${count(person.messages, 'message')} · last in ${when(person.last.slice(0, 7))}`;
+/**
+ * The one soft line under a name on People: "Last in Aug 2025". Sorted by messages, the order already says who I wrote
+ * to most, so the count only shows when the list is A to Z: "1,240 messages · last in Aug 2025". The person's own page
+ * always has it.
+ */
+export function personRowLine(person: Pick<Person, 'messages' | 'last'>, order: Order = 'most'): string {
+  const last = when(person.last.slice(0, 7));
+  return order === 'name' ? `${count(person.messages, 'message')} · last in ${last}` : `Last in ${last}`;
 }
 
-/** True when "In touch most" shows someone else than the rows right under it would (in any order); else it only repeats them. */
-export function showInTouch(close: string[], rows: string[]): boolean {
+/**
+ * True when "In touch most" names someone else than the people I wrote to most of all (in any order); else it only
+ * repeats the first rows of Everyone. It is weighed against the most-messages order whatever order the list is in, so
+ * People keeps its shape when I sort A to Z. `people` may be in any order; group chats don't count.
+ */
+export function showInTouch(close: string[], people: Pick<Person, 'name' | 'messages' | 'group'>[]): boolean {
   if (!close.length) return false;
-  const under = new Set(rows.slice(0, close.length));
+  // the first few by messages, kept in one pass: a long life has a thousand people
+  const top: Pick<Person, 'name' | 'messages'>[] = [];
+  for (const person of people) {
+    if (person.group) continue;
+    if (top.length === close.length && person.messages <= top[top.length - 1].messages) continue;
+    const at = top.findIndex((other) => person.messages > other.messages);
+    top.splice(at === -1 ? top.length : at, 0, person);
+    if (top.length > close.length) top.pop();
+  }
+  const under = new Set(top.map((person) => person.name));
   return close.some((name) => !under.has(name));
 }
 
