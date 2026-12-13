@@ -1,7 +1,8 @@
 // People: who I talked to. First who I'm close to now and who I've drifted from (the last three months that have
 // messages, against the same months a year before), then everyone, most messages first or A to Z, with a field to
-// find someone by name, and group chats apart. A tap on someone opens a page about them. When my newest chats are
-// months old, the heading says when they are from instead of "Lately".
+// find someone by name, and group chats apart. Every row is a name and one line: how much we wrote and when last. A
+// tap on someone opens a page about them, which has the rest. When my newest chats are months old, the heading says
+// when they are from instead of "Lately", and the line under People no longer says "close to now".
 
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
@@ -9,7 +10,7 @@ import { Pressable, View } from 'react-native';
 
 import { count } from '../../../core/dates.ts';
 import type { Person } from '../../../core/life.ts';
-import { chatName, driftLine, findPeople, type Order } from '../../../core/me.ts';
+import { chatName, driftLine, findPeople, showInTouch, type Order } from '../../../core/me.ts';
 import { lately } from '../../../core/moments.ts';
 import { latelyHeading } from '../../../core/person.ts';
 import { Avatar, Button, Card, Group, Heading, IconTile, Label, Screen, Segmented, T, Title } from '../../../ui/kit';
@@ -58,43 +59,52 @@ export default function People() {
   const shown = all || searching ? found.people : found.people.slice(0, FIRST);
   const groups = all || searching ? found.groups : found.groups.slice(0, FIRST);
 
-  const most = Math.max(1, ...life.people.map((p) => p.messages));
+  // "In touch most" only when it isn't the same people as the first rows of Everyone
+  const inTouch = showInTouch(
+    close.map(([person]) => person.name),
+    shown.map((person) => person.name),
+  );
+  const nowWords = heading && !heading.old ? "Who I talked to, and who I'm close to now." : 'Who I talked to.';
 
   return (
     <Screen tab>
-      <Title title="People" sub="Who I talked to, and who I'm close to now." />
+      <Title title="People" sub={nowWords} />
 
       <FindField value={query} onChange={setQuery} placeholder="Find someone by name" />
 
-      {!searching && (close.length || newer.length || drifted.length) ? (
+      {!searching && (inTouch || newer.length || drifted.length) ? (
         <>
           <Heading title={heading?.title ?? 'Lately'} detail={heading?.detail} />
           <Card>
             {heading?.old ? (
               <T kind="tiny" soft>
-                Newer downloads of my chats bring this up to now.
+                Adding newer copies of my chats brings this up to date.
               </T>
             ) : null}
-            {close.length ? <Label>In touch most</Label> : null}
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              {close.map(([person, n]) => (
-                <Pressable
-                  key={person.name}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${chatName(person)}, ${n} messages lately`}
-                  onPress={() => open(person.name)}
-                  style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: 6, paddingVertical: 6, borderRadius: 14, backgroundColor: pressed ? c.field : 'transparent' })}
-                >
-                  <Avatar name={chatName(person)} size={52} />
-                  <T kind="small" lines={1} style={{ fontWeight: '600', textAlign: 'center' }}>
-                    {chatName(person)}
-                  </T>
-                  <T kind="tiny" soft>
-                    {count(n, 'message')}
-                  </T>
-                </Pressable>
-              ))}
-            </View>
+            {inTouch ? (
+              <>
+                <Label>In touch most</Label>
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  {close.map(([person, n]) => (
+                    <Pressable
+                      key={person.name}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${chatName(person)}, ${n} messages lately`}
+                      onPress={() => open(person.name)}
+                      style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: 6, paddingVertical: 6, borderRadius: 14, backgroundColor: pressed ? c.field : 'transparent' })}
+                    >
+                      <Avatar name={chatName(person)} size={52} />
+                      <T kind="small" lines={1} style={{ fontWeight: '600', textAlign: 'center' }}>
+                        {chatName(person)}
+                      </T>
+                      <T kind="tiny" soft>
+                        {count(n, 'message')}
+                      </T>
+                    </Pressable>
+                  ))}
+                </View>
+              </>
+            ) : null}
             {newer.length ? (
               <>
                 <Label>New in my life</Label>
@@ -144,7 +154,7 @@ export default function People() {
       {shown.length ? (
         <Group>
           {shown.map((person, i) => (
-            <PersonRow key={person.name} person={person} most={most} last={i === shown.length - 1} />
+            <PersonRow key={person.name} person={person} last={i === shown.length - 1} />
           ))}
         </Group>
       ) : (
@@ -160,7 +170,7 @@ export default function People() {
           <Heading title="Group chats" detail={`${found.groups.length}`} />
           <Group>
             {groups.map((person, i) => (
-              <PersonRow key={person.name} person={person} most={most} last={i === groups.length - 1} />
+              <PersonRow key={person.name} person={person} last={i === groups.length - 1} />
             ))}
           </Group>
         </>

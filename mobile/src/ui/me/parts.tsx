@@ -5,9 +5,8 @@ import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { count, thousands, when } from '../../core/dates.ts';
 import type { Person } from '../../core/life.ts';
-import { chatName, initials } from '../../core/me.ts';
+import { chatName, initials, personRowLine } from '../../core/me.ts';
 import { Avatar, Group, Icon, IconTile, T, type IconName } from '../kit';
 import { hue, space, type, useColors, type Hue } from '../theme';
 
@@ -45,36 +44,31 @@ export function Bar({ done, total, track }: { done: number; total: number; track
   );
 }
 
-/** Someone I wrote to: their initials, name, how much we wrote, from the first message to the last, and our busiest
- * year. A tap opens their page. */
-export function PersonRow({ person, most, last }: { person: Person; most: number; last?: boolean }) {
+/** Someone I wrote to: their initials, name, and one soft line with how much we wrote and when last. A tap opens their
+ * page, which has the rest. */
+export function PersonRow({ person, last }: { person: Person; last?: boolean }) {
   const c = useColors();
   const name = chatName(person);
+  const line = personRowLine(person);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${name}, ${count(person.messages, 'message')}${person.busiest ? `, most in ${person.busiest}` : ''}`}
+      accessibilityLabel={`${name}, ${line}`}
       accessibilityHint="Opens a page about them"
       onPress={() => router.push({ pathname: '/person/[name]', params: { name: person.name } })}
       style={({ pressed }) => [styles.person, { backgroundColor: pressed ? c.field : 'transparent' }]}
     >
       <Avatar name={name} size={40} />
       <View style={[styles.personBody, { borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line }]}>
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-          <T kind="subheading" style={{ flex: 1 }} lines={1}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <T kind="subheading" lines={1}>
             {name}
           </T>
-          <T kind="tiny" soft>
-            {thousands(person.messages)}
+          <T kind="tiny" soft lines={1}>
+            {line}
           </T>
         </View>
-        <View style={{ height: 4, borderRadius: 2, backgroundColor: c.field, overflow: 'hidden' }}>
-          <View style={{ width: `${Math.max(4, (person.messages / Math.max(1, most)) * 100)}%`, height: '100%', backgroundColor: c.accent, opacity: 0.75 }} />
-        </View>
-        <T kind="tiny" soft lines={2}>
-          {person.first === person.last ? when(person.first) : `${when(person.first)} – ${when(person.last)}`}
-          {person.busiest ? ` · most in ${person.busiest}` : ''}
-        </T>
+        <Icon name="chevron" size={14} color={c.faint} />
       </View>
     </Pressable>
   );
@@ -157,7 +151,7 @@ const styles = StyleSheet.create({
   face: { flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 4 },
   circle: { alignItems: 'center', justifyContent: 'center' },
   person: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 16 },
-  personBody: { flex: 1, gap: 4, paddingVertical: 12, paddingRight: 16 },
+  personBody: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingRight: 16 },
   fold: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 13 },
   find: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 14, borderCurve: 'continuous', paddingHorizontal: 14 },
 });

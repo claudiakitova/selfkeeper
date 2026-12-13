@@ -5,7 +5,20 @@ import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
 import { buildLife } from '../src/core/life.ts';
-import { chatName, driftLine, findPeople, initials, myName, nextWords, progressLine, sinceLine, stages, topNumbers } from '../src/core/me.ts';
+import {
+  chatName,
+  driftLine,
+  findPeople,
+  initials,
+  myName,
+  nextWords,
+  personRowLine,
+  progressLine,
+  showInTouch,
+  sinceLine,
+  stages,
+  topNumbers,
+} from '../src/core/me.ts';
 import { lifeSoFar } from '../src/core/moments.ts';
 import { Towns } from '../src/core/places.ts';
 import { building } from '../src/core/progress.ts';
@@ -76,4 +89,17 @@ test('people: found by any part of a name, group chats apart, most messages firs
   assert.deepEqual(findPeople(life.people, '', 'name').people.map((p) => p.name).slice(0, 3), ['Anna Berg', 'Daniel Ross', 'Grandpa']);
   assert.equal(driftLine(64, 3), '64 messages these months a year ago, 3 now');
   assert.equal(driftLine(1, 0), '1 message these months a year ago, none now');
+});
+
+test("a person's row on People has one line: how many messages and the last month", () => {
+  const anna = life.people.find((p) => p.name === 'Anna Berg')!;
+  assert.equal(personRowLine(anna), '1,240 messages · last in Aug 2025');
+  assert.equal(personRowLine({ messages: 1, last: '2021-03-14' }), '1 message · last in Mar 2021');
+});
+
+test('"In touch most" shows only when it names someone the first rows under it do not', () => {
+  assert.equal(showInTouch(['Leo', 'Anna', 'Mom'], ['Anna', 'Leo', 'Mom', 'Sofia']), false); // the same three, in another order
+  assert.equal(showInTouch(['Leo', 'Sofia', 'Mom'], ['Anna', 'Leo', 'Mom', 'Sofia']), true);
+  assert.equal(showInTouch(['Leo'], ['Leo', 'Anna']), false);
+  assert.equal(showInTouch([], ['Leo']), false);
 });

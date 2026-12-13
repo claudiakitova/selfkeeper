@@ -1,8 +1,8 @@
 // Me, People and "Add to my digital self" in words: the name and three numbers on Me, the parts of my
 // digital self sorted by where they stand, the next step in plain words, and the people I wrote to in an order I can
-// search.
+// search, each with one line.
 
-import { count, thousands } from './dates.ts';
+import { count, thousands, when } from './dates.ts';
 import type { Life, Person } from './life.ts';
 import type { Building, Next, Part } from './progress.ts';
 import { SOURCES, type Source } from './sources.ts';
@@ -132,6 +132,18 @@ export function findPeople(people: Person[], query = '', order: Order = 'most'):
 /** "Leo (group)" → "Leo": the readers mark a group chat in its name; the list shows it under Group chats instead. */
 export function chatName(person: Person): string {
   return person.group ? person.name.replace(/ \(group\)$/, '') : person.name;
+}
+
+/** The one soft line under a name on People: "1,240 messages · last in Aug 2025". */
+export function personRowLine(person: Pick<Person, 'messages' | 'last'>): string {
+  return `${count(person.messages, 'message')} · last in ${when(person.last.slice(0, 7))}`;
+}
+
+/** True when "In touch most" shows someone else than the rows right under it would (in any order); else it only repeats them. */
+export function showInTouch(close: string[], rows: string[]): boolean {
+  if (!close.length) return false;
+  const under = new Set(rows.slice(0, close.length));
+  return close.some((name) => !under.has(name));
 }
 
 /** "64 messages these months a year ago, 3 now": both ways, as the months count them. */
