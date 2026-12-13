@@ -48,14 +48,31 @@ SYSTEM = (
 )
 
 # The person's own account comes first when records are otherwise equal.
-KINDS = ["my note", "diary", "Facebook post", "Instagram post", "X post", "Instagram story", "comment", "trip", "calendar", "LinkedIn", "book read", "Keep note", "AI chat",
-         "chat", "person", "messages", "photos", "location history", "period", "mood", "time", "searches", "music", "watched", "sleep", "steps"]
+KINDS = ["my note", "diary", "Facebook post", "Instagram post", "X post", "Instagram story", "comment", "trip", "home", "calendar", "LinkedIn", "book read",
+         "Keep note", "AI chat", "chat", "person", "messages", "photos", "location history", "period", "mood", "time", "searches", "music", "watched",
+         "sleep", "steps"]
 
 
 # ---------- records ----------
 
 def top(counter, limit, unit=""):
     return ", ".join(f"{name} ({count:,}{unit})" for name, count in counter.most_common(limit))
+
+
+def listened(minutes):
+    """Time spent listening, as a monthly music line says it: "40 min", or "12 h" from an hour on."""
+    return f"{minutes:,.0f} min" if minutes < 60 else f"{minutes / 60:,.0f} h"
+
+
+def home_runs(by_month):
+    """Where home was, as runs of months: [("Berlin", "2019-01", "2025-08")]."""
+    runs = []
+    for month in sorted(by_month):
+        if runs and runs[-1][0] == by_month[month]:
+            runs[-1][2] = month
+        else:
+            runs.append([by_month[month], month, month])
+    return [tuple(run) for run in runs]
 
 
 def records(life, chats=True):
@@ -122,6 +139,9 @@ def records(life, chats=True):
                                      f"{lifekeeper.when(card['last'])}, {card['messages']:,} messages")
     for month, people in life.talk.items():
         add(month, "messages", "Messages with " + top(people, 6))
+    if life.located:
+        for place, start, end in home_runs(lifekeeper.places.homes(life.located, life.told_homes)):
+            add(start, "home", f"Home in {place}, {lifekeeper.when(start)} to {lifekeeper.when(end)}")
     for trip in life.trips:
         add(trip["start"], "trip", f"Trip to {', '.join(trip['places'][:6])}"
             + (f" ({', '.join(trip['countries'][:3])})" if trip["countries"] else "")
@@ -137,7 +157,7 @@ def records(life, chats=True):
     for month, places in life.visits.items():
         add(month, "location history", "Visited " + top(places, 8))
     for month, artists in life.music.items():
-        add(month, "music", "Listened most to " + ", ".join(name for name, _ in artists.most_common(4)))
+        add(month, "music", "Listened most to " + ", ".join(f"{name} ({listened(minutes)})" for name, minutes in artists.most_common(4)))
     for month, shows in life.watched.items():
         add(month, "watched", "Watched " + ", ".join(name for name, _ in shows.most_common(5)))
     out.sort(key=lambda record: (record["day"], KINDS.index(record["kind"]) if record["kind"] in KINDS else len(KINDS)))
@@ -153,10 +173,11 @@ def line(record):
 WORD = re.compile(r"[^\W_]+")
 STOP = set("""a an the and or but of in on at to for with by from as is are was were be been am do did does have has had i me my
 mine you your we our us it its this that these those what when where who whom whose which how why about any ever there then than
-so not no yes if into over out up down all some more most much many can could would should will shall
+so not no yes if into over out up down all some more most much many can could would should will shall doing now currently
+nowadays
 я мне меня мой моя моё мои ты вы он она оно мы они что когда где кто как почему зачем и или но в во на с со по о об к ко у за из
 от до для это этот эта эти был была было были ли же не да бы то куда себя какой какая какое какие каком какую каких какого
-год году года годы годах годом лет делала делал делали делать делаю сделала сделал""".split())
+сейчас теперь год году года годы годах годом лет делала делал делали делать делаю сделала сделал""".split())
 SAME = {"met": "meet", "went": "go", "gone": "go", "bought": "buy", "began": "begin", "got": "get", "left": "leave", "saw": "see",
         "seen": "see", "took": "take", "wrote": "write", "read": "read", "ate": "eat", "ran": "run", "flew": "fly", "made": "make"}
 MONTHS = {name: number for number, names in enumerate(
@@ -181,6 +202,7 @@ SHORT_FORMS = {
     "bf": "boyfriend", "gf": "girlfriend",
     "xmas": "christmas",
     "nye": "new year's eve",
+    "ppl": "people", "wat": "what", "rn": "now", "wheres": "where is", "whats": "what is", "lol": "",
 }
 SHORT_FORM = re.compile(r"(?<!\w)(" + "|".join(sorted(map(re.escape, SHORT_FORMS), key=len, reverse=True)) + r")(?!\w)")
 ONE_WORD = {short: long for short, long in SHORT_FORMS.items() if " " not in long and "-" not in short}
@@ -254,13 +276,17 @@ HINT_PHRASES = [(re.compile(pattern), kinds) for pattern, kinds in (
     (r"(?<!\w)где\s+(?:же\s+)?(?:я\s+)?был[аи]?(?:\s+я)?(?!\w)|(?<!\w)был[аи]?\s+(?:ли\s+)?(?:я\s+)?в(?!\w)", ("trip",)),
     (r"(?<!\w)что\s+(?:случилось|произошло)(?!\w)|(?<!\w)чем\s+я\s+занимал(?:ась|ся)(?!\w)", ()),
 )]
+# "How many times" and "how often" count: the word "times" isn't searched (it would find the time tracker's months).
+HOW_MANY_TIMES = re.compile(r"\bhow\s+(?:many\s+times|often)\b")
+HOW_MANY_TIMES_RU = re.compile(r"(?<!\w)(?:сколько\s+раз|как\s+часто)(?!\w)")
+RIGHT_NOW = re.compile(r"\bright\s+now\b")
 HINT_ALONE = 1.0  # a record of a hinted kind with none of the question's words: as much as a record that only has its date
 HINT_LIFT = 2.0   # a record of a hinted kind that has the question's words counts twice
 ECHO = 0.5        # a record whose whole text is one of the question's words counts half
 
 # Words that choose or count among the records ("my last trip", "who did I text the most") rather than say what to look
 # for: searched, "last" would find every "last message". Only inside quotation marks are they searched as words.
-SELECTORS = {stem(word) for word in "last latest first most least longest shortest many much total average top best worst "
+SELECTORS = {stem(word) for word in "last latest newest first most least longest shortest many much total average top best worst "
                                     "compare compared comparison сколько больше меньше всего чаще реже первый первая первое "
                                     "первую впервые последний последняя последнее последнюю самый самая самое самую самые "
                                     "длинная долгая короткая лучший худший сравни сравнить сравнение".split()}
@@ -303,6 +329,7 @@ def hints(text):
     """The kinds of record a question's everyday words point to, and the question without the phrases that said so.
     "Where did I go on vacation" points to trips, "who did I talk to" to people and messages (HINTS, HINT_PHRASES)."""
     kinds = set()
+    text = RIGHT_NOW.sub(" now ", HOW_MANY_TIMES_RU.sub(" сколько ", HOW_MANY_TIMES.sub(" how many ", text)))
     for pattern, said in HINT_PHRASES:
         if pattern.search(text):
             kinds.update(said)
@@ -323,22 +350,32 @@ def month_number(day):
     return int(day[:4]) * 12 + int(day[5:7]) - 1
 
 
-def around(found, scored, anchors=1, each=8):
+EVENTS = MINE + ("trip", "home", "calendar", "LinkedIn")  # kinds that tell of a step in a life, not a month's digest
+
+
+def around(found, scored, anchors=1, each=8, events=()):
     """For a "why" question: what the person wrote from the month before to the month after the best match (notes,
     diary, posts, searches, moods), even with none of the question's words. Each ranks under the match it's around, the
-    nearest month first. `scored` items are (-score, kind, day, n, record), best first."""
+    nearest month first. `scored` items are (-score, kind, day, n, record), best first. When the question points to a
+    kind of step in a life (`events`: "why did I change jobs" points to LinkedIn), the best match of that kind is what
+    the reasons are around: the new job, not a post with the word "change"."""
     best = {id(item[4]): item for item in scored}
     count = len(scored)
-    for anchor in [item for item in scored if len(item[4]["day"]) >= 7][:anchors]:
+    dated = [item for item in scored if len(item[4]["day"]) >= 7]
+    pointed = [item for item in dated if item[4]["kind"] in events and item[4]["kind"] in EVENTS]
+    for anchor in (pointed or dated)[:anchors]:
         month = month_number(anchor[4]["day"])
         near = [record for record in found
                 if record["kind"] in OWN and len(record["day"]) >= 7 and abs(month_number(record["day"]) - month) <= 1]
-        near.sort(key=lambda record: (abs(month_number(record["day"]) - month), OWN.index(record["kind"]), record["day"]))
-        for record in near[:each]:
-            score = anchor[0] * 0.5 / (1 + abs(month_number(record["day"]) - month))
+        if pointed:  # my own words first, the nearest first, right under the step they explain
+            near.sort(key=lambda record: (record["kind"] not in MINE, OWN.index(record["kind"]), abs(month_number(record["day"]) - month), record["day"]))
+        else:
+            near.sort(key=lambda record: (abs(month_number(record["day"]) - month), OWN.index(record["kind"]), record["day"]))
+        for k, record in enumerate(near[:each]):
+            score = anchor[0] if pointed else anchor[0] * 0.5 / (1 + abs(month_number(record["day"]) - month))
             old = best.get(id(record))
-            if old is None or score < old[0]:
-                kind = KINDS.index(record["kind"]) if record["kind"] in KINDS else len(KINDS)
+            if old is None or score < old[0] or pointed and score == old[0] and anchor[1] < old[1]:
+                kind = anchor[1] + 1e-3 * (k + 1) if pointed else KINDS.index(record["kind"]) if record["kind"] in KINDS else len(KINDS)
                 best[id(record)] = (score, kind, record["day"], old[3] if old else count, record)
                 count += 0 if old else 1
     return sorted(best.values(), key=lambda item: item[:4])
@@ -374,6 +411,7 @@ EVERYDAY_DATES = [(kind, re.compile(pattern)) for kind, pattern in (
     ("week", r"\b(last|this)\s+week\b"),                                                       # last week, this week
     ("day", r"\b(yesterday|today)\b"),
     ("season year", r"\b(?:in\s+)?(?:the\s+)?" + SEASON + r"\s+(?:of\s+)?((?:19|20)[0-9]{2})\b"),  # in the summer of 2023
+    ("season year", r"\b(?:in\s+)?(?:the\s+)?" + SEASON + r"\s+(?:of\s+)?['’]?([0-9]{2})\b"),    # summer 22, summer '22
     ("last season", r"\b(?:in\s+)?(last|this)\s+" + SEASON + r"\b"),                          # last summer, this winter
     ("last year", r"\b(?:in\s+)?(last|this)\s+(year|month)\b"),                                # last year, this month
     ("ago", r"\b" + COUNT + r"\s+(years?|months?)\s+ago\b"),                                   # 3 years ago, a couple of years ago
@@ -385,8 +423,8 @@ EVERYDAY_DATES = [(kind, re.compile(pattern)) for kind, pattern in (
     ("day", r"(?<!\w)(вчера|сегодня)(?!\w)"),
     ("last season", r"(?<!\w)(прошл\w*|эт\w*)\s+(зим|весн|лет|осен)\w*"),                      # прошлым летом, этой зимой
     ("last year", r"(?<!\w)(?:в\s+)?(прошл\w*|эт\w*)\s+(год|месяц)\w*"),                       # в прошлом году, в этом месяце
-    ("ago", r"(?<!\w)" + COUNT_RU + r"\s+(год|года|лет|месяц|месяца|месяцев)\s+назад(?!\w)"),  # 3 года назад, два года назад
-    ("season year", r"(?<!\w)(зим|весн|лет|осен)\w*\s+((?:19|20)[0-9]{2})(?:\s+(?:года|г\.?))?(?!\w)"),  # весной 2024
+    ("ago", r"(?<!\w)(?:" + COUNT_RU + r"\s+)?(год|года|лет|месяц|месяца|месяцев)\s+назад(?!\w)"),  # 3 года назад, год назад
+    ("season year", r"(?<!\w)(зим|весн|лет|осен)\w*\s+((?:19|20)?[0-9]{2})(?:\s+(?:года|г\.?))?(?!\w)"),  # весной 2024, летом 22
     ("any year", r"\b(?:in\s+(?:the\s+)?)" + SEASON + r"\b|(?<!\w)(летом|зимой|весной|осенью)(?!\w)"),  # in summer, летом
 )]
 
@@ -475,7 +513,10 @@ def everyday_dates(lowered, today=None):
             months.add(holiday(groups[0], 2001).month)
         elif kind == "season year":
             start = SEASONS.get(groups[0]) or SEASONS_RU[groups[0]]
-            first = int(groups[1]) * 12 + start - 1 - (12 if start == 12 else 0)  # the winter of 2023 is Dec 2022 to Feb 2023
+            year = int(groups[1]) if len(groups[1]) == 4 else 2000 + int(groups[1])
+            if year > now // 12:
+                year -= 100  # summer 99 is 1999
+            first = year * 12 + start - 1 - (12 if start == 12 else 0)  # the winter of 2023 is Dec 2022 to Feb 2023
             spans.append((first, first + 2))
         elif kind == "last season":
             spans.append(season(SEASONS.get(groups[1]) or SEASONS_RU[groups[1]], last))
@@ -492,8 +533,10 @@ def everyday_dates(lowered, today=None):
             else:
                 spans.append((now - back, now - back))
         elif kind == "ago":
-            count = how_many(groups[0])
-            if groups[1].startswith(("year", "год", "лет")):
+            count = how_many(groups[0] or "")
+            if count == 1 and groups[1].startswith(("year", "год")):
+                spans.append((now - 12, now - 12))  # "a year ago" is this month a year ago
+            elif groups[1].startswith(("year", "год", "лет")):
                 year = now // 12 - count
                 spans.append((year * 12, year * 12 + 11))
             else:
@@ -520,6 +563,41 @@ def everyday_dates(lowered, today=None):
         lowered = pattern.sub(lambda match: found(match, kind), lowered)
     as_text = lambda number: f"{number // 12:04d}-{number % 12 + 1:02d}"  # noqa: E731
     return [(as_text(first), as_text(last)) for first, last in spans], months, lowered
+
+
+# The kinds of everyday time that name a season or a holiday as of today: when nothing is from then, the same season or
+# holiday a year or more earlier can be shown instead (instead).
+CYCLIC = ("last season", "seasons ago", "season before last", "last holiday")
+
+
+def cyclic(question):
+    """The season or holiday a question names as of today ("last summer", "two winters ago", "last Christmas",
+    "прошлым летом"), as ("season", the month it starts in) or ("holiday", its name as the question says it); None when
+    it names none."""
+    lowered = in_full(question.casefold())
+    for kind, pattern in EVERYDAY_DATES:
+        match = pattern.search(lowered)
+        if match is None:
+            continue
+        if kind in CYCLIC:
+            groups = match.groups()
+            if kind == "last holiday":
+                return "holiday", " ".join(groups[1].split())
+            return "season", SEASONS.get(groups[-1]) or SEASONS_RU[groups[-1]]
+        lowered = pattern.sub(" ", lowered)
+    return None
+
+
+NAMED_DAY = re.compile(r"\b(yesterday|today)\b|(?<!\w)(вчера|сегодня)(?!\w)")
+
+
+def named_day(question, today=None):
+    """The day a question names as "yesterday" or "today" ("вчера", "сегодня"), as "YYYY-MM-DD"; None otherwise."""
+    match = NAMED_DAY.search(question.casefold())
+    if not match:
+        return None
+    day = date.fromisoformat(str(today or date.today())[:10])
+    return str(day - timedelta(days=1 if (match.group(1) or match.group(2)) in ("yesterday", "вчера") else 0))
 
 
 def dates_in(question, today=None):
@@ -629,12 +707,22 @@ def asked_time(question, today=None):
     "июнь–август 2026", "2025 год", "декабрь 2025"."""
     times, vague = times_in(question, today)
     russian = in_russian(question)
+    day = named_day(question, today) if len(times) == 1 else None
+    if day:  # "yesterday" is a day, not its month
+        return f"{int(day[8:10])} {ru.OF_MONTHS[int(day[5:7]) - 1]} {day[:4]}" if russian else \
+            f"{MONTH_NAMES[int(day[5:7]) - 1]} {int(day[8:10])}, {day[:4]}"
     said = [ru.time_label(first, last) if russian else label for label, first, last in times]
     if vague:
         months_ = sorted(dates_in(question, today)[1])
         said.append(ru.in_words([ru.MONTHS[number - 1] for number in months_]) if russian
                     else in_words([MONTH_NAMES[number - 1] for number in months_]))
     return (ru.in_words(said) if russian else in_words(said)) if said else None
+
+
+def data_end(found):
+    """The last month any record covers, chat lines aside, as a month number; None with no records."""
+    dated = [record["day"] for record in found if record["kind"] != "chat"]
+    return max(months_of(day)[1] for day in dated) if dated else None
 
 
 def data_ends(found, question, today=None):
@@ -659,6 +747,90 @@ def outside(chosen, question, today=None):
     years, months, spans = dates_in(question, today)
     spans = [(month_number(first), month_number(last)) for first, last in spans]
     return None if any(on_time(record["day"], years, months, spans) for record in chosen) else label
+
+
+_COVERED = {}
+
+
+def covered(found):
+    """The months some record covers, chat lines aside, kept for a list of records."""
+    def make(found):
+        out = set()
+        for record in found:
+            if record["kind"] != "chat":
+                first, last = months_of(record["day"])
+                out.update(range(first, last + 1))
+        return out
+    return kept(_COVERED, found, make)
+
+
+def instead(found, question, today=None):
+    """For a question about a season or a holiday as of today ("what did I do last summer", "where was I last
+    Christmas") when no record is from then: the same season or holiday a year or more earlier that has records, as
+    (the day to read the question as of, the times it names then). None otherwise."""
+    if not cyclic(question):
+        return None
+    times, vague = times_in(question, today)
+    have = covered(found)
+    if not times or vague or not have or any(month in have for _, first, last in times for month in range(first, last + 1)):
+        return None
+    day = str(today or date.today())[:10]
+    for back in range(1, int(day[:4]) - min(have) // 12 + 1):
+        then = f"{int(day[:4]) - back:04d}{day[4:]}".replace("-02-29", "-02-28")
+        shifted, _ = times_in(question, then)
+        if any(month in have for _, first, last in shifted for month in range(first, last + 1)):
+            return then, shifted
+    return None
+
+
+SEASON_NAMES = {12: "winter", 3: "spring", 6: "summer", 9: "fall"}
+SEASON_NAMES_RU = {12: "последняя зима, которая", 3: "последняя весна, которая", 6: "последнее лето, которое", 9: "последняя осень, которая"}
+HOLIDAY_NAMES = (("christmas eve", "Christmas Eve"), ("christmas", "Christmas"), ("new year's eve", "New Year's Eve"),
+                 ("new years eve", "New Year's Eve"), ("new year", "New Year"), ("easter", "Easter"), ("halloween", "Halloween"),
+                 ("thanksgiving", "Thanksgiving"), ("рождеств", "последнее Рождество, которое"), ("нов", "последний Новый год, который"))
+
+# What Ask says above the records when nothing is from the time asked, in English and in Russian.
+NOTICE = {
+    "en": {"title": "Nothing from {time}", "ends": "My data ends in {month}.", "latest": "These are the latest.",
+           "instead": "These are from the latest {what} I have, {time}.", "closest": "My life has nothing dated then. These are the closest in time."},
+    "ru": {"title": "Ничего нет {time}", "ends": "Мои данные заканчиваются {month}.", "latest": "Вот самые последние записи.",
+           "instead": "Вот {what} у меня есть: {time}.", "closest": "В это время у меня ничего не записано. Вот самое близкое по времени."},
+}
+
+
+def notice(found, question, today=None, shifted=None):
+    """What to say above the records when nothing is from the time a question names: a title ("Nothing from June to
+    August 2026") and a line: where my data ends, when that time comes after it, and what the records below are: the
+    latest, the same season or holiday earlier (`shifted`, from instead), or the closest in time. In Russian for a
+    question in Russian: «Ничего нет за июнь–август 2026 года», «Мои данные заканчиваются в августе 2025 года.»"""
+    russian = in_russian(question)
+    say = NOTICE["ru" if russian else "en"]
+    times, _ = times_in(question, today)
+    day = named_day(question, today) if len(times) == 1 else None
+    if russian and times:
+        time = "за " + ru.day_label(day) if day else ru.in_words([ru.for_time(first, last) for _, first, last in times])
+    else:
+        time = asked_time(question, today)
+    end = data_end(found)
+    ends = end is not None and times and all(first > end for _, first, _ in times)
+    line = []
+    if ends:
+        line.append(say["ends"].format(month=ru.in_month(end) if russian else f"{MONTH_NAMES[end % 12]} {end // 12}"))
+    if shifted:
+        kind, which = cyclic(question)
+        if kind == "season":
+            what = (SEASON_NAMES_RU if russian else SEASON_NAMES)[which]
+        else:
+            what = next((said for start, said in HOLIDAY_NAMES if which.startswith(start) and ru.is_cyrillic(start) == russian),
+                        "последний такой праздник, который" if russian else which)
+        label = ru.in_words([ru.span_label(first, last) for _, first, last in shifted[1]]) if russian else \
+            in_words([label for label, _, _ in shifted[1]])
+        line.append(say["instead"].format(what=what, time=label))
+    elif ends:
+        line.append(say["latest"])
+    else:
+        line.append(say["closest"])
+    return say["title"].format(time=time), " ".join(line)
 
 
 CALENDAR = set(MONTHS) | set("""monday tuesday wednesday thursday friday saturday sunday понедельник вторник среда среду
@@ -971,27 +1143,54 @@ def spelled(typed, target):
     return next((edit for edit in edits if stem(ONE_WORD.get(edit, edit)) == target), target)
 
 
+def _typo_targets():
+    """What a typo may be read as besides the words of the records, by length: every form of every name in the place
+    table, with the place it names ("лиссабон" for "лисабоне", "japan" for "japn"), and the longer stop words, which the
+    search then leaves out ("кагда" is "когда")."""
+    out = {}
+    for ways in PLACE_START.values():
+        for _, _, place in ways:
+            for word in place["stems"]:
+                if len(word) >= 4:  # "jan" of "Jan Mayen" is no place of its own
+                    out.setdefault(len(word), {})[word] = place["english"]
+    for word in STOP:
+        if len(word) >= 4:
+            out.setdefault(len(stem(word)), {}).setdefault(stem(word), "")
+    return out
+
+
+TYPO_TARGETS = _typo_targets()
+
+
 def corrected(found, question, today=None):
-    """The question with its typos corrected, and what was corrected, as [(typed, used)]. A word of five letters or more
-    (in its base form) that is in no record is read as the one word of the records one letter away from it, when there
-    is exactly one; a word of four letters only as two swapped letters ("mvoe"). A word that is in some record, or one a
-    question uses for what it asks (NEVER_CORRECTED), is never changed."""
+    """The question with its typos corrected, and what was corrected, as [(typed, used)]. A word that is no word (in
+    no record, not one of the common words of everyday questions, words.COMMON) is read as the one word one letter away
+    from it, among the words of the records, the place table's names and the longer stop words: a word of five letters
+    or more (in its base form) by any one change, a word of four only by two swapped letters ("mvoe"), or by any one
+    change into a place ("japn"). Several forms of one place are one word. A word that is in some record, a common
+    word ("doing" is never "going"), or one a question uses for what it asks (NEVER_CORRECTED), is never changed."""
     known = [prepared(part) for part in parts(found)]
     meant = []
     reading = read(question, today)
     alts = people_in(reading, known[0])[1]
     for word, typed, look in zip(reading["own"], reading["typed"], alts):
-        if word in NEVER_CORRECTED or any(alt in ready["in_how_many"] for ready in known for alt in look) or any(seen == typed for seen, _ in meant):
+        if word in NEVER_CORRECTED or typed in ru.COMMON or ru.looks_like_past(typed) or any(alt in ready["in_how_many"] for ready in known for alt in look) \
+                or any(seen == typed for seen, _ in meant):
             continue
-        if len(word) >= 5:
-            near = {other for ready in known for size in (len(word) - 1, len(word), len(word) + 1)
-                    for other in by_length(ready).get(size, ()) if one_edit(word, other)}
+        sizes = (len(word) - 1, len(word), len(word) + 1)
+        if len(word) >= 5 or len(typed) >= 5 and ru.is_cyrillic(typed):  # a Russian stem is shorter than the word
+            near = {other for ready in known for size in sizes for other in by_length(ready).get(size, ()) if one_edit(word, other)}
+            extra = {other for size in sizes for other in TYPO_TARGETS.get(size, ()) if one_edit(word, other)}
         elif len(typed) >= 4:
             near = {other for ready in known for other in by_length(ready).get(len(word), ()) if swapped(word, other)}
+            extra = {other for size in sizes for other, place in TYPO_TARGETS.get(size, {}).items() if place and one_edit(word, other)}
         else:
             continue
-        if len(near) == 1:
-            meant.append((typed, spelled(typed, near.pop())))
+        found_ = near | extra
+        meaning = {TYPO_TARGETS.get(len(other), {}).get(other) or other for other in found_}  # the forms of a place are one
+        if len(meaning) == 1:
+            target = min(found_, key=lambda other: (other not in near, len(other), other))
+            meant.append((typed, spelled(typed, target)))
     for typed, used in meant:
         question = re.sub(r"(?<!\w)" + re.escape(typed) + r"(?!\w)", used, question, flags=re.IGNORECASE)
     return question, meant
@@ -1068,6 +1267,7 @@ def ranked(found, question, chat=False, today=None, matched=None):
     their_names = {name for n in named for name in names_of[n]}
     name_words = {n for n in range(len(own)) if names_of[n] & their_names}
     after_messages = KINDS.index("messages") + 0.5  # where a person's record goes in a question with a time
+    short = bool(months) or bool(spans) and all(last - first < 11 for first, last in spans)  # a season or a month, not a year
     scored, alone = [], []
     for record, text, counts in zip(found, texts, all_counts):
         score = 0.0
@@ -1104,8 +1304,8 @@ def ranked(found, question, chat=False, today=None, matched=None):
                 far = 0.2 / (1 + gap / 12)
         if score > 0:  # the question's words come first; a matching date lifts them, a wrong date sinks them
             score = score * (1.0 if not dated or on_date else far) + (5.0 if on_date else 0.0)
-        elif on_date:  # only the date matches: these fill the rest, the person's own notes first
-            score = 1.0
+        elif on_date:  # only the date matches: these fill the rest, in a season or a month a trip first (it says most of what I did), then my own notes
+            score = 1.5 if short and record["kind"] == "trip" else 1.0
         if score > 0:
             kind = KINDS.index(record["kind"]) if record["kind"] in KINDS else len(KINDS)
             if dated and record["kind"] == "person":
@@ -1152,8 +1352,8 @@ EVER = re.compile(r"\b(?:did|have|has|was|were)\s+i\s+ever\b|\bhave\s+i\s+(?:eve
 def latest(found, question, limit=30, today=None):
     """For a question that asks for nothing in particular ("what happened?", "what have I been up to recently?", "what
     did I do last Christmas?" when nothing is from then): the records nearest the time it names, or the latest when it
-    names none, from the year nearest that time. The person's own words come first (MINE), then the rest, the nearest
-    first, and the newest of those first. Chat lines are other people's words and aren't shown."""
+    names none, from the year nearest that time: the nearest first, the newest of those first, and in each month the
+    person's own words (MINE) first. Chat lines are other people's words and aren't shown."""
     found = [record for record in found if record["kind"] != "chat"]
     if not found:
         return []
@@ -1167,10 +1367,23 @@ def latest(found, question, limit=30, today=None):
         first, last = months_of(record["day"])
         gaps.append(min(max(0, start - last, first - end) for start, end in near_to))
     nearest = min(gaps)
-    chosen = [(record["kind"] not in MINE, gap, -months_of(record["day"])[1], KINDS.index(record["kind"]) if record["kind"] in KINDS else len(KINDS),
+    chosen = [(gap, -months_of(record["day"])[1], record["kind"] not in MINE, KINDS.index(record["kind"]) if record["kind"] in KINDS else len(KINDS),
                n, record) for n, (record, gap) in enumerate(zip(found, gaps)) if gap <= nearest + 11]
     chosen.sort(key=lambda item: item[:5])
     return [item[-1] for item in chosen[:limit]]
+
+
+# A question for the newest records ("what is the latest thing you know about me", "what's the newest"): it is answered
+# with the latest records, when it asks for nothing more particular than a thing, something I know or what happened.
+NEWEST = re.compile(r"\b(?:latest|newest|most\s+recent)\b|(?<!\w)(?:последн\w*|нове\w*|самое\s+новое)(?!\w)")
+VAGUE = {stem(word) for word in """thing things stuff know knew record records data entry entries happen happened about news
+вещь знаешь знаете знаю знает обо мне запись записи данные новост""".split()}
+
+
+def newest(question, reading):
+    """Whether a question only asks for the newest records (NEWEST)."""
+    return bool(NEWEST.search(question.casefold())) and not reading["kinds"] and not reading["years"] and not reading["months"] \
+        and not reading["spans"] and all(word in VAGUE for word in reading["own"])
 
 
 def best(found, question, limit=30, today=None):
@@ -1185,9 +1398,11 @@ def best(found, question, limit=30, today=None):
     if EVER.search(question) and any(not any(word in prepared(part)["in_how_many"] for part in (rest, chats) for word in look)
                                      for look in matched[1]):
         return []
+    if newest(question, reading):
+        return latest(rest, question, limit, today)
     main = ranked(rest, question, today=today, matched=matched)
     if WHY.search(question):  # "why" is answered by what the person wrote around the time it happened
-        main = around(rest, main)
+        main = around(rest, main, events=reading["kinds"])
     side, seen = [], set()
     no_one = ([set() for _ in matched[0]], matched[1])  # chat lines count the same words, but name no one
     for item in ranked(chats, question, chat=True, today=today, matched=no_one) if chats else []:
@@ -1235,7 +1450,29 @@ def summary(found, question, today=None):
         "vague": vague, "people": sorted({name for found_ in names for name in found_}),
         "named": sorted({ru.fold(typed) for typed, found_ in zip(reading["typed"], names) if found_}),
         "russian": russian, "gender": gender(question) if russian else None,
-        "today": int(day[:4]) * 12 + int(day[5:7]) - 1})
+        "today": int(day[:4]) * 12 + int(day[5:7]) - 1, "day": day, "newest": newest(question, reading),
+        "anchor": anchor(rest, question, reading)})
+
+
+def anchor(found, question, reading):
+    """For a question about how I felt around something ("was I happy at my first design job?"): the record that tells
+    of that thing, a note, post, trip, job or calendar line, with the most of the question's words (its feeling words
+    aside), my own words first among equals. None when the question names a time or nothing else."""
+    if "mood" not in reading["kinds"] or not reading["kinds"] <= {"mood", "diary", "LinkedIn", "time", "trip", "my note", "Keep note"} \
+            or reading["years"] or reading["months"] \
+            or reading["spans"] or not reading["own"]:
+        return None
+    asked = {word for word in words(question) if HINTS.get(word) not in (("mood", "diary"),) and word not in SAD and word not in HAPPY}
+    if not asked:
+        return None
+    ready = prepared(found)
+    best_, most = None, 0
+    for record, counts in zip(found, ready["counts"]):
+        if record["kind"] in EVENTS:
+            hits = sum(1 for word in asked if counts[word])
+            if hits > most or hits == most and best_ is not None and KINDS.index(record["kind"]) < KINDS.index(best_["kind"]):
+                best_, most = record, hits
+    return best_
 
 
 # ---------- models ----------
@@ -1346,44 +1583,56 @@ def checked(answer, chosen):
 SAY = {
     "en": {"read": 'Read "{typed}" as "{used}".\n', "numbers": "From your numbers (no AI was used): {text}\n\n",
            "none": "Nothing in your records matches that question.", "match": "Records that match (no AI was used):",
-           "ends": "Nothing from {away}. Your records end in {ends}. The latest (no AI was used):",
-           "closest": "Nothing from {away}. The closest in time (no AI was used):", "near": "Nothing from {away}. The closest in time:",
-           "unsure": "Your records don't say. The closest ones:", "away": "Nothing from {away}. ",
+           "shown": "(no AI was used)", "unsure": "Your records don't say. The closest ones:",
            "unchecked": "The model's answer couldn't be checked against your records, so it isn't shown. The records that match:",
            "sources": "From your records:"},
     "ru": {"read": "Читаю «{typed}» как «{used}».\n", "numbers": "По моим числам (без ИИ): {text}\n\n",
            "none": "В записях нет ничего по этому вопросу.", "match": "Подходящие записи (без ИИ):",
-           "ends": "За {away} ничего нет. Записи заканчиваются: {ends}. Последние (без ИИ):",
-           "closest": "За {away} ничего нет. Ближайшие по времени (без ИИ):", "near": "За {away} ничего нет. Ближайшие по времени:",
-           "unsure": "В записях об этом не сказано. Ближайшие:", "away": "За {away} ничего нет. ",
+           "shown": "(без ИИ)", "unsure": "В записях об этом не сказано. Ближайшие:",
            "unchecked": "Ответ модели не удалось сверить с записями, поэтому он не показан. Подходящие записи:",
            "sources": "Из записей:"},
 }
 
 
+def related(found, question, said, records, today=None):
+    """Under a sentence from my numbers, only what belongs with it: records of the kinds the sentence rests on, and
+    records with the question's own words. "How many times did I go to Lisbon" shows trips and lines about Lisbon,
+    not months of the time tracker."""
+    if not said or not said["records"]:
+        return records
+    kinds = {record["kind"] for record in said["records"]}
+    question, _ = corrected(found, question, today)
+    stems = {word for look in people_in(read(question, today), prepared(parts(found)[0]))[1] for word in look}
+    return [record for record in records if record["kind"] in kinds or stems & set(words(record["text"]))]
+
+
 def answer(found, question, write=None, limit=30, note=None, today=None):
     """The answer as text. `write(system, prompt)` is the model; without one, the matching records are shown as they are.
     When the records' own numbers answer the question (summary), that sentence comes first, with the records behind it
-    first in the list, and a model is given it as a fact it must not contradict. A corrected typo is said before all.
-    When the question names a time and nothing shown is from then, a line says so: "Nothing from June to August 2026.
-    The closest in time:", and when the records end before that time, where they end. A question in Russian is answered
-    in Russian (SAY)."""
+    first in the list and only records that belong with it after them (related), and a model is given it as a fact it
+    must not contradict. A sentence that says my records don't know stands alone. A corrected typo is said before all.
+    When the question names a time and nothing shown is from then, a line says so (notice): "Nothing from June to August
+    2026. My data ends in August 2025.", and for a season or holiday the same one earlier is shown instead (instead). A
+    question in Russian is answered in Russian (SAY, NOTICE)."""
     say = SAY["ru" if in_russian(question) else "en"]
     said = summary(found, question, today)
     head = "".join(say["read"].format(typed=typed, used=used) for typed, used in corrected(found, question, today)[1])
     if said:
         head += say["numbers"].format(text=said["text"])
+        if said["alone"]:
+            return head.rstrip("\n")
+    shift = instead(found, question, today)
+    then = shift[0] if shift else today
     backing = said["records"] if said else []
-    chosen = backing + [record for record in search(found, question, limit, today) if not any(record is other for other in backing)]
+    matching = related(found, question, said, search(found, question, limit, then), today)
+    chosen = backing + [record for record in matching if not any(record is other for other in backing)]
     if not chosen:
-        return head + say["none"]
+        return head.rstrip("\n") if said else head + say["none"]
     listed = "\n".join(f"  {line(record)}" for record in chosen)
-    away = outside(chosen, question, today)  # nothing is from the time asked: say so, then show the closest in time
-    ends = data_ends(found, question, today) if away else None
+    away = not said and outside(chosen, question, today)  # nothing is from the time asked: say so, then show the closest in time
+    told = ". ".join(notice(found, question, today, shift)) + "\n" if away else ""
     if write is None:
-        if away:
-            return head + (say["ends"] if ends else say["closest"]).format(away=away, ends=ends) + f"\n{listed}"
-        return head + f"{say['match']}\n{listed}"
+        return head + (told + say["shown"] if away else say["match"]) + f"\n{listed}"
     if note:
         note(len(chosen))
     prompt = "Records:\n" + "\n".join(f"[{number}] {line(record)}" for number, record in enumerate(chosen, 1)) + f"\n\nQuestion: {question}"
@@ -1392,15 +1641,15 @@ def answer(found, question, write=None, limit=30, note=None, today=None):
     if WHY.search(question):
         prompt += f"\n\n{WHY_NOTE}"
     written = write(SYSTEM, prompt).strip()
-    nearest = search(found, question, 10, today)
+    nearest = search(found, question, 10, then)
     closest = "\n".join(f"  {line(record)}" for record in nearest)
-    away_near = outside(nearest, question, today)
+    told_near = ". ".join(notice(found, question, today, shift)) + "\n" if not said and outside(nearest, question, today) else ""
     if written.rstrip(".").casefold() == NO_ANSWER.rstrip(".").casefold():
-        return head + (say["near"].format(away=away_near) if away_near else say["unsure"]) + f"\n{closest}"
+        return head + told_near + say["unsure"] + f"\n{closest}"
     text, sources = checked(written, chosen)
     if not text:
-        return head + (say["away"].format(away=away_near) if away_near else "") + f"{say['unchecked']}\n{closest}"
-    return head + (say["near"].format(away=away) + "\n" if away else "") + text + f"\n\n{say['sources']}\n" + \
+        return head + told_near + f"{say['unchecked']}\n{closest}"
+    return head + told + text + f"\n\n{say['sources']}\n" + \
         "\n".join(f"[{number}] {line(record)}" for number, record in enumerate(sources, 1))
 
 

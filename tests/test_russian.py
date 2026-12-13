@@ -73,12 +73,12 @@ SAID = {
 
 # The same shapes on Mira's made-up life (demo/), asked in Russian: each English sentence of test_answers.py, said in Russian.
 SAID_MIRA = {
-    "с кем я больше всего общалась": "Больше всего я переписывалась с Anna Berg: 1 240 сообщений. Дальше Leo Hart (1 122) и Grandpa (821).",
+    "с кем я больше всего общалась": "Больше всего я переписывалась с Anna Berg: 1 240 сообщений. Дальше Leo Hart (1 122) и дедушка (821).",
     "с кем я больше всего общалась в 2024 году":
-        "В 2024 году больше всего я переписывалась с Anna Berg: 187 сообщений. Дальше Leo Hart (173) и Grandpa (145).",
-    "с кем я меньше всего переписывался": "Меньше всего я переписывался с Sofia Lind: 111 сообщений. Дальше Daniel Ross (181) и Mom (732).",
+        "В 2024 году больше всего я переписывалась с Anna Berg: 187 сообщений. Дальше Leo Hart (173) и дедушка (145).",
+    "с кем я меньше всего переписывался": "Меньше всего я переписывался с Sofia Lind: 111 сообщений. Дальше Daniel Ross (181) и мама (732). Групповые чаты не учитываются.",
     "кто мне писал больше всего в марте 2021":
-        "В марте 2021 больше всего переписки у меня с Leo Hart: 39 сообщений. Дальше Grandpa (18) и Anna Berg (17).",
+        "В марте 2021 больше всего переписки у меня с Leo Hart: 39 сообщений. Дальше дедушка (18) и Anna Berg (17).",
     "сколько стран я посетила": "В моих поездках 4 страны: Poland, Portugal, Turkey и Japan.",
     "сколько стран я посетила в 2025 году": "В 2025 году в моих поездках 1 страна: Japan.",
     "какая была моя последняя поездка": "Моя последняя поездка: Tokyo и Kyoto (Japan), 5–18 апреля 2025, 14 дней.",
@@ -221,7 +221,8 @@ class RussianLife(unittest.TestCase):
             self.assertEqual(ask.search(mira, russian, 30, TODAY), ask.search(mira, english, 30, TODAY))
             self.assertEqual(ask.data_ends(mira, russian, TODAY), "август 2025")
         shown = ask.answer(mira, "что я делала недавно", today=TODAY)
-        self.assertTrue(shown.startswith("За октябрь–декабрь 2026 ничего нет. Записи заканчиваются: август 2025. Последние (без ИИ):"))
+        self.assertTrue(shown.startswith("Ничего нет за октябрь–декабрь 2026 года. Мои данные заканчиваются в августе 2025 года. "
+                                         "Вот самые последние записи.\n(без ИИ)"), shown)
 
     def test_times_in_russian(self):
         spans = lambda question: ask.dates_in(question, TODAY)[2]  # noqa: E731

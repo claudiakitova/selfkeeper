@@ -32,6 +32,7 @@ COUNTRIES = re.compile(r"^(.*) \(([^()]*)\)$")
 PHOTOS = re.compile(r"^([\d,]+) photos?(?:, taken in .*)?$")
 PHOTOS_YEAR = re.compile(r"^([\d,]+) photos? dated only by the year in their name$")
 MOOD = re.compile(r"^Mood mostly (.+) \(\d+ days?\)$")
+MOOD_DAYS = re.compile(r"^Mood mostly (.+) \((\d+) days?\)$")
 SLEEP = re.compile(r"^Slept (\d+) h (\d+) min a night on average \(\d+ nights?\)$")
 STEPS = re.compile(r"^([\d,]+) steps a day on average \(\d+ days?\)$")
 WHEN = re.compile(r"^(?:(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (?:\d+, )?)?(\d{4})$")
@@ -248,6 +249,19 @@ def counts_of_people(found, time):
     return low, high, lambda names: lines
 
 
+def groups_left_out(low, chosen, most):
+    """Whether a group chat would have been named among `chosen` had groups counted."""
+    edge = low[chosen[-1]]
+    return any(not is_person(name) and low[name] and (low[name] > edge if most else low[name] < edge) for name in low)
+
+
+def in_order(low, high, chosen, most):
+    """The people of a most or least answer, `chosen` first, then everyone else in the same order (group chats left out)."""
+    rest = [name for name in low if is_person(name) and name not in chosen and (most or high[name] > 0)]
+    rest.sort(key=lambda name: (-low[name], name) if most else (high[name], name))
+    return chosen + rest
+
+
 def chosen_people(low, high, most):
     """The people written with most (or least) whose place is sure, up to three; none when the first wrote nothing."""
     names = [name for name in low if is_person(name) and (most or high[name] > 0)]
@@ -279,7 +293,9 @@ def who(found, reading):
         said = f"{capital(during(time[0]))} {said}"
     if len(chosen) > 1:
         said += " Then " + in_words([f"{name} ({low[name]:,})" for name in chosen[1:]]) + "."
-    return said, backing(chosen)
+    if groups_left_out(low, chosen, most):
+        said += " Group chats are left out."
+    return said, backing(in_order(low, high, chosen, most))
 
 
 def with_person(found, reading):
@@ -619,7 +635,514 @@ def compare(found, reading):
     return " ".join(said), backing
 
 
-SHAPES = (compare, which_year, who, with_person, first_or_last, trip_shape, how_many, mood, trend)
+# ---------- shapes said in either language ----------
+#
+# Each reads a question in English or in Russian (reading["russian"]) and says its sentence in that language.
+
+MONTHS_FULL_RU = ru.MONTHS
+HOME = re.compile(r"^Home in (.+), ((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4}) to ((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4})$")
+TAKEN = re.compile(r"(.+?) \(([\d,]+)\)(?:, |$)")
+LISTENED = re.compile(r"(.+?) \(([\d,]+) (min|h)\)(?:, |$)")
+SOURCE = {"calendar": ("my calendar", "моего календаря"), "my note": ("my notes", "моих заметок"), "Keep note": ("my notes", "моих заметок"),
+          "diary": ("my diary", "моего дневника"), "Facebook post": ("my Facebook post", "моего поста в Facebook"),
+          "Instagram post": ("my Instagram post", "моего поста в Instagram"), "X post": ("my X post", "моего поста в X")}
+
+
+def month_said(number_, russian=False):
+    """A month counted from year 0 in a sentence's words: "January 2024"; in Russian "январь 2024"."""
+    return ru.month_label(number_) if russian else f"{MONTH_NAMES[number_ % 12]} {number_ // 12}"
+
+
+def day_said(month, day, russian=False):
+    """"March 13"; in Russian "13 марта"."""
+    return f"{day} {ru.OF_MONTHS[month - 1]}" if russian else f"{MONTH_NAMES[month - 1]} {day}"
+
+
+def data_end(found):
+    """The last month any record covers."""
+    return max((months_of(record["day"])[1] for record in found), default=None)
+
+
+def end_day(found):
+    """The last day my data has, as "YYYY-MM-DD": the latest dated record or last message."""
+    days = [record["day"] for record in found if len(record["day"]) == 10]
+    for person in found:
+        if person["kind"] == "person":
+            said = PERSON.match(person["text"])
+            found_ = said and re.fullmatch(r"(\w{3}) (\d+), (\d{4})", said.group(3))
+            if found_:
+                days.append(f"{found_.group(3)}-{SHORT.index(found_.group(1)) + 1:02d}-{int(found_.group(2)):02d}")
+    return max(days, default=None)
+
+
+def newest(found, reading):
+    """The newest records, when that is all a question asks (ask.newest): where my data ends."""
+    if not reading.get("newest"):
+        return None
+    day = end_day(found)
+    if not day:
+        return None
+    if reading.get("russian"):
+        return f"Мои данные заканчиваются {ru.day_label(day)}: вот самое новое, что у меня есть.", []
+    return f"My data ends on {when(day)}: these are the newest things I have.", []
+
+
+# ---------- birthdays ----------
+
+BIRTHDAY_LINES = (re.compile(r"^(?:(my)|(.+?)['’]s) birthday\b", re.IGNORECASE), re.compile(r"\bhappy birthday,?\s+([^.!?,]+)", re.IGNORECASE),
+                  re.compile(r"^(.+?) turned \d+\b"), re.compile(r"^(.+?)['’]s \d+(?:st|nd|rd|th)\b"),
+                  re.compile(r"(?<!\w)с\s+днём\s+рождения,?\s+([^.!?,]+)|(?<!\w)с\s+днем\s+рождения,?\s+([^.!?,]+)", re.IGNORECASE))
+BIRTHDAY_KINDS = ("calendar", "my note", "Keep note", "diary") + POSTS
+
+
+def birthdays(found):
+    """The birthdays my calendar, notes and posts tell, as [{"who", "month", "day", "record"}]: "Anna's birthday" in my
+    calendar, "Happy birthday, Mom." in a post, "Grandpa turned 90" in a note. "who" is "me" for my own. A birthday
+    wished in a chat isn't read: whose it is can't be told."""
+    out = []
+    for record in found:
+        if record["kind"] not in BIRTHDAY_KINDS or len(record["day"]) != 10:
+            continue
+        for pattern in BIRTHDAY_LINES:
+            said = pattern.search(record["text"])
+            if said:
+                groups = [group for group in said.groups() if group]
+                who = "me" if said.re is BIRTHDAY_LINES[0] and said.group(1) else " ".join(groups[0].split())
+                if ":" in who or len(who.split()) > 3:
+                    continue  # "Met Leo: At Anna's birthday party" is a note about a party, not the day itself
+                out.append({"who": who, "month": int(record["day"][5:7]), "day": int(record["day"][8:10]), "record": record})
+                break
+    return out
+
+
+def who_is(who):
+    """The names a birthday's "who" may stand for: itself and, for a short or family word, its full names ("мама" is
+    "Mom")."""
+    names = {who.casefold()}
+    for shorts, fulls in ru.NAMES:
+        if any(ru.fold(short.rstrip("*")) == ru.fold(who) for short in shorts):
+            names.update(full.rstrip("*").casefold() for full in fulls)
+    return names
+
+
+def birthday_of(found, name):
+    """The birthdays told of a person, the calendar's first."""
+    words_ = {word.casefold() for word in WORD.findall(name)}
+    order = list(BIRTHDAY_KINDS)
+    mine = [each for each in birthdays(found)
+            if (name == "me" and each["who"] == "me") or (name != "me" and each["who"] != "me" and (who_is(each["who"]) & ({name.casefold()} | words_)))]
+    return sorted(mine, key=lambda each: (order.index(each["record"]["kind"]), each["record"]["day"]))
+
+
+def birthday(found, reading):
+    """When someone's birthday is, from my calendar, notes or posts, and whose birthdays come next."""
+    text, russian = reading["text"], reading.get("russian")
+    if not (re.search(r"\bbirthdays?\b", text) or re.search(B + r"(?:день|дня|дне|дни)\s+рождени", text)):
+        return None
+    if len(reading["people"]) > 1:
+        return None
+    mine = re.search(r"\bmy\s+birthday\b|\bwas\s+i\s+born\b", text) or re.search(B + r"(?:мой\s+день\s+рождени|у\s+меня\s+день\s+рождени|я\s+родил)", text)
+    coming = re.search(r"\b(?:coming|next|upcoming|soon)\b", text) or re.search(B + r"(?:скоро|ближайш|следующ|будет)", text)
+    asked_when = re.search(r"\bwhen\b|\bwhat\s+(?:day|date)\b|\bwhich\s+day\b", text) or re.search(B + r"(?:когда|какого\s+числа)", text)
+    if (reading["people"] or mine) and asked_when:
+        name = reading["people"][0] if reading["people"] else "me"
+        told = birthday_of(found, name)
+        if not told:
+            if name == "me":
+                return ("Моего дня рождения нет в моих данных." if russian else "My own birthday isn't in my data."), [], True
+            return ((f"Дня рождения {ru.person_ru(name, 1)} нет в моих данных." if russian else f"{name}'s birthday isn't in my data."), [], True)
+        first = told[0]
+        where = SOURCE.get(first["record"]["kind"], ("my records", "моих записей"))
+        if name == "me":
+            said = (f"Мой день рождения {day_said(first['month'], first['day'], True)}, это из {where[1]}." if russian
+                    else f"My birthday is on {day_said(first['month'], first['day'])}, from {where[0]}.")
+        elif russian:
+            said = f"У {ru.person_ru(name, 1)} день рождения {day_said(first['month'], first['day'], True)}, это из {where[1]}."
+        else:
+            said = f"{capital(first['who'])}'s birthday is on {day_said(first['month'], first['day'])}, from {where[0]}."
+        return said, [each["record"] for each in told]
+    if reading["people"] or mine or not coming or leftover(reading, {"whose", "coming", "next", "upcoming", "soon", "up", "birthday", "birthdays"}) and not russian:
+        return None
+    day = reading.get("day") or f"{reading['today'] // 12:04d}-{reading['today'] % 12 + 1:02d}-01"
+    now = (int(day[5:7]), int(day[8:10]))
+    each_one = {}
+    for told in birthdays(found):
+        if told["who"] != "me":
+            key = sorted(who_is(told["who"]))[0]
+            each_one.setdefault(key, told)
+    if not each_one:
+        return None
+    order = sorted(each_one.values(), key=lambda told: ((told["month"], told["day"]) < now, told["month"], told["day"]))[:3]
+    if russian:
+        said = ru.in_words([f"у {ru.person_ru(told['who'], 1)} {day_said(told['month'], told['day'], True)}" for told in order])
+        return f"{'Ближайшие дни рождения' if len(order) > 1 else 'Ближайший день рождения'}: {said}.", [told["record"] for told in order]
+    named = [f"{capital(told['who'])}'s on {day_said(told['month'], told['day'])}" for told in order]
+    if len(order) == 1:
+        return f"The next birthday is {named[0]}.", [order[0]["record"]]
+    return f"The next birthdays are {in_words(named)}.", [told["record"] for told in order]
+
+
+def where_from(found, reading):
+    """Where someone is from, or was born: my records never say, and the answer says so instead of showing counts."""
+    text, russian = reading["text"], reading.get("russian")
+    asked = re.search(r"\bwhere\b.*\b(?:from|born)\b", text) or re.search(B + r"(?:откуда|где\s+(?:\w+\s+)?родил)", text)
+    if not asked or len(reading["people"]) != 1:
+        return None
+    if leftover(reading, {"born", "come", "comes", "grew", "originally", "from"}, reading["people"]) and not russian:
+        return None
+    name = reading["people"][0]
+    if russian:
+        return f"В моих данных нет, откуда {ru.person_ru(name)}.", [], True
+    return f"My data doesn't say where {name} is from.", [], True
+
+
+# ---------- people I lost touch with ----------
+
+def lost_touch(found, reading):
+    """The people whose last message is oldest: who I haven't written with for longest. Group chats are left out, and
+    the sentence says so when one would have been named."""
+    text, russian = reading["text"], reading.get("russian")
+    if russian:
+        if not re.search(B + r"(?:давно\s+не|потерял\w*\s+связь|перестал\w*\s+(?:общ|перепис|писа))", text) or not re.search(B + r"(?:кто|кем|кому|кого)(?!\w)", text):
+            return None
+    elif not re.search(r"\bwho(?:m)?\b", text) or not re.search(
+            r"\b(?:haven['’]?t|have\s+not|hasn['’]?t|not)\b.*\b(?:while|long|lately|recently)\b|\blos[et]\s+touch\b|\bout\s+of\s+touch\b|\bdrift\w*\s+apart\b"
+            r"|\bstopp?e?d?\s+(?:talking|texting|writing)\b", text):
+        return None
+    if reading["people"] or reading["times"]:
+        return None
+    end = data_end(found)
+    everyone = [person for person in people(found) if person["last"] is not None]
+    if not everyone or end is None:
+        return None
+    order = sorted(everyone, key=lambda person: (person["last"], person["name"]))
+    stale = [person for person in order if is_person(person["name"]) and person["last"] < end - 2][:3]
+    groups_out = any(not is_person(person["name"]) and person["last"] < end - 2 for person in order)
+    backing = [person["record"] for person in order if is_person(person["name"])]
+    if not stale:
+        said = ("Со всеми из моих чатов я переписывалась в последние три месяца моих данных." if reading.get("gender") == "f" else
+                "Со всеми из моих чатов есть переписка за последние три месяца моих данных.") if russian else \
+            "I wrote with everyone in my chats in my last three months of data."
+        return said, backing
+    last = lambda person: PERSON.match(person["record"]["text"]).group(3)  # noqa: E731
+    if russian:
+        said = f"Дольше всего у меня нет переписки с {ru.person_ru(stale[0]['name'], 2)}: последнее сообщение {ru.date(last(stale[0]))}."
+        if len(stale) > 1:
+            said += " Дальше " + ru.in_words([f"{ru.person_ru(person['name'], 2)} ({ru.date(last(person))})" for person in stale[1:]]) + "."
+        if groups_out:
+            said += " Групповые чаты не учитываются."
+    else:
+        said = f"I haven't written with {stale[0]['name']} since {last(stale[0])}"
+        said += "".join(f", or with {person['name']} since {last(person)}" for person in stale[1:]) + "."
+        if groups_out:
+            said += " Group chats are left out."
+    return said, backing
+
+
+# ---------- homes ----------
+
+def homes(found, reading):
+    """Where I lived, from the homes worked out from my photos (or told in my_homes.csv): overall or in a time."""
+    text, russian = reading["text"], reading.get("russian")
+    if russian:
+        if not re.search(B + r"где\s+(?:\w+\s+){0,2}(?:жил|живу|живет|дом)", text):
+            return None
+    elif not re.search(r"\bwhere\b", text) or not re.search(r"\b(?:live|lived|living|home|homes)\b", text):
+        return None
+    if reading["people"] or reading["vague"] or len(reading["times"]) > 1:
+        return None
+    runs = []
+    for record in found:
+        said = record["kind"] == "home" and HOME.match(record["text"])
+        if said:
+            runs.append((said.group(1), month_from(said.group(2)), month_from(said.group(3)), record))
+    if not runs:
+        return None
+    end = data_end(found)
+    time = reading["times"][0] if reading["times"] else None
+    if time:
+        runs = [run for run in runs if run[1] <= time[2] and run[2] >= time[1]]
+        if not runs:
+            return None
+        places = in_words(list(dict.fromkeys(run[0] for run in runs)))
+        if russian:
+            where = ru.in_words([ru.place_in(run[0]) or f"в {run[0]}" for run in runs])
+            verb = past(reading, "я жила", "я жил")
+            return opening(time, f"{verb} {where}." if verb else f"мой дом был {where}."), [run[3] for run in runs]
+        return f"{capital(during(time[0]))} I lived in {places}.", [run[3] for run in runs]
+    parts_ = []
+    for place, first, last, _ in runs:
+        if russian:
+            where = ru.place_in(place) or f"в {place}"
+            parts_.append(f"с {ru.OF_MONTHS[first % 12]} {first // 12} года я живу {where}" if last >= end else
+                          f"{ru.during(first, last)} мой дом был {where}")
+        else:
+            parts_.append(f"in {place} since {month_said(first)}" if last >= end else f"in {place} from {month_said(first)} to {month_said(last)}")
+    if russian:
+        return capital("; ".join(parts_)) + ".", [run[3] for run in runs]
+    current = runs[-1][2] >= end
+    if len(parts_) == 1:
+        return (f"I've lived {parts_[0]}." if current else f"I lived {parts_[0]}."), [runs[0][3]]
+    return f"I lived {', then '.join(parts_)}.", [run[3] for run in reversed(runs)]
+
+
+# ---------- a kind of record and the time asked ----------
+
+COVERAGE = {
+    "steps": ("My step counts start in {first} and end in {last}, so I have none for {time}.",
+              "Мои шаги записаны с {first} по {last}, {time} записей нет."),
+    "sleep": ("My sleep records start in {first} and end in {last}, so I have none for {time}.",
+              "Мой сон записан с {first} по {last}, {time} записей нет."),
+    "mood": ("My mood diary starts in {first} and ends in {last}, so I have none for {time}.",
+             "Мой дневник настроения ведётся с {first} по {last}, {time} записей нет."),
+}
+
+
+def one_kind(reading):
+    """The one kind of daily record a question is about: sleep, steps or mood (a mood question may hint at the diary too)."""
+    kinds = set(reading["kinds"])
+    if kinds in ({"sleep"}, {"steps"}):
+        return kinds.pop()
+    if "mood" in kinds and kinds <= {"mood", "diary"}:
+        return "mood"
+    return None
+
+
+def kind_span(found, kind):
+    """The first and last month of a kind's records, and the records."""
+    mine = [record for record in found if record["kind"] == kind and len(record["day"]) == 7]
+    if not mine:
+        return None
+    return month_number(mine[0]["day"]), month_number(mine[-1]["day"]), mine
+
+
+def coverage(found, reading):
+    """A question about sleep, steps or mood in a time my records of that kind don't reach: when they start and end."""
+    kind = one_kind(reading)
+    if not kind or reading["people"] or reading["vague"] or not reading["times"]:
+        return None
+    span = kind_span(found, kind)
+    if not span:
+        return None
+    first, last, mine = span
+    outside_ = [time for time in reading["times"] if time[2] < first or time[1] > last]
+    if len(outside_) != len(reading["times"]) or len(reading["times"]) > 1:
+        return None  # two times, one of them covered: the comparison says it
+    time = outside_[0]
+    nearest = min(mine, key=lambda record: min(abs(month_number(record["day"]) - time[1]), abs(month_number(record["day"]) - time[2])))
+    if reading.get("russian"):
+        said = COVERAGE[kind][1].format(first=f"{ru.OF_MONTHS[first % 12]} {first // 12}", last=f"{ru.MONTHS[last % 12]} {last // 12} года",
+                                        time=ru.for_time(time[1], time[2]))
+    else:
+        said = COVERAGE[kind][0].format(first=month_said(first), last=month_said(last), time=time[0])
+    return said, [nearest]
+
+
+def latest_of_kind(found, reading):
+    """"Am I happy now", "how do I sleep these days": the latest month of that kind, said to be the latest, not now."""
+    text, russian = reading["text"], reading.get("russian")
+    if not (re.search(r"\b(?:now|currently|nowadays|these\s+days|lately)\b", text) or re.search(B + r"(?:сейчас|теперь|нынче|в\s+последнее\s+время)", text)):
+        return None
+    kind = one_kind(reading)
+    if not kind or reading["people"] or reading["times"] or reading["vague"]:
+        return None
+    if re.search(r"\b(?:worse|better|less|more|than|before|used\s+to)\b", text) or re.search(B + r"(?:хуже|лучше|меньше|больше|раньше|чем)(?!\w)", text):
+        return None  # a comparison with before: trend says it
+    span = kind_span(found, kind)
+    if not span:
+        return None
+    record = span[2][-1]
+    month = month_number(record["day"])
+    said = record["text"]
+    if kind == "mood":
+        found_ = MOOD_DAYS.match(said)
+        if not found_:
+            return None
+        word, days = found_.group(1), int(found_.group(2))
+        if russian:
+            return (f"Последний месяц в моём дневнике настроения: {ru.month_label(month)}, {many(days, 'день', 'дня', 'дней')}, "
+                    f"чаще всего «{MOODS_RU.get(word, word)}». Новее у меня ничего нет."), [record]
+        return (f"The latest month in my mood diary is {month_said(month)}: I marked my mood on {count(days, 'day')}, mostly {word}. "
+                f"I have nothing newer."), [record]
+    if kind == "sleep":
+        found_ = SLEEP.match(said)
+        if not found_:
+            return None
+        h, m = found_.group(1), found_.group(2)
+        if russian:
+            return f"Мои последние записи сна за {ru.month_label(month)}: в среднем {h} ч {m} мин за ночь. Новее у меня ничего нет.", [record]
+        return f"My latest sleep records are from {month_said(month)}: {h} h {m} min a night on average. I have nothing newer.", [record]
+    found_ = STEPS.match(said)
+    if not found_:
+        return None
+    steps = number(found_.group(1))
+    if russian:
+        return f"Мои последние записи шагов за {ru.month_label(month)}: в среднем {many(steps, 'шаг', 'шага', 'шагов')} в день. Новее у меня ничего нет.", [record]
+    return f"My latest step counts are from {month_said(month)}: {steps:,} steps a day on average. I have nothing newer.", [record]
+
+
+def what_said(record, russian=False):
+    """A record named in a sentence: my note “First design job”, my trip to Lisbon."""
+    kind, text = record["kind"], record["text"]
+    if kind in ("my note", "calendar", "Keep note"):
+        title = text.split(": ")[0]
+        return (f"заметка «{title}»" if kind != "calendar" else f"«{title}» в календаре") if russian else \
+            (f"my note “{title}”" if kind != "calendar" else f"“{title}” in my calendar")
+    if kind == "trip":
+        found_ = TRIP.match(text)
+        where = COUNTRIES.match(found_.group(1)).group(1) if found_ and COUNTRIES.match(found_.group(1)) else (found_.group(1) if found_ else text)
+        return f"поездка: {where}" if russian else f"my trip to {in_words(where.split(', '))}"
+    if kind == "LinkedIn":
+        return f"«{text}»" if russian else f"“{text}”"
+    return f"запись «{text[:40]}»" if russian else f"my {kind} “{text[:40]}”"
+
+
+def mood_at(found, reading):
+    """How I felt around something I wrote about ("was I happy at my first design job?"): the mood of the months around
+    that record (reading["anchor"], found by ask.summary), or that my mood diary doesn't reach back to then."""
+    anchor = reading.get("anchor")
+    if not anchor or "mood" not in reading["kinds"] or reading["times"] or reading["people"]:
+        return None
+    span = kind_span(found, "mood")
+    if not span:
+        return None
+    first, last, moods = span
+    month = months_of(anchor["day"])[0]
+    russian = reading.get("russian")
+    what = what_said(anchor, russian)
+    on = ru.date(when(anchor["day"])) if russian else when(anchor["day"])
+    near = sorted((record for record in moods if abs(month_number(record["day"]) - month) <= 1),
+                  key=lambda record: abs(month_number(record["day"]) - month))
+    if not near:
+        if russian:
+            side = f"начинается {ru.in_month(first)}" if month < first else f"заканчивается {ru.in_month(last)}"
+            return f"{capital(what)}: {on}, а мой дневник настроения {side}, так что он не говорит, каким было настроение тогда.", [anchor]
+        side = f"starts in {month_said(first)}" if month < first else f"ends in {month_said(last)}"
+        return f"{capital(what)} is from {on}, and my mood diary {side}, so it doesn't say how I felt then.", [anchor]
+    found_ = MOOD_DAYS.match(near[0]["text"])
+    if not found_:
+        return None
+    word, days = found_.group(1), int(found_.group(2))
+    moon = month_number(near[0]["day"])
+    if russian:
+        return (f"{capital(what)}: {on}. В {ru.IN_MONTHS[moon % 12]} {moon // 12} я отмечала настроение {many(days, 'день', 'дня', 'дней')}, "
+                f"чаще всего «{MOODS_RU.get(word, word)}»." if reading.get("gender") == "f" else
+                f"{capital(what)}: {on}. {ru.month_label(moon).capitalize()} в дневнике настроения: {many(days, 'день', 'дня', 'дней')}, "
+                f"чаще всего «{MOODS_RU.get(word, word)}»."), [anchor] + near
+    return f"Around {what} ({on}), my mood was mostly {word}: I marked it on {count(days, 'day')} in {month_said(moon)}.", [anchor] + near
+
+
+# ---------- music ----------
+
+def minutes_of(text):
+    """"Listened most to Nils Frahm (7 min), Khruangbin (2 h)" → [("Nils Frahm", 7), ("Khruangbin", 120)]."""
+    if not text.startswith("Listened most to "):
+        return []
+    return [(found_.group(1), number(found_.group(2)) * (60 if found_.group(3) == "h" else 1))
+            for found_ in LISTENED.finditer(text[len("Listened most to "):])]
+
+
+def music(found, reading):
+    """Who I listened to most, overall or in a time, from the monthly music lines; and that they name artists, not songs."""
+    text, russian = reading["text"], reading.get("russian")
+    if set(reading["kinds"]) != {"music"} or reading["people"] or len(reading["times"]) > 1 or reading["vague"]:
+        return None
+    if russian:
+        if leftover_ru(reading, ("любим", "нрав", "люби", "слуша", "больш", "част", "исполнител", "групп", "артист", "трек")):
+            return None
+    elif leftover(reading, {"favorite", "like", "liked", "love", "loved", "artist", "artists", "listen", "listened", "top", "into"}):
+        return None
+    time = reading["times"][0] if reading["times"] else None
+    lines = [record for record in found if record["kind"] == "music" and (not time or inside(record, time[1], time[2]))]
+    low, months = {}, {}
+    for record in lines:
+        for name, minutes in minutes_of(record["text"]):
+            low[name] = low.get(name, 0) + minutes
+            months.setdefault(name, []).append((minutes, record))
+    if not low:
+        return None
+    order = sorted(low, key=lambda name: (-low[name], name))
+    high = dict(low)
+    for record in lines:
+        said = minutes_of(record["text"])
+        if len(said) >= 4:
+            named = {name for name, _ in said}
+            for name in high:
+                if name not in named:
+                    high[name] += min(minutes for _, minutes in said)
+    top_ = order[0]
+    sure_ = all(high[name] < low[top_] for name in order[1:])
+    songs = re.search(r"\b(?:songs?|tracks?|tunes?)\b", text) or re.search(B + r"(?:песн|трек)", text)
+    backing = [record for _, record in sorted(months[top_], key=lambda item: -item[0])][:5]
+    if russian:
+        said = f"Больше всего в моей музыке {top_}" + (f" {said_during(time)}" if time else "") + "."
+        if not sure_:
+            said = f"Чаще всех в моих месячных списках {top_}" + (f" {said_during(time)}" if time else "") + "."
+        if songs:
+            said = "В моей истории музыки есть исполнители, а не песни. " + said
+    else:
+        said = (f"{capital(during(time[0]))} I listened most to {top_}." if time else f"{top_} is who I listened to most.") if sure_ else \
+            (f"{capital(during(time[0]))} {top_} leads my monthly top lists." if time else f"{top_} leads my monthly top lists.")
+        if songs:
+            said = "My music history names artists, not songs. " + said
+    return said, backing
+
+
+# ---------- photos in a place ----------
+
+def photos_in_place(found, reading):
+    """How many photos I took in a place, from the towns the monthly photo lines name: a town, or a country through
+    the towns of my trips there."""
+    text, russian = reading["text"], reading.get("russian")
+    counting = re.search(r"\bhow\s+many\b|\bnumber\s+of\b", text) or re.search(B + r"сколько", text)
+    photos_ = re.search(r"\b(?:photos?|pictures?)\b", text) or re.search(B + r"(?:фото|фотк|снимк|снимок)", text)
+    if not counting or not photos_ or reading["people"] or reading["times"] or reading["vague"]:
+        return None
+    rest = set(leftover(reading, {"photo", "photos", "picture", "pictures", "take", "took", "have", "has"}) if not russian else
+               leftover_ru(reading, COUNTED_RU))
+    if not rest:
+        return None
+    named, label = set(), None
+    for trip in trips(found):
+        for country in trip["countries"]:
+            if {word.casefold() for word in WORD.findall(country)} <= rest:
+                named.update(trip["places"])
+                label = label or country
+    lines, counts = [], {}
+    for record in found:
+        said = record["kind"] == "photos" and PHOTOS.match(record["text"]) and ", taken in " in record["text"]
+        if not said:
+            continue
+        for found_ in TAKEN.finditer(record["text"].split(", taken in ", 1)[1]):
+            town = found_.group(1)
+            if town in named or {word.casefold() for word in WORD.findall(town)} <= rest:
+                if label is None:
+                    label = town
+                counts[town] = counts.get(town, 0) + number(found_.group(2))
+                if record not in lines:
+                    lines.append(record)
+    if not counts or label is None:
+        return None
+    total = sum(counts.values())
+    towns = sorted(counts, key=lambda town: -counts[town])
+    lines.sort(key=lambda record: -sum(number(n) for town, n in TAKEN.findall(record["text"].split(", taken in ", 1)[1]) if town in counts))
+    if russian:
+        where = ru.place_in(label) or f"в {ru.place_ru(label)}"
+        said = f"{capital(where)} у меня {many(total, 'фотография', 'фотографии', 'фотографий')}"
+        if towns != [label]:
+            said += (f", все {ru.place_in(towns[0]) or 'в ' + ru.place_ru(towns[0])}" if len(towns) == 1 else
+                     ": " + ru.in_words([f"{counts[town]} {ru.place_in(town) or 'в ' + ru.place_ru(town)}" for town in towns]))
+        return said + ".", lines
+    said = f"I took {count(total, 'photo')} in {label}"
+    if towns != [label]:
+        said += f", all in {towns[0]}" if len(towns) == 1 else ": " + in_words([f"{counts[town]:,} in {town}" for town in towns])
+    return said + ".", lines
+
+
+EITHER = (newest, birthday, where_from, lost_touch, homes, coverage, latest_of_kind, mood_at, music, photos_in_place)
+
+
+SHAPES = EITHER + (compare, which_year, who, with_person, first_or_last, trip_shape, how_many, mood, trend)
 
 
 # ---------- the shapes in Russian ----------
@@ -694,8 +1217,10 @@ def who_ru(found, reading):
     if time:
         said = f"{capital(said_during(time))} {said[0].lower()}{said[1:]}"
     if len(chosen) > 1:
-        said += " Дальше " + ru.in_words([f"{name} ({ru.thousands_ru(low[name])})" for name in chosen[1:]]) + "."
-    return said, backing(chosen)
+        said += " Дальше " + ru.in_words([f"{ru.person_ru(name)} ({ru.thousands_ru(low[name])})" for name in chosen[1:]]) + "."
+    if groups_left_out(low, chosen, most):
+        said += " Групповые чаты не учитываются."
+    return said, backing(in_order(low, high, chosen, most))
 
 
 def with_person_ru(found, reading):
@@ -1018,7 +1543,7 @@ def compare_ru(found, reading):
     return " ".join(said), backing
 
 
-SHAPES_RU = (compare_ru, which_year_ru, who_ru, with_person_ru, first_or_last_ru, trip_ru, how_many_ru, mood_ru, trend_ru)
+SHAPES_RU = EITHER + (compare_ru, which_year_ru, who_ru, with_person_ru, first_or_last_ru, trip_ru, how_many_ru, mood_ru, trend_ru)
 
 
 def summarize(found, reading):
@@ -1035,6 +1560,11 @@ def summarize(found, reading):
         russian  whether it is asked in Russian: then the Russian shapes read it and say the sentence
         gender   "f" or "m" when a Russian question's past tense shows who asks, else None
         today    this month, as a month number
+        day      today, as "YYYY-MM-DD"
+        newest   whether it asks only for the newest records (ask.newest)
+        anchor   for a question about how I felt around something: the record it is about (ask.summary), or None
+
+    "alone" in the answer says the sentence stands alone: it says the records don't know, and none are shown under it.
     """
     if reading.get("russian"):
         shapes = SHAPES_RU
@@ -1045,6 +1575,6 @@ def summarize(found, reading):
     for shape in shapes:
         found_ = shape(found, reading)
         if found_:
-            text, records = found_
-            return {"text": text, "records": records}
+            text, records, *alone = found_
+            return {"text": text, "records": records, "alone": bool(alone and alone[0])}
     return None

@@ -21,7 +21,7 @@ TODAY = "2026-12-13"
 SAID = {
     # who most / least
     "who do i text the most": "I wrote most with Anna Berg: 1,240 messages. Then Leo Hart (1,122) and Grandpa (821).",
-    "who did I talk to least": "I wrote least with Sofia Lind: 111 messages. Then Daniel Ross (181) and Mom (732).",
+    "who did I talk to least": "I wrote least with Sofia Lind: 111 messages. Then Daniel Ross (181) and Mom (732). Group chats are left out.",
     "who did I talk to most in 2024": "In 2024 I wrote most with Anna Berg: 187 messages. Then Leo Hart (173) and Grandpa (145).",
     "who did I talk to least in 2025": "In 2025 I wrote least with Sofia Lind: 32 messages. Then Mom (94) and Grandpa (95).",
     "who did I talk to least in 2024": "In 2024 I wrote least with Daniel Ross: 26 messages. Then Sofia Lind (44) and Mom (91).",
@@ -88,9 +88,9 @@ SAID = {
 # Questions that are none of the shapes, or whose numbers the records don't hold: no sentence at all.
 NO_SUMMARY = ["what did I do last Christmas", "what happened", "what have I been up to recently", "when did I get my cat?", "lisbn",
               "what did i do for my bday", "did i ever go to brazil", "When did I meet Leo?", "Who did I talk to this year?",
-              "what was my last trip with Leo", "How did I feel when I started the design course?", "Мне было грустно недавно?",
+              "what was my last trip with Leo",
               "How many steps did I walk in April 2025?", "How many hours did I work in 2024?",
-              "how many songs did I listen to in 2024", "how many books about Japan did I read"]
+              "how many books about Japan did I read"]
 
 
 class Answers(unittest.TestCase):
@@ -115,7 +115,7 @@ class Answers(unittest.TestCase):
 
     def test_the_records_behind_a_summary_come_first(self):
         said = ask.summary(self.found, "who do i text the most", TODAY)
-        self.assertEqual([record["text"].split(":")[0] for record in said["records"]], ["Anna Berg", "Leo Hart", "Grandpa"])
+        self.assertEqual([record["text"].split(":")[0] for record in said["records"]][:3], ["Anna Berg", "Leo Hart", "Grandpa"])
         last = ask.summary(self.found, "what was my last trip", TODAY)["records"]
         self.assertEqual([ask.line(record) for record in last],
                          ["Apr 5, 2025 · trip · Trip to Tokyo, Kyoto (Japan), Apr 5–18, 2025, 14 days, 26 photos: Two weeks in Japan"])
@@ -197,12 +197,13 @@ class Answers(unittest.TestCase):
         # a holiday is a time; nothing is from then, so the latest records come, my own words first
         self.assertEqual(ask.outside(ask.search(self.found, "what did I do last Christmas", 30, TODAY), "what did I do last Christmas", TODAY),
                          "December 2025")
-        self.assertEqual(lines("what did I do last Christmas"), lines("what happened"))
-        self.assertEqual(lines("what happened"), ["Apr 5, 2025 · my note · Two weeks in Japan: Tokyo and a day in Kyoto.",
-                                                  "Apr 15, 2025 · Facebook post · Two weeks in Japan, and I want to stay forever.",
-                                                  "Apr 8, 2025 · Instagram post · Cherry blossoms, finally"])
+        # "what happened" is answered with the newest records: the latest month first, my own words first in each month
+        self.assertEqual(lines("what happened"), ["Aug 2025 · messages · Messages with Anna Berg (24), Leo Hart (17), Mom (14), Grandpa (12), Sofia Lind (5)",
+                                                  "Aug 2025 · photos · 2 photos, taken in Berlin (2)",
+                                                  "Aug 2025 · mood · Mood mostly meh (14 days)"])
+        self.assertEqual([line[:8] for line in lines("what happened", 30)][-1], "Apr 2025")  # the newest months, not April first
         recently = ask.answer(self.found, "what have I been up to recently", today=TODAY)
-        self.assertTrue(recently.startswith("Nothing from October to December 2026. Your records end in August 2025. The latest"))
+        self.assertTrue(recently.startswith("Nothing from October to December 2026. My data ends in August 2025. These are the latest.\n"))
         self.assertEqual(ask.data_ends(self.found, "what have I been up to recently", TODAY), "August 2025")
         self.assertIsNone(ask.data_ends(self.found, "what did I do in 2010", TODAY))  # before the records: the closest, not the latest
         # my own note before a month of searches about cats
@@ -223,6 +224,86 @@ class Answers(unittest.TestCase):
         self.assertEqual(ask.best(self.found, "Did I ever go to Brazil?", 30, TODAY), [])
         self.assertEqual(ask.best(self.found, "have I ever been to Peru", 30, TODAY), [])
         self.assertEqual(lines("Have I been to Japan?", 1)[0][:23], "Apr 5, 2025 · trip · Tr")
+
+    def test_round_four_wrong_top_results(self):
+        """What seven testers asked on Dec 13, 2026 and got the wrong top result for, one finding after another."""
+        meant = lambda question: ask.corrected(self.found, question, TODAY)[1]  # noqa: E731
+        top = lambda question, limit=1: self.lines(question, limit)  # noqa: E731
+        # 1. a typo is only a word that is no word: "doing" is never "going"; "japn", "кагда" and "лисабоне" are typos
+        for question in ("what was I doing a year ago", "How is Grandpa doing?", "wat was i doing summer 22"):
+            self.assertEqual(meant(question), [], question)
+        self.assertEqual(meant("how many pics in japn"), [("japn", "japan")])
+        self.assertEqual(meant("кагда я была в лисабоне"), [("кагда", "когда"), ("лисабоне", "лиссабоне")])
+        self.assertEqual(meant("стала ли я спать хуже"), [])  # a verb is no typo for Italy
+        self.assertTrue(top("кагда я была в лисабоне")[0].startswith("Aug 13, 2021 · trip · Trip to Lisbon"))
+        # 2. a season or holiday with nothing in it: say so, say where my data ends, and show the same one earlier
+        self.assertEqual(ask.notice(self.found, "what did I do last summer", TODAY, ask.instead(self.found, "what did I do last summer", TODAY)),
+                         ("Nothing from June to August 2026",
+                          "My data ends in August 2025. These are from the latest summer I have, June to August 2025."))
+        self.assertTrue(all(record["day"][:7] in ("2025-06", "2025-07", "2025-08")
+                            for record in ask.best(self.found, "what did I do last summer", 10, "2025-12-13")))
+        self.assertEqual(ask.notice(self.found, "что я делала прошлым летом", TODAY, ask.instead(self.found, "что я делала прошлым летом", TODAY)),
+                         ("Ничего нет за июнь–август 2026 года",
+                          "Мои данные заканчиваются в августе 2025 года. Вот последнее лето, которое у меня есть: июнь–август 2025 года."))
+        self.assertEqual(ask.notice(self.found, "where was I last Christmas", TODAY, ask.instead(self.found, "where was I last Christmas", TODAY))[1],
+                         "My data ends in August 2025. These are from the latest Christmas I have, December 2024.")
+        self.assertIsNone(ask.instead(self.found, "what was I doing a year ago", TODAY))  # a year ago is no season: the latest
+        self.assertEqual(ask.notice(self.found, "what was I doing a year ago", TODAY),
+                         ("Nothing from December 2025", "My data ends in August 2025. These are the latest."))
+        self.assertEqual(top("what was I doing a year ago")[0][:8], "Aug 2025")  # really the latest, not April
+        # 3. a season with a year of two or four digits is that summer, and the trip leads
+        self.assertEqual(ask.dates_in("wat was i doing summer 22", TODAY)[2], [("2022-06", "2022-08")])
+        for question in ("wat was i doing summer 22", "summer 2022", "what did I do in summer 2022"):
+            self.assertTrue(top(question)[0].startswith("Jul 2, 2022 · trip · Trip to Lisbon"), question)
+        # 4. the newest records, and where my data ends
+        for question in ("what is the latest thing you know about me", "what's the newest"):
+            self.assertEqual(self.summary(question), "My data ends on Aug 28, 2025: these are the newest things I have.")
+            self.assertEqual(top(question)[0][:8], "Aug 2025")
+        # 5. who I lost touch with: the oldest last message, never the people I talk to most
+        for question in ("who haven't I talked to in a while", "who did I lose touch with"):
+            self.assertEqual(self.summary(question), "I haven't written with Daniel Ross since Jun 25, 2024. Group chats are left out.")
+            self.assertTrue(ask.summary(self.found, question, TODAY)["records"][0]["text"].startswith("Daniel Ross:"))
+        # 6. birthdays: my own isn't known (no guess from a chat line), others' from my calendar or posts, the next ones
+        said = ask.summary(self.found, "when is my birthday", TODAY)
+        self.assertEqual((said["text"], said["records"], said["alone"]), ("My own birthday isn't in my data.", [], True))
+        self.assertEqual(self.summary("when is mom's birthday"), "Mom's birthday is on May 9, from my Facebook post.")
+        self.assertEqual(self.summary("when is Anna's birthday"), "Anna's birthday is on March 13, from my calendar.")
+        self.assertEqual(self.summary("whose birthday is coming up"),
+                         "The next birthdays are Anna's on March 13, Mom's on May 9 and Grandpa's on June 18.")
+        self.assertIsNone(self.summary("what did i do for my bday"))  # not a question of when
+        # 7. a kind of record that doesn't reach the time asked
+        self.assertEqual(self.summary("how many steps did I walk in 2023"),
+                         "My step counts start in January 2024 and end in June 2025, so I have none for 2023.")
+        self.assertEqual(self.summary("how did I sleep last summer"),
+                         "My sleep records start in January 2024 and end in June 2025, so I have none for June to August 2026.")
+        # 8. where I lived, from my homes
+        self.assertEqual(self.summary("where did I live"), "I've lived in Berlin since January 2019.")
+        self.assertEqual(self.summary("where did I live in 2022"), "In 2022 I lived in Berlin.")
+        # 9. photos in a place with a typo
+        self.assertEqual(self.summary("how many pics in japn"), "I took 26 photos in Japan, all in Tokyo.")
+        # 10. music: who I listened to most, and that my history has artists, not songs
+        self.assertEqual(self.summary("What music did I like?"), "Fleetwood Mac is who I listened to most.")
+        self.assertEqual(self.summary("fav song lol"), "My music history names artists, not songs. Fleetwood Mac is who I listened to most.")
+        shown = ask.answer(self.found, "What music did I like?", today=TODAY).split("Records that match (no AI was used):\n")[1].splitlines()
+        self.assertEqual({line.split(" · ")[1] for line in shown[:5]}, {"music"})  # the music lines lead
+        # 11. how I felt around something I wrote about, and why I changed jobs
+        self.assertEqual(self.summary("Was I happy at my first design job?"),
+                         "My note “First design job” is from Dec 1, 2020, and my mood diary starts in January 2023, so it doesn't say how I felt then.")
+        self.assertIn("May 27, 2024 · diary · Last week at the studio. I want to lead projects of my own, and Lumen lets me. Cried a little, laughed more.",
+                      top("Why did I change jobs?", 5))
+        # 12. "now" is my latest month, said to be the latest
+        self.assertEqual(self.summary("am i happy rn"),
+                         "The latest month in my mood diary is August 2025: I marked my mood on 14 days, mostly meh. I have nothing newer.")
+        # 13. what my records don't know, said plainly with nothing under it
+        said = ask.summary(self.found, "wheres grandpa from", TODAY)
+        self.assertEqual((said["text"], said["alone"]), ("My data doesn't say where Grandpa is from.", True))
+        self.assertEqual(ask.answer(self.found, "wheres grandpa from", today=TODAY),
+                         "From your numbers (no AI was used): My data doesn't say where Grandpa is from.")
+        # 14. the people under a least answer in its order, with the top talker last; only what belongs under a sentence
+        least = ask.summary(self.found, "who did I talk to least", TODAY)["records"]
+        self.assertEqual([record["text"].split(":")[0] for record in least],
+                         ["Sofia Lind", "Daniel Ross", "Mom", "Grandpa", "Leo Hart", "Anna Berg"])
+        self.assertNotIn("· time ·", ask.answer(self.found, "how many times did I go to Lisbon", today=TODAY))
 
     def test_holidays_are_times(self):
         spans = lambda question, day=TODAY: ask.dates_in(question, day)[2]  # noqa: E731

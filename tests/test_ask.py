@@ -216,8 +216,10 @@ class Ask(unittest.TestCase):
         self.assertEqual(ask.outside(best("where did I go on vacation last summer?"), "where did I go on vacation last summer?", today),
                          "June to August 2026")
         shown = ask.answer(found, "where did I go on vacation last summer?", today=today)
-        self.assertTrue(shown.startswith("Nothing from June to August 2026. Your records end in August 2025. The latest"))
-        self.assertIn("Trip to Tokyo", shown)
+        # the same season a year earlier is shown instead, and called what it is
+        self.assertTrue(shown.startswith("Nothing from June to August 2026. My data ends in August 2025. These are from the latest summer I have, "
+                                         "June to August 2025.\n(no AI was used)"), shown)
+        self.assertEqual(ask.instead(found, "where did I go on vacation last summer?", today), ("2025-12-13", [("June to August 2025", 24305, 24307)]))
         lately = "How have I been sleeping lately?"
         self.assertEqual(ask.outside(best(lately), lately, today), "October to December 2026")
         self.assertEqual({record["kind"] for record in best(lately)}, {"sleep"})

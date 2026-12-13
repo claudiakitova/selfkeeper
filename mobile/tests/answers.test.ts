@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
-import { answer, corrected, dataEnds, datesIn, line, outsideTime, prompt, rank, records, search, summary, type Entry } from '../src/core/ask.ts';
+import { answer, corrected, dataEnds, datesIn, instead, line, notice, outsideTime, prompt, rank, records, search, summary, type Entry } from '../src/core/ask.ts';
 import { buildLife } from '../src/core/life.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife, readFiles } from '../src/core/readers.ts';
@@ -26,7 +26,7 @@ const found = (async () => {
 /** What each shape says about Mira, word for word, as tests/test_answers.py has it. */
 const SAID: [string, string][] = [
   ["who do i text the most", "I wrote most with Anna Berg: 1,240 messages. Then Leo Hart (1,122) and Grandpa (821)."],
-  ["who did I talk to least", "I wrote least with Sofia Lind: 111 messages. Then Daniel Ross (181) and Mom (732)."],
+  ["who did I talk to least", "I wrote least with Sofia Lind: 111 messages. Then Daniel Ross (181) and Mom (732). Group chats are left out."],
   ["who did I talk to most in 2024", "In 2024 I wrote most with Anna Berg: 187 messages. Then Leo Hart (173) and Grandpa (145)."],
   ["who did I talk to least in 2025", "In 2025 I wrote least with Sofia Lind: 32 messages. Then Mom (94) and Grandpa (95)."],
   ["who did I talk to least in 2024", "In 2024 I wrote least with Daniel Ross: 26 messages. Then Sofia Lind (44) and Mom (91)."],
@@ -75,7 +75,7 @@ test('each shape says exactly what the computer says', async () => {
   const mine = await found;
   for (const [question, said] of SAID) assert.equal(summary(mine, question, TODAY)?.text, said, question);
   for (const question of ['what did I do last Christmas', 'what happened', 'when did I get my cat?', 'lisbn', 'did i ever go to brazil',
-    'When did I meet Leo?', 'what was my last trip with Leo', 'How many hours did I work in 2024?', 'Мне было грустно недавно?']) {
+    'When did I meet Leo?', 'what was my last trip with Leo', 'How many hours did I work in 2024?']) {
     assert.equal(summary(mine, question, TODAY), null, question);
   }
 });
@@ -126,15 +126,16 @@ test("the testers' questions find better lines", async () => {
   const mine = await found;
   const best = (question: string, n = 3) => rank(mine, question, n, TODAY).map(line);
   assert.deepEqual(new Set(rank(mine, 'what was my last trip', 5, TODAY).map((entry) => entry.kind)), new Set(['trip']));
-  // a holiday with nothing in it, and a question that asks for nothing: the latest lines, my own words first
+  // a question that asks for nothing: the newest lines, the latest month first, my own words first in each month
   assert.deepEqual(best('what happened'), [
-    'Apr 5, 2025 · my note · Two weeks in Japan: Tokyo and a day in Kyoto.',
-    'Apr 15, 2025 · Facebook post · Two weeks in Japan, and I want to stay forever.',
-    'Apr 8, 2025 · Instagram post · Cherry blossoms, finally',
+    'Aug 2025 · messages · Messages with Anna Berg (24), Leo Hart (17), Mom (14), Grandpa (12), Sofia Lind (5)',
+    'Aug 2025 · photos · 2 photos, taken in Berlin (2)',
+    'Aug 2025 · mood · Mood mostly meh (14 days)',
   ]);
-  assert.deepEqual(best('what did I do last Christmas'), best('what happened'));
+  // a holiday with nothing in it: the same holiday the year before, called what it is
   const christmas = await answer(mine, 'what did I do last Christmas', undefined, Infinity, 30, TODAY);
-  assert.ok(christmas.kind === 'found' && christmas.outside === 'December 2025' && christmas.latest === 'August 2025');
+  assert.ok(christmas.kind === 'found' && christmas.outside === 'December 2025' && christmas.latest === 'August 2025' && christmas.instead === 'December 2024');
+  assert.ok(christmas.top.every((entry) => entry.day.startsWith('2024-12')));
   const recently = await answer(mine, 'what have I been up to recently', undefined, Infinity, 30, TODAY);
   assert.ok(recently.kind === 'found' && recently.outside === 'October to December 2026' && recently.latest === 'August 2025');
   assert.equal(dataEnds(mine, 'what did I do in 2010', TODAY), null);
@@ -167,4 +168,81 @@ test("the testers' questions find better lines", async () => {
   assert.deepEqual(datesIn('last Easter', TODAY).spans, [['2026-04', '2026-04']]);
   assert.deepEqual(datesIn('в прошлое Рождество', TODAY).spans, [['2026-01', '2026-01']]);
   assert.deepEqual([...datesIn('Что я делала на Новый год?', TODAY).months], [1]);
+});
+
+test('what seven testers asked on Dec 13, 2026 and got the wrong top result for, as on the computer', async () => {
+  const mine = await found;
+  const meant = (question: string) => corrected(mine, question, TODAY).meant;
+  const top = (question: string, n = 1, today = TODAY) => rank(mine, question, n, today).map(line);
+  const said = (question: string) => summary(mine, question, TODAY)?.text ?? null;
+  // 1. a typo is only a word that is no word
+  for (const question of ['what was I doing a year ago', 'How is Grandpa doing?', 'wat was i doing summer 22', 'стала ли я спать хуже']) {
+    assert.deepEqual(meant(question), [], question);
+  }
+  assert.deepEqual(meant('how many pics in japn'), [['japn', 'japan']]);
+  assert.deepEqual(meant('кагда я была в лисабоне'), [['кагда', 'когда'], ['лисабоне', 'лиссабоне']]);
+  assert.match(top('кагда я была в лисабоне')[0], /^Aug 13, 2021 · trip · Trip to Lisbon/);
+  // 2. a season or holiday with nothing in it: say so, where my data ends, and show the same one earlier
+  const summer = 'what did I do last summer';
+  assert.deepEqual(notice(mine, summer, TODAY, instead(mine, summer, TODAY)), {
+    title: 'Nothing from June to August 2026',
+    line: 'My data ends in August 2025. These are from the latest summer I have, June to August 2025.',
+  });
+  const russian = 'что я делала прошлым летом';
+  assert.deepEqual(notice(mine, russian, TODAY, instead(mine, russian, TODAY)), {
+    title: 'Ничего нет за июнь–август 2026 года',
+    line: 'Мои данные заканчиваются в августе 2025 года. Вот последнее лето, которое у меня есть: июнь–август 2025 года.',
+  });
+  assert.equal(notice(mine, 'where was I last Christmas', TODAY, instead(mine, 'where was I last Christmas', TODAY)).line,
+    'My data ends in August 2025. These are from the latest Christmas I have, December 2024.');
+  assert.equal(instead(mine, 'what was I doing a year ago', TODAY), null);
+  assert.deepEqual(notice(mine, 'what was I doing a year ago', TODAY), { title: 'Nothing from December 2025', line: 'My data ends in August 2025. These are the latest.' });
+  assert.match(top('what was I doing a year ago')[0], /^Aug 2025/);
+  // 3. a season with a year of two or four digits, and its trip first
+  assert.deepEqual(datesIn('wat was i doing summer 22', TODAY).spans, [['2022-06', '2022-08']]);
+  for (const question of ['wat was i doing summer 22', 'summer 2022', 'what did I do in summer 2022']) assert.match(top(question)[0], /^Jul 2, 2022 · trip · Trip to Lisbon/, question);
+  // 4. the newest records, and where my data ends
+  for (const question of ['what is the latest thing you know about me', "what's the newest"]) {
+    assert.equal(said(question), 'My data ends on Aug 28, 2025: these are the newest things I have.');
+    assert.match(top(question)[0], /^Aug 2025/);
+  }
+  // 5. who I lost touch with
+  for (const question of ["who haven't I talked to in a while", 'who did I lose touch with']) {
+    assert.equal(said(question), "I haven't written with Daniel Ross since Jun 25, 2024. Group chats are left out.");
+  }
+  // 6. birthdays: mine isn't known, others' from my calendar or a post, and the next ones from today
+  assert.deepEqual(summary(mine, 'when is my birthday', TODAY), { text: "My own birthday isn't in my data.", records: [], alone: true });
+  const alone = await answer(mine, 'when is my birthday', undefined, Infinity, 30, TODAY);
+  assert.ok(alone.kind === 'found' && alone.alone && !alone.top.length && !alone.records.length);
+  assert.equal(said("when is mom's birthday"), "Mom's birthday is on May 9, from my Facebook post.");
+  assert.equal(said("when is Anna's birthday"), "Anna's birthday is on March 13, from my calendar.");
+  assert.equal(said('whose birthday is coming up'), "The next birthdays are Anna's on March 13, Mom's on May 9 and Grandpa's on June 18.");
+  assert.equal(said('what did i do for my bday'), null);
+  // 7. a kind of record that doesn't reach the time asked
+  assert.equal(said('how many steps did I walk in 2023'), 'My step counts start in January 2024 and end in June 2025, so I have none for 2023.');
+  assert.equal(said('how did I sleep last summer'), 'My sleep records start in January 2024 and end in June 2025, so I have none for June to August 2026.');
+  // 8. where I lived
+  assert.equal(said('where did I live'), "I've lived in Berlin since January 2019.");
+  assert.equal(said('where did I live in 2022'), 'In 2022 I lived in Berlin.');
+  // 9. photos in a place with a typo
+  assert.equal(said('how many pics in japn'), 'I took 26 photos in Japan, all in Tokyo.');
+  // 10. music
+  assert.equal(said('What music did I like?'), 'Fleetwood Mac is who I listened to most.');
+  assert.equal(said('fav song lol'), 'My music history names artists, not songs. Fleetwood Mac is who I listened to most.');
+  const music = await answer(mine, 'What music did I like?', undefined, Infinity, 30, TODAY);
+  assert.ok(music.kind === 'found' && music.top.every((entry) => entry.kind === 'music'));
+  // 11. how I felt around something, and why I changed jobs
+  assert.equal(said('Was I happy at my first design job?'),
+    "My note “First design job” is from Dec 1, 2020, and my mood diary starts in January 2023, so it doesn't say how I felt then.");
+  assert.ok(top('Why did I change jobs?', 5).some((text) => text.startsWith('May 27, 2024 · diary · Last week at the studio. I want to lead projects of my own')));
+  // 12. "now" is my latest month
+  assert.equal(said('am i happy rn'), 'The latest month in my mood diary is August 2025: I marked my mood on 14 days, mostly meh. I have nothing newer.');
+  // 13. what my records don't know, with nothing under it
+  assert.deepEqual(summary(mine, 'wheres grandpa from', TODAY), { text: "My data doesn't say where Grandpa is from.", records: [], alone: true });
+  // 14. the people under a least answer in its order; only what belongs under a sentence
+  const least = await answer(mine, 'who did I talk to least', undefined, Infinity, 30, TODAY);
+  assert.ok(least.kind === 'found');
+  assert.deepEqual(least.top.map((entry) => entry.text.split(':')[0]), ['Sofia Lind', 'Daniel Ross', 'Mom', 'Grandpa', 'Leo Hart']);
+  const lisbon = await answer(mine, 'how many times did I go to Lisbon', undefined, Infinity, 30, TODAY);
+  assert.ok(lisbon.kind === 'found' && !lisbon.records.some((entry) => entry.kind === 'time'));
 });

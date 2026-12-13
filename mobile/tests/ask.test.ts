@@ -105,7 +105,11 @@ test("a tester's everyday questions about Mira, as on the computer", async () =>
   const vacation = 'where did I go on vacation last summer?';
   assert.equal(askedTime(vacation, today), 'June to August 2026');
   const shown = await answer(mine, vacation, undefined, Infinity, 30, today);
-  assert.ok(shown.kind === 'found' && shown.outside === 'June to August 2026' && line(shown.top[0]).includes('Trip to Tokyo'));
+  assert.ok(shown.kind === 'found' && shown.outside === 'June to August 2026' && shown.instead === 'June to August 2025');
+  assert.deepEqual(shown.kind === 'found' && shown.notice, {
+    title: 'Nothing from June to August 2026',
+    line: 'My data ends in August 2025. These are from the latest summer I have, June to August 2025.',
+  });
   const happy = await answer(mine, 'was I happy last year?', undefined, Infinity, 30, today);
   assert.ok(happy.kind === 'found' && happy.outside === undefined);
   const unsure = await answer(mine, vacation, async () => NO_ANSWER, Infinity, 30, today);
