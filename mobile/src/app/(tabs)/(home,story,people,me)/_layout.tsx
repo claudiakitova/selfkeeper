@@ -9,16 +9,17 @@ import { Platform, View } from 'react-native';
 import { InTab } from '../../../ui/tabs';
 import { useColors } from '../../../ui/theme';
 
-/** Where each tab starts: Today (the home folder, first by the alphabet, so a link from outside opens there) on its
- * index, the others on the screen named after them. */
+/** Where each tab starts. Me is the app's first screen (its index: the app opens there, at her word on Dec 13, 2026,
+ * "it will be better if it opens on me, and me is the first tab"); the others start on the screen named after them.
+ * A link from outside to a screen every tab has opens in the home folder, Today's, the first by the alphabet. */
 export const unstable_settings = {
-  anchor: 'index',
+  anchor: 'today',
   story: { anchor: 'story' },
   people: { anchor: 'people' },
-  me: { anchor: 'me' },
+  me: { anchor: 'index' },
 };
 
-const FIRST = ['index', 'story', 'people', 'me'];
+const FIRST = ['index', 'today', 'story', 'people'];
 
 export default function TabStack() {
   const c = useColors();

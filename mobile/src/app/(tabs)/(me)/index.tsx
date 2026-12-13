@@ -100,7 +100,7 @@ export default function Me() {
             tint="music"
             title="Look at the made-up life"
             detail={`${SAMPLE_PERSON}, who doesn't exist`}
-            onPress={() => startWithSample().then(() => router.navigate('/(home)'))}
+            onPress={() => startWithSample().then(() => router.navigate('/today'))}
             last
           />
         ) : null}
