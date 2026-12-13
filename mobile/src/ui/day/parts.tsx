@@ -269,7 +269,7 @@ export function DayFolded({
               accessibilityRole="button"
               accessibilityHint="Opens that day"
               onPress={() => openDay(item.day)}
-              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 30, opacity: pressed ? 0.6 : 1 })}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 30, minHeight: 44, opacity: pressed ? 0.6 : 1 })}
             >
               <T kind="small" style={{ flex: 1 }}>
                 <T kind="small" soft>{`${item.when}  `}</T>

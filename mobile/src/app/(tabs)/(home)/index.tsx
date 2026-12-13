@@ -8,13 +8,14 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, View } from 'react-native';
 
-import { records, summary } from '../../../core/ask.ts';
+import { summary } from '../../../core/ask.ts';
 import type { Note } from '../../../core/life.ts';
 import { building } from '../../../core/progress.ts';
 import { SAMPLE_PERSON } from '../../../core/sample.ts';
 import { askExample, backInTouch, dailyQuestions, dataNotice, dateLabel, greeting, memories, newNote, upcoming } from '../../../core/today.ts';
 import { Label, Pill, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
+import { sharedRecords } from '../../../ui/records';
 import { Loading } from '../../../ui/start';
 import { AskField } from '../../../ui/today/AskField';
 import { BackInTouch } from '../../../ui/today/BackInTouch';
@@ -48,12 +49,23 @@ export default function Today() {
   }, [notes]);
   useFocusEffect(useCallback(() => () => setSaved(null), []));
 
-  const found = useMemo(() => (life ? records(files, life, notes) : []), [life, files, notes]);
+  const found = useMemo(() => (life ? sharedRecords(files, life, notes) : []), [life, files, notes]);
   const questions = useMemo(() => (life ? dailyQuestions(life, found, today) : []), [life, found, today]);
-  const example = useMemo(
-    () => (life ? askExample(life, today, (question) => summary(found, question, today)?.text ?? null, questions) : null),
-    [life, found, today, questions],
-  );
+  // The example's answer needs Ask's word index, which on a life of real size takes a phone over a second to build the
+  // first time. So Today shows first, and the example comes a moment after; Ask then finds the index ready.
+  const [example, setExample] = useState<ReturnType<typeof askExample>>(null);
+  useEffect(() => {
+    if (!life) return undefined;
+    let on = true;
+    const wait = setTimeout(() => {
+      const next = askExample(life, today, (question) => summary(found, question, today)?.text ?? null, questions);
+      if (on) setExample(next);
+    }, 400);
+    return () => {
+      on = false;
+      clearTimeout(wait);
+    };
+  }, [life, found, today, questions]);
   const placeOf = useCallback((id: string) => photos.get(id)?.place, [photos]);
   const memory = useMemo(() => (life ? memories(life, today, placeOf, files.replies) : { cards: [], near: false }), [life, today, placeOf, files]);
   const soon = useMemo(() => (life ? upcoming(life, today, 3, files.replies, files.me) : []), [life, today, files]);

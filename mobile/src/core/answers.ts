@@ -759,8 +759,13 @@ type Birthday = { who: string; month: number; day: number; entry: Entry };
 /** The birthdays my calendar, notes and posts tell (answers.py: birthdays): "Anna's birthday" in my calendar, "Happy
  * birthday, Mom." in a post, "Grandpa turned 90" in a note. "who" is "me" for my own. A birthday wished in a chat isn't
  * read: whose it is can't be told. */
+const BIRTHDAYS = new WeakMap<Entry[], Birthday[]>(); // read once per list of lines: five patterns over every dated line
+
 function birthdays(found: Entry[]): Birthday[] {
+  const had = BIRTHDAYS.get(found);
+  if (had) return had;
   const out: Birthday[] = [];
+  BIRTHDAYS.set(found, out);
   for (const entry of found) {
     if (!BIRTHDAY_KINDS.includes(entry.kind) || entry.day.length !== 10) continue;
     for (const pattern of BIRTHDAY_LINES) {

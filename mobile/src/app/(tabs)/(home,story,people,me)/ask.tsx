@@ -19,7 +19,7 @@ import { AccessibilityInfo, Keyboard, KeyboardAvoidingView, Platform, StyleSheet
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MODEL_NAME, modelStatus, PHONE_CHARS, writeOnPhone, type ModelStatus } from '../../../../modules/on-device-model';
-import { answer, examples, records } from '../../../core/ask.ts';
+import { answer, examples } from '../../../core/ask.ts';
 import { count } from '../../../core/dates.ts';
 import { draft, first, latest, pairs, type First, type Turn } from '../../../core/twin.ts';
 import { boxWords } from '../../../ui/ask/box.ts';
@@ -34,6 +34,7 @@ import { TwinTurn, type Said } from '../../../ui/ask/twin';
 import { LIFE_WORDS, TWIN_WORDS, UNHEARD } from '../../../ui/ask/words';
 import { Chip, Label, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
+import { sharedRecords } from '../../../ui/records';
 import { ModelLine } from '../../../ui/model';
 import { Loading } from '../../../ui/start';
 import { useColors } from '../../../ui/theme';
@@ -57,14 +58,14 @@ export default function Ask() {
   useHideTabBar(); // the field at the bottom takes the tab bar's place
 
   // ---------- what there is to ask, and to answer from ----------
-  const found = useMemo(() => (life ? records(files, life, notes) : []), [life, files, notes]);
+  const found = useMemo(() => (life ? sharedRecords(files, life, notes) : []), [life, files, notes]);
   const tries = useMemo(
     () => (life ? examples(life, source === 'sample' ? 'When did I meet Leo?' : undefined, found) : []),
     [life, source, found],
   );
   const replies = useMemo(() => pairs(files), [files]);
   // my replies are already here, as what I answered before: the lines of my life come without the chat lines
-  const lines = useMemo(() => (life ? records(files, life, notes, false) : []), [life, files, notes]);
+  const lines = useMemo(() => (life ? sharedRecords(files, life, notes, false) : []), [life, files, notes]);
   // the people I answered most: who a message can be from
   const people = useMemo(() => {
     const n = new Map<string, number>();

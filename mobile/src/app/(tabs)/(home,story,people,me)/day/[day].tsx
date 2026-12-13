@@ -60,7 +60,7 @@ export default function DayScreen() {
               accessibilityRole="button"
               accessibilityHint="Opens the trip"
               onPress={() => router.push(`/trip/${trip.start}`)}
-              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, opacity: pressed ? 0.6 : 1 })}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, opacity: pressed ? 0.6 : 1 })}
             >
               <View style={{ width: 20, alignItems: 'center' }}>
                 <Icon name="trip" size={15} color={c.accent} />
@@ -110,7 +110,7 @@ export default function DayScreen() {
                 accessibilityRole="button"
                 accessibilityHint={`Opens my page about ${item.person}`}
                 onPress={() => router.push({ pathname: '/person/[name]', params: { name: item.person as string } })}
-                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, opacity: pressed ? 0.6 : 1 })}
+                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, opacity: pressed ? 0.6 : 1 })}
               >
                 <View style={{ width: 20, alignItems: 'center' }}>
                   <Icon name="message" size={15} color={c.accent} />
