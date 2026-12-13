@@ -11,11 +11,12 @@ import { moodLine, sleepLine, stepsLine, tripPlaces, type Life, type MonthView, 
 import type { Trip } from '../core/places.ts';
 import { Icon, T, Thumb, type IconName } from './kit';
 import { useLife } from './LifeContext';
+import { PhotoButton } from './story/rows';
 import { hue, space, useColors, type Hue } from './theme';
 
-/** A row of photos that fills the width it's given: the same size in every card, however many there are. */
-export function Strip({ ids, n = 4, onPress }: { ids: string[]; n?: number; onPress?: (id: string) => void }) {
-  const { photos, source } = useLife();
+/** A row of photos that fills the width it's given: the same size in every card, however many there are. Each is a
+ * button named for what it is ("Photo, Dec 15, 2021, Berlin") that opens it, with the others of `set` beside it. */
+export function Strip({ ids, n = 4, set }: { ids: string[]; n?: number; set?: string }) {
   const window = useWindowDimensions();
   const [width, setWidth] = useState(Math.min(window.width, 700) - space.gutter * 2 - 38); // a card's inside, until measured
   const gap = 6;
@@ -24,15 +25,7 @@ export function Strip({ ids, n = 4, onPress }: { ids: string[]; n?: number; onPr
   return (
     <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', gap }}>
       {ids.slice(0, n).map((id) => (
-        <Thumb
-          key={id}
-          id={id}
-          size={size}
-          radius={10}
-          sample={source === 'sample'}
-          place={photos.get(id)?.place}
-          onPress={onPress ? () => onPress(id) : undefined}
-        />
+        <PhotoButton key={id} id={id} set={set} size={size} radius={10} />
       ))}
     </View>
   );

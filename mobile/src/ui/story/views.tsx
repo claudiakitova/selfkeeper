@@ -1,27 +1,26 @@
 // The three ways to look at My story: years in chapters by where I lived, every trip, and the places I lived and went.
 
 import { router } from 'expo-router';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { when } from '../../core/dates.ts';
-import { homeRuns, tripPlaces, type Life } from '../../core/life.ts';
+import { homeRuns, type Life } from '../../core/life.ts';
 import {
+  chapterLine,
   chapters,
-  chapterSpan,
   chapterTitle,
   countriesBeen,
   countryLine,
-  tripCover,
-  tripsByYear,
-  tripWhen,
+  dataEnds,
+  homeStay,
+  tripsInOrder,
   yearCover,
   yearLine,
 } from '../../core/story.ts';
 import { Button, Card, Icon, Label, Segmented, T } from '../kit';
 import { useLife } from '../LifeContext';
 import { hue, useColors } from '../theme';
-import { PictureRow, RowCard } from './rows';
+import { Head, PictureRow, RowCard, SectionLabel, TripRows } from './rows';
 
 /** Years, in chapters by where I lived: one picture, the year and one line each. */
 export function YearsView({ life }: { life: Life }) {
@@ -51,11 +50,13 @@ export function YearsView({ life }: { life: Life }) {
       {story.map((chapter) => (
         <View key={`${chapter.place}${chapter.from}`} style={{ gap: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 10, paddingHorizontal: 4 }}>
-            <T kind="heading" style={{ fontSize: 23, lineHeight: 29 }}>
-              {chapterTitle(chapter, only)}
-            </T>
+            <Head>
+              <T kind="heading" style={{ fontSize: 23, lineHeight: 29 }}>
+                {chapterTitle(chapter, only)}
+              </T>
+            </Head>
             <T kind="small" soft>
-              {`${chapterSpan(chapter)} · ${chapter.length}${chapter.asOf ? ` by ${chapter.asOf}` : ''}`}
+              {chapterLine(chapter)}
             </T>
           </View>
           <RowCard>
@@ -76,7 +77,7 @@ export function YearsView({ life }: { life: Life }) {
             })}
           </RowCard>
           {!chapter.place ? (
-            <Pressable accessibilityRole="button" onPress={() => router.push('/homes')} hitSlop={8} style={{ paddingHorizontal: 4 }}>
+            <Pressable accessibilityRole="button" onPress={() => router.push('/homes')} style={{ paddingHorizontal: 4, paddingVertical: 12, minHeight: 44 }}>
               <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
                 {only ? 'Say where I lived, to see my years in chapters' : 'Say where I lived then'}
               </T>
@@ -88,14 +89,14 @@ export function YearsView({ life }: { life: Life }) {
   );
 }
 
-/** Every trip, newest first, under the year it started. A trip opens the month it started in. */
+const TRIPS = 20; // trips shown before "Show all"
+
+/** Every trip in one list, newest first (or oldest): each card already says its year, so there are no year headings.
+ * A trip opens its own page. A long list shows the first 20 and "Show all". */
 export function TripsView({ life }: { life: Life }) {
-  const { photos, newestFirst, changePrefs } = useLife();
-  const groups = useMemo(() => tripsByYear(life.trips, newestFirst), [life, newestFirst]);
-  const covers = useMemo(() => {
-    const photoOf = (id: string) => photos.get(id);
-    return new Map(life.trips.map((trip) => [trip.start, tripCover(trip, life.months, photoOf)]));
-  }, [life, photos]);
+  const { newestFirst, changePrefs } = useLife();
+  const [all, setAll] = useState(false);
+  const trips = useMemo(() => tripsInOrder(life.trips, newestFirst), [life, newestFirst]);
   if (!life.trips.length) {
     return (
       <Card>
@@ -120,28 +121,10 @@ export function TripsView({ life }: { life: Life }) {
           />
         </View>
       ) : null}
-      {groups.map((group) => (
-        <View key={group.year} style={{ gap: 8 }}>
-          <View style={{ paddingHorizontal: 4 }}>
-            <Label>{group.year}</Label>
-          </View>
-          <RowCard>
-            {group.trips.map((trip, i) => (
-              <PictureRow
-                key={trip.start}
-                first={i === 0}
-                cover={covers.get(trip.start) ?? null}
-                icon="trip"
-                title={tripPlaces(trip)}
-                line={[tripWhen(trip), trip.countries.slice(0, 3).join(', ')].filter(Boolean).join(' · ')}
-                extra={trip.note || undefined}
-                hint="Opens the month it started"
-                onPress={() => router.push(`/month/${trip.start.slice(0, 7)}`)}
-              />
-            ))}
-          </RowCard>
-        </View>
-      ))}
+      <TripRows trips={all ? trips : trips.slice(0, TRIPS)} />
+      {trips.length > TRIPS ? (
+        <Button title={all ? 'Show fewer' : `Show all ${trips.length} trips`} kind="quiet" onPress={() => setAll(!all)} />
+      ) : null}
       <T kind="tiny" soft style={{ paddingHorizontal: 4 }}>
         A trip is days away from home, worked out from where my photos were taken. If home is wrong, the trips are too: say
         where I lived under Places.
@@ -152,19 +135,18 @@ export function TripsView({ life }: { life: Life }) {
 
 /** Where I lived, with the way to correct it, then the countries and towns I've been to in the order I first went. */
 export function PlacesView({ life }: { life: Life }) {
-  const { homes } = useLife();
+  const { homes, today } = useLife();
   const c = useColors();
   const runs = useMemo(() => homeRuns(life.homes), [life]);
   const countries = useMemo(() => countriesBeen(life, runs, life.countryOf), [life, runs]);
   const lastMonth = runs.length ? runs[runs.length - 1].until : '';
+  const asOf = dataEnds(lastMonth, today);
   // the last home is "now" by the same rule as the chapters: no years with an unknown home after it
   const stillThere = useMemo(() => chapters(life.years, runs).pop()?.now ?? false, [life, runs]);
   return (
     <View style={{ gap: 18 }}>
       <View style={{ gap: 8 }}>
-        <View style={{ paddingHorizontal: 4 }}>
-          <Label>Where I lived</Label>
-        </View>
+        <SectionLabel label="Where I lived" />
         <Card style={{ gap: 0 }}>
           {runs.length ? (
             runs.map((run, i) => {
@@ -188,7 +170,7 @@ export function PlacesView({ life }: { life: Life }) {
                   <View style={{ flex: 1, paddingBottom: i < runs.length - 1 ? 16 : 4 }}>
                     <T kind="subheading">{run.place}</T>
                     <T kind="small" soft>
-                      {stay(run.from, run.until, now)}
+                      {homeStay(run, now, asOf)}
                     </T>
                   </View>
                 </View>
@@ -212,9 +194,11 @@ export function PlacesView({ life }: { life: Life }) {
 
       {countries.length ? (
         <View style={{ gap: 8 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'baseline', paddingHorizontal: 4, gap: 8 }}>
-            <View style={{ flex: 1 }}>
-              <Label>Countries and towns</Label>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', paddingHorizontal: 4, columnGap: 8 }}>
+            <View style={{ flexGrow: 1 }}>
+              <Head>
+                <Label>Countries and towns</Label>
+              </Head>
             </View>
             <T kind="tiny" soft>
               in the order I first went
@@ -222,7 +206,7 @@ export function PlacesView({ life }: { life: Life }) {
           </View>
           <Card style={{ padding: 0, gap: 0 }}>
             {countries.map((country, i) => {
-              const line = countryLine(country, stillThere ? lastMonth : '');
+              const line = countryLine(country);
               return (
                 <View
                   key={country.country || 'other'}
@@ -256,10 +240,4 @@ export function PlacesView({ life }: { life: Life }) {
       ) : null}
     </View>
   );
-}
-
-/** "Jan 2019 to now", "Mar 2012 to Feb 2016", or one month. */
-function stay(from: string, until: string, now: boolean): string {
-  if (now) return `${when(from)} to now`;
-  return from === until ? when(from) : `${when(from)} to ${when(until)}`;
 }

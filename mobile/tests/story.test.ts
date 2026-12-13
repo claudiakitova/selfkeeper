@@ -9,19 +9,26 @@ import { buildLife, homeRuns, type MonthView, type YearView } from '../src/core/
 import { Towns, type Trip } from '../src/core/places.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 import {
+  chapterLine,
   chapters,
   chapterSpan,
   chapterTitle,
   countriesBeen,
   countryLine,
+  dataEnds,
+  firstsByMonth,
+  homeStay,
   monthCover,
-  monthCounts,
   monthLine,
+  moodWords,
+  mostTalked,
   shorten,
   stayLength,
-  tripsByYear,
+  tripsInOrder,
   tripWhen,
   yearCover,
+  yearHome,
+  yearLead,
   yearLine,
 } from '../src/core/story.ts';
 
@@ -42,10 +49,14 @@ test("Mira: one chapter, Berlin, 2019 to now", () => {
   assert.equal(chapterSpan(berlin), '2019 to now');
   // opened long after the data stops: the stay isn't counted to a day the data doesn't reach
   const later = chapters(life.years, runs, false, '2026-12-13')[0];
-  assert.equal(chapterSpan(later), 'since 2019');
+  assert.equal(chapterSpan(later), 'Jan 2019 to Aug 2025, where my data ends');
   assert.equal(later.asOf, 'Aug 2025');
-  assert.equal(chapters(life.years, runs, false, '2025-10-01')[0].asOf, '', 'two months on, it is still now');
-  assert.equal(berlin.length, '7 years');
+  assert.equal(chapterLine(later), 'Jan 2019 to Aug 2025, where my data ends · almost 7 years');
+  assert.equal(chapters(life.years, runs, false, '2025-09-20')[0].asOf, '', 'a month on, it is still now');
+  assert.equal(chapters(life.years, runs, false, '2025-10-01')[0].asOf, 'Aug 2025', 'two months on, the data has stopped');
+  // Jan 2019 to Aug 2025 is 6 years and 8 months: never "7 years"
+  assert.equal(berlin.length, 'almost 7 years');
+  assert.equal(chapterLine(berlin), '2019 to now · almost 7 years');
   assert.deepEqual(berlin.years, ['2019', '2020', '2021', '2022', '2023', '2024', '2025']);
   assert.deepEqual(chapters(life.years, runs, true)[0].years, ['2025', '2024', '2023', '2022', '2021', '2020', '2019']);
 });
@@ -90,23 +101,84 @@ test('Mira: a month has a cover and a short line', () => {
   const april = life.months.get('2025-04') as MonthView;
   const cover = monthCover(april, photoOf) as string;
   assert.ok(april.photoIds.includes(cover));
-  assert.equal(monthLine(april), 'Two weeks in Japan');
+  assert.equal(monthLine(april), 'Two weeks in Japan · Read Kitchen');
   const quiet = life.months.get('2024-05') as MonthView;
-  assert.equal(monthLine(quiet, 'Berlin'), ''); // a quiet month at home: only its counts
-  assert.match(monthCounts(quiet), /^1 photo · \d+ messages$/);
+  assert.equal(monthLine(quiet, 'Berlin'), ''); // a quiet month at home: a short row, no counts
   assert.equal(monthLine(life.months.get('2021-08') as MonthView, 'Berlin'), 'Lisbon and Sintra');
 });
 
-test('Mira: trips newest first under their years, and the countries in the order I first went', () => {
-  const byYear = tripsByYear(life.trips);
-  assert.deepEqual(byYear.map((g) => g.year), ['2025', '2023', '2022', '2021', '2019']);
-  assert.equal(byYear[0].trips[0].places[0], 'Tokyo');
+test('Mira 2021: the year page leads with the year in short, and month rows say what happened in words, never counts', () => {
+  const year = life.years.find((y) => y.year === '2021') as YearView;
+  const lead = yearLead(year);
+  assert.equal(lead, 'Mostly in Berlin and Lisbon. Talked most with Leo Hart, Grandpa and Anna Berg. Listened most to Fleetwood Mac, Radiohead and Tame Impala.');
+  assert.ok(!/\d/.test(lead), 'no count in the lead');
+  assert.equal(yearHome(year, lead), '', 'the lead already names home');
+  assert.equal(yearHome({ home: 'Oslo' }, lead), 'Home: Oslo');
+  assert.equal(mostTalked(year), 'Leo Hart');
+  const met = firstsByMonth(life.people);
+  const lines = year.months.map((m) => monthLine(m, life.homes.get(m.month), { top: mostTalked(year), met: met.get(m.month) }));
+  assert.deepEqual(lines, [
+    'Talked most with Anna Berg',
+    'Talked most with Grandpa',
+    'Met Leo', // my note says it: not "First messages with Leo Hart" again
+    'Read Klara and the Sun',
+    '', '', '',
+    'Lisbon and Sintra',
+    '', '', '', '',
+  ]);
+  for (const line of lines) assert.ok(!/\d+ (photo|message|post)/.test(line), line);
+});
+
+test('a month with someone new says so, and a book I finished', () => {
+  const month = { ...(life.months.get('2024-05') as MonthView), books: [['2024-05-03', 'Middlemarch', 'George Eliot']] as [string, string, string][] };
+  assert.equal(monthLine(month, 'Berlin', { met: ['Sofia Lind'] }), 'First messages with Sofia Lind · Read Middlemarch');
+});
+
+test("a mood says what the diary's own marks mean, once, and counts the days marked", () => {
+  const days = (mood: string, n: number) => Array.from({ length: n }, (_, i) => [`2021-03-${String(i + 1).padStart(2, '0')}`, mood] as [string, string]);
+  assert.equal(moodWords(days('rad', 14)), "Mood mostly rad, my diary's best mark (14 days marked)");
+  assert.equal(moodWords(days('good', 3)), 'Mood mostly good (3 days marked)');
+  assert.equal(moodWords([...days('awful', 2), ...days('good', 1)]), "Mood mostly awful, my diary's lowest mark (3 days marked)");
+  assert.equal(moodWords([['2021-03-01', '4'], ['2021-03-02', '3,5']]), 'Mood 3.8 on average (2 days marked)');
+  assert.equal(moodWords([]), '');
+});
+
+test('how long a stay was never claims more than the months', () => {
+  assert.equal(stayLength(12), '1 year');
+  assert.equal(stayLength(14), '1 year');
+  assert.equal(stayLength(15), 'over 1 year');
+  assert.equal(stayLength(19), 'over 1 year');
+  assert.equal(stayLength(20), 'almost 2 years');
+  assert.equal(stayLength(79), 'over 6 years'); // 6 years 7 months
+  assert.equal(stayLength(80), 'almost 7 years'); // Jan 2019 to Aug 2025, both months counted
+  assert.equal(stayLength(84), '7 years');
+});
+
+test('"to now" only while my data is fresh', () => {
+  assert.equal(dataEnds('2025-08', '2025-08-30'), '');
+  assert.equal(dataEnds('2025-08', '2025-09-30'), '');
+  assert.equal(dataEnds('2025-08', '2025-10-01'), 'Aug 2025');
+  assert.equal(dataEnds('2025-08', '2026-12-13'), 'Aug 2025');
+  assert.equal(dataEnds('', '2026-12-13'), '');
+  const run = { place: 'Berlin', from: '2019-01', until: '2025-08' };
+  assert.equal(homeStay(run, true, dataEnds(run.until, '2026-12-13')), 'Jan 2019 to Aug 2025, where my data ends');
+  assert.equal(homeStay(run, true, dataEnds(run.until, '2025-09-02')), 'Jan 2019 to now');
+  assert.equal(homeStay(run, false), 'Jan 2019 to Aug 2025');
+  assert.equal(homeStay({ place: 'Riga', from: '2015-03', until: '2015-03' }, false), 'Mar 2015');
+});
+
+test('Mira: trips newest first in one list with no year headings, and the countries in the order I first went', () => {
+  const inOrder = tripsInOrder(life.trips);
+  assert.deepEqual(inOrder.map((t) => t.start.slice(0, 4)), ['2025', '2023', '2022', '2021', '2019']);
+  assert.equal(inOrder[0].places[0], 'Tokyo');
+  assert.deepEqual(tripsInOrder(life.trips, false).map((t) => t.start), life.trips.map((t) => t.start));
   assert.match(tripWhen(life.trips[0]), /^\w{3} \d+.* · \d+ days$/);
   const countries = countriesBeen(life, runs, life.countryOf);
   assert.deepEqual(countries.map((c) => c.country), ['Germany', 'Poland', 'Portugal', 'Turkey', 'Japan']);
   assert.equal(countries[0].towns[0], 'Berlin');
-  assert.equal(countryLine(countries[0], runs[runs.length - 1].until), 'Home in Berlin, 2019 to now');
-  assert.equal(countryLine(countries[2], runs[runs.length - 1].until), '2 trips · first Aug 2021');
+  // Berlin as home is said once, under Where I lived; the Germany row doesn't repeat it
+  assert.equal(countryLine(countries[0]), '');
+  assert.equal(countryLine(countries[2]), '2 trips · first Aug 2021');
 });
 
 // Made-up lives with several homes, written as years and runs.
@@ -125,7 +197,8 @@ test('several homes: a chapter for each, in order, and a town that comes back is
   const story = chapters(years, homes);
   assert.deepEqual(story.map((c) => chapterTitle(c, story.length === 1)), ['Porto', 'Vienna', 'Porto again']);
   assert.deepEqual(story.map(chapterSpan), ['2008 to 2012', '2012 to 2016', '2016 to now']);
-  assert.deepEqual(story.map((c) => c.length), ['4 years', '4 years', '11 years']);
+  // Sep 2008 to Jun 2012 is 3 years 10 months; Jul 2012 to Feb 2016 is 3 years 8 months; Mar 2016 to Nov 2026, 10 years 9 months
+  assert.deepEqual(story.map((c) => c.length), ['almost 4 years', 'almost 4 years', 'almost 11 years']);
   assert.deepEqual(story[2].years, ['2016', '2017', '2026']);
   const newest = chapters(years, homes, true);
   assert.deepEqual(newest.map((c) => c.place), ['Porto', 'Vienna', 'Porto']);
@@ -163,7 +236,7 @@ test('a gap between homes is its own chapter, and an old home is not "now"', () 
   assert.equal(chapterSpan(story[0]), '2001 to 2003');
   assert.equal(chapterSpan(story[1]), '2005');
   assert.equal(chapterSpan(story[2]), '2009 to 2011'); // later years with no home: I don't know I'm still there
-  assert.equal(story[2].length, '2 years');
+  assert.equal(story[2].length, 'over 2 years'); // Jan 2009 to Apr 2011
   assert.equal(chapterSpan(story[3]), '2013');
 });
 
@@ -182,7 +255,7 @@ test('a short first home and a move in the middle of a year', () => {
   ];
   const story = chapters([y('2018', 'Toruń'), y('2019', 'Toruń')], homes);
   assert.deepEqual(story.map((c) => c.place), ['Toruń']);
-  assert.equal(story[0].length, '2 years');
+  assert.equal(story[0].length, 'almost 2 years'); // May 2018 to Dec 2019: 20 months
   const year: YearView = {
     year: '2018', photos: 0, places: [], line: '', yearNotes: [], months: [], trips: 0, notes: 0, messages: 0, posts: 0, home: 'Toruń',
   };
@@ -192,7 +265,7 @@ test('a short first home and a move in the middle of a year', () => {
 test('lines are short and cut at a word', () => {
   assert.equal(stayLength(1), '1 month');
   assert.equal(stayLength(8), '8 months');
-  assert.equal(stayLength(17), '1 year');
+  assert.equal(stayLength(17), 'over 1 year');
   const long = shorten('Spent the whole summer restoring the old boat with Grandpa at the lake house near Tampere', 40);
   assert.ok(long.length <= 40 && long.endsWith('…') && !long.includes(' …'), long);
   const trip = (start: string, days: number, note = ''): Trip => ({ start, end: start, visits: [], places: ['Bergen'], countries: [], photos: 0, days, note });

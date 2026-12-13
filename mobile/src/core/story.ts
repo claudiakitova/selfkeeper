@@ -3,8 +3,8 @@
 // tested in Node.
 
 import { count, joined, span, when } from './dates.ts';
-import type { MonthView, YearView } from './life.ts';
-import type { Trip } from './places.ts';
+import { mostCommon, type MonthView, type Person, type YearView } from './life.ts';
+import { fixed1, type Trip } from './places.ts';
 
 /** A home run, as homeRuns gives it. */
 export type Run = { place: string; from: string; until: string };
@@ -22,7 +22,7 @@ export type Chapter = {
   now: boolean;
   /** when what I know stops well before today, the month it stops at ("Aug 2025"), for the home I'm still in; else "" */
   asOf: string;
-  /** how long, in words: "7 years", "8 months" */
+  /** how long, in words: "6 years", "almost 7 years", "8 months" */
   length: string;
   years: string[];
 };
@@ -35,11 +35,28 @@ function monthsBetween(from: string, until: string): number {
   return (by - ay) * 12 + ((bm || 12) - (am || 1)) + 1;
 }
 
-/** "7 years", "1 year", "8 months": a stay, rounded to whole years once it's a year or more. */
+/**
+ * How long a stay was, in words that never claim more than the months: "8 months", "2 years", "over 6 years",
+ * "almost 7 years". Whole years when a year is short by under three months; "over" when three to seven months more;
+ * "almost" the next year when eight months or more.
+ */
 export function stayLength(months: number): string {
   if (months < 12) return months === 1 ? '1 month' : `${months} months`;
-  const years = Math.round(months / 12);
-  return years === 1 ? '1 year' : `${years} years`;
+  const years = Math.floor(months / 12);
+  const rest = months % 12;
+  const n = (k: number) => (k === 1 ? '1 year' : `${k} years`);
+  if (rest >= 8) return `almost ${n(years + 1)}`;
+  if (rest >= 3) return `over ${n(years)}`;
+  return n(years);
+}
+
+/**
+ * Where my data stops, when that is well before today: the last month it knows ("Aug 2025") once today is two months
+ * or more past it, so "to now" is said only while the data is fresh. "" when it is fresh or either is unknown.
+ */
+export function dataEnds(lastMonth: string, today: string): string {
+  if (!lastMonth || !today) return '';
+  return monthsBetween(lastMonth, today.slice(0, 7)) > 2 ? when(lastMonth) : '';
 }
 
 /**
@@ -51,9 +68,9 @@ export function stayLength(months: number): string {
  * - Years next to each other with the same home make one chapter. A town that comes back later is a new chapter.
  * - A chapter's span is when that town was home (from the runs), not just its years. The last chapter is "to now" when
  *   its home reaches the last month any home is known for; if years with no known home come after it, it isn't.
- * - With `today` ("YYYY-MM-DD"): when that last month is more than three months back, my data has stopped, not my stay.
- *   The chapter then says since when and up to which month it knows (asOf), so "to now · 7 years" never counts a stay
- *   to a day the data doesn't reach.
+ * - With `today` ("YYYY-MM-DD"): when that last month is two months or more back (dataEnds), my data has stopped, not
+ *   my stay. The chapter then says up to which month it knows (asOf), so "to now" never counts a stay to a day the
+ *   data doesn't reach.
  *
  * Oldest first; newestFirst turns both the chapters and the years inside them around.
  */
@@ -80,7 +97,7 @@ export function chapters(years: Pick<YearView, 'year' | 'home'>[], runs: Run[], 
       chapter.from = mine.length ? mine[0].from : `${first}-01`;
       chapter.until = mine.length ? mine[mine.length - 1].until : `${end}-12`;
       chapter.now = chapter.until === lastMonth && chapter === out[out.length - 1];
-      if (chapter.now && today && monthsBetween(lastMonth, today.slice(0, 7)) > 4) chapter.asOf = when(lastMonth);
+      if (chapter.now) chapter.asOf = dataEnds(lastMonth, today);
       chapter.length = stayLength(monthsBetween(chapter.from, chapter.until));
     } else {
       chapter.from = `${first}-01`;
@@ -92,13 +109,26 @@ export function chapters(years: Pick<YearView, 'year' | 'home'>[], runs: Run[], 
   return out.reverse().map((chapter) => ({ ...chapter, years: [...chapter.years].reverse() }));
 }
 
-/** "2019 to now", "2019 to 2022", "2022": a chapter's years, never as a dash between two years. */
+/** "2019 to now", "2019 to 2022", "2022": a chapter's years, never as a dash between two years. When my data ends well
+ * before today: "Jan 2019 to Aug 2025, where my data ends". */
 export function chapterSpan(chapter: Pick<Chapter, 'from' | 'until' | 'now'> & { asOf?: string }): string {
   const a = yearOf(chapter.from);
   const b = yearOf(chapter.until);
-  if (chapter.now && chapter.asOf) return `since ${a}`;
+  if (chapter.now && chapter.asOf) return `${when(chapter.from)} to ${chapter.asOf}, where my data ends`;
   if (chapter.now) return `${a} to now`;
   return a === b ? a : `${a} to ${b}`;
+}
+
+/** The line under a chapter's town: "2019 to now · 7 years", "Jan 2019 to Aug 2025, where my data ends · almost 7 years". */
+export function chapterLine(chapter: Pick<Chapter, 'from' | 'until' | 'now' | 'asOf' | 'length'>): string {
+  return `${chapterSpan(chapter)} · ${chapter.length}`;
+}
+
+/** A home on Places: "Jan 2019 to now", "Jan 2019 to Aug 2025, where my data ends", "Mar 2012 to Feb 2016", one month. */
+export function homeStay(run: Run, now: boolean, asOf = ''): string {
+  if (now && asOf) return `${when(run.from)} to ${asOf}, where my data ends`;
+  if (now) return `${when(run.from)} to now`;
+  return run.from === run.until ? when(run.from) : `${when(run.from)} to ${when(run.until)}`;
 }
 
 /** A chapter's heading: the town, "Berlin again", or what's honest when home isn't known. */
@@ -156,11 +186,37 @@ export function yearLine(year: YearView, runs: Run[] = []): string {
   return fit(parts);
 }
 
+/** The person I wrote with most in a year (messages both ways, groups left out), or "". */
+export function mostTalked(year: Pick<YearView, 'months'>): string {
+  const sums = new Map<string, number>();
+  for (const month of year.months) for (const [name, n] of month.talk) if (!name.endsWith(' (group)')) sums.set(name, (sums.get(name) ?? 0) + n);
+  return mostCommon(sums, 1)[0]?.[0] ?? '';
+}
+
+/** month → the people whose first message with me was that month (groups left out), for "First messages with Leo". */
+export function firstsByMonth(people: Pick<Person, 'name' | 'first' | 'group'>[]): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const person of people) {
+    if (person.group || !person.first) continue;
+    const month = person.first.slice(0, 7);
+    const list = out.get(month);
+    if (list) list.push(person.name);
+    else out.set(month, [person.name]);
+  }
+  return out;
+}
+
 /**
- * One short line for a month on its year's screen: my notes, then its trips, then where I was if it wasn't home. A quiet
- * month at home gets no line (only its counts), so the months where something happened stand out.
+ * One short line, in words, for a month on its year's screen, and no counts: my notes, then its trips, then where I was
+ * if it wasn't home, then someone I wrote with for the first time, then the person I talked with most when that isn't
+ * the year's usual one (the year's own lead already names them), then a book I finished. A month with none of these
+ * gets "" and shows as a quiet short row, so the months where something happened stand out.
  */
-export function monthLine(month: MonthView, home?: string | null): string {
+export function monthLine(
+  month: MonthView,
+  home?: string | null,
+  context: { top?: string; met?: string[] } = {},
+): string {
   const parts: string[] = [];
   for (const note of month.notes) parts.push(note.title);
   for (const trip of [...month.trips].sort(longest)) parts.push(tripName(trip));
@@ -168,19 +224,52 @@ export function monthLine(month: MonthView, home?: string | null): string {
     const where = month.places[0]?.[0] ?? month.visited[0]?.[0];
     if (where && where !== home) parts.push(`In ${where}`);
   }
-  return fit(parts, 56);
+  const said = parts.join(' ').toLowerCase();
+  // someone new, unless my own note already says it ("Met Leo")
+  const met = (context.met ?? []).filter((name) => !said.includes(name.split(' ')[0].toLowerCase()));
+  if (met.length) parts.push(`First messages with ${joined(met.slice(0, 2))}`);
+  const top = month.talk.find(([name]) => !name.endsWith(' (group)'))?.[0];
+  if (top && context.top !== undefined && top !== context.top && !met.includes(top)) parts.push(`Talked most with ${top}`);
+  for (const [, title] of month.books) parts.push(`Read ${title}`);
+  return fit(parts, 72);
 }
 
-/** A month's counts for its row: "24 photos · 312 messages". */
-export function monthCounts(month: Pick<MonthView, 'photos' | 'talk' | 'posts'>): string {
-  const messages = month.talk.reduce((sum, [, n]) => sum + n, 0);
-  return [
-    month.photos ? count(month.photos, 'photo') : '',
-    messages ? count(messages, 'message') : '',
-    month.posts.length ? count(month.posts.length, 'post') : '',
-  ]
-    .filter(Boolean)
-    .join(' · ');
+/** The lead of a year's page: its line in words ("Mostly in Berlin and Lisbon. Talked most with ..."), without the
+ * sentences that are only a count ("4 posts."), since the page shows what they count. */
+export function yearLead(year: Pick<YearView, 'line'>): string {
+  return year.line
+    .split(/(?<=\.)\s+/)
+    .filter((sentence) => sentence && !/^[\d,]+ [a-z ]+\.$/i.test(sentence.trim()))
+    .join(' ');
+}
+
+/** "Home: Berlin" under a year's title, unless the lead already starts by naming it ("Mostly in Berlin ..."). */
+export function yearHome(year: Pick<YearView, 'home'>, lead: string): string {
+  if (!year.home) return '';
+  return lead.startsWith(`Mostly in ${year.home}`) ? '' : `Home: ${year.home}`;
+}
+
+/** The marks a mood diary gives, best first, and what the ones a stranger wouldn't know mean. */
+const MARKS: Record<string, string> = { rad: "my diary's best mark", meh: "my diary's middle mark", awful: "my diary's lowest mark" };
+
+/**
+ * A month's mood in words a stranger understands: "Mood mostly rad, my diary's best mark (14 days marked)", or
+ * "Mood 3.8 on average (23 days marked)" for moods kept as numbers.
+ */
+export function moodWords(days: [string, string][]): string {
+  if (!days.length) return '';
+  const values = days.map(([, mood]) => mood.trim());
+  const marked = `(${count(values.length, 'day')} marked)`;
+  const numbers = values.map((v) => (/^[+-]?(\d+([.,]\d*)?|[.,]\d+)$/.test(v) ? Number(v.replace(',', '.')) : null));
+  if (numbers.every((x) => x !== null)) {
+    const average = (numbers as number[]).reduce((a, b) => a + b, 0) / numbers.length;
+    return `Mood ${fixed1(average)} on average ${marked}`;
+  }
+  const times = new Map<string, number>();
+  for (const v of values) times.set(v, (times.get(v) ?? 0) + 1);
+  const top = mostCommon(times, 1)[0][0];
+  const gloss = MARKS[top.toLowerCase()];
+  return `Mood mostly ${top}${gloss ? `, ${gloss}` : ''} ${marked}`;
 }
 
 /** What the cover rules need to know about a photo: its day and, if known, its place. */
@@ -252,17 +341,10 @@ export function tripWhen(trip: Pick<Trip, 'start' | 'end' | 'days'>): string {
   return `${span(trip.start, trip.end)} · ${trip.days === 1 ? '1 day' : `${trip.days} days`}`;
 }
 
-/** Trips newest first (or oldest first), with the year they started, so a long list has headings to find a time by. */
-export function tripsByYear<T extends Pick<Trip, 'start'>>(trips: T[], newestFirst = true): { year: string; trips: T[] }[] {
-  const out: { year: string; trips: T[] }[] = [];
+/** Trips newest first (or oldest first), one list: each card already says its year. */
+export function tripsInOrder<T extends Pick<Trip, 'start'>>(trips: T[], newestFirst = true): T[] {
   const turn = newestFirst ? 1 : -1;
-  for (const trip of [...trips].sort((a, b) => (a.start < b.start ? turn : a.start > b.start ? -turn : 0))) {
-    const year = trip.start.slice(0, 4);
-    const last = out[out.length - 1];
-    if (last && last.year === year) last.trips.push(trip);
-    else out.push({ year, trips: [trip] });
-  }
-  return out;
+  return [...trips].sort((a, b) => (a.start < b.start ? turn : a.start > b.start ? -turn : 0));
 }
 
 /** A country I've been to, its towns in the order I first went, and how I was there. */
@@ -313,15 +395,11 @@ export function countriesBeen(
   return [...byCountry.values()].sort((a, b) => (a.country ? 0 : 1) - (b.country ? 0 : 1) || later(a.first, b.first));
 }
 
-/** "Home 2019 to now · 3 trips · first Jan 2019" for a country's second line. */
-export function countryLine(country: Country, lastMonth: string): string {
+/** "3 trips", "2 trips · first Aug 2021" for a country's second line. The homes I had there aren't repeated: Where I
+ * lived above already says them. */
+export function countryLine(country: Country): string {
   const parts: string[] = [];
-  for (const run of country.homes) {
-    const years = chapterSpan({ from: run.from, until: run.until, now: run.until === lastMonth });
-    parts.push(`home in ${run.place}, ${years}`);
-  }
   if (country.trips) parts.push(country.trips === 1 ? '1 trip' : `${country.trips} trips`);
   if (!country.homes.length && country.first) parts.push(`first ${when(country.first)}`);
-  const line = parts.join(' · ');
-  return line ? line[0].toUpperCase() + line.slice(1) : '';
+  return parts.join(' · ');
 }
