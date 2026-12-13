@@ -202,6 +202,7 @@ QUESTIONS = [
     "What did I watch in 2023?", "How many hours did I work in 2024?", "What did I search for in March 2022?",
     "Когда я познакомилась с Лео?", "Когда у мамы день рождения?", "Что было в мае 2023?", "Did I ever go to Mars?",
     "Why did I leave Studio Kran?", "When did I leave Studio Kran?", "Почему я ушла из Studio Kran?", "How come I moved in with Leo?",
+    "Where are my keys?", "What did I tell Leo about dinner?", "Did Grandpa's knee get better?", "Что я писала маме про вечер?",  # her chats answer these
 ]
 
 
@@ -263,7 +264,7 @@ def demo_twin():
     messages most like it (by their place in the list of her replies); her latest replies; how she writes; what a
     model is sent, whole and cut to a phone's size; and how a model's reply is checked."""
     life = lifekeeper.build(ROOT / "demo" / "exports", [])
-    found, records = twin.pairs(life), ask.records(life)
+    found, records = twin.pairs(life), ask.records(life, chats=False)
     place = {id(pair): n for n, pair in enumerate(found)}
     numbered = lambda pairs: [place[id(pair)] for pair in pairs]  # noqa: E731
     sent = {}

@@ -33,6 +33,7 @@ const LOOK: Record<string, [IconName, Hue]> = {
   'book read': ['book', 'book'],
   'Keep note': ['note', 'note'],
   'AI chat': ['ai', 'time'],
+  chat: ['message', 'people'],
   person: ['person', 'people'],
   messages: ['message', 'people'],
   photos: ['photo', 'photo'],
@@ -189,7 +190,7 @@ export default function Ask() {
       {result === null ? (
         <>
           <T kind="small" soft>
-            Selfkeeper looks through everything it has on this phone: your notes, chats, posts, photos and more.
+            Selfkeeper looks through everything it has on this phone: your notes, posts, photos, what you wrote in your chats and more.
           </T>
           {tries.length ? (
             <View style={{ gap: 10 }}>

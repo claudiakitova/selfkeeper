@@ -175,6 +175,7 @@ def tk_window():  # the plain window, for computers without a web engine
             write = lambda system, prompt: ask.ollama(system, prompt, value)  # noqa: E731
         elif chosen == 2:
             write = lambda system, prompt: ask.gemini(system, prompt, value)  # noqa: E731
+            found = ask.no_chats(found)  # chat lines hold other people's words: they stay on this computer
         try:
             text = ask.answer(found, asked, write)
         except Exception as error:  # a wrong key, no connection, Ollama not running: said in plain words
@@ -374,13 +375,14 @@ class Api(FacesApi, CollectApi):
             from . import ask
         except ImportError:
             import ask
-        write = None
+        write, found = None, self._records or []
         if mode == "ollama":
             write = lambda system, prompt: ask.ollama(system, prompt, value)  # noqa: E731
         elif mode == "gemini":
             write = lambda system, prompt: ask.gemini(system, prompt, value)  # noqa: E731
+            found = ask.no_chats(found)  # chat lines hold other people's words: they stay on this computer
         try:
-            return {"text": ask.answer(self._records or [], question, write)}
+            return {"text": ask.answer(found, question, write)}
         except Exception as error:  # a wrong key, Ollama not running, no connection
             return {"error": str(error)}
 

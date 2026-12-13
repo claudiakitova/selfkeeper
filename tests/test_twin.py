@@ -92,7 +92,7 @@ class Twin(unittest.TestCase):
         self.assertEqual(twin.similar(found, "Как ты, дочка?")[0]["reply"].split("\n")[0], "всё хорошо, мам. позвоню вечером")
         self.assertEqual(twin.voice(found)[:3], ["A usual reply is about 6 words long.", "Replies usually start with a small letter, not a capital.",
                                                  "Replies rarely end with a period."])
-        written = twin.draft(found, ask.records(life), "See you at 7?", lambda system, asked: "yes! I'll bring wine", "Leo Hart")
+        written = twin.draft(found, ask.records(life, chats=False), "See you at 7?", lambda system, asked: "yes! I'll bring wine", "Leo Hart")
         self.assertEqual(written["text"], "yes! I'll bring wine")
         self.assertEqual(lifekeeper.snapshot(life)["replies"], life.replies)
 

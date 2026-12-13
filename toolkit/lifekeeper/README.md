@@ -52,7 +52,7 @@ Put your exports in one folder, as they came. Zips can stay zipped. For step-by-
 |---|---|
 | Photos (from the phone, Google Takeout, old folders) | Where you were, month by month, your trips, and who is in them |
 | Google location history (Takeout, or the phone's Timeline export) | Places you visited |
-| Telegram (`result.json`), WhatsApp (`.txt`), Messenger and Instagram (`message_1.json`) | Who you talked to, and when. From chats with one person, each reply you wrote with the message before it, for [your twin](#my-twin) |
+| Telegram (`result.json`), WhatsApp (`.txt`), Messenger and Instagram (`message_1.json`) | Who you talked to, and when. From chats with one person, each reply you wrote with the message before it, for [your twin](#my-twin) and for Ask |
 | Android texts (the "SMS Backup & Restore" app's `.xml`) | The same, by contact. Phone numbers are not shown on the page |
 | iPhone messages and every WhatsApp chat (`sms.db`, `ChatStorage.sqlite`, copied from an iPhone backup), Messages on a Mac (`chat.db`) | Who you talked to, and when, with names from your contacts. Phone numbers are not shown on the page |
 | Gmail (Takeout's `.mbox`, unzipped) | The people you wrote to (only mail you sent) |
@@ -184,6 +184,8 @@ Records that match (no AI was used):
   Mar 14, 2021 · person · Leo Hart: first message Mar 14, 2021, last message Aug 28, 2025, 1,122 messages
 ```
 
+Ask also reads what you wrote in your chats: each reply of yours with the message before it, as a record of the kind "chat" (`Leo Hart: “Did you see my keys?” Me: “on the shelf by the door, as always”`). Chat lines are many and short, so they are searched on their own: one counts only when it has enough of the question's words, they take up to a third of the records found (more when little else matches), and the same exchange is shown once.
+
 A question that asks why ("Why did I leave Studio Kran?", "Почему я ушла?") also finds what you wrote in the month before and after the best match: your notes, diary, posts, comments, searches and moods, even when they don't use the question's words. A model is told to give only the reasons those records state.
 
 ### A model on your own computer
@@ -211,7 +213,7 @@ Get a free key at https://aistudio.google.com/apikey, put it in the `GEMINI_API_
 python ask.py path/to/your/exports "When did I meet Leo?" --gemini
 ```
 
-This sends your question and the matching records (30 at most, one line each) to Google. Ask tells you how many each time. On Gemini's free tier, Google may use what you send to improve its models. Your files, photos and message texts are not sent.
+This sends your question and the matching records (30 at most, one line each) to Google. Chat lines are never sent: they hold other people's words, so with Gemini, Ask leaves them out. Ask tells you how many each time. On Gemini's free tier, Google may use what you send to improve its models. Your files, photos and message texts are not sent.
 
 To ask several questions, leave the question out and type them one per line.
 
@@ -273,4 +275,4 @@ The file for the phone (`--snapshot`, Send to my phone) carries the latest 20,00
 
 ## What it doesn't do
 
-Apart from the replies it keeps for the twin, it doesn't read the text of messages. It doesn't read the text of documents or scans, transcribe voice messages, or describe photos. Those are step 4 of [the approach](../../docs/approach.md).
+Apart from your replies and the message before each, kept for the twin and for Ask, it doesn't read the text of messages. It doesn't read the text of documents or scans, transcribe voice messages, or describe photos. Those are step 4 of [the approach](../../docs/approach.md).

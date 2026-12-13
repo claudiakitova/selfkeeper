@@ -243,7 +243,7 @@ def main():
     if not Path(args.exports).is_dir():
         sys.exit(f"Not a folder: {args.exports}")
     life = lifekeeper.build(args.exports, args.me)
-    found, records = pairs(life), ask.records(life)
+    found, records = pairs(life), ask.records(life, chats=False)  # my replies are already here, as examples
     if not found:
         sys.exit("No replies of yours were found. Your twin learns from chats with one person at a time: Telegram, WhatsApp, "
                  "Messenger, Instagram or text messages (see docs/download-your-data).")

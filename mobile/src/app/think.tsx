@@ -26,7 +26,7 @@ const open = (day: string) => router.push(day.length >= 7 ? `/month/${day.slice(
 
 export default function Think() {
   const { life, files, notes } = useLife();
-  const mind = useMemo(() => (life ? thinking(records(files, life, notes)) : null), [life, files, notes]);
+  const mind = useMemo(() => (life ? thinking(records(files, life, notes, false)) : null), [life, files, notes]);
   if (!life || !mind) return <Loading />;
   return (
     <Screen padTop={false}>
