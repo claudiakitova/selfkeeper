@@ -8,7 +8,7 @@ This page is the way from here to the App Store, step by step. Steps 1 and 2 are
 
 ## What it does
 
-- Before anything is read, six pages describe your digital self as Selfkeeper makes it, in full: what it is (it remembers, knows you, answers, sounds like you and stays yours), what it knows (your story, people, places, words, days and how you think), what it gives you (help remembering, answers you can check, your twin, what made you well, a look ahead), what's under the hood, how it stays true and in your hands, and how long it takes. Then Where to start. Me opens them again, under What's kept, and privacy.
+- Before anything is read, two short pages say what your digital self is (it remembers, it answers, it can write like you) and how it stays true and in your hands. Then Where to start. The full pages (what it knows, what it gives you, what's under the hood, how long it takes) are under Me, in What's kept, and privacy.
 - Four tabs at the bottom, named for what I come to do:
   - Today: one big field to ask about my life, one memory from this day in other years (one photo when there is one), what's coming up, and the next step in building my digital self.
   - My story: the past in order. Chapters by where I lived, the years inside each with one picture a year, then months and photos. Trips and Places are views of the same story.
