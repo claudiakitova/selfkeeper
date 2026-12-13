@@ -9,6 +9,7 @@ import { choosePhotos } from '../../../data/photos';
 import { Button, Card, Screen, Segmented, T, Title } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { Loading } from '../../../ui/start';
+import { Head } from '../../../ui/story/rows';
 import { PlacesView, TripsView, YearsView } from '../../../ui/story/views';
 
 type View3 = 'years' | 'trips' | 'places';
@@ -23,7 +24,9 @@ export default function MyStory() {
   const empty = life.years.length === 0;
   return (
     <Screen tab>
-      <Title title="My story" />
+      <Head>
+        <Title title="My story" />
+      </Head>
       {!empty ? (
         <Segmented
           value={view}

@@ -1,19 +1,21 @@
-// A month, in labeled parts: my own words first, then trips, where I was, the people I talked to, what I listened to,
-// watched and read, how my days went, and what I wrote and looked up. Long and personal lists stay folded. Parts with
-// nothing in them aren't shown. A person I talked to opens their page; past five, "Show 3 more" opens the rest in place.
-// A note, a diary line or a post with its day opens that day.
+// A month, in labeled parts: my own words first, then trips (each opening its own page), where I was, the people I
+// talked to, what I listened to, watched and read, how my days went, and what I wrote and looked up. Long and personal
+// lists stay folded. Parts with nothing in them aren't shown. A person I talked to opens their page, most first and
+// with no counts (the order says who was most); past five, "Show 3 more" opens the rest in place. A note, a diary line
+// or a post with its day opens that day.
 
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Pressable } from 'react-native';
 
 import { count, when, whole } from '../../core/dates.ts';
-import { moodLine, sleepLine, stepsLine, type MonthView } from '../../core/life.ts';
+import { sleepLine, stepsLine, type MonthView } from '../../core/life.ts';
+import { moodWords } from '../../core/story.ts';
 import { Avatar, Icon, T } from '../kit';
 import { useColors } from '../theme';
 import { DayFolded, NoteOfMonth } from '../day/parts';
-import { Fact, Folded, TripLine } from '../parts';
-import { Section } from './rows';
+import { Fact, Folded } from '../parts';
+import { Section, TripRows } from './rows';
 
 const cut = (text: string, length: number) => (text.length > length ? `${text.slice(0, length)}…` : text);
 
@@ -49,27 +51,29 @@ function Talked({ talk }: { talk: [string, number][] }) {
   const shown = all ? talk : talk.slice(0, TALK);
   return (
     <>
-      {shown.map(([name, n]) => (
+      {shown.map(([name]) => (
         <Pressable
           key={name}
           accessibilityRole="button"
-          accessibilityLabel={`${name}, ${count(n, 'message')}`}
+          accessibilityLabel={name}
           accessibilityHint="Opens a page about them"
           onPress={() => router.push({ pathname: '/person/[name]', params: { name } })}
-          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.6 : 1 })}
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, opacity: pressed ? 0.6 : 1 })}
         >
           <Avatar name={name} size={34} />
-          <T kind="small" style={{ flex: 1 }} lines={1}>
+          <T kind="small" style={{ flex: 1 }}>
             {name}
-          </T>
-          <T kind="small" soft>
-            {count(n, 'message')}
           </T>
           <Icon name="chevron" size={14} color={c.faint} />
         </Pressable>
       ))}
       {talk.length > TALK ? (
-        <Pressable accessibilityRole="button" accessibilityState={{ expanded: all }} onPress={() => setAll(!all)} hitSlop={8}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: all }}
+          onPress={() => setAll(!all)}
+          style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}
+        >
           <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
             {all ? 'Show fewer' : `Show ${talk.length - TALK} more`}
           </T>
@@ -89,25 +93,16 @@ export function MonthParts({ month }: { month: MonthView }) {
   const lookedUp = month.calendar.length || month.searches.length || month.asked.length;
   return (
     <>
-      {month.trips.length ? (
-        <Section label={month.trips.length === 1 ? 'Trip' : 'Trips'}>
-          {month.trips.map((trip) => (
-            <TripLine key={trip.start} trip={trip} />
-          ))}
-        </Section>
-      ) : null}
+      <TripRows trips={month.trips} label={month.trips.length === 1 ? 'Trip' : 'Trips'} />
 
       {where ? (
         <Section label="Where I was">
           {month.places.length ? (
             <Fact label="where" icon="place" tint="place">
-              {month.places.slice(0, 5).map(([name, n], i) => (
-                <T kind="small" key={name}>
-                  {i ? ', ' : ''}
-                  {name}
-                  <T kind="small" soft>{` (${count(n, 'photo')})`}</T>
-                </T>
-              ))}
+              {month.places
+                .slice(0, 5)
+                .map(([name]) => name)
+                .join(', ')}
             </Fact>
           ) : null}
           {month.visited.length ? (
@@ -135,7 +130,7 @@ export function MonthParts({ month }: { month: MonthView }) {
       ) : null}
 
       {month.talk.length ? (
-        <Section label="Who I talked to" detail="most messages first">
+        <Section label="Who I talked to" detail="most first">
           <Talked talk={month.talk} />
         </Section>
       ) : null}
@@ -171,7 +166,7 @@ export function MonthParts({ month }: { month: MonthView }) {
         <Section label="My days">
           {month.moods.length ? (
             <Fact label="mood" icon="mood" tint="mood">
-              {`Mood ${moodLine(month.moods)}`}
+              {moodWords(month.moods)}
             </Fact>
           ) : null}
           {month.sleep.size ? (
