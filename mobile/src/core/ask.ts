@@ -244,7 +244,7 @@ for (const [group, kinds] of [
       'выспалась бессонница',
     ['sleep'],
   ],
-  ['walk walked walking steps step active activity exercise ходила ходил хожу шаги шаг гуляла гулял', ['steps']],
+  ['walk walked walking steps step active activity exercise ходила ходил хожу шаги шаг шагов прохожу проходила проходил гуляла гулял', ['steps']],
   ['period месячные цикл', ['period']],
   [
     'mood moods feel felt feeling feelings happy happier happiest happiness unhappy sad sadder saddest ' +
@@ -1338,8 +1338,9 @@ export function corrected(found: Entry[], question: string, today?: string): { q
     const near = new Set<string>();
     const extra = new Set<string>();
     if (letters.length >= 5 || ([...typed].length >= 5 && ru.isCyrillic(typed))) {
-      // a Russian stem is shorter than the word
-      for (const ready of known) {
+      // a Russian stem is shorter than the word; a short Russian word is only read as a place or a stop word: with no
+      // dictionary, "скоро" would become "скопо"
+      for (const ready of ru.isCyrillic(typed) && [...typed].length < 7 ? [] : known) {
         for (const size of sizes) for (const other of byLength(ready).get(size) ?? []) if (oneEdit(letters, other)) near.add(other.join(''));
       }
       for (const size of sizes) for (const other of TYPO_TARGETS.get(size)?.keys() ?? []) if (oneEdit(letters, [...other])) extra.add(other);
@@ -1668,6 +1669,7 @@ export function summary(found: Entry[], given: string, today?: string): Summary 
     today: Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1,
     day,
     newest: newest(question, reading),
+    asked: ru.fold(squash(inFull(casefold(question)))),
     anchor: anchor(rest, question, reading),
     top: ASKS_WHEN.test(casefold(question)) ? (rank(found, question, 1, today)[0] ?? null) : null,
   });
@@ -1686,7 +1688,7 @@ function anchor(found: Entry[], question: string, reading: Reading): Entry | nul
     reading.spans.length || !reading.own.length) {
     return null;
   }
-  const asked = new Set(words(question).filter((word) => {
+  const asked = new Set([...words(question), ...reading.alts.flatMap((alt) => [...alt])].filter((word) => {
     const kinds = HINTS.get(word);
     return !(kinds && kinds.length === 2 && kinds[0] === 'mood' && kinds[1] === 'diary') && !SAD.has(word) && !HAPPY.has(word);
   }));
@@ -1694,9 +1696,10 @@ function anchor(found: Entry[], question: string, reading: Reading): Entry | nul
   const { counts } = prepare(found);
   let best: Entry | null = null;
   let most = 0;
+  const place = reading.places.some(Boolean);
   found.forEach((entry, i) => {
     if (!EVENTS.includes(entry.kind)) return;
-    let hits = 0;
+    let hits = place && entry.kind === 'trip' ? 0.5 : 0; // a place named: its trip
     for (const word of asked) if (counts[i].get(word)) hits++;
     if (hits > most || (hits === most && best !== null && kindIndex(entry.kind) < kindIndex(best.kind))) [best, most] = [entry, hits];
   });
@@ -1704,6 +1707,21 @@ function anchor(found: Entry[], question: string, reading: Reading): Entry | nul
 }
 
 const byDay = (entries: Entry[]) => [...entries].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+
+/**
+ * The questions to offer after an answer about a month ("2019-01") or a year ("2019"), in the language of the question
+ * (ask.py: next_questions): what else happened then, how I felt, and who I wrote with. In Russian without a past tense
+ * of my own, so they read the same for anyone: «Что ещё было в январе 2019?».
+ */
+export function nextQuestions(period: string, russian = false): [whatElse: string, feeling: string, talking: string] {
+  const month = period.length >= 7 ? monthNumber(period) : null;
+  if (russian) {
+    const then = month !== null ? ru.during(month, month) : `в ${period.slice(0, 4)} году`;
+    return [`Что ещё было ${then}?`, `Какое у меня было настроение ${then}?`, `С кем была переписка ${then}?`];
+  }
+  const then = month !== null ? `${MONTH_NAMES[month % 12]} ${Math.floor(month / 12)}` : period.slice(0, 4);
+  return [`What else happened in ${then}?`, `How did I feel in ${then}?`, `Who did I talk to in ${then}?`];
+}
 
 // ---------- answers ----------
 

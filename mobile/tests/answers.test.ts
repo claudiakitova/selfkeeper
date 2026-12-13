@@ -6,7 +6,23 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
-import { answer, corrected, dataEnds, datesIn, instead, line, notice, outsideTime, prompt, rank, records, search, summary, type Entry } from '../src/core/ask.ts';
+import {
+  answer,
+  corrected,
+  dataEnds,
+  datesIn,
+  instead,
+  line,
+  nextQuestions,
+  notice,
+  outsideTime,
+  prompt,
+  rank,
+  records,
+  search,
+  summary,
+  type Entry,
+} from '../src/core/ask.ts';
 import { buildLife } from '../src/core/life.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife, readFiles } from '../src/core/readers.ts';
@@ -270,4 +286,41 @@ test('where the numbers allow, one sentence instead of a list, as on the compute
     ["was I happy in 2024", "In 2024 I marked my mood on 168 days: 9 months were mostly good, 2 mostly meh and 1 mostly bad. My hardest month was Nov 2024."],
   ];
   for (const [question, sentence] of said) assert.equal(summary(mine, question, TODAY)?.text, sentence, question);
+});
+
+test('every sentence in the question\'s language, with Russian cases, family words and places, as on the computer (findings 19 to 23)', async () => {
+  const mine = await found;
+  const said: [string, string][] = [
+    ["какое у меня было настроение в Токио", "Поездка в Токио и в Киото: 5–18 апреля 2025. Апрель 2025 в дневнике настроения: 14 дней, чаще всего «супер»."],
+    ["когда я была в Токио", "Я была в Токио 5–18 апреля 2025."],
+    ["где я была летом 2021", "С июня по август 2021 у меня была поездка: Лиссабон и Синтра (Португалия), 13–21 августа 2021, 9 дней."],
+    ["where was I in summer 2021", "From June to August 2021 I went to Lisbon and Sintra (Portugal), Aug 13 to 21, 2021, 9 days."],
+    ["где я жила", "С января 2019 года я живу в Берлине."],
+    ["сколько дней я была в Стамбуле", "В Стамбуле я провела 5 дней: 19–23 мая 2023."],
+    ["сколько я спала в апреле 2025", "В апреле 2025 я спала в среднем 7 ч 13 мин за ночь."],
+    ["сколько раз я ездила в Лиссабон", "Я ездила в Лиссабон 2 раза: в августе 2021 и в июле 2022."],
+    ["была ли я счастливее в 2022 или 2024", "Мой дневник настроения ведётся с января 2023 по август 2025 года, за 2022 год записей нет. В 2024 году 9 из 12 месяцев в основном «хорошо» или лучше."],
+    ["сколько у меня сообщений с мамой", "Мы с мамой написали друг другу 732 сообщения."],
+    ["сколько сообщений от дедушки", "Мы с дедушкой написали друг другу 821 сообщение."],
+    ["когда я последний раз писала маме", "Последнее сообщение между мной и мамой: 28 августа 2025."],
+    ["какая была моя последняя поездка", "Моя последняя поездка: Токио и Киото (Япония), 5–18 апреля 2025, 14 дней."],
+    ["самая короткая поездка", "Моя самая короткая поездка: Краков (Польша), 11–14 октября 2019, 4 дня."],
+    ["у кого скоро день рождения", "Ближайшие дни рождения: у Anna 13 марта, у мамы 9 мая и у дедушки 18 июня."],
+    ["откуда дедушка", "В моих данных нет, откуда дедушка."],
+    ["с кем я давно не общалась", "Дольше всего у меня нет переписки с Daniel Ross: последнее сообщение 25 июня 2024. Групповые чаты не учитываются."],
+    ["сколько людей я писала в 2023", "В 2023 году я переписывалась с 6 людьми. Больше всего с Anna Berg (174), Leo Hart (163) и дедушкой (129)."],
+  ];
+  for (const [question, sentence] of said) assert.equal(summary(mine, question, TODAY)?.text, sentence, question);
+  assert.deepEqual(notice(mine, 'что я делала вчера', TODAY), {
+    title: 'Ничего нет за 12 декабря 2026 года',
+    line: 'Мои данные заканчиваются в августе 2025 года. Вот самые последние записи.',
+  });
+  assert.equal(notice(mine, 'what did I do yesterday', TODAY).title, 'Nothing from December 12, 2026');
+  const yesterday = await answer(mine, 'что я делала вчера', undefined, Infinity, 30, TODAY);
+  assert.ok(yesterday.kind === 'found' && yesterday.russian && yesterday.notice?.title === 'Ничего нет за 12 декабря 2026 года');
+  assert.deepEqual(nextQuestions('2019-01', true), ['Что ещё было в январе 2019?', 'Какое у меня было настроение в январе 2019?', 'С кем была переписка в январе 2019?']);
+  assert.deepEqual(nextQuestions('2019'), ['What else happened in 2019?', 'How did I feel in 2019?', 'Who did I talk to in 2019?']);
+  for (const question of nextQuestions('2025-04', true)) assert.ok(rank(mine, question, 1, TODAY)[0].day.startsWith('2025-04'), question);
+  assert.equal(summary(mine, 'skolko soobshenii ot dedushki', TODAY), null);
+  assert.equal((await answer(mine, 'skolko soobshenii ot dedushki', undefined, Infinity, 30, TODAY)).kind, 'nothing');
 });

@@ -335,6 +335,45 @@ class Answers(unittest.TestCase):
         for question, sentence in said.items():
             self.assertEqual(self.summary(question), sentence, question)
 
+    def test_round_four_in_russian(self):
+        """Findings 19 to 23: every sentence in the question's language, with Russian cases, family words and places."""
+        said = {
+            "какое у меня было настроение в Токио": "Поездка в Токио и в Киото: 5–18 апреля 2025. Апрель 2025 в дневнике настроения: 14 дней, чаще всего «супер».",
+            "когда я была в Токио": "Я была в Токио 5–18 апреля 2025.",
+            "где я была летом 2021": "С июня по август 2021 у меня была поездка: Лиссабон и Синтра (Португалия), 13–21 августа 2021, 9 дней.",
+            "where was I in summer 2021": "From June to August 2021 I went to Lisbon and Sintra (Portugal), Aug 13 to 21, 2021, 9 days.",
+            "где я жила": "С января 2019 года я живу в Берлине.",
+            "сколько дней я была в Стамбуле": "В Стамбуле я провела 5 дней: 19–23 мая 2023.",
+            "сколько я спала в апреле 2025": "В апреле 2025 я спала в среднем 7 ч 13 мин за ночь.",
+            "сколько раз я ездила в Лиссабон": "Я ездила в Лиссабон 2 раза: в августе 2021 и в июле 2022.",
+            "была ли я счастливее в 2022 или 2024": "Мой дневник настроения ведётся с января 2023 по август 2025 года, за 2022 год записей нет. В 2024 году 9 из 12 месяцев в основном «хорошо» или лучше.",
+            "сколько у меня сообщений с мамой": "Мы с мамой написали друг другу 732 сообщения.",
+            "сколько сообщений от дедушки": "Мы с дедушкой написали друг другу 821 сообщение.",
+            "когда я последний раз писала маме": "Последнее сообщение между мной и мамой: 28 августа 2025.",
+            "какая была моя последняя поездка": "Моя последняя поездка: Токио и Киото (Япония), 5–18 апреля 2025, 14 дней.",
+            "самая короткая поездка": "Моя самая короткая поездка: Краков (Польша), 11–14 октября 2019, 4 дня.",
+            "у кого скоро день рождения": "Ближайшие дни рождения: у Anna 13 марта, у мамы 9 мая и у дедушки 18 июня.",
+            "откуда дедушка": "В моих данных нет, откуда дедушка.",
+            "с кем я давно не общалась": "Дольше всего у меня нет переписки с Daniel Ross: последнее сообщение 25 июня 2024. Групповые чаты не учитываются.",
+            "сколько людей я писала в 2023": "В 2023 году я переписывалась с 6 людьми. Больше всего с Anna Berg (174), Leo Hart (163) и дедушкой (129).",
+        }
+        for question, sentence in said.items():
+            self.assertEqual(self.summary(question), sentence, question)
+        # the lines above the records, all in Russian, and "yesterday" is a day
+        self.assertEqual(ask.notice(self.found, "что я делала вчера", TODAY),
+                         ("Ничего нет за 12 декабря 2026 года", "Мои данные заканчиваются в августе 2025 года. Вот самые последние записи."))
+        self.assertEqual(ask.notice(self.found, "what did I do yesterday", TODAY)[0], "Nothing from December 12, 2026")
+        self.assertTrue(ask.answer(self.found, "что я делала вчера", today=TODAY).startswith("Ничего нет за 12 декабря 2026 года. Мои данные"))
+        # the questions to ask next, in the question's language, and each finds its month
+        self.assertEqual(ask.next_questions("2019-01", True),
+                         ["Что ещё было в январе 2019?", "Какое у меня было настроение в январе 2019?", "С кем была переписка в январе 2019?"])
+        self.assertEqual(ask.next_questions("2019"), ["What else happened in 2019?", "How did I feel in 2019?", "Who did I talk to in 2019?"])
+        for question in ask.next_questions("2025-04", True):
+            self.assertTrue(ask.best(self.found, question, 1, TODAY)[0]["day"].startswith("2025-04"), question)
+        # Russian typed in Latin letters: the plain "nothing matches" for now
+        self.assertIsNone(ask.summary(self.found, "skolko soobshenii ot dedushki", TODAY))
+        self.assertEqual(ask.answer(self.found, "skolko soobshenii ot dedushki", today=TODAY), "Nothing in your records matches that question.")
+
     def test_holidays_are_times(self):
         spans = lambda question, day=TODAY: ask.dates_in(question, day)[2]  # noqa: E731
         self.assertEqual(spans("what did I do last Christmas"), [("2025-12", "2025-12")])  # this year's hasn't come yet

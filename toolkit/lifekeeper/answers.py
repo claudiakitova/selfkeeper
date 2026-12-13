@@ -1022,7 +1022,7 @@ def what_said(record, russian=False):
     if kind == "trip":
         found_ = TRIP.match(text)
         where = COUNTRIES.match(found_.group(1)).group(1) if found_ and COUNTRIES.match(found_.group(1)) else (found_.group(1) if found_ else text)
-        return f"поездка: {where}" if russian else f"my trip to {in_words(where.split(', '))}"
+        return f"поездка {ru.in_words([place_to(name) for name in where.split(', ')])}" if russian else f"my trip to {in_words(where.split(', '))}"
     if kind == "LinkedIn":
         return f"«{text}»" if russian else f"“{text}”"
     return f"запись «{text[:40]}»" if russian else f"my {kind} “{text[:40]}”"
@@ -1042,6 +1042,9 @@ def mood_at(found, reading):
     russian = reading.get("russian")
     what = what_said(anchor, russian)
     on = ru.date(when(anchor["day"])) if russian else when(anchor["day"])
+    trip = TRIP.match(anchor["text"]) if anchor["kind"] == "trip" else None
+    if trip:  # a trip is its days
+        on = ru.date(trip.group(2)) if russian else trip.group(2).replace(" – ", " to ").replace("–", " to ")
     near = sorted((record for record in moods if abs(month_number(record["day"]) - month) <= 1),
                   key=lambda record: abs(month_number(record["day"]) - month))
     if not near:
@@ -1476,6 +1479,39 @@ def at_place(found, reading):
     return f"I was in {label} {times_said(len(every))}: {in_words([trip['dates'] for trip in every])}.", records
 
 
+def where_trips(found, reading):
+    """Where I was in a time ("where was I in summer 2021", "где я была летом 2021"): my trips then, or my home when I
+    took none."""
+    text, russian = reading.get("asked", reading["text"]), reading.get("russian")
+    if not (re.search(B + r"(?:где|куда)(?!\w)", text) if russian else re.search(r"\bwhere\b", text)):
+        return None
+    if "trip" not in reading["kinds"] or set(reading["kinds"]) - {"trip"} or reading["people"] or len(reading["times"]) != 1:
+        return None
+    if leftover_ru(reading, PLACE_TALK_RU) if russian else leftover(reading, PLACE_TALK):
+        return None
+    time = in_time(reading, found)
+    if not time:
+        return None
+    every = [trip for trip in trips(found) if overlaps(trip["record"], time[1], time[2])]
+    if every:
+        if russian:
+            what = "поездка" if len(every) == 1 else "поездки"
+            return opening(time, f"у меня {'была' if len(every) == 1 else 'были'} {what}: {'; '.join(trip_said_ru(trip) for trip in every)}."), \
+                [trip["record"] for trip in every]
+        return f"{capital(during(time[0]))} I went {in_words([trip_said(trip) for trip in every])}.", [trip["record"] for trip in every]
+    homes_ = []
+    for record in found:
+        said = record["kind"] == "home" and HOME.match(record["text"])
+        if said and month_from(said.group(2)) <= time[2] and month_from(said.group(3)) >= time[1]:
+            homes_.append((said.group(1), record))
+    if not homes_:
+        return None
+    if russian:
+        where = ru.in_words([ru.place_in(place) or f"в {place}" for place, _ in homes_])
+        return opening(time, f"поездок не было, мой дом был {where}."), [record for _, record in homes_]
+    return f"{capital(during(time[0]))} I took no trips; home was {in_words([place for place, _ in homes_])}.", [record for _, record in homes_]
+
+
 # ---------- how many people ----------
 
 def how_many_people(found, reading):
@@ -1535,7 +1571,7 @@ def when_note(found, reading):
 
 
 EITHER = (newest, birthday, where_from, lost_touch, homes, coverage, latest_of_kind, mood_at, music, photos_in_place,
-          compare_kind, averages, at_place, how_many_people)
+          compare_kind, averages, where_trips, at_place, how_many_people)
 
 
 SHAPES = EITHER + (compare, which_year, who, with_person, first_or_last, trip_shape, how_many, mood, trend, when_note)
@@ -1607,9 +1643,9 @@ def who_ru(found, reading):
     verb = past(reading, "переписывалась", "переписывался")
     which = "Больше всего" if most else "Меньше всего"
     if verb:
-        said = f"{which} я {verb} с {chosen[0]}: {many(low[chosen[0]], 'сообщение', 'сообщения', 'сообщений')}."
+        said = f"{which} я {verb} с {ru.person_ru(chosen[0], 2)}: {many(low[chosen[0]], 'сообщение', 'сообщения', 'сообщений')}."
     else:
-        said = f"{which} переписки у меня с {chosen[0]}: {many(low[chosen[0]], 'сообщение', 'сообщения', 'сообщений')}."
+        said = f"{which} переписки у меня с {ru.person_ru(chosen[0], 2)}: {many(low[chosen[0]], 'сообщение', 'сообщения', 'сообщений')}."
     if time:
         said = f"{capital(said_during(time))} {said[0].lower()}{said[1:]}"
     if len(chosen) > 1:
@@ -1634,7 +1670,7 @@ def with_person_ru(found, reading):
         person = next((person for person in people(found) if person["name"] == name), None)
         if person is None:
             return None
-        return f"Мы с {name} написали друг другу {many(person['messages'], 'сообщение', 'сообщения', 'сообщений')}.", [person["record"]]
+        return f"Мы с {ru.person_ru(name, 2)} написали друг другу {many(person['messages'], 'сообщение', 'сообщения', 'сообщений')}.", [person["record"]]
     counted = messages_between(found, time[1], time[2])
     if counted is None or name not in counted[0]:
         return None
@@ -1642,7 +1678,7 @@ def with_person_ru(found, reading):
     number_ = many(low[name], "сообщение", "сообщения", "сообщений") if low[name] == high[name] \
         else "не меньше " + many(low[name], "сообщения", "сообщений", "сообщений")
     theirs = [record for record in lines if any(said == name for said, _ in items(record["text"]))]
-    return f"{capital(said_during(time))} мы с {name} написали друг другу {number_}.", theirs
+    return f"{capital(said_during(time))} мы с {ru.person_ru(name, 2)} написали друг другу {number_}.", theirs
 
 
 def first_or_last_ru(found, reading):
@@ -1659,14 +1695,14 @@ def first_or_last_ru(found, reading):
         return None
     said = PERSON.match(person["record"]["text"])
     first = asked.group(1) != "последн"
-    return (f"{'Первое' if first else 'Последнее'} сообщение между мной и {name}: {ru.date(said.group(2 if first else 3))}.",
+    return (f"{'Первое' if first else 'Последнее'} сообщение между мной и {ru.person_ru(name, 2)}: {ru.date(said.group(2 if first else 3))}.",
             [person["record"]])
 
 
 def trip_said_ru(trip):
-    """"Tokyo и Kyoto (Japan), 5–18 апреля 2025, 14 дней"."""
-    countries = f" ({ru.in_words(trip['countries'])})" if trip["countries"] else ""
-    return f"{ru.in_words(trip['places'])}{countries}, {ru.date(trip['span'])}, {many(trip['days'], 'день', 'дня', 'дней')}"
+    """"Токио и Киото (Япония), 5–18 апреля 2025, 14 дней": the places in Russian when the place table has them."""
+    countries = f" ({ru.in_words([ru.place_ru(name) for name in trip['countries']])})" if trip["countries"] else ""
+    return f"{ru.in_words([ru.place_ru(name) for name in trip['places']])}{countries}, {ru.date(trip['span'])}, {many(trip['days'], 'день', 'дня', 'дней')}"
 
 
 TRIP_WORDS_RU = ("стран", "поездк", "поездок", "путешеств", "отпуск", "ездил", "съездил", "посетил", "побывал", "был", "летал",
@@ -1694,7 +1730,8 @@ def trip_ru(found, reading):
             number_ = "не меньше " + many(len(names), "страны", "стран", "стран")
         else:
             number_ = many(len(names), "страна", "страны", "стран")
-        return opening(time, f"в моих поездках {number_}: {ru.in_words(names)}."), [trip["record"] for trip in every if trip["countries"]]
+        return opening(time, f"в моих поездках {number_}: {ru.in_words([ru.place_ru(name) for name in names])}."), \
+            [trip["record"] for trip in every if trip["countries"]]
     rest = leftover_ru(reading, TRIP_WORDS_RU)
     if rest:  # what's left has to be in the trip: "моя последняя поездка в Лиссабон" (read as "lisbon")
         every = [trip for trip in every if set(rest) <= {word.casefold() for word in WORD.findall(trip["record"]["text"])}]
@@ -1713,7 +1750,7 @@ def trip_ru(found, reading):
     if rest:
         named = [name for trip in every for name in trip["places"] + trip["countries"]
                  if {word.casefold() for word in WORD.findall(name)} & set(rest)]
-        label = f" в {ru.in_words(list(dict.fromkeys(named)))}"
+        label = f" {ru.in_words([place_to(name) for name in dict.fromkeys(named)])}"
     if time:
         label += f" {said_during(time)}"
     for pattern, pick, one, several in ((r"(?:длинн|долг|продолжительн)", max, "Моя самая долгая поездка", "Мои самые долгие поездки"),
@@ -1723,7 +1760,8 @@ def trip_ru(found, reading):
             tied = [trip for trip in every if trip["days"] == days]
             if len(tied) == 1:
                 return f"{one}{label}: {trip_said_ru(tied[0])}.", [tied[0]["record"]]
-            places = [f"{ru.in_words(trip['places'])} ({ru.month_label(months_of(trip['record']['day'])[0])})" for trip in tied]
+            places = [f"{ru.in_words([ru.place_ru(name) for name in trip['places']])} ({ru.month_label(months_of(trip['record']['day'])[0])})"
+                      for trip in tied]
             return f"{several}{label} длились {many(days, 'день', 'дня', 'дней')} каждая: {ru.in_words(places)}.", \
                 [trip["record"] for trip in tied]
     if re.search(B + r"(?:перв|впервые|ранн)", text):
@@ -1940,6 +1978,7 @@ def summarize(found, reading):
         newest   whether it asks only for the newest records (ask.newest)
         anchor   for a question about how I felt around something: the record it is about (ask.summary), or None
         top      for a question that asks when: the record the search puts first, or None
+        asked    the whole question casefolded, short forms written out, with its times and kind phrases still in it
 
     "alone" in the answer says the sentence stands alone: it says the records don't know, and none are shown under it.
     """

@@ -248,7 +248,8 @@ HINTS = {stem(word): kinds for group, kinds in (  # everyday words that say whic
     ("read book books читала читал прочитала прочитал книга книжка", ("book read",)),
     ("sleep slept sleeping asleep insomnia tired woke awake спала спал сплю сон высыпалась высыпался выспалась "
      "бессонница", ("sleep",)),
-    ("walk walked walking steps step active activity exercise ходила ходил хожу шаги шаг гуляла гулял", ("steps",)),
+    ("walk walked walking steps step active activity exercise ходила ходил хожу шаги шаг шагов прохожу проходила проходил гуляла "
+     "гулял", ("steps",)),
     ("period месячные цикл", ("period",)),
     ("mood moods feel felt feeling feelings happy happier happiest happiness unhappy sad sadder saddest sadness depressed "
      "anxious anxiety stressed stress lonely angry upset calm настроение чувствовала чувствовал чувство счастлива счастлив "
@@ -1179,7 +1180,9 @@ def corrected(found, question, today=None):
             continue
         sizes = (len(word) - 1, len(word), len(word) + 1)
         if len(word) >= 5 or len(typed) >= 5 and ru.is_cyrillic(typed):  # a Russian stem is shorter than the word
-            near = {other for ready in known for size in sizes for other in by_length(ready).get(size, ()) if one_edit(word, other)}
+            # a short Russian word is only read as a place or a stop word: with no dictionary, "скоро" would become "скопо"
+            near = set() if ru.is_cyrillic(typed) and len(typed) < 7 else \
+                {other for ready in known for size in sizes for other in by_length(ready).get(size, ()) if one_edit(word, other)}
             extra = {other for size in sizes for other in TYPO_TARGETS.get(size, ()) if one_edit(word, other)}
         elif len(typed) >= 4:
             near = {other for ready in known for other in by_length(ready).get(len(word), ()) if swapped(word, other)}
@@ -1451,6 +1454,7 @@ def summary(found, question, today=None):
         "named": sorted({ru.fold(typed) for typed, found_ in zip(reading["typed"], names) if found_}),
         "russian": russian, "gender": gender(question) if russian else None,
         "today": int(day[:4]) * 12 + int(day[5:7]) - 1, "day": day, "newest": newest(question, reading),
+        "asked": ru.fold(" ".join(in_full(question.casefold()).split())),
         "anchor": anchor(rest, question, reading),
         "top": next(iter(best(found, question, 1, today)), None) if ASKS_WHEN.search(question.casefold()) else None})
 
@@ -1466,17 +1470,31 @@ def anchor(found, question, reading):
             or reading["years"] or reading["months"] \
             or reading["spans"] or not reading["own"]:
         return None
-    asked = {word for word in words(question) if HINTS.get(word) not in (("mood", "diary"),) and word not in SAD and word not in HAPPY}
+    asked = {word for word in set(words(question)) | {alt for look in reading["alts"] for alt in look}
+             if HINTS.get(word) not in (("mood", "diary"),) and word not in SAD and word not in HAPPY}
     if not asked:
         return None
     ready = prepared(found)
     best_, most = None, 0
+    place = any(reading["places"])
     for record, counts in zip(found, ready["counts"]):
         if record["kind"] in EVENTS:
-            hits = sum(1 for word in asked if counts[word])
+            hits = sum(1 for word in asked if counts[word]) + (0.5 if place and record["kind"] == "trip" else 0)  # a place named: its trip
             if hits > most or hits == most and best_ is not None and KINDS.index(record["kind"]) < KINDS.index(best_["kind"]):
                 best_, most = record, hits
     return best_
+
+
+def next_questions(period, russian=False):
+    """The questions to offer after an answer about a month ("2019-01") or a year ("2019"), in the language of the
+    question: what else happened then, how I felt, and who I wrote with. In Russian without a past tense of my own, so
+    they read the same for anyone: «Что ещё было в январе 2019?»."""
+    month = int(period[:4]) * 12 + int(period[5:7]) - 1 if len(period) >= 7 else None
+    if russian:
+        when_ = ru.during(month, month) if month is not None else f"в {period[:4]} году"
+        return [f"Что ещё было {when_}?", f"Какое у меня было настроение {when_}?", f"С кем была переписка {when_}?"]
+    when_ = f"{MONTH_NAMES[month % 12]} {month // 12}" if month is not None else period[:4]
+    return [f"What else happened in {when_}?", f"How did I feel in {when_}?", f"Who did I talk to in {when_}?"]
 
 
 # ---------- models ----------
