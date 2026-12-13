@@ -56,7 +56,7 @@ export function TwinTurn({ said }: { said: Said }) {
       <Problem said={said} />
       {examples.length ? (
         <>
-          <Label>What I answered to messages like this</Label>
+          <Label>{result.kind !== 'nothing' && result.loose ? 'The closest messages I answered' : 'What I answered to messages like this'}</Label>
           <Past examples={examples} />
         </>
       ) : said.writing || result.kind === 'written' ? null : (
