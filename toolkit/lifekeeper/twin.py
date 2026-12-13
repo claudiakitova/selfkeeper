@@ -21,11 +21,12 @@ from collections import Counter
 from pathlib import Path
 
 try:  # installed with pip: part of the lifekeeper package
-    from . import ask, lifekeeper
+    from . import ask, lifekeeper, words as ru
 except ImportError:  # run as a script from this folder
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import ask  # noqa: E402
     import lifekeeper  # noqa: E402
+    import words as ru  # noqa: E402
 
 SYSTEM = (
     "You write the next chat message for one person, in their own voice.\n"
@@ -50,33 +51,204 @@ def pairs(life):
 
 # ---------- messages like this one ----------
 
+# Everyday words and phrases of chat messages in Russian, read as their English words, so a message in one language
+# finds the messages I answered in the other: "Кофе в субботу?" finds "Coffee on Saturday?", and "С днём рождения!!"
+# finds "Happy birthday!!". One line each: the English, then the words that mean the same. A few English ones are here
+# too ("job" is "work"). Each word is read in its base form (ask.stem), so "субботу" and "суббота" are one word.
+SAME_WORDS = """
+coffee = кофе, кофейку, кофейня
+tea = чай, чаю
+lunch = обед, обедать, пообедать, пообедаем
+dinner = ужин, ужинать, поужинать, поужинаем
+breakfast = завтрак
+monday = понедельник
+tuesday = вторник
+wednesday = среда, среду
+thursday = четверг
+friday = пятница, пятницу
+saturday = суббота, субботу
+sunday = воскресенье
+today = сегодня
+tomorrow = завтра
+yesterday = вчера
+morning = утро, утром
+evening = вечер, вечером
+night = ночь, ночи
+week = неделя, неделю, неделе
+weekend = выходные, выходных
+work = работа, работе, работу, job
+home = дом, дома, домой
+feed = кормить, покормить, покормила, покормил, кормила, кормил, fed
+cat = кот, кошка
+dog = собака, пес
+miss = скучаю, скучать, соскучилась, соскучился
+love = люблю, любовь
+photo = фото, фотка, фотку, фотография, фотографию, picture, pic
+movie = фильм, кино, film
+book = книга, книгу
+party = вечеринка, вечеринку, вечеринке
+free = свободна, свободен, свободны
+call = позвони, позвоню, звонить, позвонить, звонок
+sorry = прости, извини
+late = опаздываю, опоздаю
+ready = готово, готов, готова
+key = ключи, ключ
+come = приходи, приезжай, придешь, приедешь
+visit = навестить, навести, приехать
+package = посылка, посылку
+see = увидимся, увидеть, увижу, видела, видел
+tired = устала, устал
+day = день, дня
+good = хорошо, хороший, хорошая
+cold = холодно, холод
+mom = мама, мам, маме, мамы, mum
+dad = папа, пап
+grandpa = дедушка, дедушке, деда, дед, дедуля
+grandma = бабушка, бабуля
+you = ты, тебя, тебе, тобой, вы, вас, вам
+how = как
+when = когда
+where = где
+what = что
+who = кто
+"""
+SAME_PHRASES = """
+happy birthday = с днем рождения, с др, с днюхой
+birthday = день рождения, дня рождения, днем рождения, дне рождения, днюха, др
+good night = спокойной ночи, доброй ночи
+good morning = доброе утро, с добрым утром
+good evening = добрый вечер
+how is work = как дела на работе, как работа, как на работе
+how are you = как дела, как ты, как вы, как поживаешь
+how was your day = как прошел день, как твой день, как день
+tonight = сегодня вечером
+love you = люблю тебя, я тебя люблю
+miss you = скучаю по тебе, я скучаю
+"""
+
+
+def base_forms(text):
+    """Each word of a text in its base form (ask.stem), as a chat message's words are read."""
+    return [ask.stem(word.casefold()) for word in ask.WORD.findall(text)]
+
+
+def _same(text, phrases):
+    out = {}
+    for line in text.strip().splitlines():
+        english, others = line.split(" = ")
+        for other in others.split(", "):
+            if phrases:
+                said = tuple(base_forms(other))
+                out.setdefault(said[0], []).append((said, base_forms(english)))
+            else:
+                out[ask.stem(other.casefold())] = ask.stem(english)
+    for ways in out.values() if phrases else ():
+        ways.sort(key=lambda way: -len(way[0]))  # the longest first: "с днем рождения" before "день рождения"
+    return out
+
+
+SAME_WORD = _same(SAME_WORDS, False)      # a word's base form → the English word's
+PHRASE_START = _same(SAME_PHRASES, True)  # a phrase's first word → (its words, the English words), the longest first
+
+
+def read(text):
+    """A chat message's words as they are matched, each with the word as written (None for a phrase's English words):
+    in their base form, with the everyday words and phrases of SAME_WORDS and SAME_PHRASES read as their English ones."""
+    typed = [word.casefold() for word in ask.WORD.findall(text)]
+    stems = [ask.stem(word) for word in typed]
+    out, n = [], 0
+    while n < len(stems):
+        for said, english in PHRASE_START.get(stems[n], ()):
+            if tuple(stems[n:n + len(said)]) == said:
+                out.extend((word, None) for word in english)
+                n += len(said)
+                break
+        else:
+            out.append((SAME_WORD.get(stems[n], stems[n]), typed[n]))
+            n += 1
+    return out
+
+
 def tokens(text):
-    """Every word of a chat message in its base form. Short messages are mostly small words ("how are you"), so none is
-    left out. A message without words (an emoji, "?") is its own token."""
-    found = [ask.stem(word.casefold()) for word in ask.WORD.findall(text)]
+    """Every word of a chat message in its base form, everyday Russian words read as their English ones (read). Short
+    messages are mostly small words ("how are you"), so none is left out. A message without words (an emoji, "?") is its
+    own token."""
+    found = [word for word, _ in read(text)]
     return found or ([" ".join(text.split()).casefold()] if text.strip() else [])
+
+
+def capitalized(text):
+    """The words a message writes with a capital letter, other than at its start or a sentence's start, casefolded: the
+    names it may hold. "Did you feed Pixel?" → ["pixel"]."""
+    out = []
+    for match in ask.WORD.finditer(text):
+        word, before = match.group(), text[:match.start()].rstrip()
+        if word[0].isupper() and word != "I" and before and before[-1] not in ".!?":
+            out.append(word.casefold())
+    return out
+
+
+_READY = {}
+
+
+def prepared(found):
+    """The words of every message I answered, counted once for a list of replies (a talk asks again and again), and the
+    names those messages hold, by their keys in loose Latin letters (words.name_keys), for each alphabet."""
+    def make(found):
+        texts = [tokens(pair["said"]) for pair in found]
+        names = {True: {}, False: {}}  # is it Cyrillic → key → the name's word as matched
+        for pair in found:
+            for word in capitalized(pair["said"]):
+                stem = SAME_WORD.get(ask.stem(word), ask.stem(word))
+                whole, bare = ru.name_keys(word)
+                keys = names[ru.is_cyrillic(word)]
+                keys.setdefault(whole, stem)
+                if len(bare) >= 4:
+                    keys.setdefault(bare, stem)
+        return {"texts": texts, "counts": [Counter(text) for text in texts], "in_how_many": Counter(word for text in texts for word in set(text)),
+                "average": (sum(map(len, texts)) / len(texts)) if texts else 1, "names": names,
+                "languages": [language(pair["said"]) for pair in found]}
+    return ask.kept(_READY, found, make)
+
+
+def asked_words(ready, message):
+    """A message's words as matched against the messages I answered (tokens), and a name written in the other alphabet
+    read as the one they wrote: "Пикселя" is "Pixel" when someone wrote me about Pixel."""
+    out = []
+    for word, typed in read(message):
+        if typed and word not in ready["in_how_many"] and word not in ask.STOP:
+            whole, bare = ru.name_keys(typed)
+            keys = ready["names"][not ru.is_cyrillic(typed)]
+            word = keys.get(whole) or (keys.get(bare) if len(bare) >= 4 else None) or word
+        out.append(word)
+    return out or tokens(message)
 
 
 def similar(found, message, person=None, limit=EXAMPLES):
     """My replies to the messages most like this one, the closest first. A message is like this one when it shares
-    enough of its words (CLOSE), a rare word counting more than a common one. Among equally close ones the latest comes
-    first, and replies to `person` count half again as much. The same answer is shown once."""
-    asked = tokens(message)
-    texts = [tokens(pair["said"]) for pair in found]
-    in_how_many = Counter(word for text in texts for word in set(text))
-    average = (sum(map(len, texts)) / len(texts)) if texts else 1
-    rarity = {word: math.log(1 + (len(found) - in_how_many[word] + 0.5) / (in_how_many[word] + 0.5)) for word in dict.fromkeys(asked)}
+    enough of its words (CLOSE), a rare word counting more than a common one; a small word ("в", "the") or a greeting or
+    a name for me ("дочка", FILLER) none of those messages has doesn't count, so a message in the other language isn't
+    held back by its small words. Among equally
+    close ones the latest comes first; replies to `person` count half again as much, and messages in this one's language
+    half again as much too. The same answer is shown once."""
+    ready = prepared(found)
+    asked = asked_words(ready, message)
+    own = language(message)
+    texts, in_how_many, average = ready["texts"], ready["in_how_many"], ready["average"]
+    rarity = {word: 0.0 if (word in ask.STOP or word in FILLER) and not in_how_many[word] else
+              math.log(1 + (len(found) - in_how_many[word] + 0.5) / (in_how_many[word] + 0.5)) for word in dict.fromkeys(asked)}
     whole = sum(rarity.values())
     to = (person or "").casefold()
     scored = []
     for n, (pair, text) in enumerate(zip(found, texts)):
-        counts = Counter(text)
+        counts = ready["counts"][n]
         score = 0.0
         for word in asked:
             if counts[word]:
                 score += rarity[word] * counts[word] * 2.2 / (counts[word] + 1.2 * (0.25 + 0.75 * len(text) / average))
         if score > 0 and sum(weight for word, weight in rarity.items() if counts[word]) >= CLOSE * whole:
-            scored.append((score * (1.5 if to and pair["person"].casefold() == to else 1.0), pair["day"], n, pair))
+            score *= (1.5 if to and pair["person"].casefold() == to else 1.0) * (SAME_LANGUAGE if ready["languages"][n] == own else 1.0)
+            scored.append((score, pair["day"], n, pair))
     scored.sort(key=lambda item: item[1:3], reverse=True)  # the latest first
     scored.sort(key=lambda item: -item[0])                 # then the closest; equally close ones keep that order
     out, seen = [], set()
@@ -90,22 +262,26 @@ def similar(found, message, person=None, limit=EXAMPLES):
     return out
 
 
+SAME_LANGUAGE = 1.5  # a message in the same language as this one counts half again as much
 LOOSE = 3  # how many of the closest replies, when none is close enough
-# Greetings and filler say nothing about what a message asks, so a reply isn't close because it shares one of them.
+# Greetings, filler and what people call me ("dear", "дочка") say nothing about what a message asks, so a reply isn't
+# close because it shares one of them, and a message isn't far because it has one the others don't.
 FILLER = {ask.stem(word) for word in """hey hi hello hiya yo heya ok okay oh ah aw lol haha hah hehe hmm yes yeah yep yup no
-nope sure thanks thank please pls dear привет приветик хай ок окей ага угу ну спасибо пожалуйста""".split()}
+nope sure thanks thank please pls dear honey darling sweetheart sweetie привет приветик хай ок окей ага угу ну спасибо
+пожалуйста дочка доча дочь доченька сынок милая милый дорогая дорогой солнышко зайка""".split()}
 
 
 def loose(found, message, person=None, limit=LOOSE):
     """When no message I answered is like this one: my replies to the messages that share at least one word with it
     that means something (not a small word like "you", not a greeting like "hey"), the closest first. Replies to
     `person` come first, then the ones with the rarer shared words, then the latest. The same answer is shown once."""
-    meaningful = [word for word in dict.fromkeys(tokens(message)) if word not in ask.STOP and word not in FILLER
+    ready = prepared(found)
+    meaningful = [word for word in dict.fromkeys(asked_words(ready, message)) if word not in ask.STOP and word not in FILLER
                   and ask.WORD.fullmatch(word) and not word.isdigit()]
     if not meaningful:
         return []
-    texts = [set(tokens(pair["said"])) for pair in found]
-    in_how_many = Counter(word for text in texts for word in text if word in meaningful)
+    texts = ready["counts"]
+    in_how_many = {word: ready["in_how_many"][word] for word in meaningful}
     rarity = {word: math.log(1 + (len(found) - in_how_many[word] + 0.5) / (in_how_many[word] + 0.5)) for word in meaningful}
     to = (person or "").casefold()
     scored = []
@@ -244,7 +420,8 @@ def draft(found, records, message, write=None, person=None, talk=(), chars=None)
     {"kind": "written", "text", "examples", "records"}: a model's reply, and what it was given.
     {"kind": "unchecked", "examples"}: the model's reply didn't pass the check, so only what I answered before.
     When no message I answered is close enough, the examples are the closest few that share a word with it (loose),
-    and the result says so with "loose": True, so they can be shown as only the closest ones."""
+    and the result says so with "loose": True, so they can be shown as only the closest ones. When the closest message I
+    answered is in another language, "language" says which ("en" or "ru")."""
     if not found:
         return {"kind": "nothing"}
     examples = similar(found, message, person)
@@ -252,6 +429,7 @@ def draft(found, records, message, write=None, person=None, talk=(), chars=None)
     if not examples:
         examples = loose(found, message, person)
         marked = {"loose": True} if examples else {}
+    marked.update(other_language(examples, message))
     if write is None:
         return {"kind": "found", "examples": examples, **marked}
     more = [pair for pair in latest(found) if not any(pair is close for close in examples)]
@@ -265,6 +443,72 @@ def draft(found, records, message, write=None, person=None, talk=(), chars=None)
     return {"kind": "written", "text": text, "examples": examples, "records": facts, **marked}
 
 
+# ---------- writing first ----------
+
+FIRST_SYSTEM = (
+    "You write a first chat message for one person, in their own voice, to someone they haven't written to in a while.\n"
+    "- You get replies this person really wrote to that someone before, and notes on how they write. Write like them: "
+    "the same length, tone, language, punctuation and emoji.\n"
+    "- Never make up a fact, a plan, a date, a name or a number. Keep it general: a hello, a question about how they are, "
+    "a wish to catch up.\n"
+    "- Give only the message itself: no quotation marks, no name in front, no explanation.\n"
+    "- Write in the language of their replies."
+)
+FIRST = 5  # how many of my last replies to them
+
+
+def first_prompt(examples, notes, person):
+    """What a model is given after FIRST_SYSTEM: how I write, my last replies to them, and what to write."""
+    parts = []
+    if notes:
+        parts.append("How they write:\n" + "\n".join(f"- {note}" for note in notes))
+    parts.append(f"Replies they wrote to {person} before, the latest first:\n" + "\n\n".join(
+        f"{pair['person']} wrote: {pair['said']}\nThey replied: {pair['reply']}" for pair in examples))
+    parts.append(f"They haven't written to {person} in a while. Their first message to {person}:")
+    return "\n\n".join(parts)
+
+
+def first(found, person, write=None, chars=None, limit=FIRST):
+    """A first message to someone I haven't written to in a while. Selfkeeper keeps my replies to the messages people
+    sent me (Life.conversation), not the messages I started a talk with, so how I opened a talk can't be shown. What
+    can: how I wrote to them last, my latest replies to them, one of each. With a model, a first message drafted from
+    those and from how I write, checked like a reply.
+
+    {"kind": "nothing"}: I never replied to them.
+    {"kind": "found", "examples"}: no model, so my last replies to them.
+    {"kind": "written", "text", "examples"}: a model's first message, and my last replies to them.
+    {"kind": "unchecked", "examples"}: the model's message didn't pass the check."""
+    to = (person or "").casefold()
+    theirs = [pair for pair in found if pair["person"].casefold() == to]
+    if not theirs:
+        return {"kind": "nothing"}
+    examples = latest(theirs, limit)
+    if write is None:
+        return {"kind": "found", "examples": examples}
+    notes, given = voice(found), list(examples)
+    while chars is not None and len(given) > 1 and len(FIRST_SYSTEM) + len(first_prompt(given, notes, person)) > chars:
+        given.pop()  # the oldest go first
+    asked = first_prompt(given, notes, person)
+    text = checked(write(FIRST_SYSTEM, asked), asked)
+    return {"kind": "written", "text": text, "examples": examples} if text else {"kind": "unchecked", "examples": examples}
+
+
+# ---------- how a match was found ----------
+
+def language(text):
+    """"ru" for a text with more Cyrillic letters than Latin ones (ask.in_russian), "en" otherwise."""
+    return "ru" if ask.in_russian(text) else "en"
+
+
+def other_language(examples, message):
+    """{"language": ...} when the closest message I answered is in another language than this one: it was found through
+    the words the two languages share (SAME_WORDS) or a name in the other alphabet. Empty otherwise."""
+    if not examples:
+        return {}
+    theirs = language(examples[0]["said"])
+    return {"language": theirs} if theirs != language(message) else {}
+
+
 def shown(pair):
     said, reply = pair["said"].replace("\n", " / "), pair["reply"].replace("\n", " / ")
     return f"  {lifekeeper.when(pair['day'])} · {pair['person']}: {said}\n      Me: {reply}"
@@ -275,6 +519,7 @@ def main():
     parser.add_argument("exports", help="the folder with your exports (the same one Selfkeeper reads)")
     parser.add_argument("message", nargs="?", help="the message to answer; leave it out to keep talking, one message per line")
     parser.add_argument("--from", dest="person", metavar="NAME", help="who wrote the message: your replies to them come first")
+    parser.add_argument("--first", action="store_true", help="I write first: with --from, how I wrote to them last, and a first message with --ollama")
     parser.add_argument("--ollama", metavar="MODEL", help="draft the reply with a model on this computer, through Ollama (nothing leaves the computer)")
     parser.add_argument("--me", action="append", default=[], help="your name as it appears in chats (repeat for each spelling)")
     args = parser.parse_args()
@@ -289,6 +534,20 @@ def main():
         sys.exit("No replies of yours were found. Your twin learns from chats with one person at a time: Telegram, WhatsApp, "
                  "Messenger, Instagram or text messages (see docs/download-your-data).")
     write = (lambda system, asked: ask.ollama(system, asked, args.ollama)) if args.ollama else None  # noqa: E731
+    if args.first:
+        if not args.person:
+            sys.exit("Say who to write to with --from NAME.")
+        try:
+            result = first(found, args.person, write)
+        except RuntimeError as error:
+            sys.exit(str(error))
+        if result["kind"] == "nothing":
+            sys.exit(f"I never replied to {args.person} in the chats read.")
+        if result["kind"] == "written":
+            print(f"A first message to {args.person}:\n  {result['text']}\n")
+        print(f"Selfkeeper keeps my replies, not the messages I started with. My last replies to {args.person}:\n"
+              + "\n".join(shown(pair) for pair in result["examples"]))
+        sys.exit(0)
     talk = []
 
     def reply(message):
@@ -302,12 +561,13 @@ def main():
             print(f"My twin's reply:\n  {result['text'].replace(chr(10), chr(10) + '  ')}\n")
         elif result["kind"] == "unchecked":
             print("The model's reply had a date or a number that isn't in your life, so it isn't shown.\n")
+        other = {"en": ", in English", "ru": ", in Russian"}.get(result.get("language"), "")
         if result.get("loose"):
-            print("I never answered a message quite like this one. The closest ones:\n" + "\n".join(shown(pair) for pair in result["examples"]))
+            print(f"I never answered a message quite like this one. The closest ones{other}:\n" + "\n".join(shown(pair) for pair in result["examples"]))
         elif result["examples"]:
-            print("How I answered messages like this:\n" + "\n".join(shown(pair) for pair in result["examples"]))
+            print(f"How I answered messages like this{other}:\n" + "\n".join(shown(pair) for pair in result["examples"]))
         else:
-            print("I never answered a message like this one.")
+            print("I never answered a message like this one. I look for messages like this one that I answered before.")
         return True
 
     if args.message:

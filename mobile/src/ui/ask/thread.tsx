@@ -4,7 +4,6 @@
 import { useRef, type ReactNode } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
-import { MODEL_NAME } from '../../../modules/on-device-model';
 import { Card, T } from '../kit';
 import { space, type, useColors } from '../theme';
 
@@ -111,14 +110,14 @@ export function Theirs({ children, tint }: { children: ReactNode; tint?: 'field'
   );
 }
 
-/** The phone's AI is writing: `what` says what, like "an answer" or "my reply". */
-export function Writing({ what }: { what: string }) {
+/** The phone's AI is writing: `text` says what, in the screen's language ("… is writing an answer on this phone…"). */
+export function Writing({ text }: { text: string }) {
   const c = useColors();
   return (
     <Card tint="accent" style={styles.row}>
       <ActivityIndicator color={c.accent} />
       <T kind="small" style={{ flex: 1 }}>
-        {`${MODEL_NAME} is writing ${what} on this phone…`}
+        {text}
       </T>
     </Card>
   );

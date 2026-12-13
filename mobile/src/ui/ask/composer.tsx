@@ -1,9 +1,10 @@
 // The field at the bottom of Ask, above the keyboard: what I type, the microphone where the phone can turn speech into
-// text on the phone, and the send button. Above it sits one more thing to do, Draft my reply to a message (DraftBar):
-// opened, it asks who wrote the message, and the field takes the message instead of a question.
+// text on the phone, and the round button that does it (ask, or show how I'd answer). Above it sits one more thing to
+// do, Draft my reply to a message (DraftBar): opened, it asks who wrote the message, and the field takes the message
+// instead of a question until I close it myself.
 
-import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import type { ReactNode, Ref } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type ReturnKeyTypeOptions, type TextInputInstance } from 'react-native';
 
 import { Avatar, Icon, Label, T } from '../kit';
 import { useColors } from '../theme';
@@ -14,24 +15,33 @@ export function Composer({
   send,
   placeholder,
   label,
+  action,
+  returnKey = 'send',
   mic,
   multiline = false,
   above,
   bottom,
   autoFocus,
+  field,
 }: {
   value: string;
   change: (text: string) => void;
   send: () => void;
   placeholder: string;
   label: string;
+  /** what the round button does, for a screen reader: "Ask", or "Show how I'd answer" (nothing is sent anywhere) */
+  action: string;
+  returnKey?: ReturnKeyTypeOptions;
   /** the microphone, where there is one: listening now or not, and what a tap does */
   mic?: { listening: boolean; press: () => void } | null;
-  /** a pasted message can have several lines: the field shows them all; the return key still sends */
+  /** a pasted message can have several lines: the field shows them all; the return key still does it (in a browser,
+   * Shift+Enter makes a new line) */
   multiline?: boolean;
   above?: ReactNode;
   bottom: number;
   autoFocus?: boolean;
+  /** the field itself, so the screen can keep the focus in it */
+  field?: Ref<TextInputInstance>;
 }) {
   const c = useColors();
   const ready = !!value.trim();
@@ -41,15 +51,28 @@ export function Composer({
       <View style={styles.row}>
         <View style={[styles.field, { backgroundColor: c.card, borderColor: c.border, boxShadow: c.shadow }]}>
           <TextInput
+            ref={field}
             style={[styles.input, { color: c.ink }]}
             value={value}
             onChangeText={change}
             placeholder={placeholder}
             placeholderTextColor={c.soft}
             multiline={multiline}
-            returnKeyType="send"
+            returnKeyType={returnKey}
             submitBehavior="submit"
             onSubmitEditing={send}
+            // a browser's field with several lines makes Enter a new line: there Enter does it too, as in a one-line field
+            onKeyPress={
+              Platform.OS === 'web' && multiline
+                ? (event) => {
+                    const key = event.nativeEvent as unknown as { key: string; shiftKey?: boolean; isComposing?: boolean };
+                    if (key.key === 'Enter' && !key.shiftKey && !key.isComposing) {
+                      event.preventDefault();
+                      send();
+                    }
+                  }
+                : undefined
+            }
             autoFocus={autoFocus}
             accessibilityLabel={label}
           />
@@ -67,7 +90,7 @@ export function Composer({
         </View>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Send"
+          accessibilityLabel={action}
           accessibilityState={{ disabled: !ready }}
           disabled={!ready}
           onPress={send}
@@ -85,6 +108,7 @@ export function Composer({
 export function DraftBar({
   on,
   writes,
+  title: named,
   toggle,
   people,
   person,
@@ -93,13 +117,15 @@ export function DraftBar({
   on: boolean;
   /** the phone's own AI is there to write a new reply; without it, what I answered before is what shows */
   writes: boolean;
+  /** its name when it isn't the usual one: "Write first to Daniel Ross" */
+  title?: string;
   toggle: () => void;
   people: string[];
   person: string | null;
   choose: (person: string | null) => void;
 }) {
   const c = useColors();
-  const title = writes ? 'Draft my reply to a message' : 'See how I answered a message like this';
+  const title = named ?? (writes ? 'Draft my reply to a message' : 'See how I answered a message like this');
   if (!on) {
     return (
       <Pressable
@@ -125,7 +151,8 @@ export function DraftBar({
         </T>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Back to asking about my life"
+          accessibilityLabel="Close"
+          accessibilityHint="The box goes back to questions about my life"
           onPress={toggle}
           hitSlop={10}
           style={[styles.round, { backgroundColor: c.field }]}
@@ -133,6 +160,8 @@ export function DraftBar({
           <Icon name="close" size={14} color={c.soft} />
         </Pressable>
       </View>
+      {/* said every time, not only on the empty screen: the round button and the return key send nothing anywhere */}
+      <T kind="small">It&apos;s only a draft for me to read. Nothing is sent to anyone.</T>
       <Who people={people} person={person} choose={choose} />
     </View>
   );
@@ -156,6 +185,8 @@ function Who({ people, person, choose }: { people: string[]; person: string | nu
         <T kind="small" style={{ color: on ? c.onAccent : c.ink, fontWeight: on ? '700' : '500' }}>
           {name ?? 'Anyone'}
         </T>
+        {/* the chosen one has a check mark too, not only its color */}
+        {on ? <Icon name="check" size={14} color={c.onAccent} /> : null}
       </Pressable>
     );
   };

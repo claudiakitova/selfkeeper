@@ -8,21 +8,26 @@
 // saved.
 //
 // Links: /ask, /ask?q=<question> asks at once, /ask?listen=1 starts the microphone, /ask?reply=<person, or nothing>
-// opens Draft my reply to a message, and with &say=<message> drafts at once.
+// opens Draft my reply to a message, and with &say=<message> drafts at once. /ask?reply=<person>&first=1 is for writing
+// first, when they didn't write (Get back in touch): how I wrote to them last, and a first message where the phone has
+// its own AI (ui/ask/first.tsx); what they answer can then be pasted as a reply.
 
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Keyboard, KeyboardAvoidingView, Platform, StyleSheet, View, type TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { modelStatus, PHONE_CHARS, writeOnPhone, type ModelStatus } from '../../../../modules/on-device-model';
+import { MODEL_NAME, modelStatus, PHONE_CHARS, writeOnPhone, type ModelStatus } from '../../../../modules/on-device-model';
 import { answer, examples, records } from '../../../core/ask.ts';
 import { count } from '../../../core/dates.ts';
-import { draft, latest, pairs, type Turn } from '../../../core/twin.ts';
+import { draft, first, latest, pairs, type First, type Turn } from '../../../core/twin.ts';
+import { boxWords } from '../../../ui/ask/box.ts';
 import { Composer, DraftBar } from '../../../ui/ask/composer';
+import { WriteFirst } from '../../../ui/ask/first';
 import { useKeyboardUp, useMic } from '../../../ui/ask/hooks';
 import { followUps, LifeTurn, type Asked } from '../../../ui/ask/life';
+import { langOf, lifeWords, twinWords } from '../../../ui/ask/say.ts';
 import { Thread } from '../../../ui/ask/thread';
 import { useHideTabBar } from '../../../ui/tabs';
 import { TwinTurn, type Said } from '../../../ui/ask/twin';
@@ -33,8 +38,18 @@ import { ModelLine } from '../../../ui/model';
 import { Loading } from '../../../ui/start';
 import { useColors } from '../../../ui/theme';
 
+// after a question or a message: in a browser the focus stays in the box, for the next one; on a phone the keyboard
+// goes down, so the answer has the room
+const settle = (field: TextInputInstance | null) => (Platform.OS === 'web' ? field?.focus() : Keyboard.dismiss());
+
+// a new answer is read out: the answer's area is a live region (aria-live) in a browser and on Android; an iPhone's
+// screen reader needs to be told
+const announce = (text: string | undefined) => {
+  if (Platform.OS === 'ios' && text) AccessibilityInfo.announceForAccessibility(text);
+};
+
 export default function Ask() {
-  const params = useLocalSearchParams<{ q?: string; listen?: string; reply?: string; say?: string }>();
+  const params = useLocalSearchParams<{ q?: string; listen?: string; reply?: string; say?: string; first?: string }>();
   const { life, files, notes, source } = useLife();
   const c = useColors();
   const insets = useSafeAreaInsets();
@@ -81,6 +96,27 @@ export default function Ask() {
   const next = useRef(1);
   const fromLink = useRef(false);
   const keyboard = useKeyboardUp();
+  const field = useRef<TextInputInstance>(null);
+
+  // ---------- writing first: they didn't write, so how I wrote to them last ----------
+  const writeFirst = params.first === '1' && !!params.reply;
+  const [opening, setOpening] = useState<First | null>(null);
+  const [openingWriting, setOpeningWriting] = useState(false);
+  const [openingFailed, setOpeningFailed] = useState(false);
+  useEffect(() => {
+    if (writeFirst && params.reply) first(replies, params.reply).then(setOpening);
+  }, [writeFirst, params.reply, replies]);
+  const writeOpening = async () => {
+    if (!params.reply) return;
+    setOpeningWriting(true);
+    setOpeningFailed(false);
+    try {
+      setOpening(await first(replies, params.reply, writeOnPhone, PHONE_CHARS));
+    } catch {
+      setOpeningFailed(true);
+    }
+    setOpeningWriting(false);
+  };
 
   useEffect(() => {
     modelStatus().then(setStatus);
@@ -90,13 +126,15 @@ export default function Ask() {
     async (given: string) => {
       const question = given.trim();
       if (!question) return;
-      Keyboard.dismiss(); // the answer needs the room
+      settle(field.current);
       const id = next.current++;
       const show = (change: Partial<Asked>) => setAsked((all) => all.map((one) => (one.id === id ? { ...one, ...change } : one)));
       setAsked((all) => [...all, { id, question, result: null, writing: false, failed: false }]);
       setText('');
       const matches = await answer(found, question);
       show({ result: matches });
+      const say = lifeWords(langOf(question), MODEL_NAME);
+      announce(matches.kind === 'nothing' ? say.nothing : (matches.summary ?? (matches.kind === 'written' ? matches.text : matches.top[0]?.text)));
       const now = await modelStatus();
       setStatus(now);
       if (matches.kind === 'nothing' || now !== 'ready') return;
@@ -113,7 +151,7 @@ export default function Ask() {
   const reply = async (given: string, who: string | null) => {
     const message = given.trim();
     if (!message) return;
-    Keyboard.dismiss(); // the reply needs the room
+    settle(field.current);
     const id = next.current++;
     const show = (change: Partial<Said>) => setSaid((all) => all.map((one) => (one.id === id ? { ...one, ...change } : one)));
     // what I answered before shows at once
@@ -124,7 +162,10 @@ export default function Ask() {
     );
     setSaid((all) => [...all, first]);
     setText('');
-    setDrafting(false); // the field is for a question again; who wrote it stays chosen for the next message
+    if (first.result.kind !== 'nothing' && first.result.examples.length) {
+      announce(`${twinWords(langOf(message), MODEL_NAME, first.result).heading}: ${first.result.examples[0].reply}`);
+    } else announce(twinWords(langOf(message), MODEL_NAME).never);
+    // the box stays for messages, and who wrote it stays chosen, until I close Draft my reply myself
     const now = await modelStatus();
     setStatus(now);
     if (now !== 'ready') return;
@@ -157,12 +198,13 @@ export default function Ask() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [life, found.length, replies.length]);
 
-  // the screen is named for what I came to do
-  const title = drafting || (params.reply !== undefined && asked.length === 0) ? 'Draft my reply' : 'Ask';
-  if (!life) return <Loading />;
-
   const lastAsked = asked.length ? asked[asked.length - 1] : null;
-  const more = lastAsked ? followUps(found, lastAsked) : [];
+  // the questions to ask next search my life: once per answer, not on every letter typed in the box
+  const more = useMemo(() => (lastAsked ? followUps(found, lastAsked) : []), [found, lastAsked]);
+  // the screen is named for what the box does now
+  const mode = drafting ? (writeFirst && !said.length ? 'first' : 'reply') : 'ask';
+  const words = boxWords({ mode, person, drafted: said.length, asked: asked.length, listening });
+  if (!life) return <Loading />;
   const turns = [
     ...asked.map((one) => ({ id: one.id, node: <LifeTurn asked={one} ask={ask} next={one === lastAsked && !said.some((s) => s.id > one.id) ? more : undefined} /> })),
     ...said.map((one) => ({ id: one.id, node: <TwinTurn said={one} /> })),
@@ -177,17 +219,27 @@ export default function Ask() {
       behavior={Platform.OS === 'web' ? undefined : 'padding'}
       keyboardVerticalOffset={Platform.OS === 'web' ? 0 : header}
     >
-      <Stack.Screen options={{ title }} />
+      <Stack.Screen options={{ title: words.title }} />
       <Thread
         turns={turns}
         before={
-          turns.length ? null : drafting ? (
+          turns.length ? null : mode === 'first' && params.reply ? (
+            <>
+              <WriteFirst
+                person={params.reply}
+                last={files.people.get(params.reply)?.last ?? null}
+                result={opening}
+                writing={openingWriting}
+                failed={openingFailed}
+                canWrite={status === 'ready'}
+                write={writeOpening}
+              />
+              <ModelLine status={status} changed={setStatus} words={TWIN_WORDS} />
+            </>
+          ) : drafting ? (
             <>
               <View style={{ gap: 6 }}>
                 <T>Someone wrote to me? I paste the message below, and my twin drafts my reply the way I&apos;d write it.</T>
-                <T kind="small" style={{ fontWeight: '600' }}>
-                  It&apos;s only a draft for me to read. Nothing is sent to anyone.
-                </T>
                 <T kind="small" soft>
                   {`My twin has read ${count(replies.length, 'reply', 'replies')} I wrote to ${count(people.length, 'person', 'people')}.`}
                 </T>
@@ -237,23 +289,24 @@ export default function Ask() {
         value={text}
         change={setText}
         send={() => send(text)}
-        placeholder={
-          listening
-            ? 'Listening…'
-            : drafting
-              ? person
-                ? `Paste what ${person} wrote`
-                : 'Paste the message I got'
-              : turns.length
-                ? 'Ask something else'
-                : 'Ask about my life'
-        }
-        label={drafting ? 'The message to answer' : 'My question'}
+        placeholder={words.placeholder}
+        label={words.label}
+        action={words.action}
+        returnKey={words.returnKey}
+        field={field}
         mic={drafting ? null : mic}
         multiline={drafting}
         above={
           canDraft ? (
-            <DraftBar on={drafting} writes={status === 'ready'} toggle={() => setDrafting(!drafting)} people={people} person={person} choose={setPerson} />
+            <DraftBar
+              on={drafting}
+              writes={status === 'ready'}
+              title={mode === 'first' && person ? `Write first to ${person}` : undefined}
+              toggle={() => setDrafting(!drafting)}
+              people={people}
+              person={person}
+              choose={setPerson}
+            />
           ) : null
         }
         bottom={keyboard ? 10 : insets.bottom + 10}
