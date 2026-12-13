@@ -1,15 +1,16 @@
-// The main thing on Today: the field where I ask about my life, and two questions this life can answer. I type right
-// here; sending opens Ask with the question already asked, so the field at the bottom there is only for the next one.
+// The main thing on Today: the field where I ask about my life, one question with its answer from my own numbers (so I
+// see what asking gives before I type), and two questions about this time of year. I type right here; sending, or a tap
+// on the example or a question, opens Ask with the question already asked.
 
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { listenLanguage } from '../../data/speech';
-import { Chip, Icon } from '../kit';
+import { Chip, Icon, T } from '../kit';
 import { useColors } from '../theme';
 
-export function AskField({ questions }: { questions: string[] }) {
+export function AskField({ questions, example }: { questions: string[]; example: { question: string; answer: string } | null }) {
   const c = useColors();
   const [canListen] = useState(() => listenLanguage() !== null); // no microphone in Expo Go or a browser
   const [text, setText] = useState('');
@@ -57,10 +58,27 @@ export function AskField({ questions }: { questions: string[] }) {
           </Pressable>
         ) : null}
       </View>
+      {example ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${example.question} ${example.answer}`}
+          accessibilityHint="Opens Ask with this question"
+          onPress={() => ask(example.question)}
+          style={({ pressed }) => [styles.example, { borderLeftColor: c.accent, opacity: pressed ? 0.6 : 1 }]}
+        >
+          <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
+            {example.question}
+          </T>
+          <T kind="small">{example.answer}</T>
+        </Pressable>
+      ) : null}
       {questions.length ? (
         <View style={styles.chips}>
           {questions.map((q) => (
-            <Chip key={q} title={q} onPress={() => ask(q)} />
+            // the chip's words wrap inside the screen instead of running off it
+            <View key={q} style={{ maxWidth: '100%' }}>
+              <Chip title={q} onPress={() => ask(q)} />
+            </View>
           ))}
         </View>
       ) : null}
@@ -83,4 +101,5 @@ const styles = StyleSheet.create({
   input: { flex: 1, fontSize: 17, paddingVertical: 18 },
   round: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  example: { gap: 2, paddingVertical: 8, paddingLeft: 12, paddingRight: 4, borderLeftWidth: 3, minHeight: 44, justifyContent: 'center' },
 });

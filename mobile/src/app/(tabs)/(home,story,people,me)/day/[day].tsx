@@ -1,19 +1,20 @@
 // One day: the date and how long ago, where I was (and the trip it was part of), that day's photos, what I wrote, what
 // was in my calendar, a first message or a book, and my replies in chats that day. Each part only when it has
-// something. Then the day before and the day after that have something, and the whole month.
+// something. Then the day before and the day after that have something, and the whole month. Each part's name is a
+// heading for a screen reader; a reply opens that person's page.
 
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { count, monthTitle, SHORT, when } from '../../../../core/dates.ts';
-import { daysWithSomething, dayView, neighbors, realDay } from '../../../../core/day.ts';
-import { DayPhotos, ReplyLine, WroteLine } from '../../../../ui/day/parts';
-import { Icon, Label, Screen, T } from '../../../../ui/kit';
+import { dayHeading, daysWithSomething, dayView, neighbors, realDay } from '../../../../core/day.ts';
+import { DayPhotos, DaySection, DaySteps, ReplyLine, WroteLine } from '../../../../ui/day/parts';
+import { Icon, Screen, T } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
 import { Fact } from '../../../../ui/parts';
-import { Section, StepLinks } from '../../../../ui/story/rows';
 import { space, useColors } from '../../../../ui/theme';
+import { SectionLabel } from '../../../../ui/today/SectionLabel';
 
 export default function DayScreen() {
   const { day: given } = useLocalSearchParams<{ day: string }>();
@@ -35,20 +36,20 @@ export default function DayScreen() {
   const hasMonth = life.months.has(month);
   // the day before or after on its button: "Dec 10" in the same year, "Dec 10, 2022" in another
   const near = (other: string) => (other.startsWith(day.slice(0, 4)) ? `${SHORT[Number(other.slice(5, 7)) - 1]} ${Number(other.slice(8, 10))}` : when(other));
-  const [date, ago] = view.title.split(' · ');
+  const heading = dayHeading(day, today);
   const trip = view.trip;
 
   return (
     <Screen padTop={false}>
-      <View style={{ gap: 2 }}>
-        <T kind="title">{date}</T>
-        <T soft>{ago}</T>
+      <View style={{ gap: 2 }} accessible accessibilityRole="header" accessibilityLabel={heading.spoken}>
+        <T kind="title">{heading.title}</T>
+        <T soft>{heading.under}</T>
       </View>
 
       {view.empty ? <T soft>Nothing in my records for this day.</T> : null}
 
       {view.places.length || trip ? (
-        <Section label="Where I was">
+        <DaySection label="Where I was">
           {view.places.length ? (
             <Fact label="where" icon="place" tint="place">
               {view.places.map(([name]) => name).join(', ')}
@@ -70,38 +71,38 @@ export default function DayScreen() {
               <Icon name="chevron" size={14} color={c.faint} />
             </Pressable>
           ) : null}
-        </Section>
+        </DaySection>
       ) : null}
 
       {view.photoIds.length ? (
         <View style={{ gap: 8, marginTop: 6 }}>
           <View style={{ paddingHorizontal: 4 }}>
-            <Label>{view.photoIds.length === 1 ? 'My photo that day' : `My ${count(view.photoIds.length, 'photo')} that day`}</Label>
+            <SectionLabel>{view.photoIds.length === 1 ? 'My photo that day' : `My ${count(view.photoIds.length, 'photo')} that day`}</SectionLabel>
           </View>
           <DayPhotos ids={view.photoIds} />
         </View>
       ) : null}
 
       {view.wrote.length ? (
-        <Section label="What I wrote" tint="note">
+        <DaySection label="What I wrote" tint="note">
           {view.wrote.map((line) => (
             <WroteLine key={line.key} from={line.from} title={line.title} text={line.text} note={line.note} />
           ))}
-        </Section>
+        </DaySection>
       ) : null}
 
       {view.calendar.length ? (
-        <Section label="In my calendar">
+        <DaySection label="In my calendar">
           {view.calendar.map((text, i) => (
             <Fact key={`${i}${text}`} label="calendar" icon="calendar" tint="calendar">
               {text}
             </Fact>
           ))}
-        </Section>
+        </DaySection>
       ) : null}
 
       {view.also.length ? (
-        <Section label="Also that day">
+        <DaySection label="Also that day">
           {view.also.map((item) =>
             item.person ? (
               <Pressable
@@ -125,18 +126,18 @@ export default function DayScreen() {
               </Fact>
             ),
           )}
-        </Section>
+        </DaySection>
       ) : null}
 
       {view.replies.length ? (
-        <Section label="My replies in chats">
+        <DaySection label="My replies in chats">
           {view.replies.map((reply) => (
-            <ReplyLine key={reply.key} name={reply.name} said={reply.said} reply={reply.reply} />
+            <ReplyLine key={reply.key} name={reply.name} person={reply.person} said={reply.said} reply={reply.reply} />
           ))}
-        </Section>
+        </DaySection>
       ) : null}
 
-      <StepLinks
+      <DaySteps
         before={before ? { title: near(before), go: () => router.replace({ pathname: '/day/[day]', params: { day: before } }) } : undefined}
         after={after ? { title: near(after), go: () => router.replace({ pathname: '/day/[day]', params: { day: after } }) } : undefined}
         up={hasMonth ? { title: `All of ${monthTitle(month)}`, go: () => router.navigate(`/month/${month}`) } : undefined}

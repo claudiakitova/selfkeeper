@@ -24,6 +24,13 @@ test('on this day: the same date in earlier years, latest first', () => {
   assert.deepEqual(days.map((d) => d.year), [...days.map((d) => d.year)].sort().reverse());
   const lisbon = onThisDay(life, '2026-08-15').find((d) => d.year === '2021');
   assert.ok(lisbon?.moments.some((m) => m.kind === 'trip' && m.text.startsWith('In Lisbon')));
+  // my replies in chats are moments of their day, with who wrote and what
+  const dinner = onThisDay(life, '2026-12-15', files.replies).find((d) => d.year === '2021');
+  assert.deepEqual(
+    dinner?.moments.map((m) => [m.kind, m.person ?? '', m.said ?? '', m.text]),
+    [['photos', '', '', '2 photos'], ['reply', 'Leo Hart', 'What do you want for dinner?', "pasta. it's always pasta"]],
+  );
+  assert.ok(!onThisDay(life, '2026-12-15').some((d) => d.moments.some((m) => m.kind === 'reply')), 'only when the replies are given');
 });
 
 test('your life so far', () => {
@@ -49,7 +56,7 @@ test('lately: the last three months against a year before', () => {
 test('coming up: anniversaries and plans', () => {
   const soon = comingUp(life, '2026-03-01');
   assert.equal(comingUp(life, '2026-04-01').filter((c) => c.day === '2026-04-05').length, 1, 'the Japan trip once, as her note');
-  assert.ok(soon.some((c) => c.kind === 'anniversary' && c.day === '2026-03-14' && c.text === '5 years since: Met Leo'));
+  assert.ok(soon.some((c) => c.kind === 'anniversary' && c.day === '2026-03-14' && c.text === '5 years since: Met Leo' && c.from === '2021-03-14'));
   const withPlan = buildLife(photos, [{ id: 'p', date: '2026-03-20', title: 'Visit Grandpa', note: '' }, { id: 'q', date: '2027', title: 'Japan again', note: '' }], [], towns, files);
   assert.ok(comingUp(withPlan, '2026-03-01').some((c) => c.kind === 'plan' && c.text === 'Visit Grandpa'));
   assert.deepEqual(plans(withPlan, '2026-03-01').map((n) => n.title), ['Visit Grandpa', 'Japan again']);

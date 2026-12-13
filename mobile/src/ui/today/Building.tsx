@@ -27,10 +27,11 @@ export function BuildingCard({ now, onPhotos }: { now: Building; onPhotos: (() =
       >
         <View style={{ width: `${Math.max(share * 100, now.done ? 4 : 0)}%`, height: '100%', borderRadius: 4, backgroundColor: c.accent }} />
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <T kind="small" style={{ flex: 1 }}>
-          {step.text}
-        </T>
+      {/* the button beside the sentence, or under it when the words are large */}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 10 }}>
+        <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 180 }}>
+          <T kind="small">{step.text}</T>
+        </View>
         <Pill title={step.button} onPress={go} />
       </View>
     </Card>
