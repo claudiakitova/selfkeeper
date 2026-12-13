@@ -43,6 +43,13 @@ const QUOTED = /"[^"]*"|“[^”]*”|«[^»]*»/g;
 /** Whether my own words in the sentence, leaving out what I quote, match the pattern. */
 const mine = (sentence: string, pattern: RegExp) => pattern.test(sentence.replace(QUOTED, ''));
 
+/** How many days lie between two dated records. A date known only by its month counts from the middle of it. */
+function daysApart(one: string, other: string): number {
+  const number = (day: string) =>
+    Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, day.length >= 10 ? Number(day.slice(8, 10)) : 15) / 86400000;
+  return Math.abs(number(one) - number(other));
+}
+
 export type Quote = { day: string; kind: string; text: string };
 export type Choice = Quote & { why: Quote[] };
 export type Mind = { choices: Choice[]; values: Quote[] };
@@ -50,14 +57,17 @@ export type Mind = { choices: Choice[]; values: Quote[] };
 /**
  * My big choices and what matters to me, oldest first (think.py: thinking). A choice is a step in my notes, a job
  * LinkedIn says I left, or a sentence where I say I chose; its `why` are my own sentences from the month before to the
- * month after that say what I wanted or give a reason, the nearest first (three at most).
+ * month after that say what I wanted or give a reason, the nearest first (three at most). A sentence explains the
+ * choice nearest to it in time, so a note I add in the same month doesn't borrow the reason I gave for another. A job
+ * LinkedIn says I left has no day, only a month, so it keeps every reason from around that month.
  */
 export function thinking(found: Entry[]): Mind {
   const own: [Entry, string][] = [];
   for (const entry of found) if (VOICE.includes(entry.kind)) for (const sentence of sentences(entry.text)) own.push([entry, sentence]);
   const quote = (entry: Entry, text: string): Quote => ({ day: entry.day, kind: entry.kind, text });
   const values = own.filter(([, sentence]) => mine(sentence, MATTERS)).map(([entry, sentence]) => quote(entry, sentence));
-  const choices: Choice[] = [];
+  type Near = { far: number; other: Entry; sentence: string; n: number };
+  const steps: [Entry, Near[]][] = [];
   for (const entry of found) {
     const step =
       (entry.kind === 'my note' && STEP.test(entry.text)) ||
@@ -72,7 +82,22 @@ export function thinking(found: Entry[]): Mind {
           other !== entry && other.day.length >= 7 && far <= 1 && (mine(sentence, MATTERS) || mine(sentence, BECAUSE)),
       );
     near.sort((a, b) => a.far - b.far || (a.other.day < b.other.day ? -1 : a.other.day > b.other.day ? 1 : 0) || a.n - b.n);
-    choices.push({ ...quote(entry, entry.text), why: near.slice(0, 3).map(({ other, sentence }) => quote(other, sentence)) });
+    steps.push([entry, near]);
   }
+  const nearest = new Map<number, [number, number]>(); // sentence → [days away, choice]: the choice it explains
+  steps.forEach(([entry, near], c) => {
+    for (const { other, n } of near) {
+      const gap = daysApart(entry.day, other.day);
+      const old = nearest.get(n);
+      if (!old || gap < old[0] || (gap === old[0] && c < old[1])) nearest.set(n, [gap, c]);
+    }
+  });
+  const choices: Choice[] = steps.map(([entry, near], c) => ({
+    ...quote(entry, entry.text),
+    why: near
+      .filter(({ n }) => nearest.get(n)?.[1] === c || entry.kind === 'LinkedIn')
+      .slice(0, 3)
+      .map(({ other, sentence }) => quote(other, sentence)),
+  }));
   return { choices, values };
 }

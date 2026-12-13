@@ -33,6 +33,16 @@ class Think(unittest.TestCase):
         self.assertEqual([why["text"] for why in mind["choices"][2]["why"]],
                          ["Quit my job: I need more time for drawing.", "Я решила уйти, потому что устала."])
 
+    def test_a_reason_goes_to_the_nearest_choice_only(self):
+        mind = think.thinking([
+            entry("2022-04-01", "my note", "Moved in with Leo: The flat near the park."),
+            entry("2022-04-02", "Facebook post", "Boxes everywhere. We wanted a home with room for both our desks."),
+            entry("2022-04", "my note", "Started pottery class"),
+        ])
+        why = {choice["text"]: [quote["text"] for quote in choice["why"]] for choice in mind["choices"]}
+        self.assertEqual(why["Moved in with Leo: The flat near the park."], ["We wanted a home with room for both our desks."])
+        self.assertEqual(why["Started pottery class"], [])  # the reason for the move isn't the reason for the class
+
     def test_the_demo_page_has_how_i_think(self):
         page = lifekeeper.render(lifekeeper.build(str(ROOT / "demo" / "exports"), []), "Mira")
         self.assertIn("<h2>How I think</h2>", page)

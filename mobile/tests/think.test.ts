@@ -42,3 +42,14 @@ test("what someone else said in quotes isn't mine, and a note's step needs a ver
   assert.deepEqual(mind.choices.map((choice) => choice.text), ['Quit my job: I need more time for drawing.', 'Я решила уйти, потому что устала.']);
   assert.deepEqual(mind.choices[0].why.map((quote) => quote.text), ['Я решила уйти, потому что устала.']);
 });
+
+test('a reason goes to the nearest choice only', () => {
+  const mind = thinking([
+    { day: '2022-04-01', kind: 'my note', text: 'Moved in with Leo: The flat near the park.' },
+    { day: '2022-04-02', kind: 'Facebook post', text: 'Boxes everywhere. We wanted a home with room for both our desks.' },
+    { day: '2022-04', kind: 'my note', text: 'Started pottery class' },
+  ]);
+  const why = new Map(mind.choices.map((choice) => [choice.text, choice.why.map((quote) => quote.text)]));
+  assert.deepEqual(why.get('Moved in with Leo: The flat near the park.'), ['We wanted a home with room for both our desks.']);
+  assert.deepEqual(why.get('Started pottery class'), []); // the reason for the move isn't the reason for the class
+});

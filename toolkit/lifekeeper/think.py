@@ -11,6 +11,7 @@ only.
 import argparse
 import re
 import sys
+from datetime import date
 from pathlib import Path
 
 try:  # installed with pip: part of the lifekeeper package
@@ -58,13 +59,21 @@ def quote(record, sentence):
     return {"day": record["day"], "kind": record["kind"], "text": sentence}
 
 
+def days_apart(one, other):
+    """How many days lie between two dated records. A date known only by its month counts from the middle of it."""
+    number = lambda day: date(int(day[:4]), int(day[5:7]), int(day[8:10]) if len(day) >= 10 else 15).toordinal()  # noqa: E731
+    return abs(number(one) - number(other))
+
+
 def thinking(found):
     """{"choices": [{day, kind, text, why: [quotes]}], "values": [quotes]}, oldest first. A choice is a step in my notes,
     a job LinkedIn says I left, or a sentence where I say I chose; its "why" are my own sentences from the month before to
-    the month after that say what I wanted or give a reason, the nearest first (three at most)."""
+    the month after that say what I wanted or give a reason, the nearest first (three at most). A sentence explains the
+    choice nearest to it in time, so a note I add in the same month doesn't borrow the reason I gave for another. A job
+    LinkedIn says I left has no day, only a month, so it keeps every reason from around that month."""
     own = said(found)
     values = [quote(record, sentence) for record, sentence in own if mine(sentence, MATTERS)]
-    choices = []
+    steps = []
     for record in found:
         step = ((record["kind"] == "my note" and STEP.search(record["text"]))
                 or (record["kind"] == "LinkedIn" and record["text"].startswith("Left "))
@@ -77,8 +86,17 @@ def thinking(found):
                 if other is not record and len(other["day"]) >= 7 and abs(ask.month_number(other["day"]) - month) <= 1
                 and (mine(sentence, MATTERS) or mine(sentence, BECAUSE))]
         near.sort(key=lambda item: item[:3])
-        choices.append({"day": record["day"], "kind": record["kind"], "text": record["text"],
-                        "why": [quote(other, sentence) for _, _, _, other, sentence in near[:3]]})
+        steps.append((record, near))
+    nearest = {}  # sentence → (days away, choice): the choice it explains
+    for c, (record, near) in enumerate(steps):
+        for _, _, n, other, _ in near:
+            gap = (days_apart(record["day"], other["day"]), c)
+            if n not in nearest or gap < nearest[n]:
+                nearest[n] = gap
+    choices = [{"day": record["day"], "kind": record["kind"], "text": record["text"],
+                "why": [quote(other, sentence) for _, _, n, other, sentence in near
+                        if nearest[n][1] == c or record["kind"] == "LinkedIn"][:3]}
+               for c, (record, near) in enumerate(steps)]
     return {"choices": choices, "values": values}
 
 
