@@ -151,3 +151,48 @@ export function well(files: Pick<FileLife, 'moods' | 'sleep' | 'steps' | 'talk' 
 export function line([label, count, good, hard]: Side): string {
   return `${label}: ${good} of ${count} were good, ${hard} hard`;
 }
+
+export const CLEAR_MONTHS = 5; // a side is named only with this many months
+export const CLEAR_GAP = 2; // and with this many more good than hard months, or hard than good
+export const NOTHING = 'Nothing stood out between my good and hard months yet.';
+
+/** What a side's months had, in a few words: "a trip", "less walking", "my job at Studio Kran". */
+function had(label: string): string {
+  const fixed: Record<string, string> = {
+    'Months with a trip': 'a trip',
+    'Months without one': 'no trip',
+    'Months I slept more': 'more sleep',
+    'Months I slept less': 'less sleep',
+    'Months I walked more': 'more walking',
+    'Months I walked less': 'less walking',
+  };
+  if (fixed[label]) return fixed[label];
+  if (label.startsWith('Months I wrote most with ')) return `the most messages with ${label.slice(25)}`;
+  if (label.startsWith('Months at ')) return `my job at ${label.slice(10)}`;
+  if (label.startsWith('Months in ')) return `my home in ${label.slice(10)}`;
+  return label;
+}
+
+const listed = (parts: string[]) => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`);
+
+/**
+ * One or two plain sentences from the counts (well.py: plainly). Good and hard months are the same number (a third each),
+ * so a side leans one way when it has more of one than the other. It's named only when that's clear: at least 5 months
+ * on that side, and at least 2 more good than hard months (or hard than good) and at least a third of its months more.
+ * It says what went together, never "because", and diagnoses nothing.
+ */
+export function plainly(sides: Well['sides']): string[] {
+  const good: string[] = [];
+  const hard: string[] = [];
+  for (const beside of sides) {
+    for (const [label, months, g, h] of beside.sides) {
+      const gap = Math.abs(g - h);
+      if (months < CLEAR_MONTHS || gap < CLEAR_GAP || gap * 3 < months) continue;
+      (g > h ? good : hard).push(had(label));
+    }
+  }
+  const out: string[] = [];
+  if (good.length) out.push(`My good months more often had ${listed(good)}.`);
+  if (hard.length) out.push(`My hard months more often had ${listed(hard)}.`);
+  return out.length ? out : [NOTHING];
+}

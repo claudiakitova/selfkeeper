@@ -2,13 +2,14 @@
 // a person's row and a field to find someone by name.
 
 import { router } from 'expo-router';
+import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { count, thousands, when } from '../../core/dates.ts';
 import type { Person } from '../../core/life.ts';
 import { chatName, initials, type Figure } from '../../core/me.ts';
-import { Avatar, Icon, T } from '../kit';
-import { hue, type, useColors } from '../theme';
+import { Avatar, Group, Icon, IconTile, T, type IconName } from '../kit';
+import { hue, space, type, useColors, type Hue } from '../theme';
 
 /** My initials in a circle (a person's shape when there's no name), my name, and since when. */
 export function Face({ name, sub }: { name: string | null; sub: string }) {
@@ -103,6 +104,53 @@ export function PersonRow({ person, most, last }: { person: Person; most: number
   );
 }
 
+/**
+ * One row that opens in place, closed at first, like a service's card on "Add to my digital self": the counts and the
+ * workings behind a screen's plain words wait here until asked for.
+ */
+export function Fold({
+  title,
+  detail,
+  icon,
+  tint,
+  children,
+}: {
+  title: string;
+  detail?: string;
+  icon: IconName;
+  tint: Hue;
+  children: ReactNode;
+}) {
+  const c = useColors();
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={{ gap: space.gap }}>
+      <Group>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: open }}
+          onPress={() => setOpen(!open)}
+          style={({ pressed }) => [styles.fold, { backgroundColor: pressed ? c.field : 'transparent' }]}
+        >
+          <IconTile name={icon} tint={tint} />
+          <View style={{ flex: 1, gap: 1 }}>
+            <T>{title}</T>
+            {detail ? (
+              <T kind="tiny" soft>
+                {detail}
+              </T>
+            ) : null}
+          </View>
+          <View style={{ transform: [{ rotate: open ? '-90deg' : '90deg' }] }}>
+            <Icon name="chevron" size={13} color={c.faint} />
+          </View>
+        </Pressable>
+      </Group>
+      {open ? children : null}
+    </View>
+  );
+}
+
 /** A field to find someone by name, with a magnifying glass and a way to clear it. */
 export function FindField({ value, onChange, placeholder }: { value: string; onChange: (text: string) => void; placeholder: string }) {
   const c = useColors();
@@ -136,5 +184,6 @@ const styles = StyleSheet.create({
   figure: { flex: 1, borderWidth: 1, borderRadius: 16, borderCurve: 'continuous', paddingVertical: 12, paddingHorizontal: 12, gap: 1 },
   person: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 16 },
   personBody: { flex: 1, gap: 4, paddingVertical: 12, paddingRight: 16 },
+  fold: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 13 },
   find: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 14, borderCurve: 'continuous', paddingHorizontal: 14 },
 });

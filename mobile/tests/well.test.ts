@@ -8,7 +8,7 @@ import { gunzipSync } from 'node:zlib';
 import { buildLife } from '../src/core/life.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife, readFiles } from '../src/core/readers.ts';
-import { line, well } from '../src/core/well.ts';
+import { line, NOTHING, plainly, well, type Well } from '../src/core/well.ts';
 import { exportEntries, folderFiles } from './walk.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
@@ -23,6 +23,25 @@ test("Mira's good and hard months, and what they're set beside, as on the comput
   assert.deepEqual(found, want.demo);
   assert.equal(found?.months.length, 32);
   assert.equal(line(found!.sides[0].sides[0]), 'Months with a trip: 2 of 2 were good, 0 hard');
+  assert.deepEqual(plainly(found!.sides), ['My hard months more often had less walking.']);
+});
+
+test('the plain sentences name a side only when the difference is clear (the same cases as test_well.py)', () => {
+  const sides: Well['sides'] = [
+    { what: 'Trips', sides: [['Months with a trip', 6, 4, 0], ['Months without one', 30, 8, 10]] },
+    { what: 'Steps', sides: [['Months I walked more', 9, 4, 3], ['Months I walked less', 9, 1, 4]] },
+    { what: 'People', sides: [['Months I wrote most with Anna', 4, 4, 0]] },
+    { what: 'Work', sides: [['Months at Kran', 6, 0, 2]] },
+  ];
+  assert.deepEqual(plainly(sides), ['My good months more often had a trip.', 'My hard months more often had less walking and my job at Kran.']);
+  // a gap of 2 in 30 months, 4 months on a side, or a gap of 1 isn't clear
+  assert.deepEqual(plainly([...sides.slice(0, 1), { what: 'Sleep', sides: [['Months I slept more', 9, 3, 2]] }]), ['My good months more often had a trip.']);
+  assert.deepEqual(plainly([{ what: 'Trips', sides: [['Months without one', 30, 8, 10]] }]), [NOTHING]);
+  assert.deepEqual(plainly([]), ['Nothing stood out between my good and hard months yet.']);
+  assert.deepEqual(plainly([{ what: 'Homes', sides: [['Months in Porto', 6, 3, 0], ['Months I slept more', 5, 3, 1]] }]), [
+    'My good months more often had my home in Porto and more sleep.',
+  ]);
+  for (const words of [plainly(sides), plainly([])]) assert.ok(!words.join(' ').includes('because'));
 });
 
 test('too short a diary says nothing; numbers and words both count', () => {
