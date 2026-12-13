@@ -344,6 +344,49 @@ class Formats(unittest.TestCase):
         self.write("notes/my_trips.csv", "from,until,note\n2023-06-02,2023-06-20,By train\n")
         self.assertEqual(self.build().told_trips, [("2023-06-02", "2023-06-20", "By train")])
 
+    def test_my_replies_with_the_message_before_each(self):
+        ana, bo = {"from": "Ana", "from_id": "user1"}, {"from": "Bo", "from_id": "user2"}
+        said = lambda who, when, text, **more: {"type": "message", "date": f"2021-05-{when}:00", "text": text, **who, **more}  # noqa: E731
+        self.write("result.json", json.dumps({"personal_information": {"user_id": 1, "first_name": "Ana"}, "chats": {"list": [
+            {"name": "Bo", "type": "personal_chat", "messages": [
+                said(bo, "01T10:00", "Lunch?"), said(bo, "01T10:01", ["At ", {"type": "bold", "text": "noon"}]),  # two in a row: one message
+                said(ana, "01T10:05", "yes!"), said(ana, "01T10:06", "the usual place"),
+                said(bo, "03T09:00", "Are you there?"), said(ana, "05T09:00", "sorry, late"),  # two days later: not a reply
+                said(bo, "06T09:00", "Look"), said(bo, "06T09:01", "", photo="x.jpg"), said(ana, "06T09:02", "wow"),  # an answer to a picture
+                said(bo, "07T09:00", "Did you read this?"), said(ana, "07T09:02", "someone else's words", forwarded_from="News"),
+                said(bo, "08T23:00", "Good night"), said(ana, "09T08:00", "good   morning\nsleepyhead")]},  # the next day still counts
+            {"name": "Club", "type": "private_group", "messages": [said(bo, "01T10:00", "Next book?"), said(ana, "01T10:05", "Kitchen")]}]}}))
+        life = self.build()
+        self.assertEqual(life.replies, [["2021-05-01", "Bo", "Lunch?\nAt noon", "yes!\nthe usual place"],
+                                        ["2021-05-09", "Bo", "Good night", "good morning sleepyhead"]])
+        self.assertEqual(life.read["replies I wrote"], 2)
+        self.assertEqual(life.people["Bo"]["messages"], 13)  # every message still counts for the page
+
+    def test_my_replies_in_whatsapp_messenger_and_texts(self):
+        self.write("WhatsApp Chat with Pat.txt",
+                   "7/4/19, 9:40 PM - Messages and calls are end-to-end encrypted.\n"
+                   "7/4/19, 9:41 PM - Pat: Happy 4th!\nSee you at the lake?\n7/4/19, 9:45 PM - Me: You too!\n7/4/19, 9:46 PM - Me: <Media omitted>\n"
+                   "7/5/19, 8:00 AM - Pat: \u200eimage omitted\n7/5/19, 8:01 AM - Me: nice one\n"
+                   "7/5/19, 9:00 AM - Pat: Thanks\n7/5/19, 9:01 AM - Pat changed the group description\n7/5/19, 9:05 AM - Me: any time\n")
+        thread = {"participants": [{"name": meta("Zoë")}, {"name": "Me"}], "messages": [  # the newest first, as Meta writes them
+            {"sender_name": "Me", "timestamp_ms": 1620000400000, "photos": [{"uri": "x.jpg"}]},
+            {"sender_name": meta("Zoë"), "timestamp_ms": 1620000300000, "content": "ok"},
+            {"sender_name": "Me", "timestamp_ms": 1620000250000, "content": "fine"},
+            {"sender_name": meta("Zoë"), "timestamp_ms": 1620000200000, "content": meta("Zoë sent an attachment.")},
+            {"sender_name": "Me", "timestamp_ms": 1620000100000, "content": meta("sí, mañana")},
+            {"sender_name": meta("Zoë"), "timestamp_ms": 1620000000000, "content": meta("café?")}]}
+        self.write("facebook/messages/inbox/zoe_1/message_1.json", json.dumps(thread))
+        self.write("sms.xml", '<?xml version="1.0"?><smses count="4">'
+                              '<sms address="+15550001111" date="1600000000000" type="1" body="Are you up?" contact_name="Anna" />'
+                              '<sms address="+15550002222" date="1600000050000" type="1" body="Your code is 123456" contact_name="(Unknown)" />'
+                              '<sms address="+15550001111" date="1600000100000" type="2" body="yes &amp; hungry" contact_name="Anna" />'
+                              '<sms address="+15550002222" date="1600000200000" type="2" body="stop" contact_name="(Unknown)" /></smses>')
+        life = self.build("Me")
+        self.assertEqual(life.replies, [["2020-09-13", "Anna", "Are you up?", "yes & hungry"],
+                                        ["2019-07-04", "Pat", "Happy 4th! See you at the lake?", "You too!"],
+                                        ["2019-07-05", "Pat", "Thanks", "any time"],
+                                        ["2021-05-03", "Zoë", "café?", "sí, mañana"]])
+
     def test_snapshot_for_the_phone(self):
         self.write("my_events.csv", "date,title,note\n2021-03-14,Met Leo,At a party\n")
         self.write("WhatsApp Chat with Leo.txt", "14.03.2021, 21:00 - Leo: hi\n14.03.2021, 21:01 - Me: hi!\n")
@@ -358,6 +401,9 @@ class Formats(unittest.TestCase):
         self.assertEqual(data["people"][0][0], "Leo")
         self.assertEqual(data["photo_months"], [["2021-08", 1, [["Lisbon", 1]]]])
         self.assertEqual(data["countries"], [["Lisbon", "Portugal"]])
+        self.assertEqual(data["replies"], [["2021-03-14", "Leo", "hi", "hi!"]])  # for my twin
+        many = [[f"20{n % 20:02d}-01-01", "Leo", "hi", str(n)] for n in range(50)]
+        self.assertEqual(lifekeeper.latest_replies(many, 3), [many[19], many[38], many[39]])  # the latest, in the order found
 
 
 class Places(unittest.TestCase):

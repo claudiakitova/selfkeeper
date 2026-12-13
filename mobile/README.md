@@ -26,11 +26,11 @@ The tests need nothing but Node 22.
 
 | Folder | What's in it |
 |---|---|
-| `src/core/` | Plain TypeScript with no phone code, tested with Node: the export readers (`readers.ts`), zips of any size (`zip.ts`), Python-like text and CSV (`text.ts`), places, homes and trips (`places.ts`), the timeline (`life.ts`), On this day, life so far, lately and coming up (`moments.ts`), Ask's records, search and answer check (`ask.ts`), the made-up life and the list of services. |
+| `src/core/` | Plain TypeScript with no phone code, tested with Node: the export readers (`readers.ts`), zips of any size (`zip.ts`), Python-like text and CSV (`text.ts`), places, homes and trips (`places.ts`), the timeline (`life.ts`), On this day, life so far, lately and coming up (`moments.ts`), Ask's records, search and answer check (`ask.ts`), How I think (`think.ts`), the twin's past replies, voice notes and reply check (`twin.ts`), the made-up life and the list of services. |
 | `src/data/` | The phone: reading the photo library, taking in downloads from Files (`imports.ts`), keeping JSON files in the app's folder, loading the town list, and Mira's made-up life (`sample-life.json`, made by `npm run sample`). |
 | `src/ui/` | Shared pieces: the colors, text, cards, buttons, and the state every screen shares (`LifeContext`). |
 | `src/app/` | The screens, one file each ([Expo Router](https://docs.expo.dev/router/introduction/)): the five tabs in `(tabs)/`, and the year, month, photo, note, Where I lived, Add chats and How Selfkeeper works screens that open over them. The first screen, before anything is read, is in `src/ui/start.tsx` and `src/ui/intro.tsx`. |
-| `modules/` | `on-device-model`, a small local Expo module for Ask's answers: Apple's Foundation Models with Apple Intelligence on iPhone (Swift), and Gemini Nano through Google's ML Kit on Android (Kotlin). Both run on the phone. |
+| `modules/` | `on-device-model`, a small local Expo module for Ask's answers and the twin's replies: Apple's Foundation Models with Apple Intelligence on iPhone (Swift), and Gemini Nano through Google's ML Kit on Android (Kotlin). Both run on the phone. |
 | `plugins/` | Config plugins for the native builds: the Android signing key, Send to my phone on the home network, and the model on the phone (Android 8.0 or later, and ML Kit's usage reports cut off). |
 | `tests/` | Node tests, and `fixtures/`: what the Python toolkit answers, made by `scripts/make_fixtures.py`. `walk.ts` walks a folder of exports the way the toolkit does. |
 | `store/` | App Store texts, the privacy policy, notes for App Review. |
@@ -42,6 +42,7 @@ The readers, places and timeline rules are ports of [`toolkit/lifekeeper/lifekee
 - every case in the toolkit's own format tests (`tests/test_page.py`), with the files each test writes, picked up automatically;
 - the demo person's whole folder of exports, and her trips;
 - Ask (`ask.py`) on the demo person's life: every record it makes, the ones it finds for 25 questions, what a model is sent, and how a model's answer is checked;
+- the twin (`twin.py`) on her chats: her replies to the messages most like 15 new ones, how she writes, what a model is sent, and how its reply is checked;
 - thousands of locations and made-up years of travel.
 
 `npm test` replays them through the app and fails if it gives a different answer. GitHub makes the fixtures again from the current Python code on every push, so a change on either side that breaks the match shows up. Photos inside downloads and Gmail's `.mbox` are the two things the phone reads differently (it has its own photo library; mail stays on the computer for now). A snapshot (`lifekeeper.py --snapshot`, read by `mergeSnapshot` in `readers.ts`) carries both to the phone: `tests/snapshot.test.ts` checks that the demo's snapshot gives the same months and trips as the demo's folder, and that photos on the phone and in the snapshot are counted once.

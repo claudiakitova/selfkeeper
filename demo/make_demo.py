@@ -6,6 +6,7 @@
 Everything is invented and the same on every run. The exports copy the real formats closely: a Telegram Desktop export,
 a WhatsApp chat, a Google Takeout zip (photos with their .json files, Semantic Location History), the newer phone
 Timeline export, Facebook posts with Meta's broken text encoding, Instagram posts, and a my_events.csv of her own notes.
+In her chats, what she answers fits what she was asked (TALK), so her twin has real replies to learn from.
 """
 import base64
 import json
@@ -27,6 +28,42 @@ LINES_ME = ["See you at 7?", "Running late, sorry!", "How did it go?", "That's w
             "Just got home", "Look at this view", "Thank you, really", "Let's do Sunday", "I'm so tired today", "Haha, exactly"]
 LINES_THEM = ["Sure!", "On my way", "It went well, I think", "Can't wait", "Miss you too", "Yes, after 8", "Sleep well",
               "So beautiful!", "Any time", "Sunday works", "Rest a bit", "Right?"]
+FIRST = ["how did it go?", "just got home", "look at this view", "thinking of you", "are you free this week?", "guess what",
+         "thank you for today"]  # what she writes when she writes first
+TALK = {  # what each person writes to her and what she answers; some only fit certain months (from, until)
+    "Anna Berg": [("Coffee on Saturday?", "yes! the usual place at 11?"), ("Did you get home ok?", "just got in. thank you for tonight ✨"),
+                  ("Are you coming to book club?", "yes, but I'm only halfway through the book"),
+                  ("I can't decide what to wear", "the green one. always the green one"), ("How are you holding up?", "tired, but good tired"),
+                  ("Happy birthday!!", "thank you!! cake at mine on Sunday"), ("Can you talk?", "give me ten minutes"),
+                  ("Look at this view", "wow. take me with you next time"), ("Are you free tonight?", "after 7, yes"),
+                  ("I miss you", "miss you too. come over this week?"),
+                  ("What are you reading?", "Station Eleven. I can't put it down", "2020-04", "2020-05")],
+    "Mom": [("Did you eat today?", "yes Mom, a real dinner even"), ("Call me when you can", "tonight after work, I promise"),
+            ("How is work?", "busy, but I like it"), ("Are you coming on Sunday?", "yes, I'll bring dessert"),
+            ("It's cold, wear a scarf", "I'm wearing two"), ("How is Grandpa's knee?", "better. he walked to the garden today"),
+            ("Send me a photo", "sending one now"), ("Good night, my dear", "good night, Mom ❤️"),
+            ("Did you get the package?", "it came today, thank you!"), ("When will I see you?", "next weekend, I'll take the early train"),
+            ("Как ты?", "всё хорошо, мам. позвоню вечером"), ("Спокойной ночи", "спокойной ночи, мам ❤️")],
+    "Leo Hart": [("See you at 7?", "yes! I'll bring wine"), ("What do you want for dinner?", "pasta. it's always pasta"),
+                 ("Running late, sorry", "no rush, I'm still at the studio"), ("I miss you", "miss you more. home by 8"),
+                 ("How was your day?", "long. tell you over dinner"), ("Movie tonight?", "yes, you pick this time"),
+                 ("Good morning", "morning ✨ coffee is on"), ("Did you see my keys?", "on the shelf by the door, as always"),
+                 ("Love you", "love you too"), ("Are you home?", "ten minutes away"),
+                 ("Shall we go to Lisbon again?", "yes. tomorrow, if you ask me", "2021-09"),
+                 ("Did you feed Pixel?", "twice. she says it was once", "2024-03")],
+    "Daniel Ross": [("Can you send the file?", "sending it in five minutes"), ("Is the poster ready?", "almost. one more round on the colors"),
+                    ("Meeting moved to 3", "works for me, thanks"), ("Did the client answer?", "not yet. I'll write to them again tomorrow"),
+                    ("Lunch?", "yes, give me ten minutes"), ("Nice work on the layout", "thank you! that one was fun"),
+                    ("Are you in tomorrow?", "yes, from 9"), ("Can you look at this?", "sure, send it over")],
+    "Grandpa": [("How are you, sweetheart?", "I'm good, Grandpa! How is the knee?"), ("The tomatoes are ripe", "Save me some! I'm coming on Sunday"),
+                ("Come visit soon", "Next weekend, I promise"), ("Did you get home safely?", "Yes, just in. Thank you for the soup"),
+                ("Love you, sweetheart", "Love you too, Grandpa"), ("All good, the knee is better", "That's wonderful news"),
+                ("I found your old drawings", "Keep them for me! I want to see them")],
+    "Sofia Lind": [("Coffee this week?", "yes! Thursday?"), ("Loved your story!", "thank you! it was such a good day"),
+                   ("Are you going to the opening?", "yes, see you there"), ("How was Istanbul?", "the ferries! I want to go back", "2023-05", "2023-07"),
+                   ("Pixel is so cute", "she knows it, too", "2024-03")],
+}
+TALK_DICE = random.Random(11)  # its own dice, so the rest of the made-up data stays as it was
 
 
 def months(first, last):
@@ -40,6 +77,22 @@ def months(first, last):
 
 def moment(year, month):
     return datetime(year, month, RNG.randint(1, 28), RNG.randint(8, 23), RNG.randint(0, 59), RNG.randint(0, 59))
+
+
+def converse(turns, name, hers=FIRST, theirs=LINES_THEM):
+    """What each message of a chat says. `turns` are (when, mine), oldest first. Where she answers a message the same day
+    or the next, the two are one of TALK's exchanges; the rest is small talk."""
+    said = []
+    for n, (when, mine) in enumerate(turns):
+        before = turns[n - 1] if n else None
+        if mine and before and not before[1] and (when.date() - before[0].date()).days <= 1:
+            month = f"{when:%Y-%m}"
+            asked, answer = TALK_DICE.choice([pair for pair in TALK[name] if "".join(pair[2:3]) <= month <= ("".join(pair[3:4]) or "9999")])[:2]
+            said[-1] = asked
+            said.append(answer)
+        else:
+            said.append(TALK_DICE.choice(hers if mine else theirs))
+    return said
 
 
 def telegram():
@@ -63,7 +116,10 @@ def telegram():
                                  "from": ME if mine else name, "from_id": ME_ID if mine else user_id,
                                  "text": RNG.choice(LINES_ME if mine else LINES_THEM)})
                 number += 1
-        chats.append({"name": name, "type": "personal_chat", "id": int(user_id[4:]), "messages": sorted(messages, key=lambda m: m["date"])})
+        messages.sort(key=lambda m: m["date"])
+        for message, said in zip(messages, converse([(datetime.fromisoformat(m["date"]), m["from"] == ME) for m in messages], name)):
+            message["text"] = said
+        chats.append({"name": name, "type": "personal_chat", "id": int(user_id[4:]), "messages": messages})
     group = []
     for year, month in months("2019-06", "2023-12"):
         for _ in range(RNG.randint(3, 8)):
@@ -81,14 +137,17 @@ def telegram():
 
 
 def whatsapp():
-    lines = []
+    hers = ["Hi Grandpa! How are you feeling?", "Sending you a photo of the garden", "Love you"]
+    his = ["All good, the knee is better", "Lovely!", "Come visit soon", "Love you too, sweetheart"]
+    turns = []
     for year, month in months("2020-03", "2025-08"):
         stamps = sorted(moment(year, month) for _ in range(RNG.randint(6, 18)))
         for when in stamps:
             mine = RNG.random() < 0.55
-            text = RNG.choice(["Hi Grandpa! How are you feeling?", "Sending you a photo of the garden", "Love you"] if mine else
-                              ["All good, the knee is better", "Lovely!", "Come visit soon", "Love you too, sweetheart"])
-            lines.append(f"{when:%d.%m.%Y, %H:%M} - {ME if mine else 'Grandpa'}: {text}")
+            RNG.choice(hers if mine else his)  # a draw kept, so the rest of the made-up data stays as it was
+            turns.append((when, mine))
+    lines = [f"{when:%d.%m.%Y, %H:%M} - {ME if mine else 'Grandpa'}: {said}"
+             for (when, mine), said in zip(turns, converse(turns, "Grandpa", hers, his))]
     path = OUT / "whatsapp" / "WhatsApp Chat with Grandpa.txt"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
@@ -193,13 +252,18 @@ def notes():
 
 def more():
     """Instagram messages, X, a calendar, Spotify, Netflix, Goodreads and LinkedIn."""
-    messages = []
+    messages, turns = [], []
     for year, month in months("2023-02", "2025-08"):
         for _ in range(RNG.randint(2, 6)):
             when = moment(year, month)
             mine = RNG.random() < 0.5
-            messages.append({"sender_name": meta(ME if mine else "Sofia Lind"), "timestamp_ms": int(when.replace(tzinfo=timezone.utc).timestamp() * 1000),
-                             "content": meta(RNG.choice(["Coffee this week?", "Loved your story!", "Yes! Thursday?", "Pixel says hi"]))})
+            RNG.choice(["Coffee this week?", "Loved your story!", "Yes! Thursday?", "Pixel says hi"])  # a draw kept, as above
+            messages.append({"sender_name": meta(ME if mine else "Sofia Lind"), "timestamp_ms": int(when.replace(tzinfo=timezone.utc).timestamp() * 1000)})
+            turns.append((when, mine, messages[-1]))
+    turns.sort(key=lambda turn: turn[0])
+    small = ["this made me think of you", "are you around this week?", "that looks so good"]
+    for (_, _, message), said in zip(turns, converse([turn[:2] for turn in turns], "Sofia Lind", small, ["Yes! Thursday?", "Pixel says hi", "So good!"])):
+        message["content"] = meta(said)
     thread = {"participants": [{"name": meta("Sofia Lind")}, {"name": meta(ME)}], "messages": sorted(messages, key=lambda m: -m["timestamp_ms"]),
               "title": meta("Sofia Lind"), "thread_path": "inbox/sofialind_1029384756"}
     path = OUT / "instagram-mira" / "your_instagram_activity" / "messages" / "inbox" / "sofialind_1029384756" / "message_1.json"

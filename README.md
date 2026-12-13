@@ -43,6 +43,7 @@ Install it with [pipx](https://pipx.pypa.io) (Python 3.10 or newer):
 pipx install selfkeeper
 selfkeeper path/to/your/exports --out my-life.html
 selfkeeper-ask path/to/your/exports "When did I meet Leo?"
+selfkeeper-twin path/to/your/exports "See you at 7?"    # how you answered messages like this
 selfkeeper-app    # the window
 selfkeeper-faces scan path/to/your/exports    # find the people in your photos
 selfkeeper-collect    # the exports waiting in your Downloads folder
@@ -85,11 +86,21 @@ Ask a question about your life and get an answer from your own records, with the
 python toolkit/lifekeeper/ask.py path/to/your/exports "When did I meet Leo?"
 ```
 
-With no AI, it shows the records that match, and nothing leaves your computer. For a written answer, add a model you choose: one on your own computer (`--ollama gemma3`) or Google Gemini with your own key (`--gemini`). Every sentence of an answer has to cite a record, and a sentence with a date or number that isn't in its records is left out. A question that asks why also finds what you wrote around the time it happened. [Details](toolkit/lifekeeper/#ask-a-question).
+With no AI, it shows the records that match, and nothing leaves your computer. For a written answer, add a model you choose: one on your own computer (`--ollama gemma3`) or Google Gemini with your own key (`--gemini`). Every sentence of an answer has to cite a record, and a sentence with a date or number that isn't in its records is left out. A question that asks why also finds what you wrote around the time it happened. Ask reads what you wrote in your chats too, and those lines never go to Gemini. [Details](toolkit/lifekeeper/#ask-a-question).
 
 ## How I think
 
 The page also shows my big choices, each with what I wrote around it about why, and what I say matters to me. It uses only my own words, quoted with their dates. [Details](toolkit/lifekeeper/#how-i-think).
+
+## My twin
+
+A reply to a message, written the way I write. From my chats with one person at a time, Selfkeeper keeps each reply I wrote with the message before it. For a new message it finds the ones most like it and shows what I answered:
+
+```
+python toolkit/lifekeeper/twin.py path/to/your/exports "See you at 7?"
+```
+
+With a model on your own computer (`--ollama gemma3`), it drafts a new reply from those. Nothing is trained, and nothing leaves the computer. The phone app does the same with the phone's own AI. [Details](toolkit/lifekeeper/#my-twin).
 
 ## Getting your data
 

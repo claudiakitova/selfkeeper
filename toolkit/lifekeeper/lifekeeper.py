@@ -5,7 +5,8 @@
 
 It looks everywhere inside EXPORTS_FOLDER, including inside .zip files, for:
   - chats: Telegram Desktop (result.json), WhatsApp (.txt), Messenger and Instagram (message_1.json),
-    Android text messages ("SMS Backup & Restore" .xml), and mail I sent (Gmail .mbox from Takeout, unzipped)
+    Android text messages ("SMS Backup & Restore" .xml), and mail I sent (Gmail .mbox from Takeout, unzipped). The page
+    counts them; from chats with one person, each reply I wrote is kept with the message before it, for my twin (twin.py)
   - iPhone messages and texts (sms.db) and all WhatsApp chats (ChatStorage.sqlite) copied from an iPhone backup by
     iphone.py, Messages on a Mac (chat.db), and the contacts that name the people in them (AddressBook)
   - photos (.jpg .jpeg .png .heic .webp): date and place from Google Takeout's .json files next to them, from the
@@ -37,7 +38,7 @@ import warnings
 import zipfile
 from collections import Counter, defaultdict
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 try:  # installed with pip: part of the lifekeeper package
@@ -178,6 +179,7 @@ class Life:
         self.told_homes = []                    # (town, from, until) from my_homes.csv
         self.told_trips = []                    # (from, until, note) from my_trips.csv: days that were one trip
         self.trips = []                         # trips away from home (places.trips)
+        self.replies = []                       # [day, person, what they wrote, what I answered]: for my twin (twin.py)
 
     def message(self, day, person, mine):
         month = day[:7]
@@ -189,6 +191,32 @@ class Life:
             card["first"], card["last"] = min(card["first"], day), max(card["last"], day)
             card["messages"] += 1
             card["mine"] += bool(mine)
+
+    def conversation(self, person, rows):
+        """My replies in a chat with one person, each with the message before it, for my twin. `rows` are (day, mine,
+        text), oldest first. What one of us writes in a row on the same day is one message. A reply counts when it comes
+        the same day or the next. A picture or a sticker has no words, so it ends the exchange. Group chats and people
+        without a name are left out."""
+        if not person or person.endswith(" (group)") or person.startswith("an unknown "):
+            return
+        before = answer = None  # their latest message as [day, text]; the reply I'm writing, already in self.replies
+        for day, mine, said in rows:
+            said = chat_text(said)
+            if mine:
+                if said and answer is not None and answer[0] == day:
+                    answer[3] = (answer[3] + "\n" + said)[:REPLY_CHARS]
+                elif said and before is not None and days_apart(before[0], day) <= 1:
+                    answer = [day, person, before[1], said]
+                    self.replies.append(answer)
+                else:
+                    answer = None
+                before = None
+            else:
+                if said and before is not None and before[0] == day:
+                    before[1] = (before[1] + "\n" + said)[:REPLY_CHARS]
+                else:
+                    before = [day, said] if said else None
+                answer = None
 
     def photo(self, day, lat=None, lon=None):
         self.photos[day[:7]] += 1
@@ -203,7 +231,52 @@ class Life:
             self.located[place][day] = self.located[place].get(day, 0) + photos
 
 
+REPLY_CHARS = 400     # a longer message is cut here: enough to hear how I write
+REPLIES_KEPT = 20000  # how many replies go to the phone: the latest ones
+
+
+def chat_text(text):
+    """A chat message on one line, cut to REPLY_CHARS."""
+    return " ".join(str(text or "").split())[:REPLY_CHARS]
+
+
+def days_apart(first, second):
+    if first == second:
+        return 0
+    try:
+        return (date.fromisoformat(second) - date.fromisoformat(first)).days
+    except ValueError:
+        return 99
+
+
+def stamp_number(value):
+    """A message's time as a number, to put a chat in order."""
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def latest_replies(replies, limit=REPLIES_KEPT):
+    """The latest `limit` replies, in the order they were found."""
+    if len(replies) <= limit:
+        return [list(reply) for reply in replies]
+    keep = sorted(range(len(replies)), key=lambda n: (replies[n][0], n))[-limit:]
+    return [list(replies[n]) for n in sorted(keep)]
+
+
 # ---------- readers ----------
+
+def telegram_text(message):
+    """The words of a Telegram message: plain text is a string, text with links or bold is a list of parts. A forwarded
+    message is someone else's words, so it counts as a message without words."""
+    if message.get("forwarded_from") or message.get("forwarded_from_id"):
+        return ""
+    said = message.get("text")
+    if isinstance(said, list):
+        return "".join(part if isinstance(part, str) else str(part.get("text") or "") if isinstance(part, dict) else "" for part in said)
+    return said if isinstance(said, str) else ""
+
 
 def telegram(life, data):
     info = data.get("personal_information") or {}
@@ -223,12 +296,16 @@ def telegram(life, data):
             person += " (group)"
         elif kind != "personal_chat":
             person = None  # channels and public groups: only my own messages count
+        rows = []
         for message in chat.get("messages", []):
             day = day_of(message.get("date"))
             if message.get("type") != "message" or not day:
                 continue
             mine = (owner and message.get("from_id") == owner) or (message.get("from") or "").casefold() in life.me
             life.message(day, person, mine)
+            rows.append((day, bool(mine), telegram_text(message)))
+        if kind == "personal_chat":
+            life.conversation(person, rows)
     life.read["Telegram chats"] += len(chats)
 
 
@@ -236,9 +313,27 @@ WHATSAPP = re.compile(r"^‎?\[?(\d{1,4})[./-](\d{1,2})[./-](\d{2,4}),?\s+(\d{1,
                       r"([^:]{1,60}?):\s")
 
 
+WHATSAPP_STAMP = re.compile(r"^\u200e?\[?\d{1,4}[./-]\d{1,2}[./-]\d{2,4},?\s+\d{1,2}:\d{2}")  # a line that starts a message or a notice
+# a message without words: a picture left out of the export ("<Media omitted>", "image omitted", "<attached: …>"), a deleted one
+WHATSAPP_NO_WORDS = re.compile(r"^\u200e|^<[^<>]*>$|^(?:image|video|audio|sticker|gif|document|contact card) omitted$"
+                               r"|^(?:this message was deleted|you deleted this message)\.?$", re.IGNORECASE)
+
+
 def whatsapp_lines(text):
-    """(day, sender) for every message line. The date order (day first or month first) is worked out from the file itself."""
-    rows = [match.groups() for match in map(WHATSAPP.match, text.splitlines()) if match]
+    """(day, sender) for every message line."""
+    return [(day, sender) for day, sender, _ in whatsapp_messages(text)]
+
+
+def whatsapp_messages(text):
+    """(day, sender, text) for every message. The date order (day first or month first) is worked out from the file
+    itself. A message can run over several lines; a notice ("Pat changed the subject") belongs to no one."""
+    rows = []
+    for line in text.splitlines():
+        match = WHATSAPP.match(line)
+        if match:
+            rows.append([*match.groups(), line[match.end():]])
+        elif rows and not WHATSAPP_STAMP.match(line):
+            rows[-1][-1] += "\n" + line
     if not rows:
         return []
     month_first = any(row[5] for row in rows) and not any(int(row[0]) > 12 for row in rows)
@@ -247,14 +342,15 @@ def whatsapp_lines(text):
     if any(int(row[0]) > 12 and len(row[0]) <= 2 for row in rows):
         month_first = False
     out = []
-    for a, b, year, *_rest, sender in rows:
+    for a, b, year, *_rest, sender, said in rows:
         if len(a) == 4:  # 2021-03-14 style
             year, month, day = a, b, year
         else:
             month, day = (a, b) if month_first else (b, a)
             year = ("20" + year) if len(year) == 2 else year
         try:
-            out.append((datetime(int(year), int(month), int(day)).strftime("%Y-%m-%d"), sender.strip()))
+            out.append((datetime(int(year), int(month), int(day)).strftime("%Y-%m-%d"), sender.strip(),
+                        "" if WHATSAPP_NO_WORDS.search(said.strip()) else said))
         except ValueError:
             continue
     return out
@@ -282,16 +378,16 @@ def whatsapp_chat_name(name, senders, me):
 def whatsapp(life, files, known=frozenset()):
     """All WhatsApp chats together: whoever writes in most of them is me (unless --me said so). A chat in `known` was
     already read whole from an iPhone's WhatsApp database, so its exported copy is left out instead of counted twice."""
-    parsed = [(name, whatsapp_lines(text)) for name, text in files]
+    parsed = [(name, whatsapp_messages(text)) for name, text in files]
     parsed = [(name, rows) for name, rows in parsed if rows]
     if not life.me:
         presence = Counter()
         for _, rows in parsed:
-            presence.update(list(dict.fromkeys(sender for _, sender in rows)))
+            presence.update(list(dict.fromkeys(sender for _, sender, _ in rows)))
         if presence and len(parsed) > 1:
             life.me.add(presence.most_common(1)[0][0].casefold())
     for name, rows in parsed:
-        senders = Counter(sender for _, sender in rows)
+        senders = Counter(sender for _, sender, _ in rows)
         others = [sender for sender in senders if sender.casefold() not in life.me]
         person = whatsapp_chat_name(name, senders, life.me)
         if person.casefold() in known:
@@ -299,8 +395,9 @@ def whatsapp(life, files, known=frozenset()):
             continue
         if len(others) >= (2 if life.me else 3):  # more than one other person writes: a group, not a person
             person += " (group)"
-        for day, sender in rows:
+        for day, sender, _ in rows:
             life.message(day, person, sender.casefold() in life.me)
+        life.conversation(person, [(day, sender.casefold() in life.me, said) for day, sender, said in rows])
         life.read["WhatsApp chats"] += 1
 
 
@@ -358,6 +455,10 @@ def instagram_posts(life, items):
     life.read["Instagram posts"] += count
 
 
+# what Meta writes in place of a picture or a reaction: not anyone's words
+META_NO_WORDS = re.compile(r"^(?:.{0,80} sent an attachment\.|Reacted .{0,16} to your message ?|Liked a message)$")
+
+
 def meta_threads(life, threads):
     """Messenger and Instagram chats (message_1.json in each chat's folder). Whoever is in every chat is me."""
     if not life.me:
@@ -374,10 +475,16 @@ def meta_threads(life, threads):
             person = others[0]
         else:  # a group chat
             person = (readable(data.get("title") or "") or ", ".join(others[:3])) + " (group)"
+        rows = []
         for message in data.get("messages", []):
             day = day_of(message.get("timestamp_ms"))
             if day:
-                life.message(day, person, readable(message.get("sender_name", "")).casefold() in life.me)
+                mine = readable(message.get("sender_name", "")).casefold() in life.me
+                life.message(day, person, mine)
+                said = readable(message.get("content") or "") if isinstance(message.get("content"), str) else ""
+                rows.append((stamp_number(message.get("timestamp_ms")), day, mine, "" if META_NO_WORDS.search(said) else said))
+        rows.sort(key=lambda row: row[0])  # Meta lists the newest message first
+        life.conversation(person, [row[1:] for row in rows])
         life.read[where] += 1
 
 
@@ -499,6 +606,7 @@ def keep_note(life, data):
 def text_messages(life, data):
     """Android text messages saved by the "SMS Backup & Restore" app. Numbers never reach the page."""
     import xml.etree.ElementTree as ElementTree
+    chats = defaultdict(list)  # the other side's number → their name, and (time, day, mine, text)
     for _, element in ElementTree.iterparse(io.BytesIO(data)):
         if element.tag == "sms":
             day = day_of(element.get("date"))
@@ -507,7 +615,12 @@ def text_messages(life, data):
             if day:
                 life.message(day, person, element.get("type") == "2")
                 life.read["text messages"] += 1
+                chats[(person, element.get("address") or "")].append(
+                    (stamp_number(element.get("date")), day, element.get("type") == "2", element.get("body") or ""))
         element.clear()
+    for (person, _), rows in chats.items():
+        rows.sort(key=lambda row: row[0])
+        life.conversation(person, [row[1:] for row in rows])
 
 
 # ---------- iPhone and Mac databases (copied out of an iPhone backup by iphone.py, or from a Mac) ----------
@@ -629,9 +742,11 @@ def apple_messages(life, path, contacts, seen):
             rules.append("(m.associated_message_type IS NULL OR m.associated_message_type = 0)")
         chat = "(SELECT chat_id FROM chat_message_join WHERE message_id = m.ROWID LIMIT 1)" if chats else "NULL"
         guid = "m.guid" if "guid" in columns else "NULL"
-        query = (f"SELECT m.date, m.is_from_me, h.id, {chat}, {guid} FROM message m LEFT JOIN handle h ON h.ROWID = m.handle_id"
+        words = "m.text" if "text" in columns else "NULL"
+        query = (f"SELECT m.date, m.is_from_me, h.id, {chat}, {guid}, {words} FROM message m LEFT JOIN handle h ON h.ROWID = m.handle_id"
                  + (" WHERE " + " AND ".join(rules) if rules else ""))
-        for stamp, mine, handle, chat_id, message_id in connection.execute(query):
+        talks = defaultdict(list)  # a chat → its person, and (time, day, mine, text)
+        for stamp, mine, handle, chat_id, message_id, said in connection.execute(query):
             day = apple_day(stamp)
             if not day or (message_id and ("imessage", message_id) in seen):
                 continue
@@ -640,6 +755,10 @@ def apple_messages(life, path, contacts, seen):
             person = chats.get(chat_id) or (name_of(handle) if handle else None)
             life.message(day, person, bool(mine))
             life.read["text messages"] += 1
+            talks[(person, chat_id if chat_id is not None else handle)].append((stamp_number(stamp), day, bool(mine), said or ""))
+        for (person, _), rows in talks.items():
+            rows.sort(key=lambda row: row[0])
+            life.conversation(person, [row[1:] for row in rows])
 
 
 def apple_whatsapp(life, path, contacts, seen):
@@ -664,9 +783,10 @@ def apple_whatsapp(life, path, contacts, seen):
         columns = columns_of(connection, "ZWAMESSAGE")
         notices = " AND (ZMESSAGETYPE IS NULL OR ZMESSAGETYPE <> 6)" if "ZMESSAGETYPE" in columns else ""  # 6: "Anna joined"
         stanza = "ZSTANZAID" if "ZSTANZAID" in columns else "NULL"
-        chats = set()
-        for stamp, mine, session, message_id in connection.execute(
-                f"SELECT ZMESSAGEDATE, ZISFROMME, ZCHATSESSION, {stanza} FROM ZWAMESSAGE WHERE ZCHATSESSION IS NOT NULL{notices}"):
+        words = "ZTEXT" if "ZTEXT" in columns else "NULL"
+        chats, talks = set(), defaultdict(list)
+        for stamp, mine, session, message_id, said in connection.execute(
+                f"SELECT ZMESSAGEDATE, ZISFROMME, ZCHATSESSION, {stanza}, {words} FROM ZWAMESSAGE WHERE ZCHATSESSION IS NOT NULL{notices}"):
             person, day = sessions.get(session), apple_day(stamp)
             if person is None or not day or (message_id and ("whatsapp", jids[session], message_id) in seen):
                 continue
@@ -674,6 +794,10 @@ def apple_whatsapp(life, path, contacts, seen):
                 seen.add(("whatsapp", jids[session], message_id))
             life.message(day, person, bool(mine))
             chats.add(person)
+            talks[session].append((stamp_number(stamp), day, bool(mine), said or ""))
+        for session, rows in talks.items():
+            rows.sort(key=lambda row: row[0])
+            life.conversation(sessions[session], [row[1:] for row in rows])
     for person in chats:
         if ("whatsapp chat", person) not in seen:
             seen.add(("whatsapp chat", person))
@@ -1133,6 +1257,8 @@ def read_all(root, me, opened):
             life.skipped["unreadable databases"] += 1
     whatsapp(life, whatsapp_files, read_whole)
     meta_threads(life, threads)
+    if life.replies:
+        life.read["replies I wrote"] = len(life.replies)
     life.readers = {photo_key(root, name): read for name, read in photos}
     for name, read in photos:
         key = photo_key(root, name)
@@ -1527,7 +1653,8 @@ SNAPSHOT_VERSION = 1
 def snapshot(life):
     """Everything the page knows, as one file the phone app opens (from Send to my phone, or Add files), so a life read on a computer can
     go to the phone. Every dict becomes a list of pairs, so the order things were found in survives JSON, and the phone
-    works out trips and homes exactly as the page does. Photos are counts by month and place, not pictures."""
+    works out trips and homes exactly as the page does. Photos are counts by month and place, not pictures. My latest
+    replies go along, each with the message before it, for the twin on the phone."""
     pairs = lambda d: [[key, value] for key, value in d.items()]  # noqa: E731
     nested = lambda d: [[key, pairs(value)] for key, value in d.items()]  # noqa: E731
     lists = lambda d: [[key, [list(item) if isinstance(item, tuple) else item for item in items]] for key, items in d.items()]  # noqa: E731
@@ -1538,7 +1665,8 @@ def snapshot(life):
             "music": nested(life.music), "watched": nested(life.watched), "books": lists(life.books), "calendar": lists(life.calendar),
             "kept": lists(life.kept), "searches": nested(life.searches), "asked": lists(life.asked), "hours": nested(life.hours),
             "moods": lists(life.moods), "diary": lists(life.diary), "stories": lists(life.stories), "comments": lists(life.comments),
-            "periods": lists(life.periods), "sleep": nested(life.sleep), "steps": nested(life.steps), "read": pairs(life.read), "skipped": pairs(life.skipped), "located": nested(life.located),
+            "periods": lists(life.periods), "sleep": nested(life.sleep), "steps": nested(life.steps), "replies": latest_replies(life.replies),
+            "read": pairs(life.read), "skipped": pairs(life.skipped), "located": nested(life.located),
             "told_homes": [list(home) for home in life.told_homes], "told_trips": [list(trip) for trip in life.told_trips],
             "photo_months": [[month, life.photos[month], pairs(life.places.get(month, {}))] for month in sorted(life.photos)],
             "countries": sorted([town, places.country_of(town)] for town in towns if places.country_of(town))}

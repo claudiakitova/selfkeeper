@@ -16,6 +16,7 @@ If you tap the microphone in "Ask about my life", Selfkeeper listens until you s
 
 - the day and place of each photo
 - the text parts of the downloads you add (chats, posts, lists and the like), never the photos or videos inside them
+- from your chats with one person at a time, each reply you wrote with the message before it (the latest 20,000), so your twin can answer the way you do
 - the notes, homes and plans you write
 - what you ticked under "Add chats, posts and music"
 
@@ -28,6 +29,8 @@ Your photos are never copied, changed or deleted.
 Nothing. Selfkeeper has no account, no analytics, no ads and no tracking, and it doesn't use anyone else's code that collects data.
 
 If you use Send to my phone in Selfkeeper on your computer, the app downloads that file from your computer over your home Wi-Fi, after you tap Add it. It comes only from an address on your own network, and nothing goes the other way.
+
+If you tap "Share or copy" under a reply your twin drafted, your phone's own share sheet opens, and the reply goes only where you choose to send it.
 
 Under "Add chats, posts and music", a button opens a service's own download page (for example Google Takeout) in your browser, or the WhatsApp or Google Maps app. What you do there is between you and that service, under its own privacy policy. Selfkeeper doesn't see it.
 

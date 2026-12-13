@@ -1,0 +1,101 @@
+"""My twin: my replies to messages like a new one, counted notes on how I write, and a model's reply that keeps only
+what it was given. The same on the computer as on the phone (mobile/tests/twin.test.ts checks the phone against these
+rules, on Mira's made-up chats).
+
+    python -m unittest discover -s tests
+"""
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "toolkit" / "lifekeeper"))
+import ask  # noqa: E402
+import lifekeeper  # noqa: E402
+import twin  # noqa: E402
+
+
+def pair(day, person, said, reply):
+    return {"day": day, "person": person, "said": said, "reply": reply}
+
+
+MINE = [pair("2021-05-01", "Bo", "Lunch?", "yes! the usual place"), pair("2021-06-01", "Bo", "Lunch today?", "can't, sorry"),
+        pair("2022-01-01", "Zoë", "Lunch?", "yes! the usual place\nat noon"), pair("2022-02-01", "Zoë", "Как дела?", "всё хорошо"),
+        pair("2022-03-01", "Zoë", "❤️", "❤️❤️"), pair("2022-04-01", "Bo", "Are you coming to the party on Sunday?", "yes, with cake")]
+
+
+class Twin(unittest.TestCase):
+    def test_messages_like_this_one(self):
+        replies = lambda message, person=None: [found["reply"] for found in twin.similar(MINE, message, person)]  # noqa: E731
+        self.assertEqual(replies("lunch?"), ["yes! the usual place\nat noon", "can't, sorry"])  # the latest first, the same answer once
+        self.assertEqual(replies("lunch?", "bo")[0], "yes! the usual place")  # my replies to Bo come first
+        self.assertEqual(replies("как дела"), ["всё хорошо"])
+        self.assertEqual(replies("❤️"), ["❤️❤️"])  # a message without words finds itself
+        self.assertEqual(replies("Coming to the party?"), ["yes, with cake"])
+        self.assertEqual(replies("Are you done with the report for the client?"), [])  # "are you … the" isn't enough
+        self.assertEqual(replies("zzz"), [])
+        self.assertEqual([found["reply"] for found in twin.latest(MINE, 2)], ["yes, with cake", "❤️❤️"])
+
+    def test_how_i_write_is_counted(self):
+        self.assertEqual(twin.voice(MINE[:4]), [])  # too few replies to say anything
+        mine = [pair("2021-01-01", "Bo", "?", reply) for reply in ["ok", "on my way 🙂", "haha yes", "no idea 🙂", "see you there ✨", "fine", "Maybe.",
+                                                                    "sure\nat 7", "ok!\nbringing wine", "yes\nyes\nyes"]]
+        self.assertEqual(twin.voice(mine), [
+            "A usual reply is about 3 words long.", "Replies usually start with a small letter, not a capital.",
+            "Replies rarely end with a period.", "About 1 reply in 3 has an emoji, most often 🙂 ✨.",
+            "Often several short messages in a row, not one long one."])
+        formal = [pair("2021-01-01", "Bo", "?", "Thank you. I will call you tomorrow!")] * 20
+        self.assertEqual(twin.voice(formal), ["A usual reply is about 7 words long.", "Replies start with a capital letter.",
+                                              "Replies rarely end with a period.", "Exclamation marks are common.", "Replies have no emoji."])
+
+    def test_a_models_reply_keeps_only_what_it_was_given(self):
+        self.assertEqual(twin.checked('"yes! see you at 7"', "See you at 7?"), "yes! see you at 7")
+        self.assertEqual(twin.checked("Their reply: yes! I'll bring 12 bottles. see you at 7", "See you at 7?"), "yes! see you at 7")
+        self.assertEqual(twin.checked("«да, в 7»\n", "в 7?"), "да, в 7")
+        self.assertEqual(twin.checked("on my way\nthere by 9", "See you at 7?"), "on my way")  # each line is checked
+        self.assertEqual(twin.checked("We met on Mar 14, 2021.", "When did we meet?"), "")
+
+    def test_a_reply_with_and_without_a_model(self):
+        records = [{"day": "2021-03-14", "kind": "my note", "text": "Met Leo: At Anna's birthday party."}]
+        self.assertEqual(twin.draft([], records, "Lunch?"), {"kind": "nothing"})
+        self.assertEqual(twin.draft(MINE, records, "Lunch?")["kind"], "found")
+        self.assertEqual(twin.draft(MINE, records, "zzz"), {"kind": "found", "examples": []})
+        sent = {}
+
+        def model(system, asked):
+            sent.update(system=system, asked=asked)
+            return "we met on Mar 14, 2021. it was 2019, I think"
+
+        written = twin.draft(MINE, records, "When did you meet Leo?", model, "Zoë", [("hi", "hey")])
+        self.assertEqual((written["kind"], written["text"], written["records"]), ("written", "we met on Mar 14, 2021.", records))
+        self.assertEqual(sent["system"], twin.SYSTEM)
+        self.assertIn("[1] Mar 14, 2021 · my note · Met Leo: At Anna's birthday party.", sent["asked"])
+        self.assertIn("Zoë wrote: hi\nThey replied: hey", sent["asked"])  # the talk so far
+        self.assertIn("They replied: yes, with cake", sent["asked"])  # no message like it: my latest replies, to hear my voice
+        self.assertTrue(sent["asked"].endswith("Zoë wrote: When did you meet Leo?\nTheir reply:"))
+        self.assertEqual(twin.draft(MINE, records, "Lunch?", lambda system, asked: "at 12:30?")["kind"], "unchecked")
+        twin.draft(MINE, records, "When did you meet Leo?", model)
+        whole = len(sent["asked"])
+        twin.draft(MINE, records, "When did you meet Leo?", model, chars=len(twin.SYSTEM) + whole - 200)  # a phone's model reads less
+        self.assertLessEqual(len(sent["asked"]), whole - 200)
+        self.assertNotIn("Records about their life", sent["asked"])  # the records go first, then the least close replies
+        self.assertEqual(sent["asked"].count("They replied:"), 3)
+
+    def test_mira(self):
+        life = lifekeeper.build(str(ROOT / "demo" / "exports"), [])
+        found = twin.pairs(life)
+        self.assertEqual(len(found), life.read["replies I wrote"])
+        self.assertGreater(len(found), 400)
+        self.assertEqual({found["person"] for found in found}, {"Anna Berg", "Mom", "Leo Hart", "Daniel Ross", "Grandpa", "Sofia Lind"})  # no Book club
+        first = twin.similar(found, "See you at 7?")[0]
+        self.assertEqual((first["person"], first["reply"].split("\n")[0]), ("Leo Hart", "yes! I'll bring wine"))
+        self.assertEqual(twin.similar(found, "Как ты, дочка?")[0]["reply"].split("\n")[0], "всё хорошо, мам. позвоню вечером")
+        self.assertEqual(twin.voice(found)[:3], ["A usual reply is about 6 words long.", "Replies usually start with a small letter, not a capital.",
+                                                 "Replies rarely end with a period."])
+        written = twin.draft(found, ask.records(life, chats=False), "See you at 7?", lambda system, asked: "yes! I'll bring wine", "Leo Hart")
+        self.assertEqual(written["text"], "yes! I'll bring wine")
+        self.assertEqual(lifekeeper.snapshot(life)["replies"], life.replies)
+
+
+if __name__ == "__main__":
+    unittest.main()

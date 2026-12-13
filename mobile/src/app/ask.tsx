@@ -8,12 +8,13 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Keyboard, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { downloadModel, MODEL_NAME, modelStatus, PHONE_CHARS, writeOnPhone, type ModelStatus } from '../../modules/on-device-model';
+import { MODEL_NAME, modelStatus, PHONE_CHARS, writeOnPhone, type ModelStatus } from '../../modules/on-device-model';
 import { answer, examples, records, type Answer, type Entry } from '../core/ask.ts';
 import { when } from '../core/dates.ts';
 import { listen, listenLanguage, stopListening, type Unheard } from '../data/speech';
 import { Button, Card, Chip, Group, Icon, IconTile, Label, Screen, T, type IconName } from '../ui/kit';
 import { useLife } from '../ui/LifeContext';
+import { ModelLine, type ModelWords } from '../ui/model';
 import { Loading } from '../ui/start';
 import { useColors, type Hue } from '../ui/theme';
 
@@ -32,6 +33,7 @@ const LOOK: Record<string, [IconName, Hue]> = {
   'book read': ['book', 'book'],
   'Keep note': ['note', 'note'],
   'AI chat': ['ai', 'time'],
+  chat: ['message', 'people'],
   person: ['person', 'people'],
   messages: ['message', 'people'],
   photos: ['photo', 'photo'],
@@ -45,6 +47,14 @@ const LOOK: Record<string, [IconName, Hue]> = {
 };
 
 const byDay = (a: Entry, b: Entry) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0);
+
+/** What the phone's own AI can do here. */
+const MODEL_WORDS: ModelWords = {
+  ready: `${MODEL_NAME} writes the answer on this phone, from your life only.`,
+  off: 'Turn on Apple Intelligence in Settings, and Selfkeeper will write answers too.',
+  downloadable: 'Gemini Nano can write answers on this phone. Android downloads it from Google, once.',
+  downloading: `${MODEL_NAME} is still downloading. Until it’s ready, Selfkeeper shows what matches.`,
+};
 
 /** What to say when the microphone heard no question. */
 const UNHEARD: Record<Unheard, string> = {
@@ -180,7 +190,7 @@ export default function Ask() {
       {result === null ? (
         <>
           <T kind="small" soft>
-            Selfkeeper looks through everything it has on this phone: your notes, chats, posts, photos and more.
+            Selfkeeper looks through everything it has on this phone: your notes, posts, photos, what you wrote in your chats and more.
           </T>
           {tries.length ? (
             <View style={{ gap: 10 }}>
@@ -192,7 +202,7 @@ export default function Ask() {
               </View>
             </View>
           ) : null}
-          <ModelLine status={status} changed={setStatus} />
+          <ModelLine status={status} changed={setStatus} words={MODEL_WORDS} />
         </>
       ) : null}
 
@@ -231,49 +241,6 @@ export default function Ask() {
         <Matches top={result.top} all={result.records} />
       ) : null}
     </Screen>
-  );
-}
-
-/** What the phone's own AI can do here, when there's something to say: on, turned off, or not on the phone yet. */
-function ModelLine({ status, changed }: { status: ModelStatus; changed: (status: ModelStatus) => void }) {
-  const c = useColors();
-  const [getting, setGetting] = useState(false);
-  const [problem, setProblem] = useState(false);
-  const words = {
-    ready: `${MODEL_NAME} writes the answer on this phone, from your life only.`,
-    off: 'Turn on Apple Intelligence in Settings, and Selfkeeper will write answers too.',
-    downloadable: 'Gemini Nano can write answers on this phone. Android downloads it from Google, once.',
-    downloading: `${MODEL_NAME} is still downloading. Until it’s ready, Selfkeeper shows what matches.`,
-    none: '',
-  }[status];
-  if (!words) return null;
-  const get = async () => {
-    setGetting(true);
-    setProblem(false);
-    try {
-      await downloadModel();
-    } catch {
-      setProblem(true);
-    } finally {
-      setGetting(false);
-      changed(await modelStatus());
-    }
-  };
-  return (
-    <View style={{ gap: 10 }}>
-      <View style={styles.row}>
-        <Icon name="ai" size={15} color={c.soft} />
-        <T kind="small" soft style={{ flex: 1 }}>
-          {getting ? 'Android is downloading Gemini Nano…' : words}
-        </T>
-      </View>
-      {status === 'downloadable' && !getting ? <Button title="Get Gemini Nano" icon="download" kind="plain" onPress={get} /> : null}
-      {problem ? (
-        <T kind="small" soft>
-          Gemini Nano couldn’t be downloaded now. Check the Wi-Fi and try again later.
-        </T>
-      ) : null}
-    </View>
   );
 }
 

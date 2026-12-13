@@ -18,7 +18,7 @@ const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf
 const PHOTO_COUNTS = new Set(['photos', 'trips', 'photos without a date', 'unreadable photos', 'mailboxes inside zips (unzip them first)']);
 const PHONE_COUNTS = /^(photos in downloads|mailboxes)/;
 const SAME = ['me', 'visits', 'sent', 'talk', 'people', 'posts', 'notes', 'work', 'music', 'watched', 'books', 'calendar', 'kept',
-  'searches', 'asked', 'hours', 'moods', 'diary', 'stories', 'comments', 'periods', 'told_homes', 'told_trips'];
+  'searches', 'asked', 'hours', 'moods', 'diary', 'stories', 'comments', 'periods', 'replies', 'told_homes', 'told_trips'];
 
 function compare(mine: Record<string, unknown>, python: Record<string, unknown>, where: string) {
   for (const key of SAME) assert.deepEqual(mine[key], python[key], `${where}: ${key}`);
@@ -51,6 +51,7 @@ test("the demo person's exports read the same on the phone", async () => {
   const life = await readCase(folderFiles(new URL('../../demo/exports', import.meta.url)), []);
   compare(lifeToJson(life) as Record<string, unknown>, demo.life, 'demo');
   assert.equal(life.talk.size > 50, true);
+  assert.equal(life.replies.length > 400, true);
 });
 
 test('what was read survives being kept and loaded again', async () => {
