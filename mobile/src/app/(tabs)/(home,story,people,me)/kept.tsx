@@ -57,7 +57,10 @@ export default function Kept() {
             </T>
             {left.map((line) => (
               <T key={line} kind="small">
-                {line}
+                {line.replace(
+                  'photos in downloads (Selfkeeper reads the photos on your phone)',
+                  'copies of photos inside my downloads. They are not read twice: my photos come from this phone\u2019s library',
+                )}
               </T>
             ))}
           </Card>

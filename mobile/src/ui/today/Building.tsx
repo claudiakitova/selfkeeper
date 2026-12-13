@@ -6,6 +6,7 @@ import { View } from 'react-native';
 
 import type { Building } from '../../core/progress.ts';
 import { SAMPLE_PERSON } from '../../core/sample.ts';
+import { addedWords } from '../../core/me.ts';
 import { nextStep } from '../../core/today.ts';
 import { Card, Pill, T } from '../kit';
 import { useColors } from '../theme';
@@ -18,7 +19,7 @@ export function BuildingCard({ now, onPhotos }: { now: Building; onPhotos: (() =
   const share = now.total ? now.done / now.total : 0;
   return (
     <Card tint="accent" style={{ marginTop: 8, gap: 12 }}>
-      <T kind="subheading">{`My digital self: ${now.done} of ${now.total} added`}</T>
+      <T kind="subheading">{addedWords(now)}</T>
       <View
         accessibilityRole="progressbar"
         accessibilityValue={{ min: 0, max: now.total, now: now.done }}

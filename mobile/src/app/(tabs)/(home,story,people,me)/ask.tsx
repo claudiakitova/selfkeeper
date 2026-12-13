@@ -156,7 +156,9 @@ export default function Ask() {
     ...asked.map((one) => ({ id: one.id, node: <LifeTurn asked={one} ask={ask} next={one === lastAsked && !said.some((s) => s.id > one.id) ? more : undefined} /> })),
     ...said.map((one) => ({ id: one.id, node: <TwinTurn said={one} /> })),
   ].sort((a, b) => a.id - b.id);
-  const canDraft = replies.length > 0;
+  // Draft my reply shows before the first question, and stays once I came for it (from a person, from My twin, or
+  // after a first draft). Under an answer about something else it would only be in the way.
+  const canDraft = replies.length > 0 && (asked.length === 0 || drafting || said.length > 0 || params.reply !== undefined);
 
   return (
     <KeyboardAvoidingView

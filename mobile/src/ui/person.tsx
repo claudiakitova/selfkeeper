@@ -83,11 +83,11 @@ export function Replies({ found }: { found: Pair[] }) {
           accessibilityLabel={`${pair.person} wrote: ${pair.said}. I answered: ${pair.reply}. ${when(pair.day)}`}
           style={[styles.reply, { borderBottomWidth: i === found.length - 1 ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line }]}
         >
-          <T kind="small" soft>{`${pair.person} → me: ${pair.said.replace(/\n/g, ' ')}`}</T>
+          <T kind="small" soft>{`${pair.person.split(' ')[0]} wrote: ${pair.said}`}</T>
           <Text selectable style={[type.body, { color: c.ink }]}>
             {pair.reply}
           </Text>
-          <T kind="tiny" soft>{`me → ${pair.person}, ${when(pair.day)}`}</T>
+          <T kind="tiny" soft>{`I answered, ${when(pair.day)}`}</T>
         </View>
       ))}
     </Group>

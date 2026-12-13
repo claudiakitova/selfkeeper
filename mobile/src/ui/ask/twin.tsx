@@ -34,7 +34,7 @@ export function TwinTurn({ said }: { said: Said }) {
       <View style={styles.from}>
         <Avatar name={who} size={32} />
         <View style={{ flex: 1, gap: 4 }}>
-          <T kind="tiny" soft>{`${who} → me`}</T>
+          <T kind="tiny" soft>{`${who} wrote`}</T>
           <Theirs tint="field">
             <Text selectable style={[type.body, { color: c.ink }]}>
               {said.message}
@@ -103,11 +103,11 @@ function Past({ examples }: { examples: Pair[] }) {
             accessibilityLabel={`${pair.person} wrote: ${pair.said}. I answered: ${pair.reply}. ${when(pair.day)}`}
             style={[styles.past, { borderBottomWidth: i === shown.length - 1 ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line }]}
           >
-            <T kind="small" soft>{`${pair.person} → me: ${pair.said.replace(/\n/g, ' ')}`}</T>
+            <T kind="small" soft>{`${pair.person} wrote: ${pair.said}`}</T>
             <Text selectable style={[type.body, { color: c.ink }]}>
               {pair.reply}
             </Text>
-            <T kind="tiny" soft>{`me → ${pair.person}, ${when(pair.day)}`}</T>
+            <T kind="tiny" soft>{`I answered, ${when(pair.day)}`}</T>
           </View>
         ))}
       </Group>

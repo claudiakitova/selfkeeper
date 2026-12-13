@@ -8,7 +8,7 @@ import { Alert, Linking, Pressable, StyleSheet, TextInput, View } from 'react-na
 
 import { count, localDay, thousands, when } from '../../../core/dates.ts';
 import { countList } from '../../../core/life.ts';
-import { nextWords, stages, STAGES, type Stage } from '../../../core/me.ts';
+import { addedWords, nextWords, stages, STAGES, type Stage } from '../../../core/me.ts';
 import { building, type Part } from '../../../core/progress.ts';
 import { SOURCES, type Opener, type Source } from '../../../core/sources.ts';
 import { Button, Card, Chip, Counts, Group, Icon, IconTile, Label, Screen, T, type IconName } from '../../../ui/kit';
@@ -36,8 +36,8 @@ export default function More() {
   const canAdd = sample || !canAddFiles ? undefined : add;
   // what the steps end with, so they never stop at "they email me a link"
   const last = sample
-    ? 'When the file is on this phone, I add it here with Add the file. That works in my own life, not in the made-up one.'
-    : 'When the file is on this phone, I tap Add the file here and pick it.';
+    ? 'When the file is on this phone, I tap Add the file below and pick it. In the made-up life the button is off.'
+    : 'When the file is on this phone, I tap Add the file below and pick it.';
   const card = (part: Part) => {
     if (part.id === 'photos') return <PhotosCard key="photos" part={part} photos={life?.photos ?? 0} onRead={canReadPhotos && !sample ? startWithPhotos : undefined} />;
     const s = SOURCES.find((x) => x.id === part.id);
@@ -47,7 +47,7 @@ export default function More() {
   return (
     <Screen padTop={false}>
       <Card tint="accent">
-        <T kind="heading">{built.done === built.total ? `My digital self: all ${built.total} added` : `My digital self: ${built.done} of ${built.total} added`}</T>
+        <T kind="heading">{addedWords(built)}</T>
         <Bar done={built.done} total={built.total} track={c.card} />
         {sample ? (
           <>
@@ -344,9 +344,13 @@ function Steps({ source, read, add, last }: { source: Source; read: boolean; add
   const state = checklist[source.id];
   const today = () => localDay(Date.now()); // read when a chip is pressed, not while drawing
   const opener = android && source.androidOpen ? source.androidOpen : source.open;
+  const own = android && source.android ? source.android : source.steps;
+  // a service whose own steps already end with adding the file doesn't say it twice
+  const steps = own.some((step) => /\badd it here\b/i.test(step)) ? own : [...own, last];
   return (
     <View style={{ gap: 10 }}>
-      {[...(android && source.android ? source.android : source.steps), last].map((step, i) => (
+      {opener ? <Button title={opener.title} kind="plain" onPress={() => openIt(opener)} /> : null}
+      {steps.map((step, i) => (
         <View key={step} style={{ flexDirection: 'row', gap: 8 }}>
           <T kind="small" soft style={{ width: 18 }}>
             {i + 1}.
@@ -356,8 +360,7 @@ function Steps({ source, read, add, last }: { source: Source; read: boolean; add
           </T>
         </View>
       ))}
-      {opener ? <Button title={opener.title} kind={add ? 'plain' : 'primary'} onPress={() => openIt(opener)} /> : null}
-      {add ? <Button title="Add the file" onPress={add} /> : null}
+      <Button title="Add the file" onPress={add ?? (() => undefined)} disabled={!add} />
       {!read ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {!source.computer && !source.now ? (

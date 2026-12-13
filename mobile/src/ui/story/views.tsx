@@ -90,8 +90,8 @@ export function YearsView({ life }: { life: Life }) {
 
 /** Every trip, newest first, under the year it started. A trip opens the month it started in. */
 export function TripsView({ life }: { life: Life }) {
-  const { photos } = useLife();
-  const groups = useMemo(() => tripsByYear(life.trips), [life]);
+  const { photos, newestFirst, changePrefs } = useLife();
+  const groups = useMemo(() => tripsByYear(life.trips, newestFirst), [life, newestFirst]);
   const covers = useMemo(() => {
     const photoOf = (id: string) => photos.get(id);
     return new Map(life.trips.map((trip) => [trip.start, tripCover(trip, life.months, photoOf)]));
@@ -108,6 +108,18 @@ export function TripsView({ life }: { life: Life }) {
   }
   return (
     <View style={{ gap: 18 }}>
+      {life.trips.length > 1 ? (
+        <View style={{ alignSelf: 'flex-end' }}>
+          <Segmented
+            value={newestFirst}
+            onChange={(value) => changePrefs({ newestFirst: value })}
+            options={[
+              { title: 'Oldest first', value: false },
+              { title: 'Newest first', value: true },
+            ]}
+          />
+        </View>
+      ) : null}
       {groups.map((group) => (
         <View key={group.year} style={{ gap: 8 }}>
           <View style={{ paddingHorizontal: 4 }}>

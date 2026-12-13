@@ -57,11 +57,19 @@ export function topNumbers(life: Life | null, countries: number): Figure[] {
     .map(([n, one, many]) => ({ n: thousands(n), what: n === 1 ? one : many }));
 }
 
-/** "4 of 13 added · next: WhatsApp", the line under "Add to my digital self". */
+/** How much of my digital self is in, naming what is counted: "My photos and 3 of 12 services added". The services
+ * I said I don't use aren't counted. */
+export function addedWords(b: Building): string {
+  const services = b.parts.filter((part) => part.id !== 'photos' && part.state !== 'skip');
+  const added = services.filter((part) => part.state === 'in').length;
+  const photos = b.parts.some((part) => part.id === 'photos' && part.state === 'in');
+  const of = added === services.length && added ? `all ${added}` : `${added} of ${services.length}`;
+  return photos ? `My photos and ${of} services added` : `${of[0].toUpperCase()}${of.slice(1)} services added, my photos not yet`;
+}
+
+/** "My photos and 3 of 12 services added · next: WhatsApp", the line under "Add to my digital self". */
 export function progressLine(b: Building): string {
-  const done = `${b.done} of ${b.total} added`;
-  if (!b.next) return b.done ? `All ${b.total} added` : done;
-  return `${done} · next: ${b.next.name}`;
+  return b.next ? `${addedWords(b)} · next: ${b.next.name}` : addedWords(b);
 }
 
 /** The next step in a sentence, with the words for its button. */

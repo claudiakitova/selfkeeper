@@ -51,8 +51,8 @@ export default function WhatMadeMeWell() {
       </T>
       <Label>{`${count(found.months.length, 'month')} in my mood diary`}</Label>
       <Group>
-        <Row icon="sun" tint="trip" title={`${count(good.length, 'good month')}`} detail="The top third of my own months" />
-        <Row icon="moon" tint="time" title={`${count(hard.length, 'hard month')}`} detail="The bottom third of my own months" last />
+        <Row icon="sun" tint="trip" title={`${count(good.length, 'good month')}`} detail="The top third of my own months. They are listed at the bottom." />
+        <Row icon="moon" tint="time" title={`${count(hard.length, 'hard month')}`} detail="The bottom third of my own months. They are listed at the bottom." last />
       </Group>
 
       {found.sides.map((beside) => {

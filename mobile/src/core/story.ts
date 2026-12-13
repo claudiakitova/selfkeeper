@@ -245,10 +245,11 @@ export function tripWhen(trip: Pick<Trip, 'start' | 'end' | 'days'>): string {
   return `${span(trip.start, trip.end)} · ${trip.days === 1 ? '1 day' : `${trip.days} days`}`;
 }
 
-/** Trips newest first, with the year they started, so a long list has headings to find a time by. */
-export function tripsByYear<T extends Pick<Trip, 'start'>>(trips: T[]): { year: string; trips: T[] }[] {
+/** Trips newest first (or oldest first), with the year they started, so a long list has headings to find a time by. */
+export function tripsByYear<T extends Pick<Trip, 'start'>>(trips: T[], newestFirst = true): { year: string; trips: T[] }[] {
   const out: { year: string; trips: T[] }[] = [];
-  for (const trip of [...trips].sort((a, b) => (a.start < b.start ? 1 : a.start > b.start ? -1 : 0))) {
+  const turn = newestFirst ? 1 : -1;
+  for (const trip of [...trips].sort((a, b) => (a.start < b.start ? turn : a.start > b.start ? -turn : 0))) {
     const year = trip.start.slice(0, 4);
     const last = out[out.length - 1];
     if (last && last.year === year) last.trips.push(trip);

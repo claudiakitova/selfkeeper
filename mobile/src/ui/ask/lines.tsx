@@ -1,5 +1,5 @@
 // Lines of my life, as an answer shows them: each with its kind's icon and color, its date and its words. Every line
-// opens the month (or year) it's from.
+// opens the month (or year) it's from; a line about a person opens that person's page.
 
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -72,12 +72,17 @@ export function More({ entries }: { entries: Entry[] }) {
 function Line({ entry, n, last, big }: { entry: Entry; n?: number; last?: boolean; big?: boolean }) {
   const c = useColors();
   const [icon, tint] = LOOK[entry.kind] ?? ['note', 'plain'];
-  const open = () => router.push(entry.day.length >= 7 ? `/month/${entry.day.slice(0, 7)}` : `/year/${entry.day}`);
+  // "Leo Hart: first message Mar 14, 2021, ..." is about Leo Hart
+  const person = entry.kind === 'person' && entry.text.includes(': ') ? entry.text.slice(0, entry.text.indexOf(': ')) : null;
+  const open = () =>
+    person
+      ? router.push({ pathname: '/person/[name]', params: { name: person } })
+      : router.push(entry.day.length >= 7 ? `/month/${entry.day.slice(0, 7)}` : `/year/${entry.day}`);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${n ? `${n}. ` : ''}${when(entry.day)}, ${NAMED[entry.kind] ?? entry.kind}. ${entry.text}`}
-      accessibilityHint={entry.day.length >= 7 ? 'Opens that month' : 'Opens that year'}
+      accessibilityHint={person ? `Opens ${person}'s page` : entry.day.length >= 7 ? 'Opens that month' : 'Opens that year'}
       onPress={open}
       style={({ pressed }) => [styles.line, { backgroundColor: pressed ? c.field : 'transparent' }]}
     >

@@ -6,7 +6,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, StyleSheet, TextInput, View } from 'react-native';
 
-import { noteDate, SHORT } from '../core/dates.ts';
+import { monthTitle, noteDate, SHORT } from '../core/dates.ts';
 import { findNote, noteKey } from '../core/life.ts';
 import { Button, Chip, Screen, T } from '../ui/kit';
 import { newId, useLife } from '../ui/LifeContext';
@@ -28,6 +28,7 @@ export default function NoteEditor() {
   const [title, setTitle] = useState(existing?.title ?? '');
   const [text, setText] = useState(existing?.note ?? '');
   const [problem, setProblem] = useState('');
+  const [moved, setMoved] = useState<string | null>(null); // the month or year the note went to, when I changed its date
 
   const field = [styles.field, { backgroundColor: c.field, color: c.ink }];
 
@@ -42,7 +43,10 @@ export default function NoteEditor() {
       return;
     }
     saveNote({ ...mine(), date, title: title.trim(), note: text.trim() });
-    router.back();
+    // a note that left the month (or year) I opened it from says where it went, so it doesn't seem to vanish
+    const place = (day: string) => day.slice(0, day.length >= 7 ? 7 : 4);
+    if (existing && place(existing.date) !== place(date)) setMoved(place(date));
+    else router.back();
   };
 
   const remove = () =>
@@ -58,6 +62,25 @@ export default function NoteEditor() {
         },
       },
     ]);
+
+  if (moved) {
+    const name = moved.length === 7 ? monthTitle(moved) : moved;
+    const open = () => {
+      router.back();
+      router.push(moved.length === 7 ? `/month/${moved}` : `/year/${moved}`);
+    };
+    return (
+      <Screen padTop={false}>
+        <Stack.Screen options={{ title: 'Saved' }} />
+        <T kind="subheading">{`This note is now in ${name}`}</T>
+        <T kind="small" soft>
+          I changed its date, so it moved from where I opened it.
+        </T>
+        <Button title={`Open ${name}`} onPress={open} />
+        <Button title="Done" kind="plain" onPress={() => router.back()} />
+      </Screen>
+    );
+  }
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
