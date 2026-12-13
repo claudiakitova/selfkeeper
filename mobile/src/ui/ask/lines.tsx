@@ -62,7 +62,7 @@ export function More({ entries }: { entries: Entry[] }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button title={open ? 'Show fewer' : `Show ${entries.length} more that match`} kind="quiet" onPress={() => setOpen(!open)} />
+      <Button title={open ? 'Show fewer' : `Show ${entries.length} more`} kind="quiet" onPress={() => setOpen(!open)} />
       {open ? <Lines entries={entries} /> : null}
     </>
   );
