@@ -1,44 +1,77 @@
-// My data: what Selfkeeper has read and keeps, adding more, dark mode, reading the photos again, and starting over.
+// Me: who I am, not where my data came from. My name and three numbers from my life so far, then how I think, what
+// made me well and my twin. Adding to my digital self and what Selfkeeper keeps are one row each at the bottom, then
+// the settings: dark mode, reading my photos again, the made-up life, and starting again.
 
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Alert, Linking, View } from 'react-native';
+import { useMemo } from 'react';
+import { Alert, Pressable, View } from 'react-native';
 
-import { countList, counted } from '../../core/life.ts';
+import { myName, progressLine, sinceLine, topNumbers } from '../../core/me.ts';
+import { lifeSoFar } from '../../core/moments.ts';
+import { building } from '../../core/progress.ts';
 import { SAMPLE_PERSON } from '../../core/sample.ts';
-import { Button, Card, Counts, Group, IconTile, Label, Row, Screen, Segmented, T, Title } from '../../ui/kit';
+import { Button, Card, Group, IconTile, Label, Row, Screen, Segmented, T } from '../../ui/kit';
 import { useLife } from '../../ui/LifeContext';
+import { Face, Figures } from '../../ui/me/parts';
 import { useColors } from '../../ui/theme';
 
-export default function MyData() {
-  const { startAgain, source, usesPhotos, startWithSample, startWithPhotos, canReadPhotos, readAgain, life, look, changePrefs } = useLife();
+export default function Me() {
+  const { startAgain, source, usesPhotos, startWithSample, startWithPhotos, canReadPhotos, readAgain, life, photos, files, me, checklist, look, changePrefs } =
+    useLife();
   const c = useColors();
-  const [open, setOpen] = useState<'kept' | 'places' | null>(null);
   const sample = source === 'sample';
-  const read = life ? countList(new Map([...(life.photos ? [['photos', life.photos] as [string, number]] : []), ...life.read])) : [];
-  const skipped = life ? counted(life.skipped) : '';
+  const sofar = useMemo(() => (life ? lifeSoFar(life, photos) : null), [life, photos]);
+  const numbers = topNumbers(life, sofar?.countries.length ?? 0);
+  const built = useMemo(() => building(life?.read ?? new Map(), usesPhotos, checklist), [life, usesPhotos, checklist]);
+  const name = sample ? SAMPLE_PERSON : myName(me, files.me);
+
   return (
     <Screen tab>
-      <Title title="My data" sub="What Selfkeeper has read, and what it keeps on this phone." />
+      <Face name={name} sub={sinceLine(life)} />
 
-      <Card>
-        <Label color={c.accent}>{sample ? `What Selfkeeper read for ${SAMPLE_PERSON.split(' ')[0]}` : 'What Selfkeeper has read'}</Label>
-        {read.length ? (
-          <Counts items={read} />
-        ) : (
-          <T kind="small">Nothing yet.</T>
-        )}
-        {skipped ? (
-          <T kind="tiny" soft>
-            Not read: {skipped}.
-          </T>
-        ) : null}
-        <Button title="Add chats, posts and music" icon="download" onPress={() => router.push('/more')} />
-      </Card>
+      {numbers.length ? (
+        <View style={{ gap: 8 }}>
+          <Pressable accessibilityRole="button" onPress={() => router.push('/sofar')} hitSlop={6} style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <View style={{ flex: 1 }}>
+              <Label>My life so far</Label>
+            </View>
+            <T kind="tiny" style={{ color: c.accent, fontWeight: '600' }}>
+              All numbers
+            </T>
+          </Pressable>
+          <Figures items={numbers} onPress={() => router.push('/sofar')} />
+        </View>
+      ) : (
+        <Card tint="accent">
+          <T kind="subheading">Nothing in yet</T>
+          <T kind="small">My digital self starts with my photos. Then my chats, posts and music, a part at a time.</T>
+          <Button title="Add to my digital self" onPress={() => router.push('/more')} />
+        </Card>
+      )}
 
+      <Label>Who I am</Label>
       <Group>
-        {!sample && usesPhotos ? <Row icon="refresh" tint="photo" title="Read my photos again" onPress={readAgain} /> : null}
+        <Row icon="diary" tint="note" title="How I think" detail="My big choices, in my own words" onPress={() => router.push('/think')} />
+        <Row icon="heart" tint="mood" title="What made me well" detail="My good and hard months" onPress={() => router.push('/well')} />
+        <Row
+          icon="message"
+          tint="post"
+          title="My twin"
+          detail="Answers a message the way I would"
+          onPress={() => router.push({ pathname: '/ask', params: { mode: 'twin' } })}
+          last
+        />
+      </Group>
+
+      <Label>My data</Label>
+      <Group>
+        <Row icon="plus" tint="watch" title="Add to my digital self" detail={progressLine(built)} onPress={() => router.push('/more')} />
+        <Row icon="lock" tint="book" title="What's kept, and privacy" detail="Nothing leaves this phone" onPress={() => router.push('/kept')} last />
+      </Group>
+
+      <Label>Settings</Label>
+      <Group>
         <View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
             <IconTile name="moon" tint="time" />
@@ -54,56 +87,16 @@ export default function MyData() {
             ]}
           />
         </View>
-      </Group>
-
-      <Group>
-        <Row icon="info" tint="plain" title="How Selfkeeper works" detail="Your digital self, and what's under the hood" onPress={() => router.push('/intro')} />
-        <Row
-          icon="lock"
-          tint="book"
-          title="Kept on this phone"
-          detail="No account, no ads, no tracking"
-          onPress={() => setOpen(open === 'kept' ? null : 'kept')}
-          last={open !== 'kept'}
-        />
-        {open === 'kept' ? (
-          <View style={{ paddingHorizontal: 16, paddingBottom: 14, gap: 8 }}>
-            <T kind="small">
-              Selfkeeper keeps the day and place of each photo; the text parts of the downloads you add (chats, posts, lists),
-              never their photos or videos; and the notes, homes and plans you write.
-            </T>
-            <T kind="small">
-              It&apos;s all kept in Selfkeeper on this phone, and goes into your phone&apos;s own backup like every app&apos;s
-              data. Selfkeeper sends nothing anywhere. Your photos are never copied, changed or deleted.
-            </T>
-          </View>
-        ) : null}
-        <Row
-          icon="map"
-          tint="place"
-          title="How it works out places"
-          onPress={() => setOpen(open === 'places' ? null : 'places')}
-          last
-        />
-        {open === 'places' ? (
-          <View style={{ paddingHorizontal: 16, paddingBottom: 14, gap: 8 }}>
-            <T kind="small">
-              A photo&apos;s place is named after the town that best explains it, from a list of every town with more than
-              15,000 people. Home is the town your photos keep coming back to, month after month. A new town becomes home after
-              about three months there; shorter stays somewhere else are trips. Towns within 30 km of home count as home, so
-              a day in the next town isn&apos;t a trip. If home is wrong, say where you lived under Places, and that wins.
-            </T>
-            <T kind="tiny" soft>
-              Town names from GeoNames (geonames.org), CC BY 4.0.
-            </T>
-          </View>
-        ) : null}
-      </Group>
-
-      <Group>
-        {sample && canReadPhotos ? <Row icon="camera" tint="photo" title="Start my own life" onPress={startWithPhotos} /> : null}
+        {!sample && usesPhotos ? <Row icon="refresh" tint="photo" title="Read my photos again" onPress={readAgain} /> : null}
+        {sample && canReadPhotos ? <Row icon="camera" tint="photo" title="My own life" detail="Leave the made-up life and read my photos" onPress={startWithPhotos} /> : null}
         {!sample ? (
-          <Row icon="ai" tint="music" title="Look at the made-up life" onPress={() => startWithSample().then(() => router.navigate('/'))} />
+          <Row
+            icon="ai"
+            tint="music"
+            title="Look at the made-up life"
+            detail={`${SAMPLE_PERSON}, who doesn't exist`}
+            onPress={() => startWithSample().then(() => router.navigate('/'))}
+          />
         ) : null}
         <Row
           icon="restart"
@@ -120,8 +113,8 @@ export default function MyData() {
               ],
             )
           }
+          last
         />
-        <Row icon="code" tint="plain" title="Selfkeeper on GitHub" onPress={() => Linking.openURL('https://github.com/claudiakitova/selfkeeper')} last />
       </Group>
       <T kind="tiny" soft style={{ textAlign: 'center' }}>
         Selfkeeper {Constants.expoConfig?.version ?? ''} · Free and open source (MIT)

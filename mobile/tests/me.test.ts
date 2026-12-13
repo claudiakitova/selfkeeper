@@ -1,0 +1,79 @@
+// Me, People and "Add to my digital self" in words (src/core/me.ts), with the made-up life (Mira, from the demo).
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { gunzipSync } from 'node:zlib';
+
+import { buildLife } from '../src/core/life.ts';
+import { chatName, driftLine, findPeople, initials, myName, nextWords, progressLine, sinceLine, stages, topNumbers } from '../src/core/me.ts';
+import { lifeSoFar } from '../src/core/moments.ts';
+import { Towns } from '../src/core/places.ts';
+import { building } from '../src/core/progress.ts';
+import { sampleFromJson } from '../src/core/sample.ts';
+import { SOURCES } from '../src/core/sources.ts';
+
+const read = (path: string) => readFileSync(new URL(path, import.meta.url));
+const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
+const { photos, files } = sampleFromJson(JSON.parse(read('../src/data/sample-life.json').toString()));
+const life = buildLife(photos, [], [], towns, files);
+const countries = lifeSoFar(life, new Map(photos.map((p) => [p.id, p])))?.countries.length ?? 0;
+
+test('the name on Me: the one I typed, else the one worked out from my chats, else none', () => {
+  assert.equal(myName(['  Mira N. ', 'Mira']), 'Mira N.');
+  assert.equal(myName([], files.me), 'Mira Novak');
+  assert.equal(myName([], ['mira', 'mira novak']), 'Mira Novak');
+  assert.equal(myName([], []), null);
+  assert.equal(initials('Mira Novak'), 'MN');
+  assert.equal(initials('Leo'), 'L');
+});
+
+test('since the first year, never a range with an end year', () => {
+  assert.equal(sinceLine(life), 'My digital self, since 2019');
+  assert.equal(sinceLine(null), 'My digital self');
+});
+
+test('three numbers: photos, messages and countries, or the next ones this life has', () => {
+  assert.deepEqual(topNumbers(life, countries), [
+    { n: '242', what: 'photos' },
+    { n: '4,514', what: 'messages' },
+    { n: '5', what: 'countries' },
+  ]);
+  const photosOnly = buildLife(photos, [], [], towns);
+  assert.deepEqual(topNumbers(photosOnly, 3).map((x) => x.what), ['photos', 'countries', 'trips']);
+  assert.deepEqual(topNumbers(null, 0), []);
+});
+
+test('progress in a line, and the next step in a sentence', () => {
+  assert.equal(progressLine(building(life.read, true)), `All ${SOURCES.length + 1} parts in`);
+  assert.equal(progressLine(building(new Map(), false)), `0 of ${SOURCES.length + 1} parts in · next: Photos`);
+  assert.equal(progressLine(building(new Map(), true)), `1 of ${SOURCES.length + 1} parts in · next: WhatsApp`);
+  assert.equal(nextWords({ id: 'photos', name: 'Photos', why: 'photos' }).button, 'Read my photos');
+  assert.match(nextWords({ id: 'google', name: 'Google', why: 'waiting' }).line, /asked Google/);
+});
+
+test('the parts by where they stand: waiting first, the quick ones first among what I can do now', () => {
+  const b = building(new Map([['WhatsApp chats', 3]]), false, { google: { status: 'asked', on: '2026-12-01' }, netflix: { status: 'skip', on: '2026-12-01' } });
+  const groups = stages(b);
+  assert.deepEqual(groups.map((g) => g.stage), ['asked', 'now', 'computer', 'in', 'skip']);
+  assert.deepEqual(groups[0].parts.map((p) => p.id), ['google']);
+  const now = groups[1].parts.map((p) => p.id);
+  assert.deepEqual(now.slice(0, 3), ['photos', 'timeline', 'goodreads']);
+  assert.ok(!now.includes('telegram'));
+  assert.deepEqual(groups[2].parts.map((p) => p.id), ['telegram']);
+  assert.deepEqual(groups[3].parts.map((p) => p.id), ['whatsapp']);
+  // every part is in exactly one group
+  assert.equal(groups.flatMap((g) => g.parts).length, SOURCES.length + 1);
+  // the next step is shown on its own, so it leaves its group
+  assert.ok(!stages(b, SOURCES, 'google').some((g) => g.stage === 'asked'));
+});
+
+test('people: found by any part of a name, group chats apart, most messages first or A to Z', () => {
+  const all = findPeople(life.people);
+  assert.equal(all.people[0].name, 'Anna Berg');
+  assert.deepEqual(all.groups.map(chatName), ['Book club']);
+  assert.deepEqual(findPeople(life.people, 'ha').people.map((p) => p.name), ['Leo Hart']);
+  assert.deepEqual(findPeople(life.people, 'BOOK').groups.length, 1);
+  assert.deepEqual(findPeople(life.people, '', 'name').people.map((p) => p.name).slice(0, 3), ['Anna Berg', 'Daniel Ross', 'Grandpa']);
+  assert.equal(driftLine(64, 3), '64 messages these months a year ago, 3 now');
+  assert.equal(driftLine(1, 0), '1 message these months a year ago, none now');
+});
