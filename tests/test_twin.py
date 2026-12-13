@@ -85,6 +85,28 @@ class Twin(unittest.TestCase):
         self.assertNotIn("Records about their life", sent["asked"])  # the records go first, then the least close replies
         self.assertEqual(sent["asked"].count("They replied:"), 3)
 
+    def test_writing_first(self):
+        """Today nudged me to write to Daniel, and the reply screen asked for what he wrote, though he didn't (Dec 13,
+        2026). Only my replies are kept, so writing first shows how I wrote to him last."""
+        self.assertEqual(twin.first(MINE, "Nobody"), {"kind": "nothing"})
+        shown = twin.first(MINE, "bo")
+        self.assertEqual([pair["reply"] for pair in shown["examples"]], ["yes, with cake", "can't, sorry", "yes! the usual place"])  # the latest first
+        sent = {}
+
+        def model(system, asked):
+            sent.update(system=system, asked=asked)
+            return "hey! it's been a while. coffee on the 12th?"
+
+        written = twin.first(MINE, "Bo", model)
+        self.assertEqual((written["kind"], written["text"]), ("written", "hey! it's been a while."))  # a date it wasn't given is left out
+        self.assertEqual(sent["system"], twin.FIRST_SYSTEM)
+        self.assertTrue(sent["asked"].endswith("They haven't written to Bo in a while. Their first message to Bo:"))
+        self.assertIn("Bo wrote: Lunch?\nThey replied: yes! the usual place", sent["asked"])
+        self.assertNotIn("Zoë", sent["asked"])  # only my replies to them
+        self.assertEqual(twin.first(MINE, "Bo", lambda system, asked: "on the 12th")["kind"], "unchecked")
+        twin.first(MINE, "Bo", model, chars=len(twin.FIRST_SYSTEM) + 160)  # a phone's model reads less: the oldest go first
+        self.assertEqual(sent["asked"].count("They replied:"), 1)
+
     def test_a_pause_splits_a_run_of_messages(self):
         life = lifekeeper.Life([])
         life.conversation("Bo", [("2021-05-01", False, "Yes, after 8", 0), ("2021-05-01", False, "Look at this view", 3600),

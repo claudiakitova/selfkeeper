@@ -443,6 +443,58 @@ def draft(found, records, message, write=None, person=None, talk=(), chars=None)
     return {"kind": "written", "text": text, "examples": examples, "records": facts, **marked}
 
 
+# ---------- writing first ----------
+
+FIRST_SYSTEM = (
+    "You write a first chat message for one person, in their own voice, to someone they haven't written to in a while.\n"
+    "- You get replies this person really wrote to that someone before, and notes on how they write. Write like them: "
+    "the same length, tone, language, punctuation and emoji.\n"
+    "- Never make up a fact, a plan, a date, a name or a number. Keep it general: a hello, a question about how they are, "
+    "a wish to catch up.\n"
+    "- Give only the message itself: no quotation marks, no name in front, no explanation.\n"
+    "- Write in the language of their replies."
+)
+FIRST = 5  # how many of my last replies to them
+
+
+def first_prompt(examples, notes, person):
+    """What a model is given after FIRST_SYSTEM: how I write, my last replies to them, and what to write."""
+    parts = []
+    if notes:
+        parts.append("How they write:\n" + "\n".join(f"- {note}" for note in notes))
+    parts.append(f"Replies they wrote to {person} before, the latest first:\n" + "\n\n".join(
+        f"{pair['person']} wrote: {pair['said']}\nThey replied: {pair['reply']}" for pair in examples))
+    parts.append(f"They haven't written to {person} in a while. Their first message to {person}:")
+    return "\n\n".join(parts)
+
+
+def first(found, person, write=None, chars=None, limit=FIRST):
+    """A first message to someone I haven't written to in a while. Selfkeeper keeps my replies to the messages people
+    sent me (Life.conversation), not the messages I started a talk with, so how I opened a talk can't be shown. What
+    can: how I wrote to them last, my latest replies to them, one of each. With a model, a first message drafted from
+    those and from how I write, checked like a reply.
+
+    {"kind": "nothing"}: I never replied to them.
+    {"kind": "found", "examples"}: no model, so my last replies to them.
+    {"kind": "written", "text", "examples"}: a model's first message, and my last replies to them.
+    {"kind": "unchecked", "examples"}: the model's message didn't pass the check."""
+    to = (person or "").casefold()
+    theirs = [pair for pair in found if pair["person"].casefold() == to]
+    if not theirs:
+        return {"kind": "nothing"}
+    examples = latest(theirs, limit)
+    if write is None:
+        return {"kind": "found", "examples": examples}
+    notes, given = voice(found), list(examples)
+    while chars is not None and len(given) > 1 and len(FIRST_SYSTEM) + len(first_prompt(given, notes, person)) > chars:
+        given.pop()  # the oldest go first
+    asked = first_prompt(given, notes, person)
+    text = checked(write(FIRST_SYSTEM, asked), asked)
+    return {"kind": "written", "text": text, "examples": examples} if text else {"kind": "unchecked", "examples": examples}
+
+
+# ---------- how a match was found ----------
+
 def language(text):
     """"ru" for a text with more Cyrillic letters than Latin ones (ask.in_russian), "en" otherwise."""
     return "ru" if ask.in_russian(text) else "en"
@@ -467,6 +519,7 @@ def main():
     parser.add_argument("exports", help="the folder with your exports (the same one Selfkeeper reads)")
     parser.add_argument("message", nargs="?", help="the message to answer; leave it out to keep talking, one message per line")
     parser.add_argument("--from", dest="person", metavar="NAME", help="who wrote the message: your replies to them come first")
+    parser.add_argument("--first", action="store_true", help="I write first: with --from, how I wrote to them last, and a first message with --ollama")
     parser.add_argument("--ollama", metavar="MODEL", help="draft the reply with a model on this computer, through Ollama (nothing leaves the computer)")
     parser.add_argument("--me", action="append", default=[], help="your name as it appears in chats (repeat for each spelling)")
     args = parser.parse_args()
@@ -481,6 +534,20 @@ def main():
         sys.exit("No replies of yours were found. Your twin learns from chats with one person at a time: Telegram, WhatsApp, "
                  "Messenger, Instagram or text messages (see docs/download-your-data).")
     write = (lambda system, asked: ask.ollama(system, asked, args.ollama)) if args.ollama else None  # noqa: E731
+    if args.first:
+        if not args.person:
+            sys.exit("Say who to write to with --from NAME.")
+        try:
+            result = first(found, args.person, write)
+        except RuntimeError as error:
+            sys.exit(str(error))
+        if result["kind"] == "nothing":
+            sys.exit(f"I never replied to {args.person} in the chats read.")
+        if result["kind"] == "written":
+            print(f"A first message to {args.person}:\n  {result['text']}\n")
+        print(f"Selfkeeper keeps my replies, not the messages I started with. My last replies to {args.person}:\n"
+              + "\n".join(shown(pair) for pair in result["examples"]))
+        sys.exit(0)
     talk = []
 
     def reply(message):

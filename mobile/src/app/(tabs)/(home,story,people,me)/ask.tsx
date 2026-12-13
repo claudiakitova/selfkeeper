@@ -8,7 +8,9 @@
 // saved.
 //
 // Links: /ask, /ask?q=<question> asks at once, /ask?listen=1 starts the microphone, /ask?reply=<person, or nothing>
-// opens Draft my reply to a message, and with &say=<message> drafts at once.
+// opens Draft my reply to a message, and with &say=<message> drafts at once. /ask?reply=<person>&first=1 is for writing
+// first, when they didn't write (Get back in touch): how I wrote to them last, and a first message where the phone has
+// its own AI (ui/ask/first.tsx); what they answer can then be pasted as a reply.
 
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
@@ -19,9 +21,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MODEL_NAME, modelStatus, PHONE_CHARS, writeOnPhone, type ModelStatus } from '../../../../modules/on-device-model';
 import { answer, examples, records } from '../../../core/ask.ts';
 import { count } from '../../../core/dates.ts';
-import { draft, latest, pairs, type Turn } from '../../../core/twin.ts';
+import { draft, first, latest, pairs, type First, type Turn } from '../../../core/twin.ts';
 import { boxWords } from '../../../ui/ask/box.ts';
 import { Composer, DraftBar } from '../../../ui/ask/composer';
+import { WriteFirst } from '../../../ui/ask/first';
 import { useKeyboardUp, useMic } from '../../../ui/ask/hooks';
 import { followUps, LifeTurn, type Asked } from '../../../ui/ask/life';
 import { langOf, lifeWords, twinWords } from '../../../ui/ask/say.ts';
@@ -46,7 +49,7 @@ const announce = (text: string | undefined) => {
 };
 
 export default function Ask() {
-  const params = useLocalSearchParams<{ q?: string; listen?: string; reply?: string; say?: string }>();
+  const params = useLocalSearchParams<{ q?: string; listen?: string; reply?: string; say?: string; first?: string }>();
   const { life, files, notes, source } = useLife();
   const c = useColors();
   const insets = useSafeAreaInsets();
@@ -94,6 +97,26 @@ export default function Ask() {
   const fromLink = useRef(false);
   const keyboard = useKeyboardUp();
   const field = useRef<TextInputInstance>(null);
+
+  // ---------- writing first: they didn't write, so how I wrote to them last ----------
+  const writeFirst = params.first === '1' && !!params.reply;
+  const [opening, setOpening] = useState<First | null>(null);
+  const [openingWriting, setOpeningWriting] = useState(false);
+  const [openingFailed, setOpeningFailed] = useState(false);
+  useEffect(() => {
+    if (writeFirst && params.reply) first(replies, params.reply).then(setOpening);
+  }, [writeFirst, params.reply, replies]);
+  const writeOpening = async () => {
+    if (!params.reply) return;
+    setOpeningWriting(true);
+    setOpeningFailed(false);
+    try {
+      setOpening(await first(replies, params.reply, writeOnPhone, PHONE_CHARS));
+    } catch {
+      setOpeningFailed(true);
+    }
+    setOpeningWriting(false);
+  };
 
   useEffect(() => {
     modelStatus().then(setStatus);
@@ -179,7 +202,8 @@ export default function Ask() {
   // the questions to ask next search my life: once per answer, not on every letter typed in the box
   const more = useMemo(() => (lastAsked ? followUps(found, lastAsked) : []), [found, lastAsked]);
   // the screen is named for what the box does now
-  const words = boxWords({ mode: drafting ? 'reply' : 'ask', person, drafted: said.length, asked: asked.length, listening });
+  const mode = drafting ? (writeFirst && !said.length ? 'first' : 'reply') : 'ask';
+  const words = boxWords({ mode, person, drafted: said.length, asked: asked.length, listening });
   if (!life) return <Loading />;
   const turns = [
     ...asked.map((one) => ({ id: one.id, node: <LifeTurn asked={one} ask={ask} next={one === lastAsked && !said.some((s) => s.id > one.id) ? more : undefined} /> })),
@@ -199,7 +223,20 @@ export default function Ask() {
       <Thread
         turns={turns}
         before={
-          turns.length ? null : drafting ? (
+          turns.length ? null : mode === 'first' && params.reply ? (
+            <>
+              <WriteFirst
+                person={params.reply}
+                last={files.people.get(params.reply)?.last ?? null}
+                result={opening}
+                writing={openingWriting}
+                failed={openingFailed}
+                canWrite={status === 'ready'}
+                write={writeOpening}
+              />
+              <ModelLine status={status} changed={setStatus} words={TWIN_WORDS} />
+            </>
+          ) : drafting ? (
             <>
               <View style={{ gap: 6 }}>
                 <T>Someone wrote to me? I paste the message below, and my twin drafts my reply the way I&apos;d write it.</T>
@@ -261,7 +298,15 @@ export default function Ask() {
         multiline={drafting}
         above={
           canDraft ? (
-            <DraftBar on={drafting} writes={status === 'ready'} toggle={() => setDrafting(!drafting)} people={people} person={person} choose={setPerson} />
+            <DraftBar
+              on={drafting}
+              writes={status === 'ready'}
+              title={mode === 'first' && person ? `Write first to ${person}` : undefined}
+              toggle={() => setDrafting(!drafting)}
+              people={people}
+              person={person}
+              choose={setPerson}
+            />
           ) : null
         }
         bottom={keyboard ? 10 : insets.bottom + 10}

@@ -447,6 +447,60 @@ function fitting(examples: Pair[], notes: string[], records: Entry[], message: s
   return { examples, records, talk };
 }
 
+// ---------- writing first ----------
+
+/** What a model is told for a first message, word for word as twin.py tells it. */
+export const FIRST_SYSTEM =
+  "You write a first chat message for one person, in their own voice, to someone they haven't written to in a while.\n" +
+  '- You get replies this person really wrote to that someone before, and notes on how they write. Write like them: ' +
+  'the same length, tone, language, punctuation and emoji.\n' +
+  '- Never make up a fact, a plan, a date, a name or a number. Keep it general: a hello, a question about how they are, ' +
+  'a wish to catch up.\n' +
+  '- Give only the message itself: no quotation marks, no name in front, no explanation.\n' +
+  '- Write in the language of their replies.';
+const FIRST = 5; // how many of my last replies to them
+
+/** What a model is given after FIRST_SYSTEM: how I write, my last replies to them, and what to write. */
+export function firstPrompt(examples: Pair[], notes: string[], person: string): string {
+  const parts: string[] = [];
+  if (notes.length) parts.push(`How they write:\n${notes.map((note) => `- ${note}`).join('\n')}`);
+  parts.push(`Replies they wrote to ${person} before, the latest first:\n${examples.map((pair) => `${pair.person} wrote: ${pair.said}\nThey replied: ${pair.reply}`).join('\n\n')}`);
+  parts.push(`They haven't written to ${person} in a while. Their first message to ${person}:`);
+  return parts.join('\n\n');
+}
+
+export type First =
+  /** I never replied to them */
+  | { kind: 'nothing' }
+  /** no model, so my last replies to them */
+  | { kind: 'found'; examples: Pair[] }
+  /** a model's first message, and my last replies to them */
+  | { kind: 'written'; text: string; examples: Pair[] }
+  /** the model's message didn't pass the check */
+  | { kind: 'unchecked'; examples: Pair[] };
+
+/**
+ * A first message to someone I haven't written to in a while (twin.py: first). Selfkeeper keeps my replies to the
+ * messages people sent me (FileLife.conversation), not the messages I started a talk with, so how I opened a talk can't
+ * be shown. What can: how I wrote to them last, my latest replies to them, one of each. With a model, a first message
+ * drafted from those and from how I write, checked like a reply.
+ */
+export async function first(found: Pair[], person: string, write?: Write, chars = Infinity, limit = FIRST): Promise<First> {
+  const to = casefold(person || '');
+  const theirs = found.filter((pair) => casefold(pair.person) === to);
+  if (!theirs.length) return { kind: 'nothing' };
+  const examples = latest(theirs, limit);
+  if (!write) return { kind: 'found', examples };
+  const notes = voice(found);
+  const given = [...examples];
+  while (Number.isFinite(chars) && given.length > 1 && letters(FIRST_SYSTEM) + letters(firstPrompt(given, notes, person)) > chars) given.pop(); // the oldest go first
+  const asked = firstPrompt(given, notes, person);
+  const text = checked(await write(FIRST_SYSTEM, asked), asked);
+  return text ? { kind: 'written', text, examples } : { kind: 'unchecked', examples };
+}
+
+// ---------- how a match was found ----------
+
 /** How the examples were found: only the closest ones (loose), and in which language when the closest one is in another
  * language than the message. */
 type Marked = { loose?: true; language?: 'en' | 'ru' };

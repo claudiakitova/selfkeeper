@@ -9,7 +9,7 @@ import { records, type Entry } from '../src/core/ask.ts';
 import { buildLife } from '../src/core/life.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife, latestReplies, readFiles, type Reply } from '../src/core/readers.ts';
-import { askedWords, checked, draft, latest, loose, pairs, similar, SYSTEM, tokens, voice, type Pair } from '../src/core/twin.ts';
+import { askedWords, checked, draft, first, FIRST_SYSTEM, latest, loose, pairs, similar, SYSTEM, tokens, voice, type Pair } from '../src/core/twin.ts';
 import { boxWords } from '../src/ui/ask/box.ts';
 import { dateIn, FROM_MY_NUMBERS, langOf, lifeWords, nextQuestions, opens, twinWords } from '../src/ui/ask/say.ts';
 import { exportEntries, folderFiles } from './walk.ts';
@@ -194,4 +194,28 @@ test('a line with a day opens that day, a month line the month (testers, Dec 13,
   assert.equal(opens({ day: '2020-03', kind: 'messages', text: 'Anna Berg 54' }).path, '/month/2020-03');
   assert.equal(opens({ day: '2020', kind: 'searches', text: 'x' }).path, '/year/2020');
   assert.equal(opens({ day: '2021-03-14', kind: 'person', text: 'Leo Hart: first message Mar 14, 2021' }).path, '/person/Leo%20Hart');
+});
+
+test('writing first shows how I wrote to them last, and a model drafts from that, as on the computer', async () => {
+  const { found } = await mira();
+  const numbered = (some: Pair[]) => some.map((pair) => found.indexOf(pair));
+  const sent: Record<string, string> = {};
+  const opened = await first(found, want.first.person, async (system, asked) => (Object.assign(sent, { system, asked }), 'hey! long time. lunch soon?'));
+  assert.equal(sent.system, want.first.system);
+  assert.equal(sent.system, FIRST_SYSTEM);
+  assert.equal(sent.asked, want.first.prompt);
+  assert.ok(opened.kind === 'written');
+  assert.equal(opened.text, want.first.text);
+  assert.deepEqual(numbered(opened.examples), want.first.examples);
+  const mom = await first(found, 'mom');
+  assert.ok(mom.kind === 'found');
+  assert.deepEqual(numbered(mom.examples), want.first.mom);
+  assert.deepEqual(await first(found, 'Nobody'), { kind: 'nothing' });
+  assert.equal((await first(found, 'Daniel Ross', async () => 'lunch on the 12th?')).kind, 'unchecked');
+});
+
+test('the box in write-first mode says I write first, and a pasted answer turns it into a reply', () => {
+  const opening = boxWords({ mode: 'first', person: 'Daniel Ross', drafted: 0, asked: 0 });
+  assert.deepEqual([opening.title, opening.placeholder], ['Write first', 'When Daniel Ross answers, paste it here']);
+  assert.equal(boxWords({ mode: 'first', person: 'Daniel Ross', drafted: 1, asked: 0 }).title, 'Draft my reply');
 });

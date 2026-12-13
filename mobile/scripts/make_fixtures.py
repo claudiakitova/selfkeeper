@@ -342,11 +342,14 @@ def demo_twin():
     twin.draft(found, records, "See you at 7?", lambda system, asked: sent.update(short=asked) or "yes", "Leo Hart",
                [("one", "1"), ("two", "2"), ("three", "3"), ("four", "4")], chars=len(twin.SYSTEM) + 700)
     twin.draft(found, records, "zzz", lambda system, asked: sent.update(unknown=asked) or "yes")
+    opened = twin.first(found, "Daniel Ross", lambda system, asked: sent.update(first_system=system, first=asked) or "hey! long time. lunch soon?")
     return {"count": len(found), "voice": twin.voice(found), "latest": numbered(twin.latest(found)),
             "messages": [{"message": message, "person": person, "tokens": twin.tokens(message), "similar": numbered(twin.similar(found, message, person)),
                           "loose": numbered(twin.loose(found, message, person)), "draft": draft_of(found, message, person)}
                          for message, person in MESSAGES],
             "system": sent["system"], "prompt": sent["prompt"], "short": sent["short"], "unknown": sent["unknown"],
+            "first": {"person": "Daniel Ross", "system": sent["first_system"], "prompt": sent["first"], "text": opened["text"],
+                      "examples": numbered(opened["examples"]), "mom": numbered(twin.first(found, "mom")["examples"])},
             "written": {"kind": whole["kind"], "text": whole["text"], "examples": numbered(whole["examples"]),
                         "records": [[record["day"], record["kind"], record["text"]] for record in whole["records"]]},
             "checks": [{"written": written, "evidence": evidence, "text": twin.checked(written, evidence)} for written, evidence in WRITTEN],

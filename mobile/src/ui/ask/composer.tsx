@@ -108,6 +108,7 @@ export function Composer({
 export function DraftBar({
   on,
   writes,
+  title: named,
   toggle,
   people,
   person,
@@ -116,13 +117,15 @@ export function DraftBar({
   on: boolean;
   /** the phone's own AI is there to write a new reply; without it, what I answered before is what shows */
   writes: boolean;
+  /** its name when it isn't the usual one: "Write first to Daniel Ross" */
+  title?: string;
   toggle: () => void;
   people: string[];
   person: string | null;
   choose: (person: string | null) => void;
 }) {
   const c = useColors();
-  const title = writes ? 'Draft my reply to a message' : 'See how I answered a message like this';
+  const title = named ?? (writes ? 'Draft my reply to a message' : 'See how I answered a message like this');
   if (!on) {
     return (
       <Pressable
