@@ -938,6 +938,8 @@ export const FAMILY_RU = new Map<string, [string, string, string]>([
   ['dad', ['папа', 'папы', 'папой']],
   ['grandma', ['бабушка', 'бабушки', 'бабушкой']],
   ['grandpa', ['дедушка', 'дедушки', 'дедушкой']],
+  ['sister', ['сестра', 'сестры', 'сестрой']],
+  ['brother', ['брат', 'брата', 'братом']],
 ]);
 
 /** A person's name inside a Russian sentence (words.py: person_ru): a family word in Russian, in its case (0 who, 1 of

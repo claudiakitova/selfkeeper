@@ -269,6 +269,21 @@ class Answers(unittest.TestCase):
         self.assertEqual(self.summary("whose birthday is coming up"),
                          "The next birthdays are Anna's on March 13, Mom's on May 9 and Grandpa's on June 18.")
         self.assertIsNone(self.summary("what did i do for my bday"))  # not a question of when
+        # checker, round 4: someone with no birthday in my data gets a plain answer with nothing under it
+        for question, text in (("when is grandma's birthday", "Grandma's birthday isn't in my data."), ("when is dad's birthday", "Dad's birthday isn't in my data."),
+                               ("when is my sister's birthday", "My sister's birthday isn't in my data."),
+                               ("when is Pixel's birthday", "Pixel's birthday isn't in my data."),
+                               ("когда день рождения бабушки", "Дня рождения бабушки нет в моих данных.")):
+            said = ask.summary(self.found, question, TODAY)
+            self.assertEqual((said["text"], said["records"], said["alone"]), (text, [], True), question)
+        self.assertEqual(self.summary("when is grandpa's birthday"), "Grandpa's birthday is on June 18, from my notes.")
+        # a company that turned 10 isn't a person, nor are __proto__ and toString
+        odd = self.found + [{"day": "2024-02-01", "kind": "my note", "text": "The company turned 10"},
+                            {"day": "2024-02-02", "kind": "calendar", "text": "__proto__'s birthday"},
+                            {"day": "2024-02-03", "kind": "calendar", "text": "toString's birthday"},
+                            {"day": "2024-02-04", "kind": "my note", "text": "constructor turned 3"}]
+        self.assertEqual(ask.summary(odd, "whose birthday is coming up", TODAY)["text"],
+                         "The next birthdays are Anna's on March 13, Mom's on May 9 and Grandpa's on June 18.")
         # 7. a kind of record that doesn't reach the time asked
         self.assertEqual(self.summary("how many steps did I walk in 2023"),
                          "My step counts start in January 2024 and end in June 2025, so I have none for 2023.")

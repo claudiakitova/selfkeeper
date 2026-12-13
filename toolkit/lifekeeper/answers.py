@@ -720,29 +720,139 @@ def newest(found, reading):
 
 # ---------- birthdays ----------
 
-BIRTHDAY_LINES = (re.compile(r"^(?:(my)|(.+?)['’]s) birthday\b", re.IGNORECASE), re.compile(r"\bhappy birthday,?\s+([^.!?,]+)", re.IGNORECASE),
-                  re.compile(r"^(.+?) turned \d+\b"), re.compile(r"^(.+?)['’]s \d+(?:st|nd|rd|th)\b"),
-                  re.compile(r"(?<!\w)с\s+днём\s+рождения,?\s+([^.!?,]+)|(?<!\w)с\s+днем\s+рождения,?\s+([^.!?,]+)", re.IGNORECASE))
+# Whose birthday a line of my life tells: one rule for Ask here and for Ask, a person's page and Today's Coming up on the
+# phone (mobile/src/core/birthdays.ts). My calendar's "Anna's birthday" or "Anna's birthday party" («День рождения Маши»,
+# «др Маши»); a note or post that wishes a named person ("Happy birthday, Mom.", «С днём рождения, мама!»); "Grandpa
+# turned 90" when the one who turned is a person I talk to or a family word. Never a greeting somebody sent me, and my
+# own birthday never guessed: only a line that says "my birthday" is mine. No pattern runs on a line without one of
+# BIRTHDAY_WORDS.
+
+FAMILY = {}
+for _canon, _words in (("Mom", "mom mum mommy mother мама мамочка мамуля мам мамы маме мамин"),
+                       ("Dad", "dad daddy father папа папочка пап папы папе"),
+                       ("Grandma", "grandma granny grandmother бабушка бабуля бабушки бабушке"),
+                       ("Grandpa", "grandpa grandfather дедушка деда дедуля дедушки дедушке"),
+                       ("Sister", "sis sister сестра сестрёнка сестренка сестры сестре"),
+                       ("Brother", "bro brother брат брата брату")):
+    for _word in _words.split():
+        FAMILY[_word] = _canon
+NOT_A_NAME = {"me", "to", "you", "everyone", "all", "guys", "dear", "my", "love", "darling", "friend", "friends", "мне", "тебя", "всех",
+              "дорогой", "дорогая"}
+BIRTHDAY_WORDS = ("birthday", "bday", "turned", "рожден", "юбиле", "др", "исполн")
+_LETTERS = r"[^\W\d_](?:[^\W\d_]|-)*"  # a word of letters and hyphens, as \p{L}[\p{L}-]* on the phone
+_NAME = r"(" + _LETTERS + r"(?:\s+" + _LETTERS + r")?)"
+NAMED_BIRTHDAY = re.compile(r"^\s*" + _NAME + r"['’]s\s+(?:birthday|bday)(?!\w)|^\s*(my)\s+(?:birthday|bday)(?!\w)", re.IGNORECASE)
+NAMED_BIRTHDAY_RU = re.compile(r"(?<!\w)(?:[Дд](?:ень|ня|нём|нем)\s+[Рр]ождения|[Дд][Рр])\s+(" + _LETTERS + ")")
+TURNED = re.compile(r"^\s*" + _NAME + r"\s+turned\s+\d+(?!\w)", re.IGNORECASE)
+TURNED_RU = re.compile(r"^\s*(" + _LETTERS + r")\s+исполнил(?:ось|ся|ась)\s+\d+", re.IGNORECASE)
+NTH = re.compile(r"^\s*" + _NAME + r"['’]s\s+\d+(?:st|nd|rd|th)(?!\w)", re.IGNORECASE)
+GREETING = re.compile(r"^\s*(?:happy\s+(?:birthday|bday)|с\s+(?:дн[её]м\s+рождения|др))(?!\w)(?:,?\s+(?:to\s+)?(?:my\s+)?(" + _LETTERS + "))?",
+                      re.IGNORECASE)
+GREETING_ANYWHERE = re.compile(r"(?:^|[.!?\n]\s*)((?:happy\s+(?:birthday|bday)|с\s+(?:дн[её]м\s+рождения|др))(?!\w)[^.!?\n]*)", re.IGNORECASE)
 BIRTHDAY_KINDS = ("calendar", "my note", "Keep note", "diary") + POSTS
 
 
+def family(word):
+    """The family word a word is, or None: "mom" and «маме» are "Mom"."""
+    folded = word.casefold()
+    return FAMILY.get(folded.replace("ё", "е")) or FAMILY.get(folded)
+
+
+def capitalized(name):
+    """A name as a line writes it: each word starts with a capital letter. "toString" and "__proto__" are not names."""
+    return all(word[:1].isupper() for word in name.split())
+
+
+def greeted(text):
+    """Who a greeting is for, when the words say it: (name, bare). "Happy birthday, Mom." is Mom; a bare "Happy
+    birthday!!" is (None, True); "Happy birthday to me" is None."""
+    lines = [found.group(1) for found in GREETING_ANYWHERE.finditer(text)]
+    if not lines:
+        return None
+    bare = False
+    for line in lines:
+        found = GREETING.match(line)
+        if not found:
+            continue
+        word = found.group(1)
+        if not word:
+            bare = True
+            continue
+        if family(word):
+            return family(word), False
+        if word.casefold() in NOT_A_NAME:
+            return None
+        if capitalized(word):
+            return word, False
+    return (None, True) if bare else None
+
+
+def birthday_in(record, known):
+    """Whose birthday one line tells, as (who, how), or None. `known(name)` says whether a name is a person I talk to:
+    "X turned 90" is a birthday only for them or a family word. how is "named", "wished", "turned" or "mine"."""
+    text = record["text"]
+    if record["kind"] not in BIRTHDAY_KINDS or len(record["day"]) != 10 or not any(word in text.lower() for word in BIRTHDAY_WORDS):
+        return None
+    named = NAMED_BIRTHDAY.match(text)
+    if named:
+        if named.group(2):
+            return "me", "mine"
+        name = " ".join(named.group(1).split())
+        if family(name):
+            return family(name), "named"
+        if capitalized(name):
+            return name, "named"
+    said = NAMED_BIRTHDAY_RU.search(text)
+    if said:
+        if family(said.group(1)):
+            return family(said.group(1)), "named"
+        if capitalized(said.group(1)):
+            return said.group(1), "named"
+    to = greeted(text)
+    if to and to[0]:
+        return to[0], "wished"
+    for pattern in (TURNED, NTH, TURNED_RU):
+        said = pattern.match(text)
+        if said:
+            name = " ".join(said.group(1).split())
+            if family(name):
+                return family(name), "turned"
+            if capitalized(name) and known(name):
+                return name, "turned"
+    return None
+
+
+def trust(kind):
+    """How much a kind of line is trusted for a birthday: my calendar and notes most, then a post, then a chat."""
+    return 0 if kind in ("calendar", "my note", "Keep note", "diary") else 2 if kind == "chat" else 1
+
+
+def by_trust(each):
+    """The order birthdays of one person are trusted in: the more trusted kind first, then the newer line."""
+    return trust(each["record"]["kind"]), tuple(-ord(c) for c in each["record"]["day"])
+
+
+_BIRTHDAYS = {}  # id of a list of records → (the list, its length, its birthdays): read once per list
+
+
 def birthdays(found):
-    """The birthdays my calendar, notes and posts tell, as [{"who", "month", "day", "record"}]: "Anna's birthday" in my
-    calendar, "Happy birthday, Mom." in a post, "Grandpa turned 90" in a note. "who" is "me" for my own. A birthday
-    wished in a chat isn't read: whose it is can't be told."""
+    """The birthdays my calendar, notes and posts tell, as [{"who", "month", "day", "record", "how"}], by birthday_in.
+    "who" is "me" for my own."""
+    had = _BIRTHDAYS.get(id(found))
+    if had and had[0] is found and had[1] == len(found):
+        return had[2]
+    names = set()
+    for person in people(found):
+        if is_person(person["name"]):
+            names.add(person["name"].casefold())
+            names.add(person["name"].split(" ")[0].casefold())
     out = []
     for record in found:
-        if record["kind"] not in BIRTHDAY_KINDS or len(record["day"]) != 10:
-            continue
-        for pattern in BIRTHDAY_LINES:
-            said = pattern.search(record["text"])
-            if said:
-                groups = [group for group in said.groups() if group]
-                who = "me" if said.re is BIRTHDAY_LINES[0] and said.group(1) else " ".join(groups[0].split())
-                if ":" in who or len(who.split()) > 3:
-                    continue  # "Met Leo: At Anna's birthday party" is a note about a party, not the day itself
-                out.append({"who": who, "month": int(record["day"][5:7]), "day": int(record["day"][8:10]), "record": record})
-                break
+        told = birthday_in(record, lambda name: name.casefold() in names)
+        if told:
+            out.append({"who": told[0], "how": told[1], "month": int(record["day"][5:7]), "day": int(record["day"][8:10]), "record": record})
+    _BIRTHDAYS.clear()
+    _BIRTHDAYS[id(found)] = (found, len(found), out)
     return out
 
 
@@ -759,10 +869,29 @@ def who_is(who):
 def birthday_of(found, name):
     """The birthdays told of a person, the calendar's first."""
     words_ = {word.casefold() for word in WORD.findall(name)}
-    order = list(BIRTHDAY_KINDS)
     mine = [each for each in birthdays(found)
             if (name == "me" and each["who"] == "me") or (name != "me" and each["who"] != "me" and (who_is(each["who"]) & ({name.casefold()} | words_)))]
-    return sorted(mine, key=lambda each: (order.index(each["record"]["kind"]), each["record"]["day"]))
+    return sorted(mine, key=by_trust)
+
+
+def who_said(who):
+    """A family word's name in an English sentence: "Sister" is "my sister"; any other name as it is."""
+    return f"my {who.lower()}" if who in ("Sister", "Brother") else who
+
+
+NOBODY = {"who", "whose", "what", "it", "that", "this", "today", "everyone", "everybody", "someone", "somebody", "one"}
+ASKED_BIRTHDAY = re.compile(r"(?<!\w)(" + _LETTERS + r")['’]s\s+(?:birthday|bday)(?!\w)")
+
+
+def asked_about(reading):
+    """Whose birthday a question asks about when it names nobody in my chats: a family word ("grandma", «бабушки») or a
+    name before "'s birthday" ("Pixel's birthday"); None when it names none."""
+    asked = reading.get("asked") or reading["text"]
+    for word in WORD.findall(asked):
+        if family(word):
+            return family(word)
+    said = ASKED_BIRTHDAY.search(asked)
+    return capital(said.group(1)) if said and said.group(1) not in NOBODY else None
 
 
 def birthday(found, reading):
@@ -775,13 +904,13 @@ def birthday(found, reading):
     mine = re.search(r"\bmy\s+birthday\b|\bwas\s+i\s+born\b", text) or re.search(B + r"(?:мой\s+день\s+рождени|у\s+меня\s+день\s+рождени|я\s+родил)", text)
     coming = re.search(r"\b(?:coming|next|upcoming|soon)\b", text) or re.search(B + r"(?:скоро|ближайш|следующ|будет)", text)
     asked_when = re.search(r"\bwhen\b|\bwhat\s+(?:day|date)\b|\bwhich\s+day\b", text) or re.search(B + r"(?:когда|какого\s+числа)", text)
-    if (reading["people"] or mine) and asked_when:
-        name = reading["people"][0] if reading["people"] else "me"
+    name = reading["people"][0] if reading["people"] else "me" if mine else asked_about(reading)
+    if name and asked_when:
         told = birthday_of(found, name)
         if not told:
             if name == "me":
                 return ("Моего дня рождения нет в моих данных." if russian else "My own birthday isn't in my data."), [], True
-            return ((f"Дня рождения {ru.person_ru(name, 1)} нет в моих данных." if russian else f"{name}'s birthday isn't in my data."), [], True)
+            return ((f"Дня рождения {ru.person_ru(name, 1)} нет в моих данных." if russian else f"{capital(who_said(name))}'s birthday isn't in my data."), [], True)
         first = told[0]
         where = SOURCE.get(first["record"]["kind"], ("my records", "моих записей"))
         if name == "me":
@@ -790,7 +919,7 @@ def birthday(found, reading):
         elif russian:
             said = f"У {ru.person_ru(name, 1)} день рождения {day_said(first['month'], first['day'], True)}, это из {where[1]}."
         else:
-            said = f"{capital(first['who'])}'s birthday is on {day_said(first['month'], first['day'])}, from {where[0]}."
+            said = f"{capital(who_said(first['who']))}'s birthday is on {day_said(first['month'], first['day'])}, from {where[0]}."
         return said, [each["record"] for each in told]
     if reading["people"] or mine or not coming or leftover(reading, {"whose", "coming", "next", "upcoming", "soon", "up", "birthday", "birthdays"}) and not russian:
         return None
@@ -800,14 +929,15 @@ def birthday(found, reading):
     for told in birthdays(found):
         if told["who"] != "me":
             key = sorted(who_is(told["who"]))[0]
-            each_one.setdefault(key, told)
+            if key not in each_one or by_trust(told) < by_trust(each_one[key]):
+                each_one[key] = told
     if not each_one:
         return None
     order = sorted(each_one.values(), key=lambda told: ((told["month"], told["day"]) < now, told["month"], told["day"]))[:3]
     if russian:
         said = ru.in_words([f"у {ru.person_ru(told['who'], 1)} {day_said(told['month'], told['day'], True)}" for told in order])
         return f"{'Ближайшие дни рождения' if len(order) > 1 else 'Ближайший день рождения'}: {said}.", [told["record"] for told in order]
-    named = [f"{capital(told['who'])}'s on {day_said(told['month'], told['day'])}" for told in order]
+    named = [f"{capital(who_said(told['who']))}'s on {day_said(told['month'], told['day'])}" for told in order]
     if len(order) == 1:
         return f"The next birthday is {named[0]}.", [order[0]["record"]]
     return f"The next birthdays are {in_words(named)}.", [told["record"] for told in order]

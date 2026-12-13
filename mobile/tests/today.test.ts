@@ -285,7 +285,7 @@ test('coming up: birthdays from clear words in my posts and my own chat messages
   assert.equal(greeted('Birthday gift ideas for a friend'), null);
   // Anna wrote me "Happy birthday!!" on 16 dates: none of them is anybody's birthday
   const all = yearlyDates(life, '2026-12-13', files.replies, files.me).filter((c) => c.birthday);
-  assert.deepEqual(all.map((c) => c.text).sort(), ["Anna's birthday", "Mom's birthday"]);
+  assert.deepEqual(all.map((c) => c.text).sort(), ["Anna's birthday", "Grandpa's birthday", "Mom's birthday"]);
   // my own bare "Happy birthday!" to someone counts once it is on the same day in two years; named, at once
   const replies: [string, string, string, string][] = [
     ['2022-10-02', 'Sofia Lind', 'hi', 'Happy birthday!!'],
@@ -300,6 +300,20 @@ test('coming up: birthdays from clear words in my posts and my own chat messages
   // and never mine, even when a post greets me by name
   const me = upcoming(buildLife([], [], [], towns), '2026-01-01', 3, [['2024-02-02', 'Anna Berg', 'hey', 'Happy birthday, Mira!']], new Set(['mira novak', 'mira']));
   assert.deepEqual(me, []);
+});
+
+test('coming up: Grandpa turned 90 is his birthday, not "4 years since" (checker, round 4)', () => {
+  const soon = upcoming(life, '2027-06-01', 3, files.replies, files.me);
+  assert.ok(!soon.some((c) => c.text.includes('Grandpa turned 90')), soon.map((c) => c.text).join(' | '));
+  const next = soon.find((c) => c.birthday);
+  assert.deepEqual(next && [next.text, next.day, next.person], ["Grandpa's birthday", '2027-06-18', 'Grandpa']);
+  // something that turned an age is a birthday only for a person I talk to or family
+  const notes = [
+    { id: 'c', date: '2020-02-01', title: 'The company turned 10', note: '' },
+    { id: 't', date: '2020-02-02', title: "toString's birthday", note: '' },
+  ];
+  const made = upcoming(buildLife([], notes, [], towns), '2026-01-20', 3);
+  assert.ok(!made.some((c) => c.birthday), made.map((c) => c.text).join(' | '));
 });
 
 test('coming up: every row opens something', () => {

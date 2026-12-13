@@ -879,7 +879,8 @@ def day_label(day):
 # The family words of the short-name table in English, and in Russian in each case a sentence needs: who (nominative),
 # of whom (genitive: "у мамы"), with whom (instrumental: "с мамой").
 FAMILY_RU = {"mom": ("мама", "мамы", "мамой"), "dad": ("папа", "папы", "папой"), "grandma": ("бабушка", "бабушки", "бабушкой"),
-             "grandpa": ("дедушка", "дедушки", "дедушкой")}
+             "grandpa": ("дедушка", "дедушки", "дедушкой"), "sister": ("сестра", "сестры", "сестрой"),
+             "brother": ("брат", "брата", "братом")}
 
 
 def person_ru(name, case=0):

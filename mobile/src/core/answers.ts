@@ -16,6 +16,7 @@
 import type { Entry, Time } from './ask.ts';
 import { count, joined, SHORT, thousands, when } from './dates.ts';
 import { casefold } from './text.ts';
+import { birthdaysIn, byTrust, family, maybeBirthday, type Found } from './birthdays.ts';
 import * as ru from './words.ts';
 
 /** How ask.ts read the question (ask.py: summary). */
@@ -746,38 +747,26 @@ const newestShape: Shape = (found, reading) => {
 
 // ---------- birthdays ----------
 
-const BIRTHDAY_LINES = [
-  /^(?:(my)|(.+?)['’]s) birthday(?![\p{L}\p{N}_])/iu,
-  /(?<![\p{L}\p{N}_])happy birthday,?\s+([^.!?,]+)/iu,
-  /^(.+?) turned \d+(?![\p{L}\p{N}_])/u,
-  /^(.+?)['’]s \d+(?:st|nd|rd|th)(?![\p{L}\p{N}_])/u,
-  /(?<![\p{L}\p{N}_])с\s+днём\s+рождения,?\s+([^.!?,]+)|(?<![\p{L}\p{N}_])с\s+днем\s+рождения,?\s+([^.!?,]+)/iu,
-];
 const BIRTHDAY_KINDS = ['calendar', 'my note', 'Keep note', 'diary', ...POSTS];
-type Birthday = { who: string; month: number; day: number; entry: Entry };
+type Birthday = Found & { entry: Entry };
 
-/** The birthdays my calendar, notes and posts tell (answers.py: birthdays): "Anna's birthday" in my calendar, "Happy
- * birthday, Mom." in a post, "Grandpa turned 90" in a note. "who" is "me" for my own. A birthday wished in a chat isn't
- * read: whose it is can't be told. */
-const BIRTHDAYS = new WeakMap<Entry[], Birthday[]>(); // read once per list of lines: five patterns over every dated line
+/** The birthdays my calendar, notes and posts tell (answers.py: birthdays), by the one rule of birthdays.ts: "Anna's
+ * birthday" in my calendar, "Happy birthday, Mom." in a post, "Grandpa turned 90" in a note when Grandpa is family or
+ * someone I talk to. "who" is "me" for my own. */
+const BIRTHDAYS = new WeakMap<Entry[], Birthday[]>(); // read once per list of lines
 
 function birthdays(found: Entry[]): Birthday[] {
   const had = BIRTHDAYS.get(found);
   if (had) return had;
-  const out: Birthday[] = [];
-  BIRTHDAYS.set(found, out);
-  for (const entry of found) {
-    if (!BIRTHDAY_KINDS.includes(entry.kind) || entry.day.length !== 10) continue;
-    for (const pattern of BIRTHDAY_LINES) {
-      const said = pattern.exec(entry.text);
-      if (!said) continue;
-      const groups = said.slice(1).filter(Boolean) as string[];
-      const who = pattern === BIRTHDAY_LINES[0] && said[1] ? 'me' : groups[0].split(/\s+/).filter(Boolean).join(' ');
-      if (who.includes(':') || who.split(' ').length > 3) continue; // "Met Leo: At Anna's birthday party" is a note about a party
-      out.push({ who, month: Number(entry.day.slice(5, 7)), day: Number(entry.day.slice(8, 10)), entry });
-      break;
-    }
+  const names = new Set<string>();
+  for (const person of people(found)) {
+    if (!isPerson(person.name)) continue;
+    names.add(casefold(person.name));
+    names.add(casefold(person.name.split(' ')[0]));
   }
+  const lines = found.filter((entry) => BIRTHDAY_KINDS.includes(entry.kind) && entry.day.length === 10 && maybeBirthday(entry.text));
+  const out = birthdaysIn(lines, (name) => names.has(casefold(name))).map((told) => ({ ...told, entry: told.line as Entry }));
+  BIRTHDAYS.set(found, out);
   return out;
 }
 
@@ -795,8 +784,25 @@ function birthdayOf(found: Entry[], name: string): Birthday[] {
   const said = new Set([casefold(name), ...(name.match(WORD) ?? []).map(casefold)]);
   const mine = birthdays(found).filter((each) =>
     name === 'me' ? each.who === 'me' : each.who !== 'me' && [...whoIs(each.who)].some((word) => said.has(word)));
-  const byDay = (a: Birthday, b: Birthday) => (a.entry.day < b.entry.day ? -1 : a.entry.day > b.entry.day ? 1 : 0);
-  return mine.sort((a, b) => BIRTHDAY_KINDS.indexOf(a.entry.kind) - BIRTHDAY_KINDS.indexOf(b.entry.kind) || byDay(a, b));
+  return mine.sort(byTrust);
+}
+
+/** A family word's name in an English sentence: "Sister" is "my sister"; any other name as it is. */
+const whoSaid = (who: string) => (who === 'Sister' || who === 'Brother' ? `my ${who.toLowerCase()}` : who);
+
+/** Words before "'s birthday" in a question that name nobody. */
+const NOBODY = new Set(['who', 'whose', 'what', 'it', 'that', 'this', 'today', 'everyone', 'everybody', 'someone', 'somebody', 'one']);
+
+/** Whose birthday a question asks about when it names nobody in my chats: a family word ("grandma", «бабушки») or a
+ * name before "'s birthday" ("Pixel's birthday"); null when it names none. */
+function askedAbout(reading: Reading): string | null {
+  const asked = reading.asked ?? reading.text;
+  for (const word of asked.match(WORD) ?? []) {
+    const relation = family(word);
+    if (relation) return relation;
+  }
+  const said = /(?<![\p{L}\p{N}_])(\p{L}[\p{L}-]*)['’]s\s+(?:birthday|bday)(?![\p{L}\p{N}_])/u.exec(asked);
+  return said && !NOBODY.has(said[1]) ? capital(said[1]) : null;
 }
 
 /** When someone's birthday is, from my calendar, notes or posts, and whose birthdays come next. */
@@ -808,12 +814,12 @@ const birthday: Shape = (found, reading) => {
   const mine = has('\\bmy\\s+birthday\\b|\\bwas\\s+i\\s+born\\b', text) || hasR(`${RB}(?:мой\\s+день\\s+рождени|у\\s+меня\\s+день\\s+рождени|я\\s+родил)`, text);
   const coming = has('\\b(?:coming|next|upcoming|soon)\\b', text) || hasR(`${RB}(?:скоро|ближайш|следующ|будет)`, text);
   const askedWhen = has('\\bwhen\\b|\\bwhat\\s+(?:day|date)\\b|\\bwhich\\s+day\\b', text) || hasR(`${RB}(?:когда|какого\\s+числа)`, text);
-  if ((reading.people.length || mine) && askedWhen) {
-    const name = reading.people.length ? reading.people[0] : 'me';
+  const name = reading.people.length ? reading.people[0] : mine ? 'me' : askedAbout(reading);
+  if (name && askedWhen) {
     const told = birthdayOf(found, name);
     if (!told.length) {
       if (name === 'me') return { text: russian ? 'Моего дня рождения нет в моих данных.' : "My own birthday isn't in my data.", records: [], alone: true };
-      return { text: russian ? `Дня рождения ${ru.personRu(name, 1)} нет в моих данных.` : `${name}'s birthday isn't in my data.`, records: [], alone: true };
+      return { text: russian ? `Дня рождения ${ru.personRu(name, 1)} нет в моих данных.` : `${capital(whoSaid(name))}'s birthday isn't in my data.`, records: [], alone: true };
     }
     const [first] = told;
     const where = SOURCE.get(first.entry.kind) ?? ['my records', 'моих записей'];
@@ -823,7 +829,7 @@ const birthday: Shape = (found, reading) => {
         ? `Мой день рождения ${daySaid(first.month, first.day, true)}, это из ${where[1]}.`
         : `My birthday is on ${daySaid(first.month, first.day)}, from ${where[0]}.`;
     } else if (russian) said = `У ${ru.personRu(name, 1)} день рождения ${daySaid(first.month, first.day, true)}, это из ${where[1]}.`;
-    else said = `${capital(first.who)}'s birthday is on ${daySaid(first.month, first.day)}, from ${where[0]}.`;
+    else said = `${capital(whoSaid(first.who))}'s birthday is on ${daySaid(first.month, first.day)}, from ${where[0]}.`;
     return { text: said, records: told.map((each) => each.entry) };
   }
   const allowed = ['whose', 'coming', 'next', 'upcoming', 'soon', 'up', 'birthday', 'birthdays'];
@@ -834,7 +840,8 @@ const birthday: Shape = (found, reading) => {
   for (const told of birthdays(found)) {
     if (told.who === 'me') continue;
     const key = [...whoIs(told.who)].sort()[0];
-    if (!eachOne.has(key)) eachOne.set(key, told);
+    const had = eachOne.get(key);
+    if (!had || byTrust(told, had) < 0) eachOne.set(key, told);
   }
   if (!eachOne.size) return null;
   const before = (told: Birthday) => (told.month < now[0] || (told.month === now[0] && told.day < now[1]) ? 1 : 0);
@@ -843,7 +850,7 @@ const birthday: Shape = (found, reading) => {
     const said = ru.inWords(order.map((told) => `у ${ru.personRu(told.who, 1)} ${daySaid(told.month, told.day, true)}`));
     return { text: `${order.length > 1 ? 'Ближайшие дни рождения' : 'Ближайший день рождения'}: ${said}.`, records: order.map((told) => told.entry) };
   }
-  const named = order.map((told) => `${capital(told.who)}'s on ${daySaid(told.month, told.day)}`);
+  const named = order.map((told) => `${capital(whoSaid(told.who))}'s on ${daySaid(told.month, told.day)}`);
   if (order.length === 1) return { text: `The next birthday is ${named[0]}.`, records: [order[0].entry] };
   return { text: `The next birthdays are ${joined(named)}.`, records: order.map((told) => told.entry) };
 };

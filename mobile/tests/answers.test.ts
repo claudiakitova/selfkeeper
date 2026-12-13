@@ -235,6 +235,17 @@ test('what seven testers asked on Dec 13, 2026 and got the wrong top result for,
   assert.equal(said("when is Anna's birthday"), "Anna's birthday is on March 13, from my calendar.");
   assert.equal(said('whose birthday is coming up'), "The next birthdays are Anna's on March 13, Mom's on May 9 and Grandpa's on June 18.");
   assert.equal(said('what did i do for my bday'), null);
+  // checker, round 4: someone with no birthday in my data gets a plain answer with nothing under it, never another's date
+  for (const [question, text] of [["when is grandma's birthday", "Grandma's birthday isn't in my data."], ["when is dad's birthday", "Dad's birthday isn't in my data."],
+    ["when is my sister's birthday", "My sister's birthday isn't in my data."], ["when is Pixel's birthday", "Pixel's birthday isn't in my data."],
+    ['когда день рождения бабушки', 'Дня рождения бабушки нет в моих данных.']]) {
+    assert.deepEqual(summary(mine, question, TODAY), { text, records: [], alone: true }, question);
+  }
+  assert.equal(said("when is grandpa's birthday"), "Grandpa's birthday is on June 18, from my notes.");
+  // a word from the data is never a key of a plain object, a company that turned 10 isn't a person, nor is toString
+  const odd = [...mine, { day: '2024-02-01', kind: 'my note', text: 'The company turned 10' }, { day: '2024-02-02', kind: 'calendar', text: "__proto__'s birthday" },
+    { day: '2024-02-03', kind: 'calendar', text: "toString's birthday" }, { day: '2024-02-04', kind: 'my note', text: 'constructor turned 3' }];
+  assert.equal(summary(odd, 'whose birthday is coming up', TODAY)?.text, "The next birthdays are Anna's on March 13, Mom's on May 9 and Grandpa's on June 18.");
   // 7. a kind of record that doesn't reach the time asked
   assert.equal(said('how many steps did I walk in 2023'), 'My step counts start in January 2024 and end in June 2025, so I have none for 2023.');
   assert.equal(said('how did I sleep last summer'), 'My sleep records start in January 2024 and end in June 2025, so I have none for June to August 2026.');
