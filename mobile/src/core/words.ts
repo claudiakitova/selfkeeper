@@ -1,0 +1,873 @@
+// Words in Russian and across alphabets, for Ask (ask.ts) and its sentences (answers.ts). A port of
+// toolkit/lifekeeper/words.py, with the same tables word for word (tests/russian.test.ts checks them against the
+// fixture russian-ask.json, which make_fixtures.py writes from the Python tables).
+//
+//     stemRu('озеру') === stemRu('озером') === 'озер'     the common case forms of a word share a stem
+//     latin('лео') === 'leo', cyrillic('leo') === 'лео'    a name written in the other alphabet
+//     sameName('Лео', 'Leo')                              the same name, written in two alphabets
+//     PLACES: Russian names of countries and cities, with the English names the trip records use
+//     NAMES: short names (Аня, Саша, Alex) and the full names they stand for
+//     plural(5, 'день', 'дня', 'дней') === 'дней'
+//
+// A light rule-based stemmer with no dictionary: it takes the longest ending of a fixed list off a word and keeps a stem
+// of at least two letters with a vowel in it. Every table is a Map or a Set: a word from a question or a record is never
+// looked up in a plain object, where "constructor" would find the object's own function.
+
+export const CYRILLIC = /[а-яёіїєґў]/iu;
+export const VOWELS = new Set([...'аеиоуыэюя']);
+
+/** Case, adjective and plural endings by their length, tried from the longest. Verbs are read through their past tense:
+ * "ездила", "ездили" and "ездить" all become "ездил" (see stemRu), so the "-л" itself is never an ending here; that
+ * keeps "сериал" and "сериалы" together. */
+const ENDINGS = new Map<number, Set<string>>([1, 2, 3, 4].map((size) => [size, new Set<string>()]));
+for (const ending of `иями ями ами ией иям иях ием ого его ому ему ыми ими еем оем еев оев аем ам ям ах ях ей ой ом ем ою ею ия ии ию ие ье ья ьи ью ая яя ое ее ые ый ий ым им ых их ую юю ея оя еи ои ай ае аю ов ев а я о е и ы у ю ь й`.split(/\s+/)) ENDINGS.get([...ending].length)?.add(ending);
+const LONG_STEM = new Set(['ем', 'ов', 'ев']);
+/** Nouns and numbers that end like an infinitive ("-ать", "-ять", "-еть", "-ить"), which is read as a verb otherwise. */
+const NOT_VERBS = new Set('мать память кровать печать опять пять девять десять благодать треть сеть нить плеть'.split(' '));
+/** After a reflexive "-ся" or "-сь" is taken off, what is left has to look like a verb. */
+const REFLEXIVE_BEFORE = ['л', 'ла', 'ли', 'ло', 'ть', 'т'];
+
+/** A word as it is compared: casefolded, with ё read as е (a Russian text may write either). */
+export const fold = (word: string) => word.toLowerCase().replace(/ß/g, 'ss').replace(/ς/g, 'σ').replace(/ё/g, 'е');
+
+export const isCyrillic = (word: string) => CYRILLIC.test(word);
+
+const hasVowel = (letters: string) => [...letters].some((letter) => VOWELS.has(letter));
+
+/**
+ * The stem of a Russian word, so its common case forms match (words.py: stem_ru): озеро, озера, озеру, озером, озере →
+ * "озер"; Аня, Ани, Ане, Аню, Аней → "ан"; ездила, ездил, ездили, ездить → "ездил"; большой, большая, большого →
+ * "больш". `given` is casefolded. ё and э are read as е, so "нём" finds "нем" and "Даниэль" finds "Даниель".
+ */
+export function stemRu(given: string): string {
+  let word = given.replace(/ё/g, 'е').replace(/э/g, 'е');
+  if (word.length >= 6 && (word.endsWith('ся') || word.endsWith('сь')) && REFLEXIVE_BEFORE.some((end) => word.slice(0, -2).endsWith(end))) {
+    word = word.slice(0, -2); // общалась → общала
+  }
+  if (word.length >= 5 && word.endsWith('ть') && VOWELS.has(word[word.length - 3]) && !NOT_VERBS.has(word)) {
+    return `${word.slice(0, -2)}л`; // ездить → ездил, as the past tense
+  }
+  for (const size of [4, 3, 2, 1]) {
+    const ending = word.slice(-size);
+    if (word.length > size && ENDINGS.get(size)?.has(ending)) {
+      let rest = word.slice(0, -size);
+      // a stem keeps two letters and a vowel; "-ем", "-ов" and "-ев" need four ("Артем" and "Киев" are names,
+      // "Пикселем" and "сериалов" are cases)
+      if (rest.length >= (LONG_STEM.has(ending) ? 4 : 2) && hasVowel(rest)) {
+        if (rest.endsWith('ь') && rest.length > 2) rest = rest.slice(0, -1); // друзьями → друзь → друз
+        return rest;
+      }
+    }
+  }
+  return word;
+}
+
+// ---------- the two alphabets ----------
+
+const TO_LATIN = new Map<string, string>(Object.entries({'а': 'a', 'б': 'b', 'в': 'v', 'г': 'g', 'д': 'd', 'е': 'e', 'ё': 'e', 'ж': 'zh', 'з': 'z', 'и': 'i', 'й': 'y', 'к': 'k', 'л': 'l', 'м': 'm', 'н': 'n', 'о': 'o', 'п': 'p', 'р': 'r', 'с': 's', 'т': 't', 'у': 'u', 'ф': 'f', 'х': 'kh', 'ц': 'ts', 'ч': 'ch', 'ш': 'sh', 'щ': 'shch', 'ъ': '', 'ы': 'y', 'ь': '', 'э': 'e', 'ю': 'yu', 'я': 'ya', 'і': 'i', 'ї': 'yi', 'є': 'ye', 'ґ': 'g', 'ў': 'u'}));
+/** Latin letters to Cyrillic: the longer spellings first ("shch" before "sh" before "s"). */
+const TO_CYRILLIC: [string, string][] = [['shch', 'щ'], ['zh', 'ж'], ['kh', 'х'], ['ts', 'ц'], ['ch', 'ч'], ['sh', 'ш'], ['yu', 'ю'], ['ya', 'я'], ['yo', 'е'], ['ye', 'е'], ['iu', 'ю'], ['a', 'а'], ['b', 'б'], ['c', 'к'], ['d', 'д'], ['e', 'е'], ['f', 'ф'], ['g', 'г'], ['h', 'х'], ['i', 'и'], ['j', 'дж'], ['k', 'к'], ['l', 'л'], ['m', 'м'], ['n', 'н'], ['o', 'о'], ['p', 'п'], ['q', 'к'], ['r', 'р'], ['s', 'с'], ['t', 'т'], ['u', 'у'], ['v', 'в'], ['w', 'в'], ['x', 'кс'], ['z', 'з']];
+
+/** A Latin word without its accents: "kraków" → "krakow". */
+export const plain = (word: string) => word.normalize('NFD').replace(/\p{M}/gu, '');
+
+/** A casefolded word in Latin letters, by the practical table above: "лео" → "leo", "щука" → "shchuka". */
+export function latin(word: string): string {
+  let out = '';
+  for (const letter of word) out += TO_LATIN.get(letter) ?? letter;
+  return out;
+}
+
+/** A casefolded Latin word in Cyrillic letters: "leo" → "лео", "sofia" → "софия", "dmitry" → "дмитри". */
+export function cyrillic(given: string): string {
+  let word = plain(given);
+  if (word.endsWith('ia')) word = `${word.slice(0, -2)}\0`; // "-ia" at the end is "-ия": Sofia, Maria
+  let out = '';
+  let n = 0;
+  while (n < word.length) {
+    if (word[n] === '\0') {
+      out += 'ия';
+      n += 1;
+      continue;
+    }
+    if (word[n] === 'y' && !['u', 'a', 'o', 'e'].includes(word[n + 1] ?? '')) {
+      out += n && 'aeiou'.includes(word[n - 1]) ? 'й' : 'и'; // й after a vowel (Sergey), и otherwise (Dmitry)
+      n += 1;
+      continue;
+    }
+    const found = TO_CYRILLIC.find(([letters]) => word.startsWith(letters, n));
+    if (found) {
+      out += found[1];
+      n += found[0].length;
+    } else {
+      out += word[n];
+      n += 1;
+    }
+  }
+  return out;
+}
+
+/** Latin letters with the spellings that differ between transliterations made the same: x is ks, w is v, j and y are
+ * i, c is k (but ch stays), kh is h, and a doubled letter is one. */
+function loose(given: string): string {
+  const word = given
+    .replace(/ph/g, 'f')
+    .replace(/x/g, 'ks')
+    .replace(/w/g, 'v')
+    .replace(/q/g, 'k')
+    .replace(/ck/g, 'k')
+    .replace(/kh/g, 'h')
+    .replace(/c(?!h)/g, 'k')
+    .replace(/j/g, 'y')
+    .replace(/y/g, 'i');
+  return word.replace(/(.)\1+/gsu, '$1');
+}
+
+const bare = (word: string) => word.replace(/[aeiou]+$/, '');
+
+export type NameKeys = [whole: string, bare: string];
+
+/** Two keys for comparing a name across alphabets (words.py: name_keys): the whole word in loose Latin letters ("лео" →
+ * "leo"), and its skeleton, without a Russian case ending and without the vowels at its end ("анной" → "an", "anna" → "an"). */
+export function nameKeys(given: string): NameKeys {
+  const word = fold(given);
+  if (isCyrillic(word)) return [loose(latin(word.replace(/э/g, 'е'))), bare(loose(latin(stemRu(word))))];
+  const whole = loose(plain(word));
+  return [whole, bare(whole)];
+}
+
+/** Whether two skeletons differ by one vowel: one put in or left out, or one vowel for another. */
+function oneVowelApart(a: string, b: string): boolean {
+  const vowel = (letter: string) => 'aeiou'.includes(letter);
+  if (a.length === b.length) {
+    const differ: number[] = [];
+    for (let n = 0; n < a.length; n++) if (a[n] !== b[n]) differ.push(n);
+    return differ.length === 1 && vowel(a[differ[0]]) && vowel(b[differ[0]]);
+  }
+  if (Math.abs(a.length - b.length) !== 1) return false;
+  const [short, long] = a.length < b.length ? [a, b] : [b, a];
+  for (let n = 0; n < long.length; n++) if (vowel(long[n]) && long.slice(0, n) + long.slice(n + 1) === short) return true;
+  return false;
+}
+
+/** Whether two words' nameKeys say they are the same name (sameName, with the keys made once). */
+export function keysMatch([wholeA, bareA]: NameKeys, [wholeB, bareB]: NameKeys): boolean {
+  if (wholeA === wholeB) return true;
+  if (bareA.length >= 2 && bareA === bareB) return true;
+  return Math.min(bareA.length, bareB.length) >= 5 && oneVowelApart(bareA, bareB);
+}
+
+/** Whether two words are the same name written in the two alphabets (words.py: same_name): Лео and Leo, Анна (or
+ * Анной) and Anna, Даниэль and Daniel, Александр and Alexander, Наталья and Natalia. Only across alphabets: within one,
+ * names are compared as words are. */
+export function sameName(a: string, b: string): boolean {
+  return isCyrillic(a) !== isCyrillic(b) && keysMatch(nameKeys(a), nameKeys(b));
+}
+
+// ---------- short names ----------
+
+/** A short name, then the full names it stands for (words.py: NAMES_TEXT). A short name marked * is a word too ("Will",
+ * "Слава", "Женя" is the stem of "жена"), so it stands for a name only when written with a capital letter; so does a
+ * full name marked * ("Надежда" is "hope"), for the short names it has. Family words are here too, so "мама" finds
+ * the person "Mom". */
+export const NAMES_TEXT = `
+Аня, Анюта, Анечка = Анна
+Саша, Шура = Александр, Александра
+Миша = Михаил
+Дима, Митя = Дмитрий
+Лёша, Алёша = Алексей
+Катя = Екатерина
+Настя = Анастасия
+Оля = Ольга
+Таня = Татьяна
+Наташа = Наталья, Наталия
+Лена* = Елена
+Маша = Мария
+Даша = Дарья
+Юля = Юлия
+Ира = Ирина
+Света* = Светлана
+Женя* = Евгений, Евгения
+Коля* = Николай
+Серёжа = Сергей
+Андрюша = Андрей
+Вова, Володя = Владимир
+Паша = Павел
+Костя* = Константин
+Ваня = Иван
+Петя = Пётр
+Федя = Фёдор
+Толя = Анатолий
+Боря* = Борис
+Гоша = Георгий
+Гриша = Григорий
+Юра = Юрий
+Слава* = Вячеслав, Ярослав, Станислав, Владислав
+Стас = Станислав
+Влад = Владислав, Владимир
+Макс = Максим
+Рома* = Роман*
+Тёма* = Артём
+Вадик = Вадим
+Витя = Виктор
+Лёва* = Лев*
+Лёня* = Леонид
+Кирюша = Кирилл
+Илюша = Илья
+Тима = Тимофей, Тимур
+Гена* = Геннадий
+Вася* = Василий
+Сеня* = Семён, Арсений
+Галя = Галина
+Валя* = Валентина, Валентин
+Люда* = Людмила
+Мила* = Людмила, Милана
+Люба* = Любовь*
+Надя* = Надежда*
+Ксюша = Ксения
+Лиза = Елизавета
+Соня* = Софья, София
+Поля* = Полина
+Вика = Виктория
+Ника = Вероника
+Тома* = Тамара
+Зина = Зинаида
+Лара = Лариса
+Рита = Маргарита
+мама, мамочка, мам = Mom
+папа, папочка = Dad
+бабушка, бабуля = Grandma
+дедушка, дедуля = Grandpa
+Alex = Alexander, Alexandra, Alexis
+Kate, Katie = Katherine, Catherine, Kathryn
+Mike = Michael
+Liz, Lizzie, Beth = Elizabeth
+Tom = Thomas
+Dan, Danny = Daniel
+Sam = Samuel, Samantha
+Chris = Christopher, Christina, Christine
+Nick = Nicholas
+Ben = Benjamin
+Will*, Bill* = William
+Bob, Rob = Robert
+Jim = James
+Jenny = Jennifer
+Matt = Matthew
+Andy = Andrew
+Tony = Anthony
+Steve = Steven, Stephen
+Joe = Joseph
+Pat* = Patrick, Patricia
+Sue = Susan
+Meg = Margaret
+Becky = Rebecca
+Josh = Joshua
+Jake = Jacob
+Greg = Gregory
+Ted = Edward, Theodore
+`;
+
+/** The lines of a table as [left names, right names]: "Аня, Анюта = Анна" → [["Аня", "Анюта"], ["Анна"]]. */
+export function table(text: string): [string[], string[]][] {
+  return text
+    .trim()
+    .split('\n')
+    .map((row) => {
+      const [left, right] = row.split(' = ');
+      return [left.split(',').map((name) => name.trim()), right.split(',').map((name) => name.trim())];
+    });
+}
+
+export const NAMES = table(NAMES_TEXT);
+
+// ---------- places ----------
+
+/** Countries and the world's most visited cities, in Russian, with the English names the trip records use (the names
+ * in cities.tsv.gz first; words.py: PLACES_TEXT). A Russian name marked * is a word too ("того"), so it names the place
+ * only with a capital letter. */
+export const PLACES_TEXT = `
+Австралия = Australia
+Австрия = Austria
+Азербайджан = Azerbaijan
+Албания = Albania
+Алжир = Algeria
+Ангола = Angola
+Андорра = Andorra
+Антигуа и Барбуда = Antigua and Barbuda
+Аргентина = Argentina
+Армения = Armenia
+Афганистан = Afghanistan
+Багамы, Багамские острова = Bahamas
+Бангладеш = Bangladesh
+Барбадос = Barbados
+Бахрейн = Bahrain
+Беларусь, Белоруссия = Belarus
+Белиз = Belize
+Бельгия = Belgium
+Бенин = Benin
+Болгария = Bulgaria
+Боливия = Bolivia
+Босния и Герцеговина = Bosnia and Herzegovina
+Ботсвана = Botswana
+Бразилия = Brazil
+Бруней = Brunei
+Буркина-Фасо = Burkina Faso
+Бурунди = Burundi
+Бутан = Bhutan
+Вануату = Vanuatu
+Ватикан = Vatican
+Великобритания, Британия, Англия, Шотландия = United Kingdom, UK, Britain, England, Scotland
+Венгрия = Hungary
+Венесуэла = Venezuela
+Восточный Тимор = Timor Leste, East Timor
+Вьетнам = Vietnam
+Габон = Gabon
+Гаити = Haiti
+Гайана = Guyana
+Гамбия = Gambia
+Гана = Ghana
+Гватемала = Guatemala
+Гвинея = Guinea
+Гвинея-Бисау = Guinea-Bissau
+Германия = Germany
+Гондурас = Honduras
+Гонконг = Hong Kong
+Гренада = Grenada
+Гренландия = Greenland
+Греция = Greece
+Грузия = Georgia
+Дания = Denmark
+Джибути = Djibouti
+Доминика = Dominica
+Доминиканская Республика, Доминикана = Dominican Republic
+Египет = Egypt
+Замбия = Zambia
+Зимбабве = Zimbabwe
+Израиль = Israel
+Индия = India
+Индонезия = Indonesia
+Иордания = Jordan
+Ирак = Iraq
+Иран = Iran
+Ирландия = Ireland
+Исландия = Iceland
+Испания = Spain
+Италия = Italy
+Йемен = Yemen
+Кабо-Верде = Cabo Verde, Cape Verde
+Казахстан = Kazakhstan
+Камбоджа = Cambodia
+Камерун = Cameroon
+Канада = Canada
+Катар = Qatar
+Кения = Kenya
+Кипр = Cyprus
+Киргизия, Кыргызстан = Kyrgyzstan
+Кирибати = Kiribati
+Китай = China
+Колумбия = Colombia
+Коморы, Коморские острова = Comoros
+Конго = Republic of the Congo, Democratic Republic of the Congo, Congo
+Косово = Kosovo
+Коста-Рика = Costa Rica
+Кот-д'Ивуар = Ivory Coast
+Куба = Cuba
+Кувейт = Kuwait
+Лаос = Laos
+Латвия = Latvia
+Лесото = Lesotho
+Либерия = Liberia
+Ливан = Lebanon
+Ливия = Libya
+Литва = Lithuania
+Лихтенштейн = Liechtenstein
+Люксембург = Luxembourg
+Маврикий = Mauritius
+Мавритания = Mauritania
+Мадагаскар = Madagascar
+Макао, Аомынь = Macao, Macau
+Малави = Malawi
+Малайзия = Malaysia
+Мали = Mali
+Мальдивы = Maldives
+Мальта = Malta
+Марокко = Morocco
+Маршалловы Острова = Marshall Islands
+Мексика = Mexico
+Микронезия = Micronesia
+Мозамбик = Mozambique
+Молдова, Молдавия = Moldova
+Монако = Monaco
+Монголия = Mongolia
+Мьянма, Бирма = Myanmar, Burma
+Намибия = Namibia
+Науру = Nauru
+Непал = Nepal
+Нигер = Niger
+Нигерия = Nigeria
+Нидерланды, Голландия = The Netherlands, Netherlands, Holland
+Никарагуа = Nicaragua
+Новая Зеландия = New Zealand
+Норвегия = Norway
+ОАЭ, Эмираты, Объединённые Арабские Эмираты = United Arab Emirates, UAE, Emirates
+Оман = Oman
+Пакистан = Pakistan
+Палау = Palau
+Палестина = Palestinian Territory, Palestine
+Панама = Panama
+Папуа Новая Гвинея = Papua New Guinea
+Парагвай = Paraguay
+Перу = Peru
+Польша = Poland
+Португалия = Portugal
+Пуэрто-Рико = Puerto Rico
+Россия = Russia
+Руанда = Rwanda
+Румыния = Romania
+Сальвадор = El Salvador
+Самоа = Samoa
+Сан-Марино = San Marino
+Сан-Томе и Принсипи = Sao Tome and Principe
+Саудовская Аравия = Saudi Arabia
+Северная Корея, КНДР = North Korea
+Северная Македония, Македония = North Macedonia, Macedonia
+Сейшелы, Сейшельские острова = Seychelles
+Сенегал = Senegal
+Сент-Винсент и Гренадины = Saint Vincent and the Grenadines
+Сент-Китс и Невис = Saint Kitts and Nevis
+Сент-Люсия = Saint Lucia
+Сербия = Serbia
+Сингапур = Singapore
+Сирия = Syria
+Словакия = Slovakia
+Словения = Slovenia
+Соломоновы Острова = Solomon Islands
+Сомали = Somalia
+Судан = Sudan
+Суринам = Suriname
+США, Америка, Соединённые Штаты = United States, USA, America
+Сьерра-Леоне = Sierra Leone
+Таджикистан = Tajikistan
+Таиланд, Тайланд = Thailand
+Тайвань = Taiwan
+Танзания = Tanzania
+Того* = Togo
+Тонга = Tonga
+Тринидад и Тобаго = Trinidad and Tobago
+Тувалу = Tuvalu
+Тунис = Tunisia, Tunis
+Туркменистан, Туркмения = Turkmenistan
+Турция = Turkey, Türkiye
+Уганда = Uganda
+Узбекистан = Uzbekistan
+Украина = Ukraine
+Уругвай = Uruguay
+Фиджи = Fiji
+Филиппины = Philippines
+Финляндия = Finland
+Франция = France
+Хорватия = Croatia
+Центральноафриканская Республика, ЦАР = Central African Republic
+Чад = Chad
+Черногория = Montenegro
+Чехия = Czechia, Czech Republic
+Чили = Chile
+Швейцария = Switzerland
+Швеция = Sweden
+Шри-Ланка = Sri Lanka
+Эквадор = Ecuador
+Экваториальная Гвинея = Equatorial Guinea
+Эритрея = Eritrea
+Эсватини, Свазиленд = Eswatini, Swaziland
+Эстония = Estonia
+Эфиопия = Ethiopia
+ЮАР, Южная Африка = South Africa
+Южная Корея, Корея = South Korea, Korea
+Южный Судан = South Sudan
+Ямайка = Jamaica
+Япония = Japan
+Мартиника = Martinique
+Гваделупа = Guadeloupe
+Реюньон = Reunion
+Аруба = Aruba
+Кюрасао = Curacao
+Бермуды = Bermuda
+Гибралтар = Gibraltar
+Фарерские острова = Faroe Islands
+Западная Сахара = Western Sahara
+Новая Каледония = New Caledonia
+Французская Полинезия, Таити = French Polynesia, Tahiti
+Гуам = Guam
+Каймановы острова = Cayman Islands
+Шпицберген = Svalbard and Jan Mayen, Svalbard
+Токио = Tokyo
+Киото = Kyoto
+Осака = Osaka
+Лиссабон = Lisbon, Lisboa
+Порту = Porto
+Синтра = Sintra
+Кашкайш = Cascais
+Фару = Faro
+Фуншал = Funchal
+Стамбул = Istanbul
+Анкара = Ankara
+Анталья, Анталия = Antalya
+Алания = Alanya
+Бодрум = Bodrum
+Измир = İzmir, Izmir
+Краков = Kraków, Krakow
+Варшава = Warsaw
+Гданьск = Gdańsk, Gdansk
+Вроцлав = Wrocław, Wroclaw
+Познань = Poznań, Poznan
+Лодзь = Łódź, Lodz
+Берлин = Berlin
+Мюнхен = Munich, München
+Гамбург = Hamburg
+Франкфурт = Frankfurt am Main, Frankfurt
+Кёльн = Köln, Cologne
+Дрезден = Dresden
+Лейпциг = Leipzig
+Потсдам = Potsdam
+Штутгарт = Stuttgart
+Дюссельдорф = Düsseldorf, Dusseldorf
+Нюрнберг = Nürnberg, Nuremberg
+Париж = Paris
+Ницца = Nice
+Лион = Lyon
+Марсель = Marseille
+Бордо = Bordeaux
+Страсбург = Strasbourg
+Тулуза = Toulouse
+Рим = Rome
+Милан = Milan
+Венеция = Venice
+Флоренция = Florence
+Неаполь = Naples
+Турин = Turin
+Болонья = Bologna
+Верона = Verona
+Пиза = Pisa
+Генуя = Genoa
+Палермо = Palermo
+Бергамо = Bergamo
+Римини = Rimini
+Лондон = London
+Эдинбург = Edinburgh
+Глазго = Glasgow
+Манчестер = Manchester
+Ливерпуль = Liverpool
+Оксфорд = Oxford
+Кембридж = Cambridge
+Дублин = Dublin
+Нью-Йорк = New York City, New York
+Лос-Анджелес = Los Angeles
+Сан-Франциско = San Francisco
+Чикаго = Chicago
+Майами = Miami
+Лас-Вегас = Las Vegas
+Вашингтон = Washington
+Бостон = Boston
+Сиэтл = Seattle
+Гонолулу = Honolulu
+Орландо = Orlando
+Филадельфия = Philadelphia
+Хьюстон = Houston
+Даллас = Dallas
+Атланта = Atlanta
+Новый Орлеан = New Orleans
+Торонто = Toronto
+Ванкувер = Vancouver
+Монреаль = Montreal, Montréal
+Барселона = Barcelona
+Мадрид = Madrid
+Севилья = Sevilla, Seville
+Валенсия = Valencia
+Малага = Málaga, Malaga
+Гранада = Granada
+Пальма = Palma
+Бильбао = Bilbao
+Ибица = Ibiza
+Прага = Prague
+Брно = Brno
+Вена = Vienna
+Зальцбург = Salzburg
+Инсбрук = Innsbruck
+Будапешт = Budapest
+Братислава = Bratislava
+Любляна = Ljubljana
+Загреб = Zagreb
+Сплит = Split
+Дубровник = Dubrovnik
+Белград = Belgrade
+Нови-Сад = Novi Sad
+Подгорица = Podgorica
+Будва = Budva
+Котор = Kotor
+Тирана = Tirana
+Скопье = Skopje
+София = Sofia
+Варна = Varna
+Бургас = Burgas
+Пловдив = Plovdiv
+Бухарест = Bucharest
+Клуж-Напока = Cluj-Napoca
+Кишинёв = Chisinau
+Афины = Athens
+Салоники = Thessaloníki, Thessaloniki
+Ираклион = Heraklion
+Родос = Rhodes
+Ларнака = Larnaca
+Лимасол = Limassol
+Валлетта = Valletta
+Амстердам = Amsterdam
+Роттердам = Rotterdam
+Гаага = The Hague, Den Haag
+Брюссель = Brussels
+Антверпен = Antwerpen, Antwerp
+Брюгге = Brugge, Bruges
+Копенгаген = Copenhagen
+Стокгольм = Stockholm
+Гётеборг = Gothenburg
+Осло = Oslo
+Берген = Bergen
+Хельсинки = Helsinki
+Таллин = Tallinn
+Тарту = Tartu
+Рига = Riga
+Вильнюс = Vilnius
+Каунас = Kaunas
+Рейкьявик = Reykjavík, Reykjavik
+Цюрих = Zürich, Zurich
+Женева = Geneva
+Базель = Basel
+Берн = Bern
+Лозанна = Lausanne
+Москва = Moscow
+Санкт-Петербург, Петербург, Питер = Saint Petersburg, St. Petersburg
+Казань = Kazan
+Сочи = Sochi
+Калининград = Kaliningrad
+Новосибирск = Novosibirsk
+Екатеринбург = Yekaterinburg
+Нижний Новгород = Nizhniy Novgorod, Nizhny Novgorod
+Великий Новгород = Velikiy Novgorod, Veliky Novgorod
+Владивосток = Vladivostok
+Красноярск = Krasnoyarsk
+Иркутск = Irkutsk
+Мурманск = Murmansk
+Архангельск = Arkhangel’sk, Arkhangelsk
+Ярославль = Yaroslavl
+Самара = Samara
+Краснодар = Krasnodar
+Ростов-на-Дону = Rostov-on-Don
+Волгоград = Volgograd
+Уфа = Ufa
+Пермь = Perm
+Омск = Omsk
+Томск = Tomsk
+Хабаровск = Khabarovsk
+Воронеж = Voronezh
+Псков = Pskov
+Суздаль = Suzdal
+Тула = Tula
+Калуга = Kaluga
+Тверь = Tver
+Петрозаводск = Petrozavodsk
+Анапа = Anapa
+Геленджик = Gelendzhik
+Кисловодск = Kislovodsk
+Пятигорск = Pyatigorsk
+Махачкала = Makhachkala
+Дербент = Derbent
+Ялта = Yalta
+Севастополь = Sevastopol
+Симферополь = Simferopol
+Киев = Kyiv, Kiev
+Львов = Lviv
+Одесса = Odesa, Odessa
+Харьков = Kharkiv
+Днепр = Dnipro
+Минск = Minsk
+Брест = Brest
+Гродно = Hrodna, Grodno
+Гомель = Homyel', Gomel
+Витебск = Vitebsk
+Тбилиси = Tbilisi
+Батуми = Batumi
+Кутаиси = Kutaisi
+Ереван = Yerevan
+Гюмри = Gyumri
+Баку = Baku
+Гянджа = Ganja
+Алматы, Алма-Ата = Almaty
+Астана, Нур-Султан = Astana
+Шымкент = Shymkent
+Ташкент = Tashkent
+Самарканд = Samarkand
+Бухара = Bukhara
+Хива = Xiva, Khiva
+Бишкек = Bishkek
+Ош = Osh
+Душанбе = Dushanbe
+Ашхабад = Ashgabat
+Улан-Батор = Ulan Bator, Ulaanbaatar
+Дубай = Dubai
+Абу-Даби = Abu Dhabi
+Доха = Doha
+Маскат = Muscat
+Эр-Рияд, Рияд = Riyadh
+Тегеран = Tehran
+Каир = Cairo
+Хургада = Hurghada
+Шарм-эль-Шейх = Sharm el-Sheikh
+Марракеш = Marrakesh
+Касабланка = Casablanca
+Иерусалим = Jerusalem
+Тель-Авив = Tel Aviv
+Хайфа = Haifa
+Эйлат = Eilat
+Амман = Amman
+Бейрут = Beirut
+Дели, Нью-Дели = Delhi, New Delhi
+Мумбаи, Бомбей = Mumbai
+Катманду = Kathmandu
+Коломбо = Colombo
+Мале = Male
+Бангкок = Bangkok
+Пхукет = Phuket
+Паттайя = Pattaya
+Чиангмай = Chiang Mai
+Ханой = Hanoi
+Хошимин = Ho Chi Minh City
+Нячанг = Nha Trang
+Пномпень = Phnom Penh
+Куала-Лумпур = Kuala Lumpur
+Джакарта = Jakarta
+Бали, Денпасар = Bali, Denpasar
+Манила = Manila
+Сеул = Seoul
+Пусан = Busan
+Пекин = Beijing
+Шанхай = Shanghai
+Гуанчжоу = Guangzhou
+Шэньчжэнь = Shenzhen
+Тайбэй = Taipei
+Мехико = Mexico City
+Канкун = Cancún, Cancun
+Гавана = Havana
+Рио-де-Жанейро = Rio de Janeiro
+Сан-Паулу = São Paulo, Sao Paulo
+Буэнос-Айрес = Buenos Aires
+Лима = Lima
+Богота = Bogotá, Bogota
+Сантьяго = Santiago
+Сидней = Sydney
+Мельбурн = Melbourne
+Окленд = Auckland
+Кейптаун = Cape Town
+Найроби = Nairobi
+Занзибар = Zanzibar
+`;
+
+export const PLACES = table(PLACES_TEXT);
+
+/** The Russian form of a noun for a number: plural(1, "день", "дня", "дней") is "день", 3 is "дня", 5 and 11 are "дней". */
+export function plural(n: number, one: string, few: string, many: string): string {
+  if ([11, 12, 13, 14].includes(n % 100)) return many;
+  return n % 10 === 1 ? one : [2, 3, 4].includes(n % 10) ? few : many;
+}
+
+/** A number as a Russian text writes it, with a space between thousands: 1240 → "1 240". */
+export const thousandsRu = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+
+// ---------- times and dates in Russian ----------
+
+export const MONTHS = 'январь февраль март апрель май июнь июль август сентябрь октябрь ноябрь декабрь'.split(' ');
+const OF_MONTHS = 'января февраля марта апреля мая июня июля августа сентября октября ноября декабря'.split(' ');
+const IN_MONTHS = 'январе феврале марте апреле мае июне июле августе сентябре октябре ноябре декабре'.split(' ');
+const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "A", "A и B", "A, B и C". */
+export const inWords = (items: string[]) => (items.length === 1 ? items[0] : `${items.slice(0, -1).join(', ')} и ${items[items.length - 1]}`);
+
+/** A time as months counted from year 0 (first and last), said on its own (words.py: time_label): "2025 год",
+ * "2024–2026 годы", "декабрь 2025", "июнь–август 2026", "декабрь 2025 – февраль 2026". */
+export function timeLabel(first: number, last: number): string {
+  const [a, m, b, n] = [Math.floor(first / 12), first % 12, Math.floor(last / 12), last % 12];
+  if (m === 0 && n === 11) return a === b ? `${a} год` : `${a}–${b} годы`;
+  if (first === last) return `${MONTHS[m]} ${a}`;
+  if (a === b) return `${MONTHS[m]}–${MONTHS[n]} ${a}`;
+  return `${MONTHS[m]} ${a} – ${MONTHS[n]} ${b}`;
+}
+
+/** The same time in a sentence (words.py: during): "в 2025 году", "в 2024–2026 годах", "в декабре 2025", "с июня по
+ * август 2026", "с декабря 2025 по февраль 2026". */
+export function during(first: number, last: number): string {
+  const [a, m, b, n] = [Math.floor(first / 12), first % 12, Math.floor(last / 12), last % 12];
+  if (m === 0 && n === 11) return a === b ? `в ${a} году` : `в ${a}–${b} годах`;
+  if (first === last) return `в ${IN_MONTHS[m]} ${a}`;
+  if (a === b) return `с ${OF_MONTHS[m]} по ${MONTHS[n]} ${a}`;
+  return `с ${OF_MONTHS[m]} ${a} по ${MONTHS[n]} ${b}`;
+}
+
+/** A month counted from year 0, said on its own: "апрель 2025". */
+export const monthLabel = (n: number) => `${MONTHS[n % 12]} ${Math.floor(n / 12)}`;
+
+const DAY = /^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2})(?:, (\d{4}))?$/u;
+
+/** A date as the records write it, in Russian (words.py: date): "Mar 14, 2019" → "14 марта 2019", "Mar 2019" → "март
+ * 2019", and a span of a trip: "Apr 5–18, 2025" → "5–18 апреля 2025", "Aug 28 – Sep 3, 2021" → "28 августа – 3 сентября 2021". */
+export function date(text: string): string {
+  let found = /^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{4})$/u.exec(text);
+  if (found) return `${MONTHS[SHORT.indexOf(found[1])]} ${found[2]}`;
+  found = /^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2})–(\d{1,2}), (\d{4})$/u.exec(text);
+  if (found) return `${found[2]}–${found[3]} ${OF_MONTHS[SHORT.indexOf(found[1])]} ${found[4]}`;
+  const parts = text.split(' – ');
+  if (parts.length === 2) {
+    // "Aug 28 – Sep 3, 2021": the year is said once, at the end
+    const [first, last] = [DAY.exec(parts[0]), DAY.exec(parts[1])];
+    if (first && last) return `${first[2]} ${OF_MONTHS[SHORT.indexOf(first[1])]}${first[3] ? ` ${first[3]}` : ''} – ${date(parts[1])}`;
+  }
+  found = DAY.exec(text);
+  if (found && found[3]) return `${found[2]} ${OF_MONTHS[SHORT.indexOf(found[1])]} ${found[3]}`;
+  return text;
+}
+
+// ---------- people found by name ----------
+
+/** The other names a word may stand for in the short-name table: a short name's full ones ("аня" → "Анна") and a
+ * Russian full name's short ones ("анна" → "Аня", "Анюта", "Анечка"), compared by stem so every case form counts. */
+export function otherNames(given: string): string[] {
+  const word = fold(given);
+  const same = (name: string) => {
+    const other = fold(name.replace(/\*$/, ''));
+    return isCyrillic(other) && isCyrillic(word) ? stemRu(other) === stemRu(word) : other === word;
+  };
+  const out: string[] = [];
+  for (const [shorts, fulls] of NAMES) {
+    if (shorts.some(same)) out.push(...fulls.map((name) => name.replace(/\*$/, '')));
+    if (fulls.some((name) => isCyrillic(name) && same(name))) out.push(...shorts.map((name) => name.replace(/\*$/, '')));
+  }
+  return out;
+}
+
+/** A name in loose Latin letters, for finding part of it typed in either alphabet: "Лео Харт" → "leo hart". */
+const looseLatin = (text: string) => {
+  const word = fold(text);
+  return loose(isCyrillic(word) ? latin(word.replace(/э/g, 'е')) : plain(word));
+};
+
+/** Whether a person's name has a word someone typed to find them: any part of it ("ha" finds "Leo Hart"), in either
+ * alphabet ("Ле" and "Лео" find "Leo Hart"), with ё read as е, or by a short or full name ("Аня" finds "Anna Berg",
+ * "Даниэль" finds "Daniel Ross"). */
+export function nameHas(name: string, typed: string): boolean {
+  const word = typed.toLocaleLowerCase();
+  if (name.toLocaleLowerCase().includes(word) || fold(name).includes(fold(word))) return true;
+  const parts = name.match(/[\p{L}\p{N}]+/gu) ?? [];
+  for (const asked of [word, ...otherNames(word)]) {
+    if (looseLatin(name).includes(looseLatin(asked))) return true;
+    if (parts.some((part) => sameName(asked, part) || (isCyrillic(asked) === isCyrillic(part) && fold(asked) === fold(part)))) return true;
+  }
+  return false;
+}

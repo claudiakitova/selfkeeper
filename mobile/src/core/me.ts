@@ -6,6 +6,7 @@ import { count, thousands, when } from './dates.ts';
 import type { Life, Person } from './life.ts';
 import type { Building, Next, Part } from './progress.ts';
 import { SOURCES, type Source } from './sources.ts';
+import { nameHas } from './words.ts';
 
 /** "mira novak" → "Mira Novak": names worked out from chats are kept in lower case. */
 function capitalized(name: string): string {
@@ -121,10 +122,11 @@ export function stages(b: Building, sources: Source[] = SOURCES, leaveOut?: stri
 
 export type Order = 'most' | 'name';
 
-/** The people I wrote to, apart from group chats, found by any part of a name, most messages first or A to Z. */
+/** The people I wrote to, apart from group chats, found by any part of a name, in either alphabet or by a short name
+ * ("Лео" finds "Leo Hart", "Аня" finds "Anna Berg"), most messages first or A to Z. */
 export function findPeople(people: Person[], query = '', order: Order = 'most'): { people: Person[]; groups: Person[] } {
   const words = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
-  const found = people.filter((p) => words.every((word) => p.name.toLocaleLowerCase().includes(word)));
+  const found = people.filter((p) => words.every((word) => nameHas(p.name, word)));
   const sorted = order === 'name' ? [...found].sort((a, b) => a.name.localeCompare(b.name)) : [...found].sort((a, b) => b.messages - a.messages);
   return { people: sorted.filter((p) => !p.group), groups: sorted.filter((p) => p.group) };
 }

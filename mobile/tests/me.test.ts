@@ -91,6 +91,29 @@ test('people: found by any part of a name, group chats apart, most messages firs
   assert.equal(driftLine(1, 0), '1 message these months a year ago, none now');
 });
 
+test('people: found by a name in the other alphabet or by a short name', () => {
+  const names = (query: string) => findPeople(life.people, query).people.map((p) => p.name);
+  assert.deepEqual(names('Лео'), ['Leo Hart']);
+  assert.deepEqual(names('лео'), ['Leo Hart']);
+  assert.deepEqual(names('Ле'), ['Leo Hart']); // part of a name, as it is typed
+  assert.deepEqual(names('Анна'), ['Anna Berg']);
+  assert.deepEqual(names('Аня'), ['Anna Berg']); // a short name finds the full one
+  assert.deepEqual(names('Даниэль'), ['Daniel Ross']);
+  assert.deepEqual(names('Dan'), ['Daniel Ross']);
+  assert.deepEqual(names('Лео Харт'), ['Leo Hart']);
+  assert.deepEqual(names('мама'), ['Mom']);
+  assert.deepEqual(names('Соня'), ['Sofia Lind']); // Соня is Софья, the same name as Sofia
+  assert.deepEqual(names('Иван'), []);
+  const russian = [
+    { ...life.people[0], name: 'Аня Котова' },
+    { ...life.people[0], name: 'Сергей Лебедев' },
+  ];
+  assert.deepEqual(findPeople(russian, 'Anna').people.map((p) => p.name), ['Аня Котова']);
+  assert.deepEqual(findPeople(russian, 'Sergey').people.map((p) => p.name), ['Сергей Лебедев']);
+  assert.deepEqual(findPeople(russian, 'Сережа').people.map((p) => p.name), ['Сергей Лебедев']); // ё read as е
+  assert.deepEqual(findPeople(russian, 'constructor').people, []);
+});
+
 test("a person's row on People has one line: how many messages and the last month", () => {
   const anna = life.people.find((p) => p.name === 'Anna Berg')!;
   assert.equal(personRowLine(anna), '1,240 messages · last in Aug 2025');
