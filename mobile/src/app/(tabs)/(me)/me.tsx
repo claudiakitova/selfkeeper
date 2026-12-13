@@ -53,7 +53,7 @@ export default function Me() {
             icon="star"
             tint="trip"
             title="My life in numbers"
-            detail={numbers.map((x) => `${x.n} ${x.what}`).join(' · ')}
+            detail={numbers.map((x) => `${x.n} ${x.what}`).join(' · ')}
             onPress={() => router.push('/sofar')}
             last
           />
