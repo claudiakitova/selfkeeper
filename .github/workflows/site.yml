@@ -1,0 +1,37 @@
+name: website
+
+# Publishes site/ to selfkeeper.app with GitHub Pages. The privacy page is made from mobile/store/privacy-policy.md.
+
+on:
+  push:
+    branches: [main]
+    paths: ["site/**", "mobile/store/privacy-policy.md", ".github/workflows/site.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: make the website
+        run: python site/build.py _site
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v5

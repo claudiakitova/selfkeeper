@@ -25,3 +25,7 @@ The app in [`mobile/`](mobile/) reads exports and works out places, homes and tr
 ## Guides in other languages
 
 Copy [`docs/download-your-data/README.md`](docs/download-your-data/README.md), translate it, save it in the same folder under the language's name (for example `es.md`), and link to it from the top of that README. Menu names should match what the apps show in that language.
+
+## The website
+
+[selfkeeper.app](https://selfkeeper.app) is the [`site/`](site/) folder, published by GitHub when it changes on main. Its privacy page is made from [`mobile/store/privacy-policy.md`](mobile/store/privacy-policy.md), so change the policy there. To look at the site before a pull request: `python site/build.py some-folder`, then open `some-folder/index.html` through any local web server.

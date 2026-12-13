@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://selfkeeper.app/sitemap.xml

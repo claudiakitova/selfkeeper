@@ -91,8 +91,8 @@ In App Store Connect, open the app and fill in:
 | What | Where it is |
 |---|---|
 | Name, subtitle, description, keywords | [`mobile/store/listing.md`](../mobile/store/listing.md) |
-| Support and marketing URL | `https://nubifere.com/selfkeeper/` |
-| Privacy policy URL | `https://nubifere.com/selfkeeper/privacy/`, the same text as [`mobile/store/privacy-policy.md`](../mobile/store/privacy-policy.md) |
+| Support and marketing URL | `https://selfkeeper.app/` |
+| Privacy policy URL | `https://selfkeeper.app/privacy/`, made from [`mobile/store/privacy-policy.md`](../mobile/store/privacy-policy.md) |
 | App Privacy questions | "Data Not Collected" (details in [`review-notes.md`](../mobile/store/review-notes.md)) |
 | Notes for App Review | [`mobile/store/review-notes.md`](../mobile/store/review-notes.md) |
 | Age rating | Answer "None" to every question: 4+ |
