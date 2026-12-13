@@ -12,6 +12,8 @@ Paste into App Store Connect → the version → App Review Information → Note
 >
 > "Ask about my life", the field at the top of My life, searches the person's own data on the device. On devices with Apple Intelligence (iOS 26 or later), Apple's Foundation Models framework writes a short answer from the lines that match, with the on-device model (SystemLanguageModel); nothing is sent. In the made-up life, try "When did I meet Leo?".
 >
+> "My twin", a card on My life, answers a message the way the person writes. It finds the replies they wrote to similar messages in their own chats, on the device. On devices with Apple Intelligence, the on-device model (SystemLanguageModel) drafts a new reply from those; nothing is sent. "Share or copy" opens the system share sheet with that text. In the made-up life, try "See you at 7?".
+>
 > The microphone button in that field asks for microphone access. Speech is recognized on the device only (SFSpeechRecognitionRequest.requiresOnDeviceRecognition), the recognized words fill the question field, and the audio is neither stored nor sent. The button appears only where the device can recognize speech on the device.
 >
 > "Add chats, posts and music" links to services' own data-download pages (for example takeout.google.com) or opens their apps (WhatsApp, Google Maps). The app doesn't sign in to them. "Add files" opens the system file picker; the app reads only the files the person picks, on the device, and keeps their text parts in its own storage.

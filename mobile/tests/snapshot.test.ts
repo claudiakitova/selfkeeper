@@ -14,7 +14,7 @@ const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf
 const demo = JSON.parse(read('fixtures/demo-life.json').toString());
 const phonePhotos = JSON.parse(read('fixtures/demo-photos.json').toString()).photos;
 const SAME = ['me', 'visits', 'sent', 'talk', 'people', 'posts', 'notes', 'work', 'music', 'watched', 'books', 'calendar', 'kept',
-  'searches', 'asked', 'hours', 'moods', 'diary', 'stories', 'comments', 'periods', 'told_homes', 'told_trips', 'located'];
+  'searches', 'asked', 'hours', 'moods', 'diary', 'stories', 'comments', 'periods', 'replies', 'told_homes', 'told_trips', 'located'];
 
 async function opened(): Promise<FileLife> {
   const bytes = new Uint8Array(read('fixtures/demo-snapshot.json'));
@@ -26,6 +26,7 @@ test('a snapshot holds what the computer read', async () => {
   const mine = lifeToJson(files) as Record<string, unknown>;
   for (const key of SAME) assert.deepEqual(mine[key], demo.life[key], key);
   assert.equal(files.read.get('snapshots from a computer'), 1);
+  assert.equal(files.read.get('replies I wrote'), files.replies.length, 'counted once, not added to the computer\'s count');
   assert.equal(files.read.get('photos'), undefined, 'photos are counted again on the phone');
 });
 

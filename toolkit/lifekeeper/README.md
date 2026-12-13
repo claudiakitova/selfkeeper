@@ -52,7 +52,7 @@ Put your exports in one folder, as they came. Zips can stay zipped. For step-by-
 |---|---|
 | Photos (from the phone, Google Takeout, old folders) | Where you were, month by month, your trips, and who is in them |
 | Google location history (Takeout, or the phone's Timeline export) | Places you visited |
-| Telegram (`result.json`), WhatsApp (`.txt`), Messenger and Instagram (`message_1.json`) | Who you talked to, and when |
+| Telegram (`result.json`), WhatsApp (`.txt`), Messenger and Instagram (`message_1.json`) | Who you talked to, and when. From chats with one person, each reply you wrote with the message before it, for [your twin](#my-twin) |
 | Android texts (the "SMS Backup & Restore" app's `.xml`) | The same, by contact. Phone numbers are not shown on the page |
 | iPhone messages and every WhatsApp chat (`sms.db`, `ChatStorage.sqlite`, copied from an iPhone backup), Messages on a Mac (`chat.db`) | Who you talked to, and when, with names from your contacts. Phone numbers are not shown on the page |
 | Gmail (Takeout's `.mbox`, unzipped) | The people you wrote to (only mail you sent) |
@@ -250,6 +250,27 @@ My big choices and what matters to me, in my own words. A choice is a step in my
 python think.py path/to/your/exports
 ```
 
+## My twin
+
+A reply to a message, written the way I write, from the replies I wrote before.
+
+```
+python twin.py path/to/your/exports "See you at 7?"
+python twin.py path/to/your/exports "See you at 7?" --from "Leo Hart"
+python twin.py path/to/your/exports "See you at 7?" --ollama gemma3
+```
+
+From my chats with one person at a time (Telegram, WhatsApp, Messenger, Instagram, text messages, iPhone messages), Selfkeeper keeps each reply I wrote with the message before it. What one of us writes in a row on the same day is one message, and a reply counts when it comes the same day or the next. Group chats, people without a name, forwarded messages, pictures and stickers are left out. A message is cut at 400 characters.
+
+- With no model, it finds the messages most like the new one and shows what I answered, the closest first and the latest first among equals. A message is like the new one when it shares enough of its words, and a rare word counts more than a common one.
+- `--from "Leo Hart"` puts my replies to Leo first, since I don't write to everyone the same way.
+- `--ollama gemma3` drafts a new reply with a model on this computer. The model gets my replies to messages like this one, a few counted notes on how I write (the usual length, capitals, periods, exclamation marks, emoji, several short messages in a row), and the records of my life that match, found the way Ask finds them. A sentence with a date or a number that the model wasn't given is left out, and if nothing is left, only my past replies are shown.
+- Leave the message out to keep talking, one message per line.
+
+Nothing is trained, and there is no Gemini option here: other people's messages are in what the model reads, so the twin never leaves the computer.
+
+The file for the phone (`--snapshot`, Send to my phone) carries the latest 20,000 replies, so the phone app's twin can use them.
+
 ## What it doesn't do
 
-It doesn't read the text of documents, scans or messages, transcribe voice messages, or describe photos. Those are step 4 of [the approach](../../docs/approach.md).
+Apart from the replies it keeps for the twin, it doesn't read the text of messages. It doesn't read the text of documents or scans, transcribe voice messages, or describe photos. Those are step 4 of [the approach](../../docs/approach.md).

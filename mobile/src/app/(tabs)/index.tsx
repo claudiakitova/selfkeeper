@@ -96,6 +96,18 @@ export default function MyLife() {
           <Icon name="chevron" size={14} color={c.faint} />
         </View>
       </TapCard>
+      <TapCard label="My twin" hint="Talk with it, or let it draft a reply the way I would" onPress={() => router.push('/twin')}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+          <IconTile name="message" tint="post" size={36} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <T kind="subheading">My twin</T>
+            <T kind="small" soft>
+              Talk with it, or let it draft a reply the way I would
+            </T>
+          </View>
+          <Icon name="chevron" size={14} color={c.faint} />
+        </View>
+      </TapCard>
 
       {!sample && !usesPhotos && canReadPhotos ? (
         <Card>

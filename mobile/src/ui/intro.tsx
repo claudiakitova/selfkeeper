@@ -210,8 +210,8 @@ function UnderTheHood() {
         if it points to your lines and its dates and numbers match them.
       </Point>
       <Point icon="message" tint="post" title="Your twin">
-        A small AI trained on your own replies, on your own devices. It learns how you write; the facts in what it says
-        come from your life.
+        It keeps each reply you wrote with the message before it. For a new message, the phone&apos;s own AI reads what
+        you answered to messages like it and writes the next reply your way. The facts in it come from your life.
       </Point>
       <Point icon="archive" tint="work" title="Open files">
         Everything is kept in plain files in Selfkeeper&apos;s folder, and in your phone&apos;s backup too. A save never

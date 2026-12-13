@@ -133,6 +133,7 @@ class Databases(unittest.TestCase):
         self.assertEqual(life.talk["2024-04"]["Book club (group)"], 1)
         self.assertEqual(life.talk["2024-05"]["Anna Berg, Leo Hart (group)"], 1)  # a group with no name is named after its people
         self.assertEqual(life.people["Family (group)"]["messages"], 1)
+        self.assertEqual(sorted(life.replies), [["2024-03-09", "Anna Berg", "hi", "hello"], ["2024-03-10", "Anna Berg", "hey", "hey you"]])
         self.assertEqual(life.people["Mom"]["messages"], 1)  # WhatsApp gave only a number; the contacts named it
         self.assertEqual(life.people["an unknown number"]["messages"], 2)  # never the number itself
         self.assertNotIn("News", life.people)  # channels and status updates aren't conversations
