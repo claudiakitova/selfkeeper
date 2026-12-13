@@ -2,7 +2,8 @@
 // a person, Ask and the rest) exists in each of them: it opens inside the tab I'm in, and the tab bar stays. Each tab
 // starts on its own screen, which lives in its own folder beside this one.
 
-import { Stack } from 'expo-router';
+import { Stack, useNavigation, useRouter } from 'expo-router';
+import { useEffect } from 'react';
 import { Platform, View } from 'react-native';
 
 import { InTab } from '../../../ui/tabs';
@@ -31,8 +32,34 @@ export default function TabStack() {
   );
 }
 
+/** Tapping the tab I'm already in goes back to its first screen, from however deep. An iPhone's tab bar does that by
+ * itself; Android and the browser don't, so the tab's own stack does it here. In a browser the tab bar tells nobody
+ * about a tap on the chosen tab, so the tap is read from the page, as the finger goes down: by the time it lifts, a
+ * tab that was just switched to already counts as chosen, and its stack must stay as I left it. */
+function useFirstScreenOnTabPress() {
+  const navigation = useNavigation();
+  const router = useRouter();
+  useEffect(() => {
+    const home = () => {
+      if (navigation.isFocused() && router.canDismiss()) router.dismissAll();
+    };
+    const off = navigation.addListener('tabPress' as never, home);
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return off;
+    const tapped = (event: Event) => {
+      const tab = (event.target as Element | null)?.closest?.('[role="tab"]');
+      if (tab?.getAttribute('aria-selected') === 'true') home();
+    };
+    document.addEventListener('pointerdown', tapped, true);
+    return () => {
+      off();
+      document.removeEventListener('pointerdown', tapped, true);
+    };
+  }, [navigation, router]);
+}
+
 function Body() {
   const c = useColors();
+  useFirstScreenOnTabPress();
   return (
     <Stack
       // a tab's own first screen (each tab has one of these four) has no header, and is "Back" to the screens over it

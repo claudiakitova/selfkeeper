@@ -28,16 +28,19 @@ export function T({
   style,
   children,
   lines,
+  header,
 }: {
   kind?: Kind;
   soft?: boolean;
   style?: StyleProp<TextStyle>;
   children: ReactNode;
   lines?: number;
+  /** a heading: a screen reader can jump from one to the next */
+  header?: boolean;
 }) {
   const c = useColors();
   return (
-    <Text numberOfLines={lines} style={[type[kind], { color: soft ? c.soft : c.ink }, style]}>
+    <Text accessibilityRole={header ? 'header' : undefined} numberOfLines={lines} style={[type[kind], { color: soft ? c.soft : c.ink }, style]}>
       {children}
     </Text>
   );
@@ -74,7 +77,7 @@ export function Title({ title, sub, children }: { title: string; sub?: string; c
   return (
     <View style={{ gap: 2, marginBottom: 2 }}>
       <View style={styles.title}>
-        <T kind="title" style={{ flex: 1 }} lines={1}>
+        <T kind="title" header style={{ flex: 1 }} lines={2}>
           {title}
         </T>
         {children}
@@ -92,7 +95,7 @@ export function Title({ title, sub, children }: { title: string; sub?: string; c
 export function Heading({ title, detail, children }: { title: string; detail?: string; children?: ReactNode }) {
   return (
     <View style={styles.heading}>
-      <T kind="heading" style={{ flex: 1 }}>
+      <T kind="heading" header style={{ flex: 1 }}>
         {title}
       </T>
       {detail ? (
@@ -108,7 +111,7 @@ export function Heading({ title, detail, children }: { title: string; detail?: s
 /** A small heading over a group of things, like "TRIPS". */
 export function Label({ children, color }: { children: string; color?: string }) {
   return (
-    <T kind="tiny" soft style={[{ letterSpacing: 0.7, fontWeight: '700' }, color ? { color } : null]}>
+    <T kind="tiny" soft header style={[{ letterSpacing: 0.7, fontWeight: '700' }, color ? { color } : null]}>
       {children.toUpperCase()}
     </T>
   );
@@ -316,7 +319,9 @@ export function Chip({ title, on, onPress }: { title: string; on?: boolean; onPr
   );
 }
 
-/** Two or three choices side by side, one of them on, like the iPhone's segmented control. */
+/** Two or three choices side by side, one of them on, like the iPhone's segmented control. The one that's on has a
+ * check mark besides its fill and is spoken as chosen; each is a fingertip tall to the touch; and when the words are
+ * too large for one line, the choices go onto a second one instead of being cut. */
 export function Segmented<V extends string | boolean>({
   options,
   value,
@@ -328,20 +333,21 @@ export function Segmented<V extends string | boolean>({
 }) {
   const c = useColors();
   return (
-    <View style={[styles.segments, { backgroundColor: c.field }]}>
+    <View accessibilityRole="radiogroup" style={[styles.segments, { backgroundColor: c.field }]}>
       {options.map((option) => {
         const on = option.value === value;
         return (
           <Pressable
             key={String(option.value)}
-            accessibilityRole="button"
-            accessibilityState={{ selected: on }}
+            accessibilityRole="radio"
+            accessibilityLabel={option.title}
+            accessibilityState={{ checked: on, selected: on }}
             onPress={() => onChange(option.value)}
+            hitSlop={{ top: 6, bottom: 6 }}
             style={[styles.segment, { flexGrow: 1 }, on && { backgroundColor: c.card, boxShadow: '0px 1px 3px rgba(0, 0, 0, 0.12)' }]}
           >
-            <Text style={[type.tiny, { color: c.ink, fontWeight: on ? '700' : '500' }]} numberOfLines={1}>
-              {option.title}
-            </Text>
+            {on ? <Icon name="check" size={11} color={c.ink} /> : null}
+            <Text style={[type.tiny, { color: c.ink, fontWeight: on ? '700' : '500', flexShrink: 1, textAlign: 'center' }]}>{option.title}</Text>
           </Pressable>
         );
       })}
@@ -496,6 +502,7 @@ export function Thumb({
   sample,
   onPress,
   radius = 12,
+  label = 'Open photo',
 }: {
   id: string;
   size: number;
@@ -504,6 +511,8 @@ export function Thumb({
   sample?: boolean;
   onPress?: () => void;
   radius?: number;
+  /** what a screen reader says for a photo that opens: "Photo, Dec 15, 2021, Berlin" */
+  label?: string;
 }) {
   const h = height ?? size;
   const body = sample ? (
@@ -519,7 +528,7 @@ export function Thumb({
   );
   if (!onPress) return body;
   return (
-    <Pressable accessibilityRole="imagebutton" accessibilityLabel="Open photo" onPress={onPress}>
+    <Pressable accessibilityRole="imagebutton" accessibilityLabel={label} onPress={onPress}>
       {body}
     </Pressable>
   );
@@ -545,8 +554,17 @@ const styles = StyleSheet.create({
   chip: { borderRadius: 999, paddingVertical: 9, paddingHorizontal: 15, minHeight: 38, justifyContent: 'center' },
   title: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
   heading: { flexDirection: 'row', alignItems: 'baseline', gap: 10, marginTop: 10 },
-  segments: { flexDirection: 'row', borderRadius: 10, padding: 2, gap: 2 },
-  segment: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  segments: { flexDirection: 'row', flexWrap: 'wrap', borderRadius: 10, padding: 2, gap: 2 },
+  segment: {
+    flexDirection: 'row',
+    gap: 4,
+    minHeight: 32,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   tile: { alignItems: 'center', justifyContent: 'center', borderCurve: 'continuous' },
   badge: {
     width: 48,
