@@ -21,7 +21,7 @@ Your photos, chats and posts are held by a dozen companies, and you only see the
 
 Selfkeeper reads a folder of exports and writes one HTML page: your life by year and month, with where you were, who you talked to, and what you posted, listened to, read and watched. This part works offline and sends nothing anywhere.
 
-It reads photos, Telegram, WhatsApp, Messenger and Instagram chats, Android texts, iPhone messages, sent Gmail, Google location history, Facebook, Instagram and X posts, Instagram stories, your comments, calendars, Google Keep, LinkedIn, Spotify, YouTube, Netflix, Goodreads, Google searches, ChatGPT chats, time trackers, mood diaries, Flo, and notes you write yourself. Zips can stay zipped. [Details](toolkit/lifekeeper/).
+It reads photos, Telegram, WhatsApp, Messenger and Instagram chats, Android texts, iPhone messages, sent Gmail, Google location history, Facebook, Instagram and X posts, Instagram stories, your comments, calendars, Google Keep, LinkedIn, Spotify, YouTube, Netflix, Goodreads, Google searches, ChatGPT chats, time trackers, mood diaries, Apple Health, Google Fit, Flo, and notes you write yourself. Zips can stay zipped. [Details](toolkit/lifekeeper/).
 
 ### The app (Windows, Mac)
 
@@ -91,6 +91,10 @@ With no AI, it shows the records that match, and nothing leaves your computer. F
 ## How I think
 
 The page also shows my big choices, each with what I wrote around it about why, and what I say matters to me. It uses only my own words, quoted with their dates. [Details](toolkit/lifekeeper/#how-i-think).
+
+## What made me well
+
+With a mood diary of six months or more, the page sets my good and hard months beside my trips, sleep, steps, people, work and homes. It only counts, and it doesn't diagnose anything. [Details](toolkit/lifekeeper/#what-made-me-well).
 
 ## My twin
 

@@ -7,7 +7,7 @@ import { useState, type ReactNode } from 'react';
 import { Alert, Pressable, useWindowDimensions, View } from 'react-native';
 
 import { count, span, when, whole } from '../core/dates.ts';
-import { moodLine, tripPlaces, type Life, type MonthView, type Note, type YearView } from '../core/life.ts';
+import { moodLine, sleepLine, stepsLine, tripPlaces, type Life, type MonthView, type Note, type YearView } from '../core/life.ts';
 import type { Trip } from '../core/places.ts';
 import { Icon, T, Thumb, type IconName } from './kit';
 import { useLife } from './LifeContext';
@@ -305,6 +305,16 @@ export function MonthFacts({ month }: { month: MonthView }) {
       {month.moods.length ? (
         <Fact label="mood" icon="mood" tint="mood">
           {moodLine(month.moods)}
+        </Fact>
+      ) : null}
+      {month.sleep.size ? (
+        <Fact label="sleep" icon="moon" tint="time">
+          {`Slept ${sleepLine(month.sleep)}`}
+        </Fact>
+      ) : null}
+      {month.steps.size ? (
+        <Fact label="steps" icon="visited" tint="photo">
+          {stepsLine(month.steps)}
         </Fact>
       ) : null}
       {month.periods.length ? (

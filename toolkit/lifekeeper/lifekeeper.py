@@ -15,6 +15,7 @@ It looks everywhere inside EXPORTS_FOLDER, including inside .zip files, for:
   - Google location history: Takeout's "Semantic Location History" and the newer phone Timeline export
   - Google searches (Takeout's My Activity), ChatGPT conversations (conversations.json), a time tracker's CSV
     (aTimeLogger), and a mood diary's CSV (Daylio, DailyBean)
+  - steps a day and sleep a night: Apple Health (export.xml) and Google Fit (Takeout's Daily activity metrics.csv)
   - Instagram stories, comments I wrote on Instagram and Facebook, and period start days from Flo's data download
   - posts: Facebook and Instagram (JSON), X/Twitter (tweets.js; retweets are other people's words and are left out)
   - calendars (.ics), Google Keep notes (Takeout JSON), LinkedIn jobs (Positions.csv)
@@ -167,6 +168,8 @@ class Life:
         self.stories = defaultdict(list)        # month → (day, caption) of my Instagram stories
         self.comments = defaultdict(list)       # month → (day, where, text) of comments I wrote
         self.periods = defaultdict(list)        # month → day a period started (Flo)
+        self.sleep = defaultdict(dict)          # month → {night: minutes asleep}, the night by the day I woke up
+        self.steps = defaultdict(dict)          # month → {day: steps}
         self.read = Counter()                   # what was read
         self.skipped = Counter()                # why something wasn't
         self.media = {}                         # picture path in an export → the day its JSON gives it (Instagram, Facebook)
@@ -920,6 +923,62 @@ def mood_diary(life, text):
         life.read["mood diary days"] += 1
 
 
+ASLEEP = {"HKCategoryValueSleepAnalysisAsleep", "HKCategoryValueSleepAnalysisAsleepCore", "HKCategoryValueSleepAnalysisAsleepDeep",
+          "HKCategoryValueSleepAnalysisAsleepREM", "HKCategoryValueSleepAnalysisAsleepUnspecified"}
+HEALTH_RECORD = re.compile(r"<Record\b([^>]*)>")
+HEALTH_FIELD = re.compile(r'(\w+)="([^"]*)"')
+
+
+def health_time(value):
+    return datetime.strptime(value, "%Y-%m-%d %H:%M:%S %z")
+
+
+def keep_most(life_map, day, value):
+    """One number per day: the largest, as two sources (a phone and a watch, or two apps) count the same steps or sleep."""
+    month = life_map[day[:7]]
+    month[day] = max(month.get(day, 0), value)
+
+
+def apple_health(life, text):
+    """Apple Health's export.xml: steps per day and minutes asleep per night. Each source (iPhone, Watch, an app) is added
+    up on its own, and the day keeps the largest, since sources count the same steps."""
+    steps, sleep = defaultdict(float), defaultdict(int)
+    for found in HEALTH_RECORD.finditer(text):
+        field = dict(HEALTH_FIELD.findall(found.group(1)))
+        kind, start, end, source = field.get("type"), field.get("startDate", ""), field.get("endDate", ""), field.get("sourceName", "")
+        try:
+            if kind == "HKQuantityTypeIdentifierStepCount" and start:
+                steps[(start[:10], source)] += float(field.get("value", "0"))
+            elif kind == "HKCategoryTypeIdentifierSleepAnalysis" and field.get("value") in ASLEEP and start and end:
+                sleep[(end[:10], source)] += int((health_time(end) - health_time(start)).total_seconds())
+        except ValueError:
+            continue
+    for (day, _), total in steps.items():
+        keep_most(life.steps, day, int(total))
+    for (night, _), seconds in sleep.items():
+        keep_most(life.sleep, night, seconds // 60)
+    if steps:
+        life.read["days of steps"] += len({day for day, _ in steps})
+    if sleep:
+        life.read["nights of sleep"] += len({night for night, _ in sleep})
+
+
+def daily_activity(life, text):
+    """Google Fit's "Daily activity metrics.csv" (Takeout): steps per day."""
+    days = 0
+    for row in csv.DictReader(io.StringIO(text)):
+        row = {(key or "").strip().lower(): (value or "").strip() for key, value in row.items()}
+        day, count = row.get("date", ""), row.get("step count", "")
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) and count:
+            try:
+                keep_most(life.steps, day, int(float(count)))
+            except ValueError:
+                continue
+            days += 1
+    if days:
+        life.read["days of steps"] += days
+
+
 def my_events(life, text):
     for row in csv.DictReader(io.StringIO(text)):
         day = (row.get("date") or "").strip()
@@ -1128,8 +1187,12 @@ def read_all(root, me, opened):
                     time_tracker(life, text)
                 elif "mood" in columns and columns & {"full_date", "date"}:
                     mood_diary(life, text)
+                elif {"date", "step count"} <= columns:
+                    daily_activity(life, text)
             elif suffix == ".xml" and b"<smses" in read()[:2000]:
                 text_messages(life, read())
+            elif suffix == ".xml" and b"<HealthData" in read()[:4000]:
+                apple_health(life, read().decode("utf-8", "replace"))
             elif base in ("sms.db", "chat.db", "chatstorage.sqlite") or (base.startswith("addressbook") and suffix in (".sqlitedb", ".abcddb")):
                 databases.append((name, read))  # read after the loop: contacts first, so messages get names
             elif suffix == ".mbox":
@@ -1270,7 +1333,7 @@ def people_in_photos(life, root):
 ORDER = ["photos", "Telegram chats", "WhatsApp chats", "Messenger chats", "Instagram chats", "text messages", "emails I sent",
          "location history files", "Facebook posts", "Instagram posts", "X posts", "retweets left out", "Instagram stories", "comments I wrote", "calendar events",
          "songs played (Spotify)", "YouTube videos watched", "Netflix titles watched", "books read", "Keep notes",
-         "searches", "AI chats", "time tracker entries", "mood diary days", "periods (Flo)", "LinkedIn positions", "notes of my own"]
+         "searches", "AI chats", "time tracker entries", "mood diary days", "nights of sleep", "days of steps", "periods (Flo)", "LinkedIn positions", "notes of my own"]
 
 
 def counted(counter):
@@ -1331,6 +1394,17 @@ def mood_line(days):
     return f"{sum(numbers) / len(numbers):.1f} on average <span class=n>({count})</span>"
 
 
+def sleep_line(nights):
+    """"7 h 12 min a night on average (28 nights)": whole minutes, rounded down."""
+    each = sum(nights.values()) // len(nights)
+    return f"{each // 60} h {each % 60} min a night on average ({len(nights)} night{'' if len(nights) == 1 else 's'})"
+
+
+def steps_line(days):
+    """"8,450 steps a day on average (30 days)": whole steps, rounded down."""
+    return f"{sum(days.values()) // len(days):,} steps a day on average ({len(days)} day{'' if len(days) == 1 else 's'})"
+
+
 def next_steps(life):
     """The three sources that would add most to this page, judged by what's missing from it."""
     has = lambda *keys: any(life.read.get(key) for key in keys)
@@ -1354,6 +1428,27 @@ def folded(label, items, first=""):
     """A line that opens on click: long or personal lists stay closed until asked for, with a glimpse of the first one."""
     glimpse = f" <span class=n>· {html.escape(first[:70])}{'…' if len(first) > 70 else ''}</span>" if first else ""
     return f"<details><summary><span class=k>{label}</span> {len(items)}{glimpse}</summary><ul>{''.join(items)}</ul></details>"
+
+
+def well_section(life):
+    """What made me well (well.py): my good and hard months from my mood diary, set beside trips, sleep, steps, people,
+    work and homes. Counts only."""
+    try:  # imported here: well.py imports this file
+        from . import well
+    except ImportError:
+        import well  # noqa: E402
+    found = well.well(life)
+    if not found:
+        return []
+    months = found["months"]
+    named = lambda kind: ", ".join(when(month[0]) for month in months if month[3] == kind)  # noqa: E731
+    parts = ["<section id='well'><h2>What made me well</h2><p class=n>My good and hard months, from my mood diary, set beside the rest of "
+             "my life. A good month is in the top third of my own months, a hard one in the bottom third. This shows what went together, "
+             "not what caused what, and it doesn't diagnose anything.</p>",
+             f"<table class=people><tr><th>good months</th><td>{named('good')}</td></tr><tr><th>hard months</th><td>{named('hard')}</td></tr>"]
+    for beside in found["sides"]:
+        parts.append(f"<tr><th>{html.escape(beside['what'].lower())}</th><td>" + "<br>".join(html.escape(well.line(side)) for side in beside["sides"]) + "</td></tr>")
+    return ["".join(parts) + "</table></section>"]
 
 
 def thinking_section(life):
@@ -1383,7 +1478,7 @@ def render(life, title):
     months = sorted(set(life.photos) | set(life.places) | set(life.visits) | set(life.sent) | set(life.talk) | set(life.posts)
                     | set(life.notes) | set(life.work) | set(life.music) | set(life.watched) | set(life.books) | set(life.calendar)
                     | set(life.kept) | set(life.searches) | set(life.asked) | set(life.hours) | set(life.moods) | set(life.stories) | set(life.comments)
-                    | set(life.periods) | set(life.photo_people))
+                    | set(life.periods) | set(life.photo_people) | set(life.sleep) | set(life.steps))
     months = [month for month in months if re.fullmatch(r"\d{4}-\d{2}", month)]
     year_notes = {key: items for key, items in life.notes.items() if re.fullmatch(r"\d{4}", key)}  # "1977": known only by the year
     years = sorted({month[:4] for month in months} | set(year_notes) | set(life.photos_year))
@@ -1470,6 +1565,10 @@ def render(life, title):
                     cells.append(f"<p><span class=k>time</span> {spent}</p>")
             if life.moods.get(month):
                 cells.append(f"<p><span class=k>mood</span> {mood_line(life.moods[month])}</p>")
+            if life.sleep.get(month):
+                cells.append(f"<p><span class=k>sleep</span> {sleep_line(life.sleep[month])}</p>")
+            if life.steps.get(month):
+                cells.append(f"<p><span class=k>steps</span> {steps_line(life.steps[month])}</p>")
             if life.periods.get(month):
                 cells.append(f"<p><span class=k>period</span> {', '.join(when(day) for day in sorted(life.periods[month]))}</p>")
             if life.diary.get(month):
@@ -1529,6 +1628,7 @@ def render(life, title):
         body.append("<section id='trips'><h2>Trips</h2><table class=people><tr><th>when</th><th>where</th><th class=r>days</th>"
                     "<th class=r>photos</th></tr>" + rows + "</table></section>")
     body.extend(thinking_section(life))
+    body.extend(well_section(life))
     undated = life.skipped.get("photos without a date", 0)
     if undated:
         body.append(f"<section id='undated'><h2>Photos without a date</h2><p>{undated:,} photo{'s have' if undated != 1 else ' has'} no date "
@@ -1588,7 +1688,8 @@ def snapshot(life):
             "music": nested(life.music), "watched": nested(life.watched), "books": lists(life.books), "calendar": lists(life.calendar),
             "kept": lists(life.kept), "searches": nested(life.searches), "asked": lists(life.asked), "hours": nested(life.hours),
             "moods": lists(life.moods), "diary": lists(life.diary), "stories": lists(life.stories), "comments": lists(life.comments),
-            "periods": lists(life.periods), "replies": latest_replies(life.replies), "read": pairs(life.read), "skipped": pairs(life.skipped), "located": nested(life.located),
+            "periods": lists(life.periods), "sleep": nested(life.sleep), "steps": nested(life.steps), "replies": latest_replies(life.replies),
+            "read": pairs(life.read), "skipped": pairs(life.skipped), "located": nested(life.located),
             "told_homes": [list(home) for home in life.told_homes], "told_trips": [list(trip) for trip in life.told_trips],
             "photo_months": [[month, life.photos[month], pairs(life.places.get(month, {}))] for month in sorted(life.photos)],
             "countries": sorted([town, places.country_of(town)] for town in towns if places.country_of(town))}

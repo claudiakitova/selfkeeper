@@ -9,7 +9,7 @@
 // reply of mine with the message before it, as a record of the kind "chat".
 
 import { span, thousands, when, whole } from './dates.ts';
-import { mostCommon, moodLine, type Life, type Note } from './life.ts';
+import { mostCommon, moodLine, sleepLine, stepsLine, type Life, type Note } from './life.ts';
 import type { Counter, FileLife } from './readers.ts';
 import { casefold, squash } from './text.ts';
 
@@ -34,7 +34,7 @@ export const SYSTEM =
 /** The person's own account comes first when records are otherwise equal. */
 export const KINDS = ['my note', 'diary', 'Facebook post', 'Instagram post', 'X post', 'Instagram story', 'comment', 'trip', 'calendar',
   'LinkedIn', 'book read', 'Keep note', 'AI chat', 'chat', 'person', 'messages', 'photos', 'location history', 'period', 'mood', 'time',
-  'searches', 'music', 'watched'];
+  'searches', 'music', 'watched', 'sleep', 'steps'];
 
 const kindIndex = (kind: string) => (KINDS.includes(kind) ? KINDS.indexOf(kind) : KINDS.length);
 
@@ -94,6 +94,8 @@ export function records(files: FileLife, life: Pick<Life, 'trips' | 'months'>, n
     add(month, 'time', `Time spent: ${spent.map(([name, hours]) => `${name} (${whole(hours)} h)`).join(', ')}`);
   }
   for (const [month, days] of files.moods) add(month, 'mood', moodText(days));
+  for (const [month, nights] of files.sleep) if (nights.size) add(month, 'sleep', `Slept ${sleepLine(nights)}`);
+  for (const [month, days] of files.steps) if (days.size) add(month, 'steps', stepsLine(days));
   for (const [person, card] of files.people) {
     add(card.first, 'person', `${person}: first message ${when(card.first)}, last message ${when(card.last)}, ${thousands(card.messages)} messages`);
   }

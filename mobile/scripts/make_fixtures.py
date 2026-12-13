@@ -25,6 +25,7 @@ sys.path.insert(0, str(ROOT / "toolkit" / "lifekeeper"))
 import ask  # noqa: E402
 import think  # noqa: E402
 import twin  # noqa: E402
+import well  # noqa: E402
 import lifekeeper  # noqa: E402
 import places  # noqa: E402
 
@@ -283,6 +284,19 @@ def demo_twin():
             "voices": [{"replies": replies, "voice": twin.voice([{"reply": reply} for reply in replies])} for replies in VOICES]}
 
 
+def demo_well():
+    """What made me well on the demo person's life (well.py): her months with their average mood, which are good and
+    hard, and what they're set beside. Then a few made-up diaries: too short, in numbers, and with words it doesn't know."""
+    cases = []
+    for moods in ({"2024-01": [("2024-01-0%d" % day, "good") for day in range(1, 6)]},
+                  {f"2023-{month:02d}": [(f"2023-{month:02d}-{day:02d}", str(1 + (month * day) % 5).replace("3", "3,5")) for day in range(1, 8)] for month in range(1, 10)},
+                  {f"2022-{month:02d}": [(f"2022-{month:02d}-{day:02d}", ("Rad", " meh ", "so-so", "AWFUL", "ok")[(month + day) % 5]) for day in range(1, 9)] for month in range(1, 8)}):
+        life = lifekeeper.Life([])
+        life.moods.update(moods)
+        cases.append({"moods": [[month, [list(day) for day in days]] for month, days in moods.items()], "well": well.well(life)})
+    return {"demo": well.well(lifekeeper.build(ROOT / "demo" / "exports", [])), "cases": cases}
+
+
 def zip64():
     """A small zip written the way zips over 4 GB, or with over 65,535 files, are written (ZIP64)."""
     limits = zipfile.ZIP64_LIMIT, zipfile.ZIP_FILECOUNT_LIMIT
@@ -300,7 +314,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     zip64()
     for name, make in (("towns", towns), ("journeys", journeys), ("dates", dates), ("demo-photos", demo_photos),
-                       ("formats", formats), ("demo-life", demo_life), ("demo-snapshot", demo_snapshot), ("demo-ask", demo_ask), ("demo-think", demo_think), ("demo-twin", demo_twin)):
+                       ("formats", formats), ("demo-life", demo_life), ("demo-snapshot", demo_snapshot), ("demo-ask", demo_ask), ("demo-think", demo_think), ("demo-twin", demo_twin), ("demo-well", demo_well)):
         # bytes, so the file ends in "\n" on Windows too
         (OUT / f"{name}.json").write_bytes((json.dumps(make(), ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8"))
         print(f"wrote {name}.json")

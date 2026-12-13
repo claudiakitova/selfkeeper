@@ -75,7 +75,9 @@ Every source I know of, how to get it, and what it gives you, grouped by what it
 
 | Source | How to get it | What it gives | Read |
 |---|---|---|---|
-| Apple Health, Samsung Health, Google Fit | Export in each app | Steps, sleep, weight, heart rate | not yet |
+| Apple Health | Health app → your picture → Export All Health Data (`export.zip`) | Steps a day and sleep a night | ✓ steps and sleep |
+| Google Fit | Google Takeout → Fit | Steps a day | ✓ steps |
+| Samsung Health, and weight and heart rate from any of them | Export in each app | Weight, heart rate | not yet |
 | Patient portals and lab results | Download PDFs; some portals export standard records (FHIR) | Diagnoses, results, medications | not yet |
 | Medical imaging | Ask the clinic for the files (DICOM) or the report | Scans such as X-rays and mammograms, with dates | not yet |
 | Dental records | Ask your dentist for the treatment plan and images | Treatments and dates | not yet |
@@ -97,7 +99,7 @@ Every source I know of, how to get it, and what it gives you, grouped by what it
 
 ## What to add to Selfkeeper next
 
-My order, by how many people have the source and how much it adds: Apple Health, Day One and Notion, bank statements (CSV), contacts' birthdays, and Strava routes. To add one, see [CONTRIBUTING](../CONTRIBUTING.md).
+My order, by how many people have the source and how much it adds: Day One and Notion, bank statements (CSV), contacts' birthdays, and Strava routes. To add one, see [CONTRIBUTING](../CONTRIBUTING.md).
 
 ## Credits
 

@@ -370,7 +370,42 @@ def newer():
             note = said.get(stamp.strftime("%Y-%m-%d"), "")
             mood = "rad" if note and "Cried" not in note else dice.choice(("good", "good", "good", "meh", "rad", "bad"))
             rows.append(f'{stamp:%Y-%m-%d},{stamp.day} {stamp:%B},{stamp:%A},21:30,{mood},,,"{note}"')
+    # the rest of her diary, from 2023 to the summer of 2025, so there are enough months to set side by side (What made
+    # me well). Its own dice, and after the rows above, so they stay as they were. Trips are good months, winters harder.
+    later = random.Random(23)
+    for year, month in [*months("2023-01", "2024-02"), *months("2024-07", "2025-08")]:
+        away, dark = (year, month) in ((2023, 5), (2025, 4)), month in (11, 12, 1)
+        moods = ("rad", "rad", "good", "good", "meh") if away else ("good", "meh", "meh", "bad", "bad", "awful") if dark else ("good", "good", "good", "meh", "rad", "bad")
+        for day in range(1, 29, 2):
+            stamp = datetime(year, month, day)
+            rows.append(f'{stamp:%Y-%m-%d},{stamp.day} {stamp:%B},{stamp:%A},21:30,{later.choice(moods)},,,""')
     (OUT / "daylio_export_mira.csv").write_text("\n".join(rows) + "\n", encoding="utf-8", newline="\n")
+
+
+def health():
+    """Apple Health: steps from her phone and her watch, and sleep from the watch, from 2024 on. Its own dice, so the rest of
+    the made-up data stays as it was. More steps on the Japan trip, shorter nights in her last weeks at Studio Kran."""
+    dice = random.Random(11)
+    rows, day = [], datetime(2024, 1, 1)
+    record = '<Record type="{}" sourceName="{}" unit="{}" startDate="{} +0100" endDate="{} +0100" value="{}"/>'
+    while day < datetime(2025, 7, 1):
+        stamp = day.strftime("%Y-%m-%d")
+        away = "2025-04-05" <= stamp <= "2025-04-18"
+        steps = dice.randint(9000, 16000) if away else dice.randint(3500, 9500)
+        rows.append(record.format("HKQuantityTypeIdentifierStepCount", "Mira's iPhone", "count", f"{stamp} 08:00:00", f"{stamp} 20:00:00", steps - dice.randint(200, 900)))
+        rows.append(record.format("HKQuantityTypeIdentifierStepCount", "Mira's Watch", "count", f"{stamp} 07:30:00", f"{stamp} 22:00:00", steps))
+        short = "2024-04-15" <= stamp <= "2024-05-31"
+        asleep = dice.randint(300, 400) if short else dice.randint(380, 500)
+        night = day - timedelta(days=1)
+        start = night.replace(hour=23, minute=dice.randint(0, 50))
+        end = start + timedelta(minutes=asleep)
+        rows.append(record.format("HKCategoryTypeIdentifierSleepAnalysis", "Mira's Watch", "", start.strftime("%Y-%m-%d %H:%M:%S"),
+                                  end.strftime("%Y-%m-%d %H:%M:%S"), "HKCategoryValueSleepAnalysisAsleepCore"))
+        day += timedelta(days=1)
+    path = OUT / "apple_health_export" / "export.xml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text('<?xml version="1.0" encoding="UTF-8"?>\n<HealthData locale="en_US">\n' + "\n".join(rows) + "\n</HealthData>\n",
+                    encoding="utf-8", newline="\n")
 
 
 def marker():
@@ -388,5 +423,6 @@ if __name__ == "__main__":
     notes()
     more()
     newer()
+    health()
     marker()
     print(f"Wrote the demo exports to {OUT}")

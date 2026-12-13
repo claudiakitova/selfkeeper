@@ -25,6 +25,7 @@ dependencies = ["pillow>=10", "pywebview>=5", "opencv-python-headless>=4.8", "nu
 selfkeeper = "lifekeeper.lifekeeper:main"
 selfkeeper-ask = "lifekeeper.ask:main"
 selfkeeper-twin = "lifekeeper.twin:main"
+selfkeeper-well = "lifekeeper.well:main"
 selfkeeper-faces = "lifekeeper.faces:main"
 selfkeeper-collect = "lifekeeper.collect:main"
 selfkeeper-iphone = "lifekeeper.iphone:main"
