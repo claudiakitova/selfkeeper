@@ -1,13 +1,15 @@
 // A month, in labeled parts: my own words first, then trips, where I was, the people I talked to, what I listened to,
 // watched and read, how my days went, and what I wrote and looked up. Long and personal lists stay folded. Parts with
-// nothing in them aren't shown.
+// nothing in them aren't shown. A person I talked to opens their page.
 
+import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { View } from 'react-native';
+import { Pressable } from 'react-native';
 
 import { count, when, whole } from '../../core/dates.ts';
 import { moodLine, sleepLine, stepsLine, type MonthView } from '../../core/life.ts';
-import { Avatar, T } from '../kit';
+import { Avatar, Icon, T } from '../kit';
+import { useColors } from '../theme';
 import { Fact, Folded, NoteLine, TripLine } from '../parts';
 import { Section } from './rows';
 
@@ -40,6 +42,7 @@ export function MyWords({ month, add }: { month: MonthView; add: ReactNode }) {
 }
 
 export function MonthParts({ month }: { month: MonthView }) {
+  const c = useColors();
   const time = month.hours.filter(([, h]) => h >= 0.5).slice(0, 4);
   const captions = month.stories.filter(([, caption]) => caption);
   const where = month.places.length || month.visited.length;
@@ -97,7 +100,14 @@ export function MonthParts({ month }: { month: MonthView }) {
       {month.talk.length ? (
         <Section label="Who I talked to" detail="most messages first">
           {month.talk.slice(0, 5).map(([name, n]) => (
-            <View key={name} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }} accessible accessibilityLabel={`${name}, ${count(n, 'message')}`}>
+            <Pressable
+              key={name}
+              accessibilityRole="button"
+              accessibilityLabel={`${name}, ${count(n, 'message')}`}
+              accessibilityHint="Opens a page about them"
+              onPress={() => router.push({ pathname: '/person/[name]', params: { name } })}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.6 : 1 })}
+            >
               <Avatar name={name} size={34} />
               <T kind="small" style={{ flex: 1 }} lines={1}>
                 {name}
@@ -105,7 +115,8 @@ export function MonthParts({ month }: { month: MonthView }) {
               <T kind="small" soft>
                 {count(n, 'message')}
               </T>
-            </View>
+              <Icon name="chevron" size={14} color={c.faint} />
+            </Pressable>
           ))}
           {month.talk.length > 5 ? (
             <T kind="small" soft>

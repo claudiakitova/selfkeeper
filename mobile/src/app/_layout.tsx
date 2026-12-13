@@ -25,6 +25,7 @@ export default function Layout() {
           <Stack.Screen name="year/[year]" options={{ title: '' }} />
           <Stack.Screen name="month/[month]" options={{ title: '' }} />
           <Stack.Screen name="photo/[id]" options={{ title: '' }} />
+          <Stack.Screen name="person/[name]" options={{ title: '' }} />
           <Stack.Screen name="ask" options={{ title: 'Ask' }} />
           <Stack.Screen name="think" options={{ title: 'How I think' }} />
           <Stack.Screen name="twin" options={{ title: 'Ask' }} />
