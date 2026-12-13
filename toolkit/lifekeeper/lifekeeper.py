@@ -15,6 +15,7 @@ It looks everywhere inside EXPORTS_FOLDER, including inside .zip files, for:
   - Google location history: Takeout's "Semantic Location History" and the newer phone Timeline export
   - Google searches (Takeout's My Activity), ChatGPT conversations (conversations.json), a time tracker's CSV
     (aTimeLogger), and a mood diary's CSV (Daylio, DailyBean)
+  - steps a day and sleep a night: Apple Health (export.xml) and Google Fit (Takeout's Daily activity metrics.csv)
   - Instagram stories, comments I wrote on Instagram and Facebook, and period start days from Flo's data download
   - posts: Facebook and Instagram (JSON), X/Twitter (tweets.js; retweets are other people's words and are left out)
   - calendars (.ics), Google Keep notes (Takeout JSON), LinkedIn jobs (Positions.csv)
@@ -1429,6 +1430,27 @@ def folded(label, items, first=""):
     return f"<details><summary><span class=k>{label}</span> {len(items)}{glimpse}</summary><ul>{''.join(items)}</ul></details>"
 
 
+def well_section(life):
+    """What made me well (well.py): my good and hard months from my mood diary, set beside trips, sleep, steps, people,
+    work and homes. Counts only."""
+    try:  # imported here: well.py imports this file
+        from . import well
+    except ImportError:
+        import well  # noqa: E402
+    found = well.well(life)
+    if not found:
+        return []
+    months = found["months"]
+    named = lambda kind: ", ".join(when(month[0]) for month in months if month[3] == kind)  # noqa: E731
+    parts = ["<section id='well'><h2>What made me well</h2><p class=n>My good and hard months, from my mood diary, set beside the rest of "
+             "my life. A good month is in the top third of my own months, a hard one in the bottom third. This shows what went together, "
+             "not what caused what, and it doesn't diagnose anything.</p>",
+             f"<table class=people><tr><th>good months</th><td>{named('good')}</td></tr><tr><th>hard months</th><td>{named('hard')}</td></tr>"]
+    for beside in found["sides"]:
+        parts.append(f"<tr><th>{html.escape(beside['what'].lower())}</th><td>" + "<br>".join(html.escape(well.line(side)) for side in beside["sides"]) + "</td></tr>")
+    return ["".join(parts) + "</table></section>"]
+
+
 def thinking_section(life):
     """How I think (think.py): my big choices with what I wrote about why, and what matters to me, in my own words. Only
     quotes; what matters to me stays folded, as personal lists do."""
@@ -1606,6 +1628,7 @@ def render(life, title):
         body.append("<section id='trips'><h2>Trips</h2><table class=people><tr><th>when</th><th>where</th><th class=r>days</th>"
                     "<th class=r>photos</th></tr>" + rows + "</table></section>")
     body.extend(thinking_section(life))
+    body.extend(well_section(life))
     undated = life.skipped.get("photos without a date", 0)
     if undated:
         body.append(f"<section id='undated'><h2>Photos without a date</h2><p>{undated:,} photo{'s have' if undated != 1 else ' has'} no date "

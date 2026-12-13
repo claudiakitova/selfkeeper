@@ -370,6 +370,15 @@ def newer():
             note = said.get(stamp.strftime("%Y-%m-%d"), "")
             mood = "rad" if note and "Cried" not in note else dice.choice(("good", "good", "good", "meh", "rad", "bad"))
             rows.append(f'{stamp:%Y-%m-%d},{stamp.day} {stamp:%B},{stamp:%A},21:30,{mood},,,"{note}"')
+    # the rest of her diary, from 2023 to the summer of 2025, so there are enough months to set side by side (What made
+    # me well). Its own dice, and after the rows above, so they stay as they were. Trips are good months, winters harder.
+    later = random.Random(23)
+    for year, month in [*months("2023-01", "2024-02"), *months("2024-07", "2025-08")]:
+        away, dark = (year, month) in ((2023, 5), (2025, 4)), month in (11, 12, 1)
+        moods = ("rad", "rad", "good", "good", "meh") if away else ("good", "meh", "meh", "bad", "bad", "awful") if dark else ("good", "good", "good", "meh", "rad", "bad")
+        for day in range(1, 29, 2):
+            stamp = datetime(year, month, day)
+            rows.append(f'{stamp:%Y-%m-%d},{stamp.day} {stamp:%B},{stamp:%A},21:30,{later.choice(moods)},,,""')
     (OUT / "daylio_export_mira.csv").write_text("\n".join(rows) + "\n", encoding="utf-8", newline="\n")
 
 
