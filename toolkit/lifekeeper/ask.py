@@ -21,6 +21,7 @@ import time
 import urllib.error
 import urllib.request
 from collections import Counter
+from datetime import date
 from pathlib import Path
 
 try:  # installed with pip: part of the lifekeeper package
@@ -153,7 +154,7 @@ STOP = set("""a an the and or but of in on at to for with by from as is are was 
 mine you your we our us it its this that these those what when where who whom whose which how why about any ever there then than
 so not no yes if into over out up down all some more most much many can could would should will shall
 я мне меня мой моя моё мои ты вы он она оно мы они что когда где кто как почему зачем и или но в во на с со по о об к ко у за из
-от до для это этот эта эти был была было были ли же не да бы то""".split())
+от до для это этот эта эти был была было были ли же не да бы то куда""".split())
 SAME = {"met": "meet", "went": "go", "gone": "go", "bought": "buy", "began": "begin", "got": "get", "left": "leave", "saw": "see",
         "seen": "see", "took": "take", "wrote": "write", "read": "read", "ate": "eat", "ran": "run", "flew": "fly", "made": "make"}
 MONTHS = {name: number for number, names in enumerate(
@@ -180,22 +181,49 @@ def stem(word):
     return word
 
 
-FEELINGS = {stem(word) for word in """feel felt feeling feelings mood moods happy happier sad sadder upset anxious worried stressed
-calm tired lonely angry glad proud scared excited nervous настроение чувствовала чувствовал чувство грустно радостно""".split()}
-
-
-TOPICS = {stem(word): topic for group, topic in (  # a question's everyday words → the words its records use
-    ("talk talked talking chat chatted text texted message messaged wrote write friend friends", ("messag", "person")),
-    ("listen listened listening music song songs band bands", ("listen", "music")),
-    ("watch watched watching show shows series film films movie movies", ("watch",)),
-    ("work worked working job jobs hours busy", ("tim", "work", "linkedin")),
-    ("search searched google googled", ("search",)),
-    ("photo photos picture pictures travel travelled traveled trip trips", ("photo", "visit", "location")),
+HINTS = {stem(word): kinds for group, kinds in (  # everyday words that say which kind of record a question is about
+    ("vacation vacations holiday holidays trip trips travel traveled travelled traveling travelling go went gone going visit "
+     "visited visiting abroad fly flew flight flights отпуск отпуске отпуска путешествие путешествовала поездка поездке поездку "
+     "ездила ездил летала", ("trip",)),
+    ("who кто talk talked talking chat chatted text texted message messages messaged wrote write friend friends",
+     ("person", "messages")),
+    ("listen listened listening music song songs band bands", ("music",)),
+    ("watch watched watching show shows series film films movie movies", ("watched",)),
+    ("read book books", ("book read",)),
+    ("sleep slept sleeping", ("sleep",)),
+    ("mood moods feel felt feeling feelings настроение чувствовала чувствовал чувство", ("mood", "diary")),
+    ("work worked working job jobs hours busy", ("LinkedIn", "time")),
+    ("photo photos picture pictures", ("photos",)),
+    ("note notes", ("my note", "Keep note")),
+    ("search searched google googled", ("searches",)),
 ) for word in group.split()}
+# A few phrases say a kind better than their words, or say none: "where was I" is about trips, "wrote down" about notes
+# (not messages), and the "show" of "show me" isn't about films. They are read first and taken out of the question.
+HINT_PHRASES = [(re.compile(pattern), kinds) for pattern, kinds in (
+    (r"\bwhere\s+(?:was|were)\s+i\b|\bwas\s+i\s+in\b|\bbeen\s+to\b", ("trip",)),
+    (r"\b(?:wrote|write|written|jotted)\s+down\b", ("my note", "Keep note")),
+    (r"\b(?:show|tell|give)\s+me\b", ()),
+)]
+HINT_ALONE = 1.0  # a record of a hinted kind with none of the question's words: as much as a record that only has its date
+HINT_LIFT = 2.0   # a record of a hinted kind that has the question's words counts twice
+ECHO = 0.5        # a record whose whole text is one of the question's words counts half
 
 
 def words(text):
     return [stem(word) for word in (found.casefold() for found in WORD.findall(text)) if word not in STOP and not word.isdigit()]
+
+
+def hints(text):
+    """The kinds of record a question's everyday words point to, and the question without the phrases that said so.
+    "Where did I go on vacation" points to trips, "who did I talk to" to people and messages (HINTS, HINT_PHRASES)."""
+    kinds = set()
+    for pattern, said in HINT_PHRASES:
+        if pattern.search(text):
+            kinds.update(said)
+            text = pattern.sub(" ", text)
+    for word in WORD.findall(text):
+        kinds.update(HINTS.get(stem(word), ()))
+    return kinds, text
 
 
 WHY = re.compile(r"\b(?:why|how come|what made me|reasons?|почему|зачем|отчего|причин\w*)\b", re.IGNORECASE)
@@ -230,13 +258,84 @@ def around(found, scored, anchors=1, each=8):
     return sorted(best.values(), key=lambda item: item[:4])
 
 
-def dates_in(question):
-    lowered = question.casefold()
+# Seasons by the month they start in: winter is December to February, spring March to May, summer June to August, fall
+# September to November.
+SEASONS = {"winter": 12, "spring": 3, "summer": 6, "fall": 9, "autumn": 9}
+SEASONS_RU = {"зим": 12, "весн": 3, "лет": 6, "осен": 9}
+NUMBERS = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10}
+SEASON = r"(winter|spring|summer|fall|autumn)"
+COUNT = r"([0-9]{1,2}|an?|one|two|three|four|five|six|seven|eight|nine|ten)"
+EVERYDAY_DATES = [re.compile(pattern) for pattern in (
+    r"\b(?:in\s+)?(?:the\s+)?" + SEASON + r"\s+(?:of\s+)?((?:19|20)[0-9]{2})\b",  # summer 2023, in the summer of 2023
+    r"\b(?:in\s+)?(last|this)\s+" + SEASON + r"\b",                            # last summer, this winter
+    r"\b(?:in\s+)?(last|this)\s+(year|month)\b",                               # last year, this month
+    r"\b" + COUNT + r"\s+(years?|months?)\s+ago\b",                             # 3 years ago, a month ago
+    r"(?<!\w)(прошл\w*|эт\w*)\s+(зим|весн|лет|осен)\w*",                      # прошлым летом, этой зимой
+    r"(?<!\w)(?:в\s+)?(прошл\w*|эт\w*)\s+(год|месяц)\w*",                       # в прошлом году, в этом месяце
+    r"(?<!\w)([0-9]{1,2})\s+(год|года|лет|месяц|месяца|месяцев)\s+назад(?!\w)",  # 3 года назад
+    r"\b(?:in\s+(?:the\s+)?)" + SEASON + r"\b|(?<!\w)(летом|зимой|весной|осенью)(?!\w)",  # in summer, летом: any year
+)]
+
+
+def everyday_dates(lowered, today=None):
+    """The times a question names in everyday words, relative to `today` (a date or "YYYY-MM-DD", the real date when
+    left out), as spans of months ("2026-06", "2026-08"), plus the months of a season named without a year ("in summer"),
+    and the question without them. "Last summer" is the latest summer that has ended; "this summer" is the one going
+    on, or the latest one this year."""
+    day = str(today or date.today())
+    now = int(day[:4]) * 12 + int(day[5:7]) - 1
+    spans, months = [], set()
+
+    def season(start, last):
+        begun = (now // 12) * 12 + start - 1  # this year's
+        if begun > now:
+            begun -= 12  # it hasn't started yet this year: the one before
+        if last and begun + 2 >= now:
+            begun -= 12  # still going on: "last" means the one before
+        return begun, begun + 2
+
+    def found(match, kind):
+        groups = match.groups()
+        if kind == 0:
+            start = SEASONS[groups[0]]
+            first = int(groups[1]) * 12 + start - 1 - (12 if start == 12 else 0)  # the winter of 2023 is Dec 2022 to Feb 2023
+            spans.append((first, first + 2))
+        elif kind in (1, 4):
+            start = SEASONS[groups[1]] if kind == 1 else SEASONS_RU[groups[1]]
+            spans.append(season(start, groups[0].startswith(("last", "прошл"))))
+        elif kind in (2, 5):
+            back = 1 if groups[0].startswith(("last", "прошл")) else 0
+            if groups[1] in ("year", "год"):
+                year = now // 12 - back
+                spans.append((year * 12, year * 12 + 11))
+            else:
+                spans.append((now - back, now - back))
+        elif kind in (3, 6):
+            count = int(groups[0]) if groups[0].isdigit() else NUMBERS[groups[0]]
+            if groups[1].startswith(("year", "год", "лет")):
+                year = now // 12 - count
+                spans.append((year * 12, year * 12 + 11))
+            else:
+                spans.append((now - count, now - count))
+        else:
+            start = SEASONS[groups[0]] if groups[0] else {"зимой": 12, "весной": 3, "летом": 6, "осенью": 9}[groups[1]]
+            months.update((start - 1 + step) % 12 + 1 for step in range(3))
+        return " "
+
+    for kind, pattern in enumerate(EVERYDAY_DATES):
+        lowered = pattern.sub(lambda match: found(match, kind), lowered)
+    as_text = lambda number: f"{number // 12:04d}-{number % 12 + 1:02d}"  # noqa: E731
+    return [(as_text(first), as_text(last)) for first, last in spans], months, lowered
+
+
+def dates_in(question, today=None):
+    """The years, months and spans of months a question names: "in 2021", "in March", "last summer" (as of `today`)."""
+    spans, months, lowered = everyday_dates(question.casefold(), today)
     years = set(re.findall(r"\b(?:19|20)\d{2}\b", lowered))
-    months = {MONTHS[word] for word in WORD.findall(lowered) if word in MONTHS and word != "may"}
+    months |= {MONTHS[word] for word in WORD.findall(lowered) if word in MONTHS and word != "may"}
     if re.search(r"\b(?:in|of|last|this|next|since|until|before|after)\s+may\b", lowered):
         months.add(5)
-    return years, months
+    return years, months, spans
 
 
 CHAT_SHARE = 3    # chat lines take up to a third of the records found
@@ -249,55 +348,106 @@ def no_chats(found):
     return [record for record in found if record["kind"] != "chat"]
 
 
-def ranked(found, question, chat=False):
-    """The records that match the question, best first, as (-score, kind, day, n, record): by its words, and by any
-    year or month it names. Chat lines (`chat`) are many and short, so they match by words only, and only with enough of
-    the question's words (CHAT_CLOSE)."""
-    years, months = dates_in(question)
-    own = [word for word in words(question) if word not in {stem(name) for name in MONTHS}]
-    asked = list(own)
-    if any(word in FEELINGS for word in asked):  # "how did I feel" is answered by moods and diaries
-        asked += ["mood", "diary"]
-    asked += [extra for word in list(asked) for extra in TOPICS.get(word, ())]  # everyday words find the records' own words
+MONTH_WORDS = {stem(name) for name in MONTHS}
+
+
+def months_of(day):
+    """The first and last month a record's day covers, counted as in month_number: a year covers twelve."""
+    if len(day) >= 7:
+        return month_number(day), month_number(day)
+    return int(day[:4]) * 12, int(day[:4]) * 12 + 11
+
+
+def ranked(found, question, chat=False, today=None):
+    """The records that match the question, best first, as (-score, kind, day, n, record): by its words, by the kinds of
+    record its everyday words point to (HINTS), and by any time it names, as a year, a month or in everyday words
+    ("last summer", as of `today`). Chat lines (`chat`) are many and short, so they match by words only, and only with
+    enough of the question's words (CHAT_CLOSE).
+
+    How a kind hint counts. A record of a hinted kind with the question's own words counts HINT_LIFT times as much, so
+    "photos from Kraków" puts the photos taken there before a post that names the town. One with none of them still
+    counts HINT_ALONE, so "where did I go on vacation" finds trips whose text has neither word. But a hint never beats
+    the question's own words: when it has some (a name, a place), records found by the hint alone rank under every
+    record that has them, and when no record has them ("Did I ever go to Mars?") the hint finds nothing at all.
+
+    A record whose whole text is one of the question's words (a note that reads just "Japan") tells nothing the
+    question didn't, so it counts ECHO times as much, and a record with more to say (the trip to Japan) comes first.
+    Short records otherwise win, as they should: "Left Studio Kran" is the answer to "When did I leave Studio Kran?"."""
+    years, months, spans = dates_in(question, today)
+    kinds, rest = hints(everyday_dates(question.casefold(), today)[2])
+    own = [word for word in words(rest) if word not in MONTH_WORDS and word not in HINTS]
+    if chat:
+        kinds = set()
     texts = [words(f"{record['kind']} {record['text']}") for record in found]
     in_how_many = Counter(word for text in texts for word in set(text))
     average = (sum(map(len, texts)) / len(texts)) if texts else 1
-    rarity = {word: math.log(1 + (len(found) - in_how_many[word] + 0.5) / (in_how_many[word] + 0.5)) for word in dict.fromkeys(asked)}
-    whole = sum(rarity[word] for word in dict.fromkeys(own))
-    scored = []
+    rarity = {word: math.log(1 + (len(found) - in_how_many[word] + 0.5) / (in_how_many[word] + 0.5)) for word in dict.fromkeys(own)}
+    whole = sum(rarity.values())
+    asked = set(own)
+    kind_size = {}
+    dated = bool(years or months or spans)
+    spans = [(month_number(first), month_number(last)) for first, last in spans]
+    near_to = spans + [(int(year) * 12, int(year) * 12 + 11) for year in years]  # the times a record can be near to
+    scored, alone = [], []
     for record, text in zip(found, texts):
         counts = Counter(text)
         score = 0.0
-        for word in asked:
+        for word in own:
             if counts[word]:
                 score += rarity[word] * counts[word] * 2.2 / (counts[word] + 1.2 * (0.25 + 0.75 * len(text) / average))
         if chat and (score <= 0 or sum(rarity[word] for word in dict.fromkeys(own) if counts[word]) < CHAT_CLOSE * whole):
             continue
-        dated = bool(years or months)
-        in_year = record["day"][:4] in years
-        in_month = len(record["day"]) >= 7 and int(record["day"][5:7]) in months
-        on_date = dated and (not years or in_year) and (not months or in_month)
+        has_words = score > 0
+        if has_words:
+            if record["kind"] not in kind_size:
+                kind_size[record["kind"]] = len(words(record["kind"]))
+            if len(text) <= kind_size[record["kind"]] + 1:  # short enough to be one word
+                said = words(record["text"])
+                if len(said) == 1 and said[0] in asked:
+                    score *= ECHO
+        hinted = record["kind"] in kinds
+        if hinted:
+            score = score * HINT_LIFT if has_words else HINT_ALONE
+        on_date, far = False, 0.2
+        if dated:
+            first, last = months_of(record["day"])
+            in_span = any(first <= end and last >= start for start, end in spans)
+            in_year = record["day"][:4] in years
+            in_month = len(record["day"]) >= 7 and int(record["day"][5:7]) in months
+            on_date = in_span or (bool(years or months) and (not years or in_year) and (not months or in_month))
+            if near_to and not on_date:  # the further from the time asked, the lower
+                gap = min(max(0, start - last, first - end) for start, end in near_to)
+                far = 0.2 / (1 + gap / 12)
         if score > 0:  # the question's words come first; a matching date lifts them, a wrong date sinks them
-            score = score * (1.0 if not dated or on_date else 0.2) + (5.0 if on_date else 0.0)
+            score = score * (1.0 if not dated or on_date else far) + (5.0 if on_date else 0.0)
         elif on_date:  # only the date matches: these fill the rest, the person's own notes first
             score = 1.0
         if score > 0:
             kind = KINDS.index(record["kind"]) if record["kind"] in KINDS else len(KINDS)
-            scored.append((-score, kind, record["day"], len(scored), record))
+            item = [score, kind, record["day"], len(scored) + len(alone), record, has_words]
+            (alone if hinted and not has_words and own else scored).append(item)
+    lowest = min((item[0] for item in scored if item[5]), default=0.0)
+    if alone and lowest > 0:  # found by the hint alone: under every record with the question's own words, in their order
+        highest = max(item[0] for item in alone)
+        if highest >= lowest:
+            for item in alone:
+                item[0] = item[0] * (lowest * 0.5 / highest)
+        scored += alone
+    scored = [(-score, kind, day, n, record) for score, kind, day, n, record, _ in scored]
     scored.sort(key=lambda item: item[:4])
     return scored
 
 
-def best(found, question, limit=30):
+def best(found, question, limit=30, today=None):
     """The records that best match the question, the closest first. Chat lines are searched on their own and take up to
     a third of the places, or more when little else matches; among the closest, a chat line has to match twice as well
     as a note (CHAT_WEIGHT). The same exchange is shown once."""
     rest, chats = no_chats(found), [record for record in found if record["kind"] == "chat"]
-    main = ranked(rest, question)
+    main = ranked(rest, question, today=today)
     if WHY.search(question):  # "why" is answered by what the person wrote around the time it happened
         main = around(rest, main)
     side, seen = [], set()
-    for item in ranked(chats, question, chat=True) if chats else []:
+    for item in ranked(chats, question, chat=True, today=today) if chats else []:
         if item[4]["text"].casefold() not in seen:  # the same exchange, word for word, is shown once: the closest, then the earliest
             seen.add(item[4]["text"].casefold())
             side.append(item)
@@ -307,9 +457,9 @@ def best(found, question, limit=30):
     return [item[4] for item in chosen]
 
 
-def search(found, question, limit=30):
-    """The records that best match the question, oldest first."""
-    return sorted(best(found, question, limit), key=lambda record: record["day"])
+def search(found, question, limit=30, today=None):
+    """The records that best match the question, oldest first. Everyday dates ("last summer") are read as of `today`."""
+    return sorted(best(found, question, limit, today), key=lambda record: record["day"])
 
 
 # ---------- models ----------
@@ -416,9 +566,9 @@ def checked(answer, chosen):
     return " ".join(kept), [chosen[number - 1] for number in used]
 
 
-def answer(found, question, write=None, limit=30, note=None):
+def answer(found, question, write=None, limit=30, note=None, today=None):
     """The answer as text. `write(system, prompt)` is the model; without one, the matching records are shown as they are."""
-    chosen = search(found, question, limit)
+    chosen = search(found, question, limit, today)
     if not chosen:
         return "Nothing in your records matches that question."
     listed = "\n".join(f"  {line(record)}" for record in chosen)
@@ -430,7 +580,7 @@ def answer(found, question, write=None, limit=30, note=None):
     if WHY.search(question):
         prompt += f"\n\n{WHY_NOTE}"
     written = write(SYSTEM, prompt).strip()
-    closest = "\n".join(f"  {line(record)}" for record in search(found, question, 10))
+    closest = "\n".join(f"  {line(record)}" for record in search(found, question, 10, today))
     if written.rstrip(".").casefold() == NO_ANSWER.rstrip(".").casefold():
         return f"Your records don't say. The closest ones:\n{closest}"
     text, sources = checked(written, chosen)

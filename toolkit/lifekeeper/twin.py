@@ -90,6 +90,41 @@ def similar(found, message, person=None, limit=EXAMPLES):
     return out
 
 
+LOOSE = 3  # how many of the closest replies, when none is close enough
+# Greetings and filler say nothing about what a message asks, so a reply isn't close because it shares one of them.
+FILLER = {ask.stem(word) for word in """hey hi hello hiya yo heya ok okay oh ah aw lol haha hah hehe hmm yes yeah yep yup no
+nope sure thanks thank please pls dear привет приветик хай ок окей ага угу ну спасибо пожалуйста""".split()}
+
+
+def loose(found, message, person=None, limit=LOOSE):
+    """When no message I answered is like this one: my replies to the messages that share at least one word with it
+    that means something (not a small word like "you", not a greeting like "hey"), the closest first. Replies to
+    `person` come first, then the ones with the rarer shared words, then the latest. The same answer is shown once."""
+    meaningful = [word for word in dict.fromkeys(tokens(message)) if word not in ask.STOP and word not in FILLER
+                  and ask.WORD.fullmatch(word) and not word.isdigit()]
+    if not meaningful:
+        return []
+    texts = [set(tokens(pair["said"])) for pair in found]
+    in_how_many = Counter(word for text in texts for word in text if word in meaningful)
+    rarity = {word: math.log(1 + (len(found) - in_how_many[word] + 0.5) / (in_how_many[word] + 0.5)) for word in meaningful}
+    to = (person or "").casefold()
+    scored = []
+    for n, (pair, text) in enumerate(zip(found, texts)):
+        score = sum(rarity[word] for word in meaningful if word in text)
+        if score > 0:
+            scored.append((1 if to and pair["person"].casefold() == to else 0, score, pair["day"], n, pair))
+    scored.sort(key=lambda item: item[:4], reverse=True)  # theirs first, then the closest, then the latest
+    out, seen = [], set()
+    for *_, pair in scored:
+        key = pair["reply"].split("\n")[0].casefold()
+        if key not in seen:
+            seen.add(key)
+            out.append(pair)
+            if len(out) == limit:
+                break
+    return out
+
+
 def latest(found, limit=5):
     """My latest replies, one of each: how I write, when I never answered a message like this one."""
     out, seen = [], set()
@@ -207,12 +242,18 @@ def draft(found, records, message, write=None, person=None, talk=(), chars=None)
     {"kind": "nothing"}: there are no replies of mine to learn from.
     {"kind": "found", "examples"}: no model, so what I answered to messages like this (maybe none).
     {"kind": "written", "text", "examples", "records"}: a model's reply, and what it was given.
-    {"kind": "unchecked", "examples"}: the model's reply didn't pass the check, so only what I answered before."""
+    {"kind": "unchecked", "examples"}: the model's reply didn't pass the check, so only what I answered before.
+    When no message I answered is close enough, the examples are the closest few that share a word with it (loose),
+    and the result says so with "loose": True, so they can be shown as only the closest ones."""
     if not found:
         return {"kind": "nothing"}
     examples = similar(found, message, person)
+    marked = {}
+    if not examples:
+        examples = loose(found, message, person)
+        marked = {"loose": True} if examples else {}
     if write is None:
-        return {"kind": "found", "examples": examples}
+        return {"kind": "found", "examples": examples, **marked}
     more = [pair for pair in latest(found) if not any(pair is close for close in examples)]
     given = examples + more[:max(0, 5 - len(examples))]  # at least 5, to hear my voice
     given, facts, said = fitting(given, voice(found), ask.search(records, message, RECORDS) if records else [], message, person,
@@ -220,8 +261,8 @@ def draft(found, records, message, write=None, person=None, talk=(), chars=None)
     asked = prompt(given, voice(found), facts, message, person, said)
     text = checked(write(SYSTEM, asked), asked)
     if not text:
-        return {"kind": "unchecked", "examples": examples}
-    return {"kind": "written", "text": text, "examples": examples, "records": facts}
+        return {"kind": "unchecked", "examples": examples, **marked}
+    return {"kind": "written", "text": text, "examples": examples, "records": facts, **marked}
 
 
 def shown(pair):
@@ -261,7 +302,9 @@ def main():
             print(f"My twin's reply:\n  {result['text'].replace(chr(10), chr(10) + '  ')}\n")
         elif result["kind"] == "unchecked":
             print("The model's reply had a date or a number that isn't in your life, so it isn't shown.\n")
-        if result["examples"]:
+        if result.get("loose"):
+            print("I never answered a message quite like this one. The closest ones:\n" + "\n".join(shown(pair) for pair in result["examples"]))
+        elif result["examples"]:
             print("How I answered messages like this:\n" + "\n".join(shown(pair) for pair in result["examples"]))
         else:
             print("I never answered a message like this one.")

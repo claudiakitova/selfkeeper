@@ -134,12 +134,12 @@ export function line(entry: Entry): string {
 
 /** Python's [^\W_]+: letters and numbers in any language. */
 const WORD = /[\p{L}\p{N}]+/gu;
-const STOP = new Set(
+export const STOP = new Set(
   `a an the and or but of in on at to for with by from as is are was were be been am do did does have has had i me my
 mine you your we our us it its this that these those what when where who whom whose which how why about any ever there then than
 so not no yes if into over out up down all some more most much many can could would should will shall
 я мне меня мой моя моё мои ты вы он она оно мы они что когда где кто как почему зачем и или но в во на с со по о об к ко у за из
-от до для это этот эта эти был была было были ли же не да бы то`.split(/\s+/),
+от до для это этот эта эти был была было были ли же не да бы то куда`.split(/\s+/),
 );
 const SAME: Record<string, string> = {
   met: 'meet', went: 'go', gone: 'go', bought: 'buy', began: 'begin', got: 'get', left: 'leave', saw: 'see', seen: 'see',
@@ -170,25 +170,44 @@ export function stem(given: string): string {
   return word;
 }
 
-const FEELINGS = new Set(
-  `feel felt feeling feelings mood moods happy happier sad sadder upset anxious worried stressed
-calm tired lonely angry glad proud scared excited nervous настроение чувствовала чувствовал чувство грустно радостно`
-    .split(/\s+/)
-    .map(stem),
-);
-
-/** A question's everyday words → the words its records use. */
-const TOPICS = new Map<string, string[]>();
-for (const [group, topic] of [
-  ['talk talked talking chat chatted text texted message messaged wrote write friend friends', ['messag', 'person']],
-  ['listen listened listening music song songs band bands', ['listen', 'music']],
-  ['watch watched watching show shows series film films movie movies', ['watch']],
-  ['work worked working job jobs hours busy', ['tim', 'work', 'linkedin']],
-  ['search searched google googled', ['search']],
-  ['photo photos picture pictures travel travelled traveled trip trips', ['photo', 'visit', 'location']],
+/** Everyday words that say which kind of record a question is about (ask.py: HINTS). */
+const HINTS = new Map<string, string[]>();
+for (const [group, kinds] of [
+  [
+    'vacation vacations holiday holidays trip trips travel traveled travelled traveling travelling go went gone going visit ' +
+      'visited visiting abroad fly flew flight flights отпуск отпуске отпуска путешествие путешествовала поездка поездке поездку ' +
+      'ездила ездил летала',
+    ['trip'],
+  ],
+  ['who кто talk talked talking chat chatted text texted message messages messaged wrote write friend friends', ['person', 'messages']],
+  ['listen listened listening music song songs band bands', ['music']],
+  ['watch watched watching show shows series film films movie movies', ['watched']],
+  ['read book books', ['book read']],
+  ['sleep slept sleeping', ['sleep']],
+  ['mood moods feel felt feeling feelings настроение чувствовала чувствовал чувство', ['mood', 'diary']],
+  ['work worked working job jobs hours busy', ['LinkedIn', 'time']],
+  ['photo photos picture pictures', ['photos']],
+  ['note notes', ['my note', 'Keep note']],
+  ['search searched google googled', ['searches']],
 ] as [string, string[]][]) {
-  for (const word of group.split(' ')) TOPICS.set(stem(word), topic);
+  for (const word of group.split(' ')) HINTS.set(stem(word), kinds);
 }
+
+// Python's \b: a word is letters, numbers and _ in any language
+const B = '(?<![\\p{L}\\p{N}_])';
+const E = '(?![\\p{L}\\p{N}_])';
+const W = '[\\p{L}\\p{N}_]';
+
+/** A few phrases say a kind better than their words, or say none (ask.py: HINT_PHRASES). They are read first and taken
+ * out of the question. */
+const HINT_PHRASES: [RegExp, string[]][] = [
+  [new RegExp(`${B}where\\s+(?:was|were)\\s+i${E}|${B}was\\s+i\\s+in${E}|${B}been\\s+to${E}`, 'gu'), ['trip']],
+  [new RegExp(`${B}(?:wrote|write|written|jotted)\\s+down${E}`, 'gu'), ['my note', 'Keep note']],
+  [new RegExp(`${B}(?:show|tell|give)\\s+me${E}`, 'gu'), []],
+];
+const HINT_ALONE = 1.0; // a record of a hinted kind with none of the question's words: as much as a record that only has its date
+const HINT_LIFT = 2.0; // a record of a hinted kind that has the question's words counts twice
+const ECHO = 0.5; // a record whose whole text is one of the question's words counts half
 
 const MONTH_WORDS = new Set([...MONTHS.keys()].map(stem));
 
@@ -199,14 +218,105 @@ export function words(text: string): string[] {
     .map(stem);
 }
 
-/** The years and months a question names: "in 2021", "in March", "в марте 2021". */
-export function datesIn(question: string): { years: Set<string>; months: Set<number> } {
-  const lowered = casefold(question);
-  // Python's \b: a word is letters, numbers and _ in any language
+/** The kinds of record a question's everyday words point to, and the question without the phrases that said so
+ * (ask.py: hints). `text` is casefolded. */
+function hints(text: string): { kinds: Set<string>; rest: string } {
+  const kinds = new Set<string>();
+  for (const [pattern, said] of HINT_PHRASES) {
+    pattern.lastIndex = 0;
+    if (pattern.test(text)) {
+      for (const kind of said) kinds.add(kind);
+      text = text.replace(pattern, ' ');
+    }
+  }
+  for (const word of text.match(WORD) ?? []) for (const kind of HINTS.get(stem(word)) ?? []) kinds.add(kind);
+  return { kinds, rest: text };
+}
+
+/** Seasons by the month they start in: winter is December to February, spring March to May, summer June to August,
+ * fall September to November. */
+const SEASONS: Record<string, number> = { winter: 12, spring: 3, summer: 6, fall: 9, autumn: 9 };
+const SEASONS_RU: Record<string, number> = { зим: 12, весн: 3, лет: 6, осен: 9 };
+const SEASON_WORDS_RU: Record<string, number> = { зимой: 12, весной: 3, летом: 6, осенью: 9 };
+const NUMBERS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const SEASON = '(winter|spring|summer|fall|autumn)';
+const COUNT = '([0-9]{1,2}|an?|one|two|three|four|five|six|seven|eight|nine|ten)';
+const EVERYDAY_DATES = [
+  `${B}(?:in\\s+)?(?:the\\s+)?${SEASON}\\s+(?:of\\s+)?((?:19|20)[0-9]{2})${E}`, // summer 2023, in the summer of 2023
+  `${B}(?:in\\s+)?(last|this)\\s+${SEASON}${E}`, // last summer, this winter
+  `${B}(?:in\\s+)?(last|this)\\s+(year|month)${E}`, // last year, this month
+  `${B}${COUNT}\\s+(years?|months?)\\s+ago${E}`, // 3 years ago, a month ago
+  `(?<!${W})(прошл${W}*|эт${W}*)\\s+(зим|весн|лет|осен)${W}*`, // прошлым летом, этой зимой
+  `(?<!${W})(?:в\\s+)?(прошл${W}*|эт${W}*)\\s+(год|месяц)${W}*`, // в прошлом году, в этом месяце
+  `(?<!${W})([0-9]{1,2})\\s+(год|года|лет|месяц|месяца|месяцев)\\s+назад(?!${W})`, // 3 года назад
+  `${B}(?:in\\s+(?:the\\s+)?)${SEASON}${E}|(?<!${W})(летом|зимой|весной|осенью)(?!${W})`, // in summer, летом: any year
+].map((pattern) => new RegExp(pattern, 'gu'));
+
+/** "2026-12-13": today on this phone. */
+function todayHere(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+/**
+ * The times a question names in everyday words, relative to `today` ("YYYY-MM-DD", the phone's date when left out), as
+ * spans of months ["2026-06", "2026-08"], plus the months of a season named without a year ("in summer"), and the
+ * question without them (ask.py: everyday_dates). "Last summer" is the latest summer that has ended; "this summer" is
+ * the one going on, or the latest one this year.
+ */
+function everydayDates(lowered: string, today?: string): { spans: [string, string][]; months: Set<number>; rest: string } {
+  const day = today ?? todayHere();
+  const now = Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1;
+  const spans: [number, number][] = [];
+  const months = new Set<number>();
+  const season = (start: number, last: boolean): [number, number] => {
+    let begun = Math.floor(now / 12) * 12 + start - 1; // this year's
+    if (begun > now) begun -= 12; // it hasn't started yet this year: the one before
+    if (last && begun + 2 >= now) begun -= 12; // still going on: "last" means the one before
+    return [begun, begun + 2];
+  };
+  const isLast = (word: string) => word.startsWith('last') || word.startsWith('прошл');
+  const found = (kind: number, groups: (string | undefined)[]): string => {
+    const [one, two] = groups as string[];
+    if (kind === 0) {
+      const start = SEASONS[one];
+      const first = Number(two) * 12 + start - 1 - (start === 12 ? 12 : 0); // the winter of 2023 is Dec 2022 to Feb 2023
+      spans.push([first, first + 2]);
+    } else if (kind === 1 || kind === 4) {
+      spans.push(season(kind === 1 ? SEASONS[two] : SEASONS_RU[two], isLast(one)));
+    } else if (kind === 2 || kind === 5) {
+      const back = isLast(one) ? 1 : 0;
+      if (two === 'year' || two === 'год') {
+        const year = Math.floor(now / 12) - back;
+        spans.push([year * 12, year * 12 + 11]);
+      } else spans.push([now - back, now - back]);
+    } else if (kind === 3 || kind === 6) {
+      const count = /^[0-9]+$/.test(one) ? Number(one) : NUMBERS[one];
+      if (two.startsWith('year') || two.startsWith('год') || two.startsWith('лет')) {
+        const year = Math.floor(now / 12) - count;
+        spans.push([year * 12, year * 12 + 11]);
+      } else spans.push([now - count, now - count]);
+    } else {
+      const start = one ? SEASONS[one] : SEASON_WORDS_RU[two];
+      for (let step = 0; step < 3; step++) months.add(((start - 1 + step) % 12) + 1);
+    }
+    return ' ';
+  };
+  EVERYDAY_DATES.forEach((pattern, kind) => {
+    lowered = lowered.replace(pattern, (...match) => found(kind, match.slice(1, -2)));
+  });
+  const asText = (n: number) => `${String(Math.floor(n / 12)).padStart(4, '0')}-${String((n % 12) + 1).padStart(2, '0')}`;
+  return { spans: spans.map(([first, last]) => [asText(first), asText(last)]), months, rest: lowered };
+}
+
+/** The years, months and spans of months a question names: "in 2021", "in March", "в марте 2021", "last summer" (as of
+ * `today`). */
+export function datesIn(question: string, today?: string): { years: Set<string>; months: Set<number>; spans: [string, string][] } {
+  const { spans, months, rest: lowered } = everydayDates(casefold(question), today);
   const years = new Set(lowered.match(/(?<![\p{L}\p{N}_])(?:19|20)\p{Nd}{2}(?![\p{L}\p{N}_])/gu) ?? []);
-  const months = new Set((lowered.match(WORD) ?? []).filter((word) => MONTHS.has(word) && word !== 'may').map((word) => MONTHS.get(word) as number));
+  for (const word of lowered.match(WORD) ?? []) if (MONTHS.has(word) && word !== 'may') months.add(MONTHS.get(word) as number);
   if (/(?<![\p{L}\p{N}_])(?:in|of|last|this|next|since|until|before|after)\s+may(?![\p{L}\p{N}_])/u.test(lowered)) months.add(5);
-  return { years, months };
+  return { years, months, spans };
 }
 
 /** A question that asks why (ask.py: WHY). It's answered by what the person wrote around the time it happened. */
@@ -291,32 +401,58 @@ export function noChats(found: Entry[]): Entry[] {
   return parts(found).rest;
 }
 
+/** The first and last month a record's day covers, counted as in monthNumber: a year covers twelve (ask.py: months_of). */
+function monthsOf(day: string): [number, number] {
+  if (day.length >= 7) return [monthNumber(day), monthNumber(day)];
+  const year = Number(day.slice(0, 4)) * 12;
+  return [year, year + 11];
+}
+
+/** How many words each kind's name has, as `words` counts them. */
+const kindSize = new Map<string, number>();
+
 /**
- * The records that match the question, best first (ask.py: ranked): by its words, and by any year or month it names.
- * Chat lines (`chat`) are many and short, so they match by words only, and only with enough of the question's words.
+ * The records that match the question, best first (ask.py: ranked): by its words, by the kinds of record its everyday
+ * words point to (HINTS), and by any time it names, as a year, a month or in everyday words ("last summer", as of
+ * `today`). Chat lines (`chat`) are many and short, so they match by words only, and only with enough of the question's
+ * words.
+ *
+ * How a kind hint counts. A record of a hinted kind with the question's own words counts HINT_LIFT times as much, so
+ * "photos from Kraków" puts the photos taken there before a post that names the town. One with none of them still
+ * counts HINT_ALONE, so "where did I go on vacation" finds trips whose text has neither word. But a hint never beats the
+ * question's own words: when it has some (a name, a place), records found by the hint alone rank under every record
+ * that has them, and when no record has them ("Did I ever go to Mars?") the hint finds nothing at all.
+ *
+ * A record whose whole text is one of the question's words (a note that reads just "Japan") tells nothing the question
+ * didn't, so it counts ECHO times as much, and a record with more to say (the trip to Japan) comes first. Short records
+ * otherwise win, as they should: "Left Studio Kran" is the answer to "When did I leave Studio Kran?".
  */
-function ranked(found: Entry[], question: string, chat = false): Scored[] {
-  const { years, months } = datesIn(question);
-  const own = words(question).filter((word) => !MONTH_WORDS.has(word));
-  const asked = [...own];
-  if (asked.some((word) => FEELINGS.has(word))) asked.push('mood', 'diary'); // "how did I feel" is answered by moods and diaries
-  for (const word of [...asked]) asked.push(...(TOPICS.get(word) ?? [])); // everyday words find the records' own words
+function ranked(found: Entry[], question: string, chat = false, today?: string): Scored[] {
+  const { years, months, spans: named } = datesIn(question, today);
+  const { kinds: pointed, rest } = hints(everydayDates(casefold(question), today).rest);
+  const own = words(rest).filter((word) => !MONTH_WORDS.has(word) && !HINTS.has(word));
+  const kinds = chat ? new Set<string>() : pointed;
   const { lengths, counts: allCounts, inHowMany, average } = prepare(found);
   const rarity = new Map<string, number>();
-  for (const word of asked) {
+  for (const word of own) {
     if (rarity.has(word)) continue;
     const seen = inHowMany.get(word) ?? 0;
     rarity.set(word, Math.log(1 + (found.length - seen + 0.5) / (seen + 0.5)));
   }
   const ownOnce = [...new Set(own)];
+  const asked = new Set(own);
   let whole = 0;
   for (const word of ownOnce) whole += rarity.get(word) as number;
-  const dated = years.size > 0 || months.size > 0;
-  const scored: Scored[] = [];
+  const dated = years.size > 0 || months.size > 0 || named.length > 0;
+  const spans = named.map(([first, last]) => [monthNumber(first), monthNumber(last)] as [number, number]);
+  const nearTo = [...spans, ...[...years].map((year) => [Number(year) * 12, Number(year) * 12 + 11] as [number, number])]; // the times a record can be near to
+  type Item = Scored & { words: boolean };
+  const scored: Item[] = [];
+  const alone: Item[] = [];
   found.forEach((entry, i) => {
     const counts = allCounts[i];
     let score = 0;
-    for (const word of asked) {
+    for (const word of own) {
       const n = counts.get(word) ?? 0;
       if (n) score += ((rarity.get(word) as number) * n * 2.2) / (n + 1.2 * (0.25 + (0.75 * lengths[i]) / average));
     }
@@ -325,14 +461,50 @@ function ranked(found: Entry[], question: string, chat = false): Scored[] {
       for (const word of ownOnce) if (counts.get(word)) shared += rarity.get(word) as number;
       if (score <= 0 || shared < CHAT_CLOSE * whole) return;
     }
-    const inYear = years.has(entry.day.slice(0, 4));
-    const inMonth = entry.day.length >= 7 && months.has(Number(entry.day.slice(5, 7)));
-    const onDate = dated && (!years.size || inYear) && (!months.size || inMonth);
-    if (score > 0) score = score * (!dated || onDate ? 1.0 : 0.2) + (onDate ? 5.0 : 0.0); // a matching date lifts them, a wrong date sinks them
+    const hasWords = score > 0;
+    if (hasWords) {
+      if (!kindSize.has(entry.kind)) kindSize.set(entry.kind, words(entry.kind).length);
+      if (lengths[i] <= (kindSize.get(entry.kind) as number) + 1) {
+        // short enough to be one word
+        const said = words(entry.text);
+        if (said.length === 1 && asked.has(said[0])) score *= ECHO;
+      }
+    }
+    const hinted = kinds.has(entry.kind);
+    if (hinted) score = hasWords ? score * HINT_LIFT : HINT_ALONE;
+    let onDate = false;
+    let far = 0.2;
+    if (dated) {
+      const [first, last] = monthsOf(entry.day);
+      const inSpan = spans.some(([start, end]) => first <= end && last >= start);
+      const inYear = years.has(entry.day.slice(0, 4));
+      const inMonth = entry.day.length >= 7 && months.has(Number(entry.day.slice(5, 7)));
+      onDate = inSpan || ((years.size > 0 || months.size > 0) && (!years.size || inYear) && (!months.size || inMonth));
+      if (nearTo.length && !onDate) {
+        // the further from the time asked, the lower
+        const gap = Math.min(...nearTo.map(([start, end]) => Math.max(0, start - last, first - end)));
+        far = 0.2 / (1 + gap / 12);
+      }
+    }
+    if (score > 0) score = score * (!dated || onDate ? 1.0 : far) + (onDate ? 5.0 : 0.0); // a matching date lifts them, a wrong date sinks them
     else if (onDate) score = 1.0; // only the date matches: these fill the rest, the person's own notes first
-    if (score > 0) scored.push({ score: -score, kind: kindIndex(entry.kind), day: entry.day, n: scored.length, entry });
+    if (score > 0) {
+      const item = { score, kind: kindIndex(entry.kind), day: entry.day, n: scored.length + alone.length, entry, words: hasWords };
+      (hinted && !hasWords && own.length ? alone : scored).push(item);
+    }
   });
-  return scored.sort(order);
+  let lowest = 0;
+  let any = false;
+  for (const item of scored) {
+    if (item.words && (!any || item.score < lowest)) [lowest, any] = [item.score, true];
+  }
+  if (alone.length && lowest > 0) {
+    // found by the hint alone: under every record with the question's own words, in their order
+    const highest = Math.max(...alone.map((item) => item.score));
+    if (highest >= lowest) for (const item of alone) item.score = item.score * ((lowest * 0.5) / highest);
+    scored.push(...alone);
+  }
+  return scored.map(({ score, kind, day, n, entry }) => ({ score: -score, kind, day, n, entry })).sort(order);
 }
 
 /**
@@ -340,13 +512,13 @@ function ranked(found: Entry[], question: string, chat = false): Scored[] {
  * take up to a third of the places, or more when little else matches; among the closest, a chat line has to match twice
  * as well as a note. The same exchange is shown once.
  */
-export function rank(found: Entry[], question: string, limit = 30): Entry[] {
+export function rank(found: Entry[], question: string, limit = 30, today?: string): Entry[] {
   const { rest, chats } = parts(found);
-  let main = ranked(rest, question);
+  let main = ranked(rest, question, false, today);
   if (WHY.test(question)) main = around(rest, main); // "why" is answered by what the person wrote around the time
   const side: Scored[] = [];
   const seen = new Set<string>();
-  for (const item of chats.length ? ranked(chats, question, true) : []) {
+  for (const item of chats.length ? ranked(chats, question, true, today) : []) {
     const key = casefold(item.entry.text);
     if (seen.has(key)) continue;
     seen.add(key);
@@ -357,9 +529,10 @@ export function rank(found: Entry[], question: string, limit = 30): Entry[] {
   return chosen.sort(order).map((item) => item.entry);
 }
 
-/** The records that best match the question, oldest first, as the computer lists them (ask.py: search). */
-export function search(found: Entry[], question: string, limit = 30): Entry[] {
-  return byDay(rank(found, question, limit));
+/** The records that best match the question, oldest first, as the computer lists them (ask.py: search). Everyday dates
+ * ("last summer") are read as of `today`, "YYYY-MM-DD", the phone's date when left out. */
+export function search(found: Entry[], question: string, limit = 30, today?: string): Entry[] {
+  return byDay(rank(found, question, limit, today));
 }
 
 const byDay = (entries: Entry[]) => [...entries].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
@@ -420,12 +593,12 @@ export function prompt(chosen: Entry[], question: string): string {
 }
 
 /** As many of the best records as fit in `chars` together with SYSTEM: a model on a phone reads about 4,000 tokens. */
-export function fitting(found: Entry[], question: string, chars = Infinity, limit = 30): Entry[] {
+export function fitting(found: Entry[], question: string, chars = Infinity, limit = 30, today?: string): Entry[] {
   for (let n = limit; n > 5; n -= 5) {
-    const chosen = search(found, question, n);
+    const chosen = search(found, question, n, today);
     if (SYSTEM.length + prompt(chosen, question).length <= chars) return chosen;
   }
-  return search(found, question, Math.min(5, limit));
+  return search(found, question, Math.min(5, limit), today);
 }
 
 /** Three questions this life can answer, to try: `first`, or when you first talked to the person you wrote to most;
@@ -460,13 +633,13 @@ export type Answer =
   | { kind: 'unsure' | 'unchecked'; records: Entry[]; top: Entry[] };
 
 /** The answer to a question (ask.py: answer). Without a model, the matching records; with one, a checked answer. */
-export async function answer(found: Entry[], question: string, write?: Write, chars = Infinity, limit = 30): Promise<Answer> {
-  const top = rank(found, question, 5);
+export async function answer(found: Entry[], question: string, write?: Write, chars = Infinity, limit = 30, today?: string): Promise<Answer> {
+  const top = rank(found, question, 5, today);
   if (!top.length) return { kind: 'nothing' };
-  if (!write) return { kind: 'found', records: search(found, question, limit), top };
-  const chosen = fitting(found, question, chars, limit);
+  if (!write) return { kind: 'found', records: search(found, question, limit, today), top };
+  const chosen = fitting(found, question, chars, limit, today);
   const written = (await write(SYSTEM, prompt(chosen, question))).trim();
-  const closest = search(found, question, 10);
+  const closest = search(found, question, 10, today);
   if (casefold(written.replace(/\.+$/, '')) === casefold(NO_ANSWER.replace(/\.+$/, ''))) return { kind: 'unsure', records: closest, top };
   const { text, sources } = checked(written, chosen);
   if (!text) return { kind: 'unchecked', records: closest, top };

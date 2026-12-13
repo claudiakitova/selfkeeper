@@ -204,7 +204,12 @@ QUESTIONS = [
     "Когда я познакомилась с Лео?", "Когда у мамы день рождения?", "Что было в мае 2023?", "Did I ever go to Mars?",
     "Why did I leave Studio Kran?", "When did I leave Studio Kran?", "Почему я ушла из Studio Kran?", "How come I moved in with Leo?",
     "Where are my keys?", "What did I tell Leo about dinner?", "Did Grandpa's knee get better?", "Что я писала маме про вечер?",  # her chats answer these
+    "where did I go on vacation last summer?", "when was I in Japan", "Where did I travel in the summer of 2023?",  # everyday words
+    "Where was I in summer 2021?", "What did I watch last year?", "How did I sleep last winter?", "What music did I listen to 2 years ago?",
+    "Who did I talk to this year?", "What did I write down about Japan?", "What photos did I take last month?",
+    "How did I feel in the spring of 2024?", "Show me the books I read", "Куда я ездила прошлым летом?", "Что я делала 3 года назад?",
 ]
+TODAY = "2026-12-13"  # "last summer" and the like are read as of this day, so the fixtures stay the same
 
 
 def demo_ask():
@@ -216,9 +221,10 @@ def demo_ask():
     numbered = lambda records: [place[id(record)] for record in records]  # noqa: E731
     questions = []
     for question in QUESTIONS:
-        years, months = ask.dates_in(question)
+        years, months, spans = ask.dates_in(question, TODAY)
         questions.append({"question": question, "words": ask.words(question), "years": sorted(years), "months": sorted(months),
-                          "found": numbered(ask.search(found, question)), "closest": numbered(ask.search(found, question, 10))})
+                          "spans": [list(span) for span in spans], "found": numbered(ask.search(found, question, today=TODAY)),
+                          "closest": numbered(ask.search(found, question, 10, TODAY))})
     sent = {}
     ask.answer(found, "When did I meet Leo?", lambda system, prompt: sent.update(system=system, prompt=prompt) or ask.NO_ANSWER)
     ask.answer(found, "Why did I leave Studio Kran?", lambda system, prompt: sent.update(why=prompt) or ask.NO_ANSWER)
@@ -240,7 +246,7 @@ def demo_ask():
         text, sources = ask.checked(written, leo)
         checks.append({"answer": written, "sentences": ask.sentences(written), "text": text, "sources": [in_leo[id(s)] for s in sources]})
     return {"records": [[record["day"], record["kind"], record["text"]] for record in found], "lines": [ask.line(record) for record in found],
-            "questions": questions, "system": sent["system"], "prompt": sent["prompt"], "why_prompt": sent["why"], "no_answer": ask.NO_ANSWER,
+            "today": TODAY, "questions": questions, "system": sent["system"], "prompt": sent["prompt"], "why_prompt": sent["why"], "no_answer": ask.NO_ANSWER,
             "leo": numbered(leo), "checks": checks}
 
 
@@ -252,12 +258,21 @@ def demo_think():
 MESSAGES = [("See you at 7?", None), ("see you at seven?", "Leo Hart"), ("Как ты, дочка?", None), ("did you eat?", None), ("❤️", None),
             ("What time is the meeting?", "Daniel Ross"), ("dinner tonight?", None), ("how are you", "Grandpa"),
             ("Are you coming to the party on Sunday?", None), ("I love you", None), ("can you send me the photo", "Mom"),
-            ("When did you meet Leo?", "Anna Berg"), ("Lunch?", "daniel ross"), ("zzz", None), ("", None)]
+            ("When did you meet Leo?", "Anna Berg"), ("Lunch?", "daniel ross"), ("zzz", None), ("", None),
+            ("Hey! Are you free for coffee on Saturday?", "Anna Berg"), ("Hey! Are you free for coffee on Saturday?", None),
+            ("Hi! Did you see the game?", None), ("hey!", None), ("Привет! Как прошёл концерт?", "Mom")]
 WRITTEN = [('"yes! see you at 7"', "See you at 7?"), ("Their reply: yes! I'll bring 12 bottles. see you at 7", "See you at 7?"),
            ("«да, в 7»\n", "в 7?"), ("on my way\nthere by 9", "See you at 7?"), ("We met on Mar 14, 2021.", "When did we meet?"),
            ("They replied:  'ok. 1,122 messages later, still here!'", "1122"), ("“miss you more. home by 8”", "home by 8"), ("  ", "x")]
 VOICES = [["ok", "on my way 🙂", "haha yes", "no idea 🙂", "see you there ✨", "fine", "Maybe.", "sure\nat 7", "ok!\nbringing wine", "yes\nyes\nyes"],
           ["Thank you. I will call you tomorrow!"] * 20, ["ок", "Да.", "уже еду", "Хорошо.", "нет...", "ёлки ❤️"], ["one", "two", "three", "four"]]
+
+
+def draft_of(found, message, person):
+    """What the twin shows without a model: the replies (by their place in the list) and whether they are only the closest."""
+    result = twin.draft(found, [], message, person=person)
+    place = {id(pair): n for n, pair in enumerate(found)}
+    return {"examples": [place[id(pair)] for pair in result["examples"]], "loose": result.get("loose", False)}
 
 
 def demo_twin():
@@ -275,7 +290,8 @@ def demo_twin():
                [("one", "1"), ("two", "2"), ("three", "3"), ("four", "4")], chars=len(twin.SYSTEM) + 700)
     twin.draft(found, records, "zzz", lambda system, asked: sent.update(unknown=asked) or "yes")
     return {"count": len(found), "voice": twin.voice(found), "latest": numbered(twin.latest(found)),
-            "messages": [{"message": message, "person": person, "tokens": twin.tokens(message), "similar": numbered(twin.similar(found, message, person))}
+            "messages": [{"message": message, "person": person, "tokens": twin.tokens(message), "similar": numbered(twin.similar(found, message, person)),
+                          "loose": numbered(twin.loose(found, message, person)), "draft": draft_of(found, message, person)}
                          for message, person in MESSAGES],
             "system": sent["system"], "prompt": sent["prompt"], "short": sent["short"], "unknown": sent["unknown"],
             "written": {"kind": whole["kind"], "text": whole["text"], "examples": numbered(whole["examples"]),
