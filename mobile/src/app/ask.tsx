@@ -234,7 +234,7 @@ export default function Ask() {
         multiline={drafting}
         above={
           canDraft ? (
-            <DraftBar on={drafting} toggle={() => setDrafting(!drafting)} people={people} person={person} choose={setPerson} />
+            <DraftBar on={drafting} writes={status === 'ready'} toggle={() => setDrafting(!drafting)} people={people} person={person} choose={setPerson} />
           ) : null
         }
         bottom={keyboard ? 10 : insets.bottom + 10}

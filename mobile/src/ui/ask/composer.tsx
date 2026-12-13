@@ -27,7 +27,7 @@ export function Composer({
   label: string;
   /** the microphone, where there is one: listening now or not, and what a tap does */
   mic?: { listening: boolean; press: () => void } | null;
-  /** a pasted message can have several lines: the return key starts a new one, and only the button sends */
+  /** a pasted message can have several lines: the field shows them all; the return key still sends */
   multiline?: boolean;
   above?: ReactNode;
   bottom: number;
@@ -47,9 +47,9 @@ export function Composer({
             placeholder={placeholder}
             placeholderTextColor={c.soft}
             multiline={multiline}
-            returnKeyType={multiline ? 'default' : 'send'}
-            submitBehavior={multiline ? 'newline' : 'submit'}
-            onSubmitEditing={multiline ? undefined : send}
+            returnKeyType="send"
+            submitBehavior="submit"
+            onSubmitEditing={send}
             autoFocus={autoFocus}
             accessibilityLabel={label}
           />
@@ -84,18 +84,22 @@ export function Composer({
 /** Draft my reply to a message: a button while it's closed; opened, its name, a way to close it, and who wrote it. */
 export function DraftBar({
   on,
+  writes,
   toggle,
   people,
   person,
   choose,
 }: {
   on: boolean;
+  /** the phone's own AI is there to write a new reply; without it, what I answered before is what shows */
+  writes: boolean;
   toggle: () => void;
   people: string[];
   person: string | null;
   choose: (person: string | null) => void;
 }) {
   const c = useColors();
+  const title = writes ? 'Draft my reply to a message' : 'See how I answered a message like this';
   if (!on) {
     return (
       <Pressable
@@ -107,7 +111,7 @@ export function DraftBar({
       >
         <Icon name="message" size={15} color={c.accent} />
         <T kind="small" style={{ color: c.accent, fontWeight: '700' }}>
-          Draft my reply to a message
+          {title}
         </T>
       </Pressable>
     );
@@ -117,7 +121,7 @@ export function DraftBar({
       <View style={styles.head}>
         <Icon name="message" size={17} color={c.accent} />
         <T kind="subheading" style={{ flex: 1 }}>
-          Draft my reply to a message
+          {title}
         </T>
         <Pressable
           accessibilityRole="button"

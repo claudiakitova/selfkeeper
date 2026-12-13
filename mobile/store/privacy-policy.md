@@ -36,7 +36,7 @@ Under "Add to my digital self", a button opens a service's own download page (fo
 
 ## Deleting it
 
-In Selfkeeper, open Me → Start again. Everything Selfkeeper kept is deleted. Deleting the app does the same. Your photos, and the files you added, stay where they were. Each download can also be removed on its own under "Add to my digital self".
+In Selfkeeper, open Me → Delete everything and start over. Everything Selfkeeper kept is deleted. Deleting the app does the same. Your photos, and the files you added, stay where they were. Each download can also be removed on its own under "Add to my digital self".
 
 ## Children
 

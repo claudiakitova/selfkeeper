@@ -18,7 +18,7 @@ export function BuildingCard({ now, onPhotos }: { now: Building; onPhotos: (() =
   const share = now.total ? now.done / now.total : 0;
   return (
     <Card tint="accent" style={{ marginTop: 8, gap: 12 }}>
-      <T kind="subheading">{`My digital self: ${now.done} of ${now.total} parts in`}</T>
+      <T kind="subheading">{`My digital self: ${now.done} of ${now.total} added`}</T>
       <View
         accessibilityRole="progressbar"
         accessibilityValue={{ min: 0, max: now.total, now: now.done }}

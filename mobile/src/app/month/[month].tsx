@@ -5,7 +5,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
-import { count, monthTitle, when } from '../../core/dates.ts';
+import { count, monthTitle, SHORT, when } from '../../core/dates.ts';
 import { monthCover } from '../../core/story.ts';
 import { Button, Screen, T, Thumb } from '../../ui/kit';
 import { useLife } from '../../ui/LifeContext';
@@ -37,6 +37,9 @@ export default function Month() {
   const before = index > 0 ? keys[index - 1] : undefined;
   const after = index >= 0 && index < keys.length - 1 ? keys[index + 1] : undefined;
   const year = month.month.slice(0, 4);
+  // the month before or after on its button: "February" in the same year, "Dec 2022" in another, so it always fits
+  const near = (other: string) =>
+    other.startsWith(year) ? monthTitle(other).replace(` ${year}`, '') : `${SHORT[Number(other.slice(5, 7)) - 1]} ${other.slice(0, 4)}`;
   const home = life.homes.get(month.month);
   const sub = [home ? `Home: ${home}` : '', month.photos ? count(month.photos, 'photo') : ''].filter(Boolean).join(' · ');
   const coverPhoto = cover ? photos.get(cover) : undefined;
@@ -93,7 +96,7 @@ export default function Month() {
                 : null}
             </View>
           ) : (
-            <Strip ids={strip.slice(1)} n={4} onPress={(id) => router.push({ pathname: '/photo/[id]', params: { id } })} />
+            <Strip ids={month.photoIds.length <= 4 ? strip : strip.slice(1)} n={4} onPress={(id) => router.push({ pathname: '/photo/[id]', params: { id } })} />
           )}
           {all && month.photoIds.length > SHOWN ? (
             <T kind="small" soft>
@@ -111,8 +114,8 @@ export default function Month() {
       ) : null}
 
       <StepLinks
-        before={before ? { title: monthTitle(before).replace(` ${year}`, ''), go: () => router.replace(`/month/${before}`) } : undefined}
-        after={after ? { title: monthTitle(after).replace(` ${year}`, ''), go: () => router.replace(`/month/${after}`) } : undefined}
+        before={before ? { title: near(before), go: () => router.replace(`/month/${before}`) } : undefined}
+        after={after ? { title: near(after), go: () => router.replace(`/month/${after}`) } : undefined}
         up={{ title: `All of ${year}`, go: () => router.navigate(`/year/${year}`) }}
       />
       <View style={{ height: space.gap }} />

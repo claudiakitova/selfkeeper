@@ -1,5 +1,5 @@
-// The first screen's pages again (your digital self, what it knows, what it gives you, under the hood, in your hands, how
-// long it takes), opened from Me, under What's kept, and privacy.
+// The full pages about my digital self (what it is, what it knows, what it gives me, under the hood, in my hands, how
+// long it takes), opened from Me, under What's kept, and privacy. The first launch shows only two short ones.
 
 import { router } from 'expo-router';
 

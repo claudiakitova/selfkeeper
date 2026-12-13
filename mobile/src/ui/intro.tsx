@@ -1,6 +1,7 @@
-// The first pages: your digital self as a whole, what it knows, what it gives you, what's under the hood, how it stays
-// true and yours, and how long it takes. They describe the digital self Selfkeeper makes, in full. Swipe or press Next.
-// Before anything is read they lead to Where to start (start.tsx); Me opens them again, under What's kept, and privacy (app/intro.tsx).
+// The pages about the digital self Selfkeeper makes. Before anything is read there are two short ones (FIRST): what it
+// is, on one screen without scrolling, and that it stays true and mine. They lead to Where to start (start.tsx). The
+// full pages (INTRO: what it knows, what it gives you, what's under the hood, how long it takes) are for whoever wants
+// to read more: Me opens them, under What's kept, and privacy (app/intro.tsx). Swipe or press Next.
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
@@ -83,6 +84,30 @@ function DigitalSelf() {
       <Point icon="lock" tint="book" title={"It's yours for good"}>
         It lives on your phone, with no account and no cloud. It stays yours even if a company closes or you lose an
         account.
+      </Point>
+    </>
+  );
+}
+
+/** The first page someone sees: what Selfkeeper is, in three points, on one screen. It also says what "your twin" is,
+ * the one word of the app that needs saying. */
+function InShort() {
+  return (
+    <>
+      <Prints size={104} />
+      <T kind="display">Your digital self</T>
+      <T soft>
+        Selfkeeper puts your life together from what you already have: your photos, chats, posts and notes. It all
+        stays on this phone.
+      </T>
+      <Point icon="past" tint="time" title="It remembers">
+        Every year and month: where you were, who you talked to, what happened.
+      </Point>
+      <Point icon="search" tint="search" title="It answers">
+        Ask it about your life. Each answer shows the notes, messages and photos it comes from.
+      </Point>
+      <Point icon="message" tint="post" title="It can write like you">
+        It learns how you write from your own messages and drafts a reply your way. That part is called your twin.
       </Point>
     </>
   );
@@ -194,7 +219,7 @@ function UnderTheHood() {
         It reads only the date and place saved with each photo. The pictures stay in your photo library, never copied,
         changed or uploaded.
       </Point>
-      <Point icon="download" tint="post" title="Downloads">
+      <Point icon="download" tint="post" title="Copies of your data">
         Every company lets you download a copy of your data. Selfkeeper reads the text in it (chats, posts, lists and
         places) and leaves the photos and videos out.
       </Point>
@@ -226,7 +251,7 @@ function UnderTheHood() {
 }
 
 /** Truth and control: your word wins, every answer has a source, and nothing leaves. */
-function InYourHands() {
+function InYourHands({ short = false }: { short?: boolean }) {
   return (
     <>
       <T kind="display">In your hands</T>
@@ -237,14 +262,17 @@ function InYourHands() {
       <Point icon="search" tint="search" title="Every answer has a source">
         Each answer shows the lines it comes from, with their dates, so you can check it.
       </Point>
-      <Point icon="info" tint="plain" title="Guesses are marked">
-        Where Selfkeeper works something out, like your home in a given year, it says it&apos;s a guess.
-      </Point>
+      {short ? null : (
+        <Point icon="info" tint="plain" title="Guesses are marked">
+          Where Selfkeeper works something out, like your home in a given year, it says it&apos;s a guess.
+        </Point>
+      )}
       <Point icon="lock" tint="book" title="Nothing leaves">
         No account, no cloud, no ads and no tracking. Nothing about you is sent anywhere.
       </Point>
       <Point icon="restart" tint="watch" title="Gone when you say">
-        Start again deletes everything Selfkeeper kept. Your photos and files stay where they were.
+        Delete everything and start over, under Me, removes all that Selfkeeper kept. Your photos and files stay where
+        they were.
       </Point>
     </>
   );
@@ -275,8 +303,14 @@ function HowLong() {
 
 export type Page = { name: string; body: ReactNode };
 
-/** The pages before Where to start, and under Me: the digital self as a whole, what it knows, what it gives you,
- * under the hood, in your hands, how long it takes. */
+/** The two pages before Where to start: short, because someone who just opened the app wants to get in. */
+export const FIRST: Page[] = [
+  { name: 'Your digital self', body: <InShort /> },
+  { name: 'In your hands', body: <InYourHands short /> },
+];
+
+/** The full pages, under Me: the digital self as a whole, what it knows, what it gives you, under the hood, in your
+ * hands, how long it takes. */
 export const INTRO: Page[] = [
   { name: 'Your digital self', body: <DigitalSelf /> },
   { name: 'What it knows', body: <WhatItKnows /> },

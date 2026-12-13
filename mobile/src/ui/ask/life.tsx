@@ -98,11 +98,11 @@ function Matches({ top, all }: { top: Entry[]; all: Entry[] }) {
   const rest = all.filter((entry) => !top.includes(entry));
   return (
     <>
-      <Label>Closest match</Label>
+      <Label>Best match</Label>
       <Lines entries={top.slice(0, 1)} big />
       {next.length ? (
         <>
-          <Label>Also close</Label>
+          <Label>Other matches</Label>
           <Lines entries={next} />
         </>
       ) : null}

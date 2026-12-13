@@ -34,25 +34,39 @@ export default function More() {
     setMessage(await addDownloads());
   };
   const canAdd = sample || !canAddFiles ? undefined : add;
+  // what the steps end with, so they never stop at "they email me a link"
+  const last = sample
+    ? 'When the file is on this phone, I add it here with Add the file. That works in my own life, not in the made-up one.'
+    : 'When the file is on this phone, I tap Add the file here and pick it.';
   const card = (part: Part) => {
     if (part.id === 'photos') return <PhotosCard key="photos" part={part} photos={life?.photos ?? 0} onRead={canReadPhotos && !sample ? startWithPhotos : undefined} />;
     const s = SOURCES.find((x) => x.id === part.id);
-    return s ? <SourceCard key={s.id} source={s} read={onTimeline(s)} add={canAdd} /> : null;
+    return s ? <SourceCard key={s.id} source={s} read={onTimeline(s)} add={canAdd} last={last} /> : null;
   };
 
   return (
     <Screen padTop={false}>
       <Card tint="accent">
-        <T kind="heading">{built.done === built.total ? `My digital self: all ${built.total} parts in` : `My digital self: ${built.done} of ${built.total} parts in`}</T>
+        <T kind="heading">{built.done === built.total ? `My digital self: all ${built.total} added` : `My digital self: ${built.done} of ${built.total} added`}</T>
         <Bar done={built.done} total={built.total} track={c.card} />
         {sample ? (
           <>
             <T kind="small">
-              This is the made-up life, with every part in. Start my own to add my photos and downloads: Mira stays here to look at,
-              under Me.
+              This is the made-up life, with everything added. My own starts with my photos, or with a file I downloaded. Mira stays
+              here to look at, under Me.
             </T>
             {/* the one button that works here, so it's the one that stands out */}
-            {canAddFiles ? <Button title="Start my own life" onPress={startWithDownloads} /> : null}
+            <Button
+              title="Start my own life"
+              icon={canReadPhotos ? 'camera' : undefined}
+              onPress={canReadPhotos ? startWithPhotos : startWithDownloads}
+              disabled={!canReadPhotos && !canAddFiles}
+            />
+            {!canReadPhotos && !canAddFiles ? (
+              <T kind="tiny" soft>
+                Starting my own life works on a phone.
+              </T>
+            ) : null}
           </>
         ) : next ? (
           <>
@@ -69,7 +83,7 @@ export default function More() {
       {nextSource ? (
         <>
           <Label>Next step</Label>
-          <SourceCard source={nextSource} read={false} add={canAdd} startOpen />
+          <SourceCard source={nextSource} read={false} add={canAdd} last={last} startOpen />
         </>
       ) : null}
 
@@ -99,7 +113,7 @@ export default function More() {
           {stage === 'in' ? (
             <Group>
               {parts.map((part, i) => (
-                <InRow key={part.id} part={part} photos={life?.photos ?? 0} add={canAdd} last={i === parts.length - 1} />
+                <InRow key={part.id} part={part} photos={life?.photos ?? 0} add={canAdd} then={last} last={i === parts.length - 1} />
               ))}
             </Group>
           ) : stage !== 'skip' ? (
@@ -269,7 +283,20 @@ async function openIt(opener: Opener) {
   }
 }
 
-function SourceCard({ source, read, add, startOpen = false }: { source: Source; read: boolean; add?: () => void; startOpen?: boolean }) {
+function SourceCard({
+  source,
+  read,
+  add,
+  last,
+  startOpen = false,
+}: {
+  source: Source;
+  read: boolean;
+  add?: () => void;
+  /** the step after the service's own: adding the file here */
+  last: string;
+  startOpen?: boolean;
+}) {
   const { checklist } = useLife();
   const [open, setOpen] = useState(startOpen);
   const state = checklist[source.id];
@@ -306,20 +333,20 @@ function SourceCard({ source, read, add, startOpen = false }: { source: Source; 
           <Status tone={tone}>{status}</Status>
         </View>
       </Pressable>
-      {open ? <Steps source={source} read={read} add={add} /> : null}
+      {open ? <Steps source={source} read={read} add={add} last={last} /> : null}
     </Card>
   );
 }
 
 /** A service's steps, the button to where they start, "Add the file", and the marks I can set. */
-function Steps({ source, read, add }: { source: Source; read: boolean; add?: () => void }) {
+function Steps({ source, read, add, last }: { source: Source; read: boolean; add?: () => void; last: string }) {
   const { checklist, mark } = useLife();
   const state = checklist[source.id];
   const today = () => localDay(Date.now()); // read when a chip is pressed, not while drawing
   const opener = android && source.androidOpen ? source.androidOpen : source.open;
   return (
     <View style={{ gap: 10 }}>
-      {(android && source.android ? source.android : source.steps).map((step, i) => (
+      {[...(android && source.android ? source.android : source.steps), last].map((step, i) => (
         <View key={step} style={{ flexDirection: 'row', gap: 8 }}>
           <T kind="small" soft style={{ width: 18 }}>
             {i + 1}.
@@ -352,7 +379,7 @@ function Steps({ source, read, add }: { source: Source; read: boolean; add?: () 
 }
 
 /** A part that's in, as one line: a tap opens its steps, to add a newer copy. */
-function InRow({ part, photos, add, last }: { part: Part; photos: number; add?: () => void; last?: boolean }) {
+function InRow({ part, photos, add, then, last }: { part: Part; photos: number; add?: () => void; then: string; last?: boolean }) {
   const c = useColors();
   const [open, setOpen] = useState(false);
   const source = SOURCES.find((s) => s.id === part.id);
@@ -385,7 +412,7 @@ function InRow({ part, photos, add, last }: { part: Part; photos: number; add?: 
       </Pressable>
       {open && source ? (
         <View style={{ paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line }}>
-          <Steps source={source} read add={add} />
+          <Steps source={source} read add={add} last={then} />
         </View>
       ) : null}
     </View>

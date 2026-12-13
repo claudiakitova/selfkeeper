@@ -57,10 +57,10 @@ export function topNumbers(life: Life | null, countries: number): Figure[] {
     .map(([n, one, many]) => ({ n: thousands(n), what: n === 1 ? one : many }));
 }
 
-/** "4 of 13 parts in · next: WhatsApp", the line under "Add to my digital self". */
+/** "4 of 13 added · next: WhatsApp", the line under "Add to my digital self". */
 export function progressLine(b: Building): string {
-  const done = `${b.done} of ${b.total} parts in`;
-  if (!b.next) return b.done ? `All ${b.total} parts in` : done;
+  const done = `${b.done} of ${b.total} added`;
+  if (!b.next) return b.done ? `All ${b.total} added` : done;
   return `${done} · next: ${b.next.name}`;
 }
 

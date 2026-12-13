@@ -4,7 +4,7 @@ import { ActivityIndicator, Linking, StyleSheet, View } from 'react-native';
 
 import { thousands } from '../core/dates.ts';
 import { android } from './device';
-import { INTRO, Pager, Prints } from './intro';
+import { FIRST, Pager, Prints } from './intro';
 import { Button, Card, Gap, IconTile, Screen, T } from './kit';
 import { useLife } from './LifeContext';
 import { useColors } from './theme';
@@ -18,11 +18,11 @@ export function Loading() {
   );
 }
 
-/** The first screen: your digital self, under the hood, how long it takes, what it gives you, then where to start. Someone who was already
- * asked for their photos, or hit a problem, opens on Where to start, where the answer is. */
+/** The first screen: two short pages (what your digital self is, and that it stays yours), then where to start.
+ * Someone who was already asked for their photos, or hit a problem, opens on Where to start, where the answer is. */
 export function Welcome() {
   const { access, problem, canReadPhotos } = useLife();
-  const pages = [...INTRO, { name: 'Where to start', body: <WhereToStart /> }];
+  const pages = [...FIRST, { name: 'Where to start', body: <WhereToStart /> }];
   const asked = canReadPhotos && access === 'none';
   return <Pager pages={pages} skip start={problem || asked ? pages.length - 1 : 0} />;
 }
@@ -34,7 +34,10 @@ function WhereToStart() {
     <>
       <View style={{ gap: 8 }}>
         <T kind="display">Where to start</T>
-        <T soft>Your digital self starts with your photos. You can add the rest later.</T>
+        <T soft>
+          Start with your photos: in a minute or two they give you your months, homes and trips. Chats, posts and music can
+          come later, one at a time, whenever you like.
+        </T>
       </View>
       <Card style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
         <IconTile name="lock" tint="book" />
@@ -64,7 +67,7 @@ function WhereToStart() {
         </T>
       ) : null}
       <Button title="Look around a made-up life first" kind="plain" onPress={startWithSample} />
-      {canAddFiles ? <Button title="Start with my downloads instead" kind="quiet" onPress={startWithDownloads} /> : null}
+      {canAddFiles ? <Button title="Start with a copy of my data instead" kind="quiet" onPress={startWithDownloads} /> : null}
       {problem ? (
         <T kind="small" style={{ color: c.bad }}>
           {problem}

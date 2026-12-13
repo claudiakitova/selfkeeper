@@ -36,7 +36,12 @@ const LOOK: Record<string, [IconName, Hue]> = {
   searches: ['search', 'search'],
   music: ['music', 'music'],
   watched: ['watch', 'watch'],
+  sleep: ['moon', 'time'],
+  steps: ['visited', 'place'],
 };
+
+/** A kind in plainer words, where its own name needs knowing the service. */
+const NAMED: Record<string, string> = { 'Keep note': 'Google Keep note', time: 'time tracker', 'location history': 'Google Maps history' };
 
 /** Lines on their own card, or `bare` inside a card that's already there. */
 export function Lines({ entries, numbered, big, bare }: { entries: Entry[]; numbered?: boolean; big?: boolean; bare?: boolean }) {
@@ -71,7 +76,7 @@ function Line({ entry, n, last, big }: { entry: Entry; n?: number; last?: boolea
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${n ? `${n}. ` : ''}${when(entry.day)}, ${entry.kind}. ${entry.text}`}
+      accessibilityLabel={`${n ? `${n}. ` : ''}${when(entry.day)}, ${NAMED[entry.kind] ?? entry.kind}. ${entry.text}`}
       accessibilityHint={entry.day.length >= 7 ? 'Opens that month' : 'Opens that year'}
       onPress={open}
       style={({ pressed }) => [styles.line, { backgroundColor: pressed ? c.field : 'transparent' }]}
@@ -83,7 +88,7 @@ function Line({ entry, n, last, big }: { entry: Entry; n?: number; last?: boolea
           <T kind="small" style={{ fontWeight: '700' }}>
             {when(entry.day)}
           </T>
-          <T kind="small" soft>{`  ${entry.kind}`}</T>
+          <T kind="small" soft>{`  ${NAMED[entry.kind] ?? entry.kind}`}</T>
         </T>
         <T kind={big ? 'body' : 'small'} lines={big ? undefined : 4}>
           {entry.text}

@@ -101,11 +101,11 @@ export default function Me() {
         <Row
           icon="restart"
           tint="calendar"
-          title="Start again"
+          title="Delete everything and start over"
           danger
           onPress={() =>
             Alert.alert(
-              'Start again?',
+              'Delete everything and start over?',
               'Selfkeeper forgets everything it kept: what it read from your photos and downloads, your notes, homes and plans. Your photos and files stay as they are.',
               [
                 { text: 'Keep everything', style: 'cancel' },
