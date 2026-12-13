@@ -22,6 +22,7 @@ import {
   monthLine,
   moodWords,
   mostTalked,
+  personYear,
   shorten,
   stayLength,
   tripsInOrder,
@@ -277,4 +278,15 @@ test('lines are short and cut at a word', () => {
     ],
   };
   assert.equal(yearLine(year), 'Fjords with Ana · Bergen'); // the longest trip first
+});
+
+test("a year opened from a person's page says what that year was with them", () => {
+  const year = life.years.find((y) => y.year === '2021') as YearView;
+  const daniel = personYear(year, 'Daniel Ross');
+  assert.ok(daniel);
+  assert.equal(daniel.title, 'Me and Daniel Ross in 2021');
+  assert.match(daniel.line, /^Daniel Ross and I wrote to each other in \d+ months of 2021, most in [A-Z][a-z]+\.$/);
+  assert.equal(personYear(year, 'Nobody'), null);
+  const one = { year: '2020', months: [{ ...(life.months.get('2024-05') as MonthView), month: '2020-02', talk: [['Ana', 3]] as [string, number][] }] };
+  assert.equal(personYear(one, 'Ana')?.line, 'Ana and I wrote to each other in February 2020.');
 });

@@ -2,7 +2,7 @@
 // places I've been in the order I first went. Plain functions over a Life, so the screens stay simple and the rules are
 // tested in Node.
 
-import { count, joined, monthTitle, span, when } from './dates.ts';
+import { count, joined, MONTH_NAMES, monthTitle, span, when } from './dates.ts';
 import { mostCommon, type MonthView, type Person, type YearView } from './life.ts';
 import { fixed1, type Trip } from './places.ts';
 
@@ -450,4 +450,21 @@ export function photoBack(set: string | undefined, trips: Pick<Trip, 'start' | '
   }
   if (kind === 'day' && /^\d{4}-\d{2}-\d{2}$/.test(key)) return `Back to ${when(key)}`;
   return 'Back';
+}
+
+/**
+ * A person's year, for the top of a year's page opened from their page ("When we talked"): "Daniel Ross and I wrote to
+ * each other in 9 months of 2021, most in March." null when we didn't write that year.
+ */
+export function personYear(year: Pick<YearView, 'year' | 'months'>, name: string): { title: string; line: string } | null {
+  const months = year.months.map((m) => [m.month, m.talk.find(([who]) => who === name)?.[1] ?? 0] as [string, number]).filter(([, n]) => n > 0);
+  if (!months.length) return null;
+  const most = months.reduce((a, b) => (b[1] > a[1] ? b : a));
+  const monthName = (month: string) => MONTH_NAMES[Number(month.slice(5, 7)) - 1];
+  const who = name.endsWith(' (group)') ? `The ${name.replace(' (group)', '')} group and I` : `${name} and I`;
+  const line =
+    months.length === 1
+      ? `${who} wrote to each other in ${monthName(months[0][0])} ${year.year}.`
+      : `${who} wrote to each other in ${months.length} months of ${year.year}, most in ${monthName(most[0])}.`;
+  return { title: `Me and ${name.replace(' (group)', '')} in ${year.year}`, line };
 }

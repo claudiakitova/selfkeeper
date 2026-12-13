@@ -8,7 +8,7 @@ import { View } from 'react-native';
 
 import { MONTH_NAMES, when } from '../../../../core/dates.ts';
 import { homeRuns } from '../../../../core/life.ts';
-import { firstsByMonth, monthCover, monthLine, mostTalked, yearCover, yearHome, yearLead } from '../../../../core/story.ts';
+import { firstsByMonth, monthCover, monthLine, mostTalked, personYear, yearCover, yearHome, yearLead } from '../../../../core/story.ts';
 import { Button, Screen, T } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
 import { NoteLine } from '../../../../ui/parts';
@@ -16,7 +16,8 @@ import { BigPicture, Head, PictureRow, RowCard, Section, SectionLabel, StepLinks
 import { space } from '../../../../ui/theme';
 
 export default function Year() {
-  const { year: key } = useLocalSearchParams<{ year: string }>();
+  // ?person=Daniel%20Ross: opened from a person's "When we talked", the year with them says itself at the top
+  const { year: key, person } = useLocalSearchParams<{ year: string; person?: string }>();
   const { life, photos } = useLife();
   const year = life?.years.find((y) => y.year === key);
   const photoOf = useMemo(() => (id: string) => photos.get(id), [photos]);
@@ -38,6 +39,7 @@ export default function Year() {
   const monthNotes = year.months.flatMap((month) => month.notes);
   const coverPhoto = cover ? photos.get(cover) : undefined;
   const lead = yearLead(year);
+  const withThem = person ? personYear(year, person) : null;
   const home = yearHome(year, lead);
 
   return (
@@ -50,6 +52,17 @@ export default function Year() {
         {/* the year in short leads the page, in words; the rows below say what each part was */}
         {lead ? <T>{lead}</T> : null}
       </View>
+
+      {withThem && person ? (
+        <Section label={withThem.title}>
+          <T kind="small">{withThem.line}</T>
+          <Button
+            title={`Back to ${person.replace(' (group)', '')}`}
+            kind="quiet"
+            onPress={() => router.navigate({ pathname: '/person/[name]', params: { name: person } })}
+          />
+        </Section>
+      ) : null}
 
       {cover ? (
         <BigPicture
@@ -114,8 +127,8 @@ export default function Year() {
       ) : null}
 
       <StepLinks
-        before={before ? { title: before.year, go: () => router.replace(`/year/${before.year}`) } : undefined}
-        after={after ? { title: after.year, go: () => router.replace(`/year/${after.year}`) } : undefined}
+        before={before ? { title: before.year, go: () => router.replace({ pathname: '/year/[year]', params: { year: before.year, ...(person ? { person } : {}) } }) } : undefined}
+        after={after ? { title: after.year, go: () => router.replace({ pathname: '/year/[year]', params: { year: after.year, ...(person ? { person } : {}) } }) } : undefined}
         up={{ title: 'All my years', go: () => router.navigate('/(story)/story') }}
       />
       <View style={{ height: space.gap }} />
