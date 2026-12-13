@@ -57,16 +57,11 @@ SAID = {
     "When did I last talk to Sofia?": "The last message between Sofia Lind and me was on Aug 24, 2025.",
     "when did I last text my mum": "The last message between Mom and me was on Aug 28, 2025.",
     # mood
-    "when was I happiest": "My mood diary covers 32 months: 2 mostly rad, 22 mostly good, 5 mostly meh and 3 mostly bad. The best "
-                           "months were May 2023 and Apr 2025 (mostly rad), and the hardest months were Dec 2023, Nov 2024 and "
-                           "Jan 2025 (mostly bad).",
-    "when was i sad": "My mood diary covers 32 months: 2 mostly rad, 22 mostly good, 5 mostly meh and 3 mostly bad. The hardest "
-                      "months were Dec 2023, Nov 2024 and Jan 2025 (mostly bad), and the best months were May 2023 and Apr 2025 "
-                      "(mostly rad).",
-    "was I happy last year?": "In 2025 my mood diary covers 8 months: 1 mostly rad, 5 mostly good, 1 mostly meh and 1 mostly bad. "
-                              "The best month was Apr 2025 (mostly rad), and the hardest month was Jan 2025 (mostly bad).",
-    "Was I stressed in the spring of 2024?": "From March to May 2024 my mood diary covers 3 months, all mostly good.",
-    "how did I feel in May 2024": "In May 2024 my mood diary covers 1 month, mostly good.",
+    "when was I happiest": "From January 2023 to August 2025 I marked my mood on 448 days: 2 months were mostly rad, 22 mostly good, 5 mostly meh and 3 mostly bad. My best months were May 2023 and Apr 2025, and my hardest were Dec 2023, Nov 2024 and Jan 2025.",
+    "when was i sad": "From January 2023 to August 2025 I marked my mood on 448 days: 2 months were mostly rad, 22 mostly good, 5 mostly meh and 3 mostly bad. My hardest months were Dec 2023, Nov 2024 and Jan 2025, and my best were May 2023 and Apr 2025.",
+    "was I happy last year?": "In 2025 I marked my mood on 112 days: 1 month was mostly rad, 5 mostly good, 1 mostly meh and 1 mostly bad. My best month was Apr 2025, and my hardest was Jan 2025.",
+    "Was I stressed in the spring of 2024?": "From March to May 2024 I marked my mood on 42 days, and every month was mostly good.",
+    "how did I feel in May 2024": "In May 2024 I marked my mood on 14 days, mostly good.",
     # sleep and steps
     "am I sleeping worse than I used to?": "In my latest 3 months with a sleep record, Apr 2025 to Jun 2025, I slept 7 h 16 min a "
                                            "night on average. In the 15 months with a record before that, Jan 2024 to Mar 2025, "
@@ -86,10 +81,10 @@ SAID = {
 }
 
 # Questions that are none of the shapes, or whose numbers the records don't hold: no sentence at all.
-NO_SUMMARY = ["what did I do last Christmas", "what happened", "what have I been up to recently", "when did I get my cat?", "lisbn",
-              "what did i do for my bday", "did i ever go to brazil", "When did I meet Leo?", "Who did I talk to this year?",
+NO_SUMMARY = ["what did I do last Christmas", "what happened", "what have I been up to recently", "lisbn",
+              "what did i do for my bday", "did i ever go to brazil", "Who did I talk to this year?",
               "what was my last trip with Leo",
-              "How many steps did I walk in April 2025?", "How many hours did I work in 2024?",
+              "How many hours did I work in 2024?",
               "how many books about Japan did I read"]
 
 
@@ -150,6 +145,9 @@ class Answers(unittest.TestCase):
             return sum(int(re.match(r"([\d,]+) photo", r["text"]).group(1).replace(",", "")) for r in of("photos", year)
                        if re.match(r"\d", r["text"]))
 
+        def marked(year=""):
+            return sum(int(re.search(r"\((\d+) days?\)", r["text"]).group(1)) for r in of("mood", year))
+
         def moods(year=""):
             return Counter(re.match(r"Mood mostly (\w+)", r["text"]).group(1) for r in of("mood", year))
 
@@ -176,8 +174,8 @@ class Answers(unittest.TestCase):
             "how many messages did I get in 2025": [2025, sum(int(n) for r in of("messages", "2025") for n in re.findall(r"\((\d+)\)", r["text"]))],
             "how many messages did I send Anna in 2020": [2020, monthly("Anna Berg", "2020")],
             "how many msgs with mum in 2021": [2021, monthly("Mom", "2021")],
-            "when was I happiest": [len(of("mood")), moods()["rad"], moods()["good"], moods()["meh"], moods()["bad"]],
-            "was I happy last year?": [2025, sum(mood_2025.values()), mood_2025["rad"], mood_2025["good"], mood_2025["meh"], mood_2025["bad"]],
+            "when was I happiest": [marked(), moods()["rad"], moods()["good"], moods()["meh"], moods()["bad"]],
+            "was I happy last year?": [2025, marked("2025"), mood_2025["rad"], mood_2025["good"], mood_2025["meh"], mood_2025["bad"]],
             "am I sleeping worse than I used to?": [3, int(sum(sleep[-3:]) / 3) // 60, int(sum(sleep[-3:]) / 3) % 60, len(sleep) - 3,
                                                     int(sum(sleep[:-3]) / (len(sleep) - 3)) // 60, int(sum(sleep[:-3]) / (len(sleep) - 3)) % 60],
             "do I walk less than before": [3, int(sum(steps[-3:]) / 3), len(steps) - 3, int(sum(steps[:-3]) / (len(steps) - 3))],
@@ -304,6 +302,38 @@ class Answers(unittest.TestCase):
         self.assertEqual([record["text"].split(":")[0] for record in least],
                          ["Sofia Lind", "Daniel Ross", "Mom", "Grandpa", "Leo Hart", "Anna Berg"])
         self.assertNotIn("· time ·", ask.answer(self.found, "how many times did I go to Lisbon", today=TODAY))
+
+    def test_round_four_one_sentence(self):
+        """Where the numbers allow, one sentence instead of a list (findings 15 to 18 of Dec 13, 2026)."""
+        said = {
+            # 15. sleep and steps over a year or a span
+            "how did I sleep in 2024": "In 2024 I slept 7 h 7 min a night on average. My best month was Nov 2024 (7 h 34 min), and my worst was "
+                                       "May 2024 (5 h 46 min).",
+            "how many steps a day do I walk": "From January 2024 to June 2025 I walked 6,667 steps a day on average. My most active month was "
+                                              "Apr 2025 (9,514 steps), and my least active was Jun 2025 (6,011).",
+            "How many steps did I walk in April 2025?": "In April 2025 I walked 9,514 steps a day on average.",
+            # 16. two years side by side, and a side my records don't reach
+            "was I happier in 2022 or 2024": "My mood diary starts in January 2023 and ends in August 2025, so I have none for 2022. "
+                                             "In 2024, 9 of 12 months were mostly good or better.",
+            "was I happier in 2023 or 2024": "About the same: 9 of 12 months were mostly good or better in 2023, and 9 of 12 in 2024.",
+            "did I sleep more in 2024 or 2025": "In 2024 I slept 7 h 7 min a night on average, and in 2025 7 h 19 min.",
+            "did I take more photos in 2021 or 2022": "I took more photos in 2021: 45, against 36 in 2022.",
+            "did I text more in 2021 or 2022": "My chats had more messages in 2021: 975, against 837 in 2022.",
+            # 17. a place counted, and when
+            "how many times did I go to Lisbon": "I went to Lisbon twice: Aug 2021 and Jul 2022.",
+            "how many days was I in Istanbul": "I was in Istanbul for 5 days: May 19 to 23, 2023.",
+            "when was I in Tokyo": "I was in Tokyo from Apr 5 to 18, 2025.",
+            "When did I go to Lisbon?": "I was in Lisbon twice: Aug 13 to 21, 2021 and Jul 2 to 7, 2022.",
+            "when did I meet Leo": "On Mar 14, 2021, my note says: “Met Leo: At Anna's birthday party.”",
+            "when did I get my cat": "On Mar 9, 2024, my note says: “Adopted Pixel the cat.”",
+            "how many ppl did i text in 2023": "In 2023 I wrote with 6 people. The most were Anna Berg (174), Leo Hart (163) and Grandpa (129).",
+            # 18. the days I marked my mood, as a person would say it
+            "what was my mood in March 2023": "In March 2023 I marked my mood on 14 days, mostly good.",
+            "was I happy in 2024": "In 2024 I marked my mood on 168 days: 9 months were mostly good, 2 mostly meh and 1 mostly bad. "
+                                   "My hardest month was Nov 2024.",
+        }
+        for question, sentence in said.items():
+            self.assertEqual(self.summary(question), sentence, question)
 
     def test_holidays_are_times(self):
         spans = lambda question, day=TODAY: ask.dates_in(question, day)[2]  # noqa: E731

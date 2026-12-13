@@ -46,6 +46,8 @@ export type Reading = {
   newest?: boolean;
   /** for a question about how I felt around something: the record it is about (ask.ts: anchor) */
   anchor?: Entry | null;
+  /** for a question that asks when: the record the search puts first */
+  top?: Entry | null;
 };
 
 /** One or two sentences, and the records behind them, the most telling first. */
@@ -489,33 +491,54 @@ const mood: Shape = (found, reading) => {
   const months = found.filter((entry) => entry.kind === 'mood' && (!time || inside(entry, time[1], time[2])));
   const word = new Map(months.map((entry) => [entry, MOOD.exec(entry.text)?.[1] ?? '']));
   if (!months.length || ![...word.values()].every((said) => MOODS.includes(said))) return null;
-  const counts = new Map(MOODS.map((said) => [said, months.filter((entry) => word.get(entry) === said).length]));
-  const head = time ? `${capital(during(time[0]))} my` : 'My';
-  const kept = MOODS.filter((said) => counts.get(said));
-  if (kept.length === 1) {
-    return { text: `${head} mood diary covers ${count(months.length, 'month')}, ${months.length > 1 ? 'all ' : ''}mostly ${kept[0]}.`, records: months };
-  }
-  const sentence = `${head} mood diary covers ${count(months.length, 'month')}: ${joined(kept.map((said) => `${counts.get(said)} mostly ${said}`))}.`;
-  const best = months.filter((entry) => word.get(entry) === kept[0]);
-  const hardest = months.filter((entry) => word.get(entry) === kept[kept.length - 1]);
-  const which = (group: Entry[], name: string) =>
-    group.length > 3
-      ? `${name} were ${count(group.length, 'month')}`
-      : `${name} ${group.length === 1 ? 'month was' : 'months were'} ${joined(group.map((entry) => when(entry.day)))}`;
-  const others = months.filter((entry) => !best.includes(entry) && !hardest.includes(entry));
-  const [good, bad] = [kept[0], kept[kept.length - 1]];
-  if (has(SAD, text)) {
-    // asked about the hard times: those first
-    return {
-      text: `${sentence} ${which(hardest, 'The hardest')} (mostly ${bad}), and ${which(best, 'the best')} (mostly ${good}).`,
-      records: [...hardest, ...best, ...others],
-    };
-  }
-  return {
-    text: `${sentence} ${which(best, 'The best')} (mostly ${good}), and ${which(hardest, 'the hardest')} (mostly ${bad}).`,
-    records: [...best, ...hardest, ...others],
-  };
+  return moodSaid(months, time, reading, has(SAD, text));
 };
+
+/** The sentence of mood and moodRu (answers.py: mood_said): the days I marked my mood in a time, how many months were
+ * mostly which word, and the best and the hardest months when there are three or fewer of them. */
+function moodSaid(months: Entry[], time: Time | null, reading: Reading, sad: boolean): Summary {
+  const russian = Boolean(reading.russian);
+  const said = months.map((entry) => MOOD_DAYS.exec(entry.text) as RegExpExecArray);
+  const word = new Map(months.map((entry, i) => [entry, said[i][1]]));
+  const days = said.reduce((sum, found) => sum + Number(found[2]), 0);
+  const counts = new Map(MOODS.map((mood_) => [mood_, months.filter((entry) => word.get(entry) === mood_).length]));
+  const kept = MOODS.filter((mood_) => counts.get(mood_));
+  const best = months.filter((entry) => word.get(entry) === kept[0]);
+  const hardest = kept.length > 1 ? months.filter((entry) => word.get(entry) === kept[kept.length - 1]) : [];
+  const others = months.filter((entry) => !best.includes(entry) && !hardest.includes(entry));
+  const records = sad ? [...hardest, ...best, ...others] : [...best, ...hardest, ...others];
+  const [first, last] = [monthNumber(months[0].day), monthNumber(months[months.length - 1].day)];
+  if (russian) {
+    const head = capital(time ? saidDuring(time) : `${ru.during(first, last)} года`);
+    const verb = past(reading, 'я отметила настроение', 'я отметил настроение') ?? 'настроение отмечено';
+    const marked = `${head} ${verb} ${many(days, ...DAYS_RU)}`;
+    const say = (mood_: string) => MOODS_RU.get(mood_) as string;
+    if (months.length === 1) return { text: `${marked}, чаще всего «${say(kept[0])}».`, records };
+    if (kept.length === 1) return { text: `${marked}, и все месяцы в основном «${say(kept[0])}».`, records };
+    const items_ = [`${many(counts.get(kept[0]) as number, ...MONTHS_RU)} в основном «${say(kept[0])}»`, ...kept.slice(1).map((m) => `${counts.get(m)} в основном «${say(m)}»`)];
+    const sentence = `${marked}: ${ru.inWords(items_)}.`;
+    const named: string[] = [];
+    for (const [group, one, several] of [[best, 'лучший месяц', 'лучшие месяцы'], [hardest, 'самый трудный месяц', 'самые трудные месяцы']] as [Entry[], string, string][]) {
+      if (group.length && group.length <= 3) named.push(`${group.length === 1 ? one : several}: ${ru.inWords(group.map((entry) => ru.date(when(entry.day))))}`);
+    }
+    if (sad) named.reverse();
+    return { text: sentence + (named.length ? ` ${capital(named.join('; '))}.` : ''), records };
+  }
+  const head = time ? capital(during(time[0])) : `From ${monthSaid(first)} to ${monthSaid(last)}`;
+  const marked = `${head} I marked my mood on ${count(days, 'day')}`;
+  if (months.length === 1) return { text: `${marked}, mostly ${kept[0]}.`, records };
+  if (kept.length === 1) return { text: `${marked}, and every month was mostly ${kept[0]}.`, records };
+  const top = counts.get(kept[0]) as number;
+  const items_ = [`${top} ${top === 1 ? 'month was' : 'months were'} mostly ${kept[0]}`, ...kept.slice(1).map((m) => `${counts.get(m)} mostly ${m}`)];
+  const sentence = `${marked}: ${joined(items_)}.`;
+  const named = ([[best, 'best'], [hardest, 'hardest']] as [Entry[], string][]).filter(([group]) => group.length && group.length <= 3);
+  if (sad) named.reverse();
+  const parts = named.map(([group, name], n) => {
+    const noun = n === 0 ? (group.length === 1 ? 'month was' : 'months were') : group.length === 1 ? 'was' : 'were';
+    return `my ${name} ${noun} ${joined(group.map((entry) => when(entry.day)))}`;
+  });
+  return { text: sentence + (parts.length ? ` ${capital(parts.join(', and '))}.` : ''), records };
+}
 
 /** Whether I sleep or walk more or less than before: the latest three months with a record against all the months with
  * a record before them, each as the average of its monthly averages. */
@@ -1169,9 +1192,346 @@ const photosInPlace: Shape = (found, reading) => {
   return { text: `${said}.`, records: lines };
 };
 
-const EITHER: Shape[] = [newestShape, birthday, whereFrom, lostTouch, homesShape, coverage, latestOfKind, moodAt, music, photosInPlace];
+// ---------- sleep, steps and mood over a time, and two times side by side ----------
 
-const SHAPES: Shape[] = [...EITHER, compare, whichYear, who, withPerson, firstOrLast, tripShape, howMany, mood, trend];
+const SLEEP_NIGHTS = /^Slept (\d+) h (\d+) min a night on average \((\d+) nights?\)$/u;
+const STEPS_DAYS = /^([\d,]+) steps a day on average \((\d+) days?\)$/u;
+const COMPARING = '\\b(?:worse|better|less|more|fewer|than|used\\s+to|before|anymore|compared?|or|vs|versus|happier|sadder)\\b';
+const COMPARING_RU = `${RB}(?:хуже|лучше|меньше|больше|раньше|чем|или|сравн${L}*|против|счастливее|грустнее)(?!${L})`;
+const comparing = (reading: Reading) => (reading.russian ? hasR(COMPARING_RU, reading.text) : has(COMPARING, reading.text));
+
+/** A month's sleep or steps: the record, minutes a night or steps a day, and its nights or days. */
+type Daily = [entry: Entry, value: number, weight: number];
+
+/** The monthly sleep or steps records of a time (answers.py: daily); null when a line can't be read. */
+function daily(found: Entry[], kind: string, first: number | null = null, last: number | null = null): Daily[] | null {
+  const out: Daily[] = [];
+  for (const entry of found) {
+    if (entry.kind !== kind || entry.day.length !== 7) continue;
+    if (first !== null && !(first <= monthNumber(entry.day) && monthNumber(entry.day) <= (last as number))) continue;
+    const said = (kind === 'sleep' ? SLEEP_NIGHTS : STEPS_DAYS).exec(entry.text);
+    if (!said) return null;
+    if (kind === 'sleep') out.push([entry, Number(said[1]) * 60 + Number(said[2]), Number(said[3])]);
+    else out.push([entry, number(said[1]), Number(said[2])]);
+  }
+  return out;
+}
+
+/** The average a night or a day over months of records, each month counting by its nights or days. */
+function perDay(values: Daily[]): number {
+  let weight = 0;
+  let sum = 0;
+  for (const [, value, each] of values) [weight, sum] = [weight + each, sum + value * each];
+  return weight ? Math.trunc(sum / weight) : 0;
+}
+
+/** "7 h 10 min" a night, or "6,514" steps a day; in Russian "7 ч 10 мин", "6 514". */
+function amount(kind: string, value: number, russian = false): string {
+  if (kind === 'sleep') return russian ? `${Math.floor(value / 60)} ч ${value % 60} мин` : `${Math.floor(value / 60)} h ${value % 60} min`;
+  return russian ? ru.thousandsRu(value) : thousands(value);
+}
+
+/** How I slept or walked over a time, or over all my records: the average a night or a day, and the best and worst month. */
+const averages: Shape = (found, reading) => {
+  const { text } = reading;
+  const russian = Boolean(reading.russian);
+  const kind = oneKind(reading);
+  if ((kind !== 'sleep' && kind !== 'steps') || reading.people.length || reading.vague || reading.times.length > 1) return null;
+  if (comparing(reading) || has('\\b(?:now|currently|nowadays|these\\s+days|lately)\\b', text) || hasR(`${RB}(?:сейчас|теперь|нынче)`, text)) return null;
+  const time = reading.times.length ? reading.times[0] : null;
+  const values = daily(found, kind, time ? time[1] : null, time ? time[2] : null);
+  if (!values?.length) return null;
+  const average = perDay(values);
+  let [best, worst] = [values[0], values[0]];
+  for (const each of values) {
+    if (each[1] > best[1]) best = each;
+    if (each[1] < worst[1]) worst = each;
+  }
+  const [first, last] = [monthNumber(values[0][0].day), monthNumber(values[values.length - 1][0].day)];
+  let said: string;
+  let more: string;
+  if (russian) {
+    const then = time ? saidDuring(time) : ru.during(first, last);
+    if (kind === 'sleep') {
+      const verb = past(reading, 'я спала', 'я спал');
+      said = verb ? `${then} ${verb} в среднем ${amount(kind, average, true)} за ночь.` : `${then} сон в среднем ${amount(kind, average, true)} за ночь.`;
+      more = ` Лучший месяц: ${ru.monthLabel(monthNumber(best[0].day))} (${amount(kind, best[1], true)}), худший: ${ru.monthLabel(monthNumber(worst[0].day))} (${amount(kind, worst[1], true)}).`;
+    } else {
+      const verb = past(reading, 'я проходила', 'я проходил');
+      const steps = plenty(average, 'шаг', 'шага', 'шагов');
+      said = verb ? `${then} ${verb} в среднем ${steps} в день.` : `${then} в среднем ${steps} в день.`;
+      more = ` Самый активный месяц: ${ru.monthLabel(monthNumber(best[0].day))} (${amount(kind, best[1], true)}), самый спокойный: ${ru.monthLabel(monthNumber(worst[0].day))} (${amount(kind, worst[1], true)}).`;
+    }
+    said = capital(said);
+  } else {
+    const then = time ? capital(during(time[0])) : `From ${monthSaid(first)} to ${monthSaid(last)}`;
+    if (kind === 'sleep') {
+      said = `${then} I slept ${amount(kind, average)} a night on average.`;
+      more = ` My best month was ${when(best[0].day)} (${amount(kind, best[1])}), and my worst was ${when(worst[0].day)} (${amount(kind, worst[1])}).`;
+    } else {
+      said = `${then} I walked ${amount(kind, average)} steps a day on average.`;
+      more = ` My most active month was ${when(best[0].day)} (${amount(kind, best[1])} steps), and my least active was ${when(worst[0].day)} (${amount(kind, worst[1])}).`;
+    }
+  }
+  if (values.length > 1 && best[1] !== worst[1]) said += more;
+  return { text: said, records: [...values].sort((a, b) => b[1] - a[1]).map(([entry]) => entry) };
+};
+
+/** A month of the mood diary: the record, its word and the days I marked it. */
+type MoodMonth = [entry: Entry, word: string, days: number];
+
+/** The mood diary's months of a time (answers.py: mood_months); null when a line can't be read. */
+function moodMonths(found: Entry[], first: number | null = null, last: number | null = null): MoodMonth[] | null {
+  const out: MoodMonth[] = [];
+  for (const entry of found) {
+    if (entry.kind !== 'mood' || (first !== null && !inside(entry, first, last as number))) continue;
+    const said = MOOD_DAYS.exec(entry.text);
+    if (!said || !MOODS.includes(said[1])) return null;
+    out.push([entry, said[1], Number(said[2])]);
+  }
+  return out;
+}
+
+/** How many months were mostly good or better. */
+const goodShare = (months: MoodMonth[]) => months.filter(([, word]) => word === 'rad' || word === 'good').length;
+
+/** Two times side by side for one kind (answers.py: compare_kind): mood ("was I happier in 2022 or 2024"), sleep,
+ * steps, photos, messages or trips. A time my records of that kind don't reach says so (coverage). */
+const compareKind: Shape = (found, reading) => {
+  const { text } = reading;
+  const russian = Boolean(reading.russian);
+  if (reading.times.length !== 2 || reading.vague || reading.people.length || !comparing(reading)) return null;
+  let kind = oneKind(reading);
+  if (kind === null) {
+    if (has('\\b(?:photos?|pictures?)\\b', text) || hasR(`${RB}(?:фото|фотк|снимк|снимок)`, text)) kind = 'photos';
+    else if (has('\\b(?:messages?|texts?|texted)\\b', text) || hasR(`${RB}(?:сообщ|перепис)`, text)) kind = 'messages';
+    else if (reading.kinds.includes('trip') && reading.kinds.every((each) => each === 'trip')) kind = 'trips';
+    else return null;
+  }
+  const times = [...reading.times].sort((a, b) => a[1] - b[1]);
+  const labels = times.map(([label, first, last]) => (russian ? ru.during(first, last) : during(label)));
+  const backing: Entry[] = [];
+  if (kind === 'mood' || kind === 'sleep' || kind === 'steps') {
+    const span = kindSpan(found, kind);
+    if (!span) return null;
+    const got = times.map((time) => (kind === 'mood' ? moodMonths(found, time[1], time[2]) : daily(found, kind as string, time[1], time[2])));
+    if (got.some((each) => each === null)) return null;
+    const gone = [0, 1].filter((n) => !(got[n] as unknown[]).length);
+    if (gone.length === 2) return null;
+    const said: string[] = [];
+    if (gone.length) {
+      const missing = times[gone[0]];
+      const [first, last] = span;
+      const [english, russianSaid] = COVERAGE.get(kind) as [string, string];
+      said.push(russian
+        ? fill(russianSaid, { first: `${ru.OF_MONTHS[first % 12]} ${Math.floor(first / 12)}`, last: `${ru.MONTHS[last % 12]} ${Math.floor(last / 12)} года`, time: ru.forTime(missing[1], missing[2]) })
+        : fill(english, { first: monthSaid(first), last: monthSaid(last), time: missing[0] }));
+    }
+    const shown = [0, 1].filter((n) => (got[n] as unknown[]).length);
+    for (const n of shown) for (const each of got[n] as (Daily | MoodMonth)[]) backing.push(each[0]);
+    if (kind === 'mood') {
+      const parts = shown.map((n) => {
+        const months = got[n] as MoodMonth[];
+        const share = goodShare(months);
+        return { rate: share / months.length, share, total: months.length, n };
+      });
+      const monthsRu = (n: number) => ru.plural(n, 'месяца', 'месяцев', 'месяцев');
+      if (parts.length === 1) {
+        const [part] = parts;
+        said.push(russian
+          ? `${capital(labels[part.n])} ${part.share} из ${part.total} ${monthsRu(part.total)} в основном «хорошо» или лучше.`
+          : `${capital(labels[part.n])}, ${part.share} of ${part.total} months were mostly good or better.`);
+      } else if (parts[0].rate === parts[1].rate) {
+        const [a, b] = parts;
+        said.push(russian
+          ? `Примерно одинаково: ${labels[a.n]} ${a.share} из ${a.total} ${monthsRu(a.total)} в основном «хорошо» или лучше, ${labels[b.n]} ${b.share} из ${b.total}.`
+          : `About the same: ${a.share} of ${a.total} months were mostly good or better ${labels[a.n]}, and ${b.share} of ${b.total} ${labels[b.n]}.`);
+      } else {
+        const [high, low] = [...parts].sort((a, b) => b.rate - a.rate);
+        said.push(russian
+          ? `Настроение было лучше ${labels[high.n]}: ${high.share} из ${high.total} ${monthsRu(high.total)} в основном «хорошо» или лучше, а ${labels[low.n]} ${low.share} из ${low.total}.`
+          : `I was happier ${labels[high.n]}: ${high.share} of ${high.total} months were mostly good or better, against ${low.share} of ${low.total} ${labels[low.n]}.`);
+      }
+    } else {
+      const values = shown.map((n) => [n, perDay(got[n] as Daily[])] as [number, number]);
+      if (russian) {
+        const unit = kind === 'sleep' ? 'сна за ночь' : 'шагов в день';
+        said.push(`${capital(values.map(([n, value], k) => `${labels[n]} в среднем ${amount(kind as string, value, true)}${k === 0 ? ` ${unit}` : ''}`).join(', '))}.`);
+      } else {
+        const [verb, unit] = kind === 'sleep' ? ['slept', 'a night'] : ['walked', 'steps a day'];
+        said.push(`${capital(values.map(([n, value], k) => (k === 0 ? `${labels[n]} I ${verb} ${amount(kind as string, value)} ${unit} on average` : `${labels[n]} ${amount(kind as string, value)}`)).join(', and '))}.`);
+      }
+    }
+    return { text: said.join(' '), records: backing };
+  }
+  const counted: number[] = [];
+  for (const [, first, last] of times) {
+    let lines: Entry[];
+    if (kind === 'photos') {
+      if (found.some((entry) => entry.kind === 'photos' && PHOTOS_YEAR.test(entry.text) && overlaps(entry, first, last) && !inside(entry, first, last))) return null;
+      lines = found.filter((entry) => entry.kind === 'photos' && inside(entry, first, last) && PHOTOS.test(entry.text));
+      counted.push(lines.reduce((sum, entry) => sum + number((PHOTOS.exec(entry.text) as RegExpExecArray)[1]), 0));
+    } else if (kind === 'messages') {
+      const between = messagesBetween(found, first, last);
+      if (!between || !same(between.low, between.high)) return null;
+      lines = between.lines;
+      counted.push(total(between.low));
+    } else {
+      lines = trips(found).filter((trip) => inside(trip.entry, first, last)).map((trip) => trip.entry);
+      counted.push(lines.length);
+    }
+    backing.push(...lines);
+  }
+  const words = new Map<string, [string, string, string]>([
+    ['photos', ['photos', 'фотографий', 'I took more photos']],
+    ['messages', ['messages', 'сообщений', 'My chats had more messages']],
+    ['trips', ['trips', 'поездок', 'I went on more trips']],
+  ]).get(kind) as [string, string, string];
+  if (counted[0] === counted[1]) {
+    if (russian) return { text: `${capital(labels[0])} и ${labels[1]} поровну: по ${ru.thousandsRu(counted[0])}.`, records: backing };
+    return { text: `The same ${words[0]} ${labels[0]} and ${labels[1]}: ${thousands(counted[0])} each.`, records: backing };
+  }
+  const more = counted[0] > counted[1] ? 0 : 1;
+  if (russian) {
+    return { text: `Больше ${words[1]} ${labels[more]}: ${ru.thousandsRu(counted[more])}, а ${labels[1 - more]} ${ru.thousandsRu(counted[1 - more])}.`, records: backing };
+  }
+  return { text: `${words[2]} ${labels[more]}: ${thousands(counted[more])}, against ${thousands(counted[1 - more])} ${labels[1 - more]}.`, records: backing };
+};
+
+// ---------- a place: how many times, how many days, when ----------
+
+const PLACE_TALK = ['trip', 'trips', 'visit', 'visited', 'days', 'day', 'go', 'went', 'been', 'stay', 'stayed', 'spend', 'spent', 'there', 'travel',
+  'traveled', 'fly', 'flew', 'long'];
+const PLACE_TALK_RU = ['стран', 'поездк', 'поездок', 'путешеств', 'отпуск', 'ездил', 'съездил', 'посетил', 'побывал', 'был', 'летал', 'отдыхал', 'дн',
+  'день', 'раз', 'провел', 'провёл', 'долг'];
+
+/** "to" a place in Russian (answers.py: place_to): "Lisbon" → "в Лиссабон", "Japan" → "в Японию", "Tokyo" → "в Токио". */
+function placeTo(name: string): string {
+  const said = ru.placeRu(name);
+  if (said.includes(' ') || said.includes('-') || !ru.isCyrillic(said)) return `в ${said}`;
+  if (said.endsWith('ия')) return `в ${said.slice(0, -1)}ю`;
+  if (said.endsWith('а')) return `в ${said.slice(0, -1)}у`;
+  if (said.endsWith('я')) return `в ${said.slice(0, -1)}ю`;
+  return `в ${said}`;
+}
+
+/** "once", "twice", "3 times". */
+const timesSaid = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${thousands(n)} times`);
+
+/** My trips to one place: how many times I went, how many days I was there, and when (answers.py: at_place). */
+const atPlace: Shape = (found, reading) => {
+  const { text } = reading;
+  const russian = Boolean(reading.russian);
+  if (reading.people.length || reading.vague) return null;
+  const days = russian ? hasR(`${RB}(?:сколько\\s+(?:${L}+\\s+)?дн|как\\s+долго)`, text) : has('\\bhow\\s+many\\s+days\\b|\\bhow\\s+long\\b', text);
+  const counting = !days && (russian ? hasR(`${RB}сколько`, text) : has('\\bhow\\s+many\\b', text));
+  const askedWhen = russian ? hasR(`${RB}когда`, text) : has('\\bwhen\\b', text);
+  const rest = russian ? leftoverRu(reading, PLACE_TALK_RU) : leftover(reading, PLACE_TALK);
+  if (!(days || counting || askedWhen) || !rest.length || reading.kinds.some((kind) => kind !== 'trip')) return null;
+  if (counting && !reading.kinds.includes('trip') && !has('\\b(?:trips?|visit\\w*)\\b', text)) return null;
+  if (has('\\b(?:first|last|latest|longest|shortest)\\b', text) || hasR(`${RB}(?:перв|последн|длинн|коротк)`, text)) return null; // tripShape says those
+  if (reading.times.length > 1) return null;
+  const time = reading.times.length === 1 ? reading.times[0] : null;
+  const wordsIn = (names: string[]) => new Set(names.flatMap((name) => (name.match(WORD) ?? []).map(casefold)));
+  const every = trips(found).filter((trip) => {
+    if (time && !inside(trip.entry, time[1], time[2])) return false;
+    const have = wordsIn([...trip.places, ...trip.countries]);
+    return rest.every((word) => have.has(word));
+  });
+  if (!every.length) return null;
+  const named = [...new Set(every.flatMap((trip) => [...trip.places, ...trip.countries]).filter((name) => [...wordsIn([name])].some((word) => rest.includes(word))))];
+  const label = joined(named);
+  const records = every.map((trip) => trip.entry);
+  const months = every.map((trip) => monthsOf(trip.entry.day)[0]);
+  if (russian) {
+    const whereIn = ru.inWords(named.map((name) => ru.placeIn(name) ?? `в ${ru.placeRu(name)}`));
+    const whereTo = ru.inWords(named.map(placeTo));
+    const spans = ru.inWords(every.map((trip) => ru.date(trip.span)));
+    if (days) {
+      const all = every.reduce((sum, trip) => sum + trip.days, 0);
+      const verb = past(reading, 'я провела', 'я провёл');
+      let head = verb ? `${capital(whereIn)} ${verb} ${plenty(all, 'день', 'дня', 'дней')}` : `${capital(whereIn)} у меня ${plenty(all, 'день', 'дня', 'дней')}`;
+      if (every.length > 1) head += ` за ${plenty(every.length, 'поездку', 'поездки', 'поездок')}`;
+      return { text: `${head}: ${spans}.`, records };
+    }
+    if (counting) {
+      const verb = past(reading, 'я ездила', 'я ездил');
+      const when_ = ru.inWords(months.map((month) => ru.during(month, month)));
+      if (verb) return { text: `${capital(verb)} ${whereTo} ${plenty(every.length, 'раз', 'раза', 'раз')}: ${when_}.`, records };
+      return { text: `Поездок ${whereTo} у меня ${every.length}: ${when_}.`, records };
+    }
+    const verb = past(reading, 'я была', 'я был');
+    if (every.length === 1) return { text: verb ? `${capital(verb)} ${whereIn} ${spans}.` : `Поездка ${whereTo}: ${spans}.`, records };
+    return { text: verb ? `${capital(verb)} ${whereIn} ${plenty(every.length, 'раз', 'раза', 'раз')}: ${spans}.` : `Поездки ${whereTo}: ${spans}.`, records };
+  }
+  if (days) {
+    const all = every.reduce((sum, trip) => sum + trip.days, 0);
+    let said = `I was in ${label} for ${count(all, 'day')}`;
+    if (every.length > 1) said += ` on ${count(every.length, 'trip')}`;
+    return { text: `${said}: ${joined(every.map((trip) => trip.dates))}.`, records };
+  }
+  if (counting) return { text: `I went to ${label} ${timesSaid(every.length)}: ${joined(months.map(monthOf))}.`, records };
+  if (every.length === 1) return { text: `I was in ${label} from ${every[0].dates}.`, records };
+  return { text: `I was in ${label} ${timesSaid(every.length)}: ${joined(every.map((trip) => trip.dates))}.`, records };
+};
+
+// ---------- how many people ----------
+
+/** How many people I wrote with, overall or in a time, and the three I wrote with most (answers.py: how_many_people).
+ * Group chats aren't people. */
+const howManyPeople: Shape = (found, reading) => {
+  const { text } = reading;
+  const russian = Boolean(reading.russian);
+  if (russian) {
+    if (!hasR(`${RB}(?:сколько|скольк)`, text) || !hasR(`${RB}(?:люд|человек|друз|контакт)`, text)) return null;
+  } else if (!has('\\bhow\\s+many\\b|\\bnumber\\s+of\\b', text) || !has('\\b(?:people|persons?|friends|contacts)\\b', text)) return null;
+  if (reading.people.length || !onlyKinds(reading, ['person', 'messages']) || reading.vague || reading.times.length > 1) return null;
+  const left = russian
+    ? leftoverRu(reading, [...TALK_RU, 'друз', 'контакт'])
+    : leftover(reading, ['text', 'texted', 'message', 'messages', 'chat', 'chatted', 'talk', 'talked', 'write', 'wrote', 'friends', 'contacts']);
+  if (left.length) return null;
+  const time = inTime(reading, found);
+  if (time === false) return null;
+  const counted = countsOfPeople(found, time);
+  if (!counted) return null;
+  const { low, high, backing } = counted;
+  const wrote = [...low.keys()].filter((name) => isPerson(name) && (low.get(name) as number) > 0);
+  const unsure = [...low.keys()].some((name) => isPerson(name) && low.get(name) === 0 && (high.get(name) as number) > 0);
+  if (!wrote.length) return null;
+  const order = [...wrote].sort((a, b) => (low.get(b) as number) - (low.get(a) as number) || (a < b ? -1 : a > b ? 1 : 0));
+  const top = order.slice(0, 3);
+  let said: string;
+  if (russian) {
+    const n = `${unsure ? 'не меньше чем с ' : 'с '}${plenty(wrote.length, 'человеком', 'людьми', 'людьми')}`;
+    const verb = past(reading, 'я переписывалась', 'я переписывался');
+    said = opening(time, verb ? `${verb} ${n}.` : `у меня переписка ${n}.`);
+    said += ` Больше всего с ${ru.inWords(top.map((name) => `${ru.personRu(name, 2)} (${ru.thousandsRu(low.get(name) as number)})`))}.`;
+  } else {
+    said = `I wrote with ${unsure ? 'at least ' : ''}${count(wrote.length, 'person', 'people')}`;
+    said = time ? `${capital(during(time[0]))} ${said}.` : `${said} in my chats.`;
+    said += ` The most were ${joined(top.map((name) => `${name} (${thousands(low.get(name) as number)})`))}.`;
+  }
+  return { text: said, records: backing(order) };
+};
+
+// ---------- when, from my own note ----------
+
+/** "When did I meet Leo?": the date of the note that says it, as a sentence (reading.top, the best match ask.ts found,
+ * when it is a note of mine; answers.py: when_note). */
+const whenNote: Shape = (_found, reading) => {
+  const { text, top } = reading;
+  const russian = Boolean(reading.russian);
+  if (!top || top.kind !== 'my note' || reading.times.length || reading.vague) return null;
+  if (russian ? !hasR(`${RB}когда(?!${L})`, text) : !has('\\bwhen\\b', text)) return null;
+  const note = top.text;
+  if (russian) return { text: `${capital(ru.date(when(top.day)))}, из моей заметки: «${note.replace(/\.+$/, '')}».`, records: [top] };
+  return { text: `On ${when(top.day)}, my note says: “${/[.!?]$/.test(note) ? note : `${note}.`}”`, records: [top] };
+};
+
+const EITHER: Shape[] = [newestShape, birthday, whereFrom, lostTouch, homesShape, coverage, latestOfKind, moodAt, music, photosInPlace,
+  compareKind, averages, atPlace, howManyPeople];
+
+const SHAPES: Shape[] = [...EITHER, compare, whichYear, who, withPerson, firstOrLast, tripShape, howMany, mood, trend, whenNote];
 
 // ---------- the shapes in Russian ----------
 //
@@ -1421,23 +1781,7 @@ const moodRu: Shape = (found, reading) => {
   const months = found.filter((entry) => entry.kind === 'mood' && (!time || inside(entry, time[1], time[2])));
   const word = new Map(months.map((entry) => [entry, MOOD.exec(entry.text)?.[1] ?? '']));
   if (!months.length || ![...word.values()].every((said) => MOODS.includes(said))) return null;
-  const counts = new Map(MOODS.map((said) => [said, months.filter((entry) => word.get(entry) === said).length]));
-  const head = opening(time, 'в моём дневнике настроения');
-  const kept = MOODS.filter((said) => counts.get(said));
-  const covered = many(months.length, ...MONTHS_RU);
-  const say = (mood_: string) => MOODS_RU.get(mood_) as string;
-  if (kept.length === 1) return { text: `${head} ${covered}, ${months.length > 1 ? 'все ' : ''}в основном «${say(kept[0])}».`, records: months };
-  const sentence = `${head} ${covered}: ${ru.inWords(kept.map((m) => `${counts.get(m)} в основном «${say(m)}»`))}.`;
-  const best = months.filter((entry) => word.get(entry) === kept[0]);
-  const hardest = months.filter((entry) => word.get(entry) === kept[kept.length - 1]);
-  const which = (group: Entry[], one: string, several: string, lots: string) =>
-    group.length > 3 ? `${lots}: ${group.length}` : `${group.length === 1 ? one : several}: ${ru.inWords(group.map((entry) => ru.date(when(entry.day))))}`;
-  const good = `${which(best, 'лучший месяц', 'лучшие месяцы', 'лучших месяцев')} (в основном «${say(kept[0])}»)`;
-  const hard = `${which(hardest, 'самый трудный месяц', 'самые трудные месяцы', 'самых трудных месяцев')} (в основном «${say(kept[kept.length - 1])}»)`;
-  const others = months.filter((entry) => !best.includes(entry) && !hardest.includes(entry));
-  // asked about the hard times: those first
-  if (hasRu(SAD_RU, text)) return { text: `${sentence} ${capital(hard)}; ${good}.`, records: [...hardest, ...best, ...others] };
-  return { text: `${sentence} ${capital(good)}; ${hard}.`, records: [...best, ...hardest, ...others] };
+  return moodSaid(months, time, reading, hasRu(SAD_RU, text));
 };
 
 const trendRu: Shape = (found, reading) => {
@@ -1540,7 +1884,7 @@ const compareRu: Shape = (found, reading) => {
   return { text: said.join(' '), records: backing };
 };
 
-const SHAPES_RU: Shape[] = [...EITHER, compareRu, whichYearRu, whoRu, withPersonRu, firstOrLastRu, tripRu, howManyRu, moodRu, trendRu];
+const SHAPES_RU: Shape[] = [...EITHER, compareRu, whichYearRu, whoRu, withPersonRu, firstOrLastRu, tripRu, howManyRu, moodRu, trendRu, whenNote];
 
 /** The summary of the first shape that fits, or null (answers.py: summarize). `found` are the records without chat
  * lines; `reading` is how ask.ts read the question. */

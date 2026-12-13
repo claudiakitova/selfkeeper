@@ -1669,8 +1669,11 @@ export function summary(found: Entry[], given: string, today?: string): Summary 
     day,
     newest: newest(question, reading),
     anchor: anchor(rest, question, reading),
+    top: ASKS_WHEN.test(casefold(question)) ? (rank(found, question, 1, today)[0] ?? null) : null,
   });
 }
+
+const ASKS_WHEN = new RegExp(`${B}when${E}|(?<!${W})когда(?!${W})`, 'u');
 
 /**
  * For a question about how I felt around something ("was I happy at my first design job?"; ask.py: anchor): the record

@@ -56,11 +56,11 @@ const SAID: [string, string][] = [
   ["When did I first talk to Anna Berg?", "The first message between Anna Berg and me was on Jan 7, 2019."],
   ["When did I last talk to Sofia?", "The last message between Sofia Lind and me was on Aug 24, 2025."],
   ["when did I last text my mum", "The last message between Mom and me was on Aug 28, 2025."],
-  ["when was I happiest", "My mood diary covers 32 months: 2 mostly rad, 22 mostly good, 5 mostly meh and 3 mostly bad. The best months were May 2023 and Apr 2025 (mostly rad), and the hardest months were Dec 2023, Nov 2024 and Jan 2025 (mostly bad)."],
-  ["when was i sad", "My mood diary covers 32 months: 2 mostly rad, 22 mostly good, 5 mostly meh and 3 mostly bad. The hardest months were Dec 2023, Nov 2024 and Jan 2025 (mostly bad), and the best months were May 2023 and Apr 2025 (mostly rad)."],
-  ["was I happy last year?", "In 2025 my mood diary covers 8 months: 1 mostly rad, 5 mostly good, 1 mostly meh and 1 mostly bad. The best month was Apr 2025 (mostly rad), and the hardest month was Jan 2025 (mostly bad)."],
-  ["Was I stressed in the spring of 2024?", "From March to May 2024 my mood diary covers 3 months, all mostly good."],
-  ["how did I feel in May 2024", "In May 2024 my mood diary covers 1 month, mostly good."],
+  ["when was I happiest", "From January 2023 to August 2025 I marked my mood on 448 days: 2 months were mostly rad, 22 mostly good, 5 mostly meh and 3 mostly bad. My best months were May 2023 and Apr 2025, and my hardest were Dec 2023, Nov 2024 and Jan 2025."],
+  ["when was i sad", "From January 2023 to August 2025 I marked my mood on 448 days: 2 months were mostly rad, 22 mostly good, 5 mostly meh and 3 mostly bad. My hardest months were Dec 2023, Nov 2024 and Jan 2025, and my best were May 2023 and Apr 2025."],
+  ["was I happy last year?", "In 2025 I marked my mood on 112 days: 1 month was mostly rad, 5 mostly good, 1 mostly meh and 1 mostly bad. My best month was Apr 2025, and my hardest was Jan 2025."],
+  ["Was I stressed in the spring of 2024?", "From March to May 2024 I marked my mood on 42 days, and every month was mostly good."],
+  ["how did I feel in May 2024", "In May 2024 I marked my mood on 14 days, mostly good."],
   ["am I sleeping worse than I used to?", "In my latest 3 months with a sleep record, Apr 2025 to Jun 2025, I slept 7 h 16 min a night on average. In the 15 months with a record before that, Jan 2024 to Mar 2025, I slept 7 h 10 min. That is about the same as before."],
   ["do I walk less than before", "In my latest 3 months with a steps record, Apr 2025 to Jun 2025, I walked 7,431 steps a day on average. In the 15 months with a record before that, Jan 2024 to Mar 2025, I walked 6,514 steps. That is more than before."],
   ["which year did I take the most photos", "I took the most photos in 2021: 45."],
@@ -74,8 +74,8 @@ const SAID: [string, string][] = [
 test('each shape says exactly what the computer says', async () => {
   const mine = await found;
   for (const [question, said] of SAID) assert.equal(summary(mine, question, TODAY)?.text, said, question);
-  for (const question of ['what did I do last Christmas', 'what happened', 'when did I get my cat?', 'lisbn', 'did i ever go to brazil',
-    'When did I meet Leo?', 'what was my last trip with Leo', 'How many hours did I work in 2024?']) {
+  for (const question of ['what did I do last Christmas', 'what happened', 'lisbn', 'did i ever go to brazil', 'what was my last trip with Leo',
+    'How many hours did I work in 2024?']) {
     assert.equal(summary(mine, question, TODAY), null, question);
   }
 });
@@ -95,7 +95,8 @@ test('the numbers are counted straight from the lines', async () => {
   assert.deepEqual(numbers(summary(mine, 'how many photos did I take in 2025', TODAY)?.text ?? ''), [taken, 2025]);
   const moods = of('mood', '2025').map((entry) => /mostly (\w+)/.exec(entry.text)?.[1]);
   const many = (word: string) => moods.filter((said) => said === word).length;
-  assert.deepEqual(numbers(summary(mine, 'was I happy last year?', TODAY)?.text ?? '').slice(0, 6), [2025, moods.length, many('rad'), many('good'), many('meh'), many('bad')]);
+  const marked = of('mood', '2025').reduce((sum, entry) => sum + Number(/\((\d+) days?\)/.exec(entry.text)?.[1] ?? 0), 0);
+  assert.deepEqual(numbers(summary(mine, 'was I happy last year?', TODAY)?.text ?? '').slice(0, 6), [2025, marked, many('rad'), many('good'), many('meh'), many('bad')]);
   assert.deepEqual(numbers(summary(mine, 'how many trips did I take', TODAY)?.text ?? '')[0], of('trip').length);
 });
 
@@ -245,4 +246,28 @@ test('what seven testers asked on Dec 13, 2026 and got the wrong top result for,
   assert.deepEqual(least.top.map((entry) => entry.text.split(':')[0]), ['Sofia Lind', 'Daniel Ross', 'Mom', 'Grandpa', 'Leo Hart']);
   const lisbon = await answer(mine, 'how many times did I go to Lisbon', undefined, Infinity, 30, TODAY);
   assert.ok(lisbon.kind === 'found' && !lisbon.records.some((entry) => entry.kind === 'time'));
+});
+
+test('where the numbers allow, one sentence instead of a list, as on the computer (findings 15 to 18)', async () => {
+  const mine = await found;
+  const said: [string, string][] = [
+    ["how did I sleep in 2024", "In 2024 I slept 7 h 7 min a night on average. My best month was Nov 2024 (7 h 34 min), and my worst was May 2024 (5 h 46 min)."],
+    ["how many steps a day do I walk", "From January 2024 to June 2025 I walked 6,667 steps a day on average. My most active month was Apr 2025 (9,514 steps), and my least active was Jun 2025 (6,011)."],
+    ["How many steps did I walk in April 2025?", "In April 2025 I walked 9,514 steps a day on average."],
+    ["was I happier in 2022 or 2024", "My mood diary starts in January 2023 and ends in August 2025, so I have none for 2022. In 2024, 9 of 12 months were mostly good or better."],
+    ["was I happier in 2023 or 2024", "About the same: 9 of 12 months were mostly good or better in 2023, and 9 of 12 in 2024."],
+    ["did I sleep more in 2024 or 2025", "In 2024 I slept 7 h 7 min a night on average, and in 2025 7 h 19 min."],
+    ["did I take more photos in 2021 or 2022", "I took more photos in 2021: 45, against 36 in 2022."],
+    ["did I text more in 2021 or 2022", "My chats had more messages in 2021: 975, against 837 in 2022."],
+    ["how many times did I go to Lisbon", "I went to Lisbon twice: Aug 2021 and Jul 2022."],
+    ["how many days was I in Istanbul", "I was in Istanbul for 5 days: May 19 to 23, 2023."],
+    ["when was I in Tokyo", "I was in Tokyo from Apr 5 to 18, 2025."],
+    ["When did I go to Lisbon?", "I was in Lisbon twice: Aug 13 to 21, 2021 and Jul 2 to 7, 2022."],
+    ["when did I meet Leo", "On Mar 14, 2021, my note says: “Met Leo: At Anna's birthday party.”"],
+    ["when did I get my cat", "On Mar 9, 2024, my note says: “Adopted Pixel the cat.”"],
+    ["how many ppl did i text in 2023", "In 2023 I wrote with 6 people. The most were Anna Berg (174), Leo Hart (163) and Grandpa (129)."],
+    ["what was my mood in March 2023", "In March 2023 I marked my mood on 14 days, mostly good."],
+    ["was I happy in 2024", "In 2024 I marked my mood on 168 days: 9 months were mostly good, 2 mostly meh and 1 mostly bad. My hardest month was Nov 2024."],
+  ];
+  for (const [question, sentence] of said) assert.equal(summary(mine, question, TODAY)?.text, sentence, question);
 });

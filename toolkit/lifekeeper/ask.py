@@ -1451,7 +1451,11 @@ def summary(found, question, today=None):
         "named": sorted({ru.fold(typed) for typed, found_ in zip(reading["typed"], names) if found_}),
         "russian": russian, "gender": gender(question) if russian else None,
         "today": int(day[:4]) * 12 + int(day[5:7]) - 1, "day": day, "newest": newest(question, reading),
-        "anchor": anchor(rest, question, reading)})
+        "anchor": anchor(rest, question, reading),
+        "top": next(iter(best(found, question, 1, today)), None) if ASKS_WHEN.search(question.casefold()) else None})
+
+
+ASKS_WHEN = re.compile(r"\bwhen\b|(?<!\w)когда(?!\w)")
 
 
 def anchor(found, question, reading):
