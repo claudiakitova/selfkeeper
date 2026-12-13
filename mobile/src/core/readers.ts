@@ -60,6 +60,8 @@ export class FileLife {
   stories = new Map<string, [string, string][]>(); // month → (day, caption)
   comments = new Map<string, [string, string, string][]>(); // month → (day, where, text)
   periods = new Map<string, string[]>(); // month → day a period started
+  sleep = new Map<string, Counter>(); // month → night (the day I woke up) → minutes asleep
+  steps = new Map<string, Counter>(); // month → day → steps
   read: Counter = new Map(); // what was read
   skipped: Counter = new Map(); // why something wasn't
   located = new Map<string, Counter>(); // town → day → photos (0 for a day known from the location history)
@@ -601,6 +603,71 @@ export function moodDiary(life: FileLife, content: string): void {
   }
 }
 
+const ASLEEP = new Set(['HKCategoryValueSleepAnalysisAsleep', 'HKCategoryValueSleepAnalysisAsleepCore', 'HKCategoryValueSleepAnalysisAsleepDeep',
+  'HKCategoryValueSleepAnalysisAsleepREM', 'HKCategoryValueSleepAnalysisAsleepUnspecified']);
+
+/** "2024-03-01 23:10:00 +0100" as seconds (lifekeeper.py: health_time). */
+function healthSeconds(value: string): number {
+  const found = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) ([+-])(\d{2})(\d{2})$/.exec(value);
+  if (!found) throw new Error('not a time');
+  const at = Date.parse(`${found[1]}T${found[2]}${found[3]}${found[4]}:${found[5]}`);
+  if (Number.isNaN(at)) throw new Error('not a time');
+  return at / 1000;
+}
+
+/** One number per day: the largest, as two sources (a phone and a watch, or two apps) count the same steps or sleep. */
+function keepMost(map: Map<string, Counter>, day: string, value: number): void {
+  const month = inner(map, day.slice(0, 7));
+  month.set(day, Math.max(month.get(day) ?? 0, value));
+}
+
+/** Apple Health's export.xml (lifekeeper.py: apple_health): steps per day and minutes asleep per night. Each source is
+ * added up on its own, and the day keeps the largest. */
+export function appleHealth(life: FileLife, text: string): void {
+  const steps = new Map<string, number>();
+  const sleep = new Map<string, number>();
+  const plus = (map: Map<string, number>, key: string, by: number) => map.set(key, (map.get(key) ?? 0) + by);
+  for (const found of text.matchAll(/<Record\b([^>]*)>/g)) {
+    const field: Record<string, string> = {};
+    for (const [, key, value] of found[1].matchAll(/([A-Za-z0-9_]+)="([^"]*)"/g)) field[key] = value;
+    const start = field.startDate ?? '';
+    const end = field.endDate ?? '';
+    const source = field.sourceName ?? '';
+    try {
+      if (field.type === 'HKQuantityTypeIdentifierStepCount' && start) {
+        const value = Number(field.value ?? '0');
+        if (Number.isNaN(value) || !(field.value ?? '0').trim()) throw new Error('not a number');
+        plus(steps, `${start.slice(0, 10)}\u0000${source}`, value);
+      } else if (field.type === 'HKCategoryTypeIdentifierSleepAnalysis' && ASLEEP.has(field.value ?? '') && start && end) {
+        plus(sleep, `${end.slice(0, 10)}\u0000${source}`, Math.trunc(healthSeconds(end) - healthSeconds(start)));
+      }
+    } catch {
+      continue;
+    }
+  }
+  for (const [key, total] of steps) keepMost(life.steps, key.split('\u0000')[0], Math.trunc(total));
+  for (const [key, seconds] of sleep) keepMost(life.sleep, key.split('\u0000')[0], Math.floor(seconds / 60));
+  if (steps.size) bump(life.read, 'days of steps', new Set([...steps.keys()].map((key) => key.split('\u0000')[0])).size);
+  if (sleep.size) bump(life.read, 'nights of sleep', new Set([...sleep.keys()].map((key) => key.split('\u0000')[0])).size);
+}
+
+/** Google Fit's "Daily activity metrics.csv" from Takeout (lifekeeper.py: daily_activity): steps per day. */
+export function dailyActivity(life: FileLife, content: string): void {
+  let days = 0;
+  for (const raw of csvRecords(content)) {
+    const row: Record<string, string> = {};
+    for (const [key, value] of Object.entries(raw)) row[(key || '').trim().toLowerCase()] = (value || '').trim();
+    const day = row.date ?? '';
+    const count = row['step count'] ?? '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !count) continue;
+    const value = Number(count);
+    if (Number.isNaN(value)) continue;
+    keepMost(life.steps, day, Math.trunc(value));
+    days += 1;
+  }
+  if (days) bump(life.read, 'days of steps', days);
+}
+
 export function myEvents(life: FileLife, content: string): void {
   for (const row of csvRecords(content)) {
     const day = (row.date || '').trim();
@@ -701,9 +768,11 @@ export async function readFiles(files: ExportFile[], me: string[], towns: Towns,
         const columns = new Set(firstLine.split(',').map((column) => column.trim().replace(/^"+|"+$/g, '').toLowerCase()));
         if (columns.has('activity type') && columns.has('duration') && columns.has('from')) timeTracker(life, content);
         else if (columns.has('mood') && (columns.has('full_date') || columns.has('date'))) moodDiary(life, content);
+        else if (columns.has('date') && columns.has('step count')) dailyActivity(life, content);
       } else if (suffix === '.xml') {
         const bytes = await read();
         if (decode(bytes.subarray(0, 2000), true).includes('<smses')) textMessages(life, decode(bytes, true));
+        else if (decode(bytes.subarray(0, 4000), true).includes('<HealthData')) appleHealth(life, decode(bytes, true));
       } else if (suffix === '.mbox') {
         bump(life.skipped, 'mailboxes (Selfkeeper on a computer reads them)');
       } else if (suffix === '.json') {
@@ -773,6 +842,8 @@ export function lifeToJson(life: FileLife): unknown {
     stories: pairs(life.stories),
     comments: pairs(life.comments),
     periods: pairs(life.periods),
+    sleep: nested(life.sleep),
+    steps: nested(life.steps),
     read: pairs(life.read),
     skipped: pairs(life.skipped),
     located: nested(life.located),
@@ -810,6 +881,8 @@ export function lifeFromJson(json: unknown): FileLife {
   life.stories = maps('stories');
   life.comments = maps('comments');
   life.periods = maps('periods');
+  life.sleep = counters('sleep');
+  life.steps = counters('steps');
   life.read = maps('read');
   life.skipped = maps('skipped');
   life.located = counters('located');
@@ -840,6 +913,7 @@ export function mergeSnapshot(life: FileLife, data: Json): void {
     }
   }
   for (const [month, n] of other.sent) bump(life.sent, month, n);
+  for (const key of ['sleep', 'steps'] as const) for (const days of other[key].values()) for (const [day, n] of days) keepMost(life[key], day, n);
   for (const [what, n] of other.read) if (what !== 'photos' && what !== 'trips') bump(life.read, what, n); // worked out again here
   for (const [why, n] of other.skipped) bump(life.skipped, why, n);
   for (const key of ['posts', 'notes', 'work', 'books', 'calendar', 'kept', 'asked', 'moods', 'diary', 'stories', 'comments', 'periods'] as const) {

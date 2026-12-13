@@ -274,6 +274,27 @@ class Formats(unittest.TestCase):
         self.assertEqual(life.diary["2022-12"], [("2022-12-30", "A quiet day.")])
         self.assertEqual(life.read["mood diary days"], 5)
 
+    def test_apple_health_steps_and_sleep(self):
+        record = '<Record type="{}" sourceName="{}" unit="count" startDate="{}" endDate="{}" value="{}"/>'
+        rows = [record.format("HKQuantityTypeIdentifierStepCount", "Mira's iPhone", "2024-03-01 08:00:00 +0100", "2024-03-01 09:00:00 +0100", "4000"),
+                record.format("HKQuantityTypeIdentifierStepCount", "Mira's iPhone", "2024-03-01 18:00:00 +0100", "2024-03-01 19:00:00 +0100", "2500.5"),
+                record.format("HKQuantityTypeIdentifierStepCount", "Mira's Watch", "2024-03-01 08:00:00 +0100", "2024-03-01 19:00:00 +0100", "7000"),
+                record.format("HKCategoryTypeIdentifierSleepAnalysis", "Mira's Watch", "2024-03-01 23:30:00 +0100", "2024-03-02 03:00:00 +0100", "HKCategoryValueSleepAnalysisAsleepCore"),
+                record.format("HKCategoryTypeIdentifierSleepAnalysis", "Mira's Watch", "2024-03-02 03:00:00 +0100", "2024-03-02 07:15:30 +0100", "HKCategoryValueSleepAnalysisAsleepDeep"),
+                record.format("HKCategoryTypeIdentifierSleepAnalysis", "Mira's Watch", "2024-03-01 23:00:00 +0100", "2024-03-02 07:30:00 +0100", "HKCategoryValueSleepAnalysisInBed"),
+                record.format("HKCategoryTypeIdentifierSleepAnalysis", "Sleep app", "2024-03-01 23:00:00 +0100", "2024-03-02 06:00:00 +0100", "HKCategoryValueSleepAnalysisAsleepUnspecified")]
+        self.write("apple_health_export/export.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<HealthData locale="en_US">\n' + "\n".join(rows) + "\n</HealthData>\n")
+        self.write("Takeout/Fit/Daily activity metrics/Daily activity metrics.csv",
+                   "Date,Move Minutes count,Calories (kcal),Step count\n2024-03-01,40,1900,6800\n2024-03-03,12,1700,3100\n2024-03-04,,1600,\n")
+        life = self.build()
+        self.assertEqual(life.steps["2024-03"], {"2024-03-01": 7000, "2024-03-03": 3100})  # the watch's 7,000, more than the phone's 6,500
+        self.assertEqual(life.sleep["2024-03"], {"2024-03-02": 465})  # 3 h 30 min + 4 h 15 min asleep, not the 8 h 30 min in bed
+        self.assertEqual(lifekeeper.sleep_line(life.sleep["2024-03"]), "7 h 45 min a night on average (1 night)")
+        self.assertEqual(lifekeeper.steps_line(life.steps["2024-03"]), "5,050 steps a day on average (2 days)")
+        self.assertEqual((life.read["days of steps"], life.read["nights of sleep"]), (3, 1))
+        page = lifekeeper.render(life, "Test")
+        self.assertIn("<span class=k>sleep</span> 7 h 45 min a night", page)
+
     def test_other_csv_files_are_left_alone(self):
         self.write("bank.csv", "date,amount,description\n2021-03-01,-12.50,coffee\n")
         life = self.build()

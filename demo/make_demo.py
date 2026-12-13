@@ -309,6 +309,32 @@ def newer():
     (OUT / "daylio_export_mira.csv").write_text("\n".join(rows) + "\n", encoding="utf-8", newline="\n")
 
 
+def health():
+    """Apple Health: steps from her phone and her watch, and sleep from the watch, from 2024 on. Its own dice, so the rest of
+    the made-up data stays as it was. More steps on the Japan trip, shorter nights in her last weeks at Studio Kran."""
+    dice = random.Random(11)
+    rows, day = [], datetime(2024, 1, 1)
+    record = '<Record type="{}" sourceName="{}" unit="{}" startDate="{} +0100" endDate="{} +0100" value="{}"/>'
+    while day < datetime(2025, 7, 1):
+        stamp = day.strftime("%Y-%m-%d")
+        away = "2025-04-05" <= stamp <= "2025-04-18"
+        steps = dice.randint(9000, 16000) if away else dice.randint(3500, 9500)
+        rows.append(record.format("HKQuantityTypeIdentifierStepCount", "Mira's iPhone", "count", f"{stamp} 08:00:00", f"{stamp} 20:00:00", steps - dice.randint(200, 900)))
+        rows.append(record.format("HKQuantityTypeIdentifierStepCount", "Mira's Watch", "count", f"{stamp} 07:30:00", f"{stamp} 22:00:00", steps))
+        short = "2024-04-15" <= stamp <= "2024-05-31"
+        asleep = dice.randint(300, 400) if short else dice.randint(380, 500)
+        night = day - timedelta(days=1)
+        start = night.replace(hour=23, minute=dice.randint(0, 50))
+        end = start + timedelta(minutes=asleep)
+        rows.append(record.format("HKCategoryTypeIdentifierSleepAnalysis", "Mira's Watch", "", start.strftime("%Y-%m-%d %H:%M:%S"),
+                                  end.strftime("%Y-%m-%d %H:%M:%S"), "HKCategoryValueSleepAnalysisAsleepCore"))
+        day += timedelta(days=1)
+    path = OUT / "apple_health_export" / "export.xml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text('<?xml version="1.0" encoding="UTF-8"?>\n<HealthData locale="en_US">\n' + "\n".join(rows) + "\n</HealthData>\n",
+                    encoding="utf-8", newline="\n")
+
+
 def marker():
     """A sign that this is made-up data: Selfkeeper leaves the folder out when someone opens a bigger folder around it
     (a whole downloaded copy of this project), so Mira's life never mixes into theirs. Opened on its own, it reads as usual."""
@@ -324,5 +350,6 @@ if __name__ == "__main__":
     notes()
     more()
     newer()
+    health()
     marker()
     print(f"Wrote the demo exports to {OUT}")
