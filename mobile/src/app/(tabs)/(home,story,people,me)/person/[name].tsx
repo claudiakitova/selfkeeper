@@ -5,17 +5,18 @@
 
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { Text, useWindowDimensions, View } from 'react-native';
 
 import { records } from '../../../../core/ask.ts';
 import { chatName } from '../../../../core/me.ts';
-import { busiestMonths, busiestToShow, byYear, canDraft, firstName, lastReplies, mentions, personLine, repliesHeading } from '../../../../core/person.ts';
+import { busiestMonths, busiestToShow, byYear, canDraft, firstName, lastReplies, mentions, personLine, repliesHeading, stacked as isStacked } from '../../../../core/person.ts';
 import { pairs } from '../../../../core/twin.ts';
 import { Lines } from '../../../../ui/ask/lines';
-import { Avatar, Button, Card, Heading, Screen, T } from '../../../../ui/kit';
+import { Avatar, Button, Card, Screen, T } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
 import { Fold } from '../../../../ui/me/parts';
-import { MonthRows, Replies, YearBars } from '../../../../ui/person';
+import { MonthRows, Replies, SectionHeading, YearBars } from '../../../../ui/person';
+import { type, useColors } from '../../../../ui/theme';
 
 const FIRST = 5; // notes and posts shown before "Show more"
 const STEP = 20; // how many more each tap shows
@@ -24,6 +25,9 @@ export default function PersonPage() {
   const { name } = useLocalSearchParams<{ name: string }>();
   const { life, files, notes } = useLife();
   const [shown, setShown] = useState(FIRST);
+  const c = useColors();
+  const { width, fontScale } = useWindowDimensions();
+  const stacked = isStacked(width, fontScale);
   const person = life?.people.find((p) => p.name === name);
   const lines = useMemo(() => (life ? records(files, life, notes, false) : []), [life, files, notes]);
   const found = useMemo(() => pairs(files), [files]);
@@ -52,12 +56,12 @@ export default function PersonPage() {
 
   return (
     <Screen padTop={false}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }} accessible accessibilityLabel={`${title}. ${personLine(person)}`}>
-        <Avatar name={title} size={72} />
-        <View style={{ flex: 1, gap: 2 }}>
-          <T kind="display" lines={2}>
+      <View style={{ flexDirection: stacked ? 'column' : 'row', alignItems: stacked ? 'flex-start' : 'center', gap: stacked ? 10 : 16 }}>
+        <Avatar name={title} size={stacked ? 56 : 72} />
+        <View style={{ flex: stacked ? undefined : 1, gap: 2 }}>
+          <Text accessibilityRole="header" style={[type.display, { color: c.ink }]}>
             {title}
-          </T>
+          </Text>
           {person.group ? (
             <T kind="small" soft>
               Group chat
@@ -78,14 +82,14 @@ export default function PersonPage() {
 
       {replies.length ? (
         <>
-          <Heading title={repliesHeading(person, replies)} />
+          <SectionHeading title={repliesHeading(person, replies)} />
           <Replies found={replies} />
         </>
       ) : null}
 
       {named.length ? (
         <>
-          <Heading title={`My notes and posts that name ${first}`} />
+          <SectionHeading title={`My notes and posts that name ${first}`} />
           <Lines entries={named.slice(0, shown)} />
           {more > 0 ? <Button title={`Show ${more} more`} kind="quiet" onPress={() => setShown(shown + STEP)} /> : null}
         </>
@@ -96,7 +100,7 @@ export default function PersonPage() {
           <YearBars years={years} />
           {months.length ? (
             <>
-              <Heading title="The months we talked most" />
+              <SectionHeading title="The months we talked most" />
               <MonthRows months={months} />
             </>
           ) : null}

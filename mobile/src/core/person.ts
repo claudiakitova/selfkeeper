@@ -1,6 +1,7 @@
 // A page about one person I wrote to (or one group chat): since when, how much and until when, my latest replies to
 // them and the heading over them, my own notes and posts that name them, and our messages by year and our busiest
-// months. Also the heading over the newest chats on People, which says how old they are when they aren't recent.
+// months. Also the heading over the newest chats on People, which says how old they are when they aren't recent, the
+// words a screen reader says for People's headings, and when the text is too large for a name to share its row.
 
 import type { Entry } from './ask.ts';
 import { count, monthTitle, when } from './dates.ts';
@@ -120,6 +121,21 @@ export function lastReplies(found: Pair[], person: Pick<Person, 'name' | 'group'
 /** True when I have replies to this person in a one-to-one chat, so my twin can draft the next one. */
 export function canDraft(found: Pair[], person: Pick<Person, 'name' | 'group'>): boolean {
   return !person.group && found.some((pair) => pair.person === person.name);
+}
+
+/**
+ * True when the text is so large for the screen that a row can't hold a name beside other things: then the name gets
+ * a line of its own. `width` is the window's width in points and `fontScale` the phone's text size (1 is the usual).
+ * A phone at the usual size (390 wide) keeps rows side by side; the larger accessibility sizes, or a narrow window,
+ * stack them.
+ */
+export function stacked(width: number, fontScale: number): boolean {
+  return width / Math.max(fontScale, 0.5) < 340;
+}
+
+/** A heading as a screen reader says it, the count with its noun: "Everyone, 6 people", "Group chats, 1 group chat". */
+export function headingWords(title: string, n: number, one: string, many: string, more = ''): string {
+  return `${title}, ${count(n, one, many)}${more ? `, ${more}` : ''}`;
 }
 
 const monthIndex = (month: string) => Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1;

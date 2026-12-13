@@ -120,9 +120,22 @@ test("a person's row on People has one line: how many messages and the last mont
   assert.equal(personRowLine({ messages: 1, last: '2021-03-14' }), '1 message · last in Mar 2021');
 });
 
-test('"In touch most" shows only when it names someone the first rows under it do not', () => {
-  assert.equal(showInTouch(['Leo', 'Anna', 'Mom'], ['Anna', 'Leo', 'Mom', 'Sofia']), false); // the same three, in another order
-  assert.equal(showInTouch(['Leo', 'Sofia', 'Mom'], ['Anna', 'Leo', 'Mom', 'Sofia']), true);
-  assert.equal(showInTouch(['Leo'], ['Leo', 'Anna']), false);
-  assert.equal(showInTouch([], ['Leo']), false);
+test('"In touch most" shows only when it names someone the people I wrote to most do not', () => {
+  const made = (names: [string, number, boolean?][]) => names.map(([name, messages, group]) => ({ name, messages, group: !!group }));
+  const four = made([['Sofia', 10], ['Anna', 90], ['Mom', 50], ['Leo', 70]]);
+  assert.equal(showInTouch(['Leo', 'Anna', 'Mom'], four), false); // the same three, in another order
+  assert.equal(showInTouch(['Leo', 'Sofia', 'Mom'], four), true);
+  assert.equal(showInTouch(['Anna'], four), false);
+  assert.equal(showInTouch([], four), false);
+  // a group chat with more messages isn't one of Everyone's first rows
+  assert.equal(showInTouch(['Anna', 'Leo'], [...four, ...made([['Club (group)', 500, true]])]), false);
+});
+
+test('People keeps its shape: the top block shows or not the same way in either sort', () => {
+  // Dec 13: the block "My newest chats ... In touch most Anna, Leo, Grandpa" appeared only after sorting A to Z
+  const close = ['Anna Berg', 'Leo Hart', 'Grandpa'];
+  const most = findPeople(life.people, '', 'most').people;
+  const az = findPeople(life.people, '', 'name').people;
+  assert.equal(showInTouch(close, most), showInTouch(close, az));
+  assert.equal(showInTouch(close, life.people), false); // Mira's three newest are her three most: nothing to add
 });

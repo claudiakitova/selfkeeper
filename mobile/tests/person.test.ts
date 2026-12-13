@@ -13,12 +13,14 @@ import {
   byYear,
   canDraft,
   firstName,
+  headingWords,
   lastReplies,
   latelyHeading,
   mentions,
   monthsWords,
   personLine,
   repliesHeading,
+  stacked,
 } from '../src/core/person.ts';
 import { Towns } from '../src/core/places.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
@@ -140,6 +142,21 @@ test('my latest replies to someone, and the draft button only for one-to-one cha
   assert.equal(canDraft(found, club), false);
   assert.deepEqual(lastReplies(found, club), []);
   assert.equal(canDraft(found, { name: 'Nobody', group: false }), false);
+});
+
+test('large text gives a name its own row; a phone at the usual size keeps rows side by side', () => {
+  assert.equal(stacked(390, 1), false); // a usual phone
+  assert.equal(stacked(375, 1), false);
+  assert.equal(stacked(390, 1.12), false); // one size up
+  assert.equal(stacked(390, 1.35), true); // Dec 13: "An... 1,24..." at large text
+  assert.equal(stacked(390, 2), true);
+  assert.equal(stacked(195, 1), true); // a browser zoomed to 200% in a phone-wide window
+});
+
+test('a heading says its count with the noun, never a bare number', () => {
+  assert.equal(headingWords('Everyone', 6, 'person', 'people', 'most messages first'), 'Everyone, 6 people, most messages first');
+  assert.equal(headingWords('Group chats', 1, 'group chat', 'group chats'), 'Group chats, 1 group chat');
+  assert.equal(headingWords('Found', 1, 'person', 'people'), 'Found, 1 person');
 });
 
 test('the heading over my newest chats says how old they are when they are not recent', () => {
