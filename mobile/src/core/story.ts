@@ -2,7 +2,7 @@
 // places I've been in the order I first went. Plain functions over a Life, so the screens stay simple and the rules are
 // tested in Node.
 
-import { count, joined, span, when } from './dates.ts';
+import { count, joined, monthTitle, span, when } from './dates.ts';
 import { mostCommon, type MonthView, type Person, type YearView } from './life.ts';
 import { fixed1, type Trip } from './places.ts';
 
@@ -402,4 +402,52 @@ export function countryLine(country: Country): string {
   if (country.trips) parts.push(country.trips === 1 ? '1 trip' : `${country.trips} trips`);
   if (!country.homes.length && country.first) parts.push(`first ${when(country.first)}`);
   return parts.join(' · ');
+}
+
+/**
+ * The photos a photo was opened among, so the viewer can go to the one before and after: "month:2021-12" (that
+ * month's photos), "trip:2025-04-05" (the trip that starts that day), "day:2021-12-15". Anything else, or a set the
+ * photo isn't in, falls back to the photos of the photo's own day.
+ */
+export function photoSet(
+  set: string | undefined,
+  id: string,
+  life: { months: Map<string, Pick<MonthView, 'photoIds'>>; trips: Pick<Trip, 'start' | 'end' | 'places' | 'note'>[]; photosByDay: Map<string, string[]> },
+  photoOf: PhotoOf,
+): string[] {
+  const [kind, key] = (set ?? '').split(':');
+  let ids: string[] = [];
+  if (kind === 'month') ids = life.months.get(key)?.photoIds ?? [];
+  else if (kind === 'trip') {
+    const trip = life.trips.find((t) => t.start === key);
+    if (trip) ids = tripPhotoIds(trip, life.months, photoOf);
+  } else if (kind === 'day') ids = life.photosByDay.get(key) ?? [];
+  if (ids.includes(id)) return ids;
+  const day = photoOf(id)?.day;
+  const own = day ? life.photosByDay.get(day) ?? [] : [];
+  return own.includes(id) ? own : [id];
+}
+
+/** Where a photo is in its set: "3 of 26", and the photos before and after it (null at the ends). */
+export function photoStep(ids: string[], id: string): { place: string; before: string | null; after: string | null } {
+  const i = ids.indexOf(id);
+  if (i < 0) return { place: '', before: null, after: null };
+  return {
+    place: ids.length > 1 ? `${i + 1} of ${ids.length}` : '',
+    before: i > 0 ? ids[i - 1] : null,
+    after: i < ids.length - 1 ? ids[i + 1] : null,
+  };
+}
+
+/** The way back from a photo, named for where it was opened: "Back to December 2021", "Back to Tokyo, Kyoto",
+ * "Back to Dec 15, 2021", or plain "Back". */
+export function photoBack(set: string | undefined, trips: Pick<Trip, 'start' | 'places' | 'note'>[]): string {
+  const [kind, key] = (set ?? '').split(':');
+  if (kind === 'month' && /^\d{4}-\d{2}$/.test(key)) return `Back to ${monthTitle(key)}`;
+  if (kind === 'trip') {
+    const trip = trips.find((t) => t.start === key);
+    if (trip) return `Back to ${trip.places.slice(0, 2).join(', ')}`;
+  }
+  if (kind === 'day' && /^\d{4}-\d{2}-\d{2}$/.test(key)) return `Back to ${when(key)}`;
+  return 'Back';
 }

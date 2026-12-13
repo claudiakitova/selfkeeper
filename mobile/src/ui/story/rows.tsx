@@ -259,8 +259,8 @@ export function TripRows({ trips, label }: { trips: Trip[]; label?: string }) {
             title={tripPlaces(trip)}
             line={tripWhen(trip)}
             extra={trip.note || undefined}
-            hint="Opens the month it started"
-            onPress={() => router.push(`/month/${trip.start.slice(0, 7)}`)}
+            hint="Opens the trip"
+            onPress={() => router.push({ pathname: '/trip/[id]', params: { id: trip.start } })}
           />
         ))}
       </RowCard>
