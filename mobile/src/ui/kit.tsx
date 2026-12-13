@@ -92,10 +92,11 @@ export function Title({ title, sub, children }: { title: string; sub?: string; c
 }
 
 /** A heading over a part of a screen, with a short word on the right if there's more to say. */
-export function Heading({ title, detail, children }: { title: string; detail?: string; children?: ReactNode }) {
+export function Heading({ title, detail, label, children }: { title: string; detail?: string; label?: string; children?: ReactNode }) {
+  // `label` is what a screen reader says for the whole heading, so a bare "6" on the right is heard with its noun
   return (
-    <View style={styles.heading}>
-      <T kind="heading" header style={{ flex: 1 }}>
+    <View style={styles.heading} accessible={label ? true : undefined} accessibilityRole={label ? 'header' : undefined} accessibilityLabel={label}>
+      <T kind="heading" header={!label} style={{ flex: 1 }}>
         {title}
       </T>
       {detail ? (
