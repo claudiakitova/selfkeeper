@@ -414,7 +414,7 @@ const howMany: Shape = (found, reading) => {
   }
   const [, asks, verb, one, many, named] = asked[0];
   let [kinds, noun, nouns] = [asks, one, many];
-  const platforms = new Set(reading.own.filter((word) => word in PLATFORMS).map((word) => PLATFORMS[word]));
+  const platforms = new Set(reading.own.filter((word) => Object.prototype.hasOwnProperty.call(PLATFORMS, word)).map((word) => PLATFORMS[word]));
   if (kinds === POSTS && platforms.size) {
     kinds = POSTS.filter((kind) => platforms.has(kind));
     if (kinds.length === 1) [noun, nouns] = [kinds[0], `${kinds[0]}s`]; // "how many Facebook posts"

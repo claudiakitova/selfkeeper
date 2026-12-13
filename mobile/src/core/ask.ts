@@ -188,7 +188,8 @@ function inFull(lowered: string): string {
 
 /** A rough base form, so "moved", "moves" and "moving" find "move", and Russian endings matter less. */
 export function stem(given: string): string {
-  let word = SAME[given] ?? given;
+  // only the table's own words: "constructor" or "toString" in someone's chat must not find what every object has
+  let word = Object.prototype.hasOwnProperty.call(SAME, given) ? SAME[given] : given;
   if (!isAscii(word)) {
     const letters = [...word]; // Python counts letters, not UTF-16 units
     return letters.length > 5 ? letters.slice(0, 5).join('') : word;

@@ -22,6 +22,7 @@ import {
   records,
   search,
   sentences,
+  stem,
   summary,
   SYSTEM,
   words,
@@ -251,4 +252,15 @@ test('hours are written the way the computer writes them', async () => {
   files.hours.set('2021-08', new Map([['Work', 8.5], ['Reading', 9.5], ['Walks', 0.4]]));
   const mine = records(files, { trips: [], months: new Map() });
   assert.deepEqual(mine.map(line), ['Aug 2021 · time · Time spent: Reading (10 h), Work (8 h)']);
+});
+
+test('words that every object has by birth are just words', async () => {
+  // a chat about code says "constructor" and "toString": they are words like any other, and a typo search still works
+  for (const word of ['constructor', 'tostring', 'valueof', 'hasownproperty', '__proto__']) assert.equal(typeof stem(word), 'string', word);
+  const found = [
+    { day: '2024-05-01', kind: 'chat', text: 'Leo: “what does the constructor do” Me: “it calls toString and valueOf”' },
+    { day: '2024-05-02', kind: 'my note', text: 'Lisbon with Leo' },
+  ];
+  const result = await answer(found, 'lisbn');
+  assert.notEqual(result.kind, 'nothing');
 });
