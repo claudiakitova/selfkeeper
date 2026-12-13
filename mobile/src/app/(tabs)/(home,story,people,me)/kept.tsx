@@ -11,12 +11,13 @@ import { building } from '../../../core/progress.ts';
 import { android } from '../../../ui/device';
 import { Card, Group, IconTile, Row, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
-import { Fold, Section } from '../../../ui/me/parts';
+import { Fold, Section, useLargeText } from '../../../ui/me/parts';
 import { useColors } from '../../../ui/theme';
 
 export default function Kept() {
   const { life, usesPhotos, checklist } = useLife();
   const c = useColors();
+  const large = useLargeText(); // with large text the words get the whole width
   const kinds = useMemo(() => (life ? keptKinds(life) : []), [life]);
   const services = useMemo(
     () => building(life?.read ?? new Map(), usesPhotos, checklist).parts.filter((part) => part.id !== 'photos' && part.state === 'in').length,
@@ -28,7 +29,7 @@ export default function Kept() {
     <Screen padTop={false}>
       <Card>
         <View style={styles.step}>
-          <IconTile name="lock" tint="book" />
+          {large ? null : <IconTile name="lock" tint="book" />}
           <View style={{ flex: 1, gap: 2 }}>
             <View accessible accessibilityRole="header">
               <T kind="subheading">Selfkeeper sends nothing</T>
@@ -37,7 +38,7 @@ export default function Kept() {
           </View>
         </View>
         <View style={styles.step}>
-          <IconTile name="archive" tint="plain" />
+          {large ? null : <IconTile name="archive" tint="plain" />}
           <View style={{ flex: 1, gap: 2 }}>
             <View accessible accessibilityRole="header">
               <T kind="subheading">My phone&apos;s backup copies it</T>

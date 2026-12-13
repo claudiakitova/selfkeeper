@@ -197,7 +197,9 @@ export default function NoteEditor() {
             <Choice title="Clear" label="Clear: drop what I wrote and start again" onPress={clear} />
           </View>
         ) : null}
-        <T kind="subheading">What happened</T>
+        <View accessible accessibilityRole="header">
+          <T kind="subheading">What happened</T>
+        </View>
         <TextInput
           style={field}
           value={title}
@@ -216,7 +218,9 @@ export default function NoteEditor() {
           multiline
           accessibilityLabel="More about it"
         />
-        <T kind="subheading">When</T>
+        <View accessible accessibilityRole="header">
+          <T kind="subheading">When</T>
+        </View>
         <T kind="small" soft>
           The year, then the month and the day if I know them.
         </T>

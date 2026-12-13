@@ -4,18 +4,34 @@
 
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 
 import type { Person } from '../../core/life.ts';
 import { chatName, initials, personRowLine } from '../../core/me.ts';
 import { Avatar, Group, Icon, IconTile, Label, T, type IconName } from '../kit';
 import { hue, space, type, useColors, type Hue } from '../theme';
 
-/** My initials in a circle (a person's shape when there's no name), my name, and since when. */
+/** Text this much larger than usual, or more, is large text: rows put their parts under each other instead of side by
+ * side, so words keep their width and never split in the middle. */
+const LARGE = 1.5;
+
+/** Whether the phone is set to large text. */
+export function useLargeText(): boolean {
+  return useWindowDimensions().fontScale >= LARGE;
+}
+
+/** My initials in a circle (a person's shape when there's no name), my name, and since when. With large text the name
+ * goes under the circle, with the whole width for it. */
 export function Face({ name, sub }: { name: string | null; sub: string }) {
   const size = 72;
+  const large = useLargeText();
   return (
-    <View style={styles.face} accessible accessibilityLabel={`${name ?? 'Me'}. ${sub}`}>
+    <View
+      style={[styles.face, large && { flexDirection: 'column', alignItems: 'flex-start' }]}
+      accessible
+      accessibilityRole="header"
+      accessibilityLabel={`${name ?? 'Me'}. ${sub}`}
+    >
       <View style={[styles.circle, { width: size, height: size, borderRadius: size / 2, backgroundColor: hue.people }]}>
         {name && initials(name) ? (
           <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 27 }}>{initials(name)}</Text>
@@ -23,7 +39,7 @@ export function Face({ name, sub }: { name: string | null; sub: string }) {
           <Icon name="person" size={34} color="#FFFFFF" />
         )}
       </View>
-      <View style={{ flex: 1, gap: 2 }}>
+      <View style={{ flex: large ? 0 : 1, gap: 2 }}>
         {/* the whole name, on more lines when the text is large: never cut to "Mira No..." */}
         <T kind="display">{name ?? 'Me'}</T>
         <T kind="small" soft>
@@ -93,6 +109,7 @@ export function Fold({
 }) {
   const c = useColors();
   const [open, setOpen] = useState(false);
+  const large = useLargeText();
   return (
     <View style={{ gap: space.gap }}>
       <Group>
@@ -102,7 +119,7 @@ export function Fold({
           onPress={() => setOpen(!open)}
           style={({ pressed }) => [styles.fold, { backgroundColor: pressed ? c.field : 'transparent' }]}
         >
-          <IconTile name={icon} tint={tint} />
+          {large ? null : <IconTile name={icon} tint={tint} />}
           <View style={{ flex: 1, gap: 1 }}>
             <T>{title}</T>
             {detail ? (
