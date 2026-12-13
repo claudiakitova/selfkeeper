@@ -105,7 +105,11 @@ test("a tester's everyday questions about Mira, as on the computer", async () =>
   const vacation = 'where did I go on vacation last summer?';
   assert.equal(askedTime(vacation, today), 'June to August 2026');
   const shown = await answer(mine, vacation, undefined, Infinity, 30, today);
-  assert.ok(shown.kind === 'found' && shown.outside === 'June to August 2026' && line(shown.top[0]).includes('Trip to Tokyo'));
+  assert.ok(shown.kind === 'found' && shown.outside === 'June to August 2026' && shown.instead === 'June to August 2025');
+  assert.deepEqual(shown.kind === 'found' && shown.notice, {
+    title: 'Nothing from June to August 2026',
+    line: 'My data ends in August 2025. These are from the latest summer I have, June to August 2025.',
+  });
   const happy = await answer(mine, 'was I happy last year?', undefined, Infinity, 30, today);
   assert.ok(happy.kind === 'found' && happy.outside === undefined);
   const unsure = await answer(mine, vacation, async () => NO_ANSWER, Infinity, 30, today);
@@ -153,7 +157,10 @@ test('a model gets the same instructions and the same numbered records', async (
   const mine = await found;
   assert.equal(SYSTEM, want.system);
   assert.equal(NO_ANSWER, want.no_answer);
-  assert.equal(prompt(search(mine, 'When did I meet Leo?'), 'When did I meet Leo?'), want.prompt);
+  // what answer sends, as the computer's answer sends it: the note behind the sentence first, and the sentence as a fact
+  let sent = '';
+  await answer(mine, 'When did I meet Leo?', async (_, text) => ((sent = text), NO_ANSWER), Infinity, 30, want.today);
+  assert.equal(sent, want.prompt);
   assert.equal(prompt(search(mine, 'Why did I leave Studio Kran?'), 'Why did I leave Studio Kran?'), want.why_prompt);
 });
 
@@ -188,7 +195,7 @@ test("a model's answer is checked sentence by sentence, as on the computer", asy
 
 test('without a model, the matching records; with one, an answer that cites them', async () => {
   const mine = await found;
-  const question = 'When did I meet Leo?';
+  const question = 'How did I meet Leo?';
   const shown = await answer(mine, question);
   assert.equal(shown.kind, 'found');
   assert.ok(shown.kind === 'found' && shown.records.length === 30 && line(shown.top[0]).includes('Met Leo'));
@@ -206,7 +213,7 @@ test('without a model, the matching records; with one, an answer that cites them
     ["Mar 14, 2021 · my note · Met Leo: At Anna's birthday party."],
   ]);
   assert.equal(sent[0], SYSTEM);
-  assert.ok(sent[1].endsWith('\n\nQuestion: When did I meet Leo?'));
+  assert.ok(sent[1].endsWith('\n\nQuestion: How did I meet Leo?'));
   assert.ok(sent[1].includes(`[${note}] Mar 14, 2021 · my note · Met Leo`));
 
   const unsure = await answer(mine, question, async () => "The records don't say");

@@ -216,15 +216,17 @@ class Ask(unittest.TestCase):
         self.assertEqual(ask.outside(best("where did I go on vacation last summer?"), "where did I go on vacation last summer?", today),
                          "June to August 2026")
         shown = ask.answer(found, "where did I go on vacation last summer?", today=today)
-        self.assertTrue(shown.startswith("Nothing from June to August 2026. Your records end in August 2025. The latest"))
-        self.assertIn("Trip to Tokyo", shown)
+        # the same season a year earlier is shown instead, and called what it is
+        self.assertTrue(shown.startswith("Nothing from June to August 2026. My data ends in August 2025. These are from the latest summer I have, "
+                                         "June to August 2025.\n(no AI was used)"), shown)
+        self.assertEqual(ask.instead(found, "where did I go on vacation last summer?", today), ("2025-12-13", [("June to August 2025", 24305, 24307)]))
         lately = "How have I been sleeping lately?"
         self.assertEqual(ask.outside(best(lately), lately, today), "October to December 2026")
         self.assertEqual({record["kind"] for record in best(lately)}, {"sleep"})
         self.assertIsNone(ask.outside(best("was I happy last year?"), "was I happy last year?", today))  # 2025 has moods
         self.assertIsNone(ask.outside(best("When did I meet Leo?"), "When did I meet Leo?", today))  # no time asked
         happy = ask.answer(found, "was I happy last year?", today=today)  # the summary first, then the records
-        self.assertTrue(happy.startswith("From your numbers (no AI was used): In 2025 my mood diary covers 8 months"))
+        self.assertTrue(happy.startswith("From your numbers (no AI was used): In 2025 I marked my mood on 112 days"))
         self.assertIn("\n\nRecords that match (no AI was used):\n  Apr 2025 · mood · Mood mostly rad (14 days)", happy)
 
         # 5. A question that names a person: their record first, then notes and posts that name them, the monthly
@@ -302,12 +304,12 @@ class Ask(unittest.TestCase):
         self.assertEqual(ask.answer(self.found, "Did I ever go to Mars?"), "Nothing in your records matches that question.")
 
     def test_without_a_model_the_records_are_shown(self):
-        shown = ask.answer(self.found, "When did I meet Leo?")
+        shown = ask.answer(self.found, "How did I meet Leo?")
         self.assertTrue(shown.startswith("Records that match (no AI was used):"))
         self.assertIn("Met Leo: At Anna's birthday party.", shown)
 
     def chosen(self):
-        return ask.search(self.found, "When did I meet Leo?")
+        return ask.search(self.found, "How did I meet Leo?")
 
     def number_of(self, text):
         return next(number for number, record in enumerate(self.chosen(), 1) if text in record["text"])
@@ -347,20 +349,20 @@ class Ask(unittest.TestCase):
             return f"You met Leo on Mar 14, 2021 [{note}]. You have been inseparable ever since."
 
         told = []
-        shown = ask.answer(self.found, "When did I meet Leo?", model, note=told.append)
+        shown = ask.answer(self.found, "How did I meet Leo?", model, note=told.append)
         self.assertEqual(shown, "You met Leo on Mar 14, 2021 [1].\n\nFrom your records:\n"
                                 "[1] Mar 14, 2021 · my note · Met Leo: At Anna's birthday party.")
-        self.assertIn("Question: When did I meet Leo?", seen["prompt"])
+        self.assertIn("Question: How did I meet Leo?", seen["prompt"])
         self.assertIn(f"[{note}] Mar 14, 2021 · my note · Met Leo", seen["prompt"])
         self.assertEqual(told, [len(self.chosen())])  # the person is told how many records are sent
 
     def test_an_answer_that_cannot_be_checked_is_not_shown(self):
-        shown = ask.answer(self.found, "When did I meet Leo?", lambda system, prompt: "You met Leo in Paris in 2015.")
+        shown = ask.answer(self.found, "How did I meet Leo?", lambda system, prompt: "You met Leo in Paris in 2015.")
         self.assertTrue(shown.startswith("The model's answer couldn't be checked against your records, so it isn't shown."))
         self.assertNotIn("Paris", shown)
 
     def test_the_model_says_the_records_do_not_say(self):
-        shown = ask.answer(self.found, "When did I meet Leo?", lambda system, prompt: "The records don't say.")
+        shown = ask.answer(self.found, "How did I meet Leo?", lambda system, prompt: "The records don't say.")
         self.assertTrue(shown.startswith("Your records don't say. The closest ones:"))
 
     def test_gemini_request_keeps_the_key_out_of_the_text(self):

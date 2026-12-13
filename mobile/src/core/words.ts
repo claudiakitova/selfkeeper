@@ -784,8 +784,8 @@ export const thousandsRu = (n: number) => String(Math.round(n)).replace(/\B(?=(\
 // ---------- times and dates in Russian ----------
 
 export const MONTHS = 'январь февраль март апрель май июнь июль август сентябрь октябрь ноябрь декабрь'.split(' ');
-const OF_MONTHS = 'января февраля марта апреля мая июня июля августа сентября октября ноября декабря'.split(' ');
-const IN_MONTHS = 'январе феврале марте апреле мае июне июле августе сентябре октябре ноябре декабре'.split(' ');
+export const OF_MONTHS = 'января февраля марта апреля мая июня июля августа сентября октября ноября декабря'.split(' ');
+export const IN_MONTHS = 'январе феврале марте апреле мае июне июле августе сентябре октябре ноябре декабре'.split(' ');
 const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** "A", "A и B", "A, B и C". */
@@ -906,3 +906,103 @@ export function nameHasTyped(name: string, typed: TypedName): boolean {
   }
   return false;
 }
+
+// ---------- what Ask says in Russian ----------
+
+/** A time after "за" ("nothing for"), with the year said as a year (words.py: for_time): "за 2025 год", "за 2024–2026
+ * годы", "за декабрь 2025 года", "за июнь–август 2026 года", "за декабрь 2025 – февраль 2026 года". */
+export function forTime(first: number, last: number): string {
+  const [a, m, b, n] = [Math.floor(first / 12), first % 12, Math.floor(last / 12), last % 12];
+  if (m === 0 && n === 11) return a === b ? `за ${a} год` : `за ${a}–${b} годы`;
+  if (first === last) return `за ${MONTHS[m]} ${a} года`;
+  if (a === b) return `за ${MONTHS[m]}–${MONTHS[n]} ${a} года`;
+  return `за ${MONTHS[m]} ${a} – ${MONTHS[n]} ${b} года`;
+}
+
+/** A month in a sentence, with its year said as a year: "в августе 2025 года". */
+export const inMonth = (n: number) => `в ${IN_MONTHS[n % 12]} ${Math.floor(n / 12)} года`;
+
+/** A time on its own, with the year said as a year: "июнь–август 2025 года", "декабрь 2024 года", "2023 год". */
+export function spanLabel(first: number, last: number): string {
+  const said = timeLabel(first, last);
+  return said.endsWith('год') || said.endsWith('годы') ? said : `${said} года`;
+}
+
+/** A day "YYYY-MM-DD" in words: "12 декабря 2026 года". */
+export const dayLabel = (day: string) => `${Number(day.slice(8, 10))} ${OF_MONTHS[Number(day.slice(5, 7)) - 1]} ${day.slice(0, 4)} года`;
+
+/** The family words of the short-name table in English, and in Russian in each case a sentence needs: who
+ * (nominative), of whom (genitive: "у мамы"), with whom (instrumental: "с мамой"). */
+export const FAMILY_RU = new Map<string, [string, string, string]>([
+  ['mom', ['мама', 'мамы', 'мамой']],
+  ['dad', ['папа', 'папы', 'папой']],
+  ['grandma', ['бабушка', 'бабушки', 'бабушкой']],
+  ['grandpa', ['дедушка', 'дедушки', 'дедушкой']],
+]);
+
+/** A person's name inside a Russian sentence (words.py: person_ru): a family word in Russian, in its case (0 who, 1 of
+ * whom, 2 with whom), and any other name as it is written. */
+export function personRu(name: string, kase: 0 | 1 | 2 = 0): string {
+  const forms = FAMILY_RU.get(name.toLowerCase());
+  return forms ? forms[kase] : name;
+}
+
+/** An English place name, lowercased → its Russian name: "tokyo" → "Токио". */
+const RUSSIAN_PLACE = (() => {
+  const out = new Map<string, string>();
+  for (const [russian, english] of PLACES) {
+    for (const name of english) if (!out.has(name.toLowerCase())) out.set(name.toLowerCase(), russian[0].replace(/\*$/, ''));
+  }
+  return out;
+})();
+
+/** A place inside a Russian sentence: its Russian name when the place table has it, else as the records write it. */
+export const placeRu = (name: string) => RUSSIAN_PLACE.get(name.toLowerCase()) ?? name;
+
+/** "in" a place in Russian, for a name of one word (words.py: place_in): "Japan" → "в Японии", "Lisbon" → "в
+ * Лиссабоне", "Tokyo" → "в Токио"; null when the name is longer or the place table doesn't have it. */
+export function placeIn(name: string): string | null {
+  const said = RUSSIAN_PLACE.get(name.toLowerCase());
+  if (!said || said.includes(' ') || said.includes('-')) return null;
+  if (said.endsWith('ия')) return `в ${said.slice(0, -1)}и`;
+  if (said.endsWith('а') || said.endsWith('я')) return `в ${said.slice(0, -1)}е`;
+  if (said.endsWith('ь')) return `в ${said.slice(0, -1)}и`;
+  if (said.endsWith('й')) return `в ${said.slice(0, -1)}е`;
+  if (VOWELS.has(said[said.length - 1])) return `в ${said}`; // Токио, Сочи: the same in every case
+  return `в ${said}е`;
+}
+
+/** Common words of everyday questions (words.py: COMMON). A typo is read as another word only when it is none of these,
+ * so "what was I doing" is never searched as "going". */
+export const COMMON = new Set(
+  `able about above after again against ago all almost alone along already also always among another answer any anyone
+anything anywhere around ask asked asking away back bad bag be became because become been before began begin being
+believe best better between big bit body book born both bought boy break bring brother brought build built busy but buy
+call called came can car care case cat change changed changing child children city close come comes coming could
+country couple course dad day days dead dear did die died different do does doing done door down dream drink drive
+during each early eat end enough even evening ever every everyone everything eye face fact family far father feel
+feeling feelings felt few find fine first food for found friend friends from front full fun game gave get gets getting
+girl give given go goes going gone good got great group grow guess had half hand happen happened happy hard has have
+having head hear heard heart help her here him his home hope hour hours house how idea important inside into its job
+just keep kept kid kind knew know known last late later learn least leave left less let life like liked line little
+live lived lives living long look looked looking lose lost lot love loved made make making man many may maybe me mean
+meet men met might mind miss moment money month months more morning most mother move moved much music must name need
+never new news next nice night nothing now number off often old once one only open other our out over own paid parent
+part party pay people perhaps person place plan play point put quite rather read ready real really reason remember rest
+right room run said same saw say school second see seem seen self send sent set she should show side since sister sit
+small so some someone something sometimes song soon sorry start started stay still stop story such sure take taken
+talk talked tell than thank that the their them then there these they thing things think this those though thought
+through time times today together told too took town tried true try trying turn turned until upon us use used very
+visit wait walk want wanted was watch water way week weeks well went were what when where whether which while who whole
+whom whose why will wish with without woman word words work worked working world would write wrong year years yes
+yesterday yet you young your
+быть был была были было стал стала стали стало стать начала начал кончила кончил хуже лучше больше меньше раньше позже
+сейчас теперь всегда никогда иногда часто редко много мало очень сколько почему зачем откуда куда тогда всего вообще
+люди человек день дни ночь ночи неделя месяц время дом дома работа работе работу друг друга друзья подруга подруги мама
+мамы папа папы бабушка дедушка жизнь жизни деньги любовь счастье настроение сон спать спала спал шаги шагов сообщения
+фото фотографии поездка поездки отпуск лето летом зима зимой весна весной осень осенью рождения праздник новый новая
+хорошо плохо нормально грустно весело спасибо пожалуйста скоро давно недавно вчера сегодня завтра здесь там дома`.split(/\s+/),
+);
+
+/** Whether a Russian word looks like a verb in the past tense ("стала", "ездили", "общалась"): never a typo for a place. */
+export const looksLikePast = (word: string) => /^[а-яё]+[аеиоуыя]л(?:а|о|и|ась|ось|ись|ся)?$/u.test(word);

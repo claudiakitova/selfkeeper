@@ -6,7 +6,23 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
-import { answer, corrected, dataEnds, datesIn, line, outsideTime, prompt, rank, records, search, summary, type Entry } from '../src/core/ask.ts';
+import {
+  answer,
+  corrected,
+  dataEnds,
+  datesIn,
+  instead,
+  line,
+  nextQuestions,
+  notice,
+  outsideTime,
+  prompt,
+  rank,
+  records,
+  search,
+  summary,
+  type Entry,
+} from '../src/core/ask.ts';
 import { buildLife } from '../src/core/life.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife, readFiles } from '../src/core/readers.ts';
@@ -26,7 +42,7 @@ const found = (async () => {
 /** What each shape says about Mira, word for word, as tests/test_answers.py has it. */
 const SAID: [string, string][] = [
   ["who do i text the most", "I wrote most with Anna Berg: 1,240 messages. Then Leo Hart (1,122) and Grandpa (821)."],
-  ["who did I talk to least", "I wrote least with Sofia Lind: 111 messages. Then Daniel Ross (181) and Mom (732)."],
+  ["who did I talk to least", "I wrote least with Sofia Lind: 111 messages. Then Daniel Ross (181) and Mom (732). Group chats are left out."],
   ["who did I talk to most in 2024", "In 2024 I wrote most with Anna Berg: 187 messages. Then Leo Hart (173) and Grandpa (145)."],
   ["who did I talk to least in 2025", "In 2025 I wrote least with Sofia Lind: 32 messages. Then Mom (94) and Grandpa (95)."],
   ["who did I talk to least in 2024", "In 2024 I wrote least with Daniel Ross: 26 messages. Then Sofia Lind (44) and Mom (91)."],
@@ -56,11 +72,11 @@ const SAID: [string, string][] = [
   ["When did I first talk to Anna Berg?", "The first message between Anna Berg and me was on Jan 7, 2019."],
   ["When did I last talk to Sofia?", "The last message between Sofia Lind and me was on Aug 24, 2025."],
   ["when did I last text my mum", "The last message between Mom and me was on Aug 28, 2025."],
-  ["when was I happiest", "My mood diary covers 32 months: 2 mostly rad, 22 mostly good, 5 mostly meh and 3 mostly bad. The best months were May 2023 and Apr 2025 (mostly rad), and the hardest months were Dec 2023, Nov 2024 and Jan 2025 (mostly bad)."],
-  ["when was i sad", "My mood diary covers 32 months: 2 mostly rad, 22 mostly good, 5 mostly meh and 3 mostly bad. The hardest months were Dec 2023, Nov 2024 and Jan 2025 (mostly bad), and the best months were May 2023 and Apr 2025 (mostly rad)."],
-  ["was I happy last year?", "In 2025 my mood diary covers 8 months: 1 mostly rad, 5 mostly good, 1 mostly meh and 1 mostly bad. The best month was Apr 2025 (mostly rad), and the hardest month was Jan 2025 (mostly bad)."],
-  ["Was I stressed in the spring of 2024?", "From March to May 2024 my mood diary covers 3 months, all mostly good."],
-  ["how did I feel in May 2024", "In May 2024 my mood diary covers 1 month, mostly good."],
+  ["when was I happiest", "From January 2023 to August 2025 I marked my mood on 448 days: 2 months were mostly rad, 22 mostly good, 5 mostly meh and 3 mostly bad. My best months were May 2023 and Apr 2025, and my hardest were Dec 2023, Nov 2024 and Jan 2025."],
+  ["when was i sad", "From January 2023 to August 2025 I marked my mood on 448 days: 2 months were mostly rad, 22 mostly good, 5 mostly meh and 3 mostly bad. My hardest months were Dec 2023, Nov 2024 and Jan 2025, and my best were May 2023 and Apr 2025."],
+  ["was I happy last year?", "In 2025 I marked my mood on 112 days: 1 month was mostly rad, 5 mostly good, 1 mostly meh and 1 mostly bad. My best month was Apr 2025, and my hardest was Jan 2025."],
+  ["Was I stressed in the spring of 2024?", "From March to May 2024 I marked my mood on 42 days, and every month was mostly good."],
+  ["how did I feel in May 2024", "In May 2024 I marked my mood on 14 days, mostly good."],
   ["am I sleeping worse than I used to?", "In my latest 3 months with a sleep record, Apr 2025 to Jun 2025, I slept 7 h 16 min a night on average. In the 15 months with a record before that, Jan 2024 to Mar 2025, I slept 7 h 10 min. That is about the same as before."],
   ["do I walk less than before", "In my latest 3 months with a steps record, Apr 2025 to Jun 2025, I walked 7,431 steps a day on average. In the 15 months with a record before that, Jan 2024 to Mar 2025, I walked 6,514 steps. That is more than before."],
   ["which year did I take the most photos", "I took the most photos in 2021: 45."],
@@ -74,8 +90,8 @@ const SAID: [string, string][] = [
 test('each shape says exactly what the computer says', async () => {
   const mine = await found;
   for (const [question, said] of SAID) assert.equal(summary(mine, question, TODAY)?.text, said, question);
-  for (const question of ['what did I do last Christmas', 'what happened', 'when did I get my cat?', 'lisbn', 'did i ever go to brazil',
-    'When did I meet Leo?', 'what was my last trip with Leo', 'How many hours did I work in 2024?', 'Мне было грустно недавно?']) {
+  for (const question of ['what did I do last Christmas', 'what happened', 'lisbn', 'did i ever go to brazil', 'what was my last trip with Leo',
+    'How many hours did I work in 2024?']) {
     assert.equal(summary(mine, question, TODAY), null, question);
   }
 });
@@ -95,7 +111,8 @@ test('the numbers are counted straight from the lines', async () => {
   assert.deepEqual(numbers(summary(mine, 'how many photos did I take in 2025', TODAY)?.text ?? ''), [taken, 2025]);
   const moods = of('mood', '2025').map((entry) => /mostly (\w+)/.exec(entry.text)?.[1]);
   const many = (word: string) => moods.filter((said) => said === word).length;
-  assert.deepEqual(numbers(summary(mine, 'was I happy last year?', TODAY)?.text ?? '').slice(0, 6), [2025, moods.length, many('rad'), many('good'), many('meh'), many('bad')]);
+  const marked = of('mood', '2025').reduce((sum, entry) => sum + Number(/\((\d+) days?\)/.exec(entry.text)?.[1] ?? 0), 0);
+  assert.deepEqual(numbers(summary(mine, 'was I happy last year?', TODAY)?.text ?? '').slice(0, 6), [2025, marked, many('rad'), many('good'), many('meh'), many('bad')]);
   assert.deepEqual(numbers(summary(mine, 'how many trips did I take', TODAY)?.text ?? '')[0], of('trip').length);
 });
 
@@ -126,15 +143,16 @@ test("the testers' questions find better lines", async () => {
   const mine = await found;
   const best = (question: string, n = 3) => rank(mine, question, n, TODAY).map(line);
   assert.deepEqual(new Set(rank(mine, 'what was my last trip', 5, TODAY).map((entry) => entry.kind)), new Set(['trip']));
-  // a holiday with nothing in it, and a question that asks for nothing: the latest lines, my own words first
+  // a question that asks for nothing: the newest lines, the latest month first, my own words first in each month
   assert.deepEqual(best('what happened'), [
-    'Apr 5, 2025 · my note · Two weeks in Japan: Tokyo and a day in Kyoto.',
-    'Apr 15, 2025 · Facebook post · Two weeks in Japan, and I want to stay forever.',
-    'Apr 8, 2025 · Instagram post · Cherry blossoms, finally',
+    'Aug 2025 · messages · Messages with Anna Berg (24), Leo Hart (17), Mom (14), Grandpa (12), Sofia Lind (5)',
+    'Aug 2025 · photos · 2 photos, taken in Berlin (2)',
+    'Aug 2025 · mood · Mood mostly meh (14 days)',
   ]);
-  assert.deepEqual(best('what did I do last Christmas'), best('what happened'));
+  // a holiday with nothing in it: the same holiday the year before, called what it is
   const christmas = await answer(mine, 'what did I do last Christmas', undefined, Infinity, 30, TODAY);
-  assert.ok(christmas.kind === 'found' && christmas.outside === 'December 2025' && christmas.latest === 'August 2025');
+  assert.ok(christmas.kind === 'found' && christmas.outside === 'December 2025' && christmas.latest === 'August 2025' && christmas.instead === 'December 2024');
+  assert.ok(christmas.top.every((entry) => entry.day.startsWith('2024-12')));
   const recently = await answer(mine, 'what have I been up to recently', undefined, Infinity, 30, TODAY);
   assert.ok(recently.kind === 'found' && recently.outside === 'October to December 2026' && recently.latest === 'August 2025');
   assert.equal(dataEnds(mine, 'what did I do in 2010', TODAY), null);
@@ -167,4 +185,142 @@ test("the testers' questions find better lines", async () => {
   assert.deepEqual(datesIn('last Easter', TODAY).spans, [['2026-04', '2026-04']]);
   assert.deepEqual(datesIn('в прошлое Рождество', TODAY).spans, [['2026-01', '2026-01']]);
   assert.deepEqual([...datesIn('Что я делала на Новый год?', TODAY).months], [1]);
+});
+
+test('what seven testers asked on Dec 13, 2026 and got the wrong top result for, as on the computer', async () => {
+  const mine = await found;
+  const meant = (question: string) => corrected(mine, question, TODAY).meant;
+  const top = (question: string, n = 1, today = TODAY) => rank(mine, question, n, today).map(line);
+  const said = (question: string) => summary(mine, question, TODAY)?.text ?? null;
+  // 1. a typo is only a word that is no word
+  for (const question of ['what was I doing a year ago', 'How is Grandpa doing?', 'wat was i doing summer 22', 'стала ли я спать хуже']) {
+    assert.deepEqual(meant(question), [], question);
+  }
+  assert.deepEqual(meant('how many pics in japn'), [['japn', 'japan']]);
+  assert.deepEqual(meant('кагда я была в лисабоне'), [['кагда', 'когда'], ['лисабоне', 'лиссабоне']]);
+  assert.match(top('кагда я была в лисабоне')[0], /^Aug 13, 2021 · trip · Trip to Lisbon/);
+  // 2. a season or holiday with nothing in it: say so, where my data ends, and show the same one earlier
+  const summer = 'what did I do last summer';
+  assert.deepEqual(notice(mine, summer, TODAY, instead(mine, summer, TODAY)), {
+    title: 'Nothing from June to August 2026',
+    line: 'My data ends in August 2025. These are from the latest summer I have, June to August 2025.',
+  });
+  const russian = 'что я делала прошлым летом';
+  assert.deepEqual(notice(mine, russian, TODAY, instead(mine, russian, TODAY)), {
+    title: 'Ничего нет за июнь–август 2026 года',
+    line: 'Мои данные заканчиваются в августе 2025 года. Вот последнее лето, которое у меня есть: июнь–август 2025 года.',
+  });
+  assert.equal(notice(mine, 'where was I last Christmas', TODAY, instead(mine, 'where was I last Christmas', TODAY)).line,
+    'My data ends in August 2025. These are from the latest Christmas I have, December 2024.');
+  assert.equal(instead(mine, 'what was I doing a year ago', TODAY), null);
+  assert.deepEqual(notice(mine, 'what was I doing a year ago', TODAY), { title: 'Nothing from December 2025', line: 'My data ends in August 2025. These are the latest.' });
+  assert.match(top('what was I doing a year ago')[0], /^Aug 2025/);
+  // 3. a season with a year of two or four digits, and its trip first
+  assert.deepEqual(datesIn('wat was i doing summer 22', TODAY).spans, [['2022-06', '2022-08']]);
+  for (const question of ['wat was i doing summer 22', 'summer 2022', 'what did I do in summer 2022']) assert.match(top(question)[0], /^Jul 2, 2022 · trip · Trip to Lisbon/, question);
+  // 4. the newest records, and where my data ends
+  for (const question of ['what is the latest thing you know about me', "what's the newest"]) {
+    assert.equal(said(question), 'My data ends on Aug 28, 2025: these are the newest things I have.');
+    assert.match(top(question)[0], /^Aug 2025/);
+  }
+  // 5. who I lost touch with
+  for (const question of ["who haven't I talked to in a while", 'who did I lose touch with']) {
+    assert.equal(said(question), "I haven't written with Daniel Ross since Jun 25, 2024. Group chats are left out.");
+  }
+  // 6. birthdays: mine isn't known, others' from my calendar or a post, and the next ones from today
+  assert.deepEqual(summary(mine, 'when is my birthday', TODAY), { text: "My own birthday isn't in my data.", records: [], alone: true });
+  const alone = await answer(mine, 'when is my birthday', undefined, Infinity, 30, TODAY);
+  assert.ok(alone.kind === 'found' && alone.alone && !alone.top.length && !alone.records.length);
+  assert.equal(said("when is mom's birthday"), "Mom's birthday is on May 9, from my Facebook post.");
+  assert.equal(said("when is Anna's birthday"), "Anna's birthday is on March 13, from my calendar.");
+  assert.equal(said('whose birthday is coming up'), "The next birthdays are Anna's on March 13, Mom's on May 9 and Grandpa's on June 18.");
+  assert.equal(said('what did i do for my bday'), null);
+  // 7. a kind of record that doesn't reach the time asked
+  assert.equal(said('how many steps did I walk in 2023'), 'My step counts start in January 2024 and end in June 2025, so I have none for 2023.');
+  assert.equal(said('how did I sleep last summer'), 'My sleep records start in January 2024 and end in June 2025, so I have none for June to August 2026.');
+  // 8. where I lived
+  assert.equal(said('where did I live'), "I've lived in Berlin since January 2019.");
+  assert.equal(said('where did I live in 2022'), 'In 2022 I lived in Berlin.');
+  // 9. photos in a place with a typo
+  assert.equal(said('how many pics in japn'), 'I took 26 photos in Japan, all in Tokyo.');
+  // 10. music
+  assert.equal(said('What music did I like?'), 'Fleetwood Mac is who I listened to most.');
+  assert.equal(said('fav song lol'), 'My music history names artists, not songs. Fleetwood Mac is who I listened to most.');
+  const music = await answer(mine, 'What music did I like?', undefined, Infinity, 30, TODAY);
+  assert.ok(music.kind === 'found' && music.top.every((entry) => entry.kind === 'music'));
+  // 11. how I felt around something, and why I changed jobs
+  assert.equal(said('Was I happy at my first design job?'),
+    "My note “First design job” is from Dec 1, 2020, and my mood diary starts in January 2023, so it doesn't say how I felt then.");
+  assert.ok(top('Why did I change jobs?', 5).some((text) => text.startsWith('May 27, 2024 · diary · Last week at the studio. I want to lead projects of my own')));
+  // 12. "now" is my latest month
+  assert.equal(said('am i happy rn'), 'The latest month in my mood diary is August 2025: I marked my mood on 14 days, mostly meh. I have nothing newer.');
+  // 13. what my records don't know, with nothing under it
+  assert.deepEqual(summary(mine, 'wheres grandpa from', TODAY), { text: "My data doesn't say where Grandpa is from.", records: [], alone: true });
+  // 14. the people under a least answer in its order; only what belongs under a sentence
+  const least = await answer(mine, 'who did I talk to least', undefined, Infinity, 30, TODAY);
+  assert.ok(least.kind === 'found');
+  assert.deepEqual(least.top.map((entry) => entry.text.split(':')[0]), ['Sofia Lind', 'Daniel Ross', 'Mom', 'Grandpa', 'Leo Hart']);
+  const lisbon = await answer(mine, 'how many times did I go to Lisbon', undefined, Infinity, 30, TODAY);
+  assert.ok(lisbon.kind === 'found' && !lisbon.records.some((entry) => entry.kind === 'time'));
+});
+
+test('where the numbers allow, one sentence instead of a list, as on the computer (findings 15 to 18)', async () => {
+  const mine = await found;
+  const said: [string, string][] = [
+    ["how did I sleep in 2024", "In 2024 I slept 7 h 7 min a night on average. My best month was Nov 2024 (7 h 34 min), and my worst was May 2024 (5 h 46 min)."],
+    ["how many steps a day do I walk", "From January 2024 to June 2025 I walked 6,667 steps a day on average. My most active month was Apr 2025 (9,514 steps), and my least active was Jun 2025 (6,011)."],
+    ["How many steps did I walk in April 2025?", "In April 2025 I walked 9,514 steps a day on average."],
+    ["was I happier in 2022 or 2024", "My mood diary starts in January 2023 and ends in August 2025, so I have none for 2022. In 2024, 9 of 12 months were mostly good or better."],
+    ["was I happier in 2023 or 2024", "About the same: 9 of 12 months were mostly good or better in 2023, and 9 of 12 in 2024."],
+    ["did I sleep more in 2024 or 2025", "In 2024 I slept 7 h 7 min a night on average, and in 2025 7 h 19 min."],
+    ["did I take more photos in 2021 or 2022", "I took more photos in 2021: 45, against 36 in 2022."],
+    ["did I text more in 2021 or 2022", "My chats had more messages in 2021: 975, against 837 in 2022."],
+    ["how many times did I go to Lisbon", "I went to Lisbon twice: Aug 2021 and Jul 2022."],
+    ["how many days was I in Istanbul", "I was in Istanbul for 5 days: May 19 to 23, 2023."],
+    ["when was I in Tokyo", "I was in Tokyo from Apr 5 to 18, 2025."],
+    ["When did I go to Lisbon?", "I was in Lisbon twice: Aug 13 to 21, 2021 and Jul 2 to 7, 2022."],
+    ["when did I meet Leo", "On Mar 14, 2021, my note says: “Met Leo: At Anna's birthday party.”"],
+    ["when did I get my cat", "On Mar 9, 2024, my note says: “Adopted Pixel the cat.”"],
+    ["how many ppl did i text in 2023", "In 2023 I wrote with 6 people. The most were Anna Berg (174), Leo Hart (163) and Grandpa (129)."],
+    ["what was my mood in March 2023", "In March 2023 I marked my mood on 14 days, mostly good."],
+    ["was I happy in 2024", "In 2024 I marked my mood on 168 days: 9 months were mostly good, 2 mostly meh and 1 mostly bad. My hardest month was Nov 2024."],
+  ];
+  for (const [question, sentence] of said) assert.equal(summary(mine, question, TODAY)?.text, sentence, question);
+});
+
+test('every sentence in the question\'s language, with Russian cases, family words and places, as on the computer (findings 19 to 23)', async () => {
+  const mine = await found;
+  const said: [string, string][] = [
+    ["какое у меня было настроение в Токио", "Поездка в Токио и в Киото: 5–18 апреля 2025. Апрель 2025 в дневнике настроения: 14 дней, чаще всего «супер»."],
+    ["когда я была в Токио", "Я была в Токио 5–18 апреля 2025."],
+    ["где я была летом 2021", "С июня по август 2021 у меня была поездка: Лиссабон и Синтра (Португалия), 13–21 августа 2021, 9 дней."],
+    ["where was I in summer 2021", "From June to August 2021 I went to Lisbon and Sintra (Portugal), Aug 13 to 21, 2021, 9 days."],
+    ["где я жила", "С января 2019 года я живу в Берлине."],
+    ["сколько дней я была в Стамбуле", "В Стамбуле я провела 5 дней: 19–23 мая 2023."],
+    ["сколько я спала в апреле 2025", "В апреле 2025 я спала в среднем 7 ч 13 мин за ночь."],
+    ["сколько раз я ездила в Лиссабон", "Я ездила в Лиссабон 2 раза: в августе 2021 и в июле 2022."],
+    ["была ли я счастливее в 2022 или 2024", "Мой дневник настроения ведётся с января 2023 по август 2025 года, за 2022 год записей нет. В 2024 году 9 из 12 месяцев в основном «хорошо» или лучше."],
+    ["сколько у меня сообщений с мамой", "Мы с мамой написали друг другу 732 сообщения."],
+    ["сколько сообщений от дедушки", "Мы с дедушкой написали друг другу 821 сообщение."],
+    ["когда я последний раз писала маме", "Последнее сообщение между мной и мамой: 28 августа 2025."],
+    ["какая была моя последняя поездка", "Моя последняя поездка: Токио и Киото (Япония), 5–18 апреля 2025, 14 дней."],
+    ["самая короткая поездка", "Моя самая короткая поездка: Краков (Польша), 11–14 октября 2019, 4 дня."],
+    ["у кого скоро день рождения", "Ближайшие дни рождения: у Anna 13 марта, у мамы 9 мая и у дедушки 18 июня."],
+    ["откуда дедушка", "В моих данных нет, откуда дедушка."],
+    ["с кем я давно не общалась", "Дольше всего у меня нет переписки с Daniel Ross: последнее сообщение 25 июня 2024. Групповые чаты не учитываются."],
+    ["сколько людей я писала в 2023", "В 2023 году я переписывалась с 6 людьми. Больше всего с Anna Berg (174), Leo Hart (163) и дедушкой (129)."],
+  ];
+  for (const [question, sentence] of said) assert.equal(summary(mine, question, TODAY)?.text, sentence, question);
+  assert.deepEqual(notice(mine, 'что я делала вчера', TODAY), {
+    title: 'Ничего нет за 12 декабря 2026 года',
+    line: 'Мои данные заканчиваются в августе 2025 года. Вот самые последние записи.',
+  });
+  assert.equal(notice(mine, 'what did I do yesterday', TODAY).title, 'Nothing from December 12, 2026');
+  const yesterday = await answer(mine, 'что я делала вчера', undefined, Infinity, 30, TODAY);
+  assert.ok(yesterday.kind === 'found' && yesterday.russian && yesterday.notice?.title === 'Ничего нет за 12 декабря 2026 года');
+  assert.deepEqual(nextQuestions('2019-01', true), ['Что ещё было в январе 2019?', 'Какое у меня было настроение в январе 2019?', 'С кем была переписка в январе 2019?']);
+  assert.deepEqual(nextQuestions('2019'), ['What else happened in 2019?', 'How did I feel in 2019?', 'Who did I talk to in 2019?']);
+  for (const question of nextQuestions('2025-04', true)) assert.ok(rank(mine, question, 1, TODAY)[0].day.startsWith('2025-04'), question);
+  assert.equal(summary(mine, 'skolko soobshenii ot dedushki', TODAY), null);
+  assert.equal((await answer(mine, 'skolko soobshenii ot dedushki', undefined, Infinity, 30, TODAY)).kind, 'nothing');
 });
