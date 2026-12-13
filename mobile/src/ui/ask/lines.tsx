@@ -10,7 +10,7 @@ import type { Entry } from '../../core/ask.ts';
 import { when } from '../../core/dates.ts';
 import { Button, Group, Icon, IconTile, T, type IconName } from '../kit';
 import { useColors, type Hue } from '../theme';
-import { fold, opens, type Lang } from './say.ts';
+import { dateIn, fold, kindName, opens, type Lang } from './say.ts';
 
 /** Each kind of line with its icon and color, as months show them. */
 const LOOK: Record<string, [IconName, Hue]> = {
@@ -42,14 +42,24 @@ const LOOK: Record<string, [IconName, Hue]> = {
   steps: ['visited', 'place'],
 };
 
-/** A kind in plainer words, where its own name needs knowing the service. */
-const NAMED: Record<string, string> = { 'Keep note': 'Google Keep note', time: 'time tracker', 'location history': 'Google Maps history' };
-
 /** Lines on their own card, or `bare` inside a card that's already there. */
-export function Lines({ entries, numbered, big, bare }: { entries: Entry[]; numbered?: boolean; big?: boolean; bare?: boolean }) {
+export function Lines({
+  entries,
+  numbered,
+  big,
+  bare,
+  lang = 'en',
+}: {
+  entries: Entry[];
+  numbered?: boolean;
+  big?: boolean;
+  bare?: boolean;
+  /** the question's language: the dates and kinds are said in it */
+  lang?: Lang;
+}) {
   const rows = entries.map((entry, i) => (
     <View key={`${entry.day}${entry.kind}${i}`} role="listitem">
-      <Line entry={entry} n={numbered ? i + 1 : undefined} last={i === entries.length - 1} big={big} />
+      <Line entry={entry} n={numbered ? i + 1 : undefined} last={i === entries.length - 1} big={big} lang={lang} />
     </View>
   ));
   // a list for a screen reader: it says how many lines there are
@@ -63,20 +73,22 @@ export function More({ entries, lang = 'en' }: { entries: Entry[]; lang?: Lang }
   return (
     <>
       <Button title={fold(lang, open, entries.length)} kind="quiet" onPress={() => setOpen(!open)} />
-      {open ? <Lines entries={entries} /> : null}
+      {open ? <Lines entries={entries} lang={lang} /> : null}
     </>
   );
 }
 
 /** One line of a life: its kind's icon, the date and kind, and the words. It opens its day, month, year or person. */
-function Line({ entry, n, last, big }: { entry: Entry; n?: number; last?: boolean; big?: boolean }) {
+function Line({ entry, n, last, big, lang }: { entry: Entry; n?: number; last?: boolean; big?: boolean; lang: Lang }) {
   const c = useColors();
+  const day = dateIn(lang, when(entry.day));
+  const kind = kindName(lang, entry.kind);
   const [icon, tint] = LOOK[entry.kind] ?? ['note', 'plain'];
   const { path, hint } = opens(entry);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${n ? `${n}. ` : ''}${when(entry.day)}, ${NAMED[entry.kind] ?? entry.kind}. ${entry.text}`}
+      accessibilityLabel={`${n ? `${n}. ` : ''}${day}, ${kind}. ${entry.text}`}
       accessibilityHint={hint}
       onPress={() => router.push(path as Href)}
       style={({ pressed }) => [styles.line, { backgroundColor: pressed ? c.field : 'transparent' }]}
@@ -86,9 +98,9 @@ function Line({ entry, n, last, big }: { entry: Entry; n?: number; last?: boolea
         <T kind="small">
           {n ? <T kind="small" style={{ color: c.accent, fontWeight: '700' }}>{`[${n}]  `}</T> : null}
           <T kind="small" style={{ fontWeight: '700' }}>
-            {when(entry.day)}
+            {day}
           </T>
-          <T kind="small" soft>{`  ${NAMED[entry.kind] ?? entry.kind}`}</T>
+          <T kind="small" soft>{`  ${kind}`}</T>
         </T>
         <T kind={big ? 'body' : 'small'} lines={big ? undefined : 4}>
           {entry.text}

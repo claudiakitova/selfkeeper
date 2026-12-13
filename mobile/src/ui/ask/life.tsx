@@ -110,7 +110,7 @@ function Written({ text, sources, all, lang, note }: { text: string; sources: En
           </T>
         </View>
         <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }}>
-          <Lines entries={sources} numbered bare />
+          <Lines entries={sources} numbered bare lang={lang} />
         </View>
       </Card>
       {rest.length ? <More entries={rest} lang={lang} /> : null}
@@ -125,11 +125,11 @@ function Matches({ top, all, lang, best, others }: { top: Entry[]; all: Entry[];
   return (
     <>
       <Label>{best}</Label>
-      <Lines entries={top.slice(0, 1)} big />
+      <Lines entries={top.slice(0, 1)} big lang={lang} />
       {next.length ? (
         <>
           <Label>{others}</Label>
-          <Lines entries={next} />
+          <Lines entries={next} lang={lang} />
         </>
       ) : null}
       {rest.length ? <More entries={rest} lang={lang} /> : null}

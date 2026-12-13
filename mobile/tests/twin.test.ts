@@ -11,7 +11,7 @@ import { Towns } from '../src/core/places.ts';
 import { FileLife, latestReplies, readFiles, type Reply } from '../src/core/readers.ts';
 import { askedWords, checked, draft, first, FIRST_SYSTEM, latest, loose, pairs, similar, SYSTEM, tokens, voice, type Pair } from '../src/core/twin.ts';
 import { boxWords } from '../src/ui/ask/box.ts';
-import { dateIn, FROM_MY_NUMBERS, langOf, lifeWords, nextQuestions, opens, twinWords } from '../src/ui/ask/say.ts';
+import { dateIn, FROM_MY_NUMBERS, kindName, langOf, lifeWords, nextQuestions, opens, twinWords } from '../src/ui/ask/say.ts';
 import { exportEntries, folderFiles } from './walk.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
@@ -187,6 +187,9 @@ test('the words around a result are in the language of the question or the messa
   assert.equal(nextQuestions('ru', '2021')[0][0], 'Что ещё было в 2021 году?');
   assert.equal(nextQuestions('en', '2020-03')[0][0], 'What else happened in March 2020?');
   for (const lang of ['en', 'ru'] as const) for (const words of [lifeWords(lang, 'AI'), twinWords(lang, 'AI')]) assert.ok(!JSON.stringify(words).includes('—'));
+  // the lines under a Russian answer: their dates and kinds in Russian too
+  assert.equal(dateIn('ru', 'Mar 2020'), 'март 2020');
+  assert.deepEqual([kindName('ru', 'calendar'), kindName('en', 'calendar'), kindName('en', 'time')], ['календарь', 'calendar', 'time tracker']);
 });
 
 test('a line with a day opens that day, a month line the month (testers, Dec 13, 2026)', () => {

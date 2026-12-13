@@ -121,3 +121,16 @@ export function opens(entry: Entry): { path: string; hint: string } {
   if (entry.day.length >= 7) return { path: `/month/${entry.day.slice(0, 7)}`, hint: 'Opens that month' };
   return { path: `/year/${entry.day}`, hint: 'Opens that year' };
 }
+
+/** A kind of line in plainer words, where its own name needs knowing the service, and in Russian for a Russian question. */
+const KIND_NAMES: Record<Lang, Record<string, string>> = {
+  en: { 'Keep note': 'Google Keep note', time: 'time tracker', 'location history': 'Google Maps history' },
+  ru: {
+    'my note': 'моя заметка', diary: 'дневник', 'Facebook post': 'пост в Facebook', 'Instagram post': 'пост в Instagram', 'X post': 'пост в X',
+    'Instagram story': 'история в Instagram', comment: 'комментарий', trip: 'поездка', calendar: 'календарь', 'book read': 'прочитанная книга',
+    'Keep note': 'заметка Google Keep', 'AI chat': 'разговор с ИИ', chat: 'переписка', person: 'человек', messages: 'сообщения', photos: 'фото',
+    'location history': 'история Google Карт', period: 'цикл', mood: 'настроение', time: 'учёт времени', searches: 'поиск', music: 'музыка',
+    watched: 'просмотренное', sleep: 'сон', steps: 'шаги',
+  },
+};
+export const kindName = (lang: Lang, kind: string) => KIND_NAMES[lang][kind] ?? kind;
