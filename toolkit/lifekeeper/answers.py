@@ -548,6 +548,8 @@ def which_year(found, reading):
     said = f"{doing} in {chosen[0]}: {top:,}."
     if len(chosen) > 1:
         said += " Then " + in_words([f"{year} ({low[year]:,})" for year in chosen[1:]]) + "."
+    if what == "photos":  # the months with the most photos first
+        return said, sorted(records[chosen[0]], key=lambda record: -number((PHOTOS.match(record["text"]) or PHOTOS_YEAR.match(record["text"])).group(1)))
     return said, records[chosen[0]]
 
 

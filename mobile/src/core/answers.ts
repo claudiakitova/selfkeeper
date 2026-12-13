@@ -560,7 +560,11 @@ const whichYear: Shape = (found, reading) => {
   const chosen = sure(order, low, high);
   let said = `${doing} in ${chosen[0]}: ${thousands(top)}.`;
   if (chosen.length > 1) said += ` Then ${joined(chosen.slice(1).map((year) => `${year} (${thousands(low.get(year) as number)})`))}.`;
-  return { text: said, records: records.get(chosen[0]) ?? [] };
+  const backing = records.get(chosen[0]) ?? [];
+  if (what !== 'photos') return { text: said, records: backing };
+  // the months with the most photos first
+  const taken = (entry: Entry) => number(((PHOTOS.exec(entry.text) ?? PHOTOS_YEAR.exec(entry.text)) as RegExpExecArray)[1]);
+  return { text: said, records: [...backing].sort((a, b) => taken(b) - taken(a)) };
 };
 
 /** Two times side by side: the trips, notes and posts of each, and the messages when the monthly lines state them all.
