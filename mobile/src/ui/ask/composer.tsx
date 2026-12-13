@@ -52,7 +52,8 @@ export function Composer({
         <View style={[styles.field, { backgroundColor: c.card, borderColor: c.border, boxShadow: c.shadow }]}>
           <TextInput
             ref={field}
-            style={[styles.input, { color: c.ink }]}
+            // in a browser the field's own rounded frame shows where I type: no second, square frame inside it
+            style={[styles.input, { color: c.ink }, Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null]}
             value={value}
             onChangeText={change}
             placeholder={placeholder}
