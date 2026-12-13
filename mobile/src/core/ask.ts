@@ -210,7 +210,7 @@ export const WHY_NOTE = 'This question asks why: give only the reasons the recor
 const OWN = ['my note', 'diary', 'Facebook post', 'Instagram post', 'X post', 'Instagram story', 'comment', 'Keep note', 'AI chat',
   'mood', 'searches'];
 
-const monthNumber = (day: string) => Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1;
+export const monthNumber = (day: string) => Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1;
 
 type Scored = { score: number; kind: number; day: string; n: number; entry: Entry };
 

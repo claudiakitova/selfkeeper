@@ -242,6 +242,14 @@ It doesn't read the text of your messages, documents or scans, so it can't answe
 - `--records 50` searches out more records for each question (default: 30).
 - `--gemini-model NAME` chooses another Gemini model.
 
+## How I think
+
+My big choices and what matters to me, in my own words. A choice is a step in my notes ("Started", "Moved", "Left", "Quit"), a job LinkedIn says I left, or a sentence where I say I decided. Under each are my own sentences from the month before to the month after that say what I wanted or give a reason. Then come the sentences where I say what I want, need, love or believe. Only quotes from my notes, diary, posts, comments and Keep notes, each with its date: nothing is summed up, scored or guessed, and words I quote from someone else are left out. The page has it as its own section, and the script prints it:
+
+```
+python think.py path/to/your/exports
+```
+
 ## What it doesn't do
 
 It doesn't read the text of documents, scans or messages, transcribe voice messages, or describe photos. Those are step 4 of [the approach](../../docs/approach.md).

@@ -22,6 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "toolkit" / "lifekeeper"))
 import ask  # noqa: E402
+import think  # noqa: E402
 import lifekeeper  # noqa: E402
 import places  # noqa: E402
 
@@ -239,6 +240,11 @@ def demo_ask():
             "leo": numbered(leo), "checks": checks}
 
 
+def demo_think():
+    """How I think on the demo person's life (think.py): her big choices with why, and what matters to her."""
+    return think.thinking(ask.records(lifekeeper.build(ROOT / "demo" / "exports", [])))
+
+
 def zip64():
     """A small zip written the way zips over 4 GB, or with over 65,535 files, are written (ZIP64)."""
     limits = zipfile.ZIP64_LIMIT, zipfile.ZIP_FILECOUNT_LIMIT
@@ -256,7 +262,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     zip64()
     for name, make in (("towns", towns), ("journeys", journeys), ("dates", dates), ("demo-photos", demo_photos),
-                       ("formats", formats), ("demo-life", demo_life), ("demo-snapshot", demo_snapshot), ("demo-ask", demo_ask)):
+                       ("formats", formats), ("demo-life", demo_life), ("demo-snapshot", demo_snapshot), ("demo-ask", demo_ask), ("demo-think", demo_think)):
         # bytes, so the file ends in "\n" on Windows too
         (OUT / f"{name}.json").write_bytes((json.dumps(make(), ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8"))
         print(f"wrote {name}.json")

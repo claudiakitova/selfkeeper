@@ -1230,6 +1230,29 @@ def folded(label, items, first=""):
     return f"<details><summary><span class=k>{label}</span> {len(items)}{glimpse}</summary><ul>{''.join(items)}</ul></details>"
 
 
+def thinking_section(life):
+    """How I think (think.py): my big choices with what I wrote about why, and what matters to me, in my own words. Only
+    quotes; what matters to me stays folded, as personal lists do."""
+    try:  # imported here: think.py and ask.py import this file
+        from . import think
+    except ImportError:
+        import think  # noqa: E402
+    mind = think.thinking(think.ask.records(life))
+    if not mind["choices"] and not mind["values"]:
+        return []
+    parts = ["<section id='think'><h2>How I think</h2><p class=n>My big choices and what matters to me, in my own words.</p>"]
+    if mind["choices"]:
+        rows = "".join(f"<tr><td>{when(choice['day'])}</td><td>{html.escape(choice['text'])}"
+                       + "".join(f"<br><span class=n>“{html.escape(why['text'])}” {when(why['day'])}, {why['kind']}</span>"
+                                 for why in choice["why"]) + "</td></tr>"
+                       for choice in mind["choices"])
+        parts.append("<table class=people><tr><th>when</th><th>my big choices</th></tr>" + rows + "</table>")
+    if mind["values"]:
+        parts.append(folded("what matters to me", [f"<li>“{html.escape(value['text'])}” <span class=n>{when(value['day'])}, "
+                                                    f"{value['kind']}</span></li>" for value in mind["values"]]))
+    return ["".join(parts) + "</section>"]
+
+
 def render(life, title):
     months = sorted(set(life.photos) | set(life.places) | set(life.visits) | set(life.sent) | set(life.talk) | set(life.posts)
                     | set(life.notes) | set(life.work) | set(life.music) | set(life.watched) | set(life.books) | set(life.calendar)
@@ -1379,6 +1402,7 @@ def render(life, title):
                        for trip in reversed(life.trips))
         body.append("<section id='trips'><h2>Trips</h2><table class=people><tr><th>when</th><th>where</th><th class=r>days</th>"
                     "<th class=r>photos</th></tr>" + rows + "</table></section>")
+    body.extend(thinking_section(life))
     undated = life.skipped.get("photos without a date", 0)
     if undated:
         body.append(f"<section id='undated'><h2>Photos without a date</h2><p>{undated:,} photo{'s have' if undated != 1 else ' has'} no date "
