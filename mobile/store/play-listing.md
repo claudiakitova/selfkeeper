@@ -52,9 +52,9 @@ Selfkeeper is free and open source. There's also a Selfkeeper computer app: gith
 ## Store settings
 
 - App category: Lifestyle
-- Website: https://nubifere.com/selfkeeper/
+- Website: https://selfkeeper.app/
 - Email: the developer email you chose for the account. Google shows it on the app's page.
-- Privacy policy: https://nubifere.com/selfkeeper/privacy/
+- Privacy policy: https://selfkeeper.app/privacy/
 
 ## Release notes (500)
 
@@ -62,7 +62,7 @@ The first version: your digital self on your phone, made from your photos and th
 
 # Play Console's questions (Policy → App content)
 
-- **Privacy policy:** https://nubifere.com/selfkeeper/privacy/
+- **Privacy policy:** https://selfkeeper.app/privacy/
 - **App access:** All functionality is available without special access. There's no sign-in.
 - **Ads:** No, the app doesn't contain ads.
 - **Content rating:** it isn't a game. Answer No to every question: violence, sexuality, language, drugs, gambling, users talking to each other, sharing the user's location, and digital purchases. Selfkeeper reads where photos were taken, but it never shares that with anyone.

@@ -57,9 +57,9 @@ Primary: Lifestyle. Secondary: Photo & Video.
 
 ## URLs
 
-- Support: https://nubifere.com/selfkeeper/
-- Marketing: https://nubifere.com/selfkeeper/
-- Privacy policy: https://nubifere.com/selfkeeper/privacy/
+- Support: https://selfkeeper.app/
+- Marketing: https://selfkeeper.app/
+- Privacy policy: https://selfkeeper.app/privacy/
 
 ## Copyright
 

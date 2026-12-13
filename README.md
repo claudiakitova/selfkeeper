@@ -7,6 +7,8 @@
 
 <h3 align="center">Reclaim your data and start your digital self: everything about you in one place, on your own computer</h3>
 
+<p align="center"><a href="https://selfkeeper.app">selfkeeper.app</a></p>
+
 <p align="center">
   <a href="https://github.com/claudiakitova/selfkeeper/actions/workflows/tests.yml"><img src="https://github.com/claudiakitova/selfkeeper/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
   <a href="https://github.com/claudiakitova/selfkeeper/releases/latest"><img src="https://img.shields.io/github/v/release/claudiakitova/selfkeeper?label=release" alt="Latest release"></a>
