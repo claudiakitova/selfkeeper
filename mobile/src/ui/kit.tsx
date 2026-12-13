@@ -385,6 +385,8 @@ const ICONS = {
   sun: { ios: 'sun.max.fill', android: 'wb_sunny' },
   archive: { ios: 'archivebox.fill', android: 'inventory_2' },
   info: { ios: 'info.circle.fill', android: 'info' },
+  mic: { ios: 'mic.fill', android: 'mic' },
+  stop: { ios: 'stop.fill', android: 'stop' },
 } as const;
 export type IconName = keyof typeof ICONS;
 

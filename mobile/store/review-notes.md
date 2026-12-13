@@ -6,11 +6,13 @@ Paste into App Store Connect → the version → App Review Information → Note
 
 > Selfkeeper works entirely on the device. It has no account or sign-in and doesn't use the internet. The only network use is optional: Selfkeeper for Windows or Mac can send the person's own file to the app over their home Wi-Fi (Send to my phone). The app then downloads it from the computer's local address, after the person taps Add it.
 >
-> The first screen has four short pages on what the app does. To review it without personal data, tap "Skip", then "Look around a made-up life first". It shows a made-up person's years, trips, chats, posts and music (her photos are shown as colored tiles).
+> The first screen has six pages describing the app. To review it without personal data, tap "Skip", then "Look around a made-up life first". It shows a made-up person's years, trips, chats, posts and music (her photos are shown as colored tiles).
 >
 > "Start with my photos" asks for photo library access. The app reads only each photo's creation date and location, to show where the person was each month, where they lived and their trips. Photos are never uploaded, copied or changed.
 >
 > "Ask about my life", the field at the top of My life, searches the person's own data on the device. On devices with Apple Intelligence (iOS 26 or later), Apple's Foundation Models framework writes a short answer from the lines that match, with the on-device model (SystemLanguageModel); nothing is sent. In the made-up life, try "When did I meet Leo?".
+>
+> The microphone button in that field asks for microphone access. Speech is recognized on the device only (SFSpeechRecognitionRequest.requiresOnDeviceRecognition), the recognized words fill the question field, and the audio is neither stored nor sent. The button appears only where the device can recognize speech on the device.
 >
 > "Add chats, posts and music" links to services' own data-download pages (for example takeout.google.com) or opens their apps (WhatsApp, Google Maps). The app doesn't sign in to them. "Add files" opens the system file picker; the app reads only the files the person picks, on the device, and keeps their text parts in its own storage.
 
@@ -23,6 +25,7 @@ App Store Connect → App Privacy → "Do you or your third-party partners colle
 That's accurate because:
 - the app makes no network requests of its own, except downloading the person's own file from their own computer on their home Wi-Fi when they ask (nothing is sent from the phone);
 - the day and place of photos, the text of downloads the person adds, notes and homes are stored only on the device;
+- a question spoken into Ask is recognized on the device, and the audio is neither stored nor sent;
 - it includes no analytics, ads or crash-reporting code.
 
 If you ever add crash reports or anything else that sends data, these answers have to change first.

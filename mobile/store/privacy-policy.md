@@ -10,6 +10,8 @@ With your permission, Selfkeeper reads the photos in your photo library, but onl
 
 It also reads the files you choose to add under "Add chats, posts and music": the copies of your data that services such as Google, Instagram or WhatsApp let you download. It reads only the files you pick.
 
+If you tap the microphone in "Ask about my life", Selfkeeper listens until you stop talking and turns what you say into your question, with your phone's own speech recognition, on the phone. It asks for the microphone the first time. Your voice isn't saved or sent anywhere. You can change this at any time: on iPhone in Settings → Selfkeeper → Microphone, on Android in Settings → Apps → Selfkeeper → Permissions.
+
 ## What it keeps, and where
 
 - the day and place of each photo
