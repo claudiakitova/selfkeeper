@@ -183,7 +183,7 @@ test('the words around a result are in the language of the question or the messa
   assert.equal(life.ends('август 2025'), 'Последний месяц в моих данных: август 2025. Это самое позднее.');
   assert.equal(lifeWords('en', 'AI').ends('August 2025'), 'My data ends in August 2025. These are the latest.');
   assert.equal(life.meant([['лисабоне', 'лиссабоне']]), 'Поиск: «лиссабоне» вместо «лисабоне».');
-  assert.deepEqual(nextQuestions('ru', '2020-03').map(([q]) => q), ['Что ещё было в марте 2020?', 'Какое у меня было настроение в марте 2020?', 'Кто мне писал в марте 2020?']);
+  assert.deepEqual(nextQuestions('ru', '2020-03').map(([q]) => q), ['Что ещё было в марте 2020?', 'Какое у меня было настроение в марте 2020?', 'С кем была переписка в марте 2020?']);
   assert.equal(nextQuestions('ru', '2021')[0][0], 'Что ещё было в 2021 году?');
   assert.equal(nextQuestions('en', '2020-03')[0][0], 'What else happened in March 2020?');
   for (const lang of ['en', 'ru'] as const) for (const words of [lifeWords(lang, 'AI'), twinWords(lang, 'AI')]) assert.ok(!JSON.stringify(words).includes('—'));

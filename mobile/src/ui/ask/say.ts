@@ -3,9 +3,8 @@
 // the answer's own sentence and the lines of my life come from core/ask.ts and core/answers.ts. Pure, so the tests can
 // hold them (mobile/tests/twin.test.ts).
 
-import { inRussian, monthNumber, type Entry } from '../../core/ask.ts';
-import { monthTitle } from '../../core/dates.ts';
-import { date, during } from '../../core/words.ts';
+import { FROM_MY_NUMBERS as NUMBERS, inRussian, nextQuestions as askNext, type Entry } from '../../core/ask.ts';
+import { date } from '../../core/words.ts';
 
 export type Lang = 'en' | 'ru';
 
@@ -14,7 +13,7 @@ export const langOf = (text: string): Lang => (inRussian(text) ? 'ru' : 'en');
 
 /** The label above an answer counted from my own lines with no AI. One place to reword it: testers didn't understand
  * "From my numbers" (Dec 13, 2026). */
-export const FROM_MY_NUMBERS: Record<Lang, string> = { en: 'From my numbers', ru: 'По моим числам' };
+export const FROM_MY_NUMBERS: Record<Lang, string> = NUMBERS; // kept in core/ask.ts, with the computer's
 
 /** A date as the lines write it ("Mar 14, 2021"), in the screen's language. */
 export const dateIn = (lang: Lang, text: string) => (lang === 'ru' ? date(text) : text);
@@ -61,24 +60,14 @@ export function lifeWords(lang: Lang, model: string) {
   };
 }
 
-/** Up to three questions to ask next about the month (YYYY-MM) or the year an answer rests on, in the question's
- * language, each with the kind of line that has to be there for it to be offered: what else happened then, how I felt,
- * who I talked to. */
+/** The questions to offer after an answer about a month ("2019-01") or a year ("2019"), in the question's language, each
+ * with what it is about. The words are core/ask.ts's own (nextQuestions there), so Ask is sure to understand them. */
 export function nextQuestions(lang: Lang, time: string): [question: string, about: 'else' | 'mood' | 'people'][] {
-  if (lang === 'ru') {
-    const first = time.length >= 7 ? monthNumber(`${time}-01`) : Number(time) * 12;
-    const then = during(first, time.length >= 7 ? first : first + 11);
-    return [
-      [`Что ещё было ${then}?`, 'else'],
-      [`Какое у меня было настроение ${then}?`, 'mood'],
-      [`Кто мне писал ${then}?`, 'people'],
-    ];
-  }
-  const when = time.length >= 7 ? monthTitle(time) : time;
+  const [whatElse, feeling, talking] = askNext(time, lang === 'ru');
   return [
-    [`What else happened in ${when}?`, 'else'],
-    [`How did I feel in ${when}?`, 'mood'],
-    [`Who did I talk to in ${when}?`, 'people'],
+    [whatElse, 'else'],
+    [feeling, 'mood'],
+    [talking, 'people'],
   ];
 }
 

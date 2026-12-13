@@ -49,7 +49,12 @@ export function LifeTurn({ asked, next, ask }: { asked: Asked; next?: string[]; 
           </T>
         ) : null}
         {/* I asked about a time with nothing in it: say so, so the closest lines aren't taken for that time */}
-        {result && result.kind !== 'nothing' && result.outside ? (
+        {result && result.kind !== 'nothing' && result.notice ? (
+          <Card tint="accent">
+            <T kind="subheading">{result.notice.title}</T>
+            <T kind="small">{result.notice.line}</T>
+          </Card>
+        ) : result && result.kind !== 'nothing' && result.outside ? (
           <Card tint="accent">
             <T kind="subheading">{say.outside(result.outside)}</T>
             <T kind="small">{result.latest ? say.ends(result.latest) : say.notThen}</T>
@@ -70,8 +75,9 @@ export function LifeTurn({ asked, next, ask }: { asked: Asked; next?: string[]; 
             {result.kind === 'unsure' ? say.unsure : say.unchecked}
           </T>
         ) : null}
-        {result?.kind === 'found' || result?.kind === 'unsure' || result?.kind === 'unchecked' ? (
-          <Matches top={result.top} all={result.records} lang={lang} best={say.best} others={say.others} />
+        {/* when the sentence says my data doesn't know, there are no lines to show under it */}
+        {(result?.kind === 'found' || result?.kind === 'unsure' || result?.kind === 'unchecked') && result.top.length ? (
+          <Matches top={result.top} all={result.records} lang={lang} best={say.best} others={say.others} inOrder={!!result.summary} />
         ) : null}
       </View>
       {next?.length ? (
@@ -118,9 +124,10 @@ function Written({ text, sources, all, lang, note }: { text: string; sources: En
   );
 }
 
-/** The closest line, the next closest by date, and the rest folded, oldest first, as the computer lists them. */
-function Matches({ top, all, lang, best, others }: { top: Entry[]; all: Entry[]; lang: Lang; best: string; others: string }) {
-  const next = top.slice(1).sort(byDay);
+/** The closest line, the next closest by date, and the rest folded, oldest first, as the computer lists them. Under a
+ * sentence from my numbers the lines keep the sentence's own order (`inOrder`): "least" lists the least first. */
+function Matches({ top, all, lang, best, others, inOrder }: { top: Entry[]; all: Entry[]; lang: Lang; best: string; others: string; inOrder?: boolean }) {
+  const next = inOrder ? top.slice(1) : top.slice(1).sort(byDay);
   const rest = all.filter((entry) => !top.includes(entry));
   return (
     <>
