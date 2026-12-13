@@ -13,13 +13,14 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Platform, StyleSheet, View, type TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { modelStatus, PHONE_CHARS, writeOnPhone, type ModelStatus } from '../../../../modules/on-device-model';
 import { answer, examples, records } from '../../../core/ask.ts';
 import { count } from '../../../core/dates.ts';
 import { draft, latest, pairs, type Turn } from '../../../core/twin.ts';
+import { boxWords } from '../../../ui/ask/box.ts';
 import { Composer, DraftBar } from '../../../ui/ask/composer';
 import { useKeyboardUp, useMic } from '../../../ui/ask/hooks';
 import { followUps, LifeTurn, type Asked } from '../../../ui/ask/life';
@@ -32,6 +33,10 @@ import { useLife } from '../../../ui/LifeContext';
 import { ModelLine } from '../../../ui/model';
 import { Loading } from '../../../ui/start';
 import { useColors } from '../../../ui/theme';
+
+// after a question or a message: in a browser the focus stays in the box, for the next one; on a phone the keyboard
+// goes down, so the answer has the room
+const settle = (field: TextInputInstance | null) => (Platform.OS === 'web' ? field?.focus() : Keyboard.dismiss());
 
 export default function Ask() {
   const params = useLocalSearchParams<{ q?: string; listen?: string; reply?: string; say?: string }>();
@@ -81,6 +86,7 @@ export default function Ask() {
   const next = useRef(1);
   const fromLink = useRef(false);
   const keyboard = useKeyboardUp();
+  const field = useRef<TextInputInstance>(null);
 
   useEffect(() => {
     modelStatus().then(setStatus);
@@ -90,7 +96,7 @@ export default function Ask() {
     async (given: string) => {
       const question = given.trim();
       if (!question) return;
-      Keyboard.dismiss(); // the answer needs the room
+      settle(field.current);
       const id = next.current++;
       const show = (change: Partial<Asked>) => setAsked((all) => all.map((one) => (one.id === id ? { ...one, ...change } : one)));
       setAsked((all) => [...all, { id, question, result: null, writing: false, failed: false }]);
@@ -113,7 +119,7 @@ export default function Ask() {
   const reply = async (given: string, who: string | null) => {
     const message = given.trim();
     if (!message) return;
-    Keyboard.dismiss(); // the reply needs the room
+    settle(field.current);
     const id = next.current++;
     const show = (change: Partial<Said>) => setSaid((all) => all.map((one) => (one.id === id ? { ...one, ...change } : one)));
     // what I answered before shows at once
@@ -124,7 +130,7 @@ export default function Ask() {
     );
     setSaid((all) => [...all, first]);
     setText('');
-    setDrafting(false); // the field is for a question again; who wrote it stays chosen for the next message
+    // the box stays for messages, and who wrote it stays chosen, until I close Draft my reply myself
     const now = await modelStatus();
     setStatus(now);
     if (now !== 'ready') return;
@@ -157,8 +163,8 @@ export default function Ask() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [life, found.length, replies.length]);
 
-  // the screen is named for what I came to do
-  const title = drafting || (params.reply !== undefined && asked.length === 0) ? 'Draft my reply' : 'Ask';
+  // the screen is named for what the box does now
+  const words = boxWords({ mode: drafting ? 'reply' : 'ask', person, drafted: said.length, asked: asked.length, listening });
   if (!life) return <Loading />;
 
   const lastAsked = asked.length ? asked[asked.length - 1] : null;
@@ -177,7 +183,7 @@ export default function Ask() {
       behavior={Platform.OS === 'web' ? undefined : 'padding'}
       keyboardVerticalOffset={Platform.OS === 'web' ? 0 : header}
     >
-      <Stack.Screen options={{ title }} />
+      <Stack.Screen options={{ title: words.title }} />
       <Thread
         turns={turns}
         before={
@@ -185,9 +191,6 @@ export default function Ask() {
             <>
               <View style={{ gap: 6 }}>
                 <T>Someone wrote to me? I paste the message below, and my twin drafts my reply the way I&apos;d write it.</T>
-                <T kind="small" style={{ fontWeight: '600' }}>
-                  It&apos;s only a draft for me to read. Nothing is sent to anyone.
-                </T>
                 <T kind="small" soft>
                   {`My twin has read ${count(replies.length, 'reply', 'replies')} I wrote to ${count(people.length, 'person', 'people')}.`}
                 </T>
@@ -237,18 +240,11 @@ export default function Ask() {
         value={text}
         change={setText}
         send={() => send(text)}
-        placeholder={
-          listening
-            ? 'Listening…'
-            : drafting
-              ? person
-                ? `Paste what ${person} wrote`
-                : 'Paste the message I got'
-              : turns.length
-                ? 'Ask something else'
-                : 'Ask about my life'
-        }
-        label={drafting ? 'The message to answer' : 'My question'}
+        placeholder={words.placeholder}
+        label={words.label}
+        action={words.action}
+        returnKey={words.returnKey}
+        field={field}
         mic={drafting ? null : mic}
         multiline={drafting}
         above={

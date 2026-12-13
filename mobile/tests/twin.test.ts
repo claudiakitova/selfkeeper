@@ -10,6 +10,7 @@ import { buildLife } from '../src/core/life.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife, latestReplies, readFiles, type Reply } from '../src/core/readers.ts';
 import { checked, draft, latest, loose, pairs, similar, SYSTEM, tokens, voice, type Pair } from '../src/core/twin.ts';
+import { boxWords } from '../src/ui/ask/box.ts';
 import { exportEntries, folderFiles } from './walk.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
@@ -113,4 +114,27 @@ test('the phone keeps the latest replies, in the order found', () => {
   const many: Reply[] = Array.from({ length: 50 }, (_, n) => [`20${String(n % 20).padStart(2, '0')}-01-01`, 'Leo', 'hi', String(n)]);
   assert.deepEqual(latestReplies(many, 3), [many[19], many[38], many[39]]);
   assert.equal(latestReplies(many, 50), many);
+});
+
+test('the reply box stays a reply box until I close it, and the screen says which mode it is in', () => {
+  const reply = boxWords({ mode: 'reply', person: null, drafted: 0, asked: 0 });
+  assert.deepEqual([reply.title, reply.placeholder, reply.action, reply.returnKey], ['Draft my reply', 'Paste the message I got', 'Show how I’d answer', 'go']);
+  assert.equal(boxWords({ mode: 'reply', person: 'Leo Hart', drafted: 0, asked: 0 }).placeholder, 'Paste what Leo Hart wrote');
+  // after a draft (and after a question asked before it) the box is still for a message
+  for (const asked of [0, 2]) {
+    const after = boxWords({ mode: 'reply', person: 'Leo Hart', drafted: 1, asked });
+    assert.deepEqual([after.title, after.placeholder], ['Draft my reply', 'Paste another message']);
+  }
+  // closed with the x: Ask at once, even before a question
+  const ask = boxWords({ mode: 'ask', person: 'Leo Hart', drafted: 1, asked: 0 });
+  assert.deepEqual([ask.title, ask.placeholder, ask.action], ['Ask', 'Ask something else', 'Ask']);
+  assert.equal(boxWords({ mode: 'ask', person: null, drafted: 0, asked: 0 }).placeholder, 'Ask about my life');
+  // nothing is ever sent: no mode names its button "Send"
+  for (const mode of ['ask', 'reply', 'first'] as const) {
+    for (const drafted of [0, 1]) {
+      const words = boxWords({ mode, person: null, drafted, asked: 0 });
+      assert.notEqual(words.action, 'Send');
+      if (mode !== 'ask') assert.notEqual(words.placeholder, 'Ask something else');
+    }
+  }
 });
