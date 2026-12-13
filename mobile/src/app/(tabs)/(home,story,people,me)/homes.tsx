@@ -27,10 +27,10 @@ export default function Homes() {
     const from = noteDate(fromYear, fromMonth, '');
     const until = untilYear ? noteDate(untilYear, untilMonth, '') : '';
     if (!place.trim()) return setProblem('Write the town, as the timeline shows it.');
-    if (!from) return setProblem('Write the year you moved there, like 2015.');
-    if (until === null) return setProblem('Write the year you left with four digits, or leave it empty.');
+    if (!from) return setProblem('Write the year I moved there, like 2015.');
+    if (until === null) return setProblem('Write the year I left with four digits, or leave it empty.');
     if (until && (until.length === 4 ? `${until}-12` : until) < (from.length === 4 ? `${from}-01` : from)) {
-      return setProblem('You left before you moved there. Check the years.');
+      return setProblem('I left before I moved there. Check the years.');
     }
     saveHome({ id: newId(), place: place.trim(), from, until });
     setAdding(false);
@@ -45,8 +45,8 @@ export default function Homes() {
   return (
     <Screen padTop={false}>
       <T soft>
-        Selfkeeper guesses home from the town your photos keep coming back to, month after month. A new town becomes home
-        after about three months there; shorter stays are trips. If it guessed wrong, say where you lived: that always wins.
+        Selfkeeper guesses home from the town my photos keep coming back to, month after month. A new town becomes home
+        after about three months there; shorter stays are trips. If it guessed wrong, I say where I lived: that always wins.
       </T>
 
       {homes.length ? (
@@ -63,7 +63,7 @@ export default function Homes() {
                 accessibilityLabel={`Remove ${home.place}`}
                 hitSlop={10}
                 onPress={() =>
-                  Alert.alert(`Remove ${home.place}?`, 'Selfkeeper will guess this time from your photos again.', [
+                  Alert.alert(`Remove ${home.place}?`, 'Selfkeeper will guess this time from my photos again.', [
                     { text: 'Keep it', style: 'cancel' },
                     { text: 'Remove', style: 'destructive', onPress: () => deleteHome(home.id) },
                   ])
@@ -96,7 +96,7 @@ export default function Homes() {
 
       {adding ? (
         <Card>
-          <T kind="subheading">Where did you live?</T>
+          <T kind="subheading">Where did I live?</T>
           <TextInput
             style={field}
             value={place}
@@ -115,7 +115,7 @@ export default function Homes() {
           ) : null}
           <T kind="small" soft>From</T>
           <YearMonth year={fromYear} month={fromMonth} setYear={setFromYear} setMonth={setFromMonth} />
-          <T kind="small" soft>Until (empty if you still live there)</T>
+          <T kind="small" soft>Until (empty if I still live there)</T>
           <YearMonth year={untilYear} month={untilMonth} setYear={setUntilYear} setMonth={setUntilMonth} />
           {problem ? <T kind="small" style={{ color: c.bad }}>{problem}</T> : null}
           <Button title="Save" onPress={add} />
