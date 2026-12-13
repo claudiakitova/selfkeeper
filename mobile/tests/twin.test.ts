@@ -20,7 +20,7 @@ const photos = JSON.parse(read('fixtures/demo-photos.json').toString()).photos;
 async function mira(): Promise<{ found: Pair[]; life: Entry[] }> {
   const files = new FileLife();
   await readFiles(await exportEntries(folderFiles(new URL('../../demo/exports', import.meta.url)), files.skipped), [], towns, files);
-  return { found: pairs(files), life: records(files, buildLife(photos, [], [], towns, files)) };
+  return { found: pairs(files), life: records(files, buildLife(photos, [], [], towns, files), [], false) };
 }
 
 test('the same past replies for the same message as the computer', async () => {

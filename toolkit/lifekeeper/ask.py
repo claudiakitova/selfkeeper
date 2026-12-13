@@ -6,7 +6,8 @@
     python ask.py EXPORTS "When did I meet Leo?" --gemini          # a written answer from Google Gemini (key in GEMINI_API_KEY)
     python ask.py EXPORTS --gemini                                 # keep asking, one question per line
 
-It reads the same exports as Selfkeeper. The search is done here, on this computer. A model only writes the answer from
+It reads the same exports as Selfkeeper, and what I wrote in my chats: each reply of mine with the message before it.
+Chat lines hold other people's words, so they are never sent to Gemini. The search is done here, on this computer. A model only writes the answer from
 the records that were found, and every sentence has to point to a record: a sentence with no record behind it, or with a date
 or number that its records don't contain, is left out. Standard library only.
 """
@@ -38,14 +39,15 @@ SYSTEM = (
     "- Copy dates and numbers exactly as the records give them. Do not calculate, count or estimate.\n"
     "- Records of the kind \"my note\" are the person's own account. They win when records disagree. "
     "LinkedIn is a sales version and loses to everything else. Records of the kinds \"mood\" and \"diary\" say how "
-    "the person felt; \"messages\" give how many messages they exchanged with each person that month.\n"
+    "the person felt; \"messages\" give how many messages they exchanged with each person that month; \"chat\" "
+    "gives what someone wrote to the person, then what the person answered (\"Me\").\n"
     f"- If the records do not answer the question, reply with exactly: {NO_ANSWER}\n"
     "- Address the person as \"you\". Be brief: one to four sentences. Answer in the language of the question."
 )
 
 # The person's own account comes first when records are otherwise equal.
 KINDS = ["my note", "diary", "Facebook post", "Instagram post", "X post", "Instagram story", "comment", "trip", "calendar", "LinkedIn", "book read", "Keep note", "AI chat",
-         "person", "messages", "photos", "location history", "period", "mood", "time", "searches", "music", "watched"]
+         "chat", "person", "messages", "photos", "location history", "period", "mood", "time", "searches", "music", "watched"]
 
 
 # ---------- records ----------
@@ -54,8 +56,9 @@ def top(counter, limit, unit=""):
     return ", ".join(f"{name} ({count:,}{unit})" for name, count in counter.most_common(limit))
 
 
-def records(life):
-    """Everything Selfkeeper found, as dated one-line records: {"day", "kind", "text"}."""
+def records(life, chats=True):
+    """Everything Selfkeeper found, as dated one-line records: {"day", "kind", "text"}. With `chats`, what I wrote in
+    my chats too: each reply of mine with the message before it, as a record of the kind "chat"."""
     out = []
 
     def add(day, kind, text):
@@ -97,6 +100,9 @@ def records(life):
     for items in life.asked.values():
         for day, title in items:
             add(day, "AI chat", title)
+    if chats:
+        for day, person, said, reply in life.replies:
+            add(day, "chat", f"{person}: “{said}” Me: “{reply}”")
     for month, queries in life.searches.items():
         add(month, "searches", "Searched for " + "; ".join(query for query, _ in queries.most_common(12)))
     for month, activities in life.hours.items():
@@ -227,24 +233,40 @@ def dates_in(question):
     return years, months
 
 
-def search(found, question, limit=30):
-    """The records that best match the question: by its words, and by any year or month it names."""
+CHAT_SHARE = 3    # chat lines take up to a third of the records found
+CHAT_CLOSE = 0.5  # a chat line counts when it has this share of the question's words, rare words counting more
+CHAT_WEIGHT = 0.5  # among the closest, a chat line has to match twice as well as a note
+
+
+def no_chats(found):
+    """The records without the chat lines: what may go to a model outside this computer."""
+    return [record for record in found if record["kind"] != "chat"]
+
+
+def ranked(found, question, chat=False):
+    """The records that match the question, best first, as (-score, kind, day, n, record): by its words, and by any
+    year or month it names. Chat lines (`chat`) are many and short, so they match by words only, and only with enough of
+    the question's words (CHAT_CLOSE)."""
     years, months = dates_in(question)
-    asked = [word for word in words(question) if word not in {stem(name) for name in MONTHS}]
+    own = [word for word in words(question) if word not in {stem(name) for name in MONTHS}]
+    asked = list(own)
     if any(word in FEELINGS for word in asked):  # "how did I feel" is answered by moods and diaries
         asked += ["mood", "diary"]
     asked += [extra for word in list(asked) for extra in TOPICS.get(word, ())]  # everyday words find the records' own words
     texts = [words(f"{record['kind']} {record['text']}") for record in found]
     in_how_many = Counter(word for text in texts for word in set(text))
     average = (sum(map(len, texts)) / len(texts)) if texts else 1
+    rarity = {word: math.log(1 + (len(found) - in_how_many[word] + 0.5) / (in_how_many[word] + 0.5)) for word in dict.fromkeys(asked)}
+    whole = sum(rarity[word] for word in dict.fromkeys(own))
     scored = []
     for record, text in zip(found, texts):
         counts = Counter(text)
         score = 0.0
         for word in asked:
             if counts[word]:
-                rarity = math.log(1 + (len(found) - in_how_many[word] + 0.5) / (in_how_many[word] + 0.5))
-                score += rarity * counts[word] * 2.2 / (counts[word] + 1.2 * (0.25 + 0.75 * len(text) / average))
+                score += rarity[word] * counts[word] * 2.2 / (counts[word] + 1.2 * (0.25 + 0.75 * len(text) / average))
+        if chat and (score <= 0 or sum(rarity[word] for word in dict.fromkeys(own) if counts[word]) < CHAT_CLOSE * whole):
+            continue
         dated = bool(years or months)
         in_year = record["day"][:4] in years
         in_month = len(record["day"]) >= 7 and int(record["day"][5:7]) in months
@@ -257,9 +279,31 @@ def search(found, question, limit=30):
             kind = KINDS.index(record["kind"]) if record["kind"] in KINDS else len(KINDS)
             scored.append((-score, kind, record["day"], len(scored), record))
     scored.sort(key=lambda item: item[:4])
+    return scored
+
+
+def best(found, question, limit=30):
+    """The records that best match the question, the closest first. Chat lines are searched on their own and take up to
+    a third of the places, or more when little else matches; among the closest, a chat line has to match twice as well
+    as a note (CHAT_WEIGHT). The same exchange is shown once."""
+    rest, chats = no_chats(found), [record for record in found if record["kind"] == "chat"]
+    main = ranked(rest, question)
     if WHY.search(question):  # "why" is answered by what the person wrote around the time it happened
-        scored = around(found, scored)
-    return sorted((item[4] for item in scored[:limit]), key=lambda record: record["day"])
+        main = around(rest, main)
+    side, seen = [], set()
+    for item in ranked(chats, question, chat=True) if chats else []:
+        if item[4]["text"].casefold() not in seen:  # the same exchange, word for word, is shown once: the closest, then the earliest
+            seen.add(item[4]["text"].casefold())
+            side.append(item)
+    share = min(len(side), limit, max(limit // CHAT_SHARE, limit - len(main)))
+    chosen = main[:limit - share] + [(score * CHAT_WEIGHT, *item) for score, *item in side[:share]]
+    chosen.sort(key=lambda item: item[:4])
+    return [item[4] for item in chosen]
+
+
+def search(found, question, limit=30):
+    """The records that best match the question, oldest first."""
+    return sorted(best(found, question, limit), key=lambda record: record["day"])
 
 
 # ---------- models ----------
@@ -394,7 +438,7 @@ def main():
     parser.add_argument("exports", help="the folder with your exports (the same one Selfkeeper reads)")
     parser.add_argument("question", nargs="?", help="your question; leave it out to ask several, one per line")
     parser.add_argument("--ollama", metavar="MODEL", help="write the answer with a model on this computer, through Ollama (nothing leaves the computer)")
-    parser.add_argument("--gemini", action="store_true", help="write the answer with Google Gemini: the question and the matching records are sent to Google")
+    parser.add_argument("--gemini", action="store_true", help="write the answer with Google Gemini: the question and the matching records are sent to Google (chat lines never are)")
     parser.add_argument("--gemini-model", default=GEMINI_MODEL, help=f"which Gemini model (default: {GEMINI_MODEL})")
     parser.add_argument("--me", action="append", default=[], help="your name as it appears in chats (repeat for each spelling)")
     parser.add_argument("--records", type=int, default=30, help="how many records to search out for each question (default: 30)")
@@ -417,7 +461,7 @@ def main():
     elif args.ollama:
         write = lambda system, prompt: ollama(system, prompt, args.ollama)  # noqa: E731
 
-    found = records(lifekeeper.build(args.exports, args.me))
+    found = records(lifekeeper.build(args.exports, args.me), chats=not args.gemini)  # other people's words stay on this computer
     if not found:
         sys.exit("Nothing with a date was found. Check that the folder holds your exports (see docs/download-your-data).")
 

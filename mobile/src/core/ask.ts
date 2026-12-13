@@ -5,7 +5,8 @@
 //
 // The phone has two sources fewer than the computer: who is in your photos (the computer's faces add-on) and photos
 // dated only by a year in their file name (the phone's photo library dates every photo). Its own notes, written in the
-// app, are records of the kind "my note", like the lines of my_events.csv.
+// app, are records of the kind "my note", like the lines of my_events.csv. What I wrote in my chats is there too: each
+// reply of mine with the message before it, as a record of the kind "chat".
 
 import { span, thousands, when, whole } from './dates.ts';
 import { mostCommon, moodLine, type Life, type Note } from './life.ts';
@@ -25,13 +26,14 @@ export const SYSTEM =
   '- Copy dates and numbers exactly as the records give them. Do not calculate, count or estimate.\n' +
   '- Records of the kind "my note" are the person\'s own account. They win when records disagree. ' +
   'LinkedIn is a sales version and loses to everything else. Records of the kinds "mood" and "diary" say how ' +
-  'the person felt; "messages" give how many messages they exchanged with each person that month.\n' +
+  'the person felt; "messages" give how many messages they exchanged with each person that month; "chat" ' +
+  'gives what someone wrote to the person, then what the person answered ("Me").\n' +
   `- If the records do not answer the question, reply with exactly: ${NO_ANSWER}\n` +
   '- Address the person as "you". Be brief: one to four sentences. Answer in the language of the question.';
 
 /** The person's own account comes first when records are otherwise equal. */
 export const KINDS = ['my note', 'diary', 'Facebook post', 'Instagram post', 'X post', 'Instagram story', 'comment', 'trip', 'calendar',
-  'LinkedIn', 'book read', 'Keep note', 'AI chat', 'person', 'messages', 'photos', 'location history', 'period', 'mood', 'time',
+  'LinkedIn', 'book read', 'Keep note', 'AI chat', 'chat', 'person', 'messages', 'photos', 'location history', 'period', 'mood', 'time',
   'searches', 'music', 'watched'];
 
 const kindIndex = (kind: string) => (KINDS.includes(kind) ? KINDS.indexOf(kind) : KINDS.length);
@@ -59,9 +61,10 @@ function moodText(days: [string, string][]): string {
 
 /**
  * Everything Selfkeeper found, as dated one-line records, oldest first (ask.py: records). `files` is what the
- * downloads say, `life` gives the trips and the photos by month, and `notes` are the ones written in the app.
+ * downloads say, `life` gives the trips and the photos by month, and `notes` are the ones written in the app. With
+ * `chats`, what I wrote in my chats too: each reply of mine with the message before it.
  */
-export function records(files: FileLife, life: Pick<Life, 'trips' | 'months'>, notes: Note[] = []): Entry[] {
+export function records(files: FileLife, life: Pick<Life, 'trips' | 'months'>, notes: Note[] = [], chats = true): Entry[] {
   const out: Entry[] = [];
   const add = (day: string, kind: string, text: string) => {
     const line = squash(text);
@@ -82,6 +85,7 @@ export function records(files: FileLife, life: Pick<Life, 'trips' | 'months'>, n
   for (const items of files.comments.values()) for (const [day, where, text] of items) add(day, 'comment', `${where}: ${text}`);
   for (const days of files.periods.values()) for (const day of days) add(day, 'period', 'Period started');
   for (const items of files.asked.values()) for (const [day, title] of items) add(day, 'AI chat', title);
+  if (chats) for (const [day, person, said, reply] of files.replies) add(day, 'chat', `${person}: “${said}” Me: “${reply}”`);
   for (const [month, queries] of files.searches) {
     add(month, 'searches', `Searched for ${mostCommon(queries, 12).map(([query]) => query).join('; ')}`);
   }
@@ -265,25 +269,59 @@ function prepare(found: Entry[]): Prepared {
   return ready;
 }
 
-/** The records that best match the question, best first: by its words, and by any year or month it names. */
-export function rank(found: Entry[], question: string, limit = 30): Entry[] {
+const CHAT_SHARE = 3; // chat lines take up to a third of the records found
+const CHAT_CLOSE = 0.5; // a chat line counts when it has this share of the question's words, rare words counting more
+const CHAT_WEIGHT = 0.5; // among the closest, a chat line has to match twice as well as a note
+
+/** The records apart from the chat lines, and the chat lines, kept for a list of records: each is searched on its own. */
+const split = new WeakMap<Entry[], { rest: Entry[]; chats: Entry[] }>();
+
+function parts(found: Entry[]): { rest: Entry[]; chats: Entry[] } {
+  let ready = split.get(found);
+  if (!ready) {
+    split.set(found, (ready = { rest: found.filter((entry) => entry.kind !== 'chat'), chats: found.filter((entry) => entry.kind === 'chat') }));
+  }
+  return ready;
+}
+
+/** The records without the chat lines (ask.py: no_chats). */
+export function noChats(found: Entry[]): Entry[] {
+  return parts(found).rest;
+}
+
+/**
+ * The records that match the question, best first (ask.py: ranked): by its words, and by any year or month it names.
+ * Chat lines (`chat`) are many and short, so they match by words only, and only with enough of the question's words.
+ */
+function ranked(found: Entry[], question: string, chat = false): Scored[] {
   const { years, months } = datesIn(question);
-  const asked = words(question).filter((word) => !MONTH_WORDS.has(word));
+  const own = words(question).filter((word) => !MONTH_WORDS.has(word));
+  const asked = [...own];
   if (asked.some((word) => FEELINGS.has(word))) asked.push('mood', 'diary'); // "how did I feel" is answered by moods and diaries
   for (const word of [...asked]) asked.push(...(TOPICS.get(word) ?? [])); // everyday words find the records' own words
   const { lengths, counts: allCounts, inHowMany, average } = prepare(found);
+  const rarity = new Map<string, number>();
+  for (const word of asked) {
+    if (rarity.has(word)) continue;
+    const seen = inHowMany.get(word) ?? 0;
+    rarity.set(word, Math.log(1 + (found.length - seen + 0.5) / (seen + 0.5)));
+  }
+  const ownOnce = [...new Set(own)];
+  let whole = 0;
+  for (const word of ownOnce) whole += rarity.get(word) as number;
   const dated = years.size > 0 || months.size > 0;
-  let scored: Scored[] = [];
+  const scored: Scored[] = [];
   found.forEach((entry, i) => {
     const counts = allCounts[i];
     let score = 0;
     for (const word of asked) {
       const n = counts.get(word) ?? 0;
-      if (n) {
-        const seen = inHowMany.get(word) ?? 0;
-        const rarity = Math.log(1 + (found.length - seen + 0.5) / (seen + 0.5));
-        score += (rarity * n * 2.2) / (n + 1.2 * (0.25 + (0.75 * lengths[i]) / average));
-      }
+      if (n) score += ((rarity.get(word) as number) * n * 2.2) / (n + 1.2 * (0.25 + (0.75 * lengths[i]) / average));
+    }
+    if (chat) {
+      let shared = 0;
+      for (const word of ownOnce) if (counts.get(word)) shared += rarity.get(word) as number;
+      if (score <= 0 || shared < CHAT_CLOSE * whole) return;
     }
     const inYear = years.has(entry.day.slice(0, 4));
     const inMonth = entry.day.length >= 7 && months.has(Number(entry.day.slice(5, 7)));
@@ -292,9 +330,29 @@ export function rank(found: Entry[], question: string, limit = 30): Entry[] {
     else if (onDate) score = 1.0; // only the date matches: these fill the rest, the person's own notes first
     if (score > 0) scored.push({ score: -score, kind: kindIndex(entry.kind), day: entry.day, n: scored.length, entry });
   });
-  scored.sort(order);
-  if (WHY.test(question)) scored = around(found, scored); // "why" is answered by what the person wrote around the time
-  return scored.slice(0, limit).map((item) => item.entry);
+  return scored.sort(order);
+}
+
+/**
+ * The records that best match the question, the closest first (ask.py: best). Chat lines are searched on their own and
+ * take up to a third of the places, or more when little else matches; among the closest, a chat line has to match twice
+ * as well as a note. The same exchange is shown once.
+ */
+export function rank(found: Entry[], question: string, limit = 30): Entry[] {
+  const { rest, chats } = parts(found);
+  let main = ranked(rest, question);
+  if (WHY.test(question)) main = around(rest, main); // "why" is answered by what the person wrote around the time
+  const side: Scored[] = [];
+  const seen = new Set<string>();
+  for (const item of chats.length ? ranked(chats, question, true) : []) {
+    const key = casefold(item.entry.text);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    side.push(item);
+  }
+  const share = Math.min(side.length, limit, Math.max(Math.floor(limit / CHAT_SHARE), limit - main.length));
+  const chosen = [...main.slice(0, limit - share), ...side.slice(0, share).map((item) => ({ ...item, score: item.score * CHAT_WEIGHT }))];
+  return chosen.sort(order).map((item) => item.entry);
 }
 
 /** The records that best match the question, oldest first, as the computer lists them (ask.py: search). */

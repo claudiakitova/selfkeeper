@@ -55,6 +55,23 @@ class Ask(unittest.TestCase):
         self.assertLessEqual({"my note", "Facebook post", "book read", "person", "messages"}, kinds)
         self.assertIn("Mar 14, 2021 · my note · Met Leo: At Anna's birthday party.", [ask.line(record) for record in self.found])
 
+    def test_what_i_wrote_in_chats(self):
+        self.assertIn("Mar 15, 2021 · chat · Leo Hart: “hi” Me: “hi”", [ask.line(record) for record in self.found])
+        self.assertNotIn("chat", {record["kind"] for record in ask.no_chats(self.found)})  # what may go to Gemini
+        entry = lambda day, kind, text: {"day": day, "kind": kind, "text": text}  # noqa: E731
+        notes = [entry("2021-03-14", "my note", "Met Leo: At Anna's birthday party."), entry("2022-04-01", "my note", "Moved in with Leo")]
+        chats = [entry(f"2023-01-{n:02d}", "chat", f"Leo Hart: “Did you see my keys?” Me: “on the shelf, try {n}”") for n in range(1, 21)]
+        chats += [entry("2023-02-01", "chat", "Leo Hart: “Dinner?” Me: “pasta”"), entry("2023-02-02", "chat", "Leo Hart: “Dinner?” Me: “pasta”"),
+                  entry("2021-03-20", "chat", "Leo Hart: “hi” Me: “hi”")]
+        found = notes + chats
+        kinds = lambda question, limit=30: sorted(record["kind"] for record in ask.best(found, question, limit))  # noqa: E731
+        self.assertEqual(kinds("When did I meet Leo?"), ["my note", "my note"])  # his name alone isn't enough for a chat line
+        self.assertEqual(kinds("Where are my keys?", 6), ["chat"] * 6)  # nothing else matches: chat lines take every place
+        self.assertEqual(kinds("Leo and the keys", 6), ["chat"] * 4 + ["my note"] * 2)  # a third, and the places notes leave free
+        self.assertEqual(kinds("Leo and the keys", 3), ["chat", "my note", "my note"])
+        self.assertEqual([record["day"] for record in ask.best(found, "dinner")], ["2023-02-01"])  # the same exchange once
+        self.assertEqual(kinds("What did I do in March 2021?"), ["my note"])  # a date alone doesn't bring chat lines
+
     def test_search_finds_by_words(self):
         first = ask.search(self.found, "When did I meet Leo?", limit=1)[0]
         self.assertEqual((first["kind"], first["day"]), ("my note", "2021-03-14"))  # "meet" finds "Met"

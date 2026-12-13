@@ -35,7 +35,8 @@ export default function Twin() {
   const { life, files, notes, source } = useLife();
   const c = useColors();
   const found = useMemo(() => pairs(files), [files]);
-  const lines = useMemo(() => (life ? records(files, life, notes) : []), [life, files, notes]);
+  // my replies are already here, as what I answered before: the lines of my life come without the chat lines
+  const lines = useMemo(() => (life ? records(files, life, notes, false) : []), [life, files, notes]);
   // the people I answered most: who a pasted message can be from
   const people = useMemo(() => {
     const replies = new Map<string, number>();

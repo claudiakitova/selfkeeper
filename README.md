@@ -86,7 +86,7 @@ Ask a question about your life and get an answer from your own records, with the
 python toolkit/lifekeeper/ask.py path/to/your/exports "When did I meet Leo?"
 ```
 
-With no AI, it shows the records that match, and nothing leaves your computer. For a written answer, add a model you choose: one on your own computer (`--ollama gemma3`) or Google Gemini with your own key (`--gemini`). Every sentence of an answer has to cite a record, and a sentence with a date or number that isn't in its records is left out. A question that asks why also finds what you wrote around the time it happened. [Details](toolkit/lifekeeper/#ask-a-question).
+With no AI, it shows the records that match, and nothing leaves your computer. For a written answer, add a model you choose: one on your own computer (`--ollama gemma3`) or Google Gemini with your own key (`--gemini`). Every sentence of an answer has to cite a record, and a sentence with a date or number that isn't in its records is left out. A question that asks why also finds what you wrote around the time it happened. Ask reads what you wrote in your chats too, and those lines never go to Gemini. [Details](toolkit/lifekeeper/#ask-a-question).
 
 ## How I think
 
