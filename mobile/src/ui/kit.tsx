@@ -66,7 +66,7 @@ export function Screen({ children, padTop = true, tab = false }: { children: Rea
   );
 }
 
-/** A tab's big title in the serif, a line under it, and room for one button on the right. */
+/** A tab's big title, a line under it, and room for one button on the right. */
 export function Title({ title, sub, children }: { title: string; sub?: string; children?: ReactNode }) {
   return (
     <View style={{ gap: 2, marginBottom: 2 }}>
@@ -388,6 +388,9 @@ const ICONS = {
   mic: { ios: 'mic.fill', android: 'mic' },
   stop: { ios: 'stop.fill', android: 'stop' },
   share: { ios: 'square.and.arrow.up', android: 'share' },
+  send: { ios: 'arrow.up', android: 'arrow_upward' },
+  close: { ios: 'xmark', android: 'close' },
+  check: { ios: 'checkmark', android: 'check' },
 } as const;
 export type IconName = keyof typeof ICONS;
 

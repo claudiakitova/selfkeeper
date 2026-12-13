@@ -4,12 +4,12 @@ import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { View } from 'react-native';
 
-import { count, monthTitle, SHORT, when } from '../../core/dates.ts';
-import { comingUp, inWords, lately, plans } from '../../core/moments.ts';
-import { Button, Card, DateBadge, Heading, Icon, Screen, T, Title, type IconName } from '../../ui/kit';
-import { useLife } from '../../ui/LifeContext';
-import { NoteLine } from '../../ui/parts';
-import { hue, type Hue } from '../../ui/theme';
+import { count, monthTitle, SHORT, when } from '../core/dates.ts';
+import { comingUp, inWords, lately, plans } from '../core/moments.ts';
+import { Button, Card, DateBadge, Heading, Icon, Screen, T, Title, type IconName } from '../ui/kit';
+import { useLife } from '../ui/LifeContext';
+import { NoteLine } from '../ui/parts';
+import { hue, type Hue } from '../ui/theme';
 
 function Line({ icon, tint, children }: { icon: IconName; tint: Hue; children: string }) {
   return (

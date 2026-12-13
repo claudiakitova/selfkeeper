@@ -1,5 +1,5 @@
 // The look: warm paper and ink, one terracotta accent for what you can do, and a few clear colors that tell kinds of
-// things apart (places blue, people coral, music plum...). Titles in a serif, like a book; light and dark.
+// things apart (places blue, people coral, music plum...). One font, the phone's own, in a few sizes; light and dark.
 
 import { useSyncExternalStore } from 'react';
 import { Appearance, Platform, useColorScheme } from 'react-native';
@@ -87,19 +87,16 @@ export function useColors(): Colors {
 
 export const space = { gutter: 20, gap: 14, radius: 22 };
 
-/** Apple's serif (New York) for titles and years, and its rounded face for big numbers. */
-const serif = Platform.select({ ios: 'ui-serif', android: 'serif', default: 'ui-serif, "New York", Georgia, serif' });
-const rounded = Platform.select({ ios: 'ui-rounded', android: undefined, default: 'ui-rounded, "SF Pro Rounded", system-ui, sans-serif' });
-
+/** The phone's own font everywhere (San Francisco on an iPhone, Roboto on Android): sizes and weights make the order. */
 export const type = {
-  title: { fontFamily: serif, fontSize: 34, lineHeight: 40, fontWeight: '700' as const, letterSpacing: -0.4 },
-  display: { fontFamily: serif, fontSize: 28, lineHeight: 34, fontWeight: '700' as const, letterSpacing: -0.3 },
+  title: { fontSize: 32, lineHeight: 38, fontWeight: '700' as const, letterSpacing: -0.5 },
+  display: { fontSize: 26, lineHeight: 32, fontWeight: '700' as const, letterSpacing: -0.4 },
   heading: { fontSize: 21, lineHeight: 27, fontWeight: '700' as const, letterSpacing: -0.3 },
   subheading: { fontSize: 17, lineHeight: 22, fontWeight: '600' as const },
   body: { fontSize: 17, lineHeight: 24 },
   small: { fontSize: 15, lineHeight: 21 },
   tiny: { fontSize: 14, lineHeight: 19 },
-  number: { fontFamily: rounded, fontSize: 24, lineHeight: 28, fontWeight: '700' as const },
+  number: { fontSize: 24, lineHeight: 28, fontWeight: '700' as const },
 };
 
 /** Made-up photos are little postcards: a sky, a sun and two hills, in one palette per place. */

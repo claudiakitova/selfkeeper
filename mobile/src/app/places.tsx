@@ -4,12 +4,12 @@ import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { View } from 'react-native';
 
-import { homeRuns, tripPlaces } from '../../core/life.ts';
-import type { Trip } from '../../core/places.ts';
-import { Button, Card, Heading, Icon, Screen, T, TapCard, Title } from '../../ui/kit';
-import { useLife } from '../../ui/LifeContext';
-import { Mosaic, period, tripLine, tripPhotos } from '../../ui/parts';
-import { hue, useColors } from '../../ui/theme';
+import { homeRuns, tripPlaces } from '../core/life.ts';
+import type { Trip } from '../core/places.ts';
+import { Button, Card, Heading, Icon, Screen, T, TapCard, Title } from '../ui/kit';
+import { useLife } from '../ui/LifeContext';
+import { Mosaic, period, tripLine, tripPhotos } from '../ui/parts';
+import { hue, useColors } from '../ui/theme';
 
 export default function Places() {
   const { life, homes } = useLife();

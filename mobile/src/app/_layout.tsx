@@ -30,6 +30,8 @@ export default function Layout() {
           <Stack.Screen name="twin" options={{ title: 'My twin' }} />
           <Stack.Screen name="well" options={{ title: 'What made me well' }} />
           <Stack.Screen name="homes" options={{ title: 'Where I lived' }} />
+          <Stack.Screen name="now" options={{ title: 'Now' }} />
+          <Stack.Screen name="places" options={{ title: 'Places' }} />
           <Stack.Screen name="more" options={{ title: 'Add chats, posts, music' }} />
           <Stack.Screen name="add" options={{ title: 'From my computer' }} />
           <Stack.Screen name="intro" options={{ title: '' }} />

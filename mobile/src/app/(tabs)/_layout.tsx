@@ -1,4 +1,5 @@
-// The tab bar: the five places in Selfkeeper, always at the bottom. Before there's a life to show, the first screen
+// The tab bar: the four places in Selfkeeper, always at the bottom. Today is what I open the app for, My story is the
+// past in order, People is who I talked to, and Me is who I am and what Selfkeeper keeps. Before there's a life to show, the first screen
 // or the photo reading takes the whole screen instead.
 
 import { NativeTabs } from 'expo-router/native-tabs';
@@ -22,24 +23,20 @@ export default function TabsLayout() {
       indicatorColor={c.accentSoft}
     >
       <NativeTabs.Trigger name="index">
-        <NativeTabs.Trigger.Icon sf={{ default: 'book', selected: 'book.fill' }} md="auto_stories" />
-        <NativeTabs.Trigger.Label>My life</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="now">
         <NativeTabs.Trigger.Icon sf={{ default: 'sun.max', selected: 'sun.max.fill' }} md="wb_sunny" />
-        <NativeTabs.Trigger.Label>Now</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>Today</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="story">
+        <NativeTabs.Trigger.Icon sf={{ default: 'book', selected: 'book.fill' }} md="auto_stories" />
+        <NativeTabs.Trigger.Label>My story</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="people">
         <NativeTabs.Trigger.Icon sf={{ default: 'person.2', selected: 'person.2.fill' }} md="group" />
         <NativeTabs.Trigger.Label>People</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="places">
-        <NativeTabs.Trigger.Icon sf={{ default: 'map', selected: 'map.fill' }} md="map" />
-        <NativeTabs.Trigger.Label>Places</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="data">
-        <NativeTabs.Trigger.Icon sf={{ default: 'archivebox', selected: 'archivebox.fill' }} md="inventory_2" />
-        <NativeTabs.Trigger.Label>My data</NativeTabs.Trigger.Label>
+      <NativeTabs.Trigger name="me">
+        <NativeTabs.Trigger.Icon sf={{ default: 'person.crop.circle', selected: 'person.crop.circle.fill' }} md="account_circle" />
+        <NativeTabs.Trigger.Label>Me</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
     </NativeTabs>
   );
