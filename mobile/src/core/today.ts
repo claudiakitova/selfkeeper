@@ -60,15 +60,19 @@ function shifted(life: Life, today: string, shift: number): Day[] {
 
 /** What a memory card says: a picture if there is one, how long ago, one main line and a small line under it. */
 export type MemoryCard = {
-  /** the photo that fills the card */
+  /** a photo from that day. With words of mine from the same day it sits above them with its own line (photoLine),
+   * so a picture is never taken for a picture of what I wrote; alone, it fills the card */
   photoId: string | null;
+  /** what the photo is, when the card also has words: "Istanbul · 7 photos" */
+  photoLine: string;
   /** the kind of the main line's moment ("note", "trip"...), or "photos" when there are only photos */
   kind: string;
   /** "3 years ago", with the date when it isn't this exact day: "3 years ago · Aug 13" */
   ago: string;
   title: string;
-  /** the rest of a note in my words, for a card without a photo: "At Anna's birthday party." */
+  /** the rest of a note in my words: "At Anna's birthday party." */
   body: string;
+  /** under the title: where the words come from ("my note"), or for photos alone how many, or the date */
   detail: string;
   /** the month it opens: "2021-08" */
   month: string;
@@ -102,22 +106,21 @@ export function memoryCard(day: Day, shift: number, placeOf: (id: string) => str
   const place = photoId ? (placeOf(photoId) ?? null) : null;
   const main = words[0];
   const title = main ? headline(main) : (place ?? count(ids.length, 'photo'));
-  const facts = [
-    place && !title.includes(place) ? place : '',
-    ids.length && (main || place) ? count(ids.length, 'photo') : '',
-    main ? from(main) : '',
-  ].filter(Boolean);
+  // the photos get a line of their own beside my words; alone, the place is the title and the count goes under it
+  const photoLine = main && photoId ? [place ?? '', count(ids.length, 'photo')].filter(Boolean).join(' · ') : '';
+  const facts = [!main && place ? count(ids.length, 'photo') : '', main ? from(main) : ''].filter(Boolean);
   if (!facts.length) facts.push(when(day.day));
   const ago = `${count(day.yearsAgo, 'year')} ago${shift ? ` · ${SHORT[Number(day.day.slice(5, 7)) - 1]} ${Number(day.day.slice(8, 10))}` : ''}`;
   return {
     photoId,
+    photoLine,
     kind: main?.kind ?? 'photos',
     ago,
     title,
     body: main?.kind === 'note' && main.text.includes(': ') ? main.text.slice(main.text.indexOf(': ') + 2) : '',
     detail: facts.join(' · '),
     month: day.day.slice(0, 7),
-    label: `${count(day.yearsAgo, 'year')} ago, ${when(day.day)}. ${title}. ${facts.join(', ')}.`,
+    label: `${count(day.yearsAgo, 'year')} ago, ${when(day.day)}. ${title}. ${[...facts, photoLine && `Photos that day: ${photoLine}`].filter(Boolean).join('. ')}.`,
   };
 }
 

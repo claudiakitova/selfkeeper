@@ -41,12 +41,13 @@ test('on this exact day: every year with something, my own words first', () => {
   assert.equal(met.month, '2021-03');
 });
 
-test('a photo with my note: the place, the photos and where the words come from', () => {
+test('a photo with my note: the photo keeps its own line, apart from my words', () => {
   const { days } = memories(life, '2026-04-05');
   const card = memoryCard(days[0], 0, placeOf);
   assert.ok(card.photoId);
   assert.equal(card.title, 'Two weeks in Japan');
-  assert.equal(card.detail, 'Tokyo · 1 photo · my note');
+  assert.equal(card.detail, 'my note');
+  assert.equal(card.photoLine, 'Tokyo · 1 photo');
 });
 
 test('nothing on this day: the nearest day within three days, labeled with its date', () => {
@@ -57,6 +58,7 @@ test('nothing on this day: the nearest day within three days, labeled with its d
   assert.equal(card.ago, '5 years ago · Dec 15');
   assert.equal(card.title, 'Berlin'); // only photos: the place is the main line
   assert.equal(card.detail, '2 photos');
+  assert.equal(card.photoLine, '');
 });
 
 test('the day before wins a tie, and nothing further than three days away', () => {

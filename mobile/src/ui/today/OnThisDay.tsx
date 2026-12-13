@@ -1,15 +1,19 @@
-// One memory from this day in other years, as a big card: a photo from that day with the words over it, or the words
-// alone on a calm card. Other years are pages to swipe, with dots under them. A tap opens that month.
+// One memory from this day in other years, as a big card. Photos alone fill the card, with the place over them. Words
+// of mine alone (a note, a post) sit on a calm card. A day with both shows them as two things: the photo on top with its
+// own line ("Istanbul · 7 photos"), and under it what I wrote, named for what it is ("my note"), so the picture is
+// never taken for a picture of the words. Other years are pages to swipe, with dots under them. A tap opens that month.
 
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 
 import type { MemoryCard } from '../../core/today.ts';
-import { IconTile, Label, T, Thumb, type IconName } from '../kit';
-import { space, useColors, type Hue } from '../theme';
+import { Icon, IconTile, Label, T, Thumb, type IconName } from '../kit';
+import { hue, space, useColors, type Hue } from '../theme';
 
-const HEIGHT = 236;
+const HEIGHT = 264;
+/** how much of a card with both a photo and words is the photo */
+const PHOTO = 152;
 /** The shade under the words on a photo: bands that darken toward the bottom, so white words read on any photo. */
 const SHADE = Array.from({ length: 48 }, (_, i) => 0.74 * ((i + 1) / 48) ** 1.4);
 
@@ -55,10 +59,16 @@ export function OnThisDay({
                 onPress={() => router.push(`/month/${card.month}`)}
                 style={({ pressed }) => [
                   styles.card,
-                  { backgroundColor: card.photoId ? c.field : c.note, transform: [{ scale: pressed ? 0.985 : 1 }] },
+                  { backgroundColor: card.photoId && !card.photoLine ? c.field : c.note, transform: [{ scale: pressed ? 0.985 : 1 }] },
                 ]}
               >
-                {card.photoId ? <PhotoMemory card={card} width={width} sample={sample} place={placeOf(card.photoId)} /> : <WordsMemory card={card} />}
+                {!card.photoId ? (
+                  <WordsMemory card={card} />
+                ) : card.photoLine ? (
+                  <BothMemory card={card} width={width} sample={sample} place={placeOf(card.photoId)} />
+                ) : (
+                  <PhotoMemory card={card} width={width} sample={sample} place={placeOf(card.photoId)} />
+                )}
               </Pressable>
             </View>
           ))}
@@ -112,6 +122,47 @@ const ICONS: Record<string, [IconName, Hue]> = {
   book: ['book', 'book'],
 };
 
+/** A day with photos and words of mine: the photo with what it is, then what I wrote with where it's from. */
+function BothMemory({ card, width, sample, place }: { card: MemoryCard; width: number; sample: boolean; place?: string | null }) {
+  const [icon, tint] = ICONS[card.kind] ?? ['past', 'plain'];
+  return (
+    <View style={{ width, height: HEIGHT }}>
+      <View style={{ width, height: PHOTO }}>
+        <Thumb id={card.photoId as string} size={width} height={PHOTO} radius={0} sample={sample} place={place} />
+        <View style={[StyleSheet.absoluteFill, { top: PHOTO * 0.35 }]} pointerEvents="none">
+          {SHADE.map((alpha) => (
+            <View key={alpha} style={{ flex: 1, backgroundColor: `rgba(20, 14, 10, ${alpha.toFixed(3)})` }} />
+          ))}
+        </View>
+        <View style={[styles.words, { bottom: 10 }]} pointerEvents="none">
+          <T kind="tiny" style={[styles.ago, { color: '#FFFFFF', opacity: 0.92 }]}>
+            {card.ago.toUpperCase()}
+          </T>
+          <T kind="small" lines={1} style={{ color: '#FFFFFF', fontWeight: '600' }}>
+            {card.photoLine}
+          </T>
+        </View>
+      </View>
+      <View style={styles.wrote}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+          <Icon name={icon} size={14} color={hue[tint]} />
+          <T kind="tiny" soft style={styles.ago}>
+            {`${card.detail.toUpperCase()} THAT DAY`}
+          </T>
+        </View>
+        <T kind="subheading" lines={2}>
+          {card.title}
+        </T>
+        {card.body ? (
+          <T kind="small" soft lines={1}>
+            {card.body}
+          </T>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
 function WordsMemory({ card }: { card: MemoryCard }) {
   const [icon, tint] = ICONS[card.kind] ?? ['past', 'plain'];
   return (
@@ -140,6 +191,7 @@ function WordsMemory({ card }: { card: MemoryCard }) {
 const styles = StyleSheet.create({
   card: { height: HEIGHT, borderRadius: space.radius, borderCurve: 'continuous', overflow: 'hidden' },
   words: { position: 'absolute', left: 18, right: 18, bottom: 16, gap: 2 },
+  wrote: { flex: 1, paddingHorizontal: 18, paddingVertical: 12, gap: 4, justifyContent: 'center' },
   ago: { fontWeight: '700', letterSpacing: 0.7 },
   dots: { flexDirection: 'row', gap: 7, justifyContent: 'center' },
   dot: { width: 7, height: 7, borderRadius: 4 },
