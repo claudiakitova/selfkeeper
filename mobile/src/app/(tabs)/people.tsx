@@ -1,15 +1,17 @@
 // People: who I talked to. First who I'm close to now and who I've drifted from (the last three months that have
 // messages, against the same months a year before), then everyone, most messages first or A to Z, with a field to
-// find someone by name, and group chats apart. A tap on someone opens our busiest year.
+// find someone by name, and group chats apart. A tap on someone opens a page about them. When my newest chats are
+// months old, the heading says when they are from instead of "Lately".
 
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { count, monthTitle } from '../../core/dates.ts';
+import { count } from '../../core/dates.ts';
 import type { Person } from '../../core/life.ts';
 import { chatName, driftLine, findPeople, type Order } from '../../core/me.ts';
 import { lately } from '../../core/moments.ts';
+import { latelyHeading } from '../../core/person.ts';
 import { Avatar, Button, Card, Group, Heading, IconTile, Label, Screen, Segmented, T, Title } from '../../ui/kit';
 import { useLife } from '../../ui/LifeContext';
 import { FindField, PersonRow } from '../../ui/me/parts';
@@ -48,14 +50,10 @@ export default function People() {
 
   const byName = new Map(life.people.map((p) => [p.name, p]));
   const close = (recent?.people ?? []).map(([name, n]) => [byName.get(name), n] as const).filter((x): x is readonly [Person, number] => !!x[0]);
-  const period = recent ? (recent.since === recent.until ? monthTitle(recent.until) : `${monthTitle(recent.since)} to ${monthTitle(recent.until)}`) : '';
-  const stale = !!recent && recent.until < today.slice(0, 7);
+  const heading = recent ? latelyHeading(recent.since, recent.until, today) : null;
   const newer = recent?.newer ?? [];
   const drifted = recent?.drifted ?? [];
-  const open = (name: string) => {
-    const busiest = byName.get(name)?.busiest;
-    if (busiest) router.push(`/year/${busiest}`);
-  };
+  const open = (name: string) => router.push({ pathname: '/person/[name]', params: { name } });
   const searching = query.trim().length > 0;
   const shown = all || searching ? found.people : found.people.slice(0, FIRST);
   const groups = all || searching ? found.groups : found.groups.slice(0, FIRST);
@@ -70,11 +68,11 @@ export default function People() {
 
       {!searching && (close.length || newer.length || drifted.length) ? (
         <>
-          <Heading title="Lately" detail={period} />
+          <Heading title={heading?.title ?? 'Lately'} detail={heading?.detail} />
           <Card>
-            {stale ? (
+            {heading?.old ? (
               <T kind="tiny" soft>
-                My newest chats are from {monthTitle(recent?.until ?? '')}. Newer downloads bring this up to now.
+                Newer downloads of my chats bring this up to now.
               </T>
             ) : null}
             {close.length ? <Label>In touch most</Label> : null}

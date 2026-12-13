@@ -69,7 +69,7 @@ export function Bar({ done, total, track }: { done: number; total: number; track
 }
 
 /** Someone I wrote to: their initials, name, how much we wrote, from the first message to the last, and our busiest
- * year, which opens on a tap. */
+ * year. A tap opens their page. */
 export function PersonRow({ person, most, last }: { person: Person; most: number; last?: boolean }) {
   const c = useColors();
   const name = chatName(person);
@@ -77,7 +77,8 @@ export function PersonRow({ person, most, last }: { person: Person; most: number
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${name}, ${count(person.messages, 'message')}${person.busiest ? `, most in ${person.busiest}` : ''}`}
-      onPress={() => person.busiest && router.push(`/year/${person.busiest}`)}
+      accessibilityHint="Opens a page about them"
+      onPress={() => router.push({ pathname: '/person/[name]', params: { name: person.name } })}
       style={({ pressed }) => [styles.person, { backgroundColor: pressed ? c.field : 'transparent' }]}
     >
       <Avatar name={name} size={40} />
