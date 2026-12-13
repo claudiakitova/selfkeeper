@@ -66,16 +66,36 @@ export function repliesHeading(person: Pick<Person, 'name' | 'group' | 'last'>, 
 const MINE = new Set(['my note', 'diary', 'Keep note', 'Instagram story', 'comment']);
 const mine = (kind: string) => MINE.has(kind) || kind.endsWith(' post');
 
-/** A name as a whole word in any language: not part of a longer word, so "Sam" doesn't find "Same". */
-function wordPattern(word: string): RegExp {
-  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`(?<![\\p{L}\\p{N}_])${escaped}(?![\\p{L}\\p{N}_])`, 'giu');
+/** A letter, a digit or an underscore, in any language: what a word is made of. */
+const WORD_CHAR = /[\p{L}\p{N}_]/u;
+
+/** The character that ends at `at` in `text`, or "" at the start; whole, when it takes two units. */
+function before(text: string, at: number): string {
+  if (at <= 0) return '';
+  const low = text.charCodeAt(at - 1);
+  return at >= 2 && low >= 0xdc00 && low <= 0xdfff ? text.slice(at - 2, at) : text[at - 1];
 }
 
-/** True when `text` has `word` as a whole word. The first letter must match as the name is written, so a name that is
- * also a word ("Will", "May") isn't found in "I will" or "in May"; the rest may be in any case. */
+/** The character that starts at `at` in `text`, or "" at the end; whole, when it takes two units. */
+function after(text: string, at: number): string {
+  const point = text.codePointAt(at);
+  return point === undefined ? '' : String.fromCodePoint(point);
+}
+
+/** True when `text` has `word` as a whole word: not part of a longer word, so "Sam" doesn't find "Same". The first
+ * letter must match as the name is written, so a name that is also a word ("Will", "May") isn't found in "I will" or
+ * "in May"; the rest may be in any case. It looks the word up as plain text and checks only the two characters around
+ * each place it finds: a long life has tens of thousands of lines, and a pattern built for every one of them took a
+ * phone seventeen seconds. */
 function names(text: string, word: string): boolean {
-  for (const match of text.matchAll(wordPattern(word))) if (match[0][0] === word[0]) return true;
+  const low = text.toLowerCase();
+  const wanted = word.toLowerCase();
+  // lowercasing changes the length of a few rare letters; then the places no longer line up with the text as written
+  const lined = low.length === text.length;
+  for (let at = low.indexOf(wanted); at !== -1; at = low.indexOf(wanted, at + 1)) {
+    const whole = !WORD_CHAR.test(before(low, at)) && !WORD_CHAR.test(after(low, at + wanted.length));
+    if (whole && (lined ? text[at] === word[0] : true)) return true;
+  }
   return false;
 }
 
