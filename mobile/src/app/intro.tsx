@@ -1,5 +1,5 @@
-// Your digital self, under the hood, how long it takes and what it gives you: the first screen's pages again, opened
-// from My data.
+// The first screen's pages again (your digital self, what it knows, what it gives you, under the hood, in your hands, how
+// long it takes), opened from My data.
 
 import { router } from 'expo-router';
 

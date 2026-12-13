@@ -9,6 +9,7 @@ On Android:
 - Ask about my life writes its answer with Gemini Nano on phones that have it, on the phone: for example Pixel 9 and later, Galaxy S25 and S26, and many others on Google's list. If Android hasn't downloaded Gemini Nano yet, Ask offers to get it; AICore, the part of Android that runs it, downloads it from Google. Other phones show the lines that match.
 - Gemini Nano comes through Google's ML Kit, which is built to send Google usage reports (the phone's model, the app's version, an install ID, timings). Selfkeeper is built without the part those reports would leave through ([`plugins/with-on-device-model.js`](../mobile/plugins/with-on-device-model.js)), and every Android build checks for it, so nothing leaves the phone.
 - Selfkeeper needs Android 8.0 or later, as ML Kit does.
+- The microphone in Ask uses Android's speech recognition on the phone, set never to send your voice anywhere. Phones that can't turn speech into text without the internet show no microphone button.
 - The service steps under My data → "Add chats, posts and music" are Android's where they differ, for example WhatsApp's "⋮ → More → Export chat".
 
 ## 1. Try it on your Android phone (free)
