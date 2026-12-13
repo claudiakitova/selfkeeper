@@ -1,81 +1,126 @@
-// Add chats, posts and music: the services that hold the rest of your life. Plain steps and a button to where they
-// start (the service's page in the browser, or the WhatsApp or Google Maps app), then "Add files" to bring the
-// download in. Selfkeeper reads it on the phone and keeps only the text parts.
+// Add to my digital self: how much of it is in, the one next step, then every part by where it stands (waiting for a
+// copy I asked for, ready to do now, needs a computer, in, not for me). Each service's card has plain steps, a button
+// to where they start (the service's page in the browser, or the WhatsApp or Google Maps app), and "Add the file" to
+// bring the download in. Selfkeeper reads it on the phone and keeps only the text parts.
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Alert, Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { count, localDay, thousands, when } from '../core/dates.ts';
 import { countList } from '../core/life.ts';
+import { nextWords, stages, STAGES, type Stage } from '../core/me.ts';
+import { building, type Part } from '../core/progress.ts';
 import { SOURCES, type Opener, type Source } from '../core/sources.ts';
-import { Button, Card, Chip, Counts, Icon, IconTile, Screen, T, type IconName } from '../ui/kit';
+import { Button, Card, Chip, Counts, Group, Icon, IconTile, Label, Screen, T, type IconName } from '../ui/kit';
 import { android } from '../ui/device';
 import { useLife } from '../ui/LifeContext';
+import { Bar } from '../ui/me/parts';
 import { hue, useColors, type Hue } from '../ui/theme';
 
 export default function More() {
-  const { checklist, life, source, canAddFiles, addDownloads, importing, downloads, removeDownload, startWithDownloads } = useLife();
+  const { checklist, life, source, usesPhotos, canAddFiles, canReadPhotos, startWithPhotos, addDownloads, importing, downloads, removeDownload, startWithDownloads } =
+    useLife();
   const c = useColors();
   const [message, setMessage] = useState<string | null>(null);
   const [showSkipped, setShowSkipped] = useState(false);
   const sample = source === 'sample';
+  const built = useMemo(() => building(life?.read ?? new Map(), usesPhotos, checklist), [life, usesPhotos, checklist]);
+  const next = sample ? null : built.next;
+  const nextSource = next ? SOURCES.find((s) => s.id === next.id) : undefined;
+  const groups = stages(built, SOURCES, nextSource?.id);
   const onTimeline = (s: Source) => s.reads.some((key) => (life?.read.get(key) ?? 0) > 0);
-  const skipped = SOURCES.filter((s) => checklist[s.id]?.status === 'skip' && !onTimeline(s));
-  const shown = SOURCES.filter((s) => !skipped.includes(s));
-  const groups: [string, Source[]][] = [
-    ['Quick ones', shown.filter((s) => !s.slow && !s.computer)],
-    ['These take days', shown.filter((s) => s.slow)],
-    ['On a computer', shown.filter((s) => s.computer)],
-  ];
   const add = async () => {
     setMessage(null);
     setMessage(await addDownloads());
   };
+  const canAdd = sample || !canAddFiles ? undefined : add;
+  const card = (part: Part) => {
+    if (part.id === 'photos') return <PhotosCard key="photos" part={part} photos={life?.photos ?? 0} onRead={canReadPhotos && !sample ? startWithPhotos : undefined} />;
+    const s = SOURCES.find((x) => x.id === part.id);
+    return s ? <SourceCard key={s.id} source={s} read={onTimeline(s)} add={canAdd} /> : null;
+  };
+
   return (
     <Screen padTop={false}>
-      <T soft>
-        Your chats, posts and music are held by the services you use, and each one lets you download a copy. Ask for
-        yours, then add the file here. Selfkeeper reads it on this phone.
-      </T>
-
-      <Card>
-        <T kind="subheading">Add your downloads</T>
+      <Card tint="accent">
+        <T kind="heading">{built.done === built.total ? `My digital self: all ${built.total} parts in` : `My digital self: ${built.done} of ${built.total} parts in`}</T>
+        <Bar done={built.done} total={built.total} track={c.card} />
         {sample ? (
           <>
-            <T kind="small" soft>
-              This is the made-up life. Start your own to add your downloads: Mira stays here to look at, under My data.
+            <T kind="small">
+              This is the made-up life, with every part in. Start my own to add my photos and downloads: Mira stays here to look at,
+              under Me.
             </T>
             {/* the one button that works here, so it's the one that stands out */}
             {canAddFiles ? <Button title="Start my own life" onPress={startWithDownloads} /> : null}
           </>
-        ) : (
-          <T kind="small" soft>
-            Pick the files from {android ? 'your Downloads or Google Drive' : 'Files or iCloud Drive'}: zips as they came, a WhatsApp chat, Telegram&apos;s result.json. You
-            can pick several at once. Selfkeeper keeps only the text parts, never the photos or videos inside.
-          </T>
-        )}
-        {importing ? (
-          <T kind="small">
-            Reading {importing.label}
-            {importing.total ? ` · ${thousands(importing.done)} of ${thousands(importing.total)} files` : '…'}
-          </T>
-        ) : sample ? null : (
-          <Button title="Add files" onPress={add} disabled={!canAddFiles} />
-        )}
-        {message ? <T kind="small" style={{ color: c.bad }}>{message}</T> : null}
-        {life && life.read.size ? (
+        ) : next ? (
           <>
-            <T kind="small" soft>
-              Read so far
-            </T>
-            <Counts items={countList(life.read)} />
+            <T kind="small">{nextWords(next).line}</T>
+            {next.id === 'photos' && canReadPhotos ? <Button title={nextWords(next).button} icon="camera" onPress={startWithPhotos} /> : null}
           </>
-        ) : null}
+        ) : (
+          <T kind="small">
+            Everything I use is in. A new copy every few months keeps my digital self up to date: add it the same way.
+          </T>
+        )}
       </Card>
+
+      {nextSource ? (
+        <>
+          <Label>Next step</Label>
+          <SourceCard source={nextSource} read={false} add={canAdd} startOpen />
+        </>
+      ) : null}
+
+      {!sample ? (
+        <Card>
+          <T kind="subheading">Add a file I downloaded</T>
+          <T kind="small" soft>
+            Pick the files from {android ? 'my Downloads or Google Drive' : 'Files or iCloud Drive'}: zips as they came, a WhatsApp chat,
+            Telegram&apos;s result.json. I can pick several at once. Selfkeeper keeps only the text parts, never the photos or videos
+            inside.
+          </T>
+          {importing ? (
+            <T kind="small">
+              Reading {importing.label}
+              {importing.total ? ` · ${thousands(importing.done)} of ${thousands(importing.total)} files` : '…'}
+            </T>
+          ) : (
+            <Button title="Add files" icon="download" kind={nextSource ? 'plain' : 'primary'} onPress={add} disabled={!canAddFiles} />
+          )}
+          {message ? <T kind="small" style={{ color: c.bad }}>{message}</T> : null}
+        </Card>
+      ) : null}
+
+      {groups.map(({ stage, parts }) => (
+        <View key={stage} style={{ gap: 12 }}>
+          <StageHeading stage={stage} n={parts.length} />
+          {stage === 'in' ? (
+            <Group>
+              {parts.map((part, i) => (
+                <InRow key={part.id} part={part} photos={life?.photos ?? 0} add={canAdd} last={i === parts.length - 1} />
+              ))}
+            </Group>
+          ) : stage !== 'skip' ? (
+            parts.map(card)
+          ) : null}
+          {stage === 'skip' ? (
+            <>
+              <Pressable accessibilityRole="button" accessibilityState={{ expanded: showSkipped }} onPress={() => setShowSkipped(!showSkipped)}>
+                <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
+                  {showSkipped ? 'Hide them' : `Show the ones I don't use (${parts.length})`}
+                </T>
+              </Pressable>
+              {showSkipped ? parts.map(card) : null}
+            </>
+          ) : null}
+        </View>
+      ))}
 
       {downloads.length && !sample ? (
         <Card>
-          <T kind="subheading">My downloads</T>
+          <T kind="subheading">Files I added</T>
           {downloads.map((d) => (
             <View key={d.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <View style={{ flex: 1 }}>
@@ -105,30 +150,36 @@ export default function More() {
           ))}
         </Card>
       ) : null}
+      {life && life.read.size ? (
+        <Card>
+          <T kind="subheading">Read so far</T>
+          <Counts items={countList(life.read)} />
+        </Card>
+      ) : null}
 
       {!sample ? <MyName /> : null}
-
-      {groups.map(([title, list]) =>
-        list.length ? (
-          <View key={title} style={{ gap: 12 }}>
-            <T kind="heading" style={{ marginTop: 8 }}>
-              {title}
-            </T>
-            {list.map((s) => (
-              <SourceCard key={s.id} source={s} read={onTimeline(s)} add={sample || !canAddFiles ? undefined : add} />
-            ))}
-          </View>
-        ) : null,
-      )}
-      {skipped.length ? (
-        <Pressable accessibilityRole="button" onPress={() => setShowSkipped(!showSkipped)}>
-          <T kind="small" soft style={{ textDecorationLine: 'underline' }}>
-            {showSkipped ? 'Hide' : 'Show'} the ones I don&apos;t use ({skipped.length})
-          </T>
-        </Pressable>
-      ) : null}
-      {showSkipped && skipped.map((s) => <SourceCard key={s.id} source={s} read={false} />)}
     </Screen>
+  );
+}
+
+function StageHeading({ stage, n }: { stage: Stage; n: number }) {
+  const { title, detail } = STAGES.find((s) => s.stage === stage)!;
+  return (
+    <View style={{ gap: 2, marginTop: 8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
+        <T kind="heading" style={{ flex: 1 }}>
+          {title}
+        </T>
+        <T kind="small" soft>
+          {n}
+        </T>
+      </View>
+      {detail ? (
+        <T kind="small" soft>
+          {detail}
+        </T>
+      ) : null}
+    </View>
   );
 }
 
@@ -141,20 +192,49 @@ function MyName() {
     <Card>
       <T kind="subheading">My name in chats</T>
       <T kind="small" soft>
-        Selfkeeper usually works out which messages are yours. If it gets it wrong, write your name as it appears in your
-        chats. Several spellings can go with commas between them.
+        Selfkeeper usually works out which messages are mine. If it gets it wrong, I write my name as it appears in my chats.
+        Several spellings can go with commas between them.
       </T>
       <TextInput
         style={[styles.field, { backgroundColor: c.field, color: c.ink }]}
         value={value}
         onChangeText={setValue}
-        placeholder="Your name (you can leave it empty)"
+        placeholder="My name (I can leave it empty)"
         placeholderTextColor={c.soft}
         autoCapitalize="words"
         accessibilityLabel="My name in chats"
       />
       {changed ? <Button title="Save and read again" kind="plain" onPress={() => setMe(value.split(','))} /> : null}
     </Card>
+  );
+}
+
+/** My photos as a part: in, with how many were read, or the button that reads them. */
+function PhotosCard({ part, photos, onRead }: { part: Part; photos: number; onRead?: () => void }) {
+  const isIn = part.state === 'in';
+  return (
+    <Card>
+      <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
+        <IconTile name="photo" tint="photo" size={36} />
+        <View style={{ flex: 1, gap: 3 }}>
+          <T kind="subheading">Photos</T>
+          <T kind="small">Where and when I was, from the day and place of each photo</T>
+          <Status tone={isIn ? 'book' : null}>{isIn ? (photos ? `In: ${count(photos, 'photo')}` : 'In my digital self') : 'Ready right away, on this phone'}</Status>
+        </View>
+      </View>
+      {!isIn && onRead ? <Button title="Read my photos" icon="camera" onPress={onRead} /> : null}
+    </Card>
+  );
+}
+
+function Status({ tone, children }: { tone: Hue | null; children: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+      {tone ? <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: hue[tone] }} /> : null}
+      <T kind="tiny" style={tone ? { color: hue[tone], fontWeight: '700' } : undefined} soft={!tone}>
+        {children}
+      </T>
+    </View>
   );
 }
 
@@ -189,21 +269,19 @@ async function openIt(opener: Opener) {
   }
 }
 
-function SourceCard({ source, read, add }: { source: Source; read: boolean; add?: () => void }) {
-  const { checklist, mark } = useLife();
-  const [open, setOpen] = useState(false);
+function SourceCard({ source, read, add, startOpen = false }: { source: Source; read: boolean; add?: () => void; startOpen?: boolean }) {
+  const { checklist } = useLife();
+  const [open, setOpen] = useState(startOpen);
   const state = checklist[source.id];
-  const today = () => localDay(Date.now()); // read when a chip is pressed, not while drawing
   const status = read
-    ? 'On your timeline'
+    ? 'In my digital self'
     : state?.status === 'asked'
       ? `Asked for on ${when(state.on)}`
       : state?.status === 'have'
-        ? 'Downloaded: add it above'
+        ? 'Downloaded: add the file'
         : state?.status === 'skip'
           ? "I don't use it"
           : source.wait;
-  const opener = android && source.androidOpen ? source.androidOpen : source.open;
   const [icon, tint] = LOOK[source.id] ?? (['download', 'plain'] as [IconName, Hue]);
   const tone: Hue | null = read ? 'book' : state?.status === 'asked' ? 'trip' : state?.status === 'have' ? 'place' : null;
   return (
@@ -225,50 +303,97 @@ function SourceCard({ source, read, add }: { source: Source; read: boolean; add?
             </View>
           </View>
           <T kind="small">{source.gives}</T>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-            {tone ? <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: hue[tone] }} /> : null}
-            <T kind="tiny" style={tone ? { color: hue[tone], fontWeight: '700' } : undefined} soft={!tone}>
-              {status}
-            </T>
-          </View>
+          <Status tone={tone}>{status}</Status>
         </View>
       </Pressable>
-      {open ? (
-        <View style={{ gap: 10 }}>
-          {(android && source.android ? source.android : source.steps).map((step, i) => (
-            <View key={step} style={{ flexDirection: 'row', gap: 8 }}>
-              <T kind="small" soft style={{ width: 18 }}>
-                {i + 1}.
-              </T>
-              <T kind="small" style={{ flex: 1 }}>
-                {step}
-              </T>
-            </View>
-          ))}
-          {opener ? <Button title={opener.title} kind={add ? 'plain' : 'primary'} onPress={() => openIt(opener)} /> : null}
-          {add ? <Button title="Add the file" onPress={add} /> : null}
-          {!read ? (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {!source.computer && !source.now ? (
-                <Chip
-                  title="I asked for it"
-                  on={state?.status === 'asked'}
-                  onPress={() => mark(source.id, state?.status === 'asked' ? null : { status: 'asked', on: today() })}
-                />
-              ) : null}
-              <Chip
-                title="I don't use it"
-                on={state?.status === 'skip'}
-                onPress={() => mark(source.id, state?.status === 'skip' ? null : { status: 'skip', on: today() })}
-              />
-            </View>
-          ) : null}
-        </View>
-      ) : null}
+      {open ? <Steps source={source} read={read} add={add} /> : null}
     </Card>
   );
 }
 
+/** A service's steps, the button to where they start, "Add the file", and the marks I can set. */
+function Steps({ source, read, add }: { source: Source; read: boolean; add?: () => void }) {
+  const { checklist, mark } = useLife();
+  const state = checklist[source.id];
+  const today = () => localDay(Date.now()); // read when a chip is pressed, not while drawing
+  const opener = android && source.androidOpen ? source.androidOpen : source.open;
+  return (
+    <View style={{ gap: 10 }}>
+      {(android && source.android ? source.android : source.steps).map((step, i) => (
+        <View key={step} style={{ flexDirection: 'row', gap: 8 }}>
+          <T kind="small" soft style={{ width: 18 }}>
+            {i + 1}.
+          </T>
+          <T kind="small" style={{ flex: 1 }}>
+            {step}
+          </T>
+        </View>
+      ))}
+      {opener ? <Button title={opener.title} kind={add ? 'plain' : 'primary'} onPress={() => openIt(opener)} /> : null}
+      {add ? <Button title="Add the file" onPress={add} /> : null}
+      {!read ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {!source.computer && !source.now ? (
+            <Chip
+              title="I asked for it"
+              on={state?.status === 'asked'}
+              onPress={() => mark(source.id, state?.status === 'asked' ? null : { status: 'asked', on: today() })}
+            />
+          ) : null}
+          <Chip
+            title="I don't use it"
+            on={state?.status === 'skip'}
+            onPress={() => mark(source.id, state?.status === 'skip' ? null : { status: 'skip', on: today() })}
+          />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** A part that's in, as one line: a tap opens its steps, to add a newer copy. */
+function InRow({ part, photos, add, last }: { part: Part; photos: number; add?: () => void; last?: boolean }) {
+  const c = useColors();
+  const [open, setOpen] = useState(false);
+  const source = SOURCES.find((s) => s.id === part.id);
+  const [icon, tint] = source ? (LOOK[source.id] ?? (['download', 'plain'] as [IconName, Hue])) : (['photo', 'photo'] as [IconName, Hue]);
+  const detail = source ? source.gives : photos ? count(photos, 'photo') : 'Where and when I was';
+  return (
+    <View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={source ? { expanded: open } : undefined}
+        disabled={!source}
+        onPress={() => setOpen(!open)}
+        style={({ pressed }) => [styles.inRow, { backgroundColor: pressed ? c.field : 'transparent' }]}
+      >
+        <IconTile name={icon} tint={tint} />
+        <View style={[styles.inBody, { borderBottomWidth: last && !open ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line }]}>
+          <View style={{ flex: 1, gap: 1 }}>
+            <T>{part.name}</T>
+            <T kind="tiny" soft lines={1}>
+              {detail}
+            </T>
+          </View>
+          <Icon name="check" size={16} color={hue.book} />
+          {source ? (
+            <View style={{ transform: [{ rotate: open ? '-90deg' : '90deg' }] }}>
+              <Icon name="chevron" size={13} color={c.faint} />
+            </View>
+          ) : null}
+        </View>
+      </Pressable>
+      {open && source ? (
+        <View style={{ paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line }}>
+          <Steps source={source} read add={add} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  inRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingLeft: 16 },
+  inBody: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, paddingRight: 16 },
   field: { borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12, fontSize: 17 },
 });

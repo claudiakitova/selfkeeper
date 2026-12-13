@@ -32,7 +32,9 @@ export default function Layout() {
           <Stack.Screen name="homes" options={{ title: 'Where I lived' }} />
           <Stack.Screen name="now" options={{ title: 'Now' }} />
           <Stack.Screen name="places" options={{ title: 'Places' }} />
-          <Stack.Screen name="more" options={{ title: 'Add chats, posts, music' }} />
+          <Stack.Screen name="more" options={{ title: 'Add to my digital self' }} />
+          <Stack.Screen name="sofar" options={{ title: 'My life so far' }} />
+          <Stack.Screen name="kept" options={{ title: "What's kept, and privacy" }} />
           <Stack.Screen name="add" options={{ title: 'From my computer' }} />
           <Stack.Screen name="intro" options={{ title: '' }} />
           <Stack.Screen name="note" options={{ presentation: 'modal', title: 'A note of my own' }} />
