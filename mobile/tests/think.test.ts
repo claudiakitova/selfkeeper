@@ -9,7 +9,7 @@ import { records, type Entry } from '../src/core/ask.ts';
 import { buildLife } from '../src/core/life.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife, readFiles } from '../src/core/readers.ts';
-import { thinking } from '../src/core/think.ts';
+import { mattering, thinking } from '../src/core/think.ts';
 import { exportEntries, folderFiles } from './walk.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
@@ -26,8 +26,24 @@ async function mira(): Promise<Entry[]> {
 test('the same choices and the same words about them as the computer', async () => {
   const mind = thinking(await mira());
   assert.deepEqual(mind, want);
-  const kran = mind.choices.find((choice) => choice.text === 'Left Studio Kran');
+  const kran = mind.choices.find((choice) => choice.text === 'I left Studio Kran');
   assert.deepEqual(kran?.why.map((quote) => quote.text), ['I want to lead projects of my own, and Lumen lets me.']);
+  // a sentence in my voice, not a shop's name; and one line about Japan isn't shown as what matters to me
+  assert.ok(mind.choices.some((choice) => choice.text === 'I left Corner Books'));
+  assert.deepEqual(mattering(mind), []);
+});
+
+test('what matters to me needs more than one line (the same case as test_think.py)', () => {
+  const mind = thinking([
+    { day: '2022-03-01', kind: 'my note', text: 'Moved to Porto: I want to live by the sea.' },
+    { day: '2023-05-01', kind: 'Facebook post', text: 'Two weeks in Japan, and I want to stay forever.' },
+  ]);
+  assert.deepEqual(mattering(mind), []);
+  mind.values.push({ day: '2024-01-02', kind: 'diary', text: 'I value quiet mornings.' });
+  assert.deepEqual(
+    mattering(mind).map((quote) => quote.text),
+    ['Two weeks in Japan, and I want to stay forever.', 'I value quiet mornings.'],
+  );
 });
 
 test("what someone else said in quotes isn't mine, and a note's step needs a verb", () => {

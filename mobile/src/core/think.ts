@@ -40,6 +40,9 @@ const BECAUSE = new RegExp(`${start}(?:because|so that)${end}|${start}потом
 /** What someone else said, quoted: "we love it, change everything" is the client's, not mine. */
 const QUOTED = /"[^"]*"|“[^”]*”|«[^»]*»/g;
 
+/** What matters to me shows only when I said it this many times: one line about a holiday isn't a value. */
+export const MIN_VALUES = 2;
+
 /** Whether my own words in the sentence, leaving out what I quote, match the pattern. */
 const mine = (sentence: string, pattern: RegExp) => pattern.test(sentence.replace(QUOTED, ''));
 
@@ -59,7 +62,8 @@ export type Mind = { choices: Choice[]; values: Quote[] };
  * LinkedIn says I left, or a sentence where I say I chose; its `why` are my own sentences from the month before to the
  * month after that say what I wanted or give a reason, the nearest first (three at most). A sentence explains the
  * choice nearest to it in time, so a note I add in the same month doesn't borrow the reason I gave for another. A job
- * LinkedIn says I left has no day, only a month, so it keeps every reason from around that month.
+ * LinkedIn says I left has no day, only a month, so it keeps every reason from around that month. Its title is a
+ * sentence in my voice: "I left Studio Kran", not "Left Studio Kran", which reads like a place's name.
  */
 export function thinking(found: Entry[]): Mind {
   const own: [Entry, string][] = [];
@@ -105,11 +109,29 @@ export function thinking(found: Entry[]): Mind {
     }
   });
   const choices: Choice[] = steps.map(([entry, near], c) => ({
-    ...quote(entry, entry.text),
+    ...quote(entry, inMyVoice(entry)),
     why: near
       .filter(({ n }) => nearest.get(n)?.[1] === c || entry.kind === 'LinkedIn')
       .slice(0, 3)
       .map(({ other, sentence }) => quote(other, sentence)),
   }));
   return { choices, values };
+}
+
+/** A choice's title as a sentence of mine: LinkedIn's "Left Studio Kran" is "I left Studio Kran" (think.py: in_my_voice). */
+function inMyVoice(entry: Entry): string {
+  return entry.kind === 'LinkedIn' && entry.text.startsWith('Left ') ? `I left ${entry.text.slice(5)}` : entry.text;
+}
+
+/** The same words from the same day make the same key: a quote that's already on the screen. */
+const keyOf = (quote: Quote) => `${quote.day}\n${quote.text.trim()}`;
+
+/**
+ * What matters to me, as the screen shows it (think.py: mattering): the sentences not already shown with a choice, and
+ * none at all when fewer than 2 are left, since a single line (a holiday I loved) doesn't say how I want to live.
+ */
+export function mattering(mind: Mind): Quote[] {
+  const shown = new Set(mind.choices.flatMap((choice) => [choice, ...choice.why]).map(keyOf));
+  const left = mind.values.filter((quote) => !shown.has(keyOf(quote)));
+  return left.length >= MIN_VALUES ? left : [];
 }

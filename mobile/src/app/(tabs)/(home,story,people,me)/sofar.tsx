@@ -1,14 +1,18 @@
-// My life so far: a few firsts and mosts, then all the numbers (photos, people, messages, trips, countries, homes,
-// posts, notes). It opens from "My life in numbers" on Me.
+// My life so far: since when, where my data ends (and the kinds that end sooner, like sleep and steps), a few firsts
+// and mosts, then all the numbers (photos, people, messages, trips, countries, homes, posts, notes). The numbers live
+// here and not on Me. It opens from "My life so far" on Me.
 
 import { router } from 'expo-router';
 import { useMemo } from 'react';
 
 import { count, span, when } from '../../../core/dates.ts';
 import { tripPlaces } from '../../../core/life.ts';
+import { endsLine, keptKinds } from '../../../core/me.ts';
 import { lifeSoFar } from '../../../core/moments.ts';
-import { Button, Card, Group, Label, Row, Screen, T, type IconName } from '../../../ui/kit';
+import { dataEnd } from '../../../core/today.ts';
+import { Button, Card, Group, Row, Screen, T, type IconName } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
+import { Section } from '../../../ui/me/parts';
 import { Loading } from '../../../ui/start';
 import type { Hue } from '../../../ui/theme';
 
@@ -25,8 +29,9 @@ const LOOK: Record<string, [IconName, Hue]> = {
 };
 
 export default function SoFar() {
-  const { life, photos } = useLife();
+  const { life, photos, today } = useLife();
   const sofar = useMemo(() => (life ? lifeSoFar(life, photos) : null), [life, photos]);
+  const ends = useMemo(() => (life ? endsLine(dataEnd(life, today), keptKinds(life)) : null), [life, today]);
   if (!life) return <Loading />;
   if (!sofar) {
     return (
@@ -76,9 +81,14 @@ export default function SoFar() {
   return (
     <Screen padTop={false}>
       <T kind="display">{sofar.span}</T>
+      {ends ? (
+        <T kind="small" soft>
+          {ends}
+        </T>
+      ) : null}
       {firsts.length ? (
         <>
-          <Label>Firsts and mosts</Label>
+          <Section>Firsts and mosts</Section>
           <Group>
             {firsts.map((item, i) => {
               const open = item.open;
@@ -97,7 +107,7 @@ export default function SoFar() {
           </Group>
         </>
       ) : null}
-      <Label>In numbers</Label>
+      <Section>In numbers</Section>
       <Group>
         {numbers.map((item, i) => (
           <Row key={item.what} icon={item.icon} tint={item.tint} title={`${item.n} ${item.what}`} last={i === numbers.length - 1} />

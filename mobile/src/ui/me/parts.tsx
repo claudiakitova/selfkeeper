@@ -1,20 +1,37 @@
 // The pieces Me, People, What made me well and What's kept share: my face and name, a progress bar, a person's row,
-// a row that opens in place, and a field to find someone by name.
+// a row that opens in place, a heading a screen reader knows is one, a chip to tap or choose, and a field to find
+// someone by name.
 
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 
 import type { Person } from '../../core/life.ts';
 import { chatName, initials, personRowLine, type Order } from '../../core/me.ts';
-import { Avatar, Group, Icon, IconTile, T, type IconName } from '../kit';
+import { Avatar, Group, Icon, IconTile, Label, T, type IconName } from '../kit';
 import { hue, space, type, useColors, type Hue } from '../theme';
 
-/** My initials in a circle (a person's shape when there's no name), my name, and since when. */
+/** Text this much larger than usual, or more, is large text: rows put their parts under each other instead of side by
+ * side, so words keep their width and never split in the middle. */
+const LARGE = 1.5;
+
+/** Whether the phone is set to large text. */
+export function useLargeText(): boolean {
+  return useWindowDimensions().fontScale >= LARGE;
+}
+
+/** My initials in a circle (a person's shape when there's no name), my name, and since when. With large text the name
+ * goes under the circle, with the whole width for it. */
 export function Face({ name, sub }: { name: string | null; sub: string }) {
   const size = 72;
+  const large = useLargeText();
   return (
-    <View style={styles.face} accessible accessibilityLabel={`${name ?? 'Me'}. ${sub}`}>
+    <View
+      style={[styles.face, large && { flexDirection: 'column', alignItems: 'flex-start' }]}
+      accessible
+      accessibilityRole="header"
+      accessibilityLabel={`${name ?? 'Me'}. ${sub}`}
+    >
       <View style={[styles.circle, { width: size, height: size, borderRadius: size / 2, backgroundColor: hue.people }]}>
         {name && initials(name) ? (
           <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 27 }}>{initials(name)}</Text>
@@ -22,10 +39,9 @@ export function Face({ name, sub }: { name: string | null; sub: string }) {
           <Icon name="person" size={34} color="#FFFFFF" />
         )}
       </View>
-      <View style={{ flex: 1, gap: 2 }}>
-        <T kind="display" lines={2}>
-          {name ?? 'Me'}
-        </T>
+      <View style={{ flex: large ? 0 : 1, gap: 2 }}>
+        {/* the whole name, on more lines when the text is large: never cut to "Mira No..." */}
+        <T kind="display">{name ?? 'Me'}</T>
         <T kind="small" soft>
           {sub}
         </T>
@@ -92,6 +108,7 @@ export function Fold({
 }) {
   const c = useColors();
   const [open, setOpen] = useState(false);
+  const large = useLargeText();
   return (
     <View style={{ gap: space.gap }}>
       <Group>
@@ -101,7 +118,7 @@ export function Fold({
           onPress={() => setOpen(!open)}
           style={({ pressed }) => [styles.fold, { backgroundColor: pressed ? c.field : 'transparent' }]}
         >
-          <IconTile name={icon} tint={tint} />
+          {large ? null : <IconTile name={icon} tint={tint} />}
           <View style={{ flex: 1, gap: 1 }}>
             <T>{title}</T>
             {detail ? (
@@ -116,6 +133,50 @@ export function Fold({
         </Pressable>
       </Group>
       {open ? children : null}
+    </View>
+  );
+}
+
+/** A small heading over a part of a screen ("WHO I AM"), marked as a heading so a screen reader can jump between them. */
+export function Section({ children }: { children: string }) {
+  return (
+    <View accessible accessibilityRole="header" accessibilityLabel={children}>
+      <Label>{children}</Label>
+    </View>
+  );
+}
+
+/**
+ * A chip to tap, at least 44 points tall. With `on` it is one of a few choices: the chosen one is filled, bold and has a
+ * check mark (not told by color alone), and a screen reader hears it as a chosen radio button. `label` is what a screen
+ * reader says instead of the title ("Mar 2023, one of my best months").
+ */
+export function Choice({ title, label, on, onPress }: { title: string; label?: string; on?: boolean; onPress: () => void }) {
+  const c = useColors();
+  const choice = on !== undefined;
+  return (
+    <Pressable
+      accessibilityRole={choice ? 'radio' : 'button'}
+      accessibilityState={choice ? { checked: on, selected: on } : undefined}
+      accessibilityLabel={label ?? title}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.choice,
+        { backgroundColor: on ? c.accent : c.field, borderColor: on ? c.accent : c.line, opacity: pressed ? 0.75 : 1 },
+      ]}
+    >
+      {on ? <Icon name="check" size={14} color={c.onAccent} /> : null}
+      <Text style={[type.small, { color: on ? c.onAccent : c.ink, fontWeight: on ? '700' : '500', flexShrink: 1 }]}>{title}</Text>
+    </Pressable>
+  );
+}
+
+/** Chips side by side that wrap to the next line when the text is large, with room between them. `pick` when only one
+ * of them can be chosen. */
+export function Choices({ children, pick }: { children: ReactNode; pick?: boolean }) {
+  return (
+    <View accessibilityRole={pick ? 'radiogroup' : undefined} style={styles.choices}>
+      {children}
     </View>
   );
 }
@@ -152,5 +213,16 @@ const styles = StyleSheet.create({
   person: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 16 },
   personBody: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingRight: 16 },
   fold: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 13 },
+  choice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 44,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 22,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   find: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 14, borderCurve: 'continuous', paddingHorizontal: 14 },
 });

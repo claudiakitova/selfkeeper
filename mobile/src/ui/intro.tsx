@@ -1,7 +1,9 @@
 // The pages about the digital self Selfkeeper makes. Before anything is read there are two short ones (FIRST): what it
 // is, on one screen without scrolling, and that it stays true and mine. They lead to Where to start (start.tsx). The
-// full pages (INTRO: what it knows, what it gives you, what's under the hood, how long it takes) are for whoever wants
-// to read more: Me opens them, under What's kept, and privacy (app/intro.tsx). Swipe or press Next.
+// three say each thing once: answers with their sources on the first, my word and nothing leaving on the second, the
+// photos on the third. The full pages (INTRO: what it knows, what it gives you, what's under the hood, how long it
+// takes) are for whoever wants to read more: What's kept, and privacy opens them again (app/intro.tsx), with Close on
+// every page. They speak to the reader ("you"), as an introduction does. Swipe or press Next.
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
@@ -96,10 +98,7 @@ function InShort() {
     <>
       <Prints size={104} />
       <T kind="display">Your digital self</T>
-      <T soft>
-        Selfkeeper puts your life together from what you already have: your photos, chats, posts and notes. It all
-        stays on this phone.
-      </T>
+      <T soft>Selfkeeper puts your life together from what you already have: your photos, chats, posts and notes.</T>
       <Point icon="past" tint="time" title="It remembers">
         Every year and month: where you were, who you talked to, what happened.
       </Point>
@@ -251,7 +250,7 @@ function UnderTheHood() {
 }
 
 /** Truth and control: your word wins, every answer has a source, and nothing leaves. The short one, before anything is
- * read, leaves out guesses and deleting: three things are enough on a first day. */
+ * read, leaves out guesses and sources (the first page already says each answer shows where it comes from). */
 function InYourHands({ short = false }: { short?: boolean }) {
   return (
     <>
@@ -260,9 +259,11 @@ function InYourHands({ short = false }: { short?: boolean }) {
       <Point icon="note" tint="note" title="Your word wins">
         When your notes and a guess disagree, your notes win. Fix anything it gets wrong, and add what only you know.
       </Point>
-      <Point icon="search" tint="search" title="Every answer has a source">
-        Each answer shows the lines it comes from, with their dates, so you can check it.
-      </Point>
+      {short ? null : (
+        <Point icon="search" tint="search" title="Every answer has a source">
+          Each answer shows the lines it comes from, with their dates, so you can check it.
+        </Point>
+      )}
       {short ? null : (
         <Point icon="info" tint="plain" title="Guesses are marked">
           Where Selfkeeper works something out, like your home in a given year, it says it&apos;s a guess.
@@ -271,12 +272,10 @@ function InYourHands({ short = false }: { short?: boolean }) {
       <Point icon="lock" tint="book" title="Nothing leaves">
         No account, no cloud, no ads and no tracking. Nothing about you is sent anywhere.
       </Point>
-      {short ? null : (
-        <Point icon="restart" tint="watch" title="Gone when you say">
-          Delete everything and start over, under Me, removes all that Selfkeeper kept. Your photos and files stay where
-          they were.
-        </Point>
-      )}
+      <Point icon="restart" tint="watch" title="Gone when you say">
+        Delete everything and start over, under Me, removes all that Selfkeeper kept. Your photos and files stay where
+        they were.
+      </Point>
     </>
   );
 }
@@ -344,8 +343,9 @@ function Dots({ pages, page, go }: { pages: Page[]; page: number; go: (to: numbe
 }
 
 /**
- * Pages side by side: swipe, or press Next. Skip goes to the last page, and there Back goes to the one before; Done
- * (when there's a `done`) closes them.
+ * Pages side by side: swipe, or press Next. Skip goes to the last page, and there Back goes to the one before. With a
+ * `done` (opened again from What's kept) every page has Close on the left, so the way back is always in sight, and the
+ * last page has Done.
  * `start` opens on another page than the first; `padTop` makes room for the status bar when there's no header above.
  */
 export function Pager({
@@ -421,6 +421,7 @@ export function Pager({
         <View style={[styles.side, { alignItems: 'flex-start' }]}>
           {skip && !last ? <Button title="Skip" kind="quiet" onPress={() => go(pages.length - 1)} /> : null}
           {skip && last && page > 0 ? <Button title="Back" kind="quiet" onPress={() => go(page - 1)} /> : null}
+          {done && !skip && !last ? <Button title="Close" kind="quiet" onPress={done} /> : null}
         </View>
         <Dots pages={pages} page={page} go={go} />
         <View style={[styles.side, { alignItems: 'flex-end' }]}>

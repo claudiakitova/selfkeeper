@@ -28,7 +28,7 @@ class Think(unittest.TestCase):
         ])
         self.assertEqual([value["text"] for value in mind["values"]], ["Quit my job: I need more time for drawing."])
         self.assertEqual([choice["text"] for choice in mind["choices"]],
-                         ["Quit my job: I need more time for drawing.", "Я решила уйти, потому что устала.", "Left Studio Kran"])
+                         ["Quit my job: I need more time for drawing.", "Я решила уйти, потому что устала.", "I left Studio Kran"])
         self.assertEqual([why["text"] for why in mind["choices"][0]["why"]], ["Я решила уйти, потому что устала."])
         self.assertEqual([why["text"] for why in mind["choices"][2]["why"]],
                          ["Quit my job: I need more time for drawing.", "Я решила уйти, потому что устала."])
@@ -42,6 +42,22 @@ class Think(unittest.TestCase):
         why = {choice["text"]: [quote["text"] for quote in choice["why"]] for choice in mind["choices"]}
         self.assertEqual(why["Moved in with Leo: The flat near the park."], ["We wanted a home with room for both our desks."])
         self.assertEqual(why["Started pottery class"], [])  # the reason for the move isn't the reason for the class
+
+    def test_what_matters_needs_more_than_one_line(self):
+        mind = think.thinking([
+            entry("2022-03-01", "my note", "Moved to Porto: I want to live by the sea."),
+            entry("2023-05-01", "Facebook post", "Two weeks in Japan, and I want to stay forever."),
+        ])
+        self.assertEqual(think.mattering(mind), [])  # the move's reason is shown with the move; one holiday line is not a value
+        mind["values"].append(entry("2024-01-02", "diary", "I value quiet mornings."))
+        self.assertEqual([quote["text"] for quote in think.mattering(mind)],
+                         ["Two weeks in Japan, and I want to stay forever.", "I value quiet mornings."])
+
+    def test_mira(self):
+        mind = think.thinking(think.ask.records(lifekeeper.build(str(ROOT / "demo" / "exports"), [])))
+        self.assertIn("I left Corner Books", [choice["text"] for choice in mind["choices"]])  # a sentence, not a shop's name
+        self.assertNotIn("Left Corner Books", [choice["text"] for choice in mind["choices"]])
+        self.assertEqual(think.mattering(mind), [])  # one line about Japan isn't shown as what matters to me
 
     def test_the_demo_page_has_how_i_think(self):
         page = lifekeeper.render(lifekeeper.build(str(ROOT / "demo" / "exports"), []), "Mira")

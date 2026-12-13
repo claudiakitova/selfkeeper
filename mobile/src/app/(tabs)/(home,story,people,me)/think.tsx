@@ -1,6 +1,8 @@
 // How I think: my big choices, each with what I wrote around it about why, and what I say matters to me, in my own
 // words (src/core/think.ts; think.py on a computer). Only quotes, each with its date and where it's from; every one opens
-// its month. A quote already shown with a choice isn't shown again under what matters to me. Reading a long life takes
+// its month. A quote already shown with a choice isn't shown again under what matters to me, and that part shows only
+// when I said such things more than once (core/think.ts: mattering). Each choice says, in words, where it's from (the
+// icon says it only to the eye). Reading a long life takes
 // a phone a second or more, so the screen opens first and fills in after, the reading is kept for as long as the life
 // doesn't change, and long lists show a first part with "Show more".
 
@@ -10,11 +12,15 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { records } from '../../../core/ask.ts';
 import { when } from '../../../core/dates.ts';
-import { thinking, type Choice, type Mind, type Quote } from '../../../core/think.ts';
-import { Button, Card, Group, Icon, IconTile, Label, Screen, T, type IconName } from '../../../ui/kit';
+import { mattering, thinking, type Choice, type Mind, type Quote } from '../../../core/think.ts';
+import { Button, Card, Group, Icon, IconTile, Screen, T, type IconName } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
+import { Section } from '../../../ui/me/parts';
 import { Loading } from '../../../ui/start';
 import { useColors, type Hue } from '../../../ui/theme';
+
+/** Where a choice is from, in words for a screen reader: what its icon says to the eye. */
+const FROM: Record<string, string> = { 'my note': 'my note', diary: 'my diary', LinkedIn: 'my job on LinkedIn', comment: 'my comment', 'Keep note': 'my Google Keep note' };
 
 const LOOK: Record<string, [IconName, Hue]> = {
   'my note': ['note', 'note'],
@@ -23,9 +29,6 @@ const LOOK: Record<string, [IconName, Hue]> = {
   comment: ['post', 'post'],
   'Keep note': ['note', 'note'],
 };
-
-/** The same words from the same day make the same key: a quote that's already on the screen. */
-const keyOf = (quote: Quote) => `${quote.day}\n${quote.text.trim()}`;
 
 /** What was read from a life, kept while that life is the one in use: opening the screen again costs nothing. */
 const read = new WeakMap<object, Mind>();
@@ -48,11 +51,7 @@ export default function Think() {
     return () => clearTimeout(later);
   }, [life, files, notes]);
   const mind = life ? read.get(life) : undefined;
-  const values = useMemo(() => {
-    if (!mind) return [];
-    const shown = new Set(mind.choices.flatMap((choice) => [choice, ...choice.why]).map(keyOf));
-    return mind.values.filter((quote) => !shown.has(keyOf(quote)));
-  }, [mind]);
+  const values = useMemo(() => (mind ? mattering(mind) : []), [mind]);
   if (!life) return <Loading />;
   if (!mind) {
     return (
@@ -68,7 +67,7 @@ export default function Think() {
   return (
     <Screen padTop={false}>
       <T soft>What I value and how I made my big choices, in my own words: from my notes, diary and posts.</T>
-      {!mind.choices.length && !mind.values.length ? (
+      {!mind.choices.length && !values.length ? (
         <Card>
           <T kind="subheading">Nothing here yet</T>
           <T kind="small" soft>
@@ -79,7 +78,7 @@ export default function Think() {
       ) : null}
       {mind.choices.length ? (
         <>
-          <Label>My big choices</Label>
+          <Section>My big choices</Section>
           <Group>
             {mind.choices.slice(0, choices).map((choice, i, list) => (
               <ChoiceLine key={`${choice.day}${choice.text}`} choice={choice} last={i === list.length - 1} />
@@ -90,7 +89,7 @@ export default function Think() {
       ) : null}
       {values.length ? (
         <>
-          <Label>What matters to me</Label>
+          <Section>What matters to me</Section>
           <Quotes quotes={values} />
         </>
       ) : null}
@@ -105,7 +104,7 @@ function ChoiceLine({ choice, last }: { choice: Choice; last: boolean }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${when(choice.day)}. ${choice.text}. ${choice.why.map((quote) => quote.text).join(' ')}`}
+      accessibilityLabel={`${when(choice.day)}, ${FROM[choice.kind] ?? choice.kind}: ${choice.text}. ${choice.why.map((quote) => `${quote.text} (${quote.kind})`).join(' ')}`}
       accessibilityHint="Opens that month"
       onPress={() => open(choice.day)}
       style={({ pressed }) => [styles.line, { backgroundColor: pressed ? c.field : 'transparent' }]}
