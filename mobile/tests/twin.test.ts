@@ -194,6 +194,7 @@ test('the words around a result are in the language of the question or the messa
 
 test('a line with a day opens that day, a month line the month (testers, Dec 13, 2026)', () => {
   assert.equal(opens({ day: '2020-03-13', kind: 'calendar', text: "Anna's birthday" }).path, '/day/2020-03-13');
+  assert.equal(opens({ day: '2025-04-05', kind: 'trip', text: 'Trip to Tokyo, Kyoto (Japan)' }).path, '/trip/2025-04-05');
   assert.equal(opens({ day: '2020-03', kind: 'messages', text: 'Anna Berg 54' }).path, '/month/2020-03');
   assert.equal(opens({ day: '2020', kind: 'searches', text: 'x' }).path, '/year/2020');
   assert.equal(opens({ day: '2021-03-14', kind: 'person', text: 'Leo Hart: first message Mar 14, 2021' }).path, '/person/Leo%20Hart');

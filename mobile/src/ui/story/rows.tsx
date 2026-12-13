@@ -200,13 +200,15 @@ export function StepLinks({
   up?: { title: string; go: () => void };
 }) {
   const c = useColors();
+  // with large text the two steps go under each other instead of shrinking to a letter each
+  const basis = 130 * Math.max(1, useWindowDimensions().fontScale);
   const step = (item: { title: string; go: () => void } | undefined, side: 'before' | 'after') =>
     item ? (
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${side === 'before' ? 'Before' : 'After'}: ${item.title}`}
         onPress={item.go}
-        style={({ pressed }) => [styles.step, { backgroundColor: c.card, boxShadow: c.shadow, borderColor: c.border, opacity: pressed ? 0.8 : 1 }]}
+        style={({ pressed }) => [styles.step, { flexBasis: basis, backgroundColor: c.card, boxShadow: c.shadow, borderColor: c.border, opacity: pressed ? 0.8 : 1 }]}
       >
         {side === 'before' ? (
           <View style={{ transform: [{ scaleX: -1 }] }}>
@@ -223,7 +225,7 @@ export function StepLinks({
     );
   return (
     <View style={{ gap: 10, marginTop: 8 }}>
-      <View style={{ flexDirection: 'row', gap: 10 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {step(before, 'before')}
         {step(after, 'after')}
       </View>

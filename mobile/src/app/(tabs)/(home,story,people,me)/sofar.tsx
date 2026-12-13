@@ -65,7 +65,7 @@ export default function SoFar() {
       tint: 'trip',
       label: 'Longest trip',
       text: `${tripPlaces(t)}, ${count(t.days, 'day')} (${span(t.start, t.end)})`,
-      open: `/month/${t.start.slice(0, 7)}`,
+      open: `/trip/${t.start}`,
     });
   }
   if (sofar.closest) {

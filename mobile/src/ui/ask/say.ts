@@ -113,10 +113,12 @@ export function twinWords(lang: Lang, model: string, found: { loose?: boolean; l
 }
 
 /** Where a line opens: a person's page for a line about a person, the day for a line with a day ("Mar 13, 2020
- * calendar: Anna's birthday" opens Mar 13, 2020), the month for a line about a month, the year for a year. */
+ * calendar: Anna's birthday" opens Mar 13, 2020), the trip's own page for a trip (it is dated by the day it began), the
+ * month for a line about a month, the year for a year. */
 export function opens(entry: Entry): { path: string; hint: string } {
   const person = entry.kind === 'person' && entry.text.includes(': ') ? entry.text.slice(0, entry.text.indexOf(': ')) : null;
   if (person) return { path: `/person/${encodeURIComponent(person)}`, hint: `Opens ${person}'s page` };
+  if (entry.kind === 'trip' && /^\d{4}-\d{2}-\d{2}$/.test(entry.day)) return { path: `/trip/${entry.day}`, hint: 'Opens the trip' };
   if (/^\d{4}-\d{2}-\d{2}$/.test(entry.day)) return { path: `/day/${entry.day}`, hint: 'Opens that day' };
   if (entry.day.length >= 7) return { path: `/month/${entry.day.slice(0, 7)}`, hint: 'Opens that month' };
   return { path: `/year/${entry.day}`, hint: 'Opens that year' };

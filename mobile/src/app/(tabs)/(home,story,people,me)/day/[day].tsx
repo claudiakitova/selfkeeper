@@ -58,8 +58,8 @@ export default function DayScreen() {
           {trip ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityHint="Opens the month the trip started"
-              onPress={() => router.push(`/month/${trip.start.slice(0, 7)}`)}
+              accessibilityHint="Opens the trip"
+              onPress={() => router.push(`/trip/${trip.start}`)}
               style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, opacity: pressed ? 0.6 : 1 })}
             >
               <View style={{ width: 20, alignItems: 'center' }}>
