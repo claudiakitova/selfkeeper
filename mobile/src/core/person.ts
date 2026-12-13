@@ -1,6 +1,6 @@
-// A page about one person I wrote to (or one group chat): since when, how much and until when, our messages by year
-// and our busiest months, my own notes and posts that name them, and my latest replies to them. Also the heading over
-// the newest chats on People, which says how old they are when they aren't recent.
+// A page about one person I wrote to (or one group chat): since when, how much and until when, my latest replies to
+// them and the heading over them, my own notes and posts that name them, and our messages by year and our busiest
+// months. Also the heading over the newest chats on People, which says how old they are when they aren't recent.
 
 import type { Entry } from './ask.ts';
 import { count, monthTitle, when } from './dates.ts';
@@ -43,6 +43,23 @@ export function busiestMonths(talk: Map<string, Counter>, name: string, limit = 
   }
   if (months.length < 2) return [];
   return months.sort((a, b) => b.messages - a.messages || (a.month < b.month ? -1 : 1)).slice(0, limit);
+}
+
+/** The busiest months, or none when they all have the same count: then "most" says nothing. */
+export function busiestToShow(months: { month: string; messages: number }[]): { month: string; messages: number }[] {
+  return months.some((m) => m.messages !== months[0].messages) ? months : [];
+}
+
+/**
+ * The heading over my latest replies: "What I wrote to Leo lately", or "What I wrote to Leo" when the newest of them is
+ * more than a year before our last message, since then it isn't lately. `replies` are newest first (lastReplies).
+ */
+export function repliesHeading(person: Pick<Person, 'name' | 'group' | 'last'>, replies: Pick<Pair, 'day'>[]): string {
+  const words = `What I wrote to ${firstName(person)}`;
+  const newest = replies[0]?.day;
+  if (!newest) return words;
+  const yearBefore = `${Number(person.last.slice(0, 4)) - 1}${person.last.slice(4)}`;
+  return newest < yearBefore ? words : `${words} lately`;
 }
 
 /** The kinds of lines I wrote myself, apart from chats. */

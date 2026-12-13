@@ -9,6 +9,7 @@ import { buildLife, type Person } from '../src/core/life.ts';
 import { lately } from '../src/core/moments.ts';
 import {
   busiestMonths,
+  busiestToShow,
   byYear,
   canDraft,
   firstName,
@@ -17,6 +18,7 @@ import {
   mentions,
   monthsWords,
   personLine,
+  repliesHeading,
 } from '../src/core/person.ts';
 import { Towns } from '../src/core/places.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
@@ -70,6 +72,25 @@ test('the busiest months, most first, at most five, none when we talked in only 
     ['2020-01', new Map([['Sam', 3]])],
   ]);
   assert.deepEqual(busiestMonths(tie, 'Sam').map((m) => m.month), ['2020-01', '2020-02']);
+});
+
+test('the busiest months are left out when they all have the same count', () => {
+  assert.equal(busiestToShow(busiestMonths(files.talk, 'Leo Hart')).length, 5); // 54, 54, 54, 54, 51
+  assert.deepEqual(busiestToShow(busiestMonths(files.talk, 'Grandpa')), []); // 18 each
+  assert.deepEqual(busiestToShow([]), []);
+  const two = [
+    { month: '2020-01', messages: 3 },
+    { month: '2020-02', messages: 2 },
+  ];
+  assert.deepEqual(busiestToShow(two), two);
+});
+
+test('what I wrote to someone is "lately" only when the newest is within a year of our last message', () => {
+  assert.equal(repliesHeading(leo, lastReplies(found, leo)), 'What I wrote to Leo lately');
+  const sam = { name: 'Sam Ortiz', group: false, last: '2025-08-28' };
+  assert.equal(repliesHeading(sam, [{ day: '2024-08-28' }]), 'What I wrote to Sam lately'); // a year exactly
+  assert.equal(repliesHeading(sam, [{ day: '2024-08-27' }, { day: '2024-01-01' }]), 'What I wrote to Sam');
+  assert.equal(repliesHeading(sam, []), 'What I wrote to Sam');
 });
 
 test('my own notes and posts that name someone, as a whole word, oldest first', () => {
