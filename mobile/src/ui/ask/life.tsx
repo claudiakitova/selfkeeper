@@ -37,6 +37,13 @@ export function LifeTurn({ asked, next, ask }: { asked: Asked; next?: string[]; 
           {`${MODEL_NAME} couldn’t write an answer this time. Here’s what matches.`}
         </T>
       ) : null}
+      {/* I asked about a time with nothing in it: say so, so the closest lines aren't taken for that time */}
+      {result && result.kind !== 'nothing' && result.outside ? (
+        <Card tint="accent">
+          <T kind="subheading">{`Nothing from ${result.outside}`}</T>
+          <T kind="small">My life has nothing dated then. These are the closest in time.</T>
+        </Card>
+      ) : null}
       {result?.kind === 'written' ? <Written text={result.text} sources={result.sources} all={result.records} /> : null}
       {result?.kind === 'unsure' || result?.kind === 'unchecked' ? (
         <T kind="small" soft>
