@@ -66,7 +66,7 @@ export function Screen({ children, padTop = true, tab = false }: { children: Rea
   );
 }
 
-/** A tab's big title in the serif, a line under it, and room for one button on the right. */
+/** A tab's big title, a line under it, and room for one button on the right. */
 export function Title({ title, sub, children }: { title: string; sub?: string; children?: ReactNode }) {
   return (
     <View style={{ gap: 2, marginBottom: 2 }}>
