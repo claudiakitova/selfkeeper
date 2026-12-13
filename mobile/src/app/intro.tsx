@@ -1,5 +1,5 @@
 // The first screen's pages again (your digital self, what it knows, what it gives you, under the hood, in your hands, how
-// long it takes), opened from My data.
+// long it takes), opened from Me, under What's kept, and privacy.
 
 import { router } from 'expo-router';
 

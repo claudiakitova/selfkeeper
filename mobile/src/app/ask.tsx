@@ -300,7 +300,7 @@ export default function Ask() {
               It learns how I write from my chats with one person at a time: Telegram, WhatsApp, Messenger, Instagram or text
               messages. Add one, and it reads every reply I wrote.
             </T>
-            <Button title="Add chats, posts and music" icon="download" onPress={() => router.push('/more')} />
+            <Button title="Add to my digital self" icon="download" onPress={() => router.push('/more')} />
           </Card>
         )}
         {unheard ? (

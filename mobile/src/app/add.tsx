@@ -69,7 +69,7 @@ export default function Add() {
             </T>
             {source !== 'mine' ? (
               <T kind="small" soft>
-                It becomes your own life here. The made-up life stays under My data.
+                It becomes your own life here. The made-up life stays under Me.
               </T>
             ) : before ? (
               <T kind="small" soft>

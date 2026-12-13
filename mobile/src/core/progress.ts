@@ -20,7 +20,7 @@ const has = (read: Counter, source: Source) => source.reads.some((what) => (read
 
 /**
  * `read` is what Selfkeeper has read so far (life.read), `photos` whether my photos are in, `marks` what I ticked
- * under "Add chats, posts and music".
+ * under "Add to my digital self".
  */
 export function building(read: Counter, photos: boolean, marks: Record<string, SourceState> = {}, sources: Source[] = SOURCES): Building {
   const parts: Part[] = [{ id: 'photos', name: 'Photos', state: photos ? 'in' : 'todo' }];

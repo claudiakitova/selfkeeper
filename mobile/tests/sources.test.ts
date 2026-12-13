@@ -1,4 +1,4 @@
-// The service cards under "Add chats, posts and music": buttons say where they go (an app's name only when they open
+// The service cards under "Add to my digital self": buttons say where they go (an app's name only when they open
 // that app), and the first screen's "How long it takes" lists every service.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

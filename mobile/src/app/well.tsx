@@ -36,7 +36,7 @@ export default function WhatMadeMeWell() {
           <T kind="small" soft>
             {`This needs a mood diary with ${MIN_MONTHS} months or more, each with 5 days or more. Add the file your mood diary app exports, for example Daylio or DailyBean.`}
           </T>
-          <Button title="Add chats, posts and music" icon="download" onPress={() => router.push('/more')} />
+          <Button title="Add to my digital self" icon="download" onPress={() => router.push('/more')} />
         </Card>
       </Screen>
     );

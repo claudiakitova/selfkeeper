@@ -1,6 +1,6 @@
 // The first pages: your digital self as a whole, what it knows, what it gives you, what's under the hood, how it stays
 // true and yours, and how long it takes. They describe the digital self Selfkeeper makes, in full. Swipe or press Next.
-// Before anything is read they lead to Where to start (start.tsx); My data opens them again (app/intro.tsx).
+// Before anything is read they lead to Where to start (start.tsx); Me opens them again, under What's kept, and privacy (app/intro.tsx).
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
@@ -128,7 +128,7 @@ function WhatItGives() {
       <T kind="display">What it gives you</T>
       <T soft>Your digital self is for looking back and for planning ahead.</T>
       <Point icon="past" tint="time" title="Help remembering">
-        On this day brings back today&apos;s date in other years. People and Places show who you were close to and where
+        On this day brings back today&apos;s date in other years. People and My story show who you were close to and where
         you&apos;ve been.
       </Point>
       <Point icon="search" tint="search" title="Answers you can check">
@@ -275,7 +275,7 @@ function HowLong() {
 
 export type Page = { name: string; body: ReactNode };
 
-/** The pages before Where to start, and in My data: the digital self as a whole, what it knows, what it gives you,
+/** The pages before Where to start, and under Me: the digital self as a whole, what it knows, what it gives you,
  * under the hood, in your hands, how long it takes. */
 export const INTRO: Page[] = [
   { name: 'Your digital self', body: <DigitalSelf /> },
