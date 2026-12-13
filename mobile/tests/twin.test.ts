@@ -9,7 +9,7 @@ import { records, type Entry } from '../src/core/ask.ts';
 import { buildLife } from '../src/core/life.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife, latestReplies, readFiles, type Reply } from '../src/core/readers.ts';
-import { checked, draft, latest, pairs, similar, SYSTEM, tokens, voice, type Pair } from '../src/core/twin.ts';
+import { checked, draft, latest, loose, pairs, similar, SYSTEM, tokens, voice, type Pair } from '../src/core/twin.ts';
 import { exportEntries, folderFiles } from './walk.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
@@ -28,12 +28,30 @@ test('the same past replies for the same message as the computer', async () => {
   const numbered = (some: Pair[]) => some.map((pair) => found.indexOf(pair));
   assert.equal(found.length, want.count);
   assert.deepEqual(numbered(latest(found)), want.latest);
-  for (const { message, person, tokens: words, similar: close } of want.messages) {
+  for (const { message, person, tokens: words, similar: close, loose: closest, draft: shown } of want.messages) {
     assert.deepEqual(tokens(message), words, message);
     assert.deepEqual(numbered(similar(found, message, person)), close, message);
+    assert.deepEqual(numbered(loose(found, message, person)), closest, message);
+    const result = await draft(found, [], message, undefined, person);
+    assert.ok(result.kind === 'found');
+    assert.deepEqual({ examples: numbered(result.examples), loose: result.loose ?? false }, shown, message);
   }
   const first = similar(found, 'See you at 7?')[0];
   assert.deepEqual([first.person, first.reply.split('\n')[0]], ['Leo Hart', "yes! I'll bring wine"]);
+});
+
+test('when no message is close enough, the closest ones that share a word, marked loose', async () => {
+  const { found, life } = await mira();
+  const result = await draft(found, life, 'Hey! Are you free for coffee on Saturday?', undefined, 'Anna Berg');
+  assert.ok(result.kind === 'found' && result.loose === true);
+  assert.ok(result.kind === 'found' && result.examples.some((pair) => pair.reply === 'after 7, yes'));
+  assert.deepEqual(await draft(found, life, 'hey!'), { kind: 'found', examples: [] }); // a greeting isn't a shared word
+  const how = await draft(found, life, 'how are you?');
+  assert.ok(how.kind === 'found' && how.examples.length > 0 && !how.loose); // close enough: not marked
+  const sent: string[] = [];
+  const written = await draft(found, life, 'Hey! Are you free for coffee on Saturday?', async (_, asked) => (sent.push(asked), 'yes'), 'Anna Berg');
+  assert.ok(written.kind === 'written' && written.loose === true);
+  assert.ok(sent[0].includes('They replied: after 7, yes')); // the model gets the closest ones too
 });
 
 test('how she writes is counted the same way', async () => {

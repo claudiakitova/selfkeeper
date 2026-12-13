@@ -35,6 +35,10 @@ class Twin(unittest.TestCase):
         self.assertEqual(replies("Are you done with the report for the client?"), [])  # "are you … the" isn't enough
         self.assertEqual(replies("zzz"), [])
         self.assertEqual([found["reply"] for found in twin.latest(MINE, 2)], ["yes, with cake", "❤️❤️"])
+        closest = lambda message, person=None: [found["reply"] for found in twin.loose(MINE, message, person)]  # noqa: E731
+        self.assertEqual(closest("Hi! Any plans for lunch on Friday?"), ["yes! the usual place\nat noon", "can't, sorry"])
+        self.assertEqual(closest("Hi! Any plans for lunch on Friday?", "Bo"), ["can't, sorry", "yes! the usual place"])  # Bo's first
+        self.assertEqual(closest("hey, hi!"), [])  # greetings aren't shared words
 
     def test_how_i_write_is_counted(self):
         self.assertEqual(twin.voice(MINE[:4]), [])  # too few replies to say anything
@@ -94,6 +98,22 @@ class Twin(unittest.TestCase):
                                                  "Replies rarely end with a period."])
         written = twin.draft(found, ask.records(life, chats=False), "See you at 7?", lambda system, asked: "yes! I'll bring wine", "Leo Hart")
         self.assertEqual(written["text"], "yes! I'll bring wine")
+        self.assertNotIn("loose", written)
+
+        # No message I answered is close enough: the closest ones that share a word, marked as only the closest.
+        coffee = "Hey! Are you free for coffee on Saturday?"
+        self.assertEqual(twin.similar(found, coffee, "Anna Berg"), [])
+        shown = twin.draft(found, [], coffee, person="Anna Berg")
+        self.assertTrue(shown["loose"])
+        self.assertIn("after 7, yes", [pair["reply"] for pair in shown["examples"]])
+        self.assertLessEqual(len(shown["examples"]), 3)
+        self.assertEqual({pair["person"] for pair in shown["examples"][:2]}, {"Anna Berg"})  # hers first
+        self.assertEqual(twin.draft(found, [], "hey!"), {"kind": "found", "examples": []})  # a greeting isn't a shared word
+        self.assertNotIn("loose", twin.draft(found, [], "how are you?"))  # close enough: not marked
+        sent = {}
+        written = twin.draft(found, [], coffee, lambda system, asked: sent.update(asked=asked) or "yes", "Anna Berg")
+        self.assertTrue(written["loose"])
+        self.assertIn("They replied: after 7, yes", sent["asked"])  # the model gets them too
         self.assertEqual(lifekeeper.snapshot(life)["replies"], life.replies)
 
 

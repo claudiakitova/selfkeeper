@@ -9,7 +9,7 @@
 // that match, and drafts the next reply. A sentence with a date or a number it wasn't given is left out. Nothing is
 // trained, and nothing leaves the phone.
 
-import { line, numbers, search, sentences, stem, type Entry, type Write } from './ask.ts';
+import { line, numbers, search, sentences, stem, STOP, type Entry, type Write } from './ask.ts';
 import type { FileLife } from './readers.ts';
 import { casefold, splitLines, squash } from './text.ts';
 
@@ -123,6 +123,46 @@ export function similar(found: Pair[], message: string, person?: string | null, 
   return oneOfEach(scored.map((item) => item.pair), limit);
 }
 
+const LOOSE = 3; // how many of the closest replies, when none is close enough
+/** Greetings and filler say nothing about what a message asks, so a reply isn't close because it shares one of them. */
+const FILLER = new Set(
+  `hey hi hello hiya yo heya ok okay oh ah aw lol haha hah hehe hmm yes yeah yep yup no
+nope sure thanks thank please pls dear привет приветик хай ок окей ага угу ну спасибо пожалуйста`
+    .split(/\s+/)
+    .map(stem),
+);
+
+/**
+ * When no message I answered is like this one (twin.py: loose): my replies to the messages that share at least one
+ * word with it that means something (not a small word like "you", not a greeting like "hey"), the closest first.
+ * Replies to `person` come first, then the ones with the rarer shared words, then the latest. The same answer is shown
+ * once.
+ */
+export function loose(found: Pair[], message: string, person?: string | null, limit = LOOSE): Pair[] {
+  const meaningful = [...new Set(tokens(message))].filter(
+    (word) => !STOP.has(word) && !FILLER.has(word) && /^[\p{L}\p{N}]+$/u.test(word) && !/^\p{Nd}+$/u.test(word),
+  );
+  if (!meaningful.length) return [];
+  const { counts } = prepare(found);
+  const inHowMany = new Map<string, number>();
+  for (const said of counts) for (const word of meaningful) if (said.has(word)) inHowMany.set(word, (inHowMany.get(word) ?? 0) + 1);
+  const rarity = new Map<string, number>();
+  for (const word of meaningful) {
+    const seen = inHowMany.get(word) ?? 0;
+    rarity.set(word, Math.log(1 + (found.length - seen + 0.5) / (seen + 0.5)));
+  }
+  const to = casefold(person || '');
+  const scored: { theirs: number; score: number; day: string; n: number; pair: Pair }[] = [];
+  found.forEach((pair, n) => {
+    let score = 0;
+    for (const word of meaningful) if (counts[n].has(word)) score += rarity.get(word) as number;
+    if (score > 0) scored.push({ theirs: to && casefold(pair.person) === to ? 1 : 0, score, day: pair.day, n, pair });
+  });
+  // theirs first, then the closest, then the latest
+  scored.sort((a, b) => b.theirs - a.theirs || b.score - a.score || (a.day < b.day ? 1 : a.day > b.day ? -1 : 0) || b.n - a.n);
+  return oneOfEach(scored.map((item) => item.pair), limit);
+}
+
 /** My latest replies, one of each: how I write, when I never answered a message like this one. */
 export function latest(found: Pair[], limit = 5): Pair[] {
   const order = found.map((pair, n) => ({ pair, n })).sort((a, b) => (a.pair.day < b.pair.day ? 1 : a.pair.day > b.pair.day ? -1 : 0) || b.n - a.n);
@@ -232,15 +272,17 @@ export type Draft =
   /** there are no replies of mine to learn from */
   | { kind: 'nothing' }
   /** no model, so what I answered to messages like this (maybe none) */
-  | { kind: 'found'; examples: Pair[] }
+  | { kind: 'found'; examples: Pair[]; loose?: true }
   /** a model's reply, my replies to messages like this, and the lines of my life it was given */
-  | { kind: 'written'; text: string; examples: Pair[]; records: Entry[] }
+  | { kind: 'written'; text: string; examples: Pair[]; records: Entry[]; loose?: true }
   /** the model's reply didn't pass the check, so only what I answered before */
-  | { kind: 'unchecked'; examples: Pair[] };
+  | { kind: 'unchecked'; examples: Pair[]; loose?: true };
 
 /**
  * A reply to `message` (twin.py: draft). `found` are my replies, `records` are Ask's lines of my life, `write` is the
- * model, `talk` is this conversation so far, and `chars` is how much the model reads at once.
+ * model, `talk` is this conversation so far, and `chars` is how much the model reads at once. When no message I
+ * answered is close enough, the examples are the closest few that share a word with it (loose), and the result says so
+ * with `loose: true`, so they can be shown as only the closest ones.
  */
 export async function draft(
   found: Pair[],
@@ -252,8 +294,13 @@ export async function draft(
   chars = Infinity,
 ): Promise<Draft> {
   if (!found.length) return { kind: 'nothing' };
-  const examples = similar(found, message, person);
-  if (!write) return { kind: 'found', examples };
+  let examples = similar(found, message, person);
+  let marked: { loose?: true } = {};
+  if (!examples.length) {
+    examples = loose(found, message, person);
+    if (examples.length) marked = { loose: true };
+  }
+  if (!write) return { kind: 'found', examples, ...marked };
   const more = latest(found).filter((pair) => !examples.includes(pair)); // at least 5, to hear my voice
   const notes = voice(found);
   const given = fitting(
@@ -267,6 +314,6 @@ export async function draft(
   );
   const asked = prompt(given.examples, notes, given.records, message, person, given.talk);
   const text = checked(await write(SYSTEM, asked), asked);
-  if (!text) return { kind: 'unchecked', examples };
-  return { kind: 'written', text, examples, records: given.records };
+  if (!text) return { kind: 'unchecked', examples, ...marked };
+  return { kind: 'written', text, examples, records: given.records, ...marked };
 }

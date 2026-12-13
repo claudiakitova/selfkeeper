@@ -59,11 +59,12 @@ test('every question finds the same records, from its words and dates', async ()
   const numbered = (entries: Entry[]) => entries.map((entry) => mine.indexOf(entry));
   for (const q of want.questions) {
     assert.deepEqual(words(q.question), q.words, q.question);
-    const { years, months } = datesIn(q.question);
+    const { years, months, spans } = datesIn(q.question, want.today);
     assert.deepEqual([...years].sort(), q.years, q.question);
     assert.deepEqual([...months].sort((a, b) => a - b), q.months, q.question);
-    assert.deepEqual(numbered(search(mine, q.question)), q.found, q.question);
-    assert.deepEqual(numbered(search(mine, q.question, 10)), q.closest, q.question);
+    assert.deepEqual(spans, q.spans, q.question);
+    assert.deepEqual(numbered(search(mine, q.question, 30, want.today)), q.found, q.question);
+    assert.deepEqual(numbered(search(mine, q.question, 10, want.today)), q.closest, q.question);
   }
 });
 
@@ -74,6 +75,28 @@ test('questions that need a date find the right record first', async () => {
   assert.equal(best('When did I adopt Pixel?'), 'Mar 9, 2024 · my note · Adopted Pixel the cat');
   assert.equal(best('When did Grandpa turn 90?'), 'Jun 18, 2023 · my note · Grandpa turned 90: The whole family came.');
   assert.equal(search(mine, 'Did I ever go to Mars?').length, 0);
+});
+
+test('everyday words find the kind of record they mean, and everyday dates are read as of today', async () => {
+  const mine = await found;
+  const today = '2026-12-13';
+  const best = (question: string, n = 1) => rank(mine, question, n, today).map(line);
+  // no trip last summer (Jun to Aug 2026): the latest trip comes first, then the ones before it
+  assert.deepEqual(best('where did I go on vacation last summer?', 3), [
+    'Apr 5, 2025 · trip · Trip to Tokyo, Kyoto (Japan), Apr 5–18, 2025, 14 days, 26 photos: Two weeks in Japan',
+    'May 19, 2023 · trip · Trip to Istanbul (Turkey), May 19–23, 2023, 5 days, 18 photos',
+    'Jul 2, 2022 · trip · Trip to Lisbon, Cascais (Portugal), Jul 2–7, 2022, 6 days, 12 photos',
+  ]);
+  assert.match(best('when was I in Japan')[0], /^Apr 5, 2025 · trip · Trip to Tokyo/);
+  assert.match(best('Where was I in summer 2021?')[0], /^Aug 13, 2021 · trip · Trip to Lisbon, Sintra/);
+  assert.match(best('Куда я ездила прошлым летом?')[0], /^Apr 5, 2025 · trip/);
+  assert.match(best('What did I watch last year?')[0], /^Feb 2025 · watched/);
+  assert.match(best('Who did I talk to most in 2024?')[0], /^Jan 2024 · messages/);
+  assert.deepEqual(datesIn('last summer', today).spans, [['2026-06', '2026-08']]);
+  assert.deepEqual(datesIn('last summer', '2026-07-01').spans, [['2025-06', '2025-08']]);
+  assert.deepEqual(datesIn('this winter', today).spans, [['2026-12', '2027-02']]);
+  assert.deepEqual(datesIn('last winter', today).spans, [['2025-12', '2026-02']]);
+  assert.equal(search(mine, 'Did I ever go to Mars?', 30, today).length, 0); // a hint alone doesn't answer a question about Mars
 });
 
 test('a model gets the same instructions and the same numbered records', async () => {
