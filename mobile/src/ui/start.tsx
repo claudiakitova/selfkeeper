@@ -66,7 +66,9 @@ function WhereToStart() {
           Photos can be read only on a phone. Here you can look at the made-up life.
         </T>
       ) : null}
-      <Button title="Look around a made-up life first" kind="plain" onPress={startWithSample} />
+      {/* on a phone, photos are the one main button and the made-up life the second; where photos can't be read, the
+          made-up life is the one that works, so it is the main one */}
+      <Button title="Look around a made-up life first" kind={canReadPhotos ? 'plain' : 'primary'} onPress={startWithSample} />
       {canAddFiles ? <Button title="Start with a copy of my data instead" kind="quiet" onPress={startWithDownloads} /> : null}
       {problem ? (
         <T kind="small" style={{ color: c.bad }}>

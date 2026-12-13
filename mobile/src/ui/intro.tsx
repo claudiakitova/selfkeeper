@@ -250,7 +250,8 @@ function UnderTheHood() {
   );
 }
 
-/** Truth and control: your word wins, every answer has a source, and nothing leaves. */
+/** Truth and control: your word wins, every answer has a source, and nothing leaves. The short one, before anything is
+ * read, leaves out guesses and deleting: three things are enough on a first day. */
 function InYourHands({ short = false }: { short?: boolean }) {
   return (
     <>
@@ -270,10 +271,12 @@ function InYourHands({ short = false }: { short?: boolean }) {
       <Point icon="lock" tint="book" title="Nothing leaves">
         No account, no cloud, no ads and no tracking. Nothing about you is sent anywhere.
       </Point>
-      <Point icon="restart" tint="watch" title="Gone when you say">
-        Delete everything and start over, under Me, removes all that Selfkeeper kept. Your photos and files stay where
-        they were.
-      </Point>
+      {short ? null : (
+        <Point icon="restart" tint="watch" title="Gone when you say">
+          Delete everything and start over, under Me, removes all that Selfkeeper kept. Your photos and files stay where
+          they were.
+        </Point>
+      )}
     </>
   );
 }
@@ -341,7 +344,8 @@ function Dots({ pages, page, go }: { pages: Page[]; page: number; go: (to: numbe
 }
 
 /**
- * Pages side by side: swipe, or press Next. Skip goes to the last page; Done (when there's a `done`) closes them.
+ * Pages side by side: swipe, or press Next. Skip goes to the last page, and there Back goes to the one before; Done
+ * (when there's a `done`) closes them.
  * `start` opens on another page than the first; `padTop` makes room for the status bar when there's no header above.
  */
 export function Pager({
@@ -416,6 +420,7 @@ export function Pager({
       <View style={[styles.bar, { paddingBottom: insets.bottom + 12 }]}>
         <View style={[styles.side, { alignItems: 'flex-start' }]}>
           {skip && !last ? <Button title="Skip" kind="quiet" onPress={() => go(pages.length - 1)} /> : null}
+          {skip && last && page > 0 ? <Button title="Back" kind="quiet" onPress={() => go(page - 1)} /> : null}
         </View>
         <Dots pages={pages} page={page} go={go} />
         <View style={[styles.side, { alignItems: 'flex-end' }]}>
