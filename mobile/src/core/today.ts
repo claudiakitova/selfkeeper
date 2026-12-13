@@ -163,7 +163,7 @@ function pageWorth(card: MemoryCard, home: string | undefined): number {
   return BEST.has(card.kind) ? 4 : 1.5;
 }
 
-const cardKey = (card: MemoryCard) => `${card.day}:${card.kind}`;
+const cardKey = (card: Pick<MemoryCard, 'day' | 'kind'>) => `${card.day}:${card.kind}`;
 
 /** The memory pages of one day, before thinking of the days before it: every page near the day, best first. */
 function candidates(life: Life, today: string, placeOf: (id: string) => string | null | undefined, replies: Replied): MemoryCard[] {
@@ -256,6 +256,32 @@ export function memories(
     recent.length = Math.min(recent.length, RECENT);
   }
   return { cards, near: cards.some((card) => card.shift !== 0) };
+}
+
+// ---------- the memory pages on screen ----------
+
+/** What identifies the pages on screen: the cards and the width they were laid out for. A new one starts on page 1. */
+export function pagesKey(cards: Pick<MemoryCard, 'day' | 'kind'>[], width: number): string {
+  return `${cards.map(cardKey).join('|')}@${width}`;
+}
+
+/** The page the dots light: the page kept for these very pages, or page 1 when the pages changed since (new cards, a
+ * new width), never past the last. So a dot never lights for a card that isn't showing. */
+export function pageShown(kept: { pages: string; page: number }, pages: string, count: number): number {
+  return kept.pages === pages ? Math.max(0, Math.min(kept.page, count - 1)) : 0;
+}
+
+/** A finger or a mouse that moves further than this between down and up was dragging, not tapping. */
+export const SLOP = 10;
+/** A drag this long across a card turns the page where the pages don't scroll by themselves (a mouse in a browser). */
+export const TURN = 40;
+
+/** What a press on a memory card was, from how far it moved between down and up: a tap opens the day, a drag never
+ * does; a long sideways drag turns the page (left to the next, right to the one before). */
+export function gesture(dx: number, dy: number): 'tap' | 'next' | 'before' | 'drag' {
+  if (Math.abs(dx) <= SLOP && Math.abs(dy) <= SLOP) return 'tap';
+  if (Math.abs(dx) > TURN && Math.abs(dx) > Math.abs(dy)) return dx < 0 ? 'next' : 'before';
+  return 'drag';
 }
 
 // ---------- questions ----------

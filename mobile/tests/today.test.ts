@@ -11,7 +11,7 @@ import { Towns } from '../src/core/places.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 import {
   addMonths, askExample, backInTouch, dailyQuestions, dataEnd, dataEndLine, dataNotice, dateLabel, earlyEnds, firstSentence, greeted, greeting, howSoon,
-  memories, memoryCards, monthQuestions, newNote, nextStep, personNamed, questionPool, savedNote, upcoming, worth, yearlyDates, yearlyText,
+  gesture, memories, memoryCards, monthQuestions, pagesKey, pageShown, newNote, nextStep, personNamed, questionPool, savedNote, upcoming, worth, yearlyDates, yearlyText,
 } from '../src/core/today.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
@@ -155,6 +155,22 @@ test('across new year: a memory from the next days keeps its years right', () =>
   assert.equal(cards[0].ago, '2 years ago · Jan 1');
   assert.equal(memories(life2, '2025-12-31').cards[0].ago, '1 year ago · Jan 1');
   assert.equal(memories(life2, '2025-01-02').cards.length, 0, 'yesterday is not a memory yet');
+});
+
+test('the memory pages on screen: dot and card agree, a drag never opens a card', () => {
+  const cards = pagesOn('2026-12-13');
+  const pages = pagesKey(cards, 390);
+  assert.equal(pageShown({ pages, page: 1 }, pages, cards.length), 1);
+  // after saving a note the cards are drawn again from the first: the dot goes back to 1 with them
+  const after = pagesKey(cards.slice(1), 390);
+  assert.equal(pageShown({ pages, page: 1 }, after, cards.length - 1), 0);
+  assert.equal(pageShown({ pages, page: 1 }, pagesKey(cards, 420), cards.length), 0, 'a new width starts again');
+  assert.equal(pageShown({ pages, page: 9 }, pages, cards.length), cards.length - 1);
+  assert.equal(gesture(3, 2), 'tap');
+  assert.equal(gesture(-25, 4), 'drag', 'a short swipe is not a tap');
+  assert.equal(gesture(-80, 10), 'next');
+  assert.equal(gesture(80, -10), 'before');
+  assert.equal(gesture(5, 60), 'drag', 'scrolling the screen is not a tap either');
 });
 
 test('a diary line stays folded', () => {

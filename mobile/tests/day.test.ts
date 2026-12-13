@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
-import { agoWords, daysWithSomething, dayView, longDate, neighbors, realDay } from '../src/core/day.ts';
+import { agoWords, dayHeading, daysWithSomething, dayView, longDate, neighbors, realDay } from '../src/core/day.ts';
 import { buildLife } from '../src/core/life.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife } from '../src/core/readers.ts';
@@ -28,6 +28,12 @@ test('the date in full, and how long ago in plain words', () => {
   assert.equal(realDay('2021-02-30'), null);
   assert.equal(realDay('2021-12-15'), '2021-12-15');
   assert.equal(realDay(undefined), null);
+  // the title holds no long word to split at large text; the weekday and how long ago go under it
+  assert.deepEqual(dayHeading('2021-12-15', TODAY), {
+    title: 'December 15, 2021',
+    under: 'Wednesday · 5 years ago',
+    spoken: 'Wednesday, December 15, 2021, 5 years ago',
+  });
 });
 
 test('a day with photos at home and a reply: where, the photos, what I answered', () => {
@@ -38,8 +44,8 @@ test('a day with photos at home and a reply: where, the photos, what I answered'
   assert.equal(day.trip, null);
   assert.deepEqual(day.wrote, []);
   assert.deepEqual(
-    day.replies.map((r) => [r.name, r.said, r.reply]),
-    [['Leo', 'What do you want for dinner?', "pasta. it's always pasta"]],
+    day.replies.map((r) => [r.name, r.person, r.said, r.reply]),
+    [['Leo', 'Leo Hart', 'What do you want for dinner?', "pasta. it's always pasta"]], // a reply opens Leo Hart's page
   );
   assert.equal(day.empty, false);
 });

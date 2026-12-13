@@ -40,6 +40,14 @@ export function longDate(day: string): string {
   return `${dateLabel(day)}, ${day.slice(0, 4)}`;
 }
 
+/** The top of a day's screen: "December 15, 2021" as the title and "Wednesday · 5 years ago" under it, short words so
+ * large text wraps between them and not inside one; and all of it in one sentence for a screen reader. */
+export function dayHeading(day: string, today: string): { title: string; under: string; spoken: string } {
+  const [weekday, ...rest] = longDate(day).split(', ');
+  const ago = agoWords(day, today);
+  return { title: rest.join(', '), under: `${weekday} · ${ago}`, spoken: `${longDate(day)}, ${ago}` };
+}
+
 /** How long ago a day was, in plain words: "5 years ago", "3 months ago", "2 weeks ago", "yesterday", "today"; a day to
  * come says how soon ("in 3 days"). */
 export function agoWords(day: string, today: string): string {

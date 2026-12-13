@@ -1,16 +1,18 @@
-// The pieces of a day: that day's photos as a calm grid, a line I wrote with where it's from, my reply in a chat, and
-// for a month the lists of my own words whose days open on a tap (a note, a diary line, a post).
+// The pieces of a day: a section with its name said as a heading, that day's photos as a calm grid, a line I wrote with
+// where it's from, my reply in a chat (it opens that person's page), the days before and after, and for a month the
+// lists of my own words whose days open on a tap (a note, a diary line, a post).
 
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { count, when } from '../../core/dates.ts';
 import type { Note } from '../../core/life.ts';
-import { Icon, T, Thumb, type IconName } from '../kit';
+import { Card, Icon, T, Thumb, type IconName } from '../kit';
 import { useLife } from '../LifeContext';
 import { BigPicture } from '../story/rows';
 import { hue, useColors, type Hue } from '../theme';
+import { SectionLabel } from '../today/SectionLabel';
 
 const COLUMNS = 3;
 const GAP = 3;
@@ -90,15 +92,104 @@ export function WroteLine({ from, title, text, note }: { from: string; title: st
   );
 }
 
-/** One of my replies in a chat: what they wrote, then what I answered. */
-export function ReplyLine({ name, said, reply }: { name: string; said: string; reply: string }) {
+/** One of my replies in a chat: what they wrote, then what I answered. It opens my page about that person. */
+export function ReplyLine({ name, person, said, reply }: { name: string; person: string; said: string; reply: string }) {
+  const c = useColors();
   return (
-    <View style={{ gap: 4 }}>
-      <T kind="small" soft>{`${name} wrote: ${said}`}</T>
-      <T kind="small">{`I answered: ${reply}`}</T>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${name} wrote: ${said}. I answered: ${reply}`}
+      accessibilityHint={`Opens my page about ${person}`}
+      onPress={() => router.push({ pathname: '/person/[name]', params: { name: person } })}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, opacity: pressed ? 0.6 : 1 })}
+    >
+      <View style={{ flex: 1, gap: 4 }}>
+        <T kind="small" soft>{`${name} wrote: ${said}`}</T>
+        <T kind="small">{`I answered: ${reply}`}</T>
+      </View>
+      <Icon name="chevron" size={14} color={c.faint} />
+    </Pressable>
+  );
+}
+
+/** A part of a day under its name, which a screen reader says as a heading: "Where I was", "My replies in chats". */
+export function DaySection({ label, children, tint }: { label: string; children: ReactNode; tint?: 'note' }) {
+  return (
+    <View style={{ gap: 8, marginTop: 6 }}>
+      <View style={{ paddingHorizontal: 4 }}>
+        <SectionLabel>{label}</SectionLabel>
+      </View>
+      <Card tint={tint} style={{ gap: 12 }}>
+        {children}
+      </Card>
     </View>
   );
 }
+
+type Step = { title: string; go: () => void };
+
+/**
+ * The day before and the day after that have something, side by side, and the whole month under them. When the words
+ * are large the two go one under the other, and a date wraps between its words instead of being cut to "D.".
+ */
+export function DaySteps({ before, after, up }: { before?: Step; after?: Step; up?: Step }) {
+  const c = useColors();
+  const { fontScale } = useWindowDimensions();
+  const basis = 150 * Math.max(1, fontScale);
+  const step = (item: Step, side: 'before' | 'after') => (
+    <Pressable
+      key={side}
+      accessibilityRole="button"
+      accessibilityLabel={`${side === 'before' ? 'Before' : 'After'}: ${item.title}`}
+      onPress={item.go}
+      style={({ pressed }) => [
+        styles.step,
+        { flexBasis: basis, backgroundColor: c.card, boxShadow: c.shadow, borderColor: c.border, opacity: pressed ? 0.8 : 1 },
+      ]}
+    >
+      {side === 'before' ? (
+        <View style={{ transform: [{ scaleX: -1 }] }}>
+          <Icon name="chevron" size={14} color={c.accent} />
+        </View>
+      ) : null}
+      <T kind="subheading" style={{ color: c.accent, flexShrink: 1, textAlign: 'center' }}>
+        {item.title}
+      </T>
+      {side === 'after' ? <Icon name="chevron" size={14} color={c.accent} /> : null}
+    </Pressable>
+  );
+  return (
+    <View style={{ gap: 10, marginTop: 8 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+        {before ? step(before, 'before') : null}
+        {after ? step(after, 'after') : null}
+      </View>
+      {up ? (
+        <Pressable accessibilityRole="link" onPress={up.go} style={{ alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 }}>
+          <T kind="small" style={{ color: c.accent, fontWeight: '600', textAlign: 'center' }}>
+            {up.title}
+          </T>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  step: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    minHeight: 48,
+  },
+});
 
 /** A note of a month. One with a whole date opens its day; one known only by its month opens to be changed. */
 export function NoteOfMonth({ note }: { note: Note }) {
