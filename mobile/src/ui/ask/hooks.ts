@@ -1,4 +1,4 @@
-// What Ask and My twin both do around their thread: know when the keyboard is up, and take what I say through the
+// What Ask does around its thread: know when the keyboard is up, and take what I say through the
 // microphone.
 
 import { useCallback, useEffect, useRef, useState } from 'react';

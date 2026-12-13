@@ -1,4 +1,4 @@
-// The thread of Ask and of My twin, which keeps the newest turn in view, and the pieces every turn uses: what I wrote,
+// The thread of Ask, which keeps the newest turn in view, and the pieces every turn uses: what I wrote,
 // on the right in the soft accent color, and the line that shows the phone's AI is still writing.
 
 import { useRef, type ReactNode } from 'react';

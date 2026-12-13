@@ -1,5 +1,6 @@
-// The field at the bottom of Ask and of My twin, above the keyboard: what I type, the microphone where the phone can
-// turn speech into text on the phone, and the send button. My twin puts who wrote the message above it (Who).
+// The field at the bottom of Ask, above the keyboard: what I type, the microphone where the phone can turn speech into
+// text on the phone, and the send button. Above it sits one more thing to do, Draft my reply to a message (DraftBar):
+// opened, it asks who wrote the message, and the field takes the message instead of a question.
 
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
@@ -80,8 +81,61 @@ export function Composer({
   );
 }
 
-/** Who wrote the message: anyone, or one of the people I answered most. My twin then leans on my replies to them. */
-export function Who({ people, person, choose }: { people: string[]; person: string | null; choose: (person: string | null) => void }) {
+/** Draft my reply to a message: a button while it's closed; opened, its name, a way to close it, and who wrote it. */
+export function DraftBar({
+  on,
+  toggle,
+  people,
+  person,
+  choose,
+}: {
+  on: boolean;
+  toggle: () => void;
+  people: string[];
+  person: string | null;
+  choose: (person: string | null) => void;
+}) {
+  const c = useColors();
+  if (!on) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityHint="Someone sent me a message: paste it, and get my reply the way I write"
+        onPress={toggle}
+        hitSlop={6}
+        style={[styles.open, { backgroundColor: c.card, borderColor: c.border, boxShadow: c.shadow }]}
+      >
+        <Icon name="message" size={15} color={c.accent} />
+        <T kind="small" style={{ color: c.accent, fontWeight: '700' }}>
+          Draft my reply to a message
+        </T>
+      </Pressable>
+    );
+  }
+  return (
+    <View style={{ gap: 10 }}>
+      <View style={styles.head}>
+        <Icon name="message" size={17} color={c.accent} />
+        <T kind="subheading" style={{ flex: 1 }}>
+          Draft my reply to a message
+        </T>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Back to asking about my life"
+          onPress={toggle}
+          hitSlop={10}
+          style={[styles.round, { backgroundColor: c.field }]}
+        >
+          <Icon name="close" size={14} color={c.soft} />
+        </Pressable>
+      </View>
+      <Who people={people} person={person} choose={choose} />
+    </View>
+  );
+}
+
+/** Who wrote the message: anyone, or one of the people I answered most. The reply then leans on my replies to them. */
+function Who({ people, person, choose }: { people: string[]; person: string | null; choose: (person: string | null) => void }) {
   const c = useColors();
   if (!people.length) return null;
   const pill = (name: string | null) => {
@@ -114,6 +168,18 @@ export function Who({ people, person, choose }: { people: string[]; person: stri
 
 const styles = StyleSheet.create({
   bar: { paddingHorizontal: 16, paddingTop: 10, gap: 10, borderTopWidth: StyleSheet.hairlineWidth },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  round: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  open: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
   people: { gap: 8, paddingRight: 8 },
   person: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 999, paddingLeft: 5, paddingRight: 14, paddingVertical: 5 },
   anyone: { paddingLeft: 14, minHeight: 36 },

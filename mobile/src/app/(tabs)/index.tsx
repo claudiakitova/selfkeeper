@@ -1,9 +1,9 @@
 // Today: why I open Selfkeeper today. Asking my digital self is the main thing; then one memory from this day in other
 // years, what's coming up, and the one next step in building my digital self.
 
-import { router } from 'expo-router';
-import { useMemo } from 'react';
-import { View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AppState, View } from 'react-native';
 
 import { examples, records } from '../../core/ask.ts';
 import { building } from '../../core/progress.ts';
@@ -22,6 +22,14 @@ export default function Today() {
   const { life, files, notes, today, source, access, usesPhotos, photos, checklist, importing, canReadPhotos, startWithPhotos, readAgain } =
     useLife();
   const sample = source === 'sample';
+  // the hour for the greeting, looked at again whenever I come back to the app or to this tab
+  const [hour, setHour] = useState(() => new Date().getHours());
+  const look = useCallback(() => setHour(new Date().getHours()), []);
+  useFocusEffect(look);
+  useEffect(() => {
+    const back = AppState.addEventListener('change', (state) => (state === 'active' ? look() : undefined));
+    return () => back.remove();
+  }, [look]);
   const found = useMemo(() => (life ? records(files, life, notes) : []), [life, files, notes]);
   const questions = useMemo(
     () => (life ? chips(yearAgoQuestion(found, today), examples(life, sample ? 'When did I meet Leo?' : undefined, found)) : []),
@@ -50,7 +58,7 @@ export default function Today() {
           <Pill title="Note" icon="plus" label="Add a note: a moment, or a plan" onPress={() => router.push('/note')} />
         </View>
         <T kind="title" lines={2}>
-          {greeting(new Date().getHours(), name)}
+          {greeting(hour, name)}
         </T>
       </View>
 

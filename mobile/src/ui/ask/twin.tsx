@@ -1,4 +1,4 @@
-// One turn of My twin: someone's message on the left with their initials, as in my chat with them, and under it the
+// A reply drafted in Ask: someone's message on the left with their initials, as in my chat with them, and under it the
 // reply drafted for me on the right, to share or copy, then what I really answered to messages like it.
 
 import { useState } from 'react';

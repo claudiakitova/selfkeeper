@@ -1,5 +1,5 @@
-// The words Ask and My twin say about the phone's own AI and the microphone, in one place: each has its own lines for
-// the AI, and they share the ones for the microphone.
+// The words Ask says about the phone's own AI and the microphone, in one place: answers and drafted replies each have
+// their own lines for the AI, and share the ones for the microphone.
 
 import { MODEL_NAME } from '../../../modules/on-device-model';
 import type { Unheard } from '../../data/speech';
