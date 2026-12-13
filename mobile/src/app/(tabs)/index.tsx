@@ -1,17 +1,74 @@
-// Today: what I open Selfkeeper for. For now only the way into Ask; the screen is being built.
+// Today: why I open Selfkeeper today. Asking my digital self is the main thing; then one memory from this day in other
+// years, what's coming up, and the one next step in building my digital self.
 
 import { router } from 'expo-router';
+import { useMemo } from 'react';
+import { View } from 'react-native';
 
-import { when } from '../../core/dates.ts';
-import { Button, Screen, Title } from '../../ui/kit';
+import { examples, records } from '../../core/ask.ts';
+import { building } from '../../core/progress.ts';
+import { SAMPLE_PERSON } from '../../core/sample.ts';
+import { chips, dateLabel, greeting, memories, memoryCard, upcoming, yearAgoQuestion } from '../../core/today.ts';
+import { Label, Pill, Screen, T } from '../../ui/kit';
 import { useLife } from '../../ui/LifeContext';
+import { Loading } from '../../ui/start';
+import { AskField } from '../../ui/today/AskField';
+import { BuildingCard, SampleCard } from '../../ui/today/Building';
+import { ComingUp } from '../../ui/today/ComingUp';
+import { AddPhotos, Importing, LimitedPhotos, NothingYet } from '../../ui/today/Notices';
+import { OnThisDay } from '../../ui/today/OnThisDay';
 
 export default function Today() {
-  const { today } = useLife();
+  const { life, files, notes, today, source, access, usesPhotos, photos, checklist, importing, canReadPhotos, startWithPhotos, readAgain } =
+    useLife();
+  const sample = source === 'sample';
+  const found = useMemo(() => (life ? records(files, life, notes) : []), [life, files, notes]);
+  const questions = useMemo(
+    () => (life ? chips(yearAgoQuestion(found, today), examples(life, sample ? 'When did I meet Leo?' : undefined, found)) : []),
+    [life, found, today, sample],
+  );
+  const placeOf = (id: string) => photos.get(id)?.place;
+  const memory = useMemo(() => (life ? memories(life, today) : { days: [], shift: 0 }), [life, today]);
+  const cards = useMemo(
+    () => memory.days.slice(0, 6).map((day) => memoryCard(day, memory.shift, (id) => photos.get(id)?.place)),
+    [memory, photos],
+  );
+  const soon = useMemo(() => (life ? upcoming(life, today) : []), [life, today]);
+  const now = useMemo(() => (life ? building(life.read, usesPhotos, checklist) : null), [life, usesPhotos, checklist]);
+  if (!life || !now) return <Loading />;
+
+  const name = sample ? SAMPLE_PERSON.split(' ')[0] : undefined;
+  const photosNext = now.next?.why === 'photos';
   return (
     <Screen tab>
-      <Title title="Today" sub={when(today)} />
-      <Button title="Ask about my life" icon="search" onPress={() => router.push('/ask')} />
+      <View style={{ gap: 2 }}>
+        {/* the Note button sits beside the date, so the greeting keeps one line */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ flex: 1 }}>
+            <Label>{dateLabel(today)}</Label>
+          </View>
+          <Pill title="Note" icon="plus" label="Add a note: a moment, or a plan" onPress={() => router.push('/note')} />
+        </View>
+        <T kind="title" lines={2}>
+          {greeting(new Date().getHours(), name)}
+        </T>
+      </View>
+
+      <AskField questions={questions} />
+
+      {!sample && usesPhotos && access === 'limited' ? <LimitedPhotos onPicked={readAgain} /> : null}
+      {importing ? <Importing {...importing} /> : null}
+      {!sample && !usesPhotos && canReadPhotos && !photosNext ? <AddPhotos onAdd={startWithPhotos} /> : null}
+      {life.years.length === 0 ? <NothingYet /> : null}
+
+      {cards.length ? <OnThisDay cards={cards} near={memory.shift !== 0} sample={sample} placeOf={placeOf} /> : null}
+      <ComingUp items={soon} />
+
+      {sample ? (
+        <SampleCard onStart={canReadPhotos ? startWithPhotos : null} />
+      ) : (
+        <BuildingCard now={now} onPhotos={canReadPhotos ? startWithPhotos : null} />
+      )}
     </Screen>
   );
 }
