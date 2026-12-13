@@ -9,6 +9,8 @@ import {
   answer,
   askedTime,
   checked,
+  corrected,
+  dataEnds,
   datesIn,
   examples,
   fitting,
@@ -20,6 +22,7 @@ import {
   records,
   search,
   sentences,
+  summary,
   SYSTEM,
   words,
   type Entry,
@@ -69,6 +72,11 @@ test('every question finds the same records, from its words and dates', async ()
     assert.deepEqual(numbered(search(mine, q.question, 10, want.today)), q.closest, q.question);
     assert.equal(askedTime(q.question, want.today), q.asked, q.question);
     assert.equal(outsideTime(search(mine, q.question, 30, want.today), q.question, want.today), q.outside, q.question);
+    assert.equal(dataEnds(mine, q.question, want.today), q.ends, q.question);
+    assert.deepEqual(corrected(mine, q.question, want.today).meant, q.meant, q.question);
+    const said = summary(mine, q.question, want.today);
+    assert.equal(said?.text ?? null, q.summary, q.question);
+    assert.deepEqual(numbered(said?.records ?? []), q.backing, q.question);
   }
 });
 
