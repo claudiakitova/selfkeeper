@@ -42,10 +42,9 @@ function WhereToStart() {
       <Card style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
         <IconTile name="lock" tint="book" />
         <View style={{ flex: 1, gap: 2 }}>
-          <T kind="subheading">Nothing leaves this phone</T>
+          <T kind="subheading">Only the day and place of each photo</T>
           <T kind="small" soft>
-            No account, no cloud. Selfkeeper reads the day and place of each photo and keeps what it finds on this phone.
-            Your photos are never copied, changed or sent anywhere.
+            Selfkeeper reads when and where each photo was taken. Your photos are never copied, changed or sent anywhere.
           </T>
         </View>
       </Card>

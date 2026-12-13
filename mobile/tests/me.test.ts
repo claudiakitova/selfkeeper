@@ -8,8 +8,12 @@ import { buildLife } from '../src/core/life.ts';
 import {
   chatName,
   driftLine,
+  endsLine,
   findPeople,
   initials,
+  keptKinds,
+  keptTotal,
+  leftOutLines,
   myName,
   nextWords,
   personRowLine,
@@ -24,6 +28,7 @@ import { Towns } from '../src/core/places.ts';
 import { building } from '../src/core/progress.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 import { SOURCES } from '../src/core/sources.ts';
+import { dataEnd } from '../src/core/today.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
@@ -57,7 +62,8 @@ test('three numbers: photos, messages and countries, or the next ones this life 
 });
 
 test('progress in a line, and the next step in a sentence', () => {
-  assert.equal(progressLine(building(life.read, true)), `My photos and all ${SOURCES.length} services added`);
+  // always "12 of 12 services", so it doesn't read as a total of everything read ("22 kinds of things")
+  assert.equal(progressLine(building(life.read, true)), `My photos and ${SOURCES.length} of ${SOURCES.length} services added`);
   assert.equal(progressLine(building(new Map(), false)), `0 of ${SOURCES.length} services added, my photos not yet · next: Photos`);
   assert.equal(progressLine(building(new Map(), true)), `My photos and 0 of ${SOURCES.length} services added · next: WhatsApp`);
   assert.equal(nextWords({ id: 'photos', name: 'Photos', why: 'photos' }).button, 'Read my photos');
@@ -125,4 +131,38 @@ test('"In touch most" shows only when it names someone the first rows under it d
   assert.equal(showInTouch(['Leo', 'Sofia', 'Mom'], ['Anna', 'Leo', 'Mom', 'Sofia']), true);
   assert.equal(showInTouch(['Leo'], ['Leo', 'Anna']), false);
   assert.equal(showInTouch([], ['Leo']), false);
+});
+
+test("What's kept: each kind with its months and where it came from, in words a stranger understands", () => {
+  const kinds = keptKinds(life);
+  const line = (what: string) => kinds.find((kind) => kind.what === what);
+  assert.equal(kinds.length, 22);
+  assert.deepEqual(line('nights of sleep'), { what: 'nights of sleep', line: '547 nights of sleep, Jan 2024 to Jun 2025', span: ['2024-01', '2025-06'], from: 'From Apple Health' });
+  assert.equal(line('mood diary days')?.from, 'From my mood diary app');
+  assert.equal(line('time tracker entries')?.line, '323 entries from my time tracker, Jan 2024 to Jun 2024');
+  assert.equal(line('Keep notes')?.line, '3 Google Keep notes, Aug 2021 to Mar 2025');
+  assert.equal(line('AI chats')?.line, '5 chats with ChatGPT, Feb 2023 to Jan 2025');
+  assert.equal(line('photos')?.from, "From this phone's photo library");
+  assert.equal(line('Telegram chats')?.line, '5 Telegram chats'); // chats count by person, not by app: no months
+  assert.ok(!kinds.some((kind) => kind.what.endsWith('left out')));
+  // the total names what it counts, so it doesn't look like it disagrees with "12 of 12 services"
+  assert.equal(keptTotal(kinds, 12), '22 kinds of things, from my photos, 12 services and 3 other apps');
+  assert.equal(keptTotal(kinds.filter((kind) => kind.what === 'photos'), 0), '1 kind of thing, from my photos');
+  assert.equal(keptTotal([], 0), 'Nothing yet');
+});
+
+test('what was left out, and why, said so the photo count is not a puzzle', () => {
+  assert.deepEqual(leftOutLines(life.read, life.skipped), [
+    "2 reposts of other people's posts on X: their words, not mine.",
+    "242 photos inside my downloads, skipped: my photos are read from this phone's photo library instead, so none is counted twice.",
+  ]);
+});
+
+test('where my data ends, and the kinds that end sooner, said once', () => {
+  assert.equal(
+    endsLine(dataEnd(life, '2026-12-13'), keptKinds(life)),
+    'My data runs to Aug 28, 2025. For sleep and steps it runs only to Jun 2025, for my location history to Apr 2025, and for my time tracker to Jun 2024.',
+  );
+  assert.equal(endsLine(null, []), null);
+  assert.equal(endsLine('2025-08-28', []), 'My data runs to Aug 28, 2025.');
 });
