@@ -4,13 +4,13 @@
 import { router } from 'expo-router';
 import { useMemo } from 'react';
 
-import { count, span, when } from '../core/dates.ts';
-import { tripPlaces } from '../core/life.ts';
-import { lifeSoFar } from '../core/moments.ts';
-import { Button, Card, Group, Label, Row, Screen, T, type IconName } from '../ui/kit';
-import { useLife } from '../ui/LifeContext';
-import { Loading } from '../ui/start';
-import type { Hue } from '../ui/theme';
+import { count, span, when } from '../../../core/dates.ts';
+import { tripPlaces } from '../../../core/life.ts';
+import { lifeSoFar } from '../../../core/moments.ts';
+import { Button, Card, Group, Label, Row, Screen, T, type IconName } from '../../../ui/kit';
+import { useLife } from '../../../ui/LifeContext';
+import { Loading } from '../../../ui/start';
+import type { Hue } from '../../../ui/theme';
 
 const LOOK: Record<string, [IconName, Hue]> = {
   photo: ['photo', 'photo'],
@@ -69,7 +69,7 @@ export default function SoFar() {
       tint: 'people',
       label: 'Wrote most to',
       text: `${sofar.closest.name}, ${count(sofar.closest.messages, 'message')} since ${when(sofar.closest.since)}`,
-      open: '/people',
+      open: '/(people)/people',
     });
   }
   if (sofar.favouriteArtist) firsts.push({ icon: 'music', tint: 'music', label: 'Listened to most', text: sofar.favouriteArtist.name });

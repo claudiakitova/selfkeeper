@@ -7,5 +7,5 @@ export default function Twin() {
   const { say, reply } = useLocalSearchParams<{ say?: string; reply?: string }>();
   const params: Record<string, string> = { reply: reply ?? '' };
   if (say !== undefined) params.say = say;
-  return <Redirect href={{ pathname: '/ask', params }} />;
+  return <Redirect href={{ pathname: '/(home)/ask', params }} />;
 }

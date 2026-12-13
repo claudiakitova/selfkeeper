@@ -4,12 +4,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { Linking, View } from 'react-native';
 
-import { thousands } from '../../core/dates.ts';
-import { choosePhotos } from '../../data/photos';
-import { Button, Card, Screen, Segmented, T, Title } from '../../ui/kit';
-import { useLife } from '../../ui/LifeContext';
-import { Loading } from '../../ui/start';
-import { PlacesView, TripsView, YearsView } from '../../ui/story/views';
+import { thousands } from '../../../core/dates.ts';
+import { choosePhotos } from '../../../data/photos';
+import { Button, Card, Screen, Segmented, T, Title } from '../../../ui/kit';
+import { useLife } from '../../../ui/LifeContext';
+import { Loading } from '../../../ui/start';
+import { PlacesView, TripsView, YearsView } from '../../../ui/story/views';
 
 type View3 = 'years' | 'trips' | 'places';
 const VIEWS: View3[] = ['years', 'trips', 'places'];

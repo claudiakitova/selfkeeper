@@ -6,12 +6,12 @@ import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { count, when } from '../core/dates.ts';
-import { MIN_MONTHS, well, type Side } from '../core/well.ts';
-import { Button, Card, Chip, Group, Label, Row, Screen, T, type IconName } from '../ui/kit';
-import { useLife } from '../ui/LifeContext';
-import { Loading } from '../ui/start';
-import type { Hue } from '../ui/theme';
+import { count, when } from '../../../core/dates.ts';
+import { MIN_MONTHS, well, type Side } from '../../../core/well.ts';
+import { Button, Card, Chip, Group, Label, Row, Screen, T, type IconName } from '../../../ui/kit';
+import { useLife } from '../../../ui/LifeContext';
+import { Loading } from '../../../ui/start';
+import type { Hue } from '../../../ui/theme';
 
 const LOOK: Record<string, [IconName, Hue]> = {
   Trips: ['trip', 'trip'],

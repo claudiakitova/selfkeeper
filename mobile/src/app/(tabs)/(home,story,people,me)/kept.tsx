@@ -5,10 +5,10 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Linking, View } from 'react-native';
 
-import { countList } from '../core/life.ts';
-import { SAMPLE_PERSON } from '../core/sample.ts';
-import { Card, Counts, Group, IconTile, Label, Row, Screen, T } from '../ui/kit';
-import { useLife } from '../ui/LifeContext';
+import { countList } from '../../../core/life.ts';
+import { SAMPLE_PERSON } from '../../../core/sample.ts';
+import { Card, Counts, Group, IconTile, Label, Row, Screen, T } from '../../../ui/kit';
+import { useLife } from '../../../ui/LifeContext';
 
 export default function Kept() {
   const { life, source } = useLife();

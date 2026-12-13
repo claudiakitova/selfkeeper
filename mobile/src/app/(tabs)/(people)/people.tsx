@@ -7,15 +7,15 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { count } from '../../core/dates.ts';
-import type { Person } from '../../core/life.ts';
-import { chatName, driftLine, findPeople, type Order } from '../../core/me.ts';
-import { lately } from '../../core/moments.ts';
-import { latelyHeading } from '../../core/person.ts';
-import { Avatar, Button, Card, Group, Heading, IconTile, Label, Screen, Segmented, T, Title } from '../../ui/kit';
-import { useLife } from '../../ui/LifeContext';
-import { FindField, PersonRow } from '../../ui/me/parts';
-import { useColors } from '../../ui/theme';
+import { count } from '../../../core/dates.ts';
+import type { Person } from '../../../core/life.ts';
+import { chatName, driftLine, findPeople, type Order } from '../../../core/me.ts';
+import { lately } from '../../../core/moments.ts';
+import { latelyHeading } from '../../../core/person.ts';
+import { Avatar, Button, Card, Group, Heading, IconTile, Label, Screen, Segmented, T, Title } from '../../../ui/kit';
+import { useLife } from '../../../ui/LifeContext';
+import { FindField, PersonRow } from '../../../ui/me/parts';
+import { useColors } from '../../../ui/theme';
 
 /** How many people show before "Show everyone": a long life has a thousand. */
 const FIRST = 40;

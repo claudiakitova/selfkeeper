@@ -5,18 +5,18 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppState, View } from 'react-native';
 
-import { examples, records } from '../../core/ask.ts';
-import { building } from '../../core/progress.ts';
-import { SAMPLE_PERSON } from '../../core/sample.ts';
-import { chips, dateLabel, greeting, memories, memoryCard, upcoming, yearAgoQuestion } from '../../core/today.ts';
-import { Label, Pill, Screen, T } from '../../ui/kit';
-import { useLife } from '../../ui/LifeContext';
-import { Loading } from '../../ui/start';
-import { AskField } from '../../ui/today/AskField';
-import { BuildingCard, SampleCard } from '../../ui/today/Building';
-import { ComingUp } from '../../ui/today/ComingUp';
-import { AddPhotos, Importing, LimitedPhotos, NothingYet } from '../../ui/today/Notices';
-import { OnThisDay } from '../../ui/today/OnThisDay';
+import { examples, records } from '../../../core/ask.ts';
+import { building } from '../../../core/progress.ts';
+import { SAMPLE_PERSON } from '../../../core/sample.ts';
+import { chips, dateLabel, greeting, memories, memoryCard, upcoming, yearAgoQuestion } from '../../../core/today.ts';
+import { Label, Pill, Screen, T } from '../../../ui/kit';
+import { useLife } from '../../../ui/LifeContext';
+import { Loading } from '../../../ui/start';
+import { AskField } from '../../../ui/today/AskField';
+import { BuildingCard, SampleCard } from '../../../ui/today/Building';
+import { ComingUp } from '../../../ui/today/ComingUp';
+import { AddPhotos, Importing, LimitedPhotos, NothingYet } from '../../../ui/today/Notices';
+import { OnThisDay } from '../../../ui/today/OnThisDay';
 
 export default function Today() {
   const { life, files, notes, today, source, access, usesPhotos, photos, checklist, importing, canReadPhotos, startWithPhotos, readAgain } =

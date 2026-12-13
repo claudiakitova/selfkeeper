@@ -6,13 +6,13 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { records } from '../core/ask.ts';
-import { when } from '../core/dates.ts';
-import { thinking, type Choice, type Quote } from '../core/think.ts';
-import { Button, Card, Group, Icon, IconTile, Label, Screen, T, type IconName } from '../ui/kit';
-import { useLife } from '../ui/LifeContext';
-import { Loading } from '../ui/start';
-import { useColors, type Hue } from '../ui/theme';
+import { records } from '../../../core/ask.ts';
+import { when } from '../../../core/dates.ts';
+import { thinking, type Choice, type Quote } from '../../../core/think.ts';
+import { Button, Card, Group, Icon, IconTile, Label, Screen, T, type IconName } from '../../../ui/kit';
+import { useLife } from '../../../ui/LifeContext';
+import { Loading } from '../../../ui/start';
+import { useColors, type Hue } from '../../../ui/theme';
 
 const LOOK: Record<string, [IconName, Hue]> = {
   'my note': ['note', 'note'],

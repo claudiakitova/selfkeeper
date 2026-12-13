@@ -6,14 +6,14 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
-import { records } from '../../core/ask.ts';
-import { chatName } from '../../core/me.ts';
-import { busiestMonths, byYear, canDraft, firstName, lastReplies, mentions, personLine } from '../../core/person.ts';
-import { pairs } from '../../core/twin.ts';
-import { Lines } from '../../ui/ask/lines';
-import { Avatar, Button, Card, Heading, Screen, T } from '../../ui/kit';
-import { useLife } from '../../ui/LifeContext';
-import { MonthRows, Replies, YearBars } from '../../ui/person';
+import { records } from '../../../../core/ask.ts';
+import { chatName } from '../../../../core/me.ts';
+import { busiestMonths, byYear, canDraft, firstName, lastReplies, mentions, personLine } from '../../../../core/person.ts';
+import { pairs } from '../../../../core/twin.ts';
+import { Lines } from '../../../../ui/ask/lines';
+import { Avatar, Button, Card, Heading, Screen, T } from '../../../../ui/kit';
+import { useLife } from '../../../../ui/LifeContext';
+import { MonthRows, Replies, YearBars } from '../../../../ui/person';
 
 const FIRST = 5; // notes and posts shown before "Show more"
 const STEP = 20; // how many more each tap shows

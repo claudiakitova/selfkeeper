@@ -7,14 +7,14 @@ import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 
-import { myName, progressLine, sinceLine, topNumbers } from '../../core/me.ts';
-import { lifeSoFar } from '../../core/moments.ts';
-import { building } from '../../core/progress.ts';
-import { SAMPLE_PERSON } from '../../core/sample.ts';
-import { Button, Card, Group, IconTile, Label, Row, Screen, Segmented, T } from '../../ui/kit';
-import { useLife } from '../../ui/LifeContext';
-import { Face, Figures } from '../../ui/me/parts';
-import { useColors } from '../../ui/theme';
+import { myName, progressLine, sinceLine, topNumbers } from '../../../core/me.ts';
+import { lifeSoFar } from '../../../core/moments.ts';
+import { building } from '../../../core/progress.ts';
+import { SAMPLE_PERSON } from '../../../core/sample.ts';
+import { Button, Card, Group, IconTile, Label, Row, Screen, Segmented, T } from '../../../ui/kit';
+import { useLife } from '../../../ui/LifeContext';
+import { Face, Figures } from '../../../ui/me/parts';
+import { useColors } from '../../../ui/theme';
 
 export default function Me() {
   const { startAgain, source, usesPhotos, startWithSample, startWithPhotos, canReadPhotos, readAgain, life, photos, files, me, checklist, look, changePrefs } =
@@ -95,7 +95,7 @@ export default function Me() {
             tint="music"
             title="Look at the made-up life"
             detail={`${SAMPLE_PERSON}, who doesn't exist`}
-            onPress={() => startWithSample().then(() => router.navigate('/'))}
+            onPress={() => startWithSample().then(() => router.navigate('/(home)'))}
           />
         ) : null}
         <Row

@@ -2,7 +2,7 @@
 
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import {
   Platform,
   Pressable,
@@ -17,6 +17,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { photoUri } from '../data/photos';
+import { InTab } from './tabs';
 import { hue as hues, jitter, personColor, postcard, space, type, useColors, type Hue } from './theme';
 
 type Kind = keyof typeof type;
@@ -51,13 +52,15 @@ export function Screen({ children, padTop = true, tab = false }: { children: Rea
   const insets = useSafeAreaInsets();
   const ios = Platform.OS === 'ios';
   // In a browser the tabs float over the top of the page instead.
-  const top = tab ? (ios ? 8 : Platform.OS === 'web' ? 76 : insets.top + 8) : padTop ? insets.top + 12 : 12;
-  const bottom = tab ? 36 : insets.bottom + 40;
+  const inTab = useContext(InTab); // a screen opened inside a tab: the tab bar is under it too
+  // In a browser the tabs float over the top of the page, and the tabs' stack leaves room for them.
+  const top = tab ? (ios || Platform.OS === 'web' ? 8 : insets.top + 8) : padTop ? insets.top + 12 : 12;
+  const bottom = tab || inTab ? 36 : insets.bottom + 40;
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: c.bg }}
       contentContainerStyle={{ paddingHorizontal: space.gutter, paddingTop: top, paddingBottom: bottom, gap: space.gap }}
-      contentInsetAdjustmentBehavior={tab && ios ? 'automatic' : 'never'}
+      contentInsetAdjustmentBehavior={(tab || inTab) && ios ? 'automatic' : 'never'}
       // a button pressed while the keyboard is up works on the first tap, instead of only closing the keyboard
       keyboardShouldPersistTaps="handled"
     >

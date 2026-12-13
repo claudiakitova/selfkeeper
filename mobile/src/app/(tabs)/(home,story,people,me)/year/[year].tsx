@@ -5,14 +5,14 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
 import { View } from 'react-native';
 
-import { MONTH_NAMES, when } from '../../core/dates.ts';
-import { homeRuns, tripPlaces } from '../../core/life.ts';
-import { monthCounts, monthCover, monthLine, tripCover, tripWhen, yearCover } from '../../core/story.ts';
-import { Button, Label, Screen, T } from '../../ui/kit';
-import { useLife } from '../../ui/LifeContext';
-import { NoteLine, YearFacts } from '../../ui/parts';
-import { BigPicture, PictureRow, RowCard, Section, StepLinks } from '../../ui/story/rows';
-import { space } from '../../ui/theme';
+import { MONTH_NAMES, when } from '../../../../core/dates.ts';
+import { homeRuns, tripPlaces } from '../../../../core/life.ts';
+import { monthCounts, monthCover, monthLine, tripCover, tripWhen, yearCover } from '../../../../core/story.ts';
+import { Button, Label, Screen, T } from '../../../../ui/kit';
+import { useLife } from '../../../../ui/LifeContext';
+import { NoteLine, YearFacts } from '../../../../ui/parts';
+import { BigPicture, PictureRow, RowCard, Section, StepLinks } from '../../../../ui/story/rows';
+import { space } from '../../../../ui/theme';
 
 export default function Year() {
   const { year: key } = useLocalSearchParams<{ year: string }>();
@@ -132,7 +132,7 @@ export default function Year() {
       <StepLinks
         before={before ? { title: before.year, go: () => router.replace(`/year/${before.year}`) } : undefined}
         after={after ? { title: after.year, go: () => router.replace(`/year/${after.year}`) } : undefined}
-        up={{ title: 'All my years', go: () => router.navigate('/story') }}
+        up={{ title: 'All my years', go: () => router.navigate('/(story)/story') }}
       />
       <View style={{ height: space.gap }} />
     </Screen>

@@ -6,16 +6,16 @@
 import { useMemo, useState } from 'react';
 import { Alert, Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { count, localDay, thousands, when } from '../core/dates.ts';
-import { countList } from '../core/life.ts';
-import { nextWords, stages, STAGES, type Stage } from '../core/me.ts';
-import { building, type Part } from '../core/progress.ts';
-import { SOURCES, type Opener, type Source } from '../core/sources.ts';
-import { Button, Card, Chip, Counts, Group, Icon, IconTile, Label, Screen, T, type IconName } from '../ui/kit';
-import { android } from '../ui/device';
-import { useLife } from '../ui/LifeContext';
-import { Bar } from '../ui/me/parts';
-import { hue, useColors, type Hue } from '../ui/theme';
+import { count, localDay, thousands, when } from '../../../core/dates.ts';
+import { countList } from '../../../core/life.ts';
+import { nextWords, stages, STAGES, type Stage } from '../../../core/me.ts';
+import { building, type Part } from '../../../core/progress.ts';
+import { SOURCES, type Opener, type Source } from '../../../core/sources.ts';
+import { Button, Card, Chip, Counts, Group, Icon, IconTile, Label, Screen, T, type IconName } from '../../../ui/kit';
+import { android } from '../../../ui/device';
+import { useLife } from '../../../ui/LifeContext';
+import { Bar } from '../../../ui/me/parts';
+import { hue, useColors, type Hue } from '../../../ui/theme';
 
 export default function More() {
   const { checklist, life, source, usesPhotos, canAddFiles, canReadPhotos, startWithPhotos, addDownloads, importing, downloads, removeDownload, startWithDownloads } =

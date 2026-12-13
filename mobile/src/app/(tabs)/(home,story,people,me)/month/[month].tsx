@@ -5,14 +5,14 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
-import { count, monthTitle, SHORT, when } from '../../core/dates.ts';
-import { monthCover } from '../../core/story.ts';
-import { Button, Screen, T, Thumb } from '../../ui/kit';
-import { useLife } from '../../ui/LifeContext';
-import { Strip } from '../../ui/parts';
-import { MonthParts, MyWords } from '../../ui/story/month';
-import { BigPicture, Section, StepLinks } from '../../ui/story/rows';
-import { space } from '../../ui/theme';
+import { count, monthTitle, SHORT, when } from '../../../../core/dates.ts';
+import { monthCover } from '../../../../core/story.ts';
+import { Button, Screen, T, Thumb } from '../../../../ui/kit';
+import { useLife } from '../../../../ui/LifeContext';
+import { Strip } from '../../../../ui/parts';
+import { MonthParts, MyWords } from '../../../../ui/story/month';
+import { BigPicture, Section, StepLinks } from '../../../../ui/story/rows';
+import { space } from '../../../../ui/theme';
 
 const SHOWN = 300; // a month with more photos shows the first 300; the rest are counted
 const COLUMNS = 3;

@@ -3,12 +3,12 @@
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { noteDate, SHORT } from '../core/dates.ts';
-import { homeRuns } from '../core/life.ts';
-import { Button, Card, Chip, Screen, T } from '../ui/kit';
-import { newId, useLife } from '../ui/LifeContext';
-import { period } from '../ui/parts';
-import { useColors } from '../ui/theme';
+import { noteDate, SHORT } from '../../../core/dates.ts';
+import { homeRuns } from '../../../core/life.ts';
+import { Button, Card, Chip, Screen, T } from '../../../ui/kit';
+import { newId, useLife } from '../../../ui/LifeContext';
+import { period } from '../../../ui/parts';
+import { useColors } from '../../../ui/theme';
 
 export default function Homes() {
   const { life, homes, saveHome, deleteHome } = useLife();

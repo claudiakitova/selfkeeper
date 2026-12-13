@@ -16,21 +16,22 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { modelStatus, PHONE_CHARS, writeOnPhone, type ModelStatus } from '../../modules/on-device-model';
-import { answer, examples, records } from '../core/ask.ts';
-import { count } from '../core/dates.ts';
-import { draft, latest, pairs, type Turn } from '../core/twin.ts';
-import { Composer, DraftBar } from '../ui/ask/composer';
-import { useKeyboardUp, useMic } from '../ui/ask/hooks';
-import { followUps, LifeTurn, type Asked } from '../ui/ask/life';
-import { Thread } from '../ui/ask/thread';
-import { TwinTurn, type Said } from '../ui/ask/twin';
-import { LIFE_WORDS, TWIN_WORDS, UNHEARD } from '../ui/ask/words';
-import { Chip, Label, T } from '../ui/kit';
-import { useLife } from '../ui/LifeContext';
-import { ModelLine } from '../ui/model';
-import { Loading } from '../ui/start';
-import { useColors } from '../ui/theme';
+import { modelStatus, PHONE_CHARS, writeOnPhone, type ModelStatus } from '../../../../modules/on-device-model';
+import { answer, examples, records } from '../../../core/ask.ts';
+import { count } from '../../../core/dates.ts';
+import { draft, latest, pairs, type Turn } from '../../../core/twin.ts';
+import { Composer, DraftBar } from '../../../ui/ask/composer';
+import { useKeyboardUp, useMic } from '../../../ui/ask/hooks';
+import { followUps, LifeTurn, type Asked } from '../../../ui/ask/life';
+import { Thread } from '../../../ui/ask/thread';
+import { useHideTabBar } from '../../../ui/tabs';
+import { TwinTurn, type Said } from '../../../ui/ask/twin';
+import { LIFE_WORDS, TWIN_WORDS, UNHEARD } from '../../../ui/ask/words';
+import { Chip, Label, T } from '../../../ui/kit';
+import { useLife } from '../../../ui/LifeContext';
+import { ModelLine } from '../../../ui/model';
+import { Loading } from '../../../ui/start';
+import { useColors } from '../../../ui/theme';
 
 export default function Ask() {
   const params = useLocalSearchParams<{ q?: string; listen?: string; reply?: string; say?: string }>();
@@ -38,6 +39,7 @@ export default function Ask() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const header = useHeaderHeight();
+  useHideTabBar(); // the field at the bottom takes the tab bar's place
 
   // ---------- what there is to ask, and to answer from ----------
   const found = useMemo(() => (life ? records(files, life, notes) : []), [life, files, notes]);
