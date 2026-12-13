@@ -1,5 +1,6 @@
-// A year: one picture, my own notes, its trips, then each month as a row with its picture and one line, and the year in
-// short. A month opens on a tap; the year before and after are at the bottom.
+// A year: one picture, my own notes, its trips, then each month as a row of the same shape (its picture, what happened
+// in words, and its small counts), and the year in short with its totals in one line. A month opens on a tap; the year
+// before and after are at the bottom.
 
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
@@ -10,7 +11,7 @@ import { homeRuns, tripPlaces } from '../../../../core/life.ts';
 import { monthCounts, monthCover, monthLine, tripCover, tripWhen, yearCover } from '../../../../core/story.ts';
 import { Button, Label, Screen, T } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
-import { NoteLine, YearFacts } from '../../../../ui/parts';
+import { NoteLine, yearFacts } from '../../../../ui/parts';
 import { BigPicture, PictureRow, RowCard, Section, StepLinks } from '../../../../ui/story/rows';
 import { space } from '../../../../ui/theme';
 
@@ -104,7 +105,10 @@ export default function Year() {
           <RowCard>
             {year.months.map((month, i) => {
               const name = MONTH_NAMES[Number(month.month.slice(5)) - 1];
-              const line = monthLine(month, life.homes.get(month.month));
+              const home = life.homes.get(month.month);
+              // every row alike: what happened in words (or where home was, when it isn't the year's home the title
+              // already names), then the same small counts
+              const line = monthLine(month, home) || (home && home !== year.home ? `At home in ${home}` : '');
               return (
                 <PictureRow
                   key={month.month}
@@ -112,7 +116,8 @@ export default function Year() {
                   cover={monthCover(month, photoOf)}
                   icon="calendar"
                   title={name}
-                  line={line || monthCounts(month)}
+                  extra={line || undefined}
+                  counts={monthCounts(month) || undefined}
                   hint="Opens the month"
                   onPress={() => router.push(`/month/${month.month}`)}
                 />
@@ -125,7 +130,12 @@ export default function Year() {
       {year.line || year.photos || year.messages ? (
         <Section label={`${year.year} in short`}>
           {year.line ? <T kind="small">{year.line}</T> : null}
-          <YearFacts year={year} />
+          {/* the totals in one line, not chips that repeat the rows */}
+          {yearFacts(year) ? (
+            <T kind="small" soft>
+              {yearFacts(year)}
+            </T>
+          ) : null}
         </Section>
       ) : null}
 

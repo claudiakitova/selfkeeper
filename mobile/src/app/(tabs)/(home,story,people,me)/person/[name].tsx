@@ -1,6 +1,7 @@
-// A page about one person I wrote to, or one group chat: the name with since when and how much, a button to draft my
-// reply to them, when we talked (by year and our busiest months), my own notes and posts that name them, and what I
-// wrote to them lately. Parts with nothing in them aren't shown. People, Me and a month's "Who I talked to" open it.
+// A page about one person I wrote to, or one group chat: the name and one line on since when and how much, a button to
+// draft my reply to them (never sent), what I wrote to them lately, my own notes and posts that name them, and then,
+// folded, when we talked (by year and our busiest months). Parts with nothing in them aren't shown. People, Me and a
+// month's "Who I talked to" open it.
 
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
@@ -8,11 +9,12 @@ import { View } from 'react-native';
 
 import { records } from '../../../../core/ask.ts';
 import { chatName } from '../../../../core/me.ts';
-import { busiestMonths, byYear, canDraft, firstName, lastReplies, mentions, personLine } from '../../../../core/person.ts';
+import { busiestMonths, busiestToShow, byYear, canDraft, firstName, lastReplies, mentions, personLine, repliesHeading } from '../../../../core/person.ts';
 import { pairs } from '../../../../core/twin.ts';
 import { Lines } from '../../../../ui/ask/lines';
 import { Avatar, Button, Card, Heading, Screen, T } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
+import { Fold } from '../../../../ui/me/parts';
 import { MonthRows, Replies, YearBars } from '../../../../ui/person';
 
 const FIRST = 5; // notes and posts shown before "Show more"
@@ -42,8 +44,9 @@ export default function PersonPage() {
   }
 
   const title = chatName(person);
+  const first = firstName(person);
   const years = byYear(files.talk, person.name);
-  const months = busiestMonths(files.talk, person.name);
+  const months = busiestToShow(busiestMonths(files.talk, person.name));
   const replies = lastReplies(found, person);
   const more = Math.min(STEP, named.length - shown);
 
@@ -65,40 +68,39 @@ export default function PersonPage() {
       <T soft>{personLine(person)}</T>
 
       {canDraft(found, person) ? (
-        <Button
-          title={`Draft my reply to ${firstName(person)}`}
-          icon="message"
-          onPress={() => router.push({ pathname: '/ask', params: { reply: person.name } })}
-        />
+        <View style={{ gap: 6 }}>
+          <Button title={`Draft my reply to ${first}`} icon="message" onPress={() => router.push({ pathname: '/ask', params: { reply: person.name } })} />
+          <T kind="tiny" soft style={{ textAlign: 'center' }}>
+            Only a draft, for me to read. Nothing is sent.
+          </T>
+        </View>
       ) : null}
 
-      {years.length ? (
+      {replies.length ? (
         <>
-          <Heading title="When we talked" detail="messages each year" />
-          <YearBars years={years} />
-        </>
-      ) : null}
-
-      {months.length ? (
-        <>
-          <Heading title="The months we talked most" />
-          <MonthRows months={months} />
+          <Heading title={repliesHeading(person, replies)} />
+          <Replies found={replies} />
         </>
       ) : null}
 
       {named.length ? (
         <>
-          <Heading title={person.group ? 'My notes and posts that name this chat' : 'My notes and posts that name them'} />
+          <Heading title={`My notes and posts that name ${first}`} />
           <Lines entries={named.slice(0, shown)} />
           {more > 0 ? <Button title={`Show ${more} more`} kind="quiet" onPress={() => setShown(shown + STEP)} /> : null}
         </>
       ) : null}
 
-      {replies.length ? (
-        <>
-          <Heading title="What I wrote to them lately" />
-          <Replies found={replies} />
-        </>
+      {years.length ? (
+        <Fold icon="calendar" tint="calendar" title="When we talked" detail={months.length ? 'Messages each year, and our busiest months' : 'Messages each year'}>
+          <YearBars years={years} />
+          {months.length ? (
+            <>
+              <Heading title="The months we talked most" />
+              <MonthRows months={months} />
+            </>
+          ) : null}
+        </Fold>
       ) : null}
     </Screen>
   );

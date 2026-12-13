@@ -21,13 +21,17 @@ export function Cover({ id, size = 56, icon = 'note' }: { id: string | null; siz
   );
 }
 
-/** One row on a card: a picture, a title, a short line under it, and an arrow. The whole row opens what it shows. */
+/**
+ * One row on a card: a picture, a title, a short line under it, and an arrow. The whole row opens what it shows.
+ * `counts` is a small line under everything, the same on every row of a list ("1 photo · 65 messages").
+ */
 export function PictureRow({
   cover,
   icon,
   title,
   line,
   extra,
+  counts,
   label,
   hint,
   onPress,
@@ -38,6 +42,7 @@ export function PictureRow({
   title: string;
   line?: string;
   extra?: string;
+  counts?: string;
   label?: string;
   hint?: string;
   onPress: () => void;
@@ -47,7 +52,7 @@ export function PictureRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label ?? [title, line, extra].filter(Boolean).join('. ')}
+      accessibilityLabel={label ?? [title, line, extra, counts].filter(Boolean).join('. ')}
       accessibilityHint={hint}
       onPress={onPress}
       style={({ pressed }) => [styles.row, { backgroundColor: pressed ? c.field : 'transparent' }]}
@@ -66,6 +71,11 @@ export function PictureRow({
           {extra ? (
             <T kind="small" lines={2}>
               {extra}
+            </T>
+          ) : null}
+          {counts ? (
+            <T kind="tiny" soft lines={1}>
+              {counts}
             </T>
           ) : null}
         </View>

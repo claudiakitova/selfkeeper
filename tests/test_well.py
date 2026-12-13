@@ -56,12 +56,30 @@ class Well(unittest.TestCase):
         self.assertNotIn("Steps", sides)
         self.assertEqual(well.line(sides["Trips"][0]), "Months with a trip: 2 of 2 were good, 0 hard")
 
+    def test_plainly(self):
+        sides = [{"what": "Trips", "sides": [["Months with a trip", 6, 4, 0], ["Months without one", 30, 8, 10]]},
+                 {"what": "Steps", "sides": [["Months I walked more", 9, 4, 3], ["Months I walked less", 9, 1, 4]]},
+                 {"what": "People", "sides": [["Months I wrote most with Anna", 4, 4, 0]]},
+                 {"what": "Work", "sides": [["Months at Kran", 6, 0, 2]]}]
+        self.assertEqual(well.plainly(sides), ["My good months more often had a trip.",
+                                               "My hard months more often had less walking and my job at Kran."])
+        # a gap of 2 in 30 months, 4 months on a side, or a gap of 1 isn't clear
+        self.assertEqual(well.plainly(sides[:1] + [{"what": "Sleep", "sides": [["Months I slept more", 9, 3, 2]]}])[:1],
+                         ["My good months more often had a trip."])
+        self.assertEqual(well.plainly([{"what": "Trips", "sides": [["Months without one", 30, 8, 10]]}]), [well.NOTHING])
+        self.assertEqual(well.plainly([]), ["Nothing stood out between my good and hard months yet."])
+        self.assertEqual(well.plainly([{"what": "Homes", "sides": [["Months in Porto", 6, 3, 0], ["Months I slept more", 5, 3, 1]]}]),
+                         ["My good months more often had my home in Porto and more sleep."])
+        for words in (well.plainly(sides), well.plainly([])):
+            self.assertNotIn("because", " ".join(words))
+
     def test_mira(self):
         life = lifekeeper.build(str(ROOT / "demo" / "exports"), [])
         found = well.well(life)
         self.assertEqual(len(found["months"]), 32)
         self.assertEqual([beside["what"] for beside in found["sides"]], ["Trips", "Sleep", "Steps", "People", "Work"])
         self.assertEqual(found["sides"][0]["sides"][0], ["Months with a trip", 2, 2, 0])
+        self.assertEqual(well.plainly(found["sides"]), ["My hard months more often had less walking."])
         page = lifekeeper.render(life, "Mira")
         self.assertIn("<h2>What made me well</h2>", page)
         self.assertIn("Months with a trip: 2 of 2 were good, 0 hard", page)

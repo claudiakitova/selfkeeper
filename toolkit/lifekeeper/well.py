@@ -131,6 +131,47 @@ def line(side):
     return f"{label}: {good} of {count} were good, {hard} hard"
 
 
+CLEAR_MONTHS = 5  # a side is named only with this many months
+CLEAR_GAP = 2     # and with this many more good than hard months, or hard than good
+NOTHING = "Nothing stood out between my good and hard months yet."
+HAD = {"Months with a trip": "a trip", "Months without one": "no trip", "Months I slept more": "more sleep",
+       "Months I slept less": "less sleep", "Months I walked more": "more walking", "Months I walked less": "less walking"}
+
+
+def had(label):
+    """What a side's months had, in a few words: "a trip", "less walking", "my job at Studio Kran"."""
+    if label in HAD:
+        return HAD[label]
+    for start, words in (("Months I wrote most with ", "the most messages with "), ("Months at ", "my job at "), ("Months in ", "my home in ")):
+        if label.startswith(start):
+            return words + label[len(start):]
+    return label
+
+
+def listed(parts):
+    return parts[0] if len(parts) < 2 else f"{', '.join(parts[:-1])} and {parts[-1]}"
+
+
+def plainly(sides):
+    """One or two plain sentences from the counts. Good and hard months are the same number (a third each), so a side
+    leans one way when it has more of one than the other. It's named only when that's clear: at least 5 months on that
+    side, and at least 2 more good than hard months (or hard than good) and at least a third of its months more. It says
+    what went together, never "because", and diagnoses nothing. The phone does the same (well.ts: plainly)."""
+    good, hard = [], []
+    for beside in sides:
+        for label, months, g, h in beside["sides"]:
+            gap = abs(g - h)
+            if months < CLEAR_MONTHS or gap < CLEAR_GAP or gap * 3 < months:
+                continue
+            (good if g > h else hard).append(had(label))
+    out = []
+    if good:
+        out.append(f"My good months more often had {listed(good)}.")
+    if hard:
+        out.append(f"My hard months more often had {listed(hard)}.")
+    return out or [NOTHING]
+
+
 def main():
     parser = argparse.ArgumentParser(description="What made me well: my good and hard months, set beside the rest of my life.")
     parser.add_argument("exports", help="the folder with your exports (the same one Selfkeeper reads)")
@@ -143,6 +184,7 @@ def main():
         print(f"This needs a mood diary with {MIN_MONTHS} months or more, each with {MIN_DAYS} days or more.")
         return
     months = found["months"]
+    print(" ".join(plainly(found["sides"])) + "\n")
     print(f"{len(months)} months in my mood diary: {sum(1 for month in months if month[3] == 'good')} good, "
           f"{sum(1 for month in months if month[3] == 'hard')} hard (the top and the bottom third of my own months).")
     for kind in ("good", "hard"):

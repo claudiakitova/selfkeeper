@@ -1,5 +1,5 @@
-// My life so far: all the numbers (photos, people, messages, trips, countries, homes, posts, notes) and a few firsts
-// and mosts. It opens from the three numbers at the top of Me.
+// My life so far: a few firsts and mosts, then all the numbers (photos, people, messages, trips, countries, homes,
+// posts, notes). It opens from "My life in numbers" on Me.
 
 import { router } from 'expo-router';
 import { useMemo } from 'react';
@@ -76,12 +76,6 @@ export default function SoFar() {
   return (
     <Screen padTop={false}>
       <T kind="display">{sofar.span}</T>
-      <Label>In numbers</Label>
-      <Group>
-        {numbers.map((item, i) => (
-          <Row key={item.what} icon={item.icon} tint={item.tint} title={`${item.n} ${item.what}`} last={i === numbers.length - 1} />
-        ))}
-      </Group>
       {firsts.length ? (
         <>
           <Label>Firsts and mosts</Label>
@@ -103,6 +97,12 @@ export default function SoFar() {
           </Group>
         </>
       ) : null}
+      <Label>In numbers</Label>
+      <Group>
+        {numbers.map((item, i) => (
+          <Row key={item.what} icon={item.icon} tint={item.tint} title={`${item.n} ${item.what}`} last={i === numbers.length - 1} />
+        ))}
+      </Group>
     </Screen>
   );
 }

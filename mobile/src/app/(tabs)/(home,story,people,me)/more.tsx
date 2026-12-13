@@ -7,11 +7,10 @@ import { useMemo, useState } from 'react';
 import { Alert, Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { count, localDay, thousands, when } from '../../../core/dates.ts';
-import { countList } from '../../../core/life.ts';
 import { addedWords, nextWords, stages, STAGES, type Stage } from '../../../core/me.ts';
 import { building, type Part } from '../../../core/progress.ts';
 import { SOURCES, type Opener, type Source } from '../../../core/sources.ts';
-import { Button, Card, Chip, Counts, Group, Icon, IconTile, Label, Screen, T, type IconName } from '../../../ui/kit';
+import { Button, Card, Chip, Group, Icon, IconTile, Label, Screen, T, type IconName } from '../../../ui/kit';
 import { android } from '../../../ui/device';
 import { useLife } from '../../../ui/LifeContext';
 import { Bar } from '../../../ui/me/parts';
@@ -164,13 +163,6 @@ export default function More() {
           ))}
         </Card>
       ) : null}
-      {life && life.read.size ? (
-        <Card>
-          <T kind="subheading">Read so far</T>
-          <Counts items={countList(life.read)} />
-        </Card>
-      ) : null}
-
       {!sample ? <MyName /> : null}
     </Screen>
   );
