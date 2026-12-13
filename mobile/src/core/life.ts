@@ -45,6 +45,10 @@ export type MonthView = {
   hours: [string, number][];
   moods: Dated2[];
   periods: string[];
+  /** night → minutes asleep */
+  sleep: Counter;
+  /** day → steps */
+  steps: Counter;
   diary: Dated2[];
   calendar: Dated2[];
   kept: Dated2[];
@@ -180,7 +184,8 @@ export function buildLife(photos: PhotoRecord[], myNotes: Note[], myHomes: Home[
 
   const keys = new Set<string>([...photoMonths.keys(), ...monthNotes.keys()]);
   for (const map of [files.visits, files.sent, files.talk, files.posts, files.work, files.music, files.watched, files.books,
-    files.calendar, files.kept, files.searches, files.asked, files.hours, files.moods, files.stories, files.comments, files.periods]) {
+    files.calendar, files.kept, files.searches, files.asked, files.hours, files.moods, files.stories, files.comments, files.periods,
+    files.sleep, files.steps]) {
     for (const key of (map as Map<string, unknown>).keys()) keys.add(key);
   }
   const monthKeys = [...keys].filter((m) => /^\d{4}-\d{2}$/.test(m)).sort();
@@ -204,6 +209,8 @@ export function buildLife(photos: PhotoRecord[], myNotes: Note[], myHomes: Home[
       hours: mostCommon(files.hours.get(month)),
       moods: sorted(files.moods.get(month)),
       periods: [...(files.periods.get(month) ?? [])].sort(),
+      sleep: files.sleep.get(month) ?? new Map(),
+      steps: files.steps.get(month) ?? new Map(),
       diary: sorted(files.diary.get(month)),
       calendar: sorted(files.calendar.get(month)),
       kept: sorted(files.kept.get(month)),
@@ -323,7 +330,7 @@ export function tripPlaces(trip: Trip): string {
 const ORDER = ['snapshots from a computer', 'photos', 'Telegram chats', 'WhatsApp chats', 'Messenger chats', 'Instagram chats', 'text messages', 'emails I sent',
   'location history files', 'Facebook posts', 'Instagram posts', 'X posts', 'retweets left out', 'Instagram stories', 'comments I wrote',
   'calendar events', 'songs played (Spotify)', 'YouTube videos watched', 'Netflix titles watched', 'books read', 'Keep notes',
-  'searches', 'AI chats', 'time tracker entries', 'mood diary days', 'periods (Flo)', 'LinkedIn positions', 'notes of my own'];
+  'searches', 'AI chats', 'time tracker entries', 'mood diary days', 'nights of sleep', 'days of steps', 'periods (Flo)', 'LinkedIn positions', 'notes of my own'];
 
 /** ["252 photos", "1 WhatsApp chat"]: what was read, in a fixed order, singular when there's one. */
 export function countList(counter: Counter): string[] {
@@ -336,6 +343,17 @@ export function countList(counter: Counter): string[] {
 /** "252 photos, 1 WhatsApp chat": the same as one line (lifekeeper.py: counted). */
 export function counted(counter: Counter): string {
   return countList(counter).join(', ');
+}
+
+/** "7 h 12 min a night on average (28 nights)": whole minutes, rounded down (lifekeeper.py: sleep_line). */
+export function sleepLine(nights: Counter): string {
+  const each = Math.floor([...nights.values()].reduce((a, b) => a + b, 0) / nights.size);
+  return `${Math.floor(each / 60)} h ${each % 60} min a night on average (${count(nights.size, 'night')})`;
+}
+
+/** "8,450 steps a day on average (30 days)": whole steps, rounded down (lifekeeper.py: steps_line). */
+export function stepsLine(days: Counter): string {
+  return `${thousands(Math.floor([...days.values()].reduce((a, b) => a + b, 0) / days.size))} steps a day on average (${count(days.size, 'day')})`;
 }
 
 /** "3.8 on average (23 days)" for moods kept as numbers, "mostly good (23 days)" for moods kept as words. */

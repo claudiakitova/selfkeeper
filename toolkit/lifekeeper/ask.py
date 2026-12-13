@@ -47,7 +47,7 @@ SYSTEM = (
 
 # The person's own account comes first when records are otherwise equal.
 KINDS = ["my note", "diary", "Facebook post", "Instagram post", "X post", "Instagram story", "comment", "trip", "calendar", "LinkedIn", "book read", "Keep note", "AI chat",
-         "chat", "person", "messages", "photos", "location history", "period", "mood", "time", "searches", "music", "watched"]
+         "chat", "person", "messages", "photos", "location history", "period", "mood", "time", "searches", "music", "watched", "sleep", "steps"]
 
 
 # ---------- records ----------
@@ -109,6 +109,12 @@ def records(life, chats=True):
         add(month, "time", "Time spent: " + ", ".join(f"{name} ({hours:,.0f} h)" for name, hours in activities.most_common(6) if hours >= 0.5))
     for month, days in life.moods.items():
         add(month, "mood", re.sub(r"<[^>]+>", "", "Mood " + lifekeeper.mood_line(days)))
+    for month, nights in life.sleep.items():
+        if nights:
+            add(month, "sleep", "Slept " + lifekeeper.sleep_line(nights))
+    for month, days in life.steps.items():
+        if days:
+            add(month, "steps", lifekeeper.steps_line(days))
     for person, card in life.people.items():
         add(card["first"], "person", f"{person}: first message {lifekeeper.when(card['first'])}, last message "
                                      f"{lifekeeper.when(card['last'])}, {card['messages']:,} messages")

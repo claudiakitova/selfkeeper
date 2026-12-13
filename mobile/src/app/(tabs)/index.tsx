@@ -96,6 +96,18 @@ export default function MyLife() {
           <Icon name="chevron" size={14} color={c.faint} />
         </View>
       </TapCard>
+      <TapCard label="What made me well" hint="My good and hard months, set beside the rest of my life" onPress={() => router.push('/well')}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+          <IconTile name="heart" tint="mood" size={36} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <T kind="subheading">What made me well</T>
+            <T kind="small" soft>
+              My good and hard months, set beside the rest of my life
+            </T>
+          </View>
+          <Icon name="chevron" size={14} color={c.faint} />
+        </View>
+      </TapCard>
       <TapCard label="My twin" hint="Talk with it, or let it draft a reply the way I would" onPress={() => router.push('/twin')}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
           <IconTile name="message" tint="post" size={36} />

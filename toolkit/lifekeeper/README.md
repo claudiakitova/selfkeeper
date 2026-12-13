@@ -64,6 +64,7 @@ Put your exports in one folder, as they came. Zips can stay zipped. For step-by-
 | ChatGPT (`conversations.json`) | What you asked about: titles and dates. If others used your account, some are theirs |
 | A time tracker's CSV (aTimeLogger) | Hours by activity each month |
 | A mood diary's CSV (Daylio, DailyBean) | Your mood each month, and what you wrote |
+| Apple Health (`export.xml` from Export All Health Data), Google Fit (Takeout's `Daily activity metrics.csv`) | Steps a day and, from Apple Health, sleep a night, as a monthly average. A phone and a watch count the same steps, so each day keeps its largest source |
 | Instagram stories, and your comments on Instagram and Facebook | What you shared and said, with dates |
 | Flo's data download (JSON) | The days your periods started |
 | `my_events.csv` | The main events, in your words |
@@ -272,6 +273,18 @@ From my chats with one person at a time (Telegram, WhatsApp, Messenger, Instagra
 Nothing is trained, and there is no Gemini option here: other people's messages are in what the model reads, so the twin never leaves the computer.
 
 The file for the phone (`--snapshot`, Send to my phone) carries the latest 20,000 replies, so the phone app's twin can use them.
+
+## What made me well
+
+My good and hard months, from my mood diary, set beside the rest of my life.
+
+```
+python well.py path/to/your/exports
+```
+
+A month counts when the diary has 5 or more days with a mood. A good month is one in the top third of my own months, and a hard month one in the bottom third: my own range, not a scale. Moods kept as numbers count as they are; Daylio's words count as rad 5, good 4, meh 3, bad 2, awful 1. The months are then set side by side: with a trip and without, when I slept or walked more and less than I usually do, who I wrote with most, where I worked (LinkedIn) and where I lived. Two things are compared only when each has 2 months or more.
+
+Every line only counts, for example "Months with a trip: 2 of 2 were good, 0 hard". It shows what went together, not what caused what, and it doesn't diagnose or predict anything. With fewer than 6 months of moods it says nothing. The page has it as its own section.
 
 ## What it doesn't do
 
