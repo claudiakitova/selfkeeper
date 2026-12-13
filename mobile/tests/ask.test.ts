@@ -7,12 +7,14 @@ import { gunzipSync } from 'node:zlib';
 
 import {
   answer,
+  askedTime,
   checked,
   datesIn,
   examples,
   fitting,
   line,
   NO_ANSWER,
+  outsideTime,
   prompt,
   rank,
   records,
@@ -65,7 +67,46 @@ test('every question finds the same records, from its words and dates', async ()
     assert.deepEqual(spans, q.spans, q.question);
     assert.deepEqual(numbered(search(mine, q.question, 30, want.today)), q.found, q.question);
     assert.deepEqual(numbered(search(mine, q.question, 10, want.today)), q.closest, q.question);
+    assert.equal(askedTime(q.question, want.today), q.asked, q.question);
+    assert.equal(outsideTime(search(mine, q.question, 30, want.today), q.question, want.today), q.outside, q.question);
   }
+});
+
+test("a tester's everyday questions about Mira, as on the computer", async () => {
+  const mine = await found;
+  const today = '2026-12-13';
+  const best = (question: string, n = 3) => rank(mine, question, n, today);
+  // "sleeping" points to the sleep records though "worse" and "used" are in no record: the latest first
+  const sleeping = best('am I sleeping worse than I used to?', 5);
+  assert.deepEqual(sleeping.map((entry) => [entry.kind, entry.day]), [
+    ['sleep', '2025-06'], ['sleep', '2025-05'], ['sleep', '2025-04'], ['sleep', '2025-03'], ['sleep', '2025-02'],
+  ]);
+  assert.equal(best('Did I ever go to Mars?', 30).length, 0); // a name no record has
+  assert.equal(best('Did I read "War and Peace"?', 30).length, 0); // a phrase no record has
+  // feelings find the mood diary, not a chat line that says "Happy birthday!!"
+  assert.equal(line(best('was I happy last year?', 1)[0]), 'Jan 2025 · mood · Mood mostly bad (14 days)');
+  assert.ok(!best('was I happy last year?', 10).some((entry) => entry.kind === 'chat'));
+  assert.match(line(best('How many steps did I walk in April 2025?', 1)[0]), /^Apr 2025 · steps/);
+  // everyday times
+  assert.deepEqual(datesIn('what was going on with me two summers ago?', today).spans, [['2025-06', '2025-08']]);
+  assert.deepEqual(datesIn('позапрошлым летом', today).spans, [['2025-06', '2025-08']]);
+  assert.deepEqual(datesIn('last week', '2026-12-03').spans, [['2026-11', '2026-11']]);
+  assert.deepEqual(datesIn('since 2023', today).spans, [['2023-01', '2026-12']]);
+  // nothing from the time asked: the closest in time, and the answer says which time it was
+  const vacation = 'where did I go on vacation last summer?';
+  assert.equal(askedTime(vacation, today), 'June to August 2026');
+  const shown = await answer(mine, vacation, undefined, Infinity, 30, today);
+  assert.ok(shown.kind === 'found' && shown.outside === 'June to August 2026' && line(shown.top[0]).includes('Trip to Tokyo'));
+  const happy = await answer(mine, 'was I happy last year?', undefined, Infinity, 30, today);
+  assert.ok(happy.kind === 'found' && happy.outside === undefined);
+  const unsure = await answer(mine, vacation, async () => NO_ANSWER, Infinity, 30, today);
+  assert.ok(unsure.kind === 'unsure' && unsure.outside === 'June to August 2026');
+  // a question that names a person: their record first, the monthly counts of messages after what names them
+  const anna = best('how did I end up being friends with Anna?', 5);
+  assert.equal(line(anna[0]), 'Jan 7, 2019 · person · Anna Berg: first message Jan 7, 2019, last message Aug 28, 2025, 1,240 messages');
+  assert.deepEqual(anna.map((entry) => entry.kind), ['person', 'my note', 'calendar', 'calendar', 'messages']);
+  assert.match(line(best('When did I meet Leo?', 1)[0]), /^Mar 14, 2021 · my note · Met Leo/);
+  assert.match(line(best('Who did I talk to in March 2021?', 1)[0]), /^Mar 2021 · messages · Messages with Leo Hart/);
 });
 
 test('questions that need a date find the right record first', async () => {
