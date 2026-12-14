@@ -232,6 +232,34 @@ test('where I was born starts My story, and is offered as a home with one tap', 
   assert.equal(noYear.keep[0][1], 'Brno');
 });
 
+test('the short frame is added once, before a few words of mine, and my own words are kept exactly', () => {
+  const a: AskLife = { ...NO_LIFE, years: [{ year: '2011', notes: 0, items: 300 }] };
+  const born = (words: string, year = '1984') => landing(fixed('born'), words, year, a, {}, TODAY);
+  assert.equal(born('Brno').note?.title, 'Born in Brno');
+  // I already wrote it: no second frame, my sentence is the note, the town alone is the home
+  const said = born('I was born in Brno.');
+  assert.deepEqual(said.note, { date: '1984', title: 'I was born in Brno', note: '' });
+  assert.equal(said.keep[0][1], 'I was born in Brno., 1984');
+  assert.equal(said.home?.place, 'Brno');
+  assert.equal(said.home?.ask, 'Add Brno as my home in 1984?');
+  const ru = born('Я родилась в Брно');
+  assert.equal(ru.note?.title, 'Я родилась в Брно');
+  assert.equal(ru.home?.place, 'Брно');
+  // the year I typed is not added a second time when my words have it
+  assert.equal(born('Brno, 1984').keep[0][1], 'Brno, 1984');
+  // more than a few words: my words as typed, no frame
+  const long = born('In Brno, in the old hospital by the river. Mom says it snowed.');
+  assert.deepEqual(long.note, { date: '1984', title: 'In Brno, in the old hospital by the river', note: 'Mom says it snowed.' });
+  const job = landing(fixed('first-job'), 'My first job was at the bookshop on the square', '2003', a, {}, TODAY);
+  assert.equal(job.note?.title, 'My first job was at the bookshop on the square');
+  assert.equal(landing(fixed('first-job'), 'the bookshop', '2003', a, {}, TODAY).note?.title, 'First job: the bookshop');
+  // whatever the frame, Me reads the year I was born from the note it makes
+  for (const words of ['Brno', 'I was born in Brno.', 'Я родилась в Брно']) {
+    const note = born(words).note as { date: string; title: string; note: string };
+    assert.equal(bornYear({}, [note]), '1984', words);
+  }
+});
+
 test('the owner’s case: once I say where I was born and grew up, “Home not known” becomes my town', () => {
   const notes = [{ id: 'n1', date: '1985', title: 'Kindergarten', note: '' }, { id: 'n2', date: '1990', title: 'First grade', note: '' }];
   const before = buildLife(photos, notes, [], towns, files);

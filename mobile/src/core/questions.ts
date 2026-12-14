@@ -58,6 +58,8 @@ export type Question = {
   heavy?: boolean;
   /** with a year, the answer becomes a note in that year with this before my words */
   noteAs?: string;
+  /** my words already say what the frame would ("I was born in Brno"): then no frame is added */
+  saysIt?: RegExp;
   /** what it is about */
   year?: string;
   from?: string;
@@ -68,15 +70,15 @@ export type Question = {
 
 /** The things no service has. Born, grew up, and my people come first: their answers show in My story at once. */
 export const FIXED: Question[] = [
-  { id: 'born', kind: 'fixed', words: 'Where was I born?', hint: 'The town', askYear: true, place: true, first: 1, noteAs: 'Born in ' },
+  { id: 'born', kind: 'fixed', words: 'Where was I born?', hint: 'The town', askYear: true, place: true, first: 1, noteAs: 'Born in ', saysIt: /^(?:i was born|born|я родил(?:ась|ся))(?![\p{L}])/iu },
   { id: 'grew-up', kind: 'fixed', words: 'Where did I grow up?', hint: 'The town', place: true, first: 2 },
   { id: 'parents', kind: 'fixed', words: 'What do I want to remember about my parents?', hint: 'A few words', first: 3 },
   { id: 'grandparents', kind: 'fixed', words: 'Who were my grandparents?', hint: 'Their names, or a few words' },
   { id: 'siblings', kind: 'fixed', words: 'Do I have brothers or sisters?', hint: 'Their names, or a few words' },
   { id: 'school', kind: 'fixed', words: 'Where did I go to school?', hint: 'The school and the town' },
   { id: 'school-friend', kind: 'fixed', words: 'Who was my best friend at school?', hint: 'A name, or a few words' },
-  { id: 'first-job', kind: 'fixed', words: 'What was my first job?', hint: 'A few words', askYear: true, noteAs: 'First job: ' },
-  { id: 'first-home', kind: 'fixed', words: 'Where was my first home of my own?', hint: 'The town', askYear: true, place: true, noteAs: 'My first home of my own, in ' },
+  { id: 'first-job', kind: 'fixed', words: 'What was my first job?', hint: 'A few words', askYear: true, noteAs: 'First job: ', saysIt: /^(?:my\s+)?first job(?![\p{L}])|^(?:моя\s+)?первая работа/iu },
+  { id: 'first-home', kind: 'fixed', words: 'Where was my first home of my own?', hint: 'The town', askYear: true, place: true, noteAs: 'My first home of my own, in ', saysIt: /^(?:my\s+)?first (?:home|place|flat|apartment)(?![\p{L}])|^(?:мой\s+|моя\s+)?перв(?:ый|ая) (?:дом|квартира)/iu },
   { id: 'wanted', kind: 'fixed', words: 'What did I want to be when I was little?', hint: 'A few words' },
   { id: 'miss', kind: 'fixed', words: 'Who do I miss?', hint: 'A name, or a few words', heavy: true },
 ];
@@ -466,13 +468,16 @@ function startsLine(a: AskLife, year: string, place = ''): string {
  * `year` the year field ("" when there is none or I left it empty). Every answer is kept under answer:<id>, with the day.
  */
 export function landing(q: Question, words: string, year: string, a: AskLife, mine: Mine, today: string): Landing {
-  const text = words.trim();
+  const asTyped = words.trim();
   const y = q.askYear ? typedYear(year, today) : null;
+  // my words as I typed them; the year from the field after them, unless my words already have it
   const keep: [string, string][] = [
-    [mineKey.answer(q.id), y ? `${text}, ${y}` : text],
+    [mineKey.answer(q.id), y && !new RegExp(`(?<!\\d)${y}(?!\\d)`).test(asTyped) ? `${asTyped}, ${y}` : asTyped],
     [askKey.on(q.id), today],
   ];
   const base: Landing = { keep, note: null, home: null, said: 'Kept, in my own words.', open: { title: 'See what I told it', path: '/question' } };
+  // the town, when I wrote a sentence around it ("I was born in Brno"): a home is a town, not my sentence
+  const text = q.place ? townIn(asTyped) : asTyped;
   const offer = (from: string, cap = '', fromBirth = false) => {
     const until = fromBirth ? from : homeUntil(a, text, from, cap);
     const span = homeSpan(from, until);
@@ -489,13 +494,13 @@ export function landing(q: Question, words: string, year: string, a: AskLife, mi
   };
 
   if (q.kind === 'person' && q.person) {
-    keep.push([mineKey.personIs(q.person), text]);
+    keep.push([mineKey.personIs(q.person), asTyped]);
     return { ...base, said: `Kept. It’s on ${q.person}’s page.`, open: { title: `Open ${q.person}`, path: '/person/[name]', params: { name: q.person } } };
   }
   if (q.kind === 'year' && q.year) {
     return {
       ...base,
-      note: { date: q.year, ...titled(text) },
+      note: { date: q.year, ...titled(asTyped) },
       said: `Kept. ${startsLine(a, q.year) || `It’s in My story, ${q.year}.`}`,
       open: { title: `Open ${q.year}`, path: `/year/${q.year}` },
     };
@@ -503,7 +508,7 @@ export function landing(q: Question, words: string, year: string, a: AskLife, mi
   if (q.kind === 'trip' && q.trip) {
     return {
       ...base,
-      note: { date: q.trip.start, ...titled(text) },
+      note: { date: q.trip.start, ...titled(asTyped) },
       said: `Kept. It’s with my trip to ${q.trip.place}, ${when(q.trip.start.slice(0, 7))}.`,
       open: { title: 'Open the trip', path: `/trip/${q.trip.start}` },
     };
@@ -511,14 +516,24 @@ export function landing(q: Question, words: string, year: string, a: AskLife, mi
   if (q.kind === 'home' && q.from && q.until) {
     return { ...base, said: 'Kept.', open: null, home: offer(q.from, q.until) };
   }
-  // fixed questions
-  const note = y && q.noteAs ? { date: y, title: `${q.noteAs}${text}`, note: '' } : null;
+  // fixed questions: a short frame before a few words of mine ("Born in Brno"), never when my words already say it or
+  // when I wrote more than a line; my words themselves are never changed
+  const short = titled(asTyped).note === '' && titled(asTyped).title.replace(/[.!?…]$/, '') === asTyped.replace(/[.!?…]$/, '');
+  const framed = q.noteAs && short && !q.saysIt?.test(asTyped) ? { title: `${q.noteAs}${asTyped}`, note: '' } : titled(asTyped);
+  const note = y && q.noteAs ? { date: y, ...framed } : null;
   const from = q.id === 'grew-up' ? grewUpFrom(a, mine) : y;
   const home = q.place && from ? offer(from, '', q.id === 'born') : null;
   if (note) {
     return { ...base, note, home, said: `Kept. ${startsLine(a, note.date) || `It’s in My story, ${note.date}.`}`, open: { title: `Open ${note.date}`, path: `/year/${note.date}` } };
   }
   return { ...base, home, said: home ? 'Kept.' : base.said, open: home ? null : base.open };
+}
+
+/** "I was born in Brno." → "Brno"; "Я родилась в Брно" → "Брно"; "Brno" stays "Brno". Only a sentence that is just the
+ * place: anything longer is kept whole, as typed. */
+export function townIn(words: string): string {
+  const found = /^(?:i was born|born|i grew up|grew up|i lived|i lived mostly|my first home(?: of my own)?(?: was)?|я родил(?:ась|ся)|я вырос(?:ла)?|я жил(?:а)?)\s+(?:in|в|во)\s+([^,.;!?]+?)[.!]?$/iu.exec(words.trim());
+  return found ? found[1].trim() : words.trim();
 }
 
 /** Where the home I grew up in starts: the year I was born, else the first years with no home known. */
