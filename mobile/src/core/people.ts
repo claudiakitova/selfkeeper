@@ -255,3 +255,9 @@ export function beforeCall(
 function end(text: string): string {
   return /[.!?…)"”»]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`;
 }
+
+/** The people People's "Lately" may name (in touch most, new in my life, drifted apart): never someone who has died or
+ * that I keep out of Today. `nameOf` gives each item's name as People lists it. */
+export function stillInTouch<T>(items: T[], nameOf: (item: T) => string, mine: Mine): T[] {
+  return items.filter((item) => !outOfTouch(mine, nameOf(item)));
+}

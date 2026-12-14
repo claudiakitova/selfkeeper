@@ -15,6 +15,7 @@ import type { Person } from '../../../core/life.ts';
 import { chatName, driftLine, findPeople, showInTouch, type Order } from '../../../core/me.ts';
 import { lately } from '../../../core/moments.ts';
 import { headingWords, latelyHeading, stacked as isStacked } from '../../../core/person.ts';
+import { stillInTouch } from '../../../core/people.ts';
 import { Avatar, Button, Card, Group, IconTile, Label, Screen, Segmented, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { FindField, PersonRow } from '../../../ui/me/parts';
@@ -25,12 +26,22 @@ import { useColors } from '../../../ui/theme';
 const FIRST = 40;
 
 export default function People() {
-  const { life, today } = useLife();
+  const { life, today, mine } = useLife();
   const c = useColors();
   const [query, setQuery] = useState('');
   const [order, setOrder] = useState<Order>('most');
   const [all, setAll] = useState(false);
-  const recent = useMemo(() => (life ? lately(life, today) : null), [life, today]);
+  // never names someone who has died or that I keep out of Today
+  const recent = useMemo(() => {
+    const found = life ? lately(life, today) : null;
+    if (!found) return null;
+    return {
+      ...found,
+      people: stillInTouch(found.people, ([name]) => name, mine),
+      newer: stillInTouch(found.newer, (name) => name, mine),
+      drifted: stillInTouch(found.drifted, (d) => d.name, mine),
+    };
+  }, [life, today, mine]);
   const found = useMemo(() => findPeople(life?.people ?? [], query, order), [life, query, order]);
   // "In touch most" only when it isn't the same people as the first rows of Everyone, sorted by messages whatever the
   // order chosen: before, sorting A to Z made the block appear

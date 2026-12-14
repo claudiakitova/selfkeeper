@@ -39,7 +39,8 @@ import { Avatar, Button, Card, Screen, T } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
 import { Fold } from '../../../../ui/me/parts';
 import { MonthRows, Replies, SectionHeading, YearBars } from '../../../../ui/person';
-import { WhoLine } from '../../../../ui/people/parts';
+import { Marks, WhoLine } from '../../../../ui/people/parts';
+import { goneLine, goneWhen, isGone } from '../../../../core/people.ts';
 import { type, useColors } from '../../../../ui/theme';
 
 const FIRST = 5; // notes and posts shown before "Show more"
@@ -66,7 +67,7 @@ function keep<K extends object, V>(map: WeakMap<K, V>, key: K, make: () => V): V
 
 export default function PersonPage() {
   const { name } = useLocalSearchParams<{ name: string }>();
-  const { life, files, notes } = useLife();
+  const { life, files, notes, mine } = useLife();
   const [shown, setShown] = useState(FIRST);
   const c = useColors();
   const { width, fontScale } = useWindowDimensions();
@@ -106,6 +107,8 @@ export default function PersonPage() {
   const first = firstName(person);
   const button = draftButton(person, end);
   const ready = named?.who === person.name ? named.entries : null;
+  // someone who has died: the page goes quiet, no draft, no counts, no "last on" as if waiting
+  const gone = isGone(mine, person.name);
   const more = ready ? Math.min(STEP, ready.length - shown) : 0;
 
   return (
@@ -124,12 +127,16 @@ export default function PersonPage() {
         </View>
       </View>
       <WhoLine person={person} named={ready} />
-      <View style={{ gap: 4 }}>
-        <T soft>{personLine(person)}</T>
-        {birthday ? <T soft>{birthdayLine(birthday)}</T> : null}
-      </View>
+      {gone ? (
+        <T>{goneLine(person, goneWhen(mine, person.name))}</T>
+      ) : (
+        <View style={{ gap: 4 }}>
+          <T soft>{personLine(person)}</T>
+          {birthday ? <T soft>{birthdayLine(birthday)}</T> : null}
+        </View>
+      )}
 
-      {drafts ? (
+      {drafts && !gone ? (
         <View style={{ gap: 8 }}>
           <Button
             title={button.title}
@@ -166,6 +173,8 @@ export default function PersonPage() {
           ) : null}
         </Fold>
       ) : null}
+
+      <Marks person={person} />
     </Screen>
   );
 }

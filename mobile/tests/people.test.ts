@@ -8,7 +8,18 @@ import { records } from '../src/core/ask.ts';
 import { buildLife, type Person } from '../src/core/life.ts';
 import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
 import { mentions } from '../src/core/person.ts';
-import { sourceWords, whoIs, whoSuggestions } from '../src/core/people.ts';
+import {
+  goneLine,
+  goneWhen,
+  isClose,
+  isGone,
+  isQuiet,
+  outOfTouch,
+  sourceWords,
+  stillInTouch,
+  whoIs,
+  whoSuggestions,
+} from '../src/core/people.ts';
 import { Towns } from '../src/core/places.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 
@@ -49,4 +60,52 @@ test('who someone is to me: suggested only from my own notes that name them, wit
   );
   assert.equal(whoSuggestions(made)[1].day, '2024-01-01');
   assert.deepEqual(whoSuggestions([]), []);
+});
+
+test('someone who has died: said by me, with when only if I said it, and undone the same way', () => {
+  let mine: Mine = {};
+  assert.equal(isGone(mine, 'Grandpa'), false);
+  mine = withMine(mine, mineKey.personGone('Grandpa'), 'March 2026');
+  assert.equal(isGone(mine, 'Grandpa'), true);
+  assert.equal(goneWhen(mine, 'Grandpa'), 'March 2026');
+  assert.equal(isGone(mine, 'Grandpa Joe'), false);
+  mine = withMine(mine, mineKey.personGone('Grandpa'), 'yes');
+  assert.equal(isGone(mine, 'Grandpa'), true);
+  assert.equal(goneWhen(mine, 'Grandpa'), null);
+  mine = withMine(mine, mineKey.personGone('Grandpa'), null);
+  assert.equal(isGone(mine, 'Grandpa'), false);
+});
+
+test('the line that says it uses my words as I typed them, never "in on" and never a softer word', () => {
+  assert.equal(goneLine(grandpa, 'March 2026'), 'Grandpa died in March 2026.');
+  assert.equal(goneLine(grandpa, '2026'), 'Grandpa died in 2026.');
+  assert.equal(goneLine(grandpa, 'on March 3, 2026.'), 'Grandpa died on March 3, 2026.');
+  assert.equal(goneLine(grandpa, 'last spring'), 'Grandpa died last spring.');
+  assert.equal(goneLine(grandpa, 'yesterday'), 'Grandpa died yesterday.');
+  assert.equal(goneLine(grandpa, 'в марте 2026'), 'Grandpa died в марте 2026.');
+  assert.equal(goneLine(grandpa, null), 'Grandpa has died.');
+  assert.equal(goneLine(who('Anna Berg'), null), 'Anna has died.');
+});
+
+test('kept out of Today, one of my people: my marks, each undone in the same place', () => {
+  let mine: Mine = withMine({}, mineKey.personQuiet('Daniel Ross'), 'yes');
+  assert.equal(isQuiet(mine, 'Daniel Ross'), true);
+  assert.equal(outOfTouch(mine, 'Daniel Ross'), true);
+  assert.equal(outOfTouch(mine, 'Anna Berg'), false);
+  mine = withMine(mine, mineKey.personGone('Grandpa'), 'yes');
+  assert.equal(outOfTouch(mine, 'Grandpa'), true); // gone counts too, without a quiet mark
+  assert.equal(isQuiet(mine, 'Grandpa'), false);
+  mine = withMine(mine, mineKey.personQuiet('Daniel Ross'), null);
+  assert.equal(outOfTouch(mine, 'Daniel Ross'), false);
+  mine = withMine(mine, mineKey.personClose('Leo Hart'), 'yes');
+  assert.equal(isClose(mine, 'Leo Hart'), true);
+  assert.equal(isClose(mine, 'Anna Berg'), false);
+});
+
+test("People's Lately never names someone who has died or that I keep out of Today", () => {
+  const mine = withMine(withMine({}, mineKey.personGone('Grandpa'), 'March 2026'), mineKey.personQuiet('Daniel Ross'), 'yes');
+  const close: [string, number][] = [['Anna Berg', 90], ['Grandpa', 40], ['Leo Hart', 80]];
+  assert.deepEqual(stillInTouch(close, ([name]) => name, mine).map(([name]) => name), ['Anna Berg', 'Leo Hart']);
+  const drifted = [{ name: 'Daniel Ross', then: 64, now: 3 }];
+  assert.deepEqual(stillInTouch(drifted, (d) => d.name, mine), []);
 });
