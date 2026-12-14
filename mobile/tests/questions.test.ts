@@ -329,3 +329,55 @@ test('small helpers: a typed year, a note title, a home’s time in words', () =
   assert.equal(homeSpan('1982', '2019-02'), 'from 1982 to Feb 2019');
   assert.equal(homeSpan('1982', ''), 'from 1982');
 });
+
+test('the marks hold: nobody gone or quiet and no time in care comes up unless I ask for it on the question page', () => {
+  let mine: Mine = {
+    [mineKey.personGone('Grandpa')]: 'March 2026',
+    [mineKey.personQuiet('Daniel Ross')]: 'yes',
+    [mineKey.care('2021')]: 'yes',
+    [mineKey.care('2023-05')]: 'the hospital',
+  };
+  // a question touches a time in care when any year it names is 2021 or 2023 (a month in care keeps its year out)
+  const inCare = (q: Question) => {
+    const from = Number(q.from ?? q.year ?? q.trip?.start.slice(0, 4) ?? 0);
+    const until = Number(q.until ?? from);
+    return (from <= 2021 && until >= 2021) || (from <= 2023 && until >= 2023) || /2021|2023/.test(q.words);
+  };
+  const gonePerson = (q: Question) => q.person === 'Grandpa' || q.words.includes('Grandpa');
+  const quietPerson = (q: Question) => q.person === 'Daniel Ross' || q.words.includes('Daniel');
+  const check = (where: string, q: Question | null | undefined, goneOk = false) => {
+    if (!q) return;
+    assert.ok(!quietPerson(q), `${where}: ${q.words}`);
+    assert.ok(!inCare(q), `${where}: ${q.words}`);
+    if (goneOk && gonePerson(q)) assert.ok(!/Who is Grandpa/.test(q.words), `${where}: ${q.words}`);
+    else assert.ok(!gonePerson(q), `${where}: ${q.words}`);
+  };
+  // Mira's life, with a few answers kept so the heavy questions are open too, and when I was born so the years before
+  // my data are asked about
+  for (const q of FIXED.filter((x) => !x.heavy).slice(0, SETTLED)) mine = answer(mine, q, 'Brno', q.askYear ? '1982' : '', mira);
+  const fresh: Mine = { ...mine };
+  for (const key of Object.keys(fresh)) if (key.startsWith('answer:') || key.startsWith('ask:')) delete fresh[key];
+  for (const m of [fresh, mine]) {
+    // the card on Me, every day for two years, and what it shows once a question is dealt with
+    for (let d = 0; d < 731; d++) {
+      const day = new Date(Date.UTC(2026, 0, 1 + d)).toISOString().slice(0, 10);
+      check(`pickQuestion ${day}`, pickQuestion(mira, m, day));
+      const card = cardToday(mira, m, day);
+      check(`cardToday ${day}`, card && 'ask' in card ? card.ask : card?.done.question);
+    }
+    // every gap the life raises: Grandpa only gently (the page lists him for "Ask me something else")
+    for (const q of gapQuestions(mira, m, TODAY)) check('gapQuestions', q, true);
+    // "Ask me something else" on the question page, as far as it goes
+    const seen: string[] = [];
+    for (let q = anotherQuestion(mira, m, TODAY, []); q; q = anotherQuestion(mira, m, TODAY, seen)) {
+      check('anotherQuestion', q, true);
+      seen.push(q.id);
+    }
+  }
+  // where I asked by name: a question opened by its id says it as it is, in the past tense for someone gone
+  assert.equal(questionById('person:Grandpa', mira, mine)?.words, 'Who was Grandpa to me?');
+  // dealt with on the question page, a question about him never shows on Me's card
+  const there = answer(mine, questionById('person:Grandpa', mira, mine) as Question, 'my grandfather', '', mira);
+  assert.equal(cardToday(mira, there, TODAY), null);
+  assert.equal(doneToday(mira, there, TODAY)?.question.words, 'Who was Grandpa to me?');
+});
