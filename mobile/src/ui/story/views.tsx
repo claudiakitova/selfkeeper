@@ -128,6 +128,19 @@ export function YearsView({ life }: { life: Life }) {
           ) : null}
         </View>
       ))}
+      {/* the firsts and the numbers, one quiet row after the story itself */}
+      <RowCard>
+        <PictureRow
+          first
+          quiet
+          cover={null}
+          icon="star"
+          title="My life so far"
+          line="Firsts and numbers"
+          hint="Opens my firsts and numbers"
+          onPress={() => router.push('/sofar')}
+        />
+      </RowCard>
     </View>
   );
 }
