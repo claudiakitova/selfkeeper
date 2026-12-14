@@ -92,7 +92,7 @@ test("a tester's everyday questions about Mira, as on the computer", async () =>
   ]);
   assert.equal(best('Did I ever go to Mars?', 30).length, 0); // a name no record has
   assert.equal(best('Did I read "War and Peace"?', 30).length, 0); // a phrase no record has
-  // feelings find the mood diary, not a chat line that says "Happy birthday!!", and "happy" puts the happiest month first
+  // feelings find the mood diary, not a chat line, and "happy" puts the happiest month first
   assert.equal(line(best('was I happy last year?', 1)[0]), 'Apr 2025 · mood · Mood mostly rad (14 days)');
   assert.ok(!best('was I happy last year?', 10).some((entry) => entry.kind === 'chat'));
   assert.match(line(best('How many steps did I walk in April 2025?', 1)[0]), /^Apr 2025 · steps/);

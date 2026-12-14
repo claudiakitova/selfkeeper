@@ -155,8 +155,8 @@ class Twin(unittest.TestCase):
         found = twin.pairs(lifekeeper.build(str(ROOT / "demo" / "exports"), []))
         first = lambda message: twin.draft(found, [], message)  # noqa: E731
         for russian, english, reply in [("Ты покормила Пикселя?", "Did you feed Pixel?", "twice. she says it was once"),
-                                        ("С днём рождения!!", "Happy birthday!!", "thank you!! cake at mine on Sunday"),
-                                        ("С днем рождения!!", "Happy birthday!!", "thank you!! cake at mine on Sunday"),  # ё or е
+                                        ("Ты дома?", "Are you home?", "ten minutes away"),
+                                        ("Как дела на работе?", "How is work?", "busy, but I like it"),
                                         ("Кофе в субботу?", "Coffee on Saturday?", "yes! the usual place at 11?"),
                                         ("КАК ДЕЛА НА РАБОТЕ", "How is work?", "busy, but I like it")]:  # case, punctuation
             shown = first(russian)
@@ -164,6 +164,7 @@ class Twin(unittest.TestCase):
             self.assertEqual((shown.get("loose"), shown["language"]), (None, "en"), russian)  # said: the closest is in English
             self.assertNotIn("language", first(english), english)
         self.assertEqual(twin.tokens("С днём рождения!!"), twin.tokens("Happy birthday!!"))
+        self.assertEqual(twin.tokens("С днем рождения!!"), twin.tokens("С днём рождения!!"))  # ё or е
         self.assertEqual(twin.tokens("Кофе в субботу?"), ["coffe", "в", "saturday"])
         # an English message finds a Russian one, and the same language comes first
         night = first("Good night, honey")

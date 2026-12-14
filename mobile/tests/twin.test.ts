@@ -62,8 +62,8 @@ test('a Russian message finds my replies to English ones, and says so (testers, 
   const { found } = await mira();
   for (const [russian, english, reply] of [
     ['Ты покормила Пикселя?', 'Did you feed Pixel?', 'twice. she says it was once'],
-    ['С днём рождения!!', 'Happy birthday!!', 'thank you!! cake at mine on Sunday'],
-    ['С днем рождения!!', 'Happy birthday!!', 'thank you!! cake at mine on Sunday'],
+    ['Ты дома?', 'Are you home?', 'ten minutes away'],
+    ['Как дела на работе?', 'How is work?', 'busy, but I like it'],
     ['Кофе в субботу?', 'Coffee on Saturday?', 'yes! the usual place at 11?'],
     ['КАК ДЕЛА НА РАБОТЕ', 'How is work?', 'busy, but I like it'],
   ]) {
@@ -75,6 +75,7 @@ test('a Russian message finds my replies to English ones, and says so (testers, 
     assert.ok(same.kind === 'found' && same.language === undefined, english);
   }
   assert.deepEqual(tokens('С днём рождения!!'), tokens('Happy birthday!!'));
+  assert.deepEqual(tokens('С днем рождения!!'), tokens('С днём рождения!!')); // ё or е
   const night = await draft(found, [], 'Good night, honey');
   assert.ok(night.kind === 'found' && !night.language);
   assert.deepEqual(night.examples.slice(0, 2).map((pair) => pair.said), ['Good night, my dear', 'Спокойной ночи']); // the same language first
