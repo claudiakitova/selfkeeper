@@ -38,11 +38,14 @@ export type Source = {
   computer?: boolean;
   /** what Selfkeeper counts when it has read this service's download */
   reads: string[];
+  /** who the email with the link comes from, as the steps say it, when the copy comes by email */
+  email?: string;
 };
 
 export const SOURCES: Source[] = [
   {
     id: 'google',
+    email: 'Google',
     reads: ['calendar events', 'YouTube videos watched', 'searches', 'Keep notes'],
     name: 'Google',
     gives: 'Calendar, YouTube, searches and more',
@@ -66,6 +69,7 @@ export const SOURCES: Source[] = [
   },
   {
     id: 'instagram',
+    email: 'Instagram',
     reads: ['Instagram posts', 'Instagram chats', 'Instagram stories'],
     name: 'Instagram',
     gives: 'My posts, stories and comments, with dates',
@@ -81,6 +85,7 @@ export const SOURCES: Source[] = [
   },
   {
     id: 'facebook',
+    email: 'Facebook',
     reads: ['Facebook posts', 'Messenger chats'],
     name: 'Facebook',
     gives: 'My posts, check-ins and messages',
@@ -96,6 +101,7 @@ export const SOURCES: Source[] = [
   },
   {
     id: 'spotify',
+    email: 'Spotify',
     reads: ['songs played (Spotify)'],
     name: 'Spotify',
     gives: 'What I listened to, month by month',
@@ -110,6 +116,7 @@ export const SOURCES: Source[] = [
   },
   {
     id: 'netflix',
+    email: 'Netflix',
     reads: ['Netflix titles watched'],
     name: 'Netflix',
     gives: 'The series and films I watched',
@@ -120,6 +127,7 @@ export const SOURCES: Source[] = [
   },
   {
     id: 'linkedin',
+    email: 'LinkedIn',
     reads: ['LinkedIn positions'],
     name: 'LinkedIn',
     gives: 'My jobs and their dates',
@@ -250,3 +258,19 @@ export function byWait(sources: Source[] = SOURCES): { when: string; names: stri
 }
 
 export type SourceState = { status: 'asked' | 'have' | 'skip'; on: string };
+
+/** "Dec 13" this year, "Dec 13, 2025" another year: the day I asked for a copy. */
+export function askedOn(day: string, today: string): string {
+  const [y, m, d] = day.split('-').map(Number);
+  const short = `${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1]} ${d}`;
+  return day.slice(0, 4) === today.slice(0, 4) ? short : `${short}, ${y}`;
+}
+
+/**
+ * While I wait for a copy I asked for: when I asked, how long the service takes (the card's own wait, nothing more), and
+ * whose email to look for. "Asked for on Dec 13. Ready in hours to a few days: look for an email from Google."
+ */
+export function waitingLine(source: Pick<Source, 'wait' | 'email' | 'name'>, asked: string, today: string): string {
+  const look = source.email ? `: look for an email from ${source.email}.` : '.';
+  return `Asked for on ${askedOn(asked, today)}. ${source.wait}${look}`;
+}

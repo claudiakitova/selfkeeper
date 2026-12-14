@@ -10,7 +10,7 @@ import { Alert, Linking, Pressable, StyleSheet, TextInput, View } from 'react-na
 import { count, localDay, thousands, when } from '../../../core/dates.ts';
 import { nextWords, stages, STAGES, type Stage } from '../../../core/me.ts';
 import { alsoIn, building, inWords, showBar, toldLine, type Part } from '../../../core/progress.ts';
-import { SOURCES, type Opener, type Source } from '../../../core/sources.ts';
+import { SOURCES, waitingLine, type Opener, type Source } from '../../../core/sources.ts';
 import { Button, Card, Chip, Group, Icon, IconTile, Label, Screen, T, type IconName } from '../../../ui/kit';
 import { android } from '../../../ui/device';
 import { useLife } from '../../../ui/LifeContext';
@@ -303,13 +303,13 @@ function SourceCard({
   last: string;
   startOpen?: boolean;
 }) {
-  const { checklist } = useLife();
+  const { checklist, today } = useLife();
   const [open, setOpen] = useState(startOpen);
   const state = checklist[source.id];
   const status = read
     ? 'In my digital self'
     : state?.status === 'asked'
-      ? `Asked for on ${when(state.on)}`
+      ? waitingLine(source, state.on, today)
       : state?.status === 'have'
         ? 'Downloaded: add the file'
         : state?.status === 'skip'
