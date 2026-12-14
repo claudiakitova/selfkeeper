@@ -159,12 +159,18 @@ const WARM_PATTERN = new RegExp(
 );
 const HEARTS = /[❤♥💕💖💗💓💞💘💝😘🥰😍🤗]/u;
 
-/** How warm a message is: its warm phrases added up, a heart or a hug counted once. 0 when none. */
+/** How warm a message is: its warm phrases added up, a heart counted once. A thank-you or a "well done" only add to a
+ * message that is warm already ("thank you, my dear"): on their own, or together, they make 0. */
 export function warmth(text: string): number {
   const low = text.toLowerCase().replace(/ё/g, 'е');
   let score = HEARTS.test(text) ? 2 : 0;
-  for (const found of low.matchAll(WARM_PATTERN)) score += WARMTH.get(found[0]) ?? 0;
-  return score;
+  let strongest = score;
+  for (const found of low.matchAll(WARM_PATTERN)) {
+    const weight = WARMTH.get(found[0]) ?? 0;
+    score += weight;
+    if (weight > strongest) strongest = weight;
+  }
+  return strongest >= 2 ? score : 0;
 }
 
 /** One warm thing they wrote me, with the day they wrote it (the newest time, when they wrote it more than once). */
@@ -172,8 +178,8 @@ export type Warm = { day: string; said: string };
 
 /**
  * The warmest things this person wrote me, warmest first, then the newest: the messages my replies answered (the life
- * keeps their message with each of my replies). A thank-you alone isn't enough: it takes a 2 ("happy birthday", "my
- * dear") to be here. The same words written again show once, with the newest day. None for a group chat. One pass over
+ * keeps their message with each of my replies). A thank-you alone isn't enough: it takes a warm phrase ("happy
+ * birthday", "my dear", a heart) to be here. The same words written again show once, with the newest day. None for a group chat. One pass over
  * the replies and one pattern made once, so a life of twenty thousand replies doesn't hold the page.
  */
 export function theirWords(found: Pair[], person: Pick<Person, 'name' | 'group'>, least = 2): Warm[] {

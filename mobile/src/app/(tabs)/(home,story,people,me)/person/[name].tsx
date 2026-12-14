@@ -39,12 +39,14 @@ import { Avatar, Button, Card, Screen, T } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
 import { Fold } from '../../../../ui/me/parts';
 import { MonthRows, Replies, SectionHeading, YearBars } from '../../../../ui/person';
-import { Marks, WhoLine } from '../../../../ui/people/parts';
-import { goneLine, goneWhen, isGone } from '../../../../core/people.ts';
+import { Marks, TheirWords, WhoLine } from '../../../../ui/people/parts';
+import { goneLine, goneWhen, isGone, theirWords } from '../../../../core/people.ts';
 import { type, useColors } from '../../../../ui/theme';
 
 const FIRST = 5; // notes and posts shown before "Show more"
 const STEP = 20; // how many more each tap shows
+const WARM_FIRST = 3; // their warm words shown at first: a few, so each one is read
+const WARM_STEP = 5;
 
 // worked out once per life and kept while it lasts, so the second person's page opens without reading it all again
 const allLines = new WeakMap<Life, { files: FileLife; notes: Note[]; lines: Entry[] }>();
@@ -75,6 +77,9 @@ export default function PersonPage() {
   const person = life?.people.find((p) => p.name === name);
   const found = useMemo(() => keep(allPairs, files, () => pairs(files)), [files]);
   const replies = useMemo(() => (person ? lastReplies(found, person) : []), [found, person]);
+  // one pass over my replies with one pattern made once: quick enough to show with the page
+  const warm = useMemo(() => (person ? theirWords(found, person) : []), [found, person]);
+  const [warmShown, setWarmShown] = useState(WARM_FIRST);
   const drafts = useMemo(() => (person ? canDraft(found, person) : false), [found, person]);
   const end = useMemo(() => (life ? keep(allEnds, life, () => chatsEnd(life.people)) : ''), [life]);
   const birthday = useMemo(() => (life && person ? keep(allBirthdays, life, () => birthdays(life)).get(person.name) : undefined), [life, person]);
@@ -145,6 +150,16 @@ export default function PersonPage() {
           />
           <T style={{ textAlign: 'center' }}>Only a draft, for me to read. Nothing is sent.</T>
         </View>
+      ) : null}
+
+      {warm.length ? (
+        <>
+          <SectionHeading title={`${first}'s words to me`} />
+          <TheirWords words={warm.slice(0, warmShown)} />
+          {warm.length > warmShown ? (
+            <Button title="Show more" kind="quiet" onPress={() => setWarmShown(warmShown + WARM_STEP)} />
+          ) : null}
+        </>
       ) : null}
 
       {replies.length ? (

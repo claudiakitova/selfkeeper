@@ -8,6 +8,7 @@ import { records } from '../src/core/ask.ts';
 import { buildLife, type Person } from '../src/core/life.ts';
 import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
 import { mentions } from '../src/core/person.ts';
+import { pairs, type Pair } from '../src/core/twin.ts';
 import {
   goneLine,
   goneWhen,
@@ -17,6 +18,8 @@ import {
   outOfTouch,
   sourceWords,
   stillInTouch,
+  theirWords,
+  warmth,
   whoIs,
   whoSuggestions,
 } from '../src/core/people.ts';
@@ -108,4 +111,46 @@ test("People's Lately never names someone who has died or that I keep out of Tod
   assert.deepEqual(stillInTouch(close, ([name]) => name, mine).map(([name]) => name), ['Anna Berg', 'Leo Hart']);
   const drifted = [{ name: 'Daniel Ross', then: 64, now: 3 }];
   assert.deepEqual(stillInTouch(drifted, (d) => d.name, mine), []);
+});
+
+const found = pairs(files);
+
+test('their words to me: the warmest things they wrote, each once with its newest day, warmest first', () => {
+  const words = theirWords(found, grandpa);
+  assert.equal(words[0].said, 'Love you, sweetheart'); // "love you" and "sweetheart": the warmest
+  assert.equal(words[0].day, '2025-08-17'); // written many times: once, with the newest day
+  assert.equal(new Set(words.map((w) => w.said)).size, words.length);
+  assert.ok(words.some((w) => w.said === 'How are you, sweetheart?'));
+  assert.ok(!words.some((w) => w.said === 'The tomatoes are ripe')); // kind, but not warm words
+  const anna = theirWords(found, who('Anna Berg')).map((w) => w.said);
+  assert.ok(anna.includes('I miss you'));
+  assert.ok(anna.includes('Happy birthday!!'));
+  // nothing warm found: nothing to show, and never for a group chat
+  assert.deepEqual(theirWords(found, who('Book club (group)')), []);
+  const colleague: Pair[] = [{ day: '2023-07-27', person: 'Daniel Ross', said: 'Thanks, nice work on the layout', reply: 'thank you!' }];
+  assert.deepEqual(theirWords(colleague, who('Daniel Ross')), []); // a thank-you alone isn't the warmest
+});
+
+test('warm words in English and Russian, as whole words, with hearts', () => {
+  assert.ok(warmth('Люблю тебя, родная') >= 3);
+  assert.ok(warmth('С днём рождения!') >= 2); // ё read as е
+  assert.ok(warmth('Скучаю') >= 3);
+  assert.ok(warmth('see you ❤️') >= 2);
+  assert.equal(warmth('I love your new flat'), 0); // "love you" inside "love your" is not it
+  assert.equal(warmth('The meeting is at 5'), 0);
+  assert.equal(warmth('дорогой телефон'), 0);
+  assert.equal(warmth('Thanks, nice work on the layout'), 0);
+  assert.ok(warmth('Thank you, my dear') > warmth('my dear'));
+});
+
+test('their words to me on a life of 20,000 replies: well under a moment', () => {
+  const many: Pair[] = [];
+  for (let i = 0; i < 20_000; i++) {
+    many.push({ day: `20${String(10 + (i % 15))}-0${1 + (i % 9)}-1${i % 9}`, person: i % 3 ? 'Anna Berg' : 'Leo Hart', said: i % 7 ? `see you at ${i}` : `love you ${i % 50}`, reply: 'ok' });
+  }
+  const start = performance.now();
+  const words = theirWords(many, who('Anna Berg'));
+  const took = performance.now() - start;
+  assert.ok(words.length > 0);
+  assert.ok(took < 300, `took ${took} ms`);
 });
