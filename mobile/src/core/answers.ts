@@ -1067,17 +1067,23 @@ const homesShape: Shape = (found, reading) => {
     const places = joined([...new Set(runs.map(([place]) => place))]);
     return { text: `${capital(during(time[0]))} I lived in ${places}.`, records: runs.map((run) => run[3]) };
   }
+  // "since" reads as "to now": only when my data reaches the month before this one; else it says where my data ends
+  const stale = end < reading.today - 1;
   const parts = runs.map(([place, first, last]) => {
     if (russian) {
-      return last >= end
-        ? `с ${ru.OF_MONTHS[first % 12]} ${Math.floor(first / 12)} года я живу ${inRu(place)}`
-        : `${ru.during(first, last)} мой дом был ${inRu(place)}`;
+      if (last >= end && !stale) return `с ${ru.OF_MONTHS[first % 12]} ${Math.floor(first / 12)} года я живу ${inRu(place)}`;
+      return `${ru.during(first, last)} мой дом был ${inRu(place)}${last >= end ? '; на этом мои данные заканчиваются' : ''}`;
     }
+    if (last >= end && stale) return `in ${place} from ${monthSaid(first)} to ${monthSaid(last)}, where my data ends`;
     return last >= end ? `in ${place} since ${monthSaid(first)}` : `in ${place} from ${monthSaid(first)} to ${monthSaid(last)}`;
   });
   if (russian) return { text: `${capital(parts.join('; '))}.`, records: runs.map((run) => run[3]) };
   const current = runs[runs.length - 1][2] >= end;
-  if (parts.length === 1) return { text: current ? `I've lived ${parts[0]}.` : `I lived ${parts[0]}.`, records: [runs[0][3]] };
+  if (parts.length === 1 && current && stale) {
+    const [place, first, last, entry] = runs[0];
+    return { text: `From ${monthSaid(first)} to ${monthSaid(last)}, where my data ends, I lived in ${place}.`, records: [entry] };
+  }
+  if (parts.length === 1) return { text: current && !stale ? `I've lived ${parts[0]}.` : `I lived ${parts[0]}.`, records: [runs[0][3]] };
   return { text: `I lived ${parts.join(', then ')}.`, records: runs.map((run) => run[3]).reverse() };
 };
 

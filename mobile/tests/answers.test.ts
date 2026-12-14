@@ -256,7 +256,8 @@ test('what seven testers asked on Dec 13, 2026 and got the wrong top result for,
   assert.equal(said('how many steps did I walk in 2023'), 'My step counts start in January 2024 and end in June 2025, so I have none for 2023.');
   assert.equal(said('how did I sleep last summer'), 'My sleep records start in January 2024 and end in June 2025, so I have none for June to August 2026. The latest summer I have for this is 2025. In June 2025 I slept 7 h 24 min a night on average.');
   // 8. where I lived
-  assert.equal(said('where did I live'), "I've lived in Berlin since January 2019.");
+  assert.equal(said('where did I live'), 'From January 2019 to August 2025, where my data ends, I lived in Berlin.');
+  assert.equal(summary(mine, 'where did I live', '2025-09-10')?.text, "I've lived in Berlin since January 2019."); // data a month old
   assert.equal(said('where did I live in 2022'), 'In 2022 I lived in Berlin.');
   // 9. photos in a place with a typo
   assert.equal(said('how many pics in japn'), 'I took 26 photos in Japan, all in Tokyo.');
@@ -312,7 +313,7 @@ test('every sentence in the question\'s language, with Russian cases, family wor
     ["когда я была в Токио", "Я была в Токио 5–18 апреля 2025."],
     ["где я была летом 2021", "С июня по август 2021 у меня была поездка: Лиссабон и Синтра (Португалия), 13–21 августа 2021, 9 дней."],
     ["where was I in summer 2021", "From June to August 2021 I went to Lisbon and Sintra (Portugal), Aug 13 to 21, 2021, 9 days."],
-    ["где я жила", "С января 2019 года я живу в Берлине."],
+    ["где я жила", "С января 2019 по август 2025 мой дом был в Берлине; на этом мои данные заканчиваются."],
     ["сколько дней я была в Стамбуле", "В Стамбуле я провела 5 дней: 19–23 мая 2023."],
     ["сколько я спала в апреле 2025", "В апреле 2025 я спала в среднем 7 ч 13 мин за ночь."],
     ["сколько раз я ездила в Лиссабон", "Я ездила в Лиссабон 2 раза: в августе 2021 и в июле 2022."],

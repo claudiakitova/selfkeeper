@@ -1056,19 +1056,25 @@ def homes(found, reading):
             verb = past(reading, "я жила", "я жил")
             return opening(time, f"{verb} {where}." if verb else f"мой дом был {where}."), [run[3] for run in runs]
         return f"{capital(during(time[0]))} I lived in {places}.", [run[3] for run in runs]
+    stale = end < reading["today"] - 1  # "since" reads as "to now": only when my data reaches the month before this one
     parts_ = []
     for place, first, last, _ in runs:
         if russian:
             where = ru.place_in(place) or f"в {place}"
-            parts_.append(f"с {ru.OF_MONTHS[first % 12]} {first // 12} года я живу {where}" if last >= end else
-                          f"{ru.during(first, last)} мой дом был {where}")
+            parts_.append(f"с {ru.OF_MONTHS[first % 12]} {first // 12} года я живу {where}" if last >= end and not stale else
+                          f"{ru.during(first, last)} мой дом был {where}" + ("; на этом мои данные заканчиваются" if last >= end else ""))
+        elif last >= end and stale:
+            parts_.append(f"in {place} from {month_said(first)} to {month_said(last)}, where my data ends")
         else:
             parts_.append(f"in {place} since {month_said(first)}" if last >= end else f"in {place} from {month_said(first)} to {month_said(last)}")
     if russian:
         return capital("; ".join(parts_)) + ".", [run[3] for run in runs]
     current = runs[-1][2] >= end
+    if len(parts_) == 1 and current and stale:
+        place, first, last, record = runs[0]
+        return f"From {month_said(first)} to {month_said(last)}, where my data ends, I lived in {place}.", [record]
     if len(parts_) == 1:
-        return (f"I've lived {parts_[0]}." if current else f"I lived {parts_[0]}."), [runs[0][3]]
+        return (f"I've lived {parts_[0]}." if current and not stale else f"I lived {parts_[0]}."), [runs[0][3]]
     return f"I lived {', then '.join(parts_)}.", [run[3] for run in reversed(runs)]
 
 
