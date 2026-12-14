@@ -51,6 +51,8 @@ export type Reading = {
   top?: Entry | null;
   /** the whole question casefolded, short forms written out, with its times and kind phrases still in it */
   asked?: string;
+  /** what I wrote in my chats, each reply with the message before it (kind "chat") */
+  chats?: Entry[];
 };
 
 /** One or two sentences, and the records behind them, the most telling first. */
@@ -325,6 +327,18 @@ const who: Shape = (found, reading) => {
   return { text: said, records: backing(inOrder(low, high, chosen, most)) };
 };
 
+const ONE_SIDE = '\\bfrom\\b|\\bsen[dt]\\b|\\bgot\\b|\\breceiv\\w*|\\b(?:wrote|write|written)\\s+(?:to|me)\\b|\\bto\\s+me\\b';
+
+/** What to add when a question asks for one side ("from Mom", "I wrote to Mom") (answers.py: sides): my records count
+ * the messages of a chat, not who wrote them, so the sentence says the number is both of us together. */
+function sides(reading: Reading): string {
+  const { text } = reading;
+  const oneSideRu = `${RB}(?:от|мне|получил${L}*|отправил${L}*|прислал${L}*)(?!${L})|${RB}я\\s+(?:на)?писал`;
+  const both = has('\\beach\\s+other\\b|\\bbetween\\b', text) || hasR(`${RB}(?:друг\\s+друг|между)`, text);
+  if (both || !(reading.russian ? hasR(oneSideRu, text) : has(ONE_SIDE, text))) return '';
+  return reading.russian ? '; по моим данным не видно, кто сколько написал' : "; my data doesn't say who wrote how many";
+}
+
 /** How many messages I had with one person, overall or in a time. */
 const withPerson: Shape = (found, reading) => {
   const { text } = reading;
@@ -336,14 +350,14 @@ const withPerson: Shape = (found, reading) => {
   if (time === false) return null;
   if (time === null) {
     const person = people(found).find((one) => one.name === name);
-    return person ? { text: `${name} and I wrote ${count(person.messages, 'message')} to each other.`, records: [person.entry] } : null;
+    return person ? { text: `${name} and I wrote ${count(person.messages, 'message')} to each other${sides(reading)}.`, records: [person.entry] } : null;
   }
   const counted = messagesBetween(found, time[1], time[2]);
   if (!counted || !counted.low.has(name)) return null;
   const least = counted.low.get(name) === counted.high.get(name) ? '' : 'at least ';
   const theirs = counted.lines.filter((entry) => (items(entry.text) ?? []).some(([said]) => said === name));
   return {
-    text: `${capital(during(time[0]))} ${name} and I wrote ${least}${count(counted.low.get(name) as number, 'message')} to each other.`,
+    text: `${capital(during(time[0]))} ${name} and I wrote ${least}${count(counted.low.get(name) as number, 'message')} to each other${sides(reading)}.`,
     records: theirs,
   };
 };
@@ -924,6 +938,108 @@ const lostTouch: Shape = (found, reading) => {
 // ---------- homes ----------
 
 /** Where I lived, from the homes worked out from my photos (or told in my_homes.csv): overall or in a time. */
+// ---------- how someone is ----------
+
+const HOW_IS = '^\\s*how(?:[\'’]?s|\\s+is|\\s+are|\\s+was)\\b';
+const HOW_IS_WORDS = ['how', 'is', 's', 'are', 'doing', 'now', 'lately', 'these', 'days', 'today', 'going', 'feeling', 'my'];
+const HOW_IS_WORDS_RU = ['как', 'дела', 'поживает', 'чувству', 'себя', 'там', 'сейчас', 'у', 'мо'];
+
+/** A name after «про»: «маму», «дедушку»; any other name as it is written (answers.py: accusative_ru). */
+function accusativeRu(name: string): string {
+  const said = ru.personRu(name);
+  if (said === name) return name;
+  return said.endsWith('а') ? `${said.slice(0, -1)}у` : ru.personRu(name, 1);
+}
+
+/** "How is Grandpa doing?": the newest things I have about them, newest first: our last messages, then the last note
+ * or post of mine that names them, and when the last one is from (answers.py: how_is). My data can't know how anyone
+ * is today. */
+const howIs: Shape = (found, reading) => {
+  const { text } = reading;
+  const russian = Boolean(reading.russian);
+  if (reading.people.length !== 1 || reading.times.length) return null;
+  if (!(russian ? hasR(`${RB}как\\s+(?:дела|поживает|себя\\s+чувствует|там|сейчас|у)(?!${L})`, text) : has(HOW_IS, text))) return null;
+  const name = reading.people[0];
+  if ((russian ? leftoverRu(reading, HOW_IS_WORDS_RU, [name]) : leftover(reading, HOW_IS_WORDS, [name])).length) return null;
+  const person = people(found).find((one) => one.name === name);
+  if (!person) return null;
+  const lastMessage = (PERSON.exec(person.entry.text) as RegExpExecArray)[3];
+  const chats = (reading.chats ?? [])
+    .filter((entry) => entry.text.startsWith(`${name}: `))
+    .sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0))
+    .slice(0, 2);
+  const words = new Set([...(name.match(WORD) ?? []).map(casefold), ...(ru.FAMILY_RU.get(name.toLowerCase()) ?? [])]);
+  if (ru.FAMILY_RU.has(name.toLowerCase())) words.add(accusativeRu(name));
+  let note: Entry | null = null;
+  for (const entry of found) {
+    if (!MY_WORDS.includes(entry.kind) || entry.day.length < 7) continue;
+    if (!(entry.text.match(WORD) ?? []).some((word) => words.has(casefold(word)))) continue;
+    if (!note || entry.day > note.day) note = entry;
+  }
+  const records = [...chats, ...(note ? [note] : []), person.entry];
+  if (russian) {
+    let said = `Как сейчас дела у ${ru.personRu(name, 1)}, мои данные не знают. Самое новое: наше последнее сообщение ${ru.date(lastMessage)}`;
+    if (note) {
+      const what = ['my note', 'Keep note'].includes(note.kind) ? 'моя последняя заметка' : POSTS.includes(note.kind) ? 'мой последний пост' : 'моя последняя запись';
+      said += ` и ${what} про ${accusativeRu(name)} от ${ru.date(when(note.day))}`;
+    }
+    return { text: `${said}.`, records };
+  }
+  let said = `I can't know how ${name} is today. The newest I have is our last message, on ${lastMessage}`;
+  if (note) {
+    const what = ['my note', 'Keep note'].includes(note.kind) ? 'note' : POSTS.includes(note.kind) ? 'post' : note.kind === 'diary' ? 'diary line' : 'words';
+    said += `, and my last ${what} about ${name}, from ${when(note.day)}`;
+  }
+  return { text: `${said}.`, records };
+};
+
+// ---------- why I moved ----------
+
+const MY_WORDS = ['my note', 'Keep note', 'diary', 'Instagram story', 'comment', ...POSTS]; // lines in my own words
+const WHY_ASKED = '\\b(?:why|how\\s+come|what\\s+made\\s+me)\\b';
+const MOVED = '\\b(?:move|moved|moving|relocat\\w*)\\b';
+
+/** "Why did I move to Berlin?" when nothing in my own words is from around the move: said plainly, with my first lines
+ * from there, never a month's photo count (answers.py: why_moved). Null when my own words are near the move: the search
+ * shows them. */
+const whyMoved: Shape = (found, reading) => {
+  const { text } = reading;
+  const russian = Boolean(reading.russian);
+  const asked = russian
+    ? hasR(`${RB}(?:почему|зачем|отчего)`, text) && hasR(`${RB}(?:переех|переезж|переезд)`, text)
+    : has(WHY_ASKED, text) && has(MOVED, text);
+  if (!asked) return null;
+  const own = new Set(reading.own);
+  let home: [string, number, number, Entry] | null = null;
+  for (const entry of found) {
+    const said = entry.kind === 'home' ? HOME.exec(entry.text) : null;
+    if (said && (said[1].match(WORD) ?? []).every((word) => own.has(casefold(word)))) {
+      home = [said[1], monthFrom(said[2]) as number, monthFrom(said[3]) as number, entry];
+      break;
+    }
+  }
+  if (!home) return null;
+  const [place, first, last, entry] = home;
+  if (found.some((other) => MY_WORDS.includes(other.kind) && Math.abs(monthsOf(other.day)[0] - first) <= 1)) return null;
+  let start = Infinity;
+  for (const other of found) start = Math.min(start, monthsOf(other.day)[0]);
+  const lines = found
+    .filter((other) => MY_WORDS.includes(other.kind) && monthsOf(other.day)[0] >= first && monthsOf(other.day)[0] <= last)
+    .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0))
+    .slice(0, 3);
+  if (russian) {
+    const where = ru.placeIn(place) ?? `в ${place}`;
+    const said = first <= start
+      ? `Мои данные начинаются ${ru.inMonth(first)}, когда мой дом уже был ${where}, поэтому о причинах переезда в них ничего нет.`
+      : `Мои данные не говорят о причинах переезда: рядом с ним, ${ru.inMonth(first)}, моих записей нет.`;
+    return { text: `${said} Вот первые записи моей жизни ${where}.`, records: [entry, ...lines] };
+  }
+  const said = first <= start
+    ? `My data starts in ${monthSaid(first)}, when I already lived in ${place}, so it doesn't say why I moved there.`
+    : `My data doesn't say why I moved to ${place}: I wrote nothing of my own around ${monthSaid(first)}, when I moved.`;
+  return { text: `${said} These are my first lines from ${place}.`, records: [entry, ...lines] };
+};
+
 const homesShape: Shape = (found, reading) => {
   const { text } = reading;
   const russian = Boolean(reading.russian);
@@ -951,17 +1067,23 @@ const homesShape: Shape = (found, reading) => {
     const places = joined([...new Set(runs.map(([place]) => place))]);
     return { text: `${capital(during(time[0]))} I lived in ${places}.`, records: runs.map((run) => run[3]) };
   }
+  // "since" reads as "to now": only when my data reaches the month before this one; else it says where my data ends
+  const stale = end < reading.today - 1;
   const parts = runs.map(([place, first, last]) => {
     if (russian) {
-      return last >= end
-        ? `с ${ru.OF_MONTHS[first % 12]} ${Math.floor(first / 12)} года я живу ${inRu(place)}`
-        : `${ru.during(first, last)} мой дом был ${inRu(place)}`;
+      if (last >= end && !stale) return `с ${ru.OF_MONTHS[first % 12]} ${Math.floor(first / 12)} года я живу ${inRu(place)}`;
+      return `${ru.during(first, last)} мой дом был ${inRu(place)}${last >= end ? '; на этом мои данные заканчиваются' : ''}`;
     }
+    if (last >= end && stale) return `in ${place} from ${monthSaid(first)} to ${monthSaid(last)}, where my data ends`;
     return last >= end ? `in ${place} since ${monthSaid(first)}` : `in ${place} from ${monthSaid(first)} to ${monthSaid(last)}`;
   });
   if (russian) return { text: `${capital(parts.join('; '))}.`, records: runs.map((run) => run[3]) };
   const current = runs[runs.length - 1][2] >= end;
-  if (parts.length === 1) return { text: current ? `I've lived ${parts[0]}.` : `I lived ${parts[0]}.`, records: [runs[0][3]] };
+  if (parts.length === 1 && current && stale) {
+    const [place, first, last, entry] = runs[0];
+    return { text: `From ${monthSaid(first)} to ${monthSaid(last)}, where my data ends, I lived in ${place}.`, records: [entry] };
+  }
+  if (parts.length === 1) return { text: current && !stale ? `I've lived ${parts[0]}.` : `I lived ${parts[0]}.`, records: [runs[0][3]] };
   return { text: `I lived ${parts.join(', then ')}.`, records: runs.map((run) => run[3]).reverse() };
 };
 
@@ -1010,8 +1132,38 @@ const coverage: Shape = (found, reading) => {
         time: ru.forTime(time[1], time[2]),
       })
     : fill(english, { first: monthSaid(first), last: monthSaid(last), time: time[0] });
+  const earlier = latestSeason(found, reading, kind, time, first, last);
+  if (earlier) return { text: `${text} ${earlier.text}`, records: [...earlier.records, ...(earlier.records.includes(nearest) ? [] : [nearest])] };
   return { text, records: [nearest] };
 };
+
+const SEASON_OF = new Map<number, [string, string]>([[2, ['spring', 'Последняя весна']], [5, ['summer', 'Последнее лето']], [8, ['fall', 'Последняя осень']], [11, ['winter', 'Последняя зима']]]);
+
+/** For a season my records of one kind don't reach ("how did I sleep last summer" after they end): the latest same
+ * season they have, said as that kind's own answer, so the fallback is per kind of record, not per whole life
+ * (answers.py: latest_season). Null when the time is no season or that kind has none of it. */
+function latestSeason(found: Entry[], reading: Reading, kind: string, time: Time, first: number, last: number): Summary | null {
+  const [, start, end] = time;
+  const named = SEASON_OF.get(start % 12);
+  if (end - start !== 2 || !named) return null;
+  for (let back = 1; end - 12 * back >= first; back++) {
+    const one = start - 12 * back;
+    const two = end - 12 * back;
+    if (one > last) continue;
+    const low = Math.max(one, first);
+    const high = Math.min(two, last);
+    const label = low === high ? monthSaid(low)
+      : Math.floor(low / 12) === Math.floor(high / 12) ? `${FULL_MONTHS[low % 12]} to ${monthSaid(high)}` : `${monthSaid(low)} to ${monthSaid(high)}`;
+    const shifted: Reading = { ...reading, times: [[label, low, high]] };
+    const shape = kind !== 'mood' ? averages : reading.russian ? moodRu : mood;
+    const told = shape(found, shifted);
+    if (!told) return null;
+    const year = Math.floor(one / 12) === Math.floor(two / 12) ? String(Math.floor(one / 12)) : `${Math.floor(one / 12)}–${Math.floor(two / 12)}`;
+    if (reading.russian) return { text: `${named[1]} в этих записях: ${year}. ${told.text}`, records: [...told.records] };
+    return { text: `The latest ${named[0]} I have for this is ${year}. ${told.text}`, records: [...told.records] };
+  }
+  return null;
+}
 
 /** "Am I happy now", "how do I sleep these days": the latest month of that kind, said to be the latest, not now. */
 const latestOfKind: Shape = (found, reading) => {
@@ -1320,6 +1472,24 @@ const goodShare = (months: MoodMonth[]) => months.filter(([, word]) => word === 
 
 /** Two times side by side for one kind (answers.py: compare_kind): mood ("was I happier in 2022 or 2024"), sleep,
  * steps, photos, messages or trips. A time my records of that kind don't reach says so (coverage). */
+/** When one of two years asked about has no records of a kind: the year my records of that kind have that is nearest
+ * to it, beside the other one, so the answer can end with what it can compare instead (answers.py: comparable). Null for
+ * times that aren't whole years, or when there's no such year. */
+function comparable(found: Entry[], kind: string, times: Time[], gone: number, span: [number, number, ...unknown[]]): [number, number] | null {
+  if (times.some((time) => time[1] % 12 || time[2] !== time[1] + 11)) return null;
+  const missing = Math.floor(times[gone][1] / 12);
+  const other = Math.floor(times[1 - gone][1] / 12);
+  const years: number[] = [];
+  for (let year = Math.floor(span[0] / 12); year <= Math.floor(span[1] / 12); year++) years.push(year);
+  years.sort((a, b) => Math.abs(a - missing) - Math.abs(b - missing) || a - b);
+  for (const year of years) {
+    if (year === other) continue;
+    const got = kind === 'mood' ? moodMonths(found, year * 12, year * 12 + 11) : daily(found, kind, year * 12, year * 12 + 11);
+    if (got && got.length) return year < other ? [year, other] : [other, year];
+  }
+  return null;
+}
+
 const compareKind: Shape = (found, reading) => {
   const { text } = reading;
   const russian = Boolean(reading.russian);
@@ -1384,6 +1554,10 @@ const compareKind: Shape = (found, reading) => {
         const [verb, unit] = kind === 'sleep' ? ['slept', 'a night'] : ['walked', 'steps a day'];
         said.push(`${capital(values.map(([n, value], k) => (k === 0 ? `${labels[n]} I ${verb} ${amount(kind as string, value)} ${unit} on average` : `${labels[n]} ${amount(kind as string, value)}`)).join(', and '))}.`);
       }
+    }
+    if (gone.length) {
+      const instead = comparable(found, kind, times, gone[0], span);
+      if (instead) said.push(russian ? `Могу сравнить ${instead[0]} и ${instead[1]} годы.` : `I can compare ${instead[0]} and ${instead[1]}.`);
     }
     return { text: said.join(' '), records: backing };
   }
@@ -1583,7 +1757,7 @@ const whenNote: Shape = (_found, reading) => {
   return { text: `On ${when(top.day)}, my note says: “${/[.!?]$/.test(note) ? note : `${note}.`}”`, records: [top] };
 };
 
-const EITHER: Shape[] = [newestShape, birthday, whereFrom, lostTouch, homesShape, coverage, latestOfKind, moodAt, music, photosInPlace,
+const EITHER: Shape[] = [newestShape, birthday, whereFrom, lostTouch, whyMoved, howIs, homesShape, coverage, latestOfKind, moodAt, music, photosInPlace,
   compareKind, averages, whereTrips, atPlace, howManyPeople];
 
 const SHAPES: Shape[] = [...EITHER, compare, whichYear, who, withPerson, firstOrLast, tripShape, howMany, mood, trend, whenNote];
@@ -1667,14 +1841,14 @@ const withPersonRu: Shape = (found, reading) => {
   if (time === false) return null;
   if (time === null) {
     const person = people(found).find((one) => one.name === name);
-    return person ? { text: `Мы с ${ru.personRu(name, 2)} написали друг другу ${many(person.messages, ...MESSAGES_RU)}.`, records: [person.entry] } : null;
+    return person ? { text: `Мы с ${ru.personRu(name, 2)} написали друг другу ${many(person.messages, ...MESSAGES_RU)}${sides(reading)}.`, records: [person.entry] } : null;
   }
   const counted = messagesBetween(found, time[1], time[2]);
   if (!counted || !counted.low.has(name)) return null;
   const low = counted.low.get(name) as number;
   const number_ = low === counted.high.get(name) ? many(low, ...MESSAGES_RU) : `не меньше ${many(low, 'сообщения', 'сообщений', 'сообщений')}`;
   const theirs = counted.lines.filter((entry) => (items(entry.text) ?? []).some(([said]) => said === name));
-  return { text: `${capital(saidDuring(time))} мы с ${ru.personRu(name, 2)} написали друг другу ${number_}.`, records: theirs };
+  return { text: `${capital(saidDuring(time))} мы с ${ru.personRu(name, 2)} написали друг другу ${number_}${sides(reading)}.`, records: theirs };
 };
 
 const firstOrLastRu: Shape = (found, reading) => {

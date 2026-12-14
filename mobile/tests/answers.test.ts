@@ -66,7 +66,7 @@ const SAID: [string, string][] = [
   ["how many photos did I take in 2025", "I took 42 photos in 2025."],
   ["how many photos in summer 2021", "I took 28 photos from June to August 2021."],
   ["how many messages did I get in 2025", "In 2025 there were 459 messages in my chats."],
-  ["how many messages did I send Anna in 2020", "In 2020 Anna Berg and I wrote 204 messages to each other."],
+  ["how many messages did I send Anna in 2020", "In 2020 Anna Berg and I wrote 204 messages to each other; my data doesn't say who wrote how many."],
   ["how many msgs with mum in 2021", "In 2021 Mom and I wrote 126 messages to each other."],
   ["how many messages with Leo", "Leo Hart and I wrote 1,122 messages to each other."],
   ["When did I first talk to Anna Berg?", "The first message between Anna Berg and me was on Jan 7, 2019."],
@@ -254,9 +254,10 @@ test('what seven testers asked on Dec 13, 2026 and got the wrong top result for,
   assert.equal(summary(odd, 'whose birthday is coming up', TODAY)?.text, "The next birthdays are Anna's on March 13, Mom's on May 9 and Grandpa's on June 18.");
   // 7. a kind of record that doesn't reach the time asked
   assert.equal(said('how many steps did I walk in 2023'), 'My step counts start in January 2024 and end in June 2025, so I have none for 2023.');
-  assert.equal(said('how did I sleep last summer'), 'My sleep records start in January 2024 and end in June 2025, so I have none for June to August 2026.');
+  assert.equal(said('how did I sleep last summer'), 'My sleep records start in January 2024 and end in June 2025, so I have none for June to August 2026. The latest summer I have for this is 2025. In June 2025 I slept 7 h 24 min a night on average.');
   // 8. where I lived
-  assert.equal(said('where did I live'), "I've lived in Berlin since January 2019.");
+  assert.equal(said('where did I live'), 'From January 2019 to August 2025, where my data ends, I lived in Berlin.');
+  assert.equal(summary(mine, 'where did I live', '2025-09-10')?.text, "I've lived in Berlin since January 2019."); // data a month old
   assert.equal(said('where did I live in 2022'), 'In 2022 I lived in Berlin.');
   // 9. photos in a place with a typo
   assert.equal(said('how many pics in japn'), 'I took 26 photos in Japan, all in Tokyo.');
@@ -287,7 +288,7 @@ test('where the numbers allow, one sentence instead of a list, as on the compute
     ["how did I sleep in 2024", "In 2024 I slept 7 h 7 min a night on average. My best month was Nov 2024 (7 h 34 min), and my worst was May 2024 (5 h 46 min)."],
     ["how many steps a day do I walk", "From January 2024 to June 2025 I walked 6,667 steps a day on average. My most active month was Apr 2025 (9,514 steps), and my least active was Jun 2025 (6,011)."],
     ["How many steps did I walk in April 2025?", "In April 2025 I walked 9,514 steps a day on average."],
-    ["was I happier in 2022 or 2024", "My mood diary starts in January 2023 and ends in August 2025, so I have none for 2022. In 2024, 9 of 12 months were mostly good or better."],
+    ["was I happier in 2022 or 2024", "My mood diary starts in January 2023 and ends in August 2025, so I have none for 2022. In 2024, 9 of 12 months were mostly good or better. I can compare 2023 and 2024."],
     ["was I happier in 2023 or 2024", "About the same: 9 of 12 months were mostly good or better in 2023, and 9 of 12 in 2024."],
     ["did I sleep more in 2024 or 2025", "In 2024 I slept 7 h 7 min a night on average, and in 2025 7 h 19 min."],
     ["did I take more photos in 2021 or 2022", "I took more photos in 2021: 45, against 36 in 2022."],
@@ -312,13 +313,13 @@ test('every sentence in the question\'s language, with Russian cases, family wor
     ["когда я была в Токио", "Я была в Токио 5–18 апреля 2025."],
     ["где я была летом 2021", "С июня по август 2021 у меня была поездка: Лиссабон и Синтра (Португалия), 13–21 августа 2021, 9 дней."],
     ["where was I in summer 2021", "From June to August 2021 I went to Lisbon and Sintra (Portugal), Aug 13 to 21, 2021, 9 days."],
-    ["где я жила", "С января 2019 года я живу в Берлине."],
+    ["где я жила", "С января 2019 по август 2025 мой дом был в Берлине; на этом мои данные заканчиваются."],
     ["сколько дней я была в Стамбуле", "В Стамбуле я провела 5 дней: 19–23 мая 2023."],
     ["сколько я спала в апреле 2025", "В апреле 2025 я спала в среднем 7 ч 13 мин за ночь."],
     ["сколько раз я ездила в Лиссабон", "Я ездила в Лиссабон 2 раза: в августе 2021 и в июле 2022."],
-    ["была ли я счастливее в 2022 или 2024", "Мой дневник настроения ведётся с января 2023 по август 2025 года, за 2022 год записей нет. В 2024 году 9 из 12 месяцев в основном «хорошо» или лучше."],
+    ["была ли я счастливее в 2022 или 2024", "Мой дневник настроения ведётся с января 2023 по август 2025 года, за 2022 год записей нет. В 2024 году 9 из 12 месяцев в основном «хорошо» или лучше. Могу сравнить 2023 и 2024 годы."],
     ["сколько у меня сообщений с мамой", "Мы с мамой написали друг другу 732 сообщения."],
-    ["сколько сообщений от дедушки", "Мы с дедушкой написали друг другу 821 сообщение."],
+    ["сколько сообщений от дедушки", "Мы с дедушкой написали друг другу 821 сообщение; по моим данным не видно, кто сколько написал."],
     ["когда я последний раз писала маме", "Последнее сообщение между мной и мамой: 28 августа 2025."],
     ["какая была моя последняя поездка", "Моя последняя поездка: Токио и Киото (Япония), 5–18 апреля 2025, 14 дней."],
     ["самая короткая поездка", "Моя самая короткая поездка: Краков (Польша), 11–14 октября 2019, 4 дня."],
@@ -338,8 +339,9 @@ test('every sentence in the question\'s language, with Russian cases, family wor
   assert.deepEqual(nextQuestions('2019-01', true), ['Что ещё было в январе 2019?', 'Какое у меня было настроение в январе 2019?', 'С кем была переписка в январе 2019?']);
   assert.deepEqual(nextQuestions('2019'), ['What else happened in 2019?', 'How did I feel in 2019?', 'Who did I talk to in 2019?']);
   for (const question of nextQuestions('2025-04', true)) assert.ok(rank(mine, question, 1, TODAY)[0].day.startsWith('2025-04'), question);
-  assert.equal(summary(mine, 'skolko soobshenii ot dedushki', TODAY), null);
-  assert.equal((await answer(mine, 'skolko soobshenii ot dedushki', undefined, Infinity, 30, TODAY)).kind, 'nothing');
+  // Russian typed in Latin letters: read in Cyrillic, since as typed it finds nothing (round 4 follow-up, 5j)
+  const latin = await answer(mine, 'skolko soobshenii ot dedushki', undefined, Infinity, 30, TODAY);
+  assert.ok(latin.kind === 'found' && latin.summary?.startsWith('Мы с дедушкой написали друг другу 821 сообщение') && latin.meant?.length === 4);
 });
 
 /** The checker's round 4 follow-up (Dec 13, 2026), as tests/test_answers.py has it: each English sentence fires for its
@@ -353,9 +355,46 @@ const PAIRS: [string, string][] = [
   ['когда мы с Аней начали переписываться', 'Первое сообщение между мной и Anna Berg: 7 января 2019.'],
   ['when did Leo and I start texting', 'The first message between Leo Hart and me was on Mar 14, 2021.'],
   ['когда я впервые поговорила с Лео', 'Первое сообщение между мной и Leo Hart: 14 марта 2021.'],
+  ['how many messages from Mom', "Mom and I wrote 732 messages to each other; my data doesn't say who wrote how many."],
+  ['сколько сообщений от мамы', 'Мы с мамой написали друг другу 732 сообщения; по моим данным не видно, кто сколько написал.'],
+  ['how many messages with Mom', 'Mom and I wrote 732 messages to each other.'],
+  ['сколько мы с мамой написали друг другу сообщений', 'Мы с мамой написали друг другу 732 сообщения.'],
+  ['How is Grandpa doing?', "I can't know how Grandpa is today. The newest I have is our last message, on Aug 28, 2025, and my last note about Grandpa, from Jun 18, 2023."],
+  ['как я спала прошлым летом', 'Мой сон записан с января 2024 по июнь 2025 года, за июнь–август 2026 года записей нет. Последнее лето в этих записях: 2025. В июне 2025 я спала в среднем 7 ч 24 мин за ночь.'],
+  ['how many steps did I walk last summer', 'My step counts start in January 2024 and end in June 2025, so I have none for June to August 2026. The latest summer I have for this is 2025. In June 2025 I walked 6,011 steps a day on average.'],
+  ['did I sleep more in 2023 or 2024', 'My sleep records start in January 2024 and end in June 2025, so I have none for 2023. In 2024 I slept 7 h 7 min a night on average. I can compare 2024 and 2025.'],
+  ['when was I in Lisbn', 'I was in Lisbon twice: Aug 13 to 21, 2021 and Jul 2 to 7, 2022.'],
+  ['how many times did I go to lisbn', 'I went to Lisbon twice: Aug 2021 and Jul 2022.'],
+  ['когда я была в лиссабне', 'Я была в Лиссабоне 2 раза: 13–21 августа 2021 и 2–7 июля 2022.'],
+  ['skolko soobshenii ot dedushki', 'Мы с дедушкой написали друг другу 821 сообщение; по моим данным не видно, кто сколько написал.'],
+  ['как дела у дедушки', 'Как сейчас дела у дедушки, мои данные не знают. Самое новое: наше последнее сообщение 28 августа 2025 и моя последняя заметка про дедушку от 18 июня 2023.'],
 ];
 
 test("the checker's round 4 follow-up, as on the computer", async () => {
   const mine = await found;
   for (const [question, said] of PAIRS) assert.equal(summary(mine, question, TODAY)?.text, said, question);
+  const lines = (question: string, n = 3) => rank(mine, question, n, TODAY).map(line);
+  // 5e. how someone is: the newest about them first, my last messages with them, then my last words about them
+  assert.deepEqual(summary(mine, 'How is Grandpa doing?', TODAY)?.records.slice(0, 3).map((entry) => entry.day), ['2025-08-17', '2025-07-15', '2023-06-18']);
+  // 5j. Russian typed in Latin letters is read in Cyrillic only when as typed it finds nothing, and says so
+  assert.deepEqual(corrected(mine, 'skolko soobshenii ot dedushki', TODAY), {
+    question: 'сколько сообщений от дедушки',
+    meant: [['skolko', 'сколько'], ['soobshenii', 'сообщений'], ['ot', 'от'], ['dedushki', 'дедушки']],
+  });
+  for (const question of ['kogda ya poznakomilas s Leo', 'did i ever go to mars', 'what did i do in 2010', 'who do i text the most']) {
+    assert.deepEqual(corrected(mine, question, TODAY), { question, meant: [] }, question);
+  }
+  // 5b. a why about a change: my own words near it lead, never a post far from it with the same word
+  const jobs = lines('Why did I change jobs?');
+  assert.ok(jobs.includes('May 27, 2024 · diary · Last week at the studio. I want to lead projects of my own, and Lumen lets me. Cried a little, laughed more.'), jobs.join('\n'));
+  assert.ok(!jobs.some((one) => one.startsWith('Jan 15, 2021')), jobs.join('\n'));
+  // 5c. a count of a month is never the top of a why, and a move my words don't explain is said plainly
+  for (const question of ['почему я переехала в Берлин', 'why did I move to Berlin', 'why did I take so many photos in 2021']) {
+    const kinds = lines(question).map((one) => one.split(' · ')[1]);
+    assert.ok(!kinds.some((kind) => ['photos', 'messages', 'music', 'steps', 'sleep'].includes(kind)), `${question}: ${kinds}`);
+  }
+  const moved = summary(mine, 'почему я переехала в Берлин', TODAY);
+  assert.equal(moved?.text, 'Мои данные начинаются в январе 2019 года, когда мой дом уже был в Берлине, поэтому о причинах переезда в них ничего нет. Вот первые записи моей жизни в Берлине.');
+  assert.deepEqual(moved?.records.slice(0, 2).map(line), ['Jan 2019 · home · Home in Berlin, Jan 2019 to Aug 2025', 'Mar 1, 2019 · my note · Started at the bookshop: The one on the corner of my street.']);
+  assert.equal(summary(mine, 'why did I move to Berlin', TODAY)?.text, "My data starts in January 2019, when I already lived in Berlin, so it doesn't say why I moved there. These are my first lines from Berlin.");
 });

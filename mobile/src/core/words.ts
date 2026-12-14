@@ -1020,8 +1020,38 @@ yesterday yet you young your
 люди человек день дни ночь ночи неделя месяц время дом дома работа работе работу друг друга друзья подруга подруги мама
 мамы папа папы бабушка дедушка жизнь жизни деньги любовь счастье настроение сон спать спала спал шаги шагов сообщения
 фото фотографии поездка поездки отпуск лето летом зима зимой весна весной осень осенью рождения праздник новый новая
-хорошо плохо нормально грустно весело спасибо пожалуйста скоро давно недавно вчера сегодня завтра здесь там дома`.split(/\s+/),
+хорошо плохо нормально грустно весело спасибо пожалуйста скоро давно недавно вчера сегодня завтра здесь там дома дела дело делам делах`.split(/\s+/),
 );
 
 /** Whether a Russian word looks like a verb in the past tense ("стала", "ездили", "общалась"): never a typo for a place. */
+/** Russian words of everyday questions beyond COMMON, for reading a Russian question typed in Latin letters back in
+ * Cyrillic ("skolko soobshenii ot dedushki") (words.py: QUESTION_WORDS_RU). */
+const QUESTION_WORDS_RU = new Set(
+  `сколько когда почему зачем где кто кем кому кого как что чем мне меня мной мы нас нам мой моя мое мои моих моего от у с со
+в во на за про по до после или ли был была были было сообщений сообщение сообщения сообщениями переписка переписывались
+переписывалась переписывался писала писал написала написал познакомилась познакомился ездила ездил была был жила жил
+поездка поездки поездок книг книги фото фотографий спала спал шагов настроение настроения дела делала делал`.split(/\s+/),
+);
+
+/** A casefolded word in Latin letters, made the same however it was transliterated (words.py: latin_key): "soobshenii"
+ * and the Latin of «сообщений» ("soobshcheniy") are both "sobsheni". */
+export const latinKey = (word: string) => loose(word.replace(/shch/g, 'sh').replace(/sch/g, 'sh').replace(/['ʹ]/g, ''));
+
+let byKey: Map<string, string> | null = null;
+
+/** The Russian word of everyday questions a casefolded Latin word is, typed in Latin letters (words.py: from_latin):
+ * "skolko" → «сколько», "dedushki" → «дедушки»; null when it is none of them. */
+export function fromLatin(word: string): string | null {
+  if (!byKey) {
+    const words = new Set([...COMMON, ...QUESTION_WORDS_RU].filter(isCyrillic));
+    for (const forms of FAMILY_RU.values()) for (const form of forms) words.add(form);
+    byKey = new Map();
+    for (const russian of [...words].sort((a, b) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0))) {
+      const key = latinKey(latin(russian));
+      if (!byKey.has(key)) byKey.set(key, russian);
+    }
+  }
+  return byKey.get(latinKey(word)) ?? null;
+}
+
 export const looksLikePast = (word: string) => /^[а-яё]+[аеиоуыя]л(?:а|о|и|ась|ось|ись|ся)?$/u.test(word);

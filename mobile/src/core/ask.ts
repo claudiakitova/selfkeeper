@@ -624,6 +624,7 @@ function around(found: Entry[], scored: Scored[], anchors = 1, each = 8, events:
   const dated = scored.filter((item) => item.entry.day.length >= 7);
   const pointed = dated.filter((item) => events.has(item.entry.kind) && EVENTS.includes(item.entry.kind));
   const byDay = (a: Entry, b: Entry) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0);
+  const months = (pointed.length ? pointed : dated).slice(0, anchors).map((anchor) => monthNumber(anchor.entry.day));
   for (const anchor of (pointed.length ? pointed : dated).slice(0, anchors)) {
     const month = monthNumber(anchor.entry.day);
     const far = (entry: Entry) => Math.abs(monthNumber(entry.day) - month);
@@ -643,8 +644,19 @@ function around(found: Entry[], scored: Scored[], anchors = 1, each = 8, events:
       }
     });
   }
-  return [...best.values()].sort(order);
+  // A count of a month never leads a why; nor, when the question points to a step, a line far from it: a 2021 post with
+  // the word "change" doesn't explain a job change in 2024. Behind everything else, even after the chat lines are put
+  // among them (rank sorts by score again).
+  const last = (entry: Entry) => {
+    const far = pointed.length > 0 && (entry.day.length < 7 || months.every((month) => Math.abs(monthNumber(entry.day) - month) > 1));
+    return (COUNTS.includes(entry.kind) ? 2 : 0) + (far ? 1 : 0);
+  };
+  return [...best.values()].map((item) => (last(item.entry) ? { ...item, score: item.score + BEHIND * last(item.entry) } : item)).sort(order);
 }
+
+/** Kinds of record that count a month (photos, messages, music, steps, sleep): never the reason for anything. */
+const COUNTS = ['photos', 'messages', 'music', 'steps', 'sleep', 'location history'];
+const BEHIND = 1000; // added to the score of a line that must come after the rest of a why
 
 type Prepared = {
   lengths: number[];
@@ -1105,7 +1117,9 @@ function across(own: string[], typed: string[], capital: boolean[]): { alts: Set
   const fulls: string[][] = own.map(() => []);
   const places: (Place | null)[] = own.map(() => null);
   for (let n = 0; n < own.length; n++) {
-    for (const { each, capital: needsCapital, place } of PLACE_START.get(own[n]) ?? []) {
+    // an everyday word is never the start of a place unless it is capitalized: «как дела» is not Delhi
+    const starts = ru.COMMON.has(typed[n]) && !capital[n] ? [] : (PLACE_START.get(own[n]) ?? []);
+    for (const { each, capital: needsCapital, place } of starts) {
       const size = each.length;
       if (n + size <= own.length && each.every((stems, k) => stems.has(own[n + k])) && (!needsCapital || capital[n])) {
         for (let k = n; k < n + size; k++) {
@@ -1283,6 +1297,40 @@ function spelled(typed: string, target: string): string {
 }
 
 /** The words of a list of records by their length in letters, made the first time a typo is looked for. */
+/** Whether a question finds anything at all (ask.py: finds): a word of it in some record (or naming someone), or a kind
+ * of record its everyday words point to. */
+function finds(found: Entry[], question: string, today?: string): boolean {
+  const reading = read(question, today);
+  const { rest, chats } = parts(found);
+  const known = [prepare(rest), prepare(chats)];
+  const { alts } = peopleIn(reading, known[0]);
+  return reading.kinds.size > 0 || known.some((ready) => alts.some((look) => [...look].some((alt) => ready.inHowMany.has(alt))));
+}
+
+/**
+ * A Russian question typed in Latin letters ("skolko soobshenii ot dedushki"), read back in Cyrillic (ask.py:
+ * transliterated): only when at least half its words are Russian words of everyday questions (words.ts fromLatin) and
+ * no English ones, the question as typed finds nothing, and in Cyrillic it finds something. Null otherwise, so a
+ * question that already finds something is never changed.
+ */
+function transliterated(found: Entry[], question: string, today?: string): { question: string; meant: [string, string][] } | null {
+  const typed = question.match(WORD) ?? [];
+  if (!typed.length) return null;
+  const hits = typed.filter((word) => ru.fromLatin(casefold(word)) && !STOP.has(casefold(word)) && !ru.COMMON.has(casefold(word)));
+  if (hits.length * 2 < typed.length || finds(found, question, today)) return null;
+  const meant: [string, string][] = [];
+  for (const word of new Set(typed.map(casefold))) {
+    const used = ru.fromLatin(word) ?? ru.cyrillic(word);
+    if (used !== word) meant.push([word, used]);
+  }
+  let russian = question;
+  for (const [word, used] of meant) {
+    const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    russian = russian.replace(new RegExp(`(?<!${W})${escaped}(?!${W})`, 'giu'), () => used);
+  }
+  return finds(found, russian, today) ? { question: russian, meant } : null;
+}
+
 function byLength(ready: Prepared): Map<number, string[][]> {
   if (!ready.byLength) {
     ready.byLength = new Map();
@@ -1324,6 +1372,14 @@ const TYPO_TARGETS = (() => {
  * word ("doing" is never "going"), or one a question uses for what it asks (NEVER_CORRECTED), is never changed.
  */
 export function corrected(found: Entry[], question: string, today?: string): { question: string; meant: [string, string][] } {
+  if (!ru.isCyrillic(question)) {
+    const russian = transliterated(found, question, today);
+    if (russian) {
+      // a Russian question typed in Latin letters, read in Cyrillic, then its typos as any other
+      const again = corrected(found, russian.question, today);
+      return { question: again.question, meant: [...russian.meant, ...again.meant] };
+    }
+  }
   const { rest, chats } = parts(found);
   const known = [prepare(rest), prepare(chats)];
   const reading = read(question, today);
@@ -1645,7 +1701,7 @@ export function search(found: Entry[], question: string, limit = 30, today?: str
  */
 export function summary(found: Entry[], given: string, today?: string): Summary | null {
   const { question } = corrected(found, given, today);
-  const { rest } = parts(found);
+  const { rest, chats } = parts(found);
   const reading = read(question, today);
   const { times, vague } = timesIn(question, today);
   const { names } = peopleIn(reading, prepare(rest));
@@ -1679,6 +1735,7 @@ export function summary(found: Entry[], given: string, today?: string): Summary 
     asked: ru.fold(squash(inFull(casefold(question)))),
     anchor: anchor(rest, question, reading),
     top: ASKS_WHEN.test(casefold(question)) ? (rank(found, question, 1, today)[0] ?? null) : null,
+    chats,
   });
 }
 

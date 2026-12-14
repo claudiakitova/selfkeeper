@@ -364,6 +364,7 @@ def around(found, scored, anchors=1, each=8, events=()):
     count = len(scored)
     dated = [item for item in scored if len(item[4]["day"]) >= 7]
     pointed = [item for item in dated if item[4]["kind"] in events and item[4]["kind"] in EVENTS]
+    months = [month_number(anchor[4]["day"]) for anchor in (pointed or dated)[:anchors]]
     for anchor in (pointed or dated)[:anchors]:
         month = month_number(anchor[4]["day"])
         near = [record for record in found
@@ -379,7 +380,21 @@ def around(found, scored, anchors=1, each=8, events=()):
                 kind = anchor[1] + 1e-3 * (k + 1) if pointed else KINDS.index(record["kind"]) if record["kind"] in KINDS else len(KINDS)
                 best[id(record)] = (score, kind, record["day"], old[3] if old else count, record)
                 count += 0 if old else 1
-    return sorted(best.values(), key=lambda item: item[:4])
+
+    def last(item):
+        """A count of a month never leads a why; nor, when the question points to a step, a line far from it: a 2021
+        post with the word "change" doesn't explain a job change in 2024."""
+        record = item[4]
+        far = bool(pointed) and (len(record["day"]) < 7 or all(abs(month_number(record["day"]) - month) > 1 for month in months))
+        return (record["kind"] in COUNTS) * 2 + far
+    # behind everything else, even after the chat lines are put among them (best sorts by score again)
+    out = [(item[0] + BEHIND * last(item), *item[1:]) if last(item) else item for item in best.values()]
+    return sorted(out, key=lambda item: item[:4])
+
+
+# Kinds of record that count a month (photos, messages, music, steps, sleep): never the reason for anything.
+COUNTS = ("photos", "messages", "music", "steps", "sleep", "location history")
+BEHIND = 1000.0  # added to the score of a line that must come after the rest of a why
 
 
 # Seasons by the month they start in: winter is December to February, spring March to May, summer June to August, fall
@@ -1020,7 +1035,8 @@ def across(own, typed, capital):
     places = [None] * len(own)
     n = 0
     while n < len(own):
-        for each, needs_capital, place in PLACE_START.get(own[n], ()):
+        # an everyday word is never the start of a place unless it is capitalized: «как дела» is not Delhi
+        for each, needs_capital, place in () if typed[n] in ru.COMMON and not capital[n] else PLACE_START.get(own[n], ()):
             size = len(each)
             if n + size <= len(own) and all(own[n + k] in each[k] for k in range(size)) and (not needs_capital or capital[n]):
                 for k in range(n, n + size):
@@ -1177,6 +1193,11 @@ def corrected(found, question, today=None):
     or more (in its base form) by any one change, a word of four only by two swapped letters ("mvoe"), or by any one
     change into a place ("japn"). Several forms of one place are one word. A word that is in some record, a common
     word ("doing" is never "going"), or one a question uses for what it asks (NEVER_CORRECTED), is never changed."""
+    if not ru.is_cyrillic(question):
+        russian = transliterated(found, question, today)
+        if russian:  # a Russian question typed in Latin letters, read in Cyrillic, then its typos as any other
+            again, more = corrected(found, russian[0], today)
+            return again, russian[1] + more
     known = [prepared(part) for part in parts(found)]
     meant = []
     reading = read(question, today)
@@ -1204,6 +1225,37 @@ def corrected(found, question, today=None):
     for typed, used in meant:
         question = re.sub(r"(?<!\w)" + re.escape(typed) + r"(?!\w)", used, question, flags=re.IGNORECASE)
     return question, meant
+
+
+def finds(found, question, today=None):
+    """Whether a question finds anything at all: a word of it in some record (or naming someone), or a kind of record
+    its everyday words point to."""
+    reading = read(question, today)
+    known = [prepared(part) for part in parts(found)]
+    alts = people_in(reading, known[0])[1]
+    return bool(reading["kinds"]) or any(alt in ready["in_how_many"] for ready in known for look in alts for alt in look)
+
+
+def transliterated(found, question, today=None):
+    """A Russian question typed in Latin letters ("skolko soobshenii ot dedushki"), read back in Cyrillic, as (the
+    question, [(typed, used)]): only when at least half its words are Russian words of everyday questions (words.from_latin)
+    and no English ones, the question as typed finds nothing, and in Cyrillic it finds something. None otherwise, so a
+    question that already finds something is never changed."""
+    typed = WORD.findall(question)
+    if not typed:
+        return None
+    hits = [word for word in typed if ru.from_latin(word.casefold()) and word.casefold() not in STOP and word.casefold() not in ru.COMMON]
+    if len(hits) * 2 < len(typed) or finds(found, question, today):
+        return None
+    meant = []
+    for word in dict.fromkeys(word.casefold() for word in typed):
+        used = ru.from_latin(word) or ru.cyrillic(word)
+        if used != word:
+            meant.append((word, used))
+    russian = question
+    for word, used in meant:
+        russian = re.sub(r"(?<!\w)" + re.escape(word) + r"(?!\w)", used, russian, flags=re.IGNORECASE)
+    return (russian, meant) if finds(found, russian, today) else None
 
 
 def by_length(ready):
@@ -1443,7 +1495,7 @@ def summary(found, question, today=None):
     except ImportError:
         import answers
     question, _ = corrected(found, question, today)
-    rest, _ = parts(found)
+    rest, chats = parts(found)
     reading = read(question, today)
     times, vague = times_in(question, today)
     names = people_in(reading, prepared(rest))[0]
@@ -1466,7 +1518,8 @@ def summary(found, question, today=None):
         "today": int(day[:4]) * 12 + int(day[5:7]) - 1, "day": day, "newest": newest(question, reading),
         "asked": ru.fold(" ".join(in_full(question.casefold()).split())),
         "anchor": anchor(rest, question, reading),
-        "top": next(iter(best(found, question, 1, today)), None) if ASKS_WHEN.search(question.casefold()) else None})
+        "top": next(iter(best(found, question, 1, today)), None) if ASKS_WHEN.search(question.casefold()) else None,
+        "chats": chats})
 
 
 ASKS_WHEN = re.compile(r"\bwhen\b|(?<!\w)когда(?!\w)")

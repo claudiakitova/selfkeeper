@@ -978,8 +978,38 @@ COMMON |= set("""
 люди человек день дни ночь ночи неделя месяц время дом дома работа работе работу друг друга друзья подруга подруги мама
 мамы папа папы бабушка дедушка жизнь жизни деньги любовь счастье настроение сон спать спала спал шаги шагов сообщения
 фото фотографии поездка поездки отпуск лето летом зима зимой весна весной осень осенью рождения праздник новый новая
-хорошо плохо нормально грустно весело спасибо пожалуйста скоро давно недавно вчера сегодня завтра здесь там дома
+хорошо плохо нормально грустно весело спасибо пожалуйста скоро давно недавно вчера сегодня завтра здесь там дома дела дело делам делах
 """.split())
+
+
+# Russian words of everyday questions beyond COMMON, for reading a Russian question typed in Latin letters back in
+# Cyrillic ("skolko soobshenii ot dedushki").
+QUESTION_WORDS_RU = set("""
+сколько когда почему зачем где кто кем кому кого как что чем мне меня мной мы нас нам мой моя мое мои моих моего от у с со
+в во на за про по до после или ли был была были было сообщений сообщение сообщения сообщениями переписка переписывались
+переписывалась переписывался писала писал написала написал познакомилась познакомился ездила ездил была был жила жил
+поездка поездки поездок книг книги фото фотографий спала спал шагов настроение настроения дела делала делал
+""".split())
+
+
+def latin_key(word):
+    """A casefolded word in Latin letters, made the same however it was transliterated: "soobshenii" and the Latin of
+    «сообщений» ("soobshcheniy") are both "sobsheni"."""
+    return _loose(word.replace("shch", "sh").replace("sch", "sh").replace("'", "").replace("ʹ", ""))
+
+
+_BY_KEY = {}
+
+
+def from_latin(word):
+    """The Russian word of everyday questions a casefolded Latin word is, typed in Latin letters: "skolko" → «сколько»,
+    "dedushki" → «дедушки»; None when it is none of them."""
+    if not _BY_KEY:
+        words_ = {word_ for word_ in COMMON | QUESTION_WORDS_RU if is_cyrillic(word_)}
+        words_ |= {form for forms in FAMILY_RU.values() for form in forms}
+        for russian in sorted(words_, key=lambda word_: (len(word_), word_)):
+            _BY_KEY.setdefault(latin_key(latin(russian)), russian)
+    return _BY_KEY.get(latin_key(word))
 
 
 def looks_like_past(word):
