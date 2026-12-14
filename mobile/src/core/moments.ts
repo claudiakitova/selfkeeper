@@ -3,6 +3,9 @@
 
 import { addDays, count, dayNumber, monthTitle, thousands, when } from './dates.ts';
 import { homeRuns, mostCommon, tripPlaces, type Life, type Note, type PhotoRecord } from './life.ts';
+import { inCare } from './chapters.ts';
+import type { Mine } from './mine.ts';
+import { outOfTouch } from './people.ts';
 import type { Trip } from './places.ts';
 
 /** One thing on a day. A reply of mine has who wrote (`person`) and what they wrote (`said`); `text` is my answer. */
@@ -63,16 +66,19 @@ export function momentsOn(life: Life, day: string, replies: Replied = NO_REPLIES
 
 /**
  * Everything dated on this day of the year (MM-DD) in earlier years, the latest year first. With `replies`, my replies
- * in chats that day are moments too.
+ * in chats that day are moments too. With `mine`, no day in a year or month I handle with care, and no reply or first
+ * message with someone I marked gone or quiet.
  */
-export function onThisDay(life: Life, today: string, replies: Replied = NO_REPLIES): Day[] {
+export function onThisDay(life: Life, today: string, replies: Replied = NO_REPLIES, mine: Mine = {}): Day[] {
   const thisYear = Number(today.slice(0, 4));
   const days = momentIndex(life, replies).get(today.slice(5, 10));
   if (!days) return [];
   const out: Day[] = [];
   for (const [day, moments] of days) {
     const y = Number(day.slice(0, 4));
-    if (y < thisYear) out.push({ year: day.slice(0, 4), yearsAgo: thisYear - y, day, moments });
+    if (y >= thisYear || inCare(mine, day)) continue;
+    const kept = moments.filter((m) => !(m.kind === 'reply' && m.person && outOfTouch(mine, m.person)) && !(m.kind === 'first' && outOfTouch(mine, m.text.replace('First message with ', ''))));
+    if (kept.length) out.push({ year: day.slice(0, 4), yearsAgo: thisYear - y, day, moments: kept });
   }
   return out.sort((a, b) => (a.year < b.year ? 1 : a.year > b.year ? -1 : 0));
 }
@@ -88,8 +94,12 @@ export type SoFar = {
   homes: string[];
 };
 
-/** Your life so far, in a few numbers and firsts. */
-export function lifeSoFar(life: Life, photos: Map<string, PhotoRecord>): SoFar | null {
+/**
+ * Your life so far, in a few numbers and firsts. With `mine`, the person I wrote most with is never someone I marked gone
+ * or quiet (the next one is), and the first photo and the longest trip never fall in a year or month I handle with care
+ * (a trip on any of its days): the next longest trip, and no first photo.
+ */
+export function lifeSoFar(life: Life, photos: Map<string, PhotoRecord>, mine: Mine = {}): SoFar | null {
   if (!life.years.length) return null;
   const first = life.years[0].year;
   const homes = [...new Set(homeRuns(life.homes).map((run) => run.place))];
@@ -102,14 +112,19 @@ export function lifeSoFar(life: Life, photos: Map<string, PhotoRecord>): SoFar |
   const onPhone = firstMonth ? photos.get(firstMonth.photoIds[0]) : undefined;
   // photos counted on a computer (in a snapshot) have a month and a place, but no picture on the phone
   const counted = [...life.months.values()].find((m) => m.photos > 0);
-  const firstPhoto =
+  const found =
     counted && (!onPhone || counted.month < onPhone.day.slice(0, 7))
       ? { day: counted.month, place: counted.places[0]?.[0] ?? null }
       : onPhone
         ? { day: onPhone.day, place: onPhone.place ?? null }
         : null;
-  const person = life.people.find((p) => !p.group);
-  const longest = [...life.trips].sort((a, b) => b.days - a.days)[0] ?? null;
+  const firstPhoto = found && !inCare(mine, found.day) ? found : null;
+  const person = life.people.find((p) => !p.group && !outOfTouch(mine, p.name));
+  const tripCared = (trip: Trip) => {
+    for (let day = trip.start; day <= trip.end; day = addDays(day, 1)) if (inCare(mine, day)) return true;
+    return false;
+  };
+  const longest = [...life.trips].sort((a, b) => b.days - a.days).find((trip) => !tripCared(trip)) ?? null;
   const facts = [
     life.photos ? count(life.photos, 'photo') : '',
     life.people.length ? count(life.people.filter((p) => !p.group).length, 'person', 'people') + ' I wrote to' : '',
@@ -152,10 +167,13 @@ function monthsBack(month: string, n: number): string {
   return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, '0')}`;
 }
 
-/** The last three months that have messages, photos or music, against the same three months a year before. */
-export function lately(life: Life, today: string): Lately | null {
+/**
+ * The last three months that have messages, photos or music, against the same three months a year before. With `mine`,
+ * nobody I marked gone or quiet is named, and a month I handle with care (or a month of a year I do) counts for nothing.
+ */
+export function lately(life: Life, today: string, mine: Mine = {}): Lately | null {
   const now = today.slice(0, 7);
-  const active = [...life.months.values()].filter((m) => m.month <= now && (m.talk.length || m.photos || m.music.length));
+  const active = [...life.months.values()].filter((m) => m.month <= now && (m.talk.length || m.photos || m.music.length) && !inCare(mine, m.month));
   if (!active.length) return null;
   const until = active[active.length - 1].month;
   const window = [0, 1, 2].map((n) => monthsBack(until, n));
@@ -163,13 +181,14 @@ export function lately(life: Life, today: string): Lately | null {
   const sum = (keys: string[], pick: (m: NonNullable<ReturnType<typeof life.months.get>>) => [string, number][]) => {
     const total = new Map<string, number>();
     for (const key of keys) {
-      const m = life.months.get(key);
+      const m = inCare(mine, key) ? undefined : life.months.get(key);
       if (m) for (const [name, n] of pick(m)) total.set(name, (total.get(name) ?? 0) + n);
     }
     return total;
   };
-  const talkNow = sum(window, (m) => m.talk);
-  const talkThen = sum(before, (m) => m.talk);
+  const talk = (m: NonNullable<ReturnType<typeof life.months.get>>) => m.talk.filter(([name]) => !outOfTouch(mine, name));
+  const talkNow = sum(window, talk);
+  const talkThen = sum(before, talk);
   const drifted = mostCommon(talkThen)
     .filter(([name, then]) => then >= 20 && (talkNow.get(name) ?? 0) <= then / 4 && !name.endsWith(' (group)'))
     .slice(0, 3)

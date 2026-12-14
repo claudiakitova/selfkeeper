@@ -59,7 +59,8 @@ export default function Today() {
     () => (life && isSunday(today) ? weekInOtherYears(life, today, placeOf, files.replies, mine) : []),
     [life, today, placeOf, files, mine],
   );
-  // Who is gone or quiet, as one string: typing my line about today never sets off the slow parts again.
+  // Who is gone or quiet and which years and months I handle with care, as one string: typing my line about today never
+  // sets off the slow parts again.
   const marksKey = marksOf(mine);
   const marks = useMemo(() => JSON.parse(marksKey) as Mine, [marksKey]);
   // The parts that read every line (birthdays, what's coming up, where my data ends) are worked out a moment after

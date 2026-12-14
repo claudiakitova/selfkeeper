@@ -101,14 +101,28 @@ test('a year or a month I keep with care is not on the page at all, and is never
   // a cared month nearby is not reached into: Mar 1 does not reach back to a February I keep with care
   const feb = buildLife([], [{ id: 'a', date: '2024-02-28', title: 'The hospital', note: '' }], [], towns);
   assert.deepEqual(shown(yearLines(feb, '2026-03-01', undefined, [], { [mineKey.care('2024-02')]: 'yes' }).lines), ['2024: nothing kept']);
-  // two empty years with a cared year between them are not one line
+  // a cared year inside a run of empty years neither breaks the run nor shows at its edge (checker, round 5): two
+  // lines around it, "2022: nothing kept" and "2020: nothing kept", would point at 2021 every day
   const folded = buildLife([], [{ id: 'a', date: '2019-05-01', title: 'x', note: '' }, { id: 'b', date: '2023-05-01', title: 'y', note: '' }], [], towns);
   assert.deepEqual(shown(yearLines(folded, '2024-05-01', undefined, [], { [mineKey.care('2021')]: 'yes' }).lines), [
     '2023 · y · my note',
-    '2022: nothing kept',
-    '2020: nothing kept',
+    '2020 to 2022: nothing kept',
     '2019 · x · my note',
   ]);
+  // forty years with one in the middle in care: one run, the same words as with nothing marked
+  const long = buildLife([], [{ id: 'a', date: '1983-05-01', title: 'x', note: '' }, { id: 'b', date: '2025-05-01', title: 'y', note: '' }], [], towns);
+  const plainLong = shown(yearLines(long, '2026-05-01').lines);
+  assert.deepEqual(plainLong, ['2025 · y · my note', '1984 to 2024: nothing kept', '1983 · x · my note']);
+  for (const year of ['1985', '1991', '2023']) {
+    assert.deepEqual(shown(yearLines(long, '2026-05-01', undefined, [], { [mineKey.care(year)]: 'yes' }).lines), plainLong, year);
+  }
+  // at the very edge of a run the year in care is not said either: the run ends at the year next to it
+  assert.deepEqual(shown(yearLines(long, '2026-05-01', undefined, [], { [mineKey.care('1984')]: 'yes' }).lines), ['2025 · y · my note', '1985 to 2024: nothing kept', '1983 · x · my note']);
+  assert.deepEqual(shown(yearLines(long, '2026-05-01', undefined, [], { [mineKey.care('2024')]: 'yes' }).lines), ['2025 · y · my note', '1984 to 2023: nothing kept', '1983 · x · my note']);
+  assert.deepEqual(shown(yearLines(long, '2026-05-01', undefined, [], { [mineKey.care('1991-05')]: 'yes' }).lines), plainLong);
+  // the two years on either side of one in care are never said as a pair
+  const three = buildLife([], [{ id: 'a', date: '2018-05-01', title: 'x', note: '' }, { id: 'b', date: '2022-05-01', title: 'y', note: '' }], [], towns);
+  assert.deepEqual(shown(yearLines(three, '2023-05-01', undefined, [], { [mineKey.care('2020')]: 'yes' }).lines), ['2022 · y · my note', '2019 to 2021: nothing kept', '2018 · x · my note']);
 });
 
 test('someone I marked gone or quiet is never a chat line on an ordinary day', () => {
@@ -190,6 +204,23 @@ test('when someone died, as I wrote it: a day, a month, or not a date', () => {
   assert.equal(goneWhen('2026'), null);
   assert.equal(goneWhen('last spring'), null);
   assert.equal(goneWhen('February 30, 2026'), null);
+  // a month is a whole month name or a short form, never the start of another word (checker, round 5)
+  for (const words of ['maybe 2025', 'decided 2024', 'junior 2019', 'married 2020', 'Mayor 2021', 'decent 2022', 'augmented 2023', 'janitor 2018', 'octopus 2017', 'novel 2016', 'mart 2015', 'июньский 2014', 'майка 2013', 'декада 2012', 'августейший 2011']) {
+    assert.equal(goneWhen(words), null, words);
+  }
+  assert.equal(goneWhen('Sept 3, 2025'), '2025-09-03');
+  assert.equal(goneWhen('in Dec. 2024'), '2024-12');
+  assert.equal(goneWhen('May 2025'), '2025-05');
+  assert.equal(goneWhen('в марте 2026'), '2026-03');
+  assert.equal(goneWhen('3 сентября 2025'), '2025-09-03');
+  assert.equal(goneWhen('декабрь 2024'), '2024-12');
+  assert.equal(goneWhen('June 2019'), '2019-06');
+  // none of these makes a quiet day in Mira's year
+  const end = dataEnd(life, '2026-12-13');
+  for (let n = 0; n < 366; n++) {
+    const today = addDays('2026-01-01', n);
+    assert.deepEqual(quietDays(life, today, { [mineKey.personGone('Grandpa')]: 'maybe 2025', [mineKey.personGone('Leo Hart')]: 'decided 2024' }, files.replies, [], end), [], today);
+  }
 });
 
 test('a quiet day for a loss: their birthday, the day I wrote, the day of our last message; never for someone living', () => {
@@ -236,4 +267,49 @@ test('this week in other years, on Sundays: a sentence per year, never a count',
   for (let n = 0; n < 366; n += 7) {
     for (const w of weekInOtherYears(life, addDays('2026-01-04', n), placeOf, files.replies)) assert.ok(!/\d+ (photo|message|time|hour)/.test(w.text), w.text);
   }
+});
+
+test('a quiet day shows only warm words of theirs, or none (checker, round 5)', () => {
+  const end = dataEnd(life, '2026-12-13');
+  const grandpa: Mine = { [mineKey.personGone('Grandpa')]: 'March 14, 2026' };
+  const warm = new Set(['Love you, sweetheart', 'How are you, sweetheart?']);
+  for (let year = 2027; year <= 2040; year++) {
+    const [card] = quietDays(life, `${year}-03-14`, grandpa, files.replies, [], end);
+    assert.ok(card.words && warm.has(card.words.text), `${year}: ${card.words?.text}`);
+    assert.equal(card.words?.who, 'Grandpa wrote');
+  }
+  // Daniel wrote me nothing warm: his card has no words, neither his nor mine
+  const [daniel] = quietDays(life, '2026-06-25', { [mineKey.personGone('Daniel Ross')]: 'yes' }, files.replies, [], end);
+  assert.equal(daniel.why, 'We last wrote on Jun 25, 2024');
+  assert.equal(daniel.words, null);
+  // the day of our last message, when it is in a year I handle with care, is not a quiet day: I didn't say it
+  assert.deepEqual(quietDays(life, '2026-06-25', { [mineKey.personGone('Daniel Ross')]: 'yes', [mineKey.care('2024')]: 'yes' }, files.replies, [], end), []);
+  // warm words from a year I handle with care stay there
+  const [later] = quietDays(life, '2027-03-14', { ...grandpa, [mineKey.care('2025')]: 'yes' }, files.replies, [], end);
+  assert.ok(later.words && !later.words.day.startsWith('2025'), later.words?.day);
+  const everyYear: Mine = { ...grandpa };
+  for (let year = 2019; year <= 2025; year++) everyYear[mineKey.care(String(year))] = 'yes';
+  const [kept] = quietDays(life, '2027-03-14', everyYear, files.replies, [], end);
+  assert.equal(kept.words, null);
+});
+
+test('naming someone marked: a gone person stays in my own words, never in someone asking after him; a quiet person is out of every line', () => {
+  const plain = linesOn('2026-04-07');
+  const asked = plain.find((l) => l.kind === 'memory' && l.card.before.startsWith('Mom wrote'));
+  assert.ok(asked, shown(plain).join('\n'));
+  assert.equal(asked.kind === 'memory' && asked.card.before, "Mom wrote: How is Grandpa's knee?");
+  const gone: Mine = { [mineKey.personGone('Grandpa')]: 'March 14, 2026' };
+  for (const day of ['2026-04-07', '2026-07-20', '2026-05-14', '2027-04-07']) {
+    for (const line of linesOn(day, gone)) assert.ok(line.kind !== 'memory' || !/Grandpa/.test(line.card.before + line.card.title), `${day}: ${line.kind === 'memory' && line.card.label}`);
+    for (const card of memories(life, day, placeOf, files.replies, gone).cards) assert.ok(!/Grandpa/.test(card.before), day);
+  }
+  // my own note about him stays: it is my memory of him
+  const noted = buildLife(photos, [{ id: 'n', date: '2022-12-13', title: 'Grandpa came to dinner', note: '' }], [], towns, files);
+  assert.ok(shown(linesOn('2026-12-13', gone, noted)).includes('2022 · Grandpa came to dinner · my note'));
+  // someone I keep out of Today is out of my own words too, and out of my line that day
+  const quiet: Mine = { [mineKey.personQuiet('Anna Berg')]: 'yes', [mineKey.day('2024-03-14')]: 'Coffee with Anna in Brno' };
+  const lines = shown(linesOn('2026-03-14', quiet));
+  assert.ok(!lines.some((l) => /Anna/.test(l)), lines.join('\n'));
+  assert.ok(!shown(linesOn('2026-03-14', { [mineKey.personQuiet('Anna Berg')]: 'yes' })).some((l) => l.includes('Met Leo')), "Met Leo: At Anna's birthday party names Anna");
+  assert.ok(shown(linesOn('2026-03-14')).includes('2021 · Met Leo · my note'));
 });

@@ -1,6 +1,6 @@
 // A quiet day for a loss: on the dates of someone I marked gone, Today is only this card under the date. Their name,
-// who they were to me in my words, and one thing they wrote me (or I wrote them). No numbers, nothing to do; a tap opens
-// their page.
+// who they were to me in my words, and one warm thing they wrote me when there is one (thisday.ts: wordsOf). No numbers,
+// nothing to do; a tap opens their page.
 
 import { router } from 'expo-router';
 import { View } from 'react-native';

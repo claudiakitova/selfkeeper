@@ -6,10 +6,14 @@
 //
 // Phone-only: it reads what I typed on the phone (core/mine.ts), so the toolkit has no twin of it.
 
+import { inCare } from './chapters.ts';
 import { addDays, count, SHORT, when } from './dates.ts';
 import type { Life } from './life.ts';
 import { marked, mineKey, said, saidUnder, type Mine } from './mine.ts';
 import { momentsOn, type Moment, type Replied } from './moments.ts';
+import { theirWords } from './people.ts';
+import { names } from './person.ts';
+import type { Pair } from './twin.ts';
 
 /**
  * One memory: how long ago, one main line and a small line under it. Either words (my line that day, a note, a post, my
@@ -78,10 +82,41 @@ export function speaksToday(mine: Mine, person: string): boolean {
   return !marked(mine, mineKey.personGone(person)) && !marked(mine, mineKey.personQuiet(person));
 }
 
-/** Whether a day falls in a year or a month I marked to handle with care. */
-export function inCare(mine: Mine, day: string): boolean {
-  return marked(mine, mineKey.care(day.slice(0, 4))) || marked(mine, mineKey.care(day.slice(0, 7)));
+/** The words that name the people I marked: their whole name and their first name, for gone and for quiet. */
+type Named = { gone: string[]; quiet: string[] };
+const namedOf = new WeakMap<Mine, Named>();
+function markedNames(mine: Mine): Named {
+  let named = namedOf.get(mine);
+  if (!named) {
+    named = { gone: [], quiet: [] };
+    for (const [id] of saidUnder(mine, 'person:')) {
+      const mark = /:(gone|quiet)$/.exec(id);
+      if (!mark) continue;
+      const name = id.slice(0, -mark[0].length);
+      const words = [...new Set([name, first(name)])].filter((word) => [...word].length >= 2);
+      named[mark[1] as 'gone' | 'quiet'].push(...words);
+    }
+    namedOf.set(mine, named);
+  }
+  return named;
 }
+
+/**
+ * Whether a line may be on an ordinary day, by the people it names (the line, and for my reply what the other person
+ * wrote). Someone I keep out of Today is out of it in any words, mine too: that is what I asked for. Someone who has
+ * died stays in my own words (my note about him is my memory of him), but a line where someone else asks after him
+ * ("Mom wrote: How is Grandpa?") is left out: it speaks of him as if he could still be reached, in words I didn't
+ * write. Names are matched as whole words, so a shared first name may hide a little more, never less.
+ */
+export function mayMention(mine: Mine, mineWords: string, theirs = ''): boolean {
+  const { gone, quiet } = markedNames(mine);
+  if (!gone.length && !quiet.length) return true;
+  if (quiet.some((word) => names(mineWords, word) || (theirs && names(theirs, word)))) return false;
+  return !theirs || !gone.some((word) => names(theirs, word));
+}
+
+/** Whether a day falls in a year or a month I marked to handle with care: the one reader, chapters.ts. */
+export { inCare };
 
 /**
  * The best line of one day, or null when it has nothing I'd keep: my own words first, then my reply in a chat, then a
@@ -98,7 +133,7 @@ export function bestOfDay(
   placeOf: (id: string) => string | null | undefined,
 ): MemoryCard | null {
   type Pick = { rank: number; moment: Moment | null };
-  let best: Pick | null = line ? { rank: 0, moment: null } : null;
+  let best: Pick | null = line && mayMention(mine, line) ? { rank: 0, moment: null } : null;
   let ids: string[] = [];
   let trip: Moment | null = null;
   for (const m of moments) {
@@ -108,6 +143,7 @@ export function bestOfDay(
     if (m.kind === 'first' && !speaksToday(mine, m.text.replace('First message with ', ''))) continue;
     const rank = m.kind === 'photos' || m.kind === 'trip' ? RANK.place : RANK[m.kind];
     if (rank === undefined) continue;
+    if (m.kind !== 'photos' && !mayMention(mine, m.text, m.said)) continue;
     if (!best || rank < best.rank) best = { rank, moment: m };
   }
   if (!best) return null;
@@ -171,11 +207,12 @@ function coveredYears(life: Life, mine: Mine, thisYear: number): number[] {
   return out;
 }
 
-/** "2019", "2019 and 2020", "2016 to 2019". */
+/** "2019", "2019 and 2020", "2016 to 2019"; two years with a year between them (one I handle with care) are "2019 to
+ * 2021", so the line never names the two around it as if one were missing. */
 function yearsText(years: string[]): string {
   const sorted = [...years].sort();
   if (sorted.length === 1) return sorted[0];
-  if (sorted.length === 2) return `${sorted[0]} and ${sorted[1]}`;
+  if (sorted.length === 2 && Number(sorted[1]) - Number(sorted[0]) === 1) return `${sorted[0]} and ${sorted[1]}`;
   return `${sorted[0]} to ${sorted[sorted.length - 1]}`;
 }
 
@@ -203,7 +240,9 @@ function lineOfYear(life: Life, year: number, today: string, placeOf: (id: strin
  * This day, every year: one line per year my life covers, the newest first. A year's line is the best thing of that
  * exact day, or of the nearest day within three days (it then says which). Years with nothing near are folded, a run of
  * them into one quiet line ("2016 to 2019"): at forty years a line per empty year would be a wall of "nothing". A year
- * or a month I marked with care is left out altogether (no line saying it is closed: that would bring it up every day).
+ * or a month I marked with care is left out altogether (no line saying it is closed: that would bring it up every day),
+ * and a run of empty years goes on over it, so it never splits a run in two. A run starts and ends at years that are
+ * not in care, so the words never hold the year itself ("2020 and 2021" would say it).
  * `years` is how many years the list covers.
  */
 export function yearLines(
@@ -223,11 +262,9 @@ export function yearLines(
   let years = 0;
   for (const year of coveredYears(life, mine, thisYear)) {
     const y = String(year);
-    // a year with care, or this day's month with care: not on this page at all
-    if (marked(mine, mineKey.care(y)) || marked(mine, mineKey.care(`${y}-${today.slice(5, 7)}`))) {
-      fold();
-      continue;
-    }
+    // a year with care, or this day's month with care: not on this page at all, and not a break in a run of empty
+    // years either, so the folded line around it never points at the year that is missing
+    if (inCare(mine, `${y}-${today.slice(5, 7)}`)) continue;
     years++;
     const card = lineOfYear(life, year, today, placeOf, replies, mine);
     if (!card) {
@@ -279,7 +316,7 @@ export function memories(
 
 // ---------- a quiet day for a loss ----------
 
-/** A quiet day's card: who they were, why today is theirs, and one thing they wrote me (or I wrote them). */
+/** A quiet day's card: who they were, why today is theirs, and one warm thing they wrote me, when there is one. */
 export type QuietDay = {
   name: string;
   /** who they were to me, in my words (mineKey.personIs), or null */
@@ -289,21 +326,28 @@ export type QuietDay = {
   words: { text: string; who: string; day: string } | null;
 };
 
-const MONTHS_EN = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-const MONTHS_RU = ['янв', 'фев', 'мар', 'апр', 'ма', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+/** Each month's whole names and the short forms people write, in English and Russian (the nominative, «марта» and «в
+ * марте»): a word is a month only when it is one of these, so "maybe", "decided" and "junior" are not May, December and
+ * June. */
+const MONTH_WORDS: string[][] = [
+  ['january', 'jan', 'январь', 'января', 'январе', 'янв'],
+  ['february', 'feb', 'февраль', 'февраля', 'феврале', 'фев', 'февр'],
+  ['march', 'mar', 'март', 'марта', 'марте', 'мар'],
+  ['april', 'apr', 'апрель', 'апреля', 'апреле', 'апр'],
+  ['may', 'май', 'мая', 'мае'],
+  ['june', 'jun', 'июнь', 'июня', 'июне', 'июн'],
+  ['july', 'jul', 'июль', 'июля', 'июле', 'июл'],
+  ['august', 'aug', 'август', 'августа', 'августе', 'авг'],
+  ['september', 'sep', 'sept', 'сентябрь', 'сентября', 'сентябре', 'сен', 'сент'],
+  ['october', 'oct', 'октябрь', 'октября', 'октябре', 'окт'],
+  ['november', 'nov', 'ноябрь', 'ноября', 'ноябре', 'ноя', 'нояб'],
+  ['december', 'dec', 'декабрь', 'декабря', 'декабре', 'дек'],
+];
+const MONTH_OF = new Map<string, number>(MONTH_WORDS.flatMap((words, i) => words.map((word) => [word, i + 1] as [string, number])));
 
+/** The month a whole word names ("March", "mar", «марта»), or null. */
 function monthOf(word: string): number | null {
-  const w = word.toLowerCase();
-  const en = MONTHS_EN.findIndex((m) => w.startsWith(m));
-  if (en >= 0 && /^\p{Script=Latin}+\.?$/u.test(w)) return en + 1;
-  // «май», «мая», «марта»: «ма» alone is May only when the word is short
-  if (/^\p{Script=Cyrillic}+$/u.test(w)) {
-    if (w.startsWith('мар')) return 3;
-    const ru = MONTHS_RU.findIndex((m) => m !== 'ма' && w.startsWith(m));
-    if (ru >= 0) return ru + 1;
-    if (w === 'май' || w === 'мая' || w === 'мае') return 5;
-  }
-  return null;
+  return MONTH_OF.get(word.toLowerCase().replace(/ё/g, 'е')) ?? null;
 }
 
 /**
@@ -330,32 +374,26 @@ export function goneWhen(words: string): string | null {
   return `${year}-${pad(month)}${day ? `-${pad(day)}` : ''}`;
 }
 
-/** Someone's things to say on their day: what they wrote me first, a different one each year; or what I wrote them. */
-function wordsOf(person: string, replies: Replied, today: string): QuietDay['words'] {
-  const theirs: { text: string; day: string }[] = [];
-  const mineToThem: { text: string; day: string }[] = [];
-  for (const [day, who, said, reply] of replies) {
-    if (who !== person) continue;
-    if (said.trim().length >= 4 && said.length <= 240) theirs.push({ text: said.trim(), day });
-    if (reply.trim().length >= 4 && reply.length <= 240) mineToThem.push({ text: reply.trim(), day });
-  }
-  const year = Number(today.slice(0, 4));
-  if (theirs.length) {
-    const w = theirs[year % theirs.length];
-    return { text: w.text, who: `${first(person)} wrote`, day: w.day };
-  }
-  if (mineToThem.length) {
-    const w = mineToThem[year % mineToThem.length];
-    return { text: w.text, who: 'I wrote', day: w.day };
-  }
-  return null;
+/**
+ * One warm thing they wrote me, for their day: only words people.ts counts as warm (theirWords: "love you", "proud of
+ * you", a heart), a different one each year, never from a year or month I handle with care. Any other message of theirs
+ * could be short or sharp, and this is the anniversary of a loss: with nothing warm, the card has no words of theirs.
+ */
+function wordsOf(person: string, replies: Replied, today: string, mine: Mine): QuietDay['words'] {
+  const found: Pair[] = [];
+  for (const [day, who, said, reply] of replies) if (who === person && !inCare(mine, day)) found.push({ day, person: who, said, reply });
+  const warm = theirWords(found, { name: person, group: false }).filter((w) => w.said.length <= 240);
+  if (!warm.length) return null;
+  const w = warm[Number(today.slice(0, 4)) % warm.length];
+  return { text: w.said, who: `${first(person)} wrote`, day: w.day };
 }
 
 /**
  * The quiet days: someone I marked gone (mineKey.personGone) is remembered on their birthday when my life knows it
  * (`birthdays`: the next birthday of each person in my chats, today.ts: yearlyDates), on the day or month I wrote they
  * died (a month is remembered on its first day), and on the day of our last message (only when it is a month or more
- * before my data ends: until then it is only where my data stops). Nobody living ever has one. `end` is where my data
+ * before my data ends: until then it is only where my data stops; and never when that day is in a year or month I
+ * handle with care). Nobody living ever has one. `end` is where my data
  * ends (today.ts: dataEnd).
  */
 export function quietDays(
@@ -377,9 +415,10 @@ export function quietDays(
     const died = goneWhen(wrote);
     if (!why && died && (died.length === 10 ? died.slice(5) === mmdd : `${died.slice(5)}-01` === mmdd) && (died.length === 10 ? died : `${died}-01`) <= today) why = wrote;
     const person = life.people.find((p) => p.name === name && !p.group);
-    if (!why && person && person.last.slice(5) === mmdd && person.last < today && end && person.last <= addDays(end, -30)) why = `We last wrote on ${when(person.last)}`;
+    // the day of our last message is worked out, not said by me: never when it falls in a time I handle with care
+    if (!why && person && person.last.slice(5) === mmdd && person.last < today && end && person.last <= addDays(end, -30) && !inCare(mine, person.last)) why = `We last wrote on ${when(person.last)}`;
     if (!why) continue;
-    out.push({ name, is: said(mine, mineKey.personIs(name)), why, words: wordsOf(name, replies, today) });
+    out.push({ name, is: said(mine, mineKey.personIs(name)), why, words: wordsOf(name, replies, today, mine) });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -395,12 +434,14 @@ export function keptLine(today: string): string {
 }
 
 /**
- * The part of my words that changes what Today shows besides my line: who is gone or quiet and who they were to me.
- * As one string, so typing the line about today never makes Today work its slow parts out again.
+ * The part of my words that changes what Today shows besides my line: who is gone or quiet, who they were to me, and
+ * the years and months I handle with care. As one string, so typing the line about today never makes Today work its
+ * slow parts out again.
  */
 export function marksOf(mine: Mine): string {
   const out: Mine = {};
   for (const [id, words] of saidUnder(mine, 'person:')) if (/:(gone|quiet|is)$/.test(id)) out[`person:${id}`] = words;
+  for (const [time, words] of saidUnder(mine, 'care:')) out[mineKey.care(time)] = words;
   return JSON.stringify(out);
 }
 
@@ -433,7 +474,7 @@ export function weekInOtherYears(
   for (const year of coveredYears(life, mine, thisYear)) {
     if (out.length >= limit) break;
     const end = `${year}-${today.slice(5, 10) === '02-29' && !isLeap(year) ? '02-28' : today.slice(5, 10)}`;
-    if (marked(mine, mineKey.care(String(year)))) continue;
+    if (inCare(mine, String(year))) continue;
     const places = new Map<string, number>();
     const people = new Map<string, number>();
     let trip = '';

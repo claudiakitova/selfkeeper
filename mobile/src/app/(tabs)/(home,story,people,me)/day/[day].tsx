@@ -1,30 +1,36 @@
 // One day: the date and how long ago, the line I wrote about it on Today, where I was (and the trip it was part of), that day's photos, what I wrote, what
 // was in my calendar, a first message or a book, and my replies in chats that day. Each part only when it has
 // something. Then the day before and the day after that have something, and the whole month. Each part's name is a
-// heading for a screen reader; a reply opens that person's page.
+// heading for a screen reader; a reply opens that person's page. A day in a year or month I handle with care asks
+// first, as the year, month and trip pages do, wherever it was opened from; the day before or after asks too when it
+// steps into such a time, and not again while I walk inside one I chose to open.
 
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { count, monthTitle, SHORT, when } from '../../../../core/dates.ts';
-import { dayHeading, daysWithSomething, dayView, neighbors, realDay } from '../../../../core/day.ts';
+import { careToAsk, carriedOpen, dayHeading, daysWithSomething, dayView, neighbors, realDay } from '../../../../core/day.ts';
 import { mineKey, said } from '../../../../core/mine.ts';
 import { DayPhotos, DaySection, DaySteps, ReplyLine, WroteLine } from '../../../../ui/day/parts';
 import { Icon, Screen, T } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
 import { Fact } from '../../../../ui/parts';
+import { CareGate } from '../../../../ui/story/care';
 import { space, useColors } from '../../../../ui/theme';
 import { SectionLabel } from '../../../../ui/today/SectionLabel';
 
 export default function DayScreen() {
-  const { day: given } = useLocalSearchParams<{ day: string }>();
+  // `opened`: the time in care I already chose to open, carried by a step to the day before or after inside it
+  const { day: given, opened: carried } = useLocalSearchParams<{ day: string; opened?: string }>();
   const { life, files, photos, today, mine } = useLife();
   const c = useColors();
   const day = realDay(given);
   const placeOf = useCallback((id: string) => photos.get(id)?.place, [photos]);
   const view = useMemo(() => (life && day ? dayView(life, files, day, today, placeOf) : null), [life, files, day, today, placeOf]);
   const days = useMemo(() => (life ? daysWithSomething(life, files, today) : []), [life, files, today]);
+  const [openedHere, setOpenedHere] = useState<string[]>([]);
+  const opened = carried ? [...openedHere, carried] : openedHere;
   if (!life || !day || !view) {
     return (
       <Screen padTop={false}>
@@ -40,6 +46,16 @@ export default function DayScreen() {
   const heading = dayHeading(day, today);
   const trip = view.trip;
   const line = said(mine, mineKey.day(day));
+  const ask = careToAsk(mine, day, opened);
+  const step = (to: string) => router.replace({ pathname: '/day/[day]', params: { day: to, opened: carriedOpen(mine, day, to, opened) } });
+
+  if (ask) {
+    return (
+      <Screen padTop={false}>
+        <CareGate title={heading.title} time={ask} onOpen={() => setOpenedHere([...openedHere, ask])} />
+      </Screen>
+    );
+  }
 
   return (
     <Screen padTop={false}>
@@ -146,8 +162,8 @@ export default function DayScreen() {
       ) : null}
 
       <DaySteps
-        before={before ? { title: near(before), go: () => router.replace({ pathname: '/day/[day]', params: { day: before } }) } : undefined}
-        after={after ? { title: near(after), go: () => router.replace({ pathname: '/day/[day]', params: { day: after } }) } : undefined}
+        before={before ? { title: near(before), go: () => step(before) } : undefined}
+        after={after ? { title: near(after), go: () => step(after) } : undefined}
         up={hasMonth ? { title: `All of ${monthTitle(month)}`, go: () => router.navigate(`/month/${month}`) } : undefined}
       />
       <View style={{ height: space.gap }} />
