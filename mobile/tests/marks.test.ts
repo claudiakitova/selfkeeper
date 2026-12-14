@@ -249,3 +249,11 @@ test('the marks cost no time on a life of real size', async () => {
   const withMarks = Math.min(await time(heavy), await time(heavy));
   assert.ok(withMarks <= plain * 1.25 + 30, `${Math.round(withMarks)} ms with my marks, ${Math.round(plain)} ms without`);
 });
+
+test('asking about someone who has died: their line says so first, in my words for when', async () => {
+  const who = await ask('who is Grandpa');
+  const line = shown(who).find((entry) => entry.kind === 'person');
+  assert.equal(line?.text, 'Grandpa died in March 2026. First message Mar 1, 2020, last message Aug 28, 2025, 821 messages');
+  const plain = shown(await ask('who is Grandpa', NO_MARKS)).find((entry) => entry.kind === 'person');
+  assert.equal(plain?.text, 'Grandpa: first message Mar 1, 2020, last message Aug 28, 2025, 821 messages');
+});

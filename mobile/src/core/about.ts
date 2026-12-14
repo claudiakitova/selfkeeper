@@ -14,7 +14,7 @@ import { dayNumber, joined, MONTH_NAMES, pad, when } from './dates.ts';
 import type { Life, Note } from './life.ts';
 import { inCare } from './chapters.ts';
 import { marked, mineKey, said, type Mine } from './mine.ts';
-import { outOfTouch } from './people.ts';
+import { isQuiet, outOfTouch } from './people.ts';
 import { mayMention } from './thisday.ts';
 import type { FileLife } from './readers.ts';
 
@@ -48,6 +48,8 @@ export type AboutInput = {
   ownWords: OwnWord[];
   mine: Mine;
   today: string;
+  /** for the hard-day page: someone I said has died isn't named there, though they stay one of my people on Me */
+  hardDay?: boolean;
 };
 
 // ---------- my own sentences, with their days ----------
@@ -148,11 +150,12 @@ const ENOUGH = 10;
 
 /**
  * "My people: Anna, Leo and Grandpa." The ones I chose (mineKey.personClose) when I chose any; else the few I wrote with
- * most in the last twelve months of my data, by first name as I'd say it, leaving out group chats and anyone I said has
- * died or should be kept quiet. Someone with only a few messages that year isn't drafted as one of my people. Anyone I
- * chose and then marked quiet or gone is left out of the chosen too, by the same rule as the hard-day page.
+ * most in the last twelve months of my data, by first name as I'd say it, leaving out group chats and anyone I keep
+ * quiet. Someone with only a few messages that year isn't drafted as one of my people. Someone I said has died is
+ * still one of my people here; for the hard-day page (`hardDay`) they are left out too, by that page's own rule.
  */
-export function peopleLine(life: Pick<Life, 'months' | 'people'>, mine: Mine, today: string): Draft | null {
+export function peopleLine(life: Pick<Life, 'months' | 'people'>, mine: Mine, today: string, hardDay = false): Draft | null {
+  const keptOut = (m: Mine, name: string) => (hardDay ? outOfTouch(m, name) : isQuiet(m, name));
   const picked = chosenPeople(mine);
   if (picked.length) {
     // once I chose, the line is only ever the ones I chose: never names from my chats in their place
@@ -226,11 +229,11 @@ export function mattersLine(ownWords: string[]): Draft | null {
 }
 
 /** Every line the app can draft for this life. A slot the data can't support has no draft. */
-export function draftAbout({ life, work, ownWords, mine, today }: AboutInput): Drafts {
+export function draftAbout({ life, work, ownWords, mine, today, hardDay }: AboutInput): Drafts {
   const drafts: Drafts = {};
   const home = life ? homeLine(life.homes, today) : null;
   if (home) drafts.home = home;
-  const people = life ? peopleLine(life, mine, today) : null;
+  const people = life ? peopleLine(life, mine, today, hardDay) : null;
   if (people) drafts.people = people;
   const job = workLine(work);
   if (job) drafts.work = job;

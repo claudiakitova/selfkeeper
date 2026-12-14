@@ -77,11 +77,13 @@ test('a line the data cannot support is not drafted: nothing is guessed', () => 
   assert.equal(mattersLine(['Я хочу жить у моря'])?.text, 'What matters to me: Я хочу жить у моря.');
 });
 
-test('my people: the ones I chose first, else who I wrote with most last year, never the gone or the quiet', () => {
+test('my people: the ones I chose first, else who I wrote with most last year; never the quiet, and the gone only off the hard-day page', () => {
   let mine: Mine = withMine({}, mineKey.personQuiet('Anna Berg'), 'yes');
   assert.equal(peopleLine(life, mine, TODAY)?.text, 'My people: Leo, Grandpa and Mom.');
   mine = withMine(mine, mineKey.personGone('Grandpa'), 'March 2026');
-  assert.equal(peopleLine(life, mine, TODAY)?.text, 'My people: Leo, Mom and Sofia.');
+  // someone who died is still one of my people on Me; the hard-day page leaves them out
+  assert.equal(peopleLine(life, mine, TODAY)?.text, 'My people: Leo, Grandpa and Mom.');
+  assert.equal(peopleLine(life, mine, TODAY, true)?.text, 'My people: Leo, Mom and Sofia.');
   mine = withMine(withMine({}, mineKey.personClose('Leo Hart'), 'yes'), mineKey.personClose('Mom'), 'yes');
   assert.deepEqual(peopleLine(life, mine, TODAY), { text: 'My people: Leo and Mom.', source: 'from the people I chose', people: ['Leo Hart', 'Mom'] });
 });
@@ -177,18 +179,20 @@ test('my people on a hard day: chosen first, then who I said someone is, never t
   assert.deepEqual(hardDayPeople({}, ['Anna Berg', 'Leo Hart']).map((p) => p.shown), ['Anna', 'Leo']);
 });
 
-test('one filter for my people: chosen, then marked quiet or gone, they leave the About line and the hard-day page alike', () => {
+test('my people I chose: the quiet leave the About line, the gone stay on Me and leave the hard-day page', () => {
   let mine: Mine = {};
   for (const name of ['Anna Berg', 'Daniel Ross', 'Grandpa']) mine = withMine(mine, mineKey.personClose(name), 'yes');
   mine = withMine(mine, mineKey.personQuiet('Daniel Ross'), 'yes');
   mine = withMine(mine, mineKey.personGone('Grandpa'), 'March 2026');
-  const line = peopleLine(life, mine, TODAY);
+  assert.equal(peopleLine(life, mine, TODAY)?.text, 'My people: Anna and Grandpa.');
+  const line = peopleLine(life, mine, TODAY, true);
   assert.equal(line?.text, 'My people: Anna.');
   assert.deepEqual(line?.people, ['Anna Berg']);
   assert.deepEqual(hardDayPeople(mine, line?.people ?? []).map((p) => p.name), line?.people);
   // with everyone I chose marked, the line says nothing rather than fall back to names from my chats
   mine = withMine(mine, mineKey.personQuiet('Anna Berg'), 'yes');
-  assert.equal(peopleLine(life, mine, TODAY), null);
+  assert.equal(peopleLine(life, mine, TODAY)?.text, 'My people: Grandpa.');
+  assert.equal(peopleLine(life, mine, TODAY, true), null);
 });
 
 test('what I type is kept until it is saved, and a key from my words is looked up safely', () => {

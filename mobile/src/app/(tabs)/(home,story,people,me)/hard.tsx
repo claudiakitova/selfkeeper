@@ -22,7 +22,7 @@ const BIG = { fontSize: 24, lineHeight: 33 };
 export default function HardDay() {
   const { source, me, files, myNameTyped, mine, today } = useLife();
   const c = useColors();
-  const { drafts, lines } = useAbout();
+  const { drafts, lines } = useAbout(true); // no one I said has died is named on a hard day
   const name = source === 'sample' ? SAMPLE_PERSON : myName(myNameTyped ? [myNameTyped] : me, files.me);
   const people = useMemo(() => hardDayPeople(mine, drafts.people?.people ?? []), [mine, drafts]);
   const notes = useMemo(() => saidUnder(mine, 'self:'), [mine]);

@@ -137,7 +137,7 @@ export function CareMark({ time, onMarked }: { time: string; onMarked?: () => vo
       }}
       style={{ alignSelf: 'flex-start', paddingHorizontal: 4, paddingVertical: 12, minHeight: 44 }}
     >
-      <T kind="small" soft>
+      <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
         {`Handle ${which} with care`}
       </T>
     </Pressable>

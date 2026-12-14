@@ -52,11 +52,14 @@ const OWN: OwnWord[] = [
 ];
 
 test('the marks hold: my people, on Me and on the hard-day page', () => {
-  assert.ok(!named(peopleLine(life, mine, TODAY)?.text ?? ''));
+  // on Me someone who died is still one of my people; someone I keep quiet never is. On the hard-day page, neither.
+  assert.ok(!/Anna/.test(peopleLine(life, mine, TODAY)?.text ?? ''));
+  assert.ok(!named(peopleLine(life, mine, TODAY, true)?.text ?? ''));
   let chose = mine;
   for (const name of [GONE, QUIET, 'Leo Hart']) chose = withMine(chose, mineKey.personClose(name), 'yes');
-  assert.equal(peopleLine(life, chose, TODAY)?.text, 'My people: Leo.');
-  const drafted = draftAbout({ life, work: files.work, ownWords: OWN, mine, today: TODAY });
+  assert.equal(peopleLine(life, chose, TODAY)?.text, 'My people: Grandpa and Leo.');
+  assert.equal(peopleLine(life, chose, TODAY, true)?.text, 'My people: Leo.');
+  const drafted = draftAbout({ life, work: files.work, ownWords: OWN, mine, today: TODAY, hardDay: true });
   assert.ok(!(drafted.people?.people ?? []).some(marked));
   assert.ok(!hardDayPeople(chose, drafted.people?.people ?? []).some((person) => marked(person.name)));
   assert.ok(!hardDayPeople(mine, [GONE, QUIET]).length);

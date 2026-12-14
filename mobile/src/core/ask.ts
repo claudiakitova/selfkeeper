@@ -1894,6 +1894,11 @@ function shownWith(marks: Marks, asked: Set<string>, hide: ((entry: Entry) => bo
     else if (entry.kind === 'person') {
       const name = entry.text.slice(0, entry.text.indexOf(': first message '));
       if (entry.text.includes(': first message ') && out(name)) shown = null;
+      else {
+        // someone I asked about who has died: their line says so, in my words for when
+        const died = entry.text.includes(': first message ') ? goneSaid(marks, name) : null;
+        if (died) shown = { ...entry, text: `${died} ${entry.text.slice(name.length + 2).replace(/^f/, 'F')}` };
+      }
     } else if (entry.kind === 'messages') {
       const names = talkLine(entry.text);
       if (names?.some(([name]) => out(name))) {
