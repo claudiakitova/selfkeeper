@@ -403,3 +403,72 @@ export function marksOf(mine: Mine): string {
   for (const [id, words] of saidUnder(mine, 'person:')) if (/:(gone|quiet|is)$/.test(id)) out[`person:${id}`] = words;
   return JSON.stringify(out);
 }
+
+// ---------- this week in other years ----------
+
+/** True on a Sunday, the day This week in other years shows. */
+export const isSunday = (day: string): boolean => new Date(`${day}T12:00:00Z`).getUTCDay() === 0;
+
+/** How many years This week in other years tells, the newest first. */
+export const WEEK_YEARS = 5;
+
+/**
+ * This week in other years, for Sundays: one sentence per year, the newest first, for the seven days up to this date in
+ * that year. Where I was (a trip, or the place of most photos when it is away from home), who I wrote with most (my replies in chats, at least
+ * two, never someone gone or quiet), and what I listened to most that month (music is kept by month): "This week in
+ * 2021: in Lisbon and Sintra, writing mostly with Leo, listening to Fleetwood Mac." Never a count. The town I lived in
+ * isn't news, and music alone isn't enough for a year. A year or month I keep with care is left out, and so is
+ * a year with nothing to say.
+ */
+export function weekInOtherYears(
+  life: Life,
+  today: string,
+  placeOf: (id: string) => string | null | undefined = () => undefined,
+  replies: Replied = [],
+  mine: Mine = {},
+  limit = WEEK_YEARS,
+): { year: string; text: string }[] {
+  const thisYear = Number(today.slice(0, 4));
+  const out: { year: string; text: string }[] = [];
+  for (const year of coveredYears(life, mine, thisYear)) {
+    if (out.length >= limit) break;
+    const end = `${year}-${today.slice(5, 10) === '02-29' && !isLeap(year) ? '02-28' : today.slice(5, 10)}`;
+    if (marked(mine, mineKey.care(String(year)))) continue;
+    const places = new Map<string, number>();
+    const people = new Map<string, number>();
+    let trip = '';
+    for (let back = 6; back >= 0; back--) {
+      const day = addDays(end, -back);
+      if (inCare(mine, day)) continue;
+      for (const m of momentsOn(life, day, replies)) {
+        if (m.kind === 'photos') for (const id of m.photoIds ?? []) {
+          const place = placeOf(id);
+          if (place) places.set(place, (places.get(place) ?? 0) + 1);
+        }
+        if (m.kind === 'trip' && !trip) trip = m.text.replace(/^(Set off for|In) /, '');
+        if (m.kind === 'reply' && m.person && !m.person.endsWith(' (group)') && speaksToday(mine, m.person)) people.set(m.person, (people.get(m.person) ?? 0) + 1);
+      }
+    }
+    const top = (counts: Map<string, number>, least = 1) => {
+      let best: [string, number] | null = null;
+      for (const entry of counts) if (entry[1] >= least && (!best || entry[1] > best[1])) best = entry;
+      return best?.[0] ?? null;
+    };
+    // the town I lived in is not news: only a trip, or photos away from home
+    const home = life.homes.get(end.slice(0, 7));
+    const away = top(places);
+    const where = trip || (away && away !== home ? away : null);
+    const who = top(people, 2);
+    // music alone is only the month's: a year needs a place or a person to be told
+    if (!where && !who) continue;
+    const month = inCare(mine, end) ? undefined : life.months.get(end.slice(0, 7));
+    const music = month?.music[0]?.[0] ?? null;
+    const parts = [
+      where ? `in ${where.replace(/, ([^,]*)$/, ' and $1')}` : null,
+      who ? `writing mostly with ${first(who)}` : null,
+      music ? `listening to ${music}` : null,
+    ].filter((p): p is string => !!p);
+    out.push({ year: String(year), text: `This week in ${year}: ${parts.join(', ')}.` });
+  }
+  return out;
+}

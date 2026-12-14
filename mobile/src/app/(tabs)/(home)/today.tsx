@@ -1,7 +1,7 @@
 // Today: the page for this date. Under the date, one line about today that I can write, then this day in every year
 // my life covers, one line a year, newest first; then what's coming up (the next birthday of someone living always),
 // someone to get back in touch with, the one next step in building my digital self, and a quiet line when my data stops
-// long before today. Each part only when it has something. A note I just saved shows at the top until I leave.
+// long before today. On Sundays, this week in other years, under the years. Each part only when it has something. A note I just saved shows at the top until I leave.
 // On the dates of someone I marked gone, the page is quiet: only them under the date, and my line.
 
 import { router, useFocusEffect } from 'expo-router';
@@ -11,7 +11,7 @@ import { AppState, View } from 'react-native';
 import type { Note } from '../../../core/life.ts';
 import { building } from '../../../core/progress.ts';
 import { SAMPLE_PERSON } from '../../../core/sample.ts';
-import { anyoneGone, marksOf, quietDays, yearLines } from '../../../core/thisday.ts';
+import { anyoneGone, isSunday, marksOf, quietDays, weekInOtherYears, yearLines } from '../../../core/thisday.ts';
 import type { Mine } from '../../../core/mine.ts';
 import { backInTouch, dataEnd, dataNotice, dateLabel, greeting, newNote, upcoming, yearlyDates, type Coming } from '../../../core/today.ts';
 import { Label, Pill, Screen, T } from '../../../ui/kit';
@@ -24,6 +24,7 @@ import { AddPhotos, DataEnds, Importing, LimitedPhotos, NothingYet, Saved } from
 import { DayLine } from '../../../ui/today/DayLine';
 import { Quiet } from '../../../ui/today/Quiet';
 import { ThisDay } from '../../../ui/today/ThisDay';
+import { Week } from '../../../ui/today/Week';
 
 export default function Today() {
   const { life, files, notes, mine, today, source, access, usesPhotos, photos, checklist, importing, canReadPhotos, startWithPhotos, readAgain } =
@@ -53,6 +54,11 @@ export default function Today() {
   const placeOf = useCallback((id: string) => photos.get(id)?.place, [photos]);
   // this day in other years: from the index of moments built once for the life (Me has usually built it already)
   const years = useMemo(() => (life ? yearLines(life, today, placeOf, files.replies, mine) : { lines: [], years: 0 }), [life, today, placeOf, files, mine]);
+  // on Sundays, this week in other years: from the same index of moments, so no line is read again
+  const week = useMemo(
+    () => (life && isSunday(today) ? weekInOtherYears(life, today, placeOf, files.replies, mine) : []),
+    [life, today, placeOf, files, mine],
+  );
   // Who is gone or quiet, as one string: typing my line about today never sets off the slow parts again.
   const marksKey = marksOf(mine);
   const marks = useMemo(() => JSON.parse(marksKey) as Mine, [marksKey]);
@@ -129,6 +135,7 @@ export default function Today() {
       {waiting ? null : (
         <>
           <ThisDay lines={years.lines} years={years.years} sample={sample} placeOf={placeOf} />
+          <Week years={week} />
           <ComingUp items={soon} />
           {lost ? <BackInTouch person={lost} /> : null}
         </>

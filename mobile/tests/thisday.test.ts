@@ -9,7 +9,7 @@ import { buildLife } from '../src/core/life.ts';
 import { mineKey, type Mine } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
-import { goneWhen, keptLine, memories, quietDays, yearLines, type YearLine } from '../src/core/thisday.ts';
+import { goneWhen, isSunday, keptLine, memories, quietDays, weekInOtherYears, yearLines, type YearLine } from '../src/core/thisday.ts';
 import { dataEnd, yearlyDates } from '../src/core/today.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
@@ -217,5 +217,23 @@ test('a quiet day for a loss: their birthday, the day I wrote, the day of our la
   for (let n = 0; n < 366; n++) {
     const today = addDays('2026-01-01', n);
     assert.deepEqual(quietDays(life, today, { [mineKey.personQuiet('Anna Berg')]: 'yes' }, files.replies, yearlyDates(life, today, files.replies, files.me), end), [], today);
+  }
+});
+
+test('this week in other years, on Sundays: a sentence per year, never a count', () => {
+  assert.equal(isSunday('2026-12-13'), true);
+  assert.equal(isSunday('2026-12-14'), false);
+  assert.deepEqual(weekInOtherYears(life, '2026-08-16', placeOf, files.replies).map((w) => w.text), [
+    'This week in 2021: in Lisbon and Sintra, writing mostly with Leo, listening to Fleetwood Mac.',
+  ]);
+  assert.deepEqual(weekInOtherYears(life, '2026-12-13', placeOf, files.replies).map((w) => w.text), [
+    'This week in 2022: writing mostly with Grandpa, listening to Fleetwood Mac.',
+    'This week in 2021: writing mostly with Leo, listening to Radiohead.',
+  ]);
+  // someone gone or quiet is never the one I wrote with most; a year with care is left out
+  const marked: Mine = { [mineKey.personGone('Grandpa')]: 'yes', [mineKey.care('2021')]: 'yes' };
+  assert.deepEqual(weekInOtherYears(life, '2026-12-13', placeOf, files.replies, marked), []);
+  for (let n = 0; n < 366; n += 7) {
+    for (const w of weekInOtherYears(life, addDays('2026-01-04', n), placeOf, files.replies)) assert.ok(!/\d+ (photo|message|time|hour)/.test(w.text), w.text);
   }
 });
