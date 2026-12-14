@@ -6,12 +6,11 @@ import { gunzipSync } from 'node:zlib';
 
 import { answer, records, summary } from '../src/core/ask.ts';
 import { buildLife } from '../src/core/life.ts';
-import type { Day } from '../src/core/moments.ts';
 import { Towns } from '../src/core/places.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 import {
   addMonths, askExample, backInTouch, dailyQuestions, dataEnd, dataEndLine, dataNotice, dateLabel, earlyEnds, firstSentence, greeted, greeting, howSoon,
-  gesture, memories, memoryCards, monthQuestions, pagesKey, pageShown, newNote, nextStep, personNamed, questionPool, savedNote, upcoming, worth, yearlyDates, yearlyText,
+  monthQuestions, newNote, nextStep, personNamed, questionPool, savedNote, upcoming, yearlyDates, yearlyText,
 } from '../src/core/today.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
@@ -32,153 +31,18 @@ test('the date and a greeting by the clock', () => {
   assert.equal(greeting(23), 'Good evening');
 });
 
-const pagesOn = (today: string) => memories(life, today, placeOf, files.replies).cards;
-const keyOf = (card: { day: string; kind: string }) => `${card.day}:${card.kind}`;
-
-test('on this exact day: my own words lead, and a photo and words are never on one card', () => {
-  const { cards, near } = memories(life, '2026-03-14', placeOf, files.replies);
-  const [met] = cards;
-  assert.equal(met.ago, '5 years ago');
-  assert.equal(met.title, 'Met Leo'); // the note's title, not its whole text
-  assert.equal(met.detail, 'my note');
-  assert.equal(met.body, "At Anna's birthday party.");
-  assert.equal(met.photoId, null);
-  assert.equal(met.day, '2021-03-14'); // a card opens its day
-  assert.ok(near, 'other pages come from the days around it');
-  assert.equal(pagesOn('2026-04-05')[0].title, 'Two weeks in Japan');
-  // no card ever has both a photo and words of mine, on any day of the year
-  for (let n = 0; n < 366; n += 1) {
-    const today = new Date(Date.UTC(2026, 0, 1 + n)).toISOString().slice(0, 10);
-    for (const card of pagesOn(today)) {
-      if (card.photoId) assert.ok(card.kind === 'photos' && !card.body && !card.before && !/note|post|diary|reply/.test(card.detail), `${today}: ${card.title}`);
-    }
-  }
-});
-
-test('memories for variety: other years first, words before a photo count, one Berlin week is one memory', () => {
-  // Dec 13, 2026: the testers saw two pages of "5 years ago, Berlin" from Dec 15 and Dec 10, 2021
-  const cards = pagesOn('2026-12-13');
-  assert.ok(cards.length >= 3);
-  assert.deepEqual(
-    cards.map((c) => [c.ago, c.before, c.title, c.detail]),
-    [
-      ['2 years ago', 'Anna wrote: Did you get home ok?', 'just got in. thank you for tonight ✨', 'my reply to Anna'],
-      ['5 years ago · Dec 15', '', 'Berlin', '2 photos that day'],
-      ['4 years ago', 'Grandpa wrote: Come visit soon', 'Next weekend, I promise', 'my reply to Grandpa'],
-      ['7 years ago · Dec 15', 'Mom wrote: Как ты?', 'всё хорошо, мам. позвоню вечером', 'my reply to Mom'],
-    ],
-  );
-  assert.equal(new Set(cards.map((c) => c.day.slice(0, 4))).size, cards.length, 'every page from another year');
-  const berlin2021 = cards.filter((c) => c.kind === 'photos' && c.day.startsWith('2021') && c.who === 'Berlin');
-  assert.equal(berlin2021.length, 1);
-  assert.notEqual(cards[0].kind, 'photos', 'words of mine lead, a photo count follows');
-});
-
-test('thirty days in a row: the first memory and both questions are new every day', () => {
+test('thirty days in a row: both questions are new every day', () => {
   const found = records(files, life, []);
-  let before: { lead: string; questions: string[] } | null = null;
-  const leads = new Set<string>();
+  let before: string[] | null = null;
   for (let n = 0; n < 30; n++) {
     const today = new Date(Date.UTC(2026, 11, 13 + n)).toISOString().slice(0, 10);
-    const cards = pagesOn(today);
     const questions = dailyQuestions(life, found, today);
-    assert.ok(cards.length, today);
     assert.equal(questions.length, 2, today);
-    if (before) {
-      assert.notEqual(keyOf(cards[0]), before.lead, `${today}: the same first memory as yesterday`);
-      for (const q of questions) assert.ok(!before.questions.includes(q), `${today}: "${q}" again`);
-    }
-    leads.add(keyOf(cards[0]));
-    before = { lead: keyOf(cards[0]), questions };
+    if (before) for (const q of questions) assert.ok(!before.includes(q), `${today}: "${q}" again`);
+    before = questions;
   }
-  assert.ok(leads.size >= 20, `${leads.size} first memories in 30 days`);
-  // and the same all through two years, so no day of the year falls back to yesterday's
-  let lead = '';
-  for (let n = 0; n < 730; n++) {
-    const today = new Date(Date.UTC(2026, 0, 1 + n)).toISOString().slice(0, 10);
-    const first = pagesOn(today)[0];
-    const now = first ? keyOf(first) : '';
-    assert.ok(!now || now !== lead, `${today}: ${now}`);
-    lead = now;
-  }
-});
-
-test('what Mira sees on Dec 13 and Dec 14, 2026: another memory and two other questions', () => {
-  const found = records(files, life, []);
   assert.deepEqual(dailyQuestions(life, found, '2026-12-13'), ['What was I listening to in December 2022?', 'Who did I talk to most in December 2021?']);
   assert.deepEqual(dailyQuestions(life, found, '2026-12-14'), ['What did I do in December 2021?', 'What was I listening to in December 2021?']);
-  assert.equal(pagesOn('2026-12-13')[0].title, 'just got in. thank you for tonight ✨');
-  assert.equal(pagesOn('2026-12-14')[0].title, 'long. tell you over dinner');
-});
-
-test('what a day has to remember: words, a trip or a first message, then photos away, then photos at home', () => {
-  const home = (id: string) => (id === 'away' ? 'Lisbon' : 'Berlin');
-  const day = (moments: Day['moments']): Day => ({ year: '2021', yearsAgo: 5, day: '2021-12-15', moments });
-  assert.equal(worth(day([{ kind: 'note', text: 'x' }]), 'Berlin', home), 3);
-  assert.equal(worth(day([{ kind: 'trip', text: 'In Lisbon' }]), 'Berlin', home), 3);
-  assert.equal(worth(day([{ kind: 'first', text: 'First message with Leo Hart' }]), 'Berlin', home), 3);
-  assert.equal(worth(day([{ kind: 'photos', text: '1 photo', photoIds: ['away'] }]), 'Berlin', home), 2);
-  assert.equal(worth(day([{ kind: 'photos', text: '1 photo', photoIds: ['home'] }]), 'Berlin', home), 1);
-  // the exact day has only photos at home, two days later has a note: the note comes first, with its date
-  const notes = [{ id: 'a', date: '2021-12-12', title: 'Bought a piano', note: '' }];
-  const life2 = buildLife(photos, notes, [], towns, files);
-  const cards = memories(life2, '2026-12-12', placeOf).cards;
-  assert.equal(cards[0].title, 'Bought a piano');
-  assert.equal(cards[0].ago, '5 years ago');
-  assert.ok(cards.length <= 4);
-  // my reply in a chat is a memory of its own: what they wrote over it, my answer as the main line
-  const reply = memoryCards(
-    { year: '2021', yearsAgo: 5, day: '2021-12-15', moments: [{ kind: 'reply', text: "pasta. it's always pasta", person: 'Leo Hart', said: 'What do you want for dinner?' }, { kind: 'photos', text: '2 photos', photoIds: ['p', 'q'] }] },
-    0,
-    () => 'Berlin',
-  );
-  assert.deepEqual(reply.map((c) => [c.kind, c.before, c.title, c.detail, c.photoId]), [
-    ['reply', 'Leo wrote: What do you want for dinner?', "pasta. it's always pasta", 'my reply to Leo', null],
-    ['photos', '', 'Berlin', '2 photos that day', 'p'],
-  ]);
-});
-
-test('a memory leads on its own day, and nothing further than two weeks away', () => {
-  assert.deepEqual(memories(buildLife([], [], [], towns), '2026-12-13'), { cards: [], near: false });
-  const withNotes = buildLife([], [{ id: 'a', date: '2024-06-08', title: 'Before', note: '' }, { id: 'b', date: '2024-06-12', title: 'After', note: '' }], [], towns);
-  assert.equal(memories(withNotes, '2026-06-12').cards[0].title, 'After');
-  assert.equal(memories(withNotes, '2026-06-12').cards[0].ago, '2 years ago');
-  assert.deepEqual(memories(withNotes, '2026-06-10').cards.map((c) => c.ago), ['2 years ago · Jun 12', '2 years ago · Jun 8']);
-  assert.equal(memories(withNotes, '2026-06-27').cards.length, 0, 'fifteen days away is not around this day');
-});
-
-test('across new year: a memory from the next days keeps its years right', () => {
-  const life2 = buildLife([], [{ id: 'a', date: '2025-01-01', title: 'New year in Kraków', note: '' }], [], towns);
-  const { cards, near } = memories(life2, '2026-12-31');
-  assert.ok(near);
-  assert.equal(cards[0].day, '2025-01-01');
-  assert.equal(cards[0].ago, '2 years ago · Jan 1');
-  assert.equal(memories(life2, '2025-12-31').cards[0].ago, '1 year ago · Jan 1');
-  assert.equal(memories(life2, '2025-01-02').cards.length, 0, 'yesterday is not a memory yet');
-});
-
-test('the memory pages on screen: dot and card agree, a drag never opens a card', () => {
-  const cards = pagesOn('2026-12-13');
-  const pages = pagesKey(cards, 390);
-  assert.equal(pageShown({ pages, page: 1 }, pages, cards.length), 1);
-  // after saving a note the cards are drawn again from the first: the dot goes back to 1 with them
-  const after = pagesKey(cards.slice(1), 390);
-  assert.equal(pageShown({ pages, page: 1 }, after, cards.length - 1), 0);
-  assert.equal(pageShown({ pages, page: 1 }, pagesKey(cards, 420), cards.length), 0, 'a new width starts again');
-  assert.equal(pageShown({ pages, page: 9 }, pages, cards.length), cards.length - 1);
-  assert.equal(gesture(3, 2), 'tap');
-  assert.equal(gesture(-25, 4), 'drag', 'a short swipe is not a tap');
-  assert.equal(gesture(-80, 10), 'next');
-  assert.equal(gesture(80, -10), 'before');
-  assert.equal(gesture(5, 60), 'drag', 'scrolling the screen is not a tap either');
-});
-
-test('a diary line stays folded', () => {
-  const day: Day = { year: '2022', yearsAgo: 4, day: '2022-05-02', moments: [{ kind: 'diary', text: 'A long and private day' }] };
-  const [card] = memoryCards(day, 0, placeOf);
-  assert.equal(card.title, 'From my diary');
-  assert.equal(card.detail, 'my diary');
-  assert.ok(!card.label.includes('private'));
 });
 
 test('two questions a day, from this life only, that Ask can answer, and none twice in a week', async () => {

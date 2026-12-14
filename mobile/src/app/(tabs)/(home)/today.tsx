@@ -12,7 +12,8 @@ import { summary } from '../../../core/ask.ts';
 import type { Note } from '../../../core/life.ts';
 import { building } from '../../../core/progress.ts';
 import { SAMPLE_PERSON } from '../../../core/sample.ts';
-import { askExample, backInTouch, dailyQuestions, dataNotice, dateLabel, greeting, memories, newNote, upcoming } from '../../../core/today.ts';
+import { yearLines } from '../../../core/thisday.ts';
+import { askExample, backInTouch, dailyQuestions, dataNotice, dateLabel, greeting, newNote, upcoming } from '../../../core/today.ts';
 import { Label, Pill, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { sharedRecords } from '../../../ui/records';
@@ -22,10 +23,10 @@ import { BackInTouch } from '../../../ui/today/BackInTouch';
 import { BuildingCard, SampleCard } from '../../../ui/today/Building';
 import { ComingUp } from '../../../ui/today/ComingUp';
 import { AddPhotos, DataEnds, Importing, LimitedPhotos, NothingYet, Saved } from '../../../ui/today/Notices';
-import { OnThisDay } from '../../../ui/today/OnThisDay';
+import { ThisDay } from '../../../ui/today/ThisDay';
 
 export default function Today() {
-  const { life, files, notes, today, source, access, usesPhotos, photos, checklist, importing, canReadPhotos, startWithPhotos, readAgain } =
+  const { life, files, notes, mine, today, source, access, usesPhotos, photos, checklist, importing, canReadPhotos, startWithPhotos, readAgain } =
     useLife();
   const sample = source === 'sample';
   // the hour for the greeting, looked at again whenever I come back to the app or to this tab
@@ -67,7 +68,8 @@ export default function Today() {
     };
   }, [life, found, today, questions]);
   const placeOf = useCallback((id: string) => photos.get(id)?.place, [photos]);
-  const memory = useMemo(() => (life ? memories(life, today, placeOf, files.replies) : { cards: [], near: false }), [life, today, placeOf, files]);
+  // this day in other years: from the index of moments built once for the life (Me has usually built it already)
+  const years = useMemo(() => (life ? yearLines(life, today, placeOf, files.replies, mine) : { lines: [], years: 0 }), [life, today, placeOf, files, mine]);
   const soon = useMemo(() => (life ? upcoming(life, today, 3, files.replies, files.me) : []), [life, today, files]);
   const lost = useMemo(() => (life ? backInTouch(life, today) : null), [life, today]);
   const ends = useMemo(() => (life ? dataNotice(life, today) : null), [life, today]);
@@ -101,7 +103,7 @@ export default function Today() {
       {!sample && !usesPhotos && canReadPhotos && !photosNext ? <AddPhotos onAdd={startWithPhotos} /> : null}
       {life.years.length === 0 ? <NothingYet /> : null}
 
-      {memory.cards.length ? <OnThisDay cards={memory.cards} near={memory.near} sample={sample} placeOf={placeOf} /> : null}
+      <ThisDay lines={years.lines} years={years.years} sample={sample} placeOf={placeOf} />
       <ComingUp items={soon} />
       {lost ? <BackInTouch person={lost} /> : null}
 
