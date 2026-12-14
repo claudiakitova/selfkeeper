@@ -3,7 +3,8 @@
 // work on what I type on the phone, so the toolkit has no twin of them.
 
 import { homeRuns, type Life, type MonthView, type Note, type YearView } from './life.ts';
-import { mineKey, said, type Mine } from './mine.ts';
+import { marked, mineKey, said, type Mine } from './mine.ts';
+import { firstName } from './person.ts';
 import { chapters, shorten, type Chapter } from './story.ts';
 
 /** A chapter key's month: "1982" → "1982-01", "2019-03" stays. */
@@ -105,6 +106,8 @@ export type Book = {
   remembered: Set<string>;
   known: Set<string>;
   years: Map<string, YearView>;
+  /** chapter's first month → the people I wrote with most then, most first */
+  people: Map<string, [string, number][]>;
 };
 
 /** Everything My story's chapters need, from one life. Kept by the screens per life, so it is never redone per render. */
@@ -114,7 +117,45 @@ export function storyBook(life: Pick<Life, 'years' | 'homes'>, today = ''): Book
   for (const chapter of story) for (const year of chapter.years) ofYear.set(year, chapter);
   const remembered = new Set(life.years.filter(onlyRemembered).map((year) => year.year));
   const years = new Map(life.years.map((year) => [year.year, year]));
-  return { chapters: story, ofYear, remembered, known: new Set(years.keys()), years };
+  return { chapters: story, ofYear, remembered, known: new Set(years.keys()), years, people: chapterPeople(life.years, ofYear) };
+}
+
+const RANKED = 12; // people kept per chapter: enough to fill five after the ones I keep quiet are left out
+
+/**
+ * For each chapter (by its first month), the people I wrote with most in its years, most first, with how many
+ * messages both ways. Group chats are left out: they are not someone who was there.
+ */
+export function chapterPeople(years: Pick<YearView, 'year' | 'months'>[], ofYear: Map<string, Pick<Chapter, 'from'>>): Map<string, [string, number][]> {
+  const sums = new Map<string, Map<string, number>>();
+  for (const year of years) {
+    const chapter = ofYear.get(year.year);
+    if (!chapter) continue;
+    let sum = sums.get(chapter.from);
+    if (!sum) sums.set(chapter.from, (sum = new Map()));
+    for (const month of year.months) {
+      for (const [name, n] of month.talk) if (!name.endsWith(' (group)')) sum.set(name, (sum.get(name) ?? 0) + n);
+    }
+  }
+  const out = new Map<string, [string, number][]>();
+  for (const [from, sum] of sums) {
+    if (sum.size) out.set(from, [...sum.entries()].sort((a, b) => b[1] - a[1]).slice(0, RANKED));
+  }
+  return out;
+}
+
+/**
+ * Who was there in a chapter: three to five people by first name, as People shows them ("Leo", "Anna", "Grandpa"),
+ * each with their whole name to open their page. Never someone I keep quiet; someone who has died is shown, since they
+ * were there. Past the first three, only people I wrote with at least a tenth as much as the first. Two with the same
+ * first name are shown by their whole names.
+ */
+export function whoWasThere(ranked: [string, number][], mine: Mine, most = 5): { name: string; shown: string }[] {
+  const people = ranked.filter(([name]) => !marked(mine, mineKey.personQuiet(name)));
+  const top = people[0]?.[1] ?? 0;
+  const chosen = people.filter(([, n], i) => i < 3 || n * 10 >= top).slice(0, most);
+  const first = chosen.map(([name]) => firstName({ name, group: false }));
+  return chosen.map(([name], i) => ({ name, shown: first.filter((f) => f === first[i]).length > 1 ? name : first[i] }));
 }
 
 /** A part of a chapter on My story: one year as a row, or a run of years I only remember as one card. */

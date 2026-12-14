@@ -1,15 +1,17 @@
 // A chapter's heading on My story, which I can make mine: tap it, and right there give the years a name and a few lines
 // of my own. Until I do, it is the town and the years. My lines open the chapter.
 
-import { useState, type ReactNode } from 'react';
+import { router } from 'expo-router';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { chapterWords } from '../../core/chapters.ts';
+import { chapterWords, whoWasThere } from '../../core/chapters.ts';
 import { mineKey } from '../../core/mine.ts';
 import { chapterLine, chapterTitle, type Chapter } from '../../core/story.ts';
 import { Button, Icon, T } from '../kit';
 import { useLife } from '../LifeContext';
 import { useColors } from '../theme';
+import { useBook } from './book';
 import { Head } from './rows';
 
 /** The heading of a chapter, my lines under it, and `children` (who was there) under those. */
@@ -112,7 +114,42 @@ export function ChapterHead({ chapter, only, keys, children }: { chapter: Chapte
         </T>
       </Pressable>
       {words.text ? <T style={{ marginTop: 4 }}>{words.text}</T> : null}
+      <WhoWasThere chapter={chapter} />
       {children}
+    </View>
+  );
+}
+
+/** Under a chapter's heading, the few people of that time by first name, each opening their page: "Leo, Anna, Grandpa". */
+function WhoWasThere({ chapter }: { chapter: Chapter }) {
+  const { mine } = useLife();
+  const book = useBook();
+  const c = useColors();
+  const ranked = book?.people.get(chapter.from);
+  const people = useMemo(() => whoWasThere(ranked ?? [], mine), [ranked, mine]);
+  if (!people.length) return null;
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' }}>
+      <View style={{ marginRight: 8 }} accessible accessibilityLabel="Who was there">
+        <Icon name="people" size={15} color={c.soft} />
+      </View>
+      {people.map((person, i) => (
+        <Pressable
+          key={person.name}
+          accessibilityRole="button"
+          accessibilityLabel={person.name}
+          accessibilityHint="Opens their page"
+          onPress={() => router.push({ pathname: '/person/[name]', params: { name: person.name } })}
+          style={{ minHeight: 44, justifyContent: 'center' }}
+        >
+          <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
+            {person.shown}
+            <T kind="small" soft>
+              {i < people.length - 1 ? ',  ' : ''}
+            </T>
+          </T>
+        </Pressable>
+      ))}
     </View>
   );
 }

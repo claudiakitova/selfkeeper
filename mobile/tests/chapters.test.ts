@@ -19,6 +19,7 @@ import {
   rememberedNote,
   storyBook,
   turned,
+  whoWasThere,
   yearsSpan,
   yearsToAsk,
 } from '../src/core/chapters.ts';
@@ -177,4 +178,26 @@ test('a year or a month I handle with care, with my own line or none', () => {
   assert.equal(inCare(mine, '2023-04-02'), false);
   assert.equal(inCare(mine, '2023-03-30'), true);
   assert.equal(careValue('The year Dad died. '), 'The year Dad died.');
+});
+test('who was there: three to five people of a chapter by first name, never someone I keep quiet', () => {
+  const book = storyBook(life, '2026-12-13');
+  const ranked = book.people.get(book.chapters[0].from) ?? [];
+  assert.ok(ranked.length >= 3);
+  assert.ok(ranked.every(([name]) => !name.endsWith(' (group)')), 'no group chats');
+  const there = whoWasThere(ranked, {});
+  assert.ok(there.length >= 3 && there.length <= 5, String(there.length));
+  assert.equal(there[0].shown, there[0].name.split(' ')[0]);
+  // someone I keep quiet is never shown; someone who died still is
+  const quiet = withMine({}, mineKey.personQuiet(there[0].name), 'yes');
+  assert.ok(!whoWasThere(ranked, quiet).some((p) => p.name === there[0].name));
+  const gone = withMine({}, mineKey.personGone(there[0].name), 'March 2026');
+  assert.equal(whoWasThere(ranked, gone)[0].name, there[0].name);
+});
+
+test('who was there: past three, only people I wrote with a tenth as much; the same first name shows whole names', () => {
+  const ranked: [string, number][] = [['Leo Hart', 1000], ['Anna Berg', 400], ['Sofia Lind', 120], ['Anna Kim', 110], ['Grandpa', 20], ['Daniel Ross', 5]];
+  assert.deepEqual(whoWasThere(ranked, {}).map((p) => p.shown), ['Leo', 'Anna Berg', 'Sofia', 'Anna Kim']);
+  const sorted: [string, number][] = [['Leo Hart', 1000], ['Anna Berg', 400], ['Mom', 300], ['Grandpa', 150], ['Sofia Lind', 120], ['Daniel Ross', 110]];
+  assert.deepEqual(whoWasThere(sorted, {}).map((p) => p.shown), ['Leo', 'Anna', 'Mom', 'Grandpa', 'Sofia']);
+  assert.deepEqual(whoWasThere([], {}), []);
 });
