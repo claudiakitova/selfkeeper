@@ -4,8 +4,9 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
-import { agoWords, dayHeading, daysWithSomething, dayView, longDate, neighbors, realDay } from '../src/core/day.ts';
+import { agoWords, careToAsk, carriedOpen, dayHeading, daysWithSomething, dayView, longDate, neighbors, realDay } from '../src/core/day.ts';
 import { buildLife } from '../src/core/life.ts';
+import { mineKey } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife } from '../src/core/readers.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
@@ -80,4 +81,29 @@ test('a day with nothing, and the days before and after that have something', ()
   assert.deepEqual(neighbors(['2021-01-01', '2021-01-09'], '2021-01-05'), { before: '2021-01-01', after: '2021-01-09' });
   assert.deepEqual(neighbors(['2021-01-01'], '2021-01-01'), { before: null, after: null });
   assert.deepEqual(neighbors([], '2021-01-01'), { before: null, after: null });
+});
+
+test('a day in a year or month I handle with care asks first, from anywhere, and the day before or after asks on the way in (checker, round 5)', () => {
+  const mine = { [mineKey.care('2021')]: 'The year in Brno', [mineKey.care('2023-08')]: 'yes' };
+  // Coming up, Ask, a memory: all open the day page, and it asks first
+  assert.equal(careToAsk(mine, '2021-03-14', []), '2021');
+  assert.equal(careToAsk(mine, '2023-08-02', []), '2023-08');
+  assert.equal(careToAsk(mine, '2023-07-31', []), null);
+  assert.equal(careToAsk({}, '2021-03-14', []), null);
+  // once I open it, it stays open while I am in it
+  assert.equal(careToAsk(mine, '2021-03-14', ['2021']), null);
+  assert.equal(careToAsk(mine, '2023-08-02', ['2021']), '2023-08', 'opening one time opens no other');
+  // walking day by day: from Jul 31 into August asks; inside an August I opened it doesn't; from 2020 into 2021 asks
+  assert.equal(carriedOpen(mine, '2023-07-31', '2023-08-01', []), undefined);
+  assert.equal(careToAsk(mine, '2023-08-01', [carriedOpen(mine, '2023-07-31', '2023-08-01', []) ?? '']), '2023-08');
+  assert.equal(carriedOpen(mine, '2023-08-01', '2023-08-02', ['2023-08']), '2023-08');
+  assert.equal(carriedOpen(mine, '2023-08-01', '2023-08-02', []), undefined, 'not opened: nothing to carry');
+  assert.equal(carriedOpen(mine, '2023-08-31', '2023-09-01', ['2023-08']), undefined);
+  assert.equal(carriedOpen(mine, '2020-12-31', '2021-01-01', []), undefined);
+  assert.equal(carriedOpen(mine, '2021-12-31', '2022-01-01', ['2021']), undefined);
+  // every day of Mira's life in a time in care asks, with nothing opened
+  for (const day of daysWithSomething(life, files, TODAY)) {
+    const cared = day.startsWith('2021') || day.startsWith('2023-08');
+    assert.equal(careToAsk(mine, day, []) !== null, cared, day);
+  }
 });

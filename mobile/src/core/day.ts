@@ -2,9 +2,11 @@
 // was in my calendar, a first message with someone or a book I finished, and my replies in chats that day. Only what
 // the data keeps by day: who I talked to is kept by month (with the first and last day of each person), so it isn't here.
 
+import { careOf } from './chapters.ts';
 import { count, dayNumber, span } from './dates.ts';
 import { tripPlaces, type Life, type Note } from './life.ts';
 import type { Trip } from './places.ts';
+import type { Mine } from './mine.ts';
 import { firstName } from './person.ts';
 import type { FileLife } from './readers.ts';
 import { dateLabel, howSoon } from './today.ts';
@@ -159,4 +161,25 @@ export function neighbors(days: string[], day: string): { before: string | null;
   }
   const after = days[lo] === day ? days[lo + 1] : days[lo];
   return { before: days[lo - 1] ?? null, after: after ?? null };
+}
+
+/**
+ * The year or month in care a day's page must ask about first, the way the year, month and trip pages do: the time I
+ * marked ("2021" or "2021-03"), or null when the day isn't in care or I already chose to open that time (`opened`). So
+ * a day reached from anywhere (Coming up, Ask, a memory, the day before or after) never opens a time in care by itself.
+ */
+export function careToAsk(mine: Mine, day: string, opened: readonly string[]): string | null {
+  const care = careOf(mine, day);
+  return care && !opened.includes(care.time) ? care.time : null;
+}
+
+/**
+ * What a step to the day before or after carries: the time in care I opened, when the next day is in that same time, so
+ * walking through a month I chose to open doesn't ask on every day. A step into another time in care carries nothing,
+ * so that day asks first. undefined when there is nothing to carry.
+ */
+export function carriedOpen(mine: Mine, from: string, to: string, opened: readonly string[]): string | undefined {
+  const here = careOf(mine, from);
+  const there = careOf(mine, to);
+  return here && there && here.time === there.time && opened.includes(here.time) ? here.time : undefined;
 }
