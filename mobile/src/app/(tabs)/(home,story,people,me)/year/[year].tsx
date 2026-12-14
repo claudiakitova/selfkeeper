@@ -6,20 +6,26 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
 import { View } from 'react-native';
 
+import { chapterWords } from '../../../../core/chapters.ts';
 import { MONTH_NAMES, when } from '../../../../core/dates.ts';
 import { homeRuns } from '../../../../core/life.ts';
 import { firstsByMonth, monthCover, monthLine, mostTalked, personYear, yearCover, yearHome, yearLead } from '../../../../core/story.ts';
 import { Button, Screen, T } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
 import { NoteLine } from '../../../../ui/parts';
+import { useBook, useChapterKeys } from '../../../../ui/story/book';
 import { BigPicture, Head, PictureRow, RowCard, Section, SectionLabel, StepLinks, TripRows } from '../../../../ui/story/rows';
 import { space } from '../../../../ui/theme';
 
 export default function Year() {
   // ?person=Daniel%20Ross: opened from a person's "When we talked", the year with them says itself at the top
   const { year: key, person } = useLocalSearchParams<{ year: string; person?: string }>();
-  const { life, photos } = useLife();
+  const { life, photos, mine } = useLife();
+  const book = useBook();
+  const keys = useChapterKeys();
   const year = life?.years.find((y) => y.year === key);
+  const chapter = book?.ofYear.get(key);
+  const words = chapter ? chapterWords(chapter, mine, keys) : { name: null, text: null };
   const photoOf = useMemo(() => (id: string) => photos.get(id), [photos]);
   const cover = useMemo(() => (year && life ? yearCover(year, life.months, photoOf) : null), [year, life, photoOf]);
   const met = useMemo(() => firstsByMonth(life?.people ?? []), [life]);
@@ -48,6 +54,13 @@ export default function Year() {
         <Head>
           <T kind="title">{year.year}</T>
         </Head>
+        {/* my own lines about the chapter come before anything the app says */}
+        {words.name || words.text ? (
+          <View style={{ gap: 4, marginTop: 4, marginBottom: 6 }}>
+            {words.name ? <T kind="subheading">{words.name}</T> : null}
+            {words.text ? <T>{words.text}</T> : null}
+          </View>
+        ) : null}
         {home ? <T soft>{home}</T> : null}
         {/* the year in short leads the page, in words; the rows below say what each part was */}
         {lead ? <T>{lead}</T> : null}

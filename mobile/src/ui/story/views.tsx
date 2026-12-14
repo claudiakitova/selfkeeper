@@ -4,11 +4,10 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { turned } from '../../core/chapters.ts';
 import { homeRuns, type Life } from '../../core/life.ts';
 import {
-  chapterLine,
   chapters,
-  chapterTitle,
   countriesBeen,
   countryLine,
   dataEnds,
@@ -20,14 +19,18 @@ import {
 import { Button, Card, Icon, Label, Segmented, T } from '../kit';
 import { useLife } from '../LifeContext';
 import { hue, useColors } from '../theme';
+import { useBook, useChapterKeys } from './book';
+import { ChapterHead } from './chapter';
 import { Head, PictureRow, RowCard, SectionLabel, TripRows } from './rows';
 
 /** Years, in chapters by where I lived: one picture, the year and one line each. */
 export function YearsView({ life }: { life: Life }) {
-  const { photos, newestFirst, changePrefs, today } = useLife();
+  const { photos, newestFirst, changePrefs } = useLife();
   const c = useColors();
+  const book = useBook();
+  const keys = useChapterKeys();
   const runs = useMemo(() => homeRuns(life.homes), [life]);
-  const story = useMemo(() => chapters(life.years, runs, newestFirst, today), [life, runs, newestFirst, today]);
+  const story = useMemo(() => (book ? (newestFirst ? turned(book.chapters) : book.chapters) : []), [book, newestFirst]);
   const rows = useMemo(() => {
     const photoOf = (id: string) => photos.get(id);
     return new Map(life.years.map((year) => [year.year, { cover: yearCover(year, life.months, photoOf), line: yearLine(year, runs), year }]));
@@ -49,16 +52,7 @@ export function YearsView({ life }: { life: Life }) {
       ) : null}
       {story.map((chapter) => (
         <View key={`${chapter.place}${chapter.from}`} style={{ gap: 10 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 10, paddingHorizontal: 4 }}>
-            <Head>
-              <T kind="heading" style={{ fontSize: 23, lineHeight: 29 }}>
-                {chapterTitle(chapter, only)}
-              </T>
-            </Head>
-            <T kind="small" soft>
-              {chapterLine(chapter)}
-            </T>
-          </View>
+          <ChapterHead chapter={chapter} only={only} keys={keys} />
           <RowCard>
             {chapter.years.map((key, i) => {
               const row = rows.get(key);
