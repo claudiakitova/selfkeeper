@@ -11,6 +11,8 @@ import { firstName } from './person.ts';
 import type { Next } from './progress.ts';
 import { birthdayIn, birthdaysIn, byTrust, type BirthdayLine, type Found } from './birthdays.ts';
 import { casefold } from './text.ts';
+import type { Mine } from './mine.ts';
+import { speaksToday } from './thisday.ts';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -393,9 +395,10 @@ export function upcoming(
   replies: Replied = [],
   me: Set<string> = new Set(),
   dates: Coming[] = yearlyDates(life, today, replies, me),
+  mine: Mine = {},
 ): Coming[] {
   const items: (Coming & { at: string })[] = [];
-  for (const item of dates) items.push({ ...item, at: item.day as string });
+  for (const item of dates) if (!item.person || speaksToday(mine, item.person)) items.push({ ...item, at: item.day as string });
   for (const item of comingUp(life, today, 366)) {
     if (item.kind !== 'anniversary' || item.day <= today || yearly(item.text)) continue;
     if (item.from && birthdayNote(life, item.from, item.text.replace(/^\d+ years? since: /u, ''))) continue;
@@ -422,14 +425,7 @@ export function upcoming(
   const limit = addDays(today, AHEAD);
   const birthday = items.find((item) => item.birthday);
   let out = items.filter((item) => item.at <= limit).slice(0, n);
-  if (!out.length) {
-    // nothing near: the next birthday, then the next of the rest
-    const other = items.find((item) => item !== birthday);
-    out = [birthday, other].filter((item): item is Coming & { at: string } => !!item).slice(0, n);
-    if (birthday && other && !other.birthday) return out.map(({ at: _, ...item }) => item);
-  } else if (birthday && !out.includes(birthday)) {
-    out = [...out.slice(0, n - 1), birthday];
-  }
+  if (birthday && !out.includes(birthday)) out = [...out.slice(0, n - 1), birthday];
   return out.sort((a, b) => dayNumber(a.at) - dayNumber(b.at) || a.text.localeCompare(b.text)).map(({ at: _, ...item }) => item);
 }
 
@@ -440,12 +436,12 @@ export type BackInTouch = { name: string; line: string; detail: string };
 /**
  * One person to get back in touch with: one to one, at least 50 messages, and the last one more than six months
  * before the end of my data (not before today: when the data is old, everyone would look lost). The one I wrote most
- * with first; each week the next. Null when nobody fits.
+ * with first; each week the next. Never someone I marked gone or quiet (`mine`). Null when nobody fits. `end` is
+ * where my data ends, when it was already worked out.
  */
-export function backInTouch(life: Life, today: string): BackInTouch | null {
-  const end = dataEnd(life, today);
+export function backInTouch(life: Life, today: string, mine: Mine = {}, end: string | null = dataEnd(life, today)): BackInTouch | null {
   if (!end) return null;
-  const people = quiet(life.people, end);
+  const people = quiet(life.people, end).filter((p) => speaksToday(mine, p.name));
   if (!people.length) return null;
   const week = Math.floor((dayNumber(today) + 3) / 7); // weeks start on a Monday
   const person = people[((week % people.length) + people.length) % people.length];

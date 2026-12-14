@@ -93,8 +93,8 @@ export default function Today() {
     };
   }, [life, today, files]);
   const ready = later?.for === today ? later : null;
-  const soon = useMemo(() => (life && ready ? upcoming(life, today, 3, files.replies, files.me, ready.dates) : []), [life, today, files, ready]);
-  const lost = useMemo(() => (life && ready ? backInTouch(life, today) : null), [life, today, ready]);
+  const soon = useMemo(() => (life && ready ? upcoming(life, today, 3, files.replies, files.me, ready.dates, marks) : []), [life, today, files, ready, marks]);
+  const lost = useMemo(() => (life && ready ? backInTouch(life, today, marks, ready.end) : null), [life, today, ready, marks]);
   const ends = ready?.ends ?? null;
   const quiet = useMemo(() => (life && ready ? quietDays(life, today, marks, files.replies, ready.dates, ready.end) : []), [life, today, marks, files, ready]);
   // with someone marked gone, the years wait for the birthdays, so a quiet day never shows the ordinary page first

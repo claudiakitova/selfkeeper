@@ -6,6 +6,7 @@ import { gunzipSync } from 'node:zlib';
 
 import { answer, records, summary } from '../src/core/ask.ts';
 import { buildLife } from '../src/core/life.ts';
+import { mineKey } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 import {
@@ -103,18 +104,14 @@ test('coming up: birthdays from my calendar come back every year, with the perso
   assert.ok(!texts.includes('Rebirthday cake'));
 });
 
-test('coming up: at most three in the next 45 days, or the next one however far', () => {
+test('coming up: at most three in the next 45 days, and the next birthday of someone living however far', () => {
   const soon = upcoming(life, '2026-03-14');
   assert.deepEqual(soon.map((c) => c.when), ['in 3 weeks', 'in 3 weeks', 'in 8 weeks']);
   // today's is in On this day; the next birthday is always there, however far
   assert.deepEqual(soon.map((c) => c.text), ['4 years since: Moved in with Leo', '1 year since: Two weeks in Japan', "Mom's birthday"]);
   assert.ok(upcoming(life, '2026-06-18').some((c) => c.text === '4 years since I set off for Lisbon, Cascais'));
-  // nothing within 45 days: the next birthday however far (it lost to an anniversary 12 days earlier before), then the
-  // next of the rest
-  assert.deepEqual(upcoming(life, '2026-12-13').map((c) => [c.text, c.when, c.day]), [
-    ["Anna's birthday", 'in 3 months', '2027-03-13'],
-    ['8 years since: Started at the bookshop', 'in 3 months', '2027-03-01'],
-  ]);
+  // nothing within 45 days: only the next birthday, however far; an anniversary in 3 months is not coming up yet
+  assert.deepEqual(upcoming(life, '2026-12-13').map((c) => [c.text, c.when, c.day]), [["Anna's birthday", 'in 3 months', '2027-03-13']]);
   const withPlans = buildLife(
     photos,
     [
@@ -184,9 +181,9 @@ test('coming up: every row opens something', () => {
   for (const today of ['2026-12-13', '2026-03-10', '2026-04-20', '2026-06-18']) {
     for (const item of upcoming(life, today, 3, files.replies, files.me)) assert.ok(item.person || item.from || item.note, `${today}: ${item.text}`);
   }
-  const [anna, bookshop] = upcoming(life, '2026-12-13', 3, files.replies, files.me);
+  const [anna] = upcoming(life, '2026-12-13', 3, files.replies, files.me);
   assert.equal(anna.person, 'Anna Berg'); // opens her page
-  assert.equal(bookshop.from, '2019-03-01'); // opens the day it happened
+  assert.ok(upcoming(life, '2026-02-20').some((c) => c.text === '7 years since: Started at the bookshop' && c.from === '2019-03-01')); // opens the day it happened
   assert.ok(upcoming(life, '2026-06-18').some((c) => c.text === '4 years since I set off for Lisbon, Cascais' && c.from === '2022-07-02'));
 });
 
@@ -248,6 +245,23 @@ test('someone to get back in touch with: by the end of my data, one to one, the 
   assert.deepEqual(new Set(weeks), new Set(['Eva Stone', 'Daniel Ross']));
   assert.equal(backInTouch(two, '2026-12-14')?.name, backInTouch(two, '2026-12-20')?.name, 'Monday to Sunday is one week');
   assert.equal(backInTouch(buildLife([], [], [], towns), '2026-12-13'), null);
+});
+
+test('someone I marked gone or quiet: never in Get back in touch, and their birthday is not coming up', () => {
+  const daniel = { [mineKey.personGone('Daniel Ross')]: 'June 2024' };
+  assert.equal(backInTouch(life, '2026-12-13', daniel), null);
+  assert.equal(backInTouch(life, '2026-12-13', { [mineKey.personQuiet('Daniel Ross')]: 'yes' }), null);
+  assert.equal(backInTouch(life, '2026-12-13', { [mineKey.personQuiet('Anna Berg')]: 'yes' })?.name, 'Daniel Ross', 'only the one I marked');
+  const dates = yearlyDates(life, '2026-12-13', files.replies, files.me);
+  const gone = upcoming(life, '2026-12-13', 3, files.replies, files.me, dates, { [mineKey.personGone('Anna Berg')]: 'yes' });
+  assert.ok(!gone.some((c) => c.person === 'Anna Berg'), gone.map((c) => c.text).join(' | '));
+  assert.ok(gone.every((c) => !c.birthday || c.person !== 'Anna Berg'));
+  // the next birthday of someone living takes her place, however far
+  assert.ok(gone.some((c) => c.birthday), 'the next living birthday is still there');
+  for (const day of ['2026-02-20', '2026-03-10']) {
+    const near = upcoming(life, day, 3, files.replies, files.me, undefined, { [mineKey.personQuiet('Anna Berg')]: 'yes' });
+    assert.ok(!near.some((c) => c.person === 'Anna Berg'), day);
+  }
 });
 
 test('where my data ends, said once it is more than three months old', () => {
