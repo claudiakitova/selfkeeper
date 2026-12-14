@@ -246,17 +246,20 @@ export function DayFolded({
   const c = useColors();
   return (
     <View style={{ gap: 6 }}>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} hitSlop={6}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={{ minHeight: 44, justifyContent: 'center' }}>
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <View style={{ width: 20, alignItems: 'center', paddingTop: 2 }}>
             <Icon name={icon} size={15} color={hue[tint]} />
           </View>
-          <T kind="small" style={{ flex: 1 }} lines={open ? undefined : 1}>
-            {count(items.length, noun[0], noun[1])}
-            <T kind="small" soft>
-              {open ? '' : `  ${glimpse}`}
-            </T>
-          </T>
+          {/* the count always whole, at any size of text; the glimpse of the first one under it, two lines at most */}
+          <View style={{ flex: 1, gap: 2 }}>
+            <T kind="small">{count(items.length, noun[0], noun[1])}</T>
+            {open ? null : (
+              <T kind="small" soft lines={2}>
+                {glimpse}
+              </T>
+            )}
+          </View>
           <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
             {open ? 'less' : 'more'}
           </T>

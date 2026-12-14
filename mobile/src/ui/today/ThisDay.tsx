@@ -7,10 +7,14 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { shorten } from '../../core/story.ts';
 import { FIRST_LINES, type YearLine } from '../../core/thisday.ts';
 import { Group, Icon, T, Thumb } from '../kit';
 import { useColors } from '../theme';
 import { SectionLabel } from './SectionLabel';
+
+/** The most characters of a year's line: a long reply in full is on its day's page. */
+const LONGEST = 160;
 
 export function ThisDay({
   lines,
@@ -60,9 +64,8 @@ export function ThisDay({
               {/* beside the year, or under it when the words are large */}
               <View style={[styles.words, { flexBasis: 200 * Math.max(1, fontScale) }]}>
                 <View style={{ flex: 1, gap: 1 }}>
-                  <T kind="body" lines={3}>
-                    {card.title}
-                  </T>
+                  {/* wraps at any size of text, never cut by the screen: a very long reply is shortened on a word */}
+                  <T kind="body">{shorten(card.title, LONGEST)}</T>
                   {card.detail ? (
                     <T kind="tiny" soft>
                       {card.detail}

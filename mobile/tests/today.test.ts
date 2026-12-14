@@ -350,3 +350,19 @@ test('where my data ends never counts a line dated after today: a plan, a calend
   assert.equal(dataEndLine(dataEnd(future, '2026-12-13'), '2026-12-13'), 'My data runs to Aug 28, 2025.');
   assert.equal(dataNotice(future, '2026-12-13'), 'My data runs to Aug 28, 2025. My sleep and steps stop at Jun 30, 2025.');
 });
+
+test('large text: no line on Today or a day page is cut by a line limit, but the glimpse of a folded list', async () => {
+  const { readdirSync } = await import('node:fs');
+  const files = [
+    ...readdirSync(new URL('../src/ui/today/', import.meta.url)).map((f) => `../src/ui/today/${f}`),
+    ...readdirSync(new URL('../src/ui/day/', import.meta.url)).map((f) => `../src/ui/day/${f}`),
+    '../src/app/(tabs)/(home)/today.tsx',
+    '../src/app/(tabs)/(home,story,people,me)/day/[day].tsx',
+  ];
+  const cut: string[] = [];
+  for (const file of files) {
+    const text = read(file).toString();
+    for (const found of text.matchAll(/\blines=\{[^}]*\d[^}]*\}/g)) if (!text.slice(Math.max(0, (found.index ?? 0) - 300), found.index).includes('glimpse')) cut.push(`${file}: ${found[0]}`);
+  }
+  assert.deepEqual(cut, []);
+});
