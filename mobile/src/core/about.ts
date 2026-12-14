@@ -12,7 +12,9 @@
 
 import { dayNumber, joined, MONTH_NAMES, pad, when } from './dates.ts';
 import type { Life, Note } from './life.ts';
+import { inCare } from './chapters.ts';
 import { marked, mineKey, said, type Mine } from './mine.ts';
+import { outOfTouch } from './people.ts';
 import type { FileLife } from './readers.ts';
 
 /** The lines the app can draft, in the order they show. */
@@ -41,11 +43,39 @@ export type AboutLine = { slot: string; text: string; source: string | null; min
 export type AboutInput = {
   life: Pick<Life, 'homes' | 'months' | 'people'> | null;
   work: FileLife['work'] | null;
-  /** sentences of my own that How I think found (LifeContext's ownWords) */
-  ownWords: string[];
+  /** sentences of my own that How I think found, each with its day (readOwnWords) */
+  ownWords: OwnWord[];
   mine: Mine;
   today: string;
 };
+
+// ---------- my own sentences, with their days ----------
+
+/** A sentence of my own and the day I wrote it ("2021-03-04", or a month or a year when that is all the source has). */
+export type OwnWord = { day: string; text: string };
+
+/**
+ * How a sentence is kept in LifeContext's ownWords (a list of strings, the lead's shape): its day, a tab, the words. The
+ * day goes with the sentence so a sentence from a time I marked to handle with care can be left out wherever it would
+ * show by itself (Me's How I think row, Something good, "What matters to me").
+ */
+export const keptOwnWord = ({ day, text }: OwnWord) => `${day}\t${text}`;
+
+/**
+ * The kept sentences, read back. A sentence kept without its day (from before days were kept) is left out: whether it
+ * comes from a time in care can't be told, and it comes back with its day the next time How I think reads my words.
+ */
+export function readOwnWords(lines: string[]): OwnWord[] {
+  const out: OwnWord[] = [];
+  for (const line of lines) {
+    const found = /^(\d{4}(?:-\d{2}(?:-\d{2})?)?)\t(.+)$/s.exec(line);
+    if (found && found[2].trim()) out.push({ day: found[1], text: found[2].trim() });
+  }
+  return out;
+}
+
+/** My sentences that may show by themselves: none from a year or month I marked to handle with care. */
+export const ownWordsShown = (words: OwnWord[], mine: Mine): OwnWord[] => words.filter((word) => !inCare(mine, word.day));
 
 // ---------- names ----------
 
@@ -94,8 +124,9 @@ export function homeLine(homes: Map<string, string>, today: string): Draft | nul
   return { text: `I live in ${place}.`, source: old ? `from my homes, as of ${when(month)}` : 'from my homes' };
 }
 
-/** Whether I said someone has died or should be kept quiet: never drafted as one of my people. */
-const keptOut = (mine: Mine, name: string) => marked(mine, mineKey.personGone(name)) || marked(mine, mineKey.personQuiet(name));
+/** Whether I said someone has died or should be kept quiet: never one of my people, wherever "my people" shows (the
+ * About line, the hard-day page), even when I chose them before I set the mark. One rule for every list here. */
+const keptOut = (mine: Mine, name: string) => outOfTouch(mine, name);
 
 /** The people I chose as mine (mineKey.personClose), in the order I chose them. Read from my own words only, which are
  * few: never from the data. */
@@ -115,11 +146,15 @@ const ENOUGH = 10;
 /**
  * "My people: Anna, Leo and Grandpa." The ones I chose (mineKey.personClose) when I chose any; else the few I wrote with
  * most in the last twelve months of my data, by first name as I'd say it, leaving out group chats and anyone I said has
- * died or should be kept quiet. Someone with only a few messages that year isn't drafted as one of my people.
+ * died or should be kept quiet. Someone with only a few messages that year isn't drafted as one of my people. Anyone I
+ * chose and then marked quiet or gone is left out of the chosen too, by the same rule as the hard-day page.
  */
 export function peopleLine(life: Pick<Life, 'months' | 'people'>, mine: Mine, today: string): Draft | null {
-  const chosen = chosenPeople(mine).filter((name) => !marked(mine, mineKey.personGone(name)));
-  if (chosen.length) {
+  const picked = chosenPeople(mine);
+  if (picked.length) {
+    // once I chose, the line is only ever the ones I chose: never names from my chats in their place
+    const chosen = picked.filter((name) => !keptOut(mine, name));
+    if (!chosen.length) return null;
     const names = firstNames(chosen);
     return { text: `My people: ${joined(chosen.map((name) => names.get(name) as string))}.`, source: 'from the people I chose', people: chosen };
   }
@@ -196,7 +231,7 @@ export function draftAbout({ life, work, ownWords, mine, today }: AboutInput): D
   if (people) drafts.people = people;
   const job = workLine(work);
   if (job) drafts.work = job;
-  const matters = mattersLine(ownWords);
+  const matters = mattersLine(ownWordsShown(ownWords, mine).map((word) => word.text));
   if (matters) drafts.matters = matters;
   return drafts;
 }
@@ -263,7 +298,9 @@ export const isSlot = (slot: string): slot is Slot => (SLOTS as readonly string[
 const BORN = /^\s*(?:i was born\b|born\b|я родил(?:ась|ся)(?![\p{L}]))/iu;
 
 /**
- * The year I was born, when I said it: my answer to "When was I born?" (mineKey.answer('born')) with a year in it, else
+ * The one reader of the year I was born, for every screen (Me's line under my name, and the question card's, which
+ * should import this one: core/questions.ts). When I said it: my answer to "Where was I born?" (mineKey.answer('born'))
+ * with a year in it, else
  * the note of my own whose title says I was born: a year in its title, else the year it is dated. What the note goes
  * on to say below its title is not read: "We moved away in 2001" is not when I was born.
  * Of several such notes the earliest year wins. Null when I never said: never guessed, and never from a note about
@@ -272,7 +309,12 @@ const BORN = /^\s*(?:i was born\b|born\b|я родил(?:ась|ся)(?![\p{L}])
 export function bornYear(mine: Mine, notes: Pick<Note, 'date' | 'title' | 'note'>[]): string | null {
   const answer = said(mine, mineKey.answer('born'));
   const inWords = (text: string) => /(?<!\d)(1[89]\d\d|20\d\d)(?!\d)/.exec(text)?.[1] ?? null;
-  if (answer && inWords(answer)) return inWords(answer);
+  if (answer) {
+    // the question's year field is kept after my words ("Brno, where Mom grew up after 1975, 1990": questions.ts
+    // landing): that year is the one; without it, the first year in my words
+    const field = /,\s*(1[89]\d\d|20\d\d)$/.exec(answer)?.[1];
+    if (field ?? inWords(answer)) return field ?? inWords(answer);
+  }
   let found: string | null = null;
   for (const note of notes) {
     if (!BORN.test(note.title)) continue;

@@ -7,6 +7,9 @@ import { gunzipSync } from 'node:zlib';
 import {
   aboutLines,
   bornYear,
+  keptOwnWord,
+  ownWordsShown,
+  readOwnWords,
   dayInWords,
   draftAbout,
   firstEmpty,
@@ -26,6 +29,7 @@ import {
   workLine,
 } from '../src/core/about.ts';
 import { buildLife } from '../src/core/life.ts';
+import { askLife, FIXED, landing } from '../src/core/questions.ts';
 import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife } from '../src/core/readers.ts';
@@ -36,7 +40,10 @@ const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf
 const { photos, files } = sampleFromJson(JSON.parse(read('../src/data/sample-life.json').toString()));
 const life = buildLife(photos, [], [], towns, files);
 const TODAY = '2026-12-13';
-const OWN_WORDS = ['We wanted a home with room for both our desks.', 'I want to make things, not just sell them.'];
+const OWN_WORDS = [
+  { day: '2023-05-02', text: 'We wanted a home with room for both our desks.' },
+  { day: '2024-02-11', text: 'I want to make things, not just sell them.' },
+];
 
 test("Mira's lines are drafted from her homes, her chats, LinkedIn and her own words, each with its source", () => {
   const drafts = draftAbout({ life, work: files.work, ownWords: OWN_WORDS, mine: {}, today: TODAY });
@@ -141,6 +148,17 @@ test('the line under my name says when I was born only if I said it', () => {
   assert.equal(bornYear({}, [{ date: '2019-03-01', title: 'Started at the bookshop', note: '' }]), null);
 });
 
+test('one reader of my birth year: the year field the question keeps after my words wins over a year in them', () => {
+  // the question card keeps my words, then its year field: questions.ts landing
+  const answer = landing(FIXED[0], 'Brno, where Mom lived from 1975', '1990', askLife(life), {}, TODAY).keep[0];
+  assert.deepEqual(answer, [mineKey.answer('born'), 'Brno, where Mom lived from 1975, 1990']);
+  assert.equal(bornYear(withMine({}, answer[0], answer[1]), []), '1990');
+  assert.equal(bornYear(withMine({}, mineKey.answer('born'), 'Brno, 1990'), []), '1990');
+  assert.equal(bornYear(withMine({}, mineKey.answer('born'), 'Brno'), []), null);
+  // my answer beats a note
+  assert.equal(bornYear(withMine({}, mineKey.answer('born'), 'Brno, 1990'), [{ date: '1984-05-02', title: 'I was born in Brno', note: '' }]), '1990');
+});
+
 test('today in words', () => {
   assert.equal(dayInWords('2026-12-13'), 'Sunday, December 13, 2026');
   assert.equal(dayInWords('1970-01-01'), 'Thursday, January 1, 1970');
@@ -159,6 +177,20 @@ test('my people on a hard day: chosen first, then who I said someone is, never t
   assert.deepEqual(hardDayPeople({}, ['Anna Berg', 'Leo Hart']).map((p) => p.shown), ['Anna', 'Leo']);
 });
 
+test('one filter for my people: chosen, then marked quiet or gone, they leave the About line and the hard-day page alike', () => {
+  let mine: Mine = {};
+  for (const name of ['Anna Berg', 'Daniel Ross', 'Grandpa']) mine = withMine(mine, mineKey.personClose(name), 'yes');
+  mine = withMine(mine, mineKey.personQuiet('Daniel Ross'), 'yes');
+  mine = withMine(mine, mineKey.personGone('Grandpa'), 'March 2026');
+  const line = peopleLine(life, mine, TODAY);
+  assert.equal(line?.text, 'My people: Anna.');
+  assert.deepEqual(line?.people, ['Anna Berg']);
+  assert.deepEqual(hardDayPeople(mine, line?.people ?? []).map((p) => p.name), line?.people);
+  // with everyone I chose marked, the line says nothing rather than fall back to names from my chats
+  mine = withMine(mine, mineKey.personQuiet('Anna Berg'), 'yes');
+  assert.equal(peopleLine(life, mine, TODAY), null);
+});
+
 test('what I type is kept until it is saved, and a key from my words is looked up safely', () => {
   let typing = withTyping({}, 'self:new', 'If I feel lost, I ask Leo.');
   assert.equal(typed(typing, 'self:new'), 'If I feel lost, I ask Leo.');
@@ -175,4 +207,28 @@ test('typing for a new note to myself and for changing another are kept apart', 
   typing = withTyping(typing, 'new', '   ');
   assert.equal(typed(typing, 'new'), null);
   assert.equal(typed(typing, 'n1'), 'Pixel needs food at 8.');
+});
+
+test('my own sentences keep their day; one from a time in care is not drafted as what matters to me', () => {
+  const kept = OWN_WORDS.map(keptOwnWord);
+  assert.deepEqual(readOwnWords(kept), OWN_WORDS);
+  // kept before days were: left out, since a time in care can't be told
+  assert.deepEqual(readOwnWords(['I want to make things, not just sell them.']), []);
+  assert.deepEqual(readOwnWords(['2021\tI want a garden.', '2021-07\tI love Brno.']), [
+    { day: '2021', text: 'I want a garden.' },
+    { day: '2021-07', text: 'I love Brno.' },
+  ]);
+  const care = withMine({}, mineKey.care('2024'), 'yes');
+  assert.deepEqual(ownWordsShown(OWN_WORDS, care), [OWN_WORDS[0]]);
+  assert.deepEqual(ownWordsShown(OWN_WORDS, withMine({}, mineKey.care('2024-02'), 'yes')), [OWN_WORDS[0]]);
+  assert.equal(draftAbout({ life, work: files.work, ownWords: OWN_WORDS, mine: care, today: TODAY }).matters, undefined);
+  assert.ok(draftAbout({ life, work: files.work, ownWords: OWN_WORDS, mine: {}, today: TODAY }).matters);
+});
+
+test('my name, typed on Me and left before Save, is kept until I save it', () => {
+  let typing = withTyping({}, 'name', 'Mira Nov');
+  assert.equal(typed(typing, 'name'), 'Mira Nov');
+  // saved: nothing left over to bring back
+  typing = withTyping(typing, 'name', 'Mira Novak', 'Mira Novak');
+  assert.equal(typed(typing, 'name'), null);
 });

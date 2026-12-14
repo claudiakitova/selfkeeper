@@ -2,14 +2,15 @@
 // themselves to tap (three of each, the rest on asking), and the counts behind the sentence folded under "See how I
 // worked it out". Best and lowest are the top and bottom third of my own months, so a lowest month can still have been a
 // good one, and the screen says so where the list is. It shows what went together, not what caused what, and it doesn't
-// diagnose anything.
+// diagnose anything. A month in a time I keep with care is not offered to tap, and someone I marked gone or quiet is never
+// named in a comparison (core/well.ts: withMarks, monthsShown).
 
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
 import { count, when } from '../../../core/dates.ts';
-import { fewer, MIN_MONTHS, plainly, ranked, well, type Side } from '../../../core/well.ts';
+import { fewer, MIN_MONTHS, monthsShown, plainly, well, withMarks, type Side } from '../../../core/well.ts';
 import { Button, Card, Group, Row, Screen, T, type IconName } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { Choice, Choices, Fold, Section } from '../../../ui/me/parts';
@@ -28,8 +29,9 @@ const LOOK: Record<string, [IconName, Hue]> = {
 const counted = ([, months, good, hard]: Side) => `${good} of ${count(months, 'month')} among my best, ${hard} among my lowest`;
 
 export default function WhatMadeMeWell() {
-  const { life, files } = useLife();
-  const found = useMemo(() => (life ? well(files, life) : null), [files, life]);
+  const { life, files, mine } = useLife();
+  const read = useMemo(() => (life ? well(files, life) : null), [files, life]);
+  const found = useMemo(() => (read ? withMarks(read, mine) : null), [read, mine]);
   if (!life) return <Loading />;
   if (!found) {
     return (
@@ -44,8 +46,9 @@ export default function WhatMadeMeWell() {
       </Screen>
     );
   }
-  const good = ranked(found.months, 'good');
-  const low = ranked(found.months, 'hard');
+  const good = monthsShown(found.months, 'good', mine);
+  const low = monthsShown(found.months, 'hard', mine);
+  const each = Math.floor(found.months.length / 3);
   const [sentence] = plainly(found.sides);
   return (
     <Screen padTop={false}>
@@ -72,7 +75,7 @@ export default function WhatMadeMeWell() {
 
       <Fold icon="info" tint="plain" title="See how I worked it out" detail="The counts behind these words">
         <T kind="small" soft>
-          {`My best months are the top third of my own months by average mood in my mood diary, my lowest months the bottom third: ${good.length} of each, out of ${count(found.months.length, 'month')}.`}
+          {`My best months are the top third of my own months by average mood in my mood diary, my lowest months the bottom third: ${each} of each, out of ${count(found.months.length, 'month')}.`}
         </T>
         {fewer(found).map((words) => (
           <T key={words} kind="small" soft>

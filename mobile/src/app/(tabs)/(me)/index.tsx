@@ -6,46 +6,92 @@
 // made me well and my notes to myself; adding to my digital self, what Selfkeeper keeps, and settings, one row each.
 // My life so far lives in My story and Draft my reply on a person's page: Me stays one calm screen. Dark mode and
 // starting over live in Settings, one tap down. No numbers here. Nothing on Me reads every line of a life: it is the
-// first screen at every start.
+// first screen at every start. On a day that belongs to someone I marked gone, Me is quiet like Today: no memory, no
+// question, one calm line that opens Today (core/me.ts: meToday). The memory and that day's check are worked out a
+// moment after Me shows, with their place kept, so the first paint is quick and nothing jumps.
 
 import { router } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 
 import { bornYear, fileNotes, sinceWords } from '../../../core/about.ts';
-import { myName, progressLine, topNumbers } from '../../../core/me.ts';
+import type { Life } from '../../../core/life.ts';
+import { meToday, myName, progressLine, quietLine, topNumbers } from '../../../core/me.ts';
+import type { Mine } from '../../../core/mine.ts';
 import { building } from '../../../core/progress.ts';
 import { SAMPLE_PERSON } from '../../../core/sample.ts';
-import { memories } from '../../../core/today.ts';
+import { anyoneGone, marksOf, quietDays } from '../../../core/thisday.ts';
+import { dataEnd, memories, yearlyDates, type Coming, type MemoryCard } from '../../../core/today.ts';
 import { Button, Card, Group, Icon, IconTile, Pill, Row, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
-import { AboutMe } from '../../../ui/me/about';
+import { AboutMe, useOwnWords } from '../../../ui/me/about';
+import { useTyping } from '../../../ui/me/typing';
 import { Face, Section } from '../../../ui/me/parts';
 import { QuestionCard } from '../../../ui/questions/QuestionCard';
 import { useColors } from '../../../ui/theme';
 import { AskField } from '../../../ui/today/AskField';
 
+/** The birthdays and where my data ends, which read every line: worked out once per life and day, and kept. */
+const yearly = new WeakMap<Life, { for: string; dates: Coming[]; end: string | null }>();
+function datesOf(life: Life, today: string, files: { replies: Parameters<typeof yearlyDates>[2]; me: Set<string> }) {
+  const kept = yearly.get(life);
+  if (kept?.for === today) return kept;
+  const next = { for: today, dates: yearlyDates(life, today, files.replies, files.me), end: dataEnd(life, today) };
+  yearly.set(life, next);
+  return next;
+}
+
 /** The day's number, so the sentence of my own on the How I think row is another one tomorrow. */
 const dayNumber = (day: string) => Math.floor(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10))) / 86400000);
 
 export default function Me() {
-  const { source, usesPhotos, life, photos, files, me, checklist, today, myNameTyped, ownWords, changePrefs, mine: myWords, notes } = useLife();
+  const { source, usesPhotos, life, photos, files, me, checklist, today, myNameTyped, changePrefs, mine: myWords, notes } = useLife();
+  // my own sentences, none from a time I keep with care
+  const { shown: ownWords } = useOwnWords();
   const sample = source === 'sample';
   const c = useColors();
   const hasData = topNumbers(life, 0).length > 0;
   const built = useMemo(() => building(life?.read ?? new Map(), usesPhotos, checklist), [life, usesPhotos, checklist]);
   const name = sample ? SAMPLE_PERSON : myName(myNameTyped ? [myNameTyped] : me, files.me);
   const placeOf = useCallback((id: string) => photos.get(id)?.place, [photos]);
-  const memory = useMemo(() => (life ? (memories(life, today, placeOf, files.replies, myWords).cards[0] ?? null) : null), [life, today, placeOf, files, myWords]);
-  const ownLine = ownWords.length ? ownWords[dayNumber(today) % ownWords.length] : null;
+  // who is gone or quiet, as one string: typing my line about today doesn't set the quiet-day check off again
+  const marksKey = marksOf(myWords);
+  const gone = anyoneGone(myWords);
+  // the memory and whether today is a quiet day, a moment after Me shows: the memory builds the index of moments, and
+  // the quiet day needs the birthdays, which read every line (only when anyone is marked gone)
+  const [later, setLater] = useState<{ key: string; memory: MemoryCard | null; quiet: string[] | null } | null>(null);
+  const laterKey = life ? `${today}\n${marksKey}` : '';
+  useEffect(() => {
+    if (!life) return undefined;
+    let on = true;
+    const wait = setTimeout(() => {
+      const memory = memories(life, today, placeOf, files.replies, myWords).cards[0] ?? null;
+      let quiet: string[] = [];
+      if (gone) {
+        const { dates, end } = datesOf(life, today, files);
+        quiet = quietDays(life, today, JSON.parse(marksKey) as Mine, [], dates, end).map((day) => day.name);
+      }
+      if (on) setLater({ key: laterKey, memory, quiet });
+    }, 0);
+    return () => {
+      on = false;
+      clearTimeout(wait);
+    };
+  }, [life, today, placeOf, files, myWords, gone, marksKey, laterKey]);
+  const ready = later?.key === laterKey ? later : null;
+  const shows = meToday(gone, ready ? ready.quiet : null, ready ? ready.memory : undefined);
+  const memory = shows.row === 'memory' ? ready?.memory ?? null : null;
+  const ownLine = ownWords.length ? ownWords[dayNumber(today) % ownWords.length].text : null;
   // when I said I was born (my answer, or a note of mine that says so): my notes are few, never every line of a life
   const born = useMemo(() => bornYear(myWords, [...notes, ...fileNotes(files)]), [myWords, notes, files]);
-  // my name, typed right here when Selfkeeper doesn't know it
-  const [naming, setNaming] = useState(false);
-  const [typed, setTyped] = useState('');
+  // my name, typed right here when Selfkeeper doesn't know it; what I typed is kept if I leave before Save
+  const [open, setOpen] = useState(false);
+  const { words: typed, setWords: setTyped, cameBack, done } = useTyping('me-typing', 'name', '', sample);
+  const naming = open || (cameBack && !name);
   const keepName = () => {
     if (typed.trim()) changePrefs({ name: typed.trim() });
-    setNaming(false);
+    done();
+    setOpen(false);
   };
 
   return (
@@ -53,7 +99,7 @@ export default function Me() {
       <Face name={name} sub={sinceWords(life?.years[0]?.year ?? null, born)} />
       {!name && !naming ? (
         <View style={{ alignSelf: 'flex-start' }}>
-          <Pill title="Add my name" onPress={() => setNaming(true)} />
+          <Pill title="Add my name" onPress={() => setOpen(true)} />
         </View>
       ) : null}
       {naming ? (
@@ -77,6 +123,37 @@ export default function Me() {
       {hasData ? (
         <>
           <AskField placeholder="Ask myself" />
+          {shows.row === 'wait' ? <View style={{ minHeight: 64 }} accessible={false} /> : null}
+          {shows.row === 'quiet' && ready?.quiet ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={quietLine(ready.quiet)}
+              accessibilityHint="Opens Today"
+              onPress={() => router.navigate('/today')}
+              style={({ pressed }) => ({
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 12,
+                minHeight: 64,
+                paddingVertical: 12,
+                paddingHorizontal: 14,
+                borderRadius: 18,
+                borderCurve: 'continuous',
+                backgroundColor: c.note,
+                opacity: pressed ? 0.75 : 1,
+              })}
+            >
+              <View style={{ flex: 1 }}>
+                <T>{quietLine(ready.quiet)}</T>
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+                <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
+                  Today
+                </T>
+                <Icon name="chevron" size={13} color={c.accent} />
+              </View>
+            </Pressable>
+          ) : null}
           {memory ? (
             <Pressable
               accessibilityRole="button"
@@ -101,7 +178,7 @@ export default function Me() {
                 <T kind="tiny" soft style={{ fontWeight: '700', letterSpacing: 0.6 }}>
                   {memory.ago.toUpperCase()}
                 </T>
-                <T lines={2}>{memory.title}</T>
+                <T>{memory.title}</T>
                 {memory.detail ? (
                   <T kind="tiny" soft>
                     {memory.detail}
@@ -138,7 +215,7 @@ export default function Me() {
       </Group>
 
       {/* one question a day about what my phone never saw: its answer lands in My story or on a person's page */}
-      <QuestionCard />
+      {shows.question ? <QuestionCard /> : null}
 
       <Section>More about me</Section>
       <Group>

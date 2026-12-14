@@ -13,6 +13,7 @@ import { goodOrder, goodThings, type Good } from '../../../core/good.ts';
 import type { Life } from '../../../core/life.ts';
 import { Button, Screen, T, Thumb } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
+import { useOwnWords } from '../../../ui/me/about';
 import { space, useColors } from '../../../ui/theme';
 
 /** What was gathered from a life, kept while that life is the one in use. */
@@ -20,7 +21,8 @@ const gathered = new WeakMap<Life, Good[]>();
 const BIG = { fontSize: 26, lineHeight: 35 };
 
 export default function SomethingGood() {
-  const { life, files, photos, ownWords, mine, today, source } = useLife();
+  const { life, files, photos, mine, today, source } = useLife();
+  const { all: ownWords } = useOwnWords();
   const c = useColors();
   const { width } = useWindowDimensions();
   const [, readNow] = useState(0);

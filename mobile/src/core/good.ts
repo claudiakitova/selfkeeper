@@ -2,18 +2,21 @@
 // someone wrote me with who and when ("Grandpa wrote: Come visit soon"), or a line of my own. Nothing to type and no
 // counts. Kind words are found by a short list of words and phrases in English and Russian, in the messages people
 // wrote me that the life keeps with each of my replies (FileLife.replies). Never from someone I asked to keep quiet, and
-// never from a year or month I marked to handle with care; someone I said has died is welcome here, since their words
-// are what I'd want, unless I also asked to keep them quiet. The same thing never comes twice in a row, and the order
-// is another one each day.
+// never from a year or month I marked to handle with care: not a photo, not their words, not a line of my own. Someone
+// I said has died: their words only where the screen asks for them (`goneWords`), since kind words from someone who has
+// died, with nothing saying so, can meet me by surprise. The same thing never comes twice in a row, and the order is
+// another one each day.
 //
 // Phone only: it reads my marks (core/mine.ts), so there is no Python twin. Gathering reads every reply once, so the
 // screen does it after it shows and keeps the result (goodThings); the marks are applied each time (goodOrder), which is
 // cheap.
 
 import { dayNumber } from './dates.ts';
-import { saysWhatMatters } from './about.ts';
+import { saysWhatMatters, type OwnWord } from './about.ts';
+import { inCare } from './chapters.ts';
 import type { Life, PhotoRecord } from './life.ts';
-import { marked, mineKey, type Mine } from './mine.ts';
+import { type Mine } from './mine.ts';
+import { isGone, isQuiet } from './people.ts';
 import type { Replied } from './moments.ts';
 
 /**
@@ -45,7 +48,7 @@ export const warm = (text: string) => WARM_RE.test(text) && !NOT_RE.test(text);
 export type Good =
   | { kind: 'words'; key: string; person: string; said: string; day: string; photoId: string | null }
   | { kind: 'photo'; key: string; photoId: string; day: string; place: string | null }
-  | { kind: 'mine'; key: string; text: string };
+  | { kind: 'mine'; key: string; text: string; day: string };
 
 /** A kind message longer than this is a letter, not a few kind words: left for the person's page. */
 const LONGEST = 240;
@@ -59,7 +62,7 @@ export function goodThings(
   life: Pick<Life, 'months'> | null,
   replies: Replied,
   photos: Map<string, Pick<PhotoRecord, 'day' | 'place'>>,
-  ownWords: string[] = [],
+  ownWords: OwnWord[] = [],
 ): Good[] {
   const out: Good[] = [];
   const words = new Map<string, Good & { kind: 'words' }>();
@@ -83,7 +86,12 @@ export function goodThings(
     const photo = photos.get(id);
     out.push({ kind: 'photo', key: `p:${id}`, photoId: id, day: photo?.day ?? month, place: photo?.place ?? null });
   }
-  for (const text of new Set(ownWords)) if (saysWhatMatters(text) || warm(text)) out.push({ kind: 'mine', key: `m:${text}`, text });
+  const said = new Set<string>();
+  for (const { day, text } of ownWords) {
+    if (said.has(text) || !(saysWhatMatters(text) || warm(text))) continue;
+    said.add(text);
+    out.push({ kind: 'mine', key: `m:${text}`, text, day });
+  }
   return out;
 }
 
@@ -108,14 +116,20 @@ function shuffled<T>(items: T[], next: () => number): T[] {
   return out;
 }
 
-/** Whether a day falls in a year or a month I marked to handle with care. */
-const inCare = (mine: Mine, day: string) => marked(mine, mineKey.care(day.slice(0, 4))) || (day.length >= 7 && marked(mine, mineKey.care(day.slice(0, 7))));
+/**
+ * Whether the words of someone I said has died show in Something good. Her choice, one line: false until she chooses
+ * otherwise. Their words are on their own page (People), where it is clear who they were and that they have died.
+ */
+export const GONE_WORDS = false;
 
-/** Whether this good thing may show, by my marks. */
-export function allowed(good: Good, mine: Mine): boolean {
-  if (good.kind === 'mine') return true;
+/**
+ * Whether this good thing may show, by my marks: nothing from a time in care (my own lines included), nothing from
+ * someone I keep quiet, and words of someone who has died only when `goneWords`.
+ */
+export function allowed(good: Good, mine: Mine, goneWords = GONE_WORDS): boolean {
   if (inCare(mine, good.day)) return false;
-  return good.kind !== 'words' || !marked(mine, mineKey.personQuiet(good.person));
+  if (good.kind !== 'words') return true;
+  return !isQuiet(mine, good.person) && (goneWords || !isGone(mine, good.person));
 }
 
 /**
@@ -123,9 +137,9 @@ export function allowed(good: Good, mine: Mine): boolean {
  * (kind words, a photo, a line of mine, kind words...), so one kind doesn't fill the start and nothing shows twice in a
  * row. Another day, another order.
  */
-export function goodOrder(goods: Good[], mine: Mine, today: string): Good[] {
+export function goodOrder(goods: Good[], mine: Mine, today: string, goneWords = GONE_WORDS): Good[] {
   const next = seeded(dayNumber(today));
-  const kinds = (['words', 'photo', 'mine'] as const).map((kind) => shuffled(goods.filter((g) => g.kind === kind && allowed(g, mine)), next));
+  const kinds = (['words', 'photo', 'mine'] as const).map((kind) => shuffled(goods.filter((g) => g.kind === kind && allowed(g, mine, goneWords)), next));
   const out: Good[] = [];
   for (let i = 0; kinds.some((list) => i < list.length); i++) for (const list of kinds) if (i < list.length) out.push(list[i]);
   return out;

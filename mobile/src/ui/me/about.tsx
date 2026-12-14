@@ -7,14 +7,23 @@ import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { aboutLines, canAdd, draftAbout, firstEmpty, type AboutLine, type Drafts } from '../../core/about.ts';
+import { aboutLines, canAdd, draftAbout, firstEmpty, ownWordsShown, readOwnWords, type AboutLine, type Drafts, type OwnWord } from '../../core/about.ts';
 import { Button, Card, Icon, T } from '../kit';
 import { useLife } from '../LifeContext';
 import { useColors } from '../theme';
 
+/** The sentences of my own How I think kept, each with its day; `shown` leaves out those from a time I keep with care. */
+export function useOwnWords(): { all: OwnWord[]; shown: OwnWord[] } {
+  const { ownWords, mine } = useLife();
+  const all = useMemo(() => readOwnWords(ownWords), [ownWords]);
+  const shown = useMemo(() => ownWordsShown(all, mine), [all, mine]);
+  return { all, shown };
+}
+
 /** The drafts and the lines for the life that's open, worked out once per change. */
 export function useAbout(): { drafts: Drafts; lines: AboutLine[] } {
-  const { life, files, ownWords, mine, today } = useLife();
+  const { life, files, mine, today } = useLife();
+  const { all: ownWords } = useOwnWords();
   const drafts = useMemo(() => draftAbout({ life, work: files.work, ownWords, mine, today }), [life, files, ownWords, mine, today]);
   const lines = useMemo(() => aboutLines(drafts, mine), [drafts, mine]);
   return { drafts, lines };

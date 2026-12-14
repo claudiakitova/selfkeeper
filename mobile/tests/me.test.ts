@@ -14,16 +14,21 @@ import {
   keptKinds,
   keptTotal,
   leftOutLines,
+  meToday,
   myName,
   nextWords,
   personRowLine,
   progressLine,
+  quietLine,
   showInTouch,
   sinceLine,
+  soFarShown,
+  spanInCare,
   stages,
   topNumbers,
 } from '../src/core/me.ts';
 import { lifeSoFar } from '../src/core/moments.ts';
+import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
 import { building } from '../src/core/progress.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
@@ -63,9 +68,11 @@ test('three numbers: photos, messages and countries, or the next ones this life 
 
 test('progress in a line, and the next step in a sentence', () => {
   // always "12 of 12 services", so it doesn't read as a total of everything read ("22 kinds of things")
-  assert.equal(progressLine(building(life.read, true)), `My photos and ${SOURCES.length} of ${SOURCES.length} services added`);
-  assert.equal(progressLine(building(new Map(), false)), `0 of ${SOURCES.length} services added, my photos not yet · next: Photos`);
-  assert.equal(progressLine(building(new Map(), true)), `My photos and 0 of ${SOURCES.length} services added · next: WhatsApp`);
+  assert.equal(progressLine(building(life.read, true)), `My photos and ${SOURCES.length} of ${SOURCES.length} services are in`);
+  // never "0 of 12": it reads as failing on the first day
+  assert.equal(progressLine(building(new Map(), false)), 'My digital self starts here · next: Photos');
+  assert.equal(progressLine(building(new Map(), true)), 'My photos are in · next: WhatsApp');
+  assert.ok(!progressLine(building(new Map(), true)).includes('0 of'));
   assert.equal(nextWords({ id: 'photos', name: 'Photos', why: 'photos' }).button, 'Read my photos');
   assert.match(nextWords({ id: 'google', name: 'Google', why: 'waiting' }).line, /asked Google/);
 });
@@ -183,4 +190,42 @@ test('where my data ends, and the kinds that end sooner, said once', () => {
   );
   assert.equal(endsLine(null, []), null);
   assert.equal(endsLine('2025-08-28', []), 'My data runs to Aug 28, 2025.');
+});
+
+test('My life so far: a first or most my marks keep out is left out, never replaced by the next one', () => {
+  const sofar = lifeSoFar(life, new Map(photos.map((p) => [p.id, p])));
+  assert.ok(sofar?.closest && sofar.longestTrip && sofar.firstPhoto);
+  assert.deepEqual(soFarShown(sofar, {}), { firstPhoto: sofar.firstPhoto, longestTrip: sofar.longestTrip, closest: sofar.closest });
+  let mine: Mine = withMine({}, mineKey.personQuiet(sofar.closest.name), 'yes');
+  assert.equal(soFarShown(sofar, mine).closest, null);
+  mine = withMine({}, mineKey.personGone(sofar.closest.name), 'yes');
+  assert.equal(soFarShown(sofar, mine).closest, null);
+  // the trip's last month in care is enough, even when it starts outside it
+  const trip = sofar.longestTrip;
+  mine = withMine({}, mineKey.care(trip.end.slice(0, 7)), 'yes');
+  assert.equal(soFarShown(sofar, mine).longestTrip, null);
+  mine = withMine({}, mineKey.care(sofar.firstPhoto.day.slice(0, 4)), 'yes');
+  assert.equal(soFarShown(sofar, mine).firstPhoto, null);
+});
+
+test('a span is in care when any of its months is', () => {
+  const mine = withMine({}, mineKey.care('2024-06'), 'yes');
+  assert.equal(spanInCare(mine, '2024-05-28', '2024-06-02'), true);
+  assert.equal(spanInCare(mine, '2024-05-01', '2024-05-31'), false);
+  assert.equal(spanInCare(withMine({}, mineKey.care('2024'), 'yes'), '2023-12-30', '2024-01-02'), true);
+  assert.equal(spanInCare(mine, '2023-11-20', '2025-01-03'), true);
+});
+
+test('Me on a quiet day: no memory, no question, one calm line; nothing shows and then goes while it is worked out', () => {
+  const card = { title: 'Brno' };
+  // nobody gone: the question at once, the memory's place kept until it comes
+  assert.deepEqual(meToday(false, null, undefined), { row: 'wait', question: true });
+  assert.deepEqual(meToday(false, [], card), { row: 'memory', question: true });
+  assert.deepEqual(meToday(false, [], null), { row: 'none', question: true });
+  // someone gone: nothing until Me knows whether today is theirs
+  assert.deepEqual(meToday(true, null, card), { row: 'wait', question: false });
+  assert.deepEqual(meToday(true, ['Grandpa'], card), { row: 'quiet', question: false });
+  assert.deepEqual(meToday(true, [], card), { row: 'memory', question: true });
+  assert.equal(quietLine(['Grandpa']), 'Today I remember Grandpa.');
+  assert.equal(quietLine(['Grandpa', 'Anna Berg']), 'Today I remember Grandpa and Anna.');
 });

@@ -2,9 +2,14 @@
 // digital self sorted by where they stand, the next step in plain words, and the people I wrote to in an order I can
 // search, each with one line.
 
+import { inCare } from './chapters.ts';
 import { count, joined, thousands, when } from './dates.ts';
 import type { Life, MonthView, Person } from './life.ts';
-import type { Building, Next, Part } from './progress.ts';
+import { firstNames } from './about.ts';
+import type { Mine } from './mine.ts';
+import type { SoFar } from './moments.ts';
+import { outOfTouch } from './people.ts';
+import { inWords, type Building, type Next, type Part } from './progress.ts';
 import type { Counter } from './readers.ts';
 import { SOURCES, type Source } from './sources.ts';
 import { nameHasTyped, typedName } from './words.ts';
@@ -69,9 +74,10 @@ export function addedWords(b: Building): string {
   return photos ? `My photos and ${of} services added` : `${of} services added, my photos not yet`;
 }
 
-/** "My photos and 3 of 12 services added · next: WhatsApp", the line under "Add to my digital self". */
+/** "My photos and WhatsApp are in · next: Telegram", the line under "Add to my digital self" on Me: said the way
+ * progress.ts inWords says it, by names until three services are in, since "0 of 12" reads as failing. */
 export function progressLine(b: Building): string {
-  return b.next ? `${addedWords(b)} · next: ${b.next.name}` : addedWords(b);
+  return b.next ? `${inWords(b)} · next: ${b.next.name}` : inWords(b);
 }
 
 /** The next step in a sentence, with the words for its button. */
@@ -314,3 +320,65 @@ const SHORT_NAMES: Record<string, string> = {
   'location history files': 'my location history',
   'songs played (Spotify)': 'Spotify',
 };
+
+// ---------- My life so far, with my marks ----------
+
+/** Every month from one day to another, as "2021-06". */
+function monthsOf(start: string, end: string): string[] {
+  const out: string[] = [];
+  let [y, m] = [Number(start.slice(0, 4)), Number(start.slice(5, 7)) || 1];
+  const [ey, em] = [Number(end.slice(0, 4)), Number(end.slice(5, 7)) || 12];
+  while (y < ey || (y === ey && m <= em)) {
+    out.push(`${y}-${String(m).padStart(2, '0')}`);
+    m += 1;
+    if (m > 12) [y, m] = [y + 1, 1];
+  }
+  return out;
+}
+
+/** Whether any day from `start` to `end` falls in a year or month I marked to handle with care: a trip that starts
+ * before a care month and runs into it is in care too. */
+export function spanInCare(mine: Mine, start: string, end: string): boolean {
+  return monthsOf(start, end || start).some((month) => inCare(mine, month));
+}
+
+/**
+ * The firsts and mosts of My life so far that may show, by my marks (phone only: the marks are what I typed on the
+ * phone; moments.ts lifeSoFar stays as the computer has it). "Wrote most to" is left out when that person has died or
+ * I keep them quiet, and "Longest trip" and "First photo" when they fall in a time I keep with care. Each is left out,
+ * not replaced by the next one: "Longest trip" naming the second longest would not be true.
+ */
+export function soFarShown(sofar: Pick<SoFar, 'firstPhoto' | 'longestTrip' | 'closest'>, mine: Mine): Pick<SoFar, 'firstPhoto' | 'longestTrip' | 'closest'> {
+  const { firstPhoto, longestTrip, closest } = sofar;
+  return {
+    firstPhoto: firstPhoto && !inCare(mine, firstPhoto.day) ? firstPhoto : null,
+    longestTrip: longestTrip && !spanInCare(mine, longestTrip.start, longestTrip.end) ? longestTrip : null,
+    closest: closest && !outOfTouch(mine, closest.name) ? closest : null,
+  };
+}
+
+// ---------- Me on a quiet day ----------
+
+/**
+ * What Me shows under "Ask myself" today. On a day that belongs to someone I marked gone (thisday.ts: quietDays, the
+ * same day Today shows its quiet card) Me is quiet too: no memory of another day, no question, only one calm line that
+ * leads to Today. Until Me knows whether today is such a day (it needs the birthdays, worked out a moment after Me
+ * shows, and only when anyone is marked gone) it keeps the memory's place empty and holds the question back, so neither
+ * shows for a moment and then goes. `quiet` is null while that is being worked out.
+ */
+export function meToday<M>(
+  anyoneGone: boolean,
+  quiet: string[] | null,
+  memory: M | null | undefined,
+): { row: 'wait' | 'quiet' | 'memory' | 'none'; question: boolean } {
+  if (anyoneGone && quiet === null) return { row: 'wait', question: false };
+  if (quiet?.length) return { row: 'quiet', question: false };
+  if (memory === undefined) return { row: 'wait', question: true };
+  return { row: memory ? 'memory' : 'none', question: true };
+}
+
+/** The calm line on Me on a quiet day: "Today I remember Grandpa." Names as I'd say them. */
+export function quietLine(names: string[]): string {
+  const shown = firstNames(names);
+  return `Today I remember ${joined(names.map((name) => shown.get(name) as string))}.`;
+}
