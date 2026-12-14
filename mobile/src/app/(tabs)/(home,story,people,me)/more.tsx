@@ -3,12 +3,13 @@
 // to where they start (the service's page in the browser, or the WhatsApp or Google Maps app), and "Add the file" to
 // bring the download in. Selfkeeper reads it on the phone and keeps only the text parts.
 
+import { router, type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { count, localDay, thousands, when } from '../../../core/dates.ts';
-import { addedWords, nextWords, stages, STAGES, type Stage } from '../../../core/me.ts';
-import { building, type Part } from '../../../core/progress.ts';
+import { nextWords, stages, STAGES, type Stage } from '../../../core/me.ts';
+import { alsoIn, building, inWords, showBar, toldLine, type Part } from '../../../core/progress.ts';
 import { SOURCES, type Opener, type Source } from '../../../core/sources.ts';
 import { Button, Card, Chip, Group, Icon, IconTile, Label, Screen, T, type IconName } from '../../../ui/kit';
 import { android } from '../../../ui/device';
@@ -17,7 +18,7 @@ import { Bar } from '../../../ui/me/parts';
 import { hue, useColors, type Hue } from '../../../ui/theme';
 
 export default function More() {
-  const { checklist, life, source, usesPhotos, canAddFiles, canReadPhotos, startWithPhotos, addDownloads, importing, downloads, removeDownload, startWithDownloads } =
+  const { checklist, life, source, usesPhotos, canAddFiles, canReadPhotos, startWithPhotos, addDownloads, importing, downloads, removeDownload, startWithDownloads, mine, notes, homes } =
     useLife();
   const c = useColors();
   const [message, setMessage] = useState<string | null>(null);
@@ -27,6 +28,8 @@ export default function More() {
   const next = sample ? null : built.next;
   const nextSource = next ? SOURCES.find((s) => s.id === next.id) : undefined;
   const groups = stages(built, SOURCES, nextSource?.id);
+  const others = alsoIn(life?.read ?? new Map());
+  const told = toldLine(mine, notes.length, homes.length);
   const onTimeline = (s: Source) => s.reads.some((key) => (life?.read.get(key) ?? 0) > 0);
   const add = async () => {
     setMessage(null);
@@ -46,8 +49,19 @@ export default function More() {
   return (
     <Screen padTop={false}>
       <Card tint="accent">
-        <T kind="heading">{addedWords(built)}</T>
-        <Bar done={built.done} total={built.total} track={c.card} />
+        <T kind="heading">{inWords(built)}</T>
+        {/* a bar only once three services are in: on the first day "0 of 12" says I failed */}
+        {showBar(built) ? <Bar done={built.done} total={built.total} track={c.card} /> : null}
+        {others ? <T kind="small">{others}</T> : null}
+        {/* what no service has: what I told it myself, or that only I can tell it, opening today's question */}
+        <Pressable accessibilityRole="button" accessibilityHint="Opens today's question and what I told it" style={{ minHeight: 44, justifyContent: 'center' }} onPress={() => router.push('/question' as Href)}>
+          <T kind="small">
+            {told || 'Some things only I can tell it, like where I was born.'}{' '}
+            <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
+              {told ? 'See it' : 'Tell it'}
+            </T>
+          </T>
+        </Pressable>
         {sample ? (
           <>
             <T kind="small">

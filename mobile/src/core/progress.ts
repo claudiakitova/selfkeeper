@@ -2,6 +2,7 @@
 // (src/core/sources.ts). A part is in when Selfkeeper has read something from it, whether on this phone or in a file
 // from the computer. Parts I said I'd skip don't count.
 
+import type { Mine } from './mine.ts';
 import type { Counter } from './readers.ts';
 import { SOURCES, type Source, type SourceState } from './sources.ts';
 
@@ -38,4 +39,63 @@ export function building(read: Counter, photos: boolean, marks: Record<string, S
       ? { id: 'photos', name: 'Photos', why: 'photos' }
       : (pick(todo((source) => !!source.now), 'quick') ?? pick(todo((source) => !source.computer), 'ask') ?? pick(todo(() => true), 'computer'));
   return { parts, done: counted.filter((part) => part.state === 'in').length, total: counted.length, next };
+}
+
+/**
+ * How much of my digital self is in, in words. With three services or more in, how many of how many ("My photos and 5
+ * of 12 services are in"); with fewer, their names ("My photos and WhatsApp are in"), because "0 of 12" reads as a
+ * failure on the first day. Services I said I don't use aren't counted.
+ */
+export function inWords(b: Building): string {
+  const services = b.parts.filter((part) => part.id !== 'photos' && part.state !== 'skip');
+  const names = services.filter((part) => part.state === 'in').map((part) => part.name);
+  const photos = b.parts.some((part) => part.id === 'photos' && part.state === 'in');
+  if (names.length >= 3) {
+    const of = `${names.length} of ${services.length} services`;
+    return photos ? `My photos and ${of} are in` : `${of} are in, my photos not yet`;
+  }
+  if (!names.length) return photos ? 'My photos are in' : 'My digital self starts here';
+  const list = names.length === 1 ? names[0] : `${names[0]} and ${names[1]}`;
+  return photos ? `My photos and ${list} are in` : `${list} ${names.length === 1 ? 'is' : 'are'} in, my photos not yet`;
+}
+
+/** Whether to show how many of how many as a bar: only once three services are in, as inWords says it. */
+export const showBar = (b: Building) => b.parts.filter((part) => part.id !== 'photos' && part.state === 'in').length >= 3;
+
+/** What is read from other apps than the twelve services, in words, in this order. */
+const OTHER_APPS: [string, string][] = [
+  ['text messages', 'my text messages'],
+  ['emails I sent', 'emails I sent'],
+  ['mood diary days', 'my mood diary'],
+  ['time tracker entries', 'my time tracker'],
+  ['periods (Flo)', 'my cycle'],
+  ['nights of sleep', 'sleep'],
+  ['days of steps', 'steps'],
+  ['notes of my own', 'a file of my own notes'],
+];
+
+/** "Also in: my mood diary, my time tracker, sleep and steps.", or "" when nothing from other apps is in. */
+export function alsoIn(read: Counter): string {
+  const found = OTHER_APPS.filter(([key]) => (read.get(key) ?? 0) > 0).map(([, words]) => words);
+  if (!found.length) return '';
+  return `Also in: ${found.length === 1 ? found[0] : `${found.slice(0, -1).join(', ')} and ${found[found.length - 1]}`}.`;
+}
+
+/**
+ * What I told it myself, in words and without a count: "What I told it myself: where I was born, who people are to me
+ * and notes of my own." "" when I haven't told it anything. `mine` is my own words (core/mine.ts); `notes` and `homes`
+ * how many notes and homes I wrote on the phone.
+ */
+export function toldLine(mine: Mine, notes: number, homes: number): string {
+  const has = (prefix: string, suffix = '') => Object.keys(mine).some((key) => key.startsWith(prefix) && key.endsWith(suffix) && mine[key].trim());
+  const parts: string[] = [];
+  if (has('answer:born')) parts.push('where I was born');
+  if (homes) parts.push('where I lived');
+  if (has('person:', ':is')) parts.push('who people are to me');
+  if (notes) parts.push('notes of my own');
+  if (has('chapter:')) parts.push('names for my chapters');
+  if (has('self:')) parts.push('notes to myself');
+  if (Object.keys(mine).some((key) => key.startsWith('answer:') && key !== 'answer:born' && mine[key].trim())) parts.push('answers to its questions');
+  if (!parts.length) return '';
+  return `What I told it myself: ${parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`}.`;
 }
