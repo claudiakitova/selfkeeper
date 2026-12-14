@@ -94,7 +94,7 @@ test('gaps: a year with nothing or only a line, years with no home, someone I wr
     noHome: [{ from: '2011', until: '2013' }],
     runs: [{ place: 'Berlin', from: '2014-01', until: '2014-12' }],
     people: [{ name: 'Grandpa', messages: 821 }, { name: 'Dentist', messages: 5 }],
-    trips: [{ start: '2014-08-13', place: 'Lisbon', noted: false, photos: 22 }, { start: '2014-09-01', place: 'Porto', noted: true, photos: 9 }],
+    trips: [{ start: '2014-08-13', end: '2014-08-20', place: 'Lisbon', noted: false, photos: 22 }, { start: '2014-09-01', end: '2014-09-03', place: 'Porto', noted: true, photos: 9 }],
   };
   const words = gapQuestions(a, {}).map((q) => q.words);
   assert.deepEqual(words, [
@@ -120,13 +120,14 @@ test('never about a year or month I keep with care, nor someone I keep quiet; so
     noHome: [{ from: '2019', until: '2020' }],
     runs: [],
     people: [{ name: 'Grandpa', messages: 821 }, { name: 'Daniel Ross', messages: 181 }],
-    trips: [{ start: '2021-08-13', place: 'Lisbon', noted: false, photos: 22 }],
+    trips: [{ start: '2021-08-13', end: '2021-08-20', place: 'Lisbon', noted: false, photos: 22 }],
   };
   let mine: Mine = { [mineKey.care('2019')]: 'yes', [mineKey.care('2021-03')]: 'the hospital' };
   mine = withMine(mine, mineKey.personQuiet('Daniel Ross'), 'yes');
   mine = withMine(mine, mineKey.personGone('Grandpa'), 'March 2026');
   const ids = gapQuestions(a, mine).map((q) => q.id);
-  assert.deepEqual(ids, ['year:2020', 'person:Grandpa']); // 2019, the span named by it, 2021 and its trip, Daniel: all out
+  // 2019, 2021 and its trip, Daniel: all out; of the span 2019 to 2020 only the year outside care is asked
+  assert.deepEqual(ids, ['home:2020-2020', 'year:2020', 'person:Grandpa']);
   const grandpa = gapQuestions(a, mine).find((q) => q.id === 'person:Grandpa');
   assert.equal(grandpa?.words, 'Who was Grandpa to me?');
   // a new life isn't met with loss: the gentle question waits until I've answered a few
@@ -139,6 +140,22 @@ test('never about a year or month I keep with care, nor someone I keep quiet; so
   for (const q of FIXED.filter((x) => !x.heavy).slice(0, SETTLED)) settled = answer(settled, q, 'yes');
   const later = Array.from({ length: 30 }, (_, d) => pickQuestion(a, settled, `2027-02-${String(d + 1).padStart(2, '0')}`)?.id);
   assert.ok(later.includes('person:Grandpa'));
+});
+
+test('years with no home known, with a year in care in the middle, are asked as the parts on either side', () => {
+  const a: AskLife = { ...NO_LIFE, years: [{ year: '1984', notes: 1, items: 0 }, { year: '2025', notes: 1, items: 0 }], noHome: [{ from: '1984', until: '2025' }] };
+  const homes = (mine: Mine) => gapQuestions(a, mine).filter((q) => q.kind === 'home').map((q) => q.words);
+  assert.deepEqual(homes({}), ['Where did I live from 1984 to 2025?']);
+  assert.deepEqual(homes({ [mineKey.care('2021')]: 'yes' }), ['Where did I live from 1984 to 2020?', 'Where did I live from 2022 to 2025?']);
+  // a month in care keeps its year out; the first and the last year in care leave only the middle
+  assert.deepEqual(homes({ [mineKey.care('2001-05')]: 'yes', [mineKey.care('1984')]: 'yes', [mineKey.care('2025')]: 'yes' }), [
+    'Where did I live from 2002 to 2024?',
+    'Where did I live from 1985 to 2000?',
+  ]);
+  // a trip that starts before a year in care and runs into it is not asked about
+  const trip: AskLife = { ...NO_LIFE, trips: [{ start: '2020-12-28', end: '2021-01-04', place: 'Brno', noted: false, photos: 30 }] };
+  assert.equal(gapQuestions(trip, {}).length, 1);
+  assert.equal(gapQuestions(trip, { [mineKey.care('2021-01')]: 'yes' }).length, 0);
 });
 
 test('where I was born starts My story, and is offered as a home with one tap', () => {

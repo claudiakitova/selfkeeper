@@ -88,7 +88,7 @@ export type AskLife = {
   runs: { place: string; from: string; until: string }[];
   /** the people I wrote to, groups left out, most messages first */
   people: { name: string; messages: number }[];
-  trips: { start: string; place: string; noted: boolean; photos: number }[];
+  trips: { start: string; end: string; place: string; noted: boolean; photos: number }[];
 };
 
 export const NO_LIFE: AskLife = { years: [], noHome: [], runs: [], people: [], trips: [] };
@@ -104,7 +104,7 @@ export function askLife(life: Pick<Life, 'years' | 'homes' | 'people' | 'trips'>
       .map((chapter) => ({ from: chapter.years[0], until: chapter.years[chapter.years.length - 1] })),
     runs,
     people: life.people.filter((p) => !p.group).map((p) => ({ name: p.name, messages: p.messages })),
-    trips: life.trips.map((t) => ({ start: t.start, place: t.places[0] ?? '', noted: Boolean(t.note.trim()), photos: t.photos })),
+    trips: life.trips.map((t) => ({ start: t.start, end: t.end, place: t.places[0] ?? '', noted: Boolean(t.note.trim()), photos: t.photos })),
   };
 }
 
@@ -118,6 +118,26 @@ export function bornYear(mine: Mine): number | null {
 /** Years and months I marked to handle with care, as years: a month marked keeps its whole year out of questions. */
 function careYears(mine: Mine): Set<string> {
   return new Set(saidUnder(mine, 'care:').map(([time]) => time.slice(0, 4)));
+}
+
+/** The years from `from` to `until` (both years) with every year I keep with care taken out: the runs left on either side. */
+export function apart(from: string, until: string, care: Set<string>): { from: string; until: string }[] {
+  const out: { from: string; until: string }[] = [];
+  let start: number | null = null;
+  for (let y = Number(from); y <= Number(until); y++) {
+    if (care.has(String(y))) {
+      if (start !== null) out.push({ from: String(start), until: String(y - 1) });
+      start = null;
+    } else if (start === null) start = y;
+  }
+  if (start !== null) out.push({ from: String(start), until });
+  return out;
+}
+
+/** Whether any year from the start of a time to its end ("2020-12-28" to "2021-01-04") is one I keep with care. */
+function touchesCare(start: string, end: string, care: Set<string>): boolean {
+  for (let y = Number(start.slice(0, 4)); y <= Number((end || start).slice(0, 4)); y++) if (care.has(String(y))) return true;
+  return false;
 }
 
 /** The questions my own life raises today, most telling first within each kind. */
@@ -134,9 +154,10 @@ export function gapQuestions(a: AskLife, mine: Mine): Question[] {
   if (born && first && Number(first) - born >= 2 && !a.runs.some((run) => run.from.slice(0, 4) <= String(born))) {
     spans.push({ from: String(born), until: String(Number(first) - 1) });
   }
-  spans.sort((x, y) => Number(y.until) - Number(y.from) - (Number(x.until) - Number(x.from)) || (x.from < y.from ? -1 : 1));
-  for (const { from, until } of spans) {
-    if (care.has(from) || care.has(until)) continue; // a span named by a year I keep with care
+  // a span with a year I keep with care anywhere in it is asked as the parts on either side, never as one span
+  const parts = spans.flatMap(({ from, until }) => apart(from, until, care));
+  parts.sort((x, y) => Number(y.until) - Number(y.from) - (Number(x.until) - Number(x.from)) || (x.from < y.from ? -1 : 1));
+  for (const { from, until } of parts) {
     out.push({
       id: `home:${from}-${until}`,
       kind: 'home',
@@ -191,7 +212,7 @@ export function gapQuestions(a: AskLife, mine: Mine): Question[] {
 
   // trips with photos and no note, the most photos first
   for (const trip of [...a.trips].sort((x, y) => y.photos - x.photos)) {
-    if (trip.noted || !trip.place || care.has(trip.start.slice(0, 4))) continue;
+    if (trip.noted || !trip.place || touchesCare(trip.start, trip.end, care)) continue; // every day of it, not just the first
     out.push({
       id: `trip:${trip.start}`,
       kind: 'trip',
