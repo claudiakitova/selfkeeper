@@ -13,6 +13,7 @@
 import { dayNumber, joined, MONTH_NAMES, pad, when } from './dates.ts';
 import type { Life, Note } from './life.ts';
 import { marked, mineKey, said, type Mine } from './mine.ts';
+import { outOfTouch } from './people.ts';
 import type { FileLife } from './readers.ts';
 
 /** The lines the app can draft, in the order they show. */
@@ -94,8 +95,9 @@ export function homeLine(homes: Map<string, string>, today: string): Draft | nul
   return { text: `I live in ${place}.`, source: old ? `from my homes, as of ${when(month)}` : 'from my homes' };
 }
 
-/** Whether I said someone has died or should be kept quiet: never drafted as one of my people. */
-const keptOut = (mine: Mine, name: string) => marked(mine, mineKey.personGone(name)) || marked(mine, mineKey.personQuiet(name));
+/** Whether I said someone has died or should be kept quiet: never one of my people, wherever "my people" shows (the
+ * About line, the hard-day page), even when I chose them before I set the mark. One rule for every list here. */
+const keptOut = (mine: Mine, name: string) => outOfTouch(mine, name);
 
 /** The people I chose as mine (mineKey.personClose), in the order I chose them. Read from my own words only, which are
  * few: never from the data. */
@@ -115,11 +117,15 @@ const ENOUGH = 10;
 /**
  * "My people: Anna, Leo and Grandpa." The ones I chose (mineKey.personClose) when I chose any; else the few I wrote with
  * most in the last twelve months of my data, by first name as I'd say it, leaving out group chats and anyone I said has
- * died or should be kept quiet. Someone with only a few messages that year isn't drafted as one of my people.
+ * died or should be kept quiet. Someone with only a few messages that year isn't drafted as one of my people. Anyone I
+ * chose and then marked quiet or gone is left out of the chosen too, by the same rule as the hard-day page.
  */
 export function peopleLine(life: Pick<Life, 'months' | 'people'>, mine: Mine, today: string): Draft | null {
-  const chosen = chosenPeople(mine).filter((name) => !marked(mine, mineKey.personGone(name)));
-  if (chosen.length) {
+  const picked = chosenPeople(mine);
+  if (picked.length) {
+    // once I chose, the line is only ever the ones I chose: never names from my chats in their place
+    const chosen = picked.filter((name) => !keptOut(mine, name));
+    if (!chosen.length) return null;
     const names = firstNames(chosen);
     return { text: `My people: ${joined(chosen.map((name) => names.get(name) as string))}.`, source: 'from the people I chose', people: chosen };
   }

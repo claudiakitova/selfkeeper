@@ -159,6 +159,20 @@ test('my people on a hard day: chosen first, then who I said someone is, never t
   assert.deepEqual(hardDayPeople({}, ['Anna Berg', 'Leo Hart']).map((p) => p.shown), ['Anna', 'Leo']);
 });
 
+test('one filter for my people: chosen, then marked quiet or gone, they leave the About line and the hard-day page alike', () => {
+  let mine: Mine = {};
+  for (const name of ['Anna Berg', 'Daniel Ross', 'Grandpa']) mine = withMine(mine, mineKey.personClose(name), 'yes');
+  mine = withMine(mine, mineKey.personQuiet('Daniel Ross'), 'yes');
+  mine = withMine(mine, mineKey.personGone('Grandpa'), 'March 2026');
+  const line = peopleLine(life, mine, TODAY);
+  assert.equal(line?.text, 'My people: Anna.');
+  assert.deepEqual(line?.people, ['Anna Berg']);
+  assert.deepEqual(hardDayPeople(mine, line?.people ?? []).map((p) => p.name), line?.people);
+  // with everyone I chose marked, the line says nothing rather than fall back to names from my chats
+  mine = withMine(mine, mineKey.personQuiet('Anna Berg'), 'yes');
+  assert.equal(peopleLine(life, mine, TODAY), null);
+});
+
 test('what I type is kept until it is saved, and a key from my words is looked up safely', () => {
   let typing = withTyping({}, 'self:new', 'If I feel lost, I ask Leo.');
   assert.equal(typed(typing, 'self:new'), 'If I feel lost, I ask Leo.');
