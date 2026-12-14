@@ -128,6 +128,15 @@ test('the line under my name says when I was born only if I said it', () => {
   assert.equal(bornYear({}, []), null);
   assert.equal(bornYear(withMine({}, mineKey.answer('born'), 'in 1990, in Brno'), []), '1990');
   assert.equal(bornYear({}, [{ date: '1985-04-02', title: 'I was born in Brno', note: '' }]), '1985');
+  // someone else's birth is never mine, wherever the note sits, and the note's own date beats a year in its words
+  const others = [
+    { date: '2001-06-10', title: 'My brother was born', note: '' },
+    { date: '2015-03-01', title: 'У меня родилась дочь', note: '' },
+    { date: '1984-05-02', title: 'I was born in Brno', note: 'We moved away in 2001.' },
+  ];
+  assert.equal(bornYear({}, others), '1984');
+  assert.equal(bornYear({}, others.slice(0, 2)), null);
+  assert.equal(bornYear({}, [{ date: '', title: 'Born in Brno in 1984', note: '' }]), '1984');
   assert.equal(bornYear({}, [{ date: '2019', title: 'Я родилась в 1988 году', note: '' }]), '1988');
   assert.equal(bornYear({}, [{ date: '2019-03-01', title: 'Started at the bookshop', note: '' }]), null);
 });

@@ -258,22 +258,29 @@ export const isSlot = (slot: string): slot is Slot => (SLOTS as readonly string[
 
 // ---------- when I was born ----------
 
-/** A note that says I was born: "I was born in Brno", "Born", "Я родилась". */
-const BORN = /(?:^|\s)(?:i was born|born\b|я родил(?:ась|ся)|родилась|родился)/iu;
+/** A note that says I was born, and only I: its title starts with it ("I was born in Brno", "Born in Brno", "Я родилась
+ * в Брно"). "My brother was born", "Our daughter was born" and «у меня родилась дочь» are someone else's birth. */
+const BORN = /^\s*(?:i was born\b|born\b|я родил(?:ась|ся)(?![\p{L}]))/iu;
 
 /**
  * The year I was born, when I said it: my answer to "When was I born?" (mineKey.answer('born')) with a year in it, else
- * a note of my own that says I was born, by its date or a year in its words. Null when I never said: never guessed.
+ * the note of my own whose title says I was born: a year in its title, else the year it is dated. What the note goes
+ * on to say below its title is not read: "We moved away in 2001" is not when I was born.
+ * Of several such notes the earliest year wins. Null when I never said: never guessed, and never from a note about
+ * someone else being born.
  */
 export function bornYear(mine: Mine, notes: Pick<Note, 'date' | 'title' | 'note'>[]): string | null {
   const answer = said(mine, mineKey.answer('born'));
   const inWords = (text: string) => /(?<!\d)(1[89]\d\d|20\d\d)(?!\d)/.exec(text)?.[1] ?? null;
   if (answer && inWords(answer)) return inWords(answer);
+  let found: string | null = null;
   for (const note of notes) {
-    if (!BORN.test(note.title) && !BORN.test(note.note)) continue;
-    return inWords(`${note.title} ${note.note}`) ?? (/^\d{4}/.test(note.date) ? note.date.slice(0, 4) : null);
+    if (!BORN.test(note.title)) continue;
+    // a year in the title is when it happened ("I was born in 1988", written later); else the day the note is dated
+    const year = inWords(note.title) ?? (/^\d{4}/.test(note.date) ? note.date.slice(0, 4) : null);
+    if (year && (!found || year < found)) found = year;
   }
-  return null;
+  return found;
 }
 
 /** The notes from my files as notes, for bornYear: they are few, kept by month. */
