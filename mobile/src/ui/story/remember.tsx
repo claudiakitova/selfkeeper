@@ -7,7 +7,7 @@ import { AccessibilityInfo, Pressable, StyleSheet, TextInput, View } from 'react
 
 import { rememberedNote, type PageYear } from '../../core/chapters.ts';
 import { when } from '../../core/dates.ts';
-import { Button, Card, T } from '../kit';
+import { Button, Card, Icon, T } from '../kit';
 import { newId, useLife } from '../LifeContext';
 import { useColors } from '../theme';
 import { Head } from './rows';
@@ -23,18 +23,26 @@ export function RememberedYear({ year, closed }: { year: PageYear; closed?: stri
   const openYear = () => router.push(`/year/${year.year}`);
   return (
     <View style={{ gap: 6 }}>
+      {/* the year takes a tap; a screen reader hears it as a heading, then the arrow as its own button */}
       <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={year.year}
-        accessibilityHint="Opens the year"
+        accessible={false}
         onPress={openYear}
-        style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingRight: 16 }}
+        style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 2 }}
       >
         <Head>
           <T kind="small" soft style={{ fontWeight: '700', letterSpacing: 0.4 }}>
             {year.year}
           </T>
         </Head>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Open ${year.year}`}
+          accessibilityHint={isClosed ? 'Opens the year. It asks me first.' : 'Opens the year'}
+          onPress={openYear}
+          style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Icon name="chevron" size={13} color={c.faint} />
+        </Pressable>
       </Pressable>
       {isClosed ? (
         // a year I keep closed shows only my own line for it, if I wrote one
@@ -46,7 +54,7 @@ export function RememberedYear({ year, closed }: { year: PageYear; closed?: stri
             accessibilityRole="button"
             accessibilityHint="Change this note"
             onPress={() => router.push({ pathname: '/note', params: { id: note.id } })}
-            style={({ pressed }) => ({ gap: 2, paddingVertical: 4, opacity: pressed ? 0.7 : 1 })}
+            style={({ pressed }) => ({ gap: 2, paddingVertical: 4, minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}
           >
             {note.date.length > 4 ? (
               <T kind="tiny" soft>

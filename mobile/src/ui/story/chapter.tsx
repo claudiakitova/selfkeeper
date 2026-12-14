@@ -140,7 +140,7 @@ function WhoWasThere({ chapter }: { chapter: Chapter }) {
           accessibilityLabel={person.name}
           accessibilityHint="Opens their page"
           onPress={() => router.push({ pathname: '/person/[name]', params: { name: person.name } })}
-          style={{ minHeight: 44, justifyContent: 'center' }}
+          style={{ minHeight: 44, minWidth: 44, justifyContent: 'center' }}
         >
           <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
             {person.shown}

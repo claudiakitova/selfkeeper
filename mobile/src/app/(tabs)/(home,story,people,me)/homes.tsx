@@ -61,7 +61,7 @@ export default function Homes() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Remove ${home.place}`}
-                hitSlop={10}
+                style={{ minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' }}
                 onPress={() =>
                   Alert.alert(`Remove ${home.place}?`, 'Selfkeeper will guess this time from my photos again.', [
                     { text: 'Keep it', style: 'cancel' },
