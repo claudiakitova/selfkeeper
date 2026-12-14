@@ -364,6 +364,7 @@ def around(found, scored, anchors=1, each=8, events=()):
     count = len(scored)
     dated = [item for item in scored if len(item[4]["day"]) >= 7]
     pointed = [item for item in dated if item[4]["kind"] in events and item[4]["kind"] in EVENTS]
+    months = [month_number(anchor[4]["day"]) for anchor in (pointed or dated)[:anchors]]
     for anchor in (pointed or dated)[:anchors]:
         month = month_number(anchor[4]["day"])
         near = [record for record in found
@@ -379,7 +380,21 @@ def around(found, scored, anchors=1, each=8, events=()):
                 kind = anchor[1] + 1e-3 * (k + 1) if pointed else KINDS.index(record["kind"]) if record["kind"] in KINDS else len(KINDS)
                 best[id(record)] = (score, kind, record["day"], old[3] if old else count, record)
                 count += 0 if old else 1
-    return sorted(best.values(), key=lambda item: item[:4])
+
+    def last(item):
+        """A count of a month never leads a why; nor, when the question points to a step, a line far from it: a 2021
+        post with the word "change" doesn't explain a job change in 2024."""
+        record = item[4]
+        far = bool(pointed) and (len(record["day"]) < 7 or all(abs(month_number(record["day"]) - month) > 1 for month in months))
+        return (record["kind"] in COUNTS) * 2 + far
+    # behind everything else, even after the chat lines are put among them (best sorts by score again)
+    out = [(item[0] + BEHIND * last(item), *item[1:]) if last(item) else item for item in best.values()]
+    return sorted(out, key=lambda item: item[:4])
+
+
+# Kinds of record that count a month (photos, messages, music, steps, sleep): never the reason for anything.
+COUNTS = ("photos", "messages", "music", "steps", "sleep", "location history")
+BEHIND = 1000.0  # added to the score of a line that must come after the rest of a why
 
 
 # Seasons by the month they start in: winter is December to February, spring March to May, summer June to August, fall

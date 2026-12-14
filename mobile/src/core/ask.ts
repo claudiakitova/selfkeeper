@@ -624,6 +624,7 @@ function around(found: Entry[], scored: Scored[], anchors = 1, each = 8, events:
   const dated = scored.filter((item) => item.entry.day.length >= 7);
   const pointed = dated.filter((item) => events.has(item.entry.kind) && EVENTS.includes(item.entry.kind));
   const byDay = (a: Entry, b: Entry) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0);
+  const months = (pointed.length ? pointed : dated).slice(0, anchors).map((anchor) => monthNumber(anchor.entry.day));
   for (const anchor of (pointed.length ? pointed : dated).slice(0, anchors)) {
     const month = monthNumber(anchor.entry.day);
     const far = (entry: Entry) => Math.abs(monthNumber(entry.day) - month);
@@ -643,8 +644,19 @@ function around(found: Entry[], scored: Scored[], anchors = 1, each = 8, events:
       }
     });
   }
-  return [...best.values()].sort(order);
+  // A count of a month never leads a why; nor, when the question points to a step, a line far from it: a 2021 post with
+  // the word "change" doesn't explain a job change in 2024. Behind everything else, even after the chat lines are put
+  // among them (rank sorts by score again).
+  const last = (entry: Entry) => {
+    const far = pointed.length > 0 && (entry.day.length < 7 || months.every((month) => Math.abs(monthNumber(entry.day) - month) > 1));
+    return (COUNTS.includes(entry.kind) ? 2 : 0) + (far ? 1 : 0);
+  };
+  return [...best.values()].map((item) => (last(item.entry) ? { ...item, score: item.score + BEHIND * last(item.entry) } : item)).sort(order);
 }
+
+/** Kinds of record that count a month (photos, messages, music, steps, sleep): never the reason for anything. */
+const COUNTS = ['photos', 'messages', 'music', 'steps', 'sleep', 'location history'];
+const BEHIND = 1000; // added to the score of a line that must come after the rest of a why
 
 type Prepared = {
   lengths: number[];

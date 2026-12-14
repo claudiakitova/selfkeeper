@@ -340,6 +340,21 @@ class Answers(unittest.TestCase):
     def test_round_four_follow_up(self):
         for question, said in self.PAIRS:
             self.assertEqual(self.summary(question), said, question)
+        # 5b. a why about a change: my own words near it lead, never a post far from it with the same word
+        jobs = self.lines("Why did I change jobs?", 3)
+        self.assertIn("May 27, 2024 · diary · Last week at the studio. I want to lead projects of my own, and Lumen lets me. Cried a little, laughed more.", jobs)
+        self.assertFalse(any(line.startswith("Jan 15, 2021") for line in jobs), jobs)
+        # 5c. a count of a month is never the top of a why, and a move my words don't explain is said plainly
+        for question in ("почему я переехала в Берлин", "why did I move to Berlin", "why did I take so many photos in 2021"):
+            self.assertFalse({line.split(" · ")[1] for line in self.lines(question, 3)} & {"photos", "messages", "music", "steps", "sleep"}, question)
+        said = ask.summary(self.found, "почему я переехала в Берлин", TODAY)
+        self.assertEqual(said["text"], "Мои данные начинаются в январе 2019 года, когда мой дом уже был в Берлине, поэтому о причинах переезда в них "
+                                       "ничего нет. Вот первые записи моей жизни в Берлине.")
+        self.assertEqual([ask.line(record) for record in said["records"]][:2],
+                         ["Jan 2019 · home · Home in Berlin, Jan 2019 to Aug 2025",
+                          "Mar 1, 2019 · my note · Started at the bookshop: The one on the corner of my street."])
+        self.assertEqual(self.summary("why did I move to Berlin"), "My data starts in January 2019, when I already lived in Berlin, so it "
+                                                                    "doesn't say why I moved there. These are my first lines from Berlin.")
 
     def test_round_four_one_sentence(self):
         """Where the numbers allow, one sentence instead of a list (findings 15 to 18 of Dec 13, 2026)."""

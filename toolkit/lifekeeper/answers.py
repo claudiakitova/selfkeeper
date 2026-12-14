@@ -1058,6 +1058,46 @@ def homes(found, reading):
     return f"I lived {', then '.join(parts_)}.", [run[3] for run in reversed(runs)]
 
 
+# ---------- why I moved ----------
+
+MY_WORDS = ("my note", "Keep note", "diary", "Instagram story", "comment") + POSTS  # lines in my own words
+WHY_ASKED = r"\b(?:why|how\s+come|what\s+made\s+me)\b"
+WHY_ASKED_RU = r"(?<!\w)(?:почему|зачем|отчего)"
+MOVED = r"\b(?:move|moved|moving|relocat\w*)\b"
+MOVED_RU = r"(?<!\w)(?:переех|переезж|переезд)"
+
+
+def why_moved(found, reading):
+    """"Why did I move to Berlin?" when nothing in my own words is from around the move: said plainly, with my first
+    lines from there, never a month's photo count. None when my own words are near the move: the search shows them."""
+    text, russian = reading["text"], reading.get("russian")
+    if not (re.search(WHY_ASKED_RU, text) and re.search(MOVED_RU, text) if russian else re.search(WHY_ASKED, text) and re.search(MOVED, text)):
+        return None
+    own = set(reading["own"])
+    home = None
+    for record in found:
+        said = record["kind"] == "home" and HOME.match(record["text"])
+        if said and all(word.casefold() in own for word in WORD.findall(said.group(1))):
+            home = (said.group(1), month_from(said.group(2)), month_from(said.group(3)), record)
+            break
+    if home is None:
+        return None
+    place, first, last, record = home
+    if any(other["kind"] in MY_WORDS and abs(months_of(other["day"])[0] - first) <= 1 for other in found):
+        return None
+    start = min(months_of(other["day"])[0] for other in found)
+    lines = sorted((other for other in found if other["kind"] in MY_WORDS and first <= months_of(other["day"])[0] <= last),
+                   key=lambda other: other["day"])[:3]
+    if russian:
+        where = ru.place_in(place) or f"в {place}"
+        said = (f"Мои данные начинаются {ru.in_month(first)}, когда мой дом уже был {where}, поэтому о причинах переезда в них ничего нет."
+                if first <= start else f"Мои данные не говорят о причинах переезда: рядом с ним, {ru.in_month(first)}, моих записей нет.")
+        return f"{said} Вот первые записи моей жизни {where}.", [record] + lines
+    said = (f"My data starts in {month_said(first)}, when I already lived in {place}, so it doesn't say why I moved there."
+            if first <= start else f"My data doesn't say why I moved to {place}: I wrote nothing of my own around {month_said(first)}, when I moved.")
+    return f"{said} These are my first lines from {place}.", [record] + lines
+
+
 # ---------- a kind of record and the time asked ----------
 
 COVERAGE = {
@@ -1711,7 +1751,7 @@ def when_note(found, reading):
     return f"On {when(top_['day'])}, my note says: “{note if note[-1:] in '.!?' else note + '.'}”", [top_]
 
 
-EITHER = (newest, birthday, where_from, lost_touch, homes, coverage, latest_of_kind, mood_at, music, photos_in_place,
+EITHER = (newest, birthday, where_from, lost_touch, why_moved, homes, coverage, latest_of_kind, mood_at, music, photos_in_place,
           compare_kind, averages, where_trips, at_place, how_many_people)
 
 

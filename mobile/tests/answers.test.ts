@@ -358,4 +358,18 @@ const PAIRS: [string, string][] = [
 test("the checker's round 4 follow-up, as on the computer", async () => {
   const mine = await found;
   for (const [question, said] of PAIRS) assert.equal(summary(mine, question, TODAY)?.text, said, question);
+  const lines = (question: string, n = 3) => rank(mine, question, n, TODAY).map(line);
+  // 5b. a why about a change: my own words near it lead, never a post far from it with the same word
+  const jobs = lines('Why did I change jobs?');
+  assert.ok(jobs.includes('May 27, 2024 · diary · Last week at the studio. I want to lead projects of my own, and Lumen lets me. Cried a little, laughed more.'), jobs.join('\n'));
+  assert.ok(!jobs.some((one) => one.startsWith('Jan 15, 2021')), jobs.join('\n'));
+  // 5c. a count of a month is never the top of a why, and a move my words don't explain is said plainly
+  for (const question of ['почему я переехала в Берлин', 'why did I move to Berlin', 'why did I take so many photos in 2021']) {
+    const kinds = lines(question).map((one) => one.split(' · ')[1]);
+    assert.ok(!kinds.some((kind) => ['photos', 'messages', 'music', 'steps', 'sleep'].includes(kind)), `${question}: ${kinds}`);
+  }
+  const moved = summary(mine, 'почему я переехала в Берлин', TODAY);
+  assert.equal(moved?.text, 'Мои данные начинаются в январе 2019 года, когда мой дом уже был в Берлине, поэтому о причинах переезда в них ничего нет. Вот первые записи моей жизни в Берлине.');
+  assert.deepEqual(moved?.records.slice(0, 2).map(line), ['Jan 2019 · home · Home in Berlin, Jan 2019 to Aug 2025', 'Mar 1, 2019 · my note · Started at the bookshop: The one on the corner of my street.']);
+  assert.equal(summary(mine, 'why did I move to Berlin', TODAY)?.text, "My data starts in January 2019, when I already lived in Berlin, so it doesn't say why I moved there. These are my first lines from Berlin.");
 });

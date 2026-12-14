@@ -924,6 +924,53 @@ const lostTouch: Shape = (found, reading) => {
 // ---------- homes ----------
 
 /** Where I lived, from the homes worked out from my photos (or told in my_homes.csv): overall or in a time. */
+// ---------- why I moved ----------
+
+const MY_WORDS = ['my note', 'Keep note', 'diary', 'Instagram story', 'comment', ...POSTS]; // lines in my own words
+const WHY_ASKED = '\\b(?:why|how\\s+come|what\\s+made\\s+me)\\b';
+const MOVED = '\\b(?:move|moved|moving|relocat\\w*)\\b';
+
+/** "Why did I move to Berlin?" when nothing in my own words is from around the move: said plainly, with my first lines
+ * from there, never a month's photo count (answers.py: why_moved). Null when my own words are near the move: the search
+ * shows them. */
+const whyMoved: Shape = (found, reading) => {
+  const { text } = reading;
+  const russian = Boolean(reading.russian);
+  const asked = russian
+    ? hasR(`${RB}(?:почему|зачем|отчего)`, text) && hasR(`${RB}(?:переех|переезж|переезд)`, text)
+    : has(WHY_ASKED, text) && has(MOVED, text);
+  if (!asked) return null;
+  const own = new Set(reading.own);
+  let home: [string, number, number, Entry] | null = null;
+  for (const entry of found) {
+    const said = entry.kind === 'home' ? HOME.exec(entry.text) : null;
+    if (said && (said[1].match(WORD) ?? []).every((word) => own.has(casefold(word)))) {
+      home = [said[1], monthFrom(said[2]) as number, monthFrom(said[3]) as number, entry];
+      break;
+    }
+  }
+  if (!home) return null;
+  const [place, first, last, entry] = home;
+  if (found.some((other) => MY_WORDS.includes(other.kind) && Math.abs(monthsOf(other.day)[0] - first) <= 1)) return null;
+  let start = Infinity;
+  for (const other of found) start = Math.min(start, monthsOf(other.day)[0]);
+  const lines = found
+    .filter((other) => MY_WORDS.includes(other.kind) && monthsOf(other.day)[0] >= first && monthsOf(other.day)[0] <= last)
+    .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0))
+    .slice(0, 3);
+  if (russian) {
+    const where = ru.placeIn(place) ?? `в ${place}`;
+    const said = first <= start
+      ? `Мои данные начинаются ${ru.inMonth(first)}, когда мой дом уже был ${where}, поэтому о причинах переезда в них ничего нет.`
+      : `Мои данные не говорят о причинах переезда: рядом с ним, ${ru.inMonth(first)}, моих записей нет.`;
+    return { text: `${said} Вот первые записи моей жизни ${where}.`, records: [entry, ...lines] };
+  }
+  const said = first <= start
+    ? `My data starts in ${monthSaid(first)}, when I already lived in ${place}, so it doesn't say why I moved there.`
+    : `My data doesn't say why I moved to ${place}: I wrote nothing of my own around ${monthSaid(first)}, when I moved.`;
+  return { text: `${said} These are my first lines from ${place}.`, records: [entry, ...lines] };
+};
+
 const homesShape: Shape = (found, reading) => {
   const { text } = reading;
   const russian = Boolean(reading.russian);
@@ -1583,7 +1630,7 @@ const whenNote: Shape = (_found, reading) => {
   return { text: `On ${when(top.day)}, my note says: “${/[.!?]$/.test(note) ? note : `${note}.`}”`, records: [top] };
 };
 
-const EITHER: Shape[] = [newestShape, birthday, whereFrom, lostTouch, homesShape, coverage, latestOfKind, moodAt, music, photosInPlace,
+const EITHER: Shape[] = [newestShape, birthday, whereFrom, lostTouch, whyMoved, homesShape, coverage, latestOfKind, moodAt, music, photosInPlace,
   compareKind, averages, whereTrips, atPlace, howManyPeople];
 
 const SHAPES: Shape[] = [...EITHER, compare, whichYear, who, withPerson, firstOrLast, tripShape, howMany, mood, trend, whenNote];
