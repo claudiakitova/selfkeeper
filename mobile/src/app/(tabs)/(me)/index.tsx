@@ -25,6 +25,7 @@ import { dataEnd, memories, yearlyDates, type Coming, type MemoryCard } from '..
 import { Button, Card, Group, Icon, IconTile, Pill, Row, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { AboutMe, useOwnWords } from '../../../ui/me/about';
+import { useTyping } from '../../../ui/me/typing';
 import { Face, Section } from '../../../ui/me/parts';
 import { QuestionCard } from '../../../ui/questions/QuestionCard';
 import { useColors } from '../../../ui/theme';
@@ -83,12 +84,14 @@ export default function Me() {
   const ownLine = ownWords.length ? ownWords[dayNumber(today) % ownWords.length].text : null;
   // when I said I was born (my answer, or a note of mine that says so): my notes are few, never every line of a life
   const born = useMemo(() => bornYear(myWords, [...notes, ...fileNotes(files)]), [myWords, notes, files]);
-  // my name, typed right here when Selfkeeper doesn't know it
-  const [naming, setNaming] = useState(false);
-  const [typed, setTyped] = useState('');
+  // my name, typed right here when Selfkeeper doesn't know it; what I typed is kept if I leave before Save
+  const [open, setOpen] = useState(false);
+  const { words: typed, setWords: setTyped, cameBack, done } = useTyping('me-typing', 'name', '', sample);
+  const naming = open || (cameBack && !name);
   const keepName = () => {
     if (typed.trim()) changePrefs({ name: typed.trim() });
-    setNaming(false);
+    done();
+    setOpen(false);
   };
 
   return (
@@ -96,7 +99,7 @@ export default function Me() {
       <Face name={name} sub={sinceWords(life?.years[0]?.year ?? null, born)} />
       {!name && !naming ? (
         <View style={{ alignSelf: 'flex-start' }}>
-          <Pill title="Add my name" onPress={() => setNaming(true)} />
+          <Pill title="Add my name" onPress={() => setOpen(true)} />
         </View>
       ) : null}
       {naming ? (

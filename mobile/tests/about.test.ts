@@ -224,3 +224,11 @@ test('my own sentences keep their day; one from a time in care is not drafted as
   assert.equal(draftAbout({ life, work: files.work, ownWords: OWN_WORDS, mine: care, today: TODAY }).matters, undefined);
   assert.ok(draftAbout({ life, work: files.work, ownWords: OWN_WORDS, mine: {}, today: TODAY }).matters);
 });
+
+test('my name, typed on Me and left before Save, is kept until I save it', () => {
+  let typing = withTyping({}, 'name', 'Mira Nov');
+  assert.equal(typed(typing, 'name'), 'Mira Nov');
+  // saved: nothing left over to bring back
+  typing = withTyping(typing, 'name', 'Mira Novak', 'Mira Novak');
+  assert.equal(typed(typing, 'name'), null);
+});
