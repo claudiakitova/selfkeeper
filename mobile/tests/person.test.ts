@@ -26,10 +26,13 @@ import {
   monthsWords,
   personLine,
   repliesHeading,
+  shortName,
   stacked,
   writeFirst,
   type Birthday,
 } from '../src/core/person.ts';
+import { mineKey, withMine } from '../src/core/mine.ts';
+import { beforeCall, goneLine, isGone, whoWords } from '../src/core/people.ts';
 import { backInTouch } from '../src/core/today.ts';
 import { Towns } from '../src/core/places.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
@@ -241,4 +244,40 @@ test("a person's page gets birthdays from my chat replies too, worked out once p
   assert.deepEqual(kept.get('Daniel Ross') ?? null, birthdays(life, replies).get('Daniel Ross') ?? null);
   assert.ok(kept.get('Daniel Ross'), 'my "Happy birthday, Daniel!" in a chat tells his birthday');
   assert.equal(birthdaysKept(life, replies), kept); // kept: the second page finds it ready
+});
+
+test('names with a colon, of one letter, or a first name two people share: every name a person page shows', () => {
+  const at = (name: string): Person => ({ name, first: '2021-01-01', last: '2025-08-01', messages: 10, mine: 0, busiest: '2021', group: false });
+  const annaB = at('Anna Berg');
+  const annaN = at('Anna Novak');
+  const lena = at('Lena: Brno office');
+  const j = at('J');
+  const people = [annaB, annaN, lena, j, at('Leo Hart')];
+  assert.equal(firstName(lena), 'Lena');
+  assert.equal(firstName(j), 'J');
+  assert.equal(shortName(lena, people), 'Lena');
+  assert.equal(shortName(j, people), 'J');
+  assert.equal(shortName(at('Leo Hart'), people), 'Leo');
+  // two Annas: each page calls her by her whole name, so nothing on it reads as being about the other
+  assert.equal(shortName(annaB, people), 'Anna Berg');
+  assert.equal(shortName(annaN, people), 'Anna Novak');
+  const page = { ...annaB, short: shortName(annaB, people) };
+  assert.equal(firstName(page), 'Anna Berg');
+  assert.equal(repliesHeading(page), 'My last answers to Anna Berg');
+  assert.equal(draftButton(page, '2025-08-28').title, 'Draft my reply to Anna Berg');
+  assert.equal(answeredLine({ person: 'Anna Berg', said: 'coming Sunday?' }, page.short), 'In answer to Anna Berg: coming Sunday?');
+  assert.equal(goneLine(page, null), 'Anna Berg has died.');
+  assert.equal(beforeCall(page, { day: '2025-08-01', said: 'hi', reply: 'hello' }, null).theirs, 'Anna Berg wrote: hi');
+  assert.equal(whoWords(firstName(page), true).ask, 'Who was Anna Berg to me?');
+  // my notes that name "Anna" alone are not taken for either Anna; her whole name is
+  const lines = [
+    { day: '2024-03-13', kind: 'my note', text: "Anna's birthday in Brno" },
+    { day: '2024-05-01', kind: 'my note', text: 'Lunch with Anna Berg in Berlin' },
+  ] as Parameters<typeof mentions>[0];
+  assert.deepEqual(mentions(lines, page).map((e) => e.day), ['2024-05-01']);
+  assert.deepEqual(mentions(lines, annaB).map((e) => e.day), ['2024-03-13', '2024-05-01']); // alone in my chats, "Anna" is her
+  assert.deepEqual(mentions([{ day: '2024-06-01', kind: 'my note', text: 'Lena: sent the Brno files' }] as Parameters<typeof mentions>[0], lena).length, 1);
+  // the marks of one Anna stay hers
+  const mine = withMine({}, mineKey.personGone('Anna Berg'), 'yes');
+  assert.equal(isGone(mine, 'Anna Novak'), false);
 });

@@ -32,6 +32,7 @@ import {
   chatsEnd,
   draftButton,
   firstName,
+  shortName,
   lastReplies,
   mentions,
   repliesHeading,
@@ -76,7 +77,9 @@ export default function PersonPage() {
   const c = useColors();
   const { width, fontScale } = useWindowDimensions();
   const stacked = isStacked(width, fontScale);
-  const person = life?.people.find((p) => p.name === name);
+  const listed = life?.people.find((p) => p.name === name);
+  // called by the first name, or by the whole name when someone else in my chats has the same first name
+  const person = useMemo(() => (life && listed ? { ...listed, short: shortName(listed, life.people) } : undefined), [life, listed]);
   const found = useMemo(() => keep(allPairs, files, () => pairs(files)), [files]);
   const replies = useMemo(() => (person ? lastReplies(found, person) : []), [found, person]);
   // their warm words read all my replies to them (a long chat has thousands): worked out just after the page shows, kept
@@ -178,7 +181,7 @@ export default function PersonPage() {
       {warm && replies.length ? (
         <>
           <SectionHeading title={repliesHeading(person)} />
-          <Replies found={replies} />
+          <Replies found={replies} first={first} />
         </>
       ) : null}
 

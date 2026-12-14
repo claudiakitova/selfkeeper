@@ -13,7 +13,7 @@ import { inCare } from './chapters.ts';
 import { when } from './dates.ts';
 import type { Life, Person } from './life.ts';
 import { marked, mineKey, said, type Mine } from './mine.ts';
-import { firstName, names, personLine } from './person.ts';
+import { firstName, names, personLine, type Named } from './person.ts';
 import type { Pair } from './twin.ts';
 
 // ---------- my marks ----------
@@ -65,7 +65,7 @@ const AT = /^(?:in|on|at|around|about|last|this|early|late|yesterday|today|recen
  * The line that says it, in my words: "Grandpa died in March 2026." when I said when, "Grandpa has died." when I
  * didn't. What I typed is kept as I typed it: "on March 3" reads "Grandpa died on March 3.", never "in on".
  */
-export function goneLine(person: Pick<Person, 'name' | 'group'>, whenSaid: string | null): string {
+export function goneLine(person: Named, whenSaid: string | null): string {
   const first = firstName(person);
   if (!whenSaid) return `${first} has died.`;
   const words = whenSaid.replace(/[.\s]+$/, '');
@@ -120,7 +120,7 @@ export function suggestClose(life: Pick<Life, 'months' | 'people'>, mine: Mine, 
 // ---------- who they are to me: suggestions from my own lines ----------
 
 /** The words a line names someone by: the whole name and the first name, as mentions (person.ts) finds them. */
-function nameWords(person: Pick<Person, 'name' | 'group'>): string[] {
+function nameWords(person: Named): string[] {
   return [...new Set([firstName({ name: person.name, group: true }), firstName(person)])].filter((word) => [...word].length >= 2);
 }
 
@@ -134,7 +134,7 @@ const KIN =
  * date and kind as the source; the words are cut at the first sentence so a suggestion stays a line, and that line
  * must name them.
  */
-export function whoSuggestions(named: Entry[], person: Pick<Person, 'name' | 'group'>, limit = 2): { day: string; kind: string; words: string }[] {
+export function whoSuggestions(named: Entry[], person: Named, limit = 2): { day: string; kind: string; words: string }[] {
   const said = nameWords(person);
   const scored = named.map((entry) => ({ entry, kin: KIN.test(entry.text) ? 1 : 0 }));
   scored.sort((a, b) => b.kin - a.kin || (a.entry.day < b.entry.day ? 1 : a.entry.day > b.entry.day ? -1 : 0));
@@ -275,7 +275,7 @@ function saysMet(text: string, words: string[]): boolean {
  * How we met, when a note of mine says it: the oldest of my notes that says I met them. Read from my notes in the
  * months (a few hundred in a long life), not from every line, so it's there as the page opens.
  */
-export function howWeMet(life: Pick<Life, 'months'>, person: Pick<Person, 'name' | 'group'>): { day: string; words: string } | null {
+export function howWeMet(life: Pick<Life, 'months'>, person: Named): { day: string; words: string } | null {
   if (person.group) return null;
   const words = nameWords(person);
   let found: { day: string; words: string } | null = null;
@@ -309,7 +309,7 @@ export type BeforeCall = {
  * never claims more than the life has: "We last wrote on Aug 28, 2025. On Aug 21, 2025, Anna wrote: ...".
  */
 export function beforeCall(
-  person: Pick<Person, 'name' | 'group' | 'last'>,
+  person: Named & Pick<Person, 'last'>,
   latest: Pick<Pair, 'day' | 'said' | 'reply'> | null,
   met: { day: string; words: string } | null,
 ): BeforeCall {
