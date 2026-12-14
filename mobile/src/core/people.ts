@@ -9,6 +9,7 @@
 // never suggest getting in touch with someone for whom outOfTouch is true, and never count at them.
 
 import type { Entry } from './ask.ts';
+import { inCare } from './chapters.ts';
 import { when } from './dates.ts';
 import type { Life, Person } from './life.ts';
 import { marked, mineKey, said, type Mine } from './mine.ts';
@@ -298,8 +299,37 @@ export function stillInTouch<T>(items: T[], nameOf: (item: T) => string, mine: M
 }
 
 /** The numbers, in "When we talked": "Since Jan 7, 2019 · 1,240 messages · last on Aug 28, 2025". For someone who has
- * died, only when we wrote, with no count and no "last on" as if waiting: "We wrote from Jan 7, 2019 to Aug 17, 2025." */
+ * died, only the years we wrote, in words, with no count and no "last on" as if waiting: "We wrote from 2019 to 2025." */
 export function talkedLine(person: Pick<Person, 'first' | 'last' | 'messages'>, gone: boolean): string {
   if (!gone) return personLine(person);
-  return person.first === person.last ? `We wrote on ${when(person.first)}.` : `We wrote from ${when(person.first)} to ${when(person.last)}.`;
+  const from = person.first.slice(0, 4);
+  const to = person.last.slice(0, 4);
+  return from === to ? `We wrote in ${from}.` : `We wrote from ${from} to ${to}.`;
+}
+
+type YearCount = { year: string; messages: number };
+type MonthCount = { month: string; messages: number };
+
+/**
+ * What a person's page shows of when we talked, decided in one place so the page can't show a count by mistake. For
+ * someone living: the line with the numbers, a bar a year and our busiest months, in a fold. For someone I said has died:
+ * only the years in words ("We wrote from 2019 to 2025."), no fold, no bars, no counts. A year or a month I handle with
+ * care is never one of the rows (its messages still count in the line): a busiest month is a link that names it.
+ */
+export function whenWeTalked(
+  person: Pick<Person, 'name' | 'first' | 'last' | 'messages'>,
+  years: YearCount[],
+  months: MonthCount[],
+  mine: Mine,
+): { line: string; fold: boolean; detail: string; years: YearCount[]; months: MonthCount[] } {
+  if (isGone(mine, person.name)) return { line: talkedLine(person, true), fold: false, detail: '', years: [], months: [] };
+  const shownYears = years.filter((y) => !inCare(mine, y.year));
+  const shownMonths = months.filter((m) => !inCare(mine, m.month));
+  return {
+    line: talkedLine(person, false),
+    fold: shownYears.length > 0,
+    detail: shownMonths.length ? 'Messages each year, and our busiest months' : 'Messages each year',
+    years: shownYears,
+    months: shownMonths,
+  };
 }

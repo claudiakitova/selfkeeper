@@ -20,7 +20,7 @@ import { records, type Entry } from '../../../../core/ask.ts';
 import type { Life, Note } from '../../../../core/life.ts';
 import type { FileLife } from '../../../../core/readers.ts';
 import { chatName } from '../../../../core/me.ts';
-import { beforeCall, goneLine, goneWhen, howWeMet, isGone, talkedLine, theirWords } from '../../../../core/people.ts';
+import { beforeCall, goneLine, goneWhen, howWeMet, isGone, theirWords, whenWeTalked } from '../../../../core/people.ts';
 import {
   birthdayLine,
   birthdays,
@@ -120,6 +120,7 @@ export default function PersonPage() {
   // someone who has died: the page goes quiet, no draft, no counts, no "last on" as if waiting
   const gone = isGone(mine, person.name);
   const more = ready ? Math.min(STEP, ready.length - shown) : 0;
+  const talked = whenWeTalked(person, years, months, mine);
 
   return (
     <Screen padTop={false}>
@@ -179,17 +180,20 @@ export default function PersonPage() {
         </>
       ) : null}
 
-      {ready && years.length ? (
-        <Fold icon="calendar" tint="calendar" title="When we talked" detail={months.length ? 'Messages each year, and our busiest months' : 'Messages each year'}>
-          <T soft>{talkedLine(person, gone)}</T>
-          <YearBars years={years} />
-          {months.length ? (
+      {ready && talked.fold ? (
+        <Fold icon="calendar" tint="calendar" title="When we talked" detail={talked.detail}>
+          <T soft>{talked.line}</T>
+          <YearBars years={talked.years} />
+          {talked.months.length ? (
             <>
               <SectionHeading title="The months we talked most" />
-              <MonthRows months={months} />
+              <MonthRows months={talked.months} />
             </>
           ) : null}
         </Fold>
+      ) : ready && gone && years.length ? (
+        // someone who has died: the years we wrote, in words; no bars, no counts
+        <T soft>{talked.line}</T>
       ) : null}
 
       <Marks person={person} />

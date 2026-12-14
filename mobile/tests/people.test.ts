@@ -7,7 +7,7 @@ import { gunzipSync } from 'node:zlib';
 import { records } from '../src/core/ask.ts';
 import { buildLife, type Person } from '../src/core/life.ts';
 import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
-import { mentions } from '../src/core/person.ts';
+import { busiestMonths, byYear, mentions } from '../src/core/person.ts';
 import { pairs, type Pair } from '../src/core/twin.ts';
 import {
   beforeCall,
@@ -26,6 +26,7 @@ import {
   theirWords,
   warmth,
   whoIs,
+  whenWeTalked,
   whoSuggestions,
 } from '../src/core/people.ts';
 import { Towns } from '../src/core/places.ts';
@@ -200,8 +201,22 @@ test('how we met, only when a note of mine says I met them', () => {
 test('the numbers go into When we talked; for someone who has died, only when we wrote', () => {
   const leo = who('Leo Hart');
   assert.equal(talkedLine(leo, false), 'Since Mar 14, 2021 · 1,122 messages · last on Aug 28, 2025');
-  assert.match(talkedLine(grandpa, true), /^We wrote from \w{3} \d+, \d{4} to \w{3} \d+, \d{4}\.$/);
-  assert.doesNotMatch(talkedLine(grandpa, true), /message|last/);
+  assert.match(talkedLine(grandpa, true), /^We wrote (?:from \d{4} to \d{4}|in \d{4})\.$/);
+  assert.doesNotMatch(talkedLine(grandpa, true), /message|last|\d{5}|,/);
+  assert.equal(talkedLine({ first: '2021-03-14', last: '2021-09-01', messages: 40 }, true), 'We wrote in 2021.');
+});
+
+test('the page of someone who has died shows the years we wrote in words: no fold, no bars, no counts', () => {
+  const years = byYear(files.talk, 'Grandpa');
+  const months = busiestMonths(files.talk, 'Grandpa');
+  assert.ok(years.length && months.length, 'Mira writes with Grandpa in more than one month');
+  const living = whenWeTalked(grandpa, years, months, {});
+  assert.equal(living.fold, true);
+  assert.ok(living.years.length && living.months.length);
+  const gone = whenWeTalked(grandpa, years, months, withMine({}, mineKey.personGone('Grandpa'), 'March 2026'));
+  assert.deepEqual({ fold: gone.fold, years: gone.years, months: gone.months, detail: gone.detail }, { fold: false, years: [], months: [], detail: '' });
+  assert.equal(gone.line, `We wrote from ${grandpa.first.slice(0, 4)} to ${grandpa.last.slice(0, 4)}.`);
+  assert.doesNotMatch(gone.line, /\d{5}|message|,/);
 });
 
 test('my people: only the ones I chose, A to Z', () => {
