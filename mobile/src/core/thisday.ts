@@ -11,6 +11,8 @@ import { addDays, count, SHORT, when } from './dates.ts';
 import type { Life } from './life.ts';
 import { marked, mineKey, said, saidUnder, type Mine } from './mine.ts';
 import { momentsOn, type Moment, type Replied } from './moments.ts';
+import { theirWords } from './people.ts';
+import type { Pair } from './twin.ts';
 
 /**
  * One memory: how long ago, one main line and a small line under it. Either words (my line that day, a note, a post, my
@@ -278,7 +280,7 @@ export function memories(
 
 // ---------- a quiet day for a loss ----------
 
-/** A quiet day's card: who they were, why today is theirs, and one thing they wrote me (or I wrote them). */
+/** A quiet day's card: who they were, why today is theirs, and one warm thing they wrote me, when there is one. */
 export type QuietDay = {
   name: string;
   /** who they were to me, in my words (mineKey.personIs), or null */
@@ -329,32 +331,26 @@ export function goneWhen(words: string): string | null {
   return `${year}-${pad(month)}${day ? `-${pad(day)}` : ''}`;
 }
 
-/** Someone's things to say on their day: what they wrote me first, a different one each year; or what I wrote them. */
-function wordsOf(person: string, replies: Replied, today: string): QuietDay['words'] {
-  const theirs: { text: string; day: string }[] = [];
-  const mineToThem: { text: string; day: string }[] = [];
-  for (const [day, who, said, reply] of replies) {
-    if (who !== person) continue;
-    if (said.trim().length >= 4 && said.length <= 240) theirs.push({ text: said.trim(), day });
-    if (reply.trim().length >= 4 && reply.length <= 240) mineToThem.push({ text: reply.trim(), day });
-  }
-  const year = Number(today.slice(0, 4));
-  if (theirs.length) {
-    const w = theirs[year % theirs.length];
-    return { text: w.text, who: `${first(person)} wrote`, day: w.day };
-  }
-  if (mineToThem.length) {
-    const w = mineToThem[year % mineToThem.length];
-    return { text: w.text, who: 'I wrote', day: w.day };
-  }
-  return null;
+/**
+ * One warm thing they wrote me, for their day: only words people.ts counts as warm (theirWords: "love you", "proud of
+ * you", a heart), a different one each year, never from a year or month I handle with care. Any other message of theirs
+ * could be short or sharp, and this is the anniversary of a loss: with nothing warm, the card has no words of theirs.
+ */
+function wordsOf(person: string, replies: Replied, today: string, mine: Mine): QuietDay['words'] {
+  const found: Pair[] = [];
+  for (const [day, who, said, reply] of replies) if (who === person && !inCare(mine, day)) found.push({ day, person: who, said, reply });
+  const warm = theirWords(found, { name: person, group: false }).filter((w) => w.said.length <= 240);
+  if (!warm.length) return null;
+  const w = warm[Number(today.slice(0, 4)) % warm.length];
+  return { text: w.said, who: `${first(person)} wrote`, day: w.day };
 }
 
 /**
  * The quiet days: someone I marked gone (mineKey.personGone) is remembered on their birthday when my life knows it
  * (`birthdays`: the next birthday of each person in my chats, today.ts: yearlyDates), on the day or month I wrote they
  * died (a month is remembered on its first day), and on the day of our last message (only when it is a month or more
- * before my data ends: until then it is only where my data stops). Nobody living ever has one. `end` is where my data
+ * before my data ends: until then it is only where my data stops; and never when that day is in a year or month I
+ * handle with care). Nobody living ever has one. `end` is where my data
  * ends (today.ts: dataEnd).
  */
 export function quietDays(
@@ -376,9 +372,10 @@ export function quietDays(
     const died = goneWhen(wrote);
     if (!why && died && (died.length === 10 ? died.slice(5) === mmdd : `${died.slice(5)}-01` === mmdd) && (died.length === 10 ? died : `${died}-01`) <= today) why = wrote;
     const person = life.people.find((p) => p.name === name && !p.group);
-    if (!why && person && person.last.slice(5) === mmdd && person.last < today && end && person.last <= addDays(end, -30)) why = `We last wrote on ${when(person.last)}`;
+    // the day of our last message is worked out, not said by me: never when it falls in a time I handle with care
+    if (!why && person && person.last.slice(5) === mmdd && person.last < today && end && person.last <= addDays(end, -30) && !inCare(mine, person.last)) why = `We last wrote on ${when(person.last)}`;
     if (!why) continue;
-    out.push({ name, is: said(mine, mineKey.personIs(name)), why, words: wordsOf(name, replies, today) });
+    out.push({ name, is: said(mine, mineKey.personIs(name)), why, words: wordsOf(name, replies, today, mine) });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }

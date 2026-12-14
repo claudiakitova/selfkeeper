@@ -237,3 +237,27 @@ test('this week in other years, on Sundays: a sentence per year, never a count',
     for (const w of weekInOtherYears(life, addDays('2026-01-04', n), placeOf, files.replies)) assert.ok(!/\d+ (photo|message|time|hour)/.test(w.text), w.text);
   }
 });
+
+test('a quiet day shows only warm words of theirs, or none (checker, round 5)', () => {
+  const end = dataEnd(life, '2026-12-13');
+  const grandpa: Mine = { [mineKey.personGone('Grandpa')]: 'March 14, 2026' };
+  const warm = new Set(['Love you, sweetheart', 'How are you, sweetheart?']);
+  for (let year = 2027; year <= 2040; year++) {
+    const [card] = quietDays(life, `${year}-03-14`, grandpa, files.replies, [], end);
+    assert.ok(card.words && warm.has(card.words.text), `${year}: ${card.words?.text}`);
+    assert.equal(card.words?.who, 'Grandpa wrote');
+  }
+  // Daniel wrote me nothing warm: his card has no words, neither his nor mine
+  const [daniel] = quietDays(life, '2026-06-25', { [mineKey.personGone('Daniel Ross')]: 'yes' }, files.replies, [], end);
+  assert.equal(daniel.why, 'We last wrote on Jun 25, 2024');
+  assert.equal(daniel.words, null);
+  // the day of our last message, when it is in a year I handle with care, is not a quiet day: I didn't say it
+  assert.deepEqual(quietDays(life, '2026-06-25', { [mineKey.personGone('Daniel Ross')]: 'yes', [mineKey.care('2024')]: 'yes' }, files.replies, [], end), []);
+  // warm words from a year I handle with care stay there
+  const [later] = quietDays(life, '2027-03-14', { ...grandpa, [mineKey.care('2025')]: 'yes' }, files.replies, [], end);
+  assert.ok(later.words && !later.words.day.startsWith('2025'), later.words?.day);
+  const everyYear: Mine = { ...grandpa };
+  for (let year = 2019; year <= 2025; year++) everyYear[mineKey.care(String(year))] = 'yes';
+  const [kept] = quietDays(life, '2027-03-14', everyYear, files.replies, [], end);
+  assert.equal(kept.words, null);
+});
