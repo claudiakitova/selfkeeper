@@ -38,18 +38,22 @@ const STEP = 12;
 const open = (day: string) => router.push(day.length >= 7 ? `/month/${day.slice(0, 7)}` : `/year/${day}`);
 
 export default function Think() {
-  const { life, files, notes } = useLife();
+  const { life, files, notes, source, changePrefs } = useLife();
   const [, readNow] = useState(0);
   const [choices, setChoices] = useState(STEP);
   // read after the screen is up, so the tap that opens it answers at once
   useEffect(() => {
     if (!life || read.has(life)) return;
     const later = setTimeout(() => {
-      read.set(life, thinking(records(files, life, notes, false)));
+      const mind = thinking(records(files, life, notes, false));
+      read.set(life, mind);
+      // a few sentences of my own are kept for the How I think row on Me, so Me needn't read every line at each start
+      const lines = mind.choices.flatMap((choice) => choice.why.map((quote) => quote.text)).filter((text) => text.length <= 90);
+      changePrefs({ ownWords: { of: source ?? '', lines: [...new Set(lines)].slice(0, 12) } });
       readNow((n) => n + 1);
     }, 60);
     return () => clearTimeout(later);
-  }, [life, files, notes]);
+  }, [life, files, notes, source, changePrefs]);
   const mind = life ? read.get(life) : undefined;
   const values = useMemo(() => (mind ? mattering(mind) : []), [mind]);
   if (!life) return <Loading />;

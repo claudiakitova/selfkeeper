@@ -10,7 +10,18 @@ import { listenLanguage } from '../../data/speech';
 import { Chip, Icon, T } from '../kit';
 import { useColors } from '../theme';
 
-export function AskField({ questions, example }: { questions: string[]; example: { question: string; answer: string } | null }) {
+export function AskField({
+  questions = [],
+  example = null,
+  field = true,
+  placeholder = 'Ask myself',
+}: {
+  questions?: string[];
+  example?: { question: string; answer: string } | null;
+  /** the app has one field for asking, on Me: Today shows only its example and its questions, which open Ask */
+  field?: boolean;
+  placeholder?: string;
+}) {
   const c = useColors();
   const [canListen] = useState(() => listenLanguage() !== null); // no microphone in Expo Go or a browser
   const [text, setText] = useState('');
@@ -23,13 +34,14 @@ export function AskField({ questions, example }: { questions: string[]; example:
   };
   return (
     <View style={{ gap: 10 }}>
+      {field ? (
       <View style={[styles.field, { backgroundColor: c.card, borderColor: c.accent, boxShadow: c.shadow }]}>
         <Icon name="search" size={21} color={c.accent} />
         <TextInput
           style={[styles.input, { color: c.ink }]}
           value={text}
           onChangeText={setText}
-          placeholder="Ask about my life"
+          placeholder={placeholder}
           placeholderTextColor={c.soft}
           returnKeyType="send"
           submitBehavior="blurAndSubmit"
@@ -58,6 +70,7 @@ export function AskField({ questions, example }: { questions: string[]; example:
           </Pressable>
         ) : null}
       </View>
+      ) : null}
       {example ? (
         <Pressable
           accessibilityRole="button"

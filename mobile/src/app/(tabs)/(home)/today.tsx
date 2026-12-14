@@ -93,7 +93,8 @@ export default function Today() {
 
       {saved ? <Saved note={saved} today={today} /> : null}
 
-      <AskField questions={questions} example={example} />
+      {questions.length || example ? <Label>Worth asking today</Label> : null}
+      <AskField field={false} questions={questions} example={example} />
 
       {!sample && usesPhotos && access === 'limited' ? <LimitedPhotos onPicked={readAgain} /> : null}
       {importing ? <Importing {...importing} /> : null}

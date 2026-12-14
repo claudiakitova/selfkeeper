@@ -33,7 +33,9 @@ type Mode = 'loading' | 'welcome' | 'reading' | 'ready';
 type Source = 'mine' | 'sample';
 type Settings = { source: Source | null; photos: boolean; me: string[]; library?: string };
 /** How the app looks, kept apart from the life so Start again doesn't change it. */
-type Prefs = { look: Look; newestFirst: boolean };
+/** `name` is the name I typed for the top of Me. `ownWords` are sentences of my own that How I think found, kept so Me
+ * can show one without reading every line again at each start; they belong to one life (`of`: 'sample' or 'mine'). */
+type Prefs = { look: Look; newestFirst: boolean; name: string; ownWords: { of: string; lines: string[] } | null };
 /** A photo as it's kept on the phone: [id, day, lat, lon, place]. */
 type Kept = [string, string, number | null, number | null, string | null];
 
@@ -62,6 +64,10 @@ type Value = {
   look: Look;
   /** years on My life: the latest at the top, or the first */
   newestFirst: boolean;
+  /** the name I typed for the top of Me, '' when I haven't */
+  myNameTyped: string;
+  /** sentences of my own from How I think, for the life that's open, or none yet */
+  ownWords: string[];
   changePrefs: (change: Partial<Prefs>) => void;
   startWithPhotos: () => Promise<void>;
   startWithDownloads: () => Promise<void>;
@@ -114,7 +120,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   const [sampleHomes, setSampleHomes] = useState<Home[]>([]);
   const reading = useRef(false);
   const [today, setToday] = useState(() => localDay(Date.now()));
-  const [prefs, setPrefs] = useState<Prefs>({ look: 'phone', newestFirst: false }); // oldest first, like Claudia's timeline
+  const [prefs, setPrefs] = useState<Prefs>({ look: 'phone', newestFirst: false, name: '', ownWords: null }); // oldest first, like Claudia's timeline
   const prefsNow = useRef(prefs);
 
   const changePrefs = useCallback((change: Partial<Prefs>) => {
@@ -187,6 +193,8 @@ export function LifeProvider({ children }: { children: ReactNode }) {
       const chosen: Prefs = {
         look: looks.look === 'dark' || looks.look === 'light' ? looks.look : 'phone',
         newestFirst: looks.newestFirst === true,
+        name: typeof looks.name === 'string' ? looks.name : '',
+        ownWords: looks.ownWords && Array.isArray(looks.ownWords.lines) ? { of: String(looks.ownWords.of), lines: looks.ownWords.lines.map(String) } : null,
       };
       prefsNow.current = chosen;
       setPrefs(chosen);
@@ -426,6 +434,9 @@ export function LifeProvider({ children }: { children: ReactNode }) {
 
   const startAgain = useCallback(async () => {
     await forgetEverything();
+    // how the app looks stays; my name and my own sentences are part of what is forgotten
+    prefsNow.current = { ...prefsNow.current, name: '', ownWords: null };
+    setPrefs(prefsNow.current);
     await save('prefs', prefsNow.current);
     setSettings({ source: null, photos: false, me: [] });
     setPhotoList([]);
@@ -463,6 +474,8 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     canAddFiles: Platform.OS !== 'web',
     look: prefs.look,
     newestFirst: prefs.newestFirst,
+    myNameTyped: prefs.name,
+    ownWords: prefs.ownWords && prefs.ownWords.of === (settings.source ?? '') ? prefs.ownWords.lines : [],
     changePrefs,
     startWithPhotos,
     startWithDownloads,
