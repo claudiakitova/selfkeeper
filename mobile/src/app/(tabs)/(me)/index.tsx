@@ -36,7 +36,7 @@ export default function Me() {
   const built = useMemo(() => building(life?.read ?? new Map(), usesPhotos, checklist), [life, usesPhotos, checklist]);
   const name = sample ? SAMPLE_PERSON : myName(myNameTyped ? [myNameTyped] : me, files.me);
   const placeOf = useCallback((id: string) => photos.get(id)?.place, [photos]);
-  const memory = useMemo(() => (life ? (memories(life, today, placeOf, files.replies).cards[0] ?? null) : null), [life, today, placeOf, files]);
+  const memory = useMemo(() => (life ? (memories(life, today, placeOf, files.replies, myWords).cards[0] ?? null) : null), [life, today, placeOf, files, myWords]);
   const ownLine = ownWords.length ? ownWords[dayNumber(today) % ownWords.length] : null;
   // when I said I was born (my answer, or a note of mine that says so): my notes are few, never every line of a life
   const born = useMemo(() => bornYear(myWords, [...notes, ...fileNotes(files)]), [myWords, notes, files]);
