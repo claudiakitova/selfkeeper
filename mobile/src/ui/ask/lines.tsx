@@ -15,6 +15,9 @@ import { dateIn, fold, kindName, opens, type Lang } from './say.ts';
 /** Each kind of line with its icon and color, as months show them. */
 const LOOK: Record<string, [IconName, Hue]> = {
   'my note': ['note', 'note'],
+  'my line': ['note', 'note'],
+  'my answer': ['note', 'note'],
+  'my words': ['person', 'people'],
   diary: ['diary', 'note'],
   'Facebook post': ['post', 'post'],
   'Instagram post': ['post', 'post'],

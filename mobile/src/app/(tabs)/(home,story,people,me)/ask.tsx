@@ -19,15 +19,17 @@ import { AccessibilityInfo, Keyboard, KeyboardAvoidingView, Platform, StyleSheet
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MODEL_NAME, modelStatus, PHONE_CHARS, writeOnPhone, type ModelStatus } from '../../../../modules/on-device-model';
-import { answer, examples } from '../../../core/ask.ts';
-import { count } from '../../../core/dates.ts';
-import { draft, first, latest, pairs, type First, type Turn } from '../../../core/twin.ts';
-import { boxWords } from '../../../ui/ask/box.ts';
+import { answer, examples, goneSaid } from '../../../core/ask.ts';
+import { marksOf, ownRecords, withOwn } from '../../../core/mywords.ts';
+import { askLife } from '../../../core/questions.ts';
+import { count, localDay } from '../../../core/dates.ts';
+import { draft, first, pairs, type First, type Turn } from '../../../core/twin.ts';
+import { boxWords, messagesToTry, whoCanWrite } from '../../../ui/ask/box.ts';
 import { Composer, DraftBar } from '../../../ui/ask/composer';
 import { WriteFirst } from '../../../ui/ask/first';
 import { useKeyboardUp, useMic } from '../../../ui/ask/hooks';
-import { followUps, LifeTurn, type Asked } from '../../../ui/ask/life';
-import { langOf, lifeWords, twinWords } from '../../../ui/ask/say.ts';
+import { LifeTurn, type Asked } from '../../../ui/ask/life';
+import { followUps, langOf, lifeWords, twinWords } from '../../../ui/ask/say.ts';
 import { Thread } from '../../../ui/ask/thread';
 import { useHideTabBar } from '../../../ui/tabs';
 import { TwinTurn, type Said } from '../../../ui/ask/twin';
@@ -50,40 +52,40 @@ const announce = (text: string | undefined) => {
 };
 
 export default function Ask() {
-  const params = useLocalSearchParams<{ q?: string; listen?: string; reply?: string; say?: string; first?: string }>();
-  const { life, files, notes, source } = useLife();
+  const given = useLocalSearchParams<{ q?: string; listen?: string; reply?: string; say?: string; first?: string }>();
+  const { life, files, notes, source, mine } = useLife();
   const c = useColors();
   const insets = useSafeAreaInsets();
   const header = useHeaderHeight();
   useHideTabBar(); // the field at the bottom takes the tab bar's place
 
+  // my marks: who has died or is kept out of Today, and the times I handle with care (core/ask.ts: Marks)
+  const marks = useMemo(() => marksOf(mine), [mine]);
+  // someone who has died is never written to: a link to draft a reply to them, or to write to them first, opens Ask
+  const gone = given.reply ? goneSaid(marks, given.reply) : null;
+  const params = gone ? { ...given, reply: undefined, first: undefined, say: undefined } : given;
+
   // ---------- what there is to ask, and to answer from ----------
-  const found = useMemo(() => (life ? sharedRecords(files, life, notes) : []), [life, files, notes]);
+  // what I typed about my days, my answers to the app's questions and who people are to me are lines of my life too
+  // (core/mywords.ts); the same list while those words stay the same, so a new mark doesn't make Ask read my life again
+  const asks = useMemo(() => askLife(life), [life]);
+  const [today] = useState(() => localDay(Date.now())); // the day the screen opened
+  const own = useMemo(() => {
+    if (!life) return [];
+    const firsts = new Map(life.people.map((person) => [person.name, person.first]));
+    return ownRecords(mine, asks, (name) => firsts.get(name), today);
+  }, [mine, asks, life, today]);
+  const found = useMemo(() => (life ? withOwn(sharedRecords(files, life, notes), own) : []), [life, files, notes, own]);
   const tries = useMemo(
-    () => (life ? examples(life, source === 'sample' ? 'When did I meet Leo?' : undefined, found) : []),
-    [life, source, found],
+    () => (life ? examples(life, source === 'sample' ? 'When did I meet Leo?' : undefined, found, marks) : []),
+    [life, source, found, marks],
   );
   const replies = useMemo(() => pairs(files), [files]);
   // my replies are already here, as what I answered before: the lines of my life come without the chat lines
   const lines = useMemo(() => (life ? sharedRecords(files, life, notes, false) : []), [life, files, notes]);
-  // the people I answered most: who a message can be from
-  const people = useMemo(() => {
-    const n = new Map<string, number>();
-    for (const pair of replies) n.set(pair.person, (n.get(pair.person) ?? 0) + 1);
-    return [...n].sort((a, b) => b[1] - a[1]).map(([name]) => name);
-  }, [replies]);
-  // messages people really sent me, to try, each with who sent it: the latest short ones, from anyone
-  const received = useMemo(() => {
-    const seen = new Set<string>();
-    const out: { text: string; person: string }[] = [];
-    for (const pair of latest(replies, 40)) {
-      const text = pair.said.split('\n')[0];
-      if (text.length > 40 || seen.has(text)) continue;
-      seen.add(text);
-      out.push({ text, person: pair.person });
-    }
-    return out;
-  }, [replies]);
+  // who a message can be from, and messages I got to try: never someone who has died or that I keep out of Today
+  const people = useMemo(() => whoCanWrite(replies, marks), [replies, marks]);
+  const received = useMemo(() => messagesToTry(replies, marks), [replies, marks]);
 
   // ---------- the conversation: questions and drafted replies in one thread, in the order they came ----------
   const [text, setText] = useState('');
@@ -132,7 +134,7 @@ export default function Ask() {
       const show = (change: Partial<Asked>) => setAsked((all) => all.map((one) => (one.id === id ? { ...one, ...change } : one)));
       setAsked((all) => [...all, { id, question, result: null, writing: false, failed: false }]);
       setText('');
-      const matches = await answer(found, question);
+      const matches = await answer(found, question, undefined, Infinity, 30, undefined, marks);
       show({ result: matches });
       const say = lifeWords(langOf(question), MODEL_NAME);
       announce(matches.kind === 'nothing' ? say.nothing : (matches.summary ?? (matches.kind === 'written' ? matches.text : matches.top[0]?.text)));
@@ -141,12 +143,12 @@ export default function Ask() {
       if (matches.kind === 'nothing' || now !== 'ready') return;
       show({ writing: true });
       try {
-        show({ result: await answer(found, question, writeOnPhone, PHONE_CHARS), writing: false });
+        show({ result: await answer(found, question, writeOnPhone, PHONE_CHARS, 30, undefined, marks), writing: false });
       } catch {
         show({ writing: false, failed: true });
       }
     },
-    [found],
+    [found, marks],
   );
 
   const reply = async (given: string, who: string | null) => {
@@ -201,7 +203,7 @@ export default function Ask() {
 
   const lastAsked = asked.length ? asked[asked.length - 1] : null;
   // the questions to ask next search my life: once per answer, not on every letter typed in the box
-  const more = useMemo(() => (lastAsked ? followUps(found, lastAsked) : []), [found, lastAsked]);
+  const more = useMemo(() => (lastAsked ? followUps(found, lastAsked, marks) : []), [found, lastAsked, marks]);
   // the screen is named for what the box does now
   const mode = drafting ? (writeFirst && !said.length ? 'first' : 'reply') : 'ask';
   const words = boxWords({ mode, person, drafted: said.length, asked: asked.length, listening });
@@ -259,6 +261,7 @@ export default function Ask() {
             </>
           ) : (
             <>
+              {gone ? <T>{`${gone} What we wrote is still here, to ask about.`}</T> : null}
               <T kind="small" soft>
                 Selfkeeper looks through everything it has on this phone: my notes, posts, photos, what I wrote in my chats and
                 more.

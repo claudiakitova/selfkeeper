@@ -1,17 +1,17 @@
 // About my life: one question and what my life says. With the phone's own AI, the written answer and the numbered lines
 // it comes from; without it, the closest line, what's also close, and the rest folded. After the newest answer, up to two
-// questions to ask next, made only from the answer's own lines and only when my life has something for them. The
+// questions to ask next (say.ts: followUps), made only from the answer's own lines and only when my life has something
+// for them. The
 // screen's own words (headers, notes, the questions to ask next) are in the question's language (say.ts).
 
 import { StyleSheet, View } from 'react-native';
 
 import { MODEL_NAME } from '../../../modules/on-device-model';
-import { rank, type Answer, type Entry } from '../../core/ask.ts';
-import { casefold } from '../../core/text.ts';
+import type { Answer, Entry } from '../../core/ask.ts';
 import { Card, Chip, Label, T } from '../kit';
 import { useColors } from '../theme';
 import { Lines, More } from './lines';
-import { langOf, lifeWords, nextQuestions, type Lang } from './say.ts';
+import { langOf, lifeWords, type Lang } from './say.ts';
 import { Mine, Turn, Writing } from './thread';
 
 /** A question and its answer, as the conversation keeps them. `result` is null until the search is done. */
@@ -142,35 +142,6 @@ function Matches({ top, all, lang, best, others, inOrder }: { top: Entry[]; all:
       {rest.length ? <More entries={rest} lang={lang} /> : null}
     </>
   );
-}
-
-/**
- * Up to two questions to ask next, in the question's language, from the first line the answer rests on: what else
- * happened that month (or year), then how I felt or who I talked to then. Each is offered only when my life has a line
- * for it that this answer didn't already show, and never the question just asked.
- */
-export function followUps(found: Entry[], asked: Asked): string[] {
-  const { result } = asked;
-  if (!result || result.kind === 'nothing' || asked.writing) return [];
-  const shown = result.kind === 'written' ? result.sources : result.top;
-  const anchor = shown.find((entry) => /^\d{4}(-\d{2})?/.test(entry.day));
-  if (!anchor) return [];
-  const time = anchor.day.length >= 7 ? anchor.day.slice(0, 7) : anchor.day.slice(0, 4);
-  const inTime = (entry: Entry) => entry.day.startsWith(time);
-  const seen = new Set(result.kind === 'written' ? result.records : result.records.concat(result.top));
-  const fit = {
-    else: (entry: Entry) => inTime(entry) && !seen.has(entry),
-    mood: (entry: Entry) => inTime(entry) && (entry.kind === 'mood' || entry.kind === 'diary'),
-    people: (entry: Entry) => inTime(entry) && (entry.kind === 'messages' || entry.kind === 'person'),
-  };
-  const candidates = nextQuestions(langOf(asked.question), time).map(([question, about]): [string, (entry: Entry) => boolean] => [question, fit[about]]);
-  const out: string[] = [];
-  for (const [question, fits] of candidates) {
-    if (out.length === 2) break;
-    if (casefold(question) === casefold(asked.question)) continue;
-    if (rank(found, question, 10).some(fits)) out.push(question);
-  }
-  return out;
 }
 
 const styles = StyleSheet.create({

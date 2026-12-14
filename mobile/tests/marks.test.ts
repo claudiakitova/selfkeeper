@@ -1,0 +1,251 @@
+// Ask keeps to my marks (src/core/ask.ts: Marks, src/core/mywords.ts: marksOf), on Mira's made-up life: someone I said
+// has died or keep out of Today is never listed when I didn't ask about them, and a year or month I handle with care is
+// never offered when I didn't name it. Phone-only: the computer has no marks, and with none every answer is the
+// computer's (tests/ask.test.ts holds that).
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { gunzipSync } from 'node:zlib';
+
+import { answer, examples, NO_MARKS, records, type Answer, type Entry } from '../src/core/ask.ts';
+import { buildLife } from '../src/core/life.ts';
+import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
+import { marksOf, ownRecords, withOwn } from '../src/core/mywords.ts';
+import { askLife } from '../src/core/questions.ts';
+import { Towns } from '../src/core/places.ts';
+import { sampleFromJson } from '../src/core/sample.ts';
+import { followUps, opens } from '../src/ui/ask/say.ts';
+import { messagesToTry, whoCanWrite } from '../src/ui/ask/box.ts';
+import { pairs } from '../src/core/twin.ts';
+
+const read = (path: string) => readFileSync(new URL(path, import.meta.url));
+const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
+const { photos, files } = sampleFromJson(JSON.parse(read('../src/data/sample-life.json').toString()));
+const life = buildLife(photos, [], [], towns, files);
+const found = records(files, life);
+const today = '2026-12-13';
+
+/** Grandpa has died, Daniel Ross is kept out of Today, 2021 and August 2025 are handled with care. */
+function marked(): Mine {
+  let mine: Mine = withMine({}, mineKey.personGone('Grandpa'), 'March 2026');
+  mine = withMine(mine, mineKey.personQuiet('Daniel Ross'), 'yes');
+  mine = withMine(mine, mineKey.care('2021'), 'yes');
+  return withMine(mine, mineKey.care('2025-08'), 'The month everything changed.');
+}
+const marks = marksOf(marked());
+const ask = (question: string, with_ = marks) => answer(found, question, undefined, Infinity, 30, today, with_);
+const said = (result: Answer) => (result.kind === 'nothing' ? '' : (result.summary ?? ''));
+const shown = (result: Answer) => (result.kind === 'nothing' ? [] : [...result.top, ...result.records]);
+const names = (entries: Entry[], name: string) =>
+  entries.some((entry) => (entry.kind === 'person' && entry.text.startsWith(`${name}: `)) || (entry.kind === 'messages' && entry.text.includes(`${name} (`)));
+
+test('my marks are read from my words, a colon in a name kept', () => {
+  assert.deepEqual([...marks.gone], [['Grandpa', 'Grandpa died in March 2026.']]);
+  assert.deepEqual([...marks.quiet], ['Daniel Ross']);
+  assert.deepEqual([...marks.care].sort(), ['2021', '2025-08']);
+  const colon = marksOf(withMine(withMine({}, mineKey.personGone('Dr: Lee'), 'yes'), mineKey.personQuiet('A:B'), 'yes'));
+  assert.deepEqual([...colon.gone.keys()], ['Dr: Lee']);
+  assert.deepEqual([...colon.quiet], ['A:B']);
+  const store = marked();
+  assert.equal(marksOf(store), marksOf(store)); // read once per store, not per answer
+});
+
+test('who I lost touch with never names someone I keep out of Today or who has died', async () => {
+  assert.equal(said(await ask("who haven't I talked to in a while", NO_MARKS)), "I haven't written with Daniel Ross since Jun 25, 2024. Group chats are left out.");
+  const lost = await ask("who haven't I talked to in a while");
+  assert.equal(said(lost), 'I wrote with everyone in my chats in my last three months of data.');
+  assert.ok(!names(shown(lost), 'Daniel Ross') && !names(shown(lost), 'Grandpa'));
+  assert.doesNotMatch(said(await ask('с кем я давно не переписывалась')), /Daniel/);
+});
+
+test('who I wrote with most or least never counts at someone who has died or that I keep quiet', async () => {
+  assert.equal(said(await ask('who did I talk to most', NO_MARKS)), 'I wrote most with Anna Berg: 1,240 messages. Then Leo Hart (1,122) and Grandpa (821).');
+  const most = await ask('who did I talk to most');
+  assert.equal(said(most), 'I wrote most with Anna Berg: 1,240 messages. Then Leo Hart (1,122) and Mom (732).');
+  assert.ok(!names(shown(most), 'Grandpa') && !names(shown(most), 'Daniel Ross'));
+  assert.doesNotMatch(said(await ask('who did I talk to least')), /Daniel|Grandpa/);
+  assert.doesNotMatch(said(await ask('с кем я больше всего переписывалась')), /Grandpa|дедушк/i);
+  // a month's count of messages names the others only, and the lines of one answer are still the same lines
+  const happened = await ask('what did I do in July 2025?');
+  assert.ok(happened.kind !== 'nothing' && !names(shown(happened), 'Grandpa'));
+  for (const entry of happened.top) if (entry.kind === 'messages') assert.ok(happened.records.includes(entry));
+});
+
+test('the next birthdays leave out someone who has died', async () => {
+  assert.match(said(await ask('whose birthday is coming up', NO_MARKS)), /Grandpa/);
+  assert.equal(said(await ask('whose birthday is coming up')), "The next birthdays are Anna's on March 13 and Mom's on May 9.");
+});
+
+test('asking by name is asking: the answer comes, in the past for someone who has died', async () => {
+  assert.equal(said(await ask('how many messages with Grandpa')), 'Grandpa and I wrote 821 messages to each other.');
+  assert.equal(said(await ask('how many messages with Daniel')), 'Daniel Ross and I wrote 181 messages to each other.');
+  const how = said(await ask('how is Grandpa doing?'));
+  assert.equal(how, 'Grandpa died in March 2026. Our last message was on Aug 28, 2025, and my last words about Grandpa are from Jun 18, 2023.');
+  assert.doesNotMatch(how, /today|can't know/);
+  assert.equal(said(await ask('how is Grandpa doing?', NO_MARKS)).startsWith("I can't know how Grandpa is today."), true);
+  assert.match(said(await ask('как дела у дедушки')), /^Дедушки больше нет\./);
+  assert.equal(said(await ask('where is Grandpa from?')), "My data doesn't say where Grandpa was from.");
+  assert.ok(names(shown(await ask('how many messages with Grandpa')), 'Grandpa'));
+});
+
+test('the questions to try never name someone I keep out, nor a time in care', () => {
+  assert.deepEqual(examples(life, 'When did I meet Leo?', found), ['When did I meet Leo?', 'Why did I leave Studio Kran?', 'When did I go to Tokyo?']);
+  // "Met Leo" is in 2021, a year in care: the person I wrote with most is offered instead
+  assert.deepEqual(examples(life, 'When did I meet Leo?', found, marks), ['When did I first talk to Anna?', 'Why did I leave Studio Kran?', 'When did I go to Tokyo?']);
+  const anna = marksOf(withMine({}, mineKey.personQuiet('Anna Berg'), 'yes'));
+  assert.equal(examples(life, undefined, found, anna)[0], 'When did I first talk to Leo?');
+  const leo = marksOf(withMine(withMine({}, mineKey.personGone('Anna Berg'), 'yes'), mineKey.care('2021'), 'yes'));
+  assert.ok(!examples(life, undefined, found, leo).some((q) => /Anna|Leo/.test(q))); // Leo's first message is in 2021
+  const trips = marksOf(withMine({}, mineKey.care('2025'), 'yes'));
+  assert.ok(!examples(life, undefined, found, trips).includes('When did I go to Tokyo?'));
+});
+
+test('a time in care is never offered when I did not name it', async () => {
+  const careDay = (entry: Entry) => entry.day.startsWith('2025-08') || entry.day.startsWith('2021');
+  for (const question of ['what happened?', "what's the latest", 'what did I do recently?', 'where did I go on vacation last summer?']) {
+    const result = await ask(question);
+    assert.ok(!shown(result).some(careDay), question);
+    assert.ok(!followUps(found, { question, result, writing: false }, marks).some((q) => /August 2025|2021/.test(q)), question);
+  }
+  assert.equal(said(await ask("what's the latest", NO_MARKS)), 'My data ends on Aug 28, 2025: these are the newest things I have.');
+  assert.equal(said(await ask("what's the latest")), 'These are the newest things I have, up to July 2025.');
+  // named, it is answered: the year, and a month inside it
+  assert.equal(said(await ask('who did I talk to most in 2021')), 'In 2021 I wrote most with Leo Hart: 390 messages. Then Anna Berg (169) and Mom (126).');
+  assert.ok(shown(await ask('what did I do in August 2025?')).some((entry) => entry.day.startsWith('2025-08')));
+  // a care month inside a year I name is still not offered
+  const march = marksOf(withMine({}, mineKey.care('2023-06'), 'yes'));
+  assert.ok(!shown(await ask('what happened in 2023?', march)).some((entry) => entry.day.startsWith('2023-06')));
+  assert.ok(shown(await ask('what happened in 2023?', NO_MARKS)).some((entry) => entry.day.startsWith('2023-06')));
+  // asked by its own words, what I asked for comes
+  assert.equal(said(await ask('When did I meet Leo?')), 'On Mar 14, 2021, my note says: “Met Leo: At Anna\'s birthday party.”');
+});
+
+test('with no marks, every answer is the same as before', async () => {
+  for (const question of ['who did I talk to most', "who haven't I talked to in a while", 'what happened?', 'whose birthday is coming up']) {
+    assert.deepEqual(await ask(question, marksOf({})), await answer(found, question, undefined, Infinity, 30, today), question);
+  }
+});
+
+// ---------- my own words, as lines Ask answers from (src/core/mywords.ts: ownRecords) ----------
+
+test('what I typed on the phone is answered from in my own words', async () => {
+  let mine: Mine = withMine({}, mineKey.answer('born'), 'Brno');
+  mine = withMine(mine, 'ask:on:born', '2026-12-01');
+  mine = withMine(mine, mineKey.answer('grew-up'), 'Brno, and later Berlin');
+  mine = withMine(mine, mineKey.answer('first-job'), 'A bakery in Brno, 2008'); // became a note: not here twice
+  mine = withMine(mine, mineKey.day('2026-12-13'), 'A quiet day in Berlin, baked bread with Leo.');
+  mine = withMine(mine, mineKey.personIs('Grandpa'), 'my grandfather, who taught me to fish');
+  mine = withMine(mine, mineKey.personIs('Leo: Hart'), 'my partner'); // a colon in a name
+  const firsts = new Map(life.people.map((person) => [person.name, person.first]));
+  const own = ownRecords(mine, askLife(life), (name) => firsts.get(name), today);
+  assert.deepEqual(own.map((entry) => [entry.day, entry.kind, entry.text]), [
+    ['2020-03-01', 'my words', 'Who Grandpa is to me: my grandfather, who taught me to fish'],
+    ['2026-12-01', 'my answer', 'Where was I born? Brno'],
+    ['2026-12-13', 'my line', 'A quiet day in Berlin, baked bread with Leo.'],
+    ['2026-12-13', 'my answer', 'Where did I grow up? Brno, and later Berlin'],
+    ['2026-12-13', 'my words', 'Who Leo: Hart is to me: my partner'],
+  ]);
+  // the same words give the same list, so Ask's word index isn't built again for a new mark
+  assert.equal(ownRecords(withMine(mine, mineKey.care('2021'), 'yes'), askLife(life), (name) => firsts.get(name), today), own);
+  assert.equal(withOwn(found, own), withOwn(found, own));
+  assert.equal(withOwn(found, []), found);
+  const all = withOwn(found, own);
+  assert.equal(all.length, found.length + own.length);
+  assert.ok(all.every((entry, i) => i === 0 || all[i - 1].day <= entry.day)); // still by day
+  const top = async (question: string) => {
+    const result = await answer(all, question, undefined, Infinity, 30, today);
+    return result.kind === 'nothing' ? '' : result.top[0]?.text;
+  };
+  assert.equal(await top('where was I born'), 'Where was I born? Brno');
+  assert.equal(await top('what did I write on Dec 13, 2026'), 'A quiet day in Berlin, baked bread with Leo.');
+  assert.equal(await top('where did I grow up'), 'Where did I grow up? Brno, and later Berlin');
+  // someone I said has died is spoken of in the past
+  const gone = ownRecords(withMine(mine, mineKey.personGone('Grandpa'), 'yes'), askLife(life), (name) => firsts.get(name), today);
+  assert.equal(gone[0].text, 'Who Grandpa was to me: my grandfather, who taught me to fish');
+  // what happened is what happened: my answers are not news of the day I typed them
+  const happened = await answer(all, 'what happened?', undefined, Infinity, 30, today);
+  assert.ok(happened.kind !== 'nothing' && !happened.top.some((entry) => entry.kind === 'my answer' || entry.kind === 'my words'));
+});
+
+test('a line of who someone is to me opens their page, a colon in the name kept', () => {
+  assert.deepEqual(opens({ day: '2020-03-01', kind: 'my words', text: 'Who Leo: Hart was to me: my partner' }), { path: `/person/${encodeURIComponent('Leo: Hart')}`, hint: "Opens Leo: Hart's page" });
+  assert.equal(opens({ day: '2026-12-13', kind: 'my line', text: 'A quiet day.' }).path, '/day/2026-12-13');
+});
+
+// ---------- the marks hold ----------
+
+const OFFERED = [
+  // nothing in particular: what Ask offers by itself
+  'what happened?', "what's new?", "what's the latest", 'what have I been up to recently?', 'what did I do last summer?',
+  'where did I go on vacation last summer?', 'что нового?', 'что было последним?',
+  // lists of people
+  'who did I talk to most', 'who did I talk to least', "who haven't I talked to in a while", 'who did I lose touch with',
+  'whose birthday is coming up', 'who did I talk to most in 2023', 'who did I talk to in July 2025?', 'what did I do in July 2025?',
+  'how many messages did I send in 2024?', 'с кем я больше всего переписывалась', 'с кем я меньше всего переписывалась',
+  'с кем я давно не переписывалась', 'у кого скоро день рождения',
+  // a year I name, with a month in care inside it
+  'what happened in 2025?', 'who did I talk to most in 2025',
+];
+
+test('the marks hold: no one I keep out, and no time in care, comes out unless I asked for it by name', async () => {
+  const people = /Grandpa|Daniel|дедушк|Дедушк/u;
+  const careTime = (entry: Entry) => entry.day.startsWith('2021') || entry.day.startsWith('2025-08');
+  const careWords = /2021|August 2025|авгус\S* 2025/u;
+  for (const question of OFFERED) {
+    const result = await ask(question);
+    const lines = shown(result);
+    assert.doesNotMatch(said(result), people, question);
+    assert.ok(!names(lines, 'Grandpa') && !names(lines, 'Daniel Ross'), question);
+    assert.ok(!lines.some(careTime), `${question}: ${lines.filter(careTime).map((entry) => entry.day)}`);
+    assert.doesNotMatch(said(result), /Aug 2[0-9], 2025|August 2025/u, question);
+    assert.ok(!followUps(found, { question, result, writing: false }, marks).some((next) => careWords.test(next)), question);
+  }
+  // the questions to try, and who a message can be from in Draft my reply
+  for (const tried of [examples(life, undefined, found, marks), examples(life, 'When did I meet Leo?', found, marks)]) {
+    assert.ok(!tried.some((q) => people.test(q) || careWords.test(q)), tried.join(' | '));
+  }
+  const replies = pairs(files);
+  assert.ok(replies.some((pair) => pair.person === 'Grandpa') && replies.some((pair) => pair.person === 'Daniel Ross'));
+  assert.ok(!whoCanWrite(replies, marks).some((name) => people.test(name)));
+  assert.ok(!messagesToTry(replies, marks).some((one) => people.test(one.person)));
+  assert.ok(whoCanWrite(replies, NO_MARKS).includes('Grandpa'));
+  // asked by name, the answer comes: the person, the year, the month
+  assert.match(said(await ask('how many messages with Grandpa')), /^Grandpa and I wrote 821 messages/);
+  assert.match(said(await ask('how many messages with Daniel')), /^Daniel Ross and I wrote/);
+  assert.ok(shown(await ask('who did I talk to most in 2021')).some((entry) => entry.day.startsWith('2021')));
+  assert.ok(shown(await ask('what did I do in August 2025?')).some((entry) => entry.day.startsWith('2025-08')));
+  // and what is said about someone who has died never sounds as if they could be reached
+  for (const question of ['how is Grandpa doing?', 'how is Grandpa?', 'как дела у дедушки', 'where is Grandpa from?', 'when did I last talk to Grandpa?']) {
+    assert.doesNotMatch(said(await ask(question)), /today|can't know|is from|как сейчас дела/u, question);
+  }
+});
+
+test('the marks cost no time on a life of real size', async () => {
+  // 45,000 lines and 1,161 people, as a long life has them: a person's line each, a month's messages, notes every day
+  const big: Entry[] = [];
+  const names_ = Array.from({ length: 1161 }, (_, n) => `Person ${n}`);
+  names_.forEach((name, n) => big.push({ day: `20${String(5 + (n % 20)).padStart(2, '0')}-01-0${1 + (n % 9)}`, kind: 'person', text: `${name}: first message Jan 1, 2005, last message Aug ${1 + (n % 28)}, 2025, ${1000 + n} messages` }));
+  for (let month = 0; month < 240; month++) {
+    const day = `${2005 + Math.floor(month / 12)}-${String((month % 12) + 1).padStart(2, '0')}`;
+    big.push({ day, kind: 'messages', text: `Messages with ${names_.slice(month % 1100, (month % 1100) + 6).map((name, i) => `${name} (${60 - i})`).join(', ')}` });
+  }
+  for (let n = 0; big.length < 45000; n++) {
+    const day = new Date(Date.UTC(1986, 0, 1 + (n % 14600))).toISOString().slice(0, 10);
+    big.push({ day, kind: 'my note', text: `Walked by the river in Brno with ${names_[n % 1161]} and wrote about it ${n}` });
+  }
+  big.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+  let mine: Mine = {};
+  for (let n = 0; n < 5; n++) mine = withMine(withMine(mine, mineKey.personGone(names_[n]), 'yes'), mineKey.personQuiet(names_[n + 5]), 'yes');
+  for (const time of ['1990', '2010', '2020-03', '2024-11']) mine = withMine(mine, mineKey.care(time), 'yes');
+  const heavy = marksOf(mine);
+  const questions = ['who did I talk to most', "who haven't I talked to in a while", 'what happened?', 'what did I do in 2010?', 'how many messages with Person 3'];
+  const time = async (with_: typeof heavy) => {
+    const start = performance.now();
+    for (const question of questions) await answer(big, question, undefined, Infinity, 30, today, with_);
+    return performance.now() - start;
+  };
+  await time(NO_MARKS); // the word index is built once per list of lines, marks or not
+  const plain = Math.min(await time(NO_MARKS), await time(NO_MARKS));
+  const withMarks = Math.min(await time(heavy), await time(heavy));
+  assert.ok(withMarks <= plain * 1.25 + 30, `${Math.round(withMarks)} ms with my marks, ${Math.round(plain)} ms without`);
+});

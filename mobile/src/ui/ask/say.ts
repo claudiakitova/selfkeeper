@@ -3,7 +3,17 @@
 // the answer's own sentence and the lines of my life come from core/ask.ts and core/answers.ts. Pure, so the tests can
 // hold them (mobile/tests/twin.test.ts).
 
-import { FROM_MY_NUMBERS as NUMBERS, inRussian, nextQuestions as askNext, type Entry } from '../../core/ask.ts';
+import {
+  careHidden,
+  FROM_MY_NUMBERS as NUMBERS,
+  inRussian,
+  nextQuestions as askNext,
+  rank,
+  type Answer,
+  type Entry,
+  type Marks,
+} from '../../core/ask.ts';
+import { casefold } from '../../core/text.ts';
 import { date } from '../../core/words.ts';
 
 export type Lang = 'en' | 'ru';
@@ -71,6 +81,37 @@ export function nextQuestions(lang: Lang, time: string): [question: string, abou
   ];
 }
 
+/**
+ * Up to two questions to ask next, in the question's language, from the first line the answer rests on: what else
+ * happened that month (or year), then how I felt or who I talked to then. Each is offered only when my life has a line
+ * for it that this answer didn't already show, and never the question just asked. With my marks (phone-only), never
+ * about a year or month I handle with care that my question didn't name.
+ */
+export function followUps(found: Entry[], asked: { question: string; result: Answer | null; writing: boolean }, marks?: Marks): string[] {
+  const { result } = asked;
+  if (!result || result.kind === 'nothing' || asked.writing) return [];
+  const shown = result.kind === 'written' ? result.sources : result.top;
+  const anchor = shown.find((entry) => /^\d{4}(-\d{2})?/.test(entry.day));
+  if (!anchor) return [];
+  if (marks && careHidden(marks, asked.question)?.(anchor)) return [];
+  const time = anchor.day.length >= 7 ? anchor.day.slice(0, 7) : anchor.day.slice(0, 4);
+  const inTime = (entry: Entry) => entry.day.startsWith(time);
+  const seen = new Set(result.kind === 'written' ? result.records : result.records.concat(result.top));
+  const fit = {
+    else: (entry: Entry) => inTime(entry) && !seen.has(entry),
+    mood: (entry: Entry) => inTime(entry) && (entry.kind === 'mood' || entry.kind === 'diary'),
+    people: (entry: Entry) => inTime(entry) && (entry.kind === 'messages' || entry.kind === 'person'),
+  };
+  const candidates = nextQuestions(langOf(asked.question), time).map(([question, about]): [string, (entry: Entry) => boolean] => [question, fit[about]]);
+  const out: string[] = [];
+  for (const [question, fits] of candidates) {
+    if (out.length === 2) break;
+    if (casefold(question) === casefold(asked.question)) continue;
+    if (rank(found, question, 10).some(fits)) out.push(question);
+  }
+  return out;
+}
+
 /** The words around a drafted reply, in the message's language. `found` says how the past replies were found: only the
  * closest ones (loose), and in which language when the closest is in another one. */
 export function twinWords(lang: Lang, model: string, found: { loose?: boolean; language?: Lang } = {}) {
@@ -105,7 +146,12 @@ export function twinWords(lang: Lang, model: string, found: { loose?: boolean; l
  * calendar: Anna's birthday" opens Mar 13, 2020), the trip's own page for a trip (it is dated by the day it began), the
  * month for a line about a month, the year for a year. */
 export function opens(entry: Entry): { path: string; hint: string } {
-  const person = entry.kind === 'person' && entry.text.includes(': ') ? entry.text.slice(0, entry.text.indexOf(': ')) : null;
+  const person =
+    entry.kind === 'person' && entry.text.includes(': ')
+      ? entry.text.slice(0, entry.text.indexOf(': '))
+      : entry.kind === 'my words' // "Who Grandpa is to me: my grandfather" (core/mywords.ts)
+        ? (/^Who (.+?) (?:is|was) to me: /u.exec(entry.text)?.[1] ?? null)
+        : null;
   if (person) return { path: `/person/${encodeURIComponent(person)}`, hint: `Opens ${person}'s page` };
   if (entry.kind === 'trip' && /^\d{4}-\d{2}-\d{2}$/.test(entry.day)) return { path: `/trip/${entry.day}`, hint: 'Opens the trip' };
   if (/^\d{4}-\d{2}-\d{2}$/.test(entry.day)) return { path: `/day/${entry.day}`, hint: 'Opens that day' };
@@ -117,7 +163,7 @@ export function opens(entry: Entry): { path: string; hint: string } {
 const KIND_NAMES: Record<Lang, Record<string, string>> = {
   en: { 'Keep note': 'Google Keep note', time: 'time tracker', 'location history': 'Google Maps history' },
   ru: {
-    'my note': 'моя заметка', diary: 'дневник', 'Facebook post': 'пост в Facebook', 'Instagram post': 'пост в Instagram', 'X post': 'пост в X',
+    'my note': 'моя заметка', 'my line': 'моя строчка', 'my answer': 'мой ответ', 'my words': 'мои слова', diary: 'дневник', 'Facebook post': 'пост в Facebook', 'Instagram post': 'пост в Instagram', 'X post': 'пост в X',
     'Instagram story': 'история в Instagram', comment: 'комментарий', trip: 'поездка', calendar: 'календарь', 'book read': 'прочитанная книга',
     'Keep note': 'заметка Google Keep', 'AI chat': 'разговор с ИИ', chat: 'переписка', person: 'человек', messages: 'сообщения', photos: 'фото',
     'location history': 'история Google Карт', period: 'цикл', mood: 'настроение', time: 'учёт времени', searches: 'поиск', music: 'музыка',
