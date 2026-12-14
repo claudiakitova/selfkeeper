@@ -21,6 +21,7 @@ import { Button, Card, Group, Icon, IconTile, Pill, Row, Screen, T } from '../..
 import { useLife } from '../../../ui/LifeContext';
 import { AboutMe } from '../../../ui/me/about';
 import { Face, Section } from '../../../ui/me/parts';
+import { QuestionCard } from '../../../ui/questions/QuestionCard';
 import { useColors } from '../../../ui/theme';
 import { AskField } from '../../../ui/today/AskField';
 
@@ -136,7 +137,8 @@ export default function Me() {
         <Row icon="photo" tint="photo" title="Something good" detail="A photo or kind words, one at a time" onPress={() => router.push('/good')} last />
       </Group>
 
-      {/* One question a day (Ada's card) goes here, between the memory of the day and the rest */}
+      {/* one question a day about what my phone never saw: its answer lands in My story or on a person's page */}
+      <QuestionCard />
 
       <Section>More about me</Section>
       <Group>
