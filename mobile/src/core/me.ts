@@ -138,13 +138,16 @@ export function chatName(person: Person): string {
 }
 
 /**
- * The one soft line under a name on People: "Last in Aug 2025". Sorted by messages, the order already says who I wrote
- * to most, so the count only shows when the list is A to Z: "1,240 messages · last in Aug 2025". The person's own page
- * always has it.
+ * The one soft line under a name on People. Who they are to me, in my words, when I've said ("my grandfather"): that
+ * is what I'd want to see in a list of a thousand names, more than a date. Otherwise when we last wrote: "Last in Aug
+ * 2025". Someone who has died gets no "Last in": it reads as if they might still write; their line is only who they
+ * were to me, or nothing. No message counts in either order: who matters is not who wrote most, and the person's page
+ * has the numbers.
  */
-export function personRowLine(person: Pick<Person, 'messages' | 'last'>, order: Order = 'most'): string {
-  const last = when(person.last.slice(0, 7));
-  return order === 'name' ? `${count(person.messages, 'message')} · last in ${last}` : `Last in ${last}`;
+export function personRowLine(person: Pick<Person, 'last'>, who: string | null = null, gone = false): string {
+  if (who) return who;
+  if (gone) return '';
+  return `Last in ${when(person.last.slice(0, 7))}`;
 }
 
 /**

@@ -7,8 +7,10 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 
 import type { Person } from '../../core/life.ts';
-import { chatName, initials, personRowLine, type Order } from '../../core/me.ts';
+import { chatName, initials, personRowLine } from '../../core/me.ts';
+import { isGone, whoIs } from '../../core/people.ts';
 import { Avatar, Group, Icon, IconTile, Label, T, type IconName } from '../kit';
+import { useLife } from '../LifeContext';
 import { hue, space, type, useColors, type Hue } from '../theme';
 
 /** Text this much larger than usual, or more, is large text: rows put their parts under each other instead of side by
@@ -60,17 +62,18 @@ export function Bar({ done, total, track }: { done: number; total: number; track
   );
 }
 
-/** Someone I wrote to: their initials, name, and one soft line with when we last wrote (and how much, sorted A to Z).
- * A tap opens their page, which has the rest. The name is never cut: it wraps on spaces, and when the text is large
- * (`stacked`) the initials make way so the name has the whole row. */
-export function PersonRow({ person, last, stacked, order }: { person: Person; last?: boolean; stacked?: boolean; order?: Order }) {
+/** Someone I wrote to: their initials, name, and one soft line: who they are to me in my words, else when we last
+ * wrote (nothing of the kind for someone who has died). A tap opens their page, which has the rest. The name is never
+ * cut: it wraps on spaces, and when the text is large (`stacked`) the initials make way so the name has the whole row. */
+export function PersonRow({ person, last, stacked }: { person: Person; last?: boolean; stacked?: boolean }) {
   const c = useColors();
+  const { mine } = useLife();
   const name = chatName(person);
-  const line = personRowLine(person, order);
+  const line = personRowLine(person, whoIs(mine, person.name), isGone(mine, person.name));
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${name}, ${line}`}
+      accessibilityLabel={line ? `${name}, ${line}` : name}
       accessibilityHint="Opens a page about them"
       onPress={() => router.push({ pathname: '/person/[name]', params: { name: person.name } })}
       style={({ pressed }) => [styles.person, { backgroundColor: pressed ? c.field : 'transparent' }]}
@@ -79,9 +82,11 @@ export function PersonRow({ person, last, stacked, order }: { person: Person; la
       <View style={[styles.personBody, { borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line }]}>
         <View style={{ flex: 1, gap: 2 }}>
           <T kind="subheading">{name}</T>
-          <T kind="tiny" soft>
-            {line}
-          </T>
+          {line ? (
+            <T kind="tiny" soft>
+              {line}
+            </T>
+          ) : null}
         </View>
         <Icon name="chevron" size={14} color={c.faint} />
       </View>

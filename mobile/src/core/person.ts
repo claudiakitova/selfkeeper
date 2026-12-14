@@ -169,7 +169,7 @@ function after(text: string, at: number): string {
  * "in May"; the rest may be in any case. It looks the word up as plain text and checks only the two characters around
  * each place it finds: a long life has tens of thousands of lines, and a pattern built for every one of them took a
  * phone seventeen seconds. */
-function names(text: string, word: string): boolean {
+export function names(text: string, word: string): boolean {
   const low = text.toLowerCase();
   const wanted = word.toLowerCase();
   // lowercasing changes the length of a few rare letters; then the places no longer line up with the text as written
