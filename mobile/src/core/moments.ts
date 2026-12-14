@@ -56,6 +56,11 @@ function momentIndex(life: Life, replies: Replied): Index {
   return index;
 }
 
+/** Everything dated on one day ("2021-12-15"), from the index built once for the life: nothing is gone through again. */
+export function momentsOn(life: Life, day: string, replies: Replied = NO_REPLIES): Moment[] {
+  return momentIndex(life, replies).get(day.slice(5, 10))?.get(day) ?? [];
+}
+
 /**
  * Everything dated on this day of the year (MM-DD) in earlier years, the latest year first. With `replies`, my replies
  * in chats that day are moments too.

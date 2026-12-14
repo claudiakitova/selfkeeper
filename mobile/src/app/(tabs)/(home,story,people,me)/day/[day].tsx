@@ -1,4 +1,4 @@
-// One day: the date and how long ago, where I was (and the trip it was part of), that day's photos, what I wrote, what
+// One day: the date and how long ago, the line I wrote about it on Today, where I was (and the trip it was part of), that day's photos, what I wrote, what
 // was in my calendar, a first message or a book, and my replies in chats that day. Each part only when it has
 // something. Then the day before and the day after that have something, and the whole month. Each part's name is a
 // heading for a screen reader; a reply opens that person's page.
@@ -9,6 +9,7 @@ import { Pressable, View } from 'react-native';
 
 import { count, monthTitle, SHORT, when } from '../../../../core/dates.ts';
 import { dayHeading, daysWithSomething, dayView, neighbors, realDay } from '../../../../core/day.ts';
+import { mineKey, said } from '../../../../core/mine.ts';
 import { DayPhotos, DaySection, DaySteps, ReplyLine, WroteLine } from '../../../../ui/day/parts';
 import { Icon, Screen, T } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
@@ -18,7 +19,7 @@ import { SectionLabel } from '../../../../ui/today/SectionLabel';
 
 export default function DayScreen() {
   const { day: given } = useLocalSearchParams<{ day: string }>();
-  const { life, files, photos, today } = useLife();
+  const { life, files, photos, today, mine } = useLife();
   const c = useColors();
   const day = realDay(given);
   const placeOf = useCallback((id: string) => photos.get(id)?.place, [photos]);
@@ -38,6 +39,7 @@ export default function DayScreen() {
   const near = (other: string) => (other.startsWith(day.slice(0, 4)) ? `${SHORT[Number(other.slice(5, 7)) - 1]} ${Number(other.slice(8, 10))}` : when(other));
   const heading = dayHeading(day, today);
   const trip = view.trip;
+  const line = said(mine, mineKey.day(day));
 
   return (
     <Screen padTop={false}>
@@ -46,7 +48,13 @@ export default function DayScreen() {
         <T soft>{heading.under}</T>
       </View>
 
-      {view.empty ? <T soft>Nothing in my records for this day.</T> : null}
+      {view.empty && !line ? <T soft>Nothing in my records for this day.</T> : null}
+
+      {line ? (
+        <DaySection label="My line that day" tint="note">
+          <T>{line}</T>
+        </DaySection>
+      ) : null}
 
       {view.places.length || trip ? (
         <DaySection label="Where I was">

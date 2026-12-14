@@ -1,16 +1,18 @@
-// Today, the first screen: the greeting by the phone's clock, memories from this day in other years (the ones with the
-// most to remember first), two questions that change every day, what's coming up (birthdays too), someone to get back
-// in touch with, where my data ends, and the one next step in building my digital self. Plain rules, so they can be
+// Today, the page for this date: the date, this day in other years (thisday.ts), what's coming up (birthdays too),
+// someone to get back in touch with, where my data ends, and the one next step in building my digital self. Also the
+// questions and the example Ask can use (Today no longer shows them: asking lives on Me). Plain rules, so they can be
 // tested.
 
-import { addDays, count, dayNumber, joined, MONTH_NAMES, monthTitle, SHORT, when } from './dates.ts';
+import { addDays, count, dayNumber, joined, MONTH_NAMES, monthTitle, when } from './dates.ts';
 import type { Entry } from './ask.ts';
 import type { Life, Note, Person } from './life.ts';
-import { comingUp, onThisDay, plans, type Day, type Moment, type Replied } from './moments.ts';
+import { comingUp, plans, type Replied } from './moments.ts';
 import { firstName } from './person.ts';
 import type { Next } from './progress.ts';
 import { birthdayIn, birthdaysIn, byTrust, type BirthdayLine, type Found } from './birthdays.ts';
 import { casefold } from './text.ts';
+import type { Mine } from './mine.ts';
+import { speaksToday } from './thisday.ts';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -28,262 +30,8 @@ export function greeting(hour: number, firstName?: string): string {
 
 // ---------- memories ----------
 
-/** How many days either side of today a memory may come from at first; further only when those days are all one year. */
-export const NEAR = 3;
-const WINDOWS = [NEAR, 7, 14];
-/** How many pages of memories Today shows. */
-export const PAGES = 4;
-/** How many days back Today works out which memory came first on each day, so today's first is never yesterday's. */
-const LOOK_BACK = 13;
-/** How many of the last days' first memories today's first stays away from, when it can. */
-const RECENT = 6;
-
-/** A day in another year, with how many days from today's date it is (0 on this exact day). */
-export type Memory = Day & { shift: number };
-
-/** The kinds of moment that make a day worth opening: words of mine, a day of a trip, a first message with someone. */
-const BEST = new Set(['note', 'diary', 'post', 'kept', 'trip', 'first']);
-
-/**
- * What there is to remember on a day, from 3 down to 1: words of mine, a day inside a trip or my first message with
- * someone (3); photos away from where I lived that month (2); anything else, like photos in my own town (1). `home` is
- * where I lived that month, when it's known; `placeOf` gives a photo's place.
- */
-export function worth(day: Day, home: string | undefined, placeOf: (id: string) => string | null | undefined): number {
-  if (day.moments.some((m) => BEST.has(m.kind))) return 3;
-  const ids = day.moments.find((m) => m.kind === 'photos')?.photoIds ?? [];
-  if (ids.some((id) => { const place = placeOf(id); return !!place && place !== home; })) return 2;
-  return 1;
-}
-
-/** The same day of the year `shift` days away, in earlier years: never today itself or a day still to come. */
-function shifted(life: Life, today: string, shift: number, replies: Replied): Memory[] {
-  const day = addDays(today, shift);
-  return onThisDay(life, day, replies)
-    .filter((found) => found.day < today)
-    .map((found) => ({ ...found, shift, yearsAgo: shift ? Math.round((dayNumber(today) - dayNumber(found.day)) / 365.25) : found.yearsAgo }))
-    .filter((found) => found.yearsAgo >= 1);
-}
-
-/**
- * What a memory page says: how long ago, one main line and a small line under it. A page is either words (my note, a
- * post, my reply in a chat, a trip...) on a calm card, or that day's photos filling the card: never both, so a picture is
- * never read as a picture of what I wrote.
- */
-export type MemoryCard = {
-  /** the photo that fills a photos page; null on a words page */
-  photoId: string | null;
-  /** the kind of the main line's moment ("note", "trip", "reply"...), or "photos" on a photos page */
-  kind: string;
-  /** "3 years ago", with the date when it isn't this exact day: "3 years ago · Aug 13" */
-  ago: string;
-  /** over the main line, for my reply: what the other person wrote ("Leo wrote: What do you want for dinner?") */
-  before: string;
-  title: string;
-  /** the rest of a note in my words: "At Anna's birthday party." */
-  body: string;
-  /** under the title: where the words come from ("my note"), or for photos alone how many that day, or the date */
-  detail: string;
-  /** the day it opens: "2021-08-13" */
-  day: string;
-  /** that day's month: "2021-08" */
-  month: string;
-  /** days from today's date (0 on this exact day) */
-  shift: number;
-  /** the place of a photos page, or the person of a reply or a first message: two pages of one year differ in this */
-  who: string;
-  /** everything on the card, for a screen reader */
-  label: string;
-};
-
-/** Where a moment comes from, in my words: "my note", "my Instagram post". Trips and photos need no word. */
-function from(moment: Moment): string {
-  if (moment.kind === 'post') return `my ${moment.text.slice(0, moment.text.indexOf(': '))} post`;
-  const words: Record<string, string> = { note: 'my note', diary: 'my diary', calendar: 'my calendar', kept: 'my Keep notes', first: 'my chats' };
-  return words[moment.kind] ?? '';
-}
-
-/** The main line of a moment: a note's title, a post's words, a diary line folded until it's opened. */
-function headline(moment: Moment): string {
-  if (moment.kind === 'diary') return 'From my diary';
-  if (moment.kind === 'note') {
-    const cut = moment.text.indexOf(': ');
-    return cut > 0 ? moment.text.slice(0, cut) : moment.text;
-  }
-  if (moment.kind === 'post') return moment.text.slice(moment.text.indexOf(': ') + 2);
-  return moment.text;
-}
-
-/** "2 photos that day". */
-const photosThatDay = (n: number) => `${count(n, 'photo')} that day`;
-
-/**
- * The pages for one day in another year: a words page when the day has words of mine (or a trip, a calendar line...),
- * a page for my first reply in a chat that day, and a photos page when it has photos. `placeOf` gives a photo's place,
- * when it's known.
- */
-export function memoryCards(day: Day, shift: number, placeOf: (id: string) => string | null | undefined): MemoryCard[] {
-  const ids = day.moments.find((m) => m.kind === 'photos')?.photoIds ?? [];
-  // my own words, a trip or a first message before a calendar line or a book
-  const words = day.moments.filter((m) => m.kind !== 'photos' && m.kind !== 'reply').sort((a, b) => Number(BEST.has(b.kind)) - Number(BEST.has(a.kind)));
-  const reply = day.moments.find((m) => m.kind === 'reply');
-  const ago = `${count(day.yearsAgo, 'year')} ago${shift ? ` · ${SHORT[Number(day.day.slice(5, 7)) - 1]} ${Number(day.day.slice(8, 10))}` : ''}`;
-  const said = `${count(day.yearsAgo, 'year')} ago, ${when(day.day)}`;
-  const base = { ago, day: day.day, month: day.day.slice(0, 7), shift };
-  const out: MemoryCard[] = [];
-  const main = words[0];
-  if (main) {
-    const title = headline(main);
-    const detail = from(main) || when(day.day);
-    const body = main.kind === 'note' && main.text.includes(': ') ? main.text.slice(main.text.indexOf(': ') + 2) : '';
-    const who = main.kind === 'first' ? main.text.replace('First message with ', '') : '';
-    out.push({ ...base, photoId: null, kind: main.kind, before: '', title, body, detail, who, label: `${said}. ${title}. ${detail}.` });
-  }
-  if (reply?.person) {
-    const name = firstName({ name: reply.person, group: false });
-    const before = `${name} wrote: ${reply.said ?? ''}`;
-    const detail = `my reply to ${name}`;
-    out.push({ ...base, photoId: null, kind: 'reply', before, title: reply.text, body: '', detail, who: reply.person, label: `${said}. ${before}. I answered: ${reply.text}.` });
-  }
-  if (ids.length) {
-    const place = placeOf(ids[0]) ?? null;
-    const title = place ?? photosThatDay(ids.length);
-    const detail = place ? photosThatDay(ids.length) : when(day.day);
-    out.push({ ...base, photoId: ids[0], kind: 'photos', before: '', title, body: '', detail, who: place ?? '', label: `${said}. ${title}. ${detail}.` });
-  }
-  return out;
-}
-
-/**
- * How much a page has to remember: my own words, a trip or a first message (4); my reply in a chat (3); photos away
- * from where I lived that month (2); a calendar line or a book (1.5); photos in my own town (1).
- */
-function pageWorth(card: MemoryCard, home: string | undefined): number {
-  if (card.kind === 'photos') return card.who && card.who !== home ? 2 : 1;
-  if (card.kind === 'reply') return 3;
-  return BEST.has(card.kind) ? 4 : 1.5;
-}
-
-const cardKey = (card: Pick<MemoryCard, 'day' | 'kind'>) => `${card.day}:${card.kind}`;
-
-/** The memory pages of one day, before thinking of the days before it: every page near the day, best first. */
-function candidates(life: Life, today: string, placeOf: (id: string) => string | null | undefined, replies: Replied): MemoryCard[] {
-  let found: { card: MemoryCard; worth: number; n: number }[] = [];
-  const seen = new Set<number>();
-  for (const near of WINDOWS) {
-    for (let shift = -near; shift <= near; shift++) {
-      if (seen.has(shift)) continue;
-      seen.add(shift);
-      for (const day of shifted(life, today, shift, replies)) {
-        for (const card of memoryCards(day, shift, placeOf)) found.push({ card, worth: pageWorth(card, life.homes.get(card.month)), n: found.length });
-      }
-    }
-    // near days are enough when they hold more than one year; otherwise look a little further
-    if (new Set(found.map(({ card }) => card.day.slice(0, 4))).size >= 2) break;
-  }
-  found = found.sort(
-    (a, b) =>
-      b.worth - a.worth ||
-      Math.abs(a.card.shift) - Math.abs(b.card.shift) ||
-      (a.card.day < b.card.day ? 1 : a.card.day > b.card.day ? -1 : 0) ||
-      a.card.shift - b.card.shift ||
-      a.n - b.n,
-  );
-  return found.map(({ card }) => card);
-}
-
-/** The pages for one day: the first is the best page not shown first on the last days (`recent`, yesterday first),
- * from this day or the days just before it when it can, and
- * then the others for variety: another year first, then another kind of page, then another place or person, the more
- * to remember first. Two
- * pages of only photos of one place in one year are one memory, and so are two replies to one person. */
-function pick(cards: MemoryCard[], recent: string[], limit: number): MemoryCard[] {
-  if (!cards.length) return [];
-  // a day still to come this year leads only when nothing else can, so a memory isn't used up before its own date
-  // (and never the day before its date, when anything else can)
-  const order = [...cards.filter((card) => card.shift <= 0), ...cards.filter((card) => card.shift > 1), ...cards.filter((card) => card.shift === 1)];
-  // the best page of this exact day leads on its day, even when it was first a few days ago (never two days running)
-  const exact = order[0].shift === 0 && cardKey(order[0]) !== recent[0] ? order[0] : undefined;
-  const lead = exact ?? order.find((card) => !recent.includes(cardKey(card))) ?? order.find((card) => cardKey(card) !== recent[0]) ?? order[0];
-  const out = [lead];
-  const years = new Set([lead.day.slice(0, 4)]);
-  const whos = new Set([lead.who].filter(Boolean));
-  const kinds = new Set([lead.kind === 'photos' ? 'photos' : lead.kind === 'reply' ? 'reply' : 'words']);
-  const kindOf = (card: MemoryCard) => (card.kind === 'photos' ? 'photos' : card.kind === 'reply' ? 'reply' : 'words');
-  const same = (a: MemoryCard, b: MemoryCard) => a.kind === b.kind && a.day.slice(0, 4) === b.day.slice(0, 4) && a.who === b.who && (a.kind === 'photos' || a.kind === 'reply');
-  const left = cards.filter((card) => card !== lead);
-  while (out.length < limit) {
-    let best = -1;
-    let bestScore = -1;
-    left.forEach((card, i) => {
-      if (out.some((taken) => same(taken, card))) return;
-      const score = (years.has(card.day.slice(0, 4)) ? 0 : 4) + (kinds.has(kindOf(card)) ? 0 : 2) + (card.who && !whos.has(card.who) ? 1 : 0);
-      if (score > bestScore) {
-        best = i;
-        bestScore = score;
-      }
-    });
-    if (best < 0) break;
-    const [card] = left.splice(best, 1);
-    out.push(card);
-    years.add(card.day.slice(0, 4));
-    if (card.who) whos.add(card.who);
-    kinds.add(kindOf(card));
-  }
-  return out;
-}
-
-/**
- * The memories Today shows: what happened on this day in other years, and on the days up to three days either side
- * (up to two weeks when those days are all from one year). My own words come first, then my replies in chats, then
- * photos away from home, then the rest; the first page is never the one that came first yesterday (nor, when there is
- * enough, on any of the last six days), so every day opens on another memory. The other pages go to other years first,
- * then to another kind (words, a reply, photos), then to other places and people. `replies` are my replies in chats (FileLife.replies). `near` is true when any page
- * is from a day other than this exact one.
- */
-export function memories(
-  life: Life,
-  today: string,
-  placeOf: (id: string) => string | null | undefined = () => undefined,
-  replies: Replied = [],
-  limit = PAGES,
-): { cards: MemoryCard[]; near: boolean } {
-  const recent: string[] = [];
-  let cards: MemoryCard[] = [];
-  for (let back = LOOK_BACK; back >= 0; back--) {
-    const day = addDays(today, -back);
-    cards = pick(candidates(life, day, placeOf, replies), recent, back ? 1 : limit);
-    if (cards[0]) recent.unshift(cardKey(cards[0]));
-    recent.length = Math.min(recent.length, RECENT);
-  }
-  return { cards, near: cards.some((card) => card.shift !== 0) };
-}
-
-// ---------- the memory pages on screen ----------
-
-/** What identifies the pages on screen: the cards and the width they were laid out for. A new one starts on page 1. */
-export function pagesKey(cards: Pick<MemoryCard, 'day' | 'kind'>[], width: number): string {
-  return `${cards.map(cardKey).join('|')}@${width}`;
-}
-
-/** The page the dots light: the page kept for these very pages, or page 1 when the pages changed since (new cards, a
- * new width), never past the last. So a dot never lights for a card that isn't showing. */
-export function pageShown(kept: { pages: string; page: number }, pages: string, count: number): number {
-  return kept.pages === pages ? Math.max(0, Math.min(kept.page, count - 1)) : 0;
-}
-
-/** A finger or a mouse that moves further than this between down and up was dragging, not tapping. */
-export const SLOP = 10;
-/** A drag this long across a card turns the page where the pages don't scroll by themselves (a mouse in a browser). */
-export const TURN = 40;
-
-/** What a press on a memory card was, from how far it moved between down and up: a tap opens the day, a drag never
- * does; a long sideways drag turns the page (left to the next, right to the one before). */
-export function gesture(dx: number, dy: number): 'tap' | 'next' | 'before' | 'drag' {
-  if (Math.abs(dx) <= SLOP && Math.abs(dy) <= SLOP) return 'tap';
-  if (Math.abs(dx) > TURN && Math.abs(dx) > Math.abs(dy)) return dx < 0 ? 'next' : 'before';
-  return 'drag';
-}
+// This day, every year, and the memories built on it (Me shows the first), live in thisday.ts.
+export { memories, type MemoryCard } from './thisday.ts';
 
 // ---------- questions ----------
 
@@ -635,13 +383,22 @@ export const AHEAD = 45;
 
 /**
  * What's coming up, at most three: birthdays, anniversaries from my calendar, of my own notes and trips, and my plans,
- * the nearest first, all in the next 45 days. The next birthday is always there, however far ("Anna's birthday, in 3
- * months"). When nothing else is that near, the next one after it, a birthday before an anniversary. Today's
- * anniversaries of notes and trips are left to On this day. `replies` and `me` are for birthdays (yearlyDates).
+ * the nearest first, all in the next 45 days, and the next birthday of someone living however far ("Anna's birthday, in
+ * 3 months"). Nothing further than that. Today's anniversaries of notes and trips are left to This day, every year.
+ * Someone I marked gone or quiet (`mine`) is never here: a gone person's birthday is a quiet day (thisday.ts), not a
+ * reminder to write. `replies` and `me` are for birthdays; `dates` is yearlyDates when it was already worked out.
  */
-export function upcoming(life: Life, today: string, n = 3, replies: Replied = [], me: Set<string> = new Set()): Coming[] {
+export function upcoming(
+  life: Life,
+  today: string,
+  n = 3,
+  replies: Replied = [],
+  me: Set<string> = new Set(),
+  dates: Coming[] = yearlyDates(life, today, replies, me),
+  mine: Mine = {},
+): Coming[] {
   const items: (Coming & { at: string })[] = [];
-  for (const item of yearlyDates(life, today, replies, me)) items.push({ ...item, at: item.day as string });
+  for (const item of dates) if (!item.person || speaksToday(mine, item.person)) items.push({ ...item, at: item.day as string });
   for (const item of comingUp(life, today, 366)) {
     if (item.kind !== 'anniversary' || item.day <= today || yearly(item.text)) continue;
     if (item.from && birthdayNote(life, item.from, item.text.replace(/^\d+ years? since: /u, ''))) continue;
@@ -668,14 +425,7 @@ export function upcoming(life: Life, today: string, n = 3, replies: Replied = []
   const limit = addDays(today, AHEAD);
   const birthday = items.find((item) => item.birthday);
   let out = items.filter((item) => item.at <= limit).slice(0, n);
-  if (!out.length) {
-    // nothing near: the next birthday, then the next of the rest
-    const other = items.find((item) => item !== birthday);
-    out = [birthday, other].filter((item): item is Coming & { at: string } => !!item).slice(0, n);
-    if (birthday && other && !other.birthday) return out.map(({ at: _, ...item }) => item);
-  } else if (birthday && !out.includes(birthday)) {
-    out = [...out.slice(0, n - 1), birthday];
-  }
+  if (birthday && !out.includes(birthday)) out = [...out.slice(0, n - 1), birthday];
   return out.sort((a, b) => dayNumber(a.at) - dayNumber(b.at) || a.text.localeCompare(b.text)).map(({ at: _, ...item }) => item);
 }
 
@@ -686,12 +436,12 @@ export type BackInTouch = { name: string; line: string; detail: string };
 /**
  * One person to get back in touch with: one to one, at least 50 messages, and the last one more than six months
  * before the end of my data (not before today: when the data is old, everyone would look lost). The one I wrote most
- * with first; each week the next. Null when nobody fits.
+ * with first; each week the next. Never someone I marked gone or quiet (`mine`). Null when nobody fits. `end` is
+ * where my data ends, when it was already worked out.
  */
-export function backInTouch(life: Life, today: string): BackInTouch | null {
-  const end = dataEnd(life, today);
+export function backInTouch(life: Life, today: string, mine: Mine = {}, end: string | null = dataEnd(life, today)): BackInTouch | null {
   if (!end) return null;
-  const people = quiet(life.people, end);
+  const people = quiet(life.people, end).filter((p) => speaksToday(mine, p.name));
   if (!people.length) return null;
   const week = Math.floor((dayNumber(today) + 3) / 7); // weeks start on a Monday
   const person = people[((week % people.length) + people.length) % people.length];
