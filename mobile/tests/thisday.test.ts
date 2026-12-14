@@ -201,6 +201,23 @@ test('when someone died, as I wrote it: a day, a month, or not a date', () => {
   assert.equal(goneWhen('2026'), null);
   assert.equal(goneWhen('last spring'), null);
   assert.equal(goneWhen('February 30, 2026'), null);
+  // a month is a whole month name or a short form, never the start of another word (checker, round 5)
+  for (const words of ['maybe 2025', 'decided 2024', 'junior 2019', 'married 2020', 'Mayor 2021', 'decent 2022', 'augmented 2023', 'janitor 2018', 'octopus 2017', 'novel 2016', 'mart 2015', 'июньский 2014', 'майка 2013', 'декада 2012', 'августейший 2011']) {
+    assert.equal(goneWhen(words), null, words);
+  }
+  assert.equal(goneWhen('Sept 3, 2025'), '2025-09-03');
+  assert.equal(goneWhen('in Dec. 2024'), '2024-12');
+  assert.equal(goneWhen('May 2025'), '2025-05');
+  assert.equal(goneWhen('в марте 2026'), '2026-03');
+  assert.equal(goneWhen('3 сентября 2025'), '2025-09-03');
+  assert.equal(goneWhen('декабрь 2024'), '2024-12');
+  assert.equal(goneWhen('June 2019'), '2019-06');
+  // none of these makes a quiet day in Mira's year
+  const end = dataEnd(life, '2026-12-13');
+  for (let n = 0; n < 366; n++) {
+    const today = addDays('2026-01-01', n);
+    assert.deepEqual(quietDays(life, today, { [mineKey.personGone('Grandpa')]: 'maybe 2025', [mineKey.personGone('Leo Hart')]: 'decided 2024' }, files.replies, [], end), [], today);
+  }
 });
 
 test('a quiet day for a loss: their birthday, the day I wrote, the day of our last message; never for someone living', () => {

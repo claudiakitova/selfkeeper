@@ -297,21 +297,28 @@ export type QuietDay = {
   words: { text: string; who: string; day: string } | null;
 };
 
-const MONTHS_EN = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-const MONTHS_RU = ['янв', 'фев', 'мар', 'апр', 'ма', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+/** Each month's whole names and the short forms people write, in English and Russian (the nominative, «марта» and «в
+ * марте»): a word is a month only when it is one of these, so "maybe", "decided" and "junior" are not May, December and
+ * June. */
+const MONTH_WORDS: string[][] = [
+  ['january', 'jan', 'январь', 'января', 'январе', 'янв'],
+  ['february', 'feb', 'февраль', 'февраля', 'феврале', 'фев', 'февр'],
+  ['march', 'mar', 'март', 'марта', 'марте', 'мар'],
+  ['april', 'apr', 'апрель', 'апреля', 'апреле', 'апр'],
+  ['may', 'май', 'мая', 'мае'],
+  ['june', 'jun', 'июнь', 'июня', 'июне', 'июн'],
+  ['july', 'jul', 'июль', 'июля', 'июле', 'июл'],
+  ['august', 'aug', 'август', 'августа', 'августе', 'авг'],
+  ['september', 'sep', 'sept', 'сентябрь', 'сентября', 'сентябре', 'сен', 'сент'],
+  ['october', 'oct', 'октябрь', 'октября', 'октябре', 'окт'],
+  ['november', 'nov', 'ноябрь', 'ноября', 'ноябре', 'ноя', 'нояб'],
+  ['december', 'dec', 'декабрь', 'декабря', 'декабре', 'дек'],
+];
+const MONTH_OF = new Map<string, number>(MONTH_WORDS.flatMap((words, i) => words.map((word) => [word, i + 1] as [string, number])));
 
+/** The month a whole word names ("March", "mar", «марта»), or null. */
 function monthOf(word: string): number | null {
-  const w = word.toLowerCase();
-  const en = MONTHS_EN.findIndex((m) => w.startsWith(m));
-  if (en >= 0 && /^\p{Script=Latin}+\.?$/u.test(w)) return en + 1;
-  // «май», «мая», «марта»: «ма» alone is May only when the word is short
-  if (/^\p{Script=Cyrillic}+$/u.test(w)) {
-    if (w.startsWith('мар')) return 3;
-    const ru = MONTHS_RU.findIndex((m) => m !== 'ма' && w.startsWith(m));
-    if (ru >= 0) return ru + 1;
-    if (w === 'май' || w === 'мая' || w === 'мае') return 5;
-  }
-  return null;
+  return MONTH_OF.get(word.toLowerCase().replace(/ё/g, 'е')) ?? null;
 }
 
 /**
