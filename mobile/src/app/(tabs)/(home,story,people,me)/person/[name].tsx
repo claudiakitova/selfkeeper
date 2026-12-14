@@ -137,7 +137,7 @@ export default function PersonPage() {
           ) : null}
         </View>
       </View>
-      <WhoLine person={person} named={ready} />
+      <WhoLine key={person.name} person={person} named={ready} />
       {gone ? (
         <T>{goneLine(person, goneWhen(mine, person.name))}</T>
       ) : (
@@ -196,7 +196,7 @@ export default function PersonPage() {
         <T soft>{talked.line}</T>
       ) : null}
 
-      <Marks person={person} />
+      <Marks key={person.name} person={person} />
     </Screen>
   );
 }

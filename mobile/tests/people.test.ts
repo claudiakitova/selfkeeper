@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
+import { typed, withTyping } from '../src/core/about.ts';
 import { records } from '../src/core/ask.ts';
 import { buildLife, type Person } from '../src/core/life.ts';
 import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
@@ -26,6 +27,8 @@ import {
   theirWords,
   warmth,
   whoIs,
+  GONE_TYPING,
+  WHO_TYPING,
   whenWeTalked,
   whoWords,
   whoSuggestions,
@@ -263,4 +266,26 @@ test('who someone is to me is asked in the past tense once I said they have died
   const gone = whoWords('Grandpa', true);
   assert.deepEqual(gone, { ask: 'Who was Grandpa to me?', field: 'Who was Grandpa to me', change: 'Change who Grandpa was to me', close: 'One of my people: Grandpa' });
   for (const words of Object.values(gone)) assert.doesNotMatch(words, /\bis\b/);
+});
+
+test("what I type about someone before Keep is kept per field and per person: two Annas and a name with a colon never share it", () => {
+  const anna = mineKey.personIs('Anna Berg');
+  const other = mineKey.personIs('Anna Novak');
+  const colon = mineKey.personIs('Lena: Brno office');
+  const lena = mineKey.personIs('Lena');
+  assert.equal(new Set([anna, other, colon, lena]).size, 4);
+  assert.notEqual(WHO_TYPING, GONE_TYPING);
+  // what I typed for Anna Berg, left before Keep, comes back for her and for no one else
+  let typing = withTyping({}, anna, 'my friend from Brno');
+  typing = withTyping(typing, colon, 'my colleague in Brno');
+  assert.equal(typed(typing, anna), 'my friend from Brno');
+  assert.equal(typed(typing, other), null);
+  assert.equal(typed(typing, lena), null);
+  assert.equal(typed(typing, colon), 'my colleague in Brno');
+  // the same words as kept are not typing; Keep or Cancel forgets it
+  assert.equal(typed(withTyping(typing, anna, 'my friend', 'my friend'), anna), null);
+  // the marks of a name with a colon stay with that name
+  const mine = withMine({}, mineKey.personGone('Lena: Brno office'), 'yes');
+  assert.equal(isGone(mine, 'Lena: Brno office'), true);
+  assert.equal(isGone(mine, 'Lena'), false);
 });

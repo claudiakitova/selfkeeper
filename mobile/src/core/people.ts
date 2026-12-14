@@ -50,6 +50,11 @@ export function isClose(mine: Mine, name: string): boolean {
   return marked(mine, mineKey.personClose(name));
 }
 
+/** The stores that keep what I typed into a person's fields before Keep (ui/me/typing.ts), one per field so two fields
+ * on one page never write over each other; inside, by the field's key in mine.ts, so each person has their own. */
+export const WHO_TYPING = 'person-is-typing';
+export const GONE_TYPING = 'person-gone-typing';
+
 /** My own key for "I said no to choosing my people for now": People invites it only until then. Not one of mine.ts's
  * keys yet; the lead may move it there. */
 export const MY_PEOPLE_ASKED = 'people:my-people-asked';
