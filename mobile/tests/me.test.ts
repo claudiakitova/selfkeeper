@@ -120,13 +120,15 @@ test('people: found by a name in the other alphabet or by a short name', () => {
   assert.deepEqual(findPeople(russian, 'constructor').people, []);
 });
 
-test("a person's row on People says when we last wrote; the count only when sorted A to Z", () => {
-  // Dec 13: every row said "1,240 messages · last in Aug 2025", though the order already says who I wrote to most
+test("a person's row on People: who they are to me in my words, else when we last wrote; never a count", () => {
+  // Dec 13: every row said "1,240 messages · last in Aug 2025"; who matters is not who wrote most
   const anna = life.people.find((p) => p.name === 'Anna Berg')!;
   assert.equal(personRowLine(anna), 'Last in Aug 2025');
-  assert.equal(personRowLine(anna, 'most'), 'Last in Aug 2025');
-  assert.equal(personRowLine(anna, 'name'), '1,240 messages · last in Aug 2025');
-  assert.equal(personRowLine({ messages: 1, last: '2021-03-14' }, 'name'), '1 message · last in Mar 2021');
+  assert.equal(personRowLine(anna, 'my closest friend'), 'my closest friend');
+  // someone who has died: never "Last in", as if they might still write; only who they were to me, or nothing
+  const grandpa = life.people.find((p) => p.name === 'Grandpa')!;
+  assert.equal(personRowLine(grandpa, null, true), '');
+  assert.equal(personRowLine(grandpa, 'my grandfather', true), 'my grandfather');
 });
 
 test('"In touch most" shows only when it names someone the people I wrote to most do not', () => {

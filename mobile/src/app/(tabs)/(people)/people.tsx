@@ -170,7 +170,7 @@ export default function People() {
       {shown.length ? (
         <Group>
           {shown.map((person, i) => (
-            <PersonRow key={person.name} person={person} last={i === shown.length - 1} stacked={stacked} order={order} />
+            <PersonRow key={person.name} person={person} last={i === shown.length - 1} stacked={stacked} />
           ))}
         </Group>
       ) : (
@@ -186,7 +186,7 @@ export default function People() {
           <SectionHeading title="Group chats" detail={`${found.groups.length}`} label={headingWords('Group chats', found.groups.length, 'group chat', 'group chats')} />
           <Group>
             {groups.map((person, i) => (
-              <PersonRow key={person.name} person={person} last={i === groups.length - 1} stacked={stacked} order={order} />
+              <PersonRow key={person.name} person={person} last={i === groups.length - 1} stacked={stacked} />
             ))}
           </Group>
         </>

@@ -1,0 +1,257 @@
+// What I said about the people in my life, and what a person's page and People make of it: who someone is to me in my
+// own words, that someone has died or that I keep them out of Today, the few I call my people, the warmest things they
+// wrote me, and the few lines I'd want before I call them. My words come from the one store (mine.ts); nothing here
+// fills them in by itself: what the app finds in my notes is offered as a suggestion with its source.
+//
+// Phone only: these rules read what I typed on the phone (mine.ts), so the Python toolkit has no twin of them.
+//
+// For other features: whoIs, isGone, isQuiet, outOfTouch and isClose are the ones to import. Today, Ask and Me should
+// never suggest getting in touch with someone for whom outOfTouch is true, and never count at them.
+
+import type { Entry } from './ask.ts';
+import { when } from './dates.ts';
+import type { Life, Person } from './life.ts';
+import { marked, mineKey, said, type Mine } from './mine.ts';
+import { firstName, names } from './person.ts';
+import type { Pair } from './twin.ts';
+
+// ---------- my marks ----------
+
+/** Who this person is to me, in my words ("my grandfather"), or null when I haven't said. `name` as People lists it. */
+export function whoIs(mine: Mine, name: string): string | null {
+  return said(mine, mineKey.personIs(name));
+}
+
+/** True when I said this person has died. */
+export function isGone(mine: Mine, name: string): boolean {
+  return marked(mine, mineKey.personGone(name));
+}
+
+/** When they died, as I said it ("March 2026"), or null when I didn't say when. */
+export function goneWhen(mine: Mine, name: string): string | null {
+  const words = said(mine, mineKey.personGone(name));
+  return words && words.toLowerCase() !== 'yes' ? words : null;
+}
+
+/** True when I asked to keep this person out of Today. */
+export function isQuiet(mine: Mine, name: string): boolean {
+  return marked(mine, mineKey.personQuiet(name));
+}
+
+/** True when nothing should suggest getting in touch with this person or count at them: they have died, or I keep them
+ * out of Today. */
+export function outOfTouch(mine: Mine, name: string): boolean {
+  return isGone(mine, name) || isQuiet(mine, name);
+}
+
+/** True when I chose this person as one of my people. */
+export function isClose(mine: Mine, name: string): boolean {
+  return marked(mine, mineKey.personClose(name));
+}
+
+/** My own key for "I said no to choosing my people for now": People invites it only until then. Not one of mine.ts's
+ * keys yet; the lead may move it there. */
+export const MY_PEOPLE_ASKED = 'people:my-people-asked';
+
+const AT = /^(?:in|on|at|around|about|last|this|early|late|yesterday|today|recently|в|во|на|около|вчера|недавно)(?:\s|$)/iu;
+
+/**
+ * The line that says it, in my words: "Grandpa died in March 2026." when I said when, "Grandpa has died." when I
+ * didn't. What I typed is kept as I typed it: "on March 3" reads "Grandpa died on March 3.", never "in on".
+ */
+export function goneLine(person: Pick<Person, 'name' | 'group'>, whenSaid: string | null): string {
+  const first = firstName(person);
+  if (!whenSaid) return `${first} has died.`;
+  const words = whenSaid.replace(/[.\s]+$/, '');
+  return `${first} died ${AT.test(words) ? words : `in ${words}`}.`;
+}
+
+/** The people I chose, A to Z; group chats too if I chose them. One look per person. */
+export function myPeople(people: Person[], mine: Mine): Person[] {
+  return people.filter((person) => isClose(mine, person.name)).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * Who People suggests as my people when I've chosen nobody yet: the few I wrote with most in the last year of my chats
+ * (the twelve months up to my newest one, not up to today, so an old copy still has a last year), never a group chat,
+ * never someone who died or that I keep out of Today, never someone already chosen. Most first. Only a suggestion: each
+ * is added by my own tap.
+ */
+export function suggestClose(life: Pick<Life, 'months' | 'people'>, mine: Mine, limit = 4): string[] {
+  let newest = '';
+  for (const [month, view] of life.months) if (view.talk.length && month > newest) newest = month;
+  if (!newest) return [];
+  const from = `${Number(newest.slice(0, 4)) - 1}${newest.slice(4, 7)}`;
+  const groups = new Set(life.people.filter((p) => p.group).map((p) => p.name));
+  const total = new Map<string, number>();
+  for (const [month, view] of life.months) {
+    if (month <= from || month > newest) continue;
+    for (const [name, n] of view.talk) if (!groups.has(name)) total.set(name, (total.get(name) ?? 0) + n);
+  }
+  return [...total]
+    .filter(([name]) => !outOfTouch(mine, name) && !isClose(mine, name))
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, limit)
+    .map(([name]) => name);
+}
+
+// ---------- who they are to me: suggestions from my own lines ----------
+
+/** Words that say who someone is to me, in English and Russian: a line with them is the better suggestion. */
+const KIN =
+  /(?<![\p{L}\p{N}_])(?:my|our|мой|моя|мои|наш|наша)\s+(?:\p{L}+\s+)?(?:grand\p{L}*|mother|father|mom|mum|dad|sister|brother|aunt|uncle|cousin|son|daughter|wife|husband|partner|boyfriend|girlfriend|friend|best friend|colleague|boss|teacher|neighbou?r|godmother|godfather|бабушк\p{L}*|дедушк\p{L}*|мам\p{L}*|пап\p{L}*|сестр\p{L}*|брат\p{L}*|тёт\p{L}*|тет\p{L}*|дяд\p{L}*|сын\p{L}*|доч\p{L}*|жен\p{L}*|муж\p{L}*|друг\p{L}*|подруг\p{L}*|коллег\p{L}*|учител\p{L}*|сосед\p{L}*)/iu;
+
+/**
+ * What the app may offer as who someone is to me: my own notes and posts that name them (person.ts: mentions), the ones
+ * that say who they are to me ("my grandfather", "моя подруга") first, then the newest. A few at most, each with its
+ * date and kind as the source; the words are cut at the first sentence so a suggestion stays a line.
+ */
+export function whoSuggestions(named: Entry[], limit = 2): { day: string; kind: string; words: string }[] {
+  const scored = named.map((entry) => ({ entry, kin: KIN.test(entry.text) ? 1 : 0 }));
+  scored.sort((a, b) => b.kin - a.kin || (a.entry.day < b.entry.day ? 1 : a.entry.day > b.entry.day ? -1 : 0));
+  const out: { day: string; kind: string; words: string }[] = [];
+  const seen = new Set<string>();
+  for (const { entry } of scored) {
+    const words = firstSentence(entry.text);
+    if (!words || seen.has(words.toLowerCase())) continue;
+    seen.add(words.toLowerCase());
+    out.push({ day: entry.day, kind: entry.kind, words });
+    if (out.length === limit) break;
+  }
+  return out;
+}
+
+/** "Grandpa turned 90: The whole family came." → "Grandpa turned 90". At most 90 characters, cut on a space. */
+function firstSentence(text: string): string {
+  const cut = text.split(/(?<=[.!?])\s|:\s/)[0].trim().replace(/[.!?]+$/, '');
+  if (cut.length <= 90) return cut;
+  const at = cut.lastIndexOf(' ', 90);
+  return `${cut.slice(0, at > 40 ? at : 90)}...`;
+}
+
+/** "From my note, Jun 18, 2023", the source of a suggestion. */
+export function sourceWords(kind: string, day: string): string {
+  return `From ${kind.startsWith('my ') ? kind : `my ${kind}`}, ${when(day)}`;
+}
+
+// ---------- their words to me ----------
+
+/** Words and phrases that make a message warm, in English and Russian, with how warm. Lower case, ё as е. */
+const WARM: [string, number][] = [
+  ['love you', 3], ['love u', 3], ['luv you', 3], ['miss you', 3], ['proud of you', 3], ['so proud', 3],
+  ['люблю', 3], ['скучаю', 3], ['горжусь', 3],
+  ['happy birthday', 2], ['congratulations', 2], ['congrats', 2], ['sweetheart', 2], ['darling', 2], ['honey', 2],
+  ['hugs', 2], ['big hug', 2], ['kisses', 2], ['xoxo', 2], ["you're the best", 2], ['you are the best', 2],
+  ['thinking of you', 2], ['so happy for you', 2], ['so glad', 2], ['my dear', 2], ['take care of yourself', 2],
+  ['с днем рождения', 2], ['с днюхой', 2], ['поздравляю', 2], ['обнимаю', 2], ['целую', 2], ['родная', 2], ['родной', 2],
+  ['солнышко', 2], ['милая', 2], ['дорогая моя', 2], ['думаю о тебе', 2], ['рада за тебя', 2], ['рад за тебя', 2],
+  ['береги себя', 2], ['ты лучшая', 2], ['ты лучший', 2],
+  ['thank you', 1], ['thanks', 1], ['dear', 1], ['take care', 1], ['nice work', 1], ['well done', 1], ['great job', 1],
+  ['sleep well', 1], ['good luck', 1], ['спасибо', 1], ['молодец', 1], ['удачи', 1], ['спокойной ночи', 1], ['дорогая', 1],
+];
+const WARMTH = new Map(WARM);
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** All the phrases in one pattern, made once: a long life has twenty thousand replies. Longest first, so "love you"
+ * wins over a shorter phrase inside it. */
+const WARM_PATTERN = new RegExp(
+  `(?<![\\p{L}\\p{N}_])(?:${[...WARMTH.keys()].sort((a, b) => b.length - a.length).map(escape).join('|')})(?![\\p{L}\\p{N}_])`,
+  'gu',
+);
+const HEARTS = /[❤♥💕💖💗💓💞💘💝😘🥰😍🤗]/u;
+
+/** How warm a message is: its warm phrases added up, a heart or a hug counted once. 0 when none. */
+export function warmth(text: string): number {
+  const low = text.toLowerCase().replace(/ё/g, 'е');
+  let score = HEARTS.test(text) ? 2 : 0;
+  for (const found of low.matchAll(WARM_PATTERN)) score += WARMTH.get(found[0]) ?? 0;
+  return score;
+}
+
+/** One warm thing they wrote me, with the day they wrote it (the newest time, when they wrote it more than once). */
+export type Warm = { day: string; said: string };
+
+/**
+ * The warmest things this person wrote me, warmest first, then the newest: the messages my replies answered (the life
+ * keeps their message with each of my replies). A thank-you alone isn't enough: it takes a 2 ("happy birthday", "my
+ * dear") to be here. The same words written again show once, with the newest day. None for a group chat. One pass over
+ * the replies and one pattern made once, so a life of twenty thousand replies doesn't hold the page.
+ */
+export function theirWords(found: Pair[], person: Pick<Person, 'name' | 'group'>, least = 2): Warm[] {
+  if (person.group) return [];
+  const best = new Map<string, Warm & { score: number }>();
+  for (const pair of found) {
+    if (pair.person !== person.name) continue;
+    const text = pair.said.trim();
+    if (!text) continue;
+    const key = text.toLowerCase().replace(/\s+/g, ' ');
+    const had = best.get(key);
+    if (had) {
+      if (pair.day > had.day) had.day = pair.day;
+      continue;
+    }
+    const score = warmth(text);
+    if (score >= least) best.set(key, { day: pair.day, said: text, score });
+  }
+  return [...best.values()]
+    .sort((a, b) => b.score - a.score || (a.day < b.day ? 1 : a.day > b.day ? -1 : 0))
+    .map(({ day, said: words }) => ({ day, said: words }));
+}
+
+// ---------- before I call ----------
+
+const MET =
+  /(?<![\p{L}\p{N}_])(?:met|meet|first saw|познакомил\p{L}*|встретил\p{L}*|встреча\p{L}*)(?![\p{L}\p{N}_])/iu;
+
+/**
+ * How we met, when a note of mine says it: the oldest of my notes that names them and says "met" (or "познакомились").
+ * Read from my notes in the months (a few hundred in a long life), not from every line, so it's there as the page opens.
+ */
+export function howWeMet(life: Pick<Life, 'months'>, person: Pick<Person, 'name' | 'group'>): { day: string; words: string } | null {
+  if (person.group) return null;
+  const words = [...new Set([firstName({ name: person.name, group: true }), firstName(person)])].filter((w) => [...w].length >= 2);
+  let found: { day: string; words: string } | null = null;
+  for (const month of life.months.values()) {
+    for (const note of month.notes) {
+      if (note.removed) continue;
+      const text = note.note ? `${note.title}: ${note.note}` : note.title;
+      if (!MET.test(text) || !words.some((word) => names(text, word))) continue;
+      if (!found || note.date < found.day) found = { day: note.date, words: text };
+    }
+  }
+  return found;
+}
+
+/** The card at the top of a living person's page, in sentences: the last thing we said, and how we met. Parts the life
+ * doesn't have are null and left out. */
+export type BeforeCall = {
+  /** "Last time, Aug 21, 2025" or "We last wrote on Aug 28, 2025. The last answer I have is from Aug 21, 2025" */
+  last: string;
+  /** "Anna wrote: Happy birthday!!" */
+  theirs: string | null;
+  /** "I answered: thank you!! cake at mine on Sunday" */
+  mine: string | null;
+  /** "How we met, from my note of Mar 14, 2021: Met Leo: At Anna's birthday party." */
+  met: string | null;
+};
+
+/**
+ * What I'd want to remember before I call: the last thing we said and when, from my newest reply to them (`latest`, from
+ * lastReplies), and how we met. When my newest reply is older than our last message, it says both dates so "last time"
+ * never claims more than the life has.
+ */
+export function beforeCall(
+  person: Pick<Person, 'name' | 'group' | 'last'>,
+  latest: Pick<Pair, 'day' | 'said' | 'reply'> | null,
+  met: { day: string; words: string } | null,
+): BeforeCall {
+  const first = firstName(person);
+  const metLine = met ? `How we met, from my note of ${when(met.day)}: ${end(met.words)}` : null;
+  if (!latest) return { last: `We last wrote on ${when(person.last)}.`, theirs: null, mine: null, met: metLine };
+  const last = latest.day === person.last ? `Last time, ${when(latest.day)}` : `We last wrote on ${when(person.last)}. The last answer I have is from ${when(latest.day)}`;
+  return { last, theirs: `${first} wrote: ${latest.said}`, mine: `I answered: ${latest.reply}`, met: metLine };
+}
+
+/** A sentence that ends: a period added when it has no end of its own. */
+function end(text: string): string {
+  return /[.!?…)"”»]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`;
+}

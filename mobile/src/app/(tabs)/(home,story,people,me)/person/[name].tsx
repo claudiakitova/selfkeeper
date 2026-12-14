@@ -39,6 +39,7 @@ import { Avatar, Button, Card, Screen, T } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
 import { Fold } from '../../../../ui/me/parts';
 import { MonthRows, Replies, SectionHeading, YearBars } from '../../../../ui/person';
+import { WhoLine } from '../../../../ui/people/parts';
 import { type, useColors } from '../../../../ui/theme';
 
 const FIRST = 5; // notes and posts shown before "Show more"
@@ -122,6 +123,7 @@ export default function PersonPage() {
           ) : null}
         </View>
       </View>
+      <WhoLine person={person} named={ready} />
       <View style={{ gap: 4 }}>
         <T soft>{personLine(person)}</T>
         {birthday ? <T soft>{birthdayLine(birthday)}</T> : null}
