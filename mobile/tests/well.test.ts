@@ -8,7 +8,8 @@ import { gunzipSync } from 'node:zlib';
 import { buildLife } from '../src/core/life.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife, readFiles } from '../src/core/readers.ts';
-import { fewer, line, NOTHING, plainly, ranked, well, type Beside, type Well } from '../src/core/well.ts';
+import { fewer, line, monthsShown, NOTHING, plainly, ranked, well, withMarks, type Beside, type Well } from '../src/core/well.ts';
+import { mineKey, withMine } from '../src/core/mine.ts';
 import { exportEntries, folderFiles } from './walk.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
@@ -89,4 +90,30 @@ test('too short a diary says nothing; numbers and words both count', () => {
   }
   assert.equal(want.cases[0].well, null);
   assert.ok(want.cases[1].well && want.cases[2].well);
+});
+
+test('with my marks: no comparison names someone gone or quiet, and no month in care is offered to tap', () => {
+  const found: Well = {
+    months: [
+      ['2021-01', 5, 9, 'good'],
+      ['2021-02', 1, 9, 'hard'],
+      ['2022-01', 4.5, 9, 'good'],
+      ['2022-02', 1.5, 9, 'hard'],
+    ],
+    sides: [
+      beside('People', [
+        ['Months I wrote most with Grandpa', 6, 4, 0],
+        ['Months I wrote most with Leo Hart', 6, 0, 1],
+        ['Months I wrote most with Daniel Ross', 6, 1, 1],
+      ]),
+    ],
+  };
+  let mine = withMine(withMine({}, mineKey.personGone('Grandpa'), 'yes'), mineKey.personQuiet('Daniel Ross'), 'yes');
+  assert.deepEqual(withMarks(found, mine).sides, []);
+  mine = withMine({}, mineKey.personGone('Grandpa'), 'yes');
+  assert.deepEqual(withMarks(found, mine).sides[0].sides.map(([label]) => label), ['Months I wrote most with Leo Hart', 'Months I wrote most with Daniel Ross']);
+  assert.deepEqual(withMarks(found, {}), found);
+  mine = withMine(withMine({}, mineKey.care('2021'), 'yes'), mineKey.care('2022-02'), 'yes');
+  assert.deepEqual(monthsShown(found.months, 'good', mine), ['2022-01']);
+  assert.deepEqual(monthsShown(found.months, 'hard', mine), []);
 });

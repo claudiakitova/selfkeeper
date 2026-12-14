@@ -9,8 +9,11 @@
 // lived. Each line only counts. It shows what went together, not what caused what, and it doesn't diagnose or predict
 // anything. With fewer than 6 months of moods there is nothing to say.
 
+import { inCare } from './chapters.ts';
 import { when } from './dates.ts';
 import { mostCommon, type Life } from './life.ts';
+import type { Mine } from './mine.ts';
+import { outOfTouch } from './people.ts';
 import type { Counter, FileLife } from './readers.ts';
 import { casefold } from './text.ts';
 
@@ -133,7 +136,7 @@ export function well(files: Pick<FileLife, 'moods' | 'sleep' | 'steps' | 'talk' 
     const people = new Map([...(files.talk.get(month) ?? [])].filter(([person]) => !person.endsWith(' (group)')));
     return mostCommon(people, 1)[0]?.[0];
   });
-  beside('People', most(wrote).map(([person, some]) => [`Months I wrote most with ${person}`, some]));
+  beside('People', most(wrote).map(([person, some]) => [`${WROTE_WITH}${person}`, some]));
 
   const spans = jobs(files.work);
   const at = gather(each, (month) => {
@@ -153,6 +156,24 @@ export function well(files: Pick<FileLife, 'moods' | 'sleep' | 'steps' | 'talk' 
     sides,
   };
 }
+
+const WROTE_WITH = 'Months I wrote most with ';
+
+/**
+ * The reading as the screen shows it, with my marks (phone only: the marks are what I typed on the phone, so well.py
+ * has no twin of this). Someone I said has died or keep quiet is never named in a comparison ("Months I wrote most with
+ * Grandpa"), so the sentence at the top can't be about them; a comparison left with fewer than two sides goes. The
+ * months themselves stay in the counts: only their names are kept out (see monthsShown).
+ */
+export function withMarks(found: Well, mine: Mine): Well {
+  const sides = found.sides
+    .map((beside) => ({ ...beside, sides: beside.sides.filter(([label]) => !(label.startsWith(WROTE_WITH) && outOfTouch(mine, label.slice(WROTE_WITH.length)))) }))
+    .filter((beside) => beside.sides.length >= 2);
+  return { months: found.months, sides };
+}
+
+/** My best or lowest months to tap, without the months in a time I keep with care: those open only from My story. */
+export const monthsShown = (months: Well['months'], kind: 'good' | 'hard', mine: Mine): string[] => ranked(months, kind).filter((month) => !inCare(mine, month));
 
 /** "Months with a trip: 2 of 3 were good, 0 hard". */
 export function line([label, count, good, hard]: Side): string {
