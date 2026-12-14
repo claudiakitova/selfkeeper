@@ -2,8 +2,12 @@
 // digital self sorted by where they stand, the next step in plain words, and the people I wrote to in an order I can
 // search, each with one line.
 
+import { inCare } from './chapters.ts';
 import { count, joined, thousands, when } from './dates.ts';
 import type { Life, MonthView, Person } from './life.ts';
+import type { Mine } from './mine.ts';
+import type { SoFar } from './moments.ts';
+import { outOfTouch } from './people.ts';
 import type { Building, Next, Part } from './progress.ts';
 import type { Counter } from './readers.ts';
 import { SOURCES, type Source } from './sources.ts';
@@ -314,3 +318,39 @@ const SHORT_NAMES: Record<string, string> = {
   'location history files': 'my location history',
   'songs played (Spotify)': 'Spotify',
 };
+
+// ---------- My life so far, with my marks ----------
+
+/** Every month from one day to another, as "2021-06". */
+function monthsOf(start: string, end: string): string[] {
+  const out: string[] = [];
+  let [y, m] = [Number(start.slice(0, 4)), Number(start.slice(5, 7)) || 1];
+  const [ey, em] = [Number(end.slice(0, 4)), Number(end.slice(5, 7)) || 12];
+  while (y < ey || (y === ey && m <= em)) {
+    out.push(`${y}-${String(m).padStart(2, '0')}`);
+    m += 1;
+    if (m > 12) [y, m] = [y + 1, 1];
+  }
+  return out;
+}
+
+/** Whether any day from `start` to `end` falls in a year or month I marked to handle with care: a trip that starts
+ * before a care month and runs into it is in care too. */
+export function spanInCare(mine: Mine, start: string, end: string): boolean {
+  return monthsOf(start, end || start).some((month) => inCare(mine, month));
+}
+
+/**
+ * The firsts and mosts of My life so far that may show, by my marks (phone only: the marks are what I typed on the
+ * phone; moments.ts lifeSoFar stays as the computer has it). "Wrote most to" is left out when that person has died or
+ * I keep them quiet, and "Longest trip" and "First photo" when they fall in a time I keep with care. Each is left out,
+ * not replaced by the next one: "Longest trip" naming the second longest would not be true.
+ */
+export function soFarShown(sofar: Pick<SoFar, 'firstPhoto' | 'longestTrip' | 'closest'>, mine: Mine): Pick<SoFar, 'firstPhoto' | 'longestTrip' | 'closest'> {
+  const { firstPhoto, longestTrip, closest } = sofar;
+  return {
+    firstPhoto: firstPhoto && !inCare(mine, firstPhoto.day) ? firstPhoto : null,
+    longestTrip: longestTrip && !spanInCare(mine, longestTrip.start, longestTrip.end) ? longestTrip : null,
+    closest: closest && !outOfTouch(mine, closest.name) ? closest : null,
+  };
+}

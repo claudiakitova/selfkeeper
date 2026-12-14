@@ -1,13 +1,14 @@
 // My life so far: since when, where my data ends (and the kinds that end sooner, like sleep and steps), a few firsts
 // and mosts, then all the numbers (photos, people, messages, trips, countries, homes, posts, notes). The numbers live
-// here and not on Me. It opens from "My life so far" on Me.
+// here and not on Me. It opens from "My life so far" on Me. A first or most that my marks keep out (someone who has
+// died or that I keep quiet, a time I keep with care) is left out, not replaced (core/me.ts: soFarShown).
 
 import { router } from 'expo-router';
 import { useMemo } from 'react';
 
 import { count, span, when } from '../../../core/dates.ts';
 import { tripPlaces } from '../../../core/life.ts';
-import { endsLine, keptKinds } from '../../../core/me.ts';
+import { endsLine, keptKinds, soFarShown } from '../../../core/me.ts';
 import { lifeSoFar } from '../../../core/moments.ts';
 import { dataEnd } from '../../../core/today.ts';
 import { Button, Card, Group, Row, Screen, T, type IconName } from '../../../ui/kit';
@@ -29,8 +30,9 @@ const LOOK: Record<string, [IconName, Hue]> = {
 };
 
 export default function SoFar() {
-  const { life, photos, today } = useLife();
-  const sofar = useMemo(() => (life ? lifeSoFar(life, photos) : null), [life, photos]);
+  const { life, photos, today, mine } = useLife();
+  const all = useMemo(() => (life ? lifeSoFar(life, photos) : null), [life, photos]);
+  const sofar = useMemo(() => (all ? { ...all, ...soFarShown(all, mine) } : null), [all, mine]);
   const ends = useMemo(() => (life ? endsLine(dataEnd(life, today), keptKinds(life)) : null), [life, today]);
   if (!life) return <Loading />;
   if (!sofar) {

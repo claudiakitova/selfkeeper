@@ -20,10 +20,13 @@ import {
   progressLine,
   showInTouch,
   sinceLine,
+  soFarShown,
+  spanInCare,
   stages,
   topNumbers,
 } from '../src/core/me.ts';
 import { lifeSoFar } from '../src/core/moments.ts';
+import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
 import { building } from '../src/core/progress.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
@@ -183,4 +186,28 @@ test('where my data ends, and the kinds that end sooner, said once', () => {
   );
   assert.equal(endsLine(null, []), null);
   assert.equal(endsLine('2025-08-28', []), 'My data runs to Aug 28, 2025.');
+});
+
+test('My life so far: a first or most my marks keep out is left out, never replaced by the next one', () => {
+  const sofar = lifeSoFar(life, new Map(photos.map((p) => [p.id, p])));
+  assert.ok(sofar?.closest && sofar.longestTrip && sofar.firstPhoto);
+  assert.deepEqual(soFarShown(sofar, {}), { firstPhoto: sofar.firstPhoto, longestTrip: sofar.longestTrip, closest: sofar.closest });
+  let mine: Mine = withMine({}, mineKey.personQuiet(sofar.closest.name), 'yes');
+  assert.equal(soFarShown(sofar, mine).closest, null);
+  mine = withMine({}, mineKey.personGone(sofar.closest.name), 'yes');
+  assert.equal(soFarShown(sofar, mine).closest, null);
+  // the trip's last month in care is enough, even when it starts outside it
+  const trip = sofar.longestTrip;
+  mine = withMine({}, mineKey.care(trip.end.slice(0, 7)), 'yes');
+  assert.equal(soFarShown(sofar, mine).longestTrip, null);
+  mine = withMine({}, mineKey.care(sofar.firstPhoto.day.slice(0, 4)), 'yes');
+  assert.equal(soFarShown(sofar, mine).firstPhoto, null);
+});
+
+test('a span is in care when any of its months is', () => {
+  const mine = withMine({}, mineKey.care('2024-06'), 'yes');
+  assert.equal(spanInCare(mine, '2024-05-28', '2024-06-02'), true);
+  assert.equal(spanInCare(mine, '2024-05-01', '2024-05-31'), false);
+  assert.equal(spanInCare(withMine({}, mineKey.care('2024'), 'yes'), '2023-12-30', '2024-01-02'), true);
+  assert.equal(spanInCare(mine, '2023-11-20', '2025-01-03'), true);
 });
