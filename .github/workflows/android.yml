@@ -51,9 +51,11 @@ jobs:
       - name: build
         working-directory: mobile/android
         run: |
+          # A check build also runs on a computer's virtual phone (x86_64). A release build is for real phones only.
           tasks="assembleRelease"
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then tasks="assembleRelease bundleRelease"; fi
-          ./gradlew $tasks --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+          archs="arm64-v8a,armeabi-v7a,x86_64"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then tasks="assembleRelease bundleRelease"; archs="arm64-v8a,armeabi-v7a"; fi
+          ./gradlew $tasks --no-daemon -PreactNativeArchitectures=$archs
       - name: nothing leaves the phone (ML Kit's usage reports have nowhere to go)
         run: |
           # Gemini Nano comes through Google's ML Kit, which is built to send Google usage reports through the data

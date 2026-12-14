@@ -1,0 +1,326 @@
+// Ask: one conversation with my digital self, one field. A question about my life in my own words gets what my life
+// says, with the lines it comes from (Ask in src/core/ask.ts, the same as Selfkeeper on a computer). One more thing can
+// be done from the same field, Draft my reply to a message: I paste what someone sent me and can say who wrote it, and
+// my twin drafts my reply the way I'd write it, from the replies I wrote in my chats (src/core/twin.ts); it lands in
+// the same thread. Where the phone has its own AI (Apple Intelligence, or Gemini Nano on Android) it writes on the
+// phone; on any phone the lines and the replies I really wrote show. Where the phone can turn speech into text on the
+// phone, the microphone takes a question (src/data/speech.ts). The thread stays while the screen is open; nothing is
+// saved.
+//
+// Links: /ask, /ask?q=<question> asks at once, /ask?listen=1 starts the microphone, /ask?reply=<person, or nothing>
+// opens Draft my reply to a message, and with &say=<message> drafts at once. /ask?reply=<person>&first=1 is for writing
+// first, when they didn't write (Get back in touch): how I wrote to them last, and a first message where the phone has
+// its own AI (ui/ask/first.tsx); what they answer can then be pasted as a reply.
+
+import { Stack, useLocalSearchParams } from 'expo-router';
+import { useHeaderHeight } from 'expo-router/react-navigation';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AccessibilityInfo, Keyboard, KeyboardAvoidingView, Platform, StyleSheet, View, type TextInputInstance } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { MODEL_NAME, modelStatus, PHONE_CHARS, writeOnPhone, type ModelStatus } from '../../../../modules/on-device-model';
+import { answer, examples, goneSaid } from '../../../core/ask.ts';
+import { marksOf, ownRecords, withOwn } from '../../../core/mywords.ts';
+import { askLife } from '../../../core/questions.ts';
+import { count, localDay } from '../../../core/dates.ts';
+import { draft, first, pairs, type First, type Turn } from '../../../core/twin.ts';
+import { boxWords, messagesToTry, whoCanWrite } from '../../../ui/ask/box.ts';
+import { Composer, DraftBar } from '../../../ui/ask/composer';
+import { WriteFirst } from '../../../ui/ask/first';
+import { useKeyboardUp, useMic } from '../../../ui/ask/hooks';
+import { LifeTurn, type Asked } from '../../../ui/ask/life';
+import { followUps, langOf, lifeWords, twinWords } from '../../../ui/ask/say.ts';
+import { Thread } from '../../../ui/ask/thread';
+import { useHideTabBar } from '../../../ui/tabs';
+import { TwinTurn, type Said } from '../../../ui/ask/twin';
+import { LIFE_WORDS, TWIN_WORDS, UNHEARD } from '../../../ui/ask/words';
+import { Chip, Label, T } from '../../../ui/kit';
+import { useLife } from '../../../ui/LifeContext';
+import { sharedRecords } from '../../../ui/records';
+import { ModelLine } from '../../../ui/model';
+import { Loading } from '../../../ui/start';
+import { useColors } from '../../../ui/theme';
+
+// after a question or a message: in a browser the focus stays in the box, for the next one; on a phone the keyboard
+// goes down, so the answer has the room
+const settle = (field: TextInputInstance | null) => (Platform.OS === 'web' ? field?.focus() : Keyboard.dismiss());
+
+// a new answer is read out: the answer's area is a live region (aria-live) in a browser and on Android; an iPhone's
+// screen reader needs to be told
+const announce = (text: string | undefined) => {
+  if (Platform.OS === 'ios' && text) AccessibilityInfo.announceForAccessibility(text);
+};
+
+export default function Ask() {
+  const given = useLocalSearchParams<{ q?: string; listen?: string; reply?: string; say?: string; first?: string }>();
+  const { life, files, notes, source, mine } = useLife();
+  const c = useColors();
+  const insets = useSafeAreaInsets();
+  const header = useHeaderHeight();
+  useHideTabBar(); // the field at the bottom takes the tab bar's place
+
+  // my marks: who has died or is kept out of Today, and the times I handle with care (core/ask.ts: Marks)
+  const marks = useMemo(() => marksOf(mine), [mine]);
+  // someone who has died is never written to: a link to draft a reply to them, or to write to them first, opens Ask
+  const gone = given.reply ? goneSaid(marks, given.reply) : null;
+  const params = gone ? { ...given, reply: undefined, first: undefined, say: undefined } : given;
+
+  // ---------- what there is to ask, and to answer from ----------
+  // what I typed about my days, my answers to the app's questions and who people are to me are lines of my life too
+  // (core/mywords.ts); the same list while those words stay the same, so a new mark doesn't make Ask read my life again
+  const asks = useMemo(() => askLife(life), [life]);
+  const [today] = useState(() => localDay(Date.now())); // the day the screen opened
+  const own = useMemo(() => {
+    if (!life) return [];
+    const firsts = new Map(life.people.map((person) => [person.name, person.first]));
+    return ownRecords(mine, asks, (name) => firsts.get(name), today);
+  }, [mine, asks, life, today]);
+  const found = useMemo(() => (life ? withOwn(sharedRecords(files, life, notes), own) : []), [life, files, notes, own]);
+  const tries = useMemo(
+    () => (life ? examples(life, source === 'sample' ? 'When did I meet Leo?' : undefined, found, marks) : []),
+    [life, source, found, marks],
+  );
+  const replies = useMemo(() => pairs(files), [files]);
+  // my replies are already here, as what I answered before: the lines of my life come without the chat lines
+  const lines = useMemo(() => (life ? sharedRecords(files, life, notes, false) : []), [life, files, notes]);
+  // who a message can be from, and messages I got to try: never someone who has died or that I keep out of Today
+  const people = useMemo(() => whoCanWrite(replies, marks), [replies, marks]);
+  const received = useMemo(() => messagesToTry(replies, marks), [replies, marks]);
+
+  // ---------- the conversation: questions and drafted replies in one thread, in the order they came ----------
+  const [text, setText] = useState('');
+  const [asked, setAsked] = useState<Asked[]>([]);
+  const [said, setSaid] = useState<Said[]>([]);
+  const [drafting, setDrafting] = useState(params.reply !== undefined);
+  const [person, setPerson] = useState<string | null>(params.reply || null);
+  const [status, setStatus] = useState<ModelStatus>('none');
+  // with someone chosen, only what they really wrote: an example never puts words in another person's mouth
+  const messages = (person ? received.filter((one) => one.person === person) : received).slice(0, 3);
+  const next = useRef(1);
+  const fromLink = useRef(false);
+  const keyboard = useKeyboardUp();
+  const field = useRef<TextInputInstance>(null);
+
+  // ---------- writing first: they didn't write, so how I wrote to them last ----------
+  const writeFirst = params.first === '1' && !!params.reply;
+  const [opening, setOpening] = useState<First | null>(null);
+  const [openingWriting, setOpeningWriting] = useState(false);
+  const [openingFailed, setOpeningFailed] = useState(false);
+  useEffect(() => {
+    if (writeFirst && params.reply) first(replies, params.reply).then(setOpening);
+  }, [writeFirst, params.reply, replies]);
+  const writeOpening = async () => {
+    if (!params.reply) return;
+    setOpeningWriting(true);
+    setOpeningFailed(false);
+    try {
+      setOpening(await first(replies, params.reply, writeOnPhone, PHONE_CHARS));
+    } catch {
+      setOpeningFailed(true);
+    }
+    setOpeningWriting(false);
+  };
+
+  useEffect(() => {
+    modelStatus().then(setStatus);
+  }, []);
+
+  const ask = useCallback(
+    async (given: string) => {
+      const question = given.trim();
+      if (!question) return;
+      settle(field.current);
+      const id = next.current++;
+      const show = (change: Partial<Asked>) => setAsked((all) => all.map((one) => (one.id === id ? { ...one, ...change } : one)));
+      setAsked((all) => [...all, { id, question, result: null, writing: false, failed: false }]);
+      setText('');
+      const matches = await answer(found, question, undefined, Infinity, 30, undefined, marks);
+      show({ result: matches });
+      const say = lifeWords(langOf(question), MODEL_NAME);
+      announce(matches.kind === 'nothing' ? say.nothing : (matches.summary ?? (matches.kind === 'written' ? matches.text : matches.top[0]?.text)));
+      const now = await modelStatus();
+      setStatus(now);
+      if (matches.kind === 'nothing' || now !== 'ready') return;
+      show({ writing: true });
+      try {
+        show({ result: await answer(found, question, writeOnPhone, PHONE_CHARS, 30, undefined, marks), writing: false });
+      } catch {
+        show({ writing: false, failed: true });
+      }
+    },
+    [found, marks],
+  );
+
+  const reply = async (given: string, who: string | null) => {
+    const message = given.trim();
+    if (!message) return;
+    settle(field.current);
+    const id = next.current++;
+    const show = (change: Partial<Said>) => setSaid((all) => all.map((one) => (one.id === id ? { ...one, ...change } : one)));
+    // what I answered before shows at once
+    const first: Said = { id, message, person: who, result: await draft(replies, lines, message, undefined, who), writing: false, failed: false };
+    // what the same person wrote before, and the replies drafted to it, for my twin to keep to the talk
+    const before: Turn[] = said.flatMap((one): Turn[] =>
+      one.person === who && one.result.kind === 'written' ? [[one.message, one.result.text]] : [],
+    );
+    setSaid((all) => [...all, first]);
+    setText('');
+    if (first.result.kind !== 'nothing' && first.result.examples.length) {
+      announce(`${twinWords(langOf(message), MODEL_NAME, first.result).heading}: ${first.result.examples[0].reply}`);
+    } else announce(twinWords(langOf(message), MODEL_NAME).never);
+    // the box stays for messages, and who wrote it stays chosen, until I close Draft my reply myself
+    const now = await modelStatus();
+    setStatus(now);
+    if (now !== 'ready') return;
+    show({ writing: true });
+    try {
+      show({ result: await draft(replies, lines, message, writeOnPhone, who, before, PHONE_CHARS), writing: false });
+    } catch {
+      show({ writing: false, failed: true });
+    }
+  };
+
+  const send = (given: string) => (drafting ? reply(given, person) : ask(given));
+  const { listening, unheard, speak, mic } = useMic(setText, ask);
+
+  // what comes with the link happens at once
+  useEffect(() => {
+    if (fromLink.current || !life) return;
+    if (params.say && params.reply !== undefined) {
+      if (!replies.length) return;
+      fromLink.current = true;
+      reply(params.say, params.reply || null);
+    } else if (params.q) {
+      if (!found.length) return;
+      fromLink.current = true;
+      ask(params.q);
+    } else if (params.listen) {
+      fromLink.current = true;
+      speak();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [life, found.length, replies.length]);
+
+  const lastAsked = asked.length ? asked[asked.length - 1] : null;
+  // the questions to ask next search my life: once per answer, not on every letter typed in the box
+  const more = useMemo(() => (lastAsked ? followUps(found, lastAsked, marks) : []), [found, lastAsked, marks]);
+  // the screen is named for what the box does now
+  const mode = drafting ? (writeFirst && !said.length ? 'first' : 'reply') : 'ask';
+  const words = boxWords({ mode, person, drafted: said.length, asked: asked.length, listening });
+  if (!life) return <Loading />;
+  const turns = [
+    ...asked.map((one) => ({ id: one.id, node: <LifeTurn asked={one} ask={ask} next={one === lastAsked && !said.some((s) => s.id > one.id) ? more : undefined} /> })),
+    ...said.map((one) => ({ id: one.id, node: <TwinTurn said={one} /> })),
+  ].sort((a, b) => a.id - b.id);
+  // Draft my reply shows before the first question, and stays once I came for it (from a person, from My twin, or
+  // after a first draft). Under an answer about something else it would only be in the way.
+  const canDraft = replies.length > 0 && (asked.length === 0 || drafting || said.length > 0 || params.reply !== undefined);
+
+  return (
+    <KeyboardAvoidingView
+      style={{ flex: 1, backgroundColor: c.bg }}
+      behavior={Platform.OS === 'web' ? undefined : 'padding'}
+      keyboardVerticalOffset={Platform.OS === 'web' ? 0 : header}
+    >
+      <Stack.Screen options={{ title: words.title }} />
+      <Thread
+        turns={turns}
+        before={
+          turns.length ? null : mode === 'first' && params.reply ? (
+            <>
+              <WriteFirst
+                person={params.reply}
+                last={files.people.get(params.reply)?.last ?? null}
+                result={opening}
+                writing={openingWriting}
+                failed={openingFailed}
+                canWrite={status === 'ready'}
+                write={writeOpening}
+              />
+              <ModelLine status={status} changed={setStatus} words={TWIN_WORDS} />
+            </>
+          ) : drafting ? (
+            <>
+              <View style={{ gap: 6 }}>
+                <T>Someone wrote to me? I paste the message below, and my twin drafts my reply the way I&apos;d write it.</T>
+                <T kind="small" soft>
+                  {`My twin has read ${count(replies.length, 'reply', 'replies')} I wrote to ${count(people.length, 'person', 'people')}.`}
+                </T>
+              </View>
+              {messages.length ? (
+                <View style={{ gap: 10 }}>
+                  <Label>Try a message I got</Label>
+                  <View style={styles.chips}>
+                    {messages.map((one) => (
+                      <Chip key={one.text} title={one.text} onPress={() => reply(one.text, one.person)} />
+                    ))}
+                  </View>
+                </View>
+              ) : null}
+              <ModelLine status={status} changed={setStatus} words={TWIN_WORDS} />
+            </>
+          ) : (
+            <>
+              {gone ? <T>{`${gone} What we wrote is still here, to ask about.`}</T> : null}
+              <T kind="small" soft>
+                Selfkeeper looks through everything it has on this phone: my notes, posts, photos, what I wrote in my chats and
+                more.
+              </T>
+              {tries.length ? (
+                <View style={{ gap: 10 }}>
+                  <Label>Try asking</Label>
+                  <View style={styles.chips}>
+                    {tries.map((q) => (
+                      <Chip key={q} title={q} onPress={() => ask(q)} />
+                    ))}
+                  </View>
+                </View>
+              ) : null}
+              <ModelLine status={status} changed={setStatus} words={LIFE_WORDS} />
+            </>
+          )
+        }
+        after={
+          unheard ? (
+            <T kind="small" soft>
+              {UNHEARD[unheard]}
+            </T>
+          ) : null
+        }
+      />
+
+      <Composer
+        value={text}
+        change={setText}
+        send={() => send(text)}
+        placeholder={words.placeholder}
+        label={words.label}
+        action={words.action}
+        returnKey={words.returnKey}
+        field={field}
+        mic={drafting ? null : mic}
+        multiline={drafting}
+        above={
+          canDraft ? (
+            <DraftBar
+              on={drafting}
+              writes={status === 'ready'}
+              title={mode === 'first' && person ? `Write first to ${person}` : undefined}
+              toggle={() => setDrafting(!drafting)}
+              people={people}
+              person={person}
+              choose={setPerson}
+            />
+          ) : null
+        }
+        bottom={keyboard ? 10 : insets.bottom + 10}
+        // a browser draws a frame around a field that has the focus; the screenshots are of a browser
+        autoFocus={Platform.OS !== 'web' && !params.q && !params.say && !params.listen}
+      />
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+});

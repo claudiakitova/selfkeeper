@@ -1,4 +1,4 @@
-"""What made me well: good and hard months from my own mood diary, set beside the rest of my life. Counts only, the
+"""What made me well: best and lowest months from my own mood diary, set beside the rest of my life. Counts only, the
 same on the computer as on the phone (mobile/tests/well.test.ts checks the phone against these rules).
 
     python -m unittest discover -s tests
@@ -56,12 +56,49 @@ class Well(unittest.TestCase):
         self.assertNotIn("Steps", sides)
         self.assertEqual(well.line(sides["Trips"][0]), "Months with a trip: 2 of 2 were good, 0 hard")
 
+    def test_plainly_names_only_the_clearest_pattern(self):
+        sides = [{"what": "Trips", "sides": [["Months with a trip", 6, 4, 0], ["Months without one", 30, 6, 10]]},
+                 {"what": "Steps", "sides": [["Months I walked more", 9, 4, 3], ["Months I walked less", 9, 1, 4]]},
+                 {"what": "People", "sides": [["Months I wrote most with Anna", 4, 4, 0], ["Months I wrote most with Leo", 9, 1, 1]]},
+                 {"what": "Work", "sides": [["Months at Kran", 6, 0, 5], ["Months at Lumen", 8, 4, 1], ["Months at Pine", 6, 3, 1]]}]
+        # a trip: 4 of 6 best against 6 of 30, a lead of 2.8 months; Kran: 5 of 6 lowest against 2 of 14, a lead of 4.1
+        self.assertEqual(well.plainly(sides), ["Months at Kran were more often among my lowest months: 5 of 6, against 2 of 14 for my other months."])
+        self.assertEqual(well.plainly(sides[:2]), ["Months I walked more were more often among my best months: 4 of 9, against 1 of 9 for months I walked less."])
+        # Mira's old headline: 4 of 9 lowest when I walked less, against 3 of 9: a month apart is never named
+        self.assertEqual(well.plainly([{"what": "Steps", "sides": [["Months I walked more", 9, 2, 3], ["Months I walked less", 9, 1, 4]]}]), [well.NOTHING])
+        # two months with a trip, both best, are too few to name; so are the 30 without one, set against only two
+        self.assertEqual(well.plainly([{"what": "Trips", "sides": [["Months with a trip", 2, 2, 0], ["Months without one", 30, 8, 10]]}]), [well.NOTHING])
+        # a lead of 3 that isn't twice the others' share isn't clear either: 9 of 12 against 6 of 12
+        self.assertEqual(well.plainly([{"what": "Homes", "sides": [["Months in Porto", 12, 9, 1], ["Months in Lyon", 12, 6, 2]]}]), [well.NOTHING])
+        self.assertEqual(well.plainly([{"what": "Trips", "sides": [["Months without one", 8, 0, 5], ["Months with a trip", 8, 4, 1]]}]),
+                         ["Months without a trip were more often among my lowest months: 5 of 8, against 1 of 8 for months with a trip."])
+        self.assertEqual(well.plainly([]), ["Nothing stands out clearly yet."])
+        for words in (well.plainly(sides), well.plainly([])):
+            self.assertNotIn("because", " ".join(words))
+
+    def test_ranked_and_fewer(self):
+        found = {"months": [["2024-01", 2.0, 7, "hard"], ["2024-02", 4.5, 7, "good"], ["2024-03", 1.5, 7, "hard"], ["2024-04", 5.0, 7, "good"],
+                            ["2024-05", 3.0, 7, ""], ["2024-06", 3.1, 7, ""]],
+                 "sides": [{"what": "Trips", "from": "2024-01", "to": "2024-06", "sides": []},
+                           {"what": "Sleep", "from": "2024-02", "to": "2024-05", "sides": []},
+                           {"what": "Steps", "from": "2024-02", "to": "2024-05", "sides": []},
+                           {"what": "Work", "from": "2024-01", "to": "2024-03", "sides": []}]}
+        self.assertEqual(well.ranked(found["months"], "good"), ["2024-04", "2024-02"])
+        self.assertEqual(well.ranked(found["months"], "hard"), ["2024-03", "2024-01"])
+        self.assertEqual(well.fewer(found), [
+            "Sleep and steps are known for only 4 of my 6 months, from Feb 2024 to May 2024, so those counts rest on fewer months.",
+            "Work is known for only 3 of my 6 months, from Jan 2024 to Mar 2024, so those counts rest on fewer months."])
+
     def test_mira(self):
         life = lifekeeper.build(str(ROOT / "demo" / "exports"), [])
         found = well.well(life)
         self.assertEqual(len(found["months"]), 32)
         self.assertEqual([beside["what"] for beside in found["sides"]], ["Trips", "Sleep", "Steps", "People", "Work"])
         self.assertEqual(found["sides"][0]["sides"][0], ["Months with a trip", 2, 2, 0])
+        self.assertEqual(well.plainly(found["sides"]), ["Months I walked more were more often among my best months: 4 of 9, against 1 of 9 for months I walked less."])
+        self.assertEqual(well.fewer(found), ["Sleep and steps are known for only 18 of my 32 months, from Jan 2024 to Jun 2025, so those counts rest on fewer months."])
+        # Apr 2024 and May 2025 are mostly good days, yet in my lowest third: the list says lowest, never hard
+        self.assertEqual(well.ranked(found["months"], "hard")[-2:], ["2025-05", "2024-04"])
         page = lifekeeper.render(life, "Mira")
         self.assertIn("<h2>What made me well</h2>", page)
         self.assertIn("Months with a trip: 2 of 2 were good, 0 hard", page)

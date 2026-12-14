@@ -4,7 +4,7 @@ import { ActivityIndicator, Linking, StyleSheet, View } from 'react-native';
 
 import { thousands } from '../core/dates.ts';
 import { android } from './device';
-import { INTRO, Pager, Prints } from './intro';
+import { FIRST, Pager, Prints } from './intro';
 import { Button, Card, Gap, IconTile, Screen, T } from './kit';
 import { useLife } from './LifeContext';
 import { useColors } from './theme';
@@ -18,11 +18,11 @@ export function Loading() {
   );
 }
 
-/** The first screen: your digital self, under the hood, how long it takes, what it gives you, then where to start. Someone who was already
- * asked for their photos, or hit a problem, opens on Where to start, where the answer is. */
+/** The first screen: two short pages (what your digital self is, and that it stays yours), then where to start.
+ * Someone who was already asked for their photos, or hit a problem, opens on Where to start, where the answer is. */
 export function Welcome() {
   const { access, problem, canReadPhotos } = useLife();
-  const pages = [...INTRO, { name: 'Where to start', body: <WhereToStart /> }];
+  const pages = [...FIRST, { name: 'Where to start', body: <WhereToStart /> }];
   const asked = canReadPhotos && access === 'none';
   return <Pager pages={pages} skip start={problem || asked ? pages.length - 1 : 0} />;
 }
@@ -34,15 +34,17 @@ function WhereToStart() {
     <>
       <View style={{ gap: 8 }}>
         <T kind="display">Where to start</T>
-        <T soft>Your digital self starts with your photos. You can add the rest later.</T>
+        <T soft>
+          Start with your photos: in a minute or two they give you your months, homes and trips. Chats, posts and music can
+          come later, one at a time, whenever you like.
+        </T>
       </View>
       <Card style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
         <IconTile name="lock" tint="book" />
         <View style={{ flex: 1, gap: 2 }}>
-          <T kind="subheading">Nothing leaves this phone</T>
+          <T kind="subheading">Only the day and place of each photo</T>
           <T kind="small" soft>
-            No account, no cloud. Selfkeeper reads the day and place of each photo and keeps what it finds on this phone.
-            Your photos are never copied, changed or sent anywhere.
+            Selfkeeper reads when and where each photo was taken. Your photos are never copied, changed or sent anywhere.
           </T>
         </View>
       </Card>
@@ -63,8 +65,10 @@ function WhereToStart() {
           Photos can be read only on a phone. Here you can look at the made-up life.
         </T>
       ) : null}
-      <Button title="Look around a made-up life first" kind="plain" onPress={startWithSample} />
-      {canAddFiles ? <Button title="Start with my downloads instead" kind="quiet" onPress={startWithDownloads} /> : null}
+      {/* on a phone, photos are the one main button and the made-up life the second; where photos can't be read, the
+          made-up life is the one that works, so it is the main one */}
+      <Button title="Look around a made-up life first" kind={canReadPhotos ? 'plain' : 'primary'} onPress={startWithSample} />
+      {canAddFiles ? <Button title="Start with a copy of my data instead" kind="quiet" onPress={startWithDownloads} /> : null}
       {problem ? (
         <T kind="small" style={{ color: c.bad }}>
           {problem}

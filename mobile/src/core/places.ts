@@ -108,9 +108,23 @@ export class Towns {
     return this.placeLabel(lat, lon);
   }
 
+  private countries = new Map<string, string>();
+
+  /** The country of a town by its name. Kept per name: the list has tens of thousands of towns, and a life's places
+   * screen asked for every town of every trip, which took a phone over two seconds. */
   countryOf(place: string): string {
-    for (const town of this.list) if (town.name === place) return town.country;
-    return '';
+    let country = this.countries.get(place);
+    if (country === undefined) {
+      country = '';
+      for (const town of this.list) {
+        if (town.name === place) {
+          country = town.country;
+          break;
+        }
+      }
+      this.countries.set(place, country);
+    }
+    return country;
   }
 
   private found = new Map<string, [number, number] | null>();
@@ -198,9 +212,25 @@ export const HOME_MAIN = 7;
 export const HOME_SEEN = 5;
 export const MOVE = 9;
 
-/** month → home town. What you said wins. Otherwise home is the town your photos keep coming back to, month after
- * month: the run of homes that earns the most (see HOME_MAIN), found by trying every town in every month. */
-export function homes(daysByPlace: DaysByPlace, told: ToldHome[] = []): Map<string, string> {
+/** Every month from first to last ("1982-01" to "1982-03"), both included. */
+export function monthsBetween(first: string, last: string): string[] {
+  let year = Number(first.slice(0, 4));
+  let month = Number(first.slice(5, 7));
+  const out: string[] = [];
+  const name = () => `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}`;
+  while (name() <= last) {
+    out.push(name());
+    if (month === 12) [year, month] = [year + 1, 1];
+    else month++;
+  }
+  return out;
+}
+
+/** month → home town. What you said wins, for every month of the time you gave, with photos or without: a childhood
+ * home has no photos with a place, and is home all the same. A home with no end runs to the last month there is
+ * anything from (`through`, or the last month with photos). Otherwise home is the town your photos keep coming back
+ * to, month after month: the run of homes that earns the most (see HOME_MAIN), found by trying every town in every month. */
+export function homes(daysByPlace: DaysByPlace, told: ToldHome[] = [], through = ''): Map<string, string> {
   const perMonth = new Map<string, Map<string, number>>();
   for (const [place, byDay] of daysByPlace) {
     for (const day of byDay.keys()) {
@@ -247,13 +277,14 @@ export function homes(daysByPlace: DaysByPlace, told: ToldHome[] = []): Map<stri
     if (!stayed[i][t]) t = before[i];
   }
   const result = new Map<string, string>(months.map((month, i) => [month, home[i]]));
+  const newest = [through.slice(0, 7), months[months.length - 1] ?? ''].sort().pop() as string;
   for (const { place, from, until } of told) {
-    const last = until.length >= 7 ? until.slice(0, 7) : until ? `${until}-12` : '9999-12';
-    for (const month of months) {
-      if (from.slice(0, 7) <= month && month <= last) result.set(month, place);
-    }
+    const first = from.length >= 7 ? from.slice(0, 7) : `${from}-01`;
+    const last = until.length >= 7 ? until.slice(0, 7) : until ? `${until}-12` : newest > first ? newest : first;
+    if (!/^\d{4}-\d{2}$/.test(first)) continue;
+    for (const month of monthsBetween(first, last)) result.set(month, place);
   }
-  return result;
+  return new Map([...result.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 }
 
 /** Visits away from home, joined into trips when one starts within GAP_DAYS of the last one's end.

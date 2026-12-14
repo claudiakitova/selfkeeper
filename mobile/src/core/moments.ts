@@ -1,39 +1,86 @@
-// Looking back and around: what happened on this day in other years, your life so far in a few numbers, what has
+// Looking back and around: what happened on this day in other years (my replies in chats too), your life so far in a few numbers, what has
 // changed lately, and what's coming up (anniversaries of your own moments, and plans you've dated in the future).
 
 import { addDays, count, dayNumber, monthTitle, thousands, when } from './dates.ts';
 import { homeRuns, mostCommon, tripPlaces, type Life, type Note, type PhotoRecord } from './life.ts';
+import { inCare } from './chapters.ts';
+import type { Mine } from './mine.ts';
+import { outOfTouch } from './people.ts';
 import type { Trip } from './places.ts';
 
-export type Moment = { kind: string; text: string; photoIds?: string[] };
+/** One thing on a day. A reply of mine has who wrote (`person`) and what they wrote (`said`); `text` is my answer. */
+export type Moment = { kind: string; text: string; photoIds?: string[]; person?: string; said?: string };
 export type Day = { year: string; yearsAgo: number; day: string; moments: Moment[] };
 
-/** Everything dated on this day of the year (MM-DD) in earlier years, the latest year first. */
-export function onThisDay(life: Life, today: string): Day[] {
-  const monthDay = today.slice(5, 10);
-  const thisYear = Number(today.slice(0, 4));
-  const out: Day[] = [];
-  for (const year of [...life.years].reverse()) {
-    const y = Number(year.year);
-    if (y >= thisYear) continue;
-    const day = `${year.year}-${monthDay}`;
-    const month = life.months.get(day.slice(0, 7));
-    const moments: Moment[] = [];
-    for (const note of month?.notes ?? []) if (note.date === day) moments.push({ kind: 'note', text: note.note ? `${note.title}: ${note.note}` : note.title });
-    for (const trip of life.trips) {
-      if (trip.start <= day && day <= trip.end) moments.push({ kind: 'trip', text: `${trip.start === day ? 'Set off for' : 'In'} ${tripPlaces(trip)}` });
+/** My replies in chats as the readers keep them: [day, person, what they wrote, what I answered]. */
+export type Replied = readonly (readonly [string, string, string, string])[];
+
+/** Every dated moment of a life by its month and day ("12-15"), then by its day: built once for a life (and its replies),
+ * so a day of the year is found without going through the whole life. */
+type Index = Map<string, Map<string, Moment[]>>;
+const indexes = new WeakMap<Life, WeakMap<object, Index>>();
+const NO_REPLIES: Replied = [];
+
+function momentIndex(life: Life, replies: Replied): Index {
+  let byReplies = indexes.get(life);
+  if (!byReplies) indexes.set(life, (byReplies = new WeakMap()));
+  let index = byReplies.get(replies);
+  if (index) return index;
+  index = new Map();
+  const built = index;
+  const add = (day: string, moment: Moment) => {
+    if (day.length !== 10) return;
+    const key = day.slice(5);
+    let days = built.get(key);
+    if (!days) built.set(key, (days = new Map()));
+    let list = days.get(day);
+    if (!list) days.set(day, (list = []));
+    list.push(moment);
+  };
+  // the same order as a day has always been told in: my notes, a trip, photos, a first message, posts, diary, calendar,
+  // Keep, books, then my replies
+  const months = [...life.months.values()];
+  for (const month of months) for (const note of month.notes) add(note.date, { kind: 'note', text: note.note ? `${note.title}: ${note.note}` : note.title });
+  for (const trip of life.trips) {
+    for (let n = dayNumber(trip.start); n <= dayNumber(trip.end); n++) {
+      const day = addDays(trip.start, n - dayNumber(trip.start));
+      add(day, { kind: 'trip', text: `${trip.start === day ? 'Set off for' : 'In'} ${tripPlaces(trip)}` });
     }
-    const ids = life.photosByDay.get(day);
-    if (ids?.length) moments.push({ kind: 'photos', text: count(ids.length, 'photo'), photoIds: ids });
-    for (const person of life.people) if (person.first === day && !person.group) moments.push({ kind: 'first', text: `First message with ${person.name}` });
-    for (const [d, where, text] of month?.posts ?? []) if (d === day) moments.push({ kind: 'post', text: `${where}: ${text}` });
-    for (const [d, text] of month?.diary ?? []) if (d === day) moments.push({ kind: 'diary', text });
-    for (const [d, text] of month?.calendar ?? []) if (d === day) moments.push({ kind: 'calendar', text });
-    for (const [d, text] of month?.kept ?? []) if (d === day) moments.push({ kind: 'kept', text });
-    for (const [d, title, author] of month?.books ?? []) if (d === day) moments.push({ kind: 'book', text: `Finished ${title}${author ? ` by ${author}` : ''}` });
-    if (moments.length) out.push({ year: year.year, yearsAgo: thisYear - y, day, moments });
   }
-  return out;
+  for (const [day, ids] of life.photosByDay) if (ids.length) add(day, { kind: 'photos', text: count(ids.length, 'photo'), photoIds: ids });
+  for (const person of life.people) if (!person.group) add(person.first, { kind: 'first', text: `First message with ${person.name}` });
+  for (const month of months) for (const [d, where, text] of month.posts) add(d, { kind: 'post', text: `${where}: ${text}` });
+  for (const month of months) for (const [d, text] of month.diary) add(d, { kind: 'diary', text });
+  for (const month of months) for (const [d, text] of month.calendar) add(d, { kind: 'calendar', text });
+  for (const month of months) for (const [d, text] of month.kept) add(d, { kind: 'kept', text });
+  for (const month of months) for (const [d, title, author] of month.books) add(d, { kind: 'book', text: `Finished ${title}${author ? ` by ${author}` : ''}` });
+  for (const [day, person, said, reply] of replies) if (reply.trim()) add(day, { kind: 'reply', text: reply, person, said });
+  byReplies.set(replies, index);
+  return index;
+}
+
+/** Everything dated on one day ("2021-12-15"), from the index built once for the life: nothing is gone through again. */
+export function momentsOn(life: Life, day: string, replies: Replied = NO_REPLIES): Moment[] {
+  return momentIndex(life, replies).get(day.slice(5, 10))?.get(day) ?? [];
+}
+
+/**
+ * Everything dated on this day of the year (MM-DD) in earlier years, the latest year first. With `replies`, my replies
+ * in chats that day are moments too. With `mine`, no day in a year or month I handle with care, and no reply or first
+ * message with someone I marked gone or quiet.
+ */
+export function onThisDay(life: Life, today: string, replies: Replied = NO_REPLIES, mine: Mine = {}): Day[] {
+  const thisYear = Number(today.slice(0, 4));
+  const days = momentIndex(life, replies).get(today.slice(5, 10));
+  if (!days) return [];
+  const out: Day[] = [];
+  for (const [day, moments] of days) {
+    const y = Number(day.slice(0, 4));
+    if (y >= thisYear || inCare(mine, day)) continue;
+    const kept = moments.filter((m) => !(m.kind === 'reply' && m.person && outOfTouch(mine, m.person)) && !(m.kind === 'first' && outOfTouch(mine, m.text.replace('First message with ', ''))));
+    if (kept.length) out.push({ year: day.slice(0, 4), yearsAgo: thisYear - y, day, moments: kept });
+  }
+  return out.sort((a, b) => (a.year < b.year ? 1 : a.year > b.year ? -1 : 0));
 }
 
 export type SoFar = {
@@ -47,8 +94,12 @@ export type SoFar = {
   homes: string[];
 };
 
-/** Your life so far, in a few numbers and firsts. */
-export function lifeSoFar(life: Life, photos: Map<string, PhotoRecord>): SoFar | null {
+/**
+ * Your life so far, in a few numbers and firsts. With `mine`, the person I wrote most with is never someone I marked gone
+ * or quiet (the next one is), and the first photo and the longest trip never fall in a year or month I handle with care
+ * (a trip on any of its days): the next longest trip, and no first photo.
+ */
+export function lifeSoFar(life: Life, photos: Map<string, PhotoRecord>, mine: Mine = {}): SoFar | null {
   if (!life.years.length) return null;
   const first = life.years[0].year;
   const homes = [...new Set(homeRuns(life.homes).map((run) => run.place))];
@@ -61,14 +112,19 @@ export function lifeSoFar(life: Life, photos: Map<string, PhotoRecord>): SoFar |
   const onPhone = firstMonth ? photos.get(firstMonth.photoIds[0]) : undefined;
   // photos counted on a computer (in a snapshot) have a month and a place, but no picture on the phone
   const counted = [...life.months.values()].find((m) => m.photos > 0);
-  const firstPhoto =
+  const found =
     counted && (!onPhone || counted.month < onPhone.day.slice(0, 7))
       ? { day: counted.month, place: counted.places[0]?.[0] ?? null }
       : onPhone
         ? { day: onPhone.day, place: onPhone.place ?? null }
         : null;
-  const person = life.people.find((p) => !p.group);
-  const longest = [...life.trips].sort((a, b) => b.days - a.days)[0] ?? null;
+  const firstPhoto = found && !inCare(mine, found.day) ? found : null;
+  const person = life.people.find((p) => !p.group && !outOfTouch(mine, p.name));
+  const tripCared = (trip: Trip) => {
+    for (let day = trip.start; day <= trip.end; day = addDays(day, 1)) if (inCare(mine, day)) return true;
+    return false;
+  };
+  const longest = [...life.trips].sort((a, b) => b.days - a.days).find((trip) => !tripCared(trip)) ?? null;
   const facts = [
     life.photos ? count(life.photos, 'photo') : '',
     life.people.length ? count(life.people.filter((p) => !p.group).length, 'person', 'people') + ' I wrote to' : '',
@@ -111,10 +167,13 @@ function monthsBack(month: string, n: number): string {
   return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, '0')}`;
 }
 
-/** The last three months that have messages, photos or music, against the same three months a year before. */
-export function lately(life: Life, today: string): Lately | null {
+/**
+ * The last three months that have messages, photos or music, against the same three months a year before. With `mine`,
+ * nobody I marked gone or quiet is named, and a month I handle with care (or a month of a year I do) counts for nothing.
+ */
+export function lately(life: Life, today: string, mine: Mine = {}): Lately | null {
   const now = today.slice(0, 7);
-  const active = [...life.months.values()].filter((m) => m.month <= now && (m.talk.length || m.photos || m.music.length));
+  const active = [...life.months.values()].filter((m) => m.month <= now && (m.talk.length || m.photos || m.music.length) && !inCare(mine, m.month));
   if (!active.length) return null;
   const until = active[active.length - 1].month;
   const window = [0, 1, 2].map((n) => monthsBack(until, n));
@@ -122,13 +181,14 @@ export function lately(life: Life, today: string): Lately | null {
   const sum = (keys: string[], pick: (m: NonNullable<ReturnType<typeof life.months.get>>) => [string, number][]) => {
     const total = new Map<string, number>();
     for (const key of keys) {
-      const m = life.months.get(key);
+      const m = inCare(mine, key) ? undefined : life.months.get(key);
       if (m) for (const [name, n] of pick(m)) total.set(name, (total.get(name) ?? 0) + n);
     }
     return total;
   };
-  const talkNow = sum(window, (m) => m.talk);
-  const talkThen = sum(before, (m) => m.talk);
+  const talk = (m: NonNullable<ReturnType<typeof life.months.get>>) => m.talk.filter(([name]) => !outOfTouch(mine, name));
+  const talkNow = sum(window, talk);
+  const talkThen = sum(before, talk);
   const drifted = mostCommon(talkThen)
     .filter(([name, then]) => then >= 20 && (talkNow.get(name) ?? 0) <= then / 4 && !name.endsWith(' (group)'))
     .slice(0, 3)
@@ -148,7 +208,8 @@ export function lately(life: Life, today: string): Lately | null {
   };
 }
 
-export type ComingUp = { day: string; text: string; kind: 'anniversary' | 'plan' };
+/** `from` is the day it happened, for an anniversary, or the day of a plan; `note` is the note it comes from. */
+export type ComingUp = { day: string; text: string; kind: 'anniversary' | 'plan'; from: string; note?: string };
 
 /** The next few weeks: anniversaries of your own dated notes and of trips, and notes you've dated in the future. */
 export function comingUp(life: Life, today: string, days = 31): ComingUp[] {
@@ -167,24 +228,24 @@ export function comingUp(life: Life, today: string, days = 31): ComingUp[] {
     for (const note of month.notes) {
       if (note.date.length !== 10) continue;
       if (note.date > today) {
-        if (note.date <= end) out.push({ day: note.date, text: note.title, kind: 'plan' });
+        if (note.date <= end) out.push({ day: note.date, text: note.title, kind: 'plan', from: note.date, note: note.id });
         continue;
       }
       const day = next(note.date);
       const years = day ? Number(day.slice(0, 4)) - Number(note.date.slice(0, 4)) : 0;
-      if (day && years > 0) out.push({ day, text: `${count(years, 'year')} since: ${note.title}`, kind: 'anniversary' });
+      if (day && years > 0) out.push({ day, text: `${count(years, 'year')} since: ${note.title}`, kind: 'anniversary', from: note.date, note: note.id });
     }
   }
   for (const trip of life.trips) {
     if (trip.note) continue; // the note about the trip has its own anniversary, in your words
     const day = next(trip.start);
     const years = day ? Number(day.slice(0, 4)) - Number(trip.start.slice(0, 4)) : 0;
-    if (day && years > 0) out.push({ day, text: `${count(years, 'year')} since you set off for ${tripPlaces(trip)}`, kind: 'anniversary' });
+    if (day && years > 0) out.push({ day, text: `${count(years, 'year')} since I set off for ${tripPlaces(trip)}`, kind: 'anniversary', from: trip.start });
   }
   // plans known only by their month: shown when that month comes
   for (const month of life.months.values()) {
     if (month.month > today.slice(0, 7) && month.month <= end.slice(0, 7)) {
-      for (const note of month.notes) if (note.date.length === 7) out.push({ day: `${note.date}-01`, text: `${note.title} (${monthTitle(note.date)})`, kind: 'plan' });
+      for (const note of month.notes) if (note.date.length === 7) out.push({ day: `${note.date}-01`, text: `${note.title} (${monthTitle(note.date)})`, kind: 'plan', from: `${note.date}-01`, note: note.id });
     }
   }
   return out.sort((a, b) => dayNumber(a.day) - dayNumber(b.day) || a.text.localeCompare(b.text));

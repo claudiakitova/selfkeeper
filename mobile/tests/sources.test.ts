@@ -1,9 +1,9 @@
-// The service cards under "Add chats, posts and music": buttons say where they go (an app's name only when they open
+// The service cards under "Add to my digital self": buttons say where they go (an app's name only when they open
 // that app), and the first screen's "How long it takes" lists every service.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { SOURCES, byWait, type Opener } from '../src/core/sources.ts';
+import { SOURCES, byWait, waitingLine, type Opener } from '../src/core/sources.ts';
 
 const buttons = SOURCES.flatMap((source) =>
   [source.open, source.androidOpen]
@@ -43,4 +43,14 @@ test('the waits go from quickest to slowest', () => {
       ['Up to a month', ['Spotify', 'Netflix']],
     ],
   );
+});
+
+test('a copy I asked for says when I asked, how long the service takes as its card says, and whose email to look for', () => {
+  const google = SOURCES.find((s) => s.id === 'google')!;
+  assert.equal(waitingLine(google, '2026-12-13', '2026-12-13'), 'Asked for on Dec 13. Ready in hours to a few days: look for an email from Google.');
+  assert.equal(waitingLine(google, '2025-12-30', '2026-01-02'), 'Asked for on Dec 30, 2025. Ready in hours to a few days: look for an email from Google.');
+  const x = SOURCES.find((s) => s.id === 'x')!;
+  assert.equal(waitingLine(x, '2026-12-13', '2026-12-13'), 'Asked for on Dec 13. Ready in a day or more.');
+  // a service whose copy comes by email says so in its own steps
+  for (const source of SOURCES.filter((s) => s.email)) assert.ok(source.steps.some((step) => step.includes(source.email as string) && /email/i.test(step)), source.id);
 });

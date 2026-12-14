@@ -13,14 +13,16 @@ export type Counter = Map<string, number>;
 type Card = { first: string; last: string; messages: number; mine: number };
 /** A reply I wrote, with the message before it: [day, person, what they wrote, what I answered]. */
 export type Reply = [string, string, string, string];
-/** One message of a chat, oldest first: [day, mine, text]. */
-type Turn = [string, boolean, string];
+/** One message of a chat, oldest first: [day, mine, text, its time in seconds or null when only the day is known]. */
+type Turn = [string, boolean, string, number | null];
 
-/** Raised when the readers learn something new from the same files (2: my replies, for my twin; 3: sleep and steps), so
- * the downloads the phone kept are read again once. */
-export const READERS = 3;
+/** Raised when the readers learn something new from the same files (2: my replies, for my twin; 3: sleep and steps; 4: a
+ * pause of over 10 minutes splits a run of messages, so my reply goes with the last burst only), so the downloads the
+ * phone kept are read again once. */
+export const READERS = 4;
 export const REPLY_CHARS = 400; // a longer message is cut here: enough to hear how I write
 export const REPLIES_KEPT = 20000; // how many replies the phone keeps: the latest ones
+export const BURST = 600; // seconds: messages from one side this close to the one before are one message
 
 /** The first `limit` letters: Python counts letters, not UTF-16 units. */
 function cut(text: string, limit = REPLY_CHARS): string {
@@ -42,6 +44,19 @@ function daysApart(first: string, second: string): number {
 /** A message's time as a number, to put a chat in order. */
 function stampNumber(value: unknown): number {
   return Number(value) || 0;
+}
+
+/** A message's time in seconds, to tell a burst of messages from a pause, or null when only the day is known
+ * (lifekeeper.py: clock). A number is Unix time in seconds or milliseconds, as in dayOf; text is an ISO time
+ * ("2021-05-01T10:00:00"), read without its time zone: only the time between two messages of one chat matters. */
+function clock(value: unknown): number | null {
+  if (typeof value === 'number' || (typeof value === 'string' && /^\d+$/.test(value))) {
+    const number = Number(value);
+    return number > 1e11 ? number / 1000 : number;
+  }
+  const match = typeof value === 'string' ? /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?/.exec(value) : null;
+  if (!match || !realDate(Number(match[1]), Number(match[2]), Number(match[3]))) return null;
+  return Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), Number(match[4]), Number(match[5]), Number(match[6] ?? 0)) / 1000;
 }
 
 /** The latest `limit` replies, in the order they were found. */
@@ -128,28 +143,34 @@ export class FileLife {
   }
 
   /**
-   * My replies in a chat with one person, each with the message before it, for my twin. `rows` are oldest first. What
-   * one of us writes in a row on the same day is one message. A reply counts when it comes the same day or the next. A
-   * picture or a sticker has no words, so it ends the exchange. Group chats and people without a name are left out.
+   * My replies in a chat with one person, each with the message before it, for my twin (lifekeeper.py:
+   * Life.conversation). `rows` are oldest first, each with its time in seconds, or null when the export gives only the
+   * day. What one of us writes in a burst is one message: each message within BURST of the one before it, or on the
+   * same day when the time isn't known. So my reply goes with the other person's last burst only, and a second burst of
+   * mine later that day isn't part of the reply. A reply counts when it comes the same day or the next. A picture or a
+   * sticker has no words, so it ends the exchange. Group chats and people without a name are left out.
    */
   conversation(person: string | null, rows: Turn[]): void {
     if (!person || person.endsWith(' (group)') || person.startsWith('an unknown ')) return;
-    let before: [string, string] | null = null; // their latest message: day, text
+    let before: [string, string] | null = null; // their latest burst: day, text
     let answer: Reply | null = null; // the reply I'm writing, already in this.replies
-    for (const [day, mine, words] of rows) {
+    let last: [string, number | null, boolean] | null = null; // the day and time of the message before this one
+    for (const [day, mine, words, at] of rows) {
       const said = chatText(words);
+      const together = !!last && last[2] === mine && (at !== null && last[1] !== null ? at - last[1] <= BURST : last[0] === day);
       if (mine) {
-        if (said && answer && answer[0] === day) answer[3] = cut(`${answer[3]}\n${said}`);
+        if (said && answer && together) answer[3] = cut(`${answer[3]}\n${said}`);
         else if (said && before && daysApart(before[0], day) <= 1) {
           answer = [day, person, before[1], said];
           this.replies.push(answer);
         } else answer = null;
         before = null;
       } else {
-        if (said && before && before[0] === day) before[1] = cut(`${before[1]}\n${said}`);
+        if (said && before && together) before[1] = cut(`${before[1]}\n${said}`);
         else before = said ? [day, said] : null;
         answer = null;
       }
+      last = [day, at, mine];
     }
   }
 
@@ -253,7 +274,7 @@ export function telegram(life: FileLife, data: Json): void {
       if (message.type !== 'message' || !day) continue;
       const mine = (!!owner && text(message.from_id) === owner && message.from_id != null) || life.me.has(casefold(text(message.from)));
       life.message(day, person, mine);
-      rows.push([day, mine, telegramText(message)]);
+      rows.push([day, mine, telegramText(message), clock(message.date)]);
     }
     if (kind === 'personal_chat') life.conversation(person, rows);
   }
@@ -276,9 +297,9 @@ export function whatsappLines(content: string): [string, string][] {
   return whatsappMessages(content).map(([day, sender]) => [day, sender]);
 }
 
-/** (day, sender, text) for every message. The date order (day first or month first) is worked out from the file itself.
- * A message can run over several lines; a notice ("Pat changed the subject") belongs to no one. */
-export function whatsappMessages(content: string): [string, string, string][] {
+/** (day, sender, text, its time in seconds) for every message. The date order (day first or month first) is worked out
+ * from the file itself. A message can run over several lines; a notice ("Pat changed the subject") belongs to no one. */
+export function whatsappMessages(content: string): [string, string, string, number][] {
   const rows: string[][] = [];
   for (const line of splitLines(content)) {
     const match = WHATSAPP.exec(line);
@@ -289,7 +310,7 @@ export function whatsappMessages(content: string): [string, string, string][] {
   let monthFirst = rows.some((row) => row[5]) && !rows.some((row) => Number(row[0]) > 12);
   if (rows.some((row) => Number(row[1]) > 12)) monthFirst = true;
   if (rows.some((row) => Number(row[0]) > 12 && row[0].length <= 2)) monthFirst = false;
-  const out: [string, string, string][] = [];
+  const out: [string, string, string, number][] = [];
   for (const row of rows) {
     const [a, b] = row;
     let year = row[2];
@@ -301,7 +322,10 @@ export function whatsappMessages(content: string): [string, string, string][] {
       if (year.length === 2) year = `20${year}`;
     }
     const date = realDate(Number(year), Number(month), Number(day));
-    if (date) out.push([date, row[6].trim(), WHATSAPP_NO_WORDS.test(row[7].trim()) ? '' : row[7]]);
+    const noon = row[5];
+    const hour = noon ? (Number(row[3]) % 12) + (noon[0].toLowerCase() === 'p' ? 12 : 0) : Number(row[3]); // 12 AM is 0, 12 PM is 12
+    const at = Date.UTC(Number(year), Number(month) - 1, Number(day), hour, Number(row[4])) / 1000;
+    if (date) out.push([date, row[6].trim(), WHATSAPP_NO_WORDS.test(row[7].trim()) ? '' : row[7], at]);
   }
   return out;
 }
@@ -355,7 +379,7 @@ export function whatsapp(life: FileLife, files: [string, string][]): void {
     let person = whatsappChatName(name, senders, life.me);
     if (others.length >= (life.me.size ? 2 : 3)) person += ' (group)'; // more than one other person writes: a group
     for (const [day, sender] of rows) life.message(day, person, life.me.has(casefold(sender)));
-    life.conversation(person, rows.map(([day, sender, said]) => [day, life.me.has(casefold(sender)), said]));
+    life.conversation(person, rows.map(([day, sender, said, at]) => [day, life.me.has(casefold(sender)), said, at]));
     bump(life.read, 'WhatsApp chats');
   }
 }
@@ -451,10 +475,10 @@ export function metaThreads(life: FileLife, threads: [string, Json][]): void {
       const mine = life.me.has(casefold(readable(text(message.sender_name))));
       life.message(day, person, mine);
       const said = typeof message.content === 'string' ? readable(message.content) : '';
-      rows.push([stampNumber(message.timestamp_ms), day, mine, META_NO_WORDS.test(said) ? '' : said]);
+      rows.push([stampNumber(message.timestamp_ms), day, mine, META_NO_WORDS.test(said) ? '' : said, clock(message.timestamp_ms)]);
     }
     rows.sort((a, b) => a[0] - b[0]); // Meta lists the newest message first
-    life.conversation(person, rows.map(([, day, mine, said]) => [day, mine, said]));
+    life.conversation(person, rows.map(([, ...turn]) => turn));
     bump(life.read, where);
   }
 }
@@ -613,12 +637,12 @@ export function textMessages(life: FileLife, content: string): void {
     if (day) {
       life.message(day, person, sms.type === '2');
       bump(life.read, 'text messages');
-      within(chats, `${person}\u0000${sms.address || ''}`, () => ({ person, rows: [] })).rows.push([stampNumber(sms.date), day, sms.type === '2', sms.body || '']);
+      within(chats, `${person}\u0000${sms.address || ''}`, () => ({ person, rows: [] })).rows.push([stampNumber(sms.date), day, sms.type === '2', sms.body || '', clock(sms.date)]);
     }
   }
   for (const { person, rows } of chats.values()) {
     rows.sort((a, b) => a[0] - b[0]);
-    life.conversation(person, rows.map(([, day, mine, said]) => [day, mine, said]));
+    life.conversation(person, rows.map(([, ...turn]) => turn));
   }
 }
 

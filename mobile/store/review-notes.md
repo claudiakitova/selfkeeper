@@ -6,17 +6,17 @@ Paste into App Store Connect → the version → App Review Information → Note
 
 > Selfkeeper works entirely on the device. It has no account or sign-in and doesn't use the internet. The only network use is optional: Selfkeeper for Windows or Mac can send the person's own file to the app over their home Wi-Fi (Send to my phone). The app then downloads it from the computer's local address, after the person taps Add it.
 >
-> The first screen has six pages describing the app. To review it without personal data, tap "Skip", then "Look around a made-up life first". It shows a made-up person's years, trips, chats, posts and music (her photos are shown as colored tiles).
+> The first screen has two short pages describing the app, then Where to start. To review it without personal data, tap "Skip", then "Look around a made-up life first". It shows a made-up person's years, trips, chats, posts and music (her photos are shown as colored tiles).
 >
 > "Start with my photos" asks for photo library access. The app reads only each photo's creation date and location, to show where the person was each month, where they lived and their trips. Photos are never uploaded, copied or changed.
 >
-> "Ask about my life", the field at the top of My life, searches the person's own data on the device. On devices with Apple Intelligence (iOS 26 or later), Apple's Foundation Models framework writes a short answer from the lines that match, with the on-device model (SystemLanguageModel); nothing is sent. In the made-up life, try "When did I meet Leo?".
+> "Ask about my life", the field at the top of the first tab (Today), takes a question and opens Ask with the answer. Ask searches the person's own data on the device. On devices with Apple Intelligence (iOS 26 or later), Apple's Foundation Models framework writes a short answer from the lines that match, with the on-device model (SystemLanguageModel); nothing is sent. In the made-up life, try "When did I meet Leo?".
 >
-> "My twin", a card on My life, answers a message the way the person writes. It finds the replies they wrote to similar messages in their own chats, on the device. On devices with Apple Intelligence, the on-device model (SystemLanguageModel) drafts a new reply from those; nothing is sent. "Share or copy" opens the system share sheet with that text. In the made-up life, try "See you at 7?".
+> In Ask, "Draft my reply to a message" (above the field; the "My twin" row on the Me tab opens it too) drafts a reply to a message the way the person writes. It finds the replies they wrote to similar messages in their own chats, on the device. On devices with Apple Intelligence, the on-device model (SystemLanguageModel) drafts a new reply from those; nothing is sent. "Share or copy" opens the system share sheet with that text. In the made-up life, try "See you at 7?".
 >
 > The microphone button in that field asks for microphone access. Speech is recognized on the device only (SFSpeechRecognitionRequest.requiresOnDeviceRecognition), the recognized words fill the question field, and the audio is neither stored nor sent. The button appears only where the device can recognize speech on the device.
 >
-> "Add chats, posts and music" links to services' own data-download pages (for example takeout.google.com) or opens their apps (WhatsApp, Google Maps). The app doesn't sign in to them. "Add files" opens the system file picker; the app reads only the files the person picks, on the device, and keeps their text parts in its own storage.
+> "Add to my digital self" links to services' own data-download pages (for example takeout.google.com) or opens their apps (WhatsApp, Google Maps). The app doesn't sign in to them. "Add files" opens the system file picker; the app reads only the files the person picks, on the device, and keeps their text parts in its own storage.
 
 No demo account is needed: there is no sign-in.
 

@@ -150,9 +150,22 @@ HOME_SEEN = 5
 MOVE = 9
 
 
-def homes(days_by_place, told=()):
-    """month → home town. What you wrote in my_homes.csv wins. Otherwise home is the town your photos keep coming back
-    to, month after month: the run of homes that earns the most (see HOME_MAIN), found by trying every town in every month."""
+def months_between(first, last):
+    """Every month from first to last ("1982-01" to "1982-03"), both included."""
+    year, month = int(first[:4]), int(first[5:7])
+    out = []
+    while f"{year:04d}-{month:02d}" <= last:
+        out.append(f"{year:04d}-{month:02d}")
+        year, month = (year + 1, 1) if month == 12 else (year, month + 1)
+    return out
+
+
+def homes(days_by_place, told=(), through=""):
+    """month → home town. What you wrote in my_homes.csv wins, for every month of the time you gave, with photos or
+    without: a childhood home has no photos with a place, and is home all the same. A home with no end runs to the last
+    month there is anything from (`through`, or the last month with photos). Otherwise home is the town your photos keep
+    coming back to, month after month: the run of homes that earns the most (see HOME_MAIN), found by trying every town
+    in every month."""
     per_month = defaultdict(Counter)
     for place, by_day in days_by_place.items():
         for day in by_day:
@@ -183,12 +196,15 @@ def homes(days_by_place, told=()):
         if not stayed[i][t]:
             t = before[i]
     result = dict(zip(months, home))
+    newest = max([through[:7]] + months[-1:])
     for place, start, end in told:
-        last = end[:7] if len(end) >= 7 else (end + "-12" if end else "9999-12")
-        for month in months:
-            if start[:7] <= month <= last:
-                result[month] = place
-    return result
+        first = start[:7] if len(start) >= 7 else start + "-01"
+        last = end[:7] if len(end) >= 7 else (end + "-12" if end else max(newest, first))
+        if len(first) != 7 or not first[:4].isdigit() or not first[5:7].isdigit():
+            continue
+        for month in months_between(first, last):
+            result[month] = place
+    return dict(sorted(result.items()))
 
 
 def trips(days_by_place, told_homes=(), notes=(), told_trips=()):

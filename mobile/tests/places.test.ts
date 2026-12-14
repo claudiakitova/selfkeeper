@@ -49,6 +49,15 @@ test('visits, homes and trips come out as in the toolkit', () => {
   }
 });
 
+test('a home I said counts for every month of its time, with photos or without', () => {
+  // a childhood home has no photos with a place, and is home all the same
+  const photos: DaysByPlace = new Map([['Berlin', new Map([['2021-05-02', 3]])]]);
+  const home = homes(photos, [{ place: 'Brno', from: '1990', until: '1990-03' }]);
+  assert.deepEqual([...home.entries()].filter(([, town]) => town === 'Brno').map(([month]) => month), ['1990-01', '1990-02', '1990-03']);
+  assert.deepEqual([...home.keys()], [...home.keys()].sort());
+  assert.deepEqual([...homes(new Map(), [{ place: 'Brno', from: '1990', until: '1990-02' }]).entries()], [['1990-01', 'Brno'], ['1990-02', 'Brno']]);
+});
+
 test('home is worked out month by month', () => {
   const day = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
   const berlin = new Map<string, number>();

@@ -87,7 +87,7 @@ PAGE = """<!doctype html>
 <a class="button" href="{app}">Open in Selfkeeper</a>
 <p class="soft">It works once, on this Wi-Fi only, until {until}.</p>
 <p class="soft">No Selfkeeper on this phone yet? Install it, then scan the code again.</p>
-<p class="soft">Or <a href="{file}">download the file</a>, then in Selfkeeper: My data, Add chats, posts and music, Add files.</p>
+<p class="soft">Or <a href="{file}">download the file</a>, then in Selfkeeper: Me, Add to my digital self, Add files.</p>
 </main>
 </body>
 </html>

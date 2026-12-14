@@ -1,0 +1,115 @@
+// Notes to myself: written on a good day, for a hard one ("If I feel lost, I ask Leo. He is kind."). Only my words, kept
+// with mineKey.self(id); they show on the hard-day page. I can add one, change one, or remove one (it asks once). What
+// I type is kept until I save it, even if I leave the screen.
+
+import { Stack } from 'expo-router';
+import { useState } from 'react';
+import { Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+
+import { mineKey, saidUnder } from '../../../core/mine.ts';
+import { Button, Screen, T } from '../../../ui/kit';
+import { newId, useLife } from '../../../ui/LifeContext';
+import { Choice } from '../../../ui/me/parts';
+import { useTyping } from '../../../ui/me/typing';
+import { useColors } from '../../../ui/theme';
+
+export default function NotesToMyself() {
+  const { mine } = useLife();
+  const c = useColors();
+  const notes = saidUnder(mine, 'self:');
+  const [changing, setChanging] = useState<string | null>(null);
+
+  return (
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <Stack.Screen options={{ title: 'Notes to myself' }} />
+      <Screen padTop={false}>
+        <T kind="small" soft>
+          Written on a good day, for a hard one. They show when I open &quot;I&apos;m having a hard day&quot; on Me.
+        </T>
+        {changing === null ? <Editor key="new" id={null} onDone={() => setChanging(null)} /> : null}
+        {notes.map(([id, words]) =>
+          changing === id ? (
+            <Editor key={id} id={id} saved={words} onDone={() => setChanging(null)} />
+          ) : (
+            <Pressable
+              key={id}
+              accessibilityRole="button"
+              accessibilityLabel={words}
+              accessibilityHint="Opens it to change or remove"
+              onPress={() => setChanging(id)}
+              style={({ pressed }) => [styles.note, { backgroundColor: c.note, opacity: pressed ? 0.75 : 1 }]}
+            >
+              <T>{words}</T>
+            </Pressable>
+          ),
+        )}
+      </Screen>
+    </KeyboardAvoidingView>
+  );
+}
+
+/** The field for a new note, or for changing one (`id`), with what I typed kept until I save it. */
+function Editor({ id, saved = '', onDone }: { id: string | null; saved?: string; onDone: () => void }) {
+  const { setMine, source } = useLife();
+  const c = useColors();
+  const { words, setWords, cameBack, done } = useTyping('self-typing', id ?? 'new', saved, source === 'sample');
+  const save = () => {
+    if (!words.trim()) return;
+    setMine(mineKey.self(id ?? newId()), words);
+    done();
+    setWords('');
+    onDone();
+  };
+  const remove = () =>
+    Alert.alert('Remove this note?', saved, [
+      { text: 'Keep it', style: 'cancel' },
+      {
+        text: 'Remove',
+        style: 'destructive',
+        onPress: () => {
+          if (id) setMine(mineKey.self(id), null);
+          done();
+          onDone();
+        },
+      },
+    ]);
+  return (
+    <View style={{ gap: 10 }}>
+      {cameBack ? (
+        <View style={[styles.kept, { backgroundColor: c.note }]}>
+          <T kind="small" style={{ flex: 1, minWidth: 160 }}>
+            I kept what I wrote last time, before I left this screen.
+          </T>
+          <Choice title="Clear" label="Clear: drop what I wrote and start again" onPress={() => setWords(saved)} />
+        </View>
+      ) : null}
+      <TextInput
+        style={[styles.field, { backgroundColor: c.field, color: c.ink }]}
+        value={words}
+        onChangeText={setWords}
+        placeholder="Like: If I feel lost, I ask Leo. He is kind."
+        placeholderTextColor={c.soft}
+        multiline
+        autoFocus={id !== null}
+        accessibilityLabel={id ? 'My note to myself' : 'A new note to myself'}
+      />
+      <Button title={id ? 'Save' : 'Keep this note'} onPress={save} disabled={!words.trim()} />
+      {id ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 20 }}>
+          <Button title="Done without changing" kind="quiet" onPress={onDone} />
+          <Button title="Remove this note" kind="quiet" onPress={remove} />
+        </View>
+      ) : (
+        <T kind="tiny" soft>
+          What I type is kept until I save it, even if I leave this screen.
+        </T>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  field: { borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12, fontSize: 17, minHeight: 80, textAlignVertical: 'top' },
+  kept: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, padding: 12, borderRadius: 12 },
+  note: { borderRadius: 18, borderCurve: 'continuous', padding: 16, minHeight: 44 },
+});

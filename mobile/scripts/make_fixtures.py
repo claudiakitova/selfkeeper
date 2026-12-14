@@ -6,8 +6,8 @@
 The phone app's places, dates, timeline, export readers, Ask, How I think and the twin are a port of toolkit/lifekeeper.
 These fixtures are what the original says for thousands of locations, made-up years of travel, every format its own
 tests check, the demo person's exports, the questions asked about her and the messages sent to her twin, so a test fails
-the moment the two disagree. Run it again after changing places.py, lifekeeper.py, ask.py, think.py or twin.py, and
-commit the result.
+the moment the two disagree; and the same for a small made-up life in Russian (tests/russian_life.py). Run it again after
+changing places.py, lifekeeper.py, ask.py, answers.py, words.py, think.py or twin.py, and commit the result.
 """
 import base64
 import csv
@@ -22,7 +22,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "toolkit" / "lifekeeper"))
+sys.path.insert(0, str(ROOT / "tests"))
 import ask  # noqa: E402
+import russian_life  # noqa: E402
+import words  # noqa: E402
 import think  # noqa: E402
 import twin  # noqa: E402
 import well  # noqa: E402
@@ -204,21 +207,73 @@ QUESTIONS = [
     "Когда я познакомилась с Лео?", "Когда у мамы день рождения?", "Что было в мае 2023?", "Did I ever go to Mars?",
     "Why did I leave Studio Kran?", "When did I leave Studio Kran?", "Почему я ушла из Studio Kran?", "How come I moved in with Leo?",
     "Where are my keys?", "What did I tell Leo about dinner?", "Did Grandpa's knee get better?", "Что я писала маме про вечер?",  # her chats answer these
+    "where did I go on vacation last summer?", "when was I in Japan", "Where did I travel in the summer of 2023?",  # everyday words
+    "Where was I in summer 2021?", "What did I watch last year?", "How did I sleep last winter?", "What music did I listen to 2 years ago?",
+    "Who did I talk to this year?", "What did I write down about Japan?", "What photos did I take last month?",
+    "How did I feel in the spring of 2024?", "Show me the books I read", "Куда я ездила прошлым летом?", "Что я делала 3 года назад?",
+    "am I sleeping worse than I used to?", "was I happy last year?", "what was going on with me two summers ago?",  # a tester's
+    "how did I end up being friends with Anna?", "Who did I talk to in March 2021?", "did i ever go to mars", 'Did I read "War and Peace"?',
+    "How have I been sleeping lately?", "Was I stressed in the spring of 2024?", "Was I tired in May 2024?",  # more everyday phrasings
+    "How many steps did I walk in April 2025?", "What did I do the year before last?", "Who did I talk to a couple of years ago?",
+    "When did I last talk to Sofia?", "Was I more active since 2025?", "Did I see Grandpa recently?", "What did I do in the last 3 years?",
+    "Как я спала в прошлом году?", "Что было позапрошлым летом?", "Что я делала два года назад?", "Мне было грустно недавно?",
+    "What did I do last week?", "How was I yesterday?", "the summer before last", "Was I lonely in 2020?",
+    # what seven testers asked, word for word: a sentence from the numbers, or better lines
+    "who do i text the most", "what was my last trip", "what did I do last Christmas", "who did I talk to least",
+    "which year did I take the most photos", "how many countries have I been to", "how many books did I read in 2023",
+    "how many messages did I send Anna in 2020", "when was I happiest", "what happened", "what have I been up to recently",
+    "when did I get my cat?", "when was i sad", "lisbn", "what did i do for my bday", "did i ever go to brazil",
+    "How does this year compare with last year?",
+    # more of the same shapes and words
+    "who did I talk to least in 2025", "what was my longest trip", "what was my shortest trip", "how many trips did I take in 2023",
+    "how many photos did I take in 2025", "how many posts did I write in 2021", "how many facebook posts did I write",
+    "how many AI chats did I start in 2023", "how many calendar events in 2021", "how many msgs with mum in 2021",
+    "when did I last text my mum", "which year did I post the most", "which year did I text the most", "do I walk less than before",
+    "How do 2024 and 2023 compare?", "when did I last go to Lisbon", "when was I happiest in 2023", "what was my last trip with Leo",
+    "mvoe", "what's new", "what did I do last Halloween", "what did I do on New Year's Eve 2023", "Что я делала на Новый год?",
+    "в прошлое Рождество", "have I ever been to Peru", "Did I ever go to Brazil?", "what did I do in 2010", "pics from lisbon",
+    'what did I do on "first day"',
 ]
+TODAY = "2026-12-13"  # "last summer" and the like are read as of this day, so the fixtures stay the same
+
+
+def asked(found, questions, today):
+    """What Ask makes of each question on a list of records: the words and dates it reads, the records it finds (by their
+    place in the list), its typos, the time it names, and the sentence from the records' numbers with the records behind it."""
+    place = {id(record): n for n, record in enumerate(found)}
+    numbered = lambda records: [place[id(record)] for record in records]  # noqa: E731
+    out = []
+    for question in questions:
+        years, months, spans = ask.dates_in(question, today)
+        chosen = ask.search(found, question, today=today)
+        said = ask.summary(found, question, today)
+        out.append({"question": question, "words": ask.words(question), "years": sorted(years), "months": sorted(months),
+                    "spans": [list(span) for span in spans], "found": numbered(chosen),
+                    "closest": numbered(ask.search(found, question, 10, today)),
+                    "asked": ask.asked_time(question, today), "outside": ask.outside(chosen, question, today),
+                    "ends": ask.data_ends(found, question, today), "meant": [list(pair) for pair in ask.corrected(found, question, today)[1]],
+                    "summary": said and said["text"], "backing": numbered(said["records"]) if said else []})
+    return out
+
+
+def russian_ask():
+    """Ask on a small made-up life that is mostly in Russian (tests/russian_life.py): the same as demo_ask for its
+    questions, the word tables of words.py as they are written, and the stems of the word forms the tests check."""
+    found = [{"day": day, "kind": kind, "text": text} for day, kind, text in russian_life.RECORDS]
+    forms = [word for group in russian_life.FORMS + russian_life.APART for word in group.split()]
+    return {"records": [list(record) for record in russian_life.RECORDS], "today": russian_life.TODAY,
+            "questions": asked(found, russian_life.QUESTIONS, russian_life.TODAY), "names": words.NAMES_TEXT,
+            "places": words.PLACES_TEXT, "stems": {word: ask.stem(word.casefold()) for word in forms}}
 
 
 def demo_ask():
     """Ask on the demo person's life: every record ask.py makes from her exports, the ones it finds for each question (by
-    their place in that list), the words and dates it reads in a question, what a model is sent, and how a model's answer
-    is checked. The phone makes its records from the same downloads and photos, so the two lists must be the same."""
+    their place in that list), the words and dates it reads in a question, its typos, the sentence from the records'
+    numbers (answers.py) with the records behind it, what a model is sent, and how a model's answer is checked. The phone makes its records from the same downloads and photos, so the two lists must be the same."""
     found = ask.records(lifekeeper.build(ROOT / "demo" / "exports", []))
     place = {id(record): n for n, record in enumerate(found)}
     numbered = lambda records: [place[id(record)] for record in records]  # noqa: E731
-    questions = []
-    for question in QUESTIONS:
-        years, months = ask.dates_in(question)
-        questions.append({"question": question, "words": ask.words(question), "years": sorted(years), "months": sorted(months),
-                          "found": numbered(ask.search(found, question)), "closest": numbered(ask.search(found, question, 10))})
+    questions = asked(found, QUESTIONS, TODAY)
     sent = {}
     ask.answer(found, "When did I meet Leo?", lambda system, prompt: sent.update(system=system, prompt=prompt) or ask.NO_ANSWER)
     ask.answer(found, "Why did I leave Studio Kran?", lambda system, prompt: sent.update(why=prompt) or ask.NO_ANSWER)
@@ -240,7 +295,7 @@ def demo_ask():
         text, sources = ask.checked(written, leo)
         checks.append({"answer": written, "sentences": ask.sentences(written), "text": text, "sources": [in_leo[id(s)] for s in sources]})
     return {"records": [[record["day"], record["kind"], record["text"]] for record in found], "lines": [ask.line(record) for record in found],
-            "questions": questions, "system": sent["system"], "prompt": sent["prompt"], "why_prompt": sent["why"], "no_answer": ask.NO_ANSWER,
+            "today": TODAY, "questions": questions, "system": sent["system"], "prompt": sent["prompt"], "why_prompt": sent["why"], "no_answer": ask.NO_ANSWER,
             "leo": numbered(leo), "checks": checks}
 
 
@@ -252,12 +307,25 @@ def demo_think():
 MESSAGES = [("See you at 7?", None), ("see you at seven?", "Leo Hart"), ("Как ты, дочка?", None), ("did you eat?", None), ("❤️", None),
             ("What time is the meeting?", "Daniel Ross"), ("dinner tonight?", None), ("how are you", "Grandpa"),
             ("Are you coming to the party on Sunday?", None), ("I love you", None), ("can you send me the photo", "Mom"),
-            ("When did you meet Leo?", "Anna Berg"), ("Lunch?", "daniel ross"), ("zzz", None), ("", None)]
+            ("When did you meet Leo?", "Anna Berg"), ("Lunch?", "daniel ross"), ("zzz", None), ("", None),
+            ("Hey! Are you free for coffee on Saturday?", "Anna Berg"), ("Hey! Are you free for coffee on Saturday?", None),
+            ("Hi! Did you see the game?", None), ("hey!", None), ("Привет! Как прошёл концерт?", "Mom"),
+            ("Ты покормила Пикселя?", None), ("С днём рождения!!", "Anna Berg"), ("Кофе в субботу?", None), ("КАК ДЕЛА НА РАБОТЕ", None),
+            ("Спокойной ночи", None), ("Good night, honey", "Mom"), ("Как ты, дочка?", None), ("Hey! Shall we get coffee next month?", "Anna Berg"),
+            ("Пиксель поел?", "Leo Hart"), ("Когда я тебя увижу?", None)]
 WRITTEN = [('"yes! see you at 7"', "See you at 7?"), ("Their reply: yes! I'll bring 12 bottles. see you at 7", "See you at 7?"),
            ("«да, в 7»\n", "в 7?"), ("on my way\nthere by 9", "See you at 7?"), ("We met on Mar 14, 2021.", "When did we meet?"),
            ("They replied:  'ok. 1,122 messages later, still here!'", "1122"), ("“miss you more. home by 8”", "home by 8"), ("  ", "x")]
 VOICES = [["ok", "on my way 🙂", "haha yes", "no idea 🙂", "see you there ✨", "fine", "Maybe.", "sure\nat 7", "ok!\nbringing wine", "yes\nyes\nyes"],
           ["Thank you. I will call you tomorrow!"] * 20, ["ок", "Да.", "уже еду", "Хорошо.", "нет...", "ёлки ❤️"], ["one", "two", "three", "four"]]
+
+
+def draft_of(found, message, person):
+    """What the twin shows without a model: the replies (by their place in the list) and whether they are only the closest."""
+    result = twin.draft(found, [], message, person=person)
+    place = {id(pair): n for n, pair in enumerate(found)}
+    return {"examples": [place[id(pair)] for pair in result["examples"]], "loose": result.get("loose", False),
+            "language": result.get("language")}
 
 
 def demo_twin():
@@ -274,10 +342,14 @@ def demo_twin():
     twin.draft(found, records, "See you at 7?", lambda system, asked: sent.update(short=asked) or "yes", "Leo Hart",
                [("one", "1"), ("two", "2"), ("three", "3"), ("four", "4")], chars=len(twin.SYSTEM) + 700)
     twin.draft(found, records, "zzz", lambda system, asked: sent.update(unknown=asked) or "yes")
+    opened = twin.first(found, "Daniel Ross", lambda system, asked: sent.update(first_system=system, first=asked) or "hey! long time. lunch soon?")
     return {"count": len(found), "voice": twin.voice(found), "latest": numbered(twin.latest(found)),
-            "messages": [{"message": message, "person": person, "tokens": twin.tokens(message), "similar": numbered(twin.similar(found, message, person))}
+            "messages": [{"message": message, "person": person, "tokens": twin.tokens(message), "similar": numbered(twin.similar(found, message, person)),
+                          "loose": numbered(twin.loose(found, message, person)), "draft": draft_of(found, message, person)}
                          for message, person in MESSAGES],
             "system": sent["system"], "prompt": sent["prompt"], "short": sent["short"], "unknown": sent["unknown"],
+            "first": {"person": "Daniel Ross", "system": sent["first_system"], "prompt": sent["first"], "text": opened["text"],
+                      "examples": numbered(opened["examples"]), "mom": numbered(twin.first(found, "mom")["examples"])},
             "written": {"kind": whole["kind"], "text": whole["text"], "examples": numbered(whole["examples"]),
                         "records": [[record["day"], record["kind"], record["text"]] for record in whole["records"]]},
             "checks": [{"written": written, "evidence": evidence, "text": twin.checked(written, evidence)} for written, evidence in WRITTEN],
@@ -314,7 +386,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     zip64()
     for name, make in (("towns", towns), ("journeys", journeys), ("dates", dates), ("demo-photos", demo_photos),
-                       ("formats", formats), ("demo-life", demo_life), ("demo-snapshot", demo_snapshot), ("demo-ask", demo_ask), ("demo-think", demo_think), ("demo-twin", demo_twin), ("demo-well", demo_well)):
+                       ("formats", formats), ("demo-life", demo_life), ("demo-snapshot", demo_snapshot), ("demo-ask", demo_ask), ("russian-ask", russian_ask), ("demo-think", demo_think), ("demo-twin", demo_twin), ("demo-well", demo_well)):
         # bytes, so the file ends in "\n" on Windows too
         (OUT / f"{name}.json").write_bytes((json.dumps(make(), ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8"))
         print(f"wrote {name}.json")
