@@ -160,6 +160,17 @@ export function tripsOutOfCare<T extends { start: string; end: string }>(trips: 
   return trips.filter((trip) => careWithin(mine, trip.start, trip.end) === null);
 }
 
+/**
+ * The towns to list by name: a town I was seen in only during a time I handle with care is left out, so its name
+ * doesn't come up by itself. A town with no months known stays.
+ */
+export function townsOutOfCare(towns: string[], months: Map<string, string[]>, mine: Mine): string[] {
+  return towns.filter((town) => {
+    const seen = months.get(town);
+    return !seen || !seen.length || seen.some((month) => !inCare(mine, month));
+  });
+}
+
 /** What is kept for a care mark: my line, or "yes" when I wrote none. */
 export const careValue = (line: string) => line.trim() || 'yes';
 

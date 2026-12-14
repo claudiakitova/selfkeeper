@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { careOf, chapterKey, chapterParts, inCare, openYear, tripsOutOfCare, turned, yearsSpan } from '../../core/chapters.ts';
+import { careOf, chapterKey, chapterParts, inCare, openYear, townsOutOfCare, tripsOutOfCare, turned, yearsSpan } from '../../core/chapters.ts';
 import { homeRuns, type Life } from '../../core/life.ts';
 import {
   chapters,
@@ -195,9 +195,10 @@ export function PlacesView({ life }: { life: Life }) {
   const { homes, today, mine } = useLife();
   const c = useColors();
   const runs = useMemo(() => homeRuns(life.homes), [life]);
-  // a trip in a time I handle with care gives no "first Aug 2021" and no count here: its page asks first
+  // a trip in a time I handle with care gives no "first Aug 2021" and no count here: its page asks first; a town I
+  // was in only during such a time isn't named
   const countries = useMemo(
-    () => countriesBeen({ trips: tripsOutOfCare(life.trips, mine), towns: life.towns }, runs, life.countryOf),
+    () => countriesBeen({ trips: tripsOutOfCare(life.trips, mine), towns: townsOutOfCare(life.towns, life.townMonths, mine) }, runs, life.countryOf),
     [life, runs, mine],
   );
   const lastMonth = runs.length ? runs[runs.length - 1].until : '';

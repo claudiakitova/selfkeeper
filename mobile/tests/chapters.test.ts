@@ -23,6 +23,7 @@ import {
   openYear,
   rememberedNote,
   storyBook,
+  townsOutOfCare,
   tripsOutOfCare,
   turned,
   whoWasThere,
@@ -312,6 +313,20 @@ test('who was there is never counted from a time in care', () => {
   const mine = withMine({}, mineKey.care('2021'), 'yes');
   assert.ok(!chapterThere(berlin, lived, mine).some((person) => person.name === 'Pavel Novak'));
   assert.ok(!chapterThere(berlin, lived, withMine({}, mineKey.care('2021-01'), 'yes')).some((person) => person.name === 'Pavel Novak'));
+});
+
+test('a town seen only in a time in care is not named in the places list', () => {
+  const months = new Map([['Lisbon', ['2021-08']], ['Porto', ['2021-08', '2022-07']], ['Prague', []]]);
+  const towns = ['Lisbon', 'Porto', 'Prague', 'Vienna'];
+  assert.deepEqual(townsOutOfCare(towns, months, {}), towns);
+  assert.deepEqual(townsOutOfCare(towns, months, withMine({}, mineKey.care('2021-08'), 'yes')), ['Porto', 'Prague', 'Vienna']);
+  assert.deepEqual(townsOutOfCare(towns, months, withMine({}, mineKey.care('2021'), 'yes')), ['Porto', 'Prague', 'Vienna']);
+  // the made-up life: every town has its months, and marking all of a town's months takes it off the list
+  for (const town of life.towns) assert.ok((life.townMonths.get(town) ?? []).length > 0, town);
+  const town = life.towns[life.towns.length - 1];
+  let mine = {};
+  for (const month of life.townMonths.get(town) ?? []) mine = withMine(mine, mineKey.care(month), 'yes');
+  assert.ok(!townsOutOfCare(life.towns, life.townMonths, mine).includes(town));
 });
 
 test('a trip in care gives the places list no count and no first date', () => {

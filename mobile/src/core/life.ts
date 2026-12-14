@@ -123,6 +123,8 @@ export type Life = {
   summary: string;
   /** towns in the photos and the location history, most days first: what someone can pick as a home */
   towns: string[];
+  /** the months I was seen in each town, so a town seen only in a time I handle with care can stay off a list */
+  townMonths: Map<string, string[]>;
   /** photo IDs by day, for "On this day" */
   photosByDay: Map<string, string[]>;
   /** the country of a town, for trips and the countries you've been to */
@@ -335,6 +337,7 @@ export function buildLife(photos: PhotoRecord[], myNotes: Note[], myHomes: Home[
     posts: postsTotal,
     summary: summary.join(' · '),
     towns: mostCommon(townDays).map(([name]) => name),
+    townMonths: new Map([...located].map(([town, days]) => [town, [...new Set([...days.keys()].map((day) => day.slice(0, 7)))]])),
     photosByDay,
     read: files.read,
     skipped: files.skipped,
