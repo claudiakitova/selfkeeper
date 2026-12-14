@@ -10,10 +10,11 @@ import { gunzipSync } from 'node:zlib';
 import { answer, examples, NO_MARKS, records, type Answer, type Entry } from '../src/core/ask.ts';
 import { buildLife } from '../src/core/life.ts';
 import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
-import { marksOf } from '../src/core/mywords.ts';
+import { marksOf, ownRecords, withOwn } from '../src/core/mywords.ts';
+import { askLife } from '../src/core/questions.ts';
 import { Towns } from '../src/core/places.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
-import { followUps } from '../src/ui/ask/say.ts';
+import { followUps, opens } from '../src/ui/ask/say.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
@@ -121,4 +122,50 @@ test('with no marks, every answer is the same as before', async () => {
   for (const question of ['who did I talk to most', "who haven't I talked to in a while", 'what happened?', 'whose birthday is coming up']) {
     assert.deepEqual(await ask(question, marksOf({})), await answer(found, question, undefined, Infinity, 30, today), question);
   }
+});
+
+// ---------- my own words, as lines Ask answers from (src/core/mywords.ts: ownRecords) ----------
+
+test('what I typed on the phone is answered from in my own words', async () => {
+  let mine: Mine = withMine({}, mineKey.answer('born'), 'Brno');
+  mine = withMine(mine, 'ask:on:born', '2026-12-01');
+  mine = withMine(mine, mineKey.answer('grew-up'), 'Brno, and later Berlin');
+  mine = withMine(mine, mineKey.answer('first-job'), 'A bakery in Brno, 2008'); // became a note: not here twice
+  mine = withMine(mine, mineKey.day('2026-12-13'), 'A quiet day in Berlin, baked bread with Leo.');
+  mine = withMine(mine, mineKey.personIs('Grandpa'), 'my grandfather, who taught me to fish');
+  mine = withMine(mine, mineKey.personIs('Leo: Hart'), 'my partner'); // a colon in a name
+  const firsts = new Map(life.people.map((person) => [person.name, person.first]));
+  const own = ownRecords(mine, askLife(life), (name) => firsts.get(name), today);
+  assert.deepEqual(own.map((entry) => [entry.day, entry.kind, entry.text]), [
+    ['2020-03-01', 'my words', 'Who Grandpa is to me: my grandfather, who taught me to fish'],
+    ['2026-12-01', 'my answer', 'Where was I born? Brno'],
+    ['2026-12-13', 'my line', 'A quiet day in Berlin, baked bread with Leo.'],
+    ['2026-12-13', 'my answer', 'Where did I grow up? Brno, and later Berlin'],
+    ['2026-12-13', 'my words', 'Who Leo: Hart is to me: my partner'],
+  ]);
+  // the same words give the same list, so Ask's word index isn't built again for a new mark
+  assert.equal(ownRecords(withMine(mine, mineKey.care('2021'), 'yes'), askLife(life), (name) => firsts.get(name), today), own);
+  assert.equal(withOwn(found, own), withOwn(found, own));
+  assert.equal(withOwn(found, []), found);
+  const all = withOwn(found, own);
+  assert.equal(all.length, found.length + own.length);
+  assert.ok(all.every((entry, i) => i === 0 || all[i - 1].day <= entry.day)); // still by day
+  const top = async (question: string) => {
+    const result = await answer(all, question, undefined, Infinity, 30, today);
+    return result.kind === 'nothing' ? '' : result.top[0]?.text;
+  };
+  assert.equal(await top('where was I born'), 'Where was I born? Brno');
+  assert.equal(await top('what did I write on Dec 13, 2026'), 'A quiet day in Berlin, baked bread with Leo.');
+  assert.equal(await top('where did I grow up'), 'Where did I grow up? Brno, and later Berlin');
+  // someone I said has died is spoken of in the past
+  const gone = ownRecords(withMine(mine, mineKey.personGone('Grandpa'), 'yes'), askLife(life), (name) => firsts.get(name), today);
+  assert.equal(gone[0].text, 'Who Grandpa was to me: my grandfather, who taught me to fish');
+  // what happened is what happened: my answers are not news of the day I typed them
+  const happened = await answer(all, 'what happened?', undefined, Infinity, 30, today);
+  assert.ok(happened.kind !== 'nothing' && !happened.top.some((entry) => entry.kind === 'my answer' || entry.kind === 'my words'));
+});
+
+test('a line of who someone is to me opens their page, a colon in the name kept', () => {
+  assert.deepEqual(opens({ day: '2020-03-01', kind: 'my words', text: 'Who Leo: Hart was to me: my partner' }), { path: `/person/${encodeURIComponent('Leo: Hart')}`, hint: "Opens Leo: Hart's page" });
+  assert.equal(opens({ day: '2026-12-13', kind: 'my line', text: 'A quiet day.' }).path, '/day/2026-12-13');
 });

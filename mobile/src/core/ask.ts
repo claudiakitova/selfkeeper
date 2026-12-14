@@ -33,8 +33,10 @@ export const SYSTEM =
   `- If the records do not answer the question, reply with exactly: ${NO_ANSWER}\n` +
   '- Address the person as "you". Be brief: one to four sentences. Answer in the language of the question.';
 
-/** The person's own account comes first when records are otherwise equal. */
-export const KINDS = ['my note', 'diary', 'Facebook post', 'Instagram post', 'X post', 'Instagram story', 'comment', 'trip', 'home', 'calendar',
+/** The person's own account comes first when records are otherwise equal. "my line", "my answer" and "my words" are
+ * what I typed on the phone (core/mywords.ts: ownRecords): phone-only, so the computer never has them and its order of
+ * the other kinds is the same. */
+export const KINDS = ['my note', 'my line', 'my answer', 'my words', 'diary', 'Facebook post', 'Instagram post', 'X post', 'Instagram story', 'comment', 'trip', 'home', 'calendar',
   'LinkedIn', 'book read', 'Keep note', 'AI chat', 'chat', 'person', 'messages', 'photos', 'location history', 'period', 'mood', 'time',
   'searches', 'music', 'watched', 'sleep', 'steps'];
 
@@ -326,7 +328,7 @@ const MOOD_WORD = /^Mood mostly (.+) \(\d+ days?\)$/u;
 
 /** The person's own words, and the monthly digests of what they searched, heard and watched: when both have the
  * question's words, the person's own come first ("when did I get my cat": the note, then the searches about cats). */
-const MINE = ['my note', 'diary', 'Facebook post', 'Instagram post', 'X post', 'Instagram story', 'comment', 'Keep note'];
+const MINE = ['my note', 'my line', 'my answer', 'my words', 'diary', 'Facebook post', 'Instagram post', 'X post', 'Instagram story', 'comment', 'Keep note'];
 const DIGESTS = ['searches', 'music', 'watched'];
 
 /** A word as found in a record → its stem: a life of 45,000 records says the same words again and again. */
@@ -600,10 +602,10 @@ export function datesIn(question: string, today?: string): { years: Set<string>;
 export const WHY = /(?<![\p{L}\p{N}_])(?:why|how come|what made me|reasons?|почему|зачем|отчего|причин[\p{L}\p{N}_]*)(?![\p{L}\p{N}_])/iu;
 export const WHY_NOTE = 'This question asks why: give only the reasons the records state.';
 /** The person's own words and feelings: where the reasons for a change are written down. */
-const OWN = ['my note', 'diary', 'Facebook post', 'Instagram post', 'X post', 'Instagram story', 'comment', 'Keep note', 'AI chat',
-  'mood', 'searches'];
+const OWN = ['my note', 'my line', 'my answer', 'my words', 'diary', 'Facebook post', 'Instagram post', 'X post', 'Instagram story', 'comment',
+  'Keep note', 'AI chat', 'mood', 'searches'];
 /** Kinds that tell of a step in a life, not a month's digest (ask.py: EVENTS). */
-const EVENTS = ['my note', 'diary', 'Facebook post', 'Instagram post', 'X post', 'Instagram story', 'comment', 'Keep note', 'trip', 'home',
+const EVENTS = ['my note', 'my line', 'my answer', 'diary', 'Facebook post', 'Instagram post', 'X post', 'Instagram story', 'comment', 'Keep note', 'trip', 'home',
   'calendar', 'LinkedIn'];
 
 export const monthNumber = (day: string) => Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1;
@@ -1628,9 +1630,12 @@ const EVER = new RegExp(
  * none, from the year nearest that time (ask.py: latest): the nearest first, the newest of those first, and in each
  * month the person's own words (MINE) first. Chat lines are other people's words and aren't shown.
  */
+const TIMELESS = new Set(['my answer', 'my words']);
+
 function latest(found: Entry[], question: string, limit = 30, today?: string, hide: ((entry: Entry) => boolean) | null = null): Entry[] {
-  // phone-only: what I didn't ask for from a time in care is not offered as the latest (careHidden)
-  let records = found.filter((entry) => entry.kind !== 'chat' && !hide?.(entry));
+  // phone-only: what I didn't ask for from a time in care is not offered as the latest (careHidden), and my answers to
+  // the app's questions and who people are to me are not things that happened on the day I typed them (mywords.ts)
+  let records = found.filter((entry) => entry.kind !== 'chat' && !TIMELESS.has(entry.kind) && !hide?.(entry));
   const { years, spans } = datesIn(question, today);
   let nearTo: [number, number][] = [
     ...spans.map(([first, last]) => [monthNumber(first), monthNumber(last)] as [number, number]),

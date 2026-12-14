@@ -146,7 +146,12 @@ export function twinWords(lang: Lang, model: string, found: { loose?: boolean; l
  * calendar: Anna's birthday" opens Mar 13, 2020), the trip's own page for a trip (it is dated by the day it began), the
  * month for a line about a month, the year for a year. */
 export function opens(entry: Entry): { path: string; hint: string } {
-  const person = entry.kind === 'person' && entry.text.includes(': ') ? entry.text.slice(0, entry.text.indexOf(': ')) : null;
+  const person =
+    entry.kind === 'person' && entry.text.includes(': ')
+      ? entry.text.slice(0, entry.text.indexOf(': '))
+      : entry.kind === 'my words' // "Who Grandpa is to me: my grandfather" (core/mywords.ts)
+        ? (/^Who (.+?) (?:is|was) to me: /u.exec(entry.text)?.[1] ?? null)
+        : null;
   if (person) return { path: `/person/${encodeURIComponent(person)}`, hint: `Opens ${person}'s page` };
   if (entry.kind === 'trip' && /^\d{4}-\d{2}-\d{2}$/.test(entry.day)) return { path: `/trip/${entry.day}`, hint: 'Opens the trip' };
   if (/^\d{4}-\d{2}-\d{2}$/.test(entry.day)) return { path: `/day/${entry.day}`, hint: 'Opens that day' };
@@ -158,7 +163,7 @@ export function opens(entry: Entry): { path: string; hint: string } {
 const KIND_NAMES: Record<Lang, Record<string, string>> = {
   en: { 'Keep note': 'Google Keep note', time: 'time tracker', 'location history': 'Google Maps history' },
   ru: {
-    'my note': 'моя заметка', diary: 'дневник', 'Facebook post': 'пост в Facebook', 'Instagram post': 'пост в Instagram', 'X post': 'пост в X',
+    'my note': 'моя заметка', 'my line': 'моя строчка', 'my answer': 'мой ответ', 'my words': 'мои слова', diary: 'дневник', 'Facebook post': 'пост в Facebook', 'Instagram post': 'пост в Instagram', 'X post': 'пост в X',
     'Instagram story': 'история в Instagram', comment: 'комментарий', trip: 'поездка', calendar: 'календарь', 'book read': 'прочитанная книга',
     'Keep note': 'заметка Google Keep', 'AI chat': 'разговор с ИИ', chat: 'переписка', person: 'человек', messages: 'сообщения', photos: 'фото',
     'location history': 'история Google Карт', period: 'цикл', mood: 'настроение', time: 'учёт времени', searches: 'поиск', music: 'музыка',

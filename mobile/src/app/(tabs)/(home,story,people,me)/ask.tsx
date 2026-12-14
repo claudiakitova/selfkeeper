@@ -20,8 +20,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MODEL_NAME, modelStatus, PHONE_CHARS, writeOnPhone, type ModelStatus } from '../../../../modules/on-device-model';
 import { answer, examples, goneSaid, outOfTouch } from '../../../core/ask.ts';
-import { marksOf } from '../../../core/mywords.ts';
-import { count } from '../../../core/dates.ts';
+import { marksOf, ownRecords, withOwn } from '../../../core/mywords.ts';
+import { askLife } from '../../../core/questions.ts';
+import { count, localDay } from '../../../core/dates.ts';
 import { draft, first, latest, pairs, type First, type Turn } from '../../../core/twin.ts';
 import { boxWords } from '../../../ui/ask/box.ts';
 import { Composer, DraftBar } from '../../../ui/ask/composer';
@@ -65,7 +66,16 @@ export default function Ask() {
   const params = gone ? { ...given, reply: undefined, first: undefined, say: undefined } : given;
 
   // ---------- what there is to ask, and to answer from ----------
-  const found = useMemo(() => (life ? sharedRecords(files, life, notes) : []), [life, files, notes]);
+  // what I typed about my days, my answers to the app's questions and who people are to me are lines of my life too
+  // (core/mywords.ts); the same list while those words stay the same, so a new mark doesn't make Ask read my life again
+  const asks = useMemo(() => askLife(life), [life]);
+  const [today] = useState(() => localDay(Date.now())); // the day the screen opened
+  const own = useMemo(() => {
+    if (!life) return [];
+    const firsts = new Map(life.people.map((person) => [person.name, person.first]));
+    return ownRecords(mine, asks, (name) => firsts.get(name), today);
+  }, [mine, asks, life, today]);
+  const found = useMemo(() => (life ? withOwn(sharedRecords(files, life, notes), own) : []), [life, files, notes, own]);
   const tries = useMemo(
     () => (life ? examples(life, source === 'sample' ? 'When did I meet Leo?' : undefined, found, marks) : []),
     [life, source, found, marks],

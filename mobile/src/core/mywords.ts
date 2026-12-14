@@ -1,11 +1,15 @@
-// My marks as Ask keeps to them, read from my own words (core/mine.ts): who I said has died, who I keep out of Today,
-// and the years and months I handle with care. Phone-only: they are what I typed on the phone, so the computer's
-// toolkit has no twin. A file of its own because the line about a death comes from people.ts, which ask.ts can't import
-// (people.ts reaches ask.ts through person.ts and twin.ts).
+// What I typed on the phone, as Ask reads it (core/mine.ts): my marks, which Ask keeps to (who I said has died, who I
+// keep out of Today, the years and months I handle with care), and my own words, which Ask answers from as lines of my
+// life (a line about a day, my answers to the app's questions, who someone is to me). Phone-only: the computer's
+// toolkit never has what I typed on the phone, so ask.py has no twin of any of this. A file of its own because the line
+// about a death comes from people.ts, which ask.ts can't import (people.ts reaches ask.ts through person.ts and twin.ts).
 
-import type { Marks } from './ask.ts';
-import { saidUnder, type Mine } from './mine.ts';
+import type { Entry, Marks } from './ask.ts';
+import { marked, mineKey, saidUnder, type Mine } from './mine.ts';
 import { goneLine, goneWhen } from './people.ts';
+import { askKey, questionById, type AskLife } from './questions.ts';
+
+// ---------- my marks ----------
 
 const READ = new WeakMap<Mine, Marks>();
 
@@ -26,4 +30,70 @@ export function marksOf(mine: Mine | undefined): Marks {
   for (const [time] of saidUnder(mine, 'care:')) if (/^\d{4}(-\d{2})?$/.test(time)) marks.care.add(time);
   READ.set(mine, marks);
   return marks;
+}
+
+// ---------- my own words, as lines of my life ----------
+
+/** The kinds of the lines made from what I typed: they come first among equals, as "my note" does (ask.ts: KINDS). */
+export const OWN_KINDS = { day: 'my line', answer: 'my answer', who: 'my words' } as const;
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+let last: { key: string; out: Entry[] } = { key: '', out: [] };
+
+/**
+ * My own words as lines Ask reads, each kept exactly as I typed it:
+ * - a line about a day (`day:<day>`), of the kind "my line", dated that day;
+ * - an answer to one of the app's questions (`answer:<id>`), of the kind "my answer", with the question's words before
+ *   mine ("Where did I grow up? Brno"), dated by what the question is about (its home's first year), else by the day I
+ *   answered it, else today. An answer that became a note, or one about who someone is (the next kind), isn't there
+ *   twice;
+ * - who someone is to me (`person:<name>:is`), of the kind "my words": "Who Grandpa is to me: my grandfather", or "was"
+ *   for someone I said has died, dated by our first message, else today.
+ * The same list comes back while these words stay the same, so marking a time or a person doesn't make Ask read my
+ * life again (withOwn).
+ */
+export function ownRecords(mine: Mine, a: AskLife, firstDay: (name: string) => string | undefined, today: string): Entry[] {
+  const out: Entry[] = [];
+  for (const [day, words] of saidUnder(mine, 'day:')) if (DAY.test(day)) out.push({ day, kind: OWN_KINDS.day, text: words });
+  for (const [id, words] of saidUnder(mine, 'answer:')) {
+    if (id.startsWith('person:')) continue;
+    const question = questionById(id, a, mine);
+    if (!question) continue;
+    // an answer that became a note of mine is there as that note (questions.ts: landing): a year's, a trip's, and a
+    // fixed question's when I gave its year ("Brno, 1990" is the note "Born in Brno" in 1990)
+    if (question.kind === 'year' || question.kind === 'trip' || (question.noteAs && /, \d{4}$/.test(words))) continue;
+    const answered = mine[askKey.on(id)]?.trim();
+    const day = question.year ?? question.trip?.start ?? question.from ?? (answered && DAY.test(answered) ? answered : today);
+    out.push({ day, kind: OWN_KINDS.answer, text: `${question.words} ${words}` });
+  }
+  for (const [rest, words] of saidUnder(mine, 'person:')) {
+    if (!rest.endsWith(':is')) continue;
+    const name = rest.slice(0, -':is'.length);
+    const was = marked(mine, mineKey.personGone(name)) ? 'was' : 'is';
+    out.push({ day: firstDay(name) ?? today, kind: OWN_KINDS.who, text: `Who ${name} ${was} to me: ${words}` });
+  }
+  out.sort((x, y) => (x.day < y.day ? -1 : x.day > y.day ? 1 : 0));
+  const key = JSON.stringify(out);
+  if (key === last.key) return last.out;
+  last = { key, out };
+  return out;
+}
+
+const MERGED = new WeakMap<Entry[], { own: Entry[]; all: Entry[] }>();
+
+/** The lines of my life with my own words among them, by day; the lines themselves, not copies. Kept per list, so the
+ * word index Ask builds for a list of lines is built again only when my own words change. */
+export function withOwn(found: Entry[], own: Entry[]): Entry[] {
+  if (!own.length) return found;
+  const had = MERGED.get(found);
+  if (had && had.own === own) return had.all;
+  const all: Entry[] = [];
+  let i = 0;
+  for (const entry of found) {
+    while (i < own.length && own[i].day < entry.day) all.push(own[i++]);
+    all.push(entry);
+  }
+  while (i < own.length) all.push(own[i++]);
+  MERGED.set(found, { own, all });
+  return all;
 }
