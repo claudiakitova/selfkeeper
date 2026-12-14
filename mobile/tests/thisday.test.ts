@@ -113,9 +113,12 @@ test('a year or a month I keep with care is not on the page at all, and is never
   const long = buildLife([], [{ id: 'a', date: '1983-05-01', title: 'x', note: '' }, { id: 'b', date: '2025-05-01', title: 'y', note: '' }], [], towns);
   const plainLong = shown(yearLines(long, '2026-05-01').lines);
   assert.deepEqual(plainLong, ['2025 · y · my note', '1984 to 2024: nothing kept', '1983 · x · my note']);
-  for (const year of ['1984', '1985', '1991', '2024']) {
+  for (const year of ['1985', '1991', '2023']) {
     assert.deepEqual(shown(yearLines(long, '2026-05-01', undefined, [], { [mineKey.care(year)]: 'yes' }).lines), plainLong, year);
   }
+  // at the very edge of a run the year in care is not said either: the run ends at the year next to it
+  assert.deepEqual(shown(yearLines(long, '2026-05-01', undefined, [], { [mineKey.care('1984')]: 'yes' }).lines), ['2025 · y · my note', '1985 to 2024: nothing kept', '1983 · x · my note']);
+  assert.deepEqual(shown(yearLines(long, '2026-05-01', undefined, [], { [mineKey.care('2024')]: 'yes' }).lines), ['2025 · y · my note', '1984 to 2023: nothing kept', '1983 · x · my note']);
   assert.deepEqual(shown(yearLines(long, '2026-05-01', undefined, [], { [mineKey.care('1991-05')]: 'yes' }).lines), plainLong);
   // the two years on either side of one in care are never said as a pair
   const three = buildLife([], [{ id: 'a', date: '2018-05-01', title: 'x', note: '' }, { id: 'b', date: '2022-05-01', title: 'y', note: '' }], [], towns);

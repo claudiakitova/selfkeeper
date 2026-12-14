@@ -241,7 +241,8 @@ function lineOfYear(life: Life, year: number, today: string, placeOf: (id: strin
  * exact day, or of the nearest day within three days (it then says which). Years with nothing near are folded, a run of
  * them into one quiet line ("2016 to 2019"): at forty years a line per empty year would be a wall of "nothing". A year
  * or a month I marked with care is left out altogether (no line saying it is closed: that would bring it up every day),
- * and a run of empty years goes on over it as if it were one of them, so no line ends or starts at it.
+ * and a run of empty years goes on over it, so it never splits a run in two. A run starts and ends at years that are
+ * not in care, so the words never hold the year itself ("2020 and 2021" would say it).
  * `years` is how many years the list covers.
  */
 export function yearLines(
@@ -254,23 +255,16 @@ export function yearLines(
   const thisYear = Number(today.slice(0, 4));
   const lines: YearLine[] = [];
   let empty: string[] = [];
-  // years in care since the last line: a run of empty years next to them is said over them too, so it neither stops
-  // nor starts at one ("1985 to 2024" under a line for 1983 would point at 1984)
-  let cared: string[] = [];
   const fold = () => {
-    if (empty.length) lines.push({ kind: 'nothing', years: empty, text: `${yearsText([...empty, ...cared])}: nothing kept` });
+    if (empty.length) lines.push({ kind: 'nothing', years: empty, text: `${yearsText(empty)}: nothing kept` });
     empty = [];
-    cared = [];
   };
   let years = 0;
   for (const year of coveredYears(life, mine, thisYear)) {
     const y = String(year);
     // a year with care, or this day's month with care: not on this page at all, and not a break in a run of empty
     // years either, so the folded line around it never points at the year that is missing
-    if (inCare(mine, `${y}-${today.slice(5, 7)}`)) {
-      cared.push(y);
-      continue;
-    }
+    if (inCare(mine, `${y}-${today.slice(5, 7)}`)) continue;
     years++;
     const card = lineOfYear(life, year, today, placeOf, replies, mine);
     if (!card) {
