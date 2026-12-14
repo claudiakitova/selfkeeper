@@ -12,6 +12,7 @@ import type { Next } from './progress.ts';
 import { birthdayIn, birthdaysIn, byTrust, type BirthdayLine, type Found } from './birthdays.ts';
 import { casefold } from './text.ts';
 import type { Mine } from './mine.ts';
+import { inCare } from './chapters.ts';
 import { speaksToday } from './thisday.ts';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -355,6 +356,15 @@ export function yearlyDates(life: Life, today: string, replies: Replied = [], me
   return out;
 }
 
+/** True when a trip that set off on `start` touches a year or month I handle with care on any of its days. */
+function tripInCare(life: Life, start: string, mine: Mine): boolean {
+  for (const trip of life.trips) {
+    if (trip.start !== start) continue;
+    for (let day = trip.start; day <= trip.end; day = addDays(day, 1)) if (inCare(mine, day)) return true;
+  }
+  return false;
+}
+
 /** True when a note's title tells a birthday (birthdays.ts): its anniversary is the birthday itself, not "4 years
  * since". */
 function birthdayNote(life: Life, day: string, title: string): boolean {
@@ -386,7 +396,9 @@ export const AHEAD = 45;
  * the nearest first, all in the next 45 days, and the next birthday of someone living however far ("Anna's birthday, in
  * 3 months"). Nothing further than that. Today's anniversaries of notes and trips are left to This day, every year.
  * Someone I marked gone or quiet (`mine`) is never here: a gone person's birthday is a quiet day (thisday.ts), not a
- * reminder to write. `replies` and `me` are for birthdays; `dates` is yearlyDates when it was already worked out.
+ * reminder to write. Nothing from a year or month I handle with care either: no anniversary of a day in it (a trip that
+ * touches it on any day), no plan in it, and a birthday found only there doesn't open that day. `replies` and `me` are
+ * for birthdays; `dates` is yearlyDates when it was already worked out.
  */
 export function upcoming(
   life: Life,
@@ -398,9 +410,16 @@ export function upcoming(
   mine: Mine = {},
 ): Coming[] {
   const items: (Coming & { at: string })[] = [];
-  for (const item of dates) if (!item.person || speaksToday(mine, item.person)) items.push({ ...item, at: item.day as string });
+  for (const item of dates) {
+    if (item.person && !speaksToday(mine, item.person)) continue;
+    const cared = !!item.from && inCare(mine, item.from);
+    // a birthday is about the person now, not about the year it was found in; an anniversary is that day itself
+    if (cared && !item.birthday) continue;
+    items.push({ ...item, from: cared ? null : item.from, at: item.day as string });
+  }
   for (const item of comingUp(life, today, 366)) {
     if (item.kind !== 'anniversary' || item.day <= today || yearly(item.text)) continue;
+    if (inCare(mine, item.from) || tripInCare(life, item.from, mine)) continue;
     if (item.from && birthdayNote(life, item.from, item.text.replace(/^\d+ years? since: /u, ''))) continue;
     items.push({
       key: `since${item.day}${item.text}`,
@@ -416,7 +435,7 @@ export function upcoming(
     });
   }
   for (const note of plans(life, today) as Note[]) {
-    if (yearly(note.title)) continue;
+    if (yearly(note.title) || inCare(mine, note.date)) continue;
     const day = note.date.length === 10 ? note.date : null;
     const at = day ?? (note.date.length === 7 ? `${note.date}-01` : `${note.date}-01-01`);
     items.push({ key: `plan${note.id}`, day, at, text: note.title, when: `plan · ${day ? howSoon(day, today) : when(note.date)}`, plan: true, person: null, birthday: false, from: day, note: note.id });
@@ -436,12 +455,14 @@ export type BackInTouch = { name: string; line: string; detail: string };
 /**
  * One person to get back in touch with: one to one, at least 50 messages, and the last one more than six months
  * before the end of my data (not before today: when the data is old, everyone would look lost). The one I wrote most
- * with first; each week the next. Never someone I marked gone or quiet (`mine`). Null when nobody fits. `end` is
+ * with first; each week the next. Never someone I marked gone or quiet (`mine`), nor one whose last message falls in a
+ * year or month I handle with care. Null when nobody fits. `end` is
  * where my data ends, when it was already worked out.
  */
 export function backInTouch(life: Life, today: string, mine: Mine = {}, end: string | null = dataEnd(life, today)): BackInTouch | null {
   if (!end) return null;
-  const people = quiet(life.people, end).filter((p) => speaksToday(mine, p.name));
+  // nor someone whose last message is in a time I handle with care: the line would name that month
+  const people = quiet(life.people, end).filter((p) => speaksToday(mine, p.name) && !inCare(mine, p.last));
   if (!people.length) return null;
   const week = Math.floor((dayNumber(today) + 3) / 7); // weeks start on a Monday
   const person = people[((week % people.length) + people.length) % people.length];

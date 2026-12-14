@@ -5,6 +5,8 @@ import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
 import { answer, records, summary } from '../src/core/ask.ts';
+import { addDays } from '../src/core/dates.ts';
+import { marksOf } from '../src/core/thisday.ts';
 import { buildLife } from '../src/core/life.ts';
 import { mineKey } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
@@ -290,4 +292,49 @@ test('the next step in building my digital self, in a sentence', () => {
   assert.match(nextStep({ id: 'google', name: 'Google', why: 'ask' }).text, /hours or days/);
   assert.match(nextStep({ id: 'telegram', name: 'Telegram', why: 'computer' }).text, /needs a computer/);
   for (const why of ['waiting', 'photos', 'quick', 'ask', 'computer'] as const) assert.ok(!nextStep({ id: 'x', name: 'X', why }).text.includes('\u2014'));
+});
+
+test('coming up: nothing from a year or a month I handle with care, on any day of the year (checker, round 5)', () => {
+  // with nothing marked, 2021 is there: Met Leo and the trip to Lisbon come back
+  const plain = new Set<string>();
+  for (let n = 0; n < 365; n += 1) {
+    const today = addDays('2026-01-01', n);
+    for (const item of upcoming(life, today, 3, files.replies, files.me)) plain.add(item.text);
+  }
+  assert.ok([...plain].some((t) => t === '5 years since: Met Leo'), [...plain].join(' | '));
+  assert.ok([...plain].some((t) => /^5 years since I set off for Lisbon/.test(t)));
+  const care = { [mineKey.care('2021')]: 'yes', [mineKey.care('2023-08')]: 'a hard month', [mineKey.care('2027-01')]: 'yes' };
+  for (let n = 0; n < 365; n += 1) {
+    const today = addDays('2026-01-01', n);
+    for (const item of upcoming(life, today, 3, files.replies, files.me, undefined, care)) {
+      assert.ok(!item.from || !(item.from.startsWith('2021') || item.from.startsWith('2023-08')), `${today}: ${item.text} (${item.from})`);
+      assert.ok(!/^5 years since/.test(item.text) || !item.from, `${today}: ${item.text}`);
+    }
+  }
+  // a plan in a month I handle with care is not coming up; one outside it still is
+  const planned = buildLife(photos, [{ id: 'p', date: '2027-01-05', title: 'The operation', note: '' }, { id: 'q', date: '2026-12-20', title: 'Dinner in Brno', note: '' }], [], towns, files);
+  const soon = upcoming(planned, '2026-12-13', 3, files.replies, files.me, undefined, care).map((c) => c.text);
+  assert.ok(!soon.includes('The operation'), soon.join(' | '));
+  assert.ok(soon.includes('Dinner in Brno'));
+  assert.ok(upcoming(planned, '2026-12-13', 3, files.replies, files.me).some((c) => c.text === 'The operation'));
+  // a trip that sets off before a month in care and runs into it: no anniversary
+  const trip = life.trips.find((t) => t.start.slice(0, 7) !== t.end.slice(0, 7));
+  if (trip) {
+    const day = `2026${trip.start.slice(4)}`;
+    const before = addDays(day, -10);
+    const into = { [mineKey.care(trip.end.slice(0, 7))]: 'yes' };
+    assert.ok(!upcoming(life, before, 10, files.replies, files.me, undefined, into).some((c) => c.from === trip.start), trip.start);
+  }
+});
+
+test('get back in touch: never someone whose last message is in a time I handle with care', () => {
+  assert.equal(backInTouch(life, '2026-12-13')?.name, 'Daniel Ross');
+  assert.equal(backInTouch(life, '2026-12-13', { [mineKey.care('2024')]: 'yes' }), null, 'Daniel and I last wrote in June 2024');
+  assert.equal(backInTouch(life, '2026-12-13', { [mineKey.care('2024-06')]: 'yes' }), null);
+  assert.equal(backInTouch(life, '2026-12-13', { [mineKey.care('2024-07')]: 'yes' })?.name, 'Daniel Ross');
+});
+
+test('the marks Today reads include the years and months in care', () => {
+  const marks = JSON.parse(marksOf({ [mineKey.care('2021')]: 'yes', [mineKey.day('2026-12-13')]: 'snow', [mineKey.personGone('Grandpa')]: 'yes' }));
+  assert.deepEqual(marks, { [mineKey.personGone('Grandpa')]: 'yes', [mineKey.care('2021')]: 'yes' });
 });

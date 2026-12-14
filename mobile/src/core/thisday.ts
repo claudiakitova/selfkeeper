@@ -6,6 +6,7 @@
 //
 // Phone-only: it reads what I typed on the phone (core/mine.ts), so the toolkit has no twin of it.
 
+import { inCare } from './chapters.ts';
 import { addDays, count, SHORT, when } from './dates.ts';
 import type { Life } from './life.ts';
 import { marked, mineKey, said, saidUnder, type Mine } from './mine.ts';
@@ -78,10 +79,8 @@ export function speaksToday(mine: Mine, person: string): boolean {
   return !marked(mine, mineKey.personGone(person)) && !marked(mine, mineKey.personQuiet(person));
 }
 
-/** Whether a day falls in a year or a month I marked to handle with care. */
-export function inCare(mine: Mine, day: string): boolean {
-  return marked(mine, mineKey.care(day.slice(0, 4))) || marked(mine, mineKey.care(day.slice(0, 7)));
-}
+/** Whether a day falls in a year or a month I marked to handle with care: the one reader, chapters.ts. */
+export { inCare };
 
 /**
  * The best line of one day, or null when it has nothing I'd keep: my own words first, then my reply in a chat, then a
@@ -395,12 +394,14 @@ export function keptLine(today: string): string {
 }
 
 /**
- * The part of my words that changes what Today shows besides my line: who is gone or quiet and who they were to me.
- * As one string, so typing the line about today never makes Today work its slow parts out again.
+ * The part of my words that changes what Today shows besides my line: who is gone or quiet, who they were to me, and
+ * the years and months I handle with care. As one string, so typing the line about today never makes Today work its
+ * slow parts out again.
  */
 export function marksOf(mine: Mine): string {
   const out: Mine = {};
   for (const [id, words] of saidUnder(mine, 'person:')) if (/:(gone|quiet|is)$/.test(id)) out[`person:${id}`] = words;
+  for (const [time, words] of saidUnder(mine, 'care:')) out[mineKey.care(time)] = words;
   return JSON.stringify(out);
 }
 
