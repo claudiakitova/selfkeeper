@@ -1857,6 +1857,22 @@ function namedPeople(found: Entry[], given: string, today?: string): Set<string>
   return new Set(names.flatMap((each) => [...each]));
 }
 
+/** What a question names: the people and places in it (with their other spellings, "Аня" for Anna) and any other name
+ * it writes with a capital ("Did I ever go to Mars?"), as the search stems them. A line must have one of them to be
+ * what I asked for by name. Not a common word ("birthday", "happy"), a time, or a selecting word ("most", "who"). */
+function askedWords(found: Entry[], given: string, today?: string): Set<string> {
+  const { question } = corrected(found, given, today);
+  const reading = read(question, today);
+  const { names, alts } = peopleIn(reading, prepare(parts(found).rest));
+  const out = new Set(specific(question).names);
+  reading.own.forEach((word, n) => {
+    if (!names[n]?.size && !reading.places[n]) return;
+    out.add(word);
+    for (const alt of [...(alts[n] ?? []), ...(reading.alts[n] ?? [])]) out.add(alt);
+  });
+  return out;
+}
+
 /** "Messages with Leo Hart (39), Grandpa (18)": each name with its count. Null when the line isn't one of those. */
 function talkLine(text: string): [string, string][] | null {
   if (!text.startsWith('Messages with ')) return null;
@@ -2047,15 +2063,14 @@ export async function answer(
   const then = shift?.then ?? today;
   const backing = said?.records ?? [];
   // my marks (phone-only): what the answer shows, and what a model is given, leaves out what I didn't ask for. People
-  // I didn't name are left out of lists. A time in care: a question that names a time shows nothing from a time in care
-  // it didn't name (not as the closest in time, not as the same season earlier); a question with no time and words
-  // of its own gets the lines with those words, since it asked for them; one with neither gets the latest, without
-  // the times in care (rank).
+  // I didn't name are left out of lists. A line from a time in care shows only when the question names that time, or
+  // when the line has the question's own words ("when did I meet Leo" asks for "Met Leo", whenever it was); never as
+  // the closest in time, the same season earlier, the latest, or a row under a count.
   const people = marks.gone.size > 0 || marks.quiet.size > 0;
-  const hide = careHidden(marks, question, today);
-  const asksTime = hide ? timesIn(question, today) : null;
-  const timed = asksTime && (asksTime.times.length > 0 || asksTime.vague) ? hide : null;
-  const shown = people || timed ? shownWith(marks, people ? namedPeople(found, question, today) : new Set(), timed) : (entries: Entry[]) => entries;
+  const care = careHidden(marks, question, today);
+  const asked = care ? askedWords(found, question, today) : null;
+  const hide = care && asked ? (entry: Entry) => care(entry) && !words(entry.text).some((word) => asked.has(word)) : null;
+  const shown = people || hide ? shownWith(marks, people ? namedPeople(found, question, today) : new Set(), hide) : (entries: Entry[]) => entries;
   const first = (entries: Entry[]) => shown([...backing, ...related(found, question, said, entries, today).filter((entry) => !backing.includes(entry))]);
   const top = first(rank(found, question, 5, then, marks)).slice(0, 5);
   if (!top.length) {

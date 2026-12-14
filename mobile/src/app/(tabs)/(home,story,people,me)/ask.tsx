@@ -19,12 +19,12 @@ import { AccessibilityInfo, Keyboard, KeyboardAvoidingView, Platform, StyleSheet
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MODEL_NAME, modelStatus, PHONE_CHARS, writeOnPhone, type ModelStatus } from '../../../../modules/on-device-model';
-import { answer, examples, goneSaid, outOfTouch } from '../../../core/ask.ts';
+import { answer, examples, goneSaid } from '../../../core/ask.ts';
 import { marksOf, ownRecords, withOwn } from '../../../core/mywords.ts';
 import { askLife } from '../../../core/questions.ts';
 import { count, localDay } from '../../../core/dates.ts';
-import { draft, first, latest, pairs, type First, type Turn } from '../../../core/twin.ts';
-import { boxWords } from '../../../ui/ask/box.ts';
+import { draft, first, pairs, type First, type Turn } from '../../../core/twin.ts';
+import { boxWords, messagesToTry, whoCanWrite } from '../../../ui/ask/box.ts';
 import { Composer, DraftBar } from '../../../ui/ask/composer';
 import { WriteFirst } from '../../../ui/ask/first';
 import { useKeyboardUp, useMic } from '../../../ui/ask/hooks';
@@ -83,24 +83,9 @@ export default function Ask() {
   const replies = useMemo(() => pairs(files), [files]);
   // my replies are already here, as what I answered before: the lines of my life come without the chat lines
   const lines = useMemo(() => (life ? sharedRecords(files, life, notes, false) : []), [life, files, notes]);
-  // the people I answered most: who a message can be from. Never someone who has died or that I keep out of Today.
-  const people = useMemo(() => {
-    const n = new Map<string, number>();
-    for (const pair of replies) if (!outOfTouch(marks, pair.person)) n.set(pair.person, (n.get(pair.person) ?? 0) + 1);
-    return [...n].sort((a, b) => b[1] - a[1]).map(([name]) => name);
-  }, [replies, marks]);
-  // messages people really sent me, to try, each with who sent it: the latest short ones, from anyone I could answer
-  const received = useMemo(() => {
-    const seen = new Set<string>();
-    const out: { text: string; person: string }[] = [];
-    for (const pair of latest(replies, 40)) {
-      const text = pair.said.split('\n')[0];
-      if (text.length > 40 || seen.has(text) || outOfTouch(marks, pair.person)) continue;
-      seen.add(text);
-      out.push({ text, person: pair.person });
-    }
-    return out;
-  }, [replies, marks]);
+  // who a message can be from, and messages I got to try: never someone who has died or that I keep out of Today
+  const people = useMemo(() => whoCanWrite(replies, marks), [replies, marks]);
+  const received = useMemo(() => messagesToTry(replies, marks), [replies, marks]);
 
   // ---------- the conversation: questions and drafted replies in one thread, in the order they came ----------
   const [text, setText] = useState('');
