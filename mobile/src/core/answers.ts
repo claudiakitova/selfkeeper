@@ -325,6 +325,18 @@ const who: Shape = (found, reading) => {
   return { text: said, records: backing(inOrder(low, high, chosen, most)) };
 };
 
+const ONE_SIDE = '\\bfrom\\b|\\bsen[dt]\\b|\\bgot\\b|\\breceiv\\w*|\\b(?:wrote|write|written)\\s+(?:to|me)\\b|\\bto\\s+me\\b';
+
+/** What to add when a question asks for one side ("from Mom", "I wrote to Mom") (answers.py: sides): my records count
+ * the messages of a chat, not who wrote them, so the sentence says the number is both of us together. */
+function sides(reading: Reading): string {
+  const { text } = reading;
+  const oneSideRu = `${RB}(?:от|мне|получил${L}*|отправил${L}*|прислал${L}*)(?!${L})|${RB}я\\s+(?:на)?писал`;
+  const both = has('\\beach\\s+other\\b|\\bbetween\\b', text) || hasR(`${RB}(?:друг\\s+друг|между)`, text);
+  if (both || !(reading.russian ? hasR(oneSideRu, text) : has(ONE_SIDE, text))) return '';
+  return reading.russian ? '; по моим данным не видно, кто сколько написал' : "; my data doesn't say who wrote how many";
+}
+
 /** How many messages I had with one person, overall or in a time. */
 const withPerson: Shape = (found, reading) => {
   const { text } = reading;
@@ -336,14 +348,14 @@ const withPerson: Shape = (found, reading) => {
   if (time === false) return null;
   if (time === null) {
     const person = people(found).find((one) => one.name === name);
-    return person ? { text: `${name} and I wrote ${count(person.messages, 'message')} to each other.`, records: [person.entry] } : null;
+    return person ? { text: `${name} and I wrote ${count(person.messages, 'message')} to each other${sides(reading)}.`, records: [person.entry] } : null;
   }
   const counted = messagesBetween(found, time[1], time[2]);
   if (!counted || !counted.low.has(name)) return null;
   const least = counted.low.get(name) === counted.high.get(name) ? '' : 'at least ';
   const theirs = counted.lines.filter((entry) => (items(entry.text) ?? []).some(([said]) => said === name));
   return {
-    text: `${capital(during(time[0]))} ${name} and I wrote ${least}${count(counted.low.get(name) as number, 'message')} to each other.`,
+    text: `${capital(during(time[0]))} ${name} and I wrote ${least}${count(counted.low.get(name) as number, 'message')} to each other${sides(reading)}.`,
     records: theirs,
   };
 };
@@ -1714,14 +1726,14 @@ const withPersonRu: Shape = (found, reading) => {
   if (time === false) return null;
   if (time === null) {
     const person = people(found).find((one) => one.name === name);
-    return person ? { text: `Мы с ${ru.personRu(name, 2)} написали друг другу ${many(person.messages, ...MESSAGES_RU)}.`, records: [person.entry] } : null;
+    return person ? { text: `Мы с ${ru.personRu(name, 2)} написали друг другу ${many(person.messages, ...MESSAGES_RU)}${sides(reading)}.`, records: [person.entry] } : null;
   }
   const counted = messagesBetween(found, time[1], time[2]);
   if (!counted || !counted.low.has(name)) return null;
   const low = counted.low.get(name) as number;
   const number_ = low === counted.high.get(name) ? many(low, ...MESSAGES_RU) : `не меньше ${many(low, 'сообщения', 'сообщений', 'сообщений')}`;
   const theirs = counted.lines.filter((entry) => (items(entry.text) ?? []).some(([said]) => said === name));
-  return { text: `${capital(saidDuring(time))} мы с ${ru.personRu(name, 2)} написали друг другу ${number_}.`, records: theirs };
+  return { text: `${capital(saidDuring(time))} мы с ${ru.personRu(name, 2)} написали друг другу ${number_}${sides(reading)}.`, records: theirs };
 };
 
 const firstOrLastRu: Shape = (found, reading) => {

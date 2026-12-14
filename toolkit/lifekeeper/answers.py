@@ -298,6 +298,20 @@ def who(found, reading):
     return said, backing(in_order(low, high, chosen, most))
 
 
+ONE_SIDE = re.compile(r"\bfrom\b|\bsen[dt]\b|\bgot\b|\breceiv\w*|\b(?:wrote|write|written)\s+(?:to|me)\b|\bto\s+me\b")
+ONE_SIDE_RU = re.compile(r"(?<!\w)(?:от|мне|получил\w*|отправил\w*|прислал\w*)(?!\w)|(?<!\w)я\s+(?:на)?писал\w*")
+BOTH_SIDES = re.compile(r"\beach\s+other\b|\bbetween\b|(?<!\w)(?:друг\s+друг\w*|между)(?!\w)")
+
+
+def sides(reading):
+    """What to add when a question asks for one side ("from Mom", "I wrote to Mom"): my records count the messages of a
+    chat, not who wrote them, so the sentence says the number is both of us together."""
+    text = reading["text"]
+    if BOTH_SIDES.search(text) or not (ONE_SIDE_RU if reading.get("russian") else ONE_SIDE).search(text):
+        return ""
+    return "; по моим данным не видно, кто сколько написал" if reading.get("russian") else "; my data doesn't say who wrote how many"
+
+
 def with_person(found, reading):
     """How many messages I had with one person, overall or in a time."""
     text = reading["text"]
@@ -314,14 +328,14 @@ def with_person(found, reading):
         person = next((person for person in people(found) if person["name"] == name), None)
         if person is None:
             return None
-        return f"{name} and I wrote {count(person['messages'], 'message')} to each other.", [person["record"]]
+        return f"{name} and I wrote {count(person['messages'], 'message')} to each other{sides(reading)}.", [person["record"]]
     counted = messages_between(found, time[1], time[2])
     if counted is None or name not in counted[0]:
         return None
     low, high, lines = counted
     least = "" if low[name] == high[name] else "at least "
     theirs = [record for record in lines if any(said == name for said, _ in items(record["text"]))]
-    return f"{capital(during(time[0]))} {name} and I wrote {least}{count(low[name], 'message')} to each other.", theirs
+    return f"{capital(during(time[0]))} {name} and I wrote {least}{count(low[name], 'message')} to each other{sides(reading)}.", theirs
 
 
 def first_or_last(found, reading):
@@ -1851,7 +1865,7 @@ def with_person_ru(found, reading):
         person = next((person for person in people(found) if person["name"] == name), None)
         if person is None:
             return None
-        return f"Мы с {ru.person_ru(name, 2)} написали друг другу {many(person['messages'], 'сообщение', 'сообщения', 'сообщений')}.", [person["record"]]
+        return f"Мы с {ru.person_ru(name, 2)} написали друг другу {many(person['messages'], 'сообщение', 'сообщения', 'сообщений')}{sides(reading)}.", [person["record"]]
     counted = messages_between(found, time[1], time[2])
     if counted is None or name not in counted[0]:
         return None
@@ -1859,7 +1873,7 @@ def with_person_ru(found, reading):
     number_ = many(low[name], "сообщение", "сообщения", "сообщений") if low[name] == high[name] \
         else "не меньше " + many(low[name], "сообщения", "сообщений", "сообщений")
     theirs = [record for record in lines if any(said == name for said, _ in items(record["text"]))]
-    return f"{capital(said_during(time))} мы с {ru.person_ru(name, 2)} написали друг другу {number_}.", theirs
+    return f"{capital(said_during(time))} мы с {ru.person_ru(name, 2)} написали друг другу {number_}{sides(reading)}.", theirs
 
 
 def first_or_last_ru(found, reading):

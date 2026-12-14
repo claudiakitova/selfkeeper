@@ -49,7 +49,7 @@ SAID = {
     "how many photos in summer 2021": "I took 28 photos from June to August 2021.",
     "how many messages did I get in 2025": "In 2025 there were 459 messages in my chats.",
     # messages with one person
-    "how many messages did I send Anna in 2020": "In 2020 Anna Berg and I wrote 204 messages to each other.",
+    "how many messages did I send Anna in 2020": "In 2020 Anna Berg and I wrote 204 messages to each other; my data doesn't say who wrote how many.",
     "how many msgs with mum in 2021": "In 2021 Mom and I wrote 126 messages to each other.",
     "how many messages with Leo": "Leo Hart and I wrote 1,122 messages to each other.",
     # first and last message
@@ -335,6 +335,10 @@ class Answers(unittest.TestCase):
         ("когда мы с Аней начали переписываться", "Первое сообщение между мной и Anna Berg: 7 января 2019."),
         ("when did Leo and I start texting", "The first message between Leo Hart and me was on Mar 14, 2021."),
         ("когда я впервые поговорила с Лео", "Первое сообщение между мной и Leo Hart: 14 марта 2021."),
+        ("how many messages from Mom", "Mom and I wrote 732 messages to each other; my data doesn't say who wrote how many."),
+        ("сколько сообщений от мамы", "Мы с мамой написали друг другу 732 сообщения; по моим данным не видно, кто сколько написал."),
+        ("how many messages with Mom", "Mom and I wrote 732 messages to each other."),
+        ("сколько мы с мамой написали друг другу сообщений", "Мы с мамой написали друг другу 732 сообщения."),
     )
 
     def test_round_four_follow_up(self):
@@ -401,7 +405,7 @@ class Answers(unittest.TestCase):
             "сколько раз я ездила в Лиссабон": "Я ездила в Лиссабон 2 раза: в августе 2021 и в июле 2022.",
             "была ли я счастливее в 2022 или 2024": "Мой дневник настроения ведётся с января 2023 по август 2025 года, за 2022 год записей нет. В 2024 году 9 из 12 месяцев в основном «хорошо» или лучше.",
             "сколько у меня сообщений с мамой": "Мы с мамой написали друг другу 732 сообщения.",
-            "сколько сообщений от дедушки": "Мы с дедушкой написали друг другу 821 сообщение.",
+            "сколько сообщений от дедушки": "Мы с дедушкой написали друг другу 821 сообщение; по моим данным не видно, кто сколько написал.",
             "когда я последний раз писала маме": "Последнее сообщение между мной и мамой: 28 августа 2025.",
             "какая была моя последняя поездка": "Моя последняя поездка: Токио и Киото (Япония), 5–18 апреля 2025, 14 дней.",
             "самая короткая поездка": "Моя самая короткая поездка: Краков (Польша), 11–14 октября 2019, 4 дня.",
