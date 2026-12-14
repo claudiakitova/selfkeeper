@@ -393,3 +393,13 @@ export const anyoneGone = (mine: Mine): boolean => saidUnder(mine, 'person:').so
 export function keptLine(today: string): string {
   return `Kept on this phone. Next year it's here under ${today.slice(0, 4)}.`;
 }
+
+/**
+ * The part of my words that changes what Today shows besides my line: who is gone or quiet and who they were to me.
+ * As one string, so typing the line about today never makes Today work its slow parts out again.
+ */
+export function marksOf(mine: Mine): string {
+  const out: Mine = {};
+  for (const [id, words] of saidUnder(mine, 'person:')) if (/:(gone|quiet|is)$/.test(id)) out[`person:${id}`] = words;
+  return JSON.stringify(out);
+}

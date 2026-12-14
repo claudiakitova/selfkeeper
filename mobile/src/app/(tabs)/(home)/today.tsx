@@ -1,8 +1,8 @@
-// Today: why I open Selfkeeper today. Asking my digital self is the main thing, with one question and its answer from
-// my own numbers and two questions about this time of year, all changing every day; then memories from around this day
-// in other years (another first memory every day), what's coming up (the next birthday always), someone to get back in
-// touch with, the one next step in building my digital self, and a quiet line when my data stops long before today.
-// Each part only when it has something. A note I just saved shows at the top until I leave.
+// Today: the page for this date. Under the date, one line about today that I can write, then this day in every year
+// my life covers, one line a year, newest first; then what's coming up (the next birthday of someone living always),
+// someone to get back in touch with, the one next step in building my digital self, and a quiet line when my data stops
+// long before today. Each part only when it has something. A note I just saved shows at the top until I leave.
+// On the dates of someone I marked gone, the page is quiet: only them under the date, and my line.
 
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -12,8 +12,9 @@ import { summary } from '../../../core/ask.ts';
 import type { Note } from '../../../core/life.ts';
 import { building } from '../../../core/progress.ts';
 import { SAMPLE_PERSON } from '../../../core/sample.ts';
-import { yearLines } from '../../../core/thisday.ts';
-import { askExample, backInTouch, dailyQuestions, dataNotice, dateLabel, greeting, newNote, upcoming } from '../../../core/today.ts';
+import { anyoneGone, marksOf, quietDays, yearLines } from '../../../core/thisday.ts';
+import type { Mine } from '../../../core/mine.ts';
+import { askExample, backInTouch, dailyQuestions, dataEnd, dataNotice, dateLabel, greeting, newNote, upcoming, yearlyDates, type Coming } from '../../../core/today.ts';
 import { Label, Pill, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { sharedRecords } from '../../../ui/records';
@@ -24,6 +25,7 @@ import { BuildingCard, SampleCard } from '../../../ui/today/Building';
 import { ComingUp } from '../../../ui/today/ComingUp';
 import { AddPhotos, DataEnds, Importing, LimitedPhotos, NothingYet, Saved } from '../../../ui/today/Notices';
 import { DayLine } from '../../../ui/today/DayLine';
+import { Quiet } from '../../../ui/today/Quiet';
 import { ThisDay } from '../../../ui/today/ThisDay';
 
 export default function Today() {
@@ -71,14 +73,57 @@ export default function Today() {
   const placeOf = useCallback((id: string) => photos.get(id)?.place, [photos]);
   // this day in other years: from the index of moments built once for the life (Me has usually built it already)
   const years = useMemo(() => (life ? yearLines(life, today, placeOf, files.replies, mine) : { lines: [], years: 0 }), [life, today, placeOf, files, mine]);
-  const soon = useMemo(() => (life ? upcoming(life, today, 3, files.replies, files.me) : []), [life, today, files]);
-  const lost = useMemo(() => (life ? backInTouch(life, today) : null), [life, today]);
-  const ends = useMemo(() => (life ? dataNotice(life, today) : null), [life, today]);
+  // Who is gone or quiet, as one string: typing my line about today never sets off the slow parts again.
+  const marksKey = marksOf(mine);
+  const marks = useMemo(() => JSON.parse(marksKey) as Mine, [marksKey]);
+  // The parts that read every line (birthdays, what's coming up, where my data ends) are worked out a moment after
+  // Today shows, once for the day, and kept.
+  const [later, setLater] = useState<{ for: string; dates: Coming[]; end: string | null; ends: string | null } | null>(null);
+  useEffect(() => {
+    if (!life) return undefined;
+    let on = true;
+    const wait = setTimeout(() => {
+      const dates = yearlyDates(life, today, files.replies, files.me);
+      const next = { for: today, dates, end: dataEnd(life, today), ends: dataNotice(life, today) };
+      if (on) setLater(next);
+    }, 50);
+    return () => {
+      on = false;
+      clearTimeout(wait);
+    };
+  }, [life, today, files]);
+  const ready = later?.for === today ? later : null;
+  const soon = useMemo(() => (life && ready ? upcoming(life, today, 3, files.replies, files.me, ready.dates) : []), [life, today, files, ready]);
+  const lost = useMemo(() => (life && ready ? backInTouch(life, today) : null), [life, today, ready]);
+  const ends = ready?.ends ?? null;
+  const quiet = useMemo(() => (life && ready ? quietDays(life, today, marks, files.replies, ready.dates, ready.end) : []), [life, today, marks, files, ready]);
+  // with someone marked gone, the years wait for the birthdays, so a quiet day never shows the ordinary page first
+  const waiting = !ready && anyoneGone(marks);
   const now = useMemo(() => (life ? building(life.read, usesPhotos, checklist) : null), [life, usesPhotos, checklist]);
   if (!life || !now) return <Loading />;
 
   const name = sample ? SAMPLE_PERSON.split(' ')[0] : undefined;
   const photosNext = now.next?.why === 'photos';
+  const heading = (
+    <View accessible accessibilityRole="header">
+      <T kind="title">{dateLabel(today)}</T>
+    </View>
+  );
+  if (quiet.length) {
+    // a quiet day: the date, them, and my line; nothing to ask, nothing coming up, nobody to get in touch with
+    return (
+      <Screen tab>
+        <View style={{ gap: 2 }}>
+          <Label>{greeting(hour, name)}</Label>
+          {heading}
+        </View>
+        {quiet.map((day) => (
+          <Quiet key={day.name} day={day} />
+        ))}
+        <DayLine today={today} />
+      </Screen>
+    );
+  }
   return (
     <Screen tab>
       <View style={{ gap: 2 }}>
@@ -89,9 +134,7 @@ export default function Today() {
           </View>
           <Pill title="Note" icon="plus" label="Add a note: a moment, or a plan" onPress={() => router.push('/note')} />
         </View>
-        <View accessible accessibilityRole="header">
-          <T kind="title">{dateLabel(today)}</T>
-        </View>
+        {heading}
       </View>
 
       {saved ? <Saved note={saved} today={today} /> : null}
@@ -106,9 +149,13 @@ export default function Today() {
       {!sample && !usesPhotos && canReadPhotos && !photosNext ? <AddPhotos onAdd={startWithPhotos} /> : null}
       {life.years.length === 0 ? <NothingYet /> : null}
 
-      <ThisDay lines={years.lines} years={years.years} sample={sample} placeOf={placeOf} />
-      <ComingUp items={soon} />
-      {lost ? <BackInTouch person={lost} /> : null}
+      {waiting ? null : (
+        <>
+          <ThisDay lines={years.lines} years={years.years} sample={sample} placeOf={placeOf} />
+          <ComingUp items={soon} />
+          {lost ? <BackInTouch person={lost} /> : null}
+        </>
+      )}
 
       {sample ? null : <BuildingCard now={now} onPhotos={canReadPhotos ? startWithPhotos : null} />}
       {ends ? <DataEnds line={ends} /> : null}

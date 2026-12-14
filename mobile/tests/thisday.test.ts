@@ -9,7 +9,8 @@ import { buildLife } from '../src/core/life.ts';
 import { mineKey, type Mine } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
-import { keptLine, memories, yearLines, type YearLine } from '../src/core/thisday.ts';
+import { goneWhen, keptLine, memories, quietDays, yearLines, type YearLine } from '../src/core/thisday.ts';
+import { dataEnd, yearlyDates } from '../src/core/today.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
@@ -174,4 +175,46 @@ test('one line about today: kept under the day, and next year it is that year\'s
   assert.equal(yearLines(life, '2027-12-13', placeOf, files.replies, mine).years, 8);
   // two days later it is still the nearest thing, with its date
   assert.equal(shown(linesOn('2027-12-15', mine))[0], '2026 · Snow on the balcony, tea with Leo · Dec 13 · my line that day');
+});
+
+test('when someone died, as I wrote it: a day, a month, or not a date', () => {
+  assert.equal(goneWhen('March 14, 2026'), '2026-03-14');
+  assert.equal(goneWhen('14 March 2026'), '2026-03-14');
+  assert.equal(goneWhen('Mar 2026'), '2026-03');
+  assert.equal(goneWhen('2026-03'), '2026-03');
+  assert.equal(goneWhen('2026-03-14'), '2026-03-14');
+  assert.equal(goneWhen('14 марта 2026'), '2026-03-14');
+  assert.equal(goneWhen('май 2024'), '2024-05');
+  assert.equal(goneWhen('yes'), null);
+  assert.equal(goneWhen('2026'), null);
+  assert.equal(goneWhen('last spring'), null);
+  assert.equal(goneWhen('February 30, 2026'), null);
+});
+
+test('a quiet day for a loss: their birthday, the day I wrote, the day of our last message; never for someone living', () => {
+  const end = dataEnd(life, '2026-12-13');
+  const days = (today: string, mine: Mine) => quietDays(life, today, mine, files.replies, yearlyDates(life, today, files.replies, files.me), end);
+  const grandpa: Mine = { [mineKey.personGone('Grandpa')]: 'March 14, 2026', [mineKey.personIs('Grandpa')]: 'my grandfather' };
+  const [card] = days('2027-03-14', grandpa);
+  assert.equal(card.name, 'Grandpa');
+  assert.equal(card.is, 'my grandfather');
+  assert.equal(card.why, 'March 14, 2026');
+  assert.equal(card.words?.who, 'Grandpa wrote');
+  assert.ok(card.words?.text);
+  assert.deepEqual(days('2027-03-13', grandpa), []);
+  assert.deepEqual(days('2025-03-14', grandpa), [], 'not before it happened');
+  // a month: its first day
+  assert.equal(days('2027-03-01', { [mineKey.personGone('Grandpa')]: 'March 2026' })[0]?.why, 'March 2026');
+  // a birthday my life knows: Anna's, from my calendar
+  const anna = yearlyDates(life, '2026-03-13', files.replies, files.me).find((d) => d.person === 'Anna Berg' && d.birthday);
+  assert.equal(anna?.day, '2026-03-13');
+  assert.equal(days('2026-03-13', { [mineKey.personGone('Anna Berg')]: 'yes' })[0]?.why, "Anna's birthday");
+  // the day of our last message, when it is well before my data ends
+  assert.equal(days('2026-06-25', { [mineKey.personGone('Daniel Ross')]: 'yes' })[0]?.why, 'We last wrote on Jun 25, 2024');
+  assert.deepEqual(days('2026-08-28', grandpa), [], 'Aug 28 is only where my data stops');
+  // nobody living ever has one, quiet or not, on any day of the year
+  for (let n = 0; n < 366; n++) {
+    const today = addDays('2026-01-01', n);
+    assert.deepEqual(quietDays(life, today, { [mineKey.personQuiet('Anna Berg')]: 'yes' }, files.replies, yearlyDates(life, today, files.replies, files.me), end), [], today);
+  }
 });
