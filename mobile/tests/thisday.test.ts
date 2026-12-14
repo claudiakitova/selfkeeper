@@ -289,3 +289,24 @@ test('a quiet day shows only warm words of theirs, or none (checker, round 5)', 
   const [kept] = quietDays(life, '2027-03-14', everyYear, files.replies, [], end);
   assert.equal(kept.words, null);
 });
+
+test('naming someone marked: a gone person stays in my own words, never in someone asking after him; a quiet person is out of every line', () => {
+  const plain = linesOn('2026-04-07');
+  const asked = plain.find((l) => l.kind === 'memory' && l.card.before.startsWith('Mom wrote'));
+  assert.ok(asked, shown(plain).join('\n'));
+  assert.equal(asked.kind === 'memory' && asked.card.before, "Mom wrote: How is Grandpa's knee?");
+  const gone: Mine = { [mineKey.personGone('Grandpa')]: 'March 14, 2026' };
+  for (const day of ['2026-04-07', '2026-07-20', '2026-05-14', '2027-04-07']) {
+    for (const line of linesOn(day, gone)) assert.ok(line.kind !== 'memory' || !/Grandpa/.test(line.card.before + line.card.title), `${day}: ${line.kind === 'memory' && line.card.label}`);
+    for (const card of memories(life, day, placeOf, files.replies, gone).cards) assert.ok(!/Grandpa/.test(card.before), day);
+  }
+  // my own note about him stays: it is my memory of him
+  const noted = buildLife(photos, [{ id: 'n', date: '2022-12-13', title: 'Grandpa came to dinner', note: '' }], [], towns, files);
+  assert.ok(shown(linesOn('2026-12-13', gone, noted)).includes('2022 · Grandpa came to dinner · my note'));
+  // someone I keep out of Today is out of my own words too, and out of my line that day
+  const quiet: Mine = { [mineKey.personQuiet('Anna Berg')]: 'yes', [mineKey.day('2024-03-14')]: 'Coffee with Anna in Brno' };
+  const lines = shown(linesOn('2026-03-14', quiet));
+  assert.ok(!lines.some((l) => /Anna/.test(l)), lines.join('\n'));
+  assert.ok(!shown(linesOn('2026-03-14', { [mineKey.personQuiet('Anna Berg')]: 'yes' })).some((l) => l.includes('Met Leo')), "Met Leo: At Anna's birthday party names Anna");
+  assert.ok(shown(linesOn('2026-03-14')).includes('2021 · Met Leo · my note'));
+});

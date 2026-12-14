@@ -12,6 +12,7 @@ import type { Life } from './life.ts';
 import { marked, mineKey, said, saidUnder, type Mine } from './mine.ts';
 import { momentsOn, type Moment, type Replied } from './moments.ts';
 import { theirWords } from './people.ts';
+import { names } from './person.ts';
 import type { Pair } from './twin.ts';
 
 /**
@@ -81,6 +82,39 @@ export function speaksToday(mine: Mine, person: string): boolean {
   return !marked(mine, mineKey.personGone(person)) && !marked(mine, mineKey.personQuiet(person));
 }
 
+/** The words that name the people I marked: their whole name and their first name, for gone and for quiet. */
+type Named = { gone: string[]; quiet: string[] };
+const namedOf = new WeakMap<Mine, Named>();
+function markedNames(mine: Mine): Named {
+  let named = namedOf.get(mine);
+  if (!named) {
+    named = { gone: [], quiet: [] };
+    for (const [id] of saidUnder(mine, 'person:')) {
+      const mark = /:(gone|quiet)$/.exec(id);
+      if (!mark) continue;
+      const name = id.slice(0, -mark[0].length);
+      const words = [...new Set([name, first(name)])].filter((word) => [...word].length >= 2);
+      named[mark[1] as 'gone' | 'quiet'].push(...words);
+    }
+    namedOf.set(mine, named);
+  }
+  return named;
+}
+
+/**
+ * Whether a line may be on an ordinary day, by the people it names (the line, and for my reply what the other person
+ * wrote). Someone I keep out of Today is out of it in any words, mine too: that is what I asked for. Someone who has
+ * died stays in my own words (my note about him is my memory of him), but a line where someone else asks after him
+ * ("Mom wrote: How is Grandpa?") is left out: it speaks of him as if he could still be reached, in words I didn't
+ * write. Names are matched as whole words, so a shared first name may hide a little more, never less.
+ */
+export function mayMention(mine: Mine, mineWords: string, theirs = ''): boolean {
+  const { gone, quiet } = markedNames(mine);
+  if (!gone.length && !quiet.length) return true;
+  if (quiet.some((word) => names(mineWords, word) || (theirs && names(theirs, word)))) return false;
+  return !theirs || !gone.some((word) => names(theirs, word));
+}
+
 /** Whether a day falls in a year or a month I marked to handle with care: the one reader, chapters.ts. */
 export { inCare };
 
@@ -99,7 +133,7 @@ export function bestOfDay(
   placeOf: (id: string) => string | null | undefined,
 ): MemoryCard | null {
   type Pick = { rank: number; moment: Moment | null };
-  let best: Pick | null = line ? { rank: 0, moment: null } : null;
+  let best: Pick | null = line && mayMention(mine, line) ? { rank: 0, moment: null } : null;
   let ids: string[] = [];
   let trip: Moment | null = null;
   for (const m of moments) {
@@ -109,6 +143,7 @@ export function bestOfDay(
     if (m.kind === 'first' && !speaksToday(mine, m.text.replace('First message with ', ''))) continue;
     const rank = m.kind === 'photos' || m.kind === 'trip' ? RANK.place : RANK[m.kind];
     if (rank === undefined) continue;
+    if (m.kind !== 'photos' && !mayMention(mine, m.text, m.said)) continue;
     if (!best || rank < best.rank) best = { rank, moment: m };
   }
   if (!best) return null;
