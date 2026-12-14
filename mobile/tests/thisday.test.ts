@@ -9,7 +9,7 @@ import { buildLife } from '../src/core/life.ts';
 import { mineKey, type Mine } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
-import { memories, yearLines, type YearLine } from '../src/core/thisday.ts';
+import { keptLine, memories, yearLines, type YearLine } from '../src/core/thisday.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
@@ -162,4 +162,16 @@ test('a life with forty years and every day kept is read quickly', () => {
   assert.equal(years, 40);
   assert.equal(lines.length, 40);
   assert.ok(performance.now() - start < 50, `${performance.now() - start} ms`);
+});
+
+test('one line about today: kept under the day, and next year it is that year\'s line', () => {
+  const mine: Mine = { [mineKey.day('2026-12-13')]: 'Snow on the balcony, tea with Leo' };
+  assert.equal(keptLine('2026-12-13'), "Kept on this phone. Next year it's here under 2026.");
+  assert.deepEqual(shown(linesOn('2026-12-13', mine)).slice(0, 1), ['2025: nothing kept'], 'not in this year\'s list: it is today');
+  const next = shown(linesOn('2027-12-13', mine));
+  assert.equal(next[0], '2026 · Snow on the balcony, tea with Leo · my line that day');
+  // a year after my data ends is covered once I wrote a line in it
+  assert.equal(yearLines(life, '2027-12-13', placeOf, files.replies, mine).years, 8);
+  // two days later it is still the nearest thing, with its date
+  assert.equal(shown(linesOn('2027-12-15', mine))[0], '2026 · Snow on the balcony, tea with Leo · Dec 13 · my line that day');
 });

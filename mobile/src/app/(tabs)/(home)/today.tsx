@@ -23,6 +23,7 @@ import { BackInTouch } from '../../../ui/today/BackInTouch';
 import { BuildingCard, SampleCard } from '../../../ui/today/Building';
 import { ComingUp } from '../../../ui/today/ComingUp';
 import { AddPhotos, DataEnds, Importing, LimitedPhotos, NothingYet, Saved } from '../../../ui/today/Notices';
+import { DayLine } from '../../../ui/today/DayLine';
 import { ThisDay } from '../../../ui/today/ThisDay';
 
 export default function Today() {
@@ -81,19 +82,21 @@ export default function Today() {
   return (
     <Screen tab>
       <View style={{ gap: 2 }}>
-        {/* the Note button sits beside the date, or under it when the words are large */}
+        {/* the Note button sits beside the greeting, or under it when the words are large */}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12, rowGap: 6 }}>
           <View style={{ flexShrink: 1 }}>
-            <Label>{dateLabel(today)}</Label>
+            <Label>{greeting(hour, name)}</Label>
           </View>
           <Pill title="Note" icon="plus" label="Add a note: a moment, or a plan" onPress={() => router.push('/note')} />
         </View>
         <View accessible accessibilityRole="header">
-          <T kind="title">{greeting(hour, name)}</T>
+          <T kind="title">{dateLabel(today)}</T>
         </View>
       </View>
 
       {saved ? <Saved note={saved} today={today} /> : null}
+
+      <DayLine today={today} />
 
       {questions.length || example ? <Label>Worth asking today</Label> : null}
       <AskField field={false} questions={questions} example={example} />

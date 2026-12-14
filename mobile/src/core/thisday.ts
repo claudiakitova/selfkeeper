@@ -386,3 +386,10 @@ export function quietDays(
 
 /** Whether anyone is marked gone: then Today waits for the birthdays before it shows the years. */
 export const anyoneGone = (mine: Mine): boolean => saidUnder(mine, 'person:').some(([id]) => id.endsWith(':gone'));
+
+// ---------- one line about today ----------
+
+/** What the line about today says under it once it has words: where it goes next year. */
+export function keptLine(today: string): string {
+  return `Kept on this phone. Next year it's here under ${today.slice(0, 4)}.`;
+}
