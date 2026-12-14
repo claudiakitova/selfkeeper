@@ -5,40 +5,57 @@ import { router } from 'expo-router';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { chapterWords, whoWasThere } from '../../core/chapters.ts';
+import { chapterThere, chapterWords } from '../../core/chapters.ts';
 import { mineKey } from '../../core/mine.ts';
 import { chapterLine, chapterTitle, type Chapter } from '../../core/story.ts';
 import { Button, Icon, T } from '../kit';
 import { useLife } from '../LifeContext';
+import { useTyping } from '../me/typing';
 import { useColors } from '../theme';
 import { useBook } from './book';
 import { Head } from './rows';
 
 /** The heading of a chapter, my lines under it, and `children` (who was there) under those. */
 export function ChapterHead({ chapter, only, keys, children }: { chapter: Chapter; only: boolean; keys: string[]; children?: ReactNode }) {
-  const { mine, setMine } = useLife();
+  const { mine, setMine, source } = useLife();
   const c = useColors();
   const words = chapterWords(chapter, mine, keys);
+  const sample = source === 'sample';
+  // what I type is kept if I leave before saving, and comes back open the next time (ui/me/typing.ts)
+  const typedName = useTyping('chapter-name-typing', words.key, words.name ?? '', sample);
+  const typedText = useTyping('chapter-text-typing', words.key, words.text ?? '', sample);
   const [editing, setEditing] = useState(false);
-  const [name, setName] = useState('');
-  const [text, setText] = useState('');
+  const [closed, setClosed] = useState(false); // saved or cancelled since what I typed came back
+  const name = typedName.words;
+  const text = typedText.words;
   const town = chapterTitle(chapter, only);
   const title = words.name ?? town;
   // once I name it, the town still says itself under my name, with the years
   const line = words.name && chapter.place ? `${town} · ${chapterLine(chapter)}` : chapterLine(chapter);
 
   const open = () => {
-    setName(words.name ?? '');
-    setText(words.text ?? '');
+    typedName.setWords(words.name ?? '');
+    typedText.setWords(words.text ?? '');
     setEditing(true);
+  };
+  const finish = () => {
+    typedName.done();
+    typedText.done();
+    setEditing(false);
+    setClosed(true);
   };
   const keep = () => {
     setMine(mineKey.chapterName(words.key), name);
     setMine(mineKey.chapterText(words.key), text);
-    setEditing(false);
+    finish();
+  };
+  const cancel = () => {
+    finish();
+    typedName.setWords(words.name ?? '');
+    typedText.setWords(words.text ?? '');
   };
 
-  if (editing) {
+  if (editing || ((typedName.cameBack || typedText.cameBack) && !closed)) {
     const field = [styles.field, { backgroundColor: c.field, color: c.ink }];
     return (
       <View style={{ gap: 10, paddingHorizontal: 4 }}>
@@ -51,7 +68,7 @@ export function ChapterHead({ chapter, only, keys, children }: { chapter: Chapte
         <TextInput
           style={field}
           value={name}
-          onChangeText={setName}
+          onChangeText={typedName.setWords}
           placeholder={chapter.place ?? 'A name for these years'}
           placeholderTextColor={c.soft}
           autoFocus
@@ -64,7 +81,7 @@ export function ChapterHead({ chapter, only, keys, children }: { chapter: Chapte
         <TextInput
           style={[field, { minHeight: 96, textAlignVertical: 'top' }]}
           value={text}
-          onChangeText={setText}
+          onChangeText={typedText.setWords}
           placeholder="If I want"
           placeholderTextColor={c.soft}
           multiline
@@ -75,7 +92,7 @@ export function ChapterHead({ chapter, only, keys, children }: { chapter: Chapte
             <Button title="Save" onPress={keep} />
           </View>
           <View style={{ flexGrow: 1 }}>
-            <Button title="Cancel" kind="plain" onPress={() => setEditing(false)} />
+            <Button title="Cancel" kind="plain" onPress={cancel} />
           </View>
         </View>
         {words.name ? (
@@ -125,8 +142,8 @@ function WhoWasThere({ chapter }: { chapter: Chapter }) {
   const { mine } = useLife();
   const book = useBook();
   const c = useColors();
-  const ranked = book?.people.get(chapter.from);
-  const people = useMemo(() => whoWasThere(ranked ?? [], mine), [ranked, mine]);
+  // never counted from a time I handle with care, never someone I keep quiet
+  const people = useMemo(() => (book ? chapterThere(chapter, book, mine) : []), [book, chapter, mine]);
   if (!people.length) return null;
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' }}>
@@ -140,7 +157,7 @@ function WhoWasThere({ chapter }: { chapter: Chapter }) {
           accessibilityLabel={person.name}
           accessibilityHint="Opens their page"
           onPress={() => router.push({ pathname: '/person/[name]', params: { name: person.name } })}
-          style={{ minHeight: 44, justifyContent: 'center' }}
+          style={{ minHeight: 44, minWidth: 44, justifyContent: 'center' }}
         >
           <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
             {person.shown}

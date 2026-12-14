@@ -92,7 +92,12 @@ export function Folded({
   const c = useColors();
   return (
     <View style={{ gap: 6 }}>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} hitSlop={6}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen(!open)}
+        style={{ minHeight: 44, justifyContent: 'center' }}
+      >
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <View style={{ width: 20, alignItems: 'center', paddingTop: 2 }}>
             <Icon name={icon} size={15} color={hue[tint]} />

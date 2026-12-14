@@ -38,11 +38,15 @@ test('Mira: the Japan trip has its own page, words first', () => {
   assert.deepEqual(page.replies.map((r) => r.day), ['2025-04-09', '2025-04-11', '2025-04-16']);
   assert.equal(page.replies[1].text, 'the green one. always the green one');
   assert.deepEqual(page.people, ['Anna Berg', 'Leo Hart']);
+  // someone I keep quiet is not ranked among who I wrote to
+  assert.deepEqual(tripPage(life, files, '2025-04-05', photoOf, (name) => name === 'Anna Berg')?.people, ['Leo Hart']);
   for (const w of page.wrote) assert.ok(page.trip.start <= w.day && w.day <= page.trip.end, w.day);
   // the trips before and after, for the steps at the bottom
   assert.equal(page.before?.places[0], 'Istanbul');
   assert.equal(page.after, null);
   assert.equal(tripStep(page.before as NonNullable<typeof page.before>), 'Istanbul, 2023');
+  // a trip in a time I handle with care is named on the step by its year only; its page asks first
+  assert.equal(tripStep(page.before as NonNullable<typeof page.before>, true), 'A trip in 2023');
   // no em dash anywhere on the page
   assert.ok(!JSON.stringify(page).includes('—'));
 });

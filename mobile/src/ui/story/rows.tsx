@@ -5,7 +5,7 @@ import { router } from 'expo-router';
 import { useMemo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { inCare } from '../../core/chapters.ts';
+import { careWithin } from '../../core/chapters.ts';
 import { when } from '../../core/dates.ts';
 import { tripPlaces } from '../../core/life.ts';
 import type { Trip } from '../../core/places.ts';
@@ -260,21 +260,24 @@ export function TripRows({ trips, label }: { trips: Trip[]; label?: string }) {
     <View style={{ gap: 8, marginTop: 6 }}>
       {label ? <SectionLabel label={label} /> : null}
       <RowCard>
-        {trips.map((trip, i) => (
-          <PictureRow
-            key={trip.start}
-            first={i === 0}
-            // a trip in a time I handle with care shows no picture of it
-            bare={inCare(mine, trip.start)}
-            cover={covers.get(trip.start) ?? null}
-            icon="trip"
-            title={tripPlaces(trip)}
-            line={tripWhen(trip)}
-            extra={trip.note || undefined}
-            hint="Opens the trip"
-            onPress={() => router.push({ pathname: '/trip/[id]', params: { id: trip.start } })}
-          />
-        ))}
+        {trips.map((trip, i) => {
+          // a trip that touches a time I handle with care on any of its days shows no picture, and asks before it opens
+          const care = careWithin(mine, trip.start, trip.end) !== null;
+          return (
+            <PictureRow
+              key={trip.start}
+              first={i === 0}
+              bare={care}
+              cover={covers.get(trip.start) ?? null}
+              icon="trip"
+              title={tripPlaces(trip)}
+              line={tripWhen(trip)}
+              extra={trip.note || undefined}
+              hint={care ? 'Opens the trip. It asks me first.' : 'Opens the trip'}
+              onPress={() => router.push({ pathname: '/trip/[id]', params: { id: trip.start } })}
+            />
+          );
+        })}
       </RowCard>
     </View>
   );

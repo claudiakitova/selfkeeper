@@ -7,8 +7,9 @@ import { AccessibilityInfo, Pressable, StyleSheet, TextInput, View } from 'react
 
 import { rememberedNote, type PageYear } from '../../core/chapters.ts';
 import { when } from '../../core/dates.ts';
-import { Button, Card, T } from '../kit';
+import { Button, Card, Icon, T } from '../kit';
 import { newId, useLife } from '../LifeContext';
+import { useTyping } from '../me/typing';
 import { useColors } from '../theme';
 import { Head } from './rows';
 
@@ -23,18 +24,26 @@ export function RememberedYear({ year, closed }: { year: PageYear; closed?: stri
   const openYear = () => router.push(`/year/${year.year}`);
   return (
     <View style={{ gap: 6 }}>
+      {/* the year takes a tap; a screen reader hears it as a heading, then the arrow as its own button */}
       <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={year.year}
-        accessibilityHint="Opens the year"
+        accessible={false}
         onPress={openYear}
-        style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingRight: 16 }}
+        style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 2 }}
       >
         <Head>
           <T kind="small" soft style={{ fontWeight: '700', letterSpacing: 0.4 }}>
             {year.year}
           </T>
         </Head>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Open ${year.year}`}
+          accessibilityHint={isClosed ? 'Opens the year. It asks me first.' : 'Opens the year'}
+          onPress={openYear}
+          style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Icon name="chevron" size={13} color={c.faint} />
+        </Pressable>
       </Pressable>
       {isClosed ? (
         // a year I keep closed shows only my own line for it, if I wrote one
@@ -46,7 +55,7 @@ export function RememberedYear({ year, closed }: { year: PageYear; closed?: stri
             accessibilityRole="button"
             accessibilityHint="Change this note"
             onPress={() => router.push({ pathname: '/note', params: { id: note.id } })}
-            style={({ pressed }) => ({ gap: 2, paddingVertical: 4, opacity: pressed ? 0.7 : 1 })}
+            style={({ pressed }) => ({ gap: 2, paddingVertical: 4, minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}
           >
             {note.date.length > 4 ? (
               <T kind="tiny" soft>
@@ -72,18 +81,25 @@ export function RememberedYear({ year, closed }: { year: PageYear; closed?: stri
 /** One question at a time about a year with nothing; what I write is kept as a note of mine for that year. The next
  * question comes only after I answer or pass this one. */
 export function Remember({ years }: { years: string[] }) {
-  const { saveNote } = useLife();
-  const c = useColors();
   const [passed, setPassed] = useState<string[]>([]);
-  const [words, setWords] = useState('');
   const [saved, setSaved] = useState('');
   const year = years.find((y) => !passed.includes(y));
   if (!year) return null;
+  // one card per year, so what I typed about a year is kept for that year (ui/me/typing.ts)
+  return <RememberCard key={year} year={year} saved={saved} onKept={setSaved} onPass={() => { setPassed([...passed, year]); setSaved(''); }} />;
+}
+
+function RememberCard({ year, saved, onKept, onPass }: { year: string; saved: string; onKept: (year: string) => void; onPass: () => void }) {
+  const { saveNote, source } = useLife();
+  const c = useColors();
+  // what I type is kept if I leave before keeping it, and is there again when I come back to this year
+  const { words, setWords, done } = useTyping('remember-typing', year, '', source === 'sample');
   const keep = () => {
     if (!words.trim()) return;
     saveNote({ id: newId(), date: year, ...rememberedNote(words) });
+    done();
     setWords('');
-    setSaved(year);
+    onKept(year);
     AccessibilityInfo.announceForAccessibility(`Kept in ${year}.`);
   };
   return (
@@ -110,18 +126,28 @@ export function Remember({ years }: { years: string[] }) {
           <Button title="Keep it" onPress={keep} disabled={!words.trim()} />
         </View>
         <View style={{ flexGrow: 1 }}>
-          <Button
-            title="Another year"
-            kind="plain"
-            onPress={() => {
-              setPassed([...passed, year]);
-              setWords('');
-              setSaved('');
-            }}
-          />
+          <Button title="Another year" kind="plain" onPress={onPass} />
         </View>
       </View>
     </Card>
+  );
+}
+
+/** A quiet link to the question page, where what the app can't know is told in my own words: under a chapter with no
+ * home known, and under a year with nothing in my words. */
+export function TellIt() {
+  const c = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityHint="Opens a question to answer in my own words"
+      onPress={() => router.push('/question')}
+      style={{ alignSelf: 'flex-start', minHeight: 44, minWidth: 44, paddingHorizontal: 4, justifyContent: 'center' }}
+    >
+      <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
+        Tell it
+      </T>
+    </Pressable>
   );
 }
 

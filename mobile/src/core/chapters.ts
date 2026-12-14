@@ -5,7 +5,7 @@
 import { homeRuns, type Life, type MonthView, type Note, type YearView } from './life.ts';
 import { marked, mineKey, said, type Mine } from './mine.ts';
 import { firstName } from './person.ts';
-import { chapters, shorten, type Chapter } from './story.ts';
+import { chapters, leadOf, shorten, type Chapter } from './story.ts';
 
 /** A chapter key's month: "1982" → "1982-01", "2019-03" stays. */
 const monthOf = (from: string) => (from.length === 4 ? `${from}-01` : from.slice(0, 7));
@@ -73,6 +73,93 @@ export function inCare(mine: Mine, day: string): boolean {
   return careOf(mine, day) !== null;
 }
 
+/** "2021-12" → "2022-01". */
+const nextMonth = (month: string) => {
+  const [y, m] = month.split('-').map(Number);
+  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+};
+
+/**
+ * The first time I handle with care that any day from `from` to `until` falls in (days, months or years, both ends
+ * kept), with the month it starts touching care, or null. A trip that starts in July and runs into a month I handle with
+ * care is in care too: every day counts, not only the first. `opened` is a time whose own mark is already opened on this
+ * page (a year's page I chose to open), so its mark alone doesn't count again; a month marked inside it still does.
+ * Care marks are only months and years, so this looks at each month once.
+ */
+export function careWithin(mine: Mine, from: string, until: string, opened = ''): { time: string; line: string; month: string } | null {
+  const last = until.length === 4 ? `${until}-12` : until.slice(0, 7);
+  for (let month = from.length === 4 ? `${from}-01` : from.slice(0, 7); month <= last; month = nextMonth(month)) {
+    const care = careOf(mine, month);
+    if (care && care.time !== opened) return { ...care, month };
+  }
+  return null;
+}
+
+/** Whether my words hold a mark My story keeps: a time I handle with care, or someone I keep quiet. */
+function anyMark(mine: Mine): boolean {
+  for (const key of Object.keys(mine)) if (key.startsWith('care:') || (key.startsWith('person:') && key.endsWith(':quiet'))) return true;
+  return false;
+}
+
+/**
+ * A month as My story shows it, without the people I keep quiet in who I talked to: they are never ranked or named
+ * by count there. Someone who has died stays, since they were there. The same month when nothing is left out.
+ */
+export function openMonth<M extends Pick<MonthView, 'talk'>>(month: M, mine: Mine): M {
+  const talk = month.talk.filter(([name]) => !marked(mine, mineKey.personQuiet(name)));
+  return talk.length === month.talk.length ? month : { ...month, talk };
+}
+
+/**
+ * A year as its row on My story and its own page show it, with what I asked to keep out left out: a month I handle
+ * with care, a trip that touches a time in care on any of its days, and the people I keep quiet. Its lead ("Mostly
+ * in ... Talked most with ...") and its home are worked out again from what is left, so a month in care feeds nothing.
+ * A year whose own mark I opened on its page keeps its months; a month marked inside it is still left out. `homes`
+ * (month → town) gives the home again; without it the year's home stays. The same year when nothing is left out.
+ */
+export function openYear<Y extends YearView>(year: Y, mine: Mine, homes?: Map<string, string>): Y {
+  if (!anyMark(mine)) return year;
+  let changed = false;
+  const months: MonthView[] = [];
+  for (const month of year.months) {
+    if (careOf(mine, month.month)?.time === month.month) {
+      changed = true;
+      continue;
+    }
+    let open = openMonth(month, mine);
+    const trips = open.trips.filter((trip) => careWithin(mine, trip.start, trip.end, year.year) === null);
+    if (trips.length !== open.trips.length) open = { ...open, trips };
+    if (open !== month) changed = true;
+    months.push(open);
+  }
+  if (!changed) return year;
+  let home = year.home;
+  if (homes) {
+    const count = new Map<string, number>();
+    for (const month of months) {
+      const town = homes.get(month.month);
+      if (town) count.set(town, (count.get(town) ?? 0) + 1);
+    }
+    home = [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  }
+  return {
+    ...year,
+    months,
+    line: leadOf(months),
+    home,
+    photos: months.reduce((sum, month) => sum + month.photos, 0),
+    trips: months.reduce((sum, month) => sum + month.trips.length, 0),
+    notes: year.yearNotes.length + months.reduce((sum, month) => sum + month.notes.length, 0),
+    messages: months.reduce((sum, month) => sum + month.talk.reduce((n, [, m]) => n + m, 0), 0),
+    posts: months.reduce((sum, month) => sum + month.posts.length, 0),
+  };
+}
+
+/** The trips that touch no time I handle with care on any of their days, for lists that count or date them. */
+export function tripsOutOfCare<T extends { start: string; end: string }>(trips: T[], mine: Mine): T[] {
+  return trips.filter((trip) => careWithin(mine, trip.start, trip.end) === null);
+}
+
 /** What is kept for a care mark: my line, or "yes" when I wrote none. */
 export const careValue = (line: string) => line.trim() || 'yes';
 
@@ -124,9 +211,14 @@ const RANKED = 12; // people kept per chapter: enough to fill five after the one
 
 /**
  * For each chapter (by its first month), the people I wrote with most in its years, most first, with how many
- * messages both ways. Group chats are left out: they are not someone who was there.
+ * messages both ways. Group chats are left out: they are not someone who was there. `hidden` leaves out the months of
+ * a time I handle with care, so who was there is never counted from it.
  */
-export function chapterPeople(years: Pick<YearView, 'year' | 'months'>[], ofYear: Map<string, Pick<Chapter, 'from'>>): Map<string, [string, number][]> {
+export function chapterPeople(
+  years: Pick<YearView, 'year' | 'months'>[],
+  ofYear: Map<string, Pick<Chapter, 'from'>>,
+  hidden: (month: string) => boolean = () => false,
+): Map<string, [string, number][]> {
   const sums = new Map<string, Map<string, number>>();
   for (const year of years) {
     const chapter = ofYear.get(year.year);
@@ -134,6 +226,7 @@ export function chapterPeople(years: Pick<YearView, 'year' | 'months'>[], ofYear
     let sum = sums.get(chapter.from);
     if (!sum) sums.set(chapter.from, (sum = new Map()));
     for (const month of year.months) {
+      if (hidden(month.month)) continue;
       for (const [name, n] of month.talk) if (!name.endsWith(' (group)')) sum.set(name, (sum.get(name) ?? 0) + n);
     }
   }
@@ -156,6 +249,19 @@ export function whoWasThere(ranked: [string, number][], mine: Mine, most = 5): {
   const chosen = people.filter(([, n], i) => i < 3 || n * 10 >= top).slice(0, most);
   const first = chosen.map(([name]) => firstName({ name, group: false }));
   return chosen.map(([name], i) => ({ name, shown: first.filter((f) => f === first[i]).length > 1 ? name : first[i] }));
+}
+
+/**
+ * Who was there in a chapter, as its heading shows them: counted once per book, and again only for a chapter that
+ * holds a time I handle with care, without that time.
+ */
+export function chapterThere(chapter: Pick<Chapter, 'from' | 'until' | 'years'>, book: Pick<Book, 'people' | 'years' | 'ofYear'>, mine: Mine): { name: string; shown: string }[] {
+  let ranked = book.people.get(chapter.from) ?? [];
+  if (careWithin(mine, chapter.from, chapter.until)) {
+    const years = chapter.years.flatMap((year) => book.years.get(year) ?? []);
+    ranked = chapterPeople(years, book.ofYear, (month) => inCare(mine, month)).get(chapter.from) ?? [];
+  }
+  return whoWasThere(ranked, mine);
 }
 
 /** A part of a chapter on My story: one year as a row, or a run of years I only remember as one card. */

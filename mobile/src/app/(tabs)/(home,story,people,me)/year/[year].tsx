@@ -6,15 +6,17 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
-import { careOf, chapterWords } from '../../../../core/chapters.ts';
+import { careOf, chapterWords, openYear } from '../../../../core/chapters.ts';
 import { MONTH_NAMES, when } from '../../../../core/dates.ts';
 import { homeRuns, type MonthView } from '../../../../core/life.ts';
+import { marked, mineKey } from '../../../../core/mine.ts';
 import {
   firstsByMonth,
   monthCover,
   monthLine,
   monthsSpan,
   mostTalked,
+  movesIn,
   personYear,
   quietRuns,
   yearCover,
@@ -25,6 +27,7 @@ import { Button, Screen, T } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
 import { NoteLine } from '../../../../ui/parts';
 import { useBook, useChapterKeys } from '../../../../ui/story/book';
+import { TellIt } from '../../../../ui/story/remember';
 import { CareGate, CareMark } from '../../../../ui/story/care';
 import { BigPicture, Head, PictureRow, RowCard, Section, SectionLabel, StepLinks, TripRows } from '../../../../ui/story/rows';
 import { space } from '../../../../ui/theme';
@@ -42,23 +45,29 @@ export default function Year() {
   const chapter = book?.ofYear.get(key);
   const words = chapter ? chapterWords(chapter, mine, keys) : { name: null, text: null };
   const photoOf = useMemo(() => (id: string) => photos.get(id), [photos]);
-  // a month I handle with care keeps its picture, notes and trips off the year's page; the year's own mark closes the whole page
+  // a month I handle with care keeps everything off the year's page: its picture, notes and trips, and its share of the
+  // lead, the home and who I talked with most; so does a trip that runs into it, and someone I keep quiet. The year's
+  // own mark closes the whole page until I open it (core/chapters.ts: openYear)
   const closedMonth = useMemo(() => (month: string) => careOf(mine, month)?.time === month, [mine]);
-  const shown = useMemo(() => (year ? { ...year, months: year.months.filter((m) => !closedMonth(m.month)) } : undefined), [year, closedMonth]);
+  const shown = useMemo(() => (year && life ? openYear(year, mine, life.homes) : undefined), [year, life, mine]);
   const cover = useMemo(() => (shown && life ? yearCover(shown, life.months, photoOf) : null), [shown, life, photoOf]);
   const [open, setOpen] = useState(false);
-  const met = useMemo(() => firstsByMonth(life?.people ?? []), [life]);
-  const top = useMemo(() => (year ? mostTalked(year) : ''), [year]);
-  // each month's line in words (or where home was when it isn't the year's own), and quiet months in runs
+  const met = useMemo(() => firstsByMonth(life?.people ?? [], (name) => marked(mine, mineKey.personQuiet(name))), [life, mine]);
+  const top = useMemo(() => (shown ? mostTalked(shown) : ''), [shown]);
+  // each month's line in words (or where home was when it isn't the year's own), and quiet months in runs; a month in
+  // care stays a row of its own that says only my line for it
   const groups = useMemo(() => {
-    if (!year || !life) return [];
-    const lines = year.months.map((month) => {
+    if (!year || !life || !shown) return [];
+    const openMonths = new Map(shown.months.map((month) => [month.month, month]));
+    const lines = year.months.map((whole) => {
+      const month = openMonths.get(whole.month);
+      if (!month) return { month: whole, line: '' };
       const home = life.homes.get(month.month);
-      const line = monthLine(month, home, { top, met: met.get(month.month) }) || (home && year.home && home !== year.home ? `At home in ${home}` : '');
+      const line = monthLine(month, home, { top, met: met.get(month.month) }) || (home && shown.home && home !== shown.home ? `At home in ${home}` : '');
       return { month, line };
     });
-    return quietRuns(lines, (item) => !item.line);
-  }, [year, life, top, met]);
+    return quietRuns(lines, (item) => !item.line && !closedMonth(item.month.month));
+  }, [year, life, shown, top, met, closedMonth]);
   const [opened, setOpened] = useState<string[]>([]);
   if (!life || !year) {
     return (
@@ -70,13 +79,15 @@ export default function Year() {
   const index = life.years.indexOf(year);
   const before = index > 0 ? life.years[index - 1] : undefined;
   const after = index < life.years.length - 1 ? life.years[index + 1] : undefined;
-  const trips = (shown ?? year).months.flatMap((month) => month.trips);
-  const moves = homeRuns(life.homes).filter((run, i, runs) => i > 0 && run.from.startsWith(year.year) && run.place !== runs[i - 1].place);
-  const monthNotes = (shown ?? year).months.flatMap((month) => month.notes);
+  const view = shown ?? year;
+  const trips = view.months.flatMap((month) => month.trips);
+  const moves = movesIn(year.year, homeRuns(life.homes), closedMonth);
+  const monthNotes = view.months.flatMap((month) => month.notes);
   const coverPhoto = cover ? photos.get(cover) : undefined;
-  const lead = yearLead(year);
-  const withThem = person ? personYear(year, person) : null;
-  const home = yearHome(year, lead);
+  const lead = yearLead(view);
+  // opened from a person's page, I asked about them by name: the year with them, without the months in care
+  const withThem = person ? personYear({ ...year, months: year.months.filter((month) => !closedMonth(month.month)) }, person) : null;
+  const home = yearHome(view, lead);
 
   if (careOf(mine, year.year) && !open) {
     return (
@@ -136,9 +147,12 @@ export default function Year() {
           </T>
         ))}
         {!year.yearNotes.length && !monthNotes.length && !moves.length ? (
-          <T kind="small" soft>
-            Nothing in my own words for {year.year} yet.
-          </T>
+          <>
+            <T kind="small" soft>
+              Nothing in my own words for {year.year} yet.
+            </T>
+            <TellIt />
+          </>
         ) : null}
         <Button
           title={`Add a note for ${year.year}`}

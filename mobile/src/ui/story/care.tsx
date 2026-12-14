@@ -10,6 +10,7 @@ import { careOf, careValue } from '../../core/chapters.ts';
 import { mineKey } from '../../core/mine.ts';
 import { Button, T } from '../kit';
 import { useLife } from '../LifeContext';
+import { useTyping } from '../me/typing';
 import { useColors } from '../theme';
 import { Head } from './rows';
 
@@ -40,12 +41,21 @@ export function CareGate({ title, time, onOpen }: { title: string; time: string;
  * handle with care says that instead.
  */
 export function CareMark({ time, onMarked }: { time: string; onMarked?: () => void }) {
-  const { mine, setMine } = useLife();
+  const { mine, setMine, source } = useLife();
   const c = useColors();
-  const [writing, setWriting] = useState(false);
-  const [line, setLine] = useState('');
   const care = careOf(mine, time);
+  // my line is kept if I leave before keeping it, and comes back open the next time (ui/me/typing.ts)
+  const typing = useTyping('care-typing', time, care?.time === time ? care.line : '', source === 'sample');
+  const [writing, setWriting] = useState(false);
+  const [closed, setClosed] = useState(false); // kept or put off since what I typed came back
+  const line = typing.words;
+  const setLine = typing.setWords;
   const which = thisOne(time);
+  const stop = () => {
+    typing.done();
+    setWriting(false);
+    setClosed(true);
+  };
 
   if (care && care.time !== time) {
     return (
@@ -55,10 +65,10 @@ export function CareMark({ time, onMarked }: { time: string; onMarked?: () => vo
     );
   }
 
-  if (writing) {
+  if (writing || (typing.cameBack && !closed)) {
     const keep = () => {
       setMine(mineKey.care(time), careValue(line));
-      setWriting(false);
+      stop();
       onMarked?.();
     };
     return (
@@ -84,7 +94,14 @@ export function CareMark({ time, onMarked }: { time: string; onMarked?: () => vo
             <Button title="Handle with care" kind="plain" onPress={keep} />
           </View>
           <View style={{ flexGrow: 1 }}>
-            <Button title="Not now" kind="quiet" onPress={() => setWriting(false)} />
+            <Button
+              title="Not now"
+              kind="quiet"
+              onPress={() => {
+                stop();
+                setLine(care?.time === time ? care.line : '');
+              }}
+            />
           </View>
         </View>
       </View>
