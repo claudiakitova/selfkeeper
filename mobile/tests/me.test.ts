@@ -14,10 +14,12 @@ import {
   keptKinds,
   keptTotal,
   leftOutLines,
+  meToday,
   myName,
   nextWords,
   personRowLine,
   progressLine,
+  quietLine,
   showInTouch,
   sinceLine,
   soFarShown,
@@ -210,4 +212,18 @@ test('a span is in care when any of its months is', () => {
   assert.equal(spanInCare(mine, '2024-05-01', '2024-05-31'), false);
   assert.equal(spanInCare(withMine({}, mineKey.care('2024'), 'yes'), '2023-12-30', '2024-01-02'), true);
   assert.equal(spanInCare(mine, '2023-11-20', '2025-01-03'), true);
+});
+
+test('Me on a quiet day: no memory, no question, one calm line; nothing shows and then goes while it is worked out', () => {
+  const card = { title: 'Brno' };
+  // nobody gone: the question at once, the memory's place kept until it comes
+  assert.deepEqual(meToday(false, null, undefined), { row: 'wait', question: true });
+  assert.deepEqual(meToday(false, [], card), { row: 'memory', question: true });
+  assert.deepEqual(meToday(false, [], null), { row: 'none', question: true });
+  // someone gone: nothing until Me knows whether today is theirs
+  assert.deepEqual(meToday(true, null, card), { row: 'wait', question: false });
+  assert.deepEqual(meToday(true, ['Grandpa'], card), { row: 'quiet', question: false });
+  assert.deepEqual(meToday(true, [], card), { row: 'memory', question: true });
+  assert.equal(quietLine(['Grandpa']), 'Today I remember Grandpa.');
+  assert.equal(quietLine(['Grandpa', 'Anna Berg']), 'Today I remember Grandpa and Anna.');
 });

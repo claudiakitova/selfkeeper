@@ -5,6 +5,7 @@
 import { inCare } from './chapters.ts';
 import { count, joined, thousands, when } from './dates.ts';
 import type { Life, MonthView, Person } from './life.ts';
+import { firstNames } from './about.ts';
 import type { Mine } from './mine.ts';
 import type { SoFar } from './moments.ts';
 import { outOfTouch } from './people.ts';
@@ -353,4 +354,30 @@ export function soFarShown(sofar: Pick<SoFar, 'firstPhoto' | 'longestTrip' | 'cl
     longestTrip: longestTrip && !spanInCare(mine, longestTrip.start, longestTrip.end) ? longestTrip : null,
     closest: closest && !outOfTouch(mine, closest.name) ? closest : null,
   };
+}
+
+// ---------- Me on a quiet day ----------
+
+/**
+ * What Me shows under "Ask myself" today. On a day that belongs to someone I marked gone (thisday.ts: quietDays, the
+ * same day Today shows its quiet card) Me is quiet too: no memory of another day, no question, only one calm line that
+ * leads to Today. Until Me knows whether today is such a day (it needs the birthdays, worked out a moment after Me
+ * shows, and only when anyone is marked gone) it keeps the memory's place empty and holds the question back, so neither
+ * shows for a moment and then goes. `quiet` is null while that is being worked out.
+ */
+export function meToday<M>(
+  anyoneGone: boolean,
+  quiet: string[] | null,
+  memory: M | null | undefined,
+): { row: 'wait' | 'quiet' | 'memory' | 'none'; question: boolean } {
+  if (anyoneGone && quiet === null) return { row: 'wait', question: false };
+  if (quiet?.length) return { row: 'quiet', question: false };
+  if (memory === undefined) return { row: 'wait', question: true };
+  return { row: memory ? 'memory' : 'none', question: true };
+}
+
+/** The calm line on Me on a quiet day: "Today I remember Grandpa." Names as I'd say them. */
+export function quietLine(names: string[]): string {
+  const shown = firstNames(names);
+  return `Today I remember ${joined(names.map((name) => shown.get(name) as string))}.`;
 }
