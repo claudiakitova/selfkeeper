@@ -140,7 +140,7 @@ test("a person's birthday from my calendar, notes or posts, in one line, by the 
   assert.equal(birthdayLine(known.get('Mom') as Birthday), 'Birthday: May 9, from my posts');
   assert.equal(birthdayLine(known.get('Grandpa') as Birthday), 'Birthday: June 18, from my notes');
   assert.equal(known.get('Leo Hart'), undefined);
-  // Anna's "Happy birthday!!" to me on 16 dates is nobody's birthday
+  // only the birthdays my posts and notes say: nobody else in Mira's chats has one
   assert.deepEqual([...birthdays(life, files.replies).keys()].sort(), ['Anna Berg', 'Grandpa', 'Mom']);
   // only people in my chats, only birthdays, the newest line when two disagree, notes said as notes
   const month = (calendar: [string, string][], notes: { date: string; title: string }[] = []) => ({ calendar, notes, posts: [] });

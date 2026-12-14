@@ -146,7 +146,7 @@ test('coming up: birthdays from clear words in my posts and my own chat messages
   assert.equal(greeted('Happy birthday to me'), null, 'never my own');
   assert.equal(greeted('Happy birthday my love'), null);
   assert.equal(greeted('Birthday gift ideas for a friend'), null);
-  // Anna wrote me "Happy birthday!!" on 16 dates: none of them is anybody's birthday
+  // the made-up life's birthdays are the ones its posts, notes and calendar say, and no others
   const all = yearlyDates(life, '2026-12-13', files.replies, files.me).filter((c) => c.birthday);
   assert.deepEqual(all.map((c) => c.text).sort(), ["Anna's birthday", "Grandpa's birthday", "Mom's birthday"]);
   // my own bare "Happy birthday!" to someone counts once it is on the same day in two years; named, at once

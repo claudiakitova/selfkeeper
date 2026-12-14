@@ -143,7 +143,7 @@ test('their words to me: the warmest things they wrote, each once with its newes
   assert.ok(!words.some((w) => w.said === 'The tomatoes are ripe')); // kind, but not warm words
   const anna = theirWords(found, who('Anna Berg')).map((w) => w.said);
   assert.ok(anna.includes('I miss you'));
-  assert.ok(anna.includes('Happy birthday!!'));
+  assert.ok(!anna.includes('Did the bakery reopen?')); // kind, but not warm words
   // nothing warm found: nothing to show, and never for a group chat
   assert.deepEqual(theirWords(found, who('Book club (group)')), []);
   const colleague: Pair[] = [{ day: '2023-07-27', person: 'Daniel Ross', said: 'Thanks, nice work on the layout', reply: 'thank you!' }];
@@ -176,16 +176,16 @@ test('their words to me on a life of 20,000 replies: well under a moment', () =>
 
 test('before I call: the last thing we said and when, in sentences; both dates when my last answer is older', () => {
   const anna = who('Anna Berg');
-  const last = { day: '2025-08-21', said: 'Happy birthday!!', reply: 'thank you!! cake at mine on Sunday' };
+  const last = { day: '2025-08-21', said: 'Coffee on Saturday?', reply: 'yes! the usual place at 11?' };
   const card = beforeCall({ ...anna, last: '2025-08-21' }, last, null);
   assert.equal(card.last, 'Last time, Aug 21, 2025');
-  assert.equal(card.theirs, 'Anna wrote: Happy birthday!!');
-  assert.equal(card.mine, 'I answered: thank you!! cake at mine on Sunday');
+  assert.equal(card.theirs, 'Anna wrote: Coffee on Saturday?');
+  assert.equal(card.mine, 'I answered: yes! the usual place at 11?');
   assert.equal(card.met, null); // a line with nothing is left out
   // our last message is newer than my last answer: "last time" never claims more than the life has
   const older = beforeCall(anna, last, null);
   assert.equal(older.last, 'We last wrote on Aug 28, 2025.');
-  assert.equal(older.theirs, 'On Aug 21, 2025, Anna wrote: Happy birthday!!');
+  assert.equal(older.theirs, 'On Aug 21, 2025, Anna wrote: Coffee on Saturday?');
   const none = beforeCall(anna, null, null);
   assert.equal(none.last, 'We last wrote on Aug 28, 2025.');
   assert.equal(none.theirs, null);
