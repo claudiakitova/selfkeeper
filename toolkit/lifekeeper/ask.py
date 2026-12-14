@@ -720,20 +720,26 @@ def asked_time(question, today=None):
     return (ru.in_words(said) if russian else in_words(said)) if said else None
 
 
-def data_end(found):
-    """The last month any record covers, chat lines aside, as a month number; None with no records."""
-    dated = [record["day"] for record in found if record["kind"] != "chat"]
-    return max(months_of(day)[1] for day in dated) if dated else None
+def after_today(day, today):
+    """True when a record is dated after today: a plan, not where my data ends. "2030" is after "2026-12-13"; "2026-12"
+    is not."""
+    return day > today[:len(day)]
+
+
+def data_end(found, today=None):
+    """The last month any record up to today covers, chat lines aside, as a month number; None with no records."""
+    day = str(today or date.today())[:10]
+    dated = [record["day"] for record in found if record["kind"] != "chat" and not after_today(record["day"], day)]
+    return max(months_of(day_)[1] for day_ in dated) if dated else None
 
 
 def data_ends(found, question, today=None):
     """Where the records end ("August 2025"), when every time the question names comes after that: "what have I been
     up to recently" in December 2026, when the last record is from August 2025. None otherwise."""
     times, vague = times_in(question, today)
-    dated = [record["day"] for record in found if record["kind"] != "chat"]
-    if not times or vague or not dated:
+    end = data_end(found, today)
+    if not times or vague or end is None:
         return None
-    end = max(months_of(day)[1] for day in dated)
     if all(first > end for _, first, _ in times):
         return ru.month_label(end) if in_russian(question) else f"{MONTH_NAMES[end % 12]} {end // 12}"
     return None
@@ -812,7 +818,7 @@ def notice(found, question, today=None, shifted=None):
         time = "за " + ru.day_label(day) if day else ru.in_words([ru.for_time(first, last) for _, first, last in times])
     else:
         time = asked_time(question, today)
-    end = data_end(found)
+    end = data_end(found, today)
     ends = end is not None and times and all(first > end for _, first, _ in times)
     line = []
     if ends:
@@ -1039,6 +1045,7 @@ def across(own, typed, capital):
             alts[n].update(stem(short) for short in shorts)
         if capital[n]:
             alts[n].add(other_alphabet(said))
+        alts[n].update(stem(english) for english in ru.meanings(said))  # «познакомилась» also finds "Met"
     return alts, fulls, places
 
 
@@ -1358,10 +1365,13 @@ def latest(found, question, limit=30, today=None):
     names none, from the year nearest that time: the nearest first, the newest of those first, and in each month the
     person's own words (MINE) first. Chat lines are other people's words and aren't shown."""
     found = [record for record in found if record["kind"] != "chat"]
-    if not found:
-        return []
     years, _, spans = dates_in(question, today)
     near_to = [(month_number(first), month_number(last)) for first, last in spans] + [(int(year) * 12, int(year) * 12 + 11) for year in years]
+    if not near_to:  # the latest things I have are from today or before: a line dated after today is a plan
+        day = str(today or date.today())[:10]
+        found = [record for record in found if not after_today(record["day"], day)]
+    if not found:
+        return []
     if not near_to:
         end = max(months_of(record["day"])[1] for record in found)
         near_to = [(end, end)]

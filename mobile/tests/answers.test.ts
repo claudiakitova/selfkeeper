@@ -72,9 +72,9 @@ const SAID: [string, string][] = [
   ["When did I first talk to Anna Berg?", "The first message between Anna Berg and me was on Jan 7, 2019."],
   ["When did I last talk to Sofia?", "The last message between Sofia Lind and me was on Aug 24, 2025."],
   ["when did I last text my mum", "The last message between Mom and me was on Aug 28, 2025."],
-  ["when was I happiest", "From January 2023 to August 2025 I marked my mood on 448 days: 2 months were mostly rad, 22 mostly good, 5 mostly meh and 3 mostly bad. My best months were May 2023 and Apr 2025, and my hardest were Dec 2023, Nov 2024 and Jan 2025."],
-  ["when was i sad", "From January 2023 to August 2025 I marked my mood on 448 days: 2 months were mostly rad, 22 mostly good, 5 mostly meh and 3 mostly bad. My hardest months were Dec 2023, Nov 2024 and Jan 2025, and my best were May 2023 and Apr 2025."],
-  ["was I happy last year?", "In 2025 I marked my mood on 112 days: 1 month was mostly rad, 5 mostly good, 1 mostly meh and 1 mostly bad. My best month was Apr 2025, and my hardest was Jan 2025."],
+  ["when was I happiest", "From January 2023 to August 2025 I marked my mood on 448 days: 2 months were mostly rad, 22 mostly good, 5 mostly meh and 3 mostly bad. My best months were May 2023 and Apr 2025, and my lowest were Dec 2023, Nov 2024 and Jan 2025."],
+  ["when was i sad", "From January 2023 to August 2025 I marked my mood on 448 days: 2 months were mostly rad, 22 mostly good, 5 mostly meh and 3 mostly bad. My lowest months were Dec 2023, Nov 2024 and Jan 2025, and my best were May 2023 and Apr 2025."],
+  ["was I happy last year?", "In 2025 I marked my mood on 112 days: 1 month was mostly rad, 5 mostly good, 1 mostly meh and 1 mostly bad. My best month was Apr 2025, and my lowest was Jan 2025."],
   ["Was I stressed in the spring of 2024?", "From March to May 2024 I marked my mood on 42 days, and every month was mostly good."],
   ["how did I feel in May 2024", "In May 2024 I marked my mood on 14 days, mostly good."],
   ["am I sleeping worse than I used to?", "In my latest 3 months with a sleep record, Apr 2025 to Jun 2025, I slept 7 h 16 min a night on average. In the 15 months with a record before that, Jan 2024 to Mar 2025, I slept 7 h 10 min. That is about the same as before."],
@@ -223,6 +223,12 @@ test('what seven testers asked on Dec 13, 2026 and got the wrong top result for,
     assert.equal(said(question), 'My data ends on Aug 28, 2025: these are the newest things I have.');
     assert.match(top(question)[0], /^Aug 2025/);
   }
+  // checker, round 4: a line dated after today is a plan, not where my data ends
+  const planned = [...mine, { day: '2030-01-01', kind: 'calendar', text: 'Flight to Tokyo' }];
+  assert.equal(summary(planned, 'what is the latest thing you know about me', TODAY)?.text, 'My data ends on Aug 28, 2025: these are the newest things I have.');
+  assert.ok(!rank(planned, 'what is the latest thing you know about me', 5, TODAY).map(line).join(' ').includes('2030'));
+  assert.equal(dataEnds(planned, 'what did I do last summer', TODAY), 'August 2025');
+  assert.equal(notice(planned, 'what did I do last month', TODAY).line, 'My data ends in August 2025. These are the latest.');
   // 5. who I lost touch with
   for (const question of ["who haven't I talked to in a while", 'who did I lose touch with']) {
     assert.equal(said(question), "I haven't written with Daniel Ross since Jun 25, 2024. Group chats are left out.");
@@ -235,6 +241,17 @@ test('what seven testers asked on Dec 13, 2026 and got the wrong top result for,
   assert.equal(said("when is Anna's birthday"), "Anna's birthday is on March 13, from my calendar.");
   assert.equal(said('whose birthday is coming up'), "The next birthdays are Anna's on March 13, Mom's on May 9 and Grandpa's on June 18.");
   assert.equal(said('what did i do for my bday'), null);
+  // checker, round 4: someone with no birthday in my data gets a plain answer with nothing under it, never another's date
+  for (const [question, text] of [["when is grandma's birthday", "Grandma's birthday isn't in my data."], ["when is dad's birthday", "Dad's birthday isn't in my data."],
+    ["when is my sister's birthday", "My sister's birthday isn't in my data."], ["when is Pixel's birthday", "Pixel's birthday isn't in my data."],
+    ['когда день рождения бабушки', 'Дня рождения бабушки нет в моих данных.']]) {
+    assert.deepEqual(summary(mine, question, TODAY), { text, records: [], alone: true }, question);
+  }
+  assert.equal(said("when is grandpa's birthday"), "Grandpa's birthday is on June 18, from my notes.");
+  // a word from the data is never a key of a plain object, a company that turned 10 isn't a person, nor is toString
+  const odd = [...mine, { day: '2024-02-01', kind: 'my note', text: 'The company turned 10' }, { day: '2024-02-02', kind: 'calendar', text: "__proto__'s birthday" },
+    { day: '2024-02-03', kind: 'calendar', text: "toString's birthday" }, { day: '2024-02-04', kind: 'my note', text: 'constructor turned 3' }];
+  assert.equal(summary(odd, 'whose birthday is coming up', TODAY)?.text, "The next birthdays are Anna's on March 13, Mom's on May 9 and Grandpa's on June 18.");
   // 7. a kind of record that doesn't reach the time asked
   assert.equal(said('how many steps did I walk in 2023'), 'My step counts start in January 2024 and end in June 2025, so I have none for 2023.');
   assert.equal(said('how did I sleep last summer'), 'My sleep records start in January 2024 and end in June 2025, so I have none for June to August 2026.');
@@ -283,7 +300,7 @@ test('where the numbers allow, one sentence instead of a list, as on the compute
     ["when did I get my cat", "On Mar 9, 2024, my note says: “Adopted Pixel the cat.”"],
     ["how many ppl did i text in 2023", "In 2023 I wrote with 6 people. The most were Anna Berg (174), Leo Hart (163) and Grandpa (129)."],
     ["what was my mood in March 2023", "In March 2023 I marked my mood on 14 days, mostly good."],
-    ["was I happy in 2024", "In 2024 I marked my mood on 168 days: 9 months were mostly good, 2 mostly meh and 1 mostly bad. My hardest month was Nov 2024."],
+    ["was I happy in 2024", "In 2024 I marked my mood on 168 days: 9 months were mostly good, 2 mostly meh and 1 mostly bad. My lowest month was Nov 2024."],
   ];
   for (const [question, sentence] of said) assert.equal(summary(mine, question, TODAY)?.text, sentence, question);
 });
@@ -323,4 +340,22 @@ test('every sentence in the question\'s language, with Russian cases, family wor
   for (const question of nextQuestions('2025-04', true)) assert.ok(rank(mine, question, 1, TODAY)[0].day.startsWith('2025-04'), question);
   assert.equal(summary(mine, 'skolko soobshenii ot dedushki', TODAY), null);
   assert.equal((await answer(mine, 'skolko soobshenii ot dedushki', undefined, Infinity, 30, TODAY)).kind, 'nothing');
+});
+
+/** The checker's round 4 follow-up (Dec 13, 2026), as tests/test_answers.py has it: each English sentence fires for its
+ * Russian question too. */
+const PAIRS: [string, string][] = [
+  ['when did I meet Leo', "On Mar 14, 2021, my note says: “Met Leo: At Anna's birthday party.”"],
+  ['когда я познакомилась с Лео', "14 марта 2021, из моей заметки: «Met Leo: At Anna's birthday party»."],
+  ['when did I get my cat', 'On Mar 9, 2024, my note says: “Adopted Pixel the cat.”'],
+  ['когда у меня появился кот', '9 марта 2024, из моей заметки: «Adopted Pixel the cat».'],
+  ['when did I first talk to Anna', 'The first message between Anna Berg and me was on Jan 7, 2019.'],
+  ['когда мы с Аней начали переписываться', 'Первое сообщение между мной и Anna Berg: 7 января 2019.'],
+  ['when did Leo and I start texting', 'The first message between Leo Hart and me was on Mar 14, 2021.'],
+  ['когда я впервые поговорила с Лео', 'Первое сообщение между мной и Leo Hart: 14 марта 2021.'],
+];
+
+test("the checker's round 4 follow-up, as on the computer", async () => {
+  const mine = await found;
+  for (const [question, said] of PAIRS) assert.equal(summary(mine, question, TODAY)?.text, said, question);
 });

@@ -129,12 +129,17 @@ test('the button writes first when we have not written for months, else drafts m
   assert.equal(chatsEnd([{ last: '2025-01-01', group: false }, { last: '2026-01-01', group: true }]), '2025-01-01');
 });
 
-test("a person's birthday from my calendar or notes, in one line", () => {
+test("a person's birthday from my calendar, notes or posts, in one line, by the same rule as Ask and Today", () => {
   const known = birthdays(life);
   assert.equal(birthdayLine(known.get('Anna Berg') as Birthday), 'Birthday: March 13, from my calendar');
+  // checker, round 4: Mom's and Grandpa's pages had no birthday line, though Ask and Today knew them
+  assert.equal(birthdayLine(known.get('Mom') as Birthday), 'Birthday: May 9, from my posts');
+  assert.equal(birthdayLine(known.get('Grandpa') as Birthday), 'Birthday: June 18, from my notes');
   assert.equal(known.get('Leo Hart'), undefined);
+  // Anna's "Happy birthday!!" to me on 16 dates is nobody's birthday
+  assert.deepEqual([...birthdays(life, files.replies).keys()].sort(), ['Anna Berg', 'Grandpa', 'Mom']);
   // only people in my chats, only birthdays, the newest line when two disagree, notes said as notes
-  const month = (calendar: [string, string][], notes: { date: string; title: string }[] = []) => ({ calendar, notes });
+  const month = (calendar: [string, string][], notes: { date: string; title: string }[] = []) => ({ calendar, notes, posts: [] });
   const made = {
     people: [leo, who('Mom')],
     months: new Map([

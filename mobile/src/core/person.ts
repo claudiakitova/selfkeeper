@@ -7,7 +7,9 @@ import type { Entry } from './ask.ts';
 import { count, MONTH_NAMES, monthTitle, when } from './dates.ts';
 import type { Life, Person } from './life.ts';
 import type { Counter } from './readers.ts';
-import { personNamed, yearly, yearlyText } from './today.ts';
+import { birthdaysIn, byTrust, type BirthdayLine, type Found } from './birthdays.ts';
+import type { Replied } from './moments.ts';
+import { personNamed } from './today.ts';
 import { latest, type Pair } from './twin.ts';
 
 /** "Leo Hart" → "Leo", "Book club (group)" → "Book club": a group chat keeps its whole name. */
@@ -100,30 +102,40 @@ function monthDay(md: string): string {
   return `${MONTH_NAMES[Number(md.slice(0, 2)) - 1]} ${Number(md.slice(3, 5))}`;
 }
 
-export type Birthday = { day: string; from: 'calendar' | 'notes' };
+export type Birthday = { day: string; from: 'calendar' | 'notes' | 'posts' | 'chats' };
+
+const FROM = new Map<string, Birthday['from']>([['calendar', 'calendar'], ['my note', 'notes'], ['chat', 'chats']]);
 
 /**
- * Everyone's birthday that my calendar or my own notes name ("Anna's birthday" on Mar 13 is Anna Berg's), found once
- * for the whole life: person → month and day ("03-13"). When the lines give a person two dates, the newest line wins.
- * Anniversaries and birthdays of nobody in my chats are left out. Uses Today's own rules for what a birthday is.
+ * Everyone's birthday my calendar, my notes, my posts or my own chat messages tell, by the one rule of birthdays.ts
+ * ("Anna's birthday" on Mar 13 is Anna Berg's, "Happy birthday, Mom." is Mom's, "Grandpa turned 90" is Grandpa's), found
+ * once for the whole life: person → month and day ("03-13"). When the lines give a person two dates, my calendar and
+ * notes win over a post and a post over a chat, then the newest line. Only people in my chats; never my own.
+ * `replies` are my replies in chats (today.ts: Replied).
  */
-export function birthdays(life: Pick<Life, 'months' | 'people'>): Map<string, Birthday> {
-  const lines: [string, string, Birthday['from']][] = [];
+export function birthdays(life: Pick<Life, 'months' | 'people'>, replies: Replied = []): Map<string, Birthday> {
+  const lines: BirthdayLine[] = [];
   for (const month of life.months.values()) {
-    for (const [day, text] of month.calendar) if (day.length === 10) lines.push([day, text, 'calendar']);
-    for (const note of month.notes) if (note.date.length === 10) lines.push([note.date, note.title, 'notes']);
+    for (const [day, text] of month.calendar) lines.push({ day, kind: 'calendar', text });
+    for (const note of month.notes) lines.push({ day: note.date, kind: 'my note', text: note.title });
+    for (const [day, where, text] of month.posts) lines.push({ day, kind: `${where} post`, text });
   }
-  lines.sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0));
-  const out = new Map<string, Birthday>();
+  for (const [day, person, , reply] of replies) lines.push({ day, kind: 'chat', text: reply, person });
   const asked = new Map<string, string | null>(); // a name → the person in my chats, worked out once
-  for (const [day, text, from] of lines) {
-    if (!yearly(text)) continue;
-    const { name } = yearlyText(text);
-    if (!name) continue; // a name is found only for a birthday, never for an anniversary
+  const named = (name: string) => {
     if (!asked.has(name)) asked.set(name, personNamed(life.people, name));
-    const person = asked.get(name);
-    if (person && !out.has(person)) out.set(person, { day: day.slice(5), from });
+    return asked.get(name) ?? null;
+  };
+  const best = new Map<string, Found>();
+  for (const told of birthdaysIn(lines, (name) => named(name) !== null)) {
+    if (told.who === 'me') continue;
+    const person = named(told.who);
+    if (!person) continue;
+    const had = best.get(person);
+    if (!had || byTrust(told, had) < 0) best.set(person, told);
   }
+  const out = new Map<string, Birthday>();
+  for (const [person, told] of best) out.set(person, { day: told.line.day.slice(5), from: FROM.get(told.line.kind) ?? 'posts' });
   return out;
 }
 

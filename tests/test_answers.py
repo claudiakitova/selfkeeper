@@ -57,9 +57,9 @@ SAID = {
     "When did I last talk to Sofia?": "The last message between Sofia Lind and me was on Aug 24, 2025.",
     "when did I last text my mum": "The last message between Mom and me was on Aug 28, 2025.",
     # mood
-    "when was I happiest": "From January 2023 to August 2025 I marked my mood on 448 days: 2 months were mostly rad, 22 mostly good, 5 mostly meh and 3 mostly bad. My best months were May 2023 and Apr 2025, and my hardest were Dec 2023, Nov 2024 and Jan 2025.",
-    "when was i sad": "From January 2023 to August 2025 I marked my mood on 448 days: 2 months were mostly rad, 22 mostly good, 5 mostly meh and 3 mostly bad. My hardest months were Dec 2023, Nov 2024 and Jan 2025, and my best were May 2023 and Apr 2025.",
-    "was I happy last year?": "In 2025 I marked my mood on 112 days: 1 month was mostly rad, 5 mostly good, 1 mostly meh and 1 mostly bad. My best month was Apr 2025, and my hardest was Jan 2025.",
+    "when was I happiest": "From January 2023 to August 2025 I marked my mood on 448 days: 2 months were mostly rad, 22 mostly good, 5 mostly meh and 3 mostly bad. My best months were May 2023 and Apr 2025, and my lowest were Dec 2023, Nov 2024 and Jan 2025.",
+    "when was i sad": "From January 2023 to August 2025 I marked my mood on 448 days: 2 months were mostly rad, 22 mostly good, 5 mostly meh and 3 mostly bad. My lowest months were Dec 2023, Nov 2024 and Jan 2025, and my best were May 2023 and Apr 2025.",
+    "was I happy last year?": "In 2025 I marked my mood on 112 days: 1 month was mostly rad, 5 mostly good, 1 mostly meh and 1 mostly bad. My best month was Apr 2025, and my lowest was Jan 2025.",
     "Was I stressed in the spring of 2024?": "From March to May 2024 I marked my mood on 42 days, and every month was mostly good.",
     "how did I feel in May 2024": "In May 2024 I marked my mood on 14 days, mostly good.",
     # sleep and steps
@@ -257,6 +257,13 @@ class Answers(unittest.TestCase):
         for question in ("what is the latest thing you know about me", "what's the newest"):
             self.assertEqual(self.summary(question), "My data ends on Aug 28, 2025: these are the newest things I have.")
             self.assertEqual(top(question)[0][:8], "Aug 2025")
+        # checker, round 4: a line dated after today is a plan, not where my data ends
+        planned = self.found + [{"day": "2030-01-01", "kind": "calendar", "text": "Flight to Tokyo"}]
+        self.assertEqual(ask.summary(planned, "what is the latest thing you know about me", TODAY)["text"],
+                         "My data ends on Aug 28, 2025: these are the newest things I have.")
+        self.assertNotIn("2030", " ".join(ask.line(record) for record in ask.best(planned, "what is the latest thing you know about me", 5, TODAY)))
+        self.assertEqual(ask.data_ends(planned, "what did I do last summer", TODAY), "August 2025")
+        self.assertEqual(ask.notice(planned, "what did I do last month", TODAY)[1], "My data ends in August 2025. These are the latest.")
         # 5. who I lost touch with: the oldest last message, never the people I talk to most
         for question in ("who haven't I talked to in a while", "who did I lose touch with"):
             self.assertEqual(self.summary(question), "I haven't written with Daniel Ross since Jun 25, 2024. Group chats are left out.")
@@ -269,6 +276,21 @@ class Answers(unittest.TestCase):
         self.assertEqual(self.summary("whose birthday is coming up"),
                          "The next birthdays are Anna's on March 13, Mom's on May 9 and Grandpa's on June 18.")
         self.assertIsNone(self.summary("what did i do for my bday"))  # not a question of when
+        # checker, round 4: someone with no birthday in my data gets a plain answer with nothing under it
+        for question, text in (("when is grandma's birthday", "Grandma's birthday isn't in my data."), ("when is dad's birthday", "Dad's birthday isn't in my data."),
+                               ("when is my sister's birthday", "My sister's birthday isn't in my data."),
+                               ("when is Pixel's birthday", "Pixel's birthday isn't in my data."),
+                               ("когда день рождения бабушки", "Дня рождения бабушки нет в моих данных.")):
+            said = ask.summary(self.found, question, TODAY)
+            self.assertEqual((said["text"], said["records"], said["alone"]), (text, [], True), question)
+        self.assertEqual(self.summary("when is grandpa's birthday"), "Grandpa's birthday is on June 18, from my notes.")
+        # a company that turned 10 isn't a person, nor are __proto__ and toString
+        odd = self.found + [{"day": "2024-02-01", "kind": "my note", "text": "The company turned 10"},
+                            {"day": "2024-02-02", "kind": "calendar", "text": "__proto__'s birthday"},
+                            {"day": "2024-02-03", "kind": "calendar", "text": "toString's birthday"},
+                            {"day": "2024-02-04", "kind": "my note", "text": "constructor turned 3"}]
+        self.assertEqual(ask.summary(odd, "whose birthday is coming up", TODAY)["text"],
+                         "The next birthdays are Anna's on March 13, Mom's on May 9 and Grandpa's on June 18.")
         # 7. a kind of record that doesn't reach the time asked
         self.assertEqual(self.summary("how many steps did I walk in 2023"),
                          "My step counts start in January 2024 and end in June 2025, so I have none for 2023.")
@@ -303,6 +325,22 @@ class Answers(unittest.TestCase):
                          ["Sofia Lind", "Daniel Ross", "Mom", "Grandpa", "Leo Hart", "Anna Berg"])
         self.assertNotIn("· time ·", ask.answer(self.found, "how many times did I go to Lisbon", today=TODAY))
 
+    # The checker's round 4 follow-up (Dec 13, 2026): each English sentence fires for its Russian question too.
+    PAIRS = (
+        ("when did I meet Leo", "On Mar 14, 2021, my note says: “Met Leo: At Anna's birthday party.”"),
+        ("когда я познакомилась с Лео", "14 марта 2021, из моей заметки: «Met Leo: At Anna's birthday party»."),
+        ("when did I get my cat", "On Mar 9, 2024, my note says: “Adopted Pixel the cat.”"),
+        ("когда у меня появился кот", "9 марта 2024, из моей заметки: «Adopted Pixel the cat»."),
+        ("when did I first talk to Anna", "The first message between Anna Berg and me was on Jan 7, 2019."),
+        ("когда мы с Аней начали переписываться", "Первое сообщение между мной и Anna Berg: 7 января 2019."),
+        ("when did Leo and I start texting", "The first message between Leo Hart and me was on Mar 14, 2021."),
+        ("когда я впервые поговорила с Лео", "Первое сообщение между мной и Leo Hart: 14 марта 2021."),
+    )
+
+    def test_round_four_follow_up(self):
+        for question, said in self.PAIRS:
+            self.assertEqual(self.summary(question), said, question)
+
     def test_round_four_one_sentence(self):
         """Where the numbers allow, one sentence instead of a list (findings 15 to 18 of Dec 13, 2026)."""
         said = {
@@ -330,7 +368,7 @@ class Answers(unittest.TestCase):
             # 18. the days I marked my mood, as a person would say it
             "what was my mood in March 2023": "In March 2023 I marked my mood on 14 days, mostly good.",
             "was I happy in 2024": "In 2024 I marked my mood on 168 days: 9 months were mostly good, 2 mostly meh and 1 mostly bad. "
-                                   "My hardest month was Nov 2024.",
+                                   "My lowest month was Nov 2024.",
         }
         for question, sentence in said.items():
             self.assertEqual(self.summary(question), sentence, question)

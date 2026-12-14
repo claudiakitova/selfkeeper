@@ -9,6 +9,7 @@ import type { Life, Note, Person } from './life.ts';
 import { comingUp, onThisDay, plans, type Day, type Moment, type Replied } from './moments.ts';
 import { firstName } from './person.ts';
 import type { Next } from './progress.ts';
+import { birthdayIn, birthdaysIn, byTrust, type BirthdayLine, type Found } from './birthdays.ts';
 import { casefold } from './text.ts';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -545,120 +546,71 @@ function nextTime(monthDay: string, today: string): string {
   return `${Number(today.slice(0, 4)) + 1}-${monthDay}`;
 }
 
-/** The words for the people a birthday greeting may name instead of a name: "Happy birthday, Mom", «С днём рождения,
- * мама». A Map, so a word from the data is looked up, never matched against a list. */
-const RELATIONS = new Map<string, string>([
-  ['mom', 'Mom'], ['mum', 'Mom'], ['mommy', 'Mom'], ['mother', 'Mom'], ['мама', 'Mom'], ['мамочка', 'Mom'], ['мамуля', 'Mom'], ['мам', 'Mom'],
-  ['dad', 'Dad'], ['daddy', 'Dad'], ['father', 'Dad'], ['папа', 'Dad'], ['папочка', 'Dad'], ['пап', 'Dad'],
-  ['grandma', 'Grandma'], ['granny', 'Grandma'], ['бабушка', 'Grandma'], ['бабуля', 'Grandma'],
-  ['grandpa', 'Grandpa'], ['дедушка', 'Grandpa'], ['деда', 'Grandpa'], ['дедуля', 'Grandpa'],
-  ['sis', 'Sister'], ['sister', 'Sister'], ['сестра', 'Sister'], ['сестрёнка', 'Sister'], ['bro', 'Brother'], ['brother', 'Brother'], ['брат', 'Brother'],
-]);
-/** Words after "Happy birthday," that aren't anyone's name: never a birthday from these. */
-const NOT_A_NAME = new Set(['me', 'to', 'you', 'everyone', 'all', 'guys', 'dear', 'my', 'love', 'darling', 'friend', 'friends', 'мне', 'тебя', 'всех', 'дорогой', 'дорогая']);
-/** A greeting at the start of a line, with the word after it: "Happy birthday, Mom!", «С днём рождения, мама!». */
-const GREETING = /^\s*(?:happy\s+(?:birthday|bday)|с\s+(?:дн[её]м\s+рождения|днем\s+рождения|др))(?![\p{L}\p{N}_])(?:,?\s+(?:to\s+)?(?:my\s+)?([\p{L}-]+))?/iu;
-/** The same greeting in the middle of a post, after the end of a sentence: "...! Happy birthday, Mom." */
-const GREETING_ANYWHERE = /(?:^|[.!?\n]\s*)((?:happy\s+(?:birthday|bday)|с\s+(?:дн[её]м\s+рождения|др))(?![\p{L}\p{N}_])[^.!?\n]*)/giu;
+export { greeted } from './birthdays.ts';
 
 /**
- * Who a birthday greeting is for, when the words say it: "Happy birthday, Mom." is Mom, «С днём рождения, Маша!» is
- * Маша. A bare "Happy birthday!!" says nobody (`bare` is true), and "Happy birthday to me" is never anyone: my own
- * birthday is never guessed. A name is a capitalized word or a word for family (mom, мама).
- */
-export function greeted(text: string): { name: string | null; bare: boolean } | null {
-  const lines: string[] = [];
-  for (const found of text.matchAll(GREETING_ANYWHERE)) lines.push(found[1]);
-  if (!lines.length) return null;
-  let bare = false;
-  for (const line of lines) {
-    const found = GREETING.exec(line);
-    if (!found) continue;
-    const word = found[1];
-    if (!word) {
-      bare = true;
-      continue;
-    }
-    const folded = casefold(word);
-    const relation = RELATIONS.get(folded);
-    if (relation) return { name: relation, bare: false };
-    if (NOT_A_NAME.has(folded)) return null;
-    if (/^\p{Lu}/u.test(word)) return { name: word, bare: false };
-  }
-  return bare ? { name: null, bare: true } : null;
-}
-
-/** Where a birthday was found: my calendar or notes say it best, then a post of mine, then my own message in a chat. */
-type Source = 'calendar' | 'post' | 'chat';
-const TRUST: Record<Source, number> = { calendar: 0, post: 1, chat: 2 };
-
-/**
- * Birthdays and anniversaries from my calendar and my notes, each once, on the next day they come; and birthdays from
- * my posts and my own messages in chats when the words are clear: a post "Happy birthday, Mom." on May 9 is Mom's
- * birthday on May 9, and so is my message "Happy birthday!" in a chat with Anna, once it is on the same day in two
- * years. A greeting somebody sent me never counts, and my own birthday is never guessed. A person's birthday counts
- * once, from the source I trust most. `replies` are my replies in chats; `me` my own names, folded.
+ * Birthdays and anniversaries from my calendar and my notes, each once, on the next day they come. Birthdays follow the
+ * one rule of birthdays.ts, the same as Ask and a person's page: "Anna's birthday" in my calendar, a post "Happy
+ * birthday, Mom." on May 9, "Grandpa turned 90" in a note, and my own "Happy birthday!" in a chat with Anna once it is
+ * on the same day in two years. A greeting somebody sent me never counts, and my own birthday is never guessed. A
+ * person's birthday counts once, from the line I trust most (birthdays.ts: byTrust). `replies` are my replies in chats;
+ * `me` my own names, folded.
  */
 export function yearlyDates(life: Life, today: string, replies: Replied = [], me: Set<string> = new Set()): Coming[] {
-  const lines: [string, string][] = [];
+  const lines: BirthdayLine[] = [];
   for (const month of life.months.values()) {
-    for (const [day, text] of month.calendar) lines.push([day, text]);
-    for (const note of month.notes) if (note.date.length === 10) lines.push([note.date, note.title]);
+    for (const [day, text] of month.calendar) lines.push({ day, kind: 'calendar', text });
+    for (const note of month.notes) if (note.date.length === 10) lines.push({ day: note.date, kind: 'my note', text: note.title });
+    for (const [day, where, text] of month.posts) lines.push({ day, kind: `${where} post`, text });
   }
-  /** person (folded) → the best birthday found for them; `text` keeps a Russian calendar line as it is */
-  const birthdays = new Map<string, { name: string; person: string | null; date: string; source: Source; text: string | null }>();
-  const keep = (name: string, date: string, source: Source, text: string | null = null) => {
-    if (me.has(casefold(name))) return;
-    const person = personNamed(life.people, name);
-    if (person && me.has(casefold(person))) return;
-    const key = casefold(person ?? name);
-    const had = birthdays.get(key);
-    if (!had || TRUST[source] < TRUST[had.source] || (TRUST[source] === TRUST[had.source] && date > had.date)) birthdays.set(key, { name, person, date, source, text });
+  for (const [day, person, , reply] of replies) lines.push({ day, kind: 'chat', text: reply, person });
+  const asked = new Map<string, string | null>(); // a name → the person in my chats, worked out once
+  const named = (name: string) => {
+    if (!asked.has(name)) asked.set(name, personNamed(life.people, name));
+    return asked.get(name) ?? null;
   };
+  /** person (folded) → the best birthday found for them */
+  const best = new Map<string, { told: Found; person: string | null }>();
+  for (const told of birthdaysIn(lines, (name) => named(name) !== null)) {
+    if (told.who === 'me' || me.has(casefold(told.who))) continue;
+    const person = named(told.who);
+    if (person && me.has(casefold(person))) continue;
+    const key = casefold(person ?? told.who);
+    const had = best.get(key);
+    if (!had || byTrust(told, had.told) < 0) best.set(key, { told, person });
+  }
   const seen = new Set<string>();
   const out: Coming[] = [];
-  for (const [date, said] of lines.sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0))) {
-    if (!yearly(said)) continue;
-    const { text, name } = yearlyText(said);
-    if (name) {
-      // a name is found only for a birthday: "Anna's birthday party", «др Маши»
-      keep(name, date, 'calendar', /\p{Script=Cyrillic}/u.test(text) ? text : null);
-      continue;
-    }
-    const key = `${name ? `b:${casefold(name)}` : `t:${casefold(text)}`}:${date.slice(5)}`;
+  const dated = lines.filter((line) => line.kind === 'calendar' || line.kind === 'my note');
+  for (const { day: date, text: said } of dated.sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0))) {
+    if (!yearly(said) || yearlyText(said).name || birthdayIn({ day: date, kind: 'calendar', text: said }, (name) => named(name) !== null)) continue;
+    const { text } = yearlyText(said);
+    const key = `t:${casefold(text)}:${date.slice(5)}`;
     if (seen.has(key)) continue;
     seen.add(key);
     const day = nextTime(date.slice(5), today);
-    out.push({ key: `yearly${key}`, day, text, when: howSoon(day, today), plan: false, person: name ? personNamed(life.people, name) : null, birthday: false, from: date, note: null });
+    out.push({ key: `yearly${key}`, day, text, when: howSoon(day, today), plan: false, person: null, birthday: false, from: date, note: null });
   }
-  for (const month of life.months.values()) {
-    for (const [date, , text] of month.posts) {
-      if (date.length !== 10 || !yearly(text)) continue;
-      const to = greeted(text);
-      if (to?.name) keep(to.name, date, 'post');
-    }
-  }
-  // my own "Happy birthday!" in a chat: to the person named, or, bare, to the person I wrote to when it comes on the
-  // same day of the year at least twice
-  const bareDays = new Map<string, Set<string>>();
-  for (const [date, person, , reply] of replies) {
-    if (date.length !== 10 || !yearly(reply)) continue;
-    const to = greeted(reply);
-    if (to?.name) keep(to.name, date, 'chat');
-    else if (to?.bare && !person.endsWith(' (group)')) {
-      const key = `${person}\n${date.slice(5)}`;
-      let years = bareDays.get(key);
-      if (!years) bareDays.set(key, (years = new Set()));
-      years.add(date.slice(0, 4));
-      if (years.size >= 2) keep(person, date, 'chat');
-    }
-  }
-  for (const [key, { name, person, date, text }] of birthdays) {
+  for (const [key, { told, person }] of best) {
+    const date = told.line.day;
     const day = nextTime(date.slice(5), today);
-    const said = person ? `${firstName({ name: person, group: false })}'s birthday` : (text ?? `${name}'s birthday`);
+    const russian = told.line.kind !== 'chat' && /\p{Script=Cyrillic}/u.test(told.who) ? yearlyText(told.line.text) : null;
+    const said = person
+      ? `${firstName({ name: person, group: false })}'s birthday`
+      : russian?.name
+        ? russian.text
+        : told.who === 'Sister' || told.who === 'Brother'
+          ? `My ${told.who.toLowerCase()}'s birthday`
+          : `${told.who}'s birthday`;
     out.push({ key: `birthday${key}`, day, text: said, when: howSoon(day, today), plan: false, person, birthday: true, from: date, note: null });
   }
   return out;
+}
+
+/** True when a note's title tells a birthday (birthdays.ts): its anniversary is the birthday itself, not "4 years
+ * since". */
+function birthdayNote(life: Life, day: string, title: string): boolean {
+  return birthdayIn({ day, kind: 'my note', text: title }, (name) => personNamed(life.people, name) !== null) !== null;
 }
 
 export type Coming = {
@@ -692,6 +644,7 @@ export function upcoming(life: Life, today: string, n = 3, replies: Replied = []
   for (const item of yearlyDates(life, today, replies, me)) items.push({ ...item, at: item.day as string });
   for (const item of comingUp(life, today, 366)) {
     if (item.kind !== 'anniversary' || item.day <= today || yearly(item.text)) continue;
+    if (item.from && birthdayNote(life, item.from, item.text.replace(/^\d+ years? since: /u, ''))) continue;
     items.push({
       key: `since${item.day}${item.text}`,
       day: item.day,

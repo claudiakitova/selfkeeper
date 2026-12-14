@@ -931,6 +931,23 @@ export function spanLabel(first: number, last: number): string {
 /** A day "YYYY-MM-DD" in words: "12 декабря 2026 года". */
 export const dayLabel = (day: string) => `${Number(day.slice(8, 10))} ${OF_MONTHS[Number(day.slice(5, 7)) - 1]} ${day.slice(0, 4)} года`;
 
+/** A few everyday Russian words and the English words a life written in English says them with (words.py:
+ * MEANINGS_RU), so a Russian question finds an English note: «познакомилась с Лео» finds "Met Leo", «кот» finds "Adopted
+ * Pixel the cat". A verb by the start of its forms; a noun by its forms, since «кот» starts «который». */
+const MEANINGS_RU: [string[], Set<string>, string[]][] = [
+  [['познаком'], new Set(), ['meet', 'met']],
+  [['переех', 'переезж', 'переезд'], new Set(), ['move', 'moved']],
+  [[], new Set(['кот', 'кота', 'коту', 'котом', 'коте', 'коты', 'котов', 'кошка', 'кошки', 'кошку', 'кошкой', 'кошке', 'котенок', 'котенка', 'котика', 'котик']), ['cat', 'kitten']],
+  [[], new Set(['собака', 'собаки', 'собаку', 'собакой', 'собаке', 'пес', 'пса', 'щенок', 'щенка']), ['dog', 'puppy']],
+];
+
+/** The English words a casefolded Russian word is said with (words.py: meanings): «познакомилась» → meet, met. */
+export function meanings(word: string): string[] {
+  const folded = fold(word);
+  for (const [starts, forms, english] of MEANINGS_RU) if (forms.has(folded) || starts.some((start) => folded.startsWith(start))) return english;
+  return [];
+}
+
 /** The family words of the short-name table in English, and in Russian in each case a sentence needs: who
  * (nominative), of whom (genitive: "у мамы"), with whom (instrumental: "с мамой"). */
 export const FAMILY_RU = new Map<string, [string, string, string]>([
@@ -938,6 +955,8 @@ export const FAMILY_RU = new Map<string, [string, string, string]>([
   ['dad', ['папа', 'папы', 'папой']],
   ['grandma', ['бабушка', 'бабушки', 'бабушкой']],
   ['grandpa', ['дедушка', 'дедушки', 'дедушкой']],
+  ['sister', ['сестра', 'сестры', 'сестрой']],
+  ['brother', ['брат', 'брата', 'братом']],
 ]);
 
 /** A person's name inside a Russian sentence (words.py: person_ru): a family word in Russian, in its case (0 who, 1 of

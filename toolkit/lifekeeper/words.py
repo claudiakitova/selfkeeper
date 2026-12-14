@@ -878,8 +878,30 @@ def day_label(day):
 
 # The family words of the short-name table in English, and in Russian in each case a sentence needs: who (nominative),
 # of whom (genitive: "у мамы"), with whom (instrumental: "с мамой").
+# A few everyday Russian words and the English words a life written in English says them with, so a Russian question
+# finds an English note: «познакомилась с Лео» finds "Met Leo", «кот» finds "Adopted Pixel the cat". A verb by the start
+# of its forms; a noun by its forms, since «кот» starts «который».
+MEANINGS_RU = (
+    (("познаком",), (), ("meet", "met")),
+    (("переех", "переезж", "переезд"), (), ("move", "moved")),
+    ((), ("кот", "кота", "коту", "котом", "коте", "коты", "котов", "кошка", "кошки", "кошку", "кошкой", "кошке", "котенок", "котенка",
+          "котика", "котик"), ("cat", "kitten")),
+    ((), ("собака", "собаки", "собаку", "собакой", "собаке", "пес", "пса", "щенок", "щенка"), ("dog", "puppy")),
+)
+
+
+def meanings(word):
+    """The English words a casefolded Russian word is said with (MEANINGS_RU): «познакомилась» → ("meet", "met")."""
+    folded = fold(word)
+    for starts, forms, english in MEANINGS_RU:
+        if folded in forms or any(folded.startswith(start) for start in starts):
+            return english
+    return ()
+
+
 FAMILY_RU = {"mom": ("мама", "мамы", "мамой"), "dad": ("папа", "папы", "папой"), "grandma": ("бабушка", "бабушки", "бабушкой"),
-             "grandpa": ("дедушка", "дедушки", "дедушкой")}
+             "grandpa": ("дедушка", "дедушки", "дедушкой"), "sister": ("сестра", "сестры", "сестрой"),
+             "brother": ("брат", "брата", "братом")}
 
 
 def person_ru(name, case=0):
