@@ -1,9 +1,12 @@
-// Me: the first screen, where the app opens. Who I am, not where my data came from. My name and since when, then the
+// Me: the first screen, where the app opens. Who I am, not where my data came from. My name and since when (or when I
+// was born, if I said), then a few lines about me in my own words (drafted from my life until I fix them), then the
 // one main thing: the field where I ask myself (the only field for asking in the app). Under it one quiet line that
-// changes every day, a memory from this day in another year, which opens Today. Then how I think (with a sentence of
-// my own once How I think has read my words), what made me well, drafting my replies and my life so far; adding to my
-// digital self, what Selfkeeper keeps, and settings, one row each. Dark mode and starting over live in Settings, one
-// tap down: not on the screen I see at every open. No numbers here.
+// changes every day, a memory from this day in another year, which opens Today. Then a quiet way in for a hard day,
+// and something good to look at. Then how I think (with a sentence of my own once How I think has read my words), what
+// made me well and my notes to myself; adding to my digital self, what Selfkeeper keeps, and settings, one row each.
+// My life so far lives in My story and Draft my reply on a person's page: Me stays one calm screen. Dark mode and
+// starting over live in Settings, one tap down. No numbers here. Nothing on Me reads every line of a life: it is the
+// first screen at every start.
 
 import { router } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
@@ -11,7 +14,6 @@ import { Pressable, TextInput, View } from 'react-native';
 
 import { bornYear, fileNotes, sinceWords } from '../../../core/about.ts';
 import { myName, progressLine, topNumbers } from '../../../core/me.ts';
-import { lifeSoFar } from '../../../core/moments.ts';
 import { building } from '../../../core/progress.ts';
 import { SAMPLE_PERSON } from '../../../core/sample.ts';
 import { memories } from '../../../core/today.ts';
@@ -29,13 +31,12 @@ export default function Me() {
   const { source, usesPhotos, life, photos, files, me, checklist, today, myNameTyped, ownWords, changePrefs, mine: myWords, notes } = useLife();
   const sample = source === 'sample';
   const c = useColors();
-  const sofar = useMemo(() => (life ? lifeSoFar(life, photos) : null), [life, photos]);
-  const numbers = topNumbers(life, sofar?.countries.length ?? 0);
+  const hasData = topNumbers(life, 0).length > 0;
   const built = useMemo(() => building(life?.read ?? new Map(), usesPhotos, checklist), [life, usesPhotos, checklist]);
   const name = sample ? SAMPLE_PERSON : myName(myNameTyped ? [myNameTyped] : me, files.me);
   const placeOf = useCallback((id: string) => photos.get(id)?.place, [photos]);
   const memory = useMemo(() => (life ? (memories(life, today, placeOf, files.replies).cards[0] ?? null) : null), [life, today, placeOf, files]);
-  const mine = ownWords.length ? ownWords[dayNumber(today) % ownWords.length] : null;
+  const ownLine = ownWords.length ? ownWords[dayNumber(today) % ownWords.length] : null;
   // when I said I was born (my answer, or a note of mine that says so): my notes are few, never every line of a life
   const born = useMemo(() => bornYear(myWords, [...notes, ...fileNotes(files)]), [myWords, notes, files]);
   // my name, typed right here when Selfkeeper doesn't know it
@@ -72,7 +73,7 @@ export default function Me() {
       ) : null}
       <AboutMe />
 
-      {numbers.length ? (
+      {hasData ? (
         <>
           <AskField placeholder="Ask myself" />
           {memory ? (
@@ -137,22 +138,11 @@ export default function Me() {
 
       {/* One question a day (Ada's card) goes here, between the memory of the day and the rest */}
 
-      <Section>Who I am</Section>
+      <Section>More about me</Section>
       <Group>
-        <Row icon="diary" tint="note" title="How I think" detail={mine ? `“${mine}”` : 'My big choices, in my own words'} onPress={() => router.push('/think')} />
+        <Row icon="diary" tint="note" title="How I think" detail={ownLine ? `“${ownLine}”` : 'My big choices, in my own words'} onPress={() => router.push('/think')} />
         <Row icon="heart" tint="mood" title="What made me well" detail="My best and lowest months" onPress={() => router.push('/well')} />
-        <Row icon="note" tint="note" title="Notes to myself" detail="Written on a good day, for a hard one" onPress={() => router.push('/self')} />
-        <Row
-          icon="message"
-          tint="post"
-          title="Draft my reply"
-          detail="Drafts my replies the way I write"
-          onPress={() => router.push({ pathname: '/ask', params: { reply: '' } })}
-          last={!numbers.length}
-        />
-        {numbers.length ? (
-          <Row icon="star" tint="trip" title="My life so far" detail="Firsts, mosts and my numbers" onPress={() => router.push('/sofar')} last />
-        ) : null}
+        <Row icon="note" tint="note" title="Notes to myself" detail="Written on a good day, for a hard one" onPress={() => router.push('/self')} last />
       </Group>
 
       <Section>My data</Section>
