@@ -157,3 +157,13 @@ test('what I type is kept until it is saved, and a key from my words is looked u
   assert.equal(typed(typing, 'self:new'), null);
   assert.equal(typed({}, 'constructor'), null);
 });
+
+test('typing for a new note to myself and for changing another are kept apart', () => {
+  let typing = withTyping({}, 'new', 'If I feel lost, I ask Leo.');
+  typing = withTyping(typing, 'n1', 'Pixel needs food at 8.', 'Pixel needs food at seven.');
+  assert.equal(typed(typing, 'new'), 'If I feel lost, I ask Leo.');
+  assert.equal(typed(typing, 'n1'), 'Pixel needs food at 8.');
+  typing = withTyping(typing, 'new', '   ');
+  assert.equal(typed(typing, 'new'), null);
+  assert.equal(typed(typing, 'n1'), 'Pixel needs food at 8.');
+});

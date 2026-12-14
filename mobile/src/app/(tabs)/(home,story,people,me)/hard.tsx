@@ -80,9 +80,12 @@ export default function HardDay() {
             </Card>
           ))
         ) : (
-          <T style={{ fontSize: 20, lineHeight: 28, color: c.soft }}>
-            On a good day I can write a few words here for a day like this one.
-          </T>
+          <>
+            <T style={{ fontSize: 20, lineHeight: 28, color: c.soft }}>
+              On a good day I can write a few words here for a day like this one.
+            </T>
+            <Button title="Notes to myself" kind="quiet" onPress={() => router.push('/self')} />
+          </>
         )}
       </View>
     </Screen>

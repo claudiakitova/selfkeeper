@@ -141,6 +141,7 @@ export default function Me() {
       <Group>
         <Row icon="diary" tint="note" title="How I think" detail={mine ? `“${mine}”` : 'My big choices, in my own words'} onPress={() => router.push('/think')} />
         <Row icon="heart" tint="mood" title="What made me well" detail="My best and lowest months" onPress={() => router.push('/well')} />
+        <Row icon="note" tint="note" title="Notes to myself" detail="Written on a good day, for a hard one" onPress={() => router.push('/self')} />
         <Row
           icon="message"
           tint="post"
