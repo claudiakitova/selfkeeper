@@ -75,7 +75,7 @@ export function WhoLine({ person, named }: { person: Person; named: Entry[] | nu
   };
 
   if (open) {
-    const offers = named ? whoSuggestions(named) : [];
+    const offers = named ? whoSuggestions(named, person) : [];
     return (
       <View style={{ gap: 10 }}>
         <T kind="small" soft>
@@ -148,7 +148,10 @@ export function BeforeCallCard({ card, birthday }: { card: BeforeCall; birthday:
   const c = useColors();
   return (
     <Card style={{ gap: 6 }}>
-      <View accessible accessibilityLabel={[card.last, card.theirs, card.mine].filter(Boolean).join('. ')} style={{ gap: 3 }}>
+      <View accessible accessibilityLabel={[card.last, card.theirs, card.mine]
+          .filter((part): part is string => !!part)
+          .map((part) => (/[.!?]$/.test(part) ? part : `${part}.`))
+          .join(' ')} style={{ gap: 3 }}>
         <T kind="small" style={{ fontWeight: '600' }}>
           {card.last}
         </T>

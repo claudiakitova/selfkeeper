@@ -97,6 +97,11 @@ export function suggestClose(life: Pick<Life, 'months' | 'people'>, mine: Mine, 
 
 // ---------- who they are to me: suggestions from my own lines ----------
 
+/** The words a line names someone by: the whole name and the first name, as mentions (person.ts) finds them. */
+function nameWords(person: Pick<Person, 'name' | 'group'>): string[] {
+  return [...new Set([firstName({ name: person.name, group: true }), firstName(person)])].filter((word) => [...word].length >= 2);
+}
+
 /** Words that say who someone is to me, in English and Russian: a line with them is the better suggestion. */
 const KIN =
   /(?<![\p{L}\p{N}_])(?:my|our|мой|моя|мои|наш|наша)\s+(?:\p{L}+\s+)?(?:grand\p{L}*|mother|father|mom|mum|dad|sister|brother|aunt|uncle|cousin|son|daughter|wife|husband|partner|boyfriend|girlfriend|friend|best friend|colleague|boss|teacher|neighbou?r|godmother|godfather|бабушк\p{L}*|дедушк\p{L}*|мам\p{L}*|пап\p{L}*|сестр\p{L}*|брат\p{L}*|тёт\p{L}*|тет\p{L}*|дяд\p{L}*|сын\p{L}*|доч\p{L}*|жен\p{L}*|муж\p{L}*|друг\p{L}*|подруг\p{L}*|коллег\p{L}*|учител\p{L}*|сосед\p{L}*)/iu;
@@ -104,16 +109,19 @@ const KIN =
 /**
  * What the app may offer as who someone is to me: my own notes and posts that name them (person.ts: mentions), the ones
  * that say who they are to me ("my grandfather", "моя подруга") first, then the newest. A few at most, each with its
- * date and kind as the source; the words are cut at the first sentence so a suggestion stays a line.
+ * date and kind as the source; the words are cut at the first sentence so a suggestion stays a line, and that line
+ * must name them.
  */
-export function whoSuggestions(named: Entry[], limit = 2): { day: string; kind: string; words: string }[] {
+export function whoSuggestions(named: Entry[], person: Pick<Person, 'name' | 'group'>, limit = 2): { day: string; kind: string; words: string }[] {
+  const said = nameWords(person);
   const scored = named.map((entry) => ({ entry, kin: KIN.test(entry.text) ? 1 : 0 }));
   scored.sort((a, b) => b.kin - a.kin || (a.entry.day < b.entry.day ? 1 : a.entry.day > b.entry.day ? -1 : 0));
   const out: { day: string; kind: string; words: string }[] = [];
   const seen = new Set<string>();
   for (const { entry } of scored) {
     const words = firstSentence(entry.text);
-    if (!words || seen.has(words.toLowerCase())) continue;
+    // the words kept must name them: "Met Leo: At Anna's party" is about Leo, not a line about Anna
+    if (!words || seen.has(words.toLowerCase()) || !said.some((word) => names(words, word))) continue;
     seen.add(words.toLowerCase());
     out.push({ day: entry.day, kind: entry.kind, words });
     if (out.length === limit) break;
@@ -230,7 +238,7 @@ function saysMet(text: string, words: string[]): boolean {
  */
 export function howWeMet(life: Pick<Life, 'months'>, person: Pick<Person, 'name' | 'group'>): { day: string; words: string } | null {
   if (person.group) return null;
-  const words = [...new Set([firstName({ name: person.name, group: true }), firstName(person)])].filter((w) => [...w].length >= 2);
+  const words = nameWords(person);
   let found: { day: string; words: string } | null = null;
   for (const month of life.months.values()) {
     for (const note of month.notes) {
@@ -246,9 +254,9 @@ export function howWeMet(life: Pick<Life, 'months'>, person: Pick<Person, 'name'
 /** The card at the top of a living person's page, in sentences: the last thing we said, and how we met. Parts the life
  * doesn't have are null and left out. */
 export type BeforeCall = {
-  /** "Last time, Aug 21, 2025" or "We last wrote on Aug 28, 2025. The last answer I have is from Aug 21, 2025" */
+  /** "Last time, Aug 21, 2025", or "We last wrote on Aug 28, 2025." when my last answer is older than that */
   last: string;
-  /** "Anna wrote: Happy birthday!!" */
+  /** "Anna wrote: Happy birthday!!", or "On Aug 21, 2025, Anna wrote: Happy birthday!!" */
   theirs: string | null;
   /** "I answered: thank you!! cake at mine on Sunday" */
   mine: string | null;
@@ -259,7 +267,7 @@ export type BeforeCall = {
 /**
  * What I'd want to remember before I call: the last thing we said and when, from my newest reply to them (`latest`, from
  * lastReplies), and how we met. When my newest reply is older than our last message, it says both dates so "last time"
- * never claims more than the life has.
+ * never claims more than the life has: "We last wrote on Aug 28, 2025. On Aug 21, 2025, Anna wrote: ...".
  */
 export function beforeCall(
   person: Pick<Person, 'name' | 'group' | 'last'>,
@@ -269,8 +277,13 @@ export function beforeCall(
   const first = firstName(person);
   const metLine = met ? `How we met, from my note of ${when(met.day)}: ${end(met.words)}` : null;
   if (!latest) return { last: `We last wrote on ${when(person.last)}.`, theirs: null, mine: null, met: metLine };
-  const last = latest.day === person.last ? `Last time, ${when(latest.day)}` : `We last wrote on ${when(person.last)}. The last answer I have is from ${when(latest.day)}`;
-  return { last, theirs: `${first} wrote: ${latest.said}`, mine: `I answered: ${latest.reply}`, met: metLine };
+  if (latest.day === person.last) return { last: `Last time, ${when(latest.day)}`, theirs: `${first} wrote: ${latest.said}`, mine: `I answered: ${latest.reply}`, met: metLine };
+  return {
+    last: `We last wrote on ${when(person.last)}.`,
+    theirs: `On ${when(latest.day)}, ${first} wrote: ${latest.said}`,
+    mine: `I answered: ${latest.reply}`,
+    met: metLine,
+  };
 }
 
 /** A sentence that ends: a period added when it has no end of its own. */

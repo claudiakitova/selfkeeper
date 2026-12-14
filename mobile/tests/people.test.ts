@@ -18,6 +18,8 @@ import {
   isClose,
   isGone,
   isQuiet,
+  myPeople,
+  suggestClose,
   outOfTouch,
   sourceWords,
   stillInTouch,
@@ -50,7 +52,7 @@ test('who someone is to me: only what I said, trimmed; nothing when I have not s
 });
 
 test('who someone is to me: suggested only from my own notes that name them, with the source, never filled in', () => {
-  const offers = whoSuggestions(mentions(lines, grandpa));
+  const offers = whoSuggestions(mentions(lines, grandpa), grandpa);
   assert.deepEqual(offers[0], { day: '2023-06-18', kind: 'my note', words: 'Grandpa turned 90' });
   assert.equal(sourceWords(offers[0].kind, offers[0].day), 'From my note, Jun 18, 2023');
   assert.equal(sourceWords('Instagram post', '2021-03-14'), 'From my Instagram post, Mar 14, 2021');
@@ -61,11 +63,14 @@ test('who someone is to me: suggested only from my own notes that name them, wit
     { day: '2023-01-01', kind: 'my note', text: 'Lunch with Grandpa.' },
   ];
   assert.deepEqual(
-    whoSuggestions(made).map((o) => o.words),
+    whoSuggestions(made, grandpa).map((o) => o.words),
     ['Visited my grandfather, Grandpa', 'Lunch with Grandpa'],
   );
-  assert.equal(whoSuggestions(made)[1].day, '2024-01-01');
-  assert.deepEqual(whoSuggestions([]), []);
+  assert.equal(whoSuggestions(made, grandpa)[1].day, '2024-01-01');
+  assert.deepEqual(whoSuggestions([], grandpa), []);
+  // my note "Met Leo: At Anna's birthday party." names Anna, but its line is about Leo: never offered for Anna
+  const anna = who('Anna Berg');
+  assert.ok(!whoSuggestions(mentions(lines, anna), anna).some((o) => o.words === 'Met Leo'));
 });
 
 test('someone who has died: said by me, with when only if I said it, and undone the same way', () => {
@@ -167,7 +172,9 @@ test('before I call: the last thing we said and when, in sentences; both dates w
   assert.equal(card.mine, 'I answered: thank you!! cake at mine on Sunday');
   assert.equal(card.met, null); // a line with nothing is left out
   // our last message is newer than my last answer: "last time" never claims more than the life has
-  assert.equal(beforeCall(anna, last, null).last, 'We last wrote on Aug 28, 2025. The last answer I have is from Aug 21, 2025');
+  const older = beforeCall(anna, last, null);
+  assert.equal(older.last, 'We last wrote on Aug 28, 2025.');
+  assert.equal(older.theirs, 'On Aug 21, 2025, Anna wrote: Happy birthday!!');
   const none = beforeCall(anna, null, null);
   assert.equal(none.last, 'We last wrote on Aug 28, 2025.');
   assert.equal(none.theirs, null);
@@ -195,4 +202,41 @@ test('the numbers go into When we talked; for someone who has died, only when we
   assert.equal(talkedLine(leo, false), 'Since Mar 14, 2021 · 1,122 messages · last on Aug 28, 2025');
   assert.match(talkedLine(grandpa, true), /^We wrote from \w{3} \d+, \d{4} to \w{3} \d+, \d{4}\.$/);
   assert.doesNotMatch(talkedLine(grandpa, true), /message|last/);
+});
+
+test('my people: only the ones I chose, A to Z', () => {
+  const mine = withMine(withMine({}, mineKey.personClose('Leo Hart'), 'yes'), mineKey.personClose('Grandpa'), 'yes');
+  assert.deepEqual(myPeople(life.people, mine).map((p) => p.name), ['Grandpa', 'Leo Hart']);
+  assert.deepEqual(myPeople(life.people, {}), []);
+});
+
+test('my people, suggested: the few I wrote with most in my last year of chats, never chosen for me', () => {
+  const first = suggestClose(life, {});
+  assert.ok(first.length > 0 && first.length <= 4);
+  assert.ok(!first.some((name) => name.endsWith('(group)')));
+  // most first, by the twelve months up to my newest chat month (Aug 2025), not up to today
+  const total = (name: string) => {
+    let n = 0;
+    for (const [month, view] of life.months) if (month > '2024-08' && month <= '2025-08') for (const [who, k] of view.talk) if (who === name) n += k;
+    return n;
+  };
+  for (let i = 1; i < first.length; i++) assert.ok(total(first[i - 1]) >= total(first[i]));
+  // someone I chose, someone who has died or that I keep out of Today is not suggested again
+  let mine: Mine = withMine({}, mineKey.personClose(first[0]), 'yes');
+  mine = withMine(mine, mineKey.personGone(first[1]), 'yes');
+  const next = suggestClose(life, mine);
+  assert.ok(!next.includes(first[0]) && !next.includes(first[1]));
+  assert.deepEqual(suggestClose({ months: new Map(), people: [] }, {}), []);
+});
+
+test('People with 1,200 people: my people and the suggestions are found at once', () => {
+  const many: Person[] = [];
+  for (let i = 0; i < 1200; i++) many.push({ name: `Person ${i}`, first: '2010-01-01', last: '2025-08-01', messages: i, mine: 0, busiest: '2020', group: false });
+  let mine: Mine = {};
+  for (let i = 0; i < 1200; i += 100) mine = withMine(mine, mineKey.personClose(`Person ${i}`), 'yes');
+  const start = performance.now();
+  for (let n = 0; n < 50; n++) myPeople(many, mine);
+  const took = (performance.now() - start) / 50;
+  assert.equal(myPeople(many, mine).length, 12);
+  assert.ok(took < 20, `took ${took} ms`);
 });
