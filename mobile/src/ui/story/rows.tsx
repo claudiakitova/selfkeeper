@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { useMemo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { inCare } from '../../core/chapters.ts';
 import { when } from '../../core/dates.ts';
 import { tripPlaces } from '../../core/life.ts';
 import type { Trip } from '../../core/places.ts';
@@ -80,6 +81,7 @@ export function PictureRow({
   first,
   quiet,
   expanded,
+  bare,
 }: {
   cover: string | null;
   icon?: IconName;
@@ -93,6 +95,8 @@ export function PictureRow({
   quiet?: boolean;
   /** a row that opens in place: whether it is open, said to a screen reader */
   expanded?: boolean;
+  /** no picture at all: a time I handle with care shows only its words */
+  bare?: boolean;
 }) {
   const c = useColors();
   const narrow = useNarrow();
@@ -110,7 +114,7 @@ export function PictureRow({
       ]}
     >
       {narrow && !first ? <View style={{ alignSelf: 'stretch', height: StyleSheet.hairlineWidth, backgroundColor: c.line, marginBottom: 12 }} /> : null}
-      <Cover id={cover} icon={icon} size={quiet ? 40 : 56} />
+      {bare ? null : <Cover id={cover} icon={icon} size={quiet ? 40 : 56} />}
       <View
         style={[
           styles.rowText,
@@ -246,7 +250,7 @@ export function StepLinks({
 
 /** Trips as rows, each opening its own page: the places, the days, and my name for it when I gave one. */
 export function TripRows({ trips, label }: { trips: Trip[]; label?: string }) {
-  const { life, photos } = useLife();
+  const { life, photos, mine } = useLife();
   const covers = useMemo(() => {
     const photoOf = (id: string) => photos.get(id);
     return new Map(trips.map((trip) => [trip.start, life ? tripCover(trip, life.months, photoOf) : null]));
@@ -260,6 +264,8 @@ export function TripRows({ trips, label }: { trips: Trip[]; label?: string }) {
           <PictureRow
             key={trip.start}
             first={i === 0}
+            // a trip in a time I handle with care shows no picture of it
+            bare={inCare(mine, trip.start)}
             cover={covers.get(trip.start) ?? null}
             icon="trip"
             title={tripPlaces(trip)}

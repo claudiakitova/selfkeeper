@@ -6,7 +6,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
-import { chapterWords } from '../../../../core/chapters.ts';
+import { careOf, chapterWords } from '../../../../core/chapters.ts';
 import { MONTH_NAMES, when } from '../../../../core/dates.ts';
 import { homeRuns, type MonthView } from '../../../../core/life.ts';
 import {
@@ -25,6 +25,7 @@ import { Button, Screen, T } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
 import { NoteLine } from '../../../../ui/parts';
 import { useBook, useChapterKeys } from '../../../../ui/story/book';
+import { CareGate, CareMark } from '../../../../ui/story/care';
 import { BigPicture, Head, PictureRow, RowCard, Section, SectionLabel, StepLinks, TripRows } from '../../../../ui/story/rows';
 import { space } from '../../../../ui/theme';
 
@@ -41,7 +42,11 @@ export default function Year() {
   const chapter = book?.ofYear.get(key);
   const words = chapter ? chapterWords(chapter, mine, keys) : { name: null, text: null };
   const photoOf = useMemo(() => (id: string) => photos.get(id), [photos]);
-  const cover = useMemo(() => (year && life ? yearCover(year, life.months, photoOf) : null), [year, life, photoOf]);
+  // a month I handle with care keeps its picture, notes and trips off the year's page; the year's own mark closes the whole page
+  const closedMonth = useMemo(() => (month: string) => careOf(mine, month)?.time === month, [mine]);
+  const shown = useMemo(() => (year ? { ...year, months: year.months.filter((m) => !closedMonth(m.month)) } : undefined), [year, closedMonth]);
+  const cover = useMemo(() => (shown && life ? yearCover(shown, life.months, photoOf) : null), [shown, life, photoOf]);
+  const [open, setOpen] = useState(false);
   const met = useMemo(() => firstsByMonth(life?.people ?? []), [life]);
   const top = useMemo(() => (year ? mostTalked(year) : ''), [year]);
   // each month's line in words (or where home was when it isn't the year's own), and quiet months in runs
@@ -65,13 +70,21 @@ export default function Year() {
   const index = life.years.indexOf(year);
   const before = index > 0 ? life.years[index - 1] : undefined;
   const after = index < life.years.length - 1 ? life.years[index + 1] : undefined;
-  const trips = year.months.flatMap((month) => month.trips);
+  const trips = (shown ?? year).months.flatMap((month) => month.trips);
   const moves = homeRuns(life.homes).filter((run, i, runs) => i > 0 && run.from.startsWith(year.year) && run.place !== runs[i - 1].place);
-  const monthNotes = year.months.flatMap((month) => month.notes);
+  const monthNotes = (shown ?? year).months.flatMap((month) => month.notes);
   const coverPhoto = cover ? photos.get(cover) : undefined;
   const lead = yearLead(year);
   const withThem = person ? personYear(year, person) : null;
   const home = yearHome(year, lead);
+
+  if (careOf(mine, year.year) && !open) {
+    return (
+      <Screen padTop={false}>
+        <CareGate title={year.year} time={year.year} onOpen={() => setOpen(true)} />
+      </Screen>
+    );
+  }
 
   return (
     <Screen padTop={false}>
@@ -165,6 +178,21 @@ export default function Year() {
                 );
               }
               const { month, line } = item;
+              if (closedMonth(month.month)) {
+                return (
+                  <PictureRow
+                    key={month.month}
+                    first={i === 0}
+                    quiet
+                    bare
+                    cover={null}
+                    title={MONTH_NAMES[Number(month.month.slice(5)) - 1]}
+                    extra={careOf(mine, month.month)?.line || undefined}
+                    hint="Opens the month. It asks me first."
+                    onPress={() => router.push(`/month/${month.month}`)}
+                  />
+                );
+              }
               return (
                 <PictureRow
                   key={month.month}
@@ -182,6 +210,10 @@ export default function Year() {
           </RowCard>
         </View>
       ) : null}
+
+      <View style={{ marginTop: 12 }}>
+        <CareMark time={year.year} onMarked={() => setOpen(true)} />
+      </View>
 
       <StepLinks
         before={before ? { title: before.year, go: () => router.replace({ pathname: '/year/[year]', params: { year: before.year, ...(person ? { person } : {}) } }) } : undefined}

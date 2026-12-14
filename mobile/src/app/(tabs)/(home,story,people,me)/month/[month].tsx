@@ -8,11 +8,13 @@ import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { count, monthTitle, SHORT, when } from '../../../../core/dates.ts';
+import { careOf } from '../../../../core/chapters.ts';
 import { monthCover } from '../../../../core/story.ts';
 import { Button, Screen, T } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
 import { Strip } from '../../../../ui/parts';
 import { MonthParts, MyWords } from '../../../../ui/story/month';
+import { CareGate, CareMark } from '../../../../ui/story/care';
 import { BigPicture, Head, PhotoButton, Section, StepLinks } from '../../../../ui/story/rows';
 import { space, useColors } from '../../../../ui/theme';
 
@@ -22,8 +24,9 @@ const GAP = 3;
 
 export default function Month() {
   const { month: key } = useLocalSearchParams<{ month: string }>();
-  const { life, photos } = useLife();
+  const { life, photos, mine: myWords } = useLife();
   const [all, setAll] = useState(false);
+  const [open, setOpen] = useState(false);
   const [gridWidth, setGridWidth] = useState(0);
   const c = useColors();
   const month = life?.months.get(key);
@@ -52,6 +55,15 @@ export default function Month() {
   const addNote = () => router.push({ pathname: '/note', params: { date: month.month } });
   // the big picture isn't shown again in the row under it
   const rest = cover ? month.photoIds.filter((id) => id !== cover) : month.photoIds;
+
+  // a month I handle with care, or a month of a year I do, asks first
+  if (careOf(myWords, month.month) && !open) {
+    return (
+      <Screen padTop={false}>
+        <CareGate title={monthTitle(month.month)} time={month.month} onOpen={() => setOpen(true)} />
+      </Screen>
+    );
+  }
 
   return (
     <Screen padTop={false}>
@@ -108,6 +120,10 @@ export default function Month() {
           ) : null}
         </Section>
       ) : null}
+
+      <View style={{ marginTop: 12 }}>
+        <CareMark time={month.month} onMarked={() => setOpen(true)} />
+      </View>
 
       <StepLinks
         before={before ? { title: near(before), go: () => router.replace(`/month/${before}`) } : undefined}

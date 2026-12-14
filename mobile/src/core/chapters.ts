@@ -49,6 +49,32 @@ export function chapterAt<C extends Pick<Chapter, 'from' | 'until'>>(story: C[],
   return story.find((chapter) => chapter.from <= month && month <= chapter.until);
 }
 
+/**
+ * A year or month I handle with care, for a time ("2021", "2021-03" or a day "2021-03-14"): the month's own mark first,
+ * then its year's. `time` is the one that is marked; `line` is my own line for it ("The year Dad died."), or "" when I
+ * marked it without words. null when neither is marked.
+ */
+export function careOf(mine: Mine, time: string): { time: string; line: string } | null {
+  const year = time.slice(0, 4);
+  const times = time.length >= 7 ? [time.slice(0, 7), year] : [year];
+  for (const t of times) {
+    const words = said(mine, mineKey.care(t));
+    if (words !== null) return { time: t, line: words.toLowerCase() === 'yes' ? '' : words };
+  }
+  return null;
+}
+
+/**
+ * Whether a day, a month or a year is in a time I handle with care. For every feature that brings things up by itself
+ * (Today, memories, Something good): such a time never comes up by surprise, only when I open it.
+ */
+export function inCare(mine: Mine, day: string): boolean {
+  return careOf(mine, day) !== null;
+}
+
+/** What is kept for a care mark: my line, or "yes" when I wrote none. */
+export const careValue = (line: string) => line.trim() || 'yes';
+
 /** A month that holds nothing but my own notes: no photo, no place, no chat, no post, nothing a download gave. */
 export function onlyNotes(month: MonthView): boolean {
   return (

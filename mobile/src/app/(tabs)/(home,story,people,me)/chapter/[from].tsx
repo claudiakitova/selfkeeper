@@ -7,7 +7,7 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
-import { chapterAt, chapterPage, yearsToAsk, type PageYear } from '../../../../core/chapters.ts';
+import { careOf, chapterAt, chapterPage, yearsToAsk, type PageYear } from '../../../../core/chapters.ts';
 import { homeRuns } from '../../../../core/life.ts';
 import { yearCover, yearLine } from '../../../../core/story.ts';
 import { Button, Screen, T } from '../../../../ui/kit';
@@ -22,13 +22,17 @@ const YEARS = 10; // years shown before "Show more", so forty years are never on
 
 export default function ChapterScreen() {
   const { from } = useLocalSearchParams<{ from: string }>();
-  const { life, photos, today } = useLife();
+  const { life, photos, today, mine } = useLife();
   const book = useBook();
   const keys = useChapterKeys();
   const [shown, setShown] = useState(YEARS);
   const chapter = book && from ? chapterAt(book.chapters, from) : undefined;
   const page = useMemo(() => (chapter && book ? chapterPage(chapter, book.years, book.remembered) : []), [chapter, book]);
-  const ask = useMemo(() => (chapter && book ? yearsToAsk(chapter, book.known, today.slice(0, 4)) : []), [chapter, book, today]);
+  // never a question about a year I handle with care
+  const ask = useMemo(
+    () => (chapter && book ? yearsToAsk(chapter, book.known, today.slice(0, 4), (year) => careOf(mine, year) !== null) : []),
+    [chapter, book, today, mine],
+  );
   const runs = useMemo(() => (life ? homeRuns(life.homes) : []), [life]);
 
   if (!life || !book || !chapter) {
@@ -58,21 +62,30 @@ export default function ChapterScreen() {
       <View style={{ gap: 22, marginTop: 8, paddingHorizontal: 4 }}>
         {groups.map((group) =>
           'written' in group ? (
-            <RememberedYear key={group.written.year} year={group.written} />
+            <RememberedYear
+              key={group.written.year}
+              year={{ ...group.written, notes: group.written.notes.filter((note) => !careOf(mine, note.date)) }}
+              closed={careOf(mine, group.written.year)?.line ?? null}
+            />
           ) : (
             <View key={group.rows[0].year} style={{ marginHorizontal: -4 }}>
               <RowCard>
                 {group.rows.map((row, i) => {
                   const year = book.years.get(row.year);
                   if (!year) return null;
+                  // a year I handle with care shows only my line; months I handle with care give it no picture or line
+                  const care = careOf(mine, row.year);
+                  const closed = care !== null;
+                  const shown = { ...year, months: year.months.filter((month) => !careOf(mine, month.month)) };
                   return (
                     <PictureRow
                       key={row.year}
                       first={i === 0}
-                      cover={yearCover(year, life.months, photoOf)}
+                      bare={closed}
+                      cover={closed ? null : yearCover(shown, life.months, photoOf)}
                       title={row.year}
-                      line={yearLine(year, runs)}
-                      hint="Opens the year"
+                      line={care ? care.line : yearLine(shown, runs)}
+                      hint={closed ? 'Opens the year. It asks me first.' : 'Opens the year'}
                       onPress={() => router.push(`/year/${row.year}`)}
                     />
                   );

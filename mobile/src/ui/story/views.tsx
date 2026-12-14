@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { chapterKey, chapterParts, turned, yearsSpan } from '../../core/chapters.ts';
+import { careOf, chapterKey, chapterParts, turned, yearsSpan } from '../../core/chapters.ts';
 import { homeRuns, type Life } from '../../core/life.ts';
 import {
   chapters,
@@ -26,22 +26,45 @@ import { Head, PictureRow, RowCard, SectionLabel, TripRows } from './rows';
 
 /** Years, in chapters by where I lived: one picture, the year and one line each. */
 export function YearsView({ life }: { life: Life }) {
-  const { photos, newestFirst, changePrefs } = useLife();
+  const { photos, newestFirst, changePrefs, mine } = useLife();
   const c = useColors();
   const book = useBook();
   const keys = useChapterKeys();
   const runs = useMemo(() => homeRuns(life.homes), [life]);
   const story = useMemo(() => (book ? (newestFirst ? turned(book.chapters) : book.chapters) : []), [book, newestFirst]);
+  // a year's picture and line leave out the months I handle with care; a year I handle with care shows only my line
+  // (worked out once per life; only the few years touched by a care mark are worked out again when my words change)
+  const photoOf = useMemo(() => (id: string) => photos.get(id), [photos]);
+  const plain = useMemo(
+    () => new Map(life.years.map((year) => [year.year, { cover: yearCover(year, life.months, photoOf), line: yearLine(year, runs), closed: false }])),
+    [life, photoOf, runs],
+  );
   const rows = useMemo(() => {
-    const photoOf = (id: string) => photos.get(id);
-    return new Map(life.years.map((year) => [year.year, { cover: yearCover(year, life.months, photoOf), line: yearLine(year, runs), year }]));
-  }, [life, photos, runs]);
+    const out = new Map(plain);
+    for (const year of life.years) {
+      const care = careOf(mine, year.year);
+      if (care?.time === year.year) {
+        out.set(year.year, { cover: null, line: care.line, closed: true });
+        continue;
+      }
+      const months = year.months.filter((month) => careOf(mine, month.month) === null);
+      if (months.length === year.months.length) continue;
+      const shown = { ...year, months };
+      out.set(year.year, { cover: yearCover(shown, life.months, photoOf), line: yearLine(shown, runs), closed: false });
+    }
+    return out;
+  }, [plain, life, mine, photoOf, runs]);
   // each chapter's years as rows, with runs of years I only remember as one card: once per book and order
   const parts = useMemo(() => new Map(story.map((chapter) => [chapter.from, book ? chapterParts(chapter.years, book.remembered) : []])), [story, book]);
   /** The first thing I wrote in a run of years I remember, oldest first: the card's glimpse, in my words. */
   const firstNote = (years: string[]) => {
-    const year = book?.years.get([...years].sort()[0]);
-    return year?.yearNotes[0]?.title ?? year?.months.find((month) => month.notes.length)?.notes[0]?.title ?? '';
+    for (const key of [...years].sort()) {
+      if (careOf(mine, key)) continue; // never a line from a time I handle with care
+      const year = book?.years.get(key);
+      const title = year?.yearNotes[0]?.title ?? year?.months.find((month) => month.notes.length && !careOf(mine, month.month))?.notes[0]?.title;
+      if (title) return title;
+    }
+    return '';
   };
   const only = story.length === 1;
   return (
@@ -86,10 +109,11 @@ export function YearsView({ life }: { life: Life }) {
                 <PictureRow
                   key={part.year}
                   first={i === 0}
+                  bare={row.closed}
                   cover={row.cover}
                   title={part.year}
                   line={row.line}
-                  hint="Opens the year"
+                  hint={row.closed ? 'Opens the year. It asks me first.' : 'Opens the year'}
                   onPress={() => router.push(`/year/${part.year}`)}
                 />
               );

@@ -7,10 +7,12 @@ import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { count, monthTitle, when } from '../../../../core/dates.ts';
+import { inCare } from '../../../../core/chapters.ts';
 import { tripCover } from '../../../../core/story.ts';
 import { dayName, tripPage, tripStep, type Written } from '../../../../core/trip.ts';
 import { Avatar, Button, Icon, Screen, T } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
+import { CareGate } from '../../../../ui/story/care';
 import { BigPicture, Head, PhotoButton, Section, StepLinks } from '../../../../ui/story/rows';
 import { space, useColors } from '../../../../ui/theme';
 
@@ -23,7 +25,8 @@ const GAP = 3;
 
 export default function TripScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { life, files, photos } = useLife();
+  const { life, files, photos, mine } = useLife();
+  const [open, setOpen] = useState(false);
   const page = useMemo(() => (life ? tripPage(life, files, id, (p) => photos.get(p)) : null), [life, files, id, photos]);
   const [allDays, setAllDays] = useState(false);
   const [allPhotos, setAllPhotos] = useState(false);
@@ -33,6 +36,15 @@ export default function TripScreen() {
       <Screen padTop={false}>
         <Stack.Screen options={{ title: '' }} />
         <T soft>Nothing here yet.</T>
+      </Screen>
+    );
+  }
+  // a trip in a time I handle with care asks first, like its year and month
+  if (inCare(mine, page.trip.start) && !open) {
+    return (
+      <Screen padTop={false}>
+        <Stack.Screen options={{ title: '' }} />
+        <CareGate title={page.title} time={page.trip.start.slice(0, 7)} onOpen={() => setOpen(true)} />
       </Screen>
     );
   }

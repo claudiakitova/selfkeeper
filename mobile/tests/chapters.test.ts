@@ -6,12 +6,15 @@ import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
 import {
+  careOf,
+  careValue,
   chapterAt,
   chapterKey,
   chapterKeys,
   chapterPage,
   chapterParts,
   chapterWords,
+  inCare,
   onlyRemembered,
   rememberedNote,
   storyBook,
@@ -154,4 +157,24 @@ test("a chapter's page tells its years oldest first with my notes in order", () 
   assert.deepEqual(page.map((y) => y.year), ['1982', '1983']);
   assert.deepEqual(page[1].notes.map((n) => n.title), ['A hard year', 'My parents divorced']);
   assert.equal(page[1].remembered, true);
+});
+
+test('a year or a month I handle with care, with my own line or none', () => {
+  let mine: Mine = {};
+  assert.equal(inCare(mine, '2023-03-14'), false);
+  mine = withMine(mine, mineKey.care('2023'), 'The year Grandpa died.');
+  assert.equal(inCare(mine, '2023'), true);
+  assert.equal(inCare(mine, '2023-03'), true, 'a month of the year');
+  assert.equal(inCare(mine, '2023-03-14'), true, 'a day of the year');
+  assert.equal(inCare(mine, '2024-03-14'), false);
+  assert.deepEqual(careOf(mine, '2023-03'), { time: '2023', line: 'The year Grandpa died.' });
+  // a month of its own, marked without words: its own mark comes first
+  mine = withMine(mine, mineKey.care('2023-03'), careValue('  '));
+  assert.deepEqual(careOf(mine, '2023-03-02'), { time: '2023-03', line: '' });
+  assert.deepEqual(careOf(mine, '2023-04-02'), { time: '2023', line: 'The year Grandpa died.' });
+  // undone in the same place
+  mine = withMine(mine, mineKey.care('2023'), null);
+  assert.equal(inCare(mine, '2023-04-02'), false);
+  assert.equal(inCare(mine, '2023-03-30'), true);
+  assert.equal(careValue('The year Dad died. '), 'The year Dad died.');
 });
