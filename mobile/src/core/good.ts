@@ -72,8 +72,9 @@ export function goodThings(
     words.set(key, { kind: 'words', key, person, said: text, day, photoId: null });
   }
   for (const good of words.values()) {
-    const ids = life?.months.get(good.day.slice(0, 7))?.photoIds ?? [];
-    good.photoId = ids.length ? ids[Math.floor(ids.length / 2)] : null;
+    // Words stand alone: a photo from the same month is another moment, and a photo beside words that aren't about it
+    // reads as if they were (her correction for the memory cards: a photo and unrelated words are never on one card).
+    good.photoId = null;
     out.push(good);
   }
   for (const [month, view] of life?.months ?? []) {

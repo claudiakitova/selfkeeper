@@ -268,7 +268,7 @@ export function Marks({ person }: { person: Person }) {
           <Button title="I marked this by mistake" kind="quiet" onPress={() => setMine(goneKey, null)} />
         </View>
       ) : person.group ? null : (
-        <Button title={`${first} has died`} kind="quiet" onPress={() => setSaying(true)} />
+        <Button title={`Say that ${first} has died`} kind="quiet" onPress={() => setSaying(true)} />
       )}
     </View>
   );
