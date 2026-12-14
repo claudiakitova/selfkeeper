@@ -10,6 +10,7 @@ import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { saysWhatMatters } from '../../../core/about.ts';
 import { records } from '../../../core/ask.ts';
 import { when } from '../../../core/dates.ts';
 import { mattering, thinking, type Choice, type Mind, type Quote } from '../../../core/think.ts';
@@ -47,8 +48,10 @@ export default function Think() {
     const later = setTimeout(() => {
       const mind = thinking(records(files, life, notes, false));
       read.set(life, mind);
-      // a few sentences of my own are kept for the How I think row on Me, so Me needn't read every line at each start
-      const lines = mind.choices.flatMap((choice) => choice.why.map((quote) => quote.text)).filter((text) => text.length <= 90);
+      // a few sentences of my own are kept for Me (the How I think row, and "What matters to me" in About me), so Me
+      // needn't read every line at each start: the ones where I say what I want, love or believe first
+      const said = [...mind.values.map((quote) => quote.text).filter(saysWhatMatters), ...mind.choices.flatMap((choice) => choice.why.map((quote) => quote.text))];
+      const lines = said.filter((text) => text.length <= 90);
       changePrefs({ ownWords: { of: source ?? '', lines: [...new Set(lines)].slice(0, 12) } });
       readNow((n) => n + 1);
     }, 60);

@@ -9,13 +9,15 @@ import { router } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 
-import { myName, progressLine, sinceLine, topNumbers } from '../../../core/me.ts';
+import { bornYear, fileNotes, sinceWords } from '../../../core/about.ts';
+import { myName, progressLine, topNumbers } from '../../../core/me.ts';
 import { lifeSoFar } from '../../../core/moments.ts';
 import { building } from '../../../core/progress.ts';
 import { SAMPLE_PERSON } from '../../../core/sample.ts';
 import { memories } from '../../../core/today.ts';
 import { Button, Card, Group, Icon, IconTile, Pill, Row, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
+import { AboutMe } from '../../../ui/me/about';
 import { Face, Section } from '../../../ui/me/parts';
 import { useColors } from '../../../ui/theme';
 import { AskField } from '../../../ui/today/AskField';
@@ -24,7 +26,7 @@ import { AskField } from '../../../ui/today/AskField';
 const dayNumber = (day: string) => Math.floor(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10))) / 86400000);
 
 export default function Me() {
-  const { source, usesPhotos, life, photos, files, me, checklist, today, myNameTyped, ownWords, changePrefs } = useLife();
+  const { source, usesPhotos, life, photos, files, me, checklist, today, myNameTyped, ownWords, changePrefs, mine: myWords, notes } = useLife();
   const sample = source === 'sample';
   const c = useColors();
   const sofar = useMemo(() => (life ? lifeSoFar(life, photos) : null), [life, photos]);
@@ -34,6 +36,8 @@ export default function Me() {
   const placeOf = useCallback((id: string) => photos.get(id)?.place, [photos]);
   const memory = useMemo(() => (life ? (memories(life, today, placeOf, files.replies).cards[0] ?? null) : null), [life, today, placeOf, files]);
   const mine = ownWords.length ? ownWords[dayNumber(today) % ownWords.length] : null;
+  // when I said I was born (my answer, or a note of mine that says so): my notes are few, never every line of a life
+  const born = useMemo(() => bornYear(myWords, [...notes, ...fileNotes(files)]), [myWords, notes, files]);
   // my name, typed right here when Selfkeeper doesn't know it
   const [naming, setNaming] = useState(false);
   const [typed, setTyped] = useState('');
@@ -44,7 +48,7 @@ export default function Me() {
 
   return (
     <Screen tab>
-      <Face name={name} sub={sinceLine(life)} />
+      <Face name={name} sub={sinceWords(life?.years[0]?.year ?? null, born)} />
       {!name && !naming ? (
         <View style={{ alignSelf: 'flex-start' }}>
           <Pill title="Add my name" onPress={() => setNaming(true)} />
@@ -66,6 +70,7 @@ export default function Me() {
           <Pill title="Save" onPress={keepName} />
         </View>
       ) : null}
+      <AboutMe />
 
       {numbers.length ? (
         <>
