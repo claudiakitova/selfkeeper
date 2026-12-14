@@ -254,7 +254,7 @@ test('what seven testers asked on Dec 13, 2026 and got the wrong top result for,
   assert.equal(summary(odd, 'whose birthday is coming up', TODAY)?.text, "The next birthdays are Anna's on March 13, Mom's on May 9 and Grandpa's on June 18.");
   // 7. a kind of record that doesn't reach the time asked
   assert.equal(said('how many steps did I walk in 2023'), 'My step counts start in January 2024 and end in June 2025, so I have none for 2023.');
-  assert.equal(said('how did I sleep last summer'), 'My sleep records start in January 2024 and end in June 2025, so I have none for June to August 2026.');
+  assert.equal(said('how did I sleep last summer'), 'My sleep records start in January 2024 and end in June 2025, so I have none for June to August 2026. The latest summer I have for this is 2025. In June 2025 I slept 7 h 24 min a night on average.');
   // 8. where I lived
   assert.equal(said('where did I live'), "I've lived in Berlin since January 2019.");
   assert.equal(said('where did I live in 2022'), 'In 2022 I lived in Berlin.');
@@ -358,6 +358,8 @@ const PAIRS: [string, string][] = [
   ['how many messages with Mom', 'Mom and I wrote 732 messages to each other.'],
   ['сколько мы с мамой написали друг другу сообщений', 'Мы с мамой написали друг другу 732 сообщения.'],
   ['How is Grandpa doing?', "I can't know how Grandpa is today. The newest I have is our last message, on Aug 28, 2025, and my last note about Grandpa, from Jun 18, 2023."],
+  ['как я спала прошлым летом', 'Мой сон записан с января 2024 по июнь 2025 года, за июнь–август 2026 года записей нет. Последнее лето в этих записях: 2025. В июне 2025 я спала в среднем 7 ч 24 мин за ночь.'],
+  ['how many steps did I walk last summer', 'My step counts start in January 2024 and end in June 2025, so I have none for June to August 2026. The latest summer I have for this is 2025. In June 2025 I walked 6,011 steps a day on average.'],
   ['как дела у дедушки', 'Как сейчас дела у дедушки, мои данные не знают. Самое новое: наше последнее сообщение 28 августа 2025 и моя последняя заметка про дедушку от 18 июня 2023.'],
 ];
 

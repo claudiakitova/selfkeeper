@@ -1210,7 +1210,45 @@ def coverage(found, reading):
                                         time=ru.for_time(time[1], time[2]))
     else:
         said = COVERAGE[kind][0].format(first=month_said(first), last=month_said(last), time=time[0])
+    earlier = latest_season(found, reading, kind, time, first, last)
+    if earlier:
+        return f"{said} {earlier[0]}", earlier[1] + [record for record in [nearest] if not any(record is told for told in earlier[1])]
     return said, [nearest]
+
+
+SEASON_OF = {2: ("spring", "Последняя весна"), 5: ("summer", "Последнее лето"), 8: ("fall", "Последняя осень"), 11: ("winter", "Последняя зима")}
+
+
+def latest_season(found, reading, kind, time, first, last):
+    """For a season my records of one kind don't reach ("how did I sleep last summer" after they end): the latest same
+    season they have, said as that kind's own answer, so the fallback is per kind of record, not per whole life. None
+    when the time is no season or that kind has none of it."""
+    start, end = time[1], time[2]
+    if end - start != 2 or start % 12 not in SEASON_OF:
+        return None
+    season, season_ru = SEASON_OF[start % 12]
+    back = 1
+    while end - 12 * back >= first:
+        one, two = start - 12 * back, end - 12 * back
+        if one <= last:
+            low, high = max(one, first), min(two, last)
+            if low == high:
+                label = month_said(low)
+            elif low // 12 == high // 12:
+                label = f"{MONTH_NAMES[low % 12]} to {month_said(high)}"
+            else:
+                label = f"{month_said(low)} to {month_said(high)}"
+            shifted = dict(reading, times=[(label, low, high)])
+            shape = averages if kind != "mood" else mood_ru if reading.get("russian") else mood
+            told = shape(found, shifted)
+            if not told:
+                return None
+            year = str(one // 12) if one // 12 == two // 12 else f"{one // 12}–{two // 12}"
+            if reading.get("russian"):
+                return f"{season_ru} в этих записях: {year}. {told[0]}", list(told[1])
+            return f"The latest {season} I have for this is {year}. {told[0]}", list(told[1])
+        back += 1
+    return None
 
 
 def latest_of_kind(found, reading):

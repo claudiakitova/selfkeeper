@@ -1126,8 +1126,38 @@ const coverage: Shape = (found, reading) => {
         time: ru.forTime(time[1], time[2]),
       })
     : fill(english, { first: monthSaid(first), last: monthSaid(last), time: time[0] });
+  const earlier = latestSeason(found, reading, kind, time, first, last);
+  if (earlier) return { text: `${text} ${earlier.text}`, records: [...earlier.records, ...(earlier.records.includes(nearest) ? [] : [nearest])] };
   return { text, records: [nearest] };
 };
+
+const SEASON_OF = new Map<number, [string, string]>([[2, ['spring', 'Последняя весна']], [5, ['summer', 'Последнее лето']], [8, ['fall', 'Последняя осень']], [11, ['winter', 'Последняя зима']]]);
+
+/** For a season my records of one kind don't reach ("how did I sleep last summer" after they end): the latest same
+ * season they have, said as that kind's own answer, so the fallback is per kind of record, not per whole life
+ * (answers.py: latest_season). Null when the time is no season or that kind has none of it. */
+function latestSeason(found: Entry[], reading: Reading, kind: string, time: Time, first: number, last: number): Summary | null {
+  const [, start, end] = time;
+  const named = SEASON_OF.get(start % 12);
+  if (end - start !== 2 || !named) return null;
+  for (let back = 1; end - 12 * back >= first; back++) {
+    const one = start - 12 * back;
+    const two = end - 12 * back;
+    if (one > last) continue;
+    const low = Math.max(one, first);
+    const high = Math.min(two, last);
+    const label = low === high ? monthSaid(low)
+      : Math.floor(low / 12) === Math.floor(high / 12) ? `${FULL_MONTHS[low % 12]} to ${monthSaid(high)}` : `${monthSaid(low)} to ${monthSaid(high)}`;
+    const shifted: Reading = { ...reading, times: [[label, low, high]] };
+    const shape = kind !== 'mood' ? averages : reading.russian ? moodRu : mood;
+    const told = shape(found, shifted);
+    if (!told) return null;
+    const year = Math.floor(one / 12) === Math.floor(two / 12) ? String(Math.floor(one / 12)) : `${Math.floor(one / 12)}–${Math.floor(two / 12)}`;
+    if (reading.russian) return { text: `${named[1]} в этих записях: ${year}. ${told.text}`, records: [...told.records] };
+    return { text: `The latest ${named[0]} I have for this is ${year}. ${told.text}`, records: [...told.records] };
+  }
+  return null;
+}
 
 /** "Am I happy now", "how do I sleep these days": the latest month of that kind, said to be the latest, not now. */
 const latestOfKind: Shape = (found, reading) => {
