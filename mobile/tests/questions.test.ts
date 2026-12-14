@@ -8,7 +8,7 @@ import { buildLife, homeRuns } from '../src/core/life.ts';
 import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
 import {
-  askKey, askLife, bornYear, doneToday, FIXED, gapQuestions, homeSpan, landing, LATER_DAYS, NO_LIFE, pickQuestion, putOff, SETTLED,
+  anotherQuestion, askKey, askLife, bornYear, cardToday, doneToday, doneWith, FIXED, questionById, gapQuestions, homeSpan, landing, LATER_DAYS, NO_LIFE, pickQuestion, putOff, SETTLED,
   titled, typedYear, undoPutOff, type AskLife, type Question,
 } from '../src/core/questions.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
@@ -138,8 +138,29 @@ test('never about a year or month I keep with care, nor someone I keep quiet; so
   }
   let settled = mine;
   for (const q of FIXED.filter((x) => !x.heavy).slice(0, SETTLED)) settled = answer(settled, q, 'yes');
-  const later = Array.from({ length: 30 }, (_, d) => pickQuestion(a, settled, `2027-02-${String(d + 1).padStart(2, '0')}`)?.id);
-  assert.ok(later.includes('person:Grandpa'));
+  // the card never asks about him by itself, on any day of the year, his birthday and the first questions included
+  for (const m of [mine, settled]) {
+    for (let d = 0; d < 366; d++) {
+      const day = new Date(Date.UTC(2027, 0, 1 + d)).toISOString().slice(0, 10);
+      assert.notEqual(pickQuestion(a, m, day)?.id, 'person:Grandpa', day);
+    }
+  }
+  const withPeople: AskLife = { ...NO_LIFE, people: [{ name: 'Grandpa', messages: 821 }] };
+  assert.equal(pickQuestion(withPeople, mine, TODAY)?.id, 'born');
+  assert.equal(pickQuestion(withPeople, answer(answer(mine, fixed('born'), 'Brno'), fixed('grew-up'), 'Brno'), TODAY)?.id, 'parents');
+  // when I open the question page and ask for another, it may come, gently worded
+  const asked: string[] = [];
+  for (let q = anotherQuestion(a, settled, TODAY, []); q; q = anotherQuestion(a, settled, TODAY, asked)) asked.push(q.id);
+  assert.ok(asked.includes('person:Grandpa') && !asked.includes('person:Daniel Ross'));
+  const early: string[] = [];
+  for (let q = anotherQuestion(a, mine, TODAY, []); q; q = anotherQuestion(a, mine, TODAY, early)) early.push(q.id);
+  assert.ok(early.length > 3 && !early.includes('person:Grandpa')); // not before I've answered a few, even there
+  // answered there, Me's card shows nothing today rather than him; the page shows it in the past tense
+  const there = answer(settled, grandpa as Question, 'my grandfather, who taught me to fish', '', a);
+  assert.equal(cardToday(a, there, TODAY), null);
+  assert.equal(doneWith('person:Grandpa', a, there, TODAY)?.question.words, 'Who was Grandpa to me?');
+  assert.equal(questionById('person:Grandpa', a, there)?.words, 'Who was Grandpa to me?');
+  assert.ok(cardToday(a, there, '2026-12-14') !== null);
 });
 
 test('years with no home known, with a year in care in the middle, are asked as the parts on either side', () => {

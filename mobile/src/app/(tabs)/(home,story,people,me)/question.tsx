@@ -17,7 +17,9 @@ export default function QuestionPage() {
   const told = useToldSoFar();
   const a = useMemo(() => askLife(life), [life]);
   const [all, setAll] = useState(false);
-  const shown = all ? told : told.slice(0, FIRST);
+  const shown = useMemo(() => (all ? told : told.slice(0, FIRST)), [all, told]);
+  // the question's words once per answer shown, not per render (a gone person's in the past tense)
+  const asked = useMemo(() => new Map(shown.map(({ id }) => [id, questionById(id, a, mine)?.words ?? ''])), [shown, a, mine]);
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Stack.Screen options={{ title: 'A question for me' }} />
@@ -30,7 +32,7 @@ export default function QuestionPage() {
               {shown.map(({ id, words }) => (
                 <View key={id} style={{ gap: 2 }}>
                   <T kind="small" soft>
-                    {questionById(id, a, mine)?.words ?? ''}
+                    {asked.get(id)}
                   </T>
                   <T>{words}</T>
                 </View>

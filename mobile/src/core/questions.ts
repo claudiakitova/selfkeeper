@@ -2,7 +2,8 @@
 // school, my first job) and what my own life leaves out (a year with nothing in it, years with no home known, someone I
 // wrote to a lot without a word on who they are to me, a trip with no note). One question all day, chosen from the
 // date; never one I answered or said I'd rather not; never about a year or month I marked to handle with care, never
-// about someone I keep quiet. My answer is kept as my own words and goes where it belongs: a note in its year, a home in
+// about someone I keep quiet, and never by itself about someone I said has died (only when I open the question page and
+// ask for another). My answer is kept as my own words and goes where it belongs: a note in its year, a home in
 // Where I lived (offered, one tap), who someone is to me on their page.
 //
 // Phone-only: it reads what I typed on the phone (core/mine.ts), so there is no Python twin.
@@ -10,6 +11,7 @@
 import { when } from './dates.ts';
 import { homeRuns, type Life } from './life.ts';
 import { mineKey, said, saidUnder, type Mine } from './mine.ts';
+import { isGone, isQuiet } from './people.ts';
 import { chapters } from './story.ts';
 
 /** My own keys for what I said to a question besides an answer. All start with "ask:" (the lead may move them to mineKey). */
@@ -194,11 +196,12 @@ export function gapQuestions(a: AskLife, mine: Mine): Question[] {
     out.push(...sparse, ...plain);
   }
 
-  // people I wrote to a lot, with no line on who they are to me; someone I keep quiet is never asked about
+  // people I wrote to a lot, with no line on who they are to me; someone I keep quiet is never asked about. Someone gone
+  // is listed here, gently, but the card never asks it by itself (pickQuestion): only when I ask for another question.
   for (const person of a.people.slice(0, PEOPLE)) {
     const name = person.name;
-    if (person.messages < TALKED || said(mine, mineKey.personIs(name)) || said(mine, mineKey.personQuiet(name))) continue;
-    const gone = Boolean(said(mine, mineKey.personGone(name)));
+    if (person.messages < TALKED || said(mine, mineKey.personIs(name)) || isQuiet(mine, name)) continue;
+    const gone = isGone(mine, name);
     out.push({
       id: `person:${name}`,
       kind: 'person',
@@ -243,13 +246,15 @@ export const answered = (mine: Mine) => saidUnder(mine, 'answer:').length;
  *   show in My story at once; with people in my chats, the third is who the one I wrote to most is to me (their page);
  * - then, with no data, the fixed ones; with data, gaps on even days and fixed ones on odd days, the other kind when one
  *   runs out. Gaps take turns by kind (home, year, person, trip); a home comes first within its kind, the longest first;
- * - never one answered, refused, or put off in the last week; heavy ones (someone gone, "Who do I miss?") wait until I've
- *   answered SETTLED questions, so a new life isn't met with loss.
+ * - never one answered, refused, or put off in the last week; "Who do I miss?" waits until I've answered SETTLED
+ *   questions, so a new life isn't met with loss;
+ * - never about someone I said has died: the card shows on Me, the first screen, on any day, his birthday included.
+ *   That question comes only when I open the question page and ask for another (anotherQuestion).
  * Null when there's nothing left to ask.
  */
 export function pickQuestion(a: AskLife, mine: Mine, today: string): Question | null {
   const settled = answered(mine) >= SETTLED;
-  const open = (q: Question) => !closed(q, mine, today) && (settled || !q.heavy);
+  const open = (q: Question) => !closed(q, mine, today) && (settled || !q.heavy) && !aboutGone(q, mine);
   const gaps = gapQuestions(a, mine).filter(open);
   const topPerson = gaps.find((q) => q.kind === 'person');
   // the first three only while I've answered fewer than three: after that, the rest take turns
@@ -281,6 +286,37 @@ export function pickQuestion(a: AskLife, mine: Mine, today: string): Question | 
   return n % 2 === 0 ? (gap() ?? fixedOne()) : (fixedOne() ?? gap());
 }
 
+/** Whether a question is about someone I said has died. */
+export const aboutGone = (q: Question, mine: Mine) => Boolean(q.person && isGone(mine, q.person));
+
+/**
+ * Another question, when I open the question page and ask for one: the next open one I haven't been shown on this visit
+ * (`seen`, today's first), fixed and gaps in turn. Only here can a question about someone I said has died come, gently
+ * worded and only once I've answered SETTLED questions; never about someone I keep quiet or a time I keep with care
+ * (gapQuestions leaves those out). Null when there's nothing else to ask.
+ */
+export function anotherQuestion(a: AskLife, mine: Mine, today: string, seen: string[]): Question | null {
+  const settled = answered(mine) >= SETTLED;
+  const open = (q: Question) => !seen.includes(q.id) && !closed(q, mine, today) && (settled || !q.heavy);
+  const fixed = FIXED.filter(open);
+  const gaps = gapQuestions(a, mine).filter(open);
+  const n = seen.length;
+  const [one, other] = n % 2 === 0 ? [gaps, fixed] : [fixed, gaps];
+  return one[0] ?? other[0] ?? null;
+}
+
+/**
+ * What the card on Me shows today: today's question, or the one I already dealt with today, or nothing. When the one I
+ * dealt with today is about someone who has died (I asked for it on the question page), Me shows nothing: it stays on
+ * the page where I chose it.
+ */
+export function cardToday(a: AskLife, mine: Mine, today: string): { done: NonNullable<ReturnType<typeof doneToday>> } | { ask: Question } | null {
+  const done = doneToday(a, mine, today);
+  if (done) return aboutGone(done.question, mine) ? null : { done };
+  const ask = pickQuestion(a, mine, today);
+  return ask ? { ask } : null;
+}
+
 /** A question by its id, gap or fixed, so the card can show what I answered today even after the gap is filled. */
 export function questionById(id: string, a: AskLife, mine: Mine): Question | null {
   const fixed = FIXED.find((q) => q.id === id);
@@ -289,7 +325,7 @@ export function questionById(id: string, a: AskLife, mine: Mine): Question | nul
   if (open) return open;
   const [kind, rest] = [id.slice(0, id.indexOf(':')), id.slice(id.indexOf(':') + 1)];
   if (kind === 'year') return { id, kind: 'year', words: `What do I remember about ${rest}?`, hint: '', year: rest };
-  if (kind === 'person') return { id, kind: 'person', words: `Who is ${rest} to me?`, hint: '', person: rest };
+  if (kind === 'person') return { id, kind: 'person', words: isGone(mine, rest) ? `Who was ${rest} to me?` : `Who is ${rest} to me?`, hint: '', person: rest };
   if (kind === 'trip') {
     const place = a.trips.find((t) => t.start === rest)?.place ?? '';
     return { id, kind: 'trip', words: `What do I remember of ${place || 'that trip'} in ${rest.slice(0, 4)}?`, hint: '', trip: { start: rest, place } };
@@ -307,7 +343,12 @@ export type Outcome = 'answered' | 'later' | 'never';
 export function doneToday(a: AskLife, mine: Mine, today: string): { question: Question; outcome: Outcome; words: string | null } | null {
   const found = saidUnder(mine, 'ask:on:').filter(([, day]) => day === today);
   if (!found.length) return null;
-  const id = found[found.length - 1][0];
+  return doneWith(found[found.length - 1][0], a, mine, today);
+}
+
+/** How I dealt with this question today, or null when it is still open today. */
+export function doneWith(id: string, a: AskLife, mine: Mine, today: string): { question: Question; outcome: Outcome; words: string | null } | null {
+  if (said(mine, askKey.on(id)) !== today) return null;
   const question = questionById(id, a, mine);
   if (!question) return null;
   const words = said(mine, mineKey.answer(id));

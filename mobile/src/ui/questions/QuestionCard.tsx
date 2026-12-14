@@ -2,14 +2,16 @@
 // right here, or say "Not today" or "I'd rather not say". After I answer, the card says where my answer went, with a way
 // to open it, and offers a town as my home with one tap. Then it rests until tomorrow: no queue, no count, no streak.
 // The rules are in core/questions.ts; this only draws them. `full` is the longer page (app/.../question.tsx): a bigger
-// field and no "Write more".
+// field, no "Write more", and "Ask me something else", the only way a question about someone who has died comes up.
 
 import { router, type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { AccessibilityInfo, Keyboard, StyleSheet, TextInput, View } from 'react-native';
 
 import { mineKey } from '../../core/mine.ts';
-import { askLife, doneToday, landing, pickQuestion, putOff, undoPutOff, type Landing, type Question } from '../../core/questions.ts';
+import {
+  anotherQuestion, askLife, cardToday, doneToday, doneWith, landing, pickQuestion, putOff, questionById, undoPutOff, type Landing, type Question,
+} from '../../core/questions.ts';
 import { Button, Card, Icon, Label, T } from '../kit';
 import { newId, useLife } from '../LifeContext';
 import { useColors } from '../theme';
@@ -17,8 +19,29 @@ import { useColors } from '../theme';
 export function QuestionCard({ full = false }: { full?: boolean }) {
   const { life, mine, setMine, saveNote, saveHome, today } = useLife();
   const a = useMemo(() => askLife(life), [life]);
-  const done = useMemo(() => doneToday(a, mine, today), [a, mine, today]);
-  const question = useMemo(() => (done ? null : pickQuestion(a, mine, today)), [a, mine, today, done]);
+  // on the full page only: a question I asked for ("Ask me something else"), and the ones shown before it on this visit
+  const [asked, setAsked] = useState<{ id: string; seen: string[] } | null>(null);
+  const shown = useMemo(() => {
+    if (asked) {
+      const done = doneWith(asked.id, a, mine, today);
+      return done ? { done } : { ask: questionById(asked.id, a, mine) };
+    }
+    // the card on Me never shows a question about someone who has died (cardToday); the page I opened myself does
+    if (!full) return cardToday(a, mine, today);
+    const done = doneToday(a, mine, today);
+    return done ? { done } : { ask: pickQuestion(a, mine, today) };
+  }, [a, mine, today, asked, full]);
+  const done = shown && 'done' in shown ? shown.done : null;
+  const question = shown && 'ask' in shown ? shown.ask : null;
+  const nowId = done?.question.id ?? question?.id ?? null;
+  const seen = useMemo(() => [...(asked?.seen ?? []), ...(nowId ? [nowId] : [])], [asked, nowId]);
+  const next = useMemo(() => (full ? anotherQuestion(a, mine, today, seen) : null), [full, a, mine, today, seen]);
+  const askAnother = next
+    ? () => {
+        setAsked({ id: next.id, seen });
+        AccessibilityInfo.announceForAccessibility(next.words);
+      }
+    : null;
   // what happened to my answer just now: kept only while the card is on screen
   const [landed, setLanded] = useState<{ id: string; landing: Landing; home: 'offered' | 'added' | 'no' } | null>(null);
 
@@ -41,6 +64,7 @@ export function QuestionCard({ full = false }: { full?: boolean }) {
         onUndo={() => {
           for (const key of undoPutOff(done.question)) setMine(key, null);
         }}
+        onAnother={askAnother}
       />
     );
   }
@@ -50,6 +74,7 @@ export function QuestionCard({ full = false }: { full?: boolean }) {
       key={question.id}
       question={question}
       full={full}
+      onAnother={askAnother}
       onKeep={(words, year) => {
         const land = landing(question, words, year, a, mine, today);
         if (land.note) saveNote({ id: newId(), ...land.note });
@@ -71,11 +96,13 @@ function Ask({
   full,
   onKeep,
   onPutOff,
+  onAnother,
 }: {
   question: Question;
   full: boolean;
   onKeep: (words: string, year: string) => void;
   onPutOff: (never: boolean) => void;
+  onAnother: (() => void) | null;
 }) {
   const c = useColors();
   const [words, setWords] = useState('');
@@ -121,6 +148,7 @@ function Ask({
         <Button title="Not today" kind="quiet" onPress={() => onPutOff(false)} />
         <Button title="I’d rather not say" kind="quiet" onPress={() => onPutOff(true)} />
         {full ? null : <Button title="Write more" kind="quiet" onPress={() => router.push('/question' as Href)} />}
+        {onAnother ? <Button title="Ask me something else" kind="quiet" onPress={onAnother} /> : null}
       </View>
     </Card>
   );
@@ -133,6 +161,7 @@ function Done({
   landed,
   onHome,
   onUndo,
+  onAnother,
 }: {
   question: Question;
   outcome: 'answered' | 'later' | 'never';
@@ -140,9 +169,13 @@ function Done({
   landed: { landing: Landing; home: 'offered' | 'added' | 'no' } | null;
   onHome: (add: boolean) => void;
   onUndo: () => void;
+  onAnother: (() => void) | null;
 }) {
   const c = useColors();
-  const tomorrow = (
+  // on the page I opened myself I can ask for another now; on Me the card rests until tomorrow
+  const tomorrow = onAnother ? (
+    <Button title="Ask me something else" kind="quiet" onPress={onAnother} />
+  ) : (
     <T kind="small" soft>
       Another question tomorrow.
     </T>
@@ -154,6 +187,7 @@ function Done({
         <T kind="subheading">{question.words}</T>
         <T kind="small">{outcome === 'later' ? 'Another day, then. It will come back some time.' : 'I won’t ask that again.'}</T>
         <Button title="Undo" kind="quiet" onPress={onUndo} />
+        {onAnother ? tomorrow : null}
       </Card>
     );
   }
