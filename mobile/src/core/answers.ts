@@ -953,12 +953,16 @@ const lostTouch: Shape = (found, reading) => {
   const groupsOut = order.some((person) => !isPerson(person.name) && (person.last as number) < end - 2);
   const backing = order.filter((person) => isPerson(person.name)).map((person) => person.entry);
   if (!stale.length) {
-    let said = 'I wrote with everyone in my chats in my last three months of data.';
+    // when my marks kept someone out, "everyone" would be untrue: it is everyone else (phone only: the marks are typed there)
+    const someoneOut = people(found).some((person) => person.last !== null && reading.leftOut?.(person.name));
+    let said = `I wrote with everyone ${someoneOut ? 'else ' : ''}in my chats in my last three months of data.`;
     if (russian) {
+      const all = someoneOut ? 'Со всеми остальными' : 'Со всеми';
       said = reading.gender === 'f'
-        ? 'Со всеми из моих чатов я переписывалась в последние три месяца моих данных.'
-        : 'Со всеми из моих чатов есть переписка за последние три месяца моих данных.';
+        ? `${all} из моих чатов я переписывалась в последние три месяца моих данных.`
+        : `${all} из моих чатов есть переписка за последние три месяца моих данных.`;
     }
+    if (groupsOut && someoneOut) said += russian ? ' Групповые чаты не учитываются.' : ' Group chats are left out.';
     return { text: said, records: backing };
   }
   const last = (person: Person) => (PERSON.exec(person.entry.text) as RegExpExecArray)[3];

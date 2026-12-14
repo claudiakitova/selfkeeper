@@ -53,7 +53,7 @@ test('my marks are read from my words, a colon in a name kept', () => {
 test('who I lost touch with never names someone I keep out of Today or who has died', async () => {
   assert.equal(said(await ask("who haven't I talked to in a while", NO_MARKS)), "I haven't written with Daniel Ross since Jun 25, 2024. Group chats are left out.");
   const lost = await ask("who haven't I talked to in a while");
-  assert.equal(said(lost), 'I wrote with everyone in my chats in my last three months of data.');
+  assert.equal(said(lost), 'I wrote with everyone else in my chats in my last three months of data. Group chats are left out.');
   assert.ok(!names(shown(lost), 'Daniel Ross') && !names(shown(lost), 'Grandpa'));
   assert.doesNotMatch(said(await ask('с кем я давно не переписывалась')), /Daniel/);
 });

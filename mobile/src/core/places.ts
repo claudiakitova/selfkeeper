@@ -108,9 +108,23 @@ export class Towns {
     return this.placeLabel(lat, lon);
   }
 
+  private countries = new Map<string, string>();
+
+  /** The country of a town by its name. Kept per name: the list has tens of thousands of towns, and a life's places
+   * screen asked for every town of every trip, which took a phone over two seconds. */
   countryOf(place: string): string {
-    for (const town of this.list) if (town.name === place) return town.country;
-    return '';
+    let country = this.countries.get(place);
+    if (country === undefined) {
+      country = '';
+      for (const town of this.list) {
+        if (town.name === place) {
+          country = town.country;
+          break;
+        }
+      }
+      this.countries.set(place, country);
+    }
+    return country;
   }
 
   private found = new Map<string, [number, number] | null>();

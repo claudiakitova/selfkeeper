@@ -15,6 +15,7 @@ import type { Life, Note } from './life.ts';
 import { inCare } from './chapters.ts';
 import { marked, mineKey, said, type Mine } from './mine.ts';
 import { outOfTouch } from './people.ts';
+import { mayMention } from './thisday.ts';
 import type { FileLife } from './readers.ts';
 
 /** The lines the app can draft, in the order they show. */
@@ -74,8 +75,10 @@ export function readOwnWords(lines: string[]): OwnWord[] {
   return out;
 }
 
-/** My sentences that may show by themselves: none from a year or month I marked to handle with care. */
-export const ownWordsShown = (words: OwnWord[], mine: Mine): OwnWord[] => words.filter((word) => !inCare(mine, word.day));
+/** My sentences that may show by themselves: none from a year or month I marked to handle with care, and none that
+ * names someone I keep out of Today (Today's own rule, thisday.mayMention: out of it in any words, mine too). */
+export const ownWordsShown = (words: OwnWord[], mine: Mine): OwnWord[] =>
+  words.filter((word) => !inCare(mine, word.day) && mayMention(mine, word.text));
 
 // ---------- names ----------
 

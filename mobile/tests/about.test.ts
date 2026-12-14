@@ -221,6 +221,10 @@ test('my own sentences keep their day; one from a time in care is not drafted as
   const care = withMine({}, mineKey.care('2024'), 'yes');
   assert.deepEqual(ownWordsShown(OWN_WORDS, care), [OWN_WORDS[0]]);
   assert.deepEqual(ownWordsShown(OWN_WORDS, withMine({}, mineKey.care('2024-02'), 'yes')), [OWN_WORDS[0]]);
+  // a sentence of mine that names someone I keep out of Today doesn't show by itself, on Me or in Something good
+  const named = [{ day: '2024-01-03', text: 'I love long walks in Brno with Daniel.' }, { day: '2024-01-04', text: 'I love long walks.' }];
+  assert.deepEqual(ownWordsShown(named, withMine({}, mineKey.personQuiet('Daniel Ross'), 'yes')), [named[1]]);
+  assert.deepEqual(ownWordsShown(named, {}), named);
   assert.equal(draftAbout({ life, work: files.work, ownWords: OWN_WORDS, mine: care, today: TODAY }).matters, undefined);
   assert.ok(draftAbout({ life, work: files.work, ownWords: OWN_WORDS, mine: {}, today: TODAY }).matters);
 });

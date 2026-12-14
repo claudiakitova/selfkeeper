@@ -17,6 +17,7 @@ import { inCare } from './chapters.ts';
 import type { Life, PhotoRecord } from './life.ts';
 import { type Mine } from './mine.ts';
 import { isGone, isQuiet } from './people.ts';
+import { mayMention } from './thisday.ts';
 import type { Replied } from './moments.ts';
 
 /**
@@ -128,6 +129,7 @@ export const GONE_WORDS = false;
  */
 export function allowed(good: Good, mine: Mine, goneWords = GONE_WORDS): boolean {
   if (inCare(mine, good.day)) return false;
+  if (good.kind === 'mine') return mayMention(mine, good.text); // a line of mine never names someone I keep out
   if (good.kind !== 'words') return true;
   return !isQuiet(mine, good.person) && (goneWords || !isGone(mine, good.person));
 }

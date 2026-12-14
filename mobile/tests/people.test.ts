@@ -102,6 +102,12 @@ test('the line that says it uses my words as I typed them, never "in on" and nev
   assert.equal(goneLine(grandpa, 'March 2026'), 'Grandpa died in March 2026.');
   assert.equal(goneLine(grandpa, '2026'), 'Grandpa died in 2026.');
   assert.equal(goneLine(grandpa, 'on March 3, 2026.'), 'Grandpa died on March 3, 2026.');
+  // a day is "on", a month or a year is "in", however I wrote the day
+  assert.equal(goneLine(grandpa, 'March 14, 2026'), 'Grandpa died on March 14, 2026.');
+  assert.equal(goneLine(grandpa, '14 March 2026'), 'Grandpa died on 14 March 2026.');
+  assert.equal(goneLine(grandpa, '2026-03-14'), 'Grandpa died on 2026-03-14.');
+  assert.equal(goneLine(grandpa, '2026-03'), 'Grandpa died in 2026-03.');
+  assert.equal(goneLine(grandpa, 'last spring'), 'Grandpa died last spring.');
   assert.equal(goneLine(grandpa, 'last spring'), 'Grandpa died last spring.');
   assert.equal(goneLine(grandpa, 'yesterday'), 'Grandpa died yesterday.');
   assert.equal(goneLine(grandpa, 'в марте 2026'), 'Grandpa died в марте 2026.');

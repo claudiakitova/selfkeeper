@@ -382,7 +382,8 @@ export function goneWhen(words: string): string | null {
 function wordsOf(person: string, replies: Replied, today: string, mine: Mine): QuietDay['words'] {
   const found: Pair[] = [];
   for (const [day, who, said, reply] of replies) if (who === person && !inCare(mine, day)) found.push({ day, person: who, said, reply });
-  const warm = theirWords(found, { name: person, group: false }).filter((w) => w.said.length <= 240);
+  // not a question: "How are you, sweetheart?" on the day of a loss reads as them asking now
+  const warm = theirWords(found, { name: person, group: false }).filter((w) => w.said.length <= 240 && !/\?\s*$/.test(w.said));
   if (!warm.length) return null;
   const w = warm[Number(today.slice(0, 4)) % warm.length];
   return { text: w.said, who: `${first(person)} wrote`, day: w.day };

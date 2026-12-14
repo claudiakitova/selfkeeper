@@ -61,15 +61,20 @@ export const MY_PEOPLE_ASKED = 'people:my-people-asked';
 
 const AT = /^(?:in|on|at|around|about|last|this|early|late|yesterday|today|recently|в|во|на|около|вчера|недавно)(?:\s|$)/iu;
 
+/** Whether my words for when name a day ("March 14, 2026", "14 March 2026", "2026-03-14", «14 марта 2026»), not only a
+ * month or a year: a day is "on", a month or a year is "in". */
+const A_DAY = /^\d{4}-\d{2}-\d{2}$|(?<![\d-])\d{1,2}(?:st|nd|rd|th)?(?![\d-])/u;
+
 /**
- * The line that says it, in my words: "Grandpa died in March 2026." when I said when, "Grandpa has died." when I
- * didn't. What I typed is kept as I typed it: "on March 3" reads "Grandpa died on March 3.", never "in on".
+ * The line that says it, in my words: "Grandpa died in March 2026." when I said a month or a year, "Grandpa died on
+ * March 14, 2026." when I said a day, "Grandpa has died." when I didn't say. What I typed is kept as I typed it: "on
+ * March 3" reads "Grandpa died on March 3.", never "in on".
  */
 export function goneLine(person: Named, whenSaid: string | null): string {
   const first = firstName(person);
   if (!whenSaid) return `${first} has died.`;
   const words = whenSaid.replace(/[.\s]+$/, '');
-  return `${first} died ${AT.test(words) ? words : `in ${words}`}.`;
+  return `${first} died ${AT.test(words) ? words : `${A_DAY.test(words) ? 'on' : 'in'} ${words}`}.`;
 }
 
 /**
