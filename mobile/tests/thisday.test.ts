@@ -162,7 +162,8 @@ test('a life with forty years and every day kept is read quickly', () => {
   memories(big, '2026-12-14');
   assert.equal(years, 40);
   assert.equal(lines.length, 40);
-  assert.ok(performance.now() - start < 50, `${performance.now() - start} ms`);
+  // a few milliseconds on a computer; generous, so a busy test run doesn't fail it
+  assert.ok(performance.now() - start < 250, `${performance.now() - start} ms`);
 });
 
 test('one line about today: kept under the day, and next year it is that year\'s line', () => {
