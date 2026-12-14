@@ -361,6 +361,9 @@ const PAIRS: [string, string][] = [
   ['как я спала прошлым летом', 'Мой сон записан с января 2024 по июнь 2025 года, за июнь–август 2026 года записей нет. Последнее лето в этих записях: 2025. В июне 2025 я спала в среднем 7 ч 24 мин за ночь.'],
   ['how many steps did I walk last summer', 'My step counts start in January 2024 and end in June 2025, so I have none for June to August 2026. The latest summer I have for this is 2025. In June 2025 I walked 6,011 steps a day on average.'],
   ['did I sleep more in 2023 or 2024', 'My sleep records start in January 2024 and end in June 2025, so I have none for 2023. In 2024 I slept 7 h 7 min a night on average. I can compare 2024 and 2025.'],
+  ['when was I in Lisbn', 'I was in Lisbon twice: Aug 13 to 21, 2021 and Jul 2 to 7, 2022.'],
+  ['how many times did I go to lisbn', 'I went to Lisbon twice: Aug 2021 and Jul 2022.'],
+  ['когда я была в лиссабне', 'Я была в Лиссабоне 2 раза: 13–21 августа 2021 и 2–7 июля 2022.'],
   ['как дела у дедушки', 'Как сейчас дела у дедушки, мои данные не знают. Самое новое: наше последнее сообщение 28 августа 2025 и моя последняя заметка про дедушку от 18 июня 2023.'],
 ];
 
