@@ -173,17 +173,48 @@ const longest = (a: Pick<Trip, 'days' | 'photos'>, b: Pick<Trip, 'days' | 'photo
  * in order. Then the moves ("Moved to Lisbon"), then the trips, longest first. If none of those, the first sentence of
  * the year's line ("Mostly in Berlin and Kraków"). Parts that don't fit in about two lines are left out, never cut.
  */
-export function yearLine(year: YearView, runs: Run[] = []): string {
+export function yearLine(year: YearView, runs: Run[] = [], hidden: (month: string) => boolean = () => false): string {
   const parts: string[] = [];
   for (const note of year.yearNotes) parts.push(note.title);
   for (const month of year.months) for (const note of month.notes) parts.push(note.title);
-  runs.forEach((run, i) => {
-    if (i > 0 && yearOf(run.from) === year.year && run.place !== runs[i - 1].place) parts.push(`Moved to ${run.place}`);
-  });
+  for (const run of movesIn(year.year, runs, hidden)) parts.push(`Moved to ${run.place}`);
   const trips = year.months.flatMap((month) => month.trips).sort(longest);
   for (const trip of trips) parts.push(tripName(trip));
   if (!parts.length && year.line) parts.push(year.line.split('. ')[0].replace(/\.$/, ''));
   return fit(parts);
+}
+
+/**
+ * The moves of a year: each home run that starts in it in a town other than the one before. `hidden` leaves out a move
+ * in a month I handle with care (core/chapters.ts: careOf), so "Moved to ..." never brings that month up.
+ */
+export function movesIn(year: string, runs: Run[], hidden: (month: string) => boolean = () => false): Run[] {
+  return runs.filter((run, i) => i > 0 && yearOf(run.from) === year && run.place !== runs[i - 1].place && !hidden(run.from));
+}
+
+/**
+ * A year's lead worked out again from the months given, the same way the life's own line is ("Mostly in Berlin and
+ * Lisbon. Talked most with Leo Hart, Grandpa and Anna Berg. Listened most to ..."), for a year with months left out: a
+ * month I handle with care, or someone I keep quiet, then feeds none of it.
+ */
+export function leadOf(months: Pick<MonthView, 'places' | 'visited' | 'talk' | 'music'>[]): string {
+  const sum = (counter: Map<string, number>, items: [string, number][]) => {
+    for (const [name, n] of items) counter.set(name, (counter.get(name) ?? 0) + n);
+  };
+  const places = new Map<string, number>();
+  const talk = new Map<string, number>();
+  const music = new Map<string, number>();
+  for (const month of months) {
+    sum(places, month.places.length ? month.places : month.visited);
+    sum(talk, month.talk);
+    sum(music, month.music);
+  }
+  const top = (counter: Map<string, number>) => joined(mostCommon(counter, 3).map(([name]) => name));
+  const line: string[] = [];
+  if (places.size) line.push(`Mostly in ${top(places)}.`);
+  if (talk.size) line.push(`Talked most with ${top(talk)}.`);
+  if (music.size) line.push(`Listened most to ${top(music)}.`);
+  return line.join(' ');
 }
 
 /** The person I wrote with most in a year (messages both ways, groups left out), or "". */
@@ -193,11 +224,12 @@ export function mostTalked(year: Pick<YearView, 'months'>): string {
   return mostCommon(sums, 1)[0]?.[0] ?? '';
 }
 
-/** month → the people whose first message with me was that month (groups left out), for "First messages with Leo". */
-export function firstsByMonth(people: Pick<Person, 'name' | 'first' | 'group'>[]): Map<string, string[]> {
+/** month → the people whose first message with me was that month (groups left out), for "First messages with Leo".
+ * `keepOut` leaves out someone I keep quiet. */
+export function firstsByMonth(people: Pick<Person, 'name' | 'first' | 'group'>[], keepOut: (name: string) => boolean = () => false): Map<string, string[]> {
   const out = new Map<string, string[]>();
   for (const person of people) {
-    if (person.group || !person.first) continue;
+    if (person.group || !person.first || keepOut(person.name)) continue;
     const month = person.first.slice(0, 7);
     const list = out.get(month);
     if (list) list.push(person.name);

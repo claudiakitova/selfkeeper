@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { careOf, chapterKey, chapterParts, turned, yearsSpan } from '../../core/chapters.ts';
+import { careOf, chapterKey, chapterParts, inCare, openYear, turned, yearsSpan } from '../../core/chapters.ts';
 import { homeRuns, type Life } from '../../core/life.ts';
 import {
   chapters,
@@ -47,10 +47,11 @@ export function YearsView({ life }: { life: Life }) {
         out.set(year.year, { cover: null, line: care.line, closed: true });
         continue;
       }
-      const months = year.months.filter((month) => careOf(mine, month.month) === null);
-      if (months.length === year.months.length) continue;
-      const shown = { ...year, months };
-      out.set(year.year, { cover: yearCover(shown, life.months, photoOf), line: yearLine(shown, runs), closed: false });
+      // the months, trips and people I asked to keep out are left out of the picture and the line (core/chapters.ts: openYear)
+      const shown = openYear(year, mine);
+      const hidden = (month: string) => inCare(mine, month);
+      if (shown === year && !runs.some((run) => run.from.startsWith(year.year) && hidden(run.from))) continue;
+      out.set(year.year, { cover: yearCover(shown, life.months, photoOf), line: yearLine(shown, runs, hidden), closed: false });
     }
     return out;
   }, [plain, life, mine, photoOf, runs]);

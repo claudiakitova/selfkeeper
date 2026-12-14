@@ -7,7 +7,7 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
-import { careOf, chapterAt, chapterPage, yearsToAsk, type PageYear } from '../../../../core/chapters.ts';
+import { careOf, chapterAt, chapterPage, inCare, openYear, yearsToAsk, type PageYear } from '../../../../core/chapters.ts';
 import { homeRuns } from '../../../../core/life.ts';
 import { yearCover, yearLine } from '../../../../core/story.ts';
 import { Button, Screen, T } from '../../../../ui/kit';
@@ -73,10 +73,11 @@ export default function ChapterScreen() {
                 {group.rows.map((row, i) => {
                   const year = book.years.get(row.year);
                   if (!year) return null;
-                  // a year I handle with care shows only my line; months I handle with care give it no picture or line
+                  // a year I handle with care shows only my line; months I handle with care, trips that run into them and
+                  // people I keep quiet give it no picture or line (core/chapters.ts: openYear)
                   const care = careOf(mine, row.year);
                   const closed = care !== null;
-                  const shown = { ...year, months: year.months.filter((month) => !careOf(mine, month.month)) };
+                  const shown = openYear(year, mine);
                   return (
                     <PictureRow
                       key={row.year}
@@ -84,7 +85,7 @@ export default function ChapterScreen() {
                       bare={closed}
                       cover={closed ? null : yearCover(shown, life.months, photoOf)}
                       title={row.year}
-                      line={care ? care.line : yearLine(shown, runs)}
+                      line={care ? care.line : yearLine(shown, runs, (month) => inCare(mine, month))}
                       hint={closed ? 'Opens the year. It asks me first.' : 'Opens the year'}
                       onPress={() => router.push(`/year/${row.year}`)}
                     />

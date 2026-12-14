@@ -8,7 +8,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { count, monthTitle, SHORT, when } from '../../../../core/dates.ts';
-import { careOf } from '../../../../core/chapters.ts';
+import { careOf, openMonth } from '../../../../core/chapters.ts';
 import { monthCover } from '../../../../core/story.ts';
 import { Button, Screen, T } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
@@ -92,7 +92,8 @@ export default function Month() {
         </Pressable>
       )}
 
-      <MonthParts month={month} />
+      {/* who I talked to leaves out the people I keep quiet */}
+      <MonthParts month={openMonth(month, myWords)} />
 
       {rest.length ? (
         <Section label="My photos">

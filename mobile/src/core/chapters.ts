@@ -5,7 +5,7 @@
 import { homeRuns, type Life, type MonthView, type Note, type YearView } from './life.ts';
 import { marked, mineKey, said, type Mine } from './mine.ts';
 import { firstName } from './person.ts';
-import { chapters, shorten, type Chapter } from './story.ts';
+import { chapters, leadOf, shorten, type Chapter } from './story.ts';
 
 /** A chapter key's month: "1982" → "1982-01", "2019-03" stays. */
 const monthOf = (from: string) => (from.length === 4 ? `${from}-01` : from.slice(0, 7));
@@ -93,6 +93,66 @@ export function careWithin(mine: Mine, from: string, until: string, opened = '')
     if (care && care.time !== opened) return { ...care, month };
   }
   return null;
+}
+
+/** Whether my words hold a mark My story keeps: a time I handle with care, or someone I keep quiet. */
+function anyMark(mine: Mine): boolean {
+  for (const key of Object.keys(mine)) if (key.startsWith('care:') || (key.startsWith('person:') && key.endsWith(':quiet'))) return true;
+  return false;
+}
+
+/**
+ * A month as My story shows it, without the people I keep quiet in who I talked to: they are never ranked or named
+ * by count there. Someone who has died stays, since they were there. The same month when nothing is left out.
+ */
+export function openMonth<M extends Pick<MonthView, 'talk'>>(month: M, mine: Mine): M {
+  const talk = month.talk.filter(([name]) => !marked(mine, mineKey.personQuiet(name)));
+  return talk.length === month.talk.length ? month : { ...month, talk };
+}
+
+/**
+ * A year as its row on My story and its own page show it, with what I asked to keep out left out: a month I handle
+ * with care, a trip that touches a time in care on any of its days, and the people I keep quiet. Its lead ("Mostly
+ * in ... Talked most with ...") and its home are worked out again from what is left, so a month in care feeds nothing.
+ * A year whose own mark I opened on its page keeps its months; a month marked inside it is still left out. `homes`
+ * (month → town) gives the home again; without it the year's home stays. The same year when nothing is left out.
+ */
+export function openYear<Y extends YearView>(year: Y, mine: Mine, homes?: Map<string, string>): Y {
+  if (!anyMark(mine)) return year;
+  let changed = false;
+  const months: MonthView[] = [];
+  for (const month of year.months) {
+    if (careOf(mine, month.month)?.time === month.month) {
+      changed = true;
+      continue;
+    }
+    let open = openMonth(month, mine);
+    const trips = open.trips.filter((trip) => careWithin(mine, trip.start, trip.end, year.year) === null);
+    if (trips.length !== open.trips.length) open = { ...open, trips };
+    if (open !== month) changed = true;
+    months.push(open);
+  }
+  if (!changed) return year;
+  let home = year.home;
+  if (homes) {
+    const count = new Map<string, number>();
+    for (const month of months) {
+      const town = homes.get(month.month);
+      if (town) count.set(town, (count.get(town) ?? 0) + 1);
+    }
+    home = [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  }
+  return {
+    ...year,
+    months,
+    line: leadOf(months),
+    home,
+    photos: months.reduce((sum, month) => sum + month.photos, 0),
+    trips: months.reduce((sum, month) => sum + month.trips.length, 0),
+    notes: year.yearNotes.length + months.reduce((sum, month) => sum + month.notes.length, 0),
+    messages: months.reduce((sum, month) => sum + month.talk.reduce((n, [, m]) => n + m, 0), 0),
+    posts: months.reduce((sum, month) => sum + month.posts.length, 0),
+  };
 }
 
 /** What is kept for a care mark: my line, or "yes" when I wrote none. */
