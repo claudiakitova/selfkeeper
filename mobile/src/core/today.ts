@@ -497,8 +497,7 @@ export type BackInTouch = { name: string; line: string; detail: string };
  * One person to get back in touch with: one to one, at least 50 messages, and the last one more than six months
  * before the end of my data (not before today: when the data is old, everyone would look lost). The one I wrote most
  * with first; each week the next. Never someone I marked gone or quiet (`mine`), nor one whose last message falls in a
- * year or month I handle with care. Null when nobody fits. `end` is
- * where my data ends, when it was already worked out.
+ * year or month I handle with care. Null when nobody fits. `end` is where my data ends, when it was already worked out.
  */
 export function backInTouch(life: Life, today: string, mine: Mine = {}, end: string | null = dataEnd(life, today)): BackInTouch | null {
   if (!end) return null;
