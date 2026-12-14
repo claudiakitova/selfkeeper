@@ -339,11 +339,19 @@ class Answers(unittest.TestCase):
         ("сколько сообщений от мамы", "Мы с мамой написали друг другу 732 сообщения; по моим данным не видно, кто сколько написал."),
         ("how many messages with Mom", "Mom and I wrote 732 messages to each other."),
         ("сколько мы с мамой написали друг другу сообщений", "Мы с мамой написали друг другу 732 сообщения."),
+        ("How is Grandpa doing?", "I can't know how Grandpa is today. The newest I have is our last message, on Aug 28, 2025, and my last note "
+                                  "about Grandpa, from Jun 18, 2023."),
+        ("как дела у дедушки", "Как сейчас дела у дедушки, мои данные не знают. Самое новое: наше последнее сообщение 28 августа 2025 и моя "
+                               "последняя заметка про дедушку от 18 июня 2023."),
     )
 
     def test_round_four_follow_up(self):
         for question, said in self.PAIRS:
             self.assertEqual(self.summary(question), said, question)
+        # 5e. how someone is: the newest about them first, my last messages with them, then my last words about them
+        said = ask.summary(self.found, "How is Grandpa doing?", TODAY)["records"]
+        self.assertEqual([record["day"] for record in said[:3]], ["2025-08-17", "2025-07-15", "2023-06-18"])
+        self.assertFalse(any(read["english"] == "Delhi" for read in ask.read("как дела у дедушки")["places"] if read))  # «дела» is not Delhi
         # 5b. a why about a change: my own words near it lead, never a post far from it with the same word
         jobs = self.lines("Why did I change jobs?", 3)
         self.assertIn("May 27, 2024 · diary · Last week at the studio. I want to lead projects of my own, and Lumen lets me. Cried a little, laughed more.", jobs)

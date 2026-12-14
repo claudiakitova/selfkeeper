@@ -357,12 +357,16 @@ const PAIRS: [string, string][] = [
   ['сколько сообщений от мамы', 'Мы с мамой написали друг другу 732 сообщения; по моим данным не видно, кто сколько написал.'],
   ['how many messages with Mom', 'Mom and I wrote 732 messages to each other.'],
   ['сколько мы с мамой написали друг другу сообщений', 'Мы с мамой написали друг другу 732 сообщения.'],
+  ['How is Grandpa doing?', "I can't know how Grandpa is today. The newest I have is our last message, on Aug 28, 2025, and my last note about Grandpa, from Jun 18, 2023."],
+  ['как дела у дедушки', 'Как сейчас дела у дедушки, мои данные не знают. Самое новое: наше последнее сообщение 28 августа 2025 и моя последняя заметка про дедушку от 18 июня 2023.'],
 ];
 
 test("the checker's round 4 follow-up, as on the computer", async () => {
   const mine = await found;
   for (const [question, said] of PAIRS) assert.equal(summary(mine, question, TODAY)?.text, said, question);
   const lines = (question: string, n = 3) => rank(mine, question, n, TODAY).map(line);
+  // 5e. how someone is: the newest about them first, my last messages with them, then my last words about them
+  assert.deepEqual(summary(mine, 'How is Grandpa doing?', TODAY)?.records.slice(0, 3).map((entry) => entry.day), ['2025-08-17', '2025-07-15', '2023-06-18']);
   // 5b. a why about a change: my own words near it lead, never a post far from it with the same word
   const jobs = lines('Why did I change jobs?');
   assert.ok(jobs.includes('May 27, 2024 · diary · Last week at the studio. I want to lead projects of my own, and Lumen lets me. Cried a little, laughed more.'), jobs.join('\n'));

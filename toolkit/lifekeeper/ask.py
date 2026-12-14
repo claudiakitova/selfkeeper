@@ -1035,7 +1035,8 @@ def across(own, typed, capital):
     places = [None] * len(own)
     n = 0
     while n < len(own):
-        for each, needs_capital, place in PLACE_START.get(own[n], ()):
+        # an everyday word is never the start of a place unless it is capitalized: «как дела» is not Delhi
+        for each, needs_capital, place in () if typed[n] in ru.COMMON and not capital[n] else PLACE_START.get(own[n], ()):
             size = len(each)
             if n + size <= len(own) and all(own[n + k] in each[k] for k in range(size)) and (not needs_capital or capital[n]):
                 for k in range(n, n + size):
@@ -1458,7 +1459,7 @@ def summary(found, question, today=None):
     except ImportError:
         import answers
     question, _ = corrected(found, question, today)
-    rest, _ = parts(found)
+    rest, chats = parts(found)
     reading = read(question, today)
     times, vague = times_in(question, today)
     names = people_in(reading, prepared(rest))[0]
@@ -1481,7 +1482,8 @@ def summary(found, question, today=None):
         "today": int(day[:4]) * 12 + int(day[5:7]) - 1, "day": day, "newest": newest(question, reading),
         "asked": ru.fold(" ".join(in_full(question.casefold()).split())),
         "anchor": anchor(rest, question, reading),
-        "top": next(iter(best(found, question, 1, today)), None) if ASKS_WHEN.search(question.casefold()) else None})
+        "top": next(iter(best(found, question, 1, today)), None) if ASKS_WHEN.search(question.casefold()) else None,
+        "chats": chats})
 
 
 ASKS_WHEN = re.compile(r"\bwhen\b|(?<!\w)когда(?!\w)")

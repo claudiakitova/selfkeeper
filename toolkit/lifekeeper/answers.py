@@ -1072,6 +1072,55 @@ def homes(found, reading):
     return f"I lived {', then '.join(parts_)}.", [run[3] for run in reversed(runs)]
 
 
+# ---------- how someone is ----------
+
+HOW_IS = re.compile(r"^\s*how(?:['’]?s|\s+is|\s+are|\s+was)\b")
+HOW_IS_RU = re.compile(r"(?<!\w)как\s+(?:дела|поживает|себя\s+чувствует|там|сейчас|у)(?!\w)")
+HOW_IS_WORDS = {"how", "is", "s", "are", "doing", "now", "lately", "these", "days", "today", "going", "feeling", "my"}
+HOW_IS_WORDS_RU = ("как", "дела", "поживает", "чувству", "себя", "там", "сейчас", "у", "мо")
+
+
+def accusative_ru(name):
+    """A name after «про»: «маму», «дедушку»; any other name as it is written."""
+    said = ru.person_ru(name)
+    return said[:-1] + "у" if said != name and said.endswith("а") else ru.person_ru(name, 1) if said != name else name
+
+
+def how_is(found, reading):
+    """"How is Grandpa doing?": the newest things I have about them, newest first: our last messages, then the last note
+    or post of mine that names them, and when the last one is from. My data can't know how anyone is today."""
+    text, russian = reading["text"], reading.get("russian")
+    if len(reading["people"]) != 1 or reading["times"] or not (HOW_IS_RU if russian else HOW_IS).search(text):
+        return None
+    name = reading["people"][0]
+    if (leftover_ru(reading, HOW_IS_WORDS_RU, [name]) if russian else leftover(reading, HOW_IS_WORDS, [name])):
+        return None
+    person = next((person for person in people(found) if person["name"] == name), None)
+    if person is None:
+        return None
+    last_message = PERSON.match(person["record"]["text"]).group(3)
+    chats = sorted((record for record in reading.get("chats") or () if record["text"].startswith(name + ": ")),
+                   key=lambda record: record["day"], reverse=True)[:2]
+    words_ = {word.casefold() for word in WORD.findall(name)} | {form for form in ru.FAMILY_RU.get(name.casefold(), ())}
+    if name.casefold() in ru.FAMILY_RU:
+        words_.add(accusative_ru(name))
+    mine = [record for record in found if record["kind"] in MY_WORDS and len(record["day"]) >= 7
+            and words_ & {word.casefold() for word in WORD.findall(record["text"])}]
+    note = max(mine, key=lambda record: record["day"], default=None)
+    records = chats + ([note] if note else []) + [person["record"]]
+    if russian:
+        said = f"Как сейчас дела у {ru.person_ru(name, 1)}, мои данные не знают. Самое новое: наше последнее сообщение {ru.date(last_message)}"
+        if note:
+            what = "моя последняя заметка" if note["kind"] in ("my note", "Keep note") else "мой последний пост" if note["kind"] in POSTS else "моя последняя запись"
+            said += f" и {what} про {accusative_ru(name)} от {ru.date(when(note['day']))}"
+        return said + ".", records
+    said = f"I can't know how {name} is today. The newest I have is our last message, on {last_message}"
+    if note:
+        what = "note" if note["kind"] in ("my note", "Keep note") else "post" if note["kind"] in POSTS else "diary line" if note["kind"] == "diary" else "words"
+        said += f", and my last {what} about {name}, from {when(note['day'])}"
+    return said + ".", records
+
+
 # ---------- why I moved ----------
 
 MY_WORDS = ("my note", "Keep note", "diary", "Instagram story", "comment") + POSTS  # lines in my own words
@@ -1765,7 +1814,7 @@ def when_note(found, reading):
     return f"On {when(top_['day'])}, my note says: “{note if note[-1:] in '.!?' else note + '.'}”", [top_]
 
 
-EITHER = (newest, birthday, where_from, lost_touch, why_moved, homes, coverage, latest_of_kind, mood_at, music, photos_in_place,
+EITHER = (newest, birthday, where_from, lost_touch, why_moved, how_is, homes, coverage, latest_of_kind, mood_at, music, photos_in_place,
           compare_kind, averages, where_trips, at_place, how_many_people)
 
 

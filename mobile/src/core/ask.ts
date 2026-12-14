@@ -1117,7 +1117,9 @@ function across(own: string[], typed: string[], capital: boolean[]): { alts: Set
   const fulls: string[][] = own.map(() => []);
   const places: (Place | null)[] = own.map(() => null);
   for (let n = 0; n < own.length; n++) {
-    for (const { each, capital: needsCapital, place } of PLACE_START.get(own[n]) ?? []) {
+    // an everyday word is never the start of a place unless it is capitalized: «как дела» is not Delhi
+    const starts = ru.COMMON.has(typed[n]) && !capital[n] ? [] : (PLACE_START.get(own[n]) ?? []);
+    for (const { each, capital: needsCapital, place } of starts) {
       const size = each.length;
       if (n + size <= own.length && each.every((stems, k) => stems.has(own[n + k])) && (!needsCapital || capital[n])) {
         for (let k = n; k < n + size; k++) {
@@ -1657,7 +1659,7 @@ export function search(found: Entry[], question: string, limit = 30, today?: str
  */
 export function summary(found: Entry[], given: string, today?: string): Summary | null {
   const { question } = corrected(found, given, today);
-  const { rest } = parts(found);
+  const { rest, chats } = parts(found);
   const reading = read(question, today);
   const { times, vague } = timesIn(question, today);
   const { names } = peopleIn(reading, prepare(rest));
@@ -1691,6 +1693,7 @@ export function summary(found: Entry[], given: string, today?: string): Summary 
     asked: ru.fold(squash(inFull(casefold(question)))),
     anchor: anchor(rest, question, reading),
     top: ASKS_WHEN.test(casefold(question)) ? (rank(found, question, 1, today)[0] ?? null) : null,
+    chats,
   });
 }
 

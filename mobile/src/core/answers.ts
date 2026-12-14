@@ -51,6 +51,8 @@ export type Reading = {
   top?: Entry | null;
   /** the whole question casefolded, short forms written out, with its times and kind phrases still in it */
   asked?: string;
+  /** what I wrote in my chats, each reply with the message before it (kind "chat") */
+  chats?: Entry[];
 };
 
 /** One or two sentences, and the records behind them, the most telling first. */
@@ -936,6 +938,61 @@ const lostTouch: Shape = (found, reading) => {
 // ---------- homes ----------
 
 /** Where I lived, from the homes worked out from my photos (or told in my_homes.csv): overall or in a time. */
+// ---------- how someone is ----------
+
+const HOW_IS = '^\\s*how(?:[\'’]?s|\\s+is|\\s+are|\\s+was)\\b';
+const HOW_IS_WORDS = ['how', 'is', 's', 'are', 'doing', 'now', 'lately', 'these', 'days', 'today', 'going', 'feeling', 'my'];
+const HOW_IS_WORDS_RU = ['как', 'дела', 'поживает', 'чувству', 'себя', 'там', 'сейчас', 'у', 'мо'];
+
+/** A name after «про»: «маму», «дедушку»; any other name as it is written (answers.py: accusative_ru). */
+function accusativeRu(name: string): string {
+  const said = ru.personRu(name);
+  if (said === name) return name;
+  return said.endsWith('а') ? `${said.slice(0, -1)}у` : ru.personRu(name, 1);
+}
+
+/** "How is Grandpa doing?": the newest things I have about them, newest first: our last messages, then the last note
+ * or post of mine that names them, and when the last one is from (answers.py: how_is). My data can't know how anyone
+ * is today. */
+const howIs: Shape = (found, reading) => {
+  const { text } = reading;
+  const russian = Boolean(reading.russian);
+  if (reading.people.length !== 1 || reading.times.length) return null;
+  if (!(russian ? hasR(`${RB}как\\s+(?:дела|поживает|себя\\s+чувствует|там|сейчас|у)(?!${L})`, text) : has(HOW_IS, text))) return null;
+  const name = reading.people[0];
+  if ((russian ? leftoverRu(reading, HOW_IS_WORDS_RU, [name]) : leftover(reading, HOW_IS_WORDS, [name])).length) return null;
+  const person = people(found).find((one) => one.name === name);
+  if (!person) return null;
+  const lastMessage = (PERSON.exec(person.entry.text) as RegExpExecArray)[3];
+  const chats = (reading.chats ?? [])
+    .filter((entry) => entry.text.startsWith(`${name}: `))
+    .sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0))
+    .slice(0, 2);
+  const words = new Set([...(name.match(WORD) ?? []).map(casefold), ...(ru.FAMILY_RU.get(name.toLowerCase()) ?? [])]);
+  if (ru.FAMILY_RU.has(name.toLowerCase())) words.add(accusativeRu(name));
+  let note: Entry | null = null;
+  for (const entry of found) {
+    if (!MY_WORDS.includes(entry.kind) || entry.day.length < 7) continue;
+    if (!(entry.text.match(WORD) ?? []).some((word) => words.has(casefold(word)))) continue;
+    if (!note || entry.day > note.day) note = entry;
+  }
+  const records = [...chats, ...(note ? [note] : []), person.entry];
+  if (russian) {
+    let said = `Как сейчас дела у ${ru.personRu(name, 1)}, мои данные не знают. Самое новое: наше последнее сообщение ${ru.date(lastMessage)}`;
+    if (note) {
+      const what = ['my note', 'Keep note'].includes(note.kind) ? 'моя последняя заметка' : POSTS.includes(note.kind) ? 'мой последний пост' : 'моя последняя запись';
+      said += ` и ${what} про ${accusativeRu(name)} от ${ru.date(when(note.day))}`;
+    }
+    return { text: `${said}.`, records };
+  }
+  let said = `I can't know how ${name} is today. The newest I have is our last message, on ${lastMessage}`;
+  if (note) {
+    const what = ['my note', 'Keep note'].includes(note.kind) ? 'note' : POSTS.includes(note.kind) ? 'post' : note.kind === 'diary' ? 'diary line' : 'words';
+    said += `, and my last ${what} about ${name}, from ${when(note.day)}`;
+  }
+  return { text: `${said}.`, records };
+};
+
 // ---------- why I moved ----------
 
 const MY_WORDS = ['my note', 'Keep note', 'diary', 'Instagram story', 'comment', ...POSTS]; // lines in my own words
@@ -1642,7 +1699,7 @@ const whenNote: Shape = (_found, reading) => {
   return { text: `On ${when(top.day)}, my note says: “${/[.!?]$/.test(note) ? note : `${note}.`}”`, records: [top] };
 };
 
-const EITHER: Shape[] = [newestShape, birthday, whereFrom, lostTouch, whyMoved, homesShape, coverage, latestOfKind, moodAt, music, photosInPlace,
+const EITHER: Shape[] = [newestShape, birthday, whereFrom, lostTouch, whyMoved, howIs, homesShape, coverage, latestOfKind, moodAt, music, photosInPlace,
   compareKind, averages, whereTrips, atPlace, howManyPeople];
 
 const SHAPES: Shape[] = [...EITHER, compare, whichYear, who, withPerson, firstOrLast, tripShape, howMany, mood, trend, whenNote];
