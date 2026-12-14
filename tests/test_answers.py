@@ -352,6 +352,7 @@ class Answers(unittest.TestCase):
         ("when was I in Lisbn", "I was in Lisbon twice: Aug 13 to 21, 2021 and Jul 2 to 7, 2022."),
         ("how many times did I go to lisbn", "I went to Lisbon twice: Aug 2021 and Jul 2022."),
         ("когда я была в лиссабне", "Я была в Лиссабоне 2 раза: 13–21 августа 2021 и 2–7 июля 2022."),
+        ("skolko soobshenii ot dedushki", "Мы с дедушкой написали друг другу 821 сообщение; по моим данным не видно, кто сколько написал."),
         ("как дела у дедушки", "Как сейчас дела у дедушки, мои данные не знают. Самое новое: наше последнее сообщение 28 августа 2025 и моя "
                                "последняя заметка про дедушку от 18 июня 2023."),
     )
@@ -363,6 +364,11 @@ class Answers(unittest.TestCase):
         said = ask.summary(self.found, "How is Grandpa doing?", TODAY)["records"]
         self.assertEqual([record["day"] for record in said[:3]], ["2025-08-17", "2025-07-15", "2023-06-18"])
         self.assertFalse(any(read["english"] == "Delhi" for read in ask.read("как дела у дедушки")["places"] if read))  # «дела» is not Delhi
+        # 5j. Russian typed in Latin letters is read in Cyrillic only when as typed it finds nothing, and says so
+        self.assertEqual(ask.corrected(self.found, "skolko soobshenii ot dedushki", TODAY),
+                         ("сколько сообщений от дедушки", [("skolko", "сколько"), ("soobshenii", "сообщений"), ("ot", "от"), ("dedushki", "дедушки")]))
+        for question in ("kogda ya poznakomilas s Leo", "did i ever go to mars", "what did i do in 2010", "who do i text the most"):
+            self.assertEqual(ask.corrected(self.found, question, TODAY), (question, []), question)
         # 5b. a why about a change: my own words near it lead, never a post far from it with the same word
         jobs = self.lines("Why did I change jobs?", 3)
         self.assertIn("May 27, 2024 · diary · Last week at the studio. I want to lead projects of my own, and Lumen lets me. Cried a little, laughed more.", jobs)
@@ -446,9 +452,10 @@ class Answers(unittest.TestCase):
         self.assertEqual(ask.next_questions("2019"), ["What else happened in 2019?", "How did I feel in 2019?", "Who did I talk to in 2019?"])
         for question in ask.next_questions("2025-04", True):
             self.assertTrue(ask.best(self.found, question, 1, TODAY)[0]["day"].startswith("2025-04"), question)
-        # Russian typed in Latin letters: the plain "nothing matches" for now
-        self.assertIsNone(ask.summary(self.found, "skolko soobshenii ot dedushki", TODAY))
-        self.assertEqual(ask.answer(self.found, "skolko soobshenii ot dedushki", today=TODAY), "Nothing in your records matches that question.")
+        # Russian typed in Latin letters: read in Cyrillic, since as typed it finds nothing (round 4 follow-up, 5j)
+        shown = ask.answer(self.found, "skolko soobshenii ot dedushki", today=TODAY)
+        self.assertTrue(shown.startswith('Read "skolko" as "сколько".'), shown)
+        self.assertIn("From your numbers (no AI was used): Мы с дедушкой написали друг другу 821 сообщение", shown)
 
     def test_holidays_are_times(self):
         spans = lambda question, day=TODAY: ask.dates_in(question, day)[2]  # noqa: E731

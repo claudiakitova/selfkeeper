@@ -1193,6 +1193,11 @@ def corrected(found, question, today=None):
     or more (in its base form) by any one change, a word of four only by two swapped letters ("mvoe"), or by any one
     change into a place ("japn"). Several forms of one place are one word. A word that is in some record, a common
     word ("doing" is never "going"), or one a question uses for what it asks (NEVER_CORRECTED), is never changed."""
+    if not ru.is_cyrillic(question):
+        russian = transliterated(found, question, today)
+        if russian:  # a Russian question typed in Latin letters, read in Cyrillic, then its typos as any other
+            again, more = corrected(found, russian[0], today)
+            return again, russian[1] + more
     known = [prepared(part) for part in parts(found)]
     meant = []
     reading = read(question, today)
@@ -1220,6 +1225,37 @@ def corrected(found, question, today=None):
     for typed, used in meant:
         question = re.sub(r"(?<!\w)" + re.escape(typed) + r"(?!\w)", used, question, flags=re.IGNORECASE)
     return question, meant
+
+
+def finds(found, question, today=None):
+    """Whether a question finds anything at all: a word of it in some record (or naming someone), or a kind of record
+    its everyday words point to."""
+    reading = read(question, today)
+    known = [prepared(part) for part in parts(found)]
+    alts = people_in(reading, known[0])[1]
+    return bool(reading["kinds"]) or any(alt in ready["in_how_many"] for ready in known for look in alts for alt in look)
+
+
+def transliterated(found, question, today=None):
+    """A Russian question typed in Latin letters ("skolko soobshenii ot dedushki"), read back in Cyrillic, as (the
+    question, [(typed, used)]): only when at least half its words are Russian words of everyday questions (words.from_latin)
+    and no English ones, the question as typed finds nothing, and in Cyrillic it finds something. None otherwise, so a
+    question that already finds something is never changed."""
+    typed = WORD.findall(question)
+    if not typed:
+        return None
+    hits = [word for word in typed if ru.from_latin(word.casefold()) and word.casefold() not in STOP and word.casefold() not in ru.COMMON]
+    if len(hits) * 2 < len(typed) or finds(found, question, today):
+        return None
+    meant = []
+    for word in dict.fromkeys(word.casefold() for word in typed):
+        used = ru.from_latin(word) or ru.cyrillic(word)
+        if used != word:
+            meant.append((word, used))
+    russian = question
+    for word, used in meant:
+        russian = re.sub(r"(?<!\w)" + re.escape(word) + r"(?!\w)", used, russian, flags=re.IGNORECASE)
+    return (russian, meant) if finds(found, russian, today) else None
 
 
 def by_length(ready):

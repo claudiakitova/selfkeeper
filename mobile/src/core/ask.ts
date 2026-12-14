@@ -1297,6 +1297,40 @@ function spelled(typed: string, target: string): string {
 }
 
 /** The words of a list of records by their length in letters, made the first time a typo is looked for. */
+/** Whether a question finds anything at all (ask.py: finds): a word of it in some record (or naming someone), or a kind
+ * of record its everyday words point to. */
+function finds(found: Entry[], question: string, today?: string): boolean {
+  const reading = read(question, today);
+  const { rest, chats } = parts(found);
+  const known = [prepare(rest), prepare(chats)];
+  const { alts } = peopleIn(reading, known[0]);
+  return reading.kinds.size > 0 || known.some((ready) => alts.some((look) => [...look].some((alt) => ready.inHowMany.has(alt))));
+}
+
+/**
+ * A Russian question typed in Latin letters ("skolko soobshenii ot dedushki"), read back in Cyrillic (ask.py:
+ * transliterated): only when at least half its words are Russian words of everyday questions (words.ts fromLatin) and
+ * no English ones, the question as typed finds nothing, and in Cyrillic it finds something. Null otherwise, so a
+ * question that already finds something is never changed.
+ */
+function transliterated(found: Entry[], question: string, today?: string): { question: string; meant: [string, string][] } | null {
+  const typed = question.match(WORD) ?? [];
+  if (!typed.length) return null;
+  const hits = typed.filter((word) => ru.fromLatin(casefold(word)) && !STOP.has(casefold(word)) && !ru.COMMON.has(casefold(word)));
+  if (hits.length * 2 < typed.length || finds(found, question, today)) return null;
+  const meant: [string, string][] = [];
+  for (const word of new Set(typed.map(casefold))) {
+    const used = ru.fromLatin(word) ?? ru.cyrillic(word);
+    if (used !== word) meant.push([word, used]);
+  }
+  let russian = question;
+  for (const [word, used] of meant) {
+    const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    russian = russian.replace(new RegExp(`(?<!${W})${escaped}(?!${W})`, 'giu'), () => used);
+  }
+  return finds(found, russian, today) ? { question: russian, meant } : null;
+}
+
 function byLength(ready: Prepared): Map<number, string[][]> {
   if (!ready.byLength) {
     ready.byLength = new Map();
@@ -1338,6 +1372,14 @@ const TYPO_TARGETS = (() => {
  * word ("doing" is never "going"), or one a question uses for what it asks (NEVER_CORRECTED), is never changed.
  */
 export function corrected(found: Entry[], question: string, today?: string): { question: string; meant: [string, string][] } {
+  if (!ru.isCyrillic(question)) {
+    const russian = transliterated(found, question, today);
+    if (russian) {
+      // a Russian question typed in Latin letters, read in Cyrillic, then its typos as any other
+      const again = corrected(found, russian.question, today);
+      return { question: again.question, meant: [...russian.meant, ...again.meant] };
+    }
+  }
   const { rest, chats } = parts(found);
   const known = [prepare(rest), prepare(chats)];
   const reading = read(question, today);

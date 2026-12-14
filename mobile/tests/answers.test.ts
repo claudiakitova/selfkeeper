@@ -339,8 +339,9 @@ test('every sentence in the question\'s language, with Russian cases, family wor
   assert.deepEqual(nextQuestions('2019-01', true), ['Что ещё было в январе 2019?', 'Какое у меня было настроение в январе 2019?', 'С кем была переписка в январе 2019?']);
   assert.deepEqual(nextQuestions('2019'), ['What else happened in 2019?', 'How did I feel in 2019?', 'Who did I talk to in 2019?']);
   for (const question of nextQuestions('2025-04', true)) assert.ok(rank(mine, question, 1, TODAY)[0].day.startsWith('2025-04'), question);
-  assert.equal(summary(mine, 'skolko soobshenii ot dedushki', TODAY), null);
-  assert.equal((await answer(mine, 'skolko soobshenii ot dedushki', undefined, Infinity, 30, TODAY)).kind, 'nothing');
+  // Russian typed in Latin letters: read in Cyrillic, since as typed it finds nothing (round 4 follow-up, 5j)
+  const latin = await answer(mine, 'skolko soobshenii ot dedushki', undefined, Infinity, 30, TODAY);
+  assert.ok(latin.kind === 'found' && latin.summary?.startsWith('Мы с дедушкой написали друг другу 821 сообщение') && latin.meant?.length === 4);
 });
 
 /** The checker's round 4 follow-up (Dec 13, 2026), as tests/test_answers.py has it: each English sentence fires for its
@@ -365,6 +366,7 @@ const PAIRS: [string, string][] = [
   ['when was I in Lisbn', 'I was in Lisbon twice: Aug 13 to 21, 2021 and Jul 2 to 7, 2022.'],
   ['how many times did I go to lisbn', 'I went to Lisbon twice: Aug 2021 and Jul 2022.'],
   ['когда я была в лиссабне', 'Я была в Лиссабоне 2 раза: 13–21 августа 2021 и 2–7 июля 2022.'],
+  ['skolko soobshenii ot dedushki', 'Мы с дедушкой написали друг другу 821 сообщение; по моим данным не видно, кто сколько написал.'],
   ['как дела у дедушки', 'Как сейчас дела у дедушки, мои данные не знают. Самое новое: наше последнее сообщение 28 августа 2025 и моя последняя заметка про дедушку от 18 июня 2023.'],
 ];
 
@@ -374,6 +376,14 @@ test("the checker's round 4 follow-up, as on the computer", async () => {
   const lines = (question: string, n = 3) => rank(mine, question, n, TODAY).map(line);
   // 5e. how someone is: the newest about them first, my last messages with them, then my last words about them
   assert.deepEqual(summary(mine, 'How is Grandpa doing?', TODAY)?.records.slice(0, 3).map((entry) => entry.day), ['2025-08-17', '2025-07-15', '2023-06-18']);
+  // 5j. Russian typed in Latin letters is read in Cyrillic only when as typed it finds nothing, and says so
+  assert.deepEqual(corrected(mine, 'skolko soobshenii ot dedushki', TODAY), {
+    question: 'сколько сообщений от дедушки',
+    meant: [['skolko', 'сколько'], ['soobshenii', 'сообщений'], ['ot', 'от'], ['dedushki', 'дедушки']],
+  });
+  for (const question of ['kogda ya poznakomilas s Leo', 'did i ever go to mars', 'what did i do in 2010', 'who do i text the most']) {
+    assert.deepEqual(corrected(mine, question, TODAY), { question, meant: [] }, question);
+  }
   // 5b. a why about a change: my own words near it lead, never a post far from it with the same word
   const jobs = lines('Why did I change jobs?');
   assert.ok(jobs.includes('May 27, 2024 · diary · Last week at the studio. I want to lead projects of my own, and Lumen lets me. Cried a little, laughed more.'), jobs.join('\n'));
