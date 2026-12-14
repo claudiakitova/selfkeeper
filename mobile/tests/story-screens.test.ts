@@ -90,3 +90,10 @@ test('every field on My story keeps what I typed if I leave before saving', () =
   }
   assert.deepEqual(lost, []);
 });
+
+test('a chapter with no home known and a year with nothing in my words offer "Tell it"', () => {
+  const tell = code('ui/story/remember.tsx');
+  assert.match(tell, /export function TellIt[^]*router\.push\('\/question'\)[^]*Tell it/);
+  assert.match(code(`${group}chapter/[from].tsx`), /!chapter\.place \? <TellIt \/>/);
+  assert.match(code(`${group}year/[year].tsx`), /Nothing in my own words for \{year\.year\} yet\.\s*<\/T>\s*<TellIt \/>/);
+});

@@ -133,6 +133,24 @@ function RememberCard({ year, saved, onKept, onPass }: { year: string; saved: st
   );
 }
 
+/** A quiet link to the question page, where what the app can't know is told in my own words: under a chapter with no
+ * home known, and under a year with nothing in my words. */
+export function TellIt() {
+  const c = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityHint="Opens a question to answer in my own words"
+      onPress={() => router.push('/question')}
+      style={{ alignSelf: 'flex-start', minHeight: 44, minWidth: 44, paddingHorizontal: 4, justifyContent: 'center' }}
+    >
+      <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
+        Tell it
+      </T>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   words: { fontSize: 20, lineHeight: 28 },
   field: { borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12, fontSize: 17, minHeight: 80, textAlignVertical: 'top' },

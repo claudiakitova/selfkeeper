@@ -27,6 +27,7 @@ import { Button, Screen, T } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
 import { NoteLine } from '../../../../ui/parts';
 import { useBook, useChapterKeys } from '../../../../ui/story/book';
+import { TellIt } from '../../../../ui/story/remember';
 import { CareGate, CareMark } from '../../../../ui/story/care';
 import { BigPicture, Head, PictureRow, RowCard, Section, SectionLabel, StepLinks, TripRows } from '../../../../ui/story/rows';
 import { space } from '../../../../ui/theme';
@@ -146,9 +147,12 @@ export default function Year() {
           </T>
         ))}
         {!year.yearNotes.length && !monthNotes.length && !moves.length ? (
-          <T kind="small" soft>
-            Nothing in my own words for {year.year} yet.
-          </T>
+          <>
+            <T kind="small" soft>
+              Nothing in my own words for {year.year} yet.
+            </T>
+            <TellIt />
+          </>
         ) : null}
         <Button
           title={`Add a note for ${year.year}`}
