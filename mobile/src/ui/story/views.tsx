@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { turned } from '../../core/chapters.ts';
+import { chapterKey, chapterParts, turned, yearsSpan } from '../../core/chapters.ts';
 import { homeRuns, type Life } from '../../core/life.ts';
 import {
   chapters,
@@ -12,6 +12,7 @@ import {
   countryLine,
   dataEnds,
   homeStay,
+  shorten,
   tripsInOrder,
   yearCover,
   yearLine,
@@ -35,6 +36,13 @@ export function YearsView({ life }: { life: Life }) {
     const photoOf = (id: string) => photos.get(id);
     return new Map(life.years.map((year) => [year.year, { cover: yearCover(year, life.months, photoOf), line: yearLine(year, runs), year }]));
   }, [life, photos, runs]);
+  // each chapter's years as rows, with runs of years I only remember as one card: once per book and order
+  const parts = useMemo(() => new Map(story.map((chapter) => [chapter.from, book ? chapterParts(chapter.years, book.remembered) : []])), [story, book]);
+  /** The first thing I wrote in a run of years I remember, oldest first: the card's glimpse, in my words. */
+  const firstNote = (years: string[]) => {
+    const year = book?.years.get([...years].sort()[0]);
+    return year?.yearNotes[0]?.title ?? year?.months.find((month) => month.notes.length)?.notes[0]?.title ?? '';
+  };
   const only = story.length === 1;
   return (
     <View style={{ gap: 22 }}>
@@ -54,18 +62,35 @@ export function YearsView({ life }: { life: Life }) {
         <View key={`${chapter.place}${chapter.from}`} style={{ gap: 10 }}>
           <ChapterHead chapter={chapter} only={only} keys={keys} />
           <RowCard>
-            {chapter.years.map((key, i) => {
-              const row = rows.get(key);
+            {(parts.get(chapter.from) ?? []).map((part, i) => {
+              if ('remembered' in part) {
+                const span = yearsSpan(part.remembered);
+                const firstWords = firstNote(part.remembered);
+                return (
+                  <PictureRow
+                    key={span}
+                    first={i === 0}
+                    cover={null}
+                    icon="note"
+                    title={span}
+                    line="The years I remember"
+                    extra={firstWords ? shorten(firstWords) : undefined}
+                    hint="Opens what I wrote about these years"
+                    onPress={() => router.push({ pathname: '/chapter/[from]', params: { from: chapterKey(chapter, keys) } })}
+                  />
+                );
+              }
+              const row = rows.get(part.year);
               if (!row) return null;
               return (
                 <PictureRow
-                  key={key}
+                  key={part.year}
                   first={i === 0}
                   cover={row.cover}
-                  title={key}
+                  title={part.year}
                   line={row.line}
                   hint="Opens the year"
-                  onPress={() => router.push(`/year/${key}`)}
+                  onPress={() => router.push(`/year/${part.year}`)}
                 />
               );
             })}

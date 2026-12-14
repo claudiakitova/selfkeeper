@@ -5,7 +5,20 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
-import { chapterAt, chapterKey, chapterKeys, chapterWords, storyBook, turned } from '../src/core/chapters.ts';
+import {
+  chapterAt,
+  chapterKey,
+  chapterKeys,
+  chapterPage,
+  chapterParts,
+  chapterWords,
+  onlyRemembered,
+  rememberedNote,
+  storyBook,
+  turned,
+  yearsSpan,
+  yearsToAsk,
+} from '../src/core/chapters.ts';
 import { buildLife, type Home, type Note } from '../src/core/life.ts';
 import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
@@ -71,4 +84,74 @@ test('a childhood I named as home is one chapter from its first month, even with
   const back = turned(book.chapters);
   assert.equal(back[back.length - 1].years[0], '1985');
   assert.equal(book.chapters[0].years[0], '1982');
+});
+
+test('a year I only remember has my words and nothing else', () => {
+  const homes: Home[] = [{ id: 'a', place: 'Prague', from: '1982-01', until: '2011-12' }];
+  const notes = [note('1982', 'I was born in Prague'), note('1983-05', 'My parents divorced'), note('2019-03', 'Met Leo')];
+  const lived = buildLife(photos, notes, homes, towns, files);
+  const year = (key: string) => lived.years.find((y) => y.year === key)!;
+  assert.equal(onlyRemembered(year('1982')), true, 'a note for the year');
+  assert.equal(onlyRemembered(year('1983')), true, 'a note for a month');
+  assert.equal(onlyRemembered(year('2019')), false, 'a note among photos and chats');
+  assert.equal(onlyRemembered(year('2021')), false, 'photos and chats, no note of mine');
+  const book = storyBook(lived, '2026-12-13');
+  assert.deepEqual([...book.remembered], ['1982', '1983']);
+});
+
+test('runs of two or more years I only remember are one card; one alone stays a row', () => {
+  const remembered = new Set(['1982', '1983', '1985', '2011', '2015']);
+  assert.deepEqual(chapterParts(['1982', '1983', '1985', '2011', '2012', '2015', '2016'], remembered), [
+    { remembered: ['1982', '1983', '1985', '2011'] },
+    { year: '2012' },
+    { year: '2015' },
+    { year: '2016' },
+  ]);
+  // newest first, the card keeps its place and says its years oldest first
+  const back = chapterParts(['2016', '2015', '2012', '2011', '1985', '1983', '1982'], remembered);
+  assert.deepEqual(back[back.length - 1], { remembered: ['2011', '1985', '1983', '1982'] });
+  assert.equal(yearsSpan(['2011', '1985', '1983', '1982']), '1982 to 2011');
+  assert.equal(yearsSpan(['1990']), '1990');
+  assert.deepEqual(chapterParts([], remembered), []);
+});
+
+test('forty years with notes in only a few are one card on My story', () => {
+  const years = Array.from({ length: 40 }, (_, i) => String(1960 + i));
+  const parts = chapterParts(years, new Set(years));
+  assert.equal(parts.length, 1);
+});
+
+test('one question at a time about the years of a chapter with nothing', () => {
+  const chapter = { from: '1982-01', until: '2011-12' };
+  const known = new Set(['1982', '1983', '1985', '2011']);
+  const ask = yearsToAsk(chapter, known, '2026');
+  assert.equal(ask[0], '1984');
+  assert.equal(ask.includes('1985'), false);
+  assert.equal(ask.length, 30 - 4);
+  // never past this year, and never a year I keep closed
+  assert.deepEqual(yearsToAsk({ from: '2025-01', until: '2027-12' }, new Set(), '2026'), ['2025', '2026']);
+  assert.deepEqual(yearsToAsk({ from: '1990-01', until: '1992-12' }, new Set(), '2026', (y) => y === '1991'), ['1990', '1992']);
+});
+
+test('what I write about a year becomes a note, with nothing dropped', () => {
+  assert.deepEqual(rememberedNote('  We moved to the fifth floor. '), { title: 'We moved to the fifth floor.', note: '' });
+  assert.deepEqual(rememberedNote('We moved to the fifth floor. Grandma lived with us that winter and taught me to knit, badly.'), {
+    title: 'We moved to the fifth floor.',
+    note: 'Grandma lived with us that winter and taught me to knit, badly.',
+  });
+  const long = 'The summer at the lake with my cousins when it rained for three weeks and we built a whole city out of cardboard boxes';
+  const kept = rememberedNote(long);
+  assert.equal(kept.note, long);
+  assert.ok(kept.title.length <= 60 && kept.title.endsWith('…'));
+});
+
+test("a chapter's page tells its years oldest first with my notes in order", () => {
+  const homes: Home[] = [{ id: 'a', place: 'Prague', from: '1982-01', until: '2011-12' }];
+  const notes = [note('1983-05', 'My parents divorced'), note('1983', 'A hard year'), note('1982', 'I was born in Prague')];
+  const lived = buildLife(photos, notes, homes, towns, files);
+  const book = storyBook(lived);
+  const page = chapterPage(book.chapters[0], book.years, book.remembered);
+  assert.deepEqual(page.map((y) => y.year), ['1982', '1983']);
+  assert.deepEqual(page[1].notes.map((n) => n.title), ['A hard year', 'My parents divorced']);
+  assert.equal(page[1].remembered, true);
 });

@@ -1,0 +1,131 @@
+// The years I remember, as a page: each year a small label and my own words large under it, each opening the note to
+// change it; and at the end one gentle question at a time about a year with nothing: "What do I remember about 1990?".
+
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { AccessibilityInfo, Pressable, StyleSheet, TextInput, View } from 'react-native';
+
+import { rememberedNote, type PageYear } from '../../core/chapters.ts';
+import { when } from '../../core/dates.ts';
+import { Button, Card, T } from '../kit';
+import { newId, useLife } from '../LifeContext';
+import { useColors } from '../theme';
+import { Head } from './rows';
+
+const NOTES = 4; // notes of one year shown on the page; the year's own page has the rest
+
+/** One year I only remember: the year as a small label that opens it, then what I wrote, in my words. */
+export function RememberedYear({ year, closed }: { year: PageYear; closed?: string | null }) {
+  const c = useColors();
+  const more = year.notes.length - NOTES;
+  // `closed`: my line for a year I keep closed ('' when I wrote none); null or left out when it isn't closed
+  const isClosed = closed !== undefined && closed !== null;
+  const openYear = () => router.push(`/year/${year.year}`);
+  return (
+    <View style={{ gap: 6 }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={year.year}
+        accessibilityHint="Opens the year"
+        onPress={openYear}
+        style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingRight: 16 }}
+      >
+        <Head>
+          <T kind="small" soft style={{ fontWeight: '700', letterSpacing: 0.4 }}>
+            {year.year}
+          </T>
+        </Head>
+      </Pressable>
+      {isClosed ? (
+        // a year I keep closed shows only my own line for it, if I wrote one
+        closed ? <T style={styles.words}>{closed}</T> : null
+      ) : (
+        year.notes.slice(0, NOTES).map((note) => (
+          <Pressable
+            key={note.id}
+            accessibilityRole="button"
+            accessibilityHint="Change this note"
+            onPress={() => router.push({ pathname: '/note', params: { id: note.id } })}
+            style={({ pressed }) => ({ gap: 2, paddingVertical: 4, opacity: pressed ? 0.7 : 1 })}
+          >
+            {note.date.length > 4 ? (
+              <T kind="tiny" soft>
+                {when(note.date)}
+              </T>
+            ) : null}
+            <T style={styles.words}>{note.title}</T>
+            {note.note ? <T>{note.note}</T> : null}
+          </Pressable>
+        ))
+      )}
+      {!isClosed && more > 0 ? (
+        <Pressable accessibilityRole="button" onPress={openYear} style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' }}>
+          <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
+            {`More from ${year.year}`}
+          </T>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+/** One question at a time about a year with nothing; what I write is kept as a note of mine for that year. The next
+ * question comes only after I answer or pass this one. */
+export function Remember({ years }: { years: string[] }) {
+  const { saveNote } = useLife();
+  const c = useColors();
+  const [passed, setPassed] = useState<string[]>([]);
+  const [words, setWords] = useState('');
+  const [saved, setSaved] = useState('');
+  const year = years.find((y) => !passed.includes(y));
+  if (!year) return null;
+  const keep = () => {
+    if (!words.trim()) return;
+    saveNote({ id: newId(), date: year, ...rememberedNote(words) });
+    setWords('');
+    setSaved(year);
+    AccessibilityInfo.announceForAccessibility(`Kept in ${year}.`);
+  };
+  return (
+    <Card tint="note" style={{ gap: 10, marginTop: 8 }}>
+      {saved ? (
+        <T kind="small" soft>
+          {`Kept in ${saved}.`}
+        </T>
+      ) : null}
+      <Head>
+        <T kind="subheading">{`What do I remember about ${year}?`}</T>
+      </Head>
+      <TextInput
+        style={[styles.field, { backgroundColor: c.card, color: c.ink }]}
+        value={words}
+        onChangeText={setWords}
+        placeholder="A few words are enough"
+        placeholderTextColor={c.soft}
+        multiline
+        accessibilityLabel={`What I remember about ${year}`}
+      />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+        <View style={{ flexGrow: 1 }}>
+          <Button title="Keep it" onPress={keep} disabled={!words.trim()} />
+        </View>
+        <View style={{ flexGrow: 1 }}>
+          <Button
+            title="Another year"
+            kind="plain"
+            onPress={() => {
+              setPassed([...passed, year]);
+              setWords('');
+              setSaved('');
+            }}
+          />
+        </View>
+      </View>
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  words: { fontSize: 20, lineHeight: 28 },
+  field: { borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12, fontSize: 17, minHeight: 80, textAlignVertical: 'top' },
+});
