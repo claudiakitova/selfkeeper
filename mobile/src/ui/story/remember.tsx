@@ -9,6 +9,7 @@ import { rememberedNote, type PageYear } from '../../core/chapters.ts';
 import { when } from '../../core/dates.ts';
 import { Button, Card, Icon, T } from '../kit';
 import { newId, useLife } from '../LifeContext';
+import { useTyping } from '../me/typing';
 import { useColors } from '../theme';
 import { Head } from './rows';
 
@@ -80,18 +81,25 @@ export function RememberedYear({ year, closed }: { year: PageYear; closed?: stri
 /** One question at a time about a year with nothing; what I write is kept as a note of mine for that year. The next
  * question comes only after I answer or pass this one. */
 export function Remember({ years }: { years: string[] }) {
-  const { saveNote } = useLife();
-  const c = useColors();
   const [passed, setPassed] = useState<string[]>([]);
-  const [words, setWords] = useState('');
   const [saved, setSaved] = useState('');
   const year = years.find((y) => !passed.includes(y));
   if (!year) return null;
+  // one card per year, so what I typed about a year is kept for that year (ui/me/typing.ts)
+  return <RememberCard key={year} year={year} saved={saved} onKept={setSaved} onPass={() => { setPassed([...passed, year]); setSaved(''); }} />;
+}
+
+function RememberCard({ year, saved, onKept, onPass }: { year: string; saved: string; onKept: (year: string) => void; onPass: () => void }) {
+  const { saveNote, source } = useLife();
+  const c = useColors();
+  // what I type is kept if I leave before keeping it, and is there again when I come back to this year
+  const { words, setWords, done } = useTyping('remember-typing', year, '', source === 'sample');
   const keep = () => {
     if (!words.trim()) return;
     saveNote({ id: newId(), date: year, ...rememberedNote(words) });
+    done();
     setWords('');
-    setSaved(year);
+    onKept(year);
     AccessibilityInfo.announceForAccessibility(`Kept in ${year}.`);
   };
   return (
@@ -118,15 +126,7 @@ export function Remember({ years }: { years: string[] }) {
           <Button title="Keep it" onPress={keep} disabled={!words.trim()} />
         </View>
         <View style={{ flexGrow: 1 }}>
-          <Button
-            title="Another year"
-            kind="plain"
-            onPress={() => {
-              setPassed([...passed, year]);
-              setWords('');
-              setSaved('');
-            }}
-          />
+          <Button title="Another year" kind="plain" onPress={onPass} />
         </View>
       </View>
     </Card>

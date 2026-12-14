@@ -34,6 +34,7 @@ import {
   yearLead,
   yearLine,
 } from '../src/core/story.ts';
+import { homeForm, homeFormText } from '../src/core/story.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
@@ -321,4 +322,12 @@ test("Mira's 2021: May to July is one quiet row", () => {
   const groups = quietRuns(year.months, (m) => !monthLine(m, life.homes.get(m.month), { top, met: met.get(m.month) }));
   const quiet = groups.flatMap((g) => ('quiet' in g ? [monthsSpan(g.quiet.map((m) => m.month))] : []));
   assert.ok(quiet.includes('May to July'), quiet.join(', '));
+});
+test('a home I am saying is kept as I type it and read back the same; nothing typed keeps nothing', () => {
+  const form = { place: 'Brno', fromYear: '2015', fromMonth: '9', untilYear: '', untilMonth: '' };
+  assert.deepEqual(homeForm(homeFormText(form)), form);
+  assert.equal(homeFormText({ place: ' ', fromYear: '', fromMonth: '', untilYear: '', untilMonth: '' }), '');
+  assert.deepEqual(homeForm(''), { place: '', fromYear: '', fromMonth: '', untilYear: '', untilMonth: '' });
+  assert.deepEqual(homeForm('not a form'), homeForm(''));
+  assert.deepEqual(homeForm('{"place": 3, "fromYear": "2015"}'), { ...homeForm(''), fromYear: '2015' });
 });

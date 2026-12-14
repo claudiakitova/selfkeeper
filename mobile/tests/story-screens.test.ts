@@ -1,5 +1,5 @@
-// My story's screens can be reached by everyone: every button is at least 44 points tall and 44 wide, and a heading
-// is never hidden inside a button. Read from the screens' own code, since the screens can't be rendered in Node.
+// My story's screens, read from their own code, since they can't be rendered in Node: every button is at least 44
+// points to tap, a heading is never hidden inside a button, and nothing I type is lost if I leave before saving.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -71,4 +71,22 @@ test('a heading is never inside a button', () => {
       assert.ok(!/<Head>|accessibilityRole="header"/.test(shows), `${file}: ${tag.slice(0, 120)}`);
     }
   }
+});
+
+test('every field on My story keeps what I typed if I leave before saving', () => {
+  const lost: string[] = [];
+  for (const file of files) {
+    const text = code(file);
+    // the words that come from ui/me/typing.ts in this file
+    const kept = new Set<string>();
+    for (const m of text.matchAll(/const \{ words(?:: (\w+))?[^}]*\} = useTyping\(/g)) kept.add(m[1] ?? 'words');
+    for (const m of text.matchAll(/const (\w+) = useTyping\(/g)) kept.add(`${m[1]}.words`);
+    for (const m of text.matchAll(/const (\w+) = (?:\w+\()?(\w+)\.words\)?;/g)) if (kept.has(`${m[2]}.words`)) kept.add(m[1]);
+    // a field's value is kept words, or a part of a kept form ("form.place", "form[year]")
+    for (const m of text.matchAll(/<TextInput[^]*?value=\{([\w.]+)(?:\[\w+\])?\}/g)) {
+      const root = m[1].split('.')[0];
+      if (!kept.has(m[1]) && !kept.has(root)) lost.push(`${file}: ${m[1]}`);
+    }
+  }
+  assert.deepEqual(lost, []);
 });

@@ -538,3 +538,29 @@ export function personYear(year: Pick<YearView, 'year' | 'months'>, name: string
       : `${who} wrote to each other in ${months.length} months of ${year.year}, most in ${monthName(most[0])}.`;
   return { title: `Me and ${name.replace(' (group)', '')} in ${year.year}`, line };
 }
+
+/** A home I'm saying while I type it on Where I lived: the town, and the year and month I moved there and left. */
+export type HomeForm = { place: string; fromYear: string; fromMonth: string; untilYear: string; untilMonth: string };
+
+const EMPTY_HOME: HomeForm = { place: '', fromYear: '', fromMonth: '', untilYear: '', untilMonth: '' };
+
+/** The home form as it is kept while I type (one line of text), and back. Nothing typed is kept as "". Anything that
+ * isn't a kept form reads as an empty one. */
+export function homeFormText(form: HomeForm): string {
+  return Object.values(form).some((value) => value.trim()) ? JSON.stringify(form) : '';
+}
+export function homeForm(text: string): HomeForm {
+  if (!text) return EMPTY_HOME;
+  try {
+    const kept: unknown = JSON.parse(text);
+    if (!kept || typeof kept !== 'object') return EMPTY_HOME;
+    const out = { ...EMPTY_HOME };
+    for (const key of Object.keys(EMPTY_HOME) as (keyof HomeForm)[]) {
+      const value = (kept as Record<string, unknown>)[key];
+      if (typeof value === 'string') out[key] = value;
+    }
+    return out;
+  } catch {
+    return EMPTY_HOME;
+  }
+}
