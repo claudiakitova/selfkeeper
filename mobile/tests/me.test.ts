@@ -68,9 +68,11 @@ test('three numbers: photos, messages and countries, or the next ones this life 
 
 test('progress in a line, and the next step in a sentence', () => {
   // always "12 of 12 services", so it doesn't read as a total of everything read ("22 kinds of things")
-  assert.equal(progressLine(building(life.read, true)), `My photos and ${SOURCES.length} of ${SOURCES.length} services added`);
-  assert.equal(progressLine(building(new Map(), false)), `0 of ${SOURCES.length} services added, my photos not yet · next: Photos`);
-  assert.equal(progressLine(building(new Map(), true)), `My photos and 0 of ${SOURCES.length} services added · next: WhatsApp`);
+  assert.equal(progressLine(building(life.read, true)), `My photos and ${SOURCES.length} of ${SOURCES.length} services are in`);
+  // never "0 of 12": it reads as failing on the first day
+  assert.equal(progressLine(building(new Map(), false)), 'My digital self starts here · next: Photos');
+  assert.equal(progressLine(building(new Map(), true)), 'My photos are in · next: WhatsApp');
+  assert.ok(!progressLine(building(new Map(), true)).includes('0 of'));
   assert.equal(nextWords({ id: 'photos', name: 'Photos', why: 'photos' }).button, 'Read my photos');
   assert.match(nextWords({ id: 'google', name: 'Google', why: 'waiting' }).line, /asked Google/);
 });

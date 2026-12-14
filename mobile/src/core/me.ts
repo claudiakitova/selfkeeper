@@ -9,7 +9,7 @@ import { firstNames } from './about.ts';
 import type { Mine } from './mine.ts';
 import type { SoFar } from './moments.ts';
 import { outOfTouch } from './people.ts';
-import type { Building, Next, Part } from './progress.ts';
+import { inWords, type Building, type Next, type Part } from './progress.ts';
 import type { Counter } from './readers.ts';
 import { SOURCES, type Source } from './sources.ts';
 import { nameHasTyped, typedName } from './words.ts';
@@ -74,9 +74,10 @@ export function addedWords(b: Building): string {
   return photos ? `My photos and ${of} services added` : `${of} services added, my photos not yet`;
 }
 
-/** "My photos and 3 of 12 services added · next: WhatsApp", the line under "Add to my digital self". */
+/** "My photos and WhatsApp are in · next: Telegram", the line under "Add to my digital self" on Me: said the way
+ * progress.ts inWords says it, by names until three services are in, since "0 of 12" reads as failing. */
 export function progressLine(b: Building): string {
-  return b.next ? `${addedWords(b)} · next: ${b.next.name}` : addedWords(b);
+  return b.next ? `${inWords(b)} · next: ${b.next.name}` : inWords(b);
 }
 
 /** The next step in a sentence, with the words for its button. */
