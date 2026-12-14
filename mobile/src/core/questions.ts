@@ -3,7 +3,7 @@
 // wrote to a lot without a word on who they are to me, a trip with no note). One question all day, chosen from the
 // date; never one I answered or said I'd rather not; never about a year or month I marked to handle with care, never
 // about someone I keep quiet, and never by itself about someone I said has died (only when I open the question page and
-// ask for another). My answer is kept as my own words and goes where it belongs: a note in its year, a home in
+// ask for another). Never about this year, or a year my data hasn't finished. My answer is kept as my own words and goes where it belongs: a note in its year, a home in
 // Where I lived (offered, one tap), who someone is to me on their page.
 //
 // Phone-only: it reads what I typed on the phone (core/mine.ts), so there is no Python twin.
@@ -91,12 +91,15 @@ export type AskLife = {
   /** the people I wrote to, groups left out, most messages first */
   people: { name: string; messages: number }[];
   trips: { start: string; end: string; place: string; noted: boolean; photos: number }[];
+  /** every month with anything in it, oldest first, plans included: where my data ends (dataEnd). Without them, the
+   * last year is taken as finished. */
+  months?: string[];
 };
 
 export const NO_LIFE: AskLife = { years: [], noHome: [], runs: [], people: [], trips: [] };
 
 /** What the questions need, from a life: once per life, not per render. */
-export function askLife(life: Pick<Life, 'years' | 'homes' | 'people' | 'trips'> | null): AskLife {
+export function askLife(life: Pick<Life, 'years' | 'months' | 'homes' | 'people' | 'trips'> | null): AskLife {
   if (!life) return NO_LIFE;
   const runs = homeRuns(life.homes);
   return {
@@ -107,7 +110,32 @@ export function askLife(life: Pick<Life, 'years' | 'homes' | 'people' | 'trips'>
     runs,
     people: life.people.filter((p) => !p.group).map((p) => ({ name: p.name, messages: p.messages })),
     trips: life.trips.map((t) => ({ start: t.start, end: t.end, place: t.places[0] ?? '', noted: Boolean(t.note.trim()), photos: t.photos })),
+    months: [...life.months.keys()].sort(),
   };
+}
+
+/**
+ * Where my data ends: the latest month that has anything and isn't after this month (plans dated later are not data),
+ * or December of the last year when the months aren't known.
+ */
+export function dataEnd(a: Pick<AskLife, 'years' | 'months'>, today: string): string {
+  const now = today ? today.slice(0, 7) : '9999-12';
+  if (a.months) {
+    for (let i = a.months.length - 1; i >= 0; i--) if (a.months[i] <= now) return a.months[i];
+    return '';
+  }
+  const last = a.years[a.years.length - 1]?.year;
+  return last ? `${last}-12` : '';
+}
+
+/**
+ * Whether my data has finished this year, so it can be asked about: never this year or a later one (it isn't over), and
+ * never the year my data ends in unless it ends in December ("What was 2025 like?" with data ending in August reads as
+ * if August were the whole year).
+ */
+export function finished(year: string, end: string, today: string): boolean {
+  if (!end || (today && year >= today.slice(0, 4))) return false;
+  return year < end.slice(0, 4) || (year === end.slice(0, 4) && end.endsWith('-12'));
 }
 
 /** The year I was born, from my answer to "Where was I born?", or null. */
@@ -143,13 +171,14 @@ function touchesCare(start: string, end: string, care: Set<string>): boolean {
 }
 
 /** The questions my own life raises today, most telling first within each kind. */
-export function gapQuestions(a: AskLife, mine: Mine): Question[] {
+export function gapQuestions(a: AskLife, mine: Mine, today = ''): Question[] {
   const care = careYears(mine);
   const out: Question[] = [];
   const born = bornYear(mine);
   const known = a.years.map((y) => y.year);
   const first = known[0];
   const last = known[known.length - 1];
+  const end = dataEnd(a, today);
 
   // years with no home known: the longest first. Before my first year, from the year I was born, too.
   const spans = [...a.noHome];
@@ -180,7 +209,7 @@ export function gapQuestions(a: AskLife, mine: Mine): Question[] {
     const plain: Question[] = [];
     for (let y = lo; y <= Number(last); y++) {
       const year = String(y);
-      if (care.has(year)) continue;
+      if (care.has(year) || !finished(year, end, today)) continue;
       const seen = byYear.get(year);
       if (seen?.notes) continue;
       const thin = !seen || seen.items < THIN;
@@ -255,7 +284,7 @@ export const answered = (mine: Mine) => saidUnder(mine, 'answer:').length;
 export function pickQuestion(a: AskLife, mine: Mine, today: string): Question | null {
   const settled = answered(mine) >= SETTLED;
   const open = (q: Question) => !closed(q, mine, today) && (settled || !q.heavy) && !aboutGone(q, mine);
-  const gaps = gapQuestions(a, mine).filter(open);
+  const gaps = gapQuestions(a, mine, today).filter(open);
   const topPerson = gaps.find((q) => q.kind === 'person');
   // the first three only while I've answered fewer than three: after that, the rest take turns
   const firsts = FIXED.filter((q) => q.first && open(q) && answered(mine) < 3)
@@ -299,7 +328,7 @@ export function anotherQuestion(a: AskLife, mine: Mine, today: string, seen: str
   const settled = answered(mine) >= SETTLED;
   const open = (q: Question) => !seen.includes(q.id) && !closed(q, mine, today) && (settled || !q.heavy);
   const fixed = FIXED.filter(open);
-  const gaps = gapQuestions(a, mine).filter(open);
+  const gaps = gapQuestions(a, mine, today).filter(open);
   const n = seen.length;
   const [one, other] = n % 2 === 0 ? [gaps, fixed] : [fixed, gaps];
   return one[0] ?? other[0] ?? null;

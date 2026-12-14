@@ -8,7 +8,7 @@ import { buildLife, homeRuns } from '../src/core/life.ts';
 import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
 import {
-  anotherQuestion, askKey, askLife, bornYear, cardToday, doneToday, doneWith, FIXED, questionById, gapQuestions, homeSpan, landing, LATER_DAYS, NO_LIFE, pickQuestion, putOff, SETTLED,
+  anotherQuestion, askKey, askLife, bornYear, cardToday, dataEnd, finished, doneToday, doneWith, FIXED, questionById, gapQuestions, homeSpan, landing, LATER_DAYS, NO_LIFE, pickQuestion, putOff, SETTLED,
   titled, typedYear, undoPutOff, type AskLife, type Question,
 } from '../src/core/questions.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
@@ -177,6 +177,22 @@ test('years with no home known, with a year in care in the middle, are asked as 
   const trip: AskLife = { ...NO_LIFE, trips: [{ start: '2020-12-28', end: '2021-01-04', place: 'Brno', noted: false, photos: 30 }] };
   assert.equal(gapQuestions(trip, {}).length, 1);
   assert.equal(gapQuestions(trip, { [mineKey.care('2021-01')]: 'yes' }).length, 0);
+});
+
+test('never about this year, nor a year my data hasn’t finished', () => {
+  const years = (a: AskLife, today = TODAY) => gapQuestions(a, {}, today).filter((q) => q.kind === 'year').map((q) => q.year);
+  // data up to today: 2026 is not over, so "What was 2026 like?" is not asked in December 2026
+  const now: AskLife = { ...NO_LIFE, years: [{ year: '2025', notes: 0, items: 400 }, { year: '2026', notes: 0, items: 400 }], months: ['2025-01', '2026-12'] };
+  assert.deepEqual(years(now), ['2025']);
+  // Mira's data ends in August 2025: 2025 isn't finished in it, on any day
+  assert.equal(dataEnd(mira, TODAY), '2025-08');
+  assert.ok(!finished('2025', dataEnd(mira, TODAY), TODAY) && finished('2024', dataEnd(mira, TODAY), TODAY));
+  for (let d = 0; d < 60; d++) assert.ok(!gapQuestions(mira, {}, new Date(Date.UTC(2026, 10, 1 + d)).toISOString().slice(0, 10)).some((q) => q.year === '2025' || q.year === '2026'));
+  // ending in December, the year is whole; a plan dated next year is not where my data ends
+  assert.deepEqual(years({ ...now, months: ['2025-01', '2025-12'] }, '2026-03-01'), ['2025']);
+  assert.deepEqual(years({ ...now, months: ['2025-01', '2025-08', '2027-02'] }, '2026-03-01'), []);
+  // the card itself, every day of December 2026
+  for (let d = 1; d <= 31; d++) assert.notEqual(pickQuestion(now, {}, `2026-12-${String(d).padStart(2, '0')}`)?.id, 'year:2026');
 });
 
 test('where I was born starts My story, and is offered as a home with one tap', () => {
