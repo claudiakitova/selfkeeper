@@ -139,6 +139,21 @@ export function birthdays(life: Pick<Life, 'months' | 'people'>, replies: Replie
   return out;
 }
 
+const keptBirthdays = new WeakMap<object, WeakMap<object, Map<string, Birthday>>>();
+const NO_REPLIES: Replied = [];
+
+/**
+ * Everyone's birthday (birthdays), worked out once per life and its replies and kept while they last: reading twenty
+ * thousand replies takes a moment, so People asks for it after it shows, and a person's page then finds it ready.
+ */
+export function birthdaysKept(life: Pick<Life, 'months' | 'people'>, replies: Replied = NO_REPLIES): Map<string, Birthday> {
+  let byReplies = keptBirthdays.get(life);
+  if (!byReplies) keptBirthdays.set(life, (byReplies = new WeakMap()));
+  let found = byReplies.get(replies);
+  if (!found) byReplies.set(replies, (found = birthdays(life, replies)));
+  return found;
+}
+
 /** "Birthday: March 13, from my calendar". */
 export function birthdayLine(birthday: Birthday): string {
   return `Birthday: ${monthDay(birthday.day)}, from my ${birthday.from}`;

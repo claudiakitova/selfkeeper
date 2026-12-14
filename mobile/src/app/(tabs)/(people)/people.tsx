@@ -8,14 +8,14 @@
 // at large text names get rows of their own.
 
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 
 import { count } from '../../../core/dates.ts';
 import type { Person } from '../../../core/life.ts';
 import { chatName, driftLine, findPeople, showInTouch, type Order } from '../../../core/me.ts';
 import { lately } from '../../../core/moments.ts';
-import { headingWords, latelyHeading, stacked as isStacked } from '../../../core/person.ts';
+import { birthdaysKept, headingWords, latelyHeading, stacked as isStacked } from '../../../core/person.ts';
 import { marked, mineKey } from '../../../core/mine.ts';
 import { MY_PEOPLE_ASKED, myPeople, stillInTouch, suggestClose } from '../../../core/people.ts';
 import { Avatar, Button, Card, Group, IconTile, Label, Screen, Segmented, T } from '../../../ui/kit';
@@ -28,7 +28,7 @@ import { useColors } from '../../../ui/theme';
 const FIRST = 40;
 
 export default function People() {
-  const { life, today, mine, setMine } = useLife();
+  const { life, files, today, mine, setMine } = useLife();
   const c = useColors();
   const [query, setQuery] = useState('');
   // A to Z by default: who matters is not who wrote most (her call to confirm)
@@ -55,6 +55,13 @@ export default function People() {
   const inviting = !!life && (picking || (!chosen.length && !marked(mine, MY_PEOPLE_ASKED)));
   const offered = useMemo(() => (inviting && life ? suggestClose(life, mine) : []), [inviting, life, mine]);
   const { width, fontScale } = useWindowDimensions();
+  // everyone's birthday reads my calendar, notes, posts and replies once per life: done here just after People shows, so
+  // the person I open next has their birthday at once
+  useEffect(() => {
+    if (!life) return;
+    const handle = setTimeout(() => birthdaysKept(life, files.replies), 0);
+    return () => clearTimeout(handle);
+  }, [life, files]);
   const stacked = isStacked(width, fontScale);
 
   if (!life?.people.length) {

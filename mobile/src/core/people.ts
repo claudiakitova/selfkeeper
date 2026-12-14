@@ -233,6 +233,23 @@ export function theirWords(found: Pair[], person: Pick<Person, 'name' | 'group'>
     .map(({ day, said: words }) => ({ day, said: words }));
 }
 
+const keptWords = new WeakMap<Pair[], Map<string, Warm[]>>();
+
+/** Their words to me (theirWords) when already worked out for these replies, else undefined: a page shows them at once
+ * the second time. */
+export function theirWordsKept(found: Pair[], name: string): Warm[] | undefined {
+  return keptWords.get(found)?.get(name);
+}
+
+/** Their words to me, worked out once per person and kept while my replies last. */
+export function keepTheirWords(found: Pair[], person: Pick<Person, 'name' | 'group'>): Warm[] {
+  let byName = keptWords.get(found);
+  if (!byName) keptWords.set(found, (byName = new Map()));
+  let warm = byName.get(person.name);
+  if (!warm) byName.set(person.name, (warm = theirWords(found, person)));
+  return warm;
+}
+
 // ---------- before I call ----------
 
 const MET = /(?<![\p{L}\p{N}_])(?:met|first saw|познакомил\p{L}*|встретил\p{L}*)(?![\p{L}\p{N}_])/giu;

@@ -28,6 +28,8 @@ import {
   warmth,
   whoIs,
   GONE_TYPING,
+  keepTheirWords,
+  theirWordsKept,
   WHO_TYPING,
   whenWeTalked,
   whoWords,
@@ -288,4 +290,15 @@ test("what I type about someone before Keep is kept per field and per person: tw
   const mine = withMine({}, mineKey.personGone('Lena: Brno office'), 'yes');
   assert.equal(isGone(mine, 'Lena: Brno office'), true);
   assert.equal(isGone(mine, 'Lena'), false);
+});
+
+test("their words to me are worked out once per person and kept, the same as reading them fresh", () => {
+  const anna = who('Anna Berg');
+  const fresh = pairs(files);
+  assert.equal(theirWordsKept(fresh, anna.name), undefined);
+  const warm = keepTheirWords(fresh, anna);
+  assert.deepEqual(warm, theirWords(fresh, anna));
+  assert.equal(theirWordsKept(fresh, anna.name), warm);
+  assert.equal(theirWordsKept(fresh, 'Leo Hart'), undefined); // another person's are not taken for hers
+  assert.equal(keepTheirWords(fresh, anna), warm);
 });

@@ -7,9 +7,10 @@
 // says it in my words in place of the card, no draft button, no counts, no "last on". Parts with nothing in them
 // aren't shown. People, Me, Today and a month's "Who I talked to" open it.
 //
-// Everything down to my answers shows at once (their warm words are one pass over my replies with one pattern made
-// once). Finding my notes that name them reads every line of my life, so it waits until the page is on screen; the
-// notes and the fold then come in together below everything already shown. What every page needs once (all lines, all
+// Everything down to the draft button shows at once. Their warm words read all my replies to them, so they and my last
+// answers come in together just after the page shows, kept per person so the second visit has them at once.
+// Finding my notes that name them reads every line of my life, so it waits until the page is on screen; the notes and
+// the fold then come in together below everything already shown. What every page needs once (all lines, all
 // replies, all birthdays) is kept per life.
 
 import { router, useLocalSearchParams } from 'expo-router';
@@ -20,10 +21,10 @@ import { records, type Entry } from '../../../../core/ask.ts';
 import type { Life, Note } from '../../../../core/life.ts';
 import type { FileLife } from '../../../../core/readers.ts';
 import { chatName } from '../../../../core/me.ts';
-import { beforeCall, goneLine, goneWhen, howWeMet, isGone, theirWords, whenWeTalked } from '../../../../core/people.ts';
+import { beforeCall, goneLine, goneWhen, howWeMet, isGone, keepTheirWords, theirWordsKept, whenWeTalked, type Warm } from '../../../../core/people.ts';
 import {
   birthdayLine,
-  birthdays,
+  birthdaysKept,
   busiestMonths,
   busiestToShow,
   byYear,
@@ -35,7 +36,6 @@ import {
   mentions,
   repliesHeading,
   stacked as isStacked,
-  type Birthday,
 } from '../../../../core/person.ts';
 import { pairs, type Pair } from '../../../../core/twin.ts';
 import { Lines } from '../../../../ui/ask/lines';
@@ -54,7 +54,6 @@ const WARM_STEP = 5;
 // worked out once per life and kept while it lasts, so the second person's page opens without reading it all again
 const allLines = new WeakMap<Life, { files: FileLife; notes: Note[]; lines: Entry[] }>();
 const allPairs = new WeakMap<FileLife, Pair[]>();
-const allBirthdays = new WeakMap<Life, Map<string, Birthday>>();
 const allEnds = new WeakMap<Life, string>();
 
 function linesOf(life: Life, files: FileLife, notes: Note[]): Entry[] {
@@ -80,12 +79,20 @@ export default function PersonPage() {
   const person = life?.people.find((p) => p.name === name);
   const found = useMemo(() => keep(allPairs, files, () => pairs(files)), [files]);
   const replies = useMemo(() => (person ? lastReplies(found, person) : []), [found, person]);
-  // one pass over my replies with one pattern made once: quick enough to show with the page
-  const warm = useMemo(() => (person ? theirWords(found, person) : []), [found, person]);
+  // their warm words read all my replies to them (a long chat has thousands): worked out just after the page shows, kept
+  // per person, so the second time they are there at once
+  const keptWarm = person ? theirWordsKept(found, person.name) : undefined;
+  const [laterWarm, setLaterWarm] = useState<{ who: string; warm: Warm[] } | null>(null);
+  useEffect(() => {
+    if (!person || theirWordsKept(found, person.name)) return;
+    const handle = setTimeout(() => setLaterWarm({ who: person.name, warm: keepTheirWords(found, person) }), 0);
+    return () => clearTimeout(handle);
+  }, [found, person]);
   const [warmShown, setWarmShown] = useState(WARM_FIRST);
   const drafts = useMemo(() => (person ? canDraft(found, person) : false), [found, person]);
   const end = useMemo(() => (life ? keep(allEnds, life, () => chatsEnd(life.people)) : ''), [life]);
-  const birthday = useMemo(() => (life && person ? keep(allBirthdays, life, () => birthdays(life)).get(person.name) : undefined), [life, person]);
+  // from my calendar, notes, posts and my own chat replies; People works it out after it shows, so it is usually ready
+  const birthday = useMemo(() => (life && person ? birthdaysKept(life, files.replies).get(person.name) : undefined), [life, files, person]);
   const years = useMemo(() => (person ? byYear(files.talk, person.name) : []), [files, person]);
   const months = useMemo(() => (person ? busiestToShow(busiestMonths(files.talk, person.name)) : []), [files, person]);
   // from my notes in the months only (a few hundred), so it's there as the page opens
@@ -120,6 +127,9 @@ export default function PersonPage() {
   // someone who has died: the page goes quiet, no draft, no counts, no "last on" as if waiting
   const gone = isGone(mine, person.name);
   const more = ready ? Math.min(STEP, ready.length - shown) : 0;
+  // their words and my answers come in together just after the page shows, below everything already there, so nothing
+  // already shown moves
+  const warm = keptWarm ?? (laterWarm?.who === person.name ? laterWarm.warm : null);
   const talked = whenWeTalked(person, years, months, mine);
 
   return (
@@ -155,7 +165,7 @@ export default function PersonPage() {
         </View>
       ) : null}
 
-      {warm.length ? (
+      {warm?.length ? (
         <>
           <SectionHeading title={`${first}'s words to me`} />
           <TheirWords words={warm.slice(0, warmShown)} />
@@ -165,7 +175,7 @@ export default function PersonPage() {
         </>
       ) : null}
 
-      {replies.length ? (
+      {warm && replies.length ? (
         <>
           <SectionHeading title={repliesHeading(person)} />
           <Replies found={replies} />

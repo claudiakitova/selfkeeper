@@ -6,7 +6,7 @@ import { gunzipSync } from 'node:zlib';
 
 import { records } from '../src/core/ask.ts';
 import { buildLife, type Person } from '../src/core/life.ts';
-import { lately } from '../src/core/moments.ts';
+import { lately, type Replied } from '../src/core/moments.ts';
 import {
   busiestMonths,
   busiestToShow,
@@ -14,6 +14,7 @@ import {
   answeredLine,
   birthdayLine,
   birthdays,
+  birthdaysKept,
   canDraft,
   chatsEnd,
   draftButton,
@@ -230,4 +231,14 @@ test('the heading over my newest chats says how old they are when they are not r
   assert.deepEqual(latelyHeading('2025-06', '2025-08', '2025-09-02'), { title: 'Lately', detail: 'June to August 2025', old: false });
   assert.equal(latelyHeading('2025-06', '2025-08', '2025-11-30').old, false); // three months is still lately
   assert.equal(latelyHeading('2025-06', '2025-08', '2025-12-01').old, true);
+});
+
+test("a person's page gets birthdays from my chat replies too, worked out once per life and its replies", () => {
+  const replies: Replied = [['2024-07-02', 'Daniel Ross', 'see you tonight', 'Happy birthday, Daniel!']];
+  const without = birthdaysKept(life, []);
+  assert.equal(without.get('Daniel Ross'), birthdays(life).get('Daniel Ross'));
+  const kept = birthdaysKept(life, replies);
+  assert.deepEqual(kept.get('Daniel Ross') ?? null, birthdays(life, replies).get('Daniel Ross') ?? null);
+  assert.ok(kept.get('Daniel Ross'), 'my "Happy birthday, Daniel!" in a chat tells his birthday');
+  assert.equal(birthdaysKept(life, replies), kept); // kept: the second page finds it ready
 });
