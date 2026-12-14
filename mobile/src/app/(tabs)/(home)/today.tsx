@@ -8,18 +8,15 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, View } from 'react-native';
 
-import { summary } from '../../../core/ask.ts';
 import type { Note } from '../../../core/life.ts';
 import { building } from '../../../core/progress.ts';
 import { SAMPLE_PERSON } from '../../../core/sample.ts';
 import { anyoneGone, marksOf, quietDays, yearLines } from '../../../core/thisday.ts';
 import type { Mine } from '../../../core/mine.ts';
-import { askExample, backInTouch, dailyQuestions, dataEnd, dataNotice, dateLabel, greeting, newNote, upcoming, yearlyDates, type Coming } from '../../../core/today.ts';
+import { backInTouch, dataEnd, dataNotice, dateLabel, greeting, newNote, upcoming, yearlyDates, type Coming } from '../../../core/today.ts';
 import { Label, Pill, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
-import { sharedRecords } from '../../../ui/records';
 import { Loading } from '../../../ui/start';
-import { AskField } from '../../../ui/today/AskField';
 import { BackInTouch } from '../../../ui/today/BackInTouch';
 import { BuildingCard, SampleCard } from '../../../ui/today/Building';
 import { ComingUp } from '../../../ui/today/ComingUp';
@@ -53,23 +50,6 @@ export default function Today() {
   }, [notes]);
   useFocusEffect(useCallback(() => () => setSaved(null), []));
 
-  const found = useMemo(() => (life ? sharedRecords(files, life, notes) : []), [life, files, notes]);
-  const questions = useMemo(() => (life ? dailyQuestions(life, found, today) : []), [life, found, today]);
-  // The example's answer needs Ask's word index, which on a life of real size takes a phone over a second to build the
-  // first time. So Today shows first, and the example comes a moment after; Ask then finds the index ready.
-  const [example, setExample] = useState<ReturnType<typeof askExample>>(null);
-  useEffect(() => {
-    if (!life) return undefined;
-    let on = true;
-    const wait = setTimeout(() => {
-      const next = askExample(life, today, (question) => summary(found, question, today)?.text ?? null, questions);
-      if (on) setExample(next);
-    }, 400);
-    return () => {
-      on = false;
-      clearTimeout(wait);
-    };
-  }, [life, found, today, questions]);
   const placeOf = useCallback((id: string) => photos.get(id)?.place, [photos]);
   // this day in other years: from the index of moments built once for the life (Me has usually built it already)
   const years = useMemo(() => (life ? yearLines(life, today, placeOf, files.replies, mine) : { lines: [], years: 0 }), [life, today, placeOf, files, mine]);
@@ -140,9 +120,6 @@ export default function Today() {
       {saved ? <Saved note={saved} today={today} /> : null}
 
       <DayLine today={today} />
-
-      {questions.length || example ? <Label>Worth asking today</Label> : null}
-      <AskField field={false} questions={questions} example={example} />
 
       {!sample && usesPhotos && access === 'limited' ? <LimitedPhotos onPicked={readAgain} /> : null}
       {importing ? <Importing {...importing} /> : null}

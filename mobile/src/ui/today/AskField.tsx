@@ -1,6 +1,6 @@
-// The main thing on Today: the field where I ask about my life, one question with its answer from my own numbers (so I
-// see what asking gives before I type), and two questions about this time of year. I type right here; sending, or a tap
-// on the example or a question, opens Ask with the question already asked.
+// The app's one field for asking, on Me ("Ask myself"): I type right here, and sending opens Ask with the question
+// already asked. It can also show one question with its answer from my own numbers and two questions about this time
+// of year (today.ts: askExample, dailyQuestions), which open Ask the same way; Today no longer shows them.
 
 import { router } from 'expo-router';
 import { useState } from 'react';
