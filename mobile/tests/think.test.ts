@@ -9,7 +9,9 @@ import { records, type Entry } from '../src/core/ask.ts';
 import { buildLife } from '../src/core/life.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife, readFiles } from '../src/core/readers.ts';
-import { mattering, thinking } from '../src/core/think.ts';
+import { mattering, outsideCare, thinking } from '../src/core/think.ts';
+import { inCare } from '../src/core/chapters.ts';
+import { mineKey, withMine } from '../src/core/mine.ts';
 import { exportEntries, folderFiles } from './walk.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
@@ -68,4 +70,21 @@ test('a reason goes to the nearest choice only', () => {
   const why = new Map(mind.choices.map((choice) => [choice.text, choice.why.map((quote) => quote.text)]));
   assert.deepEqual(why.get('Moved in with Leo: The flat near the park.'), ['We wanted a home with room for both our desks.']);
   assert.deepEqual(why.get('Started pottery class'), []); // the reason for the move isn't the reason for the class
+});
+
+test('nothing from a time in care: no choice made then, no reason or value written then', async () => {
+  const mind = thinking(await mira());
+  const kran = mind.choices.find((choice) => choice.text === 'I left Studio Kran');
+  assert.ok(kran);
+  const year = kran.day.slice(0, 4);
+  const mine = withMine({}, mineKey.care(year), 'yes');
+  const held = outsideCare(mind, (day) => inCare(mine, day));
+  const days = [...held.choices.flatMap((choice) => [choice, ...choice.why]), ...held.values].map((quote) => quote.day);
+  assert.ok(days.length);
+  assert.ok(days.every((day) => !day.startsWith(year)));
+  assert.ok(held.left > 0);
+  // no marks: all of it, and nothing said as held back
+  const all = outsideCare(mind, () => false);
+  assert.deepEqual({ choices: all.choices, values: all.values }, mind);
+  assert.equal(all.left, 0);
 });

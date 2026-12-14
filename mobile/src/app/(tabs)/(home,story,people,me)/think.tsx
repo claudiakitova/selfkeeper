@@ -4,16 +4,18 @@
 // when I said such things more than once (core/think.ts: mattering). Each choice says, in words, where it's from (the
 // icon says it only to the eye). Reading a long life takes
 // a phone a second or more, so the screen opens first and fills in after, the reading is kept for as long as the life
-// doesn't change, and long lists show a first part with "Show more".
+// doesn't change, and long lists show a first part with "Show more". Nothing from a year or month I marked to handle
+// with care shows here (core/think.ts: outsideCare): those words are in My story, when I open that time.
 
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { saysWhatMatters } from '../../../core/about.ts';
+import { keptOwnWord, saysWhatMatters } from '../../../core/about.ts';
+import { inCare } from '../../../core/chapters.ts';
 import { records } from '../../../core/ask.ts';
 import { when } from '../../../core/dates.ts';
-import { mattering, thinking, type Choice, type Mind, type Quote } from '../../../core/think.ts';
+import { mattering, outsideCare, thinking, type Choice, type Mind, type Quote } from '../../../core/think.ts';
 import { Button, Card, Group, Icon, IconTile, Screen, T, type IconName } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { Section } from '../../../ui/me/parts';
@@ -39,7 +41,7 @@ const STEP = 12;
 const open = (day: string) => router.push(day.length >= 7 ? `/month/${day.slice(0, 7)}` : `/year/${day}`);
 
 export default function Think() {
-  const { life, files, notes, source, changePrefs } = useLife();
+  const { life, files, notes, source, changePrefs, mine } = useLife();
   const [, readNow] = useState(0);
   const [choices, setChoices] = useState(STEP);
   // read after the screen is up, so the tap that opens it answers at once
@@ -48,16 +50,25 @@ export default function Think() {
     const later = setTimeout(() => {
       const mind = thinking(records(files, life, notes, false));
       read.set(life, mind);
-      // a few sentences of my own are kept for Me (the How I think row, and "What matters to me" in About me), so Me
-      // needn't read every line at each start: the ones where I say what I want, love or believe first
-      const said = [...mind.values.map((quote) => quote.text).filter(saysWhatMatters), ...mind.choices.flatMap((choice) => choice.why.map((quote) => quote.text))];
-      const lines = said.filter((text) => text.length <= 90);
-      changePrefs({ ownWords: { of: source ?? '', lines: [...new Set(lines)].slice(0, 12) } });
+      // a few sentences of my own are kept for Me (the How I think row, Something good, and "What matters to me" in
+      // About me), so Me needn't read every line at each start: the ones where I say what I want, love or believe first.
+      // Each is kept with its day, so the places that show them leave out a time I marked to handle with care, also
+      // one I mark later (core/about.ts: readOwnWords, ownWordsShown).
+      const said = [...mind.values.filter((quote) => saysWhatMatters(quote.text)), ...mind.choices.flatMap((choice) => choice.why)];
+      const seen = new Set<string>();
+      const lines: string[] = [];
+      for (const quote of said) {
+        if (quote.text.length > 90 || seen.has(quote.text)) continue;
+        seen.add(quote.text);
+        lines.push(keptOwnWord({ day: quote.day, text: quote.text }));
+      }
+      changePrefs({ ownWords: { of: source ?? '', lines: lines.slice(0, 12) } });
       readNow((n) => n + 1);
     }, 60);
     return () => clearTimeout(later);
   }, [life, files, notes, source, changePrefs]);
-  const mind = life ? read.get(life) : undefined;
+  const all = life ? read.get(life) : undefined;
+  const mind = useMemo(() => (all ? outsideCare(all, (day) => inCare(mine, day)) : undefined), [all, mine]);
   const values = useMemo(() => (mind ? mattering(mind) : []), [mind]);
   if (!life) return <Loading />;
   if (!mind) {
@@ -99,6 +110,11 @@ export default function Think() {
           <Section>What matters to me</Section>
           <Quotes quotes={values} />
         </>
+      ) : null}
+      {mind.left ? (
+        <T kind="small" soft>
+          Words from the times I keep with care are not shown here. They are in My story, when I open those times.
+        </T>
       ) : null}
     </Screen>
   );

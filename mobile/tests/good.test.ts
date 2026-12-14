@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
-import { allowed, goodOrder, goodThings, warm, type Good } from '../src/core/good.ts';
+import { allowed, GONE_WORDS, goodOrder, goodThings, warm, type Good } from '../src/core/good.ts';
 import { buildLife } from '../src/core/life.ts';
 import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
@@ -15,7 +15,10 @@ const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf
 const { photos, files } = sampleFromJson(JSON.parse(read('../src/data/sample-life.json').toString()));
 const life = buildLife(photos, [], [], towns, files);
 const photoMap = new Map(photos.map((p) => [p.id, p]));
-const OWN = ['I want to make things, not just sell them.', 'We wanted a home with room for both our desks.'];
+const OWN = [
+  { day: '2024-02-11', text: 'I want to make things, not just sell them.' },
+  { day: '2023-05-02', text: 'We wanted a home with room for both our desks.' },
+];
 const goods = goodThings(life, files.replies, photoMap, OWN);
 const words = (list: Good[]) => list.flatMap((g) => (g.kind === 'words' ? [`${g.person}: ${g.said}`] : []));
 
@@ -49,18 +52,24 @@ test('one photo a month with its day and place, and my own lines that say what m
   assert.deepEqual(goods.filter((g) => g.kind === 'mine').map((g) => g.kind === 'mine' && g.text), ['I want to make things, not just sell them.']);
 });
 
-test('never from someone kept quiet or a time marked care; someone gone is welcome unless also quiet', () => {
+test('never from someone kept quiet or a time marked care; someone gone only where the screen asks for their words', () => {
   let mine: Mine = withMine({}, mineKey.personQuiet('Sofia Lind'), 'yes');
   mine = withMine(mine, mineKey.personGone('Grandpa'), 'March 2026');
   mine = withMine(mine, mineKey.care('2023'), 'yes');
   mine = withMine(mine, mineKey.care('2024-05'), 'yes');
   const order = goodOrder(goods, mine, '2026-12-13');
   assert.ok(!words(order).some((line) => line.startsWith('Sofia Lind')));
-  assert.ok(words(order).some((line) => line.startsWith('Grandpa')));
-  assert.ok(order.every((g) => g.kind === 'mine' || (!g.day.startsWith('2023') && !g.day.startsWith('2024-05'))));
+  // from Me and the hard-day page (GONE_WORDS): no words of someone who has died, with nothing saying so
+  assert.equal(GONE_WORDS, false);
+  assert.ok(!words(order).some((line) => line.startsWith('Grandpa')));
+  assert.ok(words(goodOrder(goods, mine, '2026-12-13', true)).some((line) => line.startsWith('Grandpa')));
+  assert.ok(order.every((g) => !g.day.startsWith('2023') && !g.day.startsWith('2024-05')));
   mine = withMine(mine, mineKey.personQuiet('Grandpa'), 'yes');
-  assert.ok(!words(goodOrder(goods, mine, '2026-12-13')).some((line) => line.startsWith('Grandpa')));
-  assert.equal(allowed({ kind: 'mine', key: 'm', text: 'x' }, mine), true);
+  assert.ok(!words(goodOrder(goods, mine, '2026-12-13', true)).some((line) => line.startsWith('Grandpa')));
+  assert.equal(allowed({ kind: 'mine', key: 'm', text: 'x', day: '2025-01-02' }, mine), true);
+  // a line of my own from a time in care stays there
+  assert.equal(allowed({ kind: 'mine', key: 'm', text: 'x', day: '2023-06' }, mine), false);
+  assert.ok(!goodOrder(goods, withMine({}, mineKey.care('2024'), 'yes'), '2026-12-13').some((g) => g.kind === 'mine'));
 });
 
 test('every good thing once, kinds in turn, nothing twice in a row, and another order another day', () => {

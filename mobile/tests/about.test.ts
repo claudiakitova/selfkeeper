@@ -7,6 +7,9 @@ import { gunzipSync } from 'node:zlib';
 import {
   aboutLines,
   bornYear,
+  keptOwnWord,
+  ownWordsShown,
+  readOwnWords,
   dayInWords,
   draftAbout,
   firstEmpty,
@@ -36,7 +39,10 @@ const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf
 const { photos, files } = sampleFromJson(JSON.parse(read('../src/data/sample-life.json').toString()));
 const life = buildLife(photos, [], [], towns, files);
 const TODAY = '2026-12-13';
-const OWN_WORDS = ['We wanted a home with room for both our desks.', 'I want to make things, not just sell them.'];
+const OWN_WORDS = [
+  { day: '2023-05-02', text: 'We wanted a home with room for both our desks.' },
+  { day: '2024-02-11', text: 'I want to make things, not just sell them.' },
+];
 
 test("Mira's lines are drafted from her homes, her chats, LinkedIn and her own words, each with its source", () => {
   const drafts = draftAbout({ life, work: files.work, ownWords: OWN_WORDS, mine: {}, today: TODAY });
@@ -189,4 +195,20 @@ test('typing for a new note to myself and for changing another are kept apart', 
   typing = withTyping(typing, 'new', '   ');
   assert.equal(typed(typing, 'new'), null);
   assert.equal(typed(typing, 'n1'), 'Pixel needs food at 8.');
+});
+
+test('my own sentences keep their day; one from a time in care is not drafted as what matters to me', () => {
+  const kept = OWN_WORDS.map(keptOwnWord);
+  assert.deepEqual(readOwnWords(kept), OWN_WORDS);
+  // kept before days were: left out, since a time in care can't be told
+  assert.deepEqual(readOwnWords(['I want to make things, not just sell them.']), []);
+  assert.deepEqual(readOwnWords(['2021\tI want a garden.', '2021-07\tI love Brno.']), [
+    { day: '2021', text: 'I want a garden.' },
+    { day: '2021-07', text: 'I love Brno.' },
+  ]);
+  const care = withMine({}, mineKey.care('2024'), 'yes');
+  assert.deepEqual(ownWordsShown(OWN_WORDS, care), [OWN_WORDS[0]]);
+  assert.deepEqual(ownWordsShown(OWN_WORDS, withMine({}, mineKey.care('2024-02'), 'yes')), [OWN_WORDS[0]]);
+  assert.equal(draftAbout({ life, work: files.work, ownWords: OWN_WORDS, mine: care, today: TODAY }).matters, undefined);
+  assert.ok(draftAbout({ life, work: files.work, ownWords: OWN_WORDS, mine: {}, today: TODAY }).matters);
 });

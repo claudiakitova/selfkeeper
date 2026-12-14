@@ -135,3 +135,21 @@ export function mattering(mind: Mind): Quote[] {
   const left = mind.values.filter((quote) => !shown.has(keyOf(quote)));
   return left.length >= MIN_VALUES ? left : [];
 }
+
+/**
+ * The same reading without what comes from a time I marked to handle with care (`held` says whether a day is in one,
+ * chapters.ts: inCare): a choice made then, a reason written then, a sentence about what matters written then. Such a
+ * time is opened only when I open it, from My story. Phone only: the marks are what I typed on the phone, so think.py has
+ * no twin of this. `left` is how many quotes were held back, so the screen can say that some are.
+ */
+export function outsideCare(mind: Mind, held: (day: string) => boolean): Mind & { left: number } {
+  let left = 0;
+  const keep = <Q extends Quote>(quotes: Q[]): Q[] =>
+    quotes.filter((quote) => {
+      if (!held(quote.day)) return true;
+      left += 1;
+      return false;
+    });
+  const choices = keep(mind.choices).map((choice) => ({ ...choice, why: keep(choice.why) }));
+  return { choices, values: keep(mind.values), left };
+}

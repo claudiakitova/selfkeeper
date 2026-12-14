@@ -19,7 +19,7 @@ import { SAMPLE_PERSON } from '../../../core/sample.ts';
 import { memories } from '../../../core/today.ts';
 import { Button, Card, Group, Icon, IconTile, Pill, Row, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
-import { AboutMe } from '../../../ui/me/about';
+import { AboutMe, useOwnWords } from '../../../ui/me/about';
 import { Face, Section } from '../../../ui/me/parts';
 import { QuestionCard } from '../../../ui/questions/QuestionCard';
 import { useColors } from '../../../ui/theme';
@@ -29,7 +29,9 @@ import { AskField } from '../../../ui/today/AskField';
 const dayNumber = (day: string) => Math.floor(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10))) / 86400000);
 
 export default function Me() {
-  const { source, usesPhotos, life, photos, files, me, checklist, today, myNameTyped, ownWords, changePrefs, mine: myWords, notes } = useLife();
+  const { source, usesPhotos, life, photos, files, me, checklist, today, myNameTyped, changePrefs, mine: myWords, notes } = useLife();
+  // my own sentences, none from a time I keep with care
+  const { shown: ownWords } = useOwnWords();
   const sample = source === 'sample';
   const c = useColors();
   const hasData = topNumbers(life, 0).length > 0;
@@ -37,7 +39,7 @@ export default function Me() {
   const name = sample ? SAMPLE_PERSON : myName(myNameTyped ? [myNameTyped] : me, files.me);
   const placeOf = useCallback((id: string) => photos.get(id)?.place, [photos]);
   const memory = useMemo(() => (life ? (memories(life, today, placeOf, files.replies, myWords).cards[0] ?? null) : null), [life, today, placeOf, files, myWords]);
-  const ownLine = ownWords.length ? ownWords[dayNumber(today) % ownWords.length] : null;
+  const ownLine = ownWords.length ? ownWords[dayNumber(today) % ownWords.length].text : null;
   // when I said I was born (my answer, or a note of mine that says so): my notes are few, never every line of a life
   const born = useMemo(() => bornYear(myWords, [...notes, ...fileNotes(files)]), [myWords, notes, files]);
   // my name, typed right here when Selfkeeper doesn't know it
