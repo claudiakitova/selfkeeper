@@ -73,6 +73,28 @@ export function inCare(mine: Mine, day: string): boolean {
   return careOf(mine, day) !== null;
 }
 
+/** "2021-12" → "2022-01". */
+const nextMonth = (month: string) => {
+  const [y, m] = month.split('-').map(Number);
+  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+};
+
+/**
+ * The first time I handle with care that any day from `from` to `until` falls in (days, months or years, both ends
+ * kept), with the month it starts touching care, or null. A trip that starts in July and runs into a month I handle with
+ * care is in care too: every day counts, not only the first. `opened` is a time whose own mark is already opened on this
+ * page (a year's page I chose to open), so its mark alone doesn't count again; a month marked inside it still does.
+ * Care marks are only months and years, so this looks at each month once.
+ */
+export function careWithin(mine: Mine, from: string, until: string, opened = ''): { time: string; line: string; month: string } | null {
+  const last = until.length === 4 ? `${until}-12` : until.slice(0, 7);
+  for (let month = from.length === 4 ? `${from}-01` : from.slice(0, 7); month <= last; month = nextMonth(month)) {
+    const care = careOf(mine, month);
+    if (care && care.time !== opened) return { ...care, month };
+  }
+  return null;
+}
+
 /** What is kept for a care mark: my line, or "yes" when I wrote none. */
 export const careValue = (line: string) => line.trim() || 'yes';
 

@@ -172,7 +172,8 @@ export function tripPage(life: Life, files: Files, start: string, photoOf: Photo
   };
 }
 
-/** What a step to another trip is called: my name for it, or its places, and its year ("Istanbul, 2023"). */
-export function tripStep(trip: Pick<Trip, 'note' | 'places' | 'start'>): string {
-  return `${tripName(trip)}, ${trip.start.slice(0, 4)}`;
+/** What a step to another trip is called: my name for it, or its places, and its year ("Istanbul, 2023"). A trip in a
+ * time I handle with care (`inCare`) says only its year ("A trip in 2021"): its page asks first, and its name stays there. */
+export function tripStep(trip: Pick<Trip, 'note' | 'places' | 'start'>, inCare = false): string {
+  return inCare ? `A trip in ${trip.start.slice(0, 4)}` : `${tripName(trip)}, ${trip.start.slice(0, 4)}`;
 }

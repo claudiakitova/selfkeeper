@@ -8,6 +8,7 @@ import { gunzipSync } from 'node:zlib';
 import {
   careOf,
   careValue,
+  careWithin,
   chapterAt,
   chapterKey,
   chapterKeys,
@@ -179,6 +180,25 @@ test('a year or a month I handle with care, with my own line or none', () => {
   assert.equal(inCare(mine, '2023-03-30'), true);
   assert.equal(careValue('The year Dad died. '), 'The year Dad died.');
 });
+test('a trip is in care when any of its days is, not only its first; a year I opened counts once', () => {
+  const mine = withMine({}, mineKey.care('2021-08'), 'The summer in Lisbon.');
+  // starts in July, outside care, and runs into August
+  assert.deepEqual(careWithin(mine, '2021-07-28', '2021-08-03'), { time: '2021-08', line: 'The summer in Lisbon.', month: '2021-08' });
+  assert.equal(careWithin(mine, '2021-07-01', '2021-07-31'), null);
+  assert.equal(careWithin(mine, '2021-09-01', '2021-09-04'), null);
+  // across a new year, into a year marked whole
+  const year = withMine({}, mineKey.care('2022'), 'yes');
+  assert.deepEqual(careWithin(year, '2021-12-29', '2022-01-02'), { time: '2022', line: '', month: '2022-01' });
+  assert.equal(careWithin(year, '2021-12-01', '2021-12-31'), null);
+  // years as the ends: a chapter from 2019 to 2025
+  assert.equal(careWithin(mine, '2019', '2025')?.month, '2021-08');
+  // on 2022's own page, opened: the year's mark is already passed, a month marked inside it is not
+  assert.equal(careWithin(year, '2022-03-01', '2022-03-05', '2022'), null);
+  const both = withMine(year, mineKey.care('2022-03'), 'yes');
+  assert.equal(careWithin(both, '2022-03-01', '2022-03-05', '2022')?.month, '2022-03');
+  assert.equal(careWithin({}, '2019', '2025'), null);
+});
+
 test('who was there: three to five people of a chapter by first name, never someone I keep quiet', () => {
   const book = storyBook(life, '2026-12-13');
   const ranked = book.people.get(book.chapters[0].from) ?? [];

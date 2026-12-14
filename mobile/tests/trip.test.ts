@@ -43,6 +43,8 @@ test('Mira: the Japan trip has its own page, words first', () => {
   assert.equal(page.before?.places[0], 'Istanbul');
   assert.equal(page.after, null);
   assert.equal(tripStep(page.before as NonNullable<typeof page.before>), 'Istanbul, 2023');
+  // a trip in a time I handle with care is named on the step by its year only; its page asks first
+  assert.equal(tripStep(page.before as NonNullable<typeof page.before>, true), 'A trip in 2023');
   // no em dash anywhere on the page
   assert.ok(!JSON.stringify(page).includes('—'));
 });

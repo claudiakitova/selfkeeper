@@ -7,7 +7,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { count, monthTitle, when } from '../../../../core/dates.ts';
-import { inCare } from '../../../../core/chapters.ts';
+import { careWithin } from '../../../../core/chapters.ts';
 import { tripCover } from '../../../../core/story.ts';
 import { dayName, tripPage, tripStep, type Written } from '../../../../core/trip.ts';
 import { Avatar, Button, Icon, Screen, T } from '../../../../ui/kit';
@@ -39,12 +39,13 @@ export default function TripScreen() {
       </Screen>
     );
   }
-  // a trip in a time I handle with care asks first, like its year and month
-  if (inCare(mine, page.trip.start) && !open) {
+  // a trip that touches a time I handle with care on any of its days asks first, like its year and month
+  const care = careWithin(mine, page.trip.start, page.trip.end);
+  if (care && !open) {
     return (
       <Screen padTop={false}>
         <Stack.Screen options={{ title: '' }} />
-        <CareGate title={page.title} time={page.trip.start.slice(0, 7)} onOpen={() => setOpen(true)} />
+        <CareGate title={page.title} time={care.month} onOpen={() => setOpen(true)} />
       </Screen>
     );
   }
@@ -130,8 +131,8 @@ export default function TripScreen() {
       ) : null}
 
       <StepLinks
-        before={page.before ? { title: tripStep(page.before), go: () => router.replace({ pathname: '/trip/[id]', params: { id: page.before?.start ?? '' } }) } : undefined}
-        after={page.after ? { title: tripStep(page.after), go: () => router.replace({ pathname: '/trip/[id]', params: { id: page.after?.start ?? '' } }) } : undefined}
+        before={page.before ? { title: tripStep(page.before, careWithin(mine, page.before.start, page.before.end) !== null), go: () => router.replace({ pathname: '/trip/[id]', params: { id: page.before?.start ?? '' } }) } : undefined}
+        after={page.after ? { title: tripStep(page.after, careWithin(mine, page.after.start, page.after.end) !== null), go: () => router.replace({ pathname: '/trip/[id]', params: { id: page.after?.start ?? '' } }) } : undefined}
         up={{ title: `All of ${monthTitle(page.months[0])}`, go: () => router.navigate(`/month/${page.months[0]}`) }}
       />
       {page.months.length > 1 ? (
