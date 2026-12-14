@@ -101,14 +101,25 @@ test('a year or a month I keep with care is not on the page at all, and is never
   // a cared month nearby is not reached into: Mar 1 does not reach back to a February I keep with care
   const feb = buildLife([], [{ id: 'a', date: '2024-02-28', title: 'The hospital', note: '' }], [], towns);
   assert.deepEqual(shown(yearLines(feb, '2026-03-01', undefined, [], { [mineKey.care('2024-02')]: 'yes' }).lines), ['2024: nothing kept']);
-  // two empty years with a cared year between them are not one line
+  // a cared year inside a run of empty years neither breaks the run nor shows at its edge (checker, round 5): two
+  // lines around it, "2022: nothing kept" and "2020: nothing kept", would point at 2021 every day
   const folded = buildLife([], [{ id: 'a', date: '2019-05-01', title: 'x', note: '' }, { id: 'b', date: '2023-05-01', title: 'y', note: '' }], [], towns);
   assert.deepEqual(shown(yearLines(folded, '2024-05-01', undefined, [], { [mineKey.care('2021')]: 'yes' }).lines), [
     '2023 · y · my note',
-    '2022: nothing kept',
-    '2020: nothing kept',
+    '2020 to 2022: nothing kept',
     '2019 · x · my note',
   ]);
+  // forty years with one in the middle in care: one run, the same words as with nothing marked
+  const long = buildLife([], [{ id: 'a', date: '1983-05-01', title: 'x', note: '' }, { id: 'b', date: '2025-05-01', title: 'y', note: '' }], [], towns);
+  const plainLong = shown(yearLines(long, '2026-05-01').lines);
+  assert.deepEqual(plainLong, ['2025 · y · my note', '1984 to 2024: nothing kept', '1983 · x · my note']);
+  for (const year of ['1984', '1985', '1991', '2024']) {
+    assert.deepEqual(shown(yearLines(long, '2026-05-01', undefined, [], { [mineKey.care(year)]: 'yes' }).lines), plainLong, year);
+  }
+  assert.deepEqual(shown(yearLines(long, '2026-05-01', undefined, [], { [mineKey.care('1991-05')]: 'yes' }).lines), plainLong);
+  // the two years on either side of one in care are never said as a pair
+  const three = buildLife([], [{ id: 'a', date: '2018-05-01', title: 'x', note: '' }, { id: 'b', date: '2022-05-01', title: 'y', note: '' }], [], towns);
+  assert.deepEqual(shown(yearLines(three, '2023-05-01', undefined, [], { [mineKey.care('2020')]: 'yes' }).lines), ['2022 · y · my note', '2019 to 2021: nothing kept', '2018 · x · my note']);
 });
 
 test('someone I marked gone or quiet is never a chat line on an ordinary day', () => {

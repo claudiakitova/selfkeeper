@@ -172,11 +172,12 @@ function coveredYears(life: Life, mine: Mine, thisYear: number): number[] {
   return out;
 }
 
-/** "2019", "2019 and 2020", "2016 to 2019". */
+/** "2019", "2019 and 2020", "2016 to 2019"; two years with a year between them (one I handle with care) are "2019 to
+ * 2021", so the line never names the two around it as if one were missing. */
 function yearsText(years: string[]): string {
   const sorted = [...years].sort();
   if (sorted.length === 1) return sorted[0];
-  if (sorted.length === 2) return `${sorted[0]} and ${sorted[1]}`;
+  if (sorted.length === 2 && Number(sorted[1]) - Number(sorted[0]) === 1) return `${sorted[0]} and ${sorted[1]}`;
   return `${sorted[0]} to ${sorted[sorted.length - 1]}`;
 }
 
@@ -204,7 +205,8 @@ function lineOfYear(life: Life, year: number, today: string, placeOf: (id: strin
  * This day, every year: one line per year my life covers, the newest first. A year's line is the best thing of that
  * exact day, or of the nearest day within three days (it then says which). Years with nothing near are folded, a run of
  * them into one quiet line ("2016 to 2019"): at forty years a line per empty year would be a wall of "nothing". A year
- * or a month I marked with care is left out altogether (no line saying it is closed: that would bring it up every day).
+ * or a month I marked with care is left out altogether (no line saying it is closed: that would bring it up every day),
+ * and a run of empty years goes on over it as if it were one of them, so no line ends or starts at it.
  * `years` is how many years the list covers.
  */
 export function yearLines(
@@ -217,16 +219,21 @@ export function yearLines(
   const thisYear = Number(today.slice(0, 4));
   const lines: YearLine[] = [];
   let empty: string[] = [];
+  // years in care since the last line: a run of empty years next to them is said over them too, so it neither stops
+  // nor starts at one ("1985 to 2024" under a line for 1983 would point at 1984)
+  let cared: string[] = [];
   const fold = () => {
-    if (empty.length) lines.push({ kind: 'nothing', years: empty, text: `${yearsText(empty)}: nothing kept` });
+    if (empty.length) lines.push({ kind: 'nothing', years: empty, text: `${yearsText([...empty, ...cared])}: nothing kept` });
     empty = [];
+    cared = [];
   };
   let years = 0;
   for (const year of coveredYears(life, mine, thisYear)) {
     const y = String(year);
-    // a year with care, or this day's month with care: not on this page at all
-    if (marked(mine, mineKey.care(y)) || marked(mine, mineKey.care(`${y}-${today.slice(5, 7)}`))) {
-      fold();
+    // a year with care, or this day's month with care: not on this page at all, and not a break in a run of empty
+    // years either, so the folded line around it never points at the year that is missing
+    if (inCare(mine, `${y}-${today.slice(5, 7)}`)) {
+      cared.push(y);
       continue;
     }
     years++;
@@ -431,7 +438,7 @@ export function weekInOtherYears(
   for (const year of coveredYears(life, mine, thisYear)) {
     if (out.length >= limit) break;
     const end = `${year}-${today.slice(5, 10) === '02-29' && !isLeap(year) ? '02-28' : today.slice(5, 10)}`;
-    if (marked(mine, mineKey.care(String(year)))) continue;
+    if (inCare(mine, String(year))) continue;
     const places = new Map<string, number>();
     const people = new Map<string, number>();
     let trip = '';
