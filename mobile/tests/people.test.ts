@@ -4,10 +4,13 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
+import { typed, withTyping } from '../src/core/about.ts';
 import { records } from '../src/core/ask.ts';
 import { buildLife, type Person } from '../src/core/life.ts';
 import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
-import { mentions } from '../src/core/person.ts';
+import { findPeople, personRowLine } from '../src/core/me.ts';
+import { lately } from '../src/core/moments.ts';
+import { busiestMonths, byYear, lastReplies, latelyInCare, mentions } from '../src/core/person.ts';
 import { pairs, type Pair } from '../src/core/twin.ts';
 import {
   beforeCall,
@@ -26,6 +29,14 @@ import {
   theirWords,
   warmth,
   whoIs,
+  GONE_TYPING,
+  diedWords,
+  outOfCare,
+  keepTheirWords,
+  theirWordsKept,
+  WHO_TYPING,
+  whenWeTalked,
+  whoWords,
   whoSuggestions,
 } from '../src/core/people.ts';
 import { Towns } from '../src/core/places.ts';
@@ -200,8 +211,22 @@ test('how we met, only when a note of mine says I met them', () => {
 test('the numbers go into When we talked; for someone who has died, only when we wrote', () => {
   const leo = who('Leo Hart');
   assert.equal(talkedLine(leo, false), 'Since Mar 14, 2021 · 1,122 messages · last on Aug 28, 2025');
-  assert.match(talkedLine(grandpa, true), /^We wrote from \w{3} \d+, \d{4} to \w{3} \d+, \d{4}\.$/);
-  assert.doesNotMatch(talkedLine(grandpa, true), /message|last/);
+  assert.match(talkedLine(grandpa, true), /^We wrote (?:from \d{4} to \d{4}|in \d{4})\.$/);
+  assert.doesNotMatch(talkedLine(grandpa, true), /message|last|\d{5}|,/);
+  assert.equal(talkedLine({ first: '2021-03-14', last: '2021-09-01', messages: 40 }, true), 'We wrote in 2021.');
+});
+
+test('the page of someone who has died shows the years we wrote in words: no fold, no bars, no counts', () => {
+  const years = byYear(files.talk, 'Grandpa');
+  const months = busiestMonths(files.talk, 'Grandpa');
+  assert.ok(years.length && months.length, 'Mira writes with Grandpa in more than one month');
+  const living = whenWeTalked(grandpa, years, months, {});
+  assert.equal(living.fold, true);
+  assert.ok(living.years.length && living.months.length);
+  const gone = whenWeTalked(grandpa, years, months, withMine({}, mineKey.personGone('Grandpa'), 'March 2026'));
+  assert.deepEqual({ fold: gone.fold, years: gone.years, months: gone.months, detail: gone.detail }, { fold: false, years: [], months: [], detail: '' });
+  assert.equal(gone.line, `We wrote from ${grandpa.first.slice(0, 4)} to ${grandpa.last.slice(0, 4)}.`);
+  assert.doesNotMatch(gone.line, /\d{5}|message|,/);
 });
 
 test('my people: only the ones I chose, A to Z', () => {
@@ -239,4 +264,106 @@ test('People with 1,200 people: my people and the suggestions are found at once'
   const took = (performance.now() - start) / 50;
   assert.equal(myPeople(many, mine).length, 12);
   assert.ok(took < 20, `took ${took} ms`);
+});
+
+test('who someone is to me is asked in the past tense once I said they have died, everywhere it is said', () => {
+  const living = whoWords('Anna', false);
+  assert.deepEqual(living, { ask: 'Who is Anna to me?', field: 'Who is Anna to me', change: 'Change who Anna is to me', close: 'One of my people: Anna' });
+  const gone = whoWords('Grandpa', true);
+  assert.deepEqual(gone, { ask: 'Who was Grandpa to me?', field: 'Who was Grandpa to me', change: 'Change who Grandpa was to me', close: 'One of my people: Grandpa' });
+  for (const words of Object.values(gone)) assert.doesNotMatch(words, /\bis\b/);
+});
+
+test("what I type about someone before Keep is kept per field and per person: two Annas and a name with a colon never share it", () => {
+  const anna = mineKey.personIs('Anna Berg');
+  const other = mineKey.personIs('Anna Novak');
+  const colon = mineKey.personIs('Lena: Brno office');
+  const lena = mineKey.personIs('Lena');
+  assert.equal(new Set([anna, other, colon, lena]).size, 4);
+  assert.notEqual(WHO_TYPING, GONE_TYPING);
+  // what I typed for Anna Berg, left before Keep, comes back for her and for no one else
+  let typing = withTyping({}, anna, 'my friend from Brno');
+  typing = withTyping(typing, colon, 'my colleague in Brno');
+  assert.equal(typed(typing, anna), 'my friend from Brno');
+  assert.equal(typed(typing, other), null);
+  assert.equal(typed(typing, lena), null);
+  assert.equal(typed(typing, colon), 'my colleague in Brno');
+  // the same words as kept are not typing; Keep or Cancel forgets it
+  assert.equal(typed(withTyping(typing, anna, 'my friend', 'my friend'), anna), null);
+  // the marks of a name with a colon stay with that name
+  const mine = withMine({}, mineKey.personGone('Lena: Brno office'), 'yes');
+  assert.equal(isGone(mine, 'Lena: Brno office'), true);
+  assert.equal(isGone(mine, 'Lena'), false);
+});
+
+test("their words to me are worked out once per person and kept, the same as reading them fresh", () => {
+  const anna = who('Anna Berg');
+  const fresh = pairs(files);
+  assert.equal(theirWordsKept(fresh, anna.name), undefined);
+  const warm = keepTheirWords(fresh, anna);
+  assert.deepEqual(warm, theirWords(fresh, anna));
+  assert.equal(theirWordsKept(fresh, anna.name), warm);
+  assert.equal(theirWordsKept(fresh, 'Leo Hart'), undefined); // another person's are not taken for hers
+  assert.equal(keepTheirWords(fresh, anna), warm);
+});
+
+test('the marks hold: no one gone or quiet, and nothing from a year or a month in care, comes out unless I asked by name', () => {
+  let mine: Mine = withMine({}, mineKey.personGone('Grandpa'), 'March 2026');
+  mine = withMine(mine, mineKey.personQuiet('Daniel Ross'), 'yes');
+  mine = withMine(mine, mineKey.care('2021'), 'yes');
+  mine = withMine(mine, mineKey.care('2024-09'), 'a hard month');
+  const marked = (name: string) => name === 'Grandpa' || name === 'Daniel Ross';
+  const cared = (day: string) => day.startsWith('2021') || day.startsWith('2024-09');
+
+  // People: suggestions and Lately never name them
+  assert.ok(!suggestClose(life, mine).some(marked));
+  const recent = lately(life, '2026-12-13');
+  assert.ok(recent && recent.people.some(([name]) => name === 'Grandpa'), 'Mira wrote with Grandpa lately');
+  assert.ok(!stillInTouch(recent.people, ([name]) => name, mine).some(([name]) => marked(name)));
+  assert.ok(!stillInTouch(recent.drifted, (d) => d.name, mine).some((d) => marked(d.name)));
+  assert.ok(!stillInTouch(recent.newer, (name) => name, mine).some(marked));
+  // Lately is not shown when its months, or the same months a year before, are in care
+  assert.equal(latelyInCare(recent.since, recent.until, mine), false);
+  assert.equal(latelyInCare(recent.since, recent.until, withMine(mine, mineKey.care('2025-07'), 'yes')), true);
+  assert.equal(latelyInCare(recent.since, recent.until, withMine(mine, mineKey.care('2024-07'), 'yes')), true);
+  assert.equal(latelyInCare(recent.since, recent.until, withMine(mine, mineKey.care('2025'), 'yes')), true);
+  // a row on People: nothing for someone who has died that reads as if they might still write
+  assert.equal(personRowLine(grandpa, null, isGone(mine, 'Grandpa')), '');
+
+  // a person's page: nothing from a time in care, and no counts for someone who has died
+  for (const person of life.people) {
+    for (const pair of lastReplies(found, person, mine)) assert.ok(!cared(pair.day), `${person.name}: my answer of ${pair.day}`);
+    for (const warm of outOfCare(theirWords(found, person), (w) => w.day, mine)) assert.ok(!cared(warm.day), `${person.name}: words of ${warm.day}`);
+    const named = mentions(lines, person, mine);
+    for (const entry of named) assert.ok(!cared(entry.day), `${person.name}: my note of ${entry.day}`);
+    for (const offer of whoSuggestions(named, person)) assert.ok(!cared(offer.day));
+    const met = howWeMet(life, person, mine);
+    assert.ok(!met || !cared(met.day));
+    const card = beforeCall(person, lastReplies(found, person, mine)[0] ?? null, met);
+    assert.doesNotMatch([card.theirs, card.mine, card.met].join(' '), /2021|Sep \d+, 2024/);
+    const talked = whenWeTalked(person, byYear(files.talk, person.name), busiestMonths(files.talk, person.name), mine);
+    assert.ok(!talked.years.some((y) => cared(y.year)) && !talked.months.some((m) => cared(m.month)), person.name);
+    if (person.name === 'Grandpa') assert.deepEqual([talked.fold, talked.years.length, talked.months.length, /\d{5}|,|message/.test(talked.line)], [false, 0, 0, false]);
+  }
+  // the ones the care marks hide are really there without them
+  assert.ok(lastReplies(found, who('Leo Hart'), {}, 1000).some((p) => cared(p.day)));
+  assert.ok(theirWords(found, who('Anna Berg')).some((w) => cared(w.day)));
+  assert.equal(howWeMet(life, who('Leo Hart'))?.day, '2021-03-14');
+  assert.ok(life.people.some((person) => mentions(lines, person).some((e) => cared(e.day))), 'my notes name someone in a care time');
+  assert.equal(howWeMet(life, who('Leo Hart'), mine), null);
+
+  // where I ask by name: finding him, choosing him, his own page saying it in my words
+  assert.deepEqual(findPeople(life.people, 'Grandpa').people.map((p) => p.name), ['Grandpa']);
+  assert.deepEqual(findPeople(life.people, 'Daniel').people.map((p) => p.name), ['Daniel Ross']);
+  assert.deepEqual(myPeople(life.people, withMine(mine, mineKey.personClose('Grandpa'), 'yes')).map((p) => p.name), ['Grandpa']);
+  assert.equal(goneLine(grandpa, goneWhen(mine, 'Grandpa')), 'Grandpa died in March 2026.');
+});
+
+test('saying someone has died is worded as something I do, never as news', () => {
+  assert.deepEqual(diedWords('Anna'), {
+    say: 'Say that Anna has died',
+    ask: 'When Anna died, in my words, if I want to say.',
+    field: 'When Anna died, if I want to say',
+  });
+  assert.match(diedWords('Anna').say, /^Say that /);
 });

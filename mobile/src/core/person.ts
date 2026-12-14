@@ -11,11 +11,44 @@ import { birthdaysIn, byTrust, type BirthdayLine, type Found } from './birthdays
 import type { Replied } from './moments.ts';
 import { personNamed } from './today.ts';
 import { latest, type Pair } from './twin.ts';
+import { inCare } from './chapters.ts';
+import type { Mine } from './mine.ts';
 
-/** "Leo Hart" → "Leo", "Book club (group)" → "Book club": a group chat keeps its whole name. */
-export function firstName(person: Pick<Person, 'name' | 'group'>): string {
+/** A person as a page names them: `short`, when given, is the name to call them by (shortName). */
+export type Named = Pick<Person, 'name' | 'group'> & { short?: string };
+
+/**
+ * "Leo Hart" → "Leo", "Book club (group)" → "Book club": a group chat keeps its whole name. A colon or a comma after the
+ * first word is not part of it: "Lena: Brno office" → "Lena". When the page gave a `short` name (shortName), that one.
+ */
+export function firstName(person: Named): string {
+  if (person.short) return person.short;
   if (person.group) return person.name.replace(/ \(group\)$/, '');
-  return person.name.trim().split(/\s+/)[0] ?? person.name;
+  const word = person.name.trim().split(/\s+/)[0] ?? person.name;
+  return word.replace(/[:;,.]+$/u, '') || word;
+}
+
+const firstsKept = new WeakMap<readonly Person[], Map<string, number>>();
+
+/**
+ * The name a person's page calls someone by: the first name ("Anna"), or the whole name when someone else in my chats
+ * has the same first name ("Anna Berg", when there is also an Anna Novak), so "Anna's words to me", "Say that Anna has
+ * died" and my notes that name her are never about the other Anna. One count of first names per list of people.
+ */
+export function shortName(person: Pick<Person, 'name' | 'group'>, people: readonly Person[]): string {
+  const first = firstName(person);
+  if (person.group) return first;
+  let firsts = firstsKept.get(people);
+  if (!firsts) {
+    firsts = new Map();
+    for (const other of people) {
+      if (other.group) continue;
+      const key = firstName(other).toLocaleLowerCase();
+      firsts.set(key, (firsts.get(key) ?? 0) + 1);
+    }
+    firstsKept.set(people, firsts);
+  }
+  return (firsts.get(first.toLocaleLowerCase()) ?? 0) > 1 ? person.name.trim() : first;
 }
 
 /** "Since Mar 14, 2021 · 1,122 messages · last on Aug 28, 2025", or "3 messages on Mar 14, 2021" for a single day. */
@@ -60,13 +93,13 @@ export function busiestToShow(months: { month: string; messages: number }[]): { 
  * newest can be months older than our last message; the heading says what they are and never "lately", and each card
  * has its date.
  */
-export function repliesHeading(person: Pick<Person, 'name' | 'group'>): string {
+export function repliesHeading(person: Named): string {
   return `My last answers to ${firstName(person)}`;
 }
 
 /** The small line under one of my answers, saying what it answered: "In answer to Anna: are you coming Sunday?" */
-export function answeredLine(pair: Pick<Pair, 'person' | 'said'>): string {
-  return `In answer to ${firstName({ name: pair.person, group: false })}: ${pair.said}`;
+export function answeredLine(pair: Pick<Pair, 'person' | 'said'>, short?: string): string {
+  return `In answer to ${firstName({ name: pair.person, group: false, short })}: ${pair.said}`;
 }
 
 /** The last day of my one-to-one chats: the newest last message of anyone. Empty when there are none. */
@@ -92,7 +125,7 @@ export function writeFirst(person: Pick<Person, 'last'>, end: string): boolean {
 }
 
 /** The words of the button on a person's page, and whether it opens the reply screen to write first. */
-export function draftButton(person: Pick<Person, 'name' | 'group' | 'last'>, end: string): { title: string; first: boolean } {
+export function draftButton(person: Named & Pick<Person, 'last'>, end: string): { title: string; first: boolean } {
   const first = writeFirst(person, end);
   return { title: first ? `Write to ${firstName(person)} first` : `Draft my reply to ${firstName(person)}`, first };
 }
@@ -139,6 +172,21 @@ export function birthdays(life: Pick<Life, 'months' | 'people'>, replies: Replie
   return out;
 }
 
+const keptBirthdays = new WeakMap<object, WeakMap<object, Map<string, Birthday>>>();
+const NO_REPLIES: Replied = [];
+
+/**
+ * Everyone's birthday (birthdays), worked out once per life and its replies and kept while they last: reading twenty
+ * thousand replies takes a moment, so People asks for it after it shows, and a person's page then finds it ready.
+ */
+export function birthdaysKept(life: Pick<Life, 'months' | 'people'>, replies: Replied = NO_REPLIES): Map<string, Birthday> {
+  let byReplies = keptBirthdays.get(life);
+  if (!byReplies) keptBirthdays.set(life, (byReplies = new WeakMap()));
+  let found = byReplies.get(replies);
+  if (!found) byReplies.set(replies, (found = birthdays(life, replies)));
+  return found;
+}
+
 /** "Birthday: March 13, from my calendar". */
 export function birthdayLine(birthday: Birthday): string {
   return `Birthday: ${monthDay(birthday.day)}, from my ${birthday.from}`;
@@ -181,20 +229,21 @@ export function names(text: string, word: string): boolean {
   return false;
 }
 
-/** My own notes, posts and diary lines that name this person by their whole name or first name, oldest first. `lines`
- * are the lines of my life (ask.ts records, without chats). */
-export function mentions(lines: Entry[], person: Pick<Person, 'name' | 'group'>): Entry[] {
+/** My own notes, posts and diary lines that name this person by their whole name or first name, oldest first, none
+ * from a year or a month I handle with care (`marks`). `lines` are the lines of my life (ask.ts records, without chats). */
+export function mentions(lines: Entry[], person: Named, marks: Mine = {}): Entry[] {
   const whole = firstName({ name: person.name, group: true });
   const words = [...new Set([whole, firstName(person)])].filter((word) => [...word].length >= 2);
   if (!words.length) return [];
-  return lines.filter((entry) => mine(entry.kind) && words.some((word) => names(entry.text, word)));
+  return lines.filter((entry) => mine(entry.kind) && words.some((word) => names(entry.text, word)) && !inCare(marks, entry.day));
 }
 
-/** My latest replies to this person, newest first, each with the message before it. None for a group chat. */
-export function lastReplies(found: Pair[], person: Pick<Person, 'name' | 'group'>, limit = 3): Pair[] {
+/** My latest replies to this person, newest first, each with the message before it. None for a group chat, and none
+ * from a year or a month I handle with care. */
+export function lastReplies(found: Pair[], person: Pick<Person, 'name' | 'group'>, mine: Mine = {}, limit = 3): Pair[] {
   if (person.group) return [];
   return latest(
-    found.filter((pair) => pair.person === person.name),
+    found.filter((pair) => pair.person === person.name && !inCare(mine, pair.day)),
     limit,
   );
 }
@@ -226,6 +275,21 @@ export function monthsWords(since: string, until: string): string {
   if (since === until) return monthTitle(until);
   if (since.slice(0, 4) === until.slice(0, 4)) return `${monthTitle(since).split(' ')[0]} to ${monthTitle(until)}`;
   return `${monthTitle(since)} to ${monthTitle(until)}`;
+}
+
+/**
+ * True when People's "Lately" would bring up a time I handle with care: a month from `since` to `until`, or the same
+ * months a year before (what "Drifted apart" weighs them against). Then the block isn't shown: it names who I talked to
+ * then, and that time comes up only when I open it.
+ */
+export function latelyInCare(since: string, until: string, marks: Mine): boolean {
+  for (let at = monthIndex(since); at <= monthIndex(until); at++) {
+    for (const back of [0, 12]) {
+      const m = at - back;
+      if (inCare(marks, `${Math.floor(m / 12)}-${String((m % 12) + 1).padStart(2, '0')}`)) return true;
+    }
+  }
+  return false;
 }
 
 /**

@@ -91,8 +91,9 @@ export function MonthRows({ months }: { months: { month: string; messages: numbe
   );
 }
 
-/** My answers, each with its day on top, my words as the main line and what they wrote, smaller, under it. */
-export function Replies({ found }: { found: Pair[] }) {
+/** My answers, each with its day on top, my words as the main line and what they wrote, smaller, under it. `first` is
+ * the name the page calls them by. */
+export function Replies({ found, first }: { found: Pair[]; first?: string }) {
   const c = useColors();
   return (
     <Group>
@@ -100,7 +101,7 @@ export function Replies({ found }: { found: Pair[] }) {
         <View
           key={`${pair.day}${i}`}
           accessible
-          accessibilityLabel={`${when(pair.day)}. I answered: ${pair.reply}. ${answeredLine(pair)}`}
+          accessibilityLabel={`${when(pair.day)}. I answered: ${pair.reply}. ${answeredLine(pair, first)}`}
           style={[styles.reply, { borderBottomWidth: i === found.length - 1 ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line }]}
         >
           <T kind="small" style={{ fontWeight: '600' }}>
@@ -110,7 +111,7 @@ export function Replies({ found }: { found: Pair[] }) {
             {pair.reply}
           </Text>
           <T kind="small" soft>
-            {answeredLine(pair)}
+            {answeredLine(pair, first)}
           </T>
         </View>
       ))}

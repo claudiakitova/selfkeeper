@@ -9,10 +9,11 @@
 // never suggest getting in touch with someone for whom outOfTouch is true, and never count at them.
 
 import type { Entry } from './ask.ts';
+import { inCare } from './chapters.ts';
 import { when } from './dates.ts';
 import type { Life, Person } from './life.ts';
 import { marked, mineKey, said, type Mine } from './mine.ts';
-import { firstName, names, personLine } from './person.ts';
+import { firstName, names, personLine, type Named } from './person.ts';
 import type { Pair } from './twin.ts';
 
 // ---------- my marks ----------
@@ -49,6 +50,11 @@ export function isClose(mine: Mine, name: string): boolean {
   return marked(mine, mineKey.personClose(name));
 }
 
+/** The stores that keep what I typed into a person's fields before Keep (ui/me/typing.ts), one per field so two fields
+ * on one page never write over each other; inside, by the field's key in mine.ts, so each person has their own. */
+export const WHO_TYPING = 'person-is-typing';
+export const GONE_TYPING = 'person-gone-typing';
+
 /** My own key for "I said no to choosing my people for now": People invites it only until then. Not one of mine.ts's
  * keys yet; the lead may move it there. */
 export const MY_PEOPLE_ASKED = 'people:my-people-asked';
@@ -59,11 +65,40 @@ const AT = /^(?:in|on|at|around|about|last|this|early|late|yesterday|today|recen
  * The line that says it, in my words: "Grandpa died in March 2026." when I said when, "Grandpa has died." when I
  * didn't. What I typed is kept as I typed it: "on March 3" reads "Grandpa died on March 3.", never "in on".
  */
-export function goneLine(person: Pick<Person, 'name' | 'group'>, whenSaid: string | null): string {
+export function goneLine(person: Named, whenSaid: string | null): string {
   const first = firstName(person);
   if (!whenSaid) return `${first} has died.`;
   const words = whenSaid.replace(/[.\s]+$/, '');
   return `${first} died ${AT.test(words) ? words : `in ${words}`}.`;
+}
+
+/**
+ * The words around who someone is to me, in the right tense: "Who is Anna to me?" for someone living, "Who was Grandpa
+ * to me?" once I said he has died, as the question card already asks it. `ask` is the link and the field's heading,
+ * `field` the field's spoken name, `change` what the row with my words says it does, `close` the spoken name of the "One
+ * of my people" box (no tense: he can still be one of my people).
+ */
+export function whoWords(first: string, gone: boolean): { ask: string; field: string; change: string; close: string } {
+  const be = gone ? 'was' : 'is';
+  return {
+    ask: `Who ${be} ${first} to me?`,
+    field: `Who ${be} ${first} to me`,
+    change: `Change who ${first} ${be} to me`,
+    close: `One of my people: ${first}`,
+  };
+}
+
+/**
+ * The words around saying someone has died, low on their page: `say` is the link, worded as something I do ("Say that
+ * Anna has died"), so the row is never taken for news about her; `ask` is the line over the field for when, `field` the
+ * field's spoken name.
+ */
+export function diedWords(first: string): { say: string; ask: string; field: string } {
+  return {
+    say: `Say that ${first} has died`,
+    ask: `When ${first} died, in my words, if I want to say.`,
+    field: `When ${first} died, if I want to say`,
+  };
 }
 
 /** The people I chose, A to Z; group chats too if I chose them. One look per person. */
@@ -98,7 +133,7 @@ export function suggestClose(life: Pick<Life, 'months' | 'people'>, mine: Mine, 
 // ---------- who they are to me: suggestions from my own lines ----------
 
 /** The words a line names someone by: the whole name and the first name, as mentions (person.ts) finds them. */
-function nameWords(person: Pick<Person, 'name' | 'group'>): string[] {
+function nameWords(person: Named): string[] {
   return [...new Set([firstName({ name: person.name, group: true }), firstName(person)])].filter((word) => [...word].length >= 2);
 }
 
@@ -112,7 +147,7 @@ const KIN =
  * date and kind as the source; the words are cut at the first sentence so a suggestion stays a line, and that line
  * must name them.
  */
-export function whoSuggestions(named: Entry[], person: Pick<Person, 'name' | 'group'>, limit = 2): { day: string; kind: string; words: string }[] {
+export function whoSuggestions(named: Entry[], person: Named, limit = 2): { day: string; kind: string; words: string }[] {
   const said = nameWords(person);
   const scored = named.map((entry) => ({ entry, kin: KIN.test(entry.text) ? 1 : 0 }));
   scored.sort((a, b) => b.kin - a.kin || (a.entry.day < b.entry.day ? 1 : a.entry.day > b.entry.day ? -1 : 0));
@@ -211,6 +246,23 @@ export function theirWords(found: Pair[], person: Pick<Person, 'name' | 'group'>
     .map(({ day, said: words }) => ({ day, said: words }));
 }
 
+const keptWords = new WeakMap<Pair[], Map<string, Warm[]>>();
+
+/** Their words to me (theirWords) when already worked out for these replies, else undefined: a page shows them at once
+ * the second time. */
+export function theirWordsKept(found: Pair[], name: string): Warm[] | undefined {
+  return keptWords.get(found)?.get(name);
+}
+
+/** Their words to me, worked out once per person and kept while my replies last. */
+export function keepTheirWords(found: Pair[], person: Pick<Person, 'name' | 'group'>): Warm[] {
+  let byName = keptWords.get(found);
+  if (!byName) keptWords.set(found, (byName = new Map()));
+  let warm = byName.get(person.name);
+  if (!warm) byName.set(person.name, (warm = theirWords(found, person)));
+  return warm;
+}
+
 // ---------- before I call ----------
 
 const MET = /(?<![\p{L}\p{N}_])(?:met|first saw|познакомил\p{L}*|встретил\p{L}*)(?![\p{L}\p{N}_])/giu;
@@ -233,16 +285,17 @@ function saysMet(text: string, words: string[]): boolean {
 }
 
 /**
- * How we met, when a note of mine says it: the oldest of my notes that says I met them. Read from my notes in the
+ * How we met, when a note of mine says it: the oldest of my notes that says I met them, never one from a time I handle
+ * with care. Read from my notes in the
  * months (a few hundred in a long life), not from every line, so it's there as the page opens.
  */
-export function howWeMet(life: Pick<Life, 'months'>, person: Pick<Person, 'name' | 'group'>): { day: string; words: string } | null {
+export function howWeMet(life: Pick<Life, 'months'>, person: Named, mine: Mine = {}): { day: string; words: string } | null {
   if (person.group) return null;
   const words = nameWords(person);
   let found: { day: string; words: string } | null = null;
   for (const month of life.months.values()) {
     for (const note of month.notes) {
-      if (note.removed) continue;
+      if (note.removed || inCare(mine, note.date)) continue;
       const text = note.note ? `${note.title}: ${note.note}` : note.title;
       if (found && note.date >= found.day) continue;
       if (saysMet(text, words)) found = { day: note.date, words: text };
@@ -270,7 +323,7 @@ export type BeforeCall = {
  * never claims more than the life has: "We last wrote on Aug 28, 2025. On Aug 21, 2025, Anna wrote: ...".
  */
 export function beforeCall(
-  person: Pick<Person, 'name' | 'group' | 'last'>,
+  person: Named & Pick<Person, 'last'>,
   latest: Pick<Pair, 'day' | 'said' | 'reply'> | null,
   met: { day: string; words: string } | null,
 ): BeforeCall {
@@ -291,6 +344,12 @@ function end(text: string): string {
   return /[.!?…)"”»]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`;
 }
 
+/** The items not from a year or a month I handle with care: what a person's page shows of their words, my answers and
+ * my notes. `dayOf` gives each item's day. A bare date (when we last wrote) is not a memory and stays. */
+export function outOfCare<T>(items: T[], dayOf: (item: T) => string, mine: Mine): T[] {
+  return items.filter((item) => !inCare(mine, dayOf(item)));
+}
+
 /** The people People's "Lately" may name (in touch most, new in my life, drifted apart): never someone who has died or
  * that I keep out of Today. `nameOf` gives each item's name as People lists it. */
 export function stillInTouch<T>(items: T[], nameOf: (item: T) => string, mine: Mine): T[] {
@@ -298,8 +357,37 @@ export function stillInTouch<T>(items: T[], nameOf: (item: T) => string, mine: M
 }
 
 /** The numbers, in "When we talked": "Since Jan 7, 2019 · 1,240 messages · last on Aug 28, 2025". For someone who has
- * died, only when we wrote, with no count and no "last on" as if waiting: "We wrote from Jan 7, 2019 to Aug 17, 2025." */
+ * died, only the years we wrote, in words, with no count and no "last on" as if waiting: "We wrote from 2019 to 2025." */
 export function talkedLine(person: Pick<Person, 'first' | 'last' | 'messages'>, gone: boolean): string {
   if (!gone) return personLine(person);
-  return person.first === person.last ? `We wrote on ${when(person.first)}.` : `We wrote from ${when(person.first)} to ${when(person.last)}.`;
+  const from = person.first.slice(0, 4);
+  const to = person.last.slice(0, 4);
+  return from === to ? `We wrote in ${from}.` : `We wrote from ${from} to ${to}.`;
+}
+
+type YearCount = { year: string; messages: number };
+type MonthCount = { month: string; messages: number };
+
+/**
+ * What a person's page shows of when we talked, decided in one place so the page can't show a count by mistake. For
+ * someone living: the line with the numbers, a bar a year and our busiest months, in a fold. For someone I said has died:
+ * only the years in words ("We wrote from 2019 to 2025."), no fold, no bars, no counts. A year or a month I handle with
+ * care is never one of the rows (its messages still count in the line): a busiest month is a link that names it.
+ */
+export function whenWeTalked(
+  person: Pick<Person, 'name' | 'first' | 'last' | 'messages'>,
+  years: YearCount[],
+  months: MonthCount[],
+  mine: Mine,
+): { line: string; fold: boolean; detail: string; years: YearCount[]; months: MonthCount[] } {
+  if (isGone(mine, person.name)) return { line: talkedLine(person, true), fold: false, detail: '', years: [], months: [] };
+  const shownYears = years.filter((y) => !inCare(mine, y.year));
+  const shownMonths = months.filter((m) => !inCare(mine, m.month));
+  return {
+    line: talkedLine(person, false),
+    fold: shownYears.length > 0,
+    detail: shownMonths.length ? 'Messages each year, and our busiest months' : 'Messages each year',
+    years: shownYears,
+    months: shownMonths,
+  };
 }
