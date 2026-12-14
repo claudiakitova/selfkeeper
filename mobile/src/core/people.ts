@@ -88,6 +88,19 @@ export function whoWords(first: string, gone: boolean): { ask: string; field: st
   };
 }
 
+/**
+ * The words around saying someone has died, low on their page: `say` is the link, worded as something I do ("Say that
+ * Anna has died"), so the row is never taken for news about her; `ask` is the line over the field for when, `field` the
+ * field's spoken name.
+ */
+export function diedWords(first: string): { say: string; ask: string; field: string } {
+  return {
+    say: `Say that ${first} has died`,
+    ask: `When ${first} died, in my words, if I want to say.`,
+    field: `When ${first} died, if I want to say`,
+  };
+}
+
 /** The people I chose, A to Z; group chats too if I chose them. One look per person. */
 export function myPeople(people: Person[], mine: Mine): Person[] {
   return people.filter((person) => isClose(mine, person.name)).sort((a, b) => a.name.localeCompare(b.name));
@@ -272,16 +285,17 @@ function saysMet(text: string, words: string[]): boolean {
 }
 
 /**
- * How we met, when a note of mine says it: the oldest of my notes that says I met them. Read from my notes in the
+ * How we met, when a note of mine says it: the oldest of my notes that says I met them, never one from a time I handle
+ * with care. Read from my notes in the
  * months (a few hundred in a long life), not from every line, so it's there as the page opens.
  */
-export function howWeMet(life: Pick<Life, 'months'>, person: Named): { day: string; words: string } | null {
+export function howWeMet(life: Pick<Life, 'months'>, person: Named, mine: Mine = {}): { day: string; words: string } | null {
   if (person.group) return null;
   const words = nameWords(person);
   let found: { day: string; words: string } | null = null;
   for (const month of life.months.values()) {
     for (const note of month.notes) {
-      if (note.removed) continue;
+      if (note.removed || inCare(mine, note.date)) continue;
       const text = note.note ? `${note.title}: ${note.note}` : note.title;
       if (found && note.date >= found.day) continue;
       if (saysMet(text, words)) found = { day: note.date, words: text };
@@ -328,6 +342,12 @@ export function beforeCall(
 /** A sentence that ends: a period added when it has no end of its own. */
 function end(text: string): string {
   return /[.!?…)"”»]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`;
+}
+
+/** The items not from a year or a month I handle with care: what a person's page shows of their words, my answers and
+ * my notes. `dayOf` gives each item's day. A bare date (when we last wrote) is not a memory and stays. */
+export function outOfCare<T>(items: T[], dayOf: (item: T) => string, mine: Mine): T[] {
+  return items.filter((item) => !inCare(mine, dayOf(item)));
 }
 
 /** The people People's "Lately" may name (in touch most, new in my life, drifted apart): never someone who has died or

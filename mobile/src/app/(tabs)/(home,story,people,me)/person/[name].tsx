@@ -21,7 +21,7 @@ import { records, type Entry } from '../../../../core/ask.ts';
 import type { Life, Note } from '../../../../core/life.ts';
 import type { FileLife } from '../../../../core/readers.ts';
 import { chatName } from '../../../../core/me.ts';
-import { beforeCall, goneLine, goneWhen, howWeMet, isGone, keepTheirWords, theirWordsKept, whenWeTalked, type Warm } from '../../../../core/people.ts';
+import { beforeCall, goneLine, goneWhen, howWeMet, isGone, keepTheirWords, outOfCare, theirWordsKept, whenWeTalked, type Warm } from '../../../../core/people.ts';
 import {
   birthdayLine,
   birthdaysKept,
@@ -81,7 +81,7 @@ export default function PersonPage() {
   // called by the first name, or by the whole name when someone else in my chats has the same first name
   const person = useMemo(() => (life && listed ? { ...listed, short: shortName(listed, life.people) } : undefined), [life, listed]);
   const found = useMemo(() => keep(allPairs, files, () => pairs(files)), [files]);
-  const replies = useMemo(() => (person ? lastReplies(found, person) : []), [found, person]);
+  const replies = useMemo(() => (person ? lastReplies(found, person, mine) : []), [found, person, mine]);
   // their warm words read all my replies to them (a long chat has thousands): worked out just after the page shows, kept
   // per person, so the second time they are there at once
   const keptWarm = person ? theirWordsKept(found, person.name) : undefined;
@@ -99,7 +99,7 @@ export default function PersonPage() {
   const years = useMemo(() => (person ? byYear(files.talk, person.name) : []), [files, person]);
   const months = useMemo(() => (person ? busiestToShow(busiestMonths(files.talk, person.name)) : []), [files, person]);
   // from my notes in the months only (a few hundred), so it's there as the page opens
-  const met = useMemo(() => (life && person ? howWeMet(life, person) : null), [life, person]);
+  const met = useMemo(() => (life && person ? howWeMet(life, person, mine) : null), [life, person, mine]);
 
   // my notes that name them, once the page is on screen; kept with whose they are, so another person's never show
   const [named, setNamed] = useState<{ who: string; entries: Entry[] } | null>(null);
@@ -126,13 +126,15 @@ export default function PersonPage() {
   const title = chatName(person);
   const first = firstName(person);
   const button = draftButton(person, end);
-  const ready = named?.who === person.name ? named.entries : null;
+  const ready = named?.who === person.name ? outOfCare(named.entries, (e) => e.day, mine) : null;
   // someone who has died: the page goes quiet, no draft, no counts, no "last on" as if waiting
   const gone = isGone(mine, person.name);
   const more = ready ? Math.min(STEP, ready.length - shown) : 0;
   // their words and my answers come in together just after the page shows, below everything already there, so nothing
   // already shown moves
-  const warm = keptWarm ?? (laterWarm?.who === person.name ? laterWarm.warm : null);
+  const allWarm = keptWarm ?? (laterWarm?.who === person.name ? laterWarm.warm : null);
+  // nothing from a year or a month I handle with care
+  const warm = allWarm ? outOfCare(allWarm, (w) => w.day, mine) : null;
   const talked = whenWeTalked(person, years, months, mine);
 
   return (

@@ -11,6 +11,8 @@ import { birthdaysIn, byTrust, type BirthdayLine, type Found } from './birthdays
 import type { Replied } from './moments.ts';
 import { personNamed } from './today.ts';
 import { latest, type Pair } from './twin.ts';
+import { inCare } from './chapters.ts';
+import type { Mine } from './mine.ts';
 
 /** A person as a page names them: `short`, when given, is the name to call them by (shortName). */
 export type Named = Pick<Person, 'name' | 'group'> & { short?: string };
@@ -227,20 +229,21 @@ export function names(text: string, word: string): boolean {
   return false;
 }
 
-/** My own notes, posts and diary lines that name this person by their whole name or first name, oldest first. `lines`
- * are the lines of my life (ask.ts records, without chats). */
-export function mentions(lines: Entry[], person: Named): Entry[] {
+/** My own notes, posts and diary lines that name this person by their whole name or first name, oldest first, none
+ * from a year or a month I handle with care (`marks`). `lines` are the lines of my life (ask.ts records, without chats). */
+export function mentions(lines: Entry[], person: Named, marks: Mine = {}): Entry[] {
   const whole = firstName({ name: person.name, group: true });
   const words = [...new Set([whole, firstName(person)])].filter((word) => [...word].length >= 2);
   if (!words.length) return [];
-  return lines.filter((entry) => mine(entry.kind) && words.some((word) => names(entry.text, word)));
+  return lines.filter((entry) => mine(entry.kind) && words.some((word) => names(entry.text, word)) && !inCare(marks, entry.day));
 }
 
-/** My latest replies to this person, newest first, each with the message before it. None for a group chat. */
-export function lastReplies(found: Pair[], person: Pick<Person, 'name' | 'group'>, limit = 3): Pair[] {
+/** My latest replies to this person, newest first, each with the message before it. None for a group chat, and none
+ * from a year or a month I handle with care. */
+export function lastReplies(found: Pair[], person: Pick<Person, 'name' | 'group'>, mine: Mine = {}, limit = 3): Pair[] {
   if (person.group) return [];
   return latest(
-    found.filter((pair) => pair.person === person.name),
+    found.filter((pair) => pair.person === person.name && !inCare(mine, pair.day)),
     limit,
   );
 }
@@ -272,6 +275,21 @@ export function monthsWords(since: string, until: string): string {
   if (since === until) return monthTitle(until);
   if (since.slice(0, 4) === until.slice(0, 4)) return `${monthTitle(since).split(' ')[0]} to ${monthTitle(until)}`;
   return `${monthTitle(since)} to ${monthTitle(until)}`;
+}
+
+/**
+ * True when People's "Lately" would bring up a time I handle with care: a month from `since` to `until`, or the same
+ * months a year before (what "Drifted apart" weighs them against). Then the block isn't shown: it names who I talked to
+ * then, and that time comes up only when I open it.
+ */
+export function latelyInCare(since: string, until: string, marks: Mine): boolean {
+  for (let at = monthIndex(since); at <= monthIndex(until); at++) {
+    for (const back of [0, 12]) {
+      const m = at - back;
+      if (inCare(marks, `${Math.floor(m / 12)}-${String((m % 12) + 1).padStart(2, '0')}`)) return true;
+    }
+  }
+  return false;
 }
 
 /**

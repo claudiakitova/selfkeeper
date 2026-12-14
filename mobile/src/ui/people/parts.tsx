@@ -10,7 +10,7 @@ import { when } from '../../core/dates.ts';
 import type { Person } from '../../core/life.ts';
 import { mineKey } from '../../core/mine.ts';
 import { firstName } from '../../core/person.ts';
-import { GONE_TYPING, WHO_TYPING, goneWhen, isClose, isGone, isQuiet, sourceWords, whoIs, whoSuggestions, whoWords, type BeforeCall, type Warm } from '../../core/people.ts';
+import { GONE_TYPING, WHO_TYPING, diedWords, goneWhen, isClose, isGone, isQuiet, sourceWords, whoIs, whoSuggestions, whoWords, type BeforeCall, type Warm } from '../../core/people.ts';
 import { Button, Card, Group, Icon, T } from '../kit';
 import { useLife } from '../LifeContext';
 import { useTyping } from '../me/typing';
@@ -319,9 +319,9 @@ export function Marks({ person }: { person: Person }) {
 
       {field.open ? (
         <View style={{ gap: 8 }}>
-          <T kind="small">{`When ${first} died, in my words, if I want to say.`}</T>
+          <T kind="small">{diedWords(first).ask}</T>
           <WordsField
-            label={`When ${first} died, if I want to say`}
+            label={diedWords(first).field}
             value={field.words}
             onChange={field.setWords}
             returned={field.returned}
@@ -340,7 +340,7 @@ export function Marks({ person }: { person: Person }) {
           <Button title="I marked this by mistake" kind="quiet" onPress={() => setMine(goneKey, null)} />
         </View>
       ) : person.group ? null : (
-        <Button title={`Say that ${first} has died`} kind="quiet" onPress={field.start} />
+        <Button title={diedWords(first).say} kind="quiet" onPress={field.start} />
       )}
     </View>
   );
