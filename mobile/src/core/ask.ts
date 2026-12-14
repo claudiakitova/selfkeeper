@@ -1628,8 +1628,9 @@ const EVER = new RegExp(
  * none, from the year nearest that time (ask.py: latest): the nearest first, the newest of those first, and in each
  * month the person's own words (MINE) first. Chat lines are other people's words and aren't shown.
  */
-function latest(found: Entry[], question: string, limit = 30, today?: string): Entry[] {
-  let records = found.filter((entry) => entry.kind !== 'chat');
+function latest(found: Entry[], question: string, limit = 30, today?: string, hide: ((entry: Entry) => boolean) | null = null): Entry[] {
+  // phone-only: what I didn't ask for from a time in care is not offered as the latest (careHidden)
+  let records = found.filter((entry) => entry.kind !== 'chat' && !hide?.(entry));
   const { years, spans } = datesIn(question, today);
   let nearTo: [number, number][] = [
     ...spans.map(([first, last]) => [monthNumber(first), monthNumber(last)] as [number, number]),
@@ -1664,11 +1665,12 @@ function latest(found: Entry[], question: string, limit = 30, today?: string): E
  * as well as a note. The same exchange is shown once. Typos are corrected first (corrected). A question that asks for
  * nothing in particular, and finds nothing, gets the latest records instead (latest).
  */
-export function rank(found: Entry[], given: string, limit = 30, today?: string): Entry[] {
+export function rank(found: Entry[], given: string, limit = 30, today?: string, marks: Marks = NO_MARKS): Entry[] {
   const { question } = corrected(found, given, today);
   const { rest, chats } = parts(found);
   const reading = read(question, today);
-  if (newest(question, reading)) return latest(rest, question, limit, today);
+  const hide = careHidden(marks, question, today);
+  if (newest(question, reading)) return latest(rest, question, limit, today, hide);
   const matched = peopleIn(reading, prepare(rest));
   const unknown = (alts: Set<string>) => ![...alts].some((word) => prepare(rest).inHowMany.has(word) || prepare(chats).inHowMany.has(word));
   if (EVER.test(question) && matched.alts.some(unknown)) return [];
@@ -1685,26 +1687,34 @@ export function rank(found: Entry[], given: string, limit = 30, today?: string):
   }
   const share = Math.min(side.length, limit, Math.max(Math.floor(limit / CHAT_SHARE), limit - main.length));
   const chosen = [...main.slice(0, limit - share), ...side.slice(0, share).map((item) => ({ ...item, score: item.score * CHAT_WEIGHT }))];
-  if (!chosen.length && !reading.own.length && !reading.kinds.size) return latest(rest, question, limit, today);
+  if (!chosen.length && !reading.own.length && !reading.kinds.size) return latest(rest, question, limit, today, hide);
   return chosen.sort(order).map((item) => item.entry);
 }
 
 /** The records that best match the question, oldest first, as the computer lists them (ask.py: search). Everyday dates
  * ("last summer") are read as of `today`, "YYYY-MM-DD", the phone's date when left out. */
-export function search(found: Entry[], question: string, limit = 30, today?: string): Entry[] {
-  return byDay(rank(found, question, limit, today));
+export function search(found: Entry[], question: string, limit = 30, today?: string, marks: Marks = NO_MARKS): Entry[] {
+  return byDay(rank(found, question, limit, today, marks));
 }
 
 /**
  * One or two sentences that answer the question from the numbers the records hold, with the records behind them, or
  * null when the question isn't one of the shapes answers.ts knows or the numbers aren't there (ask.py: summary).
  */
-export function summary(found: Entry[], given: string, today?: string): Summary | null {
+export function summary(found: Entry[], given: string, today?: string, marks: Marks = NO_MARKS): Summary | null {
   const { question } = corrected(found, given, today);
   const { rest, chats } = parts(found);
   const reading = read(question, today);
   const { times, vague } = timesIn(question, today);
   const { names } = peopleIn(reading, prepare(rest));
+  // my marks (phone-only): the people I didn't ask about by name are left out of lists, and someone who has died is
+  // spoken of as such; with no marks the reading is the computer's
+  const asked = new Set(names.flatMap((each) => [...each]));
+  const people = marks.gone.size || marks.quiet.size
+    ? { leftOut: (name: string) => outOfTouch(marks, name) && !asked.has(name), gone: (name: string) => goneSaid(marks, name) }
+    : {};
+  const hidden = careHidden(marks, question, today);
+  if (hidden) Object.assign(people, { hidden });
   const day = (today ?? todayHere()).slice(0, 10);
   const russian = inRussian(question);
   const own: string[] = [];
@@ -1736,6 +1746,7 @@ export function summary(found: Entry[], given: string, today?: string): Summary 
     anchor: anchor(rest, question, reading),
     top: ASKS_WHEN.test(casefold(question)) ? (rank(found, question, 1, today)[0] ?? null) : null,
     chats,
+    ...people,
   });
 }
 
@@ -1785,6 +1796,94 @@ export function nextQuestions(period: string, russian = false): [whatElse: strin
   }
   const then = month !== null ? `${MONTH_NAMES[month % 12]} ${Math.floor(month / 12)}` : period.slice(0, 4);
   return [`What else happened in ${then}?`, `How did I feel in ${then}?`, `Who did I talk to in ${then}?`];
+}
+
+// ---------- my marks ----------
+//
+// Phone-only. What I marked on the phone (core/mine.ts) and Ask keeps to: someone I said has died or that I keep out of
+// Today is never named in a list I didn't ask them into (who I wrote with most or least, who I lost touch with, whose
+// birthday is next, the questions to try), never counted at, and never offered for writing to; a year or month I handle
+// with care is never offered when I didn't name it (the latest, what happened, the questions to ask next, the questions
+// to try). Asking by name is asking: "how many messages with Grandpa" or "who did I talk to most in 2021" are answered.
+// The computer has no marks, so ask.py has no twin of this; with no marks, every answer here is the computer's.
+
+/** My marks as Ask reads them (core/mywords.ts: marksOf makes them from my words): who has died, with the line that says
+ * so in my words ("Grandpa died in March 2026."), who I keep quiet, and the years and months in care ("2021", "2021-03"). */
+export type Marks = { gone: Map<string, string>; quiet: Set<string>; care: Set<string> };
+
+/** No marks: the computer's answers. */
+export const NO_MARKS: Marks = { gone: new Map(), quiet: new Set(), care: new Set() };
+
+/** True when I said this person has died or keep them out of Today: Ask never lists them unasked. */
+export const outOfTouch = (marks: Marks, name: string) => marks.gone.has(name) || marks.quiet.has(name);
+
+/** The line that says someone has died, in my words ("Grandpa died in March 2026."), or null when I didn't say so. */
+export const goneSaid = (marks: Marks, name: string): string | null => marks.gone.get(name) ?? null;
+
+/** The care marks a day, month or year falls in: its month's and its year's ("2021-03" and "2021"). */
+function careOfDay(care: Set<string>, day: string): string[] {
+  const out: string[] = [];
+  if (day.length >= 7 && care.has(day.slice(0, 7))) out.push(day.slice(0, 7));
+  if (care.has(day.slice(0, 4))) out.push(day.slice(0, 4));
+  return out;
+}
+
+/**
+ * What a question leaves out of what Ask offers: a record from a year or month I handle with care, unless the question
+ * names that time or a time inside it ("in 2021" names a year in care, and "in March 2021" names March of it; "in 2021"
+ * doesn't name March 2021 when March has its own mark). Null when I marked no time: then nothing is looked at, so a
+ * life with no care marks costs nothing.
+ */
+export function careHidden(marks: Marks, question: string, today?: string): ((entry: Pick<Entry, 'day'>) => boolean) | null {
+  if (!marks.care.size) return null;
+  const { times } = timesIn(question, today);
+  const named = new Set<string>();
+  for (const time of marks.care) {
+    const [first, last] = monthsOf(time);
+    if (times.some(([, from, until]) => first <= from && until <= last)) named.add(time);
+  }
+  return (entry) => careOfDay(marks.care, entry.day).some((time) => !named.has(time));
+}
+
+/** The people a question names, as People lists them ("Аня" names Anna Berg): asking by name is asking. */
+function namedPeople(found: Entry[], given: string, today?: string): Set<string> {
+  const { question } = corrected(found, given, today);
+  const { names } = peopleIn(read(question, today), prepare(parts(found).rest));
+  return new Set(names.flatMap((each) => [...each]));
+}
+
+/** "Messages with Leo Hart (39), Grandpa (18)": each name with its count. Null when the line isn't one of those. */
+function talkLine(text: string): [string, string][] | null {
+  if (!text.startsWith('Messages with ')) return null;
+  return [...text.slice('Messages with '.length).matchAll(/(.+?) \(([\d,]+)\)(?:, |$)/gu)].map((found) => [found[1], found[2]]);
+}
+
+/**
+ * The lines an answer shows, with the people I keep out of lists left out where I didn't ask about them: their own
+ * line ("Grandpa: first message ..., 821 messages") is not shown, and a month's count of messages names the others only.
+ * The same line always comes back as the same object, so an answer's lists still share their lines.
+ */
+function shownWith(marks: Marks, asked: Set<string>, hide: ((entry: Entry) => boolean) | null) {
+  const out = (name: string) => outOfTouch(marks, name) && !asked.has(name);
+  const kept = new Map<Entry, Entry | null>();
+  const one = (entry: Entry): Entry | null => {
+    if (kept.has(entry)) return kept.get(entry) as Entry | null;
+    let shown: Entry | null = entry;
+    if (hide?.(entry)) shown = null;
+    else if (entry.kind === 'person') {
+      const name = entry.text.slice(0, entry.text.indexOf(': first message '));
+      if (entry.text.includes(': first message ') && out(name)) shown = null;
+    } else if (entry.kind === 'messages') {
+      const names = talkLine(entry.text);
+      if (names?.some(([name]) => out(name))) {
+        const left = names.filter(([name]) => !out(name));
+        shown = left.length ? { ...entry, text: `Messages with ${left.map(([name, n]) => `${name} (${n})`).join(', ')}` } : null;
+      }
+    }
+    kept.set(entry, shown);
+    return shown;
+  };
+  return (entries: Entry[]) => entries.map(one).filter((entry): entry is Entry => entry !== null);
 }
 
 // ---------- answers ----------
@@ -1845,27 +1944,31 @@ export function prompt(chosen: Entry[], question: string, fact?: string): string
 }
 
 /** As many of the best records as fit in `chars` together with SYSTEM: a model on a phone reads about 4,000 tokens. */
-export function fitting(found: Entry[], question: string, chars = Infinity, limit = 30, today?: string): Entry[] {
+export function fitting(found: Entry[], question: string, chars = Infinity, limit = 30, today?: string, marks: Marks = NO_MARKS): Entry[] {
   for (let n = limit; n > 5; n -= 5) {
-    const chosen = search(found, question, n, today);
+    const chosen = search(found, question, n, today, marks);
     if (SYSTEM.length + prompt(chosen, question).length <= chars) return chosen;
   }
-  return search(found, question, Math.min(5, limit), today);
+  return search(found, question, Math.min(5, limit), today, marks);
 }
 
 /** Three questions this life can answer, to try: `first`, or when you first talked to the person you wrote to most;
  * why you left your latest job, when LinkedIn says you left one; the place of the latest trip; the year with the most
- * notes of your own. */
-export function examples(life: Pick<Life, 'people' | 'trips' | 'years'>, first?: string, found: Entry[] = []): string[] {
+ * notes of your own. With my marks (phone-only), never a person who has died or that I keep out of Today, and never
+ * a question whose answer is in a year or month I handle with care: each is offered without my asking. */
+export function examples(life: Pick<Life, 'people' | 'trips' | 'years'>, first?: string, found: Entry[] = [], marks: Marks = NO_MARKS): string[] {
   const out: string[] = [];
-  const person = life.people.find((p) => !p.group);
-  if (first) out.push(first);
+  const cared = (day: string) => careOfDay(marks.care, day).length > 0;
+  const person = life.people.find((p) => !p.group && !outOfTouch(marks, p.name) && !cared(p.first));
+  // `first` is a question chosen for a life: offered only when the line that answers it is not in a time in care
+  const answersIn = (question: string) => rank(found, question, 1)[0]?.day ?? '';
+  if (first && !(marks.care.size && cared(answersIn(first)))) out.push(first);
   else if (person) out.push(`When did I first talk to ${person.name.split(' ')[0]}?`);
-  const left = found.filter((entry) => entry.kind === 'LinkedIn' && entry.text.startsWith('Left ')).pop();
+  const left = found.filter((entry) => entry.kind === 'LinkedIn' && entry.text.startsWith('Left ') && !cared(entry.day)).pop();
   if (left) out.push(`Why did I leave ${left.text.slice(5)}?`);
-  const trip = life.trips[life.trips.length - 1];
+  const trip = life.trips.findLast((each) => !cared(each.start) && !cared(each.end));
   if (trip) out.push(`When did I go to ${trip.places[0]}?`);
-  const year = [...life.years].sort((a, b) => b.notes - a.notes || (a.year < b.year ? 1 : -1))[0];
+  const year = [...life.years].filter((each) => !cared(each.year)).sort((a, b) => b.notes - a.notes || (a.year < b.year ? 1 : -1))[0];
   if (year) out.push(`What happened in ${year.year}?`);
   return out.slice(0, 3);
 }
@@ -1920,8 +2023,17 @@ function related(found: Entry[], given: string, said: Summary | null, entries: E
 /** The answer to a question (ask.py: answer). Without a model, the matching records; with one, a checked answer. When
  * the records' own numbers answer it, `summary` says so, and a model is given it as a fact. When nothing it shows is
  * from the time the question names, `notice` says so, and for a season or holiday the same one earlier is shown. */
-export async function answer(found: Entry[], question: string, write?: Write, chars = Infinity, limit = 30, today?: string): Promise<Answer> {
-  const said = summary(found, question, today);
+export async function answer(
+  found: Entry[],
+  question: string,
+  write?: Write,
+  chars = Infinity,
+  limit = 30,
+  today?: string,
+  /** my marks (phone-only; marksOf): none on the computer */
+  marks: Marks = NO_MARKS,
+): Promise<Answer> {
+  const said = summary(found, question, today, marks);
   const { meant } = corrected(found, question, today);
   const russian = inRussian(question);
   const extra = { ...(said ? { summary: said.text } : {}), ...(meant.length ? { meant } : {}), ...(russian ? { russian } : {}) };
@@ -1929,8 +2041,18 @@ export async function answer(found: Entry[], question: string, write?: Write, ch
   const shift = instead(found, question, today);
   const then = shift?.then ?? today;
   const backing = said?.records ?? [];
-  const first = (entries: Entry[]) => [...backing, ...related(found, question, said, entries, today).filter((entry) => !backing.includes(entry))];
-  const top = first(rank(found, question, 5, then)).slice(0, 5);
+  // my marks (phone-only): what the answer shows, and what a model is given, leaves out what I didn't ask for. People
+  // I didn't name are left out of lists. A time in care: a question that names a time shows nothing from a time in care
+  // it didn't name (not as the closest in time, not as the same season earlier); a question with no time and words
+  // of its own gets the lines with those words, since it asked for them; one with neither gets the latest, without
+  // the times in care (rank).
+  const people = marks.gone.size > 0 || marks.quiet.size > 0;
+  const hide = careHidden(marks, question, today);
+  const asksTime = hide ? timesIn(question, today) : null;
+  const timed = asksTime && (asksTime.times.length > 0 || asksTime.vague) ? hide : null;
+  const shown = people || timed ? shownWith(marks, people ? namedPeople(found, question, today) : new Set(), timed) : (entries: Entry[]) => entries;
+  const first = (entries: Entry[]) => shown([...backing, ...related(found, question, said, entries, today).filter((entry) => !backing.includes(entry))]);
+  const top = first(rank(found, question, 5, then, marks)).slice(0, 5);
   if (!top.length) {
     if (said) return { kind: 'found', records: [], top: [], ...extra };
     return { kind: 'nothing', ...(meant.length ? { meant } : {}), ...(russian ? { russian } : {}) };
@@ -1948,14 +2070,14 @@ export async function answer(found: Entry[], question: string, write?: Write, ch
     };
   };
   if (!write) {
-    const records = byDay(first(search(found, question, limit, then)));
+    const records = byDay(first(search(found, question, limit, then, marks)));
     return { kind: 'found', records, top, ...away(records), ...extra };
   }
   // the records behind the summary go to the model too, so a phone's small model gets that much fewer of the others
   const room = said ? said.text.length + 60 + backing.reduce((sum, entry) => sum + line(entry).length + 6, 0) : 0;
-  const chosen = first(fitting(found, question, chars - room, limit, then));
+  const chosen = first(fitting(found, question, chars - room, limit, then, marks));
   const written = (await write(SYSTEM, prompt(chosen, question, said?.text))).trim();
-  const closest = search(found, question, 10, then);
+  const closest = shown(search(found, question, 10, then, marks));
   if (casefold(written.replace(/\.+$/, '')) === casefold(NO_ANSWER.replace(/\.+$/, ''))) {
     return { kind: 'unsure', records: closest, top, ...away(closest), ...extra };
   }

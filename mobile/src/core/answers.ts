@@ -53,7 +53,20 @@ export type Reading = {
   asked?: string;
   /** what I wrote in my chats, each reply with the message before it (kind "chat") */
   chats?: Entry[];
+  /** Phone-only (my marks, ask.ts: Marks): true for someone who has died or that I keep out of Today and didn't ask
+   * about by name. They are left out of every list of people: most, least, lost touch, the next birthdays. */
+  leftOut?: (name: string) => boolean;
+  /** Phone-only: for someone I said has died, the line that says so ("Grandpa died in March 2026."), else null */
+  gone?: (name: string) => string | null;
+  /** Phone-only: true for a record from a year or month I handle with care that the question doesn't name */
+  hidden?: (entry: Entry) => boolean;
 };
+
+/** The people's counts without the ones I keep out of lists (Reading.leftOut). */
+function withoutLeftOut(reading: Reading, counts: Map<string, number>): Map<string, number> {
+  const out = reading.leftOut;
+  return out ? new Map([...counts].filter(([name]) => !out(name))) : counts;
+}
 
 /** One or two sentences, and the records behind them, the most telling first. */
 /** `alone`: the sentence says my records don't know, and no records are shown under it. */
@@ -317,7 +330,8 @@ const who: Shape = (found, reading) => {
   if (time === false) return null;
   const counted = countsOfPeople(found, time);
   if (!counted) return null;
-  const { low, high, backing } = counted;
+  const { backing } = counted;
+  const [low, high] = [withoutLeftOut(reading, counted.low), withoutLeftOut(reading, counted.high)];
   const chosen = chosenPeople(low, high, most);
   if (!chosen.length) return null;
   let said = `I wrote ${most ? 'most' : 'least'} with ${chosen[0]}: ${count(low.get(chosen[0]) as number, 'message')}.`;
@@ -762,6 +776,15 @@ const newestShape: Shape = (found, reading) => {
   if (!reading.newest) return null;
   const day = endDay(found, dayOf(reading));
   if (!day) return null;
+  const { hidden } = reading;
+  if (hidden?.({ day, kind: '', text: '' })) {
+    // Phone-only: my data ends in a time I handle with care, which this question doesn't name: the newest things
+    // offered are from before it, and the sentence doesn't name the day inside it
+    const before = dataEnd(found.filter((entry) => !hidden(entry)), dayOf(reading));
+    if (before === null) return null;
+    if (reading.russian) return { text: `Вот самое новое, что у меня есть; последнее записано ${ru.inMonth(before)}.`, records: [] };
+    return { text: `These are the newest things I have, up to ${monthSaid(before)}.`, records: [] };
+  }
   if (reading.russian) return { text: `Мои данные заканчиваются ${ru.dayLabel(day)}: вот самое новое, что у меня есть.`, records: [] };
   return { text: `My data ends on ${when(day)}: these are the newest things I have.`, records: [] };
 };
@@ -806,6 +829,19 @@ function birthdayOf(found: Entry[], name: string): Birthday[] {
   const mine = birthdays(found).filter((each) =>
     name === 'me' ? each.who === 'me' : each.who !== 'me' && [...whoIs(each.who)].some((word) => said.has(word)));
   return mine.sort(byTrust);
+}
+
+/** The words a birthday's "who" may use for the people I keep out of lists (Reading.leftOut): each one's whole name
+ * and first name, casefolded ("grandpa", "anna berg", "anna"). Empty with no marks. */
+function leftOutWords(found: Entry[], reading: Reading): Set<string> {
+  const out = new Set<string>();
+  if (!reading.leftOut) return out;
+  for (const person of people(found)) {
+    if (!reading.leftOut(person.name)) continue;
+    out.add(casefold(person.name));
+    out.add(casefold(person.name.split(' ')[0]));
+  }
+  return out;
 }
 
 /** A family word's name in an English sentence: "Sister" is "my sister"; any other name as it is. */
@@ -858,8 +894,10 @@ const birthday: Shape = (found, reading) => {
   const day = reading.day ?? `${String(Math.floor(reading.today / 12)).padStart(4, '0')}-${String((reading.today % 12) + 1).padStart(2, '0')}-01`;
   const now: [number, number] = [Number(day.slice(5, 7)), Number(day.slice(8, 10))];
   const eachOne = new Map<string, Birthday>();
+  const leftOut = leftOutWords(found, reading);
   for (const told of birthdays(found)) {
     if (told.who === 'me') continue;
+    if (leftOut.size && [...whoIs(told.who)].some((word) => leftOut.has(word))) continue;
     const key = [...whoIs(told.who)].sort()[0];
     const had = eachOne.get(key);
     if (!had || byTrust(told, had) < 0) eachOne.set(key, told);
@@ -885,7 +923,8 @@ const whereFrom: Shape = (_found, reading) => {
   if (!russian && leftover(reading, ['born', 'come', 'comes', 'grew', 'originally', 'from'], reading.people).length) return null;
   const name = reading.people[0];
   if (russian) return { text: `В моих данных нет, откуда ${ru.personRu(name)}.`, records: [], alone: true };
-  return { text: `My data doesn't say where ${name} is from.`, records: [], alone: true };
+  // Phone-only: someone I said has died is spoken of in the past
+  return { text: `My data doesn't say where ${name} ${reading.gone?.(name) ? 'was' : 'is'} from.`, records: [], alone: true };
 };
 
 // ---------- people I lost touch with ----------
@@ -906,7 +945,8 @@ const lostTouch: Shape = (found, reading) => {
   } else if (!has('\\bwho(?:m)?\\b', text) || !has(LOST_TOUCH, text)) return null;
   if (reading.people.length || reading.times.length) return null;
   const end = dataEnd(found, dayOf(reading));
-  const everyone = people(found).filter((person) => person.last !== null);
+  // someone who has died or that I keep out of Today is never offered as someone to get back in touch with
+  const everyone = people(found).filter((person) => person.last !== null && !reading.leftOut?.(person.name));
   if (!everyone.length || end === null) return null;
   const order = [...everyone].sort((a, b) => (a.last as number) - (b.last as number) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   const stale = order.filter((person) => isPerson(person.name) && (person.last as number) < end - 2).slice(0, 3);
@@ -977,6 +1017,18 @@ const howIs: Shape = (found, reading) => {
     if (!note || entry.day > note.day) note = entry;
   }
   const records = [...chats, ...(note ? [note] : []), person.entry];
+  const gone = reading.gone?.(name) ?? null;
+  if (gone) {
+    // Phone-only: I said they have died. Never "how they are today": what we had, in the past.
+    if (russian) {
+      let said = `${capital(ru.personRu(name, 1))} больше нет. Наше последнее сообщение было ${ru.date(lastMessage)}`;
+      if (note) said += `, а моя последняя запись про ${accusativeRu(name)} от ${ru.date(when(note.day))}`;
+      return { text: `${said}.`, records };
+    }
+    let said = `${gone} Our last message was on ${lastMessage}`;
+    if (note) said += `, and my last words about ${name} are from ${when(note.day)}`;
+    return { text: `${said}.`, records };
+  }
   if (russian) {
     let said = `Как сейчас дела у ${ru.personRu(name, 1)}, мои данные не знают. Самое новое: наше последнее сообщение ${ru.date(lastMessage)}`;
     if (note) {
@@ -1817,7 +1869,8 @@ const whoRu: Shape = (found, reading) => {
   if (time === false) return null;
   const counted = countsOfPeople(found, time);
   if (!counted) return null;
-  const { low, high, backing } = counted;
+  const { backing } = counted;
+  const [low, high] = [withoutLeftOut(reading, counted.low), withoutLeftOut(reading, counted.high)];
   const chosen = chosenPeople(low, high, most);
   if (!chosen.length) return null;
   const verb = past(reading, 'переписывалась', 'переписывался');
