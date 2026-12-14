@@ -123,6 +123,20 @@ export default function Me() {
         </Card>
       )}
 
+      {/* a quiet way in for a day when memory or energy is low: one calm page, nothing to type */}
+      <Group>
+        <Row
+          icon="heart"
+          tint="people"
+          title="I'm having a hard day"
+          detail="Who I am, my people, my notes to myself"
+          onPress={() => router.push('/hard')}
+          last
+        />
+      </Group>
+
+      {/* One question a day (Ada's card) goes here, between the memory of the day and the rest */}
+
       <Section>Who I am</Section>
       <Group>
         <Row icon="diary" tint="note" title="How I think" detail={mine ? `“${mine}”` : 'My big choices, in my own words'} onPress={() => router.push('/think')} />
