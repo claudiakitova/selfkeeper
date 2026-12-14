@@ -29,6 +29,7 @@ import {
   workLine,
 } from '../src/core/about.ts';
 import { buildLife } from '../src/core/life.ts';
+import { askLife, FIXED, landing } from '../src/core/questions.ts';
 import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife } from '../src/core/readers.ts';
@@ -145,6 +146,17 @@ test('the line under my name says when I was born only if I said it', () => {
   assert.equal(bornYear({}, [{ date: '', title: 'Born in Brno in 1984', note: '' }]), '1984');
   assert.equal(bornYear({}, [{ date: '2019', title: 'Я родилась в 1988 году', note: '' }]), '1988');
   assert.equal(bornYear({}, [{ date: '2019-03-01', title: 'Started at the bookshop', note: '' }]), null);
+});
+
+test('one reader of my birth year: the year field the question keeps after my words wins over a year in them', () => {
+  // the question card keeps my words, then its year field: questions.ts landing
+  const answer = landing(FIXED[0], 'Brno, where Mom lived from 1975', '1990', askLife(life), {}, TODAY).keep[0];
+  assert.deepEqual(answer, [mineKey.answer('born'), 'Brno, where Mom lived from 1975, 1990']);
+  assert.equal(bornYear(withMine({}, answer[0], answer[1]), []), '1990');
+  assert.equal(bornYear(withMine({}, mineKey.answer('born'), 'Brno, 1990'), []), '1990');
+  assert.equal(bornYear(withMine({}, mineKey.answer('born'), 'Brno'), []), null);
+  // my answer beats a note
+  assert.equal(bornYear(withMine({}, mineKey.answer('born'), 'Brno, 1990'), [{ date: '1984-05-02', title: 'I was born in Brno', note: '' }]), '1990');
 });
 
 test('today in words', () => {

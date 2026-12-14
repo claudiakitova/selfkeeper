@@ -298,7 +298,9 @@ export const isSlot = (slot: string): slot is Slot => (SLOTS as readonly string[
 const BORN = /^\s*(?:i was born\b|born\b|я родил(?:ась|ся)(?![\p{L}]))/iu;
 
 /**
- * The year I was born, when I said it: my answer to "When was I born?" (mineKey.answer('born')) with a year in it, else
+ * The one reader of the year I was born, for every screen (Me's line under my name, and the question card's, which
+ * should import this one: core/questions.ts). When I said it: my answer to "Where was I born?" (mineKey.answer('born'))
+ * with a year in it, else
  * the note of my own whose title says I was born: a year in its title, else the year it is dated. What the note goes
  * on to say below its title is not read: "We moved away in 2001" is not when I was born.
  * Of several such notes the earliest year wins. Null when I never said: never guessed, and never from a note about
@@ -307,7 +309,12 @@ const BORN = /^\s*(?:i was born\b|born\b|я родил(?:ась|ся)(?![\p{L}])
 export function bornYear(mine: Mine, notes: Pick<Note, 'date' | 'title' | 'note'>[]): string | null {
   const answer = said(mine, mineKey.answer('born'));
   const inWords = (text: string) => /(?<!\d)(1[89]\d\d|20\d\d)(?!\d)/.exec(text)?.[1] ?? null;
-  if (answer && inWords(answer)) return inWords(answer);
+  if (answer) {
+    // the question's year field is kept after my words ("Brno, where Mom grew up after 1975, 1990": questions.ts
+    // landing): that year is the one; without it, the first year in my words
+    const field = /,\s*(1[89]\d\d|20\d\d)$/.exec(answer)?.[1];
+    if (field ?? inWords(answer)) return field ?? inWords(answer);
+  }
   let found: string | null = null;
   for (const note of notes) {
     if (!BORN.test(note.title)) continue;
