@@ -9,7 +9,8 @@
 // Phone-only: it reads what I typed on the phone (core/mine.ts), so there is no Python twin.
 
 import { when } from './dates.ts';
-import { homeRuns, type Life } from './life.ts';
+import { bornYear } from './about.ts';
+import { homeRuns, type Life, type Note } from './life.ts';
 import { mineKey, said, saidUnder, type Mine } from './mine.ts';
 import { isGone, isQuiet } from './people.ts';
 import { chapters } from './story.ts';
@@ -94,13 +95,15 @@ export type AskLife = {
   /** every month with anything in it, oldest first, plans included: where my data ends (dataEnd). Without them, the
    * last year is taken as finished. */
   months?: string[];
+  /** my notes, typed and from my files (they are few): a note whose title says I was born tells the year (bornYear) */
+  notes?: Pick<Note, 'date' | 'title' | 'note'>[];
 };
 
 export const NO_LIFE: AskLife = { years: [], noHome: [], runs: [], people: [], trips: [] };
 
 /** What the questions need, from a life: once per life, not per render. */
-export function askLife(life: Pick<Life, 'years' | 'months' | 'homes' | 'people' | 'trips'> | null): AskLife {
-  if (!life) return NO_LIFE;
+export function askLife(life: Pick<Life, 'years' | 'months' | 'homes' | 'people' | 'trips'> | null, notes: Pick<Note, 'date' | 'title' | 'note'>[] = []): AskLife {
+  if (!life) return notes.length ? { ...NO_LIFE, notes } : NO_LIFE;
   const runs = homeRuns(life.homes);
   return {
     years: life.years.map((y) => ({ year: y.year, notes: y.notes, items: y.photos + y.messages + y.posts })),
@@ -111,6 +114,7 @@ export function askLife(life: Pick<Life, 'years' | 'months' | 'homes' | 'people'
     people: life.people.filter((p) => !p.group).map((p) => ({ name: p.name, messages: p.messages })),
     trips: life.trips.map((t) => ({ start: t.start, end: t.end, place: t.places[0] ?? '', noted: Boolean(t.note.trim()), photos: t.photos })),
     months: [...life.months.keys()].sort(),
+    notes,
   };
 }
 
@@ -138,11 +142,11 @@ export function finished(year: string, end: string, today: string): boolean {
   return year < end.slice(0, 4) || (year === end.slice(0, 4) && end.endsWith('-12'));
 }
 
-/** The year I was born, from my answer to "Where was I born?", or null. */
-export function bornYear(mine: Mine): number | null {
-  const words = said(mine, mineKey.answer('born'));
-  const found = words?.match(/\b(1[89]\d\d|20\d\d)\b/g);
-  return found ? Number(found[found.length - 1]) : null;
+/** The year I was born, as Me says it (about.bornYear: my answer, else a note whose title says I was born), or null.
+ * One reader for both screens, so the card and the line under my name never disagree. */
+function born(a: AskLife, mine: Mine): number | null {
+  const year = bornYear(mine, a.notes ?? []);
+  return year ? Number(year) : null;
 }
 
 /** Years and months I marked to handle with care, as years: a month marked keeps its whole year out of questions. */
@@ -174,7 +178,7 @@ function touchesCare(start: string, end: string, care: Set<string>): boolean {
 export function gapQuestions(a: AskLife, mine: Mine, today = ''): Question[] {
   const care = careYears(mine);
   const out: Question[] = [];
-  const born = bornYear(mine);
+  const bornIn = born(a, mine);
   const known = a.years.map((y) => y.year);
   const first = known[0];
   const last = known[known.length - 1];
@@ -182,8 +186,8 @@ export function gapQuestions(a: AskLife, mine: Mine, today = ''): Question[] {
 
   // years with no home known: the longest first. Before my first year, from the year I was born, too.
   const spans = [...a.noHome];
-  if (born && first && Number(first) - born >= 2 && !a.runs.some((run) => run.from.slice(0, 4) <= String(born))) {
-    spans.push({ from: String(born), until: String(Number(first) - 1) });
+  if (bornIn && first && Number(first) - bornIn >= 2 && !a.runs.some((run) => run.from.slice(0, 4) <= String(bornIn))) {
+    spans.push({ from: String(bornIn), until: String(Number(first) - 1) });
   }
   // a span with a year I keep with care anywhere in it is asked as the parts on either side, never as one span
   const parts = spans.flatMap(({ from, until }) => apart(from, until, care));
@@ -204,7 +208,7 @@ export function gapQuestions(a: AskLife, mine: Mine, today = ''): Question[] {
   // years: one with nothing in it or only a line first, then a year with no note of mine
   if (first) {
     const byYear = new Map(a.years.map((y) => [y.year, y]));
-    const lo = born ? Math.min(born + REMEMBER_FROM, Number(first)) : Number(first);
+    const lo = bornIn ? Math.min(bornIn + REMEMBER_FROM, Number(first)) : Number(first);
     const sparse: Question[] = [];
     const plain: Question[] = [];
     for (let y = lo; y <= Number(last); y++) {
@@ -519,6 +523,6 @@ export function landing(q: Question, words: string, year: string, a: AskLife, mi
 
 /** Where the home I grew up in starts: the year I was born, else the first years with no home known. */
 function grewUpFrom(a: AskLife, mine: Mine): string | null {
-  const born = bornYear(mine);
-  return born ? String(born) : (a.noHome[0]?.from ?? null);
+  const bornIn = born(a, mine);
+  return bornIn ? String(bornIn) : (a.noHome[0]?.from ?? null);
 }

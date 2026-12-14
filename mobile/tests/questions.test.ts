@@ -4,11 +4,12 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
+import { bornYear } from '../src/core/about.ts';
 import { buildLife, homeRuns } from '../src/core/life.ts';
 import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
 import {
-  anotherQuestion, askKey, askLife, bornYear, cardToday, dataEnd, finished, doneToday, doneWith, FIXED, questionById, gapQuestions, homeSpan, landing, LATER_DAYS, NO_LIFE, pickQuestion, putOff, SETTLED,
+  anotherQuestion, askKey, askLife, cardToday, dataEnd, finished, doneToday, doneWith, FIXED, questionById, gapQuestions, homeSpan, landing, LATER_DAYS, NO_LIFE, pickQuestion, putOff, SETTLED,
   titled, typedYear, undoPutOff, type AskLife, type Question,
 } from '../src/core/questions.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
@@ -107,7 +108,6 @@ test('gaps: a year with nothing or only a line, years with no home, someone I wr
   ]);
   // knowing when I was born, the years before my data are asked about too, from when I could remember
   const born = withMine({}, mineKey.answer('born'), 'Brno, 1990');
-  assert.equal(bornYear(born), 1990);
   const before = gapQuestions(a, born);
   assert.equal(before[0].words, 'Where did I live from 1990 to 2010?');
   assert.ok(before.some((q) => q.words === 'What do I remember about 1996?'));
@@ -177,6 +177,23 @@ test('years with no home known, with a year in care in the middle, are asked as 
   const trip: AskLife = { ...NO_LIFE, trips: [{ start: '2020-12-28', end: '2021-01-04', place: 'Brno', noted: false, photos: 30 }] };
   assert.equal(gapQuestions(trip, {}).length, 1);
   assert.equal(gapQuestions(trip, { [mineKey.care('2021-01')]: 'yes' }).length, 0);
+});
+
+test('the year I was born is read the way Me reads it: my answer, else a note whose title says I was born', () => {
+  const a = (notes: { date: string; title: string; note: string }[]): AskLife => ({ ...NO_LIFE, years: [{ year: '2011', notes: 0, items: 300 }], notes });
+  const asked = (x: AskLife, mine: Mine = {}) => gapQuestions(x, mine, TODAY).map((q) => q.words);
+  const mine = a([{ date: '1984-04-02', title: 'I was born in Brno', note: 'We moved away in 2001' }]);
+  assert.equal(bornYear({}, mine.notes ?? []), '1984');
+  assert.equal(asked(mine)[0], 'Where did I live from 1984 to 2010?');
+  assert.ok(asked(mine).includes('What do I remember about 1990?') && !asked(mine).includes('What do I remember about 1989?'));
+  assert.equal(landing(fixed('grew-up'), 'Brno', '', mine, {}, TODAY).home?.from, '1984');
+  // someone else's birth tells nothing about mine
+  const brother = a([{ date: '1987-06-01', title: 'My brother was born', note: '' }]);
+  assert.equal(asked(brother)[0], 'What was 2011 like?');
+  // my answer comes first, as on Me
+  const answered = withMine({}, mineKey.answer('born'), 'Brno, 1982');
+  assert.equal(asked(mine, answered)[0], 'Where did I live from 1982 to 2010?');
+  assert.equal(bornYear(answered, mine.notes ?? []), '1982');
 });
 
 test('never about this year, nor a year my data hasn’t finished', () => {

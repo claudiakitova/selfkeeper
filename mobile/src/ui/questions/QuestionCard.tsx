@@ -8,6 +8,7 @@ import { router, type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { AccessibilityInfo, Keyboard, StyleSheet, TextInput, View } from 'react-native';
 
+import { fileNotes } from '../../core/about.ts';
 import { mineKey } from '../../core/mine.ts';
 import {
   anotherQuestion, askLife, cardToday, doneToday, doneWith, landing, pickQuestion, putOff, questionById, undoPutOff, type Landing, type Question,
@@ -17,8 +18,9 @@ import { newId, useLife } from '../LifeContext';
 import { useColors } from '../theme';
 
 export function QuestionCard({ full = false }: { full?: boolean }) {
-  const { life, mine, setMine, saveNote, saveHome, today } = useLife();
-  const a = useMemo(() => askLife(life), [life]);
+  const { life, mine, setMine, saveNote, saveHome, today, notes, files } = useLife();
+  // my notes tell when I was born, read the way Me reads them (about.bornYear): they are few
+  const a = useMemo(() => askLife(life, [...notes, ...fileNotes(files)]), [life, notes, files]);
   // on the full page only: a question I asked for ("Ask me something else"), and the ones shown before it on this visit
   const [asked, setAsked] = useState<{ id: string; seen: string[] } | null>(null);
   const shown = useMemo(() => {
