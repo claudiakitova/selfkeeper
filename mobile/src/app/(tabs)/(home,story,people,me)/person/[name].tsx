@@ -1,12 +1,16 @@
-// A page about one person I wrote to, or one group chat: the name and one line on since when and how much, their
-// birthday when my calendar or notes have it, a button to draft my reply to them or, when we haven't written for
-// months, to write to them first (never sent), my last answers to them, my own notes and posts that name them, and
-// then, folded, when we talked (by year and our busiest months). Parts with nothing in them aren't shown. People, Me,
-// Today and a month's "Who I talked to" open it.
+// A page about one person I wrote to, or one group chat, led by what I'd want to remember before I call them: the
+// name, who they are to me in my own words (or a quiet way to say it right there), then a few sentences: the last thing
+// we said and when, their birthday when my life says it, how we met when a note of mine says it. Then a button to draft
+// my reply or write first (never sent), the warmest things they wrote me, my last answers to them, my own notes and
+// posts that name them, and, folded, when we talked (the numbers, by year and our busiest months). Low on the page, my
+// quiet marks: one of my people, keep out of Today, has died. Someone I said has died gets a quiet page: the line that
+// says it in my words in place of the card, no draft button, no counts, no "last on". Parts with nothing in them
+// aren't shown. People, Me, Today and a month's "Who I talked to" open it.
 //
-// The name, the line, the button and my answers show at once. Finding my notes that name them reads every line of my
-// life, so it waits until the page is on screen; the notes and the fold then come in together below everything
-// already shown, so nothing moves. What every page needs once (all lines, all replies, all birthdays) is kept per life.
+// Everything down to my answers shows at once (their warm words are one pass over my replies with one pattern made
+// once). Finding my notes that name them reads every line of my life, so it waits until the page is on screen; the
+// notes and the fold then come in together below everything already shown. What every page needs once (all lines, all
+// replies, all birthdays) is kept per life.
 
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
@@ -16,6 +20,7 @@ import { records, type Entry } from '../../../../core/ask.ts';
 import type { Life, Note } from '../../../../core/life.ts';
 import type { FileLife } from '../../../../core/readers.ts';
 import { chatName } from '../../../../core/me.ts';
+import { beforeCall, goneLine, goneWhen, howWeMet, isGone, talkedLine, theirWords } from '../../../../core/people.ts';
 import {
   birthdayLine,
   birthdays,
@@ -28,7 +33,6 @@ import {
   firstName,
   lastReplies,
   mentions,
-  personLine,
   repliesHeading,
   stacked as isStacked,
   type Birthday,
@@ -39,8 +43,7 @@ import { Avatar, Button, Card, Screen, T } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
 import { Fold } from '../../../../ui/me/parts';
 import { MonthRows, Replies, SectionHeading, YearBars } from '../../../../ui/person';
-import { Marks, TheirWords, WhoLine } from '../../../../ui/people/parts';
-import { goneLine, goneWhen, isGone, theirWords } from '../../../../core/people.ts';
+import { BeforeCallCard, Marks, TheirWords, WhoLine } from '../../../../ui/people/parts';
 import { type, useColors } from '../../../../ui/theme';
 
 const FIRST = 5; // notes and posts shown before "Show more"
@@ -85,6 +88,8 @@ export default function PersonPage() {
   const birthday = useMemo(() => (life && person ? keep(allBirthdays, life, () => birthdays(life)).get(person.name) : undefined), [life, person]);
   const years = useMemo(() => (person ? byYear(files.talk, person.name) : []), [files, person]);
   const months = useMemo(() => (person ? busiestToShow(busiestMonths(files.talk, person.name)) : []), [files, person]);
+  // from my notes in the months only (a few hundred), so it's there as the page opens
+  const met = useMemo(() => (life && person ? howWeMet(life, person) : null), [life, person]);
 
   // my notes that name them, once the page is on screen; kept with whose they are, so another person's never show
   const [named, setNamed] = useState<{ who: string; entries: Entry[] } | null>(null);
@@ -135,10 +140,7 @@ export default function PersonPage() {
       {gone ? (
         <T>{goneLine(person, goneWhen(mine, person.name))}</T>
       ) : (
-        <View style={{ gap: 4 }}>
-          <T soft>{personLine(person)}</T>
-          {birthday ? <T soft>{birthdayLine(birthday)}</T> : null}
-        </View>
+        <BeforeCallCard card={beforeCall(person, replies[0] ?? null, met)} birthday={birthday ? birthdayLine(birthday) : null} />
       )}
 
       {drafts && !gone ? (
@@ -179,6 +181,7 @@ export default function PersonPage() {
 
       {ready && years.length ? (
         <Fold icon="calendar" tint="calendar" title="When we talked" detail={months.length ? 'Messages each year, and our busiest months' : 'Messages each year'}>
+          <T soft>{talkedLine(person, gone)}</T>
           <YearBars years={years} />
           {months.length ? (
             <>

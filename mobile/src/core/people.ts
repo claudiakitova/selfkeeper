@@ -12,7 +12,7 @@ import type { Entry } from './ask.ts';
 import { when } from './dates.ts';
 import type { Life, Person } from './life.ts';
 import { marked, mineKey, said, type Mine } from './mine.ts';
-import { firstName, names } from './person.ts';
+import { firstName, names, personLine } from './person.ts';
 import type { Pair } from './twin.ts';
 
 // ---------- my marks ----------
@@ -205,12 +205,28 @@ export function theirWords(found: Pair[], person: Pick<Person, 'name' | 'group'>
 
 // ---------- before I call ----------
 
-const MET =
-  /(?<![\p{L}\p{N}_])(?:met|meet|first saw|познакомил\p{L}*|встретил\p{L}*|встреча\p{L}*)(?![\p{L}\p{N}_])/iu;
+const MET = /(?<![\p{L}\p{N}_])(?:met|first saw|познакомил\p{L}*|встретил\p{L}*)(?![\p{L}\p{N}_])/giu;
+const BEFORE_NAME = /^(?:with|my|our|с|со)\s+/iu;
+const WE = /(?:and I|и я)\s*$/iu;
+const LETTER = /[\p{L}\p{N}_]/u;
+
+/** True when the text says I met this person: "Met Leo", "met with Anna", "Anna and I met", "познакомилась с Аней" only
+ * when the name is written as People has it. Another name nearby isn't enough: "Met Leo: At Anna's party" is how I met
+ * Leo, not Anna. */
+function saysMet(text: string, words: string[]): boolean {
+  for (const found of text.matchAll(MET)) {
+    const at = found.index ?? 0;
+    const after = text.slice(at + found[0].length).replace(/^[\s,:-]+/u, '').replace(BEFORE_NAME, '');
+    if (words.some((word) => after.startsWith(word) && !LETTER.test(after.charAt(word.length)))) return true;
+    const before = text.slice(0, at);
+    if (WE.test(before) && words.some((word) => names(before, word))) return true;
+  }
+  return false;
+}
 
 /**
- * How we met, when a note of mine says it: the oldest of my notes that names them and says "met" (or "познакомились").
- * Read from my notes in the months (a few hundred in a long life), not from every line, so it's there as the page opens.
+ * How we met, when a note of mine says it: the oldest of my notes that says I met them. Read from my notes in the
+ * months (a few hundred in a long life), not from every line, so it's there as the page opens.
  */
 export function howWeMet(life: Pick<Life, 'months'>, person: Pick<Person, 'name' | 'group'>): { day: string; words: string } | null {
   if (person.group) return null;
@@ -220,8 +236,8 @@ export function howWeMet(life: Pick<Life, 'months'>, person: Pick<Person, 'name'
     for (const note of month.notes) {
       if (note.removed) continue;
       const text = note.note ? `${note.title}: ${note.note}` : note.title;
-      if (!MET.test(text) || !words.some((word) => names(text, word))) continue;
-      if (!found || note.date < found.day) found = { day: note.date, words: text };
+      if (found && note.date >= found.day) continue;
+      if (saysMet(text, words)) found = { day: note.date, words: text };
     }
   }
   return found;
@@ -266,4 +282,11 @@ function end(text: string): string {
  * that I keep out of Today. `nameOf` gives each item's name as People lists it. */
 export function stillInTouch<T>(items: T[], nameOf: (item: T) => string, mine: Mine): T[] {
   return items.filter((item) => !outOfTouch(mine, nameOf(item)));
+}
+
+/** The numbers, in "When we talked": "Since Jan 7, 2019 · 1,240 messages · last on Aug 28, 2025". For someone who has
+ * died, only when we wrote, with no count and no "last on" as if waiting: "We wrote from Jan 7, 2019 to Aug 17, 2025." */
+export function talkedLine(person: Pick<Person, 'first' | 'last' | 'messages'>, gone: boolean): string {
+  if (!gone) return personLine(person);
+  return person.first === person.last ? `We wrote on ${when(person.first)}.` : `We wrote from ${when(person.first)} to ${when(person.last)}.`;
 }

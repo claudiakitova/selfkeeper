@@ -10,7 +10,10 @@ import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
 import { mentions } from '../src/core/person.ts';
 import { pairs, type Pair } from '../src/core/twin.ts';
 import {
+  beforeCall,
   goneLine,
+  howWeMet,
+  talkedLine,
   goneWhen,
   isClose,
   isGone,
@@ -153,4 +156,43 @@ test('their words to me on a life of 20,000 replies: well under a moment', () =>
   const took = performance.now() - start;
   assert.ok(words.length > 0);
   assert.ok(took < 300, `took ${took} ms`);
+});
+
+test('before I call: the last thing we said and when, in sentences; both dates when my last answer is older', () => {
+  const anna = who('Anna Berg');
+  const last = { day: '2025-08-21', said: 'Happy birthday!!', reply: 'thank you!! cake at mine on Sunday' };
+  const card = beforeCall({ ...anna, last: '2025-08-21' }, last, null);
+  assert.equal(card.last, 'Last time, Aug 21, 2025');
+  assert.equal(card.theirs, 'Anna wrote: Happy birthday!!');
+  assert.equal(card.mine, 'I answered: thank you!! cake at mine on Sunday');
+  assert.equal(card.met, null); // a line with nothing is left out
+  // our last message is newer than my last answer: "last time" never claims more than the life has
+  assert.equal(beforeCall(anna, last, null).last, 'We last wrote on Aug 28, 2025. The last answer I have is from Aug 21, 2025');
+  const none = beforeCall(anna, null, null);
+  assert.equal(none.last, 'We last wrote on Aug 28, 2025.');
+  assert.equal(none.theirs, null);
+});
+
+test('how we met, only when a note of mine says I met them', () => {
+  const leo = howWeMet(life, who('Leo Hart'));
+  assert.deepEqual(leo, { day: '2021-03-14', words: "Met Leo: At Anna's birthday party." });
+  assert.equal(
+    beforeCall(who('Leo Hart'), null, leo).met,
+    "How we met, from my note of Mar 14, 2021: Met Leo: At Anna's birthday party.",
+  );
+  // the same note names Anna, but it's how I met Leo
+  assert.equal(howWeMet(life, who('Anna Berg')), null);
+  assert.equal(howWeMet(life, grandpa), null);
+  const note = (date: string, title: string) => ({ id: date, date, title, note: '' });
+  const months = (titles: [string, string][]) => new Map([['2019-01', { notes: titles.map(([d, t]) => note(d, t)) }]]) as unknown as Parameters<typeof howWeMet>[0]['months'];
+  assert.equal(howWeMet({ months: months([['2019-01-05', 'Anna and I met at school']]) }, who('Anna Berg'))?.day, '2019-01-05');
+  assert.equal(howWeMet({ months: months([['2019-01-05', 'met with Anna for coffee'], ['2018-02-01', 'Met Anna']]) }, who('Anna Berg'))?.day, '2018-02-01');
+  assert.equal(howWeMet({ months: months([['2019-01-05', 'Met Annabel']]) }, who('Anna Berg')), null);
+});
+
+test('the numbers go into When we talked; for someone who has died, only when we wrote', () => {
+  const leo = who('Leo Hart');
+  assert.equal(talkedLine(leo, false), 'Since Mar 14, 2021 · 1,122 messages · last on Aug 28, 2025');
+  assert.match(talkedLine(grandpa, true), /^We wrote from \w{3} \d+, \d{4} to \w{3} \d+, \d{4}\.$/);
+  assert.doesNotMatch(talkedLine(grandpa, true), /message|last/);
 });
