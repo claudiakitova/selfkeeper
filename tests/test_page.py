@@ -456,6 +456,11 @@ class Places(unittest.TestCase):
         told = places.trips(located, told_homes=[("Lisbon", "2021-08", "2021-08")])
         self.assertNotIn("Lisbon", [p for t in told for p in t["places"]])  # what you wrote wins
         self.assertIn("Berlin", [p for t in told for p in t["places"]])
+        # a home I said counts for every month of its time, with photos or without: a childhood home has none
+        home = places.homes(located, [("Brno", "1990", "1990-03"), ("Berlin", "2021-11", "")])
+        self.assertEqual([month for month, town in home.items() if town == "Brno"], ["1990-01", "1990-02", "1990-03"])
+        self.assertEqual(list(home), sorted(home))
+        self.assertEqual(places.homes({}, [("Brno", "1990", "1990-02")]), {"1990-01": "Brno", "1990-02": "Brno"})
         self.assertEqual(lifekeeper.span("2021-08-28", "2021-09-03"), "Aug 28 – Sep 3, 2021")
         self.assertEqual(lifekeeper.span("2021-08-13", "2021-08-21"), "Aug 13–21, 2021")
 
