@@ -1466,6 +1466,24 @@ const goodShare = (months: MoodMonth[]) => months.filter(([, word]) => word === 
 
 /** Two times side by side for one kind (answers.py: compare_kind): mood ("was I happier in 2022 or 2024"), sleep,
  * steps, photos, messages or trips. A time my records of that kind don't reach says so (coverage). */
+/** When one of two years asked about has no records of a kind: the year my records of that kind have that is nearest
+ * to it, beside the other one, so the answer can end with what it can compare instead (answers.py: comparable). Null for
+ * times that aren't whole years, or when there's no such year. */
+function comparable(found: Entry[], kind: string, times: Time[], gone: number, span: [number, number, ...unknown[]]): [number, number] | null {
+  if (times.some((time) => time[1] % 12 || time[2] !== time[1] + 11)) return null;
+  const missing = Math.floor(times[gone][1] / 12);
+  const other = Math.floor(times[1 - gone][1] / 12);
+  const years: number[] = [];
+  for (let year = Math.floor(span[0] / 12); year <= Math.floor(span[1] / 12); year++) years.push(year);
+  years.sort((a, b) => Math.abs(a - missing) - Math.abs(b - missing) || a - b);
+  for (const year of years) {
+    if (year === other) continue;
+    const got = kind === 'mood' ? moodMonths(found, year * 12, year * 12 + 11) : daily(found, kind, year * 12, year * 12 + 11);
+    if (got && got.length) return year < other ? [year, other] : [other, year];
+  }
+  return null;
+}
+
 const compareKind: Shape = (found, reading) => {
   const { text } = reading;
   const russian = Boolean(reading.russian);
@@ -1530,6 +1548,10 @@ const compareKind: Shape = (found, reading) => {
         const [verb, unit] = kind === 'sleep' ? ['slept', 'a night'] : ['walked', 'steps a day'];
         said.push(`${capital(values.map(([n, value], k) => (k === 0 ? `${labels[n]} I ${verb} ${amount(kind as string, value)} ${unit} on average` : `${labels[n]} ${amount(kind as string, value)}`)).join(', and '))}.`);
       }
+    }
+    if (gone.length) {
+      const instead = comparable(found, kind, times, gone[0], span);
+      if (instead) said.push(russian ? `Могу сравнить ${instead[0]} и ${instead[1]} годы.` : `I can compare ${instead[0]} and ${instead[1]}.`);
     }
     return { text: said.join(' '), records: backing };
   }

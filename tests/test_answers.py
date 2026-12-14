@@ -346,6 +346,8 @@ class Answers(unittest.TestCase):
                                       "записях: 2025. В июне 2025 я спала в среднем 7 ч 24 мин за ночь."),
         ("how many steps did I walk last summer", "My step counts start in January 2024 and end in June 2025, so I have none for June to August 2026. "
                                                   "The latest summer I have for this is 2025. In June 2025 I walked 6,011 steps a day on average."),
+        ("did I sleep more in 2023 or 2024", "My sleep records start in January 2024 and end in June 2025, so I have none for 2023. In 2024 I slept "
+                                             "7 h 7 min a night on average. I can compare 2024 and 2025."),
         ("как дела у дедушки", "Как сейчас дела у дедушки, мои данные не знают. Самое новое: наше последнее сообщение 28 августа 2025 и моя "
                                "последняя заметка про дедушку от 18 июня 2023."),
     )
@@ -384,7 +386,7 @@ class Answers(unittest.TestCase):
             "How many steps did I walk in April 2025?": "In April 2025 I walked 9,514 steps a day on average.",
             # 16. two years side by side, and a side my records don't reach
             "was I happier in 2022 or 2024": "My mood diary starts in January 2023 and ends in August 2025, so I have none for 2022. "
-                                             "In 2024, 9 of 12 months were mostly good or better.",
+                                             "In 2024, 9 of 12 months were mostly good or better. I can compare 2023 and 2024.",
             "was I happier in 2023 or 2024": "About the same: 9 of 12 months were mostly good or better in 2023, and 9 of 12 in 2024.",
             "did I sleep more in 2024 or 2025": "In 2024 I slept 7 h 7 min a night on average, and in 2025 7 h 19 min.",
             "did I take more photos in 2021 or 2022": "I took more photos in 2021: 45, against 36 in 2022.",
@@ -416,7 +418,7 @@ class Answers(unittest.TestCase):
             "сколько дней я была в Стамбуле": "В Стамбуле я провела 5 дней: 19–23 мая 2023.",
             "сколько я спала в апреле 2025": "В апреле 2025 я спала в среднем 7 ч 13 мин за ночь.",
             "сколько раз я ездила в Лиссабон": "Я ездила в Лиссабон 2 раза: в августе 2021 и в июле 2022.",
-            "была ли я счастливее в 2022 или 2024": "Мой дневник настроения ведётся с января 2023 по август 2025 года, за 2022 год записей нет. В 2024 году 9 из 12 месяцев в основном «хорошо» или лучше.",
+            "была ли я счастливее в 2022 или 2024": "Мой дневник настроения ведётся с января 2023 по август 2025 года, за 2022 год записей нет. В 2024 году 9 из 12 месяцев в основном «хорошо» или лучше. Могу сравнить 2023 и 2024 годы.",
             "сколько у меня сообщений с мамой": "Мы с мамой написали друг другу 732 сообщения.",
             "сколько сообщений от дедушки": "Мы с дедушкой написали друг другу 821 сообщение; по моим данным не видно, кто сколько написал.",
             "когда я последний раз писала маме": "Последнее сообщение между мной и мамой: 28 августа 2025.",

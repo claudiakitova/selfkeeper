@@ -1557,6 +1557,22 @@ def good_share(months):
     return sum(1 for _, word, _ in months if word in ("rad", "good"))
 
 
+def comparable(found, kind, times, gone, span):
+    """When one of two years asked about has no records of a kind: the year my records of that kind have that is
+    nearest to it, beside the other one, so the answer can end with what it can compare instead. None for times that
+    aren't whole years, or when there's no such year."""
+    if any(time[1] % 12 or time[2] != time[1] + 11 for time in times):
+        return None
+    missing, other = times[gone][1] // 12, times[1 - gone][1] // 12
+    for year in sorted(range(span[0] // 12, span[1] // 12 + 1), key=lambda year: (abs(year - missing), year)):
+        if year == other:
+            continue
+        got = mood_months(found, year * 12, year * 12 + 11) if kind == "mood" else daily(found, kind, year * 12, year * 12 + 11)
+        if got:
+            return tuple(sorted((year, other)))
+    return None
+
+
 def compare_kind(found, reading):
     """Two times side by side for one kind: mood ("was I happier in 2022 or 2024"), sleep, steps, photos, messages or
     trips. A time my records of that kind don't reach says so (coverage)."""
@@ -1632,6 +1648,10 @@ def compare_kind(found, reading):
                 verb, unit = ("slept", "a night") if kind == "sleep" else ("walked", "steps a day")
                 said.append(capital(", and ".join(f"{labels[n]} I {verb} {amount(kind, value)} {unit} on average" if k == 0 else
                                                   f"{labels[n]} {amount(kind, value)}" for k, (n, value) in enumerate(values))) + ".")
+        if gone:
+            instead_ = comparable(found, kind, times, gone[0], span)
+            if instead_:
+                said.append(f"Могу сравнить {instead_[0]} и {instead_[1]} годы." if russian else f"I can compare {instead_[0]} and {instead_[1]}.")
         return " ".join(said), backing
     counted, backing = [], []
     for label, first, last in times:
