@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { building } from '../src/core/progress.ts';
+import { alsoIn, building, inWords, showBar, toldLine } from '../src/core/progress.ts';
 import { SOURCES } from '../src/core/sources.ts';
 
 test('nothing in yet: start with my photos', () => {
@@ -33,4 +33,27 @@ test('when only a computer can get what is left, it says so; with everything in,
   const all = new Map(SOURCES.map((source) => [source.reads[0], 1]));
   assert.equal(building(all, true).next, null);
   assert.equal(building(all, true).done, SOURCES.length + 1);
+});
+
+test('how much is in, in words: names while fewer than three services are in, never "0 of 12"', () => {
+  assert.equal(inWords(building(new Map(), false)), 'My digital self starts here');
+  assert.equal(inWords(building(new Map(), true)), 'My photos are in');
+  assert.equal(inWords(building(new Map([['WhatsApp chats', 1]]), true)), 'My photos and WhatsApp are in');
+  assert.equal(inWords(building(new Map([['WhatsApp chats', 1], ['Telegram chats', 2]]), false)), 'WhatsApp and Telegram are in, my photos not yet');
+  assert.equal(showBar(building(new Map([['WhatsApp chats', 1], ['Telegram chats', 2]]), true)), false);
+  const all = new Map(SOURCES.map((source) => [source.reads[0], 1]));
+  assert.equal(inWords(building(all, true)), `My photos and ${SOURCES.length} of ${SOURCES.length} services are in`);
+  assert.equal(showBar(building(all, true)), true);
+});
+
+test('what other apps added is said too: mood diary, sleep and steps, time tracker', () => {
+  assert.equal(alsoIn(new Map()), '');
+  assert.equal(alsoIn(new Map([['days of steps', 547], ['mood diary days', 448], ['nights of sleep', 547], ['time tracker entries', 323], ['WhatsApp chats', 1]])), 'Also in: my mood diary, my time tracker, sleep and steps.');
+});
+
+test('what I told it myself, in words and with no count', () => {
+  assert.equal(toldLine({}, 0, 0), '');
+  const mine = { 'answer:born': 'Brno, 1982', 'person:Grandpa:is': 'my grandfather', 'answer:school': 'School 5', 'person:Leo Hart:quiet': 'yes' };
+  assert.equal(toldLine(mine, 3, 1), 'What I told it myself: where I was born, where I lived, who people are to me, notes of my own and answers to its questions.');
+  assert.equal(toldLine({ 'person:Leo Hart:quiet': 'yes' }, 0, 0), ''); // a mark isn't something I told it about my life
 });

@@ -1,0 +1,215 @@
+// One question a day (src/core/questions.ts): what my phone never saw, and the gaps in my own life.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { gunzipSync } from 'node:zlib';
+
+import { buildLife, homeRuns } from '../src/core/life.ts';
+import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
+import { Towns } from '../src/core/places.ts';
+import {
+  askKey, askLife, bornYear, doneToday, FIXED, gapQuestions, homeSpan, landing, LATER_DAYS, NO_LIFE, pickQuestion, putOff, SETTLED,
+  titled, typedYear, undoPutOff, type AskLife, type Question,
+} from '../src/core/questions.ts';
+import { sampleFromJson } from '../src/core/sample.ts';
+import { chapters, chapterTitle } from '../src/core/story.ts';
+
+const read = (path: string) => readFileSync(new URL(path, import.meta.url));
+const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
+const { photos, files } = sampleFromJson(JSON.parse(read('../src/data/sample-life.json').toString()));
+const mira = askLife(buildLife(photos, [], [], towns, files));
+const TODAY = '2026-12-13';
+
+const keepAll = (mine: Mine, pairs: [string, string][]) => pairs.reduce((m, [k, v]) => withMine(m, k, v), mine);
+const answer = (mine: Mine, q: Question, words: string, year = '', a: AskLife = NO_LIFE, today = TODAY) => keepAll(mine, landing(q, words, year, a, mine, today).keep);
+const fixed = (id: string) => FIXED.find((q) => q.id === id) as Question;
+
+test('a new life is asked first where I was born, then where I grew up, then about my people', () => {
+  let mine: Mine = {};
+  assert.equal(pickQuestion(NO_LIFE, mine, TODAY)?.id, 'born');
+  mine = answer(mine, fixed('born'), 'Brno', '1982');
+  assert.equal(pickQuestion(NO_LIFE, mine, '2026-12-14')?.id, 'grew-up');
+  mine = answer(mine, fixed('grew-up'), 'Brno');
+  assert.equal(pickQuestion(NO_LIFE, mine, '2026-12-15')?.id, 'parents');
+  // with people in my chats, the third is who the one I wrote to most is to me: it shows on their page at once
+  const withPeople: AskLife = { ...NO_LIFE, people: [{ name: 'Anna Berg', messages: 1240 }] };
+  assert.equal(pickQuestion(withPeople, mine, '2026-12-15')?.words, 'Who is Anna Berg to me?');
+});
+
+test('the same question all day, and never a queue: once I deal with today’s, the card stays done until tomorrow', () => {
+  const day = (d: string, m: Mine = {}) => pickQuestion(mira, m, d)?.id;
+  assert.equal(day(TODAY), day(TODAY));
+  let mine: Mine = {};
+  mine = answer(mine, fixed('born'), 'Brno', '1990', mira);
+  assert.deepEqual(doneToday(mira, mine, TODAY), { question: fixed('born'), outcome: 'answered', words: 'Brno, 1990' });
+  assert.equal(doneToday(mira, mine, '2026-12-14'), null);
+  assert.notEqual(day('2026-12-14', mine), 'born');
+});
+
+test('"Not today" brings it back after a week; "I’d rather not say" never; either can be taken back', () => {
+  const born = fixed('born');
+  let mine = keepAll({}, putOff(born, TODAY, false));
+  assert.equal(doneToday(NO_LIFE, mine, TODAY)?.outcome, 'later');
+  assert.notEqual(pickQuestion(NO_LIFE, mine, '2026-12-14')?.id, 'born');
+  const back = new Date(Date.UTC(2026, 11, 13 + LATER_DAYS)).toISOString().slice(0, 10);
+  assert.equal(pickQuestion(NO_LIFE, mine, back)?.id, 'born');
+  mine = keepAll({}, putOff(born, TODAY, true));
+  assert.equal(doneToday(NO_LIFE, mine, TODAY)?.outcome, 'never');
+  assert.notEqual(pickQuestion(NO_LIFE, mine, '2030-01-01')?.id, 'born');
+  for (const key of undoPutOff(born)) mine = withMine(mine, key, null);
+  assert.equal(pickQuestion(NO_LIFE, mine, TODAY)?.id, 'born');
+});
+
+test('nothing answered or refused is asked again, and in time the questions run out', () => {
+  let mine: Mine = {};
+  const seen = new Set<string>();
+  for (let i = 0; i < 200; i++) {
+    const day = new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10);
+    const q = pickQuestion(mira, mine, day);
+    if (!q) break;
+    assert.ok(!seen.has(q.id), `${q.id} came back`);
+    seen.add(q.id);
+    mine = i % 5 === 4 ? keepAll(mine, putOff(q, day, true)) : answer(mine, q, 'something', q.askYear ? '1990' : '', mira, day);
+  }
+  assert.equal(pickQuestion(mira, mine, '2028-01-01'), null);
+  assert.ok(seen.has('person:Grandpa') && seen.has('trip:2021-08-13') && seen.has('grandparents'));
+});
+
+test('with data, gap questions are mixed in with the fixed ones', () => {
+  let mine: Mine = {};
+  for (const id of ['born', 'grew-up']) mine = answer(mine, fixed(id), 'Brno', '1990', mira);
+  mine = answer(mine, gapQuestions(mira, mine)[0], 'my best friend', '', mira);
+  const kinds = new Set<string>();
+  for (let i = 0; i < 8; i++) kinds.add(pickQuestion(mira, mine, new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10))?.kind ?? '');
+  assert.ok(kinds.has('fixed') && kinds.has('person') && kinds.has('trip'), [...kinds].join());
+});
+
+test('gaps: a year with nothing or only a line, years with no home, someone I wrote to a lot, a trip with no note', () => {
+  const a: AskLife = {
+    years: [
+      { year: '2011', notes: 0, items: 300 },
+      { year: '2013', notes: 0, items: 4 },
+      { year: '2014', notes: 2, items: 500 },
+    ],
+    noHome: [{ from: '2011', until: '2013' }],
+    runs: [{ place: 'Berlin', from: '2014-01', until: '2014-12' }],
+    people: [{ name: 'Grandpa', messages: 821 }, { name: 'Dentist', messages: 5 }],
+    trips: [{ start: '2014-08-13', place: 'Lisbon', noted: false, photos: 22 }, { start: '2014-09-01', place: 'Porto', noted: true, photos: 9 }],
+  };
+  const words = gapQuestions(a, {}).map((q) => q.words);
+  assert.deepEqual(words, [
+    'Where did I live from 2011 to 2013?',
+    'What do I remember about 2012?', // nothing in it
+    'What do I remember about 2013?', // only a line
+    'What was 2011 like?', // full, but nothing in my own words
+    'Who is Grandpa to me?',
+    'What do I remember of Lisbon in 2014?',
+  ]);
+  // knowing when I was born, the years before my data are asked about too, from when I could remember
+  const born = withMine({}, mineKey.answer('born'), 'Brno, 1990');
+  assert.equal(bornYear(born), 1990);
+  const before = gapQuestions(a, born);
+  assert.equal(before[0].words, 'Where did I live from 1990 to 2010?');
+  assert.ok(before.some((q) => q.words === 'What do I remember about 1996?'));
+  assert.ok(!before.some((q) => q.words === 'What do I remember about 1995?'));
+});
+
+test('never about a year or month I keep with care, nor someone I keep quiet; someone gone only gently, and later', () => {
+  const a: AskLife = {
+    years: [{ year: '2019', notes: 0, items: 2 }, { year: '2020', notes: 0, items: 2 }, { year: '2021', notes: 0, items: 2 }],
+    noHome: [{ from: '2019', until: '2020' }],
+    runs: [],
+    people: [{ name: 'Grandpa', messages: 821 }, { name: 'Daniel Ross', messages: 181 }],
+    trips: [{ start: '2021-08-13', place: 'Lisbon', noted: false, photos: 22 }],
+  };
+  let mine: Mine = { [mineKey.care('2019')]: 'yes', [mineKey.care('2021-03')]: 'the hospital' };
+  mine = withMine(mine, mineKey.personQuiet('Daniel Ross'), 'yes');
+  mine = withMine(mine, mineKey.personGone('Grandpa'), 'March 2026');
+  const ids = gapQuestions(a, mine).map((q) => q.id);
+  assert.deepEqual(ids, ['year:2020', 'person:Grandpa']); // 2019, the span named by it, 2021 and its trip, Daniel: all out
+  const grandpa = gapQuestions(a, mine).find((q) => q.id === 'person:Grandpa');
+  assert.equal(grandpa?.words, 'Who was Grandpa to me?');
+  // a new life isn't met with loss: the gentle question waits until I've answered a few
+  for (let d = 0; d < 30; d++) {
+    const day = `2027-01-${String(d + 1).padStart(2, '0')}`;
+    assert.notEqual(pickQuestion(a, mine, day)?.id, 'person:Grandpa');
+    assert.notEqual(pickQuestion(a, mine, day)?.id, 'miss');
+  }
+  let settled = mine;
+  for (const q of FIXED.filter((x) => !x.heavy).slice(0, SETTLED)) settled = answer(settled, q, 'yes');
+  const later = Array.from({ length: 30 }, (_, d) => pickQuestion(a, settled, `2027-02-${String(d + 1).padStart(2, '0')}`)?.id);
+  assert.ok(later.includes('person:Grandpa'));
+});
+
+test('where I was born starts My story, and is offered as a home with one tap', () => {
+  const a: AskLife = { ...NO_LIFE, years: [{ year: '2011', notes: 0, items: 300 }], runs: [{ place: 'Prague', from: '2011-01', until: '2025-08' }] };
+  const born = landing(fixed('born'), 'Brno', '1982', a, {}, TODAY);
+  assert.deepEqual(born.keep, [[mineKey.answer('born'), 'Brno, 1982'], [askKey.on('born'), TODAY]]);
+  assert.deepEqual(born.note, { date: '1982', title: 'Born in Brno', note: '' });
+  assert.equal(born.said, 'Kept. My story now starts in 1982.');
+  assert.equal(born.home?.ask, 'Add Brno as my home in 1982?');
+  assert.equal(born.home?.said, 'My story now starts in 1982, in Brno.');
+  assert.deepEqual(born.open, { title: 'Open 1982', path: '/year/1982' });
+  // where I grew up then runs from the year I was born to the year before my photos
+  const mine = keepAll({}, born.keep);
+  const grew = landing(fixed('grew-up'), 'Brno', '', a, mine, TODAY);
+  assert.equal(grew.home?.ask, 'Add Brno as my home from 1982 to 2010?');
+  assert.equal(grew.home?.until, '2010');
+  // a year typed wrong is no year: the answer is kept, nothing is dated
+  const noYear = landing(fixed('born'), 'Brno', '82', a, {}, TODAY);
+  assert.equal(noYear.note, null);
+  assert.equal(noYear.keep[0][1], 'Brno');
+});
+
+test('the owner’s case: once I say where I was born and grew up, “Home not known” becomes my town', () => {
+  const notes = [{ id: 'n1', date: '1985', title: 'Kindergarten', note: '' }, { id: 'n2', date: '1990', title: 'First grade', note: '' }];
+  const before = buildLife(photos, notes, [], towns, files);
+  const first = chapters(before.years, homeRuns(before.homes))[0];
+  assert.equal(chapterTitle(first, false), 'Home not known');
+  const a = askLife(before);
+  const born = landing(fixed('born'), 'Brno', '1982', a, {}, TODAY);
+  const grew = landing(fixed('grew-up'), 'Brno', '', a, keepAll({}, born.keep), TODAY);
+  assert.equal(grew.home?.ask, 'Add Brno as my home from 1982 to 2018?');
+  const home = grew.home as NonNullable<typeof grew.home>;
+  const after = buildLife(photos, [...notes, { id: 'n3', ...(born.note as NonNullable<typeof born.note>) }], [{ id: 'h', place: home.place, from: home.from, until: home.until }], towns, files);
+  const story = chapters(after.years, homeRuns(after.homes));
+  assert.equal(chapterTitle(story[0], false), 'Brno');
+  assert.deepEqual(story[0].years, ['1982', '1985', '1990']);
+  assert.equal(story[1].place, 'Berlin');
+});
+
+test('each answer lands where it belongs: a year, a trip, a person’s page, a home for years with none', () => {
+  const year = landing({ id: 'year:2012', kind: 'year', words: '', hint: '', year: '2012' }, 'I learned to drive. It took three tries.', '', mira, {}, TODAY);
+  assert.deepEqual(year.note, { date: '2012', title: 'I learned to drive', note: 'It took three tries.' });
+  assert.equal(year.said, 'Kept. My story now starts in 2012.');
+  const in2021 = landing({ id: 'year:2021', kind: 'year', words: '', hint: '', year: '2021' }, 'A good year', '', mira, {}, TODAY);
+  assert.equal(in2021.said, 'Kept. It’s in My story, 2021.');
+  const trip = landing(gapQuestions(mira, {}).find((q) => q.id === 'trip:2021-08-13') as Question, 'The tram up the hill', '', mira, {}, TODAY);
+  assert.deepEqual(trip.note, { date: '2021-08-13', title: 'The tram up the hill', note: '' });
+  assert.equal(trip.said, 'Kept. It’s with my trip to Lisbon, Aug 2021.');
+  const person = landing(gapQuestions(mira, {}).find((q) => q.id === 'person:Grandpa') as Question, 'дедушка, мамин папа', '', mira, {}, TODAY);
+  assert.deepEqual(person.keep[2], [mineKey.personIs('Grandpa'), 'дедушка, мамин папа']); // kept as typed, in any language
+  assert.equal(person.said, 'Kept. It’s on Grandpa’s page.');
+  assert.deepEqual(person.open, { title: 'Open Grandpa', path: '/person/[name]', params: { name: 'Grandpa' } });
+  const a: AskLife = { ...NO_LIFE, years: [{ year: '2011', notes: 0, items: 3 }], runs: [{ place: 'Berlin', from: '2013-03', until: '2025-08' }] };
+  const home = landing({ id: 'home:2011-2013', kind: 'home', words: '', hint: '', place: true, from: '2011', until: '2013' }, 'Brno', '', a, {}, TODAY);
+  assert.equal(home.home?.ask, 'Add Brno as my home from 2011 to Feb 2013?'); // up to the month before Berlin
+  assert.equal(home.home?.said, 'Home is Brno from 2011 to Feb 2013 in My story. I can change it in Where I lived.');
+  // a town that's already home then isn't offered again
+  assert.equal(landing(fixed('first-home'), 'Berlin', '2015', a, {}, TODAY).home, null);
+  // words with nowhere to be dated are kept and can be read again
+  assert.deepEqual(landing(fixed('grandparents'), 'Babi and Děda', '', a, {}, TODAY).open, { title: 'See what I told it', path: '/question' });
+});
+
+test('small helpers: a typed year, a note title, a home’s time in words', () => {
+  assert.equal(typedYear('1982', TODAY), '1982');
+  assert.equal(typedYear('2031', TODAY), null);
+  assert.equal(typedYear('82', TODAY), null);
+  assert.deepEqual(titled('Brno'), { title: 'Brno', note: '' });
+  const long = 'We moved into the flat above the bakery and the whole stairwell smelled of bread every single morning';
+  assert.ok(titled(long).title.endsWith('…') && titled(long).note === long);
+  assert.equal(homeSpan('1982', '1982'), 'in 1982');
+  assert.equal(homeSpan('1982', '2010'), 'from 1982 to 2010');
+  assert.equal(homeSpan('1982', '2019-02'), 'from 1982 to Feb 2019');
+  assert.equal(homeSpan('1982', ''), 'from 1982');
+});
