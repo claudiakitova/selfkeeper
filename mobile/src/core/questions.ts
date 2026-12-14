@@ -355,8 +355,8 @@ export type Landing = {
   home: { place: string; from: string; until: string; ask: string; said: string } | null;
   /** where my answer went: "Kept. It's in My story, 1990." */
   said: string;
-  /** a way to open it */
-  open: { title: string; path: string } | null;
+  /** a way to open it: a screen's path, with its params when the path has one ("/person/[name]") */
+  open: { title: string; path: string; params?: Record<string, string> } | null;
 };
 
 /** "My story now starts in 1982." when a year comes before everything else, else "". */
@@ -395,7 +395,7 @@ export function landing(q: Question, words: string, year: string, a: AskLife, mi
 
   if (q.kind === 'person' && q.person) {
     keep.push([mineKey.personIs(q.person), text]);
-    return { ...base, said: `Kept. It’s on ${q.person}’s page.`, open: { title: `Open ${q.person}`, path: `/person/${encodeURIComponent(q.person)}` } };
+    return { ...base, said: `Kept. It’s on ${q.person}’s page.`, open: { title: `Open ${q.person}`, path: '/person/[name]', params: { name: q.person } } };
   }
   if (q.kind === 'year' && q.year) {
     return {

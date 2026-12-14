@@ -160,7 +160,7 @@ function Done({
   const land = landed?.landing;
   const home = land?.home;
   // one way on: where the answer went, or My story once a home is added there
-  const open = land?.open ?? (home && landed?.home === 'added' ? { title: 'Open My story', path: '/story' } : null);
+  const open = land?.open ?? (home && landed?.home === 'added' ? { title: 'Open My story', path: '/story', params: undefined } : null);
   return (
     <Card>
       <Label>Today I ask myself</Label>
@@ -177,7 +177,7 @@ function Done({
         </View>
       ) : null}
       {home && landed?.home === 'added' ? <T>{home.said}</T> : null}
-      {open && landed?.home !== 'offered' ? <Button title={open.title} kind="plain" onPress={() => router.push(open.path as Href)} /> : null}
+      {open && landed?.home !== 'offered' ? <Button title={open.title} kind="plain" onPress={() => router.push((open.params ? { pathname: open.path, params: open.params } : open.path) as Href)} /> : null}
       {tomorrow}
     </Card>
   );

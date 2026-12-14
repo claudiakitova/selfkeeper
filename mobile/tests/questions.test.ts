@@ -190,6 +190,7 @@ test('each answer lands where it belongs: a year, a trip, a person’s page, a h
   const person = landing(gapQuestions(mira, {}).find((q) => q.id === 'person:Grandpa') as Question, 'дедушка, мамин папа', '', mira, {}, TODAY);
   assert.deepEqual(person.keep[2], [mineKey.personIs('Grandpa'), 'дедушка, мамин папа']); // kept as typed, in any language
   assert.equal(person.said, 'Kept. It’s on Grandpa’s page.');
+  assert.deepEqual(person.open, { title: 'Open Grandpa', path: '/person/[name]', params: { name: 'Grandpa' } });
   const a: AskLife = { ...NO_LIFE, years: [{ year: '2011', notes: 0, items: 3 }], runs: [{ place: 'Berlin', from: '2013-03', until: '2025-08' }] };
   const home = landing({ id: 'home:2011-2013', kind: 'home', words: '', hint: '', place: true, from: '2011', until: '2013' }, 'Brno', '', a, {}, TODAY);
   assert.equal(home.home?.ask, 'Add Brno as my home from 2011 to Feb 2013?'); // up to the month before Berlin
