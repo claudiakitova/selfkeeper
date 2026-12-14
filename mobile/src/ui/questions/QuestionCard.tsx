@@ -16,6 +16,7 @@ import {
 import { Button, Card, Icon, Label, T } from '../kit';
 import { newId, useLife } from '../LifeContext';
 import { useColors } from '../theme';
+import { useAnswerTyping } from './typing';
 
 export function QuestionCard({ full = false }: { full?: boolean }) {
   const { life, mine, setMine, saveNote, saveHome, today, notes, files } = useLife();
@@ -107,10 +108,14 @@ function Ask({
   onAnother: (() => void) | null;
 }) {
   const c = useColors();
-  const [words, setWords] = useState('');
-  const [year, setYear] = useState('');
+  // what I type is shared with the other screen showing this question, and kept if I leave
+  const { words, year, set, clear } = useAnswerTyping(question.id);
   const field = [styles.field, { backgroundColor: c.field, color: c.ink }];
   const ready = words.trim().length > 0;
+  const keep = () => {
+    onKeep(words, year);
+    clear();
+  };
   return (
     <Card>
       <Label>Today I ask myself</Label>
@@ -125,12 +130,12 @@ function Ask({
       <TextInput
         style={[field, full ? { minHeight: 140, textAlignVertical: 'top' } : null]}
         value={words}
-        onChangeText={setWords}
+        onChangeText={(v) => set(v, year)}
         placeholder={question.hint}
         placeholderTextColor={c.soft}
         multiline={full}
         returnKeyType={full ? 'default' : 'done'}
-        onSubmitEditing={full || !ready ? undefined : () => onKeep(words, year)}
+        onSubmitEditing={full || !ready ? undefined : keep}
         autoCapitalize={question.place ? 'words' : 'sentences'}
         accessibilityLabel={question.words}
       />
@@ -138,17 +143,24 @@ function Ask({
         <TextInput
           style={[field, { width: 140 }]}
           value={year}
-          onChangeText={(v) => setYear(v.replace(/\D/g, '').slice(0, 4))}
+          onChangeText={(v) => set(words, v.replace(/\D/g, '').slice(0, 4))}
           keyboardType="number-pad"
           placeholder="Year, if I know"
           placeholderTextColor={c.soft}
           accessibilityLabel="The year, if I know it"
         />
       ) : null}
-      <Button title="Keep it" onPress={() => onKeep(words, year)} disabled={!ready} />
+      <Button title="Keep it" onPress={keep} disabled={!ready} />
       <View style={styles.row}>
         <Button title="Not today" kind="quiet" onPress={() => onPutOff(false)} />
-        <Button title="I’d rather not say" kind="quiet" onPress={() => onPutOff(true)} />
+        <Button
+          title="I’d rather not say"
+          kind="quiet"
+          onPress={() => {
+            clear(); // what I typed for it is not kept either
+            onPutOff(true);
+          }}
+        />
         {full ? null : <Button title="Write more" kind="quiet" onPress={() => router.push('/question' as Href)} />}
         {onAnother ? <Button title="Ask me something else" kind="quiet" onPress={onAnother} /> : null}
       </View>

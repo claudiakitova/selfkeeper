@@ -9,7 +9,7 @@
 // Phone-only: it reads what I typed on the phone (core/mine.ts), so there is no Python twin.
 
 import { when } from './dates.ts';
-import { bornYear } from './about.ts';
+import { bornYear, typed, withTyping, type Typing } from './about.ts';
 import { homeRuns, type Life, type Note } from './life.ts';
 import { mineKey, said, saidUnder, type Mine } from './mine.ts';
 import { isGone, isQuiet } from './people.ts';
@@ -405,6 +405,24 @@ export function typedYear(year: string, today: string): string | null {
   const y = year.trim();
   return /^\d{4}$/.test(y) && Number(y) >= 1900 && y <= today.slice(0, 4) ? y : null;
 }
+
+// ---------- what I'm typing, before I keep it ----------
+
+/** What I'm typing in answer to questions, by question id (and "<id>:year"): Me's typing (about.ts withTyping), shared by
+ * the card and the full page so "Write more" carries my words and leaving loses nothing. */
+const yearOf = (id: string) => `${id}:year`;
+
+/** The words and year I was typing for this question: "" when none. */
+export function typingFor(typing: Typing, id: string): { words: string; year: string } {
+  return { words: typed(typing, id) ?? '', year: typed(typing, yearOf(id)) ?? '' };
+}
+
+/** The typing after I type in this question's fields; the other questions' typing is left as it was. */
+export const withAnswerTyping = (typing: Typing, id: string, words: string, year: string): Typing =>
+  withTyping(withTyping(typing, id, words), yearOf(id), year);
+
+/** The typing after I keep this question's answer or say I'd rather not: its words are forgotten, the others' stay. */
+export const withoutAnswerTyping = (typing: Typing, id: string): Typing => withAnswerTyping(typing, id, '', '');
 
 /** A short title for a note from my words: the first sentence when it's short, else the first words. The rest, or all
  * of it when the title is cut, goes in the note. */

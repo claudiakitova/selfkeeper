@@ -10,7 +10,7 @@ import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
 import {
   anotherQuestion, askKey, askLife, cardToday, dataEnd, finished, doneToday, doneWith, FIXED, questionById, gapQuestions, homeSpan, landing, LATER_DAYS, NO_LIFE, pickQuestion, putOff, SETTLED,
-  titled, typedYear, undoPutOff, type AskLife, type Question,
+  titled, typedYear, typingFor, undoPutOff, withAnswerTyping, withoutAnswerTyping, type AskLife, type Question,
 } from '../src/core/questions.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 import { chapters, chapterTitle } from '../src/core/story.ts';
@@ -258,6 +258,23 @@ test('the short frame is added once, before a few words of mine, and my own word
     const note = born(words).note as { date: string; title: string; note: string };
     assert.equal(bornYear({}, [note]), '1984', words);
   }
+});
+
+test('what I type for a question is kept until I keep it, and the card and the full page share it', () => {
+  // typed on the card, a year too: "Write more" opens the page with the same words, as the page reads the same keys
+  let typing = withAnswerTyping({}, 'born', 'Brno, in the hospital by', '1984');
+  typing = withAnswerTyping(typing, 'year:2012', 'I learned to drive', '');
+  assert.deepEqual(typingFor(typing, 'born'), { words: 'Brno, in the hospital by', year: '1984' });
+  // more typed on the page is what the card shows when I come back
+  typing = withAnswerTyping(typing, 'born', 'Brno, in the hospital by the river', '1984');
+  assert.equal(typingFor(typing, 'born').words, 'Brno, in the hospital by the river');
+  // kept or refused: that question's typing is forgotten, the others' stay
+  typing = withoutAnswerTyping(typing, 'born');
+  assert.deepEqual(typingFor(typing, 'born'), { words: '', year: '' });
+  assert.equal(typingFor(typing, 'year:2012').words, 'I learned to drive');
+  // a name with a colon in it is its own question, and a key that is a word of a plain object is no typing
+  assert.equal(typingFor(withAnswerTyping({}, 'person:Ana: work', 'my colleague', ''), 'person:Ana').words, '');
+  assert.equal(typingFor({}, 'constructor').words, '');
 });
 
 test('the owner’s case: once I say where I was born and grew up, “Home not known” becomes my town', () => {
