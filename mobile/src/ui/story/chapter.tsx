@@ -5,7 +5,7 @@ import { router } from 'expo-router';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { chapterWords, whoWasThere } from '../../core/chapters.ts';
+import { chapterThere, chapterWords } from '../../core/chapters.ts';
 import { mineKey } from '../../core/mine.ts';
 import { chapterLine, chapterTitle, type Chapter } from '../../core/story.ts';
 import { Button, Icon, T } from '../kit';
@@ -125,8 +125,8 @@ function WhoWasThere({ chapter }: { chapter: Chapter }) {
   const { mine } = useLife();
   const book = useBook();
   const c = useColors();
-  const ranked = book?.people.get(chapter.from);
-  const people = useMemo(() => whoWasThere(ranked ?? [], mine), [ranked, mine]);
+  // never counted from a time I handle with care, never someone I keep quiet
+  const people = useMemo(() => (book ? chapterThere(chapter, book, mine) : []), [book, chapter, mine]);
   if (!people.length) return null;
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' }}>

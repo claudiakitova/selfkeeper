@@ -14,6 +14,8 @@ import {
   chapterKeys,
   chapterPage,
   chapterParts,
+  chapterPeople,
+  chapterThere,
   chapterWords,
   inCare,
   onlyRemembered,
@@ -21,13 +23,14 @@ import {
   openYear,
   rememberedNote,
   storyBook,
+  tripsOutOfCare,
   turned,
   whoWasThere,
   yearsSpan,
   yearsToAsk,
 } from '../src/core/chapters.ts';
 import { buildLife, homeRuns, type Home, type Note } from '../src/core/life.ts';
-import { firstsByMonth, leadOf, monthLine, mostTalked, movesIn, yearLead, yearLine } from '../src/core/story.ts';
+import { countriesBeen, countryLine, firstsByMonth, leadOf, monthLine, mostTalked, movesIn, yearLead, yearLine } from '../src/core/story.ts';
 import { marked, mineKey, withMine, type Mine } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
@@ -289,4 +292,32 @@ test('someone I keep quiet is not ranked on My story: not in the lead, a month, 
   // someone who has died stays: they were there
   const gone = withMine({}, mineKey.personGone('Leo Hart'), 'March 2026');
   assert.equal(openYear(y2021, gone), y2021);
+});
+
+test('who was there is never counted from a time in care', () => {
+  const book = storyBook(life, '2026-12-13');
+  const [berlin] = book.chapters;
+  assert.deepEqual(chapterThere(berlin, book, {}), whoWasThere(book.people.get(berlin.from) ?? [], {}));
+  const leo = (ranked: [string, number][]) => ranked.find(([name]) => name === 'Leo Hart')?.[1] ?? 0;
+  const in2021 = yearOf('2021').months.reduce((sum, month) => sum + (month.talk.find(([name]) => name === 'Leo Hart')?.[1] ?? 0), 0);
+  assert.ok(in2021 > 0);
+  const hidden = chapterPeople(life.years, book.ofYear, (month) => month.startsWith('2021')).get(berlin.from) ?? [];
+  assert.equal(leo(hidden), leo(book.people.get(berlin.from) ?? []) - in2021);
+  // someone I wrote with only in a year in care is not there
+  const only = { ...yearOf('2021'), months: yearOf('2021').months.map((month, i) => (i ? month : { ...month, talk: [...month.talk, ['Pavel Novak', 5000] as [string, number]] })) };
+  const years = life.years.map((year) => (year.year === '2021' ? only : year));
+  const lived = { ...book, people: chapterPeople(years, book.ofYear), years: new Map(years.map((year) => [year.year, year])) };
+  assert.equal(chapterThere(berlin, lived, {})[0].name, 'Pavel Novak');
+  const mine = withMine({}, mineKey.care('2021'), 'yes');
+  assert.ok(!chapterThere(berlin, lived, mine).some((person) => person.name === 'Pavel Novak'));
+  assert.ok(!chapterThere(berlin, lived, withMine({}, mineKey.care('2021-01'), 'yes')).some((person) => person.name === 'Pavel Novak'));
+});
+
+test('a trip in care gives the places list no count and no first date', () => {
+  const runs = homeRuns(life.homes);
+  const portugal = (trips: typeof life.trips) => countriesBeen({ trips, towns: life.towns }, runs, life.countryOf).find((c) => c.country === 'Portugal');
+  assert.equal(countryLine(portugal(life.trips) as NonNullable<ReturnType<typeof portugal>>), '2 trips · first Aug 2021');
+  const mine = withMine({}, mineKey.care('2021-08'), 'yes');
+  assert.equal(tripsOutOfCare(life.trips, mine).length, life.trips.length - 1);
+  assert.equal(countryLine(portugal(tripsOutOfCare(life.trips, mine)) as NonNullable<ReturnType<typeof portugal>>), '1 trip · first Jul 2022');
 });

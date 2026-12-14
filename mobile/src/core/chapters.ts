@@ -155,6 +155,11 @@ export function openYear<Y extends YearView>(year: Y, mine: Mine, homes?: Map<st
   };
 }
 
+/** The trips that touch no time I handle with care on any of their days, for lists that count or date them. */
+export function tripsOutOfCare<T extends { start: string; end: string }>(trips: T[], mine: Mine): T[] {
+  return trips.filter((trip) => careWithin(mine, trip.start, trip.end) === null);
+}
+
 /** What is kept for a care mark: my line, or "yes" when I wrote none. */
 export const careValue = (line: string) => line.trim() || 'yes';
 
@@ -206,9 +211,14 @@ const RANKED = 12; // people kept per chapter: enough to fill five after the one
 
 /**
  * For each chapter (by its first month), the people I wrote with most in its years, most first, with how many
- * messages both ways. Group chats are left out: they are not someone who was there.
+ * messages both ways. Group chats are left out: they are not someone who was there. `hidden` leaves out the months of
+ * a time I handle with care, so who was there is never counted from it.
  */
-export function chapterPeople(years: Pick<YearView, 'year' | 'months'>[], ofYear: Map<string, Pick<Chapter, 'from'>>): Map<string, [string, number][]> {
+export function chapterPeople(
+  years: Pick<YearView, 'year' | 'months'>[],
+  ofYear: Map<string, Pick<Chapter, 'from'>>,
+  hidden: (month: string) => boolean = () => false,
+): Map<string, [string, number][]> {
   const sums = new Map<string, Map<string, number>>();
   for (const year of years) {
     const chapter = ofYear.get(year.year);
@@ -216,6 +226,7 @@ export function chapterPeople(years: Pick<YearView, 'year' | 'months'>[], ofYear
     let sum = sums.get(chapter.from);
     if (!sum) sums.set(chapter.from, (sum = new Map()));
     for (const month of year.months) {
+      if (hidden(month.month)) continue;
       for (const [name, n] of month.talk) if (!name.endsWith(' (group)')) sum.set(name, (sum.get(name) ?? 0) + n);
     }
   }
@@ -238,6 +249,19 @@ export function whoWasThere(ranked: [string, number][], mine: Mine, most = 5): {
   const chosen = people.filter(([, n], i) => i < 3 || n * 10 >= top).slice(0, most);
   const first = chosen.map(([name]) => firstName({ name, group: false }));
   return chosen.map(([name], i) => ({ name, shown: first.filter((f) => f === first[i]).length > 1 ? name : first[i] }));
+}
+
+/**
+ * Who was there in a chapter, as its heading shows them: counted once per book, and again only for a chapter that
+ * holds a time I handle with care, without that time.
+ */
+export function chapterThere(chapter: Pick<Chapter, 'from' | 'until' | 'years'>, book: Pick<Book, 'people' | 'years' | 'ofYear'>, mine: Mine): { name: string; shown: string }[] {
+  let ranked = book.people.get(chapter.from) ?? [];
+  if (careWithin(mine, chapter.from, chapter.until)) {
+    const years = chapter.years.flatMap((year) => book.years.get(year) ?? []);
+    ranked = chapterPeople(years, book.ofYear, (month) => inCare(mine, month)).get(chapter.from) ?? [];
+  }
+  return whoWasThere(ranked, mine);
 }
 
 /** A part of a chapter on My story: one year as a row, or a run of years I only remember as one card. */

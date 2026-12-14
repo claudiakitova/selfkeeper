@@ -38,6 +38,8 @@ test('Mira: the Japan trip has its own page, words first', () => {
   assert.deepEqual(page.replies.map((r) => r.day), ['2025-04-09', '2025-04-11', '2025-04-16']);
   assert.equal(page.replies[1].text, 'the green one. always the green one');
   assert.deepEqual(page.people, ['Anna Berg', 'Leo Hart']);
+  // someone I keep quiet is not ranked among who I wrote to
+  assert.deepEqual(tripPage(life, files, '2025-04-05', photoOf, (name) => name === 'Anna Berg')?.people, ['Leo Hart']);
   for (const w of page.wrote) assert.ok(page.trip.start <= w.day && w.day <= page.trip.end, w.day);
   // the trips before and after, for the steps at the bottom
   assert.equal(page.before?.places[0], 'Istanbul');

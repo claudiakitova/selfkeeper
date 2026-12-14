@@ -91,8 +91,8 @@ export function findTrip(life: Pick<Life, 'trips'>, start: string): Trip | null 
   return life.trips.find((trip) => trip.start === start) ?? null;
 }
 
-/** Everything a trip's page shows. `photoOf` gives a photo's day and place. */
-export function tripPage(life: Life, files: Files, start: string, photoOf: PhotoOf): TripPage | null {
+/** Everything a trip's page shows. `photoOf` gives a photo's day and place; `keepOut` names someone I keep quiet. */
+export function tripPage(life: Life, files: Files, start: string, photoOf: PhotoOf, keepOut: (name: string) => boolean = () => false): TripPage | null {
   const index = life.trips.findIndex((trip) => trip.start === start);
   if (index < 0) return null;
   const trip = life.trips[index];
@@ -150,7 +150,8 @@ export function tripPage(life: Life, files: Files, start: string, photoOf: Photo
     byPerson.set(person, (byPerson.get(person) ?? 0) + 1);
   }
   replies.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
-  const people = [...byPerson.entries()].sort((a, b) => b[1] - a[1]).map(([name]) => name);
+  // someone I keep quiet (`keepOut`) is not ranked among who I wrote to; my replies to them stay with the days, as I wrote them
+  const people = [...byPerson.entries()].filter(([name]) => !keepOut(name)).sort((a, b) => b[1] - a[1]).map(([name]) => name);
 
   const name = trip.note && !wrote.some((w) => w.title === trip.note || w.text === trip.note) ? trip.note : '';
   const facts = [span(trip.start, trip.end), trip.days === 1 ? '1 day' : `${trip.days} days`];
