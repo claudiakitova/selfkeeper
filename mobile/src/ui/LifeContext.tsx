@@ -25,6 +25,7 @@ import {
   type Download,
 } from '../data/imports';
 import { askForPhotos, canReadPhotos, libraryFingerprint, photoAccess, readPhotos, type Access } from '../data/photos';
+import { withMine, type Mine } from '../core/mine.ts';
 import { forgetEverything, load, save } from '../data/store';
 import { loadTowns } from '../data/towns';
 import { setLook, type Look } from './theme';
@@ -78,6 +79,10 @@ type Value = {
   addFromComputer: (link: ComputerLink) => Promise<string | null>;
   removeDownload: (id: string) => Promise<void>;
   setMe: (names: string[]) => Promise<void>;
+  /** my own words by key (core/mine.ts): who someone is to me, a chapter's name, a note to myself */
+  mine: Mine;
+  /** keep my words under a key, or remove them with null or '' */
+  setMine: (key: string, words: string | null) => void;
   saveNote: (note: Note) => void;
   deleteNote: (id: string) => void;
   saveHome: (home: Home) => void;
@@ -116,6 +121,8 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   const [checklist, setChecklist] = useState<Record<string, SourceState>>({});
   const [problem, setProblem] = useState<string | null>(null);
   // The made-up life's notes and homes can be changed to try things out, but are never saved.
+  const [myWords, setMyWords] = useState<Mine>({});
+  const [sampleWords, setSampleWords] = useState<Mine>({}); // tried on the made-up life: kept only until the app closes
   const [sampleNotes, setSampleNotes] = useState<Note[]>([]);
   const [sampleHomes, setSampleHomes] = useState<Home[]>([]);
   const reading = useRef(false);
@@ -180,7 +187,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   // Start: what was kept from last time shows at once; the library is checked again quietly for new photos.
   useEffect(() => {
     (async () => {
-      const [raw, kept, notes, homes, marks, list, cached, looks] = await Promise.all([
+      const [raw, kept, notes, homes, marks, list, cached, looks, words] = await Promise.all([
         load<{ source?: string | null; photos?: boolean; me?: string[]; library?: string }>('settings', {}),
         load<Kept[]>('photos', []),
         load<Note[]>('notes', []),
@@ -189,6 +196,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         loadDownloads(),
         load<{ readers?: number } | null>('files-life', null),
         load<Partial<Prefs>>('prefs', {}),
+        load<Mine>('mine', {}),
       ]);
       const chosen: Prefs = {
         look: looks.look === 'dark' || looks.look === 'light' ? looks.look : 'phone',
@@ -211,6 +219,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
             };
       setSettings(now);
       setMyNotes(notes);
+      setMyWords(words && typeof words === 'object' ? words : {});
       setMyHomes(homes);
       setChecklist(marks);
       setDownloads(list);
@@ -422,6 +431,17 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     },
     [sample],
   );
+  const setMine = useCallback(
+    (key: string, words: string | null) => {
+      if (sample) return setSampleWords((now) => withMine(now, key, words));
+      setMyWords((now) => {
+        const next = withMine(now, key, words);
+        save('mine', next);
+        return next;
+      });
+    },
+    [sample],
+  );
   const mark = useCallback((id: string, state: SourceState | null) => {
     setChecklist((now) => {
       const next = { ...now };
@@ -443,6 +463,8 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     setFiles(new FileLife());
     setDownloads([]);
     setMyNotes([]);
+    setMyWords({});
+    setSampleWords({});
     setMyHomes([]);
     setChecklist({});
     setSampleNotes([]);
@@ -469,6 +491,8 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     downloads,
     me: settings.me,
     checklist,
+    mine: sample ? sampleWords : myWords,
+    setMine,
     problem,
     canReadPhotos,
     canAddFiles: Platform.OS !== 'web',
