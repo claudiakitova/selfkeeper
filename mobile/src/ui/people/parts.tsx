@@ -10,7 +10,7 @@ import { when } from '../../core/dates.ts';
 import type { Person } from '../../core/life.ts';
 import { mineKey } from '../../core/mine.ts';
 import { firstName } from '../../core/person.ts';
-import { goneWhen, isClose, isGone, isQuiet, sourceWords, whoIs, whoSuggestions, type BeforeCall, type Warm } from '../../core/people.ts';
+import { goneWhen, isClose, isGone, isQuiet, sourceWords, whoIs, whoSuggestions, whoWords, type BeforeCall, type Warm } from '../../core/people.ts';
 import { Button, Card, Group, Icon, T } from '../kit';
 import { useLife } from '../LifeContext';
 import { type, useColors } from '../theme';
@@ -58,7 +58,7 @@ function WordsField({
 
 /**
  * Who this person is to me, right under the name, in my words: "my grandfather". When I haven't said, a quiet "Who is
- * Grandpa to me?" opens a field right there. Under the field, my own notes and posts that name them are offered with
+ * Anna to me?" ("Who was Grandpa to me?" once I said he has died) opens a field right there. Under the field, my own notes and posts that name them are offered with
  * their source; one tap keeps one, and nothing is ever filled in by itself. `named` is those lines, or null while they
  * are still being found.
  */
@@ -68,6 +68,7 @@ export function WhoLine({ person, named }: { person: Person; named: Entry[] | nu
   const [open, setOpen] = useState(false);
   const who = whoIs(mine, person.name);
   const first = firstName(person);
+  const wording = whoWords(first, isGone(mine, person.name));
   const key = mineKey.personIs(person.name);
   const keep = (words: string | null) => {
     setMine(key, words);
@@ -79,9 +80,9 @@ export function WhoLine({ person, named }: { person: Person; named: Entry[] | nu
     return (
       <View style={{ gap: 10 }}>
         <T kind="small" soft>
-          {`Who is ${first} to me?`}
+          {wording.ask}
         </T>
-        <WordsField label={`Who is ${first} to me`} start={who ?? ''} placeholder="my grandfather, my friend from school" onKeep={keep} onCancel={() => setOpen(false)} />
+        <WordsField label={wording.field} start={who ?? ''} placeholder="my grandfather, my friend from school" onKeep={keep} onCancel={() => setOpen(false)} />
         {offers.length ? (
           <View style={{ gap: 6 }}>
             <T kind="tiny" soft>
@@ -117,7 +118,7 @@ export function WhoLine({ person, named }: { person: Person; named: Entry[] | nu
     return (
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${who}. Change who ${first} is to me`}
+        accessibilityLabel={`${who}. ${wording.change}`}
         onPress={() => setOpen(true)}
         style={{ minHeight: 44, justifyContent: 'center' }}
       >
@@ -132,12 +133,12 @@ export function WhoLine({ person, named }: { person: Person; named: Entry[] | nu
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Who is ${first} to me? Say it in my own words`}
+      accessibilityLabel={`${wording.ask} Say it in my own words`}
       onPress={() => setOpen(true)}
       style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}
     >
       <T kind="small" style={{ color: c.accent }}>
-        {`Who is ${first} to me?`}
+        {wording.ask}
       </T>
     </Pressable>
   );
@@ -235,7 +236,7 @@ export function Marks({ person }: { person: Person }) {
         <Tick
           title="One of my people"
           on={close}
-          label={`${first} is one of my people`}
+          label={whoWords(first, gone).close}
           onPress={() => setMine(mineKey.personClose(person.name), close ? null : 'yes')}
         />
         {gone ? null : (
@@ -250,7 +251,7 @@ export function Marks({ person }: { person: Person }) {
 
       {saying ? (
         <View style={{ gap: 8 }}>
-          <T kind="small">{gone ? `When ${first} died, in my words, if I want to say.` : `${first} has died. When, if I want to say:`}</T>
+          <T kind="small">{`When ${first} died, in my words, if I want to say.`}</T>
           <WordsField
             label={`When ${first} died, if I want to say`}
             start={goneWhen(mine, person.name) ?? ''}

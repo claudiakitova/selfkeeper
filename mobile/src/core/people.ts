@@ -67,6 +67,22 @@ export function goneLine(person: Pick<Person, 'name' | 'group'>, whenSaid: strin
   return `${first} died ${AT.test(words) ? words : `in ${words}`}.`;
 }
 
+/**
+ * The words around who someone is to me, in the right tense: "Who is Anna to me?" for someone living, "Who was Grandpa
+ * to me?" once I said he has died, as the question card already asks it. `ask` is the link and the field's heading,
+ * `field` the field's spoken name, `change` what the row with my words says it does, `close` the spoken name of the "One
+ * of my people" box (no tense: he can still be one of my people).
+ */
+export function whoWords(first: string, gone: boolean): { ask: string; field: string; change: string; close: string } {
+  const be = gone ? 'was' : 'is';
+  return {
+    ask: `Who ${be} ${first} to me?`,
+    field: `Who ${be} ${first} to me`,
+    change: `Change who ${first} ${be} to me`,
+    close: `One of my people: ${first}`,
+  };
+}
+
 /** The people I chose, A to Z; group chats too if I chose them. One look per person. */
 export function myPeople(people: Person[], mine: Mine): Person[] {
   return people.filter((person) => isClose(mine, person.name)).sort((a, b) => a.name.localeCompare(b.name));

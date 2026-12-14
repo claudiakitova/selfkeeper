@@ -27,6 +27,7 @@ import {
   warmth,
   whoIs,
   whenWeTalked,
+  whoWords,
   whoSuggestions,
 } from '../src/core/people.ts';
 import { Towns } from '../src/core/places.ts';
@@ -254,4 +255,12 @@ test('People with 1,200 people: my people and the suggestions are found at once'
   const took = (performance.now() - start) / 50;
   assert.equal(myPeople(many, mine).length, 12);
   assert.ok(took < 20, `took ${took} ms`);
+});
+
+test('who someone is to me is asked in the past tense once I said they have died, everywhere it is said', () => {
+  const living = whoWords('Anna', false);
+  assert.deepEqual(living, { ask: 'Who is Anna to me?', field: 'Who is Anna to me', change: 'Change who Anna is to me', close: 'One of my people: Anna' });
+  const gone = whoWords('Grandpa', true);
+  assert.deepEqual(gone, { ask: 'Who was Grandpa to me?', field: 'Who was Grandpa to me', change: 'Change who Grandpa was to me', close: 'One of my people: Grandpa' });
+  for (const words of Object.values(gone)) assert.doesNotMatch(words, /\bis\b/);
 });
