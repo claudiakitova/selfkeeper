@@ -21,8 +21,10 @@ import {
   monthCover,
   monthLine,
   moodWords,
+  monthsSpan,
   mostTalked,
   personYear,
+  quietRuns,
   shorten,
   stayLength,
   tripsInOrder,
@@ -289,4 +291,34 @@ test("a year opened from a person's page says what that year was with them", () 
   assert.equal(personYear(year, 'Nobody'), null);
   const one = { year: '2020', months: [{ ...(life.months.get('2024-05') as MonthView), month: '2020-02', talk: [['Ana', 3]] as [string, number][] }] };
   assert.equal(personYear(one, 'Ana')?.line, 'Ana and I wrote to each other in February 2020.');
+});
+
+test('quiet months in a row are one row, "May to July"; one alone stays its own', () => {
+  const months = ['2021-01', '2021-02', '2021-05', '2021-06', '2021-07', '2021-08', '2021-09', '2021-11'];
+  const said = new Set(['2021-01', '2021-08', '2021-11']);
+  const groups = quietRuns(months, (m) => !said.has(m));
+  assert.deepEqual(groups, [
+    { one: '2021-01' },
+    // March and April have nothing at all: February to July is one quiet stretch
+    { quiet: ['2021-02', '2021-05', '2021-06', '2021-07'] },
+    { one: '2021-08' },
+    { one: '2021-09' },
+    { one: '2021-11' },
+  ]);
+  assert.equal(monthsSpan(['2021-05', '2021-06', '2021-07']), 'May to July');
+  assert.equal(monthsSpan(['2021-05', '2021-06']), 'May and June');
+  assert.equal(monthsSpan(['2021-05', '2021-07']), 'May to July', 'a month with nothing at all is inside the run');
+  assert.equal(monthsSpan(['2021-12']), 'December');
+  // a year of twelve quiet months is one row
+  const year = Array.from({ length: 12 }, (_, i) => `2021-${String(i + 1).padStart(2, '0')}`);
+  assert.deepEqual(quietRuns(year, () => true), [{ quiet: year }]);
+});
+
+test("Mira's 2021: May to July is one quiet row", () => {
+  const year = life.years.find((y) => y.year === '2021')!;
+  const top = mostTalked(year);
+  const met = firstsByMonth(life.people);
+  const groups = quietRuns(year.months, (m) => !monthLine(m, life.homes.get(m.month), { top, met: met.get(m.month) }));
+  const quiet = groups.flatMap((g) => ('quiet' in g ? [monthsSpan(g.quiet.map((m) => m.month))] : []));
+  assert.ok(quiet.includes('May to July'), quiet.join(', '));
 });

@@ -1,0 +1,242 @@
+// The chapters of My story as I tell them: the name and the few lines I gave a chapter, kept in my own words (core/mine.ts)
+// under the chapter's first month. Pure: the screens read and write them through LifeContext. Phone-only: these rules
+// work on what I type on the phone, so the toolkit has no twin of them.
+
+import { homeRuns, type Life, type MonthView, type Note, type YearView } from './life.ts';
+import { marked, mineKey, said, type Mine } from './mine.ts';
+import { firstName } from './person.ts';
+import { chapters, shorten, type Chapter } from './story.ts';
+
+/** A chapter key's month: "1982" → "1982-01", "2019-03" stays. */
+const monthOf = (from: string) => (from.length === 4 ? `${from}-01` : from.slice(0, 7));
+
+/**
+ * The first months under which I named or described a chapter, oldest first, from every "chapter:<from>:name" and
+ * "chapter:<from>:text" in my words. Read once per change of my words, not per chapter.
+ */
+export function chapterKeys(mine: Mine): string[] {
+  const out = new Set<string>();
+  for (const key of Object.keys(mine)) {
+    const match = /^chapter:(\d{4}(?:-\d{2})?):(name|text)$/.exec(key);
+    if (match && mine[key].trim()) out.add(match[1]);
+  }
+  return [...out].sort((a, b) => (monthOf(a) < monthOf(b) ? -1 : monthOf(a) > monthOf(b) ? 1 : 0));
+}
+
+/**
+ * The key a chapter's words are kept under. A chapter's first month moves when older data comes in (a photo from the
+ * month before I moved), and its last month moves with every new month, so the key is not looked up by equality: it is
+ * the first key I already used that falls inside the chapter's months. Only when I haven't named the chapter yet is it
+ * the chapter's own first month. So a name stays with its chapter while the chapter grows at either end; if a new home
+ * splits it in two, the name stays with the part that holds the month I named it at.
+ */
+export function chapterKey(chapter: Pick<Chapter, 'from' | 'until'>, keys: string[]): string {
+  return keys.find((key) => chapter.from <= monthOf(key) && monthOf(key) <= chapter.until) ?? chapter.from;
+}
+
+/** What I call a chapter and what I wrote about it, and the key they're kept under. null where I said nothing. */
+export function chapterWords(
+  chapter: Pick<Chapter, 'from' | 'until'>,
+  mine: Mine,
+  keys: string[],
+): { key: string; name: string | null; text: string | null } {
+  const key = chapterKey(chapter, keys);
+  return { key, name: said(mine, mineKey.chapterName(key)), text: said(mine, mineKey.chapterText(key)) };
+}
+
+/** The chapter that holds a month or a year key ("2019-03", "1982"), or undefined. */
+export function chapterAt<C extends Pick<Chapter, 'from' | 'until'>>(story: C[], from: string): C | undefined {
+  const month = monthOf(from);
+  return story.find((chapter) => chapter.from <= month && month <= chapter.until);
+}
+
+/**
+ * A year or month I handle with care, for a time ("2021", "2021-03" or a day "2021-03-14"): the month's own mark first,
+ * then its year's. `time` is the one that is marked; `line` is my own line for it ("The year Dad died."), or "" when I
+ * marked it without words. null when neither is marked.
+ */
+export function careOf(mine: Mine, time: string): { time: string; line: string } | null {
+  const year = time.slice(0, 4);
+  const times = time.length >= 7 ? [time.slice(0, 7), year] : [year];
+  for (const t of times) {
+    const words = said(mine, mineKey.care(t));
+    if (words !== null) return { time: t, line: words.toLowerCase() === 'yes' ? '' : words };
+  }
+  return null;
+}
+
+/**
+ * Whether a day, a month or a year is in a time I handle with care. For every feature that brings things up by itself
+ * (Today, memories, Something good): such a time never comes up by surprise, only when I open it.
+ */
+export function inCare(mine: Mine, day: string): boolean {
+  return careOf(mine, day) !== null;
+}
+
+/** What is kept for a care mark: my line, or "yes" when I wrote none. */
+export const careValue = (line: string) => line.trim() || 'yes';
+
+/** A month that holds nothing but my own notes: no photo, no place, no chat, no post, nothing a download gave. */
+export function onlyNotes(month: MonthView): boolean {
+  return (
+    month.photos === 0 &&
+    month.sleep.size === 0 &&
+    month.steps.size === 0 &&
+    [month.photoIds, month.places, month.trips, month.work, month.visited, month.talk, month.music, month.watched, month.books,
+      month.hours, month.moods, month.periods, month.diary, month.calendar, month.kept, month.stories, month.comments,
+      month.searches, month.asked, month.posts].every((list) => list.length === 0)
+  );
+}
+
+/**
+ * A year I only remember: it has words of mine (a note for the year or for one of its months) and nothing else at all.
+ * Most lives have decades like that before the first phone. Such years are told as sentences on a page, not as rows
+ * with no picture.
+ */
+export function onlyRemembered(year: Pick<YearView, 'yearNotes' | 'months' | 'photos'>): boolean {
+  const notes = year.yearNotes.length + year.months.reduce((sum, month) => sum + month.notes.length, 0);
+  return notes > 0 && year.photos === 0 && year.months.every(onlyNotes);
+}
+
+/** The story of a life, worked out once: its chapters oldest first, which chapter each year is in, the years I only
+ * remember, and every year that has anything. */
+export type Book = {
+  chapters: Chapter[];
+  ofYear: Map<string, Chapter>;
+  remembered: Set<string>;
+  known: Set<string>;
+  years: Map<string, YearView>;
+  /** chapter's first month → the people I wrote with most then, most first */
+  people: Map<string, [string, number][]>;
+};
+
+/** Everything My story's chapters need, from one life. Kept by the screens per life, so it is never redone per render. */
+export function storyBook(life: Pick<Life, 'years' | 'homes'>, today = ''): Book {
+  const story = chapters(life.years, homeRuns(life.homes), false, today);
+  const ofYear = new Map<string, Chapter>();
+  for (const chapter of story) for (const year of chapter.years) ofYear.set(year, chapter);
+  const remembered = new Set(life.years.filter(onlyRemembered).map((year) => year.year));
+  const years = new Map(life.years.map((year) => [year.year, year]));
+  return { chapters: story, ofYear, remembered, known: new Set(years.keys()), years, people: chapterPeople(life.years, ofYear) };
+}
+
+const RANKED = 12; // people kept per chapter: enough to fill five after the ones I keep quiet are left out
+
+/**
+ * For each chapter (by its first month), the people I wrote with most in its years, most first, with how many
+ * messages both ways. Group chats are left out: they are not someone who was there.
+ */
+export function chapterPeople(years: Pick<YearView, 'year' | 'months'>[], ofYear: Map<string, Pick<Chapter, 'from'>>): Map<string, [string, number][]> {
+  const sums = new Map<string, Map<string, number>>();
+  for (const year of years) {
+    const chapter = ofYear.get(year.year);
+    if (!chapter) continue;
+    let sum = sums.get(chapter.from);
+    if (!sum) sums.set(chapter.from, (sum = new Map()));
+    for (const month of year.months) {
+      for (const [name, n] of month.talk) if (!name.endsWith(' (group)')) sum.set(name, (sum.get(name) ?? 0) + n);
+    }
+  }
+  const out = new Map<string, [string, number][]>();
+  for (const [from, sum] of sums) {
+    if (sum.size) out.set(from, [...sum.entries()].sort((a, b) => b[1] - a[1]).slice(0, RANKED));
+  }
+  return out;
+}
+
+/**
+ * Who was there in a chapter: three to five people by first name, as People shows them ("Leo", "Anna", "Grandpa"),
+ * each with their whole name to open their page. Never someone I keep quiet; someone who has died is shown, since they
+ * were there. Past the first three, only people I wrote with at least a tenth as much as the first. Two with the same
+ * first name are shown by their whole names.
+ */
+export function whoWasThere(ranked: [string, number][], mine: Mine, most = 5): { name: string; shown: string }[] {
+  const people = ranked.filter(([name]) => !marked(mine, mineKey.personQuiet(name)));
+  const top = people[0]?.[1] ?? 0;
+  const chosen = people.filter(([, n], i) => i < 3 || n * 10 >= top).slice(0, most);
+  const first = chosen.map(([name]) => firstName({ name, group: false }));
+  return chosen.map(([name], i) => ({ name, shown: first.filter((f) => f === first[i]).length > 1 ? name : first[i] }));
+}
+
+/** A part of a chapter on My story: one year as a row, or a run of years I only remember as one card. */
+export type Part = { year: string } | { remembered: string[] };
+
+/**
+ * A chapter's years as My story shows them. Two or more years in a row that I only remember become one card, so thirty
+ * years of a few notes are one written page and not thirty rows without a picture; one such year alone between years
+ * with photos stays a row of its own. `years` in the order shown (oldest or newest first).
+ */
+export function chapterParts(years: string[], remembered: Set<string>, least = 2): Part[] {
+  const out: Part[] = [];
+  let run: string[] = [];
+  const close = () => {
+    if (run.length >= least) out.push({ remembered: run });
+    else for (const year of run) out.push({ year });
+    run = [];
+  };
+  for (const year of years) {
+    if (remembered.has(year)) run.push(year);
+    else {
+      close();
+      out.push({ year });
+    }
+  }
+  close();
+  return out;
+}
+
+/** "1982 to 2011" for a run of years in either order; "1982" for one. */
+export function yearsSpan(years: string[]): string {
+  const sorted = [...years].sort();
+  const a = sorted[0] ?? '';
+  const b = sorted[sorted.length - 1] ?? '';
+  return a === b ? a : `${a} to ${b}`;
+}
+
+/**
+ * The years of a chapter with nothing at all, oldest first, to ask about one at a time: "What do I remember about
+ * 1990?". Only inside the chapter's own years, never after this year, and never a year I keep closed (`closed`).
+ */
+export function yearsToAsk(chapter: Pick<Chapter, 'from' | 'until'>, known: Set<string>, thisYear: string, closed: (year: string) => boolean = () => false): string[] {
+  const out: string[] = [];
+  const first = Number(chapter.from.slice(0, 4));
+  const last = Math.min(Number(chapter.until.slice(0, 4)), Number(thisYear) || Infinity);
+  for (let year = first; year <= last; year++) {
+    const key = String(year);
+    if (!known.has(key) && !closed(key)) out.push(key);
+  }
+  return out;
+}
+
+const TITLE = 80; // what fits as a note's title; the rest is the note's text
+
+/**
+ * What I wrote in answer to "What do I remember about 1990?", as a note: short words are the title; longer words give
+ * their first sentence as the title and keep the rest as the text; one long sentence is all kept as the text, under its
+ * first words. Nothing I wrote is dropped.
+ */
+export function rememberedNote(words: string): { title: string; note: string } {
+  const text = words.trim().replace(/\s+\n/g, '\n');
+  if (text.length <= TITLE && !text.includes('\n')) return { title: text, note: '' };
+  const first = /^(.+?[.!?])(\s+)([\s\S]+)$/.exec(text);
+  if (first && first[1].length <= TITLE) return { title: first[1], note: first[3].trim() };
+  return { title: shorten(text.split('\n')[0], 60), note: text };
+}
+
+/** A year on a chapter's page: the notes I wrote for it in order (the year's own, then its months'), and whether I only
+ * remember it. */
+export type PageYear = { year: string; remembered: boolean; notes: Note[] };
+
+/** A chapter's years as its page tells them, oldest first. */
+export function chapterPage(chapter: Pick<Chapter, 'years'>, years: Map<string, Pick<YearView, 'yearNotes' | 'months'>>, remembered: Set<string>): PageYear[] {
+  return [...chapter.years].sort().map((key) => {
+    const year = years.get(key);
+    const notes = year ? [...year.yearNotes, ...year.months.flatMap((month) => month.notes)] : [];
+    return { year: key, remembered: remembered.has(key), notes };
+  });
+}
+
+/** The chapters newest first, the years inside them too, without changing the book. */
+export function turned(story: Chapter[]): Chapter[] {
+  return [...story].reverse().map((chapter) => ({ ...chapter, years: [...chapter.years].reverse() }));
+}

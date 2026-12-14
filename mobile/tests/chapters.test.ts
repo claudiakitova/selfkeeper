@@ -1,0 +1,203 @@
+// The chapters of My story in my own words: a name and a few lines kept under a chapter's first month, found again when
+// the chapter grows. Mira's life (one home, Berlin) and made-up lives.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { gunzipSync } from 'node:zlib';
+
+import {
+  careOf,
+  careValue,
+  chapterAt,
+  chapterKey,
+  chapterKeys,
+  chapterPage,
+  chapterParts,
+  chapterWords,
+  inCare,
+  onlyRemembered,
+  rememberedNote,
+  storyBook,
+  turned,
+  whoWasThere,
+  yearsSpan,
+  yearsToAsk,
+} from '../src/core/chapters.ts';
+import { buildLife, type Home, type Note } from '../src/core/life.ts';
+import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
+import { Towns } from '../src/core/places.ts';
+import { sampleFromJson } from '../src/core/sample.ts';
+
+const read = (path: string) => readFileSync(new URL(path, import.meta.url));
+const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
+const { photos, files } = sampleFromJson(JSON.parse(read('../src/data/sample-life.json').toString()));
+const life = buildLife(photos, [], [], towns, files);
+
+const note = (date: string, title: string, note = ''): Note => ({ id: `${date}:${title}`, date, title, note });
+
+test("Mira's Berlin is one chapter, named under its first month", () => {
+  const book = storyBook(life, '2026-12-13');
+  assert.equal(book.chapters.length, 1);
+  const [berlin] = book.chapters;
+  assert.equal(berlin.from, '2019-01');
+  assert.equal(book.ofYear.get('2021'), berlin);
+  let mine: Mine = {};
+  assert.deepEqual(chapterWords(berlin, mine, chapterKeys(mine)), { key: '2019-01', name: null, text: null });
+  mine = withMine(mine, mineKey.chapterName('2019-01'), 'Berlin, the bookshop years');
+  mine = withMine(mine, mineKey.chapterText('2019-01'), 'I came with one suitcase and stayed for Leo.');
+  const words = chapterWords(berlin, mine, chapterKeys(mine));
+  assert.equal(words.name, 'Berlin, the bookshop years');
+  assert.equal(words.text, 'I came with one suitcase and stayed for Leo.');
+});
+
+test('a name stays with its chapter when older or newer data moves its first and last month', () => {
+  const mine = withMine({}, mineKey.chapterName('2019-01'), 'The bookshop years');
+  const keys = chapterKeys(mine);
+  // a photo from the autumn before moves the chapter's start; a new month moves its end
+  const grown = { from: '2018-10', until: '2026-02' };
+  assert.equal(chapterKey(grown, keys), '2019-01');
+  assert.equal(chapterWords(grown, mine, keys).name, 'The bookshop years');
+  // a chapter that doesn't hold the month I named isn't given the name
+  assert.equal(chapterWords({ from: '2026-03', until: '2026-12' }, mine, keys).name, null);
+  // split by a new home in the middle: the part that holds the month keeps it
+  assert.equal(chapterWords({ from: '2019-01', until: '2021-05' }, mine, keys).name, 'The bookshop years');
+  assert.equal(chapterWords({ from: '2021-06', until: '2025-08' }, mine, keys).name, null);
+});
+
+test('only keys with words count, and a year key is read as its January', () => {
+  const mine: Mine = { 'chapter:1982:name': 'Brno', 'chapter:2019-01:text': '  ', 'person:Leo Hart:is': 'Leo', 'chapter:x:name': 'no' };
+  assert.deepEqual(chapterKeys(mine), ['1982']);
+  assert.equal(chapterKey({ from: '1982-01', until: '2011-12' }, chapterKeys(mine)), '1982');
+  assert.equal(chapterAt([{ from: '1982-01', until: '2011-12' }], '1990')?.from, '1982-01');
+  assert.equal(chapterAt([{ from: '1982-01', until: '2011-12' }], '2012-01'), undefined);
+});
+
+test('a childhood I named as home is one chapter from its first month, even with only a few notes', () => {
+  const homes: Home[] = [
+    { id: 'a', place: 'Prague', from: '1982-01', until: '2011-12' },
+    { id: 'b', place: 'Berlin', from: '2012-01', until: '' },
+  ];
+  const notes = [note('1982', 'I was born in Prague'), note('1983', 'My parents divorced'), note('1985', 'I started learning English at three')];
+  const lived = buildLife(photos, notes, homes, towns, files);
+  const book = storyBook(lived, '2026-12-13');
+  const first = book.chapters[0];
+  assert.equal(first.place, 'Prague');
+  assert.equal(first.from, '1982-01');
+  assert.deepEqual(first.years, ['1982', '1983', '1985']);
+  // newest first turns chapters and years around, and leaves the book as it was
+  const back = turned(book.chapters);
+  assert.equal(back[back.length - 1].years[0], '1985');
+  assert.equal(book.chapters[0].years[0], '1982');
+});
+
+test('a year I only remember has my words and nothing else', () => {
+  const homes: Home[] = [{ id: 'a', place: 'Prague', from: '1982-01', until: '2011-12' }];
+  const notes = [note('1982', 'I was born in Prague'), note('1983-05', 'My parents divorced'), note('2019-03', 'Met Leo')];
+  const lived = buildLife(photos, notes, homes, towns, files);
+  const year = (key: string) => lived.years.find((y) => y.year === key)!;
+  assert.equal(onlyRemembered(year('1982')), true, 'a note for the year');
+  assert.equal(onlyRemembered(year('1983')), true, 'a note for a month');
+  assert.equal(onlyRemembered(year('2019')), false, 'a note among photos and chats');
+  assert.equal(onlyRemembered(year('2021')), false, 'photos and chats, no note of mine');
+  const book = storyBook(lived, '2026-12-13');
+  assert.deepEqual([...book.remembered], ['1982', '1983']);
+});
+
+test('runs of two or more years I only remember are one card; one alone stays a row', () => {
+  const remembered = new Set(['1982', '1983', '1985', '2011', '2015']);
+  assert.deepEqual(chapterParts(['1982', '1983', '1985', '2011', '2012', '2015', '2016'], remembered), [
+    { remembered: ['1982', '1983', '1985', '2011'] },
+    { year: '2012' },
+    { year: '2015' },
+    { year: '2016' },
+  ]);
+  // newest first, the card keeps its place and says its years oldest first
+  const back = chapterParts(['2016', '2015', '2012', '2011', '1985', '1983', '1982'], remembered);
+  assert.deepEqual(back[back.length - 1], { remembered: ['2011', '1985', '1983', '1982'] });
+  assert.equal(yearsSpan(['2011', '1985', '1983', '1982']), '1982 to 2011');
+  assert.equal(yearsSpan(['1990']), '1990');
+  assert.deepEqual(chapterParts([], remembered), []);
+});
+
+test('forty years with notes in only a few are one card on My story', () => {
+  const years = Array.from({ length: 40 }, (_, i) => String(1960 + i));
+  const parts = chapterParts(years, new Set(years));
+  assert.equal(parts.length, 1);
+});
+
+test('one question at a time about the years of a chapter with nothing', () => {
+  const chapter = { from: '1982-01', until: '2011-12' };
+  const known = new Set(['1982', '1983', '1985', '2011']);
+  const ask = yearsToAsk(chapter, known, '2026');
+  assert.equal(ask[0], '1984');
+  assert.equal(ask.includes('1985'), false);
+  assert.equal(ask.length, 30 - 4);
+  // never past this year, and never a year I keep closed
+  assert.deepEqual(yearsToAsk({ from: '2025-01', until: '2027-12' }, new Set(), '2026'), ['2025', '2026']);
+  assert.deepEqual(yearsToAsk({ from: '1990-01', until: '1992-12' }, new Set(), '2026', (y) => y === '1991'), ['1990', '1992']);
+});
+
+test('what I write about a year becomes a note, with nothing dropped', () => {
+  assert.deepEqual(rememberedNote('  We moved to the fifth floor. '), { title: 'We moved to the fifth floor.', note: '' });
+  assert.deepEqual(rememberedNote('We moved to the fifth floor. Grandma lived with us that winter and taught me to knit, badly.'), {
+    title: 'We moved to the fifth floor.',
+    note: 'Grandma lived with us that winter and taught me to knit, badly.',
+  });
+  const long = 'The summer at the lake with my cousins when it rained for three weeks and we built a whole city out of cardboard boxes';
+  const kept = rememberedNote(long);
+  assert.equal(kept.note, long);
+  assert.ok(kept.title.length <= 60 && kept.title.endsWith('…'));
+});
+
+test("a chapter's page tells its years oldest first with my notes in order", () => {
+  const homes: Home[] = [{ id: 'a', place: 'Prague', from: '1982-01', until: '2011-12' }];
+  const notes = [note('1983-05', 'My parents divorced'), note('1983', 'A hard year'), note('1982', 'I was born in Prague')];
+  const lived = buildLife(photos, notes, homes, towns, files);
+  const book = storyBook(lived);
+  const page = chapterPage(book.chapters[0], book.years, book.remembered);
+  assert.deepEqual(page.map((y) => y.year), ['1982', '1983']);
+  assert.deepEqual(page[1].notes.map((n) => n.title), ['A hard year', 'My parents divorced']);
+  assert.equal(page[1].remembered, true);
+});
+
+test('a year or a month I handle with care, with my own line or none', () => {
+  let mine: Mine = {};
+  assert.equal(inCare(mine, '2023-03-14'), false);
+  mine = withMine(mine, mineKey.care('2023'), 'The year Grandpa died.');
+  assert.equal(inCare(mine, '2023'), true);
+  assert.equal(inCare(mine, '2023-03'), true, 'a month of the year');
+  assert.equal(inCare(mine, '2023-03-14'), true, 'a day of the year');
+  assert.equal(inCare(mine, '2024-03-14'), false);
+  assert.deepEqual(careOf(mine, '2023-03'), { time: '2023', line: 'The year Grandpa died.' });
+  // a month of its own, marked without words: its own mark comes first
+  mine = withMine(mine, mineKey.care('2023-03'), careValue('  '));
+  assert.deepEqual(careOf(mine, '2023-03-02'), { time: '2023-03', line: '' });
+  assert.deepEqual(careOf(mine, '2023-04-02'), { time: '2023', line: 'The year Grandpa died.' });
+  // undone in the same place
+  mine = withMine(mine, mineKey.care('2023'), null);
+  assert.equal(inCare(mine, '2023-04-02'), false);
+  assert.equal(inCare(mine, '2023-03-30'), true);
+  assert.equal(careValue('The year Dad died. '), 'The year Dad died.');
+});
+test('who was there: three to five people of a chapter by first name, never someone I keep quiet', () => {
+  const book = storyBook(life, '2026-12-13');
+  const ranked = book.people.get(book.chapters[0].from) ?? [];
+  assert.ok(ranked.length >= 3);
+  assert.ok(ranked.every(([name]) => !name.endsWith(' (group)')), 'no group chats');
+  const there = whoWasThere(ranked, {});
+  assert.ok(there.length >= 3 && there.length <= 5, String(there.length));
+  assert.equal(there[0].shown, there[0].name.split(' ')[0]);
+  // someone I keep quiet is never shown; someone who died still is
+  const quiet = withMine({}, mineKey.personQuiet(there[0].name), 'yes');
+  assert.ok(!whoWasThere(ranked, quiet).some((p) => p.name === there[0].name));
+  const gone = withMine({}, mineKey.personGone(there[0].name), 'March 2026');
+  assert.equal(whoWasThere(ranked, gone)[0].name, there[0].name);
+});
+
+test('who was there: past three, only people I wrote with a tenth as much; the same first name shows whole names', () => {
+  const ranked: [string, number][] = [['Leo Hart', 1000], ['Anna Berg', 400], ['Sofia Lind', 120], ['Anna Kim', 110], ['Grandpa', 20], ['Daniel Ross', 5]];
+  assert.deepEqual(whoWasThere(ranked, {}).map((p) => p.shown), ['Leo', 'Anna Berg', 'Sofia', 'Anna Kim']);
+  const sorted: [string, number][] = [['Leo Hart', 1000], ['Anna Berg', 400], ['Mom', 300], ['Grandpa', 150], ['Sofia Lind', 120], ['Daniel Ross', 110]];
+  assert.deepEqual(whoWasThere(sorted, {}).map((p) => p.shown), ['Leo', 'Anna', 'Mom', 'Grandpa', 'Sofia']);
+  assert.deepEqual(whoWasThere([], {}), []);
+});

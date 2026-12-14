@@ -234,6 +234,44 @@ export function monthLine(
   return fit(parts, 72);
 }
 
+/** A year's months as its page shows them: one month as its own row, or a run of quiet months as one row. */
+export type MonthGroup<T> = { one: T } | { quiet: T[] };
+
+/**
+ * Two or more quiet months in a row (nothing to say about them) become one row, "May to July", that opens to its
+ * months; a quiet month alone between months with something stays its own short row.
+ */
+export function quietRuns<T>(items: T[], quiet: (item: T) => boolean, least = 2): MonthGroup<T>[] {
+  const out: MonthGroup<T>[] = [];
+  let run: T[] = [];
+  const close = () => {
+    if (run.length >= least) out.push({ quiet: run });
+    else for (const item of run) out.push({ one: item });
+    run = [];
+  };
+  for (const item of items) {
+    if (quiet(item)) run.push(item);
+    else {
+      close();
+      out.push({ one: item });
+    }
+  }
+  close();
+  return out;
+}
+
+/** A run of months by name: "May and June" for two next to each other, else "May to July" (a month with nothing at
+ * all inside the run is in it too). Months as "2021-05". */
+export function monthsSpan(months: string[]): string {
+  const name = (month: string) => MONTH_NAMES[Number(month.slice(5, 7)) - 1];
+  if (!months.length) return '';
+  const first = months[0];
+  const last = months[months.length - 1];
+  if (first === last) return name(first);
+  const next = Number(last.slice(5, 7)) - Number(first.slice(5, 7)) === 1 && first.slice(0, 4) === last.slice(0, 4);
+  return `${name(first)} ${next ? 'and' : 'to'} ${name(last)}`;
+}
+
 /** The lead of a year's page: its line in words ("Mostly in Berlin and Lisbon. Talked most with ..."), without the
  * sentences that are only a count ("4 posts."), since the page shows what they count. */
 export function yearLead(year: Pick<YearView, 'line'>): string {

@@ -4,15 +4,15 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { careOf, chapterKey, chapterParts, turned, yearsSpan } from '../../core/chapters.ts';
 import { homeRuns, type Life } from '../../core/life.ts';
 import {
-  chapterLine,
   chapters,
-  chapterTitle,
   countriesBeen,
   countryLine,
   dataEnds,
   homeStay,
+  shorten,
   tripsInOrder,
   yearCover,
   yearLine,
@@ -20,18 +20,52 @@ import {
 import { Button, Card, Icon, Label, Segmented, T } from '../kit';
 import { useLife } from '../LifeContext';
 import { hue, useColors } from '../theme';
+import { useBook, useChapterKeys } from './book';
+import { ChapterHead } from './chapter';
 import { Head, PictureRow, RowCard, SectionLabel, TripRows } from './rows';
 
 /** Years, in chapters by where I lived: one picture, the year and one line each. */
 export function YearsView({ life }: { life: Life }) {
-  const { photos, newestFirst, changePrefs, today } = useLife();
+  const { photos, newestFirst, changePrefs, mine } = useLife();
   const c = useColors();
+  const book = useBook();
+  const keys = useChapterKeys();
   const runs = useMemo(() => homeRuns(life.homes), [life]);
-  const story = useMemo(() => chapters(life.years, runs, newestFirst, today), [life, runs, newestFirst, today]);
+  const story = useMemo(() => (book ? (newestFirst ? turned(book.chapters) : book.chapters) : []), [book, newestFirst]);
+  // a year's picture and line leave out the months I handle with care; a year I handle with care shows only my line
+  // (worked out once per life; only the few years touched by a care mark are worked out again when my words change)
+  const photoOf = useMemo(() => (id: string) => photos.get(id), [photos]);
+  const plain = useMemo(
+    () => new Map(life.years.map((year) => [year.year, { cover: yearCover(year, life.months, photoOf), line: yearLine(year, runs), closed: false }])),
+    [life, photoOf, runs],
+  );
   const rows = useMemo(() => {
-    const photoOf = (id: string) => photos.get(id);
-    return new Map(life.years.map((year) => [year.year, { cover: yearCover(year, life.months, photoOf), line: yearLine(year, runs), year }]));
-  }, [life, photos, runs]);
+    const out = new Map(plain);
+    for (const year of life.years) {
+      const care = careOf(mine, year.year);
+      if (care?.time === year.year) {
+        out.set(year.year, { cover: null, line: care.line, closed: true });
+        continue;
+      }
+      const months = year.months.filter((month) => careOf(mine, month.month) === null);
+      if (months.length === year.months.length) continue;
+      const shown = { ...year, months };
+      out.set(year.year, { cover: yearCover(shown, life.months, photoOf), line: yearLine(shown, runs), closed: false });
+    }
+    return out;
+  }, [plain, life, mine, photoOf, runs]);
+  // each chapter's years as rows, with runs of years I only remember as one card: once per book and order
+  const parts = useMemo(() => new Map(story.map((chapter) => [chapter.from, book ? chapterParts(chapter.years, book.remembered) : []])), [story, book]);
+  /** The first thing I wrote in a run of years I remember, oldest first: the card's glimpse, in my words. */
+  const firstNote = (years: string[]) => {
+    for (const key of [...years].sort()) {
+      if (careOf(mine, key)) continue; // never a line from a time I handle with care
+      const year = book?.years.get(key);
+      const title = year?.yearNotes[0]?.title ?? year?.months.find((month) => month.notes.length && !careOf(mine, month.month))?.notes[0]?.title;
+      if (title) return title;
+    }
+    return '';
+  };
   const only = story.length === 1;
   return (
     <View style={{ gap: 22 }}>
@@ -49,29 +83,38 @@ export function YearsView({ life }: { life: Life }) {
       ) : null}
       {story.map((chapter) => (
         <View key={`${chapter.place}${chapter.from}`} style={{ gap: 10 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 10, paddingHorizontal: 4 }}>
-            <Head>
-              <T kind="heading" style={{ fontSize: 23, lineHeight: 29 }}>
-                {chapterTitle(chapter, only)}
-              </T>
-            </Head>
-            <T kind="small" soft>
-              {chapterLine(chapter)}
-            </T>
-          </View>
+          <ChapterHead chapter={chapter} only={only} keys={keys} />
           <RowCard>
-            {chapter.years.map((key, i) => {
-              const row = rows.get(key);
+            {(parts.get(chapter.from) ?? []).map((part, i) => {
+              if ('remembered' in part) {
+                const span = yearsSpan(part.remembered);
+                const firstWords = firstNote(part.remembered);
+                return (
+                  <PictureRow
+                    key={span}
+                    first={i === 0}
+                    cover={null}
+                    icon="note"
+                    title={span}
+                    line="The years I remember"
+                    extra={firstWords ? shorten(firstWords) : undefined}
+                    hint="Opens what I wrote about these years"
+                    onPress={() => router.push({ pathname: '/chapter/[from]', params: { from: chapterKey(chapter, keys) } })}
+                  />
+                );
+              }
+              const row = rows.get(part.year);
               if (!row) return null;
               return (
                 <PictureRow
-                  key={key}
+                  key={part.year}
                   first={i === 0}
+                  bare={row.closed}
                   cover={row.cover}
-                  title={key}
+                  title={part.year}
                   line={row.line}
-                  hint="Opens the year"
-                  onPress={() => router.push(`/year/${key}`)}
+                  hint={row.closed ? 'Opens the year. It asks me first.' : 'Opens the year'}
+                  onPress={() => router.push(`/year/${part.year}`)}
                 />
               );
             })}
@@ -85,6 +128,19 @@ export function YearsView({ life }: { life: Life }) {
           ) : null}
         </View>
       ))}
+      {/* the firsts and the numbers, one quiet row after the story itself */}
+      <RowCard>
+        <PictureRow
+          first
+          quiet
+          cover={null}
+          icon="star"
+          title="My life so far"
+          line="Firsts and numbers"
+          hint="Opens my firsts and numbers"
+          onPress={() => router.push('/sofar')}
+        />
+      </RowCard>
     </View>
   );
 }
