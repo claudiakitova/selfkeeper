@@ -1,6 +1,6 @@
 // A hard day: one calm page in large type with nothing to type and no numbers. Who I am (my About me lines, my own
-// words first), today's date in words, my people with what each is to me when I wrote it, my notes to myself, and
-// something good to look at. Each person opens their page; nothing here calls or sends anything (the life has no phone
+// words first), today's date in words, something good to look at (one button), my people with what each is to me when
+// I wrote it, and my notes to myself. Each person opens their page; nothing here calls or sends anything (the life has no phone
 // numbers, and Selfkeeper sends nothing). Large type that still wraps; one tap back.
 
 import { router, Stack } from 'expo-router';
@@ -42,6 +42,8 @@ export default function HardDay() {
           ))}
         </View>
       ) : null}
+
+      <Button title="Something good" icon="heart" onPress={() => router.push('/good')} />
 
       {people.length ? (
         <View style={styles.part}>

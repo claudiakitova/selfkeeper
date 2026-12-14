@@ -131,8 +131,8 @@ export default function Me() {
           title="I'm having a hard day"
           detail="Who I am, my people, my notes to myself"
           onPress={() => router.push('/hard')}
-          last
         />
+        <Row icon="photo" tint="photo" title="Something good" detail="A photo or kind words, one at a time" onPress={() => router.push('/good')} last />
       </Group>
 
       {/* One question a day (Ada's card) goes here, between the memory of the day and the rest */}
