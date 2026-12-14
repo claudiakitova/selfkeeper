@@ -10,6 +10,7 @@ import { when } from '../../core/dates.ts';
 import { tripPlaces } from '../../core/life.ts';
 import type { Trip } from '../../core/places.ts';
 import { tripCover, tripWhen } from '../../core/story.ts';
+import { tripStep } from '../../core/trip.ts';
 import { Card, Icon, Label, T, Thumb, type IconName } from '../kit';
 import { useLife } from '../LifeContext';
 import { space, useColors } from '../theme';
@@ -261,7 +262,8 @@ export function TripRows({ trips, label }: { trips: Trip[]; label?: string }) {
       {label ? <SectionLabel label={label} /> : null}
       <RowCard>
         {trips.map((trip, i) => {
-          // a trip that touches a time I handle with care on any of its days shows no picture, and asks before it opens
+          // a trip that touches a time I handle with care on any of its days shows no picture, no town, no dates and no
+          // words of mine, only its year, as on a step to it (tripStep); it asks before it opens
           const care = careWithin(mine, trip.start, trip.end) !== null;
           return (
             <PictureRow
@@ -270,9 +272,9 @@ export function TripRows({ trips, label }: { trips: Trip[]; label?: string }) {
               bare={care}
               cover={covers.get(trip.start) ?? null}
               icon="trip"
-              title={tripPlaces(trip)}
-              line={tripWhen(trip)}
-              extra={trip.note || undefined}
+              title={care ? tripStep(trip, true) : tripPlaces(trip)}
+              line={care ? '' : tripWhen(trip)}
+              extra={care ? undefined : trip.note || undefined}
               hint={care ? 'Opens the trip. It asks me first.' : 'Opens the trip'}
               onPress={() => router.push({ pathname: '/trip/[id]', params: { id: trip.start } })}
             />
