@@ -338,3 +338,15 @@ test('the marks Today reads include the years and months in care', () => {
   const marks = JSON.parse(marksOf({ [mineKey.care('2021')]: 'yes', [mineKey.day('2026-12-13')]: 'snow', [mineKey.personGone('Grandpa')]: 'yes' }));
   assert.deepEqual(marks, { [mineKey.personGone('Grandpa')]: 'yes', [mineKey.care('2021')]: 'yes' });
 });
+
+test('where my data ends never counts a line dated after today: a plan, a calendar day, a post (checker, round 4)', () => {
+  const later = sampleFromJson(JSON.parse(read('../src/data/sample-life.json').toString())).files;
+  later.calendar.set('2030-01', [['2030-01-01', 'Dinner in Brno']]);
+  later.calendar.set('2026-12', [['2026-12-24', 'Christmas in Berlin']]);
+  later.posts.set('2027-02', [['2027-02-02', 'Instagram', 'Soon']]);
+  later.music.set('2027-03', new Map([['Fleetwood Mac', 30]]));
+  const future = buildLife(photos, [{ id: 'p', date: '2027-01-05', title: 'Trip', note: '' }, { id: 'q', date: '2028', title: 'Move', note: '' }], [], towns, later);
+  assert.equal(dataEnd(future, '2026-12-13'), '2025-08-28');
+  assert.equal(dataEndLine(dataEnd(future, '2026-12-13'), '2026-12-13'), 'My data runs to Aug 28, 2025.');
+  assert.equal(dataNotice(future, '2026-12-13'), 'My data runs to Aug 28, 2025. My sleep and steps stop at Jun 30, 2025.');
+});
