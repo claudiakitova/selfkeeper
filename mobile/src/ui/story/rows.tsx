@@ -79,6 +79,7 @@ export function PictureRow({
   onPress,
   first,
   quiet,
+  expanded,
 }: {
   cover: string | null;
   icon?: IconName;
@@ -90,6 +91,8 @@ export function PictureRow({
   onPress: () => void;
   first?: boolean;
   quiet?: boolean;
+  /** a row that opens in place: whether it is open, said to a screen reader */
+  expanded?: boolean;
 }) {
   const c = useColors();
   const narrow = useNarrow();
@@ -98,6 +101,7 @@ export function PictureRow({
       accessibilityRole="button"
       accessibilityLabel={label ?? [title, line, extra].filter(Boolean).join('. ')}
       accessibilityHint={hint}
+      accessibilityState={expanded === undefined ? undefined : { expanded }}
       onPress={onPress}
       style={({ pressed }) => [
         styles.row,
