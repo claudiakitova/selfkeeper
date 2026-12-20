@@ -161,6 +161,16 @@ export function tripsOutOfCare<T extends { start: string; end: string }>(trips: 
 }
 
 /**
+ * How a trip's row shows in a list. `hidden`: it touches a time I handle with care, so the row says only its year;
+ * not on the page of that very time, which I chose to open (`opened`: the mark that page asked me about), where its
+ * trips show as they are. `asks`: its own page asks before it opens, whatever page the row is on.
+ */
+export function tripRow(mine: Mine, trip: { start: string; end: string }, opened = ''): { hidden: boolean; asks: boolean } {
+  const asks = careWithin(mine, trip.start, trip.end) !== null;
+  return { asks, hidden: asks && careWithin(mine, trip.start, trip.end, opened) !== null };
+}
+
+/**
  * The towns to list by name: a town I was seen in only during a time I handle with care is left out, so its name
  * doesn't come up by itself. A town with no months known stays.
  */

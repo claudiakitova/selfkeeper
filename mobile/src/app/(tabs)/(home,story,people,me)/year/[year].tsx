@@ -162,7 +162,7 @@ export default function Year() {
         />
       </Section>
 
-      <TripRows trips={trips} label={trips.length === 1 ? 'Trip' : 'Trips'} />
+      <TripRows trips={trips} label={trips.length === 1 ? 'Trip' : 'Trips'} opened={careOf(mine, year.year)?.time} />
 
       {year.months.length ? (
         <View style={{ gap: 8, marginTop: 6 }}>

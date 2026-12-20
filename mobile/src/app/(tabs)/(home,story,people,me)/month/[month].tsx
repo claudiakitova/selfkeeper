@@ -93,7 +93,7 @@ export default function Month() {
       )}
 
       {/* who I talked to leaves out the people I keep quiet */}
-      <MonthParts month={openMonth(month, myWords)} />
+      <MonthParts month={openMonth(month, myWords)} opened={careOf(myWords, month.month)?.time} />
 
       {rest.length ? (
         <Section label="My photos">

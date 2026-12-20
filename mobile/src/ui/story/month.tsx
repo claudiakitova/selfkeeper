@@ -83,7 +83,8 @@ function Talked({ talk }: { talk: [string, number][] }) {
   );
 }
 
-export function MonthParts({ month }: { month: MonthView }) {
+/** `opened`: the time I handle with care that this month's page asked me about before it showed, if it did. */
+export function MonthParts({ month, opened }: { month: MonthView; opened?: string }) {
   const time = month.hours.filter(([, h]) => h >= 0.5).slice(0, 4);
   const captions = month.stories.filter(([, caption]) => caption);
   const where = month.places.length || month.visited.length;
@@ -93,7 +94,7 @@ export function MonthParts({ month }: { month: MonthView }) {
   const lookedUp = month.calendar.length || month.searches.length || month.asked.length;
   return (
     <>
-      <TripRows trips={month.trips} label={month.trips.length === 1 ? 'Trip' : 'Trips'} />
+      <TripRows trips={month.trips} label={month.trips.length === 1 ? 'Trip' : 'Trips'} opened={opened} />
 
       {where ? (
         <Section label="Where I was">

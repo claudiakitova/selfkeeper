@@ -24,6 +24,7 @@ import {
   rememberedNote,
   storyBook,
   townsOutOfCare,
+  tripRow,
   tripsOutOfCare,
   turned,
   whoWasThere,
@@ -205,6 +206,26 @@ test('a trip is in care when any of its days is, not only its first; a year I op
   const both = withMine(year, mineKey.care('2022-03'), 'yes');
   assert.equal(careWithin(both, '2022-03-01', '2022-03-05', '2022')?.month, '2022-03');
   assert.equal(careWithin({}, '2019', '2025'), null);
+});
+
+test("a trip's row: only its year in a list, as it is on the page of the care time I opened, and its page always asks", () => {
+  const krakow = { start: '2019-10-11', end: '2019-10-14' };
+  const month = withMine({}, mineKey.care('2019-10'), 'yes');
+  assert.deepEqual(tripRow({}, krakow), { asks: false, hidden: false });
+  assert.deepEqual(tripRow(month, krakow), { asks: true, hidden: true }); // the Trips list, the year's page
+  assert.deepEqual(tripRow(month, krakow, careOf(month, '2019-10')?.time), { asks: true, hidden: false }); // October's own page
+  // a trip that runs from September into that October stays closed on September's page, which asked me nothing
+  assert.deepEqual(tripRow(month, { start: '2019-09-28', end: '2019-10-02' }, careOf(month, '2019-09')?.time), { asks: true, hidden: true });
+
+  const year = withMine({}, mineKey.care('2021'), 'The year we lost him.');
+  const lisbon = { start: '2021-08-13', end: '2021-08-16' };
+  assert.deepEqual(tripRow(year, lisbon, careOf(year, '2021')?.time), { asks: true, hidden: false }); // the year's page, opened
+  assert.deepEqual(tripRow(year, lisbon, careOf(year, '2021-08')?.time), { asks: true, hidden: false }); // a month of that year
+  assert.deepEqual(tripRow(year, lisbon), { asks: true, hidden: true });
+  // a month marked on its own inside that year stays closed on the year's page, and shows on its own
+  const both = withMine(year, mineKey.care('2021-08'), 'yes');
+  assert.deepEqual(tripRow(both, lisbon, careOf(both, '2021')?.time), { asks: true, hidden: true });
+  assert.deepEqual(tripRow(both, lisbon, careOf(both, '2021-08')?.time), { asks: true, hidden: false });
 });
 
 test('who was there: three to five people of a chapter by first name, never someone I keep quiet', () => {

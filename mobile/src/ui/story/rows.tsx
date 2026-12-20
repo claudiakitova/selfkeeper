@@ -5,7 +5,7 @@ import { router } from 'expo-router';
 import { useMemo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { careWithin } from '../../core/chapters.ts';
+import { tripRow } from '../../core/chapters.ts';
 import { when } from '../../core/dates.ts';
 import { tripPlaces } from '../../core/life.ts';
 import type { Trip } from '../../core/places.ts';
@@ -249,8 +249,9 @@ export function StepLinks({
   );
 }
 
-/** Trips as rows, each opening its own page: the places, the days, and my name for it when I gave one. */
-export function TripRows({ trips, label }: { trips: Trip[]; label?: string }) {
+/** Trips as rows, each opening its own page: the places, the days, and my name for it when I gave one. `opened` is the
+ * time I handle with care that the page around them is, when I chose to open it: its own trips show as they are. */
+export function TripRows({ trips, label, opened }: { trips: Trip[]; label?: string; opened?: string }) {
   const { life, photos, mine } = useLife();
   const covers = useMemo(() => {
     const photoOf = (id: string) => photos.get(id);
@@ -263,8 +264,8 @@ export function TripRows({ trips, label }: { trips: Trip[]; label?: string }) {
       <RowCard>
         {trips.map((trip, i) => {
           // a trip that touches a time I handle with care on any of its days shows no picture, no town, no dates and no
-          // words of mine, only its year, as on a step to it (tripStep); it asks before it opens
-          const care = careWithin(mine, trip.start, trip.end) !== null;
+          // words of mine, only its year, as on a step to it (tripStep); its own page asks before it opens
+          const { hidden: care, asks } = tripRow(mine, trip, opened);
           return (
             <PictureRow
               key={trip.start}
@@ -275,7 +276,7 @@ export function TripRows({ trips, label }: { trips: Trip[]; label?: string }) {
               title={care ? tripStep(trip, true) : tripPlaces(trip)}
               line={care ? '' : tripWhen(trip)}
               extra={care ? undefined : trip.note || undefined}
-              hint={care ? 'Opens the trip. It asks me first.' : 'Opens the trip'}
+              hint={asks ? 'Opens the trip. It asks me first.' : 'Opens the trip'}
               onPress={() => router.push({ pathname: '/trip/[id]', params: { id: trip.start } })}
             />
           );
