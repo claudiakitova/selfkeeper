@@ -1,14 +1,19 @@
 // Words I'm typing into a field that are never lost if I leave the screen: kept a moment after I stop typing and at once
 // when I leave, until I save or clear them (core/about.ts: withTyping). The same care as a note's draft (app/note.tsx).
-// On the made-up life they are kept only until the app closes, like everything typed there.
+// On the made-up life they are kept only until the app closes, like everything typed there. Every field of one store
+// shares one copy of it, written only when a field's words change (core/typing.ts).
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { typed, withTyping, type Typing } from '../../core/about.ts';
-import { load, save } from '../../data/store';
+import { type Typing } from '../../core/about.ts';
+import { typingKeeper, type KeptTyping } from '../../core/typing.ts';
+import { forgotten, load, save } from '../../data/store';
 
-/** The made-up life's typing: never written to the phone. */
-const sampleTyping: Record<string, Typing> = {};
+const typing = typingKeeper({
+  load: (name) => load<Typing>(name, {}),
+  save: (name, kept) => void save(name, kept),
+  forgotten,
+});
 
 /**
  * A field's words for `key` in the store `name` ("about-typing", "self-typing"), starting from `saved` (what is kept
@@ -19,17 +24,17 @@ const sampleTyping: Record<string, Typing> = {};
 export function useTyping(name: string, key: string, saved: string, sample: boolean) {
   const [words, setWords] = useState(saved);
   const [cameBack, setCameBack] = useState(false);
-  const all = useRef<Typing | null>(null); // null until loaded: nothing is written over typing not yet read
+  const store = useRef<KeptTyping | null>(null); // null until read: nothing is written over typing not yet read
   const now = useRef(saved);
   const finished = useRef(false);
 
   useEffect(() => {
     let live = true;
-    const got = sample ? Promise.resolve(sampleTyping[name] ?? {}) : load<Typing>(name, {});
-    void got.then((kept) => {
+    store.current = null;
+    void typing.open(name, sample).then((kept) => {
       if (!live) return;
-      all.current = kept && typeof kept === 'object' ? kept : {};
-      const left = typed(all.current, key);
+      store.current = kept;
+      const left = kept.left(key);
       if (left !== null && left.trim() && left.trim() !== saved.trim()) {
         now.current = left;
         setWords(left);
@@ -41,19 +46,10 @@ export function useTyping(name: string, key: string, saved: string, sample: bool
     };
   }, [name, key, saved, sample]);
 
-  const write = useCallback(
-    (next: Typing) => {
-      all.current = next;
-      if (sample) sampleTyping[name] = next;
-      else void save(name, next);
-    },
-    [name, sample],
-  );
-
   const keep = useCallback(() => {
-    if (!all.current || finished.current) return;
-    write(withTyping(all.current, key, now.current, saved));
-  }, [key, saved, write]);
+    if (!store.current || finished.current) return;
+    store.current.keep(key, now.current, saved);
+  }, [key, saved]);
 
   const change = useCallback((text: string) => {
     finished.current = false; // typing again after a save is kept again
@@ -70,10 +66,8 @@ export function useTyping(name: string, key: string, saved: string, sample: bool
   /** After saving or clearing: the typing is forgotten. */
   const done = useCallback(() => {
     finished.current = true;
-    if (!all.current) return;
-    const { [key]: _, ...rest } = all.current;
-    write(rest);
-  }, [key, write]);
+    store.current?.done(key);
+  }, [key]);
 
   return { words, setWords: change, cameBack, done };
 }
