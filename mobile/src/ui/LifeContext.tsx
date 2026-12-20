@@ -26,12 +26,20 @@ import {
 } from '../data/imports';
 import { askForPhotos, canReadPhotos, libraryFingerprint, photoAccess, readPhotos, type Access } from '../data/photos';
 import { withMine, type Mine } from '../core/mine.ts';
-import { forgetEverything, load, save } from '../data/store';
+import { forgetEverything, forgotten, load, save } from '../data/store';
 import { loadTowns } from '../data/towns';
 import { setLook, type Look } from './theme';
 
 type Mode = 'loading' | 'welcome' | 'reading' | 'ready';
 type Source = 'mine' | 'sample';
+
+/** For work that takes a while (reading the photo library, taking in files): the check it returns says whether
+ * "Delete everything" has run since the work began. What it read is then dropped, not kept or shown again. */
+function sinceDeleted(): () => boolean {
+  const at = forgotten();
+  return () => forgotten() !== at;
+}
+
 type Settings = { source: Source | null; photos: boolean; me: string[]; library?: string };
 /** How the app looks, kept apart from the life so Start again doesn't change it. */
 /** `name` is the name I typed for the top of Me. `ownWords` are sentences of my own that How I think found, kept so Me
@@ -148,6 +156,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     async (shown: boolean, now: Settings) => {
       if (reading.current) return;
       reading.current = true;
+      const deleted = sinceDeleted();
       try {
         const list = await loadTowns();
         setTowns(list);
@@ -158,12 +167,16 @@ export function LifeProvider({ children }: { children: ReactNode }) {
           setProgress({ done: 0, total: 0 });
         }
         const records = await readPhotos(list, (done, total) => shown && setProgress({ done, total }));
+        if (deleted()) return;
         setPhotoList(records);
         await save('photos', records.map((p): Kept => [p.id, p.day, p.lat ?? null, p.lon ?? null, p.place ?? null]));
+        if (deleted()) return;
         await keepSettings({ ...now, library: fingerprint });
+        if (deleted()) return;
         setMode('ready');
         setProblem(null);
       } catch (error) {
+        if (deleted()) return;
         setProblem(`Your photos couldn't be read. ${error instanceof Error ? error.message : ''}`.trim());
         setMode((m) => (m === 'reading' ? 'ready' : m));
       } finally {
@@ -176,9 +189,11 @@ export function LifeProvider({ children }: { children: ReactNode }) {
 
   /** Reads every kept download again, all together, as a computer reads a folder of exports. */
   const readDownloads = useCallback(async (list: Download[], me: string[]) => {
+    const deleted = sinceDeleted();
     const t = await loadTowns();
     const life = await readFiles(downloadFiles(list), me, t);
     for (const d of list) for (const [why, n] of d.left) bump(life.skipped, why, n);
+    if (deleted()) return life;
     setFiles(life);
     await save('files-life', { ...(lifeToJson(life) as object), readers: READERS });
     return life;
@@ -295,10 +310,15 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     const replaced = picked.some((file) => isLifeFile(file.name)) ? list.filter((d) => d.files.some((f) => isLifeFile(f.name))) : [];
     list = list.filter((d) => !replaced.includes(d));
     const added: Download[] = [];
+    const deleted = sinceDeleted();
     try {
       for (const file of picked) {
         setImporting({ label: file.name, done: 0, total: 0 });
         const d = await addDownload(file, list, (done, total) => setImporting({ label: file.name, done, total }));
+        if (deleted()) {
+          forgetDownload(d);
+          return null;
+        }
         list = [...list, d];
         added.push(d);
         setDownloads(list);
@@ -308,10 +328,12 @@ export function LifeProvider({ children }: { children: ReactNode }) {
       setImporting({ label: 'everything together', done: 0, total: 0 });
       const before = files.read;
       const life = await readDownloads(list, settings.me);
+      if (deleted()) return null;
       const gained = [...life.read].filter(([key, n]) => n > (before.get(key) ?? 0));
       if (!added.some((d) => d.files.length)) return 'Selfkeeper found nothing it reads in that file.';
       return gained.length || replaced.length ? null : 'Selfkeeper kept the file, but found nothing with a date in it yet.';
     } catch (error) {
+      if (deleted()) return null;
       return `That file couldn't be read. ${error instanceof Error ? error.message : ''}`.trim();
     } finally {
       setImporting(null);
