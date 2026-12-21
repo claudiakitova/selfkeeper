@@ -78,11 +78,12 @@ test('a line the data cannot support is not drafted: nothing is guessed', () => 
   assert.equal(mattersLine([{ day: '2024-01-02', text: 'Я хочу жить у моря' }])?.text, 'What matters to me: Я хочу жить у моря.');
   // an old sentence doesn't speak for me now: only the last few years of what I wrote, the newest first, with its year
   const old = { day: '2011-05-01', text: 'I want to be famous' };
-  const newer = { day: '2023-09-02', text: 'I want to make things, not just sell them' };
+  const newer = { day: '2024-09-02', text: 'I want to make things, not just sell them' };
   const latest = { day: '2025-03-01', text: 'We moved the desks again.' };
   assert.equal(mattersLine([old, latest]), null);
-  assert.deepEqual(mattersLine([old, newer, latest]), { text: 'What matters to me: I want to make things, not just sell them.', source: 'from my own words, 2023' });
-  assert.deepEqual(recentWords([old, newer, latest]).map((word) => word.day), ['2025-03-01', '2023-09-02']);
+  assert.deepEqual(mattersLine([old, newer, latest]), { text: 'What matters to me: I want to make things, not just sell them.', source: 'from my own words, 2024' });
+  assert.deepEqual(recentWords([old, newer, latest]).map((word) => word.day), ['2025-03-01', '2024-09-02']);
+  assert.equal(mattersLine([{ day: '2023-09-02', text: 'I want to make things, not just sell them' }, latest]), null); // more than a year before
 });
 
 test('my people: the ones I chose first, else who I wrote with most last year; never the quiet, and the gone only off the hard-day page', () => {

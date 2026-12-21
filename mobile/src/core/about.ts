@@ -220,8 +220,8 @@ const SAYS_WHAT_MATTERS =
 
 export const saysWhatMatters = (sentence: string) => SAYS_WHAT_MATTERS.test(sentence.trim());
 
-/** How far back a sentence of mine may be and still speak for me now, counted from the newest sentence I have. */
-export const RECENT_YEARS = 3;
+/** How far back a sentence of mine may be and still speak for me now, counted from the newest sentence I have (her choice, Dec 21, 2026: one year). */
+export const RECENT_YEARS = 1;
 
 /**
  * My sentences from the last few years of what I wrote, newest first. A line from fifteen years ago may no longer be
