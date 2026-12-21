@@ -220,12 +220,28 @@ const SAYS_WHAT_MATTERS =
 
 export const saysWhatMatters = (sentence: string) => SAYS_WHAT_MATTERS.test(sentence.trim());
 
-/** "What matters to me: I want to make things, not just sell them.", from the first of my own sentences that says it. */
-export function mattersLine(ownWords: string[]): Draft | null {
-  const found = ownWords.find(saysWhatMatters);
+/** How far back a sentence of mine may be and still speak for me now, counted from the newest sentence I have. */
+export const RECENT_YEARS = 3;
+
+/**
+ * My sentences from the last few years of what I wrote, newest first. A line from fifteen years ago may no longer be
+ * true of me, so it never stands by itself on Me as who I am now (her words, Dec 21, 2026, about a quote on Me from an
+ * old Twitter post: "Of course it doesn't matter anymore"). How I think still has every sentence, with its date.
+ */
+export function recentWords(words: OwnWord[], years = RECENT_YEARS): OwnWord[] {
+  if (!words.length) return [];
+  const newest = words.reduce((a, b) => (b.day > a ? b.day : a), words[0].day);
+  const from = `${Number(newest.slice(0, 4)) - years}${newest.slice(4)}`;
+  return words.filter((word) => word.day >= from).sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
+}
+
+/** "What matters to me: I want to make things, not just sell them.", from my newest recent sentence that says it, with
+ * the year I wrote it in its source, so I can see how old it is. */
+export function mattersLine(ownWords: OwnWord[]): Draft | null {
+  const found = recentWords(ownWords).find((word) => saysWhatMatters(word.text));
   if (!found) return null;
-  const text = found.trim();
-  return { text: `What matters to me: ${/[.!?…]$/.test(text) ? text : `${text}.`}`, source: 'from my own words' };
+  const text = found.text.trim();
+  return { text: `What matters to me: ${/[.!?…]$/.test(text) ? text : `${text}.`}`, source: `from my own words, ${found.day.slice(0, 4)}` };
 }
 
 /** Every line the app can draft for this life. A slot the data can't support has no draft. */
@@ -237,7 +253,7 @@ export function draftAbout({ life, work, ownWords, mine, today, hardDay }: About
   if (people) drafts.people = people;
   const job = workLine(work);
   if (job) drafts.work = job;
-  const matters = mattersLine(ownWordsShown(ownWords, mine).map((word) => word.text));
+  const matters = mattersLine(ownWordsShown(ownWords, mine));
   if (matters) drafts.matters = matters;
   return drafts;
 }

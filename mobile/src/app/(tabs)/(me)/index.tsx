@@ -14,7 +14,7 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 
-import { bornYear, fileNotes, sinceWords } from '../../../core/about.ts';
+import { bornYear, fileNotes, recentWords, sinceWords } from '../../../core/about.ts';
 import type { Life } from '../../../core/life.ts';
 import { meToday, myName, progressLine, quietLine, topNumbers } from '../../../core/me.ts';
 import type { Mine } from '../../../core/mine.ts';
@@ -47,7 +47,9 @@ const dayNumber = (day: string) => Math.floor(Date.UTC(Number(day.slice(0, 4)), 
 export default function Me() {
   const { source, usesPhotos, life, photos, files, me, checklist, today, myNameTyped, changePrefs, mine: myWords, notes } = useLife();
   // my own sentences, none from a time I keep with care
-  const { shown: ownWords } = useOwnWords();
+  const { shown } = useOwnWords();
+  // and only from the last few years of what I wrote: an old line may no longer be true of me (core/about.ts)
+  const ownWords = useMemo(() => recentWords(shown), [shown]);
   const sample = source === 'sample';
   const c = useColors();
   const hasData = topNumbers(life, 0).length > 0;

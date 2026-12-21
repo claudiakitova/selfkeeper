@@ -19,6 +19,7 @@ import {
   hiddenSlots,
   homeLine,
   mattersLine,
+  recentWords,
   MOST_LINES,
   mineFirst,
   ownSlot,
@@ -53,7 +54,7 @@ test("Mira's lines are drafted from her homes, her chats, LinkedIn and her own w
       ['I live in Berlin.', 'from my homes, as of Aug 2025'],
       ['My people: Anna, Leo and Grandpa.', 'from my chats'],
       ['I work at Lumen Studio as a senior designer.', 'from LinkedIn'],
-      ['What matters to me: I want to make things, not just sell them.', 'from my own words'],
+      ['What matters to me: I want to make things, not just sell them.', 'from my own words, 2024'],
     ],
   );
 });
@@ -73,8 +74,15 @@ test('a line the data cannot support is not drafted: nothing is guessed', () => 
   assert.equal(firstEmpty(drafts, {}), 'home');
   assert.deepEqual(draftAbout({ life: null, work: null, ownWords: [], mine: {}, today: TODAY }), {});
   // only "We wanted..." is not what matters to me: the past, and not only mine
-  assert.equal(mattersLine(['We wanted a home with room for both our desks.']), null);
-  assert.equal(mattersLine(['Я хочу жить у моря'])?.text, 'What matters to me: Я хочу жить у моря.');
+  assert.equal(mattersLine([{ day: '2024-01-02', text: 'We wanted a home with room for both our desks.' }]), null);
+  assert.equal(mattersLine([{ day: '2024-01-02', text: 'Я хочу жить у моря' }])?.text, 'What matters to me: Я хочу жить у моря.');
+  // an old sentence doesn't speak for me now: only the last few years of what I wrote, the newest first, with its year
+  const old = { day: '2011-05-01', text: 'I want to be famous' };
+  const newer = { day: '2023-09-02', text: 'I want to make things, not just sell them' };
+  const latest = { day: '2025-03-01', text: 'We moved the desks again.' };
+  assert.equal(mattersLine([old, latest]), null);
+  assert.deepEqual(mattersLine([old, newer, latest]), { text: 'What matters to me: I want to make things, not just sell them.', source: 'from my own words, 2023' });
+  assert.deepEqual(recentWords([old, newer, latest]).map((word) => word.day), ['2025-03-01', '2023-09-02']);
 });
 
 test('my people: the ones I chose first, else who I wrote with most last year; never the quiet, and the gone only off the hard-day page', () => {
