@@ -169,3 +169,47 @@ test('"Delete everything" waits for what is being saved, so nothing lands after 
     assert.deepEqual([...files.keys()], ['prefs.json']);
   }
 });
+
+test('a step that never finishes fails after the time limit, and neither "Delete everything" nor the next save waits forever', async () => {
+  const { disk, files } = phone();
+  const stuck: Disk = { ...disk, write: (file, text) => (text.includes('stuck') ? new Promise<void>(() => {}) : disk.write(file, text)) };
+  const kept = keeper(stuck, 50);
+  await assert.rejects(kept.save('mine', { a: 'stuck' }), /too long/);
+  await kept.save('mine', { a: 'fine' });
+  assert.deepEqual(await kept.load('mine', null), { a: 'fine' });
+  void kept.save('notes', ['stuck']);
+  await kept.forget(); // ends after the limit instead of never
+  assert.equal(files.size, 0);
+});
+
+test('during "Delete everything" a read finds nothing and a save is dropped', async () => {
+  const { disk, files } = phone();
+  const kept = keeper(disk);
+  await kept.save('mine', { secret: 'old' });
+  void kept.save('mine', { secret: 'newer' });
+  const deleting = kept.forget();
+  const read = kept.load('mine', 'nothing');
+  await kept.save('mine', { typed: 'while deleting' });
+  await deleting;
+  assert.equal(await read, 'nothing');
+  assert.equal(files.size, 0);
+});
+
+test('a skipped save answers its caller with how the newer save went', async () => {
+  const { disk, state } = phone();
+  const kept = keeper(disk);
+  const first = kept.save('prefs', { v: 1 });
+  state.full = true; // the newest save will fail
+  const second = kept.save('prefs', { v: 2 });
+  await assert.rejects(second, /no room/);
+  await assert.rejects(first, /no room/);
+});
+
+test('after a move that took the old file away and failed, the next save keeps that only good copy first', async () => {
+  const { disk, files } = phone();
+  const kept = keeper(disk);
+  files.set('mine.next.json', '{"a":1}'); // the old file is gone, the new one never moved in
+  await kept.save('mine', { a: 1, b: 2 });
+  assert.deepEqual(await kept.load('mine', null), { a: 1, b: 2 });
+  assert.deepEqual([...files.keys()], ['mine.json']);
+});

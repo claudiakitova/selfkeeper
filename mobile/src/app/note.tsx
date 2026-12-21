@@ -11,7 +11,7 @@ import { AccessibilityInfo, Alert, KeyboardAvoidingView, Platform, StyleSheet, T
 import { monthTitle, noteDate, SHORT } from '../core/dates.ts';
 import { findNote, noteKey } from '../core/life.ts';
 import { dateProblem, draftKey, hasWords, savedWhere, withDraft, withoutDraft, type NoteDraft, type NoteDrafts } from '../core/note.ts';
-import { load, save } from '../data/store';
+import { forgotten, load, save } from '../data/store';
 import { Button, Icon, Screen, T } from '../ui/kit';
 import { newId, useLife } from '../ui/LifeContext';
 import { Choice, Choices } from '../ui/me/parts';
@@ -74,11 +74,12 @@ export default function NoteEditor() {
 
   // what I type is kept a moment after I stop typing, and at once when I leave the screen
   const now = useRef<NoteDraft>(first);
+  const lifeNow = useRef(forgotten()); // "Delete everything" since this screen opened: its draft is not written back
   useEffect(() => {
     now.current = { year, month, day, title, text };
   }, [year, month, day, title, text]);
   const keep = useCallback(() => {
-    if (!drafts.current || closed.current) return;
+    if (!drafts.current || closed.current || lifeNow.current !== forgotten()) return;
     drafts.current = withDraft(drafts.current, key, now.current, first);
     void save(DRAFTS, drafts.current);
   }, [key, first]);
@@ -89,7 +90,7 @@ export default function NoteEditor() {
   useEffect(() => keep, [keep]);
 
   const dropDraft = () => {
-    if (!drafts.current) return;
+    if (!drafts.current || lifeNow.current !== forgotten()) return;
     drafts.current = withoutDraft(drafts.current, key);
     void save(DRAFTS, drafts.current);
   };

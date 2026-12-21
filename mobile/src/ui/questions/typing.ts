@@ -8,14 +8,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { type Typing } from '../../core/about.ts';
 import { typingFor, withAnswerTyping, withoutAnswerTyping } from '../../core/questions.ts';
-import { load, save } from '../../data/store';
+import { forgotten, load, save } from '../../data/store';
 import { useLife } from '../LifeContext';
 
 const NAME = 'question-typing';
 
 /** What is typed now, for the life it belongs to (`owner`, the life's files): a new life, or "Delete everything", starts
  * with nothing, and the phone's copy is read again. */
-let now: { owner: object; typing: Typing } | null = null;
+let now: { owner: object; typing: Typing; life: number } | null = null;
 /** The made-up life's typing: never written to the phone. */
 let sampleNow: Typing = {};
 const listeners = new Set<(from: symbol) => void>();
@@ -25,7 +25,12 @@ function persist(at: 'soon' | 'now') {
   if (later) clearTimeout(later);
   later = null;
   const write = () => {
-    if (now) void save(NAME, now.typing);
+    if (!now) return;
+    if (now.life !== forgotten()) {
+      now = null; // typed before "Delete everything": it went with everything else
+      return;
+    }
+    void save(NAME, now.typing);
   };
   if (at === 'now') write();
   else later = setTimeout(write, 400);
@@ -36,7 +41,10 @@ export function useAnswerTyping(id: string) {
   const { source, files } = useLife();
   const sample = source === 'sample';
   const [me] = useState(() => Symbol(id));
-  const current = useCallback((): Typing | null => (sample ? sampleNow : now?.owner === files ? now.typing : null), [sample, files]);
+  const current = useCallback(
+    (): Typing | null => (sample ? sampleNow : now?.owner === files && now.life === forgotten() ? now.typing : null),
+    [sample, files],
+  );
   const from = (t: Typing | null) => typingFor(t ?? {}, id);
   const [state, setState] = useState(() => from(current()));
   const waiting = useRef<{ words: string; year: string } | null>(null); // typed before the phone's copy was read
@@ -47,7 +55,7 @@ export function useAnswerTyping(id: string) {
     if (current()) return;
     void load<Typing>(NAME, {}).then((kept) => {
       if (!live) return;
-      if (now?.owner !== files) now = { owner: files, typing: kept && typeof kept === 'object' ? kept : {} };
+      if (now?.owner !== files || now.life !== forgotten()) now = { owner: files, typing: kept && typeof kept === 'object' ? kept : {}, life: forgotten() };
       const typedMeanwhile = waiting.current;
       waiting.current = null;
       if (typedMeanwhile) now.typing = withAnswerTyping(now.typing, id, typedMeanwhile.words, typedMeanwhile.year);
@@ -80,7 +88,7 @@ export function useAnswerTyping(id: string) {
     (next: Typing) => {
       if (sample) sampleNow = next;
       else {
-        now = { owner: files, typing: next };
+        now = { owner: files, typing: next, life: forgotten() };
         persist('soon');
       }
       for (const heard of listeners) heard(me);

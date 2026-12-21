@@ -3,6 +3,7 @@
 // file take turns, and reading waits for them: the rules, and why, are in core/saving.ts.
 
 import { Directory, File, Paths } from 'expo-file-system';
+import { Image } from 'expo-image';
 import { Platform } from 'react-native';
 
 import { keeper, type Disk } from '../core/saving.ts';
@@ -40,6 +41,15 @@ const phone: Disk = {
     }
     const dir = folder();
     if (dir.exists) dir.delete();
+    // and what the app left in the phone's cache: a file from the computer still on its way, copies of my photos
+    try {
+      const cache = new Directory(Paths.cache, 'lifekeeper');
+      if (cache.exists) cache.delete();
+    } catch {
+      // nothing was cached
+    }
+    void Image.clearDiskCache().catch(() => undefined);
+    void Image.clearMemoryCache().catch(() => undefined);
   },
 };
 

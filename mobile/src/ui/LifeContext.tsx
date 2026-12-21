@@ -475,6 +475,15 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const startAgain = useCallback(async () => {
+    // what is shown is emptied first, so a save asked meanwhile can only hold the new, empty life; a photo read still
+    // running is let go (it drops what it finds), so "Use my photos" works again at once
+    reading.current = false;
+    setMyNotes([]);
+    setMyWords({});
+    setSampleWords({});
+    setMyHomes([]);
+    setChecklist({});
+    setDownloads([]);
     await forgetEverything();
     // how the app looks stays; my name and my own sentences are part of what is forgotten
     prefsNow.current = { ...prefsNow.current, name: '', ownWords: null };
