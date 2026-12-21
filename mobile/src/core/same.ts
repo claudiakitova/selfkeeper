@@ -1,0 +1,374 @@
+// One person under two names: the same friend in my WhatsApp as "Anna Berg" and on Instagram as "anna.berg.design".
+// I say they are one person (from a person's page, or by saying yes to a suggestion on People), and from then on they
+// are one person everywhere: People, their page, My people, the hard-day page, Today, Ask, My story and every count.
+// That works by renaming the joined name to the kept one in what the files say, before anything else reads it
+// (joinSame), so no screen has to know.
+//
+// Kept in my own words store (mine.ts) under my own prefixes, not mine.ts's keys yet:
+//   "same:<joined name>" → the name it joins (the name I keep), as People lists both
+//   "notsame:<a>\n<b>"   → "yes": I said these two are different people (a and b in code-point order), never asked again
+// Only what I said joins anyone: suggestions are only suggestions, each joined by my own tap.
+//
+// Phone only: these rules read what I typed on the phone (mine.ts), so the Python toolkit has no twin of them.
+
+import type { Life, Person } from './life.ts';
+import { marked, mineKey, said, type Mine } from './mine.ts';
+import { casefold } from './text.ts';
+import type { FileLife, Reply } from './readers.ts';
+
+export const SAME = 'same:';
+export const NOT_SAME = 'notsame:';
+
+/** The key that says `joined` is the same person as the name it holds. */
+export const sameKey = (joined: string) => `${SAME}${joined}`;
+
+/** The key that says two names are two different people; the same key whichever order they come in. */
+export function notSameKey(a: string, b: string): string {
+  return a < b ? `${NOT_SAME}${a}\n${b}` : `${NOT_SAME}${b}\n${a}`;
+}
+
+const isGroup = (name: string) => name.endsWith(' (group)');
+
+/**
+ * Every name I joined to another, as joined → kept, with chains followed (A joined to B and B to C: A and B show as C).
+ * A group chat is never joined, nor joined into; a loop (A to B and B to A, said by mistake) joins nobody in it.
+ */
+export function joins(mine: Mine): Map<string, string> {
+  const direct = new Map<string, string>();
+  for (const key of Object.keys(mine)) {
+    if (!key.startsWith(SAME)) continue;
+    const from = key.slice(SAME.length);
+    const to = mine[key].trim();
+    if (!from || !to || from === to || isGroup(from) || isGroup(to)) continue;
+    direct.set(from, to);
+  }
+  const out = new Map<string, string>();
+  for (const from of direct.keys()) {
+    let to = direct.get(from) as string;
+    const seen = new Set([from]);
+    while (direct.has(to) && !seen.has(to)) {
+      seen.add(to);
+      to = direct.get(to) as string;
+    }
+    if (!seen.has(to)) out.set(from, to); // else a loop
+  }
+  return out;
+}
+
+/** The name a person shows under: the kept name when this one was joined to it, else the name itself. */
+export function keptName(mine: Mine, name: string): string {
+  return joins(mine).get(name) ?? name;
+}
+
+/** The names joined into this one (directly or through another), A to Z: what its page lets me take apart. */
+export function joinedInto(mine: Mine, kept: string): string[] {
+  return [...joins(mine)].filter(([, to]) => to === kept).map(([from]) => from).sort((a, b) => a.localeCompare(b));
+}
+
+/** The names I joined that `kept` directly holds: each one's "These are two different people" removes its own key. */
+export function directlyJoined(mine: Mine, kept: string): string[] {
+  const out: string[] = [];
+  for (const key of Object.keys(mine)) if (key.startsWith(SAME) && mine[key].trim() === kept) out.push(key.slice(SAME.length));
+  return out.sort((a, b) => a.localeCompare(b));
+}
+
+/**
+ * The joins as one line of text, the same whenever the joins are the same: LifeContext keeps the life by it, so the life
+ * is made again only when I join or part two names, not each time I type a word about someone.
+ */
+export function sameText(mine: Mine): string {
+  const found = [...joins(mine)].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+  return found.map(([from, to]) => `${from}\u0000${to}`).join('\n');
+}
+
+function fromText(text: string): Map<string, string> {
+  const out = new Map<string, string>();
+  if (!text) return out;
+  for (const line of text.split('\n')) {
+    const at = line.indexOf('\u0000');
+    if (at > 0) out.set(line.slice(0, at), line.slice(at + 1));
+  }
+  return out;
+}
+
+/**
+ * What the files say, with every joined name renamed to the kept one: one card per person (the first day the earlier,
+ * the last day the later, messages and mine added up), one count per month in talk, and my replies to them under the
+ * kept name. `text` is sameText(mine). The same object when nothing is joined; the files given are never changed.
+ */
+export function joinSame(files: FileLife, text: string): FileLife {
+  const to = fromText(text);
+  if (!to.size) return files;
+  const rename = (name: string) => to.get(name) ?? name;
+
+  const people: FileLife['people'] = new Map();
+  for (const [name, card] of files.people) {
+    const kept = rename(name);
+    const was = people.get(kept);
+    if (!was) people.set(kept, { ...card });
+    else {
+      if (card.first < was.first) was.first = card.first;
+      if (card.last > was.last) was.last = card.last;
+      was.messages += card.messages;
+      was.mine += card.mine;
+    }
+  }
+
+  const talk: FileLife['talk'] = new Map();
+  for (const [month, counts] of files.talk) {
+    let changes = false;
+    for (const name of counts.keys()) if (to.has(name)) changes = true;
+    if (!changes) {
+      talk.set(month, counts);
+      continue;
+    }
+    const next = new Map<string, number>();
+    for (const [name, n] of counts) {
+      const kept = rename(name);
+      next.set(kept, (next.get(kept) ?? 0) + n);
+    }
+    talk.set(month, next);
+  }
+
+  const replies: Reply[] = files.replies.map((reply) => (to.has(reply[1]) ? [reply[0], rename(reply[1]), reply[2], reply[3]] : reply));
+
+  return Object.assign(Object.create(Object.getPrototypeOf(files)) as FileLife, files, { people, talk, replies });
+}
+
+/**
+ * My words store as the screens see it while names are joined: a joined name's own marks and words (who they are, close,
+ * quiet, gone) are left out, so nothing counts or lists that name twice. They are not deleted: when I say the two are
+ * different people, each has its own words back. The same object when nothing is joined. `text` is sameText(mine).
+ */
+export function hideJoined(mine: Mine, text: string): Mine {
+  const to = fromText(text);
+  if (!to.size) return mine;
+  const out: Mine = {};
+  for (const key of Object.keys(mine)) {
+    if (key.startsWith('person:')) {
+      const end = key.lastIndexOf(':');
+      if (end > 7 && to.has(key.slice(7, end))) continue;
+    }
+    out[key] = mine[key];
+  }
+  return out;
+}
+
+/** The kinds of words a person has in mine.ts, which follow the kept name when two are joined. */
+const PERSON_WORDS = [mineKey.personIs, mineKey.personClose, mineKey.personQuiet, mineKey.personGone];
+
+/**
+ * What to write to my words store to join `joined` to `kept`: the join itself, and the other name's words copied to the
+ * kept name where the kept name has none. When both have words of one kind, the kept name's own words stay: they are
+ * the ones I see on the page I keep (so "my friend from school" on Anna Berg stays, and "Instagram" on her handle is not
+ * lost: it comes back if I take the two apart). Anything joined to `joined` before now follows it to `kept`.
+ * As [key, words] pairs, for setMine one by one. Nothing when the two are one name or either is a group chat.
+ */
+export function joining(mine: Mine, joined: string, kept: string): [string, string][] {
+  // kept may itself have been joined to someone: then join to where it shows
+  const target = keptName(mine, kept);
+  if (joined === target || isGroup(joined) || isGroup(target)) return [];
+  const out: [string, string][] = [];
+  for (const key of PERSON_WORDS) {
+    const theirs = said(mine, key(joined));
+    if (theirs && !said(mine, key(target))) out.push([key(target), theirs]);
+  }
+  out.push([sameKey(joined), target]);
+  return out;
+}
+
+// ---------- suggestions ----------
+
+/**
+ * Short forms of first names that are one name to most people: "Anya" is Anna, "Sasha" is Alexander, "Liz" is
+ * Elizabeth. Only common ones, in the Latin and the Cyrillic alphabet, each mapped to one plain form; a name not here is
+ * only itself. "Ann" and "Anya" are Anna (they are her name said short, as friends write it); "Alex" is Alexander and
+ * Alexandra alike, so they meet.
+ */
+const SHORT_FORMS: [string, string[]][] = [
+  ['anna', ['ann', 'anne', 'annie', 'anya', 'anja', 'anyuta', 'анна', 'аня', 'анечка', 'анюта']],
+  ['alexander', ['alexandra', 'alex', 'alexandr', 'aleksandr', 'aleksandra', 'sasha', 'sanya', 'shura', 'александр', 'александра', 'саша', 'саня', 'шура']],
+  ['catherine', ['katherine', 'kathryn', 'ekaterina', 'yekaterina', 'kate', 'katie', 'kathy', 'cathy', 'katya', 'katia', 'екатерина', 'катя']],
+  ['elizabeth', ['elisabeth', 'liz', 'lizzie', 'lizzy', 'beth', 'liza', 'elizaveta', 'елизавета', 'лиза']],
+  ['michael', ['mike', 'mikey', 'mikhail', 'misha', 'михаил', 'миша']],
+  ['daniel', ['dan', 'danny', 'daniil', 'danila', 'даниил', 'данила', 'даня']],
+  ['dmitry', ['dmitri', 'dmitriy', 'dima', 'дмитрий', 'дима']],
+  ['maria', ['mariya', 'masha', 'мария', 'маша']],
+  ['natalia', ['natalya', 'natalie', 'natasha', 'наталья', 'наталия', 'наташа']],
+  ['tatiana', ['tatyana', 'tanya', 'татьяна', 'таня']],
+  ['olga', ['olya', 'ольга', 'оля']],
+  ['elena', ['lena', 'елена', 'лена']],
+  ['svetlana', ['sveta', 'светлана', 'света']],
+  ['yulia', ['julia', 'yuliya', 'юлия', 'юля']],
+  ['sergey', ['sergei', 'serezha', 'сергей', 'серёжа', 'сережа']],
+  ['ivan', ['vanya', 'иван', 'ваня']],
+  ['vladimir', ['vova', 'volodya', 'владимир', 'вова', 'володя']],
+  ['evgeny', ['evgeniy', 'yevgeny', 'zhenya', 'eugene', 'евгений', 'евгения', 'женя']],
+  ['nikolai', ['nikolay', 'kolya', 'николай', 'коля']],
+  ['robert', ['rob', 'robbie', 'bob', 'bobby']],
+  ['william', ['will', 'bill', 'billy', 'liam']],
+  ['james', ['jim', 'jimmy', 'jamie']],
+  ['thomas', ['tom', 'tommy']],
+  ['joseph', ['joe', 'joey']],
+  ['christopher', ['chris']],
+  ['samuel', ['sam', 'sammy']],
+  ['benjamin', ['ben', 'benny']],
+  ['jennifer', ['jen', 'jenny']],
+  ['margaret', ['maggie', 'meg', 'peggy']],
+  ['rebecca', ['becky', 'becca']],
+  ['sofia', ['sophia', 'sophie', 'софия', 'софья', 'соня']],
+];
+
+const CANONICAL = new Map<string, string>();
+for (const [plain, forms] of SHORT_FORMS) {
+  CANONICAL.set(plain, plain);
+  for (const form of forms) CANONICAL.set(form, plain);
+}
+
+const MARKS = /\p{M}+/gu;
+const NOT_LETTERS = /[^\p{L}\p{N}]+/u;
+const HANDLE = /^[^\s]+$/u;
+const HANDLE_SIGNS = /[._\d@]/u;
+
+/** A name's words, lower case, without accents: "José María" → ["jose", "maria"]; "anna.berg.design" → its three. */
+export function nameWords(name: string): string[] {
+  return casefold(name.normalize('NFD').replace(MARKS, '')).split(NOT_LETTERS).filter(Boolean);
+}
+
+/** A first name as one plain form, so "Anya" and "Anna" meet. */
+export function plainFirst(word: string): string {
+  return CANONICAL.get(word) ?? word;
+}
+
+/** True when a name looks like a handle from Instagram or a nickname, not a name: one word with a dot, an underscore, a
+ * digit or an @ in it, or all small letters ("anna.berg.design", "pixel_and_me", "leohart"). */
+export function isHandle(name: string): boolean {
+  return HANDLE.test(name) && (HANDLE_SIGNS.test(name) || (name === name.toLowerCase() && name !== name.toUpperCase()));
+}
+
+/** Two names that may be one person, the one to keep first. */
+export type Maybe = { keep: string; join: string };
+
+type Seen = { person: Person; words: string[]; first: string; handle: boolean; letters: string };
+
+/** The rest of two names after the first word agrees: one has none ("Leo" and "Leo Hart"), the last words are the same
+ * ("Anna Berg" and "Anya Berg"), or one is the other's initial ("Leo H." and "Leo Hart"). */
+function restAgrees(a: string[], b: string[]): boolean {
+  if (a.length === 1 || b.length === 1) return true;
+  const x = a[a.length - 1];
+  const y = b[b.length - 1];
+  if (x === y) return true;
+  return (x.length === 1 && y.startsWith(x)) || (y.length === 1 && x.startsWith(y));
+}
+
+/** Only a first name, or a last name cut to its initial ("Leo", "Leo H."). */
+const vague = (s: Seen) => s.words.length === 1 || s.words[s.words.length - 1].length === 1;
+
+/** How many names a bare first name ("Leo") may match before it's too unsure to ask: with a dozen Annas, "Anna" alone
+ * could be any of them. */
+const BARE_AT_MOST = 3;
+/** A last name shorter than this is too common inside other words to find in a handle ("lee" in "fleeting"). */
+const LAST_AT_LEAST = 4;
+
+/** Which of two names to keep: a name over a handle, then the one with more words, then the longer ("Leo Hart" over
+ * "Leo H."), then the one with more messages. */
+function keepFirst(a: Seen, b: Seen): Maybe {
+  const score = (s: Seen) => [s.handle ? 0 : 1, s.words.length, s.letters.length, s.person.messages];
+  const x = score(a);
+  const y = score(b);
+  for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] > y[i] ? { keep: a.person.name, join: b.person.name } : { keep: b.person.name, join: a.person.name };
+  return a.person.name <= b.person.name ? { keep: a.person.name, join: b.person.name } : { keep: b.person.name, join: a.person.name };
+}
+
+/**
+ * Every pair of people who may be one person, from the names alone, most messages first. Worked out once per life
+ * (likelyPairs keeps it); what I said (a no, someone who died) is applied after, by sameSuggestions.
+ *
+ * Two names are suggested when:
+ * - their first words are one name, short forms included ("Anya" and "Anna"), and the rest agrees: one is only the first
+ *   name ("Leo", "Leo Hart"), the last words are the same, or one is the other's initial ("Leo H."). A bare first name
+ *   is suggested only when it fits at most three people, or it would be anyone's;
+ * - or one is a handle that holds the other's last name (four letters or more) and either their first name or, at its
+ *   start, its first letter ("anna.berg.design" or "aberg" for Anna Berg).
+ * Never a group chat, never a name the readers didn't know ("an unknown ...").
+ */
+export function likelyPairs(people: Person[]): Maybe[] {
+  const seen: Seen[] = [];
+  for (const person of people) {
+    if (person.group || person.name.startsWith('an unknown ')) continue;
+    const words = nameWords(person.name);
+    if (!words.length) continue;
+    seen.push({ person, words, first: plainFirst(words[0]), handle: isHandle(person.name), letters: words.join('') });
+  }
+  const found = new Map<string, Maybe>();
+  const add = (a: Seen, b: Seen) => {
+    if (a.person.name === b.person.name) return;
+    const pair = keepFirst(a, b);
+    found.set(notSameKey(pair.keep, pair.join), pair);
+  };
+
+  // by first name: only people in one bucket are compared
+  const byFirst = new Map<string, Seen[]>();
+  for (const s of seen) {
+    const list = byFirst.get(s.first);
+    if (list) list.push(s);
+    else byFirst.set(s.first, [s]);
+  }
+  for (const list of byFirst.values()) {
+    if (list.length < 2) continue;
+    // a vague name (only a first name, or a last name cut to its initial: "Leo", "Leo H.") is asked about only when
+    // it fits a few fuller names, or it would be anyone's
+    const fits = new Map<Seen, Seen[]>();
+    for (let i = 0; i < list.length; i++) {
+      for (let j = i + 1; j < list.length; j++) {
+        const a = list[i];
+        const b = list[j];
+        if (vague(a) && vague(b) && a.words.length === b.words.length) continue; // "Leo" and "leo" are one chat already
+        if (!restAgrees(a.words, b.words)) continue;
+        for (const [x, y] of [[a, b], [b, a]]) if (vague(x)) fits.set(x, [...(fits.get(x) ?? []), y]);
+        if (!vague(a) && !vague(b)) add(a, b);
+      }
+    }
+    for (const [x, others] of fits) if (others.length <= BARE_AT_MOST) for (const y of others) add(x, y);
+  }
+
+  // a handle that holds someone's last name
+  const handles = seen.filter((s) => s.handle);
+  if (handles.length) {
+    for (const other of seen) {
+      if (other.handle || other.words.length < 2) continue;
+      const last = other.words[other.words.length - 1];
+      if (last.length < LAST_AT_LEAST) continue;
+      const first = other.words[0];
+      for (const handle of handles) {
+        if (!handle.letters.includes(last)) continue;
+        if (handle.letters.includes(first) || handle.letters.startsWith(first[0])) add(handle, other);
+      }
+    }
+  }
+
+  const messages = new Map(seen.map((s) => [s.person.name, s.person.messages] as const));
+  const total = (pair: Maybe) => (messages.get(pair.keep) ?? 0) + (messages.get(pair.join) ?? 0);
+  return [...found.values()].sort((a, b) => total(b) - total(a));
+}
+
+const kept = new WeakMap<Life, Maybe[]>();
+
+/** likelyPairs for a life, worked out once and kept while the life lasts. */
+export function pairsOf(life: Life): Maybe[] {
+  let found = kept.get(life);
+  if (!found) kept.set(life, (found = likelyPairs(life.people)));
+  return found;
+}
+
+/**
+ * The pairs People asks me about, in order: not one I said no to, never someone I said has died with someone I haven't,
+ * and not one I put off for later in this visit (`later`, the pairs' notSameKey).
+ */
+export function sameSuggestions(pairs: Maybe[], mine: Mine, later: ReadonlySet<string> = new Set()): Maybe[] {
+  const gone = (name: string) => marked(mine, mineKey.personGone(name));
+  return pairs.filter((pair) => {
+    const key = notSameKey(pair.keep, pair.join);
+    return !marked(mine, key) && !later.has(key) && gone(pair.keep) === gone(pair.join);
+  });
+}
