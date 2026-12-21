@@ -364,21 +364,22 @@ export function dayInWords(day: string): string {
 export type MyPerson = { name: string; shown: string; is: string | null };
 
 /**
- * My people for a hard day, each with what they are to me when I wrote it (mineKey.personIs): the ones I chose first,
- * then anyone I wrote who they are, then, if that's no one, the people the About line drafted. Never someone I said has
- * died or should be kept quiet: a hard day is not when to meet that by surprise. At most six.
+ * My people for a hard day, each with what they are to me when I wrote it (mineKey.personIs): the ones I chose, or, when
+ * I chose no one, the people the About line drafted; then anyone else I wrote who they are. Saying who one person is never
+ * takes the others off this page. Never someone I said has died or should be kept quiet: a hard day is not when to meet
+ * that by surprise. At most six.
  */
 export function hardDayPeople(mine: Mine, drafted: string[] = []): MyPerson[] {
   const names: string[] = [];
   const add = (name: string) => {
     if (!names.includes(name) && !keptOut(mine, name)) names.push(name);
   };
-  for (const name of chosenPeople(mine)) add(name);
+  const chosen = chosenPeople(mine);
+  for (const name of chosen.length ? chosen : drafted) add(name);
   for (const key of Object.keys(mine)) {
     const found = /^person:(.*):is$/.exec(key);
     if (found && said(mine, key)) add(found[1]);
   }
-  if (!names.length) for (const name of drafted) add(name);
   const list = names.slice(0, 6);
   const shown = firstNames(list);
   return list.map((name) => ({ name, shown: shown.get(name) as string, is: said(mine, mineKey.personIs(name)) }));

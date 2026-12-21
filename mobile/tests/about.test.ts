@@ -179,6 +179,16 @@ test('my people on a hard day: chosen first, then who I said someone is, never t
   assert.deepEqual(hardDayPeople({}, ['Anna Berg', 'Leo Hart']).map((p) => p.shown), ['Anna', 'Leo']);
 });
 
+test('saying who one person is never takes the others off the hard-day page', () => {
+  const drafted = ['Anna Berg', 'Leo Hart', 'Grandpa'];
+  const mine = withMine({}, mineKey.personIs('Grandpa'), "my mother's father");
+  assert.deepEqual(hardDayPeople(mine, drafted).map((p) => p.shown), ['Anna', 'Leo', 'Grandpa']);
+  assert.equal(hardDayPeople(mine, drafted)[2].is, "my mother's father");
+  // someone I said who they are who isn't among the drafted ones comes after them
+  const more = withMine(mine, mineKey.personIs('Sofia Lind'), 'my neighbor');
+  assert.deepEqual(hardDayPeople(more, drafted).map((p) => p.shown), ['Anna', 'Leo', 'Grandpa', 'Sofia']);
+});
+
 test('my people I chose: the quiet leave the About line, the gone stay on Me and leave the hard-day page', () => {
   let mine: Mine = {};
   for (const name of ['Anna Berg', 'Daniel Ross', 'Grandpa']) mine = withMine(mine, mineKey.personClose(name), 'yes');
