@@ -145,18 +145,26 @@ export function YearsView({ life }: { life: Life }) {
         />
         {/* what I watched and read when nothing says which year: a quiet row, only when there is some */}
         {undated ? (
-          <PictureRow
-            quiet
-            cover={null}
-            icon="book"
-            title="Date unknown"
-            line={undated}
-            hint="Opens the shows and books without a date"
-            onPress={() => router.push('/undated')}
-          />
+          <DateUnknownRow line={undated} />
         ) : null}
       </RowCard>
     </View>
+  );
+}
+
+/** The way to the shows and books without a date: under the years, or alone when nothing of mine has a date yet. */
+export function DateUnknownRow({ line, first }: { line: string; first?: boolean }) {
+  return (
+    <PictureRow
+      first={first}
+      quiet
+      cover={null}
+      icon="book"
+      title="Date unknown"
+      line={line}
+      hint="Opens the shows and books without a date"
+      onPress={() => router.push('/undated')}
+    />
   );
 }
 

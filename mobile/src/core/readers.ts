@@ -579,6 +579,18 @@ export function netflix(life: FileLife, content: string): void {
 }
 
 /** A book I read, no one knows when: once, however many files name it. */
+/** A book one file knows the day of is not undated because another file doesn't: it leaves the list. */
+function datedAfterAll(life: FileLife): void {
+  if (!life.undatedBooks.length) return;
+  const dated = new Map<string, string[]>();
+  for (const books of life.books.values()) for (const [, title, author] of books) dated.set(casefold(title), [...(dated.get(casefold(title)) ?? []), casefold(author ?? '')]);
+  const left = life.undatedBooks.filter(([title, author]) => !dated.get(casefold(title))?.some((by) => !by || !author || by === casefold(author)));
+  if (left.length === life.undatedBooks.length) return;
+  life.undatedBooks = left;
+  if (left.length) life.read.set('books read without a date', left.length);
+  else life.read.delete('books read without a date');
+}
+
 function undatedBook(life: FileLife, title: string, author: string): void {
   if (life.undatedBooks.some(([t, a]) => t === title && a === author)) return;
   life.undatedBooks.push([title, author]);
@@ -1096,6 +1108,7 @@ export function mergeSnapshot(life: FileLife, data: Json): void {
     for (const [place, n] of places) bump(into.places, place, n);
   }
   for (const [town, country] of other.countries) if (!life.countries.has(town)) life.countries.set(town, country);
+  datedAfterAll(life);
   bump(life.read, 'snapshots from a computer');
 }
 

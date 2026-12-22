@@ -78,6 +78,38 @@ test('everyday words are not titles', () => {
     assert.deepEqual(named(question), [], question);
 });
 
+test('a title that is also an everyday word waits to be named', () => {
+  const files = new FileLife();
+  mergeSnapshot(files, {
+    lifekeeper: 'snapshot',
+    version: 1,
+    undated_shows: [['Friends', 9], ['Home', 9], ['May', 9], ['24', 9], ['1984', 9], ['It', 9], ['You', 9], ['Leo', 9], ['Us', 9], ['The Good Place', 9], ['Lost', 9]],
+    undated_books: [['It', 'Stephen King'], ['May', ''], ['Love', 'Toni Morrison'], ['On the Road', 'Jack Kerouac'], ['Winter', 'Ali Smith']],
+  } as never);
+  const of = (question: string) => namedUndated(files, question).map((item) => item.title);
+  for (const question of [
+    'what did I watch in May 2024', 'What did I watch May 2024?', 'what did I read last May', 'what did I watch with friends', 'What did I watch with Friends?', 'what did I watch at home',
+    'did I read it', 'when did I read it', 'what did I watch on Jan 24', 'what did I read in May 1984', 'what did I read in winter', 'which book did I read about love',
+    'when did I last see Leo', 'did you tell us what I watched', 'is Lisbon a good place', 'did I put it on the road', 'was I on the road in 2019', 'I lost my phone, what was I watching', 'did I watch it at home with friends',
+  ])
+    assert.deepEqual(of(question), [], question);
+  assert.deepEqual(of('Did I read It?'), ['It']);
+  assert.deepEqual(of('did I watch home'), ['Home']);
+  assert.deepEqual(of('What year did I watch Lost?'), ['Lost']);
+  assert.deepEqual(of('Did I read On the Road?'), ['On the Road']);
+  assert.deepEqual(of('did I watch the good place'), ['The Good Place']);
+  assert.deepEqual(of('May'), ['May', 'May']); // the whole question: the show and the book
+  assert.deepEqual(undatedFor(files, 'what books by Toni Morrison have I read'), [], 'a count of all books is not of hers');
+});
+
+test('a book one file has a day for is not undated because another file has none', () => {
+  const files = new FileLife();
+  goodreads(files, CSV.replace('Momo,Michael Ende,,read', 'Momo,Michael Ende,2024/02/03,read'));
+  mergeSnapshot(files, snapshot() as never);
+  assert.deepEqual(files.undatedBooks.map(([title]) => title), ['The Little Prince', '1984']);
+  assert.equal(files.read.get('books read without a date'), 2);
+});
+
 test('what Ask adds: the title, or how many more there are when no time is named', () => {
   assert.deepEqual(undatedFor(life(), 'Did I watch Lost?'), [{ kind: 'show', title: 'Lost', detail: 'I watched 121 episodes with no date', find: 'Lost' }]);
   assert.deepEqual(undatedFor(life(), 'What shows have I watched?').map((one) => one.title), ['7 shows I watched']);

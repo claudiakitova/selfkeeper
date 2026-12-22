@@ -28,9 +28,9 @@ export function LifeTurn({ asked, next, ask, tell }: { asked: Asked; next?: stri
   const lang = langOf(asked.question);
   const say = lifeWords(lang, MODEL_NAME);
   const undated = asked.undated ?? [];
-  // a title from the Date unknown list answers the question: no "I don't know yet" next to it
+  // a title or a count from the Date unknown list answers the question: no "I don't know yet" next to it
   const named = undated.some((one) => one.find);
-  const known = named && reply?.kind === 'unknown';
+  const known = undated.length > 0 && reply?.kind === 'unknown';
   return (
     <Turn>
       <Mine>{asked.question}</Mine>
@@ -74,7 +74,8 @@ export function LifeTurn({ asked, next, ask, tell }: { asked: Asked; next?: stri
         {/* how many more there are comes after the count it adds to */}
         {result && undated.length && !named ? <NoDates items={undated} /> : null}
       </View>
-      {next?.length ? (
+      {/* the questions to ask next come from the closest lines, which aren't shown beside a title or a count */}
+      {next?.length && !known ? (
         <View style={styles.chips}>
           {next.map((question) => (
             <Chip key={question} title={question} onPress={() => ask(question)} />

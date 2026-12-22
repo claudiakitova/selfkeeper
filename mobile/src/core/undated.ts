@@ -48,32 +48,53 @@ function nameOf(title: string): string[] {
 
 const has = (words: string[], pattern: RegExp) => words.some((word) => pattern.test(word));
 const DOING: Record<UndatedKind, RegExp> = { show: /^(?:watch(?:ed|ing)?|(?:по|про)?см[оа]тр.*)$/u, book: /^(?:read|reading|(?:про)?чита.*)$/u };
-const SEEING = /^(?:see|seen|saw|видел.*)$/u;
+const SEEN = /^(?:seen|видел[аи]?)$/u;
 const THINGS: Record<UndatedKind, RegExp> = { show: /^(?:shows|series|сериал.*)$/u, book: /^(?:books?|книг.*)$/u };
 const ASKING = /^(?:what|which|list|many|all|какие|сколько|все)$/u;
-const TIME_BEFORE = new Set(['in', 'of', 'from', 'since', 'during', 'until', 'before', 'after', 'в', 'с', 'до', 'после', 'за']);
+const ARTICLE = /^(?:the|a|an)$/u;
+/** What may stand between the word for watching and the title: "смотрела ли я Friends", "watch the show Lost". */
+const BETWEEN = /^(?:the|a|an|all|of|ever|show|series|book|ли|я|весь|все|сериал|книгу)$/u;
+/** Words that point at something already said ("did I read it"), or at a month: titles only when written with a capital. */
+const POINTING = /^(?:it|this|that|them|these|those|one|me|us|you|him|her|more|less|much|to|это|его|её|их)$/u;
+const MONTH = /^(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)$/u;
+/** "What did I watch...", «что я читала...»: what I watched is the question, so one word after it is when, where or with whom.
+ * "What year did I watch Lost?" does name it. */
+const WHAT_DID = /^(?:what|which)(?: (?!year|month|day|time)\S+)? (?:did|do|does|have|has|had|was|were|am) |^(?:что|какие|какой|сколько)(?: |$)/u;
+/** The rest of a question about all of them: "how many books have I read", "list all my shows". */
+const PLAIN = /^(?:what|which|how|many|list|all|show|me|of|the|my|have|had|did|do|i|ive|ever|are|there|in|total|series|shows?|books?|watch(?:ed)?|read|seen|see|finished?|какие|сколько|все|всего|я|у|меня|мои|сериал.*|книг.*|(?:по|про)?см[оа]тр.*|(?:про)?чита.*)$/u;
 
 /**
- * The undated titles a question names. A title of one everyday word ("Friends", "Lost", "The Office") counts only next
- * to a word for watching or reading, or when it is the whole question; a title of two words also when it is written
- * with capitals; a longer one always. "See" is said of people too, so it needs the capital as well.
+ * The undated titles a question names: the title alone, the title right after a word for watching or reading ("did I
+ * watch Lost?"), or a title of two words and more written with a capital. A longer one of no small words counts
+ * without capitals too. Any other everyday word that is also a title ("May", "Home", "Friends") is just that word.
  */
 export function namedUndated(files: Files, question: string, limit = 3): Undated[] {
   const typed = wordsOf(question);
   const asked = typed.map(casefold);
+  const whatDid = WHAT_DID.test(asked.join(' '));
   const capital = (i: number) => casefold(typed[i]) !== typed[i];
   const found: { item: Undated; at: number; long: number }[] = [];
+  /** The title at `at` comes right after a word for watching or reading. */
+  const after = (kind: UndatedKind, at: number): boolean => {
+    let i = at - 1;
+    while (i >= 0 && BETWEEN.test(asked[i])) i--;
+    if (i < 0) return false;
+    return DOING[kind].test(asked[i]) || (kind === 'show' && SEEN.test(asked[i]) && capital(at));
+  };
   for (const item of undatedItems(files)) {
     const name = nameOf(item.title);
     if (!name.length) continue;
     for (let at = 0; at + name.length <= asked.length; at++) {
       if (!name.every((word, i) => asked[at + i] === word)) continue;
-      const rest = [...asked.slice(0, at), ...asked.slice(at + name.length)];
-      if (name.length === 1 && /^\d{4}$/.test(name[0]) && TIME_BEFORE.has(asked[at - 1])) continue; // "in 1984" is a year
-      const written = name.every((_, i) => capital(at + i));
-      const alone = rest.every((word) => ['the', 'a', 'an'].includes(word));
-      const doing = has(rest, DOING[item.kind]) || (item.kind === 'show' && written && has(rest, SEEING));
-      if (alone || doing || (name.length === 2 && written) || name.length > 2) {
+      const end = at + name.length;
+      const written = capital(at);
+      const alone = [...asked.slice(0, at), ...asked.slice(end)].every((word) => ARTICLE.test(word));
+      const long = name.length > 1 && (written || (name.length > 2 && name.every((word) => word.length > 2)));
+      // one word: right after the verb, or after "or"/"and" and with a capital, as the second title of the question
+      const joined = written && at > 1 && /^(?:or|and|или|и)$/u.test(asked[at - 1]) && has(asked.slice(0, at), DOING[item.kind]);
+      const month = name.length === 1 && MONTH.test(name[0]) && /^\d/.test(asked[end] ?? '');
+      const word = !whatDid && !month && (written || !name.every((one) => POINTING.test(one) || MONTH.test(one))) && (after(item.kind, at) || joined);
+      if (alone || long || word) {
         found.push({ item, at, long: name.length });
         break;
       }
@@ -107,7 +128,8 @@ export function undatedFor(files: Files, question: string, russian = false, toda
     }));
   }
   const asked = wordsOf(question).map(casefold);
-  if (!has(asked, ASKING) || timesIn(question, today).times.length) return [];
+  // "how many books did I read", not "what books by Toni Morrison": the count is of all of them
+  if (!has(asked, ASKING) || !asked.every((word) => PLAIN.test(word)) || timesIn(question, today).times.length) return [];
   const out: UndatedSaid[] = [];
   const add = (kind: UndatedKind, n: number, title: string) => {
     if (n && has(asked, THINGS[kind])) out.push({ kind, title, detail: russian ? 'Дата неизвестна' : 'Date unknown', find: '' });

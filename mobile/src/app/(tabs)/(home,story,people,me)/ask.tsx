@@ -25,7 +25,7 @@ import { lead, type LeadLife } from '../../../core/lead.ts';
 import { askLife, landing, questionById } from '../../../core/questions.ts';
 import { count, localDay } from '../../../core/dates.ts';
 import { draft, first, pairs, type First, type Turn } from '../../../core/twin.ts';
-import { undatedFor } from '../../../core/undated.ts';
+import { undatedFor, undatedLine } from '../../../core/undated.ts';
 import { boxWords, messagesToTry, whoCanWrite } from '../../../ui/ask/box.ts';
 import { Composer, DraftBar } from '../../../ui/ask/composer';
 import { WriteFirst } from '../../../ui/ask/first';
@@ -154,8 +154,8 @@ export default function Ask() {
       const first = leadLife ? lead(matches, question, leadLife, marks) : undefined;
       const undated = undatedFor(files, question, langOf(question) === 'ru', today); // shows and books without a date
       show({ result: matches, reply: first, undated });
-      const named = undated.find((one) => one.find);
-      announce((named && first?.kind === 'unknown' ? `${named.title}. ${named.detail}` : spoken(first)) ?? lifeWords(langOf(question), MODEL_NAME).nothing);
+      const listed = undated[0];
+      announce((listed && first?.kind === 'unknown' ? `${listed.title}. ${listed.detail}` : spoken(first)) ?? lifeWords(langOf(question), MODEL_NAME).nothing);
       const now = await modelStatus();
       setStatus(now);
       // a feeling is held, not answered: the phone's AI doesn't write over it
@@ -232,7 +232,7 @@ export default function Ask() {
       fromLink.current = true;
       reply(params.say, params.reply || null);
     } else if (params.q) {
-      if (!found.length) return;
+      if (!found.length && !undatedLine(files)) return; // titles without a date can be asked about too
       fromLink.current = true;
       ask(params.q);
     } else if (params.listen) {
