@@ -1,14 +1,17 @@
-// The services people get their data from, with plain steps for a phone. The same steps as
+// The services people get their data from, with plain steps for a phone, in my own words ("my account", never "your
+// account"): the whole app speaks as me. The same steps as
 // docs/download-your-data, written for someone holding an iPhone; `android` has the steps where Android differs.
 // Menus move: if a step isn't there, the service's
 // help page for "download your information" has the current way.
 
-/** A button that takes you where the steps start. Its words say where: an app's name ("Open WhatsApp") only when it
+import { addDays, dayNumber } from './dates.ts';
+
+/** A button that takes me where the steps start. Its words say where: an app's name ("Open WhatsApp") only when it
  * opens that app, the web address ("Open instagram.com") when it opens a page in the browser. */
 export type Opener = {
   /** the button's words */
   title: string;
-  /** the page where you ask for your copy; for an app, the service's help, opened when the app isn't on the phone */
+  /** the page where I ask for my copy; for an app, the service's help, opened when the app isn't on the phone */
   url: string;
   /** a link into the service's app, tried first */
   app?: string;
@@ -32,12 +35,15 @@ export type Source = {
   androidOpen?: Opener;
   /** takes days: listed after the quick ones */
   slow?: boolean;
-  /** you make the file yourself on the spot: there's nothing to ask for */
+  /** I make the file myself on the spot: there's nothing to ask for */
   now?: boolean;
   /** only a computer can make this export */
   computer?: boolean;
   /** what Selfkeeper counts when it has read this service's download */
   reads: string[];
+  /** once I've asked: how long it takes ("Spotify says" only where the service says so itself), after how many days it is
+   * worth looking, and after how many it is late */
+  asked?: { says: string; look: number; late: number };
   /** who the email with the link comes from, as the steps say it, when the copy comes by email */
   email?: string;
 };
@@ -45,6 +51,7 @@ export type Source = {
 export const SOURCES: Source[] = [
   {
     id: 'google',
+    asked: { says: 'Google says hours or days.', look: 1, late: 7 },
     email: 'Google',
     reads: ['calendar events', 'YouTube videos watched', 'searches', 'Keep notes'],
     name: 'Google',
@@ -54,21 +61,22 @@ export const SOURCES: Source[] = [
     open: { title: 'Open takeout.google.com', url: 'https://takeout.google.com' },
     steps: [
       'Sign in, then press "Deselect all".',
-      'Tick Calendar, My Activity and YouTube, and anything else you want to keep.',
-      'Leave Google Photos out: Selfkeeper already reads your photos on this phone.',
+      'Tick Calendar, My Activity and YouTube, and anything else I want to keep.',
+      'Leave Google Photos out: Selfkeeper already reads my photos on this phone.',
       'Press "Next step", choose "Export once" and ".zip", then "Create export".',
-      'Google emails you a link when it is ready.',
+      'Google emails me a link when it is ready.',
     ],
     android: [
       'Sign in, then press "Deselect all".',
-      'Tick Calendar, My Activity and YouTube, and anything else you want to keep.',
-      'Leave Google Photos out: Selfkeeper already reads your photos on this phone.',
+      'Tick Calendar, My Activity and YouTube, and anything else I want to keep.',
+      'Leave Google Photos out: Selfkeeper already reads my photos on this phone.',
       'Press "Next step", choose "Export once" and ".zip", then "Create export".',
-      'Google emails you a link when it is ready.',
+      'Google emails me a link when it is ready.',
     ],
   },
   {
     id: 'instagram',
+    asked: { says: 'It can take hours to a few days.', look: 1, late: 7 },
     email: 'Instagram',
     reads: ['Instagram posts', 'Instagram chats', 'Instagram stories'],
     name: 'Instagram',
@@ -77,14 +85,15 @@ export const SOURCES: Source[] = [
     slow: true,
     open: { title: 'Open instagram.com', url: 'https://accountscenter.instagram.com/info_and_permissions/dyi/' },
     steps: [
-      'Choose "Download or transfer information", then your account.',
+      'Choose "Download or transfer information", then my account.',
       'Choose "All available information", then "Download to device".',
-      'Format: JSON. Date range: All time. Then "Create files".',
-      'Instagram emails you when it is ready.',
+      'Under Format choose JSON, under Date range All time. Then "Create files".',
+      'Instagram emails me when it is ready.',
     ],
   },
   {
     id: 'facebook',
+    asked: { says: 'It can take hours to a few days.', look: 1, late: 7 },
     email: 'Facebook',
     reads: ['Facebook posts', 'Messenger chats'],
     name: 'Facebook',
@@ -93,14 +102,15 @@ export const SOURCES: Source[] = [
     slow: true,
     open: { title: 'Open facebook.com', url: 'https://accountscenter.facebook.com/info_and_permissions/dyi/' },
     steps: [
-      'Choose "Download or transfer information", then your account.',
+      'Choose "Download or transfer information", then my account.',
       'Choose "All available information", then "Download to device".',
-      'Format: JSON. Date range: All time. Then "Create files".',
-      'Facebook emails you when it is ready.',
+      'Under Format choose JSON, under Date range All time. Then "Create files".',
+      'Facebook emails me when it is ready.',
     ],
   },
   {
     id: 'spotify',
+    asked: { says: 'Spotify says up to 30 days.', look: 7, late: 30 },
     email: 'Spotify',
     reads: ['songs played (Spotify)'],
     name: 'Spotify',
@@ -109,13 +119,14 @@ export const SOURCES: Source[] = [
     slow: true,
     open: { title: 'Open spotify.com', url: 'https://www.spotify.com/account/privacy/' },
     steps: [
-      'Sign in and find "Download your data".',
+      'Sign in and find "Download your data" on the page.',
       'Tick "Extended streaming history" and press "Request data".',
-      'Confirm in the email Spotify sends you. The download comes later.',
+      'Confirm in the email Spotify sends me. The download comes later.',
     ],
   },
   {
     id: 'netflix',
+    asked: { says: 'Netflix says up to 30 days.', look: 7, late: 30 },
     email: 'Netflix',
     reads: ['Netflix titles watched'],
     name: 'Netflix',
@@ -123,10 +134,11 @@ export const SOURCES: Source[] = [
     wait: 'Can take up to a month',
     slow: true,
     open: { title: 'Open netflix.com', url: 'https://www.netflix.com/account/getmyinfo' },
-    steps: ['Sign in and press "Submit request".', 'Confirm in the email Netflix sends you. The download comes later.'],
+    steps: ['Sign in and press "Submit request".', 'Confirm in the email Netflix sends me. The download comes later.'],
   },
   {
     id: 'linkedin',
+    asked: { says: 'It takes about a day.', look: 1, late: 4 },
     email: 'LinkedIn',
     reads: ['LinkedIn positions'],
     name: 'LinkedIn',
@@ -136,19 +148,20 @@ export const SOURCES: Source[] = [
     open: { title: 'Open linkedin.com', url: 'https://www.linkedin.com/mypreferences/d/download-my-data' },
     steps: [
       'Choose "Download larger data archive" and press "Request archive".',
-      'LinkedIn emails you within a day.',
-      'LinkedIn is the sales version of a career, so your own notes come first.',
+      'LinkedIn emails me within a day.',
+      'LinkedIn is the sales version of a career, so my own notes come first.',
     ],
   },
   {
     id: 'x',
+    asked: { says: 'It takes a day or more.', look: 1, late: 7 },
     reads: ['X posts', 'retweets left out'],
     name: 'X (Twitter)',
     gives: 'My posts, with dates',
     wait: 'Ready in a day or more',
     slow: true,
     open: { title: 'Open x.com', url: 'https://x.com/settings/download_your_data' },
-    steps: ['Confirm your password and press "Request archive".', 'X tells you when it is ready.'],
+    steps: ['Confirm my password and press "Request archive".', 'X tells me when it is ready.'],
   },
   {
     id: 'whatsapp',
@@ -163,12 +176,12 @@ export const SOURCES: Source[] = [
     steps: [
       'Open a chat and tap the name at the top.',
       'Tap "Export Chat", then "Without Media".',
-      'Choose "Save to Files", then add it here. Do this for each chat that matters to you.',
+      'Choose "Save to Files", then add it here. Do this for each chat that matters to me.',
     ],
     android: [
       'Open a chat, tap ⋮ at the top right, then "More" and "Export chat".',
       'Choose "Without media".',
-      'In the list that opens, choose Drive or Files to save it, then add it here. Do this for each chat that matters to you.',
+      'In the list that opens, choose Drive or Files to save it, then add it here. Do this for each chat that matters to me.',
     ],
   },
   {
@@ -190,7 +203,7 @@ export const SOURCES: Source[] = [
       url: 'https://support.google.com/maps/answer/6258979?co=GENIE.Platform%3DAndroid&hl=en',
     },
     steps: [
-      'In Google Maps, tap your picture, then "Settings" and "Location & Privacy".',
+      'In Google Maps, tap my picture, then "Settings" and "Location & Privacy".',
       'Tap "Export Timeline data", then "Save to Files".',
       // a non-breaking hyphen, so the file's name never splits across two lines
       'Add the file here. It is called location‑history.json.',
@@ -203,12 +216,14 @@ export const SOURCES: Source[] = [
   },
   {
     id: 'chatgpt',
+    email: 'ChatGPT',
+    asked: { says: 'It takes minutes.', look: 0, late: 2 },
     reads: ['AI chats'],
     name: 'ChatGPT',
     gives: 'What I asked about, with dates',
     wait: 'Ready in minutes',
     open: { title: 'Open chatgpt.com', url: 'https://chatgpt.com/#settings/DataControls' },
-    steps: ['Open Settings, then "Data controls".', 'Press "Export data" and confirm.', 'The link arrives by email.'],
+    steps: ['Open Settings, then "Data controls".', 'Press "Export data" and confirm.', 'ChatGPT emails me a link, which works for a day.'],
   },
   {
     id: 'goodreads',
@@ -266,11 +281,21 @@ export function askedOn(day: string, today: string): string {
   return day.slice(0, 4) === today.slice(0, 4) ? short : `${short}, ${y}`;
 }
 
+/** Where a copy I asked for stands: too soon to look, worth a look, or late. */
+export function copyStands(source: Pick<Source, 'asked'>, asked: string, today: string): 'soon' | 'look' | 'late' {
+  const { look, late } = source.asked ?? { look: 0, late: 30 };
+  const days = dayNumber(today) - dayNumber(asked);
+  return days < look ? 'soon' : days <= late ? 'look' : 'late';
+}
+
 /**
- * While I wait for a copy I asked for: when I asked, how long the service takes (the card's own wait, nothing more), and
- * whose email to look for. "Asked for on Dec 13. Ready in hours to a few days: look for an email from Google."
+ * While I wait for a copy I asked for: the day I asked and what to expect, then when it is worth looking, and whose email
+ * to look for. "Asked on Dec 22. Spotify says up to 30 days. Worth a look from Dec 29."
  */
-export function waitingLine(source: Pick<Source, 'wait' | 'email' | 'name'>, asked: string, today: string): string {
-  const look = source.email ? `: look for an email from ${source.email}.` : '.';
-  return `Asked for on ${askedOn(asked, today)}. ${source.wait}${look}`;
+export function waitingLine(source: Pick<Source, 'asked' | 'email' | 'name'>, asked: string, today: string): string {
+  const on = `Asked on ${askedOn(asked, today)}.`;
+  const stands = copyStands(source, asked, today);
+  if (stands === 'soon') return `${on} ${source.asked?.says} Worth a look from ${askedOn(addDays(asked, source.asked?.look ?? 0), today)}.`;
+  if (stands === 'late') return `${on} It should be here by now. If ${source.email ? `there's no email from ${source.email}` : `${source.name} has nothing`}, I ask again.`;
+  return `${on} Worth a look now: ${source.email ? `an email from ${source.email} may be here` : `${source.name} may have it ready`}.`;
 }
