@@ -1,6 +1,6 @@
 # Selfkeeper for iPhone and Android
 
-The phone version of Selfkeeper: your photos, chats, posts and music in one place, month by month, with trips, homes, people, On this day, notes and plans of your own, and answers to questions about your life. It reads the same exports as the computer version, and sends nothing anywhere (the phone's own backup, if it's on, copies what the app keeps to iCloud or the Google account). For what it does and how to get it onto an iPhone, see [docs/iphone-app.md](../docs/iphone-app.md); for Android, [docs/android-app.md](../docs/android-app.md).
+The phone version of Selfkeeper: your photos, chats, posts and music in one place, month by month, with trips, homes, people, a memory for each day, notes and plans of your own, and answers to questions about your life. It reads the same exports as the computer version, and sends nothing anywhere (the phone's own backup, if it's on, copies what the app keeps to iCloud or the Google account). For what it does and how to get it onto an iPhone, see [docs/iphone-app.md](../docs/iphone-app.md); for Android, [docs/android-app.md](../docs/android-app.md).
 
 It's an [Expo](https://expo.dev) app (React Native, TypeScript), SDK 58. Everything but the phone's own AI and Ask's microphone is in Expo Go, so it runs on an iPhone or an Android phone without a build. Answers written by Apple Intelligence or Gemini Nano need a build of the app (`modules/on-device-model`); in Expo Go, Ask shows the lines that match.
 

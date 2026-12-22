@@ -23,6 +23,7 @@ import { records, type Entry } from '../../../../core/ask.ts';
 import type { Life, Note } from '../../../../core/life.ts';
 import type { FileLife } from '../../../../core/readers.ts';
 import { modelStatus } from '../../../../../modules/on-device-model';
+import { whoIsMeant } from '../../../../core/kin.ts';
 import { chatName } from '../../../../core/me.ts';
 import { myPeopleNow } from '../../../../core/mypeople.ts';
 import {
@@ -43,7 +44,8 @@ import {
 } from '../../../../core/people.ts';
 import {
   birthdayLine,
-  birthdaysKept,
+  birthdayFor,
+  birthdaysFound,
   busiestMonths,
   busiestToShow,
   byYear,
@@ -58,6 +60,7 @@ import {
   stacked as isStacked,
 } from '../../../../core/person.ts';
 import { keptName } from '../../../../core/same.ts';
+import { personNamed } from '../../../../core/today.ts';
 import { pairs, type Pair } from '../../../../core/twin.ts';
 import { Lines } from '../../../../ui/ask/lines';
 import { goTo } from '../../../../ui/go';
@@ -124,7 +127,7 @@ export default function PersonPage() {
   const drafts = useMemo(() => (person ? canDraft(found, person) : false), [found, person]);
   const end = useMemo(() => (life ? keep(allEnds, life, () => chatsEnd(life.people)) : ''), [life]);
   // from my calendar, notes, posts and my own chat replies; People works it out after it shows, so it is usually ready
-  const birthday = useMemo(() => (life && person ? birthdaysKept(life, files.replies).get(person.name) : undefined), [life, files, person]);
+  const birthday = useMemo(() => (life && person ? birthdayFor(person.name, birthdaysFound(life, files.replies), whoIsMeant(life.people, mine, (name) => personNamed(life.people, name))) : undefined), [life, files, person, mine]);
   const years = useMemo(() => (person ? byYear(files.talk, person.name) : []), [files, person]);
   const months = useMemo(() => (person ? busiestToShow(busiestMonths(files.talk, person.name)) : []), [files, person]);
   // from my notes in the months only (a few hundred), so it's there as the page opens

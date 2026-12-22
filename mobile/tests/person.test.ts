@@ -14,7 +14,8 @@ import {
   answeredLine,
   birthdayLine,
   birthdays,
-  birthdaysKept,
+  birthdayFor,
+  birthdaysFound,
   canDraft,
   chatsEnd,
   draftButton,
@@ -31,9 +32,10 @@ import {
   writeFirst,
   type Birthday,
 } from '../src/core/person.ts';
-import { mineKey, withMine } from '../src/core/mine.ts';
+import { whoIsMeant } from '../src/core/kin.ts';
+import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
 import { beforeCall, goneLine, isGone, whoWords } from '../src/core/people.ts';
-import { backInTouch } from '../src/core/today.ts';
+import { backInTouch, personNamed } from '../src/core/today.ts';
 import { Towns } from '../src/core/places.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 import { pairs } from '../src/core/twin.ts';
@@ -246,12 +248,26 @@ test('the heading over my newest chats says how old they are when they are not r
 
 test("a person's page gets birthdays from my chat replies too, worked out once per life and its replies", () => {
   const replies: Replied = [['2024-07-02', 'Daniel Ross', 'see you tonight', 'Happy birthday, Daniel!']];
-  const without = birthdaysKept(life, []);
-  assert.equal(without.get('Daniel Ross'), birthdays(life).get('Daniel Ross'));
-  const kept = birthdaysKept(life, replies);
-  assert.deepEqual(kept.get('Daniel Ross') ?? null, birthdays(life, replies).get('Daniel Ross') ?? null);
-  assert.ok(kept.get('Daniel Ross'), 'my "Happy birthday, Daniel!" in a chat tells his birthday');
-  assert.equal(birthdaysKept(life, replies), kept); // kept: the second page finds it ready
+  const found = birthdaysFound(life, replies);
+  const meant = (mine: Mine) => whoIsMeant(life.people, mine, (name) => personNamed(life.people, name));
+  assert.equal(birthdayFor('Daniel Ross', birthdaysFound(life, []), meant({})), undefined);
+  assert.deepEqual(birthdayFor('Daniel Ross', found, meant({})), birthdays(life, replies).get('Daniel Ross'));
+  assert.ok(birthdayFor('Daniel Ross', found, meant({})), 'my "Happy birthday, Daniel!" in a chat tells his birthday');
+  assert.equal(birthdaysFound(life, replies), found); // kept: the second page finds it ready
+});
+
+test('"Mom\'s birthday" shows on the page of the contact I call Mama, or whose page says she is my mother', () => {
+  const made = (name: string) => ({
+    people: [{ ...leo, name }],
+    months: new Map([['2020-05', { calendar: [['2020-05-09', "Mom's birthday"]], notes: [], posts: [] }]]),
+  }) as unknown as Parameters<typeof birthdaysFound>[0] & { people: Person[] };
+  const day = (name: string, mine: Mine) => {
+    const life = made(name);
+    return birthdayFor(name, birthdaysFound(life), whoIsMeant(life.people, mine, (said) => personNamed(life.people, said)))?.day;
+  };
+  assert.equal(day('Mama', {}), '05-09');
+  assert.equal(day('Olga Novak', {}), undefined);
+  assert.equal(day('Olga Novak', withMine({}, mineKey.personIs('Olga Novak'), 'my mother')), '05-09');
 });
 
 test('names with a colon, of one letter, or a first name two people share: every name a person page shows', () => {

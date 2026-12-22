@@ -128,14 +128,14 @@ export default function Me() {
         <>
           <AskField placeholder="Ask myself" />
           <DayCard
-            label={shows.row === 'quiet' && ready?.quiet ? quietLine(ready.quiet) : memory ? `${memory.ago}. ${memory.title}. ${memory.detail}` : shows.row === 'none' ? NO_MEMORY : 'This day in other years'}
+            label={shows.row === 'quiet' && ready?.quiet ? quietLine(ready.quiet) : memory ? `${memory.over}. ${memory.title}. ${memory.detail}` : shows.row === 'none' ? NO_MEMORY : 'This day in other years'}
           >
             {shows.row === 'quiet' && ready?.quiet ? (
               <T lines={3}>{quietLine(ready.quiet)}</T>
             ) : memory ? (
               <>
                 <T kind="tiny" soft lines={1} style={{ fontWeight: '700', letterSpacing: 0.6 }}>
-                  {memory.ago.toUpperCase()}
+                  {memory.over.toUpperCase()}
                 </T>
                 <T lines={2}>{memory.title}</T>
                 {memory.detail ? (
