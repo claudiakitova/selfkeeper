@@ -7,7 +7,10 @@
 import type { Entry, Marks } from './ask.ts';
 import { marked, mineKey, saidUnder, type Mine } from './mine.ts';
 import { goneLine, goneWhen } from './people.ts';
+import type { FileLife } from './readers.ts';
 import { askKey, questionById, type AskLife } from './questions.ts';
+import { saidItems } from './undated.ts';
+import { whenSaid } from './when.ts';
 
 const isCyrillic = (text: string) => (text.match(/[а-яё]/giu)?.length ?? 0) > (text.match(/[a-z]/giu)?.length ?? 0);
 
@@ -66,13 +69,28 @@ let last: { key: string; out: Entry[] } = { key: '', out: [] };
  *   mine ("Where did I grow up? Brno"; in Russian, its Russian words: "Город детства: Томск"), dated by what the question is about (its home's first year), else by the day I
  *   answered it, else today. An answer that became a note, or one about who someone is (the next kind), isn't there
  *   twice;
+ * - a line about me (`about:<slot>`), of the kind "my words", as I typed it;
+ * - when I watched or read something no file has a date for (`when:<kind>:<title>`), as the line a file would have made:
+ *   "Watched Friends", dated the year, month or day I said, with my words about it;
  * - who someone is to me (`person:<name>:is`), of the kind "my words": "Who Grandpa is to me: my grandfather", or "was"
  *   for someone I said has died, dated by our first message, else today.
  * The same list comes back while these words stay the same, so marking a time or a person doesn't make Ask read my
  * life again (withOwn).
  */
-export function ownRecords(mine: Mine, a: AskLife, firstDay: (name: string) => string | undefined, today: string): Entry[] {
+export function ownRecords(
+  mine: Mine,
+  a: AskLife,
+  firstDay: (name: string) => string | undefined,
+  today: string,
+  files?: Pick<FileLife, 'undatedShows' | 'undatedBooks'>,
+): Entry[] {
   const out: Entry[] = [];
+  for (const [, words] of saidUnder(mine, 'about:')) out.push({ day: today, kind: OWN_KINDS.who, text: words });
+  for (const { item, when } of files ? saidItems(files, mine) : []) {
+    const title = item.kind === 'show' ? `Watched ${item.title}` : item.detail ? `${item.title} by ${item.detail}` : item.title;
+    const about = [when.until ? `, ${whenSaid(when)}` : '', when.line ? `: ${when.line}` : ''].join('');
+    out.push({ day: when.from, kind: item.kind === 'show' ? 'watched' : 'book read', text: `${title}${about}` });
+  }
   for (const [day, words] of saidUnder(mine, 'day:')) if (DAY.test(day)) out.push({ day, kind: OWN_KINDS.day, text: words });
   for (const [id, words] of saidUnder(mine, 'answer:')) {
     if (id.startsWith('person:')) continue;

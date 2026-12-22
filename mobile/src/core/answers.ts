@@ -1831,6 +1831,8 @@ const TOLD: { id: string; en: string; ru: string; line: RegExp }[] = [
     line: /^(?:What do I want to remember about my parents\? |О моих родителях:? )(.+)$/u,
   },
 ];
+/** How each of those is asked, in both languages, for what I typed on the phone (core/known.ts). */
+export const TOLD_ASKS = Object.fromEntries(TOLD.map((each) => [each.id, `(?:${each.en})|(?:${each.ru})`])) as Record<string, string>;
 const TOLD_KINDS = ['my answer', 'my note', 'Keep note', 'diary', 'my line'];
 
 /** "Where was I born?": what I told the app or wrote in a note, else that my data doesn't know, which the phone
@@ -1849,7 +1851,7 @@ const toldOnly: Shape = (found, reading) => {
   if (!told) {
     const unknown = {
       born: ["My data doesn't say where I was born.", 'В моих данных нет места моего рождения.'],
-      'grew-up': ["My data doesn't say where I grew up.", 'В моих данных нет, где прошло моё детство.'],
+      'grew-up': ["My data doesn't say where I grew up.", 'В моих данных не сказано, где прошло моё детство.'],
       parents: ["My data doesn't say who my parents are.", 'В моих данных нет имён моих родителей.'],
     }[one.id] as [string, string];
     return { text: unknown[russian ? 1 : 0], records: [], alone: true, about: one.id };

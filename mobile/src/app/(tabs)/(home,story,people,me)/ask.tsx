@@ -20,9 +20,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MODEL_NAME, modelStatus, PHONE_CHARS, writeOnPhone, type ModelStatus } from '../../../../modules/on-device-model';
 import { answer, examples, goneSaid } from '../../../core/ask.ts';
+import { bornYear, fileNotes } from '../../../core/about.ts';
+import { titlesOf } from '../../../core/known.ts';
+import { myName } from '../../../core/me.ts';
+import { asMeant } from '../../../core/meant.ts';
 import { marksOf, ownRecords, withOwn } from '../../../core/mywords.ts';
 import { danger, helpWords } from '../../../core/danger.ts';
 import { lead, type LeadLife } from '../../../core/lead.ts';
+import { SAMPLE_PERSON } from '../../../core/sample.ts';
 import { askKey, askLife, landing, questionById, yearProblem } from '../../../core/questions.ts';
 import { count, localDay } from '../../../core/dates.ts';
 import { draft, first, pairs, type First, type Turn } from '../../../core/twin.ts';
@@ -39,6 +44,7 @@ import { TwinTurn, type Said } from '../../../ui/ask/twin';
 import { LIFE_WORDS, TWIN_WORDS, UNHEARD } from '../../../ui/ask/words';
 import { Chip, Label, T } from '../../../ui/kit';
 import { newId, useLife } from '../../../ui/LifeContext';
+import { useAbout } from '../../../ui/me/about';
 import type { Tell } from '../../../ui/ask/reply';
 import { sharedRecords } from '../../../ui/records';
 import { ModelLine } from '../../../ui/model';
@@ -66,7 +72,7 @@ function spoken(reply: ReturnType<typeof lead> | undefined): string | undefined 
 
 export default function Ask() {
   const given = useLocalSearchParams<{ q?: string; listen?: string; reply?: string; say?: string; first?: string }>();
-  const { life, files, notes, source, mine, setMine, saveNote } = useLife();
+  const { life, files, notes, source, me, myNameTyped, mine, setMine, saveNote } = useLife();
   const c = useColors();
   const insets = useSafeAreaInsets();
   const header = useHeaderHeight();
@@ -86,8 +92,8 @@ export default function Ask() {
   const own = useMemo(() => {
     if (!life) return [];
     const firsts = new Map(life.people.map((person) => [person.name, person.first]));
-    return ownRecords(mine, asks, (name) => firsts.get(name), today);
-  }, [mine, asks, life, today]);
+    return ownRecords(mine, asks, (name) => firsts.get(name), today, files);
+  }, [mine, asks, life, today, files]);
   const found = useMemo(() => (life ? withOwn(sharedRecords(files, life, notes), own) : []), [life, files, notes, own]);
   const tries = useMemo(
     () => (life ? examples(life, source === 'sample' ? 'When did I meet Leo?' : undefined, found, marks) : []),
@@ -95,10 +101,21 @@ export default function Ask() {
   );
   const replies = useMemo(() => pairs(files), [files]);
   // what the first answer needs besides the lines: what I typed, today, the people and their words to me (core/lead.ts)
-  const leadLife = useMemo<LeadLife | null>(
-    () => (life ? { found, mine, today, people: life.people, months: life.months, pairs: replies } : null),
-    [life, found, mine, today, replies],
-  );
+  const { lines: aboutMe } = useAbout();
+  const leadLife = useMemo<LeadLife | null>(() => {
+    if (!life) return null;
+    const written = notes.concat(fileNotes(files) as typeof notes);
+    return {
+      found, mine, today, people: life.people, months: life.months, homes: life.homes, pairs: replies,
+      titles: titlesOf(files, mine),
+      me: {
+        name: source === 'sample' ? SAMPLE_PERSON : myName(myNameTyped ? [myNameTyped] : me, files.me),
+        born: bornYear(mine, written),
+        lines: aboutMe.map((line) => line.text),
+        guessed: !aboutMe.some((line) => line.mine),
+      },
+    };
+  }, [life, files, notes, found, mine, today, replies, source, me, myNameTyped, aboutMe]);
   // my replies are already here, as what I answered before: the lines of my life come without the chat lines
   const lines = useMemo(() => (life ? sharedRecords(files, life, notes, false) : []), [life, files, notes]);
   // who a message can be from, and messages I got to try: never someone who has died or that I keep out of Today
@@ -152,30 +169,33 @@ export default function Ask() {
       const show = (change: Partial<Asked>) => setAsked((all) => all.map((one) => (one.id === id ? { ...one, ...change } : one)));
       setAsked((all) => [...all, { id, question, result: null, writing: false, failed: false }]);
       setText('');
-      const matches = await answer(found, question, undefined, Infinity, 30, undefined, marks);
-      const first = leadLife ? lead(matches, question, leadLife, marks) : undefined;
+      // the names I call people by, read as my chats have them («дед» is Grandpa); the question shows as I typed it
+      const meant = life ? asMeant(question, life.people, mine) : question;
+      const matches = await answer(found, meant, undefined, Infinity, 30, undefined, marks);
+      const first = leadLife ? lead(matches, meant, leadLife, marks) : undefined;
       if (first?.kind === 'help') {
         // words that may mean I'm in danger: how to reach a person now. No titles, no notes, and no AI after it
         show({ result: matches, reply: first });
         announce(helpWords(langOf(question) === 'ru').calm);
         return;
       }
-      const undated = undatedFor(files, question, langOf(question) === 'ru', today); // shows and books without a date
+      // shows and books without a date, unless the answer counted them already
+      const undated = first?.kind === 'answer' && first.titles ? [] : undatedFor(files, question, langOf(question) === 'ru', today, mine);
       show({ result: matches, reply: first, undated });
       const listed = undated[0];
       announce((listed && first?.kind === 'unknown' ? `${listed.title}. ${listed.detail}` : spoken(first)) ?? lifeWords(langOf(question), MODEL_NAME).nothing);
       const now = await modelStatus();
       setStatus(now);
-      // a feeling is held, not answered: the phone's AI doesn't write over it
-      if (matches.kind === 'nothing' || now !== 'ready' || first?.kind === 'held') return;
+      // a feeling is held, not answered, and what my own words and marks settle is settled: the phone's AI writes over neither
+      if (matches.kind === 'nothing' || now !== 'ready' || first?.kind === 'held' || ((first?.kind === 'answer' || first?.kind === 'unknown') && first.sure)) return;
       show({ writing: true });
       try {
-        show({ result: await answer(found, question, writeOnPhone, PHONE_CHARS, 30, undefined, marks), writing: false });
+        show({ result: await answer(found, meant, writeOnPhone, PHONE_CHARS, 30, undefined, marks), writing: false });
       } catch {
         show({ writing: false, failed: true });
       }
     },
-    [found, marks, leadLife, files, today],
+    [found, marks, leadLife, files, today, life, mine],
   );
 
   // what only I can tell, kept where the question card keeps its answers (core/questions.ts: landing), so the same
@@ -256,7 +276,7 @@ export default function Ask() {
       reply(params.say, params.reply || null);
     } else if (params.q) {
       // titles without a date can be asked about too, and words that may mean I'm in danger wait for nothing
-      if (!found.length && !undatedLine(files) && !danger(params.q)) return;
+      if (!found.length && !undatedLine(files, mine) && !danger(params.q)) return;
       fromLink.current = true;
       ask(params.q);
     } else if (params.listen) {

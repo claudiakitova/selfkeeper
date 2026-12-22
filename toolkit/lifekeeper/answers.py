@@ -1894,7 +1894,7 @@ TOLD = (
 TOLD_KINDS = ("my answer", "my note", "Keep note", "diary", "my line")
 TOLD_UNKNOWN = {
     "born": ("My data doesn't say where I was born.", "В моих данных нет места моего рождения."),
-    "grew-up": ("My data doesn't say where I grew up.", "В моих данных нет, где прошло моё детство."),
+    "grew-up": ("My data doesn't say where I grew up.", "В моих данных не сказано, где прошло моё детство."),
     "parents": ("My data doesn't say who my parents are.", "В моих данных нет имён моих родителей."),
 }
 

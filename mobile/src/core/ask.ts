@@ -1743,7 +1743,7 @@ export function summary(found: Entry[], given: string, today?: string, marks: Ma
   const { rest, chats } = parts(found);
   const reading = read(question, today);
   const { times, vague } = timesIn(question, today);
-  const { names } = peopleIn(reading, prepare(rest));
+  const { names, alts } = peopleIn(reading, prepare(rest));
   // my marks (phone-only): someone I said has died and didn't ask about by name is left out of what suggests getting in
   // touch, and is spoken of in the past; someone I keep out of Today is answered and counted like anyone (the owner's
   // decision, Dec 21, 2026: the mark only means the app never brings them up by itself). With no marks the reading is
@@ -1783,10 +1783,28 @@ export function summary(found: Entry[], given: string, today?: string, marks: Ma
     newest: newest(question, reading),
     asked: ru.fold(squash(inFull(casefold(question)))),
     anchor: anchor(rest, question, reading),
-    top: ASKS_WHEN.test(casefold(question)) ? (rank(found, question, 1, today)[0] ?? null) : null,
+    top: ASKS_WHEN.test(casefold(question)) ? told(rank(found, question, 1, today)[0] ?? null, reading, names, alts) : null,
     chats,
     ...people,
   });
+}
+
+/** Words of a "when" question that a note needn't have: "when did I get my cat" is answered by "Adopted Pixel the cat"
+ * (ask.py: LIGHT). */
+const LIGHT = new Set('get go take make have happen come do day time year date moment actually exactly ever really получить взять случиться раз дата появился появилась появилось появились'.split(' ').map(stem));
+
+/** The best match, when it says what the question asks: it has every word of the question's own, and a person the
+ * question names is in the note's title, not only in what comes under it (ask.py: told). "Met Leo: At Anna's birthday
+ * party" doesn't say when I met Anna, and "Started at the bookshop" doesn't say when I quit it. */
+function told(entry: Entry | null, reading: Reading, names: Set<string>[], alts: Set<string>[]): Entry | null {
+  if (!entry) return null;
+  const all = new Set(words(entry.text));
+  const title = entry.kind === 'my note' ? new Set(words(entry.text.split(': ')[0])) : all;
+  const fits = reading.own.every((word, n) => {
+    const said = names[n]?.size ? title : all;
+    return LIGHT.has(word) || [word, ...alts[n], ...reading.alts[n]].some((one) => said.has(one));
+  });
+  return fits ? entry : null;
 }
 
 /** How Ask read a question, for the answer's first line (core/lead.ts): its own words as the search stems them, what

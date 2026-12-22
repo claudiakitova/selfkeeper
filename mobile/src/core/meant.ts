@@ -1,0 +1,109 @@
+// Whom a question means, in the words I use: another name I typed for someone («дед», "Ivan Petrovich", "Gramps"), a
+// name I joined to theirs, a family word for someone whose page says "my grandfather", and names that are also everyday
+// words ("Will", "May", "A Berg"). Phone-only: it reads what I typed on the phone (core/mine.ts, core/kin.ts).
+
+import { inRussian, stem } from './ask.ts';
+import { kinOf, whoIsMeant } from './kin.ts';
+import type { Person } from './life.ts';
+import { saidUnder, type Mine } from './mine.ts';
+import { alsoCalled } from './people.ts';
+import { joins } from './same.ts';
+import { casefold } from './text.ts';
+import * as ru from './words.ts';
+
+type Someone = Pick<Person, 'name' | 'group'>;
+
+const WORD = /[\p{L}\p{N}]+/gu;
+const MONTH = /^(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)$/iu;
+/** Before a month's name, a word that makes it the month: "in May", "last April". */
+const OF_TIME = /(?:^|[^\p{L}])(?:in|of|last|this|next|since|until|till|before|after|during|by|from|early|late|mid)\s+$/iu;
+
+const base = (word: string) => stem(ru.fold(casefold(word)));
+const isCapital = (word: string) => /^\p{Lu}/u.test(word);
+
+/** The name to put in a question instead of another one, in the question's own letters: a Russian question gets «Виктор
+ * Новак» or «дедушка», which Ask finds as Viktor Novak and Grandpa and still reads as Russian. */
+function inLettersOf(russian: boolean, name: string): string {
+  if (!russian || ru.isCyrillic(name)) return name;
+  const family = ru.personRu(name, 0);
+  if (family !== name) return family;
+  return name.split(' ').map((word) => {
+    const cyrillic = ru.cyrillic(casefold(word));
+    return cyrillic.charAt(0).toUpperCase() + cyrillic.slice(1);
+  }).join(' ');
+}
+
+/**
+ * The question with the names I call people by put as my chats have them, so every rule of Ask finds the person: "when
+ * did Gramps die" is about Grandpa when I typed that I call him Gramps. The question itself when it names nobody that
+ * way. An everyday word or a month that is also such a name counts only with a capital letter.
+ */
+export function asMeant(question: string, people: readonly Someone[], mine: Mine): string {
+  const others = new Map<string, string>(); // another name → the name in my chats
+  for (const [other, name] of joins(mine)) others.set(other, name);
+  for (const [id] of saidUnder(mine, 'person:')) {
+    if (!id.endsWith(':names')) continue;
+    const name = id.slice(0, -':names'.length);
+    for (const other of alsoCalled(mine, name)) others.set(other, name);
+  }
+  const typed = [...question.matchAll(WORD)].map((found) => ({ word: found[0], at: found.index, end: found.index + found[0].length }));
+  if (!typed.length) return question;
+  const russian = inRussian(question);
+  const changes: { at: number; end: number; name: string }[] = [];
+  const free = (from: number, to: number) => !changes.some((one) => one.at < to && one.end > from);
+  const ways = [...others].map(([other, name]) => ({ words: (other.match(WORD) ?? []).map(base), first: other, name })).filter((way) => way.words.length);
+  ways.sort((a, b) => b.words.length - a.words.length);
+  for (const { words, first, name } of ways) {
+    if (words.join(' ') === (name.match(WORD) ?? []).map(base).join(' ')) continue;
+    for (let i = 0; i + words.length <= typed.length; i++) {
+      if (!words.every((word, k) => base(typed[i + k].word) === word)) continue;
+      const [from, to] = [typed[i].at, typed[i + words.length - 1].end];
+      const low = casefold(typed[i].word);
+      const everyday = words.length === 1 && isCapital(first) && (ru.COMMON.has(low) || ru.ORDINARY.has(low) || MONTH.test(low));
+      if (!free(from, to) || (everyday && (!isCapital(typed[i].word) || (MONTH.test(low) && OF_TIME.test(question.slice(0, from)))))) continue;
+      changes.push({ at: from, end: to, name });
+    }
+  }
+  // a family word: the one person my words say it is
+  const kin = typed.filter(({ word, at, end }) => kinOf(word) && free(at, end) && !/['’]s\s+$/u.test(question.slice(0, at)));
+  if (kin.length) {
+    const direct = new Set(people.filter((person) => !person.group).map((person) => kinOf(person.name)).filter(Boolean));
+    const meant = whoIsMeant(people as Person[], mine, (name) => people.find((person) => person.name === name)?.name ?? null);
+    for (const { word, at, end } of kin) {
+      const { person } = meant(word);
+      if (person && casefold(person) !== casefold(word) && (!direct.has(kinOf(word)) || kinOf(person) === kinOf(word))) changes.push({ at, end, name: person });
+    }
+  }
+  let out = question;
+  for (const { at, end, name } of changes.sort((a, b) => b.at - a.at)) out = `${out.slice(0, at)}${inLettersOf(russian, name)}${out.slice(end)}`;
+  return out;
+}
+
+/** The person a question names by a name that is also an everyday word, which the search leaves out: "Who is Will?",
+ * "When did I meet May?", "Tell me about A Berg". By the whole name, or by a first name only one person has, with the
+ * capital letter it is written with; a month only when nothing makes it one ("in May", "May 2023"). */
+export function namedPlainly(question: string, people: readonly Someone[]): string | null {
+  const has = (name: string): boolean => {
+    for (let at = question.indexOf(name); at !== -1; at = question.indexOf(name, at + 1)) {
+      const rest = question.slice(at + name.length);
+      if (/[\p{L}\p{N}]/u.test(question[at - 1] ?? '') || /^[\p{L}\p{N}]/u.test(rest)) continue;
+      if (MONTH.test(name) && (OF_TIME.test(question.slice(0, at)) || /^\s*,?\s*(?:\d|of\b)/u.test(rest))) continue;
+      if (at === 0 && /^(?:will|may|can|art|mark|grace|hope|do)$/iu.test(name) && rest.trim() && !/^['’]s/u.test(rest)) continue; // "Will I ever...", "May I ask"
+      return true;
+    }
+    return false;
+  };
+  let first: string | null = null;
+  let many = 0;
+  for (const { name, group } of people) {
+    if (group || !isCapital(name)) continue;
+    if (name.includes(' ') && has(name)) return name;
+    const word = name.split(' ')[0];
+    if ([...word].length > 1 && has(word)) {
+      if (name === word) return name;
+      first = name;
+      many++;
+    }
+  }
+  return many === 1 ? first : null;
+}

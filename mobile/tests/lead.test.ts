@@ -107,7 +107,7 @@ test('the testers\' confident wrong tops: answered when the data has it, "I don\
     ['where was I born', "I don't know yet. My data doesn't say where I was born."],
     ['where did I grow up', "I don't know yet. My data doesn't say where I grew up."],
     ['what is my mom\'s name', "I don't know yet. My data doesn't say who my parents are."],
-    ['did I ever go to Paris', "I don't know yet. Nothing in my life matches that yet."],
+    ['did I ever go to Paris', "I don't know yet. Nothing here says so."],
   ];
   for (const [question, answer_] of expected) assert.equal(say(await first(question)), answer_, question);
   const born = await first('where was I born');

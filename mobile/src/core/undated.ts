@@ -90,7 +90,7 @@ const PLAIN = /^(?:what|which|how|many|list|all|show|me|of|the|my|have|had|did|d
  * watch Lost?"), or a title of two words and more written with a capital. A longer one of no small words counts
  * without capitals too. Any other everyday word that is also a title ("May", "Home", "Friends") is just that word.
  */
-export function namedUndated(files: Files, question: string, limit = 3): Undated[] {
+export function namedUndated(files: Files, question: string, limit = 3, mine: Mine = NOTHING_SAID): Undated[] {
   const typed = wordsOf(question);
   const asked = typed.map(casefold);
   const whatDid = WHAT_DID.test(asked.join(' '));
@@ -103,7 +103,7 @@ export function namedUndated(files: Files, question: string, limit = 3): Undated
     if (i < 0) return false;
     return DOING[kind].test(asked[i]) || (kind === 'show' && SEEN.test(asked[i]) && capital(at));
   };
-  for (const item of undatedItems(files)) {
+  for (const item of undatedItems(files, mine)) {
     const name = nameOf(item.title);
     if (!name.length) continue;
     for (let at = 0; at + name.length <= asked.length; at++) {
@@ -132,8 +132,8 @@ export type UndatedSaid = { kind: UndatedKind; title: string; detail: string; fi
 
 /** What the undated list adds to an answer: the titles the question names, or, for "what shows have I watched" with no
  * time in it, how many more there are. Nothing for any other question. */
-export function undatedFor(files: Files, question: string, russian = false, today?: string): UndatedSaid[] {
-  const named = namedUndated(files, question);
+export function undatedFor(files: Files, question: string, russian = false, today?: string, mine: Mine = NOTHING_SAID): UndatedSaid[] {
+  const named = namedUndated(files, question, 3, mine);
   if (named.length) {
     return named.map((item) => ({
       kind: item.kind,
@@ -156,7 +156,9 @@ export function undatedFor(files: Files, question: string, russian = false, toda
   const add = (kind: UndatedKind, n: number, title: string) => {
     if (n && has(asked, THINGS[kind])) out.push({ kind, title, detail: russian ? 'Дата неизвестна' : 'Date unknown', find: '' });
   };
-  const [shows, books] = [files.undatedShows.size, files.undatedBooks.length];
+  const left = undatedItems(files, mine);
+  const shows = left.filter((item) => item.kind === 'show').length;
+  const books = left.length - shows;
   add('show', shows, russian ? `Ещё сериалов без даты: ${shows}` : `${count(shows, 'show')} I watched`);
   add('book', books, russian ? `Ещё книг без даты: ${books}` : `${count(books, 'more book', 'more books')} I read`);
   return out;

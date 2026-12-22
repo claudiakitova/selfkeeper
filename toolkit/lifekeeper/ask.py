@@ -1516,6 +1516,26 @@ def search(found, question, limit=30, today=None):
     return sorted(best(found, question, limit, today), key=lambda record: record["day"])
 
 
+# Words of a "when" question that a note needn't have: "when did I get my cat" is answered by "Adopted Pixel the cat".
+LIGHT = {stem(word) for word in """get go take make have happen come do day time year date moment actually exactly ever really
+получить взять случиться раз дата появился появилась появилось появились""".split()}
+
+
+def told(record, reading, names, alts):
+    """The best match, when it says what the question asks: it has every word of the question's own, and a person the
+    question names is in the note's title, not only in what comes under it. "Met Leo: At Anna's birthday party" doesn't
+    say when I met Anna, and "Started at the bookshop" doesn't say when I quit it. None otherwise."""
+    if not record:
+        return None
+    every = set(words(record["text"]))
+    title = set(words(record["text"].split(": ")[0])) if record["kind"] == "my note" else every
+    for n, word in enumerate(reading["own"]):
+        said = title if names[n] else every
+        if word not in LIGHT and not ({word} | set(alts[n]) | set(reading["alts"][n])) & said:
+            return None
+    return record
+
+
 def summary(found, question, today=None):
     """One or two sentences that answer the question from the numbers the records hold, with the records behind them,
     as {"text", "records"}; None when the question isn't one of the shapes answers.py knows or the numbers aren't there."""
@@ -1527,7 +1547,7 @@ def summary(found, question, today=None):
     rest, chats = parts(found)
     reading = read(question, today)
     times, vague = times_in(question, today)
-    names = people_in(reading, prepared(rest))[0]
+    names, alts = people_in(reading, prepared(rest))
     day = str(today or date.today())[:10]
     russian = in_russian(question)
     own, done = [], set()
@@ -1547,7 +1567,7 @@ def summary(found, question, today=None):
         "today": int(day[:4]) * 12 + int(day[5:7]) - 1, "day": day, "newest": newest(question, reading),
         "asked": ru.fold(" ".join(in_full(question.casefold()).split())),
         "anchor": anchor(rest, question, reading),
-        "top": next(iter(best(found, question, 1, today)), None) if ASKS_WHEN.search(question.casefold()) else None,
+        "top": told(next(iter(best(found, question, 1, today)), None), reading, names, alts) if ASKS_WHEN.search(question.casefold()) else None,
         "chats": chats})
 
 
