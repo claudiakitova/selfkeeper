@@ -221,12 +221,12 @@ test('what I typed in Russian is found by a Russian question and an English one,
   const school = withMine({}, mineKey.answer('school'), 'Школа номер пять в Томске');
   const own = ownRecords(school, asks, () => undefined, today);
   assert.equal(own[0].text, 'Моя школа: Школа номер пять в Томске');
-  const born = withMine({}, mineKey.answer('born'), 'Новосибирск');
-  assert.equal(ownRecords(born, asks, () => undefined, today)[0].text, 'Место рождения: Новосибирск');
+  const born = withMine({}, mineKey.answer('born'), 'Брно');
+  assert.equal(ownRecords(born, asks, () => undefined, today)[0].text, 'Место рождения: Брно');
   for (const question of ['где я родился', 'where was I born']) {
-    assert.match(say(await first(question, lifeWith(born))), /Новосибирск/, question);
+    assert.match(say(await first(question, lifeWith(born))), /Брно/, question);
   }
-  // a note "Born in Новосибирск" (the card's note, as it is kept today) is found by the Russian question too
-  const note = lifeWith({}, [{ id: 'n', date: '1990', title: 'Born in Новосибирск', note: '' }]);
-  assert.equal(say(await first('где я родился', note)), 'Место рождения: Новосибирск, 1990.');
+  // a note "Born in Брно" (the card's note, as it is kept today) is found by the Russian question too
+  const note = lifeWith({}, [{ id: 'n', date: '1990', title: 'Born in Брно', note: '' }]);
+  assert.equal(say(await first('где я родился', note)), 'Место рождения: Брно, 1990.');
 });

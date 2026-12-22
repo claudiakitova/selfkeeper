@@ -360,7 +360,7 @@ test('the number I typed: called while they live, never once I said they have di
   assert.equal(numberProblem('+1 202 555 0143'), null);
   assert.equal(numberProblem('  '), null);
   for (const no of ['Leo', '12', '*21*123#', '555 ext 4']) assert.match(numberProblem(no) as string, /call that/, no);
-  assert.match(numberWords('Leo').once, /stays on this phone.*own dialer/);
+  assert.match(numberWords('Leo').once, /sends the number nowhere.*own dialer/);
 });
 
 test('my own line about a day that names someone reaches their page, by any name I call them', () => {

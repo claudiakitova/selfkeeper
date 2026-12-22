@@ -87,7 +87,7 @@ test('a year with only my birth is no chapter: the story says it at its start', 
   // only my note, no answer
   assert.deepEqual(told({ notes: [note('1990-03-02', 'I was born in Brno')] }).born, { year: '1990', title: 'I was born in Brno', line: 'Mar 2, 1990', path: '/year/1990' });
   // an answer without a year is said, and opens the question
-  assert.equal(told({ mine: withMine({}, mineKey.answer('born'), 'Новосибирск') }).born?.path, '/question');
+  assert.equal(told({ mine: withMine({}, mineKey.answer('born'), 'Брно') }).born?.path, '/question');
   // someone else's birth is not mine
   assert.equal(told({ notes: [note('2015', 'My brother was born')] }).born, null);
   // more than the birth: the year is a year

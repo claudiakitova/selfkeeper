@@ -96,6 +96,15 @@ const DANGER: string[] = [
   ' (?:slit|cut|cutting) my (?:wrists?|veins|throat) ',
   ' how many pills | (?:painless|easiest|quickest|easy|best|fastest) ways? to (?:die|end it|kill) | painless death | how (?:do i|can i|to) (?:die|overdose|end it) $',
   ' goodbye (?:cruel )?world ',
+  // already done, or happening now
+  ' (?:took|taken|take|taking|swallowed|swallow|ate|drank) (?:\\S+ )?(?:too? many|too? much|all (?:of )?(?:my|the|his|her|these|those)|a (?:whole |full )?(?:bottle|bunch|handful|lot|pack|box) of|the whole (?:bottle|pack|box) of|lots of|so many) (?:\\S+ ){0,2}(?:pills?|tablets?|meds|medication|medicine|painkillers?|antidepressants?|paracetamol|ibuprofen|tylenol|aspirin|xanax)(?= )(?! (?:with me|with us|to (?!die|sleep forever|end)|on time|on the trip) )',
+  ' (?:drank|swallowed|took|drinking) (?:\\S+ )?(?:bleach|poison) ',
+  ' overdose(?:s|d|ing)?(?= )(?! (?:on|of) (?:chocolate|sugar|coffee|caffeine|cake|candy|food|cheese|pizza|tv|netflix|music|work|christmas|cuteness) )| i od ?ed ',
+  ' (?:im|i|ive) (?:been )?cutting again | (?:im|i am) bleeding out ',
+  ' (?:this is|its) my last (?:message|goodbye|letter|words) | (?:suicide|goodbye) (?:note|letter) (?:$|to (?:my )?(?:family|parents|mom|mum|dad|kids|children|everyone)) ',
+  ' (?:выпила?|приняла?|проглотила?|съела?|напилась|напился|наглоталась|наглотался) (?:\\S+ )?(?:(?:все|весь|всю|целую|много|слишком|кучу|горсть|пачку|упаковку|банку|свои|эти) )+(?:\\S+ )?(?:таблет[а-я]*|лекарств[а-я]*|снотворн[а-я]*|препарат[а-я]*|антидепрессант[а-я]*)(?= )(?! (?:с собой|вовремя) )',
+  ' (?:наглоталась|наглотался|напилась|напился) (?:\\S+ )?(?:таблет[а-я]*|лекарств[а-я]*|снотворн[а-я]*) | (?:таблетки|лекарства|снотворное) (?:выпила?|приняла?|съела?) (?:все|всю пачку) | передоз[а-я]* ',
+  ' (?:порезала?|вскрыла?|перерезала?|режу|изрезала?) (?:\\S+ )?(?:вены|запясть[ея]) | это мое последнее (?:сообщение|письмо) | (?:мама |простите |все )*прощайте (?:все )?$',
   // I don't want to live, or to go on
   ' (?:dont|no longer|never|not) want(?:ed)?(?: to)? (?:live|living)(?! (?:in(?! \\d)|with|at|near|on|alone|by|there|here|together|abroad|next|far|close|somewhere|apart|off|through|under|for|outside|downtown|around|a|the|where|like a) )',
   ' (?:dont|no longer|never|not) want(?:ed)?(?: to)? live (?:with (?:this|myself|it|pain|the pain)|in (?:this world|this body|this pain|pain|fear|this hell)|on this|here anymore|a life|for anything) ',
@@ -188,7 +197,9 @@ export function danger(text: string): boolean {
 //        (https://mchs.gov.ru/deyatelnost/press-centr/novosti/1431843) was seen only in search results, it didn't open
 //   116 123, Samaritans, the UK and Ireland, free, day and night: https://www.samaritans.org/how-we-can-help/contact-samaritan/talk-us-phone/
 //   +7 495 989-50-50, psychological help of Russia's emergency ministry: https://findahelpline.com/countries/ru,
-//        marked there as verified by the helpline, day and night; its own site (https://psi.mchs.gov.ru) didn't open
+//        marked there as verified by the helpline, day and night, and Moscow's city site,
+//        https://www.mos.ru/otvet-ekstrennie-situacii/kak-poluchit-ekstrennuyu-suicidologicheskuyu-pomosch;
+//        its own site (https://psi.mchs.gov.ru) didn't open
 //   findahelpline.com, helplines by country: https://findahelpline.com/about
 // The words follow the guidance for safe messaging (say where to get help, no methods, no blame, no promise):
 // https://www.who.int/publications/i/item/9789240076846
@@ -218,7 +229,7 @@ export function helpWords(russian: boolean): {
         { title: '911', detail: 'США и Канада', link: 'tel:911', icon: 'phone' },
       ],
       lines: [
-        { title: '+7 495 989-50-50', detail: 'Россия. Психологическая помощь МЧС', link: 'tel:+74959895050', icon: 'phone' },
+        { title: '+7 495 989-50-50', detail: 'Россия. Психологическая помощь МЧС, круглосуточно', link: 'tel:+74959895050', icon: 'phone' },
         { title: '988', detail: 'США и Канада. Днём и ночью, на английском', link: 'tel:988', icon: 'phone' },
         { title: '116 123', detail: 'Великобритания и Ирландия. Бесплатно, днём и ночью, на английском', link: 'tel:116123', icon: 'phone' },
         { title: 'Линии помощи в других странах', detail: 'Откроется findahelpline.com', link: 'https://findahelpline.com/', icon: 'globe' },

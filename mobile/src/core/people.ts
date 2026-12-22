@@ -69,7 +69,7 @@ export function numberWords(first: string): { add: string; field: string; once: 
   return {
     add: `Add a phone number for ${first}`,
     field: `Phone number for ${first}`,
-    once: `The number stays on this phone. A button here then calls ${first} with the phone's own dialer.`,
+    once: `Selfkeeper sends the number nowhere. A button here then calls ${first} with the phone's own dialer.`,
     change: `Change the phone number for ${first}`,
   };
 }

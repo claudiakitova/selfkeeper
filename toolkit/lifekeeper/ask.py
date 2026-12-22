@@ -1651,7 +1651,26 @@ def gemini_error(error, model):
     raise RuntimeError(f"Gemini returned an error ({error.code}).") from None
 
 
+CLOUD_MODEL = "{} is one of Ollama's cloud models: my records would leave this computer. Choose a model that runs here, for example gemma3."
+
+
+def runs_in_the_cloud(model, host):
+    """Ollama can also pass what it's given to its own servers, for models it calls cloud models ("gpt-oss:120b-cloud").
+    Their names say so, and so does what Ollama tells about a model (remote_host)."""
+    if model.strip().lower().endswith("cloud"):
+        return True
+    request = urllib.request.Request(f"{host}/api/show", data=json.dumps({"model": model}).encode("utf-8"), headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            about = json.load(response)
+        return isinstance(about, dict) and bool(about.get("remote_host") or about.get("remote_model"))
+    except (urllib.error.URLError, ValueError):
+        return False  # not running, or no such model: asking it says which
+
+
 def ollama(system, prompt, model, host="http://localhost:11434"):
+    if runs_in_the_cloud(model, host):
+        raise RuntimeError(CLOUD_MODEL.format(model))
     body = {"model": model, "stream": False, "options": {"temperature": 0, "seed": 1},
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}]}
     request = urllib.request.Request(f"{host}/api/chat", data=json.dumps(body).encode("utf-8"), headers={"Content-Type": "application/json"})

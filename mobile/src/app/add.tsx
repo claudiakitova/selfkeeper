@@ -65,7 +65,7 @@ export default function Add() {
           <>
             <T kind="small" soft>
               Selfkeeper on my computer is sending what it read: chats, posts, music, places and more. It comes over my Wi-Fi from{' '}
-              {link.host} and stays on this phone.
+              {link.host}, and Selfkeeper sends it nowhere from here.
             </T>
             <T kind="small">The file isn&apos;t encrypted on the way, so I do this only on a Wi-Fi I trust.</T>
             {source !== 'mine' ? (

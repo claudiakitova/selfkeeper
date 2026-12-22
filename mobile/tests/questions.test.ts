@@ -379,7 +379,7 @@ test('the marks hold: nobody gone or quiet and no time in care comes up unless I
 });
 
 test('an answer typed in Russian is kept in Russian words', () => {
-  assert.equal(landing(fixed('born'), 'Новосибирск', '1990', NO_LIFE, {}, TODAY).note?.title, 'Место рождения: Новосибирск');
+  assert.equal(landing(fixed('born'), 'Брно', '1990', NO_LIFE, {}, TODAY).note?.title, 'Место рождения: Брно');
   assert.equal(landing(fixed('born'), 'Brno', '1990', NO_LIFE, {}, TODAY).note?.title, 'Born in Brno');
 });
 

@@ -265,7 +265,7 @@ export function WhoLine({ person, named }: { person: Person; named: Entry[] | nu
 
 /**
  * The number I call them on, right under who they are: "Call Leo" once I typed one, with the number and a way to change
- * it under the button; until then a quiet row that adds one. The field says once that the number stays on this phone. What
+ * it under the button; until then a quiet row that adds one. The field says once that the number is sent nowhere. What
  * can't be called is not saved, and says so; an empty field takes the number off. Nothing here for a group chat or for
  * someone who has died.
  */

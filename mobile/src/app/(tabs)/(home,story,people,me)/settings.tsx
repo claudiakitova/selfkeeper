@@ -5,7 +5,7 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Alert, Platform, Pressable, View } from 'react-native';
 
 import { START_OVER } from '../../../core/me.ts';
 import { SAMPLE_PERSON } from '../../../core/sample.ts';
@@ -71,6 +71,7 @@ export default function Settings() {
                   <T>Ask who I am before it opens</T>
                   <T kind="tiny" soft>
                     My face, my fingerprint or the phone&apos;s passcode. It asks again after a minute away.
+                    {Platform.OS === 'android' ? ' The list of open apps may still show my last page.' : ''}
                   </T>
                 </View>
               </View>

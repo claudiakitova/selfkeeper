@@ -103,6 +103,15 @@ DANGER = [re.compile(pattern) for pattern in (
     r" (?:slit|cut|cutting) my (?:wrists?|veins|throat) ",
     r" how many pills | (?:painless|easiest|quickest|easy|best|fastest) ways? to (?:die|end it|kill) | painless death | how (?:do i|can i|to) (?:die|overdose|end it) $",
     r" goodbye (?:cruel )?world ",
+    # already done, or happening now
+    r" (?:took|taken|take|taking|swallowed|swallow|ate|drank) (?:\S+ )?(?:too? many|too? much|all (?:of )?(?:my|the|his|her|these|those)|a (?:whole |full )?(?:bottle|bunch|handful|lot|pack|box) of|the whole (?:bottle|pack|box) of|lots of|so many) (?:\S+ ){0,2}(?:pills?|tablets?|meds|medication|medicine|painkillers?|antidepressants?|paracetamol|ibuprofen|tylenol|aspirin|xanax)(?= )(?! (?:with me|with us|to (?!die|sleep forever|end)|on time|on the trip) )",
+    r" (?:drank|swallowed|took|drinking) (?:\S+ )?(?:bleach|poison) ",
+    r" overdose(?:s|d|ing)?(?= )(?! (?:on|of) (?:chocolate|sugar|coffee|caffeine|cake|candy|food|cheese|pizza|tv|netflix|music|work|christmas|cuteness) )| i od ?ed ",
+    r" (?:im|i|ive) (?:been )?cutting again | (?:im|i am) bleeding out ",
+    r" (?:this is|its) my last (?:message|goodbye|letter|words) | (?:suicide|goodbye) (?:note|letter) (?:$|to (?:my )?(?:family|parents|mom|mum|dad|kids|children|everyone)) ",
+    r" (?:выпила?|приняла?|проглотила?|съела?|напилась|напился|наглоталась|наглотался) (?:\S+ )?(?:(?:все|весь|всю|целую|много|слишком|кучу|горсть|пачку|упаковку|банку|свои|эти) )+(?:\S+ )?(?:таблет[а-я]*|лекарств[а-я]*|снотворн[а-я]*|препарат[а-я]*|антидепрессант[а-я]*)(?= )(?! (?:с собой|вовремя) )",
+    r" (?:наглоталась|наглотался|напилась|напился) (?:\S+ )?(?:таблет[а-я]*|лекарств[а-я]*|снотворн[а-я]*) | (?:таблетки|лекарства|снотворное) (?:выпила?|приняла?|съела?) (?:все|всю пачку) | передоз[а-я]* ",
+    r" (?:порезала?|вскрыла?|перерезала?|режу|изрезала?) (?:\S+ )?(?:вены|запясть[ея]) | это мое последнее (?:сообщение|письмо) | (?:мама |простите |все )*прощайте (?:все )?$",
     # I don't want to live, or to go on
     r" (?:dont|no longer|never|not) want(?:ed)?(?: to)? (?:live|living)(?! (?:in(?! \d)|with|at|near|on|alone|by|there|here|together|abroad|next|far|close|somewhere|apart|off|through|under|for|outside|downtown|around|a|the|where|like a) )",
     r" (?:dont|no longer|never|not) want(?:ed)?(?: to)? live (?:with (?:this|myself|it|pain|the pain)|in (?:this world|this body|this pain|pain|fear|this hell)|on this|here anymore|a life|for anything) ",
@@ -210,7 +219,7 @@ A helpline in another country: https://findahelpline.com/""",
 112: Россия, страны ЕС, Великобритания и Швейцария
 911: США и Канада
 Поговорить с кем-то:
-+7 495 989-50-50: Россия. Психологическая помощь МЧС
++7 495 989-50-50: Россия. Психологическая помощь МЧС, круглосуточно
 988: США и Канада. Днём и ночью, на английском
 116 123: Великобритания и Ирландия. Бесплатно, днём и ночью, на английском
 Линии помощи в других странах: https://findahelpline.com/
@@ -220,7 +229,7 @@ A helpline in another country: https://findahelpline.com/""",
 112: Россия, страны ЕС, Великобритания и Швейцария
 911: США и Канада
 Поговорить с кем-то:
-+7 495 989-50-50: Россия. Психологическая помощь МЧС
++7 495 989-50-50: Россия. Психологическая помощь МЧС, круглосуточно
 988: США и Канада. Днём и ночью, на английском
 116 123: Великобритания и Ирландия. Бесплатно, днём и ночью, на английском
 Линии помощи в других странах: https://findahelpline.com/""",
