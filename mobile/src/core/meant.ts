@@ -18,6 +18,9 @@ const MONTH = /^(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|ju
 /** Before a month's name, a word that makes it the month: "in May", "last April". */
 const OF_TIME = /(?:^|[^\p{L}])(?:in|of|last|this|next|since|until|till|before|after|during|by|from|early|late|mid)\s+$/iu;
 
+/** Whether a word in small letters is a month or an everyday word, so a name written the same may be only that word. */
+export const isEveryday = (word: string) => MONTH.test(word) || ru.COMMON.has(word) || ru.ORDINARY.has(word);
+
 const base = (word: string) => stem(ru.fold(casefold(word)));
 const isCapital = (word: string) => /^\p{Lu}/u.test(word);
 

@@ -1044,7 +1044,7 @@ helping hidden holding honest honey horse hospital hotel huge hungry hurry hurts
 instead invite invited island jealous joined joke joked journey juice jumped kiss kissed kitchen kitten knees language
 laugh laughed lawyer lazy learned lesson letter library light listen loan local lonely loud lovely lover lower lucky
 lunch machine magic marriage married marry maybe meant medal medicine meeting memory mention message middle mirror
-missed missing mistake model moving murder museum nearly neighbor nephew nervous niece noise normal nurse offer office
+missed missing mistake model moving murder museum nearly neighbor nephew nervous news niece noise normal nurse offer office
 opened option orange order owner paint painted panic paper pardon passed patient peace perfect permission phone photo
 piano piece pilot planned plant plate played playing pleased pocket poem poems poetry police polite politics poor
 popular possible power pray prayed prayer prefer pregnant present pretty price pride prize problem project promise

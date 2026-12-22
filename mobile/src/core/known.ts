@@ -6,7 +6,7 @@
 
 import { inRussian, timesIn, type Asking, type Entry, type Marks } from './ask.ts';
 import { TOLD_ASKS } from './answers.ts';
-import { joined, when } from './dates.ts';
+import { joined, MONTH_NAMES, when } from './dates.ts';
 import { hurts } from './gentle.ts';
 import type { LeadLife, Reply } from './lead.ts';
 import { homeRuns } from './life.ts';
@@ -185,7 +185,8 @@ export function known(q: Asking, given: string, life: LeadLife, marks: Marks, re
       if (!russian) return answered(marks.gone.get(goneName) as string, 'mine');
       const said_ = goneWhen(life.mine, goneName);
       const who = capital(ru.personRu(goneName, 1));
-      const dated = said_ ? ru.date(said_) : null;
+      const month = said_ ? /^(\p{L}+) (\d{4})$/u.exec(said_) : null;
+      const dated = month && MONTH_NAMES.includes(month[1]) ? `${ru.MONTHS[MONTH_NAMES.indexOf(month[1])]} ${month[2]}` : said_ ? ru.date(said_) : null;
       return answered(`${who} больше нет.${dated ? ` ${dated !== said_ ? capital(dated) : `Мои слова: ${said_}`}.` : ''}`, 'mine');
     }
     const evidence = (name ? tools.naming(own) : own.filter((entry) => namesIt(entry.text, lost))).findLast((entry) => DEATH.test(entry.text));
@@ -282,6 +283,8 @@ export function forgotten(life: LeadLife, marks: Marks, own: Entry[]): Entry | n
     return !away.some((name) => low.includes(name));
   });
   if (!some.length) return null;
+  const small = some.filter((entry) => entry.kind !== 'my note'); // what I gave a title I remember better
+  if (small.length >= 5) some.splice(0, some.length, ...small);
   const day = Math.floor(Date.parse(`${life.today}T00:00:00Z`) / 86400000);
   return some[(day * 7) % some.length];
 }

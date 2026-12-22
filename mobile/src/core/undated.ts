@@ -69,13 +69,17 @@ function nameOf(title: string): string[] {
 }
 
 const has = (words: string[], pattern: RegExp) => words.some((word) => pattern.test(word));
-const DOING: Record<UndatedKind, RegExp> = { show: /^(?:watch(?:ed|ing)?|(?:по|про)?см[оа]тр.*)$/u, book: /^(?:read|reading|(?:про)?чита.*)$/u };
+const DOING: Record<UndatedKind, RegExp> = { show: /^(?:watch(?:ed|ing)?|finish(?:ed)?|(?:по|про)?см[оа]тр.*)$/u, book: /^(?:read|reading|finish(?:ed)?|(?:про)?чита.*)$/u };
 const SEEN = /^(?:seen|видел[аи]?)$/u;
 const THINGS: Record<UndatedKind, RegExp> = { show: /^(?:shows|series|сериал.*)$/u, book: /^(?:books?|книг.*)$/u };
 const ASKING = /^(?:what|which|list|many|all|какие|сколько|все)$/u;
 const ARTICLE = /^(?:the|a|an)$/u;
 /** What may stand between the word for watching and the title: "смотрела ли я Friends", "watch the show Lost". */
 const BETWEEN = /^(?:the|a|an|all|of|ever|show|series|book|ли|я|весь|все|сериал|книгу)$/u;
+/** What may follow a title: when. */
+const WHEN = /^(?:in|on|at|last|this|year|month|week|summer|winter|spring|fall|autumn|ago|before|after|ever|yet|already|all|the|again|yesterday|today|recently|lately|two|three|few|a|years|months|or|and|в|прошлом|этом|году|года|уже|когда|нибудь|летом|зимой|весной|осенью|или|и)$/u;
+/** Things people watch and read in general. */
+const SORT = /^(?:news|tv|sports?|movies?|films?|cartoons?|anime|documentar(?:y|ies)|poems?|poetry|stories|novels?|comics?|letters?|magazines?|newspapers?)$/u;
 /** Words that point at something already said ("did I read it"), or at a month: titles only when written with a capital. */
 const POINTING = /^(?:it|this|that|them|these|those|one|me|us|you|him|her|more|less|much|to|это|его|её|их)$/u;
 const MONTH = /^(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)$/u;
@@ -88,12 +92,16 @@ const PLAIN = /^(?:what|which|how|many|list|all|show|me|of|the|my|have|had|did|d
 /**
  * The undated titles a question names: the title alone, the title right after a word for watching or reading ("did I
  * watch Lost?"), or a title of two words and more written with a capital. A longer one of no small words counts
- * without capitals too. Any other everyday word that is also a title ("May", "Home", "Friends") is just that word.
+ * without capitals too. A title of one word counts right after the verb only when it ends the question, times aside
+ * ("did I watch Leo play" is about Leo), and a word for a sort of thing ("did I watch the news", "did I read poems") only
+ * with a capital.
  */
 export function namedUndated(files: Files, question: string, limit = 3, mine: Mine = NOTHING_SAID): Undated[] {
   const typed = wordsOf(question);
   const asked = typed.map(casefold);
   const whatDid = WHAT_DID.test(asked.join(' '));
+  /** Nothing but a time follows. */
+  const ends = (from: number) => (/^(?:or|and|или|и)$/u.test(asked[from] ?? '') && asked.length - from <= 3) || asked.slice(from).every((word) => WHEN.test(word) || MONTH.test(word) || /^\d{1,4}$/.test(word));
   const capital = (i: number) => casefold(typed[i]) !== typed[i];
   const found: { item: Undated; at: number; long: number }[] = [];
   /** The title at `at` comes right after a word for watching or reading. */
@@ -115,7 +123,7 @@ export function namedUndated(files: Files, question: string, limit = 3, mine: Mi
       // one word: right after the verb, or after "or"/"and" and with a capital, as the second title of the question
       const joined = written && at > 1 && /^(?:or|and|или|и)$/u.test(asked[at - 1]) && has(asked.slice(0, at), DOING[item.kind]);
       const month = name.length === 1 && MONTH.test(name[0]) && /^\d/.test(asked[end] ?? '');
-      const word = !whatDid && !month && (written || !name.every((one) => POINTING.test(one) || MONTH.test(one))) && (after(item.kind, at) || joined);
+      const word = !whatDid && !month && (written || !name.every((one) => POINTING.test(one) || MONTH.test(one))) && (joined || (after(item.kind, at) && ends(end) && (written || !SORT.test(name[0]))));
       if (alone || long || word) {
         found.push({ item, at, long: name.length });
         break;
