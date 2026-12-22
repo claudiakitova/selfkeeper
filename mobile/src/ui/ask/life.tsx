@@ -5,12 +5,14 @@
 // for them. The
 // screen's own words (headers, notes, the questions to ask next) are in the question's language (say.ts).
 
+import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { MODEL_NAME } from '../../../modules/on-device-model';
 import type { Answer, Entry } from '../../core/ask.ts';
 import type { Reply } from '../../core/lead.ts';
-import { Card, Chip, T } from '../kit';
+import type { UndatedSaid } from '../../core/undated.ts';
+import { Card, Chip, Group, Row, T } from '../kit';
 import { useColors } from '../theme';
 import { Lines, More } from './lines';
 import { ReplyCard, type Tell } from './reply';
@@ -18,13 +20,17 @@ import { langOf, lifeWords, type Lang } from './say.ts';
 import { Mine, Turn, Writing } from './thread';
 
 /** A question and its answer, as the conversation keeps them. `result` is null until the search is done. */
-export type Asked = { id: number; question: string; result: Answer | null; reply?: Reply; writing: boolean; failed: boolean };
+export type Asked = { id: number; question: string; result: Answer | null; reply?: Reply; undated?: UndatedSaid[]; writing: boolean; failed: boolean };
 
 export function LifeTurn({ asked, next, ask, tell }: { asked: Asked; next?: string[]; ask: (question: string) => void; tell?: (id: string, question: string) => Tell | null }) {
   const { reply } = asked;
   const { result } = asked;
   const lang = langOf(asked.question);
   const say = lifeWords(lang, MODEL_NAME);
+  const undated = asked.undated ?? [];
+  // a title from the Date unknown list answers the question: no "I don't know yet" next to it
+  const named = undated.some((one) => one.find);
+  const known = named && reply?.kind === 'unknown';
   return (
     <Turn>
       <Mine>{asked.question}</Mine>
@@ -61,9 +67,12 @@ export function LifeTurn({ asked, next, ask, tell }: { asked: Asked; next?: stri
           </T>
         ) : null}
         {/* the first answer, as a person would give it (core/lead.ts) */}
-        {result && result.kind !== 'written' && reply && reply.kind !== 'written' ? (
+        {result && named ? <NoDates items={undated} /> : null}
+        {result && result.kind !== 'written' && reply && reply.kind !== 'written' && !known ? (
           <ReplyCard reply={reply} lang={lang} tell={'tell' in reply && reply.tell ? (tell?.(reply.tell, asked.question) ?? null) : null} />
         ) : null}
+        {/* how many more there are comes after the count it adds to */}
+        {result && undated.length && !named ? <NoDates items={undated} /> : null}
       </View>
       {next?.length ? (
         <View style={styles.chips}>
@@ -73,6 +82,25 @@ export function LifeTurn({ asked, next, ask, tell }: { asked: Asked; next?: stri
         </View>
       ) : null}
     </Turn>
+  );
+}
+
+/** Shows and books without a date: each opens the Date unknown list at its title. */
+function NoDates({ items }: { items: UndatedSaid[] }) {
+  return (
+    <Group>
+      {items.map((one, i) => (
+        <Row
+          key={`${one.kind}${one.title}`}
+          icon={one.kind === 'show' ? 'watch' : 'book'}
+          tint={one.kind === 'show' ? 'watch' : 'book'}
+          title={one.title}
+          detail={one.detail}
+          last={i === items.length - 1}
+          onPress={() => router.push({ pathname: '/undated', params: one.find ? { find: one.find } : {} })}
+        />
+      ))}
+    </Group>
   );
 }
 

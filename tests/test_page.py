@@ -113,6 +113,18 @@ class Formats(unittest.TestCase):
         life = self.build()
         self.assertEqual(life.read["books read"], 1)
 
+    def test_goodreads_keeps_read_books_without_a_date(self):
+        self.write("goodreads_library_export.csv", "Title,Author,Date Read,Exclusive Shelf\nKitchen,Banana Yoshimoto,2025/04/16,read\n"
+                   "Momo,Michael Ende,,read\nMomo,Michael Ende,,read\nLater,Someone,,to-read\nHalfway,Someone,,currently-reading\n")
+        life = self.build()
+        self.assertEqual(life.undated_books, [("Momo", "Michael Ende")])
+        self.assertEqual((life.read["books read"], life.read["books read without a date"]), (1, 1))
+        self.assertEqual(lifekeeper.snapshot(life)["undated_books"], [["Momo", "Michael Ende"]])
+        page = lifekeeper.render(life, "x")
+        self.assertIn("Date unknown", page)
+        self.assertIn("Momo", page)
+        self.assertNotIn("Halfway", page)
+
     def test_linkedin_positions(self):
         self.write("Positions.csv", "Company Name,Title,Started On,Finished On\nKran,Designer,Dec 2020,May 2024\n")
         life = self.build()

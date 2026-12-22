@@ -212,7 +212,7 @@ export const SOURCES: Source[] = [
   },
   {
     id: 'goodreads',
-    reads: ['books read'],
+    reads: ['books read', 'books read without a date'],
     name: 'Goodreads',
     gives: 'The books I read',
     wait: 'Ready in minutes',

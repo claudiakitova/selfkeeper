@@ -161,7 +161,7 @@ test('People keeps its shape: the top block shows or not the same way in either 
 test("What's kept: each kind with its months and where it came from, in words a stranger understands", () => {
   const kinds = keptKinds(life);
   const line = (what: string) => kinds.find((kind) => kind.what === what);
-  assert.equal(kinds.length, 22);
+  assert.equal(kinds.length, 23);
   assert.deepEqual(line('nights of sleep'), { what: 'nights of sleep', line: '547 nights of sleep, Jan 2024 to Jun 2025', span: ['2024-01', '2025-06'], from: 'From Apple Health' });
   assert.equal(line('mood diary days')?.from, 'From my mood diary app');
   assert.equal(line('time tracker entries')?.line, '323 entries from my time tracker, Jan 2024 to Jun 2024');

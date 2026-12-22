@@ -17,9 +17,9 @@ export type Reply = [string, string, string, string];
 type Turn = [string, boolean, string, number | null];
 
 /** Raised when the readers learn something new from the same files (2: my replies, for my twin; 3: sleep and steps; 4: a
- * pause of over 10 minutes splits a run of messages, so my reply goes with the last burst only), so the downloads the
+ * pause of over 10 minutes splits a run of messages, so my reply goes with the last burst only; 5: read books without a day), so the downloads the
  * phone kept are read again once. */
-export const READERS = 4;
+export const READERS = 5;
 export const REPLY_CHARS = 400; // a longer message is cut here: enough to hear how I write
 export const REPLIES_KEPT = 20000; // how many replies the phone keeps: the latest ones
 export const BURST = 600; // seconds: messages from one side this close to the one before are one message
@@ -104,6 +104,8 @@ export class FileLife {
   music = new Map<string, Counter>(); // month → artist → minutes
   watched = new Map<string, Counter>(); // month → show or channel → times
   books = new Map<string, [string, string, string][]>(); // month → (day, title, author)
+  undatedBooks: [string, string][] = []; // (title, author) of books I read, no one knows when
+  undatedShows: Counter = new Map(); // show → episodes I watched, no one knows when (from a snapshot)
   calendar = new Map<string, [string, string][]>(); // month → (day, event)
   kept = new Map<string, [string, string][]>(); // month → (day, note) from Google Keep
   searches = new Map<string, Counter>(); // month → what I searched for → times
@@ -576,12 +578,21 @@ export function netflix(life: FileLife, content: string): void {
   }
 }
 
+/** A book I read, no one knows when: once, however many files name it. */
+function undatedBook(life: FileLife, title: string, author: string): void {
+  if (life.undatedBooks.some(([t, a]) => t === title && a === author)) return;
+  life.undatedBooks.push([title, author]);
+  bump(life.read, 'books read without a date');
+}
+
 export function goodreads(life: FileLife, content: string): void {
   for (const row of csvRecords(content)) {
     const stamp = (row['Date Read'] || '').trim().replace(/\//g, '-');
     if (/^\d{4}-\d{2}-\d{2}/.test(stamp) && row.Title) {
       add(life.books, stamp.slice(0, 7), [stamp.slice(0, 10), row.Title.trim(), (row.Author || '').trim()]);
       bump(life.read, 'books read');
+    } else if (row.Title && (row['Exclusive Shelf'] || '').trim() === 'read') {
+      undatedBook(life, row.Title.trim(), (row.Author || '').trim()); // read, but Goodreads doesn't know when
     }
   }
 }
@@ -966,6 +977,8 @@ export function lifeToJson(life: FileLife): unknown {
     music: nested(life.music),
     watched: nested(life.watched),
     books: pairs(life.books),
+    undated_books: life.undatedBooks,
+    undated_shows: pairs(life.undatedShows),
     calendar: pairs(life.calendar),
     kept: pairs(life.kept),
     searches: nested(life.searches),
@@ -1006,6 +1019,8 @@ export function lifeFromJson(json: unknown): FileLife {
   life.music = counters('music');
   life.watched = counters('watched');
   life.books = maps('books');
+  life.undatedBooks = (data.undated_books ?? []) as [string, string][];
+  life.undatedShows = maps('undated_shows');
   life.calendar = maps('calendar');
   life.kept = maps('kept');
   life.searches = counters('searches');
@@ -1051,7 +1066,7 @@ export function mergeSnapshot(life: FileLife, data: Json): void {
   }
   for (const [month, n] of other.sent) bump(life.sent, month, n);
   for (const key of ['sleep', 'steps'] as const) for (const days of other[key].values()) for (const [day, n] of days) keepMost(life[key], day, n);
-  for (const [what, n] of other.read) if (!['photos', 'trips', 'replies I wrote'].includes(what)) bump(life.read, what, n); // worked out again here
+  for (const [what, n] of other.read) if (!['photos', 'trips', 'replies I wrote', 'books read without a date', 'shows watched without a date'].includes(what)) bump(life.read, what, n); // worked out again here
   for (const reply of other.replies) life.replies.push(reply);
   for (const [why, n] of other.skipped) bump(life.skipped, why, n);
   for (const key of ['posts', 'notes', 'work', 'books', 'calendar', 'kept', 'asked', 'moods', 'diary', 'stories', 'comments', 'periods'] as const) {
@@ -1066,6 +1081,12 @@ export function mergeSnapshot(life: FileLife, data: Json): void {
       mine.messages += card.messages;
       mine.mine += card.mine;
     }
+  }
+  // the same title in a download here and in the snapshot is one book, one show: never added up
+  for (const [title, author] of other.undatedBooks) undatedBook(life, title, author);
+  for (const [show, n] of other.undatedShows) {
+    if (!life.undatedShows.has(show)) bump(life.read, 'shows watched without a date');
+    life.undatedShows.set(show, Math.max(n, life.undatedShows.get(show) ?? 0));
   }
   life.toldHomes.push(...other.toldHomes);
   life.toldTrips.push(...other.toldTrips);
