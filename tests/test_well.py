@@ -35,6 +35,13 @@ class Well(unittest.TestCase):
         self.assertEqual({month[0]: month[3] for month in found["months"]},
                          {"2024-01": "hard", "2024-06": "hard", "2024-02": "", "2024-03": "", "2024-05": "good", "2024-04": "good"})  # 4 and "good" tie: the later month
         self.assertEqual(found["sides"], [])  # nothing to set it beside
+        # the one rule for best and lowest, for anything else that asks (Ask, a month's page)
+        self.assertEqual(well.mood_months(life.moods), found["months"])
+        self.assertEqual(well.ranked(found["months"], "hard"), ["2024-01", "2024-06"])
+
+    def test_no_best_or_lowest_month_in_a_short_diary(self):
+        self.assertEqual(well.mood_months(diary({f"2024-0{month}": "good" for month in range(1, 6)}).moods), [])
+        self.assertEqual(well.mood_months({}), [])
 
     def test_set_beside_trips_sleep_people_and_work(self):
         life = diary({"2024-01": "bad", "2024-02": "bad", "2024-03": "meh", "2024-04": "meh", "2024-05": "rad", "2024-06": "rad"})

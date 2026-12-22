@@ -34,8 +34,8 @@ export const ownSlot = (id: string) => `own-${id}`;
 const OWN = 'about:own-';
 
 /** A drafted line: the words, and where they came from ("from my homes"). `then` is the same thing said with its time
- * ("In August 2025 I lived in Berlin."), when what my data knew isn't from now: a page that shows no source says that. `people` are the names the people line is
- * made of, as the life keeps them (People and the person page read them). */
+ * ("In August 2025 I lived in Berlin."), when what my data knew isn't from now: a page that shows no source says that.
+ * `people` are the names the people line is made of, as the life keeps them (People and the person page read them). */
 export type Draft = { text: string; source: string; then?: string; people?: string[] };
 export type Drafts = Partial<Record<Slot, Draft>>;
 
@@ -227,8 +227,14 @@ export function addToMyPeople(life: Pick<Life, 'months' | 'people'> | null, mine
     [mineKey.personClose(name), 'yes'],
     [notCloseKey(name), null],
   ];
-  const after = new Set(myPeopleList(life, withAll(mine, writes), today).map((person) => person.name));
-  for (const person of myPeopleList(life, mine, today)) if (!after.has(person.name)) writes.push([mineKey.personClose(person.name), 'yes']);
+  const before = myPeopleList(life, mine, today);
+  // keeping one as mine can leave no room for another the app had filled in, so it looks again until nobody is lost
+  for (let round = 0; round < before.length; round++) {
+    const after = new Set(myPeopleList(life, withAll(mine, writes), today).map((person) => person.name));
+    const lost = before.find((person) => !after.has(person.name));
+    if (!lost) break;
+    writes.push([mineKey.personClose(lost.name), 'yes']);
+  }
   return writes;
 }
 
