@@ -2,14 +2,16 @@
 
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
-import { useContext, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
+  Keyboard,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
+  type HostInstance,
   type StyleProp,
   type TextStyle,
   type ViewStyle,
@@ -47,6 +49,28 @@ export function T({
 }
 
 /**
+ * Android draws the keyboard over the app, so a field low on a screen would be typed in unseen. This is how much of the
+ * scrolling area the keyboard covers: the area ends above it, and Android then scrolls the field into view. An iPhone
+ * does this by itself or with KeyboardAvoidingView.
+ */
+function useKeyboardCover() {
+  const area = useRef<HostInstance>(null);
+  const [cover, setCover] = useState(0);
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const shown = Keyboard.addListener('keyboardDidShow', (e) => {
+      area.current?.measureInWindow((_x, y, _width, height) => setCover(Math.max(0, y + height - e.endCoordinates.screenY)));
+    });
+    const hidden = Keyboard.addListener('keyboardDidHide', () => setCover(0));
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
+  }, []);
+  return { area, cover };
+}
+
+/**
  * A screen that scrolls. A tab's screen sits above the tab bar: on an iPhone the system makes room for the status bar
  * and the tab bar, on Android the tab bar already does, so only the top is padded here.
  */
@@ -54,12 +78,14 @@ export function Screen({ children, padTop = true, tab = false }: { children: Rea
   const c = useColors();
   const insets = useSafeAreaInsets();
   const ios = Platform.OS === 'ios';
+  const android = Platform.OS === 'android';
   // In a browser the tabs float over the top of the page instead.
   const inTab = useContext(InTab); // a screen opened inside a tab: the tab bar is under it too
   // In a browser the tabs float over the top of the page, and the tabs' stack leaves room for them.
   const top = tab ? (ios || Platform.OS === 'web' ? 8 : insets.top + 8) : padTop ? insets.top + 12 : 12;
   const bottom = tab || inTab ? 36 : insets.bottom + 40;
-  return (
+  const { area, cover } = useKeyboardCover();
+  const scroll = (
     <ScrollView
       style={{ flex: 1, backgroundColor: c.bg }}
       contentContainerStyle={{ paddingHorizontal: space.gutter, paddingTop: top, paddingBottom: bottom, gap: space.gap }}
@@ -69,6 +95,12 @@ export function Screen({ children, padTop = true, tab = false }: { children: Rea
     >
       {children}
     </ScrollView>
+  );
+  if (!android) return scroll; // on an iPhone the scroll view itself has to be the screen, for the tab bar's insets
+  return (
+    <View ref={area} collapsable={false} style={{ flex: 1, backgroundColor: c.bg, paddingBottom: cover }}>
+      {scroll}
+    </View>
   );
 }
 

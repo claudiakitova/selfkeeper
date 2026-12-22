@@ -28,6 +28,7 @@ export default function TabsLayout() {
         labelStyle={{ default: { color: c.soft }, selected: { color: c.accent } }}
         backgroundColor={c.card}
         indicatorColor={c.accentSoft}
+        labelVisibilityMode="labeled" // Android names only the open tab otherwise
       >
         <NativeTabs.Trigger name="(me)">
           <NativeTabs.Trigger.Icon sf={{ default: 'person.crop.circle', selected: 'person.crop.circle.fill' }} md="account_circle" />
