@@ -23,7 +23,7 @@ It looks everywhere inside EXPORTS_FOLDER, including inside .zip files, for:
     Netflix viewing history (.csv), Goodreads (goodreads_library_export.csv)
   - my_events.csv: your own notes (date,title,note). They come first in every month: your account wins.
 
-Nothing is sent anywhere; no network is used. Files it can't read are counted at the end of the page, never skipped silently.
+No network is used, except your home Wi-Fi when you send the file to your own phone with --phone. Files it can't read are counted at the end of the page, never skipped silently.
 """
 import argparse
 import csv
@@ -1802,7 +1802,7 @@ def snapshot(life):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Turn your exports into one readable page about your life. Nothing leaves this computer.")
+    parser = argparse.ArgumentParser(description="Turn your exports into one readable page about your life. Nothing leaves this computer, unless you send the file to your own phone with --phone.")
     parser.add_argument("exports", help="the folder with your exports (zips are read as they are)")
     parser.add_argument("--out", default="life.html", help="the page to write (default: life.html)")
     parser.add_argument("--json", help="also write what was found as JSON")
