@@ -530,6 +530,23 @@ class Answers(unittest.TestCase):
         self.assertEqual(ask.corrected(self.found, "how many calendar events in 2021", TODAY)[1], [])
         self.assertEqual(ask.corrected(self.found, "what did grandma say", TODAY)[1], [])  # not "grandpa"
         self.assertEqual(ask.corrected(self.found, "did i ever go to brazil", TODAY)[1], [])  # nothing is one letter away
+        for question in ("I cheered when Leo sang", "is Leo alive", "это было с дедом", "он такой", "мне нужна мама", "где я рос"):
+            self.assertEqual(ask.corrected(self.found, question, TODAY), (question, []), question)
+
+    def test_no_apostrophe(self):
+        """"whats my cats name" and "when is moms birthday" are answered like the ones with apostrophes."""
+        for plain, right in (("when is moms birthday", "when is Mom's birthday"), ("whats my cats name", "What's my cat's name?"),
+                             ("when is annas birthday", "When is Anna's birthday?")):
+            one, two = ask.answer(self.found, plain, today=TODAY), ask.answer(self.found, right, today=TODAY)
+            self.assertEqual(one, two, plain)
+
+    def test_a_note_that_only_names_someone_does_not_say_when(self):
+        """"Met Leo: At Anna's birthday party" is not when I met Anna."""
+        note = {"day": "2020-03-14", "kind": "my note", "text": "Met Leo: At Anna's birthday party."}
+        people = [{"day": "2020-01-01", "kind": "person", "text": f"{name}: first message Jan 1, 2020, last message Dec 1, 2025, 90 messages"}
+                  for name in ("Anna Berg", "Leo Hart")]
+        self.assertNotIn("my note says", ask.answer([note, *people], "When did I meet Anna?", today=TODAY).split("Records that match")[0])
+        self.assertIn("my note says", ask.answer([note, *people], "When did I meet Leo?", today=TODAY).split("Records that match")[0])
 
     def test_a_summary_with_no_search_result(self):
         trip = {"day": "2025-04-05", "kind": "trip", "text": "Trip to Tokyo, Kyoto (Japan), Apr 5–18, 2025, 14 days, 26 photos"}
