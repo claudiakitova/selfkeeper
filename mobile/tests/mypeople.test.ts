@@ -102,3 +102,10 @@ test('when someone died: only a time that has not come is refused', () => {
     assert.equal(goneProblem(yes, today), null, yes);
   }
 });
+
+test('Add and the tick boxes on People go through the one rule, so adding one person never drops another', () => {
+  const parts = readFileSync('src/ui/people/parts.tsx', 'utf8');
+  assert.doesNotMatch(parts, /setMine\(mineKey\.personClose/);
+  assert.match(parts, /addToMyPeople\(life, mine, today, name\)/);
+  assert.match(parts, /takeOffMyPeople\(name\)/);
+});

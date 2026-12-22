@@ -140,7 +140,7 @@ export function homeLine(homes: Map<string, string>, today: string): Draft | nul
 
 /** I took this person off my people, so the app never offers them again: "yes". A key of my own, not one of mine.ts's
  * (the lead may move it there as `personNotClose`). */
-export const notCloseKey = (name: string) => `person:${name}:not-close`;
+export const notCloseKey = mineKey.personNotClose;
 
 /** The people I chose as mine (mineKey.personClose), in the order I chose them. Read from my own words only, which are
  * few: never from the data. */

@@ -18,7 +18,7 @@ import { inCare } from './chapters.ts';
 import { count, dayNumber, joined, when } from './dates.ts';
 import { hurts } from './gentle.ts';
 import type { Life, PhotoRecord } from './life.ts';
-import { marked, saidUnder, type Mine } from './mine.ts';
+import { mineKey, marked, saidUnder, type Mine } from './mine.ts';
 import type { Replied } from './moments.ts';
 import { isGone, isQuiet } from './people.ts';
 import { names } from './person.ts';
@@ -190,7 +190,7 @@ const NOT_THIS = 'good-not:';
 export const notThisKey = (good: Pick<Good, 'key'>) => `${NOT_THIS}${good.key}`;
 
 /** I chose to see the kind words of this person, who has died: "yes". */
-export const goneWordsKey = (name: string) => `person:${name}:good-words`;
+export const goneWordsKey = mineKey.personGoodWords;
 
 /** What I said "Not this one" to, as [the key to clear, its name], the last one first. */
 export const takenOut = (mine: Mine): [key: string, name: string][] => saidUnder(mine, NOT_THIS).map(([key, name]): [string, string] => [`${NOT_THIS}${key}`, name]).reverse();

@@ -21,6 +21,10 @@ export const mineKey = {
   personPhone: (name: string) => `person:${name}:phone`,
   /** one of my people, chosen by me: "yes" */
   personClose: (name: string) => `person:${name}:close`,
+  /** not one of my people, though the app would guess so: "yes" (core/about.ts) */
+  personNotClose: (name: string) => `person:${name}:not-close`,
+  /** words of someone who has died that I let Something good show: "yes" (core/good.ts) */
+  personGoodWords: (name: string) => `person:${name}:good-words`,
   /** a chapter's name and what I wrote about it; `from` is the chapter's first month or year */
   chapterName: (from: string) => `chapter:${from}:name`,
   chapterText: (from: string) => `chapter:${from}:text`,
