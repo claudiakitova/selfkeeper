@@ -25,6 +25,7 @@ import { lead, type LeadLife } from '../../../core/lead.ts';
 import { askLife, landing, questionById } from '../../../core/questions.ts';
 import { count, localDay } from '../../../core/dates.ts';
 import { draft, first, pairs, type First, type Turn } from '../../../core/twin.ts';
+import { undatedFor, undatedLine } from '../../../core/undated.ts';
 import { boxWords, messagesToTry, whoCanWrite } from '../../../ui/ask/box.ts';
 import { Composer, DraftBar } from '../../../ui/ask/composer';
 import { WriteFirst } from '../../../ui/ask/first';
@@ -151,8 +152,10 @@ export default function Ask() {
       setText('');
       const matches = await answer(found, question, undefined, Infinity, 30, undefined, marks);
       const first = leadLife ? lead(matches, question, leadLife, marks) : undefined;
-      show({ result: matches, reply: first });
-      announce(spoken(first) ?? lifeWords(langOf(question), MODEL_NAME).nothing);
+      const undated = undatedFor(files, question, langOf(question) === 'ru', today); // shows and books without a date
+      show({ result: matches, reply: first, undated });
+      const listed = undated[0];
+      announce((listed && first?.kind === 'unknown' ? `${listed.title}. ${listed.detail}` : spoken(first)) ?? lifeWords(langOf(question), MODEL_NAME).nothing);
       const now = await modelStatus();
       setStatus(now);
       // a feeling is held, not answered: the phone's AI doesn't write over it
@@ -164,7 +167,7 @@ export default function Ask() {
         show({ writing: false, failed: true });
       }
     },
-    [found, marks, leadLife],
+    [found, marks, leadLife, files, today],
   );
 
   // what only I can tell, kept where the question card keeps its answers (core/questions.ts: landing), so the same
@@ -229,7 +232,7 @@ export default function Ask() {
       fromLink.current = true;
       reply(params.say, params.reply || null);
     } else if (params.q) {
-      if (!found.length) return;
+      if (!found.length && !undatedLine(files)) return; // titles without a date can be asked about too
       fromLink.current = true;
       ask(params.q);
     } else if (params.listen) {

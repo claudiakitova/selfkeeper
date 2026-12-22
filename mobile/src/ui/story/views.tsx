@@ -17,6 +17,7 @@ import {
   yearCover,
   yearLine,
 } from '../../core/story.ts';
+import { undatedLine } from '../../core/undated.ts';
 import { Button, Card, Icon, Label, Segmented, T } from '../kit';
 import { useLife } from '../LifeContext';
 import { hue, useColors } from '../theme';
@@ -26,7 +27,8 @@ import { Head, PictureRow, RowCard, SectionLabel, TripRows } from './rows';
 
 /** Years, in chapters by where I lived: one picture, the year and one line each. */
 export function YearsView({ life }: { life: Life }) {
-  const { photos, newestFirst, changePrefs, mine } = useLife();
+  const { photos, files, newestFirst, changePrefs, mine } = useLife();
+  const undated = undatedLine(files);
   const c = useColors();
   const book = useBook();
   const keys = useChapterKeys();
@@ -141,8 +143,28 @@ export function YearsView({ life }: { life: Life }) {
           hint="Opens my firsts and numbers"
           onPress={() => router.push('/sofar')}
         />
+        {/* what I watched and read when nothing says which year: a quiet row, only when there is some */}
+        {undated ? (
+          <DateUnknownRow line={undated} />
+        ) : null}
       </RowCard>
     </View>
+  );
+}
+
+/** The way to the shows and books without a date: under the years, or alone when nothing of mine has a date yet. */
+export function DateUnknownRow({ line, first }: { line: string; first?: boolean }) {
+  return (
+    <PictureRow
+      first={first}
+      quiet
+      cover={null}
+      icon="book"
+      title="Date unknown"
+      line={line}
+      hint="Opens the shows and books without a date"
+      onPress={() => router.push('/undated')}
+    />
   );
 }
 

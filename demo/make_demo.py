@@ -320,7 +320,10 @@ def more():
         "4,Pachinko,Min Jin Lee,2023/02/26,read\n"
         "5,Tomorrow and Tomorrow and Tomorrow,Gabrielle Zevin,2024/08/03,read\n"
         "6,Kitchen,Banana Yoshimoto,2025/04/16,read\n"
-        "7,Some book for later,Someone,,to-read\n", encoding="utf-8", newline="\n")
+        "7,Some book for later,Someone,,to-read\n"
+        "8,Momo,Michael Ende,,read\n"
+        "9,The Little Prince,Antoine de Saint-Exupéry,,read\n"
+        "10,Pippi Longstocking,Astrid Lindgren,,read\n", encoding="utf-8", newline="\n")
 
     path = OUT / "linkedin-mira" / "Positions.csv"  # her sales version: "Designer", where her own note says junior designer
     path.parent.mkdir(parents=True, exist_ok=True)

@@ -50,7 +50,7 @@ Every source I know of, how to get it, and what it gives you, grouped by what it
 | Spotify | Account → Privacy → request "Extended streaming history" | What you listened to, month by month | ✓ |
 | YouTube | Google Takeout → YouTube → history | Channels you watched | ✓ |
 | Netflix | Account → Download your personal information; or Viewing activity → Download all | Series and films | ✓ |
-| Goodreads | My Books → Import and export → Export library | Books read, with dates | ✓ |
+| Goodreads | My Books → Import and export → Export library | Books read, with dates; read books without a date are listed under "Date unknown" | ✓ |
 | Apple Music, Kindle, Letterboxd | Each service's privacy or export page | Listening, highlights, films | not yet |
 | TV trackers | MyShows, Trakt, TV Time: export in each app | Series you watched, by episode | not yet |
 | Courses | Course materials, notes and certificates | What you learned, and when | not yet |

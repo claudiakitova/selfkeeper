@@ -158,6 +158,8 @@ class Life:
         self.music = defaultdict(Counter)       # month → artist → minutes
         self.watched = defaultdict(Counter)     # month → show or channel → times
         self.books = defaultdict(list)          # month → (day, title, author)
+        self.undated_books = []                 # (title, author) of books I read, no one knows when
+        self.undated_shows = Counter()          # show → episodes I watched, no one knows when (Claudia's snapshots; no export here has them)
         self.calendar = defaultdict(list)       # month → (day, event)
         self.kept = defaultdict(list)           # month → (day, note) from Google Keep
         self.searches = defaultdict(Counter)    # month → what I searched for → times
@@ -605,6 +607,11 @@ def goodreads(life, text):
         if re.match(r"\d{4}-\d{2}-\d{2}", stamp) and row.get("Title"):
             life.books[stamp[:7]].append((stamp[:10], row["Title"].strip(), (row.get("Author") or "").strip()))
             life.read["books read"] += 1
+        elif row.get("Title") and (row.get("Exclusive Shelf") or "").strip() == "read":  # read, but Goodreads doesn't know when
+            book = (row["Title"].strip(), (row.get("Author") or "").strip())
+            if book not in life.undated_books:
+                life.undated_books.append(book)
+                life.read["books read without a date"] += 1
 
 
 def linkedin_positions(life, text):
@@ -1367,7 +1374,7 @@ def people_in_photos(life, root):
 
 ORDER = ["photos", "Telegram chats", "WhatsApp chats", "Messenger chats", "Instagram chats", "text messages", "emails I sent",
          "location history files", "Facebook posts", "Instagram posts", "X posts", "retweets left out", "Instagram stories", "comments I wrote", "calendar events",
-         "songs played (Spotify)", "YouTube videos watched", "Netflix titles watched", "books read", "Keep notes",
+         "songs played (Spotify)", "YouTube videos watched", "Netflix titles watched", "books read", "books read without a date", "shows watched without a date", "Keep notes",
          "searches", "AI chats", "time tracker entries", "mood diary days", "nights of sleep", "days of steps", "periods (Flo)", "LinkedIn positions", "notes of my own"]
 
 
@@ -1664,6 +1671,11 @@ def render(life, title):
                     "<th class=r>photos</th></tr>" + rows + "</table></section>")
     body.extend(thinking_section(life))
     body.extend(well_section(life))
+    if life.undated_books:
+        books = [f"<li>{html.escape(title)}{f' <span class=n>{html.escape(author)}</span>' if author else ''}</li>"
+                 for title, author in sorted(life.undated_books, key=lambda book: book[0].casefold())]
+        body.append(f"<section id='date-unknown'><h2>Date unknown</h2><p>Books I read, without the date.</p>"
+                    f"<details><summary>{len(books):,} book{'' if len(books) == 1 else 's'}</summary><ul>{''.join(books)}</ul></details></section>")
     undated = life.skipped.get("photos without a date", 0)
     if undated:
         body.append(f"<section id='undated'><h2>Photos without a date</h2><p>{undated:,} photo{'s have' if undated != 1 else ' has'} no date "
@@ -1724,6 +1736,7 @@ def snapshot(life):
             "kept": lists(life.kept), "searches": nested(life.searches), "asked": lists(life.asked), "hours": nested(life.hours),
             "moods": lists(life.moods), "diary": lists(life.diary), "stories": lists(life.stories), "comments": lists(life.comments),
             "periods": lists(life.periods), "sleep": nested(life.sleep), "steps": nested(life.steps), "replies": latest_replies(life.replies),
+            "undated_books": [list(book) for book in life.undated_books], "undated_shows": pairs(life.undated_shows),
             "read": pairs(life.read), "skipped": pairs(life.skipped), "located": nested(life.located),
             "told_homes": [list(home) for home in life.told_homes], "told_trips": [list(trip) for trip in life.told_trips],
             "photo_months": [[month, life.photos[month], pairs(life.places.get(month, {}))] for month in sorted(life.photos)],
@@ -1751,6 +1764,7 @@ def main():
         Path(args.json).write_text(json.dumps({
             "photos": life.photos, "places": life.places, "visits": life.visits, "messages_i_wrote": life.sent, "talk": life.talk, "people": life.people,
             "posts": life.posts, "notes": life.notes, "work": life.work, "music_minutes": life.music, "watched": life.watched, "books": life.books,
+            "books_without_a_date": life.undated_books,
             "calendar": life.calendar, "kept": life.kept, "searches": life.searches, "asked_ai": life.asked,
             "hours": life.hours, "moods": life.moods, "diary": life.diary, "stories": life.stories, "comments": life.comments,
             "periods": life.periods, "read": life.read, "not_read": life.skipped}, ensure_ascii=False, indent=1), encoding="utf-8")

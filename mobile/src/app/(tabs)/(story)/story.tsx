@@ -5,23 +5,25 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Linking, View } from 'react-native';
 
 import { thousands } from '../../../core/dates.ts';
+import { undatedLine } from '../../../core/undated.ts';
 import { choosePhotos } from '../../../data/photos';
 import { Button, Card, Screen, Segmented, T, Title } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { Loading } from '../../../ui/start';
-import { Head } from '../../../ui/story/rows';
-import { PlacesView, TripsView, YearsView } from '../../../ui/story/views';
+import { Head, RowCard } from '../../../ui/story/rows';
+import { DateUnknownRow, PlacesView, TripsView, YearsView } from '../../../ui/story/views';
 
 type View3 = 'years' | 'trips' | 'places';
 const VIEWS: View3[] = ['years', 'trips', 'places'];
 
 export default function MyStory() {
-  const { life, source, access, usesPhotos, canReadPhotos, startWithPhotos, readAgain, importing } = useLife();
+  const { life, files, source, access, usesPhotos, canReadPhotos, startWithPhotos, readAgain, importing } = useLife();
   const params = useLocalSearchParams<{ view?: string }>();
   const view: View3 = VIEWS.includes(params.view as View3) ? (params.view as View3) : 'years';
   if (!life) return <Loading />;
   const sample = source === 'sample';
   const empty = life.years.length === 0;
+  const undated = undatedLine(files);
   return (
     <Screen tab>
       <Head>
@@ -78,6 +80,12 @@ export default function MyStory() {
       ) : (
         <YearsView life={life} />
       )}
+
+      {empty && undated ? (
+        <RowCard>
+          <DateUnknownRow first line={undated} />
+        </RowCard>
+      ) : null}
 
       {!empty && view === 'years' && !sample && !usesPhotos && canReadPhotos ? (
         <Card>

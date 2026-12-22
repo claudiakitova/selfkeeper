@@ -22,6 +22,7 @@ import { building } from '../../../core/progress.ts';
 import { SAMPLE_PERSON } from '../../../core/sample.ts';
 import { anyoneGone, marksOf, quietDays } from '../../../core/thisday.ts';
 import { dataEnd, memories, yearlyDates, type Coming, type MemoryCard } from '../../../core/today.ts';
+import { undatedLine } from '../../../core/undated.ts';
 import { Button, Card, Group, Icon, IconTile, Pill, Row, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { AboutMe, useOwnWords } from '../../../ui/me/about';
@@ -51,7 +52,8 @@ export default function Me() {
   const ownWords = useMemo(() => recentWords(shown), [shown]);
   const sample = source === 'sample';
   const c = useColors();
-  const hasData = topNumbers(life, 0).length > 0;
+  // a list of books or shows without a date is something to ask about too
+  const hasData = topNumbers(life, 0).length > 0 || !!undatedLine(files);
   const built = useMemo(() => building(life?.read ?? new Map(), usesPhotos, checklist), [life, usesPhotos, checklist]);
   const name = sample ? SAMPLE_PERSON : myName(myNameTyped ? [myNameTyped] : me, files.me);
   const placeOf = useCallback((id: string) => photos.get(id)?.place, [photos]);

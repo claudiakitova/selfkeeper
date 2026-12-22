@@ -198,6 +198,8 @@ const KINDS: Record<string, { one: string; many: string; from: string; app?: str
   'YouTube videos watched': { one: 'YouTube video watched', many: 'YouTube videos watched', from: 'YouTube, in my Google copy' },
   'Netflix titles watched': { one: 'show or film watched on Netflix', many: 'shows and films watched on Netflix', from: 'Netflix' },
   'books read': { one: 'book read', many: 'books read', from: 'Goodreads', has: (m) => m.books.length > 0 },
+  'books read without a date': { one: 'book read, date unknown', many: 'books read, date unknown', from: 'Goodreads' },
+  'shows watched without a date': { one: 'show watched, date unknown', many: 'shows watched, date unknown', from: 'Selfkeeper on a computer' },
   'Keep notes': { one: 'Google Keep note', many: 'Google Keep notes', from: 'Google Keep, in my Google copy', has: (m) => m.kept.length > 0 },
   searches: { one: 'Google search', many: 'Google searches', from: 'my Google copy', has: (m) => m.searches.length > 0 },
   'AI chats': { one: 'chat with ChatGPT', many: 'chats with ChatGPT', from: 'ChatGPT', has: (m) => m.asked.length > 0 },

@@ -363,7 +363,7 @@ export function tripPlaces(trip: Trip): string {
 
 const ORDER = ['snapshots from a computer', 'photos', 'Telegram chats', 'WhatsApp chats', 'Messenger chats', 'Instagram chats', 'text messages', 'emails I sent',
   'location history files', 'Facebook posts', 'Instagram posts', 'X posts', 'retweets left out', 'Instagram stories', 'comments I wrote',
-  'calendar events', 'songs played (Spotify)', 'YouTube videos watched', 'Netflix titles watched', 'books read', 'Keep notes',
+  'calendar events', 'songs played (Spotify)', 'YouTube videos watched', 'Netflix titles watched', 'books read', 'books read without a date', 'shows watched without a date', 'Keep notes',
   'searches', 'AI chats', 'time tracker entries', 'mood diary days', 'nights of sleep', 'days of steps', 'periods (Flo)', 'LinkedIn positions', 'notes of my own'];
 
 /** ["252 photos", "1 WhatsApp chat"]: what was read, in a fixed order, singular when there's one. */
