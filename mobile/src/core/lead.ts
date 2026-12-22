@@ -86,7 +86,20 @@ export function fromWords(from: From, russian: boolean): string {
 
 /** Words that mean the same in English and Russian, so what I typed in one is found by a question in the other ("когда
  * я гулял с папой" and "when did I walk with dad"). Each group is stemmed as the search stems. */
-const SAME_MEANING: string[][] = [];
+const SAME_MEANING: string[][] = [
+  ['dad', 'father', 'папа', 'папы', 'папой', 'папе', 'папу', 'отец', 'отца', 'отцом'],
+  ['mom', 'mum', 'mother', 'мама', 'мамы', 'мамой', 'маме', 'маму', 'мать', 'матери'],
+  ['grandpa', 'grandfather', 'дедушка', 'дедушки', 'дедушкой', 'деда', 'дед'],
+  ['grandma', 'grandmother', 'бабушка', 'бабушки', 'бабушкой', 'бабуля'],
+  ['sister', 'сестра', 'сестры', 'сестрой'],
+  ['brother', 'брат', 'брата', 'братом'],
+  ['walk', 'walked', 'walking', 'гулял', 'гуляла', 'гуляли', 'гулять', 'погуляли', 'прогулка', 'прогулке', 'прогулку'],
+  ['born', 'родился', 'родилась', 'рождения'],
+  ['school', 'школа', 'школы', 'школе', 'школу'],
+  ['work', 'job', 'работа', 'работы', 'работе', 'работу'],
+  ['cat', 'кошка', 'кот', 'кошку', 'кота'],
+  ['river', 'embankment', 'набережная', 'набережной', 'река', 'реки', 'реке'],
+];
 const MEANING = new Map<string, Set<string>>();
 for (const group of SAME_MEANING) {
   const stems = new Set(group.map((word) => stem(word)));

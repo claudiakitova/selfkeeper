@@ -205,3 +205,28 @@ test('what someone wrote me is answered in their words, with dates, newest first
     assert.ok(reply.lines.every((entry, i) => i === 0 || entry.day <= reply.lines[i - 1].day), question);
   }
 });
+
+// ---------- 5. my own words, in my language ----------
+
+test('what I typed in Russian is found by a Russian question and an English one, before step averages', async () => {
+  const mine = withMine({}, mineKey.day(today), 'Гуляли с папой по набережной, было холодно, но хорошо.');
+  const at = lifeWith(mine);
+  for (const question of ['когда я гулял с папой', 'when did I walk with dad']) {
+    const reply = await first(question, at);
+    assert.ok(reply.kind === 'answer' && reply.from === 'mine', question);
+    assert.match(reply.say, /Гуляли с папой по набережной/, question);
+    assert.match(reply.full ?? '', /6[,  ]667/, question); // the counted steps wait under "See everything"
+  }
+  // my answer to the card, typed in Russian, reads in Russian and is found in both languages
+  const school = withMine({}, mineKey.answer('school'), 'Школа номер пять в Томске');
+  const own = ownRecords(school, asks, () => undefined, today);
+  assert.equal(own[0].text, 'Моя школа: Школа номер пять в Томске');
+  const born = withMine({}, mineKey.answer('born'), 'Новосибирск');
+  assert.equal(ownRecords(born, asks, () => undefined, today)[0].text, 'Место рождения: Новосибирск');
+  for (const question of ['где я родился', 'where was I born']) {
+    assert.match(say(await first(question, lifeWith(born))), /Новосибирск/, question);
+  }
+  // a note "Born in Новосибирск" (the card's note, as it is kept today) is found by the Russian question too
+  const note = lifeWith({}, [{ id: 'n', date: '1990', title: 'Born in Новосибирск', note: '' }]);
+  assert.equal(say(await first('где я родился', note)), 'Место рождения: Новосибирск, 1990.');
+});

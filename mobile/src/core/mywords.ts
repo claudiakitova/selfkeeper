@@ -9,6 +9,8 @@ import { marked, mineKey, saidUnder, type Mine } from './mine.ts';
 import { goneLine, goneWhen } from './people.ts';
 import { askKey, questionById, type AskLife } from './questions.ts';
 
+const isCyrillic = (text: string) => (text.match(/[а-яё]/giu)?.length ?? 0) > (text.match(/[a-z]/giu)?.length ?? 0);
+
 // ---------- my marks ----------
 
 const READ = new WeakMap<Mine, Marks>();
@@ -38,13 +40,30 @@ export function marksOf(mine: Mine | undefined): Marks {
 export const OWN_KINDS = { day: 'my line', answer: 'my answer', who: 'my words' } as const;
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** The app's own questions said in Russian, for an answer I typed in Russian: the line reads in my language and a
+ * Russian question finds it ("Место рождения: Новосибирск", found by "где я родился"; an English question finds it
+ * through the same meaning, core/lead.ts). Neither man's nor woman's grammar: the app doesn't know which I am. */
+export const ASKED_RU = new Map<string, string>([
+  ['born', 'Место рождения:'],
+  ['grew-up', 'Город детства:'],
+  ['parents', 'О моих родителях:'],
+  ['grandparents', 'Мои бабушки и дедушки:'],
+  ['siblings', 'Братья и сёстры:'],
+  ['school', 'Моя школа:'],
+  ['school-friend', 'Лучший друг в школе:'],
+  ['first-job', 'Моя первая работа:'],
+  ['first-home', 'Мой первый свой дом:'],
+  ['wanted', 'Кем хотелось стать в детстве:'],
+  ['miss', 'По кому я скучаю:'],
+]);
 let last: { key: string; out: Entry[] } = { key: '', out: [] };
 
 /**
  * My own words as lines Ask reads, each kept exactly as I typed it:
  * - a line about a day (`day:<day>`), of the kind "my line", dated that day;
  * - an answer to one of the app's questions (`answer:<id>`), of the kind "my answer", with the question's words before
- *   mine ("Where did I grow up? Brno"), dated by what the question is about (its home's first year), else by the day I
+ *   mine ("Where did I grow up? Brno"; in Russian, its Russian words: "Город детства: Томск"), dated by what the question is about (its home's first year), else by the day I
  *   answered it, else today. An answer that became a note, or one about who someone is (the next kind), isn't there
  *   twice;
  * - who someone is to me (`person:<name>:is`), of the kind "my words": "Who Grandpa is to me: my grandfather", or "was"
@@ -64,7 +83,8 @@ export function ownRecords(mine: Mine, a: AskLife, firstDay: (name: string) => s
     if (question.kind === 'year' || question.kind === 'trip' || (question.noteAs && /, \d{4}$/.test(words))) continue;
     const answered = mine[askKey.on(id)]?.trim();
     const day = question.year ?? question.trip?.start ?? question.from ?? (answered && DAY.test(answered) ? answered : today);
-    out.push({ day, kind: OWN_KINDS.answer, text: `${question.words} ${words}` });
+    const ru = isCyrillic(words) ? ASKED_RU.get(id) : undefined;
+    out.push({ day, kind: OWN_KINDS.answer, text: `${ru ?? question.words} ${words}` });
   }
   for (const [rest, words] of saidUnder(mine, 'person:')) {
     if (!rest.endsWith(':is')) continue;
