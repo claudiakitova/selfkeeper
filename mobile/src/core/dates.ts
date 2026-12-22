@@ -45,6 +45,12 @@ export function photoDay(day: string | null | undefined, thisYear = new Date().g
   return CLOCK_DEFAULTS.has(day as string) ? null : (day as string);
 }
 
+/** The day in a picture's own date ("2009:07:14 18:30:05", the way cameras write it), or null when it has none. */
+export function pictureDay(date: unknown): string | null {
+  const match = /^(\d{4}):(\d\d):(\d\d)/.exec(typeof date === 'string' ? date : '');
+  return match ? photoDay(`${match[1]}-${match[2]}-${match[3]}`) : null;
+}
+
 /** "Mar 14, 2019", "Mar 2019" or "2019". */
 export function when(day: string): string {
   const parts = day.split('-');

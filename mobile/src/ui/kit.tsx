@@ -2,14 +2,16 @@
 
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
-import { useContext, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
+  Keyboard,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
+  type HostInstance,
   type StyleProp,
   type TextStyle,
   type ViewStyle,
@@ -47,6 +49,40 @@ export function T({
 }
 
 /**
+ * Android can draw the keyboard over the app, so a field low on a screen would be typed in unseen. This is how much of
+ * the scrolling area the keyboard covers: the area ends above it, and Android then scrolls the field into view. It's
+ * measured again when the area's size changes, because some Android versions shrink the window themselves. An iPhone
+ * does this by itself or with KeyboardAvoidingView.
+ */
+function useKeyboardCover() {
+  const area = useRef<HostInstance>(null);
+  const top = useRef<number | null>(null); // where the keyboard starts, while it's up
+  const [cover, setCover] = useState(0);
+  const measure = useCallback(() => {
+    if (top.current === null) return setCover(0);
+    area.current?.measureInWindow((_x, y, _width, height) =>
+      setCover(top.current === null ? 0 : Math.max(0, y + height - top.current)),
+    );
+  }, []);
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const shown = Keyboard.addListener('keyboardDidShow', (e) => {
+      top.current = e.endCoordinates.screenY;
+      measure();
+    });
+    const hidden = Keyboard.addListener('keyboardDidHide', () => {
+      top.current = null;
+      measure();
+    });
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
+  }, [measure]);
+  return { area, cover, measure };
+}
+
+/**
  * A screen that scrolls. A tab's screen sits above the tab bar: on an iPhone the system makes room for the status bar
  * and the tab bar, on Android the tab bar already does, so only the top is padded here.
  */
@@ -54,12 +90,14 @@ export function Screen({ children, padTop = true, tab = false }: { children: Rea
   const c = useColors();
   const insets = useSafeAreaInsets();
   const ios = Platform.OS === 'ios';
+  const android = Platform.OS === 'android';
   // In a browser the tabs float over the top of the page instead.
   const inTab = useContext(InTab); // a screen opened inside a tab: the tab bar is under it too
   // In a browser the tabs float over the top of the page, and the tabs' stack leaves room for them.
   const top = tab ? (ios || Platform.OS === 'web' ? 8 : insets.top + 8) : padTop ? insets.top + 12 : 12;
   const bottom = tab || inTab ? 36 : insets.bottom + 40;
-  return (
+  const { area, cover, measure } = useKeyboardCover();
+  const scroll = (
     <ScrollView
       style={{ flex: 1, backgroundColor: c.bg }}
       contentContainerStyle={{ paddingHorizontal: space.gutter, paddingTop: top, paddingBottom: bottom, gap: space.gap }}
@@ -69,6 +107,12 @@ export function Screen({ children, padTop = true, tab = false }: { children: Rea
     >
       {children}
     </ScrollView>
+  );
+  if (!android) return scroll; // on an iPhone the scroll view itself has to be the screen, for the tab bar's insets
+  return (
+    <View ref={area} collapsable={false} onLayout={measure} style={{ flex: 1, backgroundColor: c.bg, paddingBottom: cover }}>
+      {scroll}
+    </View>
   );
 }
 
@@ -224,7 +268,10 @@ export function Button({
       ]}
     >
       {icon ? <Icon name={icon} size={17} color={color} /> : null}
-      <Text style={[type.subheading, { color, textAlign: 'center' }]}>{title}</Text>
+      {/* Android can measure bold words a hair too narrow and drop the last one ("Add to my digital"), unless it breaks lines simply */}
+      <Text textBreakStrategy="simple" style={[type.subheading, { color, textAlign: 'center', flexShrink: 1 }]}>
+        {title}
+      </Text>
     </Pressable>
   );
 }

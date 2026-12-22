@@ -10,44 +10,44 @@ If Google says the name is too close to another app's: **Selfkeeper: My Digital 
 
 ## Short description (80)
 
-Your digital self: everything about you in one place. Nothing leaves your phone.
+Your photos, chats and posts as one life on your phone. Nothing leaves it.
 
 ## Full description (4,000)
 
-Selfkeeper makes your digital self on your phone: everything about you in one place. Your photos, chats and posts are held by a dozen companies, and you only see them through their apps. Selfkeeper puts them together, for you to read and correct.
+Selfkeeper puts your life together on your phone from what you already have: your photos, chats, posts, notes, music, sleep and mood. Your data is held by a dozen companies, and you only see it through their apps. Selfkeeper brings it into one place, for you to read, ask and correct.
 
 It starts with your photos. Selfkeeper reads the day and place of each one and works out your months, where you lived and your trips, in a minute or two. Then you ask each company for a copy of your data, and your chats, posts, music and more join as the copies arrive.
 
 Nothing leaves your phone. There's no account, no Selfkeeper server, no ads and no tracking. Your pictures are never copied, changed or sent anywhere.
 
-WHAT IT GIVES YOU
-• Your story, month by month: where you were, who you talked to most, what you listened to, watched and read, and what you posted.
-• Your trips, worked out for you: "Lisbon (Portugal), Aug 13–21, 2021, 9 days, 22 photos".
-• Where you lived, year by year. If Selfkeeper guesses wrong, say where you lived, and that wins.
-• Your life so far: your years, people, trips, countries and homes, your first photo, your longest trip.
-• On this day: what happened on today's date in other years.
-• Answers about your life: type or say "When did I meet Leo?" and see what your notes and chats say. On phones with Gemini Nano, the answer is written for you too, on the phone.
-• Now: who you're in touch with lately, anniversaries coming up, and the plans you write down.
-• Notes of your own: a move, a job, a person, a birth, a loss. They come first in every month.
-• Plain words and real dates, easy to read on a hard day. Large text and dark mode follow your phone's settings.
+WHAT YOU SEE
+• Me: a few lines about who you are, drafted from your life and corrected by you, and one field to ask anything about your life.
+• Today: what happened on this date in other years, one line about today that comes back next year, one question a day about what no service knows, birthdays coming up, and someone you haven't written to in a while.
+• My story: your life in chapters you can name, each year in one line, your trips with their own pages, and where you lived.
+• People: the few people who matter most at the top, a page for each person with their kind words to you, and the same person under two names joined into one.
+
+WHEN YOU ASK
+Type or say "When did I meet Leo?" or "Where did I go in 2023?" and get one short answer from your own notes, chats and posts, with the lines it came from. When your data doesn't know, it says so and lets you write the answer down. Russian questions are understood too. On phones with Gemini Nano, answers and draft replies are written on the phone.
+
+FOR A HARD DAY
+"I'm having a hard day" shows who you are, today's date and your people in large, calm type, with notes you wrote to yourself on a better day. "Something good" shows one kind message or photo at a time, with nothing to type. You can mark someone who has died, keep someone out of what the app brings up by itself, or ask it to handle a year with care: then it stays closed until you open it.
 
 HOW LONG IT TAKES
-Your photos give it your months, homes and trips today. For the rest, Selfkeeper shows you, step by step, how to ask Google, Instagram, Facebook, WhatsApp, Telegram, Spotify, Netflix, LinkedIn, X, ChatGPT and more for a copy of your data. Some copies are ready right away and most within a few days; Spotify and Netflix can take up to a month. When a copy arrives, add it, and Selfkeeper reads it on your phone. Big zips are fine: it keeps only the text parts, never the photos or videos inside.
-
-UNDER THE HOOD
-Places are worked out offline, from a list of towns inside the app. What Selfkeeper keeps is in its own folder on your phone, backed up with the rest of it. On phones with Gemini Nano, answers are written on the phone. The rules are the same as in the Selfkeeper computer app, and the code is open.
+Your photos give it your months, homes and trips today. For the rest, Selfkeeper shows you, step by step, how to ask Google, Instagram, Facebook, WhatsApp, Telegram, Spotify, LinkedIn, X, ChatGPT and more for a copy of your data. Some copies are ready right away and most within a few days. When a copy arrives, add it, and Selfkeeper reads it on your phone. Big zips are fine: it keeps only the text parts, never the photos or videos inside.
 
 LOOK AROUND FIRST
 Not ready to share anything? Look around a made-up life first: her photos, chats, posts and music.
 
 FREE AND OPEN
-Selfkeeper is free and open source. There's also a Selfkeeper computer app: github.com/claudiakitova/selfkeeper
+Selfkeeper is free and open source. Delete everything at any time from Settings. There's also a Selfkeeper computer app: github.com/claudiakitova/selfkeeper
+
+Selfkeeper is not a medical device and does not diagnose, treat, cure, or prevent any medical condition. It only shows the sleep, steps, mood and period dates from files you add. For medical advice, diagnosis or treatment, talk to a doctor.
 
 ## Graphics
 
 - App icon (512 × 512): [play/icon-512.png](play/icon-512.png)
 - Feature graphic (1024 × 500): [play/feature-graphic.png](play/feature-graphic.png)
-- Phone screenshots (2 to 8): on your phone, open Selfkeeper and take screenshots of the first pages (Your digital self, What it knows, What it gives you, Under the hood). Then tap "Look around a made-up life first" on Where to start, and take a year, a month, Trips and Where I lived (power and volume down). The made-up life keeps your own out of the store.
+- Phone screenshots (2 to 8): of the made-up life only, so your own stays out of the store. On an Android phone, tap "Skip", then "Look around a made-up life first", and take Me, Today, My story, a trip, People, an answer and the page for a hard day.
 
 ## Store settings
 
@@ -58,7 +58,7 @@ Selfkeeper is free and open source. There's also a Selfkeeper computer app: gith
 
 ## Release notes (500)
 
-The first version: your digital self on your phone, made from your photos and the copies of your data you add, with your months, trips, homes, people, On this day, answers to your questions, and notes and plans of your own.
+The first version: your life on your phone, from your photos and the copies of your data you add. Me, Today, My story and People; answers to your questions in a short sentence; a page for a hard day; and everything stays on the phone.
 
 # Play Console's questions (Policy → App content)
 
@@ -69,8 +69,9 @@ The first version: your digital self on your phone, made from your photos and th
 - **Target audience:** 18 and over.
 - **News app:** No.
 - **Advertising ID:** No. The app doesn't use it.
-- **Government app, financial features, health app:** No, none, no.
-- **Data safety:** "Does your app collect or share any of the required user data types?" No. That's accurate because the app makes no network requests of its own; the day and place of photos, the text of downloads the person adds, notes and homes stay on the phone; a question spoken into Ask is turned into text on the phone, and the voice isn't kept or sent; and it has no analytics, ads or crash reports. If anything that sends data is ever added, these answers have to change first.
+- **Government app, financial features:** No, none.
+- **Health apps:** Selfkeeper shows sleep, steps, mood and period dates from files the person adds, so declare health features: Activity and Fitness, Sleep Management, and Period Tracking. It isn't a medical device, gives no medical advice, and doesn't use Health Connect or body sensors. Google asks for the "not a medical device" line at the end of the full description.
+- **Data safety:** "Does your app collect or share any of the required user data types?" No. That's accurate because the app makes no network requests of its own; the day and place of photos, the text of downloads the person adds (sleep, steps, mood and period dates too), notes and homes stay on the phone; a question spoken into Ask is turned into text on the phone, and the voice isn't kept or sent; and it has no analytics, ads or crash reports. If anything that sends data is ever added, these answers have to change first.
 
 ## Photo and video permissions declaration
 

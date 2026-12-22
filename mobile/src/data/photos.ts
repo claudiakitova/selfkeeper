@@ -4,7 +4,7 @@
 import * as MediaLibrary from 'expo-media-library/legacy';
 import { Platform } from 'react-native';
 
-import { localDay, photoDay } from '../core/dates.ts';
+import { localDay, photoDay, pictureDay } from '../core/dates.ts';
 import type { PhotoRecord } from '../core/life.ts';
 import type { Towns } from '../core/places.ts';
 
@@ -42,6 +42,7 @@ export async function readPhotos(towns: Towns, progress: (done: number, total: n
   const named = new Map<string, string | null>(); // the same spot is named once
   let after: string | undefined;
   let done = 0;
+  let late = false; // a day read from the picture itself, so the photo came out of order
   for (;;) {
     const page = await MediaLibrary.getAssetsAsync({
       first: 1000,
@@ -53,7 +54,14 @@ export async function readPhotos(towns: Towns, progress: (done: number, total: n
     for (const asset of page.assets) {
       done += 1;
       if (asset.mediaSubtypes?.some((kind) => SKIP.has(kind)) || (android && SCREENSHOT.test(asset.filename))) continue;
-      const day = asset.creationTime ? photoDay(localDay(asset.creationTime)) : null;
+      let day = asset.creationTime ? photoDay(localDay(asset.creationTime)) : null;
+      if (!day && android) {
+        // Android has no date for a photo that was copied here and doesn't say its time zone, as older ones don't. The
+        // picture itself still says the day.
+        const own = (asset as MediaLibrary.AssetInfo).exif as { DateTimeOriginal?: string; DateTime?: string } | undefined;
+        day = pictureDay(own?.DateTimeOriginal) ?? pictureDay(own?.DateTime);
+        late ||= day !== null;
+      }
       if (!day) continue; // a photo without a real date can't go on a timeline
       const lat = asset.location?.latitude ?? null;
       const lon = asset.location?.longitude ?? null;
@@ -69,7 +77,7 @@ export async function readPhotos(towns: Towns, progress: (done: number, total: n
     if (!page.hasNextPage || !page.assets.length) break;
     after = page.endCursor;
   }
-  return records;
+  return late ? records.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0)) : records;
 }
 
 /** How many photos there are and which is newest: if neither changed, there's nothing new to read. */
