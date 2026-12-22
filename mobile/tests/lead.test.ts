@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
-import { answer, NO_MARKS, records, type Marks } from '../src/core/ask.ts';
+import { answer, NO_MARKS, records, type Entry, type Marks } from '../src/core/ask.ts';
 import { clip, isFeeling, lead, phrase, plain, SHORT, writeTo, type LeadLife, type Reply } from '../src/core/lead.ts';
 import { buildLife, type Note } from '../src/core/life.ts';
 import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
@@ -176,5 +176,32 @@ test('a name alone is held with that person\'s newest kind words', async () => {
     const reply = await first(question);
     assert.ok(reply.kind === 'held', question);
     assert.deepEqual(reply.quote, { who: 'Grandpa', said: 'Love you, sweetheart', day: '2025-08-17' });
+  }
+});
+
+// ---------- 4. a person ----------
+
+test('who someone is: in my words when I said it, else their newest kind words and a field to say it', async () => {
+  const before = await first('who is Leo');
+  assert.ok(before.kind === 'answer' && before.tell === 'person:Leo Hart' && before.from === 'chats');
+  assert.equal(before.say, 'Leo Hart wrote to me on Feb 1, 2025: “I miss you”');
+  assert.ok(before.lines.some((entry) => entry.text.startsWith('Moved in with Leo')));
+  const said_ = await first('who is Leo', lifeWith(withMine({}, mineKey.personIs('Leo Hart'), 'my partner')));
+  assert.ok(said_.kind === 'answer' && !said_.tell);
+  assert.equal(said_.say, 'Leo Hart is my partner.');
+  assert.equal(said_.from, 'mine');
+  const gone = await first('who was Grandpa', lifeWith(withMine(withMine({}, mineKey.personIs('Grandpa'), "my mother's father"), mineKey.personGone('Grandpa'), 'March 2026')));
+  assert.ok(gone.kind === 'answer');
+  assert.equal(gone.say, "Grandpa was my mother's father. Grandpa died in March 2026.");
+  assert.match(say(await first('кто такая Анна')), /^Anna Berg, 11 сентября 2024: «I miss you»/);
+});
+
+test('what someone wrote me is answered in their words, with dates, newest first', async () => {
+  for (const question of ['what did grandpa write to me', 'что писал дедушка', 'what did Grandpa say about me']) {
+    const reply = await first(question);
+    assert.ok(reply.kind === 'answer' && reply.from === 'chats', question);
+    assert.match(reply.say, /Love you, sweetheart/, question);
+    assert.ok(reply.lines.every((entry: Entry) => entry.kind === 'their words' && entry.text.startsWith('Grandpa: “')), question);
+    assert.ok(reply.lines.every((entry, i) => i === 0 || entry.day <= reply.lines[i - 1].day), question);
   }
 });

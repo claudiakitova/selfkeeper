@@ -330,6 +330,55 @@ export function holding(life: LeadLife, marks: Marks): { quote: Quote | null; no
   return { quote: pick[day % pick.length], note: null };
 }
 
+// ---------- a person ----------
+
+const WHO_IS = /^\s*(?:who\s*(?:is|was|['’]s|s)\b|whos\b|tell\s+me\s+about\b|what\s+(?:is|was|does)\s+.+\s+(?:to\s+me|mean\s+to\s+me)\b)|^\s*кто\s+(?:так(?:ой|ая|ие)\s+|для\s+меня\s+|мне\s+)?/iu;
+const WROTE = /\bwhat\s+(?:did|does|has)\s+.+\s+(?:write|written|say|said|tell|told)\b|\b(?:words|messages)\s+from\b|(?<![\p{L}])что\s+(?:мне\s+)?(?:писал|писала|написал|написала|говорил|говорила|сказал|сказала|пишет)/iu;
+
+/** The one person a question is about, and whether it asks who they are or what they wrote me. */
+export function personAsked(q: Asking, given: string): { name: string; asks: 'who' | 'wrote' } | null {
+  const named = new Set(q.names.flat());
+  if (named.size !== 1) return null;
+  const [name] = named;
+  if (WROTE.test(given)) return { name, asks: 'wrote' };
+  if (WHO_IS.test(given) && !/\b(?:best|bestie|лучш)/iu.test(given)) return { name, asks: 'who' };
+  return null;
+}
+
+const asLine = (quote: Quote): Entry => ({ day: quote.day, kind: 'their words', text: `${quote.who}: “${quote.said}”` });
+
+function personReply(life: LeadLife, marks: Marks, name: string, asks: 'who' | 'wrote', russian: boolean, others: Entry[]): Reply {
+  const theirs = wordsFrom(life.pairs, name, 4);
+  const first = name.split(' ')[0];
+  const mentions = ownLines(life.found)
+    .filter(({ entry }) => entry.kind !== 'my words' && new RegExp(`(?<![\\p{L}])${first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}])`, 'iu').test(entry.text))
+    .map(({ entry }) => entry)
+    .reverse()
+    .slice(0, 2);
+  const warm = theirs.filter((quote) => warmth(quote.said) >= 2);
+  const used = [...warm.map(asLine), ...mentions];
+  const rest = others.filter((entry) => !(entry.kind === 'chat' && entry.text.startsWith(`${name}: `)));
+  const said_ = (quote: Quote) =>
+    russian ? `${quote.who}, ${dateOf(quote.day, true)}: ${quoted(quote.said, true)}` : `${quote.who} wrote to me on ${when(quote.day)}: “${quote.said}”`;
+  if (asks === 'wrote') {
+    if (!theirs.length) return { kind: 'unknown', why: russian ? `У меня нет сообщений от ${name}.` : `I have no messages from ${name} on this phone.`, rest };
+    return { kind: 'answer', say: said_(theirs[0]), from: 'chats', lines: theirs.slice(1, 4).map(asLine), rest };
+  }
+  const gone = marks.gone.get(name) ?? null;
+  const is = said(life.mine, mineKey.personIs(name));
+  if (is) {
+    const plainIs = /^(?:my|a|an|the|our|мой|моя|моё|мои|наш|наша)\s/iu.test(is);
+    const say = russian
+      ? `${name}: ${is.replace(/[.]+$/u, '')}.`
+      : plainIs ? `${name} ${gone ? 'was' : 'is'} ${is.replace(/[.]+$/u, '')}.` : `${name}, in my words: “${is.replace(/[.]+$/u, '')}.”`;
+    return { kind: 'answer', say: gone ? `${say} ${gone}` : say, from: 'mine', lines: used.slice(0, 3), rest };
+  }
+  const tell = `person:${name}`;
+  if (warm.length) return { kind: 'answer', say: said_(warm[0]), from: 'chats', lines: used.slice(1, 4), rest, tell };
+  if (mentions.length) return { kind: 'answer', say: phrase(mentions[0], russian), from: fromOf(mentions[0].kind), lines: mentions.slice(1), rest, tell };
+  return { kind: 'unknown', why: russian ? `Пока не записано, кто ${name} для меня.` : `I haven't said who ${name} is to me yet.`, rest, tell };
+}
+
 /** Whether a counted sentence says a line's own words (a note it quotes, my reply on this day), so the line is where
  * it comes from. */
 function quotes(sentence: string, entry: Entry): boolean {
@@ -345,6 +394,7 @@ function quotes(sentence: string, entry: Entry): boolean {
  * What Ask says first for a question, from the answer it found (ask.ts: answer) and my life. In this order:
  * 1. a feeling, a tired word or a name alone is held: one kind line and two plain choices;
  * 2. "who should I call": the people I could write to;
+ * 3. a question about one person: who they are to me in my words, or their words to me;
  * 4. a counted sentence that says my data doesn't know: "I don't know yet", with a field when only I can tell;
  * 5. a line of my own that has every word I asked about beats a counted sentence ("когда я гулял с папой");
  * 6. a counted sentence, said short;
@@ -365,6 +415,12 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
     return { kind: 'held', quote: quote ?? null, note: null, writeTo: marks.gone.has(alone) ? writeTo(life, marks) : [alone, ...writeTo(life, marks).filter((name) => name !== alone)].slice(0, 3) };
   }
   if (asksWhoToWrite(given)) return { kind: 'held', quote: null, note: null, writeTo: writeTo(life, marks), open: true };
+
+  const person = personAsked(q, given);
+  if (person) {
+    const reply = personReply(life, marks, person.name, person.asks, russian, all);
+    return reply.kind === 'answer' || reply.kind === 'unknown' ? { ...reply, rest: show(reply.rest), ...(reply.kind === 'answer' ? { lines: show(reply.lines) } : {}) } : reply;
+  }
 
   if (a.kind === 'nothing') {
     const own = ownAnswer(q, life.found);
