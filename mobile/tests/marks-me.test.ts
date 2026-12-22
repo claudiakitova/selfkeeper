@@ -1,5 +1,7 @@
 // The marks hold on Me, the hard-day page, Something good, How I think, What made me well and My life so far: with one
-// person marked gone, one kept quiet, a year and a month in care, nothing of mine brings any of them up by itself.
+// person marked gone, one kept out of Today, a year and a month in care, nothing of mine brings any of them up by
+// itself. Since Dec 21, 2026 someone kept out of Today shows like anyone else where I go to look: Me's "My people",
+// What made me well, My life so far.
 // Mira's made-up life only.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -52,12 +54,13 @@ const OWN: OwnWord[] = [
 ];
 
 test('the marks hold: my people, on Me and on the hard-day page', () => {
-  // on Me someone who died is still one of my people; someone I keep quiet never is. On the hard-day page, neither.
-  assert.ok(!/Anna/.test(peopleLine(life, mine, TODAY)?.text ?? ''));
+  // on Me someone who died is still one of my people, and so is someone I keep out of Today. On the hard-day page,
+  // neither: that page comes to me by itself.
+  assert.ok(/Anna/.test(peopleLine(life, mine, TODAY)?.text ?? ''));
   assert.ok(!named(peopleLine(life, mine, TODAY, true)?.text ?? ''));
   let chose = mine;
   for (const name of [GONE, QUIET, 'Leo Hart']) chose = withMine(chose, mineKey.personClose(name), 'yes');
-  assert.equal(peopleLine(life, chose, TODAY)?.text, 'My people: Grandpa and Leo.');
+  assert.equal(peopleLine(life, chose, TODAY)?.text, 'My people: Grandpa, Anna and Leo.');
   assert.equal(peopleLine(life, chose, TODAY, true)?.text, 'My people: Leo.');
   const drafted = draftAbout({ life, work: files.work, ownWords: OWN, mine, today: TODAY, hardDay: true });
   assert.ok(!(drafted.people?.people ?? []).some(marked));
@@ -84,11 +87,14 @@ test('the marks hold: My life so far', () => {
   const sofar = lifeSoFar(life, photoMap);
   assert.ok(sofar);
   const shown = soFarShown(sofar, mine);
-  assert.ok(!shown.closest || !marked(shown.closest.name));
+  assert.ok(!shown.closest || shown.closest.name !== GONE);
   assert.ok(!shown.firstPhoto || !inMarkedTime(shown.firstPhoto.day));
   assert.ok(!shown.longestTrip || !inCare(mine, shown.longestTrip.start));
-  // on Mira's life each of the three is one of the marked: all left out
-  assert.deepEqual(shown, { firstPhoto: null, longestTrip: null, closest: null });
+  // on Mira's life the first photo and the longest trip are in care: left out. The one I wrote to most is Anna, whom I
+  // keep out of Today: she shows, since I came here to look
+  assert.deepEqual({ ...shown, closest: shown.closest?.name ?? null }, { firstPhoto: null, longestTrip: null, closest: QUIET });
+  // marked as died, she would be left out, not replaced by the next one
+  assert.equal(soFarShown(sofar, withMine(mine, mineKey.personGone(QUIET), 'March 2026')).closest, null);
 });
 
 test('the marks hold: How I think', () => {
@@ -104,8 +110,10 @@ test('the marks hold: What made me well', () => {
   const found = well(files, life);
   assert.ok(found);
   const shown = withMarks(found, mine);
-  assert.ok(!shown.sides.some((beside) => beside.sides.some(([label]) => named(label))));
-  assert.ok(!named(plainly(shown.sides).join(' ')));
+  // never someone who died; someone I keep out of Today may be named here, where I came to look
+  const gone = (text: string) => /Grandpa/.test(text);
+  assert.ok(!shown.sides.some((beside) => beside.sides.some(([label]) => gone(label))));
+  assert.ok(!gone(plainly(shown.sides).join(' ')));
   for (const kind of ['good', 'hard'] as const) assert.ok(!monthsShown(found.months, kind, mine).some(inMarkedTime));
 });
 

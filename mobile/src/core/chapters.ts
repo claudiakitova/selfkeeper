@@ -3,7 +3,7 @@
 // work on what I type on the phone, so the toolkit has no twin of them.
 
 import { homeRuns, type Life, type MonthView, type Note, type YearView } from './life.ts';
-import { marked, mineKey, said, type Mine } from './mine.ts';
+import { mineKey, said, type Mine } from './mine.ts';
 import { firstName } from './person.ts';
 import { chapters, leadOf, shorten, type Chapter } from './story.ts';
 
@@ -95,24 +95,24 @@ export function careWithin(mine: Mine, from: string, until: string, opened = '')
   return null;
 }
 
-/** Whether my words hold a mark My story keeps: a time I handle with care, or someone I keep quiet. */
+/** Whether my words hold a mark My story keeps: a time I handle with care. */
 function anyMark(mine: Mine): boolean {
-  for (const key of Object.keys(mine)) if (key.startsWith('care:') || (key.startsWith('person:') && key.endsWith(':quiet'))) return true;
+  for (const key of Object.keys(mine)) if (key.startsWith('care:')) return true;
   return false;
 }
 
 /**
- * A month as My story shows it, without the people I keep quiet in who I talked to: they are never ranked or named
- * by count there. Someone who has died stays, since they were there. The same month when nothing is left out.
+ * A month as My story shows it: everyone I talked to, someone I keep out of Today too. My story is where I go to look,
+ * and "Keep X out of Today" means only that the app won't bring X up by itself (Dec 21, 2026). Someone who has died
+ * stays, since they were there. Kept as a function for the month page and openYear; it now leaves nobody out.
  */
-export function openMonth<M extends Pick<MonthView, 'talk'>>(month: M, mine: Mine): M {
-  const talk = month.talk.filter(([name]) => !marked(mine, mineKey.personQuiet(name)));
-  return talk.length === month.talk.length ? month : { ...month, talk };
+export function openMonth<M extends Pick<MonthView, 'talk'>>(month: M, _mine: Mine): M {
+  return month;
 }
 
 /**
  * A year as its row on My story and its own page show it, with what I asked to keep out left out: a month I handle
- * with care, a trip that touches a time in care on any of its days, and the people I keep quiet. Its lead ("Mostly
+ * with care and a trip that touches a time in care on any of its days. Its lead ("Mostly
  * in ... Talked most with ...") and its home are worked out again from what is left, so a month in care feeds nothing.
  * A year whose own mark I opened on its page keeps its months; a month marked inside it is still left out. `homes`
  * (month → town) gives the home again; without it the year's home stays. The same year when nothing is left out.
@@ -260,12 +260,12 @@ export function chapterPeople(
 
 /**
  * Who was there in a chapter: three to five people by first name, as People shows them ("Leo", "Anna", "Grandpa"),
- * each with their whole name to open their page. Never someone I keep quiet; someone who has died is shown, since they
- * were there. Past the first three, only people I wrote with at least a tenth as much as the first. Two with the same
+ * each with their whole name to open their page. Someone I keep out of Today is shown (I came here to look), and so is
+ * someone who has died, since they were there. Past the first three, only people I wrote with at least a tenth as much as the first. Two with the same
  * first name are shown by their whole names.
  */
-export function whoWasThere(ranked: [string, number][], mine: Mine, most = 5): { name: string; shown: string }[] {
-  const people = ranked.filter(([name]) => !marked(mine, mineKey.personQuiet(name)));
+export function whoWasThere(ranked: [string, number][], _mine: Mine, most = 5): { name: string; shown: string }[] {
+  const people = ranked;
   const top = people[0]?.[1] ?? 0;
   const chosen = people.filter(([, n], i) => i < 3 || n * 10 >= top).slice(0, most);
   const first = chosen.map(([name]) => firstName({ name, group: false }));

@@ -8,7 +8,6 @@ import { Pressable, View } from 'react-native';
 
 import { count, monthTitle, when } from '../../../../core/dates.ts';
 import { careWithin } from '../../../../core/chapters.ts';
-import { marked, mineKey } from '../../../../core/mine.ts';
 import { tripCover } from '../../../../core/story.ts';
 import { dayName, tripPage, tripStep, type Written } from '../../../../core/trip.ts';
 import { Avatar, Button, Icon, Screen, T } from '../../../../ui/kit';
@@ -29,8 +28,9 @@ export default function TripScreen() {
   const { life, files, photos, mine } = useLife();
   const [open, setOpen] = useState(false);
   const page = useMemo(
-    () => (life ? tripPage(life, files, id, (p) => photos.get(p), (name) => marked(mine, mineKey.personQuiet(name))) : null),
-    [life, files, id, photos, mine],
+    // everyone who was there, someone I keep out of Today too: I came here to look (Dec 21, 2026)
+    () => (life ? tripPage(life, files, id, (p) => photos.get(p)) : null),
+    [life, files, id, photos],
   );
   const [allDays, setAllDays] = useState(false);
   const [allPhotos, setAllPhotos] = useState(false);

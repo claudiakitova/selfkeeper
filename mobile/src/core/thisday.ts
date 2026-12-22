@@ -239,11 +239,16 @@ function lineOfYear(life: Life, year: number, today: string, placeOf: (id: strin
 /**
  * This day, every year: one line per year my life covers, the newest first. A year's line is the best thing of that
  * exact day, or of the nearest day within three days (it then says which). Years with nothing near are folded, a run of
- * them into one quiet line ("2016 to 2019"): at forty years a line per empty year would be a wall of "nothing". A year
- * or a month I marked with care is left out altogether (no line saying it is closed: that would bring it up every day),
- * and a run of empty years goes on over it, so it never splits a run in two. A run starts and ends at years that are
- * not in care, so the words never hold the year itself ("2020 and 2021" would say it).
- * `years` is how many years the list covers.
+ * them into one quiet line ("2016 to 2019"): at forty years a line per empty year would be a wall of "nothing".
+ *
+ * Two kinds of year say nothing at all (Dec 21, 2026, from the testers):
+ * - a year whose day is after my data ends (`end`, from today.ts dataEnd): "2025: nothing kept" was untrue, my export
+ *   just stopped, and it led the page every day for a year. The line at the bottom of Today says where my data ends.
+ *   A line I wrote for that day still shows.
+ * - a year or a month I marked with care, and the empty years next to it: only years that truly hold nothing are
+ *   folded, so "2020 to 2022: nothing kept" never runs over 2021, and no "2022: nothing kept" and "2020: nothing kept"
+ *   stand around it pointing at it every day. Leaving out a few empty rows costs nothing; naming the gap costs a lot.
+ * `years` is how many years the rows cover.
  */
 export function yearLines(
   life: Life,
@@ -251,27 +256,36 @@ export function yearLines(
   placeOf: (id: string) => string | null | undefined = () => undefined,
   replies: Replied = [],
   mine: Mine = {},
+  end: string | null = null,
 ): { lines: YearLine[]; years: number } {
   const thisYear = Number(today.slice(0, 4));
   const lines: YearLine[] = [];
   let empty: string[] = [];
+  let years = 0;
   const fold = () => {
     if (empty.length) lines.push({ kind: 'nothing', years: empty, text: `${yearsText(empty)}: nothing kept` });
+    years += empty.length;
     empty = [];
   };
-  let years = 0;
+  // just past a year in care: the empty years under it say nothing either, until a year with a line
+  let nextToCare = false;
   for (const year of coveredYears(life, mine, thisYear)) {
     const y = String(year);
-    // a year with care, or this day's month with care: not on this page at all, and not a break in a run of empty
-    // years either, so the folded line around it never points at the year that is missing
-    if (inCare(mine, `${y}-${today.slice(5, 7)}`)) continue;
-    years++;
+    if (inCare(mine, `${y}-${today.slice(5, 7)}`)) {
+      empty = []; // the empty years just above it
+      nextToCare = true;
+      continue;
+    }
     const card = lineOfYear(life, year, today, placeOf, replies, mine);
     if (!card) {
-      empty.push(y);
+      const afterEnd = end !== null && `${y}${today.slice(4)}` > end;
+      if (afterEnd) fold();
+      else if (!nextToCare) empty.push(y);
       continue;
     }
     fold();
+    nextToCare = false;
+    years++;
     lines.push({ kind: 'memory', year: y, card });
   }
   fold();

@@ -125,8 +125,10 @@ test('the marks hold: questions and the example the Ask screen can offer', () =>
 });
 
 test('the marks hold: My life so far, lately, and the days of the year', () => {
+  // My life so far is where I go to look: Anna, kept out of Today, is still the one I wrote to most (Dec 21, 2026)
   const sofar = lifeSoFar(life, new Map(photos.map((p) => [p.id, p])), MINE);
-  assert.ok(sofar?.closest && !namesThem(sofar.closest.name), sofar?.closest?.name);
+  assert.equal(sofar?.closest?.name, 'Anna Berg');
+  assert.ok(lifeSoFar(life, new Map(photos.map((p) => [p.id, p])), { ...MINE, [mineKey.personGone('Anna Berg')]: 'yes' })?.closest?.name !== 'Anna Berg');
   assert.ok(!sofar?.longestTrip || !caredDay(sofar.longestTrip.start), sofar?.longestTrip?.start);
   assert.equal(lifeSoFar(life, new Map(photos.map((p) => [p.id, p])))?.closest?.name, 'Anna Berg', 'unmarked, she is the one');
   const recent = lately(life, '2026-12-13', MINE);

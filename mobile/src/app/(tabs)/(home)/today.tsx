@@ -1,7 +1,8 @@
 // Today: the page for this date. Under the date, one line about today that I can write, then this day in every year
 // my life covers, one line a year, newest first; then what's coming up (the next birthday of someone living always),
 // someone to get back in touch with, the one next step in building my digital self, and a quiet line when my data stops
-// long before today. On Sundays, this week in other years, under the years. Each part only when it has something. A note I just saved shows at the top until I leave.
+// long before today. On Sundays, this week in other years, under the years. Under them, one question for today (the
+// question card, moved here from Me on Dec 21, 2026). Each part only when it has something. A note I just saved shows at the top until I leave.
 // On the dates of someone I marked gone, the page is quiet: only them under the date, and my line.
 
 import { router, useFocusEffect } from 'expo-router';
@@ -16,6 +17,7 @@ import type { Mine } from '../../../core/mine.ts';
 import { backInTouch, dataEnd, dataNotice, dateLabel, greeting, newNote, upcoming, yearlyDates, type Coming } from '../../../core/today.ts';
 import { Label, Pill, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
+import { QuestionCard } from '../../../ui/questions/QuestionCard';
 import { Loading } from '../../../ui/start';
 import { BackInTouch } from '../../../ui/today/BackInTouch';
 import { BuildingCard, SampleCard } from '../../../ui/today/Building';
@@ -52,8 +54,6 @@ export default function Today() {
   useFocusEffect(useCallback(() => () => setSaved(null), []));
 
   const placeOf = useCallback((id: string) => photos.get(id)?.place, [photos]);
-  // this day in other years: from the index of moments built once for the life (Me has usually built it already)
-  const years = useMemo(() => (life ? yearLines(life, today, placeOf, files.replies, mine) : { lines: [], years: 0 }), [life, today, placeOf, files, mine]);
   // on Sundays, this week in other years: from the same index of moments, so no line is read again
   const week = useMemo(
     () => (life && isSunday(today) ? weekInOtherYears(life, today, placeOf, files.replies, mine) : []),
@@ -80,6 +80,13 @@ export default function Today() {
     };
   }, [life, today, files]);
   const ready = later?.for === today ? later : null;
+  // this day in other years: from the index of moments built once for the life (Me has usually built it already). It
+  // waits for where my data ends, so a year after it is never a row ("2025: nothing kept"), not even for a moment.
+  const end = ready ? ready.end : undefined;
+  const years = useMemo(
+    () => (life && end !== undefined ? yearLines(life, today, placeOf, files.replies, mine, end) : { lines: [], years: 0 }),
+    [life, today, placeOf, files, mine, end],
+  );
   const soon = useMemo(() => (life && ready ? upcoming(life, today, 3, files.replies, files.me, ready.dates, marks) : []), [life, today, files, ready, marks]);
   const lost = useMemo(() => (life && ready ? backInTouch(life, today, marks, ready.end) : null), [life, today, ready, marks]);
   const ends = ready?.ends ?? null;
@@ -137,6 +144,7 @@ export default function Today() {
         <>
           <ThisDay lines={years.lines} years={years.years} sample={sample} placeOf={placeOf} />
           <Week years={week} />
+          <QuestionCard />
           <ComingUp items={soon} />
           {lost ? <BackInTouch person={lost} /> : null}
         </>

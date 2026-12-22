@@ -35,6 +35,26 @@ export function greeting(hour: number, firstName?: string): string {
 // This day, every year, and the memories built on it (Me shows the first), live in thisday.ts.
 export { memories, type MemoryCard } from './thisday.ts';
 
+/**
+ * The daily question on Today, under On this day (it was on Me until Dec 21, 2026). Its name says what it is and never
+ * echoes "Ask myself", the field where I ask. On Today it is light: Save and Not today. "I'd rather not say" is only on
+ * the question's own page, with its bigger field. The question itself and what happens to my answer are
+ * core/questions.ts's rules; this is only which choices each place offers.
+ */
+export const QUESTION_LABEL = 'One question for today';
+
+/**
+ * What "Keep Anna out of Today" does, in one line under its checkbox (Dec 21, 2026): the app never brings her up by
+ * itself (Today, Me's memory and own sentence, the hard-day page, Something good, the daily question), and everywhere
+ * I go or ask she shows like anyone else (My story, People, Me's "My people", What made me well, My life so far, Ask).
+ */
+export function keepOutLine(first: string): string {
+  return `The app won’t bring ${first} up by itself. I can still find ${first} anywhere.`;
+}
+export function questionChoices(full: boolean): string[] {
+  return full ? ['Save', 'Not today', 'I’d rather not say'] : ['Save', 'Not today'];
+}
+
 // ---------- questions ----------
 
 /** Kinds of record that only count something: a month with only these isn't a month to ask about. */

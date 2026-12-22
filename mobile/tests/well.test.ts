@@ -92,7 +92,7 @@ test('too short a diary says nothing; numbers and words both count', () => {
   assert.ok(want.cases[1].well && want.cases[2].well);
 });
 
-test('with my marks: no comparison names someone gone or quiet, and no month in care is offered to tap', () => {
+test('with my marks: no comparison names someone gone, and no month in care is offered to tap', () => {
   const found: Well = {
     months: [
       ['2021-01', 5, 9, 'good'],
@@ -108,8 +108,11 @@ test('with my marks: no comparison names someone gone or quiet, and no month in 
       ]),
     ],
   };
-  let mine = withMine(withMine({}, mineKey.personGone('Grandpa'), 'yes'), mineKey.personQuiet('Daniel Ross'), 'yes');
+  let mine = withMine(withMine({}, mineKey.personGone('Grandpa'), 'yes'), mineKey.personGone('Daniel Ross'), 'yes');
   assert.deepEqual(withMarks(found, mine).sides, []);
+  // kept out of Today, Daniel is still named here, where I came to look (Dec 21, 2026)
+  mine = withMine(withMine({}, mineKey.personGone('Grandpa'), 'yes'), mineKey.personQuiet('Daniel Ross'), 'yes');
+  assert.equal(withMarks(found, mine).sides[0].sides.length, 2);
   mine = withMine({}, mineKey.personGone('Grandpa'), 'yes');
   assert.deepEqual(withMarks(found, mine).sides[0].sides.map(([label]) => label), ['Months I wrote most with Leo Hart', 'Months I wrote most with Daniel Ross']);
   assert.deepEqual(withMarks(found, {}), found);
