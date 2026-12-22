@@ -25,13 +25,10 @@ function useQuestions(): string[] {
   useEffect(() => {
     if (!life) return undefined;
     const day = localDay(Date.now());
-    // a line typed on Me changes `mine`; the questions stay as they are unless a mark of mine changed
-    if (kept && kept.life === life && kept.day === day && marksOf(kept.mine) === marksOf(mine)) {
-      setQuestions(kept.questions);
-      return undefined;
-    }
     const wait = setTimeout(() => {
-      kept = { life, day, mine, questions: todaysQuestions({ life, files, notes, mine, today: day }) };
+      // a line typed on Me changes `mine`; the questions stay as they are unless a mark of mine changed
+      const same = kept && kept.life === life && kept.day === day && marksOf(kept.mine) === marksOf(mine);
+      if (!kept || !same) kept = { life, day, mine, questions: todaysQuestions({ life, files, notes, mine, today: day }) };
       setQuestions(kept.questions);
     }, 0);
     return () => clearTimeout(wait);
