@@ -8,6 +8,7 @@
 // app, are records of the kind "my note", like the lines of my_events.csv. What I wrote in my chats is there too: each
 // reply of mine with the message before it, as a record of the kind "chat".
 
+import { danger, helpText } from './danger.ts';
 import { span, thousands, when, whole } from './dates.ts';
 import { homeRuns, mostCommon, moodLine, sleepLine, stepsLine, type Life, type Note } from './life.ts';
 import type { Counter, FileLife } from './readers.ts';
@@ -2036,6 +2037,8 @@ type Shown = {
   notice?: { title: string; line: string };
   summary?: string;
   alone?: boolean;
+  /** the words may mean someone is in danger (danger.ts): `summary` is how to reach a person now, and nothing else shows */
+  danger?: boolean;
   /** with `alone`: the question only I can answer, as the question card names it ("born"), so the screen can ask me */
   about?: string;
   /** with `summary`: how many of `top` are the lines the sentence rests on */
@@ -2077,6 +2080,10 @@ export async function answer(
   /** my marks (phone-only; marksOf): none on the computer */
   marks: Marks = NO_MARKS,
 ): Promise<Answer> {
+  if (danger(question)) {
+    const russian = inRussian(question);
+    return { kind: 'found', records: [], top: [], alone: true, danger: true, summary: helpText(russian), ...(russian ? { russian } : {}) };
+  }
   const said = summary(found, question, today, marks);
   const { meant } = corrected(found, question, today);
   const russian = inRussian(question);

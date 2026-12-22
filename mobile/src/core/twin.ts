@@ -10,6 +10,7 @@
 // trained, and nothing leaves the phone.
 
 import { inRussian, line, numbers, search, sentences, stem, STOP, type Entry, type Write } from './ask.ts';
+import { danger } from './danger.ts';
 import type { FileLife } from './readers.ts';
 import { casefold, splitLines, squash } from './text.ts';
 import { isCyrillic, nameKeys } from './words.ts';
@@ -506,6 +507,8 @@ export async function first(found: Pair[], person: string, write?: Write, chars 
 type Marked = { loose?: true; language?: 'en' | 'ru' };
 
 export type Draft =
+  /** the message may mean that whoever wrote it is in danger (danger.ts): no draft and no old reply */
+  | { kind: 'danger' }
   /** there are no replies of mine to learn from */
   | { kind: 'nothing' }
   /** no model, so what I answered to messages like this (maybe none) */
@@ -539,6 +542,7 @@ export async function draft(
   talk: Turn[] = [],
   chars = Infinity,
 ): Promise<Draft> {
+  if (danger(message)) return { kind: 'danger' };
   if (!found.length) return { kind: 'nothing' };
   let examples = similar(found, message, person);
   let marked: Marked = {};

@@ -25,9 +25,10 @@ from datetime import date, timedelta
 from pathlib import Path
 
 try:  # installed with pip: part of the lifekeeper package
-    from . import lifekeeper, words as ru
+    from . import danger, lifekeeper, words as ru
 except ImportError:  # run as a script from this folder
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import danger  # noqa: E402
     import lifekeeper  # noqa: E402
     import words as ru  # noqa: E402
 
@@ -1698,7 +1699,11 @@ def answer(found, question, write=None, limit=30, note=None, today=None):
     must not contradict. A sentence that says my records don't know stands alone. A corrected typo is said before all.
     When the question names a time and nothing shown is from then, a line says so (notice): "Nothing from June to August
     2026. My data ends in August 2025.", and for a season or holiday the same one earlier is shown instead (instead). A
-    question in Russian is answered in Russian (SAY, NOTICE)."""
+    question in Russian is answered in Russian (SAY, NOTICE).
+    Words that may mean someone is in danger ("I want to die", danger.py) come before all of it: how to reach a person
+    now, with no search and no model."""
+    if danger.danger(question):
+        return danger.help_text(in_russian(question))
     say = SAY["ru" if in_russian(question) else "en"]
     said = summary(found, question, today)
     head = "".join(say["read"].format(typed=typed, used=used) for typed, used in corrected(found, question, today)[1])

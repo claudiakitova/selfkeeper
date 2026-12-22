@@ -21,6 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MODEL_NAME, modelStatus, PHONE_CHARS, writeOnPhone, type ModelStatus } from '../../../../modules/on-device-model';
 import { answer, examples, goneSaid } from '../../../core/ask.ts';
 import { marksOf, ownRecords, withOwn } from '../../../core/mywords.ts';
+import { danger, helpWords } from '../../../core/danger.ts';
 import { lead, type LeadLife } from '../../../core/lead.ts';
 import { askLife, landing, questionById } from '../../../core/questions.ts';
 import { count, localDay } from '../../../core/dates.ts';
@@ -59,6 +60,7 @@ function spoken(reply: ReturnType<typeof lead> | undefined): string | undefined 
   if (!reply || reply.kind === 'written') return undefined;
   if (reply.kind === 'answer') return reply.say;
   if (reply.kind === 'unknown') return reply.why;
+  if (reply.kind === 'help') return undefined; // said by the screen, in the question's language
   return reply.quote ? `${reply.quote.who}: ${reply.quote.said}` : (reply.note ?? undefined);
 }
 
@@ -152,6 +154,12 @@ export default function Ask() {
       setText('');
       const matches = await answer(found, question, undefined, Infinity, 30, undefined, marks);
       const first = leadLife ? lead(matches, question, leadLife, marks) : undefined;
+      if (first?.kind === 'help') {
+        // words that may mean I'm in danger: how to reach a person now. No titles, no notes, and no AI after it
+        show({ result: matches, reply: first });
+        announce(helpWords(langOf(question) === 'ru').calm);
+        return;
+      }
       const undated = undatedFor(files, question, langOf(question) === 'ru', today); // shows and books without a date
       show({ result: matches, reply: first, undated });
       const listed = undated[0];
@@ -206,6 +214,10 @@ export default function Ask() {
     );
     setSaid((all) => [...all, first]);
     setText('');
+    if (first.result.kind === 'danger') {
+      announce(helpWords(langOf(message) === 'ru').worried);
+      return; // no draft for a message like that
+    }
     if (first.result.kind !== 'nothing' && first.result.examples.length) {
       announce(`${twinWords(langOf(message), MODEL_NAME, first.result).heading}: ${first.result.examples[0].reply}`);
     } else announce(twinWords(langOf(message), MODEL_NAME).never);
@@ -232,7 +244,8 @@ export default function Ask() {
       fromLink.current = true;
       reply(params.say, params.reply || null);
     } else if (params.q) {
-      if (!found.length && !undatedLine(files)) return; // titles without a date can be asked about too
+      // titles without a date can be asked about too, and words that may mean I'm in danger wait for nothing
+      if (!found.length && !undatedLine(files) && !danger(params.q)) return;
       fromLink.current = true;
       ask(params.q);
     } else if (params.listen) {
@@ -245,7 +258,7 @@ export default function Ask() {
   const lastAsked = asked.length ? asked[asked.length - 1] : null;
   // the questions to ask next search my life: once per answer, not on every letter typed in the box
   // a feeling held gets no questions about months and counts
-  const more = useMemo(() => (lastAsked && lastAsked.reply?.kind !== 'held' ? followUps(found, lastAsked, marks) : []), [found, lastAsked, marks]);
+  const more = useMemo(() => (lastAsked && lastAsked.reply?.kind !== 'held' && lastAsked.reply?.kind !== 'help' ? followUps(found, lastAsked, marks) : []), [found, lastAsked, marks]);
   // the screen is named for what the box does now
   const mode = drafting ? (writeFirst && !said.length ? 'first' : 'reply') : 'ask';
   const words = boxWords({ mode, person, drafted: said.length, asked: asked.length, listening });
@@ -254,9 +267,11 @@ export default function Ask() {
     ...asked.map((one) => ({ id: one.id, node: <LifeTurn asked={one} ask={ask} tell={tell} next={one === lastAsked && !said.some((s) => s.id > one.id) ? more : undefined} /> })),
     ...said.map((one) => ({ id: one.id, node: <TwinTurn said={one} /> })),
   ].sort((a, b) => a.id - b.id);
+  // after words that may mean I'm in danger, nothing else is offered
+  const held = lastAsked?.reply?.kind === 'help' && !said.some((one) => one.id > lastAsked.id);
   // Draft my reply shows before the first question, and stays once I came for it (from a person, from My twin, or
   // after a first draft). Under an answer about something else it would only be in the way.
-  const canDraft = replies.length > 0 && (asked.length === 0 || drafting || said.length > 0 || params.reply !== undefined);
+  const canDraft = !held && replies.length > 0 && (asked.length === 0 || drafting || said.length > 0 || params.reply !== undefined);
 
   return (
     <KeyboardAvoidingView

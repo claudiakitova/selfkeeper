@@ -19,7 +19,7 @@ import { replyWords, type Lang } from './say.ts';
 /** A question I can answer right here: the card's question, as core/questions.ts has it. */
 export type Tell = { words: string; hint: string; askYear: boolean; keep: (words: string, year: string) => void; again: () => void };
 
-export function ReplyCard({ reply, lang, tell }: { reply: Exclude<Reply, { kind: 'written' }>; lang: Lang; tell?: Tell | null }) {
+export function ReplyCard({ reply, lang, tell }: { reply: Exclude<Reply, { kind: 'written' | 'help' }>; lang: Lang; tell?: Tell | null }) {
   const say = replyWords(lang);
   if (reply.kind === 'held') return <Held reply={reply} lang={lang} />;
   if (reply.kind === 'unknown') {

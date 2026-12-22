@@ -11,10 +11,12 @@
 // the last time I saw someone, my best month and the rest) are answers.ts shapes, with their twins in answers.py.
 
 import { asking, inRussian, stem, words, type Answer, type Asking, type Entry, type Marks } from './ask.ts';
+import { danger } from './danger.ts';
 import { when } from './dates.ts';
 import { moodWord } from './answers.ts';
+import { telLink } from './call.ts';
 import { mineKey, said, saidUnder, type Mine } from './mine.ts';
-import { theirWords, warmth } from './people.ts';
+import { phoneOf, theirWords, warmth } from './people.ts';
 import type { Pair } from './twin.ts';
 import * as ru from './words.ts';
 
@@ -42,6 +44,9 @@ export type Reply =
   | { kind: 'answer'; say: string; from: From; lines: Entry[]; rest: Entry[]; full?: string; tell?: string }
   /** nothing close enough: "I don't know yet", why, and what came close. `tell`: as above. */
   | { kind: 'unknown'; why: string; rest: Entry[]; tell?: string }
+  /** words that may mean someone is in danger (danger.ts): how to reach a person now, and nothing beside it. `call` are
+   * my people with a number I typed, the ones I chose first; `near` are people I could write to when no one has one */
+  | { kind: 'help'; call: { name: string; number: string }[]; near: string[] }
   /** a feeling or a name alone: one kind line (theirs, or a note of mine), and the people I could write to */
   | { kind: 'held'; quote: Quote | null; note: string | null; writeTo: string[]; open?: boolean };
 
@@ -290,6 +295,17 @@ export function writeTo(life: Pick<LeadLife, 'people' | 'mine'>, marks: Marks, l
     .map((person) => person.name);
 }
 
+/** Who I can reach now: up to three people whose number I typed (never someone who has died or that I keep out of
+ * Today), and when there are none, two people I could write to. */
+export function help(life: Pick<LeadLife, 'people' | 'mine'>, marks: Marks): Extract<Reply, { kind: 'help' }> {
+  const names = writeTo(life, marks, Infinity);
+  const call = names.flatMap((name) => {
+    const number = phoneOf(life.mine, name);
+    return number && telLink(number) ? [{ name, number }] : [];
+  });
+  return { kind: 'help', call: call.slice(0, 3), near: call.length ? [] : names.slice(0, 2) };
+}
+
 /** Whether a day falls in a year or month I handle with care. */
 const inCare = (marks: Marks, day: string) => marks.care.has(day.slice(0, 4)) || marks.care.has(day.slice(0, 7));
 
@@ -405,6 +421,7 @@ function quotes(sentence: string, entry: Entry): boolean {
 
 /**
  * What Ask says first for a question, from the answer it found (ask.ts: answer) and my life. In this order:
+ * 0. words that may mean someone is in danger: how to reach a person now, before anything else;
  * 1. a feeling, a tired word or a name alone is held: one kind line and two plain choices;
  * 2. "who should I call": the people I could write to;
  * 3. a question about one person: who they are to me in my words, or their words to me;
@@ -415,6 +432,7 @@ function quotes(sentence: string, entry: Entry): boolean {
  * 8. the closest line that isn't a count, when it's close enough; else "I don't know yet".
  */
 export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Reply {
+  if (danger(given)) return help(life, marks);
   if (a.kind === 'written') return { kind: 'written' };
   const russian = inRussian(given);
   const q = asking(life.found, given, life.today);

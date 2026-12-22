@@ -10,6 +10,7 @@ import { when } from '../../core/dates.ts';
 import type { Draft, Pair } from '../../core/twin.ts';
 import { Avatar, Button, Card, Group, Label, T } from '../kit';
 import { type, useColors } from '../theme';
+import { Help } from './Help';
 import { dateIn, fold, langOf, twinWords, type Lang } from './say.ts';
 import { Theirs, Turn, Writing } from './thread';
 
@@ -28,9 +29,9 @@ export type Said = {
 export function TwinTurn({ said }: { said: Said }) {
   const c = useColors();
   const { result } = said;
-  const examples = result.kind === 'nothing' ? [] : result.examples;
+  const examples = 'examples' in result ? result.examples : [];
   const lang = langOf(said.message);
-  const say = twinWords(lang, MODEL_NAME, result.kind === 'nothing' ? {} : result);
+  const say = twinWords(lang, MODEL_NAME, 'examples' in result ? result : {});
   const share = (text: string) => Share.share({ message: text }).catch(() => undefined);
   return (
     <Turn>
@@ -45,6 +46,7 @@ export function TwinTurn({ said }: { said: Said }) {
           </Theirs>
         </View>
       </View>
+      {result.kind === 'danger' ? <Help lang={lang} worried /> : null}
       {said.writing ? <Writing text={say.writing} /> : null}
       {/* a new reply or a new result is read out by a screen reader when it comes */}
       <View aria-live="polite" style={styles.turn}>
@@ -72,7 +74,7 @@ export function TwinTurn({ said }: { said: Said }) {
             <Label>{say.heading}</Label>
             <Past examples={examples} lang={lang} />
           </>
-        ) : said.writing || result.kind === 'written' ? null : (
+        ) : said.writing || result.kind === 'written' || result.kind === 'danger' ? null : (
           <Card>
             <T kind="subheading">{say.never}</T>
             <T kind="small" soft>
