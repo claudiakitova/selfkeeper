@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { count, joined, monthTitle, noteDate, photoDay, span, thousands, when } from '../src/core/dates.ts';
+import { count, joined, monthTitle, noteDate, photoDay, pictureDay, span, thousands, when } from '../src/core/dates.ts';
 
 const fixtures = JSON.parse(readFileSync(new URL('fixtures/dates.json', import.meta.url)).toString());
 
@@ -26,6 +26,10 @@ test("a camera's unset clock isn't a date", () => {
   assert.equal(photoDay('1970-01-01'), null);
   assert.equal(photoDay('0000-00-00'), null);
   assert.equal(photoDay('2019-06-14'), '2019-06-14');
+  assert.equal(pictureDay('2009:07:14 18:30:05'), '2009-07-14');
+  assert.equal(pictureDay('0000:00:00 00:00:00'), null);
+  assert.equal(pictureDay('2000:01:01 00:00:00'), null);
+  assert.equal(pictureDay(undefined), null);
   assert.equal(photoDay('2999-06-14', 2026), null);
 });
 
