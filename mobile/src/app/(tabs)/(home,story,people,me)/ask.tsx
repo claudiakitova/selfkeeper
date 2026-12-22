@@ -288,7 +288,12 @@ export default function Ask() {
   const lastAsked = asked.length ? asked[asked.length - 1] : null;
   // the questions to ask next search my life: once per answer, not on every letter typed in the box
   // a feeling held gets no questions about months and counts
-  const more = useMemo(() => (lastAsked && lastAsked.reply?.kind !== 'held' && lastAsked.reply?.kind !== 'help' ? followUps(found, lastAsked, marks) : []), [found, lastAsked, marks]);
+  // nor do "I don't know yet" and what my own words settle: the closest lines' months have nothing to do with "who am I"
+  const more = useMemo(() => {
+    const first = lastAsked?.reply;
+    if (!lastAsked || first?.kind === 'held' || first?.kind === 'help' || first?.kind === 'unknown' || (first?.kind === 'answer' && first.sure)) return [];
+    return followUps(found, lastAsked, marks);
+  }, [found, lastAsked, marks]);
   // the screen is named for what the box does now
   const mode = drafting ? (writeFirst && !said.length ? 'first' : 'reply') : 'ask';
   const words = boxWords({ mode, writes: status === 'ready', person, drafted: said.length, asked: asked.length, listening });
