@@ -1,14 +1,16 @@
 // A page about one person I wrote to, or one group chat, led by what I'd want to remember before I call them: the
-// name, who they are to me in my own words (or a quiet way to say it right there), then a few sentences: the last thing
-// we said and when, their birthday when my life says it, how we met when a note of mine says it. Then a button to draft
-// my reply or write first (never sent), the warmest things they wrote me, my last answers to them, my own notes and
-// posts that name them, and, folded, when we talked (the numbers, by year and our busiest months). Low on the page, my
-// quiet marks: one of my people, keep out of Today, has died. Someone I said has died gets a quiet page: the line that
-// says it in my words in place of the card, no draft button, no counts, no "last on". Parts with nothing in them
-// aren't shown. People, Me, Today and a month's "Who I talked to" open it.
+// name, who they are to me in my own words (or a quiet way to say it right there), "Call Leo" once I typed a number, then
+// a few sentences: the last thing we said and when, their birthday when my life says it, how we met when a note of mine
+// says it. Then a button that helps me answer or write (never sent), the warmest things they wrote me, more of my replies
+// to them, my own lines that name them, newest first (notes, posts, my lines about a day), and, folded, when we talked
+// (the numbers, by year and our busiest months). Each exchange shows once. Low on the page, my quiet marks (one of my
+// people, keep out of Today), the other names I call them, a second name in my chats, and last, apart, that they have
+// died. Someone I said has died gets a quiet page: the line that says it in my words in place of the card, no call, no
+// draft button, no counts, no "last on". Parts with nothing in them aren't shown. People, Me, Today and a month's "Who I
+// talked to" open it.
 //
-// Everything down to the draft button shows at once. Their warm words read all my replies to them, so they and my last
-// answers come in together just after the page shows, kept per person so the second visit has them at once.
+// Everything down to the draft button shows at once. Their warm words read all my replies to them, so they and my other
+// replies come in together just after the page shows, kept per person so the second visit has them at once.
 // Finding my notes that name them reads every line of my life, so it waits until the page is on screen; the notes and
 // the fold then come in together below everything already shown. What every page needs once (all lines, all
 // replies, all birthdays) is kept per life.
@@ -20,8 +22,25 @@ import { Text, useWindowDimensions, View } from 'react-native';
 import { records, type Entry } from '../../../../core/ask.ts';
 import type { Life, Note } from '../../../../core/life.ts';
 import type { FileLife } from '../../../../core/readers.ts';
+import { modelStatus } from '../../../../../modules/on-device-model';
 import { chatName } from '../../../../core/me.ts';
-import { beforeCall, goneLine, goneWhen, howWeMet, isGone, keepTheirWords, outOfCare, theirWordsKept, whenWeTalked, type Warm } from '../../../../core/people.ts';
+import { myPeopleNow } from '../../../../core/mypeople.ts';
+import {
+  beforeCall,
+  calledNames,
+  dayLines,
+  eachOnce,
+  goneLine,
+  goneWhen,
+  howWeMet,
+  isGone,
+  keepTheirWords,
+  outOfCare,
+  phoneOf,
+  theirWordsKept,
+  whenWeTalked,
+  type Warm,
+} from '../../../../core/people.ts';
 import {
   birthdayLine,
   birthdaysKept,
@@ -46,7 +65,7 @@ import { Avatar, Button, Card, Screen, T, whole } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
 import { Fold } from '../../../../ui/me/parts';
 import { MonthRows, Replies, SectionHeading, YearBars } from '../../../../ui/person';
-import { BeforeCallCard, Marks, TheirWords, WhoLine } from '../../../../ui/people/parts';
+import { BeforeCallCard, Died, Marks, OtherNames, PhoneLine, TheirWords, WhoLine } from '../../../../ui/people/parts';
 import { SamePerson } from '../../../../ui/people/same';
 import { type, useColors } from '../../../../ui/theme';
 
@@ -75,7 +94,7 @@ function keep<K extends object, V>(map: WeakMap<K, V>, key: K, make: () => V): V
 
 export default function PersonPage() {
   const { name: asked } = useLocalSearchParams<{ name: string }>();
-  const { life, files, notes, mine } = useLife();
+  const { life, files, notes, mine, today } = useLife();
   // a name I joined to another one opens the page of the name I kept
   const name = asked ? keptName(mine, asked) : asked;
   const [shown, setShown] = useState(FIRST);
@@ -84,9 +103,14 @@ export default function PersonPage() {
   const stacked = isStacked(width, fontScale);
   const listed = life?.people.find((p) => p.name === name);
   // called by the first name, or by the whole name when someone else in my chats has the same first name
-  const person = useMemo(() => (life && listed ? { ...listed, short: shortName(listed, life.people) } : undefined), [life, listed]);
+  // and the other names my lines may use for them, as one string, so typing about someone else reads nothing again
+  const also = life && listed ? calledNames(mine, listed, life.people).join('\n') : '';
+  const person = useMemo(
+    () => (life && listed ? { ...listed, short: shortName(listed, life.people), also: also ? also.split('\n') : [] } : undefined),
+    [life, listed, also],
+  );
   const found = useMemo(() => keep(allPairs, files, () => pairs(files)), [files]);
-  const replies = useMemo(() => (person ? lastReplies(found, person, mine) : []), [found, person, mine]);
+  const replies = useMemo(() => (person ? lastReplies(found, person, mine, 200) : []), [found, person, mine]);
   // their warm words read all my replies to them (a long chat has thousands): worked out just after the page shows, kept
   // per person, so the second time they are there at once
   const keptWarm = person ? theirWordsKept(found, person.name) : undefined;
@@ -105,6 +129,19 @@ export default function PersonPage() {
   const months = useMemo(() => (person ? busiestToShow(busiestMonths(files.talk, person.name)) : []), [files, person]);
   // from my notes in the months only (a few hundred), so it's there as the page opens
   const met = useMemo(() => (life && person ? howWeMet(life, person, mine) : null), [life, person, mine]);
+
+  const ofMine = useMemo(() => (life ? myPeopleNow(life, mine, today) : []), [life, mine, today]);
+  // my lines about a day that name them are with my words, not my notes: few, so read at once
+  const myDays = useMemo(() => (person ? mentions(dayLines(mine), person) : []), [mine, person]);
+  // the button promises a draft only where the phone has its own AI
+  const [writes, setWrites] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void modelStatus().then((status) => live && setWrites(status === 'ready'));
+    return () => {
+      live = false;
+    };
+  }, []);
 
   // my notes that name them, once the page is on screen; kept with whose they are, so another person's never show
   const [named, setNamed] = useState<{ who: string; entries: Entry[] } | null>(null);
@@ -130,8 +167,12 @@ export default function PersonPage() {
 
   const title = chatName(person);
   const first = firstName(person);
-  const button = draftButton(person, end);
-  const ready = named?.who === person.name ? outOfCare(named.entries, (e) => e.day, mine) : null;
+  const button = draftButton(person, end, writes);
+  // newest first: the line I wrote yesterday is on top, not under twenty years of notes
+  const ready =
+    named?.who === person.name
+      ? outOfCare([...named.entries, ...myDays], (e) => e.day, mine).sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0))
+      : null;
   // someone who has died: the page goes quiet, no draft, no counts, no "last on" as if waiting
   const gone = isGone(mine, person.name);
   const more = ready ? Math.min(STEP, ready.length - shown) : 0;
@@ -139,7 +180,8 @@ export default function PersonPage() {
   // already shown moves
   const allWarm = keptWarm ?? (laterWarm?.who === person.name ? laterWarm.warm : null);
   // nothing from a year or a month I handle with care
-  const warm = allWarm ? outOfCare(allWarm, (w) => w.day, mine) : null;
+  const once = allWarm ? eachOnce(gone ? null : (replies[0] ?? null), outOfCare(allWarm, (w) => w.day, mine), replies) : null;
+  const warm = once?.warm;
   const talked = whenWeTalked(person, years, months, mine);
 
   return (
@@ -158,6 +200,7 @@ export default function PersonPage() {
         </View>
       </View>
       <WhoLine key={person.name} person={person} named={ready} />
+      <PhoneLine key={`phone:${person.name}`} person={person} />
       {gone ? (
         <T>{goneLine(person, goneWhen(mine, person.name))}</T>
       ) : (
@@ -169,9 +212,13 @@ export default function PersonPage() {
           <Button
             title={button.title}
             icon="message"
+            // with a number, calling is the one thing this page asks for
+            kind={phoneOf(mine, person.name) ? 'plain' : 'primary'}
             onPress={() => goTo({ pathname: '/ask', params: button.first ? { reply: person.name, first: '1' } : { reply: person.name } })}
           />
-          <T style={{ textAlign: 'center' }}>Only a draft, for me to read. Nothing is sent.</T>
+          <T kind="small" soft style={{ textAlign: 'center' }}>
+            {button.line}
+          </T>
         </View>
       ) : null}
 
@@ -185,16 +232,16 @@ export default function PersonPage() {
         </>
       ) : null}
 
-      {warm && replies.length ? (
+      {once?.replies.length ? (
         <>
-          <SectionHeading title={repliesHeading(person)} />
-          <Replies found={replies} first={first} />
+          <SectionHeading title={repliesHeading(person, !gone)} />
+          <Replies found={once.replies} first={first} />
         </>
       ) : null}
 
       {ready?.length ? (
         <>
-          <SectionHeading title={`My notes and posts that name ${first}`} />
+          <SectionHeading title={`What I wrote that names ${first}`} />
           <Lines entries={ready.slice(0, shown)} />
           {more > 0 ? <Button title={`Show ${more} more`} kind="quiet" onPress={() => setShown(shown + STEP)} /> : null}
         </>
@@ -216,8 +263,12 @@ export default function PersonPage() {
         <T soft>{talked.line}</T>
       ) : null}
 
-      <Marks key={person.name} person={person} />
-      <SamePerson key={`same:${person.name}`} life={life} person={person} />
+      <Marks key={person.name} person={person} ofMine={ofMine} />
+      <View>
+        <OtherNames key={`names:${person.name}`} person={person} />
+        <SamePerson key={`same:${person.name}`} life={life} person={person} />
+      </View>
+      <Died key={`died:${person.name}`} person={person} />
     </Screen>
   );
 }

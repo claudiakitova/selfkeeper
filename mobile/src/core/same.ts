@@ -6,6 +6,8 @@
 //
 // Kept in my own words store (mine.ts) under my own prefixes, not mine.ts's keys yet:
 //   "same:<joined name>" → the name it joins (the name I keep), as People lists both
+//   "samegave:<joined name>" → which of its words the kept name was given when they were joined, so parting takes
+//                          exactly those back and nobody is left with someone else's number
 //   "notsame:<a>\n<b>"   → "yes": I said these two are different people (a and b in code-point order), never asked again
 // Only what I said joins anyone: suggestions are only suggestions, each joined by my own tap.
 //
@@ -17,8 +19,13 @@ import { marked, mineKey, said, type Mine } from './mine.ts';
 import { casefold } from './text.ts';
 import type { FileLife, Reply } from './readers.ts';
 
+/** Other names I call someone, in one line ("Ivan Petrovich, Gramps"). A key of People's own, not one of mine.ts's (the lead
+ * may add it there as `personNames`); read with people.ts: alsoCalled. */
+export const namesKey = (name: string) => `person:${name}:names`;
+
 export const SAME = 'same:';
 export const NOT_SAME = 'notsame:';
+const GAVE = 'samegave:';
 
 /** The key that says `joined` is the same person as the name it holds. */
 export const sameKey = (joined: string) => `${SAME}${joined}`;
@@ -156,13 +163,14 @@ export function hideJoined(mine: Mine, text: string): Mine {
 }
 
 /** The kinds of words a person has in mine.ts, which follow the kept name when two are joined. */
-const PERSON_WORDS = [mineKey.personIs, mineKey.personClose, mineKey.personQuiet, mineKey.personGone];
+const PERSON_WORDS = [mineKey.personIs, mineKey.personClose, mineKey.personQuiet, mineKey.personGone, mineKey.personPhone, namesKey];
 
 /**
  * What to write to my words store to join `joined` to `kept`: the join itself, and the other name's words copied to the
  * kept name where the kept name has none. When both have words of one kind, the kept name's own words stay: they are
  * the ones I see on the page I keep (so "my friend from school" on Anna Berg stays, and "Instagram" on her handle is not
- * lost: it comes back if I take the two apart). Anything joined to `joined` before now follows it to `kept`.
+ * lost: it comes back if I take the two apart). Anything joined to `joined` before now follows it to `kept`. What the
+ * kept name was given is written down, for parting.
  * As [key, words] pairs, for setMine one by one. Nothing when the two are one name or either is a group chat.
  */
 export function joining(mine: Mine, joined: string, kept: string): [string, string][] {
@@ -174,7 +182,25 @@ export function joining(mine: Mine, joined: string, kept: string): [string, stri
     const theirs = said(mine, key(joined));
     if (theirs && !said(mine, key(target))) out.push([key(target), theirs]);
   }
+  if (out.length) out.push([`${GAVE}${joined}`, JSON.stringify(out)]);
   out.push([sameKey(joined), target]);
+  return out;
+}
+
+/**
+ * What to write to my words store to take `joined` apart from the name it was joined to: the join goes, and so does each
+ * thing the kept name was given from `joined` that I haven't changed since. Without this, Leo Hart would keep the number I
+ * typed for the other Leo, or stay marked as died because someone else did. `joined` has all its own words back
+ * (hideJoined only hid them). As [key, words or null] pairs, for setMine one by one.
+ */
+export function parting(mine: Mine, joined: string): [string, string | null][] {
+  const out: [string, string | null][] = [];
+  const gave = said(mine, `${GAVE}${joined}`);
+  if (gave) {
+    for (const [key, words] of JSON.parse(gave) as [string, string][]) if (said(mine, key) === words) out.push([key, null]);
+    out.push([`${GAVE}${joined}`, null]);
+  }
+  out.push([sameKey(joined), null]);
   return out;
 }
 
@@ -230,6 +256,18 @@ const MARKS = /\p{M}+/gu;
 const NOT_LETTERS = /[^\p{L}\p{N}]+/u;
 const HANDLE = /^[^\s]+$/u;
 const HANDLE_SIGNS = /[._\d@]/u;
+
+/** Short forms that are also everyday words at the start of a sentence ("Will it rain?"), never looked for in my lines. */
+const EVERYDAY = new Set(['will', 'bill', 'rob']);
+
+/** The other forms of a first name, written as names: "Anna" gives Ann, Anya, Аня and the rest. None for a name not in the
+ * table, and never one that is also an everyday word. */
+export function shortForms(first: string): string[] {
+  const word = casefold(first);
+  const plain = CANONICAL.get(word);
+  if (!plain) return [];
+  return [...CANONICAL].filter(([form, to]) => to === plain && form !== word && !EVERYDAY.has(form)).map(([form]) => form[0].toUpperCase() + form.slice(1));
+}
 
 /** A name's words, lower case, without accents: "José María" → ["jose", "maria"]; "anna.berg.design" → its three. */
 export function nameWords(name: string): string[] {

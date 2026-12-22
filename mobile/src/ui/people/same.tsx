@@ -14,10 +14,10 @@ import {
   joins,
   joinWords,
   notSameKey,
+  parting,
   pairsOf,
   sameLine,
   sameSuggestions,
-  sameKey,
   suggestWords,
   type Maybe,
 } from '../../core/same.ts';
@@ -125,7 +125,7 @@ export function SamePerson({ life, person }: { life: Life; person: Person }) {
           <Quiet
             title="These are two different people"
             label={`${here} and ${other} are two different people`}
-            onPress={() => setMine(sameKey(other), null)}
+            onPress={() => parting(mine, other).forEach(([key, words]) => setMine(key, words))}
           />
         </View>
       ))}

@@ -21,8 +21,6 @@ import {
   isClose,
   isGone,
   isQuiet,
-  myPeople,
-  suggestClose,
   outOfTouch,
   sourceWords,
   stillInTouch,
@@ -38,7 +36,15 @@ import {
   whenWeTalked,
   whoWords,
   whoSuggestions,
+  alsoCalled,
+  calledNames,
+  dayLines,
+  eachOnce,
+  numberProblem,
+  numberWords,
+  phoneOf,
 } from '../src/core/people.ts';
+import { joining, namesKey } from '../src/core/same.ts';
 import { Towns } from '../src/core/places.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 
@@ -191,7 +197,9 @@ test('before I call: the last thing we said and when, in sentences; both dates w
   // our last message is newer than my last answer: "last time" never claims more than the life has
   const older = beforeCall(anna, last, null);
   assert.equal(older.last, 'We last wrote on Aug 28, 2025.');
-  assert.equal(older.theirs, 'On Aug 21, 2025, Anna wrote: Coffee on Saturday?');
+  assert.equal(older.before, 'Before that, on Aug 21, 2025:');
+  assert.equal(older.theirs, 'Anna wrote: Coffee on Saturday?');
+  assert.equal(card.before, null);
   const none = beforeCall(anna, null, null);
   assert.equal(none.last, 'We last wrote on Aug 28, 2025.');
   assert.equal(none.theirs, null);
@@ -233,43 +241,6 @@ test('the page of someone who has died shows the years we wrote in words: no fol
   assert.deepEqual({ fold: gone.fold, years: gone.years, months: gone.months, detail: gone.detail }, { fold: false, years: [], months: [], detail: '' });
   assert.equal(gone.line, `We wrote from ${grandpa.first.slice(0, 4)} to ${grandpa.last.slice(0, 4)}.`);
   assert.doesNotMatch(gone.line, /\d{5}|message|,/);
-});
-
-test('my people: only the ones I chose, A to Z', () => {
-  const mine = withMine(withMine({}, mineKey.personClose('Leo Hart'), 'yes'), mineKey.personClose('Grandpa'), 'yes');
-  assert.deepEqual(myPeople(life.people, mine).map((p) => p.name), ['Grandpa', 'Leo Hart']);
-  assert.deepEqual(myPeople(life.people, {}), []);
-});
-
-test('my people, suggested: the few I wrote with most in my last year of chats, never chosen for me', () => {
-  const first = suggestClose(life, {});
-  assert.ok(first.length > 0 && first.length <= 4);
-  assert.ok(!first.some((name) => name.endsWith('(group)')));
-  // most first, by the twelve months up to my newest chat month (Aug 2025), not up to today
-  const total = (name: string) => {
-    let n = 0;
-    for (const [month, view] of life.months) if (month > '2024-08' && month <= '2025-08') for (const [who, k] of view.talk) if (who === name) n += k;
-    return n;
-  };
-  for (let i = 1; i < first.length; i++) assert.ok(total(first[i - 1]) >= total(first[i]));
-  // someone I chose, someone who has died or that I keep out of Today is not suggested again
-  let mine: Mine = withMine({}, mineKey.personClose(first[0]), 'yes');
-  mine = withMine(mine, mineKey.personGone(first[1]), 'yes');
-  const next = suggestClose(life, mine);
-  assert.ok(!next.includes(first[0]) && !next.includes(first[1]));
-  assert.deepEqual(suggestClose({ months: new Map(), people: [] }, {}), []);
-});
-
-test('People with 1,200 people: my people and the suggestions are found at once', () => {
-  const many: Person[] = [];
-  for (let i = 0; i < 1200; i++) many.push({ name: `Person ${i}`, first: '2010-01-01', last: '2025-08-01', messages: i, mine: 0, busiest: '2020', group: false });
-  let mine: Mine = {};
-  for (let i = 0; i < 1200; i += 100) mine = withMine(mine, mineKey.personClose(`Person ${i}`), 'yes');
-  const start = performance.now();
-  for (let n = 0; n < 50; n++) myPeople(many, mine);
-  const took = (performance.now() - start) / 50;
-  assert.equal(myPeople(many, mine).length, 12);
-  assert.ok(took < 20, `took ${took} ms`);
 });
 
 test('who someone is to me is asked in the past tense once I said they have died, everywhere it is said', () => {
@@ -321,8 +292,7 @@ test('the marks hold: no one gone or quiet, and nothing from a year or a month i
   const marked = (name: string) => name === 'Grandpa' || name === 'Daniel Ross';
   const cared = (day: string) => day.startsWith('2021') || day.startsWith('2024-09');
 
-  // People: suggestions and Lately never name them
-  assert.ok(!suggestClose(life, mine).some(marked));
+  // People: Lately never names them
   const recent = lately(life, '2026-12-13');
   assert.ok(recent && recent.people.some(([name]) => name === 'Grandpa'), 'Mira wrote with Grandpa lately');
   assert.ok(!stillInTouch(recent.people, ([name]) => name, mine).some(([name]) => marked(name)));
@@ -346,7 +316,7 @@ test('the marks hold: no one gone or quiet, and nothing from a year or a month i
     const met = howWeMet(life, person, mine);
     assert.ok(!met || !cared(met.day));
     const card = beforeCall(person, lastReplies(found, person, mine)[0] ?? null, met);
-    assert.doesNotMatch([card.theirs, card.mine, card.met].join(' '), /2021|Sep \d+, 2024/);
+    assert.doesNotMatch([card.before, card.theirs, card.mine, card.met].join(' '), /2021|Sep \d+, 2024/);
     const talked = whenWeTalked(person, byYear(files.talk, person.name), busiestMonths(files.talk, person.name), mine);
     assert.ok(!talked.years.some((y) => cared(y.year)) && !talked.months.some((m) => cared(m.month)), person.name);
     if (person.name === 'Grandpa') assert.deepEqual([talked.fold, talked.years.length, talked.months.length, /\d{5}|,|message/.test(talked.line)], [false, 0, 0, false]);
@@ -361,15 +331,104 @@ test('the marks hold: no one gone or quiet, and nothing from a year or a month i
   // where I ask by name: finding him, choosing him, his own page saying it in my words
   assert.deepEqual(findPeople(life.people, 'Grandpa').people.map((p) => p.name), ['Grandpa']);
   assert.deepEqual(findPeople(life.people, 'Daniel').people.map((p) => p.name), ['Daniel Ross']);
-  assert.deepEqual(myPeople(life.people, withMine(mine, mineKey.personClose('Grandpa'), 'yes')).map((p) => p.name), ['Grandpa']);
   assert.equal(goneLine(grandpa, goneWhen(mine, 'Grandpa')), 'Grandpa died in March 2026.');
 });
 
 test('saying someone has died is worded as something I do, never as news', () => {
   assert.deepEqual(diedWords('Anna'), {
     say: 'Say that Anna has died',
+    back: 'I can take this back here at any time.',
     ask: 'When Anna died, in my words, if I want to say.',
     field: 'When Anna died, if I want to say',
+    example: 'For example, March 2024',
+    save: 'Save that Anna has died',
+    change: 'Save when Anna died',
   });
   assert.match(diedWords('Anna').say, /^Say that /);
+});
+
+test('the number I typed: called while they live, never once I said they have died, back when that was a mistake', () => {
+  let mine: Mine = withMine({}, mineKey.personPhone('Leo Hart'), ' +1 202 555 0143 ');
+  assert.equal(phoneOf(mine, 'Leo Hart'), '+1 202 555 0143');
+  assert.equal(phoneOf(mine, 'Anna Berg'), null);
+  mine = withMine(mine, mineKey.personGone('Leo Hart'), 'yes');
+  assert.equal(phoneOf(mine, 'Leo Hart'), null);
+  mine = withMine(mine, mineKey.personGone('Leo Hart'), null);
+  assert.equal(phoneOf(mine, 'Leo Hart'), '+1 202 555 0143');
+  // what can't be called says so; empty takes the number off
+  assert.equal(numberProblem('+1 202 555 0143'), null);
+  assert.equal(numberProblem('  '), null);
+  for (const no of ['Leo', '12', '*21*123#', '555 ext 4']) assert.match(numberProblem(no) as string, /call that/, no);
+  assert.match(numberWords('Leo').once, /stays on this phone.*own dialer/);
+});
+
+test('my own line about a day that names someone reaches their page, by any name I call them', () => {
+  // Dana: "Anna came over with soup" was in Ask and nowhere on Anna's page
+  const anna = who('Anna Berg');
+  let mine: Mine = withMine({}, mineKey.day('2026-12-22'), 'Long day at work. Anna came over with soup');
+  mine = withMine(mine, mineKey.day('2026-12-20'), 'Anya called');
+  mine = withMine(mine, mineKey.day('2026-12-21'), 'Гуляли с Аней в парке');
+  mine = withMine(mine, mineKey.day('2026-12-19'), 'Nothing much. Annabel wrote');
+  mine = withMine(mine, mineKey.day('2026-12-18'), 'Миссис Берг принесла пирог');
+  const page = (m: Mine, people = life.people) => mentions(dayLines(m), { ...anna, also: calledNames(m, anna, people) }).map((e) => e.day);
+  assert.deepEqual(page(mine), ['2026-12-20', '2026-12-21', '2026-12-22']);
+  for (const entry of dayLines(mine)) assert.equal(entry.kind, 'my line');
+  // a name I typed for her, and one I joined to hers
+  mine = withMine(mine, namesKey('Anna Berg'), 'Миссис Берг, Annie ');
+  assert.deepEqual(alsoCalled(mine, 'Anna Berg'), ['Миссис Берг', 'Annie']);
+  assert.equal(page(mine)[0], '2026-12-18');
+  let joined: Mine = withMine({}, mineKey.day('2026-12-22'), 'Coffee with Nyura');
+  assert.deepEqual(page(joined), []);
+  for (const [key, words] of joining(joined, 'Nyura K.', 'Anna Berg')) joined = withMine(joined, key, words);
+  assert.deepEqual(page(joined), ['2026-12-22']);
+  // another Anna in my chats: a short form is anyone's, so it is on neither page
+  const two = [...life.people, { ...anna, name: 'Anya Novak' }];
+  assert.ok(!calledNames({}, anna, two).includes('Anya'));
+  // a time I handle with care stays out
+  assert.deepEqual(mentions(dayLines(mine), anna, withMine(mine, mineKey.care('2026-12'), 'yes')), []);
+});
+
+test('a Russian name is found in every case, a small-letter name in either, an everyday word never', () => {
+  const line = (text: string) => [{ day: '2026-01-01', kind: 'my note', text }];
+  const named = (name: string, text: string, also: string[] = []) => mentions(line(text), { name, group: false, also }).length === 1;
+  for (const text of ['У Ани день рождения', 'Позвонила Аня', 'Письмо Ане', 'Кино с Аней']) assert.ok(named('Аня', text), text);
+  assert.ok(!named('Аня', 'Анкара зимой') && !named('Аня', 'баня'));
+  assert.ok(named('Grandpa', 'Дед приехал', ['дед']) && named('Grandpa', 'рыбалка с дедом', ['дед']) && !named('Grandpa', 'дедлайн', ['дед']));
+  const bill = who('Leo Hart');
+  assert.ok(!calledNames({}, { ...bill, name: 'William Hart' }, []).includes('Will'));
+  assert.deepEqual(calledNames({}, who('Book club (group)'), life.people), []);
+});
+
+test("someone's names over 45,000 lines are looked for without a pattern per line", () => {
+  const many = Array.from({ length: 45_000 }, (_, i) => ({ day: '2020-01-01', kind: 'my note', text: `Line ${i} about an ordinary day in the city, with lunch and a long walk home` }));
+  many.push({ day: '2021-01-01', kind: 'my note', text: 'Soup with Anya' });
+  const anna = who('Anna Berg');
+  const start = performance.now();
+  assert.equal(mentions(many, { ...anna, also: calledNames({}, anna, life.people) }).length, 1);
+  const took = performance.now() - start;
+  assert.ok(took < 600, `took ${took} ms`);
+});
+
+test('each exchange shows once on a page: the card, then their warm words, then my other replies', () => {
+  // Milo and Iris: Grandpa's last exchange three times; "My last answers to Anna" repeated the card
+  for (const person of life.people.filter((p) => !p.group)) {
+    const replies = lastReplies(found, person, {}, 200);
+    for (const card of [replies[0] ?? null, null]) {
+      const once = eachOnce(card, theirWords(found, person), replies);
+      const all = [...(card ? [card.said] : []), ...once.warm.map((w) => w.said), ...once.replies.map((p) => p.said)].map((text) => text.toLowerCase());
+      assert.equal(new Set(all).size, all.length, person.name);
+      assert.ok(once.replies.length <= 3);
+    }
+  }
+  const replies = lastReplies(found, grandpa, {}, 200);
+  // his page after the mark has no card, so his warmest words lead
+  assert.equal(eachOnce(null, theirWords(found, grandpa), replies).warm[0].said, 'Love you, sweetheart');
+  assert.ok(!eachOnce(replies[0], theirWords(found, grandpa), replies).warm.some((w) => w.said === 'Love you, sweetheart'));
+  assert.equal(eachOnce(replies[0], theirWords(found, grandpa), replies).replies[0].said, 'Come visit soon');
+});
+
+test("Daniel's card: the words shown are never taken for the last thing we wrote", () => {
+  const daniel = who('Daniel Ross');
+  const card = beforeCall(daniel, lastReplies(found, daniel)[0], null);
+  assert.deepEqual([card.last, card.before, card.theirs], ['We last wrote on Jun 25, 2024.', 'Before that, on Nov 17, 2023:', 'Daniel wrote: Lunch?']);
 });
