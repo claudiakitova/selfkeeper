@@ -179,11 +179,13 @@ const SHORT_FORMS: Record<string, string> = {
   convo: 'conversation', convos: 'conversations',
   mum: 'mom', mama: 'mom',
   papa: 'dad',
+  moms: "mom's", mums: "mom's", dads: "dad's", grandmas: "grandma's", grandpas: "grandpa's",
   granddad: 'grandpa', grandfather: 'grandpa',
   granny: 'grandma', grandmother: 'grandma',
   bf: 'boyfriend', gf: 'girlfriend',
   xmas: 'christmas',
   nye: "new year's eve",
+  др: 'день рождения', днюха: 'день рождения',
   ppl: 'people', wat: 'what', rn: 'now', wheres: 'where is', whats: 'what is', lol: '',
 };
 const SHORT_FORM = new RegExp(
@@ -195,9 +197,12 @@ const SHORT_FORM = new RegExp(
 );
 const ONE_WORD = new Map(Object.entries(SHORT_FORMS).filter(([short, long]) => !long.includes(' ') && !short.includes('-')));
 
+/** "my cats name", "annas birthday": what someone has, typed with no apostrophe (ask.py: NO_APOSTROPHE). */
+const NO_APOSTROPHE = /(?<![\p{L}\p{N}_'’])(?!(?:his|this|its|whos|yours|ours|hers|theirs|has|was)\s)(\p{L}{2,})s\s+(birthday|bday|b-day|name|age)(?![\p{L}\p{N}_])/gu;
+
 /** A casefolded question with its short forms written out: "my bday pics" → "my birthday photos" (ask.py: in_full). */
 function inFull(lowered: string): string {
-  return lowered.replace(SHORT_FORM, (word) => SHORT_FORMS[word]);
+  return lowered.replace(NO_APOSTROPHE, "$1's $2").replace(SHORT_FORM, (word) => SHORT_FORMS[word]);
 }
 
 /** A rough base form, so "moved", "moves" and "moving" find "move", and the case forms of a Russian word share one
@@ -224,7 +229,7 @@ for (const [group, kinds] of [
   [
     'vacation vacations holiday holidays trip trips travel traveled travelled traveling travelling go ' +
       'went gone going visit visited visiting abroad fly flew flight flights отпуск путешествие путешествия ' +
-      'путешествовала путешествовал путешествовать поездка поездок ездила ездил съездила съездил летала ' +
+      'путешествовала путешествовал путешествовать поездка поездок ездила ездил ездили съездила съездил съездили летала ' +
       'летал посетила посетил побывала побывал отдыхала отдыхал',
     ['trip'],
   ],
@@ -1170,7 +1175,9 @@ function peopleIn(reading: Reading, ready: Prepared): { names: Set<string>[]; al
     for (const alt of reading.alts[n]) for (const name of people.get(alt) ?? []) found.add(name);
     if (found.size) more.add(otherAlphabet(typed));
     if (keys.length && !reading.places[n]) {
-      const asked = [typed, ...reading.fulls[n]].map((word) => ({ cyrillic: ru.isCyrillic(word), keys: ru.nameKeys(word) }));
+      // an everyday word in small letters is no name in the other alphabet: «где я рос» is not about Ross
+      const everyday = !reading.upper.has(typed) && (ru.COMMON.has(typed) || ru.ORDINARY.has(typed) || ru.looksLikePast(typed));
+      const asked = [...(everyday ? [] : [typed]), ...reading.fulls[n]].map((word) => ({ cyrillic: ru.isCyrillic(word), keys: ru.nameKeys(word) }));
       for (const part of keys) {
         if (asked.some((one) => one.cyrillic !== part.cyrillic && ru.keysMatch(one.keys, part.keys))) {
           found.add(part.name);
@@ -1205,6 +1212,8 @@ type Reading = {
   fulls: string[][];
   /** the place each own word is part of */
   places: (Place | null)[];
+  /** its words with a capital letter, casefolded */
+  upper: Set<string>;
 };
 
 function read(question: string, today?: string): Reading {
@@ -1240,7 +1249,7 @@ function read(question: string, today?: string): Reading {
   const sad = [...feelings].some((word) => SAD.has(word));
   const happy = [...feelings].some((word) => HAPPY.has(word));
   const side = sad && !happy ? 'sad' : happy && !sad ? 'happy' : null;
-  return { years, months, spans, kinds, rest, own, typed, side, feelings, alts, fulls, places };
+  return { years, months, spans, kinds, rest, own, typed, side, feelings, alts, fulls, places, upper };
 }
 
 /** Words a question uses for what it asks, which a typo can't be (ask.py: NEVER_CORRECTED): corrected, "grandma" would
@@ -1295,7 +1304,6 @@ function spelled(typed: string, target: string): string {
   return edits.find((edit) => stem(ONE_WORD.get(edit) ?? edit) === target) ?? target;
 }
 
-/** The words of a list of records by their length in letters, made the first time a typo is looked for. */
 /** Whether a question finds anything at all (ask.py: finds): a word of it in some record (or naming someone), or a kind
  * of record its everyday words point to. */
 function finds(found: Entry[], question: string, today?: string): boolean {
@@ -1330,10 +1338,22 @@ function transliterated(found: Entry[], question: string, today?: string): { que
   return finds(found, russian, today) ? { question: russian, meant } : null;
 }
 
-function byLength(ready: Prepared): Map<number, string[][]> {
+/** The kinds of record whose words are names, places and titles (ask.py: NAMED_IN). */
+const NAMED_IN = new Set(['person', 'trip', 'home', 'photos', 'location history', 'book read', 'watched', 'music', 'LinkedIn']);
+/** The words around the names in those records ("Trip to", "Listened most to"), which name nothing (ask.py: AROUND). */
+const AROUND = new Set('trip days photos photo taken home visited listened watched messages message started left'.split(' ').map(stem));
+
+/** The words a typo may be read as (ask.py: by_length): the names of people, the places and the titles in the records.
+ * Any other word would change what was asked: "cheered" is not "cheese". */
+function byLength(ready: Prepared, found: Entry[]): Map<number, string[][]> {
   if (!ready.byLength) {
     ready.byLength = new Map();
-    for (const word of ready.inHowMany.keys()) {
+    const names = new Set<string>();
+    for (const entry of found) {
+      if (!NAMED_IN.has(entry.kind)) continue;
+      for (const word of words(entry.kind === 'person' ? entry.text.split(': first message')[0] : entry.text)) if (!AROUND.has(word) && !MONTH_WORDS.has(word)) names.add(word);
+    }
+    for (const word of names) {
       const letters = [...word];
       const same = ready.byLength.get(letters.length);
       if (same) same.push(letters);
@@ -1362,13 +1382,17 @@ const TYPO_TARGETS = (() => {
   return out;
 })();
 
+/** The words a question starts with: a typo in one is read as it (ask.py: ASKING). */
+const ASKING = new Set('when where which what whose когда почему зачем сколько откуда'.split(' ').map(stem));
+
 /**
  * The question with its typos corrected, and what was corrected, as [typed, used] (ask.py: corrected). A word that is no
- * word (in no record, not one of the common words of everyday questions, words.ts COMMON) is read as the one word one
- * letter away from it, among the words of the records, the place table's names and the longer stop words: a word of
- * five letters or more (in its base form) by any one change, a word of four only by two swapped letters ("mvoe"), or by
- * any one change into a place ("japn"). Several forms of one place are one word. A word that is in some record, a common
- * word ("doing" is never "going"), or one a question uses for what it asks (NEVER_CORRECTED), is never changed.
+ * word (in no record, not an everyday word, words.ts COMMON and ORDINARY) is read as the one name, place or title of my
+ * life one letter away from it, or a place of the place table, or a question word ("кагда"): a word of five letters or
+ * more (in its base form) by any one change, a word of four by any one change into a place ("japn"). Two swapped letters
+ * ("mvoe"), or one wrong letter inside a word of eight or more («велосипид»), are read as any word of the records. Several
+ * forms of one place are one word. A word that is in some record, an everyday word ("doing" is never "going"), or one a
+ * question uses for what it asks (NEVER_CORRECTED), is never changed.
  */
 export function corrected(found: Entry[], question: string, today?: string): { question: string; meant: [string, string][] } {
   if (!ru.isCyrillic(question)) {
@@ -1387,7 +1411,7 @@ export function corrected(found: Entry[], question: string, today?: string): { q
   reading.own.forEach((word, i) => {
     const typed = reading.typed[i];
     if (
-      NEVER_CORRECTED.has(word) || ru.COMMON.has(typed) || ru.looksLikePast(typed) ||
+      NEVER_CORRECTED.has(word) || ru.COMMON.has(typed) || ru.ORDINARY.has(typed) || ru.looksLikePast(typed) ||
       known.some((ready) => [...alts[i]].some((alt) => ready.inHowMany.has(alt))) || meant.some(([seen]) => seen === typed)
     ) {
       return;
@@ -1399,12 +1423,23 @@ export function corrected(found: Entry[], question: string, today?: string): { q
     if (letters.length >= 5 || ([...typed].length >= 5 && ru.isCyrillic(typed))) {
       // a Russian stem is shorter than the word; a short Russian word is only read as a place or a stop word: with no
       // dictionary, "скоро" would become "скопо"
-      for (const ready of ru.isCyrillic(typed) && [...typed].length < 7 ? [] : known) {
-        for (const size of sizes) for (const other of byLength(ready).get(size) ?? []) if (oneEdit(letters, other)) near.add(other.join(''));
+      if (!ru.isCyrillic(typed) || [...typed].length >= 7) {
+        for (const size of sizes) for (const other of byLength(known[0], rest).get(size) ?? []) if (oneEdit(letters, other)) near.add(other.join(''));
       }
-      for (const size of sizes) for (const other of TYPO_TARGETS.get(size)?.keys() ?? []) if (oneEdit(letters, [...other])) extra.add(other);
+      if (!near.size) {
+        for (const ready of known) {
+          for (const other of ready.inHowMany.keys()) {
+            if (Math.abs(other.length - word.length) > 1) continue;
+            const to = [...other];
+            if (swapped(letters, to) || (letters.length >= 8 && to[to.length - 1] === letters[letters.length - 1] && oneEdit(letters, to))) near.add(other);
+          }
+        }
+      }
+      for (const size of sizes) {
+        for (const [other, place] of TYPO_TARGETS.get(size) ?? []) if ((place || ASKING.has(other) || swapped(letters, [...other])) && oneEdit(letters, [...other])) extra.add(other);
+      }
     } else if ([...typed].length >= 4) {
-      for (const ready of known) for (const other of byLength(ready).get(letters.length) ?? []) if (swapped(letters, other)) near.add(other.join(''));
+      for (const ready of known) for (const other of ready.inHowMany.keys()) if (other.length === word.length && swapped(letters, [...other])) near.add(other);
       for (const size of sizes) {
         for (const [other, place] of TYPO_TARGETS.get(size) ?? []) if (place && oneEdit(letters, [...other])) extra.add(other);
       }

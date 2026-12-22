@@ -202,20 +202,26 @@ SHORT_FORMS = {
     "convo": "conversation", "convos": "conversations",
     "mum": "mom", "mama": "mom",
     "papa": "dad",
+    "moms": "mom's", "mums": "mom's", "dads": "dad's", "grandmas": "grandma's", "grandpas": "grandpa's",
     "granddad": "grandpa", "grandfather": "grandpa",
     "granny": "grandma", "grandmother": "grandma",
     "bf": "boyfriend", "gf": "girlfriend",
     "xmas": "christmas",
     "nye": "new year's eve",
+    "др": "день рождения", "днюха": "день рождения",
     "ppl": "people", "wat": "what", "rn": "now", "wheres": "where is", "whats": "what is", "lol": "",
 }
 SHORT_FORM = re.compile(r"(?<!\w)(" + "|".join(sorted(map(re.escape, SHORT_FORMS), key=len, reverse=True)) + r")(?!\w)")
 ONE_WORD = {short: long for short, long in SHORT_FORMS.items() if " " not in long and "-" not in short}
 
 
+# "my cats name", "annas birthday": what someone has, typed with no apostrophe.
+NO_APOSTROPHE = re.compile(r"(?<![\w'’])(?!(?:his|this|its|whos|yours|ours|hers|theirs|has|was)\s)([^\W\d_]{2,})s\s+(birthday|bday|b-day|name|age)(?!\w)")
+
+
 def in_full(lowered):
     """A casefolded question with its short forms written out: "my bday pics" → "my birthday photos"."""
-    return SHORT_FORM.sub(lambda match: SHORT_FORMS[match.group()], lowered)
+    return SHORT_FORM.sub(lambda match: SHORT_FORMS[match.group()], NO_APOSTROPHE.sub(r"\1's \2", lowered))
 
 
 def stem(word):
@@ -242,7 +248,7 @@ def stem(word):
 HINTS = {stem(word): kinds for group, kinds in (  # everyday words that say which kind of record a question is about
     ("vacation vacations holiday holidays trip trips travel traveled travelled traveling travelling go went gone going visit "
      "visited visiting abroad fly flew flight flights отпуск путешествие путешествия путешествовала путешествовал "
-     "путешествовать поездка поездок ездила ездил съездила съездил летала летал посетила посетил побывала побывал "
+     "путешествовать поездка поездок ездила ездил ездили съездила съездил съездили летала летал посетила посетил побывала побывал "
      "отдыхала отдыхал", ("trip",)),
     ("who кто кем кому кого talk talked talking chat chatted text texted message messages messaged wrote write friend friends "
      "общалась общался переписывалась переписывался переписка писала писал написала написал сообщение сообщений "
@@ -1082,7 +1088,9 @@ def people_in(reading, ready):
         if found:
             more.add(other_alphabet(typed))
         if ready["keys"] and not reading["places"][n]:
-            asked = [(typed, ru.is_cyrillic(typed), ru.name_keys(typed))]
+            # an everyday word in small letters is no name in the other alphabet: «где я рос» is not about Ross
+            everyday = typed not in reading["upper"] and (typed in ru.COMMON or typed in ru.ORDINARY or ru.looks_like_past(typed))
+            asked = [] if everyday else [(typed, ru.is_cyrillic(typed), ru.name_keys(typed))]
             asked += [(full, ru.is_cyrillic(full), ru.name_keys(full)) for full in reading["fulls"][n]]
             for part, keys, part_stem, name in ready["keys"]:
                 cyrillic = ru.is_cyrillic(part)
@@ -1125,7 +1133,7 @@ def read(question, today=None):
     alts, fulls, places = across(own, typed, [word in upper for word in typed])
     side = "sad" if feelings & SAD and not feelings & HAPPY else "happy" if feelings & HAPPY and not feelings & SAD else None
     return {"years": years, "months": months, "spans": spans, "kinds": kinds, "rest": rest, "own": own, "typed": typed,
-            "side": side, "feelings": feelings, "alts": alts, "fulls": fulls, "places": places}
+            "side": side, "feelings": feelings, "alts": alts, "fulls": fulls, "places": places, "upper": upper}
 
 
 # Words a question uses for what it asks, which a typo can't be: corrected, "grandma" would become "grandpa" when only
@@ -1188,13 +1196,18 @@ def _typo_targets():
 TYPO_TARGETS = _typo_targets()
 
 
+# The words a question starts with: a typo in one is read as it.
+ASKING = {stem(word) for word in "when where which what whose когда почему зачем сколько откуда".split()}
+
+
 def corrected(found, question, today=None):
     """The question with its typos corrected, and what was corrected, as [(typed, used)]. A word that is no word (in
-    no record, not one of the common words of everyday questions, words.COMMON) is read as the one word one letter away
-    from it, among the words of the records, the place table's names and the longer stop words: a word of five letters
-    or more (in its base form) by any one change, a word of four only by two swapped letters ("mvoe"), or by any one
-    change into a place ("japn"). Several forms of one place are one word. A word that is in some record, a common
-    word ("doing" is never "going"), or one a question uses for what it asks (NEVER_CORRECTED), is never changed."""
+    no record, not an everyday word, words.COMMON and ORDINARY) is read as the one name, place or title of my life one
+    letter away from it, or a place of the place table, or a question word ("кагда"): a word of five letters or more (in
+    its base form) by any one change, a word of four by any one change into a place ("japn"). Two swapped letters
+    ("mvoe"), or one wrong letter inside a word of eight or more («велосипид»), are read as any word of the records.
+    Several forms of one place are one word. A word that is in some record, an everyday word ("doing" is never "going"),
+    or one a question uses for what it asks (NEVER_CORRECTED), is never changed."""
     if not ru.is_cyrillic(question):
         russian = transliterated(found, question, today)
         if russian:  # a Russian question typed in Latin letters, read in Cyrillic, then its typos as any other
@@ -1205,17 +1218,22 @@ def corrected(found, question, today=None):
     reading = read(question, today)
     alts = people_in(reading, known[0])[1]
     for word, typed, look in zip(reading["own"], reading["typed"], alts):
-        if word in NEVER_CORRECTED or typed in ru.COMMON or ru.looks_like_past(typed) or any(alt in ready["in_how_many"] for ready in known for alt in look) \
+        if word in NEVER_CORRECTED or typed in ru.COMMON or typed in ru.ORDINARY or ru.looks_like_past(typed) \
+                or any(alt in ready["in_how_many"] for ready in known for alt in look) \
                 or any(seen == typed for seen, _ in meant):
             continue
         sizes = (len(word) - 1, len(word), len(word) + 1)
         if len(word) >= 5 or len(typed) >= 5 and ru.is_cyrillic(typed):  # a Russian stem is shorter than the word
             # a short Russian word is only read as a place or a stop word: with no dictionary, "скоро" would become "скопо"
             near = set() if ru.is_cyrillic(typed) and len(typed) < 7 else \
-                {other for ready in known for size in sizes for other in by_length(ready).get(size, ()) if one_edit(word, other)}
-            extra = {other for size in sizes for other in TYPO_TARGETS.get(size, ()) if one_edit(word, other)}
+                {other for size in sizes for other in by_length(known[0], parts(found)[0]).get(size, ()) if one_edit(word, other)}
+            if not near:
+                near = {other for ready in known for other in ready["in_how_many"] if abs(len(other) - len(word)) <= 1 and
+                        (swapped(word, other) or len(word) >= 8 and other[-1] == word[-1] and one_edit(word, other))}
+            extra = {other for size in sizes for other, place in TYPO_TARGETS.get(size, {}).items()
+                     if (place or other in ASKING or swapped(word, other)) and one_edit(word, other)}
         elif len(typed) >= 4:
-            near = {other for ready in known for other in by_length(ready).get(len(word), ()) if swapped(word, other)}
+            near = {other for ready in known for other in ready["in_how_many"] if len(other) == len(word) and swapped(word, other)}
             extra = {other for size in sizes for other, place in TYPO_TARGETS.get(size, {}).items() if place and one_edit(word, other)}
         else:
             continue
@@ -1260,11 +1278,20 @@ def transliterated(found, question, today=None):
     return (russian, meant) if finds(found, russian, today) else None
 
 
-def by_length(ready):
-    """The words of a list of records by their length, made the first time a typo is looked for."""
+# The kinds of record whose words are names, places and titles, and the words around the names in those records ("Trip
+# to", "Listened most to"), which name nothing.
+NAMED_IN = {"person", "trip", "home", "photos", "location history", "book read", "watched", "music", "LinkedIn"}
+AROUND = {stem(word) for word in "trip days photos photo taken home visited listened watched messages message started left".split()}
+
+
+def by_length(ready, found):
+    """The words a typo may be read as, by their length: the names of people, the places and the titles in the records.
+    Any other word would change what was asked: "cheered" is not "cheese"."""
     if ready["by_length"] is None:
         ready["by_length"] = {}
-        for word in ready["in_how_many"]:
+        names = {word for record in found if record["kind"] in NAMED_IN
+                 for word in words(record["text"].split(": first message")[0] if record["kind"] == "person" else record["text"])}
+        for word in sorted(names - AROUND - MONTH_WORDS):
             ready["by_length"].setdefault(len(word), []).append(word)
     return ready["by_length"]
 
