@@ -5,6 +5,7 @@ import { firstAnswer, lifeToAsk } from '../src/core/asked.ts';
 import type { LeadLife } from '../src/core/lead.ts';
 import { buildLife } from '../src/core/life.ts';
 import { mineKey, type Mine } from '../src/core/mine.ts';
+import type { OfferFrom } from '../src/core/offer.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife } from '../src/core/readers.ts';
 import { pairs } from '../src/core/twin.ts';
@@ -24,8 +25,8 @@ const MINE: Mine = {
   [mineKey.when('show', 'Lost')]: '2010|in the dorm, with my roommate',
 };
 
-/** The life, with other words of mine added or changed. */
-export function hostile(more: Mine = {}): LeadLife {
+/** What the life is made of, with other words of mine added or changed. */
+export function hostileFrom(more: Mine = {}): OfferFrom {
   const mine = { ...MINE, ...more };
   const files = new FileLife();
   const person = (name: string, first: string, last: string, messages: number) => files.people.set(name, { first, last, messages, mine: Math.floor(messages / 2) } as never);
@@ -62,7 +63,13 @@ export function hostile(more: Mine = {}): LeadLife {
     ['2025-06-04', 'Grandpa', 'I found your old drawings', 'Keep them for me'],
   ];
   const life = buildLife([], [], [], new Towns(''), files);
-  return lifeToAsk({ life, files, notes: [], mine, today: TODAY, name: 'Mira Novak', records: records(files, life), pairs: pairs(files) });
+  return { life, files, notes: [], mine, today: TODAY };
+}
+
+/** The life as Ask reads it. */
+export function hostile(more: Mine = {}): LeadLife {
+  const at = hostileFrom(more);
+  return lifeToAsk({ ...at, name: 'Mira Novak', records: records(at.files, at.life), pairs: pairs(at.files) });
 }
 
 /** The first line Ask says, as the screen shows it. */

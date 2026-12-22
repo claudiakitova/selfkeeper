@@ -2053,7 +2053,7 @@ def which_month(found, reading):
     return f"I took the most photos in {month_said(n)}: {many_(top):,}.", order[:3]
 
 
-BEST_MONTH_EN = r"\b(?:best|happiest|worst|hardest|saddest|lowest)\s+months?\b"
+BEST_MONTH_EN = r"\b(?:best|happiest|worst|hardest|saddest|lowest)\s+months?\b|\b(?:which|what)\s+month\s+was\s+(?:my\s+|the\s+)?(?:best|happiest|worst|hardest|saddest|lowest)\b"
 BEST_MONTH_RU = r"(?<!\w)(?:лучш|счастлив|худш|тяжел|тяжёл|грустн)\w*\s+(?:\w+\s+)?месяц"
 LOW_MONTH = re.compile(r"(?<!\w)(?:worst|hardest|saddest|lowest|худш|тяжел|тяжёл|грустн)", re.IGNORECASE)
 

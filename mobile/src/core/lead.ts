@@ -538,7 +538,8 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
 
   const person = personAsked(one, given);
   if (person) {
-    const reply = personReply(life, marks, person.name, person.asks, russian, all, look.filter((_, i) => !q.names[i]?.length && !VAGUE.has(q.own[i]) && !SAYING.has(q.own[i])));
+    const theirName = new Set((plainly ?? '').split(' ').map((word) => stem(word.toLowerCase()))); // "Will" is not something Will said
+    const reply = personReply(life, marks, person.name, person.asks, russian, all, look.filter((_, i) => !q.names[i]?.length && !theirName.has(q.own[i]) && !VAGUE.has(q.own[i]) && !SAYING.has(q.own[i])));
     return reply.kind === 'answer' || reply.kind === 'unknown' ? { ...reply, rest: show(reply.rest), ...(reply.kind === 'answer' ? { lines: show(reply.lines) } : {}) } : reply;
   }
 

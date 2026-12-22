@@ -1,0 +1,151 @@
+// Three questions to tap under "Ask myself", so nobody stares at an empty box: one that helps me remember something, one
+// about a person, one about me. Each is offered only when what its answer reads is here, so Ask has an answer for it
+// (mobile/tests/offer.test.ts asks every one of them). Never about someone who has died or is kept out of Today, a time I
+// handle with care, or a month with something that hurts in it. Other ones tomorrow. Nothing searches: it reads the months
+// and the lists my life already has, so Me opens as fast as before. Phone-only.
+
+import { inCare } from './chapters.ts';
+import { monthTitle } from './dates.ts';
+import { hurts } from './gentle.ts';
+import { homeRuns, type Life, type MonthView, type Note } from './life.ts';
+import { wordsFrom } from './lead.ts';
+import { mineKey, said, saidUnder, type Mine } from './mine.ts';
+import { outOfTouch } from './people.ts';
+import type { FileLife } from './readers.ts';
+import type { Pair } from './twin.ts';
+import { undatedItems } from './undated.ts';
+import { moodMonths, ranked } from './well.ts';
+
+export type OfferFrom = { life: Life; files: FileLife; notes: Note[]; mine: Mine; today: string };
+
+/** The longest question that fits one line of a phone. */
+export const ONE_LINE = 36;
+/** How long ago a month must be for me to have forgotten some of it. */
+const LONG_AGO = 18;
+
+const back = (month: string, by: number) => {
+  const n = Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1 - by;
+  return `${Math.floor(n / 12)}-${String((n % 12) + 1).padStart(2, '0')}`;
+};
+const fits = (question: string) => [...question].length <= ONE_LINE;
+
+/** The people I keep away from this list, by first name in small letters: anyone who has died or is kept out. */
+function awayOf(life: Life, mine: Mine): string[] {
+  const names = new Set(life.people.filter((person) => outOfTouch(mine, person.name)).map((person) => person.name));
+  for (const [id] of saidUnder(mine, 'person:')) {
+    const name = id.replace(/:(?:gone|quiet)$/u, '');
+    if (name !== id && outOfTouch(mine, name)) names.add(name);
+  }
+  return [...names].map((name) => name.split(' ')[0].toLowerCase());
+}
+
+/** What I wrote in a month, in my own words. */
+const wrote = (month: MonthView): string[] => [
+  ...month.notes.map((note) => `${note.title} ${note.note}`),
+  ...month.diary.map(([, text]) => text),
+  ...month.posts.map(([, , text]) => text),
+];
+
+/** A question that may be offered, and whether Ask has a good answer for it: looked at only on the day it is its turn,
+ * so a long life is never read whole here. */
+type Offer = { question: string; good: () => boolean };
+
+/** Whether a month of long ago has my own words in it, nothing that hurts, and nobody I keep away. */
+function remembers({ life, mine }: OfferFrom, month: string, away: string[]): boolean {
+  const view = life.months.get(month) as MonthView;
+  const words = wrote(view).filter((text) => text.trim().split(/\s+/).length > 2);
+  if (!words.length || inCare(mine, month) || words.some((text) => hurts(text))) return false;
+  const all = [...words, ...view.talk.map(([name]) => name), ...view.calendar.map(([, text]) => text)].join('\n').toLowerCase();
+  return !away.some((name) => all.includes(name));
+}
+
+/** Something to remember: a month of long ago, and every other day the open one. */
+function remember(at: OfferFrom): Offer[] {
+  const { life, today } = at;
+  const away = awayOf(life, at.mine);
+  const before = back(today, LONG_AGO);
+  const months = [...life.months.keys()].filter((month) => wrote(life.months.get(month) as MonthView).length > 0).sort();
+  const old = months.filter((month) => month <= before);
+  const last = months[months.length - 1] ?? '';
+  // Ask looks for it over a year before my last words (known.ts: forgotten)
+  let forgot: boolean | null = null;
+  const forgotten = () => (forgot ??= old.some((month) => month < back(last, 12) && remembers(at, month, away)));
+  return old.flatMap((month) => [
+    { question: `What happened in ${monthTitle(month)}?`, good: () => remembers(at, month, away) },
+    { question: 'Tell me something I forgot', good: forgotten },
+  ]);
+}
+
+/** About people: who I wrote to the most, and what each of them wrote to me. */
+function aboutPeople({ life, files, mine }: OfferFrom): Offer[] {
+  const people = life.people.filter((person) => !person.group && !person.name.startsWith('an unknown '));
+  const most = [...people].sort((a, b) => b.messages - a.messages).slice(0, 8);
+  const top = most.slice(0, 3);
+  const firsts = new Map<string, number>();
+  for (const person of people) firsts.set(person.name.split(' ')[0], (firsts.get(person.name.split(' ')[0]) ?? 0) + 1);
+  return [
+    { question: 'Who did I write to the most?', good: () => top.length === 3 && !top.some((person) => outOfTouch(mine, person.name)) },
+    ...most
+      .filter((person) => !outOfTouch(mine, person.name) && /^\p{Lu}/u.test(person.name))
+      .map((person): Offer => {
+        const first = person.name.split(' ')[0];
+        return {
+          question: `What did ${firsts.get(first) === 1 ? first : person.name} write to me?`,
+          good: () => {
+            const theirs: Pair[] = [];
+            for (const [day, who, text, reply] of files.replies) if (who === person.name) theirs.push({ day, person: who, said: text, reply });
+            // the words Ask says first, and the ones it shows under them
+            const words = wordsFrom(theirs, person.name, 4);
+            return words.length > 0 && !words.some((one) => inCare(mine, one.day) || hurts(one.said));
+          },
+        };
+      }),
+  ];
+}
+
+/** About me: counts and lines of mine. */
+function aboutMe({ life, files, mine }: OfferFrom): Offer[] {
+  const undated = (kind: 'show' | 'book') => undatedItems(files, mine).filter((item) => item.kind === kind).length;
+  return [
+    {
+      question: 'Which month was my best?',
+      good: () => {
+        const best = ranked(moodMonths(files.moods), 'good').slice(0, 3); // the answer names three
+        return best.length > 0 && !best.some((month) => inCare(mine, month));
+      },
+    },
+    { question: 'How many books have I read?', good: () => files.books.size + undated('book') > 2 },
+    { question: 'How many homes have I had?', good: () => new Set(homeRuns(life.homes).map((run) => run.place)).size > 1 },
+    { question: 'Where did I grow up?', good: () => !!(said(mine, mineKey.answer('grew-up')) || said(mine, mineKey.answer('born'))) },
+    { question: 'How many shows have I watched?', good: () => files.watched.size + undated('show') > 2 },
+    { question: 'How many countries have I been to?', good: () => life.trips.length > 2 && !life.trips.some((trip) => inCare(mine, trip.start) || inCare(mine, trip.end)) },
+    { question: 'Who am I?', good: () => saidUnder(mine, 'about:').length > 0 },
+  ];
+}
+
+const kindsOf = (at: OfferFrom): Offer[][] => [remember(at), aboutPeople(at), aboutMe(at)].map((list) => list.filter((one) => fits(one.question)));
+
+/** Every question that can be offered, in the three kinds. */
+export const offers = (at: OfferFrom): string[][] => kindsOf(at).map((list) => list.filter((one) => one.good()).map((one) => one.question));
+
+const dayNumber = (day: string) => Math.floor(Date.parse(`${day.slice(0, 10)}T00:00:00Z`) / 86400000);
+
+/** Today's three: one of each kind, and a second of a kind when another has none. The next day brings other ones. */
+export function todaysQuestions(at: OfferFrom): string[] {
+  const kinds = kindsOf(at);
+  const day = dayNumber(at.today);
+  const out: string[] = [];
+  for (let turn = 0; turn < 3 && out.length < 3; turn++) {
+    for (const list of kinds) {
+      if (out.length === 3) break;
+      // from the day's own place in the list on, the first with a good answer
+      for (let i = 0; i < list.length; i++) {
+        const one = list[(day + i) % list.length];
+        if (out.includes(one.question) || !one.good()) continue;
+        out.push(one.question);
+        break;
+      }
+    }
+  }
+  return out;
+}
