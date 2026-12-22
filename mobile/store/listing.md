@@ -63,6 +63,6 @@ Primary: Lifestyle. Secondary: Photo & Video.
 
 2026 Claudia Kitova
 
-## What's new (version 0.1.0)
+## What's new (version 0.2.0)
 
-The first version: your life on your phone, from your photos and the copies of your data you add. Me, Today, My story and People; answers to your questions in a short sentence; a page for a hard day; and nothing is sent anywhere.
+The first version: your life on your phone, from your photos and the copies of your data you add. Me, Today, My story and People; answers to your questions in a short sentence; a page for a hard day, with urgent help and one person to call; an optional lock; and nothing is sent anywhere.

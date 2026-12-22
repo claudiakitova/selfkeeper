@@ -18,7 +18,7 @@ On Android:
 Every pull request that changes the app builds a test version.
 
 1. On GitHub, open the pull request's checks, or the latest **android-app** run in the Actions tab, and download **Selfkeeper-android** under Artifacts. You need to be signed in to GitHub.
-2. Unzip it, send `Selfkeeper-0.1.0.apk` to your phone, and open it there. The first time, Android asks you to allow installing apps from your browser or Files.
+2. Unzip it, send `Selfkeeper-0.2.0.apk` to your phone, and open it there. The first time, Android asks you to allow installing apps from your browser or Files.
 
 The test version is signed with Android's shared test key. Before installing a real version over it, remove the test version, because Android updates an app only with the same key.
 
