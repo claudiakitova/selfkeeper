@@ -23,7 +23,7 @@ import { answer, examples, goneSaid, type Entry } from '../../../core/ask.ts';
 import { firstAnswer, lifeToAsk } from '../../../core/asked.ts';
 import { myName } from '../../../core/me.ts';
 import { marksOf } from '../../../core/mywords.ts';
-import { danger, helpWords } from '../../../core/danger.ts';
+import { danger, helpWords, tells } from '../../../core/danger.ts';
 import type { LeadLife, Reply } from '../../../core/lead.ts';
 import { SAMPLE_PERSON } from '../../../core/sample.ts';
 import { askKey, askLife, landing, questionById, yearProblem } from '../../../core/questions.ts';
@@ -183,8 +183,9 @@ export default function Ask() {
       announce((listed && first.kind === 'unknown' ? `${listed.title}. ${listed.detail}` : spoken(first)) ?? lifeWords(langOf(question), MODEL_NAME).nothing);
       const now = await modelStatus();
       setStatus(now);
-      // a feeling is held, not answered, and what my own words and marks settle is settled: the phone's AI writes over neither
-      if (matches.kind === 'nothing' || now !== 'ready' || first.kind === 'held' || ((first.kind === 'answer' || first.kind === 'unknown') && first.sure)) return;
+      // a feeling is held, not answered, what I tell is no question, and what my own words and marks settle is settled:
+      // the phone's AI writes over none of them
+      if (matches.kind === 'nothing' || now !== 'ready' || first.kind === 'held' || tells(question) || ((first.kind === 'answer' || first.kind === 'unknown') && first.sure)) return;
       show({ writing: true });
       try {
         show({ result: await answer(found, meant, writeOnPhone, PHONE_CHARS, 30, undefined, marks), writing: false });

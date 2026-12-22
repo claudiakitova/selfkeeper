@@ -10,7 +10,7 @@
 // the screen's own choices, so ask.py has no twin of it. The rules that are about my data alone (where I was born,
 // the last time I saw someone, my best month and the rest) are answers.ts shapes, with their twins in answers.py.
 
-import { asking, inRussian, stem, words, type Answer, type Asking, type Entry, type Marks } from './ask.ts';
+import { asking, inRussian, linesWith, stem, words, type Answer, type Asking, type Entry, type Marks } from './ask.ts';
 import { myPeopleList } from './about.ts';
 import { danger } from './danger.ts';
 import { when } from './dates.ts';
@@ -21,9 +21,10 @@ import { moodSaid, moodsOf } from './moods.ts';
 import { calledNames, phoneOf, theirWords, warmth } from './people.ts';
 import type { Pair } from './twin.ts';
 import { kinOf, kinWords } from './kin.ts';
-import { known, type Titles } from './known.ts';
+import { aboutLiving, atOnce, known, type Titles } from './known.ts';
 import { isEveryday, namedPlainly } from './meant.ts';
 import { mentions, shortName } from './person.ts';
+import { askedOfMe, canSay, formsOf, them } from './whose.ts';
 import * as ru from './words.ts';
 
 /** What the lead needs besides the answer: the lines of my life (with my own words among them), what I typed, today,
@@ -36,8 +37,8 @@ export type LeadLife = {
   /** the months of my life, for who my people are (about.ts: myPeopleList) */
   months?: Life['months'];
   homes?: Life['homes'];
-  /** my name, the year I was born and the lines about me as Me shows them; mine first; `guessed` when what is said of them isn't all typed by me */
-  me?: { name: string | null; born: string | null; lines: string[]; guessed: boolean };
+  /** my name, the year I was born and the lines about me as Me shows them (`linesRu`: as a Russian question hears them); mine first; `guessed` when what is said of them isn't all typed by me */
+  me?: { name: string | null; born: string | null; lines: string[]; linesRu?: string[]; guessed: boolean };
   /** my books and shows, with a date and without (known.ts: titlesOf) */
   titles?: Titles;
   pairs: Pair[];
@@ -137,17 +138,19 @@ function lookFor(q: Asking): Set<string>[] {
   });
 }
 
-const OWN_WORDS = new WeakMap<Entry[], { entry: Entry; words: Set<string> }[]>();
+const OWN_LINES = new WeakMap<Entry[], { all: Entry[]; some: Entry[] }>();
 
-/** My own lines with their words, read once per list of lines: a life of real size has thousands. */
-function ownLines(found: Entry[]): { entry: Entry; words: Set<string> }[] {
-  let kept = OWN_WORDS.get(found);
+/** My own lines, the oldest first, kept once per list of lines. */
+function ownAll(found: Entry[]): Entry[] {
+  let kept = OWN_LINES.get(found);
   if (!kept) {
-    kept = found.filter((entry) => OWN.has(entry.kind)).map((entry) => ({ entry, words: new Set(words(entry.text)) }));
-    OWN_WORDS.set(found, kept);
+    const all = found.filter((entry) => OWN.has(entry.kind));
+    OWN_LINES.set(found, (kept = { all, some: all.filter((entry) => entry.kind !== 'my words') }));
   }
-  return kept;
+  return kept.all;
 }
+/** The same without what I typed about people and about myself, which happened on no day. */
+const ownOf = (found: Entry[]): Entry[] => (ownAll(found), (OWN_LINES.get(found) as { some: Entry[] }).some);
 
 /** Words too common to make a line the answer by themselves ("what did I do on this day" is not about any day). */
 const VAGUE = new Set('day days thing things time times life stuff happen today week month year do did день дни жизнь время'.split(' ').map((word) => stem(word)));
@@ -173,21 +176,25 @@ function offTopic(q: Asking, look: Set<string>[], backing: Entry[]): boolean {
 
 /** A line of my own that has every word the question asks about, one of them more than a name: "когда я гулял с папой"
  * and my line about today "Гуляли с папой по набережной". The newest of the best. */
-function ownAnswer(q: Asking, found: Entry[]): Entry | null {
+function ownAnswer(q: Asking, found: Entry[], can: (entry: Entry) => boolean): Entry | null {
   if (!q.own.length) return null;
   const kept = q.own.map((word, i) => !FORM.has(word) || Boolean(q.names[i]?.length));
   const look = lookFor(q).filter((_, i) => kept[i]);
   const asked: Asking = { ...q, own: q.own.filter((_, i) => kept[i]), names: q.names.filter((_, i) => kept[i]), places: q.places.filter((_, i) => kept[i]) };
   let best: Entry | null = null;
-  for (const { entry, words: said } of ownLines(found)) {
-    const { n, more } = hits(asked, look, said);
-    if (n === look.length && more && (!best || entry.day >= best.day)) best = entry;
+  if (!look.length) return null;
+  // every one of its words is in the line, so only the lines with the rarest of them are read
+  const some = look.map((each) => linesWith(found, each)).reduce((a, b) => (b.length < a.length ? b : a));
+  for (const entry of some) {
+    if (!OWN.has(entry.kind) || (best && entry.day < best.day)) continue;
+    const { n, more } = hits(asked, look, new Set(words(entry.text)));
+    if (n === look.length && more && (!best || entry.day >= best.day) && can(entry)) best = entry;
   }
   return best;
 }
 
 /** Words of a question for what it wants to know, which a line of mine needn't have: "what is my cat's name". */
-const FORM = new Set('get got go went have take took make made come came мою моего моей моих моему моим name called call kind sort type age old exactly really actually remember know think имя зовут звали называется назывался называлась помню'.split(' ').map((word) => stem(word)));
+const FORM = new Set('own owned visit visited есть ездил ездила летал get got go went have take took make made come came мою моего моей моих моему моим name called call kind sort type age old exactly really actually remember know think имя зовут звали называется назывался называлась помню'.split(' ').map((word) => stem(word)));
 
 /**
  * Whether a line is close enough to be the answer. Every name and place the question has must be in the line, and most of
@@ -451,8 +458,9 @@ function personReply(life: LeadLife, marks: Marks, name: string, asks: 'who' | '
   let theirs = wordsFrom(life.pairs, name, 4);
   // a first name that is a month or an everyday word ("May was warm") is not her: only her whole name is
   const word = name.split(' ')[0].toLowerCase();
-  const own = ownLines(life.found).map(({ entry }) => entry);
-  const lines = (name.includes(' ') && isEveryday(word) ? own.filter((entry) => entry.text.includes(name)) : naming(life, name, own)).slice(-2).reverse();
+  const own = ownAll(life.found);
+  const theirs_ = linesWith(life.found, formsOf(namesOf(life, name)).flatMap((each) => words(each))).filter((entry) => OWN.has(entry.kind));
+  const lines = (name.includes(' ') && isEveryday(word) ? own.filter((entry) => entry.text.includes(name)) : naming(life, name, theirs_)).slice(-2).reverse();
   const warm = theirs.filter((quote) => warmth(quote.said) >= 2);
   const used = [...warm.map(asLine), ...lines];
   const rest = others.filter((entry) => !(entry.kind === 'chat' && entry.text.startsWith(`${name}: `)));
@@ -495,6 +503,49 @@ function quotes(sentence: string, entry: Entry): boolean {
 
 // ---------- the answer ----------
 
+/** What is answered with no search at all, or null: words that need a person now, my name, who I am, my age,
+ * something I may have forgotten, and a feeling, which is held. */
+export function leadAtOnce(given: string, life: LeadLife, marks: Marks): Reply | null {
+  if (danger(given) || aboutLiving(given)) return help(life, marks);
+  const told = atOnce(given, life, marks, () => ownOf(life.found), phrase);
+  if (told) return told;
+  return isFeeling(given) ? { kind: 'held', ...holding(life, marks), writeTo: writeTo(life, marks) } : null;
+}
+
+/** The person's names as a line may write them (whose.ts), a family word only when one person in my chats has it. */
+function namesOf(life: LeadLife, name: string) {
+  const person = { name, group: false };
+  const kin = kinOf(name);
+  const alone = !kin || !life.people.some((one) => !one.group && one.name !== name && kinOf(one.name) === kin);
+  return them([name, ...calledNames(life.mine, person, life.people as Person[])], alone);
+}
+
+const FIRSTS = new WeakMap<LeadLife['people'], Set<string>>();
+/** The first names of the people I wrote with, in small letters, once per life. */
+function firstsOf(people: LeadLife['people']): Set<string> {
+  let kept = FIRSTS.get(people);
+  if (!kept) {
+    kept = new Set(people.filter((person) => !person.group).map((person) => person.name.split(' ')[0].toLowerCase()));
+    FIRSTS.set(people, kept);
+  }
+  return kept;
+}
+
+/** Whether a line can answer what a question asks of me (whose.ts): a cat I have, not one I want; a place I was in, not
+ * a friend's job there. Every line can, when the question asks nothing of the kind. */
+function fits(q: Asking, look: Set<string>[], given: string, life: LeadLife): (entry: Entry) => boolean {
+  const asked = askedOfMe(given);
+  if (!asked) return () => true;
+  const wanted = look.filter((_, i) => !FORM.has(q.own[i]) && !VAGUE.has(q.own[i]));
+  const at = (clause: string) => {
+    for (const found of clause.matchAll(/[\p{L}\p{N}]+/gu)) if (wanted.some((each) => each.has(stem(found[0].toLowerCase())))) return found.index;
+    return -1;
+  };
+  if (!wanted.length && (asked === 'have' || asked === 'been')) return () => true;
+  const firsts = firstsOf(life.people);
+  return (entry) => canSay(asked, entry, at, firsts);
+}
+
 /**
  * What Ask says first for a question, from the answer it found (ask.ts: answer) and my life. In this order:
  * 0. words that may mean someone is in danger: how to reach a person now, before anything else;
@@ -508,7 +559,7 @@ function quotes(sentence: string, entry: Entry): boolean {
  * 8. the closest line that isn't a count, when it's close enough; else "I don't know yet".
  */
 export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Reply {
-  if (danger(given)) return help(life, marks);
+  if (danger(given) || aboutLiving(given)) return help(life, marks);
   if (a.kind === 'written') return { kind: 'written' };
   const russian = inRussian(given);
   const q = asking(life.found, given, life.today);
@@ -521,10 +572,12 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
   const one = named.size === 1 ? [...named][0] : plainly;
   const told = known(q, given, life, marks, all, {
     phrase,
-    own: ownLines(life.found).map(({ entry }) => entry).filter((entry) => entry.kind !== 'my words'),
+    own: ownOf(life.found),
+    has: (some, chats) => linesWith(life.found, some.flatMap((word) => words(word)), chats).filter((entry) => chats || (OWN.has(entry.kind) && entry.kind !== 'my words')),
     person: one,
     people: plainly ? 1 : named.size,
     naming: (entries) => (one ? naming(life, one, entries) : []),
+    them: one ? namesOf(life, one) : null,
   });
   if (told) return told.kind === 'answer' ? { ...told, lines: show(told.lines), rest: show(told.rest) } : told.kind === 'unknown' ? { ...told, rest: show(told.rest) } : told;
 
@@ -544,8 +597,10 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
   }
 
   const nameless = (entry: Entry) => ASKS_NAME.test(given) && !namesSomething(entry.text, life);
-  const found = ownAnswer(q, life.found);
-  const own = found && !nameless(found) ? found : null;
+  const can = fits(q, look, given, life);
+  const found = ownAnswer(q, life.found, can);
+  // a line of mine can't count: "how many bikes do I have" is not "Bought a bike"
+  const own = found && !nameless(found) && !(COUNTS.test(given) && !/\d/u.test(found.text)) ? found : null;
   if (a.kind === 'nothing') {
     if (own) return { kind: 'answer', say: phrase(own, russian), from: fromOf(own.kind), lines: [], rest: [] };
     return { kind: 'unknown', why: russian ? 'Здесь об этом ничего не сказано.' : 'Nothing here says so.', rest: [] };
@@ -580,7 +635,10 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
   }
   // "when did I watch Pachinko" is not answered by the day I read the book
   const titles = q.kinds.has('watched') !== q.kinds.has('book read') ? (q.kinds.has('watched') ? 'watched' : 'book read') : null;
-  const close = [...a.top, ...(titles ? all.filter((entry) => entry.kind === titles) : [])].filter((entry) => (!NEVER_LEAD.has(entry.kind) || entry.kind === titles) && closeEnough(q, entry, look));
+  const near = [...a.top, ...(titles ? all.filter((entry) => entry.kind === titles) : [])].filter((entry) => (!NEVER_LEAD.has(entry.kind) || entry.kind === titles) && closeEnough(q, entry, look));
+  const close = near.filter(can);
+  // only lines about something else have its words: the phone's AI doesn't answer from them either
+  if (near.length && !close.length) return { ...nothing(), sure: true } as Reply;
   const top = close.find((entry) => entry.kind === titles) ?? close.find((entry) => !titles || (entry.kind !== 'watched' && entry.kind !== 'book read'));
   if (!top || nameless(top)) {
     return nothing();

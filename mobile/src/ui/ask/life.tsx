@@ -9,10 +9,11 @@ import { StyleSheet, View } from 'react-native';
 
 import { MODEL_NAME } from '../../../modules/on-device-model';
 import type { Answer, Entry } from '../../core/ask.ts';
+import { tells } from '../../core/danger.ts';
 import type { Reply } from '../../core/lead.ts';
 import type { UndatedSaid } from '../../core/undated.ts';
 import { goTo } from '../go';
-import { Card, Chip, Group, Row, T } from '../kit';
+import { Button, Card, Chip, Group, Row, T } from '../kit';
 import { useColors } from '../theme';
 import { Help } from './Help';
 import { Lines, More } from './lines';
@@ -86,6 +87,8 @@ export function LifeTurn({ asked, next, ask, tell }: { asked: Asked; next?: stri
         {/* how many more there are comes after the count it adds to */}
         {result && undated.length && !named ? <NoDates items={undated} /> : null}
       </View>
+      {/* no list has every way of saying that I'm in danger: when I tell something Ask has no answer to, the way to help is near */}
+      {reply?.kind === 'unknown' && !asked.writing && tells(asked.question) ? <Button title={say.urgent} icon="phone" kind="quiet" onPress={() => goTo('/help')} /> : null}
       {/* the questions to ask next come from the closest lines, which aren't shown beside a title or a count */}
       {next?.length && !known ? (
         <View style={styles.chips}>

@@ -907,19 +907,24 @@ def birthday(found, reading):
     coming = re.search(r"\b(?:coming|next|upcoming|soon)\b", text) or re.search(B + r"(?:скоро|ближайш|следующ|будет)", text)
     asked_when = re.search(r"\bwhen\b|\bwhat\s+(?:day|date)\b|\bwhich\s+day\b", text) or re.search(B + r"(?:когда|какого\s+числа)", text)
     name = reading["people"][0] if reading["people"] else "me" if mine else asked_about(reading)
-    if name and asked_when:
+    # "annas birthday" asks when it is
+    bare = not (leftover_ru(reading, ("день", "дня", "рожден"), [name]) if russian else leftover(reading, {"birthday", "birthdays", "bday"}, [name])) \
+        if name and not reading["times"] and not reading["vague"] else False
+    bare = bare and not re.search(r"\b(?:what|how|where|who|which|did|do|was|were|had)\b|(?<!\w)(?:что|как|где|кто|чем|какой)(?!\w)", text)
+    if name and (asked_when or bare):
         told = birthday_of(found, name)
         if not told:
             if name == "me":
                 return ("Моего дня рождения нет в моих данных." if russian else "My own birthday isn't in my data."), [], True
-            return ((f"Дня рождения {ru.person_ru(name, 1)} нет в моих данных." if russian else f"{capital(who_said(name))}'s birthday isn't in my data."), [], True)
+            return (((f"Дня рождения {ru.person_ru(name, 1)} нет в моих данных." if ru.declines(name) else f"{name}: дня рождения нет в моих данных.") if russian else f"{capital(who_said(name))}'s birthday isn't in my data."), [], True)
         first = told[0]
         where = SOURCE.get(first["record"]["kind"], ("my records", "моих записей"))
         if name == "me":
             said = (f"Мой день рождения {day_said(first['month'], first['day'], True)}, это из {where[1]}." if russian
                     else f"My birthday is on {day_said(first['month'], first['day'])}, from {where[0]}.")
         elif russian:
-            said = f"У {ru.person_ru(name, 1)} день рождения {day_said(first['month'], first['day'], True)}, это из {where[1]}."
+            whose = f"У {ru.person_ru(name, 1)}" if ru.declines(name) else f"{name}:"
+            said = f"{whose} день рождения {day_said(first['month'], first['day'], True)}, это из {where[1]}."
         else:
             said = f"{capital(who_said(first['who']))}'s birthday is on {day_said(first['month'], first['day'])}, from {where[0]}."
         return said, [each["record"] for each in told]
@@ -937,7 +942,9 @@ def birthday(found, reading):
         return None
     order = sorted(each_one.values(), key=lambda told: ((told["month"], told["day"]) < now, told["month"], told["day"]))[:3]
     if russian:
-        said = ru.in_words([f"у {ru.person_ru(told['who'], 1)} {day_said(told['month'], told['day'], True)}" for told in order])
+        # a name whose cases aren't known makes the whole list plain names: «мама 9 мая и Лена 3 июня»
+        at = (lambda who: f"у {ru.person_ru(who, 1)}") if all(ru.declines(told["who"]) for told in order) else ru.person_ru
+        said = ru.in_words([f"{at(told['who'])} {day_said(told['month'], told['day'], True)}" for told in order])
         return f"{'Ближайшие дни рождения' if len(order) > 1 else 'Ближайший день рождения'}: {said}.", [told["record"] for told in order]
     named = [f"{capital(who_said(told['who']))}'s on {day_said(told['month'], told['day'])}" for told in order]
     if len(order) == 1:
@@ -989,9 +996,11 @@ def lost_touch(found, reading):
         return said, backing
     last = lambda person: PERSON.match(person["record"]["text"]).group(3)  # noqa: E731
     if russian:
-        said = f"Дольше всего у меня нет переписки с {ru.person_ru(stale[0]['name'], 2)}: последнее сообщение {ru.date(last(stale[0]))}."
+        with_whom = all(ru.declines(person["name"]) for person in stale)
+        said = f"Дольше всего у меня нет переписки с {ru.person_ru(stale[0]['name'], 2)}: последнее сообщение {ru.date(last(stale[0]))}." if with_whom \
+            else f"Дольше всего нет переписки: {ru.person_ru(stale[0]['name'])}, последнее сообщение {ru.date(last(stale[0]))}."
         if len(stale) > 1:
-            said += " Дальше " + ru.in_words([f"{ru.person_ru(person['name'], 2)} ({ru.date(last(person))})" for person in stale[1:]]) + "."
+            said += " Дальше " + ru.in_words([f"{ru.person_ru(person['name'], 2 if with_whom else 0)} ({ru.date(last(person))})" for person in stale[1:]]) + "."
         if groups_out:
             said += " Групповые чаты не учитываются."
     else:
@@ -1092,10 +1101,11 @@ def how_is(found, reading):
     note = max(mine, key=lambda record: record["day"], default=None)
     records = chats + ([note] if note else []) + [person["record"]]
     if russian:
-        said = f"Как сейчас дела у {ru.person_ru(name, 1)}, мои данные не знают. Самое новое: наше последнее сообщение {ru.date(last_message)}"
+        how = f"Как сейчас дела у {ru.person_ru(name, 1)}, мои данные не знают." if ru.declines(name) else f"{name}: как сейчас дела, мои данные не знают."
+        said = f"{how} Самое новое: наше последнее сообщение {ru.date(last_message)}"
         if note:
             what = "моя последняя заметка" if note["kind"] in ("my note", "Keep note") else "мой последний пост" if note["kind"] in POSTS else "моя последняя запись"
-            said += f" и {what} про {accusative_ru(name)} от {ru.date(when(note['day']))}"
+            said += f" и {what}{' про ' + accusative_ru(name) if ru.declines(name) else ''} от {ru.date(when(note['day']))}"
         return said + ".", records
     said = f"I can't know how {name} is today. The newest I have is our last message, on {last_message}"
     if note:
@@ -1845,7 +1855,9 @@ def how_many_people(found, reading):
         number_ = ("не меньше чем с " if unsure else "с ") + many(n, "человеком", "людьми", "людьми")
         verb = past(reading, "я переписывалась", "я переписывался")
         said = opening(time, f"{verb} {number_}." if verb else f"у меня переписка {number_}.")
-        said += " Больше всего с " + ru.in_words([f"{ru.person_ru(name, 2)} ({ru.thousands_ru(low[name])})" for name in top_]) + "."
+        with_whom = all(ru.declines(name) for name in top_)
+        said += (" Больше всего с " if with_whom else " Больше всего сообщений: ") \
+            + ru.in_words([f"{ru.person_ru(name, 2 if with_whom else 0)} ({ru.thousands_ru(low[name])})" for name in top_]) + "."
     else:
         said = f"I wrote with {'at least ' if unsure else ''}{count(len(wrote), 'person', 'people')}"
         said = f"{capital(during(time[0]))} {said}." if time else f"{said} in my chats."
@@ -1891,6 +1903,7 @@ TOLD = (
      r"(?<!\w)(?:кто\s+мои\s+родители|как\s+зовут\s+(?:мою\s+|моего\s+)?(?:маму|мать|папу|отца)|имена?\s+(?:моих\s+)?родителей)",
      re.compile(r"^(?:What do I want to remember about my parents\? |О моих родителях:? )(.+)$")),
 )
+WHERE_RU = re.compile(r"^(?:Я )?(?:родил(?:ась|ся)|вырос(?:ла)?) (?:в|во) ", re.IGNORECASE)
 TOLD_KINDS = ("my answer", "my note", "Keep note", "diary", "my line")
 TOLD_UNKNOWN = {
     "born": ("My data doesn't say where I was born.", "В моих данных нет места моего рождения."),
@@ -1917,6 +1930,10 @@ def told_only(found, reading):
     record, words_ = told
     year = record["day"] if re.fullmatch(r"\d{4}", record["day"]) and record["day"] not in words_ else ""
     bare = re.sub(r"[.!?…]+$", "", words_)
+    if WHERE_RU.match(record["text"]):
+        # «Вырос в Саратове» has the place in its case, so my sentence is said whole
+        mine = re.sub(r"[.!?…]+$", "", record["text"].split(": ")[0])
+        return (f"Мои слова: «{mine}»{', ' + year if year else ''}." if russian else f"In my words: “{mine}”{', ' + year if year else ''}."), [record]
     if one[0] == "born":
         if russian:
             return f"Место рождения: {bare}{', ' + year if year else ''}.", [record]
@@ -1952,12 +1969,14 @@ def last_saw(found, reading):
     if home:
         day = when(home[-1]["day"])
         if russian:
-            return f"Я живу с {ru.person_ru(name, 2)}: мы съехались {ru.date(day)}.", [home[-1], person["record"]]
+            home_with = f"Я живу с {ru.person_ru(name, 2)}" if ru.declines(name) else f"{name} и я живём вместе"
+            return f"{home_with}: мы съехались {ru.date(day)}.", [home[-1], person["record"]]
         return f"I live with {name}: we moved in together on {day}.", [home[-1], person["record"]]
     last = PERSON.match(person["record"]["text"]).group(3)
     records = ([notes[-1]] if notes else []) + [person["record"]]
     if russian:
-        return f"В моих данных нет нашей последней встречи с {ru.person_ru(name, 2)}. Последнее сообщение: {ru.date(last)}.", records
+        said = f"В моих данных нет нашей последней встречи с {ru.person_ru(name, 2)}." if ru.declines(name) else f"{name}: нашей последней встречи в моих данных нет."
+        return f"{said} Последнее сообщение: {ru.date(last)}.", records
     return f"My data doesn't say when I last saw {name}. We last wrote on {last}.", records
 
 
@@ -1981,7 +2000,8 @@ def best_friend(found, reading):
         return None
     most = everyone[0]
     if russian:
-        return (f"Лучший друг в моих словах пока не назван. Больше всего сообщений с {ru.person_ru(most['name'], 2)}: "
+        whom = f" с {ru.person_ru(most['name'], 2)}:" if ru.declines(most["name"]) else f": {most['name']},"
+        return (f"Лучший друг в моих словах пока не назван. Больше всего сообщений{whom} "
                 f"{ru.thousands_ru(most['messages'])}."), [most["record"]]
     return f"I haven't said who my best friend is. I wrote most with {most['name']}: {most['messages']:,} messages.", [most["record"]]
 
@@ -2228,7 +2248,9 @@ def who_ru(found, reading):
         return None
     verb = past(reading, "переписывалась", "переписывался")
     which = "Больше всего" if most else "Меньше всего"
-    if verb:
+    if not ru.declines(chosen[0]):
+        said = f"{which} переписки: {chosen[0]}, {many(low[chosen[0]], 'сообщение', 'сообщения', 'сообщений')}."
+    elif verb:
         said = f"{which} я {verb} с {ru.person_ru(chosen[0], 2)}: {many(low[chosen[0]], 'сообщение', 'сообщения', 'сообщений')}."
     else:
         said = f"{which} переписки у меня с {ru.person_ru(chosen[0], 2)}: {many(low[chosen[0]], 'сообщение', 'сообщения', 'сообщений')}."
@@ -2256,7 +2278,7 @@ def with_person_ru(found, reading):
         person = next((person for person in people(found) if person["name"] == name), None)
         if person is None:
             return None
-        return f"Мы с {ru.person_ru(name, 2)} написали друг другу {many(person['messages'], 'сообщение', 'сообщения', 'сообщений')}{sides(reading)}.", [person["record"]]
+        return f"{f'Мы с {ru.person_ru(name, 2)}' if ru.declines(name) else f'{name} и я: мы'} написали друг другу {many(person['messages'], 'сообщение', 'сообщения', 'сообщений')}{sides(reading)}.", [person["record"]]
     counted = messages_between(found, time[1], time[2])
     if counted is None or name not in counted[0]:
         return None
@@ -2264,7 +2286,7 @@ def with_person_ru(found, reading):
     number_ = many(low[name], "сообщение", "сообщения", "сообщений") if low[name] == high[name] \
         else "не меньше " + many(low[name], "сообщения", "сообщений", "сообщений")
     theirs = [record for record in lines if any(said == name for said, _ in items(record["text"]))]
-    return f"{capital(said_during(time))} мы с {ru.person_ru(name, 2)} написали друг другу {number_}{sides(reading)}.", theirs
+    return f"{capital(said_during(time))} {f'мы с {ru.person_ru(name, 2)}' if ru.declines(name) else f'{name} и я'} написали друг другу {number_}{sides(reading)}.", theirs
 
 
 def first_or_last_ru(found, reading):
@@ -2281,8 +2303,9 @@ def first_or_last_ru(found, reading):
         return None
     said = PERSON.match(person["record"]["text"])
     first = asked.group(1) != "последн"
-    return (f"{'Первое' if first else 'Последнее'} сообщение между мной и {ru.person_ru(name, 2)}: {ru.date(said.group(2 if first else 3))}.",
-            [person["record"]])
+    which = "Первое" if first else "Последнее"
+    between = f"{which} сообщение между мной и {ru.person_ru(name, 2)}" if ru.declines(name) else f"{name}, {which.lower()} сообщение"
+    return f"{between}: {ru.date(said.group(2 if first else 3))}.", [person["record"]]
 
 
 def trip_said_ru(trip):

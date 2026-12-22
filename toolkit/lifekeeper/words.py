@@ -907,8 +907,20 @@ FAMILY_RU = {"mom": ("мама", "мамы", "мамой"), "dad": ("папа", 
 def person_ru(name, case=0):
     """A person's name inside a Russian sentence: a family word in Russian, in its case (FAMILY_RU: 0 who, 1 of whom,
     2 with whom), and any other name as it is written: "Mom" → "мамой" with case 2, "Anna Berg" stays "Anna Berg"."""
-    forms = FAMILY_RU.get(name.casefold())
-    return forms[case] if forms else name
+    forms = _family_ru(name)
+    return forms[case] if forms and (case or not is_cyrillic(name)) else name
+
+
+def _family_ru(name):
+    """A family word's Russian forms, by its English name or its Russian one («Мама»)."""
+    low = name.casefold()
+    return FAMILY_RU.get(low) or next((forms for forms in FAMILY_RU.values() if forms[0] == low), None)
+
+
+def declines(name):
+    """Whether a name can stand in any case of a Russian sentence: a family word, whose cases are known, or a name in
+    Latin letters, which has none. «Игорь Петров» can't, so the sentence is turned to need no case."""
+    return bool(_family_ru(name)) or not is_cyrillic(name)
 
 
 def _russian_places():
@@ -1019,6 +1031,57 @@ tomorrow tonight tooth touch touched tough towel track train travel treat troubl
 twice ugly uncle understand university unless upset useful usual vegan video violin visa voice vote waited waiting
 waking warm warned washed wasted wealth wear weather wedding weekend weight weird welcome wheel whether white wife
 window winner winter wished wishes wonder wonderful wooden worry worried worse worst worth wound wrapped younger zero
+bake bike bird boat bone cake camp card coat cold cook cope cost crew dark dish dull dust duty edge fail fair farm
+fast fate fees file fill film fish flat foggy folk fork gain gate goat grey hall hate heal heat herb hero hide hill
+hire hole host hunt idea jump kiss knee lake land lane lazy leaf lend line link lips list load lock loss mail mask
+meal meat menu mess milk mine mood moon nail neck nose note oven pack page pain pair pale park past path pick pile
+pink pipe poor pray prom race rain rainy rare rate rent rest rice rich ride ring rise risk road role roof rope rude
+rule rush safe sail salt sand seat seed sell ship shoe shop sing sink size skin slip slow snap snow snowy sock soft
+soup spot stay step suit sunny swim tail tall tank tape task taxi team tent test text tidy till tiny tone tool tour
+tree trip tube twin type ugly used vast view visa vote wage wake wall warm warmth wash wave weak wild wind windy wine
+wing wipe wise wood yard zone
+able aching acting adding badly balls beer belt bench bill bowl brain brand burn burning button cable cash cell chat
+cheek chest chin chip chips cite club coach coal code coin colon comb cone contract contracts cooler copy cord corn
+couch cough crash crown curl curse curtain cycle damp debt deer desert design designed dive dizzy donor drawing drift
+driver drop drum duck eager earth easy elbow enemy energy error essay event excuse exit expert extra fairy fever fiber
+final finger flag flame flash float flood flour flute foam focus fool frame frost fuel gang garlic ghost giant glad
+globe glue grain grape grass grave greeted greeting guard guitar hammer happiness hike hiking hockey honor humor idiot
+illegal inner iron item jacket jeans judge juicy jungle junior label ladder lamp laptop laundry leader lean leather
+lemon level limit liver lobby logic loose lorry manager manner march marker match mayor merry metal meter minor minute
+mixed mobile monkey motor mouse mouth muscle myself nation native nature needle nerve network noisy noodle olive onion
+opera outfit pants pasta patch pause peach pencil pending pepper period pillow pizza plain plane planet plastic port
+pound powder print printed printer prison profit proof protest puppy purple purse quarter queen rabbit radio random
+rapid rebel record relief religion report rescue resigned resort ribbon rifle roast robot rocket root rubber runner
+russian sadness sample sandwich satisfied scale scan scarf scene score screen screw senior series session settled
+shadow shape shark sharp shelf shell shift shore shoulder sight signal silver skate skill skirt slice slide slipper
+slit soap soccer socks soil solid sound source space span spans spare speed spider spin spirit spoon spray spring
+squad stale stamp star stars status steak steam steel stick stiff stool straight strain strap stream stress strike
+string stroke stuff style subject sudden sunrise sunset supper surf surface surfing sweater sweep switch sword symbol
+system target tasty teeth temple tennis tense theater theme thief thread throat thumb tiger timer tissue title toast
+toilet tomato tongue topic total tower trade trash tribe trick trophy tunnel uniform union update valley value vein
+victim village virus visitor vitamin volume wallet warning weapon weekly whale wheat whisper width wisdom witness wolf
+wool worker workout wrist writer yellow yoga yogurt
+банка банку боль будем будет будто буду вагон важно важный ванна ванной вдруг ведь вены верил верила верить верю
+веселье весь ветер вещи вещь видно вино вкусно вкусный вместе вопросы восемь воскресенье впервые врачу вред всю всякий
+вторник выбор выборы выпил выпила газета глупо гости груша давай даже данные данным данных девочка девушка девять
+дерево десять длинный днем днём доброе доехать документ документы домой дорога дороги дорого достать душа если есть
+ещё живем живет живу живём живёт забота заказ закат замуж запах звезда звезды звонить звонок звук здание здоровье
+зеленый земля зеркало знакомый знать значит игра играть идея иначе искать история каждый какая какие какой карта
+квартиру книга книги комнате конец конечно конца концерт кончилось которая которого которое которой которые который
+кошку край красота краю круг купил купила купить куплю курс линию линия лист листья лошадь лучший май малыш мальчик
+масло машину машины место метро минута минуты мир можешь молоко мороз мост моста музыка мысли мысль мясо начало начать
+небо несколько никто ничего ноги ночевать ночью нравится обещал обещала обида облако обычно огонь одежда один одна
+однажды около опять остров острова отдых отец отца память первое платье плохой повар поехать поздно пока помощь
+понедельник понимаю понять пора порядок после посуда поток почта почти поэтому право предложение привет природа пришел
+пришла проблема прогулка продукты просил просила прости простите просто прошлое птица пусть путь пятница пять работать
+рабочий радость разговор разный рано рассказ рецепт решение руки рыба ряд рядом сама сами сахар свет свободен свободна
+свой свою своя связь себе север сегодняшний секунда семь семьи семью семья сила сильно синий сказано сказка сказки
+скорее слезы случай слышать смех смотреть снова собой совет совсем согласен согласна сосед соседи спина спокойно спорт
+среда стакан стена стихи столица сторона страх суббота судьба суп счет сыр такси танец тарелка твит тело темно
+терпение товар того только тоска трава труд туда туман ужасно уже улыбка умею устал устала уют фильм фрукты хватит
+хозяин холод цвет цветы цена церковь часы человека честно четверг четыре число чувства чувство чудо школу шум шутка
+экзамены эта эти этого этому этот яблоко язык
+nana granny scar scars шрам шрамы ранить ранила тону тонуть утонуть
 жив жива живы живой живая умер умерла умерли умереть смерть смерти похороны рос росла росли вырос выросла выросли
 родом такой такая такое такие такого такую нужен нужна нужно нужны надо можно нельзя должна должен хочу хотела хотел
 могу могла мог люблю любила любил любимый любимая любимое помню помнила помнил забыла забыл забыть забытое рада рад
@@ -1069,6 +1132,21 @@ def from_latin(word):
         for russian in sorted(words_, key=lambda word_: (len(word_), word_)):
             _BY_KEY.setdefault(latin_key(latin(russian)), russian)
     return _BY_KEY.get(latin_key(word))
+
+
+def is_real(word):
+    """Whether a word typed in small letters is an everyday word or a form of one ("thinking", "rained", "bikes"), so it
+    is typed right and never read as another."""
+    def has(one):
+        return one in COMMON or one in ORDINARY
+    if has(word):
+        return True
+    found = re.fullmatch(r"([a-z]{2,}?)(?:ing|ed|er|ers|es|s|ly|y)", word)
+    if not found:
+        return False
+    base = found.group(1)
+    return has(base) or has(base + "e") or has(base + "y") or len(base) > 2 and base[-1] == base[-2] and has(base[:-1]) \
+        or base.endswith("i") and has(base[:-1] + "y")
 
 
 def looks_like_past(word):
