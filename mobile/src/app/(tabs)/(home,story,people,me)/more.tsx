@@ -270,10 +270,11 @@ function PhotosCard({ part, photos, onRead }: { part: Part; photos: number; onRe
 }
 
 function Status({ tone, children }: { tone: Hue | null; children: string }) {
+  const c = useColors();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
       {tone ? <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: hue[tone] }} /> : null}
-      <T kind="tiny" style={tone ? { color: hue[tone], fontWeight: '700' } : undefined} soft={!tone}>
+      <T kind="tiny" style={tone ? { flex: 1, color: tone === 'trip' ? c.ink : hue[tone], fontWeight: '700' } : undefined} soft={!tone}>
         {children}
       </T>
     </View>
@@ -374,20 +375,27 @@ function Steps({ source, read, add, last }: { source: Source; read: boolean; add
   const opener = android && source.androidOpen ? source.androidOpen : source.open;
   const own = android && source.android ? source.android : source.steps;
   // a service whose own steps already end with adding the file doesn't say it twice
-  const steps = own.some((step) => /\badd it here\b/i.test(step)) ? own : [...own, last];
+  const every = own.some((step) => /\badd it here\b/i.test(step)) ? own : [...own, last];
+  // once I've asked, what is left to do is the last step; how to ask is a tap away
+  const [all, setAll] = useState(false);
+  const short = !read && state?.status === 'asked' && !all;
+  const steps = short ? [last] : every;
   return (
     <View style={{ gap: 10 }}>
       {opener ? <Button title={opener.title} kind="plain" onPress={() => openIt(opener)} /> : null}
       {steps.map((step, i) => (
         <View key={step} style={{ flexDirection: 'row', gap: 8 }}>
-          <T kind="small" soft style={{ width: 18 }}>
-            {i + 1}.
-          </T>
+          {short ? null : (
+            <T kind="small" soft style={{ width: 18 }}>
+              {i + 1}.
+            </T>
+          )}
           <T kind="small" style={{ flex: 1 }}>
             {step}
           </T>
         </View>
       ))}
+      {short ? <Button title="How to ask again" kind="quiet" onPress={() => setAll(true)} /> : null}
       {importing && add ? <ReadingNow /> : <Button title="Add the file" onPress={add ?? (() => undefined)} disabled={!add} />}
       {!read ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
