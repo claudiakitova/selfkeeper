@@ -36,7 +36,7 @@ export type LeadLife = {
   /** the months of my life, for who my people are (about.ts: myPeopleList) */
   months?: Life['months'];
   homes?: Life['homes'];
-  /** my name, the year I was born and the lines about me as Me shows them; `guessed` when I typed none of the lines */
+  /** my name, the year I was born and the lines about me as Me shows them; mine first; `guessed` when what is said of them isn't all typed by me */
   me?: { name: string | null; born: string | null; lines: string[]; guessed: boolean };
   /** my books and shows, with a date and without (known.ts: titlesOf) */
   titles?: Titles;

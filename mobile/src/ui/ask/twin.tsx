@@ -46,7 +46,7 @@ export function TwinTurn({ said }: { said: Said }) {
           </Theirs>
         </View>
       </View>
-      {result.kind === 'danger' ? <Help lang={lang} worried /> : null}
+      {result.kind === 'danger' ? <Help lang={lang} worried who={said.person} /> : null}
       {said.writing ? <Writing text={say.writing} /> : null}
       {/* a new reply or a new result is read out by a screen reader when it comes */}
       <View aria-live="polite" style={styles.turn}>

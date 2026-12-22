@@ -32,7 +32,8 @@ export type Asks = {
 export function lifeToAsk({ life, files, notes, mine, today, name, records, pairs }: Asks): LeadLife {
   const firsts = new Map(life.people.map((person) => [person.name, person.first]));
   const own = ownRecords(mine, askLife(life), (one) => firsts.get(one), today, files);
-  const lines = aboutLines(draftAbout({ life, work: files.work, mine, today }), mine);
+  // what I typed about myself comes before what my data says
+  const lines = aboutLines(draftAbout({ life, work: files.work, mine, today }), mine).sort((a, b) => Number(!!b.mine) - Number(!!a.mine));
   return {
     found: withOwn(records, own),
     mine,
@@ -42,7 +43,7 @@ export function lifeToAsk({ life, files, notes, mine, today, name, records, pair
     homes: life.homes,
     pairs,
     titles: titlesOf(files, mine),
-    me: { name, born: bornYear(mine, [...notes, ...fileNotes(files)]), lines: lines.map((line) => line.text), guessed: !lines.some((line) => line.mine) },
+    me: { name, born: bornYear(mine, [...notes, ...fileNotes(files)]), lines: lines.map((line) => line.text), guessed: !lines.slice(0, 3).every((line) => line.mine) },
   };
 }
 

@@ -21,10 +21,11 @@ const open = (link: string) => void Linking.openURL(link).catch(() => undefined)
 const NO_PEOPLE: never[] = [];
 
 /** `worried`: someone else wrote it to me. `calm` is left out where the screen has said something of its own. */
-export function Help({ lang = 'en', worried = false, calm = true }: { lang?: Lang; worried?: boolean; calm?: boolean }) {
+export function Help({ lang = 'en', worried = false, calm = true, who = null }: { lang?: Lang; worried?: boolean; calm?: boolean; /** who wrote the message I'm worried about: their number comes first */ who?: string | null }) {
   const { life, mine, today } = useLife();
   const say = helpWords(lang === 'ru');
-  const { call, near } = useMemo(() => help({ people: life?.people ?? NO_PEOPLE, months: life?.months, mine, today }, marksOf(mine)), [life, mine, today]);
+  const { call: known, near } = useMemo(() => help({ people: life?.people ?? NO_PEOPLE, months: life?.months, mine, today }, marksOf(mine)), [life, mine, today]);
+  const call = who ? [...known].sort((a, b) => Number(b.name === who) - Number(a.name === who)) : known;
   return (
     <View style={{ gap: 14 }}>
       {calm ? (
