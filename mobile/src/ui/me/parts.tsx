@@ -9,7 +9,7 @@ import { Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } fro
 import type { Person } from '../../core/life.ts';
 import { chatName, initials, personRowLine } from '../../core/me.ts';
 import { isGone, whoIs } from '../../core/people.ts';
-import { Avatar, Group, Icon, IconTile, Label, T, type IconName } from '../kit';
+import { Avatar, Group, Icon, IconTile, Label, T, whole, type IconName } from '../kit';
 import { useLife } from '../LifeContext';
 import { hue, space, type, useColors, type Hue } from '../theme';
 
@@ -36,7 +36,7 @@ export function Face({ name, sub }: { name: string | null; sub: string }) {
     >
       <View style={[styles.circle, { width: size, height: size, borderRadius: size / 2, backgroundColor: hue.people }]}>
         {name && initials(name) ? (
-          <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 27 }}>{initials(name)}</Text>
+          <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 27 }}>{whole(initials(name))}</Text>
         ) : (
           <Icon name="person" size={34} color="#FFFFFF" />
         )}
@@ -171,7 +171,7 @@ export function Choice({ title, label, on, onPress }: { title: string; label?: s
       ]}
     >
       {on ? <Icon name="check" size={14} color={c.onAccent} /> : null}
-      <Text style={[type.small, { color: on ? c.onAccent : c.ink, fontWeight: on ? '700' : '500', flexShrink: 1 }]}>{title}</Text>
+      <Text style={[type.small, { color: on ? c.onAccent : c.ink, fontWeight: on ? '700' : '500', flexShrink: 1 }]}>{whole(title)}</Text>
     </Pressable>
   );
 }

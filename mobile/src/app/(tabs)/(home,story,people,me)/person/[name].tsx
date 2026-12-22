@@ -41,7 +41,7 @@ import {
 import { keptName } from '../../../../core/same.ts';
 import { pairs, type Pair } from '../../../../core/twin.ts';
 import { Lines } from '../../../../ui/ask/lines';
-import { Avatar, Button, Card, Screen, T } from '../../../../ui/kit';
+import { Avatar, Button, Card, Screen, T, whole } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
 import { Fold } from '../../../../ui/me/parts';
 import { MonthRows, Replies, SectionHeading, YearBars } from '../../../../ui/person';
@@ -147,7 +147,7 @@ export default function PersonPage() {
         <Avatar name={title} size={stacked ? 56 : 72} />
         <View style={{ flex: stacked ? undefined : 1, gap: 2 }}>
           <Text accessibilityRole="header" style={[type.display, { color: c.ink }]}>
-            {title}
+            {whole(title)}
           </Text>
           {person.group ? (
             <T kind="small" soft>
