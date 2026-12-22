@@ -253,13 +253,13 @@ test('who was there: past three, only people I wrote with a tenth as much; the s
 const yearOf = (key: string) => life.years.find((year) => year.year === key) as (typeof life.years)[number];
 
 test("a year's lead worked out from its months says what the life's own line says", () => {
-  for (const year of life.years) assert.equal(leadOf(year.months), yearLead(year), year.year);
+  for (const year of life.years) assert.equal(leadOf(year.months, life.homes), yearLead(year), year.year);
 });
 
 test('a month in care feeds nothing on its year: not the lead, the trips, the home or who I talked with most', () => {
   const y2021 = yearOf('2021');
   assert.equal(openYear(y2021, {}), y2021, 'nothing marked: the same year');
-  assert.match(yearLead(y2021), /Mostly in Berlin and Lisbon/);
+  assert.match(yearLead(y2021), /At home in Berlin\. A trip to Lisbon and Sintra, 9 days\./);
   const mine = withMine({}, mineKey.care('2021-08'), 'The summer in Lisbon.');
   const open = openYear(y2021, mine, life.homes);
   assert.ok(!open.months.some((month) => month.month === '2021-08'));

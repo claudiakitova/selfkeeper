@@ -2,7 +2,8 @@
 // note on a day inside a trip describes the trip. They are the phone's my_events.csv. A note that came from a file I
 // added can be changed or deleted here too: the phone keeps my version instead, and the file stays as it is.
 // What I type is kept as a draft (core/note.ts) until I save or clear it, so going back never loses it. After Save the
-// screen says so for a moment before it closes.
+// screen says so for a moment before it closes. A new note starts with today's date, or with the day, month or year it
+// was opened for (core/note.ts: startDate, changedDate).
 
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -10,12 +11,13 @@ import { AccessibilityInfo, Alert, KeyboardAvoidingView, Platform, StyleSheet, T
 
 import { monthTitle, noteDate, SHORT } from '../core/dates.ts';
 import { findNote, noteKey } from '../core/life.ts';
-import { dateProblem, draftKey, hasWords, savedWhere, withDraft, withoutDraft, type NoteDraft, type NoteDrafts } from '../core/note.ts';
+import { changedDate, dateProblem, draftKey, hasWords, savedWhere, startDate, withDraft, withoutDraft, type NoteDraft, type NoteDrafts } from '../core/note.ts';
 import { forgotten, load, save } from '../data/store';
 import { goTo } from '../ui/go';
 import { Button, Icon, Screen, T } from '../ui/kit';
 import { newId, useLife } from '../ui/LifeContext';
 import { Choice, Choices } from '../ui/me/parts';
+import { Problem } from '../ui/story/when';
 import { useColors } from '../ui/theme';
 
 const DRAFTS = 'note-drafts';
@@ -24,19 +26,16 @@ const SAVED_FOR = 1500;
 
 export default function NoteEditor() {
   const params = useLocalSearchParams<{ id?: string; date?: string }>();
-  const { life, notes, saveNote, deleteNote } = useLife();
+  const { life, notes, saveNote, deleteNote, today } = useLife();
   const c = useColors();
   // found once: saving a file's note changes the ids of the others
   const [existing] = useState(() => notes.find((n) => n.id === params.id) ?? (life && params.id ? findNote(life, params.id) : undefined));
   // a note from a file gets a note on the phone that stands instead of it
   const mine = () =>
     existing?.fromFile ? { id: newId(), instead: noteKey(existing) } : existing ? { id: existing.id, instead: existing.instead } : { id: newId() };
-  const start = existing?.date ?? params.date ?? '';
   // what the note says before I change anything: a draft is kept only when it differs from this
   const [first] = useState<NoteDraft>(() => ({
-    year: start.slice(0, 4) || String(new Date().getFullYear()),
-    month: start.length >= 7 ? String(Number(start.slice(5, 7))) : '',
-    day: start.length === 10 ? String(Number(start.slice(8, 10))) : '',
+    ...startDate(existing?.date ?? params.date ?? '', today),
     title: existing?.title ?? '',
     text: existing?.note ?? '',
   }));
@@ -45,7 +44,16 @@ export default function NoteEditor() {
   const [day, setDay] = useState(first.day);
   const [title, setTitle] = useState(first.title);
   const [text, setText] = useState(first.text);
-  const [problem, setProblem] = useState('');
+  const [problem, setProblem] = useState<{ at: 'title' | 'date'; words: string } | null>(null);
+  // today is only where a new note starts; another year or month I give drops the rest of it
+  const guess = existing || params.date ? null : first;
+  const changeDate = (part: Partial<Pick<NoteDraft, 'year' | 'month' | 'day'>>) => {
+    const next = changedDate({ year, month, day }, part, guess);
+    setYear(next.year);
+    setMonth(next.month);
+    setDay(next.day);
+    setProblem(null); // what was wrong is being fixed
+  };
   const [kept, setKept] = useState(false); // the words came back from a draft
   const [saved, setSaved] = useState<string | null>(null); // where the saved note is now: "April 2024"
   const [moved, setMoved] = useState<string | null>(null); // the month or year the note went to, when I changed its date
@@ -103,15 +111,18 @@ export default function NoteEditor() {
     setTitle(first.title);
     setText(first.text);
     setKept(false);
-    setProblem('');
+    setProblem(null);
     dropDraft();
   };
+
+  // back to where I came from; opened by a link, with nothing behind it, to My story
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/(story)/story'));
 
   // "Saved" stays a moment, then the screen closes by itself
   useEffect(() => {
     if (!saved) return;
     AccessibilityInfo.announceForAccessibility(`Saved. My note is in ${saved}.`);
-    const later = setTimeout(() => router.back(), SAVED_FOR);
+    const later = setTimeout(close, SAVED_FOR);
     return () => clearTimeout(later);
   }, [saved]);
 
@@ -119,15 +130,9 @@ export default function NoteEditor() {
 
   const done = () => {
     const date = noteDate(year, month, day);
-    const wrong = dateProblem(year, month, day, Boolean(date));
-    if (wrong || !date) {
-      setProblem(wrong ?? '');
-      return;
-    }
-    if (!title.trim()) {
-      setProblem('Write what happened, in a few words.');
-      return;
-    }
+    if (!title.trim()) return setProblem({ at: 'title', words: 'Write what happened, in a few words.' });
+    const wrong = dateProblem(year, month, day, Boolean(date), today);
+    if (wrong || !date) return setProblem({ at: 'date', words: wrong ?? '' });
     closed.current = true;
     saveNote({ ...mine(), date, title: title.trim(), note: text.trim() });
     dropDraft();
@@ -148,7 +153,7 @@ export default function NoteEditor() {
           dropDraft();
           if (existing?.fromFile) saveNote({ ...mine(), date: existing.date, title: existing.title, note: existing.note, removed: true });
           else if (existing) deleteNote(existing.id);
-          router.back();
+          close();
         },
       },
     ]);
@@ -168,7 +173,7 @@ export default function NoteEditor() {
           I changed its date, so it moved from where I opened it.
         </T>
         <Button title={`Open ${name}`} onPress={open} />
-        <Button title="Done" kind="plain" onPress={() => router.back()} />
+        <Button title="Done" kind="plain" onPress={close} />
       </Screen>
     );
   }
@@ -179,7 +184,7 @@ export default function NoteEditor() {
         <Stack.Screen options={{ title: 'Saved' }} />
         <Done words="Saved" />
         <T soft>{`My note is in ${saved}.`}</T>
-        <Button title="Done" kind="plain" onPress={() => router.back()} />
+        <Button title="Done" kind="plain" onPress={close} />
       </Screen>
     );
   }
@@ -205,12 +210,13 @@ export default function NoteEditor() {
         <TextInput
           style={field}
           value={title}
-          onChangeText={setTitle}
+          onChangeText={(words) => (setTitle(words), setProblem(null))}
           placeholder="A few words, like: Met Leo"
           placeholderTextColor={c.soft}
           returnKeyType="next"
           accessibilityLabel="What happened"
         />
+        <Problem words={problem?.at === 'title' ? problem.words : ''} />
         <TextInput
           style={[field, { minHeight: 80, textAlignVertical: 'top' }]}
           value={text}
@@ -224,13 +230,13 @@ export default function NoteEditor() {
           <T kind="subheading">When</T>
         </View>
         <T kind="small" soft>
-          The year, then the month and the day if I know them.
+          {guess ? 'Today, or any other day. The year alone is enough.' : 'The year, then the month and the day if I know them.'}
         </T>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
           <TextInput
             style={[field, { minWidth: 100 }]}
             value={year}
-            onChangeText={(v) => setYear(v.replace(/\D/g, '').slice(0, 4))}
+            onChangeText={(v) => changeDate({ year: v.replace(/\D/g, '').slice(0, 4) })}
             keyboardType="number-pad"
             placeholder="Year"
             placeholderTextColor={c.soft}
@@ -239,7 +245,7 @@ export default function NoteEditor() {
           <TextInput
             style={[field, { minWidth: 100 }]}
             value={day}
-            onChangeText={(v) => setDay(v.replace(/\D/g, '').slice(0, 2))}
+            onChangeText={(v) => changeDate({ day: v.replace(/\D/g, '').slice(0, 2) })}
             keyboardType="number-pad"
             placeholder="Day"
             placeholderTextColor={c.soft}
@@ -247,12 +253,12 @@ export default function NoteEditor() {
           />
         </View>
         <Choices pick>
-          <Choice title="Don't know" label="Month: don't know" on={!month} onPress={() => (setMonth(''), setDay(''))} />
+          <Choice title="Don't know" label="Month: don't know" on={!month} onPress={() => changeDate({ month: '', day: '' })} />
           {SHORT.map((name, i) => (
-            <Choice key={name} title={name} label={MONTHS[i]} on={month === String(i + 1)} onPress={() => setMonth(String(i + 1))} />
+            <Choice key={name} title={name} label={MONTHS[i]} on={month === String(i + 1)} onPress={() => changeDate({ month: String(i + 1) })} />
           ))}
         </Choices>
-        {problem ? <T kind="small" style={{ color: c.bad }}>{problem}</T> : null}
+        <Problem words={problem?.at === 'date' ? problem.words : ''} />
         <Button title="Save" onPress={done} />
         <T kind="tiny" soft>
           What I type is kept until I save it, even if I leave this screen.

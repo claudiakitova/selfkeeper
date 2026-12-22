@@ -17,7 +17,9 @@ import { goTo } from '../../../../ui/go';
 import { Icon, Screen, T } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
 import { Fact } from '../../../../ui/parts';
+import { useStory } from '../../../../ui/story/book';
 import { CareGate } from '../../../../ui/story/care';
+import { More } from '../../../../ui/story/more';
 import { space, useColors } from '../../../../ui/theme';
 import { SectionLabel } from '../../../../ui/today/SectionLabel';
 
@@ -30,6 +32,7 @@ export default function DayScreen() {
   const placeOf = useCallback((id: string) => photos.get(id)?.place, [photos]);
   const view = useMemo(() => (life && day ? dayView(life, files, day, today, placeOf) : null), [life, files, day, today, placeOf]);
   const days = useMemo(() => (life ? daysWithSomething(life, files, today) : []), [life, files, today]);
+  const story = useStory();
   const [openedHere, setOpenedHere] = useState<string[]>([]);
   const opened = carried ? [...openedHere, carried] : openedHere;
   if (!life || !day || !view) {
@@ -41,7 +44,7 @@ export default function DayScreen() {
   }
   const { before, after } = neighbors(days, day);
   const month = day.slice(0, 7);
-  const hasMonth = life.months.has(month);
+  const hasMonth = life.months.has(month) || !!story?.life.months.has(month); // my line alone makes its month in My story
   // the day before or after on its button: "Dec 10" in the same year, "Dec 10, 2022" in another
   const near = (other: string) => (other.startsWith(day.slice(0, 4)) ? `${SHORT[Number(other.slice(5, 7)) - 1]} ${Number(other.slice(8, 10))}` : when(other));
   const heading = dayHeading(day, today);
@@ -110,9 +113,7 @@ export default function DayScreen() {
 
       {view.wrote.length ? (
         <DaySection label="What I wrote" tint="note">
-          {view.wrote.map((line) => (
-            <WroteLine key={line.key} from={line.from} title={line.title} text={line.text} note={line.note} />
-          ))}
+          <More items={view.wrote}>{(line) => <WroteLine key={line.key} from={line.from} title={line.title} text={line.text} note={line.note} />}</More>
         </DaySection>
       ) : null}
 
@@ -156,9 +157,9 @@ export default function DayScreen() {
 
       {view.replies.length ? (
         <DaySection label="My replies in chats">
-          {view.replies.map((reply) => (
-            <ReplyLine key={reply.key} name={reply.name} person={reply.person} said={reply.said} reply={reply.reply} />
-          ))}
+          <More items={view.replies}>
+            {(reply) => <ReplyLine key={reply.key} name={reply.name} person={reply.person} said={reply.said} reply={reply.reply} />}
+          </More>
         </DaySection>
       ) : null}
 
