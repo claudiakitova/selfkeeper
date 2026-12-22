@@ -95,7 +95,7 @@ function Words({ card }: { card: MemoryCard }) {
       {card.body && !diary ? <T>{shorten(card.body, LONGEST)}</T> : null}
       {from ? (
         <T kind="tiny" soft>
-          {from}
+          {from[0].toUpperCase() + from.slice(1)}
         </T>
       ) : null}
     </View>
