@@ -30,7 +30,7 @@ export default function Kept() {
   return (
     <Screen padTop={false}>
       <Card>
-        <Step icon="archive" tint="book" title="It stays on this phone" large={large}>
+        <Step icon="archive" tint="book" title="Where my life is kept" large={large}>
           <T kind="small">{staysWords(android)}</T>
           <T kind="small">No account, no ads and no tracking.</T>
           <T kind="small" soft>

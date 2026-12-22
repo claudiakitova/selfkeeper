@@ -263,7 +263,7 @@ function IDecide({ short = false }: { short?: boolean }) {
           Where Selfkeeper works something out, like my home in a given year, it says it&apos;s a guess.
         </Point>
       )}
-      <Point icon="lock" tint="book" title="It stays on this phone">
+      <Point icon="lock" tint="book" title="Where my life is kept">
         {staysWords(android)} No account, no ads and no tracking.
       </Point>
       <Point icon="restart" tint="watch" title="I can delete everything">

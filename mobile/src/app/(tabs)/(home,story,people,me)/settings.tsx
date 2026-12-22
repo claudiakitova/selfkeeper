@@ -132,7 +132,7 @@ export default function Settings() {
       <View style={{ gap: 10, marginTop: 28 }}>
         <Section>Start over</Section>
         <T kind="small" soft>
-          {START_OVER} It asks me once more first.
+          {START_OVER} Selfkeeper asks me once more first.
         </T>
         <Pressable
           accessibilityRole="button"
