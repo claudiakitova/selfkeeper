@@ -21,7 +21,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MODEL_NAME, modelStatus, PHONE_CHARS, writeOnPhone, type ModelStatus } from '../../../../modules/on-device-model';
 import { answer, examples, goneSaid } from '../../../core/ask.ts';
 import { marksOf, ownRecords, withOwn } from '../../../core/mywords.ts';
-import { askLife } from '../../../core/questions.ts';
+import { lead, type LeadLife } from '../../../core/lead.ts';
+import { askLife, landing, questionById } from '../../../core/questions.ts';
 import { count, localDay } from '../../../core/dates.ts';
 import { draft, first, pairs, type First, type Turn } from '../../../core/twin.ts';
 import { boxWords, messagesToTry, whoCanWrite } from '../../../ui/ask/box.ts';
@@ -35,7 +36,8 @@ import { useHideTabBar } from '../../../ui/tabs';
 import { TwinTurn, type Said } from '../../../ui/ask/twin';
 import { LIFE_WORDS, TWIN_WORDS, UNHEARD } from '../../../ui/ask/words';
 import { Chip, Label, T } from '../../../ui/kit';
-import { useLife } from '../../../ui/LifeContext';
+import { newId, useLife } from '../../../ui/LifeContext';
+import type { Tell } from '../../../ui/ask/reply';
 import { sharedRecords } from '../../../ui/records';
 import { ModelLine } from '../../../ui/model';
 import { Loading } from '../../../ui/start';
@@ -51,9 +53,17 @@ const announce = (text: string | undefined) => {
   if (Platform.OS === 'ios' && text) AccessibilityInfo.announceForAccessibility(text);
 };
 
+/** What a screen reader says when the first answer comes. */
+function spoken(reply: ReturnType<typeof lead> | undefined): string | undefined {
+  if (!reply || reply.kind === 'written') return undefined;
+  if (reply.kind === 'answer') return reply.say;
+  if (reply.kind === 'unknown') return reply.why;
+  return reply.quote ? `${reply.quote.who}: ${reply.quote.said}` : (reply.note ?? undefined);
+}
+
 export default function Ask() {
   const given = useLocalSearchParams<{ q?: string; listen?: string; reply?: string; say?: string; first?: string }>();
-  const { life, files, notes, source, mine } = useLife();
+  const { life, files, notes, source, mine, setMine, saveNote } = useLife();
   const c = useColors();
   const insets = useSafeAreaInsets();
   const header = useHeaderHeight();
@@ -81,6 +91,11 @@ export default function Ask() {
     [life, source, found, marks],
   );
   const replies = useMemo(() => pairs(files), [files]);
+  // what the first answer needs besides the lines: what I typed, today, the people and their words to me (core/lead.ts)
+  const leadLife = useMemo<LeadLife | null>(
+    () => (life ? { found, mine, today, people: life.people, pairs: replies } : null),
+    [life, found, mine, today, replies],
+  );
   // my replies are already here, as what I answered before: the lines of my life come without the chat lines
   const lines = useMemo(() => (life ? sharedRecords(files, life, notes, false) : []), [life, files, notes]);
   // who a message can be from, and messages I got to try: never someone who has died or that I keep out of Today
@@ -135,12 +150,13 @@ export default function Ask() {
       setAsked((all) => [...all, { id, question, result: null, writing: false, failed: false }]);
       setText('');
       const matches = await answer(found, question, undefined, Infinity, 30, undefined, marks);
-      show({ result: matches });
-      const say = lifeWords(langOf(question), MODEL_NAME);
-      announce(matches.kind === 'nothing' ? say.nothing : (matches.summary ?? (matches.kind === 'written' ? matches.text : matches.top[0]?.text)));
+      const first = leadLife ? lead(matches, question, leadLife, marks) : undefined;
+      show({ result: matches, reply: first });
+      announce(spoken(first) ?? lifeWords(langOf(question), MODEL_NAME).nothing);
       const now = await modelStatus();
       setStatus(now);
-      if (matches.kind === 'nothing' || now !== 'ready') return;
+      // a feeling is held, not answered: the phone's AI doesn't write over it
+      if (matches.kind === 'nothing' || now !== 'ready' || first?.kind === 'held') return;
       show({ writing: true });
       try {
         show({ result: await answer(found, question, writeOnPhone, PHONE_CHARS, 30, undefined, marks), writing: false });
@@ -148,7 +164,29 @@ export default function Ask() {
         show({ writing: false, failed: true });
       }
     },
-    [found, marks],
+    [found, marks, leadLife],
+  );
+
+  // what only I can tell, kept where the question card keeps its answers (core/questions.ts: landing), so the same
+  // question answers it next time, here and on Me
+  const tell = useCallback(
+    (id: string, question: string): Tell | null => {
+      const asked = questionById(id, asks, mine);
+      if (!asked) return null;
+      return {
+        words: asked.words,
+        hint: asked.hint || (id.startsWith('person:') ? 'A few words' : ''),
+        askYear: Boolean(asked.askYear),
+        keep: (words, year) => {
+          const land = landing(asked, words, year, asks, mine, today);
+          if (land.note) saveNote({ id: newId(), ...land.note });
+          for (const [key, value] of land.keep) setMine(key, value);
+          announce(land.said);
+        },
+        again: () => ask(question),
+      };
+    },
+    [asks, mine, today, saveNote, setMine, ask],
   );
 
   const reply = async (given: string, who: string | null) => {
@@ -203,13 +241,14 @@ export default function Ask() {
 
   const lastAsked = asked.length ? asked[asked.length - 1] : null;
   // the questions to ask next search my life: once per answer, not on every letter typed in the box
-  const more = useMemo(() => (lastAsked ? followUps(found, lastAsked, marks) : []), [found, lastAsked, marks]);
+  // a feeling held gets no questions about months and counts
+  const more = useMemo(() => (lastAsked && lastAsked.reply?.kind !== 'held' ? followUps(found, lastAsked, marks) : []), [found, lastAsked, marks]);
   // the screen is named for what the box does now
   const mode = drafting ? (writeFirst && !said.length ? 'first' : 'reply') : 'ask';
   const words = boxWords({ mode, person, drafted: said.length, asked: asked.length, listening });
   if (!life) return <Loading />;
   const turns = [
-    ...asked.map((one) => ({ id: one.id, node: <LifeTurn asked={one} ask={ask} next={one === lastAsked && !said.some((s) => s.id > one.id) ? more : undefined} /> })),
+    ...asked.map((one) => ({ id: one.id, node: <LifeTurn asked={one} ask={ask} tell={tell} next={one === lastAsked && !said.some((s) => s.id > one.id) ? more : undefined} /> })),
     ...said.map((one) => ({ id: one.id, node: <TwinTurn said={one} /> })),
   ].sort((a, b) => a.id - b.id);
   // Draft my reply shows before the first question, and stays once I came for it (from a person, from My twin, or

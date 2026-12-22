@@ -1,5 +1,6 @@
 // About my life: one question and what my life says. With the phone's own AI, the written answer and the numbered lines
-// it comes from; without it, the closest line, what's also close, and the rest folded. After the newest answer, up to two
+// it comes from; without it, one short answer in plain words (core/lead.ts: lead, drawn by reply.tsx), at most three
+// lines it used, and "See everything" for the rest. After the newest answer, up to two
 // questions to ask next (say.ts: followUps), made only from the answer's own lines and only when my life has something
 // for them. The
 // screen's own words (headers, notes, the questions to ask next) are in the question's language (say.ts).
@@ -8,18 +9,19 @@ import { StyleSheet, View } from 'react-native';
 
 import { MODEL_NAME } from '../../../modules/on-device-model';
 import type { Answer, Entry } from '../../core/ask.ts';
-import { Card, Chip, Label, T } from '../kit';
+import type { Reply } from '../../core/lead.ts';
+import { Card, Chip, T } from '../kit';
 import { useColors } from '../theme';
 import { Lines, More } from './lines';
+import { ReplyCard, type Tell } from './reply';
 import { langOf, lifeWords, type Lang } from './say.ts';
 import { Mine, Turn, Writing } from './thread';
 
 /** A question and its answer, as the conversation keeps them. `result` is null until the search is done. */
-export type Asked = { id: number; question: string; result: Answer | null; writing: boolean; failed: boolean };
+export type Asked = { id: number; question: string; result: Answer | null; reply?: Reply; writing: boolean; failed: boolean };
 
-const byDay = (a: Entry, b: Entry) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0);
-
-export function LifeTurn({ asked, next, ask }: { asked: Asked; next?: string[]; ask: (question: string) => void }) {
+export function LifeTurn({ asked, next, ask, tell }: { asked: Asked; next?: string[]; ask: (question: string) => void; tell?: (id: string, question: string) => Tell | null }) {
+  const { reply } = asked;
   const { result } = asked;
   const lang = langOf(asked.question);
   const say = lifeWords(lang, MODEL_NAME);
@@ -29,14 +31,6 @@ export function LifeTurn({ asked, next, ask }: { asked: Asked; next?: string[]; 
       {asked.writing ? <Writing text={say.writing} /> : null}
       {/* the answer is read out by a screen reader when it comes, and again when the phone's AI has written it */}
       <View aria-live="polite" style={styles.answerArea}>
-        {result?.kind === 'nothing' ? (
-          <Card>
-            <T kind="subheading">{say.nothing}</T>
-            <T kind="small" soft>
-              {say.nothingHint}
-            </T>
-          </Card>
-        ) : null}
         {asked.failed ? (
           <T kind="small" soft>
             {say.failed}
@@ -60,24 +54,15 @@ export function LifeTurn({ asked, next, ask }: { asked: Asked; next?: string[]; 
             <T kind="small">{result.latest ? say.ends(result.latest) : say.notThen}</T>
           </Card>
         ) : null}
-        {/* counted from my own lines with no AI: the answer itself, above the lines it comes from */}
-        {result && result.kind !== 'nothing' && result.summary ? (
-          <>
-            <Label>{say.numbers}</Label>
-            <Card>
-              <T kind="heading">{result.summary}</T>
-            </Card>
-          </>
-        ) : null}
         {result?.kind === 'written' ? <Written text={result.text} sources={result.sources} all={result.records} lang={lang} note={say.written} /> : null}
         {result?.kind === 'unsure' || result?.kind === 'unchecked' ? (
           <T kind="small" soft>
             {result.kind === 'unsure' ? say.unsure : say.unchecked}
           </T>
         ) : null}
-        {/* when the sentence says my data doesn't know, there are no lines to show under it */}
-        {(result?.kind === 'found' || result?.kind === 'unsure' || result?.kind === 'unchecked') && result.top.length ? (
-          <Matches top={result.top} all={result.records} lang={lang} best={say.best} others={say.others} inOrder={!!result.summary} />
+        {/* the first answer, as a person would give it (core/lead.ts) */}
+        {result && result.kind !== 'written' && reply && reply.kind !== 'written' ? (
+          <ReplyCard reply={reply} lang={lang} tell={'tell' in reply && reply.tell ? (tell?.(reply.tell, asked.question) ?? null) : null} />
         ) : null}
       </View>
       {next?.length ? (
@@ -119,26 +104,6 @@ function Written({ text, sources, all, lang, note }: { text: string; sources: En
           <Lines entries={sources} numbered bare lang={lang} />
         </View>
       </Card>
-      {rest.length ? <More entries={rest} lang={lang} /> : null}
-    </>
-  );
-}
-
-/** The closest line, the next closest by date, and the rest folded, oldest first, as the computer lists them. Under a
- * sentence from my numbers the lines keep the sentence's own order (`inOrder`): "least" lists the least first. */
-function Matches({ top, all, lang, best, others, inOrder }: { top: Entry[]; all: Entry[]; lang: Lang; best: string; others: string; inOrder?: boolean }) {
-  const next = inOrder ? top.slice(1) : top.slice(1).sort(byDay);
-  const rest = all.filter((entry) => !top.includes(entry));
-  return (
-    <>
-      <Label>{best}</Label>
-      <Lines entries={top.slice(0, 1)} big lang={lang} />
-      {next.length ? (
-        <>
-          <Label>{others}</Label>
-          <Lines entries={next} lang={lang} />
-        </>
-      ) : null}
       {rest.length ? <More entries={rest} lang={lang} /> : null}
     </>
   );

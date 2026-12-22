@@ -1755,6 +1755,40 @@ export function summary(found: Entry[], given: string, today?: string, marks: Ma
   });
 }
 
+/** How Ask read a question, for the answer's first line (core/lead.ts): its own words as the search stems them, what
+ * each also stands for (other spellings, the other language), the people each names, the kinds its everyday words point
+ * to, its side ("sad", "happy") and whether it asks why. Phone-only use, but nothing here reads my marks. */
+export type Asking = {
+  question: string;
+  own: string[];
+  typed: string[];
+  alts: Set<string>[];
+  names: string[][];
+  places: boolean[];
+  kinds: Set<string>;
+  side: string | null;
+  why: boolean;
+  timed: boolean;
+};
+
+export function asking(found: Entry[], given: string, today?: string): Asking {
+  const { question } = corrected(found, given, today);
+  const reading = read(question, today);
+  const { names, alts } = peopleIn(reading, prepare(parts(found).rest));
+  return {
+    question,
+    own: reading.own,
+    typed: reading.typed,
+    alts: reading.own.map((_, n) => new Set([...(alts[n] ?? []), ...(reading.alts[n] ?? [])])),
+    names: names.map((each) => [...each]),
+    places: reading.places.map(Boolean),
+    kinds: reading.kinds,
+    side: reading.side,
+    why: WHY.test(question),
+    timed: reading.years.size > 0 || reading.months.size > 0 || reading.spans.length > 0,
+  };
+}
+
 const ASKS_WHEN = new RegExp(`${B}when${E}|(?<!${W})когда(?!${W})`, 'u');
 
 /**
@@ -2022,6 +2056,10 @@ type Shown = {
   notice?: { title: string; line: string };
   summary?: string;
   alone?: boolean;
+  /** with `alone`: the question only I can answer, as the question card names it ("born"), so the screen can ask me */
+  about?: string;
+  /** with `summary`: how many of `top` are the lines the sentence rests on */
+  backed?: number;
   russian?: boolean;
   meant?: [string, string][];
 };
@@ -2062,7 +2100,7 @@ export async function answer(
   const said = summary(found, question, today, marks);
   const { meant } = corrected(found, question, today);
   const russian = inRussian(question);
-  const extra = { ...(said ? { summary: said.text } : {}), ...(meant.length ? { meant } : {}), ...(russian ? { russian } : {}) };
+  const extra = { ...(said ? { summary: said.text } : {}), ...(said?.about ? { about: said.about } : {}), ...(meant.length ? { meant } : {}), ...(russian ? { russian } : {}) };
   if (said?.alone) return { kind: 'found', records: [], top: [], alone: true, ...extra };
   const shift = instead(found, question, today);
   const then = shift?.then ?? today;
@@ -2078,6 +2116,7 @@ export async function answer(
   const shown = people || hide ? shownWith(marks, people ? namedPeople(found, question, today) : new Set(), hide) : (entries: Entry[]) => entries;
   const first = (entries: Entry[]) => shown([...backing, ...related(found, question, said, entries, today).filter((entry) => !backing.includes(entry))]);
   const top = first(rank(found, question, 5, then, marks)).slice(0, 5);
+  if (said) Object.assign(extra, { backed: top.filter((entry) => backing.includes(entry)).length });
   if (!top.length) {
     if (said) return { kind: 'found', records: [], top: [], ...extra };
     return { kind: 'nothing', ...(meant.length ? { meant } : {}), ...(russian ? { russian } : {}) };

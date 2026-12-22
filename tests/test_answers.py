@@ -57,9 +57,9 @@ SAID = {
     "When did I last talk to Sofia?": "The last message between Sofia Lind and me was on Aug 24, 2025.",
     "when did I last text my mum": "The last message between Mom and me was on Aug 28, 2025.",
     # mood
-    "when was I happiest": "From January 2023 to August 2025 I marked my mood on 448 days: 2 months were mostly rad, 22 mostly good, 5 mostly meh and 3 mostly bad. My best months were May 2023 and Apr 2025, and my lowest were Dec 2023, Nov 2024 and Jan 2025.",
-    "when was i sad": "From January 2023 to August 2025 I marked my mood on 448 days: 2 months were mostly rad, 22 mostly good, 5 mostly meh and 3 mostly bad. My lowest months were Dec 2023, Nov 2024 and Jan 2025, and my best were May 2023 and Apr 2025.",
-    "was I happy last year?": "In 2025 I marked my mood on 112 days: 1 month was mostly rad, 5 mostly good, 1 mostly meh and 1 mostly bad. My best month was Apr 2025, and my lowest was Jan 2025.",
+    "when was I happiest": "From January 2023 to August 2025 I marked my mood on 448 days: 2 months were mostly very good, 22 mostly good, 5 mostly okay and 3 mostly bad. My best months were May 2023 and Apr 2025, and my lowest were Dec 2023, Nov 2024 and Jan 2025.",
+    "when was i sad": "From January 2023 to August 2025 I marked my mood on 448 days: 2 months were mostly very good, 22 mostly good, 5 mostly okay and 3 mostly bad. My lowest months were Dec 2023, Nov 2024 and Jan 2025, and my best were May 2023 and Apr 2025.",
+    "was I happy last year?": "In 2025 I marked my mood on 112 days: 1 month was mostly very good, 5 mostly good, 1 mostly okay and 1 mostly bad. My best month was Apr 2025, and my lowest was Jan 2025.",
     "Was I stressed in the spring of 2024?": "From March to May 2024 I marked my mood on 42 days, and every month was mostly good.",
     "how did I feel in May 2024": "In May 2024 I marked my mood on 14 days, mostly good.",
     # sleep and steps
@@ -315,7 +315,7 @@ class Answers(unittest.TestCase):
                       top("Why did I change jobs?", 5))
         # 12. "now" is my latest month, said to be the latest
         self.assertEqual(self.summary("am i happy rn"),
-                         "The latest month in my mood diary is August 2025: I marked my mood on 14 days, mostly meh. I have nothing newer.")
+                         "The latest month in my mood diary is August 2025: I marked my mood on 14 days, mostly okay. I have nothing newer.")
         # 13. what my records don't know, said plainly with nothing under it
         said = ask.summary(self.found, "wheres grandpa from", TODAY)
         self.assertEqual((said["text"], said["alone"]), ("My data doesn't say where Grandpa is from.", True))
@@ -411,7 +411,7 @@ class Answers(unittest.TestCase):
             "how many ppl did i text in 2023": "In 2023 I wrote with 6 people. The most were Anna Berg (174), Leo Hart (163) and Grandpa (129).",
             # 18. the days I marked my mood, as a person would say it
             "what was my mood in March 2023": "In March 2023 I marked my mood on 14 days, mostly good.",
-            "was I happy in 2024": "In 2024 I marked my mood on 168 days: 9 months were mostly good, 2 mostly meh and 1 mostly bad. "
+            "was I happy in 2024": "In 2024 I marked my mood on 168 days: 9 months were mostly good, 2 mostly okay and 1 mostly bad. "
                                    "My lowest month was Nov 2024.",
         }
         for question, sentence in said.items():
@@ -420,7 +420,7 @@ class Answers(unittest.TestCase):
     def test_round_four_in_russian(self):
         """Findings 19 to 23: every sentence in the question's language, with Russian cases, family words and places."""
         said = {
-            "какое у меня было настроение в Токио": "Поездка в Токио и в Киото: 5–18 апреля 2025. Апрель 2025 в дневнике настроения: 14 дней, чаще всего «супер».",
+            "какое у меня было настроение в Токио": "Поездка в Токио и в Киото: 5–18 апреля 2025. Апрель 2025 в дневнике настроения: 14 дней, чаще всего «очень хорошо».",
             "когда я была в Токио": "Я была в Токио 5–18 апреля 2025.",
             "где я была летом 2021": "С июня по август 2021 у меня была поездка: Лиссабон и Синтра (Португалия), 13–21 августа 2021, 9 дней.",
             "where was I in summer 2021": "From June to August 2021 I went to Lisbon and Sintra (Portugal), Aug 13 to 21, 2021, 9 days.",

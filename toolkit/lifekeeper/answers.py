@@ -23,6 +23,11 @@ MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "
 SHORT = [name[:3] for name in MONTH_NAMES]
 TOP_PEOPLE = 6  # a monthly "messages" line names at most this many people (ask.records: top(people, 6))
 MOODS = ("rad", "good", "meh", "bad", "awful")  # the mood diary's own words, best first
+MOOD_SAID = {"rad": "very good", "meh": "okay"}  # "rad" and "meh" are the mood app's words, said plainly
+
+
+def mood_word(word):
+    return MOOD_SAID.get(word, word)
 WORD = re.compile(r"[^\W_]+")
 
 PERSON = re.compile(r"^(.*): first message (.+?), last message (.+?), ([\d,]+) messages$")
@@ -531,11 +536,11 @@ def mood_said(months, time, reading, sad):
     head = capital(during(time[0])) if time else f"From {month_said(first)} to {month_said(last)}"
     marked = f"{head} I marked my mood on {count(days, 'day')}"
     if len(months) == 1:
-        return f"{marked}, mostly {kept[0]}.", order
+        return f"{marked}, mostly {mood_word(kept[0])}.", order
     if len(kept) == 1:
-        return f"{marked}, and every month was mostly {kept[0]}.", order
-    items_ = [f"{counts[kept[0]]} {'month was' if counts[kept[0]] == 1 else 'months were'} mostly {kept[0]}"] + \
-        [f"{counts[m]} mostly {m}" for m in kept[1:]]
+        return f"{marked}, and every month was mostly {mood_word(kept[0])}.", order
+    items_ = [f"{counts[kept[0]]} {'month was' if counts[kept[0]] == 1 else 'months were'} mostly {mood_word(kept[0])}"] + \
+        [f"{counts[m]} mostly {mood_word(m)}" for m in kept[1:]]
     sentence = f"{marked}: {in_words(items_)}."
     named = [(group, name) for group, name in ((best, "best"), (hardest, "lowest")) if group and len(group) <= 3]
     if sad:
@@ -1281,7 +1286,7 @@ def latest_of_kind(found, reading):
         if russian:
             return (f"Последний месяц в моём дневнике настроения: {ru.month_label(month)}, {many(days, 'день', 'дня', 'дней')}, "
                     f"чаще всего «{MOODS_RU.get(word, word)}». Новее у меня ничего нет."), [record]
-        return (f"The latest month in my mood diary is {month_said(month)}: I marked my mood on {count(days, 'day')}, mostly {word}. "
+        return (f"The latest month in my mood diary is {month_said(month)}: I marked my mood on {count(days, 'day')}, mostly {mood_word(word)}. "
                 f"I have nothing newer."), [record]
     if kind == "sleep":
         found_ = SLEEP.match(said)
@@ -1351,7 +1356,7 @@ def mood_at(found, reading):
                 f"чаще всего «{MOODS_RU.get(word, word)}»." if reading.get("gender") == "f" else
                 f"{capital(what)}: {on}. {ru.month_label(moon).capitalize()} в дневнике настроения: {many(days, 'день', 'дня', 'дней')}, "
                 f"чаще всего «{MOODS_RU.get(word, word)}»."), [anchor] + near
-    return f"Around {what} ({on}), my mood was mostly {word}: I marked it on {count(days, 'day')} in {month_said(moon)}.", [anchor] + near
+    return f"Around {what} ({on}), my mood was mostly {mood_word(word)}: I marked it on {count(days, 'day')} in {month_said(moon)}.", [anchor] + near
 
 
 # ---------- music ----------
@@ -1895,7 +1900,7 @@ SHAPES = EITHER + (compare, which_year, who, with_person, first_or_last, trip_sh
 B = r"(?<!\w)"  # a word starts here
 FILLER_RU = ("всего", "раз", "было", "есть", "вообще", "итого", "целом", "общем", "число", "количеств", "люд", "человек",
              "мои", "моих", "мой", "моя", "мое", "моем", "мне")
-MOODS_RU = {"rad": "супер", "good": "хорошо", "meh": "так себе", "bad": "плохо", "awful": "ужасно"}
+MOODS_RU = {"rad": "очень хорошо", "good": "хорошо", "meh": "так себе", "bad": "плохо", "awful": "ужасно"}
 SAD_RU = B + r"(?:грустн|печал|тревож|тяжел|трудн|худш|плох|одинок|стресс|устал|несчаст|депресс)"
 TALK_RU = ("общал", "общат", "перепис", "писал", "написал", "говорил", "поговорил", "заговорил", "разговарив", "болтал", "сообщ", "отправил", "получил", "связ",
            "слышал", "звонил")

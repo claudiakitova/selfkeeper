@@ -142,6 +142,46 @@ export function twinWords(lang: Lang, model: string, found: { loose?: boolean; l
   };
 }
 
+/** The words around the first answer (ui/ask/reply.tsx), in the question's language. */
+export function replyWords(lang: Lang) {
+  if (lang === 'ru') {
+    return {
+      unknown: 'Я пока не знаю.',
+      close: 'Близко, но не ответ',
+      everything: 'Показать всё',
+      fewer: 'Свернуть',
+      save: 'Сохранить',
+      year: 'Год, если знаю',
+      yearLabel: 'Год, если я его знаю',
+      nextTime: 'В следующий раз, когда я спрошу, это и будет ответом.',
+      kept: 'Сохранено моими словами.',
+      myNote: 'Моя записка себе на такой день',
+      good: 'Покажи мне что-то хорошее',
+      writeTo: 'Кому я могу написать',
+      opens: (name: string) => `Открыть страницу: ${name}`,
+      wroteMe: (who: string) => `От: ${who}`,
+      again: 'Спросить ещё раз',
+    };
+  }
+  return {
+    unknown: 'I don’t know yet.',
+    close: 'Close, but not an answer',
+    everything: 'See everything',
+    fewer: 'Show less',
+    save: 'Save',
+    year: 'Year, if I know',
+    yearLabel: 'The year, if I know it',
+    nextTime: 'Next time I ask, this is the answer.',
+    kept: 'Kept, in my own words.',
+    myNote: 'A note I wrote for a day like this',
+    good: 'Show me something good',
+    writeTo: 'Who I could write to',
+    opens: (name: string) => `Opens ${name}'s page`,
+    wroteMe: (who: string) => `${who} wrote to me`,
+    again: 'Ask it again',
+  };
+}
+
 /** Where a line opens: a person's page for a line about a person, the day for a line with a day ("Mar 13, 2020
  * calendar: Anna's birthday" opens Mar 13, 2020), the trip's own page for a trip (it is dated by the day it began), the
  * month for a line about a month, the year for a year. */
@@ -151,7 +191,9 @@ export function opens(entry: Entry): { path: string; hint: string } {
       ? entry.text.slice(0, entry.text.indexOf(': '))
       : entry.kind === 'my words' // "Who Grandpa is to me: my grandfather" (core/mywords.ts)
         ? (/^Who (.+?) (?:is|was) to me: /u.exec(entry.text)?.[1] ?? null)
-        : null;
+        : entry.kind === 'their words' && entry.text.includes(': ') // "Grandpa: “Love you”" (core/lead.ts)
+          ? entry.text.slice(0, entry.text.indexOf(': '))
+          : null;
   if (person) return { path: `/person/${encodeURIComponent(person)}`, hint: `Opens ${person}'s page` };
   if (entry.kind === 'trip' && /^\d{4}-\d{2}-\d{2}$/.test(entry.day)) return { path: `/trip/${entry.day}`, hint: 'Opens the trip' };
   if (/^\d{4}-\d{2}-\d{2}$/.test(entry.day)) return { path: `/day/${entry.day}`, hint: 'Opens that day' };
@@ -161,9 +203,9 @@ export function opens(entry: Entry): { path: string; hint: string } {
 
 /** A kind of line in plainer words, where its own name needs knowing the service, and in Russian for a Russian question. */
 const KIND_NAMES: Record<Lang, Record<string, string>> = {
-  en: { 'Keep note': 'Google Keep note', time: 'time tracker', 'location history': 'Google Maps history' },
+  en: { 'their words': 'their words to me', 'Keep note': 'Google Keep note', time: 'time tracker', 'location history': 'Google Maps history' },
   ru: {
-    'my note': 'моя заметка', 'my line': 'моя строчка', 'my answer': 'мой ответ', 'my words': 'мои слова', diary: 'дневник', 'Facebook post': 'пост в Facebook', 'Instagram post': 'пост в Instagram', 'X post': 'пост в X',
+    'my note': 'моя заметка', 'my line': 'моя строчка', 'my answer': 'мой ответ', 'my words': 'мои слова', 'their words': 'их слова', diary: 'дневник', 'Facebook post': 'пост в Facebook', 'Instagram post': 'пост в Instagram', 'X post': 'пост в X',
     'Instagram story': 'история в Instagram', comment: 'комментарий', trip: 'поездка', calendar: 'календарь', 'book read': 'прочитанная книга',
     'Keep note': 'заметка Google Keep', 'AI chat': 'разговор с ИИ', chat: 'переписка', person: 'человек', messages: 'сообщения', photos: 'фото',
     'location history': 'история Google Карт', period: 'цикл', mood: 'настроение', time: 'учёт времени', searches: 'поиск', music: 'музыка',

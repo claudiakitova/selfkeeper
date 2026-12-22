@@ -1,0 +1,294 @@
+// The first thing Ask says: one short answer in plain words, the way a person who knows me would say it, with at most
+// three lines it rests on and the rest folded. The best kind of evidence leads: my own words from that time, then a
+// person's words to me, then a counted fact. A count of messages and a mood row never lead. When nothing Ask found is
+// close enough to be the answer, it says "I don't know yet" and, for what only I can tell (where I was born, where I
+// grew up, my parents, who someone is to me), offers to keep my answer where the question card keeps it, so it answers
+// next time. A feeling or one tired word ("sad", "so tired", a name alone) is held, not counted: one kind line and two
+// plain choices.
+//
+// Phone-only: it reads what I typed on the phone (core/mine.ts: who someone is to me, notes to myself, my marks) and
+// the screen's own choices, so ask.py has no twin of it. The rules that are about my data alone (where I was born,
+// the last time I saw someone, my best month and the rest) are answers.ts shapes, with their twins in answers.py.
+
+import { asking, inRussian, stem, words, type Answer, type Asking, type Entry, type Marks } from './ask.ts';
+import { when } from './dates.ts';
+import { moodWord } from './answers.ts';
+import type { Mine } from './mine.ts';
+import type { Pair } from './twin.ts';
+import * as ru from './words.ts';
+
+/** What the lead needs besides the answer: the lines of my life (with my own words among them), what I typed, today,
+ * the people I wrote with, and my replies with the messages they answered. */
+export type LeadLife = {
+  found: Entry[];
+  mine: Mine;
+  today: string;
+  people: { name: string; group?: boolean; first: string; last: string; messages: number }[];
+  pairs: Pair[];
+};
+
+/** Where the answer comes from, said in a small line under it. */
+export type From = 'note' | 'diary' | 'post' | 'mine' | 'chats' | 'counted' | 'trips' | 'calendar' | 'work' | 'photos' | 'data';
+
+/** A line someone wrote me, with who and when. */
+export type Quote = { who: string; said: string; day: string };
+
+export type Reply =
+  /** the phone's AI wrote the answer: shown as it is, with its numbered lines */
+  | { kind: 'written' }
+  /** one short answer, where it's from, at most three lines it used, and the rest. `full` is the whole counted
+   * sentence when the answer is a part of it. `tell` is a question I can answer right here (the question card's id). */
+  | { kind: 'answer'; say: string; from: From; lines: Entry[]; rest: Entry[]; full?: string; tell?: string }
+  /** nothing close enough: "I don't know yet", why, and what came close. `tell`: as above. */
+  | { kind: 'unknown'; why: string; rest: Entry[]; tell?: string }
+  /** a feeling or a name alone: one kind line (theirs, or a note of mine), and the people I could write to */
+  | { kind: 'held'; quote: Quote | null; note: string | null; writeTo: string[]; open?: boolean };
+
+/** An answer of at most this many words is said whole; a longer counted sentence is said by its most fitting part. */
+export const SHORT = 25;
+
+// ---------- the kinds of evidence ----------
+
+const OWN = new Set(['my line', 'my answer', 'my words', 'my note', 'Keep note', 'diary', 'Facebook post', 'Instagram post', 'X post', 'Instagram story', 'comment']);
+/** Lines that are a count, never the answer by themselves. */
+const NEVER_LEAD = new Set(['person', 'mood', 'messages', 'searches', 'music', 'watched', 'time', 'sleep', 'steps', 'location history', 'period', 'AI chat']);
+
+function fromOf(kind: string): From {
+  if (kind === 'my note' || kind === 'Keep note') return 'note';
+  if (kind === 'diary') return 'diary';
+  if (kind === 'my line' || kind === 'my answer' || kind === 'my words') return 'mine';
+  if (OWN.has(kind)) return 'post';
+  if (kind === 'chat') return 'chats';
+  if (kind === 'trip') return 'trips';
+  if (kind === 'calendar') return 'calendar';
+  if (kind === 'LinkedIn') return 'work';
+  if (kind === 'photos') return 'photos';
+  return 'data';
+}
+
+/** The small line under an answer, in the question's language. */
+export function fromWords(from: From, russian: boolean): string {
+  const en: Record<From, string> = {
+    note: 'from my note', diary: 'from my diary', post: 'from my post', mine: 'from my own words', chats: 'from my chats',
+    counted: 'counted from my data', trips: 'from my trips', calendar: 'from my calendar', work: 'from LinkedIn', photos: 'from my photos',
+    data: 'from my data',
+  };
+  const rus: Record<From, string> = {
+    note: 'из моей заметки', diary: 'из моего дневника', post: 'из моего поста', mine: 'мои собственные слова', chats: 'из моих переписок',
+    counted: 'посчитано по моим данным', trips: 'из моих поездок', calendar: 'из моего календаря', work: 'из LinkedIn', photos: 'из моих фото',
+    data: 'из моих данных',
+  };
+  return (russian ? rus : en)[from];
+}
+
+// ---------- the words of a line, in either language ----------
+
+/** Words that mean the same in English and Russian, so what I typed in one is found by a question in the other ("когда
+ * я гулял с папой" and "when did I walk with dad"). Each group is stemmed as the search stems. */
+const SAME_MEANING: string[][] = [];
+const MEANING = new Map<string, Set<string>>();
+for (const group of SAME_MEANING) {
+  const stems = new Set(group.map((word) => stem(word)));
+  for (const one of stems) MEANING.set(one, stems);
+}
+
+/** The stems a question's own word may be found as: itself, its other spellings, and the same word in the other language. */
+function lookFor(q: Asking): Set<string>[] {
+  return q.own.map((word, n) => {
+    const out = new Set([word, ...(q.alts[n] ?? [])]);
+    for (const one of [...out]) for (const same of MEANING.get(one) ?? []) out.add(same);
+    return out;
+  });
+}
+
+const OWN_WORDS = new WeakMap<Entry[], { entry: Entry; words: Set<string> }[]>();
+
+/** My own lines with their words, read once per list of lines: a life of real size has thousands. */
+function ownLines(found: Entry[]): { entry: Entry; words: Set<string> }[] {
+  let kept = OWN_WORDS.get(found);
+  if (!kept) {
+    kept = found.filter((entry) => OWN.has(entry.kind)).map((entry) => ({ entry, words: new Set(words(entry.text)) }));
+    OWN_WORDS.set(found, kept);
+  }
+  return kept;
+}
+
+/** Words too common to make a line the answer by themselves ("what did I do on this day" is not about any day). */
+const VAGUE = new Set('day days thing things time times life stuff happen today week month year do did день дни жизнь время'.split(' ').map((word) => stem(word)));
+
+/** How many of the question's own words a line has, and whether one of them is more than a name, a place or a common word. */
+function hits(q: Asking, look: Set<string>[], said: Set<string>): { n: number; more: boolean } {
+  let n = 0;
+  let more = false;
+  look.forEach((each, i) => {
+    if ([...each].some((word) => said.has(word))) {
+      n++;
+      if (!q.names[i]?.length && !q.places[i] && !VAGUE.has(q.own[i])) more = true;
+    }
+  });
+  return { n, more };
+}
+
+/** Whether the lines behind a counted sentence have none of the question's own words that are more than a name: the
+ * sentence answers something next to what I asked ("когда я гулял с папой" counted as my steps). */
+function offTopic(q: Asking, look: Set<string>[], backing: Entry[]): boolean {
+  return !backing.some((entry) => hits(q, look, new Set(words(entry.text))).more);
+}
+
+/** A line of my own that has every word the question asks about, one of them more than a name: "когда я гулял с папой"
+ * and my line about today "Гуляли с папой по набережной". The newest of the best. */
+function ownAnswer(q: Asking, found: Entry[]): Entry | null {
+  if (!q.own.length) return null;
+  const look = lookFor(q);
+  let best: Entry | null = null;
+  for (const { entry, words: said } of ownLines(found)) {
+    const { n, more } = hits(q, look, said);
+    if (n === q.own.length && more && (!best || entry.day >= best.day)) best = entry;
+  }
+  return best;
+}
+
+/** Whether a line is close enough to be the answer: half the question's own words at least, or, for a question with
+ * none (a time, a kind), a line of the kind or time it asks for. */
+function closeEnough(q: Asking, entry: Entry, look: Set<string>[]): boolean {
+  if (!q.own.length) return q.timed || q.kinds.has(entry.kind);
+  const { n } = hits(q, look, new Set(words(entry.text)));
+  return n >= 1 && n * 2 >= q.own.length;
+}
+
+// ---------- saying a line ----------
+
+const CHAT = /^(.+?): “(.*)” Me: “(.*)”$/u;
+const PERSON = /^(.*): first message (.+?), last message (.+?), ([\d,]+) messages$/u;
+const MOOD_DAYS = /^Mood mostly (.+) \((\d+) days?\)$/u;
+const TRIP_COUNTS = /, \d+ days, [\d,]+ photos(?=:|$)/u;
+
+/** A text cut to about `most` words, with "…" when cut. */
+export function clip(text: string, most = 18): string {
+  const parts = text.trim().split(/\s+/);
+  return parts.length <= most ? text.trim() : `${parts.slice(0, most).join(' ')}…`;
+}
+
+const dateOf = (day: string, russian: boolean) => (russian ? ru.date(when(day)) : when(day));
+const quoted = (text: string, russian: boolean) => (russian ? `«${text.replace(/[.]+$/u, '')}»` : `“${text}”`);
+
+/** One line as a sentence of mine: "On May 27, 2024 I wrote: ...", "On Feb 24, 2021 Mom wrote: ...". */
+export function phrase(entry: Entry, russian = false): string {
+  const day = dateOf(entry.day, russian);
+  const on = entry.day.length === 10 ? 'On' : 'In';
+  if (entry.kind === 'my words') return entry.text;
+  if (entry.kind === 'my answer') return russian ? `${day}, мой ответ: ${clip(entry.text)}` : `I answered: ${clip(entry.text)}`;
+  if (OWN.has(entry.kind)) return russian ? `${day}, мои слова: ${quoted(clip(entry.text), true)}` : `${on} ${day} I wrote: ${clip(entry.text)}`;
+  if (entry.kind === 'chat') {
+    const chat = CHAT.exec(entry.text);
+    if (chat) {
+      return russian
+        ? `${day}, ${chat[1]}: ${quoted(clip(chat[2], 10), true)}, мой ответ: ${quoted(clip(chat[3], 10), true)}`
+        : `${on} ${day} ${chat[1]} wrote: ${quoted(clip(chat[2], 10), false)} I answered: ${quoted(clip(chat[3], 10), false)}`;
+    }
+  }
+  if (entry.kind === 'trip') return entry.text.replace(TRIP_COUNTS, '');
+  if (entry.kind === 'calendar') return russian ? `${day}, в моём календаре: ${entry.text}` : `${on} ${day}, my calendar says: ${entry.text}`;
+  if (entry.kind === 'LinkedIn') return russian ? `${day}, LinkedIn: ${entry.text}` : `${on} ${day}, LinkedIn says: ${entry.text}`;
+  return `${day}: ${clip(entry.text)}`;
+}
+
+const MOOD_PLAIN: Record<string, [string, string]> = {
+  rad: ['A very good month', 'Очень хороший месяц'],
+  good: ['A good month', 'Хороший месяц'],
+  meh: ['An okay month', 'Месяц так себе'],
+  bad: ['A bad month', 'Плохой месяц'],
+  awful: ['An awful month', 'Ужасный месяц'],
+};
+
+/** A line as the screen shows it, in plain words: a mood row says the month plainly ("A very good month, 14 days
+ * marked", never the mood app's "rad"), and a person's row says the count, not a database record. */
+export function plain(entry: Entry, russian = false): Entry {
+  if (entry.kind === 'mood') {
+    const said = MOOD_DAYS.exec(entry.text);
+    const words_ = said ? MOOD_PLAIN[said[1]] : undefined;
+    if (said && words_) return { ...entry, text: russian ? `${words_[1]}, отмечено дней: ${said[2]}` : `${words_[0]}, ${said[2]} days marked` };
+    if (said) return { ...entry, text: `Mostly ${moodWord(said[1])}, ${said[2]} days marked` };
+  }
+  if (entry.kind === 'person') {
+    const said = PERSON.exec(entry.text);
+    if (said) {
+      const span = (text: string) => text.replace(/^(\w{3}) \d{1,2}, (\d{4})$/u, '$1 $2');
+      return { ...entry, text: russian ? `${said[1]}: ${said[4].replace(/,/g, ' ')} сообщ., ${ru.date(span(said[2]))} – ${ru.date(span(said[3]))}` : `${said[1]}: ${said[4]} messages, ${span(said[2])} to ${span(said[3])}` };
+    }
+  }
+  return entry;
+}
+
+/** A long counted sentence said by its most fitting part: "when was I happiest" by "My best months were ...". */
+export function shortened(text: string, q: Asking, russian: boolean): string {
+  if (text.split(/\s+/).length <= SHORT) return text;
+  const parts = text.match(/[^.!?]+[.!?]+(?=\s|$)/gu)?.map((part) => part.trim()) ?? [text];
+  if (parts.length < 2) return text;
+  if (!/happ|sad|best|worst|lowest|hardest|счастл|грус|лучш|худш|тяжел/iu.test(q.question)) return parts[0];
+  const low = q.side === 'sad' || /worst|lowest|hardest|saddest|худш|тяжел|грус/iu.test(q.question);
+  const best = russian ? (low ? /низк|тяжел/iu : /лучш/iu) : low ? /lowest|worst|least/iu : /best|most/iu;
+  return parts.find((part, n) => n > 0 && best.test(part) && part.split(/\s+/).length <= SHORT) ?? parts[0];
+}
+
+/** Whether a counted sentence says a line's own words (a note it quotes, my reply on this day), so the line is where
+ * it comes from. */
+function quotes(sentence: string, entry: Entry): boolean {
+  const chat = entry.kind === 'chat' ? CHAT.exec(entry.text) : null;
+  const text = chat ? chat[3] : entry.text;
+  const start = text.split(/\s+/).slice(0, 3).join(' ').toLowerCase();
+  return (OWN.has(entry.kind) || entry.kind === 'chat') && start.length > 2 && sentence.toLowerCase().includes(start);
+}
+
+// ---------- the answer ----------
+
+/**
+ * What Ask says first for a question, from the answer it found (ask.ts: answer) and my life. In this order:
+ * 4. a counted sentence that says my data doesn't know: "I don't know yet", with a field when only I can tell;
+ * 5. a line of my own that has every word I asked about beats a counted sentence ("когда я гулял с папой");
+ * 6. a counted sentence, said short;
+ * 7. "why": my own words from around then, before what a service recorded;
+ * 8. the closest line that isn't a count, when it's close enough; else "I don't know yet".
+ */
+export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Reply {
+  if (a.kind === 'written') return { kind: 'written' };
+  const russian = inRussian(given);
+  const q = asking(life.found, given, life.today);
+  const all: Entry[] = a.kind === 'nothing' ? [] : [...new Set([...a.top, ...a.records])];
+  const show = (entries: Entry[]) => entries.map((entry) => plain(entry, russian));
+
+  if (a.kind === 'nothing') {
+    const own = ownAnswer(q, life.found);
+    if (own) return { kind: 'answer', say: phrase(own, russian), from: fromOf(own.kind), lines: [], rest: [] };
+    return { kind: 'unknown', why: russian ? 'В моей жизни пока ничего такого нет.' : 'Nothing in my life matches that yet.', rest: [] };
+  }
+  if (a.summary && a.alone) return { kind: 'unknown', why: a.summary, rest: [], ...(a.about ? { tell: a.about } : {}) };
+
+  const look = lookFor(q);
+  const own = ownAnswer(q, life.found);
+  const backing = a.summary ? a.top.slice(0, a.backed ?? a.top.length) : [];
+  if (own && (!a.summary || offTopic(q, look, backing))) {
+    const rest = all.filter((entry) => entry !== own);
+    return { kind: 'answer', say: phrase(own, russian), from: fromOf(own.kind), lines: [], rest: show(rest), ...(a.summary ? { full: a.summary } : {}) };
+  }
+  if (a.summary) {
+    const say = shortened(a.summary, q, russian);
+    const first = backing[0];
+    const from: From = first && quotes(a.summary, first) ? fromOf(first.kind) : 'counted';
+    const lines = backing.slice(0, 3);
+    return { kind: 'answer', say, from, lines: show(lines), rest: show(all.filter((entry) => !lines.includes(entry))), ...(say !== a.summary ? { full: a.summary } : {}) };
+  }
+  if (q.why) {
+    const mine = a.top.find((entry) => OWN.has(entry.kind));
+    if (mine) {
+      const lines = a.top.filter((entry) => entry !== mine && !NEVER_LEAD.has(entry.kind)).slice(0, 2);
+      return { kind: 'answer', say: phrase(mine, russian), from: fromOf(mine.kind), lines: show(lines), rest: show(all.filter((entry) => entry !== mine && !lines.includes(entry))) };
+    }
+  }
+  const top = a.top.find((entry) => !NEVER_LEAD.has(entry.kind));
+  if (!top || !closeEnough(q, top, look)) {
+    return { kind: 'unknown', why: russian ? 'Ничего из найденного не отвечает на это прямо.' : 'Nothing I found answers that directly.', rest: show(all) };
+  }
+  const lines = a.top.filter((entry) => entry !== top).slice(0, 2);
+  return { kind: 'answer', say: phrase(top, russian), from: fromOf(top.kind), lines: show(lines), rest: show(all.filter((entry) => entry !== top && !lines.includes(entry))) };
+}
