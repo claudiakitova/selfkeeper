@@ -27,6 +27,7 @@ import {
 import { askForPhotos, canReadPhotos, libraryFingerprint, photoAccess, readPhotos, type Access } from '../data/photos';
 import { withMine, type Mine } from '../core/mine.ts';
 import { forgetEverything, forgotten, load, save } from '../data/store';
+import { hideJoined, joinSame, sameText } from '../core/same.ts';
 import { loadTowns } from '../data/towns';
 import { setLook, type Look } from './theme';
 
@@ -391,7 +392,12 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   const photos = sample ? SAMPLE.photos : usesPhotos ? photoList : NO_PHOTOS;
   const keptNotes = sample ? sampleNotes : myNotes; // with the ones that stand instead of a file's note
   const allFiles = sample ? SAMPLE.files : files;
-  const fileLife = useMemo(() => withoutChanged(allFiles, keptNotes), [allFiles, keptNotes]);
+  // two names I said are one person are one person everywhere (core/same.ts); a string, so the life is rebuilt only
+  // when a join changes
+  const words = sample ? sampleWords : myWords;
+  const joinsText = useMemo(() => sameText(words), [words]);
+  const fileLife = useMemo(() => joinSame(withoutChanged(allFiles, keptNotes), joinsText), [allFiles, keptNotes, joinsText]);
+  const shownMine = useMemo(() => hideJoined(words, joinsText), [words, joinsText]);
   const notes = useMemo(() => shownNotes(keptNotes), [keptNotes]);
   const homes = sample ? sampleHomes : myHomes;
 
@@ -522,7 +528,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     downloads,
     me: settings.me,
     checklist,
-    mine: sample ? sampleWords : myWords,
+    mine: shownMine,
     setMine,
     problem,
     canReadPhotos,
