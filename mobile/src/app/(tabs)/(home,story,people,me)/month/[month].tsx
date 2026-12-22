@@ -14,6 +14,7 @@ import { goTo } from '../../../../ui/go';
 import { Button, Screen, T } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
 import { Strip } from '../../../../ui/parts';
+import { useStory } from '../../../../ui/story/book';
 import { MonthParts, MyWords } from '../../../../ui/story/month';
 import { CareGate, CareMark } from '../../../../ui/story/care';
 import { BigPicture, Head, PhotoButton, Section, StepLinks } from '../../../../ui/story/rows';
@@ -30,29 +31,31 @@ export default function Month() {
   const [open, setOpen] = useState(false);
   const [gridWidth, setGridWidth] = useState(0);
   const c = useColors();
-  const month = life?.months.get(key);
+  // the month as My story has it, with what I typed; a month to come, which holds only plans, isn't in my story yet but
+  // still opens from its note
+  const story = useStory()?.life;
+  const month = story?.months.get(key) ?? life?.months.get(key);
   const cover = useMemo(() => (month ? monthCover(month, (id) => photos.get(id)) : null), [month, photos]);
-  if (!life || !month) {
+  if (!life || !story || !month) {
     return (
       <Screen padTop={false}>
         <T soft>Nothing here yet.</T>
       </Screen>
     );
   }
-  const keys = [...life.months.keys()];
-  const index = keys.indexOf(month.month);
-  const before = index > 0 ? keys[index - 1] : undefined;
-  const after = index >= 0 && index < keys.length - 1 ? keys[index + 1] : undefined;
+  const keys = [...story.months.keys()];
+  const before = keys.filter((other) => other < month.month).pop();
+  const after = keys.find((other) => other > month.month);
   const year = month.month.slice(0, 4);
   // the month before or after on its button: "February" in the same year, "Dec 2022" in another, so it always fits
   const near = (other: string) =>
     other.startsWith(year) ? monthTitle(other).replace(` ${year}`, '') : `${SHORT[Number(other.slice(5, 7)) - 1]} ${other.slice(0, 4)}`;
-  const home = life.homes.get(month.month);
+  const home = story.homes.get(month.month);
   const sub = home ? `Home: ${home}` : '';
   const set = `month:${month.month}`;
   const coverPhoto = cover ? photos.get(cover) : undefined;
   const size = gridWidth ? Math.floor((gridWidth - GAP * (COLUMNS - 1)) / COLUMNS) : 0;
-  const mine = month.notes.length > 0 || month.diary.length > 0;
+  const mine = month.notes.length > 0 || month.diary.length > 0 || !!month.own?.some((own) => own.kind === 'line');
   const addNote = () => goTo({ pathname: '/note', params: { date: month.month } });
   // the big picture isn't shown again in the row under it
   const rest = cover ? month.photoIds.filter((id) => id !== cover) : month.photoIds;

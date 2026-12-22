@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { noteDate } from '../src/core/dates.ts';
-import { dateProblem, draftKey, hasWords, savedWhere, withDraft, withoutDraft, type NoteDraft } from '../src/core/note.ts';
+import { changedDate, dateProblem, draftKey, hasWords, savedWhere, startDate, withDraft, withoutDraft, type NoteDraft } from '../src/core/note.ts';
 
 const blank: NoteDraft = { year: '2026', month: '', day: '', title: '', text: '' };
 
@@ -36,4 +36,30 @@ test('after Save the screen says where the note is', () => {
   assert.equal(savedWhere('2024-04-12'), 'April 2024');
   assert.equal(savedWhere('2024-04'), 'April 2024');
   assert.equal(savedWhere('2019'), '2019');
+});
+
+test('a plan can be up to the end of next year; a note further ahead or long ago is refused in one sentence', () => {
+  const check = (y: string, m = '', d = '') => dateProblem(y, m, d, noteDate(y, m, d) !== null, '2026-12-22');
+  assert.equal(check('2027', '6', '1'), null, 'a wedding next June is a plan');
+  assert.equal(check('2026', '12', '30'), null);
+  assert.equal(check('2030'), 'That is too far ahead. A plan can be up to the end of 2027.');
+  assert.equal(check('2099', '1', '1'), 'That is too far ahead. A plan can be up to the end of 2027.');
+  assert.equal(check('1874', '5'), null, 'my family before me');
+  assert.equal(check('1019'), 'That is before 1700. Check the year.');
+});
+
+test('a new note starts today; another year or month never keeps the rest of today', () => {
+  const today = startDate('', '2026-12-22');
+  assert.deepEqual(today, { year: '2026', month: '12', day: '22' });
+  assert.deepEqual(startDate('2021-08', '2026-12-22'), { year: '2021', month: '8', day: '' });
+  assert.deepEqual(startDate('2021', '2026-12-22'), { year: '2021', month: '', day: '' });
+  assert.deepEqual(startDate('2021-08-13', '2026-12-22'), { year: '2021', month: '8', day: '13' });
+  const typed = changedDate(today, { year: '199' }, today);
+  assert.equal(typed.month, '12', 'still typing');
+  const old = changedDate(typed, { year: '1995' }, today);
+  assert.deepEqual(old, { year: '1995', month: '', day: '' });
+  assert.deepEqual(changedDate(old, { year: '2026' }, today), today, 'typed back');
+  assert.deepEqual(changedDate(today, { month: '3' }, today), { year: '2026', month: '3', day: '' });
+  assert.deepEqual(changedDate(today, { day: '21' }, today), { year: '2026', month: '12', day: '21' });
+  assert.deepEqual(changedDate({ year: '2021', month: '8', day: '13' }, { year: '2020' }, null), { year: '2020', month: '8', day: '13' }, 'a date I chose stays');
 });

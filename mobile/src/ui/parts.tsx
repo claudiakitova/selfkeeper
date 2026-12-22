@@ -8,6 +8,7 @@ import { count, when } from '../core/dates.ts';
 import type { Note } from '../core/life.ts';
 import { goTo } from './go';
 import { Icon, T, type IconName } from './kit';
+import { More } from './story/more';
 import { PhotoButton } from './story/rows';
 import { hue, space, useColors, type Hue } from './theme';
 
@@ -113,23 +114,25 @@ export function Folded({
           </T>
         </View>
       </Pressable>
-      {open
-        ? items.map((item) => (
+      {open ? (
+        <More items={items} first={40}>
+          {(item) => (
             <View key={item.key} style={{ flexDirection: 'row', gap: 10, paddingLeft: 30 }}>
               <T kind="small" style={{ flex: 1 }}>
                 {item.when ? <T kind="small" soft>{`${item.when}  `}</T> : null}
                 {item.text}
               </T>
             </View>
-          ))
-        : null}
+          )}
+        </More>
+      ) : null}
     </View>
   );
 }
 
-/** "Jan 2019 – Aug 2025", or "Jan 2019 – now" while it lasts. */
+/** "Jan 2019 to Aug 2025", or "Jan 2019 to now" while it lasts. */
 export function period(from: string, until: string): string {
   const a = when(from);
   const b = until ? when(until) : 'now';
-  return a === b ? a : `${a} – ${b}`;
+  return a === b ? a : `${a} to ${b}`;
 }

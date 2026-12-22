@@ -11,6 +11,7 @@ import { Button, Card, Icon, T } from '../kit';
 import { newId, useLife } from '../LifeContext';
 import { useTyping } from '../me/typing';
 import { useColors } from '../theme';
+import { OwnRow } from './own';
 import { Head } from './rows';
 
 const NOTES = 4; // notes of one year shown on the page; the year's own page has the rest
@@ -18,7 +19,8 @@ const NOTES = 4; // notes of one year shown on the page; the year's own page has
 /** One year I only remember: the year as a small label that opens it, then what I wrote, in my words. */
 export function RememberedYear({ year, closed }: { year: PageYear; closed?: string | null }) {
   const c = useColors();
-  const more = year.notes.length - NOTES;
+  const own = year.own.slice(0, Math.max(0, NOTES - year.notes.length));
+  const more = year.notes.length + year.own.length - Math.min(NOTES, year.notes.length) - own.length;
   // `closed`: my line for a year I keep closed ('' when I wrote none); null or left out when it isn't closed
   const isClosed = closed !== undefined && closed !== null;
   const openYear = () => goTo(`/year/${year.year}`);
@@ -67,6 +69,7 @@ export function RememberedYear({ year, closed }: { year: PageYear; closed?: stri
           </Pressable>
         ))
       )}
+      {isClosed ? null : own.map((one) => <OwnRow key={one.key} own={one} />)}
       {!isClosed && more > 0 ? (
         <Pressable accessibilityRole="button" onPress={openYear} style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' }}>
           <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>

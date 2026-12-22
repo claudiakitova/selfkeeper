@@ -134,6 +134,7 @@ export function tripPage(life: Life, files: Files, start: string, photoOf: Photo
     const month = life.months.get(key);
     if (!month) continue;
     for (const note of month.notes) if (note.date.length === 10) add(note.date, 'my note', note.title, note.note, note);
+    for (const own of month.own ?? []) if (own.kind === 'line') add(own.date, 'my line that day', '', own.title);
     for (const [day, text] of month.diary) add(day, 'my diary', '', text);
     for (const [day, where, text] of month.posts) add(day, `my ${where} post`, '', text);
     for (const [day, where, text] of month.comments) add(day, `my ${where.split(',')[0]} comment`, '', text);

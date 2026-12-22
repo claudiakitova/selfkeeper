@@ -1436,6 +1436,43 @@ def mood_line(days):
     return f"{sum(numbers) / len(numbers):.1f} on average <span class=n>({count})</span>"
 
 
+MOOD_PLAIN = {"rad": "very good", "meh": "okay"}  # the mood app's words, said plainly
+
+
+def mood_words(days):
+    """A month's mood, said only as far as the days go, in plain words: "mostly good" when more than half the days were;
+    "most often good" when it leads with less; "as often very good as okay" when two are the same; "very good, good and
+    okay, the same number of days each" when more are; "3.8 on average" for moods kept as numbers."""
+    count = f" <span class=n>({len(days)} day{'' if len(days) == 1 else 's'})</span>"
+    if "on average" in mood_line(days):
+        return mood_line(days)
+    times = Counter(MOOD_PLAIN.get(mood.lower(), mood) for _, mood in days)
+    ranked = times.most_common()
+    top = [html.escape(mood) for mood, n in ranked if n == ranked[0][1]]
+    if len(top) == 1:
+        return f"{'mostly' if ranked[0][1] * 2 > len(days) else 'most often'} {top[0]}{count}"
+    if len(top) == 2:
+        return f"as often {top[0]} as {top[1]}{count}"
+    return f"{', '.join(top[:-1])} and {top[-1]}, the same number of days each{count}"
+
+
+def where_lines(in_year, homes, trips):
+    """Where a year was, in one or two sentences: the towns I lived in, in order, and its trips, the longest first ("At
+    home in Berlin. A trip to Tokyo and Kyoto, 14 days."). Never by counting photos: two weeks away with a camera are
+    more photos than a year at home."""
+    lived = list(dict.fromkeys(homes[month] for month in in_year if month in homes))
+    line = []
+    if lived:
+        line.append(f"At home in {', then '.join(html.escape(town) for town in lived[:3])}{' and more' if len(lived) > 3 else ''}.")
+    went = sorted((trip for trip in trips if trip["start"][:7] in in_year), key=lambda trip: -trip["days"])
+    if len(went) == 1:
+        days = went[0]["days"]
+        line.append(f"A trip to {names(Counter(went[0]['places'][:2]), 2)}, {days:,} day{'' if days == 1 else 's'}.")
+    elif went:
+        line.append(f"Trips to {names(Counter(list(dict.fromkeys(trip['places'][0] for trip in went))), 3)}.")
+    return line
+
+
 def sleep_line(nights):
     """"7 h 12 min a night on average (28 nights)": whole minutes, rounded down."""
     each = sum(nights.values()) // len(nights)
@@ -1546,16 +1583,14 @@ def render(life, title):
     body = [f"<header><h1>{html.escape(title)}</h1><p class=sum>{' · '.join(summary)}</p>",
             "<nav>" + " ".join(f"<a href='#y{year}'>{year}</a>" for year in years) + (" <a href='#people'>people</a>" if life.people else "")
             + "</nav></header>"]
+    homes = places.homes(life.located, life.told_homes)
     for year in years:
         in_year = [month for month in months if month.startswith(year)]
-        places, talk, music = Counter(), Counter(), Counter()
+        talk, music = Counter(), Counter()
         for month in in_year:
-            places.update(life.places.get(month) or life.visits.get(month) or Counter())  # photos first; the location history fills in
             talk.update(life.talk.get(month, Counter()))
             music.update(life.music.get(month, Counter()))
-        line = []
-        if places:
-            line.append(f"Mostly in {names(places, 3)}.")
+        line = where_lines(in_year, homes, life.trips)
         if talk:
             line.append(f"Talked most with {names(talk, 3)}.")
         if music:
@@ -1606,7 +1641,7 @@ def render(life, title):
                 if spent:
                     cells.append(f"<p><span class=k>time</span> {spent}</p>")
             if life.moods.get(month):
-                cells.append(f"<p><span class=k>mood</span> {mood_line(life.moods[month])}</p>")
+                cells.append(f"<p><span class=k>mood</span> {mood_words(life.moods[month])}</p>")
             if life.sleep.get(month):
                 cells.append(f"<p><span class=k>sleep</span> {sleep_line(life.sleep[month])}</p>")
             if life.steps.get(month):

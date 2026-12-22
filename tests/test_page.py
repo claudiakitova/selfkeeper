@@ -352,6 +352,25 @@ class Formats(unittest.TestCase):
         self.assertIn("Leo", page)
         self.assertNotIn("2021-03-14", page.split("<main>")[1])  # no machine dates on the page
 
+    def test_a_year_is_where_i_lived_and_the_trips_i_took(self):
+        homes = {"2025-04": "Berlin", "2025-05": "Berlin"}
+        japan = {"start": "2025-04-02", "days": 14, "places": ["Tokyo", "Kyoto", "Nara"]}
+        weekend = {"start": "2025-05-03", "days": 1, "places": ["Oslo"]}
+        months = ["2025-04", "2025-05"]
+        self.assertEqual(lifekeeper.where_lines(months, homes, [japan]), ["At home in Berlin.", "A trip to Tokyo and Kyoto, 14 days."])
+        self.assertEqual(lifekeeper.where_lines(months, homes, [weekend, japan]), ["At home in Berlin.", "Trips to Tokyo and Oslo."])
+        self.assertEqual(lifekeeper.where_lines(months, {"2025-04": "Vienna", "2025-05": "Berlin"}, []), ["At home in Vienna, then Berlin."])
+        self.assertEqual(lifekeeper.where_lines(["2024-01"], homes, [japan]), [])
+
+    def test_mostly_is_more_than_half_the_days(self):
+        def said(**days):
+            return lifekeeper.mood_words([("2025-04-01", mood) for mood, n in days.items() for _ in range(n)]).split(" <")[0]
+        self.assertEqual(said(rad=5, meh=5, good=4), "as often very good as okay")
+        self.assertEqual(said(good=8, meh=6), "mostly good")
+        self.assertEqual(said(good=6, meh=4, rad=4), "most often good")
+        self.assertEqual(said(good=2, meh=2, bad=2), "good, okay and bad, the same number of days each")
+        self.assertEqual(lifekeeper.mood_words([("a", "4"), ("b", "3,5")]).split(" <")[0], "3.8 on average")
+
     def test_my_trips(self):
         self.write("notes/my_trips.csv", "from,until,note\n2023-06-02,2023-06-20,By train\n")
         self.assertEqual(self.build().told_trips, [("2023-06-02", "2023-06-20", "By train")])
