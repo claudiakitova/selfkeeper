@@ -44,7 +44,7 @@ function WhereToStart() {
         <View style={{ flex: 1, gap: 2 }}>
           <T kind="subheading">Only the day and place of each photo</T>
           <T kind="small" soft>
-            Selfkeeper reads when and where each photo was taken. My photos are never copied, changed or sent anywhere.
+            Selfkeeper reads when and where each photo was taken. It never copies, changes or sends a photo.
           </T>
         </View>
       </Card>

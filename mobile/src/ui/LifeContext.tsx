@@ -2,26 +2,34 @@
 // checklist, and the life made from all of them.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AppState, Platform } from 'react-native';
+import { Alert, AppState, Platform } from 'react-native';
 
 import { localDay } from '../core/dates.ts';
 import { buildLife, shownNotes, withoutChanged, type Home, type Life, type Note, type PhotoRecord } from '../core/life.ts';
 import type { Towns } from '../core/places.ts';
 import { bump, FileLife, lifeFromJson, lifeToJson, READERS, readFiles } from '../core/readers.ts';
 import { sampleFromJson } from '../core/sample.ts';
+import { whatCame, type Came } from '../core/came.ts';
+import { aboutFile, again, atStart, NOT_READING, outdated, readSafely, readsAtStart, waits, type Reading, type Stopped } from '../core/reading.ts';
 import type { SourceState } from '../core/sources.ts';
 import type { File } from 'expo-file-system';
 
 import { isLifeFile, type ComputerLink } from '../core/link.ts';
 import {
   addDownload,
+  clearLeftovers,
   downloadFiles,
   fetchFromComputer,
   forgetDownload,
   forgetFetched,
+  forgetPicked,
   loadDownloads,
+  loadReading,
+  newDownloadId,
   pickDownloads,
+  sameAs,
   saveDownloads,
+  saveReading,
   type Download,
 } from '../data/imports';
 import { askForPhotos, canReadPhotos, libraryFingerprint, photoAccess, readPhotos, type Access } from '../data/photos';
@@ -29,7 +37,14 @@ import { withMine, type Mine } from '../core/mine.ts';
 import { forgetEverything, forgotten, load, save } from '../data/store';
 import { hideJoined, joinSame, sameText } from '../core/same.ts';
 import { loadTowns } from '../data/towns';
+import { goTo } from './go';
 import { setLook, type Look } from './theme';
+
+/** What came of adding files: what they added, and what went wrong, a sentence each. */
+export type Adding = { came: Came | null; problems: string[]; /** a file was in already, to the last byte */ already?: boolean };
+/** Files the app closed at while reading: each is left alone until I say (core/reading.ts). `lost` never came in;
+ * `waits` when the app no longer reads the others by itself. */
+export type Stops = { files: Stopped[]; lost: string | null; waits: boolean };
 
 type Mode = 'loading' | 'welcome' | 'reading' | 'ready';
 type Source = 'mine' | 'sample';
@@ -85,10 +100,16 @@ type Value = {
   startWithDownloads: () => Promise<void>;
   startWithSample: () => Promise<void>;
   readAgain: () => Promise<void>;
-  addDownloads: () => Promise<string | null>;
-  /** The file from Send to my phone on a computer: null when it's in, or what went wrong. */
-  addFromComputer: (link: ComputerLink) => Promise<string | null>;
+  /** null when nothing was picked */
+  addDownloads: () => Promise<Adding | null>;
+  /** The file from Send to my phone on a computer. */
+  addFromComputer: (link: ComputerLink) => Promise<Adding>;
   removeDownload: (id: string) => Promise<void>;
+  stops: Stops;
+  /** reads again, with one of the files the app closed at, or (no id) the ones that were waiting; what went wrong, or null */
+  tryAgain: (id?: string) => Promise<string | null>;
+  /** I've seen that a file never came in */
+  dropLost: () => void;
   setMe: (names: string[]) => Promise<void>;
   /** my own words by key (core/mine.ts): who someone is to me, a chapter's name, a note to myself */
   mine: Mine;
@@ -114,6 +135,9 @@ export function newId(): string {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 }
 
+/** Lets the screen show itself before work that holds the phone up. */
+const breathe = () => new Promise<void>((resolve) => setTimeout(resolve, 300));
+
 const NO_PHOTOS: PhotoRecord[] = [];
 const SAMPLE = sampleFromJson(require('../data/sample-life.json'));
 
@@ -137,6 +161,12 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   const [sampleNotes, setSampleNotes] = useState<Note[]>([]);
   const [sampleHomes, setSampleHomes] = useState<Home[]>([]);
   const reading = useRef(false);
+  const [stops, setStops] = useState<Reading>(NOT_READING);
+  const stopsNow = useRef<Reading>(NOT_READING);
+  const downloadsNow = useRef<Download[]>([]);
+  const filesNow = useRef(files);
+  const turn = useRef<Promise<unknown>>(Promise.resolve()); // adding, removing and reading my files take turns
+  const onScreen = useRef<(() => void)[]>([]); // who waits for what was read to be on screen
   const [today, setToday] = useState(() => localDay(Date.now()));
   const [prefs, setPrefs] = useState<Prefs>({ look: 'phone', newestFirst: false, lock: false, name: '', ownWords: null }); // oldest first, like Claudia's timeline
   const prefsNow = useRef(prefs);
@@ -190,22 +220,68 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     [keepSettings],
   );
 
-  /** Reads every kept download again, all together, as a computer reads a folder of exports. */
-  const readDownloads = useCallback(async (list: Download[], me: string[]) => {
-    const deleted = sinceDeleted();
-    const t = await loadTowns();
-    const life = await readFiles(downloadFiles(list), me, t);
-    for (const d of list) for (const [why, n] of d.left) bump(life.skipped, why, n);
-    if (deleted()) return life;
-    setFiles(life);
-    await save('files-life', { ...(lifeToJson(life) as object), readers: READERS });
-    return life;
+  const keepStops = useCallback(async (next: Reading) => {
+    stopsNow.current = next;
+    setStops(next);
+    await saveReading(next);
   }, []);
+
+  const keepDownloads = useCallback(async (list: Download[]) => {
+    downloadsNow.current = list;
+    setDownloads(list);
+    await saveDownloads(list);
+  }, []);
+
+  /** `work` once everything asked for before it is done: two readings at once would each lose what the other wrote down. */
+  const inTurn = useCallback(<T,>(work: () => Promise<T>): Promise<T> => {
+    const mine = turn.current.then(work);
+    turn.current = mine.catch(() => undefined);
+    return mine;
+  }, []);
+
+  // what was read is on screen: every screen has been drawn with it, and has done what it leaves for a moment later
+  useEffect(() => {
+    filesNow.current = files;
+    const waiting = onScreen.current.splice(0);
+    if (waiting.length) setTimeout(() => waiting.forEach((done) => done()), 0);
+  }, [files]);
+
+  /** Reads the kept downloads again, all together, as a computer reads a folder of exports: every one but those the app
+   * closed at before. core/reading.ts has the rules. Null when everything was deleted meanwhile. Only inside inTurn. */
+  const readDownloads = useCallback(
+    async (me: string[], deleted: () => boolean): Promise<FileLife | null> => {
+      const t = await loadTowns();
+      if (deleted()) return null;
+      const done = await readSafely(stopsNow.current, downloadsNow.current, {
+        write: keepStops,
+        async read(some, at) {
+          const life = await readFiles(downloadFiles(some, at), me, t);
+          for (const d of some) for (const [why, n] of d.left) bump(life.skipped, why, n);
+          return life;
+        },
+        show: (life) =>
+          new Promise((resolve) => {
+            onScreen.current.push(resolve);
+            setFiles(life);
+          }),
+        keep: (life) => save('files-life', { ...(lifeToJson(life) as object), readers: READERS }),
+        gone: deleted,
+      });
+      if (!done) return null;
+      const old = outdated(done.state, downloadsNow.current);
+      if (old.length) {
+        await keepDownloads(downloadsNow.current.filter((d) => !old.includes(d)));
+        for (const d of old) forgetDownload(d);
+      }
+      return done.life;
+    },
+    [keepDownloads, keepStops],
+  );
 
   // Start: what was kept from last time shows at once; the library is checked again quietly for new photos.
   useEffect(() => {
     (async () => {
-      const [raw, kept, notes, homes, marks, list, cached, looks, words] = await Promise.all([
+      const [raw, kept, notes, homes, marks, list, cached, looks, words, wasReading] = await Promise.all([
         load<{ source?: string | null; photos?: boolean; me?: string[]; library?: string }>('settings', {}),
         load<Kept[]>('photos', []),
         load<Note[]>('notes', []),
@@ -215,6 +291,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         load<{ readers?: number } | null>('files-life', null),
         load<Partial<Prefs>>('prefs', {}),
         load<Mine>('mine', {}),
+        loadReading(),
       ]);
       const chosen: Prefs = {
         look: looks.look === 'dark' || looks.look === 'light' ? looks.look : 'phone',
@@ -241,13 +318,21 @@ export function LifeProvider({ children }: { children: ReactNode }) {
       setMyWords(words && typeof words === 'object' ? words : {});
       setMyHomes(homes);
       setChecklist(marks);
+      downloadsNow.current = list;
       setDownloads(list);
       const t = await loadTowns();
       setTowns(t);
-      // what was read last time shows at once, unless the readers have learned something new since: then the kept
-      // downloads are read again
-      if (cached && (cached.readers === READERS || !list.length)) setFiles(lifeFromJson(cached));
-      else if (list.length) await readDownloads(list, now.me);
+      // what was read last time shows at once, whatever happened since. If the app closed while it was reading a file,
+      // that file is left alone from now on. Everything else is read again only after the app has opened: when a file
+      // was never read to the end, or the readers have learned something new since.
+      const state = atStart(wasReading, list);
+      if (wasReading.at) await keepStops(state).catch(() => undefined); // a full phone still opens
+      else {
+        stopsNow.current = state;
+        setStops(state);
+      }
+      clearLeftovers(list, wasReading.at?.id);
+      if (cached) setFiles(lifeFromJson(cached));
       const allowed = await photoAccess().catch((): Access => 'not asked');
       setAccess(allowed);
       if (now.source === 'mine') {
@@ -258,11 +343,26 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         } else setMode('ready');
       } else if (now.source === 'sample') setMode('ready');
       else setMode('welcome');
+      if (wasReading.at) {
+        // no name here: this shows over the lock too, and a file's name can say who I talk to
+        Alert.alert('Selfkeeper closed while it was reading a file', 'It opened without that file. Everything it read before is here.', [
+          { text: 'OK', style: 'cancel' },
+          { text: 'See which file', onPress: () => goTo('/more') },
+        ]);
+      }
+      if (readsAtStart(state, list, cached ? (cached.readers ?? 0) : null, READERS)) {
+        setImporting({ label: 'my files again', done: 0, total: 0 });
+        const deleted = sinceDeleted();
+        await breathe();
+        await inTurn(() => readDownloads(now.me, deleted))
+          .catch(() => undefined) // what was read before is on screen
+          .finally(() => setImporting(null));
+      }
     })().catch((error) => {
       setProblem(String(error));
       setMode('welcome');
     });
-  }, [read, readDownloads]);
+  }, [inTurn, keepStops, read, readDownloads]);
 
   // Coming back to the app (after taking photos, or changing access in Settings): check for new photos.
   useEffect(() => {
@@ -308,41 +408,68 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   }, [keepSettings, settings]);
 
   /** Takes in files: the text parts of each are kept on the phone, then everything is read again together. A newer
-   * file from Selfkeeper on a computer replaces the older one, so nothing is counted twice. */
-  const addThese = useCallback(async (picked: File[]) => {
-    let list = downloads;
-    const replaced = picked.some((file) => isLifeFile(file.name)) ? list.filter((d) => d.files.some((f) => isLifeFile(f.name))) : [];
-    list = list.filter((d) => !replaced.includes(d));
-    const added: Download[] = [];
-    const deleted = sinceDeleted();
-    try {
-      for (const file of picked) {
-        setImporting({ label: file.name, done: 0, total: 0 });
-        const d = await addDownload(file, list, (done, total) => setImporting({ label: file.name, done, total }));
-        if (deleted()) {
-          forgetDownload(d);
-          return null;
+   * file from Selfkeeper on a computer replaces the older one, so nothing is counted twice. One file that can't be taken
+   * in doesn't keep the others out, and the picker's copies go in every case. */
+  const addThese = useCallback(
+    (picked: File[]): Promise<Adding> => {
+      const deleted = sinceDeleted();
+      const nothing: Adding = { came: null, problems: [] };
+      return inTurn(async () => {
+        const problems: string[] = [];
+        const why = (error: unknown) => (error instanceof Error ? ` ${error.message}` : '');
+        let added = 0;
+        let already = false;
+        let replaced = false;
+        try {
+          for (const file of picked) {
+            if (deleted()) return nothing;
+            const id = newDownloadId();
+            const list = downloadsNow.current;
+            // the file it takes the place of; its room and its name are free for the new one
+            const others = isLifeFile(file.name) ? list.filter((d) => !isLifeFile(d.label)) : list;
+            setImporting({ label: file.name, done: 0, total: 0 });
+            let d: Download;
+            try {
+              await keepStops({ ...stopsNow.current, at: { id, label: file.name }, begun: [], lost: null });
+              d = await addDownload(id, file, others, (done, total) => setImporting({ label: file.name, done, total }));
+            } catch (error) {
+              problems.push(`${file.name} couldn't be read.${why(error)}`);
+              continue;
+            } finally {
+              forgetPicked([file]);
+            }
+            if (deleted()) {
+              forgetDownload(d);
+              return nothing;
+            }
+            const same = sameAs(d, list);
+            if (!d.files.length || same) forgetDownload(d);
+            const unread = stopsNow.current.stopped.some((one) => one.id === same?.id);
+            const said = aboutFile(file.name, d, same?.label ?? null, unread);
+            if (said) problems.push(said);
+            already ||= !!same && !unread;
+            if (!d.files.length || same) continue;
+            added += 1;
+            replaced ||= others.length < list.length;
+            await keepStops({ ...stopsNow.current, fresh: [...stopsNow.current.fresh, id] });
+            await keepDownloads([...list, d]);
+          }
+          if (!added) return { came: null, problems, already };
+          setImporting({ label: 'everything together', done: 0, total: 0 });
+          const before = filesNow.current;
+          const life = await readDownloads(settings.me, deleted);
+          return { came: life && whatCame(before, life, replaced), problems };
+        } catch (error) {
+          return deleted() ? nothing : { came: null, problems: [...problems, `That couldn't be read.${why(error)}`] };
+        } finally {
+          if (!deleted() && stopsNow.current.at) await keepStops({ ...stopsNow.current, at: null, begun: [] }).catch(() => undefined);
+          forgetPicked(picked);
+          setImporting(null);
         }
-        list = [...list, d];
-        added.push(d);
-        setDownloads(list);
-        await saveDownloads(list);
-      }
-      for (const d of replaced) forgetDownload(d); // only once the newer one is safely in
-      setImporting({ label: 'everything together', done: 0, total: 0 });
-      const before = files.read;
-      const life = await readDownloads(list, settings.me);
-      if (deleted()) return null;
-      const gained = [...life.read].filter(([key, n]) => n > (before.get(key) ?? 0));
-      if (!added.some((d) => d.files.length)) return 'Selfkeeper found nothing it reads in that file.';
-      return gained.length || replaced.length ? null : 'Selfkeeper kept the file, but found nothing with a date in it yet.';
-    } catch (error) {
-      if (deleted()) return null;
-      return `That file couldn't be read. ${error instanceof Error ? error.message : ''}`.trim();
-    } finally {
-      setImporting(null);
-    }
-  }, [downloads, files, readDownloads, settings.me]);
+      });
+    },
+    [inTurn, keepDownloads, keepStops, readDownloads, settings.me],
+  );
 
   const addDownloads = useCallback(async () => {
     const picked = await pickDownloads();
@@ -350,15 +477,15 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   }, [addThese]);
 
   const addFromComputer = useCallback(
-    async (link: ComputerLink) => {
-      setImporting({ label: 'your life from the computer', done: 0, total: 0 });
+    async (link: ComputerLink): Promise<Adding> => {
+      setImporting({ label: 'my life from the computer', done: 0, total: 0 });
       let file: File;
       try {
         file = await fetchFromComputer(link.url, link.name);
       } catch {
         setImporting(null);
         forgetFetched();
-        return 'Your phone couldn’t reach the computer. Check that both are on the same Wi-Fi and that the computer still shows the code, then try again.';
+        return { came: null, problems: ['This phone couldn’t reach the computer. Both need to be on the same Wi-Fi, with the code still on the computer’s screen. Then I try again.'] };
       }
       try {
         return await addThese([file]);
@@ -370,24 +497,55 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   );
 
   const removeDownload = useCallback(
-    async (id: string) => {
-      const gone = downloads.find((d) => d.id === id);
-      if (gone) forgetDownload(gone);
-      const list = downloads.filter((d) => d.id !== id);
-      setDownloads(list);
-      await saveDownloads(list);
-      await readDownloads(list, settings.me);
+    (id: string) => {
+      const deleted = sinceDeleted();
+      return inTurn(async () => {
+        const gone = downloadsNow.current.find((d) => d.id === id);
+        if (!gone || deleted()) return;
+        const was = stopsNow.current;
+        const unread = was.stopped.some((one) => one.id === id && !one.shown);
+        await keepDownloads(downloadsNow.current.filter((d) => d.id !== id));
+        forgetDownload(gone);
+        await keepStops({ ...was, fresh: was.fresh.filter((one) => one !== id), stopped: was.stopped.filter((one) => one.id !== id) });
+        if (unread) return; // nothing on screen came from it
+        setImporting({ label: 'everything else again', done: 0, total: 0 });
+        await readDownloads(settings.me, deleted).finally(() => setImporting(null));
+      }).catch(() => undefined);
     },
-    [downloads, readDownloads, settings.me],
+    [inTurn, keepDownloads, keepStops, readDownloads, settings.me],
   );
+
+  const tryAgain = useCallback(
+    (id?: string) => {
+      const deleted = sinceDeleted();
+      return inTurn(async () => {
+        const was = stopsNow.current;
+        const stopped = was.stopped.find((one) => one.id === id);
+        setImporting({ label: stopped?.label ?? 'my files again', done: 0, total: 0 });
+        try {
+          await keepStops(again(was, id));
+          await breathe();
+          await readDownloads(settings.me, deleted);
+          return null;
+        } catch (error) {
+          return `That couldn't be read. ${error instanceof Error ? error.message : ''}`.trim();
+        } finally {
+          setImporting(null);
+        }
+      });
+    },
+    [inTurn, keepStops, readDownloads, settings.me],
+  );
+  const dropLost = useCallback(() => void keepStops({ ...stopsNow.current, lost: null }).catch(() => undefined), [keepStops]);
 
   const setMe = useCallback(
     async (names: string[]) => {
       const next = { ...settings, me: names.map((n) => n.trim()).filter(Boolean) };
       await keepSettings(next);
-      await readDownloads(downloads, next.me);
+      const deleted = sinceDeleted();
+      await inTurn(() => readDownloads(next.me, deleted));
     },
-    [downloads, keepSettings, readDownloads, settings],
+    [inTurn, keepSettings, readDownloads, settings],
   );
 
   const sample = settings.source === 'sample';
@@ -493,7 +651,11 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     setMyHomes([]);
     setChecklist({});
     setDownloads([]);
+    stopsNow.current = NOT_READING;
+    downloadsNow.current = [];
+    setStops(NOT_READING);
     await forgetEverything();
+    clearLeftovers(null); // the picker's copies too, if any were left
     // how the app looks and its lock stay; my name and my own sentences are part of what is forgotten
     prefsNow.current = { ...prefsNow.current, name: '', ownWords: null };
     setPrefs(prefsNow.current);
@@ -513,6 +675,8 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const readAgain = useCallback(() => read(true, settings), [read, settings]);
+
+  const stopsShown = useMemo((): Stops => ({ files: stops.stopped, lost: stops.lost, waits: waits(stops, downloads) }), [stops, downloads]);
 
   const value: Value = {
     mode,
@@ -549,6 +713,9 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     addDownloads,
     addFromComputer,
     removeDownload,
+    stops: stopsShown,
+    tryAgain,
+    dropLost,
     setMe,
     saveNote,
     deleteNote,

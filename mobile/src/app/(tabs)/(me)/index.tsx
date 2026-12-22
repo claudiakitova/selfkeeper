@@ -1,20 +1,22 @@
 // Me: the first screen, where the app opens. Who I am, not where my data came from. My name and since when (or when I
 // was born, if I said), then a few lines about me in my own words (drafted from my life until I fix them), then the
 // one main thing: the field where I ask myself (the only field for asking in the app). Under it one quiet line that
-// changes every day, a memory from this day in another year, which opens Today. Then a quiet way in for a hard day,
-// and something good to look at. Then how I think (with a sentence of my own once How I think has read my words), what
-// made me well and my notes to myself; adding to my digital self, what Selfkeeper keeps, and settings, one row each.
+// changes every day, a memory from this day in another year, which opens Today. Then a quiet way in for a hard day
+// (my notes to myself are written there, where they are read), and something good to look at. Then how I think and what
+// made me well; adding to my digital self, what Selfkeeper keeps, and settings, one row each. On the made-up life the
+// first thing under the name says that it is made up.
 // My life so far lives in My story and Draft my reply on a person's page: Me stays one calm screen. Dark mode and
 // starting over live in Settings, one tap down. No numbers here. Nothing on Me reads every line of a life: it is the
 // first screen at every start. On a day that belongs to someone I marked gone, Me is quiet like Today: no memory, no
 // question, one calm line that opens Today (core/me.ts: meToday). The memory and that day's check are worked out a
-// moment after Me shows, with their place kept, so the first paint is quick and nothing jumps.
+// moment after Me shows. Their card is there from the start, always one height, and says so when there is nothing: so
+// the first paint is quick and no row moves under my thumb.
 
 import { router } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Pressable, TextInput, useWindowDimensions, View } from 'react-native';
 
-import { bornYear, fileNotes, recentWords, sinceWords } from '../../../core/about.ts';
+import { bornYear, fileNotes, sinceWords } from '../../../core/about.ts';
 import type { Life } from '../../../core/life.ts';
 import { meToday, myName, progressLine, quietLine, topNumbers } from '../../../core/me.ts';
 import type { Mine } from '../../../core/mine.ts';
@@ -24,9 +26,9 @@ import { anyoneGone, marksOf, quietDays } from '../../../core/thisday.ts';
 import { dataEnd, memories, yearlyDates, type Coming, type MemoryCard } from '../../../core/today.ts';
 import { undatedLine } from '../../../core/undated.ts';
 import { goTo } from '../../../ui/go';
-import { Button, Card, Group, Icon, IconTile, Pill, Row, Screen, T } from '../../../ui/kit';
+import { Button, Card, Group, Icon, Pill, Row, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
-import { AboutMe, useOwnWords } from '../../../ui/me/about';
+import { AboutMe } from '../../../ui/me/about';
 import { useTyping } from '../../../ui/me/typing';
 import { Face, Section } from '../../../ui/me/parts';
 import { useColors } from '../../../ui/theme';
@@ -42,18 +44,11 @@ function datesOf(life: Life, today: string, files: { replies: Parameters<typeof 
   return next;
 }
 
-/** The day's number, so the sentence of my own on the How I think row is another one tomorrow. */
-const dayNumber = (day: string) => Math.floor(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10))) / 86400000);
-
 export default function Me() {
-  const { source, usesPhotos, life, photos, files, me, checklist, today, myNameTyped, changePrefs, mine: myWords, notes } = useLife();
-  // my own sentences, none from a time I keep with care
-  const { shown } = useOwnWords();
-  // and only from the last few years of what I wrote: an old line may no longer be true of me (core/about.ts)
-  const ownWords = useMemo(() => recentWords(shown), [shown]);
+  const { source, usesPhotos, life, photos, files, me, checklist, today, myNameTyped, changePrefs, mine: myWords, notes, canReadPhotos, startWithPhotos } = useLife();
   const sample = source === 'sample';
   const c = useColors();
-  // a list of books or shows without a date is something to ask about too
+  // a list of books or shows without a date is something to ask about too, also once I've dated every one of them
   const hasData = topNumbers(life, 0).length > 0 || !!undatedLine(files);
   const built = useMemo(() => building(life?.read ?? new Map(), usesPhotos, checklist), [life, usesPhotos, checklist]);
   const name = sample ? SAMPLE_PERSON : myName(myNameTyped ? [myNameTyped] : me, files.me);
@@ -85,7 +80,6 @@ export default function Me() {
   const ready = later?.key === laterKey ? later : null;
   const shows = meToday(gone, ready ? ready.quiet : null, ready ? ready.memory : undefined);
   const memory = shows.row === 'memory' ? ready?.memory ?? null : null;
-  const ownLine = ownWords.length ? ownWords[dayNumber(today) % ownWords.length].text : null;
   // when I said I was born (my answer, or a note of mine that says so): my notes are few, never every line of a life
   const born = useMemo(() => bornYear(myWords, [...notes, ...fileNotes(files)]), [myWords, notes, files]);
   // my name, typed right here when Selfkeeper doesn't know it; what I typed is kept if I leave before Save
@@ -122,81 +116,40 @@ export default function Me() {
           <Pill title="Save" onPress={keepName} />
         </View>
       ) : null}
+      {sample ? (
+        <Card tint="note" style={{ gap: 2, paddingVertical: 12 }}>
+          <T kind="small">{`${SAMPLE_PERSON} is made up, and so is this life. It's here to look around in.`}</T>
+          {canReadPhotos ? <Button title="Start with my own data" kind="quiet" onPress={startWithPhotos} /> : null}
+        </Card>
+      ) : null}
       <AboutMe />
 
       {hasData ? (
         <>
           <AskField placeholder="Ask myself" />
-          {shows.row === 'wait' ? <View style={{ minHeight: 64 }} accessible={false} /> : null}
-          {shows.row === 'quiet' && ready?.quiet ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={quietLine(ready.quiet)}
-              accessibilityHint="Opens Today"
-              onPress={() => router.navigate('/today')}
-              style={({ pressed }) => ({
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 12,
-                minHeight: 64,
-                paddingVertical: 12,
-                paddingHorizontal: 14,
-                borderRadius: 18,
-                borderCurve: 'continuous',
-                backgroundColor: c.note,
-                opacity: pressed ? 0.75 : 1,
-              })}
-            >
-              <View style={{ flex: 1 }}>
-                <T>{quietLine(ready.quiet)}</T>
-              </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-                <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
-                  Today
-                </T>
-                <Icon name="chevron" size={13} color={c.accent} />
-              </View>
-            </Pressable>
-          ) : null}
-          {memory ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`${memory.ago}. ${memory.title}. ${memory.detail}`}
-              accessibilityHint="Opens Today"
-              onPress={() => router.navigate('/today')}
-              style={({ pressed }) => ({
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 12,
-                minHeight: 64,
-                paddingVertical: 12,
-                paddingHorizontal: 14,
-                borderRadius: 18,
-                borderCurve: 'continuous',
-                backgroundColor: c.note,
-                opacity: pressed ? 0.75 : 1,
-              })}
-            >
-              <IconTile name={memory.photoId ? 'photo' : 'message'} tint="note" size={40} />
-              <View style={{ flex: 1, gap: 1 }}>
-                <T kind="tiny" soft style={{ fontWeight: '700', letterSpacing: 0.6 }}>
+          <DayCard
+            label={shows.row === 'quiet' && ready?.quiet ? quietLine(ready.quiet) : memory ? `${memory.ago}. ${memory.title}. ${memory.detail}` : shows.row === 'none' ? NO_MEMORY : 'This day in other years'}
+          >
+            {shows.row === 'quiet' && ready?.quiet ? (
+              <T lines={3}>{quietLine(ready.quiet)}</T>
+            ) : memory ? (
+              <>
+                <T kind="tiny" soft lines={1} style={{ fontWeight: '700', letterSpacing: 0.6 }}>
                   {memory.ago.toUpperCase()}
                 </T>
-                <T>{memory.title}</T>
+                <T lines={2}>{memory.title}</T>
                 {memory.detail ? (
-                  <T kind="tiny" soft>
+                  <T kind="tiny" soft lines={1}>
                     {memory.detail}
                   </T>
                 ) : null}
-              </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-                <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
-                  Today
-                </T>
-                <Icon name="chevron" size={13} color={c.accent} />
-              </View>
-            </Pressable>
-          ) : null}
+              </>
+            ) : shows.row === 'none' ? (
+              <T kind="small" soft lines={3}>
+                {NO_MEMORY}
+              </T>
+            ) : null}
+          </DayCard>
         </>
       ) : (
         <Card tint="accent">
@@ -212,25 +165,62 @@ export default function Me() {
           icon="heart"
           tint="people"
           title="I'm having a hard day"
-          detail="Who I am, my people, my notes to myself"
+          detail="Who I am, who to call, my notes to myself"
           onPress={() => goTo('/hard')}
         />
-        <Row icon="photo" tint="photo" title="Something good" detail="A photo or kind words, one at a time" onPress={() => goTo('/good')} last />
+        <Row icon="photo" tint="photo" title="Something good" detail="Kind words, a photo or a trip, one at a time" onPress={() => goTo('/good')} last />
       </Group>
 
       <Section>More about me</Section>
       <Group>
-        <Row icon="diary" tint="note" title="How I think" detail={ownLine ? `“${ownLine}”` : 'My big choices, in my own words'} onPress={() => goTo('/think')} />
-        <Row icon="heart" tint="mood" title="What made me well" detail="My best and lowest months" onPress={() => goTo('/well')} />
-        <Row icon="note" tint="note" title="Notes to myself" detail="Written on a good day, for a hard one" onPress={() => goTo('/self')} last />
+        <Row icon="diary" tint="note" title="How I think" detail="My big choices, in my own words" onPress={() => goTo('/think')} />
+        <Row icon="heart" tint="mood" title="What made me well" detail="My best and lowest months" onPress={() => goTo('/well')} last />
       </Group>
 
       <Section>My data</Section>
       <Group>
         <Row icon="plus" tint="watch" title="Add to my digital self" detail={progressLine(built)} onPress={() => goTo('/more')} />
         <Row icon="lock" tint="book" title="What's kept, and privacy" detail="Everything it read. Selfkeeper sends nothing" onPress={() => goTo('/kept')} />
-        <Row icon="moon" tint="plain" title="Settings" detail={!sample && usesPhotos ? 'Dark mode, my photos, starting over' : 'Dark mode, starting over'} onPress={() => goTo('/settings')} last />
+        <Row icon="moon" tint="plain" title="Settings" detail={!sample && usesPhotos ? 'Dark mode, my photos, starting over' : 'Dark mode, a lock, starting over'} onPress={() => goTo('/settings')} last />
       </Group>
     </Screen>
+  );
+}
+
+const NO_MEMORY = 'Nothing from other years near this day.';
+
+/** The card under Ask that leads to Today: a memory, a quiet line, or that there is none. It is there from the first
+ * moment and keeps one height for the text size I use, so what is under it never moves when the memory comes. The whole
+ * words are on Today, one tap away, and a screen reader says them here. */
+function DayCard({ label, children }: { label: string; children: ReactNode }) {
+  const c = useColors();
+  const { fontScale } = useWindowDimensions();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint="Opens Today"
+      onPress={() => router.navigate('/today')}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        // its small line, two lines of words and the small line under them, with room around
+        height: Math.ceil((19 + 2 * 24 + 19) * fontScale) + 28,
+        paddingHorizontal: 14,
+        borderRadius: 18,
+        borderCurve: 'continuous',
+        backgroundColor: c.note,
+        opacity: pressed ? 0.75 : 1,
+      })}
+    >
+      <View style={{ flex: 1, gap: 1 }}>{children}</View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+        <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
+          Today
+        </T>
+        <Icon name="chevron" size={13} color={c.accent} />
+      </View>
+    </Pressable>
   );
 }

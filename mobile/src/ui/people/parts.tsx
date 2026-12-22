@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { addToMyPeople, takeOffMyPeople } from '../../core/about.ts';
 import type { Entry } from '../../core/ask.ts';
 import { when } from '../../core/dates.ts';
 import type { Person } from '../../core/life.ts';
@@ -369,9 +370,20 @@ export function OtherNames({ person }: { person: Person }) {
   );
 }
 
+/** Adding someone to my people, and taking them off, by the one rule Me and the hard day use (core/about.ts): adding one
+ * person never drops another. */
+function useMyPeople() {
+  const { life, mine, setMine, today } = useLife();
+  return {
+    add: (name: string) => addToMyPeople(life, mine, today, name).forEach(([key, words]) => setMine(key, words)),
+    takeOff: (name: string) => takeOffMyPeople(name).forEach(([key, words]) => setMine(key, words)),
+  };
+}
+
 /** One of my people on People: name and line open their page; beside the app's guess, Add makes them my choice. */
 export function MyPersonRow({ one, last, stacked }: { one: OfMine; last: boolean; stacked: boolean }) {
-  const { mine, setMine } = useLife();
+  const { mine } = useLife();
+  const { add } = useMyPeople();
   const c = useColors();
   const { person, chosen } = one;
   const name = chatName(person);
@@ -398,7 +410,7 @@ export function MyPersonRow({ one, last, stacked }: { one: OfMine; last: boolean
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Add ${name} to my people`}
-          onPress={() => setMine(mineKey.personClose(person.name), 'yes')}
+          onPress={() => add(person.name)}
           style={({ pressed }) => [styles.add, { backgroundColor: c.field, opacity: pressed ? 0.75 : 1 }]}
         >
           <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
@@ -502,7 +514,9 @@ function Tick({ title, on, label, onPress, detail }: { title: string; on: boolea
  */
 export function Marks({ person, ofMine }: { person: Person; ofMine: OfMine[] }) {
   const { mine, setMine } = useLife();
+  const { add, takeOff } = useMyPeople();
   const first = firstName(person);
+  const guessed = ofMine.some((one) => one.person.name === person.name && !one.chosen);
   const close = isClose(mine, person.name);
   const quiet = isQuiet(mine, person.name);
   const gone = isGone(mine, person.name);
@@ -513,8 +527,9 @@ export function Marks({ person, ofMine }: { person: Person; ofMine: OfMine[] }) 
         on={close}
         label={whoWords(first, gone).close}
         detail={closeWords(ofMine, person.name, gone)}
-        onPress={() => setMine(mineKey.personClose(person.name), close ? null : 'yes')}
+        onPress={() => (close ? takeOff(person.name) : add(person.name))}
       />
+      {guessed ? <Tick title="Not one of my people" on={false} label={`${first} is not one of my people`} onPress={() => takeOff(person.name)} /> : null}
       {gone ? null : (
         <Tick
           title={`Keep ${first} out of Today`}

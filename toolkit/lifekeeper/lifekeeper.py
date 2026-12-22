@@ -23,7 +23,7 @@ It looks everywhere inside EXPORTS_FOLDER, including inside .zip files, for:
     Netflix viewing history (.csv), Goodreads (goodreads_library_export.csv)
   - my_events.csv: your own notes (date,title,note). They come first in every month: your account wins.
 
-Nothing is sent anywhere; no network is used. Files it can't read are counted at the end of the page, never skipped silently.
+No network is used, except your home Wi-Fi when you send the file to your own phone with --phone. Files it can't read are counted at the end of the page, never skipped silently.
 """
 import argparse
 import csv
@@ -612,6 +612,24 @@ def goodreads(life, text):
             if book not in life.undated_books:
                 life.undated_books.append(book)
                 life.read["books read without a date"] += 1
+
+
+def dated_after_all(life):
+    """A book one file knows the day of is not undated because another file doesn't: it leaves the list. Run once every file
+    has been read, so the order they came in never matters (readers.ts: datedAfterAll)."""
+    dated = defaultdict(set)
+    for books in life.books.values():
+        for _, title, author in books:
+            dated[title.casefold()].add((author or "").casefold())
+    left = [(title, author) for title, author in life.undated_books
+            if not (title.casefold() in dated and (not author or "" in dated[title.casefold()] or author.casefold() in dated[title.casefold()]))]
+    if len(left) == len(life.undated_books):
+        return
+    life.undated_books = left
+    if left:
+        life.read["books read without a date"] = len(left)
+    else:
+        del life.read["books read without a date"]
 
 
 def linkedin_positions(life, text):
@@ -1300,6 +1318,7 @@ def read_all(root, me, opened):
             life.skipped["unreadable databases"] += 1
     whatsapp(life, whatsapp_files, read_whole)
     meta_threads(life, threads)
+    dated_after_all(life)
     if life.replies:
         life.read["replies I wrote"] = len(life.replies)
     life.readers = {photo_key(root, name): read for name, read in photos}
@@ -1378,10 +1397,14 @@ ORDER = ["photos", "Telegram chats", "WhatsApp chats", "Messenger chats", "Insta
          "searches", "AI chats", "time tracker entries", "mood diary days", "nights of sleep", "days of steps", "periods (Flo)", "LinkedIn positions", "notes of my own"]
 
 
+SAID = {"Netflix titles watched": ("episode or film watched on Netflix", "episodes and films watched on Netflix")}  # each line of the file is one viewing, not one show
+
+
 def counted(counter):
     """"252 photos, 1 WhatsApp chat": what was read, in a fixed order, singular when there's one."""
     items = sorted((item for item in counter.items() if item[1]), key=lambda item: ORDER.index(item[0]) if item[0] in ORDER else len(ORDER))
-    return ", ".join(f"{count:,} " + (re.sub(r"\b(\w+?)s\b", r"\1", what, count=1) if count == 1 else what) for what, count in items)
+    words = lambda what, count: SAID[what][count != 1] if what in SAID else re.sub(r"\b(\w+?)s\b", r"\1", what, count=1) if count == 1 else what  # noqa: E731
+    return ", ".join(f"{count:,} {words(what, count)}" for what, count in items)
 
 
 def when(day):
@@ -1779,7 +1802,7 @@ def snapshot(life):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Turn your exports into one readable page about your life. Nothing leaves this computer.")
+    parser = argparse.ArgumentParser(description="Turn your exports into one readable page about your life. Nothing leaves this computer, unless you send the file to your own phone with --phone.")
     parser.add_argument("exports", help="the folder with your exports (zips are read as they are)")
     parser.add_argument("--out", default="life.html", help="the page to write (default: life.html)")
     parser.add_argument("--json", help="also write what was found as JSON")
@@ -1812,6 +1835,7 @@ def main():
             from . import send
         except ImportError:
             import send
+        print(f"The file for your phone stays on this computer: {phone_file}. It holds everything on the page, so delete it when you no longer need it.")
         send.offer_in_terminal(phone_file)
 
 

@@ -5,15 +5,17 @@
 // icon says it only to the eye). Reading a long life takes
 // a phone a second or more, so the screen opens first and fills in after, the reading is kept for as long as the life
 // doesn't change, and long lists show a first part with "Show more". Nothing from a year or month I marked to handle
-// with care shows here (core/think.ts: outsideCare): those words are in My story, when I open that time.
+// with care shows here (core/think.ts: outsideCare): those words are in My story, when I open that time. At the end it
+// may offer one line of mine for Me ("Add this to Me?"): it is there only when I add it.
 
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { keptOwnWord, saysWhatMatters } from '../../../core/about.ts';
+import { keptOwnWord, mattersOffer, notThisLineKey, saysWhatMatters } from '../../../core/about.ts';
 import { inCare } from '../../../core/chapters.ts';
 import { records } from '../../../core/ask.ts';
 import { when } from '../../../core/dates.ts';
+import { mineKey } from '../../../core/mine.ts';
 import { mattering, outsideCare, thinking, type Choice, type Mind, type Quote } from '../../../core/think.ts';
 import { goTo } from '../../../ui/go';
 import { Button, Card, Group, Icon, IconTile, Screen, T, type IconName } from '../../../ui/kit';
@@ -50,8 +52,8 @@ export default function Think() {
     const later = setTimeout(() => {
       const mind = thinking(records(files, life, notes, false));
       read.set(life, mind);
-      // a few sentences of my own are kept for Me (the How I think row, Something good, and "What matters to me" in
-      // About me), so Me needn't read every line at each start: the ones where I say what I want, love or believe first.
+      // a few sentences of my own are kept for Something good, so it needn't read every line again: the ones where I say
+      // what I want, love or believe first. Nothing of this shows on Me by itself.
       // Each is kept with its day, so the places that show them leave out a time I marked to handle with care, also
       // one I mark later (core/about.ts: readOwnWords, ownWordsShown).
       const said = [...mind.values.filter((quote) => saysWhatMatters(quote.text)), ...mind.choices.flatMap((choice) => choice.why)];
@@ -70,6 +72,7 @@ export default function Think() {
   const all = life ? read.get(life) : undefined;
   const mind = useMemo(() => (all ? outsideCare(all, (day) => inCare(mine, day)) : undefined), [all, mine]);
   const values = useMemo(() => (mind ? mattering(mind) : []), [mind]);
+  const offer = useMemo(() => (mind ? mattersOffer(mind.values, mine) : null), [mind, mine]);
   if (!life) return <Loading />;
   if (!mind) {
     return (
@@ -111,12 +114,33 @@ export default function Think() {
           <Quotes quotes={values} />
         </>
       ) : null}
+      {offer ? <OfferLine text={offer.text} source={offer.source} /> : null}
       {mind.left ? (
         <T kind="small" soft>
           Words from the times I keep with care are not shown here. They are in My story, when I open those times.
         </T>
       ) : null}
     </Screen>
+  );
+}
+
+/** One line of mine that could stand on Me, offered and never added by itself. */
+function OfferLine({ text, source }: { text: string; source: string }) {
+  const { setMine } = useLife();
+  return (
+    <Card tint="note">
+      <T kind="subheading" header>
+        Add this to Me?
+      </T>
+      <T>{text}</T>
+      <T kind="tiny" soft>
+        {`${source[0].toUpperCase()}${source.slice(1)}`}
+      </T>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+        <Button title="Add it" kind="plain" onPress={() => setMine(mineKey.about('matters'), text)} />
+        <Button title="No, leave it here" kind="plain" onPress={() => setMine(notThisLineKey, text)} />
+      </View>
+    </Card>
   );
 }
 

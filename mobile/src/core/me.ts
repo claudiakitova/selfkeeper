@@ -174,6 +174,17 @@ export function driftLine(then: number, now: number): string {
 // ---------- What's kept ----------
 
 /**
+ * Where my life is, in one plain sentence, the same words in the introduction, on the first pages and in What's kept:
+ * that nothing is sent, and that the phone's own backup makes a copy, said together so neither is found out later.
+ */
+export const staysWords = (android: boolean): string =>
+  `Selfkeeper sends nothing anywhere, and my phone's own backup, if it's on, copies what's here to ${android ? 'my Google account' : 'iCloud'}.`;
+
+/** What starting over takes with it, said the same on Settings and in the question it asks first. */
+export const START_OVER =
+  'Everything Selfkeeper kept on this phone goes: what it read, and everything I wrote or marked here too, with my notes to myself, my answers, my people and their numbers. My photos and files stay where they are.';
+
+/**
  * Each kind of thing Selfkeeper reads: its words for one and for many (plain, for someone who never saw the file), where
  * it comes from, and which months of my life have it, for its span. A kind without `has` has no span: chats count by
  * person, not by app. Kinds the readers name that aren't here show as they are.
@@ -196,7 +207,7 @@ const KINDS: Record<string, { one: string; many: string; from: string; app?: str
   'calendar events': { one: 'calendar event', many: 'calendar events', from: 'Google Calendar, in my Google copy', has: (m) => m.calendar.length > 0 },
   'songs played (Spotify)': { one: 'song played', many: 'songs played', from: 'Spotify', has: (m) => m.music.length > 0 },
   'YouTube videos watched': { one: 'YouTube video watched', many: 'YouTube videos watched', from: 'YouTube, in my Google copy' },
-  'Netflix titles watched': { one: 'show or film watched on Netflix', many: 'shows and films watched on Netflix', from: 'Netflix' },
+  'Netflix titles watched': { one: 'episode or film watched on Netflix', many: 'episodes and films watched on Netflix', from: 'Netflix' },
   'books read': { one: 'book read', many: 'books read', from: 'Goodreads', has: (m) => m.books.length > 0 },
   'books read without a date': { one: 'book read, date unknown', many: 'books read, date unknown', from: 'Goodreads' },
   'shows watched without a date': { one: 'show watched, date unknown', many: 'shows watched, date unknown', from: 'Selfkeeper on a computer' },
