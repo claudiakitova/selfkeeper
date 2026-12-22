@@ -42,7 +42,7 @@
       [
         "expo-media-library",
         {
-          "photosPermission": "Selfkeeper reads the day and place of your photos to put your life together month by month. Your photos stay on this phone and are never sent anywhere.",
+          "photosPermission": "Selfkeeper reads the day and place of your photos to put your life together month by month. Selfkeeper doesn't copy your photos or send them anywhere.",
           "savePhotosPermission": false,
           "preventAutomaticLimitedAccessAlert": true,
           "granularPermissions": [

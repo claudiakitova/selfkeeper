@@ -4,11 +4,15 @@
 
 Paste into App Store Connect → the version → App Review Information → Notes.
 
-> Selfkeeper works entirely on the device. It has no account or sign-in and doesn't use the internet. The only network use is optional: Selfkeeper for Windows or Mac can send the person's own file to the app over their home Wi-Fi (Send to my phone). The app then downloads it from the computer's local address, after the person taps Add it.
+> Selfkeeper works entirely on the device. It has no account or sign-in and sends nothing over the internet. (iOS itself may fetch a photo from the person's own iCloud Photos to show it.) The app's only network use is optional: Selfkeeper for Windows or Mac can send the person's own file to the app over their home Wi-Fi (Send to my phone). The app then downloads it from the computer's local address, after the person taps Add it.
 >
 > The first screen has two short pages describing the app, then Where to start. To review it without personal data, tap "Skip", then "Look around a made-up life first". It shows a made-up person's years, trips, chats, posts and music (her photos are shown as colored tiles).
 >
-> "Start with my photos" asks for photo library access. The app reads only each photo's creation date and location, to show where the person was each month, where they lived and their trips. Photos are never uploaded, copied or changed.
+> Face ID, Touch ID or the passcode is asked for only when the person turns on the lock in Me → Settings. The system does the check; the app gets only yes or no.
+>
+> "Call" buttons open the system dialer (a tel: link) with a number the person typed. The app doesn't read contacts. If someone types into Ask that they want to die or hurt themselves, the app doesn't search or generate text: it shows a calm message, their own people to call, and emergency and crisis numbers.
+>
+> "Start with my photos" asks for photo library access. The app reads only each photo's creation date and location, to show where the person was each month, where they lived and their trips. Photos are never uploaded or changed, and the app keeps no copies of them.
 >
 > "Ask myself", the field on the first tab (Me), takes a question and opens Ask with the answer. Ask searches the person's own data on the device. On devices with Apple Intelligence (iOS 26 or later), Apple's Foundation Models framework writes a short answer from the lines that match, with the on-device model (SystemLanguageModel); nothing is sent. In the made-up life, try "When did I meet Leo?".
 >

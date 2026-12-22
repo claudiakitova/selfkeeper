@@ -261,7 +261,7 @@ export default function NoteEditor() {
         <Problem words={problem?.at === 'date' ? problem.words : ''} />
         <Button title="Save" onPress={done} />
         <T kind="tiny" soft>
-          What I type is kept until I save it, even if I leave this screen.
+          I can leave this screen and come back. My words will still be here.
         </T>
         {existing ? (
           // apart from Save, so a slip of the thumb doesn't reach it; it still asks before deleting

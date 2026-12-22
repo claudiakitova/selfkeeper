@@ -33,13 +33,13 @@ export function ModelLine({ status, changed, words }: { status: ModelStatus; cha
       <View style={styles.row}>
         <Icon name="ai" size={15} color={c.soft} />
         <T kind="small" soft style={{ flex: 1 }}>
-          {getting ? 'Android is downloading Gemini Nano…' : words[status]}
+          {getting ? 'Android is downloading its AI…' : words[status]}
         </T>
       </View>
-      {status === 'downloadable' && !getting ? <Button title="Get Gemini Nano" icon="download" kind="plain" onPress={get} /> : null}
+      {status === 'downloadable' && !getting ? <Button title="Download it" icon="download" kind="plain" onPress={get} /> : null}
       {problem ? (
         <T kind="small" soft>
-          Gemini Nano couldn’t be downloaded now. Check the Wi-Fi and try again later.
+          The download didn’t work now. Check the Wi-Fi and try again later.
         </T>
       ) : null}
     </View>

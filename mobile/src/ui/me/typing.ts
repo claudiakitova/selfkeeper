@@ -67,6 +67,7 @@ export function useTyping(name: string, key: string, saved: string, sample: bool
   const done = useCallback(() => {
     finished.current = true;
     store.current?.done(key);
+    setCameBack(false); // what came back is saved or gone: the line about it goes too, on a screen that stays open
   }, [key]);
 
   return { words, setWords: change, cameBack, done };

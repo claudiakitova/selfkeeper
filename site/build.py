@@ -20,7 +20,7 @@ PAGE = """<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title>
-<meta name="description" content="Selfkeeper doesn't collect any information about you. Everything it reads and keeps stays on your phone.">
+<meta name="description" content="Selfkeeper doesn't collect any information about you. It keeps what it reads on your phone and sends it nowhere.">
 <link rel="canonical" href="{address}/privacy/">
 <link rel="icon" href="/img/logo.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png">

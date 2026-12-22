@@ -51,7 +51,7 @@ export type Source = {
 export const SOURCES: Source[] = [
   {
     id: 'google',
-    asked: { says: 'Google says hours or days.', look: 1, late: 7 },
+    asked: { says: 'Google says a few minutes to a few days.', look: 1, late: 7 },
     email: 'Google',
     reads: ['calendar events', 'YouTube videos watched', 'searches', 'Keep notes'],
     name: 'Google',
