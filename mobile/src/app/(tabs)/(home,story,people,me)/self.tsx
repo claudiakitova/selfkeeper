@@ -24,7 +24,8 @@ export default function NotesToMyself() {
       <Stack.Screen options={{ title: 'Notes to myself' }} />
       <Screen padTop={false}>
         <T kind="small" soft>
-          Written on a good day, for a hard one. They show when I open &quot;I&apos;m having a hard day&quot; on Me.
+          Written on a good day, for a hard one. The newest shows right under the date on &quot;I&apos;m having a hard
+          day&quot;, or the one that names someone I can call.
         </T>
         {changing === null ? <Editor key="new" id={null} onDone={() => setChanging(null)} /> : null}
         {notes.map(([id, words]) =>
@@ -93,15 +94,25 @@ function Editor({ id, saved = '', onDone }: { id: string | null; saved?: string;
         autoFocus={id !== null}
         accessibilityLabel={id ? 'My note to myself' : 'A new note to myself'}
       />
-      <Button title={id ? 'Save' : 'Keep this note'} onPress={save} disabled={!words.trim()} />
+      <Button title="Save" onPress={save} disabled={!words.trim()} />
       {id ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 20 }}>
-          <Button title="Done without changing" kind="quiet" onPress={onDone} />
-          <Button title="Remove this note" kind="quiet" onPress={remove} />
-        </View>
+        <>
+          <Button
+            title="Leave it as it was"
+            kind="plain"
+            onPress={() => {
+              done();
+              onDone();
+            }}
+          />
+          {/* apart from the two above, and in its own words, so a slip of the thumb doesn't reach it */}
+          <View style={{ marginTop: 14 }}>
+            <Button title="Remove this note" kind="quiet" icon="close" onPress={remove} />
+          </View>
+        </>
       ) : (
         <T kind="tiny" soft>
-          What I type is kept until I save it, even if I leave this screen.
+          I can leave and come back. My words will still be here.
         </T>
       )}
     </View>

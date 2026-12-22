@@ -1,12 +1,13 @@
-// About me on Me: a few short lines under my name that say who I am, each on its own line. A drafted line shows where
-// it came from ("from my homes") and a tap opens it to fix; a line I wrote is mine and shows plainly. With nothing to
-// say yet, one sentence and one way to tell it. The lines come from core/about.ts; nothing here reads every line of a
-// life (homes by month, last year's talk, a few job lines and the sentences How I think already kept).
+// About me on Me: a few short lines under my name that say who I am, each on its own line. A line the app worked out
+// shows where it came from and from when ("From my homes, as of Aug 2025"), and one quiet question under all of them
+// asks if they are right: asked once, not under every line. A tap opens a line to keep or fix; a line I wrote is mine
+// and shows plainly. With nothing to say yet, one sentence and one way to tell it. The lines come from core/about.ts;
+// nothing here reads every line of a life (homes by month, last year's talk and a few job lines).
 
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { aboutLines, canAdd, draftAbout, firstEmpty, ownWordsShown, readOwnWords, type AboutLine, type Drafts, type OwnWord } from '../../core/about.ts';
+import { aboutLines, canAdd, draftAbout, firstEmpty, isGuess, ownWordsShown, readOwnWords, type AboutLine, type Drafts, type OwnWord } from '../../core/about.ts';
 import { goTo } from '../go';
 import { Button, Card, Icon, T } from '../kit';
 import { useLife } from '../LifeContext';
@@ -21,13 +22,14 @@ export function useOwnWords(): { all: OwnWord[]; shown: OwnWord[] } {
 }
 
 /** The drafts and the lines for the life that's open, worked out once per change. */
-export function useAbout(hardDay = false): { drafts: Drafts; lines: AboutLine[] } {
+export function useAbout(): { drafts: Drafts; lines: AboutLine[] } {
   const { life, files, mine, today } = useLife();
-  const { all: ownWords } = useOwnWords();
-  const drafts = useMemo(() => draftAbout({ life, work: files.work, ownWords, mine, today, hardDay }), [life, files, ownWords, mine, today, hardDay]);
+  const drafts = useMemo(() => draftAbout({ life, work: files.work, mine, today }), [life, files, mine, today]);
   const lines = useMemo(() => aboutLines(drafts, mine), [drafts, mine]);
   return { drafts, lines };
 }
+
+const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 
 const openLine = (slot?: string) => goTo(slot ? { pathname: '/about', params: { slot } } : '/about');
 
@@ -54,19 +56,24 @@ export function AboutMe() {
         <Pressable
           key={line.slot}
           accessibilityRole="button"
-          accessibilityLabel={line.mine ? `${line.text} In my words.` : `${line.text} A draft, ${line.source}.`}
-          accessibilityHint={line.mine ? 'Opens it to change or remove' : 'Opens it to fix it in my own words'}
+          accessibilityLabel={line.mine ? `${line.text} In my words.` : `${line.text} ${capital(line.source ?? '')}.`}
+          accessibilityHint={line.mine ? 'Opens it to change or remove' : 'Opens it to keep it or fix it'}
           onPress={() => openLine(line.slot)}
           style={({ pressed }) => [styles.line, { backgroundColor: pressed ? c.field : 'transparent' }]}
         >
           <T kind="body">{line.text}</T>
           {line.source ? (
-            <T kind="tiny" soft style={{ fontStyle: 'italic' }}>
-              {`Draft, ${line.source}`}
+            <T kind="tiny" soft>
+              {capital(line.source)}
             </T>
           ) : null}
         </Pressable>
       ))}
+      {lines.some(isGuess) ? (
+        <T kind="small" soft style={{ paddingVertical: 6 }}>
+          Is this right? A tap on a line lets me keep it or fix it.
+        </T>
+      ) : null}
       {canAdd(lines) ? (
         <Pressable
           accessibilityRole="button"

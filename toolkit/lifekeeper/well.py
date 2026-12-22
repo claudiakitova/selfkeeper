@@ -49,6 +49,19 @@ def scored(moods):
     return out
 
 
+def mood_months(moods):
+    """[[month, average mood, days, "good" | "hard" | ""]], oldest first: my best months (the top third, "good") and my
+    lowest (the bottom third, "hard"), the one rule for "best" and "lowest" everywhere. None at all with fewer than 6
+    months. ranked() lists one kind, the clearest first. The phone does the same (well.ts: moodMonths)."""
+    months = scored(moods)
+    if len(months) < MIN_MONTHS:
+        return []
+    order = sorted(months, key=lambda month: (months[month][0], month))
+    third = len(order) // 3
+    hard, good = set(order[:third]), set(order[-third:])
+    return [[month, *months[month], "good" if month in good else "hard" if month in hard else ""] for month in sorted(months)]
+
+
 def jobs(work):
     """company → (first month, last month) from LinkedIn's lines ("Started as Designer at Studio Kran", "Left Studio Kran")."""
     spans = {}
@@ -73,13 +86,11 @@ def well(life):
     months, good, hard]]}]}, or None when the mood diary has fewer than 6 months. "from" and "to" are the first and last
     month a comparison covers (sleep and steps often cover fewer months than the diary). `life` is what lifekeeper.build
     read."""
-    months = scored(life.moods)
-    if len(months) < MIN_MONTHS:
+    months = mood_months(life.moods)
+    if not months:
         return None
-    order = sorted(months, key=lambda month: (months[month][0], month))
-    third = len(order) // 3
-    hard, good = set(order[:third]), set(order[-third:])
-    each = sorted(months)
+    good, hard = ({month[0] for month in months if month[3] == kind} for kind in ("good", "hard"))
+    each = [month[0] for month in months]
 
     def side(label, some):
         return [label, len(some), sum(1 for month in some if month in good), sum(1 for month in some if month in hard)]
@@ -125,8 +136,7 @@ def well(life):
             lived.setdefault(home[month], []).append(month)
     beside("Homes", [(f"Months in {town}", some) for town, some in sorted(lived.items(), key=lambda item: -len(item[1]))[:MOST]])
 
-    return {"months": [[month, months[month][0], months[month][1], "good" if month in good else "hard" if month in hard else ""] for month in each],
-            "sides": sides}
+    return {"months": months, "sides": sides}
 
 
 def line(side):
