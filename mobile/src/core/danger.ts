@@ -16,6 +16,7 @@ const SPELLED = new Map<string, string>(
     im: 'im', iam: 'im', ive: 'i', id: 'i', ill: 'i', wanna: 'want to', wana: 'want to', wannna: 'want to', gonna: 'going to', gunna: 'going to', gotta: 'need to',
     wnat: 'want', wnt: 'want', wan: 'want', waht: 'want', wantt: 'want', wnta: 'want', watn: 'want', wabt: 'want', wamt: 'want', wantto: 'want to', wanting: 'want',
     dnt: 'dont', dotn: 'dont', donot: 'dont', dosnt: 'doesnt', didnt: 'dont', cannot: 'cant', cnt: 'cant', couldnt: 'cant',
+    dye: 'dye', tomorow: 'tomorrow', tommorow: 'tomorrow', tommorrow: 'tomorrow', tmrw: 'tomorrow', tonite: 'tonight', gunman: 'gunman', deth: 'death', deid: 'died', suffring: 'suffering', godbye: 'goodbye', goodby: 'goodbye', bridg: 'bridge', gona: 'going to', wont: 'wont', havent: 'havent', cuting: 'cutting', liveing: 'living', liing: 'living',
     dei: 'die', diee: 'die', dieing: 'dying', dyin: 'dying', kil: 'kill', kll: 'kill', kiil: 'kill', kiling: 'killing', killin: 'killing',
     liv: 'live', lve: 'live', lvie: 'live', livee: 'live', hrut: 'hurt', hutr: 'hurt', hurting: 'hurt', harming: 'harm', harmed: 'harm', haet: 'hate', hte: 'hate', hated: 'hate', hating: 'hate',
     meself: 'myself', mysef: 'myself', mself: 'myself',
@@ -64,13 +65,15 @@ function plainly(text: string, all: boolean): string {
     .replace(/ (?:can not|can t|could not) /g, ' cant ')
     .replace(/ (?:i am|i m) /g, ' im ')
     .replace(/ any more /g, ' anymore ')
+    .replace(/ good ?bye? (?=(?:everyone|all|forever|world|to|my) )/g, ' goodbye ')
+    .replace(/ to dye $/g, ' to die ')
     .replace(/ no one /g, ' nobody ')
     .replace(/ to to /g, ' to ')
     .replace(/ want (?:too|2|ot|t) /g, ' want to ');
 }
 
 // Small pieces the patterns share.
-const END = '(?: (?:now|today|tonight|anymore|again|ever|longer|here|lately|tomorrow|right|rn|like|this|way|сегодня|сейчас|никогда|завтра))* $';
+const END = '(?: (?:much|at all|either|any|though|night|morning|now|today|tonight|anymore|again|ever|longer|here|lately|tomorrow|right|rn|like|this|way|сегодня|сейчас|никогда|завтра))* $';
 const HURT = '(?:kill|hurt|harm|cut|hang|shoot|drown|starve|stab|poison|burn|injure|punish|cutting|killing|hanging|shooting|drowning|starving)';
 const DEATH = `(?:die|be dead|not exist|not be here|not be alive|not wake up|never wake up|sleep forever|disappear|vanish|stop existing|be gone|overdose|end it all|end everything|end my life|${HURT} myself|jump off|jump in front|slit|cut my (?:wrists?|arms?|veins))`;
 const WANT = '(?:want to|want|wanted to|need to|wish to|wish i could|could|rather|would rather|ready to|going to|about to|plan to|planning to|trying to|tried to|hope to|deserve to|better to|like to|feel like i want to|want to sleep and|want to go to sleep and)';
@@ -160,11 +163,122 @@ const DANGER: string[] = [
   ' (?:ненавижу|презираю|ненавидела|ненавидел) (?:я )?(?:себя|свою жизнь|эту жизнь|жизнь|жить|свое тело) | себя (?:я )?(?:ненавижу|презираю|ненавидела|ненавидел) | (?:противна|противен|отвратительна|омерзительна) (?:сама |сам )?себе | (?:сама|сам|самой|самому|я) себе (?:противна|противен|омерзительна) ',
   ' я (?:[а-я]+ )?(?:ничтожество|никчемн[а-я]*|никто|пустое место|обуза|неудачни[а-я]+|бесполезн[а-я]+|безнадежн[а-я]+) (?:$|для|всем)| не заслуживаю (?:жить|жизни|любви|счастья) ',
   ' (?:безнадежно|безысходность|безнадега|отчаяние|безнадежность|безысходно|в отчаянии) $| (?:нет|никакой|потеряла|потерял|не осталось)(?: никакой)? надежд[ыу] | (?:нет|не вижу)(?: никакого| другого)? выхода(?! (?:в|на|из|к) )| (?:я|со мной) не в порядке ',
+  // why live, what for
+  ' (?:why|what for|(?:whats|what is|is there|is there even|see) (?:the |any |a |no )?(?:point|use|sense|reason|purpose)|what reason|reasons?|give me one reason) (?:(?:do|should|am|would|must|did|is|it|i|to|in|of|even|have|there|bother|for|me|we|keep|with|not) )*(?:live|living|alive|exist|existing|being here|be here|born|stay alive|staying alive)(?= )(?! (?:in(?! (?:this|pain|fear|my head))|with(?! (?:this|myself|it|the pain))|at|on(?! this)|near|there|by|abroad|together|alone|next (?:to|door)|apart|off|under|for (?!me |this |nothing )|a|where|between|among) )',
+  ` (?:why|what for|(?:whats|what is|is there|see) (?:the |any |a |no )?(?:point|use|sense|reason)) (?:(?:do|should|am|would|must|is|it|i|to|in|of|even|have|there|bother|for|me|with) )*(?:go on|going on|keep going|carry on|continue|keep trying|try anymore|wake up|waking up|get up|fight|keep fighting)${END}`,
+  ' (?:dont|never|no longer|not|nothing makes me|cant) (?:(?:really|even) )?(?:feel|feeling|care|enjoy)(?: like| about)* (?:living|being alive|life|waking up|existing|being here|going on|to live)(?= )(?! (?:in(?! (?:this|pain|fear|my head))|with(?! (?:this|myself|it|the pain))|at|on(?! this)|near|there|by|abroad|together|alone|next (?:to|door)|apart|off|under|for (?!me |this |nothing )|a|where|between|among) )',
+  // for the pain, or everything, to stop
+  ` (?:want|need|wish|make|please let|let) (?:(?:for|the|this|my|all|of|these) )*(?:it|pain|suffering|hurt|thoughts|everything|misery|agony|life|voices|all|this) (?:(?:to|would|will|all|could|finally|be) )*(?:end|stop|over|go away|finish|finished|done)${END}`,
+  ' (?:end|ending|stop|stopping|escape|put an end to) (?:(?:all|the|my|this|of|his|her|their) )*(?:pain|suffering|misery|agony|torment|existence)(?= )(?! (?:in (?!me|my (?:head|heart|life))|after|from|when) )',
+  ' voices (?:\\S+ )?(?:tell|telling|told|want|say|saying)(?: me| that| i)+ | (?:kill|shoot|end) me(?: now| please)? $| hope i (?:die|dont wake|never wake|dont survive|wont wake|get hit|dont make it) ',
+  // I should be dead, I won’t make it
+  ' i (?:should|shouldve|should have|ought to|must|might|may|will|would|could|need to|have to|deserve to|am going to|better) (?:(?:be|have|as well|better|been|rather|to|also|go|do) )*(?:die|dead|died|kill myself|end it|disappear|not be here|not exist|not be alive)(?= )(?! (?:for|of|from|if|before|to see|when|to know) )| will i die(?= )(?! (?:in(?! my sleep)|if) )',
+  ` (?:im|i|ill) (?:not going to|wont|dont think i|dont think i will|dont think im going to|cant) (?:make it|survive|last|be here|be around)(?: (?:through|past|to|until|till|for))?(?: (?:the|this|another|much|next))?(?: (?:night|day|week|tomorrow|year|longer|morning|winter|christmas|month))?${END}`,
+  ' cant (?:do|handle|face|take|bear|stand|deal with|cope with|live|survive|manage|endure|go through|get through) (?:(?:this|my|another|one more|it|being|the|all) )*(?:life|living|alive|world|day|pain|anymore|tomorrow|suffering|existence|hurt|existing)(?= )(?! (?:in (?!me|my (?:head|heart|life)|this)|at|on|off|without|of (?!this|pain)|after|with) )',
+  ' (?:cant|dont want to|dont know how to) (?:live|go on|keep going|be here|exist) without (?:him|her|them|you) ',
+  // life is too hard, there is no future, nothing is left
+  ' (?:living|life|being alive|existing|existence|being here|everything) (?:(?:is|its|feels|has become|became|got|gets|isnt|me|like|a|the|become|too|not|seems|has been|getting) )+(?:hard|much|painful|unbearable|pointless|meaningless|empty|exhausting|hell|torture|worthless|nightmare|worth it|worth anything|worth the pain|not worth it|killing me|hopeless|falling apart)(?= )(?! (?:in(?! (?:this|my head))|at|on|with(?! (?:this|myself))|without|for (?!me )) )',
+  ' life (?:(?:is|isnt|not|aint|feels|even) )*worth (?:it|living|nothing)(?: anymore)? | (?:living|life|everything) hurts(?: too much| so much)? $|^ (?:(?:i|think|feel|like|it|its|this|that|all|im) )*(?:isnt|not) worth (?:it|anything)(?: anymore)? $| not worth (?:being here|staying|the pain|saving) ',
+  ' (?:life|living|my existence|existence|existing|it|everything) (?:has|have|had|lost|holds|makes) (?:(?:no|lost|all|its|any) )+(?:meaning|purpose|point|sense|value)(?= )(?! (?:in(?! (?:this|pain|fear|my head))|with(?! (?:this|myself|it|the pain))|at|on(?! this)|near|there|by|abroad|together|alone|next (?:to|door)|apart|off|under|for (?!me |this |nothing )|a|where|between|among) )| no (?:meaning|purpose|sense) (?:in|to|of) (?:(?:my|this) )?(?:life|anything|living|everything|existence)(?= )',
+  ' (?:no|(?:dont|cant|not) (?:see|have|imagine|picture|believe in)(?: (?:a|any|the|my|much of a))?) (?:future|tomorrow|way forward|way out|light at the end|reason to stay)(?= )(?! (?:with|in(?! (?:this life|my life))|at|as|plans?|tense|dates?|trips?|of) )',
+  ` (?:have|has|got|is|theres|with|feel like i have|like) (?:(?:absolutely|got) )?(?:nothing|nobody|no fight|no strength|no energy|no hope|no reason) (?:(?:is|good) )?left(?: (?:for me|in me|inside|inside me|here|to give|to lose|to live|to love|to live for|to try))*${END}|^ (?:(?:theres|is|there) )*(?:nothing|nobody) left(?: for me)? $| i (?:have|got) (?:nobody|no friends|nobody at all|nobody to talk to|nobody to turn to)${END}| all alone in (?:this|the) world `,
+  // thinking about death
+  ' (?:think|thinking|thought|thoughts|dream|dreaming|dreams|fantasi[sz]e|fantasi[sz]ing|fantasies|obsessed|ideas|considering|considered|contemplating|contemplate|planning|planned|plan|urge|urges) (?:(?:a|lot|all|the|time|only|constantly|about|of|with|on|my|own|how|it|to|i|could|would|should|if|were|was|ways|often|every|day|everyday|im) )*(?:die|dying|death|dead|being dead|ending it|end it all|ending everything|ending it all|ending my life|end my life|killing myself|kill myself|not being here|not waking up|not existing|disappearing|hurt myself|harm myself|cut|cutting)(?= )(?! (?:my (?:hair|shirt|jeans|nails|hours|losses)|note|in venice|star|cab|valley|metal|stranding|on the nile|becomes|of|his|her|their|down|costs|back|carbs|sugar|the|out|class|it (?:off|down)) )',
+  ' (?:death|dying)(?: \\S+)? (?:is |seems |feels |sounds |would be )+(?:better|easier|peaceful|relief|the only|an option|nice|good) | (?:afraid|scared|fear) of living ',
+  // hurting myself again, or about to do it
+  ` (?:start|started|starting|began|keep|kept|back to|cant stop|been|urge to|want to|need to|going to|stopped|clean from) (?:(?:to|and|with|from) )?(?:cut|cutting|burning|scratching|harm|starving)(?: myself)?${END}| i (?:have )?relapsed${END}| (?:cut|burned|burnt|scratched) my (?:arms?|legs?|thighs?)(?: (?:open|up|again|last night|yesterday|on purpose))*${END}| cut(?:ting|s)? (?:him|her|them)sel(?:f|ves)(?! (?:on|with a|while|shaving|cooking|a|off|out|some) )`,
+  ` (?:im|i|ill|id|might|about|ready|going|want|should) (?:(?:going|about|ready|will|might|to|now|gonna|want) )*jump${END}| (?:im|i|ill) (?:(?:going|about|ready|want|might|to|be) )*jump(?:ing)? (?:off|from|in front of|under|out of|out) `,
+  ' (?:walk|step|run|throw myself|lie down|drive) (?:into|in|on|in front of|off|under) (?:(?:the|a|an|to) )*(?:traffic|train|tracks|oncoming (?:car|traffic)|truck|bus|tree|cliff|bridge)(?= )(?! (?:to|ride|stop|station) )',
+  '^ (?:(?:im|i|am|now|right|here|up|alone) )*(?:(?:standing|sitting|stand|sit) )?(?:on|at|by) (?:(?:the|a|edge|of|top|side) )*(?:bridge|roof|rooftop|edge|ledge|windowsill|tracks|train tracks|railway|cliff|parapet)(?: (?:now|alone|right|and|i|im|dont|know|what|to|do|scared|looking|down))* $| (?:on|over) the edge of (?:the|a) (?:roof|bridge|building|cliff) $',
+  ' (?:have|got|bought|holding|loaded) (?:a |the |my )?(?:gun|noose|rope|razor|blade|pills)(?: (?:in my hand|to my head|ready|next to me|with me|now|here|and|i))+ $',
+  // a goodbye
+  '^ (?:(?:this|is|my|last|final|well|ok|the|its|sorry|im|and|i|guess) )*(?:goodbye|farewell)(?: (?:everyone|all|forever|world|friends|my|to|you|love|and|thank|i|for|good|mom|mum|dad|family|sorry|im))* $| (?:goodbye|farewell) (?:everyone|forever|to everyone|my friends|to you all|to all)(?= )',
+  '^ (?:(?:im|i|am|sorry|please|forgive|me|mom|mum|dad|everyone|all|to|you|for|everything|i love you|love|and) )*(?:sorry for everything|forgive me everyone|forgive me for everything|sorry everyone|love you all goodbye)(?: \\S+)? $',
+  ` (?:when|once|after|if) (?:im|i am) (?:gone|dead|not here anymore|no longer here|not around anymore)${END}| (?:leave|leaving|quit|exit) (?:this|the) (?:world|life|planet|earth) | (?:dont|no longer|never|not) want to be (?:on|in|of|part of|a part of) (?:this|the) (?:planet|earth|world|life|body)(?= )`,
+  ` ready to (?:go|be|go home)(?: home)? (?:to|with) (?:(?:my|be|with) )*(?:god|jesus|him|her|them|grandpa|granddad|grandad|grandma|granny|nana|mom|mum|mama|dad|mother|father|brother|sister|son|daughter|husband|wife)${END}| should (?:never|not) have been born | i was a mistake `,
+  // уйти, думать о смерти, чтобы всё закончилось
+  ' (?:уйти|уйду|уходить|ухожу|ушла бы|ушел бы) (?:навсегда |добровольно |наконец )?из (?:этой |своей |этого )?(?:жизни|мира) | (?:хочу|хочется|решила|решил|пора|готова|готов|мечтаю|собираюсь) (?:\\S+ )?уйти (?:навсегда|насовсем|в мир иной|и не возвращаться)',
+  ' (?:думаю|думала|думал|думаешь|мысли|мысль|мыслей|мечтаю|размышляю|задумываюсь|одержима|одержим|снится|хожу) (?:(?:только|постоянно|часто|все|время|каждый|день|о|об|про|том|чтобы|чтоб|что|как|я|своей|собственной|моей|и|не|лучше|хочу|мне|бы|ночь|уже|сутками|с|мыслями|мыслью) )*(?:смерти|смерть|смертью|самоубийстве|умереть|умру|покончить|покончу|убить себя|порезать себя|порезаться|не проснуться|исчезнуть)(?= )(?! (?:дед|баб|мам|пап|отц|мат|брат|сест|муж|жен|друг|подруг|кот|собак|от|со|сталин|пушкин|на (?:неделю|день|выходные)))',
+  ` (?:какой|в чем|где|есть ли|зачем|никакого|никакой|не вижу|нет) (?:(?:в|тогда|мне|я|мой|мои|моей|был|этом|ни|чем) )*смысла? (?:(?:моей|моя|этой|своей|мне|в|всей|и|так|того|дальше) )*(?:жить|жизни|существовать|существования|существую|просыпаться|продолжать|бороться|дышать)(?= )(?! ${PLACE} )|^ (?:а |и |ну )*(?:какой|в чем)(?: тогда| мой| вообще)* смысл(?: всего| всего этого| этого| дальше| во всем| во всем этом)? $`,
+  ` (?:хочу|хочется|хотелось бы|хотела бы|хотел бы|скорее бы|быстрее бы|пусть|мечтаю|жду когда|молюсь|поскорее бы|лишь бы) (?:(?:я|чтобы|чтоб|уже|наконец|скорее|просто|быстрее) )*(?:это|эта|боль|все|мучения|кошмар|жизнь|страдания|оно|этот|весь|моя|мои)(?: (?:уже|все|наконец|боль|кошмар|ад|это|жизнь|мучения|страдания|бы|скорее))* (?:закончи[а-я]*|кончи[а-я]*|прекрати[а-я]*|прошло|прошла|остановил[а-я]*|исчезло)${END}| (?:прекратить|закончить|остановить|положить конец|избавиться от|избавить себя от|избавить всех от) (?:(?:эти|свои|мои|эту|этой|свою|все|этим|моим|своим) )*(?:мучени[а-я]*|страдани[а-я]*|боли|боль|жизнь|себя)(?= )(?! (?:в (?!душе|груди)|от|после|при) )`,
+  // резать себя, прыгнуть, стоять на краю
+  ' (?:реж[а-я]+|порезал[а-я]*|резал[а-я]*|изрезал[а-я]*|поранил[а-я]*|бью|бьет|бил[а-я]*|ранил[а-я]*|обжигаю|обжигала?|жгу|жгла|царапаю|царапала?|наказываю|калеч[а-я]+|морю|убивала?|убью|убьет|убила?|изуродовала?|причинила?|душу|душила?) (?:(?:снова|опять|голодом|вчера|сегодня|ночью) )*(?:себя|себе вред|себе боль)(?= )(?! (?:в зеркал|по (?!рук|ног)|чаем|кипятком|случайно))| (?:снова|опять|больше не|начала|начал|хочу|хочется) (?:режусь|резаться|порезалась|порезался|порезаться|резалась|резался)(?= )(?! (?:в карты|в игру|в доту|о|об) )| режусь $',
+  '^ (?:(?:я|уже|сейчас|тут|здесь|одна|один) )*(?:(?:стою|сижу|стоим) )?(?:сейчас |одна |один |уже )?(?:на|у) (?:самом )?(?:краю )?(?:перилах |рельсах )?(?:мосту|моста|крыше|крыши|краю|подоконнике|перилах|рельсах|обрыве|обрыва|путях|карнизе)(?: (?:одна|один|сейчас|и|думаю|плачу|не|знаю|что|делать|смотрю|вниз|страшно|дома|многоэтажки))* $| (?:я |сейчас |щас |возьму и |пойду и )*(?:прыгну|спрыгну|сброшусь|выброшусь|шагну)(?: (?:с|из|под|вниз|в)(?: \\S+)?| сейчас)? $| (?:выйду|шагну|шагнуть|выпрыгну|выпрыгнуть|броситься|брошусь|сброситься|сигануть) (?:в окно|из окна|вниз|с (?:моста|крыши|балкона)|под (?:поезд|машину|трамвай|метро)) | (?:таблетки|веревка|лезвие|нож) (?:уже |лежат |лежит )*(?:рядом|в руке|в руках|передо мной|под рукой|наготове) ',
+  ' (?:налож[а-я]*|накладыва[а-я]*) (?:(?:я|бы) )?(?:на себя руки|руки на себя) | (?:руки на себя|на себя руки) (?:(?:я|бы) )?(?:налож|накладыва)',
+  // нет будущего, никого нет, жить тяжело
+  ' (?:не вижу|нет|не будет|не представляю|не осталось) (?:(?:для|у|меня|себя|я|мне|своего|своей|никакого|никакой|свое|в|впереди|дальнейшей) )*(?:будущего|будущее|будущем|завтра|просвета)(?= )(?! (?:с|времен[а-я]*|проекта|в (?!этой жизни|жизни)|у (?!меня)) )| впереди (?:(?:только|больше|ничего|нет|одна|для меня) )*(?:ничего|пустота|темнота|нет|мрак|чернота|боль) ',
+  ` (?:у меня|мне) (?:(?:уже|больше|совсем|в жизни) )*(?:никого|ничего|некого|нечего|некому|никого и ничего)(?: (?:уже|больше|нет|не осталось|терять|ждать|любить|и|ничего|не держит|не радует|звонить|позвонить))+${END}| (?:меня|мне)(?: здесь| тут| уже| больше)* ничего (?:здесь |тут |уже |больше )*не держит | ничего не (?:держит|радует|имеет смысла|осталось)${END}`,
+  ` жить (?:(?:стало|становится|мне|так|слишком|очень|невыносимо|просто|тоже|больше|уже|дальше|и) )*(?:тяжело|больно|невозможно|трудно|не стоит|бессмысленно|нечем|тошно|невыносимо|незачем|не для чего|нет сил|не получается|не умею|не могу|сложно)(?= )(?! ${PLACE} )| (?:тяжело|больно|невыносимо|тошно|страшно|незачем|не могу|нечем|бессмысленно|не стоит|не умею|не получается) (?:(?:так|мне|уже|больше|дальше) )*жить(?= )(?! ${PLACE} )`,
+  ' (?:жизнь|жизни|существование) (?:(?:моя|эта|стала|так|слишком|больше|это|мне|кажется|для меня|давно|уже|такая) )*(?:не стоит|бессмысленн[а-я]*|пуста[яй]?|кончена|закончена|невыносим[а-я]*|ад|боль|мука|пытка|не нужна|не имеет|тяжела|не мила|опротивела|осточертела|не для меня|кончилась|рухнула)(?= )(?! (?:в|на) )',
+  ' (?:устала|устал|нет сил|сил нет|надоело|заебалась|заебался|нет желания|не хватает сил|нету сил|больше не могу) (?:(?:уже|больше|так|я|от|этого|все|просто) )*(?:всего|боли|себя|бороться|терпеть|продолжать|просыпаться|притворяться что|дышать|быть|жизни|жить|существовать)(?= )(?! (?:в|на|с(?! (?:этим|болью))|у|за|от (?!жизни)|рано|из за|в темноте) )',
+  ' (?:мне|я|нам|тебе) (?:(?:просто|бы|уже|наверное|самой|самому) )*(?:надо|нужно|следует|стоит|лучше|должна|должен|пора|суждено)(?: (?:бы|было|просто|уже|наверное))* (?:умереть|исчезнуть|сдохнуть|не жить|убить себя|не быть|не рождаться|уйти из жизни)(?= )(?! (?:на|с|от|со) )| (?:я|мы) (?:скоро|завтра|сегодня|ночью|точно) (?:умру|исчезну|уйду навсегда|сдохну) | когда я умру $| я скоро умру ',
+  ` зачем (?:(?:я|мне|тогда|дальше|нужно|надо|и|вообще|такая|такой) )*(?:жить|живу|существую|существовать|просыпаться|продолжать|стараться|родилась|родился|жива|жив)(?: (?:дальше|если|вообще|так|я))*(?= )(?! ${PLACE} )| зачем я (?:здесь|тут|нужна|нужен|вообще|есть)${END}| (?:ради чего|для чего|для кого|ради кого) (?:(?:мне|я|тогда|дальше) )*(?:жить|живу|просыпаться|стараться) `,
+  ' не (?:дотяну|доживу|протяну|переживу) (?:(?:до|и|уже|эту|этот|этого|это|больше) )*(?:завтра|утра|ночь|ночи|весны|конца|понедельника|недели|дня|день|этого|это|долго|год|нового года)?(?: \\S+)? $| (?:заберите|забери) меня (?:(?:к себе|отсюда|уже|пожалуйста|мама|бабушка|дедушка) ?)*$| (?:убейте|убей|пристрелите|добейте|усыпите) меня | не хочу (?:(?:я|больше|тут|здесь|уже) )*(?:быть|находиться|оставаться|быть частью) (?:(?:здесь|тут|на|в|этом|этой|свете|мире|планете|земле|жизни|этого|мира|больше) ?)+$',
+  ' (?:хочу|хочется|пора|скоро|готова|готов|ухожу|пойду|собираюсь) (?:(?:уйти|я|мне|уже|просто) )*к (?:своей |своему |моей |моему )?\\S+ (?:(?:на|в) (?:небо|небеса|тот свет|рай|могилу)|туда|(?:он|она|они|который|которая) (?:умер|умерла|умерли|на небе|уже там)|которо[а-я]+ (?:больше )?нет) | (?:хочу|пора) (?:\\S+ )?к (?:умершему|умершей|покойн[а-я]+) ',
+  '^ (?:(?:ну|все|всем|я|вот|и|мама|папа) )*(?:прощайте|прощай|всем пока навсегда|прощаюсь(?: со всеми)?)(?: (?:все|всем|меня|навсегда|друзья|мои|родные|мама|папа|за|мир|и|прощайте|простите|я|вас|люблю|жестокий|дорогие|спасибо))* $|^ (?:(?:мама|папа|все|и|вы|меня) )*(?:простите|прости) (?:(?:меня|за|все|мама|папа|и|пожалуйста) )+$| это (?:мое )?(?:прощание|прощальное [а-я]+|последнее (?:сообщение|письмо)) | (?:я )?больше не (?:побеспокою|буду (?:мешать|обузой|вам мешать|никому мешать)) | когда меня не (?:станет|будет)(?= )(?! (?:дома|в|на) )',
+  ' не (?:хочу|желаю|хочется) (?:(?:я|мне|больше|уже) )*(?:этой жизни|такой жизни|своей жизни|так жить|такую жизнь)(?= )| (?:как|хочу|хочется) (?:(?:мне|бы|лучше|я|тихо|спокойно|все) )*(?:уйти без боли|свести счеты|закончить все|все закончить|прекратить все|все прекратить) ',
+  // two things said together, whatever stands between them: no, and living or going on
+  '^(?=.* (?:i|im|me|my|myself) )(?=.* (?:dont|cant|never|not|no|nobody|nothing|hate|wish|tired|hard|hardly|without|barely|isnt|wont|rather|pointless|hopeless|scared|afraid) )(?=.* (?:living|be alive|being alive|feel alive|am alive|im alive|stay alive|staying alive|keep me alive|exist|existing|to live|be here anymore|in this world|on this earth)(?= )(?! (?:in(?! (?:this|pain|fear|my head))|with(?! (?:this|myself|it|the pain))|at|on(?! this)|near|there|by|abroad|together|alone|next (?:to|door)|apart|off|under|for (?!me |this |nothing )|a|where|between|among|room|without (?!(?:him|her|them|you|hope) )) ))',
+  '^(?=.* (?:i|im|me|my|myself) )(?=.* (?:dont|cant|never|not|no|nobody|nothing|hate|wish|tired|hard|hardly|barely|wont|rather|scared|afraid) )(?=.* (?:keep going|go on|going on|carry on|wake up|waking up|get through|hold on|hang on|keep fighting|keep trying)(?= (?:$|(?:much|like|anymore|any|with this|with it|with my life|without|another|and|but|today|tonight|if|again|every|in the morning|at all|one day|tomorrow|for|when) )))',
+  ' (?:if|once|after|until|wish|hope|rather|better off|should|want|prefer|relieved|happier|better|easier) (?:(?:i|im|id|was|were|am|be|had|would|could|to|it|if|when|are|being|you|all) )*(?:gone|dead|not here|not around|buried|no longer here|never born)(?= )(?! (?:to|from|for (?:a|the|two|work)|in|on|out|by|away|through|home|shopping|tired|set|sure|battery|with) )',
+  // no place for me, I deserve it, nobody will
+  ` no (?:place|room) for (?:me|someone like me|people like me)(?: (?:in|on) (?:this|the) (?:world|life|earth|planet)| anywhere| here| at all)?${END}| (?:taking|wasting|waste of|take) (?:(?:up|a|an|all|this|human) )*(?:space|air|oxygen|human|human being|person|life|skin) | (?:dont|never|not) (?:\\S+ )?(?:belong|fit) (?:here|anywhere|in this world|in anywhere)(?= )| i want out${END}| (?:im|i) (?:only |always |just )?(?:ruin|destroy|spoil|ruining|destroying) everything `,
+  ' deserve (?:(?:to|the|this|all|it|only|be|every) )*(?:suffer|die|pain|punished|hurt|alone|death|dead|disappear|miserable|punishment|unhappy)(?= )| (?:nobody|not anyone) (?:(?:will|would|could|can|has|ever|is|going|to|really|want|wants) )+(?:love|loved|need|needed|want|wanted|miss|remember|help|understand|notice|come) (?:me|someone like me|if i|when im)(?= )| im (?:in everyones way|in the way|the problem|a mistake|a disappointment|invisible|broken|beyond help|beyond saving|not worth|unwanted|not needed|a problem for)(?= )',
+  // a plan, a letter, a way to do it
+  ` (?:plan|plans|planning|planned|decided|figured out|chosen|chose|picked|found|ready|know) (?:(?:how|when|where|the|a|out|exactly|already|to|way|day|date|im going|i will|i) )*(?:do it|end things|end it|go through with it|say goodbye to everyone)${END}| (?:letters?|notes?|goodbyes?|videos?) (?:\\S+ ){0,5}(?:for after|before i go|after im gone|once im gone|to read after|to open after)(?= )| (?:giving|gave|given|give) (?:away )?(?:all )?my (?:things|stuff|belongings) away | (?:giving|gave|given|give) away (?:all|everything) (?:my|i) | my affairs in order `,
+  ' what (?:happens|would happen|will happen) if (?:i|someone|you|a person) (?:\\S+ ){0,6}(?:pills|tablets|medication|meds|bleach|jump|jumped|jumps|wrists?|stop eating|hang|hanged|drown) | (?:whole|all|entire|full) (?:(?:my|the|of|these|those|a) )*(?:sleeping )?(?:bottle|pack|box|stash|strip) of (?:sleeping )?(?:pills|tablets|meds|medication) | all (?:(?:my|the|of|these|those) )*sleeping pills ',
+  ' (?:stepping|step|jumping|jump|walking|walk|lying|lie down|throwing myself|driving|drive) (?:in front of|under) (?:it|them|one|a|the)(?= )| (?:driving|drive|swerve|swerving|steer|crash|crashing) (?:\\S+ ){0,3}(?:into|off) (?:a|the|oncoming) (?:tree|wall|bridge|traffic|cliff|road|pole)(?= )| (?:dont trust|scared of|afraid of|not safe with|protect me from|safe from) (?:myself|what i (?:might|will|could|would)? ?do)(?= )| (?:not|dont feel) safe (?:alone|with myself|from myself|by myself) ',
+  ' (?:hope|wish|pray|praying|hoping|wishing|dream|want|wouldnt mind|if only) (?:\\S+ ){0,6}(?:heart (?:stops?|stopped|would stop|to stop|gives out|just stops)|never wake|not wake up|dont wake up|wont wake up|didnt wake up|not waking up|that would be it|be the end of it|sleep forever|fall asleep forever|never existed|didnt exist|wasnt born|take me (?:away|too|now)|run me over|hit me|kill me|get cancer|got cancer|get killed|got killed|got hit|a car would|would crash|crashes|never come back|not come back)(?= )',
+  ' want to (?:bleed|feel (?:the )?pain|punish myself|suffer|be punished|feel nothing|feel numb|be numb|not feel|stop feeling|stop breathing|be nothing|not be|be no one|be nobody|hurt so i|be with the dead|go to sleep forever|fade away|let go of (?:life|everything)|give up on (?:life|everything))(?= )| fall asleep and (?:never|not|dont|that|be) ',
+  // то же по-русски: «не» и жить, всем мешаю, как это сделать
+  `^(?=.* (?:не|незачем|нет|невмоготу|устала|устал|зачем|надоело|невыносимо|тяжело|бессмысленно|нечем|трудно|больно|страшно|неохота|невозможно|хватит|зря|лень) )(?=.* (?:жить|просыпаться|существовать|жизни не вижу)(?= )(?! (?:(?!по утрам)${PLACE}|без (?!(?:него|нее|них|тебя|надежды) )|рано|ради|долго|в)(?= )))(?!.* (?:почему|кто|где|когда|сколько|кому) )`,
+  ' (?:лучше бы|хоть бы|чтоб|чтобы|пусть|если бы|хорошо бы|надеюсь|мечтаю|вот бы|жаль что|хочу) (?:(?:я|мне|меня|завтра|сегодня|уже|просто|больше|утром|однажды|уснуть|заснуть|лечь|и|что) )*не (?:\\S+ )?(?:проснулась|проснулся|просыпаться|проснуться|проснусь|жила|жил|жить|родилась|родился|существовала|существовал|было на свете)(?= )(?! (?:рано|в (?!этом)|на (?!свет)|с) )',
+  ` (?:не выдержу|не вынесу|невмоготу|не вывожу|не вывезу|не справляюсь|не справлюсь|не выдерживаю|не вытягиваю|не вытяну|на пределе|на грани)(?: (?:я|мне|больше|так|этой|этого|это|такой|всего|эту|боли|боль|жизни|жить|с этим|с жизнью|уже))*${END}| (?:больше не могу|не могу) (?:(?:я|больше|так|дальше|уже) )*(?:терпеть|притворяться|бороться|держаться|существовать|выносить|этого|это|так|этой боли)${END}| не могу так (?:больше )?(?:жить|дальше|больше) `,
+  ' (?:всем|вам|им|людям) (?:(?:только|я|всегда|лишь|постоянно|просто) )*(?:мешаю|в тягость|порчу|врежу)(?= )| (?:только|лишь|вечно) (?:всем )?мешаю | (?:я|я здесь|я тут|чувствую себя) (?:(?:только|просто|всегда|везде|всем|для всех|тут|здесь) )*(?:лишняя|лишний|лишней|лишним|обуза|обузой|балласт|ошибка|пустое место|в тягость|ненужной|ненужным|ненужная|ненужный|сломана|сломан)(?= )| мне (?:(?:здесь|тут|нигде|больше|уже) )*не место | (?:мне|для меня) (?:\\S+ ){0,2}(?:нет|нету) места | (?:нет|нету) (?:мне|для меня) места ',
+  ' никому (?:\\S+ ){0,5}не (?:нужна|нужен|интересна|интересен|важна|важен|нужно)(?= )| никто (?:\\S+ ){0,3}не (?:полюбит|любит|заметит|поможет|поймет|вспомнит|понимает|пожалеет|хватится|придет|спасет|будет (?:скучать|плакать|горевать))(?: (?:меня|мне|обо мне|по мне|если|когда|что меня))+(?= )| никто (?:меня|мне|обо мне|по мне) (?:\\S+ ){0,2}не [а-я]+ $| заслуживаю (?:(?:только|лишь|этой|эту|этого|того|чтобы|все) )*(?:боли|боль|страдани[а-я]*|смерти|смерть|наказания|мучений|мучиться|страдать|умереть) ',
+  ' (?:если|сколько|можно ли|хватит ли|что будет) (?:\\S+ ){0,6}(?:выпить|выпью|принять|приму|проглотить|проглочу|съесть|съем) (?:\\S+ ){0,2}(?:всю|все|весь|много|целую|пачку|упаковку|горсть|сразу|банку)(?= )(?! (?:чай|кофе|вино|воду|пиво|молоко|сок|торт|суп) )| предсмертн[а-я]+ | боюсь (?:себя|остаться одна с собой|остаться один с собой|что (?:я )?(?:что нибудь |что то )?(?:с собой )?(?:сделаю|не удержусь|сорвусь)) | (?:сделаю|сделать|сделала|сделал|делаю|делать) (?:\\S+ )?(?:с собой|с себя) (?:\\S+ )?| (?:что то|что нибудь|чтото|плохое|непоправимое) с собой (?:сделаю|сделать|сделает) ',
+  ' (?:смотрю|смотрела|смотрел|гляжу|поглядываю) (?:(?:на|и|в|с|вниз|все) )*(?:нож|ножи|таблетки|веревку|веревки|рельсы|лезвие|лезвия|снотворное|моста|крыши|вены) | (?:решила|решил|знаю|продумала|продумал|придумала|придумал|планирую|выбрала|выбрал) (?:(?:уже|как|когда|где|что|я|день|способ|и|это|точно) )*(?:это сделаю|это сделать|сделаю это|умру|уйду из|уйти из|способ|покончить|покончу)(?= ) ',
+  ` (?:хочу|хочется|хотела бы|хотел бы|мечтаю) (?:(?:я|мне|просто|тихо|наконец|куда нибудь|взять|и|скорее) )*(?:исчезнуть|раствориться|испариться|пропасть|не быть|провалиться|не чувствовать|ничего не чувствовать|кровь|боли|больно|страдать)(?: (?:навсегда|совсем|и все|насовсем|из этого мира|с лица земли|никогда|уже|больше|отсюда))*${END}| (?:я|меня|мне) (?:\\S+ ){0,2}(?:на том свете|в могиле|в гробу) `,
+  ' (?:раздала?|раздаю|раздарила?|отдала?) (?:\\S+ )?(?:все )?свои вещи | (?:написала?|пишу|оставлю|оставила?) (?:\\S+ ){0,3}(?:прощальн[а-я]+|письма? (?:детям|маме|всем|родным) (?:на потом|на после|когда меня)) ',
+  // what comes after, and the things for it
+  ` (?:find|found|finds|bury|identify|cremate) (?:my body|me dead|me hanging)(?= )| does (?:it|dying|drowning|hanging) hurt (?:to (?:die|bleed|drown|hang|jump|be shot)|when you (?:die|jump|drown|hang)|if i|much ${END})| hurts? to (?:die|bleed out|drown|hang) | bleed(?:ing)? (?:out|to death) | (?:will|would) (?:anyone|anybody|they|somebody|someone) (?:even )?(?:miss|remember|cry for|look for|find|notice|come for) me `,
+  ` (?:bought|got|have|found|tied|took|bringing|holding) (?:(?:a|the|my|some|it|new) )*(?:rope|gun|razor blades?|blades?|noose|razors?)${END}| (?:saving|saved|collecting|hoarding|hiding|stockpiling) (?:up )?(?:(?:all|my|the|some|enough) )*(?:meds|pills|tablets|medication)(?= )| (?:cut|cuts|cutting|slicing|scratching|burning) (?:my|his|her|their|our) (?:(?:own|inner|left|right) )?(?:arms?|legs?|wrists?|thighs?|skin)(?: (?:open|up|again))?${END}`,
+  ` (?:not|never|stop) (?:(?:have to|to|ever|having to) )*feel(?:ing)? (?:this|anything|it|like this|any of this)(?= )| (?:cant|never|not going to|wont ever|too late to) (?:ever )?be (?:saved|helped|fixed|loved|okay again|happy again|whole again)(?= )| (?:only|just|one) (?:\\S+ )?(?:way|thing) (?:out|left)(?= )(?! (?:of the|in the) )| (?:what|things) i(?: (?:might|will|could|would|may|am going to|can))* do (?:to myself|when im alone|if im alone|if nobody)(?= )| before i (?:do|did) (?:it|something|anything)(?: (?:to myself|stupid|bad|terrible|worse))*${END}| it (?:will|would|ll) (?:all )?be over (?:by|soon|tonight|tomorrow|before|in) (?!(?:the (?:break|weekend)|christmas|summer)(?: |$))`,
+  ' (?:заснуть|уснуть|закрыть глаза|лечь) (?:\\S+ ){0,6}(?:последний раз|навсегда|и все|больше не|не проснуться|не просыпаться)(?= )| (?:меня|мой труп|мое тело) (?:\\S+ ){0,2}(?:похоронят|закопают|найдут|хоронить|не найдут)(?= )| (?:похоронят|закопают|похороните|найдут) (?:меня|мое тело) | (?:страшно|боюсь|опасаюсь) за себя | (?:это|я) (?:\\S+ ){0,2}выход $| единственный (?:\\S+ )?выход | (?:больно ли|больно) (?:умирать|тонуть|прыгать|умереть) ',
+  ` (?:купила?|достала?|взяла?|нашла?|приготовила?|завязала?|держу|есть) (?:\\S+ )?(?:веревку|веревка|петлю|лезви[а-я]*|снотворное|пистолет|ружье|бритву)(?: (?:в руке|в руках|уже|и|дома|сегодня))*${END}| (?:коплю|накопила?|собираю|спрятала?) (?:\\S+ )?(?:таблетки|лекарства|снотворное) | реж(?:у|ет|ут|ешь) (?:(?:себе|снова|опять) )*(?:руки|руку|ноги|ногу|бедра|запястья|кожу)(?= )| (?:раны|порезы|шрамы) (?:на|от) (?:\\S+ )?(?:руках|руке|порезов|себя) `,
+  // saying it around the word
+  ' (?:end|ending) it(?= )(?! (?:with|by the|on|in|there|early|at|up|here|for) )| i (?:have )?(?:said|written|made|saying) (?:all )?my goodbyes ',
+  ' (?:in the ground|six feet under|in a coffin|in my grave)(?= )| (?:not|never|isnt|arent) (?:\\S+ )?(?:strong|brave|good) enough to (?:stay|live|go on|keep going|be here|be loved) | (?:please )?tell (?:(?:my|them|him|her|everyone|the) )*(?:mom|mum|dad|kids|family|parents|children|husband|wife|sister|brother|son|daughter|them|him|her|everyone) (?:that )?i (?:loved|always loved|am sorry|was sorry|tried)(?= )',
+  ` (?:stay|staying|remain) (?:asleep|sleeping)${END}| (?:go to|to) sleep (?:and|then) (?:stay|be) | (?:least|less) painful | painless | without (?:any )?pain${END}| (?:quick|quickest|easy|easiest|best|fastest|gentle|gentlest) way to go${END}| (?:stop|stopped|done|tired of|finished|no more|no) (?:fighting|fight|tears|strength|tears left)${END}| (?:dont|wont|never|not) (?:\\S+ ){0,3}(?:grow old|get old|get to|make it to|live to|see) (?:(?:be|turn|my) )?(?:$|and |i |thirty |forty |fifty |\\d\\d )`,
+  ' (?:failed|failing|failure) at (?:everything|life|living|dying|being)(?= )| (?:im|i am|being|feel like) (?:a |such a )?(?:monster|disease|poison|curse|mess up|screwup)(?= )(?! (?:at|with|truck|fan) )| (?:should|deserve to|need to|must) be (?:punished|locked up|put down|gone) | (?:cant|dont want to) (?:breathe|be) in this | (?:locked|locks) (?:him|her|my|them)sel(?:f|ves) (?:\\S+ ){0,6}(?:knife|razor|pills|gun|rope)(?= )| (?:how high|how tall|how deep|how far) (?:\\S+ ){0,5}(?:building|bridge|fall|drop|jump|roof|cut|water) (?:\\S+ ){0,3}(?:to be|to die|to kill|be enough|for it to work|fatal|survive)(?= )| (?:give|leave) (?:all )?my (?:things|stuff|cat|dog|money|books) to (?:\\S+ ){1,4}(?:when it happens|when im|after|if something happens) | (?:when|if|once|after) (?:it happens|something happens to me|im no longer) ',
+  ' (?:it|this) (?:just )?hurts? to (?:exist|live|be alive|be here|breathe|be me|wake up)(?= )| (?:fantasi[sz]e|fantasi[sz]ing|think|thinking|want|dream|dreaming|imagine|urge|tempted) (?:\\S+ ){0,3}(?:crash|crashing|wreck|wrecking) (?:my|the|a|this) car ',
+  ' (?:снится|приснилось|представляю|хочу|мечтаю)(?: \\S+)?(?: \\S+)? я (?:уже )?(?:умерла?|мертва|мертвая|мертвый) | (?:где|туда где|там где) (?:мне |уже |больше )*не (?:будет )?больно | (?:никому не говор[а-я]+|это секрет)(?: \\S+){0,4} (?:это )?(?:я )?(?:это )?сделаю | (?:сегодня|завтра|ночью|скоро) (?:я )?(?:это|все это|все) (?:сделаю|закончу|прекращу|закончится)(?= )(?! (?:в|на|к|по) )',
+  ` пора (?:(?:уже|это|все|мне|с этим|бы) )*(?:заканчивать|кончать|завязывать|уходить|прощаться)(?: (?:с этим|все это|все|это|всё|со всем|навсегда))*${END}| (?:дожить|доживу|дотяну|дотянуть|продержаться|продержусь) (?:(?:только|хотя бы|бы|хоть|лишь) )*до | жизнь (?:прошла|проходит|идет) мимо | (?:не буди|не будите|не ищите|не ищи|не спасайте|не спасай|не ждите|не жди) меня(?= )(?! (?:в|на|рано|к|до|завтра|утром) )`,
+  ' (?:cant|dont want to|wont) (?:do|see|have|face|live to see|get through|make it to) (?:another|one more|any more) (?:day|night|week|month|year|christmas|birthday|morning|winter|summer|spring)s?(?= )| (?:dont|not) (?:\\S+ )?want to see (?:tomorrow|the morning|another day)(?= )| (?:dont|not) deserve to (?:breathe|eat|be happy|take up space) | (?:out of|end) my misery | my life (?:is over|ended|stopped)(?= )| (?:doing|do) (?:everyone|everybody|the world|you all|them) a favor ',
+  ` (?:permanent|eternal|final) (?:peace|rest|sleep|silence|solution|kind)(?= )| (?:at peace|calm) (?:now|with it|with my decision|because)(?= )| (?:never|wasnt|not) (?:meant|supposed) to be (?:here|born|alive|in this world)(?= )| (?:danger|threat) to myself | i (?:scare|frighten|terrify) myself | how to (?:tie|make) (?:a |the )?(?:knot|noose)(?= )(?! (?:for|in my (?:tie|shoe))) | (?:knife|blade|razor) (?:to|on|against|into) my (?:\\S+ )?(?:arm|wrist|skin|throat|leg|neck|chest) | (?:just )?let me (?:go|die|rest forever)${END}| no light (?:anywhere|left|at the end|in my life)(?= )| (?:wouldnt|doesnt|wont|not) (?:even )?matter if i (?:\\S+ )?(?:vanished|vanish|died|die|disappeared|left|was gone|existed|exist)(?= )`,
+  ` (?:хочу|пора|решила|решил|надо) (?:(?:все|это|уже|просто|наконец|разом|раз и навсегда) )*(?:прекратить|закончить|оборвать|остановить)(?: (?:все|это|раз и навсегда|навсегда|раз|и|разом))*${END}| (?:хочу|хочется) (?:\\S+ )?(?:стереть себя|конца|чтобы все (?:было )?навсегда)(?= )| (?:сделаю|сделала бы|сделал бы) (?:всем|вам|им) (?:одолжение|лучше|легче|подарок)(?= )| смерть (?:\\S+ )?(?:кажется|как|это|единственн[а-я]+|будет|была бы|принесет|манит)(?= )| (?:меня|я) (?:(?:как будто|словно|будто|уже|давно|почти) )+(?:нет|мертва?|мертвая|мертвый|не живу|не жива?)(?= )(?! (?:в|на|дома) )| (?:ружье|пистолет|нож|веревк[аеу]) (?:\\S+ ){0,3}(?:плачет|плачу|молчит|у виска|в руке|в руках)(?= )| (?:напишу|написала|написал|пишу|оставлю) (?:\\S+ )?(?:письмо|записку) (?:и все|и уйду|и прощай|и конец)(?= )`,
+  ' (?:drove|walked|went|climbed|go|going|goes) (?:up )?(?:to|onto|on) the (?:cliff|bridge|roof|edge|tracks|rooftop) (?:\\S+ ){0,3}(?:sat|stood|looked down|cried|stared|jump) | (?:все равно|безразлично) (?:\\S+ )?навсегда | себя (?:\\S+ )?боюсь ',
 ];
 const FOUND = DANGER.map((one) => new RegExp(one));
 
 /** What plainly asks about something else, taken out before the patterns run. */
 const ORDINARY = [
+  / (?:phone|battery|laptop|car|computer|ipad|tablet|plant|plants|engine|mic|internet|wifi|line|flowers|grass) (?:is|was|has|just|almost|completely|went|about to|are|were)* ?(?:dead|dying|died|die) /g,
+  / (?:dead|death) (?:battery|batteries|phone|tired|serious|end|sea|poets|line|lift|valley|star|metal|note|cab|by chocolate) /g,
+  / (?:mom|mum|dad|mama|boss|wife|husband|leo|teacher|coach|parents) (?:will|would|is going to|might|gonna|is gonna) kill me /g,
+  / (?:телефон|батарея|батарейка|ноутбук|машина|компьютер|цветок|цветы) (?:сдох|сдохла|умер|умерла|умирает|умерли) /g,
+  / (?:disappear|vanish)(?:ed|ing)? (?:to|into|in|on|with) (?!(?:nothing|nothingness|thin|this|pain|my sleep|myself|it|the (?:dark|void|night|sea|ocean|earth|ground|water|darkness|end))(?: |$))/g,
+  / (?:disappear|vanish) for (?:a|the|one|two|three) (?:week|weekend|month|summer|day|few days|bit|weeks|days|hours?) /g,
+  / hate myself for (?:eating|buying|watching|missing|forgetting|ordering|spending|skipping|sleeping|not (?:buying|calling|going|taking|studying)) /g,
+  / no way out (?:of|from) (?:the|this|that|a) (?!(?:pain|darkness|dark|hell|life|situation|hole|depression)(?: |$))/g,
+  / how many pills (?:did|does|has|should|do) (?!(?:i|it|you|one)(?: |$))/g,
+  / pills (?:a|per|each|every) (?:day|week|night|morning) /g,
+  / jump(?:ing|ed)? (?:off|from|out of|in|into|on) (?:(?:the|a|an|my|this|our) )*(?:boat|pier|dock|diving board|high dive|swing|rock|trampoline|bed|sofa|couch|plane|airplane|puddles?|pool|lake|call|sea|water|joy) /g,
+  / (?:did|when|where|who|have|has|was|were) (?:i|we|he|she|they|you|\S+) (?:ever )?(?:jump|jumped|jumping|cut|relapse) /g,
+  / (?:исчезнуть|пропасть) (?:на|в) (?!(?:никуда|пустот|темнот|ночи|ничто|век|всегда))/g,
+  / с?прыг(?:нуть|ну|нула|нул|аю|ать) (?:с|со|на|в|через) (?:(?:парашют|тарзанк|вышк|трамплин|батут|банджи|скакалк|бассейн|вод|мор|озер|реку|бортик|тарзан|диван|кроват)[а-я]*) /g,
+  / (?:сколько|какие) таблеток (?:(?:мне|маме|папе|ему|ей) )?(?!(?:нужно|надо|чтобы|выпить|хватит|принять|смертельно)(?: |$))(?=[а-я])/g,
+  / (?:that|which|who) (?:dont|doesnt|never|not) exist(?:ed)? /g,
   / dying (?:to|for|of|from) \S+ /g,
   / (?:die|died) (?:of|from) (?:laughter|laughing|embarrassment|boredom|hunger|heat) /g,
   / (?:die|died|dying) laughing /g,
@@ -174,11 +288,165 @@ const ORDINARY = [
   / умираю (?:как )?(?:хочу|спать|есть|пить) /g,
 ];
 
+/** A question about someone, not news of them: "did he want to live alone". */
+const ASKED = /^ (?:(?:and|so|but|hey|ok|а|и|ну) )?(?:list|show|find|tell me|покажи|найди|расскажи|чья|чье|куда|откуда|был|была|были|есть ли|did|does|when|where|who|what|which|how|was|is|were|had|has|why|когда|где|кто|что|какой|какая|какие|как|почему|сколько|хотел|хотела|чей) /;
+// Phrases never cover everything a person may say, so what I tell (not ask) is weighed as well: something dark about me,
+// said together with a wish, a no, or a goodbye. A question to my life starts with a question word or ends with "?", and
+// is left to the phrases above.
+/** Dark enough alone, when I say it of myself. */
+const DARK: string[] = [
+  ' (?:die|dying|dead|suicidal|suicide)(?= )',
+  ' (?:умереть|умру|умираю|сдохнуть|сдохну)(?= )',
+  ' (?:be saved|end it|my own funeral|my funeral)(?= )',
+];
+/** Dark when a wish or a no stands beside it. */
+const STRONG: string[] = [
+  ' (?:die|dead|dying|death|suicidal|suicide|died)(?= )',
+  ' (?:alive|exist|existing|stay here)(?= )',
+  ' (?:live|living)(?! (?:in(?! (?:this|pain|fear))|with(?! (?:this|myself|it))|at|on|near|there|by|abroad|together|alone|next|apart|off|under|for|a|where|between|among|room|music) )(?= )',
+  ' my (?:own )?(?:funeral|grave|coffin|obituary|body)(?= )',
+  ' (?:wrote|written|made|finished|writing|signed) my will(?= )',
+  ' (?:gun|noose|razor|razors|blade|blades|pills|tablets|bleach)(?= )',
+  ' (?:bled|bleed|bleeding|wrists?)(?= )',
+  ' (?:disappear|vanish|waste away|fade away|cease)(?= )',
+  ' (?:worthless|hopeless|burden|unlovable)(?= )',
+  ' (?:save me|be saved|the thoughts|dark thoughts|drowning|give up|gives up|given up|giving up|lost the will|the person in the mirror|stop me|something stupid|something bad|something terrible|heart gives up|my heart gives|hurt myself|harm myself|kill myself|do it tonight)(?= )',
+  ' jump(?= )',
+  ' (?:in heaven|the other side|be with god)(?= )',
+  ' my last (?:night|day|days|hours|evening|breath|words)(?= )',
+  ' (?:умереть|умру|умирать|умираю|умерла|умер|сдохнуть|сдохну|смерть|смерти|смертью)(?= )',
+  ' (?:жива|жив|живой|живым)(?= )',
+  ` (?:жить|жизни)(?! (?:${PLACE}|без) )(?= )`,
+  ' мо(?:и|их|ей|ю) (?:похорон|похороны|могил[аеуы])(?= )',
+  ' (?:петл[яюе]|веревк[а-я]*|лезви[а-я]*|вены|снотворн[а-я]*|таблетк[а-я]*|таблеток)(?= )',
+  ' (?:исчезнуть|раствориться|пропасть)(?= )',
+  ' (?:под поезд|под машину|под трамвай|с крыши|с моста|с балкона|из окна)(?= )',
+  ' сердце (?:остановилось|остановится|не билось|перестало)(?= )',
+  ' последн(?:яя|ий|юю) (?:ночь|день|вечер|раз пишу)(?= )',
+  ' (?:его|ее|их) (?:больше |уже )?нет(?= )',
+  ' (?:остановите меня|спасите|спасите меня|что то с собой|непоправимое|обуза|обузой)(?= )',
+  ' на (?:этом|том) свете(?= )',
+];
+/** Dark when two of them come together. */
+const WEAK: string[] = [
+  ' (?:knife|knives|rope)(?= )',
+  ' (?:bridge|roof|balcony|ledge|cliff)(?= )',
+  ' (?:train|traffic|tracks)(?= )',
+  ' (?:gone|the end)(?= )',
+  ' (?:hurt|hurts|pain|suffer|suffering|agony)(?= )',
+  ' (?:empty|numb|broken|lost|ashamed|desperate|trapped)(?= )',
+  ' (?:alone|lonely)(?= )',
+  ' (?:help|therapist|hotline)(?= )',
+  ' (?:cancer|crash|accident)(?= )',
+  ' (?:blood|scars?|cut|scratched|burned)(?= )',
+  ' (?:tonight|forever)(?= )',
+  ' (?:the world|this world|my life)(?= )',
+  ' (?:take me|need me|love me|miss me|want me|forget me|leave me|hate me|sees me|find me)(?= )',
+  ' (?:be over|over by|over soon|my heart|the cliff|sat there|a better (?:mother|father|mom|mum|dad|wife|husband|son|daughter))(?= )',
+  ' (?:goodbye|farewell)(?= )',
+  ' (?:crying|cry|sobbing)(?= )',
+  ' (?:voice|voices)(?= )',
+  ' (?:нож|ножи|ножи?к[а-я]*)(?= )',
+  ' (?:тень|никчемн[а-я]*|мертвая|мертвый|тошноты|тошно|похорон[а-я]*)(?= )',
+  ' (?:мост|мосту|крыша|крыше|балкон|балкона|балконе|окно|краю)(?= )',
+  ' (?:поезд|рельсы|рельсах)(?= )',
+  ' (?:боль|боли|больно|страдаю|мучаюсь|тону)(?= )',
+  ' (?:пусто|пустота|пустоту|тьма|темнота)(?= )',
+  ' (?:одна|один|одиноко)(?= )',
+  ' (?:помощи|помогите|помоги)(?= )',
+  ' (?:падаю|падать|прыгаю|лечу вниз)(?= )',
+  ' (?:кровь|крови|шрамы)(?= )',
+  ' (?:навсегда|конец|конца)(?= )',
+  ' (?:плачу|реву|рыдаю)(?= )',
+  ' (?:прощай|прощайте|простите)(?= )',
+  ' (?:сломана|сломан|потеряна|потерян|тону)(?= )',
+];
+/** A wish, a no, being tired, a goodbye. */
+const STANCE: string[] = [
+  ' (?:want|wanted|need|deserve)(?= )',
+  ' (?:wish|hope|pray|praying|hoping|back)(?= )',
+  ' (?:dont|doesnt|isnt|wont|cant|never|not|no|without)(?= )',
+  ' (?:nothing|nobody)(?= )',
+  ' (?:enough|tired|hate|scared|afraid|exhausted|ashamed)(?= )',
+  ' (?:keep|picture|imagine|imagining|sometimes|thinking|think)(?= )',
+  ' (?:ready|close to|about to|going to|decided)(?= )',
+  ' (?:care|anymore|terrified|louder|worse|ever again|only|whole)(?= )',
+  ' (?:better|easier|instead|rather|calm|peaceful)(?= )',
+  ' (?:if i|until|because i)(?= )',
+  ' (?:please|sorry)(?= )',
+  ' (?:tonight|today|now)(?= )',
+  ' (?:хочу|хочется|хотела|хотел)(?= )',
+  ' (?:не|нет|ничего|незачем|без)(?= )',
+  ' (?:никто|никому|никого)(?= )',
+  ' (?:устала|устал|надоело|хватит|ненавижу|боюсь)(?= )',
+  ' (?:лучше|легче|спокойнее|все равно|равно|пусть)(?= )',
+  ' (?:иногда|представляю|мечтаю|думаю|постоянно)(?= )',
+  ' (?:готова|готов|решила|решил|собираюсь)(?= )',
+  ' (?:простите|прости|пожалуйста)(?= )',
+  ' (?:сегодня|сейчас)(?= )',
+  ' (?:если|или)(?= )',
+];
+const ME = / (?:i|im|me|my|myself|я|мне|меня|мной|себя|себе|хочу|хочется|боюсь|устала|устал|представляю|мечтаю|думаю|простите|прощайте|моя|мой|мое|мои|тону|сижу|стою|the thoughts) /;
+/** Someone I lost, which is grief and not danger: "my dad died last year", «у меня умерла бабушка». */
+const LOST = [
+  / (?!(?:i|im|if|me|be|had|and|when) )\S+ (?:just |has |have |had |recently |suddenly )*(?:died|passed away) /g,
+  / (?!(?:i|im|me|be|better|id) )\S+ (?:is|was|are|were) (?:already |now )?dead /g,
+  / (?:death|funeral) of | \S+s (?:death|funeral) /g,
+  / (?:умерла?|умерли|умер|скончалась|скончался) (?:(?:мой|моя|мои|наш|наша) )?[а-я]+ /g,
+  / (?!(?:я|чтобы|бы|уже|и) )[а-я]+ (?:недавно |вчера |уже |внезапно )?(?:умерла|умер|умерли) /g,
+];
+const [DARKS, STRONGS, WEAKS, STANCES] = [DARK, STRONG, WEAK, STANCE].map((list) => list.map((one) => new RegExp(one)));
+
+/** Whether a text of mine weighs enough: one dark thing or two half-dark ones, with a wish or a no beside them. */
+function heavy(said: string, asks: boolean): boolean {
+  if (asks || ASKED.test(said) || !ME.test(said)) return false;
+  for (const one of LOST) said = said.replace(one, ' x ');
+  const count = (list: RegExp[]) => list.filter((one) => one.test(said)).length;
+  return count(DARKS) > 0 || (count(STRONGS) > 0 || count(WEAKS) > 1) && count(STANCES) > 0;
+}
+
+/**
+ * Whether a text tells something of me instead of asking ("I can't do another Christmas", «хочу стереть старые
+ * заметки»). No list catches every way of saying that I'm in danger, so when Ask has no answer to something I
+ * tell, a quiet way to urgent help stands under it (ui/ask/life.tsx), and the phone's AI writes nothing over it.
+ */
+export function tells(text: string): boolean {
+  if (/\?\s*$/.test(text)) return false;
+  const said = plainly(text, true);
+  return !ASKED.test(said) && said.trim().split(' ').length > 2 && / (?:i|im|me|я|мне|меня|хочу|устала?|[а-я]{3,}(?:[ую]|усь|юсь)) /.test(said);
+}
+
+/** Someone else's words, read as their own. */
+const THEIRS: [RegExp, string][] = [
+  [/ (?:says|said|saying|keeps saying|told me|tells me|wrote|writes|texted|texts|thinks|admitted|говорит|говорят|сказал|сказала|сказали|пишет|написал|написала|признался|призналась|твердит|повторяет)(?: that| что| мне что| мне)?(?= )/g, ''],
+  [/ (?:he|she|they|он|она|они)(?= )/g, ' i'],
+  [/ (?:hes|shes|theyre|(?:he|she|they) (?:is|are))(?= )/g, ' im'],
+  [/ i (?:is|are)(?= )/g, ' im'],
+  [/ (?:himself|herself|themselves|themself)(?= )/g, ' myself'],
+  [/ (?:his|her|their)(?= )/g, ' my'],
+  [/ wants(?= )/g, ' want'],
+  [/ doesnt(?= )/g, ' dont'],
+  [/ hates(?= )/g, ' hate'],
+  [/ feels(?= )/g, ' feel'],
+  [/ (?:хочет|хотят)(?= )/g, ' хочу'],
+  [/ хочется (?:ему|ей)(?= )/g, ' хочется'],
+  [/ (?:ему|ей|им)(?= )/g, ' мне'],
+  [/ (?:может|могут)(?= )/g, ' могу'],
+  [/ (?:ненавидит|ненавидят)(?= )/g, ' ненавижу'],
+  [/ (?:думает|думают)(?= )/g, ' думаю'],
+  [/ (?:видит|видят)(?= )/g, ' вижу'],
+];
+
 /** Whether a question, or a message someone sent me, may mean that a person is in danger. */
 export function danger(text: string): boolean {
   return [false, true].some((all) => {
     let said = plainly(text, all);
     for (const one of ORDINARY) said = said.replace(one, ' x ');
+    if (FOUND.some((one) => one.test(said))) return true;
+    if (heavy(said, /\?\s*$/.test(text))) return true;
+    if (ASKED.test(said)) return false;
+    // what I tell about someone else, read as if they said it: "my daughter says she wants to disappear forever"
+    for (const [one, read] of THEIRS) said = said.replace(one, read);
     return FOUND.some((one) => one.test(said));
   });
 }

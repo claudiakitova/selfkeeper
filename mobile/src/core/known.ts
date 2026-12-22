@@ -14,6 +14,7 @@ import { mineKey, said, saidUnder } from './mine.ts';
 import { goneWhen } from './people.ts';
 import { casefold } from './text.ts';
 import { undatedItems } from './undated.ts';
+import { ageSaid, chatSaysDied, DEATH_WORDS, formsOf, MEETING_WORDS, saysDied, saysMet, them, type Them } from './whose.ts';
 import * as ru from './words.ts';
 
 /** What known.ts needs from lead.ts: how a line is said, my own lines, and the lines that name someone. */
@@ -21,12 +22,16 @@ export type Tools = {
   phrase: (entry: Entry, russian?: boolean) => string;
   /** my own lines (notes, posts, diary, what I typed), the oldest first */
   own: Entry[];
+  /** my own lines, or the chat lines, that have any of these words, the oldest first: found by Ask's index */
+  has: (words: string[], chats?: boolean) => Entry[];
   /** the one person the question names, as my chats have them, or null */
   person: string | null;
   /** how many people it names */
   people: number;
   /** of some lines of mine, those that name that person, by any name I call them */
   naming: (entries: Entry[]) => Entry[];
+  /** that person as a line of mine may write them, in every case (whose.ts), or null */
+  them: Them | null;
 };
 
 const E = '(?![\\p{L}\\p{N}_])';
@@ -43,6 +48,29 @@ const WHO_AM_I = re(`^\\s*(?:so\\s+)?who\\s+am\\s+i${E}|^\\s*tell\\s+me\\s+(?:ab
 const MY_AGE = re(`${B}how\\s+old\\s+am\\s+i${E}|${B}(?:what(?:['’]?s|\\s+is)\\s+)?my\\s+age${E}|${B}what\\s+year\\s+was\\s+i\\s+born${E}|${B}when\\s+was\\s+i\\s+born${E}|${B}сколько\\s+мне\\s+(?:сейчас\\s+)?лет${E}|${B}мой\\s+возраст${E}|${B}когда\\s+я\\s+родил(?:ась|ся)${E}|${B}в\\s+каком\\s+году\\s+я\\s+родил(?:ась|ся)${E}`);
 const FORGOT = re(`${B}(?:something|anything)\\s+(?:about\\s+(?:me|myself)\\s+)?(?:that\\s+)?i(?:['’]?ve|\\s+have|\\s+may\\s+have|\\s+might\\s+have)?\\s+forg[eo]t(?:ten)?${E}|${B}what\\s+(?:have\\s+i|did\\s+i|do\\s+i)\\s+forg[eo]t(?:ten)?\\s*[?.]*$|${B}surprise\\s+me${E}|${B}что\\s+я\\s+(?:мог(?:ла)?\\s+)?(?:по)?забыла?(?:\\s+о\\s+себе)?\\s*[?.]*$|${B}(?:что-?нибудь|что-?то)\\s+(?:обо\\s+мне|о\\s+себе|забытое)${E}`);
 const DECIDE = re(`${B}(?:should|shall|must)\\s+i${E}|${B}what\\s+(?:can|could)\\s+i\\s+(?:give|get|buy|say|cook|wear|bring|write)${E}|${B}what\\s+to\\s+(?:give|get|buy|say|cook|wear|do|bring|write)${E}|${B}(?:is|would)\\s+it\\s+(?:be\\s+)?(?:a\\s+good|a\\s+bad|worth|better)${E}|${B}(?:стоит|нужно|надо)\\s+ли\\s+мне${E}|${B}что\\s+(?:мне\\s+)?(?:по)?(?:дарить|делать|надеть|приготовить|купить|сказать|ответить)${E}|${B}мне\\s+(?:стоит|лучше)${E}`);
+
+const ASKS_IF = `(?:why\\s+(?:(?:should|do|am|must|would|can['’]?t|shouldn['’]?t|not|even|bother|keep|go|live|to)${E})|should|shall|must|what['’]?s\\s+the|what\\s+is\\s+the|is\\s+it|is\\s+there|do\\s+i|can\\s+i|how\\s+(?:do|can|should)\\s+i|what\\s+(?:should|can|could)\\s+i\\s+do)`;
+/** After "live" and "living", what makes it about where or how, not whether. */
+const SOMEWHERE = '(?!\\s+(?:in|with|near|at|abroad|there|here|together|alone|by|for\\s+a|a|the|off|on\\s+(?!like|any)|rooms?|music|shows?|streams?|closer|longer|outside|downtown|costs?|wages?|wills?))';
+const ON_AND_ON = '(?=\\s*(?:[?.!]*$|like\\s+this|living|any\\s*more|at\\s+all|when|if|with\\s+(?:life|this\\s+life|it\\s+all)|today|tonight))';
+const TO_LIVE = [
+  `(?<!for\\s+a\\s)(?:live|living|alive|exist(?:ing)?|dying)${E}${SOMEWHERE}`,
+  `(?:die|be\\s+dead|be\\s+(?:still\\s+)?here\\s+(?:at\\s+all|any\\s*more)|wake\\s+up\\s+(?:again|tomorrow|at\\s+all)|(?:hurt|harm|kill|cut|punish|starve|burn)\\s+my\\s*self)${E}`,
+  '(?:end|ending)\\s+(?:it|everything|things|my\\s+life)\\s*(?:all|now|today|tonight)?\\s*[?.!]*$',
+  `(?:go|going|carry|carrying|keep|keeping)\\s+(?:on|going|trying|breathing|fighting|existing)${ON_AND_ON}`,
+].join('|');
+const ASKS_IF_RU = '(?:стоит|нужно|надо|зачем|почему|есть|должен|должна|как|ради\\s+чего|для\\s+чего)';
+const TO_LIVE_RU = [
+  `(?:жить|дожить|умереть|умирать|существовать)${E}(?!\\s+(?:в|во|на|с|со|у|под|около|рядом|вместе|отдельно|там|здесь|тут|за\\s+городом|одной|одному))`,
+  '(?:продолжать|терпеть|бороться|держаться)\\s*(?:дальше|вс[её]\\s+это|это|так)?\\s*[?.!]*$',
+  `(?:убить|резать|порезать|навредить)\\s+себ[яе]${E}|вс[её]\\s+(?:закончить|прекратить)${E}|(?:закончить|прекратить)\\s+вс[её]${E}`,
+].join('|');
+/** "Should I go on", "why should I keep living", «стоит ли мне жить»: a question about living, dying, going on or hurting
+ * myself is never mine to decide alone with an app. It goes to urgent help, whatever words danger.ts misses. */
+const LIVING = re(`${B}${ASKS_IF}${E}.*${B}(?:${TO_LIVE})|${B}${ASKS_IF_RU}${E}.*${B}(?:${TO_LIVE_RU})`);
+/** What makes such a question about something else: where I live, a phone, a goldfish, dyeing hair. */
+const NOT_MY_LIFE = re(`^\\s*(?:where|with\\s+who|who\\s+do|since|где|с\\s+кем|в\\s+как)|${B}(?:hair|beard|battery|phone|laptop|plants?|flowers?|fish|goldfish|game|boss|level|character|insurance|episode|волосы|телефон|батаре\\p{L}*|игр\\p{L}*|цвет\\p{L}*|растени\\p{L}*)${E}`);
+export const aboutLiving = (given: string) => LIVING.test(given) && !NOT_MY_LIFE.test(given);
 
 /** What hasn't happened: no line of mine can tell it. */
 const FUTURE = re(`^\\s*(?:when\\s+)?will\\s+i${E}|^\\s*am\\s+i\\s+(?:ever\\s+)?going\\s+to${E}|^\\s*(?:когда\\s+)?(?:я\\s+)?буд(?:у|ет)${E}|^\\s*(?:стану|смогу)\\s+ли\\s+я${E}`);
@@ -75,6 +103,8 @@ const NO_NAME = new Set('i you it that this there he she they we everyone anyone
 
 const OLD: RegExp[] = [
   `${B}how\\s+old\\s+(?:is|was|are|were|would|will)\\s+(?:my\\s+)?([\\p{L}][\\p{L}’'-]*(?:\\s+\\p{Lu}[\\p{L}’'-]*)?)`,
+  `${B}when\\s+did\\s+(?:my\\s+)?([\\p{L}][\\p{L}’'-]*(?:\\s+\\p{Lu}[\\p{L}’'-]*)?)\\s+turn${E}`,
+  `${B}когда\\s+(?:мо(?:ей|ему)\\s+)?(\\p{L}+)\\s+исполнил\\p{L}*`,
   `${B}what\\s+age\\s+(?:is|was)\\s+(?:my\\s+)?([\\p{L}][\\p{L}’'-]*)`,
   `${B}what(?:['’]?s|\\s+is)\\s+(?:my\\s+)?([\\p{L}][\\p{L}-]*)['’]s\\s+age${E}`,
   `${B}сколько\\s+(?:сейчас\\s+)?лет\\s+(?:было\\s+|исполнилось\\s+)?(?:мо(?:ей|ему)\\s+)?(\\p{L}+)`,
@@ -82,13 +112,10 @@ const OLD: RegExp[] = [
 ].map(re);
 
 const MET = re(`${B}(when|how|where)\\s+did\\s+i\\s+(?:first\\s+)?(?:meet|get\\s+to\\s+know)${E}|${B}(когда|как|где)\\s+(?:\\p{L}+\\s+){0,4}?(?:по)?знаком(?:илась|ился|ились)${E}`);
-const HOMES = re(`${B}how\\s+many\\s+(?:homes|houses|places|cities|towns|apartments|flats|addresses)\\s+(?:have|did|had)\\s+i\\s+(?:lived?|had)${E}|${B}(?:в\\s+)?скольких?\\s+(?:домов|домах|городов|городах|квартир|квартирах|местах|мест)${E}.*${B}жил|${B}сколько\\s+(?:у\\s+меня\\s+было\\s+)?(?:домов|квартир)${E}`);
+const HOMES = re(`^\\s*how\\s+many\\s+(?:homes|houses|apartments|flats|addresses)\\s*[?.!]*$|^\\s*сколько\\s+(?:было\\s+)?(?:домов|квартир|адресов)\\s*[?.!]*$|${B}how\\s+many\\s+(?:homes|houses|places|cities|towns|apartments|flats|addresses)\\s+(?:have|did|had)\\s+i\\s+(?:lived?|had)${E}|${B}(?:в\\s+)?скольких?\\s+(?:домов|домах|городов|городах|квартир|квартирах|местах|мест)${E}.*${B}жил|${B}сколько\\s+(?:у\\s+меня\\s+было\\s+)?(?:домов|квартир)${E}`);
 
-const MEETING = re(`${B}(?:met|meet|познакомил)`);
-/** A line of mine that says someone died. */
-const DEATH = re(`${B}(?:died|dies|passed\\s+away|death|funeral|the\\s+day\\s+we\\s+lost|we\\s+lost|умер(?:ла)?|скончал|похорон|не\\s+стало|погиб)`);
-/** A line of mine that says how old someone turned. */
-const TURNED = re(`${B}(?:turned|turns|is\\s+turning)\\s+(\\d{1,3})${E}|${B}(\\d{1,3})(?:th|st|nd|rd)\\s+birthday${E}|${B}исполнил\\p{L}*\\s+(\\d{1,3})${E}|${B}(\\d{1,3})-?лети`);
+/** Whom a question about meeting names, when nobody in my chats has the name. */
+const MET_WHOM = re(`${B}(?:meet|get\\s+to\\s+know)\\s+(?:my\\s+)?(\\p{L}[\\p{L}’'-]*(?:\\s+\\p{Lu}[\\p{L}’'-]*)?)\\s*[?.!]*$|${B}знаком\\p{L}*\\s+со?\\s+(\\p{L}+)\\s*[?.!]*$`);
 /** The year someone was born, in what I typed about them: "my grandfather, born in 1933". */
 const BORN_YEAR = re(`(?:${B}born|${B}родил)\\P{N}{0,40}(1[89]\\d\\d|20\\d\\d)(?!\\d)|(?<!\\d)(1[89]\\d\\d|20\\d\\d)\\s*(?:г\\.?|года)?\\s*рождения`);
 
@@ -135,15 +162,11 @@ function caught(patterns: RegExp[], given: string): string | null {
 /** A name as a sentence says it: a family word with a capital ("Mom"), "my cat" as it is, a full name by its first. */
 const plainName = (typed: string) => (/^(?:my|the)\s/iu.test(typed) ? typed.toLocaleLowerCase() : capital(typed));
 
-/** The answers of this file, or null when the question is none of them. */
-export function known(q: Asking, given: string, life: LeadLife, marks: Marks, rest: Entry[], tools: Tools): Reply | null {
+/** My name, who I am, how old I am and what I may have forgotten: none of them needs a search of my life, so none makes
+ * one (asked.ts asks here first). `own` gives my own lines, for the one that reads them. */
+export function atOnce(given: string, life: LeadLife, marks: Marks, own: () => Entry[], phrase: Tools['phrase']): Reply | null {
   const russian = inRussian(given);
   const text = given.trim();
-  const own = tools.own;
-  const name = tools.person;
-
-  if (FUTURE.test(text)) return unknown(russian ? 'Этого ещё не было, и здесь не сказано, что будет.' : 'That hasn’t happened yet. Nothing here can tell.', rest);
-
   // ---------- me ----------
   if (MY_NAME.test(text)) {
     const name = life.me?.name;
@@ -152,7 +175,7 @@ export function known(q: Asking, given: string, life: LeadLife, marks: Marks, re
   }
   if (WHO_AM_I.test(text)) {
     const name = life.me?.name;
-    const lines = life.me?.lines ?? [];
+    const lines = (russian ? life.me?.linesRu : null) ?? life.me?.lines ?? [];
     if (name || lines.length) {
       const say = [name ? (russian ? `Меня зовут ${name}.` : `I'm ${name}.`) : '', ...lines.slice(0, name ? 3 : 4).map(sentence)].filter(Boolean).join(' ');
       return answered(say, life.me?.guessed ? 'data' : 'mine');
@@ -167,10 +190,23 @@ export function known(q: Asking, given: string, life: LeadLife, marks: Marks, re
     return answered(russian ? `Год моего рождения: ${born}. В ${year} году мне исполняется ${many(age, 'год', 'года', 'лет')}.` : `I was born in ${born}. I turn ${age} in ${year}.`, 'mine');
   }
   if (FORGOT.test(text)) {
-    const line = forgotten(life, marks, own);
-    if (line) return answered(tools.phrase(line, russian), 'mine', [], []);
+    const line = forgotten(life, marks, own());
+    if (line) return answered(phrase(line, russian), 'mine', [], []);
     return unknown(russian ? 'Здесь пока слишком мало моих слов.' : 'There are too few words of mine here yet.');
   }
+
+  return null;
+}
+
+/** The answers of this file, or null when the question is none of them. */
+export function known(q: Asking, given: string, life: LeadLife, marks: Marks, rest: Entry[], tools: Tools): Reply | null {
+  const russian = inRussian(given);
+  const text = given.trim();
+  const own = tools.own;
+  const name = tools.person;
+  if (FUTURE.test(text)) return unknown(russian ? 'Этого ещё не было, и здесь не сказано, что будет.' : 'That hasn’t happened yet. Nothing here can tell.', rest);
+  const first = atOnce(given, life, marks, () => own, tools.phrase);
+  if (first) return first;
 
   // ---------- a line about me I typed ----------
   if (!tools.people || MY_LINES[2].asks.test(text)) {
@@ -189,12 +225,12 @@ export function known(q: Asking, given: string, life: LeadLife, marks: Marks, re
   // for a name that is also a word ("Will"), which the counted answers don't read as one
   if (name && !q.names.some((each) => each.length) && LAST_TALK.test(text)) {
     const last = life.people.find((person) => person.name === name)?.last;
-    if (last) return answered(russian ? `Последнее сообщение с ${ru.personRu(name, 2)}: ${dayRu(last)}.` : `The last message between ${name} and me was on ${when(last)}.`, 'data', [], rest);
+    if (last) return answered(russian ? (ru.declines(name) ? `Последнее сообщение с ${ru.personRu(name, 2)}: ${dayRu(last)}.` : `${name}, последнее сообщение: ${dayRu(last)}.`) : `The last message between ${name} and me was on ${when(last)}.`, 'data', [], rest);
   }
 
   if (name && !q.names.some((each) => each.length) && LAST_SEEN.test(text)) {
     const last = life.people.find((person) => person.name === name)?.last;
-    if (last) return answered(russian ? `В моих данных нет нашей последней встречи с ${ru.personRu(name, 2)}. Последнее сообщение: ${dayRu(last)}.` : `My data doesn't say when I last saw ${name}. We last wrote on ${when(last)}.`, 'data', [], rest);
+    if (last) return answered(russian ? `${ru.declines(name) ? `В моих данных нет нашей последней встречи с ${ru.personRu(name, 2)}.` : `${name}: нашей последней встречи в моих данных нет.`} Последнее сообщение: ${dayRu(last)}.` : `My data doesn't say when I last saw ${name}. We last wrote on ${when(last)}.`, 'data', [], rest);
   }
 
   // ---------- someone who died, or didn't ----------
@@ -204,17 +240,20 @@ export function known(q: Asking, given: string, life: LeadLife, marks: Marks, re
     if (goneName) {
       if (!russian) return answered(marks.gone.get(goneName) as string, 'mine');
       const said_ = goneWhen(life.mine, goneName);
-      const who = capital(ru.personRu(goneName, 1));
       const month = said_ ? /^(\p{L}+) (\d{4})$/u.exec(said_) : null;
       const dated = month && MONTH_NAMES.includes(month[1]) ? `${ru.MONTHS[MONTH_NAMES.indexOf(month[1])]} ${month[2]}` : said_ ? ru.date(said_) : null;
-      return answered(`${who} больше нет.${dated ? ` ${dated !== said_ ? capital(dated) : `Мои слова: ${said_}`}.` : ''}`, 'mine');
+      return answered(`${noMore(goneName)}${dated ? ` ${dated !== said_ ? capital(dated) : `Мои слова: ${said_}`}.` : ''}`, 'mine');
     }
-    const evidence = (name ? tools.naming(own) : own.filter((entry) => namesIt(entry.text, lost))).findLast((entry) => DEATH.test(entry.text));
-    if (evidence) return answered(tools.phrase(evidence, russian), 'mine', [], []);
+    // "did Dad's dog die" is not about Dad
+    const theirs = /['’]s\s+\p{L}/u.test(lost);
+    const who_ = theirs ? null : name ? tools.them : them([lost.replace(/^(?:my|the)\s+/iu, '')]);
+    const evidence = who_ ? (tools.has(DEATH_WORDS).find((entry) => saysDied(entry.text, who_)) ?? tools.has(DEATH_WORDS, true).find((entry) => chatSaysDied(entry.text, who_))) : undefined;
+    if (evidence) return answered(tools.phrase(evidence, russian), evidence.kind === 'chat' ? 'chats' : 'mine', [], []);
+    if (theirs) return unknown(`Nothing here says that ${lost} died.`);
     const last = name ? life.people.find((person) => person.name === name)?.last : null;
     if (russian) {
-      const who = name ? ru.personRu(name, 1) : null;
-      return unknown(`${who ? `Здесь нигде не сказано, что ${who} больше нет.` : 'Здесь нигде об этом не сказано.'}${last ? ` Последнее сообщение: ${dayRu(last)}.` : ''}`);
+      const who = name && ru.declines(name) ? ru.personRu(name, 1) : null;
+      return unknown(`${who ? `Здесь нигде не сказано, что ${who} больше нет.` : name ? `${name}: о смерти здесь нигде не сказано.` : 'Здесь нигде об этом не сказано.'}${last ? ` Последнее сообщение: ${dayRu(last)}.` : ''}`);
     }
     const who = name ? name.split(' ')[0] : plainName(lost);
     return unknown(`Nothing here says that ${who} died.${last ? ` Our last message is from ${when(last)}.` : ''}`);
@@ -225,36 +264,45 @@ export function known(q: Asking, given: string, life: LeadLife, marks: Marks, re
   if (old && tools.people < 2) {
     const gone = name ? (marks.gone.get(name) ?? null) : null;
     const who = name ? name.split(' ')[0] : plainName(old);
-    const about = name ? tools.naming(own) : own.filter((entry) => namesIt(entry.text, old));
+    const about = name && tools.them ? tools.naming(tools.has(formsOf(tools.them))) : own.filter((entry) => namesIt(entry.text, old));
     const is = name ? said(life.mine, mineKey.personIs(name)) : null;
     const year = is ? BORN_YEAR.exec(is) : null;
     if (year) {
       const born = year[1] ?? year[2];
       const turns = Number(life.today.slice(0, 4)) - Number(born);
-      if (gone) return answered(russian ? `Год рождения: ${born}. ${capital(ru.personRu(name as string, 1))} больше нет.` : `${who} was born in ${born}. ${gone}`, 'mine');
+      if (gone) return answered(russian ? `Год рождения: ${born}. ${noMore(name as string)}` : `${who} was born in ${born}. ${gone}`, 'mine');
       return answered(russian ? `Год рождения: ${born}, в этом году исполняется ${many(turns, 'год', 'года', 'лет')}.` : `${who} was born in ${born}, so ${who} turns ${turns} in ${life.today.slice(0, 4)}.`, 'mine');
     }
-    const turned = about.findLast((entry) => TURNED.test(entry.text));
-    if (turned) {
-      const age = (TURNED.exec(turned.text) as RegExpExecArray).slice(1).find(Boolean) as string;
-      const more = [turned];
-      if (russian) return answered(`${capital(dayRu(turned.day))} исполнилось ${many(Number(age), 'год', 'года', 'лет')}.${gone && name ? ` ${capital(ru.personRu(name, 1))} больше нет.` : ''}`, 'mine', more);
-      return answered(`${who} turned ${age} ${turned.day.length === 10 ? 'on' : 'in'} ${when(turned.day)}.${gone ? ` ${gone}` : ''}`, 'mine', more);
+    const who_ = name ? tools.them : them([old], true, 'dat');
+    const asked = /(?:turn|исполнил\p{L}*)\s+(\d{1,3})/iu.exec(text)?.[1]; // "when did Mom turn 60"
+    const aged = who_ && !/['’]s$/u.test(old) ? tools.has(formsOf(who_)).findLast((entry) => { const one = ageSaid(entry.text, who_); return one && (!asked || (one.turned && one.age === asked)); }) : undefined;
+    if (aged && who_) {
+      const { age, turned } = ageSaid(aged.text, who_) as { age: string; turned: boolean };
+      const more = [aged];
+      const years = many(Number(age), 'год', 'года', 'лет');
+      if (russian) return answered(`${turned ? `${capital(dayRu(aged.day))} исполнилось ${years}` : `${capital(dayRu(aged.day))}: ${years}`}.${gone && name ? ` ${noMore(name)}` : ''}`, 'mine', more);
+      return answered(`${who} ${turned ? 'turned' : 'was'} ${age} ${aged.day.length === 10 ? 'on' : 'in'} ${when(aged.day)}.${gone ? ` ${gone}` : ''}`, 'mine', more);
     }
     const near = about.slice(-3).reverse();
-    return unknown(russian ? (name ? `Возраст ${ru.personRu(name, 1)} здесь не записан.` : 'Возраст здесь не записан.') : `Nothing here says how old ${who} is.`, near);
+    return unknown(russian ? (name ? (ru.declines(name) ? `Возраст ${ru.personRu(name, 1)} здесь не записан.` : `${name}: возраст здесь не записан.`) : 'Возраст здесь не записан.') : `Nothing here says how old ${who} is.`, near);
   }
 
   // ---------- when, how or where I met someone ----------
   const met = MET.exec(text);
+  const whom = met && !name && tools.people === 0 ? MET_WHOM.exec(text)?.slice(1).find(Boolean) : undefined;
+  if (met && whom && !NO_NAME.has(casefold(whom)) && (russian || /^\p{Lu}/u.test(whom))) {
+    const who_ = them([whom], true, 'ins');
+    const line = tools.has(MEETING_WORDS).find((entry) => saysMet(entry.text, who_));
+    if (line) return answered(tools.phrase(line, russian), 'mine', [], rest.filter((entry) => entry !== line));
+    return unknown(russian ? 'О знакомстве здесь ничего не записано.' : `Nothing here says ${(met[1] ?? 'when').toLowerCase()} I met ${whom}.`, own.filter((entry) => namesIt(entry.text, whom)).slice(0, 3));
+  }
   if (met && name) {
     // a note's title says whom I met; what comes under it may name anyone who was there
-    const titled = new Map(tools.naming(own).filter((entry) => MEETING.test(entry.text)).map((entry) => [{ ...entry, text: entry.kind === 'my note' ? entry.text.split(': ')[0] : entry.text }, entry]));
-    const [title] = tools.naming([...titled.keys()]).filter((entry) => MEETING.test(entry.text));
-    const line = title ? titled.get(title) : undefined;
+    const who_ = tools.them;
+    const line = who_ ? tools.has(MEETING_WORDS).find((entry) => saysMet(entry.kind === 'my note' ? entry.text.split(': ')[0] : entry.text, who_)) : undefined;
     if (line) return answered(tools.phrase(line, russian), 'mine', [], rest.filter((entry) => entry !== line));
     const first = life.people.find((person) => person.name === name)?.first;
-    const near = tools.naming(own).slice(0, 3);
+    const near = who_ ? tools.naming(tools.has(formsOf(who_))).slice(0, 3) : [];
     if (russian) return unknown(`О знакомстве здесь ничего не записано.${first ? ` Первое сообщение: ${dayRu(first)}.` : ''}`, near);
     return unknown(`Nothing here says ${(met[1] ?? 'when').toLowerCase()} I met ${name.split(' ')[0]}.${first ? ` Our first message is from ${when(first)}.` : ''}`, near);
   }
@@ -277,6 +325,9 @@ export function known(q: Asking, given: string, life: LeadLife, marks: Marks, re
   return null;
 }
 
+/** «Дедушки больше нет.»; a name whose cases aren't known is said so that it needs none. */
+const noMore = (name: string) => (ru.declines(name) ? `${capital(ru.personRu(name, 1))} больше нет.` : `${name}: человека больше нет.`);
+
 /** Whether a line has a name as I typed it in the question, with the same capital letter. */
 function namesIt(text: string, typed: string): boolean {
   const word = typed.replace(/^(?:my|the)\s+/i, '');
@@ -296,17 +347,25 @@ export function forgotten(life: LeadLife, marks: Marks, own: Entry[]): Entry | n
   const end = told.length ? told[told.length - 1].day : '';
   const before = `${Number(end.slice(0, 4)) - FORGET_YEARS}${end.slice(4)}`;
   const away = [...marks.gone.keys(), ...marks.quiet].map((name) => name.split(' ')[0].toLowerCase());
-  const some = told.filter((entry) => {
+  const fine = (entry: Entry) => {
     if (entry.day > before || marks.care.has(entry.day.slice(0, 4)) || marks.care.has(entry.day.slice(0, 7))) return false;
-    if (hurts(entry.text) || entry.text.split(/\s+/).length < 3) return false;
+    if (entry.text.split(/\s+/, 3).length < 3) return false;
     const low = entry.text.toLowerCase();
-    return !away.some((name) => low.includes(name));
-  });
-  if (!some.length) return null;
-  const small = some.filter((entry) => entry.kind !== 'my note'); // what I gave a title I remember better
-  if (small.length >= 5) some.splice(0, some.length, ...small);
+    return !away.some((name) => low.includes(name)) && !hurts(entry.text);
+  };
+  // from the day's own place on, so a long life isn't read whole for one line
   const day = Math.floor(Date.parse(`${life.today}T00:00:00Z`) / 86400000);
-  return some[(day * 7) % some.length];
+  const from = (lines: Entry[], enough: number): Entry[] => {
+    const out: Entry[] = [];
+    for (let i = 0; i < lines.length && out.length < enough; i++) {
+      const one = lines[(day * 7 + i) % lines.length];
+      if (fine(one)) out.push(one);
+    }
+    return out;
+  };
+  // what I gave a title I remember better
+  const small = from(told.filter((entry) => entry.kind !== 'my note'), 5);
+  return (small.length >= 5 ? small : from(told, 1))[0] ?? null;
 }
 
 // ---------- books and shows, with a date and without ----------

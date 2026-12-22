@@ -845,11 +845,14 @@ const birthday: Shape = (found, reading) => {
   const coming = has('\\b(?:coming|next|upcoming|soon)\\b', text) || hasR(`${RB}(?:скоро|ближайш|следующ|будет)`, text);
   const askedWhen = has('\\bwhen\\b|\\bwhat\\s+(?:day|date)\\b|\\bwhich\\s+day\\b', text) || hasR(`${RB}(?:когда|какого\\s+числа)`, text);
   const name = reading.people.length ? reading.people[0] : mine ? 'me' : askedAbout(reading);
-  if (name && askedWhen) {
+  // "annas birthday" asks when it is
+  const bare = name !== null && !/(?<![\p{L}\p{N}_])(?:what|how|where|who|which|did|do|was|were|had|что|как|где|кто|чем|какой)(?![\p{L}\p{N}_])/u.test(text) && !reading.times.length && !reading.vague
+    && !(russian ? leftoverRu(reading, ['день', 'дня', 'рожден'], [name]) : leftover(reading, ['birthday', 'birthdays', 'bday'], [name])).length;
+  if (name && (askedWhen || bare)) {
     const told = birthdayOf(found, name);
     if (!told.length) {
       if (name === 'me') return { text: russian ? 'Моего дня рождения нет в моих данных.' : "My own birthday isn't in my data.", records: [], alone: true };
-      return { text: russian ? `Дня рождения ${ru.personRu(name, 1)} нет в моих данных.` : `${capital(whoSaid(name))}'s birthday isn't in my data.`, records: [], alone: true };
+      return { text: russian ? (ru.declines(name) ? `Дня рождения ${ru.personRu(name, 1)} нет в моих данных.` : `${name}: дня рождения нет в моих данных.`) : `${capital(whoSaid(name))}'s birthday isn't in my data.`, records: [], alone: true };
     }
     const [first] = told;
     const where = SOURCE.get(first.entry.kind) ?? ['my records', 'моих записей'];
@@ -861,9 +864,9 @@ const birthday: Shape = (found, reading) => {
     } else if (reading.gone?.(name)) {
       // Phone-only: someone I said has died had a birthday; it's said in the past
       said = russian
-        ? `День рождения ${ru.personRu(name, 1)} был ${daySaid(first.month, first.day, true)}, это из ${where[1]}.`
+        ? `${ru.declines(name) ? `День рождения ${ru.personRu(name, 1)}` : `${name}: день рождения`} был ${daySaid(first.month, first.day, true)}, это из ${where[1]}.`
         : `${capital(whoSaid(first.who))}'s birthday was on ${daySaid(first.month, first.day)}, from ${where[0]}.`;
-    } else if (russian) said = `У ${ru.personRu(name, 1)} день рождения ${daySaid(first.month, first.day, true)}, это из ${where[1]}.`;
+    } else if (russian) said = `${ru.declines(name) ? `У ${ru.personRu(name, 1)}` : `${name}:`} день рождения ${daySaid(first.month, first.day, true)}, это из ${where[1]}.`;
     else said = `${capital(whoSaid(first.who))}'s birthday is on ${daySaid(first.month, first.day)}, from ${where[0]}.`;
     return { text: said, records: told.map((each) => each.entry) };
   }
@@ -884,7 +887,9 @@ const birthday: Shape = (found, reading) => {
   const before = (told: Birthday) => (told.month < now[0] || (told.month === now[0] && told.day < now[1]) ? 1 : 0);
   const order = [...eachOne.values()].sort((a, b) => before(a) - before(b) || a.month - b.month || a.day - b.day).slice(0, 3);
   if (russian) {
-    const said = ru.inWords(order.map((told) => `у ${ru.personRu(told.who, 1)} ${daySaid(told.month, told.day, true)}`));
+    // a name whose cases aren't known makes the whole list plain names: «мама 9 мая и Лена 3 июня»
+    const at = order.every((told) => ru.declines(told.who)) ? (who: string) => `у ${ru.personRu(who, 1)}` : (who: string) => ru.personRu(who);
+    const said = ru.inWords(order.map((told) => `${at(told.who)} ${daySaid(told.month, told.day, true)}`));
     return { text: `${order.length > 1 ? 'Ближайшие дни рождения' : 'Ближайший день рождения'}: ${said}.`, records: order.map((told) => told.entry) };
   }
   const named = order.map((told) => `${capital(whoSaid(told.who))}'s on ${daySaid(told.month, told.day)}`);
@@ -946,8 +951,10 @@ const lostTouch: Shape = (found, reading) => {
   const last = (person: Person) => (PERSON.exec(person.entry.text) as RegExpExecArray)[3];
   let said: string;
   if (russian) {
-    said = `Дольше всего у меня нет переписки с ${ru.personRu(stale[0].name, 2)}: последнее сообщение ${ru.date(last(stale[0]))}.`;
-    if (stale.length > 1) said += ` Дальше ${ru.inWords(stale.slice(1).map((person) => `${ru.personRu(person.name, 2)} (${ru.date(last(person))})`))}.`;
+    const withWhom = stale.every((person) => ru.declines(person.name));
+    said = withWhom ? `Дольше всего у меня нет переписки с ${ru.personRu(stale[0].name, 2)}: последнее сообщение ${ru.date(last(stale[0]))}.`
+      : `Дольше всего нет переписки: ${ru.personRu(stale[0].name)}, последнее сообщение ${ru.date(last(stale[0]))}.`;
+    if (stale.length > 1) said += ` Дальше ${ru.inWords(stale.slice(1).map((person) => `${ru.personRu(person.name, withWhom ? 2 : 0)} (${ru.date(last(person))})`))}.`;
     if (groupsOut) said += ' Групповые чаты не учитываются.';
   } else {
     said = `I haven't written with ${stale[0].name} since ${last(stale[0])}`;
@@ -1003,8 +1010,8 @@ const howIs: Shape = (found, reading) => {
   if (gone) {
     // Phone-only: I said they have died. Never "how they are today": what we had, in the past.
     if (russian) {
-      let said = `${capital(ru.personRu(name, 1))} больше нет. Наше последнее сообщение было ${ru.date(lastMessage)}`;
-      if (note) said += `, а моя последняя запись про ${accusativeRu(name)} от ${ru.date(when(note.day))}`;
+      let said = `${ru.declines(name) ? `${capital(ru.personRu(name, 1))} больше нет.` : `${name}: человека больше нет.`} Наше последнее сообщение было ${ru.date(lastMessage)}`;
+      if (note) said += `, а моя последняя запись${ru.declines(name) ? ` про ${accusativeRu(name)}` : ''} от ${ru.date(when(note.day))}`;
       return { text: `${said}.`, records };
     }
     let said = `${gone} Our last message was on ${lastMessage}`;
@@ -1012,10 +1019,11 @@ const howIs: Shape = (found, reading) => {
     return { text: `${said}.`, records };
   }
   if (russian) {
-    let said = `Как сейчас дела у ${ru.personRu(name, 1)}, мои данные не знают. Самое новое: наше последнее сообщение ${ru.date(lastMessage)}`;
+    const how = ru.declines(name) ? `Как сейчас дела у ${ru.personRu(name, 1)}, мои данные не знают.` : `${name}: как сейчас дела, мои данные не знают.`;
+    let said = `${how} Самое новое: наше последнее сообщение ${ru.date(lastMessage)}`;
     if (note) {
       const what = ['my note', 'Keep note'].includes(note.kind) ? 'моя последняя заметка' : POSTS.includes(note.kind) ? 'мой последний пост' : 'моя последняя запись';
-      said += ` и ${what} про ${accusativeRu(name)} от ${ru.date(when(note.day))}`;
+      said += ` и ${what}${ru.declines(name) ? ` про ${accusativeRu(name)}` : ''} от ${ru.date(when(note.day))}`;
     }
     return { text: `${said}.`, records };
   }
@@ -1781,7 +1789,8 @@ const howManyPeople: Shape = (found, reading) => {
     const n = `${unsure ? 'не меньше чем с ' : 'с '}${plenty(wrote.length, 'человеком', 'людьми', 'людьми')}`;
     const verb = past(reading, 'я переписывалась', 'я переписывался');
     said = opening(time, verb ? `${verb} ${n}.` : `у меня переписка ${n}.`);
-    said += ` Больше всего с ${ru.inWords(top.map((name) => `${ru.personRu(name, 2)} (${ru.thousandsRu(low.get(name) as number)})`))}.`;
+    const withWhom = top.every(ru.declines);
+    said += ` Больше всего ${withWhom ? 'с ' : 'сообщений: '}${ru.inWords(top.map((name) => `${ru.personRu(name, withWhom ? 2 : 0)} (${ru.thousandsRu(low.get(name) as number)})`))}.`;
   } else {
     said = `I wrote with ${unsure ? 'at least ' : ''}${count(wrote.length, 'person', 'people')}`;
     said = time ? `${capital(during(time[0]))} ${said}.` : `${said} in my chats.`;
@@ -1833,6 +1842,7 @@ const TOLD: { id: string; en: string; ru: string; line: RegExp }[] = [
 ];
 /** How each of those is asked, in both languages, for what I typed on the phone (core/known.ts). */
 export const TOLD_ASKS = Object.fromEntries(TOLD.map((each) => [each.id, `(?:${each.en})|(?:${each.ru})`])) as Record<string, string>;
+const WHERE_RU = /^(?:Я )?(?:родил(?:ась|ся)|вырос(?:ла)?) (?:в|во) /iu;
 const TOLD_KINDS = ['my answer', 'my note', 'Keep note', 'diary', 'my line'];
 
 /** "Where was I born?": what I told the app or wrote in a note, else that my data doesn't know, which the phone
@@ -1859,6 +1869,11 @@ const toldOnly: Shape = (found, reading) => {
   const [entry, words] = told;
   const year = /^\d{4}$/.test(entry.day) && !words.includes(entry.day) ? entry.day : '';
   const bare = words.replace(/[.!?…]+$/u, '');
+  if (WHERE_RU.test(entry.text)) {
+    // «Вырос в Саратове» has the place in its case, so my sentence is said whole
+    const mine = entry.text.split(': ')[0].replace(/[.!?…]+$/u, '');
+    return { text: `${russian ? `Мои слова: «${mine}»` : `In my words: “${mine}”`}${year ? `, ${year}` : ''}.`, records: [entry] };
+  }
   if (one.id === 'born') {
     return { text: russian ? `Место рождения: ${bare}${year ? `, ${year}` : ''}.` : `I was born in ${bare}${year ? ` in ${year}` : ''}.`, records: [entry] };
   }
@@ -1891,7 +1906,7 @@ const lastSaw: Shape = (found, reading) => {
   if (home) {
     const day = when(home.day);
     return {
-      text: russian ? `Я живу с ${ru.personRu(name, 2)}: мы съехались ${ru.date(day)}.` : `I live with ${name}: we moved in together on ${day}.`,
+      text: russian ? `${ru.declines(name) ? `Я живу с ${ru.personRu(name, 2)}` : `${name} и я живём вместе`}: мы съехались ${ru.date(day)}.` : `I live with ${name}: we moved in together on ${day}.`,
       records: [home, person.entry],
     };
   }
@@ -1899,7 +1914,7 @@ const lastSaw: Shape = (found, reading) => {
   const latest = notes[notes.length - 1];
   return {
     text: russian
-      ? `В моих данных нет нашей последней встречи с ${ru.personRu(name, 2)}. Последнее сообщение: ${ru.date(last)}.`
+      ? `${ru.declines(name) ? `В моих данных нет нашей последней встречи с ${ru.personRu(name, 2)}.` : `${name}: нашей последней встречи в моих данных нет.`} Последнее сообщение: ${ru.date(last)}.`
       : `My data doesn't say when I last saw ${name}. We last wrote on ${last}.`,
     records: latest ? [latest, person.entry] : [person.entry],
   };
@@ -1925,7 +1940,7 @@ const bestFriend: Shape = (found, reading) => {
   if (!most) return null;
   return {
     text: russian
-      ? `Лучший друг в моих словах пока не назван. Больше всего сообщений с ${ru.personRu(most.name, 2)}: ${ru.thousandsRu(most.messages)}.`
+      ? `Лучший друг в моих словах пока не назван. Больше всего сообщений${ru.declines(most.name) ? ` с ${ru.personRu(most.name, 2)}: ` : `: ${most.name}, `}${ru.thousandsRu(most.messages)}.`
       : `I haven't said who my best friend is. I wrote most with ${most.name}: ${thousands(most.messages)} messages.`,
     records: [most.entry],
   };
@@ -2141,7 +2156,7 @@ const whoRu: Shape = (found, reading) => {
   const which = most ? 'Больше всего' : 'Меньше всего';
   const number_ = many(low.get(chosen[0]) as number, ...MESSAGES_RU);
   const withWhom = ru.personRu(chosen[0], 2);
-  let said = verb ? `${which} я ${verb} с ${withWhom}: ${number_}.` : `${which} переписки у меня с ${withWhom}: ${number_}.`;
+  let said = !ru.declines(chosen[0]) ? `${which} переписки: ${chosen[0]}, ${number_}.` : verb ? `${which} я ${verb} с ${withWhom}: ${number_}.` : `${which} переписки у меня с ${withWhom}: ${number_}.`;
   if (time) said = `${capital(saidDuring(time))} ${said[0].toLowerCase()}${said.slice(1)}`;
   if (chosen.length > 1) said += ` Дальше ${ru.inWords(chosen.slice(1).map((name) => `${ru.personRu(name)} (${ru.thousandsRu(low.get(name) as number)})`))}.`;
   if (groupsLeftOut(low, chosen, most)) said += ' Групповые чаты не учитываются.';
@@ -2158,14 +2173,14 @@ const withPersonRu: Shape = (found, reading) => {
   if (time === false) return null;
   if (time === null) {
     const person = people(found).find((one) => one.name === name);
-    return person ? { text: `Мы с ${ru.personRu(name, 2)} написали друг другу ${many(person.messages, ...MESSAGES_RU)}${sides(reading)}.`, records: [person.entry] } : null;
+    return person ? { text: `${ru.declines(name) ? `Мы с ${ru.personRu(name, 2)}` : `${name} и я: мы`} написали друг другу ${many(person.messages, ...MESSAGES_RU)}${sides(reading)}.`, records: [person.entry] } : null;
   }
   const counted = messagesBetween(found, time[1], time[2]);
   if (!counted || !counted.low.has(name)) return null;
   const low = counted.low.get(name) as number;
   const number_ = low === counted.high.get(name) ? many(low, ...MESSAGES_RU) : `не меньше ${many(low, 'сообщения', 'сообщений', 'сообщений')}`;
   const theirs = counted.lines.filter((entry) => (items(entry.text) ?? []).some(([said]) => said === name));
-  return { text: `${capital(saidDuring(time))} мы с ${ru.personRu(name, 2)} написали друг другу ${number_}${sides(reading)}.`, records: theirs };
+  return { text: `${capital(saidDuring(time))} ${ru.declines(name) ? `мы с ${ru.personRu(name, 2)}` : `${name} и я`} написали друг другу ${number_}${sides(reading)}.`, records: theirs };
 };
 
 const firstOrLastRu: Shape = (found, reading) => {
@@ -2179,7 +2194,9 @@ const firstOrLastRu: Shape = (found, reading) => {
   if (!person) return null;
   const said = PERSON.exec(person.entry.text) as RegExpExecArray;
   const first = asked[1] !== 'последн';
-  return { text: `${first ? 'Первое' : 'Последнее'} сообщение между мной и ${ru.personRu(name, 2)}: ${ru.date(said[first ? 2 : 3])}.`, records: [person.entry] };
+  const which = first ? 'Первое' : 'Последнее';
+  const between = ru.declines(name) ? `${which} сообщение между мной и ${ru.personRu(name, 2)}` : `${name}, ${which.toLowerCase()} сообщение`;
+  return { text: `${between}: ${ru.date(said[first ? 2 : 3])}.`, records: [person.entry] };
 };
 
 /** "Tokyo и Kyoto (Japan), 5–18 апреля 2025, 14 дней". */

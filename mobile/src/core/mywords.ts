@@ -4,7 +4,7 @@
 // toolkit never has what I typed on the phone, so ask.py has no twin of any of this. A file of its own because the line
 // about a death comes from people.ts, which ask.ts can't import (people.ts reaches ask.ts through person.ts and twin.ts).
 
-import type { Entry, Marks } from './ask.ts';
+import { sameChats, type Entry, type Marks } from './ask.ts';
 import { marked, mineKey, saidUnder, type Mine } from './mine.ts';
 import { goneLine, goneWhen } from './people.ts';
 import type { FileLife } from './readers.ts';
@@ -133,5 +133,6 @@ export function withOwn(found: Entry[], own: Entry[]): Entry[] {
   }
   while (i < own.length) all.push(own[i++]);
   MERGED.set(found, { own, all });
+  sameChats(found, all);
   return all;
 }

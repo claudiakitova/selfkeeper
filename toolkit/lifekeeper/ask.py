@@ -1218,7 +1218,7 @@ def corrected(found, question, today=None):
     reading = read(question, today)
     alts = people_in(reading, known[0])[1]
     for word, typed, look in zip(reading["own"], reading["typed"], alts):
-        if word in NEVER_CORRECTED or typed in ru.COMMON or typed in ru.ORDINARY or ru.looks_like_past(typed) \
+        if word in NEVER_CORRECTED or TYPO_TARGETS.get(len(word), {}).get(word) or ru.is_real(typed) or ru.looks_like_past(typed) \
                 or any(alt in ready["in_how_many"] for ready in known for alt in look) \
                 or any(seen == typed for seen, _ in meant):
             continue
@@ -1234,7 +1234,7 @@ def corrected(found, question, today=None):
                      if (place or other in ASKING or swapped(word, other)) and one_edit(word, other)}
         elif len(typed) >= 4:
             near = {other for ready in known for other in ready["in_how_many"] if len(other) == len(word) and swapped(word, other)}
-            extra = {other for size in sizes for other, place in TYPO_TARGETS.get(size, {}).items() if place and one_edit(word, other)}
+            extra = {other for size in sizes for other, place in TYPO_TARGETS.get(size, {}).items() if place and other[0] == word[0] and one_edit(word, other)}  # "rain" is not Main
         else:
             continue
         found_ = near | extra

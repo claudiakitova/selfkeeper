@@ -666,6 +666,8 @@ type Prepared = {
   lengths: number[];
   counts: Map<string, number>[];
   inHowMany: Map<string, number>;
+  /** each word with the places of the records that have it, for finding them without reading them all (linesWith) */
+  where: Map<string, number[]>;
   average: number;
   people: Map<string, Set<string>>;
   /** the words by their length in letters, as letters: made the first time a typo is looked for (byLength) */
@@ -678,19 +680,37 @@ type Prepared = {
  * life has tens of thousands of records. */
 const prepared = new WeakMap<Entry[], Prepared>();
 
+/** The words of one record, counted once for the record: when I type a line about myself, the thousands of others
+ * aren't read again. */
+const COUNTED = new WeakMap<Entry, { n: Map<string, number>; length: number }>();
+function countWords(entry: Entry): { n: Map<string, number>; length: number } {
+  let kept = COUNTED.get(entry);
+  if (!kept) {
+    const said = words(`${entry.kind} ${entry.text}`);
+    const n = new Map<string, number>();
+    for (const word of said) n.set(word, (n.get(word) ?? 0) + 1);
+    COUNTED.set(entry, (kept = { n, length: said.length }));
+  }
+  return kept;
+}
+
 function prepare(found: Entry[]): Prepared {
   let ready = prepared.get(found);
   if (!ready) {
-    const texts = found.map((entry) => words(`${entry.kind} ${entry.text}`));
-    const counts = texts.map((text) => {
-      const n = new Map<string, number>();
-      for (const word of text) n.set(word, (n.get(word) ?? 0) + 1);
-      return n;
-    });
+    const each = found.map(countWords);
+    const counts = each.map((one) => one.n);
     const inHowMany = new Map<string, number>();
-    for (const n of counts) for (const word of n.keys()) inHowMany.set(word, (inHowMany.get(word) ?? 0) + 1);
-    const average = texts.length ? texts.reduce((sum, text) => sum + text.length, 0) / texts.length : 1;
-    prepared.set(found, (ready = { lengths: texts.map((text) => text.length), counts, inHowMany, average, people: personNames(found) }));
+    const where = new Map<string, number[]>();
+    counts.forEach((n, i) => {
+      for (const word of n.keys()) {
+        inHowMany.set(word, (inHowMany.get(word) ?? 0) + 1);
+        const had = where.get(word);
+        if (had) had.push(i);
+        else where.set(word, [i]);
+      }
+    });
+    const average = each.length ? each.reduce((sum, one) => sum + one.length, 0) / each.length : 1;
+    prepared.set(found, (ready = { lengths: each.map((one) => one.length), counts, inHowMany, where, average, people: personNames(found) }));
   }
   return ready;
 }
@@ -710,9 +730,25 @@ function parts(found: Entry[]): { rest: Entry[]; chats: Entry[] } {
   return ready;
 }
 
+/** `all` is `found` with lines among them that are no chats (mywords.ts: withOwn): its chat lines are the same list, so
+ * their index is not built again. */
+export function sameChats(found: Entry[], all: Entry[]): void {
+  split.set(all, { rest: all.filter((entry) => entry.kind !== 'chat'), chats: parts(found).chats });
+}
+
 /** The records without the chat lines (ask.py: no_chats). */
 export function noChats(found: Entry[]): Entry[] {
   return parts(found).rest;
+}
+
+/** The records that have any of these words (in their base form), in their own order, the chat lines or the others:
+ * found by the index, so a life of tens of thousands of lines isn't read again for each question. */
+export function linesWith(found: Entry[], stems: Iterable<string>, chats = false): Entry[] {
+  const lines = parts(found)[chats ? 'chats' : 'rest'];
+  const { where } = prepare(lines);
+  const at = new Set<number>();
+  for (const word of stems) for (const n of where.get(word) ?? []) at.add(n);
+  return [...at].sort((a, b) => a - b).map((n) => lines[n]);
 }
 
 /** The first and last month a record's day covers, counted as in monthNumber: a year covers twelve (ask.py: months_of). */
@@ -1395,6 +1431,16 @@ const ASKING = new Set('when where which what whose когда почему за
  * question uses for what it asks (NEVER_CORRECTED), is never changed.
  */
 export function corrected(found: Entry[], question: string, today?: string): { question: string; meant: [string, string][] } {
+  // one question is corrected by every step of its answer: the last one is kept
+  const had = CORRECTED.get(found);
+  if (had && had.question === question && had.today === today) return had.out;
+  const out = correct(found, question, today);
+  CORRECTED.set(found, { question, today, out });
+  return out;
+}
+const CORRECTED = new WeakMap<Entry[], { question: string; today: string | undefined; out: { question: string; meant: [string, string][] } }>();
+
+function correct(found: Entry[], question: string, today?: string): { question: string; meant: [string, string][] } {
   if (!ru.isCyrillic(question)) {
     const russian = transliterated(found, question, today);
     if (russian) {
@@ -1411,7 +1457,7 @@ export function corrected(found: Entry[], question: string, today?: string): { q
   reading.own.forEach((word, i) => {
     const typed = reading.typed[i];
     if (
-      NEVER_CORRECTED.has(word) || ru.COMMON.has(typed) || ru.ORDINARY.has(typed) || ru.looksLikePast(typed) ||
+      NEVER_CORRECTED.has(word) || ru.isReal(typed) || TYPO_TARGETS.get([...word].length)?.get(word) || ru.looksLikePast(typed) ||
       known.some((ready) => [...alts[i]].some((alt) => ready.inHowMany.has(alt))) || meant.some(([seen]) => seen === typed)
     ) {
       return;
@@ -1441,7 +1487,7 @@ export function corrected(found: Entry[], question: string, today?: string): { q
     } else if ([...typed].length >= 4) {
       for (const ready of known) for (const other of ready.inHowMany.keys()) if (other.length === word.length && swapped(letters, [...other])) near.add(other);
       for (const size of sizes) {
-        for (const [other, place] of TYPO_TARGETS.get(size) ?? []) if (place && oneEdit(letters, [...other])) extra.add(other);
+        for (const [other, place] of TYPO_TARGETS.get(size) ?? []) if (place && other[0] === word[0] && oneEdit(letters, [...other])) extra.add(other); // "rain" is not Main
       }
     } else return;
     const all = new Set([...near, ...extra]);
@@ -1528,7 +1574,15 @@ function ranked(found: Entry[], question: string, chat = false, today?: string, 
   const short = months.size > 0 || (spans.length > 0 && spans.every(([first, last]) => last - first < 11)); // a season or a month, not a year
   const scored: Item[] = [];
   const alone: Item[] = [];
-  found.forEach((entry, i) => {
+  // a record with none of the words counts only for its kind or its date: when neither is asked for, the index gives the
+  // others, and the tens of thousands of chat lines are not read one by one
+  let some: Iterable<number> = found.keys();
+  if (chat || (!dated && !kinds.size)) {
+    const at = new Set<number>();
+    for (const word of asked) for (const n of ready.where.get(word) ?? []) at.add(n);
+    some = [...at].sort((a, b) => a - b);
+  }
+  const weigh = (entry: Entry, i: number) => {
     const counts = allCounts[i];
     let score = 0;
     const times = looks.map((look) => {
@@ -1606,7 +1660,8 @@ function ranked(found: Entry[], question: string, chat = false, today?: string, 
         : 4;
     }
     scored.push(item);
-  });
+  };
+  for (const i of some) weigh(found[i], i);
   if (namedWords.size) {
     // the person first, then what names them, then the rest, and the monthly counts of messages last
     const groups = [0, 1, 2, 3, 4, 5].map((place) => scored.filter((item) => item.place === place));
@@ -1703,29 +1758,50 @@ function latest(found: Entry[], question: string, limit = 30, today?: string, hi
  * nothing in particular, and finds nothing, gets the latest records instead (latest).
  */
 export function rank(found: Entry[], given: string, limit = 30, today?: string, marks: Marks = NO_MARKS): Entry[] {
-  const { question } = corrected(found, given, today);
-  const { rest, chats } = parts(found);
-  const reading = read(question, today);
+  const matching = matches(found, given, today);
+  const { question, reading, rest, unknown } = matching;
   const hide = careHidden(marks, question, today);
   if (newest(question, reading)) return latest(rest, question, limit, today, hide);
-  const matched = peopleIn(reading, prepare(rest));
-  const unknown = (alts: Set<string>) => ![...alts].some((word) => prepare(rest).inHowMany.has(word) || prepare(chats).inHowMany.has(word));
-  if (EVER.test(question) && matched.alts.some(unknown)) return [];
-  let main = ranked(rest, question, false, today, matched);
-  if (WHY.test(question)) main = around(rest, main, 1, 8, reading.kinds); // "why" is answered by what the person wrote around the time
-  const side: Scored[] = [];
-  const seen = new Set<string>();
-  const noOne = { names: matched.names.map(() => new Set<string>()), alts: matched.alts }; // chat lines count the same words, but name no one
-  for (const item of chats.length ? ranked(chats, question, true, today, noOne) : []) {
-    const key = casefold(item.entry.text);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    side.push(item);
-  }
+  if (unknown) return [];
+  const { main, side } = matching.lines();
   const share = Math.min(side.length, limit, Math.max(Math.floor(limit / CHAT_SHARE), limit - main.length));
   const chosen = [...main.slice(0, limit - share), ...side.slice(0, share).map((item) => ({ ...item, score: item.score * CHAT_WEIGHT }))];
   if (!chosen.length && !reading.own.length && !reading.kinds.size) return latest(rest, question, limit, today, hide);
   return chosen.sort(order).map((item) => item.entry);
+}
+
+type Matches = { question: string; reading: Reading; rest: Entry[]; unknown: boolean; lines: () => { main: Scored[]; side: Scored[] } };
+const MATCHES = new WeakMap<Entry[], { given: string; today: string | undefined; out: Matches }>();
+
+/** What matches a question, every line scored, kept for the last question asked: the closest five and the thirty by day
+ * are two cuts of one list. */
+function matches(found: Entry[], given: string, today?: string): Matches {
+  const had = MATCHES.get(found);
+  if (had && had.given === given && had.today === today) return had.out;
+  const { question } = corrected(found, given, today);
+  const { rest, chats } = parts(found);
+  const reading = read(question, today);
+  const matched = peopleIn(reading, prepare(rest));
+  const isUnknown = (alts: Set<string>) => ![...alts].some((word) => prepare(rest).inHowMany.has(word) || prepare(chats).inHowMany.has(word));
+  let scored: { main: Scored[]; side: Scored[] } | null = null;
+  const lines = () => {
+    if (scored) return scored;
+    let main = ranked(rest, question, false, today, matched);
+    if (WHY.test(question)) main = around(rest, main, 1, 8, reading.kinds); // "why" is answered by what the person wrote around the time
+    const side: Scored[] = [];
+    const seen = new Set<string>();
+    const noOne = { names: matched.names.map(() => new Set<string>()), alts: matched.alts }; // chat lines count the same words, but name no one
+    for (const item of chats.length ? ranked(chats, question, true, today, noOne) : []) {
+      const key = casefold(item.entry.text);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      side.push(item);
+    }
+    return (scored = { main, side });
+  };
+  const out = { question, reading, rest, unknown: EVER.test(question) && matched.alts.some(isUnknown), lines };
+  MATCHES.set(found, { given, today, out });
+  return out;
 }
 
 /** The records that best match the question, oldest first, as the computer lists them (ask.py: search). Everyday dates
