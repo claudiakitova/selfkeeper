@@ -22,10 +22,13 @@ import {
   yearHome,
   yearLead,
 } from '../../../../core/story.ts';
+import { goTo } from '../../../../ui/go';
 import { Button, Screen, T } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
 import { NoteLine } from '../../../../ui/parts';
-import { useBook, useChapterKeys } from '../../../../ui/story/book';
+import { useChapterKeys, useStory } from '../../../../ui/story/book';
+import { More } from '../../../../ui/story/more';
+import { OwnRow } from '../../../../ui/story/own';
 import { TellIt } from '../../../../ui/story/remember';
 import { CareGate, CareMark } from '../../../../ui/story/care';
 import { BigPicture, Head, PictureRow, RowCard, Section, SectionLabel, StepLinks, TripRows } from '../../../../ui/story/rows';
@@ -37,10 +40,14 @@ type MonthItem = { month: MonthView; line: string } | { run: { month: MonthView;
 export default function Year() {
   // ?person=Daniel%20Ross: opened from a person's "When we talked", the year with them says itself at the top
   const { year: key, person } = useLocalSearchParams<{ year: string; person?: string }>();
-  const { life, photos, mine } = useLife();
-  const book = useBook();
+  const { life: whole, photos, mine } = useLife();
+  const story = useStory();
+  const book = story?.book;
+  const life = story?.life;
   const keys = useChapterKeys();
-  const year = life?.years.find((y) => y.year === key);
+  // the year as My story has it, with what I typed; a year that holds only when I was born, or only plans, isn't a year of
+  // the story but still opens
+  const year = life?.years.find((y) => y.year === key) ?? whole?.years.find((y) => y.year === key);
   const chapter = book?.ofYear.get(key);
   const words = chapter ? chapterWords(chapter, mine, keys) : { name: null, text: null };
   const photoOf = useMemo(() => (id: string) => photos.get(id), [photos]);
@@ -59,9 +66,9 @@ export default function Year() {
   const groups = useMemo(() => {
     if (!year || !life || !shown) return [];
     const openMonths = new Map(shown.months.map((month) => [month.month, month]));
-    const lines = year.months.map((whole) => {
-      const month = openMonths.get(whole.month);
-      if (!month) return { month: whole, line: '' };
+    const lines = year.months.map((all) => {
+      const month = openMonths.get(all.month);
+      if (!month) return { month: all, line: '' };
       const home = life.homes.get(month.month);
       const line = monthLine(month, home, { top, met: met.get(month.month) }) || (home && shown.home && home !== shown.home ? `At home in ${home}` : '');
       return { month, line };
@@ -76,13 +83,14 @@ export default function Year() {
       </Screen>
     );
   }
-  const index = life.years.indexOf(year);
-  const before = index > 0 ? life.years[index - 1] : undefined;
-  const after = index < life.years.length - 1 ? life.years[index + 1] : undefined;
+  const before = life.years.filter((other) => other.year < year.year).pop();
+  const after = life.years.find((other) => other.year > year.year);
   const view = shown ?? year;
   const trips = view.months.flatMap((month) => month.trips);
   const moves = movesIn(year.year, homeRuns(life.homes), closedMonth);
-  const monthNotes = view.months.flatMap((month) => month.notes);
+  const notes = [...year.yearNotes, ...view.months.flatMap((month) => month.notes)];
+  const lines = view.months.flatMap((month) => (month.own ?? []).filter((own) => own.kind === 'line'));
+  const told = [...(view.own ?? []), ...view.months.flatMap((month) => (month.own ?? []).filter((own) => own.kind !== 'line'))];
   const coverPhoto = cover ? photos.get(cover) : undefined;
   const lead = yearLead(view);
   // opened from a person's page, I asked about them by name: the year with them, without the months in care
@@ -135,18 +143,14 @@ export default function Year() {
       ) : null}
 
       <Section label="My notes" tint="note">
-        {year.yearNotes.map((note) => (
-          <NoteLine key={note.id} note={note} showDate={false} />
-        ))}
-        {monthNotes.map((note) => (
-          <NoteLine key={note.id} note={note} />
-        ))}
+        <More items={notes}>{(note) => <NoteLine key={note.id} note={note} />}</More>
+        <More items={lines}>{(own) => <OwnRow key={own.key} own={own} />}</More>
         {moves.map((run) => (
           <T key={run.from} kind="small">
             {`Moved to ${run.place}, ${when(run.from)}`}
           </T>
         ))}
-        {!year.yearNotes.length && !monthNotes.length && !moves.length ? (
+        {!notes.length && !lines.length && !told.length && !moves.length ? (
           <>
             <T kind="small" soft>
               Nothing in my own words for {year.year} yet.
@@ -158,9 +162,15 @@ export default function Year() {
           title={`Add a note for ${year.year}`}
           icon="note"
           kind="quiet"
-          onPress={() => router.push({ pathname: '/note', params: { date: year.year } })}
+          onPress={() => goTo({ pathname: '/note', params: { date: year.year } })}
         />
       </Section>
+
+      {told.length ? (
+        <Section label="What I watched and read">
+          <More items={told}>{(own) => <OwnRow key={own.key} own={own} />}</More>
+        </Section>
+      ) : null}
 
       <TripRows trips={trips} label={trips.length === 1 ? 'Trip' : 'Trips'} opened={careOf(mine, year.year)?.time} />
 
@@ -203,7 +213,7 @@ export default function Year() {
                     title={MONTH_NAMES[Number(month.month.slice(5)) - 1]}
                     extra={careOf(mine, month.month)?.line || undefined}
                     hint="Opens the month. It asks me first."
-                    onPress={() => router.push(`/month/${month.month}`)}
+                    onPress={() => goTo(`/month/${month.month}`)}
                   />
                 );
               }
@@ -217,7 +227,7 @@ export default function Year() {
                   title={MONTH_NAMES[Number(month.month.slice(5)) - 1]}
                   extra={line || undefined}
                   hint="Opens the month"
-                  onPress={() => router.push(`/month/${month.month}`)}
+                  onPress={() => goTo(`/month/${month.month}`)}
                 />
               );
             })}

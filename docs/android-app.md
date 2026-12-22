@@ -1,6 +1,6 @@
 # The Android app
 
-Selfkeeper for Android is the iPhone app built for Android phones, from the same code in [`mobile/`](../mobile/). It reads the day and place of your photos and the downloads you add, and nothing leaves the phone. What it does is described in [The iPhone app](iphone-app.md).
+Selfkeeper for Android is the iPhone app built for Android phones, from the same code in [`mobile/`](../mobile/). It reads the day and place of your photos and the downloads you add. Selfkeeper sends nothing anywhere; the phone's own backup, if it's on, copies what the app keeps to your Google account. What it does is described in [The iPhone app](iphone-app.md).
 
 On Android:
 - Reading where your photos were taken takes longer than on an iPhone, because Android gives each photo's place only with its full details.
@@ -8,7 +8,7 @@ On Android:
 - Downloads are added from your Downloads folder or Google Drive. Selfkeeper reads them and never deletes them.
 - Ask about my life writes its answer with Gemini Nano on phones that have it, on the phone: for example Pixel 9 and later, Galaxy S25 and S26, and many others on Google's list. If Android hasn't downloaded Gemini Nano yet, Ask offers to get it; AICore, the part of Android that runs it, downloads it from Google. Other phones show the lines that match.
 - My twin writes its replies with Gemini Nano in the same way. Other phones show what I answered to messages like this one.
-- Gemini Nano comes through Google's ML Kit, which is built to send Google usage reports (the phone's model, the app's version, an install ID, timings). Selfkeeper is built without the part those reports would leave through ([`plugins/with-on-device-model.js`](../mobile/plugins/with-on-device-model.js)), and every Android build checks for it, so nothing leaves the phone.
+- Gemini Nano comes through Google's ML Kit, which is built to send Google usage reports (the phone's model, the app's version, an install ID, timings). Selfkeeper is built without the part those reports would leave through ([`plugins/with-on-device-model.js`](../mobile/plugins/with-on-device-model.js)), and every Android build checks for it, so no report is sent.
 - Selfkeeper needs Android 8.0 or later, as ML Kit does.
 - The microphone in Ask uses Android's speech recognition on the phone, set never to send your voice anywhere. Phones that can't turn speech into text without the internet show no microphone button.
 - The service steps under Me → "Add to my digital self" are Android's where they differ, for example WhatsApp's "⋮ → More → Export chat".
@@ -18,7 +18,7 @@ On Android:
 Every pull request that changes the app builds a test version.
 
 1. On GitHub, open the pull request's checks, or the latest **android-app** run in the Actions tab, and download **Selfkeeper-android** under Artifacts. You need to be signed in to GitHub.
-2. Unzip it, send `Selfkeeper-0.1.0.apk` to your phone, and open it there. The first time, Android asks you to allow installing apps from your browser or Files.
+2. Unzip it, send `Selfkeeper-0.2.0.apk` to your phone, and open it there. The first time, Android asks you to allow installing apps from your browser or Files.
 
 The test version is signed with Android's shared test key. Before installing a real version over it, remove the test version, because Android updates an app only with the same key.
 

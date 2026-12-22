@@ -24,7 +24,8 @@ export default function NotesToMyself() {
       <Stack.Screen options={{ title: 'Notes to myself' }} />
       <Screen padTop={false}>
         <T kind="small" soft>
-          Written on a good day, for a hard one. They show when I open &quot;I&apos;m having a hard day&quot; on Me.
+          Written on a good day, for a hard one. My newest note shows first on a hard day. If a note names someone I can
+          call, that one shows instead.
         </T>
         {changing === null ? <Editor key="new" id={null} onDone={() => setChanging(null)} /> : null}
         {notes.map(([id, words]) =>
@@ -84,7 +85,7 @@ function Editor({ id, saved = '', onDone }: { id: string | null; saved?: string;
         </View>
       ) : null}
       <TextInput
-        style={[styles.field, { backgroundColor: c.field, color: c.ink }]}
+        style={[styles.field, { backgroundColor: c.field, borderWidth: 1, borderColor: c.soft, color: c.ink }]}
         value={words}
         onChangeText={setWords}
         placeholder="Like: If I feel lost, I ask Leo. He is kind."
@@ -93,15 +94,25 @@ function Editor({ id, saved = '', onDone }: { id: string | null; saved?: string;
         autoFocus={id !== null}
         accessibilityLabel={id ? 'My note to myself' : 'A new note to myself'}
       />
-      <Button title={id ? 'Save' : 'Keep this note'} onPress={save} disabled={!words.trim()} />
+      <Button title="Save" onPress={save} disabled={!words.trim()} />
       {id ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 20 }}>
-          <Button title="Done without changing" kind="quiet" onPress={onDone} />
-          <Button title="Remove this note" kind="quiet" onPress={remove} />
-        </View>
+        <>
+          <Button
+            title="Leave it as it was"
+            kind="plain"
+            onPress={() => {
+              done();
+              onDone();
+            }}
+          />
+          {/* apart from the two above, and in its own words, so a slip of the thumb doesn't reach it */}
+          <View style={{ marginTop: 14 }}>
+            <Button title="Remove this note" kind="quiet" icon="close" onPress={remove} />
+          </View>
+        </>
       ) : (
         <T kind="tiny" soft>
-          What I type is kept until I save it, even if I leave this screen.
+          I can leave and come back. My words will still be here.
         </T>
       )}
     </View>

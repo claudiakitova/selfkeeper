@@ -21,10 +21,11 @@ from collections import Counter
 from pathlib import Path
 
 try:  # installed with pip: part of the lifekeeper package
-    from . import ask, lifekeeper, words as ru
+    from . import ask, danger, lifekeeper, words as ru
 except ImportError:  # run as a script from this folder
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import ask  # noqa: E402
+    import danger  # noqa: E402
     import lifekeeper  # noqa: E402
     import words as ru  # noqa: E402
 
@@ -415,6 +416,7 @@ def draft(found, records, message, write=None, person=None, talk=(), chars=None)
     """A reply to `message`. `found` are my replies (pairs), `records` are ask.py's records of my life, `write(system,
     prompt)` is the model, `talk` is this conversation so far as (message, reply).
 
+    {"kind": "danger"}: the message may mean that whoever wrote it is in danger (danger.py): no draft and no old reply.
     {"kind": "nothing"}: there are no replies of mine to learn from.
     {"kind": "found", "examples"}: no model, so what I answered to messages like this (maybe none).
     {"kind": "written", "text", "examples", "records"}: a model's reply, and what it was given.
@@ -422,6 +424,8 @@ def draft(found, records, message, write=None, person=None, talk=(), chars=None)
     When no message I answered is close enough, the examples are the closest few that share a word with it (loose),
     and the result says so with "loose": True, so they can be shown as only the closest ones. When the closest message I
     answered is in another language, "language" says which ("en" or "ru")."""
+    if danger.danger(message):
+        return {"kind": "danger"}
     if not found:
         return {"kind": "nothing"}
     examples = similar(found, message, person)
@@ -556,6 +560,9 @@ def main():
         except RuntimeError as error:
             print(error, file=sys.stderr)
             return False
+        if result["kind"] == "danger":
+            print(danger.help_text(ask.in_russian(message), worried=True))
+            return True
         if result["kind"] == "written":
             talk.append((message, result["text"]))
             print(f"My twin's reply:\n  {result['text'].replace(chr(10), chr(10) + '  ')}\n")

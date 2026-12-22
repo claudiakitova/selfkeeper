@@ -294,11 +294,6 @@ const WHATSAPP_STAMP = /^\u200e?\[?\d{1,4}[./-]\d{1,2}[./-]\d{2,4},?\s+\d{1,2}:\
 const WHATSAPP_NO_WORDS =
   /^\u200e|^<[^<>]*>$|^(?:image|video|audio|sticker|gif|document|contact card) omitted$|^(?:this message was deleted|you deleted this message)\.?$/i;
 
-/** (day, sender) for every message line. */
-export function whatsappLines(content: string): [string, string][] {
-  return whatsappMessages(content).map(([day, sender]) => [day, sender]);
-}
-
 /** (day, sender, text, its time in seconds) for every message. The date order (day first or month first) is worked out
  * from the file itself. A message can run over several lines; a notice ("Pat changed the subject") belongs to no one. */
 export function whatsappMessages(content: string): [string, string, string, number][] {
@@ -366,6 +361,15 @@ function whatsappChatName(name: string, senders: Counter, me: Set<string>): stri
   return others[0] ?? stemOf(name);
 }
 
+/** One chat of many: if it can't be read it is counted as unreadable, and the others are still read. */
+function one(life: FileLife, kind: string, read: () => void): void {
+  try {
+    read();
+  } catch {
+    bump(life.skipped, `unreadable ${kind}`);
+  }
+}
+
 /** All WhatsApp chats together: whoever writes in most of them is me (unless my name was given). */
 export function whatsapp(life: FileLife, files: [string, string][]): void {
   const parsed = files.map(([name, content]) => [name, whatsappMessages(content)] as const).filter(([, rows]) => rows.length);
@@ -374,7 +378,7 @@ export function whatsapp(life: FileLife, files: [string, string][]): void {
     for (const [, rows] of parsed) for (const sender of new Set(rows.map(([, s]) => s))) bump(presence, sender);
     if (presence.size && parsed.length > 1) life.me.add(casefold(mostCommon(presence) as string));
   }
-  for (const [name, rows] of parsed) {
+  for (const [name, rows] of parsed) one(life, '.txt', () => {
     const senders: Counter = new Map();
     for (const [, sender] of rows) bump(senders, sender);
     const others = [...senders.keys()].filter((sender) => !life.me.has(casefold(sender)));
@@ -383,7 +387,7 @@ export function whatsapp(life: FileLife, files: [string, string][]): void {
     for (const [day, sender] of rows) life.message(day, person, life.me.has(casefold(sender)));
     life.conversation(person, rows.map(([day, sender, said, at]) => [day, life.me.has(casefold(sender)), said, at]));
     bump(life.read, 'WhatsApp chats');
-  }
+  });
 }
 
 export function locationHistory(life: FileLife, data: Json, towns: Towns): number {
@@ -464,7 +468,7 @@ export function metaThreads(life: FileLife, threads: [string, Json][]): void {
     }
     if (presence.size && threads.length > 1) life.me.add(casefold(mostCommon(presence) as string));
   }
-  for (const [name, data] of threads) {
+  for (const [name, data] of threads) one(life, '.json', () => {
     const where = name.toLowerCase().includes('instagram') ? 'Instagram chats' : 'Messenger chats';
     const people = list(data.participants).map((p) => readable(text(dict(p).name)));
     const others = people.filter((person) => !life.me.has(casefold(person)));
@@ -482,7 +486,7 @@ export function metaThreads(life: FileLife, threads: [string, Json][]): void {
     rows.sort((a, b) => a[0] - b[0]); // Meta lists the newest message first
     life.conversation(person, rows.map(([, ...turn]) => turn));
     bump(life.read, where);
-  }
+  });
 }
 
 const TWEET_DATE = /^([A-Za-z]{3}) ([A-Za-z]{3}) (\d{1,2}) (\d{1,2}):(\d{1,2}):(\d{1,2}) ([+-]\d{4}) (\d{4})$/;
@@ -578,8 +582,8 @@ export function netflix(life: FileLife, content: string): void {
   }
 }
 
-/** A book I read, no one knows when: once, however many files name it. */
-/** A book one file knows the day of is not undated because another file doesn't: it leaves the list. */
+/** A book one file knows the day of is not undated because another file doesn't: it leaves the list. Run once every file
+ * has been read, so the order they came in never matters (lifekeeper.py: dated_after_all). */
 function datedAfterAll(life: FileLife): void {
   if (!life.undatedBooks.length) return;
   const dated = new Map<string, string[]>();
@@ -591,6 +595,7 @@ function datedAfterAll(life: FileLife): void {
   else life.read.delete('books read without a date');
 }
 
+/** A book I read, no one knows when: once, however many files name it. */
 function undatedBook(life: FileLife, title: string, author: string): void {
   if (life.undatedBooks.some(([t, a]) => t === title && a === author)) return;
   life.undatedBooks.push([title, author]);
@@ -939,9 +944,19 @@ export async function readFiles(files: ExportFile[], me: string[], towns: Towns,
   }
   whatsapp(life, whatsappFiles);
   metaThreads(life, threads);
+  datedAfterAll(life);
   if (life.replies.length) life.read.set('replies I wrote', life.replies.length);
   life.replies = latestReplies(life.replies);
   return life;
+}
+
+/** A chat as metaThreads needs it: every thread waits until all are read, so what isn't used (pictures, reactions, calls)
+ * is let go at once instead of filling the phone's memory. */
+function slim(data: Json): Json {
+  const messages = list(data.messages)
+    .filter(isDict)
+    .map((m) => ({ sender_name: m.sender_name, timestamp_ms: m.timestamp_ms, content: m.content }));
+  return { participants: data.participants, title: data.title, messages };
 }
 
 function readJson(life: FileLife, name: string, data: unknown, threads: [string, Json][], towns: Towns): void {
@@ -953,7 +968,7 @@ function readJson(life: FileLife, name: string, data: unknown, threads: [string,
   if (isDict(data) && Array.isArray(data.comments_v2)) return facebookComments(life, data.comments_v2);
   if (isDict(data) && Array.isArray(dict(data.operationalData).cycles)) return flo(life, data);
   if ('string_map_data' in first && 'Comment' in dict(first.string_map_data)) return instagramComments(life, data as unknown[]);
-  if (isDict(data) && 'participants' in data && Array.isArray(data.messages)) threads.push([name, data]);
+  if (isDict(data) && 'participants' in data && Array.isArray(data.messages)) threads.push([name, slim(data)]);
   else if (isDict(data) && (isDict(data.chats) || (truthy(data.messages) && 'type' in data))) telegram(life, data);
   else if (isDict(data) && ('timelineObjects' in data || 'semanticSegments' in data)) locationHistory(life, data, towns);
   else if (isDict(data) && 'createdTimestampUsec' in data) keepNote(life, data);
@@ -1108,7 +1123,6 @@ export function mergeSnapshot(life: FileLife, data: Json): void {
     for (const [place, n] of places) bump(into.places, place, n);
   }
   for (const [town, country] of other.countries) if (!life.countries.has(town)) life.countries.set(town, country);
-  datedAfterAll(life);
   bump(life.read, 'snapshots from a computer');
 }
 

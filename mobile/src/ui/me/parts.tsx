@@ -2,13 +2,13 @@
 // a row that opens in place, a heading a screen reader knows is one, a chip to tap or choose, and a field to find
 // someone by name.
 
-import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 
 import type { Person } from '../../core/life.ts';
 import { chatName, initials, personRowLine } from '../../core/me.ts';
 import { isGone, whoIs } from '../../core/people.ts';
+import { goTo } from '../go';
 import { Avatar, Group, Icon, IconTile, Label, T, whole, type IconName } from '../kit';
 import { useLife } from '../LifeContext';
 import { hue, space, type, useColors, type Hue } from '../theme';
@@ -75,7 +75,7 @@ export function PersonRow({ person, last, stacked }: { person: Person; last?: bo
       accessibilityRole="button"
       accessibilityLabel={line ? `${name}, ${line}` : name}
       accessibilityHint="Opens a page about them"
-      onPress={() => router.push({ pathname: '/person/[name]', params: { name: person.name } })}
+      onPress={() => goTo({ pathname: '/person/[name]', params: { name: person.name } })}
       style={({ pressed }) => [styles.person, { backgroundColor: pressed ? c.field : 'transparent' }]}
     >
       {stacked ? null : <Avatar name={name} size={40} />}
@@ -120,6 +120,7 @@ export function Fold({
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ expanded: open }}
+          aria-expanded={open}
           onPress={() => setOpen(!open)}
           style={({ pressed }) => [styles.fold, { backgroundColor: pressed ? c.field : 'transparent' }]}
         >
@@ -204,7 +205,8 @@ export function FindField({ value, onChange, placeholder }: { value: string; onC
         accessibilityLabel={placeholder}
       />
       {value ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="Clear" hitSlop={10} onPress={() => onChange('')}>
+        // a whole fingertip, not only the small cross
+        <Pressable accessibilityRole="button" accessibilityLabel="Clear" onPress={() => onChange('')} style={styles.clear}>
           <Icon name="close" size={15} color={c.soft} />
         </Pressable>
       ) : null}
@@ -229,5 +231,6 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  clear: { width: 44, height: 44, marginRight: -14, alignItems: 'center', justifyContent: 'center' },
   find: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 14, borderCurve: 'continuous', paddingHorizontal: 14 },
 });

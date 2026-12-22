@@ -1,27 +1,29 @@
 // Add to my digital self: how much of it is in, the one next step, then every part by where it stands (waiting for a
-// copy I asked for, ready to do now, needs a computer, in, not for me). Each service's card has plain steps, a button
+// copy I asked for, ready to do now, needs a computer, in, not for me). What's in is folded to one line. Each service's card has plain steps, a button
 // to where they start (the service's page in the browser, or the WhatsApp or Google Maps app), and "Add the file" to
 // bring the download in. Selfkeeper reads it on the phone and keeps only the text parts.
 
-import { router, type Href } from 'expo-router';
+import { type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Alert, Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { AccessibilityInfo, Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { count, localDay, thousands, when } from '../../../core/dates.ts';
+import { count, joined, localDay, thousands, when } from '../../../core/dates.ts';
 import { nextWords, stages, STAGES, type Stage } from '../../../core/me.ts';
 import { alsoIn, building, inWords, showBar, toldLine, type Part } from '../../../core/progress.ts';
 import { SOURCES, waitingLine, type Opener, type Source } from '../../../core/sources.ts';
+import { askToRemove, CameIn, StoppedFiles } from '../../../ui/add/cards';
+import { goTo } from '../../../ui/go';
 import { Button, Card, Chip, Group, Icon, IconTile, Label, Screen, T, type IconName } from '../../../ui/kit';
 import { android } from '../../../ui/device';
-import { useLife } from '../../../ui/LifeContext';
-import { Bar } from '../../../ui/me/parts';
+import { useLife, type Adding } from '../../../ui/LifeContext';
+import { Bar, Fold } from '../../../ui/me/parts';
 import { hue, useColors, type Hue } from '../../../ui/theme';
 
 export default function More() {
-  const { checklist, life, source, usesPhotos, canAddFiles, canReadPhotos, startWithPhotos, addDownloads, importing, downloads, removeDownload, startWithDownloads, mine, notes, homes } =
+  const { checklist, life, source, usesPhotos, canAddFiles, canReadPhotos, startWithPhotos, addDownloads, importing, downloads, removeDownload, startWithDownloads, stops, mine, notes, homes } =
     useLife();
   const c = useColors();
-  const [message, setMessage] = useState<string | null>(null);
+  const [result, setResult] = useState<{ n: number; adding: Adding | null }>({ n: 0, adding: null });
   const [showSkipped, setShowSkipped] = useState(false);
   const sample = source === 'sample';
   const built = useMemo(() => building(life?.read ?? new Map(), usesPhotos, checklist), [life, usesPhotos, checklist]);
@@ -32,8 +34,12 @@ export default function More() {
   const told = toldLine(mine, notes.length, homes.length);
   const onTimeline = (s: Source) => s.reads.some((key) => (life?.read.get(key) ?? 0) > 0);
   const add = async () => {
-    setMessage(null);
-    setMessage(await addDownloads());
+    setResult(({ n }) => ({ n, adding: null }));
+    const adding = await addDownloads();
+    if (!adding) return;
+    // a new number starts the screen again from its top, where what came in is said: the button may be far below it
+    setResult(({ n }) => ({ n: n + 1, adding }));
+    AccessibilityInfo.announceForAccessibility([adding.came?.line, ...adding.problems].filter(Boolean).join(' '));
   };
   const canAdd = sample || !canAddFiles ? undefined : add;
   // what the steps end with, so they never stop at "they email me a link"
@@ -47,14 +53,16 @@ export default function More() {
   };
 
   return (
-    <Screen padTop={false}>
+    <Screen key={result.n} padTop={false}>
+      {result.adding ? <CameIn adding={result.adding} /> : null}
+      {sample ? null : <StoppedFiles />}
       <Card tint="accent">
         <T kind="heading">{inWords(built)}</T>
         {/* a bar only once three services are in: on the first day "0 of 12" says I failed */}
         {showBar(built) ? <Bar done={built.done} total={built.total} track={c.card} /> : null}
         {others ? <T kind="small">{others}</T> : null}
         {/* what no service has: what I told it myself, or that only I can tell it, opening today's question */}
-        <Pressable accessibilityRole="button" accessibilityHint="Opens today's question and what I told it" style={{ minHeight: 44, justifyContent: 'center' }} onPress={() => router.push('/question' as Href)}>
+        <Pressable accessibilityRole="button" accessibilityHint="Opens today's question and what I told it" style={{ minHeight: 44, justifyContent: 'center' }} onPress={() => goTo('/question' as Href)}>
           <T kind="small">
             {told || 'Some things only I can tell it, like where I was born.'}{' '}
             <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
@@ -104,34 +112,30 @@ export default function More() {
         <Card>
           <T kind="subheading">Add a file I downloaded</T>
           <T kind="small" soft>
-            Pick the files from {android ? 'my Downloads or Google Drive' : 'Files or iCloud Drive'}: zips as they came, a WhatsApp chat,
+            I pick the files from {android ? 'my Downloads or Google Drive' : 'Files or iCloud Drive'}: zip files as they came, a WhatsApp chat,
             Telegram&apos;s result.json. I can pick several at once. Selfkeeper keeps only the text parts, never the photos or videos
             inside.
           </T>
           {importing ? (
-            <T kind="small">
-              Reading {importing.label}
-              {importing.total ? ` · ${thousands(importing.done)} of ${thousands(importing.total)} files` : '…'}
-            </T>
+            <ReadingNow />
           ) : (
             <Button title="Add files" icon="download" kind={nextSource ? 'plain' : 'primary'} onPress={add} disabled={!canAddFiles} />
           )}
-          {message ? <T kind="small" style={{ color: c.bad }}>{message}</T> : null}
         </Card>
       ) : null}
 
-      {groups.map(({ stage, parts }) => (
+      {groups.map(({ stage, parts }) => stage === 'in' ? (
+        <Fold key={stage} icon="check" tint="book" title={STAGES.find((s) => s.stage === stage)!.title} detail={inNames(parts)}>
+          <Group>
+            {parts.map((part, i) => (
+              <InRow key={part.id} part={part} photos={life?.photos ?? 0} add={canAdd} then={last} last={i === parts.length - 1} />
+            ))}
+          </Group>
+        </Fold>
+      ) : (
         <View key={stage} style={{ gap: 12 }}>
           <StageHeading stage={stage} n={parts.length} />
-          {stage === 'in' ? (
-            <Group>
-              {parts.map((part, i) => (
-                <InRow key={part.id} part={part} photos={life?.photos ?? 0} add={canAdd} then={last} last={i === parts.length - 1} />
-              ))}
-            </Group>
-          ) : stage !== 'skip' ? (
-            parts.map(card)
-          ) : null}
+          {stage !== 'skip' ? parts.map(card) : null}
           {stage === 'skip' ? (
             <>
               <Pressable accessibilityRole="button" accessibilityState={{ expanded: showSkipped }} onPress={() => setShowSkipped(!showSkipped)}>
@@ -145,6 +149,10 @@ export default function More() {
         </View>
       ))}
 
+      <T kind="small" soft>
+        VK isn&apos;t here: Selfkeeper can&apos;t read the copy VK gives yet.
+      </T>
+
       {downloads.length && !sample ? (
         <Card>
           <T kind="subheading">Files I added</T>
@@ -155,19 +163,15 @@ export default function More() {
                   {d.label}
                 </T>
                 <T kind="tiny" soft>
-                  added {when(d.added)} · {count(d.files.length, 'file')} kept
+                  added {when(d.added)} · {stops.files.some((one) => one.id === d.id && !one.shown) ? 'not read' : `${count(d.files.length, 'file')} kept`}
                 </T>
               </View>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Remove ${d.label}`}
-                hitSlop={10}
-                onPress={() =>
-                  Alert.alert(`Remove ${d.label}?`, 'What it added leaves your timeline. The file in Files stays where it is.', [
-                    { text: 'Keep it', style: 'cancel' },
-                    { text: 'Remove', style: 'destructive', onPress: () => removeDownload(d.id) },
-                  ])
-                }
+                style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }}
+                disabled={!!importing}
+                onPress={() => askToRemove(d.label, () => void removeDownload(d.id))}
               >
                 <T kind="small" soft style={{ textDecorationLine: 'underline' }}>
                   remove
@@ -182,6 +186,24 @@ export default function More() {
   );
 }
 
+/** "Photos, WhatsApp and 3 more": what's in, on the one line it is folded to. */
+function inNames(parts: Part[]): string {
+  const names = parts.map((part) => part.name);
+  return names.length <= 3 ? joined(names) : `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`;
+}
+
+/** What is being read, in place of the button that adds files. */
+function ReadingNow() {
+  const { importing } = useLife();
+  if (!importing) return null;
+  return (
+    <T kind="small">
+      Reading {importing.label}
+      {importing.total ? ` · ${thousands(importing.done)} of ${thousands(importing.total)} files` : '…'}
+    </T>
+  );
+}
+
 function StageHeading({ stage, n }: { stage: Stage; n: number }) {
   const { title, detail } = STAGES.find((s) => s.stage === stage)!;
   return (
@@ -190,12 +212,9 @@ function StageHeading({ stage, n }: { stage: Stage; n: number }) {
         <T kind="heading" style={{ flex: 1 }}>
           {title}
         </T>
-        {/* what's in has no number: photos and 12 services make 13 lines, under a card that says 12 */}
-        {stage === 'in' ? null : (
-          <T kind="small" soft>
-            {n}
-          </T>
-        )}
+        <T kind="small" soft>
+          {n}
+        </T>
       </View>
       {detail ? (
         <T kind="small" soft>
@@ -219,7 +238,7 @@ function MyName() {
         Several spellings can go with commas between them.
       </T>
       <TextInput
-        style={[styles.field, { backgroundColor: c.field, color: c.ink }]}
+        style={[styles.field, { backgroundColor: c.field, borderWidth: 1, borderColor: c.soft, color: c.ink }]}
         value={value}
         onChangeText={setValue}
         placeholder="My name (I can leave it empty)"
@@ -251,10 +270,11 @@ function PhotosCard({ part, photos, onRead }: { part: Part; photos: number; onRe
 }
 
 function Status({ tone, children }: { tone: Hue | null; children: string }) {
+  const c = useColors();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
       {tone ? <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: hue[tone] }} /> : null}
-      <T kind="tiny" style={tone ? { color: hue[tone], fontWeight: '700' } : undefined} soft={!tone}>
+      <T kind="tiny" style={tone ? { flex: 1, color: tone === 'trip' ? c.ink : hue[tone], fontWeight: '700' } : undefined} soft={!tone}>
         {children}
       </T>
     </View>
@@ -347,29 +367,36 @@ function SourceCard({
   );
 }
 
-/** A service's steps, the button to where they start, "Add the file", and the marks I can set. */
+/** A service's steps, the button to where they start, "Add the file", and the marks I can set. Asking starts the count of days. */
 function Steps({ source, read, add, last }: { source: Source; read: boolean; add?: () => void; last: string }) {
-  const { checklist, mark } = useLife();
+  const { checklist, mark, importing } = useLife();
   const state = checklist[source.id];
   const today = () => localDay(Date.now()); // read when a chip is pressed, not while drawing
   const opener = android && source.androidOpen ? source.androidOpen : source.open;
   const own = android && source.android ? source.android : source.steps;
   // a service whose own steps already end with adding the file doesn't say it twice
-  const steps = own.some((step) => /\badd it here\b/i.test(step)) ? own : [...own, last];
+  const every = own.some((step) => /\badd it here\b/i.test(step)) ? own : [...own, last];
+  // once I've asked, what is left to do is the last step; how to ask is a tap away
+  const [all, setAll] = useState(false);
+  const short = !read && state?.status === 'asked' && !all;
+  const steps = short ? [last] : every;
   return (
     <View style={{ gap: 10 }}>
       {opener ? <Button title={opener.title} kind="plain" onPress={() => openIt(opener)} /> : null}
       {steps.map((step, i) => (
         <View key={step} style={{ flexDirection: 'row', gap: 8 }}>
-          <T kind="small" soft style={{ width: 18 }}>
-            {i + 1}.
-          </T>
+          {short ? null : (
+            <T kind="small" soft style={{ width: 18 }}>
+              {i + 1}.
+            </T>
+          )}
           <T kind="small" style={{ flex: 1 }}>
             {step}
           </T>
         </View>
       ))}
-      <Button title="Add the file" onPress={add ?? (() => undefined)} disabled={!add} />
+      {short ? <Button title="How to ask again" kind="quiet" onPress={() => setAll(true)} /> : null}
+      {importing && add ? <ReadingNow /> : <Button title="Add the file" onPress={add ?? (() => undefined)} disabled={!add} />}
       {!read ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {!source.computer && !source.now ? (

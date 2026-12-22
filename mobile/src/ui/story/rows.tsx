@@ -1,7 +1,6 @@
 // The pieces My story, a year, a month and a trip are made of: a row with one picture, a labeled section, one big
 // picture, the trips as rows, and the way on to the time before and after.
 
-import { router } from 'expo-router';
 import { useMemo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -11,6 +10,7 @@ import { tripPlaces } from '../../core/life.ts';
 import type { Trip } from '../../core/places.ts';
 import { tripCover, tripWhen } from '../../core/story.ts';
 import { tripStep } from '../../core/trip.ts';
+import { goTo } from '../go';
 import { Card, Icon, Label, T, Thumb, type IconName } from '../kit';
 import { useLife } from '../LifeContext';
 import { space, useColors } from '../theme';
@@ -45,7 +45,7 @@ export function PhotoButton({ id, set, size, height, radius }: { id: string; set
       accessibilityRole="button"
       accessibilityLabel={photoName(photo)}
       accessibilityHint="Opens the photo"
-      onPress={() => router.push({ pathname: '/photo/[id]', params: set ? { id, set } : { id } })}
+      onPress={() => goTo({ pathname: '/photo/[id]', params: set ? { id, set } : { id } })}
       style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}
     >
       <Thumb id={id} size={size} height={height} radius={radius} sample={source === 'sample'} place={photo?.place} />
@@ -277,7 +277,7 @@ export function TripRows({ trips, label, opened }: { trips: Trip[]; label?: stri
               line={care ? '' : tripWhen(trip)}
               extra={care ? undefined : trip.note || undefined}
               hint={asks ? 'Opens the trip. It asks me first.' : 'Opens the trip'}
-              onPress={() => router.push({ pathname: '/trip/[id]', params: { id: trip.start } })}
+              onPress={() => goTo({ pathname: '/trip/[id]', params: { id: trip.start } })}
             />
           );
         })}

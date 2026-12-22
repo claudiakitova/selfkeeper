@@ -12,6 +12,7 @@ const files = [
   'app/(tabs)/(story)/story.tsx',
   'app/photo/[id].tsx',
   `${group}homes.tsx`,
+  `${group}undated.tsx`,
   ...['year/[year].tsx', 'month/[month].tsx', 'trip/[id].tsx', 'chapter/[from].tsx'].map((f) => group + f),
 ];
 const code = (file: string) => readFileSync(new URL(file, src), 'utf8');
@@ -83,7 +84,8 @@ test('every field on My story keeps what I typed if I leave before saving', () =
     for (const m of text.matchAll(/const (\w+) = useTyping\(/g)) kept.add(`${m[1]}.words`);
     for (const m of text.matchAll(/const (\w+) = (?:\w+\()?(\w+)\.words\)?;/g)) if (kept.has(`${m[2]}.words`)) kept.add(m[1]);
     // a field's value is kept words, or a part of a kept form ("form.place", "form[year]")
-    for (const m of text.matchAll(/<TextInput[^]*?value=\{([\w.]+)(?:\[\w+\])?\}/g)) {
+    // YearField (ui/story/when.tsx) only draws what its screen keeps: its value is checked there
+    for (const m of file === 'ui/story/when.tsx' ? [] : text.matchAll(/<(?:TextInput|YearField)[^]*?value=\{([\w.]+)(?:\[\w+\])?\}/g)) {
       const root = m[1].split('.')[0];
       if (!kept.has(m[1]) && !kept.has(root)) lost.push(`${file}: ${m[1]}`);
     }
@@ -93,7 +95,18 @@ test('every field on My story keeps what I typed if I leave before saving', () =
 
 test('a chapter with no home known and a year with nothing in my words offer "Tell it"', () => {
   const tell = code('ui/story/remember.tsx');
-  assert.match(tell, /export function TellIt[^]*router\.push\('\/question'\)[^]*Tell it/);
-  assert.match(code(`${group}chapter/[from].tsx`), /!chapter\.place \? <TellIt \/>/);
+  assert.match(tell, /export function TellIt[^]*goTo\('\/question'\)[^]*Tell it/);
+  assert.match(code(`${group}chapter/[from].tsx`), /!chapter\.place && !chapter\.before \? <TellIt \/>/);
   assert.match(code(`${group}year/[year].tsx`), /Nothing in my own words for \{year\.year\} yet\.\s*<\/T>\s*<TellIt \/>/);
+});
+
+test('a day of 3,000 notes and a long year show a first part, then "Show more"', () => {
+  assert.match(code('ui/story/more.tsx'), /items\.slice\(0, /);
+  assert.match(code(`${group}day/[day].tsx`), /<More items=\{/);
+  assert.match(code('ui/day/parts.tsx'), /<More items=\{/);
+  assert.match(code('ui/parts.tsx'), /<More items=\{/);
+});
+
+test('"Say where I lived" opens the form itself, not a page with one more button', () => {
+  assert.match(code('app/(tabs)/(story)/story.tsx') + code('ui/story/views.tsx') + code('ui/story/chapter.tsx') + code('ui/story/remember.tsx'), /\/homes\?say=1/);
 });

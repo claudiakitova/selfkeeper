@@ -50,6 +50,7 @@ export function lifeWords(lang: Lang, model: string) {
       unchecked: `В ответе от ${model} было то, что моя жизнь не подтверждает, поэтому он не показан. Вот что ближе всего:`,
       written: `Написано ${model} на этом телефоне. Каждый номер ведёт к строке ниже.`,
       writing: `${model} пишет ответ на этом телефоне…`,
+      urgent: 'Мне нужна срочная помощь',
     };
   }
   return {
@@ -67,6 +68,7 @@ export function lifeWords(lang: Lang, model: string) {
     unchecked: `${model} wrote something my life doesn’t back up, so it isn’t shown. These come closest:`,
     written: `Written by ${model} on this phone. Each number points to a line below.`,
     writing: `${model} is writing an answer on this phone…`,
+    urgent: 'I need urgent help',
   };
 }
 
@@ -148,6 +150,7 @@ export function replyWords(lang: Lang) {
     return {
       unknown: 'Я пока не знаю.',
       close: 'Близко, но не ответ',
+      more: (n: number) => `Показать ещё ${n}`,
       everything: 'Показать всё',
       fewer: 'Свернуть',
       save: 'Сохранить',
@@ -166,6 +169,7 @@ export function replyWords(lang: Lang) {
   return {
     unknown: 'I don’t know yet.',
     close: 'Close, but not an answer',
+    more: (n: number) => `Show ${n} more`,
     everything: 'See everything',
     fewer: 'Show less',
     save: 'Save',

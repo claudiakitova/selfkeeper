@@ -1,12 +1,12 @@
 // Building my digital self: what is in, a thin bar once three services are, and the one next step with a button that goes there.
 // In the made-up life, a short notice that this is Mira instead.
 
-import { router } from 'expo-router';
 import { View } from 'react-native';
 
 import { inWords, showBar, type Building } from '../../core/progress.ts';
-import { SAMPLE_PERSON } from '../../core/sample.ts';
+import { SAMPLE_WORDS } from '../../core/sample.ts';
 import { nextStep } from '../../core/today.ts';
+import { goTo } from '../go';
 import { Card, Pill, T } from '../kit';
 import { useColors } from '../theme';
 
@@ -14,7 +14,7 @@ export function BuildingCard({ now, onPhotos }: { now: Building; onPhotos: (() =
   const c = useColors();
   if (!now.next) return null;
   const step = nextStep(now.next);
-  const go = now.next.why === 'photos' && onPhotos ? onPhotos : () => router.push('/more');
+  const go = now.next.why === 'photos' && onPhotos ? onPhotos : () => goTo('/more');
   const share = now.total ? now.done / now.total : 0;
   return (
     <Card tint="accent" style={{ marginTop: 8, gap: 12 }}>
@@ -41,13 +41,13 @@ export function BuildingCard({ now, onPhotos }: { now: Building; onPhotos: (() =
 
 export function SampleCard({ onStart }: { onStart: (() => void) | null }) {
   return (
-    <Card tint="accent" style={{ marginTop: 8, gap: 12 }}>
+    <Card tint="note" style={{ marginTop: 8, gap: 12 }}>
       <T kind="small">
-        {`This is ${SAMPLE_PERSON}, a made-up person. Notes I add here are only for trying things out.`}
+        {SAMPLE_WORDS}
       </T>
       {onStart ? (
         <View style={{ alignSelf: 'flex-start' }}>
-          <Pill title="Start my own life" icon="camera" onPress={onStart} />
+          <Pill title="Start with my own data" icon="camera" onPress={onStart} />
         </View>
       ) : null}
     </Card>

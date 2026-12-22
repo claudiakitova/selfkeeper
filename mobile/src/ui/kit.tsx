@@ -251,7 +251,8 @@ export function Button({
 }: {
   title: string;
   onPress: () => void;
-  kind?: 'primary' | 'plain' | 'quiet';
+  /** `outline` has an edge that shows on any card, in light and dark */
+  kind?: 'primary' | 'plain' | 'outline' | 'quiet';
   disabled?: boolean;
   icon?: IconName;
 }) {
@@ -269,8 +270,10 @@ export function Button({
       style={({ pressed }) => [
         styles.button,
         quiet
-          ? { paddingHorizontal: 0, paddingVertical: 8, alignSelf: 'flex-start' }
-          : { backgroundColor: primary && !disabled ? c.accent : c.field },
+          ? { paddingHorizontal: 0, paddingVertical: 11, minHeight: 44, alignSelf: 'flex-start' }
+          : kind === 'outline'
+            ? { borderWidth: 1.5, borderColor: c.soft }
+            : { backgroundColor: primary && !disabled ? c.accent : c.field },
         { opacity: pressed ? 0.75 : 1 },
       ]}
     >
@@ -441,6 +444,7 @@ const ICONS = {
   globe: { ios: 'globe.europe.africa.fill', android: 'public' },
   camera: { ios: 'camera.fill', android: 'photo_camera' },
   refresh: { ios: 'arrow.clockwise', android: 'refresh' },
+  phone: { ios: 'phone.fill', android: 'call' },
   heart: { ios: 'heart.fill', android: 'favorite' },
   past: { ios: 'clock.arrow.circlepath', android: 'history' },
   sun: { ios: 'sun.max.fill', android: 'wb_sunny' },
@@ -575,6 +579,7 @@ export function Thumb({
       style={{ width: size, height: h, borderRadius: radius, borderCurve: 'continuous' }}
       contentFit="cover"
       recyclingKey={id}
+      cachePolicy="memory" // never a copy of my photo on the phone's storage
       transition={150}
     />
   );

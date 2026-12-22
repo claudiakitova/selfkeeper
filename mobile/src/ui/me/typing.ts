@@ -27,6 +27,7 @@ export function useTyping(name: string, key: string, saved: string, sample: bool
   const store = useRef<KeptTyping | null>(null); // null until read: nothing is written over typing not yet read
   const now = useRef(saved);
   const finished = useRef(false);
+  const touched = useRef(false); // a field I never typed in keeps nothing, and follows what is saved
 
   useEffect(() => {
     let live = true;
@@ -38,7 +39,11 @@ export function useTyping(name: string, key: string, saved: string, sample: bool
       if (left !== null && left.trim() && left.trim() !== saved.trim()) {
         now.current = left;
         setWords(left);
+        touched.current = true;
         setCameBack(true);
+      } else if (!touched.current) {
+        now.current = saved;
+        setWords(saved);
       }
     });
     return () => {
@@ -47,11 +52,12 @@ export function useTyping(name: string, key: string, saved: string, sample: bool
   }, [name, key, saved, sample]);
 
   const keep = useCallback(() => {
-    if (!store.current || finished.current) return;
+    if (!store.current || finished.current || !touched.current) return;
     store.current.keep(key, now.current, saved);
   }, [key, saved]);
 
   const change = useCallback((text: string) => {
+    touched.current = true;
     finished.current = false; // typing again after a save is kept again
     now.current = text;
     setWords(text);
@@ -66,7 +72,9 @@ export function useTyping(name: string, key: string, saved: string, sample: bool
   /** After saving or clearing: the typing is forgotten. */
   const done = useCallback(() => {
     finished.current = true;
+    touched.current = false;
     store.current?.done(key);
+    setCameBack(false); // what came back is saved or gone: the line about it goes too, on a screen that stays open
   }, [key]);
 
   return { words, setWords: change, cameBack, done };

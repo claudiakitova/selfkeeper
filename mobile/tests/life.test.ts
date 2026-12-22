@@ -30,7 +30,7 @@ test('the year line and summary', () => {
   assert.equal(life.summary, '2019–2025 · 242 photos · 5 trips · 8 notes of my own');
   const y2021 = life.years.find((year) => year.year === '2021');
   assert.ok(y2021);
-  assert.match(y2021.line, /^Mostly in Berlin and Lisbon\./);
+  assert.match(y2021.line, /^At home in Berlin\. A trip to Lisbon, 9 days\./);
   assert.equal(y2021.home, 'Berlin');
   assert.equal(y2021.trips, 1);
   assert.deepEqual(homeRuns(life.homes), [{ place: 'Berlin', from: '2019-01', until: '2025-08' }]);
@@ -94,4 +94,7 @@ test('the mood line and the list of what was read, as on the page', async () => 
   assert.equal(moodLine([['a', '3.25']]), '3.2 on average (1 day)');
   const read = new Map([['songs played (Spotify)', 1], ['WhatsApp chats', 1], ['photos', 242], ['retweets left out', 2], ['unknown thing', 3], ['X posts', 0]]);
   assert.equal(counted(read), '242 photos, 1 WhatsApp chat, 2 retweets left out, 1 song played (Spotify), 3 unknown thing');
+  // each line of Netflix's file is one viewing: seven evenings with one show are not seven shows (lifekeeper.py says the same)
+  assert.equal(counted(new Map([['Netflix titles watched', 7]])), '7 episodes and films watched on Netflix');
+  assert.equal(counted(new Map([['Netflix titles watched', 1]])), '1 episode or film watched on Netflix');
 });

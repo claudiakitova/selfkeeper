@@ -2,7 +2,8 @@
 """Send to my phone: offers one Selfkeeper file from this computer on the home Wi-Fi, as a link and a QR code. The
 phone scans the code with its camera, opens the page, and "Open in Selfkeeper" brings the file straight into the app.
 One download, then it stops, or after 15 minutes. The link has a random part no one can guess, and nothing goes
-beyond the home network.
+beyond the home network. It is plain http there, not encrypted, so it says to use a Wi-Fi you trust. The file itself stays
+on this computer until you delete it.
 
     selfkeeper-send my-life.selfkeeper.json   # a file made with: selfkeeper EXPORTS --snapshot my-life.selfkeeper.json
     selfkeeper EXPORTS --phone                # make the page, then send it all to the phone
@@ -30,6 +31,7 @@ except ImportError:  # run as a script from this folder
     import qr
 
 MINUTES = 15
+TRUST = "The file isn't encrypted on the way, so use a Wi-Fi you trust, like the one at home."
 LETTERS = "abcdefghjkmnpqrstuvwxyz23456789"  # no 0/o, 1/l/i: easy to read aloud if it has to be typed
 
 
@@ -85,7 +87,7 @@ PAGE = """<!doctype html>
 <h1>Add to Selfkeeper</h1>
 <p>Everything Selfkeeper read on your computer, {size} MB, for Selfkeeper on this phone.</p>
 <a class="button" href="{app}">Open in Selfkeeper</a>
-<p class="soft">It works once, on this Wi-Fi only, until {until}.</p>
+<p class="soft">It works once, on this Wi-Fi only, until {until}. {trust}</p>
 <p class="soft">No Selfkeeper on this phone yet? Install it, then scan the code again.</p>
 <p class="soft">Or <a href="{file}">download the file</a>, then in Selfkeeper: Me, Add to my digital self, Add files.</p>
 </main>
@@ -133,7 +135,7 @@ class Offer:
         path = urllib.parse.unquote(request.path.split("?")[0]).rstrip("/")
         if path == f"/{token}":
             body = PAGE.format(size=f"{self.size / 1e6:.1f}", app=html.escape(self.app_link), file=html.escape(self.file_link),
-                               until=self.until).encode("utf-8")
+                               until=self.until, trust=html.escape(TRUST)).encode("utf-8")
             request.send_response(200)
             request.send_header("Content-Type", "text/html; charset=utf-8")
             request.send_header("Content-Length", str(len(body)))
@@ -198,7 +200,7 @@ def offer_in_terminal(path, minutes=MINUTES):
     except UnicodeEncodeError:  # a console that can't show the blocks: the link still works
         pass
     print(f"\nScan this with your phone's camera, on the same Wi-Fi as this computer, then tap Open in Selfkeeper.\n"
-          f"Or open {offer.link} on the phone. It works once, until {offer.until}.\n"
+          f"Or open {offer.link} on the phone. It works once, until {offer.until}.\n{TRUST}\n"
           "If your computer asks whether Selfkeeper or Python may accept connections, choose Allow.\n", flush=True)
     try:
         while offer.wait(0.5) == "waiting":

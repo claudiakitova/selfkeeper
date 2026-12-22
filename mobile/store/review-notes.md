@@ -4,15 +4,19 @@
 
 Paste into App Store Connect → the version → App Review Information → Notes.
 
-> Selfkeeper works entirely on the device. It has no account or sign-in and doesn't use the internet. The only network use is optional: Selfkeeper for Windows or Mac can send the person's own file to the app over their home Wi-Fi (Send to my phone). The app then downloads it from the computer's local address, after the person taps Add it.
+> Selfkeeper works entirely on the device. It has no account or sign-in and sends nothing over the internet. (iOS itself may fetch a photo from the person's own iCloud Photos to show it.) The app's only network use is optional: Selfkeeper for Windows or Mac can send the person's own file to the app over their home Wi-Fi (Send to my phone). The app then downloads it from the computer's local address, after the person taps Add it.
 >
 > The first screen has two short pages describing the app, then Where to start. To review it without personal data, tap "Skip", then "Look around a made-up life first". It shows a made-up person's years, trips, chats, posts and music (her photos are shown as colored tiles).
 >
-> "Start with my photos" asks for photo library access. The app reads only each photo's creation date and location, to show where the person was each month, where they lived and their trips. Photos are never uploaded, copied or changed.
+> Face ID, Touch ID or the passcode is asked for only when the person turns on the lock in Me → Settings. The system does the check; the app gets only yes or no.
+>
+> "Call" buttons open the system dialer (a tel: link) with a number the person typed. The app doesn't read contacts. If someone types into Ask that they want to die or hurt themselves, the app doesn't search or generate text: it shows a calm message, their own people to call, emergency numbers (112, 911), crisis lines (988, 116 123, and +7 495 989-50-50 when the question is in Russian) and a link to findahelpline.com, which opens in the browser. The same page, "Urgent help", is the last row of "I'm having a hard day". The check for such words runs on the device.
+>
+> "Start with my photos" asks for photo library access. The app reads only each photo's creation date and location, to show where the person was each month, where they lived and their trips. Photos are never uploaded or changed, and the app keeps no copies of them.
 >
 > "Ask myself", the field on the first tab (Me), takes a question and opens Ask with the answer. Ask searches the person's own data on the device. On devices with Apple Intelligence (iOS 26 or later), Apple's Foundation Models framework writes a short answer from the lines that match, with the on-device model (SystemLanguageModel); nothing is sent. In the made-up life, try "When did I meet Leo?".
 >
-> "Draft my reply" (on each person's page in the People tab, and "See how I answered a message like this" in Ask) drafts a reply to a message the way the person writes. It finds the replies they wrote to similar messages in their own chats, on the device. On devices with Apple Intelligence, the on-device model (SystemLanguageModel) drafts a new reply from those; nothing is sent. "Share or copy" opens the system share sheet with that text. In the made-up life, try "See you at 7?".
+> The reply button on each person's page (People tab), also in Ask, helps the person answer a message the way they write. It finds the replies they wrote to similar messages in their own chats, on the device. On devices with Apple Intelligence it says "Draft my reply", and the on-device model (SystemLanguageModel) drafts a new reply from those; nothing is sent. On other devices it says "Help me answer", shows their own past replies and drafts nothing. "Share or copy" opens the system share sheet with that text. In the made-up life, try "See you at 7?".
 >
 > The microphone button in that field asks for microphone access. Speech is recognized on the device only (SFSpeechRecognitionRequest.requiresOnDeviceRecognition), the recognized words fill the question field, and the audio is neither stored nor sent. The button appears only where the device can recognize speech on the device.
 >
@@ -26,7 +30,7 @@ App Store Connect → App Privacy → "Do you or your third-party partners colle
 
 That's accurate because:
 - the app makes no network requests of its own, except downloading the person's own file from their own computer on their home Wi-Fi when they ask (nothing is sent from the phone);
-- the day and place of photos, the text of downloads the person adds, notes and homes are stored only on the device;
+- the day and place of photos, the text of downloads the person adds, notes and homes are stored only on the device, and in the phone's own backup if it's on;
 - a question spoken into Ask is recognized on the device, and the audio is neither stored nor sent;
 - it includes no analytics, ads or crash-reporting code.
 

@@ -3,12 +3,13 @@
 // day opens that day, a line about a month opens the month (or year) it's from, and a line about a person opens that
 // person's page.
 
-import { router, type Href } from 'expo-router';
+import { type Href } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { Entry } from '../../core/ask.ts';
 import { when } from '../../core/dates.ts';
+import { goTo } from '../go';
 import { Button, Group, Icon, IconTile, T, type IconName } from '../kit';
 import { useColors, type Hue } from '../theme';
 import { dateIn, fold, kindName, opens, type Lang } from './say.ts';
@@ -86,28 +87,34 @@ export function More({ entries, lang = 'en' }: { entries: Entry[]; lang?: Lang }
 /** One line of a life: its kind's icon, the date and kind, and the words. It opens its day, month, year or person. */
 function Line({ entry, n, last, big, lang }: { entry: Entry; n?: number; last?: boolean; big?: boolean; lang: Lang }) {
   const c = useColors();
-  const day = dateIn(lang, when(entry.day));
+  // a person's line is headed by their name, not by the day we first wrote; what I typed about myself has no day
+  const cut = entry.kind === 'person' ? entry.text.indexOf(': ') : -1;
+  const sums = cut > 0 ? entry.text.slice(cut + 2) : '';
+  const day = sums ? entry.text.slice(0, cut) : entry.day ? dateIn(lang, when(entry.day)) : '';
+  const words = sums ? sums[0].toUpperCase() + sums.slice(1) : entry.text;
   const kind = kindName(lang, entry.kind);
   const [icon, tint] = LOOK[entry.kind] ?? ['note', 'plain'];
   const { path, hint } = opens(entry);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${n ? `${n}. ` : ''}${day}, ${kind}. ${entry.text}`}
+      accessibilityLabel={`${n ? `${n}. ` : ''}${day ? `${day}, ` : ''}${kind}. ${words}`}
       accessibilityHint={hint}
-      onPress={() => router.push(path as Href)}
+      onPress={() => goTo(path as Href)}
       style={({ pressed }) => [styles.line, { backgroundColor: pressed ? c.field : 'transparent' }]}
     >
       <IconTile name={icon} tint={tint} size={30} />
       <View style={[styles.words, { borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line }]}>
-        <T kind="small">
-          {n ? <T kind="small" style={{ color: c.accent, fontWeight: '700' }}>{`[${n}]  `}</T> : null}
-          <T kind="small" style={{ fontWeight: '700' }}>
-            {day}
+        {n || day ? (
+          <T kind="small">
+            {n ? <T kind="small" style={{ color: c.accent, fontWeight: '700' }}>{`[${n}]  `}</T> : null}
+            <T kind="small" style={{ fontWeight: '700' }}>
+              {day}
+            </T>
           </T>
-        </T>
+        ) : null}
         <T kind={big ? 'body' : 'small'} lines={big ? undefined : 4}>
-          {entry.text}
+          {words}
         </T>
       </View>
       <View style={{ paddingTop: 14 }}>

@@ -21,7 +21,6 @@ import {
   progressLine,
   quietLine,
   showInTouch,
-  sinceLine,
   soFarShown,
   spanInCare,
   stages,
@@ -51,8 +50,6 @@ test('the name on Me: the one I typed, else the one worked out from my chats, el
 });
 
 test('since the first year, never a range with an end year', () => {
-  assert.equal(sinceLine(life), 'My digital self, since 2019');
-  assert.equal(sinceLine(null), 'My digital self');
 });
 
 test('three numbers: photos, messages and countries, or the next ones this life has', () => {

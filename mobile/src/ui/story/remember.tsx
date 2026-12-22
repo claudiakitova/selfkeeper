@@ -1,16 +1,17 @@
 // The years I remember, as a page: each year a small label and my own words large under it, each opening the note to
 // change it; and at the end one gentle question at a time about a year with nothing: "What do I remember about 1990?".
 
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { rememberedNote, type PageYear } from '../../core/chapters.ts';
 import { when } from '../../core/dates.ts';
+import { goTo } from '../go';
 import { Button, Card, Icon, T } from '../kit';
 import { newId, useLife } from '../LifeContext';
 import { useTyping } from '../me/typing';
 import { useColors } from '../theme';
+import { OwnRow } from './own';
 import { Head } from './rows';
 
 const NOTES = 4; // notes of one year shown on the page; the year's own page has the rest
@@ -18,10 +19,11 @@ const NOTES = 4; // notes of one year shown on the page; the year's own page has
 /** One year I only remember: the year as a small label that opens it, then what I wrote, in my words. */
 export function RememberedYear({ year, closed }: { year: PageYear; closed?: string | null }) {
   const c = useColors();
-  const more = year.notes.length - NOTES;
+  const own = year.own.slice(0, Math.max(0, NOTES - year.notes.length));
+  const more = year.notes.length + year.own.length - Math.min(NOTES, year.notes.length) - own.length;
   // `closed`: my line for a year I keep closed ('' when I wrote none); null or left out when it isn't closed
   const isClosed = closed !== undefined && closed !== null;
-  const openYear = () => router.push(`/year/${year.year}`);
+  const openYear = () => goTo(`/year/${year.year}`);
   return (
     <View style={{ gap: 6 }}>
       {/* the year takes a tap; a screen reader hears it as a heading, then the arrow as its own button */}
@@ -54,7 +56,7 @@ export function RememberedYear({ year, closed }: { year: PageYear; closed?: stri
             key={note.id}
             accessibilityRole="button"
             accessibilityHint="Change this note"
-            onPress={() => router.push({ pathname: '/note', params: { id: note.id } })}
+            onPress={() => goTo({ pathname: '/note', params: { id: note.id } })}
             style={({ pressed }) => ({ gap: 2, paddingVertical: 4, minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}
           >
             {note.date.length > 4 ? (
@@ -67,6 +69,7 @@ export function RememberedYear({ year, closed }: { year: PageYear; closed?: stri
           </Pressable>
         ))
       )}
+      {isClosed ? null : own.map((one) => <OwnRow key={one.key} own={one} />)}
       {!isClosed && more > 0 ? (
         <Pressable accessibilityRole="button" onPress={openYear} style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' }}>
           <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
@@ -141,7 +144,7 @@ export function TellIt() {
     <Pressable
       accessibilityRole="button"
       accessibilityHint="Opens a question to answer in my own words"
-      onPress={() => router.push('/question')}
+      onPress={() => goTo('/question')}
       style={{ alignSelf: 'flex-start', minHeight: 44, minWidth: 44, paddingHorizontal: 4, justifyContent: 'center' }}
     >
       <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>

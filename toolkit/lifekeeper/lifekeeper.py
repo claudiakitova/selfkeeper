@@ -23,7 +23,7 @@ It looks everywhere inside EXPORTS_FOLDER, including inside .zip files, for:
     Netflix viewing history (.csv), Goodreads (goodreads_library_export.csv)
   - my_events.csv: your own notes (date,title,note). They come first in every month: your account wins.
 
-Nothing is sent anywhere; no network is used. Files it can't read are counted at the end of the page, never skipped silently.
+No network is used, except your home Wi-Fi when you send the file to your own phone with --phone. Files it can't read are counted at the end of the page, never skipped silently.
 """
 import argparse
 import csv
@@ -612,6 +612,24 @@ def goodreads(life, text):
             if book not in life.undated_books:
                 life.undated_books.append(book)
                 life.read["books read without a date"] += 1
+
+
+def dated_after_all(life):
+    """A book one file knows the day of is not undated because another file doesn't: it leaves the list. Run once every file
+    has been read, so the order they came in never matters (readers.ts: datedAfterAll)."""
+    dated = defaultdict(set)
+    for books in life.books.values():
+        for _, title, author in books:
+            dated[title.casefold()].add((author or "").casefold())
+    left = [(title, author) for title, author in life.undated_books
+            if not (title.casefold() in dated and (not author or "" in dated[title.casefold()] or author.casefold() in dated[title.casefold()]))]
+    if len(left) == len(life.undated_books):
+        return
+    life.undated_books = left
+    if left:
+        life.read["books read without a date"] = len(left)
+    else:
+        del life.read["books read without a date"]
 
 
 def linkedin_positions(life, text):
@@ -1300,6 +1318,7 @@ def read_all(root, me, opened):
             life.skipped["unreadable databases"] += 1
     whatsapp(life, whatsapp_files, read_whole)
     meta_threads(life, threads)
+    dated_after_all(life)
     if life.replies:
         life.read["replies I wrote"] = len(life.replies)
     life.readers = {photo_key(root, name): read for name, read in photos}
@@ -1378,10 +1397,14 @@ ORDER = ["photos", "Telegram chats", "WhatsApp chats", "Messenger chats", "Insta
          "searches", "AI chats", "time tracker entries", "mood diary days", "nights of sleep", "days of steps", "periods (Flo)", "LinkedIn positions", "notes of my own"]
 
 
+SAID = {"Netflix titles watched": ("episode or film watched on Netflix", "episodes and films watched on Netflix")}  # each line of the file is one viewing, not one show
+
+
 def counted(counter):
     """"252 photos, 1 WhatsApp chat": what was read, in a fixed order, singular when there's one."""
     items = sorted((item for item in counter.items() if item[1]), key=lambda item: ORDER.index(item[0]) if item[0] in ORDER else len(ORDER))
-    return ", ".join(f"{count:,} " + (re.sub(r"\b(\w+?)s\b", r"\1", what, count=1) if count == 1 else what) for what, count in items)
+    words = lambda what, count: SAID[what][count != 1] if what in SAID else re.sub(r"\b(\w+?)s\b", r"\1", what, count=1) if count == 1 else what  # noqa: E731
+    return ", ".join(f"{count:,} {words(what, count)}" for what, count in items)
 
 
 def when(day):
@@ -1434,6 +1457,43 @@ def mood_line(days):
     except ValueError:
         return f"mostly {html.escape(Counter(values).most_common(1)[0][0])} <span class=n>({count})</span>"
     return f"{sum(numbers) / len(numbers):.1f} on average <span class=n>({count})</span>"
+
+
+MOOD_PLAIN = {"rad": "very good", "meh": "okay"}  # the mood app's words, said plainly
+
+
+def mood_words(days):
+    """A month's mood, said only as far as the days go, in plain words: "mostly good" when more than half the days were;
+    "most often good" when it leads with less; "as often very good as okay" when two are the same; "very good, good and
+    okay, the same number of days each" when more are; "3.8 on average" for moods kept as numbers."""
+    count = f" <span class=n>({len(days)} day{'' if len(days) == 1 else 's'})</span>"
+    if "on average" in mood_line(days):
+        return mood_line(days)
+    times = Counter(MOOD_PLAIN.get(mood.lower(), mood) for _, mood in days)
+    ranked = times.most_common()
+    top = [html.escape(mood) for mood, n in ranked if n == ranked[0][1]]
+    if len(top) == 1:
+        return f"{'mostly' if ranked[0][1] * 2 > len(days) else 'most often'} {top[0]}{count}"
+    if len(top) == 2:
+        return f"as often {top[0]} as {top[1]}{count}"
+    return f"{', '.join(top[:-1])} and {top[-1]}, the same number of days each{count}"
+
+
+def where_lines(in_year, homes, trips):
+    """Where a year was, in one or two sentences: the towns I lived in, in order, and its trips, the longest first ("At
+    home in Berlin. A trip to Tokyo and Kyoto, 14 days."). Never by counting photos: two weeks away with a camera are
+    more photos than a year at home."""
+    lived = list(dict.fromkeys(homes[month] for month in in_year if month in homes))
+    line = []
+    if lived:
+        line.append(f"At home in {', then '.join(html.escape(town) for town in lived[:3])}{' and more' if len(lived) > 3 else ''}.")
+    went = sorted((trip for trip in trips if trip["start"][:7] in in_year), key=lambda trip: -trip["days"])
+    if len(went) == 1:
+        days = went[0]["days"]
+        line.append(f"A trip to {names(Counter(went[0]['places'][:2]), 2)}, {days:,} day{'' if days == 1 else 's'}.")
+    elif went:
+        line.append(f"Trips to {names(Counter(list(dict.fromkeys(trip['places'][0] for trip in went))), 3)}.")
+    return line
 
 
 def sleep_line(nights):
@@ -1546,16 +1606,14 @@ def render(life, title):
     body = [f"<header><h1>{html.escape(title)}</h1><p class=sum>{' · '.join(summary)}</p>",
             "<nav>" + " ".join(f"<a href='#y{year}'>{year}</a>" for year in years) + (" <a href='#people'>people</a>" if life.people else "")
             + "</nav></header>"]
+    homes = places.homes(life.located, life.told_homes)
     for year in years:
         in_year = [month for month in months if month.startswith(year)]
-        places, talk, music = Counter(), Counter(), Counter()
+        talk, music = Counter(), Counter()
         for month in in_year:
-            places.update(life.places.get(month) or life.visits.get(month) or Counter())  # photos first; the location history fills in
             talk.update(life.talk.get(month, Counter()))
             music.update(life.music.get(month, Counter()))
-        line = []
-        if places:
-            line.append(f"Mostly in {names(places, 3)}.")
+        line = where_lines(in_year, homes, life.trips)
         if talk:
             line.append(f"Talked most with {names(talk, 3)}.")
         if music:
@@ -1606,7 +1664,7 @@ def render(life, title):
                 if spent:
                     cells.append(f"<p><span class=k>time</span> {spent}</p>")
             if life.moods.get(month):
-                cells.append(f"<p><span class=k>mood</span> {mood_line(life.moods[month])}</p>")
+                cells.append(f"<p><span class=k>mood</span> {mood_words(life.moods[month])}</p>")
             if life.sleep.get(month):
                 cells.append(f"<p><span class=k>sleep</span> {sleep_line(life.sleep[month])}</p>")
             if life.steps.get(month):
@@ -1744,7 +1802,7 @@ def snapshot(life):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Turn your exports into one readable page about your life. Nothing leaves this computer.")
+    parser = argparse.ArgumentParser(description="Turn your exports into one readable page about your life. Nothing leaves this computer, unless you send the file to your own phone with --phone.")
     parser.add_argument("exports", help="the folder with your exports (zips are read as they are)")
     parser.add_argument("--out", default="life.html", help="the page to write (default: life.html)")
     parser.add_argument("--json", help="also write what was found as JSON")
@@ -1777,6 +1835,7 @@ def main():
             from . import send
         except ImportError:
             import send
+        print(f"The file for your phone stays on this computer: {phone_file}. It holds everything on the page, so delete it when you no longer need it.")
         send.offer_in_terminal(phone_file)
 
 

@@ -5,15 +5,17 @@
 // for them. The
 // screen's own words (headers, notes, the questions to ask next) are in the question's language (say.ts).
 
-import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { MODEL_NAME } from '../../../modules/on-device-model';
 import type { Answer, Entry } from '../../core/ask.ts';
+import { tells } from '../../core/danger.ts';
 import type { Reply } from '../../core/lead.ts';
 import type { UndatedSaid } from '../../core/undated.ts';
-import { Card, Chip, Group, Row, T } from '../kit';
+import { goTo } from '../go';
+import { Button, Card, Chip, Group, Row, T } from '../kit';
 import { useColors } from '../theme';
+import { Help } from './Help';
 import { Lines, More } from './lines';
 import { ReplyCard, type Tell } from './reply';
 import { langOf, lifeWords, type Lang } from './say.ts';
@@ -31,6 +33,17 @@ export function LifeTurn({ asked, next, ask, tell }: { asked: Asked; next?: stri
   // a title or a count from the Date unknown list answers the question: no "I don't know yet" next to it
   const named = undated.some((one) => one.find);
   const known = undated.length > 0 && reply?.kind === 'unknown';
+  // words that may mean I'm in danger: how to reach a person now, and nothing else on the screen beside it
+  if (reply?.kind === 'help') {
+    return (
+      <Turn>
+        <Mine>{asked.question}</Mine>
+        <View aria-live="polite">
+          <Help lang={lang} />
+        </View>
+      </Turn>
+    );
+  }
   return (
     <Turn>
       <Mine>{asked.question}</Mine>
@@ -74,6 +87,8 @@ export function LifeTurn({ asked, next, ask, tell }: { asked: Asked; next?: stri
         {/* how many more there are comes after the count it adds to */}
         {result && undated.length && !named ? <NoDates items={undated} /> : null}
       </View>
+      {/* no list has every way of saying that I'm in danger: when I tell something Ask has no answer to, the way to help is near */}
+      {reply?.kind === 'unknown' && !asked.writing && tells(asked.question) ? <Button title={say.urgent} icon="phone" kind="quiet" onPress={() => goTo('/help')} /> : null}
       {/* the questions to ask next come from the closest lines, which aren't shown beside a title or a count */}
       {next?.length && !known ? (
         <View style={styles.chips}>
@@ -98,7 +113,7 @@ function NoDates({ items }: { items: UndatedSaid[] }) {
           title={one.title}
           detail={one.detail}
           last={i === items.length - 1}
-          onPress={() => router.push({ pathname: '/undated', params: one.find ? { find: one.find } : {} })}
+          onPress={() => goTo({ pathname: '/undated', params: one.find ? { find: one.find } : {} })}
         />
       ))}
     </Group>

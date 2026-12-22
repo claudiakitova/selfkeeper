@@ -4,12 +4,16 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { Linking, View } from 'react-native';
 
+import { careOf } from '../../../core/chapters.ts';
 import { thousands } from '../../../core/dates.ts';
 import { undatedLine } from '../../../core/undated.ts';
 import { choosePhotos } from '../../../data/photos';
+import { goTo } from '../../../ui/go';
 import { Button, Card, Screen, Segmented, T, Title } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { Loading } from '../../../ui/start';
+import { useStory } from '../../../ui/story/book';
+import { BornRow } from '../../../ui/story/own';
 import { Head, RowCard } from '../../../ui/story/rows';
 import { DateUnknownRow, PlacesView, TripsView, YearsView } from '../../../ui/story/views';
 
@@ -17,13 +21,15 @@ type View3 = 'years' | 'trips' | 'places';
 const VIEWS: View3[] = ['years', 'trips', 'places'];
 
 export default function MyStory() {
-  const { life, files, source, access, usesPhotos, canReadPhotos, startWithPhotos, readAgain, importing } = useLife();
+  const { files, mine, source, access, usesPhotos, canReadPhotos, startWithPhotos, readAgain, importing } = useLife();
+  const story = useStory();
+  const life = story?.life;
   const params = useLocalSearchParams<{ view?: string }>();
   const view: View3 = VIEWS.includes(params.view as View3) ? (params.view as View3) : 'years';
   if (!life) return <Loading />;
   const sample = source === 'sample';
   const empty = life.years.length === 0;
-  const undated = undatedLine(files);
+  const undated = undatedLine(files, mine);
   return (
     <Screen tab>
       <Head>
@@ -62,6 +68,11 @@ export default function MyStory() {
         </Card>
       ) : null}
 
+      {empty && story?.born && !careOf(mine, story.born.year || '0000') ? (
+        <RowCard>
+          <BornRow born={story.born} next="" />
+        </RowCard>
+      ) : null}
       {empty ? (
         <Card style={{ gap: 12 }}>
           <T kind="heading">Nothing with a date yet</T>
@@ -70,8 +81,8 @@ export default function MyStory() {
             fills in year by year.
           </T>
           {!usesPhotos && canReadPhotos ? <Button title="Use my photos" icon="camera" onPress={startWithPhotos} /> : null}
-          <Button title="Add to my digital self" icon="download" kind="plain" onPress={() => router.push('/more')} />
-          <Button title="Write a note" icon="note" kind="plain" onPress={() => router.push('/note')} />
+          <Button title="Add to my digital self" icon="download" kind="plain" onPress={() => goTo('/more')} />
+          <Button title="Write a note" icon="note" kind="plain" onPress={() => goTo('/note')} />
         </Card>
       ) : view === 'trips' ? (
         <TripsView life={life} />

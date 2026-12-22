@@ -1,14 +1,14 @@
 // The notices a first screen needs, under the Ask field so they never push it down: photos I picked only, a file being
 // read, photos not added yet, and nothing with a date yet. A note I just saved, at the top. And one quiet line at the
-// bottom when my data is old or some of it ends early, with a clear link to add newer data.
+// bottom when my data is old, with a clear link to add newer data.
 
-import { router } from 'expo-router';
 import { Linking, Pressable, View } from 'react-native';
 
 import { thousands } from '../../core/dates.ts';
 import type { Note } from '../../core/life.ts';
 import { savedNote } from '../../core/today.ts';
 import { choosePhotos } from '../../data/photos';
+import { goTo } from '../go';
 import { Button, Card, Icon, T } from '../kit';
 import { useColors } from '../theme';
 
@@ -84,7 +84,7 @@ export function Saved({ note, today }: { note: Note; today: string }) {
   const said = savedNote(note, today);
   const day = said.day;
   const month = said.month;
-  const go = day ? () => router.push({ pathname: '/day/[day]', params: { day } }) : month ? () => router.push(`/month/${month}`) : null;
+  const go = day ? () => goTo({ pathname: '/day/[day]', params: { day } }) : month ? () => goTo(`/month/${month}`) : null;
   return (
     <Card tint="note" style={{ gap: 2, paddingVertical: 12 }}>
       <View accessibilityLiveRegion="polite">
@@ -95,15 +95,15 @@ export function Saved({ note, today }: { note: Note; today: string }) {
   );
 }
 
-/** The quiet lines at the bottom of Today when my data stops long before today, or one kind of it ends early, and a
- * clear link to where newer data comes in. */
+/** The quiet line at the bottom of Today when my data stops long before today, and a clear link to where newer data
+ * comes in, beside it when there is room. */
 export function DataEnds({ line }: { line: string }) {
   return (
-    <View style={{ marginTop: 8, paddingHorizontal: 4, gap: 2 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, paddingHorizontal: 4 }}>
       <T kind="small" soft>
         {line}
       </T>
-      <LinkLine title="Add newer data" hint="Opens Add to my digital self" onPress={() => router.push('/more')} />
+      <LinkLine title="Add newer data" hint="Opens Add to my digital self" onPress={() => goTo('/more')} />
     </View>
   );
 }

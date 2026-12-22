@@ -14,8 +14,9 @@ import { latest, type Pair } from './twin.ts';
 import { inCare } from './chapters.ts';
 import type { Mine } from './mine.ts';
 
-/** A person as a page names them: `short`, when given, is the name to call them by (shortName). */
-export type Named = Pick<Person, 'name' | 'group'> & { short?: string };
+/** A person as a page names them: `short`, when given, is the name to call them by (shortName); `also`, the other names
+ * my lines may use for them (people.ts: calledNames). */
+export type Named = Pick<Person, 'name' | 'group'> & { short?: string; also?: readonly string[] };
 
 /**
  * "Leo Hart" → "Leo", "Book club (group)" → "Book club": a group chat keeps its whole name. A colon or a comma after the
@@ -89,12 +90,12 @@ export function busiestToShow(months: { month: string; messages: number }[]): { 
 }
 
 /**
- * The heading over my latest replies: "My last answers to Daniel". They are only my answers to their messages, so the
- * newest can be months older than our last message; the heading says what they are and never "lately", and each card
- * has its date.
+ * The heading over my replies to them: "More of my replies to Daniel" under the card that already shows the newest one,
+ * "My replies to Grandpa" when there is no such card (`more` false). They are only my replies to their messages, so the
+ * newest can be months older than our last message; the heading never says "last" or "lately", and each has its date.
  */
-export function repliesHeading(person: Named): string {
-  return `My last answers to ${firstName(person)}`;
+export function repliesHeading(person: Named, more = true): string {
+  return `${more ? 'More of my replies' : 'My replies'} to ${firstName(person)}`;
 }
 
 /** The small line under one of my answers, saying what it answered: "In answer to Anna: are you coming Sunday?" */
@@ -124,10 +125,17 @@ export function writeFirst(person: Pick<Person, 'last'>, end: string): boolean {
   return person.last < before;
 }
 
-/** The words of the button on a person's page, and whether it opens the reply screen to write first. */
-export function draftButton(person: Named & Pick<Person, 'last'>, end: string): { title: string; first: boolean } {
+/**
+ * The words of the button on a person's page, the line under it, and whether it opens the reply screen to write first.
+ * It promises only what that screen does: where the phone has its own AI (`writes`) a draft; anywhere else what I wrote
+ * to them before. "Write to Daniel first" opened a screen with nowhere to write (Dec 22, 2026).
+ */
+export function draftButton(person: Named & Pick<Person, 'last'>, end: string, writes: boolean): { title: string; line: string; first: boolean } {
   const first = writeFirst(person, end);
-  return { title: first ? `Write to ${firstName(person)} first` : `Draft my reply to ${firstName(person)}`, first };
+  const name = firstName(person);
+  if (writes) return { title: first ? `Draft a first message to ${name}` : `Draft my reply to ${name}`, line: 'Only a draft, for me to read. Nothing is sent.', first };
+  if (first) return { title: `See how I wrote to ${name} before`, line: 'My own words, to start from. Nothing is sent.', first };
+  return { title: `Help me answer ${name}`, line: `I paste what ${name} wrote, and see how I answered a message like it before. Nothing is sent.`, first };
 }
 
 /** A month and day as words: "03-13" → "March 13". */
@@ -147,6 +155,15 @@ const FROM = new Map<string, Birthday['from']>([['calendar', 'calendar'], ['my n
  * `replies` are my replies in chats (today.ts: Replied).
  */
 export function birthdays(life: Pick<Life, 'months' | 'people'>, replies: Replied = []): Map<string, Birthday> {
+  const asked = new Map<string, string | null>();
+  return birthdaysOf(birthdaysTold(life, replies), (name) => {
+    if (!asked.has(name)) asked.set(name, personNamed(life.people, name));
+    return asked.get(name) ?? null;
+  });
+}
+
+/** Every line of my life that tells a birthday, whoever it is about: the slow part, the same whatever I mark. */
+function birthdaysTold(life: Pick<Life, 'months' | 'people'>, replies: Replied): Found[] {
   const lines: BirthdayLine[] = [];
   for (const month of life.months.values()) {
     for (const [day, text] of month.calendar) lines.push({ day, kind: 'calendar', text });
@@ -159,8 +176,13 @@ export function birthdays(life: Pick<Life, 'months' | 'people'>, replies: Replie
     if (!asked.has(name)) asked.set(name, personNamed(life.people, name));
     return asked.get(name) ?? null;
   };
+  return birthdaysIn(lines, (name) => named(name) !== null);
+}
+
+/** Person → birthday, from the lines that tell one. `named` gives the one person a name or a family word means. */
+function birthdaysOf(found: Found[], named: (who: string) => string | null): Map<string, Birthday> {
   const best = new Map<string, Found>();
-  for (const told of birthdaysIn(lines, (name) => named(name) !== null)) {
+  for (const told of found) {
     if (told.who === 'me') continue;
     const person = named(told.who);
     if (!person) continue;
@@ -172,19 +194,27 @@ export function birthdays(life: Pick<Life, 'months' | 'people'>, replies: Replie
   return out;
 }
 
-const keptBirthdays = new WeakMap<object, WeakMap<object, Map<string, Birthday>>>();
+const keptBirthdays = new WeakMap<object, WeakMap<object, Found[]>>();
 const NO_REPLIES: Replied = [];
 
 /**
- * Everyone's birthday (birthdays), worked out once per life and its replies and kept while they last: reading twenty
- * thousand replies takes a moment, so People asks for it after it shows, and a person's page then finds it ready.
+ * The lines that tell a birthday, found once per life and its replies and kept while they last: reading twenty thousand
+ * replies takes a moment, so People asks for them after it shows, and a person's page then finds them ready.
  */
-export function birthdaysKept(life: Pick<Life, 'months' | 'people'>, replies: Replied = NO_REPLIES): Map<string, Birthday> {
+export function birthdaysFound(life: Pick<Life, 'months' | 'people'>, replies: Replied = NO_REPLIES): Found[] {
   let byReplies = keptBirthdays.get(life);
   if (!byReplies) keptBirthdays.set(life, (byReplies = new WeakMap()));
   let found = byReplies.get(replies);
-  if (!found) byReplies.set(replies, (found = birthdays(life, replies)));
+  if (!found) byReplies.set(replies, (found = birthdaysTold(life, replies)));
   return found;
+}
+
+/**
+ * One person's birthday, as their page shows it. `meant` says whom a name or a family word means by my own words too
+ * (kin.ts: whoIsMeant), so "Mom's birthday" shows on the page of the contact I call Mama.
+ */
+export function birthdayFor(name: string, found: Found[], meant: (who: string) => { person: string | null }): Birthday | undefined {
+  return birthdaysOf(found, (who) => meant(who).person).get(name);
 }
 
 /** "Birthday: March 13, from my calendar". */
@@ -193,7 +223,7 @@ export function birthdayLine(birthday: Birthday): string {
 }
 
 /** The kinds of lines I wrote myself, apart from chats. */
-const MINE = new Set(['my note', 'diary', 'Keep note', 'Instagram story', 'comment']);
+const MINE = new Set(['my note', 'my line', 'diary', 'Keep note', 'Instagram story', 'comment']);
 const mine = (kind: string) => MINE.has(kind) || kind.endsWith(' post');
 
 /** A letter, a digit or an underscore, in any language: what a word is made of. */
@@ -229,13 +259,55 @@ export function names(text: string, word: string): boolean {
   return false;
 }
 
-/** My own notes, posts and diary lines that name this person by their whole name or first name, oldest first, none
- * from a year or a month I handle with care (`marks`). `lines` are the lines of my life (ask.ts records, without chats). */
+/** The endings a Russian name has in a sentence: «Аня», «Ани», «Аней»; «Иван», «Ивану», «Иваном». */
+const RU_ENDINGS = new Set(['', 'а', 'я', 'ы', 'и', 'е', 'у', 'ю', 'ой', 'ей', 'ём', 'ом', 'ем', 'ью', 'ь', 'й']);
+const RU_ENDS = /[аяыиеуюьй]$/u;
+
+/** One name to look for: as typed, in small letters, and for a Russian name its stem, so any case of it is found. */
+type Wanted = { word: string; low: string; stem: string | null; anyCase: boolean };
+
+function wanted(word: string, anyCase = false): Wanted {
+  const low = word.toLowerCase();
+  const stem = /^[а-яё]{3,}$/u.test(low) ? low.replace(RU_ENDS, '') : null;
+  return { word, low, stem, anyCase };
+}
+
+/** Whether `text` (`low` in small letters) has this name as a whole word, in any Russian case. Plain lookups, no pattern
+ * made or run per line. */
+function hasName(text: string, low: string, name: Wanted): boolean {
+  const find = name.stem ?? name.low;
+  const lined = low.length === text.length;
+  for (let at = low.indexOf(find); at !== -1; at = low.indexOf(find, at + 1)) {
+    if (WORD_CHAR.test(before(low, at))) continue;
+    let end = at + find.length;
+    if (name.stem) {
+      while (end < low.length && end - at - find.length < 3 && WORD_CHAR.test(low[end])) end++;
+      if (!RU_ENDINGS.has(low.slice(at + find.length, end))) continue;
+    }
+    if (WORD_CHAR.test(after(low, end))) continue;
+    if (name.anyCase || !lined || text[at] === name.word[0]) return true;
+  }
+  return false;
+}
+
+/**
+ * My own notes, posts, diary lines and lines about a day that name this person, oldest first, none from a year or a month
+ * I handle with care (`marks`): by their whole name or first name, or by another name I call them (`person.also`: the name
+ * I joined, the short form, the one I typed; one typed in small letters, «дед», is found in either). `lines` are the lines
+ * of my life (ask.ts records, without chats).
+ */
 export function mentions(lines: Entry[], person: Named, marks: Mine = {}): Entry[] {
   const whole = firstName({ name: person.name, group: true });
-  const words = [...new Set([whole, firstName(person)])].filter((word) => [...word].length >= 2);
+  const also = person.also ?? [];
+  const words = [...new Set([whole, firstName(person), ...also])]
+    .filter((word) => [...word].length >= 2)
+    .map((word) => wanted(word, also.includes(word) && word === word.toLowerCase()));
   if (!words.length) return [];
-  return lines.filter((entry) => mine(entry.kind) && words.some((word) => names(entry.text, word)) && !inCare(marks, entry.day));
+  return lines.filter((entry) => {
+    if (!mine(entry.kind)) return false;
+    const low = entry.text.toLowerCase();
+    return words.some((word) => hasName(entry.text, low, word)) && !inCare(marks, entry.day);
+  });
 }
 
 /** My latest replies to this person, newest first, each with the message before it. None for a group chat, and none

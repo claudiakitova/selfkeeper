@@ -1,12 +1,12 @@
 # Selfkeeper for iPhone and Android: privacy policy
 
-Last updated: Dec 21, 2026
+Last updated: Dec 22, 2026
 
-Selfkeeper doesn't collect any information about you. Everything it reads and keeps stays on your phone.
+Selfkeeper doesn't collect any information about you. It keeps what it reads on your phone and sends it nowhere. If your phone's own backup is on, that backup includes it, like every app's data.
 
 ## What it reads
 
-With your permission, Selfkeeper reads the photos in your photo library, but only the day each photo was taken and the place, if your phone saved one. You can give it all your photos, only the ones you choose, or none. You can change this at any time: on iPhone in Settings → Selfkeeper → Photos, on Android in Settings → Apps → Selfkeeper → Permissions.
+With your permission, Selfkeeper reads your photo library. From each photo it keeps only the day it was taken and the place, if your phone saved one, and it shows the photos themselves from your library. If a photo is only in your iCloud Photos, your iPhone may download it to show it. You can give it all your photos, only the ones you choose, or none. You can change this at any time: on iPhone in Settings → Selfkeeper → Photos, on Android in Settings → Apps → Selfkeeper → Permissions.
 
 It also reads the files you choose to add under "Add to my digital self": the copies of your data that services such as Google, Instagram or WhatsApp let you download. It reads only the files you pick.
 
@@ -16,28 +16,36 @@ If you tap the microphone in Ask, Selfkeeper listens until you stop talking and 
 
 - the day and place of each photo
 - the text parts of the downloads you add (chats, posts, lists and the like), never the photos or videos inside them
-- from your chats with one person at a time, each reply you wrote with the message before it (the latest 20,000), so your twin can answer the way you do
+- from your chats with one person at a time, each reply you wrote with the message before it (the latest 20,000), so it can draft a reply the way you write
 - the health records in the downloads you add: nights of sleep, days of steps, mood diary days and period dates. They're shown only to you, on your phone
-- the notes, homes and plans you write
-- what you ticked under "Add to my digital self"
+- what you write or mark: notes, homes, plans, answers to its questions, a line about a day, phone numbers you type, who people are to you, who has died, and times to handle with care
+- what you ticked under "Add to my digital self", and the day you asked a service for a copy
 
 This is kept inside Selfkeeper on your phone. Like every app's data, it is included in your phone's own backup if that's on: iCloud or a computer on iPhone, Google's backup on Android, protected by your Apple or Google account.
 
-Your photos are never copied, changed or deleted.
+The chats and posts in your downloads hold other people's names and words too. Selfkeeper keeps them only on your phone, as part of your own copy.
+
+Anyone who can open your phone can open Selfkeeper. You can turn on a lock in Me → Settings: the app then asks for your face, your fingerprint or your phone's passcode. Your phone does the checking and tells Selfkeeper only yes or no.
+
+Your photos are never changed or deleted, and Selfkeeper doesn't keep copies of them.
 
 ## What it sends
 
 Nothing. Selfkeeper has no account, no analytics, no ads and no tracking, and it doesn't use anyone else's code that collects data.
 
-If you use Send to my phone in Selfkeeper on your computer, the app downloads that file from your computer over your home Wi-Fi, after you tap Add it. It comes only from an address on your own network, and nothing goes the other way.
+If you use Send to my phone in Selfkeeper on your computer, the app downloads that file from your computer over your home Wi-Fi, after you tap Add it. It comes only from an address on your own network, and nothing goes the other way. The file isn't encrypted on its way, so use a Wi-Fi you trust.
 
-If you tap "Share or copy" under a reply your twin drafted, your phone's own share sheet opens, and the reply goes only where you choose to send it.
+If you tap "Share or copy" under a drafted reply, your phone's own share sheet opens, and the reply goes only where you choose to send it.
 
 Under "Add to my digital self", a button opens a service's own download page (for example Google Takeout) in your browser, or the WhatsApp or Google Maps app. What you do there is between you and that service, under its own privacy policy. Selfkeeper doesn't see it.
 
+A "Call" button opens your phone's own dialer with the number. Selfkeeper doesn't read your contacts, and it doesn't know whether you called.
+
+If what you type into Ask may mean someone is in danger, Selfkeeper shows crisis numbers and the people whose number you typed. It decides that on the phone, tells no one and doesn't keep what you typed. A crisis number opens your phone's dialer or messages, and "Find a helpline in my country" opens findahelpline.com in your browser, only when you tap it.
+
 ## Deleting it
 
-In Selfkeeper, open Me → Settings → Delete everything and start over. Everything Selfkeeper kept is deleted. Deleting the app does the same. Your photos, and the files you added, stay where they were. Each download can also be removed on its own under "Add to my digital self".
+In Selfkeeper, open Me → Settings → Delete everything and start over. Everything Selfkeeper kept is deleted. Only how the app looks and whether its lock is on stay. Deleting the app does the same. Your photos, and the files you added, stay where they were. Each download can also be removed on its own under "Add to my digital self".
 
 ## Children
 

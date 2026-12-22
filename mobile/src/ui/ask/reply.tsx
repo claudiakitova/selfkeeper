@@ -2,7 +2,7 @@
 // don't know yet" with a field when only I can tell, or, for a feeling or a name alone, one kind line and two plain
 // choices. Everything else waits behind "See everything". The words around them are in the question's language.
 
-import { router, type Href } from 'expo-router';
+import { type Href } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
@@ -10,30 +10,37 @@ import type { Entry } from '../../core/ask.ts';
 import { when } from '../../core/dates.ts';
 import { fromWords, type Quote, type Reply } from '../../core/lead.ts';
 import { date } from '../../core/words.ts';
+import { goTo } from '../go';
 import { Button, Card, Group, Label, Row, T } from '../kit';
 import { useColors } from '../theme';
 import { Lines } from './lines';
 import { replyWords, type Lang } from './say.ts';
 
 /** A question I can answer right here: the card's question, as core/questions.ts has it. */
-export type Tell = { words: string; hint: string; askYear: boolean; keep: (words: string, year: string) => void; again: () => void };
+export type Tell = { words: string; hint: string; askYear: boolean; /** keeps it, or says what is wrong with the year */ keep: (words: string, year: string) => string | null; again: () => void };
 
-export function ReplyCard({ reply, lang, tell }: { reply: Exclude<Reply, { kind: 'written' }>; lang: Lang; tell?: Tell | null }) {
+export function ReplyCard({ reply, lang, tell }: { reply: Exclude<Reply, { kind: 'written' | 'help' }>; lang: Lang; tell?: Tell | null }) {
   const say = replyWords(lang);
+  // once I've answered it myself, the card no longer says it doesn't know
+  const [kept, setKept] = useState(false);
   if (reply.kind === 'held') return <Held reply={reply} lang={lang} />;
   if (reply.kind === 'unknown') {
     return (
       <>
         <Card>
-          <T kind="heading" header>
-            {say.unknown}
-          </T>
-          <T kind="small" soft>
-            {reply.why}
-          </T>
-          {tell ? <TellField tell={tell} lang={lang} /> : null}
+          {kept ? null : (
+            <>
+              <T kind="heading" header>
+                {say.unknown}
+              </T>
+              <T kind="small" soft>
+                {reply.why}
+              </T>
+            </>
+          )}
+          {tell ? <TellField tell={tell} lang={lang} kept={kept} onKept={() => setKept(true)} /> : null}
         </Card>
-        {reply.rest.length ? <Everything entries={reply.rest} lang={lang} title={say.close} /> : null}
+        {!kept && reply.rest.length ? <Near entries={reply.rest} lang={lang} /> : null}
       </>
     );
   }
@@ -57,10 +64,25 @@ export function ReplyCard({ reply, lang, tell }: { reply: Exclude<Reply, { kind:
           <T kind="subheading" header>
             {tell.words}
           </T>
-          <TellField tell={tell} lang={lang} />
+          <TellField tell={tell} lang={lang} kept={kept} onKept={() => setKept(true)} />
         </Card>
       ) : null}
       {reply.rest.length || reply.full ? <Everything entries={reply.rest} full={reply.full} lang={lang} title={say.everything} /> : null}
+    </>
+  );
+}
+
+const NEAR = 2; // how many near lines show at once
+
+/** Under "I don't know yet": the closest lines, said to be only that, two at first and the rest folded. */
+function Near({ entries, lang }: { entries: Entry[]; lang: Lang }) {
+  const say = replyWords(lang);
+  const more = entries.slice(NEAR);
+  return (
+    <>
+      <Label>{say.close}</Label>
+      <Lines entries={entries.slice(0, NEAR)} lang={lang} />
+      {more.length ? <Everything entries={more} lang={lang} title={say.more(more.length)} /> : null}
     </>
   );
 }
@@ -83,17 +105,17 @@ function Everything({ entries, full, lang, title }: { entries: Entry[]; full?: s
 }
 
 /** A field for what only I can tell: kept where the question card keeps its answers, so Ask answers it next time. */
-function TellField({ tell, lang }: { tell: Tell; lang: Lang }) {
+function TellField({ tell, lang, kept, onKept }: { tell: Tell; lang: Lang; kept: boolean; onKept: () => void }) {
   const c = useColors();
   const say = replyWords(lang);
   const [words, setWords] = useState('');
   const [year, setYear] = useState('');
-  const [kept, setKept] = useState(false);
-  const field = [styles.field, { backgroundColor: c.field, color: c.ink }];
+  const [wrong, setWrong] = useState<string | null>(null);
+  const field = [styles.field, { backgroundColor: c.field, borderWidth: 1, borderColor: c.soft, color: c.ink }];
   if (kept) {
     return (
       <View style={{ gap: 6 }}>
-        <T kind="small">{say.kept}</T>
+        <T kind="subheading">{say.kept}</T>
         <Button title={say.again} kind="plain" onPress={tell.again} />
       </View>
     );
@@ -101,8 +123,9 @@ function TellField({ tell, lang }: { tell: Tell; lang: Lang }) {
   const ready = words.trim().length > 0;
   const keep = () => {
     if (!ready) return;
-    tell.keep(words, year);
-    setKept(true);
+    const problem = tell.keep(words, year);
+    setWrong(problem);
+    if (!problem) onKept();
   };
   return (
     <View style={{ gap: 10 }}>
@@ -120,13 +143,17 @@ function TellField({ tell, lang }: { tell: Tell; lang: Lang }) {
         <TextInput
           style={[field, { width: 160 }]}
           value={year}
-          onChangeText={(v) => setYear(v.replace(/\D/g, '').slice(0, 4))}
+          onChangeText={(v) => {
+            setYear(v.replace(/\D/g, '').slice(0, 4));
+            setWrong(null);
+          }}
           keyboardType="number-pad"
           placeholder={say.year}
           placeholderTextColor={c.soft}
           accessibilityLabel={say.yearLabel}
         />
       ) : null}
+      {wrong ? <T kind="small">{wrong}</T> : null}
       <Button title={say.save} onPress={keep} disabled={!ready} />
       <T kind="small" soft>
         {say.nextTime}
@@ -148,7 +175,7 @@ function Held({ reply, lang }: { reply: Extract<Reply, { kind: 'held' }>; lang: 
           <T kind="subheading">{reply.note}</T>
         </Card>
       ) : null}
-      {reply.open ? null : <Button title={say.good} icon="heart" onPress={() => router.push('/good' as Href)} />}
+      {reply.open ? null : <Button title={say.good} icon="heart" onPress={() => goTo('/good' as Href)} />}
       {reply.writeTo.length ? (
         <>
           {reply.open ? null : <Button title={say.writeTo} kind="plain" icon="message" onPress={() => setOpen(!open)} />}
@@ -162,7 +189,7 @@ function Held({ reply, lang }: { reply: Extract<Reply, { kind: 'held' }>; lang: 
                   icon="person"
                   tint="people"
                   last={i === reply.writeTo.length - 1}
-                  onPress={() => router.push(`/person/${encodeURIComponent(name)}` as Href)}
+                  onPress={() => goTo(`/person/${encodeURIComponent(name)}` as Href)}
                 />
               ))}
             </Group>

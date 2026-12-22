@@ -8,7 +8,7 @@ import { gunzipSync } from 'node:zlib';
 import { buildLife } from '../src/core/life.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife, readFiles } from '../src/core/readers.ts';
-import { fewer, line, monthsShown, NOTHING, plainly, ranked, well, withMarks, type Beside, type Well } from '../src/core/well.ts';
+import { fewer, line, lowMonths, monthsShown, moodMonths, NOTHING, plainly, ranked, well, withMarks, type Beside, type Well } from '../src/core/well.ts';
 import { mineKey, withMine } from '../src/core/mine.ts';
 import { exportEntries, folderFiles } from './walk.ts';
 
@@ -30,6 +30,27 @@ test("Mira's good and hard months, and what they're set beside, as on the comput
   ]);
   // Apr 2024 and May 2025 are mostly good days, yet in my lowest third: the list says lowest, never hard
   assert.deepEqual(ranked(found!.months, 'hard').slice(-2), ['2025-05', '2024-04']);
+});
+
+/** A mood diary: the mood of each month's seven days. */
+const diary = (moods: Record<string, string>) =>
+  new Map(Object.entries(moods).map(([month, mood]) => [month, Array.from({ length: 7 }, (_, i): [string, string] => [`${month}-0${i + 1}`, mood])]));
+
+test('one rule for my best and lowest months, whoever asks (the same months as test_well.py)', () => {
+  const months = moodMonths(diary({ '2024-01': 'bad', '2024-02': 'meh', '2024-03': 'good', '2024-04': 'rad', '2024-05': '4', '2024-06': '2,5', '2024-07': 'no idea' }));
+  assert.deepEqual(months.map((month) => month[3]), ['hard', '', '', 'good', 'good', 'hard']);
+  assert.deepEqual(ranked(months, 'hard'), ['2024-01', '2024-06']);
+  assert.deepEqual(moodMonths(diary({ '2024-01': 'good', '2024-02': 'rad' })), []);
+});
+
+test('a low month is known also in a diary too short for thirds, and only by its own marks', () => {
+  assert.deepEqual([...lowMonths(diary({ '2024-01': 'awful', '2024-02': 'rad', '2024-03': 'meh' }))], ['2024-01']);
+  // among good months only, the lowest third still counts as low
+  const good = diary({ '2024-01': '4', '2024-02': '4.5', '2024-03': '4.6', '2024-04': '4.7', '2024-05': '4.8', '2024-06': '5' });
+  assert.deepEqual([...lowMonths(good)].sort(), ['2024-01', '2024-02']);
+  // marks that never go over 3 may be another scale: nothing is called low by the middle of this one
+  assert.deepEqual([...lowMonths(diary({ '2024-01': '1', '2024-02': '3' }))], []);
+  assert.deepEqual([...lowMonths(new Map())], []);
 });
 
 const beside = (what: string, sides: Beside['sides']): Beside => ({ what, from: '', to: '', sides });

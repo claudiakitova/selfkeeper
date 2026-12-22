@@ -2,7 +2,7 @@
 // on its own, so a 5 GB Google Takeout costs only the few text files Selfkeeper reads. Zips over 4 GB, or with more than
 // 65,535 files (ZIP64), work too. The phone and the tests give it a different way to read bytes (ZipSource).
 
-import { inflateSync } from 'fflate';
+import { Inflate } from 'fflate';
 
 /** Bytes at a position: the phone reads them from a file handle, the tests from Node's. */
 export type ZipSource = { size: number; read(offset: number, length: number): Promise<Uint8Array> };
@@ -74,6 +74,12 @@ function decodeName(bytes: Uint8Array, utf8: boolean): string {
   return out;
 }
 
+/** A file in a zip that turned out bigger than allowed: how big a zip says its files are is only what it says. */
+export class TooBig extends Error {}
+
+const PIECE = 1 << 20; // the packed bytes come from the phone's storage a piece at a time
+const STEP = 1 << 14; // and are unpacked in smaller steps: 16 KB can become 16 MB at most before the size is checked
+
 /** The files in a zip, in the order the zip lists them. */
 export async function listZip(source: ZipSource): Promise<ZipEntry[]> {
   const tailLength = Math.min(source.size, 22 + 65535 + 20);
@@ -100,6 +106,7 @@ export async function listZip(source: ZipSource): Promise<ZipEntry[]> {
       directoryOffset = u64(record, 48);
     }
   }
+  if (directoryOffset + directorySize > source.size) throw new Error('This zip is damaged.');
   const directory = await source.read(directoryOffset, directorySize);
   const entries: ZipEntry[] = [];
   let p = 0;
@@ -139,14 +146,32 @@ export async function listZip(source: ZipSource): Promise<ZipEntry[]> {
   return entries;
 }
 
-/** One file's bytes. */
-export async function readZipEntry(source: ZipSource, entry: ZipEntry): Promise<Uint8Array> {
-  if (entry.encrypted) throw new Error('This file in the zip is locked with a password.');
+/** One file's bytes, never more than `most`. What counts is what really comes out, checked while it is unpacked, so a zip
+ * that says "10 bytes" and holds 10 GB is stopped at once and its bytes are never all in memory. */
+export async function readZipEntry(source: ZipSource, entry: ZipEntry, most = Infinity): Promise<Uint8Array> {
+  if (entry.encrypted) throw new Error('This zip is locked with a password.');
+  if (entry.method !== 0 && entry.method !== 8) throw new Error('This zip uses a kind of compression Selfkeeper can’t read.');
   const header = await source.read(entry.offset, 30);
   if (!signature(header, 0, 0x04034b50)) throw new Error('This zip is damaged.');
   const start = entry.offset + 30 + u16(header, 26) + u16(header, 28);
-  const data = await source.read(start, entry.compressedSize);
-  if (entry.method === 0) return data;
-  if (entry.method === 8) return inflateSync(data, { out: new Uint8Array(entry.size) });
-  throw new Error('This zip uses a kind of compression Selfkeeper can’t read.');
+  const end = start + entry.compressedSize;
+  if (end > source.size) throw new Error('This zip is damaged.');
+  if (entry.size > most || (entry.method === 0 && entry.compressedSize > most)) throw new TooBig('This file is too big.');
+  if (entry.method === 0) return source.read(start, entry.compressedSize);
+  // room for exactly what the zip promised, which is within `most`: a file that holds more is not what it says it is
+  const out = new Uint8Array(entry.size);
+  let at = 0;
+  const inflate = new Inflate((piece) => {
+    if (at + piece.length > out.length) throw new TooBig('This file is bigger than the zip says.');
+    out.set(piece, at);
+    at += piece.length;
+  });
+  for (let from = start; from < end; from += PIECE) {
+    const packed = await source.read(from, Math.min(PIECE, end - from));
+    if (!packed.length) throw new Error('This zip is damaged.');
+    for (let i = 0; i < packed.length; i += STEP) {
+      inflate.push(packed.subarray(i, i + STEP), from + PIECE >= end && i + STEP >= packed.length);
+    }
+  }
+  return at === out.length ? out : out.subarray(0, at);
 }

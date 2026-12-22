@@ -27,6 +27,15 @@ test('a copy I asked for comes first, a part that was read is in, and a part I s
   assert.equal(now.parts.find((part) => part.id === 'telegram')?.state, 'in');
 });
 
+test('a copy that takes weeks does not hold up the next step until it is worth looking for', () => {
+  const marks = { spotify: { status: 'asked' as const, on: '2026-12-22' } };
+  assert.equal(building(new Map(), true, marks, SOURCES, '2026-12-23').next?.why, 'quick');
+  assert.deepEqual(building(new Map(), true, marks, SOURCES, '2026-12-30').next, { id: 'spotify', name: 'Spotify', why: 'waiting' });
+  // nothing else left to do: waiting is all there is
+  const read = new Map(SOURCES.filter((source) => source.id !== 'spotify').map((source) => [source.reads[0], 1]));
+  assert.equal(building(read, true, marks, SOURCES, '2026-12-23').next?.why, 'waiting');
+});
+
 test('when only a computer can get what is left, it says so; with everything in, there is no next step', () => {
   const read = new Map(SOURCES.filter((source) => !source.computer).map((source) => [source.reads[0], 1]));
   assert.equal(building(read, true).next?.why, 'computer');

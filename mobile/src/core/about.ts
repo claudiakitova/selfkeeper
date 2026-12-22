@@ -8,13 +8,14 @@
 // Phone only: it reads what I typed on the phone (core/mine.ts), so there is no Python twin.
 //
 // Nothing here reads every line of a life: homes are a map by month, people are counted from the last twelve months'
-// talk, jobs from LinkedIn's few lines, and what matters from the sentences How I think already found (ownWords).
+// talk, and jobs from LinkedIn's few lines. "What matters to me" is never drafted here: How I think offers the line, and
+// it is on Me only when I add it (mattersOffer). What the hard-day page shows is in core/hardday.ts.
 
-import { dayNumber, joined, MONTH_NAMES, pad, when } from './dates.ts';
+import { dayNumber, joined, MONTH_NAMES, monthTitle, pad, when } from './dates.ts';
 import type { Life, Note } from './life.ts';
 import { inCare } from './chapters.ts';
-import { marked, mineKey, said, type Mine } from './mine.ts';
-import { outOfTouch } from './people.ts';
+import { hurts } from './gentle.ts';
+import { marked, mineKey, said, saidUnder, withMine, type Mine } from './mine.ts';
 import { mayMention } from './thisday.ts';
 import type { FileLife } from './readers.ts';
 
@@ -32,9 +33,10 @@ export const hiddenKey = (slot: string) => `about-hidden:${slot}`;
 export const ownSlot = (id: string) => `own-${id}`;
 const OWN = 'about:own-';
 
-/** A drafted line: the words, and where they came from ("from my homes"). `people` are the names the people line is
- * made of (as the life keeps them), for the hard-day page. */
-export type Draft = { text: string; source: string; people?: string[] };
+/** A drafted line: the words, and where they came from ("from my homes"). `then` is the same thing said with its time
+ * ("In August 2025 I lived in Berlin."), when what my data knew isn't from now: a page that shows no source says that.
+ * `people` are the names the people line is made of, as the life keeps them (People and the person page read them). */
+export type Draft = { text: string; source: string; then?: string; people?: string[] };
 export type Drafts = Partial<Record<Slot, Draft>>;
 
 /** A line as Me shows it. `source` is null for a line I wrote: it's mine, shown without one. */
@@ -44,12 +46,8 @@ export type AboutLine = { slot: string; text: string; source: string | null; min
 export type AboutInput = {
   life: Pick<Life, 'homes' | 'months' | 'people'> | null;
   work: FileLife['work'] | null;
-  /** sentences of my own that How I think found, each with its day (readOwnWords) */
-  ownWords: OwnWord[];
   mine: Mine;
   today: string;
-  /** for the hard-day page: someone I said has died isn't named there, though they stay one of my people on Me */
-  hardDay?: boolean;
 };
 
 // ---------- my own sentences, with their days ----------
@@ -60,7 +58,7 @@ export type OwnWord = { day: string; text: string };
 /**
  * How a sentence is kept in LifeContext's ownWords (a list of strings, the lead's shape): its day, a tab, the words. The
  * day goes with the sentence so a sentence from a time I marked to handle with care can be left out wherever it would
- * show by itself (Me's How I think row, Something good, "What matters to me").
+ * show by itself (Something good, the line How I think offers for Me).
  */
 export const keptOwnWord = ({ day, text }: OwnWord) => `${day}\t${text}`;
 
@@ -87,7 +85,8 @@ export const ownWordsShown = (words: OwnWord[], mine: Mine): OwnWord[] =>
 /** People by the first word of their name, as I'd say it ("Leo Hart" → "Leo"), unless two of them share it: those keep
  * the whole name. "Grandpa" stays "Grandpa". */
 export function firstNames(names: string[]): Map<string, string> {
-  const first = (name: string) => name.replace(/ \(group\)$/, '').trim().split(/\s+/)[0] ?? name;
+  // a group chat keeps its whole name: "Book club", never "Book"
+  const first = (name: string) => (name.endsWith(' (group)') ? name.slice(0, -' (group)'.length) : name.trim().split(/\s+/)[0] ?? name);
   const seen = new Map<string, number>();
   for (const name of names) seen.set(first(name).toLocaleLowerCase(), (seen.get(first(name).toLocaleLowerCase()) ?? 0) + 1);
   return new Map(names.map((name) => [name, (seen.get(first(name).toLocaleLowerCase()) ?? 0) > 1 ? name : first(name)]));
@@ -119,19 +118,29 @@ function latest(keys: Iterable<string>, today: string): string | null {
   return last;
 }
 
-/** "I live in Berlin.", from where home was in the latest month my data has. When that month is more than a year ago,
- * the source says so ("from my homes, as of Aug 2025"): it is what my data knew, not what is true today. */
+/** The month before this one: "2026-12-22" → "2026-11". */
+function lastMonth(today: string): string {
+  const [y, m] = [Number(today.slice(0, 4)), Number(today.slice(5, 7))];
+  return m === 1 ? `${y - 1}-12` : `${y}-${pad(m - 1)}`;
+}
+
+/** "I live in Berlin.", from where home was in the latest month my data has. When that is neither this month nor the
+ * one before, the source says so ("from my homes, as of Aug 2025") and `then` says it with its time: it is what my data
+ * knew, not what is true today. */
 export function homeLine(homes: Map<string, string>, today: string): Draft | null {
   const month = latest(homes.keys(), today);
   if (!month) return null;
   const place = homes.get(month) as string;
-  const old = dayNumber(`${today.slice(0, 7)}-01`) - dayNumber(`${month}-01`) > 366;
-  return { text: `I live in ${place}.`, source: old ? `from my homes, as of ${when(month)}` : 'from my homes' };
+  const text = `I live in ${place}.`;
+  if (month >= lastMonth(today)) return { text, source: 'from my homes' };
+  return { text, source: `from my homes, as of ${when(month)}`, then: `In ${monthTitle(month)} I lived in ${place}.` };
 }
 
-/** Whether I said someone has died or keep them out of Today: never one of my people on the hard-day page, even when I
- * chose them before I set the mark. That page comes to me by itself on a bad day; the About line on Me is where I look. */
-const keptOut = (mine: Mine, name: string) => outOfTouch(mine, name);
+// ---------- my people: one list for Me, the hard day and People ----------
+
+/** I took this person off my people, so the app never offers them again: "yes". A key of my own, not one of mine.ts's
+ * (the lead may move it there as `personNotClose`). */
+export const notCloseKey = mineKey.personNotClose;
 
 /** The people I chose as mine (mineKey.personClose), in the order I chose them. Read from my own words only, which are
  * few: never from the data. */
@@ -144,41 +153,120 @@ export function chosenPeople(mine: Mine): string[] {
   return out;
 }
 
-/** How many people the drafted line names, and how many messages a person needs in the year to be one of them. */
+/** How many people the app fills my list up to, and how many messages a person needs in the year to be one of them. */
 const PEOPLE = 3;
 const ENOUGH = 10;
 
-/**
- * "My people: Anna, Leo and Grandpa." The ones I chose (mineKey.personClose) when I chose any; else the few I wrote with
- * most in the last twelve months of my data, by first name as I'd say it, leaving out group chats. Someone with only a
- * few messages that year isn't drafted as one of my people. Someone I keep out of Today is still one of my people here
- * (Dec 21, 2026: the mark means only that the app won't bring them up by itself), and so is someone I said has died.
- * For the hard-day page (`hardDay`) both are left out, by that page's own rule: it comes to me by itself.
- */
-export function peopleLine(life: Pick<Life, 'months' | 'people'>, mine: Mine, today: string, hardDay = false): Draft | null {
-  const keptOut = (m: Mine, name: string) => hardDay && outOfTouch(m, name);
-  const picked = chosenPeople(mine);
-  if (picked.length) {
-    // once I chose, the line is only ever the ones I chose: never names from my chats in their place
-    const chosen = picked.filter((name) => !keptOut(mine, name));
-    if (!chosen.length) return null;
-    const names = firstNames(chosen);
-    return { text: `My people: ${joined(chosen.map((name) => names.get(name) as string))}.`, source: 'from the people I chose', people: chosen };
-  }
-  const end = latest(life.months.keys(), today);
-  if (!end) return null;
+/** How old my newest chat may be and still say who I am close to now. */
+const CHAT_YEARS = 3;
+
+/** The last month with a chat in it, or null when there is none, or none new enough to say who I am close to. */
+function chatsEnd(life: Pick<Life, 'months'>, today: string): string | null {
+  const now = today.slice(0, 7);
+  let end: string | null = null;
+  for (const [month, view] of life.months) if (month <= now && view.talk.length && (!end || month > end)) end = month;
+  return end && Number(end.slice(0, 4)) >= Number(now.slice(0, 4)) - CHAT_YEARS ? end : null;
+}
+
+/** The few I wrote with most in the twelve months that end with `end`, never a group chat, the most first. */
+function closest(life: Pick<Life, 'months'>, end: string): string[] {
   const talk = new Map<string, number>();
   for (const month of lastTwelve(end)) {
     for (const [name, n] of life.months.get(month)?.talk ?? []) talk.set(name, (talk.get(name) ?? 0) + n);
   }
-  const top = [...talk]
-    .filter(([name, n]) => n >= ENOUGH && !name.endsWith(' (group)') && !keptOut(mine, name))
+  return [...talk]
+    .filter(([name, n]) => n >= ENOUGH && !name.endsWith(' (group)'))
     .sort((a, b) => b[1] - a[1])
     .slice(0, PEOPLE)
     .map(([name]) => name);
-  if (!top.length) return null;
-  const names = firstNames(top);
-  return { text: `My people: ${joined(top.map((name) => names.get(name) as string))}.`, source: 'from my chats', people: top };
+}
+
+/** One of my people: the name as my life keeps it, the name to say, who they are to me in my words, whether I chose
+ * them (else the app did, from my chats), and whether I said they have died. */
+export type MyPerson = { name: string; shown: string; is: string | null; chosen: boolean; gone: boolean };
+
+/**
+ * My people, the one list Me, the hard day and People show. The ones I chose come first, in the order I chose them;
+ * while they are fewer than three, the ones I wrote with most in the last twelve months of my chats fill the list up to
+ * three. Someone I took off stays off (notCloseKey). Someone who has died keeps their place and is marked `gone`: each
+ * screen says it gently. They stay too when newer chats come in, or more people are added, that would count them out:
+ * whoever was among the closest in the last year we wrote is still one of my people, until I take them off. Someone I
+ * keep out of Today is one of my people as well (Dec 21, 2026: that mark means only that the app won't bring them up).
+ */
+export function myPeopleList(life: Pick<Life, 'months' | 'people'> | null, mine: Mine, today: string): MyPerson[] {
+  const names = chosenPeople(mine);
+  const chosen = new Set(names);
+  const add = (name: string) => {
+    if (!names.includes(name) && !marked(mine, notCloseKey(name))) names.push(name);
+  };
+  const end = life ? chatsEnd(life, today) : null;
+  if (life && end) for (const name of closest(life, end)) if (names.length < PEOPLE) add(name);
+  const gone = new Set(saidUnder(mine, 'person:').flatMap(([id]) => (id.endsWith(':gone') ? [id.slice(0, -':gone'.length)] : [])));
+  if (life && gone.size) {
+    for (const person of life.people) if (gone.has(person.name) && !person.group && closest(life, person.last.slice(0, 7)).includes(person.name)) add(person.name);
+  }
+  const shown = firstNames(names);
+  return names.map((name) => ({
+    name,
+    shown: shown.get(name) as string,
+    is: said(mine, mineKey.personIs(name)),
+    chosen: chosen.has(name),
+    gone: gone.has(name),
+  }));
+}
+
+/** What to write to my words (setMine, one by one) for a change to my people. */
+export type Writes = [key: string, words: string | null][];
+
+/**
+ * What to write when I add someone to my people. Adding one person never takes another off: whoever the app had filled
+ * in and would now fall out of the list is kept as mine too, since I was looking at them when I added this one.
+ */
+export function addToMyPeople(life: Pick<Life, 'months' | 'people'> | null, mine: Mine, today: string, name: string): Writes {
+  const writes: Writes = [
+    [mineKey.personClose(name), 'yes'],
+    [notCloseKey(name), null],
+  ];
+  const before = myPeopleList(life, mine, today);
+  // keeping one as mine can leave no room for another the app had filled in, so it looks again until nobody is lost
+  for (let round = 0; round < before.length; round++) {
+    const after = new Set(myPeopleList(life, withAll(mine, writes), today).map((person) => person.name));
+    const lost = before.find((person) => !after.has(person.name));
+    if (!lost) break;
+    writes.push([mineKey.personClose(lost.name), 'yes']);
+  }
+  return writes;
+}
+
+/** What to write when I take someone off my people: they stay off, also when I write with them most. */
+export const takeOffMyPeople = (name: string): Writes => [
+  [mineKey.personClose(name), null],
+  [notCloseKey(name), 'yes'],
+];
+
+/** My words with several changes made. */
+export const withAll = (mine: Mine, writes: Writes): Mine => writes.reduce((now, [key, words]) => withMine(now, key, words), mine);
+
+/** The source of the people line when every one of them is my own choice: nothing in it is a guess. */
+export const CHOSEN = 'from the people I chose';
+
+/**
+ * "My people: Anna and Leo. I remember Grandpa.", from the one list (myPeopleList), by first name as I'd say it. Someone
+ * who has died is said apart, in words that don't speak of them as if they could still be reached.
+ */
+export function peopleLine(life: Pick<Life, 'months' | 'people'> | null, mine: Mine, today: string): Draft | null {
+  const people = myPeopleList(life, mine, today);
+  if (!people.length) return null;
+  const names = (some: MyPerson[]) => joined(some.map((person) => person.shown));
+  const here = people.filter((person) => !person.gone);
+  const gone = people.filter((person) => person.gone);
+  const text = [here.length ? `My people: ${names(here)}.` : '', gone.length ? `I remember ${names(gone)}.` : ''].filter(Boolean).join(' ');
+  const mineOnes = people.filter((person) => person.chosen).length;
+  // chats that stop well before now say so, like a home does
+  const end = life ? chatsEnd(life, today) : null;
+  const old = end && end < lastMonth(today) ? `, as of ${when(end)}` : '';
+  const source = mineOnes === people.length ? CHOSEN : `${mineOnes ? `${CHOSEN}, and` : 'from'} my chats${old}`;
+  return { text, source, people: [...here, ...gone].map((person) => person.name) };
 }
 
 /** "Senior Designer" → "a senior designer", "UX Designer" → "a UX designer", "Engineer" → "an engineer". */
@@ -192,15 +280,16 @@ function role(title: string): string {
 }
 
 /**
- * "I work at Lumen Studio as a senior designer.", from my newest job on LinkedIn, if I haven't left it since. When the
- * newest line says I left, nothing is drafted: what I do now isn't in my data.
+ * "I work at Lumen Studio as a senior designer.", from my newest job on LinkedIn, if I haven't left it since, with when
+ * it started in its source, so I can see how old the line is. When the newest line says I left, nothing is drafted:
+ * what I do now isn't in my data.
  */
-export function workLine(work: FileLife['work'] | null): Draft | null {
+export function workLine(work: FileLife['work'] | null, asOf: string | null = null): Draft | null {
   if (!work?.size) return null;
   const lines = [...work.values()].flat().sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
   const left = new Set<string>();
   for (let i = lines.length - 1; i >= 0; i--) {
-    const [, text] = lines[i];
+    const [day, text] = lines[i];
     if (text.startsWith('Left ')) {
       left.add(text.slice(5));
       continue;
@@ -209,7 +298,12 @@ export function workLine(work: FileLife['work'] | null): Draft | null {
     if (!found) continue;
     const [, title, company] = found;
     if (left.has(company)) return null; // the newest job was left: what I do now isn't known
-    return { text: title ? `I work at ${company} as ${role(title)}.` : `I work at ${company}.`, source: 'from LinkedIn' };
+    const where = `${company}${title ? ` as ${role(title)}` : ''}.`;
+    return {
+      text: `I work at ${where}`,
+      source: `from LinkedIn, started in ${when(day.slice(0, 7))}`,
+      ...(asOf && day.slice(0, 7) <= asOf ? { then: `In ${monthTitle(asOf)} I worked at ${where}` } : {}),
+    };
   }
   return null;
 }
@@ -237,25 +331,40 @@ export function recentWords(words: OwnWord[], years = RECENT_YEARS): OwnWord[] {
 }
 
 /** "What matters to me: I want to make things, not just sell them.", from my newest recent sentence that says it, with
- * the year I wrote it in its source, so I can see how old it is. */
+ * the year I wrote it in its source, so I can see how old it is. Never one that speaks of something hard ("I want to
+ * disappear"): that is not what matters to me. */
 export function mattersLine(ownWords: OwnWord[]): Draft | null {
-  const found = recentWords(ownWords).find((word) => saysWhatMatters(word.text));
+  const found = recentWords(ownWords).find((word) => saysWhatMatters(word.text) && !hurts(word.text));
   if (!found) return null;
   const text = found.text.trim();
   return { text: `What matters to me: ${/[.!?…]$/.test(text) ? text : `${text}.`}`, source: `from my own words, ${found.day.slice(0, 4)}` };
 }
 
+/** The line about what matters that I said no to, so How I think doesn't offer the same one again. */
+export const notThisLineKey = 'about-not:matters';
+
+/**
+ * The line How I think may offer for Me ("What matters to me: I want to make things, not just sell them."), or null: when
+ * I have such a line already, hid it, or said no to this one. It is only ever offered, never added by itself: a line
+ * that appears on Me on its own moves everything under it, and a sentence I once wrote isn't who I am until I say so.
+ */
+export function mattersOffer(ownWords: OwnWord[], mine: Mine): Draft | null {
+  if (said(mine, mineKey.about('matters')) || marked(mine, hiddenKey('matters'))) return null;
+  const line = mattersLine(ownWordsShown(ownWords, mine));
+  return line && line.text !== said(mine, notThisLineKey) ? line : null;
+}
+
 /** Every line the app can draft for this life. A slot the data can't support has no draft. */
-export function draftAbout({ life, work, ownWords, mine, today, hardDay }: AboutInput): Drafts {
+export function draftAbout({ life, work, mine, today }: AboutInput): Drafts {
   const drafts: Drafts = {};
   const home = life ? homeLine(life.homes, today) : null;
   if (home) drafts.home = home;
-  const people = life ? peopleLine(life, mine, today, hardDay) : null;
+  const people = peopleLine(life, mine, today);
   if (people) drafts.people = people;
-  const job = workLine(work);
+  // what my data last knew is said with its time, like where I live
+  const end = life ? latest(life.months.keys(), today) : null;
+  const job = workLine(work, end && end < lastMonth(today) ? end : null);
   if (job) drafts.work = job;
-  const matters = mattersLine(ownWordsShown(ownWords, mine));
-  if (matters) drafts.matters = matters;
   return drafts;
 }
 
@@ -288,8 +397,9 @@ export function aboutLines(drafts: Drafts, mine: Mine): AboutLine[] {
   return lines.slice(0, MOST_LINES);
 }
 
-/** The same lines with mine first, for the hard-day page: what I said myself is what I trust most. */
-export const mineFirst = (lines: AboutLine[]) => [...lines.filter((line) => line.mine), ...lines.filter((line) => !line.mine)];
+/** Whether a line on Me is something the app worked out and I haven't said yes to: while there is one, Me asks once,
+ * under all of them, if it is right. The people I chose are no guess. */
+export const isGuess = (line: AboutLine) => !line.mine && line.source !== CHOSEN;
 
 /** The first line the app can't draft and I haven't written or hidden: where "Tell it who I am" starts. A new line of my
  * own when every slot is taken. */
@@ -374,32 +484,6 @@ const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frida
 export function dayInWords(day: string): string {
   const weekday = WEEKDAYS[(((dayNumber(day) + 4) % 7) + 7) % 7]; // Jan 1, 1970 was a Thursday
   return `${weekday}, ${MONTH_NAMES[Number(day.slice(5, 7)) - 1]} ${Number(day.slice(8, 10))}, ${day.slice(0, 4)}`;
-}
-
-// ---------- my people, for the hard-day page ----------
-
-export type MyPerson = { name: string; shown: string; is: string | null };
-
-/**
- * My people for a hard day, each with what they are to me when I wrote it (mineKey.personIs): the ones I chose, or, when
- * I chose no one, the people the About line drafted; then anyone else I wrote who they are. Saying who one person is never
- * takes the others off this page. Never someone I said has died or should be kept quiet: a hard day is not when to meet
- * that by surprise. At most six.
- */
-export function hardDayPeople(mine: Mine, drafted: string[] = []): MyPerson[] {
-  const names: string[] = [];
-  const add = (name: string) => {
-    if (!names.includes(name) && !keptOut(mine, name)) names.push(name);
-  };
-  const chosen = chosenPeople(mine);
-  for (const name of chosen.length ? chosen : drafted) add(name);
-  for (const key of Object.keys(mine)) {
-    const found = /^person:(.*):is$/.exec(key);
-    if (found && said(mine, key)) add(found[1]);
-  }
-  const list = names.slice(0, 6);
-  const shown = firstNames(list);
-  return list.map((name) => ({ name, shown: shown.get(name) as string, is: said(mine, mineKey.personIs(name)) }));
 }
 
 // ---------- typing that is never lost ----------

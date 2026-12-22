@@ -1,13 +1,14 @@
 // Small parts a month, a year and a day are made of: a row of photos, a note of mine, one fact with its colored icon,
 // a list that opens on a tap, and a stay from one month to another.
 
-import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 
 import { count, when } from '../core/dates.ts';
 import type { Note } from '../core/life.ts';
+import { goTo } from './go';
 import { Icon, T, type IconName } from './kit';
+import { More } from './story/more';
 import { PhotoButton } from './story/rows';
 import { hue, space, useColors, type Hue } from './theme';
 
@@ -30,7 +31,7 @@ export function Strip({ ids, n = 4, set }: { ids: string[]; n?: number; set?: st
 
 export function NoteLine({ note, showDate = true }: { note: Note; showDate?: boolean }) {
   const c = useColors();
-  const open = () => router.push({ pathname: '/note', params: { id: note.id } });
+  const open = () => goTo({ pathname: '/note', params: { id: note.id } });
   return (
     <Pressable
       accessibilityRole="button"
@@ -113,23 +114,25 @@ export function Folded({
           </T>
         </View>
       </Pressable>
-      {open
-        ? items.map((item) => (
+      {open ? (
+        <More items={items} first={40}>
+          {(item) => (
             <View key={item.key} style={{ flexDirection: 'row', gap: 10, paddingLeft: 30 }}>
               <T kind="small" style={{ flex: 1 }}>
                 {item.when ? <T kind="small" soft>{`${item.when}  `}</T> : null}
                 {item.text}
               </T>
             </View>
-          ))
-        : null}
+          )}
+        </More>
+      ) : null}
     </View>
   );
 }
 
-/** "Jan 2019 – Aug 2025", or "Jan 2019 – now" while it lasts. */
+/** "Jan 2019 to Aug 2025", or "Jan 2019 to now" while it lasts. */
 export function period(from: string, until: string): string {
   const a = when(from);
   const b = until ? when(until) : 'now';
-  return a === b ? a : `${a} – ${b}`;
+  return a === b ? a : `${a} to ${b}`;
 }

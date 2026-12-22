@@ -2,14 +2,15 @@
 // where it's from, my reply in a chat (it opens that person's page), the days before and after, and for a month the
 // lists of my own words whose days open on a tap (a note, a diary line, a post).
 
-import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { count, when } from '../../core/dates.ts';
 import type { Note } from '../../core/life.ts';
+import { goTo } from '../go';
 import { Card, Icon, T, Thumb, type IconName } from '../kit';
 import { useLife } from '../LifeContext';
+import { More } from '../story/more';
 import { BigPicture } from '../story/rows';
 import { hue, useColors, type Hue } from '../theme';
 import { SectionLabel } from '../today/SectionLabel';
@@ -18,7 +19,7 @@ const COLUMNS = 3;
 const GAP = 3;
 const FIRST = 12; // photos shown before "Show all"
 
-const openDay = (day: string) => router.push({ pathname: '/day/[day]', params: { day } });
+const openDay = (day: string) => goTo({ pathname: '/day/[day]', params: { day } });
 
 /** A day's photos: one alone as a big picture, more as a grid of three across, the first twelve until asked. */
 export function DayPhotos({ ids }: { ids: string[] }) {
@@ -40,7 +41,7 @@ export function DayPhotos({ ids }: { ids: string[] }) {
                 radius={6}
                 sample={source === 'sample'}
                 place={photos.get(id)?.place}
-                onPress={() => router.push({ pathname: '/photo/[id]', params: { id } })}
+                onPress={() => goTo({ pathname: '/photo/[id]', params: { id } })}
               />
             ))
           : null}
@@ -83,7 +84,7 @@ export function WroteLine({ from, title, text, note }: { from: string; title: st
     <Pressable
       accessibilityRole="button"
       accessibilityHint="Change this note"
-      onPress={() => router.push({ pathname: '/note', params: { id: note.id } })}
+      onPress={() => goTo({ pathname: '/note', params: { id: note.id } })}
       style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, opacity: pressed ? 0.6 : 1 })}
     >
       <View style={{ flex: 1 }}>{body}</View>
@@ -100,7 +101,7 @@ export function ReplyLine({ name, person, said, reply }: { name: string; person:
       accessibilityRole="button"
       accessibilityLabel={`${name} wrote: ${said}. I answered: ${reply}`}
       accessibilityHint={`Opens my page about ${person}`}
-      onPress={() => router.push({ pathname: '/person/[name]', params: { name: person } })}
+      onPress={() => goTo({ pathname: '/person/[name]', params: { name: person } })}
       style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, opacity: pressed ? 0.6 : 1 })}
     >
       <View style={{ flex: 1, gap: 4 }}>
@@ -199,7 +200,7 @@ export function NoteOfMonth({ note }: { note: Note }) {
     <Pressable
       accessibilityRole="button"
       accessibilityHint={day ? 'Opens that day' : 'Change this note'}
-      onPress={() => (day ? openDay(note.date) : router.push({ pathname: '/note', params: { id: note.id } }))}
+      onPress={() => (day ? openDay(note.date) : goTo({ pathname: '/note', params: { id: note.id } }))}
       style={({ pressed }) => ({
         flexDirection: 'row',
         gap: 10,
@@ -265,8 +266,9 @@ export function DayFolded({
           </T>
         </View>
       </Pressable>
-      {open
-        ? items.map((item) => (
+      {open ? (
+        <More items={items} first={40}>
+          {(item) => (
             <Pressable
               key={item.key}
               accessibilityRole="button"
@@ -280,8 +282,9 @@ export function DayFolded({
               </T>
               <Icon name="chevron" size={14} color={c.faint} />
             </Pressable>
-          ))
-        : null}
+          )}
+        </More>
+      ) : null}
     </View>
   );
 }

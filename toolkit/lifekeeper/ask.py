@@ -25,10 +25,12 @@ from datetime import date, timedelta
 from pathlib import Path
 
 try:  # installed with pip: part of the lifekeeper package
-    from . import lifekeeper, words as ru
+    from . import danger, lifekeeper, moods as diary_moods, words as ru
 except ImportError:  # run as a script from this folder
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import danger  # noqa: E402
     import lifekeeper  # noqa: E402
+    import moods as diary_moods  # noqa: E402
     import words as ru  # noqa: E402
 
 GEMINI_MODEL = "gemini-3.6-flash"
@@ -127,7 +129,10 @@ def records(life, chats=True):
     for month, activities in life.hours.items():
         add(month, "time", "Time spent: " + ", ".join(f"{name} ({hours:,.0f} h)" for name, hours in activities.most_common(6) if hours >= 0.5))
     for month, days in life.moods.items():
-        add(month, "mood", re.sub(r"<[^>]+>", "", "Mood " + lifekeeper.mood_line(days)))
+        if month and days:  # its days go with it, so an answer can count them (moods.py)
+            told = diary_moods.mood_said(diary_moods.add_up([mood for _, mood in days]))
+            out.append({"day": month, "kind": "mood", "text": " ".join(f"Mood {told} ({len(days)} day{'' if len(days) == 1 else 's'})".split()),
+                        "moods": days})
     for month, nights in life.sleep.items():
         if nights:
             add(month, "sleep", "Slept " + lifekeeper.sleep_line(nights))
@@ -197,20 +202,26 @@ SHORT_FORMS = {
     "convo": "conversation", "convos": "conversations",
     "mum": "mom", "mama": "mom",
     "papa": "dad",
+    "moms": "mom's", "mums": "mom's", "dads": "dad's", "grandmas": "grandma's", "grandpas": "grandpa's",
     "granddad": "grandpa", "grandfather": "grandpa",
     "granny": "grandma", "grandmother": "grandma",
     "bf": "boyfriend", "gf": "girlfriend",
     "xmas": "christmas",
     "nye": "new year's eve",
+    "др": "день рождения", "днюха": "день рождения",
     "ppl": "people", "wat": "what", "rn": "now", "wheres": "where is", "whats": "what is", "lol": "",
 }
 SHORT_FORM = re.compile(r"(?<!\w)(" + "|".join(sorted(map(re.escape, SHORT_FORMS), key=len, reverse=True)) + r")(?!\w)")
 ONE_WORD = {short: long for short, long in SHORT_FORMS.items() if " " not in long and "-" not in short}
 
 
+# "my cats name", "annas birthday": what someone has, typed with no apostrophe.
+NO_APOSTROPHE = re.compile(r"(?<![\w'’])(?!(?:his|this|its|whos|yours|ours|hers|theirs|has|was)\s)([^\W\d_]{2,})s\s+(birthday|bday|b-day|name|age)(?!\w)")
+
+
 def in_full(lowered):
     """A casefolded question with its short forms written out: "my bday pics" → "my birthday photos"."""
-    return SHORT_FORM.sub(lambda match: SHORT_FORMS[match.group()], lowered)
+    return SHORT_FORM.sub(lambda match: SHORT_FORMS[match.group()], NO_APOSTROPHE.sub(r"\1's \2", lowered))
 
 
 def stem(word):
@@ -237,7 +248,7 @@ def stem(word):
 HINTS = {stem(word): kinds for group, kinds in (  # everyday words that say which kind of record a question is about
     ("vacation vacations holiday holidays trip trips travel traveled travelled traveling travelling go went gone going visit "
      "visited visiting abroad fly flew flight flights отпуск путешествие путешествия путешествовала путешествовал "
-     "путешествовать поездка поездок ездила ездил съездила съездил летала летал посетила посетил побывала побывал "
+     "путешествовать поездка поездок ездила ездил ездили съездила съездил съездили летала летал посетила посетил побывала побывал "
      "отдыхала отдыхал", ("trip",)),
     ("who кто кем кому кого talk talked talking chat chatted text texted message messages messaged wrote write friend friends "
      "общалась общался переписывалась переписывался переписка писала писал написала написал сообщение сообщений "
@@ -292,14 +303,11 @@ SELECTORS = {stem(word) for word in "last latest newest first most least longest
                                     "первую впервые последний последняя последнее последнюю самый самая самое самую самые "
                                     "длинная долгая короткая лучший худший сравни сравнить сравнение".split()}
 
-# Feeling words with a side, and the diary's mood words on that side, the strongest first: "when was I sad" is answered
-# by the months that were mostly awful or bad and by the diary lines that say "sad", not by the earliest diary line.
+# Feeling words with a side: "when was I sad" is answered by the months with the lowest average mood and by the diary lines that say "sad", not by the earliest diary line.
 SAD = {stem(word) for word in "unhappy sad sadder saddest sadness depressed anxious anxiety stressed stress lonely angry upset "
                               "грустно грусть грустная грустный тревожно тревога стресс одиноко устала устал".split()}
 HAPPY = {stem(word) for word in "happy happier happiest happiness calm счастлива счастлив счастье счастливая счастливый "
                                 "радость спокойно".split()}
-MOODS_ON = {"sad": ("awful", "bad"), "happy": ("rad", "good")}
-MOOD_WORD = re.compile(r"^Mood mostly (.+) \(\d+ days?\)$")
 
 # The person's own words, and the monthly digests of what they searched, heard and watched: when both have the
 # question's words, the person's own come first ("when did I get my cat": the note, then the searches about cats).
@@ -1080,7 +1088,9 @@ def people_in(reading, ready):
         if found:
             more.add(other_alphabet(typed))
         if ready["keys"] and not reading["places"][n]:
-            asked = [(typed, ru.is_cyrillic(typed), ru.name_keys(typed))]
+            # an everyday word in small letters is no name in the other alphabet: «где я рос» is not about Ross
+            everyday = typed not in reading["upper"] and (typed in ru.COMMON or typed in ru.ORDINARY or ru.looks_like_past(typed))
+            asked = [] if everyday else [(typed, ru.is_cyrillic(typed), ru.name_keys(typed))]
             asked += [(full, ru.is_cyrillic(full), ru.name_keys(full)) for full in reading["fulls"][n]]
             for part, keys, part_stem, name in ready["keys"]:
                 cyrillic = ru.is_cyrillic(part)
@@ -1123,7 +1133,7 @@ def read(question, today=None):
     alts, fulls, places = across(own, typed, [word in upper for word in typed])
     side = "sad" if feelings & SAD and not feelings & HAPPY else "happy" if feelings & HAPPY and not feelings & SAD else None
     return {"years": years, "months": months, "spans": spans, "kinds": kinds, "rest": rest, "own": own, "typed": typed,
-            "side": side, "feelings": feelings, "alts": alts, "fulls": fulls, "places": places}
+            "side": side, "feelings": feelings, "alts": alts, "fulls": fulls, "places": places, "upper": upper}
 
 
 # Words a question uses for what it asks, which a typo can't be: corrected, "grandma" would become "grandpa" when only
@@ -1186,13 +1196,18 @@ def _typo_targets():
 TYPO_TARGETS = _typo_targets()
 
 
+# The words a question starts with: a typo in one is read as it.
+ASKING = {stem(word) for word in "when where which what whose когда почему зачем сколько откуда".split()}
+
+
 def corrected(found, question, today=None):
     """The question with its typos corrected, and what was corrected, as [(typed, used)]. A word that is no word (in
-    no record, not one of the common words of everyday questions, words.COMMON) is read as the one word one letter away
-    from it, among the words of the records, the place table's names and the longer stop words: a word of five letters
-    or more (in its base form) by any one change, a word of four only by two swapped letters ("mvoe"), or by any one
-    change into a place ("japn"). Several forms of one place are one word. A word that is in some record, a common
-    word ("doing" is never "going"), or one a question uses for what it asks (NEVER_CORRECTED), is never changed."""
+    no record, not an everyday word, words.COMMON and ORDINARY) is read as the one name, place or title of my life one
+    letter away from it, or a place of the place table, or a question word ("кагда"): a word of five letters or more (in
+    its base form) by any one change, a word of four by any one change into a place ("japn"). Two swapped letters
+    ("mvoe"), or one wrong letter inside a word of eight or more («велосипид»), are read as any word of the records.
+    Several forms of one place are one word. A word that is in some record, an everyday word ("doing" is never "going"),
+    or one a question uses for what it asks (NEVER_CORRECTED), is never changed."""
     if not ru.is_cyrillic(question):
         russian = transliterated(found, question, today)
         if russian:  # a Russian question typed in Latin letters, read in Cyrillic, then its typos as any other
@@ -1203,18 +1218,23 @@ def corrected(found, question, today=None):
     reading = read(question, today)
     alts = people_in(reading, known[0])[1]
     for word, typed, look in zip(reading["own"], reading["typed"], alts):
-        if word in NEVER_CORRECTED or typed in ru.COMMON or ru.looks_like_past(typed) or any(alt in ready["in_how_many"] for ready in known for alt in look) \
+        if word in NEVER_CORRECTED or TYPO_TARGETS.get(len(word), {}).get(word) or ru.is_real(typed) or ru.looks_like_past(typed) \
+                or any(alt in ready["in_how_many"] for ready in known for alt in look) \
                 or any(seen == typed for seen, _ in meant):
             continue
         sizes = (len(word) - 1, len(word), len(word) + 1)
         if len(word) >= 5 or len(typed) >= 5 and ru.is_cyrillic(typed):  # a Russian stem is shorter than the word
             # a short Russian word is only read as a place or a stop word: with no dictionary, "скоро" would become "скопо"
             near = set() if ru.is_cyrillic(typed) and len(typed) < 7 else \
-                {other for ready in known for size in sizes for other in by_length(ready).get(size, ()) if one_edit(word, other)}
-            extra = {other for size in sizes for other in TYPO_TARGETS.get(size, ()) if one_edit(word, other)}
+                {other for size in sizes for other in by_length(known[0], parts(found)[0]).get(size, ()) if one_edit(word, other)}
+            if not near:
+                near = {other for ready in known for other in ready["in_how_many"] if abs(len(other) - len(word)) <= 1 and
+                        (swapped(word, other) or len(word) >= 8 and other[-1] == word[-1] and one_edit(word, other))}
+            extra = {other for size in sizes for other, place in TYPO_TARGETS.get(size, {}).items()
+                     if (place or other in ASKING or swapped(word, other)) and one_edit(word, other)}
         elif len(typed) >= 4:
-            near = {other for ready in known for other in by_length(ready).get(len(word), ()) if swapped(word, other)}
-            extra = {other for size in sizes for other, place in TYPO_TARGETS.get(size, {}).items() if place and one_edit(word, other)}
+            near = {other for ready in known for other in ready["in_how_many"] if len(other) == len(word) and swapped(word, other)}
+            extra = {other for size in sizes for other, place in TYPO_TARGETS.get(size, {}).items() if place and other[0] == word[0] and one_edit(word, other)}  # "rain" is not Main
         else:
             continue
         found_ = near | extra
@@ -1258,11 +1278,20 @@ def transliterated(found, question, today=None):
     return (russian, meant) if finds(found, russian, today) else None
 
 
-def by_length(ready):
-    """The words of a list of records by their length, made the first time a typo is looked for."""
+# The kinds of record whose words are names, places and titles, and the words around the names in those records ("Trip
+# to", "Listened most to"), which name nothing.
+NAMED_IN = {"person", "trip", "home", "photos", "location history", "book read", "watched", "music", "LinkedIn"}
+AROUND = {stem(word) for word in "trip days photos photo taken home visited listened watched messages message started left".split()}
+
+
+def by_length(ready, found):
+    """The words a typo may be read as, by their length: the names of people, the places and the titles in the records.
+    Any other word would change what was asked: "cheered" is not "cheese"."""
     if ready["by_length"] is None:
         ready["by_length"] = {}
-        for word in ready["in_how_many"]:
+        names = {word for record in found if record["kind"] in NAMED_IN
+                 for word in words(record["text"].split(": first message")[0] if record["kind"] == "person" else record["text"])}
+        for word in sorted(names - AROUND - MONTH_WORDS):
             ready["by_length"].setdefault(len(word), []).append(word)
     return ready["by_length"]
 
@@ -1281,8 +1310,8 @@ def ranked(found, question, chat=False, today=None, matched=None):
     are in no record, "sleeping" points to the sleep records), unless the question names something of its own that no
     record has, a name or a phrase in quotation marks (specific): "Did I ever go to Mars?" finds nothing at all.
 
-    Feeling words that lean one way ("sad", "happy") rank the mood records by their word: for "sad" the months that
-    were mostly awful, then bad, then the rest; and a diary line counts as hinted only when it has one of the
+    Feeling words that lean one way ("sad", "happy") rank the mood records by their average: for "sad" the lowest
+    months first; and a diary line counts as hinted only when it has one of the
     question's feeling words, so "when was I sad" isn't answered by the earliest diary line.
 
     A question that names a person ("how did I end up being friends with Anna?") is about them: their record of the
@@ -1350,8 +1379,8 @@ def ranked(found, question, chat=False, today=None, matched=None):
         hinted = record["kind"] in kinds
         lean = 1.0
         if hinted and side and record["kind"] == "mood":  # a feeling with a side: the months on that side first
-            mood = MOOD_WORD.match(record["text"])
-            lean = 3.0 if mood and mood.group(1) == MOODS_ON[side][0] else 2.0 if mood and mood.group(1) == MOODS_ON[side][1] else 0.5
+            average = (diary_moods.moods_of(record) or {"average": None})["average"]
+            lean = 0.5 if average is None else 0.5 + 0.625 * min(4, max(0, 5 - average if side == "sad" else average - 1))
         elif hinted and side and record["kind"] == "diary":  # and only the diary lines that say such a feeling
             hinted = any(counts[word] for word in reading["feelings"])
             lean = 3.0
@@ -1487,6 +1516,26 @@ def search(found, question, limit=30, today=None):
     return sorted(best(found, question, limit, today), key=lambda record: record["day"])
 
 
+# Words of a "when" question that a note needn't have: "when did I get my cat" is answered by "Adopted Pixel the cat".
+LIGHT = {stem(word) for word in """get go take make have happen come do day time year date moment actually exactly ever really
+получить взять случиться раз дата появился появилась появилось появились""".split()}
+
+
+def told(record, reading, names, alts):
+    """The best match, when it says what the question asks: it has every word of the question's own, and a person the
+    question names is in the note's title, not only in what comes under it. "Met Leo: At Anna's birthday party" doesn't
+    say when I met Anna, and "Started at the bookshop" doesn't say when I quit it. None otherwise."""
+    if not record:
+        return None
+    every = set(words(record["text"]))
+    title = set(words(record["text"].split(": ")[0])) if record["kind"] == "my note" else every
+    for n, word in enumerate(reading["own"]):
+        said = title if names[n] else every
+        if word not in LIGHT and not ({word} | set(alts[n]) | set(reading["alts"][n])) & said:
+            return None
+    return record
+
+
 def summary(found, question, today=None):
     """One or two sentences that answer the question from the numbers the records hold, with the records behind them,
     as {"text", "records"}; None when the question isn't one of the shapes answers.py knows or the numbers aren't there."""
@@ -1498,7 +1547,7 @@ def summary(found, question, today=None):
     rest, chats = parts(found)
     reading = read(question, today)
     times, vague = times_in(question, today)
-    names = people_in(reading, prepared(rest))[0]
+    names, alts = people_in(reading, prepared(rest))
     day = str(today or date.today())[:10]
     russian = in_russian(question)
     own, done = [], set()
@@ -1518,7 +1567,7 @@ def summary(found, question, today=None):
         "today": int(day[:4]) * 12 + int(day[5:7]) - 1, "day": day, "newest": newest(question, reading),
         "asked": ru.fold(" ".join(in_full(question.casefold()).split())),
         "anchor": anchor(rest, question, reading),
-        "top": next(iter(best(found, question, 1, today)), None) if ASKS_WHEN.search(question.casefold()) else None,
+        "top": told(next(iter(best(found, question, 1, today)), None), reading, names, alts) if ASKS_WHEN.search(question.casefold()) else None,
         "chats": chats})
 
 
@@ -1602,7 +1651,26 @@ def gemini_error(error, model):
     raise RuntimeError(f"Gemini returned an error ({error.code}).") from None
 
 
+CLOUD_MODEL = "{} is one of Ollama's cloud models: my records would leave this computer. Choose a model that runs here, for example gemma3."
+
+
+def runs_in_the_cloud(model, host):
+    """Ollama can also pass what it's given to its own servers, for models it calls cloud models ("gpt-oss:120b-cloud").
+    Their names say so, and so does what Ollama tells about a model (remote_host)."""
+    if model.strip().lower().endswith("cloud"):
+        return True
+    request = urllib.request.Request(f"{host}/api/show", data=json.dumps({"model": model}).encode("utf-8"), headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            about = json.load(response)
+        return isinstance(about, dict) and bool(about.get("remote_host") or about.get("remote_model"))
+    except (urllib.error.URLError, ValueError):
+        return False  # not running, or no such model: asking it says which
+
+
 def ollama(system, prompt, model, host="http://localhost:11434"):
+    if runs_in_the_cloud(model, host):
+        raise RuntimeError(CLOUD_MODEL.format(model))
     body = {"model": model, "stream": False, "options": {"temperature": 0, "seed": 1},
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}]}
     request = urllib.request.Request(f"{host}/api/chat", data=json.dumps(body).encode("utf-8"), headers={"Content-Type": "application/json"})
@@ -1698,7 +1766,11 @@ def answer(found, question, write=None, limit=30, note=None, today=None):
     must not contradict. A sentence that says my records don't know stands alone. A corrected typo is said before all.
     When the question names a time and nothing shown is from then, a line says so (notice): "Nothing from June to August
     2026. My data ends in August 2025.", and for a season or holiday the same one earlier is shown instead (instead). A
-    question in Russian is answered in Russian (SAY, NOTICE)."""
+    question in Russian is answered in Russian (SAY, NOTICE).
+    Words that may mean someone is in danger ("I want to die", danger.py) come before all of it: how to reach a person
+    now, with no search and no model."""
+    if danger.danger(question):
+        return danger.help_text(in_russian(question))
     say = SAY["ru" if in_russian(question) else "en"]
     said = summary(found, question, today)
     head = "".join(say["read"].format(typed=typed, used=used) for typed, used in corrected(found, question, today)[1])

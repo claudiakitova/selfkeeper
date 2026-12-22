@@ -5,12 +5,12 @@
 // diagnose anything. A month in a time I keep with care is not offered to tap, and someone I marked gone or quiet is never
 // named in a comparison (core/well.ts: withMarks, monthsShown).
 
-import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
 import { count, when } from '../../../core/dates.ts';
 import { fewer, MIN_MONTHS, monthsShown, plainly, well, withMarks, type Side } from '../../../core/well.ts';
+import { goTo } from '../../../ui/go';
 import { Button, Card, Group, Row, Screen, T, type IconName } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { Choice, Choices, Fold, Section } from '../../../ui/me/parts';
@@ -39,9 +39,9 @@ export default function WhatMadeMeWell() {
         <Card>
           <T kind="subheading">Not enough to say yet</T>
           <T kind="small" soft>
-            {`This needs a mood diary with ${MIN_MONTHS} months or more, each with 5 days or more. Add the file your mood diary app exports, for example Daylio or DailyBean.`}
+            {`This needs a mood diary with ${MIN_MONTHS} months or more, each with 5 days or more. Add the file my mood diary app exports, for example Daylio or DailyBean.`}
           </T>
-          <Button title="Add to my digital self" icon="download" onPress={() => router.push('/more')} />
+          <Button title="Add to my digital self" icon="download" onPress={() => goTo('/more')} />
         </Card>
       </Screen>
     );
@@ -111,7 +111,7 @@ function Months({ months, list }: { months: string[]; list: string }) {
     <View style={{ gap: 4 }}>
       <Choices>
         {shown.map((month) => (
-          <Choice key={month} title={when(month)} label={`${when(month)}, ${list}`} onPress={() => router.push(`/month/${month}`)} />
+          <Choice key={month} title={when(month)} label={`${when(month)}, ${list}`} onPress={() => goTo(`/month/${month}`)} />
         ))}
       </Choices>
       {months.length > FIRST ? (

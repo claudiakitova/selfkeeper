@@ -9,6 +9,8 @@ import { decode } from './text.ts';
 import { listZip, readZipEntry } from './zip.ts';
 
 export const SAMPLE_PERSON = 'Mira Novak';
+/** What every screen says of the made-up life. */
+export const SAMPLE_WORDS = `${SAMPLE_PERSON} is made up. I can look around and try things here.`;
 
 type Kept = [string, string, number | null, number | null, string | null];
 type SampleJson = { photos: Kept[]; files: unknown };

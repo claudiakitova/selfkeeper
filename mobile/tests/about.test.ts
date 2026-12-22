@@ -14,14 +14,20 @@ import {
   draftAbout,
   firstEmpty,
   firstNames,
-  hardDayPeople,
   hiddenKey,
   hiddenSlots,
   homeLine,
   mattersLine,
   recentWords,
   MOST_LINES,
-  mineFirst,
+  addToMyPeople,
+  isGuess,
+  mattersOffer,
+  myPeopleList,
+  notCloseKey,
+  notThisLineKey,
+  takeOffMyPeople,
+  withAll,
   ownSlot,
   peopleLine,
   sinceWords,
@@ -31,7 +37,7 @@ import {
 } from '../src/core/about.ts';
 import { buildLife } from '../src/core/life.ts';
 import { askLife, FIXED, landing } from '../src/core/questions.ts';
-import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
+import { marked, mineKey, withMine, type Mine } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife } from '../src/core/readers.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
@@ -46,21 +52,27 @@ const OWN_WORDS = [
   { day: '2024-02-11', text: 'I want to make things, not just sell them.' },
 ];
 
-test("Mira's lines are drafted from her homes, her chats, LinkedIn and her own words, each with its source", () => {
-  const drafts = draftAbout({ life, work: files.work, ownWords: OWN_WORDS, mine: {}, today: TODAY });
+test("Mira's lines are drafted from her homes, her chats and LinkedIn, each with its source and how old it is", () => {
+  const drafts = draftAbout({ life, work: files.work, mine: {}, today: TODAY });
   assert.deepEqual(
     aboutLines(drafts, {}).map((line) => [line.text, line.source]),
     [
       ['I live in Berlin.', 'from my homes, as of Aug 2025'],
-      ['My people: Anna, Leo and Grandpa.', 'from my chats'],
-      ['I work at Lumen Studio as a senior designer.', 'from LinkedIn'],
-      ['What matters to me: I want to make things, not just sell them.', 'from my own words, 2024'],
+      ['My people: Anna, Leo and Grandpa.', 'from my chats, as of Aug 2025'],
+      ['I work at Lumen Studio as a senior designer.', 'from LinkedIn, started in Jun 2024'],
     ],
   );
 });
 
-test('a home from this year has no "as of": it is what I know now', () => {
-  assert.deepEqual(homeLine(new Map([['2026-10', 'Lisbon']]), TODAY), { text: 'I live in Lisbon.', source: 'from my homes' });
+test('a home from this month or the last has no "as of": it is what I know now', () => {
+  assert.deepEqual(homeLine(new Map([['2026-11', 'Lisbon']]), TODAY), { text: 'I live in Lisbon.', source: 'from my homes' });
+  // older than last month: the source says when, and there are words that say it with its time
+  assert.deepEqual(homeLine(new Map([['2025-08', 'Berlin']]), TODAY), {
+    text: 'I live in Berlin.',
+    source: 'from my homes, as of Aug 2025',
+    then: 'In August 2025 I lived in Berlin.',
+  });
+  assert.equal(homeLine(new Map([['2025-12', 'Berlin']]), '2026-01-05')?.then, undefined, 'December is last month in January');
   assert.equal(homeLine(new Map(), TODAY), null);
   // a month after today (a wrong clock in a photo) is not where I live
   assert.equal(homeLine(new Map([['2030-01', 'Mars']]), TODAY), null);
@@ -68,11 +80,11 @@ test('a home from this year has no "as of": it is what I know now', () => {
 
 test('a line the data cannot support is not drafted: nothing is guessed', () => {
   const photosOnly = buildLife([], [], [], towns, new FileLife());
-  const drafts = draftAbout({ life: photosOnly, work: null, ownWords: [], mine: {}, today: TODAY });
+  const drafts = draftAbout({ life: photosOnly, work: null, mine: {}, today: TODAY });
   assert.deepEqual(drafts, {});
   assert.deepEqual(aboutLines(drafts, {}), []);
   assert.equal(firstEmpty(drafts, {}), 'home');
-  assert.deepEqual(draftAbout({ life: null, work: null, ownWords: [], mine: {}, today: TODAY }), {});
+  assert.deepEqual(draftAbout({ life: null, work: null, mine: {}, today: TODAY }), {});
   // only "We wanted..." is not what matters to me: the past, and not only mine
   assert.equal(mattersLine([{ day: '2024-01-02', text: 'We wanted a home with room for both our desks.' }]), null);
   assert.equal(mattersLine([{ day: '2024-01-02', text: 'Я хочу жить у моря' }])?.text, 'What matters to me: Я хочу жить у моря.');
@@ -86,21 +98,74 @@ test('a line the data cannot support is not drafted: nothing is guessed', () => 
   assert.equal(mattersLine([{ day: '2023-09-02', text: 'I want to make things, not just sell them' }, latest]), null); // more than a year before
 });
 
-test('my people: the ones I chose first, else who I wrote with most last year; the quiet and the gone only off the hard-day page', () => {
+const LEO = 'Leo Hart';
+const all = (mine: Mine) => myPeopleList(life, mine, TODAY).map((person) => person.shown);
+
+test('adding one person to my people never takes the others off', () => {
+  assert.deepEqual(all({}), ['Anna', 'Leo', 'Grandpa']);
+  const mine = withAll({}, addToMyPeople(life, {}, TODAY, 'Sofia Lind'));
+  assert.deepEqual([...all(mine)].sort(), ['Anna', 'Grandpa', 'Leo', 'Sofia']);
+  assert.equal(all(mine)[0], 'Sofia', 'my own choice comes first');
+  // choosing one the app had already filled in moves them first, and nobody goes
+  assert.deepEqual(all(withAll({}, addToMyPeople(life, {}, TODAY, LEO))), ['Leo', 'Anna', 'Grandpa']);
+  // a choice kept before this rule: guesses still fill the list up to three
+  assert.deepEqual(all(withMine({}, mineKey.personClose('Sofia Lind'), 'yes')), ['Sofia', 'Anna', 'Leo']);
+});
+
+test('someone I took off my people stays off, also when I write with them most; adding them again brings them back', () => {
+  let mine = withAll({}, takeOffMyPeople('Anna Berg'));
+  assert.ok(!all(mine).includes('Anna'));
+  assert.ok(marked(mine, notCloseKey('Anna Berg')));
+  mine = withAll(mine, addToMyPeople(life, mine, TODAY, 'Sofia Lind'));
+  assert.ok(!all(mine).includes('Anna'));
+  mine = withAll(mine, addToMyPeople(life, mine, TODAY, 'Anna Berg'));
+  assert.ok(all(mine).includes('Anna'));
+});
+
+test('someone who died stays among my people, said apart, and newer chats never count them out', () => {
+  let mine = withMine({}, mineKey.personGone('Grandpa'), 'March 2026');
+  assert.equal(peopleLine(life, mine, TODAY)?.text, 'My people: Anna and Leo. I remember Grandpa.');
+  assert.deepEqual(peopleLine(life, mine, TODAY)?.people, ['Anna Berg', LEO, 'Grandpa']);
+  // a year later, with chats of others only: Grandpa is still there
+  const talk = (month: string, people: [string, number][]) => [month, { ...life.months.get('2025-08'), talk: people }] as [string, NonNullable<ReturnType<typeof life.months.get>>];
+  const later = { ...life, months: new Map([...life.months, talk('2026-10', [['Anna Berg', 90], [LEO, 80], ['Sofia Lind', 70], ['Mom', 60]])]) };
+  assert.deepEqual(myPeopleList(later, {}, TODAY).map((person) => person.shown), ['Anna', 'Leo', 'Sofia']);
+  assert.deepEqual(
+    myPeopleList(later, mine, TODAY).map((person) => [person.shown, person.gone]),
+    [['Anna', false], ['Leo', false], ['Sofia', false], ['Grandpa', true]],
+  );
+  // and so when I add others, and until I take him off myself
+  mine = withAll(mine, addToMyPeople(later, mine, TODAY, 'Mom'));
+  assert.ok(myPeopleList(later, mine, TODAY).some((person) => person.gone));
+  mine = withAll(mine, takeOffMyPeople('Grandpa'));
+  assert.ok(!myPeopleList(later, mine, TODAY).some((person) => person.gone));
+});
+
+test('someone I keep out of Today is still one of my people where I look', () => {
   // Keep Anna out of Today (Dec 21, 2026): the app won't bring her up by itself, but Me is where I look, so she stays
-  let mine: Mine = withMine({}, mineKey.personQuiet('Anna Berg'), 'yes');
+  const mine = withMine({}, mineKey.personQuiet('Anna Berg'), 'yes');
   assert.equal(peopleLine(life, mine, TODAY)?.text, 'My people: Anna, Leo and Grandpa.');
-  assert.equal(peopleLine(life, mine, TODAY, true)?.text, 'My people: Leo, Grandpa and Mom.');
-  mine = withMine(mine, mineKey.personGone('Grandpa'), 'March 2026');
-  // someone who died is still one of my people on Me; the hard-day page leaves them out
-  assert.equal(peopleLine(life, mine, TODAY)?.text, 'My people: Anna, Leo and Grandpa.');
-  assert.equal(peopleLine(life, mine, TODAY, true)?.text, 'My people: Leo, Mom and Sofia.');
-  mine = withMine(withMine({}, mineKey.personClose('Leo Hart'), 'yes'), mineKey.personClose('Mom'), 'yes');
-  assert.deepEqual(peopleLine(life, mine, TODAY), { text: 'My people: Leo and Mom.', source: 'from the people I chose', people: ['Leo Hart', 'Mom'] });
+});
+
+test('the people line says which of them I chose, and how old my chats are; only my own choices are no guess', () => {
+  let mine: Mine = {};
+  for (const name of [LEO, 'Mom']) mine = withMine(mine, mineKey.personClose(name), 'yes');
+  assert.deepEqual(peopleLine(life, mine, TODAY), {
+    text: 'My people: Leo, Mom and Anna.',
+    source: 'from the people I chose, and my chats, as of Aug 2025',
+    people: [LEO, 'Mom', 'Anna Berg'],
+  });
+  mine = withMine(mine, mineKey.personClose('Grandpa'), 'yes');
+  assert.equal(peopleLine(life, mine, TODAY)?.source, 'from the people I chose');
+  const line = aboutLines(draftAbout({ life, work: null, mine, today: TODAY }), mine);
+  assert.deepEqual(line.map((one) => [one.slot, isGuess(one)]), [['home', true], ['people', false]]);
+  // chats from long ago don't say who I am close to now
+  assert.equal(peopleLine(life, {}, '2032-01-05'), null);
 });
 
 test('two people with one first name keep their whole names', () => {
   assert.deepEqual([...firstNames(['Anna Berg', 'Anna Kim', 'Leo Hart', 'Grandpa']).values()], ['Anna Berg', 'Anna Kim', 'Leo', 'Grandpa']);
+  assert.deepEqual([...firstNames(['Book club (group)', 'Leo Hart']).values()], ['Book club', 'Leo']);
 });
 
 test('what I do: the newest job, unless I left it', () => {
@@ -113,7 +178,7 @@ test('what I do: the newest job, unless I left it', () => {
 });
 
 test('a line I wrote is mine: no source, never rewritten; removing my words brings the draft back', () => {
-  const drafts = draftAbout({ life, work: files.work, ownWords: OWN_WORDS, mine: {}, today: TODAY });
+  const drafts = draftAbout({ life, work: files.work, mine: {}, today: TODAY });
   let mine = withMine({}, mineKey.about('home'), 'I live in Berlin, near the park, with Leo and Pixel the cat.');
   const home = aboutLines(drafts, mine)[0];
   assert.deepEqual(home, { slot: 'home', text: 'I live in Berlin, near the park, with Leo and Pixel the cat.', source: null, mine: true });
@@ -122,7 +187,7 @@ test('a line I wrote is mine: no source, never rewritten; removing my words brin
 });
 
 test('a hidden line stays hidden, even with my words; it can be brought back', () => {
-  const drafts = draftAbout({ life, work: files.work, ownWords: OWN_WORDS, mine: {}, today: TODAY });
+  const drafts = draftAbout({ life, work: files.work, mine: {}, today: TODAY });
   let mine = withMine({}, hiddenKey('work'), 'yes');
   assert.ok(!aboutLines(drafts, mine).some((line) => line.slot === 'work'));
   assert.deepEqual(hiddenSlots(mine), ['work']);
@@ -131,14 +196,12 @@ test('a hidden line stays hidden, even with my words; it can be brought back', (
 });
 
 test("lines of my own that no data has come after the drafted ones, and there are never more than six", () => {
-  const drafts = draftAbout({ life, work: files.work, ownWords: OWN_WORDS, mine: {}, today: TODAY });
+  const drafts = draftAbout({ life, work: files.work, mine: {}, today: TODAY });
   let mine: Mine = {};
   for (const id of ['a', 'b', 'c', 'd']) mine = withMine(mine, mineKey.about(ownSlot(id)), `Line ${id}`);
   const lines = aboutLines(drafts, mine);
   assert.equal(lines.length, MOST_LINES);
-  assert.deepEqual(lines.slice(4).map((line) => [line.slot, line.text]), [['own-a', 'Line a'], ['own-b', 'Line b']]);
-  // mine first on the hard-day page
-  assert.deepEqual(mineFirst(lines).map((line) => line.slot), ['own-a', 'own-b', 'home', 'people', 'work', 'matters']);
+  assert.deepEqual(lines.slice(3).map((line) => [line.slot, line.text]), [['own-a', 'Line a'], ['own-b', 'Line b'], ['own-c', 'Line c']]);
 });
 
 test('the line under my name says when I was born only if I said it', () => {
@@ -178,44 +241,6 @@ test('today in words', () => {
   assert.equal(dayInWords('1969-12-31'), 'Wednesday, December 31, 1969');
 });
 
-test('my people on a hard day: chosen first, then who I said someone is, never the gone or the quiet', () => {
-  let mine = withMine({}, mineKey.personIs('Leo Hart'), 'my partner. He is kind.');
-  mine = withMine(mine, mineKey.personClose('Anna Berg'), 'yes');
-  mine = withMine(mine, mineKey.personIs('Grandpa'), 'my grandfather');
-  mine = withMine(mine, mineKey.personGone('Grandpa'), 'March 2026');
-  assert.deepEqual(hardDayPeople(mine, ['Mom']), [
-    { name: 'Anna Berg', shown: 'Anna', is: null },
-    { name: 'Leo Hart', shown: 'Leo', is: 'my partner. He is kind.' },
-  ]);
-  assert.deepEqual(hardDayPeople({}, ['Anna Berg', 'Leo Hart']).map((p) => p.shown), ['Anna', 'Leo']);
-});
-
-test('saying who one person is never takes the others off the hard-day page', () => {
-  const drafted = ['Anna Berg', 'Leo Hart', 'Grandpa'];
-  const mine = withMine({}, mineKey.personIs('Grandpa'), "my mother's father");
-  assert.deepEqual(hardDayPeople(mine, drafted).map((p) => p.shown), ['Anna', 'Leo', 'Grandpa']);
-  assert.equal(hardDayPeople(mine, drafted)[2].is, "my mother's father");
-  // someone I said who they are who isn't among the drafted ones comes after them
-  const more = withMine(mine, mineKey.personIs('Sofia Lind'), 'my neighbor');
-  assert.deepEqual(hardDayPeople(more, drafted).map((p) => p.shown), ['Anna', 'Leo', 'Grandpa', 'Sofia']);
-});
-
-test('my people I chose: the quiet and the gone stay on Me and leave the hard-day page', () => {
-  let mine: Mine = {};
-  for (const name of ['Anna Berg', 'Daniel Ross', 'Grandpa']) mine = withMine(mine, mineKey.personClose(name), 'yes');
-  mine = withMine(mine, mineKey.personQuiet('Daniel Ross'), 'yes');
-  mine = withMine(mine, mineKey.personGone('Grandpa'), 'March 2026');
-  assert.equal(peopleLine(life, mine, TODAY)?.text, 'My people: Anna, Daniel and Grandpa.');
-  const line = peopleLine(life, mine, TODAY, true);
-  assert.equal(line?.text, 'My people: Anna.');
-  assert.deepEqual(line?.people, ['Anna Berg']);
-  assert.deepEqual(hardDayPeople(mine, line?.people ?? []).map((p) => p.name), line?.people);
-  // with everyone I chose marked, the line says nothing rather than fall back to names from my chats
-  mine = withMine(mine, mineKey.personQuiet('Anna Berg'), 'yes');
-  assert.equal(peopleLine(life, mine, TODAY)?.text, 'My people: Anna, Daniel and Grandpa.');
-  assert.equal(peopleLine(life, mine, TODAY, true), null);
-});
-
 test('what I type is kept until it is saved, and a key from my words is looked up safely', () => {
   let typing = withTyping({}, 'self:new', 'If I feel lost, I ask Leo.');
   assert.equal(typed(typing, 'self:new'), 'If I feel lost, I ask Leo.');
@@ -234,7 +259,7 @@ test('typing for a new note to myself and for changing another are kept apart', 
   assert.equal(typed(typing, 'n1'), 'Pixel needs food at 8.');
 });
 
-test('my own sentences keep their day; one from a time in care is not drafted as what matters to me', () => {
+test('my own sentences keep their day; one from a time in care is not offered as what matters to me', () => {
   const kept = OWN_WORDS.map(keptOwnWord);
   assert.deepEqual(readOwnWords(kept), OWN_WORDS);
   // kept before days were: left out, since a time in care can't be told
@@ -250,8 +275,8 @@ test('my own sentences keep their day; one from a time in care is not drafted as
   const named = [{ day: '2024-01-03', text: 'I love long walks in Brno with Daniel.' }, { day: '2024-01-04', text: 'I love long walks.' }];
   assert.deepEqual(ownWordsShown(named, withMine({}, mineKey.personQuiet('Daniel Ross'), 'yes')), [named[1]]);
   assert.deepEqual(ownWordsShown(named, {}), named);
-  assert.equal(draftAbout({ life, work: files.work, ownWords: OWN_WORDS, mine: care, today: TODAY }).matters, undefined);
-  assert.ok(draftAbout({ life, work: files.work, ownWords: OWN_WORDS, mine: {}, today: TODAY }).matters);
+  assert.equal(mattersOffer(OWN_WORDS, care), null);
+  assert.ok(mattersOffer(OWN_WORDS, {}));
 });
 
 test('my name, typed on Me and left before Save, is kept until I save it', () => {
@@ -260,4 +285,22 @@ test('my name, typed on Me and left before Save, is kept until I save it', () =>
   // saved: nothing left over to bring back
   typing = withTyping(typing, 'name', 'Mira Novak', 'Mira Novak');
   assert.equal(typed(typing, 'name'), null);
+});
+
+test('what matters to me is offered in How I think and is never on Me by itself', () => {
+  assert.equal(draftAbout({ life, work: files.work, mine: {}, today: TODAY }).matters, undefined);
+  const offer = mattersOffer(OWN_WORDS, {});
+  assert.deepEqual(offer, { text: 'What matters to me: I want to make things, not just sell them.', source: 'from my own words, 2024' });
+  const text = offer?.text as string;
+  assert.equal(mattersOffer(OWN_WORDS, withMine({}, mineKey.about('matters'), text)), null, 'it is on Me already');
+  assert.equal(mattersOffer(OWN_WORDS, withMine({}, hiddenKey('matters'), 'yes')), null, 'I hid that line');
+  const no = withMine({}, notThisLineKey, text);
+  assert.equal(mattersOffer(OWN_WORDS, no), null, 'I said no to it');
+  assert.ok(mattersOffer([...OWN_WORDS, { day: '2024-06-01', text: 'I love the sea.' }], no), 'a newer sentence is another offer');
+});
+
+test('a sentence about something hard is never offered as what matters to me', () => {
+  for (const text of ['I want to disappear.', 'I just want to die.', 'Я хочу исчезнуть', 'I need it to stop hurting, I hate this']) {
+    assert.equal(mattersOffer([{ day: '2024-02-11', text }], {}), null, text);
+  }
 });

@@ -1,6 +1,6 @@
 {
   "name": "lifekeeper-mobile",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "main": "expo-router/entry",
   "dependencies": {
     "expo": "~58.1.0",
@@ -10,6 +10,7 @@
     "expo-font": "~58.0.12",
     "expo-image": "~58.0.19",
     "expo-linking": "~58.0.17",
+    "expo-local-authentication": "~58.0.3",
     "expo-media-library": "~58.0.14",
     "expo-router": "~58.0.33",
     "expo-speech-recognition": "^58.2.0",

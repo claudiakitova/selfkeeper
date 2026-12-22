@@ -1,0 +1,40 @@
+"""Words that may mean someone is in danger (danger.py): the same phrases are held or left alone as on the phone
+(mobile/tests/danger.test.ts), and a held one never reaches a search or a model."""
+import json
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "toolkit" / "lifekeeper"))
+import ask  # noqa: E402
+import danger  # noqa: E402
+import twin  # noqa: E402
+
+PHRASES = json.loads((ROOT / "mobile" / "tests" / "fixtures" / "danger.json").read_text(encoding="utf-8"))
+
+
+def never(*_):
+    raise AssertionError("a model was asked")
+
+
+class DangerTest(unittest.TestCase):
+    def test_every_phrase(self):
+        self.assertEqual([one for one in PHRASES["held"] if not danger.danger(one)], [])
+        self.assertEqual([one for one in PHRASES["ordinary"] if danger.danger(one)], [])
+
+    def test_ask_says_how_to_reach_a_person_and_asks_no_model(self):
+        found = [{"day": "2019-04-12", "kind": "my note", "text": "Two weeks in Japan, and I want to stay forever."}]
+        said = ask.answer(found, "I want to die", never)
+        self.assertEqual(said, danger.help_text())
+        self.assertIn("988", said)
+        self.assertNotIn("Japan", said)
+        self.assertEqual(ask.answer(found, "хочу умереть", never), danger.help_text(True))
+
+    def test_a_message_like_that_gets_no_draft(self):
+        pairs = [{"day": "2024-01-01", "person": "Leo Hart", "said": "I want to die laughing", "reply": "haha same"}]
+        self.assertEqual(twin.draft(pairs, [], "I want to die", never), {"kind": "danger"})
+
+
+if __name__ == "__main__":
+    unittest.main()

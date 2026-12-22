@@ -1,5 +1,5 @@
-// A line about me, to fix or to write. A drafted line starts from the draft and says where it came from; what I keep is
-// mine (mineKey.about) and the app never rewrites it. I can go back to the draft, hide a drafted line for good, or remove
+// A line about me, to fix or to write. A line the app worked out says where it came from and asks if it is right; what
+// I keep is mine (mineKey.about) and the app never rewrites it. I can go back to the draft, hide a drafted line for good, or remove
 // a line of my own. With no line named, it is a new line of my own, and the lines I hid can be brought back here. What I
 // type is kept until I save it, even if I leave the screen.
 
@@ -7,7 +7,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, StyleSheet, TextInput, View } from 'react-native';
 
-import { ASKS, hiddenKey, hiddenSlots, isSlot, ownSlot } from '../../../core/about.ts';
+import { ASKS, CHOSEN, hiddenKey, hiddenSlots, isSlot, ownSlot } from '../../../core/about.ts';
 import { mineKey, said } from '../../../core/mine.ts';
 import { Button, Group, Row, Screen, T } from '../../../ui/kit';
 import { newId, useLife } from '../../../ui/LifeContext';
@@ -41,6 +41,7 @@ export default function AboutLine() {
     done();
     router.back();
   };
+  const guess = draft && !words && draft.source !== CHOSEN;
   // nothing is lost by hiding (it comes back from "Add a line about me"), so it doesn't ask first
   const hide = () => {
     setMine(hiddenKey(slot), 'yes');
@@ -66,7 +67,7 @@ export default function AboutLine() {
       <Stack.Screen options={{ title: ask.title }} />
       <Screen padTop={false}>
         {draft && !words ? (
-          <T kind="small" soft>{`A draft, ${draft.source}. I can keep it as it is or say it in my own words.`}</T>
+          <T kind="small" soft>{`${draft.source[0].toUpperCase()}${draft.source.slice(1)}.${guess ? ' Is this right? I can keep it, or say it in my own words.' : ' I can say it in my own words.'}`}</T>
         ) : words ? (
           <T kind="small" soft>
             In my own words. The app never changes them.
@@ -85,7 +86,7 @@ export default function AboutLine() {
           </View>
         ) : null}
         <TextInput
-          style={[styles.field, { backgroundColor: c.field, color: c.ink }]}
+          style={[styles.field, { backgroundColor: c.field, borderWidth: 1, borderColor: c.soft, color: c.ink }]}
           value={text}
           onChangeText={setWords}
           placeholder={ask.placeholder}
@@ -94,14 +95,14 @@ export default function AboutLine() {
           autoFocus={!draft && !words}
           accessibilityLabel={ask.title}
         />
-        <Button title={draft && !words && text.trim() === draft.text ? 'Keep this line' : 'Save'} onPress={keep} disabled={!text.trim()} />
+        <Button title={guess && text.trim() === draft.text ? 'Yes, this is right' : 'Save'} onPress={keep} disabled={!text.trim()} />
         <T kind="tiny" soft>
-          What I type is kept until I save it, even if I leave this screen.
+          I can leave and come back. My words will still be here.
         </T>
 
         {/* apart from Save, so a slip of the thumb doesn't reach them */}
         <View style={{ marginTop: 28, gap: 4 }}>
-          {words && draft ? <Button title="Go back to the draft" kind="quiet" onPress={backToDraft} /> : null}
+          {words && draft ? <Button title="Go back to the line from my data" kind="quiet" onPress={backToDraft} /> : null}
           {draft ? <Button title="Hide this line" kind="quiet" onPress={hide} /> : null}
           {draft ? (
             <T kind="tiny" soft>

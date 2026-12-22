@@ -8,15 +8,23 @@
 // app, are records of the kind "my note", like the lines of my_events.csv. What I wrote in my chats is there too: each
 // reply of mine with the message before it, as a record of the kind "chat".
 
+import { danger, helpText } from './danger.ts';
 import { span, thousands, when, whole } from './dates.ts';
-import { homeRuns, mostCommon, moodLine, sleepLine, stepsLine, type Life, type Note } from './life.ts';
+import { homeRuns, mostCommon, sleepLine, stepsLine, type Life, type Note } from './life.ts';
 import type { Counter, FileLife } from './readers.ts';
 import { casefold, squash } from './text.ts';
 import { summarize, type Summary } from './answers.ts';
+import { addUp, moodSaid, moodsOf } from './moods.ts';
 import * as ru from './words.ts';
 
 /** One dated line of a life: "Mar 14, 2021 · my note · Met Leo: At Anna's birthday party." */
-export type Entry = { day: string; kind: string; text: string };
+export type Entry = {
+  day: string;
+  kind: string;
+  text: string;
+  /** a month of my mood diary: its days with their moods (moods.ts) */
+  moods?: [day: string, mood: string][];
+};
 
 export const NO_ANSWER = "The records don't say.";
 
@@ -54,18 +62,6 @@ function top(counter: Counter | undefined, limit: number): string {
 /** Time spent listening, as a monthly music line says it (ask.py: listened): "40 min", or "12 h" from an hour on. */
 const listened = (minutes: number) => (minutes < 60 ? `${whole(minutes)} min` : `${whole(minutes / 60)} h`);
 
-/** html.escape: lifekeeper.py escapes a mood word for its page, and ask.py keeps that when it takes the tags away. */
-function escaped(text: string): string {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#x27;');
-}
-
-function moodText(days: [string, string][]): string {
-  const line = moodLine(days);
-  if (!line.startsWith('mostly ')) return `Mood ${line}`;
-  const cut = line.lastIndexOf(' (');
-  return `Mood mostly ${escaped(line.slice('mostly '.length, cut))}${line.slice(cut)}`;
-}
-
 /**
  * Everything Selfkeeper found, as dated one-line records, oldest first (ask.py: records). `files` is what the
  * downloads say, `life` gives the trips and the photos by month, and `notes` are the ones written in the app. With
@@ -100,7 +96,11 @@ export function records(files: FileLife, life: Pick<Life, 'trips' | 'months'> & 
     const spent = mostCommon(activities, 6).filter(([, hours]) => hours >= 0.5);
     add(month, 'time', `Time spent: ${spent.map(([name, hours]) => `${name} (${whole(hours)} h)`).join(', ')}`);
   }
-  for (const [month, days] of files.moods) add(month, 'mood', moodText(days));
+  for (const [month, days] of files.moods) {
+    if (!days.length) continue;
+    const text = `Mood ${moodSaid(addUp(days.map(([, mood]) => mood)))} (${days.length} day${days.length === 1 ? '' : 's'})`;
+    if (month) out.push({ day: month, kind: 'mood', text: squash(text), moods: days });
+  }
   for (const [month, nights] of files.sleep) if (nights.size) add(month, 'sleep', `Slept ${sleepLine(nights)}`);
   for (const [month, days] of files.steps) if (days.size) add(month, 'steps', stepsLine(days));
   for (const [person, card] of files.people) {
@@ -179,11 +179,13 @@ const SHORT_FORMS: Record<string, string> = {
   convo: 'conversation', convos: 'conversations',
   mum: 'mom', mama: 'mom',
   papa: 'dad',
+  moms: "mom's", mums: "mom's", dads: "dad's", grandmas: "grandma's", grandpas: "grandpa's",
   granddad: 'grandpa', grandfather: 'grandpa',
   granny: 'grandma', grandmother: 'grandma',
   bf: 'boyfriend', gf: 'girlfriend',
   xmas: 'christmas',
   nye: "new year's eve",
+  др: 'день рождения', днюха: 'день рождения',
   ppl: 'people', wat: 'what', rn: 'now', wheres: 'where is', whats: 'what is', lol: '',
 };
 const SHORT_FORM = new RegExp(
@@ -195,9 +197,12 @@ const SHORT_FORM = new RegExp(
 );
 const ONE_WORD = new Map(Object.entries(SHORT_FORMS).filter(([short, long]) => !long.includes(' ') && !short.includes('-')));
 
+/** "my cats name", "annas birthday": what someone has, typed with no apostrophe (ask.py: NO_APOSTROPHE). */
+const NO_APOSTROPHE = /(?<![\p{L}\p{N}_'’])(?!(?:his|this|its|whos|yours|ours|hers|theirs|has|was)\s)(\p{L}{2,})s\s+(birthday|bday|b-day|name|age)(?![\p{L}\p{N}_])/gu;
+
 /** A casefolded question with its short forms written out: "my bday pics" → "my birthday photos" (ask.py: in_full). */
 function inFull(lowered: string): string {
-  return lowered.replace(SHORT_FORM, (word) => SHORT_FORMS[word]);
+  return lowered.replace(NO_APOSTROPHE, "$1's $2").replace(SHORT_FORM, (word) => SHORT_FORMS[word]);
 }
 
 /** A rough base form, so "moved", "moves" and "moving" find "move", and the case forms of a Russian word share one
@@ -224,7 +229,7 @@ for (const [group, kinds] of [
   [
     'vacation vacations holiday holidays trip trips travel traveled travelled traveling travelling go ' +
       'went gone going visit visited visiting abroad fly flew flight flights отпуск путешествие путешествия ' +
-      'путешествовала путешествовал путешествовать поездка поездок ездила ездил съездила съездил летала ' +
+      'путешествовала путешествовал путешествовать поездка поездок ездила ездил ездили съездила съездил съездили летала ' +
       'летал посетила посетил побывала побывал отдыхала отдыхал',
     ['trip'],
   ],
@@ -313,9 +318,8 @@ const SELECTORS = new Set(
     .map(stem),
 );
 
-/** Feeling words with a side, and the diary's mood words on that side, the strongest first (ask.py: SAD, HAPPY,
- * MOODS_ON): "when was I sad" is answered by the months that were mostly awful or bad and by the diary lines that say
- * "sad", not by the earliest diary line. */
+/** Feeling words with a side (ask.py: SAD, HAPPY): "when was I sad" is answered by the months with the lowest average mood
+ * and by the diary lines that say "sad", not by the earliest diary line. */
 const SAD = new Set(
   `unhappy sad sadder saddest sadness depressed anxious anxiety stressed stress lonely angry upset грустно грусть грустная
 грустный тревожно тревога стресс одиноко устала устал`
@@ -323,8 +327,6 @@ const SAD = new Set(
     .map(stem),
 );
 const HAPPY = new Set('happy happier happiest happiness calm счастлива счастлив счастье счастливая счастливый радость спокойно'.split(' ').map(stem));
-const MOODS_ON: Record<string, [string, string]> = { sad: ['awful', 'bad'], happy: ['rad', 'good'] };
-const MOOD_WORD = /^Mood mostly (.+) \(\d+ days?\)$/u;
 
 /** The person's own words, and the monthly digests of what they searched, heard and watched: when both have the
  * question's words, the person's own come first ("when did I get my cat": the note, then the searches about cats). */
@@ -664,6 +666,8 @@ type Prepared = {
   lengths: number[];
   counts: Map<string, number>[];
   inHowMany: Map<string, number>;
+  /** each word with the places of the records that have it, for finding them without reading them all (linesWith) */
+  where: Map<string, number[]>;
   average: number;
   people: Map<string, Set<string>>;
   /** the words by their length in letters, as letters: made the first time a typo is looked for (byLength) */
@@ -676,19 +680,37 @@ type Prepared = {
  * life has tens of thousands of records. */
 const prepared = new WeakMap<Entry[], Prepared>();
 
+/** The words of one record, counted once for the record: when I type a line about myself, the thousands of others
+ * aren't read again. */
+const COUNTED = new WeakMap<Entry, { n: Map<string, number>; length: number }>();
+function countWords(entry: Entry): { n: Map<string, number>; length: number } {
+  let kept = COUNTED.get(entry);
+  if (!kept) {
+    const said = words(`${entry.kind} ${entry.text}`);
+    const n = new Map<string, number>();
+    for (const word of said) n.set(word, (n.get(word) ?? 0) + 1);
+    COUNTED.set(entry, (kept = { n, length: said.length }));
+  }
+  return kept;
+}
+
 function prepare(found: Entry[]): Prepared {
   let ready = prepared.get(found);
   if (!ready) {
-    const texts = found.map((entry) => words(`${entry.kind} ${entry.text}`));
-    const counts = texts.map((text) => {
-      const n = new Map<string, number>();
-      for (const word of text) n.set(word, (n.get(word) ?? 0) + 1);
-      return n;
-    });
+    const each = found.map(countWords);
+    const counts = each.map((one) => one.n);
     const inHowMany = new Map<string, number>();
-    for (const n of counts) for (const word of n.keys()) inHowMany.set(word, (inHowMany.get(word) ?? 0) + 1);
-    const average = texts.length ? texts.reduce((sum, text) => sum + text.length, 0) / texts.length : 1;
-    prepared.set(found, (ready = { lengths: texts.map((text) => text.length), counts, inHowMany, average, people: personNames(found) }));
+    const where = new Map<string, number[]>();
+    counts.forEach((n, i) => {
+      for (const word of n.keys()) {
+        inHowMany.set(word, (inHowMany.get(word) ?? 0) + 1);
+        const had = where.get(word);
+        if (had) had.push(i);
+        else where.set(word, [i]);
+      }
+    });
+    const average = each.length ? each.reduce((sum, one) => sum + one.length, 0) / each.length : 1;
+    prepared.set(found, (ready = { lengths: each.map((one) => one.length), counts, inHowMany, where, average, people: personNames(found) }));
   }
   return ready;
 }
@@ -708,9 +730,25 @@ function parts(found: Entry[]): { rest: Entry[]; chats: Entry[] } {
   return ready;
 }
 
+/** `all` is `found` with lines among them that are no chats (mywords.ts: withOwn): its chat lines are the same list, so
+ * their index is not built again. */
+export function sameChats(found: Entry[], all: Entry[]): void {
+  split.set(all, { rest: all.filter((entry) => entry.kind !== 'chat'), chats: parts(found).chats });
+}
+
 /** The records without the chat lines (ask.py: no_chats). */
 export function noChats(found: Entry[]): Entry[] {
   return parts(found).rest;
+}
+
+/** The records that have any of these words (in their base form), in their own order, the chat lines or the others:
+ * found by the index, so a life of tens of thousands of lines isn't read again for each question. */
+export function linesWith(found: Entry[], stems: Iterable<string>, chats = false): Entry[] {
+  const lines = parts(found)[chats ? 'chats' : 'rest'];
+  const { where } = prepare(lines);
+  const at = new Set<number>();
+  for (const word of stems) for (const n of where.get(word) ?? []) at.add(n);
+  return [...at].sort((a, b) => a - b).map((n) => lines[n]);
 }
 
 /** The first and last month a record's day covers, counted as in monthNumber: a year covers twelve (ask.py: months_of). */
@@ -1173,7 +1211,9 @@ function peopleIn(reading: Reading, ready: Prepared): { names: Set<string>[]; al
     for (const alt of reading.alts[n]) for (const name of people.get(alt) ?? []) found.add(name);
     if (found.size) more.add(otherAlphabet(typed));
     if (keys.length && !reading.places[n]) {
-      const asked = [typed, ...reading.fulls[n]].map((word) => ({ cyrillic: ru.isCyrillic(word), keys: ru.nameKeys(word) }));
+      // an everyday word in small letters is no name in the other alphabet: «где я рос» is not about Ross
+      const everyday = !reading.upper.has(typed) && (ru.COMMON.has(typed) || ru.ORDINARY.has(typed) || ru.looksLikePast(typed));
+      const asked = [...(everyday ? [] : [typed]), ...reading.fulls[n]].map((word) => ({ cyrillic: ru.isCyrillic(word), keys: ru.nameKeys(word) }));
       for (const part of keys) {
         if (asked.some((one) => one.cyrillic !== part.cyrillic && ru.keysMatch(one.keys, part.keys))) {
           found.add(part.name);
@@ -1208,6 +1248,8 @@ type Reading = {
   fulls: string[][];
   /** the place each own word is part of */
   places: (Place | null)[];
+  /** its words with a capital letter, casefolded */
+  upper: Set<string>;
 };
 
 function read(question: string, today?: string): Reading {
@@ -1243,7 +1285,7 @@ function read(question: string, today?: string): Reading {
   const sad = [...feelings].some((word) => SAD.has(word));
   const happy = [...feelings].some((word) => HAPPY.has(word));
   const side = sad && !happy ? 'sad' : happy && !sad ? 'happy' : null;
-  return { years, months, spans, kinds, rest, own, typed, side, feelings, alts, fulls, places };
+  return { years, months, spans, kinds, rest, own, typed, side, feelings, alts, fulls, places, upper };
 }
 
 /** Words a question uses for what it asks, which a typo can't be (ask.py: NEVER_CORRECTED): corrected, "grandma" would
@@ -1298,7 +1340,6 @@ function spelled(typed: string, target: string): string {
   return edits.find((edit) => stem(ONE_WORD.get(edit) ?? edit) === target) ?? target;
 }
 
-/** The words of a list of records by their length in letters, made the first time a typo is looked for. */
 /** Whether a question finds anything at all (ask.py: finds): a word of it in some record (or naming someone), or a kind
  * of record its everyday words point to. */
 function finds(found: Entry[], question: string, today?: string): boolean {
@@ -1333,10 +1374,22 @@ function transliterated(found: Entry[], question: string, today?: string): { que
   return finds(found, russian, today) ? { question: russian, meant } : null;
 }
 
-function byLength(ready: Prepared): Map<number, string[][]> {
+/** The kinds of record whose words are names, places and titles (ask.py: NAMED_IN). */
+const NAMED_IN = new Set(['person', 'trip', 'home', 'photos', 'location history', 'book read', 'watched', 'music', 'LinkedIn']);
+/** The words around the names in those records ("Trip to", "Listened most to"), which name nothing (ask.py: AROUND). */
+const AROUND = new Set('trip days photos photo taken home visited listened watched messages message started left'.split(' ').map(stem));
+
+/** The words a typo may be read as (ask.py: by_length): the names of people, the places and the titles in the records.
+ * Any other word would change what was asked: "cheered" is not "cheese". */
+function byLength(ready: Prepared, found: Entry[]): Map<number, string[][]> {
   if (!ready.byLength) {
     ready.byLength = new Map();
-    for (const word of ready.inHowMany.keys()) {
+    const names = new Set<string>();
+    for (const entry of found) {
+      if (!NAMED_IN.has(entry.kind)) continue;
+      for (const word of words(entry.kind === 'person' ? entry.text.split(': first message')[0] : entry.text)) if (!AROUND.has(word) && !MONTH_WORDS.has(word)) names.add(word);
+    }
+    for (const word of names) {
       const letters = [...word];
       const same = ready.byLength.get(letters.length);
       if (same) same.push(letters);
@@ -1365,15 +1418,29 @@ const TYPO_TARGETS = (() => {
   return out;
 })();
 
+/** The words a question starts with: a typo in one is read as it (ask.py: ASKING). */
+const ASKING = new Set('when where which what whose когда почему зачем сколько откуда'.split(' ').map(stem));
+
 /**
  * The question with its typos corrected, and what was corrected, as [typed, used] (ask.py: corrected). A word that is no
- * word (in no record, not one of the common words of everyday questions, words.ts COMMON) is read as the one word one
- * letter away from it, among the words of the records, the place table's names and the longer stop words: a word of
- * five letters or more (in its base form) by any one change, a word of four only by two swapped letters ("mvoe"), or by
- * any one change into a place ("japn"). Several forms of one place are one word. A word that is in some record, a common
- * word ("doing" is never "going"), or one a question uses for what it asks (NEVER_CORRECTED), is never changed.
+ * word (in no record, not an everyday word, words.ts COMMON and ORDINARY) is read as the one name, place or title of my
+ * life one letter away from it, or a place of the place table, or a question word ("кагда"): a word of five letters or
+ * more (in its base form) by any one change, a word of four by any one change into a place ("japn"). Two swapped letters
+ * ("mvoe"), or one wrong letter inside a word of eight or more («велосипид»), are read as any word of the records. Several
+ * forms of one place are one word. A word that is in some record, an everyday word ("doing" is never "going"), or one a
+ * question uses for what it asks (NEVER_CORRECTED), is never changed.
  */
 export function corrected(found: Entry[], question: string, today?: string): { question: string; meant: [string, string][] } {
+  // one question is corrected by every step of its answer: the last one is kept
+  const had = CORRECTED.get(found);
+  if (had && had.question === question && had.today === today) return had.out;
+  const out = correct(found, question, today);
+  CORRECTED.set(found, { question, today, out });
+  return out;
+}
+const CORRECTED = new WeakMap<Entry[], { question: string; today: string | undefined; out: { question: string; meant: [string, string][] } }>();
+
+function correct(found: Entry[], question: string, today?: string): { question: string; meant: [string, string][] } {
   if (!ru.isCyrillic(question)) {
     const russian = transliterated(found, question, today);
     if (russian) {
@@ -1390,7 +1457,7 @@ export function corrected(found: Entry[], question: string, today?: string): { q
   reading.own.forEach((word, i) => {
     const typed = reading.typed[i];
     if (
-      NEVER_CORRECTED.has(word) || ru.COMMON.has(typed) || ru.looksLikePast(typed) ||
+      NEVER_CORRECTED.has(word) || ru.isReal(typed) || TYPO_TARGETS.get([...word].length)?.get(word) || ru.looksLikePast(typed) ||
       known.some((ready) => [...alts[i]].some((alt) => ready.inHowMany.has(alt))) || meant.some(([seen]) => seen === typed)
     ) {
       return;
@@ -1402,14 +1469,25 @@ export function corrected(found: Entry[], question: string, today?: string): { q
     if (letters.length >= 5 || ([...typed].length >= 5 && ru.isCyrillic(typed))) {
       // a Russian stem is shorter than the word; a short Russian word is only read as a place or a stop word: with no
       // dictionary, "скоро" would become "скопо"
-      for (const ready of ru.isCyrillic(typed) && [...typed].length < 7 ? [] : known) {
-        for (const size of sizes) for (const other of byLength(ready).get(size) ?? []) if (oneEdit(letters, other)) near.add(other.join(''));
+      if (!ru.isCyrillic(typed) || [...typed].length >= 7) {
+        for (const size of sizes) for (const other of byLength(known[0], rest).get(size) ?? []) if (oneEdit(letters, other)) near.add(other.join(''));
       }
-      for (const size of sizes) for (const other of TYPO_TARGETS.get(size)?.keys() ?? []) if (oneEdit(letters, [...other])) extra.add(other);
-    } else if ([...typed].length >= 4) {
-      for (const ready of known) for (const other of byLength(ready).get(letters.length) ?? []) if (swapped(letters, other)) near.add(other.join(''));
+      if (!near.size) {
+        for (const ready of known) {
+          for (const other of ready.inHowMany.keys()) {
+            if (Math.abs(other.length - word.length) > 1) continue;
+            const to = [...other];
+            if (swapped(letters, to) || (letters.length >= 8 && to[to.length - 1] === letters[letters.length - 1] && oneEdit(letters, to))) near.add(other);
+          }
+        }
+      }
       for (const size of sizes) {
-        for (const [other, place] of TYPO_TARGETS.get(size) ?? []) if (place && oneEdit(letters, [...other])) extra.add(other);
+        for (const [other, place] of TYPO_TARGETS.get(size) ?? []) if ((place || ASKING.has(other) || swapped(letters, [...other])) && oneEdit(letters, [...other])) extra.add(other);
+      }
+    } else if ([...typed].length >= 4) {
+      for (const ready of known) for (const other of ready.inHowMany.keys()) if (other.length === word.length && swapped(letters, [...other])) near.add(other);
+      for (const size of sizes) {
+        for (const [other, place] of TYPO_TARGETS.get(size) ?? []) if (place && other[0] === word[0] && oneEdit(letters, [...other])) extra.add(other); // "rain" is not Main
       }
     } else return;
     const all = new Set([...near, ...extra]);
@@ -1440,8 +1518,8 @@ export function corrected(found: Entry[], question: string, today?: string): { q
  * record, "sleeping" points to the sleep records), unless the question names something of its own that no record has, a
  * name or a phrase in quotation marks (specific): "Did I ever go to Mars?" finds nothing at all.
  *
- * Feeling words that lean one way ("sad", "happy") rank the mood records by their word: for "sad" the months that were
- * mostly awful, then bad, then the rest; and a diary line counts as hinted only when it has one of the question's
+ * Feeling words that lean one way ("sad", "happy") rank the mood records by their average: for "sad" the lowest months
+ * first; and a diary line counts as hinted only when it has one of the question's
  * feeling words, so "when was I sad" isn't answered by the earliest diary line.
  *
  * A question that names a person ("how did I end up being friends with Anna?") is about them: their record of the kind
@@ -1496,7 +1574,15 @@ function ranked(found: Entry[], question: string, chat = false, today?: string, 
   const short = months.size > 0 || (spans.length > 0 && spans.every(([first, last]) => last - first < 11)); // a season or a month, not a year
   const scored: Item[] = [];
   const alone: Item[] = [];
-  found.forEach((entry, i) => {
+  // a record with none of the words counts only for its kind or its date: when neither is asked for, the index gives the
+  // others, and the tens of thousands of chat lines are not read one by one
+  let some: Iterable<number> = found.keys();
+  if (chat || (!dated && !kinds.size)) {
+    const at = new Set<number>();
+    for (const word of asked) for (const n of ready.where.get(word) ?? []) at.add(n);
+    some = [...at].sort((a, b) => a - b);
+  }
+  const weigh = (entry: Entry, i: number) => {
     const counts = allCounts[i];
     let score = 0;
     const times = looks.map((look) => {
@@ -1526,8 +1612,8 @@ function ranked(found: Entry[], question: string, chat = false, today?: string, 
     let lean = 1.0;
     if (hinted && side && entry.kind === 'mood') {
       // a feeling with a side: the months on that side first
-      const mood = MOOD_WORD.exec(entry.text)?.[1];
-      lean = mood === MOODS_ON[side][0] ? 3.0 : mood === MOODS_ON[side][1] ? 2.0 : 0.5;
+      const average = moodsOf(entry)?.average ?? null;
+      lean = average === null ? 0.5 : 0.5 + 0.625 * Math.min(4, Math.max(0, side === 'sad' ? 5 - average : average - 1));
     } else if (hinted && side && entry.kind === 'diary') {
       // and only the diary lines that say such a feeling
       hinted = [...reading.feelings].some((word) => counts.get(word));
@@ -1574,7 +1660,8 @@ function ranked(found: Entry[], question: string, chat = false, today?: string, 
         : 4;
     }
     scored.push(item);
-  });
+  };
+  for (const i of some) weigh(found[i], i);
   if (namedWords.size) {
     // the person first, then what names them, then the rest, and the monthly counts of messages last
     const groups = [0, 1, 2, 3, 4, 5].map((place) => scored.filter((item) => item.place === place));
@@ -1671,29 +1758,50 @@ function latest(found: Entry[], question: string, limit = 30, today?: string, hi
  * nothing in particular, and finds nothing, gets the latest records instead (latest).
  */
 export function rank(found: Entry[], given: string, limit = 30, today?: string, marks: Marks = NO_MARKS): Entry[] {
-  const { question } = corrected(found, given, today);
-  const { rest, chats } = parts(found);
-  const reading = read(question, today);
+  const matching = matches(found, given, today);
+  const { question, reading, rest, unknown } = matching;
   const hide = careHidden(marks, question, today);
   if (newest(question, reading)) return latest(rest, question, limit, today, hide);
-  const matched = peopleIn(reading, prepare(rest));
-  const unknown = (alts: Set<string>) => ![...alts].some((word) => prepare(rest).inHowMany.has(word) || prepare(chats).inHowMany.has(word));
-  if (EVER.test(question) && matched.alts.some(unknown)) return [];
-  let main = ranked(rest, question, false, today, matched);
-  if (WHY.test(question)) main = around(rest, main, 1, 8, reading.kinds); // "why" is answered by what the person wrote around the time
-  const side: Scored[] = [];
-  const seen = new Set<string>();
-  const noOne = { names: matched.names.map(() => new Set<string>()), alts: matched.alts }; // chat lines count the same words, but name no one
-  for (const item of chats.length ? ranked(chats, question, true, today, noOne) : []) {
-    const key = casefold(item.entry.text);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    side.push(item);
-  }
+  if (unknown) return [];
+  const { main, side } = matching.lines();
   const share = Math.min(side.length, limit, Math.max(Math.floor(limit / CHAT_SHARE), limit - main.length));
   const chosen = [...main.slice(0, limit - share), ...side.slice(0, share).map((item) => ({ ...item, score: item.score * CHAT_WEIGHT }))];
   if (!chosen.length && !reading.own.length && !reading.kinds.size) return latest(rest, question, limit, today, hide);
   return chosen.sort(order).map((item) => item.entry);
+}
+
+type Matches = { question: string; reading: Reading; rest: Entry[]; unknown: boolean; lines: () => { main: Scored[]; side: Scored[] } };
+const MATCHES = new WeakMap<Entry[], { given: string; today: string | undefined; out: Matches }>();
+
+/** What matches a question, every line scored, kept for the last question asked: the closest five and the thirty by day
+ * are two cuts of one list. */
+function matches(found: Entry[], given: string, today?: string): Matches {
+  const had = MATCHES.get(found);
+  if (had && had.given === given && had.today === today) return had.out;
+  const { question } = corrected(found, given, today);
+  const { rest, chats } = parts(found);
+  const reading = read(question, today);
+  const matched = peopleIn(reading, prepare(rest));
+  const isUnknown = (alts: Set<string>) => ![...alts].some((word) => prepare(rest).inHowMany.has(word) || prepare(chats).inHowMany.has(word));
+  let scored: { main: Scored[]; side: Scored[] } | null = null;
+  const lines = () => {
+    if (scored) return scored;
+    let main = ranked(rest, question, false, today, matched);
+    if (WHY.test(question)) main = around(rest, main, 1, 8, reading.kinds); // "why" is answered by what the person wrote around the time
+    const side: Scored[] = [];
+    const seen = new Set<string>();
+    const noOne = { names: matched.names.map(() => new Set<string>()), alts: matched.alts }; // chat lines count the same words, but name no one
+    for (const item of chats.length ? ranked(chats, question, true, today, noOne) : []) {
+      const key = casefold(item.entry.text);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      side.push(item);
+    }
+    return (scored = { main, side });
+  };
+  const out = { question, reading, rest, unknown: EVER.test(question) && matched.alts.some(isUnknown), lines };
+  MATCHES.set(found, { given, today, out });
+  return out;
 }
 
 /** The records that best match the question, oldest first, as the computer lists them (ask.py: search). Everyday dates
@@ -1711,7 +1819,7 @@ export function summary(found: Entry[], given: string, today?: string, marks: Ma
   const { rest, chats } = parts(found);
   const reading = read(question, today);
   const { times, vague } = timesIn(question, today);
-  const { names } = peopleIn(reading, prepare(rest));
+  const { names, alts } = peopleIn(reading, prepare(rest));
   // my marks (phone-only): someone I said has died and didn't ask about by name is left out of what suggests getting in
   // touch, and is spoken of in the past; someone I keep out of Today is answered and counted like anyone (the owner's
   // decision, Dec 21, 2026: the mark only means the app never brings them up by itself). With no marks the reading is
@@ -1751,10 +1859,28 @@ export function summary(found: Entry[], given: string, today?: string, marks: Ma
     newest: newest(question, reading),
     asked: ru.fold(squash(inFull(casefold(question)))),
     anchor: anchor(rest, question, reading),
-    top: ASKS_WHEN.test(casefold(question)) ? (rank(found, question, 1, today)[0] ?? null) : null,
+    top: ASKS_WHEN.test(casefold(question)) ? told(rank(found, question, 1, today)[0] ?? null, reading, names, alts) : null,
     chats,
     ...people,
   });
+}
+
+/** Words of a "when" question that a note needn't have: "when did I get my cat" is answered by "Adopted Pixel the cat"
+ * (ask.py: LIGHT). */
+const LIGHT = new Set('get go take make have happen come do day time year date moment actually exactly ever really получить взять случиться раз дата появился появилась появилось появились'.split(' ').map(stem));
+
+/** The best match, when it says what the question asks: it has every word of the question's own, and a person the
+ * question names is in the note's title, not only in what comes under it (ask.py: told). "Met Leo: At Anna's birthday
+ * party" doesn't say when I met Anna, and "Started at the bookshop" doesn't say when I quit it. */
+function told(entry: Entry | null, reading: Reading, names: Set<string>[], alts: Set<string>[]): Entry | null {
+  if (!entry) return null;
+  const all = new Set(words(entry.text));
+  const title = entry.kind === 'my note' ? new Set(words(entry.text.split(': ')[0])) : all;
+  const fits = reading.own.every((word, n) => {
+    const said = names[n]?.size ? title : all;
+    return LIGHT.has(word) || [word, ...alts[n], ...reading.alts[n]].some((one) => said.has(one));
+  });
+  return fits ? entry : null;
 }
 
 /** How Ask read a question, for the answer's first line (core/lead.ts): its own words as the search stems them, what
@@ -1771,6 +1897,8 @@ export type Asking = {
   side: string | null;
   why: boolean;
   timed: boolean;
+  /** the months of a question with no year ("in May") */
+  months: Set<number>;
 };
 
 export function asking(found: Entry[], given: string, today?: string): Asking {
@@ -1788,6 +1916,7 @@ export function asking(found: Entry[], given: string, today?: string): Asking {
     side: reading.side,
     why: WHY.test(question),
     timed: reading.years.size > 0 || reading.months.size > 0 || reading.spans.length > 0,
+    months: reading.years.size || reading.spans.length ? new Set() : new Set(reading.months),
   };
 }
 
@@ -1915,10 +2044,11 @@ function shownWith(marks: Marks, hide: ((entry: Entry) => boolean) | null) {
     let shown: Entry | null = entry;
     if (hide?.(entry)) shown = null;
     else if (entry.kind === 'person' && entry.text.includes(': first message ')) {
-      // someone who has died: their line says so, in my words for when
+      // someone who has died: their line says so, in my words for when, and carries no day: the day of our first message
+      // beside "Grandpa died" would read as the day it happened
       const name = entry.text.slice(0, entry.text.indexOf(': first message '));
       const died = goneSaid(marks, name);
-      if (died) shown = { ...entry, text: `${died} ${entry.text.slice(name.length + 2).replace(/^f/, 'F')}` };
+      if (died) shown = { ...entry, day: '', text: `${died} ${entry.text.slice(name.length + 2).replace(/^f/, 'F')}` };
     }
     kept.set(entry, shown);
     return shown;
@@ -2036,6 +2166,8 @@ type Shown = {
   notice?: { title: string; line: string };
   summary?: string;
   alone?: boolean;
+  /** the words may mean someone is in danger (danger.ts): `summary` is how to reach a person now, and nothing else shows */
+  danger?: boolean;
   /** with `alone`: the question only I can answer, as the question card names it ("born"), so the screen can ask me */
   about?: string;
   /** with `summary`: how many of `top` are the lines the sentence rests on */
@@ -2077,6 +2209,10 @@ export async function answer(
   /** my marks (phone-only; marksOf): none on the computer */
   marks: Marks = NO_MARKS,
 ): Promise<Answer> {
+  if (danger(question)) {
+    const russian = inRussian(question);
+    return { kind: 'found', records: [], top: [], alone: true, danger: true, summary: helpText(russian), ...(russian ? { russian } : {}) };
+  }
   const said = summary(found, question, today, marks);
   const { meant } = corrected(found, question, today);
   const russian = inRussian(question);

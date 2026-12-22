@@ -5,15 +5,17 @@
 //
 // Phone only: these rules read what I typed on the phone (mine.ts), so the Python toolkit has no twin of them.
 //
-// For other features: whoIs, isGone, isQuiet, outOfTouch and isClose are the ones to import. Today, Ask and Me should
+// For other features: whoIs, isGone, isQuiet, outOfTouch, isClose, phoneOf and alsoCalled are the ones to import. Today, Ask and Me should
 // never suggest getting in touch with someone for whom outOfTouch is true, and never count at them.
 
 import type { Entry } from './ask.ts';
+import { telLink } from './call.ts';
 import { inCare } from './chapters.ts';
 import { when } from './dates.ts';
 import type { Life, Person } from './life.ts';
-import { marked, mineKey, said, type Mine } from './mine.ts';
+import { marked, mineKey, said, saidUnder, type Mine } from './mine.ts';
 import { firstName, names, personLine, type Named } from './person.ts';
+import { joinedInto, namesKey, nameWords as wordsOf, plainFirst, shortForms } from './same.ts';
 import type { Pair } from './twin.ts';
 
 // ---------- my marks ----------
@@ -50,14 +52,80 @@ export function isClose(mine: Mine, name: string): boolean {
   return marked(mine, mineKey.personClose(name));
 }
 
-/** The stores that keep what I typed into a person's fields before Keep (ui/me/typing.ts), one per field so two fields
+/** The number I typed to call this person, or null: none typed, or they have died (then nothing offers to call; the number
+ * itself is kept, and is back if I marked it by mistake). */
+export function phoneOf(mine: Mine, name: string): string | null {
+  return isGone(mine, name) ? null : said(mine, mineKey.personPhone(name));
+}
+
+/** What to say when what I typed can't be called, or null when it can. Empty is fine: it takes the number off. */
+export function numberProblem(typed: string): string | null {
+  if (!typed.trim() || telLink(typed)) return null;
+  return 'The phone can\u2019t call that. It takes digits, with a + in front for another country.';
+}
+
+/** The words around someone's number. `once` is said in the field, where I type it, and nowhere else. */
+export function numberWords(first: string): { add: string; field: string; once: string; change: string } {
+  return {
+    add: `Add a phone number for ${first}`,
+    field: `Phone number for ${first}`,
+    once: `Selfkeeper sends the number nowhere. A button here then calls ${first} with the phone's own dialer.`,
+    change: `Change the phone number for ${first}`,
+  };
+}
+
+/** The other names I call someone, as I typed them ("Ivan Petrovich, Gramps"), one by one. */
+export function alsoCalled(mine: Mine, name: string): string[] {
+  const typed = said(mine, namesKey(name));
+  return typed ? [...new Set(typed.split(/[,;\n]/).map((one) => one.trim()).filter(Boolean))] : [];
+}
+
+const firstsKept = new WeakMap<readonly Person[], Map<string, number>>();
+
+/**
+ * The other names my own lines may use for this person, for person.ts: mentions. The names I typed (alsoCalled); a name I
+ * joined to this one, and its first word; and the short forms of their first name ("Anya" for Anna), both only when nobody
+ * else in my chats has that first name in any form, so a line about one Anna never lands on another's page. None for a group chat.
+ */
+export function calledNames(mine: Mine, person: Pick<Person, 'name' | 'group'>, people: readonly Person[]): string[] {
+  if (person.group) return [];
+  let firsts = firstsKept.get(people);
+  if (!firsts) {
+    firsts = new Map();
+    for (const other of people) {
+      const word = other.group ? undefined : wordsOf(other.name)[0];
+      if (word) firsts.set(plainFirst(word), (firsts.get(plainFirst(word)) ?? 0) + 1);
+    }
+    firstsKept.set(people, firsts);
+  }
+  const out = new Set(alsoCalled(mine, person.name));
+  const first = firstName({ name: person.name, group: false });
+  if (firsts.get(plainFirst(wordsOf(first)[0] ?? '')) === 1) for (const form of shortForms(first)) out.add(form);
+  for (const joined of joinedInto(mine, person.name)) {
+    out.add(joined);
+    const word = firstName({ name: joined, group: false });
+    const plain = plainFirst(wordsOf(word)[0] ?? '');
+    if (word !== joined && (firsts.get(plain) ?? 0) <= (plain === plainFirst(wordsOf(first)[0] ?? '') ? 1 : 0)) out.add(word);
+  }
+  out.delete(person.name);
+  return [...out];
+}
+
+/** My lines about a day ("One line about today") as lines of my life, for mentions: they are kept with my words, not with
+ * my notes, so a page has to ask for them. Oldest first. */
+export function dayLines(mine: Mine): Entry[] {
+  return saidUnder(mine, 'day:')
+    .filter(([day]) => /^\d{4}-\d{2}-\d{2}$/.test(day))
+    .map(([day, text]) => ({ day, kind: 'my line', text }))
+    .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+}
+
+/** The stores that keep what I typed into a person's fields before Save (ui/me/typing.ts), one per field so two fields
  * on one page never write over each other; inside, by the field's key in mine.ts, so each person has their own. */
 export const WHO_TYPING = 'person-is-typing';
 export const GONE_TYPING = 'person-gone-typing';
-
-/** My own key for "I said no to choosing my people for now": People invites it only until then. Not one of mine.ts's
- * keys yet; the lead may move it there. */
-export const MY_PEOPLE_ASKED = 'people:my-people-asked';
+export const PHONE_TYPING = 'person-phone-typing';
+export const NAMES_TYPING = 'person-names-typing';
 
 const AT = /^(?:in|on|at|around|about|last|this|early|late|yesterday|today|recently|в|во|на|около|вчера|недавно)(?:\s|$)/iu;
 
@@ -81,9 +149,10 @@ export function goneLine(person: Named, whenSaid: string | null): string {
  * The words around who someone is to me, in the right tense: "Who is Anna to me?" for someone living, "Who was Grandpa
  * to me?" once I said he has died, as the question card already asks it. `ask` is the link and the field's heading,
  * `field` the field's spoken name, `change` what the row with my words says it does, `close` the spoken name of the "One
- * of my people" box (no tense: he can still be one of my people).
+ * of my people" box (no tense: he can still be one of my people). A group chat is not a who: "What is this group?".
  */
-export function whoWords(first: string, gone: boolean): { ask: string; field: string; change: string; close: string } {
+export function whoWords(first: string, gone: boolean, group = false): { ask: string; field: string; change: string; close: string } {
+  if (group) return { ask: 'What is this group?', field: `What ${first} is`, change: `Change what ${first} is`, close: `One of my people: ${first}` };
   const be = gone ? 'was' : 'is';
   return {
     ask: `Who ${be} ${first} to me?`,
@@ -94,45 +163,21 @@ export function whoWords(first: string, gone: boolean): { ask: string; field: st
 }
 
 /**
- * The words around saying someone has died, low on their page: `say` is the link, worded as something I do ("Say that
- * Anna has died"), so the row is never taken for news about her; `ask` is the line over the field for when, `field` the
- * field's spoken name.
+ * The words around saying someone has died, low on their page: `say` is the row, worded as something I do ("Say that
+ * Anna has died"), so it is never taken for news about her; `back` says before I do it that it can be undone; `ask` is the
+ * line over the field for when, `field` the field's spoken name, `example` what the empty field shows, said to be one; and
+ * `save` and `change` are the buttons, each saying what it does.
  */
-export function diedWords(first: string): { say: string; ask: string; field: string } {
+export function diedWords(first: string): { say: string; back: string; ask: string; field: string; example: string; save: string; change: string } {
   return {
     say: `Say that ${first} has died`,
+    back: 'I can take this back here at any time.',
     ask: `When ${first} died, in my words, if I want to say.`,
     field: `When ${first} died, if I want to say`,
+    example: 'For example, March 2024',
+    save: `Save that ${first} has died`,
+    change: `Save when ${first} died`,
   };
-}
-
-/** The people I chose, A to Z; group chats too if I chose them. One look per person. */
-export function myPeople(people: Person[], mine: Mine): Person[] {
-  return people.filter((person) => isClose(mine, person.name)).sort((a, b) => a.name.localeCompare(b.name));
-}
-
-/**
- * Who People suggests as my people when I've chosen nobody yet: the few I wrote with most in the last year of my chats
- * (the twelve months up to my newest one, not up to today, so an old copy still has a last year), never a group chat,
- * never someone who died or that I keep out of Today, never someone already chosen. Most first. Only a suggestion: each
- * is added by my own tap.
- */
-export function suggestClose(life: Pick<Life, 'months' | 'people'>, mine: Mine, limit = 4): string[] {
-  let newest = '';
-  for (const [month, view] of life.months) if (view.talk.length && month > newest) newest = month;
-  if (!newest) return [];
-  const from = `${Number(newest.slice(0, 4)) - 1}${newest.slice(4, 7)}`;
-  const groups = new Set(life.people.filter((p) => p.group).map((p) => p.name));
-  const total = new Map<string, number>();
-  for (const [month, view] of life.months) {
-    if (month <= from || month > newest) continue;
-    for (const [name, n] of view.talk) if (!groups.has(name)) total.set(name, (total.get(name) ?? 0) + n);
-  }
-  return [...total]
-    .filter(([name]) => !outOfTouch(mine, name) && !isClose(mine, name))
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .slice(0, limit)
-    .map(([name]) => name);
 }
 
 // ---------- who they are to me: suggestions from my own lines ----------
@@ -314,7 +359,9 @@ export function howWeMet(life: Pick<Life, 'months'>, person: Named, mine: Mine =
 export type BeforeCall = {
   /** "Last time, Aug 21, 2025", or "We last wrote on Aug 28, 2025." when my last answer is older than that */
   last: string;
-  /** "Anna wrote: Happy birthday!!", or "On Aug 21, 2025, Anna wrote: Happy birthday!!" */
+  /** "Before that, on Aug 21, 2025:", over the words when they are older than our last message; null when they are from it */
+  before: string | null;
+  /** "Anna wrote: Happy birthday!!" */
   theirs: string | null;
   /** "I answered: thank you!! cake at mine on Sunday" */
   mine: string | null;
@@ -324,8 +371,9 @@ export type BeforeCall = {
 
 /**
  * What I'd want to remember before I call: the last thing we said and when, from my newest reply to them (`latest`, from
- * lastReplies), and how we met. When my newest reply is older than our last message, it says both dates so "last time"
- * never claims more than the life has: "We last wrote on Aug 28, 2025. On Aug 21, 2025, Anna wrote: ...".
+ * lastReplies), and how we met. When my newest reply is older than our last message, the words get a line of their own
+ * with their date, so they are never taken for the last thing we wrote: "We last wrote on Jun 25, 2024." and then "Before
+ * that, on Nov 17, 2023:". The life keeps only the messages I replied to, so the last one's words may not be there.
  */
 export function beforeCall(
   person: Named & Pick<Person, 'last'>,
@@ -334,13 +382,32 @@ export function beforeCall(
 ): BeforeCall {
   const first = firstName(person);
   const metLine = met ? `How we met, from my note of ${when(met.day)}: ${end(met.words)}` : null;
-  if (!latest) return { last: `We last wrote on ${when(person.last)}.`, theirs: null, mine: null, met: metLine };
-  if (latest.day === person.last) return { last: `Last time, ${when(latest.day)}`, theirs: `${first} wrote: ${latest.said}`, mine: `I answered: ${latest.reply}`, met: metLine };
+  if (!latest) return { last: `We last wrote on ${when(person.last)}.`, before: null, theirs: null, mine: null, met: metLine };
+  const same = latest.day === person.last;
   return {
-    last: `We last wrote on ${when(person.last)}.`,
-    theirs: `On ${when(latest.day)}, ${first} wrote: ${latest.said}`,
+    last: same ? `Last time, ${when(latest.day)}` : `We last wrote on ${when(person.last)}.`,
+    before: same ? null : `Before that, on ${when(latest.day)}:`,
+    theirs: `${first} wrote: ${latest.said}`,
     mine: `I answered: ${latest.reply}`,
     met: metLine,
+  };
+}
+
+/** How many of my replies a person's page shows under the card and their warm words. */
+export const REPLIES_SHOWN = 3;
+
+/**
+ * Each exchange once on a page: `card` is the reply the card on top shows (null when there is none, as on the page of
+ * someone who has died), `warm` their warmest words, `replies` my latest replies, more than are shown. Warm words the card
+ * has are left out, then my replies to anything already above.
+ */
+export function eachOnce(card: Pair | null, warm: Warm[], replies: Pair[]): { warm: Warm[]; replies: Pair[] } {
+  const same = (text: string) => text.trim().toLowerCase().replace(/\s+/g, ' ');
+  const shown = new Set(warm.map((one) => same(one.said)));
+  if (card) shown.add(same(card.said));
+  return {
+    warm: card ? warm.filter((one) => same(one.said) !== same(card.said)) : warm,
+    replies: replies.filter((pair) => !shown.has(same(pair.said))).slice(0, REPLIES_SHOWN),
   };
 }
 

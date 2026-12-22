@@ -80,7 +80,7 @@ export function CareMark({ time, onMarked }: { time: string; onMarked?: () => vo
           {`It stays closed until I choose to open it, and doesn't come up by itself in my memories.`}
         </T>
         <TextInput
-          style={[styles.field, { backgroundColor: c.field, color: c.ink }]}
+          style={[styles.field, { backgroundColor: c.field, borderWidth: 1, borderColor: c.soft, color: c.ink }]}
           value={line}
           onChangeText={setLine}
           placeholder="A few words of my own, if I want"
