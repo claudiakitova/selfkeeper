@@ -7,7 +7,7 @@
 
 import { router, type Href } from 'expo-router';
 import { useMemo, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Keyboard, StyleSheet, TextInput, View } from 'react-native';
+import { AccessibilityInfo, Keyboard, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { fileNotes } from '../../core/about.ts';
 import { QUESTION_LABEL, questionChoices } from '../../core/today.ts';
@@ -123,9 +123,28 @@ function Ask({
   const choices = questionChoices(full);
   return (
     <Framed full={full}>
-      <T kind={full ? 'heading' : 'subheading'} header>
-        {question.words}
-      </T>
+      {full ? (
+        <T kind="heading" header>
+          {question.words}
+        </T>
+      ) : (
+        // on Today the question itself opens its own page, with the bigger field and the other choices; what I typed goes
+        // with it (ui/questions/typing.ts)
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={question.words}
+          accessibilityHint="Opens the question on its own page"
+          onPress={() => router.push('/question' as Href)}
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, opacity: pressed ? 0.6 : 1 })}
+        >
+          <View style={{ flexShrink: 1 }}>
+            <T kind="subheading" header>
+              {question.words}
+            </T>
+          </View>
+          <Icon name="chevron" size={14} color={c.faint} />
+        </Pressable>
+      )}
       {question.why ? (
         <T kind="small" soft>
           {question.why}
