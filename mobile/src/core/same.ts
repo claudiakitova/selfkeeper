@@ -11,6 +11,7 @@
 //
 // Phone only: these rules read what I typed on the phone (mine.ts), so the Python toolkit has no twin of them.
 
+import { count } from './dates.ts';
 import type { Life, Person } from './life.ts';
 import { marked, mineKey, said, type Mine } from './mine.ts';
 import { casefold } from './text.ts';
@@ -371,4 +372,28 @@ export function sameSuggestions(pairs: Maybe[], mine: Mine, later: ReadonlySet<s
     const key = notSameKey(pair.keep, pair.join);
     return !marked(mine, key) && !later.has(key) && gone(pair.keep) === gone(pair.join);
   });
+}
+
+// ---------- the words on screen ----------
+
+/** What tells two names apart when I'm asked if they are one person: "1,122 messages, 2021 to 2025" ("in 2024" for one
+ * year). No source: the readers don't keep which app a chat came from. */
+export function sameLine(person: Pick<Person, 'messages' | 'first' | 'last'>): string {
+  const from = person.first.slice(0, 4);
+  const until = person.last.slice(0, 4);
+  return `${count(person.messages, 'message')}, ${from === until ? `in ${from}` : `${from} to ${until}`}`;
+}
+
+/** The line over the choice of a name, once I picked who this is: what will happen, in plain words. */
+export function joinWords(here: string, other: string): { line: string; keepHere: string; keepOther: string } {
+  return {
+    line: `${here} and ${other} will be one person, with all our messages and my words about them on one page. Which name should it show?`,
+    keepHere: `Show as ${here}`,
+    keepOther: `Show as ${other}`,
+  };
+}
+
+/** The suggestion card's line under the two names. */
+export function suggestWords(pair: Maybe): string {
+  return `If they are one person, I'll see them as ${pair.keep}.`;
 }

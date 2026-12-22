@@ -22,7 +22,10 @@ import {
   nameWords,
   notSameKey,
   sameKey,
+  sameLine,
   sameSuggestions,
+  joinWords,
+  suggestWords,
   sameText,
 } from '../src/core/same.ts';
 
@@ -210,4 +213,16 @@ test('"These are two different people": each is back with their own messages and
   assert.equal(back.people.get('Leo H.')?.messages, 4);
   assert.equal(whoIs(hideJoined(apart, sameText(apart)), 'Leo H.'), 'Leo on Instagram');
   assert.deepEqual(directlyJoined(apart, 'Leo Hart'), []);
+});
+
+// ---------- the words on screen ----------
+
+test('the words: one line per name, which name it will show, no em dashes', () => {
+  assert.equal(sameLine({ messages: 1122, first: '2021-03-14', last: '2025-08-28' }), '1,122 messages, 2021 to 2025');
+  assert.equal(sameLine({ messages: 1, first: '2024-02-01', last: '2024-05-01' }), '1 message, in 2024');
+  const words = joinWords('Leo Hart', 'Leo H.');
+  assert.equal(words.keepHere, 'Show as Leo Hart');
+  assert.equal(words.keepOther, 'Show as Leo H.');
+  assert.equal(suggestWords({ keep: 'Anna Berg', join: 'anna.berg.design' }), "If they are one person, I'll see them as Anna Berg.");
+  for (const line of [words.line, suggestWords({ keep: 'a', join: 'b' })]) assert.ok(!line.includes('\u2014') && !line.includes('!'));
 });
