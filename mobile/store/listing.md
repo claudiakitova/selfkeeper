@@ -14,42 +14,40 @@ A digital self on your phone
 
 ## Promotional text (170)
 
-Selfkeeper puts your photos, chats and posts together into your digital self: everything about you in one place, on your phone. Nothing is sent anywhere.
+Your photos, chats and posts, put together on your phone into one life you can read, ask and correct. No account, and nothing is sent anywhere.
 
 ## Description (4,000)
 
-Selfkeeper makes your digital self on your phone: everything about you in one place. Your photos, chats and posts are held by a dozen companies, and you only see them through their apps. Selfkeeper puts them together, for you to read and correct.
+Selfkeeper puts your life together on your phone from what you already have: your photos, chats, posts, notes, music, sleep and mood. Your data is held by a dozen companies, and you only see it through their apps. Selfkeeper brings it into one place, for you to read, ask and correct.
 
 It starts with your photos. Selfkeeper reads the day and place of each one and works out your months, where you lived and your trips, in a minute or two. Then you ask each company for a copy of your data, and your chats, posts, music and more join as the copies arrive.
 
 Nothing leaves your phone. There's no account, no Selfkeeper server, no ads and no tracking. Your pictures are never copied, changed or sent anywhere.
 
-WHAT IT GIVES YOU
-• Your story, month by month: where you were, who you talked to most, what you listened to, watched and read, and what you posted.
-• Your trips, worked out for you: "Lisbon (Portugal), Aug 13–21, 2021, 9 days, 22 photos".
-• Where you lived, year by year. If Selfkeeper guesses wrong, say where you lived, and that wins.
-• Your life so far: your years, people, trips, countries and homes, your first photo, your longest trip.
-• On this day: what happened on today's date in other years.
-• Answers about your life: type or say "When did I meet Leo?" and see what your notes and chats say. With Apple Intelligence, the answer is written for you too, on the phone.
-• Now: who you're in touch with lately, anniversaries coming up, and the plans you write down.
-• Notes of your own: a move, a job, a person, a birth, a loss. They come first in every month.
-• Plain words and real dates, easy to read on a hard day. Large text and dark mode follow your phone's settings.
+WHAT YOU SEE
+• Me: a few lines about who you are, drafted from your life and corrected by you, and one field to ask anything about your life.
+• Today: what happened on this date in other years, one line about today that comes back next year, one question a day about what no service knows, birthdays coming up, and someone you haven't written to in a while.
+• My story: your life in chapters you can name, each year in one line, your trips with their own pages, and where you lived.
+• People: the few people who matter most at the top, a page for each person with their kind words to you, and the same person under two names joined into one.
+
+WHEN YOU ASK
+Type or say "When did I meet Leo?" or "Where did I go in 2023?" and get one short answer from your own notes, chats and posts, with the lines it came from. When your data doesn't know, it says so and lets you write the answer down. Russian questions are understood too. With Apple Intelligence, answers and draft replies are written on the phone.
+
+FOR A HARD DAY
+"I'm having a hard day" shows who you are, today's date and your people in large, calm type, with notes you wrote to yourself on a better day. "Something good" shows one kind message or photo at a time, with nothing to type. You can mark someone who has died, keep someone out of what the app brings up by itself, or ask it to handle a year with care: then it stays closed until you open it.
 
 HOW LONG IT TAKES
-Your photos give it your months, homes and trips today. For the rest, Selfkeeper shows you, step by step, how to ask Google, Instagram, Facebook, WhatsApp, Telegram, Spotify, Netflix, LinkedIn, X, ChatGPT and more for a copy of your data. Some copies are ready right away and most within a few days; Spotify and Netflix can take up to a month. When a copy arrives, add it, and Selfkeeper reads it on your phone. Big zips are fine: it keeps only the text parts, never the photos or videos inside.
-
-UNDER THE HOOD
-Places are worked out offline, from a list of towns inside the app. What Selfkeeper keeps is in its own folder on your phone, backed up with the rest of it. With Apple Intelligence, answers are written on the phone. The rules are the same as in the Selfkeeper computer app, and the code is open.
+Your photos give it your months, homes and trips today. For the rest, Selfkeeper shows you, step by step, how to ask Google, Instagram, Facebook, WhatsApp, Telegram, Spotify, LinkedIn, X, ChatGPT and more for a copy of your data. Some copies are ready right away and most within a few days. When a copy arrives, add it, and Selfkeeper reads it on your phone. Big zips are fine: it keeps only the text parts, never the photos or videos inside.
 
 LOOK AROUND FIRST
 Not ready to share anything? Look around a made-up life first: her photos, chats, posts and music.
 
 FREE AND OPEN
-Selfkeeper is free and open source. There's also a Selfkeeper computer app: github.com/claudiakitova/selfkeeper
+Selfkeeper is free and open source. Delete everything at any time from Settings. There's also a Selfkeeper computer app: github.com/claudiakitova/selfkeeper
 
 ## Keywords (100)
 
-timeline,memories,on this day,journal,diary,trips,life story,chats,photo places,private,archive
+memories,on this day,journal,diary,life story,timeline,trips,chats,private,offline,archive
 
 ## Category
 
@@ -67,4 +65,4 @@ Primary: Lifestyle. Secondary: Photo & Video.
 
 ## What's new (version 0.1.0)
 
-The first version: your digital self on your phone, made from your photos and the copies of your data you add, with your months, trips, homes, people, On this day, answers to your questions, and notes and plans of your own.
+The first version: your life on your phone, from your photos and the copies of your data you add. Me, Today, My story and People; answers to your questions in a short sentence; a page for a hard day; and everything stays on the phone.
