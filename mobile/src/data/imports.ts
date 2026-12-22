@@ -3,6 +3,7 @@
 // A big zip is never loaded whole: only the files inside that Selfkeeper reads are taken out of it.
 
 import { Directory, File, Paths } from 'expo-file-system';
+import { Image } from 'expo-image';
 import { Platform } from 'react-native';
 
 import { bump, suffixOf, wanted, type Counter, type ExportFile } from '../core/readers.ts';
@@ -168,6 +169,8 @@ export function clearLeftovers(list: Download[] | null, never?: string): void {
     for (const one of new Directory(at).list()) if (one instanceof Directory && one.name.endsWith('-Inbox')) quietly(() => one.delete());
   });
   forgetFetched();
+  // earlier versions let the picture library keep copies of the photos I looked at; now none are made, so the old ones go
+  void Image.clearDiskCache().catch(() => undefined);
 }
 
 export async function loadReading(): Promise<Reading> {
