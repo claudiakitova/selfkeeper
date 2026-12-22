@@ -1,20 +1,20 @@
 // A month of my mood diary, as Ask reads it: how many days, how many of each mood, their average, and the month's mood
 // in words that are true. The same as toolkit/lifekeeper/moods.py. "Mostly" is said only for more than half the days;
-// a tie names both. My best and lowest months go by the average of the days I marked, the same way and with the same
-// numbers as What made me well (well.ts).
+// a tie names both. My best and lowest months go by the average of the days I marked, by the same
+// rule as What made me well (well.ts).
 //
 // Ask's line for a month carries its days (`moods`), so an answer can count the days of one trip, not the whole month.
 // A line without them (made by hand) is read from its words.
 
 import { mostCommon } from './life.ts';
 import { casefold } from './text.ts';
+import { moodMonths, ranked } from './well.ts';
 
 /** Mood words with their numbers, as What made me well has them (well.ts: WORDS). */
 const WORDS = new Map([['rad', 5], ['great', 5], ['good', 4], ['meh', 3], ['okay', 3], ['ok', 3], ['bad', 2], ['awful', 1], ['terrible', 1]]);
 /** The mood app's own words said plainly: "rad" and "meh" are its words, not mine. */
 const PLAIN = new Map([['rad', 'very good'], ['meh', 'okay'], ['ok', 'okay']]);
 const RUSSIAN = new Map([['very good', 'очень хорошо'], ['great', 'отлично'], ['good', 'хорошо'], ['okay', 'так себе'], ['bad', 'плохо'], ['awful', 'ужасно'], ['terrible', 'ужасно']]);
-const MIN_DAYS = 5; // a month has a best or lowest place only with this many marked days (well.ts: MIN_DAYS)
 
 export type Moods = {
   /** how many days have a mood */
@@ -120,14 +120,16 @@ export function daysByMood(moods: Moods, russian = false): string {
 }
 
 /**
- * My best and lowest months of some, by the average of their days, the clearest first: up to three of the top and the
- * bottom third (well.ts: ranked). Two months or more are needed, and an average that isn't the same everywhere.
+ * My best and lowest months of some, by the one rule What made me well has (well.ts: moodMonths, ranked), the clearest
+ * first, three at most. None when too few months have enough days, or every month's average is the same.
  */
 export function bestAndLowest<T extends { day: string }>(months: [T, Moods][]): { best: T[]; lowest: T[] } {
-  const rated = months.filter(([line, moods]) => moods.average !== null && line.day.length === 7);
-  const enough = rated.filter(([, moods]) => moods.days >= MIN_DAYS);
-  const order = (enough.length > 1 ? enough : rated).sort((a, b) => (a[1].average as number) - (b[1].average as number) || (a[0].day < b[0].day ? -1 : 1));
-  if (order.length < 2 || order[0][1].average === order[order.length - 1][1].average) return { best: [], lowest: [] };
-  const most = Math.min(3, Math.max(1, Math.floor(order.length / 3)));
-  return { best: order.slice(-most).reverse().map(([line]) => line), lowest: order.slice(0, most).map(([line]) => line) };
+  const lines = new Map(months.filter(([line]) => line.day.length === 7).map(([line]) => [line.day, line]));
+  const days = new Map(
+    months.map(([line, moods]) => [line.day, moods.times.flatMap(([mood, n]) => Array.from({ length: n }, () => [line.day, String(moodNumber(mood) ?? mood)] as [string, string]))]),
+  );
+  const rated = moodMonths(new Map([...days].filter(([month]) => lines.has(month))));
+  if (!rated.length || rated.every((month) => month[1] === rated[0][1])) return { best: [], lowest: [] };
+  const named = (kind: 'good' | 'hard') => ranked(rated, kind).slice(0, 3).map((month) => lines.get(month) as T);
+  return { best: named('good'), lowest: named('hard') };
 }

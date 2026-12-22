@@ -2069,7 +2069,9 @@ def best_month(found, reading):
     low = bool(LOW_MONTH.search(asked))
     group = best_and_lowest(months)[1 if low else 0]
     if not group:
-        return None
+        if russian:
+            return f"Мой дневник настроения пока не говорит, какой месяц был {'самым тяжёлым' if low else 'лучшим'}.", []
+        return f"My mood diary doesn't say yet which month was my {'lowest' if low else 'best'}.", []
     named = [when(record["day"]) for record in group]
     # "my best month" is one, and the next after it are said as next
     single = not re.search(r"(?<!\w)месяц(?:ы|ев|ами|ах)(?!\w)" if russian else r"\bmonths\b", asked)

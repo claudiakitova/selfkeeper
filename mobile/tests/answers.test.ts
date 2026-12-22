@@ -75,7 +75,7 @@ const SAID: [string, string][] = [
   ["when was I happiest", "From January 2023 to August 2025 I marked my mood on 448 days: 63 were very good, 182 good, 106 okay, 84 bad and 13 awful. My best months were May 2023, Jun 2023 and Apr 2025, and my lowest were Dec 2023, Jan 2025 and Nov 2023."],
   ["when was i sad", "From January 2023 to August 2025 I marked my mood on 448 days: 63 were very good, 182 good, 106 okay, 84 bad and 13 awful. My lowest months were Dec 2023, Jan 2025 and Nov 2023, and my best were May 2023, Jun 2023 and Apr 2025."],
   ["was I happy last year?", "In 2025 I marked my mood on 112 days: 16 were very good, 48 good, 26 okay, 19 bad and 3 awful. My best months were Apr 2025 and Mar 2025, and my lowest were Jan 2025 and May 2025."],
-  ["Was I stressed in the spring of 2024?", "From March to May 2024 I marked my mood on 42 days: 4 were very good, 23 good, 8 okay and 7 bad. My lowest month was Apr 2024, and my best was May 2024."],
+  ["Was I stressed in the spring of 2024?", "From March to May 2024 I marked my mood on 42 days: 4 were very good, 23 good, 8 okay and 7 bad."],
   ["how did I feel in May 2024", "In May 2024 I marked my mood on 14 days, mostly good."],
   ["am I sleeping worse than I used to?", "In my latest 3 months with a sleep record, Apr 2025 to Jun 2025, I slept 7 h 16 min a night on average. In the 15 months with a record before that, Jan 2024 to Mar 2025, I slept 7 h 10 min. That is about the same as before."],
   ["do I walk less than before", "In my latest 3 months with a steps record, Apr 2025 to Jun 2025, I walked 7,431 steps a day on average. In the 15 months with a record before that, Jan 2024 to Mar 2025, I walked 6,514 steps. That is more than before."],

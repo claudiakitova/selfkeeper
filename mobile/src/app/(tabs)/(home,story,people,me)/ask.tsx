@@ -23,7 +23,7 @@ import { answer, examples, goneSaid } from '../../../core/ask.ts';
 import { marksOf, ownRecords, withOwn } from '../../../core/mywords.ts';
 import { danger, helpWords } from '../../../core/danger.ts';
 import { lead, type LeadLife } from '../../../core/lead.ts';
-import { askLife, landing, questionById } from '../../../core/questions.ts';
+import { askKey, askLife, landing, questionById, yearProblem } from '../../../core/questions.ts';
 import { count, localDay } from '../../../core/dates.ts';
 import { draft, first, pairs, type First, type Turn } from '../../../core/twin.ts';
 import { undatedFor, undatedLine } from '../../../core/undated.ts';
@@ -96,7 +96,7 @@ export default function Ask() {
   const replies = useMemo(() => pairs(files), [files]);
   // what the first answer needs besides the lines: what I typed, today, the people and their words to me (core/lead.ts)
   const leadLife = useMemo<LeadLife | null>(
-    () => (life ? { found, mine, today, people: life.people, pairs: replies } : null),
+    () => (life ? { found, mine, today, people: life.people, months: life.months, pairs: replies } : null),
     [life, found, mine, today, replies],
   );
   // my replies are already here, as what I answered before: the lines of my life come without the chat lines
@@ -189,10 +189,21 @@ export default function Ask() {
         hint: asked.hint || (id.startsWith('person:') ? 'A few words' : ''),
         askYear: Boolean(asked.askYear),
         keep: (words, year) => {
+          // a year that can't be is said, and nothing is kept until it's right, as on the question's own page
+          const wrong = yearProblem(asked, words, year, asks, mine, today);
+          if (wrong) {
+            announce(wrong);
+            return wrong;
+          }
           const land = landing(asked, words, year, asks, mine, today);
-          if (land.note) saveNote({ id: newId(), ...land.note });
+          if (land.note) {
+            const id = newId();
+            saveNote({ id, ...land.note });
+            setMine(askKey.note(asked.id), id); // so correcting or removing the answer does the same to the note
+          }
           for (const [key, value] of land.keep) setMine(key, value);
           announce(land.said);
+          return null;
         },
         again: () => ask(question),
       };

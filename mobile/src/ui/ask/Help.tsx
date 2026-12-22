@@ -22,9 +22,9 @@ const NO_PEOPLE: never[] = [];
 
 /** `worried`: someone else wrote it to me. `calm` is left out where the screen has said something of its own. */
 export function Help({ lang = 'en', worried = false, calm = true }: { lang?: Lang; worried?: boolean; calm?: boolean }) {
-  const { life, mine } = useLife();
+  const { life, mine, today } = useLife();
   const say = helpWords(lang === 'ru');
-  const { call, near } = useMemo(() => help({ people: life?.people ?? NO_PEOPLE, mine }, marksOf(mine)), [life, mine]);
+  const { call, near } = useMemo(() => help({ people: life?.people ?? NO_PEOPLE, months: life?.months, mine, today }, marksOf(mine)), [life, mine, today]);
   return (
     <View style={{ gap: 14 }}>
       {calm ? (

@@ -1998,7 +1998,9 @@ const bestMonth: Shape = (found, reading) => {
   if (!months?.length) return null;
   const low = LOW_MONTH.test(asked);
   const group = bestAndLowest(months)[low ? 'lowest' : 'best'];
-  if (!group.length) return null;
+  if (!group.length) {
+    return { text: russian ? `Мой дневник настроения пока не говорит, какой месяц был ${low ? 'самым тяжёлым' : 'лучшим'}.` : `My mood diary doesn't say yet which month was my ${low ? 'lowest' : 'best'}.`, records: [] };
+  }
   const named = group.map((entry) => when(entry.day));
   // "my best month" is one, and the next after it are said as next
   const single = russian ? !/(?<![\p{L}])месяц(?:ы|ев|ами|ах)(?![\p{L}])/u.test(asked) : !has('\\bmonths\\b', asked);

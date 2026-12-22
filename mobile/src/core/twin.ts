@@ -125,36 +125,48 @@ const baseForms = (text: string) => (text.match(WORD) ?? []).map((word) => stem(
 
 const lines = (text: string) => text.trim().split('\n').map((each) => each.split(' = ') as [string, string]);
 
-/** A word's base form → the English word's. */
-const SAME_WORD = new Map<string, string>();
-for (const [english, others] of lines(SAME_WORDS)) for (const other of others.split(', ')) SAME_WORD.set(stem(casefold(other)), stem(english));
-
-/** A phrase's first word → (its words, the English words), the longest first: "с днем рождения" before "день рождения". */
-const PHRASE_START = new Map<string, [string[], string[]][]>();
-for (const [english, others] of lines(SAME_PHRASES)) {
-  for (const other of others.split(', ')) {
-    const said = baseForms(other);
-    const ways = PHRASE_START.get(said[0]) ?? [];
-    ways.push([said, baseForms(english)]);
-    PHRASE_START.set(said[0], ways);
+type Tables = {
+  /** a word's base form → the English word's */
+  same: Map<string, string>;
+  /** a phrase's first word → (its words, the English words), the longest first: "с днем рождения" before "день рождения" */
+  phrases: Map<string, [string[], string[]][]>;
+  filler: Set<string>;
+};
+let made: Tables | null = null;
+/** The word tables, made when first needed: made at once, they would need ask.ts to be read before this file. */
+function tables(): Tables {
+  if (made) return made;
+  const same = new Map<string, string>();
+  for (const [english, others] of lines(SAME_WORDS)) for (const other of others.split(', ')) same.set(stem(casefold(other)), stem(english));
+  const phrases: Tables['phrases'] = new Map();
+  for (const [english, others] of lines(SAME_PHRASES)) {
+    for (const other of others.split(', ')) {
+      const said = baseForms(other);
+      const ways = phrases.get(said[0]) ?? [];
+      ways.push([said, baseForms(english)]);
+      phrases.set(said[0], ways);
+    }
   }
+  for (const ways of phrases.values()) ways.sort((a, b) => b[0].length - a[0].length); // stable, as Python's sort
+  made = { same, phrases, filler: new Set(FILLER.split(/\s+/).map((word) => stem(word))) };
+  return made;
 }
-for (const ways of PHRASE_START.values()) ways.sort((a, b) => b[0].length - a[0].length); // stable, as Python's sort
 
 /** A chat message's words as they are matched (twin.py: read), each with the word as written (null for a phrase's
  * English words): in their base form, with the everyday words and phrases read as their English ones. */
 export function read(text: string): [word: string, typed: string | null][] {
+  const { same, phrases } = tables();
   const typed = (text.match(WORD) ?? []).map(casefold);
   const stems = typed.map(stem);
   const out: [string, string | null][] = [];
   let n = 0;
   while (n < stems.length) {
-    const way = (PHRASE_START.get(stems[n]) ?? []).find(([said]) => said.every((word, k) => stems[n + k] === word));
+    const way = (phrases.get(stems[n]) ?? []).find(([said]) => said.every((word, k) => stems[n + k] === word));
     if (way) {
       for (const word of way[1]) out.push([word, null]);
       n += way[0].length;
     } else {
-      out.push([SAME_WORD.get(stems[n]) ?? stems[n], typed[n]]);
+      out.push([same.get(stems[n]) ?? stems[n], typed[n]]);
       n += 1;
     }
   }
@@ -212,10 +224,11 @@ function prepare(found: Pair[]): Prepared {
     const inHowMany = new Map<string, number>();
     for (const n of counts) for (const word of n.keys()) inHowMany.set(word, (inHowMany.get(word) ?? 0) + 1);
     const average = texts.length ? texts.reduce((sum, text) => sum + text.length, 0) / texts.length : 1;
+    const { same } = tables();
     const names = new Map<boolean, Map<string, string>>([[true, new Map()], [false, new Map()]]);
     for (const pair of found) {
       for (const word of capitalized(pair.said)) {
-        const base = SAME_WORD.get(stem(word)) ?? stem(word);
+        const base = same.get(stem(word)) ?? stem(word);
         const [whole, bare] = nameKeys(word);
         const keys = names.get(isCyrillic(word)) as Map<string, string>;
         if (!keys.has(whole)) keys.set(whole, base);
@@ -276,7 +289,7 @@ export function similar(found: Pair[], message: string, person?: string | null, 
   for (const word of asked) {
     if (rarity.has(word)) continue;
     const seen = inHowMany.get(word) ?? 0;
-    rarity.set(word, (STOP.has(word) || FILLER.has(word)) && !seen ? 0 : Math.log(1 + (found.length - seen + 0.5) / (seen + 0.5)));
+    rarity.set(word, (STOP.has(word) || tables().filler.has(word)) && !seen ? 0 : Math.log(1 + (found.length - seen + 0.5) / (seen + 0.5)));
   }
   let whole = 0;
   for (const weight of rarity.values()) whole += weight;
@@ -304,13 +317,9 @@ const SAME_LANGUAGE = 1.5; // a message in the same language as this one counts 
 const LOOSE = 3; // how many of the closest replies, when none is close enough
 /** Greetings, filler and what people call me ("dear", "дочка") say nothing about what a message asks, so a reply isn't
  * close because it shares one of them, and a message isn't far because it has one the others don't. */
-const FILLER = new Set(
-  `hey hi hello hiya yo heya ok okay oh ah aw lol haha hah hehe hmm yes yeah yep yup no
+const FILLER = `hey hi hello hiya yo heya ok okay oh ah aw lol haha hah hehe hmm yes yeah yep yup no
 nope sure thanks thank please pls dear honey darling sweetheart sweetie привет приветик хай ок окей ага угу ну спасибо
-пожалуйста дочка доча дочь доченька сынок милая милый дорогая дорогой солнышко зайка`
-    .split(/\s+/)
-    .map(stem),
-);
+пожалуйста дочка доча дочь доченька сынок милая милый дорогая дорогой солнышко зайка`;
 
 /**
  * When no message I answered is like this one (twin.py: loose): my replies to the messages that share at least one
@@ -320,7 +329,7 @@ nope sure thanks thank please pls dear honey darling sweetheart sweetie прив
  */
 export function loose(found: Pair[], message: string, person?: string | null, limit = LOOSE): Pair[] {
   const meaningful = [...new Set(askedWords(found, message))].filter(
-    (word) => !STOP.has(word) && !FILLER.has(word) && /^[\p{L}\p{N}]+$/u.test(word) && !/^\p{Nd}+$/u.test(word),
+    (word) => !STOP.has(word) && !tables().filler.has(word) && /^[\p{L}\p{N}]+$/u.test(word) && !/^\p{Nd}+$/u.test(word),
   );
   if (!meaningful.length) return [];
   const { counts } = prepare(found);

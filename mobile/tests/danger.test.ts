@@ -48,6 +48,8 @@ test('a message like that gets no draft and no old reply of mine', async () => {
   assert.deepEqual(await draft(pairs, [], 'I want to die', never, 'Leo Hart'), { kind: 'danger' });
 });
 
+const today = '2026-12-22';
+
 test('the people to call are mine: with a number, the close ones first, never someone who died or is kept out', () => {
   const people = [person('Anna Berg', '2025-08-01'), person('Leo Hart', '2025-07-01'), person('Mom', '2025-06-01'), person('Grandpa', '2025-08-02'), person('Daniel Ross', '2025-08-03'), person('Family (group)', '2025-08-04', true)];
   const mine = {
@@ -59,10 +61,10 @@ test('the people to call are mine: with a number, the close ones first, never so
     [mineKey.personPhone('Daniel Ross')]: '030 2222222',
     [mineKey.personQuiet('Daniel Ross')]: 'yes',
   };
-  assert.deepEqual(help({ people, mine }, marksOf(mine)).call.map((one) => one.name), ['Mom', 'Anna Berg']);
+  assert.deepEqual(help({ people, mine, today }, marksOf(mine)).call.map((one) => one.name), ['Mom', 'Anna Berg']);
   // nobody with a number: who I could write to, still never those two
   const marked = { [mineKey.personGone('Grandpa')]: 'yes', [mineKey.personQuiet('Daniel Ross')]: 'yes' };
-  assert.deepEqual(help({ people, mine: marked }, marksOf(marked)), { kind: 'help', call: [], near: ['Anna Berg', 'Leo Hart'] });
+  assert.deepEqual(help({ people, mine: marked, today }, marksOf(marked)), { kind: 'help', call: [], near: ['Anna Berg', 'Leo Hart'] });
 });
 
 test('the numbers, and the countries they are for', () => {

@@ -11,9 +11,11 @@
 // the last time I saw someone, my best month and the rest) are answers.ts shapes, with their twins in answers.py.
 
 import { asking, inRussian, stem, words, type Answer, type Asking, type Entry, type Marks } from './ask.ts';
+import { myPeopleList } from './about.ts';
 import { danger } from './danger.ts';
 import { when } from './dates.ts';
 import { telLink } from './call.ts';
+import type { Life } from './life.ts';
 import { mineKey, said, saidUnder, type Mine } from './mine.ts';
 import { moodSaid, moodsOf } from './moods.ts';
 import { phoneOf, theirWords, warmth } from './people.ts';
@@ -27,6 +29,8 @@ export type LeadLife = {
   mine: Mine;
   today: string;
   people: { name: string; group?: boolean; first: string; last: string; messages: number }[];
+  /** the months of my life, for who my people are (about.ts: myPeopleList) */
+  months?: Life['months'];
   pairs: Pair[];
 };
 
@@ -288,9 +292,13 @@ export function writeTo(life: Pick<LeadLife, 'people' | 'mine'>, marks: Marks, l
 }
 
 /** Who I can reach now: up to three people whose number I typed (never someone who has died or that I keep out of
- * Today), and when there are none, two people I could write to. */
-export function help(life: Pick<LeadLife, 'people' | 'mine'>, marks: Marks): Extract<Reply, { kind: 'help' }> {
-  const names = writeTo(life, marks, Infinity);
+ * Today), and when there are none, two people I could write to. My people come first, in the order Me and the hard day
+ * show them (about.ts: myPeopleList), then the others, the latest I wrote with first. */
+export function help(life: Pick<LeadLife, 'people' | 'mine' | 'months' | 'today'>, marks: Marks): Extract<Reply, { kind: 'help' }> {
+  const mine = myPeopleList({ months: life.months ?? new Map(), people: life.people as Life['people'] }, life.mine, life.today)
+    .filter((person) => !person.gone && !marks.gone.has(person.name) && !marks.quiet.has(person.name))
+    .map((person) => person.name);
+  const names = [...new Set([...mine, ...writeTo(life, marks, Infinity)])];
   const call = names.flatMap((name) => {
     const number = phoneOf(life.mine, name);
     return number && telLink(number) ? [{ name, number }] : [];

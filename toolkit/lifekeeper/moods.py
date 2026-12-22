@@ -1,7 +1,7 @@
 """A month of my mood diary, as Ask reads it: how many days, how many of each mood, their average, and the month's mood in
 words that are true. The same as mobile/src/core/moods.ts. "Mostly" is said only for more than half the days; a tie names
-both. My best and lowest months go by the average of the days I marked, the same way and with the same numbers as What
-made me well (well.py).
+both. My best and lowest months go by the average of the days I marked, by the same rule as What made me
+well (well.py).
 
 Ask's record for a month carries its days ("moods"), so an answer can count the days of one trip, not the whole month. A
 record without them (made by hand) is read from its words. Moods added up are {"days", "times", "average", "good"}: how
@@ -10,12 +10,16 @@ and how many days were good or better (None when moods are numbers on a scale I 
 import re
 from collections import Counter
 
+try:  # installed with pip: part of the lifekeeper package
+    from .well import mood_months, ranked
+except ImportError:  # run as a script from this folder
+    from well import mood_months, ranked
+
 # Mood words with their numbers, as What made me well has them (well.py: WORDS).
 WORDS = {"rad": 5, "great": 5, "good": 4, "meh": 3, "okay": 3, "ok": 3, "bad": 2, "awful": 1, "terrible": 1}
 PLAIN = {"rad": "very good", "meh": "okay", "ok": "okay"}  # the mood app's own words said plainly
 RUSSIAN = {"very good": "очень хорошо", "great": "отлично", "good": "хорошо", "okay": "так себе", "bad": "плохо", "awful": "ужасно",
            "terrible": "ужасно"}
-MIN_DAYS = 5  # a month has a best or lowest place only with this many marked days (well.py: MIN_DAYS)
 
 
 def plain_mood(mood):
@@ -105,13 +109,14 @@ def days_by_mood(moods, russian=False):
 
 
 def best_and_lowest(months):
-    """My best and lowest months of some [(record, moods)], by the average of their days, the clearest first: up to three
-    of the top and the bottom third (well.py: ranked). Two months or more are needed, and an average that isn't the same
-    everywhere."""
-    rated = [(record, moods) for record, moods in months if moods["average"] is not None and len(record["day"]) == 7]
-    enough = [item for item in rated if item[1]["days"] >= MIN_DAYS]
-    order = sorted(enough if len(enough) > 1 else rated, key=lambda item: (item[1]["average"], item[0]["day"]))
-    if len(order) < 2 or order[0][1]["average"] == order[-1][1]["average"]:
+    """My best and lowest months of some [(record, moods)], by the one rule What made me well has (well.py: mood_months,
+    ranked), the clearest first, three at most. None when too few months have enough days, or every month's average is the
+    same."""
+    records = {record["day"]: record for record, _ in months if len(record["day"]) == 7}
+    days = {record["day"]: [(record["day"], number if (number := mood_number(mood)) is not None else mood) for mood, n in moods["times"] for _ in range(n)]
+            for record, moods in months if record["day"] in records}
+    rated = mood_months(days)
+    if len({month[1] for month in rated}) < 2:
         return [], []
-    most = min(3, max(1, len(order) // 3))
-    return [record for record, _ in reversed(order[-most:])], [record for record, _ in order[:most]]
+    best, lowest = ([records[month] for month in ranked(rated, kind)[:3]] for kind in ("good", "hard"))
+    return best, lowest
