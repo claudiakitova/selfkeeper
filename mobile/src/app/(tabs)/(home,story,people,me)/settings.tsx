@@ -7,6 +7,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 
+import { START_OVER } from '../../../core/me.ts';
 import { SAMPLE_PERSON } from '../../../core/sample.ts';
 import { Group, Icon, IconTile, Row, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
@@ -35,7 +36,7 @@ export default function Settings() {
   const startOver = () =>
     Alert.alert(
       'Delete everything and start over?',
-      'Selfkeeper forgets everything it kept: what it read from my photos and downloads, my notes, homes and plans. My photos and files stay where they are.',
+      START_OVER,
       [
         { text: 'Keep everything', style: 'cancel' },
         { text: 'Forget everything', style: 'destructive', onPress: () => void startAgain() },
@@ -131,8 +132,7 @@ export default function Settings() {
       <View style={{ gap: 10, marginTop: 28 }}>
         <Section>Start over</Section>
         <T kind="small" soft>
-          Removes everything Selfkeeper kept on this phone. My photos and files stay where they are. It asks me once more
-          first.
+          {START_OVER} It asks me once more first.
         </T>
         <Pressable
           accessibilityRole="button"

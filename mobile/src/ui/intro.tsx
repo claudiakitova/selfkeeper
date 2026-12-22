@@ -1,7 +1,7 @@
 // The pages about the digital self Selfkeeper makes. Before anything is read there are two short ones (FIRST): what it
 // is, on one screen without scrolling, and that it stays true and mine. They lead to Where to start (start.tsx). The
 // three say each thing once: answers with their sources on the first, my word and nothing leaving on the second, the
-// photos on the third. The full pages (INTRO: what it knows, what it gives me, what's under the hood, how long it
+// photos on the third. The full pages (INTRO: what it knows, what it gives me, how it works, how long it
 // takes) are for whoever wants to read more: What's kept, and privacy opens them again (app/intro.tsx), with Close on
 // every page. They say "I" and "my", like every other screen. Swipe or press Next.
 
@@ -9,7 +9,9 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { BackHandler, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { staysWords } from '../core/me.ts';
 import { byWait } from '../core/sources.ts';
+import { android } from './device';
 import { Button, IconTile, T, Thumb, type IconName } from './kit';
 import { hue, space, useColors, type Hue } from './theme';
 
@@ -80,11 +82,11 @@ function DigitalSelf() {
         I can ask anything about my life. Each answer shows the messages, notes and photos it comes from.
       </Point>
       <Point icon="message" tint="post" title="It can write like me">
-        On a phone with its own AI, it drafts a reply the way I&apos;d write it. On others, it shows what I answered to
+        On a phone with its own AI, it drafts a reply the way I&apos;d write it. On others, it shows my own replies to
         messages like that one.
       </Point>
       <Point icon="lock" tint="book" title={"It's mine for good"}>
-        It lives on my phone, with no account and no cloud. It stays mine even if a company closes or I lose an account.
+        There is no account. It stays mine even if a company closes. {staysWords(android)}
       </Point>
     </>
   );
@@ -104,7 +106,7 @@ function InShort() {
         I can ask it about my life. Each answer shows the notes, messages and photos it comes from.
       </Point>
       <Point icon="message" tint="post" title="It can write like me">
-        On a phone with its own AI, it drafts a reply the way I&apos;d write it. On others, it shows what I answered to
+        On a phone with its own AI, it drafts a reply the way I&apos;d write it. On others, it shows my own replies to
         messages like that one.
       </Point>
     </>
@@ -156,7 +158,7 @@ function WhatItGives() {
         comes from, with their dates.
       </Point>
       <Point icon="message" tint="post" title="Help writing back">
-        I paste a message, and it drafts my reply the way I&apos;d write it, or shows what I answered to messages like it.
+        I paste a message, and it drafts my reply the way I&apos;d write it, or shows my own replies to messages like it.
       </Point>
       <Point icon="heart" tint="mood" title="What made me well">
         It sets my moods and health beside my work, homes and people, so I can see what my good stretches had in common.
@@ -201,14 +203,11 @@ function Waits() {
 }
 
 /** How it's built, for anyone who wants to know before trusting it with their life. */
-function UnderTheHood() {
+function HowItWorks() {
   return (
     <>
-      <T kind="display">Under the hood</T>
-      <T soft>
-        There&apos;s no Selfkeeper server and no account. My digital self is built and kept on my phone, and its AI runs
-        there too.
-      </T>
+      <T kind="display">How it works</T>
+      <T soft>My digital self is built and kept on my phone, and the AI that writes for it runs there too.</T>
       <Point icon="camera" tint="photo" title="Photos">
         It reads only the date and place saved with each photo. The pictures stay in my photo library, never copied,
         changed or uploaded.
@@ -229,12 +228,11 @@ function UnderTheHood() {
         if it points to my lines and its dates and numbers match them.
       </Point>
       <Point icon="message" tint="post" title="Replies in my words">
-        It keeps each reply I wrote with the message before it. For a new message, the phone&apos;s own AI reads what I
-        answered to messages like it and writes the next reply my way. The facts in it come from my life.
+        It keeps each reply I wrote with the message before it. For a new message, the phone&apos;s own AI reads my
+        replies to messages like it and writes the next one my way. The facts in it come from my life.
       </Point>
       <Point icon="archive" tint="work" title="Open files">
-        Everything is kept in plain files in Selfkeeper&apos;s folder, and in my phone&apos;s backup too. A save never
-        leaves a half-written file.
+        Everything is kept in plain files in Selfkeeper&apos;s folder. A save never leaves a half-written file.
       </Point>
       <Point icon="code" tint="plain" title="Open rules">
         The phone and computer apps follow the same rules, and tests check that they agree. All the code is open on
@@ -244,13 +242,14 @@ function UnderTheHood() {
   );
 }
 
-/** Truth and control: my word wins, every answer has a source, and nothing leaves. The short one, before anything is
- * read, leaves out guesses and sources (the first page already says each answer shows where it comes from). */
-function InMyHands({ short = false }: { short?: boolean }) {
+/** Truth and control: my word wins, every answer has a source, and it stays on this phone (the backup
+ * said in the same sentence, core/me.ts: staysWords). The short one, before anything is read, leaves out guesses and
+ * sources (the first page already says each answer shows where it comes from). */
+function IDecide({ short = false }: { short?: boolean }) {
   return (
     <>
-      <T kind="display">In my hands</T>
-      <T soft>My digital self says only what my own life says, and I decide what stays.</T>
+      <T kind="display">I decide</T>
+      <T soft>My digital self says only what my own life says, and I choose what stays.</T>
       <Point icon="note" tint="note" title="My word wins">
         When my notes and a guess disagree, my notes win. I can fix anything it gets wrong, and add what only I know.
       </Point>
@@ -264,12 +263,12 @@ function InMyHands({ short = false }: { short?: boolean }) {
           Where Selfkeeper works something out, like my home in a given year, it says it&apos;s a guess.
         </Point>
       )}
-      <Point icon="lock" tint="book" title="Nothing leaves">
-        No account, no cloud, no ads and no tracking. Nothing about me is sent anywhere.
+      <Point icon="lock" tint="book" title="It stays on this phone">
+        {staysWords(android)} No account, no ads and no tracking.
       </Point>
-      <Point icon="restart" tint="watch" title="Gone when I say">
-        Delete everything and start over, in Settings under Me, removes all that Selfkeeper kept. My photos and files stay
-        where they were.
+      <Point icon="restart" tint="watch" title="I can delete everything">
+        In Settings, under Me. It takes what Selfkeeper read and what I wrote in it. My photos and files stay where they
+        are.
       </Point>
     </>
   );
@@ -303,17 +302,17 @@ export type Page = { name: string; body: ReactNode };
 /** The two pages before Where to start: short, because someone who just opened the app wants to get in. */
 export const FIRST: Page[] = [
   { name: 'My digital self', body: <InShort /> },
-  { name: 'In my hands', body: <InMyHands short /> },
+  { name: 'I decide', body: <IDecide short /> },
 ];
 
-/** The full pages, under Me: the digital self as a whole, what it knows, what it gives me, under the hood, in my
- * hands, how long it takes. */
+/** The full pages, under Me: the digital self as a whole, what it knows, what it gives me, how it works, that I
+ * decide, how long it takes. */
 export const INTRO: Page[] = [
   { name: 'My digital self', body: <DigitalSelf /> },
   { name: 'What it knows', body: <WhatItKnows /> },
   { name: 'What it gives me', body: <WhatItGives /> },
-  { name: 'Under the hood', body: <UnderTheHood /> },
-  { name: 'In my hands', body: <InMyHands /> },
+  { name: 'How it works', body: <HowItWorks /> },
+  { name: 'I decide', body: <IDecide /> },
   { name: 'How long it takes', body: <HowLong /> },
 ];
 

@@ -10,7 +10,7 @@ import { telLink } from './call.ts';
 import { MONTH_NAMES } from './dates.ts';
 import type { Life, Person } from './life.ts';
 import { marked, mineKey, said, saidUnder, type Mine } from './mine.ts';
-import { isGone, isQuiet } from './people.ts';
+import { alsoCalled, isGone, isQuiet, phoneOf } from './people.ts';
 import { names } from './person.ts';
 import { otherNames, sameName } from './words.ts';
 
@@ -38,10 +38,13 @@ const CAPITAL = /^\p{Lu}/u;
 /** Names that are also what I call someone in the middle of a sentence: "call mom" names Mom. */
 const FAMILY = new Set(['mom', 'mum', 'mama', 'mother', 'dad', 'papa', 'father', 'grandma', 'granny', 'grandpa', 'grandad', 'мама', 'папа', 'бабушка', 'дедушка']);
 
-/** Where a note names one of my people, or -1: by the name I'd say ("Leo"), by a short or Russian form of it («Лео»,
- * "Аня" for Anna), or by who they are to me ("my partner"), when I wrote that on their page. */
-export function namedAt(note: string, person: Pick<MyPerson, 'name' | 'shown' | 'is'>): number {
+/** Where a note names one of my people, or -1: by the name I'd say ("Leo"), by another name I call them (`called`), by a
+ * short or Russian form of it («Лео», "Аня" for Anna), or by who they are to me ("my partner"), when I wrote that on
+ * their page. */
+export function namedAt(note: string, person: Pick<MyPerson, 'name' | 'shown' | 'is'>, called: string[] = []): number {
   const low = note.toLowerCase();
+  const other = called.find((name) => names(note, name));
+  if (other) return low.indexOf(other.toLowerCase());
   if (names(note, person.shown)) return low.indexOf(person.shown.toLowerCase());
   if (FAMILY.has(person.shown.toLowerCase()) && names(low, person.shown.toLowerCase())) return low.indexOf(person.shown.toLowerCase());
   const who = person.is?.toLowerCase().replace(/[\s.,!?]+$/, '') ?? '';
@@ -96,7 +99,7 @@ export function hardDay(life: Pick<Life, 'months' | 'people'> | null, mine: Mine
   let note: string | null = notes[0] ?? null;
   for (const words of notes) {
     const found = living
-      .map((person) => ({ person, at: namedAt(words, person) }))
+      .map((person) => ({ person, at: namedAt(words, person, alsoCalled(mine, person.name)) }))
       .filter(({ at }) => at >= 0)
       .sort((a, b) => a.at - b.at)[0];
     named = found?.person.name ?? namedElsewhere(words, life?.people ?? [], mine, new Set(all.map((person) => person.name)));
@@ -113,7 +116,7 @@ export function hardDay(life: Pick<Life, 'months' | 'people'> | null, mine: Mine
   const people = living
     .filter((person) => person.name === named || !isQuiet(mine, person.name))
     .map((person): HardDayPerson => {
-      const phone = said(mine, mineKey.personPhone(person.name));
+      const phone = phoneOf(mine, person.name);
       return { ...person, phone: telLink(phone) ? phone : null };
     })
     .sort((a, b) => rank(a) - rank(b));

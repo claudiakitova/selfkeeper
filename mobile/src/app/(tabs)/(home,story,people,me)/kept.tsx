@@ -1,21 +1,23 @@
-// What Selfkeeper keeps, and privacy: in two steps, what Selfkeeper sends (nothing) and what my phone's own backup does
-// with it, then everything it has read, a kind to a line with its months and where it came from (closed until asked
-// for), what it left out and why, how it works out places, and the introduction again. Opened from Me.
+// What Selfkeeper keeps, and privacy: what is sent (nothing) and what my phone's own backup does with it, in the same
+// sentence as the introduction; who can read it (anyone who can open my phone, unless I turn on the lock); and whose
+// words are in it (other people's too). Then everything it has read, a kind to a line with its months and where it came
+// from (closed until asked for), what it left out and why, how it works out places, and the introduction again. Opened
+// from Me.
 
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
-import { keptKinds, keptTotal, leftOutLines } from '../../../core/me.ts';
+import { keptKinds, keptTotal, leftOutLines, staysWords } from '../../../core/me.ts';
 import { building } from '../../../core/progress.ts';
 import { android } from '../../../ui/device';
 import { goTo } from '../../../ui/go';
-import { Card, Group, IconTile, Row, Screen, T } from '../../../ui/kit';
+import { Button, Card, Group, IconTile, Row, Screen, T, type IconName } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { Fold, Section, useLargeText } from '../../../ui/me/parts';
-import { useColors } from '../../../ui/theme';
+import { useColors, type Hue } from '../../../ui/theme';
 
 export default function Kept() {
-  const { life, usesPhotos, checklist } = useLife();
+  const { life, usesPhotos, checklist, locked } = useLife();
   const c = useColors();
   const large = useLargeText(); // with large text the words get the whole width
   const kinds = useMemo(() => (life ? keptKinds(life) : []), [life]);
@@ -28,31 +30,24 @@ export default function Kept() {
   return (
     <Screen padTop={false}>
       <Card>
-        <View style={styles.step}>
-          {large ? null : <IconTile name="lock" tint="book" />}
-          <View style={{ flex: 1, gap: 2 }}>
-            <View accessible accessibilityRole="header">
-              <T kind="subheading">Selfkeeper sends nothing</T>
-            </View>
-            <T kind="small">It has no account, no ads and no tracking. What it reads and keeps stays on this phone.</T>
-          </View>
-        </View>
-        <View style={styles.step}>
-          {large ? null : <IconTile name="archive" tint="plain" />}
-          <View style={{ flex: 1, gap: 2 }}>
-            <View accessible accessibilityRole="header">
-              <T kind="subheading">My phone&apos;s backup copies it</T>
-            </View>
-            <T kind="small">
-              {`My phone backs up its apps, Selfkeeper too, to wherever I set its backup to go: ${android ? 'Google' : 'iCloud'}, or nowhere if backup is off. Selfkeeper doesn't choose this; my phone does.`}
-            </T>
-            <T kind="small" soft>
-              {android
-                ? 'To check: Settings, then Google, then Backup.'
-                : 'To check: Settings, then my name at the top, then iCloud, then iCloud Backup.'}
-            </T>
-          </View>
-        </View>
+        <Step icon="archive" tint="book" title="It stays on this phone" large={large}>
+          <T kind="small">{staysWords(android)}</T>
+          <T kind="small">No account, no ads and no tracking.</T>
+          <T kind="small" soft>
+            {android
+              ? 'To check the backup: Settings, then Google, then Backup.'
+              : 'To check the backup: Settings, then my name at the top, then iCloud, then iCloud Backup.'}
+          </T>
+        </Step>
+        <Step icon="lock" tint="place" title="Anyone who can open my phone can read this" large={large}>
+          <T kind="small">
+            {locked ? 'The lock is on: Selfkeeper asks for me before it opens.' : 'There is a lock in Settings. With it on, Selfkeeper asks for me before it opens.'}
+          </T>
+          {locked ? null : <Button title="Open Settings" kind="quiet" onPress={() => goTo('/settings')} />}
+        </Step>
+        <Step icon="people" tint="people" title="Other people's words are here too" large={large}>
+          <T kind="small">My chats hold what others wrote to me, with their names. I think of them before I show this to anyone.</T>
+        </Step>
       </Card>
 
       <Section>My data</Section>
@@ -115,7 +110,7 @@ export default function Kept() {
           icon="info"
           tint="plain"
           title="The introduction, again"
-          detail="Six short pages on what Selfkeeper knows, how it works and what stays mine"
+          detail="What Selfkeeper knows, how it works, and that I decide"
           onPress={() => goTo('/intro')}
         />
         <Row
@@ -135,6 +130,21 @@ export default function Kept() {
         />
       </Group>
     </Screen>
+  );
+}
+
+/** One thing to know, with its icon; with large text the words get the whole width. */
+function Step({ icon, tint, title, large, children }: { icon: IconName; tint: Hue; title: string; large: boolean; children: ReactNode }) {
+  return (
+    <View style={styles.step}>
+      {large ? null : <IconTile name={icon} tint={tint} />}
+      <View style={{ flex: 1, gap: 2 }}>
+        <T kind="subheading" header>
+          {title}
+        </T>
+        {children}
+      </View>
+    </View>
   );
 }
 
