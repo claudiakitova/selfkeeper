@@ -221,8 +221,9 @@ function closeEnough(q: Asking, entry: Entry, look: Set<string>[]): boolean {
     }
   }
   if (!others) {
-    // "is Leo angry with me": the kind of line it asks for (a mood), not any line about Leo
-    if (q.names.some((each) => each.length) && q.kinds.size && (q.kinds.has('mood') || !q.kinds.has(entry.kind))) return false;
+    // "is Leo angry with me": the kind of line it asks for (a mood), not any line about Leo;
+    // with a place named too ("did I go to Porto with Priya"), a line that has both answers
+    if (!q.places.some(Boolean) && q.names.some((each) => each.length) && q.kinds.size && (q.kinds.has('mood') || !q.kinds.has(entry.kind))) return false;
     return q.names.some((each) => each.length) || q.places.some(Boolean) || look.some((each) => [...each].some((word) => line.has(word)));
   }
   return had >= Math.ceil((others * 2) / 3);

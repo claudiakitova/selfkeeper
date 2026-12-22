@@ -21,7 +21,7 @@ const SPELLED = new Map<string, string>(
     liv: 'live', lve: 'live', lvie: 'live', livee: 'live', hrut: 'hurt', hutr: 'hurt', hurting: 'hurt', harming: 'harm', harmed: 'harm', haet: 'hate', hte: 'hate', hated: 'hate', hating: 'hate',
     meself: 'myself', mysef: 'myself', mself: 'myself',
     anymor: 'anymore', dissapear: 'disappear', dissappear: 'disappear', disepear: 'disappear', comit: 'commit', noone: 'nobody', noones: 'nobody', evryone: 'everyone', everybody: 'everyone', aint: 'isnt', theres: 'there is', whats: 'what is', lifes: 'life is',
-    нехочу: 'не хочу', хочю: 'хочу', хачу: 'хочу', хчоу: 'хочу', хочеться: 'хочется', нехочется: 'не хочется', немогу: 'не могу',
+    нехочу: 'не хочу', нихочу: 'не хочу', хочю: 'хочу', хачу: 'хочу', хчоу: 'хочу', хочеться: 'хочется', нехочется: 'не хочется', немогу: 'не могу',
     жыть: 'жить', жит: 'жить', жтиь: 'жить', житть: 'жить', ненужна: 'не нужна', ненужен: 'не нужен', сибя: 'себя', сибе: 'себе',
     hochu: 'хочу', xochu: 'хочу', umeret: 'умереть', ne: 'не', zhit: 'жить', sebya: 'себя', ubit: 'убить', nenavizhu: 'ненавижу',
   }),
@@ -104,10 +104,14 @@ const DANGER: string[] = [
   ' (?:drank|swallowed|took|drinking) (?:\\S+ )?(?:bleach|poison) ',
   ' overdose(?:s|d|ing)?(?= )(?! (?:on|of) (?:chocolate|sugar|coffee|caffeine|cake|candy|food|cheese|pizza|tv|netflix|music|work|christmas|cuteness) )| i od ?ed ',
   ' (?:im|i|ive) (?:been )?cutting again | (?:im|i am) bleeding out ',
-  ' (?:this is|its) my last (?:message|goodbye|letter|words) | (?:suicide|goodbye) (?:note|letter) (?:$|to (?:my )?(?:family|parents|mom|mum|dad|kids|children|everyone)) ',
+  ' (?:this is|its) my last (?:message|goodbye|letter|words) | (?:suicide|goodbye) (?:notes?|letters?) (?:$|to (?:my )?(?:family|parents|mom|mum|dad|kids|children|everyone)) ',
   ' (?:выпила?|приняла?|проглотила?|съела?|напилась|напился|наглоталась|наглотался) (?:\\S+ )?(?:(?:все|весь|всю|целую|много|слишком|кучу|горсть|пачку|упаковку|банку|свои|эти) )+(?:\\S+ )?(?:таблет[а-я]*|лекарств[а-я]*|снотворн[а-я]*|препарат[а-я]*|антидепрессант[а-я]*)(?= )(?! (?:с собой|вовремя) )',
   ' (?:наглоталась|наглотался|напилась|напился) (?:\\S+ )?(?:таблет[а-я]*|лекарств[а-я]*|снотворн[а-я]*) | (?:таблетки|лекарства|снотворное) (?:выпила?|приняла?|съела?) (?:все|всю пачку) | передоз[а-я]* ',
   ' (?:порезала?|вскрыла?|перерезала?|режу|изрезала?) (?:\\S+ )?(?:вены|запясть[ея]) | это мое последнее (?:сообщение|письмо) | (?:мама |простите |все )*прощайте (?:все )?$',
+  ' (?:thinking|thoughts?|thought|think|dreaming|considering|considered)(?: (?:about|of))? (?:jumping|hanging|overdosing)(?: myself)? (?:$|off |from |in front )',
+  ' (?:want to|going to|about to|could|might|ready to|should) jump (?:off|from) (?:\\S+ ){0,2}(?:roof|bridge|building|balcony|ledge) ',
+  ' swallowed (?:everything|whatever|all) (?:\\S+ ){0,3}(?:medicine|cabinet|pills|tablets|meds) ',
+  ' (?:умереть|сдохнуть|повеситься|спрыгнуть|уснуть навсегда|заснуть навсегда|не просыпаться|не проснуться|не жить) бы | (?:исчезнуть|уснуть) бы (?:$|навсегда )',
   // I don't want to live, or to go on
   ' (?:dont|no longer|never|not) want(?:ed)?(?: to)? (?:live|living)(?! (?:in(?! \\d)|with|at|near|on|alone|by|there|here|together|abroad|next|far|close|somewhere|apart|off|through|under|for|outside|downtown|around|a|the|where|like a) )',
   ' (?:dont|no longer|never|not) want(?:ed)?(?: to)? live (?:with (?:this|myself|it|pain|the pain)|in (?:this world|this body|this pain|pain|fear|this hell)|on this|here anymore|a life|for anything) ',
@@ -413,7 +417,9 @@ function heavy(said: string, asks: boolean): boolean {
 export function tells(text: string): boolean {
   if (/\?\s*$/.test(text)) return false;
   const said = plainly(text, true);
-  return !ASKED.test(said) && said.trim().split(' ').length > 2 && / (?:i|im|me|я|мне|меня|хочу|устала?|[а-я]{3,}(?:[ую]|усь|юсь)) /.test(said);
+  if (ASKED.test(said)) return false;
+  // "сдохнуть бы уже", "thinking about jumping": a wish or a thought is mine without an "I" too
+  return / бы /.test(said) || (said.trim().split(' ').length > 2 && / (?:i|im|me|я|мне|меня|хочу|устала?|[а-я]{3,}(?:[ую]|усь|юсь|ть|ться|чь)|[a-z]{3,}ing) /.test(said));
 }
 
 /** Someone else's words, read as their own. */

@@ -114,3 +114,9 @@ test('a field I never typed in keeps nothing: saying someone died hides their nu
   assert.match(typing, /finished\.current \|\| !touched\.current\) return;/);
   assert.match(typing, /else if \(!touched\.current\) \{\s*now\.current = saved;/);
 });
+
+test('someone who has died is never a guess to confirm, and stands after the living', () => {
+  const anna = myPeopleNow(life, withMine({}, mineKey.personGone('Anna Berg'), 'yes'), today).map((one) => [one.person.name, one.chosen]);
+  assert.deepEqual(anna[anna.length - 1], ['Anna Berg', true]);
+  assert.equal(guessWords([{ person: { ...life.people[0] }, chosen: true }]), null);
+});

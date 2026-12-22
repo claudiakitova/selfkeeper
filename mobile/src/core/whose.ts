@@ -313,6 +313,13 @@ const BY_ME = new Set(['my note', 'Keep note', 'diary', 'my line', 'my words', '
 /** Titles and searches have a place's name without me in it. */
 const NOT_THERE = new Set(['book read', 'watched', 'music', 'searches', 'AI chat', 'chat']);
 
+/** "Surgery on my knee" for "did I have knee surgery": another word of the question right after "my". "A cat on my street"
+ * is not my cat. */
+function mineToo(clause: string, at: (clause: string) => number): boolean {
+  for (const { index, 0: word } of clause.matchAll(/(?<![\p{L}])(?:my|мой|моя|моё|мое|моего|моей|мою|моём|моем)\s+/giu)) if (at(clause.slice(index + word.length)) === 0) return true;
+  return false;
+}
+
 /**
  * Whether a line can answer such a question at all. `at` finds where a piece of the line has a word asked about (-1 for
  * none); `names` are the first names of the people I know, in small letters.
@@ -347,6 +354,7 @@ export function canSay(asked: Asked, entry: Pick<Entry, 'kind' | 'text'>, at: (c
     if (asked === 'been') return !isOthers(clause, found, names) && (!chat || ME.test(clause));
     const before = clause.slice(0, found);
     if (/['’]s\s+(?:[\p{L}-]+\s+)?$/u.test(before) && !/(?:one|it|that|there|here)['’]s\s/iu.test(before)) return false; // Leo's cat
+    if (mineToo(clause, at)) return true;
     return MINE.test(before) || (GOT.test(before) && !isOthers(clause, found, names)) || (/^\s*,?\s*(?:called|named)\s/iu.test(clause.slice(found).replace(/^[\p{L}-]+/u, '')) && !isOthers(clause, found, names));
   });
 }

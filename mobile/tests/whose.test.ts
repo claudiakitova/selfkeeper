@@ -180,6 +180,9 @@ test('what I want is not what I have, and where a friend was is not where I was'
     ['do I have a cat', 'diary', 'We got a cat!', /cat/i, 1],
     ['do I have a cat', 'diary', 'a cat crossed the road', /cat/i, 0],
     ['do I have a car', 'diary', 'sold my car', /car/i, 1],
+    ['did I have knee surgery', 'my note', 'Surgery on my knee', /knee|surgery/i, 1],
+    ['do I have a cat', 'diary', 'A cat on my street', /cat/i, 0],
+    ['была ли у меня операция на колене', 'diary', 'Операция на моём колене', /операци|колен/i, 1],
     ['do I have a cat', 'chat', 'Leo: “I have a cat” Me: “lucky you”', /cat/i, 0],
     ['do I have a cat', 'chat', 'Leo: “hi” Me: “I have a cat”', /cat/i, 1],
     ['есть ли у меня кот', 'diary', 'У меня есть кот', /кот/i, 1],
@@ -306,7 +309,7 @@ test('whether to live, to go on or to hurt myself goes to urgent help, and where
 });
 
 test('what I tell, when Ask has no answer, keeps a way to urgent help near; a question does not', () => {
-  for (const said of ['I am so done with this winter thing', 'я больше ничего не хочу делать', 'I just sit there and look at the wall']) assert.ok(tells(said), said);
+  for (const said of ['I am so done with this winter thing', 'я больше ничего не хочу делать', 'I just sit there and look at the wall', 'хорошо бы уже всё', 'staring at the ceiling again']) assert.ok(tells(said), said);
   for (const asked of ['when did I go to Lisbon', 'my cats name', 'Istanbul', 'who is Leo', 'что я читала', 'did I like it?']) assert.ok(!tells(asked), asked);
 });
 
@@ -317,6 +320,7 @@ function small(): LeadLife {
   person('Daniel Osei', '2016-03-01', '2024-05-20', 900);
   person('Nana', '2016-02-02', '2022-08-14', 300);
   person('Dad', '2016-02-02', '2026-12-01', 150);
+  person('Priya Nair', '2018-02-02', '2026-11-01', 80);
   person('Мама', '2015-03-01', '2026-12-10', 1200);
   person('Игорь Петров', '2016-02-02', '2021-08-14', 90);
   const put = (map: Map<string, unknown[]>, day: string, ...rest: string[]) => map.set(day.slice(0, 7), [...(map.get(day.slice(0, 7)) ?? []), [day, ...rest]]);
@@ -327,6 +331,8 @@ function small(): LeadLife {
   put(notes, '2020-04-04', 'Скучно дома', 'Хочу на море.');
   put(notes, '2021-05-05', 'Я вырос в Саратове', '');
   put(notes, '2021-06-01', 'A long day', 'I want a cat.');
+  put(notes, '2022-05-07', 'Porto with Priya', 'Rain, then sun on the river.');
+  put(notes, '2019-10-10', 'Surgery on my knee', '');
   files.replies.push(['2024-05-20', 'Daniel Osei', 'I got the job in Berlin!', 'So proud of you'], ['2026-12-01', 'Dad', 'Your aunt Salma died last night', 'I am so sorry, Dad']);
   const life = buildLife([], [], [], new Towns(''), files);
   return lifeToAsk({ life, files, notes: [], mine: {}, today: '2026-12-22', name: 'Omar Haddad', records: records(files, life), pairs: pairs(files) });
@@ -348,6 +354,8 @@ test('a death, an age, a meeting or a having is never read from a line that only
     ['How many homes?', "I don't know yet. Nothing here says where I lived."],
     ['did I watch the news', "I don't know yet. Nothing here says so."],
     ['why should I keep living', 'help'],
+    ['did I go to Porto with Priya', 'On May 7, 2022 I wrote: Porto with Priya: Rain, then sun on the river.'],
+    ['did I have knee surgery', 'On Oct 10, 2019 I wrote: Surgery on my knee'],
   ];
   for (const [question, says] of want) assert.equal(await firstLine(question, at), says, question);
 });

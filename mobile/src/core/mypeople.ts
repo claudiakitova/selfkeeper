@@ -31,7 +31,8 @@ export function myPeopleNow(life: Pick<Life, 'months' | 'people'>, mine: Mine, t
   const byName = new Map(life.people.filter((person) => wanted.has(person.name)).map((person) => [person.name, person] as const));
   return names.flatMap((name) => {
     const person = byName.get(name);
-    return person ? [{ person, chosen: isClose(mine, name) }] : [];
+    // someone who has died is not a guess to confirm: they stay as someone I remember
+    return person ? [{ person, chosen: isClose(mine, name) || isGone(mine, name) }] : [];
   });
 }
 

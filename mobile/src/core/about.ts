@@ -266,7 +266,7 @@ export function peopleLine(life: Pick<Life, 'months' | 'people'> | null, mine: M
   const end = life ? chatsEnd(life, today) : null;
   const old = end && end < lastMonth(today) ? `, as of ${when(end)}` : '';
   const source = mineOnes === people.length ? CHOSEN : `${mineOnes ? `${CHOSEN}, and` : 'from'} my chats${old}`;
-  return { text, source, people: people.map((person) => person.name) };
+  return { text, source, people: [...here, ...gone].map((person) => person.name) };
 }
 
 /** "Senior Designer" → "a senior designer", "UX Designer" → "a UX designer", "Engineer" → "an engineer". */
