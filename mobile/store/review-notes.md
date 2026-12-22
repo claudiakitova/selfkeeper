@@ -10,13 +10,13 @@ Paste into App Store Connect → the version → App Review Information → Note
 >
 > Face ID, Touch ID or the passcode is asked for only when the person turns on the lock in Me → Settings. The system does the check; the app gets only yes or no.
 >
-> "Call" buttons open the system dialer (a tel: link) with a number the person typed. The app doesn't read contacts. If someone types into Ask that they want to die or hurt themselves, the app doesn't search or generate text: it shows a calm message, their own people to call, and emergency and crisis numbers.
+> "Call" buttons open the system dialer (a tel: link) with a number the person typed. The app doesn't read contacts. If someone types into Ask that they want to die or hurt themselves, the app doesn't search or generate text: it shows a calm message, their own people to call, emergency numbers (112, 911), crisis lines (988, 116 123) and a link to findahelpline.com, which opens in the browser. The same page, "Urgent help", is the last row of "I'm having a hard day". The check for such words runs on the device.
 >
 > "Start with my photos" asks for photo library access. The app reads only each photo's creation date and location, to show where the person was each month, where they lived and their trips. Photos are never uploaded or changed, and the app keeps no copies of them.
 >
 > "Ask myself", the field on the first tab (Me), takes a question and opens Ask with the answer. Ask searches the person's own data on the device. On devices with Apple Intelligence (iOS 26 or later), Apple's Foundation Models framework writes a short answer from the lines that match, with the on-device model (SystemLanguageModel); nothing is sent. In the made-up life, try "When did I meet Leo?".
 >
-> "Draft my reply" (on each person's page in the People tab, and "See how I answered a message like this" in Ask) drafts a reply to a message the way the person writes. It finds the replies they wrote to similar messages in their own chats, on the device. On devices with Apple Intelligence, the on-device model (SystemLanguageModel) drafts a new reply from those; nothing is sent. "Share or copy" opens the system share sheet with that text. In the made-up life, try "See you at 7?".
+> The reply button on each person's page (People tab), also in Ask, helps the person answer a message the way they write. It finds the replies they wrote to similar messages in their own chats, on the device. On devices with Apple Intelligence it says "Draft my reply", and the on-device model (SystemLanguageModel) drafts a new reply from those; nothing is sent. On other devices it says "Help me answer", shows their own past replies and drafts nothing. "Share or copy" opens the system share sheet with that text. In the made-up life, try "See you at 7?".
 >
 > The microphone button in that field asks for microphone access. Speech is recognized on the device only (SFSpeechRecognitionRequest.requiresOnDeviceRecognition), the recognized words fill the question field, and the audio is neither stored nor sent. The button appears only where the device can recognize speech on the device.
 >

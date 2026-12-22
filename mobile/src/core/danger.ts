@@ -184,10 +184,11 @@ export function danger(text: string): boolean {
 //   911, the US and Canada: the same usa.gov page and https://988.ca/
 //   112, everywhere in the EU, free, and in Switzerland: https://digital-strategy.ec.europa.eu/en/policies/112
 //   112, the UK, beside 999: https://www.gov.uk/guidance/999-and-112-the-uks-national-emergency-numbers
-//   112, Russia: https://mchs.gov.ru/deyatelnost/press-centr/novosti/1431843
+//   112, Russia: https://findahelpline.com/countries/ru links it for emergencies; the ministry's own page
+//        (https://mchs.gov.ru/deyatelnost/press-centr/novosti/1431843) was seen only in search results, it didn't open
 //   116 123, Samaritans, the UK and Ireland, free, day and night: https://www.samaritans.org/how-we-can-help/contact-samaritan/talk-us-phone/
-//   +7 495 989-50-50, psychological help of Russia's emergency ministry: https://psi.mchs.gov.ru and
-//        https://findahelpline.com/countries/ru
+//   +7 495 989-50-50, psychological help of Russia's emergency ministry: https://findahelpline.com/countries/ru,
+//        marked there as verified by the helpline, day and night; its own site (https://psi.mchs.gov.ru) didn't open
 //   findahelpline.com, helplines by country: https://findahelpline.com/about
 // The words follow the guidance for safe messaging (say where to get help, no methods, no blame, no promise):
 // https://www.who.int/publications/i/item/9789240076846

@@ -27,10 +27,10 @@ WHAT YOU SEE
 • People: the few people who matter most at the top, a page for each person with their kind words to you, and the same person under two names joined into one.
 
 WHEN YOU ASK
-Type or say "When did I meet Leo?" or "Where did I go in 2023?" and get one short answer from your own notes, chats and posts, with the lines it came from. When your data doesn't know, it says so and lets you write the answer down. Russian questions are understood too. On phones with Gemini Nano, answers and draft replies are written on the phone.
+Type or say "When did I meet Leo?" or "Where did I go in 2023?" and get one short answer from your own notes, chats and posts, with the lines it came from. When your data doesn't know, it says so and lets you write the answer down. Three questions a day, made from your own life, are there to tap when you don't know what to ask. Russian questions are understood too. On phones with Gemini Nano, answers and draft replies are written on the phone.
 
 FOR A HARD DAY
-"I'm having a hard day" shows who you are, today's date, a note you wrote to yourself on a better day, and your people in large, calm type. A tap can call one of them, with a number you typed. "Something good" shows one kind message or photo at a time, with nothing to type. You can mark someone who has died, keep someone out of what the app brings up by itself, or ask it to handle a year with care: then it stays closed until you open it.
+"I'm having a hard day" shows who you are, today's date, a note you wrote to yourself on a better day, and your people in large, calm type. A tap can call one of them, with a number you typed. "Something good" shows one kind message or photo at a time, with nothing to type. Urgent help has emergency numbers and crisis lines, and Ask shows them too when your words may mean you're in danger. You can mark someone who has died, keep someone out of what the app brings up by itself, or ask it to handle a year with care: then it stays closed until you open it.
 
 HOW LONG IT TAKES
 Your photos give it your months, homes and trips today. For the rest, Selfkeeper shows you, step by step, how to ask Google, Instagram, Facebook, WhatsApp, Telegram, Spotify, LinkedIn, X, ChatGPT and more for a copy of your data. Some copies are ready right away and most within a few days. When a copy arrives, add it, and Selfkeeper reads it on your phone. Big zips are fine: it keeps only the text parts, never the photos or videos inside.
