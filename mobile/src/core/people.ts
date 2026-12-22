@@ -149,9 +149,10 @@ export function goneLine(person: Named, whenSaid: string | null): string {
  * The words around who someone is to me, in the right tense: "Who is Anna to me?" for someone living, "Who was Grandpa
  * to me?" once I said he has died, as the question card already asks it. `ask` is the link and the field's heading,
  * `field` the field's spoken name, `change` what the row with my words says it does, `close` the spoken name of the "One
- * of my people" box (no tense: he can still be one of my people).
+ * of my people" box (no tense: he can still be one of my people). A group chat is not a who: "What is this group?".
  */
-export function whoWords(first: string, gone: boolean): { ask: string; field: string; change: string; close: string } {
+export function whoWords(first: string, gone: boolean, group = false): { ask: string; field: string; change: string; close: string } {
+  if (group) return { ask: 'What is this group?', field: `What ${first} is`, change: `Change what ${first} is`, close: `One of my people: ${first}` };
   const be = gone ? 'was' : 'is';
   return {
     ask: `Who ${be} ${first} to me?`,

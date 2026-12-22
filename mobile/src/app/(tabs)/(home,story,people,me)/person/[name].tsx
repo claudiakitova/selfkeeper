@@ -199,8 +199,10 @@ export default function PersonPage() {
           ) : null}
         </View>
       </View>
-      <WhoLine key={person.name} person={person} named={ready} />
-      <PhoneLine key={`phone:${person.name}`} person={person} />
+      <View style={{ gap: 2 }}>
+        <WhoLine key={person.name} person={person} named={ready} />
+        <PhoneLine key={`phone:${person.name}`} person={person} />
+      </View>
       {gone ? (
         <T>{goneLine(person, goneWhen(mine, person.name))}</T>
       ) : (

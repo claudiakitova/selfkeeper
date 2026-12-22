@@ -175,7 +175,7 @@ export function WhoLine({ person, named }: { person: Person; named: Entry[] | nu
   const c = useColors();
   const who = whoIs(mine, person.name);
   const first = firstName(person);
-  const wording = whoWords(first, isGone(mine, person.name));
+  const wording = whoWords(first, isGone(mine, person.name), person.group);
   const key = mineKey.personIs(person.name);
   const field = useFieldTyping(WHO_TYPING, key, who ?? '');
   const open = field.open;
@@ -197,7 +197,7 @@ export function WhoLine({ person, named }: { person: Person; named: Entry[] | nu
           onChange={field.setWords}
           returned={field.returned}
           onClear={field.clear}
-          placeholder="my grandfather, my friend from school"
+          placeholder={person.group ? 'For example, friends from school' : 'For example, my friend from school'}
           onKeep={keep}
           onCancel={() => field.finish(who ?? '')}
         />
@@ -321,11 +321,11 @@ export function PhoneLine({ person }: { person: Person }) {
 }
 
 /** A quiet line in the accent color, a fingertip tall, that opens a field in its place. */
-function QuietLink({ title, label, onPress }: { title: string; label?: string; onPress: () => void }) {
+function QuietLink({ title, label, onPress, strong }: { title: string; label?: string; onPress: () => void; strong?: boolean }) {
   const c = useColors();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label ?? title} onPress={onPress} style={styles.link}>
-      <T kind="small" style={{ color: c.accent }}>
+      <T kind="small" style={{ color: c.accent, fontWeight: strong ? '600' : undefined }}>
         {title}
       </T>
     </Pressable>
@@ -363,9 +363,9 @@ export function OtherNames({ person }: { person: Person }) {
     );
   }
   return names ? (
-    <QuietLink title={`I also say ${names}   Change`} label={`I also say ${names}. Change the other names I call ${first}`} onPress={field.start} />
+    <QuietLink strong title={`I also say ${names}   Change`} label={`I also say ${names}. Change the other names I call ${first}`} onPress={field.start} />
   ) : (
-    <QuietLink title={ask} onPress={field.start} />
+    <QuietLink strong title={ask} onPress={field.start} />
   );
 }
 

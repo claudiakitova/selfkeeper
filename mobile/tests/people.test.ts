@@ -249,6 +249,7 @@ test('who someone is to me is asked in the past tense once I said they have died
   const gone = whoWords('Grandpa', true);
   assert.deepEqual(gone, { ask: 'Who was Grandpa to me?', field: 'Who was Grandpa to me', change: 'Change who Grandpa was to me', close: 'One of my people: Grandpa' });
   for (const words of Object.values(gone)) assert.doesNotMatch(words, /\bis\b/);
+  assert.equal(whoWords('Book club', false, true).ask, 'What is this group?');
 });
 
 test("what I type about someone before Keep is kept per field and per person: two Annas and a name with a colon never share it", () => {
