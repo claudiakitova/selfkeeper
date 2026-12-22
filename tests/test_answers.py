@@ -100,6 +100,34 @@ class Answers(unittest.TestCase):
     def lines(self, question, limit=3):
         return [ask.line(record) for record in ask.best(self.found, question, limit, TODAY)]
 
+    def test_round_seven_confident_wrong_tops(self):
+        """What round 7's testers asked and got a confident wrong top for: a sentence that answers, or one that says my
+        data doesn't know (alone, so nothing that ranked first is shown under it)."""
+        said = {
+            "where was I born": "My data doesn't say where I was born.",
+            "где я родился": "В моих данных нет места моего рождения.",
+            "what is my mom's name": "My data doesn't say who my parents are.",
+            "when did I last see Leo": "I live with Leo Hart: we moved in together on Apr 1, 2022.",
+            "when did I last see grandpa": "My data doesn't say when I last saw Grandpa. We last wrote on Aug 28, 2025.",
+            "who is my best friend": "I haven't said who my best friend is. I wrote most with Anna Berg: 1,240 messages.",
+            "which month did I take the most photos": "I took the most photos in April 2025: 27.",
+            "where did I work": "I work at Lumen Studio as Senior Designer, since Jun 2024. Before that: Studio Kran and Corner Books.",
+            "где я работаю": "Сейчас моя работа: Lumen Studio, Senior Designer, с 2024 года. До этого: Studio Kran и Corner Books.",
+            "what was my best month": "My best months were May 2023 and Apr 2025.",
+            "what was my worst month": "My lowest months were Dec 2023, Nov 2024 and Jan 2025.",
+            "какой был мой самый счастливый месяц": "Мои лучшие месяцы: май 2023 и апрель 2025.",
+            "why did I feel so bad in november": "My lowest November was November 2024: mostly bad.",
+            "what did I do on this day": "On this day in 2024 I wrote to Anna Berg: “just got in. thank you for tonight ✨”",
+        }
+        for question, text in said.items():
+            self.assertEqual(self.summary(question), text, question)
+        self.assertTrue(ask.summary(self.found, "where was I born", TODAY)["alone"])
+        self.assertTrue(self.summary("how many people are in my life").startswith("I wrote with 6 people in my chats."))
+        # a note in my own words answers it, in either language
+        born = [{"day": "1990", "kind": "my note", "text": "Born in Brno"}] + self.found
+        self.assertEqual(ask.summary(born, "where was I born", TODAY)["text"], "I was born in Brno in 1990.")
+        self.assertEqual(ask.summary(born, "где я родилась", TODAY)["text"], "Место рождения: Brno, 1990.")
+
     def test_each_shape_says_exactly(self):
         for question, said in SAID.items():
             self.assertEqual(self.summary(question), said, question)

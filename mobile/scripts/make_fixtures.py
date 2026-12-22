@@ -233,6 +233,11 @@ QUESTIONS = [
     "mvoe", "what's new", "what did I do last Halloween", "what did I do on New Year's Eve 2023", "Что я делала на Новый год?",
     "в прошлое Рождество", "have I ever been to Peru", "Did I ever go to Brazil?", "what did I do in 2010", "pics from lisbon",
     'what did I do on "first day"',
+    # round 7 testers' confident wrong tops, word for word (round 8 answers them)
+    "where was I born", "где я родился", "where did I grow up", "what is my mom's name", "when did I last see Leo",
+    "when did I last see grandpa", "who is my best friend", "which month did I take the most photos", "where did I work",
+    "где я работаю", "what was my best month", "какой был мой самый счастливый месяц", "how many people are in my life",
+    "why did I feel so bad in november", "what did I do on this day", "в каком месяце больше всего фото",
 ]
 TODAY = "2026-12-13"  # "last summer" and the like are read as of this day, so the fixtures stay the same
 

@@ -7,12 +7,12 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
-import { answer, records, type Marks } from '../src/core/ask.ts';
+import { answer, NO_MARKS, records, type Marks } from '../src/core/ask.ts';
 import { clip, lead, phrase, plain, SHORT, type LeadLife, type Reply } from '../src/core/lead.ts';
 import { buildLife, type Note } from '../src/core/life.ts';
-import { type Mine } from '../src/core/mine.ts';
+import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
 import { marksOf, ownRecords, withOwn } from '../src/core/mywords.ts';
-import { askLife } from '../src/core/questions.ts';
+import { askLife, landing, questionById } from '../src/core/questions.ts';
 import { Towns } from '../src/core/places.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 import { pairs } from '../src/core/twin.ts';
@@ -89,4 +89,53 @@ test('a line is said as a sentence of mine, cut when long', () => {
     'On Feb 24, 2021 Mom wrote: “Call me when you can” I answered: “tonight after work, I promise”',
   );
   assert.equal(clip('one two three four', 3), 'one two three…');
+});
+
+// ---------- 2. I don't know yet, and ask back ----------
+
+test('the testers\' confident wrong tops: answered when the data has it, "I don\'t know yet" when it doesn\'t', async () => {
+  const expected: [string, string][] = [
+    ['when did I last see Leo', 'I live with Leo Hart: we moved in together on Apr 1, 2022.'],
+    ['when did I last see grandpa', "My data doesn't say when I last saw Grandpa. We last wrote on Aug 28, 2025."],
+    ['who is my best friend', "I haven't said who my best friend is. I wrote most with Anna Berg: 1,240 messages."],
+    ['which month did I take the most photos', 'I took the most photos in April 2025: 27.'],
+    ['where did I work', 'I work at Lumen Studio as Senior Designer, since Jun 2024. Before that: Studio Kran and Corner Books.'],
+    ['what was my best month', 'My best months were May 2023 and Apr 2025.'],
+    ['how many people are in my life', 'I wrote with 6 people in my chats. The most were Anna Berg (1,240), Leo Hart (1,122) and Grandpa (821).'],
+    ['why did I feel so bad in november', 'My lowest November was November 2024: mostly bad.'],
+    ['what did I do on this day', 'On this day in 2022 I wrote to Anna Berg: “yes, but I\'m only halfway through the book”'],
+    ['where was I born', "I don't know yet. My data doesn't say where I was born."],
+    ['where did I grow up', "I don't know yet. My data doesn't say where I grew up."],
+    ['what is my mom\'s name', "I don't know yet. My data doesn't say who my parents are."],
+    ['did I ever go to Paris', "I don't know yet. Nothing in my life matches that yet."],
+  ];
+  for (const [question, answer_] of expected) assert.equal(say(await first(question)), answer_, question);
+  const born = await first('where was I born');
+  assert.ok(born.kind === 'unknown' && born.tell === 'born' && born.rest.length === 0);
+});
+
+test('below the floor Ask says it doesn\'t know instead of showing what ranked first', async () => {
+  // a made-up life with one line that only shares a common word with the question
+  const at: LeadLife = { found: [{ day: '2024-01-02', kind: 'trip', text: 'Trip to Rome (Italy), Jan 2–5, 2024, 4 days, 3 photos' }], mine: {}, today, people: [], pairs: [] };
+  const reply = await first('what did the doctor tell me about my knee', at, NO_MARKS);
+  assert.equal(reply.kind, 'unknown');
+});
+
+test('an answer typed into the field is kept where the question card keeps it, and answers next time in both languages', async () => {
+  const question = questionById('born', asks, {});
+  assert.ok(question);
+  const land = landing(question, 'Brno', '1990', asks, {}, today);
+  let mine: Mine = {};
+  for (const [key, value] of land.keep) mine = withMine(mine, key, value);
+  assert.equal(mine[mineKey.answer('born')], 'Brno, 1990');
+  const notes = land.note ? [{ id: 'n', ...land.note }] : [];
+  const at = lifeWith(mine, notes);
+  assert.equal(say(await first('where was I born', at)), 'I was born in Brno in 1990.');
+  assert.equal(say(await first('где я родилась', at)), 'Место рождения: Brno, 1990.');
+  // with no year the answer stays mine, as "my answer"
+  const grew = questionById('grew-up', asks, {});
+  assert.ok(grew);
+  let mine2: Mine = {};
+  for (const [key, value] of landing(grew, 'Brno', '', asks, {}, today).keep) mine2 = withMine(mine2, key, value);
+  assert.equal(say(await first('where did I grow up', lifeWith(mine2))), 'I grew up in Brno.');
 });
