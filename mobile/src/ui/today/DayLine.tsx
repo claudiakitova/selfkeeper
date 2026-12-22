@@ -1,6 +1,7 @@
 // One line about today: a line in a diary, not a search. What I type is kept as I type (after a short pause, and at once
 // when I leave the field, the tab or the app), under mineKey.day(today), and next year it is that year's line under
-// This day, every year. It looks like a page of a notebook, not like the Ask field on Me: no frame, no search icon, a
+// this day in other years. It is the one place to write on Today: a line, and from it a longer note dated today, or
+// today's own page. It looks like a page of a notebook, not like the Ask field on Me: no frame, no search icon, a
 // ruled line under the words.
 
 import { useFocusEffect } from 'expo-router';
@@ -11,7 +12,9 @@ import { mineKey, said } from '../../core/mine.ts';
 import { keptLine } from '../../core/thisday.ts';
 import { Icon, T } from '../kit';
 import { useLife } from '../LifeContext';
+import { goTo } from '../go';
 import { useColors } from '../theme';
+import { Link } from './Memory';
 
 /** How long after the last key the line is kept. */
 const PAUSE = 700;
@@ -20,6 +23,8 @@ export function DayLine({ today }: { today: string }) {
   const c = useColors();
   const { mine, setMine } = useLife();
   const [text, setText] = useState(() => said(mine, mineKey.day(today)) ?? '');
+  // once I tapped the field, the way to a longer note stays, so a tap on it isn't lost when the field closes
+  const [writing, setWriting] = useState(false);
   // words typed and not kept yet, and the day they belong to (a line typed before midnight stays on its own day)
   const pending = useRef<{ day: string; words: string } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -65,6 +70,7 @@ export function DayLine({ today }: { today: string }) {
           style={[styles.input, { color: c.ink }]}
           value={text}
           onChangeText={change}
+          onFocus={() => setWriting(true)}
           onBlur={keep}
           placeholder="One line about today"
           placeholderTextColor={c.soft}
@@ -81,6 +87,12 @@ export function DayLine({ today }: { today: string }) {
         <T kind="tiny" soft>
           {keptLine(today)}
         </T>
+      ) : null}
+      {writing || text.trim() ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 20 }}>
+          <Link title="Write a longer note" hint="Opens a note dated today" onPress={() => goTo({ pathname: '/note', params: { date: today } })} />
+          {text.trim() ? <Link title="See today" hint="Opens today’s page" onPress={() => goTo({ pathname: '/day/[day]', params: { day: today } })} /> : null}
+        </View>
       ) : null}
     </View>
   );

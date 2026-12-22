@@ -1,6 +1,6 @@
 // The notices a first screen needs, under the Ask field so they never push it down: photos I picked only, a file being
 // read, photos not added yet, and nothing with a date yet. A note I just saved, at the top. And one quiet line at the
-// bottom when my data is old or some of it ends early, with a clear link to add newer data.
+// bottom when my data is old, with a clear link to add newer data.
 
 import { Linking, Pressable, View } from 'react-native';
 
@@ -95,11 +95,11 @@ export function Saved({ note, today }: { note: Note; today: string }) {
   );
 }
 
-/** The quiet lines at the bottom of Today when my data stops long before today, or one kind of it ends early, and a
- * clear link to where newer data comes in. */
+/** The quiet line at the bottom of Today when my data stops long before today, and a clear link to where newer data
+ * comes in, beside it when there is room. */
 export function DataEnds({ line }: { line: string }) {
   return (
-    <View style={{ marginTop: 8, paddingHorizontal: 4, gap: 2 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, paddingHorizontal: 4 }}>
       <T kind="small" soft>
         {line}
       </T>
