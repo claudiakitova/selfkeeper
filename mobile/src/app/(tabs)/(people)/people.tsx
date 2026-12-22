@@ -1,41 +1,41 @@
-// People: first the few I chose as my people (or, until I've chosen, an invitation to, with the ones I wrote with most
-// in my last year as suggestions I add one by one), then who I'm close to now and who I've drifted from (the last three
+// People: first my people, the same ones Me names (core/mypeople.ts, from about.ts): the ones I chose, and the app's guess
+// for the rest, said to be a guess, each with Add to make it my choice. Someone who has died stays there as someone I
+// remember. Then who I'm close to now and who I've drifted from (the last three
 // months that have messages, against the same months a year before; never someone who has died or that I keep out of
 // Today, and not at all when those months touch a time I handle with care), then everyone, A to Z or most messages
-// first, with a field to find someone by name, and group chats apart. Every row is a name and one line: who they are to
-// me in my words, else when we last wrote. A tap on someone opens a page about them, which has the rest. When my newest
-// chats are months old, the heading says when they are from instead of "Lately". The top block shows or not by the same
-// rule whatever the sort, so the screen keeps its shape; at large text names get rows of their own. Under My people, one
-// "Same person?" card asks about one likely pair of names at a time (ui/people/same.tsx).
+// first, with a field to find someone by any name I call them, and group chats apart. Every row is a name and one line: who
+// they are to me in my words, else when we last wrote. A tap on someone opens a page about them, which has the rest. When my
+// newest chats are months old, the heading says when they are from instead of "Lately". The top block shows or not by the
+// same rule whatever the sort, so the screen keeps its shape; at large text names get rows of their own. Long lists show a
+// first part, also while I search: one letter finds a thousand people. Under My people, one "Same person?" card asks about
+// one likely pair of names at a time (ui/people/same.tsx).
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 
 import { count } from '../../../core/dates.ts';
 import type { Person } from '../../../core/life.ts';
-import { chatName, driftLine, findPeople, showInTouch, type Order } from '../../../core/me.ts';
+import { chatName, driftLine, showInTouch, type Order } from '../../../core/me.ts';
 import { lately } from '../../../core/moments.ts';
 import { birthdaysKept, headingWords, latelyHeading, latelyInCare, stacked as isStacked } from '../../../core/person.ts';
-import { marked, mineKey } from '../../../core/mine.ts';
-import { MY_PEOPLE_ASKED, myPeople, stillInTouch, suggestClose } from '../../../core/people.ts';
+import { firstPart, guessWords, myPeopleNow, myPeopleWords, searchPeople } from '../../../core/mypeople.ts';
+import { stillInTouch } from '../../../core/people.ts';
 import { goTo } from '../../../ui/go';
 import { Avatar, Button, Card, Group, IconTile, Label, Screen, Segmented, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { FindField, PersonRow } from '../../../ui/me/parts';
+import { MyPersonRow } from '../../../ui/people/parts';
 import { SameCard } from '../../../ui/people/same';
 import { SectionHeading, TitleHeading } from '../../../ui/person';
 import { useColors } from '../../../ui/theme';
 
-/** How many people show before "Show everyone": a long life has a thousand. */
-const FIRST = 40;
-
 export default function People() {
-  const { life, files, today, mine, setMine } = useLife();
+  const { life, files, today, mine } = useLife();
   const c = useColors();
   const [query, setQuery] = useState('');
   // A to Z by default: who matters is not who wrote most (her call to confirm)
   const [order, setOrder] = useState<Order>('name');
-  const [picking, setPicking] = useState(false);
-  const [all, setAll] = useState(false);
+  // the search I asked to see all of ("" for everyone), else null: another letter starts short again
+  const [openFor, setOpenFor] = useState<string | null>(null);
   // never names someone who has died or that I keep out of Today
   const recent = useMemo(() => {
     const found = life ? lately(life, today) : null;
@@ -48,14 +48,14 @@ export default function People() {
       drifted: stillInTouch(found.drifted, (d) => d.name, mine),
     };
   }, [life, today, mine]);
-  const found = useMemo(() => findPeople(life?.people ?? [], query, order), [life, query, order]);
+  const found = useMemo(() => searchPeople(life?.people ?? [], query, order, mine), [life, query, order, mine]);
   // "In touch most" only when it isn't the same people as the first rows of Everyone, sorted by messages whatever the
   // order chosen: before, sorting A to Z made the block appear
   const inTouch = useMemo(() => showInTouch((recent?.people ?? []).map(([name]) => name), life?.people ?? []), [recent, life]);
-  // the few I chose, on top; one look per person, so a life of a thousand people stays quick
-  const chosen = useMemo(() => myPeople(life?.people ?? [], mine), [life, mine]);
-  const inviting = !!life && (picking || (!chosen.length && !marked(mine, MY_PEOPLE_ASKED)));
-  const offered = useMemo(() => (inviting && life ? suggestClose(life, mine) : []), [inviting, life, mine]);
+  // the same people as on Me, my choice and the app's guess
+  const ofMine = useMemo(() => (life ? myPeopleNow(life, mine, today) : []), [life, mine, today]);
+  const guess = guessWords(ofMine);
+  const inMyWords = myPeopleWords(mine);
   const { width, fontScale } = useWindowDimensions();
   // everyone's birthday reads my calendar, notes, posts and replies once per life: done here just after People shows, so
   // the person I open next has their birthday at once
@@ -92,17 +92,9 @@ export default function People() {
   const drifted = recent?.drifted ?? [];
   const open = (name: string) => goTo({ pathname: '/person/[name]', params: { name } });
   const searching = query.trim().length > 0;
-  const shown = all || searching ? found.people : found.people.slice(0, FIRST);
-  const groups = all || searching ? found.groups : found.groups.slice(0, FIRST);
-
-  const add = (name: string) => {
-    setPicking(true);
-    setMine(mineKey.personClose(name), 'yes');
-  };
-  const doneAsking = () => {
-    setPicking(false);
-    setMine(MY_PEOPLE_ASKED, 'yes');
-  };
+  const shown = firstPart(found.people, query, openFor);
+  const groups = firstPart(found.groups, query, openFor);
+  const showAll = () => setOpenFor(query.trim());
 
   return (
     <Screen tab>
@@ -110,47 +102,21 @@ export default function People() {
 
       <FindField value={query} onChange={setQuery} placeholder="Find someone" />
 
-      {!searching && chosen.length ? (
+      {!searching && ofMine.length ? (
         <>
-          <SectionHeading title="My people" label={headingWords('My people', chosen.length, 'person', 'people')} />
+          <SectionHeading title="My people" label={headingWords('My people', ofMine.length, 'person', 'people')} />
+          {inMyWords ? <T kind="small">{`What I wrote on Me: ${inMyWords}`}</T> : null}
           <Group>
-            {chosen.map((person, i) => (
-              <PersonRow key={person.name} person={person} last={i === chosen.length - 1} stacked={stacked} />
+            {ofMine.map((one, i) => (
+              <MyPersonRow key={one.person.name} one={one} last={i === ofMine.length - 1} stacked={stacked} />
             ))}
           </Group>
+          {guess ? (
+            <T kind="small" soft>
+              {guess}
+            </T>
+          ) : null}
         </>
-      ) : null}
-
-      {!searching && inviting && (offered.length || picking) ? (
-        <Card style={{ gap: 10 }}>
-          {chosen.length ? null : <T kind="subheading" header>My people</T>}
-          <T kind="small">
-            {chosen.length
-              ? 'Anyone else? I can add more from here or from anyone\'s page.'
-              : 'I can keep the few people who matter most at the top. The ones I wrote with most in my last year of chats:'}
-          </T>
-          {offered.map((name) => {
-            const person = byName.get(name);
-            const shownName = person ? chatName(person) : name;
-            return (
-              <View key={name} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, minHeight: 44 }}>
-                {stacked ? null : <Avatar name={shownName} size={34} />}
-                <T style={{ flex: 1, minWidth: 120 }}>{shownName}</T>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Add ${shownName} to my people`}
-                  onPress={() => add(name)}
-                  style={({ pressed }) => ({ minHeight: 44, minWidth: 64, paddingHorizontal: 16, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: c.field, opacity: pressed ? 0.75 : 1 })}
-                >
-                  <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
-                    Add
-                  </T>
-                </Pressable>
-              </View>
-            );
-          })}
-          <Button title={chosen.length ? 'Done' : 'Not now'} kind="quiet" onPress={doneAsking} />
-        </Card>
       ) : null}
 
       {/* one likely pair at a time: the same person under two names, joined only when I say yes */}
@@ -260,7 +226,7 @@ export default function People() {
         </T>
       )}
 
-      {shown.length < found.people.length ? <Button title={`Show all ${found.people.length}`} kind="plain" onPress={() => setAll(true)} /> : null}
+      {shown.length < found.people.length ? <Button title={`Show all ${found.people.length}`} kind="plain" onPress={showAll} /> : null}
 
       {found.groups.length ? (
         <>
@@ -272,7 +238,7 @@ export default function People() {
           </Group>
         </>
       ) : null}
-      {groups.length < found.groups.length ? <Button title={`Show all ${found.groups.length} group chats`} kind="plain" onPress={() => setAll(true)} /> : null}
+      {groups.length < found.groups.length ? <Button title={`Show all ${found.groups.length} group chats`} kind="plain" onPress={showAll} /> : null}
     </Screen>
   );
 }

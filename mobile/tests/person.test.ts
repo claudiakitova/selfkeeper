@@ -105,8 +105,8 @@ test('the busiest months are left out when they all have the same count', () => 
 test('my last answers say what they are, never "lately", and lead with my words', () => {
   // Dec 13: "What I wrote to Daniel lately" showed Nov 17, 2023 though our last message was Jun 25, 2024
   const daniel = who('Daniel Ross');
-  assert.equal(repliesHeading(daniel), 'My last answers to Daniel');
-  assert.equal(repliesHeading(leo), 'My last answers to Leo');
+  assert.equal(repliesHeading(daniel), 'More of my replies to Daniel');
+  assert.equal(repliesHeading(leo, false), 'My replies to Leo');
   assert.equal(lastReplies(found, daniel)[0].day, '2023-11-17');
   assert.ok(!/lately/.test(repliesHeading(daniel)));
   // their message is the small line under my answer, saying what it answered
@@ -117,9 +117,17 @@ test('the button writes first when we have not written for months, else drafts m
   const end = chatsEnd(life.people);
   assert.equal(end, '2025-08-28');
   // Dec 13: Today nudged me about Daniel; his page said "Draft my reply" and the reply screen "Paste what Daniel wrote"
-  assert.deepEqual(draftButton(who('Daniel Ross'), end), { title: 'Write to Daniel first', first: true });
-  assert.deepEqual(draftButton(leo, end), { title: 'Draft my reply to Leo', first: false });
-  assert.deepEqual(draftButton(who('Sofia Lind'), end), { title: 'Draft my reply to Sofia', first: false });
+  const button = (person: Person, writes: boolean) => [draftButton(person, end, writes).title, draftButton(person, end, writes).first];
+  assert.deepEqual(button(who('Daniel Ross'), true), ['Draft a first message to Daniel', true]);
+  assert.deepEqual(button(leo, true), ['Draft my reply to Leo', false]);
+  // Dana: "Write to Daniel first" had nowhere to write. Without the phone's AI nothing promises a draft or writing
+  assert.deepEqual(button(who('Daniel Ross'), false), ['See how I wrote to Daniel before', true]);
+  assert.deepEqual(button(leo, false), ['Help me answer Leo', false]);
+  for (const person of life.people) {
+    const { title, line } = draftButton(person, end, false);
+    assert.doesNotMatch(`${title} ${line}`, /draft|write to/i);
+    assert.match(line, /Nothing is sent\.$/);
+  }
   // whoever Today asks me to get back in touch with is someone to write to first
   const nudge = backInTouch(life, '2026-12-13');
   assert.ok(nudge);
@@ -263,8 +271,8 @@ test('names with a colon, of one letter, or a first name two people share: every
   assert.equal(shortName(annaN, people), 'Anna Novak');
   const page = { ...annaB, short: shortName(annaB, people) };
   assert.equal(firstName(page), 'Anna Berg');
-  assert.equal(repliesHeading(page), 'My last answers to Anna Berg');
-  assert.equal(draftButton(page, '2025-08-28').title, 'Draft my reply to Anna Berg');
+  assert.equal(repliesHeading(page), 'More of my replies to Anna Berg');
+  assert.equal(draftButton(page, '2025-08-28', true).title, 'Draft my reply to Anna Berg');
   assert.equal(answeredLine({ person: 'Anna Berg', said: 'coming Sunday?' }, page.short), 'In answer to Anna Berg: coming Sunday?');
   assert.equal(goneLine(page, null), 'Anna Berg has died.');
   assert.equal(beforeCall(page, { day: '2025-08-01', said: 'hi', reply: 'hello' }, null).theirs, 'Anna Berg wrote: hi');

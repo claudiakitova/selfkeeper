@@ -120,6 +120,7 @@ export function Fold({
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ expanded: open }}
+          aria-expanded={open}
           onPress={() => setOpen(!open)}
           style={({ pressed }) => [styles.fold, { backgroundColor: pressed ? c.field : 'transparent' }]}
         >
@@ -204,7 +205,8 @@ export function FindField({ value, onChange, placeholder }: { value: string; onC
         accessibilityLabel={placeholder}
       />
       {value ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="Clear" hitSlop={10} onPress={() => onChange('')}>
+        // a whole fingertip, not only the small cross
+        <Pressable accessibilityRole="button" accessibilityLabel="Clear" onPress={() => onChange('')} style={styles.clear}>
           <Icon name="close" size={15} color={c.soft} />
         </Pressable>
       ) : null}
@@ -229,5 +231,6 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  clear: { width: 44, height: 44, marginRight: -14, alignItems: 'center', justifyContent: 'center' },
   find: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 14, borderCurve: 'continuous', paddingHorizontal: 14 },
 });
