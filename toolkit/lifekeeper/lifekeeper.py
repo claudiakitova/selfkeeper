@@ -195,16 +195,22 @@ class Life:
 
     def conversation(self, person, rows):
         """My replies in a chat with one person, each with the message before it, for my twin. `rows` are (day, mine,
-        text), oldest first. What one of us writes in a row on the same day is one message. A reply counts when it comes
-        the same day or the next. A picture or a sticker has no words, so it ends the exchange. Group chats and people
-        without a name are left out."""
+        text, at), oldest first, where `at` is the message's time in seconds (any clock, the same for the whole chat), or
+        None when the export gives only the day. What one of us writes in a burst is one message: each message within
+        BURST of the one before it, or on the same day when the time isn't known. So when someone writes "Yes, after 8",
+        and hours later "Look at this view", my reply is paired with the second only, and a second burst of mine later
+        that day isn't part of the reply. A reply counts when it comes the same day or the next. A picture or a sticker
+        has no words, so it ends the exchange. Group chats and people without a name are left out."""
         if not person or person.endswith(" (group)") or person.startswith("an unknown "):
             return
-        before = answer = None  # their latest message as [day, text]; the reply I'm writing, already in self.replies
-        for day, mine, said in rows:
+        before = answer = None  # their latest burst as [day, text]; the reply I'm writing, already in self.replies
+        last = None  # the day and time of the message before this one
+        for day, mine, said, at in rows:
             said = chat_text(said)
+            together = last is not None and last[2] == mine and (
+                at - last[1] <= BURST if at is not None and last[1] is not None else last[0] == day)
             if mine:
-                if said and answer is not None and answer[0] == day:
+                if said and answer is not None and together:
                     answer[3] = (answer[3] + "\n" + said)[:REPLY_CHARS]
                 elif said and before is not None and days_apart(before[0], day) <= 1:
                     answer = [day, person, before[1], said]
@@ -213,11 +219,12 @@ class Life:
                     answer = None
                 before = None
             else:
-                if said and before is not None and before[0] == day:
+                if said and before is not None and together:
                     before[1] = (before[1] + "\n" + said)[:REPLY_CHARS]
                 else:
                     before = [day, said] if said else None
                 answer = None
+            last = (day, at, mine)
 
     def photo(self, day, lat=None, lon=None):
         self.photos[day[:7]] += 1
@@ -234,6 +241,30 @@ class Life:
 
 REPLY_CHARS = 400     # a longer message is cut here: enough to hear how I write
 REPLIES_KEPT = 20000  # how many replies go to the phone: the latest ones
+BURST = 600           # seconds: messages from one side this close to the one before are one message
+
+
+def clock(value):
+    """A message's time in seconds, to tell a burst of messages from a pause, or None when only the day is known. A
+    number is Unix time in seconds or milliseconds, as in day_of; text is an ISO time ("2021-05-01T10:00:00"), read
+    without its time zone: only the time between two messages of one chat matters."""
+    if isinstance(value, (int, float)) or (isinstance(value, str) and value.isdigit()):
+        number = float(value)
+        return number / 1000 if number > 1e11 else number
+    match = re.match(r"(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?", value) if isinstance(value, str) else None
+    if not match:
+        return None
+    try:
+        days = date(int(match.group(1)), int(match.group(2)), int(match.group(3))).toordinal()
+    except ValueError:
+        return None
+    return days * 86400 + int(match.group(4)) * 3600 + int(match.group(5)) * 60 + int(match.group(6) or 0)
+
+
+def apple_clock(value):
+    """An Apple time in seconds: Messages since iOS 11 counts nanoseconds (apple_day)."""
+    number = stamp_number(value)
+    return number / 1e9 if number > 1e11 else number
 
 
 def chat_text(text):
@@ -304,7 +335,7 @@ def telegram(life, data):
                 continue
             mine = (owner and message.get("from_id") == owner) or (message.get("from") or "").casefold() in life.me
             life.message(day, person, mine)
-            rows.append((day, bool(mine), telegram_text(message)))
+            rows.append((day, bool(mine), telegram_text(message), clock(message.get("date"))))
         if kind == "personal_chat":
             life.conversation(person, rows)
     life.read["Telegram chats"] += len(chats)
@@ -322,12 +353,13 @@ WHATSAPP_NO_WORDS = re.compile(r"^\u200e|^<[^<>]*>$|^(?:image|video|audio|sticke
 
 def whatsapp_lines(text):
     """(day, sender) for every message line."""
-    return [(day, sender) for day, sender, _ in whatsapp_messages(text)]
+    return [(day, sender) for day, sender, *_ in whatsapp_messages(text)]
 
 
 def whatsapp_messages(text):
-    """(day, sender, text) for every message. The date order (day first or month first) is worked out from the file
-    itself. A message can run over several lines; a notice ("Pat changed the subject") belongs to no one."""
+    """(day, sender, text, at) for every message, `at` its time in seconds (clock). The date order (day first or month
+    first) is worked out from the file itself. A message can run over several lines; a notice ("Pat changed the
+    subject") belongs to no one."""
     rows = []
     for line in text.splitlines():
         match = WHATSAPP.match(line)
@@ -343,17 +375,19 @@ def whatsapp_messages(text):
     if any(int(row[0]) > 12 and len(row[0]) <= 2 for row in rows):
         month_first = False
     out = []
-    for a, b, year, *_rest, sender, said in rows:
+    for a, b, year, hour, minute, noon, sender, said in rows:
         if len(a) == 4:  # 2021-03-14 style
             year, month, day = a, b, year
         else:
             month, day = (a, b) if month_first else (b, a)
             year = ("20" + year) if len(year) == 2 else year
+        hour = int(hour) % 12 + (12 if noon[:1].lower() == "p" else 0) if noon else int(hour)  # 12 AM is 0, 12 PM is 12
         try:
-            out.append((datetime(int(year), int(month), int(day)).strftime("%Y-%m-%d"), sender.strip(),
-                        "" if WHATSAPP_NO_WORDS.search(said.strip()) else said))
+            when = datetime(int(year), int(month), int(day))
         except ValueError:
             continue
+        out.append((when.strftime("%Y-%m-%d"), sender.strip(), "" if WHATSAPP_NO_WORDS.search(said.strip()) else said,
+                    when.toordinal() * 86400 + hour * 3600 + int(minute) * 60))
     return out
 
 
@@ -384,11 +418,11 @@ def whatsapp(life, files, known=frozenset()):
     if not life.me:
         presence = Counter()
         for _, rows in parsed:
-            presence.update(list(dict.fromkeys(sender for _, sender, _ in rows)))
+            presence.update(list(dict.fromkeys(sender for _, sender, *_ in rows)))
         if presence and len(parsed) > 1:
             life.me.add(presence.most_common(1)[0][0].casefold())
     for name, rows in parsed:
-        senders = Counter(sender for _, sender, _ in rows)
+        senders = Counter(sender for _, sender, *_ in rows)
         others = [sender for sender in senders if sender.casefold() not in life.me]
         person = whatsapp_chat_name(name, senders, life.me)
         if person.casefold() in known:
@@ -396,9 +430,9 @@ def whatsapp(life, files, known=frozenset()):
             continue
         if len(others) >= (2 if life.me else 3):  # more than one other person writes: a group, not a person
             person += " (group)"
-        for day, sender, _ in rows:
+        for day, sender, *_ in rows:
             life.message(day, person, sender.casefold() in life.me)
-        life.conversation(person, [(day, sender.casefold() in life.me, said) for day, sender, said in rows])
+        life.conversation(person, [(day, sender.casefold() in life.me, said, at) for day, sender, said, at in rows])
         life.read["WhatsApp chats"] += 1
 
 
@@ -483,7 +517,8 @@ def meta_threads(life, threads):
                 mine = readable(message.get("sender_name", "")).casefold() in life.me
                 life.message(day, person, mine)
                 said = readable(message.get("content") or "") if isinstance(message.get("content"), str) else ""
-                rows.append((stamp_number(message.get("timestamp_ms")), day, mine, "" if META_NO_WORDS.search(said) else said))
+                rows.append((stamp_number(message.get("timestamp_ms")), day, mine, "" if META_NO_WORDS.search(said) else said,
+                             clock(message.get("timestamp_ms"))))
         rows.sort(key=lambda row: row[0])  # Meta lists the newest message first
         life.conversation(person, [row[1:] for row in rows])
         life.read[where] += 1
@@ -617,7 +652,7 @@ def text_messages(life, data):
                 life.message(day, person, element.get("type") == "2")
                 life.read["text messages"] += 1
                 chats[(person, element.get("address") or "")].append(
-                    (stamp_number(element.get("date")), day, element.get("type") == "2", element.get("body") or ""))
+                    (stamp_number(element.get("date")), day, element.get("type") == "2", element.get("body") or "", clock(element.get("date"))))
         element.clear()
     for (person, _), rows in chats.items():
         rows.sort(key=lambda row: row[0])
@@ -756,7 +791,7 @@ def apple_messages(life, path, contacts, seen):
             person = chats.get(chat_id) or (name_of(handle) if handle else None)
             life.message(day, person, bool(mine))
             life.read["text messages"] += 1
-            talks[(person, chat_id if chat_id is not None else handle)].append((stamp_number(stamp), day, bool(mine), said or ""))
+            talks[(person, chat_id if chat_id is not None else handle)].append((stamp_number(stamp), day, bool(mine), said or "", apple_clock(stamp)))
         for (person, _), rows in talks.items():
             rows.sort(key=lambda row: row[0])
             life.conversation(person, [row[1:] for row in rows])
@@ -795,7 +830,7 @@ def apple_whatsapp(life, path, contacts, seen):
                 seen.add(("whatsapp", jids[session], message_id))
             life.message(day, person, bool(mine))
             chats.add(person)
-            talks[session].append((stamp_number(stamp), day, bool(mine), said or ""))
+            talks[session].append((stamp_number(stamp), day, bool(mine), said or "", apple_clock(stamp)))
         for session, rows in talks.items():
             rows.sort(key=lambda row: row[0])
             life.conversation(sessions[session], [row[1:] for row in rows])

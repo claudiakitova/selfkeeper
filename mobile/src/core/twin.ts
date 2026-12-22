@@ -9,9 +9,10 @@
 // that match, and drafts the next reply. A sentence with a date or a number it wasn't given is left out. Nothing is
 // trained, and nothing leaves the phone.
 
-import { line, numbers, search, sentences, stem, type Entry, type Write } from './ask.ts';
+import { inRussian, line, numbers, search, sentences, stem, STOP, type Entry, type Write } from './ask.ts';
 import type { FileLife } from './readers.ts';
 import { casefold, splitLines, squash } from './text.ts';
+import { isCyrillic, nameKeys } from './words.ts';
 
 /** A reply I wrote, with the message before it. */
 export type Pair = { day: string; person: string; said: string; reply: string };
@@ -41,18 +42,161 @@ export function pairs(files: Pick<FileLife, 'replies'>): Pair[] {
 /** Python's [^\W_]+: letters and numbers in any language. */
 const WORD = /[\p{L}\p{N}]+/gu;
 
-/** Every word of a chat message in its base form. Short messages are mostly small words ("how are you"), so none is left
- * out. A message without words (an emoji, "?") is its own token. */
+/**
+ * Everyday words and phrases of chat messages in Russian, read as their English words, so a message in one language
+ * finds the messages I answered in the other: "Кофе в субботу?" finds "Coffee on Saturday?", and "С днём рождения!!"
+ * finds "Happy birthday!!" (twin.py: SAME_WORDS, SAME_PHRASES, the same lines). One line each: the English, then the
+ * words that mean the same. Each word is read in its base form (stem), so "субботу" and "суббота" are one word.
+ */
+export const SAME_WORDS = `
+coffee = кофе, кофейку, кофейня
+tea = чай, чаю
+lunch = обед, обедать, пообедать, пообедаем
+dinner = ужин, ужинать, поужинать, поужинаем
+breakfast = завтрак
+monday = понедельник
+tuesday = вторник
+wednesday = среда, среду
+thursday = четверг
+friday = пятница, пятницу
+saturday = суббота, субботу
+sunday = воскресенье
+today = сегодня
+tomorrow = завтра
+yesterday = вчера
+morning = утро, утром
+evening = вечер, вечером
+night = ночь, ночи
+week = неделя, неделю, неделе
+weekend = выходные, выходных
+work = работа, работе, работу, job
+home = дом, дома, домой
+feed = кормить, покормить, покормила, покормил, кормила, кормил, fed
+cat = кот, кошка
+dog = собака, пес
+miss = скучаю, скучать, соскучилась, соскучился
+love = люблю, любовь
+photo = фото, фотка, фотку, фотография, фотографию, picture, pic
+movie = фильм, кино, film
+book = книга, книгу
+party = вечеринка, вечеринку, вечеринке
+free = свободна, свободен, свободны
+call = позвони, позвоню, звонить, позвонить, звонок
+sorry = прости, извини
+late = опаздываю, опоздаю
+ready = готово, готов, готова
+key = ключи, ключ
+come = приходи, приезжай, придешь, приедешь
+visit = навестить, навести, приехать
+package = посылка, посылку
+see = увидимся, увидеть, увижу, видела, видел
+tired = устала, устал
+day = день, дня
+good = хорошо, хороший, хорошая
+cold = холодно, холод
+mom = мама, мам, маме, мамы, mum
+dad = папа, пап
+grandpa = дедушка, дедушке, деда, дед, дедуля
+grandma = бабушка, бабуля
+you = ты, тебя, тебе, тобой, вы, вас, вам
+how = как
+when = когда
+where = где
+what = что
+who = кто
+`;
+export const SAME_PHRASES = `
+happy birthday = с днем рождения, с др, с днюхой
+birthday = день рождения, дня рождения, днем рождения, дне рождения, днюха, др
+good night = спокойной ночи, доброй ночи
+good morning = доброе утро, с добрым утром
+good evening = добрый вечер
+how is work = как дела на работе, как работа, как на работе
+how are you = как дела, как ты, как вы, как поживаешь
+how was your day = как прошел день, как твой день, как день
+tonight = сегодня вечером
+love you = люблю тебя, я тебя люблю
+miss you = скучаю по тебе, я скучаю
+`;
+
+/** Each word of a text in its base form (stem), as a chat message's words are read. */
+const baseForms = (text: string) => (text.match(WORD) ?? []).map((word) => stem(casefold(word)));
+
+const lines = (text: string) => text.trim().split('\n').map((each) => each.split(' = ') as [string, string]);
+
+/** A word's base form → the English word's. */
+const SAME_WORD = new Map<string, string>();
+for (const [english, others] of lines(SAME_WORDS)) for (const other of others.split(', ')) SAME_WORD.set(stem(casefold(other)), stem(english));
+
+/** A phrase's first word → (its words, the English words), the longest first: "с днем рождения" before "день рождения". */
+const PHRASE_START = new Map<string, [string[], string[]][]>();
+for (const [english, others] of lines(SAME_PHRASES)) {
+  for (const other of others.split(', ')) {
+    const said = baseForms(other);
+    const ways = PHRASE_START.get(said[0]) ?? [];
+    ways.push([said, baseForms(english)]);
+    PHRASE_START.set(said[0], ways);
+  }
+}
+for (const ways of PHRASE_START.values()) ways.sort((a, b) => b[0].length - a[0].length); // stable, as Python's sort
+
+/** A chat message's words as they are matched (twin.py: read), each with the word as written (null for a phrase's
+ * English words): in their base form, with the everyday words and phrases read as their English ones. */
+export function read(text: string): [word: string, typed: string | null][] {
+  const typed = (text.match(WORD) ?? []).map(casefold);
+  const stems = typed.map(stem);
+  const out: [string, string | null][] = [];
+  let n = 0;
+  while (n < stems.length) {
+    const way = (PHRASE_START.get(stems[n]) ?? []).find(([said]) => said.every((word, k) => stems[n + k] === word));
+    if (way) {
+      for (const word of way[1]) out.push([word, null]);
+      n += way[0].length;
+    } else {
+      out.push([SAME_WORD.get(stems[n]) ?? stems[n], typed[n]]);
+      n += 1;
+    }
+  }
+  return out;
+}
+
+/** Every word of a chat message in its base form, everyday Russian words read as their English ones (read). Short
+ * messages are mostly small words ("how are you"), so none is left out. A message without words (an emoji, "?") is
+ * its own token. */
 export function tokens(text: string): string[] {
-  const found = (text.match(WORD) ?? []).map((word) => stem(casefold(word)));
+  const found = read(text).map(([word]) => word);
   if (found.length) return found;
   const whole = squash(text);
   return whole ? [casefold(whole)] : [];
 }
 
-type Prepared = { lengths: number[]; counts: Map<string, number>[]; inHowMany: Map<string, number>; average: number };
+/** The words a message writes with a capital letter, other than at its start or a sentence's start, casefolded: the
+ * names it may hold. "Did you feed Pixel?" → ["pixel"]. */
+export function capitalized(text: string): string[] {
+  const out: string[] = [];
+  for (const match of text.matchAll(WORD)) {
+    const word = match[0];
+    const before = text.slice(0, match.index).trimEnd();
+    if (word[0] !== word[0].toLowerCase() && word !== 'I' && before && !'.!?'.includes(before[before.length - 1])) out.push(casefold(word));
+  }
+  return out;
+}
 
-/** The words of every message I answered, counted once for a list of replies: a talk asks again and again. */
+/** "ru" for a text with more Cyrillic letters than Latin ones (inRussian), "en" otherwise. */
+export const language = (text: string): 'en' | 'ru' => (inRussian(text) ? 'ru' : 'en');
+
+type Prepared = {
+  lengths: number[];
+  counts: Map<string, number>[];
+  inHowMany: Map<string, number>;
+  average: number;
+  /** is it Cyrillic → a name's key in loose Latin letters → the name's word as matched */
+  names: Map<boolean, Map<string, string>>;
+  languages: ('en' | 'ru')[];
+};
+
+/** The words of every message I answered, counted once for a list of replies (a talk asks again and again), and the
+ * names those messages hold, by their keys (nameKeys), for each alphabet (twin.py: prepared). */
 const prepared = new WeakMap<Pair[], Prepared>();
 
 function prepare(found: Pair[]): Prepared {
@@ -67,9 +211,37 @@ function prepare(found: Pair[]): Prepared {
     const inHowMany = new Map<string, number>();
     for (const n of counts) for (const word of n.keys()) inHowMany.set(word, (inHowMany.get(word) ?? 0) + 1);
     const average = texts.length ? texts.reduce((sum, text) => sum + text.length, 0) / texts.length : 1;
-    prepared.set(found, (ready = { lengths: texts.map((text) => text.length), counts, inHowMany, average }));
+    const names = new Map<boolean, Map<string, string>>([[true, new Map()], [false, new Map()]]);
+    for (const pair of found) {
+      for (const word of capitalized(pair.said)) {
+        const base = SAME_WORD.get(stem(word)) ?? stem(word);
+        const [whole, bare] = nameKeys(word);
+        const keys = names.get(isCyrillic(word)) as Map<string, string>;
+        if (!keys.has(whole)) keys.set(whole, base);
+        if (bare.length >= 4 && !keys.has(bare)) keys.set(bare, base);
+      }
+    }
+    const languages = found.map((pair) => language(pair.said));
+    prepared.set(found, (ready = { lengths: texts.map((text) => text.length), counts, inHowMany, average, names, languages }));
   }
   return ready;
+}
+
+/** A message's words as matched against the messages I answered (tokens), and a name written in the other alphabet read
+ * as the one they wrote: "Пикселя" is "Pixel" when someone wrote me about Pixel (twin.py: asked_words). */
+export function askedWords(found: Pair[], message: string): string[] {
+  const ready = prepare(found);
+  const out: string[] = [];
+  for (const [given, typed] of read(message)) {
+    let word = given;
+    if (typed && !ready.inHowMany.has(word) && !STOP.has(word)) {
+      const [whole, bare] = nameKeys(typed);
+      const keys = ready.names.get(!isCyrillic(typed)) as Map<string, string>;
+      word = keys.get(whole) || (bare.length >= 4 ? keys.get(bare) : undefined) || word;
+    }
+    out.push(word);
+  }
+  return out.length ? out : tokens(message);
 }
 
 /** What I answered first: the same answer is shown once. */
@@ -90,17 +262,20 @@ function oneOfEach(ranked: Pair[], limit: number): Pair[] {
 
 /**
  * My replies to the messages most like this one, the closest first (twin.py: similar). A message is like this one when
- * it shares enough of its words (CLOSE), a rare word counting more than a common one. Among equally close ones the
- * latest comes first, and replies to `person` count half again as much. The same answer is shown once.
+ * it shares enough of its words (CLOSE), a rare word counting more than a common one; a small word ("в", "the") or a
+ * greeting or a name for me ("дочка", FILLER) none of those messages has doesn't count, so a message in the other
+ * language isn't held back by its small words. Among equally close ones the latest comes first; replies to `person`
+ * count half again as much, and messages in this one's language half again as much too. The same answer is shown once.
  */
 export function similar(found: Pair[], message: string, person?: string | null, limit = EXAMPLES): Pair[] {
-  const asked = tokens(message);
-  const { lengths, counts: allCounts, inHowMany, average } = prepare(found);
+  const asked = askedWords(found, message);
+  const own = language(message);
+  const { lengths, counts: allCounts, inHowMany, average, languages } = prepare(found);
   const rarity = new Map<string, number>();
   for (const word of asked) {
     if (rarity.has(word)) continue;
     const seen = inHowMany.get(word) ?? 0;
-    rarity.set(word, Math.log(1 + (found.length - seen + 0.5) / (seen + 0.5)));
+    rarity.set(word, (STOP.has(word) || FILLER.has(word)) && !seen ? 0 : Math.log(1 + (found.length - seen + 0.5) / (seen + 0.5)));
   }
   let whole = 0;
   for (const weight of rarity.values()) whole += weight;
@@ -116,10 +291,54 @@ export function similar(found: Pair[], message: string, person?: string | null, 
     let shared = 0;
     for (const [word, weight] of rarity) if (counts.get(word)) shared += weight;
     if (score > 0 && shared >= CLOSE * whole) {
-      scored.push({ score: score * (to && casefold(pair.person) === to ? 1.5 : 1.0), day: pair.day, n, pair });
+      score *= (to && casefold(pair.person) === to ? 1.5 : 1.0) * (languages[n] === own ? SAME_LANGUAGE : 1.0);
+      scored.push({ score, day: pair.day, n, pair });
     }
   });
   scored.sort((a, b) => b.score - a.score || (a.day < b.day ? 1 : a.day > b.day ? -1 : 0) || b.n - a.n);
+  return oneOfEach(scored.map((item) => item.pair), limit);
+}
+
+const SAME_LANGUAGE = 1.5; // a message in the same language as this one counts half again as much
+const LOOSE = 3; // how many of the closest replies, when none is close enough
+/** Greetings, filler and what people call me ("dear", "дочка") say nothing about what a message asks, so a reply isn't
+ * close because it shares one of them, and a message isn't far because it has one the others don't. */
+const FILLER = new Set(
+  `hey hi hello hiya yo heya ok okay oh ah aw lol haha hah hehe hmm yes yeah yep yup no
+nope sure thanks thank please pls dear honey darling sweetheart sweetie привет приветик хай ок окей ага угу ну спасибо
+пожалуйста дочка доча дочь доченька сынок милая милый дорогая дорогой солнышко зайка`
+    .split(/\s+/)
+    .map(stem),
+);
+
+/**
+ * When no message I answered is like this one (twin.py: loose): my replies to the messages that share at least one
+ * word with it that means something (not a small word like "you", not a greeting like "hey"), the closest first.
+ * Replies to `person` come first, then the ones with the rarer shared words, then the latest. The same answer is shown
+ * once.
+ */
+export function loose(found: Pair[], message: string, person?: string | null, limit = LOOSE): Pair[] {
+  const meaningful = [...new Set(askedWords(found, message))].filter(
+    (word) => !STOP.has(word) && !FILLER.has(word) && /^[\p{L}\p{N}]+$/u.test(word) && !/^\p{Nd}+$/u.test(word),
+  );
+  if (!meaningful.length) return [];
+  const { counts } = prepare(found);
+  const inHowMany = new Map<string, number>();
+  for (const said of counts) for (const word of meaningful) if (said.has(word)) inHowMany.set(word, (inHowMany.get(word) ?? 0) + 1);
+  const rarity = new Map<string, number>();
+  for (const word of meaningful) {
+    const seen = inHowMany.get(word) ?? 0;
+    rarity.set(word, Math.log(1 + (found.length - seen + 0.5) / (seen + 0.5)));
+  }
+  const to = casefold(person || '');
+  const scored: { theirs: number; score: number; day: string; n: number; pair: Pair }[] = [];
+  found.forEach((pair, n) => {
+    let score = 0;
+    for (const word of meaningful) if (counts[n].has(word)) score += rarity.get(word) as number;
+    if (score > 0) scored.push({ theirs: to && casefold(pair.person) === to ? 1 : 0, score, day: pair.day, n, pair });
+  });
+  // theirs first, then the closest, then the latest
+  scored.sort((a, b) => b.theirs - a.theirs || b.score - a.score || (a.day < b.day ? 1 : a.day > b.day ? -1 : 0) || b.n - a.n);
   return oneOfEach(scored.map((item) => item.pair), limit);
 }
 
@@ -228,19 +447,88 @@ function fitting(examples: Pair[], notes: string[], records: Entry[], message: s
   return { examples, records, talk };
 }
 
+// ---------- writing first ----------
+
+/** What a model is told for a first message, word for word as twin.py tells it. */
+export const FIRST_SYSTEM =
+  "You write a first chat message for one person, in their own voice, to someone they haven't written to in a while.\n" +
+  '- You get replies this person really wrote to that someone before, and notes on how they write. Write like them: ' +
+  'the same length, tone, language, punctuation and emoji.\n' +
+  '- Never make up a fact, a plan, a date, a name or a number. Keep it general: a hello, a question about how they are, ' +
+  'a wish to catch up.\n' +
+  '- Give only the message itself: no quotation marks, no name in front, no explanation.\n' +
+  '- Write in the language of their replies.';
+const FIRST = 5; // how many of my last replies to them
+
+/** What a model is given after FIRST_SYSTEM: how I write, my last replies to them, and what to write. */
+export function firstPrompt(examples: Pair[], notes: string[], person: string): string {
+  const parts: string[] = [];
+  if (notes.length) parts.push(`How they write:\n${notes.map((note) => `- ${note}`).join('\n')}`);
+  parts.push(`Replies they wrote to ${person} before, the latest first:\n${examples.map((pair) => `${pair.person} wrote: ${pair.said}\nThey replied: ${pair.reply}`).join('\n\n')}`);
+  parts.push(`They haven't written to ${person} in a while. Their first message to ${person}:`);
+  return parts.join('\n\n');
+}
+
+export type First =
+  /** I never replied to them */
+  | { kind: 'nothing' }
+  /** no model, so my last replies to them */
+  | { kind: 'found'; examples: Pair[] }
+  /** a model's first message, and my last replies to them */
+  | { kind: 'written'; text: string; examples: Pair[] }
+  /** the model's message didn't pass the check */
+  | { kind: 'unchecked'; examples: Pair[] };
+
+/**
+ * A first message to someone I haven't written to in a while (twin.py: first). Selfkeeper keeps my replies to the
+ * messages people sent me (FileLife.conversation), not the messages I started a talk with, so how I opened a talk can't
+ * be shown. What can: how I wrote to them last, my latest replies to them, one of each. With a model, a first message
+ * drafted from those and from how I write, checked like a reply.
+ */
+export async function first(found: Pair[], person: string, write?: Write, chars = Infinity, limit = FIRST): Promise<First> {
+  const to = casefold(person || '');
+  const theirs = found.filter((pair) => casefold(pair.person) === to);
+  if (!theirs.length) return { kind: 'nothing' };
+  const examples = latest(theirs, limit);
+  if (!write) return { kind: 'found', examples };
+  const notes = voice(found);
+  const given = [...examples];
+  while (Number.isFinite(chars) && given.length > 1 && letters(FIRST_SYSTEM) + letters(firstPrompt(given, notes, person)) > chars) given.pop(); // the oldest go first
+  const asked = firstPrompt(given, notes, person);
+  const text = checked(await write(FIRST_SYSTEM, asked), asked);
+  return text ? { kind: 'written', text, examples } : { kind: 'unchecked', examples };
+}
+
+// ---------- how a match was found ----------
+
+/** How the examples were found: only the closest ones (loose), and in which language when the closest one is in another
+ * language than the message. */
+type Marked = { loose?: true; language?: 'en' | 'ru' };
+
 export type Draft =
   /** there are no replies of mine to learn from */
   | { kind: 'nothing' }
   /** no model, so what I answered to messages like this (maybe none) */
-  | { kind: 'found'; examples: Pair[] }
+  | ({ kind: 'found'; examples: Pair[] } & Marked)
   /** a model's reply, my replies to messages like this, and the lines of my life it was given */
-  | { kind: 'written'; text: string; examples: Pair[]; records: Entry[] }
+  | ({ kind: 'written'; text: string; examples: Pair[]; records: Entry[] } & Marked)
   /** the model's reply didn't pass the check, so only what I answered before */
-  | { kind: 'unchecked'; examples: Pair[] };
+  | ({ kind: 'unchecked'; examples: Pair[] } & Marked);
+
+/** The language of the closest message I answered, when it isn't the language of this one: it was found through the
+ * words the two languages share (SAME_WORDS) or a name in the other alphabet (twin.py: other_language). */
+function otherLanguage(examples: Pair[], message: string): Marked {
+  if (!examples.length) return {};
+  const theirs = language(examples[0].said);
+  return theirs !== language(message) ? { language: theirs } : {};
+}
 
 /**
  * A reply to `message` (twin.py: draft). `found` are my replies, `records` are Ask's lines of my life, `write` is the
- * model, `talk` is this conversation so far, and `chars` is how much the model reads at once.
+ * model, `talk` is this conversation so far, and `chars` is how much the model reads at once. When no message I
+ * answered is close enough, the examples are the closest few that share a word with it (loose), and the result says so
+ * with `loose: true`, so they can be shown as only the closest ones. When the closest message I answered is in another
+ * language, `language` says which.
  */
 export async function draft(
   found: Pair[],
@@ -252,8 +540,14 @@ export async function draft(
   chars = Infinity,
 ): Promise<Draft> {
   if (!found.length) return { kind: 'nothing' };
-  const examples = similar(found, message, person);
-  if (!write) return { kind: 'found', examples };
+  let examples = similar(found, message, person);
+  let marked: Marked = {};
+  if (!examples.length) {
+    examples = loose(found, message, person);
+    if (examples.length) marked = { loose: true };
+  }
+  marked = { ...marked, ...otherLanguage(examples, message) };
+  if (!write) return { kind: 'found', examples, ...marked };
   const more = latest(found).filter((pair) => !examples.includes(pair)); // at least 5, to hear my voice
   const notes = voice(found);
   const given = fitting(
@@ -267,6 +561,6 @@ export async function draft(
   );
   const asked = prompt(given.examples, notes, given.records, message, person, given.talk);
   const text = checked(await write(SYSTEM, asked), asked);
-  if (!text) return { kind: 'unchecked', examples };
-  return { kind: 'written', text, examples, records: given.records };
+  if (!text) return { kind: 'unchecked', examples, ...marked };
+  return { kind: 'written', text, examples, records: given.records, ...marked };
 }

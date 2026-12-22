@@ -38,11 +38,14 @@ export type Source = {
   computer?: boolean;
   /** what Selfkeeper counts when it has read this service's download */
   reads: string[];
+  /** who the email with the link comes from, as the steps say it, when the copy comes by email */
+  email?: string;
 };
 
 export const SOURCES: Source[] = [
   {
     id: 'google',
+    email: 'Google',
     reads: ['calendar events', 'YouTube videos watched', 'searches', 'Keep notes'],
     name: 'Google',
     gives: 'Calendar, YouTube, searches and more',
@@ -66,9 +69,10 @@ export const SOURCES: Source[] = [
   },
   {
     id: 'instagram',
+    email: 'Instagram',
     reads: ['Instagram posts', 'Instagram chats', 'Instagram stories'],
     name: 'Instagram',
-    gives: 'Your posts, stories and comments, with dates',
+    gives: 'My posts, stories and comments, with dates',
     wait: 'Ready in hours to a few days',
     slow: true,
     open: { title: 'Open instagram.com', url: 'https://accountscenter.instagram.com/info_and_permissions/dyi/' },
@@ -81,9 +85,10 @@ export const SOURCES: Source[] = [
   },
   {
     id: 'facebook',
+    email: 'Facebook',
     reads: ['Facebook posts', 'Messenger chats'],
     name: 'Facebook',
-    gives: 'Your posts, check-ins and messages',
+    gives: 'My posts, check-ins and messages',
     wait: 'Ready in hours to a few days',
     slow: true,
     open: { title: 'Open facebook.com', url: 'https://accountscenter.facebook.com/info_and_permissions/dyi/' },
@@ -96,9 +101,10 @@ export const SOURCES: Source[] = [
   },
   {
     id: 'spotify',
+    email: 'Spotify',
     reads: ['songs played (Spotify)'],
     name: 'Spotify',
-    gives: 'What you listened to, month by month',
+    gives: 'What I listened to, month by month',
     wait: 'Can take up to a month',
     slow: true,
     open: { title: 'Open spotify.com', url: 'https://www.spotify.com/account/privacy/' },
@@ -110,9 +116,10 @@ export const SOURCES: Source[] = [
   },
   {
     id: 'netflix',
+    email: 'Netflix',
     reads: ['Netflix titles watched'],
     name: 'Netflix',
-    gives: 'The series and films you watched',
+    gives: 'The series and films I watched',
     wait: 'Can take up to a month',
     slow: true,
     open: { title: 'Open netflix.com', url: 'https://www.netflix.com/account/getmyinfo' },
@@ -120,9 +127,10 @@ export const SOURCES: Source[] = [
   },
   {
     id: 'linkedin',
+    email: 'LinkedIn',
     reads: ['LinkedIn positions'],
     name: 'LinkedIn',
-    gives: 'Your jobs and their dates',
+    gives: 'My jobs and their dates',
     wait: 'Ready in about a day',
     slow: true,
     open: { title: 'Open linkedin.com', url: 'https://www.linkedin.com/mypreferences/d/download-my-data' },
@@ -136,7 +144,7 @@ export const SOURCES: Source[] = [
     id: 'x',
     reads: ['X posts', 'retweets left out'],
     name: 'X (Twitter)',
-    gives: 'Your posts, with dates',
+    gives: 'My posts, with dates',
     wait: 'Ready in a day or more',
     slow: true,
     open: { title: 'Open x.com', url: 'https://x.com/settings/download_your_data' },
@@ -146,7 +154,7 @@ export const SOURCES: Source[] = [
     id: 'whatsapp',
     reads: ['WhatsApp chats'],
     name: 'WhatsApp',
-    gives: 'Who you talked to, and when',
+    gives: 'Who I talked to, and when',
     wait: 'Ready right away',
     now: true,
     // an iPhone opens WhatsApp for any whatsapp:// link; Android answers only whatsapp://send, which starts by picking a chat
@@ -167,7 +175,7 @@ export const SOURCES: Source[] = [
     id: 'timeline',
     reads: ['location history files'],
     name: 'Google Maps Timeline',
-    gives: 'The places you visited, day by day',
+    gives: 'The places I visited, day by day',
     wait: 'Ready right away',
     now: true,
     // Google's own steps: support.google.com/maps/answer/6258979
@@ -197,7 +205,7 @@ export const SOURCES: Source[] = [
     id: 'chatgpt',
     reads: ['AI chats'],
     name: 'ChatGPT',
-    gives: 'What you asked about, with dates',
+    gives: 'What I asked about, with dates',
     wait: 'Ready in minutes',
     open: { title: 'Open chatgpt.com', url: 'https://chatgpt.com/#settings/DataControls' },
     steps: ['Open Settings, then "Data controls".', 'Press "Export data" and confirm.', 'The link arrives by email.'],
@@ -206,7 +214,7 @@ export const SOURCES: Source[] = [
     id: 'goodreads',
     reads: ['books read'],
     name: 'Goodreads',
-    gives: 'The books you read',
+    gives: 'The books I read',
     wait: 'Ready in minutes',
     now: true,
     open: { title: 'Open goodreads.com', url: 'https://www.goodreads.com/review/import' },
@@ -216,7 +224,7 @@ export const SOURCES: Source[] = [
     id: 'telegram',
     reads: ['Telegram chats'],
     name: 'Telegram',
-    gives: 'Who you talked to, and when',
+    gives: 'Who I talked to, and when',
     wait: 'Ready in an hour or so',
     computer: true,
     open: { title: 'Open desktop.telegram.org', url: 'https://desktop.telegram.org' },
@@ -250,3 +258,19 @@ export function byWait(sources: Source[] = SOURCES): { when: string; names: stri
 }
 
 export type SourceState = { status: 'asked' | 'have' | 'skip'; on: string };
+
+/** "Dec 13" this year, "Dec 13, 2025" another year: the day I asked for a copy. */
+export function askedOn(day: string, today: string): string {
+  const [y, m, d] = day.split('-').map(Number);
+  const short = `${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1]} ${d}`;
+  return day.slice(0, 4) === today.slice(0, 4) ? short : `${short}, ${y}`;
+}
+
+/**
+ * While I wait for a copy I asked for: when I asked, how long the service takes (the card's own wait, nothing more), and
+ * whose email to look for. "Asked for on Dec 13. Ready in hours to a few days: look for an email from Google."
+ */
+export function waitingLine(source: Pick<Source, 'wait' | 'email' | 'name'>, asked: string, today: string): string {
+  const look = source.email ? `: look for an email from ${source.email}.` : '.';
+  return `Asked for on ${askedOn(asked, today)}. ${source.wait}${look}`;
+}

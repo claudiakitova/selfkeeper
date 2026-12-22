@@ -1,6 +1,9 @@
-// The first pages: your digital self as a whole, what it knows, what it gives you, what's under the hood, how it stays
-// true and yours, and how long it takes. They describe the digital self Selfkeeper makes, in full. Swipe or press Next.
-// Before anything is read they lead to Where to start (start.tsx); My data opens them again (app/intro.tsx).
+// The pages about the digital self Selfkeeper makes. Before anything is read there are two short ones (FIRST): what it
+// is, on one screen without scrolling, and that it stays true and mine. They lead to Where to start (start.tsx). The
+// three say each thing once: answers with their sources on the first, my word and nothing leaving on the second, the
+// photos on the third. The full pages (INTRO: what it knows, what it gives you, what's under the hood, how long it
+// takes) are for whoever wants to read more: What's kept, and privacy opens them again (app/intro.tsx), with Close on
+// every page. They speak to the reader ("you"), as an introduction does. Swipe or press Next.
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
@@ -88,6 +91,27 @@ function DigitalSelf() {
   );
 }
 
+/** The first page someone sees: what Selfkeeper is, in three points, on one screen. It also says what "your twin" is,
+ * the one word of the app that needs saying. */
+function InShort() {
+  return (
+    <>
+      <Prints size={104} />
+      <T kind="display">Your digital self</T>
+      <T soft>Selfkeeper puts your life together from what you already have: your photos, chats, posts and notes.</T>
+      <Point icon="past" tint="time" title="It remembers">
+        Every year and month: where you were, who you talked to, what happened.
+      </Point>
+      <Point icon="search" tint="search" title="It answers">
+        Ask it about your life. Each answer shows the notes, messages and photos it comes from.
+      </Point>
+      <Point icon="message" tint="post" title="It can write like you">
+        It learns how you write from your own messages and drafts a reply your way. That part is called your twin.
+      </Point>
+    </>
+  );
+}
+
 /** What your digital self is made of: what you've already left behind. */
 function WhatItKnows() {
   return (
@@ -128,7 +152,7 @@ function WhatItGives() {
       <T kind="display">What it gives you</T>
       <T soft>Your digital self is for looking back and for planning ahead.</T>
       <Point icon="past" tint="time" title="Help remembering">
-        On this day brings back today&apos;s date in other years. People and Places show who you were close to and where
+        On this day brings back today&apos;s date in other years. People and My story show who you were close to and where
         you&apos;ve been.
       </Point>
       <Point icon="search" tint="search" title="Answers you can check">
@@ -194,7 +218,7 @@ function UnderTheHood() {
         It reads only the date and place saved with each photo. The pictures stay in your photo library, never copied,
         changed or uploaded.
       </Point>
-      <Point icon="download" tint="post" title="Downloads">
+      <Point icon="download" tint="post" title="Copies of your data">
         Every company lets you download a copy of your data. Selfkeeper reads the text in it (chats, posts, lists and
         places) and leaves the photos and videos out.
       </Point>
@@ -225,8 +249,9 @@ function UnderTheHood() {
   );
 }
 
-/** Truth and control: your word wins, every answer has a source, and nothing leaves. */
-function InYourHands() {
+/** Truth and control: your word wins, every answer has a source, and nothing leaves. The short one, before anything is
+ * read, leaves out guesses and sources (the first page already says each answer shows where it comes from). */
+function InYourHands({ short = false }: { short?: boolean }) {
   return (
     <>
       <T kind="display">In your hands</T>
@@ -234,17 +259,22 @@ function InYourHands() {
       <Point icon="note" tint="note" title="Your word wins">
         When your notes and a guess disagree, your notes win. Fix anything it gets wrong, and add what only you know.
       </Point>
-      <Point icon="search" tint="search" title="Every answer has a source">
-        Each answer shows the lines it comes from, with their dates, so you can check it.
-      </Point>
-      <Point icon="info" tint="plain" title="Guesses are marked">
-        Where Selfkeeper works something out, like your home in a given year, it says it&apos;s a guess.
-      </Point>
+      {short ? null : (
+        <Point icon="search" tint="search" title="Every answer has a source">
+          Each answer shows the lines it comes from, with their dates, so you can check it.
+        </Point>
+      )}
+      {short ? null : (
+        <Point icon="info" tint="plain" title="Guesses are marked">
+          Where Selfkeeper works something out, like your home in a given year, it says it&apos;s a guess.
+        </Point>
+      )}
       <Point icon="lock" tint="book" title="Nothing leaves">
         No account, no cloud, no ads and no tracking. Nothing about you is sent anywhere.
       </Point>
       <Point icon="restart" tint="watch" title="Gone when you say">
-        Start again deletes everything Selfkeeper kept. Your photos and files stay where they were.
+        Delete everything and start over, under Me, removes all that Selfkeeper kept. Your photos and files stay where
+        they were.
       </Point>
     </>
   );
@@ -275,8 +305,14 @@ function HowLong() {
 
 export type Page = { name: string; body: ReactNode };
 
-/** The pages before Where to start, and in My data: the digital self as a whole, what it knows, what it gives you,
- * under the hood, in your hands, how long it takes. */
+/** The two pages before Where to start: short, because someone who just opened the app wants to get in. */
+export const FIRST: Page[] = [
+  { name: 'Your digital self', body: <InShort /> },
+  { name: 'In your hands', body: <InYourHands short /> },
+];
+
+/** The full pages, under Me: the digital self as a whole, what it knows, what it gives you, under the hood, in your
+ * hands, how long it takes. */
 export const INTRO: Page[] = [
   { name: 'Your digital self', body: <DigitalSelf /> },
   { name: 'What it knows', body: <WhatItKnows /> },
@@ -307,7 +343,9 @@ function Dots({ pages, page, go }: { pages: Page[]; page: number; go: (to: numbe
 }
 
 /**
- * Pages side by side: swipe, or press Next. Skip goes to the last page; Done (when there's a `done`) closes them.
+ * Pages side by side: swipe, or press Next. Skip goes to the last page, and there Back goes to the one before. With a
+ * `done` (opened again from What's kept) every page has Close on the left, so the way back is always in sight, and the
+ * last page has Done.
  * `start` opens on another page than the first; `padTop` makes room for the status bar when there's no header above.
  */
 export function Pager({
@@ -382,6 +420,8 @@ export function Pager({
       <View style={[styles.bar, { paddingBottom: insets.bottom + 12 }]}>
         <View style={[styles.side, { alignItems: 'flex-start' }]}>
           {skip && !last ? <Button title="Skip" kind="quiet" onPress={() => go(pages.length - 1)} /> : null}
+          {skip && last && page > 0 ? <Button title="Back" kind="quiet" onPress={() => go(page - 1)} /> : null}
+          {done && !skip && !last ? <Button title="Close" kind="quiet" onPress={done} /> : null}
         </View>
         <Dots pages={pages} page={page} go={go} />
         <View style={[styles.side, { alignItems: 'flex-end' }]}>

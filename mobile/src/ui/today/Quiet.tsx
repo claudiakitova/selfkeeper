@@ -1,0 +1,36 @@
+// A quiet day for a loss: on the dates of someone I marked gone, Today is only this card under the date. Their name,
+// who they were to me in my words, and one warm thing they wrote me when there is one (thisday.ts: wordsOf). No numbers,
+// nothing to do; a tap opens their page.
+
+import { router } from 'expo-router';
+import { View } from 'react-native';
+
+import { when } from '../../core/dates.ts';
+import type { QuietDay } from '../../core/thisday.ts';
+import { T, TapCard } from '../kit';
+import { useColors } from '../theme';
+
+export function Quiet({ day }: { day: QuietDay }) {
+  const c = useColors();
+  const words = day.words;
+  const spoken = [day.name, day.is, day.why, words ? `${words.who}, ${when(words.day)}: ${words.text}` : ''].filter(Boolean).join('. ');
+  return (
+    <TapCard label={spoken} hint={`Opens my page about ${day.name}`} onPress={() => router.push({ pathname: '/person/[name]', params: { name: day.name } })} style={{ gap: 14, paddingVertical: 20 }}>
+      <View style={{ gap: 2 }}>
+        <T kind="heading">{day.name}</T>
+        {day.is ? <T soft>{day.is}</T> : null}
+      </View>
+      {words ? (
+        <View style={{ gap: 4, borderLeftWidth: 3, borderLeftColor: c.line, paddingLeft: 12 }}>
+          <T kind="tiny" soft>
+            {`${words.who}, ${when(words.day)}`}
+          </T>
+          <T kind="body">{words.text}</T>
+        </View>
+      ) : null}
+      <T kind="tiny" soft>
+        {day.why}
+      </T>
+    </TapCard>
+  );
+}

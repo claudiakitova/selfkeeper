@@ -1,0 +1,185 @@
+// One day of my life, for the day screen: the date and how long ago, where I was, that day's photos, what I wrote, what
+// was in my calendar, a first message with someone or a book I finished, and my replies in chats that day. Only what
+// the data keeps by day: who I talked to is kept by month (with the first and last day of each person), so it isn't here.
+
+import { careOf } from './chapters.ts';
+import { count, dayNumber, span } from './dates.ts';
+import { tripPlaces, type Life, type Note } from './life.ts';
+import type { Trip } from './places.ts';
+import type { Mine } from './mine.ts';
+import { firstName } from './person.ts';
+import type { FileLife } from './readers.ts';
+import { dateLabel, howSoon } from './today.ts';
+import { pairs } from './twin.ts';
+
+/** Something I wrote that day, with where it is from: "my note", "my Facebook post", "my diary". */
+export type Wrote = { key: string; from: string; text: string; title: string; note: Note | null };
+
+export type Reply = { key: string; name: string; person: string; said: string; reply: string };
+
+export type DayView = {
+  day: string;
+  /** "Wednesday, December 15, 2021 · 5 years ago" */
+  title: string;
+  /** the places of that day's photos, most first, or the towns of the location history */
+  places: [string, number][];
+  /** the trip the day was part of */
+  trip: Trip | null;
+  /** "Part of my trip to Lisbon, Sintra, Aug 13–21, 2021" */
+  tripLine: string;
+  photoIds: string[];
+  wrote: Wrote[];
+  calendar: string[];
+  /** a first message with someone, a book I finished */
+  also: { key: string; text: string; person: string | null }[];
+  /** up to three of my replies that day */
+  replies: Reply[];
+  empty: boolean;
+};
+
+/** "Wednesday, December 15, 2021". */
+export function longDate(day: string): string {
+  return `${dateLabel(day)}, ${day.slice(0, 4)}`;
+}
+
+/** The top of a day's screen: "December 15, 2021" as the title and "Wednesday · 5 years ago" under it, short words so
+ * large text wraps between them and not inside one; and all of it in one sentence for a screen reader. */
+export function dayHeading(day: string, today: string): { title: string; under: string; spoken: string } {
+  const [weekday, ...rest] = longDate(day).split(', ');
+  const ago = agoWords(day, today);
+  return { title: rest.join(', '), under: `${weekday} · ${ago}`, spoken: `${longDate(day)}, ${ago}` };
+}
+
+/** How long ago a day was, in plain words: "5 years ago", "3 months ago", "2 weeks ago", "yesterday", "today"; a day to
+ * come says how soon ("in 3 days"). */
+export function agoWords(day: string, today: string): string {
+  const n = dayNumber(today) - dayNumber(day);
+  if (n < 0) return howSoon(day, today);
+  if (n === 0) return 'today';
+  if (n === 1) return 'yesterday';
+  if (n < 14) return `${n} days ago`;
+  if (n < 45) return `${Math.round(n / 7)} weeks ago`;
+  if (n < 350) return `${Math.max(2, Math.round(n / 30.44))} months ago`;
+  // whole years, with a few days to spare, so a day near this one in another year says the same as On this day
+  return `${count(Math.max(1, Math.floor((n + 7) / 365.25)), 'year')} ago`;
+}
+
+/** A real day "YYYY-MM-DD", or null. */
+export function realDay(given: string | undefined): string | null {
+  if (!given || !/^\d{4}-\d{2}-\d{2}$/.test(given)) return null;
+  const [y, m, d] = given.split('-').map(Number);
+  const back = new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10);
+  return back === given ? given : null;
+}
+
+type Files = Pick<FileLife, 'replies' | 'located'>;
+
+/** Everything one day holds. `placeOf` gives a photo's place, when it's known. */
+export function dayView(life: Life, files: Files, day: string, today: string, placeOf: (id: string) => string | null | undefined): DayView {
+  const month = life.months.get(day.slice(0, 7));
+  const photoIds = life.photosByDay.get(day) ?? [];
+  const where = new Map<string, number>();
+  for (const id of photoIds) {
+    const place = placeOf(id);
+    if (place) where.set(place, (where.get(place) ?? 0) + 1);
+  }
+  let places = [...where.entries()].sort((a, b) => b[1] - a[1]);
+  if (!places.length) {
+    // no photos with a place: the towns the location history has for that day
+    places = [...files.located.entries()].filter(([, days]) => days.has(day)).map(([town]) => [town, 0] as [string, number]);
+  }
+  const trip = life.trips.find((t) => t.start <= day && day <= t.end) ?? null;
+
+  const wrote: Wrote[] = [];
+  for (const note of month?.notes ?? []) {
+    if (note.date === day) wrote.push({ key: `note${note.id}`, from: 'my note', title: note.title, text: note.note, note });
+  }
+  for (const [d, text] of month?.diary ?? []) if (d === day) wrote.push({ key: `diary${wrote.length}`, from: 'my diary', title: '', text, note: null });
+  for (const [d, where2, text] of month?.posts ?? []) {
+    if (d === day) wrote.push({ key: `post${wrote.length}`, from: `my ${where2} post`, title: '', text, note: null });
+  }
+  for (const [d, text] of month?.kept ?? []) if (d === day) wrote.push({ key: `kept${wrote.length}`, from: 'my Keep notes', title: '', text, note: null });
+  for (const [d, text] of month?.stories ?? []) {
+    if (d === day && text) wrote.push({ key: `story${wrote.length}`, from: 'my Instagram story', title: '', text, note: null });
+  }
+  for (const [d, where2, text] of month?.comments ?? []) {
+    if (d === day) wrote.push({ key: `comment${wrote.length}`, from: `my ${where2.split(',')[0]} comment`, title: '', text, note: null });
+  }
+
+  const calendar = (month?.calendar ?? []).filter(([d]) => d === day).map(([, text]) => text);
+  const also: DayView['also'] = [];
+  for (const person of life.people) {
+    if (person.first === day && !person.group) also.push({ key: `first${person.name}`, text: `My first message with ${person.name}`, person: person.name });
+  }
+  for (const [d, title, author] of month?.books ?? []) {
+    if (d === day) also.push({ key: `book${title}`, text: `Finished ${title}${author ? ` by ${author}` : ''}`, person: null });
+  }
+
+  const replies = pairs(files)
+    .filter((pair) => pair.day === day)
+    .slice(0, 3)
+    .map((pair, i) => ({ key: `reply${i}`, name: firstName({ name: pair.person, group: false }), person: pair.person, said: pair.said, reply: pair.reply }));
+
+  return {
+    day,
+    title: `${longDate(day)} · ${agoWords(day, today)}`,
+    places,
+    trip,
+    tripLine: trip ? `Part of my trip to ${tripPlaces(trip)}, ${span(trip.start, trip.end)}` : '',
+    photoIds,
+    wrote,
+    calendar,
+    also,
+    replies,
+    empty: !photoIds.length && !places.length && !trip && !wrote.length && !calendar.length && !also.length && !replies.length,
+  };
+}
+
+/** Every day up to today that has something to show on its own screen, oldest first. */
+export function daysWithSomething(life: Life, files: Files, today: string): string[] {
+  const days = new Set<string>(life.photosByDay.keys());
+  for (const m of life.months.values()) {
+    for (const note of m.notes) if (note.date.length === 10) days.add(note.date);
+    for (const list of [m.diary, m.posts, m.calendar, m.kept, m.comments, m.books]) for (const [day] of list) days.add(day);
+    for (const [day, caption] of m.stories) if (caption) days.add(day);
+  }
+  for (const person of life.people) if (!person.group) days.add(person.first);
+  for (const [day] of files.replies) days.add(day);
+  for (const town of files.located.values()) for (const day of town.keys()) days.add(day);
+  for (const trip of life.trips) for (let n = dayNumber(trip.start); n <= dayNumber(trip.end); n++) days.add(new Date(n * 86_400_000).toISOString().slice(0, 10));
+  return [...days].filter((day) => day.length === 10 && day <= today).sort();
+}
+
+/** The nearest days before and after `day` that have something. */
+export function neighbors(days: string[], day: string): { before: string | null; after: string | null } {
+  let lo = 0;
+  let hi = days.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (days[mid] < day) lo = mid + 1;
+    else hi = mid;
+  }
+  const after = days[lo] === day ? days[lo + 1] : days[lo];
+  return { before: days[lo - 1] ?? null, after: after ?? null };
+}
+
+/**
+ * The year or month in care a day's page must ask about first, the way the year, month and trip pages do: the time I
+ * marked ("2021" or "2021-03"), or null when the day isn't in care or I already chose to open that time (`opened`). So
+ * a day reached from anywhere (Coming up, Ask, a memory, the day before or after) never opens a time in care by itself.
+ */
+export function careToAsk(mine: Mine, day: string, opened: readonly string[]): string | null {
+  const care = careOf(mine, day);
+  return care && !opened.includes(care.time) ? care.time : null;
+}
+
+/**
+ * What a step to the day before or after carries: the time in care I opened, when the next day is in that same time, so
+ * walking through a month I chose to open doesn't ask on every day. A step into another time in care carries nothing,
+ * so that day asks first. undefined when there is nothing to carry.
+ */
+export function carriedOpen(mine: Mine, from: string, to: string, opened: readonly string[]): string | undefined {
+  const here = careOf(mine, from);
+  const there = careOf(mine, to);
+  return here && there && here.time === there.time && opened.includes(here.time) ? here.time : undefined;
+}

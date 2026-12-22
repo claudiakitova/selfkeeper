@@ -73,7 +73,9 @@
         {
           "microphonePermission": "Selfkeeper listens only when you tap the microphone in Ask, and turns your question into text on this phone. Your voice is not saved or sent anywhere.",
           "speechRecognitionPermission": "Your question is turned into text on this phone and never sent anywhere.",
-          "androidSpeechServicePackages": ["com.google.android.as"]
+          "androidSpeechServicePackages": [
+            "com.google.android.as"
+          ]
         }
       ]
     ],
@@ -83,6 +85,12 @@
     "web": {
       "favicon": "./assets/favicon.png",
       "output": "single"
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "eca2ab74-715f-426e-be5a-9a5a9a8a72cd"
+      }
+    },
+    "owner": "nubifere"
   }
 }

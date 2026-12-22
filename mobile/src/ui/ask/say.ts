@@ -1,0 +1,215 @@
+// The words Ask's screen says around an answer and a drafted reply, in the language of the question or the message:
+// a Russian question gets Russian headers, notes and follow-ups, an English one English. Only the words built here;
+// the answer's own sentence and the lines of my life come from core/ask.ts and core/answers.ts. Pure, so the tests can
+// hold them (mobile/tests/twin.test.ts).
+
+import {
+  careHidden,
+  FROM_MY_NUMBERS as NUMBERS,
+  inRussian,
+  nextQuestions as askNext,
+  rank,
+  type Answer,
+  type Entry,
+  type Marks,
+} from '../../core/ask.ts';
+import { casefold } from '../../core/text.ts';
+import { date } from '../../core/words.ts';
+
+export type Lang = 'en' | 'ru';
+
+/** The language a question or a message is in: Russian when it has more Cyrillic letters than Latin ones. */
+export const langOf = (text: string): Lang => (inRussian(text) ? 'ru' : 'en');
+
+/** The label above an answer counted from my own lines with no AI. One place to reword it: testers didn't understand
+ * "From my numbers" (Dec 13, 2026). */
+export const FROM_MY_NUMBERS: Record<Lang, string> = NUMBERS; // kept in core/ask.ts, with the computer's
+
+/** A date as the lines write it ("Mar 14, 2021"), in the screen's language. */
+export const dateIn = (lang: Lang, text: string) => (lang === 'ru' ? date(text) : text);
+
+/** "Show 4 more" and "Show fewer", for any fold. */
+export const fold = (lang: Lang, open: boolean, more: number) =>
+  lang === 'ru' ? (open ? 'Свернуть' : `Показать ещё ${more}`) : open ? 'Show fewer' : `Show ${more} more`;
+
+/** The words around an answer about my life. `model` is the phone's AI by name. */
+export function lifeWords(lang: Lang, model: string) {
+  if (lang === 'ru') {
+    return {
+      nothing: 'В моей жизни пока ничего такого нет',
+      nothingHint: 'Можно спросить другими словами: имя, место или год.',
+      meant: (pairs: [typed: string, used: string][]) => `Поиск: ${pairs.map(([typed, used]) => `«${used}» вместо «${typed}»`).join(', ')}.`,
+      outside: (time: string) => `Ничего за ${time}`,
+      ends: (month: string) => `Последний месяц в моих данных: ${month}. Это самое позднее.`,
+      notThen: 'В моей жизни нет ничего с датой из этого времени. Это самое близкое по времени.',
+      numbers: FROM_MY_NUMBERS.ru,
+      best: 'Лучшее совпадение',
+      others: 'Другие совпадения',
+      failed: `Ответ от ${model} не получился в этот раз. Вот что подходит.`,
+      unsure: `Ответа в моей жизни для ${model} не нашлось. Вот что ближе всего:`,
+      unchecked: `В ответе от ${model} было то, что моя жизнь не подтверждает, поэтому он не показан. Вот что ближе всего:`,
+      written: `Написано ${model} на этом телефоне. Каждый номер ведёт к строке ниже.`,
+      writing: `${model} пишет ответ на этом телефоне…`,
+    };
+  }
+  return {
+    nothing: 'Nothing in my life matches that yet',
+    nothingHint: 'Try other words: a name, a place or a year.',
+    meant: (pairs: [typed: string, used: string][]) => `Searched for ${pairs.map(([typed, used]) => `“${used}” instead of “${typed}”`).join(', ')}.`,
+    outside: (time: string) => `Nothing from ${time}`,
+    ends: (month: string) => `My data ends in ${month}. These are the latest.`,
+    notThen: 'My life has nothing dated then. These are the closest in time.',
+    numbers: FROM_MY_NUMBERS.en,
+    best: 'Best match',
+    others: 'Other matches',
+    failed: `${model} couldn’t write an answer this time. Here’s what matches.`,
+    unsure: `${model} found no answer in my life. These come closest:`,
+    unchecked: `${model} wrote something my life doesn’t back up, so it isn’t shown. These come closest:`,
+    written: `Written by ${model} on this phone. Each number points to a line below.`,
+    writing: `${model} is writing an answer on this phone…`,
+  };
+}
+
+/** The questions to offer after an answer about a month ("2019-01") or a year ("2019"), in the question's language, each
+ * with what it is about. The words are core/ask.ts's own (nextQuestions there), so Ask is sure to understand them. */
+export function nextQuestions(lang: Lang, time: string): [question: string, about: 'else' | 'mood' | 'people'][] {
+  const [whatElse, feeling, talking] = askNext(time, lang === 'ru');
+  return [
+    [whatElse, 'else'],
+    [feeling, 'mood'],
+    [talking, 'people'],
+  ];
+}
+
+/**
+ * Up to two questions to ask next, in the question's language, from the first line the answer rests on: what else
+ * happened that month (or year), then how I felt or who I talked to then. Each is offered only when my life has a line
+ * for it that this answer didn't already show, and never the question just asked. With my marks (phone-only), never
+ * about a year or month I handle with care that my question didn't name.
+ */
+export function followUps(found: Entry[], asked: { question: string; result: Answer | null; writing: boolean }, marks?: Marks): string[] {
+  const { result } = asked;
+  if (!result || result.kind === 'nothing' || asked.writing) return [];
+  const shown = result.kind === 'written' ? result.sources : result.top;
+  const anchor = shown.find((entry) => /^\d{4}(-\d{2})?/.test(entry.day));
+  if (!anchor) return [];
+  if (marks && careHidden(marks, asked.question)?.(anchor)) return [];
+  const time = anchor.day.length >= 7 ? anchor.day.slice(0, 7) : anchor.day.slice(0, 4);
+  const inTime = (entry: Entry) => entry.day.startsWith(time);
+  const seen = new Set(result.kind === 'written' ? result.records : result.records.concat(result.top));
+  const fit = {
+    else: (entry: Entry) => inTime(entry) && !seen.has(entry),
+    mood: (entry: Entry) => inTime(entry) && (entry.kind === 'mood' || entry.kind === 'diary'),
+    people: (entry: Entry) => inTime(entry) && (entry.kind === 'messages' || entry.kind === 'person'),
+  };
+  const candidates = nextQuestions(langOf(asked.question), time).map(([question, about]): [string, (entry: Entry) => boolean] => [question, fit[about]]);
+  const out: string[] = [];
+  for (const [question, fits] of candidates) {
+    if (out.length === 2) break;
+    if (casefold(question) === casefold(asked.question)) continue;
+    if (rank(found, question, 10).some(fits)) out.push(question);
+  }
+  return out;
+}
+
+/** The words around a drafted reply, in the message's language. `found` says how the past replies were found: only the
+ * closest ones (loose), and in which language when the closest is in another one. */
+export function twinWords(lang: Lang, model: string, found: { loose?: boolean; language?: Lang } = {}) {
+  const ru = lang === 'ru';
+  const other = found.language && found.language !== lang ? (ru ? { en: ', на английском', ru: ', на русском' } : { en: ', in English', ru: ', in Russian' })[found.language] : '';
+  return {
+    heading: (ru
+      ? found.loose ? 'Мои ответы на самые похожие сообщения' : 'Мои ответы на такие сообщения'
+      : found.loose ? 'The closest messages I answered' : 'What I answered to messages like this') + other,
+    never: ru ? 'Похожих сообщений среди моих ответов нет' : 'I never answered a message like this one',
+    // what the twin looks for, so "nothing" makes sense (testers, Dec 13, 2026)
+    lookFor: ru
+      ? 'Я ищу похожие сообщения среди тех, на которые у меня уже есть ответ. Другие слова или сообщение короче могут помочь.'
+      : 'I look for messages like this one that I answered before. Other words, or a shorter message, may find one.',
+    wrote: (who: string | null) => (ru ? (who ? `Сообщение от ${who}` : 'Сообщение') : `${who ?? 'Someone'} wrote`),
+    theyWrote: (who: string, said: string) => (ru ? `${who}: ${said}` : `${who} wrote: ${said}`),
+    answered: (day: string) => (ru ? `Мой ответ, ${day}` : `I answered, ${day}`),
+    myReply: (who: string | null) => (ru ? (who ? `Мой ответ для ${who}` : 'Мой ответ') : who ? `My reply to ${who}` : 'My reply'),
+    written: ru
+      ? `Написано ${model} на этом телефоне по моим ответам. Ничего не отправляется: поделиться или скопировать можно только своими руками.`
+      : `Written by ${model} on this phone, from my own replies. Nothing is sent: I read it, then share or copy it myself.`,
+    share: ru ? 'Поделиться или скопировать' : 'Share or copy',
+    failed: ru ? `Ответ от ${model} не получился в этот раз.` : `${model} couldn’t write a reply this time.`,
+    unchecked: ru
+      ? `В ответе от ${model} были дата или число, которых нет в моей жизни, поэтому он не показан.`
+      : `${model} wrote a date or a number that isn’t in my life, so its reply isn’t shown.`,
+    writing: ru ? `${model} пишет мой ответ на этом телефоне…` : `${model} is writing my reply on this phone…`,
+  };
+}
+
+/** The words around the first answer (ui/ask/reply.tsx), in the question's language. */
+export function replyWords(lang: Lang) {
+  if (lang === 'ru') {
+    return {
+      unknown: 'Я пока не знаю.',
+      close: 'Близко, но не ответ',
+      everything: 'Показать всё',
+      fewer: 'Свернуть',
+      save: 'Сохранить',
+      year: 'Год, если знаю',
+      yearLabel: 'Год, если я его знаю',
+      nextTime: 'В следующий раз, когда я спрошу, это и будет ответом.',
+      kept: 'Сохранено моими словами.',
+      myNote: 'Моя записка себе на такой день',
+      good: 'Покажи мне что-то хорошее',
+      writeTo: 'Кому я могу написать',
+      opens: (name: string) => `Открыть страницу: ${name}`,
+      wroteMe: (who: string) => `От: ${who}`,
+      again: 'Спросить ещё раз',
+    };
+  }
+  return {
+    unknown: 'I don’t know yet.',
+    close: 'Close, but not an answer',
+    everything: 'See everything',
+    fewer: 'Show less',
+    save: 'Save',
+    year: 'Year, if I know',
+    yearLabel: 'The year, if I know it',
+    nextTime: 'Next time I ask, this is the answer.',
+    kept: 'Kept, in my own words.',
+    myNote: 'A note I wrote for a day like this',
+    good: 'Show me something good',
+    writeTo: 'Who I could write to',
+    opens: (name: string) => `Opens ${name}'s page`,
+    wroteMe: (who: string) => `${who} wrote to me`,
+    again: 'Ask it again',
+  };
+}
+
+/** Where a line opens: a person's page for a line about a person, the day for a line with a day ("Mar 13, 2020
+ * calendar: Anna's birthday" opens Mar 13, 2020), the trip's own page for a trip (it is dated by the day it began), the
+ * month for a line about a month, the year for a year. */
+export function opens(entry: Entry): { path: string; hint: string } {
+  const person =
+    entry.kind === 'person' && entry.text.includes(': ')
+      ? entry.text.slice(0, entry.text.indexOf(': '))
+      : entry.kind === 'my words' // "Who Grandpa is to me: my grandfather" (core/mywords.ts)
+        ? (/^Who (.+?) (?:is|was) to me: /u.exec(entry.text)?.[1] ?? null)
+        : entry.kind === 'their words' && entry.text.includes(': ') // "Grandpa: “Love you”" (core/lead.ts)
+          ? entry.text.slice(0, entry.text.indexOf(': '))
+          : null;
+  if (person) return { path: `/person/${encodeURIComponent(person)}`, hint: `Opens ${person}'s page` };
+  if (entry.kind === 'trip' && /^\d{4}-\d{2}-\d{2}$/.test(entry.day)) return { path: `/trip/${entry.day}`, hint: 'Opens the trip' };
+  if (/^\d{4}-\d{2}-\d{2}$/.test(entry.day)) return { path: `/day/${entry.day}`, hint: 'Opens that day' };
+  if (entry.day.length >= 7) return { path: `/month/${entry.day.slice(0, 7)}`, hint: 'Opens that month' };
+  return { path: `/year/${entry.day}`, hint: 'Opens that year' };
+}
+
+/** A kind of line in plainer words, where its own name needs knowing the service, and in Russian for a Russian question. */
+const KIND_NAMES: Record<Lang, Record<string, string>> = {
+  en: { 'their words': 'their words to me', 'Keep note': 'Google Keep note', time: 'time tracker', 'location history': 'Google Maps history' },
+  ru: {
+    'my note': 'моя заметка', 'my line': 'моя строчка', 'my answer': 'мой ответ', 'my words': 'мои слова', 'their words': 'их слова', diary: 'дневник', 'Facebook post': 'пост в Facebook', 'Instagram post': 'пост в Instagram', 'X post': 'пост в X',
+    'Instagram story': 'история в Instagram', comment: 'комментарий', trip: 'поездка', calendar: 'календарь', 'book read': 'прочитанная книга',
+    'Keep note': 'заметка Google Keep', 'AI chat': 'разговор с ИИ', chat: 'переписка', person: 'человек', messages: 'сообщения', photos: 'фото',
+    'location history': 'история Google Карт', period: 'цикл', mood: 'настроение', time: 'учёт времени', searches: 'поиск', music: 'музыка',
+    watched: 'просмотренное', sleep: 'сон', steps: 'шаги',
+  },
+};
+export const kindName = (lang: Lang, kind: string) => KIND_NAMES[lang][kind] ?? kind;

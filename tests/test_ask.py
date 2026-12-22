@@ -121,6 +121,161 @@ class Ask(unittest.TestCase):
         kinds = {record["kind"] for record in ask.search(found, "How did I feel when I started at Lumen?")}
         self.assertEqual(kinds, {"diary", "mood"})
 
+    def test_everyday_dates(self):
+        today = "2026-12-13"
+        spans = lambda question, day=today: ask.dates_in(question, day)[2]  # noqa: E731
+        self.assertEqual(spans("where did I go last summer?"), [("2026-06", "2026-08")])  # the latest summer that has ended
+        self.assertEqual(spans("where did I go last summer?", "2026-07-01"), [("2025-06", "2025-08")])  # this one isn't over
+        self.assertEqual(spans("this summer", "2026-07-01"), [("2026-06", "2026-08")])
+        self.assertEqual(spans("this winter"), [("2026-12", "2027-02")])
+        self.assertEqual(spans("last winter"), [("2025-12", "2026-02")])
+        self.assertEqual(spans("last spring"), [("2026-03", "2026-05")])
+        self.assertEqual(spans("last fall"), [("2026-09", "2026-11")])
+        self.assertEqual(spans("last autumn"), [("2026-09", "2026-11")])
+        self.assertEqual(spans("last year"), [("2025-01", "2025-12")])
+        self.assertEqual(spans("this year"), [("2026-01", "2026-12")])
+        self.assertEqual(spans("last month"), [("2026-11", "2026-11")])
+        self.assertEqual(spans("two years ago"), [("2024-01", "2024-12")])
+        self.assertEqual(spans("3 years ago"), [("2023-01", "2023-12")])
+        self.assertEqual(spans("in the summer of 2023"), [("2023-06", "2023-08")])
+        self.assertEqual(ask.dates_in("summer 2023", today), (set(), set(), [("2023-06", "2023-08")]))  # not all of 2023
+        self.assertEqual(spans("прошлым летом"), [("2026-06", "2026-08")])
+        self.assertEqual(spans("в прошлом году"), [("2025-01", "2025-12")])
+        self.assertEqual(ask.dates_in("What did I do last May?", today), (set(), {5}, []))  # as before: May of any year
+        self.assertEqual(ask.dates_in("What did I do in summer?", today), (set(), {6, 7, 8}, []))
+        # more everyday times: seasons and years counted back, spans that run up to today, and the month of a day
+        self.assertEqual(spans("what was going on with me two summers ago?"), [("2025-06", "2025-08")])  # last summer was one ago
+        self.assertEqual(spans("three winters ago"), [("2023-12", "2024-02")])  # this winter is still going on
+        self.assertEqual(spans("the summer before last"), [("2025-06", "2025-08")])
+        self.assertEqual(spans("the year before last"), [("2024-01", "2024-12")])
+        self.assertEqual(spans("a couple of years ago"), [("2024-01", "2024-12")])
+        self.assertEqual(spans("in the last 3 years"), [("2024-01", "2026-12")])
+        self.assertEqual(spans("over the past 2 months"), [("2026-11", "2026-12")])
+        self.assertEqual(spans("since 2023"), [("2023-01", "2026-12")])
+        self.assertEqual(spans("anything new recently?"), [("2026-10", "2026-12")])
+        self.assertEqual(spans("lately"), [("2026-10", "2026-12")])
+        self.assertEqual(spans("last week"), [("2026-12", "2026-12")])
+        self.assertEqual(spans("last week", "2026-12-03"), [("2026-11", "2026-11")])  # a week back is in November
+        self.assertEqual(spans("yesterday", "2026-12-01"), [("2026-11", "2026-11")])
+        self.assertEqual(spans("this week"), [("2026-12", "2026-12")])
+        self.assertEqual(spans("today"), [("2026-12", "2026-12")])
+        self.assertEqual(spans("позапрошлым летом"), [("2025-06", "2025-08")])
+        self.assertEqual(spans("в позапрошлом году"), [("2024-01", "2024-12")])
+        self.assertEqual(spans("два года назад"), [("2024-01", "2024-12")])
+        self.assertEqual(spans("недавно"), [("2026-10", "2026-12")])
+        self.assertEqual(spans("в последнее время"), [("2026-10", "2026-12")])
+        self.assertEqual(spans("с 2023 года"), [("2023-01", "2026-12")])
+        self.assertEqual(spans("на прошлой неделе", "2026-12-03"), [("2026-11", "2026-11")])
+        self.assertEqual(spans("вчера"), [("2026-12", "2026-12")])
+
+    def test_the_time_asked_in_plain_words(self):
+        today = "2026-12-13"
+        said = lambda question: ask.asked_time(question, today)  # noqa: E731
+        self.assertEqual(said("where did I go on vacation last summer?"), "June to August 2026")
+        self.assertEqual(said("was I happy last year?"), "2025")
+        self.assertEqual(said("What did I do in March 2021?"), "March 2021")
+        self.assertEqual(said("What did I do this month?"), "December 2026")
+        self.assertEqual(said("in the last 3 years"), "2024 to 2026")
+        self.assertEqual(said("this winter"), "December 2026 to February 2027")
+        self.assertEqual(said("What happened in 2021 and 2022?"), "2021 and 2022")
+        self.assertEqual(said("What did I do in summer?"), "June, July and August")
+        self.assertIsNone(said("When did I meet Leo?"))
+
+    def test_everyday_questions_on_miras_life(self):
+        """What a tester asked about Mira, and more everyday phrasings, with today fixed."""
+        found = ask.records(lifekeeper.build(str(ROOT / "demo" / "exports"), []))
+        today = "2026-12-13"
+        best = lambda question, limit=3: ask.best(found, question, limit, today)  # noqa: E731
+        lines = lambda question, limit=3: [ask.line(record) for record in best(question, limit)]  # noqa: E731
+
+        # 1. "sleeping" points to the sleep records, though "worse" and "used" are in no record: the latest first.
+        sleeping = best("am I sleeping worse than I used to?", 5)
+        self.assertEqual({record["kind"] for record in sleeping}, {"sleep"})
+        self.assertEqual([record["day"] for record in sleeping], ["2025-06", "2025-05", "2025-04", "2025-03", "2025-02"])
+        self.assertEqual(best("Did I ever go to Mars?", 30), [])  # it names something no record has
+        self.assertEqual(best("Did I read \"War and Peace\"?", 30), [])  # so does a phrase in quotation marks
+        self.assertEqual(best("did i ever go to mars", 30), [])  # in lowercase too: a list of trips read as "yes" to testers
+
+        # 2. Everyday feelings find the mood diary, not a chat line that says "Happy birthday!!".
+        # "happy" leans one way: the months that were mostly rad, then good, not the earliest month of the year
+        self.assertEqual(lines("was I happy last year?", 1), ["Apr 2025 · mood · Mood mostly rad (14 days)"])
+        self.assertNotIn("chat", {record["kind"] for record in best("was I happy last year?", 10)})
+        # the mood of those months answers it; a diary line without the feeling word doesn't
+        self.assertEqual(lines("Was I stressed in the spring of 2024?", 1), ["Mar 2024 · mood · Mood mostly good (14 days)"])
+        self.assertEqual(lines("Was I tired in May 2024?", 1), ["May 2024 · sleep · Slept 5 h 46 min a night on average (31 nights)"])
+        self.assertEqual(lines("Как я спала в прошлом году?", 1), ["Jan 2025 · sleep · Slept 7 h 24 min a night on average (31 nights)"])
+        self.assertEqual(lines("How many steps did I walk in April 2025?", 1), ["Apr 2025 · steps · 9,514 steps a day on average (30 days)"])
+
+        # 3. Everyday times.
+        summers = best("what was going on with me two summers ago?", 10)
+        self.assertTrue(summers and all("2025-06" <= record["day"][:7] <= "2025-08" for record in summers))
+        self.assertTrue(all(record["day"].startswith("2024") for record in best("What did I do the year before last?", 10)))
+        self.assertEqual(lines("Who did I talk to a couple of years ago?", 1)[0][:23], "Jan 2024 · messages · M")
+
+        # 4. Nothing falls in the time asked: the closest in time are shown, and the answer says so.
+        self.assertEqual(ask.outside(best("where did I go on vacation last summer?"), "where did I go on vacation last summer?", today),
+                         "June to August 2026")
+        shown = ask.answer(found, "where did I go on vacation last summer?", today=today)
+        # the same season a year earlier is shown instead, and called what it is
+        self.assertTrue(shown.startswith("Nothing from June to August 2026. My data ends in August 2025. These are from the latest summer I have, "
+                                         "June to August 2025.\n(no AI was used)"), shown)
+        self.assertEqual(ask.instead(found, "where did I go on vacation last summer?", today), ("2025-12-13", [("June to August 2025", 24305, 24307)]))
+        lately = "How have I been sleeping lately?"
+        self.assertEqual(ask.outside(best(lately), lately, today), "October to December 2026")
+        self.assertEqual({record["kind"] for record in best(lately)}, {"sleep"})
+        self.assertIsNone(ask.outside(best("was I happy last year?"), "was I happy last year?", today))  # 2025 has moods
+        self.assertIsNone(ask.outside(best("When did I meet Leo?"), "When did I meet Leo?", today))  # no time asked
+        happy = ask.answer(found, "was I happy last year?", today=today)  # the summary first, then the records
+        self.assertTrue(happy.startswith("From your numbers (no AI was used): In 2025 I marked my mood on 112 days"))
+        self.assertIn("\n\nRecords that match (no AI was used):\n  Apr 2025 · mood · Mood mostly rad (14 days)", happy)
+
+        # 5. A question that names a person: their record first, then notes and posts that name them, the monthly
+        # counts of messages after those.
+        anna = best("how did I end up being friends with Anna?", 10)
+        self.assertEqual(ask.line(anna[0]),
+                         "Jan 7, 2019 · person · Anna Berg: first message Jan 7, 2019, last message Aug 28, 2025, 1,240 messages")
+        # Mira's note and two calendar days name Anna: all three before the first monthly count
+        self.assertEqual([record["kind"] for record in anna[:5]], ["person", "my note", "calendar", "calendar", "messages"])
+        entry = lambda day, kind, text: {"day": day, "kind": kind, "text": text}  # noqa: E731
+        few = [entry(f"2020-{month:02d}", "messages", f"Messages with Anna Berg ({month}), Mom (3)") for month in range(1, 7)]
+        few += [entry("2019-01-07", "person", "Anna Berg: first message Jan 7, 2019, last message Aug 28, 2025, 1,240 messages"),
+                entry("2019-02-01", "my note", "Book club with Anna for the first time, a long evening about a long book"),
+                entry("2021-05-01", "Facebook post", "Anna and I painted the whole kitchen yellow in one weekend, and we are still friends")]
+        self.assertEqual([record["kind"] for record in ask.best(few, "how did I end up being friends with Anna?", 3, today)],
+                         ["person", "my note", "Facebook post"])
+        self.assertTrue(lines("When did I meet Leo?", 1)[0].startswith("Mar 14, 2021 · my note · Met Leo"))  # more of the question's words
+        self.assertTrue(lines("When did I last talk to Sofia?", 1)[0].startswith("Feb 4, 2023 · person · Sofia Lind"))
+        self.assertTrue(lines("Who did I talk to in March 2021?", 1)[0].startswith("Mar 2021 · messages · Messages with Leo Hart"))
+
+    def test_everyday_words_find_the_kind_they_mean(self):
+        found = ask.records(lifekeeper.build(str(ROOT / "demo" / "exports"), []))
+        today = "2026-12-13"
+        best = lambda question, limit=1: [ask.line(record) for record in ask.best(found, question, limit, today)]  # noqa: E731
+        tokyo = "Apr 5, 2025 · trip · Trip to Tokyo, Kyoto (Japan), Apr 5–18, 2025, 14 days, 26 photos: Two weeks in Japan"
+        # No trip falls in last summer (Jun to Aug 2026), so the latest trip comes first, then the ones before it.
+        self.assertEqual(best("where did I go on vacation last summer?", 3), [
+            tokyo, "May 19, 2023 · trip · Trip to Istanbul (Turkey), May 19–23, 2023, 5 days, 18 photos",
+            "Jul 2, 2022 · trip · Trip to Lisbon, Cascais (Portugal), Jul 2–7, 2022, 6 days, 12 photos"])
+        japan = best("when was I in Japan", 5)
+        self.assertEqual(japan[0], tokyo)  # the trip, not the note that only says "Japan"
+        self.assertEqual(japan[-1], "Mar 28, 2025 · Keep note · Japan")
+        self.assertTrue(best("Where was I in summer 2021?")[0].startswith("Aug 13, 2021 · trip · Trip to Lisbon, Sintra"))
+        self.assertTrue(best("When did I go to Lisbon?")[0].startswith("Aug 13, 2021 · trip"))
+        self.assertTrue(best("What did I watch last year?")[0].startswith("Feb 2025 · watched"))
+        self.assertTrue(best("Who did I talk to most in 2024?")[0].startswith("Jan 2024 · messages"))
+        self.assertTrue(best("What books did I read?")[0].startswith("Oct 2, 2019 · book read"))
+        self.assertTrue(best("What music did I listen to 2 years ago?")[0].startswith("Jan 2024 · music"))
+        self.assertTrue(best("Photos from Kraków")[0].startswith("Oct 2019 · photos · 12 photos, taken in Kraków"))
+        self.assertEqual(best("Куда я ездила прошлым летом?"), [tokyo])
+        self.assertEqual(ask.best(found, "Did I ever go to Mars?", 30, today), [])  # the hint alone doesn't answer it
+        # A hint never beats the question's own words: every record that names Sofia comes before a trip found by "go" alone.
+        entry = lambda day, kind, text: {"day": day, "kind": kind, "text": text}  # noqa: E731
+        few = [entry("2020-05-01", "trip", "Trip to Rome (Italy), May 1–9, 2020, 9 days, 40 photos"),
+               entry("2021-02-01", "my note", "Sofia's long and winding story about the garden, the neighbors and the old dog " * 3),
+               entry("2022-03-01", "messages", "Messages with Sofia Lind (3), Leo Hart (40)"),
+               entry("2022-07-01", "trip", "Trip to Oslo (Norway), Jul 1–4, 2022, 4 days, 3 photos")]
+        self.assertEqual([record["kind"] for record in ask.best(few, "Where did I go with Sofia?")], ["messages", "my note", "trip", "trip"])
+
     def test_gemini_retries_when_busy(self):
         import io
         import urllib.error
@@ -149,12 +304,12 @@ class Ask(unittest.TestCase):
         self.assertEqual(ask.answer(self.found, "Did I ever go to Mars?"), "Nothing in your records matches that question.")
 
     def test_without_a_model_the_records_are_shown(self):
-        shown = ask.answer(self.found, "When did I meet Leo?")
+        shown = ask.answer(self.found, "How did I meet Leo?")
         self.assertTrue(shown.startswith("Records that match (no AI was used):"))
         self.assertIn("Met Leo: At Anna's birthday party.", shown)
 
     def chosen(self):
-        return ask.search(self.found, "When did I meet Leo?")
+        return ask.search(self.found, "How did I meet Leo?")
 
     def number_of(self, text):
         return next(number for number, record in enumerate(self.chosen(), 1) if text in record["text"])
@@ -194,20 +349,20 @@ class Ask(unittest.TestCase):
             return f"You met Leo on Mar 14, 2021 [{note}]. You have been inseparable ever since."
 
         told = []
-        shown = ask.answer(self.found, "When did I meet Leo?", model, note=told.append)
+        shown = ask.answer(self.found, "How did I meet Leo?", model, note=told.append)
         self.assertEqual(shown, "You met Leo on Mar 14, 2021 [1].\n\nFrom your records:\n"
                                 "[1] Mar 14, 2021 · my note · Met Leo: At Anna's birthday party.")
-        self.assertIn("Question: When did I meet Leo?", seen["prompt"])
+        self.assertIn("Question: How did I meet Leo?", seen["prompt"])
         self.assertIn(f"[{note}] Mar 14, 2021 · my note · Met Leo", seen["prompt"])
         self.assertEqual(told, [len(self.chosen())])  # the person is told how many records are sent
 
     def test_an_answer_that_cannot_be_checked_is_not_shown(self):
-        shown = ask.answer(self.found, "When did I meet Leo?", lambda system, prompt: "You met Leo in Paris in 2015.")
+        shown = ask.answer(self.found, "How did I meet Leo?", lambda system, prompt: "You met Leo in Paris in 2015.")
         self.assertTrue(shown.startswith("The model's answer couldn't be checked against your records, so it isn't shown."))
         self.assertNotIn("Paris", shown)
 
     def test_the_model_says_the_records_do_not_say(self):
-        shown = ask.answer(self.found, "When did I meet Leo?", lambda system, prompt: "The records don't say.")
+        shown = ask.answer(self.found, "How did I meet Leo?", lambda system, prompt: "The records don't say.")
         self.assertTrue(shown.startswith("Your records don't say. The closest ones:"))
 
     def test_gemini_request_keeps_the_key_out_of_the_text(self):

@@ -11,6 +11,7 @@ only.
 import argparse
 import re
 import sys
+from datetime import date
 from pathlib import Path
 
 try:  # installed with pip: part of the lifekeeper package
@@ -43,6 +44,8 @@ BECAUSE = re.compile(r"\b(?:because|so that)\b|\bпотому что\b|\bчто�
 # what someone else said, quoted: "we love it, change everything" is the client's, not mine
 QUOTED = re.compile(r'"[^"]*"|“[^”]*”|«[^»]*»')
 
+MIN_VALUES = 2  # what matters to me shows only when I said it this many times: one line about a holiday isn't a value
+
 
 def said(found):
     """Every sentence I wrote in my own voice, with the record it's from, oldest first."""
@@ -58,13 +61,31 @@ def quote(record, sentence):
     return {"day": record["day"], "kind": record["kind"], "text": sentence}
 
 
+def days_apart(one, other):
+    """How many days lie between two dated records. A date known only by its month counts from the middle of it."""
+    number = lambda day: date(int(day[:4]), int(day[5:7]), int(day[8:10]) if len(day) >= 10 else 15).toordinal()  # noqa: E731
+    return abs(number(one) - number(other))
+
+
 def thinking(found):
     """{"choices": [{day, kind, text, why: [quotes]}], "values": [quotes]}, oldest first. A choice is a step in my notes,
     a job LinkedIn says I left, or a sentence where I say I chose; its "why" are my own sentences from the month before to
-    the month after that say what I wanted or give a reason, the nearest first (three at most)."""
+    the month after that say what I wanted or give a reason, the nearest first (three at most). A sentence explains the
+    choice nearest to it in time, so a note I add in the same month doesn't borrow the reason I gave for another. A job
+    LinkedIn says I left has no day, only a month, so it keeps every reason from around that month. Its title is a
+    sentence in my voice: "I left Studio Kran", not "Left Studio Kran", which reads like a place's name."""
     own = said(found)
-    values = [quote(record, sentence) for record, sentence in own if mine(sentence, MATTERS)]
-    choices = []
+    # Each sentence is read once: whether it says what matters to me, and whether it can be a reason. The reasons are
+    # kept by month, so a choice looks only at the three months around it: a long life has tens of thousands of
+    # sentences and hundreds of choices.
+    values, reasons = [], {}
+    for n, (other, sentence) in enumerate(own):
+        matters = mine(sentence, MATTERS)
+        if matters:
+            values.append(quote(other, sentence))
+        if len(other["day"]) >= 7 and (matters or mine(sentence, BECAUSE)):
+            reasons.setdefault(ask.month_number(other["day"]), []).append((n, other, sentence))
+    steps = []
     for record in found:
         step = ((record["kind"] == "my note" and STEP.search(record["text"]))
                 or (record["kind"] == "LinkedIn" and record["text"].startswith("Left "))
@@ -72,14 +93,39 @@ def thinking(found):
         if not step or len(record["day"]) < 7:
             continue
         month = ask.month_number(record["day"])
-        near = [(abs(ask.month_number(other["day"]) - month), other["day"], n, other, sentence)
-                for n, (other, sentence) in enumerate(own)
-                if other is not record and len(other["day"]) >= 7 and abs(ask.month_number(other["day"]) - month) <= 1
-                and (mine(sentence, MATTERS) or mine(sentence, BECAUSE))]
+        near = [(abs(around - month), other["day"], n, other, sentence)
+                for around in (month - 1, month, month + 1)
+                for n, other, sentence in reasons.get(around, ())
+                if other is not record]
         near.sort(key=lambda item: item[:3])
-        choices.append({"day": record["day"], "kind": record["kind"], "text": record["text"],
-                        "why": [quote(other, sentence) for _, _, _, other, sentence in near[:3]]})
+        steps.append((record, near))
+    nearest = {}  # sentence → (days away, choice): the choice it explains
+    for c, (record, near) in enumerate(steps):
+        for _, _, n, other, _ in near:
+            gap = (days_apart(record["day"], other["day"]), c)
+            if n not in nearest or gap < nearest[n]:
+                nearest[n] = gap
+    choices = [{"day": record["day"], "kind": record["kind"], "text": in_my_voice(record),
+                "why": [quote(other, sentence) for _, _, n, other, sentence in near
+                        if nearest[n][1] == c or record["kind"] == "LinkedIn"][:3]}
+               for c, (record, near) in enumerate(steps)]
     return {"choices": choices, "values": values}
+
+
+def in_my_voice(record):
+    """A choice's title as a sentence of mine: LinkedIn's "Left Studio Kran" is "I left Studio Kran"."""
+    if record["kind"] == "LinkedIn" and record["text"].startswith("Left "):
+        return "I left " + record["text"][5:]
+    return record["text"]
+
+
+def mattering(mind):
+    """What matters to me, as the page shows it: the sentences not already shown with a choice, and none at all when
+    fewer than 2 are left, since a single line (a holiday I loved) doesn't say how I want to live. The phone does the
+    same (think.ts: mattering)."""
+    shown = {(quote["day"], quote["text"].strip()) for choice in mind["choices"] for quote in [choice, *choice["why"]]}
+    left = [quote for quote in mind["values"] if (quote["day"], quote["text"].strip()) not in shown]
+    return left if len(left) >= MIN_VALUES else []
 
 
 def main():
@@ -96,8 +142,10 @@ def main():
         print(f"  {lifekeeper.when(choice['day'])} · {choice['text']}")
         for why in choice["why"]:
             print(f"      \"{why['text']}\" ({lifekeeper.when(why['day'])}, {why['kind']})")
-    print("\nWhat matters to me:")
-    for value in mind["values"]:
+    values = mattering(mind)
+    if values:
+        print("\nWhat matters to me:")
+    for value in values:
         print(f"  \"{value['text']}\" ({lifekeeper.when(value['day'])}, {value['kind']})")
 
 

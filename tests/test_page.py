@@ -387,6 +387,36 @@ class Formats(unittest.TestCase):
                                         ["2019-07-05", "Pat", "Thanks", "any time"],
                                         ["2021-05-03", "Zoë", "café?", "sí, mañana"]])
 
+    def test_a_pause_splits_a_run_of_messages(self):
+        """My reply goes with the other person's last burst only: a message more than 10 minutes after the one before
+        it starts a new one. The same for my side: a second burst of mine later that day isn't part of my reply."""
+        ana, bo = {"from": "Ana", "from_id": "user1"}, {"from": "Bo", "from_id": "user2"}
+        said = lambda who, when, text: {"type": "message", "date": f"2021-05-{when}:00", "text": text, **who}  # noqa: E731
+        self.write("result.json", json.dumps({"personal_information": {"user_id": 1, "first_name": "Ana"}, "chats": {"list": [
+            {"name": "Bo", "type": "personal_chat", "messages": [
+                said(bo, "01T09:00", "Yes, after 8"), said(bo, "01T13:00", "Look at this view"), said(bo, "01T13:09", "the lake!"),
+                said(ana, "01T13:12", "wow"), said(ana, "01T13:20", "take me with you"), said(ana, "01T18:00", "home now"),
+                said(bo, "02T23:55", "still up?"), said(bo, "03T00:04", "can't sleep"), said(ana, "03T00:06", "me neither")]}]}}))
+        self.write("WhatsApp Chat with Pat.txt",
+                   "7/4/19, 11:50 AM - Pat: Sunday works\n7/4/19, 12:30 PM - Pat: Lunch?\n7/4/19, 12:31 PM - Me: yes!\n"
+                   "7/5/19, 9:00 AM - Pat: Coffee?\n7/5/19, 9:05 AM - Pat: My treat\n7/5/19, 9:20 AM - Me: deal\n")
+        thread = {"participants": [{"name": "Zoë"}, {"name": "Me"}], "messages": [  # the newest first, as Meta writes them
+            {"sender_name": "Me", "timestamp_ms": 1620007200000, "content": "sure"},
+            {"sender_name": "Zoë", "timestamp_ms": 1620007000000, "content": "Dinner?"},
+            {"sender_name": "Zoë", "timestamp_ms": 1620000000000, "content": "Thanks!"}]}
+        self.write("facebook/messages/inbox/zoe_1/message_1.json", json.dumps(thread))
+        self.write("sms.xml", '<?xml version="1.0"?><smses count="3">'
+                              '<sms address="+15550001111" date="1600000000000" type="1" body="Good morning" contact_name="Kim" />'
+                              '<sms address="+15550001111" date="1600009000000" type="1" body="Are you up?" contact_name="Kim" />'
+                              '<sms address="+15550001111" date="1600009100000" type="2" body="yes" contact_name="Kim" /></smses>')
+        life = self.build("Me")
+        self.assertEqual(life.replies, [["2021-05-01", "Bo", "Look at this view\nthe lake!", "wow\ntake me with you"],
+                                        ["2021-05-03", "Bo", "still up?\ncan't sleep", "me neither"],  # a burst over midnight
+                                        ["2020-09-13", "Kim", "Are you up?", "yes"],
+                                        ["2019-07-04", "Pat", "Lunch?", "yes!"],
+                                        ["2019-07-05", "Pat", "Coffee?\nMy treat", "deal"],
+                                        ["2021-05-03", "Zoë", "Dinner?", "sure"]])
+
     def test_snapshot_for_the_phone(self):
         self.write("my_events.csv", "date,title,note\n2021-03-14,Met Leo,At a party\n")
         self.write("WhatsApp Chat with Leo.txt", "14.03.2021, 21:00 - Leo: hi\n14.03.2021, 21:01 - Me: hi!\n")
@@ -426,6 +456,11 @@ class Places(unittest.TestCase):
         told = places.trips(located, told_homes=[("Lisbon", "2021-08", "2021-08")])
         self.assertNotIn("Lisbon", [p for t in told for p in t["places"]])  # what you wrote wins
         self.assertIn("Berlin", [p for t in told for p in t["places"]])
+        # a home I said counts for every month of its time, with photos or without: a childhood home has none
+        home = places.homes(located, [("Brno", "1990", "1990-03"), ("Berlin", "2021-11", "")])
+        self.assertEqual([month for month, town in home.items() if town == "Brno"], ["1990-01", "1990-02", "1990-03"])
+        self.assertEqual(list(home), sorted(home))
+        self.assertEqual(places.homes({}, [("Brno", "1990", "1990-02")]), {"1990-01": "Brno", "1990-02": "Brno"})
         self.assertEqual(lifekeeper.span("2021-08-28", "2021-09-03"), "Aug 28 – Sep 3, 2021")
         self.assertEqual(lifekeeper.span("2021-08-13", "2021-08-21"), "Aug 13–21, 2021")
 

@@ -1,3 +1,6 @@
+// The whole app: the tabs, with the screens that open inside them (in (tabs)), and the few screens that cover
+// everything, tab bar included: a photo, a note being written, the pages about Selfkeeper, and what comes from my computer.
+
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -22,15 +25,8 @@ export default function Layout() {
           }}
         >
           <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Back' }} />
-          <Stack.Screen name="year/[year]" options={{ title: '' }} />
-          <Stack.Screen name="month/[month]" options={{ title: '' }} />
           <Stack.Screen name="photo/[id]" options={{ title: '' }} />
-          <Stack.Screen name="ask" options={{ title: 'Ask about my life' }} />
-          <Stack.Screen name="think" options={{ title: 'How I think' }} />
-          <Stack.Screen name="twin" options={{ title: 'My twin' }} />
-          <Stack.Screen name="well" options={{ title: 'What made me well' }} />
-          <Stack.Screen name="homes" options={{ title: 'Where I lived' }} />
-          <Stack.Screen name="more" options={{ title: 'Add chats, posts, music' }} />
+          <Stack.Screen name="twin" options={{ title: 'Ask' }} />
           <Stack.Screen name="add" options={{ title: 'From my computer' }} />
           <Stack.Screen name="intro" options={{ title: '' }} />
           <Stack.Screen name="note" options={{ presentation: 'modal', title: 'A note of my own' }} />

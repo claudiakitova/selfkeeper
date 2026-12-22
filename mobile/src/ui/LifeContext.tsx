@@ -5,7 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState, Platform } from 'react-native';
 
 import { localDay } from '../core/dates.ts';
-import { buildLife, type Home, type Life, type Note, type PhotoRecord } from '../core/life.ts';
+import { buildLife, shownNotes, withoutChanged, type Home, type Life, type Note, type PhotoRecord } from '../core/life.ts';
 import type { Towns } from '../core/places.ts';
 import { bump, FileLife, lifeFromJson, lifeToJson, READERS, readFiles } from '../core/readers.ts';
 import { sampleFromJson } from '../core/sample.ts';
@@ -25,15 +25,27 @@ import {
   type Download,
 } from '../data/imports';
 import { askForPhotos, canReadPhotos, libraryFingerprint, photoAccess, readPhotos, type Access } from '../data/photos';
-import { forgetEverything, load, save } from '../data/store';
+import { withMine, type Mine } from '../core/mine.ts';
+import { forgetEverything, forgotten, load, save } from '../data/store';
+import { hideJoined, joinSame, sameText } from '../core/same.ts';
 import { loadTowns } from '../data/towns';
 import { setLook, type Look } from './theme';
 
 type Mode = 'loading' | 'welcome' | 'reading' | 'ready';
 type Source = 'mine' | 'sample';
+
+/** For work that takes a while (reading the photo library, taking in files): the check it returns says whether
+ * "Delete everything" has run since the work began. What it read is then dropped, not kept or shown again. */
+function sinceDeleted(): () => boolean {
+  const at = forgotten();
+  return () => forgotten() !== at;
+}
+
 type Settings = { source: Source | null; photos: boolean; me: string[]; library?: string };
 /** How the app looks, kept apart from the life so Start again doesn't change it. */
-type Prefs = { look: Look; newestFirst: boolean };
+/** `name` is the name I typed for the top of Me. `ownWords` are sentences of my own that How I think found, kept so Me
+ * can show one without reading every line again at each start; they belong to one life (`of`: 'sample' or 'mine'). */
+type Prefs = { look: Look; newestFirst: boolean; name: string; ownWords: { of: string; lines: string[] } | null };
 /** A photo as it's kept on the phone: [id, day, lat, lon, place]. */
 type Kept = [string, string, number | null, number | null, string | null];
 
@@ -62,6 +74,10 @@ type Value = {
   look: Look;
   /** years on My life: the latest at the top, or the first */
   newestFirst: boolean;
+  /** the name I typed for the top of Me, '' when I haven't */
+  myNameTyped: string;
+  /** sentences of my own from How I think, for the life that's open, or none yet */
+  ownWords: string[];
   changePrefs: (change: Partial<Prefs>) => void;
   startWithPhotos: () => Promise<void>;
   startWithDownloads: () => Promise<void>;
@@ -72,6 +88,10 @@ type Value = {
   addFromComputer: (link: ComputerLink) => Promise<string | null>;
   removeDownload: (id: string) => Promise<void>;
   setMe: (names: string[]) => Promise<void>;
+  /** my own words by key (core/mine.ts): who someone is to me, a chapter's name, a note to myself */
+  mine: Mine;
+  /** keep my words under a key, or remove them with null or '' */
+  setMine: (key: string, words: string | null) => void;
   saveNote: (note: Note) => void;
   deleteNote: (id: string) => void;
   saveHome: (home: Home) => void;
@@ -110,11 +130,13 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   const [checklist, setChecklist] = useState<Record<string, SourceState>>({});
   const [problem, setProblem] = useState<string | null>(null);
   // The made-up life's notes and homes can be changed to try things out, but are never saved.
+  const [myWords, setMyWords] = useState<Mine>({});
+  const [sampleWords, setSampleWords] = useState<Mine>({}); // tried on the made-up life: kept only until the app closes
   const [sampleNotes, setSampleNotes] = useState<Note[]>([]);
   const [sampleHomes, setSampleHomes] = useState<Home[]>([]);
   const reading = useRef(false);
   const [today, setToday] = useState(() => localDay(Date.now()));
-  const [prefs, setPrefs] = useState<Prefs>({ look: 'phone', newestFirst: false }); // oldest first, like Claudia's timeline
+  const [prefs, setPrefs] = useState<Prefs>({ look: 'phone', newestFirst: false, name: '', ownWords: null }); // oldest first, like Claudia's timeline
   const prefsNow = useRef(prefs);
 
   const changePrefs = useCallback((change: Partial<Prefs>) => {
@@ -135,6 +157,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     async (shown: boolean, now: Settings) => {
       if (reading.current) return;
       reading.current = true;
+      const deleted = sinceDeleted();
       try {
         const list = await loadTowns();
         setTowns(list);
@@ -145,12 +168,16 @@ export function LifeProvider({ children }: { children: ReactNode }) {
           setProgress({ done: 0, total: 0 });
         }
         const records = await readPhotos(list, (done, total) => shown && setProgress({ done, total }));
+        if (deleted()) return;
         setPhotoList(records);
         await save('photos', records.map((p): Kept => [p.id, p.day, p.lat ?? null, p.lon ?? null, p.place ?? null]));
+        if (deleted()) return;
         await keepSettings({ ...now, library: fingerprint });
+        if (deleted()) return;
         setMode('ready');
         setProblem(null);
       } catch (error) {
+        if (deleted()) return;
         setProblem(`Your photos couldn't be read. ${error instanceof Error ? error.message : ''}`.trim());
         setMode((m) => (m === 'reading' ? 'ready' : m));
       } finally {
@@ -163,9 +190,11 @@ export function LifeProvider({ children }: { children: ReactNode }) {
 
   /** Reads every kept download again, all together, as a computer reads a folder of exports. */
   const readDownloads = useCallback(async (list: Download[], me: string[]) => {
+    const deleted = sinceDeleted();
     const t = await loadTowns();
     const life = await readFiles(downloadFiles(list), me, t);
     for (const d of list) for (const [why, n] of d.left) bump(life.skipped, why, n);
+    if (deleted()) return life;
     setFiles(life);
     await save('files-life', { ...(lifeToJson(life) as object), readers: READERS });
     return life;
@@ -174,7 +203,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   // Start: what was kept from last time shows at once; the library is checked again quietly for new photos.
   useEffect(() => {
     (async () => {
-      const [raw, kept, notes, homes, marks, list, cached, looks] = await Promise.all([
+      const [raw, kept, notes, homes, marks, list, cached, looks, words] = await Promise.all([
         load<{ source?: string | null; photos?: boolean; me?: string[]; library?: string }>('settings', {}),
         load<Kept[]>('photos', []),
         load<Note[]>('notes', []),
@@ -183,10 +212,13 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         loadDownloads(),
         load<{ readers?: number } | null>('files-life', null),
         load<Partial<Prefs>>('prefs', {}),
+        load<Mine>('mine', {}),
       ]);
       const chosen: Prefs = {
         look: looks.look === 'dark' || looks.look === 'light' ? looks.look : 'phone',
         newestFirst: looks.newestFirst === true,
+        name: typeof looks.name === 'string' ? looks.name : '',
+        ownWords: looks.ownWords && Array.isArray(looks.ownWords.lines) ? { of: String(looks.ownWords.of), lines: looks.ownWords.lines.map(String) } : null,
       };
       prefsNow.current = chosen;
       setPrefs(chosen);
@@ -203,6 +235,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
             };
       setSettings(now);
       setMyNotes(notes);
+      setMyWords(words && typeof words === 'object' ? words : {});
       setMyHomes(homes);
       setChecklist(marks);
       setDownloads(list);
@@ -278,10 +311,15 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     const replaced = picked.some((file) => isLifeFile(file.name)) ? list.filter((d) => d.files.some((f) => isLifeFile(f.name))) : [];
     list = list.filter((d) => !replaced.includes(d));
     const added: Download[] = [];
+    const deleted = sinceDeleted();
     try {
       for (const file of picked) {
         setImporting({ label: file.name, done: 0, total: 0 });
         const d = await addDownload(file, list, (done, total) => setImporting({ label: file.name, done, total }));
+        if (deleted()) {
+          forgetDownload(d);
+          return null;
+        }
         list = [...list, d];
         added.push(d);
         setDownloads(list);
@@ -291,10 +329,12 @@ export function LifeProvider({ children }: { children: ReactNode }) {
       setImporting({ label: 'everything together', done: 0, total: 0 });
       const before = files.read;
       const life = await readDownloads(list, settings.me);
+      if (deleted()) return null;
       const gained = [...life.read].filter(([key, n]) => n > (before.get(key) ?? 0));
       if (!added.some((d) => d.files.length)) return 'Selfkeeper found nothing it reads in that file.';
       return gained.length || replaced.length ? null : 'Selfkeeper kept the file, but found nothing with a date in it yet.';
     } catch (error) {
+      if (deleted()) return null;
       return `That file couldn't be read. ${error instanceof Error ? error.message : ''}`.trim();
     } finally {
       setImporting(null);
@@ -350,8 +390,15 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   const sample = settings.source === 'sample';
   const usesPhotos = sample || (settings.source === 'mine' && settings.photos);
   const photos = sample ? SAMPLE.photos : usesPhotos ? photoList : NO_PHOTOS;
-  const fileLife = sample ? SAMPLE.files : files;
-  const notes = sample ? sampleNotes : myNotes;
+  const keptNotes = sample ? sampleNotes : myNotes; // with the ones that stand instead of a file's note
+  const allFiles = sample ? SAMPLE.files : files;
+  // two names I said are one person are one person everywhere (core/same.ts); a string, so the life is rebuilt only
+  // when a join changes
+  const words = sample ? sampleWords : myWords;
+  const joinsText = useMemo(() => sameText(words), [words]);
+  const fileLife = useMemo(() => joinSame(withoutChanged(allFiles, keptNotes), joinsText), [allFiles, keptNotes, joinsText]);
+  const shownMine = useMemo(() => hideJoined(words, joinsText), [words, joinsText]);
+  const notes = useMemo(() => shownNotes(keptNotes), [keptNotes]);
   const homes = sample ? sampleHomes : myHomes;
 
   const life = useMemo(
@@ -375,10 +422,12 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   );
   const deleteNote = useCallback(
     (id: string) => {
-      if (sample) setSampleNotes((list) => list.filter((n) => n.id !== id));
+      // a note that stands instead of a file's note stays, as deleted, so the file's note doesn't come back
+      const without = (list: Note[]) => list.flatMap((n) => (n.id !== id ? [n] : n.instead ? [{ ...n, removed: true }] : []));
+      if (sample) setSampleNotes(without);
       else
         setMyNotes((list) => {
-          const next = list.filter((n) => n.id !== id);
+          const next = without(list);
           save('notes', next);
           return next;
         });
@@ -410,6 +459,17 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     },
     [sample],
   );
+  const setMine = useCallback(
+    (key: string, words: string | null) => {
+      if (sample) return setSampleWords((now) => withMine(now, key, words));
+      setMyWords((now) => {
+        const next = withMine(now, key, words);
+        save('mine', next);
+        return next;
+      });
+    },
+    [sample],
+  );
   const mark = useCallback((id: string, state: SourceState | null) => {
     setChecklist((now) => {
       const next = { ...now };
@@ -421,13 +481,27 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const startAgain = useCallback(async () => {
+    // what is shown is emptied first, so a save asked meanwhile can only hold the new, empty life; a photo read still
+    // running is let go (it drops what it finds), so "Use my photos" works again at once
+    reading.current = false;
+    setMyNotes([]);
+    setMyWords({});
+    setSampleWords({});
+    setMyHomes([]);
+    setChecklist({});
+    setDownloads([]);
     await forgetEverything();
+    // how the app looks stays; my name and my own sentences are part of what is forgotten
+    prefsNow.current = { ...prefsNow.current, name: '', ownWords: null };
+    setPrefs(prefsNow.current);
     await save('prefs', prefsNow.current);
     setSettings({ source: null, photos: false, me: [] });
     setPhotoList([]);
     setFiles(new FileLife());
     setDownloads([]);
     setMyNotes([]);
+    setMyWords({});
+    setSampleWords({});
     setMyHomes([]);
     setChecklist({});
     setSampleNotes([]);
@@ -454,11 +528,15 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     downloads,
     me: settings.me,
     checklist,
+    mine: shownMine,
+    setMine,
     problem,
     canReadPhotos,
     canAddFiles: Platform.OS !== 'web',
     look: prefs.look,
     newestFirst: prefs.newestFirst,
+    myNameTyped: prefs.name,
+    ownWords: prefs.ownWords && prefs.ownWords.of === (settings.source ?? '') ? prefs.ownWords.lines : [],
     changePrefs,
     startWithPhotos,
     startWithDownloads,

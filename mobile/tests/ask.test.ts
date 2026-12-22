@@ -7,17 +7,23 @@ import { gunzipSync } from 'node:zlib';
 
 import {
   answer,
+  askedTime,
   checked,
+  corrected,
+  dataEnds,
   datesIn,
   examples,
   fitting,
   line,
   NO_ANSWER,
+  outsideTime,
   prompt,
   rank,
   records,
   search,
   sentences,
+  stem,
+  summary,
   SYSTEM,
   words,
   type Entry,
@@ -59,12 +65,61 @@ test('every question finds the same records, from its words and dates', async ()
   const numbered = (entries: Entry[]) => entries.map((entry) => mine.indexOf(entry));
   for (const q of want.questions) {
     assert.deepEqual(words(q.question), q.words, q.question);
-    const { years, months } = datesIn(q.question);
+    const { years, months, spans } = datesIn(q.question, want.today);
     assert.deepEqual([...years].sort(), q.years, q.question);
     assert.deepEqual([...months].sort((a, b) => a - b), q.months, q.question);
-    assert.deepEqual(numbered(search(mine, q.question)), q.found, q.question);
-    assert.deepEqual(numbered(search(mine, q.question, 10)), q.closest, q.question);
+    assert.deepEqual(spans, q.spans, q.question);
+    assert.deepEqual(numbered(search(mine, q.question, 30, want.today)), q.found, q.question);
+    assert.deepEqual(numbered(search(mine, q.question, 10, want.today)), q.closest, q.question);
+    assert.equal(askedTime(q.question, want.today), q.asked, q.question);
+    assert.equal(outsideTime(search(mine, q.question, 30, want.today), q.question, want.today), q.outside, q.question);
+    assert.equal(dataEnds(mine, q.question, want.today), q.ends, q.question);
+    assert.deepEqual(corrected(mine, q.question, want.today).meant, q.meant, q.question);
+    const said = summary(mine, q.question, want.today);
+    assert.equal(said?.text ?? null, q.summary, q.question);
+    assert.deepEqual(numbered(said?.records ?? []), q.backing, q.question);
   }
+});
+
+test("a tester's everyday questions about Mira, as on the computer", async () => {
+  const mine = await found;
+  const today = '2026-12-13';
+  const best = (question: string, n = 3) => rank(mine, question, n, today);
+  // "sleeping" points to the sleep records though "worse" and "used" are in no record: the latest first
+  const sleeping = best('am I sleeping worse than I used to?', 5);
+  assert.deepEqual(sleeping.map((entry) => [entry.kind, entry.day]), [
+    ['sleep', '2025-06'], ['sleep', '2025-05'], ['sleep', '2025-04'], ['sleep', '2025-03'], ['sleep', '2025-02'],
+  ]);
+  assert.equal(best('Did I ever go to Mars?', 30).length, 0); // a name no record has
+  assert.equal(best('Did I read "War and Peace"?', 30).length, 0); // a phrase no record has
+  // feelings find the mood diary, not a chat line, and "happy" puts the happiest month first
+  assert.equal(line(best('was I happy last year?', 1)[0]), 'Apr 2025 · mood · Mood mostly rad (14 days)');
+  assert.ok(!best('was I happy last year?', 10).some((entry) => entry.kind === 'chat'));
+  assert.match(line(best('How many steps did I walk in April 2025?', 1)[0]), /^Apr 2025 · steps/);
+  // everyday times
+  assert.deepEqual(datesIn('what was going on with me two summers ago?', today).spans, [['2025-06', '2025-08']]);
+  assert.deepEqual(datesIn('позапрошлым летом', today).spans, [['2025-06', '2025-08']]);
+  assert.deepEqual(datesIn('last week', '2026-12-03').spans, [['2026-11', '2026-11']]);
+  assert.deepEqual(datesIn('since 2023', today).spans, [['2023-01', '2026-12']]);
+  // nothing from the time asked: the closest in time, and the answer says which time it was
+  const vacation = 'where did I go on vacation last summer?';
+  assert.equal(askedTime(vacation, today), 'June to August 2026');
+  const shown = await answer(mine, vacation, undefined, Infinity, 30, today);
+  assert.ok(shown.kind === 'found' && shown.outside === 'June to August 2026' && shown.instead === 'June to August 2025');
+  assert.deepEqual(shown.kind === 'found' && shown.notice, {
+    title: 'Nothing from June to August 2026',
+    line: 'My data ends in August 2025. These are from the latest summer I have, June to August 2025.',
+  });
+  const happy = await answer(mine, 'was I happy last year?', undefined, Infinity, 30, today);
+  assert.ok(happy.kind === 'found' && happy.outside === undefined);
+  const unsure = await answer(mine, vacation, async () => NO_ANSWER, Infinity, 30, today);
+  assert.ok(unsure.kind === 'unsure' && unsure.outside === 'June to August 2026');
+  // a question that names a person: their record first, the monthly counts of messages after what names them
+  const anna = best('how did I end up being friends with Anna?', 5);
+  assert.equal(line(anna[0]), 'Jan 7, 2019 · person · Anna Berg: first message Jan 7, 2019, last message Aug 28, 2025, 1,240 messages');
+  assert.deepEqual(anna.map((entry) => entry.kind), ['person', 'my note', 'calendar', 'calendar', 'messages']);
+  assert.match(line(best('When did I meet Leo?', 1)[0]), /^Mar 14, 2021 · my note · Met Leo/);
+  assert.match(line(best('Who did I talk to in March 2021?', 1)[0]), /^Mar 2021 · messages · Messages with Leo Hart/);
 });
 
 test('questions that need a date find the right record first', async () => {
@@ -76,11 +131,36 @@ test('questions that need a date find the right record first', async () => {
   assert.equal(search(mine, 'Did I ever go to Mars?').length, 0);
 });
 
+test('everyday words find the kind of record they mean, and everyday dates are read as of today', async () => {
+  const mine = await found;
+  const today = '2026-12-13';
+  const best = (question: string, n = 1) => rank(mine, question, n, today).map(line);
+  // no trip last summer (Jun to Aug 2026): the latest trip comes first, then the ones before it
+  assert.deepEqual(best('where did I go on vacation last summer?', 3), [
+    'Apr 5, 2025 · trip · Trip to Tokyo, Kyoto (Japan), Apr 5–18, 2025, 14 days, 26 photos: Two weeks in Japan',
+    'May 19, 2023 · trip · Trip to Istanbul (Turkey), May 19–23, 2023, 5 days, 18 photos',
+    'Jul 2, 2022 · trip · Trip to Lisbon, Cascais (Portugal), Jul 2–7, 2022, 6 days, 12 photos',
+  ]);
+  assert.match(best('when was I in Japan')[0], /^Apr 5, 2025 · trip · Trip to Tokyo/);
+  assert.match(best('Where was I in summer 2021?')[0], /^Aug 13, 2021 · trip · Trip to Lisbon, Sintra/);
+  assert.match(best('Куда я ездила прошлым летом?')[0], /^Apr 5, 2025 · trip/);
+  assert.match(best('What did I watch last year?')[0], /^Feb 2025 · watched/);
+  assert.match(best('Who did I talk to most in 2024?')[0], /^Jan 2024 · messages/);
+  assert.deepEqual(datesIn('last summer', today).spans, [['2026-06', '2026-08']]);
+  assert.deepEqual(datesIn('last summer', '2026-07-01').spans, [['2025-06', '2025-08']]);
+  assert.deepEqual(datesIn('this winter', today).spans, [['2026-12', '2027-02']]);
+  assert.deepEqual(datesIn('last winter', today).spans, [['2025-12', '2026-02']]);
+  assert.equal(search(mine, 'Did I ever go to Mars?', 30, today).length, 0); // a hint alone doesn't answer a question about Mars
+});
+
 test('a model gets the same instructions and the same numbered records', async () => {
   const mine = await found;
   assert.equal(SYSTEM, want.system);
   assert.equal(NO_ANSWER, want.no_answer);
-  assert.equal(prompt(search(mine, 'When did I meet Leo?'), 'When did I meet Leo?'), want.prompt);
+  // what answer sends, as the computer's answer sends it: the note behind the sentence first, and the sentence as a fact
+  let sent = '';
+  await answer(mine, 'When did I meet Leo?', async (_, text) => ((sent = text), NO_ANSWER), Infinity, 30, want.today);
+  assert.equal(sent, want.prompt);
   assert.equal(prompt(search(mine, 'Why did I leave Studio Kran?'), 'Why did I leave Studio Kran?'), want.why_prompt);
 });
 
@@ -115,7 +195,7 @@ test("a model's answer is checked sentence by sentence, as on the computer", asy
 
 test('without a model, the matching records; with one, an answer that cites them', async () => {
   const mine = await found;
-  const question = 'When did I meet Leo?';
+  const question = 'How did I meet Leo?';
   const shown = await answer(mine, question);
   assert.equal(shown.kind, 'found');
   assert.ok(shown.kind === 'found' && shown.records.length === 30 && line(shown.top[0]).includes('Met Leo'));
@@ -133,7 +213,7 @@ test('without a model, the matching records; with one, an answer that cites them
     ["Mar 14, 2021 · my note · Met Leo: At Anna's birthday party."],
   ]);
   assert.equal(sent[0], SYSTEM);
-  assert.ok(sent[1].endsWith('\n\nQuestion: When did I meet Leo?'));
+  assert.ok(sent[1].endsWith('\n\nQuestion: How did I meet Leo?'));
   assert.ok(sent[1].includes(`[${note}] Mar 14, 2021 · my note · Met Leo`));
 
   const unsure = await answer(mine, question, async () => "The records don't say");
@@ -179,4 +259,21 @@ test('hours are written the way the computer writes them', async () => {
   files.hours.set('2021-08', new Map([['Work', 8.5], ['Reading', 9.5], ['Walks', 0.4]]));
   const mine = records(files, { trips: [], months: new Map() });
   assert.deepEqual(mine.map(line), ['Aug 2021 · time · Time spent: Reading (10 h), Work (8 h)']);
+});
+
+test('words that every object has by birth are just words', async () => {
+  // a chat about code says "constructor" and "toString": they are words like any other, and a typo search still works
+  for (const word of ['constructor', 'tostring', 'valueof', 'hasownproperty', '__proto__']) assert.equal(typeof stem(word), 'string', word);
+  const found = [
+    { day: '2024-05-01', kind: 'chat', text: 'Leo: “what does the constructor do” Me: “it calls toString and valueOf”' },
+    { day: '2024-05-02', kind: 'my note', text: 'Lisbon with Leo' },
+  ];
+  const result = await answer(found, 'lisbn');
+  assert.notEqual(result.kind, 'nothing');
+});
+
+test("a kind's name from the data is never looked up in a plain object (me.ts keptKinds, checker round 4)", async () => {
+  const { keptKinds } = await import('../src/core/me.ts');
+  const life = { photos: 0, read: [['toString', 3], ['constructor', 1]], months: new Map() } as unknown as Parameters<typeof keptKinds>[0];
+  assert.deepEqual(keptKinds(life).map((kind) => [kind.line, kind.from]), [['3 toString', ''], ['1 constructor', '']]);
 });

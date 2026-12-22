@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
-import { buildLife, homeRuns } from '../src/core/life.ts';
+import { buildLife, findNote, homeRuns, noteKey, shownNotes, withoutChanged } from '../src/core/life.ts';
 import { Towns } from '../src/core/places.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 
@@ -72,6 +72,19 @@ test("the demo person's photos and downloads together: the toolkit's trips, mont
   const y2021 = life.years.find((y) => y.year === '2021');
   assert.match(y2021?.line ?? '', /Talked most with .+\. Listened most to .+\./);
   assert.equal(life.summary, '2019–2025 · 242 photos · 4,514 messages with 6 people and in 1 group chat · 5 trips · 22 posts · 8 notes of my own');
+
+  // a note from the file, changed on the phone: my version shows instead, and the file's own object is left as it was
+  const met = findNote(life, life.months.get('2021-03')!.notes.find((n) => n.title === 'Met Leo')!.id)!;
+  const changed = { id: 'a', date: met.date, title: 'Met Leo at the market', note: '', instead: noteKey(met) };
+  const after = buildLife(demo.photos, shownNotes([changed]), [], towns, withoutChanged(files, [changed]));
+  assert.equal(after.notes, 8);
+  assert.deepEqual(after.months.get('2021-03')?.notes.filter((n) => n.title.startsWith('Met Leo')).map((n) => [n.title, !!n.fromFile]), [['Met Leo at the market', false]]);
+  assert.equal(buildLife(demo.photos, [], [], towns, files).notes, 8);
+  assert.equal(withoutChanged(files, []), files);
+  assert.ok(withoutChanged(files, [changed]).people.size); // the rest of the downloads comes along
+  // deleted on the phone: neither shows
+  const gone = [{ ...changed, removed: true }];
+  assert.equal(buildLife(demo.photos, shownNotes(gone), [], towns, withoutChanged(files, gone)).notes, 7);
 });
 
 test('the mood line and the list of what was read, as on the page', async () => {

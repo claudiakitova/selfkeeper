@@ -31,10 +31,11 @@ LINES_THEM = ["Sure!", "On my way", "It went well, I think", "Can't wait", "Miss
 FIRST = ["how did it go?", "just got home", "look at this view", "thinking of you", "are you free this week?", "guess what",
          "thank you for today"]  # what she writes when she writes first
 TALK = {  # what each person writes to her and what she answers; some only fit certain months (from, until)
+    # No birthday wishes here: these are drawn at random, so one would land on many dates that are nobody's birthday.
     "Anna Berg": [("Coffee on Saturday?", "yes! the usual place at 11?"), ("Did you get home ok?", "just got in. thank you for tonight ✨"),
                   ("Are you coming to book club?", "yes, but I'm only halfway through the book"),
                   ("I can't decide what to wear", "the green one. always the green one"), ("How are you holding up?", "tired, but good tired"),
-                  ("Happy birthday!!", "thank you!! cake at mine on Sunday"), ("Can you talk?", "give me ten minutes"),
+                  ("Did the bakery reopen?", "yes, and the bread is even better"), ("Can you talk?", "give me ten minutes"),
                   ("Look at this view", "wow. take me with you next time"), ("Are you free tonight?", "after 7, yes"),
                   ("I miss you", "miss you too. come over this week?"),
                   ("What are you reading?", "Station Eleven. I can't put it down", "2020-04", "2020-05")],
