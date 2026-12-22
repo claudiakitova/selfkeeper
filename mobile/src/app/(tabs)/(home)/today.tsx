@@ -54,8 +54,6 @@ export default function Today() {
   useFocusEffect(useCallback(() => () => setSaved(null), []));
 
   const placeOf = useCallback((id: string) => photos.get(id)?.place, [photos]);
-  // this day in other years: from the index of moments built once for the life (Me has usually built it already)
-  const years = useMemo(() => (life ? yearLines(life, today, placeOf, files.replies, mine) : { lines: [], years: 0 }), [life, today, placeOf, files, mine]);
   // on Sundays, this week in other years: from the same index of moments, so no line is read again
   const week = useMemo(
     () => (life && isSunday(today) ? weekInOtherYears(life, today, placeOf, files.replies, mine) : []),
@@ -82,6 +80,13 @@ export default function Today() {
     };
   }, [life, today, files]);
   const ready = later?.for === today ? later : null;
+  // this day in other years: from the index of moments built once for the life (Me has usually built it already). It
+  // waits for where my data ends, so a year after it is never a row ("2025: nothing kept"), not even for a moment.
+  const end = ready ? ready.end : undefined;
+  const years = useMemo(
+    () => (life && end !== undefined ? yearLines(life, today, placeOf, files.replies, mine, end) : { lines: [], years: 0 }),
+    [life, today, placeOf, files, mine, end],
+  );
   const soon = useMemo(() => (life && ready ? upcoming(life, today, 3, files.replies, files.me, ready.dates, marks) : []), [life, today, files, ready, marks]);
   const lost = useMemo(() => (life && ready ? backInTouch(life, today, marks, ready.end) : null), [life, today, ready, marks]);
   const ends = ready?.ends ?? null;

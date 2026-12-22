@@ -93,7 +93,7 @@ test('forty years stay calm: empty years fold into one line, and the count says 
   assert.deepEqual(shown(two), ['1993 · A bike · my note', '1991 and 1992: nothing kept', '1990 · Started school · my note']);
 });
 
-test('a year or a month I keep with care is not on the page at all, and is never folded over', () => {
+test('a year or a month I keep with care is not on the page at all, and nothing is folded over it or stands around it', () => {
   const lines = shown(linesOn('2026-12-13', { [mineKey.care('2021')]: 'yes', [mineKey.care('2024-12')]: 'a hard winter' }));
   assert.ok(!lines.some((l) => l.startsWith('2021') || l.startsWith('2024')), lines.join('\n'));
   assert.ok(!lines.some((l) => /closed|care/.test(l)));
@@ -101,28 +101,55 @@ test('a year or a month I keep with care is not on the page at all, and is never
   // a cared month nearby is not reached into: Mar 1 does not reach back to a February I keep with care
   const feb = buildLife([], [{ id: 'a', date: '2024-02-28', title: 'The hospital', note: '' }], [], towns);
   assert.deepEqual(shown(yearLines(feb, '2026-03-01', undefined, [], { [mineKey.care('2024-02')]: 'yes' }).lines), ['2024: nothing kept']);
-  // a cared year inside a run of empty years neither breaks the run nor shows at its edge (checker, round 5): two
-  // lines around it, "2022: nothing kept" and "2020: nothing kept", would point at 2021 every day
+  // the tester's case (round 7): 2021 in care inside empty years made Today say "2020 to 2022: nothing kept", untrue
+  // of 2021. Now only years that truly hold nothing are folded, and the empty years right next to the one in care say
+  // nothing either, so no "2022: nothing kept" and "2020: nothing kept" stand around it every day
   const folded = buildLife([], [{ id: 'a', date: '2019-05-01', title: 'x', note: '' }, { id: 'b', date: '2023-05-01', title: 'y', note: '' }], [], towns);
-  assert.deepEqual(shown(yearLines(folded, '2024-05-01', undefined, [], { [mineKey.care('2021')]: 'yes' }).lines), [
-    '2023 · y · my note',
-    '2020 to 2022: nothing kept',
-    '2019 · x · my note',
-  ]);
-  // forty years with one in the middle in care: one run, the same words as with nothing marked
+  assert.deepEqual(shown(yearLines(folded, '2024-05-01').lines), ['2023 · y · my note', '2020 to 2022: nothing kept', '2019 · x · my note']);
+  assert.deepEqual(shown(yearLines(folded, '2024-05-01', undefined, [], { [mineKey.care('2021')]: 'yes' }).lines), ['2023 · y · my note', '2019 · x · my note']);
+  // forty years with one in the middle in care: the empty run is not said, on either side
   const long = buildLife([], [{ id: 'a', date: '1983-05-01', title: 'x', note: '' }, { id: 'b', date: '2025-05-01', title: 'y', note: '' }], [], towns);
-  const plainLong = shown(yearLines(long, '2026-05-01').lines);
-  assert.deepEqual(plainLong, ['2025 · y · my note', '1984 to 2024: nothing kept', '1983 · x · my note']);
-  for (const year of ['1985', '1991', '2023']) {
-    assert.deepEqual(shown(yearLines(long, '2026-05-01', undefined, [], { [mineKey.care(year)]: 'yes' }).lines), plainLong, year);
+  assert.deepEqual(shown(yearLines(long, '2026-05-01').lines), ['2025 · y · my note', '1984 to 2024: nothing kept', '1983 · x · my note']);
+  for (const year of ['1984', '1985', '1991', '2023', '2024', '1991-05']) {
+    const marked = yearLines(long, '2026-05-01', undefined, [], { [mineKey.care(year)]: 'yes' });
+    assert.deepEqual(shown(marked.lines), ['2025 · y · my note', '1983 · x · my note'], year);
+    assert.equal(marked.years, 2, year);
   }
-  // at the very edge of a run the year in care is not said either: the run ends at the year next to it
-  assert.deepEqual(shown(yearLines(long, '2026-05-01', undefined, [], { [mineKey.care('1984')]: 'yes' }).lines), ['2025 · y · my note', '1985 to 2024: nothing kept', '1983 · x · my note']);
-  assert.deepEqual(shown(yearLines(long, '2026-05-01', undefined, [], { [mineKey.care('2024')]: 'yes' }).lines), ['2025 · y · my note', '1984 to 2023: nothing kept', '1983 · x · my note']);
-  assert.deepEqual(shown(yearLines(long, '2026-05-01', undefined, [], { [mineKey.care('1991-05')]: 'yes' }).lines), plainLong);
-  // the two years on either side of one in care are never said as a pair
-  const three = buildLife([], [{ id: 'a', date: '2018-05-01', title: 'x', note: '' }, { id: 'b', date: '2022-05-01', title: 'y', note: '' }], [], towns);
-  assert.deepEqual(shown(yearLines(three, '2023-05-01', undefined, [], { [mineKey.care('2020')]: 'yes' }).lines), ['2022 · y · my note', '2019 to 2021: nothing kept', '2018 · x · my note']);
+  // a run of empty years away from the one in care is still folded: only years with nothing in them, never over it
+  const apart = buildLife([], [{ id: 'a', date: '2010-05-01', title: 'x', note: '' }, { id: 'b', date: '2015-05-01', title: 'y', note: '' }, { id: 'c', date: '2020-05-01', title: 'z', note: '' }], [], towns);
+  const kept = shown(yearLines(apart, '2021-05-01', undefined, [], { [mineKey.care('2017')]: 'yes' }).lines);
+  assert.deepEqual(kept, ['2020 · z · my note', '2015 · y · my note', '2011 to 2014: nothing kept', '2010 · x · my note']);
+  assert.ok(!kept.some((l) => /2016|2017|2018|2019/.test(l)));
+});
+
+test('a year after my data ends is not a row: the line at the bottom says where my data ends', () => {
+  const end = dataEnd(life, '2026-12-13');
+  assert.equal(end, '2025-08-28');
+  // Mira on Dec 13: Dec 13, 2025 is after her data ends, so 2025 is not "nothing kept"; 2023 truly holds nothing
+  const lines = yearLines(life, '2026-12-13', placeOf, files.replies, {}, end);
+  assert.deepEqual(shown(lines.lines), [
+    '2024 · just got in. thank you for tonight ✨ · my reply to Anna',
+    '2023: nothing kept',
+    '2022 · Next weekend, I promise · my reply to Grandpa',
+    "2021 · no rush, I'm still at the studio · my reply to Leo",
+    '2020 · tired, but good tired · my reply to Anna',
+    '2019 · the green one. always the green one · Dec 11 · my reply to Anna',
+  ]);
+  assert.equal(lines.years, 6);
+  // on a day before it ends, 2025 is a year like any other
+  assert.ok(shown(yearLines(life, '2026-03-14', placeOf, files.replies, {}, end).lines).some((l) => l.startsWith('2025')));
+  // a line I wrote for that day still shows, after the end too; the years between say nothing
+  const mine: Mine = { [mineKey.day('2026-12-13')]: 'Snow on the balcony' };
+  const later = shown(yearLines(life, '2027-12-13', placeOf, files.replies, mine, end).lines);
+  assert.equal(later[0], '2026 · Snow on the balcony · my line that day');
+  assert.ok(!later.some((l) => l.startsWith('2025')), later.join('\n'));
+  // never "nothing kept" for any year after the end, on any day of the year
+  for (let n = 0; n < 366; n += 7) {
+    const today = addDays('2026-01-01', n);
+    for (const line of yearLines(life, today, placeOf, files.replies, {}, end).lines) {
+      if (line.kind === 'nothing') assert.ok(line.years.every((y) => `${y}${today.slice(4)}` <= end), `${today}: ${line.text}`);
+    }
+  }
 });
 
 test('someone I marked gone or quiet is never a chat line on an ordinary day', () => {
