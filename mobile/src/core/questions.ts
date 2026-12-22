@@ -10,7 +10,7 @@
 
 import { when } from './dates.ts';
 import { bornYear, typed, withTyping, type Typing } from './about.ts';
-import { homeRuns, type Life, type Note } from './life.ts';
+import { homeRuns, type Home, type Life, type Note } from './life.ts';
 import { mineKey, said, saidUnder, type Mine } from './mine.ts';
 import { isGone, isQuiet } from './people.ts';
 import { chapters } from './story.ts';
@@ -23,6 +23,9 @@ export const askKey = {
   later: (id: string) => `ask:later:${id}`,
   /** "I'd rather not say": "yes"; the question never comes back */
   never: (id: string) => `ask:never:${id}`,
+  /** the note of mine and the home my answer became (their ids), so correcting the answer corrects them too */
+  note: (id: string) => `ask:note:${id}`,
+  home: (id: string) => `ask:home:${id}`,
 };
 
 /** A question I put off comes back after this many days. */
@@ -408,6 +411,24 @@ export function typedYear(year: string, today: string): string | null {
   return /^\d{4}$/.test(y) && Number(y) >= 1900 && y <= today.slice(0, 4) ? y : null;
 }
 
+/**
+ * What is wrong with the year I typed, in one kind sentence, or null when it is fine or empty. The answer isn't kept
+ * until I fix the year or empty the field: a year is never dropped without a word. For where I was born, a year in my
+ * words counts too ("Brno, 9999").
+ */
+export function yearProblem(q: Question, words: string, year: string, a: AskLife, mine: Mine, today: string): string | null {
+  if (!q.askYear) return null;
+  const inWords = q.id === 'born' && !year.trim() ? (words.match(/(?<!\d)\d{4}(?!\d)/g) ?? []) : [];
+  for (const y of year.trim() ? [year.trim()] : inWords) {
+    if (!/^\d{4}$/.test(y)) return 'A year has four digits, like 1990. I can also leave it empty.';
+    if (y > today.slice(0, 4)) return `${y} hasn’t come yet. Is it a slip?`;
+    if (Number(y) < 1900) return `${y} is too long ago to be mine. Is it a slip?`;
+    const bornIn = q.id === 'born' ? null : born(a, mine);
+    if (bornIn && Number(y) < bornIn) return `That is before I was born, in ${bornIn}. Is it a slip?`;
+  }
+  return null;
+}
+
 // ---------- what I'm typing, before I keep it ----------
 
 /** What I'm typing in answer to questions, by question id (and "<id>:year"): Me's typing (about.ts withTyping), shared by
@@ -498,12 +519,15 @@ export function landing(q: Question, words: string, year: string, a: AskLife, mi
   const base: Landing = { keep, note: null, home: null, said: 'Kept, in my own words.', open: { title: 'See what I told it', path: '/question' } };
   // the town, when I wrote a sentence around it ("I was born in Brno"): a home is a town, not my sentence
   const text = q.place ? townIn(asTyped) : asTyped;
-  const offer = (from: string, cap = '', fromBirth = false) => {
-    const until = fromBirth ? from : homeUntil(a, text, from, cap);
+  const offer = (from: string, cap = '') => {
+    const until = homeUntil(a, text, from, cap);
+    // a home for one year is offered only when the question was about that one year: else it is a guess, not a home
+    if (until.slice(0, 4) === from && q.kind !== 'home') return null;
     const span = homeSpan(from, until);
     // already home then, as I said or as my photos show
     if (a.runs.some((run) => run.place.toLocaleLowerCase() === text.toLocaleLowerCase() && run.from.slice(0, 4) <= from && run.until.slice(0, 4) >= from)) return null;
-    const starts = startsLine(a, from, text);
+    // a note in that year already said my story starts there: the same words don't come twice
+    const starts = y && q.noteAs ? '' : startsLine(a, from, text);
     return {
       place: text,
       from,
@@ -544,11 +568,96 @@ export function landing(q: Question, words: string, year: string, a: AskLife, mi
   const framed = frame && short && !q.saysIt?.test(asTyped) ? { title: `${frame}${asTyped}`, note: '' } : titled(asTyped);
   const note = y && q.noteAs ? { date: y, ...framed } : null;
   const from = q.id === 'grew-up' ? grewUpFrom(a, mine) : y;
-  const home = q.place && from ? offer(from, '', q.id === 'born') : null;
+  // where I was born says nothing on how long I lived there: "Where did I grow up?" comes next and offers the years
+  const home = q.place && from && q.id !== 'born' ? offer(from) : null;
   if (note) {
     return { ...base, note, home, said: `Kept. ${startsLine(a, note.date) || `It’s in My story, ${note.date}.`}`, open: { title: `Open ${note.date}`, path: `/year/${note.date}` } };
   }
   return { ...base, home, said: home ? 'Kept.' : base.said, open: home ? null : base.open };
+}
+
+// ---------- what I told it, corrected or taken back ----------
+
+/** An answer as I gave it, ready to correct: my words, and the year from its own field. */
+export type Told = { question: Question; words: string; year: string };
+
+/** One answer of mine, or null when there is none. Who someone is to me is read from their page's words: the page may
+ * have been changed since. */
+export function toldAs(id: string, a: AskLife, mine: Mine): Told | null {
+  const kept = said(mine, mineKey.answer(id));
+  const question = kept ? questionById(id, a, mine) : null;
+  if (!kept || !question) return null;
+  if (question.person) return { question, words: said(mine, mineKey.personIs(question.person)) ?? kept, year: '' };
+  const cut = question.askYear ? /^(.+), (\d{4})$/s.exec(kept) : null;
+  return { question, words: cut ? cut[1] : kept, year: cut ? cut[2] : '' };
+}
+
+/** Everything I told it, the newest first. */
+export function toldSoFar(a: AskLife, mine: Mine): Told[] {
+  return saidUnder(mine, 'answer:')
+    .map(([id]) => toldAs(id, a, mine))
+    .filter((told): told is Told => told !== null)
+    .reverse();
+}
+
+/** What changing an answer does: my words to set or clear, the note and the home it became, and one line that says so. */
+export type Change = {
+  keep: [string, string | null][];
+  saveNote: Note | null;
+  deleteNote: string | null;
+  saveHome: Home | null;
+  deleteHome: string | null;
+  said: string;
+};
+
+/**
+ * Corrects an answer (`now`), or takes it back (`now` null), everywhere it landed: the answer, the line on a person's
+ * page, the note in My story and the home in Where I lived. The note and the home are found by the ids kept with the
+ * answer, or for an older answer by having exactly what it made. One I changed by hand since stays as I left it, and
+ * one I deleted stays deleted. `id` is a new id, for a note the answer didn't have before (a year added).
+ */
+export function changeAnswer(
+  told: Told, now: { words: string; year: string } | null, a: AskLife, mine: Mine, today: string, notes: Note[], homes: Home[], id: string,
+): Change {
+  const q = told.question;
+  const old = landing(q, told.words, told.year, a, mine, today);
+  const next = now ? landing(q, now.words, now.year, a, mine, today) : null;
+  const keep: Change['keep'] = [[mineKey.answer(q.id), next ? next.keep[0][1] : null]];
+  if (!next) keep.push([askKey.on(q.id), null], [askKey.note(q.id), null], [askKey.home(q.id), null]);
+  if (q.person) keep.push([mineKey.personIs(q.person), next ? (now as { words: string }).words.trim() : null]);
+
+  const made = (note: Note) => !!old.note && note.date === old.note.date && note.title === old.note.title && note.note === old.note.note;
+  const linked = notes.find((note) => note.id === said(mine, askKey.note(q.id)));
+  const note = linked ? (made(linked) ? linked : null) : (notes.find(made) ?? null);
+  let saveNote: Note | null = null;
+  if (next?.note && note) saveNote = { ...note, ...next.note };
+  else if (next?.note && !old.note) {
+    saveNote = { id, ...next.note };
+    keep.push([askKey.note(q.id), id]);
+  }
+  const deleteNote = note && !next?.note ? note.id : null;
+
+  // the home I added from it: same town, from the same year
+  const town = (words: string) => townIn(words.trim());
+  const start = q.from ?? told.year;
+  const mineHome = (home: Home) => home.place === town(told.words) && (!start || home.from === start);
+  const linkedHome = homes.find((home) => home.id === said(mine, askKey.home(q.id)));
+  // without the id kept, only when the year is known too: a home I typed myself for the same town is not this one
+  const home = !q.place ? null : linkedHome ? (mineHome(linkedHome) ? linkedHome : null) : ((start && homes.find(mineHome)) || null);
+  let saveHome: Home | null = null;
+  if (home && now) {
+    const from = q.from ?? (typedYear(now.year, today) || home.from);
+    const until = home.until && (home.until === home.from || home.until.slice(0, 4) < from) ? from : home.until;
+    saveHome = { ...home, place: town(now.words), from, until };
+  }
+  const where = [
+    ...(saveNote || deleteNote ? ['My story'] : []),
+    ...(home ? ['Where I lived'] : []),
+    ...(q.person ? [`${q.person}’s page`] : []),
+  ];
+  const also = where.length ? `, in ${where.length > 1 ? `${where.slice(0, -1).join(', ')} and ${where[where.length - 1]}` : where[0]} too` : '';
+  const byHand = linked && !note ? ' I changed its note by hand, so the note stays.' : '';
+  return { keep, saveNote, deleteNote, saveHome, deleteHome: home && !now ? home.id : null, said: `${now ? 'Changed' : 'Removed'}${also}.${byHand}` };
 }
 
 /** "I was born in Brno." → "Brno"; "Я родилась в Брно" → "Брно"; "Brno" stays "Brno". Only a sentence that is just the
