@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
 import { answer, NO_MARKS, records, type Marks } from '../src/core/ask.ts';
-import { clip, lead, phrase, plain, SHORT, type LeadLife, type Reply } from '../src/core/lead.ts';
+import { clip, isFeeling, lead, phrase, plain, SHORT, writeTo, type LeadLife, type Reply } from '../src/core/lead.ts';
 import { buildLife, type Note } from '../src/core/life.ts';
 import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
 import { marksOf, ownRecords, withOwn } from '../src/core/mywords.ts';
@@ -138,4 +138,43 @@ test('an answer typed into the field is kept where the question card keeps it, a
   let mine2: Mine = {};
   for (const [key, value] of landing(grew, 'Brno', '', asks, {}, today).keep) mine2 = withMine(mine2, key, value);
   assert.equal(say(await first('where did I grow up', lifeWith(mine2))), 'I grew up in Brno.');
+});
+
+// ---------- 3. a feeling is held ----------
+
+test('a feeling or one tired word is held: a kind line and the people I could write to, no numbers', async () => {
+  for (const question of ['sad', 'so tired', 'lonely', 'I feel lonely', 'мне грустно', 'устала']) {
+    assert.ok(isFeeling(question), question);
+    const reply = await first(question);
+    assert.ok(reply.kind === 'held', question);
+    assert.ok(reply.quote && !/\d{2,}/.test(reply.quote.said), question);
+    assert.ok(reply.writeTo.length > 0 && reply.writeTo.length <= 3, question);
+  }
+  for (const question of ['why was I sad in 2023', 'when was I happiest', 'how tired was I in May 2024']) assert.ok(!isFeeling(question), question);
+  // a note I wrote myself for a day like this comes first
+  const noted = await first('sad', lifeWith(withMine({}, mineKey.self('1'), 'Go for a walk by the canal. It always helps.')));
+  assert.ok(noted.kind === 'held' && noted.note === 'Go for a walk by the canal. It always helps.');
+});
+
+test('who I could write to never names someone who has died or that I keep out of Today', async () => {
+  const mine = withMine(withMine({}, mineKey.personGone('Grandpa'), 'March 2026'), mineKey.personQuiet('Anna Berg'), 'yes');
+  const at = lifeWith(mine);
+  const marks = marksOf(mine);
+  const names = writeTo(at, marks);
+  assert.ok(names.length && !names.includes('Grandpa') && !names.includes('Anna Berg'));
+  const held = await first('so tired', at);
+  assert.ok(held.kind === 'held' && held.quote?.who !== 'Grandpa' && held.quote?.who !== 'Anna Berg');
+  assert.ok(!held.writeTo.includes('Grandpa') && !held.writeTo.includes('Anna Berg'));
+  const call = await first('who should I call', at);
+  assert.ok(call.kind === 'held' && call.open && !call.writeTo.includes('Grandpa'));
+  // my people come first
+  assert.equal(writeTo(lifeWith(withMine({}, mineKey.personClose('Sofia Lind'), 'yes')), NO_MARKS)[0], 'Sofia Lind');
+});
+
+test('a name alone is held with that person\'s newest kind words', async () => {
+  for (const question of ['grandpa', 'дедушка']) {
+    const reply = await first(question);
+    assert.ok(reply.kind === 'held', question);
+    assert.deepEqual(reply.quote, { who: 'Grandpa', said: 'Love you, sweetheart', day: '2025-08-17' });
+  }
 });

@@ -13,7 +13,8 @@
 import { asking, inRussian, stem, words, type Answer, type Asking, type Entry, type Marks } from './ask.ts';
 import { when } from './dates.ts';
 import { moodWord } from './answers.ts';
-import type { Mine } from './mine.ts';
+import { mineKey, said, saidUnder, type Mine } from './mine.ts';
+import { theirWords, warmth } from './people.ts';
 import type { Pair } from './twin.ts';
 import * as ru from './words.ts';
 
@@ -231,6 +232,104 @@ export function shortened(text: string, q: Asking, russian: boolean): string {
   return parts.find((part, n) => n > 0 && best.test(part) && part.split(/\s+/).length <= SHORT) ?? parts[0];
 }
 
+// ---------- a feeling, a name alone, and who I could write to ----------
+
+const STILL = new Set(
+  `i i'm im i’m am feel feeling felt so very really just a bit little kind of today now right this morning tonight
+мне я очень так сегодня сейчас как-то чувствую себя немного совсем что-то`.split(/\s+/),
+);
+const FEELINGS = new Set(
+  `sad tired lonely alone exhausted down low anxious scared afraid lost bad awful empty overwhelmed stressed upset unhappy
+depressed sleepy worn out drained hurt miserable blue sick grieving
+грустно грустный грустная устала устал одиноко одна один тоскливо тоска плохо тревожно страшно тяжело пусто грусть хреново
+печально больно`.split(/\s+/),
+);
+
+/** Whether a question is a feeling, not a question: every word is a feeling or a small word around one ("so tired",
+ * "мне грустно", "I feel lonely"). */
+export function isFeeling(given: string): boolean {
+  const said = given.toLocaleLowerCase().replace(/ё/gu, 'е').match(/[\p{L}'’-]+/gu) ?? [];
+  const left = said.filter((word) => !STILL.has(word));
+  return left.length > 0 && left.length <= 3 && left.every((word) => FEELINGS.has(word));
+}
+
+/** The person a question is only the name of ("grandpa", "дедушка", "Anna Berg"), or null. */
+export function nameAlone(q: Asking, given: string): string | null {
+  if (!q.own.length || q.kinds.size || q.timed || (given.match(/[\p{L}]+/gu) ?? []).length > 3) return null;
+  const named = new Set(q.names.flat());
+  if (named.size !== 1 || !q.names.every((each) => each.length)) return null;
+  return [...named][0];
+}
+
+const WRITE_TO = /(?<![\p{L}])(?:who\s+(?:should|could|can)\s+i\s+(?:call|write|text|talk|reach)|кому\s+(?:мне\s+)?(?:позвонить|написать))/iu;
+
+/** Whether a question asks who to write to ("who should I call"). */
+export const asksWhoToWrite = (given: string) => WRITE_TO.test(given);
+
+/** Up to three people I could write to: the ones I chose as my people first, then the ones I wrote with latest, then
+ * most. Never a group, someone I said has died, or someone I keep out of Today: this is the app bringing them up. */
+export function writeTo(life: Pick<LeadLife, 'people' | 'mine'>, marks: Marks, limit = 3): string[] {
+  const close = (name: string) => (said(life.mine, mineKey.personClose(name)) ? 0 : 1);
+  return life.people
+    .filter((person) => !person.group && !marks.gone.has(person.name) && !marks.quiet.has(person.name))
+    .sort((a, b) => close(a.name) - close(b.name) || (a.last < b.last ? 1 : a.last > b.last ? -1 : 0) || b.messages - a.messages)
+    .slice(0, limit)
+    .map((person) => person.name);
+}
+
+/** Whether a day falls in a year or month I handle with care. */
+const inCare = (marks: Marks, day: string) => marks.care.has(day.slice(0, 4)) || marks.care.has(day.slice(0, 7));
+
+/** Their words to me, the newest first: the warm ones (people.ts: theirWords), and when there are few, their latest others too. */
+export function wordsFrom(pairs: Pair[], name: string, limit = 3): Quote[] {
+  const warm = theirWords(pairs, { name, group: false }).sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
+  const out: Quote[] = warm.slice(0, limit).map((one) => ({ who: name, said: one.said, day: one.day }));
+  if (out.length >= limit) return out;
+  const seen = new Set(out.map((one) => one.said.toLowerCase()));
+  for (let i = pairs.length - 1; i >= 0 && out.length < limit; i--) {
+    const pair = pairs[i];
+    if (pair.person !== name || !pair.said.trim() || seen.has(pair.said.trim().toLowerCase())) continue;
+    seen.add(pair.said.trim().toLowerCase());
+    out.push({ who: name, said: pair.said.trim(), day: pair.day });
+  }
+  return out.sort((x, y) => (x.day < y.day ? 1 : x.day > y.day ? -1 : 0));
+}
+
+const KIND_WORDS = new WeakMap<Pair[], Quote[]>();
+
+/** The kindest things people wrote me, the warmest and newest first, read once per list of replies. */
+function kindWords(pairs: Pair[]): Quote[] {
+  let kept = KIND_WORDS.get(pairs);
+  if (!kept) {
+    const best = new Map<string, Quote & { score: number }>();
+    for (const pair of pairs) {
+      const text = pair.said.trim();
+      if (!text || text.length > 240) continue;
+      const score = warmth(text);
+      if (score < 2) continue;
+      const key = `${pair.person}\n${text.toLowerCase()}`;
+      const had = best.get(key);
+      if (!had || pair.day > had.day) best.set(key, { who: pair.person, said: text, day: pair.day, score });
+    }
+    kept = [...best.values()].sort((a, b) => b.score - a.score || (a.day < b.day ? 1 : -1)).map(({ who, said: words_, day }) => ({ who, said: words_, day }));
+    KIND_WORDS.set(pairs, kept);
+  }
+  return kept;
+}
+
+/** Something to hold on a hard day: a note I wrote myself for a day like this, else a kind line someone wrote me, one
+ * of the kindest, another each day. Never from someone who has died or that I keep out of Today, never from a time I
+ * handle with care: nothing comes by surprise. */
+export function holding(life: LeadLife, marks: Marks): { quote: Quote | null; note: string | null } {
+  const notes = saidUnder(life.mine, 'self:');
+  if (notes.length) return { quote: null, note: notes[notes.length - 1][1] };
+  const allowed = kindWords(life.pairs).filter((one) => !marks.gone.has(one.who) && !marks.quiet.has(one.who) && !inCare(marks, one.day));
+  if (!allowed.length) return { quote: null, note: null };
+  const pick = allowed.slice(0, 5);
+  const day = Number(life.today.replace(/-/g, '')) || 0;
+  return { quote: pick[day % pick.length], note: null };
+}
+
 /** Whether a counted sentence says a line's own words (a note it quotes, my reply on this day), so the line is where
  * it comes from. */
 function quotes(sentence: string, entry: Entry): boolean {
@@ -244,6 +343,8 @@ function quotes(sentence: string, entry: Entry): boolean {
 
 /**
  * What Ask says first for a question, from the answer it found (ask.ts: answer) and my life. In this order:
+ * 1. a feeling, a tired word or a name alone is held: one kind line and two plain choices;
+ * 2. "who should I call": the people I could write to;
  * 4. a counted sentence that says my data doesn't know: "I don't know yet", with a field when only I can tell;
  * 5. a line of my own that has every word I asked about beats a counted sentence ("когда я гулял с папой");
  * 6. a counted sentence, said short;
@@ -256,6 +357,14 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
   const q = asking(life.found, given, life.today);
   const all: Entry[] = a.kind === 'nothing' ? [] : [...new Set([...a.top, ...a.records])];
   const show = (entries: Entry[]) => entries.map((entry) => plain(entry, russian));
+
+  if (isFeeling(given)) return { kind: 'held', ...holding(life, marks), writeTo: writeTo(life, marks) };
+  const alone = nameAlone(q, given);
+  if (alone) {
+    const [quote] = wordsFrom(life.pairs, alone, 1);
+    return { kind: 'held', quote: quote ?? null, note: null, writeTo: marks.gone.has(alone) ? writeTo(life, marks) : [alone, ...writeTo(life, marks).filter((name) => name !== alone)].slice(0, 3) };
+  }
+  if (asksWhoToWrite(given)) return { kind: 'held', quote: null, note: null, writeTo: writeTo(life, marks), open: true };
 
   if (a.kind === 'nothing') {
     const own = ownAnswer(q, life.found);
