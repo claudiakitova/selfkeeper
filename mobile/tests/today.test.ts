@@ -4,7 +4,6 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
-import { answer, records, summary } from '../src/core/ask.ts';
 import { addDays } from '../src/core/dates.ts';
 import { marksOf } from '../src/core/thisday.ts';
 import { buildLife } from '../src/core/life.ts';
@@ -20,7 +19,6 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
 const { photos, files } = sampleFromJson(JSON.parse(read('../src/data/sample-life.json').toString()));
 const life = buildLife(photos, [], [], towns, files);
-const placeOf = (id: string) => photos.find((p) => p.id === id)?.place;
 
 test('the date and a greeting by the clock', () => {
   assert.equal(dateLabel('2026-12-12'), 'Saturday, December 12');
