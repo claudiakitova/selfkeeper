@@ -58,6 +58,8 @@ export type Question = {
   heavy?: boolean;
   /** with a year, the answer becomes a note in that year with this before my words */
   noteAs?: string;
+  /** the same frame for an answer typed in Russian (more Cyrillic than Latin letters): kept in my language */
+  noteAsRu?: string;
   /** my words already say what the frame would ("I was born in Brno"): then no frame is added */
   saysIt?: RegExp;
   /** what it is about */
@@ -70,15 +72,15 @@ export type Question = {
 
 /** The things no service has. Born, grew up, and my people come first: their answers show in My story at once. */
 export const FIXED: Question[] = [
-  { id: 'born', kind: 'fixed', words: 'Where was I born?', hint: 'The town', askYear: true, place: true, first: 1, noteAs: 'Born in ', saysIt: /^(?:i was born|born|я родил(?:ась|ся))(?![\p{L}])/iu },
+  { id: 'born', kind: 'fixed', words: 'Where was I born?', hint: 'The town', askYear: true, place: true, first: 1, noteAs: 'Born in ', noteAsRu: 'Место рождения: ', saysIt: /^(?:i was born|born|я родил(?:ась|ся))(?![\p{L}])/iu },
   { id: 'grew-up', kind: 'fixed', words: 'Where did I grow up?', hint: 'The town', place: true, first: 2 },
   { id: 'parents', kind: 'fixed', words: 'What do I want to remember about my parents?', hint: 'A few words', first: 3 },
   { id: 'grandparents', kind: 'fixed', words: 'Who were my grandparents?', hint: 'Their names, or a few words' },
   { id: 'siblings', kind: 'fixed', words: 'Do I have brothers or sisters?', hint: 'Their names, or a few words' },
   { id: 'school', kind: 'fixed', words: 'Where did I go to school?', hint: 'The school and the town' },
   { id: 'school-friend', kind: 'fixed', words: 'Who was my best friend at school?', hint: 'A name, or a few words' },
-  { id: 'first-job', kind: 'fixed', words: 'What was my first job?', hint: 'A few words', askYear: true, noteAs: 'First job: ', saysIt: /^(?:my\s+)?first job(?![\p{L}])|^(?:моя\s+)?первая работа/iu },
-  { id: 'first-home', kind: 'fixed', words: 'Where was my first home of my own?', hint: 'The town', askYear: true, place: true, noteAs: 'My first home of my own, in ', saysIt: /^(?:my\s+)?first (?:home|place|flat|apartment)(?![\p{L}])|^(?:мой\s+|моя\s+)?перв(?:ый|ая) (?:дом|квартира)/iu },
+  { id: 'first-job', kind: 'fixed', words: 'What was my first job?', hint: 'A few words', askYear: true, noteAs: 'First job: ', noteAsRu: 'Моя первая работа: ', saysIt: /^(?:my\s+)?first job(?![\p{L}])|^(?:моя\s+)?первая работа/iu },
+  { id: 'first-home', kind: 'fixed', words: 'Where was my first home of my own?', hint: 'The town', askYear: true, place: true, noteAs: 'My first home of my own, in ', noteAsRu: 'Мой первый свой дом: ', saysIt: /^(?:my\s+)?first (?:home|place|flat|apartment)(?![\p{L}])|^(?:мой\s+|моя\s+)?перв(?:ый|ая) (?:дом|квартира)/iu },
   { id: 'wanted', kind: 'fixed', words: 'What did I want to be when I was little?', hint: 'A few words' },
   { id: 'miss', kind: 'fixed', words: 'Who do I miss?', hint: 'A name, or a few words', heavy: true },
 ];
@@ -537,7 +539,9 @@ export function landing(q: Question, words: string, year: string, a: AskLife, mi
   // fixed questions: a short frame before a few words of mine ("Born in Brno"), never when my words already say it or
   // when I wrote more than a line; my words themselves are never changed
   const short = titled(asTyped).note === '' && titled(asTyped).title.replace(/[.!?…]$/, '') === asTyped.replace(/[.!?…]$/, '');
-  const framed = q.noteAs && short && !q.saysIt?.test(asTyped) ? { title: `${q.noteAs}${asTyped}`, note: '' } : titled(asTyped);
+  const russian = (asTyped.match(/[\p{Script=Cyrillic}]/gu)?.length ?? 0) > (asTyped.match(/[A-Za-z]/g)?.length ?? 0);
+  const frame = russian && q.noteAsRu ? q.noteAsRu : q.noteAs;
+  const framed = frame && short && !q.saysIt?.test(asTyped) ? { title: `${frame}${asTyped}`, note: '' } : titled(asTyped);
   const note = y && q.noteAs ? { date: y, ...framed } : null;
   const from = q.id === 'grew-up' ? grewUpFrom(a, mine) : y;
   const home = q.place && from ? offer(from, '', q.id === 'born') : null;
