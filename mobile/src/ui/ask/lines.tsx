@@ -87,26 +87,28 @@ export function More({ entries, lang = 'en' }: { entries: Entry[]; lang?: Lang }
 /** One line of a life: its kind's icon, the date and kind, and the words. It opens its day, month, year or person. */
 function Line({ entry, n, last, big, lang }: { entry: Entry; n?: number; last?: boolean; big?: boolean; lang: Lang }) {
   const c = useColors();
-  const day = dateIn(lang, when(entry.day));
+  const day = entry.day ? dateIn(lang, when(entry.day)) : ''; // what I typed about myself has no day
   const kind = kindName(lang, entry.kind);
   const [icon, tint] = LOOK[entry.kind] ?? ['note', 'plain'];
   const { path, hint } = opens(entry);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${n ? `${n}. ` : ''}${day}, ${kind}. ${entry.text}`}
+      accessibilityLabel={`${n ? `${n}. ` : ''}${day ? `${day}, ` : ''}${kind}. ${entry.text}`}
       accessibilityHint={hint}
       onPress={() => goTo(path as Href)}
       style={({ pressed }) => [styles.line, { backgroundColor: pressed ? c.field : 'transparent' }]}
     >
       <IconTile name={icon} tint={tint} size={30} />
       <View style={[styles.words, { borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line }]}>
-        <T kind="small">
-          {n ? <T kind="small" style={{ color: c.accent, fontWeight: '700' }}>{`[${n}]  `}</T> : null}
-          <T kind="small" style={{ fontWeight: '700' }}>
-            {day}
+        {n || day ? (
+          <T kind="small">
+            {n ? <T kind="small" style={{ color: c.accent, fontWeight: '700' }}>{`[${n}]  `}</T> : null}
+            <T kind="small" style={{ fontWeight: '700' }}>
+              {day}
+            </T>
           </T>
-        </T>
+        ) : null}
         <T kind={big ? 'body' : 'small'} lines={big ? undefined : 4}>
           {entry.text}
         </T>

@@ -109,7 +109,7 @@ export function Composer({
 export function DraftBar({
   on,
   writes,
-  title: named,
+  first = null,
   toggle,
   people,
   person,
@@ -118,20 +118,26 @@ export function DraftBar({
   on: boolean;
   /** the phone's own AI is there to write a new reply; without it, what I answered before is what shows */
   writes: boolean;
-  /** its name when it isn't the usual one: "Write first to Daniel Ross" */
-  title?: string;
+  /** I write first, to this person: nobody wrote, so there is nobody to choose (until their answer is pasted) */
+  first?: string | null;
   toggle: () => void;
   people: string[];
   person: string | null;
   choose: (person: string | null) => void;
 }) {
   const c = useColors();
-  const title = named ?? (writes ? 'Draft my reply to a message' : 'See how I answered a message like this');
+  const title = first
+    ? `If ${first} answers`
+    : writes
+      ? 'Draft my reply to a message'
+      : on
+        ? 'How I answered a message like it'
+        : 'Help me answer a message';
   if (!on) {
     return (
       <Pressable
         accessibilityRole="button"
-        accessibilityHint="Someone sent me a message: paste it, and get my reply the way I write"
+        accessibilityHint={writes ? 'Someone sent me a message: paste it, and get my reply the way I write' : 'Someone sent me a message: paste it, and see how I answered one like it before'}
         onPress={toggle}
         hitSlop={6}
         style={[styles.open, { backgroundColor: c.card, borderColor: c.border, boxShadow: c.shadow }]}
@@ -162,8 +168,14 @@ export function DraftBar({
         </Pressable>
       </View>
       {/* said every time, not only on the empty screen: the round button and the return key send nothing anywhere */}
-      <T kind="small">It&apos;s only a draft for me to read. Nothing is sent to anyone.</T>
-      <Who people={people} person={person} choose={choose} />
+      <T kind="small">
+        {first
+          ? 'I paste their message below, and see how I answered one like it. Nothing is sent to anyone.'
+          : writes
+            ? "It's only a draft for me to read. Nothing is sent to anyone."
+            : 'My own old answers, to start from. Nothing is sent to anyone.'}
+      </T>
+      {first ? null : <Who people={people} person={person} choose={choose} />}
     </View>
   );
 }

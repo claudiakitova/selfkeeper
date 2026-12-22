@@ -1821,6 +1821,8 @@ export type Asking = {
   side: string | null;
   why: boolean;
   timed: boolean;
+  /** the months of a question with no year ("in May") */
+  months: Set<number>;
 };
 
 export function asking(found: Entry[], given: string, today?: string): Asking {
@@ -1838,6 +1840,7 @@ export function asking(found: Entry[], given: string, today?: string): Asking {
     side: reading.side,
     why: WHY.test(question),
     timed: reading.years.size > 0 || reading.months.size > 0 || reading.spans.length > 0,
+    months: reading.years.size || reading.spans.length ? new Set() : new Set(reading.months),
   };
 }
 
@@ -1965,10 +1968,11 @@ function shownWith(marks: Marks, hide: ((entry: Entry) => boolean) | null) {
     let shown: Entry | null = entry;
     if (hide?.(entry)) shown = null;
     else if (entry.kind === 'person' && entry.text.includes(': first message ')) {
-      // someone who has died: their line says so, in my words for when
+      // someone who has died: their line says so, in my words for when, and carries no day: the day of our first message
+      // beside "Grandpa died" would read as the day it happened
       const name = entry.text.slice(0, entry.text.indexOf(': first message '));
       const died = goneSaid(marks, name);
-      if (died) shown = { ...entry, text: `${died} ${entry.text.slice(name.length + 2).replace(/^f/, 'F')}` };
+      if (died) shown = { ...entry, day: '', text: `${died} ${entry.text.slice(name.length + 2).replace(/^f/, 'F')}` };
     }
     kept.set(entry, shown);
     return shown;

@@ -44,6 +44,13 @@ const MY_AGE = re(`${B}how\\s+old\\s+am\\s+i${E}|${B}(?:what(?:['’]?s|\\s+is)\
 const FORGOT = re(`${B}(?:something|anything)\\s+(?:about\\s+(?:me|myself)\\s+)?(?:that\\s+)?i(?:['’]?ve|\\s+have|\\s+may\\s+have|\\s+might\\s+have)?\\s+forg[eo]t(?:ten)?${E}|${B}what\\s+(?:have\\s+i|did\\s+i|do\\s+i)\\s+forg[eo]t(?:ten)?\\s*[?.]*$|${B}surprise\\s+me${E}|${B}что\\s+я\\s+(?:мог(?:ла)?\\s+)?(?:по)?забыла?(?:\\s+о\\s+себе)?\\s*[?.]*$|${B}(?:что-?нибудь|что-?то)\\s+(?:обо\\s+мне|о\\s+себе|забытое)${E}`);
 const DECIDE = re(`${B}(?:should|shall|must)\\s+i${E}|${B}what\\s+(?:can|could)\\s+i\\s+(?:give|get|buy|say|cook|wear|bring|write)${E}|${B}what\\s+to\\s+(?:give|get|buy|say|cook|wear|do|bring|write)${E}|${B}(?:is|would)\\s+it\\s+(?:be\\s+)?(?:a\\s+good|a\\s+bad|worth|better)${E}|${B}(?:стоит|нужно|надо)\\s+ли\\s+мне${E}|${B}что\\s+(?:мне\\s+)?(?:по)?(?:дарить|делать|надеть|приготовить|купить|сказать|ответить)${E}|${B}мне\\s+(?:стоит|лучше)${E}`);
 
+/** What hasn't happened: no line of mine can tell it. */
+const FUTURE = re(`^\\s*(?:when\\s+)?will\\s+i${E}|^\\s*am\\s+i\\s+(?:ever\\s+)?going\\s+to${E}|^\\s*(?:когда\\s+)?(?:я\\s+)?буд(?:у|ет)${E}|^\\s*(?:стану|смогу)\\s+ли\\s+я${E}`);
+/** "When did I last talk to Will", for a name the counted answers can't tell from a word. */
+const LAST_TALK = re(`${B}last\\s+(?:talk|spoke|speak|hear|heard|write|wrote|text|texted|message|chat|call)|${B}последн(?:ий|ее)\\s+(?:раз|сообщени).*(?:пис|говор|общ|сообщ)|${B}последнее\\s+сообщение${E}`);
+
+const LAST_SEEN = re(`${B}last\\s+(?:see|saw|seen|met|meet)${E}|${B}последний\\s+раз.*${B}(?:видел|встреч)`);
+
 /** "Who should I call" has an answer: the people I could write to (lead.ts). */
 const WHOM = re(`${B}who(?:m)?\\s+(?:should|could|can)\\s+i${E}|${B}кому${E}`);
 
@@ -74,7 +81,7 @@ const OLD: RegExp[] = [
   `${B}сколько\\s+(\\p{L}+)\\s+лет${E}`,
 ].map(re);
 
-const MET = re(`${B}(when|how|where)\\s+did\\s+i\\s+(?:first\\s+)?(?:meet|get\\s+to\\s+know)${E}|${B}(когда|как|где)\\s+(?:я\\s+)?(?:по)?знаком(?:илась|ился|ились)${E}`);
+const MET = re(`${B}(when|how|where)\\s+did\\s+i\\s+(?:first\\s+)?(?:meet|get\\s+to\\s+know)${E}|${B}(когда|как|где)\\s+(?:\\p{L}+\\s+){0,4}?(?:по)?знаком(?:илась|ился|ились)${E}`);
 const HOMES = re(`${B}how\\s+many\\s+(?:homes|houses|places|cities|towns|apartments|flats|addresses)\\s+(?:have|did|had)\\s+i\\s+(?:lived?|had)${E}|${B}(?:в\\s+)?скольких?\\s+(?:домов|домах|городов|городах|квартир|квартирах|местах|мест)${E}.*${B}жил|${B}сколько\\s+(?:у\\s+меня\\s+было\\s+)?(?:домов|квартир)${E}`);
 
 const MEETING = re(`${B}(?:met|meet|познакомил)`);
@@ -135,6 +142,8 @@ export function known(q: Asking, given: string, life: LeadLife, marks: Marks, re
   const own = tools.own;
   const name = tools.person;
 
+  if (FUTURE.test(text)) return unknown(russian ? 'Этого ещё не было, и здесь не сказано, что будет.' : 'That hasn’t happened yet. Nothing here can tell.', rest);
+
   // ---------- me ----------
   if (MY_NAME.test(text)) {
     const name = life.me?.name;
@@ -175,6 +184,17 @@ export function known(q: Asking, given: string, life: LeadLife, marks: Marks, re
       }
       break;
     }
+  }
+
+  // for a name that is also a word ("Will"), which the counted answers don't read as one
+  if (name && !q.names.some((each) => each.length) && LAST_TALK.test(text)) {
+    const last = life.people.find((person) => person.name === name)?.last;
+    if (last) return answered(russian ? `Последнее сообщение с ${ru.personRu(name, 2)}: ${dayRu(last)}.` : `The last message between ${name} and me was on ${when(last)}.`, 'data', [], rest);
+  }
+
+  if (name && !q.names.some((each) => each.length) && LAST_SEEN.test(text)) {
+    const last = life.people.find((person) => person.name === name)?.last;
+    if (last) return answered(russian ? `В моих данных нет нашей последней встречи с ${ru.personRu(name, 2)}. Последнее сообщение: ${dayRu(last)}.` : `My data doesn't say when I last saw ${name}. We last wrote on ${when(last)}.`, 'data', [], rest);
   }
 
   // ---------- someone who died, or didn't ----------

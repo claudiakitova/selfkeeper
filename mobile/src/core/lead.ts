@@ -196,7 +196,11 @@ const FORM = new Set('get got go went have take took make made come came мою 
  * places, or none of its own words (a time, a kind), needs a line with those, or of the kind or time it asks for.
  */
 function closeEnough(q: Asking, entry: Entry, look: Set<string>[]): boolean {
-  if (!q.own.length) return q.timed || q.kinds.has(entry.kind);
+  // "what did I read in May" is not answered by a book of February
+  if (q.months.size && !q.months.has(Number(entry.day.slice(5, 7)))) return false;
+  // "how did I feel there" is not answered by any diary line
+  const titled = q.kinds.has('watched') || q.kinds.has('book read');
+  if (!q.own.length) return (q.timed && !titled) || (q.kinds.has(entry.kind) && (!q.kinds.has('mood') || entry.kind === 'mood'));
   const line = new Set(words(entry.text));
   let others = 0;
   let had = 0;
@@ -473,9 +477,11 @@ function personReply(life: LeadLife, marks: Marks, name: string, asks: 'who' | '
     return { kind: 'answer', say: gone ? `${say} ${gone}` : say, from: 'mine', lines: used.slice(0, 3), rest };
   }
   const tell = `person:${name}`;
+  // near lines are about them: how much we wrote, not other people's counts
+  const near = [...new Set([...life.found.filter((entry) => entry.kind === 'person' && entry.text.startsWith(`${name}: `)), ...rest.filter((entry) => entry.text.includes(name))])];
   if (warm.length) return { kind: 'answer', say: said_(warm[0]), from: 'chats', lines: used.slice(1, 4), rest, tell };
   if (lines.length) return { kind: 'answer', say: phrase(lines[0], russian), from: fromOf(lines[0].kind), lines: lines.slice(1), rest, tell };
-  return { kind: 'unknown', why: russian ? `Пока не записано, кто ${name} для меня.` : `I haven't said who ${name} is to me yet.`, rest, tell };
+  return { kind: 'unknown', why: russian ? `Пока не записано, кто ${name} для меня.` : `I haven't said who ${name} is to me yet.`, rest: near, tell };
 }
 
 /** Whether a counted sentence says a line's own words (a note it quotes, my reply on this day), so the line is where
@@ -557,7 +563,7 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
     const lines = backing.slice(0, 3);
     return { kind: 'answer', say, from, lines: show(lines), rest: show(all.filter((entry) => !lines.includes(entry))), ...(say !== a.summary ? { full: a.summary } : {}) };
   }
-  const nothing = (): Reply => ({ kind: 'unknown', why: russian ? 'Здесь об этом ничего не сказано.' : 'Nothing here says so.', rest: show(all) });
+  const nothing = (): Reply => ({ kind: 'unknown', why: russian ? 'Здесь об этом ничего не сказано.' : 'Nothing here says so.', rest: show(all.filter((entry) => entry.kind !== 'messages')) }); // a month's count of messages is near nothing
   if (COUNTS.test(given)) return nothing(); // a line of mine can't count
   if (q.why) {
     // the reason is in my own words from around then, once some line says that it happened at all: nothing here says why

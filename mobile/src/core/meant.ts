@@ -82,6 +82,25 @@ export function asMeant(question: string, people: readonly Someone[], mine: Mine
   return out;
 }
 
+const THERE = /(?<![\p{L}])(?:there|там)(?![\p{L}])/iu;
+const THEM = /(?<![\p{L}])(?:he|she|him|her|his|он|она|ему|ей|него|неё|нее|его|её|ее|ним|ней|им)(?![\p{L}])/iu;
+
+/**
+ * A question that points at the one before it, with what it points at put in: "Istanbul", then "And how did I feel
+ * there?" asks about Istanbul; "Who is Anna?", then "When did I meet her?" about Anna. `before` is what the question
+ * before was about, as Ask read it: its place and its one person. The question itself when it points at nothing.
+ */
+export function pointing(question: string, before: { place: string | null; person: string | null }): string {
+  const russian = inRussian(question);
+  if (before.place && THERE.test(question) && !/(?<![\p{L}])there\s+(?:is|are|was|were|any)|(?:is|are|was|were)\s+there(?![\p{L}])/iu.test(question)) return question.replace(THERE, `${russian ? 'в' : 'in'} ${before.place}`);
+  const found = before.person ? THEM.exec(question) : null;
+  if (!found || !before.person) return question;
+  const name = inLettersOf(russian, before.person);
+  const next = question.slice(found.index + found[0].length);
+  const owned = /^(?:his|her)$/iu.test(found[0]) && /^\s+[\p{L}]/u.test(next) && !/^\s+(?:in|on|at|last|first|for|there|again|before|after|when|and|or|to|the|a|about|yesterday|today)(?![\p{L}])/iu.test(next);
+  return `${question.slice(0, found.index)}${name}${owned ? '’s' : ''}${next}`;
+}
+
 /** The person a question names by a name that is also an everyday word, which the search leaves out: "Who is Will?",
  * "When did I meet May?", "Tell me about A Berg". By the whole name, or by a first name only one person has, with the
  * capital letter it is written with; a month only when nothing makes it one ("in May", "May 2023"). */

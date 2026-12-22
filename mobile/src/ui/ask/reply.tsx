@@ -40,7 +40,7 @@ export function ReplyCard({ reply, lang, tell }: { reply: Exclude<Reply, { kind:
           )}
           {tell ? <TellField tell={tell} lang={lang} kept={kept} onKept={() => setKept(true)} /> : null}
         </Card>
-        {!kept && reply.rest.length ? <Everything entries={reply.rest} lang={lang} title={say.close} /> : null}
+        {!kept && reply.rest.length ? <Near entries={reply.rest} lang={lang} /> : null}
       </>
     );
   }
@@ -68,6 +68,21 @@ export function ReplyCard({ reply, lang, tell }: { reply: Exclude<Reply, { kind:
         </Card>
       ) : null}
       {reply.rest.length || reply.full ? <Everything entries={reply.rest} full={reply.full} lang={lang} title={say.everything} /> : null}
+    </>
+  );
+}
+
+const NEAR = 2; // how many near lines show at once
+
+/** Under "I don't know yet": the closest lines, said to be only that, two at first and the rest folded. */
+function Near({ entries, lang }: { entries: Entry[]; lang: Lang }) {
+  const say = replyWords(lang);
+  const more = entries.slice(NEAR);
+  return (
+    <>
+      <Label>{say.close}</Label>
+      <Lines entries={entries.slice(0, NEAR)} lang={lang} />
+      {more.length ? <Everything entries={more} lang={lang} title={say.more(more.length)} /> : null}
     </>
   );
 }

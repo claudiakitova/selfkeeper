@@ -3,11 +3,12 @@
 // search (ask.ts) and what is said first (lead.ts). Phone-only.
 
 import { aboutLines, bornYear, draftAbout, fileNotes } from './about.ts';
-import { answer, type Answer, type Entry } from './ask.ts';
+import { answer, asking, type Answer, type Entry } from './ask.ts';
+import { danger } from './danger.ts';
 import { titlesOf } from './known.ts';
 import { lead, type LeadLife, type Reply } from './lead.ts';
 import type { Life, Note } from './life.ts';
-import { asMeant } from './meant.ts';
+import { asMeant, namedPlainly, pointing } from './meant.ts';
 import type { Mine } from './mine.ts';
 import { marksOf, ownRecords, withOwn } from './mywords.ts';
 import { askLife } from './questions.ts';
@@ -45,11 +46,20 @@ export function lifeToAsk({ life, files, notes, mine, today, name, records, pair
   };
 }
 
-/** The answer to a question with no AI, and what is said first. `meant` is the question with the names as my chats have
+/** What a question was about, for the next one to point at: its place, and its person when it names one. */
+function about(question: string, at: LeadLife): { place: string | null; person: string | null } {
+  const q = asking(at.found, asMeant(question, at.people, at.mine), at.today);
+  const place = q.places.findIndex(Boolean);
+  const people = [...new Set(q.names.flat())];
+  return { place: place < 0 ? null : q.typed[place], person: people.length === 1 ? people[0] : people.length ? null : namedPlainly(question, at.people) };
+}
+
+/** The answer to a question with no AI, and what is said first. `before` is the question asked just before it. `meant` is the question with the names as my chats have
  * them, for a model to be asked with. */
-export async function firstAnswer(question: string, at: LeadLife): Promise<{ meant: string; matches: Answer; reply: Reply }> {
+export async function firstAnswer(question: string, at: LeadLife, before?: string): Promise<{ meant: string; matches: Answer; reply: Reply }> {
   const marks = marksOf(at.mine);
-  const meant = asMeant(question, at.people, at.mine);
+  // words that may mean I'm in danger are read as typed, with nothing put in
+  const meant = before && !danger(question) ? asMeant(pointing(question, about(before, at)), at.people, at.mine) : asMeant(question, at.people, at.mine);
   const matches = await answer(at.found, meant, undefined, Infinity, 30, at.today, marks);
   return { meant, matches, reply: lead(matches, meant, at, marks) };
 }
