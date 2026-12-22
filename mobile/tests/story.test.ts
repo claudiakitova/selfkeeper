@@ -20,7 +20,7 @@ import {
   homeStay,
   monthCover,
   monthLine,
-  moodWords,
+  moodSaid,
   monthsSpan,
   mostTalked,
   personYear,
@@ -34,7 +34,7 @@ import {
   yearLead,
   yearLine,
 } from '../src/core/story.ts';
-import { homeForm, homeFormText } from '../src/core/story.ts';
+import { homeForm, homeFormText, homeSaid, monthNews } from '../src/core/story.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
@@ -70,6 +70,7 @@ test('Mira: each year says what it was, my own notes first', () => {
   assert.equal(lines['2021'], 'Met Leo · Lisbon and Sintra');
   assert.equal(lines['2025'], 'Two weeks in Japan'); // the note and the trip say the same: once
   assert.equal(lines['2020'], 'First design job');
+  assert.ok(lines['2024'].includes('Started at Lumen Studio'));
   for (const line of Object.values(lines)) {
     assert.ok(line.length <= 64, line);
     assert.ok(!line.includes('—'), line);
@@ -77,8 +78,9 @@ test('Mira: each year says what it was, my own notes first', () => {
 });
 
 test('Mira: a year with no notes or trips falls back to where I mostly was', () => {
-  const year = { ...life.years[1], yearNotes: [], months: life.years[1].months.map((m) => ({ ...m, notes: [], trips: [] })) };
-  assert.equal(yearLine(year), 'Mostly in Berlin');
+  const year = { ...life.years[1], yearNotes: [], months: life.years[1].months.map((m) => ({ ...m, notes: [], trips: [], work: [] })) };
+  assert.equal(yearLine(year), 'At home in Berlin');
+  assert.equal(yearLine({ ...year, line: 'At home in St. Petersburg. Talked most with Ana.' }), 'At home in St. Petersburg');
 });
 
 test('Mira: the cover is from the longest trip, or the busiest month', () => {
@@ -114,10 +116,9 @@ test('Mira: a month has a cover and a short line', () => {
 test('Mira 2021: the year page leads with the year in short, and month rows say what happened in words, never counts', () => {
   const year = life.years.find((y) => y.year === '2021') as YearView;
   const lead = yearLead(year);
-  assert.equal(lead, 'Mostly in Berlin and Lisbon. Talked most with Leo Hart, Grandpa and Anna Berg. Listened most to Fleetwood Mac, Radiohead and Tame Impala.');
-  assert.ok(!/\d/.test(lead), 'no count in the lead');
+  assert.equal(lead, 'At home in Berlin. A trip to Lisbon and Sintra, 9 days. Talked most with Leo Hart, Grandpa and Anna Berg. Listened most to Fleetwood Mac, Radiohead and Tame Impala.');
   assert.equal(yearHome(year, lead), '', 'the lead already names home');
-  assert.equal(yearHome({ home: 'Oslo' }, lead), 'Home: Oslo');
+  assert.equal(yearHome({ home: 'Oslo' }, 'Talked most with Ana.'), 'Home: Oslo');
   assert.equal(mostTalked(year), 'Leo Hart');
   const met = firstsByMonth(life.people);
   const lines = year.months.map((m) => monthLine(m, life.homes.get(m.month), { top: mostTalked(year), met: met.get(m.month) }));
@@ -138,13 +139,49 @@ test('a month with someone new says so, and a book I finished', () => {
   assert.equal(monthLine(month, 'Berlin', { met: ['Sofia Lind'] }), 'First messages with Sofia Lind · Read Middlemarch');
 });
 
-test("a mood says what the diary's own marks mean, once, and counts the days marked", () => {
+test('a mood is said in plain words, and "mostly" only for more than half the days', () => {
   const days = (mood: string, n: number) => Array.from({ length: n }, (_, i) => [`2021-03-${String(i + 1).padStart(2, '0')}`, mood] as [string, string]);
-  assert.equal(moodWords(days('rad', 14)), "Mood mostly rad, my diary's best mark (14 days marked)");
-  assert.equal(moodWords(days('good', 3)), 'Mood mostly good (3 days marked)');
-  assert.equal(moodWords([...days('awful', 2), ...days('good', 1)]), "Mood mostly awful, my diary's lowest mark (3 days marked)");
-  assert.equal(moodWords([['2021-03-01', '4'], ['2021-03-02', '3,5']]), 'Mood 3.8 on average (2 days marked)');
-  assert.equal(moodWords([]), '');
+  assert.equal(moodSaid(days('rad', 14)), 'Mood mostly very good (14 days marked)');
+  assert.equal(moodSaid([...days('awful', 2), ...days('good', 1)]), 'Mood mostly awful (3 days marked)');
+  // Mira's April 2025: 5, 5 and 4 days
+  assert.equal(moodSaid([...days('rad', 5), ...days('meh', 5), ...days('good', 4)]), 'Mood as often very good as okay (14 days marked)');
+  assert.equal(moodSaid([...days('good', 6), ...days('meh', 4), ...days('rad', 4)]), 'Mood most often good (14 days marked)');
+  assert.equal(moodSaid([...days('good', 7), ...days('meh', 7)]), 'Mood as often good as okay (14 days marked)', 'half is not most');
+  assert.equal(moodSaid([...days('good', 2), ...days('meh', 2), ...days('bad', 2)]), 'Mood good, okay and bad, the same number of days each (6 days marked)');
+  assert.equal(moodSaid([['2021-03-01', '4'], ['2021-03-02', '3,5']]), 'Mood 3.8 on average (2 days marked)');
+  assert.equal(moodSaid([]), '');
+  assert.equal(moodSaid((life.months.get('2025-04') as MonthView).moods), 'Mood as often very good as okay (14 days marked)');
+});
+
+test('a year is where I lived and where I went, not where I took the most photos', () => {
+  const lead = (key: string) => yearLead(life.years.find((y) => y.year === key) as YearView);
+  assert.match(lead('2025'), /^At home in Berlin\. A trip to Tokyo and Kyoto, 14 days\. Talked most with /);
+  assert.match(lead('2023'), /^At home in Berlin\. A trip to Istanbul, \d+ days\. /);
+  assert.match(lead('2024'), /^At home in Berlin\. Talked most with /);
+  for (const year of life.years) assert.ok(!year.line.includes('Mostly'), year.line);
+});
+
+test('a job that started and a post that is only big news are said on their month and their year', () => {
+  const y2024 = life.years.find((y) => y.year === '2024') as YearView;
+  assert.equal(yearLine(y2024, runs), 'Adopted Pixel the cat · Started at Lumen Studio · Promotion');
+  assert.equal(monthLine(life.months.get('2024-06') as MonthView, 'Berlin'), 'Started at Lumen Studio · Promotion');
+  const month = life.months.get('2024-05') as MonthView;
+  const news = (text: string) => monthNews({ ...month, notes: [], work: [], posts: [['2024-05-01', 'X', text]] });
+  assert.deepEqual(news('We got married! What a day.'), ['We got married']);
+  for (const text of ['Promotion? Not for me.', 'Married at First Sight is awful', 'No promotion this year.', 'My brother got married!', 'Engaged in a long talk'])
+    assert.deepEqual(news(text), [], text);
+  // my own note says it: Dec 2020 is "First design job", not LinkedIn's words too
+  assert.deepEqual(monthNews(life.months.get('2020-12') as MonthView), []);
+});
+
+test('a home is where I have lived: never one that starts or ends after today, or before 1900', () => {
+  const form = (part: object) => homeSaid({ ...homeForm(''), place: 'Tokyo', ...part }, '2026-12-22');
+  assert.deepEqual(form({ fromYear: '2030' }), { at: 'fromYear', problem: 'That time hasn’t come yet. I can add a home once I live there.' });
+  assert.deepEqual(form({ fromYear: '2026', fromMonth: '12' }), { home: { place: 'Tokyo', from: '2026-12', until: '' } });
+  assert.ok('problem' in form({ fromYear: '1026' }));
+  assert.equal((form({ fromYear: '2015', untilYear: '2040' }) as { at: string }).at, 'untilYear');
+  assert.equal((form({ fromYear: '2015', untilYear: '2012' }) as { problem: string }).problem, 'I left before I moved there. Check the years.');
+  assert.equal((form({ place: ' ' }) as { at: string }).at, 'place');
 });
 
 test('how long a stay was never claims more than the months', () => {

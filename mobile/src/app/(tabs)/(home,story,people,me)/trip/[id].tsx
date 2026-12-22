@@ -13,6 +13,7 @@ import { dayName, tripPage, tripStep, type Written } from '../../../../core/trip
 import { goTo } from '../../../../ui/go';
 import { Avatar, Button, Icon, Screen, T } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
+import { useStory } from '../../../../ui/story/book';
 import { CareGate } from '../../../../ui/story/care';
 import { BigPicture, Head, PhotoButton, Section, StepLinks } from '../../../../ui/story/rows';
 import { space, useColors } from '../../../../ui/theme';
@@ -26,7 +27,8 @@ const GAP = 3;
 
 export default function TripScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { life, files, photos, mine } = useLife();
+  const { files, photos, mine } = useLife();
+  const life = useStory()?.life; // with my lines about its days
   const [open, setOpen] = useState(false);
   const page = useMemo(
     // everyone who was there, someone I keep out of Today too: I came here to look (Dec 21, 2026)

@@ -2,9 +2,10 @@
 // places I've been in the order I first went. Plain functions over a Life, so the screens stay simple and the rules are
 // tested in Node.
 
-import { count, joined, MONTH_NAMES, monthTitle, span, when } from './dates.ts';
-import { mostCommon, type MonthView, type Person, type YearView } from './life.ts';
-import { fixed1, type Trip } from './places.ts';
+import { count, joined, MONTH_NAMES, monthTitle, noteDate, span, when } from './dates.ts';
+import { moodWords, mostCommon, whereLines, type MonthView, type Own, type Person, type YearView } from './life.ts';
+import { type Trip } from './places.ts';
+import { whenSaid } from './when.ts';
 
 /** A home run, as homeRuns gives it. */
 export type Run = { place: string; from: string; until: string };
@@ -25,6 +26,8 @@ export type Chapter = {
   /** how long, in words: "6 years", "almost 7 years", "8 months" */
   length: string;
   years: string[];
+  /** years before I was born that a family note of mine is about: "Before I was born" */
+  before?: boolean;
 };
 
 const yearOf = (month: string) => month.slice(0, 4);
@@ -72,18 +75,31 @@ export function dataEnds(lastMonth: string, today: string): string {
  *   my stay. The chapter then says up to which month it knows (asOf), so "to now" never counts a stay to a day the
  *   data doesn't reach.
  *
+ * - `ownOnly`: years that hold only my own words, nothing that says where I was. Right after my last known home, year
+ *   after year, they stay in its chapter: my one line about a day this year isn't a new chapter of a life.
+ * - `born` ("1990", or 1900 when I never said): a family note about an earlier year is in "Before I was born".
+ *
  * Oldest first; newestFirst turns both the chapters and the years inside them around.
  */
-export function chapters(years: Pick<YearView, 'year' | 'home'>[], runs: Run[], newestFirst = false, today = ''): Chapter[] {
+export function chapters(
+  years: Pick<YearView, 'year' | 'home'>[],
+  runs: Run[],
+  newestFirst = false,
+  today = '',
+  { ownOnly = new Set<string>(), born = '1900' }: { ownOnly?: Set<string>; born?: string } = {},
+): Chapter[] {
   const sorted = [...years].sort((a, b) => (a.year < b.year ? -1 : a.year > b.year ? 1 : 0));
   const lastMonth = runs.length ? runs[runs.length - 1].until : '';
   const covering = (year: string) => runs.find((run) => yearOf(run.from) <= year && year <= yearOf(run.until))?.place ?? null;
   const out: Chapter[] = [];
   for (const year of sorted) {
-    const place = year.home ?? covering(year.year);
     const last = out[out.length - 1];
-    if (last && last.place === place) last.years.push(year.year);
-    else out.push({ place, again: false, from: '', until: '', now: false, asOf: '', length: '', years: [year.year] });
+    const place = year.home ?? covering(year.year);
+    const before = !place && year.year < born;
+    const goesOn =
+      !place && !!last?.place && ownOnly.has(year.year) && year.year > yearOf(lastMonth) && Number(year.year) - Number(last.years[last.years.length - 1]) === 1;
+    if (last && (goesOn || (last.place === place && !!last.before === before))) last.years.push(year.year);
+    else out.push({ place, again: false, from: '', until: '', now: false, asOf: '', length: '', years: [year.year], ...(before ? { before } : {}) });
   }
   const seen = new Set<string>();
   for (const chapter of out) {
@@ -120,8 +136,11 @@ export function chapterSpan(chapter: Pick<Chapter, 'from' | 'until' | 'now'> & {
 }
 
 /** The line under a chapter's town: "2019 to now · 7 years", "Jan 2019 to Aug 2025, where my data ends · almost 7 years". */
-export function chapterLine(chapter: Pick<Chapter, 'from' | 'until' | 'now' | 'asOf' | 'length'>): string {
-  return `${chapterSpan(chapter)} · ${chapter.length}`;
+export function chapterLine(chapter: Pick<Chapter, 'place' | 'from' | 'until' | 'now' | 'asOf' | 'length' | 'before'>): string {
+  if (chapter.before) return chapterSpan(chapter); // not years I lived: no length
+  const span = chapterSpan(chapter);
+  // one year with no home known: "2010", not "2010 · 1 year", which would claim more than I said
+  return !chapter.place && /^\d{4}$/.test(span) ? span : `${span} · ${chapter.length}`;
 }
 
 /** A home on Places: "Jan 2019 to now", "Jan 2019 to Aug 2025, where my data ends", "Mar 2012 to Feb 2016", one month. */
@@ -132,7 +151,8 @@ export function homeStay(run: Run, now: boolean, asOf = ''): string {
 }
 
 /** A chapter's heading: the town, "Berlin again", or what's honest when home isn't known. */
-export function chapterTitle(chapter: Pick<Chapter, 'place' | 'again'>, only: boolean): string {
+export function chapterTitle(chapter: Pick<Chapter, 'place' | 'again' | 'before'>, only: boolean): string {
+  if (chapter.before) return 'Before I was born';
   if (chapter.place) return chapter.again ? `${chapter.place} again` : chapter.place;
   return only ? 'My years' : 'Home not known';
 }
@@ -168,19 +188,59 @@ export function tripName(trip: Pick<Trip, 'note' | 'places'>): string {
 /** The longest trip first; the one with more photos wins a tie. */
 const longest = (a: Pick<Trip, 'days' | 'photos'>, b: Pick<Trip, 'days' | 'photos'>) => b.days - a.days || b.photos - a.photos;
 
+/** A first sentence of a post that is nothing but a big piece of news about me: "Promotion!", "We got married." */
+const NEWS =
+  /^(?:(?:i|we)(?:['’]m|['’]re|['’]ve| am| are| have)?\s+)?(?:just\s+)?(?:a\s+)?(?:promotion|(?:got\s+|been\s+)?promoted|(?:got\s+)?engaged|(?:got\s+)?married|graduated|new job|got the job)$/i;
+
+/**
+ * What a month changed in my work and my life, when I wrote no note about it: a job that started ("Started at Lumen
+ * Studio") and a post of mine whose first sentence is only the news ("Promotion"). A month with a note of mine says it
+ * in the note.
+ */
+export function monthNews(month: Pick<MonthView, 'notes' | 'work' | 'posts'>): string[] {
+  if (month.notes.length) return [];
+  const out: string[] = [];
+  for (const [, what] of month.work) {
+    if (!what.startsWith('Started')) continue;
+    const at = what.lastIndexOf(' at ');
+    out.push(at > 0 && what.indexOf(' at ') === at ? `Started${what.slice(at)}` : what);
+  }
+  for (const [, , text] of month.posts) {
+    const first = /^\s*([^.!?\n]+)(?:[.!\n]|$)/.exec(text)?.[1].trim() ?? '';
+    if (NEWS.test(first)) out.push(first);
+  }
+  return out;
+}
+
+/** Something I typed, in a few words: my line about a day, "Watched Lost", "Read Momo". */
+export function ownSaid(own: Own): string {
+  return own.kind === 'line' ? own.title : `${own.kind === 'show' ? 'Watched' : 'Read'} ${own.title}`;
+}
+
+/** The soft words after it: the day of a line; when I watched or read, and my own words about it. */
+export function ownWhen(own: Own): string {
+  return own.kind === 'line' ? when(own.date) : [whenSaid({ from: own.date, until: own.until }), own.text].filter(Boolean).join(' · ');
+}
+
+/** The first sentence of a year's line: "At home in St. Petersburg". A dot inside a name doesn't end it. */
+const firstSentence = (line: string) => line.split(/\. (?=(?:A trip to|Trips to|Talked most|Listened most|Nothing from|[\d,]+ posts?\.) ?)/)[0].replace(/\.$/, '');
+
 /**
  * One short line that says what a year was. My own words first: the notes I wrote for the year, then for its months,
- * in order. Then the moves ("Moved to Lisbon"), then the trips, longest first. If none of those, the first sentence of
- * the year's line ("Mostly in Berlin and Kraków"). Parts that don't fit in about two lines are left out, never cut.
+ * in order. Then the moves ("Moved to Lisbon"), what changed in my work and life (monthNews), then the trips, longest
+ * first. If none of those, my lines about its days and what I said I watched and read then; and if nothing at all, the
+ * first sentence of the year's line ("At home in Berlin"). Parts that don't fit in about two lines are left out, never cut.
  */
 export function yearLine(year: YearView, runs: Run[] = [], hidden: (month: string) => boolean = () => false): string {
   const parts: string[] = [];
   for (const note of year.yearNotes) parts.push(note.title);
   for (const month of year.months) for (const note of month.notes) parts.push(note.title);
   for (const run of movesIn(year.year, runs, hidden)) parts.push(`Moved to ${run.place}`);
+  for (const month of year.months) parts.push(...monthNews(month));
   const trips = year.months.flatMap((month) => month.trips).sort(longest);
   for (const trip of trips) parts.push(tripName(trip));
-  if (!parts.length && year.line) parts.push(year.line.split('. ')[0].replace(/\.$/, ''));
+  if (!parts.length) for (const own of [...year.months.flatMap((month) => month.own ?? []), ...(year.own ?? [])].slice(0, 5)) parts.push(ownSaid(own));
+  if (!parts.length && year.line) parts.push(firstSentence(year.line));
   return fit(parts);
 }
 
@@ -193,25 +253,22 @@ export function movesIn(year: string, runs: Run[], hidden: (month: string) => bo
 }
 
 /**
- * A year's lead worked out again from the months given, the same way the life's own line is ("Mostly in Berlin and
- * Lisbon. Talked most with Leo Hart, Grandpa and Anna Berg. Listened most to ..."), for a year with months left out: a
- * month I handle with care, or someone I keep quiet, then feeds none of it.
+ * A year's lead worked out again from the months given, the same way the life's own line is ("At home in Berlin. A trip
+ * to Lisbon and Sintra, 9 days. Talked most with Leo Hart, Grandpa and Anna Berg. Listened most to ..."), for a year with
+ * months left out: a month I handle with care, or someone I keep quiet, then feeds none of it. `homes`: month → town.
  */
-export function leadOf(months: Pick<MonthView, 'places' | 'visited' | 'talk' | 'music'>[]): string {
+export function leadOf(months: Pick<MonthView, 'month' | 'trips' | 'talk' | 'music'>[], homes: Map<string, string> = new Map()): string {
   const sum = (counter: Map<string, number>, items: [string, number][]) => {
     for (const [name, n] of items) counter.set(name, (counter.get(name) ?? 0) + n);
   };
-  const places = new Map<string, number>();
   const talk = new Map<string, number>();
   const music = new Map<string, number>();
   for (const month of months) {
-    sum(places, month.places.length ? month.places : month.visited);
     sum(talk, month.talk);
     sum(music, month.music);
   }
   const top = (counter: Map<string, number>) => joined(mostCommon(counter, 3).map(([name]) => name));
-  const line: string[] = [];
-  if (places.size) line.push(`Mostly in ${top(places)}.`);
+  const line = whereLines(months, homes);
   if (talk.size) line.push(`Talked most with ${top(talk)}.`);
   if (music.size) line.push(`Listened most to ${top(music)}.`);
   return line.join(' ');
@@ -239,8 +296,9 @@ export function firstsByMonth(people: Pick<Person, 'name' | 'first' | 'group'>[]
 }
 
 /**
- * One short line, in words, for a month on its year's screen, and no counts: my notes, then its trips, then where I was
- * if it wasn't home, then someone I wrote with for the first time, then the person I talked with most when that isn't
+ * One short line, in words, for a month on its year's screen, and no counts: my notes, or what changed in my work and
+ * life when I wrote none (monthNews), then its trips, then my first line about one of its days when there is neither,
+ * then where I was if it wasn't home, then someone I wrote with for the first time, then the person I talked with most when that isn't
  * the year's usual one (the year's own lead already names them), then a book I finished. A month with none of these
  * gets "" and shows as a quiet short row, so the months where something happened stand out.
  */
@@ -251,7 +309,10 @@ export function monthLine(
 ): string {
   const parts: string[] = [];
   for (const note of month.notes) parts.push(note.title);
+  parts.push(...monthNews(month));
   for (const trip of [...month.trips].sort(longest)) parts.push(tripName(trip));
+  const line = month.own?.find((own) => own.kind === 'line');
+  if (!parts.length && line) parts.push(line.title);
   if (!parts.length) {
     const where = month.places[0]?.[0] ?? month.visited[0]?.[0];
     if (where && where !== home) parts.push(`In ${where}`);
@@ -263,6 +324,7 @@ export function monthLine(
   const top = month.talk.find(([name]) => !name.endsWith(' (group)'))?.[0];
   if (top && context.top !== undefined && top !== context.top && !met.includes(top)) parts.push(`Talked most with ${top}`);
   for (const [, title] of month.books) parts.push(`Read ${title}`);
+  for (const own of month.own ?? []) if (own.kind !== 'line') parts.push(ownSaid(own));
   return fit(parts, 72);
 }
 
@@ -304,7 +366,7 @@ export function monthsSpan(months: string[]): string {
   return `${name(first)} ${next ? 'and' : 'to'} ${name(last)}`;
 }
 
-/** The lead of a year's page: its line in words ("Mostly in Berlin and Lisbon. Talked most with ..."), without the
+/** The lead of a year's page: its line in words ("At home in Berlin. Talked most with ..."), without the
  * sentences that are only a count ("4 posts."), since the page shows what they count. */
 export function yearLead(year: Pick<YearView, 'line'>): string {
   return year.line
@@ -313,33 +375,16 @@ export function yearLead(year: Pick<YearView, 'line'>): string {
     .join(' ');
 }
 
-/** "Home: Berlin" under a year's title, unless the lead already starts by naming it ("Mostly in Berlin ..."). */
+/** "Home: Berlin" under a year's title, unless the lead already starts by naming where I lived ("At home in Berlin."). */
 export function yearHome(year: Pick<YearView, 'home'>, lead: string): string {
   if (!year.home) return '';
-  return lead.startsWith(`Mostly in ${year.home}`) ? '' : `Home: ${year.home}`;
+  return lead.startsWith('At home in ') ? '' : `Home: ${year.home}`;
 }
 
-/** The marks a mood diary gives, best first, and what the ones a stranger wouldn't know mean. */
-const MARKS: Record<string, string> = { rad: "my diary's best mark", meh: "my diary's middle mark", awful: "my diary's lowest mark" };
-
-/**
- * A month's mood in words a stranger understands: "Mood mostly rad, my diary's best mark (14 days marked)", or
- * "Mood 3.8 on average (23 days marked)" for moods kept as numbers.
- */
-export function moodWords(days: [string, string][]): string {
-  if (!days.length) return '';
-  const values = days.map(([, mood]) => mood.trim());
-  const marked = `(${count(values.length, 'day')} marked)`;
-  const numbers = values.map((v) => (/^[+-]?(\d+([.,]\d*)?|[.,]\d+)$/.test(v) ? Number(v.replace(',', '.')) : null));
-  if (numbers.every((x) => x !== null)) {
-    const average = (numbers as number[]).reduce((a, b) => a + b, 0) / numbers.length;
-    return `Mood ${fixed1(average)} on average ${marked}`;
-  }
-  const times = new Map<string, number>();
-  for (const v of values) times.set(v, (times.get(v) ?? 0) + 1);
-  const top = mostCommon(times, 1)[0][0];
-  const gloss = MARKS[top.toLowerCase()];
-  return `Mood mostly ${top}${gloss ? `, ${gloss}` : ''} ${marked}`;
+/** A month's mood as its page says it: "Mood mostly very good (14 days marked)", "Mood as often very good as okay (14 days
+ * marked)", "Mood 3.8 on average (23 days marked)" (core/life.ts: moodWords). */
+export function moodSaid(days: [string, string][]): string {
+  return days.length ? `Mood ${moodWords(days)} (${count(days.length, 'day')} marked)` : '';
 }
 
 /** What the cover rules need to know about a photo: its day and, if known, its place. */
@@ -563,4 +608,22 @@ export function homeForm(text: string): HomeForm {
   } catch {
     return EMPTY_HOME;
   }
+}
+
+/** What's wrong with the home I'm saying, in one sentence, and which field it's about; or the home, ready to keep. A home
+ * is where I have lived: it can't start or end after today, and not before 1900. */
+export function homeSaid(form: HomeForm, today: string): { home: { place: string; from: string; until: string } } | { at: keyof HomeForm; problem: string } {
+  const place = form.place.trim();
+  if (!place) return { at: 'place', problem: 'Write the town.' };
+  const from = noteDate(form.fromYear, form.fromMonth, '');
+  if (!from) return { at: 'fromYear', problem: 'Write the year I moved there, like 2015.' };
+  if (from < '1900') return { at: 'fromYear', problem: 'That is before 1900. Check the year.' };
+  if (from > today.slice(0, from.length)) return { at: 'fromYear', problem: 'That time hasn’t come yet. I can add a home once I live there.' };
+  const until = form.untilYear.trim() ? noteDate(form.untilYear, form.untilMonth, '') : '';
+  if (until === null) return { at: 'untilYear', problem: 'Write the year I left with four digits, or leave it empty.' };
+  if (until && until > today.slice(0, until.length)) return { at: 'untilYear', problem: 'That time hasn’t come yet. If I still live there, leave it empty.' };
+  if (until && (until.length === 4 ? `${until}-12` : until) < (from.length === 4 ? `${from}-01` : from)) {
+    return { at: 'untilYear', problem: 'I left before I moved there. Check the years.' };
+  }
+  return { home: { place, from, until } };
 }

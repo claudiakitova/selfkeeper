@@ -29,9 +29,19 @@ export function withoutDraft(drafts: NoteDrafts, key: string): NoteDrafts {
   return rest;
 }
 
-/** What's wrong with the date, in a sentence, or null when it's fine. `ok` is whether noteDate made a date of it. */
-export function dateProblem(year: string, month: string, day: string, ok: boolean): string | null {
-  if (ok) return null;
+/** The first year a note can be about: my family's past reaches back before me, a slip of a finger goes further. */
+const FIRST_YEAR = '1700';
+
+/** What's wrong with the date, in a sentence, or null when it's fine. `ok` is whether noteDate made a date of it. With
+ * `today`: a day to come is a plan and is fine up to the end of next year, no further; and a year before 1700 is a slip. */
+export function dateProblem(year: string, month: string, day: string, ok: boolean, today = ''): string | null {
+  if (ok) {
+    const y = year.trim();
+    if (y < FIRST_YEAR) return `That is before ${FIRST_YEAR}. Check the year.`;
+    const last = today ? String(Number(today.slice(0, 4)) + 1) : '';
+    if (last && y > last) return `That is too far ahead. A plan can be up to the end of ${last}.`;
+    return null;
+  }
   if (!/^\d{4}$/.test(year.trim())) return 'Write the year with four digits, like 2019.';
   if (day.trim() && !month) return 'Pick the month for that day too.';
   return 'That day isn’t in that month. Check the year, month and day.';
@@ -40,4 +50,32 @@ export function dateProblem(year: string, month: string, day: string, ok: boolea
 /** Where a saved note now is, in words: its month ("April 2024") for a day or a month, else its year ("2019"). */
 export function savedWhere(date: string): string {
   return date.length >= 7 ? monthTitle(date.slice(0, 7)) : date;
+}
+
+type DateParts = Pick<NoteDraft, 'year' | 'month' | 'day'>;
+
+/** The date a note starts with: the day, month or year it was opened for, or today when it was opened for none. */
+export function startDate(given: string, today: string): DateParts {
+  const date = given || today;
+  return {
+    year: date.slice(0, 4),
+    month: date.length >= 7 ? String(Number(date.slice(5, 7))) : '',
+    day: date.length === 10 ? String(Number(date.slice(8, 10))) : '',
+  };
+}
+
+/**
+ * The date after I change one part of it. Today's date is only where a new note starts (`start`; null when the date is
+ * one I or the page chose): when I type another year, today's month and day go, and when I pick another month, today's
+ * day goes, so "1995" never becomes December 22, 1995 without my saying so. Typing today's year again brings them back.
+ */
+export function changedDate(now: DateParts, part: Partial<DateParts>, start: DateParts | null): DateParts {
+  const next = { ...now, ...part };
+  if (!start) return next;
+  if (part.year !== undefined && part.year.length === 4) {
+    if (part.year !== start.year && now.month === start.month && now.day === start.day) return { ...next, month: '', day: '' };
+    if (part.year === start.year && !now.month && !now.day) return { ...start };
+  }
+  if (part.month !== undefined && part.month !== start.month && now.day === start.day) return { ...next, day: '' };
+  return next;
 }

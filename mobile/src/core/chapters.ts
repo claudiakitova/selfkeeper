@@ -2,7 +2,7 @@
 // under the chapter's first month. Pure: the screens read and write them through LifeContext. Phone-only: these rules
 // work on what I type on the phone, so the toolkit has no twin of them.
 
-import { homeRuns, type Life, type MonthView, type Note, type YearView } from './life.ts';
+import { homeRuns, type Life, type MonthView, type Note, type Own, type YearView } from './life.ts';
 import { mineKey, said, type Mine } from './mine.ts';
 import { firstName } from './person.ts';
 import { chapters, leadOf, shorten, type Chapter } from './story.ts';
@@ -112,8 +112,8 @@ export function openMonth<M extends Pick<MonthView, 'talk'>>(month: M, _mine: Mi
 
 /**
  * A year as its row on My story and its own page show it, with what I asked to keep out left out: a month I handle
- * with care and a trip that touches a time in care on any of its days. Its lead ("Mostly
- * in ... Talked most with ...") and its home are worked out again from what is left, so a month in care feeds nothing.
+ * with care and a trip that touches a time in care on any of its days. Its lead ("At
+ * home in ... Talked most with ...") and its home are worked out again from what is left, so a month in care feeds nothing.
  * A year whose own mark I opened on its page keeps its months; a month marked inside it is still left out. `homes`
  * (month → town) gives the home again; without it the year's home stays. The same year when nothing is left out.
  */
@@ -145,7 +145,7 @@ export function openYear<Y extends YearView>(year: Y, mine: Mine, homes?: Map<st
   return {
     ...year,
     months,
-    line: leadOf(months),
+    line: leadOf(months, homes),
     home,
     photos: months.reduce((sum, month) => sum + month.photos, 0),
     trips: months.reduce((sum, month) => sum + month.trips.length, 0),
@@ -197,13 +197,20 @@ export function onlyNotes(month: MonthView): boolean {
 }
 
 /**
- * A year I only remember: it has words of mine (a note for the year or for one of its months) and nothing else at all.
+ * A year I only remember: it has words of mine (a note for the year or for one of its months, a show or a book I said I
+ * watched or read then) and nothing else at all. A line I wrote about a day was written on that day, not remembered.
  * Most lives have decades like that before the first phone. Such years are told as sentences on a page, not as rows
  * with no picture.
  */
-export function onlyRemembered(year: Pick<YearView, 'yearNotes' | 'months' | 'photos'>): boolean {
+export function onlyRemembered(year: Pick<YearView, 'yearNotes' | 'months' | 'photos' | 'own'>): boolean {
   const notes = year.yearNotes.length + year.months.reduce((sum, month) => sum + month.notes.length, 0);
-  return notes > 0 && year.photos === 0 && year.months.every(onlyNotes);
+  const own = ownOf(year);
+  return notes + own.length > 0 && !own.some((one) => one.kind === 'line') && year.photos === 0 && year.months.every(onlyNotes);
+}
+
+/** Everything I typed that belongs to a year and isn't a note: known by the year first, then by month and day. */
+export function ownOf(year: Pick<YearView, 'months' | 'own'>): Own[] {
+  return [...(year.own ?? []), ...year.months.flatMap((month) => month.own ?? [])];
 }
 
 /** The story of a life, worked out once: its chapters oldest first, which chapter each year is in, the years I only
@@ -219,8 +226,10 @@ export type Book = {
 };
 
 /** Everything My story's chapters need, from one life. Kept by the screens per life, so it is never redone per render. */
-export function storyBook(life: Pick<Life, 'years' | 'homes'>, today = ''): Book {
-  const story = chapters(life.years, homeRuns(life.homes), false, today);
+export function storyBook(life: Pick<Life, 'years' | 'homes'>, today = '', born = ''): Book {
+  // years with nothing but my own words: they say nothing about where I was
+  const ownOnly = new Set(life.years.filter((year) => year.photos === 0 && year.months.every(onlyNotes)).map((year) => year.year));
+  const story = chapters(life.years, homeRuns(life.homes), false, today, { ownOnly, born: born || undefined });
   const ofYear = new Map<string, Chapter>();
   for (const chapter of story) for (const year of chapter.years) ofYear.set(year, chapter);
   const remembered = new Set(life.years.filter(onlyRemembered).map((year) => year.year));
@@ -352,14 +361,14 @@ export function rememberedNote(words: string): { title: string; note: string } {
 
 /** A year on a chapter's page: the notes I wrote for it in order (the year's own, then its months'), and whether I only
  * remember it. */
-export type PageYear = { year: string; remembered: boolean; notes: Note[] };
+export type PageYear = { year: string; remembered: boolean; notes: Note[]; own: Own[] };
 
 /** A chapter's years as its page tells them, oldest first. */
-export function chapterPage(chapter: Pick<Chapter, 'years'>, years: Map<string, Pick<YearView, 'yearNotes' | 'months'>>, remembered: Set<string>): PageYear[] {
+export function chapterPage(chapter: Pick<Chapter, 'years'>, years: Map<string, Pick<YearView, 'yearNotes' | 'months' | 'own'>>, remembered: Set<string>): PageYear[] {
   return [...chapter.years].sort().map((key) => {
     const year = years.get(key);
     const notes = year ? [...year.yearNotes, ...year.months.flatMap((month) => month.notes)] : [];
-    return { year: key, remembered: remembered.has(key), notes };
+    return { year: key, remembered: remembered.has(key), notes, own: year ? ownOf(year) : [] };
   });
 }
 
