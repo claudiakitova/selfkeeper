@@ -196,7 +196,7 @@ const KINDS: Record<string, { one: string; many: string; from: string; app?: str
   'calendar events': { one: 'calendar event', many: 'calendar events', from: 'Google Calendar, in my Google copy', has: (m) => m.calendar.length > 0 },
   'songs played (Spotify)': { one: 'song played', many: 'songs played', from: 'Spotify', has: (m) => m.music.length > 0 },
   'YouTube videos watched': { one: 'YouTube video watched', many: 'YouTube videos watched', from: 'YouTube, in my Google copy' },
-  'Netflix titles watched': { one: 'show or film watched on Netflix', many: 'shows and films watched on Netflix', from: 'Netflix' },
+  'Netflix titles watched': { one: 'episode or film watched on Netflix', many: 'episodes and films watched on Netflix', from: 'Netflix' },
   'books read': { one: 'book read', many: 'books read', from: 'Goodreads', has: (m) => m.books.length > 0 },
   'books read without a date': { one: 'book read, date unknown', many: 'books read, date unknown', from: 'Goodreads' },
   'shows watched without a date': { one: 'show watched, date unknown', many: 'shows watched, date unknown', from: 'Selfkeeper on a computer' },

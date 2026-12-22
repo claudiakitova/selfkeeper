@@ -358,6 +358,8 @@ test('a birthday under a family word or another name is tied to the person I mar
     ["Mom's birthday", 'Mama', {}],
     ['День рождения мамы', 'Mama', {}],
     ["Viktor's birthday", 'Дедушка', { 'same:Viktor': 'Дедушка' }],
+    ["Gramps's birthday", 'Viktor Novak', { 'person:Viktor Novak:names': 'Ivan Petrovich, Gramps' }],
+    ['День рождения дедушки', 'Viktor Novak', { 'person:Viktor Novak:names': 'дед' }],
   ];
   for (const [title, name, is] of cases) {
     assert.equal(soon(title, name, is)[0]?.person, name, `${title}: ${name}`);

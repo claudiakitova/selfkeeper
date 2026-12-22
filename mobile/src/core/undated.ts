@@ -1,33 +1,55 @@
 // What I watched and read when no one knows the date: shows ticked off years later, books on a "read" shelf without a
-// day. They belong to no month, so the months, the counts and Ask's dated lines leave them alone. This file lists them,
+// day. They belong to no month until I say when (core/when.ts), so the months, the counts and Ask's dated lines leave them alone. This file lists them,
 // and finds the ones a question is about (phone-only: Ask on a computer doesn't look here).
 
 import { timesIn } from './ask.ts';
 import { count } from './dates.ts';
+import { mineKey, said, type Mine } from './mine.ts';
 import type { FileLife } from './readers.ts';
 import { casefold } from './text.ts';
+import { readWhen, type When } from './when.ts';
 
 export type UndatedKind = 'show' | 'book';
 export type Undated = { kind: UndatedKind; title: string; detail: string };
 type Files = Pick<FileLife, 'undatedShows' | 'undatedBooks'>;
 
-/** Every show, most episodes first, then every book by its title. */
-export function undatedItems(files: Files): Undated[] {
+const NOTHING_SAID: Mine = {};
+
+/** When I said I watched or read this, or null. */
+export const whenOf = (mine: Mine, item: Pick<Undated, 'kind' | 'title'>): When | null => readWhen(said(mine, mineKey.when(item.kind, item.title)));
+
+/** Every show, most episodes first, then every book by its title. With my words (`mine`), without the ones I said when
+ * I watched or read: those have a date now (saidItems). */
+export function undatedItems(files: Files, mine: Mine = NOTHING_SAID): Undated[] {
   const shows = [...files.undatedShows].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const books = [...files.undatedBooks].sort((a, b) => a[0].localeCompare(b[0]));
-  return [
+  const all = [
     ...shows.map(([title, n]): Undated => ({ kind: 'show', title, detail: count(n, 'episode') })),
     ...books.map(([title, author]): Undated => ({ kind: 'book', title, detail: author })),
   ];
+  return mine === NOTHING_SAID ? all : all.filter((item) => !whenOf(mine, item));
 }
 
-/** "132 shows and 331 books", or "" when everything has a date. */
-export function undatedLine(files: Files): string {
-  const parts = [
-    files.undatedShows.size ? count(files.undatedShows.size, 'show') : '',
-    files.undatedBooks.length ? count(files.undatedBooks.length, 'book') : '',
-  ];
-  return parts.filter(Boolean).join(' and ');
+/** The shows and books I said when I watched or read, the earliest first. One that a file has a date for by now isn't
+ * here: the file's own date stands. */
+export function saidItems(files: Files, mine: Mine): { item: Undated; when: When }[] {
+  const out: { item: Undated; when: When }[] = [];
+  for (const item of undatedItems(files)) {
+    const told = whenOf(mine, item);
+    if (told) out.push({ item, when: told });
+  }
+  return out.sort((a, b) => (a.when.from < b.when.from ? -1 : a.when.from > b.when.from ? 1 : a.item.title.localeCompare(b.item.title)));
+}
+
+/** "132 shows and 331 books", or "" when everything has a date. With my words, without the ones I said when. */
+export function undatedLine(files: Files, mine: Mine = NOTHING_SAID): string {
+  let shows = files.undatedShows.size;
+  let books = files.undatedBooks.length;
+  if (mine !== NOTHING_SAID) {
+    for (const title of files.undatedShows.keys()) if (whenOf(mine, { kind: 'show', title })) shows--;
+    for (const [title] of files.undatedBooks) if (whenOf(mine, { kind: 'book', title })) books--;
+  }
+  return [shows ? count(shows, 'show') : '', books ? count(books, 'book') : ''].filter(Boolean).join(' and ');
 }
 
 /** The items whose title or author has what I typed. */

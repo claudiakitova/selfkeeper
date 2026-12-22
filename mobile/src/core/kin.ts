@@ -6,6 +6,7 @@
 import { family, FAMILY } from './birthdays.ts';
 import type { Person } from './life.ts';
 import { saidUnder, type Mine } from './mine.ts';
+import { alsoCalled } from './people.ts';
 import { joins } from './same.ts';
 import { casefold } from './text.ts';
 
@@ -113,6 +114,12 @@ export function whoIsMeant(people: Person[], mine: Mine, named: (name: string) =
       const told = relationOf(words);
       if (told) add(byKin, told.kin, name);
       for (const word of told?.names ?? []) add(byWord, fold(word), name);
+    } else if (what === 'names') {
+      // the other names I call them, as I typed them on their page: «дед», "Gramps"
+      for (const also of alsoCalled(mine, name)) {
+        byName(also, name);
+        add(byWord, fold(also), name);
+      }
     } else if ((what === 'gone' || what === 'quiet') && !chats.has(name)) {
       byName(name, name);
       add(byWord, fold(name), name);

@@ -7,16 +7,15 @@ import { View } from 'react-native';
 
 import { fromComputer, isLifeFile } from '../core/link.ts';
 import { Button, Card, IconTile, Screen, T } from '../ui/kit';
-import { useLife } from '../ui/LifeContext';
-import { useColors } from '../ui/theme';
+import { CameIn } from '../ui/add/cards';
+import { useLife, type Adding } from '../ui/LifeContext';
 
 export default function Add() {
   const { from } = useLocalSearchParams<{ from?: string }>();
   const link = fromComputer(typeof from === 'string' ? from : undefined);
   const { source, canAddFiles, downloads, importing, addFromComputer, startWithDownloads } = useLife();
-  const c = useColors();
   const [state, setState] = useState<'ready' | 'working' | 'done' | 'failed'>('ready');
-  const [problem, setProblem] = useState<string | null>(null);
+  const [said, setSaid] = useState<Adding | null>(null);
   const before = downloads.some((d) => d.files.some((f) => isLifeFile(f.name)));
 
   if (!link || !canAddFiles) {
@@ -26,12 +25,12 @@ export default function Add() {
           <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
             <IconTile name="lock" tint="plain" />
             <T kind="subheading" style={{ flex: 1 }}>
-              {link ? 'Open this link on your phone' : 'This link isn’t from your computer'}
+              {link ? 'I open this link on my phone' : 'This link isn’t from my computer'}
             </T>
           </View>
           <T kind="small" soft>
-            Selfkeeper takes a file only from Selfkeeper on a computer on your own Wi-Fi. On the computer, make your page, press
-            Send to my phone, and scan the code with your phone&apos;s camera.
+            Selfkeeper takes a file only from Selfkeeper on a computer on the same Wi-Fi. On the computer I make my page, press
+            Send to my phone, and scan the code with this phone&apos;s camera.
           </T>
         </Card>
       </Screen>
@@ -40,11 +39,11 @@ export default function Add() {
 
   const add = async () => {
     setState('working');
-    setProblem(null);
+    setSaid(null);
     if (source !== 'mine') await startWithDownloads();
-    const said = await addFromComputer(link);
-    setProblem(said);
-    setState(said ? 'failed' : 'done');
+    const adding = await addFromComputer(link);
+    setSaid(adding);
+    setState(adding.came || adding.already ? 'done' : 'failed');
   };
 
   return (
@@ -53,44 +52,42 @@ export default function Add() {
         <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
           <IconTile name="download" tint="post" />
           <T kind="subheading" style={{ flex: 1 }}>
-            {state === 'done' ? 'It’s in' : 'Your life from your computer'}
+            {state === 'done' ? 'It’s in' : 'My life from my computer'}
           </T>
         </View>
         {state === 'done' ? (
           <T kind="small" soft>
-            Everything Selfkeeper read on your computer is on this phone now. Next time you add something there, press Send
-            to my phone again: the newer file replaces this one.
+            Everything Selfkeeper read on my computer is on this phone now. When I add something there, I press Send to my phone
+            again, and the newer file takes the place of this one. The computer keeps its copy, my-life.selfkeeper.json, until I
+            delete it.
           </T>
         ) : (
           <>
             <T kind="small" soft>
-              Selfkeeper on your computer is sending what it read: chats, posts, music, places and more. It comes over your
-              Wi-Fi from {link.host} and stays on this phone.
+              Selfkeeper on my computer is sending what it read: chats, posts, music, places and more. It comes over my Wi-Fi from{' '}
+              {link.host} and stays on this phone.
             </T>
+            <T kind="small">The file isn&apos;t encrypted on the way, so I do this only on a Wi-Fi I trust.</T>
             {source !== 'mine' ? (
               <T kind="small" soft>
-                It becomes your own life here. The made-up life stays under Me.
+                It becomes my own life here. The made-up life stays under Me.
               </T>
             ) : before ? (
               <T kind="small" soft>
-                It replaces the file you added from a computer before.
+                It replaces the file I added from a computer before.
               </T>
             ) : null}
           </>
         )}
         {state === 'working' ? (
-          <T kind="small">{importing ? `Getting ${importing.label}…` : 'Getting it from your computer…'}</T>
+          <T kind="small">{importing ? `Getting ${importing.label}…` : 'Getting it from my computer…'}</T>
         ) : state === 'done' ? (
           <Button title="See my life" onPress={() => router.replace('/')} />
         ) : (
           <Button title={state === 'failed' ? 'Try again' : 'Add it'} icon="download" onPress={add} />
         )}
-        {problem ? (
-          <T kind="small" style={{ color: c.bad }}>
-            {problem}
-          </T>
-        ) : null}
       </Card>
+      {said ? <CameIn adding={said} /> : null}
     </Screen>
   );
 }

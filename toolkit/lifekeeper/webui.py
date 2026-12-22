@@ -152,7 +152,8 @@ PAGE = r"""<!doctype html>
         <div class="qr" id="qr"></div>
         <div>
           <b>Scan this with your phone's camera</b>
-          <div class="how">Your phone needs to be on the same Wi-Fi as this computer. Then tap Open in Selfkeeper.</div>
+          <div class="how">Your phone needs to be on the same Wi-Fi as this computer. Then tap Open in Selfkeeper. <span id="phoneTrust"></span></div>
+          <div class="note">The file stays on this computer until you delete it: <span id="phoneFile"></span></div>
           <div class="note">If your computer asks whether Selfkeeper may accept connections, choose Allow. <span id="phoneLink"></span></div>
         </div>
       </div>
@@ -309,7 +310,7 @@ $("sendPhone").onclick = async () => {
   const r = await pywebview.api.send_to_phone();
   $("sendPhone").disabled = false;
   if (r.error) { phoneSaid(r.error, true); return; }
-  $("qr").innerHTML = r.qr; $("phoneLink").textContent = "Or open " + r.link + " on your phone.";
+  $("qr").innerHTML = r.qr; $("phoneLink").textContent = "Or open " + r.link + " on your phone."; $("phoneTrust").textContent = r.trust; $("phoneFile").textContent = r.file;
   $("qrBox").classList.remove("hidden"); phoneSaid("Waiting for your phone until " + r.until);
   clearInterval(phoneTimer);
   phoneTimer = setInterval(async () => {

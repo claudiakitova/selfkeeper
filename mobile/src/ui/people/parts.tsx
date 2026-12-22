@@ -1,6 +1,7 @@
 // The parts of a person's page that hold my own words: who they are to me (said right there, with suggestions only from
-// my own notes), the few lines before I call, the warmest things they wrote me, and the quiet marks low on the page (one
-// of my people, keep out of Today, has died), each undone in the same place.
+// my own notes), the number I call them on, the few lines before I call, the warmest things they wrote me, and low on the
+// page the other names I call them, the quiet marks (one of my people, keep out of Today) and, apart, that they have
+// died; each undone in the same place. Also a row of My people on People.
 
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -10,15 +11,40 @@ import { when } from '../../core/dates.ts';
 import type { Person } from '../../core/life.ts';
 import { mineKey } from '../../core/mine.ts';
 import { firstName } from '../../core/person.ts';
-import { GONE_TYPING, WHO_TYPING, diedWords, goneWhen, isClose, isGone, isQuiet, sourceWords, whoIs, whoSuggestions, whoWords, type BeforeCall, type Warm } from '../../core/people.ts';
+import { chatName, personRowLine } from '../../core/me.ts';
+import { closeWords, goneProblem, ofMineLine, type OfMine } from '../../core/mypeople.ts';
+import {
+  GONE_TYPING,
+  NAMES_TYPING,
+  PHONE_TYPING,
+  WHO_TYPING,
+  alsoCalled,
+  diedWords,
+  goneWhen,
+  isClose,
+  isGone,
+  isQuiet,
+  numberProblem,
+  numberWords,
+  phoneOf,
+  sourceWords,
+  whoIs,
+  whoSuggestions,
+  whoWords,
+  type BeforeCall,
+  type Warm,
+} from '../../core/people.ts';
+import { namesKey } from '../../core/same.ts';
 import { keepOutLine } from '../../core/today.ts';
-import { Button, Card, Group, Icon, T } from '../kit';
+import { CallButton } from '../Call';
+import { goTo } from '../go';
+import { Avatar, Button, Card, Group, Icon, Row, T } from '../kit';
 import { useLife } from '../LifeContext';
 import { useTyping } from '../me/typing';
 import { type, useColors } from '../theme';
 
 /**
- * What I type into one of a person's fields, never lost if I leave before Keep: kept with ui/me/typing.ts (the same care
+ * What I type into one of a person's fields, never lost if I leave before Save: kept with ui/me/typing.ts (the same care
  * as About and a note), and when I come back the field opens again with my words and says so. `store` is one store per
  * field ("who is", "when they died"), so two fields on one page never write over each other's typing; `key` is the key
  * my words are kept under in mine.ts, so two people sharing a first name, or a name with a colon, never share typing.
@@ -45,7 +71,7 @@ function useFieldTyping(store: string, key: string, saved: string) {
       if (!returned) setWords(saved);
       setOpen(true);
     },
-    /** after Keep (with the words kept) or Cancel (with what was kept before): the typing is forgotten */
+    /** after Save (with the words kept) or Cancel (with what was kept before): the typing is forgotten */
     finish: (words: string) => {
       settled.current = true;
       setWords(words);
@@ -61,8 +87,9 @@ function useFieldTyping(store: string, key: string, saved: string) {
   };
 }
 
-/** A field that takes my words right where I am, with Keep and Cancel under it. No popup, no other screen. When my
- * typing came back from last time, a line says so, with Clear. */
+/** A field that takes my words right where I am, with Save and Cancel under it (`action` when the button should say more:
+ * "Save that Grandpa has died"). No popup, no other screen. When my typing came back from last time, a line says so, with
+ * Clear. `problem` is a kind sentence about what I typed: with one, Save keeps nothing and the sentence shows. */
 function WordsField({
   label,
   value,
@@ -72,6 +99,9 @@ function WordsField({
   placeholder,
   onKeep,
   onCancel,
+  action = 'Save',
+  problem,
+  number,
 }: {
   label: string;
   value: string;
@@ -81,8 +111,18 @@ function WordsField({
   placeholder: string;
   onKeep: (words: string) => void;
   onCancel: () => void;
+  action?: string;
+  problem?: (words: string) => string | null;
+  /** the phone's keys for a number */
+  number?: boolean;
 }) {
   const c = useColors();
+  const [wrong, setWrong] = useState<string | null>(null);
+  const keep = () => {
+    const found = problem?.(value) ?? null;
+    setWrong(found);
+    if (!found) onKeep(value);
+  };
   return (
     <View style={{ gap: 8 }}>
       {returned ? (
@@ -96,17 +136,27 @@ function WordsField({
       <TextInput
         autoFocus
         value={value}
-        onChangeText={onChange}
+        onChangeText={(words) => {
+          setWrong(null);
+          onChange(words);
+        }}
         placeholder={placeholder}
         placeholderTextColor={c.soft}
         accessibilityLabel={label}
         returnKeyType="done"
-        onSubmitEditing={() => onKeep(value)}
+        keyboardType={number ? 'phone-pad' : 'default'}
+        // never my own number, offered by the phone
+        autoComplete={number ? 'off' : undefined}
+        textContentType={number ? 'none' : undefined}
+        onSubmitEditing={keep}
         style={[type.body, styles.field, { color: c.ink, backgroundColor: c.field }]}
       />
+      <View accessibilityLiveRegion="polite" aria-live="polite">
+        {wrong ? <T kind="small">{wrong}</T> : null}
+      </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 16 }}>
         <View style={{ minWidth: 120 }}>
-          <Button title="Keep" kind="plain" onPress={() => onKeep(value)} />
+          <Button title={action} kind="plain" onPress={keep} />
         </View>
         <Button title="Cancel" kind="quiet" onPress={onCancel} />
       </View>
@@ -125,7 +175,7 @@ export function WhoLine({ person, named }: { person: Person; named: Entry[] | nu
   const c = useColors();
   const who = whoIs(mine, person.name);
   const first = firstName(person);
-  const wording = whoWords(first, isGone(mine, person.name));
+  const wording = whoWords(first, isGone(mine, person.name), person.group);
   const key = mineKey.personIs(person.name);
   const field = useFieldTyping(WHO_TYPING, key, who ?? '');
   const open = field.open;
@@ -147,14 +197,14 @@ export function WhoLine({ person, named }: { person: Person; named: Entry[] | nu
           onChange={field.setWords}
           returned={field.returned}
           onClear={field.clear}
-          placeholder="my grandfather, my friend from school"
+          placeholder={person.group ? 'For example, friends from school' : 'For example, my friend from school'}
           onKeep={keep}
           onCancel={() => field.finish(who ?? '')}
         />
         {offers.length ? (
           <View style={{ gap: 6 }}>
             <T kind="tiny" soft>
-              Or keep words from my own notes:
+              Or use words from my own notes:
             </T>
             {offers.map((offer) => {
               const source = sourceWords(offer.kind, offer.day);
@@ -162,7 +212,7 @@ export function WhoLine({ person, named }: { person: Person; named: Entry[] | nu
                 <Pressable
                   key={`${offer.day}${offer.words}`}
                   accessibilityRole="button"
-                  accessibilityLabel={`Keep: ${offer.words}. ${source}`}
+                  accessibilityLabel={`Save: ${offer.words}. ${source}`}
                   onPress={() => keep(offer.words)}
                   style={({ pressed }) => [styles.offer, { borderColor: c.line, backgroundColor: pressed ? c.field : c.card }]}
                 >
@@ -171,7 +221,7 @@ export function WhoLine({ person, named }: { person: Person; named: Entry[] | nu
                   </T>
                   <T kind="small">{offer.words}</T>
                   <T kind="tiny" style={{ color: c.accent, fontWeight: '600' }}>
-                    Keep this
+                    Save this
                   </T>
                 </Pressable>
               );
@@ -212,18 +262,171 @@ export function WhoLine({ person, named }: { person: Person; named: Entry[] | nu
   );
 }
 
+/**
+ * The number I call them on, right under who they are: "Call Leo" once I typed one, with the number and a way to change
+ * it under the button; until then a quiet row that adds one. The field says once that the number stays on this phone. What
+ * can't be called is not saved, and says so; an empty field takes the number off. Nothing here for a group chat or for
+ * someone who has died.
+ */
+export function PhoneLine({ person }: { person: Person }) {
+  const { mine, setMine } = useLife();
+  const first = firstName(person);
+  const words = numberWords(first);
+  const key = mineKey.personPhone(person.name);
+  const number = phoneOf(mine, person.name);
+  const field = useFieldTyping(PHONE_TYPING, key, number ?? '');
+  if (person.group || isGone(mine, person.name)) return null;
+
+  if (field.open) {
+    return (
+      <View style={{ gap: 8 }}>
+        <T kind="small" soft>
+          {words.once}
+        </T>
+        <WordsField
+          label={words.field}
+          value={field.words}
+          onChange={field.setWords}
+          returned={field.returned}
+          onClear={field.clear}
+          placeholder="For example, +1 202 555 0143"
+          number
+          problem={numberProblem}
+          onKeep={(typed) => {
+            setMine(key, typed);
+            field.finish(typed.trim());
+          }}
+          onCancel={() => field.finish(number ?? '')}
+        />
+        {number ? (
+          <Button
+            title="Remove the number"
+            kind="quiet"
+            onPress={() => {
+              setMine(key, null);
+              field.finish('');
+            }}
+          />
+        ) : null}
+      </View>
+    );
+  }
+  if (!number) return <QuietLink title={words.add} onPress={field.start} />;
+  return (
+    <View style={{ gap: 0 }}>
+      <CallButton name={first} number={number} />
+      <QuietLink title={`${number}   Change`} label={`${number}. ${words.change}`} onPress={field.start} />
+    </View>
+  );
+}
+
+/** A quiet line in the accent color, a fingertip tall, that opens a field in its place. */
+function QuietLink({ title, label, onPress, strong }: { title: string; label?: string; onPress: () => void; strong?: boolean }) {
+  const c = useColors();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label ?? title} onPress={onPress} style={styles.link}>
+      <T kind="small" style={{ color: c.accent, fontWeight: strong ? '600' : undefined }}>
+        {title}
+      </T>
+    </Pressable>
+  );
+}
+
+/** Other names I call them ("Ivan Petrovich, Gramps"), low on the page: People finds them by any of these, and my lines that
+ * use one show on this page. */
+export function OtherNames({ person }: { person: Person }) {
+  const { mine, setMine } = useLife();
+  const first = firstName(person);
+  const key = namesKey(person.name);
+  const names = alsoCalled(mine, person.name).join(', ');
+  const field = useFieldTyping(NAMES_TYPING, key, names);
+  if (person.group) return null;
+  const ask = `Other names I call ${first}`;
+  if (field.open) {
+    return (
+      <View style={{ gap: 8 }}>
+        <T kind="small">{`${ask}, with a comma between them. I can then find ${first} in People by any of them.`}</T>
+        <WordsField
+          label={ask}
+          value={field.words}
+          onChange={field.setWords}
+          returned={field.returned}
+          onClear={field.clear}
+          placeholder="For example, Annie, Miss Berg"
+          onKeep={(typed) => {
+            setMine(key, typed);
+            field.finish(typed.trim());
+          }}
+          onCancel={() => field.finish(names)}
+        />
+      </View>
+    );
+  }
+  return names ? (
+    <QuietLink strong title={`I also say ${names}   Change`} label={`I also say ${names}. Change the other names I call ${first}`} onPress={field.start} />
+  ) : (
+    <QuietLink strong title={ask} onPress={field.start} />
+  );
+}
+
+/** One of my people on People: name and line open their page; beside the app's guess, Add makes them my choice. */
+export function MyPersonRow({ one, last, stacked }: { one: OfMine; last: boolean; stacked: boolean }) {
+  const { mine, setMine } = useLife();
+  const c = useColors();
+  const { person, chosen } = one;
+  const name = chatName(person);
+  const line = ofMineLine(one, mine, personRowLine(person));
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginLeft: 16, paddingRight: 16, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${name}, ${line}`}
+        accessibilityHint="Opens a page about them"
+        onPress={() => goTo({ pathname: '/person/[name]', params: { name: person.name } })}
+        style={({ pressed }) => ({ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, paddingVertical: 12, opacity: pressed ? 0.75 : 1 })}
+      >
+        {stacked ? null : <Avatar name={name} size={40} />}
+        <View style={{ flex: 1, gap: 2 }}>
+          <T kind="subheading">{name}</T>
+          <T kind="tiny" soft>
+            {line}
+          </T>
+        </View>
+        {chosen ? <Icon name="chevron" size={14} color={c.faint} /> : null}
+      </Pressable>
+      {chosen ? null : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Add ${name} to my people`}
+          onPress={() => setMine(mineKey.personClose(person.name), 'yes')}
+          style={({ pressed }) => [styles.add, { backgroundColor: c.field, opacity: pressed ? 0.75 : 1 }]}
+        >
+          <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
+            Add
+          </T>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
 /** The card at the top of a living person's page: a few sentences, only what my life has. */
 export function BeforeCallCard({ card, birthday }: { card: BeforeCall; birthday: string | null }) {
   const c = useColors();
   return (
     <Card style={{ gap: 6 }}>
-      <View accessible accessibilityLabel={[card.last, card.theirs, card.mine]
+      <View accessible accessibilityLabel={[card.last, card.before, card.theirs, card.mine]
           .filter((part): part is string => !!part)
-          .map((part) => (/[.!?]$/.test(part) ? part : `${part}.`))
+          .map((part) => (/[.!?:]$/.test(part) ? part : `${part}.`))
           .join(' ')} style={{ gap: 3 }}>
         <T kind="small" style={{ fontWeight: '600' }}>
           {card.last}
         </T>
+        {card.before ? (
+          <T kind="small" soft style={{ marginTop: 6 }}>
+            {card.before}
+          </T>
+        ) : null}
         {card.theirs ? (
           <Text selectable style={[type.small, { color: c.soft }]}>
             {card.theirs}
@@ -272,6 +475,7 @@ function Tick({ title, on, label, onPress, detail }: { title: string; on: boolea
     <Pressable
       accessibilityRole="checkbox"
       accessibilityState={{ checked: on }}
+      aria-checked={on}
       accessibilityLabel={label}
       accessibilityHint={detail}
       onPress={onPress}
@@ -293,66 +497,87 @@ function Tick({ title, on, label, onPress, detail }: { title: string; on: boolea
 }
 
 /**
- * The quiet marks, low on the page and each undone in the same place: one of my people; keep them out of Today; and,
- * apart and calm, "Say that Grandpa has died" (worded as something I do, so the row is never taken for news), which never
- * flips on a single tap: it opens a field for when, if I want to say, and Keep. Once said, the same place lets me change when, or take it back if I marked it by mistake.
+ * The quiet marks, low on the page and each undone in the same place: one of my people (`ofMine`, the same people as on Me
+ * and on People, says when the app guessed), and keep them out of Today.
  */
-export function Marks({ person }: { person: Person }) {
+export function Marks({ person, ofMine }: { person: Person; ofMine: OfMine[] }) {
   const { mine, setMine } = useLife();
   const first = firstName(person);
   const close = isClose(mine, person.name);
   const quiet = isQuiet(mine, person.name);
   const gone = isGone(mine, person.name);
-  const goneKey = mineKey.personGone(person.name);
-  const diedWhen = goneWhen(mine, person.name);
-  const field = useFieldTyping(GONE_TYPING, goneKey, diedWhen ?? '');
-
   return (
-    <View style={{ gap: 14 }}>
-      <Group>
+    <Group>
+      <Tick
+        title="One of my people"
+        on={close}
+        label={whoWords(first, gone).close}
+        detail={closeWords(ofMine, person.name, gone)}
+        onPress={() => setMine(mineKey.personClose(person.name), close ? null : 'yes')}
+      />
+      {gone ? null : (
         <Tick
-          title="One of my people"
-          on={close}
-          label={whoWords(first, gone).close}
-          onPress={() => setMine(mineKey.personClose(person.name), close ? null : 'yes')}
+          title={`Keep ${first} out of Today`}
+          on={quiet}
+          label={`Keep ${first} out of Today`}
+          detail={keepOutLine(first)}
+          onPress={() => setMine(mineKey.personQuiet(person.name), quiet ? null : 'yes')}
         />
-        {gone ? null : (
-          <Tick
-            title={`Keep ${first} out of Today`}
-            on={quiet}
-            label={`Keep ${first} out of Today`}
-            detail={keepOutLine(first)}
-            onPress={() => setMine(mineKey.personQuiet(person.name), quiet ? null : 'yes')}
-          />
-        )}
-      </Group>
-
-      {field.open ? (
-        <View style={{ gap: 8 }}>
-          <T kind="small">{diedWords(first).ask}</T>
-          <WordsField
-            label={diedWords(first).field}
-            value={field.words}
-            onChange={field.setWords}
-            returned={field.returned}
-            onClear={field.clear}
-            placeholder="March 2026"
-            onKeep={(words) => {
-              setMine(goneKey, words.trim() || 'yes');
-              field.finish(words.trim());
-            }}
-            onCancel={() => field.finish(diedWhen ?? '')}
-          />
-        </View>
-      ) : gone ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 20 }}>
-          <Button title="Change when" kind="quiet" onPress={field.start} />
-          <Button title="I marked this by mistake" kind="quiet" onPress={() => setMine(goneKey, null)} />
-        </View>
-      ) : person.group ? null : (
-        <Button title={diedWords(first).say} kind="quiet" onPress={field.start} />
       )}
-    </View>
+    </Group>
+  );
+}
+
+/**
+ * Last on the page, apart from the rest: "Say that Grandpa has died", a plain row worded as something I do, so it is never
+ * taken for news. A tap only opens a field for when, if I want to say, with a line that it can be taken back; the button
+ * says what it does, and a time that hasn't come is not saved. Once said, the same place changes when, or takes it back.
+ */
+export function Died({ person }: { person: Person }) {
+  const { mine, setMine, today } = useLife();
+  const words = diedWords(firstName(person));
+  const gone = isGone(mine, person.name);
+  const key = mineKey.personGone(person.name);
+  const when = goneWhen(mine, person.name);
+  const field = useFieldTyping(GONE_TYPING, key, when ?? '');
+  if (person.group) return null;
+
+  if (field.open) {
+    return (
+      <Card style={{ gap: 10, marginTop: 28 }}>
+        <T>{words.ask}</T>
+        <T kind="small" soft>
+          {words.back}
+        </T>
+        <WordsField
+          label={words.field}
+          value={field.words}
+          onChange={field.setWords}
+          returned={field.returned}
+          onClear={field.clear}
+          placeholder={words.example}
+          action={gone ? words.change : words.save}
+          problem={(typed) => goneProblem(typed, today)}
+          onKeep={(typed) => {
+            setMine(key, typed.trim() || 'yes');
+            field.finish(typed.trim());
+          }}
+          onCancel={() => field.finish(when ?? '')}
+        />
+      </Card>
+    );
+  }
+  return (
+    <Group style={{ marginTop: 28 }}>
+      {gone ? (
+        <>
+          <Row title={when ? 'Change when' : 'Say when'} onPress={field.start} />
+          <Row title="I marked this by mistake" onPress={() => setMine(key, null)} last />
+        </>
+      ) : (
+        <Row title={words.say} onPress={field.start} last />
+      )}
+    </Group>
   );
 }
 
@@ -360,6 +585,8 @@ const styles = StyleSheet.create({
   field: { minHeight: 48, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10 },
   offer: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, gap: 2, minHeight: 44 },
   warm: { marginHorizontal: 16, paddingVertical: 12, gap: 3 },
+  link: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
+  add: { minHeight: 44, minWidth: 64, paddingHorizontal: 16, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   tick: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 48, paddingHorizontal: 16, paddingVertical: 10 },
   box: { width: 24, height: 24, borderRadius: 7, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
 });

@@ -6,7 +6,7 @@ import { gunzipSync } from 'node:zlib';
 
 import { buildLife, type Person } from '../src/core/life.ts';
 import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
-import { isClose, isGone, isQuiet, whoIs } from '../src/core/people.ts';
+import { alsoCalled, isClose, isGone, isQuiet, phoneOf, whoIs } from '../src/core/people.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife } from '../src/core/readers.ts';
 import {
@@ -20,7 +20,9 @@ import {
   keptName,
   likelyPairs,
   nameWords,
+  namesKey,
   notSameKey,
+  parting,
   sameKey,
   sameLine,
   sameSuggestions,
@@ -206,13 +208,46 @@ test('"These are two different people": each is back with their own messages and
   let mine: Mine = withMine({}, mineKey.personIs('Leo H.'), 'Leo on Instagram');
   mine = apply(mine, joining(mine, 'Leo H.', 'Leo Hart'));
   assert.equal(whoIs(hideJoined(mine, sameText(mine)), 'Leo Hart'), 'Leo on Instagram');
-  const apart = withMine(mine, sameKey('Leo H.'), null);
+  const apart = part(mine, 'Leo H.');
   assert.equal(sameText(apart), '');
   const back = joinSame(files, sameText(apart));
   assert.equal(back, files);
   assert.equal(back.people.get('Leo H.')?.messages, 4);
   assert.equal(whoIs(hideJoined(apart, sameText(apart)), 'Leo H.'), 'Leo on Instagram');
   assert.deepEqual(directlyJoined(apart, 'Leo Hart'), []);
+});
+
+/** The store after "These are two different people", from what the screens see (the joined name's words hidden). */
+const part = (mine: Mine, joined: string) => parting(hideJoined(mine, sameText(mine)), joined).reduce((m, [key, words]) => withMine(m, key, words), mine);
+
+test('the number I typed under the other name is found under the kept one, and parting gives each their own back', () => {
+  let mine: Mine = withMine({}, mineKey.personPhone('Leo H.'), '+1 202 555 0143');
+  mine = withMine(mine, namesKey('Leo H.'), 'Lion');
+  const before = mine;
+  mine = apply(mine, joining(mine, 'Leo H.', 'Leo Hart'));
+  const shown = hideJoined(mine, sameText(mine));
+  assert.equal(phoneOf(shown, 'Leo Hart'), '+1 202 555 0143');
+  assert.deepEqual(alsoCalled(shown, 'Leo Hart'), ['Lion']);
+  assert.equal(phoneOf(shown, 'Leo H.'), null); // listed once
+  // apart: nothing lost, and Leo Hart is not left with another person's number
+  assert.deepEqual(part(mine, 'Leo H.'), before);
+  // a number I typed after the join is Leo Hart's own and stays
+  const typed = withMine(mine, mineKey.personPhone('Leo Hart'), '+1 202 555 0199');
+  assert.equal(phoneOf(part(typed, 'Leo H.'), 'Leo Hart'), '+1 202 555 0199');
+  assert.equal(phoneOf(part(typed, 'Leo H.'), 'Leo H.'), '+1 202 555 0143');
+  // both had one: the page I keep keeps its own, the other waits
+  let both = withMine(before, mineKey.personPhone('Leo Hart'), '030 1234');
+  const own = both;
+  both = apply(both, joining(both, 'Leo H.', 'Leo Hart'));
+  assert.equal(phoneOf(hideJoined(both, sameText(both)), 'Leo Hart'), '030 1234');
+  assert.deepEqual(part(both, 'Leo H.'), own);
+});
+
+test('two names joined by mistake, one of them of someone who has died: parting brings the living one back', () => {
+  let mine: Mine = withMine({}, mineKey.personGone('Sofia'), 'March 2024');
+  mine = apply(mine, joining(mine, 'Sofia', 'Sofia Lind'));
+  mine = part(mine, 'Sofia');
+  assert.ok(isGone(mine, 'Sofia') && !isGone(mine, 'Sofia Lind'));
 });
 
 // ---------- the words on screen ----------

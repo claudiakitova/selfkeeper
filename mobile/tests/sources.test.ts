@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { SOURCES, byWait, waitingLine, type Opener } from '../src/core/sources.ts';
+import { SOURCES, byWait, copyStands, waitingLine, type Opener } from '../src/core/sources.ts';
 
 const buttons = SOURCES.flatMap((source) =>
   [source.open, source.androidOpen]
@@ -45,12 +45,27 @@ test('the waits go from quickest to slowest', () => {
   );
 });
 
-test('a copy I asked for says when I asked, how long the service takes as its card says, and whose email to look for', () => {
-  const google = SOURCES.find((s) => s.id === 'google')!;
-  assert.equal(waitingLine(google, '2026-12-13', '2026-12-13'), 'Asked for on Dec 13. Ready in hours to a few days: look for an email from Google.');
-  assert.equal(waitingLine(google, '2025-12-30', '2026-01-02'), 'Asked for on Dec 30, 2025. Ready in hours to a few days: look for an email from Google.');
-  const x = SOURCES.find((s) => s.id === 'x')!;
-  assert.equal(waitingLine(x, '2026-12-13', '2026-12-13'), 'Asked for on Dec 13. Ready in a day or more.');
-  // a service whose copy comes by email says so in its own steps
-  for (const source of SOURCES.filter((s) => s.email)) assert.ok(source.steps.some((step) => step.includes(source.email as string) && /email/i.test(step)), source.id);
+const source = (id: string) => SOURCES.find((one) => one.id === id)!;
+
+test('a copy I asked for says the day, what to expect, and when it is worth looking', () => {
+  const spotify = source('spotify');
+  assert.equal(waitingLine(spotify, '2026-12-22', '2026-12-22'), 'Asked on Dec 22. Spotify says up to 30 days. Worth a look from Dec 29.');
+  assert.equal(waitingLine(spotify, '2026-12-22', '2026-12-29'), 'Asked on Dec 22. Worth a look now: an email from Spotify may be here.');
+  assert.equal(waitingLine(spotify, '2026-12-22', '2027-01-30'), "Asked on Dec 22, 2026. It should be here by now. If there's no email from Spotify, I ask again.");
+  assert.equal(waitingLine(source('x'), '2026-12-22', '2026-12-23'), 'Asked on Dec 22. Worth a look now: X (Twitter) may have it ready.');
+  assert.equal(copyStands(source('chatgpt'), '2026-12-22', '2026-12-22'), 'look'); // minutes, not days
+  for (const one of SOURCES) {
+    // whatever I can say I asked for has its days, and a service whose copy comes by email says so in its own steps
+    if (!one.computer && !one.now) assert.ok(one.asked && one.asked.look <= one.asked.late, one.id);
+    if (one.email) assert.ok(one.steps.some((step) => step.includes(one.email as string) && /email/i.test(step)), one.id);
+  }
+});
+
+test('the steps speak as me, like the rest of the app', () => {
+  for (const one of SOURCES) {
+    for (const words of [one.gives, one.wait, ...one.steps, ...(one.android ?? [])]) {
+      const mine = words.replace(/"[^"]*"/g, ''); // a button's own words stay as they are
+      assert.ok(!/\b(you|your|yours)\b/i.test(mine), `${one.id}: ${words}`);
+    }
+  }
 });

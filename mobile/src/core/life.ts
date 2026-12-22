@@ -88,13 +88,19 @@ export type MonthView = {
   searches: [string, number][];
   asked: Dated2[];
   posts: Dated3[];
+  /** what I typed on the phone about this month, only on My story (core/own.ts) */
+  own?: Own[];
 };
+
+/** Something I typed that has a time and isn't a note: my line about a day, or a show or book I said when I watched or
+ * read. `until` is the second year when I wasn't sure; `text` is my own line about the show or book. */
+export type Own = { key: string; kind: 'line' | 'show' | 'book'; date: string; until: string; title: string; text: string };
 
 export type YearView = {
   year: string;
   photos: number;
   places: [string, number][];
-  /** "Mostly in Berlin and Lisbon. Talked most with Leo, Anna and Grandpa. Listened most to …" */
+  /** "At home in Berlin. A trip to Lisbon and Sintra, 9 days. Talked most with Leo, Anna and Grandpa. Listened most to …" */
   line: string;
   /** notes known only by the year: shown first */
   yearNotes: Note[];
@@ -104,6 +110,8 @@ export type YearView = {
   messages: number;
   posts: number;
   home: string | null;
+  /** what I typed on the phone and know only by this year, only on My story (core/own.ts) */
+  own?: Own[];
 };
 
 export type Person = { name: string; first: string; last: string; messages: number; mine: number; busiest: string; group: boolean };
@@ -271,8 +279,7 @@ export function buildLife(photos: PhotoRecord[], myNotes: Note[], myHomes: Home[
       const home = homeByMonth.get(month.month);
       if (home) bump(homeCount, home);
     }
-    const line: string[] = [];
-    if (places.size) line.push(`Mostly in ${joined(mostCommon(places, 3).map(([name]) => name))}.`);
+    const line = whereLines(inYear, homeByMonth);
     if (talk.size) line.push(`Talked most with ${joined(mostCommon(talk, 3).map(([name]) => name))}.`);
     if (music.size) line.push(`Listened most to ${joined(mostCommon(music, 3).map(([name]) => name))}.`);
     const posts = inYear.reduce((sum, m) => sum + m.posts.length, 0);
@@ -344,6 +351,25 @@ export function buildLife(photos: PhotoRecord[], myNotes: Note[], myHomes: Home[
   };
 }
 
+/**
+ * Where a year was, in one or two sentences: the towns I lived in, in order, and its trips, the longest first ("At home
+ * in Berlin. A trip to Tokyo and Kyoto, 14 days."). Never by counting photos: two weeks away with a camera are more
+ * photos than a year at home. (lifekeeper.py: where_lines)
+ */
+export function whereLines(months: Pick<MonthView, 'month' | 'trips'>[], homes: Map<string, string>): string[] {
+  const lived = new Set<string>();
+  for (const { month } of months) {
+    const home = homes.get(month);
+    if (home) lived.add(home);
+  }
+  const line: string[] = [];
+  if (lived.size) line.push(`At home in ${[...lived].slice(0, 3).join(', then ')}${lived.size > 3 ? ' and more' : ''}.`);
+  const trips = months.flatMap((month) => month.trips).sort((a, b) => b.days - a.days);
+  if (trips.length === 1) line.push(`A trip to ${joined(trips[0].places.slice(0, 2))}, ${count(trips[0].days, 'day')}.`);
+  else if (trips.length) line.push(`Trips to ${joined([...new Set(trips.map((trip) => trip.places[0]))].slice(0, 3))}.`);
+  return line;
+}
+
 /** Where home was, as runs of months: [{ place: "Berlin", from: "2019-01", until: "2025-08" }]. */
 export function homeRuns(byMonth: Map<string, string>): { place: string; from: string; until: string }[] {
   const runs: { place: string; from: string; until: string }[] = [];
@@ -366,12 +392,15 @@ const ORDER = ['snapshots from a computer', 'photos', 'Telegram chats', 'WhatsAp
   'calendar events', 'songs played (Spotify)', 'YouTube videos watched', 'Netflix titles watched', 'books read', 'books read without a date', 'shows watched without a date', 'Keep notes',
   'searches', 'AI chats', 'time tracker entries', 'mood diary days', 'nights of sleep', 'days of steps', 'periods (Flo)', 'LinkedIn positions', 'notes of my own'];
 
+/** Kinds the page says in other words: one, many (lifekeeper.py: SAID). Each line of Netflix's file is one viewing, not one show. */
+const SAID: Record<string, [string, string]> = { 'Netflix titles watched': ['episode or film watched on Netflix', 'episodes and films watched on Netflix'] };
+
 /** ["252 photos", "1 WhatsApp chat"]: what was read, in a fixed order, singular when there's one. */
 export function countList(counter: Counter): string[] {
   const items = [...counter.entries()]
     .filter(([, n]) => n)
     .sort((a, b) => (ORDER.includes(a[0]) ? ORDER.indexOf(a[0]) : ORDER.length) - (ORDER.includes(b[0]) ? ORDER.indexOf(b[0]) : ORDER.length));
-  return items.map(([what, n]) => `${thousands(n)} ${n === 1 ? what.replace(/\b(\w+?)s\b/, '$1') : what}`);
+  return items.map(([what, n]) => `${thousands(n)} ${Object.hasOwn(SAID, what) ? SAID[what][n === 1 ? 0 : 1] : n === 1 ? what.replace(/\b(\w+?)s\b/, '$1') : what}`);
 }
 
 /** "252 photos, 1 WhatsApp chat": the same as one line (lifekeeper.py: counted). */
@@ -405,4 +434,22 @@ export function moodLine(days: Dated2[]): string {
   const times = new Map<string, number>();
   for (const v of values) bump(times, v);
   return `mostly ${mostCommon(times, 1)[0][0]} (${n})`;
+}
+
+/** The mood diary's own words said plainly: "rad" and "meh" are the mood app's words, not mine (lifekeeper.py: MOOD_PLAIN). */
+const MOOD_PLAIN = new Map([['rad', 'very good'], ['meh', 'okay']]);
+
+/**
+ * A month's mood, said only as far as the days go, in plain words (lifekeeper.py: mood_words): "mostly good" when more
+ * than half the days were; "most often good" when it leads with less; "as often very good as okay" when two are the same;
+ * "very good, good and okay, the same number of days each" when more are; "3.8 on average" for moods kept as numbers.
+ */
+export function moodWords(days: Dated2[]): string {
+  if (/on average/.test(moodLine(days))) return moodLine(days).replace(/ \([^)]*\)$/, '');
+  const times = new Map<string, number>();
+  for (const [, mood] of days) bump(times, MOOD_PLAIN.get(mood.toLowerCase()) ?? mood);
+  const ranked = mostCommon(times);
+  const top = ranked.filter(([, n]) => n === ranked[0][1]).map(([mood]) => mood);
+  if (top.length === 1) return `${ranked[0][1] * 2 > days.length ? 'mostly' : 'most often'} ${top[0]}`;
+  return top.length === 2 ? `as often ${top[0]} as ${top[1]}` : `${joined(top)}, the same number of days each`;
 }

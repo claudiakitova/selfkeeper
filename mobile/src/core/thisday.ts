@@ -16,7 +16,7 @@ import { foldedWords, kinOf, kinWords, relationOf, whoIsMeant } from './kin.ts';
 import type { Life } from './life.ts';
 import { marked, mineKey, said, saidUnder, type Mine } from './mine.ts';
 import { allDays, momentsOn, type Moment, type Replied } from './moments.ts';
-import { theirWords, warmth } from './people.ts';
+import { alsoCalled, theirWords, warmth } from './people.ts';
 import { names, shortName } from './person.ts';
 import { joins, SAME } from './same.ts';
 import { personNamed } from './today.ts';
@@ -95,7 +95,8 @@ export function speaksToday(mine: Mine, person: string): boolean {
   return !marked(mine, mineKey.personGone(person)) && !marked(mine, mineKey.personQuiet(person));
 }
 
-/** What names the people I marked, for gone and for quiet: their names (whole, first, and the ones I joined to them),
+/** What names the people I marked, for gone and for quiet: their names (whole, first, the ones I
+ * joined to them and the other ones I call them),
  * and the family words they go by ("Grandpa", «дедушка»), from the name itself or from who I said they are to me. */
 type Named = { words: string[]; kin: Set<string> };
 const namedOf = new WeakMap<Mine, { gone: Named; quiet: Named }>();
@@ -110,7 +111,7 @@ function markedNames(mine: Mine): { gone: Named; quiet: Named } {
       const name = id.slice(0, -mark[0].length);
       const to = named[mark[1] as 'gone' | 'quiet'];
       joined ??= [...joins(mine)];
-      const all = [name, ...joined.filter(([, kept]) => kept === name).map(([other]) => other)];
+      const all = [name, ...alsoCalled(mine, name), ...joined.filter(([, kept]) => kept === name).map(([other]) => other)];
       const words = new Set(all.flatMap((n) => [n, first(n)]).filter((word) => [...word].length >= 2));
       to.words.push(...words);
       const kin = new Set(all.map((n) => kinOf(first(n))).filter((k): k is string => !!k));
@@ -573,7 +574,7 @@ export function keptLine(today: string): string {
  */
 export function marksOf(mine: Mine): string {
   const out: Mine = {};
-  for (const [id, words] of saidUnder(mine, 'person:')) if (/:(gone|quiet|is)$/.test(id)) out[`person:${id}`] = words;
+  for (const [id, words] of saidUnder(mine, 'person:')) if (/:(gone|quiet|is|names)$/.test(id)) out[`person:${id}`] = words;
   for (const [time, words] of saidUnder(mine, 'care:')) out[mineKey.care(time)] = words;
   for (const [name, kept] of saidUnder(mine, SAME)) out[`${SAME}${name}`] = kept; // the other names they go by
   return JSON.stringify(out);

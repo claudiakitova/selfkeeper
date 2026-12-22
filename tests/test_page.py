@@ -107,6 +107,8 @@ class Formats(unittest.TestCase):
         self.write("NetflixViewingHistory.csv", 'Title,Date\n"Dark: Season 1: Secrets","4/2/20"\n')
         life = self.build()
         self.assertEqual(dict(life.watched["2020-04"]), {"Dark": 1})
+        self.assertEqual(lifekeeper.counted(life.read), "1 episode or film watched on Netflix")
+        self.assertEqual(lifekeeper.counted({"Netflix titles watched": 7}), "7 episodes and films watched on Netflix")
 
     def test_goodreads_skips_unread(self):
         self.write("goodreads_library_export.csv", "Title,Author,Date Read\nKitchen,Banana Yoshimoto,2025/04/16\nLater,Someone,\n")
@@ -124,6 +126,15 @@ class Formats(unittest.TestCase):
         self.assertIn("Date unknown", page)
         self.assertIn("Momo", page)
         self.assertNotIn("Halfway", page)
+
+    def test_a_book_with_a_date_in_one_file_is_dated(self):
+        head = "Title,Author,Date Read,Exclusive Shelf\n"
+        for dated, undated in (("a", "b"), ("b", "a")):  # whatever order the files come in
+            self.write(f"{dated}/goodreads_library_export.csv", head + "Momo,Michael Ende,2024/02/03,read\n")
+            self.write(f"{undated}/goodreads_library_export.csv", head + "momo,,,read\nEmma,Jane Austen,,read\nMomo,Someone Else,,read\n")
+            life = self.build()
+            self.assertEqual(life.undated_books, [("Emma", "Jane Austen"), ("Momo", "Someone Else")])
+            self.assertEqual(life.read["books read without a date"], 2)
 
     def test_linkedin_positions(self):
         self.write("Positions.csv", "Company Name,Title,Started On,Finished On\nKran,Designer,Dec 2020,May 2024\n")
@@ -351,6 +362,25 @@ class Formats(unittest.TestCase):
         self.assertIn("Mar 14, 2021", page)
         self.assertIn("Leo", page)
         self.assertNotIn("2021-03-14", page.split("<main>")[1])  # no machine dates on the page
+
+    def test_a_year_is_where_i_lived_and_the_trips_i_took(self):
+        homes = {"2025-04": "Berlin", "2025-05": "Berlin"}
+        japan = {"start": "2025-04-02", "days": 14, "places": ["Tokyo", "Kyoto", "Nara"]}
+        weekend = {"start": "2025-05-03", "days": 1, "places": ["Oslo"]}
+        months = ["2025-04", "2025-05"]
+        self.assertEqual(lifekeeper.where_lines(months, homes, [japan]), ["At home in Berlin.", "A trip to Tokyo and Kyoto, 14 days."])
+        self.assertEqual(lifekeeper.where_lines(months, homes, [weekend, japan]), ["At home in Berlin.", "Trips to Tokyo and Oslo."])
+        self.assertEqual(lifekeeper.where_lines(months, {"2025-04": "Vienna", "2025-05": "Berlin"}, []), ["At home in Vienna, then Berlin."])
+        self.assertEqual(lifekeeper.where_lines(["2024-01"], homes, [japan]), [])
+
+    def test_mostly_is_more_than_half_the_days(self):
+        def said(**days):
+            return lifekeeper.mood_words([("2025-04-01", mood) for mood, n in days.items() for _ in range(n)]).split(" <")[0]
+        self.assertEqual(said(rad=5, meh=5, good=4), "as often very good as okay")
+        self.assertEqual(said(good=8, meh=6), "mostly good")
+        self.assertEqual(said(good=6, meh=4, rad=4), "most often good")
+        self.assertEqual(said(good=2, meh=2, bad=2), "good, okay and bad, the same number of days each")
+        self.assertEqual(lifekeeper.mood_words([("a", "4"), ("b", "3,5")]).split(" <")[0], "3.8 on average")
 
     def test_my_trips(self):
         self.write("notes/my_trips.csv", "from,until,note\n2023-06-02,2023-06-20,By train\n")
