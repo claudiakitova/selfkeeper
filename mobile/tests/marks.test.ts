@@ -50,30 +50,37 @@ test('my marks are read from my words, a colon in a name kept', () => {
   assert.equal(marksOf(store), marksOf(store)); // read once per store, not per answer
 });
 
-test('who I lost touch with never names someone I keep out of Today or who has died', async () => {
+test('who I lost touch with never names someone who has died; someone I keep out of Today is named like anyone', async () => {
   assert.equal(said(await ask("who haven't I talked to in a while", NO_MARKS)), "I haven't written with Daniel Ross since Jun 25, 2024. Group chats are left out.");
+  // the owner's decision, Dec 21, 2026: "Keep X out of Today" only means the app never brings X up by itself
   const lost = await ask("who haven't I talked to in a while");
-  assert.equal(said(lost), 'I wrote with everyone else in my chats in my last three months of data. Group chats are left out.');
-  assert.ok(!names(shown(lost), 'Daniel Ross') && !names(shown(lost), 'Grandpa'));
-  assert.doesNotMatch(said(await ask('с кем я давно не переписывалась')), /Daniel/);
+  assert.equal(said(lost), "I haven't written with Daniel Ross since Jun 25, 2024. Group chats are left out.");
+  const gone = marksOf(withMine({}, mineKey.personGone('Daniel Ross'), 'yes'));
+  assert.equal(said(await ask("who haven't I talked to in a while", gone)), 'I wrote with everyone else in my chats in my last three months of data. Group chats are left out.');
+  assert.doesNotMatch(said(await ask('с кем я давно не переписывалась', gone)), /Daniel/);
 });
 
-test('who I wrote with most or least never counts at someone who has died or that I keep quiet', async () => {
-  assert.equal(said(await ask('who did I talk to most', NO_MARKS)), 'I wrote most with Anna Berg: 1,240 messages. Then Leo Hart (1,122) and Grandpa (821).');
-  const most = await ask('who did I talk to most');
-  assert.equal(said(most), 'I wrote most with Anna Berg: 1,240 messages. Then Leo Hart (1,122) and Mom (732).');
-  assert.ok(!names(shown(most), 'Grandpa') && !names(shown(most), 'Daniel Ross'));
-  assert.doesNotMatch(said(await ask('who did I talk to least')), /Daniel|Grandpa/);
-  assert.doesNotMatch(said(await ask('с кем я больше всего переписывалась')), /Grandpa|дедушк/i);
-  // a month's count of messages names the others only, and the lines of one answer are still the same lines
+test('who I wrote with most or least counts everyone: someone who has died, and someone I keep out of Today', async () => {
+  for (const question of ['who did I talk to most', 'who did I talk to least', 'с кем я больше всего переписывалась']) {
+    assert.equal(said(await ask(question)), said(await ask(question, NO_MARKS)), question);
+  }
+  assert.match(said(await ask('who did I talk to most')), /Grandpa \(821\)/);
+  assert.match(said(await ask('who did I talk to least')), /Daniel Ross/);
   const happened = await ask('what did I do in July 2025?');
-  assert.ok(happened.kind !== 'nothing' && !names(shown(happened), 'Grandpa'));
+  assert.ok(happened.kind !== 'nothing' && names(shown(happened), 'Grandpa'));
   for (const entry of happened.top) if (entry.kind === 'messages') assert.ok(happened.records.includes(entry));
 });
 
-test('the next birthdays leave out someone who has died', async () => {
+test('the next birthdays leave out someone who has died, and name someone I keep out of Today', async () => {
   assert.match(said(await ask('whose birthday is coming up', NO_MARKS)), /Grandpa/);
   assert.equal(said(await ask('whose birthday is coming up')), "The next birthdays are Anna's on March 13 and Mom's on May 9.");
+  // a tester kept Anna out of Today and got "The next birthday is Mom's on May 9" while Anna's came first
+  const anna = marksOf(withMine({}, mineKey.personQuiet('Anna Berg'), 'yes'));
+  assert.equal(said(await ask('whose birthday is coming up', anna)), "The next birthdays are Anna's on March 13, Mom's on May 9 and Grandpa's on June 18.");
+  // asked by name, someone who has died had a birthday: said in the past
+  assert.equal(said(await ask("when is Grandpa's birthday")), "Grandpa's birthday was on June 18, from my notes.");
+  assert.equal(said(await ask("when is Grandpa's birthday", NO_MARKS)), "Grandpa's birthday is on June 18, from my notes.");
+  assert.match(said(await ask('когда у дедушки день рождения')), /^День рождения дедушки был 18 июня/);
 });
 
 test('asking by name is asking: the answer comes, in the past for someone who has died', async () => {
@@ -110,7 +117,7 @@ test('a time in care is never offered when I did not name it', async () => {
   assert.equal(said(await ask("what's the latest", NO_MARKS)), 'My data ends on Aug 28, 2025: these are the newest things I have.');
   assert.equal(said(await ask("what's the latest")), 'These are the newest things I have, up to July 2025.');
   // named, it is answered: the year, and a month inside it
-  assert.equal(said(await ask('who did I talk to most in 2021')), 'In 2021 I wrote most with Leo Hart: 390 messages. Then Anna Berg (169) and Mom (126).');
+  assert.equal(said(await ask('who did I talk to most in 2021')), 'In 2021 I wrote most with Leo Hart: 390 messages. Then Grandpa (172) and Anna Berg (169).');
   assert.ok(shown(await ask('what did I do in August 2025?')).some((entry) => entry.day.startsWith('2025-08')));
   // a care month inside a year I name is still not offered
   const march = marksOf(withMine({}, mineKey.care('2023-06'), 'yes'));
@@ -187,15 +194,13 @@ const OFFERED = [
   'what happened in 2025?', 'who did I talk to most in 2025',
 ];
 
-test('the marks hold: no one I keep out, and no time in care, comes out unless I asked for it by name', async () => {
+test('the marks hold: no time in care comes out unless I asked for it, and nobody I marked is offered by the app itself', async () => {
   const people = /Grandpa|Daniel|дедушк|Дедушк/u;
   const careTime = (entry: Entry) => entry.day.startsWith('2021') || entry.day.startsWith('2025-08');
   const careWords = /2021|August 2025|авгус\S* 2025/u;
   for (const question of OFFERED) {
     const result = await ask(question);
     const lines = shown(result);
-    assert.doesNotMatch(said(result), people, question);
-    assert.ok(!names(lines, 'Grandpa') && !names(lines, 'Daniel Ross'), question);
     assert.ok(!lines.some(careTime), `${question}: ${lines.filter(careTime).map((entry) => entry.day)}`);
     assert.doesNotMatch(said(result), /Aug 2[0-9], 2025|August 2025/u, question);
     assert.ok(!followUps(found, { question, result, writing: false }, marks).some((next) => careWords.test(next)), question);

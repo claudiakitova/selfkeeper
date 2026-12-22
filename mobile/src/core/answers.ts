@@ -53,8 +53,10 @@ export type Reading = {
   asked?: string;
   /** what I wrote in my chats, each reply with the message before it (kind "chat") */
   chats?: Entry[];
-  /** Phone-only (my marks, ask.ts: Marks): true for someone who has died or that I keep out of Today and didn't ask
-   * about by name. They are left out of every list of people: most, least, lost touch, the next birthdays. */
+  /** Phone-only (my marks, ask.ts: Marks): true for someone I said has died and didn't ask about by name. They are
+   * left out of what suggests getting in touch: who I lost touch with, the next birthdays. Counted like anyone in
+   * most and least: by the owner's decision of Dec 21, 2026, "Keep X out of Today" only means the app never brings X up
+   * by itself, so someone kept out of Today is never left out of an answer to what I asked. */
   leftOut?: (name: string) => boolean;
   /** Phone-only: for someone I said has died, the line that says so ("Grandpa died in March 2026."), else null */
   gone?: (name: string) => string | null;
@@ -62,12 +64,6 @@ export type Reading = {
   hidden?: (entry: Entry) => boolean;
 };
 
-
-/** The people's counts without the ones I keep out of lists (Reading.leftOut). */
-function withoutLeftOut(reading: Reading, counts: Map<string, number>): Map<string, number> {
-  const out = reading.leftOut;
-  return out ? new Map([...counts].filter(([name]) => !out(name))) : counts;
-}
 
 /** One or two sentences, and the records behind them, the most telling first. */
 /** `alone`: the sentence says my records don't know, and no records are shown under it. */
@@ -334,8 +330,7 @@ const who: Shape = (found, reading) => {
   if (time === false) return null;
   const counted = countsOfPeople(found, time);
   if (!counted) return null;
-  const { backing } = counted;
-  const [low, high] = [withoutLeftOut(reading, counted.low), withoutLeftOut(reading, counted.high)];
+  const { backing, low, high } = counted;
   const chosen = chosenPeople(low, high, most);
   if (!chosen.length) return null;
   let said = `I wrote ${most ? 'most' : 'least'} with ${chosen[0]}: ${count(low.get(chosen[0]) as number, 'message')}.`;
@@ -889,6 +884,11 @@ const birthday: Shape = (found, reading) => {
       said = russian
         ? `Мой день рождения ${daySaid(first.month, first.day, true)}, это из ${where[1]}.`
         : `My birthday is on ${daySaid(first.month, first.day)}, from ${where[0]}.`;
+    } else if (reading.gone?.(name)) {
+      // Phone-only: someone I said has died had a birthday; it's said in the past
+      said = russian
+        ? `День рождения ${ru.personRu(name, 1)} был ${daySaid(first.month, first.day, true)}, это из ${where[1]}.`
+        : `${capital(whoSaid(first.who))}'s birthday was on ${daySaid(first.month, first.day)}, from ${where[0]}.`;
     } else if (russian) said = `У ${ru.personRu(name, 1)} день рождения ${daySaid(first.month, first.day, true)}, это из ${where[1]}.`;
     else said = `${capital(whoSaid(first.who))}'s birthday is on ${daySaid(first.month, first.day)}, from ${where[0]}.`;
     return { text: said, records: told.map((each) => each.entry) };
@@ -949,7 +949,7 @@ const lostTouch: Shape = (found, reading) => {
   } else if (!has('\\bwho(?:m)?\\b', text) || !has(LOST_TOUCH, text)) return null;
   if (reading.people.length || reading.times.length) return null;
   const end = dataEnd(found, dayOf(reading));
-  // someone who has died or that I keep out of Today is never offered as someone to get back in touch with
+  // someone I said has died is never offered as someone to get back in touch with
   const everyone = people(found).filter((person) => person.last !== null && !reading.leftOut?.(person.name));
   if (!everyone.length || end === null) return null;
   const order = [...everyone].sort((a, b) => (a.last as number) - (b.last as number) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
@@ -2150,8 +2150,7 @@ const whoRu: Shape = (found, reading) => {
   if (time === false) return null;
   const counted = countsOfPeople(found, time);
   if (!counted) return null;
-  const { backing } = counted;
-  const [low, high] = [withoutLeftOut(reading, counted.low), withoutLeftOut(reading, counted.high)];
+  const { backing, low, high } = counted;
   const chosen = chosenPeople(low, high, most);
   if (!chosen.length) return null;
   const verb = past(reading, 'переписывалась', 'переписывался');

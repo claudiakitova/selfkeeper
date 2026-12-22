@@ -1712,11 +1712,13 @@ export function summary(found: Entry[], given: string, today?: string, marks: Ma
   const reading = read(question, today);
   const { times, vague } = timesIn(question, today);
   const { names } = peopleIn(reading, prepare(rest));
-  // my marks (phone-only): the people I didn't ask about by name are left out of lists, and someone who has died is
-  // spoken of as such; with no marks the reading is the computer's
+  // my marks (phone-only): someone I said has died and didn't ask about by name is left out of what suggests getting in
+  // touch, and is spoken of in the past; someone I keep out of Today is answered and counted like anyone (the owner's
+  // decision, Dec 21, 2026: the mark only means the app never brings them up by itself). With no marks the reading is
+  // the computer's.
   const asked = new Set(names.flatMap((each) => [...each]));
-  const people = marks.gone.size || marks.quiet.size
-    ? { leftOut: (name: string) => outOfTouch(marks, name) && !asked.has(name), gone: (name: string) => goneSaid(marks, name) }
+  const people = marks.gone.size
+    ? { leftOut: (name: string) => marks.gone.has(name) && !asked.has(name), gone: (name: string) => goneSaid(marks, name) }
     : {};
   const hidden = careHidden(marks, question, today);
   if (hidden) Object.assign(people, { hidden });
@@ -1884,13 +1886,6 @@ export function careHidden(marks: Marks, question: string, today?: string): ((en
   return (entry) => careOfDay(marks.care, entry.day).some((time) => !named.has(time));
 }
 
-/** The people a question names, as People lists them ("Аня" names Anna Berg): asking by name is asking. */
-function namedPeople(found: Entry[], given: string, today?: string): Set<string> {
-  const { question } = corrected(found, given, today);
-  const { names } = peopleIn(read(question, today), prepare(parts(found).rest));
-  return new Set(names.flatMap((each) => [...each]));
-}
-
 /** What a question names: the people and places in it (with their other spellings, "Аня" for Anna) and any other name
  * it writes with a capital ("Did I ever go to Mars?"), as the search stems them. A line must have one of them to be
  * what I asked for by name. Not a common word ("birthday", "happy"), a time, or a selecting word ("most", "who"). */
@@ -1907,38 +1902,23 @@ function askedWords(found: Entry[], given: string, today?: string): Set<string> 
   return out;
 }
 
-/** "Messages with Leo Hart (39), Grandpa (18)": each name with its count. Null when the line isn't one of those. */
-function talkLine(text: string): [string, string][] | null {
-  if (!text.startsWith('Messages with ')) return null;
-  return [...text.slice('Messages with '.length).matchAll(/(.+?) \(([\d,]+)\)(?:, |$)/gu)].map((found) => [found[1], found[2]]);
-}
-
 /**
- * The lines an answer shows, with the people I keep out of lists left out where I didn't ask about them: their own
- * line ("Grandpa: first message ..., 821 messages") is not shown, and a month's count of messages names the others only.
+ * The lines an answer shows: a line from a time I handle with care that I didn't ask for is left out (`hide`), and the
+ * line of someone I said has died says so. Nobody is left out of a line for a mark: what I ask is answered, about
+ * anyone (the owner's decision, Dec 21, 2026; "Keep X out of Today" only means the app never brings X up by itself).
  * The same line always comes back as the same object, so an answer's lists still share their lines.
  */
-function shownWith(marks: Marks, asked: Set<string>, hide: ((entry: Entry) => boolean) | null) {
-  const out = (name: string) => outOfTouch(marks, name) && !asked.has(name);
+function shownWith(marks: Marks, hide: ((entry: Entry) => boolean) | null) {
   const kept = new Map<Entry, Entry | null>();
   const one = (entry: Entry): Entry | null => {
     if (kept.has(entry)) return kept.get(entry) as Entry | null;
     let shown: Entry | null = entry;
     if (hide?.(entry)) shown = null;
-    else if (entry.kind === 'person') {
+    else if (entry.kind === 'person' && entry.text.includes(': first message ')) {
+      // someone who has died: their line says so, in my words for when
       const name = entry.text.slice(0, entry.text.indexOf(': first message '));
-      if (entry.text.includes(': first message ') && out(name)) shown = null;
-      else {
-        // someone I asked about who has died: their line says so, in my words for when
-        const died = entry.text.includes(': first message ') ? goneSaid(marks, name) : null;
-        if (died) shown = { ...entry, text: `${died} ${entry.text.slice(name.length + 2).replace(/^f/, 'F')}` };
-      }
-    } else if (entry.kind === 'messages') {
-      const names = talkLine(entry.text);
-      if (names?.some(([name]) => out(name))) {
-        const left = names.filter(([name]) => !out(name));
-        shown = left.length ? { ...entry, text: `Messages with ${left.map(([name, n]) => `${name} (${n})`).join(', ')}` } : null;
-      }
+      const died = goneSaid(marks, name);
+      if (died) shown = { ...entry, text: `${died} ${entry.text.slice(name.length + 2).replace(/^f/, 'F')}` };
     }
     kept.set(entry, shown);
     return shown;
@@ -2105,15 +2085,15 @@ export async function answer(
   const shift = instead(found, question, today);
   const then = shift?.then ?? today;
   const backing = said?.records ?? [];
-  // my marks (phone-only): what the answer shows, and what a model is given, leaves out what I didn't ask for. People
-  // I didn't name are left out of lists. A line from a time in care shows only when the question names that time, or
+  // my marks (phone-only): what the answer shows, and what a model is given, leaves out what I didn't ask for. Nobody
+  // is left out for a mark (Dec 21, 2026); someone who has died is said so. A line from a time in care shows only when the question names that time, or
   // when the line has the question's own words ("when did I meet Leo" asks for "Met Leo", whenever it was); never as
   // the closest in time, the same season earlier, the latest, or a row under a count.
-  const people = marks.gone.size > 0 || marks.quiet.size > 0;
+  const people = marks.gone.size > 0;
   const care = careHidden(marks, question, today);
   const asked = care ? askedWords(found, question, today) : null;
   const hide = care && asked ? (entry: Entry) => care(entry) && !words(entry.text).some((word) => asked.has(word)) : null;
-  const shown = people || hide ? shownWith(marks, people ? namedPeople(found, question, today) : new Set(), hide) : (entries: Entry[]) => entries;
+  const shown = people || hide ? shownWith(marks, hide) : (entries: Entry[]) => entries;
   const first = (entries: Entry[]) => shown([...backing, ...related(found, question, said, entries, today).filter((entry) => !backing.includes(entry))]);
   const top = first(rank(found, question, 5, then, marks)).slice(0, 5);
   if (said) Object.assign(extra, { backed: top.filter((entry) => backing.includes(entry)).length });
