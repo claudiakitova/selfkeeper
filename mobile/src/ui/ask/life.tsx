@@ -14,6 +14,7 @@ import type { UndatedSaid } from '../../core/undated.ts';
 import { goTo } from '../go';
 import { Card, Chip, Group, Row, T } from '../kit';
 import { useColors } from '../theme';
+import { Help } from './Help';
 import { Lines, More } from './lines';
 import { ReplyCard, type Tell } from './reply';
 import { langOf, lifeWords, type Lang } from './say.ts';
@@ -31,6 +32,17 @@ export function LifeTurn({ asked, next, ask, tell }: { asked: Asked; next?: stri
   // a title or a count from the Date unknown list answers the question: no "I don't know yet" next to it
   const named = undated.some((one) => one.find);
   const known = undated.length > 0 && reply?.kind === 'unknown';
+  // words that may mean I'm in danger: how to reach a person now, and nothing else on the screen beside it
+  if (reply?.kind === 'help') {
+    return (
+      <Turn>
+        <Mine>{asked.question}</Mine>
+        <View aria-live="polite">
+          <Help lang={lang} />
+        </View>
+      </Turn>
+    );
+  }
   return (
     <Turn>
       <Mine>{asked.question}</Mine>

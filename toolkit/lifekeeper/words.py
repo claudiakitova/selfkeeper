@@ -982,6 +982,65 @@ COMMON |= set("""
 """.split())
 
 
+# More everyday words, longer ones and Russian forms: a word typed right is never read as a name or a town one letter away
+# ("alive" is not "Alice"), nor, in small letters, as a name in the other alphabet («где я рос» is not about Ross).
+ORDINARY = set("""
+accept accident admit adult advice afraid afternoon agree airport alive allow amazed amazing angry animal annoyed
+anxious apart apartment apple argue argued arrive arrived aunt average awake aware awful awkward baked balance
+basement bathroom beach beard beautiful bedroom begged behave belong bigger birth bitter black blame blamed blanket
+blessed block blood board boring borrow bored bother bothered bottle bottom brave bread breakfast breath breathe
+bridge bright broke broken brown brush burned buried calm camping cancel cancer candle candy careful caught cause
+celebrate chair chance cheap cheated check cheer cheered cheese cherry choice choose chose church clean clear climb
+climbed clock clothes cloud coffee college color comfort common complain cooked cooking corner correct count courage
+cousin crazy cream cried cross crowd cruel crying cute dance danced dancing danger darling date dated dating death
+decide decided deep dentist desk dinner dirty divorce divorced doctor double doubt dreamed dress drove drunk early
+earned easier empty engaged enjoy enjoyed escape exam excited exciting expect expensive explain failed faith fallen
+famous farther fault favor fear fight finally finish finished fired fixed floor flower follow foreign forget forgive
+forgot forgotten forth fought freedom fresh fridge fruit funeral funny garden gentle gift given glass goal golden
+grateful great greatest green grief grown guest guilty habit handle hated hating healed health healthy heavy helped
+helping hidden holding honest honey horse hospital hotel huge hungry hurry hurts husband ignore illness injured
+instead invite invited island jealous joined joke joked journey juice jumped kiss kissed kitchen kitten knees language
+laugh laughed lawyer lazy learned lesson letter library light listen loan local lonely loud lovely lover lower lucky
+lunch machine magic marriage married marry maybe meant medal medicine meeting memory mention message middle mirror
+missed missing mistake model moving murder museum nearly neighbor nephew nervous news niece noise normal nurse offer office
+opened option orange order owner paint painted panic paper pardon passed patient peace perfect permission phone photo
+piano piece pilot planned plant plate played playing pleased pocket poem poems poetry police polite politics poor
+popular possible power pray prayed prayer prefer pregnant present pretty price pride prize problem project promise
+promised promoted proposed proud prove public pushed quick quiet quit quote rained raised reached reading reason
+receive recipe refuse regret relax relaxed remind rented repair replied respect restaurant result return revenge
+ridden river rough round rude ruined safety salary salad sauce saved saving scare scared science scream season secret
+seemed seller selfish sense separate serious served seven shake shame share shared sheet shirt shocked shoes shopping
+short shout shower shut sick silence silent silly simple singer single skiing sleepy slowly smart smell smile smiled
+smoke smoked snake social softly solve soul speak special speech spend spent spoke spoken sport square staff stage
+stairs stand stared state station stayed steal stole stolen stone store storm strange street strong studied studio
+study stupid succeed suffer sugar summer super support surgery surprise surprised swear sweet swim swimming table
+talent taste taught teach teacher tears telling terrible thank thick thirsty threw throw thunder ticket tight tired
+tomorrow tonight tooth touch touched tough towel track train travel treat trouble truck truly trust trusted truth
+twice ugly uncle understand university unless upset useful usual vegan video violin visa voice vote waited waiting
+waking warm warned washed wasted wealth wear weather wedding weekend weight weird welcome wheel whether white wife
+window winner winter wished wishes wonder wonderful wooden worry worried worse worst worth wound wrapped younger zero
+жив жива живы живой живая умер умерла умерли умереть смерть смерти похороны рос росла росли вырос выросла выросли
+родом такой такая такое такие такого такую нужен нужна нужно нужны надо можно нельзя должна должен хочу хотела хотел
+могу могла мог люблю любила любил любимый любимая любимое помню помнила помнил забыла забыл забыть забытое рада рад
+боюсь боялась боялся плакала плакал смеялась смеялся веселая веселый злая злой добрая добрый умная умный красивая
+красивый старая старый молодая молодой большая большой маленькая маленький длинная короткая первая второй третий
+последняя последний другая другой другие другое чужой родной родная родители родителей детство детства школа школе
+школы класс классе урок уроки учитель учительница институт университет экзамен диплом работы коллега коллеги начальник
+зарплата деньги денег ключи ключ сумка телефон телефона номер адрес адреса улица улице квартира квартире комната кухня
+кухне окно дверь стол стул кровать машина машине поезд поезда самолет самолете билет билеты больница больнице врач
+врача болит болела болел болезнь лекарство таблетки кровь сердце голова рука нога глаза волосы лицо голос голоса слово
+слова письмо письма книжку песня песни фильма фильмы сериалы музыку танцы танцевала рисовала рисовал рисунок картина
+подарок подарки подарить подарила подарил свадьба свадьбе свадьбы муж мужа мужем жена жены женой сын сына сыном дочь
+дочери ребенок ребенка дети детей внук внучка дядя тетя брат брата братом сестра сестры сестрой дедом деда деду
+дедушки дедушкой бабушки бабушкой мамой маме маму папой папе папу кошка кошки кот кота коту собака собаки собаку имя
+имени фамилия зовут звали возраст старше младше утро утром вечер вечером обед ужин завтрак кофе чай хлеб вода воды
+море моря морем река реки реке гора горы озеро лес лесу дождь снег солнце погода страна город города городе деревня
+деревне дача даче сад саду парк парке театр театре музей кино ресторан ресторане кафе правда ложь ошибка вопрос ответ
+ответа причина смысл смысла мечта мечты мечтала мечтал планы план цель успех победа страшно больно обидно стыдно
+скучно интересно смешно странно трудно легко быстро медленно громко тихо тепло холодно
+""".split())
+
+
 # Russian words of everyday questions beyond COMMON, for reading a Russian question typed in Latin letters back in
 # Cyrillic ("skolko soobshenii ot dedushki").
 QUESTION_WORDS_RU = set("""

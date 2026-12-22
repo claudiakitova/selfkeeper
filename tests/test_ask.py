@@ -109,7 +109,7 @@ class Ask(unittest.TestCase):
         self.assertIn("Aug 2021 · searches · Searched for flights to lisbon", lines)
         self.assertIn("Aug 2021 · time · Time spent: Work (8 h)", lines)
         self.assertIn("Aug 14, 2021 · diary · First evening in Lisbon.", lines)
-        self.assertIn("Aug 2021 · mood · Mood mostly rad (1 day)", lines)
+        self.assertIn("Aug 2021 · mood · Mood mostly very good (1 day)", lines)
 
     def test_feelings_find_moods_and_diaries(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -197,11 +197,11 @@ class Ask(unittest.TestCase):
         self.assertEqual(best("did i ever go to mars", 30), [])  # in lowercase too: a list of trips read as "yes" to testers
 
         # 2. Everyday feelings find the mood diary, not a chat line that says "Happy birthday!!".
-        # "happy" leans one way: the months that were mostly rad, then good, not the earliest month of the year
-        self.assertEqual(lines("was I happy last year?", 1), ["Apr 2025 · mood · Mood mostly rad (14 days)"])
+        # "happy" leans one way: the months with the best average, not the earliest month of the year
+        self.assertEqual(lines("was I happy last year?", 1), ["Mar 2025 · mood · Mood mostly good (14 days)"])
         self.assertNotIn("chat", {record["kind"] for record in best("was I happy last year?", 10)})
         # the mood of those months answers it; a diary line without the feeling word doesn't
-        self.assertEqual(lines("Was I stressed in the spring of 2024?", 1), ["Mar 2024 · mood · Mood mostly good (14 days)"])
+        self.assertEqual(lines("Was I stressed in the spring of 2024?", 1), ["Apr 2024 · mood · Mood most often good (14 days)"])
         self.assertEqual(lines("Was I tired in May 2024?", 1), ["May 2024 · sleep · Slept 5 h 46 min a night on average (31 nights)"])
         self.assertEqual(lines("Как я спала в прошлом году?", 1), ["Jan 2025 · sleep · Slept 7 h 24 min a night on average (31 nights)"])
         self.assertEqual(lines("How many steps did I walk in April 2025?", 1), ["Apr 2025 · steps · 9,514 steps a day on average (30 days)"])
@@ -227,7 +227,7 @@ class Ask(unittest.TestCase):
         self.assertIsNone(ask.outside(best("When did I meet Leo?"), "When did I meet Leo?", today))  # no time asked
         happy = ask.answer(found, "was I happy last year?", today=today)  # the summary first, then the records
         self.assertTrue(happy.startswith("From your numbers (no AI was used): In 2025 I marked my mood on 112 days"))
-        self.assertIn("\n\nRecords that match (no AI was used):\n  Apr 2025 · mood · Mood mostly rad (14 days)", happy)
+        self.assertIn("\n\nRecords that match (no AI was used):\n  Apr 2025 · mood · Mood as often very good as okay (14 days)", happy)
 
         # 5. A question that names a person: their record first, then notes and posts that name them, the monthly
         # counts of messages after those.

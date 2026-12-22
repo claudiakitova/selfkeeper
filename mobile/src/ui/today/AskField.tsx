@@ -1,27 +1,43 @@
 // The app's one field for asking, on Me ("Ask myself"): I type right here, and sending opens Ask with the question
-// already asked. It can also show one question with its answer from my own numbers and two questions about this time
-// of year (today.ts: askExample, dailyQuestions), which open Ask the same way; Today no longer shows them.
+// already asked. Under it three questions to tap, other ones every day (core/offer.ts), made a moment after the screen
+// shows, so Me opens as fast as without them.
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { localDay } from '../../core/dates.ts';
+import type { Life } from '../../core/life.ts';
+import type { Mine } from '../../core/mine.ts';
+import { todaysQuestions } from '../../core/offer.ts';
+import { marksOf } from '../../core/thisday.ts';
 import { listenLanguage } from '../../data/speech';
 import { goTo } from '../go';
-import { Chip, Icon, T } from '../kit';
+import { Chip, Icon } from '../kit';
+import { useLife } from '../LifeContext';
 import { useColors } from '../theme';
 
-export function AskField({
-  questions = [],
-  example = null,
-  field = true,
-  placeholder = 'Ask myself',
-}: {
-  questions?: string[];
-  example?: { question: string; answer: string } | null;
-  /** the app has one field for asking, on Me: Today shows only its example and its questions, which open Ask */
-  field?: boolean;
-  placeholder?: string;
-}) {
+/** Today's questions for the life on the phone, kept while the app is open: coming back to Me makes nothing again. */
+let kept: { life: Life; day: string; mine: Mine; questions: string[] } | null = null;
+
+function useQuestions(): string[] {
+  const { life, files, notes, mine } = useLife();
+  const [questions, setQuestions] = useState<string[]>(() => (kept && kept.life === life ? kept.questions : []));
+  useEffect(() => {
+    if (!life) return undefined;
+    const day = localDay(Date.now());
+    const wait = setTimeout(() => {
+      // a line typed on Me changes `mine`; the questions stay as they are unless a mark of mine changed
+      const same = kept && kept.life === life && kept.day === day && marksOf(kept.mine) === marksOf(mine);
+      if (!kept || !same) kept = { life, day, mine, questions: todaysQuestions({ life, files, notes, mine, today: day }) };
+      setQuestions(kept.questions);
+    }, 0);
+    return () => clearTimeout(wait);
+  }, [life, files, notes, mine]);
+  return questions;
+}
+
+export function AskField({ placeholder = 'Ask myself' }: { placeholder?: string }) {
+  const questions = useQuestions();
   const c = useColors();
   const [canListen] = useState(() => listenLanguage() !== null); // no microphone in Expo Go or a browser
   const [text, setText] = useState('');
@@ -34,7 +50,6 @@ export function AskField({
   };
   return (
     <View style={{ gap: 10 }}>
-      {field ? (
       <View style={[styles.field, { backgroundColor: c.card, borderColor: c.accent, boxShadow: c.shadow }]}>
         <Icon name="search" size={21} color={c.accent} />
         <TextInput
@@ -70,21 +85,6 @@ export function AskField({
           </Pressable>
         ) : null}
       </View>
-      ) : null}
-      {example ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${example.question} ${example.answer}`}
-          accessibilityHint="Opens Ask with this question"
-          onPress={() => ask(example.question)}
-          style={({ pressed }) => [styles.example, { borderLeftColor: c.accent, opacity: pressed ? 0.6 : 1 }]}
-        >
-          <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
-            {example.question}
-          </T>
-          <T kind="small">{example.answer}</T>
-        </Pressable>
-      ) : null}
       {questions.length ? (
         <View style={styles.chips}>
           {questions.map((q) => (
@@ -114,5 +114,4 @@ const styles = StyleSheet.create({
   input: { flex: 1, fontSize: 17, paddingVertical: 18 },
   round: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  example: { gap: 2, paddingVertical: 8, paddingLeft: 12, paddingRight: 4, borderLeftWidth: 3, minHeight: 44, justifyContent: 'center' },
 });

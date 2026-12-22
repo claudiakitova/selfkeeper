@@ -57,10 +57,10 @@ SAID = {
     "When did I last talk to Sofia?": "The last message between Sofia Lind and me was on Aug 24, 2025.",
     "when did I last text my mum": "The last message between Mom and me was on Aug 28, 2025.",
     # mood
-    "when was I happiest": "From January 2023 to August 2025 I marked my mood on 448 days: 2 months were mostly very good, 22 mostly good, 5 mostly okay and 3 mostly bad. My best months were May 2023 and Apr 2025, and my lowest were Dec 2023, Nov 2024 and Jan 2025.",
-    "when was i sad": "From January 2023 to August 2025 I marked my mood on 448 days: 2 months were mostly very good, 22 mostly good, 5 mostly okay and 3 mostly bad. My lowest months were Dec 2023, Nov 2024 and Jan 2025, and my best were May 2023 and Apr 2025.",
-    "was I happy last year?": "In 2025 I marked my mood on 112 days: 1 month was mostly very good, 5 mostly good, 1 mostly okay and 1 mostly bad. My best month was Apr 2025, and my lowest was Jan 2025.",
-    "Was I stressed in the spring of 2024?": "From March to May 2024 I marked my mood on 42 days, and every month was mostly good.",
+    "when was I happiest": "From January 2023 to August 2025 I marked my mood on 448 days: 63 were very good, 182 good, 106 okay, 84 bad and 13 awful. My best months were May 2023, Jun 2023 and Apr 2025, and my lowest were Dec 2023, Jan 2025 and Nov 2023.",
+    "when was i sad": "From January 2023 to August 2025 I marked my mood on 448 days: 63 were very good, 182 good, 106 okay, 84 bad and 13 awful. My lowest months were Dec 2023, Jan 2025 and Nov 2023, and my best were May 2023, Jun 2023 and Apr 2025.",
+    "was I happy last year?": "In 2025 I marked my mood on 112 days: 16 were very good, 48 good, 26 okay, 19 bad and 3 awful. My best months were Apr 2025 and Mar 2025, and my lowest were Jan 2025 and May 2025.",
+    "Was I stressed in the spring of 2024?": "From March to May 2024 I marked my mood on 42 days: 4 were very good, 23 good, 8 okay and 7 bad.",
     "how did I feel in May 2024": "In May 2024 I marked my mood on 14 days, mostly good.",
     # sleep and steps
     "am I sleeping worse than I used to?": "In my latest 3 months with a sleep record, Apr 2025 to Jun 2025, I slept 7 h 16 min a "
@@ -113,10 +113,10 @@ class Answers(unittest.TestCase):
             "which month did I take the most photos": "I took the most photos in April 2025: 27.",
             "where did I work": "I work at Lumen Studio as Senior Designer, since Jun 2024. Before that: Studio Kran and Corner Books.",
             "где я работаю": "Сейчас моя работа: Lumen Studio, Senior Designer, с 2024 года. До этого: Studio Kran и Corner Books.",
-            "what was my best month": "My best months were May 2023 and Apr 2025.",
-            "what was my worst month": "My lowest months were Dec 2023, Nov 2024 and Jan 2025.",
-            "какой был мой самый счастливый месяц": "Мои лучшие месяцы: май 2023 и апрель 2025.",
-            "why did I feel so bad in november": "My lowest November was November 2024: mostly bad.",
+            "what was my best month": "My best month was May 2023. Next come Jun 2023 and Apr 2025.",
+            "what was my worst month": "My lowest month was Dec 2023. Next come Jan 2025 and Nov 2023.",
+            "какой был мой самый счастливый месяц": "Мой лучший месяц: май 2023. Дальше июнь 2023 и апрель 2025.",
+            "why did I feel so bad in november": "My lowest November was November 2023: as often okay as bad.",
             "what did I do on this day": "On this day in 2024 I wrote to Anna Berg: “just got in. thank you for tonight ✨”",
         }
         for question, text in said.items():
@@ -177,7 +177,7 @@ class Answers(unittest.TestCase):
             return sum(int(re.search(r"\((\d+) days?\)", r["text"]).group(1)) for r in of("mood", year))
 
         def moods(year=""):
-            return Counter(re.match(r"Mood mostly (\w+)", r["text"]).group(1) for r in of("mood", year))
+            return Counter(mood for r in of("mood", year) for _, mood in r["moods"])
 
         people = sorted((person(r["text"].split(":")[0]), r["text"].split(":")[0]) for r in of("person") if "(group)" not in r["text"])
         trips = of("trip")
@@ -202,7 +202,7 @@ class Answers(unittest.TestCase):
             "how many messages did I get in 2025": [2025, sum(int(n) for r in of("messages", "2025") for n in re.findall(r"\((\d+)\)", r["text"]))],
             "how many messages did I send Anna in 2020": [2020, monthly("Anna Berg", "2020")],
             "how many msgs with mum in 2021": [2021, monthly("Mom", "2021")],
-            "when was I happiest": [marked(), moods()["rad"], moods()["good"], moods()["meh"], moods()["bad"]],
+            "when was I happiest": [marked(), moods()["rad"], moods()["good"], moods()["meh"], moods()["bad"], moods()["awful"]],
             "was I happy last year?": [2025, marked("2025"), mood_2025["rad"], mood_2025["good"], mood_2025["meh"], mood_2025["bad"]],
             "am I sleeping worse than I used to?": [3, int(sum(sleep[-3:]) / 3) // 60, int(sum(sleep[-3:]) / 3) % 60, len(sleep) - 3,
                                                     int(sum(sleep[:-3]) / (len(sleep) - 3)) // 60, int(sum(sleep[:-3]) / (len(sleep) - 3)) % 60],
@@ -226,7 +226,7 @@ class Answers(unittest.TestCase):
         # "what happened" is answered with the newest records: the latest month first, my own words first in each month
         self.assertEqual(lines("what happened"), ["Aug 2025 · messages · Messages with Anna Berg (24), Leo Hart (17), Mom (14), Grandpa (12), Sofia Lind (5)",
                                                   "Aug 2025 · photos · 2 photos, taken in Berlin (2)",
-                                                  "Aug 2025 · mood · Mood mostly meh (14 days)"])
+                                                  "Aug 2025 · mood · Mood most often okay (14 days)"])
         self.assertEqual([line[:8] for line in lines("what happened", 30)][-1], "Apr 2025")  # the newest months, not April first
         recently = ask.answer(self.found, "what have I been up to recently", today=TODAY)
         self.assertTrue(recently.startswith("Nothing from October to December 2026. My data ends in August 2025. These are the latest.\n"))
@@ -236,9 +236,9 @@ class Answers(unittest.TestCase):
         self.assertEqual(lines("when did I get my cat?", 2), ["Mar 9, 2024 · my note · Adopted Pixel the cat",
                                                              "Mar 2024 · searches · Searched for kitten first week; is my cat allowed cheese; cat names"])
         # a feeling word ranks the moods on its side, not the earliest diary line
-        self.assertEqual(lines("when was i sad"), ["Dec 2023 · mood · Mood mostly bad (14 days)", "Nov 2024 · mood · Mood mostly bad (14 days)",
-                                                   "Jan 2025 · mood · Mood mostly bad (14 days)"])
-        self.assertEqual(lines("was I happy last year?", 1), ["Apr 2025 · mood · Mood mostly rad (14 days)"])
+        self.assertEqual(lines("when was i sad"), ["Dec 2023 · mood · Mood most often bad (14 days)", "Jan 2025 · mood · Mood most often bad (14 days)",
+                                                   "Nov 2023 · mood · Mood as often okay as bad (14 days)"])
+        self.assertEqual(lines("was I happy last year?", 1), ["Mar 2025 · mood · Mood mostly good (14 days)"])
         # a typo is read as the one word of the records it's a letter away from
         self.assertEqual(ask.corrected(self.found, "lisbn", TODAY), ("lisbon", [("lisbn", "lisbon")]))
         self.assertEqual(lines("lisbn", 1), ["Aug 13, 2021 · calendar · Flight to Lisbon"])
@@ -343,7 +343,7 @@ class Answers(unittest.TestCase):
                       top("Why did I change jobs?", 5))
         # 12. "now" is my latest month, said to be the latest
         self.assertEqual(self.summary("am i happy rn"),
-                         "The latest month in my mood diary is August 2025: I marked my mood on 14 days, mostly okay. I have nothing newer.")
+                         "The latest month in my mood diary is August 2025: I marked my mood on 14 days, most often okay. I have nothing newer.")
         # 13. what my records don't know, said plainly with nothing under it
         said = ask.summary(self.found, "wheres grandpa from", TODAY)
         self.assertEqual((said["text"], said["alone"]), ("My data doesn't say where Grandpa is from.", True))
@@ -424,8 +424,8 @@ class Answers(unittest.TestCase):
             "How many steps did I walk in April 2025?": "In April 2025 I walked 9,514 steps a day on average.",
             # 16. two years side by side, and a side my records don't reach
             "was I happier in 2022 or 2024": "My mood diary starts in January 2023 and ends in August 2025, so I have none for 2022. "
-                                             "In 2024, 9 of 12 months were mostly good or better. I can compare 2023 and 2024.",
-            "was I happier in 2023 or 2024": "About the same: 9 of 12 months were mostly good or better in 2023, and 9 of 12 in 2024.",
+                                             "In 2024, 87 of the 168 days I marked were good or better. I can compare 2023 and 2024.",
+            "was I happier in 2023 or 2024": "About the same: 94 of the 168 days I marked were good or better in 2023, and 87 of 168 in 2024.",
             "did I sleep more in 2024 or 2025": "In 2024 I slept 7 h 7 min a night on average, and in 2025 7 h 19 min.",
             "did I take more photos in 2021 or 2022": "I took more photos in 2021: 45, against 36 in 2022.",
             "did I text more in 2021 or 2022": "My chats had more messages in 2021: 975, against 837 in 2022.",
@@ -439,8 +439,8 @@ class Answers(unittest.TestCase):
             "how many ppl did i text in 2023": "In 2023 I wrote with 6 people. The most were Anna Berg (174), Leo Hart (163) and Grandpa (129).",
             # 18. the days I marked my mood, as a person would say it
             "what was my mood in March 2023": "In March 2023 I marked my mood on 14 days, mostly good.",
-            "was I happy in 2024": "In 2024 I marked my mood on 168 days: 9 months were mostly good, 2 mostly okay and 1 mostly bad. "
-                                   "My lowest month was Nov 2024.",
+            "was I happy in 2024": "In 2024 I marked my mood on 168 days: 18 were very good, 69 good, 44 okay, 33 bad and 4 awful. "
+                                    "My best months were Aug 2024, May 2024 and Jun 2024, and my lowest were Jan 2024, Nov 2024 and Dec 2024.",
         }
         for question, sentence in said.items():
             self.assertEqual(self.summary(question), sentence, question)
@@ -448,7 +448,7 @@ class Answers(unittest.TestCase):
     def test_round_four_in_russian(self):
         """Findings 19 to 23: every sentence in the question's language, with Russian cases, family words and places."""
         said = {
-            "какое у меня было настроение в Токио": "Поездка в Токио и в Киото: 5–18 апреля 2025. Апрель 2025 в дневнике настроения: 14 дней, чаще всего «очень хорошо».",
+            "какое у меня было настроение в Токио": "Поездка в Токио и в Киото: 5–18 апреля 2025. За эти дни в дневнике настроения: 7 дней, чаще всего «так себе».",
             "когда я была в Токио": "Я была в Токио 5–18 апреля 2025.",
             "где я была летом 2021": "С июня по август 2021 у меня была поездка: Лиссабон и Синтра (Португалия), 13–21 августа 2021, 9 дней.",
             "where was I in summer 2021": "From June to August 2021 I went to Lisbon and Sintra (Portugal), Aug 13 to 21, 2021, 9 days.",
@@ -456,7 +456,7 @@ class Answers(unittest.TestCase):
             "сколько дней я была в Стамбуле": "В Стамбуле я провела 5 дней: 19–23 мая 2023.",
             "сколько я спала в апреле 2025": "В апреле 2025 я спала в среднем 7 ч 13 мин за ночь.",
             "сколько раз я ездила в Лиссабон": "Я ездила в Лиссабон 2 раза: в августе 2021 и в июле 2022.",
-            "была ли я счастливее в 2022 или 2024": "Мой дневник настроения ведётся с января 2023 по август 2025 года, за 2022 год записей нет. В 2024 году 9 из 12 месяцев в основном «хорошо» или лучше. Могу сравнить 2023 и 2024 годы.",
+            "была ли я счастливее в 2022 или 2024": "Мой дневник настроения ведётся с января 2023 по август 2025 года, за 2022 год записей нет. В 2024 году «хорошо» или лучше было 87 из 168 отмеченных дней. Могу сравнить 2023 и 2024 годы.",
             "сколько у меня сообщений с мамой": "Мы с мамой написали друг другу 732 сообщения.",
             "сколько сообщений от дедушки": "Мы с дедушкой написали друг другу 821 сообщение; по моим данным не видно, кто сколько написал.",
             "когда я последний раз писала маме": "Последнее сообщение между мной и мамой: 28 августа 2025.",
@@ -530,6 +530,23 @@ class Answers(unittest.TestCase):
         self.assertEqual(ask.corrected(self.found, "how many calendar events in 2021", TODAY)[1], [])
         self.assertEqual(ask.corrected(self.found, "what did grandma say", TODAY)[1], [])  # not "grandpa"
         self.assertEqual(ask.corrected(self.found, "did i ever go to brazil", TODAY)[1], [])  # nothing is one letter away
+        for question in ("I cheered when Leo sang", "is Leo alive", "это было с дедом", "он такой", "мне нужна мама", "где я рос"):
+            self.assertEqual(ask.corrected(self.found, question, TODAY), (question, []), question)
+
+    def test_no_apostrophe(self):
+        """"whats my cats name" and "when is moms birthday" are answered like the ones with apostrophes."""
+        for plain, right in (("when is moms birthday", "when is Mom's birthday"), ("whats my cats name", "What's my cat's name?"),
+                             ("when is annas birthday", "When is Anna's birthday?")):
+            one, two = ask.answer(self.found, plain, today=TODAY), ask.answer(self.found, right, today=TODAY)
+            self.assertEqual(one, two, plain)
+
+    def test_a_note_that_only_names_someone_does_not_say_when(self):
+        """"Met Leo: At Anna's birthday party" is not when I met Anna."""
+        note = {"day": "2020-03-14", "kind": "my note", "text": "Met Leo: At Anna's birthday party."}
+        people = [{"day": "2020-01-01", "kind": "person", "text": f"{name}: first message Jan 1, 2020, last message Dec 1, 2025, 90 messages"}
+                  for name in ("Anna Berg", "Leo Hart")]
+        self.assertNotIn("my note says", ask.answer([note, *people], "When did I meet Anna?", today=TODAY).split("Records that match")[0])
+        self.assertIn("my note says", ask.answer([note, *people], "When did I meet Leo?", today=TODAY).split("Records that match")[0])
 
     def test_a_summary_with_no_search_result(self):
         trip = {"day": "2025-04-05", "kind": "trip", "text": "Trip to Tokyo, Kyoto (Japan), Apr 5–18, 2025, 14 days, 26 photos"}

@@ -62,7 +62,7 @@ test('the first answer is short, plain and from the best kind of evidence, with 
   }
   const happiest = await first('when was I happiest');
   assert.ok(happiest.kind === 'answer' && happiest.from === 'counted');
-  assert.equal(happiest.say, 'My best months were May 2023 and Apr 2025, and my lowest were Dec 2023, Nov 2024 and Jan 2025.');
+  assert.equal(happiest.say, 'My best months were May 2023, Jun 2023 and Apr 2025, and my lowest were Dec 2023, Jan 2025 and Nov 2023.');
   assert.match(happiest.full ?? '', /^From January 2023 to August 2025 I marked my mood on 448 days/);
 });
 
@@ -71,9 +71,9 @@ test('the mood app\'s words are said plainly, and a person\'s row is a count, no
   assert.ok(happiest.kind === 'answer');
   const shown = [happiest.say, happiest.full ?? '', ...happiest.lines.map((entry) => entry.text), ...happiest.rest.map((entry) => entry.text)].join(' ');
   assert.doesNotMatch(shown, /\brad\b|\bmeh\b/u);
-  assert.equal(plain({ day: '2023-05', kind: 'mood', text: 'Mood mostly rad (14 days)' }).text, 'A very good month, 14 days marked');
-  assert.equal(plain({ day: '2023-05', kind: 'mood', text: 'Mood mostly meh (14 days)' }).text, 'An okay month, 14 days marked');
-  assert.equal(plain({ day: '2023-05', kind: 'mood', text: 'Mood mostly meh (14 days)' }, true).text, 'Месяц так себе, отмечено дней: 14');
+  assert.equal(plain({ day: '2023-05', kind: 'mood', text: 'Mood mostly rad (14 days)' }).text, 'Mostly very good, 14 days marked');
+  assert.equal(plain({ day: '2023-05', kind: 'mood', text: 'Mood mostly meh (14 days)' }).text, 'Mostly okay, 14 days marked');
+  assert.equal(plain({ day: '2023-05', kind: 'mood', text: 'Mood mostly meh (14 days)' }, true).text, 'В основном «так себе», отмечено дней: 14');
   assert.equal(
     plain({ day: '2020-03-01', kind: 'person', text: 'Grandpa: first message Mar 1, 2020, last message Aug 28, 2025, 821 messages' }).text,
     'Grandpa: 821 messages, Mar 2020 to Aug 2025',
@@ -100,14 +100,14 @@ test('the testers\' confident wrong tops: answered when the data has it, "I don\
     ['who is my best friend', "I haven't said who my best friend is. I wrote most with Anna Berg: 1,240 messages."],
     ['which month did I take the most photos', 'I took the most photos in April 2025: 27.'],
     ['where did I work', 'I work at Lumen Studio as Senior Designer, since Jun 2024. Before that: Studio Kran and Corner Books.'],
-    ['what was my best month', 'My best months were May 2023 and Apr 2025.'],
+    ['what was my best month', 'My best month was May 2023. Next come Jun 2023 and Apr 2025.'],
     ['how many people are in my life', 'I wrote with 6 people in my chats. The most were Anna Berg (1,240), Leo Hart (1,122) and Grandpa (821).'],
-    ['why did I feel so bad in november', 'My lowest November was November 2024: mostly bad.'],
+    ['why did I feel so bad in november', 'My lowest November was November 2023: as often okay as bad.'],
     ['what did I do on this day', 'On this day in 2022 I wrote to Anna Berg: “yes, but I\'m only halfway through the book”'],
     ['where was I born', "I don't know yet. My data doesn't say where I was born."],
     ['where did I grow up', "I don't know yet. My data doesn't say where I grew up."],
     ['what is my mom\'s name', "I don't know yet. My data doesn't say who my parents are."],
-    ['did I ever go to Paris', "I don't know yet. Nothing in my life matches that yet."],
+    ['did I ever go to Paris', "I don't know yet. Nothing here says so."],
   ];
   for (const [question, answer_] of expected) assert.equal(say(await first(question)), answer_, question);
   const born = await first('where was I born');

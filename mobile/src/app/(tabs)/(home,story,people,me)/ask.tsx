@@ -19,11 +19,17 @@ import { AccessibilityInfo, Keyboard, KeyboardAvoidingView, Platform, StyleSheet
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MODEL_NAME, modelStatus, PHONE_CHARS, writeOnPhone, type ModelStatus } from '../../../../modules/on-device-model';
-import { answer, examples, goneSaid } from '../../../core/ask.ts';
-import { marksOf, ownRecords, withOwn } from '../../../core/mywords.ts';
-import { lead, type LeadLife } from '../../../core/lead.ts';
-import { askLife, landing, questionById } from '../../../core/questions.ts';
+import { answer, examples, goneSaid, type Entry } from '../../../core/ask.ts';
+import { firstAnswer, lifeToAsk } from '../../../core/asked.ts';
+import { myName } from '../../../core/me.ts';
+import { marksOf } from '../../../core/mywords.ts';
+import { danger, helpWords } from '../../../core/danger.ts';
+import type { LeadLife, Reply } from '../../../core/lead.ts';
+import { SAMPLE_PERSON } from '../../../core/sample.ts';
+import { askKey, askLife, landing, questionById, yearProblem } from '../../../core/questions.ts';
 import { count, localDay } from '../../../core/dates.ts';
+import { linesFor, pairsFor } from '../../../core/drafting.ts';
+import { calledNames } from '../../../core/people.ts';
 import { draft, first, pairs, type First, type Turn } from '../../../core/twin.ts';
 import { undatedFor, undatedLine } from '../../../core/undated.ts';
 import { boxWords, messagesToTry, whoCanWrite } from '../../../ui/ask/box.ts';
@@ -55,16 +61,19 @@ const announce = (text: string | undefined) => {
 };
 
 /** What a screen reader says when the first answer comes. */
-function spoken(reply: ReturnType<typeof lead> | undefined): string | undefined {
+function spoken(reply: Reply | undefined): string | undefined {
   if (!reply || reply.kind === 'written') return undefined;
   if (reply.kind === 'answer') return reply.say;
   if (reply.kind === 'unknown') return reply.why;
+  if (reply.kind === 'help') return undefined; // said by the screen, in the question's language
   return reply.quote ? `${reply.quote.who}: ${reply.quote.said}` : (reply.note ?? undefined);
 }
 
+const NONE: Entry[] = [];
+
 export default function Ask() {
   const given = useLocalSearchParams<{ q?: string; listen?: string; reply?: string; say?: string; first?: string }>();
-  const { life, files, notes, source, mine, setMine, saveNote } = useLife();
+  const { life, files, notes, source, me, myNameTyped, mine, setMine, saveNote } = useLife();
   const c = useColors();
   const insets = useSafeAreaInsets();
   const header = useHeaderHeight();
@@ -77,28 +86,34 @@ export default function Ask() {
   const params = gone ? { ...given, reply: undefined, first: undefined, say: undefined } : given;
 
   // ---------- what there is to ask, and to answer from ----------
-  // what I typed about my days, my answers to the app's questions and who people are to me are lines of my life too
-  // (core/mywords.ts); the same list while those words stay the same, so a new mark doesn't make Ask read my life again
   const asks = useMemo(() => askLife(life), [life]);
   const [today] = useState(() => localDay(Date.now())); // the day the screen opened
-  const own = useMemo(() => {
-    if (!life) return [];
-    const firsts = new Map(life.people.map((person) => [person.name, person.first]));
-    return ownRecords(mine, asks, (name) => firsts.get(name), today);
-  }, [mine, asks, life, today]);
-  const found = useMemo(() => (life ? withOwn(sharedRecords(files, life, notes), own) : []), [life, files, notes, own]);
+  const replies = useMemo(() => pairs(files), [files]);
+  // everything the first answer needs: the lines, what I typed, today, the people and their words to me (core/asked.ts)
+  const leadLife = useMemo<LeadLife | null>(() => {
+    if (!life) return null;
+    const name = source === 'sample' ? SAMPLE_PERSON : myName(myNameTyped ? [myNameTyped] : me, files.me);
+    return lifeToAsk({ life, files, notes, mine, today, name, records: sharedRecords(files, life, notes), pairs: replies });
+  }, [life, files, notes, mine, today, replies, source, me, myNameTyped]);
+  const found = leadLife?.found ?? NONE;
   const tries = useMemo(
     () => (life ? examples(life, source === 'sample' ? 'When did I meet Leo?' : undefined, found, marks) : []),
     [life, source, found, marks],
   );
-  const replies = useMemo(() => pairs(files), [files]);
-  // what the first answer needs besides the lines: what I typed, today, the people and their words to me (core/lead.ts)
-  const leadLife = useMemo<LeadLife | null>(
-    () => (life ? { found, mine, today, people: life.people, pairs: replies } : null),
-    [life, found, mine, today, replies],
-  );
   // my replies are already here, as what I answered before: the lines of my life come without the chat lines
   const lines = useMemo(() => (life ? sharedRecords(files, life, notes, false) : []), [life, files, notes]);
+  // what a draft for one person is made from: nothing of someone who has died or is kept out of Today, and nothing from a
+  // time in care (core/drafting.ts)
+  const linesOf = useCallback(
+    (who: string | null) => {
+      const all = life?.people ?? [];
+      return linesFor(lines, who, marks, (name) => {
+        const one = all.find((person) => person.name === name);
+        return one ? calledNames(mine, one, all) : [];
+      });
+    },
+    [lines, life, marks, mine],
+  );
   // who a message can be from, and messages I got to try: never someone who has died or that I keep out of Today
   const people = useMemo(() => whoCanWrite(replies, marks), [replies, marks]);
   const received = useMemo(() => messagesToTry(replies, marks), [replies, marks]);
@@ -113,6 +128,7 @@ export default function Ask() {
   // with someone chosen, only what they really wrote: an example never puts words in another person's mouth
   const messages = (person ? received.filter((one) => one.person === person) : received).slice(0, 3);
   const next = useRef(1);
+  const before = useRef<string | undefined>(undefined); // the last question, for "there" and "her" in the next one
   const fromLink = useRef(false);
   const keyboard = useKeyboardUp();
   const field = useRef<TextInputInstance>(null);
@@ -123,14 +139,14 @@ export default function Ask() {
   const [openingWriting, setOpeningWriting] = useState(false);
   const [openingFailed, setOpeningFailed] = useState(false);
   useEffect(() => {
-    if (writeFirst && params.reply) first(replies, params.reply).then(setOpening);
-  }, [writeFirst, params.reply, replies]);
+    if (writeFirst && params.reply) first(pairsFor(replies, params.reply, marks), params.reply).then(setOpening);
+  }, [writeFirst, params.reply, replies, marks]);
   const writeOpening = async () => {
     if (!params.reply) return;
     setOpeningWriting(true);
     setOpeningFailed(false);
     try {
-      setOpening(await first(replies, params.reply, writeOnPhone, PHONE_CHARS));
+      setOpening(await first(pairsFor(replies, params.reply, marks), params.reply, writeOnPhone, PHONE_CHARS));
     } catch {
       setOpeningFailed(true);
     }
@@ -150,24 +166,33 @@ export default function Ask() {
       const show = (change: Partial<Asked>) => setAsked((all) => all.map((one) => (one.id === id ? { ...one, ...change } : one)));
       setAsked((all) => [...all, { id, question, result: null, writing: false, failed: false }]);
       setText('');
-      const matches = await answer(found, question, undefined, Infinity, 30, undefined, marks);
-      const first = leadLife ? lead(matches, question, leadLife, marks) : undefined;
-      const undated = undatedFor(files, question, langOf(question) === 'ru', today); // shows and books without a date
+      if (!leadLife) return;
+      // the names I call people by are read as my chats have them («дед» is Grandpa); the question shows as I typed it
+      const { meant, matches, reply: first } = await firstAnswer(question, leadLife, before.current);
+      before.current = meant;
+      if (first.kind === 'help') {
+        // words that may mean I'm in danger: how to reach a person now. No titles, no notes, and no AI after it
+        show({ result: matches, reply: first });
+        announce(helpWords(langOf(question) === 'ru').calm);
+        return;
+      }
+      // shows and books without a date, unless the answer counted them already
+      const undated = first.kind === 'answer' && first.titles ? [] : undatedFor(files, question, langOf(question) === 'ru', today, mine);
       show({ result: matches, reply: first, undated });
       const listed = undated[0];
-      announce((listed && first?.kind === 'unknown' ? `${listed.title}. ${listed.detail}` : spoken(first)) ?? lifeWords(langOf(question), MODEL_NAME).nothing);
+      announce((listed && first.kind === 'unknown' ? `${listed.title}. ${listed.detail}` : spoken(first)) ?? lifeWords(langOf(question), MODEL_NAME).nothing);
       const now = await modelStatus();
       setStatus(now);
-      // a feeling is held, not answered: the phone's AI doesn't write over it
-      if (matches.kind === 'nothing' || now !== 'ready' || first?.kind === 'held') return;
+      // a feeling is held, not answered, and what my own words and marks settle is settled: the phone's AI writes over neither
+      if (matches.kind === 'nothing' || now !== 'ready' || first.kind === 'held' || ((first.kind === 'answer' || first.kind === 'unknown') && first.sure)) return;
       show({ writing: true });
       try {
-        show({ result: await answer(found, question, writeOnPhone, PHONE_CHARS, 30, undefined, marks), writing: false });
+        show({ result: await answer(found, meant, writeOnPhone, PHONE_CHARS, 30, undefined, marks), writing: false });
       } catch {
         show({ writing: false, failed: true });
       }
     },
-    [found, marks, leadLife, files, today],
+    [found, marks, leadLife, files, today, mine],
   );
 
   // what only I can tell, kept where the question card keeps its answers (core/questions.ts: landing), so the same
@@ -181,10 +206,21 @@ export default function Ask() {
         hint: asked.hint || (id.startsWith('person:') ? 'A few words' : ''),
         askYear: Boolean(asked.askYear),
         keep: (words, year) => {
+          // a year that can't be is said, and nothing is kept until it's right, as on the question's own page
+          const wrong = yearProblem(asked, words, year, asks, mine, today);
+          if (wrong) {
+            announce(wrong);
+            return wrong;
+          }
           const land = landing(asked, words, year, asks, mine, today);
-          if (land.note) saveNote({ id: newId(), ...land.note });
+          if (land.note) {
+            const id = newId();
+            saveNote({ id, ...land.note });
+            setMine(askKey.note(asked.id), id); // so correcting or removing the answer does the same to the note
+          }
           for (const [key, value] of land.keep) setMine(key, value);
           announce(land.said);
+          return null;
         },
         again: () => ask(question),
       };
@@ -197,15 +233,21 @@ export default function Ask() {
     if (!message) return;
     settle(field.current);
     const id = next.current++;
+    const from = pairsFor(replies, who, marks);
+    const mineOf = linesOf(who);
     const show = (change: Partial<Said>) => setSaid((all) => all.map((one) => (one.id === id ? { ...one, ...change } : one)));
     // what I answered before shows at once
-    const first: Said = { id, message, person: who, result: await draft(replies, lines, message, undefined, who), writing: false, failed: false };
+    const first: Said = { id, message, person: who, result: await draft(from, mineOf, message, undefined, who), writing: false, failed: false };
     // what the same person wrote before, and the replies drafted to it, for my twin to keep to the talk
     const before: Turn[] = said.flatMap((one): Turn[] =>
       one.person === who && one.result.kind === 'written' ? [[one.message, one.result.text]] : [],
     );
     setSaid((all) => [...all, first]);
     setText('');
+    if (first.result.kind === 'danger') {
+      announce(helpWords(langOf(message) === 'ru').worried);
+      return; // no draft for a message like that
+    }
     if (first.result.kind !== 'nothing' && first.result.examples.length) {
       announce(`${twinWords(langOf(message), MODEL_NAME, first.result).heading}: ${first.result.examples[0].reply}`);
     } else announce(twinWords(langOf(message), MODEL_NAME).never);
@@ -215,7 +257,7 @@ export default function Ask() {
     if (now !== 'ready') return;
     show({ writing: true });
     try {
-      show({ result: await draft(replies, lines, message, writeOnPhone, who, before, PHONE_CHARS), writing: false });
+      show({ result: await draft(from, mineOf, message, writeOnPhone, who, before, PHONE_CHARS), writing: false });
     } catch {
       show({ writing: false, failed: true });
     }
@@ -232,7 +274,8 @@ export default function Ask() {
       fromLink.current = true;
       reply(params.say, params.reply || null);
     } else if (params.q) {
-      if (!found.length && !undatedLine(files)) return; // titles without a date can be asked about too
+      // titles without a date can be asked about too, and words that may mean I'm in danger wait for nothing
+      if (!found.length && !undatedLine(files, mine) && !danger(params.q)) return;
       fromLink.current = true;
       ask(params.q);
     } else if (params.listen) {
@@ -245,18 +288,25 @@ export default function Ask() {
   const lastAsked = asked.length ? asked[asked.length - 1] : null;
   // the questions to ask next search my life: once per answer, not on every letter typed in the box
   // a feeling held gets no questions about months and counts
-  const more = useMemo(() => (lastAsked && lastAsked.reply?.kind !== 'held' ? followUps(found, lastAsked, marks) : []), [found, lastAsked, marks]);
+  // nor do "I don't know yet" and what my own words settle: the closest lines' months have nothing to do with "who am I"
+  const more = useMemo(() => {
+    const first = lastAsked?.reply;
+    if (!lastAsked || first?.kind === 'held' || first?.kind === 'help' || first?.kind === 'unknown' || (first?.kind === 'answer' && first.sure)) return [];
+    return followUps(found, lastAsked, marks);
+  }, [found, lastAsked, marks]);
   // the screen is named for what the box does now
   const mode = drafting ? (writeFirst && !said.length ? 'first' : 'reply') : 'ask';
-  const words = boxWords({ mode, person, drafted: said.length, asked: asked.length, listening });
+  const words = boxWords({ mode, writes: status === 'ready', person, drafted: said.length, asked: asked.length, listening });
   if (!life) return <Loading />;
   const turns = [
     ...asked.map((one) => ({ id: one.id, node: <LifeTurn asked={one} ask={ask} tell={tell} next={one === lastAsked && !said.some((s) => s.id > one.id) ? more : undefined} /> })),
     ...said.map((one) => ({ id: one.id, node: <TwinTurn said={one} /> })),
   ].sort((a, b) => a.id - b.id);
+  // after words that may mean I'm in danger, nothing else is offered
+  const held = lastAsked?.reply?.kind === 'help' && !said.some((one) => one.id > lastAsked.id);
   // Draft my reply shows before the first question, and stays once I came for it (from a person, from My twin, or
   // after a first draft). Under an answer about something else it would only be in the way.
-  const canDraft = replies.length > 0 && (asked.length === 0 || drafting || said.length > 0 || params.reply !== undefined);
+  const canDraft = !held && replies.length > 0 && (asked.length === 0 || drafting || said.length > 0 || params.reply !== undefined);
 
   return (
     <KeyboardAvoidingView
@@ -284,9 +334,13 @@ export default function Ask() {
           ) : drafting ? (
             <>
               <View style={{ gap: 6 }}>
-                <T>Someone wrote to me? I paste the message below, and Selfkeeper drafts my reply the way I&apos;d write it.</T>
+                <T>
+                  {status === 'ready'
+                    ? "Someone wrote to me? I paste the message below, and Selfkeeper drafts my reply the way I'd write it."
+                    : 'Someone wrote to me? I paste the message below, and see how I answered a message like it before.'}
+                </T>
                 <T kind="small" soft>
-                  {`It has read ${count(replies.length, 'reply', 'replies')} I wrote to ${count(people.length, 'person', 'people')}.`}
+                  {`It looks through ${count(replies.length, 'reply', 'replies')} I wrote to ${count(people.length, 'person', 'people')}.`}
                 </T>
               </View>
               {messages.length ? (
@@ -347,7 +401,7 @@ export default function Ask() {
             <DraftBar
               on={drafting}
               writes={status === 'ready'}
-              title={mode === 'first' && person ? `Write first to ${person}` : undefined}
+              first={mode === 'first' ? person : null}
               toggle={() => setDrafting(!drafting)}
               people={people}
               person={person}

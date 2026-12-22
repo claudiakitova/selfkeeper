@@ -144,12 +144,14 @@ test('the phone keeps the latest replies, in the order found', () => {
 });
 
 test('the reply box stays a reply box until I close it, and the screen says which mode it is in', () => {
-  const reply = boxWords({ mode: 'reply', person: null, drafted: 0, asked: 0 });
+  // without the phone's own AI nothing is drafted, so no word says it is (the button on a person's page says the same)
+  assert.equal(boxWords({ mode: 'reply', person: 'Leo Hart', drafted: 0, asked: 0 }).title, 'Help me answer');
+  const reply = boxWords({ mode: 'reply', writes: true, person: null, drafted: 0, asked: 0 });
   assert.deepEqual([reply.title, reply.placeholder, reply.action, reply.returnKey], ['Draft my reply', 'Paste the message I got', 'Show how I’d answer', 'go']);
   assert.equal(boxWords({ mode: 'reply', person: 'Leo Hart', drafted: 0, asked: 0 }).placeholder, 'Paste what Leo Hart wrote');
   // after a draft (and after a question asked before it) the box is still for a message
   for (const asked of [0, 2]) {
-    const after = boxWords({ mode: 'reply', person: 'Leo Hart', drafted: 1, asked });
+    const after = boxWords({ mode: 'reply', writes: true, person: 'Leo Hart', drafted: 1, asked });
     assert.deepEqual([after.title, after.placeholder], ['Draft my reply', 'Paste another message']);
   }
   // closed with the x: Ask at once, even before a question
@@ -220,7 +222,8 @@ test('writing first shows how I wrote to them last, and a model drafts from that
 });
 
 test('the box in write-first mode says I write first, and a pasted answer turns it into a reply', () => {
-  const opening = boxWords({ mode: 'first', person: 'Daniel Ross', drafted: 0, asked: 0 });
+  assert.equal(boxWords({ mode: 'first', person: 'Daniel Ross', drafted: 0, asked: 0 }).title, 'How I wrote to Daniel Ross');
+  const opening = boxWords({ mode: 'first', writes: true, person: 'Daniel Ross', drafted: 0, asked: 0 });
   assert.deepEqual([opening.title, opening.placeholder], ['Write first', 'When Daniel Ross answers, paste it here']);
-  assert.equal(boxWords({ mode: 'first', person: 'Daniel Ross', drafted: 1, asked: 0 }).title, 'Draft my reply');
+  assert.equal(boxWords({ mode: 'first', writes: true, person: 'Daniel Ross', drafted: 1, asked: 0 }).title, 'Draft my reply');
 });

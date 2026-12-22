@@ -81,7 +81,8 @@ export default function HardDay() {
         {day.addNumber ? <Button title={`Add a number for ${day.addNumber.shown}`} kind="quiet" onPress={() => pageOf(day.addNumber!.name)} /> : null}
       </View>
 
-      {/* the row about urgent help goes here, last on the page */}
+      {/* last on the page: how to reach a person now, when it is more than a hard day (ui/ask/Help.tsx) */}
+      <Button title="I need urgent help" icon="phone" kind="quiet" onPress={() => goTo('/help')} />
     </Screen>
   );
 }

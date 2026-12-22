@@ -148,6 +148,7 @@ export function replyWords(lang: Lang) {
     return {
       unknown: 'Я пока не знаю.',
       close: 'Близко, но не ответ',
+      more: (n: number) => `Показать ещё ${n}`,
       everything: 'Показать всё',
       fewer: 'Свернуть',
       save: 'Сохранить',
@@ -166,6 +167,7 @@ export function replyWords(lang: Lang) {
   return {
     unknown: 'I don’t know yet.',
     close: 'Close, but not an answer',
+    more: (n: number) => `Show ${n} more`,
     everything: 'See everything',
     fewer: 'Show less',
     save: 'Save',

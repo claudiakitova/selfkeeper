@@ -23,12 +23,15 @@ export type BoxWords = {
 
 export function boxWords({
   mode,
+  writes = false,
   person,
   drafted,
   asked,
   listening = false,
 }: {
   mode: Mode;
+  /** the phone's own AI is there to write a draft; without it the screen shows what I wrote before, and never says "draft" */
+  writes?: boolean;
   /** who wrote the message, when I said */
   person: string | null;
   /** how many messages were pasted so far */
@@ -50,13 +53,13 @@ export function boxWords({
   if (mode === 'first' && !drafted) {
     return {
       ...reply,
-      title: 'Write first',
+      title: writes ? 'Write first' : person ? `How I wrote to ${person}` : 'How I wrote before',
       placeholder: person ? `When ${person} answers, paste it here` : 'When they answer, paste it here',
     };
   }
   return {
     ...reply,
-    title: 'Draft my reply',
+    title: writes ? 'Draft my reply' : 'Help me answer',
     placeholder: drafted ? 'Paste another message' : person ? `Paste what ${person} wrote` : 'Paste the message I got',
   };
 }
