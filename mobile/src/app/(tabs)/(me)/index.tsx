@@ -226,7 +226,7 @@ export default function Me() {
       <Group>
         <Row icon="plus" tint="watch" title="Add to my digital self" detail={progressLine(built)} onPress={() => router.push('/more')} />
         <Row icon="lock" tint="book" title="What's kept, and privacy" detail="Everything it read. Selfkeeper sends nothing" onPress={() => router.push('/kept')} />
-        <Row icon="moon" tint="plain" title="Settings" detail="Dark mode, my photos, starting over" onPress={() => router.push('/settings')} last />
+        <Row icon="moon" tint="plain" title="Settings" detail={!sample && usesPhotos ? 'Dark mode, my photos, starting over' : 'Dark mode, starting over'} onPress={() => router.push('/settings')} last />
       </Group>
     </Screen>
   );

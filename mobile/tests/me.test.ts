@@ -67,7 +67,7 @@ test('three numbers: photos, messages and countries, or the next ones this life 
 });
 
 test('progress in a line, and the next step in a sentence', () => {
-  // always "12 of 12 services", so it doesn't read as a total of everything read ("22 kinds of things")
+  // always "12 of 12 services", the one count of services every screen shows
   assert.equal(progressLine(building(life.read, true)), `My photos and ${SOURCES.length} of ${SOURCES.length} services are in`);
   // never "0 of 12": it reads as failing on the first day
   assert.equal(progressLine(building(new Map(), false)), 'My digital self starts here · next: Photos');
@@ -170,9 +170,9 @@ test("What's kept: each kind with its months and where it came from, in words a 
   assert.equal(line('photos')?.from, "From this phone's photo library");
   assert.equal(line('Telegram chats')?.line, '5 Telegram chats'); // chats count by person, not by app: no months
   assert.ok(!kinds.some((kind) => kind.what.endsWith('left out')));
-  // the total names what it counts, so it doesn't look like it disagrees with "12 of 12 services"
-  assert.equal(keptTotal(kinds, 12), '22 kinds of things, from my photos, 12 services and 3 other apps');
-  assert.equal(keptTotal(kinds.filter((kind) => kind.what === 'photos'), 0), '1 kind of thing, from my photos');
+  // the total names what it counts, and says the same 12 as "12 of 12 services"
+  assert.equal(keptTotal(kinds, 12), 'From my photos, 12 services and 3 other apps');
+  assert.equal(keptTotal(kinds.filter((kind) => kind.what === 'photos'), 0), 'From my photos');
   assert.equal(keptTotal([], 0), 'Nothing yet');
 });
 

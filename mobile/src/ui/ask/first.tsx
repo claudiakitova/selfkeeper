@@ -74,7 +74,7 @@ export function WriteFirst({
         <Card>
           <T kind="subheading">{`I have no replies to ${person} on this phone`}</T>
           <T kind="small" soft>
-            My twin learns from my replies in chats with one person at a time. With none to {person}, there&apos;s nothing to
+            Selfkeeper learns from my replies in chats with one person at a time. With none to {person}, there&apos;s nothing to
             start from yet.
           </T>
         </Card>

@@ -64,16 +64,6 @@ export function topNumbers(life: Life | null, countries: number): Figure[] {
     .map(([n, one, many]) => ({ n: thousands(n), what: n === 1 ? one : many }));
 }
 
-/** How much of my digital self is in, naming what is counted: "My photos and 3 of 12 services added", always "of", so
- * it reads as a count of services and not of everything read. The services I said I don't use aren't counted. */
-export function addedWords(b: Building): string {
-  const services = b.parts.filter((part) => part.id !== 'photos' && part.state !== 'skip');
-  const added = services.filter((part) => part.state === 'in').length;
-  const photos = b.parts.some((part) => part.id === 'photos' && part.state === 'in');
-  const of = `${added} of ${services.length}`;
-  return photos ? `My photos and ${of} services added` : `${of} services added, my photos not yet`;
-}
-
 /** "My photos and WhatsApp are in · next: Telegram", the line under "Add to my digital self" on Me: said the way
  * progress.ts inWords says it, by names until three services are in, since "0 of 12" reads as failing. */
 export function progressLine(b: Building): string {
@@ -264,15 +254,16 @@ export function keptKinds(life: Life): KeptKind[] {
 }
 
 /**
- * The line over everything read: "22 kinds of things, from my photos and 12 services", and the other apps when some
- * kinds came from apps that aren't among the services (a mood diary, Apple Health, a time tracker).
+ * The line over everything read: "From my photos and 12 services", and the other apps when some kinds came from apps
+ * that aren't among the services (a mood diary, Apple Health, a time tracker). It counts services the way Me and Add do,
+ * and nothing else, so the three never show different numbers.
  */
 export function keptTotal(kinds: KeptKind[], services: number): string {
   if (!kinds.length) return 'Nothing yet';
   const photos = kinds.some((kind) => kind.what === 'photos');
   const apps = new Set(kinds.map((kind) => KINDS[kind.what]?.app).filter((app): app is string => Boolean(app) && app !== 'me'));
   const parts = [photos ? 'my photos' : '', services ? count(services, 'service') : '', apps.size ? count(apps.size, 'other app') : ''].filter(Boolean);
-  return `${count(kinds.length, 'kind of thing', 'kinds of things')}${parts.length ? `, from ${joined(parts)}` : ''}`;
+  return parts.length ? `From ${joined(parts)}` : 'From files I added';
 }
 
 /** What wasn't read, and why, in a sentence each: what was left out while reading, then what was skipped. */

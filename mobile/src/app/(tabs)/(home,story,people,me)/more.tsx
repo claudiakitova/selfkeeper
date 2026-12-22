@@ -190,9 +190,12 @@ function StageHeading({ stage, n }: { stage: Stage; n: number }) {
         <T kind="heading" style={{ flex: 1 }}>
           {title}
         </T>
-        <T kind="small" soft>
-          {n}
-        </T>
+        {/* what's in has no number: photos and 12 services make 13 lines, under a card that says 12 */}
+        {stage === 'in' ? null : (
+          <T kind="small" soft>
+            {n}
+          </T>
+        )}
       </View>
       {detail ? (
         <T kind="small" soft>

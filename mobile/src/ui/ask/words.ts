@@ -13,12 +13,12 @@ export const LIFE_WORDS: ModelWords = {
   downloading: `${MODEL_NAME} is still downloading. Until it’s ready, Selfkeeper shows what matches.`,
 };
 
-/** What the phone's own AI can do for my twin. */
+/** What the phone's own AI can do for a reply drafted for me. */
 export const TWIN_WORDS: ModelWords = {
   ready: `${MODEL_NAME} writes the reply on this phone, from my own replies.`,
-  off: 'Turn on Apple Intelligence in Settings, and my twin will write new replies too.',
+  off: 'Turn on Apple Intelligence in Settings, and Selfkeeper will write new replies too.',
   downloadable: 'Gemini Nano can write new replies on this phone. Android downloads it from Google, once.',
-  downloading: `${MODEL_NAME} is still downloading. Until it’s ready, my twin shows what I answered before.`,
+  downloading: `${MODEL_NAME} is still downloading. Until it’s ready, Selfkeeper shows what I answered before.`,
 };
 
 /** What to say when the microphone heard nothing. */

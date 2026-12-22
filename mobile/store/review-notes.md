@@ -38,5 +38,5 @@ Already answered in the app (`usesNonExemptEncryption: false` in `app.json`): th
 
 ## Age rating
 
-Answer "None" or "No" to every question. The rating is 4+.
+Answer "None" or "No" to every question except "Health or wellness topics", which is "Yes": the app shows sleep, steps, moods and period dates from files the person adds. The rating is 9+.
 

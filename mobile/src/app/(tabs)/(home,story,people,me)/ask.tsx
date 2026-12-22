@@ -281,9 +281,9 @@ export default function Ask() {
           ) : drafting ? (
             <>
               <View style={{ gap: 6 }}>
-                <T>Someone wrote to me? I paste the message below, and my twin drafts my reply the way I&apos;d write it.</T>
+                <T>Someone wrote to me? I paste the message below, and Selfkeeper drafts my reply the way I&apos;d write it.</T>
                 <T kind="small" soft>
-                  {`My twin has read ${count(replies.length, 'reply', 'replies')} I wrote to ${count(people.length, 'person', 'people')}.`}
+                  {`It has read ${count(replies.length, 'reply', 'replies')} I wrote to ${count(people.length, 'person', 'people')}.`}
                 </T>
               </View>
               {messages.length ? (
