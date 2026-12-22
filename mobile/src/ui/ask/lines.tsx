@@ -1,4 +1,5 @@
-// Lines of my life, as an answer shows them: each with its kind's icon and color, its date and its words. A line with a
+// Lines of my life, as an answer shows them: each with its kind's icon and color, its date and its words (the kind is
+// told by the icon and said to a screen reader, not written after the date). A line with a
 // day opens that day, a line about a month opens the month (or year) it's from, and a line about a person opens that
 // person's page.
 
@@ -18,6 +19,7 @@ const LOOK: Record<string, [IconName, Hue]> = {
   'my line': ['note', 'note'],
   'my answer': ['note', 'note'],
   'my words': ['person', 'people'],
+  'their words': ['message', 'people'],
   diary: ['diary', 'note'],
   'Facebook post': ['post', 'post'],
   'Instagram post': ['post', 'post'],
@@ -103,7 +105,6 @@ function Line({ entry, n, last, big, lang }: { entry: Entry; n?: number; last?: 
           <T kind="small" style={{ fontWeight: '700' }}>
             {day}
           </T>
-          <T kind="small" soft>{`  ${kind}`}</T>
         </T>
         <T kind={big ? 'body' : 'small'} lines={big ? undefined : 4}>
           {entry.text}

@@ -1,0 +1,192 @@
+// What Ask says first, as core/lead.ts decides it: one short answer with where it's from and at most three lines, "I
+// don't know yet" with a field when only I can tell, or, for a feeling or a name alone, one kind line and two plain
+// choices. Everything else waits behind "See everything". The words around them are in the question's language.
+
+import { router, type Href } from 'expo-router';
+import { useState } from 'react';
+import { StyleSheet, TextInput, View } from 'react-native';
+
+import type { Entry } from '../../core/ask.ts';
+import { when } from '../../core/dates.ts';
+import { fromWords, type Quote, type Reply } from '../../core/lead.ts';
+import { date } from '../../core/words.ts';
+import { Button, Card, Group, Label, Row, T } from '../kit';
+import { useColors } from '../theme';
+import { Lines } from './lines';
+import { replyWords, type Lang } from './say.ts';
+
+/** A question I can answer right here: the card's question, as core/questions.ts has it. */
+export type Tell = { words: string; hint: string; askYear: boolean; keep: (words: string, year: string) => void; again: () => void };
+
+export function ReplyCard({ reply, lang, tell }: { reply: Exclude<Reply, { kind: 'written' }>; lang: Lang; tell?: Tell | null }) {
+  const say = replyWords(lang);
+  if (reply.kind === 'held') return <Held reply={reply} lang={lang} />;
+  if (reply.kind === 'unknown') {
+    return (
+      <>
+        <Card>
+          <T kind="heading" header>
+            {say.unknown}
+          </T>
+          <T kind="small" soft>
+            {reply.why}
+          </T>
+          {tell ? <TellField tell={tell} lang={lang} /> : null}
+        </Card>
+        {reply.rest.length ? <Everything entries={reply.rest} lang={lang} title={say.close} /> : null}
+      </>
+    );
+  }
+  return (
+    <>
+      <Card>
+        <T kind="heading" header>
+          {reply.say}
+        </T>
+        <T kind="small" soft>
+          {fromWords(reply.from, lang === 'ru')}
+        </T>
+        {reply.lines.length ? (
+          <View style={{ marginHorizontal: -16 }}>
+            <Lines entries={reply.lines} bare lang={lang} />
+          </View>
+        ) : null}
+      </Card>
+      {tell ? (
+        <Card>
+          <T kind="subheading" header>
+            {tell.words}
+          </T>
+          <TellField tell={tell} lang={lang} />
+        </Card>
+      ) : null}
+      {reply.rest.length || reply.full ? <Everything entries={reply.rest} full={reply.full} lang={lang} title={say.everything} /> : null}
+    </>
+  );
+}
+
+/** "See everything": the counted sentence whole, when the answer said a part of it, and the other lines, folded. */
+function Everything({ entries, full, lang, title }: { entries: Entry[]; full?: string; lang: Lang; title: string }) {
+  const [open, setOpen] = useState(false);
+  const say = replyWords(lang);
+  return (
+    <>
+      <Button title={open ? say.fewer : title} kind="quiet" onPress={() => setOpen(!open)} />
+      {open && full ? (
+        <Card>
+          <T kind="small">{full}</T>
+        </Card>
+      ) : null}
+      {open && entries.length ? <Lines entries={entries} lang={lang} /> : null}
+    </>
+  );
+}
+
+/** A field for what only I can tell: kept where the question card keeps its answers, so Ask answers it next time. */
+function TellField({ tell, lang }: { tell: Tell; lang: Lang }) {
+  const c = useColors();
+  const say = replyWords(lang);
+  const [words, setWords] = useState('');
+  const [year, setYear] = useState('');
+  const [kept, setKept] = useState(false);
+  const field = [styles.field, { backgroundColor: c.field, color: c.ink }];
+  if (kept) {
+    return (
+      <View style={{ gap: 6 }}>
+        <T kind="small">{say.kept}</T>
+        <Button title={say.again} kind="plain" onPress={tell.again} />
+      </View>
+    );
+  }
+  const ready = words.trim().length > 0;
+  const keep = () => {
+    if (!ready) return;
+    tell.keep(words, year);
+    setKept(true);
+  };
+  return (
+    <View style={{ gap: 10 }}>
+      <TextInput
+        style={field}
+        value={words}
+        onChangeText={setWords}
+        placeholder={tell.hint}
+        placeholderTextColor={c.soft}
+        returnKeyType="done"
+        onSubmitEditing={keep}
+        accessibilityLabel={tell.words}
+      />
+      {tell.askYear ? (
+        <TextInput
+          style={[field, { width: 160 }]}
+          value={year}
+          onChangeText={(v) => setYear(v.replace(/\D/g, '').slice(0, 4))}
+          keyboardType="number-pad"
+          placeholder={say.year}
+          placeholderTextColor={c.soft}
+          accessibilityLabel={say.yearLabel}
+        />
+      ) : null}
+      <Button title={say.save} onPress={keep} disabled={!ready} />
+      <T kind="small" soft>
+        {say.nextTime}
+      </T>
+    </View>
+  );
+}
+
+/** A kind line, a note of mine, and two plain choices. No numbers. */
+function Held({ reply, lang }: { reply: Extract<Reply, { kind: 'held' }>; lang: Lang }) {
+  const say = replyWords(lang);
+  const [open, setOpen] = useState(Boolean(reply.open));
+  return (
+    <>
+      {reply.quote ? <QuoteCard quote={reply.quote} lang={lang} /> : null}
+      {reply.note ? (
+        <Card>
+          <Label>{say.myNote}</Label>
+          <T kind="subheading">{reply.note}</T>
+        </Card>
+      ) : null}
+      {reply.open ? null : <Button title={say.good} icon="heart" onPress={() => router.push('/good' as Href)} />}
+      {reply.writeTo.length ? (
+        <>
+          {reply.open ? null : <Button title={say.writeTo} kind="plain" icon="message" onPress={() => setOpen(!open)} />}
+          {open ? (
+            <Group>
+              {reply.writeTo.map((name, i) => (
+                <Row
+                  key={name}
+                  title={name}
+                  detail={say.opens(name)}
+                  icon="person"
+                  tint="people"
+                  last={i === reply.writeTo.length - 1}
+                  onPress={() => router.push(`/person/${encodeURIComponent(name)}` as Href)}
+                />
+              ))}
+            </Group>
+          ) : null}
+        </>
+      ) : null}
+    </>
+  );
+}
+
+function QuoteCard({ quote, lang }: { quote: Quote; lang: Lang }) {
+  const say = replyWords(lang);
+  const day = lang === 'ru' ? date(when(quote.day)) : when(quote.day);
+  return (
+    <Card>
+      <Label>{say.wroteMe(quote.who)}</Label>
+      <T kind="heading">{lang === 'ru' ? `«${quote.said}»` : `“${quote.said}”`}</T>
+      <T kind="small" soft>
+        {day}
+      </T>
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  field: { borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12, fontSize: 17 },
+});
