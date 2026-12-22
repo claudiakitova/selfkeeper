@@ -1,9 +1,9 @@
 // The pages about the digital self Selfkeeper makes. Before anything is read there are two short ones (FIRST): what it
 // is, on one screen without scrolling, and that it stays true and mine. They lead to Where to start (start.tsx). The
 // three say each thing once: answers with their sources on the first, my word and nothing leaving on the second, the
-// photos on the third. The full pages (INTRO: what it knows, what it gives you, what's under the hood, how long it
+// photos on the third. The full pages (INTRO: what it knows, what it gives me, what's under the hood, how long it
 // takes) are for whoever wants to read more: What's kept, and privacy opens them again (app/intro.tsx), with Close on
-// every page. They speak to the reader ("you"), as an introduction does. Swipe or press Next.
+// every page. They say "I" and "my", like every other screen. Swipe or press Next.
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
@@ -63,83 +63,79 @@ function DigitalSelf() {
   return (
     <>
       <Prints size={104} />
-      <T kind="display">Your digital self</T>
+      <T kind="display">My digital self</T>
       <T soft>
-        Your life is spread across a dozen companies: your photos in one, your chats in another, your posts, music and
-        searches in the rest. Selfkeeper brings them home and puts them together into your digital self: everything about
-        you, in one place that you own.
+        My life is spread across a dozen companies: my photos in one, my chats in another, my posts, music and searches in
+        the rest. Selfkeeper brings them home and puts them together into my digital self: everything about me, in one
+        place that I own.
       </T>
       <Point icon="past" tint="time" title="It remembers">
-        Every month of your life: where you were, who you talked to, what you did and what you said. It&apos;s there
-        whenever you need it, even on a day when remembering is hard.
+        Every month of my life: where I was, who I talked to, what I did and what I said. It&apos;s there whenever I need
+        it, even on a day when remembering is hard.
       </Point>
-      <Point icon="person" tint="people" title="It knows you">
-        Your people, your places, your habits, and how you think: what you value and how you made your big decisions, in
-        your own words.
+      <Point icon="person" tint="people" title="It knows me">
+        My people, my places, my habits, and how I think: what I value and how I made my big decisions, in my own words.
       </Point>
       <Point icon="search" tint="search" title="It answers">
-        Ask anything about your life. Each answer shows the messages, notes and photos it comes from.
+        I can ask anything about my life. Each answer shows the messages, notes and photos it comes from.
       </Point>
-      <Point icon="message" tint="post" title="It sounds like you">
-        Your twin learns how you write from your own messages. Talk with it, or let it draft a reply the way you would.
+      <Point icon="message" tint="post" title="It can write like me">
+        On a phone with its own AI, it drafts a reply the way I&apos;d write it. On others, it shows what I answered to
+        messages like that one.
       </Point>
-      <Point icon="lock" tint="book" title={"It's yours for good"}>
-        It lives on your phone, with no account and no cloud. It stays yours even if a company closes or you lose an
-        account.
+      <Point icon="lock" tint="book" title={"It's mine for good"}>
+        It lives on my phone, with no account and no cloud. It stays mine even if a company closes or I lose an account.
       </Point>
     </>
   );
 }
 
-/** The first page someone sees: what Selfkeeper is, in three points, on one screen. It also says what "your twin" is,
- * the one word of the app that needs saying. */
+/** The first page someone sees: what Selfkeeper is, in three points, on one screen. */
 function InShort() {
   return (
     <>
       <Prints size={104} />
-      <T kind="display">Your digital self</T>
-      <T soft>Selfkeeper puts your life together from what you already have: your photos, chats, posts and notes.</T>
+      <T kind="display">My digital self</T>
+      <T soft>Selfkeeper puts my life together from what I already have: my photos, chats, posts and notes.</T>
       <Point icon="past" tint="time" title="It remembers">
-        Every year and month: where you were, who you talked to, what happened.
+        Every year and month: where I was, who I talked to, what happened.
       </Point>
       <Point icon="search" tint="search" title="It answers">
-        Ask it about your life. Each answer shows the notes, messages and photos it comes from.
+        I can ask it about my life. Each answer shows the notes, messages and photos it comes from.
       </Point>
-      <Point icon="message" tint="post" title="It can write like you">
-        It learns how you write from your own messages and drafts a reply your way. That part is called your twin.
+      <Point icon="message" tint="post" title="It can write like me">
+        On a phone with its own AI, it drafts a reply the way I&apos;d write it. On others, it shows what I answered to
+        messages like that one.
       </Point>
     </>
   );
 }
 
-/** What your digital self is made of: what you've already left behind. */
+/** What my digital self is made of: what I've already left behind. */
 function WhatItKnows() {
   return (
     <>
       <T kind="display">What it knows</T>
       <T soft>
-        Your digital self is made from what you&apos;ve already left behind, so you don&apos;t have to write your life
-        down.
+        My digital self is made from what I&apos;ve already left behind, so I don&apos;t have to write my life down.
       </T>
-      <Point icon="book" tint="book" title="Your story">
-        Your years and months, from your first photo to today: where you lived, every trip, what happened, and the notes
-        you add.
+      <Point icon="book" tint="book" title="My story">
+        My years and months, from my first photo to today: where I lived, every trip, what happened, and the notes I add.
       </Point>
-      <Point icon="people" tint="people" title="Your people">
-        Everyone you&apos;ve written to, how much and when, from the first message to the last, and the years you were
-        closest.
+      <Point icon="people" tint="people" title="My people">
+        Everyone I&apos;ve written to, how much and when, from the first message to the last, and the years we were closest.
       </Point>
-      <Point icon="place" tint="place" title="Your places">
-        Your homes and trips, worked out from the date and place of each photo, and every town you&apos;ve been to.
+      <Point icon="place" tint="place" title="My places">
+        My homes and trips, worked out from the date and place of each photo, and every town I&apos;ve been to.
       </Point>
-      <Point icon="post" tint="post" title="Your words">
-        Your chats, posts, comments, notes and diary, and what you searched for, read, watched and listened to.
+      <Point icon="post" tint="post" title="My words">
+        My chats, posts, comments, notes and diary, and what I searched for, read, watched and listened to.
       </Point>
-      <Point icon="mood" tint="mood" title="Your days">
-        Your sleep, steps, moods and cycle from the apps you already use, side by side with the rest of your life.
+      <Point icon="mood" tint="mood" title="My days">
+        My sleep, steps, moods and cycle from the apps I already use, side by side with the rest of my life.
       </Point>
-      <Point icon="diary" tint="note" title="How you think">
-        What you value and how you made your big choices, drawn from your own words, with the quotes they come from.
+      <Point icon="diary" tint="note" title="How I think">
+        What I value and how I made my big choices, drawn from my own words, with the quotes they come from.
       </Point>
     </>
   );
@@ -149,29 +145,28 @@ function WhatItKnows() {
 function WhatItGives() {
   return (
     <>
-      <T kind="display">What it gives you</T>
-      <T soft>Your digital self is for looking back and for planning ahead.</T>
+      <T kind="display">What it gives me</T>
+      <T soft>My digital self is for looking back and for planning ahead.</T>
       <Point icon="past" tint="time" title="Help remembering">
-        On this day brings back today&apos;s date in other years. People and My story show who you were close to and where
-        you&apos;ve been.
+        On this day brings back today&apos;s date in other years. People and My story show who I was close to and where
+        I&apos;ve been.
       </Point>
-      <Point icon="search" tint="search" title="Answers you can check">
-        Ask &quot;When did I meet Leo?&quot; or &quot;Why did I leave that job?&quot; Every sentence points to the lines it
+      <Point icon="search" tint="search" title="Answers I can check">
+        I ask &quot;When did I meet Leo?&quot; or &quot;Why did I leave that job?&quot; Every sentence points to the lines it
         comes from, with their dates.
       </Point>
-      <Point icon="message" tint="post" title="Your twin">
-        Talk with your digital self about your life, or let it draft a message in your voice. The facts it uses always
-        come from your life.
+      <Point icon="message" tint="post" title="Help writing back">
+        I paste a message, and it drafts my reply the way I&apos;d write it, or shows what I answered to messages like it.
       </Point>
-      <Point icon="heart" tint="mood" title="What made you well">
-        It sets your moods and health beside your work, homes and people, so you can see what your good stretches had in
-        common. It doesn&apos;t diagnose anything.
+      <Point icon="heart" tint="mood" title="What made me well">
+        It sets my moods and health beside my work, homes and people, so I can see what my good stretches had in common.
+        It doesn&apos;t diagnose anything.
       </Point>
       <Point icon="sun" tint="trip" title="A look ahead">
-        Who you&apos;ve drifted from, anniversaries coming up, and the plans you write down.
+        Who I&apos;ve drifted from, anniversaries coming up, and the plans I write down.
       </Point>
-      <Point icon="archive" tint="work" title="Yours to keep">
-        If you leave a service or lose an account, your life stays on your phone.
+      <Point icon="archive" tint="work" title="Mine to keep">
+        If I leave a service or lose an account, my life stays on my phone.
       </Point>
     </>
   );
@@ -211,34 +206,34 @@ function UnderTheHood() {
     <>
       <T kind="display">Under the hood</T>
       <T soft>
-        There&apos;s no Selfkeeper server and no account. Your digital self is built and kept on your phone, and its AI
-        runs there too.
+        There&apos;s no Selfkeeper server and no account. My digital self is built and kept on my phone, and its AI runs
+        there too.
       </T>
       <Point icon="camera" tint="photo" title="Photos">
-        It reads only the date and place saved with each photo. The pictures stay in your photo library, never copied,
+        It reads only the date and place saved with each photo. The pictures stay in my photo library, never copied,
         changed or uploaded.
       </Point>
-      <Point icon="download" tint="post" title="Copies of your data">
-        Every company lets you download a copy of your data. Selfkeeper reads the text in it (chats, posts, lists and
+      <Point icon="download" tint="post" title="Copies of my data">
+        Every company lets me download a copy of my data. Selfkeeper reads the text in it (chats, posts, lists and
         places) and leaves the photos and videos out.
       </Point>
       <Point icon="map" tint="place" title="Places, offline">
-        Towns come from a list inside the app. Home is where your photos keep coming back to, month after month; shorter
+        Towns come from a list inside the app. Home is where my photos keep coming back to, month after month; shorter
         stays are trips.
       </Point>
       <Point icon="people" tint="people" title="People">
-        Counted from your messages: who wrote, how often and when. Group chats are kept apart from one-to-one talks.
+        Counted from my messages: who wrote, how often and when. Group chats are kept apart from one-to-one talks.
       </Point>
       <Point icon="ai" tint="time" title="AI on the phone">
         Answers are written by the phone&apos;s own AI, such as Apple Intelligence or Gemini Nano. A sentence stays only
-        if it points to your lines and its dates and numbers match them.
+        if it points to my lines and its dates and numbers match them.
       </Point>
-      <Point icon="message" tint="post" title="Your twin">
-        It keeps each reply you wrote with the message before it. For a new message, the phone&apos;s own AI reads what
-        you answered to messages like it and writes the next reply your way. The facts in it come from your life.
+      <Point icon="message" tint="post" title="Replies in my words">
+        It keeps each reply I wrote with the message before it. For a new message, the phone&apos;s own AI reads what I
+        answered to messages like it and writes the next reply my way. The facts in it come from my life.
       </Point>
       <Point icon="archive" tint="work" title="Open files">
-        Everything is kept in plain files in Selfkeeper&apos;s folder, and in your phone&apos;s backup too. A save never
+        Everything is kept in plain files in Selfkeeper&apos;s folder, and in my phone&apos;s backup too. A save never
         leaves a half-written file.
       </Point>
       <Point icon="code" tint="plain" title="Open rules">
@@ -249,55 +244,55 @@ function UnderTheHood() {
   );
 }
 
-/** Truth and control: your word wins, every answer has a source, and nothing leaves. The short one, before anything is
+/** Truth and control: my word wins, every answer has a source, and nothing leaves. The short one, before anything is
  * read, leaves out guesses and sources (the first page already says each answer shows where it comes from). */
-function InYourHands({ short = false }: { short?: boolean }) {
+function InMyHands({ short = false }: { short?: boolean }) {
   return (
     <>
-      <T kind="display">In your hands</T>
-      <T soft>Your digital self says only what your own life says, and you decide what stays.</T>
-      <Point icon="note" tint="note" title="Your word wins">
-        When your notes and a guess disagree, your notes win. Fix anything it gets wrong, and add what only you know.
+      <T kind="display">In my hands</T>
+      <T soft>My digital self says only what my own life says, and I decide what stays.</T>
+      <Point icon="note" tint="note" title="My word wins">
+        When my notes and a guess disagree, my notes win. I can fix anything it gets wrong, and add what only I know.
       </Point>
       {short ? null : (
         <Point icon="search" tint="search" title="Every answer has a source">
-          Each answer shows the lines it comes from, with their dates, so you can check it.
+          Each answer shows the lines it comes from, with their dates, so I can check it.
         </Point>
       )}
       {short ? null : (
         <Point icon="info" tint="plain" title="Guesses are marked">
-          Where Selfkeeper works something out, like your home in a given year, it says it&apos;s a guess.
+          Where Selfkeeper works something out, like my home in a given year, it says it&apos;s a guess.
         </Point>
       )}
       <Point icon="lock" tint="book" title="Nothing leaves">
-        No account, no cloud, no ads and no tracking. Nothing about you is sent anywhere.
+        No account, no cloud, no ads and no tracking. Nothing about me is sent anywhere.
       </Point>
-      <Point icon="restart" tint="watch" title="Gone when you say">
-        Delete everything and start over, under Me, removes all that Selfkeeper kept. Your photos and files stay where
-        they were.
+      <Point icon="restart" tint="watch" title="Gone when I say">
+        Delete everything and start over, in Settings under Me, removes all that Selfkeeper kept. My photos and files stay
+        where they were.
       </Point>
     </>
   );
 }
 
-/** How your digital self grows: today from the photos, over the next weeks from the copies, then for years. */
+/** How my digital self grows: today from the photos, over the next weeks from the copies, then for years. */
 function HowLong() {
   return (
     <>
       <T kind="display">How long it takes</T>
-      <T soft>Your digital self starts today and keeps growing with you.</T>
+      <T soft>My digital self starts today and keeps growing with me.</T>
       <Point icon="camera" tint="photo" title="Today">
-        Your photos give it your months, homes and trips in a minute or two.
+        My photos give it my months, homes and trips in a minute or two.
       </Point>
       <Point icon="download" tint="post" title="Over the next weeks">
-        Ask each company for a copy of your data. Most email you when it&apos;s ready:
+        I ask each company for a copy of my data. Most email me when it&apos;s ready:
       </Point>
       <Waits />
-      <Point icon="message" tint="people" title="Once your chats are in">
-        Your twin learns how you write, and your answers draw on everything you&apos;ve said.
+      <Point icon="message" tint="people" title="Once my chats are in">
+        It learns how I write, and its answers draw on everything I&apos;ve said.
       </Point>
       <Point icon="refresh" tint="time" title="For years">
-        New photos join each time you open Selfkeeper, and you add notes and plans as life goes on.
+        New photos join each time I open Selfkeeper, and I add notes and plans as life goes on.
       </Point>
     </>
   );
@@ -307,18 +302,18 @@ export type Page = { name: string; body: ReactNode };
 
 /** The two pages before Where to start: short, because someone who just opened the app wants to get in. */
 export const FIRST: Page[] = [
-  { name: 'Your digital self', body: <InShort /> },
-  { name: 'In your hands', body: <InYourHands short /> },
+  { name: 'My digital self', body: <InShort /> },
+  { name: 'In my hands', body: <InMyHands short /> },
 ];
 
-/** The full pages, under Me: the digital self as a whole, what it knows, what it gives you, under the hood, in your
+/** The full pages, under Me: the digital self as a whole, what it knows, what it gives me, under the hood, in my
  * hands, how long it takes. */
 export const INTRO: Page[] = [
-  { name: 'Your digital self', body: <DigitalSelf /> },
+  { name: 'My digital self', body: <DigitalSelf /> },
   { name: 'What it knows', body: <WhatItKnows /> },
-  { name: 'What it gives you', body: <WhatItGives /> },
+  { name: 'What it gives me', body: <WhatItGives /> },
   { name: 'Under the hood', body: <UnderTheHood /> },
-  { name: 'In your hands', body: <InYourHands /> },
+  { name: 'In my hands', body: <InMyHands /> },
   { name: 'How long it takes', body: <HowLong /> },
 ];
 

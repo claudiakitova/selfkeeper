@@ -178,7 +178,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         setProblem(null);
       } catch (error) {
         if (deleted()) return;
-        setProblem(`Your photos couldn't be read. ${error instanceof Error ? error.message : ''}`.trim());
+        setProblem(`My photos couldn't be read. ${error instanceof Error ? error.message : ''}`.trim());
         setMode((m) => (m === 'reading' ? 'ready' : m));
       } finally {
         reading.current = false;

@@ -18,7 +18,7 @@ export function Loading() {
   );
 }
 
-/** The first screen: two short pages (what your digital self is, and that it stays yours), then where to start.
+/** The first screen: two short pages (what my digital self is, and that it stays mine), then where to start.
  * Someone who was already asked for their photos, or hit a problem, opens on Where to start, where the answer is. */
 export function Welcome() {
   const { access, problem, canReadPhotos } = useLife();
@@ -35,8 +35,8 @@ function WhereToStart() {
       <View style={{ gap: 8 }}>
         <T kind="display">Where to start</T>
         <T soft>
-          Start with your photos: in a minute or two they give you your months, homes and trips. Chats, posts and music can
-          come later, one at a time, whenever you like.
+          I start with my photos: in a minute or two they give me my months, homes and trips. Chats, posts and music can come
+          later, one at a time, whenever I like.
         </T>
       </View>
       <Card style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
@@ -44,7 +44,7 @@ function WhereToStart() {
         <View style={{ flex: 1, gap: 2 }}>
           <T kind="subheading">Only the day and place of each photo</T>
           <T kind="small" soft>
-            Selfkeeper reads when and where each photo was taken. Your photos are never copied, changed or sent anywhere.
+            Selfkeeper reads when and where each photo was taken. My photos are never copied, changed or sent anywhere.
           </T>
         </View>
       </Card>
@@ -52,7 +52,7 @@ function WhereToStart() {
       {canReadPhotos && access === 'none' ? (
         <>
           <T kind="small" soft>
-            Selfkeeper can&apos;t see your photos. You can allow it in Settings, under{' '}
+            Selfkeeper can&apos;t see my photos. I can allow it in Settings, under{' '}
             {android ? 'Apps → Selfkeeper → Permissions' : 'Selfkeeper → Photos'}.
           </T>
           <Button title="Open Settings" onPress={() => Linking.openSettings()} />
@@ -62,7 +62,7 @@ function WhereToStart() {
       )}
       {!canReadPhotos ? (
         <T kind="small" soft>
-          Photos can be read only on a phone. Here you can look at the made-up life.
+          Photos can be read only on a phone. Here I can look at the made-up life.
         </T>
       ) : null}
       {/* on a phone, photos are the one main button and the made-up life the second; where photos can't be read, the
@@ -87,7 +87,7 @@ export function Reading() {
     <Screen>
       <Gap size={60} />
       <Prints />
-      <T kind="display">Reading your photos</T>
+      <T kind="display">Reading my photos</T>
       <T soft>
         {total ? `${thousands(done)} of ${thousands(total)}` : 'Starting…'} · Only the day and place of each one.
       </T>
@@ -95,7 +95,7 @@ export function Reading() {
         <View style={{ width: `${total ? (done / total) * 100 : 3}%`, backgroundColor: c.accent, height: '100%', borderRadius: 4 }} />
       </View>
       <T kind="small" soft>
-        A big library can take a minute or two. You can leave the app open and come back.
+        A big library can take a minute or two. I can leave the app open and come back.
       </T>
     </Screen>
   );
