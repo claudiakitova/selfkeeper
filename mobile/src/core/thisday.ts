@@ -1,19 +1,27 @@
-// This day, every year: the page Today is for. One line for each year my life covers, for this day of the year, the
-// newest first: the best thing of that exact day (my own words, then my reply in a chat, then where I was and my photos),
-// or of the nearest day within three days when the exact one has nothing. Years with nothing are folded into one quiet
-// line. A time I marked to handle with care is left out, and someone I marked gone or quiet is never a chat line here.
+// This day in other years: the page Today is for, and the one memory it tells whole (Me shows the same one, shorter).
+// A memory is the best thing of this exact date in an earlier year (a talk with both sides, my own words, or where I
+// was with a photo), or of a day within three days, said as it is ("4 years ago this week"). When this date has
+// nothing, one from this month or any earlier day stands in, with its own date. Behind it, one line for each year that
+// has something. A year with nothing to show is never named: "nothing kept" was untrue whenever a line was only hidden
+// (someone who died, a time in care) or the year had messages that are kept by month. A time I marked to handle with
+// care is left out, and someone I marked gone or quiet is never a chat line here.
 // Also the quiet day for a loss: on the dates of someone I marked gone, Today shows only them.
 //
 // Phone-only: it reads what I typed on the phone (core/mine.ts), so the toolkit has no twin of it.
 
 import { inCare } from './chapters.ts';
-import { addDays, count, SHORT, when } from './dates.ts';
+import { addDays, count, dayNumber, SHORT, when } from './dates.ts';
+import { agoWords } from './day.ts';
+import { foldedWords, kinOf, kinWords, relationOf, whoIsMeant } from './kin.ts';
 import type { Life } from './life.ts';
 import { marked, mineKey, said, saidUnder, type Mine } from './mine.ts';
-import { momentsOn, type Moment, type Replied } from './moments.ts';
-import { theirWords } from './people.ts';
-import { names } from './person.ts';
+import { allDays, momentsOn, type Moment, type Replied } from './moments.ts';
+import { theirWords, warmth } from './people.ts';
+import { names, shortName } from './person.ts';
+import { joins, SAME } from './same.ts';
+import { personNamed } from './today.ts';
 import type { Pair } from './twin.ts';
+import { well } from './well.ts';
 
 /**
  * One memory: how long ago, one main line and a small line under it. Either words (my line that day, a note, a post, my
@@ -27,10 +35,16 @@ export type MemoryCard = {
   kind: string;
   /** "3 years ago", with the date when it isn't this exact day: "3 years ago · Dec 15" */
   ago: string;
+  /** over the memory on Today, true to its date: "4 years ago today", "4 years ago this week", "2 years ago this month" */
+  over: string;
+  /** its date, "Dec 20, 2022", when it isn't this exact day of the year; empty when it is */
+  date: string;
   /** what the other person wrote, for my reply ("Anna wrote: Did you get home ok?"); empty otherwise */
   before: string;
+  /** the same words alone, for a talk told whole */
+  theirs: string;
   title: string;
-  /** the rest of a note in my words */
+  /** the rest of a note in my words, or the words of a diary line */
   body: string;
   /** under the title: where the words come from ("my note", "my reply to Anna"), or how many photos; "Dec 15 · " first
    * when the line is from a day near this one */
@@ -42,25 +56,24 @@ export type MemoryCard = {
   shift: number;
   /** the person of a reply or a first message, or the place of photos */
   who: string;
+  /** what the memory calls that person: "Anna", or "Anna Berg" when I know two */
+  called: string;
   /** everything on the line, for a screen reader */
   label: string;
 };
 
-/** A year's line: the best thing of that day, or one quiet line for years with nothing kept near this day. */
-export type YearLine =
-  | { kind: 'memory'; year: string; card: MemoryCard }
-  | { kind: 'nothing'; years: string[]; text: string };
+/** A year that has something near this day, and its line. */
+export type YearLine = { year: string; card: MemoryCard };
 
 /** How many days either side a year's line may reach when its own day has nothing. */
 export const REACH = 3;
 /** How many days back the memory that leads is worked out, so today's is never the one that led yesterday. */
 const LOOK_BACK = 7;
-/** How many lines Today shows before "Show all". */
-export const FIRST_LINES = 8;
 
-/** The order a day's things are told in: my own words first, then my reply in a chat, then a first message, then where
- * I was and my photos, then a calendar line or a book. */
+/** The order a day's things are told in: my own words first, then a talk, then a first message, then where I was and my
+ * photos, then a talk that says little by itself, a calendar line or a book. */
 const RANK: Record<string, number> = { line: 0, note: 1, post: 2, diary: 3, kept: 4, reply: 5, first: 6, place: 7, calendar: 8, book: 9 };
+const THIN_TALK = 7.5;
 
 const first = (name: string) => name.trim().split(/\s+/)[0] || name;
 const isLeap = (year: number) => year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
@@ -82,24 +95,44 @@ export function speaksToday(mine: Mine, person: string): boolean {
   return !marked(mine, mineKey.personGone(person)) && !marked(mine, mineKey.personQuiet(person));
 }
 
-/** The words that name the people I marked: their whole name and their first name, for gone and for quiet. */
-type Named = { gone: string[]; quiet: string[] };
-const namedOf = new WeakMap<Mine, Named>();
-function markedNames(mine: Mine): Named {
+/** What names the people I marked, for gone and for quiet: their names (whole, first, and the ones I joined to them),
+ * and the family words they go by ("Grandpa", «дедушка»), from the name itself or from who I said they are to me. */
+type Named = { words: string[]; kin: Set<string> };
+const namedOf = new WeakMap<Mine, { gone: Named; quiet: Named }>();
+function markedNames(mine: Mine): { gone: Named; quiet: Named } {
   let named = namedOf.get(mine);
   if (!named) {
-    named = { gone: [], quiet: [] };
+    named = { gone: { words: [], kin: new Set() }, quiet: { words: [], kin: new Set() } };
+    let joined: [string, string][] | null = null;
     for (const [id] of saidUnder(mine, 'person:')) {
       const mark = /:(gone|quiet)$/.exec(id);
       if (!mark) continue;
       const name = id.slice(0, -mark[0].length);
-      const words = [...new Set([name, first(name)])].filter((word) => [...word].length >= 2);
-      named[mark[1] as 'gone' | 'quiet'].push(...words);
+      const to = named[mark[1] as 'gone' | 'quiet'];
+      joined ??= [...joins(mine)];
+      const all = [name, ...joined.filter(([, kept]) => kept === name).map(([other]) => other)];
+      const words = new Set(all.flatMap((n) => [n, first(n)]).filter((word) => [...word].length >= 2));
+      to.words.push(...words);
+      const kin = new Set(all.map((n) => kinOf(first(n))).filter((k): k is string => !!k));
+      const told = relationOf(said(mine, mineKey.personIs(name)) ?? '');
+      if (told) kin.add(told.kin);
+      for (const k of kin) for (const word of kinWords(k)) to.kin.add(word);
     }
     namedOf.set(mine, named);
   }
   return named;
 }
+
+function namesAny(text: string, { words, kin }: Named): boolean {
+  if (!text) return false;
+  if (words.some((word) => names(text, word))) return true;
+  if (!kin.size) return false;
+  for (const word of foldedWords(text)) if (kin.has(word)) return true;
+  return false;
+}
+
+/** Whether a line names someone I said has died, by any name or family word they go by. */
+export const namesGone = (mine: Mine, text: string): boolean => namesAny(text, markedNames(mine).gone);
 
 /**
  * Whether a line may be on an ordinary day, by the people it names (the line, and for my reply what the other person
@@ -110,70 +143,109 @@ function markedNames(mine: Mine): Named {
  */
 export function mayMention(mine: Mine, mineWords: string, theirs = ''): boolean {
   const { gone, quiet } = markedNames(mine);
-  if (!gone.length && !quiet.length) return true;
-  if (quiet.some((word) => names(mineWords, word) || (theirs && names(theirs, word)))) return false;
-  return !theirs || !gone.some((word) => names(theirs, word));
+  if (!gone.words.length && !quiet.words.length) return true;
+  if (namesAny(mineWords, quiet) || namesAny(theirs, quiet)) return false;
+  return !namesAny(theirs, gone);
 }
 
 /** Whether a day falls in a year or a month I marked to handle with care: the one reader, chapters.ts. */
 export { inCare };
 
+const LINK = /https?:\/\/|www\./i;
+const wordCount = (text: string) => text.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
+
 /**
- * The best line of one day, or null when it has nothing I'd keep: my own words first, then my reply in a chat, then a
- * first message, then where I was with my photos, then a calendar line or a book. Chats with someone gone or quiet are
- * left out. `yearsAgo` and `shift` are for the words over it.
+ * How well a talk stands by itself years later: a question and its answer, or warm words, both short enough to read at
+ * once. "Grandpa wrote: How are you, sweetheart?" with my answer is worth more than "yes, and the bread is even better"
+ * to two questions in a row. Below 1 it says too little to be a memory before a photo of that day.
  */
-export function bestOfDay(
-  day: string,
-  moments: Moment[],
-  line: string | null,
-  yearsAgo: number,
-  shift: number,
-  mine: Mine,
-  placeOf: (id: string) => string | null | undefined,
-): MemoryCard | null {
-  type Pick = { rank: number; moment: Moment | null };
-  let best: Pick | null = line && mayMention(mine, line) ? { rank: 0, moment: null } : null;
-  let ids: string[] = [];
+export function talkWorth(theirs: string, answer: string): number {
+  const [a, b] = [theirs.trim(), answer.trim()];
+  if (!a || !b || LINK.test(a) || LINK.test(b)) return -5;
+  const [n, m] = [wordCount(b), wordCount(a)];
+  return (
+    (n >= 3 ? 2 : n === 2 ? 0 : -2) +
+    (m >= 3 ? 1 : m === 2 ? 0 : -1) +
+    (a.includes('\n') ? -1 : 1) +
+    (/\?\s*$/.test(a) ? 2 : 0) +
+    (b.includes('?') ? 1 : 0) +
+    (warmth(a) ? 3 : 0) +
+    (warmth(b) ? 3 : 0) -
+    (a.length > 400 || b.length > 400 ? 2 : 0)
+  );
+}
+
+type Pick = { rank: number; moment: Moment | null; line: string; photoIds: string[]; trip: Moment | null };
+
+/** The best thing of one day, or null when it has nothing I'd keep. Chats with someone gone or quiet are left out. */
+function pickOf(life: Life, day: string, replies: Replied, mine: Mine): Pick | null {
+  const line = linesOf(mine).get(day) ?? '';
+  let best: { rank: number; moment: Moment | null; worth: number } | null = line && mayMention(mine, line) ? { rank: RANK.line, moment: null, worth: 0 } : null;
+  let photoIds: string[] = [];
   let trip: Moment | null = null;
-  for (const m of moments) {
-    if (m.kind === 'photos') ids = m.photoIds ?? [];
+  for (const m of momentsOn(life, day, replies)) {
+    if (m.kind === 'photos') photoIds = m.photoIds ?? [];
     if (m.kind === 'trip') trip = m;
     if (m.kind === 'reply' && (!m.person || !speaksToday(mine, m.person))) continue;
     if (m.kind === 'first' && !speaksToday(mine, m.text.replace('First message with ', ''))) continue;
-    const rank = m.kind === 'photos' || m.kind === 'trip' ? RANK.place : RANK[m.kind];
+    const worth = m.kind === 'reply' ? talkWorth(m.said ?? '', m.text) : 0;
+    const rank = m.kind === 'photos' || m.kind === 'trip' ? RANK.place : m.kind === 'reply' && worth < 1 ? THIN_TALK : RANK[m.kind];
     if (rank === undefined) continue;
     if (m.kind !== 'photos' && !mayMention(mine, m.text, m.said)) continue;
-    if (!best || rank < best.rank) best = { rank, moment: m };
+    if (!best || rank < best.rank || (rank === best.rank && worth > best.worth)) best = { rank, moment: m, worth };
   }
-  if (!best) return null;
+  return best && { rank: best.rank, moment: best.moment, line, photoIds, trip };
+}
+
+/** How long ago, true to the date: this exact day of the year, a day near it, a day of this month, or any other. */
+function overOf(day: string, today: string, shift: number): string {
+  const years = Number(today.slice(0, 4)) - Number(day.slice(0, 4));
+  if (years < 1) return agoWords(day, today);
+  if (!shift) return `${count(years, 'year')} ago today`;
+  if (Math.abs(shift) <= REACH) return `${count(years, 'year')} ago this week`;
+  if (day.slice(5, 7) === today.slice(5, 7)) return `${count(years, 'year')} ago this month`;
+  return agoWords(day, today);
+}
+
+/** Words closed with a full stop, unless they end with a mark of their own. */
+const ended = (words: string) => (/[.!?…]$/.test(words) ? words : `${words}.`);
+
+/** A picked thing as its card. `shift` is how many days it is from this day of the year. */
+function cardOf(life: Life, day: string, pick: Pick, today: string, shift: number, placeOf: (id: string) => string | null | undefined): MemoryCard {
   const near = shift ? `${short(day)} · ` : '';
-  const ago = `${count(yearsAgo, 'year')} ago${shift ? ` · ${short(day)}` : ''}`;
-  const said = `${count(yearsAgo, 'year')} ago, ${when(day)}`;
-  const base = { ago, day, month: day.slice(0, 7), shift, before: '', body: '', who: '', photoId: null as string | null };
+  const over = overOf(day, today, shift);
+  const yearsAgo = Number(today.slice(0, 4)) - Number(day.slice(0, 4));
+  const long = Math.abs(shift) <= REACH && yearsAgo > 0 ? `${count(yearsAgo, 'year')} ago` : agoWords(day, today);
+  const spokenWhen = `${long}, ${when(day)}`;
+  const base = {
+    ago: `${long}${shift ? ` · ${short(day)}` : ''}`, over, date: shift ? when(day) : '', day, month: day.slice(0, 7), shift,
+    before: '', theirs: '', body: '', who: '', called: '', photoId: null as string | null,
+  };
   const card = (kind: string, title: string, from: string, more: Partial<MemoryCard> = {}): MemoryCard => {
     const detail = `${near}${from}`.replace(/ · $/, '');
-    const spoken = more.before ? `${said}. ${more.before}. I answered: ${title}.` : `${said}. ${title}.${from ? ` ${from}.` : ''}`;
+    const spoken = more.before ? `${spokenWhen}. ${ended(more.before)} I answered: ${ended(title)}` : `${spokenWhen}. ${ended(title)}${from ? ` ${from}.` : ''}`;
     return { ...base, kind, title, detail, label: spoken, ...more };
   };
-  const m = best.moment;
-  if (!m) return card('line', line as string, 'my line that day');
+  const m = pick.moment;
+  if (!m) return card('line', pick.line, 'my line that day');
   switch (m.kind) {
     case 'note': {
       const cut = m.text.indexOf(': ');
-      return card('note', cut > 0 ? m.text.slice(0, cut) : m.text, 'my note', { body: cut > 0 ? m.text.slice(cut + 2) : '' });
+      // a note without a title is told by its words
+      return card('note', cut > 0 ? m.text.slice(0, cut) : m.text.replace(/^: /, ''), 'my note', { body: cut > 0 ? m.text.slice(cut + 2) : '' });
     }
     case 'post': {
       const cut = m.text.indexOf(': ');
       return card('post', m.text.slice(cut + 2), `my ${m.text.slice(0, cut)} post`);
     }
     case 'diary':
-      return card('diary', 'From my diary', 'my diary'); // a diary line stays folded until the day is opened
+      return card('diary', 'From my diary', 'my diary', { body: m.text }); // in a list it stays folded; the memory on Today tells it
     case 'kept':
       return card('kept', m.text, 'my Keep notes');
     case 'reply': {
-      const name = first(m.person as string);
-      return card('reply', m.text, `my reply to ${name}`, { before: `${name} wrote: ${m.said ?? ''}`, who: m.person as string });
+      const who = m.person as string;
+      const called = shortName({ name: who, group: false }, life.people);
+      return card('reply', m.text, `my reply to ${called}`, { before: `${called} wrote: ${m.said ?? ''}`, theirs: m.said ?? '', who, called });
     }
     case 'first':
       return card('first', m.text, 'my chats', { who: m.text.replace('First message with ', '') });
@@ -183,9 +255,10 @@ export function bestOfDay(
       return card('book', m.text, '');
     default: {
       // where I was: a trip's places, or the place of that day's photos, with how many photos
+      const ids = pick.photoIds;
       const place = ids.length ? (placeOf(ids[0]) ?? null) : null;
       const photos = ids.length ? count(ids.length, 'photo') : '';
-      const title = trip ? trip.text : (place ?? photos);
+      const title = pick.trip ? pick.trip.text : (place ?? photos);
       const from = title === photos ? '' : photos;
       return card(ids.length ? 'photos' : 'trip', title, from, { photoId: ids[0] ?? null, who: place ?? '' });
     }
@@ -207,48 +280,41 @@ function coveredYears(life: Life, mine: Mine, thisYear: number): number[] {
   return out;
 }
 
-/** "2019", "2019 and 2020", "2016 to 2019"; two years with a year between them (one I handle with care) are "2019 to
- * 2021", so the line never names the two around it as if one were missing. */
-function yearsText(years: string[]): string {
-  const sorted = [...years].sort();
-  if (sorted.length === 1) return sorted[0];
-  if (sorted.length === 2 && Number(sorted[1]) - Number(sorted[0]) === 1) return `${sorted[0]} and ${sorted[1]}`;
-  return `${sorted[0]} to ${sorted[sorted.length - 1]}`;
+/** The best thing of a day, looked up once however many times it is asked for. */
+type PickOf = (day: string) => Pick | null;
+function picker(life: Life, replies: Replied, mine: Mine, may: (pick: Pick, day: string) => boolean = () => true): PickOf {
+  const kept = new Map<string, Pick | null>();
+  return (day) => {
+    let pick = kept.get(day);
+    if (pick === undefined) {
+      pick = inCare(mine, day) ? null : pickOf(life, day, replies, mine);
+      if (pick && !may(pick, day)) pick = null;
+      kept.set(day, pick);
+    }
+    return pick;
+  };
 }
 
-/** The best line of one year near this day of the year, or null when nothing is kept within three days of it. */
-function lineOfYear(life: Life, year: number, today: string, placeOf: (id: string) => string | null | undefined, replies: Replied, mine: Mine): MemoryCard | null {
+/** The best line of one year near this day of the year, or null when it has none within three days of it. */
+function lineOfYear(life: Life, year: number, today: string, placeOf: (id: string) => string | null | undefined, of: PickOf): MemoryCard | null {
   const mmdd = today.slice(5, 10);
   const leapless = mmdd === '02-29' && !isLeap(year);
   // Feb 29 in a year without one: Feb 28 is the nearest, and says its date
   const pivot = `${year}-${leapless ? '02-28' : mmdd}`;
-  const lines = linesOf(mine);
-  const yearsAgo = Number(today.slice(0, 4)) - year;
   // this day first, then the day before, the day after, two days before...
   for (const step of [0, -1, 1, -2, 2, -3, 3]) {
-    if (Math.abs(step) > REACH) continue;
     const day = addDays(pivot, step);
-    if (!day.startsWith(String(year)) || day >= today || inCare(mine, day)) continue;
-    const shift = leapless && step <= 0 ? step - 1 : step;
-    const card = bestOfDay(day, momentsOn(life, day, replies), lines.get(day) ?? null, yearsAgo, shift, mine, placeOf);
-    if (card) return card;
+    if (!day.startsWith(String(year)) || day >= today) continue;
+    const pick = of(day);
+    if (pick) return cardOf(life, day, pick, today, leapless && step <= 0 ? step - 1 : step, placeOf);
   }
   return null;
 }
 
 /**
- * This day, every year: one line per year my life covers, the newest first. A year's line is the best thing of that
- * exact day, or of the nearest day within three days (it then says which). Years with nothing near are folded, a run of
- * them into one quiet line ("2016 to 2019"): at forty years a line per empty year would be a wall of "nothing".
- *
- * Two kinds of year say nothing at all (Dec 21, 2026, from the testers):
- * - a year whose day is after my data ends (`end`, from today.ts dataEnd): "2025: nothing kept" was untrue, my export
- *   just stopped, and it led the page every day for a year. The line at the bottom of Today says where my data ends.
- *   A line I wrote for that day still shows.
- * - a year or a month I marked with care, and the empty years next to it: only years that truly hold nothing are
- *   folded, so "2020 to 2022: nothing kept" never runs over 2021, and no "2022: nothing kept" and "2020: nothing kept"
- *   stand around it pointing at it every day. Leaving out a few empty rows costs nothing; naming the gap costs a lot.
- * `years` is how many years the rows cover.
+ * This day in every year, the newest first: one line for each year that has something on that exact day, or on the
+ * nearest day within three days (it then says which). A year with nothing to show is left out and never said to be
+ * empty: its line may only be hidden, or its messages kept by month.
  */
 export function yearLines(
   life: Life,
@@ -256,55 +322,62 @@ export function yearLines(
   placeOf: (id: string) => string | null | undefined = () => undefined,
   replies: Replied = [],
   mine: Mine = {},
-  end: string | null = null,
-): { lines: YearLine[]; years: number } {
-  const thisYear = Number(today.slice(0, 4));
+): YearLine[] {
+  const of = picker(life, replies, mine);
   const lines: YearLine[] = [];
-  let empty: string[] = [];
-  let years = 0;
-  const fold = () => {
-    if (empty.length) lines.push({ kind: 'nothing', years: empty, text: `${yearsText(empty)}: nothing kept` });
-    years += empty.length;
-    empty = [];
-  };
-  // just past a year in care: the empty years under it say nothing either, until a year with a line
-  let nextToCare = false;
-  for (const year of coveredYears(life, mine, thisYear)) {
-    const y = String(year);
-    if (inCare(mine, `${y}-${today.slice(5, 7)}`)) {
-      empty = []; // the empty years just above it
-      nextToCare = true;
-      continue;
-    }
-    const card = lineOfYear(life, year, today, placeOf, replies, mine);
-    if (!card) {
-      const afterEnd = end !== null && `${y}${today.slice(4)}` > end;
-      if (afterEnd) fold();
-      else if (!nextToCare) empty.push(y);
-      continue;
-    }
-    fold();
-    nextToCare = false;
-    years++;
-    lines.push({ kind: 'memory', year: y, card });
+  for (const year of coveredYears(life, mine, Number(today.slice(0, 4)))) {
+    const card = lineOfYear(life, year, today, placeOf, of);
+    if (card) lines.push({ year: String(year), card });
   }
-  fold();
-  return { lines, years };
+  return lines;
 }
 
-/** The order memories lead in, for the one memory Me shows: this exact day first, then my own words, then my reply,
- * then where I was and photos (away from home first), the newer year first. */
+/** What the list of years is called: "On this day" only when every row is from this very day. */
+export const listTitle = (lines: YearLine[]): string => (lines.every((line) => !line.card.shift) ? 'On this day' : 'Around this day');
+
+/** My lowest months by my mood diary, as What made me well counts them (well.ts), once per life. */
+const lowOf = new WeakMap<Life, Set<string>>();
+function lowMonths(life: Life): Set<string> {
+  let low = lowOf.get(life);
+  if (!low) {
+    const moods = new Map([...life.months.values()].filter((m) => m.moods.length).map((m) => [m.month, m.moods] as const));
+    const empty = () => new Map();
+    const found = moods.size ? well({ moods, sleep: empty(), steps: empty(), talk: empty(), work: empty() }, { trips: [], homes: new Map() }) : null;
+    low = new Set((found?.months ?? []).filter(([, , , kind]) => kind === 'hard').map(([month]) => month));
+    lowOf.set(life, low);
+  }
+  return low;
+}
+
+/** Words of a hard time: a memory with one never leads when there is another. */
+const HEAVY = /(?<!\p{L})(?:died|death|funeral|hospital|cancer|miscarriage|divorce|suicid\p{L}*|умер(?:ла|ли)?|смерт\p{L}*|похорон\p{L}*|больниц\p{L}*|развод\p{L}*)(?!\p{L})/iu;
+const heavy = (life: Life, card: MemoryCard) => lowMonths(life).has(card.month) || HEAVY.test(`${card.title} ${card.theirs} ${card.body}`);
+
+/** The order memories lead in: this exact day first, then my own words, then a talk, then where I was and photos (away
+ * from home first), the newer year first. */
 function leadOrder(life: Life, a: MemoryCard, b: MemoryCard): number {
   // photos away from where I lived that month before photos at home
   const rank = (card: MemoryCard) =>
-    card.kind === 'photos' || card.kind === 'trip' ? RANK.place + (card.who && card.who !== life.homes.get(card.month) ? 0 : 0.5) : (RANK[card.kind] ?? 9);
+    card.kind === 'photos' || card.kind === 'trip'
+      ? RANK.place + (card.who && card.who !== life.homes.get(card.month) ? 0 : 0.4)
+      : card.kind === 'reply' && talkWorth(card.theirs, card.title) < 1
+        ? THIN_TALK
+        : (RANK[card.kind] ?? 9);
   return Number(a.shift !== 0) - Number(b.shift !== 0) || rank(a) - rank(b) || (a.day < b.day ? 1 : a.day > b.day ? -1 : 0);
 }
 
+/** How many days are tried when this date has nothing, before a day with only a photo will do. */
+const TRIES = 40;
+/** Spreads one day's number over a list, so two days in a row don't open on neighbors. */
+const STRIDE = 7919;
+
 /**
- * The memories of this day, built on the same picks as This day, every year, so Me and Today never disagree: one card
- * per year that has a line, the best first (this exact day, my own words, the newer year), and never the card that led
- * yesterday when there is another. `near` is true when any card is from a day near this one.
+ * The memories of this day, for Today's one card and Me's line: one card per year that has something, the best first
+ * (this exact day, my own words, a talk told whole, the newer year). The first is never the one that led yesterday, and
+ * never from one of my lowest months or about a hard time, when my life has anything else: then, or when this date has
+ * nothing, one from this month in another year comes first, or from any earlier day. Never a time I handle with care,
+ * nor anything that names someone who has died or whom I keep out of Today: on the list of years, which I open myself,
+ * my own words about someone who died stay. `near` is true when any card is from another day of the year.
  */
 export function memories(
   life: Life,
@@ -313,16 +386,52 @@ export function memories(
   replies: Replied = [],
   mine: Mine = {},
 ): { cards: MemoryCard[]; near: boolean } {
-  const lead = (day: string) =>
-    yearLines(life, day, placeOf, replies, mine)
-      .lines.flatMap((line) => (line.kind === 'memory' ? [line.card] : []))
-      .sort((a, b) => leadOrder(life, a, b));
-  // the days before are worked out the same way, so "yesterday's" is the one that really led yesterday
+  const of = picker(life, replies, mine, (pick) => !pick.moment ? !namesGone(mine, pick.line) : pick.moment.kind === 'photos' || !namesGone(mine, pick.moment.text));
+  // every day that may have something, only when this date has nothing: oldest first
+  let all: string[] | null = null;
+  const days = () => (all ??= [...new Set([...allDays(life, replies), ...linesOf(mine).keys()])].sort());
+  /** a memory from this month in other years, else from any day before yesterday; never `not` */
+  const elsewhere = (day: string, not: string | undefined): MemoryCard | null => {
+    const year = day.slice(0, 4);
+    const past = days().filter((d) => d < addDays(day, -1) && d !== not);
+    const card = (d: string, pick: Pick) => {
+      const at = dayNumber(`${year}${d.slice(4)}`) - dayNumber(day);
+      return cardOf(life, d, pick, day, at || 1, placeOf);
+    };
+    for (const list of [past.filter((d) => d.slice(5, 7) === day.slice(5, 7) && d.slice(0, 4) < year), past]) {
+      let photo: MemoryCard | null = null;
+      const start = list.length ? (dayNumber(day) * STRIDE) % list.length : 0;
+      for (let i = 0; i < Math.min(TRIES, list.length); i++) {
+        const d = list[(start + i) % list.length];
+        const pick = of(d);
+        if (!pick) continue;
+        const found = card(d, pick);
+        if (heavy(life, found)) continue;
+        if (pick.rank < RANK.place) return found;
+        photo ??= found;
+      }
+      if (photo) return photo;
+    }
+    return null;
+  };
   let cards: MemoryCard[] = [];
   let before: MemoryCard | undefined;
+  // the days before are worked out the same way, so "yesterday's" is the one that really led yesterday
   for (let back = LOOK_BACK; back >= 0; back--) {
-    cards = lead(addDays(today, -back));
-    if (before && cards.length > 1 && cards[0].day === before.day && cards[0].kind === before.kind) cards.push(cards.shift() as MemoryCard);
+    const day = addDays(today, -back);
+    const near = coveredYears(life, mine, Number(day.slice(0, 4)))
+      .flatMap((year) => lineOfYear(life, year, day, placeOf, of) ?? [])
+      .sort((a, b) => leadOrder(life, a, b));
+    // tomorrow's true date is kept for tomorrow, when there is anything else to tell
+    const light = near.filter((card) => !heavy(life, card)).sort((a, b) => Number(a.shift === 1) - Number(b.shift === 1));
+    const hard = near.filter((card) => heavy(life, card));
+    const led = (card: MemoryCard | undefined) => !!card && card.day === before?.day && card.kind === before.kind;
+    if (led(light[0]) && light.length > 1) light.push(light.shift() as MemoryCard);
+    const early = light[0]?.shift === 1;
+    const other = !light.length || led(light[0]) || early ? (elsewhere(day, before?.day) ?? (light.length ? null : elsewhere(day, undefined))) : null; // the only one there is comes back
+    const again = (card: MemoryCard) => !!other && card.day === other.day && card.kind === other.kind;
+    cards = [...(other ? [other] : []), ...[...light, ...hard].filter((card) => !again(card))];
+    if (!other && cards.length > 1 && led(cards[0])) cards.push(cards.shift() as MemoryCard);
     before = cards[0];
   }
   return { cards, near: cards.some((card) => card.shift !== 0) };
@@ -338,6 +447,8 @@ export type QuietDay = {
   /** why today: "Grandpa's birthday", "March 14, 2026", "We last wrote on Aug 2, 2024" */
   why: string;
   words: { text: string; who: string; day: string } | null;
+  /** they are in my chats, so they have a page to open */
+  page: boolean;
 };
 
 /** Each month's whole names and the short forms people write, in English and Russian (the nominative, «марта» and «в
@@ -416,24 +527,31 @@ export function quietDays(
   today: string,
   mine: Mine,
   replies: Replied = [],
-  birthdays: { person: string | null; day: string | null; birthday?: boolean }[] = [],
+  birthdays: { person: string | null; who?: string | null; day: string | null; birthday?: boolean }[] = [],
   end: string | null = null,
 ): QuietDay[] {
   const out: QuietDay[] = [];
   const mmdd = today.slice(5, 10);
+  // whose birthday it is today, by any name: "Grandpa's birthday" is Viktor's, who is my grandfather (kin.ts)
+  const born = new Set<string>();
+  const meant = whoIsMeant(life.people, mine, (name) => personNamed(life.people, name));
+  for (const b of birthdays) {
+    if (b.day !== today || b.birthday === false) continue;
+    for (const name of b.person ? [b.person] : b.who ? meant(b.who).names : []) born.add(name);
+  }
   for (const [id] of saidUnder(mine, 'person:')) {
     if (!id.endsWith(':gone')) continue;
     const name = id.slice(0, -':gone'.length);
     const wrote = said(mine, mineKey.personGone(name)) ?? '';
     let why = '';
-    if (birthdays.some((b) => b.person === name && b.day === today && b.birthday !== false)) why = `${first(name)}'s birthday`;
+    if (born.has(name)) why = `${first(name)}'s birthday`;
     const died = goneWhen(wrote);
     if (!why && died && (died.length === 10 ? died.slice(5) === mmdd : `${died.slice(5)}-01` === mmdd) && (died.length === 10 ? died : `${died}-01`) <= today) why = wrote;
     const person = life.people.find((p) => p.name === name && !p.group);
     // the day of our last message is worked out, not said by me: never when it falls in a time I handle with care
     if (!why && person && person.last.slice(5) === mmdd && person.last < today && end && person.last <= addDays(end, -30) && !inCare(mine, person.last)) why = `We last wrote on ${when(person.last)}`;
     if (!why) continue;
-    out.push({ name, is: said(mine, mineKey.personIs(name)), why, words: wordsOf(name, replies, today, mine) });
+    out.push({ name, is: said(mine, mineKey.personIs(name)), why, words: wordsOf(name, replies, today, mine), page: !!person });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -457,19 +575,24 @@ export function marksOf(mine: Mine): string {
   const out: Mine = {};
   for (const [id, words] of saidUnder(mine, 'person:')) if (/:(gone|quiet|is)$/.test(id)) out[`person:${id}`] = words;
   for (const [time, words] of saidUnder(mine, 'care:')) out[mineKey.care(time)] = words;
+  for (const [name, kept] of saidUnder(mine, SAME)) out[`${SAME}${name}`] = kept; // the other names they go by
+  return JSON.stringify(out);
+}
+
+/** What the memories read from my words, as one string: the marks, and my lines about other days than today. */
+export function memoryWords(mine: Mine, today: string): string {
+  const out = JSON.parse(marksOf(mine)) as Mine;
+  for (const [day, words] of saidUnder(mine, 'day:')) if (day !== today) out[mineKey.day(day)] = words;
   return JSON.stringify(out);
 }
 
 // ---------- this week in other years ----------
 
-/** True on a Sunday, the day This week in other years shows. */
-export const isSunday = (day: string): boolean => new Date(`${day}T12:00:00Z`).getUTCDay() === 0;
-
 /** How many years This week in other years tells, the newest first. */
 export const WEEK_YEARS = 5;
 
 /**
- * This week in other years, for Sundays: one sentence per year, the newest first, for the seven days up to this date in
+ * This week in other years, under the list of years: one sentence per year, the newest first, for the seven days up to this date in
  * that year. Where I was (a trip, or the place of most photos when it is away from home), who I wrote with most (my replies in chats, at least
  * two, never someone gone or quiet), and what I listened to most that month (music is kept by month): "This week in
  * 2021: in Lisbon and Sintra, writing mostly with Leo, listening to Fleetwood Mac." Never a count. The town I lived in

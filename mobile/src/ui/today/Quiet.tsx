@@ -7,15 +7,15 @@ import { View } from 'react-native';
 import { when } from '../../core/dates.ts';
 import type { QuietDay } from '../../core/thisday.ts';
 import { goTo } from '../go';
-import { T, TapCard } from '../kit';
+import { Card, T, TapCard } from '../kit';
 import { useColors } from '../theme';
 
 export function Quiet({ day }: { day: QuietDay }) {
   const c = useColors();
   const words = day.words;
   const spoken = [day.name, day.is, day.why, words ? `${words.who}, ${when(words.day)}: ${words.text}` : ''].filter(Boolean).join('. ');
-  return (
-    <TapCard label={spoken} hint={`Opens my page about ${day.name}`} onPress={() => goTo({ pathname: '/person/[name]', params: { name: day.name } })} style={{ gap: 14, paddingVertical: 20 }}>
+  const inside = (
+    <>
       <View style={{ gap: 2 }}>
         <T kind="heading">{day.name}</T>
         {day.is ? <T soft>{day.is}</T> : null}
@@ -31,6 +31,13 @@ export function Quiet({ day }: { day: QuietDay }) {
       <T kind="tiny" soft>
         {day.why}
       </T>
+    </>
+  );
+  // someone who was never in my chats has no page to open
+  if (!day.page) return <Card style={{ gap: 14, paddingVertical: 20 }}>{inside}</Card>;
+  return (
+    <TapCard label={spoken} hint={`Opens my page about ${day.name}`} onPress={() => goTo({ pathname: '/person/[name]', params: { name: day.name } })} style={{ gap: 14, paddingVertical: 20 }}>
+      {inside}
     </TapCard>
   );
 }

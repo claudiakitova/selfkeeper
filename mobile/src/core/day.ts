@@ -6,7 +6,7 @@ import { careOf } from './chapters.ts';
 import { count, dayNumber, span } from './dates.ts';
 import { tripPlaces, type Life, type Note } from './life.ts';
 import type { Trip } from './places.ts';
-import type { Mine } from './mine.ts';
+import { saidUnder, type Mine } from './mine.ts';
 import { firstName } from './person.ts';
 import type { FileLife } from './readers.ts';
 import { dateLabel, howSoon } from './today.ts';
@@ -32,7 +32,7 @@ export type DayView = {
   calendar: string[];
   /** a first message with someone, a book I finished */
   also: { key: string; text: string; person: string | null }[];
-  /** up to three of my replies that day */
+  /** my replies that day, in their order; the page shows the first few */
   replies: Reply[];
   empty: boolean;
 };
@@ -117,7 +117,6 @@ export function dayView(life: Life, files: Files, day: string, today: string, pl
 
   const replies = pairs(files)
     .filter((pair) => pair.day === day)
-    .slice(0, 3)
     .map((pair, i) => ({ key: `reply${i}`, name: firstName({ name: pair.person, group: false }), person: pair.person, said: pair.said, reply: pair.reply }));
 
   return {
@@ -135,9 +134,10 @@ export function dayView(life: Life, files: Files, day: string, today: string, pl
   };
 }
 
-/** Every day up to today that has something to show on its own screen, oldest first. */
-export function daysWithSomething(life: Life, files: Files, today: string): string[] {
+/** Every day up to today that has something to show on its own screen, my line about it included, oldest first. */
+export function daysWithSomething(life: Life, files: Files, today: string, mine: Mine = {}): string[] {
   const days = new Set<string>(life.photosByDay.keys());
+  for (const [day] of saidUnder(mine, 'day:')) if (realDay(day)) days.add(day);
   for (const m of life.months.values()) {
     for (const note of m.notes) if (note.date.length === 10) days.add(note.date);
     for (const list of [m.diary, m.posts, m.calendar, m.kept, m.comments, m.books]) for (const [day] of list) days.add(day);

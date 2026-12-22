@@ -107,3 +107,12 @@ test('a day in a year or month I handle with care asks first, from anywhere, and
     assert.equal(careToAsk(mine, day, []) !== null, cared, day);
   }
 });
+
+test('my line about a day makes it a day with something: the arrows stop there, and today is one once I wrote it', () => {
+  const mine = { 'day:2025-10-05': 'Baked bread', [`day:${TODAY}`]: 'Snow' };
+  const days = daysWithSomething(life, files, TODAY, mine);
+  assert.ok(days.includes('2025-10-05') && days.includes(TODAY));
+  assert.equal(neighbors(days, '2025-10-05').after, TODAY);
+  assert.ok(!daysWithSomething(life, files, TODAY).includes('2025-10-05'));
+  assert.deepEqual(days, [...days].sort());
+});

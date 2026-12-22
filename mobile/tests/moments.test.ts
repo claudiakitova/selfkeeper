@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
 import { buildLife } from '../src/core/life.ts';
-import { comingUp, lately, lifeSoFar, onThisDay, plans } from '../src/core/moments.ts';
+import { lately, lifeSoFar, onThisDay, plans } from '../src/core/moments.ts';
 import { Towns } from '../src/core/places.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 
@@ -53,11 +53,7 @@ test('lately: the last three months against a year before', () => {
   assert.ok(now.people.length > 0);
 });
 
-test('coming up: anniversaries and plans', () => {
-  const soon = comingUp(life, '2026-03-01');
-  assert.equal(comingUp(life, '2026-04-01').filter((c) => c.day === '2026-04-05').length, 1, 'the Japan trip once, as her note');
-  assert.ok(soon.some((c) => c.kind === 'anniversary' && c.day === '2026-03-14' && c.text === '5 years since: Met Leo' && c.from === '2021-03-14'));
+test('plans: notes with a date still to come', () => {
   const withPlan = buildLife(photos, [{ id: 'p', date: '2026-03-20', title: 'Visit Grandpa', note: '' }, { id: 'q', date: '2027', title: 'Japan again', note: '' }], [], towns, files);
-  assert.ok(comingUp(withPlan, '2026-03-01').some((c) => c.kind === 'plan' && c.text === 'Visit Grandpa'));
   assert.deepEqual(plans(withPlan, '2026-03-01').map((n) => n.title), ['Visit Grandpa', 'Japan again']);
 });

@@ -1,7 +1,7 @@
 // Looking back and around: what happened on this day in other years (my replies in chats too), your life so far in a few numbers, what has
-// changed lately, and what's coming up (anniversaries of your own moments, and plans you've dated in the future).
+// changed lately, and the plans you've dated in the future.
 
-import { addDays, count, dayNumber, monthTitle, thousands, when } from './dates.ts';
+import { addDays, count, dayNumber, thousands } from './dates.ts';
 import { homeRuns, mostCommon, tripPlaces, type Life, type Note, type PhotoRecord } from './life.ts';
 import { inCare } from './chapters.ts';
 import type { Mine } from './mine.ts';
@@ -62,6 +62,11 @@ function momentIndex(life: Life, replies: Replied): Index {
 /** Everything dated on one day ("2021-12-15"), from the index built once for the life: nothing is gone through again. */
 export function momentsOn(life: Life, day: string, replies: Replied = NO_REPLIES): Moment[] {
   return momentIndex(life, replies).get(day.slice(5, 10))?.get(day) ?? [];
+}
+
+/** Every day that has a dated moment, in no order. */
+export function allDays(life: Life, replies: Replied = NO_REPLIES): string[] {
+  return [...momentIndex(life, replies).values()].flatMap((days) => [...days.keys()]);
 }
 
 /**
@@ -208,58 +213,8 @@ export function lately(life: Life, today: string, mine: Mine = {}): Lately | nul
   };
 }
 
-/** `from` is the day it happened, for an anniversary, or the day of a plan; `note` is the note it comes from. */
-export type ComingUp = { day: string; text: string; kind: 'anniversary' | 'plan'; from: string; note?: string };
-
-/** The next few weeks: anniversaries of your own dated notes and of trips, and notes you've dated in the future. */
-export function comingUp(life: Life, today: string, days = 31): ComingUp[] {
-  const end = addDays(today, days);
-  const out: ComingUp[] = [];
-  const thisYear = Number(today.slice(0, 4));
-  const next = (date: string): string | null => {
-    for (const year of [thisYear, thisYear + 1]) {
-      const day = `${year}${date.slice(4, 10)}`;
-      if (day.slice(5) === '02-29' && !(year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0))) continue;
-      if (day >= today && day <= end) return day;
-    }
-    return null;
-  };
-  for (const month of life.months.values()) {
-    for (const note of month.notes) {
-      if (note.date.length !== 10) continue;
-      if (note.date > today) {
-        if (note.date <= end) out.push({ day: note.date, text: note.title, kind: 'plan', from: note.date, note: note.id });
-        continue;
-      }
-      const day = next(note.date);
-      const years = day ? Number(day.slice(0, 4)) - Number(note.date.slice(0, 4)) : 0;
-      if (day && years > 0) out.push({ day, text: `${count(years, 'year')} since: ${note.title}`, kind: 'anniversary', from: note.date, note: note.id });
-    }
-  }
-  for (const trip of life.trips) {
-    if (trip.note) continue; // the note about the trip has its own anniversary, in your words
-    const day = next(trip.start);
-    const years = day ? Number(day.slice(0, 4)) - Number(trip.start.slice(0, 4)) : 0;
-    if (day && years > 0) out.push({ day, text: `${count(years, 'year')} since I set off for ${tripPlaces(trip)}`, kind: 'anniversary', from: trip.start });
-  }
-  // plans known only by their month: shown when that month comes
-  for (const month of life.months.values()) {
-    if (month.month > today.slice(0, 7) && month.month <= end.slice(0, 7)) {
-      for (const note of month.notes) if (note.date.length === 7) out.push({ day: `${note.date}-01`, text: `${note.title} (${monthTitle(note.date)})`, kind: 'plan', from: `${note.date}-01`, note: note.id });
-    }
-  }
-  return out.sort((a, b) => dayNumber(a.day) - dayNumber(b.day) || a.text.localeCompare(b.text));
-}
-
 /** Notes dated after today: plans, in the order they come. A plan for "2027" counts; one for this year doesn't. */
 export function plans(life: Life, today: string): Note[] {
   const all = [...life.months.values()].flatMap((m) => m.notes).concat(life.years.flatMap((y) => y.yearNotes));
   return all.filter((note) => note.date > today).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
-}
-
-export function inWords(day: string, today: string): string {
-  const n = dayNumber(day) - dayNumber(today);
-  if (n === 0) return 'today';
-  if (n === 1) return 'tomorrow';
-  return when(day);
 }

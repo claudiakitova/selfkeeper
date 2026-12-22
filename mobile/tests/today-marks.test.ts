@@ -56,11 +56,7 @@ const YEAR = Array.from({ length: 365 }, (_, n) => addDays('2026-01-01', n));
 
 test('the marks hold: This day, every year and Me\'s memory, on every day of the year', () => {
   for (const today of YEAR) {
-    for (const line of yearLines(life, today, placeOf, files.replies, MINE).lines) {
-      if (line.kind === 'nothing') {
-        assert.ok(!caredWords(line.text), `${today}: ${line.text}`);
-        continue;
-      }
+    for (const line of yearLines(life, today, placeOf, files.replies, MINE)) {
       const card = line.card;
       assert.ok(!caredDay(card.day), `${today}: ${card.day} ${card.title}`);
       assert.ok(!namesThem(`${card.title} ${card.before} ${card.who}`) || /my note$/.test(card.detail) && !/Anna/.test(card.title), `${today}: ${card.label}`);
@@ -79,17 +75,15 @@ test('the marks hold: this week in other years, coming up, get back in touch', (
     }
     const soon = upcoming(life, today, 3, files.replies, files.me, today === '2026-01-01' ? dates : undefined, MARKS);
     for (const item of soon) {
-      // Anna in no words; Grandpa only in my own words (an anniversary of my note), never as a birthday or a person to open
-      assert.ok(!/Anna/.test(item.text) && item.person !== 'Grandpa' && item.person !== 'Anna Berg', `${today}: ${item.text}`);
-      assert.ok(!/Grandpa/.test(item.text) || /^\d+ years? since: /.test(item.text), `${today}: ${item.text}`);
+      assert.ok(!namesThem(item.text) && item.person !== 'Grandpa' && item.person !== 'Anna Berg', `${today}: ${item.text}`);
       assert.ok(!caredDay(item.from) && !caredDay(item.day) && !caredWords(item.text), `${today}: ${item.text} (${item.from})`);
     }
     const lost = backInTouch(life, today, MARKS);
-    assert.ok(!lost || (!namesThem(lost.name) && !caredWords(lost.line)), `${today}: ${lost?.line}`);
+    assert.ok(!lost || (!namesThem(lost.name) && !caredWords(lost.detail)), `${today}: ${lost?.detail}`);
   }
   // a plan still to come in a month I handle with care isn't coming up; one outside it is
-  assert.ok(upcoming(life, '2026-12-13', 3, files.replies, files.me, undefined, MARKS).some((c) => c.text === 'Back to Brno'));
-  assert.ok(!upcoming(life, '2027-07-20', 3, files.replies, files.me, undefined, MARKS).some((c) => c.text === 'A week in Berlin'));
+  assert.ok(upcoming(life, '2026-12-24', 3, files.replies, files.me, undefined, MARKS).some((c) => c.text === 'Back to Brno'));
+  assert.ok(!upcoming(life, '2027-07-25', 3, files.replies, files.me, undefined, MARKS).some((c) => c.text === 'A week in Berlin'));
   // and quiet Daniel is not suggested either
   assert.equal(backInTouch(life, '2026-12-13', { ...MARKS, [mineKey.personQuiet('Daniel Ross')]: 'yes' }), null);
 });

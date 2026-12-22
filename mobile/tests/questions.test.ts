@@ -9,8 +9,8 @@ import { buildLife, homeRuns } from '../src/core/life.ts';
 import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
 import {
-  anotherQuestion, askKey, askLife, cardToday, dataEnd, finished, doneToday, doneWith, FIXED, questionById, gapQuestions, homeSpan, landing, LATER_DAYS, NO_LIFE, pickQuestion, putOff, SETTLED,
-  titled, typedYear, typingFor, undoPutOff, withAnswerTyping, withoutAnswerTyping, type AskLife, type Question,
+  anotherQuestion, askKey, askLife, cardToday, changeAnswer, dataEnd, finished, doneToday, doneWith, FIXED, questionById, gapQuestions, homeSpan, landing, LATER_DAYS, NO_LIFE, pickQuestion, putOff, SETTLED,
+  titled, toldAs, toldSoFar, typedYear, typingFor, undoPutOff, withAnswerTyping, withoutAnswerTyping, yearProblem, type AskLife, type Question,
 } from '../src/core/questions.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 import { chapters, chapterTitle } from '../src/core/story.ts';
@@ -212,14 +212,13 @@ test('never about this year, nor a year my data hasn’t finished', () => {
   for (let d = 1; d <= 31; d++) assert.notEqual(pickQuestion(now, {}, `2026-12-${String(d).padStart(2, '0')}`)?.id, 'year:2026');
 });
 
-test('where I was born starts My story, and is offered as a home with one tap', () => {
+test('where I was born starts My story, and no one-year home is offered from it', () => {
   const a: AskLife = { ...NO_LIFE, years: [{ year: '2011', notes: 0, items: 300 }], runs: [{ place: 'Prague', from: '2011-01', until: '2025-08' }] };
   const born = landing(fixed('born'), 'Brno', '1982', a, {}, TODAY);
   assert.deepEqual(born.keep, [[mineKey.answer('born'), 'Brno, 1982'], [askKey.on('born'), TODAY]]);
   assert.deepEqual(born.note, { date: '1982', title: 'Born in Brno', note: '' });
   assert.equal(born.said, 'Kept. My story now starts in 1982.');
-  assert.equal(born.home?.ask, 'Add Brno as my home in 1982?');
-  assert.equal(born.home?.said, 'My story now starts in 1982, in Brno.');
+  assert.equal(born.home, null, 'being born says nothing on how long I lived there');
   assert.deepEqual(born.open, { title: 'Open 1982', path: '/year/1982' });
   // where I grew up then runs from the year I was born to the year before my photos
   const mine = keepAll({}, born.keep);
@@ -240,11 +239,8 @@ test('the short frame is added once, before a few words of mine, and my own word
   const said = born('I was born in Brno.');
   assert.deepEqual(said.note, { date: '1984', title: 'I was born in Brno', note: '' });
   assert.equal(said.keep[0][1], 'I was born in Brno., 1984');
-  assert.equal(said.home?.place, 'Brno');
-  assert.equal(said.home?.ask, 'Add Brno as my home in 1984?');
   const ru = born('Я родилась в Брно');
   assert.equal(ru.note?.title, 'Я родилась в Брно');
-  assert.equal(ru.home?.place, 'Брно');
   // the year I typed is not added a second time when my words have it
   assert.equal(born('Brno, 1984').keep[0][1], 'Brno, 1984');
   // more than a few words: my words as typed, no frame
@@ -385,4 +381,92 @@ test('the marks hold: nobody gone or quiet and no time in care comes up unless I
 test('an answer typed in Russian is kept in Russian words', () => {
   assert.equal(landing(fixed('born'), 'Новосибирск', '1990', NO_LIFE, {}, TODAY).note?.title, 'Место рождения: Новосибирск');
   assert.equal(landing(fixed('born'), 'Brno', '1990', NO_LIFE, {}, TODAY).note?.title, 'Born in Brno');
+});
+
+test('no home for one year is ever offered, except when the question was about that one year', () => {
+  const a: AskLife = { ...NO_LIFE, years: [{ year: '2006', notes: 0, items: 300 }], runs: [{ place: 'Prague', from: '2006-01', until: '2025-08' }] };
+  assert.equal(landing(fixed('first-home'), 'Brno', '2005', a, {}, TODAY).home, null);
+  const home = landing(fixed('first-home'), 'Brno', '2001', a, {}, TODAY);
+  assert.equal(home.home?.ask, 'Add Brno as my home from 2001 to 2005?');
+  // the same words don't come twice on one card
+  assert.equal(home.said, 'Kept. My story now starts in 2001.');
+  assert.ok(!home.home?.said.includes('My story now starts'), home.home?.said);
+  const one = landing({ id: 'home:2005-2005', kind: 'home', words: '', hint: '', place: true, from: '2005', until: '2005' }, 'Brno', '', a, {}, TODAY);
+  assert.equal(one.home?.ask, 'Add Brno as my home in 2005?');
+});
+
+test('a year that can’t be is told in one sentence, and never dropped without a word', () => {
+  const wrong = (id: string, words: string, year: string, mine: Mine = {}) => yearProblem(fixed(id), words, year, NO_LIFE, mine, TODAY);
+  assert.equal(wrong('born', 'Brno', '9999'), '9999 hasn’t come yet. Is it a slip?');
+  assert.equal(wrong('born', 'Brno', '2027'), '2027 hasn’t come yet. Is it a slip?');
+  assert.equal(wrong('born', 'Brno', '1820'), '1820 is too long ago to be mine. Is it a slip?');
+  assert.equal(wrong('born', 'Brno', '82'), 'A year has four digits, like 1990. I can also leave it empty.');
+  assert.equal(wrong('born', 'Brno, 9999', ''), '9999 hasn’t come yet. Is it a slip?', 'in the words too');
+  assert.equal(wrong('first-job', 'the bookshop', '1975', { [mineKey.answer('born')]: 'Brno, 1982' }), 'That is before I was born, in 1982. Is it a slip?');
+  for (const year of ['', '1982', '2026', '1900']) assert.equal(wrong('born', 'Brno', year), null, year);
+  // every year it lets through is dated, so nothing typed is lost
+  for (const year of ['1900', '1982', '2026']) assert.equal(landing(fixed('born'), 'Brno', year, NO_LIFE, {}, TODAY).note?.date, year);
+  assert.equal(yearProblem(fixed('grandparents'), 'Vera, born 1820', '', NO_LIFE, {}, TODAY), null, 'a question with no year asks for none');
+});
+
+test('an answer is corrected or taken back everywhere it landed', () => {
+  // as the page keeps it: the note and the home under their ids
+  const save = (mine: Mine, q: Question, words: string, year: string) => {
+    const land = landing(q, words, year, NO_LIFE, mine, TODAY);
+    return { land, mine: keepAll(mine, [...land.keep, [askKey.note(q.id), 'n1'], [askKey.home(q.id), 'h1']]) };
+  };
+  const { land, mine } = save({}, fixed('born'), 'Brno', '1982');
+  const note = { id: 'n1', ...(land.note as NonNullable<typeof land.note>) };
+  const told = toldAs('born', NO_LIFE, mine);
+  assert.deepEqual(told && [told.words, told.year], ['Brno', '1982']);
+  if (!told) return;
+  const change = (now: { words: string; year: string } | null, notes = [note]) => changeAnswer(told, now, NO_LIFE, mine, TODAY, notes, [], 'new');
+  const fixedIt = change({ words: 'Ostrava', year: '1983' });
+  assert.deepEqual(fixedIt.saveNote, { id: 'n1', date: '1983', title: 'Born in Ostrava', note: '' });
+  assert.deepEqual(fixedIt.keep[0], [mineKey.answer('born'), 'Ostrava, 1983']);
+  assert.equal(fixedIt.said, 'Changed, in My story too.');
+  // the year taken away: the note had only that year, so it goes
+  assert.equal(change({ words: 'Brno', year: '' }).deleteNote, 'n1');
+  const gone = change(null);
+  assert.equal(gone.deleteNote, 'n1');
+  assert.deepEqual(gone.keep.find(([key]) => key === mineKey.answer('born')), [mineKey.answer('born'), null]);
+  assert.ok(gone.keep.some(([key, value]) => key === askKey.on('born') && value === null), 'it can be asked again');
+  assert.equal(gone.said, 'Removed, in My story too.');
+  // a note I changed by hand since is mine to keep
+  const byHand = change(null, [{ ...note, title: 'Born in Brno, in the snow' }]);
+  assert.equal(byHand.deleteNote, null);
+  assert.match(byHand.said, /so the note stays/);
+  // the home I added from it follows
+  const from = { ...fixed('first-home') };
+  const second = save({}, from, 'Brno', '2001');
+  const home = { id: 'h1', place: 'Brno', from: '2001', until: '2005' };
+  const toldHome = toldAs('first-home', NO_LIFE, second.mine);
+  assert.ok(toldHome);
+  const moved = changeAnswer(toldHome, { words: 'Ostrava', year: '2002' }, NO_LIFE, second.mine, TODAY, [], [home], 'new');
+  assert.deepEqual(moved.saveHome, { id: 'h1', place: 'Ostrava', from: '2002', until: '2005' });
+  assert.equal(changeAnswer(toldHome, null, NO_LIFE, second.mine, TODAY, [], [home], 'new').deleteHome, 'h1');
+  // who someone is to me: their page too
+  const person: Mine = { [mineKey.answer('person:Grandpa')]: 'a friend', [mineKey.personIs('Grandpa')]: 'a friend' };
+  const [grandpa] = toldSoFar(mira, person);
+  const is = changeAnswer(grandpa, { words: 'my grandfather', year: '' }, mira, person, TODAY, [], [], 'new');
+  assert.ok(is.keep.some(([key, value]) => key === mineKey.personIs('Grandpa') && value === 'my grandfather'));
+});
+
+test('the question page can be read: field edges at 3 to 1 on the card, words at 4.5 to 1, in light and dark', () => {
+  const theme = read('../src/ui/theme.ts').toString();
+  const [light, dark] = ['const light = {', 'const dark: typeof light = {'].map((from) => {
+    const part = theme.slice(theme.indexOf(from), theme.indexOf('};', theme.indexOf(from)));
+    return Object.fromEntries([...part.matchAll(/(\w+): '(#[0-9A-F]{6})'/g)].map((m) => [m[1], m[2]]));
+  });
+  const bright = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const against = (a: string, b: string) => (Math.max(bright(a), bright(b)) + 0.05) / (Math.min(bright(a), bright(b)) + 0.05);
+  const page = read('../src/ui/questions/Answer.tsx').toString();
+  assert.match(page, /borderColor: c\.soft/);
+  for (const c of [light, dark]) {
+    assert.ok(against(c.soft, c.card) >= 3 && against(c.soft, c.field) >= 3, 'the field edge');
+    for (const [words, on] of [[c.ink, c.field], [c.soft, c.field], [c.accent, c.card], [c.onAccent, c.accent], [c.soft, c.card]]) assert.ok(against(words, on) >= 4.5, `${words} on ${on}`);
+  }
 });

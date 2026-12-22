@@ -1,20 +1,20 @@
-// Today, the page for this date: the date, this day in other years (thisday.ts), what's coming up (birthdays too),
-// someone to get back in touch with, where my data ends, and the one next step in building my digital self. Also the
-// questions and the example Ask can use (Today no longer shows them: asking lives on Me). Plain rules, so they can be
-// tested.
+// Today, the page for this date: the date, one memory of this day (thisday.ts), someone to write to, a birthday or a
+// plan when it is near, and where my data ends. Also the questions and the example Ask can use (Today no longer shows
+// them: asking lives on Me). Plain rules, so they can be tested.
 
-import { addDays, count, dayNumber, joined, MONTH_NAMES, monthTitle, when } from './dates.ts';
+import { addDays, count, dayNumber, MONTH_NAMES, monthTitle, when } from './dates.ts';
 import type { Entry } from './ask.ts';
 import type { Life, Note, Person } from './life.ts';
-import { comingUp, plans, type Replied } from './moments.ts';
+import { plans, type Replied } from './moments.ts';
 import { firstName } from './person.ts';
 import type { Next } from './progress.ts';
 import { birthdayIn, birthdaysIn, byTrust, type BirthdayLine, type Found } from './birthdays.ts';
 import { casefold } from './text.ts';
 import { inCare } from './chapters.ts';
+import { whoIsMeant } from './kin.ts';
 import { saidUnder, type Mine } from './mine.ts';
 import { outOfTouch } from './people.ts';
-import { mayMention, speaksToday } from './thisday.ts';
+import { mayMention, namesGone, speaksToday } from './thisday.ts';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -35,13 +35,8 @@ export function greeting(hour: number, firstName?: string): string {
 // This day, every year, and the memories built on it (Me shows the first), live in thisday.ts.
 export { memories, type MemoryCard } from './thisday.ts';
 
-/**
- * The daily question on Today, under On this day (it was on Me until Dec 21, 2026). Its name says what it is and never
- * echoes "Ask myself", the field where I ask. On Today it is light: Save and Not today. "I'd rather not say" is only on
- * the question's own page, with its bigger field. The question itself and what happens to my answer are
- * core/questions.ts's rules; this is only which choices each place offers.
- */
-export const QUESTION_LABEL = 'One question for today';
+/** What Today's row for the question says under it, and the name of the card on its own page. */
+export const QUESTION_LABEL = 'One question for me';
 
 /**
  * What "Keep Anna out of Today" does, in one line under its checkbox (Dec 21, 2026): the app never brings her up by
@@ -50,9 +45,6 @@ export const QUESTION_LABEL = 'One question for today';
  */
 export function keepOutLine(first: string): string {
   return `The app won’t bring ${first} up by itself. I can still find ${first} anywhere.`;
-}
-export function questionChoices(full: boolean): string[] {
-  return full ? ['Save', 'Not today', 'I’d rather not say'] : ['Save', 'Not today'];
 }
 
 // ---------- questions ----------
@@ -398,7 +390,7 @@ export function yearlyDates(life: Life, today: string, replies: Replied = [], me
     if (seen.has(key)) continue;
     seen.add(key);
     const day = nextTime(date.slice(5), today);
-    out.push({ key: `yearly${key}`, day, text, when: howSoon(day, today), plan: false, person: null, birthday: false, from: date, note: null });
+    out.push({ key: `yearly${key}`, day, text, when: howSoon(day, today), plan: false, person: null, who: null, birthday: false, from: date, note: null });
   }
   for (const [key, { told, person }] of best) {
     const date = told.line.day;
@@ -411,24 +403,9 @@ export function yearlyDates(life: Life, today: string, replies: Replied = [], me
         : told.who === 'Sister' || told.who === 'Brother'
           ? `My ${told.who.toLowerCase()}'s birthday`
           : `${told.who}'s birthday`;
-    out.push({ key: `birthday${key}`, day, text: said, when: howSoon(day, today), plan: false, person, birthday: true, from: date, note: null });
+    out.push({ key: `birthday${key}`, day, text: said, when: howSoon(day, today), plan: false, person, who: told.who, birthday: true, from: date, note: null });
   }
   return out;
-}
-
-/** True when a trip that set off on `start` touches a year or month I handle with care on any of its days. */
-function tripInCare(life: Life, start: string, mine: Mine): boolean {
-  for (const trip of life.trips) {
-    if (trip.start !== start) continue;
-    for (let day = trip.start; day <= trip.end; day = addDays(day, 1)) if (inCare(mine, day)) return true;
-  }
-  return false;
-}
-
-/** True when a note's title tells a birthday (birthdays.ts): its anniversary is the birthday itself, not "4 years
- * since". */
-function birthdayNote(life: Life, day: string, title: string): boolean {
-  return birthdayIn({ day, kind: 'my note', text: title }, (name) => personNamed(life.people, name) !== null) !== null;
 }
 
 export type Coming = {
@@ -441,77 +418,95 @@ export type Coming = {
   plan: boolean;
   /** the person it's about, when one in my chats has that name: a tap opens their page */
   person: string | null;
+  /** whose birthday it is, as the line says it ("Anna", "Grandpa"): the name my marks are kept under when they aren't in
+   * my chats; null for anything else */
+  who: string | null;
   birthday: boolean;
-  /** the day it happened (an anniversary) or was found (a birthday): a tap opens that day when there's no person */
+  /** the day an anniversary or a birthday was found on: a tap opens that day when there's no person */
   from: string | null;
   /** the note of a plan: a tap opens it to change */
   note: string | null;
 };
 
-/** How far ahead Coming up looks. */
-export const AHEAD = 45;
+/** What a sentence calls someone a birthday line names: "Dad", "Viktor", "my sister". */
+export const calledIn = (who: string): string => (who === 'Sister' || who === 'Brother' ? `my ${who.toLowerCase()}` : who);
 
 /**
- * What's coming up, at most three: birthdays, anniversaries from my calendar, of my own notes and trips, and my plans,
- * the nearest first, all in the next 45 days, and the next birthday of someone living however far ("Anna's birthday, in
- * 3 months"). Nothing further than that. Today's anniversaries of notes and trips are left to This day, every year.
- * Someone I marked gone or quiet (`mine`) is never here: a gone person's birthday is a quiet day (thisday.ts), not a
- * reminder to write. Nothing from a year or month I handle with care either: no anniversary of a day in it (a trip that
- * touches it on any day), no plan in it, and a birthday found only there doesn't open that day. A line that names
- * someone I keep out of Today is not here either (thisday.ts: mayMention). `replies` and `me` are
- * for birthdays; `dates` is yearlyDates when it was already worked out.
+ * Whose birthdays a day's page tells (its calendar lines and what I wrote) when that person isn't in my chats and so
+ * has no page to be marked on: the names my marks are kept under. Not my own birthday, nor anyone's in my chats.
+ */
+export function strangersBorn(life: Life, mine: Mine, day: string, calendar: string[], wrote: { from: string; title: string; text: string }[]): string[] {
+  const named = (name: string) => personNamed(life.people, name);
+  const chats = new Set(life.people.filter((p) => !p.group).map((p) => p.name));
+  const lines = [
+    ...calendar.map((text) => ['calendar', text]),
+    ...wrote.map(({ from, title, text }) => [from === 'my note' ? from : from.replace(/^my /, '').replace(/ notes$/, ' note'), title && text ? `${title}: ${text}` : title || text]),
+  ];
+  const found = new Set<string>();
+  for (const [kind, text] of lines) {
+    const who = birthdayIn({ day, kind, text }, (name) => named(name) !== null)?.who;
+    if (who && who !== 'me' && !whoIsMeant(life.people, mine, named)(who).names.some((name) => chats.has(name))) found.add(who);
+  }
+  return [...found];
+}
+
+/** How far ahead Today looks: a birthday three months away is not today's business. */
+export const AHEAD = 14;
+
+/**
+ * What is near, at most two: birthdays and anniversaries from my calendar and my notes, and my plans, the nearest
+ * first, all in the next two weeks. Someone I marked gone or quiet (`mine`) is never here, by any name: "Grandpa's
+ * birthday" in my calendar is Viktor's when his page says he is my grandfather, and Mom's is a contact's called Mama
+ * (kin.ts). A gone person's birthday is a quiet day (thisday.ts), not a reminder. When a family word may mean several
+ * people and one of them has died, it is left out too: saying nothing costs less than that reminder. Nothing from a
+ * year or month I handle with care: no anniversary found in it, no plan in it, and a birthday found only there doesn't
+ * open that day. `replies` and `me` are for birthdays; `dates` is yearlyDates when it was already worked out.
  */
 export function upcoming(
   life: Life,
   today: string,
-  n = 3,
+  n = 2,
   replies: Replied = [],
   me: Set<string> = new Set(),
   dates: Coming[] = yearlyDates(life, today, replies, me),
   mine: Mine = {},
 ): Coming[] {
+  const limit = addDays(today, AHEAD);
   const items: (Coming & { at: string })[] = [];
+  const meant = whoIsMeant(life.people, mine, (name) => personNamed(life.people, name));
+  const seen = new Set<string>(); // one person's birthday on one day, once, however my lines name them
   for (const item of dates) {
-    if (item.person && !speaksToday(mine, item.person)) continue;
+    if (!item.day || item.day > limit) continue;
+    const told = item.person ? { names: [item.person], person: item.person } : item.who ? meant(item.who) : null;
+    if (told?.names.some((name) => !speaksToday(mine, name))) continue;
+    if (!told?.names.length && (!mayMention(mine, item.text) || namesGone(mine, item.text))) continue;
     const cared = !!item.from && inCare(mine, item.from);
     // a birthday is about the person now, not about the year it was found in; an anniversary is that day itself
-    if ((cared && !item.birthday) || (!item.person && !mayMention(mine, item.text))) continue;
-    items.push({ ...item, from: cared ? null : item.from, at: item.day as string });
-  }
-  for (const item of comingUp(life, today, 366)) {
-    if (item.kind !== 'anniversary' || item.day <= today || yearly(item.text)) continue;
-    if (inCare(mine, item.from) || tripInCare(life, item.from, mine) || !mayMention(mine, item.text)) continue;
-    if (item.from && birthdayNote(life, item.from, item.text.replace(/^\d+ years? since: /u, ''))) continue;
-    items.push({
-      key: `since${item.day}${item.text}`,
-      day: item.day,
-      at: item.day,
-      text: item.text,
-      when: howSoon(item.day, today),
-      plan: false,
-      person: null,
-      birthday: false,
-      from: item.from,
-      note: null,
-    });
+    if (cared && !item.birthday) continue;
+    const person = told?.person ?? null;
+    if (person) {
+      if (seen.has(`${person}\n${item.day}`)) continue;
+      seen.add(`${person}\n${item.day}`);
+    }
+    items.push({ ...item, person, from: cared ? null : item.from, at: item.day });
   }
   for (const note of plans(life, today) as Note[]) {
     if (yearly(note.title) || inCare(mine, note.date) || !mayMention(mine, note.title)) continue;
     const day = note.date.length === 10 ? note.date : null;
     const at = day ?? (note.date.length === 7 ? `${note.date}-01` : `${note.date}-01-01`);
-    items.push({ key: `plan${note.id}`, day, at, text: note.title, when: `plan · ${day ? howSoon(day, today) : when(note.date)}`, plan: true, person: null, birthday: false, from: day, note: note.id });
+    if (at > limit) continue;
+    items.push({ key: `plan${note.id}`, day, at, text: note.title, when: `plan · ${day ? howSoon(day, today) : when(note.date)}`, plan: true, person: null, who: null, birthday: false, from: day, note: note.id });
   }
-  items.sort((a, b) => dayNumber(a.at) - dayNumber(b.at) || a.text.localeCompare(b.text));
-  const limit = addDays(today, AHEAD);
-  const birthday = items.find((item) => item.birthday);
-  let out = items.filter((item) => item.at <= limit).slice(0, n);
-  if (birthday && !out.includes(birthday)) out = [...out.slice(0, n - 1), birthday];
-  return out.sort((a, b) => dayNumber(a.at) - dayNumber(b.at) || a.text.localeCompare(b.text)).map(({ at: _, ...item }) => item);
+  return items
+    .sort((a, b) => dayNumber(a.at) - dayNumber(b.at) || a.text.localeCompare(b.text))
+    .slice(0, n)
+    .map(({ at: _, ...item }) => item);
 }
 
 // ---------- someone to get back in touch with ----------
 
-export type BackInTouch = { name: string; line: string; detail: string };
+/** `title` is what the row asks ("Write to Daniel Ross"), `detail` when we last wrote. */
+export type BackInTouch = { name: string; title: string; detail: string };
 
 /**
  * One person to get back in touch with: one to one, at least 50 messages, and the last one more than six months
@@ -528,8 +523,8 @@ export function backInTouch(life: Life, today: string, mine: Mine = {}, end: str
   const person = people[((week % people.length) + people.length) % people.length];
   return {
     name: person.name,
-    line: `${person.name} and I last wrote in ${monthTitle(person.last.slice(0, 7))}`,
-    detail: `We wrote ${count(person.messages, 'message')} since ${person.first.slice(0, 4)}`,
+    title: `Write to ${person.name}`,
+    detail: `We last wrote in ${monthTitle(person.last.slice(0, 7))}`,
   };
 }
 
@@ -574,53 +569,12 @@ export function dataEnd(life: Life, today: string): string | null {
 }
 
 /**
- * The quiet line at the bottom of Today when my data stops more than three months before today: "My data runs to Aug
+ * The quiet line at the bottom of Today when my data stops more than three months before today: "My data ends on Aug
  * 28, 2025." Null when it's fresh or there's nothing.
  */
 export function dataEndLine(end: string | null, today: string): string | null {
   if (!end || end >= addMonths(today, -3)) return null;
-  return `My data runs to ${when(end)}.`;
-}
-
-/** The kinds kept day by day, which a person expects to run to the end with the rest, and their names in a sentence. */
-const DAILY: [string, string][] = [['messages', 'messages'], ['music', 'music'], ['mood', 'mood diary'], ['sleep', 'sleep'], ['steps', 'steps']];
-
-/**
- * When a kind kept day by day ends more than a month before the rest of my data: "My sleep and steps stop at Jun 30,
- * 2025." Kinds that end on the same day are said together. Null when nothing ends early.
- */
-export function earlyEnds(life: Life, end: string | null): string | null {
-  if (!end) return null;
-  const last = new Map<string, string>();
-  const see = (kind: string, day: string) => {
-    if (day.length === 10 && day <= end && day > (last.get(kind) ?? '')) last.set(kind, day);
-  };
-  for (const person of life.people) see('messages', person.last);
-  for (const m of life.months.values()) {
-    const lastDay = addDays(addMonths(`${m.month}-01`, 1), -1); // music is kept by month
-    if (m.music.length) see('music', lastDay < end ? lastDay : end);
-    for (const [day] of m.moods) see('mood', day);
-    for (const day of m.sleep.keys()) see('sleep', day);
-    for (const day of m.steps.keys()) see('steps', day);
-  }
-  const early = addMonths(end, -1);
-  const byDay = new Map<string, string[]>();
-  for (const [kind, words] of DAILY) {
-    const day = last.get(kind);
-    if (day && day < early) byDay.set(day, [...(byDay.get(day) ?? []), words]);
-  }
-  if (!byDay.size) return null;
-  return [...byDay.entries()]
-    .sort((a, b) => (a[0] < b[0] ? -1 : 1))
-    .map(([day, kinds]) => `My ${joined(kinds)} ${kinds.length > 1 || kinds[0] === 'steps' || kinds[0] === 'messages' ? 'stop' : 'stops'} at ${when(day)}.`)
-    .join(' ');
-}
-
-/** What the bottom of Today says about where my data ends, or null: the end when it's old, and kinds that end early. */
-export function dataNotice(life: Life, today: string): string | null {
-  const end = dataEnd(life, today);
-  const words = [dataEndLine(end, today), earlyEnds(life, end)].filter(Boolean);
-  return words.length ? words.join(' ') : null;
+  return `My data ends on ${when(end)}.`;
 }
 
 // ---------- a note I just saved ----------
