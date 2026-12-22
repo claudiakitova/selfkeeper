@@ -24,6 +24,13 @@ import { hue as hues, jitter, personColor, postcard, space, type, useColors, typ
 
 type Kind = keyof typeof type;
 
+/**
+ * Android 15 and later counts how far a last "f" sticks out when it breaks lines, but the width given to the words
+ * doesn't, so "Add to my digital self" lost "self". A space that can't break, after the f, makes the room.
+ */
+export const whole = (words: ReactNode) =>
+  Platform.OS === 'android' && typeof words === 'string' && /f$/i.test(words) ? `${words}\u00A0` : words;
+
 export function T({
   kind = 'body',
   soft,
@@ -43,7 +50,7 @@ export function T({
   const c = useColors();
   return (
     <Text accessibilityRole={header ? 'header' : undefined} numberOfLines={lines} style={[type[kind], { color: soft ? c.soft : c.ink }, style]}>
-      {children}
+      {whole(children)}
     </Text>
   );
 }
@@ -174,7 +181,7 @@ export function Pill({ title, onPress, label, icon }: { title: string; onPress: 
       style={({ pressed }) => [styles.pill, { backgroundColor: c.accent, opacity: pressed ? 0.75 : 1 }]}
     >
       {icon ? <Icon name={icon} size={15} color={c.onAccent} /> : null}
-      <Text style={[type.small, { color: c.onAccent, fontWeight: '700' }]}>{title}</Text>
+      <Text style={[type.small, { color: c.onAccent, fontWeight: '700' }]}>{whole(title)}</Text>
     </Pressable>
   );
 }
@@ -268,10 +275,7 @@ export function Button({
       ]}
     >
       {icon ? <Icon name={icon} size={17} color={color} /> : null}
-      {/* Android can measure bold words a hair too narrow and drop the last one ("Add to my digital"), unless it breaks lines simply */}
-      <Text textBreakStrategy="simple" style={[type.subheading, { color, textAlign: 'center', flexShrink: 1 }]}>
-        {title}
-      </Text>
+      <Text style={[type.subheading, { color, textAlign: 'center', flexShrink: 1 }]}>{whole(title)}</Text>
     </Pressable>
   );
 }
@@ -362,7 +366,7 @@ export function Chip({ title, on, onPress }: { title: string; on?: boolean; onPr
       hitSlop={4}
       style={[styles.chip, { backgroundColor: on ? c.accent : c.field }]}
     >
-      <Text style={[type.small, { color: on ? c.onAccent : c.ink, fontWeight: on ? '700' : '500' }]}>{title}</Text>
+      <Text style={[type.small, { color: on ? c.onAccent : c.ink, fontWeight: on ? '700' : '500' }]}>{whole(title)}</Text>
     </Pressable>
   );
 }
@@ -395,7 +399,7 @@ export function Segmented<V extends string | boolean>({
             style={[styles.segment, { flexGrow: 1 }, on && { backgroundColor: c.card, boxShadow: '0px 1px 3px rgba(0, 0, 0, 0.12)' }]}
           >
             {on ? <Icon name="check" size={11} color={c.ink} /> : null}
-            <Text style={[type.tiny, { color: c.ink, fontWeight: on ? '700' : '500', flexShrink: 1, textAlign: 'center' }]}>{option.title}</Text>
+            <Text style={[type.tiny, { color: c.ink, fontWeight: on ? '700' : '500', flexShrink: 1, textAlign: 'center' }]}>{whole(option.title)}</Text>
           </Pressable>
         );
       })}
@@ -481,7 +485,7 @@ export function Avatar({ name, size = 42 }: { name: string; size?: number }) {
   const initials = ((words[0]?.[0] ?? '?') + (words.length > 1 ? words[words.length - 1][0] : '')).toUpperCase();
   return (
     <View style={[styles.tile, { width: size, height: size, borderRadius: size / 2, backgroundColor: personColor(name) }]}>
-      <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: size * 0.38 }}>{initials}</Text>
+      <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: size * 0.38 }}>{whole(initials)}</Text>
     </View>
   );
 }
