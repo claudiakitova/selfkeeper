@@ -94,4 +94,7 @@ test('the mood line and the list of what was read, as on the page', async () => 
   assert.equal(moodLine([['a', '3.25']]), '3.2 on average (1 day)');
   const read = new Map([['songs played (Spotify)', 1], ['WhatsApp chats', 1], ['photos', 242], ['retweets left out', 2], ['unknown thing', 3], ['X posts', 0]]);
   assert.equal(counted(read), '242 photos, 1 WhatsApp chat, 2 retweets left out, 1 song played (Spotify), 3 unknown thing');
+  // each line of Netflix's file is one viewing: seven evenings with one show are not seven shows (lifekeeper.py says the same)
+  assert.equal(counted(new Map([['Netflix titles watched', 7]])), '7 episodes and films watched on Netflix');
+  assert.equal(counted(new Map([['Netflix titles watched', 1]])), '1 episode or film watched on Netflix');
 });

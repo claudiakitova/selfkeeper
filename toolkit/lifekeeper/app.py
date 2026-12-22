@@ -365,7 +365,7 @@ class Api(FacesApi, CollectApi):
             self._offer = send.Offer(path)
         except OSError as error:
             return {"error": str(error)}
-        return {"qr": qr.svg(self._offer.link), "link": self._offer.link, "until": self._offer.until}
+        return {"qr": qr.svg(self._offer.link), "link": self._offer.link, "until": self._offer.until, "trust": send.TRUST, "file": str(path)}
 
     def phone_status(self):
         return self._offer.status if self._offer else "none"

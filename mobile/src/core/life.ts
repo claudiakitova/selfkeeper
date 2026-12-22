@@ -366,12 +366,15 @@ const ORDER = ['snapshots from a computer', 'photos', 'Telegram chats', 'WhatsAp
   'calendar events', 'songs played (Spotify)', 'YouTube videos watched', 'Netflix titles watched', 'books read', 'books read without a date', 'shows watched without a date', 'Keep notes',
   'searches', 'AI chats', 'time tracker entries', 'mood diary days', 'nights of sleep', 'days of steps', 'periods (Flo)', 'LinkedIn positions', 'notes of my own'];
 
+/** Kinds the page says in other words: one, many (lifekeeper.py: SAID). Each line of Netflix's file is one viewing, not one show. */
+const SAID: Record<string, [string, string]> = { 'Netflix titles watched': ['episode or film watched on Netflix', 'episodes and films watched on Netflix'] };
+
 /** ["252 photos", "1 WhatsApp chat"]: what was read, in a fixed order, singular when there's one. */
 export function countList(counter: Counter): string[] {
   const items = [...counter.entries()]
     .filter(([, n]) => n)
     .sort((a, b) => (ORDER.includes(a[0]) ? ORDER.indexOf(a[0]) : ORDER.length) - (ORDER.includes(b[0]) ? ORDER.indexOf(b[0]) : ORDER.length));
-  return items.map(([what, n]) => `${thousands(n)} ${n === 1 ? what.replace(/\b(\w+?)s\b/, '$1') : what}`);
+  return items.map(([what, n]) => `${thousands(n)} ${Object.hasOwn(SAID, what) ? SAID[what][n === 1 ? 0 : 1] : n === 1 ? what.replace(/\b(\w+?)s\b/, '$1') : what}`);
 }
 
 /** "252 photos, 1 WhatsApp chat": the same as one line (lifekeeper.py: counted). */

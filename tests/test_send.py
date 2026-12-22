@@ -70,6 +70,7 @@ class Link(unittest.TestCase):
         offer = send.Offer(self.file, app="selfkeeper://")
         page = self.get(offer.link).decode("utf-8")
         self.assertIn("Open in Selfkeeper", page)
+        self.assertIn("Wi-Fi you trust", page)
         self.assertIn("selfkeeper://add?from=" + urllib.parse.quote(offer.file_link, safe=""), page)
         self.assertEqual(offer.status, "waiting")  # the page alone doesn't use up the link
         self.assertEqual(self.get(offer.file_link), self.file.read_bytes())

@@ -107,6 +107,8 @@ class Formats(unittest.TestCase):
         self.write("NetflixViewingHistory.csv", 'Title,Date\n"Dark: Season 1: Secrets","4/2/20"\n')
         life = self.build()
         self.assertEqual(dict(life.watched["2020-04"]), {"Dark": 1})
+        self.assertEqual(lifekeeper.counted(life.read), "1 episode or film watched on Netflix")
+        self.assertEqual(lifekeeper.counted({"Netflix titles watched": 7}), "7 episodes and films watched on Netflix")
 
     def test_goodreads_skips_unread(self):
         self.write("goodreads_library_export.csv", "Title,Author,Date Read\nKitchen,Banana Yoshimoto,2025/04/16\nLater,Someone,\n")
@@ -124,6 +126,15 @@ class Formats(unittest.TestCase):
         self.assertIn("Date unknown", page)
         self.assertIn("Momo", page)
         self.assertNotIn("Halfway", page)
+
+    def test_a_book_with_a_date_in_one_file_is_dated(self):
+        head = "Title,Author,Date Read,Exclusive Shelf\n"
+        for dated, undated in (("a", "b"), ("b", "a")):  # whatever order the files come in
+            self.write(f"{dated}/goodreads_library_export.csv", head + "Momo,Michael Ende,2024/02/03,read\n")
+            self.write(f"{undated}/goodreads_library_export.csv", head + "momo,,,read\nEmma,Jane Austen,,read\nMomo,Someone Else,,read\n")
+            life = self.build()
+            self.assertEqual(life.undated_books, [("Emma", "Jane Austen"), ("Momo", "Someone Else")])
+            self.assertEqual(life.read["books read without a date"], 2)
 
     def test_linkedin_positions(self):
         self.write("Positions.csv", "Company Name,Title,Started On,Finished On\nKran,Designer,Dec 2020,May 2024\n")

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { keptKinds } from '../src/core/me.ts';
 import { buildLife } from '../src/core/life.ts';
 import { Towns } from '../src/core/places.ts';
-import { FileLife, goodreads, lifeFromJson, lifeToJson, mergeSnapshot } from '../src/core/readers.ts';
+import { FileLife, goodreads, lifeFromJson, lifeToJson, mergeSnapshot, readFiles } from '../src/core/readers.ts';
 import { findUndated, namedUndated, undatedFor, undatedItems, undatedLine } from '../src/core/undated.ts';
 
 const CSV = 'Title,Author,Date Read,Exclusive Shelf\nKitchen,Banana Yoshimoto,2025/04/16,read\nMomo,Michael Ende,,read\nLater,Someone,,to-read\n';
@@ -102,12 +102,21 @@ test('a title that is also an everyday word waits to be named', () => {
   assert.deepEqual(undatedFor(files, 'what books by Toni Morrison have I read'), [], 'a count of all books is not of hers');
 });
 
-test('a book one file has a day for is not undated because another file has none', () => {
-  const files = new FileLife();
-  goodreads(files, CSV.replace('Momo,Michael Ende,,read', 'Momo,Michael Ende,2024/02/03,read'));
-  mergeSnapshot(files, snapshot() as never);
-  assert.deepEqual(files.undatedBooks.map(([title]) => title), ['The Little Prince', '1984']);
-  assert.equal(files.read.get('books read without a date'), 2);
+test('a book one file has a day for is not undated because another file has none, whatever order they come in', async () => {
+  const bytes = (words: string) => () => new TextEncoder().encode(words);
+  const dated = { name: 'a/goodreads_library_export.csv', read: bytes(CSV.replace('Momo,Michael Ende,,read', 'Momo,Michael Ende,2024/02/03,read')) };
+  const undated = { name: 'b/goodreads_library_export.csv', read: bytes(CSV) };
+  const computer = { name: 'my-life.selfkeeper.json', read: bytes(JSON.stringify(snapshot())) };
+  for (const files of [[dated, undated], [undated, dated]]) {
+    const read = await readFiles(files, [], new Towns(''));
+    assert.deepEqual(read.undatedBooks, []);
+    assert.equal(read.read.get('books read without a date'), undefined);
+  }
+  for (const files of [[dated, computer], [computer, dated], [undated, computer, dated], [computer, undated, dated]]) {
+    const read = await readFiles(files, [], new Towns(''));
+    assert.deepEqual(read.undatedBooks.map(([title]) => title), ['The Little Prince', '1984']);
+    assert.equal(read.read.get('books read without a date'), 2);
+  }
 });
 
 test('what Ask adds: the title, or how many more there are when no time is named', () => {
