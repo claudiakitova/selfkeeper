@@ -15,24 +15,25 @@ export default function Layout() {
     <SafeAreaProvider>
       <LifeProvider>
         <StatusBar style="auto" />
-        <Stack
-          screenOptions={{
-            headerStyle: { backgroundColor: c.bg },
-            headerTintColor: c.accent,
-            headerTitleStyle: { color: c.ink },
-            headerShadowVisible: false,
-            headerBackTitle: 'Back',
-            contentStyle: { backgroundColor: c.bg },
-          }}
-        >
-          <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Back' }} />
-          <Stack.Screen name="photo/[id]" options={{ title: '' }} />
-          <Stack.Screen name="twin" options={{ title: 'Ask' }} />
-          <Stack.Screen name="add" options={{ title: 'From my computer' }} />
-          <Stack.Screen name="intro" options={{ title: '' }} />
-          <Stack.Screen name="note" options={{ presentation: 'modal', title: 'A note of my own' }} />
-        </Stack>
-        <Lock />
+        <Lock>
+          <Stack
+            screenOptions={{
+              headerStyle: { backgroundColor: c.bg },
+              headerTintColor: c.accent,
+              headerTitleStyle: { color: c.ink },
+              headerShadowVisible: false,
+              headerBackTitle: 'Back',
+              contentStyle: { backgroundColor: c.bg },
+            }}
+          >
+            <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Back' }} />
+            <Stack.Screen name="photo/[id]" options={{ title: '' }} />
+            <Stack.Screen name="twin" options={{ title: 'Ask' }} />
+            <Stack.Screen name="add" options={{ title: 'From my computer' }} />
+            <Stack.Screen name="intro" options={{ title: '' }} />
+            <Stack.Screen name="note" options={{ presentation: 'modal', title: 'A note of my own' }} />
+          </Stack>
+        </Lock>
       </LifeProvider>
     </SafeAreaProvider>
   );

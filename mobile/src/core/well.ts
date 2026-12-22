@@ -87,22 +87,49 @@ function gather(months: string[], nameOf: (month: string) => string | null | und
 const most = (groups: Map<string, string[]>) => [...groups].sort((a, b) => b[1].length - a[1].length).slice(0, MOST);
 
 /**
+ * My months by average mood, and which are my best (the top third, 'good') and my lowest (the bottom third, 'hard'): the
+ * one rule for "best" and "lowest" everywhere (well.py: mood_months). Oldest first; none when the mood diary has fewer
+ * than 6 months with enough days. `ranked` lists one kind, the clearest first.
+ */
+export function moodMonths(moods: FileLife['moods']): Well['months'] {
+  const months = new Map<string, [number, number]>();
+  for (const [month, days] of moods) {
+    const numbers = days.map(([, mood]) => moodNumber(mood)).filter((n): n is number => n !== null);
+    if (numbers.length >= MIN_DAYS) months.set(month, [numbers.reduce((sum, n) => sum + n, 0) / numbers.length, numbers.length]);
+  }
+  if (months.size < MIN_MONTHS) return [];
+  const order = [...months].sort((a, b) => a[1][0] - b[1][0] || byText(a[0], b[0])).map(([month]) => month);
+  const third = Math.floor(order.length / 3);
+  const hard = new Set(order.slice(0, third));
+  const good = new Set(order.slice(-third)); // never none: 6 months or more
+  return [...months].sort((a, b) => byText(a[0], b[0])).map(([month, [mood, days]]) => [month, mood, days, good.has(month) ? 'good' : hard.has(month) ? 'hard' : '']);
+}
+
+/**
+ * The months nothing brings up by itself as something good: my lowest months, and any month whose average is under the
+ * middle of the diary's marks ("meh"), also when the diary is too short to have a lowest third. Phone only.
+ */
+export function lowMonths(moods: FileLife['moods']): Set<string> {
+  const low = new Set(moodMonths(moods).filter((month) => month[3] === 'hard').map((month) => month[0]));
+  const marks = [...moods].map(([month, days]) => [month, days.map(([, mood]) => moodNumber(mood)).filter((n): n is number => n !== null)] as const);
+  // a diary whose highest mark is 3 has another middle: only the lowest third is known then
+  if (!marks.some(([, numbers]) => numbers.some((n) => n > WORDS.meh))) return low;
+  for (const [month, numbers] of marks) {
+    if (numbers.length && numbers.reduce((sum, n) => sum + n, 0) / numbers.length < WORDS.meh) low.add(month);
+  }
+  return low;
+}
+
+/**
  * My months with their average mood and whether they were good or hard, and what they're set beside (well.py: well).
  * Null when the mood diary has fewer than 6 months. `files` is what the downloads say; `life` gives the trips and homes.
  */
 export function well(files: Pick<FileLife, 'moods' | 'sleep' | 'steps' | 'talk' | 'work'>, life: Pick<Life, 'trips' | 'homes'>): Well | null {
-  const months = new Map<string, [number, number]>();
-  for (const [month, days] of files.moods) {
-    const numbers = days.map(([, mood]) => moodNumber(mood)).filter((n): n is number => n !== null);
-    if (numbers.length >= MIN_DAYS) months.set(month, [numbers.reduce((sum, n) => sum + n, 0) / numbers.length, numbers.length]);
-  }
-  if (months.size < MIN_MONTHS) return null;
-  const mood = (month: string) => (months.get(month) as [number, number])[0];
-  const order = [...months.keys()].sort((a, b) => mood(a) - mood(b) || byText(a, b));
-  const third = Math.floor(order.length / 3);
-  const hard = new Set(order.slice(0, third));
-  const good = new Set(third ? order.slice(-third) : []);
-  const each = [...months.keys()].sort();
+  const months = moodMonths(files.moods);
+  if (!months.length) return null;
+  const good = new Set(months.filter((month) => month[3] === 'good').map((month) => month[0]));
+  const hard = new Set(months.filter((month) => month[3] === 'hard').map((month) => month[0]));
+  const each = months.map((month) => month[0]);
 
   const sides: Beside[] = [];
   /** One comparison, when at least two of its groups have enough months. */
@@ -151,10 +178,7 @@ export function well(files: Pick<FileLife, 'moods' | 'sleep' | 'steps' | 'talk' 
   const lived = gather(each, (month) => life.homes.get(month));
   beside('Homes', most(lived).map(([town, some]) => [`Months in ${town}`, some]));
 
-  return {
-    months: each.map((month) => [month, mood(month), (months.get(month) as [number, number])[1], good.has(month) ? 'good' : hard.has(month) ? 'hard' : '']),
-    sides,
-  };
+  return { months, sides };
 }
 
 const WROTE_WITH = 'Months I wrote most with ';

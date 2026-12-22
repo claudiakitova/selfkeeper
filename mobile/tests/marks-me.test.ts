@@ -8,10 +8,11 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
-import { draftAbout, hardDayPeople, ownWordsShown, peopleLine, type OwnWord } from '../src/core/about.ts';
+import { draftAbout, mattersOffer, myPeopleList, ownWordsShown, peopleLine, type OwnWord } from '../src/core/about.ts';
 import { records } from '../src/core/ask.ts';
 import { inCare } from '../src/core/chapters.ts';
 import { goodOrder, goodThings } from '../src/core/good.ts';
+import { hardDay } from '../src/core/hardday.ts';
 import { buildLife } from '../src/core/life.ts';
 import { meToday, quietLine, soFarShown } from '../src/core/me.ts';
 import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
@@ -54,28 +55,29 @@ const OWN: OwnWord[] = [
 ];
 
 test('the marks hold: my people, on Me and on the hard-day page', () => {
-  // on Me someone who died is still one of my people, and so is someone I keep out of Today. On the hard-day page,
-  // neither: that page comes to me by itself.
-  assert.ok(/Anna/.test(peopleLine(life, mine, TODAY)?.text ?? ''));
-  assert.ok(!named(peopleLine(life, mine, TODAY, true)?.text ?? ''));
+  // on Me someone who died is still one of my people, said apart, and so is someone I keep out of Today
+  const text = peopleLine(life, mine, TODAY)?.text ?? '';
+  assert.ok(/Anna/.test(text) && /I remember Grandpa\./.test(text));
   let chose = mine;
   for (const name of [GONE, QUIET, 'Leo Hart']) chose = withMine(chose, mineKey.personClose(name), 'yes');
-  assert.equal(peopleLine(life, chose, TODAY)?.text, 'My people: Grandpa, Anna and Leo.');
-  assert.equal(peopleLine(life, chose, TODAY, true)?.text, 'My people: Leo.');
-  const drafted = draftAbout({ life, work: files.work, ownWords: OWN, mine, today: TODAY, hardDay: true });
-  assert.ok(!(drafted.people?.people ?? []).some(marked));
-  assert.ok(!hardDayPeople(chose, drafted.people?.people ?? []).some((person) => marked(person.name)));
-  assert.ok(!hardDayPeople(mine, [GONE, QUIET]).length);
+  assert.equal(peopleLine(life, chose, TODAY)?.text, 'My people: Anna and Leo. I remember Grandpa.');
+  assert.deepEqual(myPeopleList(life, chose, TODAY).map((person) => person.shown), ['Grandpa', 'Anna', 'Leo']);
+  // the hard-day page comes to me by itself: nobody I keep out of Today, and nobody who died to call
+  for (const words of [mine, chose]) {
+    const page = hardDay(life, words, TODAY, draftAbout({ life, work: files.work, mine: words, today: TODAY }));
+    const toCall = [page.first, ...page.others].flatMap((person) => (person ? [person.name] : []));
+    assert.ok(toCall.length && !toCall.some(marked));
+    assert.deepEqual(page.remembered.map((person) => person.name), [GONE]);
+  }
 });
 
 test('the marks hold: my own sentences', () => {
   assert.deepEqual(ownWordsShown(OWN, mine).map((word) => word.day), ['2023-05-02']);
-  const drafted = draftAbout({ life, work: files.work, ownWords: OWN, mine, today: TODAY });
-  assert.equal(drafted.matters?.text, 'What matters to me: I want to make things, not just sell them.');
+  assert.equal(mattersOffer(OWN, mine)?.text, 'What matters to me: I want to make things, not just sell them.');
 });
 
 test('the marks hold: Something good', () => {
-  const order = goodOrder(goodThings(life, files.replies, photoMap, OWN), mine, TODAY);
+  const order = goodOrder(goodThings({ life, replies: files.replies, photos: photoMap, moods: files.moods, ownWords: OWN }), mine, TODAY);
   assert.ok(order.length);
   for (const good of order) {
     assert.ok(!inMarkedTime(good.day), `${good.key} is from a time in care`);
