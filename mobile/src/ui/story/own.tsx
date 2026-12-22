@@ -20,9 +20,10 @@ export function OwnRow({ own }: { own: Own }) {
       accessibilityLabel={`${ownSaid(own)}. ${ownWhen(own)}`}
       accessibilityHint={line ? 'Opens that day' : 'Opens it, to change when'}
       onPress={() => goTo(line ? { pathname: '/day/[day]', params: { day: own.date } } : { pathname: '/undated', params: { find: own.title } })}
-      style={({ pressed }) => ({ flexDirection: 'row', gap: 10, alignItems: 'flex-start', minHeight: 44, paddingVertical: 8, opacity: pressed ? 0.6 : 1 })}
+      style={({ pressed }) => ({ flexDirection: 'row', gap: 10, alignItems: 'flex-start', minHeight: 44, paddingVertical: 10, paddingHorizontal: line ? 12 : 0, opacity: pressed ? 0.6 : 1 })}
     >
-      <View style={{ width: 20, alignItems: 'center', paddingTop: 2 }}>
+      {/* under my notes it lines up with them, beside a day's facts with those */}
+      <View style={{ width: line ? 15 : 20, alignItems: 'center', paddingTop: 2 }}>
         <Icon name={line ? 'note' : own.kind === 'show' ? 'watch' : 'book'} size={15} color={hue[line ? 'note' : own.kind === 'show' ? 'watch' : 'book']} />
       </View>
       <T kind="small" style={{ flex: 1 }}>

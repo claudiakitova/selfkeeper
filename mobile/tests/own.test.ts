@@ -159,6 +159,8 @@ test('once I say when, a title leaves the list, the count goes down, and its yea
   const story = told({ mine, from, pictures: [] });
   assert.deepEqual(story.life.years.map((year) => [year.year, yearLine(year)]), [['2009', 'Watched Lost'], ['2010', 'Read Momo']]);
   assert.equal(monthLine(story.life.months.get('2009-03')!), 'Watched Lost');
+  const one = told({ mine: withMine({}, mineKey.when('show', 'Lost'), '2010'), from });
+  assert.deepEqual(one.book.chapters.map(chapterLine).slice(0, 1), ['2010'], 'one show is not a year of my life told');
   const page = chapterPage(story.book.chapters[0], story.book.years, story.book.remembered);
   assert.deepEqual(page.map((year) => [year.remembered, year.own.map((own) => `${ownSaid(own)}, ${ownWhen(own)}`)]), [
     [true, ['Watched Lost, Mar 2009']],

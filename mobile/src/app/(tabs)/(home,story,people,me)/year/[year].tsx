@@ -150,7 +150,7 @@ export default function Year() {
             {`Moved to ${run.place}, ${when(run.from)}`}
           </T>
         ))}
-        {!notes.length && !lines.length && !moves.length ? (
+        {!notes.length && !lines.length && !told.length && !moves.length ? (
           <>
             <T kind="small" soft>
               Nothing in my own words for {year.year} yet.

@@ -136,9 +136,11 @@ export function chapterSpan(chapter: Pick<Chapter, 'from' | 'until' | 'now'> & {
 }
 
 /** The line under a chapter's town: "2019 to now · 7 years", "Jan 2019 to Aug 2025, where my data ends · almost 7 years". */
-export function chapterLine(chapter: Pick<Chapter, 'from' | 'until' | 'now' | 'asOf' | 'length' | 'before'>): string {
+export function chapterLine(chapter: Pick<Chapter, 'place' | 'from' | 'until' | 'now' | 'asOf' | 'length' | 'before'>): string {
   if (chapter.before) return chapterSpan(chapter); // not years I lived: no length
-  return `${chapterSpan(chapter)} · ${chapter.length}`;
+  const span = chapterSpan(chapter);
+  // one year with no home known: "2010", not "2010 · 1 year", which would claim more than I said
+  return !chapter.place && /^\d{4}$/.test(span) ? span : `${span} · ${chapter.length}`;
 }
 
 /** A home on Places: "Jan 2019 to now", "Jan 2019 to Aug 2025, where my data ends", "Mar 2012 to Feb 2016", one month. */
