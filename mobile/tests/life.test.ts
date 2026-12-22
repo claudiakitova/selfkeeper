@@ -30,7 +30,7 @@ test('the year line and summary', () => {
   assert.equal(life.summary, '2019–2025 · 242 photos · 5 trips · 8 notes of my own');
   const y2021 = life.years.find((year) => year.year === '2021');
   assert.ok(y2021);
-  assert.match(y2021.line, /^Mostly in Berlin and Lisbon\./);
+  assert.match(y2021.line, /^At home in Berlin\. A trip to Lisbon, 9 days\./);
   assert.equal(y2021.home, 'Berlin');
   assert.equal(y2021.trips, 1);
   assert.deepEqual(homeRuns(life.homes), [{ place: 'Berlin', from: '2019-01', until: '2025-08' }]);

@@ -10,6 +10,7 @@ import type { Note } from '../../core/life.ts';
 import { goTo } from '../go';
 import { Card, Icon, T, Thumb, type IconName } from '../kit';
 import { useLife } from '../LifeContext';
+import { More } from '../story/more';
 import { BigPicture } from '../story/rows';
 import { hue, useColors, type Hue } from '../theme';
 import { SectionLabel } from '../today/SectionLabel';
@@ -265,8 +266,9 @@ export function DayFolded({
           </T>
         </View>
       </Pressable>
-      {open
-        ? items.map((item) => (
+      {open ? (
+        <More items={items} first={40}>
+          {(item) => (
             <Pressable
               key={item.key}
               accessibilityRole="button"
@@ -280,8 +282,9 @@ export function DayFolded({
               </T>
               <Icon name="chevron" size={14} color={c.faint} />
             </Pressable>
-          ))
-        : null}
+          )}
+        </More>
+      ) : null}
     </View>
   );
 }

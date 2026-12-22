@@ -3,14 +3,14 @@
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { careOf, chapterKey, chapterParts, inCare, openYear, townsOutOfCare, tripsOutOfCare, turned, yearsSpan } from '../../core/chapters.ts';
+import { careOf, chapterKey, ownOf, chapterParts, inCare, openYear, townsOutOfCare, tripsOutOfCare, turned, yearsSpan } from '../../core/chapters.ts';
 import { homeRuns, type Life } from '../../core/life.ts';
 import {
-  chapters,
   countriesBeen,
   countryLine,
   dataEnds,
   homeStay,
+  ownSaid,
   shorten,
   tripsInOrder,
   yearCover,
@@ -21,16 +21,18 @@ import { goTo } from '../go';
 import { Button, Card, Icon, Label, Segmented, T } from '../kit';
 import { useLife } from '../LifeContext';
 import { hue, useColors } from '../theme';
-import { useBook, useChapterKeys } from './book';
+import { useChapterKeys, useStory } from './book';
 import { ChapterHead } from './chapter';
+import { BornRow } from './own';
 import { Head, PictureRow, RowCard, SectionLabel, TripRows } from './rows';
 
 /** Years, in chapters by where I lived: one picture, the year and one line each. */
 export function YearsView({ life }: { life: Life }) {
   const { photos, files, newestFirst, changePrefs, mine } = useLife();
-  const undated = undatedLine(files);
+  const undated = useMemo(() => undatedLine(files, mine), [files, mine]);
   const c = useColors();
-  const book = useBook();
+  const told = useStory();
+  const book = told?.book;
   const keys = useChapterKeys();
   const runs = useMemo(() => homeRuns(life.homes), [life]);
   const story = useMemo(() => (book ? (newestFirst ? turned(book.chapters) : book.chapters) : []), [book, newestFirst]);
@@ -50,7 +52,7 @@ export function YearsView({ life }: { life: Life }) {
         continue;
       }
       // the months, trips and people I asked to keep out are left out of the picture and the line (core/chapters.ts: openYear)
-      const shown = openYear(year, mine);
+      const shown = openYear(year, mine, life.homes);
       const hidden = (month: string) => inCare(mine, month);
       if (shown === year && !runs.some((run) => run.from.startsWith(year.year) && hidden(run.from))) continue;
       out.set(year.year, { cover: yearCover(shown, life.months, photoOf), line: yearLine(shown, runs, hidden), closed: false });
@@ -65,11 +67,20 @@ export function YearsView({ life }: { life: Life }) {
       if (careOf(mine, key)) continue; // never a line from a time I handle with care
       const year = book?.years.get(key);
       const title = year?.yearNotes[0]?.title ?? year?.months.find((month) => month.notes.length && !careOf(mine, month.month))?.notes[0]?.title;
-      if (title) return title;
+      const own = year ? ownOf(year).find((one) => !careOf(mine, one.date)) : undefined;
+      if (title || own) return title || ownSaid(own!);
     }
     return '';
   };
   const only = story.length === 1;
+  // that I was born, said once at the start of the story, when its year has nothing else to be a year of; never when I
+  // handle that year with care
+  const born = told?.born && !life.years.some((year) => year.year === told.born?.year) && !careOf(mine, told.born.year || '0000') ? told.born : null;
+  const bornCard = born ? (
+    <RowCard>
+      <BornRow born={born} next={life.years.find((year) => year.year > born.year)?.year ?? ''} />
+    </RowCard>
+  ) : null;
   return (
     <View style={{ gap: 22 }}>
       {life.years.length > 1 ? (
@@ -84,6 +95,7 @@ export function YearsView({ life }: { life: Life }) {
           />
         </View>
       ) : null}
+      {newestFirst ? null : bornCard}
       {story.map((chapter) => (
         <View key={`${chapter.place}${chapter.from}`} style={{ gap: 10 }}>
           <ChapterHead chapter={chapter} only={only} keys={keys} />
@@ -122,8 +134,8 @@ export function YearsView({ life }: { life: Life }) {
               );
             })}
           </RowCard>
-          {!chapter.place ? (
-            <Pressable accessibilityRole="button" onPress={() => goTo('/homes')} style={{ paddingHorizontal: 4, paddingVertical: 12, minHeight: 44 }}>
+          {!chapter.place && !chapter.before ? (
+            <Pressable accessibilityRole="button" onPress={() => goTo('/homes?say=1')} style={{ paddingHorizontal: 4, paddingVertical: 12, minHeight: 44 }}>
               <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
                 {only ? 'Say where I lived, to see my years in chapters' : 'Say where I lived then'}
               </T>
@@ -131,6 +143,7 @@ export function YearsView({ life }: { life: Life }) {
           ) : null}
         </View>
       ))}
+      {newestFirst ? bornCard : null}
       {/* the firsts and the numbers, one quiet row after the story itself */}
       <RowCard>
         <PictureRow
@@ -162,7 +175,7 @@ export function DateUnknownRow({ line, first }: { line: string; first?: boolean 
       icon="book"
       title="Date unknown"
       line={line}
-      hint="Opens the shows and books without a date"
+      hint="Opens the shows and books without a date, to say when"
       onPress={() => goTo('/undated')}
     />
   );
@@ -226,7 +239,8 @@ export function PlacesView({ life }: { life: Life }) {
   const lastMonth = runs.length ? runs[runs.length - 1].until : '';
   const asOf = dataEnds(lastMonth, today);
   // the last home is "now" by the same rule as the chapters: no years with an unknown home after it
-  const stillThere = useMemo(() => chapters(life.years, runs).pop()?.now ?? false, [life, runs]);
+  const book = useStory()?.book;
+  const stillThere = !!book?.chapters[book.chapters.length - 1]?.now;
   return (
     <View style={{ gap: 18 }}>
       <View style={{ gap: 8 }}>
@@ -271,7 +285,7 @@ export function PlacesView({ life }: { life: Life }) {
               : 'Selfkeeper’s guess: the town my photos keep coming back to, month after month.'}
           </T>
           <View style={{ marginTop: 12 }}>
-            <Button title={homes.length ? 'Change where I lived' : 'Say where I lived'} icon="home" kind="plain" onPress={() => goTo('/homes')} />
+            <Button title={homes.length ? 'Change where I lived' : 'Say where I lived'} icon="home" kind="plain" onPress={() => goTo(homes.length ? '/homes' : '/homes?say=1')} />
           </View>
         </Card>
       </View>
