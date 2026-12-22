@@ -25,11 +25,12 @@ from datetime import date, timedelta
 from pathlib import Path
 
 try:  # installed with pip: part of the lifekeeper package
-    from . import danger, lifekeeper, words as ru
+    from . import danger, lifekeeper, moods as diary_moods, words as ru
 except ImportError:  # run as a script from this folder
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import danger  # noqa: E402
     import lifekeeper  # noqa: E402
+    import moods as diary_moods  # noqa: E402
     import words as ru  # noqa: E402
 
 GEMINI_MODEL = "gemini-3.6-flash"
@@ -128,7 +129,10 @@ def records(life, chats=True):
     for month, activities in life.hours.items():
         add(month, "time", "Time spent: " + ", ".join(f"{name} ({hours:,.0f} h)" for name, hours in activities.most_common(6) if hours >= 0.5))
     for month, days in life.moods.items():
-        add(month, "mood", re.sub(r"<[^>]+>", "", "Mood " + lifekeeper.mood_line(days)))
+        if month and days:  # its days go with it, so an answer can count them (moods.py)
+            told = diary_moods.mood_said(diary_moods.add_up([mood for _, mood in days]))
+            out.append({"day": month, "kind": "mood", "text": " ".join(f"Mood {told} ({len(days)} day{'' if len(days) == 1 else 's'})".split()),
+                        "moods": days})
     for month, nights in life.sleep.items():
         if nights:
             add(month, "sleep", "Slept " + lifekeeper.sleep_line(nights))
@@ -293,14 +297,11 @@ SELECTORS = {stem(word) for word in "last latest newest first most least longest
                                     "первую впервые последний последняя последнее последнюю самый самая самое самую самые "
                                     "длинная долгая короткая лучший худший сравни сравнить сравнение".split()}
 
-# Feeling words with a side, and the diary's mood words on that side, the strongest first: "when was I sad" is answered
-# by the months that were mostly awful or bad and by the diary lines that say "sad", not by the earliest diary line.
+# Feeling words with a side: "when was I sad" is answered by the months with the lowest average mood and by the diary lines that say "sad", not by the earliest diary line.
 SAD = {stem(word) for word in "unhappy sad sadder saddest sadness depressed anxious anxiety stressed stress lonely angry upset "
                               "грустно грусть грустная грустный тревожно тревога стресс одиноко устала устал".split()}
 HAPPY = {stem(word) for word in "happy happier happiest happiness calm счастлива счастлив счастье счастливая счастливый "
                                 "радость спокойно".split()}
-MOODS_ON = {"sad": ("awful", "bad"), "happy": ("rad", "good")}
-MOOD_WORD = re.compile(r"^Mood mostly (.+) \(\d+ days?\)$")
 
 # The person's own words, and the monthly digests of what they searched, heard and watched: when both have the
 # question's words, the person's own come first ("when did I get my cat": the note, then the searches about cats).
@@ -1282,8 +1283,8 @@ def ranked(found, question, chat=False, today=None, matched=None):
     are in no record, "sleeping" points to the sleep records), unless the question names something of its own that no
     record has, a name or a phrase in quotation marks (specific): "Did I ever go to Mars?" finds nothing at all.
 
-    Feeling words that lean one way ("sad", "happy") rank the mood records by their word: for "sad" the months that
-    were mostly awful, then bad, then the rest; and a diary line counts as hinted only when it has one of the
+    Feeling words that lean one way ("sad", "happy") rank the mood records by their average: for "sad" the lowest
+    months first; and a diary line counts as hinted only when it has one of the
     question's feeling words, so "when was I sad" isn't answered by the earliest diary line.
 
     A question that names a person ("how did I end up being friends with Anna?") is about them: their record of the
@@ -1351,8 +1352,8 @@ def ranked(found, question, chat=False, today=None, matched=None):
         hinted = record["kind"] in kinds
         lean = 1.0
         if hinted and side and record["kind"] == "mood":  # a feeling with a side: the months on that side first
-            mood = MOOD_WORD.match(record["text"])
-            lean = 3.0 if mood and mood.group(1) == MOODS_ON[side][0] else 2.0 if mood and mood.group(1) == MOODS_ON[side][1] else 0.5
+            average = (diary_moods.moods_of(record) or {"average": None})["average"]
+            lean = 0.5 if average is None else 0.5 + 0.625 * min(4, max(0, 5 - average if side == "sad" else average - 1))
         elif hinted and side and record["kind"] == "diary":  # and only the diary lines that say such a feeling
             hinted = any(counts[word] for word in reading["feelings"])
             lean = 3.0

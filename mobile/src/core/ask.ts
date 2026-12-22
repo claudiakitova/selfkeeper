@@ -10,14 +10,21 @@
 
 import { danger, helpText } from './danger.ts';
 import { span, thousands, when, whole } from './dates.ts';
-import { homeRuns, mostCommon, moodLine, sleepLine, stepsLine, type Life, type Note } from './life.ts';
+import { homeRuns, mostCommon, sleepLine, stepsLine, type Life, type Note } from './life.ts';
 import type { Counter, FileLife } from './readers.ts';
 import { casefold, squash } from './text.ts';
 import { summarize, type Summary } from './answers.ts';
+import { addUp, moodSaid, moodsOf } from './moods.ts';
 import * as ru from './words.ts';
 
 /** One dated line of a life: "Mar 14, 2021 · my note · Met Leo: At Anna's birthday party." */
-export type Entry = { day: string; kind: string; text: string };
+export type Entry = {
+  day: string;
+  kind: string;
+  text: string;
+  /** a month of my mood diary: its days with their moods (moods.ts) */
+  moods?: [day: string, mood: string][];
+};
 
 export const NO_ANSWER = "The records don't say.";
 
@@ -55,18 +62,6 @@ function top(counter: Counter | undefined, limit: number): string {
 /** Time spent listening, as a monthly music line says it (ask.py: listened): "40 min", or "12 h" from an hour on. */
 const listened = (minutes: number) => (minutes < 60 ? `${whole(minutes)} min` : `${whole(minutes / 60)} h`);
 
-/** html.escape: lifekeeper.py escapes a mood word for its page, and ask.py keeps that when it takes the tags away. */
-function escaped(text: string): string {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#x27;');
-}
-
-function moodText(days: [string, string][]): string {
-  const line = moodLine(days);
-  if (!line.startsWith('mostly ')) return `Mood ${line}`;
-  const cut = line.lastIndexOf(' (');
-  return `Mood mostly ${escaped(line.slice('mostly '.length, cut))}${line.slice(cut)}`;
-}
-
 /**
  * Everything Selfkeeper found, as dated one-line records, oldest first (ask.py: records). `files` is what the
  * downloads say, `life` gives the trips and the photos by month, and `notes` are the ones written in the app. With
@@ -101,7 +96,11 @@ export function records(files: FileLife, life: Pick<Life, 'trips' | 'months'> & 
     const spent = mostCommon(activities, 6).filter(([, hours]) => hours >= 0.5);
     add(month, 'time', `Time spent: ${spent.map(([name, hours]) => `${name} (${whole(hours)} h)`).join(', ')}`);
   }
-  for (const [month, days] of files.moods) add(month, 'mood', moodText(days));
+  for (const [month, days] of files.moods) {
+    if (!days.length) continue;
+    const text = `Mood ${moodSaid(addUp(days.map(([, mood]) => mood)))} (${days.length} day${days.length === 1 ? '' : 's'})`;
+    if (month) out.push({ day: month, kind: 'mood', text: squash(text), moods: days });
+  }
   for (const [month, nights] of files.sleep) if (nights.size) add(month, 'sleep', `Slept ${sleepLine(nights)}`);
   for (const [month, days] of files.steps) if (days.size) add(month, 'steps', stepsLine(days));
   for (const [person, card] of files.people) {
@@ -314,9 +313,8 @@ const SELECTORS = new Set(
     .map(stem),
 );
 
-/** Feeling words with a side, and the diary's mood words on that side, the strongest first (ask.py: SAD, HAPPY,
- * MOODS_ON): "when was I sad" is answered by the months that were mostly awful or bad and by the diary lines that say
- * "sad", not by the earliest diary line. */
+/** Feeling words with a side (ask.py: SAD, HAPPY): "when was I sad" is answered by the months with the lowest average mood
+ * and by the diary lines that say "sad", not by the earliest diary line. */
 const SAD = new Set(
   `unhappy sad sadder saddest sadness depressed anxious anxiety stressed stress lonely angry upset грустно грусть грустная
 грустный тревожно тревога стресс одиноко устала устал`
@@ -324,8 +322,6 @@ const SAD = new Set(
     .map(stem),
 );
 const HAPPY = new Set('happy happier happiest happiness calm счастлива счастлив счастье счастливая счастливый радость спокойно'.split(' ').map(stem));
-const MOODS_ON: Record<string, [string, string]> = { sad: ['awful', 'bad'], happy: ['rad', 'good'] };
-const MOOD_WORD = /^Mood mostly (.+) \(\d+ days?\)$/u;
 
 /** The person's own words, and the monthly digests of what they searched, heard and watched: when both have the
  * question's words, the person's own come first ("when did I get my cat": the note, then the searches about cats). */
@@ -1441,8 +1437,8 @@ export function corrected(found: Entry[], question: string, today?: string): { q
  * record, "sleeping" points to the sleep records), unless the question names something of its own that no record has, a
  * name or a phrase in quotation marks (specific): "Did I ever go to Mars?" finds nothing at all.
  *
- * Feeling words that lean one way ("sad", "happy") rank the mood records by their word: for "sad" the months that were
- * mostly awful, then bad, then the rest; and a diary line counts as hinted only when it has one of the question's
+ * Feeling words that lean one way ("sad", "happy") rank the mood records by their average: for "sad" the lowest months
+ * first; and a diary line counts as hinted only when it has one of the question's
  * feeling words, so "when was I sad" isn't answered by the earliest diary line.
  *
  * A question that names a person ("how did I end up being friends with Anna?") is about them: their record of the kind
@@ -1527,8 +1523,8 @@ function ranked(found: Entry[], question: string, chat = false, today?: string, 
     let lean = 1.0;
     if (hinted && side && entry.kind === 'mood') {
       // a feeling with a side: the months on that side first
-      const mood = MOOD_WORD.exec(entry.text)?.[1];
-      lean = mood === MOODS_ON[side][0] ? 3.0 : mood === MOODS_ON[side][1] ? 2.0 : 0.5;
+      const average = moodsOf(entry)?.average ?? null;
+      lean = average === null ? 0.5 : 0.5 + 0.625 * Math.min(4, Math.max(0, side === 'sad' ? 5 - average : average - 1));
     } else if (hinted && side && entry.kind === 'diary') {
       // and only the diary lines that say such a feeling
       hinted = [...reading.feelings].some((word) => counts.get(word));

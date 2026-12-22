@@ -72,10 +72,10 @@ const SAID: [string, string][] = [
   ["When did I first talk to Anna Berg?", "The first message between Anna Berg and me was on Jan 7, 2019."],
   ["When did I last talk to Sofia?", "The last message between Sofia Lind and me was on Aug 24, 2025."],
   ["when did I last text my mum", "The last message between Mom and me was on Aug 28, 2025."],
-  ["when was I happiest", "From January 2023 to August 2025 I marked my mood on 448 days: 2 months were mostly very good, 22 mostly good, 5 mostly okay and 3 mostly bad. My best months were May 2023 and Apr 2025, and my lowest were Dec 2023, Nov 2024 and Jan 2025."],
-  ["when was i sad", "From January 2023 to August 2025 I marked my mood on 448 days: 2 months were mostly very good, 22 mostly good, 5 mostly okay and 3 mostly bad. My lowest months were Dec 2023, Nov 2024 and Jan 2025, and my best were May 2023 and Apr 2025."],
-  ["was I happy last year?", "In 2025 I marked my mood on 112 days: 1 month was mostly very good, 5 mostly good, 1 mostly okay and 1 mostly bad. My best month was Apr 2025, and my lowest was Jan 2025."],
-  ["Was I stressed in the spring of 2024?", "From March to May 2024 I marked my mood on 42 days, and every month was mostly good."],
+  ["when was I happiest", "From January 2023 to August 2025 I marked my mood on 448 days: 63 were very good, 182 good, 106 okay, 84 bad and 13 awful. My best months were May 2023, Jun 2023 and Apr 2025, and my lowest were Dec 2023, Jan 2025 and Nov 2023."],
+  ["when was i sad", "From January 2023 to August 2025 I marked my mood on 448 days: 63 were very good, 182 good, 106 okay, 84 bad and 13 awful. My lowest months were Dec 2023, Jan 2025 and Nov 2023, and my best were May 2023, Jun 2023 and Apr 2025."],
+  ["was I happy last year?", "In 2025 I marked my mood on 112 days: 16 were very good, 48 good, 26 okay, 19 bad and 3 awful. My best months were Apr 2025 and Mar 2025, and my lowest were Jan 2025 and May 2025."],
+  ["Was I stressed in the spring of 2024?", "From March to May 2024 I marked my mood on 42 days: 4 were very good, 23 good, 8 okay and 7 bad. My lowest month was Apr 2024, and my best was May 2024."],
   ["how did I feel in May 2024", "In May 2024 I marked my mood on 14 days, mostly good."],
   ["am I sleeping worse than I used to?", "In my latest 3 months with a sleep record, Apr 2025 to Jun 2025, I slept 7 h 16 min a night on average. In the 15 months with a record before that, Jan 2024 to Mar 2025, I slept 7 h 10 min. That is about the same as before."],
   ["do I walk less than before", "In my latest 3 months with a steps record, Apr 2025 to Jun 2025, I walked 7,431 steps a day on average. In the 15 months with a record before that, Jan 2024 to Mar 2025, I walked 6,514 steps. That is more than before."],
@@ -109,7 +109,7 @@ test('the numbers are counted straight from the lines', async () => {
   assert.deepEqual(numbers(summary(mine, 'how many messages did I send Anna in 2020', TODAY)?.text ?? ''), [2020, anna]);
   const taken = of('photos', '2025').reduce((sum, entry) => sum + Number(/^(\d+) photo/.exec(entry.text)?.[1] ?? 0), 0);
   assert.deepEqual(numbers(summary(mine, 'how many photos did I take in 2025', TODAY)?.text ?? ''), [taken, 2025]);
-  const moods = of('mood', '2025').map((entry) => /mostly (\w+)/.exec(entry.text)?.[1]);
+  const moods = of('mood', '2025').flatMap((entry) => (entry.moods ?? []).map(([, mood]) => mood));
   const many = (word: string) => moods.filter((said) => said === word).length;
   const marked = of('mood', '2025').reduce((sum, entry) => sum + Number(/\((\d+) days?\)/.exec(entry.text)?.[1] ?? 0), 0);
   assert.deepEqual(numbers(summary(mine, 'was I happy last year?', TODAY)?.text ?? '').slice(0, 6), [2025, marked, many('rad'), many('good'), many('meh'), many('bad')]);
@@ -147,7 +147,7 @@ test("the testers' questions find better lines", async () => {
   assert.deepEqual(best('what happened'), [
     'Aug 2025 · messages · Messages with Anna Berg (24), Leo Hart (17), Mom (14), Grandpa (12), Sofia Lind (5)',
     'Aug 2025 · photos · 2 photos, taken in Berlin (2)',
-    'Aug 2025 · mood · Mood mostly meh (14 days)',
+    'Aug 2025 · mood · Mood most often okay (14 days)',
   ]);
   // a holiday with nothing in it: the same holiday the year before, called what it is
   const christmas = await answer(mine, 'what did I do last Christmas', undefined, Infinity, 30, TODAY);
@@ -163,9 +163,9 @@ test("the testers' questions find better lines", async () => {
     'Mar 2024 · searches · Searched for kitten first week; is my cat allowed cheese; cat names',
   ]);
   assert.deepEqual(best('when was i sad'), [
-    'Dec 2023 · mood · Mood mostly bad (14 days)',
-    'Nov 2024 · mood · Mood mostly bad (14 days)',
-    'Jan 2025 · mood · Mood mostly bad (14 days)',
+    'Dec 2023 · mood · Mood most often bad (14 days)',
+    'Jan 2025 · mood · Mood most often bad (14 days)',
+    'Nov 2023 · mood · Mood as often okay as bad (14 days)',
   ]);
   // typos and short forms
   assert.deepEqual(corrected(mine, 'lisbn', TODAY), { question: 'lisbon', meant: [['lisbn', 'lisbon']] });
@@ -271,7 +271,7 @@ test('what seven testers asked on Dec 13, 2026 and got the wrong top result for,
     "My note “First design job” is from Dec 1, 2020, and my mood diary starts in January 2023, so it doesn't say how I felt then.");
   assert.ok(top('Why did I change jobs?', 5).some((text) => text.startsWith('May 27, 2024 · diary · Last week at the studio. I want to lead projects of my own')));
   // 12. "now" is my latest month
-  assert.equal(said('am i happy rn'), 'The latest month in my mood diary is August 2025: I marked my mood on 14 days, mostly okay. I have nothing newer.');
+  assert.equal(said('am i happy rn'), 'The latest month in my mood diary is August 2025: I marked my mood on 14 days, most often okay. I have nothing newer.');
   // 13. what my records don't know, with nothing under it
   assert.deepEqual(summary(mine, 'wheres grandpa from', TODAY), { text: "My data doesn't say where Grandpa is from.", records: [], alone: true });
   // 14. the people under a least answer in its order; only what belongs under a sentence
@@ -288,8 +288,8 @@ test('where the numbers allow, one sentence instead of a list, as on the compute
     ["how did I sleep in 2024", "In 2024 I slept 7 h 7 min a night on average. My best month was Nov 2024 (7 h 34 min), and my worst was May 2024 (5 h 46 min)."],
     ["how many steps a day do I walk", "From January 2024 to June 2025 I walked 6,667 steps a day on average. My most active month was Apr 2025 (9,514 steps), and my least active was Jun 2025 (6,011)."],
     ["How many steps did I walk in April 2025?", "In April 2025 I walked 9,514 steps a day on average."],
-    ["was I happier in 2022 or 2024", "My mood diary starts in January 2023 and ends in August 2025, so I have none for 2022. In 2024, 9 of 12 months were mostly good or better. I can compare 2023 and 2024."],
-    ["was I happier in 2023 or 2024", "About the same: 9 of 12 months were mostly good or better in 2023, and 9 of 12 in 2024."],
+    ["was I happier in 2022 or 2024", "My mood diary starts in January 2023 and ends in August 2025, so I have none for 2022. In 2024, 87 of the 168 days I marked were good or better. I can compare 2023 and 2024."],
+    ["was I happier in 2023 or 2024", "About the same: 94 of the 168 days I marked were good or better in 2023, and 87 of 168 in 2024."],
     ["did I sleep more in 2024 or 2025", "In 2024 I slept 7 h 7 min a night on average, and in 2025 7 h 19 min."],
     ["did I take more photos in 2021 or 2022", "I took more photos in 2021: 45, against 36 in 2022."],
     ["did I text more in 2021 or 2022", "My chats had more messages in 2021: 975, against 837 in 2022."],
@@ -301,7 +301,7 @@ test('where the numbers allow, one sentence instead of a list, as on the compute
     ["when did I get my cat", "On Mar 9, 2024, my note says: “Adopted Pixel the cat.”"],
     ["how many ppl did i text in 2023", "In 2023 I wrote with 6 people. The most were Anna Berg (174), Leo Hart (163) and Grandpa (129)."],
     ["what was my mood in March 2023", "In March 2023 I marked my mood on 14 days, mostly good."],
-    ["was I happy in 2024", "In 2024 I marked my mood on 168 days: 9 months were mostly good, 2 mostly okay and 1 mostly bad. My lowest month was Nov 2024."],
+    ["was I happy in 2024", "In 2024 I marked my mood on 168 days: 18 were very good, 69 good, 44 okay, 33 bad and 4 awful. My best months were Aug 2024, May 2024 and Jun 2024, and my lowest were Jan 2024, Nov 2024 and Dec 2024."],
   ];
   for (const [question, sentence] of said) assert.equal(summary(mine, question, TODAY)?.text, sentence, question);
 });
@@ -309,7 +309,7 @@ test('where the numbers allow, one sentence instead of a list, as on the compute
 test('every sentence in the question\'s language, with Russian cases, family words and places, as on the computer (findings 19 to 23)', async () => {
   const mine = await found;
   const said: [string, string][] = [
-    ["какое у меня было настроение в Токио", "Поездка в Токио и в Киото: 5–18 апреля 2025. Апрель 2025 в дневнике настроения: 14 дней, чаще всего «очень хорошо»."],
+    ["какое у меня было настроение в Токио", "Поездка в Токио и в Киото: 5–18 апреля 2025. За эти дни в дневнике настроения: 7 дней, чаще всего «так себе»."],
     ["когда я была в Токио", "Я была в Токио 5–18 апреля 2025."],
     ["где я была летом 2021", "С июня по август 2021 у меня была поездка: Лиссабон и Синтра (Португалия), 13–21 августа 2021, 9 дней."],
     ["where was I in summer 2021", "From June to August 2021 I went to Lisbon and Sintra (Portugal), Aug 13 to 21, 2021, 9 days."],
@@ -317,7 +317,7 @@ test('every sentence in the question\'s language, with Russian cases, family wor
     ["сколько дней я была в Стамбуле", "В Стамбуле я провела 5 дней: 19–23 мая 2023."],
     ["сколько я спала в апреле 2025", "В апреле 2025 я спала в среднем 7 ч 13 мин за ночь."],
     ["сколько раз я ездила в Лиссабон", "Я ездила в Лиссабон 2 раза: в августе 2021 и в июле 2022."],
-    ["была ли я счастливее в 2022 или 2024", "Мой дневник настроения ведётся с января 2023 по август 2025 года, за 2022 год записей нет. В 2024 году 9 из 12 месяцев в основном «хорошо» или лучше. Могу сравнить 2023 и 2024 годы."],
+    ["была ли я счастливее в 2022 или 2024", "Мой дневник настроения ведётся с января 2023 по август 2025 года, за 2022 год записей нет. В 2024 году «хорошо» или лучше было 87 из 168 отмеченных дней. Могу сравнить 2023 и 2024 годы."],
     ["сколько у меня сообщений с мамой", "Мы с мамой написали друг другу 732 сообщения."],
     ["сколько сообщений от дедушки", "Мы с дедушкой написали друг другу 821 сообщение; по моим данным не видно, кто сколько написал."],
     ["когда я последний раз писала маме", "Последнее сообщение между мной и мамой: 28 августа 2025."],

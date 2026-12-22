@@ -13,9 +13,9 @@
 import { asking, inRussian, stem, words, type Answer, type Asking, type Entry, type Marks } from './ask.ts';
 import { danger } from './danger.ts';
 import { when } from './dates.ts';
-import { moodWord } from './answers.ts';
 import { telLink } from './call.ts';
 import { mineKey, said, saidUnder, type Mine } from './mine.ts';
+import { moodSaid, moodsOf } from './moods.ts';
 import { phoneOf, theirWords, warmth } from './people.ts';
 import type { Pair } from './twin.ts';
 import * as ru from './words.ts';
@@ -179,7 +179,6 @@ function closeEnough(q: Asking, entry: Entry, look: Set<string>[]): boolean {
 
 const CHAT = /^(.+?): “(.*)” Me: “(.*)”$/u;
 const PERSON = /^(.*): first message (.+?), last message (.+?), ([\d,]+) messages$/u;
-const MOOD_DAYS = /^Mood mostly (.+) \((\d+) days?\)$/u;
 const TRIP_COUNTS = /, \d+ days, [\d,]+ photos(?=:|$)/u;
 
 /** A text cut to about `most` words, with "…" when cut. */
@@ -212,22 +211,15 @@ export function phrase(entry: Entry, russian = false): string {
   return `${day}: ${clip(entry.text)}`;
 }
 
-const MOOD_PLAIN: Record<string, [string, string]> = {
-  rad: ['A very good month', 'Очень хороший месяц'],
-  good: ['A good month', 'Хороший месяц'],
-  meh: ['An okay month', 'Месяц так себе'],
-  bad: ['A bad month', 'Плохой месяц'],
-  awful: ['An awful month', 'Ужасный месяц'],
-};
-
-/** A line as the screen shows it, in plain words: a mood row says the month plainly ("A very good month, 14 days
+/** A line as the screen shows it, in plain words: a mood row says the month plainly ("Mostly very good, 14 days
  * marked", never the mood app's "rad"), and a person's row says the count, not a database record. */
 export function plain(entry: Entry, russian = false): Entry {
   if (entry.kind === 'mood') {
-    const said = MOOD_DAYS.exec(entry.text);
-    const words_ = said ? MOOD_PLAIN[said[1]] : undefined;
-    if (said && words_) return { ...entry, text: russian ? `${words_[1]}, отмечено дней: ${said[2]}` : `${words_[0]}, ${said[2]} days marked` };
-    if (said) return { ...entry, text: `Mostly ${moodWord(said[1])}, ${said[2]} days marked` };
+    const moods = moodsOf(entry);
+    if (moods) {
+      const words_ = moodSaid(moods, russian);
+      return { ...entry, text: `${words_[0].toUpperCase()}${words_.slice(1)}, ${russian ? `отмечено дней: ${moods.days}` : `${moods.days} day${moods.days === 1 ? '' : 's'} marked`}` };
+    }
   }
   if (entry.kind === 'person') {
     const said = PERSON.exec(entry.text);
