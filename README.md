@@ -70,7 +70,7 @@ python toolkit/lifekeeper/lifekeeper.py path/to/your/exports --out my-life.html
 
 ## On your phone
 
-A phone app is on the way, for iPhone and Android: your photos, chats, posts and music in one place, month by month, with your trips, where you lived, the people you talked to, On this day, notes and plans in your own words, and answers to questions about your life. It reads the same exports as the computer version and sends nothing anywhere. You can try it now: [on an iPhone](docs/iphone-app.md) with the free Expo Go app, and [on Android](docs/android-app.md) with a test build.
+A phone app is on the way, for iPhone and Android: your photos, chats, posts and music in one place, month by month, with your trips, where you lived, the people you talked to, a memory for each day, notes and plans in your own words, and answers to questions about your life. It reads the same exports as the computer version and sends nothing anywhere. You can try it now: [on an iPhone](docs/iphone-app.md) with the free Expo Go app, and [on Android](docs/android-app.md) with a test build.
 
 ## People in your photos
 

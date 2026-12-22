@@ -16,7 +16,7 @@ import { count } from '../../../core/dates.ts';
 import type { Person } from '../../../core/life.ts';
 import { chatName, driftLine, showInTouch, type Order } from '../../../core/me.ts';
 import { lately } from '../../../core/moments.ts';
-import { birthdaysKept, headingWords, latelyHeading, latelyInCare, stacked as isStacked } from '../../../core/person.ts';
+import { birthdaysFound, headingWords, latelyHeading, latelyInCare, stacked as isStacked } from '../../../core/person.ts';
 import { firstPart, guessWords, myPeopleNow, myPeopleWords, searchPeople } from '../../../core/mypeople.ts';
 import { stillInTouch } from '../../../core/people.ts';
 import { goTo } from '../../../ui/go';
@@ -61,7 +61,7 @@ export default function People() {
   // the person I open next has their birthday at once
   useEffect(() => {
     if (!life) return;
-    const handle = setTimeout(() => birthdaysKept(life, files.replies), 0);
+    const handle = setTimeout(() => birthdaysFound(life, files.replies), 0);
     return () => clearTimeout(handle);
   }, [life, files]);
   const stacked = isStacked(width, fontScale);

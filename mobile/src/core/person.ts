@@ -155,6 +155,15 @@ const FROM = new Map<string, Birthday['from']>([['calendar', 'calendar'], ['my n
  * `replies` are my replies in chats (today.ts: Replied).
  */
 export function birthdays(life: Pick<Life, 'months' | 'people'>, replies: Replied = []): Map<string, Birthday> {
+  const asked = new Map<string, string | null>();
+  return birthdaysOf(birthdaysTold(life, replies), (name) => {
+    if (!asked.has(name)) asked.set(name, personNamed(life.people, name));
+    return asked.get(name) ?? null;
+  });
+}
+
+/** Every line of my life that tells a birthday, whoever it is about: the slow part, the same whatever I mark. */
+function birthdaysTold(life: Pick<Life, 'months' | 'people'>, replies: Replied): Found[] {
   const lines: BirthdayLine[] = [];
   for (const month of life.months.values()) {
     for (const [day, text] of month.calendar) lines.push({ day, kind: 'calendar', text });
@@ -167,8 +176,13 @@ export function birthdays(life: Pick<Life, 'months' | 'people'>, replies: Replie
     if (!asked.has(name)) asked.set(name, personNamed(life.people, name));
     return asked.get(name) ?? null;
   };
+  return birthdaysIn(lines, (name) => named(name) !== null);
+}
+
+/** Person → birthday, from the lines that tell one. `named` gives the one person a name or a family word means. */
+function birthdaysOf(found: Found[], named: (who: string) => string | null): Map<string, Birthday> {
   const best = new Map<string, Found>();
-  for (const told of birthdaysIn(lines, (name) => named(name) !== null)) {
+  for (const told of found) {
     if (told.who === 'me') continue;
     const person = named(told.who);
     if (!person) continue;
@@ -180,19 +194,27 @@ export function birthdays(life: Pick<Life, 'months' | 'people'>, replies: Replie
   return out;
 }
 
-const keptBirthdays = new WeakMap<object, WeakMap<object, Map<string, Birthday>>>();
+const keptBirthdays = new WeakMap<object, WeakMap<object, Found[]>>();
 const NO_REPLIES: Replied = [];
 
 /**
- * Everyone's birthday (birthdays), worked out once per life and its replies and kept while they last: reading twenty
- * thousand replies takes a moment, so People asks for it after it shows, and a person's page then finds it ready.
+ * The lines that tell a birthday, found once per life and its replies and kept while they last: reading twenty thousand
+ * replies takes a moment, so People asks for them after it shows, and a person's page then finds them ready.
  */
-export function birthdaysKept(life: Pick<Life, 'months' | 'people'>, replies: Replied = NO_REPLIES): Map<string, Birthday> {
+export function birthdaysFound(life: Pick<Life, 'months' | 'people'>, replies: Replied = NO_REPLIES): Found[] {
   let byReplies = keptBirthdays.get(life);
   if (!byReplies) keptBirthdays.set(life, (byReplies = new WeakMap()));
   let found = byReplies.get(replies);
-  if (!found) byReplies.set(replies, (found = birthdays(life, replies)));
+  if (!found) byReplies.set(replies, (found = birthdaysTold(life, replies)));
   return found;
+}
+
+/**
+ * One person's birthday, as their page shows it. `meant` says whom a name or a family word means by my own words too
+ * (kin.ts: whoIsMeant), so "Mom's birthday" shows on the page of the contact I call Mama.
+ */
+export function birthdayFor(name: string, found: Found[], meant: (who: string) => { person: string | null }): Birthday | undefined {
+  return birthdaysOf(found, (who) => meant(who).person).get(name);
 }
 
 /** "Birthday: March 13, from my calendar". */
