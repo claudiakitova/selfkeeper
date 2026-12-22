@@ -38,6 +38,7 @@ import {
   repliesHeading,
   stacked as isStacked,
 } from '../../../../core/person.ts';
+import { keptName } from '../../../../core/same.ts';
 import { pairs, type Pair } from '../../../../core/twin.ts';
 import { Lines } from '../../../../ui/ask/lines';
 import { Avatar, Button, Card, Screen, T } from '../../../../ui/kit';
@@ -45,6 +46,7 @@ import { useLife } from '../../../../ui/LifeContext';
 import { Fold } from '../../../../ui/me/parts';
 import { MonthRows, Replies, SectionHeading, YearBars } from '../../../../ui/person';
 import { BeforeCallCard, Marks, TheirWords, WhoLine } from '../../../../ui/people/parts';
+import { SamePerson } from '../../../../ui/people/same';
 import { type, useColors } from '../../../../ui/theme';
 
 const FIRST = 5; // notes and posts shown before "Show more"
@@ -71,8 +73,10 @@ function keep<K extends object, V>(map: WeakMap<K, V>, key: K, make: () => V): V
 }
 
 export default function PersonPage() {
-  const { name } = useLocalSearchParams<{ name: string }>();
+  const { name: asked } = useLocalSearchParams<{ name: string }>();
   const { life, files, notes, mine } = useLife();
+  // a name I joined to another one opens the page of the name I kept
+  const name = asked ? keptName(mine, asked) : asked;
   const [shown, setShown] = useState(FIRST);
   const c = useColors();
   const { width, fontScale } = useWindowDimensions();
@@ -212,6 +216,7 @@ export default function PersonPage() {
       ) : null}
 
       <Marks key={person.name} person={person} />
+      <SamePerson key={`same:${person.name}`} life={life} person={person} />
     </Screen>
   );
 }

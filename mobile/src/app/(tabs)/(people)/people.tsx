@@ -5,7 +5,8 @@
 // first, with a field to find someone by name, and group chats apart. Every row is a name and one line: who they are to
 // me in my words, else when we last wrote. A tap on someone opens a page about them, which has the rest. When my newest
 // chats are months old, the heading says when they are from instead of "Lately". The top block shows or not by the same
-// rule whatever the sort, so the screen keeps its shape; at large text names get rows of their own.
+// rule whatever the sort, so the screen keeps its shape; at large text names get rows of their own. Under My people, one
+// "Same person?" card asks about one likely pair of names at a time (ui/people/same.tsx).
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
@@ -20,6 +21,7 @@ import { MY_PEOPLE_ASKED, myPeople, stillInTouch, suggestClose } from '../../../
 import { Avatar, Button, Card, Group, IconTile, Label, Screen, Segmented, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { FindField, PersonRow } from '../../../ui/me/parts';
+import { SameCard } from '../../../ui/people/same';
 import { SectionHeading, TitleHeading } from '../../../ui/person';
 import { useColors } from '../../../ui/theme';
 
@@ -150,6 +152,9 @@ export default function People() {
           <Button title={chosen.length ? 'Done' : 'Not now'} kind="quiet" onPress={doneAsking} />
         </Card>
       ) : null}
+
+      {/* one likely pair at a time: the same person under two names, joined only when I say yes */}
+      {!searching ? <SameCard life={life} stacked={stacked} /> : null}
 
       {!searching && (inTouch || newer.length || drifted.length) ? (
         <>
