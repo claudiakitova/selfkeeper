@@ -294,11 +294,6 @@ const WHATSAPP_STAMP = /^\u200e?\[?\d{1,4}[./-]\d{1,2}[./-]\d{2,4},?\s+\d{1,2}:\
 const WHATSAPP_NO_WORDS =
   /^\u200e|^<[^<>]*>$|^(?:image|video|audio|sticker|gif|document|contact card) omitted$|^(?:this message was deleted|you deleted this message)\.?$/i;
 
-/** (day, sender) for every message line. */
-export function whatsappLines(content: string): [string, string][] {
-  return whatsappMessages(content).map(([day, sender]) => [day, sender]);
-}
-
 /** (day, sender, text, its time in seconds) for every message. The date order (day first or month first) is worked out
  * from the file itself. A message can run over several lines; a notice ("Pat changed the subject") belongs to no one. */
 export function whatsappMessages(content: string): [string, string, string, number][] {

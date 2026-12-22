@@ -16,7 +16,7 @@ import { Towns } from '../src/core/places.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 import { marksOf, memories, quietDays, weekInOtherYears, yearLines } from '../src/core/thisday.ts';
 import {
-  askExample, backInTouch, dailyQuestions, dataEnd, exampleQuestions, monthQuestions, questionPool, upcoming, yearlyDates,
+  backInTouch, dataEnd, upcoming, yearlyDates,
 } from '../src/core/today.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
@@ -99,23 +99,6 @@ test('the marks hold: the quiet day is only for the one who has died, with warm 
     }
   }
   assert.ok(seen > 0, 'his day is there');
-});
-
-test('the marks hold: questions and the example the Ask screen can offer', () => {
-  for (const today of YEAR.filter((_, i) => i % 5 === 0)) {
-    const asked = [
-      ...dailyQuestions(life, found, today, 2, MINE),
-      ...questionPool(life, found, today, MINE),
-      ...monthQuestions(life, { happened: new Set(found.map((e) => e.day.slice(0, 7))) }, today, MINE),
-      ...exampleQuestions(life, today, MINE),
-    ];
-    for (const q of asked) assert.ok(!namesThem(q) && !caredWords(q) && !/Leo Hart/.test(q), `${today}: ${q}`);
-    const example = askExample(life, today, () => 'An answer.', [], MINE);
-    assert.ok(!example || (!namesThem(example.question) && !caredWords(example.question)), `${today}: ${example?.question}`);
-  }
-  // with nothing marked, the same questions do name them: the check above is not empty
-  const plain = exampleQuestions(life, '2026-12-13').join(' ');
-  assert.ok(/Anna Berg/.test(plain) && /Grandpa/.test(plain) && /2021/.test(plain), plain);
 });
 
 test('the marks hold: My life so far, lately, and the days of the year', () => {

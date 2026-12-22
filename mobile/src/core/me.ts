@@ -37,12 +37,6 @@ export function initials(name: string): string {
   return ((words[0]?.[0] ?? '') + (words.length > 1 ? words[words.length - 1][0] : '')).toUpperCase();
 }
 
-/** "My digital self, since 2019": never a range with an end year. */
-export function sinceLine(life: Life | null): string {
-  const first = life?.years[0]?.year;
-  return first ? `My digital self, since ${first}` : 'My digital self';
-}
-
 export type Figure = { n: string; what: string };
 
 /** The three numbers My life so far starts with: photos, messages and countries when this life has them, else the next ones. */

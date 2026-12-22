@@ -86,11 +86,6 @@ export function stretches(trip: Pick<Trip, 'start' | 'end'>, townsOn: (day: stri
 
 type Files = Pick<FileLife, 'replies' | 'located'>;
 
-/** The trip that starts on `start` ("2025-04-05"), or null. */
-export function findTrip(life: Pick<Life, 'trips'>, start: string): Trip | null {
-  return life.trips.find((trip) => trip.start === start) ?? null;
-}
-
 /** Everything a trip's page shows. `photoOf` gives a photo's day and place; `keepOut` names someone I keep quiet. */
 export function tripPage(life: Life, files: Files, start: string, photoOf: PhotoOf, keepOut: (name: string) => boolean = () => false): TripPage | null {
   const index = life.trips.findIndex((trip) => trip.start === start);

@@ -3,7 +3,6 @@
 // them: asking lives on Me). Plain rules, so they can be tested.
 
 import { addDays, count, dayNumber, MONTH_NAMES, monthTitle, when } from './dates.ts';
-import type { Entry } from './ask.ts';
 import type { Life, Note, Person } from './life.ts';
 import { plans, type Replied } from './moments.ts';
 import { firstName } from './person.ts';
@@ -12,8 +11,7 @@ import { birthdayIn, birthdaysIn, byTrust, type BirthdayLine, type Found } from 
 import { casefold } from './text.ts';
 import { inCare } from './chapters.ts';
 import { whoIsMeant } from './kin.ts';
-import { saidUnder, type Mine } from './mine.ts';
-import { outOfTouch } from './people.ts';
+import { type Mine } from './mine.ts';
 import { mayMention, namesGone, speaksToday } from './thisday.ts';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -47,28 +45,9 @@ export function keepOutLine(first: string): string {
   return `The app won’t bring ${first} up by itself. I can still find ${first} anywhere.`;
 }
 
-// ---------- questions ----------
-
-/** Kinds of record that only count something: a month with only these isn't a month to ask about. */
-const COUNTS = new Set(['messages', 'music', 'sleep', 'steps', 'mood', 'searches', 'watched', 'time', 'location history']);
+// ---------- who I haven't written to for a while ----------
 
 const monthIndex = (month: string) => Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1;
-
-/**
- * Whether a question may be offered about a year without my naming it: not a year I handle with care, and not a year
- * with a month in care either, since its answer would reach into that month. Asking by name is still answered (Ask).
- */
-function yearOffered(mine: Mine, year: string): boolean {
-  if (inCare(mine, year)) return false;
-  for (const [time] of saidUnder(mine, 'care:')) if (time.length === 7 && time.startsWith(`${year}-`)) return false;
-  return true;
-}
-
-/** Whether a trip may be offered by itself: none of its days in a year or month I handle with care. */
-function tripOffered(mine: Mine, trip: { start: string; end: string }): boolean {
-  for (let day = trip.start; day <= trip.end; day = addDays(day, 1)) if (inCare(mine, day)) return false;
-  return true;
-}
 
 /** People I wrote to one to one and haven't for over six months before the end of my data, most messages first. */
 export function quiet(people: Person[], end: string, least = 50): Person[] {
@@ -76,211 +55,6 @@ export function quiet(people: Person[], end: string, least = 50): Person[] {
   return people
     .filter((p) => !p.group && !p.name.startsWith('an unknown ') && p.messages >= least && p.last < before)
     .sort((a, b) => b.messages - a.messages);
-}
-
-/**
- * Every question the two chips under the Ask field can ask, each kind in its own list, built from this life only, so
- * Ask always has records for them: the same month one to five years back, who I talked to most in a year, where I was
- * in a summer, what I listened to in a month, when I last talked to someone I haven't for a long time, and what
- * happened in a year. `found` are the records of my life (ask.ts: records). Never about someone I marked gone or quiet,
- * or a year or month I handle with care (`mine`).
- */
-export function questionKinds(life: Life, found: Entry[], today: string, mine: Mine = {}): string[][] {
-  const thisYear = Number(today.slice(0, 4));
-  const mm = today.slice(5, 7);
-  const monthName = MONTH_NAMES[Number(mm) - 1];
-  const past = (year: number) => year < thisYear;
-  const end = dataEnd(life, today);
-  const happened = new Set(found.filter((entry) => entry.day.length >= 7 && !COUNTS.has(entry.kind)).map((entry) => entry.day.slice(0, 7)));
-
-  const sameMonth: string[] = [];
-  for (let back = 1; back <= 5; back++) {
-    if (happened.has(`${thisYear - back}-${mm}`) && !inCare(mine, `${thisYear - back}-${mm}`)) sameMonth.push(`What did I do in ${monthName} ${thisYear - back}?`);
-  }
-
-  const years = life.years.filter((y) => past(Number(y.year)) && yearOffered(mine, y.year));
-  const talked = years
-    .filter((y) => y.months.some((m) => m.talk.filter(([name]) => !name.endsWith(' (group)')).length >= 2))
-    .map((y) => `Who did I talk to most in ${y.year}?`);
-
-  const summers = years
-    .filter((y) => y.months.some((m) => ['06', '07', '08'].includes(m.month.slice(5, 7)) && (m.places.length || m.visited.length)))
-    .map((y) => `Where was I in the summer of ${y.year}?`);
-
-  // one month a year: this month, or the nearest one of that year with music
-  const music: string[] = [];
-  for (const y of years) {
-    const months = y.months.filter((m) => m.music.length && !inCare(mine, m.month)).map((m) => m.month);
-    if (!months.length) continue;
-    const month = [...months].sort((a, b) => Math.abs(Number(a.slice(5)) - Number(mm)) - Math.abs(Number(b.slice(5)) - Number(mm)))[0];
-    music.push(`What was I listening to in ${monthTitle(month)}?`);
-  }
-
-  const lost = end
-    ? quiet(life.people, end, 20)
-        .filter((p) => !outOfTouch(mine, p.name) && !inCare(mine, p.last))
-        .slice(0, 3)
-        .map((p) => `When did I last talk to ${p.name}?`)
-    : [];
-
-  const happenedIn = years.filter((y) => y.months.some((m) => happened.has(m.month))).map((y) => `What happened in ${y.year}?`);
-
-  // the oldest first in each list, so the ones furthest back come first
-  return [sameMonth, talked, summers, music, lost, happenedIn].map((list, i) => (i === 0 || i === 4 ? list : [...list].reverse())).filter((list) => list.length);
-}
-
-/** Every question in the order the days go through them: one of each kind in turn. */
-export function questionPool(life: Life, found: Entry[], today: string, mine: Mine = {}): string[] {
-  const kinds = questionKinds(life, found, today, mine);
-  const pool: string[] = [];
-  for (let i = 0; kinds.some((list) => i < list.length); i++) for (const list of kinds) if (i < list.length) pool.push(list[i]);
-  return pool;
-}
-
-/** Things that happen once in a month of my life, kept by month: what happened, who I talked to, what I played. */
-type Months = { happened: Set<string> };
-
-/** Every item of one list in turn with the others: the first of each, then the second of each... */
-function interleave(lists: string[][]): string[] {
-  const out: string[] = [];
-  for (let i = 0; lists.some((list) => i < list.length); i++) for (const list of lists) if (i < list.length) out.push(list[i]);
-  return out;
-}
-
-/**
- * The questions about my life near a day of the year, all from this month in other years: the first message with
- * someone I met in this month, a trip that started in it, who I talked to most in this month of each year, what I did
- * in it, and what I listened to. The latest year first, one kind after another. Only what this life has records for,
- * and nothing about someone I marked gone or quiet or a time I handle with care (`mine`).
- */
-export function monthQuestions(life: Life, months: Months, today: string, mine: Mine = {}): string[] {
-  const thisYear = Number(today.slice(0, 4));
-  const mm = today.slice(5, 7);
-  const monthName = MONTH_NAMES[Number(mm) - 1];
-  const firsts = life.people
-    .filter(
-      (p) =>
-        !p.group && !p.name.startsWith('an unknown ') && p.messages >= 20 && p.first.slice(5, 7) === mm && Number(p.first.slice(0, 4)) < thisYear &&
-        !outOfTouch(mine, p.name) && !inCare(mine, p.first),
-    )
-    .sort((a, b) => b.messages - a.messages)
-    .slice(0, 3)
-    .map((p) => `When did I first talk to ${p.name}?`);
-  const trips = life.trips
-    .filter((t) => t.start.slice(5, 7) === mm && Number(t.start.slice(0, 4)) < thisYear && tripOffered(mine, t))
-    .reverse()
-    .map((t) => `What did I do in ${t.places[0]} in ${t.start.slice(0, 4)}?`);
-  const talked: string[] = [];
-  const did: string[] = [];
-  const music: string[] = [];
-  for (const y of [...life.years].reverse()) {
-    if (Number(y.year) >= thisYear) continue;
-    const month = life.months.get(`${y.year}-${mm}`);
-    if (!month || inCare(mine, month.month)) continue;
-    if (month.talk.filter(([name]) => !name.endsWith(' (group)')).length >= 2) talked.push(`Who did I talk to most in ${monthName} ${y.year}?`);
-    if (months.happened.has(month.month)) did.push(`What did I do in ${monthName} ${y.year}?`);
-    if (month.music.length) music.push(`What was I listening to in ${monthName} ${y.year}?`);
-  }
-  return interleave([firsts, trips, talked, did, music]);
-}
-
-/** How many days back the questions are worked out, so today's two are never yesterday's. */
-const QUESTION_DAYS = 7;
-
-/**
- * The two questions under the Ask field today. They are about this month in other years (monthQuestions), each day the
- * next two in turn, so two days in a row never ask the same one and a month goes through them all; a life with too few
- * of those also asks the general ones (questionPool). Never one of yesterday's.
- */
-export function dailyQuestions(life: Life, found: Entry[], today: string, n = 2, mine: Mine = {}): string[] {
-  const months: Months = { happened: new Set(found.filter((entry) => entry.day.length >= 7 && !COUNTS.has(entry.kind)).map((entry) => entry.day.slice(0, 7))) };
-  const pools = new Map<string, string[]>();
-  const poolOf = (day: string) => {
-    let pool = pools.get(day.slice(0, 7));
-    if (!pool) {
-      pool = monthQuestions(life, months, day, mine);
-      if (pool.length < n * 2) for (const q of questionPool(life, found, day, mine)) if (!pool.includes(q)) pool.push(q);
-      pools.set(day.slice(0, 7), pool);
-    }
-    return pool;
-  };
-  let before: string[] = [];
-  for (let back = QUESTION_DAYS; back >= 0; back--) {
-    const day = addDays(today, -back);
-    const pool = poolOf(day);
-    if (pool.length <= n) {
-      before = pool;
-      continue;
-    }
-    const start = (((dayNumber(day) * n) % pool.length) + pool.length) % pool.length;
-    const picked: string[] = [];
-    for (let i = 0; i < pool.length && picked.length < n; i++) {
-      const q = pool[(start + i) % pool.length];
-      if (!before.includes(q)) picked.push(q);
-    }
-    before = picked;
-  }
-  return before;
-}
-
-// ---------- one question with its answer ----------
-
-/**
- * Questions Ask answers with a sentence from my own numbers, for the example under the Ask field: who I talked to most,
- * my trips, my photos, when I first wrote to the people I talk to most, who I talked to most in a year. Only the ones
- * this life has the records for. Never naming someone I marked gone or quiet, or a year, month or trip in a time I
- * handle with care (`mine`).
- */
-export function exampleQuestions(life: Life, today: string, mine: Mine = {}): string[] {
-  const people = life.people.filter((p) => !p.group && !p.name.startsWith('an unknown ') && !outOfTouch(mine, p.name)).slice(0, 3);
-  const most = people.length >= 2 ? ['Who did I talk to most?'] : [];
-  const first = life.trips[0];
-  const last = life.trips[life.trips.length - 1];
-  const trips = life.trips.length
-    ? [
-        ...(tripOffered(mine, first) ? ['What was my first trip?'] : []),
-        ...(tripOffered(mine, last) ? ['What was my last trip?'] : []),
-        ...(life.trips.length > 1 ? ['How many trips did I take?'] : []),
-      ]
-    : [];
-  const firsts = people.filter((p) => !inCare(mine, p.first)).map((p) => `When did I first talk to ${p.name}?`);
-  const photos = life.photos ? ['How many photos do I have?'] : [];
-  const years = life.years
-    .filter((y) => Number(y.year) < Number(today.slice(0, 4)) && yearOffered(mine, y.year) && y.months.some((m) => m.talk.filter(([name]) => !name.endsWith(' (group)')).length >= 2))
-    .reverse()
-    .map((y) => `Who did I talk to most in ${y.year}?`);
-  return interleave([most, firsts, trips, years, photos]);
-}
-
-/**
- * One question with its answer for today, from my own numbers (answers.ts through ask.ts: summary): "Who did I talk to
- * most?" and "I wrote most with Anna Berg: 1,240 messages." Another question each day, never one of `avoid` (the two
- * questions under the field). `answerOf` gives the sentence, or null when Ask has none; at most four are tried. Null when
- * none has an answer.
- */
-export function askExample(
-  life: Life,
-  today: string,
-  answerOf: (question: string) => string | null,
-  avoid: string[] = [],
-  mine: Mine = {},
-): { question: string; answer: string } | null {
-  const pool = exampleQuestions(life, today, mine).filter((q) => !avoid.includes(q));
-  if (!pool.length) return null;
-  const start = ((dayNumber(today) % pool.length) + pool.length) % pool.length;
-  for (let i = 0; i < Math.min(4, pool.length); i++) {
-    const question = pool[(start + i) % pool.length];
-    const said = answerOf(question);
-    if (said) return { question, answer: firstSentence(said) };
-  }
-  return null;
-}
-
-/** The first sentence of an answer: "I wrote most with Anna Berg: 1,240 messages." of a longer one. "Apr 5 to 18, 2025,
- * 14 days." stays whole: a sentence ends at a full stop before a capital letter. */
-export function firstSentence(text: string): string {
-  const cut = /[.!?](?=\s+\p{Lu})/u.exec(text);
-  return cut ? text.slice(0, cut.index + 1) : text.trim();
 }
 
 // ---------- coming up ----------

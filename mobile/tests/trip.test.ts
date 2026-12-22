@@ -8,7 +8,7 @@ import { buildLife } from '../src/core/life.ts';
 import { Towns } from '../src/core/places.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 import { photoBack, photoSet, photoStep } from '../src/core/story.ts';
-import { dayName, findTrip, stretches, tripPage, tripStep } from '../src/core/trip.ts';
+import { dayName, stretches, tripPage, tripStep } from '../src/core/trip.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
@@ -61,7 +61,6 @@ test('Mira: my own name for a trip shows once', () => {
 test('every trip of Mira has a page, and an unknown one has none', () => {
   for (const trip of life.trips) assert.ok(tripPage(life, files, trip.start, photoOf), trip.start);
   assert.equal(tripPage(life, files, '2025-04-06', photoOf), null);
-  assert.equal(findTrip(life, '2021-08-13')?.places[0], 'Lisbon');
 });
 
 test('a long trip across months and a year: stretches join days in the same towns', () => {

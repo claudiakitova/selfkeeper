@@ -12,8 +12,7 @@ import { mineKey } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 import {
-  addMonths, askExample, backInTouch, dailyQuestions, dataEnd, dataEndLine, dateLabel, firstSentence, greeted, greeting, howSoon,
-  monthQuestions, newNote, nextStep, keepOutLine, personNamed, QUESTION_LABEL, questionPool, savedNote, strangersBorn, upcoming, yearlyDates, yearlyText,
+  addMonths, backInTouch, dataEnd, dataEndLine, dateLabel, greeted, greeting, howSoon, newNote, nextStep, keepOutLine, personNamed, QUESTION_LABEL, savedNote, strangersBorn, upcoming, yearlyDates, yearlyText,
 } from '../src/core/today.ts';
 import { askLife, cardToday } from '../src/core/questions.ts';
 
@@ -33,52 +32,6 @@ test('the date and a greeting by the clock', () => {
   assert.equal(greeting(16), 'Good afternoon');
   assert.equal(greeting(17, 'Mira'), 'Good evening, Mira');
   assert.equal(greeting(23), 'Good evening');
-});
-
-test('thirty days in a row: both questions are new every day', () => {
-  const found = records(files, life, []);
-  let before: string[] | null = null;
-  for (let n = 0; n < 30; n++) {
-    const today = new Date(Date.UTC(2026, 11, 13 + n)).toISOString().slice(0, 10);
-    const questions = dailyQuestions(life, found, today);
-    assert.equal(questions.length, 2, today);
-    if (before) for (const q of questions) assert.ok(!before.includes(q), `${today}: "${q}" again`);
-    before = questions;
-  }
-  assert.deepEqual(dailyQuestions(life, found, '2026-12-13'), ['What was I listening to in December 2022?', 'Who did I talk to most in December 2021?']);
-  assert.deepEqual(dailyQuestions(life, found, '2026-12-14'), ['What did I do in December 2021?', 'What was I listening to in December 2021?']);
-});
-
-test('two questions a day, from this life only, that Ask can answer, and none twice in a week', async () => {
-  const found = records(files, life, []);
-  const asked = new Set<string>();
-  for (let n = 0; n < 7; n++) {
-    const today = new Date(Date.UTC(2026, 11, 13 + n)).toISOString().slice(0, 10);
-    const two = dailyQuestions(life, found, today);
-    assert.equal(two.length, 2);
-    for (const q of two) {
-      assert.ok(!asked.has(q), `${q} again in the same week`);
-      asked.add(q);
-    }
-  }
-  assert.ok(!asked.has('When did I meet Leo?'));
-  // every question the rules can make, on days all through the year, finds records from the time it names
-  const all = new Set<string>();
-  for (const today of ['2026-12-13', '2026-03-10', '2026-07-01', '2027-02-20']) for (const q of questionPool(life, found, today)) all.add(q);
-  // and every question of this month in other years, all through the year
-  for (let month = 0; month < 12; month++) for (let day = 1; day <= 28; day += 9) for (const q of dailyQuestions(life, found, new Date(Date.UTC(2026, month, day)).toISOString().slice(0, 10))) all.add(q);
-  assert.ok(all.has('When did I last talk to Daniel Ross?'));
-  assert.ok(all.has('What did I do in December 2024?'));
-  assert.ok(all.has('Who did I talk to most in 2022?'));
-  assert.ok(all.has('Where was I in the summer of 2021?'));
-  assert.ok(all.has('What was I listening to in March 2023?'));
-  assert.ok(all.has('What happened in 2020?'));
-  for (const q of all) {
-    const found2 = await answer(found, q, undefined, Infinity, 30, '2026-12-13');
-    assert.ok(found2.kind !== 'nothing' && !('outside' in found2 && found2.outside), q);
-  }
-  // nothing to ask about in an empty life
-  assert.deepEqual(dailyQuestions(buildLife([], [], [], towns), [], '2026-12-13'), []);
 });
 
 test('coming up: birthdays from my calendar come back every year, with the person', () => {
@@ -181,41 +134,6 @@ test('coming up: every row opens something', () => {
   }
   const [anna] = upcoming(life, '2027-03-10', 3, files.replies, files.me);
   assert.equal(anna.person, 'Anna Berg'); // opens her page
-});
-
-test('one question with its answer from my own numbers, another each day, never one of the two chips', () => {
-  const found = records(files, life, []);
-  const answerOf = (today: string) => (q: string) => summary(found, q, today)?.text ?? null;
-  const shown: string[] = [];
-  for (let n = 0; n < 10; n++) {
-    const today = new Date(Date.UTC(2026, 11, 13 + n)).toISOString().slice(0, 10);
-    const chips = dailyQuestions(life, found, today);
-    const example = askExample(life, today, answerOf(today), chips);
-    assert.ok(example, today);
-    assert.ok(!chips.includes(example.question));
-    assert.ok(/\d/.test(example.answer), `${example.answer}: an answer from my numbers`);
-    assert.ok(!example.answer.includes('Then '), 'one sentence');
-    if (shown.length) assert.notEqual(example.question, shown[shown.length - 1]);
-    shown.push(example.question);
-  }
-  assert.deepEqual(askExample(life, '2026-12-13', answerOf('2026-12-13')), { question: 'Who did I talk to most in 2023?', answer: 'In 2023 I wrote most with Anna Berg: 174 messages.' });
-  const day = Array.from({ length: 20 }, (_, n) => new Date(Date.UTC(2026, 11, 13 + n)).toISOString().slice(0, 10)).find(
-    (today) => askExample(life, today, answerOf(today))?.question === 'Who did I talk to most?',
-  );
-  assert.ok(day, 'the plainest question comes in its turn');
-  assert.equal(askExample(life, day, answerOf(day))?.answer, 'I wrote most with Anna Berg: 1,240 messages.');
-  assert.equal(firstSentence('My last trip was to Tokyo and Kyoto (Japan), Apr 5 to 18, 2025, 14 days.'), 'My last trip was to Tokyo and Kyoto (Japan), Apr 5 to 18, 2025, 14 days.');
-  assert.equal(askExample(buildLife([], [], [], towns), '2026-12-13', () => 'x'), null);
-});
-
-test('questions about this month in other years: a first message, a trip, who and what', () => {
-  const found = records(files, life, []);
-  const happened = new Set(found.filter((e) => e.day.length >= 7 && !['messages', 'music'].includes(e.kind)).map((e) => e.day.slice(0, 7)));
-  const december = monthQuestions(life, { happened }, '2026-12-13');
-  assert.equal(december[0], 'When did I first talk to Daniel Ross?'); // Dec 2, 2020
-  assert.ok(december.includes('Who did I talk to most in December 2021?'));
-  assert.ok(monthQuestions(life, { happened }, '2026-08-01').includes('What did I do in Lisbon in 2021?'));
-  assert.ok(december.every((q) => !/What happened in \d{4}\?/.test(q)), 'nothing as general as a whole year');
 });
 
 test('a note I just saved shows on Today, with its day to open', () => {

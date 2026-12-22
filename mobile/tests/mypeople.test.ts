@@ -108,3 +108,9 @@ test('Add and the tick boxes on People go through the one rule, so adding one pe
   assert.match(parts, /addToMyPeople\(life, mine, today, name\)/);
   assert.match(parts, /takeOffMyPeople\(name\)/);
 });
+
+test('a field I never typed in keeps nothing: saying someone died hides their number, and undoing it must not reopen the field', () => {
+  const typing = readFileSync('src/ui/me/typing.ts', 'utf8');
+  assert.match(typing, /finished\.current \|\| !touched\.current\) return;/);
+  assert.match(typing, /else if \(!touched\.current\) \{\s*now\.current = saved;/);
+});
