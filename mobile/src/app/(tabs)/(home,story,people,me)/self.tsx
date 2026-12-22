@@ -24,8 +24,8 @@ export default function NotesToMyself() {
       <Stack.Screen options={{ title: 'Notes to myself' }} />
       <Screen padTop={false}>
         <T kind="small" soft>
-          Written on a good day, for a hard one. The newest shows right under the date on &quot;I&apos;m having a hard
-          day&quot;, or the one that names someone I can call.
+          Written on a good day, for a hard one. My newest note shows first on a hard day. If a note names someone I can
+          call, that one shows instead.
         </T>
         {changing === null ? <Editor key="new" id={null} onDone={() => setChanging(null)} /> : null}
         {notes.map(([id, words]) =>
@@ -85,7 +85,7 @@ function Editor({ id, saved = '', onDone }: { id: string | null; saved?: string;
         </View>
       ) : null}
       <TextInput
-        style={[styles.field, { backgroundColor: c.field, color: c.ink }]}
+        style={[styles.field, { backgroundColor: c.field, borderWidth: 1, borderColor: c.soft, color: c.ink }]}
         value={words}
         onChangeText={setWords}
         placeholder="Like: If I feel lost, I ask Leo. He is kind."

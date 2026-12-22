@@ -126,7 +126,7 @@ export default function NoteEditor() {
     return () => clearTimeout(later);
   }, [saved]);
 
-  const field = [styles.field, { backgroundColor: c.field, color: c.ink }];
+  const field = [styles.field, { backgroundColor: c.field, borderWidth: 1, borderColor: c.soft, color: c.ink }];
 
   const done = () => {
     const date = noteDate(year, month, day);
@@ -261,7 +261,7 @@ export default function NoteEditor() {
         <Problem words={problem?.at === 'date' ? problem.words : ''} />
         <Button title="Save" onPress={done} />
         <T kind="tiny" soft>
-          I can leave this screen and come back. My words will still be here.
+          I can leave and come back. My words will still be here.
         </T>
         {existing ? (
           // apart from Save, so a slip of the thumb doesn't reach it; it still asks before deleting

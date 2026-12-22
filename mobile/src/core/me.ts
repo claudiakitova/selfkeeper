@@ -174,11 +174,13 @@ export function driftLine(then: number, now: number): string {
 // ---------- What's kept ----------
 
 /**
- * Where my life is, in one plain sentence, the same words in the introduction, on the first pages and in What's kept:
+ * Where my life is, in two short sentences, the same words in the introduction, on the first pages and in What's kept:
  * that nothing is sent, and that the phone's own backup makes a copy, said together so neither is found out later.
  */
 export const staysWords = (android: boolean): string =>
-  `Selfkeeper sends nothing anywhere, and my phone's own backup, if it's on, copies what's here to ${android ? 'my Google account' : 'iCloud'}.`;
+  android
+    ? "Selfkeeper sends nothing. If my phone's Google backup is on, Google keeps a copy of what's here."
+    : "Selfkeeper sends nothing. If my phone's iCloud backup is on, Apple keeps a copy of what's here.";
 
 /** What starting over takes with it, said the same on Settings and in the question it asks first. */
 export const START_OVER =

@@ -284,7 +284,7 @@ function role(title: string): string {
  * it started in its source, so I can see how old the line is. When the newest line says I left, nothing is drafted:
  * what I do now isn't in my data.
  */
-export function workLine(work: FileLife['work'] | null): Draft | null {
+export function workLine(work: FileLife['work'] | null, asOf: string | null = null): Draft | null {
   if (!work?.size) return null;
   const lines = [...work.values()].flat().sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
   const left = new Set<string>();
@@ -298,7 +298,12 @@ export function workLine(work: FileLife['work'] | null): Draft | null {
     if (!found) continue;
     const [, title, company] = found;
     if (left.has(company)) return null; // the newest job was left: what I do now isn't known
-    return { text: title ? `I work at ${company} as ${role(title)}.` : `I work at ${company}.`, source: `from LinkedIn, started in ${when(day.slice(0, 7))}` };
+    const where = `${company}${title ? ` as ${role(title)}` : ''}.`;
+    return {
+      text: `I work at ${where}`,
+      source: `from LinkedIn, started in ${when(day.slice(0, 7))}`,
+      ...(asOf && day.slice(0, 7) <= asOf ? { then: `In ${monthTitle(asOf)} I worked at ${where}` } : {}),
+    };
   }
   return null;
 }
@@ -356,7 +361,9 @@ export function draftAbout({ life, work, mine, today }: AboutInput): Drafts {
   if (home) drafts.home = home;
   const people = peopleLine(life, mine, today);
   if (people) drafts.people = people;
-  const job = workLine(work);
+  // what my data last knew is said with its time, like where I live
+  const end = life ? latest(life.months.keys(), today) : null;
+  const job = workLine(work, end && end < lastMonth(today) ? end : null);
   if (job) drafts.work = job;
   return drafts;
 }

@@ -16,12 +16,12 @@ import { nameHasTyped, typedName } from './words.ts';
 
 // ---------- my people ----------
 
-/** One of my people: `chosen` when I said so myself, else it is the app's guess from my chats. */
+/** One of my people: `chosen` when I said so myself, else Selfkeeper guessed them from my chats. */
 export type OfMine = { person: Person; chosen: boolean };
 
 /**
- * My people, the same ones in the same order as the line on Me (about.ts: peopleLine), each marked as my choice or the
- * app's guess. Someone who has died stays, as Me keeps them. A name with no chat behind it (its file was removed) has no
+ * My people, the same ones in the same order as the line on Me (about.ts: peopleLine), each marked as my choice or a
+ * guess. Someone who has died stays, as Me keeps them. A name with no chat behind it (its file was removed) has no
  * page to open and is left out.
  */
 export function myPeopleNow(life: Pick<Life, 'months' | 'people'>, mine: Mine, today: string): OfMine[] {
@@ -36,30 +36,30 @@ export function myPeopleNow(life: Pick<Life, 'months' | 'people'>, mine: Mine, t
 }
 
 /** The line under one of my people: who they are to me in my words; else that they are someone I remember, when they have
- * died; else that they are the app's guess; else when we last wrote (`lastLine`). */
-export function ofMineLine({ person, chosen }: OfMine, mine: Mine, lastLine: string): string {
-  const who = whoIs(mine, person.name);
-  const guess = chosen ? '' : "The app's guess";
-  const gone = isGone(mine, person.name) ? 'Someone I remember' : '';
-  const first = who ?? gone;
-  return [first, guess].filter(Boolean).join(' · ') || lastLine;
+ * died; else when we last wrote (`lastLine`). That Selfkeeper guessed is said once, under the list (guessWords). */
+export function ofMineLine({ person }: OfMine, mine: Mine, lastLine: string): string {
+  return whoIs(mine, person.name) ?? (isGone(mine, person.name) ? 'Someone I remember' : lastLine);
 }
 
 /** What the small print under my people says: nothing when every one is my choice. */
 export function guessWords(people: OfMine[]): string | null {
   const guesses = people.filter((one) => !one.chosen).length;
   if (!guesses) return null;
-  const who = guesses === people.length ? 'The app guessed these from' : guesses === 1 ? 'The one marked as a guess is from' : 'The ones marked as a guess are from';
-  return `${who} who I wrote with most in my last year of chats. Add makes someone my choice.`;
+  if (guesses === people.length) return `Selfkeeper guessed ${guesses === 1 ? 'this one' : 'these'} from my last year of chats. Add the ones that are right.`;
+  return `Selfkeeper guessed the ${guesses === 1 ? 'one' : 'ones'} with Add from my last year of chats.`;
 }
 
-/** The line under "One of my people" on someone's own page, so the box says the same as Me and People. */
+/** The line under "One of my people" on the page of someone I chose. */
 export function closeWords(people: OfMine[], name: string, gone: boolean): string | undefined {
   const one = people.find((each) => each.person.name === name);
-  if (!one) return undefined;
-  if (gone) return one.chosen ? 'Stays here as someone I remember.' : "Stays here as someone I remember. It's the app's guess, from my chats, until I tick this.";
-  return one.chosen ? undefined : "The app's guess, from my chats. Ticking this makes it my choice.";
+  return one?.chosen && gone ? 'Stays here as someone I remember.' : undefined;
 }
+
+/** What a guess asks on their page, instead of two boxes that say opposite things. */
+export const guessAsks = (first: string): { title: string; detail: string } => ({
+  title: `Is ${first} one of my people?`,
+  detail: 'Selfkeeper guessed so from my last year of chats.',
+});
 
 /** The line about my people I wrote on Me myself, or null: it stands there instead of the names below. */
 export const myPeopleWords = (mine: Mine): string | null => said(mine, mineKey.about('people'));

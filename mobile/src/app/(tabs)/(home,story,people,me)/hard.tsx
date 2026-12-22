@@ -1,18 +1,21 @@
 // A hard day: one calm page in large type, nothing to type and no numbers. Who I am and today's date, my own note to
 // myself right under it, then one person with one button that calls them, the others as quieter rows, and something good
 // to look at. What it shows, and who comes first, is worked out in core/hardday.ts. Calling opens the phone's own dialer
-// with the number I typed on that person's page; the app itself calls no one. Without a number the person's page opens
-// instead, and adding one is a small link for a good day. Below, my other notes and lines, and the way to write them.
+// with the number I typed on that person's page; the app itself calls no one. Without a number the button shows what they
+// wrote to me, when there are kind words of theirs, and adding a number is a small link for a good day. Urgent help comes
+// right after something good; below, my other notes and lines, and the way to write them.
 
 import { Stack } from 'expo-router';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { dayInWords, firstName } from '../../../core/about.ts';
 import { hardDay } from '../../../core/hardday.ts';
 import { myName } from '../../../core/me.ts';
 import { saidUnder } from '../../../core/mine.ts';
+import { keepTheirWords, outOfCare } from '../../../core/people.ts';
 import { SAMPLE_PERSON } from '../../../core/sample.ts';
+import { pairs } from '../../../core/twin.ts';
 import { CallButton } from '../../../ui/Call';
 import { goTo } from '../../../ui/go';
 import { Button, Card, Label, Screen, T } from '../../../ui/kit';
@@ -29,6 +32,15 @@ export default function HardDay() {
   const day = useMemo(() => hardDay(life, mine, today, drafts), [life, mine, today, drafts]);
   const hasNotes = saidUnder(mine, 'self:').length > 0;
   const { first } = day;
+  // whether someone I can't call from here has written something kind to me: it reads our chat, so just after the page shows
+  const asks = first && !first.phone ? first.name : null;
+  const [kind, setKind] = useState<{ who: string; has: boolean } | null>(null);
+  useEffect(() => {
+    if (!asks) return undefined;
+    const wait = setTimeout(() => setKind({ who: asks, has: outOfCare(keepTheirWords(pairs(files), { name: asks, group: false }), (one) => one.day, mine).length > 0 }), 0);
+    return () => clearTimeout(wait);
+  }, [asks, files, mine]);
+  const words = kind?.who === asks ? kind?.has : undefined;
 
   return (
     <Screen padTop={false}>
@@ -51,14 +63,18 @@ export default function HardDay() {
           <FirstPerson person={first} onOpen={() => pageOf(first.name)} />
           {first.phone ? (
             <CallButton name={first.shown} number={first.phone} />
-          ) : (
-            <Button title={`Open ${first.shown}'s page`} kind="plain" onPress={() => pageOf(first.name)} />
-          )}
+          ) : words === undefined ? (
+            <View style={styles.wait} />
+          ) : words ? (
+            <Button title={`See what ${first.shown} wrote to me`} kind="plain" onPress={() => goTo({ pathname: '/person/[name]', params: { name: first.name, words: '1' } })} />
+          ) : null}
         </Card>
       ) : null}
       <OtherPeople people={day.others} remembered={day.remembered} onOpen={pageOf} />
 
       <Button title="Show me something good" icon="heart" kind="plain" onPress={() => goTo('/good')} />
+      {/* how to reach a person now, when it is more than a hard day (ui/ask/Help.tsx) */}
+      <Button title="I need urgent help" icon="phone" kind="outline" onPress={() => goTo('/help')} />
 
       {day.more.length ? (
         <View style={styles.more}>
@@ -80,13 +96,11 @@ export default function HardDay() {
         <Button title={hasNotes ? 'Change my notes' : 'Write a note to myself'} kind="quiet" onPress={() => goTo('/self')} />
         {day.addNumber ? <Button title={`Add a number for ${day.addNumber.shown}`} kind="quiet" onPress={() => pageOf(day.addNumber!.name)} /> : null}
       </View>
-
-      {/* last on the page: how to reach a person now, when it is more than a hard day (ui/ask/Help.tsx) */}
-      <Button title="I need urgent help" icon="phone" kind="quiet" onPress={() => goTo('/help')} />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   more: { gap: 12, marginTop: 10 },
+  wait: { minHeight: 50 }, // the button's place, so nothing moves when it comes
 });

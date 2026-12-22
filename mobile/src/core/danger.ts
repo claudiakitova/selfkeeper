@@ -206,33 +206,53 @@ export function danger(text: string): boolean {
 
 /** One way to reach help: what the row says, where it works, and the link that opens the phone's dialer, its messages
  * or the browser once it's tapped. */
-export type Way = { title: string; detail: string; link: string; icon: 'phone' | 'message' | 'globe' };
+export type Way = { title: string; detail: string; link: string; icon: 'phone' | 'message' | 'globe'; for?: Region[] };
+
+/** Where the phone is, as far as its clock's time zone tells: only to put the nearest numbers first. */
+export type Region = 'america' | 'uk' | 'russia' | 'europe';
+
+export function regionOf(zone: string): Region | null {
+  if (/^(?:America|US|Canada)\/|^Pacific\/Honolulu$/.test(zone)) return 'america';
+  if (/^Europe\/(?:London|Belfast|Dublin|Jersey|Guernsey|Isle_of_Man)$/.test(zone)) return 'uk';
+  if (/^Europe\/(?:Moscow|Kaliningrad|Samara|Saratov|Volgograd|Astrakhan|Ulyanovsk|Kirov)$|^Asia\/(?:Yekaterinburg|Omsk|Novosibirsk|Barnaul|Tomsk|Novokuznetsk|Krasnoyarsk|Irkutsk|Chita|Yakutsk|Khandyga|Vladivostok|Ust-Nera|Magadan|Sakhalin|Srednekolymsk|Kamchatka|Anadyr)$/.test(zone)) return 'russia';
+  return zone.startsWith('Europe/') ? 'europe' : null;
+}
+
+/** The ways with the nearest first. Nothing is left out: a time zone is only a guess at where I am. Where none of the
+ * lines is for this place, the list of helplines by country comes first. */
+export function nearestFirst(ways: Way[], region: Region | null): Way[] {
+  const here = (way: Way) => !!region && !!way.for?.includes(region);
+  const any = ways.some(here);
+  const rank = (way: Way) => (here(way) || (!any && way.icon === 'globe') ? 0 : 1);
+  return ways.map((way, i) => ({ way, i })).sort((a, b) => rank(a.way) - rank(b.way) || a.i - b.i).map(({ way }) => way);
+}
 
 /** The words of the urgent help, in one language. `calm` comes first. `worried` is said instead when it was someone
  * else who wrote it to me. */
 export function helpWords(russian: boolean): {
-  calm: string; worried: string; people: string; call: (name: string) => string; now: string; talk: string; other: string; quiet: string; near: (names: string[]) => string; emergency: Way[]; lines: Way[];
+  calm: string; worried: string; people: string; call: (name: string) => string; now: string; talk: string; other: string; quiet: string; alone: string; open: string; emergency: Way[]; lines: Way[];
 } {
   if (russian) {
     return {
       calm: 'Похоже, сейчас очень тяжело. Справляться с этим в одиночку не нужно.',
       worried: 'Это может быть серьёзно. Здесь есть с кем поговорить, и когда страшно за другого человека, тоже.',
-      people: 'Позвонить близким',
+      people: 'Те, кто меня знает',
       call: (name) => `Позвонить: ${name}`,
       now: 'Если опасность прямо сейчас',
       talk: 'Поговорить с кем-то',
       other: 'По этим номерам помогают и тогда, когда страшно за другого человека.',
       quiet: 'Телефон никому не звонит сам: только если нажать.',
-      near: (names) => `Можно написать или позвонить и близким: ${names.join(', ')}.`,
+      alone: 'Справляться с этим в одиночку не нужно.',
+      open: 'Открыть страницу',
       emergency: [
-        { title: '112', detail: 'Россия, страны ЕС, Великобритания и Швейцария', link: 'tel:112', icon: 'phone' },
-        { title: '911', detail: 'США и Канада', link: 'tel:911', icon: 'phone' },
+        { title: '112', detail: 'Россия, страны ЕС, Великобритания и Швейцария', link: 'tel:112', icon: 'phone', for: ['uk', 'europe', 'russia'] },
+        { title: '911', detail: 'США и Канада', link: 'tel:911', icon: 'phone', for: ['america'] },
       ],
       lines: [
-        { title: '+7 495 989-50-50', detail: 'Россия. Психологическая помощь МЧС, круглосуточно', link: 'tel:+74959895050', icon: 'phone' },
-        { title: '988', detail: 'США и Канада. Днём и ночью, на английском', link: 'tel:988', icon: 'phone' },
-        { title: '116 123', detail: 'Великобритания и Ирландия. Бесплатно, днём и ночью, на английском', link: 'tel:116123', icon: 'phone' },
-        { title: 'Линии помощи в других странах', detail: 'Откроется findahelpline.com', link: 'https://findahelpline.com/', icon: 'globe' },
+        { title: '+7 495 989-50-50', detail: 'Россия. Психологическая помощь МЧС, круглосуточно', link: 'tel:+74959895050', icon: 'phone', for: ['russia'] },
+        { title: '988', detail: 'США и Канада. Днём и ночью, на английском', link: 'tel:988', icon: 'phone', for: ['america'] },
+        { title: '116 123', detail: 'Великобритания и Ирландия. Бесплатно, днём и ночью, на английском', link: 'tel:116123', icon: 'phone', for: ['uk'] },
+        { title: 'Найти линию помощи в своей стране', detail: 'Откроется findahelpline.com', link: 'https://findahelpline.com/', icon: 'globe' },
       ],
     };
   }
@@ -245,16 +265,17 @@ export function helpWords(russian: boolean): {
     talk: 'To talk with someone',
     other: 'These numbers also help when I’m worried about someone else.',
     quiet: 'The phone calls no one until I tap.',
-    near: (names) => `I can also call or write to ${names.join(' or ')}.`,
+    alone: 'I don’t have to get through this alone.',
+    open: 'Opens their page',
     emergency: [
-      { title: 'Call 112', detail: 'The EU, the UK, Switzerland and Russia', link: 'tel:112', icon: 'phone' },
-      { title: 'Call 911', detail: 'The US and Canada', link: 'tel:911', icon: 'phone' },
+      { title: 'Call 112', detail: 'The EU, the UK, Switzerland and Russia', link: 'tel:112', icon: 'phone', for: ['uk', 'europe', 'russia'] },
+      { title: 'Call 911', detail: 'The US and Canada', link: 'tel:911', icon: 'phone', for: ['america'] },
     ],
     lines: [
-      { title: 'Call 988', detail: 'The US and Canada. Day and night', link: 'tel:988', icon: 'phone' },
-      { title: 'Text 988', detail: 'The US and Canada, when talking is too much', link: 'sms:988', icon: 'message' },
-      { title: 'Call 116 123', detail: 'The UK and Ireland. Samaritans, free, day and night', link: 'tel:116123', icon: 'phone' },
-      { title: 'A helpline in another country', detail: 'Opens findahelpline.com', link: 'https://findahelpline.com/', icon: 'globe' },
+      { title: 'Call 988', detail: 'The US and Canada. Day and night', link: 'tel:988', icon: 'phone', for: ['america'] },
+      { title: 'Text 988', detail: 'The US and Canada, when talking is too much', link: 'sms:988', icon: 'message', for: ['america'] },
+      { title: 'Call 116 123', detail: 'The UK and Ireland. Samaritans, free, day and night', link: 'tel:116123', icon: 'phone', for: ['uk'] },
+      { title: 'Find a helpline in my country', detail: 'Opens findahelpline.com', link: 'https://findahelpline.com/', icon: 'globe' },
     ],
   };
 }

@@ -111,7 +111,7 @@ function TellField({ tell, lang, kept, onKept }: { tell: Tell; lang: Lang; kept:
   const [words, setWords] = useState('');
   const [year, setYear] = useState('');
   const [wrong, setWrong] = useState<string | null>(null);
-  const field = [styles.field, { backgroundColor: c.field, color: c.ink }];
+  const field = [styles.field, { backgroundColor: c.field, borderWidth: 1, borderColor: c.soft, color: c.ink }];
   if (kept) {
     return (
       <View style={{ gap: 6 }}>

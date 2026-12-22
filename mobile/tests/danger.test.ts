@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { answer, type Entry } from '../src/core/ask.ts';
-import { danger, helpText, helpWords } from '../src/core/danger.ts';
+import { danger, helpText, helpWords, nearestFirst, regionOf } from '../src/core/danger.ts';
 import { help, lead } from '../src/core/lead.ts';
 import { mineKey } from '../src/core/mine.ts';
 import { marksOf } from '../src/core/mywords.ts';
@@ -76,4 +76,22 @@ test('the numbers, and the countries they are for', () => {
   }
   assert.match(helpText(false), /^This sounds very heavy\. I don’t have to get through it alone\.\n/);
   assert.match(helpText(true), /^Похоже, сейчас очень тяжело\./);
+});
+
+test('the nearest numbers come first, and none is ever left out', () => {
+  for (const russian of [false, true]) {
+    const { emergency, lines } = helpWords(russian);
+    for (const zone of ['America/New_York', 'Europe/London', 'Europe/Berlin', 'Europe/Moscow', 'Asia/Tokyo', '']) {
+      const region = regionOf(zone);
+      assert.deepEqual(new Set(nearestFirst(emergency, region)), new Set(emergency));
+      assert.deepEqual(new Set(nearestFirst(lines, region)), new Set(lines));
+      assert.equal(nearestFirst(emergency, region)[0].link, zone.startsWith('America') ? 'tel:911' : 'tel:112');
+    }
+    const first = (zone: string) => nearestFirst(lines, regionOf(zone))[0].link;
+    assert.equal(first('America/New_York'), 'tel:988');
+    assert.equal(first('Europe/London'), 'tel:116123');
+    assert.equal(first('Europe/Berlin'), 'https://findahelpline.com/');
+    assert.equal(first('Asia/Tokyo'), 'https://findahelpline.com/');
+    assert.equal(first('Europe/Moscow'), russian ? 'tel:+74959895050' : 'https://findahelpline.com/');
+  }
 });

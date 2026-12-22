@@ -2,7 +2,7 @@
 // tests all ask the same way. My life as Ask reads it (lifeToAsk), then the names I use for people (meant.ts), the
 // search (ask.ts) and what is said first (lead.ts). Phone-only.
 
-import { aboutLines, bornYear, draftAbout, fileNotes } from './about.ts';
+import { aboutLines, bornYear, draftAbout, fileNotes, type AboutLine, type Slot } from './about.ts';
 import { answer, asking, type Answer, type Entry } from './ask.ts';
 import { danger } from './danger.ts';
 import { titlesOf } from './known.ts';
@@ -33,7 +33,10 @@ export function lifeToAsk({ life, files, notes, mine, today, name, records, pair
   const firsts = new Map(life.people.map((person) => [person.name, person.first]));
   const own = ownRecords(mine, askLife(life), (one) => firsts.get(one), today, files);
   // what I typed about myself comes before what my data says
-  const lines = aboutLines(draftAbout({ life, work: files.work, mine, today }), mine).sort((a, b) => Number(!!b.mine) - Number(!!a.mine));
+  const drafts = draftAbout({ life, work: files.work, mine, today });
+  // a line my data drafted long ago is said with its time: "In August 2025 I lived in Berlin."
+  const say = (line: AboutLine) => (line.mine ? line.text : (drafts[line.slot as Slot]?.then ?? line.text));
+  const lines = aboutLines(drafts, mine).sort((a, b) => Number(!!b.mine) - Number(!!a.mine));
   return {
     found: withOwn(records, own),
     mine,
@@ -43,7 +46,7 @@ export function lifeToAsk({ life, files, notes, mine, today, name, records, pair
     homes: life.homes,
     pairs,
     titles: titlesOf(files, mine),
-    me: { name, born: bornYear(mine, [...notes, ...fileNotes(files)]), lines: lines.map((line) => line.text), guessed: !lines.slice(0, 3).every((line) => line.mine) },
+    me: { name, born: bornYear(mine, [...notes, ...fileNotes(files)]), lines: lines.map(say), guessed: !lines.slice(0, 3).every((line) => line.mine) },
   };
 }
 

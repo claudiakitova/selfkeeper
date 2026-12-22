@@ -137,8 +137,8 @@ function OfferLine({ text, source }: { text: string; source: string }) {
         {`${source[0].toUpperCase()}${source.slice(1)}`}
       </T>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        <Button title="Add it" kind="plain" onPress={() => setMine(mineKey.about('matters'), text)} />
-        <Button title="No, leave it here" kind="plain" onPress={() => setMine(notThisLineKey, text)} />
+        <Button title="Add it" kind="outline" onPress={() => setMine(mineKey.about('matters'), text)} />
+        <Button title="No, leave it here" kind="outline" onPress={() => setMine(notThisLineKey, text)} />
       </View>
     </Card>
   );

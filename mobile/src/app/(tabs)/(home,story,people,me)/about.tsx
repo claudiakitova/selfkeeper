@@ -86,7 +86,7 @@ export default function AboutLine() {
           </View>
         ) : null}
         <TextInput
-          style={[styles.field, { backgroundColor: c.field, color: c.ink }]}
+          style={[styles.field, { backgroundColor: c.field, borderWidth: 1, borderColor: c.soft, color: c.ink }]}
           value={text}
           onChangeText={setWords}
           placeholder={ask.placeholder}

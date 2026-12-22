@@ -10,7 +10,7 @@ export default function UrgentHelp() {
   return (
     <Screen padTop={false}>
       <Stack.Screen options={{ title: 'Urgent help' }} />
-      <Help />
+      <Help came />
     </Screen>
   );
 }

@@ -39,7 +39,7 @@ export default function WhatMadeMeWell() {
         <Card>
           <T kind="subheading">Not enough to say yet</T>
           <T kind="small" soft>
-            {`This needs a mood diary with ${MIN_MONTHS} months or more, each with 5 days or more. Add the file your mood diary app exports, for example Daylio or DailyBean.`}
+            {`This needs a mood diary with ${MIN_MONTHS} months or more, each with 5 days or more. Add the file my mood diary app exports, for example Daylio or DailyBean.`}
           </T>
           <Button title="Add to my digital self" icon="download" onPress={() => goTo('/more')} />
         </Card>

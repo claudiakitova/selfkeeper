@@ -9,10 +9,11 @@
 import { useMemo } from 'react';
 import { Linking, View } from 'react-native';
 
-import { helpWords, type Way } from '../../core/danger.ts';
+import { helpWords, nearestFirst, regionOf, type Way } from '../../core/danger.ts';
 import { telLink } from '../../core/call.ts';
 import { help } from '../../core/lead.ts';
 import { marksOf } from '../../core/mywords.ts';
+import { goTo } from '../go';
 import { Button, Card, Group, Label, Row, T } from '../kit';
 import { useLife } from '../LifeContext';
 import type { Lang } from './say.ts';
@@ -20,18 +21,20 @@ import type { Lang } from './say.ts';
 const open = (link: string) => void Linking.openURL(link).catch(() => undefined);
 const NO_PEOPLE: never[] = [];
 
-/** `worried`: someone else wrote it to me. `calm` is left out where the screen has said something of its own. */
-export function Help({ lang = 'en', worried = false, calm = true, who = null }: { lang?: Lang; worried?: boolean; calm?: boolean; /** who wrote the message I'm worried about: their number comes first */ who?: string | null }) {
+/** `worried`: someone else wrote it to me. `calm` is left out where the screen has said something of its own. `came`: I
+ * opened it myself, with a button, so it doesn't answer words I never said. */
+export function Help({ lang = 'en', worried = false, calm = true, came = false, who = null }: { lang?: Lang; worried?: boolean; calm?: boolean; came?: boolean; /** who wrote the message I'm worried about: their number comes first */ who?: string | null }) {
   const { life, mine, today } = useLife();
   const say = helpWords(lang === 'ru');
   const { call: known, near } = useMemo(() => help({ people: life?.people ?? NO_PEOPLE, months: life?.months, mine, today }, marksOf(mine)), [life, mine, today]);
+  const region = useMemo(() => regionOf(Intl.DateTimeFormat().resolvedOptions().timeZone ?? ''), []);
   const call = who ? [...known].sort((a, b) => Number(b.name === who) - Number(a.name === who)) : known;
   return (
     <View style={{ gap: 14 }}>
       {calm ? (
         <Card>
           <T kind="heading" header>
-            {worried ? say.worried : say.calm}
+            {worried ? say.worried : came ? say.alone : say.calm}
           </T>
         </Card>
       ) : null}
@@ -42,11 +45,20 @@ export function Help({ lang = 'en', worried = false, calm = true, who = null }: 
             <Button key={name} title={say.call(name)} icon="phone" onPress={() => open(telLink(number) ?? '')} />
           ))}
         </View>
+      ) : near.length ? (
+        <View style={{ gap: 8 }}>
+          <Label>{say.people}</Label>
+          <Group>
+            {near.map((name, i) => (
+              <Row key={name} title={name} detail={say.open} icon="person" tint="people" last={i === near.length - 1} onPress={() => goTo({ pathname: '/person/[name]', params: { name } })} />
+            ))}
+          </Group>
+        </View>
       ) : null}
-      <Ways title={say.now} ways={say.emergency} />
-      <Ways title={say.talk} ways={say.lines} />
+      <Ways title={say.now} ways={nearestFirst(say.emergency, region)} />
+      <Ways title={say.talk} ways={nearestFirst(say.lines, region)} />
       <T kind="small" soft>
-        {[near.length ? say.near(near) : '', worried ? '' : say.other, say.quiet].filter(Boolean).join(' ')}
+        {[worried ? '' : say.other, say.quiet].filter(Boolean).join(' ')}
       </T>
     </View>
   );

@@ -18,7 +18,7 @@ test("that nothing is sent and that the phone's backup makes a copy are said tog
     const words = staysWords(android);
     assert.match(words, /sends nothing/);
     assert.match(words, /backup/);
-    assert.equal(words.split('.').length, 2, 'one sentence');
+    assert.equal(words.split('.').length, 3, 'two short sentences, never one without the other');
   }
   assert.match(staysWords(true), /Google/);
   assert.match(staysWords(false), /iCloud/);

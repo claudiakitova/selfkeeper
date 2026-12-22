@@ -56,7 +56,7 @@ export function ChapterHead({ chapter, only, keys, children }: { chapter: Chapte
   };
 
   if (editing || ((typedName.cameBack || typedText.cameBack) && !closed)) {
-    const field = [styles.field, { backgroundColor: c.field, color: c.ink }];
+    const field = [styles.field, { backgroundColor: c.field, borderWidth: 1, borderColor: c.soft, color: c.ink }];
     return (
       <View style={{ gap: 10, paddingHorizontal: 4 }}>
         <T kind="small" soft>

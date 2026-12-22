@@ -13,9 +13,8 @@ import {
   anotherQuestion, askKey, doneToday, doneWith, landing, pickQuestion, putOff, questionById, toldAs, undoPutOff, yearProblem,
   type AskLife, type Landing, type Question, type Told,
 } from '../../core/questions.ts';
-import { QUESTION_LABEL } from '../../core/today.ts';
 import { goTo } from '../go';
-import { Button, Card, Icon, Label, T } from '../kit';
+import { Button, Card, Icon, T } from '../kit';
 import { newId, useLife } from '../LifeContext';
 import { useColors } from '../theme';
 import { AnswerFields, Correct } from './Answer';
@@ -51,7 +50,6 @@ export function QuestionCard({ a, onShown }: { a: AskLife; onShown: (id: string 
   if (done && done.outcome !== 'answered') {
     return (
       <Card>
-        <Label>{QUESTION_LABEL}</Label>
         <T kind="subheading">{done.question.words}</T>
         <T kind="small">{done.outcome === 'later' ? 'Another day, then. It will come back some time.' : 'I won’t ask that again.'}</T>
         <View style={styles.row}>
@@ -149,7 +147,6 @@ function Ask({ question, wrong, onKeep, onPutOff, onAnother }: {
   };
   return (
     <Card>
-      <Label>{QUESTION_LABEL}</Label>
       <T kind="heading" header>
         {question.words}
       </T>
@@ -206,7 +203,6 @@ function Answered({ told, a, landed, onHome, onChanged, onAnother }: {
   const offering = Boolean(home && landed?.home === 'offered');
   return (
     <Card>
-      <Label>{QUESTION_LABEL}</Label>
       <T kind="subheading">{told.question.words}</T>
       {changing ? (
         <Correct

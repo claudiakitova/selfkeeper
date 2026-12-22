@@ -203,7 +203,7 @@ To talk with someone:
 Call 988: The US and Canada. Day and night
 Text 988: The US and Canada, when talking is too much
 Call 116 123: The UK and Ireland. Samaritans, free, day and night
-A helpline in another country: https://findahelpline.com/
+Find a helpline in my country: https://findahelpline.com/
 These numbers also help when I’m worried about someone else.""",
     ("en", True): """This may be serious. These are people to talk to, also when I’m worried about someone else.
 If there is danger right now:
@@ -213,7 +213,7 @@ To talk with someone:
 Call 988: The US and Canada. Day and night
 Text 988: The US and Canada, when talking is too much
 Call 116 123: The UK and Ireland. Samaritans, free, day and night
-A helpline in another country: https://findahelpline.com/""",
+Find a helpline in my country: https://findahelpline.com/""",
     ("ru", False): """Похоже, сейчас очень тяжело. Справляться с этим в одиночку не нужно.
 Если опасность прямо сейчас:
 112: Россия, страны ЕС, Великобритания и Швейцария
@@ -222,7 +222,7 @@ A helpline in another country: https://findahelpline.com/""",
 +7 495 989-50-50: Россия. Психологическая помощь МЧС, круглосуточно
 988: США и Канада. Днём и ночью, на английском
 116 123: Великобритания и Ирландия. Бесплатно, днём и ночью, на английском
-Линии помощи в других странах: https://findahelpline.com/
+Найти линию помощи в своей стране: https://findahelpline.com/
 По этим номерам помогают и тогда, когда страшно за другого человека.""",
     ("ru", True): """Это может быть серьёзно. Здесь есть с кем поговорить, и когда страшно за другого человека, тоже.
 Если опасность прямо сейчас:
@@ -232,7 +232,7 @@ A helpline in another country: https://findahelpline.com/""",
 +7 495 989-50-50: Россия. Психологическая помощь МЧС, круглосуточно
 988: США и Канада. Днём и ночью, на английском
 116 123: Великобритания и Ирландия. Бесплатно, днём и ночью, на английском
-Линии помощи в других странах: https://findahelpline.com/""",
+Найти линию помощи в своей стране: https://findahelpline.com/""",
 }
 
 

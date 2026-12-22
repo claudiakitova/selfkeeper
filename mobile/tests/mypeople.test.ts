@@ -38,17 +38,17 @@ test('my people on People are the ones Me names, in its order, whatever I chose 
 test("my choice and the app's guess are told apart in words", () => {
   const guessed = now({});
   assert.ok(guessed.length === 3 && guessed.every((one) => !one.chosen));
-  assert.equal(ofMineLine(guessed[0], {}, 'Last in Aug 2025'), "The app's guess");
-  assert.match(guessWords(guessed) as string, /^The app guessed these from who I wrote with most/);
+  assert.equal(ofMineLine(guessed[0], {}, 'Last in Aug 2025'), 'Last in Aug 2025');
+  assert.match(guessWords(guessed) as string, /^Selfkeeper guessed these from my last year of chats/);
   const mine = withMine({}, mineKey.personClose('Sofia Lind'), 'yes');
   const sofia = now(mine).find((one) => one.person.name === 'Sofia Lind');
   assert.ok(sofia?.chosen);
   assert.equal(ofMineLine(sofia, mine, 'Last in Aug 2025'), 'Last in Aug 2025');
   assert.equal(guessWords([sofia]), null);
-  assert.match(guessWords([sofia, guessed[0]]) as string, /^The one marked as a guess is/);
-  assert.match(guessWords([sofia, ...guessed]) as string, /^The ones marked as a guess are/);
+  assert.match(guessWords([sofia, guessed[0]]) as string, /^Selfkeeper guessed the one with Add/);
+  assert.match(guessWords([sofia, ...guessed]) as string, /^Selfkeeper guessed the ones with Add/);
   // her own page says the same; nothing for someone who is not one of them
-  assert.match(closeWords(guessed, guessed[0].person.name, false) as string, /^The app's guess/);
+  assert.equal(closeWords(guessed, guessed[0].person.name, false), undefined); // a guess asks one question instead
   assert.equal(closeWords(now(mine), 'Sofia Lind', false), undefined);
   assert.equal(closeWords(guessed, 'Daniel Ross', false), undefined);
   assert.equal(myPeopleWords(withMine({}, mineKey.about('people'), 'My people: Leo and Pixel.')), 'My people: Leo and Pixel.');
@@ -62,7 +62,6 @@ test('someone among my people who died stays, as someone I remember', () => {
   assert.ok(grandpa);
   assert.match(ofMineLine(grandpa, mine, 'Last in Aug 2025'), /^Someone I remember/);
   assert.match(ofMineLine(grandpa, withMine(mine, mineKey.personIs('Grandpa'), 'my grandfather'), ''), /^my grandfather/);
-  assert.match(closeWords(now(mine), 'Grandpa', true) as string, /someone I remember/);
   const chosen = withMine(mine, mineKey.personClose('Grandpa'), 'yes');
   assert.ok(names(chosen).includes('Grandpa'));
   assert.equal(closeWords(now(chosen), 'Grandpa', true), 'Stays here as someone I remember.');

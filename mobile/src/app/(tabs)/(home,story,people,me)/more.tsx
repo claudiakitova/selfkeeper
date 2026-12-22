@@ -238,7 +238,7 @@ function MyName() {
         Several spellings can go with commas between them.
       </T>
       <TextInput
-        style={[styles.field, { backgroundColor: c.field, color: c.ink }]}
+        style={[styles.field, { backgroundColor: c.field, borderWidth: 1, borderColor: c.soft, color: c.ink }]}
         value={value}
         onChangeText={setValue}
         placeholder="My name (I can leave it empty)"

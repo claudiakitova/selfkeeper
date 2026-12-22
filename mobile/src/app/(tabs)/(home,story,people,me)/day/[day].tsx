@@ -139,7 +139,7 @@ export default function DayScreen() {
       ))}
 
       {view.also.length ? (
-        <DaySection label="Also that day">
+        <DaySection label={line || view.places.length || trip || view.photoIds.length || view.wrote.length || view.calendar.length || strangers.length ? 'Also that day' : 'That day'}>
           {view.also.map((item) =>
             item.person ? (
               <Pressable

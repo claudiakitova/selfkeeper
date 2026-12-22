@@ -251,7 +251,8 @@ export function Button({
 }: {
   title: string;
   onPress: () => void;
-  kind?: 'primary' | 'plain' | 'quiet';
+  /** `outline` has an edge that shows on any card, in light and dark */
+  kind?: 'primary' | 'plain' | 'outline' | 'quiet';
   disabled?: boolean;
   icon?: IconName;
 }) {
@@ -270,7 +271,9 @@ export function Button({
         styles.button,
         quiet
           ? { paddingHorizontal: 0, paddingVertical: 11, minHeight: 44, alignSelf: 'flex-start' }
-          : { backgroundColor: primary && !disabled ? c.accent : c.field },
+          : kind === 'outline'
+            ? { borderWidth: 1.5, borderColor: c.soft }
+            : { backgroundColor: primary && !disabled ? c.accent : c.field },
         { opacity: pressed ? 0.75 : 1 },
       ]}
     >

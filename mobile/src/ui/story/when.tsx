@@ -14,7 +14,7 @@ export function YearField({ value, onChange, label, autoFocus }: { value: string
   const c = useColors();
   return (
     <TextInput
-      style={[styles.field, { backgroundColor: c.field, color: c.ink, width: 100 }]}
+      style={[styles.field, { backgroundColor: c.field, borderWidth: 1, borderColor: c.soft, color: c.ink, width: 100 }]}
       value={value}
       onChangeText={(text) => onChange(text.replace(/\D/g, '').slice(0, 4))}
       keyboardType="number-pad"

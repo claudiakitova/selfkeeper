@@ -13,7 +13,7 @@ import type { Person } from '../../core/life.ts';
 import { mineKey } from '../../core/mine.ts';
 import { firstName } from '../../core/person.ts';
 import { chatName, personRowLine } from '../../core/me.ts';
-import { closeWords, goneProblem, ofMineLine, type OfMine } from '../../core/mypeople.ts';
+import { closeWords, goneProblem, guessAsks, ofMineLine, type OfMine } from '../../core/mypeople.ts';
 import {
   GONE_TYPING,
   NAMES_TYPING,
@@ -150,7 +150,7 @@ function WordsField({
         autoComplete={number ? 'off' : undefined}
         textContentType={number ? 'none' : undefined}
         onSubmitEditing={keep}
-        style={[type.body, styles.field, { color: c.ink, backgroundColor: c.field }]}
+        style={[type.body, styles.field, { color: c.ink, backgroundColor: c.field, borderWidth: 1, borderColor: c.soft }]}
       />
       <View accessibilityLiveRegion="polite" aria-live="polite">
         {wrong ? <T kind="small">{wrong}</T> : null}
@@ -380,8 +380,8 @@ function useMyPeople() {
   };
 }
 
-/** One of my people on People: name and line open their page; beside the app's guess, Add makes them my choice. */
-export function MyPersonRow({ one, last, stacked }: { one: OfMine; last: boolean; stacked: boolean }) {
+/** One of my people on People: name and line open their page; beside a guess, Add makes them my choice. */
+export function MyPersonRow({ one, last, stacked, onAdded }: { one: OfMine; last: boolean; stacked: boolean; onAdded: (name: string) => void }) {
   const { mine } = useLife();
   const { add } = useMyPeople();
   const c = useColors();
@@ -410,7 +410,10 @@ export function MyPersonRow({ one, last, stacked }: { one: OfMine; last: boolean
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Add ${name} to my people`}
-          onPress={() => add(person.name)}
+          onPress={() => {
+            add(person.name);
+            onAdded(person.name);
+          }}
           style={({ pressed }) => [styles.add, { backgroundColor: c.field, opacity: pressed ? 0.75 : 1 }]}
         >
           <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
@@ -517,19 +520,34 @@ export function Marks({ person, ofMine }: { person: Person; ofMine: OfMine[] }) 
   const { add, takeOff } = useMyPeople();
   const first = firstName(person);
   const guessed = ofMine.some((one) => one.person.name === person.name && !one.chosen);
+  const asks = guessAsks(first);
   const close = isClose(mine, person.name);
   const quiet = isQuiet(mine, person.name);
   const gone = isGone(mine, person.name);
   return (
     <Group>
-      <Tick
-        title="One of my people"
-        on={close}
-        label={whoWords(first, gone).close}
-        detail={closeWords(ofMine, person.name, gone)}
-        onPress={() => (close ? takeOff(person.name) : add(person.name))}
-      />
-      {guessed ? <Tick title="Not one of my people" on={false} label={`${first} is not one of my people`} onPress={() => takeOff(person.name)} /> : null}
+      {guessed ? (
+        <View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 10 }}>
+          <View style={{ gap: 2 }}>
+            <T>{asks.title}</T>
+            <T kind="small" soft>
+              {asks.detail}
+            </T>
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+            <Button title="Yes" kind="outline" onPress={() => add(person.name)} />
+            <Button title="No" kind="outline" onPress={() => takeOff(person.name)} />
+          </View>
+        </View>
+      ) : (
+        <Tick
+          title="One of my people"
+          on={close}
+          label={whoWords(first, gone).close}
+          detail={closeWords(ofMine, person.name, gone)}
+          onPress={() => (close ? takeOff(person.name) : add(person.name))}
+        />
+      )}
       {gone ? null : (
         <Tick
           title={`Keep ${first} out of Today`}

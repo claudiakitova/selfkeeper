@@ -55,7 +55,7 @@ export default function Homes() {
           <Card>
             <T kind="subheading">Where did I live?</T>
             <TextInput
-              style={[styles.field, { backgroundColor: c.field, color: c.ink }]}
+              style={[styles.field, { backgroundColor: c.field, borderWidth: 1, borderColor: c.soft, color: c.ink }]}
               value={form.place}
               onChangeText={(text) => change({ place: text })}
               placeholder="Town"

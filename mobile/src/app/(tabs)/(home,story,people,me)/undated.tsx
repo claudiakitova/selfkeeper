@@ -147,7 +147,7 @@ function SayWhen({ item, was, onDone }: { item: Undated; was: When | null; onDon
         <YearField label="To the year, if I’m not sure" value={form.until} onChange={(until) => change({ until })} />
       </MonthRow>
       <TextInput
-        style={[styles.field, { backgroundColor: c.field, color: c.ink }]}
+        style={[styles.field, { backgroundColor: c.field, borderWidth: 1, borderColor: c.soft, color: c.ink }]}
         value={form.line}
         onChangeText={(line) => change({ line })}
         placeholder="A few words of my own, if I want"

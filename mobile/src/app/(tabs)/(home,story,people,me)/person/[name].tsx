@@ -96,7 +96,7 @@ function keep<K extends object, V>(map: WeakMap<K, V>, key: K, make: () => V): V
 }
 
 export default function PersonPage() {
-  const { name: asked } = useLocalSearchParams<{ name: string }>();
+  const { name: asked, words: wordsFirst } = useLocalSearchParams<{ name: string; words?: string }>();
   const { life, files, notes, mine, today } = useLife();
   // a name I joined to another one opens the page of the name I kept
   const name = asked ? keptName(mine, asked) : asked;
@@ -187,6 +187,16 @@ export default function PersonPage() {
   const warm = once?.warm;
   const talked = whenWeTalked(person, years, months, mine);
 
+  // opened from the hard day, what they wrote to me comes first
+  const theirs = warm?.length ? (
+      <>
+        <SectionHeading title={`${first}'s words to me`} />
+        <TheirWords words={warm.slice(0, warmShown)} />
+        {warm.length > warmShown ? (
+          <Button title="Show more" kind="quiet" onPress={() => setWarmShown(warmShown + WARM_STEP)} />
+        ) : null}
+      </>
+    ) : null;
   return (
     <Screen padTop={false}>
       <View style={{ flexDirection: stacked ? 'column' : 'row', alignItems: stacked ? 'flex-start' : 'center', gap: stacked ? 10 : 16 }}>
@@ -202,6 +212,7 @@ export default function PersonPage() {
           ) : null}
         </View>
       </View>
+      {wordsFirst ? theirs : null}
       <View style={{ gap: 2 }}>
         <WhoLine key={person.name} person={person} named={ready} />
         <PhoneLine key={`phone:${person.name}`} person={person} />
@@ -227,15 +238,7 @@ export default function PersonPage() {
         </View>
       ) : null}
 
-      {warm?.length ? (
-        <>
-          <SectionHeading title={`${first}'s words to me`} />
-          <TheirWords words={warm.slice(0, warmShown)} />
-          {warm.length > warmShown ? (
-            <Button title="Show more" kind="quiet" onPress={() => setWarmShown(warmShown + WARM_STEP)} />
-          ) : null}
-        </>
-      ) : null}
+      {wordsFirst ? null : theirs}
 
       {once?.replies.length ? (
         <>

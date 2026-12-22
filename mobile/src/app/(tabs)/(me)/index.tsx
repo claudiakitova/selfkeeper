@@ -21,7 +21,7 @@ import type { Life } from '../../../core/life.ts';
 import { meToday, myName, progressLine, quietLine, topNumbers } from '../../../core/me.ts';
 import type { Mine } from '../../../core/mine.ts';
 import { building } from '../../../core/progress.ts';
-import { SAMPLE_PERSON } from '../../../core/sample.ts';
+import { SAMPLE_PERSON, SAMPLE_WORDS } from '../../../core/sample.ts';
 import { anyoneGone, marksOf, quietDays } from '../../../core/thisday.ts';
 import { dataEnd, memories, yearlyDates, type Coming, type MemoryCard } from '../../../core/today.ts';
 import { undatedLine } from '../../../core/undated.ts';
@@ -92,6 +92,20 @@ export default function Me() {
     setOpen(false);
   };
 
+  // a quiet way in for a day when memory or energy is low: right under Ask, before anything else asks for my eyes
+  const hardDay = (
+    <Group>
+      <Row
+        icon="heart"
+        tint="people"
+        title="I'm having a hard day"
+        detail="Who I am, who to call, my notes to myself"
+        onPress={() => goTo('/hard')}
+      />
+      <Row icon="photo" tint="photo" title="Something good" detail="Kind words, a photo or a trip, one at a time" onPress={() => goTo('/good')} last />
+    </Group>
+  );
+
   return (
     <Screen tab>
       <Face name={name} sub={sinceWords(life?.years[0]?.year ?? null, born)} />
@@ -111,14 +125,14 @@ export default function Me() {
             accessibilityLabel="My name"
             returnKeyType="done"
             onSubmitEditing={keepName}
-            style={{ flex: 1, minHeight: 48, borderRadius: 14, paddingHorizontal: 14, fontSize: 17, color: c.ink, backgroundColor: c.field }}
+            style={{ flex: 1, minHeight: 48, borderRadius: 14, paddingHorizontal: 14, fontSize: 17, color: c.ink, backgroundColor: c.field, borderWidth: 1, borderColor: c.soft }}
           />
           <Pill title="Save" onPress={keepName} />
         </View>
       ) : null}
       {sample ? (
         <Card tint="note" style={{ gap: 2, paddingVertical: 12 }}>
-          <T kind="small">{`${SAMPLE_PERSON} is made up, and so is this life. It's here to look around in.`}</T>
+          <T kind="small">{SAMPLE_WORDS}</T>
           {canReadPhotos ? <Button title="Start with my own data" kind="quiet" onPress={startWithPhotos} /> : null}
         </Card>
       ) : null}
@@ -127,6 +141,7 @@ export default function Me() {
       {hasData ? (
         <>
           <AskField placeholder="Ask myself" />
+          {hardDay}
           <DayCard
             label={shows.row === 'quiet' && ready?.quiet ? quietLine(ready.quiet) : memory ? `${memory.over}. ${memory.title}. ${memory.detail}` : shows.row === 'none' ? NO_MEMORY : 'This day in other years'}
           >
@@ -134,12 +149,12 @@ export default function Me() {
               <T lines={3}>{quietLine(ready.quiet)}</T>
             ) : memory ? (
               <>
-                <T kind="tiny" soft lines={1} style={{ fontWeight: '700', letterSpacing: 0.6 }}>
+                <T kind="tiny" soft style={{ fontWeight: '700', letterSpacing: 0.6 }}>
                   {memory.over.toUpperCase()}
                 </T>
-                <T lines={2}>{memory.title}</T>
+                <T lines={3}>{memory.title}</T>
                 {memory.detail ? (
-                  <T kind="tiny" soft lines={1}>
+                  <T kind="tiny" soft>
                     {memory.detail}
                   </T>
                 ) : null}
@@ -158,18 +173,7 @@ export default function Me() {
           <Button title="Add to my digital self" onPress={() => goTo('/more')} />
         </Card>
       )}
-
-      {/* a quiet way in for a day when memory or energy is low: one calm page, nothing to type */}
-      <Group>
-        <Row
-          icon="heart"
-          tint="people"
-          title="I'm having a hard day"
-          detail="Who I am, who to call, my notes to myself"
-          onPress={() => goTo('/hard')}
-        />
-        <Row icon="photo" tint="photo" title="Something good" detail="Kind words, a photo or a trip, one at a time" onPress={() => goTo('/good')} last />
-      </Group>
+      {hasData ? null : hardDay}
 
       <Section>More about me</Section>
       <Group>
@@ -190,7 +194,7 @@ export default function Me() {
 const NO_MEMORY = 'Nothing from other years near this day.';
 
 /** The card under Ask that leads to Today: a memory, a quiet line, or that there is none. It is there from the first
- * moment and keeps one height for the text size I use, so what is under it never moves when the memory comes. The whole
+ * moment with room for the usual memory, so what is under it seldom moves when the memory comes. The whole
  * words are on Today, one tap away, and a screen reader says them here. */
 function DayCard({ label, children }: { label: string; children: ReactNode }) {
   const c = useColors();
@@ -205,9 +209,10 @@ function DayCard({ label, children }: { label: string; children: ReactNode }) {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 12,
-        // its small line, two lines of words and the small line under them, with room around
-        height: Math.ceil((19 + 2 * 24 + 19) * fontScale) + 28,
+        // its small line, two lines of words and the small line under them, with room around; more when they need it
+        minHeight: Math.ceil((19 + 2 * 24 + 19) * fontScale) + 28,
         paddingHorizontal: 14,
+        paddingVertical: 10,
         borderRadius: 18,
         borderCurve: 'continuous',
         backgroundColor: c.note,

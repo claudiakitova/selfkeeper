@@ -17,13 +17,13 @@ export function NameMarks({ who }: { who: string }) {
   const gone = marked(mine, mineKey.personGone(who));
   const quiet = marked(mine, mineKey.personQuiet(who));
   if (gone || quiet) {
-    const line = gone ? `I said that ${name} has died. This birthday won’t come up as one to celebrate.` : `The app won’t bring ${name} up again.`;
+    const line = gone ? `I said that ${name} has died. This birthday won’t come up as one to celebrate.` : `Selfkeeper won’t bring ${name} up again.`;
     return (
       <View style={{ gap: 2 }}>
         <T kind="small">{line}</T>
         <Link
           title="Undo"
-          hint={gone ? `Takes back that ${name} has died` : `Lets the app bring ${name} up again`}
+          hint={gone ? `Takes back that ${name} has died` : `Lets Selfkeeper bring ${name} up again`}
           onPress={() => {
             setMine(mineKey.personGone(who), null);
             setMine(mineKey.personQuiet(who), null);

@@ -87,14 +87,18 @@ export function More({ entries, lang = 'en' }: { entries: Entry[]; lang?: Lang }
 /** One line of a life: its kind's icon, the date and kind, and the words. It opens its day, month, year or person. */
 function Line({ entry, n, last, big, lang }: { entry: Entry; n?: number; last?: boolean; big?: boolean; lang: Lang }) {
   const c = useColors();
-  const day = entry.day ? dateIn(lang, when(entry.day)) : ''; // what I typed about myself has no day
+  // a person's line is headed by their name, not by the day we first wrote; what I typed about myself has no day
+  const cut = entry.kind === 'person' ? entry.text.indexOf(': ') : -1;
+  const sums = cut > 0 ? entry.text.slice(cut + 2) : '';
+  const day = sums ? entry.text.slice(0, cut) : entry.day ? dateIn(lang, when(entry.day)) : '';
+  const words = sums ? sums[0].toUpperCase() + sums.slice(1) : entry.text;
   const kind = kindName(lang, entry.kind);
   const [icon, tint] = LOOK[entry.kind] ?? ['note', 'plain'];
   const { path, hint } = opens(entry);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${n ? `${n}. ` : ''}${day ? `${day}, ` : ''}${kind}. ${entry.text}`}
+      accessibilityLabel={`${n ? `${n}. ` : ''}${day ? `${day}, ` : ''}${kind}. ${words}`}
       accessibilityHint={hint}
       onPress={() => goTo(path as Href)}
       style={({ pressed }) => [styles.line, { backgroundColor: pressed ? c.field : 'transparent' }]}
@@ -110,7 +114,7 @@ function Line({ entry, n, last, big, lang }: { entry: Entry; n?: number; last?: 
           </T>
         ) : null}
         <T kind={big ? 'body' : 'small'} lines={big ? undefined : 4}>
-          {entry.text}
+          {words}
         </T>
       </View>
       <View style={{ paddingTop: 14 }}>
