@@ -1,7 +1,8 @@
 // Today: the page for this date. Under the date, one line about today that I can write, then this day in every year
 // my life covers, one line a year, newest first; then what's coming up (the next birthday of someone living always),
 // someone to get back in touch with, the one next step in building my digital self, and a quiet line when my data stops
-// long before today. On Sundays, this week in other years, under the years. Each part only when it has something. A note I just saved shows at the top until I leave.
+// long before today. On Sundays, this week in other years, under the years. Under them, one question for today (the
+// question card, moved here from Me on Dec 21, 2026). Each part only when it has something. A note I just saved shows at the top until I leave.
 // On the dates of someone I marked gone, the page is quiet: only them under the date, and my line.
 
 import { router, useFocusEffect } from 'expo-router';
@@ -16,6 +17,7 @@ import type { Mine } from '../../../core/mine.ts';
 import { backInTouch, dataEnd, dataNotice, dateLabel, greeting, newNote, upcoming, yearlyDates, type Coming } from '../../../core/today.ts';
 import { Label, Pill, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
+import { QuestionCard } from '../../../ui/questions/QuestionCard';
 import { Loading } from '../../../ui/start';
 import { BackInTouch } from '../../../ui/today/BackInTouch';
 import { BuildingCard, SampleCard } from '../../../ui/today/Building';
@@ -137,6 +139,7 @@ export default function Today() {
         <>
           <ThisDay lines={years.lines} years={years.years} sample={sample} placeOf={placeOf} />
           <Week years={week} />
+          <QuestionCard />
           <ComingUp items={soon} />
           {lost ? <BackInTouch person={lost} /> : null}
         </>

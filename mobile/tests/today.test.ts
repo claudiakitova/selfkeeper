@@ -13,8 +13,9 @@ import { Towns } from '../src/core/places.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 import {
   addMonths, askExample, backInTouch, dailyQuestions, dataEnd, dataEndLine, dataNotice, dateLabel, earlyEnds, firstSentence, greeted, greeting, howSoon,
-  monthQuestions, newNote, nextStep, personNamed, questionPool, savedNote, upcoming, yearlyDates, yearlyText,
+  monthQuestions, newNote, nextStep, personNamed, QUESTION_LABEL, questionChoices, questionPool, savedNote, upcoming, yearlyDates, yearlyText,
 } from '../src/core/today.ts';
+import { askLife, cardToday } from '../src/core/questions.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
@@ -365,4 +366,16 @@ test('large text: no line on Today or a day page is cut by a line limit, but the
     for (const found of text.matchAll(/\blines=\{[^}]*\d[^}]*\}/g)) if (!text.slice(Math.max(0, (found.index ?? 0) - 300), found.index).includes('glimpse')) cut.push(`${file}: ${found[0]}`);
   }
   assert.deepEqual(cut, []);
+});
+
+test('the daily question sits on Today, light: its own name, Save and Not today; the rest only on its page', () => {
+  // it no longer echoes "Ask myself", the field where I ask (Dec 21, 2026)
+  assert.equal(QUESTION_LABEL, 'One question for today');
+  assert.ok(!/ask myself/i.test(QUESTION_LABEL));
+  assert.deepEqual(questionChoices(false), ['Save', 'Not today']);
+  assert.deepEqual(questionChoices(true), ['Save', 'Not today', 'I’d rather not say']);
+  // Mira, a new life to the questions: Today asks where she was born
+  const card = cardToday(askLife(life), {}, '2026-12-21');
+  assert.ok(card && 'ask' in card);
+  assert.equal(card.ask.words, 'Where was I born?');
 });
