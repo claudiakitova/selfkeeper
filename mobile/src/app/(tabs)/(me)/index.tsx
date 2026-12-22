@@ -48,7 +48,7 @@ export default function Me() {
   const { source, usesPhotos, life, photos, files, me, checklist, today, myNameTyped, changePrefs, mine: myWords, notes, canReadPhotos, startWithPhotos } = useLife();
   const sample = source === 'sample';
   const c = useColors();
-  // a list of books or shows without a date is something to ask about too
+  // a list of books or shows without a date is something to ask about too, also once I've dated every one of them
   const hasData = topNumbers(life, 0).length > 0 || !!undatedLine(files);
   const built = useMemo(() => building(life?.read ?? new Map(), usesPhotos, checklist), [life, usesPhotos, checklist]);
   const name = sample ? SAMPLE_PERSON : myName(myNameTyped ? [myNameTyped] : me, files.me);
