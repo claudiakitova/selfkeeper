@@ -9,7 +9,6 @@ import { View } from 'react-native';
 import { careOf, chapterWords, openYear } from '../../../../core/chapters.ts';
 import { MONTH_NAMES, when } from '../../../../core/dates.ts';
 import { homeRuns, type MonthView } from '../../../../core/life.ts';
-import { marked, mineKey } from '../../../../core/mine.ts';
 import {
   firstsByMonth,
   monthCover,
@@ -52,7 +51,8 @@ export default function Year() {
   const shown = useMemo(() => (year && life ? openYear(year, mine, life.homes) : undefined), [year, life, mine]);
   const cover = useMemo(() => (shown && life ? yearCover(shown, life.months, photoOf) : null), [shown, life, photoOf]);
   const [open, setOpen] = useState(false);
-  const met = useMemo(() => firstsByMonth(life?.people ?? [], (name) => marked(mine, mineKey.personQuiet(name))), [life, mine]);
+  // everyone I first wrote to that month, someone I keep out of Today too: I came here to look (Dec 21, 2026)
+  const met = useMemo(() => firstsByMonth(life?.people ?? []), [life]);
   const top = useMemo(() => (shown ? mostTalked(shown) : ''), [shown]);
   // each month's line in words (or where home was when it isn't the year's own), and quiet months in runs; a month in
   // care stays a row of its own that says only my line for it

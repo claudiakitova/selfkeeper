@@ -196,8 +196,9 @@ test('My life so far: a first or most my marks keep out is left out, never repla
   const sofar = lifeSoFar(life, new Map(photos.map((p) => [p.id, p])));
   assert.ok(sofar?.closest && sofar.longestTrip && sofar.firstPhoto);
   assert.deepEqual(soFarShown(sofar, {}), { firstPhoto: sofar.firstPhoto, longestTrip: sofar.longestTrip, closest: sofar.closest });
+  // kept out of Today, they still show here, where I came to look (Dec 21, 2026); marked as died, they are left out
   let mine: Mine = withMine({}, mineKey.personQuiet(sofar.closest.name), 'yes');
-  assert.equal(soFarShown(sofar, mine).closest, null);
+  assert.equal(soFarShown(sofar, mine).closest, sofar.closest);
   mine = withMine({}, mineKey.personGone(sofar.closest.name), 'yes');
   assert.equal(soFarShown(sofar, mine).closest, null);
   // the trip's last month in care is enough, even when it starts outside it

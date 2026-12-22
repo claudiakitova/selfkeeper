@@ -13,7 +13,7 @@ import { Towns } from '../src/core/places.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 import {
   addMonths, askExample, backInTouch, dailyQuestions, dataEnd, dataEndLine, dataNotice, dateLabel, earlyEnds, firstSentence, greeted, greeting, howSoon,
-  monthQuestions, newNote, nextStep, personNamed, QUESTION_LABEL, questionChoices, questionPool, savedNote, upcoming, yearlyDates, yearlyText,
+  monthQuestions, newNote, nextStep, keepOutLine, personNamed, QUESTION_LABEL, questionChoices, questionPool, savedNote, upcoming, yearlyDates, yearlyText,
 } from '../src/core/today.ts';
 import { askLife, cardToday } from '../src/core/questions.ts';
 
@@ -378,4 +378,9 @@ test('the daily question sits on Today, light: its own name, Save and Not today;
   const card = cardToday(askLife(life), {}, '2026-12-21');
   assert.ok(card && 'ask' in card);
   assert.equal(card.ask.words, 'Where was I born?');
+});
+
+test('"Keep Anna out of Today" says under it what it does, in one line', () => {
+  assert.equal(keepOutLine('Anna'), 'The app won’t bring Anna up by itself. I can still find Anna anywhere.');
+  assert.ok(!keepOutLine('Anna').includes('—'));
 });

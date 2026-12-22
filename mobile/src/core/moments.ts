@@ -5,7 +5,7 @@ import { addDays, count, dayNumber, monthTitle, thousands, when } from './dates.
 import { homeRuns, mostCommon, tripPlaces, type Life, type Note, type PhotoRecord } from './life.ts';
 import { inCare } from './chapters.ts';
 import type { Mine } from './mine.ts';
-import { outOfTouch } from './people.ts';
+import { isGone, outOfTouch } from './people.ts';
 import type { Trip } from './places.ts';
 
 /** One thing on a day. A reply of mine has who wrote (`person`) and what they wrote (`said`); `text` is my answer. */
@@ -96,7 +96,7 @@ export type SoFar = {
 
 /**
  * Your life so far, in a few numbers and firsts. With `mine`, the person I wrote most with is never someone I marked gone
- * or quiet (the next one is), and the first photo and the longest trip never fall in a year or month I handle with care
+ * (the next one is); someone I keep out of Today still is, since My life so far is where I go to look (Dec 21, 2026), and the first photo and the longest trip never fall in a year or month I handle with care
  * (a trip on any of its days): the next longest trip, and no first photo.
  */
 export function lifeSoFar(life: Life, photos: Map<string, PhotoRecord>, mine: Mine = {}): SoFar | null {
@@ -119,7 +119,7 @@ export function lifeSoFar(life: Life, photos: Map<string, PhotoRecord>, mine: Mi
         ? { day: onPhone.day, place: onPhone.place ?? null }
         : null;
   const firstPhoto = found && !inCare(mine, found.day) ? found : null;
-  const person = life.people.find((p) => !p.group && !outOfTouch(mine, p.name));
+  const person = life.people.find((p) => !p.group && !isGone(mine, p.name));
   const tripCared = (trip: Trip) => {
     for (let day = trip.start; day <= trip.end; day = addDays(day, 1)) if (inCare(mine, day)) return true;
     return false;

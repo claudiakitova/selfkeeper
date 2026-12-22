@@ -11,6 +11,7 @@ import type { Person } from '../../core/life.ts';
 import { mineKey } from '../../core/mine.ts';
 import { firstName } from '../../core/person.ts';
 import { GONE_TYPING, WHO_TYPING, diedWords, goneWhen, isClose, isGone, isQuiet, sourceWords, whoIs, whoSuggestions, whoWords, type BeforeCall, type Warm } from '../../core/people.ts';
+import { keepOutLine } from '../../core/today.ts';
 import { Button, Card, Group, Icon, T } from '../kit';
 import { useLife } from '../LifeContext';
 import { useTyping } from '../me/typing';
@@ -265,20 +266,28 @@ export function TheirWords({ words }: { words: Warm[] }) {
 }
 
 /** A row I can tick on and off, said as a checkbox: a box with a check mark when on, never told by color alone. */
-function Tick({ title, on, label, onPress }: { title: string; on: boolean; label: string; onPress: () => void }) {
+function Tick({ title, on, label, onPress, detail }: { title: string; on: boolean; label: string; onPress: () => void; detail?: string }) {
   const c = useColors();
   return (
     <Pressable
       accessibilityRole="checkbox"
       accessibilityState={{ checked: on }}
       accessibilityLabel={label}
+      accessibilityHint={detail}
       onPress={onPress}
       style={({ pressed }) => [styles.tick, { backgroundColor: pressed ? c.field : 'transparent' }]}
     >
       <View style={[styles.box, { borderColor: on ? c.accent : c.soft, backgroundColor: on ? c.accent : 'transparent' }]}>
         {on ? <Icon name="check" size={14} color={c.onAccent} /> : null}
       </View>
-      <T style={{ flex: 1 }}>{title}</T>
+      <View style={{ flex: 1, gap: 2 }}>
+        <T>{title}</T>
+        {detail ? (
+          <T kind="small" soft>
+            {detail}
+          </T>
+        ) : null}
+      </View>
     </Pressable>
   );
 }
@@ -312,6 +321,7 @@ export function Marks({ person }: { person: Person }) {
             title={`Keep ${first} out of Today`}
             on={quiet}
             label={`Keep ${first} out of Today`}
+            detail={keepOutLine(first)}
             onPress={() => setMine(mineKey.personQuiet(person.name), quiet ? null : 'yes')}
           />
         )}

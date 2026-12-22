@@ -32,9 +32,9 @@ import {
   yearsToAsk,
 } from '../src/core/chapters.ts';
 import { buildLife, homeRuns, type Home, type Note } from '../src/core/life.ts';
-import { countriesBeen, countryLine, firstsByMonth, leadOf, monthLine, mostTalked, movesIn, personYear, yearLead, yearLine } from '../src/core/story.ts';
+import { countriesBeen, countryLine, firstsByMonth, leadOf, mostTalked, movesIn, personYear, yearLead, yearLine } from '../src/core/story.ts';
 import { tripPage, tripStep } from '../src/core/trip.ts';
-import { marked, mineKey, withMine, type Mine } from '../src/core/mine.ts';
+import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 
@@ -228,7 +228,7 @@ test("a trip's row: only its year in a list, as it is on the page of the care ti
   assert.deepEqual(tripRow(both, lisbon, careOf(both, '2021-08')?.time), { asks: true, hidden: false });
 });
 
-test('who was there: three to five people of a chapter by first name, never someone I keep quiet', () => {
+test('who was there: three to five people of a chapter by first name, someone I keep out of Today too', () => {
   const book = storyBook(life, '2026-12-13');
   const ranked = book.people.get(book.chapters[0].from) ?? [];
   assert.ok(ranked.length >= 3);
@@ -236,9 +236,9 @@ test('who was there: three to five people of a chapter by first name, never some
   const there = whoWasThere(ranked, {});
   assert.ok(there.length >= 3 && there.length <= 5, String(there.length));
   assert.equal(there[0].shown, there[0].name.split(' ')[0]);
-  // someone I keep quiet is never shown; someone who died still is
+  // someone I keep out of Today is shown here, where I came to look (Dec 21, 2026); someone who died is too
   const quiet = withMine({}, mineKey.personQuiet(there[0].name), 'yes');
-  assert.ok(!whoWasThere(ranked, quiet).some((p) => p.name === there[0].name));
+  assert.deepEqual(whoWasThere(ranked, quiet), there);
   const gone = withMine({}, mineKey.personGone(there[0].name), 'March 2026');
   assert.equal(whoWasThere(ranked, gone)[0].name, there[0].name);
 });
@@ -300,18 +300,16 @@ test('a move in a month in care is not said on its year', () => {
   assert.deepEqual(movesIn('2021', runs, (month) => inCare(withMine({}, mineKey.care('2021-03'), 'yes'), month)), []);
 });
 
-test('someone I keep quiet is not ranked on My story: not in the lead, a month, or first messages', () => {
+test('someone I keep out of Today is on My story like anyone else: in the lead, a month, and first messages', () => {
+  // the mark means only that the app won't bring him up by itself (Dec 21, 2026); My story is where I go to look
   const y2021 = yearOf('2021');
   const mine = withMine({}, mineKey.personQuiet('Leo Hart'), 'yes');
   const open = openYear(y2021, mine);
-  assert.ok(!yearLead(open).includes('Leo'), yearLead(open));
-  assert.notEqual(mostTalked(open), 'Leo Hart');
-  for (const month of open.months) assert.ok(!month.talk.some(([name]) => name === 'Leo Hart'), month.month);
-  assert.ok(!openMonth(y2021.months[3], mine).talk.some(([name]) => name === 'Leo Hart'));
-  const met = firstsByMonth(life.people, (name) => marked(mine, mineKey.personQuiet(name)));
-  for (const names of met.values()) assert.ok(!names.includes('Leo Hart'));
-  // my own note ("Met Leo") stays: those are my words; nothing the app ranks names him
-  for (const month of open.months) assert.ok(!monthLine(month, 'Berlin', { top: mostTalked(open), met: met.get(month.month) }).includes('with Leo'), month.month);
+  assert.equal(open, y2021, 'the same year');
+  assert.ok(yearLead(open).includes('Leo'), yearLead(open));
+  assert.equal(openMonth(y2021.months[3], mine), y2021.months[3]);
+  // first messages by month, as the year page asks for them now: Leo's first message is there
+  assert.ok([...firstsByMonth(life.people).values()].some((names) => names.includes('Leo Hart')));
   // someone who has died stays: they were there
   const gone = withMine({}, mineKey.personGone('Leo Hart'), 'March 2026');
   assert.equal(openYear(y2021, gone), y2021);
@@ -360,13 +358,13 @@ test('a trip in care gives the places list no count and no first date', () => {
 });
 
 test('the marks hold: nothing of My story brings up someone I keep quiet or a time I handle with care, unless I ask', () => {
-  // Mira's store: Grandpa has died, Leo is kept quiet, 2021 is a year in care, May 2023 (Istanbul) a month in care
+  // Mira's store: Grandpa has died, Leo is kept out of Today, 2021 is a year in care, May 2023 (Istanbul) a month in
+  // care. Leo shows on My story like anyone else (Dec 21, 2026): only the times in care are left out here.
   let mine: Mine = {};
   mine = withMine(mine, mineKey.personGone('Grandpa'), 'March 2026');
   mine = withMine(mine, mineKey.personQuiet('Leo Hart'), 'yes');
   mine = withMine(mine, mineKey.care('2021'), 'The year we lost the shop.');
   mine = withMine(mine, mineKey.care('2023-05'), 'yes');
-  const quiet = (name: string) => marked(mine, mineKey.personQuiet(name));
   const runs = homeRuns(life.homes);
   const hidden = (month: string) => inCare(mine, month);
   const shows = (text: string, what: string) => assert.ok(!text.includes(what), `"${what}" in: ${text}`);
@@ -376,29 +374,22 @@ test('the marks hold: nothing of My story brings up someone I keep quiet or a ti
     if (year.year === '2021') continue;
     const open = openYear(year, mine, life.homes);
     assert.ok(!open.months.some((month) => hidden(month.month)), year.year);
-    // my own notes may say "Moved in with Leo": those are my words; nothing the app ranks or counts names him
     for (const text of [yearLine(open, runs, hidden), yearLead(open), mostTalked(open)]) {
-      shows(text, 'Leo Hart');
       shows(text, 'Istanbul');
       shows(text, 'Lisbon, Sintra');
     }
-    const met = firstsByMonth(life.people, quiet);
     for (const month of open.months) {
-      assert.ok(!month.talk.some(([name]) => name === 'Leo Hart'), month.month);
       for (const trip of month.trips) assert.equal(careWithin(mine, trip.start, trip.end), null, trip.start);
-      const line = monthLine(month, life.homes.get(month.month), { top: mostTalked(open), met: met.get(month.month) });
-      shows(line, 'Talked most with Leo');
-      shows(line, 'First messages with Leo');
     }
   }
   // asked by name: opened from Leo's own page, the year with him is there
   assert.ok(personYear(yearOf('2022'), 'Leo Hart'));
 
-  // chapters: who was there, never Leo, never counted from 2021 or May 2023; Grandpa stays, since he was there
+  // chapters: who was there, never counted from 2021 or May 2023; Leo and Grandpa stay, since they were there
   const book = storyBook(life, '2026-12-13');
+  assert.ok(chapterThere(book.chapters[0], book, mine).some((person) => person.name === 'Leo Hart'));
   for (const chapter of book.chapters) {
     const there = chapterThere(chapter, book, mine);
-    assert.ok(!there.some((person) => person.name === 'Leo Hart'));
     const counted = chapterPeople(life.years, book.ofYear, hidden).get(chapter.from) ?? [];
     assert.deepEqual(there, whoWasThere(counted, mine));
     assert.ok(!yearsToAsk(chapter, new Set(), '2026', (year) => careOf(mine, year) !== null).includes('2021'));
@@ -411,6 +402,7 @@ test('the marks hold: nothing of My story brings up someone I keep quiet or a ti
   const turkey = countriesBeen({ trips: open, towns: life.towns }, runs, life.countryOf).find((c) => c.country === 'Turkey');
   assert.ok(turkey);
   assert.equal(countryLine(turkey), '', 'no trip count, no first May 2023');
-  const japan = tripPage(life, files, '2025-04-05', (id) => photos.find((p) => p.id === id), quiet);
-  assert.ok(japan && !japan.people.includes('Leo Hart'));
+  // the trip page as the screen asks for it now: everyone who was there, Leo too
+  const japan = tripPage(life, files, '2025-04-05', (id) => photos.find((p) => p.id === id));
+  assert.ok(japan && japan.people.includes('Leo Hart'));
 });

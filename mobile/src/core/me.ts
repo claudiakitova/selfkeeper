@@ -8,7 +8,7 @@ import type { Life, MonthView, Person } from './life.ts';
 import { firstNames } from './about.ts';
 import type { Mine } from './mine.ts';
 import type { SoFar } from './moments.ts';
-import { outOfTouch } from './people.ts';
+import { isGone } from './people.ts';
 import { inWords, type Building, type Next, type Part } from './progress.ts';
 import type { Counter } from './readers.ts';
 import { SOURCES, type Source } from './sources.ts';
@@ -344,8 +344,8 @@ export function spanInCare(mine: Mine, start: string, end: string): boolean {
 
 /**
  * The firsts and mosts of My life so far that may show, by my marks (phone only: the marks are what I typed on the
- * phone; moments.ts lifeSoFar stays as the computer has it). "Wrote most to" is left out when that person has died or
- * I keep them quiet, and "Longest trip" and "First photo" when they fall in a time I keep with care. Each is left out,
+ * phone; moments.ts lifeSoFar stays as the computer has it). "Wrote most to" is left out when that person has died;
+ * someone I keep out of Today still shows, since I came here to look (Dec 21, 2026), and "Longest trip" and "First photo" when they fall in a time I keep with care. Each is left out,
  * not replaced by the next one: "Longest trip" naming the second longest would not be true.
  */
 export function soFarShown(sofar: Pick<SoFar, 'firstPhoto' | 'longestTrip' | 'closest'>, mine: Mine): Pick<SoFar, 'firstPhoto' | 'longestTrip' | 'closest'> {
@@ -353,7 +353,7 @@ export function soFarShown(sofar: Pick<SoFar, 'firstPhoto' | 'longestTrip' | 'cl
   return {
     firstPhoto: firstPhoto && !inCare(mine, firstPhoto.day) ? firstPhoto : null,
     longestTrip: longestTrip && !spanInCare(mine, longestTrip.start, longestTrip.end) ? longestTrip : null,
-    closest: closest && !outOfTouch(mine, closest.name) ? closest : null,
+    closest: closest && !isGone(mine, closest.name) ? closest : null,
   };
 }
 

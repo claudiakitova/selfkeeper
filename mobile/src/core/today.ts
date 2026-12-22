@@ -42,6 +42,15 @@ export { memories, type MemoryCard } from './thisday.ts';
  * core/questions.ts's rules; this is only which choices each place offers.
  */
 export const QUESTION_LABEL = 'One question for today';
+
+/**
+ * What "Keep Anna out of Today" does, in one line under its checkbox (Dec 21, 2026): the app never brings her up by
+ * itself (Today, Me's memory and own sentence, the hard-day page, Something good, the daily question), and everywhere
+ * I go or ask she shows like anyone else (My story, People, Me's "My people", What made me well, My life so far, Ask).
+ */
+export function keepOutLine(first: string): string {
+  return `The app won’t bring ${first} up by itself. I can still find ${first} anywhere.`;
+}
 export function questionChoices(full: boolean): string[] {
   return full ? ['Save', 'Not today', 'I’d rather not say'] : ['Save', 'Not today'];
 }

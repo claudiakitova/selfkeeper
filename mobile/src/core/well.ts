@@ -13,7 +13,7 @@ import { inCare } from './chapters.ts';
 import { when } from './dates.ts';
 import { mostCommon, type Life } from './life.ts';
 import type { Mine } from './mine.ts';
-import { outOfTouch } from './people.ts';
+import { isGone } from './people.ts';
 import type { Counter, FileLife } from './readers.ts';
 import { casefold } from './text.ts';
 
@@ -161,13 +161,14 @@ const WROTE_WITH = 'Months I wrote most with ';
 
 /**
  * The reading as the screen shows it, with my marks (phone only: the marks are what I typed on the phone, so well.py
- * has no twin of this). Someone I said has died or keep quiet is never named in a comparison ("Months I wrote most with
- * Grandpa"), so the sentence at the top can't be about them; a comparison left with fewer than two sides goes. The
+ * has no twin of this). Someone I said has died is never named in a comparison ("Months I wrote most with Grandpa"),
+ * so the sentence at the top can't be about them; someone I keep out of Today is, since I came here to look (Dec 21,
+ * 2026); a comparison left with fewer than two sides goes. The
  * months themselves stay in the counts: only their names are kept out (see monthsShown).
  */
 export function withMarks(found: Well, mine: Mine): Well {
   const sides = found.sides
-    .map((beside) => ({ ...beside, sides: beside.sides.filter(([label]) => !(label.startsWith(WROTE_WITH) && outOfTouch(mine, label.slice(WROTE_WITH.length)))) }))
+    .map((beside) => ({ ...beside, sides: beside.sides.filter(([label]) => !(label.startsWith(WROTE_WITH) && isGone(mine, label.slice(WROTE_WITH.length)))) }))
     .filter((beside) => beside.sides.length >= 2);
   return { months: found.months, sides };
 }

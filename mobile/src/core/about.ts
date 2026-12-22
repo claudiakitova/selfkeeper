@@ -14,7 +14,7 @@ import { dayNumber, joined, MONTH_NAMES, pad, when } from './dates.ts';
 import type { Life, Note } from './life.ts';
 import { inCare } from './chapters.ts';
 import { marked, mineKey, said, type Mine } from './mine.ts';
-import { isQuiet, outOfTouch } from './people.ts';
+import { outOfTouch } from './people.ts';
 import { mayMention } from './thisday.ts';
 import type { FileLife } from './readers.ts';
 
@@ -129,8 +129,8 @@ export function homeLine(homes: Map<string, string>, today: string): Draft | nul
   return { text: `I live in ${place}.`, source: old ? `from my homes, as of ${when(month)}` : 'from my homes' };
 }
 
-/** Whether I said someone has died or should be kept quiet: never one of my people, wherever "my people" shows (the
- * About line, the hard-day page), even when I chose them before I set the mark. One rule for every list here. */
+/** Whether I said someone has died or keep them out of Today: never one of my people on the hard-day page, even when I
+ * chose them before I set the mark. That page comes to me by itself on a bad day; the About line on Me is where I look. */
 const keptOut = (mine: Mine, name: string) => outOfTouch(mine, name);
 
 /** The people I chose as mine (mineKey.personClose), in the order I chose them. Read from my own words only, which are
@@ -150,12 +150,13 @@ const ENOUGH = 10;
 
 /**
  * "My people: Anna, Leo and Grandpa." The ones I chose (mineKey.personClose) when I chose any; else the few I wrote with
- * most in the last twelve months of my data, by first name as I'd say it, leaving out group chats and anyone I keep
- * quiet. Someone with only a few messages that year isn't drafted as one of my people. Someone I said has died is
- * still one of my people here; for the hard-day page (`hardDay`) they are left out too, by that page's own rule.
+ * most in the last twelve months of my data, by first name as I'd say it, leaving out group chats. Someone with only a
+ * few messages that year isn't drafted as one of my people. Someone I keep out of Today is still one of my people here
+ * (Dec 21, 2026: the mark means only that the app won't bring them up by itself), and so is someone I said has died.
+ * For the hard-day page (`hardDay`) both are left out, by that page's own rule: it comes to me by itself.
  */
 export function peopleLine(life: Pick<Life, 'months' | 'people'>, mine: Mine, today: string, hardDay = false): Draft | null {
-  const keptOut = (m: Mine, name: string) => (hardDay ? outOfTouch(m, name) : isQuiet(m, name));
+  const keptOut = (m: Mine, name: string) => hardDay && outOfTouch(m, name);
   const picked = chosenPeople(mine);
   if (picked.length) {
     // once I chose, the line is only ever the ones I chose: never names from my chats in their place
