@@ -53,7 +53,7 @@ export default function WhatMadeMeWell() {
   return (
     <Screen padTop={false}>
       <T kind="small" soft>
-        Patterns in my own months, not causes. It doesn&apos;t diagnose anything.
+        Patterns in my own months, not causes. It doesn&apos;t diagnose anything. For medical advice, I ask a doctor.
       </T>
       <Card>
         <T kind="heading">{sentence}</T>

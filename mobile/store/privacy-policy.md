@@ -1,6 +1,6 @@
 # Selfkeeper for iPhone and Android: privacy policy
 
-Last updated: Dec 12, 2026
+Last updated: Dec 21, 2026
 
 Selfkeeper doesn't collect any information about you. Everything it reads and keeps stays on your phone.
 
@@ -17,6 +17,7 @@ If you tap the microphone in Ask, Selfkeeper listens until you stop talking and 
 - the day and place of each photo
 - the text parts of the downloads you add (chats, posts, lists and the like), never the photos or videos inside them
 - from your chats with one person at a time, each reply you wrote with the message before it (the latest 20,000), so your twin can answer the way you do
+- the health records in the downloads you add: nights of sleep, days of steps, mood diary days and period dates. They're shown only to you, on your phone
 - the notes, homes and plans you write
 - what you ticked under "Add to my digital self"
 
@@ -36,7 +37,7 @@ Under "Add to my digital self", a button opens a service's own download page (fo
 
 ## Deleting it
 
-In Selfkeeper, open Me → Delete everything and start over. Everything Selfkeeper kept is deleted. Deleting the app does the same. Your photos, and the files you added, stay where they were. Each download can also be removed on its own under "Add to my digital self".
+In Selfkeeper, open Me → Settings → Delete everything and start over. Everything Selfkeeper kept is deleted. Deleting the app does the same. Your photos, and the files you added, stay where they were. Each download can also be removed on its own under "Add to my digital self".
 
 ## Children
 

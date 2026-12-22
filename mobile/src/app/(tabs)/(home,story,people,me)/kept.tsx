@@ -119,6 +119,13 @@ export default function Kept() {
           onPress={() => router.push('/intro')}
         />
         <Row
+          icon="lock"
+          tint="book"
+          title="Privacy policy"
+          detail="Opens selfkeeper.app in my browser"
+          onPress={() => Linking.openURL('https://selfkeeper.app/privacy/')}
+        />
+        <Row
           icon="code"
           tint="plain"
           title="Selfkeeper on GitHub"
