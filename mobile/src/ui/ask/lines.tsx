@@ -3,12 +3,13 @@
 // day opens that day, a line about a month opens the month (or year) it's from, and a line about a person opens that
 // person's page.
 
-import { router, type Href } from 'expo-router';
+import { type Href } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { Entry } from '../../core/ask.ts';
 import { when } from '../../core/dates.ts';
+import { goTo } from '../go';
 import { Button, Group, Icon, IconTile, T, type IconName } from '../kit';
 import { useColors, type Hue } from '../theme';
 import { dateIn, fold, kindName, opens, type Lang } from './say.ts';
@@ -95,7 +96,7 @@ function Line({ entry, n, last, big, lang }: { entry: Entry; n?: number; last?: 
       accessibilityRole="button"
       accessibilityLabel={`${n ? `${n}. ` : ''}${day}, ${kind}. ${entry.text}`}
       accessibilityHint={hint}
-      onPress={() => router.push(path as Href)}
+      onPress={() => goTo(path as Href)}
       style={({ pressed }) => [styles.line, { backgroundColor: pressed ? c.field : 'transparent' }]}
     >
       <IconTile name={icon} tint={tint} size={30} />

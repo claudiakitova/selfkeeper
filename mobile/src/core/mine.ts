@@ -17,6 +17,8 @@ export const mineKey = {
   personGone: (name: string) => `person:${name}:gone`,
   /** keep this person out of Today and out of Get back in touch: "yes" */
   personQuiet: (name: string) => `person:${name}:quiet`,
+  /** the number I typed to call this person */
+  personPhone: (name: string) => `person:${name}:phone`,
   /** one of my people, chosen by me: "yes" */
   personClose: (name: string) => `person:${name}:close`,
   /** a chapter's name and what I wrote about it; `from` is the chapter's first month or year */
@@ -30,6 +32,8 @@ export const mineKey = {
   answer: (id: string) => `answer:${id}`,
   /** one line about a day, written on that day */
   day: (day: string) => `day:${day}`,
+  /** when I watched or read something no file has a date for: a year, a month or a day; `kind` is "show" or "book" */
+  when: (kind: string, title: string) => `when:${kind}:${title}`,
 };
 
 /** What I said under a key, trimmed, or null. */

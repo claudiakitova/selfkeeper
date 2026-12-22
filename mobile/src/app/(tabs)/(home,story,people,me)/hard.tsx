@@ -3,7 +3,7 @@
 // I wrote it, and my notes to myself. Each person opens their page; nothing here calls or sends anything (the life has no phone
 // numbers, and Selfkeeper sends nothing). Large type that still wraps; one tap back.
 
-import { router, Stack } from 'expo-router';
+import { Stack } from 'expo-router';
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -11,6 +11,7 @@ import { dayInWords, firstName, hardDayPeople, mineFirst } from '../../../core/a
 import { myName } from '../../../core/me.ts';
 import { saidUnder } from '../../../core/mine.ts';
 import { SAMPLE_PERSON } from '../../../core/sample.ts';
+import { goTo } from '../../../ui/go';
 import { Avatar, Button, Card, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { useAbout } from '../../../ui/me/about';
@@ -43,7 +44,7 @@ export default function HardDay() {
         </View>
       ) : null}
 
-      <Button title="Something good" icon="heart" onPress={() => router.push('/good')} />
+      <Button title="Something good" icon="heart" onPress={() => goTo('/good')} />
 
       {people.length ? (
         <View style={styles.part}>
@@ -62,7 +63,7 @@ export default function HardDay() {
               <Button
                 title={`Open ${person.shown}'s page`}
                 kind="plain"
-                onPress={() => router.push({ pathname: '/person/[name]', params: { name: person.name } })}
+                onPress={() => goTo({ pathname: '/person/[name]', params: { name: person.name } })}
               />
             </Card>
           ))}
@@ -84,7 +85,7 @@ export default function HardDay() {
             <T style={{ fontSize: 20, lineHeight: 28, color: c.soft }}>
               On a good day I can write a few words here for a day like this one.
             </T>
-            <Button title="Notes to myself" kind="quiet" onPress={() => router.push('/self')} />
+            <Button title="Notes to myself" kind="quiet" onPress={() => goTo('/self')} />
           </>
         )}
       </View>

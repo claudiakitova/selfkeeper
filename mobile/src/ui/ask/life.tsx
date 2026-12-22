@@ -5,13 +5,13 @@
 // for them. The
 // screen's own words (headers, notes, the questions to ask next) are in the question's language (say.ts).
 
-import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { MODEL_NAME } from '../../../modules/on-device-model';
 import type { Answer, Entry } from '../../core/ask.ts';
 import type { Reply } from '../../core/lead.ts';
 import type { UndatedSaid } from '../../core/undated.ts';
+import { goTo } from '../go';
 import { Card, Chip, Group, Row, T } from '../kit';
 import { useColors } from '../theme';
 import { Lines, More } from './lines';
@@ -98,7 +98,7 @@ function NoDates({ items }: { items: UndatedSaid[] }) {
           title={one.title}
           detail={one.detail}
           last={i === items.length - 1}
-          onPress={() => router.push({ pathname: '/undated', params: one.find ? { find: one.find } : {} })}
+          onPress={() => goTo({ pathname: '/undated', params: one.find ? { find: one.find } : {} })}
         />
       ))}
     </Group>

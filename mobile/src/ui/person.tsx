@@ -1,12 +1,12 @@
 // The parts of People and a person's page: headings a screen reader knows are headings, our messages by year as bars,
 // our busiest months (each opens on a tap), and my last answers to them with the message each answered.
 
-import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { count, monthTitle, thousands, when } from '../core/dates.ts';
 import { answeredLine } from '../core/person.ts';
 import type { Pair } from '../core/twin.ts';
+import { goTo } from './go';
 import { Group, Heading, Row, T, Title } from './kit';
 import { type, useColors } from './theme';
 
@@ -83,7 +83,7 @@ export function MonthRows({ months }: { months: { month: string; messages: numbe
               {count(messages, 'message')}
             </T>
           }
-          onPress={() => router.push(`/month/${month}`)}
+          onPress={() => goTo(`/month/${month}`)}
           last={i === months.length - 1}
         />
       ))}

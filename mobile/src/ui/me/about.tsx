@@ -3,11 +3,11 @@
 // say yet, one sentence and one way to tell it. The lines come from core/about.ts; nothing here reads every line of a
 // life (homes by month, last year's talk, a few job lines and the sentences How I think already kept).
 
-import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { aboutLines, canAdd, draftAbout, firstEmpty, ownWordsShown, readOwnWords, type AboutLine, type Drafts, type OwnWord } from '../../core/about.ts';
+import { goTo } from '../go';
 import { Button, Card, Icon, T } from '../kit';
 import { useLife } from '../LifeContext';
 import { useColors } from '../theme';
@@ -29,7 +29,7 @@ export function useAbout(hardDay = false): { drafts: Drafts; lines: AboutLine[] 
   return { drafts, lines };
 }
 
-const openLine = (slot?: string) => router.push(slot ? { pathname: '/about', params: { slot } } : '/about');
+const openLine = (slot?: string) => goTo(slot ? { pathname: '/about', params: { slot } } : '/about');
 
 /** The lines under my name, or, with none yet, the sentence that says so and the way to tell it. */
 export function AboutMe() {

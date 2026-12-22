@@ -2,13 +2,13 @@
 // with it, then everything it has read, a kind to a line with its months and where it came from (closed until asked
 // for), what it left out and why, how it works out places, and the introduction again. Opened from Me.
 
-import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
 import { keptKinds, keptTotal, leftOutLines } from '../../../core/me.ts';
 import { building } from '../../../core/progress.ts';
 import { android } from '../../../ui/device';
+import { goTo } from '../../../ui/go';
 import { Card, Group, IconTile, Row, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { Fold, Section, useLargeText } from '../../../ui/me/parts';
@@ -116,7 +116,7 @@ export default function Kept() {
           tint="plain"
           title="The introduction, again"
           detail="Six short pages on what Selfkeeper knows, how it works and what stays mine"
-          onPress={() => router.push('/intro')}
+          onPress={() => goTo('/intro')}
         />
         <Row
           icon="lock"

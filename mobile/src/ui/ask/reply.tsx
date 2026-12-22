@@ -2,7 +2,7 @@
 // don't know yet" with a field when only I can tell, or, for a feeling or a name alone, one kind line and two plain
 // choices. Everything else waits behind "See everything". The words around them are in the question's language.
 
-import { router, type Href } from 'expo-router';
+import { type Href } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
@@ -10,6 +10,7 @@ import type { Entry } from '../../core/ask.ts';
 import { when } from '../../core/dates.ts';
 import { fromWords, type Quote, type Reply } from '../../core/lead.ts';
 import { date } from '../../core/words.ts';
+import { goTo } from '../go';
 import { Button, Card, Group, Label, Row, T } from '../kit';
 import { useColors } from '../theme';
 import { Lines } from './lines';
@@ -148,7 +149,7 @@ function Held({ reply, lang }: { reply: Extract<Reply, { kind: 'held' }>; lang: 
           <T kind="subheading">{reply.note}</T>
         </Card>
       ) : null}
-      {reply.open ? null : <Button title={say.good} icon="heart" onPress={() => router.push('/good' as Href)} />}
+      {reply.open ? null : <Button title={say.good} icon="heart" onPress={() => goTo('/good' as Href)} />}
       {reply.writeTo.length ? (
         <>
           {reply.open ? null : <Button title={say.writeTo} kind="plain" icon="message" onPress={() => setOpen(!open)} />}
@@ -162,7 +163,7 @@ function Held({ reply, lang }: { reply: Extract<Reply, { kind: 'held' }>; lang: 
                   icon="person"
                   tint="people"
                   last={i === reply.writeTo.length - 1}
-                  onPress={() => router.push(`/person/${encodeURIComponent(name)}` as Href)}
+                  onPress={() => goTo(`/person/${encodeURIComponent(name)}` as Href)}
                 />
               ))}
             </Group>

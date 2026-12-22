@@ -12,6 +12,7 @@ import { monthTitle, noteDate, SHORT } from '../core/dates.ts';
 import { findNote, noteKey } from '../core/life.ts';
 import { dateProblem, draftKey, hasWords, savedWhere, withDraft, withoutDraft, type NoteDraft, type NoteDrafts } from '../core/note.ts';
 import { forgotten, load, save } from '../data/store';
+import { goTo } from '../ui/go';
 import { Button, Icon, Screen, T } from '../ui/kit';
 import { newId, useLife } from '../ui/LifeContext';
 import { Choice, Choices } from '../ui/me/parts';
@@ -156,7 +157,7 @@ export default function NoteEditor() {
     const name = moved.length === 7 ? monthTitle(moved) : moved;
     const open = () => {
       router.back();
-      router.push(moved.length === 7 ? `/month/${moved}` : `/year/${moved}`);
+      goTo(moved.length === 7 ? `/month/${moved}` : `/year/${moved}`);
     };
     return (
       <Screen padTop={false}>

@@ -4,13 +4,13 @@
 // with no counts (the order says who was most); past five, "Show 3 more" opens the rest in place. A note, a diary line
 // or a post with its day opens that day.
 
-import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Pressable } from 'react-native';
 
 import { count, when, whole } from '../../core/dates.ts';
 import { sleepLine, stepsLine, type MonthView } from '../../core/life.ts';
 import { moodWords } from '../../core/story.ts';
+import { goTo } from '../go';
 import { Avatar, Icon, T } from '../kit';
 import { useColors } from '../theme';
 import { DayFolded, NoteOfMonth } from '../day/parts';
@@ -57,7 +57,7 @@ function Talked({ talk }: { talk: [string, number][] }) {
           accessibilityRole="button"
           accessibilityLabel={name}
           accessibilityHint="Opens a page about them"
-          onPress={() => router.push({ pathname: '/person/[name]', params: { name } })}
+          onPress={() => goTo({ pathname: '/person/[name]', params: { name } })}
           style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, opacity: pressed ? 0.6 : 1 })}
         >
           <Avatar name={name} size={34} />

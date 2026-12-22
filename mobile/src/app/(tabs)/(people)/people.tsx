@@ -7,7 +7,6 @@
 // chats are months old, the heading says when they are from instead of "Lately". The top block shows or not by the same
 // rule whatever the sort, so the screen keeps its shape; at large text names get rows of their own. Under My people, one
 // "Same person?" card asks about one likely pair of names at a time (ui/people/same.tsx).
-import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 
@@ -18,6 +17,7 @@ import { lately } from '../../../core/moments.ts';
 import { birthdaysKept, headingWords, latelyHeading, latelyInCare, stacked as isStacked } from '../../../core/person.ts';
 import { marked, mineKey } from '../../../core/mine.ts';
 import { MY_PEOPLE_ASKED, myPeople, stillInTouch, suggestClose } from '../../../core/people.ts';
+import { goTo } from '../../../ui/go';
 import { Avatar, Button, Card, Group, IconTile, Label, Screen, Segmented, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { FindField, PersonRow } from '../../../ui/me/parts';
@@ -78,7 +78,7 @@ export default function People() {
               The people I talked to show here once my WhatsApp, Telegram, Messenger or Instagram chats are in: who I&apos;m
               close to now, who I&apos;ve drifted from, and everyone since the first message.
             </T>
-            <Button title="Add my chats" icon="download" onPress={() => router.push('/more')} />
+            <Button title="Add my chats" icon="download" onPress={() => goTo('/more')} />
           </View>
         </Card>
       </Screen>
@@ -90,7 +90,7 @@ export default function People() {
   const heading = recent ? latelyHeading(recent.since, recent.until, today) : null;
   const newer = recent?.newer ?? [];
   const drifted = recent?.drifted ?? [];
-  const open = (name: string) => router.push({ pathname: '/person/[name]', params: { name } });
+  const open = (name: string) => goTo({ pathname: '/person/[name]', params: { name } });
   const searching = query.trim().length > 0;
   const shown = all || searching ? found.people : found.people.slice(0, FIRST);
   const groups = all || searching ? found.groups : found.groups.slice(0, FIRST);

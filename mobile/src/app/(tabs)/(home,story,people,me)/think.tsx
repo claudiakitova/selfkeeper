@@ -7,7 +7,6 @@
 // doesn't change, and long lists show a first part with "Show more". Nothing from a year or month I marked to handle
 // with care shows here (core/think.ts: outsideCare): those words are in My story, when I open that time.
 
-import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -16,6 +15,7 @@ import { inCare } from '../../../core/chapters.ts';
 import { records } from '../../../core/ask.ts';
 import { when } from '../../../core/dates.ts';
 import { mattering, outsideCare, thinking, type Choice, type Mind, type Quote } from '../../../core/think.ts';
+import { goTo } from '../../../ui/go';
 import { Button, Card, Group, Icon, IconTile, Screen, T, type IconName } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { Section } from '../../../ui/me/parts';
@@ -38,7 +38,7 @@ const read = new WeakMap<object, Mind>();
 /** How many choices, and how many more quotes, show at a time. */
 const STEP = 12;
 
-const open = (day: string) => router.push(day.length >= 7 ? `/month/${day.slice(0, 7)}` : `/year/${day}`);
+const open = (day: string) => goTo(day.length >= 7 ? `/month/${day.slice(0, 7)}` : `/year/${day}`);
 
 export default function Think() {
   const { life, files, notes, source, changePrefs, mine } = useLife();

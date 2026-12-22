@@ -10,6 +10,7 @@ import { Pressable, View } from 'react-native';
 import { count, monthTitle, SHORT, when } from '../../../../core/dates.ts';
 import { careOf, openMonth } from '../../../../core/chapters.ts';
 import { monthCover } from '../../../../core/story.ts';
+import { goTo } from '../../../../ui/go';
 import { Button, Screen, T } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
 import { Strip } from '../../../../ui/parts';
@@ -52,7 +53,7 @@ export default function Month() {
   const coverPhoto = cover ? photos.get(cover) : undefined;
   const size = gridWidth ? Math.floor((gridWidth - GAP * (COLUMNS - 1)) / COLUMNS) : 0;
   const mine = month.notes.length > 0 || month.diary.length > 0;
-  const addNote = () => router.push({ pathname: '/note', params: { date: month.month } });
+  const addNote = () => goTo({ pathname: '/note', params: { date: month.month } });
   // the big picture isn't shown again in the row under it
   const rest = cover ? month.photoIds.filter((id) => id !== cover) : month.photoIds;
 

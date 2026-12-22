@@ -5,7 +5,7 @@
 // this only draws them. `full` is the longer page (app/.../question.tsx): a bigger field, "I'd rather not say", and
 // "Ask me something else", the only way a question about someone who has died comes up.
 
-import { router, type Href } from 'expo-router';
+import { type Href } from 'expo-router';
 import { useMemo, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Keyboard, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
@@ -15,6 +15,7 @@ import { mineKey } from '../../core/mine.ts';
 import {
   anotherQuestion, askLife, cardToday, doneToday, doneWith, landing, pickQuestion, putOff, questionById, undoPutOff, type Landing, type Question,
 } from '../../core/questions.ts';
+import { goTo } from '../go';
 import { Button, Card, Icon, Label, T } from '../kit';
 import { SectionLabel } from '../today/SectionLabel';
 import { newId, useLife } from '../LifeContext';
@@ -134,7 +135,7 @@ function Ask({
           accessibilityRole="button"
           accessibilityLabel={question.words}
           accessibilityHint="Opens the question on its own page"
-          onPress={() => router.push('/question' as Href)}
+          onPress={() => goTo('/question' as Href)}
           style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, opacity: pressed ? 0.6 : 1 })}
         >
           <View style={{ flexShrink: 1 }}>
@@ -269,7 +270,7 @@ function Done({
         </View>
       ) : null}
       {home && landed?.home === 'added' ? <T>{home.said}</T> : null}
-      {open && landed?.home !== 'offered' ? <Button title={open.title} kind="plain" onPress={() => router.push((open.params ? { pathname: open.path, params: open.params } : open.path) as Href)} /> : null}
+      {open && landed?.home !== 'offered' ? <Button title={open.title} kind="plain" onPress={() => goTo((open.params ? { pathname: open.path, params: open.params } : open.path) as Href)} /> : null}
       {tomorrow}
     </Framed>
   );

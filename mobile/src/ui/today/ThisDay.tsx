@@ -3,12 +3,12 @@
 // line is from a day nearby. A row opens that day. Years with nothing are one quiet line. The newest eight, then
 // "Show all 31 years".
 
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { shorten } from '../../core/story.ts';
 import { FIRST_LINES, type YearLine } from '../../core/thisday.ts';
+import { goTo } from '../go';
 import { Group, Icon, T, Thumb } from '../kit';
 import { useColors } from '../theme';
 import { SectionLabel } from './SectionLabel';
@@ -55,7 +55,7 @@ export function ThisDay({
               accessibilityRole="button"
               accessibilityLabel={`${line.year}. ${card.label}`}
               accessibilityHint="Opens that day"
-              onPress={() => router.push({ pathname: '/day/[day]', params: { day: card.day } })}
+              onPress={() => goTo({ pathname: '/day/[day]', params: { day: card.day } })}
               style={({ pressed }) => [styles.row, rule(i), { backgroundColor: pressed ? c.field : 'transparent' }]}
             >
               <T kind="subheading" style={{ minWidth: 52 }}>

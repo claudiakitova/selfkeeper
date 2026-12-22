@@ -63,6 +63,7 @@ export default function Photo() {
             source={{ uri: photoUri(id) }}
             style={{ width: side, height: Math.min(side * 1.33, height * 0.7), borderRadius: 16, borderCurve: 'continuous' }}
             contentFit="contain"
+            cachePolicy="memory" // never a copy of my photo on the phone's storage
           />
         )}
       </View>

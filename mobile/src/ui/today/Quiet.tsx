@@ -2,11 +2,11 @@
 // who they were to me in my words, and one warm thing they wrote me when there is one (thisday.ts: wordsOf). No numbers,
 // nothing to do; a tap opens their page.
 
-import { router } from 'expo-router';
 import { View } from 'react-native';
 
 import { when } from '../../core/dates.ts';
 import type { QuietDay } from '../../core/thisday.ts';
+import { goTo } from '../go';
 import { T, TapCard } from '../kit';
 import { useColors } from '../theme';
 
@@ -15,7 +15,7 @@ export function Quiet({ day }: { day: QuietDay }) {
   const words = day.words;
   const spoken = [day.name, day.is, day.why, words ? `${words.who}, ${when(words.day)}: ${words.text}` : ''].filter(Boolean).join('. ');
   return (
-    <TapCard label={spoken} hint={`Opens my page about ${day.name}`} onPress={() => router.push({ pathname: '/person/[name]', params: { name: day.name } })} style={{ gap: 14, paddingVertical: 20 }}>
+    <TapCard label={spoken} hint={`Opens my page about ${day.name}`} onPress={() => goTo({ pathname: '/person/[name]', params: { name: day.name } })} style={{ gap: 14, paddingVertical: 20 }}>
       <View style={{ gap: 2 }}>
         <T kind="heading">{day.name}</T>
         {day.is ? <T soft>{day.is}</T> : null}

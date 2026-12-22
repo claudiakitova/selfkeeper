@@ -1,12 +1,12 @@
 // The years I remember, as a page: each year a small label and my own words large under it, each opening the note to
 // change it; and at the end one gentle question at a time about a year with nothing: "What do I remember about 1990?".
 
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { rememberedNote, type PageYear } from '../../core/chapters.ts';
 import { when } from '../../core/dates.ts';
+import { goTo } from '../go';
 import { Button, Card, Icon, T } from '../kit';
 import { newId, useLife } from '../LifeContext';
 import { useTyping } from '../me/typing';
@@ -21,7 +21,7 @@ export function RememberedYear({ year, closed }: { year: PageYear; closed?: stri
   const more = year.notes.length - NOTES;
   // `closed`: my line for a year I keep closed ('' when I wrote none); null or left out when it isn't closed
   const isClosed = closed !== undefined && closed !== null;
-  const openYear = () => router.push(`/year/${year.year}`);
+  const openYear = () => goTo(`/year/${year.year}`);
   return (
     <View style={{ gap: 6 }}>
       {/* the year takes a tap; a screen reader hears it as a heading, then the arrow as its own button */}
@@ -54,7 +54,7 @@ export function RememberedYear({ year, closed }: { year: PageYear; closed?: stri
             key={note.id}
             accessibilityRole="button"
             accessibilityHint="Change this note"
-            onPress={() => router.push({ pathname: '/note', params: { id: note.id } })}
+            onPress={() => goTo({ pathname: '/note', params: { id: note.id } })}
             style={({ pressed }) => ({ gap: 2, paddingVertical: 4, minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}
           >
             {note.date.length > 4 ? (
@@ -141,7 +141,7 @@ export function TellIt() {
     <Pressable
       accessibilityRole="button"
       accessibilityHint="Opens a question to answer in my own words"
-      onPress={() => router.push('/question')}
+      onPress={() => goTo('/question')}
       style={{ alignSelf: 'flex-start', minHeight: 44, minWidth: 44, paddingHorizontal: 4, justifyContent: 'center' }}
     >
       <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>

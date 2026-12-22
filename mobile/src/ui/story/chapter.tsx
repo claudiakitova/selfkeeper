@@ -1,13 +1,13 @@
 // A chapter's heading on My story, which I can make mine: tap it, and right there give the years a name and a few lines
 // of my own. Until I do, it is the town and the years. My lines open the chapter.
 
-import { router } from 'expo-router';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { chapterThere, chapterWords } from '../../core/chapters.ts';
 import { mineKey } from '../../core/mine.ts';
 import { chapterLine, chapterTitle, type Chapter } from '../../core/story.ts';
+import { goTo } from '../go';
 import { Button, Icon, T } from '../kit';
 import { useLife } from '../LifeContext';
 import { useTyping } from '../me/typing';
@@ -156,7 +156,7 @@ function WhoWasThere({ chapter }: { chapter: Chapter }) {
           accessibilityRole="button"
           accessibilityLabel={person.name}
           accessibilityHint="Opens their page"
-          onPress={() => router.push({ pathname: '/person/[name]', params: { name: person.name } })}
+          onPress={() => goTo({ pathname: '/person/[name]', params: { name: person.name } })}
           style={{ minHeight: 44, minWidth: 44, justifyContent: 'center' }}
         >
           <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>

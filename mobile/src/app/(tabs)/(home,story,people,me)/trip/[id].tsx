@@ -10,6 +10,7 @@ import { count, monthTitle, when } from '../../../../core/dates.ts';
 import { careWithin } from '../../../../core/chapters.ts';
 import { tripCover } from '../../../../core/story.ts';
 import { dayName, tripPage, tripStep, type Written } from '../../../../core/trip.ts';
+import { goTo } from '../../../../ui/go';
 import { Avatar, Button, Icon, Screen, T } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
 import { CareGate } from '../../../../ui/story/care';
@@ -159,7 +160,7 @@ function DayButton({ day }: { day: string }) {
       accessibilityRole="button"
       accessibilityLabel={dayName(day)}
       accessibilityHint="Opens the day"
-      onPress={() => router.push(`/day/${day}`)}
+      onPress={() => goTo(`/day/${day}`)}
       style={({ pressed }) => ({
         minWidth: 44,
         minHeight: 44,
@@ -190,7 +191,7 @@ function WrittenList({ items }: { items: Written[] }) {
           key={item.key}
           accessibilityRole="button"
           accessibilityHint="Opens the day"
-          onPress={() => router.push(`/day/${item.day}`)}
+          onPress={() => goTo(`/day/${item.day}`)}
           style={({ pressed }) => ({ gap: 3, minHeight: 44, opacity: pressed ? 0.6 : 1 })}
         >
           <T kind="tiny" soft>{`${when(item.day)} · ${item.from}`}</T>
@@ -227,7 +228,7 @@ function PersonRow({ name }: { name: string }) {
       accessibilityRole="button"
       accessibilityLabel={name}
       accessibilityHint="Opens a page about them"
-      onPress={() => router.push({ pathname: '/person/[name]', params: { name } })}
+      onPress={() => goTo({ pathname: '/person/[name]', params: { name } })}
       style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, opacity: pressed ? 0.6 : 1 })}
     >
       <Avatar name={name} size={34} />

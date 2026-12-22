@@ -5,7 +5,7 @@
 // question card, moved here from Me on Dec 21, 2026). Each part only when it has something. A note I just saved shows at the top until I leave.
 // On the dates of someone I marked gone, the page is quiet: only them under the date, and my line.
 
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, View } from 'react-native';
 
@@ -15,6 +15,7 @@ import { SAMPLE_PERSON } from '../../../core/sample.ts';
 import { anyoneGone, isSunday, marksOf, quietDays, weekInOtherYears, yearLines } from '../../../core/thisday.ts';
 import type { Mine } from '../../../core/mine.ts';
 import { backInTouch, dataEnd, dataNotice, dateLabel, greeting, newNote, upcoming, yearlyDates, type Coming } from '../../../core/today.ts';
+import { goTo } from '../../../ui/go';
 import { Label, Pill, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { QuestionCard } from '../../../ui/questions/QuestionCard';
@@ -126,7 +127,7 @@ export default function Today() {
           <View style={{ flexShrink: 1 }}>
             <Label>{greeting(hour, name)}</Label>
           </View>
-          <Pill title="Note" icon="plus" label="Add a note: a moment, or a plan" onPress={() => router.push('/note')} />
+          <Pill title="Note" icon="plus" label="Add a note: a moment, or a plan" onPress={() => goTo('/note')} />
         </View>
         {heading}
       </View>

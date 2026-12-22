@@ -23,6 +23,7 @@ import { SAMPLE_PERSON } from '../../../core/sample.ts';
 import { anyoneGone, marksOf, quietDays } from '../../../core/thisday.ts';
 import { dataEnd, memories, yearlyDates, type Coming, type MemoryCard } from '../../../core/today.ts';
 import { undatedLine } from '../../../core/undated.ts';
+import { goTo } from '../../../ui/go';
 import { Button, Card, Group, Icon, IconTile, Pill, Row, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { AboutMe, useOwnWords } from '../../../ui/me/about';
@@ -201,7 +202,7 @@ export default function Me() {
         <Card tint="accent">
           <T kind="subheading">Nothing in yet</T>
           <T kind="small">My digital self starts with my photos. Then my chats, posts and music, a part at a time.</T>
-          <Button title="Add to my digital self" onPress={() => router.push('/more')} />
+          <Button title="Add to my digital self" onPress={() => goTo('/more')} />
         </Card>
       )}
 
@@ -212,23 +213,23 @@ export default function Me() {
           tint="people"
           title="I'm having a hard day"
           detail="Who I am, my people, my notes to myself"
-          onPress={() => router.push('/hard')}
+          onPress={() => goTo('/hard')}
         />
-        <Row icon="photo" tint="photo" title="Something good" detail="A photo or kind words, one at a time" onPress={() => router.push('/good')} last />
+        <Row icon="photo" tint="photo" title="Something good" detail="A photo or kind words, one at a time" onPress={() => goTo('/good')} last />
       </Group>
 
       <Section>More about me</Section>
       <Group>
-        <Row icon="diary" tint="note" title="How I think" detail={ownLine ? `“${ownLine}”` : 'My big choices, in my own words'} onPress={() => router.push('/think')} />
-        <Row icon="heart" tint="mood" title="What made me well" detail="My best and lowest months" onPress={() => router.push('/well')} />
-        <Row icon="note" tint="note" title="Notes to myself" detail="Written on a good day, for a hard one" onPress={() => router.push('/self')} last />
+        <Row icon="diary" tint="note" title="How I think" detail={ownLine ? `“${ownLine}”` : 'My big choices, in my own words'} onPress={() => goTo('/think')} />
+        <Row icon="heart" tint="mood" title="What made me well" detail="My best and lowest months" onPress={() => goTo('/well')} />
+        <Row icon="note" tint="note" title="Notes to myself" detail="Written on a good day, for a hard one" onPress={() => goTo('/self')} last />
       </Group>
 
       <Section>My data</Section>
       <Group>
-        <Row icon="plus" tint="watch" title="Add to my digital self" detail={progressLine(built)} onPress={() => router.push('/more')} />
-        <Row icon="lock" tint="book" title="What's kept, and privacy" detail="Everything it read. Selfkeeper sends nothing" onPress={() => router.push('/kept')} />
-        <Row icon="moon" tint="plain" title="Settings" detail={!sample && usesPhotos ? 'Dark mode, my photos, starting over' : 'Dark mode, starting over'} onPress={() => router.push('/settings')} last />
+        <Row icon="plus" tint="watch" title="Add to my digital self" detail={progressLine(built)} onPress={() => goTo('/more')} />
+        <Row icon="lock" tint="book" title="What's kept, and privacy" detail="Everything it read. Selfkeeper sends nothing" onPress={() => goTo('/kept')} />
+        <Row icon="moon" tint="plain" title="Settings" detail={!sample && usesPhotos ? 'Dark mode, my photos, starting over' : 'Dark mode, starting over'} onPress={() => goTo('/settings')} last />
       </Group>
     </Screen>
   );

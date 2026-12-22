@@ -1,12 +1,12 @@
 // Small parts a month, a year and a day are made of: a row of photos, a note of mine, one fact with its colored icon,
 // a list that opens on a tap, and a stay from one month to another.
 
-import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 
 import { count, when } from '../core/dates.ts';
 import type { Note } from '../core/life.ts';
+import { goTo } from './go';
 import { Icon, T, type IconName } from './kit';
 import { PhotoButton } from './story/rows';
 import { hue, space, useColors, type Hue } from './theme';
@@ -30,7 +30,7 @@ export function Strip({ ids, n = 4, set }: { ids: string[]; n?: number; set?: st
 
 export function NoteLine({ note, showDate = true }: { note: Note; showDate?: boolean }) {
   const c = useColors();
-  const open = () => router.push({ pathname: '/note', params: { id: note.id } });
+  const open = () => goTo({ pathname: '/note', params: { id: note.id } });
   return (
     <Pressable
       accessibilityRole="button"

@@ -13,6 +13,7 @@ import { count, monthTitle, SHORT, when } from '../../../../core/dates.ts';
 import { careToAsk, carriedOpen, dayHeading, daysWithSomething, dayView, neighbors, realDay } from '../../../../core/day.ts';
 import { mineKey, said } from '../../../../core/mine.ts';
 import { DayPhotos, DaySection, DaySteps, ReplyLine, WroteLine } from '../../../../ui/day/parts';
+import { goTo } from '../../../../ui/go';
 import { Icon, Screen, T } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
 import { Fact } from '../../../../ui/parts';
@@ -83,7 +84,7 @@ export default function DayScreen() {
             <Pressable
               accessibilityRole="button"
               accessibilityHint="Opens the trip"
-              onPress={() => router.push(`/trip/${trip.start}`)}
+              onPress={() => goTo(`/trip/${trip.start}`)}
               style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, opacity: pressed ? 0.6 : 1 })}
             >
               <View style={{ width: 20, alignItems: 'center' }}>
@@ -133,7 +134,7 @@ export default function DayScreen() {
                 key={item.key}
                 accessibilityRole="button"
                 accessibilityHint={`Opens my page about ${item.person}`}
-                onPress={() => router.push({ pathname: '/person/[name]', params: { name: item.person as string } })}
+                onPress={() => goTo({ pathname: '/person/[name]', params: { name: item.person as string } })}
                 style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, opacity: pressed ? 0.6 : 1 })}
               >
                 <View style={{ width: 20, alignItems: 'center' }}>

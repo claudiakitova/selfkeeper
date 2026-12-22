@@ -2,11 +2,11 @@
 // already asked. It can also show one question with its answer from my own numbers and two questions about this time
 // of year (today.ts: askExample, dailyQuestions), which open Ask the same way; Today no longer shows them.
 
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { listenLanguage } from '../../data/speech';
+import { goTo } from '../go';
 import { Chip, Icon, T } from '../kit';
 import { useColors } from '../theme';
 
@@ -30,7 +30,7 @@ export function AskField({
     if (!q.trim()) return;
     Keyboard.dismiss();
     setText('');
-    router.push({ pathname: '/ask', params: { q: q.trim() } });
+    goTo({ pathname: '/ask', params: { q: q.trim() } });
   };
   return (
     <View style={{ gap: 10 }}>
@@ -62,7 +62,7 @@ export function AskField({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Ask out loud"
-            onPress={() => router.push({ pathname: '/ask', params: { listen: '1' } })}
+            onPress={() => goTo({ pathname: '/ask', params: { listen: '1' } })}
             hitSlop={8}
             style={({ pressed }) => [styles.round, { backgroundColor: c.accent, opacity: pressed ? 0.75 : 1 }]}
           >

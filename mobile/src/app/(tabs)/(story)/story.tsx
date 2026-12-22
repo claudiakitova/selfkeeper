@@ -7,6 +7,7 @@ import { Linking, View } from 'react-native';
 import { thousands } from '../../../core/dates.ts';
 import { undatedLine } from '../../../core/undated.ts';
 import { choosePhotos } from '../../../data/photos';
+import { goTo } from '../../../ui/go';
 import { Button, Card, Screen, Segmented, T, Title } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { Loading } from '../../../ui/start';
@@ -70,8 +71,8 @@ export default function MyStory() {
             fills in year by year.
           </T>
           {!usesPhotos && canReadPhotos ? <Button title="Use my photos" icon="camera" onPress={startWithPhotos} /> : null}
-          <Button title="Add to my digital self" icon="download" kind="plain" onPress={() => router.push('/more')} />
-          <Button title="Write a note" icon="note" kind="plain" onPress={() => router.push('/note')} />
+          <Button title="Add to my digital self" icon="download" kind="plain" onPress={() => goTo('/more')} />
+          <Button title="Write a note" icon="note" kind="plain" onPress={() => goTo('/note')} />
         </Card>
       ) : view === 'trips' ? (
         <TripsView life={life} />

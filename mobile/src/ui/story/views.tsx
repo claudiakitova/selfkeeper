@@ -1,6 +1,5 @@
 // The three ways to look at My story: years in chapters by where I lived, every trip, and the places I lived and went.
 
-import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -18,6 +17,7 @@ import {
   yearLine,
 } from '../../core/story.ts';
 import { undatedLine } from '../../core/undated.ts';
+import { goTo } from '../go';
 import { Button, Card, Icon, Label, Segmented, T } from '../kit';
 import { useLife } from '../LifeContext';
 import { hue, useColors } from '../theme';
@@ -102,7 +102,7 @@ export function YearsView({ life }: { life: Life }) {
                     line="The years I remember"
                     extra={firstWords ? shorten(firstWords) : undefined}
                     hint="Opens what I wrote about these years"
-                    onPress={() => router.push({ pathname: '/chapter/[from]', params: { from: chapterKey(chapter, keys) } })}
+                    onPress={() => goTo({ pathname: '/chapter/[from]', params: { from: chapterKey(chapter, keys) } })}
                   />
                 );
               }
@@ -117,13 +117,13 @@ export function YearsView({ life }: { life: Life }) {
                   title={part.year}
                   line={row.line}
                   hint={row.closed ? 'Opens the year. It asks me first.' : 'Opens the year'}
-                  onPress={() => router.push(`/year/${part.year}`)}
+                  onPress={() => goTo(`/year/${part.year}`)}
                 />
               );
             })}
           </RowCard>
           {!chapter.place ? (
-            <Pressable accessibilityRole="button" onPress={() => router.push('/homes')} style={{ paddingHorizontal: 4, paddingVertical: 12, minHeight: 44 }}>
+            <Pressable accessibilityRole="button" onPress={() => goTo('/homes')} style={{ paddingHorizontal: 4, paddingVertical: 12, minHeight: 44 }}>
               <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
                 {only ? 'Say where I lived, to see my years in chapters' : 'Say where I lived then'}
               </T>
@@ -141,7 +141,7 @@ export function YearsView({ life }: { life: Life }) {
           title="My life so far"
           line="Firsts and numbers"
           hint="Opens my firsts and numbers"
-          onPress={() => router.push('/sofar')}
+          onPress={() => goTo('/sofar')}
         />
         {/* what I watched and read when nothing says which year: a quiet row, only when there is some */}
         {undated ? (
@@ -163,7 +163,7 @@ export function DateUnknownRow({ line, first }: { line: string; first?: boolean 
       title="Date unknown"
       line={line}
       hint="Opens the shows and books without a date"
-      onPress={() => router.push('/undated')}
+      onPress={() => goTo('/undated')}
     />
   );
 }
@@ -271,7 +271,7 @@ export function PlacesView({ life }: { life: Life }) {
               : 'Selfkeeper’s guess: the town my photos keep coming back to, month after month.'}
           </T>
           <View style={{ marginTop: 12 }}>
-            <Button title={homes.length ? 'Change where I lived' : 'Say where I lived'} icon="home" kind="plain" onPress={() => router.push('/homes')} />
+            <Button title={homes.length ? 'Change where I lived' : 'Say where I lived'} icon="home" kind="plain" onPress={() => goTo('/homes')} />
           </View>
         </Card>
       </View>

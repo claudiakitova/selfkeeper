@@ -2,11 +2,11 @@
 // Every row opens something: a birthday of someone in my chats opens their page, an anniversary the day it happened,
 // a plan its note. When the words are large, the words go under the date instead of being squeezed beside it.
 
-import { router } from 'expo-router';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { SHORT } from '../../core/dates.ts';
 import type { Coming } from '../../core/today.ts';
+import { goTo } from '../go';
 import { DateBadge, Group, Icon, IconTile, T } from '../kit';
 import { useColors } from '../theme';
 import { SectionLabel } from './SectionLabel';
@@ -14,11 +14,11 @@ import { SectionLabel } from './SectionLabel';
 /** Where a row goes, and what a screen reader says it does. */
 function opens(item: Coming): { go: () => void; hint: string } | null {
   const person = item.person;
-  if (person) return { go: () => router.push({ pathname: '/person/[name]', params: { name: person } }), hint: `Opens my page about ${person}` };
+  if (person) return { go: () => goTo({ pathname: '/person/[name]', params: { name: person } }), hint: `Opens my page about ${person}` };
   const note = item.note;
-  if (item.plan && note) return { go: () => router.push({ pathname: '/note', params: { id: note } }), hint: 'Opens my note' };
+  if (item.plan && note) return { go: () => goTo({ pathname: '/note', params: { id: note } }), hint: 'Opens my note' };
   const day = item.from;
-  if (day && day.length === 10) return { go: () => router.push({ pathname: '/day/[day]', params: { day } }), hint: 'Opens the day it happened' };
+  if (day && day.length === 10) return { go: () => goTo({ pathname: '/day/[day]', params: { day } }), hint: 'Opens the day it happened' };
   return null;
 }
 

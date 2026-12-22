@@ -41,6 +41,7 @@ import {
 import { keptName } from '../../../../core/same.ts';
 import { pairs, type Pair } from '../../../../core/twin.ts';
 import { Lines } from '../../../../ui/ask/lines';
+import { goTo } from '../../../../ui/go';
 import { Avatar, Button, Card, Screen, T, whole } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
 import { Fold } from '../../../../ui/me/parts';
@@ -168,7 +169,7 @@ export default function PersonPage() {
           <Button
             title={button.title}
             icon="message"
-            onPress={() => router.push({ pathname: '/ask', params: button.first ? { reply: person.name, first: '1' } : { reply: person.name } })}
+            onPress={() => goTo({ pathname: '/ask', params: button.first ? { reply: person.name, first: '1' } : { reply: person.name } })}
           />
           <T style={{ textAlign: 'center' }}>Only a draft, for me to read. Nothing is sent.</T>
         </View>

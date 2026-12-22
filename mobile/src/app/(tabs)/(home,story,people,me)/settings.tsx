@@ -4,11 +4,13 @@
 
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 
 import { SAMPLE_PERSON } from '../../../core/sample.ts';
 import { Group, Icon, IconTile, Row, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
+import { canLock, mayTurnOff, turnOn } from '../../../ui/Lock';
 import { Choice, Choices, Section } from '../../../ui/me/parts';
 import { useColors } from '../../../ui/theme';
 
@@ -20,7 +22,14 @@ const LOOKS: [string, 'phone' | 'dark' | 'light'][] = [
 ];
 
 export default function Settings() {
-  const { startAgain, source, usesPhotos, startWithSample, startWithPhotos, canReadPhotos, readAgain, look, changePrefs } = useLife();
+  const { startAgain, source, usesPhotos, startWithSample, startWithPhotos, canReadPhotos, readAgain, look, changePrefs, locked } = useLife();
+  const [lockSaid, setLockSaid] = useState<string | null>(null);
+  const setLock = async (on: boolean) => {
+    if (on === locked) return;
+    const no = on ? await turnOn() : (await mayTurnOff()) ? null : 'The lock is still on.';
+    setLockSaid(no);
+    if (!no) changePrefs({ lock: on });
+  };
   const sample = source === 'sample';
   const c = useColors();
   const startOver = () =>
@@ -49,6 +58,34 @@ export default function Settings() {
           </Choices>
         </View>
       </Group>
+
+      {canLock ? (
+        <>
+          <Section>Lock</Section>
+          <Group>
+            <View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 10 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+                <IconTile name="lock" tint="place" />
+                <View style={{ flex: 1, gap: 1 }}>
+                  <T>Ask who I am before it opens</T>
+                  <T kind="tiny" soft>
+                    My face, my fingerprint or the phone&apos;s passcode. It asks again after a minute away.
+                  </T>
+                </View>
+              </View>
+              <Choices pick>
+                <Choice title="On" label="Lock: On" on={locked} onPress={() => void setLock(true)} />
+                <Choice title="Off" label="Lock: Off" on={!locked} onPress={() => void setLock(false)} />
+              </Choices>
+              {lockSaid ? (
+                <T kind="small" soft>
+                  {lockSaid}
+                </T>
+              ) : null}
+            </View>
+          </Group>
+        </>
+      ) : null}
 
       {!sample && usesPhotos ? (
         <>

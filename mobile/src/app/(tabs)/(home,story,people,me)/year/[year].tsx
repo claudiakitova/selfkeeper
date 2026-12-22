@@ -22,6 +22,7 @@ import {
   yearHome,
   yearLead,
 } from '../../../../core/story.ts';
+import { goTo } from '../../../../ui/go';
 import { Button, Screen, T } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
 import { NoteLine } from '../../../../ui/parts';
@@ -158,7 +159,7 @@ export default function Year() {
           title={`Add a note for ${year.year}`}
           icon="note"
           kind="quiet"
-          onPress={() => router.push({ pathname: '/note', params: { date: year.year } })}
+          onPress={() => goTo({ pathname: '/note', params: { date: year.year } })}
         />
       </Section>
 
@@ -203,7 +204,7 @@ export default function Year() {
                     title={MONTH_NAMES[Number(month.month.slice(5)) - 1]}
                     extra={careOf(mine, month.month)?.line || undefined}
                     hint="Opens the month. It asks me first."
-                    onPress={() => router.push(`/month/${month.month}`)}
+                    onPress={() => goTo(`/month/${month.month}`)}
                   />
                 );
               }
@@ -217,7 +218,7 @@ export default function Year() {
                   title={MONTH_NAMES[Number(month.month.slice(5)) - 1]}
                   extra={line || undefined}
                   hint="Opens the month"
-                  onPress={() => router.push(`/month/${month.month}`)}
+                  onPress={() => goTo(`/month/${month.month}`)}
                 />
               );
             })}

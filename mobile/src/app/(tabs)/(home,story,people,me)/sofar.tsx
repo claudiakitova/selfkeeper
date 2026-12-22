@@ -3,7 +3,6 @@
 // here and not on Me. It opens from "My life so far" on Me. A first or most that my marks keep out (someone who has
 // died or that I keep quiet, a time I keep with care) is left out, not replaced (core/me.ts: soFarShown).
 
-import { router } from 'expo-router';
 import { useMemo } from 'react';
 
 import { count, span, when } from '../../../core/dates.ts';
@@ -11,6 +10,7 @@ import { tripPlaces } from '../../../core/life.ts';
 import { endsLine, keptKinds, soFarShown } from '../../../core/me.ts';
 import { lifeSoFar } from '../../../core/moments.ts';
 import { dataEnd } from '../../../core/today.ts';
+import { goTo } from '../../../ui/go';
 import { Button, Card, Group, Row, Screen, T, type IconName } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { Section } from '../../../ui/me/parts';
@@ -43,7 +43,7 @@ export default function SoFar() {
           <T kind="small" soft>
             The numbers show here once Selfkeeper has read my photos or a download.
           </T>
-          <Button title="Add to my digital self" onPress={() => router.push('/more')} />
+          <Button title="Add to my digital self" onPress={() => goTo('/more')} />
         </Card>
       </Screen>
     );
@@ -101,7 +101,7 @@ export default function SoFar() {
                   tint={item.tint}
                   title={item.text}
                   detail={item.label}
-                  onPress={open ? () => router.push(open as never) : undefined}
+                  onPress={open ? () => goTo(open as never) : undefined}
                   last={i === firsts.length - 1}
                 />
               );

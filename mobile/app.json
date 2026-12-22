@@ -69,6 +69,12 @@
       "./plugins/with-on-device-model.js",
       "expo-font",
       [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Selfkeeper asks for your face only to open the app, when you turn on its lock. The phone checks it and tells the app only yes or no."
+        }
+      ],
+      [
         "expo-speech-recognition",
         {
           "microphonePermission": "Selfkeeper listens only when you tap the microphone in Ask, and turns your question into text on this phone. Your voice is not saved or sent anywhere.",

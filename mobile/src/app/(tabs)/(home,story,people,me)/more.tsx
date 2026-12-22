@@ -3,7 +3,7 @@
 // to where they start (the service's page in the browser, or the WhatsApp or Google Maps app), and "Add the file" to
 // bring the download in. Selfkeeper reads it on the phone and keeps only the text parts.
 
-import { router, type Href } from 'expo-router';
+import { type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
@@ -11,6 +11,7 @@ import { count, localDay, thousands, when } from '../../../core/dates.ts';
 import { nextWords, stages, STAGES, type Stage } from '../../../core/me.ts';
 import { alsoIn, building, inWords, showBar, toldLine, type Part } from '../../../core/progress.ts';
 import { SOURCES, waitingLine, type Opener, type Source } from '../../../core/sources.ts';
+import { goTo } from '../../../ui/go';
 import { Button, Card, Chip, Group, Icon, IconTile, Label, Screen, T, type IconName } from '../../../ui/kit';
 import { android } from '../../../ui/device';
 import { useLife } from '../../../ui/LifeContext';
@@ -54,7 +55,7 @@ export default function More() {
         {showBar(built) ? <Bar done={built.done} total={built.total} track={c.card} /> : null}
         {others ? <T kind="small">{others}</T> : null}
         {/* what no service has: what I told it myself, or that only I can tell it, opening today's question */}
-        <Pressable accessibilityRole="button" accessibilityHint="Opens today's question and what I told it" style={{ minHeight: 44, justifyContent: 'center' }} onPress={() => router.push('/question' as Href)}>
+        <Pressable accessibilityRole="button" accessibilityHint="Opens today's question and what I told it" style={{ minHeight: 44, justifyContent: 'center' }} onPress={() => goTo('/question' as Href)}>
           <T kind="small">
             {told || 'Some things only I can tell it, like where I was born.'}{' '}
             <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
