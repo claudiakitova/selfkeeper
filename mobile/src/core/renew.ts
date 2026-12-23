@@ -9,12 +9,14 @@ import { CHATS, type Amount, type Holding, type Newer } from './newer.ts';
 import type { FileLife } from './readers.ts';
 import { askedOn, copyStands, SOURCES, WAITS, type Source, type SourceState } from './sources.ts';
 import { speaksToday } from './thisday.ts';
-import { addMonths, STALE } from './today.ts';
+import { addMonths } from './today.ts';
 
 /** What I put off: the id of a service ("Skip it this time"), "today" (Today's card) or "look:google" (no email yet) →
  * the day it may come back. */
 export type PutOff = Record<string, string>;
 
+/** A copy that ends more than this many months ago is not up to date. Today says nothing about it before today.ts: STALE. */
+export const FRESH = 1;
 /** Today's card comes after this many months, and stays away for this many after "Not now". */
 export const CARD_AFTER = 6;
 export const NOT_NOW = 3;
@@ -28,7 +30,7 @@ export type Round = {
   worth: Row[];
   /** old too, but little new is to be expected, or I skipped it this time */
   canWait: Row[];
-  /** newer than three months */
+  /** up to date: it goes to within a month of today */
   fresh: Row[];
   /** I asked for a newer copy and it isn't in yet */
   asked: Row[];
@@ -110,13 +112,15 @@ export function waitWords(source: Source): string {
 export function round(all: Holding[], later: PutOff, today: string, mine: Mine = {}): Round {
   const out: Round = { worth: [], canWait: [], fresh: [], asked: [] };
   const brings = new Map<string, number>();
-  const stale = addMonths(today, -STALE);
+  const stale = addMonths(today, -FRESH);
   for (const holding of all) {
     const source = SOURCES.find((one) => one.id === holding.id);
     if (!source) continue;
     const { id, last, latest, added } = holding;
     const row: Row = { source, holding, to: last ? `to ${shortMonth(last)}` : '', detail: `${whatItHas(holding, mine)}. ${waitWords(source)}` };
-    const upTo = last?.length === 10 ? last : (latest ?? last); // a job has only its month: its copy is as old as the day I added it
+    // a job has only its month: its copy is as old as the day I added it, unless it came in the file from my computer,
+    // which says nothing of when I downloaded it there
+    const upTo = last?.length === 10 || holding.computer ? last : (latest ?? last);
     if (holding.askedAgain) out.asked.push(row);
     else if (upTo && upTo >= stale) out.fresh.push(row);
     else if (isPutOff(later, id, today)) out.canWait.push({ ...row, detail: `${whatItHas(holding, mine)}. Skipped this time` });
@@ -187,7 +191,7 @@ export type Ending = { title: string; last: string };
  */
 export function ending(files: Pick<FileLife, 'held'>, worth: Row[], today: string): Ending | null {
   if (!worth.length) return null;
-  const stale = addMonths(today, -STALE);
+  const stale = addMonths(today, -FRESH);
   const kinds = new Set(worth.flatMap(({ source }) => source.reads));
   const found: { name: string; many: boolean; last: string }[] = [];
   for (const { name, many, is } of TOPICS) {

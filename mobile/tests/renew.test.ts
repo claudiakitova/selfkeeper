@@ -63,6 +63,18 @@ test('worth adding now goes by how much a service held in its last year and how 
   assert.equal(expected(holding('facebook', '2015-08-01', 900), TODAY), 0);
 });
 
+test('up to date means within a month: October is not up to date in December', () => {
+  const day = '2026-12-23';
+  const at = (last: string, more = {}) => round([holding('spotify', last, 4000, { added: day, latest: day, ...more })], {}, day);
+  assert.deepEqual([ids(at('2026-10-14').fresh), ids(at('2026-10-14').worth)], [[], ['spotify']]);
+  assert.deepEqual(ids(at('2026-12-01').fresh), ['spotify']);
+  const jobs = (computer: boolean) => round([holding('linkedin', '2024-06', 1, { added: day, latest: day, computer })], {}, day);
+  assert.deepEqual([ids(jobs(false).fresh), ids(jobs(true).fresh), ids(jobs(true).canWait)], [['linkedin'], [], ['linkedin']]);
+  const music = holding('spotify', '2026-10-14', 4000);
+  assert.equal(ending(held([music]), round([music], {}, day).worth, day)?.title, 'My music ends in October 2026');
+  assert.equal(todayCard(held([music]), round([music], {}, day), '2026-10-14', {}, day, true), null, 'Today says nothing about it yet');
+});
+
 test('Google Maps Timeline is first when its copy is old, and only then', () => {
   const places = holding('timeline', '2025-08-20', 3);
   const now = round([...ALL, places], {}, TODAY);
