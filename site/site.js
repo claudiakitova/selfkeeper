@@ -141,7 +141,7 @@
   // A phone's browser also says "resize" each time its own bar comes or goes: the row is as it was then, and stays where it is.
   let size = '';
   const sized = () => `${road.clientWidth} ${road.scrollWidth}`;
-  addEventListener('resize', () => {
+  const fit = () => {
     if (sized() === size) return;
     const [year, place, count] = [now, here, places.length];
     stop();
@@ -149,9 +149,13 @@
     size = sized();
     road.scrollLeft = places[places.length === count ? place : placeOf(year)].at;
     show();
-  });
+  };
+  addEventListener('resize', fit);
   measure();
   size = sized();
   road.scrollLeft = places[placeOf(2)].at; // it opens on 2021, with Lisbon beside it and years on both sides
   show();
+  // The row changes without a "resize" too: when the letters come, and when the page gets its scroll bar.
+  if (document.fonts) document.fonts.ready.then(fit);
+  if ('ResizeObserver' in window) new ResizeObserver(fit).observe(road);
 })();

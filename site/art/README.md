@@ -2,7 +2,7 @@
 
 The number at the end of a name is the picture's width in pixels. Each picture comes in two sizes, and the browser takes the one it needs.
 
-- `2019` to `2025`: Mira's years. 2026 has no drawing yet, only words. `gull` is the bird of 2023, which moves by itself.
+- `2019` to `2026`: Mira's years. `gull` is the bird of 2023, which moves by itself.
 - `mira` and `cat`: the first screen. They are two files of one drawing, and the cat is .64 of Mira's height.
 - `pixel`, `tram` and `shelf`: the answers.
 - `grandpa`: the people section.

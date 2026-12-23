@@ -186,7 +186,6 @@ img { display: block; max-width: 100%; height: auto; }
 .trip li { display: block; min-width: 0; padding: .4rem 0 .45rem; border-top: 2px solid var(--rule); font-size: 1.125rem; font-weight: 650; line-height: 1.25; }
 .trip li small { display: block; font-weight: 400; }
 
-#y2026 .view { width: 21rem; margin-top: auto; }
 
 /* ---------- 8b. ahead: what the phone app guesses, in the shapes it has there: the pink card with bars, a bet, and three guesses with ten dots each ---------- */
 .ahead { padding-top: var(--part); }
@@ -383,7 +382,6 @@ main.text .date { opacity: .8; margin: 1.2em 0 2em; }
   .told h3 { font-size: 3.4rem; }
   .told > div { margin-top: .6rem; }
 
-  #y2026 .view { width: min(90vw, 26rem); }
 
   .ahead .lead { margin-bottom: 1.4rem; }
   .guesses { grid-template-columns: minmax(0, 1fr); gap: 16px; } .side { gap: 16px; }
