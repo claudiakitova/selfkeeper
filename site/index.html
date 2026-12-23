@@ -3,92 +3,305 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Selfkeeper</title>
-<meta name="description" content="Selfkeeper builds your digital self from your photos, chats, posts and music: everything about you in one place that you own. Free and open source, on your computer and your phone.">
+<title>Selfkeeper: your digital self</title>
+<meta name="description" content="Selfkeeper is a free, open-source app that puts your photos, chats, posts and notes together. You can read your life, ask about it and correct it. On your computer and your phone.">
 <meta property="og:title" content="Selfkeeper">
-<meta property="og:description" content="Your digital self: everything about you in one place that you own">
+<meta property="og:description" content="A free app that puts your photos, chats, posts and notes together. You can read your life, ask about it and correct it.">
+<meta property="og:type" content="website">
 <meta property="og:image" content="https://selfkeeper.app/img/social-preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Selfkeeper, a free app: your digital self">
 <meta property="og:url" content="https://selfkeeper.app/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f6ebd8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#152032" media="(prefers-color-scheme: dark)">
 <link rel="canonical" href="https://selfkeeper.app/">
 <link rel="icon" href="/img/logo.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="/favicon.png">
+<link rel="preload" href="/font/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
+<script src="/site.js" defer></script>
 </head>
-<body>
+<body class="home">
 
-<nav>
-  <div class="wrap">
-    <a href="/"><img class="light" src="/img/lockup.svg" alt="Selfkeeper"><img class="dark" src="/img/lockup-dark.svg" alt="Selfkeeper"></a>
-    <ul>
-      <li><a href="#computer">Computer</a></li>
-      <li><a href="#phone">Phone</a></li>
-      <li><a href="#help">Help</a></li>
-      <li><a href="/privacy/">Privacy</a></li>
-      <li><a href="https://github.com/claudiakitova/selfkeeper">GitHub</a></li>
-    </ul>
-  </div>
-</nav>
+<a class="skip" href="#main">Skip the menu</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-me" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2"/><circle cx="12" cy="9.8" r="3"/><path d="M6 18.6c1.4-2.4 3.5-3.5 6-3.500s4.6 1.1 6 3.5"/></symbol>
+  <symbol id="i-today" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15.5" rx="2.5"/><path d="M4 10h16M8.5 2.800V6M15.5 2.800V6"/><rect x="7.5" y="13" width="3.5" height="3.5" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-story" viewBox="0 0 24 24"><path d="M12 6.500C10 5 7 4.5 3 4.800v13.400c4-.3 7 .2 9 1.8 2-1.6 5-2.1 9-1.800V4.800c-4-.3-7 .2-9 1.700zM12 6.500V20"/></symbol>
+  <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.3"/><path d="M2.8 19c.5-3.3 3-5 6.2-5s5.7 1.7 6.2 5zM15.5 5.400a3.3 3.3 0 0 1 0 6.200M17.5 14.500c2 .7 3.3 2.2 3.7 4.5"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H4.500M11 5l-7 7 7 7"/></symbol>
+  <symbol id="i-go" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-find" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="M14.5 14.500L21 21"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20C5 14.5 3.5 11.7 3.5 9A4.5 4.5 0 0 1 12 6.8 4.5 4.5 0 0 1 20.5 9c0 2.7-1.5 5.5-8.5 11z"/></symbol>
+  <symbol id="i-talk" viewBox="0 0 24 24"><path d="M3 4h13v9H6.500L3 16.500zM19 8.500h2V21l-3.5-3.500H8V16"/></symbol>
+</svg>
 
-<header>
+<!-- menu -->
+<header class="bar-top">
   <div class="wrap">
-    <h1>Your digital self</h1>
-    <p>Your photos, chats and posts are held by a dozen companies. Selfkeeper brings them home and puts them together into your digital self: everything about you in one place that you own. It's free and open source, and it sends your data nowhere unless you choose to: for example, to Google Gemini for written answers on your computer.</p>
+    <a class="logo" href="/"><picture><source media="(prefers-color-scheme: dark)" srcset="/img/lockup-dark.svg"><img src="/img/lockup.svg" width="172" height="33" alt="Selfkeeper"></picture></a>
+    <nav aria-label="Menu">
+      <a href="/#phone">Phone</a>
+      <a href="/#computer">Computer</a>
+      <a href="/#privacy">Privacy</a>
+      <a href="/#help">Help</a>
+      <a class="out" href="https://github.com/claudiakitova/selfkeeper">GitHub</a>
+    </nav>
   </div>
 </header>
+<!-- /menu -->
 
-<main class="wrap">
-  <section id="computer">
+<main id="main">
+
+<!-- Everything Mira wrote or was told, and every picture of her life, is in this file only. The words in q tags are checked
+     against her data by tests/test_site.py. The pictures are in site/art/. -->
+
+<section class="hero leaf">
+  <div class="wrap">
+    <div class="words">
+      <h1>Your <span>digital self</span></h1>
+      <p class="lead">Selfkeeper is an app that puts your photos, chats, posts and notes together, so you can read your life, ask about it and correct it.</p>
+      <div class="ways">
+        <p class="way for-computer"><a class="button" href="#computer">Get the computer app</a><small>For Windows and Mac</small></p>
+        <p class="way for-phone"><a class="button" href="#phone">Try the phone app</a><small>Not in the stores yet</small></p>
+      </div>
+      <p class="free">Free and open source</p>
+      <p class="who">Mira Novak, shown here, is made up.</p>
+    </div>
+    <div class="stage">
+      <div class="phone"><div class="screen" role="img" aria-label="The app's first page, called Me. Mira Novak, my digital self, since 2019. I live in Berlin. My people: Anna, Leo and Grandpa. I work at Lumen Studio as a senior designer. Below is a field to ask myself a question.">
+        <div class="app">
+          <div class="row" style="gap:calc(16*var(--u))"><span class="face" style="--d:calc(72*var(--u))">MN</span><div><p style="font-size:calc(26*var(--u));font-weight:700;line-height:1.2;letter-spacing:-.015em">Mira Novak</p><p class="s">My digital self, since 2019</p></div></div>
+          <div class="card note"><p style="font-size:calc(15*var(--u))">Mira Novak is made up. I can look around and try things here.</p></div>
+          <p style="margin-top:calc(22*var(--u))">I live in Berlin.</p><p class="t">From my homes, as of Aug 2025</p>
+          <p style="margin-top:calc(14*var(--u))">My people: Anna, Leo and Grandpa.</p><p class="t">From my chats, as of Aug 2025</p>
+          <p style="margin-top:calc(14*var(--u))">I work at Lumen Studio as a senior designer.</p><p class="t">From LinkedIn, started in Jun 2024</p>
+          <p class="s" style="margin-top:calc(14*var(--u))">Is this right? A tap on a line lets me keep it or fix it.</p>
+          <p class="red" style="margin-top:calc(16*var(--u));font-size:calc(15*var(--u))">+&ensp;Add a line about me</p>
+          <div class="card row" style="margin-top:calc(20*var(--u));border:calc(2*var(--u)) solid var(--accent);color:var(--soft)"><svg style="color:var(--accent)"><use href="#i-find"/></svg><span>Ask myself</span></div>
+          <span class="chip">Tell me something I forgot</span>
+          <span class="chip">What did Daniel write to me?</span>
+          <span class="chip">How many countries have I been to?</span>
+          <div class="card row"><span class="face" style="--d:calc(30*var(--u));border-radius:calc(8*var(--u))"><svg style="width:60%;height:60%"><use href="#i-heart"/></svg></span><div><p>I'm having a hard day</p><p class="t">Who I am, who to call, my notes to myself</p></div><svg class="go"><use href="#i-go"/></svg></div>
+        </div>
+        <div class="tabs"><span class="on"><svg><use href="#i-me"/></svg>Me</span><span><svg><use href="#i-today"/></svg>Today</span><span><svg><use href="#i-story"/></svg>My story</span><span><svg><use href="#i-people"/></svg>People</span></div>
+      </div></div>
+      <img class="cat" src="/art/cat-300.webp" width="300" height="522" alt="">
+      <img class="mira" src="/art/mira-880.webp" srcset="/art/mira-440.webp 440w, /art/mira-880.webp 880w" sizes="(max-width: 900px) 220px, 27vw" width="880" height="733" alt="Mira sitting on the ground, looking at her phone, which is taller than she is. Her cat Pixel sits on top of it.">
+    </div>
+  </div>
+</section>
+
+<section class="ask cut">
+  <div class="wrap">
+    <h2 id="ask">Ask about your own life</h2>
+    <p class="lead">Choose a question to see what the app answers Mira.</p>
+    <fieldset aria-labelledby="ask">
+      <input class="vh" type="radio" name="q" id="q1" checked>
+      <input class="vh" type="radio" name="q" id="q2">
+      <input class="vh" type="radio" name="q" id="q3">
+      <input class="vh" type="radio" name="q" id="q4">
+      <div class="questions">
+        <label for="q1">When did we get Pixel?</label>
+        <label for="q2">How many countries have I been to?</label>
+        <label for="q3">Tell me something I forgot</label>
+        <label for="q4">Where was I born?</label>
+      </div>
+      <div class="answers" aria-live="polite">
+        <div class="answer a1">
+          <div class="say"><p>On Mar 9, 2024, my note says: “<q>Adopted Pixel the cat</q>.”</p><small>from my note</small></div>
+          <div class="wide"><img src="/art/pixel-640.webp" srcset="/art/pixel-640.webp 640w, /art/pixel-1280.webp 1280w" sizes="(max-width: 900px) 92vw, 50vw" width="1280" height="672" loading="lazy" decoding="async" alt="Pixel, a black cat, asleep on a yellow cushion"></div>
+        </div>
+        <div class="answer a2">
+          <div class="say"><p>I went to 4 countries on my trips: Poland, Portugal, Turkey and Japan.</p><small>counted from my data</small></div>
+          <div class="wide lands"><ul><li>Poland <small>2019</small></li><li>Portugal <small>2021</small></li><li>Turkey <small>2023</small></li><li>Japan <small>2025</small></li></ul><img src="/art/tram-400.webp" srcset="/art/tram-400.webp 400w, /art/tram-740.webp 740w" sizes="(max-width: 900px) 45vw, 24vw" width="740" height="870" loading="lazy" decoding="async" alt="A yellow tram in Lisbon"></div>
+        </div>
+        <div class="answer a3">
+          <div class="say"><p>On Mar 2, 2019 I wrote: <q>First day at the bookshop. Smells like paper and coffee.</q></p><small>from my own words</small></div>
+          <div class="wide low"><img src="/art/shelf-640.webp" srcset="/art/shelf-640.webp 640w, /art/shelf-1280.webp 1280w" sizes="(max-width: 900px) 80vw, 40vw" width="1280" height="958" loading="lazy" decoding="async" alt="Mira putting a book on a shelf"></div>
+        </div>
+        <div class="answer a4">
+          <div class="say"><p>I don't know yet.</p><small>My data doesn't say where I was born.</small></div>
+          <div class="wide blank"><p>You can write the answer down. The app has it the next time you ask.</p></div>
+        </div>
+      </div>
+    </fieldset>
+  </div>
+</section>
+
+<section class="years leaf cut b" id="years">
+  <div class="wrap head">
+    <h2>Your story, year by year</h2>
+    <p class="lead">Every year opens into its months, with your photos and what you wrote.</p>
+  </div>
+  <nav class="wrap picker" aria-label="Years">
+    <button class="step" type="button" aria-label="The year before" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button>
+    <div class="rule"><a href="#y2019">2019</a><a href="#y2020">2020</a><a href="#y2021">2021</a><a href="#y2022">2022</a><a href="#y2023">2023</a><a href="#y2024">2024</a><a href="#y2025">2025</a><i></i></div>
+    <button class="step" type="button" aria-label="The year after" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 5l7 7-7 7"/></svg></button>
+  </nav>
+  <ol class="road" tabindex="0" aria-label="Mira's years, 2019 to 2025">
+    <li id="y2019" style="--a:0.698;--k:1">
+      <div class="view"><img src="/art/2019-480.webp" srcset="/art/2019-480.webp 480w, /art/2019-960.webp 960w" sizes="(max-width: 900px) 86vw, 30vw" width="960" height="1376" loading="lazy" decoding="async" alt="Mira on a stool, putting books on a tall shelf"></div>
+      <div class="told"><h3>2019</h3><div><p>Started at the bookshop.</p><p class="own"><q>Shelving poetry today. Best part of the job.</q> <small>May 4, 2019</small></p></div></div>
+    </li>
+    <li id="y2020" style="--a:0.8;--k:0.96">
+      <div class="view"><img src="/art/2020-480.webp" srcset="/art/2020-480.webp 480w, /art/2020-960.webp 960w" sizes="(max-width: 900px) 86vw, 30vw" width="960" height="1200" loading="lazy" decoding="async" alt="Mira in an apron, frowning at a loaf that came out flat"></div>
+      <div class="told"><h3>2020</h3><div><p>First design job.</p><p class="own"><q>Week four at home. Baking bread like everyone else.</q> <small>Apr 11, 2020</small></p></div></div>
+    </li>
+    <li id="y2021" class="far" style="--a:0.921;--k:0.96">
+      <div class="view"><img src="/art/2021-480.webp" srcset="/art/2021-480.webp 480w, /art/2021-960.webp 960w" sizes="(max-width: 900px) 86vw, 30vw" width="960" height="1042" loading="lazy" decoding="async" alt="Mira on a steep street in Lisbon, watching a yellow tram"></div>
+      <div class="trip" id="trip">
+        <p class="name">Lisbon and Sintra, 9&nbsp;days in August</p>
+        <ul>
+          <li><small>Aug 14</small> <q>Pastéis de nata, day one of many</q></li>
+          <li><small>Aug 16</small> <q>Lisbon, you have my heart.</q></li>
+          <li><small>Aug 17</small> Sintra</li>
+        </ul>
+      </div>
+      <div class="told"><h3>2021</h3><div><p>Met Leo. Lisbon and Sintra.</p><p class="own">The app finds a trip from the days and places of your photos, and adds what you wrote there.</p></div></div>
+    </li>
+    <li id="y2022" style="--a:1.086;--k:0.8">
+      <div class="view"><img src="/art/2022-480.webp" srcset="/art/2022-480.webp 480w, /art/2022-960.webp 960w" sizes="(max-width: 900px) 86vw, 30vw" width="960" height="884" loading="lazy" decoding="async" alt="Mira and Leo sitting on the floor in front of moving boxes and two desks"></div>
+      <div class="told"><h3>2022</h3><div><p>Moved in with Leo. Lisbon and Cascais.</p><p class="own"><q>Boxes everywhere. We wanted a home with room for both our desks.</q> <small>Apr 2, 2022</small></p></div></div>
+    </li>
+    <li id="y2023" style="--a:0.907;--k:0.94">
+      <div class="view"><img src="/art/2023-480.webp" srcset="/art/2023-480.webp 480w, /art/2023-960.webp 960w" sizes="(max-width: 900px) 86vw, 30vw" width="960" height="1058" loading="lazy" decoding="async" alt="Mira at the rail of a ferry in Istanbul, with a glass of tea"><img class="gull" src="/art/gull-180.webp" width="180" height="106" loading="lazy" decoding="async" alt=""></div>
+      <div class="told"><h3>2023</h3><div><p>Grandpa turned 90. Istanbul.</p><p class="own"><q>Istanbul ferries are the best commute in the world.</q> <small>May 22, 2023</small></p></div></div>
+    </li>
+    <li id="y2024" class="far" style="--a:3.405;--k:0.7">
+      <div class="view"><img src="/art/2024-1100.webp" srcset="/art/2024-1100.webp 1100w, /art/2024-2200.webp 2200w" sizes="(max-width: 900px) 266vw, 83vw" width="2200" height="646" loading="lazy" decoding="async" alt="Mira lying on the floor, looking at a red sofa. Two yellow eyes and a paw show under it."><i class="stop" style="left:21.6%"></i><i class="stop" style="left:64.9%"></i><i class="lid"></i><i class="lid two"></i></div>
+      <div class="told"><h3>2024</h3><div><p>Adopted Pixel the cat. Started at Lumen Studio.</p><p class="own"><q>Brought Pixel home. She hid under the sofa for three hours.</q> <small>Mar 9, 2024</small></p></div></div>
+    </li>
+    <li id="y2025" style="--a:0.759;--k:1">
+      <div class="view"><img src="/art/2025-480.webp" srcset="/art/2025-480.webp 480w, /art/2025-960.webp 960w" sizes="(max-width: 900px) 86vw, 30vw" width="960" height="1264" loading="lazy" decoding="async" alt="Mira with a backpack under a cherry tree, looking up"></div>
+      <div class="told"><h3>2025</h3><div><p>Two weeks in Japan.</p><p class="own"><q>Cherry blossoms, finally</q> <small>Apr 8, 2025</small></p></div></div>
+    </li>
+  </ol>
+</section>
+
+<section class="people">
+  <div class="table leaf">
+    <h2>Your people, in their own words</h2>
+    <p class="lead">Each person has a page: when you last wrote, the kind things they wrote to you, and how you met, if you ever wrote it down.</p>
+    <figure><img src="/art/grandpa-640.webp" srcset="/art/grandpa-640.webp 640w, /art/grandpa-1280.webp 1280w" sizes="(max-width: 900px) 92vw, 48vw" width="1280" height="870" loading="lazy" decoding="async" alt="Mira and Grandpa at a table with a small birthday cake"><figcaption><q>Grandpa turned 90 today.</q> <small>Jun 18, 2023</small></figcaption></figure>
+  </div>
+  <div class="words cut b">
+    <ul class="said">
+      <li><q>Love you, sweetheart</q><small>Grandpa, Aug 16, 2025</small></li>
+      <li><q>I miss you</q><small>Leo, Feb 1, 2025</small></li>
+      <li><q>Good night, my dear</q><small>Mom, Jul 2, 2025</small></li>
+    </ul>
+    <div class="before">
+      <p class="lead">When you don't know what to answer, the app shows how you answered a message like this before.</p>
+      <div class="pair">
+        <p><q>Did you feed Pixel?</q><small>Leo, Aug 26, 2025</small></p>
+        <p class="mine"><q>twice. she says it was once</q><small>What Mira answered</small></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="hard cut b">
+  <div class="night"><picture><source media="(max-width: 900px)" srcset="/art/night-small-780.webp" width="780" height="774"><img src="/art/night-1280.webp" srcset="/art/night-1280.webp 1280w, /art/night-2000.webp 2000w" sizes="100vw" width="1280" height="663" loading="lazy" decoding="async" alt="A house at night. One window is lit: Mira sits there with a cup, and Pixel is on the sill."></picture><picture class="off"><source media="(max-width: 900px)" srcset="/art/night-off-small-780.webp" width="780" height="774"><img src="/art/night-off-1280.webp" srcset="/art/night-off-1280.webp 1280w, /art/night-off-2000.webp 2000w" sizes="100vw" width="1280" height="663" loading="lazy" decoding="async" alt=""></picture></div>
+  <div class="wrap">
+    <h2>A quiet page for a hard day</h2>
+    <p class="lead">It says who you are, what day it is and who your people are, in large letters. On a better day, you can leave a note there for yourself.</p>
+  </div>
+</section>
+
+<section id="privacy" class="yours cut">
+  <div class="wrap">
+    <h2>The phone app sends nothing anywhere</h2>
+    <div class="facts">
+      <p>What it reads stays on your phone. If your phone's own backup is on, the backup includes what the app keeps.</p>
+      <p>The computer app sends nothing unless you choose to: for example, to Google Gemini for written answers.</p>
+      <p>You can delete everything from the phone app at any time, in its settings. There is no account, and there are no ads.</p>
+    </div>
+    <p class="more"><a href="/privacy/">Privacy policy of the phone app</a> <a href="https://github.com/claudiakitova/selfkeeper">The code, on GitHub</a></p>
+  </div>
+</section>
+
+<div class="start">
+<section id="computer" class="computer cut b">
+  <div class="wrap">
     <h2>On your computer</h2>
-    <p>The app for Windows and Mac makes one page of your life, by year and month: where you were, who you talked to, and what you posted, listened to, read and watched.</p>
+    <p class="lead">The app for Windows and Mac makes one page of your life, by year and month.</p>
+    <div class="window" role="img" aria-label="The page the computer app makes, open at 2024. In March, Mira adopted Pixel the cat. In June, she started as Senior Designer at Lumen Studio.">
+      <div class="title"><i></i><i></i><i></i><span>My life at a glance</span></div>
+      <div class="paper">
+        <p class="yr">2024</p>
+        <p>At home in Berlin. Talked most with Anna Berg, Leo Hart and Grandpa.</p>
+        <dl>
+          <dt>March</dt>
+          <dd><b><q>Adopted Pixel the cat</q></b></dd>
+          <dd><q>Brought Pixel home. She hid under the sofa for three hours.</q></dd>
+          <dt>June</dt>
+          <dd><b><q>Started as Senior Designer at Lumen Studio</q></b></dd>
+          <dd><q>First day at Lumen. Everyone was kind.</q></dd>
+        </dl>
+      </div>
+    </div>
     <ol>
       <li>Download the app and open it.</li>
-      <li>Under Get your data, ask each service for a copy of your data. Most email you when it's ready.</li>
+      <li>Ask each service for a copy of your data. The app shows you where.</li>
       <li>Choose the folder with your copies and press Make my page.</li>
-      <li>To ask a question about your life, type it in the same window.</li>
     </ol>
-    <div class="buttons">
-      <a class="main" href="https://github.com/claudiakitova/selfkeeper/releases/latest">Download</a>
-      <a href="https://github.com/claudiakitova/selfkeeper#readme">How it works</a>
-    </div>
-    <p class="soft">With Python, you can also install it with <code>pipx install lifekeeper</code>, its name until December 2026.</p>
-  </section>
+    <p><a class="button" href="https://github.com/claudiakitova/selfkeeper/releases/latest">Download for Windows or Mac</a></p>
+    <p class="small">The button opens the download page on GitHub. The app isn't signed, so your computer asks before it opens it. <a href="https://github.com/claudiakitova/selfkeeper#the-app-windows-mac">What to press</a></p>
+  </div>
+</section>
 
-  <section id="phone">
+<section id="phone" class="onphone cut">
+  <div class="wrap">
     <h2>On your phone</h2>
-    <p>The phone app, for iPhone and Android, starts with the day and place of your photos, then reads the copies of your data that you add. It shows your years month by month, your trips and your people, answers questions about your life, and helps you answer a message the way you write.</p>
-    <p>It's on its way to the App Store and Google Play. Until then, you can try it on an iPhone with the free Expo Go app, and on Android with a test version.</p>
-    <div class="buttons">
-      <a href="https://github.com/claudiakitova/selfkeeper/blob/main/docs/iphone-app.md">Try it on iPhone</a>
-      <a href="https://github.com/claudiakitova/selfkeeper/blob/main/docs/android-app.md">Try it on Android</a>
+    <p class="lead">The app for iPhone and Android starts with your photos: it reads the day and place of each one. You add your chats and posts when you like.</p>
+    <div class="phone"><div class="screen" role="img" aria-label="Leo Hart's page in the app. We last wrote on Aug 28, 2025. Leo wrote: Did you feed Pixel? I answered: twice. she says it was once. How we met, from my note of Mar 14, 2021: at Anna's birthday party. Below is a button, Help me answer Leo, and Leo's words to me.">
+      <div class="app">
+        <div class="bar"><svg><use href="#i-back"/></svg></div>
+        <div class="row" style="gap:calc(16*var(--u));margin-top:calc(10*var(--u))"><span class="face" style="--d:calc(72*var(--u));--c:var(--av-blue)">LH</span><p style="font-size:calc(26*var(--u));font-weight:700">Leo Hart</p></div>
+        <p class="s" style="color:var(--accent);margin-top:calc(22*var(--u))">Who is Leo to me?</p>
+        <p class="s" style="color:var(--accent);margin-top:calc(22*var(--u))">Add a phone number for Leo</p>
+        <div class="card" style="margin-top:calc(22*var(--u));font-size:calc(15*var(--u))"><p style="font-weight:600">We last wrote on Aug 28, 2025.</p><p class="s" style="margin-top:calc(8*var(--u))">Before that, on Aug 26, 2025:<br>Leo wrote: <q>Did you feed Pixel?</q></p><p style="font-size:calc(17*var(--u));margin:calc(4*var(--u)) 0">I answered: <q>twice. she says it was once</q></p><p>How we met, from my note of Mar 14, 2021: <q>Met Leo: At Anna's birthday party.</q></p></div>
+        <div class="big"><svg><use href="#i-talk"/></svg>Help me answer Leo</div>
+        <p class="s" style="text-align:center;margin-top:calc(9*var(--u))">I paste what Leo wrote, and see how I answered a message like it before. Nothing is sent.</p>
+        <p style="font-size:calc(21*var(--u));font-weight:700;margin-top:calc(22*var(--u))">Leo's words to me</p>
+        <div class="card"><p style="font-size:calc(15*var(--u));font-weight:600">Feb 1, 2025</p><p><q>I miss you</q></p><hr><p style="font-size:calc(15*var(--u));font-weight:600">Jan 17, 2023</p><p><q>Love you</q></p></div>
+      </div>
+      <div class="tabs"><span><svg><use href="#i-me"/></svg>Me</span><span><svg><use href="#i-today"/></svg>Today</span><span><svg><use href="#i-story"/></svg>My story</span><span class="on"><svg><use href="#i-people"/></svg>People</span></div>
+    </div></div>
+    <div class="soon">
+    <p>It's on its way to the App Store and Google Play. You can already try it, with some work:</p>
+    <ul class="try">
+      <li><b>iPhone</b><span>You need a computer on the same Wi-Fi, a free program called Node.js and a few commands to type.</span><a class="button second" href="https://github.com/claudiakitova/selfkeeper/blob/main/docs/iphone-app.md">Steps for iPhone</a></li>
+      <li><b>Android</b><span>You need to sign in to GitHub, download a test version and allow your phone to install it.</span><a class="button second" href="https://github.com/claudiakitova/selfkeeper/blob/main/docs/android-app.md">Steps for Android</a></li>
+    </ul>
     </div>
-  </section>
+  </div>
+</section>
+</div>
 
-  <section id="help">
+<section id="help" class="help cut">
+  <div class="wrap">
     <h2>Help</h2>
-    <p>For questions, problems or ideas, open an issue or start a discussion on GitHub. Both are public, so please don't paste your own data there.</p>
-    <div class="buttons">
-      <a href="https://github.com/claudiakitova/selfkeeper/issues">Issues</a>
-      <a href="https://github.com/claudiakitova/selfkeeper/discussions">Discussions</a>
-    </div>
-  </section>
+    <p><a href="https://github.com/claudiakitova/selfkeeper/issues">Report a problem</a> <a href="https://github.com/claudiakitova/selfkeeper/discussions">Ask a question</a></p>
+    <p class="small">Both open on GitHub, where everyone can read them, so please don't paste your own data there.</p>
+  </div>
+</section>
 
-  <section id="privacy">
-    <h2>Privacy</h2>
-    <p>Selfkeeper doesn't collect anything about you. It has no account, no analytics, no ads and no tracking.</p>
-    <div class="buttons">
-      <a href="/privacy/">Privacy policy for the phone app</a>
-    </div>
-  </section>
 </main>
 
-<footer>
+<!-- footer -->
+<footer class="cut b">
   <div class="wrap">
     <a href="https://github.com/claudiakitova/selfkeeper">GitHub</a>
-    <a href="/privacy/">Privacy</a>
-    <a href="https://nubifere.com/">Made by Claudia Kitova</a>
+    <a href="/privacy/">Privacy policy</a>
+    <a class="by" href="https://nubifere.com/">Made by Claudia Kitova</a>
   </div>
 </footer>
+<!-- /footer -->
 
 </body>
 </html>
