@@ -253,8 +253,13 @@ test('the marks cost no time on a life of real size', async () => {
     return performance.now() - start;
   };
   await time(NO_MARKS); // the word index is built once per list of lines, marks or not
-  const plain = Math.min(await time(NO_MARKS), await time(NO_MARKS));
-  const withMarks = Math.min(await time(heavy), await time(heavy));
+  let plain = Infinity;
+  let withMarks = Infinity;
+  // the best of a few turns: a busy computer slows one turn, a slow mark slows them all
+  for (let turn = 0; turn < 8 && !(turn > 1 && withMarks <= plain * 1.25 + 30); turn++) {
+    plain = Math.min(plain, await time(NO_MARKS));
+    withMarks = Math.min(withMarks, await time(heavy));
+  }
   assert.ok(withMarks <= plain * 1.25 + 30, `${Math.round(withMarks)} ms with my marks, ${Math.round(plain)} ms without`);
 });
 

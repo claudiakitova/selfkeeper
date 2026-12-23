@@ -10,36 +10,31 @@ If Google says the name is too close to another app's: **Selfkeeper: My Digital 
 
 ## Short description (80)
 
-Your photos, chats and posts as one life on your phone. It sends nothing.
+Ask about your own life: when you were in Lisbon, what Grandpa wrote to you.
 
 ## Full description (4,000)
 
-Selfkeeper puts your life together on your phone from what you already have: your photos, chats, posts, notes, music, sleep and mood. Your data is held by a dozen companies, and you only see it through their apps. Selfkeeper brings it into one place, for you to read, ask and correct.
+Selfkeeper is an app you can ask about your own life. It starts with your photos: from the day and place each one was taken, it works out your trips and the places you lived, which takes a minute or two. After that you can type "Where did I go in 2023?" or "How many countries have I been to?" and get a short answer.
 
-It starts with your photos. Selfkeeper reads the day and place of each one and works out your months, where you lived and your trips, in a minute or two. Then you ask each company for a copy of your data, and your chats, posts, music and more join as the copies arrive.
+Add a chat, and you can ask about people. "What did Grandpa write to me?" shows his words with their dates, and "When did I first write to Leo?" gives you the day. Under an answer you can see what it came from. If nothing you added has the answer, Selfkeeper says it doesn't know, and you can write it down for next time.
 
-Selfkeeper sends nothing anywhere. There's no account, no Selfkeeper server, no ads and no tracking. Your photos are never changed, and the app doesn't keep copies of them. Your phone's own backup includes what Selfkeeper keeps, if you have it on. You can lock the app with your face, your fingerprint or your phone's passcode.
+IN THE APP
+• Today: a memory from around this date in another year, birthdays coming up, and someone you haven't written to in a while.
+• My story: your years and months, and a page for every trip. You can name the chapters.
+• People: a page for each person, with kind things they wrote to you. If you don't know what to write back, it finds how you answered a message like that before. On phones with Gemini Nano it can draft the reply, and you send it yourself.
+• Me: a few lines about who you are, drafted from your life, for you to fix where they're wrong.
+• I'm having a hard day: a quiet page in large type with your people, one of them a tap away if you typed in the number, and a note you left yourself on a better day. Emergency numbers and crisis lines are there too.
 
-WHAT YOU SEE
-• Me: a few lines about who you are, drafted from your life and corrected by you, and one field to ask anything about your life.
-• Today: one memory from around this date in another year, one line about today that comes back next year, one question a day about what no service knows, birthdays coming up, and someone you haven't written to in a while.
-• My story: your life in chapters you can name, each year in one line, your trips with their own pages, and where you lived.
-• People: the few people who matter most at the top, a page for each person with their kind words to you, and the same person under two names joined into one.
+WHAT YOU ADD, AND HOW LONG IT TAKES
+Photos are enough to start. A photo gives a place only if the camera saved one.
+A WhatsApp chat can be added right away. For Google, Telegram, Facebook, Instagram, Spotify and others, you ask the company for a copy of your data, and Selfkeeper shows you the steps. Some copies are ready in minutes and most within a few days, but Instagram and Spotify can take up to a month.
 
-WHEN YOU ASK
-Type or say "When did I meet Leo?" or "Where did I go in 2023?" and get one short answer from your own notes, chats and posts, with the lines it came from. When your data doesn't know, it says so and lets you write the answer down. Three questions a day, made from your own life, are there to tap when you don't know what to ask. Russian questions are understood too. On phones with Gemini Nano, answers and draft replies are written on the phone.
+PRIVACY
+Selfkeeper sends nothing anywhere. It has no account, no ads and no tracking. It doesn't change your photos or keep copies of them. If your phone's backup is on, it includes what Selfkeeper keeps. You can lock the app with your face, your fingerprint or your phone's passcode, and delete everything in Settings.
 
-FOR A HARD DAY
-"I'm having a hard day" shows who you are, today's date, a note you wrote to yourself on a better day, and your people in large, calm type. A tap can call one of them, with a number you typed. "Something good" shows one kind message or photo at a time, with nothing to type. Urgent help has emergency numbers and crisis lines, and Ask shows them too when your words may mean you're in danger. You can mark someone who has died, keep someone out of what the app brings up by itself, or ask it to handle a year with care: then it stays closed until you open it.
+You can look around before you add anything. The app comes with the life of a made-up woman, Mira Novak, with a grandfather, a cat named Pixel and somebody called Leo.
 
-HOW LONG IT TAKES
-Your photos give it your months, homes and trips today. For the rest, Selfkeeper shows you, step by step, how to ask Google, Instagram, Facebook, WhatsApp, Telegram, Spotify, LinkedIn, X, ChatGPT and more for a copy of your data. Some copies are ready right away and most within a few days. When a copy arrives, add it, and Selfkeeper reads it on your phone. Big zips are fine: it keeps only the text parts, never the photos or videos inside.
-
-LOOK AROUND FIRST
-Not ready to share anything? Look around a made-up life first: her photos, chats, posts and music.
-
-FREE AND OPEN
-Selfkeeper is free and open source. Delete everything at any time from Settings. There's also a Selfkeeper computer app: github.com/claudiakitova/selfkeeper
+Selfkeeper is free and open source: github.com/claudiakitova/selfkeeper
 
 Selfkeeper is not a medical device and does not diagnose, treat, cure, or prevent any medical condition. It only shows the sleep, steps, mood and period dates from files you add. For medical advice, diagnosis or treatment, talk to a doctor.
 

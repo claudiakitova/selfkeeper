@@ -1701,6 +1701,9 @@ PLACE_TALK_RU = ("стран", "поездк", "поездок", "путешес
                  "дн", "день", "раз", "провел", "провёл", "долг")
 
 
+YEAR_TALK = {"what", "which", "year", "years", "month", "months", "date", "dates", "каком", "какие", "каких", "году", "годы", "годах", "месяце"}
+
+
 def place_to(name):
     """"to" a place in Russian: "Lisbon" → "в Лиссабон", "Japan" → "в Японию", "Tokyo" → "в Токио"."""
     said = ru.place_ru(name)
@@ -1728,13 +1731,17 @@ def at_place(found, reading):
     if russian:
         days = re.search(B + r"(?:сколько\s+(?:\w+\s+)?дн|как\s+долго)", text)
         counting = not days and re.search(B + r"сколько", text)
-        asked_when = re.search(B + r"когда", text)
+        which_year = not days and not counting and re.search(B + r"(?:каком\s+(?:году|месяце)|какие\s+годы|каких\s+годах)", text)
+        asked_when = which_year or re.search(B + r"когда", text)
         rest = leftover_ru(reading, PLACE_TALK_RU)
     else:
         days = re.search(r"\bhow\s+many\s+days\b|\bhow\s+long\b", text)
         counting = not days and re.search(r"\bhow\s+many\b", text)
-        asked_when = re.search(r"\bwhen\b", text)
+        which_year = not days and not counting and re.search(r"\b(?:what|which)\s+(?:years?|months?|dates?)\b", text)
+        asked_when = which_year or re.search(r"\bwhen\b", text)
         rest = leftover(reading, PLACE_TALK)
+    if which_year:  # "what year were we in Lisbon" asks when, in other words; its "year" is no part of the place
+        rest = [word for word in rest if word not in YEAR_TALK]
     if not (days or counting or asked_when) or not rest or set(reading["kinds"]) - {"trip"}:
         return None
     if counting and "trip" not in reading["kinds"] and not re.search(r"\b(?:trips?|visit\w*)\b", text):
