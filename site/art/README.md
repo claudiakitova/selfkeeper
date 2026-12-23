@@ -9,7 +9,7 @@ The number at the end of a name is the picture's width in pixels. Each picture c
 - `me`: the app's first page, cut from the App Store picture (`mobile/store/ios/1-me.png`). It is shown on phones and tablets, in "On your phone".
 - `night` and `night-off`: the hard day, with the light on and off. The ones with `small` in the name are for phones.
 
-Every picture except the night is cut out: it has no background. Most have a rim of paper about 3 pixels wide in `#f6f1e9`, the page's color. So they stand only on that color: on a white card or on pink the rim shows, like a sticker. That is why the answers in "Ask about your own life" have their pictures below the white card, not on it. `mira` and `cat` have no rim, because they sit on the colored floor. The site has one look, light, on every device.
+Every picture except the night is cut out: it has no background. Most have a rim of paper about 3 pixels wide in `#f6f1e9`, the page's color. So they stand only on that color: on a white card, on beige or on pink the rim shows, like a sticker. That is why the answers in "Ask about your own life" have their pictures below the white card, not on it. `mira` and `cat` have no rim, because they sit on the colored floor. The site has one look, light, on every device.
 
 The night sky is exactly `#25304a`, the same as the section around it.
 
