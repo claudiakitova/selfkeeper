@@ -300,14 +300,6 @@ function Waiting({ source, add, last }: { source: Source; add?: () => void; last
   );
 }
 
-/** Photos come in by themselves. */
-export function PhotosRow({ last }: { last: boolean }) {
-  const { access, canReadPhotos } = useLife();
-  const detail =
-    access === 'limited' ? 'Only the photos I picked' : access !== 'all' && canReadPhotos ? 'New ones need my permission, in Settings' : 'New ones come in by themselves';
-  return <OpenRow icon="photo" tint="photo" title="Photos" detail={detail} last={last} done={detail.startsWith('New ones come')} />;
-}
-
 // ---------- it's in ----------
 
 const ROW_LOOK: Record<string, [IconName, Hue]> = {

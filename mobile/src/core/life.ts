@@ -140,6 +140,10 @@ export type Life = {
   /** what was read from the downloads, and what wasn't */
   read: Counter;
   skipped: Counter;
+  /** what this phone brings by itself (phone.ts: Health and my calendar), and from when to when */
+  itself: FileLife['itself'];
+  /** how far each kind goes in my downloads */
+  held: FileLife['held'];
 };
 
 function bump(counter: Counter, key: string, by = 1): void {
@@ -348,6 +352,8 @@ export function buildLife(photos: PhotoRecord[], myNotes: Note[], myHomes: Home[
     photosByDay,
     read: files.read,
     skipped: files.skipped,
+    itself: files.itself,
+    held: files.held,
   };
 }
 
@@ -389,11 +395,14 @@ export function tripPlaces(trip: Trip): string {
 
 const ORDER = ['snapshots from a computer', 'photos', 'Telegram chats', 'WhatsApp chats', 'Messenger chats', 'Instagram chats', 'text messages', 'emails I sent',
   'location history files', 'Facebook posts', 'Instagram posts', 'X posts', 'retweets left out', 'Instagram stories', 'comments I wrote',
-  'calendar events', 'songs played (Spotify)', 'YouTube videos watched', 'Netflix titles watched', 'books read', 'books read without a date', 'shows watched without a date', 'Keep notes',
-  'searches', 'AI chats', 'time tracker entries', 'mood diary days', 'nights of sleep', 'days of steps', 'periods (Flo)', 'LinkedIn positions', 'notes of my own'];
+  'calendar events', 'events from the calendar on this phone', 'songs played (Spotify)', 'YouTube videos watched', 'Netflix titles watched', 'books read', 'books read without a date', 'shows watched without a date', 'Keep notes',
+  'searches', 'AI chats', 'time tracker entries', 'mood diary days', 'moods from Health', 'nights of sleep', 'days of steps', 'periods (Flo)', 'periods from Health', 'LinkedIn positions', 'notes of my own'];
 
 /** Kinds the page says in other words: one, many (lifekeeper.py: SAID). Each line of Netflix's file is one viewing, not one show. */
-const SAID: Record<string, [string, string]> = { 'Netflix titles watched': ['episode or film watched on Netflix', 'episodes and films watched on Netflix'] };
+const SAID: Record<string, [string, string]> = {
+  'Netflix titles watched': ['episode or film watched on Netflix', 'episodes and films watched on Netflix'],
+  'events from the calendar on this phone': ['event from the calendar on this phone', 'events from the calendar on this phone'],
+};
 
 /** ["252 photos", "1 WhatsApp chat"]: what was read, in a fixed order, singular when there's one. */
 export function countList(counter: Counter): string[] {

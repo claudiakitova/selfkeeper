@@ -344,7 +344,8 @@ export const NOT_REACH: ReadonlySet<string> = new Set(['calendar events', 'notes
  * The last day of what I add myself: chats, music, posts and so on. Music and searches are kept by month in my life, so
  * their last day comes from `held` (readers.ts: FileLife), where a file on the phone has said it. Not photos and my own notes, which come in by
  * themselves and would hide that the rest is old, and not my calendar, whose copy also has the days that were still to
- * come. Null when I've added none of it.
+ * come. What Health on this phone brings doesn't count either: then the last day of those kinds is the one `held` knows. Null
+ * when I've added none of it.
  */
 export function copiesEnd(life: Life, today: string, held: ReadonlyMap<string, { last: string }> = new Map()): string | null {
   return lastDay(life, today, false, [...held].flatMap(([what, { last }]) => (NOT_REACH.has(what) ? [] : [last])));
@@ -355,15 +356,17 @@ function lastDay(life: Life, today: string, all: boolean, known: string[] = []):
   const see = (day: string) => {
     if (day.length === 10 && day <= today && day > last) last = day;
   };
+  const mine = (what: string) => !all && life.itself.has(what); // it came in by itself: it says nothing about my copies
   for (const day of known) see(day);
   if (all) for (const day of life.photosByDay.keys()) see(day);
   for (const person of life.people) see(person.last);
   let lastMonth = '';
   for (const m of life.months.values()) {
     if (all) for (const note of m.notes) see(note.date);
-    for (const list of [m.diary, all ? m.calendar : [], m.kept, m.stories, m.moods, m.posts, m.comments, m.books]) for (const [day] of list) see(day);
-    for (const day of m.periods) see(day);
-    for (const day of [...m.sleep.keys(), ...m.steps.keys()]) see(day);
+    for (const list of [m.diary, all ? m.calendar : [], m.kept, m.stories, mine('moods from Health') ? [] : m.moods, m.posts, m.comments, m.books]) for (const [day] of list) see(day);
+    if (!mine('periods from Health')) for (const day of m.periods) see(day);
+    if (!mine('nights of sleep')) for (const day of m.sleep.keys()) see(day);
+    if (!mine('days of steps')) for (const day of m.steps.keys()) see(day);
     const counted = (all && m.photos) || m.talk.length || m.music.length || m.visited.length || m.watched.length || m.searches.length || m.hours.length;
     if (counted && m.month <= today.slice(0, 7) && m.month > lastMonth) lastMonth = m.month;
   }

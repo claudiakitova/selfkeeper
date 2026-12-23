@@ -3,6 +3,7 @@
 // from the computer. Parts I said I'd skip don't count.
 
 import { localDay } from './dates.ts';
+import { PHONE_EVENTS, PHONE_MOODS, PHONE_PERIODS } from './itself.ts';
 import type { Mine } from './mine.ts';
 import type { Counter } from './readers.ts';
 import { copyStands, SOURCES, type Source, type SourceState } from './sources.ts';
@@ -76,8 +77,11 @@ const OTHER_APPS: [string, string][] = [
   ['text messages', 'my text messages'],
   ['emails I sent', 'emails I sent'],
   ['mood diary days', 'my mood diary'],
+  [PHONE_EVENTS, "this phone's calendar"],
+  [PHONE_MOODS, 'my moods in Health'],
   ['time tracker entries', 'my time tracker'],
   ['periods (Flo)', 'my cycle'],
+  [PHONE_PERIODS, 'my cycle'],
   ['nights of sleep', 'sleep'],
   ['days of steps', 'steps'],
   ['notes of my own', 'a file of my own notes'],
@@ -85,7 +89,7 @@ const OTHER_APPS: [string, string][] = [
 
 /** "Also in: my mood diary, my time tracker, sleep and steps.", or "" when nothing from other apps is in. */
 export function alsoIn(read: Counter): string {
-  const found = OTHER_APPS.filter(([key]) => (read.get(key) ?? 0) > 0).map(([, words]) => words);
+  const found = [...new Set(OTHER_APPS.filter(([key]) => (read.get(key) ?? 0) > 0).map(([, words]) => words))];
   if (!found.length) return '';
   return `Also in: ${found.length === 1 ? found[0] : `${found.slice(0, -1).join(', ')} and ${found[found.length - 1]}`}.`;
 }

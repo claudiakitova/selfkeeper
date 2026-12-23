@@ -1,4 +1,4 @@
-// Today: the page for this date. The date, one memory of this day in another year told whole (a talk with both sides,
+// Today: the page for this date. The date, what is next in my calendar and last night (when I turned those on), one memory of this day in another year told whole (a talk with both sides,
 // my own words, or a photo with its place), one line about today that I can write, someone to write to and one
 // question for me, a birthday or a plan in the next two weeks, and where my data ends or that a copy I asked for may be
 // ready. Each part only when it has something. The list of years is behind "Another year". While my life has no memory
@@ -11,6 +11,7 @@ import { AppState, View } from 'react-native';
 
 import { fileNotes } from '../../../core/about.ts';
 import type { Note } from '../../../core/life.ts';
+import { lastNight, nextPlans } from '../../../core/phone.ts';
 import type { Mine } from '../../../core/mine.ts';
 import { building } from '../../../core/progress.ts';
 import { askLife, cardToday } from '../../../core/questions.ts';
@@ -26,19 +27,22 @@ import { BuildingCard, SampleCard } from '../../../ui/today/Building';
 import { ComingUp } from '../../../ui/today/ComingUp';
 import { DayLine } from '../../../ui/today/DayLine';
 import { Memory } from '../../../ui/today/Memory';
+import { Next } from '../../../ui/today/Next';
 import { AddNewer, AddPhotos, CopyReady, DataEnds, Importing, LimitedPhotos, NothingYet, Saved } from '../../../ui/today/Notices';
 import { Quiet } from '../../../ui/today/Quiet';
 import { Rows } from '../../../ui/today/Rows';
 import { ThisDay } from '../../../ui/today/ThisDay';
 import { Week } from '../../../ui/today/Week';
+import { clock } from '../../../ui/usePhone';
 
 export default function Today() {
-  const { life, files, downloads, notes, mine, today, source, access, usesPhotos, photos, checklist, importing, canReadPhotos, startWithPhotos, readAgain, later: put, putOff } =
+  const { life, files, downloads, notes, mine, today, source, access, usesPhotos, photos, checklist, importing, canReadPhotos, startWithPhotos, readAgain, later: put, putOff, phone } =
     useLife();
   const sample = source === 'sample';
-  // the hour for the greeting, looked at again whenever I come back to the app or to this tab
-  const [hour, setHour] = useState(() => new Date().getHours());
-  const look = useCallback(() => setHour(new Date().getHours()), []);
+  // the time, for the greeting and what is next, looked at again whenever I come back to the app or to this tab
+  const [time, setTime] = useState(() => Date.now());
+  const hour = new Date(time).getHours();
+  const look = useCallback(() => setTime(Date.now()), []);
   useFocusEffect(look);
   useEffect(() => {
     const back = AppState.addEventListener('change', (state) => (state === 'active' ? look() : undefined));
@@ -102,6 +106,8 @@ export default function Today() {
   const card = useMemo(() => cardToday(asks, mine, today), [asks, mine, today]);
   // with someone marked gone, the page waits for the birthdays, so a quiet day never shows the ordinary page first
   const waiting = !ready && anyoneGone(marks);
+  const next = useMemo(() => (sample ? { plans: [], more: 0 } : nextPlans(phone.next, time, marks, clock)), [sample, phone, time, marks]);
+  const night = useMemo(() => (sample || !phone.on.health || !phone.night ? null : lastNight(phone.health.sleep, today)), [sample, phone, today]);
   const now = useMemo(() => (life ? building(life.read, usesPhotos, checklist) : null), [life, usesPhotos, checklist]);
   if (!life || !now) return <Loading />;
 
@@ -142,6 +148,7 @@ export default function Today() {
       {top}
       {saved ? <Saved note={saved} today={today} /> : null}
       {importing ? <Importing {...importing} /> : null}
+      {waiting ? null : <Next plans={next.plans} more={next.more} night={night} />}
 
       {waiting || empty ? null : cards === null ? (
         <Card style={{ minHeight: 220 }}>{null}</Card> // its place, for the moment it takes to choose it

@@ -18,6 +18,14 @@ Paste into App Store Connect → the version → App Review Information → Note
 >
 > The reply button on each person's page (People tab), also in Ask, helps the person answer a message the way they write. It finds the replies they wrote to similar messages in their own chats, on the device. On devices with Apple Intelligence it says "Draft my reply", and the on-device model (SystemLanguageModel) drafts a new reply from those; nothing is sent. On other devices it says "Help me answer", shows their own past replies and drafts nothing. "Share or copy" opens the system share sheet with that text. In the made-up life, try "See you at 7?".
 >
+> HealthKit: Me → Add to my digital self → Health → Turn on Health. The app asks to read sleep analysis, step count, menstrual flow and state of mind, and writes nothing. It shows them on the person's days, months and in "What made me well", uses them for answers in Ask on the device, and shows last night's sleep on Today, which can be hidden. The data is never sent, never used for ads, and its file is excluded from the iCloud backup. It gives no medical advice or diagnosis.
+>
+> Calendar: Me → Add to my digital self → Calendar → Turn on Calendar. The app asks for full access because it reads events; it never creates, changes or deletes one. Past events show on their days, and what is next shows on Today.
+>
+> These two rows show once the person starts their own life; the made-up life doesn't have them. To see them without photos, open a zip, text or JSON file in the app from Files (Share → Selfkeeper) and tap "Add it".
+>
+> The app opens zip, text, JSON, CSV, XML and calendar files from other apps' share sheets, for example a chat exported from WhatsApp. It asks before reading one.
+>
 > The microphone button in that field asks for microphone access. Speech is recognized on the device only (SFSpeechRecognitionRequest.requiresOnDeviceRecognition), the recognized words fill the question field, and the audio is neither stored nor sent. The button appears only where the device can recognize speech on the device.
 >
 > "Add to my digital self" links to services' own data-download pages (for example takeout.google.com) or opens their apps (WhatsApp, Google Maps). The app doesn't sign in to them. "Add files" opens the system file picker; the app reads only the files the person picks, on the device, and keeps their text parts in its own storage.
@@ -30,6 +38,7 @@ App Store Connect → App Privacy → "Do you or your third-party partners colle
 
 That's accurate because:
 - the app makes no network requests of its own, except downloading the person's own file from their own computer on their home Wi-Fi when they ask (nothing is sent from the phone);
+- what it reads from Health and the calendar stays on the device, and what is from Health is left out of the iCloud backup;
 - the day and place of photos, the text of downloads the person adds, notes and homes are stored only on the device, and in the phone's own backup if it's on;
 - a question spoken into Ask is recognized on the device, and the audio is neither stored nor sent;
 - it includes no analytics, ads or crash-reporting code.
@@ -42,5 +51,5 @@ Already answered in the app (`usesNonExemptEncryption: false` in `app.json`): th
 
 ## Age rating
 
-Answer "None" or "No" to every question except "Health or wellness topics", which is "Yes": the app shows sleep, steps, moods and period dates from files the person adds. The rating is 9+.
+Answer "None" or "No" to every question except "Health or wellness topics", which is "Yes": the app shows sleep, steps, moods and period dates from files the person adds and from Apple Health. The rating is 9+.
 

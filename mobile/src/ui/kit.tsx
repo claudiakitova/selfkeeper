@@ -310,6 +310,7 @@ export function Row({
   onPress,
   last,
   right,
+  arrow = true,
   danger,
 }: {
   title: string;
@@ -319,6 +320,8 @@ export function Row({
   onPress?: () => void;
   last?: boolean;
   right?: ReactNode;
+  /** false when `right` says already what a tap does */
+  arrow?: boolean;
   danger?: boolean;
 }) {
   const c = useColors();
@@ -347,7 +350,7 @@ export function Row({
           ) : null}
         </View>
         {right}
-        {onPress ? <Icon name="chevron" size={14} color={c.faint} /> : null}
+        {onPress && arrow ? <Icon name="chevron" size={14} color={c.faint} /> : null}
       </View>
     </View>
   );

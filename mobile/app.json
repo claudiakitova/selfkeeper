@@ -17,7 +17,31 @@
         "NSLocalNetworkUsageDescription": "Selfkeeper gets your life from Selfkeeper on your computer over your Wi-Fi, when you open the link your computer shows.",
         "NSAppTransportSecurity": {
           "NSAllowsLocalNetworking": true
-        }
+        },
+        "NSHealthShareUsageDescription": "Selfkeeper reads sleep, steps, mood and cycle to show them on the days of your life. It only reads, and nothing leaves your phone.",
+        "NSHealthUpdateUsageDescription": "Selfkeeper never writes to Health.",
+        "NSCalendarsFullAccessUsageDescription": "Selfkeeper reads your events to show them on the days of your life, and what is next today. It changes nothing in your calendar and sends your events nowhere.",
+        "NSCalendarsUsageDescription": "Selfkeeper reads your events to show them on the days of your life, and what is next today. It changes nothing in your calendar and sends your events nowhere.",
+        "LSSupportsOpeningDocumentsInPlace": false,
+        "CFBundleDocumentTypes": [
+          {
+            "CFBundleTypeName": "Copy of my data",
+            "CFBundleTypeRole": "Viewer",
+            "LSHandlerRank": "Alternate",
+            "LSItemContentTypes": [
+              "public.zip-archive",
+              "com.pkware.zip-archive",
+              "public.plain-text",
+              "public.json",
+              "public.comma-separated-values-text",
+              "com.apple.ical.ics",
+              "public.xml"
+            ]
+          }
+        ]
+      },
+      "entitlements": {
+        "com.apple.developer.healthkit": true
       }
     },
     "android": {

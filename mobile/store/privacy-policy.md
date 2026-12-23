@@ -1,6 +1,6 @@
 # Selfkeeper for iPhone and Android: privacy policy
 
-Last updated: Dec 22, 2026
+Last updated: Dec 23, 2026
 
 Selfkeeper doesn't collect any information about you. It keeps what it reads on your phone and sends it nowhere. If your phone's own backup is on, that backup includes it, like every app's data.
 
@@ -10,6 +10,10 @@ With your permission, Selfkeeper reads your photo library. From each photo it ke
 
 It also reads the files you choose to add under "Add to my digital self": the copies of your data that services such as Google, Instagram or WhatsApp let you download. It reads only the files you pick.
 
+On iPhone, if you turn on Health in Selfkeeper, it reads your sleep, steps, moods and period dates from Apple Health. If you turn on Calendar, it reads the events in the calendars on your phone. Both are off until you turn them on, and your phone asks you too. Selfkeeper only reads: it never adds, changes or deletes anything in Health or in your calendar. It uses them to show your days, to answer your questions in Ask, and to show what's next and last night's sleep on Today. They are never used for ads and never shared. You can turn them off at any time in Selfkeeper, and choose there whether what came in stays, or in your phone's Settings.
+
+On iPhone you can also send a file to Selfkeeper from another app's share sheet, for example a chat you export from WhatsApp. Selfkeeper asks before it reads it, and deletes the copy it was sent if you say no.
+
 If you tap the microphone in Ask, Selfkeeper listens until you stop talking and turns what you say into your question, with your phone's own speech recognition, on the phone. It asks for the microphone the first time. Your voice isn't saved or sent anywhere. You can change this at any time: on iPhone in Settings → Selfkeeper → Microphone, on Android in Settings → Apps → Selfkeeper → Permissions.
 
 ## What it keeps, and where
@@ -18,10 +22,11 @@ If you tap the microphone in Ask, Selfkeeper listens until you stop talking and 
 - the text parts of the downloads you add (chats, posts, lists and the like), never the photos or videos inside them
 - from your chats with one person at a time, each reply you wrote with the message before it (the latest 20,000), so it can draft a reply the way you write
 - the health records in the downloads you add: nights of sleep, days of steps, mood diary days and period dates. They're shown only to you, on your phone
+- if you turned them on: nights of sleep, days of steps, moods and period dates from Apple Health, and the day, name and calendar of each event in your calendar
 - what you write or mark: notes, homes, plans, answers to its questions, a line about a day, phone numbers you type, who people are to you, who has died, and times to handle with care
 - what you ticked under "Add to my digital self", and the day you asked a service for a copy
 
-This is kept inside Selfkeeper on your phone. Like every app's data, it is included in your phone's own backup if that's on: iCloud or a computer on iPhone, Google's backup on Android, protected by your Apple or Google account.
+This is kept inside Selfkeeper on your phone. Like every app's data, it is included in your phone's own backup if that's on: iCloud or a computer on iPhone, Google's backup on Android, protected by your Apple or Google account. What Selfkeeper reads from Apple Health is the exception: it is left out of the iCloud backup.
 
 The chats and posts in your downloads hold other people's names and words too. Selfkeeper keeps them only on your phone, as part of your own copy.
 

@@ -84,6 +84,8 @@ function Body() {
       <Stack.Screen name="well" options={{ title: 'What made me well' }} />
       <Stack.Screen name="homes" options={{ title: 'Where I lived' }} />
       <Stack.Screen name="more" options={{ title: 'Add to my digital self' }} />
+      <Stack.Screen name="health" options={{ title: 'Health' }} />
+      <Stack.Screen name="calendar" options={{ title: 'Calendar' }} />
       <Stack.Screen name="sofar" options={{ title: 'My life so far' }} />
       <Stack.Screen name="undated" options={{ title: 'Date unknown' }} />
       <Stack.Screen name="kept" options={{ title: "What's kept, and privacy" }} />

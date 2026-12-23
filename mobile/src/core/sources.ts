@@ -191,7 +191,7 @@ export const SOURCES: Source[] = [
     steps: [
       'Open a chat and tap the name at the top.',
       'Tap "Export chat", then "Without media".',
-      'Choose "Save to Files", then add it here. Do this for each chat that matters to me.',
+      'Choose Selfkeeper in the list, then tap "Add it". If it isn\'t there, "Save to Files" and add the file here. Do this for each chat that matters to me.',
     ],
     android: [
       'Open a chat, tap ⋮ at the top right, then "More" and "Export chat".',
@@ -200,7 +200,7 @@ export const SOURCES: Source[] = [
     ],
     again: {
       where: 'In WhatsApp',
-      steps: ['Open the chat and tap the name at the top.', 'Tap "Export chat", then "Without media".', 'Choose "Save to Files".'],
+      steps: ['Open the chat and tap the name at the top.', 'Tap "Export chat", then "Without media".', 'Choose Selfkeeper in the list, then tap "Add it". If it isn\'t there, "Save to Files".'],
       android: { steps: ['Open the chat and tap ⋮, then "More" and "Export chat".', 'Choose "Without media".', 'Choose Drive or Files to save it.'] },
     },
   },
