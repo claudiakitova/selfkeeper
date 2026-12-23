@@ -38,6 +38,9 @@ export const mineKey = {
   day: (day: string) => `day:${day}`,
   /** when I watched or read something no file has a date for: a year, a month or a day; `kind` is "show" or "book" */
   when: (kind: string, title: string) => `when:${kind}:${title}`,
+  /** a bet about a month (core/bets.ts): my guess and my digital self's, closed together. Its guess is the one thing here I
+   * didn't type: it is kept so that it can't change once the bet is closed */
+  bet: (month: string, kind: string) => `bet:${month}:${kind}`,
 };
 
 /** What I said under a key, trimmed, or null. */
