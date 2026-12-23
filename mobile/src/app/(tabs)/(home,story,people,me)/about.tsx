@@ -26,7 +26,9 @@ export default function AboutLine() {
   const drafted = isSlot(slot);
   const draft = drafted ? drafts[slot] : undefined;
   const words = said(mine, mineKey.about(slot));
-  const { words: text, setWords, cameBack, done } = useTyping('about-typing', slot, words ?? draft?.text ?? '', source === 'sample');
+  // what I keep is said by me: "I work at ...", not "LinkedIn says I work at ..."
+  const start = draft?.mine ?? draft?.text ?? '';
+  const { words: text, setWords, cameBack, done } = useTyping('about-typing', slot, words ?? start, source === 'sample');
   const ask = drafted ? ASKS[slot] : { title: 'A line of my own', placeholder: "Like: I'm Pixel's person." };
 
   const keep = () => {
@@ -82,7 +84,7 @@ export default function AboutLine() {
             <T kind="small" style={{ flex: 1, minWidth: 160 }}>
               I kept what I wrote last time, before I left this screen.
             </T>
-            <Choice title="Clear" label="Clear: drop what I wrote and start again" onPress={() => setWords(words ?? draft?.text ?? '')} />
+            <Choice title="Clear" label="Clear: drop what I wrote and start again" onPress={() => setWords(words ?? start)} />
           </View>
         ) : null}
         <TextInput
@@ -95,7 +97,7 @@ export default function AboutLine() {
           autoFocus={!draft && !words}
           accessibilityLabel={ask.title}
         />
-        <Button title={guess && text.trim() === draft.text ? 'Yes, this is right' : 'Save'} onPress={keep} disabled={!text.trim()} />
+        <Button title={guess && text.trim() === start ? 'Yes, this is right' : 'Save'} onPress={keep} disabled={!text.trim()} />
         <T kind="tiny" soft>
           I can leave and come back. My words will still be here.
         </T>

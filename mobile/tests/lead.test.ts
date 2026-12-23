@@ -99,7 +99,7 @@ test('the testers\' confident wrong tops: answered when the data has it, "I don\
     ['when did I last see grandpa', "My data doesn't say when I last saw Grandpa. We last wrote on Aug 28, 2025."],
     ['who is my best friend', "I haven't said who my best friend is. I wrote most with Anna Berg: 1,240 messages."],
     ['which month did I take the most photos', 'I took the most photos in April 2025: 27.'],
-    ['where did I work', 'I work at Lumen Studio as Senior Designer, since Jun 2024. Before that: Studio Kran and Corner Books.'],
+    ['where did I work', 'LinkedIn says I work at Lumen Studio as Senior Designer, since Jun 2024. Before that: Studio Kran and Corner Books.'],
     ['what was my best month', 'My best month was May 2023. Next come Jun 2023 and Apr 2025.'],
     ['how many people are in my life', 'I wrote with 6 people in my chats. The most were Anna Berg (1,240), Leo Hart (1,122) and Grandpa (821).'],
     ['why did I feel so bad in november', 'My lowest November was November 2023: as often okay as bad.'],

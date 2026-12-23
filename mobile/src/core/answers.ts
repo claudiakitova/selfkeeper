@@ -1955,7 +1955,8 @@ const bestFriend: Shape = (found, reading) => {
 const STARTED = /^Started as (.+?) at (.+)$/u;
 const LEFT = /^Left (.+)$/u;
 
-/** "Where do I work?": my latest job that LinkedIn doesn't say I left, and the ones before it, newest first. */
+/** "Where do I work?": my latest job that LinkedIn doesn't say I left, said as LinkedIn's (I may have left and never
+ * closed it there), and the ones before it, newest first. */
 const work: Shape = (found, reading) => {
   const asked = reading.asked ?? reading.text;
   const russian = Boolean(reading.russian);
@@ -1984,8 +1985,8 @@ const work: Shape = (found, reading) => {
     return { text: russian ? `Моя последняя работа: ${last.at}, ${last.role}, до ${until.slice(-4)} года.` : `My last job was ${last.role} at ${last.at}, until ${until}.`, records };
   }
   const since = when(now.entry.day);
-  if (russian) return { text: `Сейчас моя работа: ${now.at}, ${now.role}, с ${since.slice(-4)} года.${before.length ? ` До этого: ${ru.inWords(before)}.` : ''}`, records };
-  return { text: `I work at ${now.at} as ${now.role}, since ${since}.${before.length ? ` Before that: ${joined(before)}.` : ''}`, records };
+  if (russian) return { text: `По LinkedIn, сейчас моя работа: ${now.at}, ${now.role}, с ${since.slice(-4)} года.${before.length ? ` До этого: ${ru.inWords(before)}.` : ''}`, records };
+  return { text: `LinkedIn says I work at ${now.at} as ${now.role}, since ${since}.${before.length ? ` Before that: ${joined(before)}.` : ''}`, records };
 };
 
 /** "Which month did I take the most photos?": the month whose photos line says the most. */

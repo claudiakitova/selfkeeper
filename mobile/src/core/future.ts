@@ -82,7 +82,7 @@ function asNow(life: LeadLife, ahead: Ahead, year: number, russian: boolean): st
   const lines = life.me?.lines ?? [];
   const first = (pattern: RegExp) => lines.map((line) => pattern.exec(line)?.[1]).find(Boolean);
   const home = first(/^I live in ([^.]+)\.$/u);
-  const work = first(/^I work at ([^.]+?)(?: as an? [^.]+)?\.$/u);
+  const work = first(/^(?:LinkedIn says )?I work at ([^.]+?)(?: as an? [^.]+)?\.$/u);
   const friend = ahead.stay?.people.find(({ chance }) => chance >= 0.65)?.name;
   const since = friend ? life.people.find((p) => p.name === friend)?.first.slice(0, 4) : undefined;
   const years = since ? year - Number(since) : 0;

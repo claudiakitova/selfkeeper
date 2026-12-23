@@ -59,7 +59,7 @@ test("Irene's lines are drafted from her homes, her chats and LinkedIn, each wit
     [
       ['I live in Berlin.', 'from my homes, as of Aug 2025'],
       ['My people: Anna, Leo and Grandpa.', 'from my chats, as of Aug 2025'],
-      ['I work at Lumen Studio as a senior designer.', 'from LinkedIn, started in Jun 2024'],
+      ['LinkedIn says I work at Lumen Studio as a senior designer.', 'started in Jun 2024'],
     ],
   );
 });
@@ -170,9 +170,13 @@ test('two people with one first name keep their whole names', () => {
 
 test('what I do: the newest job, unless I left it', () => {
   const work = (lines: [string, string][]) => new Map(lines.map((line) => [line[0], [line]]));
-  assert.equal(workLine(work([['2020-01', 'Started as UX Engineer at Kran']]))?.text, 'I work at Kran as a UX engineer.');
-  assert.equal(workLine(work([['2020-01', 'Started as Engineer at Kran']]))?.text, 'I work at Kran as an engineer.');
-  assert.equal(workLine(work([['2020-01', 'Started at Kran']]))?.text, 'I work at Kran.');
+  assert.equal(workLine(work([['2020-01', 'Started as UX Engineer at Kran']]))?.text, 'LinkedIn says I work at Kran as a UX engineer.');
+  assert.equal(workLine(work([['2020-01', 'Started as Engineer at Kran']]))?.text, 'LinkedIn says I work at Kran as an engineer.');
+  assert.equal(workLine(work([['2020-01', 'Started at Kran']]))?.text, 'LinkedIn says I work at Kran.');
+  // the one I say yes to is said by me
+  const kran = workLine(work([['2020-01', 'Started at Kran']]), '2025-08');
+  assert.equal(kran?.mine, 'I work at Kran.');
+  assert.equal(kran?.then, 'LinkedIn says that in August 2025 I worked at Kran.');
   assert.equal(workLine(work([['2020-01', 'Started at Kran'], ['2022-03', 'Left Kran']])), null);
   assert.equal(workLine(null), null);
 });

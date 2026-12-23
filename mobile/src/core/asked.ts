@@ -43,12 +43,12 @@ function inRussianToo(line: AboutLine, life: Life, mine: Mine, today: string): s
     return said.flatMap(([word, all]) => (all.length ? [`${word}: ${ru.inWords([...all])}.`] : [])).join(' ') || null;
   }
   // what my data knew long ago is said with its month
-  const then = /^In (\p{L}+) (\d{4}) I /u.exec(line.text);
+  const then = /^(?:LinkedIn says that in|In) (\p{L}+) (\d{4}) I /u.exec(line.text);
   const at = then ? ` (${ru.date(`${then[1]} ${then[2]}`)})` : '';
   const home = /I lived? in (.+)\.$/u.exec(line.text);
   if (line.slot === 'home' && home) return `Дом${at}: ${ru.placeRu(home[1])}.`;
   const work = /I work(?:ed)? at (.+?)(?: as an? (.+))?\.$/u.exec(line.text);
-  if (line.slot === 'work' && work) return `Работа${at}: ${work[1]}${work[2] ? `, ${work[2]}` : ''}.`;
+  if (line.slot === 'work' && work) return `Работа по LinkedIn${at}: ${work[1]}${work[2] ? `, ${work[2]}` : ''}.`;
   return null;
 }
 

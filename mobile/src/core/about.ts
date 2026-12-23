@@ -35,8 +35,9 @@ const OWN = 'about:own-';
 
 /** A drafted line: the words, and where they came from ("from my homes"). `then` is the same thing said with its time
  * ("In August 2025 I lived in Berlin."), when what my data knew isn't from now: a page that shows no source says that.
+ * `mine` is the line as I'd say it myself, when the draft says who claims it ("LinkedIn says I work at ..."): what I keep.
  * `people` are the names the people line is made of, as the life keeps them (People and the person page read them). */
-export type Draft = { text: string; source: string; then?: string; people?: string[] };
+export type Draft = { text: string; source: string; then?: string; mine?: string; people?: string[] };
 export type Drafts = Partial<Record<Slot, Draft>>;
 
 /** A line as Me shows it. `source` is null for a line I wrote: it's mine, shown without one. */
@@ -280,9 +281,10 @@ function role(title: string): string {
 }
 
 /**
- * "I work at Lumen Studio as a senior designer.", from my newest job on LinkedIn, if I haven't left it since, with when
- * it started in its source, so I can see how old the line is. When the newest line says I left, nothing is drafted:
- * what I do now isn't in my data.
+ * "LinkedIn says I work at Lumen Studio as a senior designer.", from my newest job there, if it doesn't say I left, with
+ * when it started, so I can see how old the line is. A job I never closed on LinkedIn looks like one I still have, so
+ * the line is LinkedIn's until I say it is right; then it is "I work at ...". When the newest line says I left, nothing
+ * is drafted: what I do now isn't in my data.
  */
 export function workLine(work: FileLife['work'] | null, asOf: string | null = null): Draft | null {
   if (!work?.size) return null;
@@ -300,9 +302,10 @@ export function workLine(work: FileLife['work'] | null, asOf: string | null = nu
     if (left.has(company)) return null; // the newest job was left: what I do now isn't known
     const where = `${company}${title ? ` as ${role(title)}` : ''}.`;
     return {
-      text: `I work at ${where}`,
-      source: `from LinkedIn, started in ${when(day.slice(0, 7))}`,
-      ...(asOf && day.slice(0, 7) <= asOf ? { then: `In ${monthTitle(asOf)} I worked at ${where}` } : {}),
+      text: `LinkedIn says I work at ${where}`,
+      source: `started in ${when(day.slice(0, 7))}`,
+      mine: `I work at ${where}`,
+      ...(asOf && day.slice(0, 7) <= asOf ? { then: `LinkedIn says that in ${monthTitle(asOf)} I worked at ${where}` } : {}),
     };
   }
   return null;

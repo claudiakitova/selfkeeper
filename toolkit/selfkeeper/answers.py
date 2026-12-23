@@ -2018,7 +2018,8 @@ LEFT = re.compile(r"^Left (.+)$")
 
 
 def work(found, reading):
-    """"Where do I work?": my latest job that LinkedIn doesn't say I left, and the ones before it, newest first."""
+    """"Where do I work?": my latest job that LinkedIn doesn't say I left, said as LinkedIn's (I may have left and never
+    closed it there), and the ones before it, newest first."""
     asked, russian = reading.get("asked") or reading["text"], reading.get("russian")
     if russian:
         asks = re.search(r"(?<!\w)(?:где\s+я\s+работа|кем\s+я\s+работа|мо(?:я|и)\s+работ)", asked)
@@ -2051,8 +2052,8 @@ def work(found, reading):
         return f"My last job was {last['role']} at {last['at']}, until {until}.", records
     since = when(now["record"]["day"])
     if russian:
-        return f"Сейчас моя работа: {now['at']}, {now['role']}, с {since[-4:]} года." + (f" До этого: {ru.in_words(before)}." if before else ""), records
-    return f"I work at {now['at']} as {now['role']}, since {since}." + (f" Before that: {in_words(before)}." if before else ""), records
+        return f"По LinkedIn, сейчас моя работа: {now['at']}, {now['role']}, с {since[-4:]} года." + (f" До этого: {ru.in_words(before)}." if before else ""), records
+    return f"LinkedIn says I work at {now['at']} as {now['role']}, since {since}." + (f" Before that: {in_words(before)}." if before else ""), records
 
 
 def which_month(found, reading):
