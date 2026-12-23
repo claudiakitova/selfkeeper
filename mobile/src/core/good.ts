@@ -14,6 +14,7 @@
 // cheap.
 
 import { firstName, saysWhatMatters, type OwnWord } from './about.ts';
+import { touchesCare } from './care.ts';
 import { inCare } from './chapters.ts';
 import { count, dayNumber, joined, when } from './dates.ts';
 import { hurts } from './gentle.ts';
@@ -214,7 +215,7 @@ const goneUnchosen = (mine: Mine): string[] =>
 
 /** Whether this good thing may show, by my marks: see the rules at the top of this file. */
 export function allowed(good: Good, mine: Mine, gone: string[] = goneUnchosen(mine)): boolean {
-  if (marked(mine, notThisKey(good)) || inCare(mine, good.day)) return false;
+  if (marked(mine, notThisKey(good)) || touchesCare((day) => inCare(mine, day), good)) return false;
   if (good.kind === 'trip') return !inCare(mine, good.until);
   if (good.kind === 'mine') return mayMention(mine, good.text) && !gone.some((name) => names(good.text, name) || names(good.text, firstName(name)));
   if (good.kind === 'photo') return true;

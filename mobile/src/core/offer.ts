@@ -4,6 +4,7 @@
 // handle with care, or a month with something that hurts in it. Other ones tomorrow. Nothing searches: it reads the months
 // and the lists my life already has, so Me opens as fast as before. Phone-only.
 
+import { touchesCare } from './care.ts';
 import { inCare } from './chapters.ts';
 import { monthTitle } from './dates.ts';
 import { hurts } from './gentle.ts';
@@ -96,7 +97,7 @@ function aboutPeople({ life, files, mine }: OfferFrom): Offer[] {
             for (const one of files.replies) if (one[1] === person.name) theirs.push(asPair(one));
             // the words Ask says first, and the ones it shows under them
             const words = wordsFrom(theirs, person.name, 4);
-            return words.length > 0 && !words.some((one) => inCare(mine, one.day) || hurts(one.said));
+            return words.length > 0 && !words.some((one) => touchesCare((day) => inCare(mine, day), one) || hurts(one.said));
           },
         };
       }),

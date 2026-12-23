@@ -6,6 +6,7 @@
 
 import { inRussian, timesIn, type Asking, type Entry, type Marks } from './ask.ts';
 import { TOLD_ASKS } from './answers.ts';
+import { caredBy } from './care.ts';
 import { joined, MONTH_NAMES, when } from './dates.ts';
 import { hurts } from './gentle.ts';
 import type { LeadLife, Reply } from './lead.ts';
@@ -348,7 +349,7 @@ export function forgotten(life: LeadLife, marks: Marks, own: Entry[]): Entry | n
   const before = `${Number(end.slice(0, 4)) - FORGET_YEARS}${end.slice(4)}`;
   const away = [...marks.gone.keys(), ...marks.quiet].map((name) => name.split(' ')[0].toLowerCase());
   const fine = (entry: Entry) => {
-    if (entry.day > before || marks.care.has(entry.day.slice(0, 4)) || marks.care.has(entry.day.slice(0, 7))) return false;
+    if (entry.day > before || caredBy(marks)(entry.day)) return false;
     if (entry.text.split(/\s+/, 3).length < 3) return false;
     const low = entry.text.toLowerCase();
     return !away.some((name) => low.includes(name)) && !hurts(entry.text);

@@ -4,6 +4,7 @@
 // words a screen reader says for People's headings, and when the text is too large for a name to share its row.
 
 import type { Entry } from './ask.ts';
+import { touchesCare } from './care.ts';
 import { count, MONTH_NAMES, monthTitle, when } from './dates.ts';
 import type { Life, Person } from './life.ts';
 import type { Counter } from './readers.ts';
@@ -318,7 +319,7 @@ export function mentions(lines: Entry[], person: Named, marks: Mine = {}): Entry
 export function lastReplies(found: Pair[], person: Pick<Person, 'name' | 'group'>, mine: Mine = {}, limit = 3): Pair[] {
   if (person.group) return [];
   return latest(
-    found.filter((pair) => pair.person === person.name && !inCare(mine, pair.day) && !(pair.wrote && inCare(mine, pair.wrote))),
+    found.filter((pair) => pair.person === person.name && !touchesCare((day) => inCare(mine, day), pair)),
     limit,
   );
 }

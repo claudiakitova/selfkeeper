@@ -11,11 +11,13 @@ export type Wrote = string | null | undefined;
 /** One exchange as a key: my answer's day, who, and both sides' words, whether or not the day they wrote is known. */
 export const exchange = ([day, person, said, reply]: Replied[number]): string => [day, person, said, reply].join('\u0000');
 
-/** The day beside their words: the day they wrote, or, when that isn't known, the day I answered, marked as such. */
-export type TheirDay = { day: string; answered?: true };
+/** The day beside their words: the day they wrote, with the day I answered (`replied`) when it was another one, or, when
+ * the day they wrote isn't known, the day I answered, marked as such. */
+export type TheirDay = { day: string; answered?: true; replied?: string };
 
 export function theirDay(day: string, wrote: Wrote): TheirDay {
-  return wrote === null ? { day, answered: true } : { day: wrote ?? day };
+  if (wrote === null) return { day, answered: true };
+  return wrote === undefined ? { day } : { day: wrote, replied: day };
 }
 
 /** That day in words: "Aug 16, 2025", or "I answered on Aug 17, 2025". */

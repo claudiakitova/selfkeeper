@@ -3,6 +3,7 @@
 // captions and my replies in chats on those days), who I wrote to, and the trips before and after. Words first; the
 // few counts come last. Plain functions over a Life, tested in Node.
 
+import { touchesCare } from './care.ts';
 import { dayNumber, MONTH_NAMES, SHORT, span } from './dates.ts';
 import { tripPlaces, type Life, type Note } from './life.ts';
 import { isTown, type Trip } from './places.ts';
@@ -87,8 +88,9 @@ export function stretches(trip: Pick<Trip, 'start' | 'end'>, townsOn: (day: stri
 
 type Files = Pick<FileLife, 'replies' | 'located'>;
 
-/** Everything a trip's page shows. `photoOf` gives a photo's day and place; `keepOut` names someone I keep quiet. */
-export function tripPage(life: Life, files: Files, start: string, photoOf: PhotoOf, keepOut: (name: string) => boolean = () => false): TripPage | null {
+/** Everything a trip's page shows. `photoOf` gives a photo's day and place; `keepOut` names someone I keep quiet; `cared` says
+ * which days are in a time I handle with care: my answer to a message from before the trip can be to one of those. */
+export function tripPage(life: Life, files: Files, start: string, photoOf: PhotoOf, keepOut: (name: string) => boolean = () => false, cared: (day: string) => boolean = () => false): TripPage | null {
   const index = life.trips.findIndex((trip) => trip.start === start);
   if (index < 0) return null;
   const trip = life.trips[index];
@@ -142,7 +144,7 @@ export function tripPage(life: Life, files: Files, start: string, photoOf: Photo
   const replies: Written[] = [];
   const byPerson = new Map<string, number>();
   for (const [day, person, said, reply, wrote] of files.replies) {
-    if (!inTrip(day)) continue;
+    if (!inTrip(day) || touchesCare(cared, { day, wrote })) continue;
     replies.push({ key: `r${replies.length}`, day, from: `my reply to ${person}`, title: said, text: reply, note: null, person, ...(wrote ? { wrote: shortBeside(wrote, day) } : {}) });
     byPerson.set(person, (byPerson.get(person) ?? 0) + 1);
   }

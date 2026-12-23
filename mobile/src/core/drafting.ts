@@ -3,11 +3,10 @@
 // name them. My replies to the person I'm writing to stay: I chose them by name. Phone-only: the computer has no marks.
 
 import { NO_MARKS, outOfTouch, type Entry, type Marks } from './ask.ts';
+import { caredBy, touchesCare } from './care.ts';
 import { names } from './person.ts';
 import { casefold } from './text.ts';
 import type { Pair } from './twin.ts';
-
-const cared = (marks: Marks, day: string) => marks.care.size > 0 && (marks.care.has(day.slice(0, 7)) || marks.care.has(day.slice(0, 4)));
 
 /** The replies fit for anyone's draft, kept per list and marks: the twin counts the words of a list once (twin.ts). */
 const kept = new WeakMap<Pair[], { marks: Marks; common: Pair[]; own: Map<string, Pair[]> }>();
@@ -18,7 +17,7 @@ export function pairsFor(found: Pair[], person: string | null, marks: Marks = NO
   if (!marks.gone.size && !marks.quiet.size && !marks.care.size) return found;
   let ready = kept.get(found);
   if (!ready || ready.marks !== marks) {
-    ready = { marks, common: found.filter((pair) => !outOfTouch(marks, pair.person) && !cared(marks, pair.day)), own: new Map() };
+    ready = { marks, common: found.filter((pair) => !outOfTouch(marks, pair.person) && !touchesCare(caredBy(marks), pair)), own: new Map() };
     kept.set(found, ready);
   }
   if (!person) return ready.common;
@@ -38,5 +37,5 @@ export function linesFor(lines: Entry[], person: string | null, marks: Marks = N
   const hidden = [...new Set([...marks.gone.keys(), ...marks.quiet])].filter((name) => name !== person);
   if (!hidden.length && !marks.care.size) return lines;
   const words = [...new Set(hidden.flatMap((name) => [name, name.split(' ')[0], ...called(name)]))].filter((word) => word.length > 1);
-  return lines.filter((entry) => !cared(marks, entry.day) && !words.some((word) => names(entry.text, word)));
+  return lines.filter((entry) => !touchesCare(caredBy(marks), entry) && !words.some((word) => names(entry.text, word)));
 }

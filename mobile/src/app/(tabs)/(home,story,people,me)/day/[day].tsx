@@ -11,7 +11,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { count, monthTitle, SHORT, when } from '../../../../core/dates.ts';
-import { careToAsk, carriedOpen, dayHeading, daysWithSomething, dayView, neighbors, realDay } from '../../../../core/day.ts';
+import { careToAsk, carriedOpen, dayHeading, daysWithSomething, dayView, neighbors, realDay, talkDays } from '../../../../core/day.ts';
 import { mineKey, said } from '../../../../core/mine.ts';
 import { calledIn, strangersBorn } from '../../../../core/today.ts';
 import { DayPhotos, DaySection, DaySteps, ReplyLine, WroteLine } from '../../../../ui/day/parts';
@@ -55,13 +55,13 @@ export default function DayScreen() {
   const heading = dayHeading(day, today);
   const trip = view.trip;
   const line = said(mine, mineKey.day(day));
-  const ask = careToAsk(mine, day, opened);
-  const step = (to: string) => router.replace({ pathname: '/day/[day]', params: { day: to, opened: carriedOpen(mine, day, to, opened) } });
+  const ask = careToAsk(mine, day, opened, view.replies.flatMap((reply) => reply.days));
+  const step = (to: string) => router.replace({ pathname: '/day/[day]', params: { day: to, opened: carriedOpen(mine, day, to, opened, { from: talkDays(files, day), to: talkDays(files, to) }) } });
 
   if (ask) {
     return (
       <Screen padTop={false}>
-        <CareGate title={heading.title} time={ask} onOpen={() => setOpenedHere([...openedHere, ask])} />
+        <CareGate title={heading.title} time={ask} beside={!day.startsWith(ask)} onOpen={() => setOpenedHere([...openedHere, ask])} />
       </Screen>
     );
   }

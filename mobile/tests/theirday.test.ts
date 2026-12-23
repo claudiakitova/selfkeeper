@@ -117,7 +117,7 @@ test('their words elsewhere: the page of a person, something good, a quiet day, 
   const [love, unsure]: Reply[] = [['2021-09-01', 'Leo', 'I love you, my dear', 'love you too', '2021-08-31'], ['2021-09-01', 'Leo', 'I love you, my dear', 'love you too', null]];
   const leo = { name: 'Leo', group: false };
   const one = buildLife([], [], [], towns, having(love));
-  assert.deepEqual(theirWords(pairs(having(love)), leo), [{ day: '2021-08-31', said: 'I love you, my dear' }]);
+  assert.deepEqual(theirWords(pairs(having(love)), leo), [{ day: '2021-08-31', replied: '2021-09-01', said: 'I love you, my dear' }]);
   assert.deepEqual(theirWords(pairs(having(unsure)), leo), [{ day: '2021-09-01', answered: true, said: 'I love you, my dear' }]);
   const card = beforeCall({ ...leo, last: '2021-09-01' }, lastReplies(pairs(having(love)), leo)[0], null);
   assert.deepEqual([card.last, card.theirs, card.mine], ['Last time, Sep 1, 2021', 'Leo wrote on Aug 31: I love you, my dear', 'I answered: love you too']);

@@ -37,7 +37,7 @@ export default function HardDay() {
   const [kind, setKind] = useState<{ who: string; has: boolean } | null>(null);
   useEffect(() => {
     if (!asks) return undefined;
-    const wait = setTimeout(() => setKind({ who: asks, has: outOfCare(keepTheirWords(pairs(files), { name: asks, group: false }), (one) => one.day, mine).length > 0 }), 0);
+    const wait = setTimeout(() => setKind({ who: asks, has: outOfCare(keepTheirWords(pairs(files), { name: asks, group: false }), mine).length > 0 }), 0);
     return () => clearTimeout(wait);
   }, [asks, files, mine]);
   const words = kind?.who === asks ? kind?.has : undefined;

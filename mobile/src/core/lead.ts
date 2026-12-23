@@ -13,6 +13,7 @@
 import { asking, inRussian, linesWith, stem, words, type Answer, type Asking, type Entry, type Marks } from './ask.ts';
 import { myPeopleList } from './about.ts';
 import { danger } from './danger.ts';
+import { caredBy, touchesCare } from './care.ts';
 import { when } from './dates.ts';
 import { telLink } from './call.ts';
 import type { Life, Person } from './life.ts';
@@ -386,9 +387,6 @@ export function help(life: Pick<LeadLife, 'people' | 'mine' | 'months' | 'today'
   return { kind: 'help', call: call.slice(0, 3), near: call.length ? [] : names.slice(0, 2) };
 }
 
-/** Whether a day falls in a year or month I handle with care. */
-const inCare = (marks: Marks, day: string) => marks.care.has(day.slice(0, 4)) || marks.care.has(day.slice(0, 7));
-
 /** Their words to me, the newest first: the warm ones (people.ts: theirWords), and when there are few, their latest others too. */
 export function wordsFrom(pairs: Pair[], name: string, limit = 3): Quote[] {
   const warm = theirWords(pairs, { name, group: false }).sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
@@ -433,7 +431,7 @@ function kindWords(pairs: Pair[]): Quote[] {
 export function holding(life: LeadLife, marks: Marks): { quote: Quote | null; note: string | null } {
   const notes = saidUnder(life.mine, 'self:');
   if (notes.length) return { quote: null, note: notes[notes.length - 1][1] };
-  const allowed = kindWords(life.pairs).filter((one) => !marks.gone.has(one.who) && !marks.quiet.has(one.who) && !inCare(marks, one.day));
+  const allowed = kindWords(life.pairs).filter((one) => !marks.gone.has(one.who) && !marks.quiet.has(one.who) && !touchesCare(caredBy(marks), one));
   if (!allowed.length) return { quote: null, note: null };
   const pick = allowed.slice(0, 5);
   const day = Number(life.today.replace(/-/g, '')) || 0;
@@ -455,6 +453,7 @@ export function personAsked(name: string | null, given: string): { name: string;
 
 const asLine = (quote: Quote, russian: boolean): Entry => ({
   day: quote.day,
+  ...(quote.replied ? { replied: quote.replied } : {}),
   kind: 'their words',
   text: `${quote.who}: “${quote.said}”${quote.answered ? (russian ? ' (в этот день мой ответ)' : ' (I answered on this day)') : ''}`,
 });

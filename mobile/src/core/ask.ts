@@ -9,6 +9,7 @@
 // reply of mine with the message before it, as a record of the kind "chat".
 
 import { danger, helpText } from './danger.ts';
+import { careOfDay, caredBy, daysOf, type Dated } from './care.ts';
 import { span, thousands, when, whole } from './dates.ts';
 import { homeRuns, mostCommon, sleepLine, stepsLine, type Life, type Note } from './life.ts';
 import type { Counter, FileLife } from './readers.ts';
@@ -26,6 +27,8 @@ export type Entry = {
   moods?: [day: string, mood: string][];
   /** a chat: the day they wrote when I answered on another day, or null when it isn't known (theirday.ts) */
   wrote?: string | null;
+  /** their words: the day I answered when it was another one */
+  replied?: string;
 };
 
 export const NO_ANSWER = "The records don't say.";
@@ -2003,21 +2006,13 @@ export const outOfTouch = (marks: Marks, name: string) => marks.gone.has(name) |
 /** The line that says someone has died, in my words ("Grandpa died in March 2026."), or null when I didn't say so. */
 export const goneSaid = (marks: Marks, name: string): string | null => marks.gone.get(name) ?? null;
 
-/** The care marks a day, month or year falls in: its month's and its year's ("2021-03" and "2021"). */
-function careOfDay(care: Set<string>, day: string): string[] {
-  const out: string[] = [];
-  if (day.length >= 7 && care.has(day.slice(0, 7))) out.push(day.slice(0, 7));
-  if (care.has(day.slice(0, 4))) out.push(day.slice(0, 4));
-  return out;
-}
-
 /**
  * What a question leaves out of what Ask offers: a record from a year or month I handle with care, unless the question
  * names that time or a time inside it ("in 2021" names a year in care, and "in March 2021" names March of it; "in 2021"
- * doesn't name March 2021 when March has its own mark). Null when I marked no time: then nothing is looked at, so a
+ * doesn't name March 2021 when March has its own mark). A talk is left out for either of its two days. Null when I marked no time: then nothing is looked at, so a
  * life with no care marks costs nothing.
  */
-export function careHidden(marks: Marks, question: string, today?: string): ((entry: Pick<Entry, 'day'>) => boolean) | null {
+export function careHidden(marks: Marks, question: string, today?: string): ((entry: Dated) => boolean) | null {
   if (!marks.care.size) return null;
   const { times } = timesIn(question, today);
   const named = new Set<string>();
@@ -2025,7 +2020,7 @@ export function careHidden(marks: Marks, question: string, today?: string): ((en
     const [first, last] = monthsOf(time);
     if (times.some(([, from, until]) => first <= from && until <= last)) named.add(time);
   }
-  return (entry) => careOfDay(marks.care, entry.day).some((time) => !named.has(time));
+  return (entry) => daysOf(entry).some((day) => careOfDay(marks.care, day).some((time) => !named.has(time)));
 }
 
 /** What a question names: the people and places in it (with their other spellings, "Аня" for Anna) and any other name
@@ -2141,7 +2136,7 @@ export function fitting(found: Entry[], question: string, chars = Infinity, limi
  * a question whose answer is in a year or month I handle with care: each is offered without my asking. */
 export function examples(life: Pick<Life, 'people' | 'trips' | 'years'>, first?: string, found: Entry[] = [], marks: Marks = NO_MARKS): string[] {
   const out: string[] = [];
-  const cared = (day: string) => careOfDay(marks.care, day).length > 0;
+  const cared = caredBy(marks);
   const person = life.people.find((p) => !p.group && !outOfTouch(marks, p.name) && !cared(p.first));
   // `first` is a question chosen for a life: offered only when the line that answers it is not in a time in care
   const answersIn = (question: string) => rank(found, question, 1)[0]?.day ?? '';

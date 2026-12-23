@@ -7,7 +7,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { count, monthTitle, when } from '../../../../core/dates.ts';
-import { careWithin } from '../../../../core/chapters.ts';
+import { careWithin, inCare } from '../../../../core/chapters.ts';
 import { tripCover } from '../../../../core/story.ts';
 import { dayName, tripPage, tripStep, type Written } from '../../../../core/trip.ts';
 import { goTo } from '../../../../ui/go';
@@ -32,8 +32,8 @@ export default function TripScreen() {
   const [open, setOpen] = useState(false);
   const page = useMemo(
     // everyone who was there, someone I keep out of Today too: I came here to look (Dec 21, 2026)
-    () => (life ? tripPage(life, files, id, (p) => photos.get(p)) : null),
-    [life, files, id, photos],
+    () => (life ? tripPage(life, files, id, (p) => photos.get(p), undefined, open ? undefined : (day) => inCare(mine, day)) : null),
+    [life, files, id, photos, mine, open],
   );
   const [allDays, setAllDays] = useState(false);
   const [allPhotos, setAllPhotos] = useState(false);

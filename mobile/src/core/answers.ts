@@ -2073,6 +2073,7 @@ const onThisDay: Shape = (found, reading) => {
   const day = reading.day ?? '';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
   const md = day.slice(4);
+  const { hidden } = reading;
   // the day of this line that is this one: the day I answered, else the day they wrote
   const is = (each: string | null | undefined): each is string => !!each && each.length === 10 && each.slice(4) === md && each < day;
   const thatDay = (entry: Entry) => (is(entry.day) ? entry.day : is(entry.wrote) ? entry.wrote : '');
@@ -2085,6 +2086,11 @@ const onThisDay: Shape = (found, reading) => {
   if (!lines.length) {
     return { text: russian ? `В моих данных нет ничего за ${named} прошлых лет.` : `Nothing in my data is from ${named} in other years.`, records: [], alone: true };
   }
+  if (hidden && !lines.some((entry) => !hidden(entry))) {
+    // Phone-only: all of it is from a time I handle with care, or answers a message from one
+    return { text: russian ? `Всё, что у меня есть за ${named} прошлых лет, относится ко времени, к которому я отношусь бережно. Оно в «Моей истории».` : `What I have from ${named} in other years is from a time I handle with care. It is in My story.`, records: [], alone: true };
+  }
+  if (hidden) lines.splice(0, lines.length, ...lines.filter((entry) => !hidden(entry)));
   const [top] = lines;
   const year = thatDay(top).slice(0, 4);
   const chat = top.kind === 'chat' ? CHAT.exec(top.text) : null;

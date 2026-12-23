@@ -10,6 +10,7 @@
 
 import type { Entry } from './ask.ts';
 import { telLink } from './call.ts';
+import { touchesCare, type Dated } from './care.ts';
 import { inCare } from './chapters.ts';
 import { when } from './dates.ts';
 import type { Life, Person } from './life.ts';
@@ -420,9 +421,9 @@ function end(text: string): string {
 }
 
 /** The items not from a year or a month I handle with care: what a person's page shows of their words, my answers and
- * my notes. `dayOf` gives each item's day. A bare date (when we last wrote) is not a memory and stays. */
-export function outOfCare<T>(items: T[], dayOf: (item: T) => string, mine: Mine): T[] {
-  return items.filter((item) => !inCare(mine, dayOf(item)));
+ * my notes; a talk is left out for either of its two days. A bare date (when we last wrote) is not a memory and stays. */
+export function outOfCare<T extends Dated>(items: T[], mine: Mine): T[] {
+  return items.filter((item) => !touchesCare((day) => inCare(mine, day), item));
 }
 
 /** The people People's "Lately" may name (in touch most, new in my life, drifted apart): never someone who has died or

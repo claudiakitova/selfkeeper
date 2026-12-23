@@ -310,7 +310,7 @@ test('the marks hold: no one gone or quiet, and nothing from a year or a month i
   // a person's page: nothing from a time in care, and no counts for someone who has died
   for (const person of life.people) {
     for (const pair of lastReplies(found, person, mine)) assert.ok(!cared(pair.day), `${person.name}: my answer of ${pair.day}`);
-    for (const warm of outOfCare(theirWords(found, person), (w) => w.day, mine)) assert.ok(!cared(warm.day), `${person.name}: words of ${warm.day}`);
+    for (const warm of outOfCare(theirWords(found, person), mine)) assert.ok(!cared(warm.day), `${person.name}: words of ${warm.day}`);
     const named = mentions(lines, person, mine);
     for (const entry of named) assert.ok(!cared(entry.day), `${person.name}: my note of ${entry.day}`);
     for (const offer of whoSuggestions(named, person)) assert.ok(!cared(offer.day));

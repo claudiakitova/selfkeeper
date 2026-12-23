@@ -9,6 +9,7 @@
 //
 // Phone-only: it reads what I typed on the phone (core/mine.ts), so the toolkit has no twin of it.
 
+import { touchesCare } from './care.ts';
 import { inCare } from './chapters.ts';
 import { addDays, count, dayNumber, SHORT, when } from './dates.ts';
 import { agoWords } from './day.ts';
@@ -191,7 +192,7 @@ function pickOf(life: Life, day: string, replies: Replied, mine: Mine): Pick | n
   for (const m of momentsOn(life, day, replies)) {
     if (m.kind === 'photos') photoIds = m.photoIds ?? [];
     if (m.kind === 'trip') trip = m;
-    if (m.kind === 'reply' && (!m.person || !speaksToday(mine, m.person) || (m.wrote && inCare(mine, m.wrote)))) continue;
+    if (m.kind === 'reply' && (!m.person || !speaksToday(mine, m.person) || touchesCare((one) => inCare(mine, one), { day, wrote: m.wrote }))) continue;
     if (m.kind === 'first' && !speaksToday(mine, m.text.replace('First message with ', ''))) continue;
     const worth = m.kind === 'reply' ? talkWorth(m.said ?? '', m.text) : 0;
     const rank = m.kind === 'photos' || m.kind === 'trip' ? RANK.place : m.kind === 'reply' && worth < 1 ? THIN_TALK : RANK[m.kind];
@@ -460,7 +461,7 @@ export function newMemories(life: Life, told: { replies: Replied; posts: readonl
   const may = (day: string, words: string, theirs = '') =>
     !inCare(mine, day) && !low.has(day.slice(0, 7)) && !HEAVY.test(words) && !HEAVY.test(theirs) && !hurts(words) && !hurts(theirs) && !namesGone(mine, words) && mayMention(mine, words, theirs);
   for (const [day, person, theirs, answer, wrote] of told.replies) {
-    if (wrote && (inCare(mine, wrote) || low.has(wrote.slice(0, 7)))) continue;
+    if (touchesCare((one) => inCare(mine, one) || low.has(one.slice(0, 7)), { day, wrote })) continue;
     const worth = talkWorth(theirs, answer);
     if (worth >= 1 && speaksToday(mine, person)) found.push({ day, worth: 100 + worth, moment: { kind: 'reply', text: answer, person, said: theirs, wrote } });
   }
@@ -550,7 +551,7 @@ export function goneWhen(words: string): string | null {
  */
 function wordsOf(person: string, replies: Replied, today: string, mine: Mine): QuietDay['words'] {
   const found: Pair[] = [];
-  for (const one of replies) if (one[1] === person && !inCare(mine, one[0]) && !(one[4] && inCare(mine, one[4]))) found.push(asPair(one));
+  for (const one of replies) if (one[1] === person && !touchesCare((day) => inCare(mine, day), { day: one[0], wrote: one[4] })) found.push(asPair(one));
   // not a question: "How are you, sweetheart?" on the day of a loss reads as them asking now
   const warm = theirWords(found, { name: person, group: false }).filter((w) => w.said.length <= 240 && !/\?\s*$/.test(w.said));
   if (!warm.length) return null;
@@ -669,7 +670,7 @@ export function weekInOtherYears(
           if (place) places.set(place, (places.get(place) ?? 0) + 1);
         }
         if (m.kind === 'trip' && !trip) trip = m.text.replace(/^(Set off for|In) /, '');
-        if (m.kind === 'reply' && m.person && !m.person.endsWith(' (group)') && speaksToday(mine, m.person)) people.set(m.person, (people.get(m.person) ?? 0) + 1);
+        if (m.kind === 'reply' && m.person && !m.person.endsWith(' (group)') && speaksToday(mine, m.person) && !touchesCare((one) => inCare(mine, one), { day, wrote: m.wrote })) people.set(m.person, (people.get(m.person) ?? 0) + 1);
       }
     }
     const top = (counts: Map<string, number>, least = 1) => {
