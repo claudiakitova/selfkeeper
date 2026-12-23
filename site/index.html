@@ -4,22 +4,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Selfkeeper: your digital self</title>
-<meta name="description" content="Selfkeeper is a free, open-source app that puts your photos, chats, posts and notes together into your digital self, in one place that you own. On your computer and your phone.">
+<meta name="description" content="Selfkeeper is a free, open-source app that puts your photos, chats, posts and notes together. You can read your life, ask about it and correct it. On your computer and your phone.">
 <meta property="og:title" content="Selfkeeper">
-<meta property="og:description" content="Your digital self: your photos, chats, posts and notes together in one place that you own">
+<meta property="og:description" content="A free app that puts your photos, chats, posts and notes together. You can read your life, ask about it and correct it.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://selfkeeper.app/img/social-preview.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Selfkeeper, a free app: your digital self">
 <meta property="og:url" content="https://selfkeeper.app/">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#cfc9ea" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#29233f" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f5ebd7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#152032" media="(prefers-color-scheme: dark)">
 <link rel="canonical" href="https://selfkeeper.app/">
 <link rel="icon" href="/img/logo.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="/favicon.png">
+<link rel="preload" href="/font/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
+<script src="/site.js" defer></script>
 </head>
 <body class="home">
 
@@ -33,43 +36,42 @@
   <symbol id="i-go" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
   <symbol id="i-find" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="M14.5 14.500L21 21"/></symbol>
   <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20C5 14.5 3.5 11.7 3.5 9A4.5 4.5 0 0 1 12 6.8 4.5 4.5 0 0 1 20.5 9c0 2.7-1.5 5.5-8.5 11z"/></symbol>
-  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l1-4.500L16.5 4 20 7.5 8.5 19zM14 6.500l3.5 3.5"/></symbol>
   <symbol id="i-talk" viewBox="0 0 24 24"><path d="M3 4h13v9H6.500L3 16.500zM19 8.500h2V21l-3.5-3.500H8V16"/></symbol>
-  <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 20V5M5.5 11L12 4.500l6.5 6.5"/></symbol>
-  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M6 3.500h3l1.5 4.5-2 1.500c1 2.5 3 4.5 5.5 5.500l1.5-2 5 1.500v3c0 1.5-1 2.5-2.5 2.500C10 19.5 4 13 3.5 6 3.5 4.5 4.5 3.5 6 3.500z"/></symbol>
 </svg>
 
-<div class="masthead">
-  <div class="wrap top">
-    <a href="/"><picture><source media="(prefers-color-scheme: dark)" srcset="/img/lockup-dark.svg"><img src="/img/lockup.svg" width="172" height="33" alt="Selfkeeper"></picture></a>
+<!-- menu -->
+<header class="bar-top">
+  <div class="wrap">
+    <a class="logo" href="/"><picture><source media="(prefers-color-scheme: dark)" srcset="/img/lockup-dark.svg"><img src="/img/lockup.svg" width="172" height="33" alt="Selfkeeper"></picture></a>
+    <nav aria-label="Menu">
+      <a href="/#phone">Phone</a>
+      <a href="/#computer">Computer</a>
+      <a href="/#privacy">Privacy</a>
+      <a href="/#help">Help</a>
+      <a class="out" href="https://github.com/claudiakitova/selfkeeper">GitHub</a>
+    </nav>
   </div>
-</div>
-<nav class="menu wrap" aria-label="Menu">
-  <div>
-    <a href="#computer">Computer</a>
-    <a href="#phone">Phone</a>
-    <a href="#privacy">Privacy</a>
-    <a href="#help">Help</a>
-    <a class="out" href="https://github.com/claudiakitova/selfkeeper">GitHub</a>
-  </div>
-</nav>
+</header>
+<!-- /menu -->
 
 <main id="main">
 
-<section class="hero land dusk">
-  <i class="back"></i>
+<!-- Everything Mira wrote or was told, and every picture of her life, is in this file only. The words in q tags are checked
+     against her data by tests/test_site.py. The pictures are in site/art/. -->
+
+<section class="hero leaf">
   <div class="wrap">
     <div class="words">
-      <h1><span>Your</span> <span>digital self</span></h1>
-      <p class="lead">Selfkeeper is an app that makes your digital self from your photos, chats, posts and notes. It's one place that you own, where you can read your life, ask about it and correct it.</p>
-      <div class="buttons">
-        <a class="button" href="#computer">Get the computer app</a>
-        <a class="button second" href="#phone">Try the phone app</a>
+      <h1>Your <span>digital self</span></h1>
+      <p class="lead">Selfkeeper is an app that puts your photos, chats, posts and notes together, so you can read your life, ask about it and correct it.</p>
+      <div class="ways">
+        <p class="way for-computer"><a class="button" href="#computer">Get the computer app</a><small>For Windows and Mac</small></p>
+        <p class="way for-phone"><a class="button" href="#phone">Try the phone app</a><small>Not in the stores yet</small></p>
       </div>
       <p class="free">Free and open source</p>
+      <p class="who">Mira Novak, shown here, is made up.</p>
     </div>
     <div class="stage">
-      <i class="sun"></i>
       <div class="phone"><div class="screen" role="img" aria-label="The app's first page, called Me. Mira Novak, my digital self, since 2019. I live in Berlin. My people: Anna, Leo and Grandpa. I work at Lumen Studio as a senior designer. Below is a field to ask myself a question.">
         <div class="app">
           <div class="row" style="gap:calc(16*var(--u))"><span class="face" style="--d:calc(72*var(--u))">MN</span><div><p style="font-size:calc(26*var(--u));font-weight:700;line-height:1.2;letter-spacing:-.015em">Mira Novak</p><p class="s">My digital self, since 2019</p></div></div>
@@ -87,296 +89,219 @@
         </div>
         <div class="tabs"><span class="on"><svg><use href="#i-me"/></svg>Me</span><span><svg><use href="#i-today"/></svg>Today</span><span><svg><use href="#i-story"/></svg>My story</span><span><svg><use href="#i-people"/></svg>People</span></div>
       </div></div>
+      <img class="cat" src="/art/cat-300.webp" width="300" height="522" alt="">
+      <img class="mira" src="/art/mira-880.webp" srcset="/art/mira-440.webp 440w, /art/mira-880.webp 880w" sizes="(max-width: 900px) 220px, 27vw" width="880" height="733" alt="Mira sitting on the ground, looking at her phone, which is taller than she is. Her cat Pixel sits on top of it.">
     </div>
   </div>
-  <i class="front"></i>
-  <p class="who">The person in these pictures, Mira Novak, is made up.</p>
 </section>
 
-<section class="ask">
+<section class="ask cut">
   <div class="wrap">
     <h2 id="ask">Ask about your own life</h2>
-    <p class="lead pick">Choose a question. These are the app's real answers about Mira.</p>
+    <p class="lead">Choose a question to see what the app answers Mira.</p>
     <fieldset aria-labelledby="ask">
       <input class="vh" type="radio" name="q" id="q1" checked>
       <input class="vh" type="radio" name="q" id="q2">
       <input class="vh" type="radio" name="q" id="q3">
       <input class="vh" type="radio" name="q" id="q4">
-      <input class="vh" type="radio" name="q" id="q5">
       <div class="questions">
-        <label for="q1">When did I meet Leo?</label>
-        <label for="q2">Tell me something I forgot</label>
-        <label for="q3">What did Grandpa write to me?</label>
-        <label for="q4">How many countries have I been to?</label>
-        <label for="q5">Where was I born?</label>
+        <label for="q1">When did we get Pixel?</label>
+        <label for="q2">How many countries have I been to?</label>
+        <label for="q3">Tell me something I forgot</label>
+        <label for="q4">Where was I born?</label>
       </div>
-      <div class="talk" aria-live="polite">
-        <div class="turn a1">
-          <p class="q">When did I meet Leo?</p>
-          <div class="a"><p>On Mar 14, 2021 I wrote: Met Leo: At Anna's birthday party.</p><p class="from">from my own words</p></div>
+      <div class="answers" aria-live="polite">
+        <div class="answer a1">
+          <div class="say"><p>On Mar 9, 2024, my note says: “<q>Adopted Pixel the cat</q>.”</p><small>from my note</small></div>
+          <div class="wide"><img src="/art/pixel-640.webp" srcset="/art/pixel-640.webp 640w, /art/pixel-1280.webp 1280w" sizes="(max-width: 900px) 92vw, 50vw" width="1280" height="672" loading="lazy" decoding="async" alt="Pixel, a black cat, asleep on a yellow cushion"></div>
         </div>
-        <div class="turn a2">
-          <p class="q">Tell me something I forgot</p>
-          <div class="a"><p>On Mar 2, 2019 I wrote: First day at the bookshop. Smells like paper and coffee.</p><p class="from">from my own words</p></div>
+        <div class="answer a2">
+          <div class="say"><p>I went to 4 countries on my trips: Poland, Portugal, Turkey and Japan.</p><small>counted from my data</small></div>
+          <div class="wide lands"><ul><li>Poland <small>2019</small></li><li>Portugal <small>2021</small></li><li>Turkey <small>2023</small></li><li>Japan <small>2025</small></li></ul><img src="/art/tram-400.webp" srcset="/art/tram-400.webp 400w, /art/tram-740.webp 740w" sizes="(max-width: 900px) 45vw, 24vw" width="740" height="870" loading="lazy" decoding="async" alt="A yellow tram in Lisbon"></div>
         </div>
-        <div class="turn a3">
-          <p class="q">What did Grandpa write to me?</p>
-          <div class="a"><p>Grandpa wrote to me on Aug 17, 2025: “Love you, sweetheart”</p><p class="from">from my chats</p></div>
+        <div class="answer a3">
+          <div class="say"><p>On Mar 2, 2019 I wrote: <q>First day at the bookshop. Smells like paper and coffee.</q></p><small>from my own words</small></div>
+          <div class="wide low"><img src="/art/shelf-640.webp" srcset="/art/shelf-640.webp 640w, /art/shelf-1280.webp 1280w" sizes="(max-width: 900px) 80vw, 40vw" width="1280" height="958" loading="lazy" decoding="async" alt="Mira putting a book on a shelf"></div>
         </div>
-        <div class="turn a4">
-          <p class="q">How many countries have I been to?</p>
-          <div class="a"><p>I went to 4 countries on my trips: Poland, Portugal, Turkey and Japan.</p><p class="from">counted from my data</p></div>
-        </div>
-        <div class="turn a5">
-          <p class="q">Where was I born?</p>
-          <div class="a"><p>I don't know yet.</p><p class="from">My data doesn't say where I was born.</p></div>
+        <div class="answer a4">
+          <div class="say"><p>I don't know yet.</p><small>My data doesn't say where I was born.</small></div>
+          <div class="wide blank"><p>You can write the answer down. The app has it the next time you ask.</p></div>
         </div>
       </div>
     </fieldset>
-    <p class="lead under">The answers come from your own notes, chats and posts. When they don't have the answer, the app says so, and you can write it down for the next time you ask.</p>
   </div>
 </section>
 
-<section class="today land blossom">
-  <i class="sun"></i><i class="back"></i>
-  <div class="wrap">
-    <h2>What happened on this day</h2>
-    <div class="around">
-      <div class="phone"><div class="screen" role="img" aria-label="The app's Today page, Tuesday, December 22. Four years ago today, Grandpa wrote: How are you, sweetheart? I answered: I'm good, Grandpa! How is the knee? Below are a field for one line about today, a reminder to write to Daniel Ross, and the question Where was I born?">
-        <div class="app">
-          <p class="label">Good evening, Mira</p>
-          <p class="h" style="margin-top:calc(2*var(--u))">Tuesday, December 22</p>
-          <div class="card">
-            <p class="label">4 years ago today</p>
-            <p class="t" style="margin:calc(14*var(--u)) 0 calc(4*var(--u)) calc(54*var(--u))">Grandpa wrote</p>
-            <div class="row" style="align-items:flex-end;gap:calc(10*var(--u))"><span class="face" style="--d:calc(40*var(--u));--c:var(--photo)">G</span><div><p class="bubble">How are you, sweetheart?</p></div></div>
-            <p class="t" style="margin:calc(16*var(--u)) calc(4*var(--u)) calc(4*var(--u)) 0;text-align:right">I answered</p>
-            <p class="bubble mine" style="max-width:calc(272*var(--u))">I'm good, Grandpa! How is the knee?</p>
-            <hr>
-            <div class="row red" style="justify-content:space-between"><span>See that day</span><span style="flex:none">Another year</span></div>
-          </div>
-          <div class="card note row" style="color:var(--soft);min-height:calc(84*var(--u))"><svg><use href="#i-pen"/></svg><span style="font-size:calc(18*var(--u))">One line about today</span></div>
-          <div class="card">
-            <div class="row"><span class="face" style="--d:calc(40*var(--u));--c:var(--time)">DR</span><div><p>Write to Daniel Ross</p><p class="t">We last wrote in June 2024</p></div><svg class="go"><use href="#i-go"/></svg></div>
-            <hr>
-            <div class="row"><span class="face" style="--d:calc(40*var(--u));--c:var(--gold);border-radius:calc(11*var(--u));font-size:calc(20*var(--u))">?</span><div><p>Where was I born?</p><p class="t">One question for me</p></div><svg class="go"><use href="#i-go"/></svg></div>
-          </div>
-          <p class="s" style="margin:calc(24*var(--u)) calc(4*var(--u)) 0;font-size:calc(14.5*var(--u))">My data ends on Aug 28, 2025. <span class="red">&ensp;Add newer data</span></p>
-        </div>
-        <div class="tabs"><span><svg><use href="#i-me"/></svg>Me</span><span class="on"><svg><use href="#i-today"/></svg>Today</span><span><svg><use href="#i-story"/></svg>My story</span><span><svg><use href="#i-people"/></svg>People</span></div>
-      </div></div>
-      <p class="tip left t1">A memory from around this date in another year</p>
-      <p class="tip right t2">A line you write about today, which comes back next year</p>
-      <p class="tip left t3">Someone you haven't written to in a while</p>
-      <p class="tip right t4">A question about something only you know</p>
-    </div>
-  </div>
-  <i class="front"></i>
-</section>
-
-<section class="story">
+<section class="years leaf cut b" id="years">
   <div class="wrap head">
     <h2>Your story, year by year</h2>
-    <p class="lead">Every year gets a picture and a line about what happened. Open one to see its months, with your photos, your people and your own words.</p>
+    <p class="lead">Every year opens into its months, with your photos and what you wrote.</p>
   </div>
-  <ol class="years">
-    <li class="blossom"><b>2019</b><span>Started at the bookshop. Started an evening design course.</span><div class="pic" aria-hidden="true"><i class="sun"></i><i class="back"></i><i class="front"></i></div></li>
-    <li class="meadow"><b>2020</b><span>First design job.</span><div class="pic" aria-hidden="true"><i class="sun"></i><i class="back"></i><i class="front"></i></div></li>
-    <li class="dusk"><b>2021</b><span>Met Leo. Lisbon and Sintra.</span><div class="pic" aria-hidden="true"><i class="sun"></i><i class="back"></i><i class="front"></i></div></li>
-    <li class="dusk"><b>2022</b><span>Moved in with Leo. Lisbon and Cascais.</span><div class="pic" aria-hidden="true"><i class="sun"></i><i class="back"></i><i class="front"></i></div></li>
-    <li class="meadow"><b>2023</b><span>Grandpa turned 90. Istanbul.</span><div class="pic" aria-hidden="true"><i class="sun"></i><i class="back"></i><i class="front"></i></div></li>
-    <li class="meadow"><b>2024</b><span>Adopted Pixel the cat. Started at Lumen Studio.</span><div class="pic" aria-hidden="true"><i class="sun"></i><i class="back"></i><i class="front"></i></div></li>
-    <li class="night"><b>2025</b><span>Two weeks in Japan.</span><div class="pic" aria-hidden="true"><i class="sun"></i><i class="back"></i><i class="front"></i></div></li>
-  </ol>
-  <div class="trip">
-    <div class="phone"><div class="screen" role="img" aria-label="A trip's page in the app: Lisbon, Sintra, 9 days in August 2021, Portugal. A photo, two posts I wrote on the trip, and where I was day by day.">
-      <div class="app">
-        <div class="bar"><svg><use href="#i-back"/></svg></div>
-        <p class="h" style="margin-top:calc(8*var(--u))">Lisbon, Sintra</p>
-        <p style="color:var(--soft)">Aug 13–21, 2021 · 9 days · Portugal</p>
-        <div class="photo land dusk"><i class="sun"></i><i class="back"></i><i class="front"></i></div>
-        <p class="t">Aug 19, 2021 · Lisbon</p>
-        <p class="label" style="margin-top:calc(18*var(--u))">What I wrote</p>
-        <div class="card note" style="margin-top:calc(8*var(--u));font-size:calc(15*var(--u))"><p class="t">Aug 14, 2021 · my Instagram post</p><p>Pastéis de nata, day one of many</p><p class="t" style="margin-top:calc(10*var(--u))">Aug 16, 2021 · my Facebook post</p><p>Lisbon, you have my heart.</p></div>
-        <p class="label" style="margin-top:calc(20*var(--u))">Where I was, day by day</p>
-        <div class="card" style="margin-top:calc(8*var(--u));font-size:calc(15*var(--u))"><p>Aug 13 to 16: Lisbon</p><div class="days"><span>13</span><span>14</span><span>15</span><span>16</span></div><p>Aug 17: Lisbon and Sintra</p><div class="days"><span>17</span></div></div>
+  <nav class="wrap picker" aria-label="Years">
+    <button class="step" type="button" aria-label="The year before" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button>
+    <div class="rule"><a href="#y2019">2019</a><a href="#y2020">2020</a><a href="#y2021">2021</a><a href="#y2022">2022</a><a href="#y2023">2023</a><a href="#y2024">2024</a><a href="#y2025">2025</a><i></i></div>
+    <button class="step" type="button" aria-label="The year after" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 5l7 7-7 7"/></svg></button>
+  </nav>
+  <ol class="road" tabindex="0" aria-label="Mira's years, 2019 to 2025">
+    <li id="y2019" style="--a:0.698;--k:1">
+      <div class="view"><img src="/art/2019-480.webp" srcset="/art/2019-480.webp 480w, /art/2019-960.webp 960w" sizes="(max-width: 900px) 86vw, 30vw" width="960" height="1376" loading="lazy" decoding="async" alt="Mira on a stool, putting books on a tall shelf"></div>
+      <div class="told"><h3>2019</h3><div><p>Started at the bookshop.</p><p class="own"><q>Shelving poetry today. Best part of the job.</q> <small>May 4, 2019</small></p></div></div>
+    </li>
+    <li id="y2020" style="--a:0.8;--k:0.96">
+      <div class="view"><img src="/art/2020-480.webp" srcset="/art/2020-480.webp 480w, /art/2020-960.webp 960w" sizes="(max-width: 900px) 86vw, 30vw" width="960" height="1200" loading="lazy" decoding="async" alt="Mira in an apron, frowning at a loaf that came out flat"></div>
+      <div class="told"><h3>2020</h3><div><p>First design job.</p><p class="own"><q>Week four at home. Baking bread like everyone else.</q> <small>Apr 11, 2020</small></p></div></div>
+    </li>
+    <li id="y2021" class="far" style="--a:0.921;--k:0.96">
+      <div class="view"><img src="/art/2021-480.webp" srcset="/art/2021-480.webp 480w, /art/2021-960.webp 960w" sizes="(max-width: 900px) 86vw, 30vw" width="960" height="1042" loading="lazy" decoding="async" alt="Mira on a steep street in Lisbon, watching a yellow tram"></div>
+      <div class="trip" id="trip">
+        <p class="name">Lisbon and Sintra, 9&nbsp;days in August</p>
+        <ul>
+          <li><small>Aug 14</small> <q>Pastéis de nata, day one of many</q></li>
+          <li><small>Aug 16</small> <q>Lisbon, you have my heart.</q></li>
+          <li><small>Aug 17</small> Sintra</li>
+        </ul>
       </div>
-      <div class="tabs"><span><svg><use href="#i-me"/></svg>Me</span><span><svg><use href="#i-today"/></svg>Today</span><span class="on"><svg><use href="#i-story"/></svg>My story</span><span><svg><use href="#i-people"/></svg>People</span></div>
-    </div></div>
-    <div class="words">
-      <h3>A trip has its own page</h3>
-      <p class="lead">The app finds your trips from the days and places of your photos. The page shows where you were each day and what you wrote at the time.</p>
-    </div>
-  </div>
+      <div class="told"><h3>2021</h3><div><p>Met Leo. Lisbon and Sintra.</p><p class="own">The app finds a trip from the days and places of your photos, and adds what you wrote there.</p></div></div>
+    </li>
+    <li id="y2022" style="--a:1.086;--k:0.8">
+      <div class="view"><img src="/art/2022-480.webp" srcset="/art/2022-480.webp 480w, /art/2022-960.webp 960w" sizes="(max-width: 900px) 86vw, 30vw" width="960" height="884" loading="lazy" decoding="async" alt="Mira and Leo sitting on the floor in front of moving boxes and two desks"></div>
+      <div class="told"><h3>2022</h3><div><p>Moved in with Leo. Lisbon and Cascais.</p><p class="own"><q>Boxes everywhere. We wanted a home with room for both our desks.</q> <small>Apr 2, 2022</small></p></div></div>
+    </li>
+    <li id="y2023" style="--a:0.907;--k:0.94">
+      <div class="view"><img src="/art/2023-480.webp" srcset="/art/2023-480.webp 480w, /art/2023-960.webp 960w" sizes="(max-width: 900px) 86vw, 30vw" width="960" height="1058" loading="lazy" decoding="async" alt="Mira at the rail of a ferry in Istanbul, with a glass of tea"><img class="gull" src="/art/gull-180.webp" width="180" height="106" loading="lazy" decoding="async" alt=""></div>
+      <div class="told"><h3>2023</h3><div><p>Grandpa turned 90. Istanbul.</p><p class="own"><q>Istanbul ferries are the best commute in the world.</q> <small>May 22, 2023</small></p></div></div>
+    </li>
+    <li id="y2024" class="far" style="--a:3.198;--k:0.74">
+      <div class="view"><img src="/art/2024-1100.webp" srcset="/art/2024-1100.webp 1100w, /art/2024-2200.webp 2200w" sizes="(max-width: 900px) 250vw, 75vw" width="2200" height="688" loading="lazy" decoding="async" alt="Mira lying on the floor, looking at a red sofa. Two yellow eyes and a paw show under it."><i class="stop" style="left:30%"></i><i class="stop" style="left:69%"></i><i class="lid"></i><i class="lid two"></i></div>
+      <div class="told"><h3>2024</h3><div><p>Adopted Pixel the cat. Started at Lumen Studio.</p><p class="own"><q>Brought Pixel home. She hid under the sofa for three hours.</q> <small>Mar 9, 2024</small></p></div></div>
+    </li>
+    <li id="y2025" style="--a:0.759;--k:1">
+      <div class="view"><img src="/art/2025-480.webp" srcset="/art/2025-480.webp 480w, /art/2025-960.webp 960w" sizes="(max-width: 900px) 86vw, 30vw" width="960" height="1264" loading="lazy" decoding="async" alt="Mira with a backpack under a cherry tree, looking up"></div>
+      <div class="told"><h3>2025</h3><div><p>Two weeks in Japan.</p><p class="own"><q>Cherry blossoms, finally</q> <small>Apr 8, 2025</small></p></div></div>
+    </li>
+  </ol>
 </section>
 
 <section class="people">
-  <div class="wrap">
-    <div>
-      <h2>Your people, in their own words</h2>
-      <p class="lead">Each person has a page. It shows when you last wrote, the kind things they wrote to you, and how you met, if you ever wrote it down.</p>
-      <ul class="said">
-        <li><span class="face" style="--c:var(--photo)" aria-hidden="true">G</span><q>Love you, sweetheart</q><small>Grandpa, Aug 17, 2025</small></li>
-        <li><span class="face" style="--c:var(--photo)" aria-hidden="true">LH</span><q>I miss you</q><small>Leo, Feb 1, 2025</small></li>
-        <li><span class="face" style="--c:#4e9a6a" aria-hidden="true">M</span><q>Good night, my dear</q><small>Mom, Jul 3, 2025</small></li>
-      </ul>
-    </div>
-    <div class="phone"><div class="screen" role="img" aria-label="Leo Hart's page in the app. We last wrote on Aug 28, 2025. Leo wrote: Did you feed Pixel? I answered: twice. she says it was once. How we met, from my note of Mar 14, 2021: at Anna's birthday party. Below is a button, Help me answer Leo, and Leo's words to me.">
-      <div class="app">
-        <div class="bar"><svg><use href="#i-back"/></svg></div>
-        <div class="row" style="gap:calc(16*var(--u));margin-top:calc(10*var(--u))"><span class="face" style="--d:calc(72*var(--u));--c:var(--photo)">LH</span><p style="font-size:calc(26*var(--u));font-weight:700">Leo Hart</p></div>
-        <p class="s" style="color:var(--accent);margin-top:calc(22*var(--u))">Who is Leo to me?</p>
-        <p class="s" style="color:var(--accent);margin-top:calc(22*var(--u))">Add a phone number for Leo</p>
-        <div class="card" style="margin-top:calc(22*var(--u));font-size:calc(15*var(--u))"><p style="font-weight:600">We last wrote on Aug 28, 2025.</p><p class="s" style="margin-top:calc(8*var(--u))">Before that, on Aug 26, 2025:<br>Leo wrote: Did you feed Pixel?</p><p style="font-size:calc(17*var(--u));margin:calc(4*var(--u)) 0">I answered: twice. she says it was once</p><p>How we met, from my note of Mar 14, 2021: Met Leo: At Anna's birthday party.</p></div>
-        <div class="big"><svg><use href="#i-talk"/></svg>Help me answer Leo</div>
-        <p class="s" style="text-align:center;margin-top:calc(9*var(--u))">I paste what Leo wrote, and see how I answered a message like it before. Nothing is sent.</p>
-        <p style="font-size:calc(21*var(--u));font-weight:700;margin-top:calc(22*var(--u))">Leo's words to me</p>
-        <div class="card"><p style="font-size:calc(15*var(--u));font-weight:600">Feb 1, 2025</p><p>I miss you</p><hr><p style="font-size:calc(15*var(--u));font-weight:600">Jan 17, 2023</p><p>Love you</p></div>
+  <div class="table leaf">
+    <h2>Your people, in their own words</h2>
+    <p class="lead">Each person has a page: when you last wrote, the kind things they wrote to you, and how you met, if you ever wrote it down.</p>
+    <figure><img src="/art/grandpa-640.webp" srcset="/art/grandpa-640.webp 640w, /art/grandpa-1280.webp 1280w" sizes="(max-width: 900px) 92vw, 48vw" width="1280" height="870" loading="lazy" decoding="async" alt="Mira and Grandpa at a table with a small birthday cake"><figcaption><q>Grandpa turned 90 today. Four generations around one table.</q> <small>Jun 18, 2023</small></figcaption></figure>
+  </div>
+  <div class="words cut b">
+    <ul class="said">
+      <li><q>Love you, sweetheart</q><small>Grandpa, Aug 16, 2025</small></li>
+      <li><q>I miss you</q><small>Leo, Feb 1, 2025</small></li>
+      <li><q>Good night, my dear</q><small>Mom, Jul 2, 2025</small></li>
+    </ul>
+    <div class="before">
+      <p class="lead">When you don't know what to answer, the app shows how you answered a message like this before.</p>
+      <div class="pair">
+        <p><q>Did you feed Pixel?</q><small>Leo, Aug 26, 2025</small></p>
+        <p class="mine"><q>twice. she says it was once</q><small>What Mira answered</small></p>
       </div>
-      <div class="tabs"><span><svg><use href="#i-me"/></svg>Me</span><span><svg><use href="#i-today"/></svg>Today</span><span><svg><use href="#i-story"/></svg>My story</span><span class="on"><svg><use href="#i-people"/></svg>People</span></div>
-    </div></div>
+    </div>
   </div>
 </section>
 
-<section class="hard land meadow">
-  <i class="back"></i>
+<section class="hard cut b">
+  <div class="night"><picture><source media="(max-width: 900px)" srcset="/art/night-small-780.webp" width="780" height="774"><img src="/art/night-1280.webp" srcset="/art/night-1280.webp 1280w, /art/night-2000.webp 2000w" sizes="100vw" width="1280" height="663" loading="lazy" decoding="async" alt="A house at night. One window is lit: Mira sits there with a cup, and Pixel is on the sill."></picture><picture class="off"><source media="(max-width: 900px)" srcset="/art/night-off-small-780.webp" width="780" height="774"><img src="/art/night-off-1280.webp" srcset="/art/night-off-1280.webp 1280w, /art/night-off-2000.webp 2000w" sizes="100vw" width="1280" height="663" loading="lazy" decoding="async" alt=""></picture></div>
   <div class="wrap">
-    <div class="phone"><div class="screen" role="img" aria-label="The app's page for a hard day, in large letters. I'm Mira. Today is Tuesday, December 22, 2026. In August 2025 I lived in Berlin. Then my people: Anna, Leo and Grandpa, and a button, Show me something good.">
-      <div class="app">
-        <div class="bar"><svg><use href="#i-back"/></svg>A hard day</div>
-        <p class="h" style="margin-top:calc(14*var(--u))">I'm Mira.</p>
-        <p style="font-size:calc(24*var(--u));line-height:1.38">Today is Tuesday, December 22, 2026.</p>
-        <p style="font-size:calc(24*var(--u));line-height:1.38">In August 2025 I lived in Berlin.</p>
-        <div class="card"><div class="row"><span class="face" style="--d:calc(56*var(--u))">AB</span><p style="font-size:calc(24*var(--u));font-weight:600">Anna</p></div><div class="big quiet">See what Anna wrote to me</div></div>
-        <div class="card"><div class="row"><span class="face" style="--d:calc(46*var(--u));--c:var(--photo)">LH</span><p style="font-size:calc(22*var(--u));font-weight:600">Leo</p></div><hr><div class="row"><span class="face" style="--d:calc(46*var(--u));--c:var(--photo)">G</span><p style="font-size:calc(22*var(--u));font-weight:600">Grandpa</p></div></div>
-        <div class="big quiet"><svg><use href="#i-heart"/></svg>Show me something good</div>
-        <div class="big" style="background:none;color:var(--ink);border:calc(1.5*var(--u)) solid var(--soft)"><svg><use href="#i-phone"/></svg>I need urgent help</div>
-      </div>
-    </div></div>
-    <div class="words">
-      <h2>A quiet page for a hard day</h2>
-      <p class="lead">It says who you are, what day it is and who your people are, in large letters. On a better day, you can leave a note there for yourself.</p>
-    </div>
+    <h2>A quiet page for a hard day</h2>
+    <p class="lead">It says who you are, what day it is and who your people are, in large letters. On a better day, you can leave a note there for yourself.</p>
   </div>
-  <i class="front"></i>
 </section>
 
-<section id="privacy" class="yours land night">
-  <div class="rings"></div><div class="moon"><i class="sun"></i></div>
-  <i class="back"></i><i class="front"></i>
+<section id="privacy" class="yours cut">
   <div class="wrap">
     <h2>The phone app sends nothing anywhere</h2>
     <div class="facts">
-      <p class="lead">What it reads stays on your phone. If your phone's own backup is on, the backup includes what the app keeps.</p>
-      <p class="lead">The computer app sends nothing unless you choose to: for example, to Google Gemini for written answers.</p>
-      <p class="lead">There is no account to make, and no ads or tracking. The code is open, so anyone can check.</p>
+      <p>What it reads stays on your phone. If your phone's own backup is on, the backup includes what the app keeps.</p>
+      <p>The computer app sends nothing unless you choose to: for example, to Google Gemini for written answers.</p>
+      <p>You can delete everything from the phone app at any time, in its settings. There is no account, and there are no ads.</p>
     </div>
-    <div class="buttons">
-      <a class="button" href="/privacy/">Read the phone app's privacy policy</a>
-      <a class="button second" href="https://github.com/claudiakitova/selfkeeper">See the code on GitHub</a>
-    </div>
+    <p class="more"><a href="/privacy/">Privacy policy of the phone app</a> <a href="https://github.com/claudiakitova/selfkeeper">The code, on GitHub</a></p>
   </div>
 </section>
 
-<section id="computer" class="computer">
+<div class="start">
+<section id="computer" class="computer cut b">
   <div class="wrap">
     <h2>On your computer</h2>
-    <div>
-      <p class="lead">The app for Windows and Mac makes one page of your life, by year and month: where you were, who you talked to, and what you posted, listened to, read and watched.</p>
-      <ol>
-        <li><span>Download the app and open it.</span></li>
-        <li><span>Under Get your data, ask each service for a copy of your data. Most email you when it's ready.</span></li>
-        <li><span>Choose the folder with your copies and press Make my page.</span></li>
-        <li><span>To ask a question about your life, type it in the same window.</span></li>
-      </ol>
-      <div class="buttons">
-        <a class="button" href="https://github.com/claudiakitova/selfkeeper/releases/latest">Download for Windows or Mac</a>
-        <a class="button second" href="https://github.com/claudiakitova/selfkeeper#readme">Read how it works</a>
-      </div>
-      <p class="small">The app isn't signed, so your computer asks before it opens it the first time. How it works shows what to press.</p>
-      <p class="small">With Python, you can also install it with <code>pipx install lifekeeper</code>, its name until December 2026.</p>
-    </div>
-    <div class="window" role="img" aria-label="Part of the page the computer app makes from Mira's made-up data: the year 2024, month by month, with where I was, who I talked to, what I listened to and watched, my mood, sleep and steps. In March: Adopted Pixel the cat.">
-      <div class="title"><span>My life at a glance</span><svg viewBox="0 0 92 12"><path d="M1 6h10M41 1h10v10H41zM81 1l10 10M91 1L81 11"/></svg></div>
+    <p class="lead">The app for Windows and Mac makes one page of your life, by year and month.</p>
+    <div class="window" role="img" aria-label="The page the computer app makes, open at 2024. In March, Mira adopted Pixel the cat. In June, she started as Senior Designer at Lumen Studio.">
+      <div class="title"><i></i><i></i><i></i><span>My life at a glance</span></div>
       <div class="paper">
         <p class="yr">2024</p>
-        <p class="g">At home in Berlin. Talked most with Anna Berg, Leo Hart and Grandpa. Listened most to Khruangbin, Fleetwood Mac and Nils Frahm. 3 posts.</p>
-        <div class="m"><b>January</b><div>
-          <p><span class="k">where</span> Berlin <span class="g">(1 photo)</span></p>
-          <p><span class="k">with</span> Anna Berg <span class="g">(21 messages)</span>, Leo Hart <span class="g">(16 messages)</span>, Grandpa <span class="g">(13 messages)</span></p>
-          <p><span class="k">listened</span> Nils Frahm, Khruangbin and Fleetwood Mac</p>
-          <p><span class="k">watched</span> Shōgun</p>
-          <p><span class="k">time</span> Work <span class="g">(145 h)</span>, Drawing <span class="g">(44 h)</span>, Reading <span class="g">(17 h)</span></p>
-          <p><span class="k">mood</span> most often okay <span class="g">(14 days)</span></p>
-          <p><span class="k">sleep</span> 7 h 17 min a night on average (31 nights)</p>
-          <p><span class="k">steps</span> 6,436 steps a day on average (31 days)</p>
-        </div></div>
-        <div class="m"><b>February</b><div>
-          <p><span class="k">where</span> Berlin <span class="g">(3 photos)</span></p>
-          <p><span class="k">with</span> Anna Berg <span class="g">(16 messages)</span>, Leo Hart <span class="g">(15 messages)</span>, Grandpa <span class="g">(9 messages)</span></p>
-          <p><span class="k">listened</span> Khruangbin</p>
-          <p><span class="k">time</span> Work <span class="g">(156 h)</span>, Drawing <span class="g">(40 h)</span>, Reading <span class="g">(22 h)</span></p>
-          <p><span class="k">mood</span> most often good <span class="g">(14 days)</span></p>
-          <p><span class="k">sleep</span> 7 h 0 min a night on average (29 nights)</p>
-          <p><span class="k">steps</span> 6,461 steps a day on average (29 days)</p>
-        </div></div>
-        <div class="m"><b>March</b><div>
-          <p><b class="own">Adopted Pixel the cat</b> <span class="g">Mar 9, 2024</span></p>
-          <p><span class="k">where</span> Berlin <span class="g">(3 photos)</span></p>
-          <p><span class="k">with</span> Leo Hart <span class="g">(16 messages)</span>, Grandpa <span class="g">(16 messages)</span>, Anna Berg <span class="g">(13 messages)</span></p>
-        </div></div>
+        <p>At home in Berlin. Talked most with Anna Berg, Leo Hart and Grandpa.</p>
+        <dl>
+          <dt>March</dt>
+          <dd><b><q>Adopted Pixel the cat</q></b></dd>
+          <dd><q>Brought Pixel home. She hid under the sofa for three hours.</q></dd>
+          <dt>June</dt>
+          <dd><b><q>Started as Senior Designer at Lumen Studio</q></b></dd>
+          <dd><q>First day at Lumen. Everyone was kind.</q></dd>
+        </dl>
       </div>
     </div>
+    <ol>
+      <li>Download the app and open it.</li>
+      <li>Ask each service for a copy of your data. The app shows you where.</li>
+      <li>Choose the folder with your copies and press Make my page.</li>
+    </ol>
+    <p><a class="button" href="https://github.com/claudiakitova/selfkeeper/releases/latest">Download for Windows or Mac</a></p>
+    <p class="small">The button opens the download page on GitHub. The app isn't signed, so your computer asks before it opens it. <a href="https://github.com/claudiakitova/selfkeeper#the-app-windows-mac">What to press</a></p>
   </div>
 </section>
 
-<section id="phone" class="onphone land sand">
-  <i class="back"></i>
+<section id="phone" class="onphone cut">
   <div class="wrap">
     <h2>On your phone</h2>
-    <div class="words">
-      <p class="lead">The app for iPhone and Android starts with your photos. It reads the day and place of each one and shows your months, your trips and where you lived. Your chats, posts and music join when you add the copies of your data.</p>
-      <p class="lead">It's on its way to the App Store and Google Play. Until then, you can try it on an iPhone with the free Expo Go app, and on Android with a test version.</p>
-      <div class="buttons">
-        <a class="button" href="https://github.com/claudiakitova/selfkeeper/blob/main/docs/iphone-app.md">Try it on iPhone</a>
-        <a class="button" href="https://github.com/claudiakitova/selfkeeper/blob/main/docs/android-app.md">Try it on Android</a>
-      </div>
-      <p class="small">Both buttons open step-by-step instructions on GitHub.</p>
-    </div>
-    <div class="stage"><i class="sun"></i><div class="phone"><div class="screen" role="img" aria-label="The app's Ask page. I asked: When did I meet Leo? The answer: On Mar 14, 2021 I wrote: Met Leo: At Anna's birthday party. From my own words.">
+    <p class="lead">The app for iPhone and Android starts with your photos: it reads the day and place of each one. You add your chats and posts when you like.</p>
+    <div class="phone"><div class="screen" role="img" aria-label="Leo Hart's page in the app. We last wrote on Aug 28, 2025. Leo wrote: Did you feed Pixel? I answered: twice. she says it was once. How we met, from my note of Mar 14, 2021: at Anna's birthday party. Below is a button, Help me answer Leo, and Leo's words to me.">
       <div class="app">
-        <div class="bar"><svg><use href="#i-back"/></svg>Ask</div>
-        <p class="bubble mine" style="font-size:calc(17*var(--u));margin-top:calc(22*var(--u))">When did I meet Leo?</p>
-        <div class="card" style="margin-top:calc(10*var(--u))"><p style="font-size:calc(21*var(--u));font-weight:700;line-height:1.28;letter-spacing:-.014em">On Mar 14, 2021 I wrote: Met Leo: At Anna's birthday party.</p><p class="s" style="margin-top:calc(10*var(--u))">from my own words</p></div>
-        <p class="red" style="margin-top:calc(22*var(--u))">See everything</p>
+        <div class="bar"><svg><use href="#i-back"/></svg></div>
+        <div class="row" style="gap:calc(16*var(--u));margin-top:calc(10*var(--u))"><span class="face" style="--d:calc(72*var(--u));--c:var(--av-blue)">LH</span><p style="font-size:calc(26*var(--u));font-weight:700">Leo Hart</p></div>
+        <p class="s" style="color:var(--accent);margin-top:calc(22*var(--u))">Who is Leo to me?</p>
+        <p class="s" style="color:var(--accent);margin-top:calc(22*var(--u))">Add a phone number for Leo</p>
+        <div class="card" style="margin-top:calc(22*var(--u));font-size:calc(15*var(--u))"><p style="font-weight:600">We last wrote on Aug 28, 2025.</p><p class="s" style="margin-top:calc(8*var(--u))">Before that, on Aug 26, 2025:<br>Leo wrote: <q>Did you feed Pixel?</q></p><p style="font-size:calc(17*var(--u));margin:calc(4*var(--u)) 0">I answered: <q>twice. she says it was once</q></p><p>How we met, from my note of Mar 14, 2021: <q>Met Leo: At Anna's birthday party.</q></p></div>
+        <div class="big"><svg><use href="#i-talk"/></svg>Help me answer Leo</div>
+        <p class="s" style="text-align:center;margin-top:calc(9*var(--u))">I paste what Leo wrote, and see how I answered a message like it before. Nothing is sent.</p>
+        <p style="font-size:calc(21*var(--u));font-weight:700;margin-top:calc(22*var(--u))">Leo's words to me</p>
+        <div class="card"><p style="font-size:calc(15*var(--u));font-weight:600">Feb 1, 2025</p><p><q>I miss you</q></p><hr><p style="font-size:calc(15*var(--u));font-weight:600">Jan 17, 2023</p><p><q>Love you</q></p></div>
       </div>
-    </div></div></div>
+      <div class="tabs"><span><svg><use href="#i-me"/></svg>Me</span><span><svg><use href="#i-today"/></svg>Today</span><span><svg><use href="#i-story"/></svg>My story</span><span class="on"><svg><use href="#i-people"/></svg>People</span></div>
+    </div></div>
+    <div class="soon">
+    <p>It's on its way to the App Store and Google Play. You can already try it, with some work:</p>
+    <ul class="try">
+      <li><b>iPhone</b><span>You need a computer on the same Wi-Fi, a free program called Node.js and a few commands to type.</span><a class="button second" href="https://github.com/claudiakitova/selfkeeper/blob/main/docs/iphone-app.md">Steps for iPhone</a></li>
+      <li><b>Android</b><span>You need to sign in to GitHub, download a test version and allow your phone to install it.</span><a class="button second" href="https://github.com/claudiakitova/selfkeeper/blob/main/docs/android-app.md">Steps for Android</a></li>
+    </ul>
+    </div>
   </div>
-  <i class="front"></i>
 </section>
+</div>
 
-<section id="help" class="help">
+<section id="help" class="help cut">
   <div class="wrap">
     <h2>Help</h2>
-    <div>
-      <p class="lead">For questions, problems or ideas, open an issue or start a discussion on GitHub. Both are public, so please don't paste your own data there.</p>
-      <div class="buttons">
-        <a class="button second" href="https://github.com/claudiakitova/selfkeeper/issues">Open an issue</a>
-        <a class="button second" href="https://github.com/claudiakitova/selfkeeper/discussions">Start a discussion</a>
-      </div>
-    </div>
+    <p><a href="https://github.com/claudiakitova/selfkeeper/issues">Report a problem</a> <a href="https://github.com/claudiakitova/selfkeeper/discussions">Ask a question</a></p>
+    <p class="small">Both open on GitHub, where everyone can read them, so please don't paste your own data there.</p>
   </div>
 </section>
 
 </main>
 
-<footer>
+<!-- footer -->
+<footer class="cut b">
   <div class="wrap">
     <a href="https://github.com/claudiakitova/selfkeeper">GitHub</a>
     <a href="/privacy/">Privacy policy</a>
     <a class="by" href="https://nubifere.com/">Made by Claudia Kitova</a>
   </div>
 </footer>
+<!-- /footer -->
 
 </body>
 </html>

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Makes the website (selfkeeper.app) from this folder: python site/build.py OUT_FOLDER
 
-The pages here are copied as they are. The privacy page is written from mobile/store/privacy-policy.md, so the app's
+The pages here are copied as they are. The menu and footer of the privacy page come from index.html, and its text is written from mobile/store/privacy-policy.md, so the app's
 policy and the website's are one text. GitHub publishes the result (.github/workflows/site.yml). Standard library only.
 """
 import html
@@ -25,40 +25,28 @@ PAGE = """<!doctype html>
 <link rel="icon" href="/img/logo.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png">
 <link rel="stylesheet" href="/style.css">
+<script src="/site.js" defer></script>
 </head>
 <body class="plain">
 
 <a class="skip" href="#main">Skip the menu</a>
-<div class="masthead">
-  <div class="wrap top">
-    <a href="/"><picture><source media="(prefers-color-scheme: dark)" srcset="/img/lockup-dark.svg"><img src="/img/lockup.svg" width="172" height="33" alt="Selfkeeper"></picture></a>
-  </div>
-</div>
-<nav class="menu wrap" aria-label="Menu">
-  <div>
-    <a href="/#computer">Computer</a>
-    <a href="/#phone">Phone</a>
-    <a href="/#privacy">Privacy</a>
-    <a href="/#help">Help</a>
-    <a class="out" href="https://github.com/claudiakitova/selfkeeper">GitHub</a>
-  </div>
-</nav>
+{menu}
 
 <main id="main" class="text">
 {body}
 </main>
 
-<footer>
-  <div class="wrap">
-    <a href="/">Selfkeeper</a>
-    <a href="https://github.com/claudiakitova/selfkeeper">GitHub</a>
-    <a class="by" href="https://nubifere.com/">Made by Claudia Kitova</a>
-  </div>
-</footer>
+{footer}
 
 </body>
 </html>
 """
+
+
+def part(name):
+    """The menu or the footer of the home page, so every page has the same one."""
+    home = (HERE / "index.html").read_text(encoding="utf-8")
+    return home.split(f"<!-- {name} -->\n")[1].split(f"\n<!-- /{name} -->")[0]
 
 
 def words(text):
@@ -97,14 +85,14 @@ def policy_page(text):
         elif line:
             body.append(f"  <p>{words(line)}</p>")
     close_list()
-    return PAGE.format(title=html.escape(title, quote=False), address=ADDRESS, body="\n".join(body))
+    return PAGE.format(title=html.escape(title, quote=False), address=ADDRESS, body="\n".join(body), menu=part("menu"), footer=part("footer"))
 
 
 def build(out):
     out = Path(out)
     if out.exists():
         shutil.rmtree(out)
-    shutil.copytree(HERE, out, ignore=shutil.ignore_patterns("build.py", "__pycache__"))
+    shutil.copytree(HERE, out, ignore=shutil.ignore_patterns("build.py", "__pycache__", "README.md"))
     (out / "privacy").mkdir()
     (out / "privacy" / "index.html").write_bytes(policy_page(POLICY.read_text(encoding="utf-8")).encode("utf-8"))
     pages = ["/", "/privacy/"]

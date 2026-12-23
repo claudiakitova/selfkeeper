@@ -1,7 +1,10 @@
-"""The website (site/): the privacy page is the app's own policy, and every page it links to is there.
+"""The website (site/): the privacy page is the app's own policy, every page it links to is there, and what it quotes
+from Mira's made-up life is in her data word for word.
 
     python -m unittest discover -s tests
 """
+import html
+import json
 import re
 import sys
 import tempfile
@@ -41,6 +44,30 @@ class Site(unittest.TestCase):
                 self.assertTrue(target.is_file() or (target / "index.html").is_file(), f"{page.name}: {link}")
         self.assertIn("https://selfkeeper.app/privacy/", (self.out / "sitemap.xml").read_text(encoding="utf-8"))
         self.assertEqual((self.out / "CNAME").read_text(encoding="utf-8").strip(), "selfkeeper.app")
+
+    def test_every_quote_from_miras_life_is_in_her_data(self):
+        life = json.loads((ROOT / "mobile" / "src" / "data" / "sample-life.json").read_text(encoding="utf-8"))
+        said = set()
+
+        def gather(part):
+            if isinstance(part, str):
+                said.add(part)
+            elif isinstance(part, dict):
+                for one in part.values():
+                    gather(one)
+            elif isinstance(part, list):
+                for one in part:
+                    gather(one)
+
+        gather(life)
+        for _, notes in life["files"]["notes"]:  # the app shows a note as its title, a colon and its text
+            said.update(f"{title}: {text}" for _, title, text in notes if text)
+        page = (self.out / "index.html").read_text(encoding="utf-8")
+        quotes = [html.unescape(re.sub(r"<[^>]+>", "", quote)) for quote in re.findall(r"<q>(.*?)</q>", page, re.S)]
+        self.assertGreater(len(quotes), 15)
+        for quote in quotes:
+            self.assertTrue(quote in said, f"not in sample-life.json: {quote}")
+        self.assertNotRegex(page, "\u2014")  # no em dashes
 
 
 if __name__ == "__main__":
