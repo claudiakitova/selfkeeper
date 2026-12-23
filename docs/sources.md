@@ -1,6 +1,6 @@
 # Sources
 
-Every source I know of, how to get it, and what it gives you, grouped by what it tells you about your life. The last column shows whether [Selfkeeper](../toolkit/lifekeeper/) reads it today.
+Every source I know of, how to get it, and what it gives you, grouped by what it tells you about your life. The last column shows whether [Selfkeeper](../toolkit/selfkeeper/) reads it today.
 
 ## Where you were
 

@@ -9,9 +9,9 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "toolkit" / "lifekeeper"))
+sys.path.insert(0, str(ROOT / "toolkit" / "selfkeeper"))
 import ask  # noqa: E402
-import lifekeeper  # noqa: E402
+import selfkeeper  # noqa: E402
 import twin  # noqa: E402
 
 
@@ -108,7 +108,7 @@ class Twin(unittest.TestCase):
         self.assertEqual(sent["asked"].count("They replied:"), 1)
 
     def test_a_pause_splits_a_run_of_messages(self):
-        life = lifekeeper.Life([])
+        life = selfkeeper.Life([])
         life.conversation("Bo", [("2021-05-01", False, "Yes, after 8", 0), ("2021-05-01", False, "Look at this view", 3600),
                                  ("2021-05-01", False, "the lake!", 4000), ("2021-05-01", True, "wow", 4100),
                                  ("2021-05-01", True, "later: home now", 9000)])
@@ -118,7 +118,7 @@ class Twin(unittest.TestCase):
                                         ["2021-05-01", "Zoë", "Yes, after 8\nLook at this view", "wow\nso pretty"]])
 
     def test_a_reply_the_next_day_shows_both_days(self):
-        life = lifekeeper.Life([])
+        life = selfkeeper.Life([])
         life.conversation("Bo", [("2021-08-31", False, "Good night", 0), ("2021-09-01", True, "good morning", 30000),
                                  ("2021-09-01", False, "Coffee?", 40000), ("2021-09-01", True, "yes", 40100)])
         night, coffee = twin.pairs(life)
@@ -130,14 +130,14 @@ class Twin(unittest.TestCase):
     def test_mira_answers_in_time(self):
         """In the made-up life an answer comes minutes or hours later, and now and then the next morning. No evening
         question ("Movie tonight?") waits for a day."""
-        found = twin.pairs(lifekeeper.build(str(ROOT / "demo" / "exports"), []))
+        found = twin.pairs(selfkeeper.build(str(ROOT / "demo" / "exports"), []))
         late = [pair for pair in found if pair.get("wrote")]
         self.assertTrue(10 < len(late) < 30, len(late))
         self.assertFalse([pair for pair in late if "tonight" in pair["said"] or "Good" in pair["said"]])
         self.assertIn({"day": "2025-08-17", "person": "Grandpa", "said": "Love you, sweetheart", "reply": "Love you too, Grandpa", "wrote": "2025-08-16"}, late)
 
     def test_mira(self):
-        life = lifekeeper.build(str(ROOT / "demo" / "exports"), [])
+        life = selfkeeper.build(str(ROOT / "demo" / "exports"), [])
         found = twin.pairs(life)
         self.assertEqual(len(found), life.read["replies I wrote"])
         self.assertGreater(len(found), 400)
@@ -167,11 +167,11 @@ class Twin(unittest.TestCase):
         self.assertIn("They replied: yes! the usual place at 11?", sent["asked"])  # the model gets them too
         # a greeting no message I answered has doesn't hold a message back: this one is close, not loose
         self.assertEqual(twin.similar(found, "Hey! Are you free for coffee on Saturday?")[0]["reply"], "yes! the usual place at 11?")
-        self.assertEqual(lifekeeper.snapshot(life)["replies"], life.replies)
+        self.assertEqual(selfkeeper.snapshot(life)["replies"], life.replies)
 
     def test_russian_and_english_find_each_other(self):
         """Testers' Russian messages found nothing while their English twins found my replies (Dec 13, 2026)."""
-        found = twin.pairs(lifekeeper.build(str(ROOT / "demo" / "exports"), []))
+        found = twin.pairs(selfkeeper.build(str(ROOT / "demo" / "exports"), []))
         first = lambda message: twin.draft(found, [], message)  # noqa: E731
         for russian, english, reply in [("Ты покормила Пикселя?", "Did you feed Pixel?", "twice. she says it was once"),
                                         ("Ты дома?", "Are you home?", "ten minutes away"),

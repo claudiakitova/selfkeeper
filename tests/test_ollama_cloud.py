@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "toolkit" / "lifekeeper"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "toolkit" / "selfkeeper"))
 import ask  # noqa: E402
 
 

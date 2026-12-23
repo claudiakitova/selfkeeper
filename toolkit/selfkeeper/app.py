@@ -4,7 +4,7 @@ browser. Then ask questions about your life in the same window. The window is a 
 a web engine it falls back to a plain Tk window.
 
     python app.py                         # the window
-    python app.py EXPORTS --out my.html   # no window: the same as lifekeeper.py
+    python app.py EXPORTS --out my.html   # no window: the same as selfkeeper.py
 
 .github/workflows/release.yml builds this into a double-click app for Windows and Mac. Nothing is sent anywhere unless you choose Google Gemini for answers, or press Send to my phone (then only to your phone, over your Wi-Fi).
 """
@@ -14,10 +14,10 @@ import threading
 import webbrowser
 from pathlib import Path
 
-try:  # installed with pip: part of the lifekeeper package
-    from . import lifekeeper
+try:  # installed with pip: part of the selfkeeper package
+    from . import selfkeeper
 except ImportError:  # run as a script from this folder
-    import lifekeeper
+    import selfkeeper
 
 
 def page_path(folder):
@@ -34,8 +34,8 @@ def page_path(folder):
 
 
 def make_page(folder, name):
-    life = lifekeeper.build(folder, [name] if name.strip() else [])
-    page = lifekeeper.render(life, "My life at a glance")
+    life = selfkeeper.build(folder, [name] if name.strip() else [])
+    page = selfkeeper.render(life, "My life at a glance")
     if page is None:
         raise ValueError("Nothing with a date was found in that folder. Check that it holds your exports "
                          "(the guide is in docs/download-your-data).")
@@ -213,7 +213,7 @@ class FacesApi:
         return faces
 
     def faces_known(self, folder):
-        return lifekeeper.faces_file(folder).is_file()
+        return selfkeeper.faces_file(folder).is_file()
 
     def faces_scan(self, folder, name):
         try:
@@ -361,7 +361,7 @@ class Api(FacesApi, CollectApi):
             self._offer.stop()
         path = self._out.with_name("my-life.selfkeeper.json")
         try:
-            path.write_text(json.dumps(lifekeeper.snapshot(self._life), ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+            path.write_text(json.dumps(selfkeeper.snapshot(self._life), ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
             self._offer = send.Offer(path)
         except OSError as error:
             return {"error": str(error)}
@@ -433,8 +433,8 @@ def window():
 
 
 def main():
-    if len(sys.argv) > 1:  # with arguments it's the command line, exactly like lifekeeper.py
-        lifekeeper.main()
+    if len(sys.argv) > 1:  # with arguments it's the command line, exactly like selfkeeper.py
+        selfkeeper.main()
     else:
         window()
 

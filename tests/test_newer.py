@@ -12,9 +12,9 @@ from collections import Counter
 from datetime import timedelta
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "toolkit" / "lifekeeper"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "toolkit" / "selfkeeper"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import lifekeeper  # noqa: E402
+import selfkeeper  # noqa: E402
 import newer_life as exports  # noqa: E402
 from newer_life import ACCOUNTS, GONE, HALF, JUNE, LATER, WHOLE, Export, side_by_side  # noqa: E402
 
@@ -25,7 +25,7 @@ def read(files, me=()):
             path = Path(folder) / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data if isinstance(data, bytes) else data.encode("utf-8"))
-        return lifekeeper.build(folder, list(me))
+        return selfkeeper.build(folder, list(me))
 
 
 def held(life):
@@ -152,7 +152,7 @@ class Small(unittest.TestCase):
         path.write_text(text, encoding="utf-8", newline="")
 
     def build(self, *me):
-        return lifekeeper.build(self.root, list(me))
+        return selfkeeper.build(self.root, list(me))
 
     def test_the_same_words_twice_are_two(self):
         lines = "14/06/2026, 10:00 - Leo: ok\n14/06/2026, 10:00 - Leo: ok\n14/06/2026, 10:05 - Mira: see you there\n"

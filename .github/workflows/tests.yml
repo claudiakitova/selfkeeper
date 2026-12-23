@@ -30,7 +30,7 @@ jobs:
           python -m pip install pillow==12.3.0 pillow-heif==1.8.1
           python -m unittest tests.test_collect -v
       - name: the demo page builds
-        run: python toolkit/lifekeeper/lifekeeper.py demo/exports --out life-check.html
+        run: python toolkit/selfkeeper/selfkeeper.py demo/exports --out life-check.html
       - name: the demo matches the code that makes it
         if: runner.os == 'Linux'
         run: |

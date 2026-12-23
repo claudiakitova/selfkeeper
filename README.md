@@ -23,7 +23,7 @@ Your photos, chats and posts are held by a dozen companies, and you only see the
 
 Selfkeeper reads a folder of exports and writes one HTML page: your life by year and month, with where you were, who you talked to, and what you posted, listened to, read and watched. This part works offline and sends nothing anywhere.
 
-It reads photos, Telegram, WhatsApp, Messenger and Instagram chats, Android texts, iPhone messages, sent Gmail, Google location history, Facebook, Instagram and X posts, Instagram stories, your comments, calendars, Google Keep, LinkedIn, Spotify, YouTube, Netflix, Goodreads, Google searches, ChatGPT chats, time trackers, mood diaries, Apple Health, Google Fit, Flo, and notes you write yourself. Zips can stay zipped. [Details](toolkit/lifekeeper/).
+It reads photos, Telegram, WhatsApp, Messenger and Instagram chats, Android texts, iPhone messages, sent Gmail, Google location history, Facebook, Instagram and X posts, Instagram stories, your comments, calendars, Google Keep, LinkedIn, Spotify, YouTube, Netflix, Goodreads, Google searches, ChatGPT chats, time trackers, mood diaries, Apple Health, Google Fit, Flo, and notes you write yourself. Zips can stay zipped. [Details](toolkit/selfkeeper/).
 
 ### The app (Windows, Mac)
 
@@ -59,13 +59,13 @@ Or run it from a copy of this repository. It needs Python 3.10 or newer and noth
 Try it on the made-up [demo](demo/) data:
 
 ```
-python toolkit/lifekeeper/lifekeeper.py demo/exports --out demo/life.html
+python toolkit/selfkeeper/selfkeeper.py demo/exports --out demo/life.html
 ```
 
 Then on your own exports:
 
 ```
-python toolkit/lifekeeper/lifekeeper.py path/to/your/exports --out my-life.html
+python toolkit/selfkeeper/selfkeeper.py path/to/your/exports --out my-life.html
 ```
 
 ## On your phone
@@ -74,43 +74,43 @@ The phone app keeps your photos, chats, posts and music in one place, month by m
 
 ## People in your photos
 
-Selfkeeper can find the faces in your photos, group the same person across photos, and let you name each group once. After that, your page shows who is in your photos each month, and you can ask about them. It runs on your computer with OpenCV's face models; no photo leaves it. In the app, press **Find faces** after making your page. [Details](toolkit/lifekeeper/#people-in-your-photos).
+Selfkeeper can find the faces in your photos, group the same person across photos, and let you name each group once. After that, your page shows who is in your photos each month, and you can ask about them. It runs on your computer with OpenCV's face models; no photo leaves it. In the app, press **Find faces** after making your page. [Details](toolkit/selfkeeper/#people-in-your-photos).
 
 ## Places and trips
 
-Photos with a location, and Google location history, are named by town, using [GeoNames](https://www.geonames.org/). Selfkeeper works out where home was each month and lists the trips away from it, with the places, days and photos. If it gets home wrong, write where you lived in `my_homes.csv`. [Details](toolkit/lifekeeper/#places-and-trips).
+Photos with a location, and Google location history, are named by town, using [GeoNames](https://www.geonames.org/). Selfkeeper works out where home was each month and lists the trips away from it, with the places, days and photos. If it gets home wrong, write where you lived in `my_homes.csv`. [Details](toolkit/selfkeeper/#places-and-trips).
 
 ## Ask a question
 
 Ask a question about your life and get an answer from your own records, with the records it used. In the app, type it under "Ask about your life". With the script:
 
 ```
-python toolkit/lifekeeper/ask.py path/to/your/exports "When did I meet Leo?"
+python toolkit/selfkeeper/ask.py path/to/your/exports "When did I meet Leo?"
 ```
 
-With no AI, it shows the records that match, and nothing leaves your computer. For a written answer, add a model you choose: one on your own computer (`--ollama gemma3`) or Google Gemini with your own key (`--gemini`). Every sentence of an answer has to cite a record, and a sentence with a date or number that isn't in its records is left out. A question that asks why also finds what you wrote around the time it happened. Ask reads what you wrote in your chats too, and those lines never go to Gemini. [Details](toolkit/lifekeeper/#ask-a-question).
+With no AI, it shows the records that match, and nothing leaves your computer. For a written answer, add a model you choose: one on your own computer (`--ollama gemma3`) or Google Gemini with your own key (`--gemini`). Every sentence of an answer has to cite a record, and a sentence with a date or number that isn't in its records is left out. A question that asks why also finds what you wrote around the time it happened. Ask reads what you wrote in your chats too, and those lines never go to Gemini. [Details](toolkit/selfkeeper/#ask-a-question).
 
 ## How I think
 
-The page also shows my big choices, each with what I wrote around it about why, and what I say matters to me. It uses only my own words, quoted with their dates. [Details](toolkit/lifekeeper/#how-i-think).
+The page also shows my big choices, each with what I wrote around it about why, and what I say matters to me. It uses only my own words, quoted with their dates. [Details](toolkit/selfkeeper/#how-i-think).
 
 ## What made me well
 
-With a mood diary of six months or more, the page sets my good and hard months beside my trips, sleep, steps, people, work and homes. It only counts, and it doesn't diagnose anything. [Details](toolkit/lifekeeper/#what-made-me-well).
+With a mood diary of six months or more, the page sets my good and hard months beside my trips, sleep, steps, people, work and homes. It only counts, and it doesn't diagnose anything. [Details](toolkit/selfkeeper/#what-made-me-well).
 
 ## My twin
 
 A reply to a message, written the way I write. From my chats with one person at a time, Selfkeeper keeps each reply I wrote with the message before it. For a new message it finds the ones most like it and shows what I answered:
 
 ```
-python toolkit/lifekeeper/twin.py path/to/your/exports "See you at 7?"
+python toolkit/selfkeeper/twin.py path/to/your/exports "See you at 7?"
 ```
 
-With a model on your own computer (`--ollama gemma3`), it drafts a new reply from those. Nothing is trained, and nothing leaves the computer. The phone app does the same with the phone's own AI. [Details](toolkit/lifekeeper/#my-twin).
+With a model on your own computer (`--ollama gemma3`), it drafts a new reply from those. Nothing is trained, and nothing leaves the computer. The phone app does the same with the phone's own AI. [Details](toolkit/selfkeeper/#my-twin).
 
 ## Getting your data
 
-- In the app, Get your data opens each service's download page, moves each export from your Downloads folder into your folder when it arrives, and copies iMessage, texts and every WhatsApp chat from an iPhone backup on your computer. [Details](toolkit/lifekeeper/#getting-your-data).
+- In the app, Get your data opens each service's download page, moves each export from your Downloads folder into your folder when it arrives, and copies iMessage, texts and every WhatsApp chat from an iPhone backup on your computer. [Details](toolkit/selfkeeper/#getting-your-data).
 - [How to download it](docs/download-your-data/), step by step.
 - [Every source I know of](docs/sources.md), and which ones Selfkeeper reads.
 - [How much to collect](docs/collecting.md). An afternoon is enough to start.

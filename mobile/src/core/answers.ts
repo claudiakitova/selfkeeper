@@ -1,5 +1,5 @@
 // Answers from my numbers: one or two plain sentences that count, add up or compare what the records already say, with
-// the records behind them. A port of toolkit/lifekeeper/answers.py; tests/answers.test.ts checks it against the toolkit
+// the records behind them. A port of toolkit/selfkeeper/answers.py; tests/answers.test.ts checks it against the toolkit
 // on Mira's made-up life. No model is used and nothing is guessed. A question that isn't one of the shapes below, or
 // whose numbers the records don't hold, gets no summary, and Ask shows the matching records as before.
 //

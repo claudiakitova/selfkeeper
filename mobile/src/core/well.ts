@@ -1,5 +1,5 @@
 // What made me well: my best and lowest months, from my mood diary, set beside the rest of my life. A port of
-// toolkit/lifekeeper/well.py; tests/well.test.ts checks it against the toolkit on Mira's made-up life (fixture
+// toolkit/selfkeeper/well.py; tests/well.test.ts checks it against the toolkit on Mira's made-up life (fixture
 // demo-well.json, made by scripts/make_fixtures.py).
 //
 // A month counts when the diary has 5 or more days with a mood in it. My best months are the top third of my own

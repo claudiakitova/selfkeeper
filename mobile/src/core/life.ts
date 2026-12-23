@@ -1,5 +1,5 @@
 // A life, month by month: the photos on the phone, everything the downloads say, and the notes someone writes.
-// The same rules as the page toolkit/lifekeeper/lifekeeper.py makes (render): your own notes first, then trips, work,
+// The same rules as the page toolkit/selfkeeper/selfkeeper.py makes (render): your own notes first, then trips, work,
 // where you were, who you talked to, what you listened to, watched and read, and what you wrote.
 
 import { count, joined, MONTH_NAMES, thousands } from './dates.ts';
@@ -170,7 +170,7 @@ export function placeOf(photo: PhotoRecord, towns: Towns): string | null {
 }
 
 export function buildLife(photos: PhotoRecord[], myNotes: Note[], myHomes: Home[], towns: Towns, files = new FileLife()): Life {
-  // Days in each town: the location history first, then the photos (lifekeeper.py reads them in that order). A snapshot
+  // Days in each town: the location history first, then the photos (selfkeeper.py reads them in that order). A snapshot
   // from a computer counts photos too; in months this phone has photos for, the phone's photos count and the snapshot's don't.
   const phoneMonths = new Set(photos.map((photo) => photo.day.slice(0, 7)));
   const located: DaysByPlace = new Map(
@@ -360,7 +360,7 @@ export function buildLife(photos: PhotoRecord[], myNotes: Note[], myHomes: Home[
 /**
  * Where a year was, in one or two sentences: the towns I lived in, in order, and its trips, the longest first ("At home
  * in Berlin. A trip to Tokyo and Kyoto, 14 days."). Never by counting photos: two weeks away with a camera are more
- * photos than a year at home. (lifekeeper.py: where_lines)
+ * photos than a year at home. (selfkeeper.py: where_lines)
  */
 export function whereLines(months: Pick<MonthView, 'month' | 'trips'>[], homes: Map<string, string>): string[] {
   const lived = new Set<string>();
@@ -398,7 +398,7 @@ const ORDER = ['snapshots from a computer', 'photos', 'Telegram chats', 'WhatsAp
   'calendar events', 'events from the calendar on this phone', 'songs played (Spotify)', 'YouTube videos watched', 'Netflix titles watched', 'books read', 'books read without a date', 'shows watched without a date', 'Keep notes',
   'searches', 'AI chats', 'time tracker entries', 'mood diary days', 'moods from Health', 'nights of sleep', 'days of steps', 'periods (Flo)', 'periods from Health', 'LinkedIn positions', 'notes of my own'];
 
-/** Kinds the page says in other words: one, many (lifekeeper.py: SAID). Each line of Netflix's file is one viewing, not one show. */
+/** Kinds the page says in other words: one, many (selfkeeper.py: SAID). Each line of Netflix's file is one viewing, not one show. */
 const SAID: Record<string, [string, string]> = {
   'Netflix titles watched': ['episode or film watched on Netflix', 'episodes and films watched on Netflix'],
   'events from the calendar on this phone': ['event from the calendar on this phone', 'events from the calendar on this phone'],
@@ -412,18 +412,18 @@ export function countList(counter: Counter): string[] {
   return items.map(([what, n]) => `${thousands(n)} ${Object.hasOwn(SAID, what) ? SAID[what][n === 1 ? 0 : 1] : n === 1 ? what.replace(/\b(\w+?)s\b/, '$1') : what}`);
 }
 
-/** "252 photos, 1 WhatsApp chat": the same as one line (lifekeeper.py: counted). */
+/** "252 photos, 1 WhatsApp chat": the same as one line (selfkeeper.py: counted). */
 export function counted(counter: Counter): string {
   return countList(counter).join(', ');
 }
 
-/** "7 h 12 min a night on average (28 nights)": whole minutes, rounded down (lifekeeper.py: sleep_line). */
+/** "7 h 12 min a night on average (28 nights)": whole minutes, rounded down (selfkeeper.py: sleep_line). */
 export function sleepLine(nights: Counter): string {
   const each = Math.floor([...nights.values()].reduce((a, b) => a + b, 0) / nights.size);
   return `${Math.floor(each / 60)} h ${each % 60} min a night on average (${count(nights.size, 'night')})`;
 }
 
-/** "8,450 steps a day on average (30 days)": whole steps, rounded down (lifekeeper.py: steps_line). */
+/** "8,450 steps a day on average (30 days)": whole steps, rounded down (selfkeeper.py: steps_line). */
 export function stepsLine(days: Counter): string {
   return `${thousands(Math.floor([...days.values()].reduce((a, b) => a + b, 0) / days.size))} steps a day on average (${count(days.size, 'day')})`;
 }
@@ -445,11 +445,11 @@ export function moodLine(days: Dated2[]): string {
   return `mostly ${mostCommon(times, 1)[0][0]} (${n})`;
 }
 
-/** The mood diary's own words said plainly: "rad" and "meh" are the mood app's words, not mine (lifekeeper.py: MOOD_PLAIN). */
+/** The mood diary's own words said plainly: "rad" and "meh" are the mood app's words, not mine (selfkeeper.py: MOOD_PLAIN). */
 const MOOD_PLAIN = new Map([['rad', 'very good'], ['meh', 'okay']]);
 
 /**
- * A month's mood, said only as far as the days go, in plain words (lifekeeper.py: mood_words): "mostly good" when more
+ * A month's mood, said only as far as the days go, in plain words (selfkeeper.py: mood_words): "mostly good" when more
  * than half the days were; "most often good" when it leads with less; "as often very good as okay" when two are the same;
  * "very good, good and okay, the same number of days each" when more are; "3.8 on average" for moods kept as numbers.
  */

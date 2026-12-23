@@ -1,4 +1,4 @@
-// Every export Selfkeeper reads, ported line by line from toolkit/lifekeeper/lifekeeper.py (the readers and read_all),
+// Every export Selfkeeper reads, ported line by line from toolkit/selfkeeper/selfkeeper.py (the readers and read_all),
 // so the phone reads a download exactly as the computer does. tests/readers.test.ts replays every case the toolkit's
 // own tests check, and the demo person's exports, and compares the results with the Python code's.
 //
@@ -47,7 +47,7 @@ function daysApart(first: string, second: string): number {
 }
 
 /** A message's time in seconds, to tell a burst of messages from a pause, or null when only the day is known
- * (lifekeeper.py: clock). A number is Unix time in seconds or milliseconds, as in dayOf; text is an ISO time
+ * (selfkeeper.py: clock). A number is Unix time in seconds or milliseconds, as in dayOf; text is an ISO time
  * ("2021-05-01T10:00:00"), read without its time zone: only the time between two messages of one chat matters. */
 function clock(value: unknown): number | null {
   if (typeof value === 'number' || (typeof value === 'string' && /^\d+$/.test(value))) {
@@ -101,7 +101,7 @@ function add<T>(map: Map<string, T[]>, key: string, item: T): void {
 /** What was read of one service: its first and last day, how much a month, and for messages with whom: [last day, how many]. */
 export type Held = { first: string; last: string; months: Counter; people: Map<string, [last: string, n: number]> };
 
-/** What the files say: lifekeeper.py's Life, without the photos. */
+/** What the files say: selfkeeper.py's Life, without the photos. */
 export class FileLife {
   me = new Set<string>();
   visits = new Map<string, Counter>(); // month → place → visits in the location history
@@ -167,7 +167,7 @@ export class FileLife {
   }
 
   /**
-   * My replies in a chat with one person, each with the message before it, for my twin (lifekeeper.py:
+   * My replies in a chat with one person, each with the message before it, for my twin (selfkeeper.py:
    * Life.conversation). `rows` are oldest first, each with its time in seconds, or null when the export gives only the
    * day. What one of us writes in a burst is one message: each message within BURST of the one before it, or on the
    * same day when the time isn't known. So my reply goes with the other person's last burst only, and a second burst of
@@ -833,7 +833,7 @@ export function netflix(life: FileLife, content: string): void {
 }
 
 /** A book one file knows the day of is not undated because another file doesn't: it leaves the list. Run once every file
- * has been read, so the order they came in never matters (lifekeeper.py: dated_after_all). */
+ * has been read, so the order they came in never matters (selfkeeper.py: dated_after_all). */
 function datedAfterAll(life: FileLife): void {
   if (!life.undatedBooks.length) return;
   const dated = new Map<string, string[]>();
@@ -918,7 +918,7 @@ export function keepNote(life: FileLife, data: Json): void {
   copiesOf(life).things('kept', [[text(data.createdTimestampUsec), [day, note], note, Number(data.userEditedTimestampUsec) || 0]], written(life, 'kept', 'Keep notes'));
 }
 
-/** The last 9 digits, so "+1 (555) 010-2345" and "5550102345" are the same person (lifekeeper.py: handle_key). */
+/** The last 9 digits, so "+1 (555) 010-2345" and "5550102345" are the same person (selfkeeper.py: handle_key). */
 function handleKey(handle: string): string | null {
   const trimmed = handle.trim();
   if (trimmed.includes('@')) return casefold(trimmed);
@@ -1072,7 +1072,7 @@ export function moodDiary(life: FileLife, content: string): void {
 const ASLEEP = new Set(['HKCategoryValueSleepAnalysisAsleep', 'HKCategoryValueSleepAnalysisAsleepCore', 'HKCategoryValueSleepAnalysisAsleepDeep',
   'HKCategoryValueSleepAnalysisAsleepREM', 'HKCategoryValueSleepAnalysisAsleepUnspecified']);
 
-/** "2024-03-01 23:10:00 +0100" as seconds (lifekeeper.py: health_time). */
+/** "2024-03-01 23:10:00 +0100" as seconds (selfkeeper.py: health_time). */
 function healthSeconds(value: string): number {
   const found = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) ([+-])(\d{2})(\d{2})$/.exec(value);
   if (!found) throw new Error('not a time');
@@ -1094,7 +1094,7 @@ function keepMost(life: FileLife, kind: 'steps' | 'sleep', what: string, day: st
   month.set(day, Math.max(month.get(day) ?? 0, value));
 }
 
-/** Apple Health's export.xml (lifekeeper.py: apple_health): steps per day and minutes asleep per night. Each source is
+/** Apple Health's export.xml (selfkeeper.py: apple_health): steps per day and minutes asleep per night. Each source is
  * added up on its own, and the day keeps the largest. */
 export function appleHealth(life: FileLife, text: string): void {
   const steps = new Map<string, number>();
@@ -1122,7 +1122,7 @@ export function appleHealth(life: FileLife, text: string): void {
   for (const [key, seconds] of sleep) keepMost(life, 'sleep', 'nights of sleep', key.split('\u0000')[0], Math.floor(seconds / 60));
 }
 
-/** Google Fit's "Daily activity metrics.csv" from Takeout (lifekeeper.py: daily_activity): steps per day. */
+/** Google Fit's "Daily activity metrics.csv" from Takeout (selfkeeper.py: daily_activity): steps per day. */
 export function dailyActivity(life: FileLife, content: string): void {
   for (const raw of csvRecords(content)) {
     const row: Record<string, string> = {};
@@ -1176,7 +1176,7 @@ export function readTrips(content: string): [string, string, string][] {
 /** A file Selfkeeper might read: its path (as in the export, "instagram.zip/your_activity/…/posts_1.json") and its bytes. */
 export type ExportFile = { name: string; read: () => Promise<Uint8Array> | Uint8Array };
 
-/** Program and cache folders, hidden folders and video thumbnails stay out (lifekeeper.py: entries). */
+/** Program and cache folders, hidden folders and video thumbnails stay out (selfkeeper.py: entries). */
 export function kept(name: string, skipped: Counter): boolean {
   const parts = name.split('/');
   const folders = parts.slice(0, -1);
@@ -1208,7 +1208,7 @@ export function firstName(base: string): string {
   return base.replace(/(?:\s*\(\d{1,2}\)|[ _-]copy(?: \d{1,2})?|[ -]\d)(?=\.[a-z]+$)/, '');
 }
 
-/** What all the files say together: lifekeeper.py's read_all, without photos. Files are read in the order given, except
+/** What all the files say together: selfkeeper.py's read_all, without photos. Files are read in the order given, except
  * the file from my computer: it says what the computer had, so it comes before the downloads that may repeat it. */
 export async function readFiles(files: ExportFile[], me: string[], towns: Towns, life = new FileLife(me), about: SaidAbout | null = null): Promise<FileLife> {
   const first = new Set(files.filter(({ name }) => isLifeFile(baseName(name))));
@@ -1538,7 +1538,7 @@ function largest(computer: FileLife, beside: FileLife): void {
   for (const [number, person] of beside.numbers) if (!computer.numbers.has(number)) computer.numbers.set(number, person);
 }
 
-/** A snapshot is what Selfkeeper on a computer read (lifekeeper.py --snapshot, or Claudia), as one file. What the phone's
+/** A snapshot is what Selfkeeper on a computer read (selfkeeper.py --snapshot, or Claudia), as one file. What the phone's
  * own downloads repeat of it has been taken out before (Overlap, largest), so here the two are added up: counts add up,
  * lists join, people's first and last days widen. Photos in it are counts by month; buildLife uses them only for months
  * without photos on this phone. My replies come with it, for my twin. */

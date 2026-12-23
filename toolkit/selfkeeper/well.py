@@ -16,11 +16,11 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-try:  # installed with pip: part of the lifekeeper package
-    from . import lifekeeper, places
+try:  # installed with pip: part of the selfkeeper package
+    from . import selfkeeper, places
 except ImportError:  # run as a script from this folder
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    import lifekeeper  # noqa: E402
+    import selfkeeper  # noqa: E402
     import places  # noqa: E402
 
 WORDS = {"rad": 5, "great": 5, "good": 4, "meh": 3, "okay": 3, "ok": 3, "bad": 2, "awful": 1, "terrible": 1}  # Daylio's words, and a few like them
@@ -84,7 +84,7 @@ def averages(by_month, months):
 def well(life):
     """{"months": [[month, average mood, days, "good" | "hard" | ""]], "sides": [{"what", "from", "to", "sides": [[label,
     months, good, hard]]}]}, or None when the mood diary has fewer than 6 months. "from" and "to" are the first and last
-    month a comparison covers (sleep and steps often cover fewer months than the diary). `life` is what lifekeeper.build
+    month a comparison covers (sleep and steps often cover fewer months than the diary). `life` is what selfkeeper.build
     read."""
     months = mood_months(life.moods)
     if not months:
@@ -212,7 +212,7 @@ def fewer(found):
         names = [whats[0]] + [what.lower() for what in whats[1:]]
         verb = "are" if len(whats) > 1 or whats[0] in PLURAL else "is"
         out.append(f"{listed(names)} {verb} known for only {covered} of my {len(months)} months, from "
-                   f"{lifekeeper.when(first)} to {lifekeeper.when(last)}, so those counts rest on fewer months.")
+                   f"{selfkeeper.when(first)} to {selfkeeper.when(last)}, so those counts rest on fewer months.")
     return out
 
 
@@ -227,7 +227,7 @@ def main():
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
-    found = well(lifekeeper.build(args.exports, []))
+    found = well(selfkeeper.build(args.exports, []))
     if not found:
         print(f"This needs a mood diary with {MIN_MONTHS} months or more, each with {MIN_DAYS} days or more.")
         return
@@ -236,7 +236,7 @@ def main():
     print(f"{len(months)} months in my mood diary. My best and lowest months are the top and the bottom third of my own "
           "months, so a lower month can still have been a good one.")
     for kind, name in (("good", "Best"), ("hard", "Lowest")):
-        print(f"  {name}: {', '.join(lifekeeper.when(month) for month in ranked(months, kind))}")
+        print(f"  {name}: {', '.join(selfkeeper.when(month) for month in ranked(months, kind))}")
     for words in fewer(found):
         print(words)
     for beside in found["sides"]:

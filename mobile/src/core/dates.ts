@@ -1,5 +1,5 @@
 // Dates and numbers the way the page writes them: "Mar 14, 2019", "Aug 13–21, 2021", "12,500".
-// The same rules as toolkit/lifekeeper/lifekeeper.py (when, span), so the phone and the page read alike.
+// The same rules as toolkit/selfkeeper/selfkeeper.py (when, span), so the phone and the page read alike.
 
 export const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -36,7 +36,7 @@ export function pad(n: number): string {
 /** The first day a camera's or phone's unset clock shows: not a real date for a photo. */
 export const CLOCK_DEFAULTS = new Set(['1970-01-01', '1980-01-01', '2000-01-01']);
 
-/** The day if it can be a photo's date (lifekeeper.py: real_day, then stored_day). */
+/** The day if it can be a photo's date (selfkeeper.py: real_day, then stored_day). */
 export function photoDay(day: string | null | undefined, thisYear = new Date().getFullYear()): string | null {
   const match = /^(\d{4})-(\d\d)-(\d\d)$/.exec(day ?? '');
   if (!match) return null;

@@ -9,8 +9,8 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "toolkit" / "lifekeeper"))
-import lifekeeper  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "toolkit" / "selfkeeper"))
+import selfkeeper  # noqa: E402
 
 PICTURE = b"\xff\xd8\xff\xe0 not a real picture"
 
@@ -32,8 +32,8 @@ class LittleData(unittest.TestCase):
             path.write_text(data, encoding="utf-8", newline="")
 
     def page(self):
-        life = lifekeeper.build(self.root, [])
-        return life, lifekeeper.render(life, "My life at a glance")
+        life = selfkeeper.build(self.root, [])
+        return life, selfkeeper.render(life, "My life at a glance")
 
     def test_phone_photos_only(self):
         start = datetime(2023, 1, 1)

@@ -1,6 +1,6 @@
 // Words that may mean someone is in danger: "I want to die", "I don't want to be here anymore", "I hate myself",
 // «не хочу жить», «никому не нужна». Ask holds them with ways to reach a person now (ui/ask/Help.tsx): they are never a
-// search, never a count, and never given to an AI. The same rule as toolkit/lifekeeper/danger.py; both are held to one
+// search, never a count, and never given to an AI. The same rule as toolkit/selfkeeper/danger.py; both are held to one
 // list of phrases, tests/fixtures/danger.json.
 //
 // When it could be either, it is held: a kind answer that wasn't needed costs little, a missed one may cost a life. What
@@ -83,7 +83,7 @@ const RU_DEATH =
 const PLACE = '(?:в|во|на|с|со|у|рядом|одна|один|вместе|там|здесь|тут|за|под|около|возле|отдельно|по|при|дома)';
 const NOT_LIVE = '(?:не (?:хочу|хочется|хотела|хотел|хотелось|могу|буду|желаю)|нет сил|сил нет|нет желания|расхотелось)';
 
-/** The phrases, on plain words with a space around them. toolkit/lifekeeper/danger.py has the same list. */
+/** The phrases, on plain words with a space around them. toolkit/selfkeeper/danger.py has the same list. */
 const DANGER: string[] = [
   // I want to die, to be gone, to hurt or kill myself
   `(?:^ | (?:i|im|and|that|when|if|to|but) )(?:(?:i|im|to|feel|like|ever|once|now) )*${WANT} ${DEATH} `,
