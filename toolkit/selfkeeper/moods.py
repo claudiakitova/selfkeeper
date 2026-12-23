@@ -10,7 +10,7 @@ and how many days were good or better (None when moods are numbers on a scale I 
 import re
 from collections import Counter
 
-try:  # installed with pip: part of the lifekeeper package
+try:  # installed with pip: part of the selfkeeper package
     from .well import mood_months, ranked
 except ImportError:  # run as a script from this folder
     from well import mood_months, ranked
@@ -85,7 +85,7 @@ def listed(items, word):
 
 def mood_said(moods, russian=False):
     """The moods said only as far as the days go: "mostly good" for more than half of them, "most often good" for the
-    first place with less, "as often very good as okay" for a tie (lifekeeper.py: mood_words)."""
+    first place with less, "as often very good as okay" for a tie (selfkeeper.py: mood_words)."""
     if moods["good"] is None and all(re.fullmatch(r"[+-]?[\d.,]+", mood) for mood, _ in moods["times"]):
         average = f"{moods['average'] or 0:.1f}"
         return f"в среднем {average.replace('.', ',')}" if russian else f"{average} on average"

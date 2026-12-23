@@ -22,25 +22,25 @@ classifiers = [
 dependencies = ["pillow>=10", "pywebview>=5", "opencv-python-headless>=4.8", "numpy>=1.24", "iphone_backup_decrypt>=0.11.2", "pillow-heif>=1.0"]
 
 [project.scripts]
-selfkeeper = "lifekeeper.lifekeeper:main"
-selfkeeper-ask = "lifekeeper.ask:main"
-selfkeeper-twin = "lifekeeper.twin:main"
-selfkeeper-well = "lifekeeper.well:main"
-selfkeeper-faces = "lifekeeper.faces:main"
-selfkeeper-collect = "lifekeeper.collect:main"
-selfkeeper-iphone = "lifekeeper.iphone:main"
-selfkeeper-send = "lifekeeper.send:main"
+selfkeeper = "selfkeeper.selfkeeper:main"
+selfkeeper-ask = "selfkeeper.ask:main"
+selfkeeper-twin = "selfkeeper.twin:main"
+selfkeeper-well = "selfkeeper.well:main"
+selfkeeper-faces = "selfkeeper.faces:main"
+selfkeeper-collect = "selfkeeper.collect:main"
+selfkeeper-iphone = "selfkeeper.iphone:main"
+selfkeeper-send = "selfkeeper.send:main"
 
 [project.gui-scripts]
-selfkeeper-app = "lifekeeper.app:main"
+selfkeeper-app = "selfkeeper.app:main"
 
 [project.urls]
 Homepage = "https://github.com/claudiakitova/selfkeeper"
 Source = "https://github.com/claudiakitova/selfkeeper"
 
 [tool.setuptools]
-package-dir = { "lifekeeper" = "toolkit/lifekeeper" }
-packages = ["lifekeeper"]
+package-dir = { "selfkeeper" = "toolkit/selfkeeper" }
+packages = ["selfkeeper"]
 
 [tool.setuptools.package-data]
-lifekeeper = ["icon.ico", "cities.tsv.gz"]
+selfkeeper = ["icon.ico", "cities.tsv.gz"]

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Selfkeeper: turn a few common exports into one readable page about your life.
 
-    python lifekeeper.py EXPORTS_FOLDER [--out life.html] [--json life.json] [--me "Your Name" ...]
+    python selfkeeper.py EXPORTS_FOLDER [--out life.html] [--json life.json] [--me "Your Name" ...]
 
 It looks everywhere inside EXPORTS_FOLDER, including inside .zip files, for:
   - chats: Telegram Desktop (result.json), WhatsApp (.txt), Messenger and Instagram (message_1.json),
@@ -45,7 +45,7 @@ from contextlib import contextmanager
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-try:  # installed with pip: part of the lifekeeper package
+try:  # installed with pip: part of the selfkeeper package
     from . import places
     from .copies import Copies, ME, THEM, find_me, one_note, real_name
 except ImportError:  # run as a script from this folder

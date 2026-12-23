@@ -1,5 +1,5 @@
 // A month of my mood diary, as Ask reads it: how many days, how many of each mood, their average, and the month's mood
-// in words that are true. The same as toolkit/lifekeeper/moods.py. "Mostly" is said only for more than half the days;
+// in words that are true. The same as toolkit/selfkeeper/moods.py. "Mostly" is said only for more than half the days;
 // a tie names both. My best and lowest months go by the average of the days I marked, by the same
 // rule as What made me well (well.ts).
 //

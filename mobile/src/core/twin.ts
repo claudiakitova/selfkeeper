@@ -1,5 +1,5 @@
 // My twin: a reply to a message, written the way I write, from the replies I wrote before. A port of
-// toolkit/lifekeeper/twin.py, so the phone finds the same past replies as the computer and sends a model the same
+// toolkit/selfkeeper/twin.py, so the phone finds the same past replies as the computer and sends a model the same
 // words. tests/twin.test.ts checks it against the toolkit on Mira's made-up chats (fixture demo-twin.json, made by
 // scripts/make_fixtures.py).
 //

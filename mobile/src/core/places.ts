@@ -1,8 +1,8 @@
 // Where you've been: photo locations named as towns, grouped into visits, and visits away from home into trips.
-// A line-by-line port of toolkit/lifekeeper/places.py. tests/places.test.ts checks it against the Python output.
+// A line-by-line port of toolkit/selfkeeper/places.py. tests/places.test.ts checks it against the Python output.
 //
 // Towns come from GeoNames (geonames.org, CC BY 4.0): every place with more than 15,000 people (assets/towns.tsv.gz,
-// the same file as toolkit/lifekeeper/cities.tsv.gz). A location takes the name of the town that best explains it: a
+// the same file as toolkit/selfkeeper/cities.tsv.gz). A location takes the name of the town that best explains it: a
 // big city 15 km away beats a small suburb 3 km away, but a real town of its own isn't swallowed by a city 30 km off.
 
 import { addDays, dayNumber } from './dates.ts';
@@ -102,7 +102,7 @@ export class Towns {
     return found.km <= SEARCH_KM ? found.name : `near ${found.name}`;
   }
 
-  /** lifekeeper.py's place_name: null when there is no location (0, 0 means none). */
+  /** selfkeeper.py's place_name: null when there is no location (0, 0 means none). */
   placeName(lat: number | null | undefined, lon: number | null | undefined): string | null {
     if (lat == null || lon == null || (Math.abs(lat) < 0.01 && Math.abs(lon) < 0.01)) return null;
     return this.placeLabel(lat, lon);

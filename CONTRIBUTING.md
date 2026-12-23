@@ -12,15 +12,15 @@ The most useful contributions are new sources for Selfkeeper, fixes for exports 
 
 ## Adding a source to Selfkeeper
 
-1. Write a reader in [`toolkit/lifekeeper/lifekeeper.py`](toolkit/lifekeeper/lifekeeper.py) next to the others, and detect the format by file name or by structure in `read_all`.
+1. Write a reader in [`toolkit/selfkeeper/selfkeeper.py`](toolkit/selfkeeper/selfkeeper.py) next to the others, and detect the format by file name or by structure in `read_all`.
 2. Add a test in [`tests/test_page.py`](tests/test_page.py) with a tiny made-up file in the real format.
 3. If it shows something new on the page, add it to the demo in [`demo/make_demo.py`](demo/make_demo.py) and run `python demo/make_demo.py`.
-4. Add it to [docs/sources.md](docs/sources.md) and [toolkit/lifekeeper/README.md](toolkit/lifekeeper/README.md).
+4. Add it to [docs/sources.md](docs/sources.md) and [toolkit/selfkeeper/README.md](toolkit/selfkeeper/README.md).
 5. Run `python -m unittest discover -s tests`.
 
 ## The iPhone app
 
-The app in [`mobile/`](mobile/) reads exports and works out places, homes and trips the same way as the toolkit, and its tests check that it gives the same answers: they replay every case in `tests/test_page.py` and the demo folder through the app's readers. So a new reader goes in both places: in `lifekeeper.py`, and ported to `mobile/src/core/readers.ts`. Ask is ported the same way, from `ask.py` to `mobile/src/core/ask.ts`. Then run `npm run fixtures` and `npm test` in `mobile/`. See [mobile/README.md](mobile/README.md).
+The app in [`mobile/`](mobile/) reads exports and works out places, homes and trips the same way as the toolkit, and its tests check that it gives the same answers: they replay every case in `tests/test_page.py` and the demo folder through the app's readers. So a new reader goes in both places: in `selfkeeper.py`, and ported to `mobile/src/core/readers.ts`. Ask is ported the same way, from `ask.py` to `mobile/src/core/ask.ts`. Then run `npm run fixtures` and `npm test` in `mobile/`. See [mobile/README.md](mobile/README.md).
 
 ## Guides in other languages
 

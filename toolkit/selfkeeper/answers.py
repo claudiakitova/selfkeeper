@@ -15,7 +15,7 @@ shapes said in Russian words (SHAPES_RU). The phone's port is mobile/src/core/an
 import re
 from datetime import date, timedelta
 
-try:  # installed with pip: part of the lifekeeper package
+try:  # installed with pip: part of the selfkeeper package
     from . import words as ru
     from .moods import best_and_lowest, days_by_mood, mood_said, moods_of, moods_within, together
 except ImportError:  # run as a script from this folder

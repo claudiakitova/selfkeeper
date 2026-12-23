@@ -8,16 +8,16 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "toolkit" / "lifekeeper"))
+sys.path.insert(0, str(ROOT / "toolkit" / "selfkeeper"))
 sys.path.insert(0, str(ROOT / "tests"))
-import lifekeeper  # noqa: E402
+import selfkeeper  # noqa: E402
 import mira_2025  # noqa: E402
 import well  # noqa: E402
 
 
 def diary(moods):
     """A life with a mood diary: {month: the mood of its seven days}."""
-    life = lifekeeper.Life([])
+    life = selfkeeper.Life([])
     for month, mood in moods.items():
         life.moods[month] = [(f"{month}-{day:02d}", mood) for day in range(1, 8)]
     return life
@@ -99,7 +99,7 @@ class Well(unittest.TestCase):
             "Work is known for only 3 of my 6 months, from Jan 2024 to Mar 2024, so those counts rest on fewer months."])
 
     def test_mira(self):
-        life = lifekeeper.build(str(mira_2025.folder()), [])
+        life = selfkeeper.build(str(mira_2025.folder()), [])
         found = well.well(life)
         self.assertEqual(len(found["months"]), 32)
         self.assertEqual([beside["what"] for beside in found["sides"]], ["Trips", "Sleep", "Steps", "People", "Work"])
@@ -108,7 +108,7 @@ class Well(unittest.TestCase):
         self.assertEqual(well.fewer(found), ["Sleep and steps are known for only 18 of my 32 months, from Jan 2024 to Jun 2025, so those counts rest on fewer months."])
         # Apr 2024 and May 2025 are mostly good days, yet in my lowest third: the list says lowest, never hard
         self.assertEqual(well.ranked(found["months"], "hard")[-2:], ["2025-05", "2024-04"])
-        page = lifekeeper.render(life, "Mira")
+        page = selfkeeper.render(life, "Mira")
         self.assertIn("<h2>What made me well</h2>", page)
         self.assertIn("Months with a trip: 2 of 2 were good, 0 hard", page)
         self.assertIn("it doesn't diagnose anything", page)

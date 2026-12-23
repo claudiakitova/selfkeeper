@@ -19,10 +19,10 @@ from unittest import mock
 from datetime import datetime
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "toolkit" / "lifekeeper"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "toolkit" / "selfkeeper"))
 import collect  # noqa: E402
 import iphone  # noqa: E402
-import lifekeeper  # noqa: E402
+import selfkeeper  # noqa: E402
 
 try:  # iPhone photos (.heic) are dated only when Pillow and pillow-heif are installed
     from PIL import Image
@@ -126,7 +126,7 @@ class Databases(unittest.TestCase):
         self.folder.cleanup()
 
     def test_messages_contacts_and_whatsapp(self):
-        life = lifekeeper.build(self.root, [])
+        life = selfkeeper.build(self.root, [])
         self.assertEqual(life.read["text messages"], 6)  # 8 rows less a reaction and a notice
         self.assertEqual(life.people["Anna Berg"]["messages"], 3 + 2)  # iMessage (with the old one) and WhatsApp: one person
         self.assertEqual(life.people["Anna Berg"]["first"], "2012-06-01")
@@ -139,7 +139,7 @@ class Databases(unittest.TestCase):
         self.assertNotIn("News", life.people)  # channels and status updates aren't conversations
         self.assertEqual(life.read["WhatsApp chats"], 4)
         self.assertEqual(life.sent["2024-03"], 1 + 2 + 1)
-        page = lifekeeper.render(life, "test")
+        page = selfkeeper.render(life, "test")
         self.assertNotIn("555", page)
 
     def test_an_older_copy_counts_each_message_once(self):
@@ -147,7 +147,7 @@ class Databases(unittest.TestCase):
         with zipfile.ZipFile(older, "w") as archive:
             archive.write(self.root / "iphone-2024-06" / "sms.db", "sms.db")
             archive.write(self.root / "iphone-2024-06" / "whatsapp" / "ChatStorage.sqlite", "whatsapp/ChatStorage.sqlite")
-        life = lifekeeper.build(self.root, [])
+        life = selfkeeper.build(self.root, [])
         self.assertEqual(life.read["text messages"], 6)
         self.assertEqual(life.read["WhatsApp chats"], 4)
         self.assertEqual(life.people["Anna Berg"]["messages"], 5)
@@ -155,14 +155,14 @@ class Databases(unittest.TestCase):
     def test_exported_whatsapp_chat_is_not_counted_twice(self):
         (self.root / "WhatsApp Chat with Anna Berg.txt").write_text("10/03/2024, 12:00 - Anna Berg: hey\n", encoding="utf-8")
         (self.root / "WhatsApp Chat with Daniel.txt").write_text("10/03/2024, 12:00 - Daniel: hi\n10/03/2024, 12:01 - Mira: hi\n", encoding="utf-8")
-        life = lifekeeper.build(self.root, ["Mira"])
+        life = selfkeeper.build(self.root, ["Mira"])
         self.assertEqual(life.people["Anna Berg"]["messages"], 5)
         self.assertEqual(life.people["Daniel"]["messages"], 2)
         self.assertEqual(life.read["WhatsApp chats"], 5)  # four in the database, one of them exported too, and Daniel's
 
     def test_originals_are_not_touched(self):
         before = {path: path.read_bytes() for path in self.root.rglob("*") if path.is_file()}
-        lifekeeper.build(self.root, [])
+        selfkeeper.build(self.root, [])
         after = {path: path.read_bytes() for path in self.root.rglob("*") if path.is_file()}
         self.assertEqual(before, after)  # no journal files left next to them, nothing changed
 
@@ -222,7 +222,7 @@ class Backups(unittest.TestCase):
         self.assertEqual((result["messages"], result["whatsapp"]), (8, 8))  # the rows still in the journal came along
         self.assertFalse((folder / "sms.db-wal").exists())  # one self-contained file
         self.assertIn("00008110-000A", (folder / iphone.ABOUT).read_text(encoding="utf-8"))
-        life = lifekeeper.build(self.exports, [])
+        life = selfkeeper.build(self.exports, [])
         self.assertEqual(life.read["text messages"], 6)
         self.assertEqual(life.people["Anna Berg"]["messages"], 5)
         again = iphone.copy_backup(found[0], self.exports, progress=lambda text: None)  # the same phone, the same month: replaced
@@ -235,7 +235,7 @@ class Backups(unittest.TestCase):
         for backup in iphone.backups([self.base / "Backup"]):
             iphone.copy_backup(backup, self.exports, progress=lambda text: None)
         self.assertEqual(sorted(path.name for path in self.exports.iterdir()), ["iphone-2026-12", "iphone-2026-12-2"])
-        self.assertEqual(lifekeeper.build(self.exports, []).read["text messages"], 6)  # the same messages, counted once
+        self.assertEqual(selfkeeper.build(self.exports, []).read["text messages"], 6)  # the same messages, counted once
 
     def photo_files(self):
         files = self.plain_files()
@@ -326,7 +326,7 @@ class HeicPhotos(unittest.TestCase):
             exif.get_ifd(0x8769)[0x9003] = "2024:03:09 12:00:00"  # when it was taken
             exif.get_ifd(0x8825).update({1: "N", 2: (52.0, 31.0, 12.0), 3: "E", 4: (13.0, 24.0, 18.0)})  # Berlin
             Image.new("RGB", (16, 16), "white").save(Path(folder) / "IMG_0001.HEIC", format="HEIF", exif=exif.tobytes())
-            life = lifekeeper.build(folder, [])
+            life = selfkeeper.build(folder, [])
         self.assertEqual(life.photos["2024-03"], 1)
         self.assertEqual(list(life.places["2024-03"]), ["Berlin"])
 

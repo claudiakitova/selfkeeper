@@ -1,4 +1,4 @@
-// A snapshot from a computer (lifekeeper.py --snapshot, fixture demo-snapshot.json) opened on the phone.
+// A snapshot from a computer (selfkeeper.py --snapshot, fixture demo-snapshot.json) opened on the phone.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';

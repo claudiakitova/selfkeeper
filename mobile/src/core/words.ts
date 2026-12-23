@@ -1,5 +1,5 @@
 // Words in Russian and across alphabets, for Ask (ask.ts) and its sentences (answers.ts). A port of
-// toolkit/lifekeeper/words.py, with the same tables word for word (tests/russian.test.ts checks them against the
+// toolkit/selfkeeper/words.py, with the same tables word for word (tests/russian.test.ts checks them against the
 // fixture russian-ask.json, which make_fixtures.py writes from the Python tables).
 //
 //     stemRu('озеру') === stemRu('озером') === 'озер'     the common case forms of a word share a stem

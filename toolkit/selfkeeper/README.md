@@ -13,7 +13,7 @@ The app is not signed. The first time, Windows says "Windows protected your PC" 
 Needs Python 3.10 or newer. Pillow and pillow-heif are optional (`pip install pillow pillow-heif`); with them, Selfkeeper reads the dates and places stored inside photos, iPhone photos (`.heic`) included.
 
 ```
-python lifekeeper.py path/to/your/exports --out my-life.html
+python selfkeeper.py path/to/your/exports --out my-life.html
 ```
 
 `python app.py` opens the same window as the app.

@@ -31,7 +31,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: bash
         run: |
-          pyinstaller --noconfirm --onedir --windowed --name "Selfkeeper" --icon toolkit/lifekeeper/icon.ico --add-data "toolkit/lifekeeper/cities.tsv.gz:lifekeeper" --add-data "toolkit/lifekeeper/icon.ico:lifekeeper" --paths toolkit toolkit/launch.py
+          pyinstaller --noconfirm --onedir --windowed --name "Selfkeeper" --icon toolkit/selfkeeper/icon.ico --add-data "toolkit/selfkeeper/cities.tsv.gz:selfkeeper" --add-data "toolkit/selfkeeper/icon.ico:selfkeeper" --paths toolkit toolkit/launch.py
           command -v iscc >/dev/null || [ -x "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" ] || choco install innosetup --no-progress -y
           version=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
           MSYS_NO_PATHCONV=1 "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" "/DVersion=$version" packaging/windows.iss
@@ -54,7 +54,7 @@ jobs:
       - name: build the Mac app
         if: runner.os == 'macOS'
         run: |
-          pyinstaller --noconfirm --windowed --name "Selfkeeper" --icon toolkit/lifekeeper/icon.png --add-data "toolkit/lifekeeper/cities.tsv.gz:lifekeeper" --add-data "toolkit/lifekeeper/icon.ico:lifekeeper" --paths toolkit toolkit/launch.py
+          pyinstaller --noconfirm --windowed --name "Selfkeeper" --icon toolkit/selfkeeper/icon.png --add-data "toolkit/selfkeeper/cities.tsv.gz:selfkeeper" --add-data "toolkit/selfkeeper/icon.ico:selfkeeper" --paths toolkit toolkit/launch.py
           version=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
           plutil -replace CFBundleShortVersionString -string "$version" dist/Selfkeeper.app/Contents/Info.plist
           codesign --force --deep --sign - dist/Selfkeeper.app  # the version changed what was sealed; an Apple chip opens nothing with a broken seal

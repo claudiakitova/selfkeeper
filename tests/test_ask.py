@@ -9,11 +9,11 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "toolkit" / "lifekeeper"))
+sys.path.insert(0, str(ROOT / "toolkit" / "selfkeeper"))
 sys.path.insert(0, str(ROOT / "tests"))
-sys.path.insert(0, str(ROOT / "toolkit" / "lifekeeper"))
+sys.path.insert(0, str(ROOT / "toolkit" / "selfkeeper"))
 import ask  # noqa: E402
-import lifekeeper  # noqa: E402
+import selfkeeper  # noqa: E402
 import mira_2025  # noqa: E402
 
 
@@ -46,7 +46,7 @@ class Ask(unittest.TestCase):
                 {"id": 1, "type": "message", "date": "2021-03-15T10:00:00", "from": "Leo Hart", "from_id": "user2", "text": "hi"},
                 {"id": 2, "type": "message", "date": "2021-03-15T10:01:00", "from": "Mira Novak", "from_id": "user1", "text": "hi"}]}]}}),
             encoding="utf-8")
-        cls.found = ask.records(lifekeeper.build(str(root), []))
+        cls.found = ask.records(selfkeeper.build(str(root), []))
 
     @classmethod
     def tearDownClass(cls):
@@ -106,7 +106,7 @@ class Ask(unittest.TestCase):
             (root / "MyActivity.json").write_text(json.dumps([{"header": "Search", "title": "Searched for flights to lisbon", "time": "2021-08-01T10:00:00.000Z"}]), encoding="utf-8")
             (root / "timelogger.csv").write_text("Activity type,Duration,From,To,Comment,Tags\nWork,08:30,2021-08-03 09:00,2021-08-03 17:30,,\n", encoding="utf-8")
             (root / "daylio_export.csv").write_text("full_date,date,weekday,time,mood,activities,note_title,note\n2021-08-14,14 August,Saturday,21:00,rad,travel,,First evening in Lisbon.\n", encoding="utf-8")
-            lines = [ask.line(record) for record in ask.records(lifekeeper.build(str(root), []))]
+            lines = [ask.line(record) for record in ask.records(selfkeeper.build(str(root), []))]
         self.assertIn("Aug 9, 2021 · AI chat · Packing list for Lisbon", lines)
         self.assertIn("Aug 2021 · searches · Searched for flights to lisbon", lines)
         self.assertIn("Aug 2021 · time · Time spent: Work (8 h)", lines)
@@ -119,7 +119,7 @@ class Ask(unittest.TestCase):
             (root / "daylio_export.csv").write_text("full_date,date,weekday,time,mood,activities,note_title,note\n"
                                                     "2024-06-03,3 June,Monday,21:00,rad,work,,First day at Lumen. Everyone was kind.\n",
                                                     encoding="utf-8")
-            found = ask.records(lifekeeper.build(str(root), []))
+            found = ask.records(selfkeeper.build(str(root), []))
         kinds = {record["kind"] for record in ask.search(found, "How did I feel when I started at Lumen?")}
         self.assertEqual(kinds, {"diary", "mood"})
 
@@ -185,7 +185,7 @@ class Ask(unittest.TestCase):
 
     def test_everyday_questions_on_miras_life(self):
         """What a tester asked about Mira, and more everyday phrasings, with today fixed."""
-        found = ask.records(lifekeeper.build(str(mira_2025.folder()), []))
+        found = ask.records(selfkeeper.build(str(mira_2025.folder()), []))
         today = "2026-12-13"
         best = lambda question, limit=3: ask.best(found, question, limit, today)  # noqa: E731
         lines = lambda question, limit=3: [ask.line(record) for record in best(question, limit)]  # noqa: E731
@@ -250,7 +250,7 @@ class Ask(unittest.TestCase):
         self.assertTrue(lines("Who did I talk to in March 2021?", 1)[0].startswith("Mar 2021 · messages · Messages with Leo Hart"))
 
     def test_everyday_words_find_the_kind_they_mean(self):
-        found = ask.records(lifekeeper.build(str(mira_2025.folder()), []))
+        found = ask.records(selfkeeper.build(str(mira_2025.folder()), []))
         today = "2026-12-13"
         best = lambda question, limit=1: [ask.line(record) for record in ask.best(found, question, limit, today)]  # noqa: E731
         tokyo = "Apr 5, 2025 · trip · Trip to Tokyo, Kyoto (Japan), Apr 5–18, 2025, 14 days, 26 photos: Two weeks in Japan"
