@@ -89,9 +89,9 @@ function useFieldTyping(store: string, key: string, saved: string) {
 }
 
 /** A field that takes my words right where I am, with Save and Cancel under it (`action` when the button should say more:
- * "Save that they have passed away"). No popup, no other screen. When my typing came back from last time, a line says so, with
+ * "Keep them here"). No popup, no other screen. When my typing came back from last time, a line says so, with
  * Clear. `problem` is a kind sentence about what I typed: with one, Save keeps nothing and the sentence shows. */
-function WordsField({
+export function WordsField({
   label,
   value,
   onChange,
@@ -562,18 +562,16 @@ export function Marks({ person, ofMine }: { person: Person; ofMine: OfMine[] }) 
 }
 
 /**
- * Last on the page, apart from the rest: "If they have passed away", a plain row without the name, so it is never taken
- * for news. A tap only opens a field for when, if I want to say, with a line that it can be taken back; the button
- * says what it does, and a time that hasn't come is not saved. Once said, the same place changes when, or takes it back.
+ * Last on the page of someone I said has died, and on no other: changes when it was, or takes it back. A time that
+ * hasn't come is not saved. It is said first on People I remember (app/.../remembered.tsx).
  */
 export function Died({ person }: { person: Person }) {
   const { mine, setMine, today } = useLife();
   const words = diedWords();
-  const gone = isGone(mine, person.name);
   const key = mineKey.personGone(person.name);
   const when = goneWhen(mine, person.name);
   const field = useFieldTyping(GONE_TYPING, key, when ?? '');
-  if (person.group) return null;
+  if (person.group || !isGone(mine, person.name)) return null;
 
   if (field.open) {
     return (
@@ -589,7 +587,7 @@ export function Died({ person }: { person: Person }) {
           returned={field.returned}
           onClear={field.clear}
           placeholder={words.example}
-          action={gone ? words.change : words.save}
+          action={words.change}
           problem={(typed) => goneProblem(typed, today)}
           onKeep={(typed) => {
             setMine(key, typed.trim() || 'yes');
@@ -602,14 +600,8 @@ export function Died({ person }: { person: Person }) {
   }
   return (
     <Group style={{ marginTop: 28 }}>
-      {gone ? (
-        <>
-          <Row title={when ? 'Change when' : 'Say when'} onPress={field.start} />
-          <Row title="I marked this by mistake" onPress={() => setMine(key, null)} last />
-        </>
-      ) : (
-        <Row title={words.say} onPress={field.start} last />
-      )}
+      <Row title={when ? 'Change when' : 'Say when'} onPress={field.start} />
+      <Row title="I marked this by mistake" onPress={() => setMine(key, null)} last />
     </Group>
   );
 }

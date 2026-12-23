@@ -94,7 +94,8 @@ export default function Settings() {
         <>
           <Section>My data</Section>
           <Group>
-            <Row icon="download" tint="place" title="My chats, music and the rest" detail="How far each one goes, and how to add a newer copy" onPress={() => goTo('/more')} last={!usesPhotos} />
+            <Row icon="download" tint="place" title="My chats, music and the rest" detail="How far each one goes, and how to add a newer copy" onPress={() => goTo('/more')} />
+            <Row icon="heart" tint="people" title="People I remember" detail="Whom Selfkeeper should never suggest writing to" onPress={() => goTo('/remembered')} last={!usesPhotos} />
             {usesPhotos ? (
               <Row
                 icon="refresh"

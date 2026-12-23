@@ -1,6 +1,6 @@
 // A birthday or a plan in the next two weeks: at most two rows. A birthday of someone in my chats opens their page, a
 // plan its note, an anniversary the day it is from. A birthday of someone who isn't in my chats opens right here: the
-// day it is from, and a way to say that this person has died or not to show it again (NameMarks). When the words are
+// day it is from, and a way not to show it again (NameMarks). When the words are
 // large, they go under the date instead of being squeezed beside it.
 
 import { useState } from 'react';

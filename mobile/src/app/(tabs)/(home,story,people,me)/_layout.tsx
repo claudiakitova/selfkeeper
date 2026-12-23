@@ -90,6 +90,7 @@ function Body() {
       <Stack.Screen name="sofar" options={{ title: 'My life so far' }} />
       <Stack.Screen name="undated" options={{ title: 'Date unknown' }} />
       <Stack.Screen name="kept" options={{ title: "What's kept, and privacy" }} />
+      <Stack.Screen name="remembered" options={{ title: 'People I remember' }} />
       <Stack.Screen name="settings" options={{ title: 'Settings' }} />
     </Stack>
   );

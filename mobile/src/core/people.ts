@@ -165,20 +165,19 @@ export function whoWords(first: string, gone: boolean, group = false): { ask: st
 }
 
 /**
- * The words around saying someone has died, low on their page: `say` is the row. It stands on the page of everyone who
- * is alive, so it never puts their name beside a death ("Say that Anna has died" was harsh), and "if" keeps it from being
- * taken for news; `back` says before I do it that it can be undone; `ask` is the
+ * The words around saying someone has died. No page of anyone living ever asks it, in any words: scrolling my husband's
+ * page I must not meet it. It is said on one page of its own, People I remember, in Settings, that I open myself.
+ * `back` says before I do it that it can be undone; `ask` is the
  * line over the field for when, `field` the field's spoken name, `example` what the empty field shows, said to be one; and
  * `save` and `change` are the buttons, each saying what it does.
  */
-export function diedWords(): { say: string; back: string; ask: string; field: string; example: string; save: string; change: string } {
+export function diedWords(): { back: string; ask: string; field: string; example: string; save: string; change: string } {
   return {
-    say: 'If they have passed away',
-    back: 'I can take this back here at any time.',
+    back: 'I can take this back at any time.',
     ask: 'When it was, in my words, if I want to say.',
     field: 'When it was, if I want to say',
     example: 'For example, March 2024',
-    save: 'Save that they have passed away',
+    save: 'Keep them here',
     change: 'Save when it was',
   };
 }
@@ -468,3 +467,6 @@ export function whenWeTalked(
     months: shownMonths,
   };
 }
+
+/** Everyone I said has died, by name: the page People I remember. */
+export const remembered = (mine: Mine): string[] => Object.keys(mine).flatMap((key) => { const name = /^person:(.+):gone$/s.exec(key)?.[1]; return name && isGone(mine, name) ? [name] : []; }).sort((a, b) => a.localeCompare(b));

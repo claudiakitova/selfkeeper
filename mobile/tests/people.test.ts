@@ -29,6 +29,7 @@ import {
   whoIs,
   GONE_TYPING,
   diedWords,
+  remembered,
   outOfCare,
   keepTheirWords,
   theirWordsKept,
@@ -335,17 +336,16 @@ test('the marks hold: no one gone or quiet, and nothing from a year or a month i
   assert.equal(goneLine(grandpa, goneWhen(mine, 'Grandpa')), 'Grandpa passed away in March 2026.');
 });
 
-test('the row for someone who has passed away never names them, and is never taken for news', () => {
+test('saying that someone has passed away: the words of its own page, and who is on it', () => {
   assert.deepEqual(diedWords(), {
-    say: 'If they have passed away',
-    back: 'I can take this back here at any time.',
+    back: 'I can take this back at any time.',
     ask: 'When it was, in my words, if I want to say.',
     field: 'When it was, if I want to say',
     example: 'For example, March 2024',
-    save: 'Save that they have passed away',
+    save: 'Keep them here',
     change: 'Save when it was',
   });
-  assert.match(diedWords().say, /^If /);
+  assert.deepEqual(remembered({ 'person:Will:gone': 'yes', 'person:Grandpa:gone': 'March 2026', 'person:Leo Hart:quiet': 'yes' }), ['Grandpa', 'Will']);
 });
 
 test('the number I typed: called while they live, never once I said they have died, back when that was a mistake', () => {

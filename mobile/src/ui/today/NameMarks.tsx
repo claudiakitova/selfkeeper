@@ -1,5 +1,5 @@
-// What I can say about someone my calendar knows and my chats don't (a parent who was never in them): that they have
-// died, or that I don't want to see this again. Kept under the name with the same marks a person's page uses
+// What I can say about someone my calendar knows and my chats don't (a parent who was never in them): that I don't want
+// to see this again. That someone has died is said only on People I remember, never asked here; here I can take it back. Kept under the name with the same marks a person's page uses
 // (mineKey.personGone, personQuiet), so it holds everywhere. Right on the birthday's row, and on the page of the day
 // the birthday is from, where I can also take it back.
 
@@ -38,7 +38,6 @@ export function NameMarks({ who }: { who: string }) {
   };
   return (
     <View>
-      <Link title="If they have passed away" hint="Marks it. I can take it back right here" onPress={() => say(mineKey.personGone(who), 'Kept')} />
       <Link title="Don’t show this again" hint={`Keeps ${name} out of Today`} onPress={() => say(mineKey.personQuiet(who), 'Kept')} />
     </View>
   );
