@@ -24,6 +24,7 @@ import { guessingDay } from '../../../core/ahead.ts';
 import { firstAnswer, lifeToAsk } from '../../../core/asked.ts';
 import { asksForgotten, type Told } from '../../../core/known.ts';
 import { futureQuestion } from '../../../core/future.ts';
+import { lively } from '../../../core/lively.ts';
 import { myName } from '../../../core/me.ts';
 import { marksOf } from '../../../core/mywords.ts';
 import { danger, helpWords, tells } from '../../../core/danger.ts';
@@ -187,6 +188,16 @@ export default function Ask() {
       }
       // shows and books without a date, unless the answer counted them already
       const undated = first.kind === 'answer' && first.titles ? [] : undatedFor(files, question, langOf(question) === 'ru', today, mine);
+      // a guess about my year ahead: the phone's own AI may say it better, checked against the plain sentence, which is
+      // one tap below; without the AI, or when it says anything else, the plain one is the answer (core/lively.ts)
+      if (first.kind === 'answer' && first.from === 'guess' && (await modelStatus()) === 'ready') {
+        show({ writing: true });
+        const better = await lively(first.say, writeOnPhone);
+        const said = better ? { ...first, say: better, full: first.say } : first;
+        show({ result: matches, reply: said, undated, writing: false });
+        announce(said.say);
+        return;
+      }
       show({ result: matches, reply: first, undated });
       const listed = undated[0];
       announce((listed && first.kind === 'unknown' ? `${listed.title}. ${listed.detail}` : spoken(first)) ?? lifeWords(langOf(question), MODEL_NAME).nothing);

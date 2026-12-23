@@ -39,7 +39,7 @@ test('the year a question names', () => {
 test('a year too far to guess is said to be that, with what would be if nothing changed', async () => {
   const reply = await ask('What will I be doing in 2030?');
   assert.ok(reply.kind === 'answer');
-  assert.equal(reply.say, "I can't guess as far as 2030. If everything stayed as it is now, I'd live in Berlin and work at Lumen Studio, and Anna and I would have written for 11 years.");
+  assert.equal(reply.say, "If everything stays as it is now, in 2030 I'd live in Berlin and work at Lumen Studio, and Anna and I would have written for 11 years. That is my life today, not a guess.");
   assert.equal(reply.open, 'ahead');
   const russian = await ask('Где я буду в 2030?');
   assert.ok(russian.kind === 'answer' && russian.say.includes('Берлин') && russian.say.includes('11 лет'));
@@ -49,7 +49,7 @@ test('the year ahead, who I will still write to, and one person', async () => {
   for (const question of ["What's next?", 'What will my 2027 be like?', 'What will I be doing next year?']) {
     const reply = await ask(question);
     assert.ok(reply.kind === 'answer' && reply.from === 'guess', question);
-    assert.match(reply.say, /^In 2027 I'll probably still be writing to 5 of the 6 people I write with now\. /, question);
+    assert.equal(reply.say, "In 2027 I'll probably still be writing to 5 of the 6 people I write with now. Around July I'll probably write my 3,000th message.", question);
   }
   const who = await ask('Who will I still be writing to next year?');
   assert.ok(who.kind === 'answer' && /least sure about Nina, \d\d%/.test(who.say));
@@ -59,6 +59,13 @@ test('the year ahead, who I will still write to, and one person', async () => {
   }
   const quiet = await ask('Will I still be friends with Daniel?');
   assert.ok(quiet.kind === 'answer' && quiet.say === 'Daniel and I last wrote in June 2024, so I have no guess. One message changes that.');
+});
+
+test('where I will travel is only what I wrote down', async () => {
+  for (const question of ['Where will I travel in 2027?', 'Куда я поеду в 2027?']) {
+    const reply = await ask(question);
+    assert.ok(reply.kind === 'unknown' && /No trip is written down for 2027|Поездка на 2027 год пока не записана/.test(reply.why ?? ''), question);
+  }
 });
 
 test('how many, with how often such a guess was right', async () => {
@@ -138,6 +145,7 @@ test('one of the three questions on Me is about what comes next, another each ti
   assert.equal(futureQuestion(ahead), 'What will my 2027 be like?');
   assert.notEqual(futureQuestion(ahead, 1), futureQuestion(ahead, 0));
   assert.ok(futureQuestions(ahead).length >= 4);
+  assert.ok(!futureQuestions(ahead).some((question) => question.includes('2030'))); // nothing is offered that it can't guess
   for (const question of futureQuestions(ahead)) assert.equal((await ask(question)).kind, 'answer', question);
   assert.deepEqual(withAhead(['a', 'b', 'c'], ahead), ['a', 'b', 'What will my 2027 be like?']);
   assert.deepEqual(withAhead(['a', 'b', 'c'], { ...ahead, guesses: [], stay: null }), ['a', 'b', 'c']);
