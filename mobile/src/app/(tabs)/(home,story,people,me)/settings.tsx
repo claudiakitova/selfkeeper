@@ -1,6 +1,6 @@
 // Settings: what used to sit at the bottom of Me, one tap down now that Me is the first screen I see. How the app
-// looks, reading my photos again, the made-up life, the version, and starting over, which sits apart at the very
-// bottom as a button that doesn't look like a row to open and asks once more before it does anything.
+// looks, the way to my data and reading all my photos from the start, the made-up life, the version, and starting over,
+// which sits apart at the very bottom as a button that doesn't look like a row to open and asks once more before it does anything.
 
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
@@ -9,6 +9,7 @@ import { Alert, Platform, Pressable, View } from 'react-native';
 
 import { START_OVER } from '../../../core/me.ts';
 import { SAMPLE_PERSON } from '../../../core/sample.ts';
+import { goTo } from '../../../ui/go';
 import { Group, Icon, IconTile, Row, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { canLock, mayTurnOff, turnOn } from '../../../ui/Lock';
@@ -89,18 +90,21 @@ export default function Settings() {
         </>
       ) : null}
 
-      {!sample && usesPhotos ? (
+      {!sample ? (
         <>
-          <Section>My photos</Section>
+          <Section>My data</Section>
           <Group>
-            <Row
-              icon="refresh"
-              tint="photo"
-              title="Read my photos again"
-              detail="When I have new photos, or changed which ones Selfkeeper may see"
-              onPress={readAgain}
-              last
-            />
+            <Row icon="download" tint="place" title="My chats, music and the rest" detail="How far each one goes, and how to add a newer copy" onPress={() => goTo('/more')} last={!usesPhotos} />
+            {usesPhotos ? (
+              <Row
+                icon="refresh"
+                tint="photo"
+                title="Read all my photos from the start"
+                detail="New ones come in by themselves. This is for when I changed the place or date of old ones."
+                onPress={readAgain}
+                last
+              />
+            ) : null}
           </Group>
         </>
       ) : null}
