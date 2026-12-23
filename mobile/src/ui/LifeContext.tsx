@@ -37,7 +37,7 @@ import {
 import { askForPhotos, canReadPhotos, libraryFingerprint, photoAccess, readPhotos, type Access } from '../data/photos';
 import { withMine, type Mine } from '../core/mine.ts';
 import { forgetEverything, forgotten, load, save } from '../data/store';
-import { carryOver, hideJoined, joinSame, saidAbout, sameText } from '../core/same.ts';
+import { carryOver, hideJoined, joinSame, saidAbout, sameText, withMaybeGone } from '../core/same.ts';
 import { loadTowns } from '../data/towns';
 import { goTo } from './go';
 import { setLook, type Look } from './theme';
@@ -621,7 +621,6 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     joinsNow.current = joinsText;
   }, [joinsText]);
   const fileLife = useMemo(() => joinSame(withoutChanged(allFiles, keptNotes), joinsText), [allFiles, keptNotes, joinsText]);
-  const shownMine = useMemo(() => hideJoined(words, joinsText), [words, joinsText]);
   const notes = useMemo(() => shownNotes(keptNotes), [keptNotes]);
   const homes = sample ? sampleHomes : myHomes;
 
@@ -629,6 +628,10 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     () => (towns && settings.source ? buildLife(photos, notes, homes, towns, fileLife) : null),
     [towns, settings.source, photos, notes, homes, fileLife],
   );
+  const shownMine = useMemo(() => {
+    const shown = hideJoined(words, joinsText);
+    return life ? withMaybeGone(shown, life) : shown;
+  }, [words, joinsText, life]);
   const photoMap = useMemo(() => new Map(photos.map((p) => [p.id, p] as const)), [photos]);
 
   const saveNote = useCallback(

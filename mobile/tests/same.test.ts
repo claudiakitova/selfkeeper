@@ -19,6 +19,7 @@ import {
   joinSame,
   keptName,
   likelyPairs,
+  maybeGone,
   nameWords,
   namesKey,
   notSameKey,
@@ -29,6 +30,7 @@ import {
   joinWords,
   suggestWords,
   sameText,
+  withMaybeGone,
 } from '../src/core/same.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
@@ -167,6 +169,8 @@ test('chains follow to the end; a loop joins nobody', () => {
   assert.deepEqual(joinedInto(mine, 'Anna Berg'), ['aberg_studio', 'anna.berg.design']);
   assert.deepEqual(directlyJoined(mine, 'Anna Berg'), ['anna.berg.design']);
   assert.equal(joins({ [sameKey('A')]: 'B', [sameKey('B')]: 'A' }).size, 0);
+  // a name joined to one in a loop stays with that one
+  assert.deepEqual([...joins({ [sameKey('A')]: 'B', [sameKey('B')]: 'A', [sameKey('C')]: 'A' })], [['C', 'A']]);
   // joining into a name that is itself joined goes to where it shows
   assert.deepEqual(joining(mine, 'Leo H.', 'anna.berg.design').at(-1), [sameKey('Leo H.'), 'Anna Berg']);
 });
@@ -199,6 +203,20 @@ test('someone I said has died, joined by hand to another name: the kept name has
   let mine: Mine = withMine({}, mineKey.personGone('Grandpa'), 'March 2024');
   mine = apply(mine, joining(mine, 'Grandpa', 'Grandpa Novak'));
   assert.ok(isGone(hideJoined(mine, sameText(mine)), 'Grandpa Novak'));
+});
+
+test('who may be someone who died: likely names only, and not a first name that could be anyone', () => {
+  const left = (gone: string, people: string[], mine: Mine = {}) => {
+    const life = { ...buildLife([], [], [], towns, new FileLife()), people: people.map((name) => person(name)) };
+    const seen = withMaybeGone(withMine(mine, mineKey.personGone(gone), 'yes'), life);
+    return people.filter((name) => maybeGone(seen, name));
+  };
+  assert.deepEqual(left('Anna Berg', ['Anna Berg', 'Anna Smith', 'Anya', 'anna.berg.design', 'Anna (group)', 'Leo']), ['Anya', 'anna.berg.design']);
+  assert.deepEqual(left('Anna', ['Anna', 'Anna Berg', 'Anna Smith']), ['Anna Berg', 'Anna Smith']);
+  assert.deepEqual(left('Anna', ['Anna Berg', 'Anna Smith', 'Anna Lind', 'Anna Ross']), []);
+  assert.deepEqual(left('Anna Berg', ['Anna', 'Anna Smith', 'Anna Lind', 'Anna Ross', 'Anna Hall']), ['Anna']);
+  assert.deepEqual(left('Anna Berg', ['Anna'], { [notSameKey('Anna', 'Anna Berg')]: 'yes' }), []);
+  assert.deepEqual(left('Book club (group)', ['Book']), []);
 });
 
 // ---------- undo ----------

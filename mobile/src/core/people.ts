@@ -16,7 +16,7 @@ import { when } from './dates.ts';
 import type { Life, Person } from './life.ts';
 import { marked, mineKey, said, saidUnder, type Mine } from './mine.ts';
 import { firstName, names, personLine, type Named } from './person.ts';
-import { joinedInto, namesKey, nameWords as wordsOf, plainFirst, shortForms } from './same.ts';
+import { joinedInto, maybeGone, namesKey, nameWords as wordsOf, plainFirst, shortForms } from './same.ts';
 import { theirDay, wroteOn, type TheirDay } from './theirday.ts';
 import type { Pair } from './twin.ts';
 
@@ -427,9 +427,9 @@ export function outOfCare<T extends Dated>(items: T[], mine: Mine): T[] {
 }
 
 /** The people People's "Lately" may name (in touch most, new in my life, drifted apart): never someone who has died or
- * that I keep out of Today. `nameOf` gives each item's name as People lists it. */
+ * that I keep out of Today, nor a name that may be another one of someone who has died. `nameOf` gives each item's name as People lists it. */
 export function stillInTouch<T>(items: T[], nameOf: (item: T) => string, mine: Mine): T[] {
-  return items.filter((item) => !outOfTouch(mine, nameOf(item)));
+  return items.filter((item) => !outOfTouch(mine, nameOf(item)) && !maybeGone(mine, nameOf(item)));
 }
 
 /** The numbers, in "When we talked": "Since Jan 7, 2019 · 1,240 messages · last on Aug 28, 2025". For someone who has

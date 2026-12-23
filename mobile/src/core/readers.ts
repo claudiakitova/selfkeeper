@@ -286,7 +286,8 @@ function toldChat(life: FileLife, what: string, chat: Chat, each = false): strin
   else if (chat.kind === 'channel') person = null; // channels and public groups: only my own messages count
   const [mine, order] = [chat.calledMe(life.me), chat.order()];
   const rows = chat.kind !== 'one' ? [] : order.map((n): Turn => [chat.day[n], mine.get(chat.who[n])!, chat.said[n], chat.at[n]]);
-  if (name && chat.kind === 'one') for (const [, was] of chat.names) if (was && was !== name) life.renamed.set(was, name);
+  const end = chat.kind === 'group' ? ' (group)' : '';
+  if (name && chat.kind !== 'channel') for (const [, was] of chat.names) if (was && was !== name) life.renamed.set(was + end, name + end);
   const people = person ? [person] : [];
   for (const n of order) {
     const into = life.at(what, chat.day[n], person);

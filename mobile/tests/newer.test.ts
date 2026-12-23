@@ -9,7 +9,10 @@ import { Towns } from '../src/core/places.ts';
 import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
 import { chatEnds, holdings, whatIsNew } from '../src/core/newer.ts';
 import { itsIn } from '../src/core/renew.ts';
-import { carryOver, joinSame, namesKey, parting, saidAbout, sameKey, sameText } from '../src/core/same.ts';
+import { buildLife } from '../src/core/life.ts';
+import { isGone, isQuiet, whoIs } from '../src/core/people.ts';
+import { carryOver, hideJoined, joining, joinSame, likelyPairs, namesKey, notSameKey, otherNames, parting, saidAbout, sameKey, sameSuggestions, sameText, takeApart, withMaybeGone } from '../src/core/same.ts';
+import { speaksToday } from '../src/core/thisday.ts';
 import { FileLife, lifeFromJson, lifeToJson, readFiles, type ExportFile } from '../src/core/readers.ts';
 
 const fixture = (name: string) => gunzipSync(readFileSync(new URL(name, import.meta.url))).toString('utf8');
@@ -276,6 +279,151 @@ test('what I wrote about someone goes along when their chat gets another name', 
   const stays = carried(work, one, left);
   assert.deepEqual([...joinSame(left, sameText(stays)).people.keys()], ['Leo Work']);
   assert.equal(stays[mineKey.personGone('Leo Work')], 'yes');
+});
+
+/** The steps LifeContext takes with my copies and my words, without the screens. */
+class Phone {
+  mine: Mine = {};
+  files = new FileLife();
+  copies: ExportFile[][] = [];
+  async has(...copies: ExportFile[][]): Promise<void> {
+    this.copies = copies;
+    const life = await readFiles(copies.flat(), ['Me'], towns, undefined, saidAbout(this.mine));
+    this.write(carryOver(this.mine, this.files, life));
+    this.files = life;
+  }
+  write(words: [string, string | null][]): void {
+    for (const [key, value] of words) this.mine = withMine(this.mine, key, value);
+  }
+  restart(): void {
+    this.files = lifeFromJson(JSON.parse(JSON.stringify(lifeToJson(this.files))));
+  }
+  /** "These are two different people" on the page of `here`. */
+  async apart(other: string, here: string): Promise<void> {
+    assert.ok(this.names(here).includes(other), `${here} has no ${other} to take apart`);
+    const { words, again } = takeApart(this.mine, this.files.renamed, other, here);
+    this.write(words);
+    if (again) await this.has(...this.copies);
+  }
+  names = (here: string) => otherNames(this.mine, this.files.renamed, here);
+  life = () => buildLife([], [], [], towns, joinSame(this.files, sameText(this.mine)));
+  seen = () => withMaybeGone(hideJoined(this.mine, sameText(this.mine)), this.life());
+  people = () => this.life().people.map((one): [string, number] => [one.name, one.messages]).sort();
+}
+
+test('a mark stays with someone whose chat gets a third name, and with a name I joined by hand', async () => {
+  const [leo, work, boss] = [chatWith('Leo', '2026-01-01', '2026-06-14', 3, 'a'), chatWith('Leo Work', '2026-01-01', '2026-09-19', 3, 'b', 'Leo'), chatWith('Leo Boss', '2026-01-01', '2026-12-19', 3, 'c', 'Leo')];
+  const n = async (copy: ExportFile[]) => [...(await readFiles(copy, ['Me'], towns)).people.values()][0].messages;
+  const hart = files({ 'WhatsApp Chat with Viktor Hart.txt': '03/02/2026, 09:00 - Viktor Hart: The boat is painted at last\n03/02/2026, 09:10 - Me: Send me a picture of the boat\n' }, 't');
+  for (const steps of [[[leo, work], [work], [work, boss], [boss]], [[leo, work], [leo, work, boss], [work, boss], [boss]]]) {
+    const phone = new Phone();
+    await phone.has(leo);
+    phone.write([[mineKey.personGone('Leo'), 'March 2026'], [mineKey.personIs('Leo'), 'my brother']]);
+    for (const step of steps) {
+      await phone.has(...step);
+      phone.restart();
+      assert.deepEqual(phone.people().map(([name]) => name), ['Leo']);
+      assert.ok(isGone(phone.seen(), 'Leo') && whoIs(phone.seen(), 'Leo') === 'my brother');
+    }
+    assert.deepEqual(phone.people(), [['Leo', await n(boss)]]);
+    assert.deepEqual(phone.names('Leo'), ['Leo Boss', 'Leo Work']);
+  }
+  // Leo joined by hand to Viktor Hart, who died; Leo gets another name, and the copy with the old one goes
+  for (const [first, both, last] of [[[leo], [leo, work], [work]], [[work], [work, leo], [leo]]]) {
+    const phone = new Phone();
+    await phone.has(hart, ...first);
+    phone.write([[mineKey.personGone('Viktor Hart'), 'March 2026']]);
+    phone.write(joining(phone.mine, first[0] === leo ? 'Leo' : 'Leo Work', 'Viktor Hart'));
+    await phone.has(hart, ...both);
+    assert.deepEqual(phone.people(), [['Viktor Hart', 2 + (await n(work))]]);
+    await phone.has(hart, ...last);
+    assert.deepEqual(phone.people(), [['Viktor Hart', 2 + (await n(last[0]))]]);
+    assert.ok(isGone(phone.seen(), 'Viktor Hart'));
+    // and I can still say they are two
+    await phone.apart(first[0] === leo ? 'Leo Work' : 'Leo', 'Viktor Hart');
+    await phone.has(hart, ...last);
+    assert.deepEqual(phone.people(), [[last[0] === leo ? 'Leo' : 'Leo Work', await n(last[0])], ['Viktor Hart', 2]]);
+  }
+  // Telegram has a Leo of its own: he keeps his name there, and the chat that lost it still goes along
+  const other = files({ 'WhatsApp Chat with Leo.txt': '03/02/2026, 09:00 - Leo: The boat is painted at last\n03/02/2026, 09:10 - Me: Send me a picture of the boat\n' }, 'o');
+  const phone = new Phone();
+  phone.write([[mineKey.personGone('Leo'), 'yes']]);
+  const viktor = chatWith('Viktor', '2026-01-01', '2026-12-19', 3, 'd', 'Leo');
+  await phone.has(leo, viktor, other);
+  await phone.has(viktor, other);
+  assert.deepEqual(phone.people(), [['Leo', 2 + (await n(viktor))]]);
+});
+
+test('two people the readers took for one: I say so on the page, and it holds', async () => {
+  // a number that was Leo's and is Anna's now: her copy has the whole thread
+  const [leo, anna, later] = [chatWith('Leo', '2026-01-01', '2026-06-14', 3, 'a'), chatWith('Anna', '2026-01-01', '2026-09-19', 3, 'b', 'Leo'), chatWith('Anna', '2026-01-01', '2026-12-19', 3, 'c', 'Leo')];
+  const n = async (copy: ExportFile[]) => [...(await readFiles(copy, ['Me'], towns)).people.values()][0].messages;
+  for (const typed of [{}, { [mineKey.personIs('Leo')]: 'my brother', [mineKey.personGone('Leo')]: 'yes' }] as Mine[]) {
+    const phone = new Phone();
+    phone.mine = typed;
+    await phone.has(leo);
+    await phone.has(leo, anna);
+    assert.deepEqual(phone.people(), [['Leo', await n(anna)]]);
+    phone.restart();
+    assert.deepEqual(phone.names('Leo'), ['Anna']);
+    await phone.apart('Anna', 'Leo');
+    const two = [['Anna', await n(anna)], ['Leo', await n(leo)]];
+    assert.deepEqual(phone.people(), two);
+    assert.deepEqual([phone.names('Leo'), phone.names('Anna')], [[], []]);
+    assert.deepEqual(phone.mine, { ...typed, [notSameKey('Anna', 'Leo')]: 'yes' });
+    phone.restart();
+    await phone.has(leo, anna);
+    assert.deepEqual(phone.people(), two);
+    await phone.has(leo, anna, later);
+    assert.deepEqual(phone.people(), [['Anna', await n(later)], ['Leo', await n(leo)]]);
+    await phone.has(later);
+    assert.deepEqual(phone.people(), [['Anna', await n(later)]]);
+    assert.ok(!isGone(phone.seen(), 'Anna') && speaksToday(phone.seen(), 'Anna'));
+  }
+});
+
+test('a group I keep out of Today stays out of it under its new name', async () => {
+  const group = (name: string, days: number, folder: string) => files({ [`WhatsApp Chat with ${name}.txt`]: Array.from({ length: days }, (_, i) => ['Anna', 'Ben', 'Me'].map((who, k) => `${String((i % 28) + 1).padStart(2, '0')}/0${1 + Math.floor(i / 28)}/2026, 11:0${k} - ${who}: ${who} tells the family story number ${i}\n`).join('')).join('') }, folder);
+  const [june, december] = [group('Family', 30, 'a'), group('Family 2026', 60, 'b')];
+  const phone = new Phone();
+  await phone.has(june);
+  phone.write([[mineKey.personQuiet('Family (group)'), 'yes']]);
+  await phone.has(june, december);
+  assert.deepEqual(phone.people(), [['Family (group)', 180]]);
+  await phone.has(december);
+  phone.restart();
+  assert.deepEqual(phone.people(), [['Family (group)', 180]]);
+  assert.ok(isQuiet(phone.seen(), 'Family (group)') && !speaksToday(phone.seen(), 'Family (group)'));
+  await phone.has(june);
+  assert.deepEqual(phone.people(), [['Family (group)', 90]]);
+  // two groups with the same people: I can say they are two
+  await phone.has(june, december);
+  await phone.apart('Family 2026 (group)', 'Family (group)');
+  assert.deepEqual(phone.people(), [['Family (group)', 90], ['Family 2026 (group)', 180]]);
+});
+
+test('someone who died under another name is not on Today, and I am not asked', async () => {
+  const phone = new Phone();
+  const snapshot = files({ 'my-life.selfkeeper.json': JSON.stringify(june) }, 'computer');
+  await phone.has(snapshot);
+  const known = [...phone.files.people.keys()].find((name) => !name.endsWith(' (group)') && !name.includes(' ') && /^\p{Lu}/u.test(name)) as string;
+  assert.ok(speaksToday(phone.seen(), known));
+  const work = chatWith(`${known} Work`, '2026-07-01', '2026-12-19', 3, 'phone', known);
+  await phone.has(snapshot, work);
+  phone.write([[mineKey.personGone(`${known} Work`), 'yes']]);
+  const holds = () => {
+    assert.ok(phone.files.people.has(known));
+    assert.ok(!speaksToday(phone.seen(), known), 'not on Today');
+    assert.ok(!isGone(phone.seen(), known), 'nothing else says it');
+    assert.deepEqual(sameSuggestions(likelyPairs(phone.life().people), phone.seen()).filter((pair) => [pair.keep, pair.join].includes(known)), []);
+  };
+  holds();
+  assert.ok(!Object.keys(phone.mine).some((key) => key.includes('maybe')), 'the guess is not kept');
+  await phone.has(snapshot); // the chat he is marked in is gone, the mark is not
+  phone.restart();
+  holds();
+  phone.write([[notSameKey(known, `${known} Work`), 'yes']]);
+  assert.ok(speaksToday(phone.seen(), known));
 });
 
 test('a Telegram contact I renamed, with words about both names', async () => {

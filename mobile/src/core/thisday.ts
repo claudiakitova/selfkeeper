@@ -20,7 +20,7 @@ import { marked, mineKey, said, saidUnder, type Mine } from './mine.ts';
 import { allDays, momentsOn, type Moment, type Replied } from './moments.ts';
 import { alsoCalled, theirWords, warmth } from './people.ts';
 import { names, shortName } from './person.ts';
-import { joins, SAME } from './same.ts';
+import { joins, maybeGone, SAME } from './same.ts';
 import { endWith, personNamed, type ChatEnds } from './today.ts';
 import { wroteOn, type TheirDay } from './theirday.ts';
 import { asPair, type Pair } from './twin.ts';
@@ -95,9 +95,10 @@ function linesOf(mine: Mine): Map<string, string> {
   return lines;
 }
 
-/** Whether someone may be a chat line on an ordinary day: not marked gone, not marked quiet. */
+/** Whether someone may be a chat line on an ordinary day: not marked gone, not marked quiet, and not someone who may be
+ * another name of a person marked gone. */
 export function speaksToday(mine: Mine, person: string): boolean {
-  return !marked(mine, mineKey.personGone(person)) && !marked(mine, mineKey.personQuiet(person));
+  return !marked(mine, mineKey.personGone(person)) && !marked(mine, mineKey.personQuiet(person)) && !maybeGone(mine, person);
 }
 
 /** What names the people I marked, for gone and for quiet: their names (whole, first, the ones I

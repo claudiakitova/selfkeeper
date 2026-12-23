@@ -1,5 +1,5 @@
 // One person under two names, on screen: low on a person's page, "This is the same person as..." to pick the other name
-// from People and choose which name stays, and for each name already joined here, "These are two different people";
+// from People and choose which name stays, and for each other name this one has, "These are two different people";
 // on People, one "Same person?" card that asks about one likely pair at a time. The rules are in core/same.ts.
 
 import { router } from 'expo-router';
@@ -9,16 +9,16 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { Life, Person } from '../../core/life.ts';
 import { chatName, findPeople } from '../../core/me.ts';
 import {
-  directlyJoined,
   joining,
   joins,
   joinWords,
   notSameKey,
-  parting,
+  otherNames,
   pairsOf,
   sameLine,
   sameSuggestions,
   suggestWords,
+  takeApart,
   type Maybe,
 } from '../../core/same.ts';
 import { Avatar, Button, Card, Group, T } from '../kit';
@@ -75,7 +75,8 @@ function PickRow({ person, last, onPress }: { person: Person; last: boolean; onP
 }
 
 /**
- * Low on a person's page: the names joined to this one, each with "These are two different people", and the quiet
+ * Low on a person's page: the names joined to this one, by me or by the readers, each with "These are two different
+ * people" (on a group's page, that is all), and the quiet
  * "This is the same person as..." that opens a field to find the other name, then asks which name to show. The page I
  * started from keeps its name unless I pick the other one; then I'm taken to that page.
  */
@@ -85,7 +86,7 @@ export function SamePerson({ life, person }: { life: Life; person: Person }) {
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<Person | null>(null);
   const here = person.name;
-  const joinedHere = directlyJoined(mine, here);
+  const joinedHere = useMemo(() => otherNames(mine, files.renamed, here), [mine, files.renamed, here]);
   const taken = useMemo(() => joins(mine), [mine]);
   // likely ones first, before I type: the pairs People would ask about that have this name
   const likely = useMemo(() => {
@@ -101,7 +102,7 @@ export function SamePerson({ life, person }: { life: Life; person: Person }) {
     return findPeople(life.people, query, 'most').people.filter((p) => p.name !== here && !taken.has(p.name));
   }, [open, query, life, here, taken]);
 
-  if (person.group) return null;
+  if (person.group && !joinedHere.length) return null;
 
   const close = () => {
     setOpen(false);
@@ -115,9 +116,9 @@ export function SamePerson({ life, person }: { life: Life; person: Person }) {
   };
 
   const part = (other: string) => {
-    parting(mine, other).forEach(([key, words]) => setMine(key, words));
-    // two names one chat had in two copies: only reading the copies again tells whose messages are whose
-    if (files.renamed.get(other) === here || files.renamed.get(here) === other) void tryAgain();
+    const { words, again } = takeApart(mine, files.renamed, other, here);
+    for (const [key, said] of words) setMine(key, said);
+    if (again) void tryAgain();
   };
 
   const list = query.trim() ? found : likely;
@@ -126,17 +127,17 @@ export function SamePerson({ life, person }: { life: Life; person: Person }) {
       {joinedHere.map((other) => (
         <View key={other} style={{ gap: 0 }}>
           <T kind="small" soft>
-            {`Also in my chats as ${other}.`}
+            {`Also in my chats as ${other.replace(/ \(group\)$/, '')}.`}
           </T>
           <Quiet
-            title="These are two different people"
-            label={`${here} and ${other} are two different people`}
+            title={person.group ? 'These are two different groups' : 'These are two different people'}
+            label={`${here} and ${other} are two different ${person.group ? 'groups' : 'people'}`}
             onPress={() => part(other)}
           />
         </View>
       ))}
 
-      {picked ? (
+      {person.group ? null : picked ? (
         <Card style={{ gap: 10 }}>
           <T kind="small">{joinWords(chatName(person), chatName(picked)).line}</T>
           <Button title={joinWords(chatName(person), chatName(picked)).keepHere} onPress={() => join(picked.name, here)} />
