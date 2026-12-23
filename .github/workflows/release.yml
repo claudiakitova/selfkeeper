@@ -1,6 +1,7 @@
 name: release
 
-# Builds the double-click apps when a version is tagged (git tag v1.0.0 && git push --tags) and attaches them to a GitHub release.
+# Builds the Windows installer and the Mac disk image when a version is tagged (git tag v1.0.0 && git push --tags) and attaches
+# them to a GitHub release. The website links to these two file names, so they stay the same from version to version.
 on:
   push:
     tags: ["v*"]
@@ -12,9 +13,9 @@ jobs:
       matrix:
         include:
           - os: windows-latest
-            artifact: Selfkeeper-Windows.zip
+            artifact: Selfkeeper-Setup.exe
           - os: macos-latest
-            artifact: Selfkeeper-Mac.zip
+            artifact: Selfkeeper.dmg
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -28,14 +29,48 @@ jobs:
         run: python -m unittest discover -s tests
       - name: build the Windows app
         if: runner.os == 'Windows'
+        shell: bash
         run: |
-          pyinstaller --noconfirm --onefile --windowed --name "Selfkeeper" --icon toolkit/lifekeeper/icon.ico --add-data "toolkit/lifekeeper/cities.tsv.gz:lifekeeper" --add-data "toolkit/lifekeeper/icon.ico:lifekeeper" --paths toolkit toolkit/launch.py
-          Compress-Archive -Path "dist/Selfkeeper.exe" -DestinationPath ${{ matrix.artifact }}
+          pyinstaller --noconfirm --onedir --windowed --name "Selfkeeper" --icon toolkit/lifekeeper/icon.ico --add-data "toolkit/lifekeeper/cities.tsv.gz:lifekeeper" --add-data "toolkit/lifekeeper/icon.ico:lifekeeper" --paths toolkit toolkit/launch.py
+          command -v iscc >/dev/null || [ -x "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" ] || choco install innosetup --no-progress -y
+          version=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          MSYS_NO_PATHCONV=1 "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" "/DVersion=$version" packaging/windows.iss
+      - name: the installer installs, the app starts, and it uninstalls
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Start-Process ./Selfkeeper-Setup.exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/TASKS=desktopicon' -Wait
+          $app = "$env:LOCALAPPDATA/Programs/Selfkeeper"
+          if (-not (Test-Path "$app/Selfkeeper.exe")) { throw "not installed" }
+          if (-not (Test-Path "$env:APPDATA/Microsoft/Windows/Start Menu/Programs/Selfkeeper.lnk")) { throw "not in the Start menu" }
+          $run = Start-Process "$app/Selfkeeper.exe" -PassThru
+          Start-Sleep 12
+          if ($run.HasExited) { throw "the app closed by itself with code $($run.ExitCode)" }
+          Stop-Process -Id $run.Id -Force
+          Start-Sleep 3
+          Start-Process "$app/unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
+          Start-Sleep 5
+          if (Test-Path "$app/Selfkeeper.exe") { throw "still there after uninstalling" }
       - name: build the Mac app
         if: runner.os == 'macOS'
         run: |
           pyinstaller --noconfirm --windowed --name "Selfkeeper" --icon toolkit/lifekeeper/icon.png --add-data "toolkit/lifekeeper/cities.tsv.gz:lifekeeper" --add-data "toolkit/lifekeeper/icon.ico:lifekeeper" --paths toolkit toolkit/launch.py
-          ditto -c -k --keepParent "dist/Selfkeeper.app" ${{ matrix.artifact }}
+          version=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          plutil -replace CFBundleShortVersionString -string "$version" dist/Selfkeeper.app/Contents/Info.plist
+          codesign --force --deep --sign - dist/Selfkeeper.app  # the version changed what was sealed; an Apple chip opens nothing with a broken seal
+          mkdir disk && ditto dist/Selfkeeper.app disk/Selfkeeper.app && ln -s /Applications disk/Applications
+          hdiutil create -volname Selfkeeper -srcfolder disk -ov -format UDZO ${{ matrix.artifact }}
+      - name: the disk image opens and the app in it starts
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil attach ${{ matrix.artifact }} -nobrowse -mountpoint "$RUNNER_TEMP/disk"
+          ditto "$RUNNER_TEMP/disk/Selfkeeper.app" "$RUNNER_TEMP/Selfkeeper.app"
+          hdiutil detach "$RUNNER_TEMP/disk"
+          codesign --verify --deep "$RUNNER_TEMP/Selfkeeper.app"
+          "$RUNNER_TEMP/Selfkeeper.app/Contents/MacOS/Selfkeeper" & app=$!
+          sleep 12
+          kill -0 $app || { echo "the app closed by itself"; exit 1; }
+          kill $app
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
@@ -51,4 +86,6 @@ jobs:
       - uses: actions/download-artifact@v4
       - uses: softprops/action-gh-release@v2
         with:
-          files: "*/*.zip"
+          files: |
+            */Selfkeeper-Setup.exe
+            */Selfkeeper.dmg

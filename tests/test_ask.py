@@ -301,6 +301,22 @@ class Ask(unittest.TestCase):
         finally:
             ask.urllib.request.urlopen = real
 
+    def test_a_first_name_means_one_person(self):
+        """The chat called just that, else the one I wrote with far more; two alike stay two (as in ask.test.ts)."""
+        def person(name, messages):
+            return {"day": "2019-01-02", "kind": "person",
+                    "text": f"{name}: first message Jan 2, 2019, last message Oct 1, 2026, {messages} messages"}
+        found = [person("Tom", "4,000"), person("Instagram \u00b7 Tom", "900"), person("Tom Reed", "3,900"),
+                 person("Nina Hall", "5,000"), person("Nina Cole", "30"), person("Mark Hall", "200"), person("Mark Cole", "150")]
+        named = lambda question: sorted(set().union(*ask.people_in(ask.read(question), ask.prepared(found))[0]))  # noqa: E731
+        self.assertEqual(named("What did Tom write to me?"), ["Tom"])
+        self.assertEqual(named("\u0427\u0442\u043e \u043c\u043d\u0435 \u043f\u0438\u0441\u0430\u043b \u0422\u043e\u043c?"), ["Tom"])
+        self.assertEqual(named("What did Tom Reed write to me?"), ["Tom Reed"])
+        self.assertEqual(named("What did Nina write to me?"), ["Nina Hall"])
+        self.assertEqual(named("What did Nina Cole write to me?"), ["Nina Cole"])
+        self.assertEqual(named("What did Mark Hall and Tom write?"), ["Mark Hall", "Tom"])
+        self.assertEqual(named("Who is Mark?"), ["Mark Cole", "Mark Hall"])
+
     def test_nothing_matches(self):
         self.assertEqual(ask.search(self.found, "Did I ever go to Mars?"), [])
         self.assertEqual(ask.answer(self.found, "Did I ever go to Mars?"), "Nothing in your records matches that question.")
