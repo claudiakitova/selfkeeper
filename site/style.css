@@ -9,9 +9,9 @@
 :root {
   color-scheme: light dark;
   /* the inks of the pictures. --sheet is their paper, so no edge shows between a picture and the page */
-  --cream: #f5ebd7; --brick: #b8432f; --lilac: #a48fae; --mustard: #c9982f; --navy: #22324a; --sky: #22324a;
+  --cream: #f6ebd8; --brick: #b8432f; --lilac: #a48fae; --mustard: #c9982f; --navy: #22324a; --sky: #22324a;
   /* the page */
-  --paper: #f5ebd7; --ink: #1a273b; --rule: rgba(26, 39, 59, .3); --sheet: #f5ebd7; --sheet-ink: #1a273b; --sheet-quiet: #4d5869;
+  --paper: #f6ebd8; --ink: #1a273b; --rule: rgba(26, 39, 59, .3); --sheet: #f6ebd8; --sheet-ink: #1a273b; --sheet-quiet: #4d5869;
   --press: #b8432f; --press-ink: #fff; --brick-text: #b8432f;
   --av-teal: #1f6b66; --av-blue: #46539e; --av-green: #34714d; --av-red: #ad4229;
   /* the app (mobile/src/ui/theme.ts) */
@@ -25,7 +25,7 @@
   :root {
     --brick: #79291b; --lilac: #463b50; --mustard: #60420f; --navy: #111a29; --sky: #1d2a3f;
     --paper: #152032; --ink: #f5ebd7; --rule: rgba(245, 235, 215, .32);
-    --sheet: #cfc7b6; --sheet-quiet: #3f4858; --press: #f0937a; --press-ink: #1c130f; --brick-text: #f0937a;
+    --sheet: #d0c7b7; --sheet-quiet: #3f4858; --press: #f0937a; --press-ink: #1c130f; --brick-text: #f0937a;
     --bg: #14110e; --app-ink: #f2ebe0; --card: #1f1b17; --soft: #b0a597; --faint: #7a7064; --line: #2e2822; --field: #2a251f;
     --accent: #ee8a6c; --accent-soft: #3a2620; --on: #1a120e; --note: #2c2519; --bezel: #4a4138;
     --shadow: inset 0 0 0 1px #2e2822;
@@ -175,8 +175,8 @@ img { display: block; max-width: 100%; height: auto; }
 .view > img:first-child { width: 100%; }
 .gull { position: absolute; left: 15.6%; top: 3.2%; width: 19.1%; }
 .stop { position: absolute; bottom: 0; width: 1px; height: 1px; }
-.lid { position: absolute; left: 67.1%; top: 57.4%; width: 1.5%; height: 5.4%; border-radius: 50%; background: #263442; transform: scaleY(0); }
-.lid.two { left: 69.3%; }
+.lid { position: absolute; left: 63.1%; top: 57.4%; width: 1.41%; height: 5.4%; border-radius: 50%; background: #263442; transform: scaleY(0); }
+.lid.two { left: 65.1%; }
 .told { display: flex; gap: 1.2rem; align-items: baseline; width: 100%; max-width: 31rem; padding: 1.2rem 0 1.4rem; min-height: 8.6rem; }
 #y2024 .told { max-width: 40rem; }
 .told h3 { font-size: 3.4rem; font-size: clamp(2.8rem, 4.6vw, 4.4rem); line-height: .9; letter-spacing: -.055em; white-space: nowrap; }
@@ -326,13 +326,13 @@ main.text .date { opacity: .8; margin: 1.2em 0 2em; }
   .js .step { display: none; }
   .rule a { font-size: 1rem; }
   /* on a phone one year fills the screen. Two years take two screens: Lisbon and what she wrote there, Mira and what she looks at */
-  .road > li { min-width: 0; padding: 0 3vw; }
+  .road > li { min-width: 0; padding: 0 4vw; } /* wide enough that the next year stays outside the screen */
   .view { --v: min(86vw, calc(var(--h) * var(--k) * var(--a))); align-self: center; }
   .road .far { scroll-snap-align: none; }
   .far .stop, #y2021 .view, #y2021 .trip { scroll-snap-align: center; }
-  #y2024 .view { --v: min(250vw, 1300px); }
-  #y2021 { grid-template-columns: auto min(80vw, 26rem); column-gap: 6vw; }
-  .told { position: -webkit-sticky; position: sticky; left: 3vw; width: min(86vw, 30rem); align-self: center; display: block; min-height: 10.4rem; padding: .9rem .4rem .6rem; }
+  #y2024 .view { --v: min(266vw, 1380px); }
+  #y2021 { grid-template-columns: auto min(84vw, 26rem); column-gap: max(8vw, calc(51vw - var(--h) * var(--k) * var(--a) / 2)); }
+  .told { position: -webkit-sticky; position: sticky; left: 4vw; width: min(86vw, 30rem); align-self: center; display: block; min-height: 10.4rem; padding: .9rem .4rem .6rem; }
   .far .told { align-self: flex-start; }
   .told h3 { font-size: 3.4rem; font-size: min(3.4rem, 23vw); }
   .told > div { margin-top: .7rem; }

@@ -8,4 +8,4 @@ The number at the end of a name is the picture's width in pixels. Each picture c
 - `grandpa`: the people section.
 - `night` and `night-off`: the hard day, with the light on and off. The ones with `small` in the name are for phones.
 
-The paper in every picture is exactly `#f5ebd7`, and the night sky is exactly `#22324a`, the same as the page. A new picture needs the same color, or its edge will show.
+The paper in every picture is exactly `#f6ebd8` once it is saved, and the night sky is exactly `#22324a`, the same as the page. A new picture needs the same color, or its edge will show.

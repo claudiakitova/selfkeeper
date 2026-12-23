@@ -62,6 +62,9 @@ class Site(unittest.TestCase):
         gather(life)
         for _, notes in life["files"]["notes"]:  # the app shows a note as its title, a colon and its text
             said.update(f"{title}: {text}" for _, title, text in notes if text)
+        for _, posts in life["files"]["posts"]:  # one whole sentence of a post may stand alone
+            for post in posts:
+                said.update(re.findall(r"[^.!?]+[.!?]", post[2]))
         page = (self.out / "index.html").read_text(encoding="utf-8")
         quotes = [html.unescape(re.sub(r"<[^>]+>", "", quote)) for quote in re.findall(r"<q>(.*?)</q>", page, re.S)]
         self.assertGreater(len(quotes), 15)
