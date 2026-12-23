@@ -175,7 +175,7 @@ test('someone I marked gone or quiet: never in Get back in touch, and their birt
 test('where my data ends, said once it is more than three months old', () => {
   const end = dataEnd(life, '2026-12-13');
   assert.equal(end, '2025-08-28');
-  assert.equal(dataEndLine(end, '2026-12-13'), 'My data ends on Aug 28, 2025.');
+  assert.equal(dataEndLine(end, '2026-12-13'), 'What I added goes to Aug 28, 2025.');
   assert.equal(dataEndLine(end, '2025-11-28'), null, 'three months is still fresh');
   assert.ok(dataEndLine(end, '2025-11-29'));
   assert.equal(dataEndLine(null, '2026-12-13'), null);
@@ -191,7 +191,7 @@ test('new photos and notes say nothing about how far my chats and the rest go', 
   const now = buildLife(fresh, [{ id: 'n', date: '2026-12-11', title: 'Snow', note: '' }], [], towns, files);
   assert.equal(dataEnd(now, '2026-12-13'), '2026-12-12');
   assert.equal(copiesEnd(now, '2026-12-13'), '2025-08-28');
-  assert.equal(dataEndLine(copiesEnd(now, '2026-12-13'), '2026-12-13'), 'My data ends on Aug 28, 2025.');
+  assert.equal(dataEndLine(copiesEnd(now, '2026-12-13'), '2026-12-13'), 'What I added goes to Aug 28, 2025.');
   assert.equal(copiesEnd(buildLife(fresh, [], [], towns), '2026-12-13'), null, 'photos alone are never old');
   // everyone I wrote with until last summer is still only where my chats stop
   for (let n = 0; n < 60; n++) {
@@ -261,7 +261,7 @@ test('where my data ends never counts a line dated after today: a plan, a calend
   later.music.set('2027-03', new Map([['Fleetwood Mac', 30]]));
   const future = buildLife(photos, [{ id: 'p', date: '2027-01-05', title: 'Trip', note: '' }, { id: 'q', date: '2028', title: 'Move', note: '' }], [], towns, later);
   assert.equal(dataEnd(future, '2026-12-13'), '2025-08-28');
-  assert.equal(dataEndLine(dataEnd(future, '2026-12-13'), '2026-12-13'), 'My data ends on Aug 28, 2025.');
+  assert.equal(dataEndLine(dataEnd(future, '2026-12-13'), '2026-12-13'), 'What I added goes to Aug 28, 2025.');
 });
 
 test('large text: no line on Today or a day page is cut by a line limit, but the glimpse of a folded list', async () => {

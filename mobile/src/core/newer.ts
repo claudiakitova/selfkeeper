@@ -5,14 +5,14 @@
 import { addMonths } from './today.ts';
 import { count, dayNumber, joined, when } from './dates.ts';
 import { kindWords } from './me.ts';
-import type { FileLife } from './readers.ts';
+import type { FileLife, Reply } from './readers.ts';
 import { SOURCES, type SourceState } from './sources.ts';
 
 /** A file I added, as much of it as is needed here: its name, as FileLife.gave has it, and the day I added it. */
 export type AddedFile = { label: string; added: string };
 
 /** The kinds that are messages with people. */
-const CHATS = new Set(['Telegram chats', 'WhatsApp chats', 'Messenger chats', 'Instagram chats', 'text messages']);
+export const CHATS = new Set(['Telegram chats', 'WhatsApp chats', 'Messenger chats', 'Instagram chats', 'text messages']);
 
 /** What is read from other places than the services in core/sources.ts, and what I call it. */
 const OTHERS: [id: string, name: string, reads: string[]][] = [
@@ -40,10 +40,14 @@ export type Holding = {
   last: string | null;
   /** the day I added the copy that goes furthest, and the day I last added any copy with it. Null when neither is known */
   added: string | null;
+  /** that copy's name */
+  from: string | null;
   latest: string | null;
   /** days from the last day it has to today; for LinkedIn, whose jobs have only the month they began, from the day I
    * last added a copy */
   old: number | null;
+  /** the last day of each kind it has */
+  ends: { what: string; last: string }[];
   /** how much it had in its last twelve months, each kind by itself, the most first: "1,204 messages", "38 posts" */
   lastYear: { what: string; n: number; words: string }[];
   /** who I wrote with there and until when, the latest first; groups are among them ("Choir (group)") */
@@ -71,6 +75,7 @@ export function holdings(files: FileLife, added: AddedFile[], today: string, mar
     if (!kinds.length && !reads.some((what) => (files.read.get(what) ?? 0) > 0)) continue;
     let [first, last, furthest, latest]: (string | null)[] = [null, null, null, null];
     let reach = '';
+    let from: string | null = null;
     for (const [label, gave] of files.gave) {
       const day = dayAdded.get(label);
       for (const what of reads) {
@@ -78,25 +83,28 @@ export function holdings(files: FileLife, added: AddedFile[], today: string, mar
         if (!span || !day) continue;
         latest = later(latest, day);
         const end = upTo(span[1], day);
-        if (end > reach || (end === reach && day > (furthest ?? ''))) [reach, furthest] = [end, day];
+        if (end > reach || (end === reach && day >= (furthest ?? ''))) [reach, furthest, from] = [end, day, label];
       }
     }
     const lastYear: Holding['lastYear'] = [];
+    const ends: Holding['ends'] = [];
     const people = new Map<string, Holding['people'][number]>();
     for (const what of kinds) {
       const card = files.held.get(what)!;
       if (first === null || card.first < first) first = card.first;
-      last = later(last, upTo(card.last, what === 'calendar events' ? upTo(latest ?? files.computer?.made ?? today, today) : today));
+      const end = upTo(card.last, what === 'calendar events' ? upTo(latest ?? files.computer?.made ?? today, today) : today);
+      last = later(last, end);
+      ends.push({ what, last: end });
       for (const [person, [day, n]] of card.people) {
         const had = people.get(person);
         people.set(person, had ? { name: person, last: had.last > day ? had.last : day, messages: had.messages + n } : { name: person, last: day, messages: n });
       }
     }
     if (last) {
-      const from = addMonths(last, -11).slice(0, 7);
+      const begin = addMonths(last, -11).slice(0, 7);
       for (const what of kinds) {
         let n = 0;
-        for (const [month, times] of files.held.get(what)!.months) if (month >= from && month <= last.slice(0, 7)) n += times;
+        for (const [month, times] of files.held.get(what)!.months) if (month >= begin && month <= last.slice(0, 7)) n += times;
         if (n) lastYear.push({ what, n, words: kindWords(what, n) });
       }
       lastYear.sort((a, b) => b.n - a.n);
@@ -108,15 +116,29 @@ export function holdings(files: FileLife, added: AddedFile[], today: string, mar
       first,
       last,
       added: furthest,
+      from,
       latest,
       old: daysSince(last?.length === 10 ? last : (latest ?? (last ? `${last}-01` : null)), today),
+      ends,
       lastYear,
       people: [...people.values()].sort((a, b) => (a.last === b.last ? b.messages - a.messages : a.last < b.last ? 1 : -1)),
       computer: !!files.computer && (files.computer.held ? reads.some((what) => files.gave.get(files.computer!.file ?? '')?.has(what)) : !last),
-      askedAgain: mark?.status === 'asked' && (!latest || mark.on > latest) ? mark.on : null,
+      askedAgain: mark?.status === 'asked' && (!furthest || mark.on >= furthest) ? mark.on : null,
     });
   }
   return out.sort((a, b) => ((a.last ?? '9999') < (b.last ?? '9999') ? -1 : (a.last ?? '9999') > (b.last ?? '9999') ? 1 : 0));
+}
+
+/**
+ * What I ticked, without the copies I asked for that have come: a service whose furthest copy is one of the files just
+ * read (`fresh`, by name). An older copy that turned up meanwhile isn't the one I asked for. The same object when
+ * nothing changed.
+ */
+export function withoutArrived(marks: Record<string, SourceState>, files: FileLife, added: AddedFile[], fresh: ReadonlySet<string>, today: string): Record<string, SourceState> {
+  if (!fresh.size || !Object.values(marks).some((mark) => mark.status === 'asked')) return marks;
+  const come = holdings(files, added, today).filter((one) => marks[one.id]?.status === 'asked' && one.from !== null && fresh.has(one.from));
+  if (!come.length) return marks;
+  return Object.fromEntries(Object.entries(marks).filter(([id]) => !come.some((one) => one.id === id)));
 }
 
 /**
@@ -145,6 +167,9 @@ export function chatEnds(files: FileLife, added: AddedFile[]): Map<string, strin
 
 // ---------- what a newer copy brought ----------
 
+/** One kind of a service: how much of it, in words too, and the last day it goes to. */
+export type Amount = { what: string; n: number; words: string; last: string };
+
 export type NewIn = {
   id: string;
   name: string;
@@ -155,9 +180,9 @@ export type NewIn = {
   /** the last day it has now */
   last: string;
   /** what is dated after the last day I had, each kind by itself, the most first; for a service here for the first time, all of it */
-  added: { what: string; n: number; words: string }[];
+  added: Amount[];
   /** the same for what is dated before that day and wasn't here: an older copy, or one that has more */
-  earlier: { what: string; n: number; words: string }[];
+  earlier: Amount[];
   /** the months `earlier` is from, the first and the last, or null */
   earlierMonths: [string, string] | null;
   /** people with a message among `added`: no groups, no numbers without a name */
@@ -176,14 +201,45 @@ export type Newer = {
   newPeople: string[];
   /** all of it in a sentence or three */
   line: string;
+  /** all my services together: the last day they went to before and go to now, and how many months after the first of
+   * these have something new. My calendar and my own notes aren't in it: they also have days to come */
+  reach: { from: string | null; to: string | null; months: number; first: string | null };
+  /** the talks and posts that weren't here before and are dated after what I had: one of them is told on the page that
+   * says it's in (thisday.ts: newMemories) */
+  told: { replies: Reply[]; posts: [day: string, where: string, text: string][] };
 };
 
 const named = (name: string) => !name.endsWith(' (group)') && !name.startsWith('an unknown ');
 const SHOWN = 3;
 const earlierMonths = (months: string[]): [string, string] | null => (months.length ? [months.reduce((a, b) => (a < b ? a : b)), months.reduce((a, b) => (a > b ? a : b))] : null);
 
-function amounts(counts: Map<string, number>): NewIn['added'] {
-  return [...counts].filter(([, n]) => n > 0).map(([what, n]) => ({ what, n, words: kindWords(what, n) })).sort((a, b) => b.n - a.n);
+function amounts(counts: Map<string, number>, last: (what: string) => string = () => ''): Amount[] {
+  return [...counts].filter(([, n]) => n > 0).map(([what, n]) => ({ what, n, words: kindWords(what, n), last: last(what) })).sort((a, b) => b.n - a.n);
+}
+
+/** Kinds that don't say how far my copies go: a calendar has days to come, and my own notes are mine to write any day. */
+const NOT_REACH = new Set(['calendar events', 'notes of my own']);
+
+function reachOf(life: FileLife, today: string): string | null {
+  let to: string | null = null;
+  for (const [what, { last }] of life.held) if (last.length === 10 && !NOT_REACH.has(what)) to = later(to, upTo(last, today));
+  return to;
+}
+
+/** The talks and posts `now` has and `before` hadn't, dated after `since`. */
+function toldAfter(before: FileLife, now: FileLife, since: string | null, today: string): Newer['told'] {
+  if (!since) return { replies: [], posts: [] };
+  const fresh = (day: string) => day > since && day <= today;
+  const had = new Set<string>();
+  for (const reply of before.replies) if (fresh(reply[0])) had.add(reply.join('\u0000'));
+  const replies = now.replies.filter((reply) => fresh(reply[0]) && !had.has(reply.join('\u0000')));
+  const posts: Newer['told']['posts'] = [];
+  for (const [month, items] of now.posts) {
+    if (month < since.slice(0, 7)) continue;
+    const were = new Set((before.posts.get(month) ?? []).map((post) => post.join('\u0000')));
+    for (const post of items) if (fresh(post[0]) && !were.has(post.join('\u0000'))) posts.push([post[0], post[1], post[2]]);
+  }
+  return { replies, posts };
 }
 
 /** The kinds of several services in one list, chats of every app as messages: "412 messages with 9 people, 530 songs". */
@@ -222,6 +278,8 @@ export function whatIsNew(before: FileLife, now: FileLife, today: string): Newer
   const services: NewIn[] = [];
   const begins = new Map<string, string>(); // the service → its first month with something new
   const [talked, older] = [new Set<string>(), new Set<string>()];
+  const [from, to] = [reachOf(before, today), reachOf(now, today)];
+  const filled = new Set<string>(); // the months after `from` with something new
   for (const { id, name, reads } of SERVICES) {
     const [added, earlier] = [new Map<string, number>(), new Map<string, number>()];
     const people = new Set<string>();
@@ -243,6 +301,7 @@ export function whatIsNew(before: FileLife, now: FileLife, today: string): Newer
         if (more <= 0) continue;
         const into = isOlder ? earlier : added;
         into.set(what, (into.get(what) ?? 0) + more);
+        if (from && !NOT_REACH.has(what) && month > from.slice(0, 7) && month <= today.slice(0, 7)) filled.add(month);
         if (isOlder) months.push(month);
         else if (month < (begins.get(id) ?? '9999')) begins.set(id, month);
       }
@@ -256,7 +315,8 @@ export function whatIsNew(before: FileLife, now: FileLife, today: string): Newer
       }
     }
     if (!added.size && !earlier.size) continue;
-    services.push({ id, name, first: had === null, had, last: last!, added: amounts(added), earlier: amounts(earlier), earlierMonths: earlierMonths(months), people: [...people].sort() });
+    const ends = (what: string) => upTo(now.held.get(what)!.last, today);
+    services.push({ id, name, first: had === null, had, last: last!, added: amounts(added, ends), earlier: amounts(earlier, ends), earlierMonths: earlierMonths(months), people: [...people].sort() });
   }
   const known = services.filter((one) => !one.first && one.added.length);
   const since = sinceWhen(known.map((one) => ({ had: one.had!, begins: begins.get(one.id)! })));
@@ -275,5 +335,5 @@ export function whatIsNew(before: FileLife, now: FileLife, today: string): Newer
   if (months) said.push(`${since ? 'Also new' : 'New'} from ${months[0] === months[1] ? when(months[0]) : `${when(months[0])} to ${when(months[1])}`}: ${joined(inWords(back.map((one) => one.earlier), [...older]))}.`);
   if (!said.length) said.push('Nothing new: everything in it was here already.');
   const messages = known.flatMap((one) => one.added).reduce((sum, { what, n }) => sum + (CHATS.has(what) ? n : 0), 0);
-  return { since, services, messages, people, newPeople, line: said.join(' ') };
+  return { since, services, messages, people, newPeople, line: said.join(' '), reach: { from, to, months: filled.size, first: filled.size ? [...filled].sort()[0] : null }, told: toldAfter(before, now, since, today) };
 }

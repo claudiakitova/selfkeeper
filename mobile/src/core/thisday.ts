@@ -12,6 +12,7 @@
 import { inCare } from './chapters.ts';
 import { addDays, count, dayNumber, SHORT, when } from './dates.ts';
 import { agoWords } from './day.ts';
+import { hurts } from './gentle.ts';
 import { foldedWords, kinOf, kinWords, relationOf, whoIsMeant } from './kin.ts';
 import type { Life } from './life.ts';
 import { marked, mineKey, said, saidUnder, type Mine } from './mine.ts';
@@ -436,6 +437,43 @@ export function memories(
     before = cards[0];
   }
   return { cards, near: cards.some((card) => card.shift !== 0) };
+}
+
+// ---------- one moment of the months a newer copy brought ----------
+
+/** How many of them "Another one" goes through. */
+const NEW_SHOWN = 12;
+
+/**
+ * A few moments of what a newer copy brought (newer.ts: Newer.told), told like Today's memory, the best first: a talk
+ * that stands by itself, then a post of mine. Never with or about someone who has died or whom I keep out of Today,
+ * never from a time I handle with care or one of my lowest months, and never with words that can hurt. Empty when
+ * nothing gentle is there. One a day at most, so "Another one" goes on to another day.
+ */
+export function newMemories(life: Life, told: { replies: Replied; posts: readonly (readonly [string, string, string])[] }, today: string, mine: Mine = {}): MemoryCard[] {
+  const found: { day: string; worth: number; moment: Moment }[] = [];
+  const low = lowMonths(life);
+  const may = (day: string, words: string, theirs = '') =>
+    !inCare(mine, day) && !low.has(day.slice(0, 7)) && !HEAVY.test(words) && !HEAVY.test(theirs) && !hurts(words) && !hurts(theirs) && !namesGone(mine, words) && mayMention(mine, words, theirs);
+  for (const [day, person, theirs, answer] of told.replies) {
+    const worth = talkWorth(theirs, answer);
+    if (worth >= 1 && speaksToday(mine, person)) found.push({ day, worth: 100 + worth, moment: { kind: 'reply', text: answer, person, said: theirs } });
+  }
+  for (const [day, where, text] of told.posts) {
+    if (wordCount(text) >= 3 && !LINK.test(text)) found.push({ day, worth: 0, moment: { kind: 'post', text: `${where}: ${text}` } });
+  }
+  found.sort((a, b) => b.worth - a.worth || (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
+  const cards: MemoryCard[] = [];
+  const days = new Set<string>();
+  for (const { day, moment } of found) {
+    // looked at one by one from the best, so a copy with years of talk is not gone through word by word
+    if (days.has(day) || !may(day, moment.text, moment.said)) continue;
+    days.add(day);
+    const card = cardOf(life, day, { rank: RANK.reply, moment, line: '', photoIds: [], trip: null }, today, 1, () => undefined);
+    cards.push({ ...card, over: 'New' });
+    if (cards.length === NEW_SHOWN) break;
+  }
+  return cards;
 }
 
 // ---------- a quiet day for a loss ----------

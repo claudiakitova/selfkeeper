@@ -19,6 +19,12 @@ export type Opener = {
   settings?: string;
 };
 
+/**
+ * The steps for a newer copy, only as many as I need the second time. `where` is where they happen ("On the page").
+ * `{from}` in a step is the day the dates should start: a few days before my last copy ends.
+ */
+export type Again = { where: string; steps: string[]; android?: { where?: string; steps: string[] } };
+
 export type Source = {
   id: string;
   name: string;
@@ -29,6 +35,10 @@ export type Source = {
   steps: string[];
   /** the steps on an Android phone, where they differ */
   android?: string[];
+  /** under the steps, in small letters: what else to know while I am there */
+  notes?: string[];
+  /** the same for someone who has done it before (core/renew.ts) */
+  again: Again;
   /** where the steps start */
   open?: Opener;
   /** the same on an Android phone, where it differs */
@@ -80,6 +90,14 @@ export const SOURCES: Source[] = [
       'Press "Next step", choose "Export once" and ".zip", then "Create export".',
       'Google emails me a link when it is ready. It works for about a week.',
     ],
+    again: {
+      where: 'On the page',
+      steps: [
+        'Press "Deselect all", then tick Calendar, My Activity and YouTube.',
+        'Choose JSON for My Activity and for YouTube history.',
+        'Press "Next step", then "Create export".',
+      ],
+    },
   },
   {
     id: 'instagram',
@@ -97,6 +115,14 @@ export const SOURCES: Source[] = [
       'Instagram emails me when it is ready. Then I have 4 days to download it.',
       'If the page opens somewhere else: Settings, "Meta Account" (or "Accounts Center"), "Your information and permissions", "Export your information".',
     ],
+    again: {
+      where: 'On the page',
+      steps: [
+        'Press "Create export", choose my profile, then "Export to device".',
+        'Under date range choose Custom, from {from} to today. That is a few days before my last copy ends.',
+        'Under format choose JSON, then "Start export".',
+      ],
+    },
   },
   {
     id: 'facebook',
@@ -114,6 +140,14 @@ export const SOURCES: Source[] = [
       'Facebook emails me when it is ready. Then I have 4 days to download it.',
       'If the page opens somewhere else: Settings, "Meta Account" (or "Accounts Center"), "Your information and permissions", "Export your information".',
     ],
+    again: {
+      where: 'On the page',
+      steps: [
+        'Press "Create export", choose my profile, then "Export to device".',
+        'Under date range choose Custom, from {from} to today. That is a few days before my last copy ends.',
+        'Under format choose JSON, then "Start export".',
+      ],
+    },
   },
   {
     id: 'spotify',
@@ -130,6 +164,7 @@ export const SOURCES: Source[] = [
       'Tick only "Extended streaming history": it has everything I ever played. Then press "Request data".',
       'Confirm in the email Spotify sends me. The download comes later.',
     ],
+    again: { where: 'On the page', steps: ['Tick "Extended streaming history".', 'Press "Request data".', 'Confirm in the email Spotify sends me.'] },
   },
   {
     id: 'x',
@@ -141,6 +176,7 @@ export const SOURCES: Source[] = [
     slow: true,
     open: { title: 'Open x.com', url: 'https://x.com/settings/download_your_data' },
     steps: ['Confirm my password and press "Request archive".', 'X tells me when it is ready.'],
+    again: { where: 'On the page', steps: ['Confirm my password.', 'Press "Request archive".'] },
   },
   {
     id: 'whatsapp',
@@ -162,6 +198,11 @@ export const SOURCES: Source[] = [
       'Choose "Without media".',
       'In the list that opens, choose Drive or Files to save it, then add it here. Do this for each chat that matters to me.',
     ],
+    again: {
+      where: 'In WhatsApp',
+      steps: ['Open the chat and tap the name at the top.', 'Tap "Export chat", then "Without media".', 'Choose "Save to Files".'],
+      android: { steps: ['Open the chat and tap ⋮, then "More" and "Export chat".', 'Choose "Without media".', 'Choose Drive or Files to save it.'] },
+    },
   },
   {
     id: 'timeline',
@@ -186,16 +227,18 @@ export const SOURCES: Source[] = [
       'Tap "Export Timeline data", then "Save to Files".',
       // a non-breaking hyphen, so the file's name never splits across two lines
       'Add the file here. It is called location‑history.json.',
-      AUTO_DELETE,
-      BACKUP,
     ],
     android: [
       'In Location settings, tap "Location services", then "Timeline".',
       'Tap "Export Timeline data" and "Continue", choose where to save it, then "Save".',
       'Then add it here.',
-      AUTO_DELETE,
-      BACKUP,
     ],
+    notes: [AUTO_DELETE, BACKUP],
+    again: {
+      where: 'In Google Maps',
+      steps: ['Tap my picture, then "Settings" and "Location & Privacy".', 'Tap "Export Timeline data", then "Save to Files".'],
+      android: { where: 'In Location settings', steps: ['Tap "Location services", then "Timeline".', 'Tap "Export Timeline data" and "Continue", then "Save".'] },
+    },
   },
   {
     id: 'netflix',
@@ -210,6 +253,7 @@ export const SOURCES: Source[] = [
       'Press "Download all" at the bottom of the page.',
       "If I don't see that button on this phone, I open the same page on a computer and send the file here.",
     ],
+    again: { where: 'On the page', steps: ['Choose my profile.', 'Press "Download all" at the bottom of the page.'] },
   },
   {
     id: 'chatgpt',
@@ -225,6 +269,10 @@ export const SOURCES: Source[] = [
       'Press "Export data", then "Export" and "Confirm export".',
       'ChatGPT emails or texts me a link, which works for a day, so I download the file as soon as it comes.',
     ],
+    again: {
+      where: 'On the page',
+      steps: ['Open "Data controls".', 'Press "Export data", then "Export" and "Confirm export".', 'Download the file as soon as the link comes: it works for a day.'],
+    },
   },
   {
     id: 'telegram',
@@ -244,6 +292,10 @@ export const SOURCES: Source[] = [
       'There: Settings → Advanced → Export Telegram data, format "Machine-readable JSON".',
       'Send result.json to this phone (Google Drive, or a cable) and add it here.',
     ],
+    again: {
+      where: 'In Telegram Desktop, on a computer',
+      steps: ['Settings → Advanced → Export Telegram data, format "Machine-readable JSON".', 'Send result.json to this phone.'],
+    },
   },
   {
     id: 'linkedin',
@@ -269,6 +321,10 @@ export const SOURCES: Source[] = [
       'Send the file to this phone (Google Drive, or a cable) and add it here.',
       'LinkedIn is the sales version of a career, so my own notes come first.',
     ],
+    again: {
+      where: 'On linkedin.com, on a computer',
+      steps: ['Tick only "Positions" and press "Request archive".', 'Open the link LinkedIn emails me, and send the file to this phone.'],
+    },
   },
   {
     id: 'goodreads',
@@ -290,6 +346,10 @@ export const SOURCES: Source[] = [
       'Download the file when the link appears, a few minutes later.',
       'Send it to this phone (Google Drive, or a cable) and add it here.',
     ],
+    again: {
+      where: 'On goodreads.com, on a computer',
+      steps: ['In My Books, open "Import and export" and press "Export Library".', 'Download the file and send it to this phone.'],
+    },
   },
 ];
 
@@ -309,6 +369,9 @@ export function byWait(sources: Source[] = SOURCES): { when: string; names: stri
     names: sources.filter((source) => waits.includes(source.wait)).map((source) => source.name),
   }));
 }
+
+/** Services whose copy I make in the app itself have nothing to ask for; the others say so with `asked`. */
+export const asksForIt = (source: Pick<Source, 'asked' | 'now'>) => !!source.asked && !source.now;
 
 export type SourceState = { status: 'asked' | 'have' | 'skip'; on: string };
 

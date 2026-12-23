@@ -317,7 +317,7 @@ export function backInTouch(life: Life, today: string, mine: Mine = {}, ends: Ch
 // ---------- where my data ends ----------
 
 /** After how many months what I added is old. */
-const STALE = 3;
+export const STALE = 3;
 
 /** The day `n` months from `day` ("2025-08-28", -6 → "2025-02-28"), on the month's last day when it's shorter. */
 export function addMonths(day: string, n: number): string {
@@ -371,12 +371,13 @@ function lastDay(life: Life, today: string, all: boolean): string | null {
 }
 
 /**
- * The quiet line at the bottom of Today when what I added stops more than three months before today: "My data ends on Aug
- * 28, 2025." Null when it's fresh or there's nothing. `end` is copiesEnd.
+ * The quiet line at the bottom of Today when what I added stops more than three months before today: "What I added goes
+ * to Aug 28, 2025." Null when it's fresh or there's nothing. `end` is copiesEnd. After six months a card takes its place
+ * (renew.ts: todayCard).
  */
 export function dataEndLine(end: string | null, today: string): string | null {
   if (!end || end >= addMonths(today, -STALE)) return null;
-  return `My data ends on ${when(end)}.`;
+  return `What I added goes to ${when(end)}.`;
 }
 
 // ---------- a note I just saved ----------

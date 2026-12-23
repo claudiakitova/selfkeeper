@@ -144,8 +144,9 @@ test('how far each service goes, when I added it, how old that is', async () => 
   const life = await read(files(copies.june, 'june'), files(part(copies.december, 'result.json'), 'december'));
   const all = holdings(life, added, TODAY, { telegram: { status: 'asked', on: '2026-12-10' }, spotify: { status: 'asked', on: '2026-12-20' }, x: { status: 'have', on: '2026-06-15' } });
   const of = (id: string) => all.find((one) => one.id === id)!;
-  const { people, lastYear, ...telegram } = of('telegram');
-  assert.deepEqual(telegram, { id: 'telegram', name: 'Telegram', first: '2026-04-23', last: '2026-12-19', added: '2026-12-15', latest: '2026-12-15', old: 3, computer: false, askedAgain: null });
+  const { people, lastYear, ends, ...telegram } = of('telegram');
+  assert.deepEqual(ends, [{ what: 'Telegram chats', last: '2026-12-19' }]);
+  assert.deepEqual(telegram, { id: 'telegram', name: 'Telegram', first: '2026-04-23', last: '2026-12-19', added: '2026-12-15', from: 'december', latest: '2026-12-15', old: 3, computer: false, askedAgain: null });
   assert.deepEqual(people[0], { name: 'Anna Berg', last: '2026-12-19', messages: 176 });
   assert.deepEqual(lastYear.map((one) => one.words), ['426 messages']);
   assert.equal(all[all.length - 1].id, 'telegram', 'the one that goes furthest is last');

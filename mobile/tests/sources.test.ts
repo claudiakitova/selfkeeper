@@ -69,7 +69,8 @@ test('a copy I asked for says the day, what to expect, and when it is worth look
 test('the steps say what the readers need and what can be lost', () => {
   const steps = (id: string) => [source(id).steps, source(id).android ?? source(id).steps].map((own) => own.join(' '));
   for (const own of steps('google')) assert.match(own, /JSON instead of HTML/);
-  for (const own of steps('timeline')) assert.match(own, /3, 18 or 36 months, and they can't be brought back.*if I want to/);
+  assert.match(source('timeline').notes![0], /3, 18 or 36 months, and they can't be brought back.*if I want to/);
+  assert.ok(steps('timeline').every((own) => !/auto-delete/i.test(own)), 'under the steps, not one of them');
   for (const own of steps('spotify')) assert.match(own, /Tick only "Extended streaming history"/);
   for (const id of ['facebook', 'instagram']) for (const own of steps(id)) assert.match(own, /JSON.*4 days/);
   for (const id of ['linkedin', 'goodreads']) assert.ok(source(id).computer && steps(id).every((own) => /only on a computer/.test(own)), id);
@@ -78,7 +79,7 @@ test('the steps say what the readers need and what can be lost', () => {
 
 test('the steps speak as me, like the rest of the app', () => {
   for (const one of SOURCES) {
-    for (const words of [one.gives, one.wait, ...one.steps, ...(one.android ?? [])]) {
+    for (const words of [one.gives, one.wait, ...one.steps, ...(one.android ?? []), ...(one.notes ?? []), one.again.where, ...one.again.steps, ...(one.again.android?.steps ?? [])]) {
       const mine = words.replace(/"[^"]*"/g, ''); // a button's own words stay as they are
       assert.ok(!/\b(you|your|yours)\b/i.test(mine), `${one.id}: ${words}`);
     }
