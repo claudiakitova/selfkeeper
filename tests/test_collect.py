@@ -158,7 +158,7 @@ class Databases(unittest.TestCase):
         life = lifekeeper.build(self.root, ["Mira"])
         self.assertEqual(life.people["Anna Berg"]["messages"], 5)
         self.assertEqual(life.people["Daniel"]["messages"], 2)
-        self.assertEqual(life.skipped["WhatsApp chats already read from the iPhone's database"], 1)
+        self.assertEqual(life.read["WhatsApp chats"], 5)  # four in the database, one of them exported too, and Daniel's
 
     def test_originals_are_not_touched(self):
         before = {path: path.read_bytes() for path in self.root.rglob("*") if path.is_file()}

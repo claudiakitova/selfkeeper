@@ -1,0 +1,560 @@
+// Copies of the same service that overlap, counted once: toolkit/lifekeeper/copies.py in TypeScript, and the two must
+// agree (tests/newer.test.ts reads the same files with both).
+//
+// I download my data again every year or so, and the new copy holds most of the old one. The old one can't simply go: the
+// service has deleted things since, and some copies hold only a part. So every copy is read, and this file finds what two
+// of them say about the same thing:
+//
+//   - What is in one file counts as often as the file says it. Two songs in one minute, or "ok" twice, are two.
+//   - Something in another file is the same thing when its own number is the same, or its exact time and its words. Each
+//     thing is matched once, so the number that counts is the one from the copy that has it most often.
+//   - What only one copy has stays, whichever copy that is.
+//
+// Three shapes of this: `fresh` for things that never change (a song played, a search), `things` for what can be edited
+// later (a post, an event), and `Chats` for messages, where a chat is put together from its copies before anything is
+// counted, so my replies come out right too.
+
+import { casefold } from './text.ts';
+
+const LONG = 8; // letters: shorter messages ("ok") say little about which chat this is
+const RARE = 12; // letters: from here on the words alone can lead to the chat they were said in
+const QUARTER = 900; // seconds: clocks around the world differ by whole quarters of an hour
+const FARTHEST = 26 * 3600; // and never by more than this
+export const ME = '\u0000me'; // who wrote it, where a file says only that much
+export const THEM = '\u0000them';
+const NOT_A_NAME = new Set(['deleted account', 'facebook user', 'instagram user', 'an unknown number', 'an unknown address', '(unknown)']);
+
+/** Whether this is what someone is called: not a phone number, nor what a service writes for someone who left. */
+export function realName(name: string | null): boolean {
+  return !!name && !NOT_A_NAME.has(casefold(name)) && /[^\d\s+()\-.~]/.test(name) && name[0] !== '\u0000';
+}
+
+/** How many letters, as Python counts them. */
+function letters(text: string): number {
+  let n = text.length;
+  for (let i = 0; i < text.length; i++) if ((text.charCodeAt(i) & 0xfc00) === 0xd800) n -= 1;
+  return n;
+}
+/** letters(text) >= least, without counting a long text. */
+function atLeast(text: string, least: number): boolean {
+  return text.length >= least && (text.length >= 2 * least || letters(text) >= least);
+}
+
+/** Whether these words take the place of the ones I have: newer ones do, and longer ones when neither is newer. */
+function better(words: string, version: number | string, was: string, before: number | string): boolean {
+  if (!words || !was) return !!words || (!was && version > before);
+  return version > before || (version === before && letters(words) > letters(was));
+}
+
+/** [its number or exact time, the thing, its words, its version] */
+export type Thing = [id: string, value: string[], words: string, version: number | string];
+
+const alike = (a: string[], b: string[]) => a.length === b.length && a.every((one, n) => one === b[n]);
+
+/** What can be changed after it was written: the same number in another copy is the same thing, and the newer version of it
+ * is kept, but words never give way to none. `close` says whether two versions can be of one thing at all; `put` writes
+ * one into the life at the end. */
+class Things {
+  rows: Thing[] = [];
+  places = new Map<string, number[]>(); // number → where in rows
+  put: (value: string[]) => void;
+  close?: (was: string[], now: string[]) => boolean;
+
+  constructor(put: (value: string[]) => void, close?: (was: string[], now: string[]) => boolean) {
+    this.put = put;
+    this.close = close;
+  }
+
+  add(coming: Thing[]): void {
+    const taken = new Set<number>();
+    const changed: Thing[] = [];
+    for (const one of coming) {
+      const place = this.places.get(one[0])?.find((n) => !taken.has(n) && alike(this.rows[n][1], one[1]));
+      if (place === undefined) {
+        changed.push(one);
+        continue;
+      }
+      taken.add(place);
+      if (one[3] > this.rows[place][3]) this.rows[place][3] = one[3];
+    }
+    for (const one of changed) {
+      let place = this.places.get(one[0])?.find((n) => !taken.has(n) && (!this.close || this.close(this.rows[n][1], one[1])));
+      if (place === undefined) {
+        place = this.rows.length;
+        const known = this.places.get(one[0]);
+        if (known) known.push(place);
+        else this.places.set(one[0], [place]);
+        this.rows.push(one);
+      } else if (better(one[2], one[3], this.rows[place][2], this.rows[place][3])) this.rows[place] = one;
+      taken.add(place);
+    }
+  }
+
+  settle(): void {
+    for (const row of this.rows) this.put(row[1]);
+  }
+}
+
+/** [its time in seconds or null when the file gives only the day, the day, who wrote it, the words, its number] */
+export type Line = [at: number | null, day: string, who: string, said: string, uid: number | string | null];
+export type Kind = 'one' | 'group' | 'channel' | null;
+type Sure = 'same number' | 'name' | 'words';
+
+/** A message's time in seconds; when the file gives only the day, that day's start. */
+function moment(at: number | null, day: string): number {
+  return at ?? Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10))) / 1000;
+}
+
+const toMinute = (at: number) => Math.floor(at / 60) * 60;
+
+/** words → where they are, or null when they are there more than once. */
+function single(count: number, said: (n: number) => string, least: number): Map<string, number | null> {
+  const found = new Map<string, number | null>();
+  for (let n = 0; n < count; n++) {
+    const words = said(n);
+    if (atLeast(words, least)) found.set(words, found.has(words) ? null : n);
+  }
+  return found;
+}
+
+/** Puts each place in a list under its key, the last one first, so taking from the end takes the first. */
+function spotsOf(count: number, key: (n: number) => string | null): Map<string, number[]> {
+  const spots = new Map<string, number[]>();
+  for (let n = count - 1; n >= 0; n--) {
+    const at = key(n);
+    if (at === null) continue;
+    const here = spots.get(at);
+    if (here) here.push(n);
+    else spots.set(at, [n]);
+  }
+  return spots;
+}
+
+/** One chat, put together from its copies. */
+export class Chat {
+  key: string | null; // how its service knows it, or null
+  kind: Kind; // null when only the people in it tell
+  names: [ends: number, name: string, people: string[]][] = []; // where its copy ends, name, the people in it
+  at: (number | null)[] = [];
+  day: string[] = [];
+  who: string[] = [];
+  said: string[] = [];
+  uid: (number | string | null)[] = [];
+  made: number[] = [];
+  mine = new Set<string>(); // who of them is me, where the file says so
+  called = new Map<string, string>(); // who → name, where the two differ
+  also = new Map<string, string>(); // a name in one copy → the same person's name here
+  copies = 0;
+  unnamed = ''; // what to call it when no copy has a name
+  files = new Set<string>(); // the downloads it came in, where a chat comes by itself
+
+  constructor(key: string | null, kind: Kind) {
+    this.key = key;
+    this.kind = kind;
+  }
+
+  when(n: number): number {
+    return moment(this.at[n], this.day[n]);
+  }
+
+  /** Adds another copy of this chat. `step`: the file tells the time to the second (1), to the minute and on the clock of
+   * the phone it came from (60, WhatsApp), or exactly (0). `sure`: how I know it is this chat. By the service's own number
+   * for it ("same number") there is no doubt. By "name", it isn't when the two cover the same time and agree on less than
+   * half of it. By "words", it is only when they agree on half of it. When it isn't, nothing is added and the answer is
+   * false. */
+  join(rows: Line[], made: number, step: number, sure: Sure = 'same number'): boolean {
+    if (!rows.length) return true;
+    let found: (number | null)[] | null = null;
+    let shifts: number[] | null = null;
+    if (this.at.length) {
+      let [ourFirst, ourLast, first, last] = [Infinity, -Infinity, Infinity, -Infinity];
+      for (let n = 0; n < this.at.length; n++) {
+        const at = this.when(n);
+        if (at < ourFirst) ourFirst = at;
+        if (at > ourLast) ourLast = at;
+      }
+      for (const row of rows) {
+        const at = moment(row[0], row[1]);
+        if (at < first) first = at;
+        if (at > last) last = at;
+      }
+      if (first <= ourLast + FARTHEST && ourFirst <= last + FARTHEST) {
+        const matched = this.match(rows, step, sure);
+        if (!matched) return false;
+        [found, shifts] = matched;
+      } else if (sure === 'words') return false;
+    }
+    this.copies += 1;
+    for (let n = 0; n < rows.length; n++) {
+      const [at, day, who, said, uid] = rows[n];
+      const place = found ? found[n] : null;
+      if (place === null) {
+        this.at.push(at === null ? null : at + (shifts ? shifts[n] : 0));
+        this.day.push(day);
+        this.who.push(this.also.get(who) ?? who);
+        this.said.push(said);
+        this.uid.push(uid);
+        this.made.push(made);
+        continue;
+      }
+      if (said !== this.said[place] && better(said, made, this.said[place], this.made[place])) this.said[place] = said;
+      if (made > this.made[place]) this.made[place] = made;
+      if (this.uid[place] === null) this.uid[place] = uid;
+    }
+    return true;
+  }
+
+  /** [for each row, the place of the same message here or null; the seconds to add to its time], or null. */
+  private match(rows: Line[], step: number, sure: Sure): [(number | null)[], number[]] | null {
+    const count = this.at.length;
+    const tick = step ? (at: number) => Math.floor(at / step) : (at: number) => at;
+    let shifts: number[] = new Array<number>(rows.length).fill(0);
+    let others: number[] | null = null;
+    if (step === 60) [shifts, others] = this.shifts(rows);
+    const found: (number | null)[] = new Array<number | null>(rows.length).fill(null);
+    const free: boolean[] = new Array<boolean>(count).fill(true);
+    const numbers = new Map<number | string, number>();
+    for (let n = 0; n < count; n++) if (this.uid[n] !== null) numbers.set(this.uid[n]!, n);
+    if (numbers.size) {
+      for (let j = 0; j < rows.length; j++) {
+        // by the message's own number
+        const uid = rows[j][4];
+        const n = uid !== null ? numbers.get(uid) : undefined;
+        if (n !== undefined && free[n]) {
+          found[j] = n;
+          free[n] = false;
+        }
+      }
+    }
+    let spots = spotsOf(count, (n) => (free[n] ? `${tick(this.when(n))} ${this.said[n]}` : null));
+    for (const tried of others ? [shifts, others] : [shifts]) {
+      // by its time and words
+      for (let j = 0; j < rows.length; j++) {
+        if (found[j] !== null) continue;
+        const [at, day, , said, uid] = rows[j];
+        const n = this.take(spots.get(`${tick(moment(at, day) + tried[j])} ${said}`), uid);
+        if (n === null) continue;
+        found[j] = n;
+        free[n] = false;
+        shifts[j] = tried[j];
+      }
+    }
+    const votes = new Map<string, Map<string, number>>(); // who wrote it here, for who wrote it there
+    let both = 0;
+    for (let j = 0; j < rows.length; j++) {
+      const n = found[j];
+      if (n === null) continue;
+      both += 1;
+      if (!rows[j][3] && rows[j][4] === null) continue;
+      let vote = votes.get(rows[j][2]);
+      if (!vote) votes.set(rows[j][2], (vote = new Map()));
+      vote.set(this.who[n], (vote.get(this.who[n]) ?? 0) + 1);
+    }
+    let evident = true;
+    if (step === 60 || sure !== 'same number') {
+      let [ourFirst, ourLast, first, last] = [Infinity, -Infinity, Infinity, -Infinity];
+      for (let n = 0; n < count; n++) [ourFirst, ourLast] = [Math.min(ourFirst, this.when(n)), Math.max(ourLast, this.when(n))];
+      const moved = rows.map((row, j) => moment(row[0], row[1]) + shifts[j]);
+      for (const at of moved) [first, last] = [Math.min(first, at), Math.max(last, at)];
+      const [low, high] = [Math.max(ourFirst, first), Math.min(ourLast, last)];
+      let here = 0;
+      for (let n = 0; n < count; n++) if (low <= this.when(n) && this.when(n) <= high) here += 1;
+      const there = moved.reduce((sum, at) => sum + (low <= at && at <= high ? 1 : 0), 0);
+      evident = both > 0 && 2 * both >= Math.min(here, there);
+      if (!evident && (Math.min(here, there) > 0 || sure === 'words') && sure !== 'same number') return null;
+    }
+    const known = new Set(this.who);
+    for (const [name, vote] of votes) if (!known.has(name)) this.also.set(name, most(vote) as string);
+    if (evident) {
+      // the same minute and person, other words: it was edited, or one copy has the picture's name instead
+      spots = spotsOf(count, (n) => (free[n] ? `${tick(this.when(n))} ${this.who[n]}` : null));
+      if (spots.size) {
+        for (let j = 0; j < rows.length; j++) {
+          if (found[j] !== null) continue;
+          const [at, day, who, , uid] = rows[j];
+          found[j] = this.take(spots.get(`${tick(moment(at, day) + shifts[j])} ${this.also.get(who) ?? who}`), uid);
+        }
+      }
+    }
+    return [found, shifts];
+  }
+
+  /** The first of these places that can be the same message, and it is used up. Two different numbers are two messages. */
+  private take(places: number[] | undefined, uid: number | string | null): number | null {
+    if (!places) return null;
+    for (let k = places.length - 1; k >= 0; k--) if (uid === null || this.uid[places[k]] === null) return places.splice(k, 1)[0];
+    return null;
+  }
+
+  /** How many seconds to add to each row's time to get this chat's clock. A phone that moved to another time zone writes
+   * every message in the new one, summer time included, so the difference can change along the chat: it is taken from the
+   * nearest message whose words are in both copies once. The second list has the next nearest, on the other side: right
+   * after the clocks change, that is the one. */
+  private shifts(rows: Line[]): [number[], number[] | null] {
+    let anchors: [number, number][] = [];
+    for (const least of [LONG, 1]) {
+      const here = single(this.said.length, (n) => this.said[n], least);
+      const there = single(rows.length, (n) => rows[n][3], least);
+      anchors = [];
+      for (const [said, n] of there) {
+        const place = here.get(said);
+        if (n === null || place === null || place === undefined) continue;
+        const at = moment(rows[n][0], rows[n][1]);
+        const shift = toMinute(this.when(place)) - toMinute(at);
+        if (Math.abs(shift) <= FARTHEST && shift % QUARTER === 0) anchors.push([at, shift]);
+      }
+      if (anchors.length >= 2) break;
+    }
+    const votes = new Map<number, number>();
+    for (const [, shift] of anchors) votes.set(shift, (votes.get(shift) ?? 0) + 1);
+    const top = Math.max(0, ...votes.values());
+    const least = top === 1 && votes.size > 1 ? 2 : Math.max(Math.min(2, top), top * 0.1); // one message alone, among others that disagree, says nothing
+    anchors = anchors.filter(([, shift]) => shift === 0 || votes.get(shift)! >= least).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    if (!anchors.length) return [new Array<number>(rows.length).fill(0), null];
+    const out: number[] = [];
+    const others: number[] = [];
+    for (const row of rows) {
+      const at = moment(row[0], row[1]);
+      let [low, high] = [0, anchors.length];
+      while (low < high) {
+        const middle = (low + high) >> 1;
+        if (anchors[middle][0] < at) low = middle + 1;
+        else high = middle;
+      }
+      let before = anchors[Math.max(low - 1, 0)];
+      let after = anchors[Math.min(low, anchors.length - 1)];
+      if (at - before[0] > after[0] - at) [before, after] = [after, before];
+      out.push(before[1]);
+      others.push(after[1]);
+    }
+    return [out, others];
+  }
+
+  /** Who of the people in it is me. */
+  calledMe(me: Set<string>): Map<string, boolean> {
+    const mine = new Map<string, boolean>();
+    for (const who of this.who) if (!mine.has(who)) mine.set(who, this.mine.has(who) || who === ME || me.has(casefold(this.called.get(who) ?? who)));
+    return mine;
+  }
+
+  /** The oldest copy's name and people, so what I wrote about someone stays with them after they change their name. What a
+   * service writes for someone who has left is a name only when no copy has another. */
+  name(): [string | null, string[]] {
+    let best: [number, string, string[]] | null = null;
+    for (const one of this.names) {
+      const [real, was] = [realName(one[1]), best ? realName(best[1]) : false];
+      if (!best || (real && !was) || (real === was && one[0] < best[0])) best = one;
+    }
+    return best ? [best[1], best[2]] : [null, []];
+  }
+
+  /** The places of its messages, oldest first; a chat with one copy keeps the order of its file. */
+  order(): number[] {
+    const places = this.at.map((_, n) => n);
+    if (this.copies > 1) places.sort((a, b) => this.when(a) - this.when(b) || a - b);
+    return places;
+  }
+}
+
+/** Counter.most_common(1)[0][0]: a tie goes to the one seen first. */
+function most(counter: Map<string, number>): string | undefined {
+  let best: string | undefined;
+  for (const [key, n] of counter) if (best === undefined || n > counter.get(best)!) best = key;
+  return best;
+}
+
+type Coming = { kind?: Kind; people?: string[]; mine?: string[]; called?: Map<string, string>; made?: number; look?: boolean };
+
+/** The chats of one service. A copy of a chat finds its chat by the service's own number for it, or else by its name, or
+ * else (WhatsApp, where a file has only a name, and people get renamed) by what was said in it. */
+export class Chats {
+  all: Chat[] = [];
+  keys = new Map<string, Chat>();
+  names = new Map<string, Chat[]>();
+  rare = new Map<string, [Chat, number] | null>(); // words said once in all chats → their chat, and when
+  put: (chat: Chat) => void;
+  step: number;
+
+  constructor(put: (chat: Chat) => void, step = 0) {
+    this.put = put;
+    this.step = step;
+  }
+
+  /** One copy of one chat; `rows` are oldest first. `look`: whether to look for it by name and words when its number is new
+   * or it has none. */
+  add(key: string | null, name: string | null, rows: Line[], { kind = null, people = [], mine = [], called, made, look = true }: Coming = {}): Chat {
+    let ends = rows.length ? -Infinity : 0;
+    for (const row of rows) ends = Math.max(ends, moment(row[0], row[1]));
+    const version = made ?? ends;
+    let chat = key !== null ? this.keys.get(key) : undefined;
+    if (chat) chat.join(rows, version, this.step);
+    else if (look) {
+      const named = realName(name) ? this.names.get(casefold(name as string)) ?? [] : [];
+      const tries: [Sure, Chat][] = [
+        ...named.map((one): [Sure, Chat] => [key === null || one.key === null ? 'name' : 'words', one]),
+        ...this.byWords(rows).map((one): [Sure, Chat] => ['words', one]),
+      ];
+      chat = tries.find(([sure, one]) => one.join(rows, version, this.step, sure))?.[1];
+    }
+    if (!chat) {
+      chat = new Chat(key, kind);
+      chat.join(rows, version, this.step);
+      this.all.push(chat);
+    }
+    if (key !== null && !this.keys.has(key)) this.keys.set(key, chat);
+    if (name) {
+      chat.names.push([ends, name, people]);
+      const known = this.names.get(casefold(name));
+      if (!known) this.names.set(casefold(name), [chat]);
+      else if (!known.includes(chat)) known.push(chat);
+    }
+    for (const who of mine) chat.mine.add(chat.also.get(who) ?? who);
+    for (const [who, so] of called ?? []) {
+      const here = chat.also.get(who) ?? who;
+      if (!chat.called.has(here)) chat.called.set(here, so);
+    }
+    if (this.step === 60) {
+      for (const [at, day, , said] of rows) {
+        if (!atLeast(said, RARE)) continue;
+        const was = this.rare.get(said);
+        if (was === undefined) this.rare.set(said, [chat, moment(at, day)]);
+        else if (was && was[0] !== chat) this.rare.set(said, null); // said in two chats: it leads nowhere
+      }
+    }
+    return chat;
+  }
+
+  /** The chats where two people said the same things at the same times, whatever they are called there. */
+  private byWords(rows: Line[]): Chat[] {
+    if (this.step !== 60) return [];
+    const votes = new Map<Chat, string[]>();
+    for (const [at, day, who, said] of rows) {
+      const hit = atLeast(said, RARE) ? this.rare.get(said) : null;
+      if (!hit) continue;
+      const shift = toMinute(hit[1]) - toMinute(moment(at, day));
+      if (Math.abs(shift) > FARTHEST || shift % QUARTER !== 0) continue;
+      const vote = votes.get(hit[0]);
+      if (vote) vote.push(who);
+      else votes.set(hit[0], [who]);
+    }
+    return [...votes].filter(([, who]) => new Set(who).size > 1).sort((a, b) => b[1].length - a[1].length).map(([chat]) => chat);
+  }
+
+  settle(): void {
+    for (const chat of this.all) this.put(chat);
+  }
+}
+
+/** Adds my names to `me`. When none is known, whoever is in most chats is me. A name I had in another copy is mine as well:
+ * the same messages carry it there. */
+export function findMe(me: Set<string>, stores: Chats[], people: (chat: Chat) => Iterable<string> = (chat) => chat.who): void {
+  const all = stores.flatMap((store) => store.all);
+  const same = new Map<string, string>();
+  for (const chat of all) {
+    for (const [name, here] of chat.also) {
+      if (here === ME) me.add(casefold(chat.called.get(name) ?? name));
+      else if (realName(name) && realName(here) && !same.has(name)) same.set(name, here);
+    }
+  }
+  const root = (name: string) => {
+    const seen = new Set<string>();
+    while (same.has(name) && !seen.has(name)) {
+      seen.add(name);
+      name = same.get(name) as string;
+    }
+    return name;
+  };
+  if (!me.size) {
+    const presence = new Map<string, number>();
+    let chats = 0;
+    for (const chat of all) {
+      const named = new Set<string>();
+      for (const name of new Set(people(chat))) if (name[0] !== '\u0000') named.add(root(name));
+      for (const name of named) presence.set(name, (presence.get(name) ?? 0) + 1);
+      if (named.size) chats += 1;
+    }
+    if (chats > 1) me.add(casefold(most(presence) as string));
+  }
+  const names = [...same].flat();
+  const mine = new Set(names.filter((name) => me.has(casefold(name))).map(root));
+  for (const name of names) if (mine.has(root(name))) me.add(casefold(name));
+}
+
+/** What one of a service's files tells with the day only, and another with the time in another time zone (Netflix: the list
+ * on the website, and the copy I can ask for). The day can be one off, so these wait until both have been read. */
+class NearDays {
+  timed = new Map<string, number>(); // thing and day, in the file that has the time
+  rows: [thing: string, day: string][] = [];
+  put: (thing: string, day: string) => void;
+
+  constructor(put: (thing: string, day: string) => void) {
+    this.put = put;
+  }
+
+  settle(): void {
+    for (const [thing, day] of this.rows) {
+      const near = this.timed.size ? [day, ...beside(day)].find((one) => (this.timed.get(`${one} ${thing}`) ?? 0) > 0) : undefined;
+      if (near) this.timed.set(`${near} ${thing}`, this.timed.get(`${near} ${thing}`)! - 1);
+      else this.put(thing, day);
+    }
+  }
+}
+
+function beside(day: string): string[] {
+  const at = Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)));
+  if (Number.isNaN(at)) return [];
+  return [-86400000, 86400000].map((by) => new Date(at + by).toISOString().slice(0, 10));
+}
+
+/** What all the copies read so far hold, each thing once. */
+export class Copies {
+  private known = new Map<string, Map<string, number>>(); // kind → thing → how many times the fullest copy has it
+  private here = new Map<string, Map<string, number>>(); // the same for the file being read
+  private kept = new Map<string, Things | Chats | NearDays>(); // what waits until every file is read, in the order it came
+
+  nextFile(): void {
+    this.here = new Map();
+  }
+
+  /** Whether this is one more than the other files have of the same thing. */
+  fresh(kind: string, key: string): boolean {
+    let here = this.here.get(kind);
+    if (!here) this.here.set(kind, (here = new Map()));
+    let known = this.known.get(kind);
+    if (!known) this.known.set(kind, (known = new Map()));
+    const count = (here.get(key) ?? 0) + 1;
+    here.set(key, count);
+    if (count <= (known.get(key) ?? 0)) return false;
+    known.set(key, count);
+    return true;
+  }
+
+  things(kind: string, rows: Thing[], put: (value: string[]) => void, close?: (was: string[], now: string[]) => boolean): void {
+    this.waiting(kind, () => new Things(put, close)).add(rows);
+  }
+
+  chats(kind: string, put: (chat: Chat) => void, step = 0): Chats {
+    return this.waiting(kind, () => new Chats(put, step));
+  }
+
+  nearDays(kind: string, put: (thing: string, day: string) => void): NearDays {
+    return this.waiting(kind, () => new NearDays(put));
+  }
+
+  private waiting<T extends Things | Chats | NearDays>(kind: string, make: () => T): T {
+    const was = this.kept.get(kind);
+    if (was) return was as T;
+    const made = make();
+    this.kept.set(kind, made);
+    return made;
+  }
+
+  /** Every file has been read: what waited is written down. */
+  settle(): void {
+    const { kept } = this;
+    this.kept = new Map();
+    this.known = new Map();
+    this.here = new Map();
+    for (const one of kept.values()) one.settle();
+  }
+}

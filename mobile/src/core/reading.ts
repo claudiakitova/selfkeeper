@@ -225,6 +225,30 @@ export async function takeZip(
   if (!took && failed && !(failed instanceof TooBig)) throw failed;
 }
 
+// a file from the computer keeps both parts of its ending: "mira (2).selfkeeper.json" is still known as one
+const ENDING = /(?:\.(?:selfkeeper|lifekeeper))?\.[a-z0-9]+$/i;
+
+/** The name a file is kept under: its own, or with a number when I have one of that name already: "result (2).json". The
+ * number goes before the ending, which says how the file is read. */
+export function nameFor(name: string, taken: Iterable<string>): string {
+  const known = new Set(taken);
+  if (!known.has(name)) return name;
+  const ending = ENDING.exec(name)?.[0] ?? '';
+  const stem = name.slice(0, name.length - ending.length);
+  for (let n = 2; ; n++) if (!known.has(`${stem} (${n})${ending}`)) return `${stem} (${n})${ending}`;
+}
+
+/** The files I added, with the names earlier versions gave a second one of the same name put right: "result.json (2)" had
+ * no ending any reader knows, so it was kept and never read. */
+export function renumbered<T extends { label: string; files: { name: string }[] }>(list: T[]): T[] {
+  return list.map((one) => {
+    const old = /^(.+\.[a-z0-9]+) \(\d+\)$/i.exec(one.label);
+    if (!old) return one;
+    const label = nameFor(old[1], [old[1], ...list.filter((other) => other !== one).map((other) => other.label)]);
+    return { ...one, label, files: one.files.map((file) => ({ ...file, name: file.name.startsWith(one.label) ? label + file.name.slice(one.label.length) : file.name })) };
+  });
+}
+
 /** What I should know about one file after it was taken in, or null when all of it is in: it was in already (`same` is the
  * name it has there, `unread` when the app closed at it), nothing in it is read, or some of it is too much for a phone. */
 export function aboutFile(name: string, file: { files: unknown[]; left: [string, number][] }, same: string | null, unread = false): string | null {

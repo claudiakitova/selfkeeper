@@ -42,7 +42,7 @@ The messages, the WhatsApp chats and your contacts (which put names on numbers) 
 
 With Also copy its photos ticked (or `--photos`), the backup's photos are added to `iphone-photos/<the phone>`, as they are and in the phone's own folders. Each later backup adds only the photos that aren't there yet, so none is counted twice. Videos stay in the backup. With iCloud Photos on, the photos aren't in the backup: download them from iCloud instead.
 
-Selfkeeper reads `sms.db`, `chat.db` and `ChatStorage.sqlite` wherever they are in your folder, without changing them. Reactions and group notices aren't counted, and people not in your contacts show as "an unknown number". Keep older copies: a message that is in two of them counts once, and a WhatsApp chat you also exported by hand is read from the backup only.
+Selfkeeper reads `sms.db`, `chat.db` and `ChatStorage.sqlite` wherever they are in your folder, without changing them. Reactions and group notices aren't counted, and people not in your contacts show as "an unknown number". Keep older copies: a message that is in two of them counts once, also when one of them is a WhatsApp chat you exported by hand.
 
 ## What it reads
 
@@ -70,6 +70,8 @@ Put your exports in one folder, as they came. Zips can stay zipped. For step-by-
 | `my_events.csv` | The main events, in your words |
 | `my_homes.csv` | Where you lived, if Selfkeeper gets it wrong |
 | `my_trips.csv` | Days that were one trip, if Selfkeeper splits it |
+
+When you download a newer copy of an export, put it next to the older one and keep both. What is in both counts once, and what is only in one of them stays, for example a chat you deleted since. Exports from two accounts of yours are two accounts: nothing in them is taken for the same. ([`copies.py`](copies.py) has the rule.)
 
 Selfkeeper looks for a photo's date in these places:
 - the photo itself (iPhone `.heic` photos need pillow-heif);

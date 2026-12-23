@@ -11,10 +11,12 @@ changing places.py, lifekeeper.py, ask.py, answers.py, words.py, think.py or twi
 """
 import base64
 import csv
+import gzip
 import io
 import json
 import random
 import sys
+import tempfile
 import zipfile
 from collections import defaultdict
 from datetime import date, timedelta
@@ -24,6 +26,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "toolkit" / "lifekeeper"))
 sys.path.insert(0, str(ROOT / "tests"))
 import ask  # noqa: E402
+import newer_life  # noqa: E402
 import russian_life  # noqa: E402
 import words  # noqa: E402
 import think  # noqa: E402
@@ -163,10 +166,11 @@ def demo_snapshot():
 
 
 def formats():
-    """Every case the toolkit's own format tests check (tests/test_page.py): the files each test writes, and what the
-    toolkit read from them. The tests are run with lifekeeper.build watched, so new tests are picked up by themselves."""
+    """Every case the toolkit's own format tests check (tests/test_page.py, and the small ones of tests/test_newer.py): the
+    files each test writes, and what the toolkit read from them. The tests are run with lifekeeper.build watched, so new tests are picked up by themselves."""
     import unittest
     sys.path.insert(0, str(ROOT / "tests"))
+    import test_newer
     import test_page
     cases, current, real_build = [], [None], lifekeeper.build
 
@@ -179,7 +183,7 @@ def formats():
 
     lifekeeper.build = watched
     try:
-        for test in unittest.defaultTestLoader.loadTestsFromTestCase(test_page.Formats):
+        for test in (test for tests in (test_page.Formats, test_newer.Small) for test in unittest.defaultTestLoader.loadTestsFromTestCase(tests)):
             current[0] = test.id().rsplit(".", 1)[-1]
             result = unittest.TestResult()
             test.run(result)
@@ -188,6 +192,29 @@ def formats():
     finally:
         lifekeeper.build = real_build
     return cases
+
+
+def newer():
+    """Copies that overlap (tests/newer_life.py: everything): each copy's files once, and what the toolkit makes of the
+    copies that are read together."""
+    copies, cases = newer_life.everything()
+    out = []
+    for name, order in cases.items():
+        with tempfile.TemporaryDirectory() as folder:
+            for n, copy in enumerate(order):
+                for path, data in copies[copy].items():
+                    path = Path(folder) / f"{n} {copy}" / path
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(data.encode("utf-8"))
+            life = lifekeeper.build(folder, [])
+        out.append({"name": name, "copies": order, "life": dump(life)})
+    with tempfile.TemporaryDirectory() as folder:
+        for path, data in copies["june"].items():
+            path = Path(folder) / path
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data.encode("utf-8"))
+        june = lifekeeper.build(folder, [])
+    return {"copies": copies, "cases": out, "june snapshot": dict(lifekeeper.snapshot(june), made="2026-06-14")}
 
 
 def demo_life():
@@ -390,6 +417,9 @@ def zip64():
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     zip64()
+    # gzip with no date in it, so the same content is the same file
+    (OUT / "newer.json.gz").write_bytes(gzip.compress(json.dumps(newer(), ensure_ascii=False, separators=(",", ":")).encode("utf-8"), mtime=0))
+    print("wrote newer.json.gz")
     for name, make in (("towns", towns), ("journeys", journeys), ("dates", dates), ("demo-photos", demo_photos),
                        ("formats", formats), ("demo-life", demo_life), ("demo-snapshot", demo_snapshot), ("demo-ask", demo_ask), ("russian-ask", russian_ask), ("demo-think", demo_think), ("demo-twin", demo_twin), ("demo-well", demo_well)):
         # bytes, so the file ends in "\n" on Windows too

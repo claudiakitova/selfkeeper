@@ -223,6 +223,14 @@ const KINDS: Record<string, { one: string; many: string; from: string; app?: str
 /** The kinds that run day after day: where they stop matters, since an answer about a later month can't use them. */
 const RUNNING = ['nights of sleep', 'days of steps', 'mood diary days', 'time tracker entries', 'location history files', 'songs played (Spotify)'];
 
+/** "412 songs played", "1 book read": so many of a kind, in its own words. Of a chat app it is messages, not chats. */
+export function kindWords(what: string, n: number): string {
+  if (what.endsWith(' chats') && what !== 'AI chats') return count(n, 'message');
+  if (what.endsWith(' comments')) return count(n, what.slice(0, -1));
+  const kind = Object.hasOwn(KINDS, what) ? KINDS[what] : undefined;
+  return `${thousands(n)} ${kind ? (n === 1 ? kind.one : kind.many) : what}`;
+}
+
 export type KeptKind = { what: string; line: string; span: [string, string] | null; from: string };
 
 /** Which months each kind covers, from the first to the last month that has it. One pass over the months. */

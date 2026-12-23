@@ -314,7 +314,7 @@ class Formats(unittest.TestCase):
         self.assertEqual(life.sleep["2024-03"], {"2024-03-02": 465})  # 3 h 30 min + 4 h 15 min asleep, not the 8 h 30 min in bed
         self.assertEqual(lifekeeper.sleep_line(life.sleep["2024-03"]), "7 h 45 min a night on average (1 night)")
         self.assertEqual(lifekeeper.steps_line(life.steps["2024-03"]), "5,050 steps a day on average (2 days)")
-        self.assertEqual((life.read["days of steps"], life.read["nights of sleep"]), (3, 1))
+        self.assertEqual((life.read["days of steps"], life.read["nights of sleep"]), (2, 1))
         page = lifekeeper.render(life, "Test")
         self.assertIn("<span class=k>sleep</span> 7 h 45 min a night", page)
 

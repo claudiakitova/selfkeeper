@@ -30,7 +30,9 @@ test('a newer copy says only what is new in it, and a repeat never passes for ne
   const longer = { ...chat('Leo', [...months(2020, 2021), '15/1/2022', '15/2/2022']), name: 'new/WhatsApp Chat with Leo.txt' };
   assert.equal(whatCame(await read(leo), await read(leo, longer)).line, 'In: 2 months of chats with Leo.');
   const repeat = { ...leo, name: 'again/WhatsApp Chat with Leo.txt' };
-  assert.equal(whatCame(await read(leo), await read(leo, repeat)).line, 'In: chats with Leo, from months I had already.');
+  assert.equal(whatCame(await read(leo), await read(leo, repeat)).line, 'The file is in, but Selfkeeper found nothing new in it.');
+  const [first, more] = [chat('Leo', ['15/1/2022']), { ...chat('Leo', ['15/1/2022', '16/1/2022']), name: 'new/WhatsApp Chat with Leo.txt' }];
+  assert.equal(whatCame(await read(first), await read(first, more)).line, 'In: 1 month of chats with Leo.', 'more messages in a month I had');
   const books = { name: 'goodreads_library_export.csv', read: text('Title,Author,Date Read\nMomo,Michael Ende,2024/02/03\n') };
   assert.deepEqual(whatCame(await read(books), await read(books, { ...books, name: 'b/goodreads_library_export.csv' })), {
     line: 'The file is in, but Selfkeeper found nothing new in it.',

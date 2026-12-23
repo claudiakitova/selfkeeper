@@ -10,6 +10,7 @@ import type { Towns } from '../core/places.ts';
 import { bump, FileLife, lifeFromJson, lifeToJson, READERS, readFiles } from '../core/readers.ts';
 import { sampleFromJson } from '../core/sample.ts';
 import { whatCame, type Came } from '../core/came.ts';
+import { whatIsNew, type Newer } from '../core/newer.ts';
 import { aboutFile, again, atStart, NOT_READING, outdated, readSafely, readsAtStart, waits, type Reading, type Stopped } from '../core/reading.ts';
 import type { SourceState } from '../core/sources.ts';
 import type { File } from 'expo-file-system';
@@ -41,7 +42,14 @@ import { goTo } from './go';
 import { setLook, type Look } from './theme';
 
 /** What came of adding files: what they added, and what went wrong, a sentence each. */
-export type Adding = { came: Came | null; problems: string[]; /** a file was in already, to the last byte */ already?: boolean };
+export type Adding = {
+  came: Came | null;
+  problems: string[];
+  /** a file was in already, to the last byte */
+  already?: boolean;
+  /** what the files brought, per service, over what was here before (core/newer.ts) */
+  newer?: Newer | null;
+};
 /** Files the app closed at while reading: each is left alone until I say (core/reading.ts). `lost` never came in;
  * `waits` when the app no longer reads the others by itself. */
 export type Stops = { files: Stopped[]; lost: string | null; waits: boolean };
@@ -458,7 +466,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
           setImporting({ label: 'everything together', done: 0, total: 0 });
           const before = filesNow.current;
           const life = await readDownloads(settings.me, deleted);
-          return { came: life && whatCame(before, life, replaced), problems };
+          return { came: life && whatCame(before, life, replaced), newer: life && whatIsNew(before, life, localDay(Date.now())), problems };
         } catch (error) {
           return deleted() ? nothing : { came: null, problems: [...problems, `That couldn't be read.${why(error)}`] };
         } finally {
