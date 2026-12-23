@@ -272,6 +272,10 @@ test('a quiet day for a loss: their birthday, the day I wrote, the day of our la
   // the day of our last message, when it is well before my data ends
   assert.equal(days('2026-06-25', { [mineKey.personGone('Daniel Ross')]: 'yes' })[0]?.why, 'We last wrote on Jun 25, 2024');
   assert.deepEqual(days('2026-08-28', grandpa), [], 'Aug 28 is only where my data stops');
+  // the end of my chats, not of my photos; and with a newer copy of another service, the end of the chats with them
+  assert.deepEqual(quietDays(life, '2026-08-28', grandpa, files.replies), []);
+  assert.deepEqual(quietDays(life, '2026-08-28', grandpa, files.replies, [], new Map([['Grandpa', '2025-08-28'], ['Leo Hart', '2026-08-20']])), []);
+  assert.equal(quietDays(life, '2026-08-28', grandpa, files.replies, [], new Map([['Grandpa', '2026-08-20']]))[0]?.why, 'We last wrote on Aug 28, 2025');
   // nobody living ever has one, quiet or not, on any day of the year
   for (let n = 0; n < 366; n++) {
     const today = addDays('2026-01-01', n);

@@ -19,7 +19,7 @@ import { allDays, momentsOn, type Moment, type Replied } from './moments.ts';
 import { alsoCalled, theirWords, warmth } from './people.ts';
 import { names, shortName } from './person.ts';
 import { joins, SAME } from './same.ts';
-import { personNamed } from './today.ts';
+import { endWith, personNamed, type ChatEnds } from './today.ts';
 import type { Pair } from './twin.ts';
 import { well } from './well.ts';
 
@@ -519,9 +519,8 @@ function wordsOf(person: string, replies: Replied, today: string, mine: Mine): Q
  * The quiet days: someone I marked gone (mineKey.personGone) is remembered on their birthday when my life knows it
  * (`birthdays`: the next birthday of each person in my chats, today.ts: yearlyDates), on the day or month I wrote they
  * died (a month is remembered on its first day), and on the day of our last message (only when it is a month or more
- * before my data ends: until then it is only where my data stops; and never when that day is in a year or month I
- * handle with care). Nobody living ever has one. `end` is where my data
- * ends (today.ts: dataEnd).
+ * before my chats with them end: until then it is only where my chats stop; and never when that day is in a year or
+ * month I handle with care). Nobody living ever has one. `ends` is how far my chats go (newer.ts: chatEnds), or null.
  */
 export function quietDays(
   life: Life,
@@ -529,9 +528,10 @@ export function quietDays(
   mine: Mine,
   replies: Replied = [],
   birthdays: { person: string | null; who?: string | null; day: string | null; birthday?: boolean }[] = [],
-  end: string | null = null,
+  ends: ChatEnds = null,
 ): QuietDay[] {
   const out: QuietDay[] = [];
+  const chatsTo = endWith(life.people, ends);
   const mmdd = today.slice(5, 10);
   // whose birthday it is today, by any name: "Grandpa's birthday" is Viktor's, who is my grandfather (kin.ts)
   const born = new Set<string>();
@@ -550,7 +550,7 @@ export function quietDays(
     if (!why && died && (died.length === 10 ? died.slice(5) === mmdd : `${died.slice(5)}-01` === mmdd) && (died.length === 10 ? died : `${died}-01`) <= today) why = wrote;
     const person = life.people.find((p) => p.name === name && !p.group);
     // the day of our last message is worked out, not said by me: never when it falls in a time I handle with care
-    if (!why && person && person.last.slice(5) === mmdd && person.last < today && end && person.last <= addDays(end, -30) && !inCare(mine, person.last)) why = `We last wrote on ${when(person.last)}`;
+    if (!why && person && person.last.slice(5) === mmdd && person.last < today && person.last <= addDays(chatsTo(name), -30) && !inCare(mine, person.last)) why = `We last wrote on ${when(person.last)}`;
     if (!why) continue;
     out.push({ name, is: said(mine, mineKey.personIs(name)), why, words: wordsOf(name, replies, today, mine), page: !!person });
   }

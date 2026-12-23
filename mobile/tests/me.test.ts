@@ -187,6 +187,8 @@ test('where my data ends, and the kinds that end sooner, said once', () => {
   );
   assert.equal(endsLine(null, []), null);
   assert.equal(endsLine('2025-08-28', []), 'My data runs to Aug 28, 2025.');
+  assert.equal(endsLine('2025-08-28', [], '2026-12-12'), 'My data runs to Aug 28, 2025, and my photos to Dec 12, 2026.');
+  assert.equal(endsLine('2025-08-28', [], '2025-08-30'), 'My data runs to Aug 28, 2025.');
 });
 
 test('My life so far: a first or most my marks keep out is left out, never replaced by the next one', () => {

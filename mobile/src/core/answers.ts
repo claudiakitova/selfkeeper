@@ -927,10 +927,10 @@ const lostTouch: Shape = (found, reading) => {
     }
   } else if (!has('\\bwho(?:m)?\\b', text) || !has(LOST_TOUCH, text)) return null;
   if (reading.people.length || reading.times.length) return null;
-  const end = dataEnd(found, dayOf(reading));
   // someone I said has died is never offered as someone to get back in touch with
   const everyone = people(found).filter((person) => person.last !== null && !reading.leftOut?.(person.name));
-  if (!everyone.length || end === null) return null;
+  if (!everyone.length) return null;
+  const end = Math.max(...people(found).map((person) => person.last ?? -Infinity)); // where my chats end: photos and notes go on without them
   const order = [...everyone].sort((a, b) => (a.last as number) - (b.last as number) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   const stale = order.filter((person) => isPerson(person.name) && (person.last as number) < end - 2).slice(0, 3);
   const groupsOut = order.some((person) => !isPerson(person.name) && (person.last as number) < end - 2);
@@ -938,12 +938,12 @@ const lostTouch: Shape = (found, reading) => {
   if (!stale.length) {
     // when my marks kept someone out, "everyone" would be untrue: it is everyone else (phone only: the marks are typed there)
     const someoneOut = people(found).some((person) => person.last !== null && reading.leftOut?.(person.name));
-    let said = `I wrote with everyone ${someoneOut ? 'else ' : ''}in my chats in my last three months of data.`;
+    let said = `I wrote with everyone ${someoneOut ? 'else ' : ''}in my chats in the last three months they cover.`;
     if (russian) {
       const all = someoneOut ? 'Со всеми остальными' : 'Со всеми';
       said = reading.gender === 'f'
-        ? `${all} из моих чатов я переписывалась в последние три месяца моих данных.`
-        : `${all} из моих чатов есть переписка за последние три месяца моих данных.`;
+        ? `${all} из моих чатов я переписывалась в последние три месяца, которые есть в чатах.`
+        : `${all} из моих чатов есть переписка за последние три месяца, которые есть в чатах.`;
     }
     if (groupsOut && someoneOut) said += russian ? ' Групповые чаты не учитываются.' : ' Group chats are left out.';
     return { text: said, records: backing };

@@ -981,18 +981,18 @@ def lost_touch(found, reading):
         return None
     if reading["people"] or reading["times"]:
         return None
-    end = data_end(found, day_of(reading))
     everyone = [person for person in people(found) if person["last"] is not None]
-    if not everyone or end is None:
+    if not everyone:
         return None
+    end = max(person["last"] for person in everyone)  # where my chats end: photos and notes go on without them
     order = sorted(everyone, key=lambda person: (person["last"], person["name"]))
     stale = [person for person in order if is_person(person["name"]) and person["last"] < end - 2][:3]
     groups_out = any(not is_person(person["name"]) and person["last"] < end - 2 for person in order)
     backing = [person["record"] for person in order if is_person(person["name"])]
     if not stale:
-        said = ("Со всеми из моих чатов я переписывалась в последние три месяца моих данных." if reading.get("gender") == "f" else
-                "Со всеми из моих чатов есть переписка за последние три месяца моих данных.") if russian else \
-            "I wrote with everyone in my chats in my last three months of data."
+        said = ("Со всеми из моих чатов я переписывалась в последние три месяца, которые есть в чатах." if reading.get("gender") == "f" else
+                "Со всеми из моих чатов есть переписка за последние три месяца, которые есть в чатах.") if russian else \
+            "I wrote with everyone in my chats in the last three months they cover."
         return said, backing
     last = lambda person: PERSON.match(person["record"]["text"]).group(3)  # noqa: E731
     if russian:

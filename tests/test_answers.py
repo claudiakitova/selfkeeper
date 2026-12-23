@@ -296,6 +296,9 @@ class Answers(unittest.TestCase):
         for question in ("who haven't I talked to in a while", "who did I lose touch with"):
             self.assertEqual(self.summary(question), "I haven't written with Daniel Ross since Jun 25, 2024. Group chats are left out.")
             self.assertTrue(ask.summary(self.found, question, TODAY)["records"][0]["text"].startswith("Daniel Ross:"))
+        # photos and notes go on by themselves: only my chats say where my chats end
+        newer = self.found + [{"day": "2026-12-12", "kind": "note", "text": "Snow at last"}]
+        self.assertEqual(ask.summary(newer, "who did I lose touch with", TODAY)["text"], "I haven't written with Daniel Ross since Jun 25, 2024. Group chats are left out.")
         # 6. birthdays: my own isn't known (no guess from a chat line), others' from my calendar or posts, the next ones
         said = ask.summary(self.found, "when is my birthday", TODAY)
         self.assertEqual((said["text"], said["records"], said["alone"]), ("My own birthday isn't in my data.", [], True))

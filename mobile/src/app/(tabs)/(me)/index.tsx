@@ -18,12 +18,13 @@ import { Pressable, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { bornYear, fileNotes, sinceWords } from '../../../core/about.ts';
 import type { Life } from '../../../core/life.ts';
+import { chatEnds } from '../../../core/newer.ts';
 import { meToday, myName, progressLine, quietLine, topNumbers } from '../../../core/me.ts';
 import type { Mine } from '../../../core/mine.ts';
 import { building } from '../../../core/progress.ts';
 import { SAMPLE_PERSON, SAMPLE_WORDS } from '../../../core/sample.ts';
 import { anyoneGone, marksOf, quietDays } from '../../../core/thisday.ts';
-import { dataEnd, memories, yearlyDates, type Coming, type MemoryCard } from '../../../core/today.ts';
+import { memories, yearlyDates, type Coming, type MemoryCard } from '../../../core/today.ts';
 import { undatedLine } from '../../../core/undated.ts';
 import { goTo } from '../../../ui/go';
 import { Button, Card, Group, Icon, Pill, Row, Screen, T } from '../../../ui/kit';
@@ -34,18 +35,18 @@ import { Face, Section } from '../../../ui/me/parts';
 import { useColors } from '../../../ui/theme';
 import { AskField } from '../../../ui/today/AskField';
 
-/** The birthdays and where my data ends, which read every line: worked out once per life and day, and kept. */
-const yearly = new WeakMap<Life, { for: string; dates: Coming[]; end: string | null }>();
+/** The birthdays, which read every line: worked out once per life and day, and kept. */
+const yearly = new WeakMap<Life, { for: string; dates: Coming[] }>();
 function datesOf(life: Life, today: string, files: { replies: Parameters<typeof yearlyDates>[2]; me: Set<string> }) {
   const kept = yearly.get(life);
   if (kept?.for === today) return kept;
-  const next = { for: today, dates: yearlyDates(life, today, files.replies, files.me), end: dataEnd(life, today) };
+  const next = { for: today, dates: yearlyDates(life, today, files.replies, files.me) };
   yearly.set(life, next);
   return next;
 }
 
 export default function Me() {
-  const { source, usesPhotos, life, photos, files, me, checklist, today, myNameTyped, changePrefs, mine: myWords, notes, canReadPhotos, startWithPhotos } = useLife();
+  const { source, usesPhotos, life, photos, files, downloads, me, checklist, today, myNameTyped, changePrefs, mine: myWords, notes, canReadPhotos, startWithPhotos } = useLife();
   const sample = source === 'sample';
   const c = useColors();
   // a list of books or shows without a date is something to ask about too, also once I've dated every one of them
@@ -67,8 +68,8 @@ export default function Me() {
       const memory = memories(life, today, placeOf, files.replies, myWords).cards[0] ?? null;
       let quiet: string[] = [];
       if (gone) {
-        const { dates, end } = datesOf(life, today, files);
-        quiet = quietDays(life, today, JSON.parse(marksKey) as Mine, [], dates, end).map((day) => day.name);
+        const { dates } = datesOf(life, today, files);
+        quiet = quietDays(life, today, JSON.parse(marksKey) as Mine, [], dates, sample ? null : chatEnds(files, downloads)).map((day) => day.name);
       }
       if (on) setLater({ key: laterKey, memory, quiet });
     }, 0);
@@ -76,7 +77,7 @@ export default function Me() {
       on = false;
       clearTimeout(wait);
     };
-  }, [life, today, placeOf, files, myWords, gone, marksKey, laterKey]);
+  }, [life, today, placeOf, files, downloads, sample, myWords, gone, marksKey, laterKey]);
   const ready = later?.key === laterKey ? later : null;
   const shows = meToday(gone, ready ? ready.quiet : null, ready ? ready.memory : undefined);
   const memory = shows.row === 'memory' ? ready?.memory ?? null : null;

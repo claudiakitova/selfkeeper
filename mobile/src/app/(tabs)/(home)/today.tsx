@@ -16,7 +16,8 @@ import { building } from '../../../core/progress.ts';
 import { askLife, cardToday } from '../../../core/questions.ts';
 import { SAMPLE_PERSON } from '../../../core/sample.ts';
 import { anyoneGone, marksOf, memories, memoryWords, quietDays, weekInOtherYears, yearLines, type MemoryCard } from '../../../core/thisday.ts';
-import { backInTouch, dataEnd, dataEndLine, dateLabel, greeting, newNote, upcoming, yearlyDates, type Coming } from '../../../core/today.ts';
+import { chatEnds } from '../../../core/newer.ts';
+import { backInTouch, copiesEnd, dataEndLine, dateLabel, greeting, newNote, upcoming, yearlyDates, type ChatEnds, type Coming } from '../../../core/today.ts';
 import { Card, Label, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { Loading } from '../../../ui/start';
@@ -31,7 +32,7 @@ import { ThisDay } from '../../../ui/today/ThisDay';
 import { Week } from '../../../ui/today/Week';
 
 export default function Today() {
-  const { life, files, notes, mine, today, source, access, usesPhotos, photos, checklist, importing, canReadPhotos, startWithPhotos, readAgain } =
+  const { life, files, downloads, notes, mine, today, source, access, usesPhotos, photos, checklist, importing, canReadPhotos, startWithPhotos, readAgain } =
     useLife();
   const sample = source === 'sample';
   // the hour for the greeting, looked at again whenever I come back to the app or to this tab
@@ -64,12 +65,12 @@ export default function Today() {
   const words = useMemo(() => JSON.parse(wordsKey) as Mine, [wordsKey]);
   // The parts that read every line (birthdays, where my data ends) are worked out a moment after Today shows, once for
   // the day, and kept; so is the memory, again when a mark changes.
-  const [later, setLater] = useState<{ for: string; dates: Coming[]; end: string | null } | null>(null);
+  const [later, setLater] = useState<{ for: string; dates: Coming[]; end: string | null; chats: ChatEnds } | null>(null);
   useEffect(() => {
     if (!life) return undefined;
-    const wait = setTimeout(() => setLater({ for: today, dates: yearlyDates(life, today, files.replies, files.me), end: dataEnd(life, today) }), 50);
+    const wait = setTimeout(() => setLater({ for: today, dates: yearlyDates(life, today, files.replies, files.me), end: copiesEnd(life, today), chats: sample ? null : chatEnds(files, downloads) }), 50);
     return () => clearTimeout(wait);
-  }, [life, today, files]);
+  }, [life, today, files, downloads, sample]);
   const ready = later?.for === today ? later : null;
   const [told, setTold] = useState<{ for: string; cards: MemoryCard[] } | null>(null);
   const toldFor = `${today}\n${wordsKey}`;
@@ -87,8 +88,8 @@ export default function Today() {
   const week = useMemo(() => (life && list ? weekInOtherYears(life, today, placeOf, files.replies, words) : []), [life, list, today, placeOf, files, words]);
 
   const soon = useMemo(() => (life && ready ? upcoming(life, today, 2, files.replies, files.me, ready.dates, marks) : []), [life, today, files, ready, marks]);
-  const lost = useMemo(() => (life && ready ? backInTouch(life, today, marks, ready.end) : null), [life, today, ready, marks]);
-  const quiet = useMemo(() => (life && ready ? quietDays(life, today, marks, files.replies, ready.dates, ready.end) : []), [life, today, marks, files, ready]);
+  const lost = useMemo(() => (life && ready ? backInTouch(life, today, marks, ready.chats) : null), [life, today, ready, marks]);
+  const quiet = useMemo(() => (life && ready ? quietDays(life, today, marks, files.replies, ready.dates, ready.chats) : []), [life, today, marks, files, ready]);
   const asks = useMemo(() => askLife(life, [...notes, ...fileNotes(files)]), [life, notes, files]);
   const card = useMemo(() => cardToday(asks, mine, today), [asks, mine, today]);
   // with someone marked gone, the page waits for the birthdays, so a quiet day never shows the ordinary page first
