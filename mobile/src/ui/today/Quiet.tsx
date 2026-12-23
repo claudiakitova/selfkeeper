@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { when } from '../../core/dates.ts';
+import { theirDaySaid } from '../../core/theirday.ts';
 import type { QuietDay } from '../../core/thisday.ts';
 import { goTo } from '../go';
 import { Card, T, TapCard } from '../kit';
@@ -17,7 +17,7 @@ export function Quiet({ day }: { day: QuietDay }) {
   const c = useColors();
   const [changing, setChanging] = useState(false);
   const words = day.words;
-  const spoken = [day.name, day.is, day.why, words ? `${words.who}, ${when(words.day)}: ${words.text}` : ''].filter(Boolean).join('. ');
+  const spoken = [day.name, day.is, day.why, words ? `${words.who}, ${theirDaySaid(words)}: ${words.text}` : ''].filter(Boolean).join('. ');
   const inside = (
     <>
       <View style={{ gap: 2 }}>
@@ -27,7 +27,7 @@ export function Quiet({ day }: { day: QuietDay }) {
       {words ? (
         <View style={{ gap: 4, borderLeftWidth: 3, borderLeftColor: c.line, paddingLeft: 12 }}>
           <T kind="tiny" soft>
-            {`${words.who}, ${when(words.day)}`}
+            {`${words.who}, ${theirDaySaid(words)}`}
           </T>
           <T kind="body">{words.text}</T>
         </View>

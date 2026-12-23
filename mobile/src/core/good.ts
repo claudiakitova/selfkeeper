@@ -14,6 +14,7 @@
 // cheap.
 
 import { firstName, saysWhatMatters, type OwnWord } from './about.ts';
+import { touchesCare } from './care.ts';
 import { inCare } from './chapters.ts';
 import { count, dayNumber, joined, when } from './dates.ts';
 import { hurts } from './gentle.ts';
@@ -24,6 +25,7 @@ import { isGone, isQuiet } from './people.ts';
 import { names } from './person.ts';
 import type { Trip } from './places.ts';
 import type { FileLife } from './readers.ts';
+import { theirDay, type TheirDay } from './theirday.ts';
 import { mayMention } from './thisday.ts';
 import { lowMonths, moodMonths } from './well.ts';
 
@@ -73,7 +75,7 @@ export const glad = (text: string) => GLAD_RE.test(text) && !NOT_GLAD_RE.test(te
 const ASKS_RE = /(?<!\p{L})(?:miss|come (?:visit|over|home|and)|visit|see you|call me|waiting|when (?:will|are)|are you|скуча|соскуч|приезжай|приходи|жду|когда|позвони|увидимся|до встречи)|\?/iu;
 
 export type Good =
-  | { kind: 'words'; key: string; person: string; said: string; day: string }
+  | ({ kind: 'words'; key: string; person: string; said: string } & TheirDay)
   | { kind: 'photo'; key: string; photoId: string; day: string; place: string | null; best: boolean }
   | { kind: 'trip'; key: string; photoId: string | null; day: string; until: string; place: string; days: number }
   | { kind: 'mine'; key: string; text: string; day: string };
@@ -115,13 +117,15 @@ export function goodThings({ life, replies, photos, moods, ownWords = [] }: Gath
   const low = lowMonths(moods);
   const isLow = (day: string) => low.has(day.slice(0, 7));
   const words = new Map<string, Good & { kind: 'words' }>();
-  for (const [day, person, said] of replies) {
+  for (const [answered, person, said, , wrote] of replies) {
     const text = said.trim();
-    if (!text || text.length > LONGEST || isLow(day) || !warm(text)) continue;
+    const at = theirDay(answered, wrote);
+    const day = at.day;
+    if (!text || text.length > LONGEST || isLow(answered) || isLow(day) || !warm(text)) continue;
     const key = `w:${person}\n${text.toLocaleLowerCase()}`;
     const before = words.get(key);
     if (before && before.day >= day) continue;
-    words.set(key, { kind: 'words', key, person, said: text, day });
+    words.set(key, { kind: 'words', key, person, said: text, ...at });
   }
   out.push(...words.values());
   if (life) {
@@ -211,7 +215,7 @@ const goneUnchosen = (mine: Mine): string[] =>
 
 /** Whether this good thing may show, by my marks: see the rules at the top of this file. */
 export function allowed(good: Good, mine: Mine, gone: string[] = goneUnchosen(mine)): boolean {
-  if (marked(mine, notThisKey(good)) || inCare(mine, good.day)) return false;
+  if (marked(mine, notThisKey(good)) || touchesCare((day) => inCare(mine, day), good)) return false;
   if (good.kind === 'trip') return !inCare(mine, good.until);
   if (good.kind === 'mine') return mayMention(mine, good.text) && !gone.some((name) => names(good.text, name) || names(good.text, firstName(name)));
   if (good.kind === 'photo') return true;

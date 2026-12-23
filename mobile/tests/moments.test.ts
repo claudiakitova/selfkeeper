@@ -28,7 +28,7 @@ test('on this day: the same date in earlier years, latest first', () => {
   const dinner = onThisDay(life, '2026-12-15', files.replies).find((d) => d.year === '2021');
   assert.deepEqual(
     dinner?.moments.map((m) => [m.kind, m.person ?? '', m.said ?? '', m.text]),
-    [['photos', '', '', '2 photos'], ['reply', 'Leo Hart', 'What do you want for dinner?', "pasta. it's always pasta"]],
+    [['photos', '', '', '2 photos'], ['reply', 'Leo Hart', 'What do you want for dinner?', "pasta. it's always pasta"], ['reply', 'Leo Hart', 'Movie tonight?', 'yes, you pick this time']],
   );
   assert.ok(!onThisDay(life, '2026-12-15').some((d) => d.moments.some((m) => m.kind === 'reply')), 'only when the replies are given');
 });

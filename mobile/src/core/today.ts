@@ -5,7 +5,7 @@
 import { addDays, count, dayNumber, MONTH_NAMES, monthTitle, when } from './dates.ts';
 import type { Life, Note, Person } from './life.ts';
 import { plans, type Replied } from './moments.ts';
-import { firstName } from './person.ts';
+import { chatsEnd, firstName } from './person.ts';
 import type { Next } from './progress.ts';
 import { birthdayIn, birthdaysIn, byTrust, type BirthdayLine, type Found } from './birthdays.ts';
 import { casefold } from './text.ts';
@@ -49,11 +49,21 @@ export function keepOutLine(first: string): string {
 
 const monthIndex = (month: string) => Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1;
 
-/** People I wrote to one to one and haven't for over six months before the end of my data, most messages first. */
-export function quiet(people: Person[], end: string, least = 50): Person[] {
-  const before = addMonths(end, -6);
+/** How far my chats go: one day for everyone, or for each person the day my copies of the chats with them end
+ * (newer.ts: chatEnds). After it I can't know whether we wrote. Null when it isn't known, and the last message of all stands in. */
+export type ChatEnds = ReadonlyMap<string, string> | string | null;
+
+/** How far my chats go with each person, by name; "" when I have no chats. */
+export function endWith(people: Person[], ends: ChatEnds): (name: string) => string {
+  const all = typeof ends === 'string' ? ends : chatsEnd(people);
+  return (name) => (ends && typeof ends !== 'string' ? ends.get(name) : null) || all;
+}
+
+/** People I wrote to one to one and haven't for over six months before the end of my chats with them, most messages first. */
+export function quiet(people: Person[], ends: ChatEnds, least = 50): Person[] {
+  const end = endWith(people, ends);
   return people
-    .filter((p) => !p.group && !p.name.startsWith('an unknown ') && p.messages >= least && p.last < before)
+    .filter((p) => !p.group && !p.name.startsWith('an unknown ') && p.messages >= least && p.last < addMonths(end(p.name), -6))
     .sort((a, b) => b.messages - a.messages);
 }
 
@@ -284,25 +294,30 @@ export type BackInTouch = { name: string; title: string; detail: string };
 
 /**
  * One person to get back in touch with: one to one, at least 50 messages, and the last one more than six months
- * before the end of my data (not before today: when the data is old, everyone would look lost). The one I wrote most
- * with first; each week the next. Never someone I marked gone or quiet (`mine`), nor one whose last message falls in a
- * year or month I handle with care. Null when nobody fits. `end` is where my data ends, when it was already worked out.
+ * before the end of my chats with them (not before today: when the copies are old, everyone would look lost, and photos
+ * come in by themselves, so they say nothing about chats). The one I wrote most with first; each week the next. Never
+ * someone I marked gone or quiet (`mine`), nor one whose last message falls in a year or month I handle with care. Null
+ * when nobody fits. `ends` is how far my chats go. "We last wrote in" is said only while they reach the last three
+ * months; before that it is only the last message I have.
  */
-export function backInTouch(life: Life, today: string, mine: Mine = {}, end: string | null = dataEnd(life, today)): BackInTouch | null {
-  if (!end) return null;
+export function backInTouch(life: Life, today: string, mine: Mine = {}, ends: ChatEnds = null): BackInTouch | null {
   // nor someone whose last message is in a time I handle with care: the line would name that month
-  const people = quiet(life.people, end).filter((p) => speaksToday(mine, p.name) && !inCare(mine, p.last));
+  const people = quiet(life.people, ends).filter((p) => speaksToday(mine, p.name) && !inCare(mine, p.last));
   if (!people.length) return null;
   const week = Math.floor((dayNumber(today) + 3) / 7); // weeks start on a Monday
   const person = people[((week % people.length) + people.length) % people.length];
+  const fresh = endWith(life.people, ends)(person.name) >= addMonths(today, -STALE);
   return {
     name: person.name,
     title: `Write to ${person.name}`,
-    detail: `We last wrote in ${monthTitle(person.last.slice(0, 7))}`,
+    detail: `${fresh ? 'We last wrote in' : 'The last message I have is from'} ${monthTitle(person.last.slice(0, 7))}`,
   };
 }
 
 // ---------- where my data ends ----------
+
+/** After how many months what I added is old. */
+export const STALE = 3;
 
 /** The day `n` months from `day` ("2025-08-28", -6 → "2025-02-28"), on the month's last day when it's shorter. */
 export function addMonths(day: string, n: number): string {
@@ -319,19 +334,37 @@ export function addMonths(day: string, n: number): string {
  * counts to its last day when it's later than every dated day. Null for a life with nothing in it.
  */
 export function dataEnd(life: Life, today: string): string | null {
+  return lastDay(life, today, true);
+}
+
+/** Kinds that don't say how far my copies go: a calendar has days to come, and my own notes are mine to write any day. */
+export const NOT_REACH: ReadonlySet<string> = new Set(['calendar events', 'notes of my own']);
+
+/**
+ * The last day of what I add myself: chats, music, posts and so on. Music and searches are kept by month in my life, so
+ * their last day comes from `held` (readers.ts: FileLife), where a file on the phone has said it. Not photos and my own notes, which come in by
+ * themselves and would hide that the rest is old, and not my calendar, whose copy also has the days that were still to
+ * come. Null when I've added none of it.
+ */
+export function copiesEnd(life: Life, today: string, held: ReadonlyMap<string, { last: string }> = new Map()): string | null {
+  return lastDay(life, today, false, [...held].flatMap(([what, { last }]) => (NOT_REACH.has(what) ? [] : [last])));
+}
+
+function lastDay(life: Life, today: string, all: boolean, known: string[] = []): string | null {
   let last = '';
   const see = (day: string) => {
     if (day.length === 10 && day <= today && day > last) last = day;
   };
-  for (const day of life.photosByDay.keys()) see(day);
+  for (const day of known) see(day);
+  if (all) for (const day of life.photosByDay.keys()) see(day);
   for (const person of life.people) see(person.last);
   let lastMonth = '';
   for (const m of life.months.values()) {
-    for (const note of m.notes) see(note.date);
-    for (const list of [m.diary, m.calendar, m.kept, m.stories, m.moods, m.posts, m.comments, m.books]) for (const [day] of list) see(day);
+    if (all) for (const note of m.notes) see(note.date);
+    for (const list of [m.diary, all ? m.calendar : [], m.kept, m.stories, m.moods, m.posts, m.comments, m.books]) for (const [day] of list) see(day);
     for (const day of m.periods) see(day);
     for (const day of [...m.sleep.keys(), ...m.steps.keys()]) see(day);
-    const counted = m.photos || m.talk.length || m.music.length || m.visited.length || m.watched.length || m.searches.length || m.hours.length;
+    const counted = (all && m.photos) || m.talk.length || m.music.length || m.visited.length || m.watched.length || m.searches.length || m.hours.length;
     if (counted && m.month <= today.slice(0, 7) && m.month > lastMonth) lastMonth = m.month;
   }
   if (lastMonth && lastMonth > last.slice(0, 7)) {
@@ -343,12 +376,13 @@ export function dataEnd(life: Life, today: string): string | null {
 }
 
 /**
- * The quiet line at the bottom of Today when my data stops more than three months before today: "My data ends on Aug
- * 28, 2025." Null when it's fresh or there's nothing.
+ * The quiet line at the bottom of Today when what I added stops more than three months before today: "What I added goes
+ * to Aug 28, 2025." Null when it's fresh or there's nothing. `end` is copiesEnd. After six months a card takes its place
+ * (renew.ts: todayCard).
  */
 export function dataEndLine(end: string | null, today: string): string | null {
-  if (!end || end >= addMonths(today, -3)) return null;
-  return `My data ends on ${when(end)}.`;
+  if (!end || end >= addMonths(today, -STALE)) return null;
+  return `What I added goes to ${when(end)}.`;
 }
 
 // ---------- a note I just saved ----------

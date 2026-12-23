@@ -314,7 +314,7 @@ class Formats(unittest.TestCase):
         self.assertEqual(life.sleep["2024-03"], {"2024-03-02": 465})  # 3 h 30 min + 4 h 15 min asleep, not the 8 h 30 min in bed
         self.assertEqual(lifekeeper.sleep_line(life.sleep["2024-03"]), "7 h 45 min a night on average (1 night)")
         self.assertEqual(lifekeeper.steps_line(life.steps["2024-03"]), "5,050 steps a day on average (2 days)")
-        self.assertEqual((life.read["days of steps"], life.read["nights of sleep"]), (3, 1))
+        self.assertEqual((life.read["days of steps"], life.read["nights of sleep"]), (2, 1))
         page = lifekeeper.render(life, "Test")
         self.assertIn("<span class=k>sleep</span> 7 h 45 min a night", page)
 
@@ -400,7 +400,7 @@ class Formats(unittest.TestCase):
             {"name": "Club", "type": "private_group", "messages": [said(bo, "01T10:00", "Next book?"), said(ana, "01T10:05", "Kitchen")]}]}}))
         life = self.build()
         self.assertEqual(life.replies, [["2021-05-01", "Bo", "Lunch?\nAt noon", "yes!\nthe usual place"],
-                                        ["2021-05-09", "Bo", "Good night", "good morning sleepyhead"]])
+                                        ["2021-05-09", "Bo", "Good night", "good morning sleepyhead", "2021-05-08"]])  # they wrote it the day before
         self.assertEqual(life.read["replies I wrote"], 2)
         self.assertEqual(life.people["Bo"]["messages"], 13)  # every message still counts for the page
 
@@ -453,11 +453,25 @@ class Formats(unittest.TestCase):
                               '<sms address="+15550001111" date="1600009100000" type="2" body="yes" contact_name="Kim" /></smses>')
         life = self.build("Me")
         self.assertEqual(life.replies, [["2021-05-01", "Bo", "Look at this view\nthe lake!", "wow\ntake me with you"],
-                                        ["2021-05-03", "Bo", "still up?\ncan't sleep", "me neither"],  # a burst over midnight
+                                        ["2021-05-03", "Bo", "still up?\ncan't sleep", "me neither", "2021-05-02"],  # a burst over midnight
                                         ["2020-09-13", "Kim", "Are you up?", "yes"],
                                         ["2019-07-04", "Pat", "Lunch?", "yes!"],
                                         ["2019-07-05", "Pat", "Coffee?\nMy treat", "deal"],
                                         ["2021-05-03", "Zoë", "Dinner?", "sure"]])
+
+    def test_a_message_keeps_the_day_it_was_written(self):
+        """An answer can come the next morning, or a minute after midnight at the end of a month or a year: my reply has
+        its day and their message its own. The same day is not said twice."""
+        self.write("WhatsApp Chat with Leo.txt",
+                   "31.08.2021, 21:40 - Leo: Movie tonight?\n01.09.2021, 08:10 - Me: slept through it\n"
+                   "05.09.2021, 10:00 - Leo: Lunch?\n05.09.2021, 10:05 - Me: yes\n"
+                   "31.12.2021, 23:59 - Leo: Almost\n01.01.2022, 00:00 - Me: happy new year!\n")
+        life = self.build("Me")
+        self.assertEqual(life.replies, [["2021-09-01", "Leo", "Movie tonight?", "slept through it", "2021-08-31"],
+                                        ["2021-09-05", "Leo", "Lunch?", "yes"],
+                                        ["2022-01-01", "Leo", "Almost", "happy new year!", "2021-12-31"]])
+        data = json.loads(json.dumps(lifekeeper.snapshot(life)))
+        self.assertEqual((data["replies"], data["their_days"]), (life.replies, True))
 
     def test_snapshot_for_the_phone(self):
         self.write("my_events.csv", "date,title,note\n2021-03-14,Met Leo,At a party\n")

@@ -9,6 +9,8 @@ import { Towns } from '../src/core/places.ts';
 import {
   aboutFile, again, atStart, HOLDS, isTemporaryCopy, NOT_READING, open, outdated, readingFrom, readSafely, readsAtStart, room,
   takeZip, temporaryFolder, TOO_BIG, TOO_MUCH, waits, type Added, type Reading,
+  nameFor,
+  renumbered,
 } from '../src/core/reading.ts';
 import { FileLife, lifeFromJson, lifeToJson, READERS, readFiles, type Counter } from '../src/core/readers.ts';
 import { keeper, type Disk } from '../src/core/saving.ts';
@@ -342,4 +344,48 @@ test('what I am told about a file that did not come in whole', () => {
   assert.match(aboutFile('a.zip', { files: [1], left: [[TOO_MUCH, 2]] }, null) ?? '', /^2 files inside a\.zip didn't fit on the phone\. Selfkeeper on a computer/);
   assert.match(aboutFile('a.zip', { files: [], left: [[TOO_BIG, 1]] }, null) ?? '', /^a\.zip is too big for the phone\./);
   assert.equal(aboutFile('a.pdf', { files: [], left: [] }, null), 'Selfkeeper found nothing it reads in a.pdf.');
+});
+
+test('a second file of the same name keeps its ending, so it is read', () => {
+  assert.equal(nameFor('result.json', []), 'result.json');
+  assert.equal(nameFor('result.json', ['result.json']), 'result (2).json');
+  assert.equal(nameFor('result.json', ['result.json', 'result (2).json']), 'result (3).json');
+  assert.equal(nameFor('mira.selfkeeper.json', ['mira.selfkeeper.json']), 'mira (2).selfkeeper.json');
+  assert.equal(nameFor('WhatsApp Chat - J. Smith.zip', ['WhatsApp Chat - J. Smith.zip']), 'WhatsApp Chat - J. Smith (2).zip');
+  assert.equal(nameFor('download', ['download']), 'download (2)');
+});
+
+test('a second file an earlier version kept as "result.json (2)" is read after the update', async () => {
+  const kept = [
+    { label: 'result.json', files: [{ name: 'result.json' }] },
+    { label: 'WhatsApp Chat with Anna.txt (2)', files: [{ name: 'WhatsApp Chat with Anna.txt (2)' }] },
+    { label: 'result.json (2)', files: [{ name: 'result.json (2)' }] },
+    { label: 'WhatsApp Chat - Leo.zip (2)', files: [{ name: 'WhatsApp Chat - Leo.zip (2)/_chat.txt' }] },
+  ];
+  const now = renumbered(kept);
+  assert.deepEqual(now.map((one) => [one.label, one.files[0].name]), [
+    ['result.json', 'result.json'],
+    ['WhatsApp Chat with Anna (2).txt', 'WhatsApp Chat with Anna (2).txt'],
+    ['result (2).json', 'result (2).json'],
+    ['WhatsApp Chat - Leo (2).zip', 'WhatsApp Chat - Leo (2).zip/_chat.txt'],
+  ]);
+  assert.deepEqual(renumbered(now), now);
+  const read = (list: typeof kept) => readFiles(list.slice(1).filter((one) => one.label.startsWith('W')).map((one) => ({ name: one.files[0].name, read: () => strToU8(chat(one.label.includes('Leo') ? 'Leo' : 'Anna')) })), ['Mira'], towns);
+  assert.deepEqual([...(await read(kept)).people.keys()], ['Leo'], 'what happened before');
+  assert.deepEqual([...(await read(now)).people.keys()].sort(), ['Anna', 'Leo']);
+});
+
+test('a life that was counted twice by an earlier version puts itself right at the first start', async () => {
+  const phone = new Phone();
+  await run(phone, null, (app) => app.add('Anna'));
+  const cached = JSON.parse(phone.files.get([...phone.files.keys()].find((name) => name.includes('files-life'))!)!);
+  const twice = { ...cached, readers: READERS - 1, people: cached.people.map(([name, card]: [string, { messages: number }]) => [name, { ...card, messages: card.messages * 2 }]) };
+  phone.files.set([...phone.files.keys()].find((name) => name.includes('files-life'))!, JSON.stringify(twice));
+  const app = new App(phone);
+  await until(app.start());
+  assert.equal(app.screen?.people.get('Anna')?.messages, 2);
+  assert.deepEqual(app.reads, ['Anna']);
+  const next = new App(phone);
+  await until(next.start());
+  assert.deepEqual(next.reads, [], 'once');
 });

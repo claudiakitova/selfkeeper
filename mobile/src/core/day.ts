@@ -2,6 +2,7 @@
 // was in my calendar, a first message with someone or a book I finished, and my replies in chats that day. Only what
 // the data keeps by day: who I talked to is kept by month (with the first and last day of each person), so it isn't here.
 
+import { daysOf } from './care.ts';
 import { careOf } from './chapters.ts';
 import { count, dayNumber, span } from './dates.ts';
 import { tripPlaces, type Life, type Note } from './life.ts';
@@ -10,12 +11,15 @@ import { saidUnder, type Mine } from './mine.ts';
 import { firstName } from './person.ts';
 import type { FileLife } from './readers.ts';
 import { dateLabel, howSoon } from './today.ts';
+import { wroteOn } from './theirday.ts';
 import { pairs } from './twin.ts';
 
 /** Something I wrote that day, with where it is from: "my note", "my Facebook post", "my diary". */
 export type Wrote = { key: string; from: string; text: string; title: string; note: Note | null };
 
-export type Reply = { key: string; name: string; person: string; said: string; reply: string };
+/** An exchange, on the day I answered and on the day they wrote when it was another: ` on Aug 16` goes with the side
+ * that isn't of this day, and is empty otherwise. */
+export type Reply = { key: string; name: string; person: string; said: string; reply: string; wroteOn: string; answeredOn: string; days: string[] };
 
 export type DayView = {
   day: string;
@@ -32,7 +36,7 @@ export type DayView = {
   calendar: string[];
   /** a first message with someone, a book I finished */
   also: { key: string; text: string; person: string | null }[];
-  /** my replies that day, in their order; the page shows the first few */
+  /** my replies that day, and to what they wrote that day, in their order; the page shows the first few */
   replies: Reply[];
   empty: boolean;
 };
@@ -116,8 +120,17 @@ export function dayView(life: Life, files: Files, day: string, today: string, pl
   }
 
   const replies = pairs(files)
-    .filter((pair) => pair.day === day)
-    .map((pair, i) => ({ key: `reply${i}`, name: firstName({ name: pair.person, group: false }), person: pair.person, said: pair.said, reply: pair.reply }));
+    .filter((pair) => pair.day === day || pair.wrote === day)
+    .map((pair, i) => ({
+      key: `reply${i}`,
+      name: firstName({ name: pair.person, group: false }),
+      person: pair.person,
+      said: pair.said,
+      reply: pair.reply,
+      wroteOn: pair.wrote === day ? '' : wroteOn(day, pair.wrote),
+      answeredOn: pair.day === day ? '' : wroteOn(day, pair.day),
+      days: daysOf(pair),
+    }));
 
   return {
     day,
@@ -144,10 +157,20 @@ export function daysWithSomething(life: Life, files: Files, today: string, mine:
     for (const [day, caption] of m.stories) if (caption) days.add(day);
   }
   for (const person of life.people) if (!person.group) days.add(person.first);
-  for (const [day] of files.replies) days.add(day);
+  for (const [day, , , , wrote] of files.replies) {
+    days.add(day);
+    if (wrote) days.add(wrote);
+  }
   for (const town of files.located.values()) for (const day of town.keys()) days.add(day);
   for (const trip of life.trips) for (let n = dayNumber(trip.start); n <= dayNumber(trip.end); n++) days.add(new Date(n * 86_400_000).toISOString().slice(0, 10));
   return [...days].filter((day) => day.length === 10 && day <= today).sort();
+}
+
+/** The days of the talks on a day: my answers of that day, and what I answered on another. */
+export function talkDays(files: Pick<FileLife, 'replies'>, day: string): string[] {
+  const out = new Set<string>();
+  for (const [answered, , , , wrote] of files.replies) if (answered === day || wrote === day) for (const one of daysOf({ day: answered, wrote })) out.add(one);
+  return [...out];
 }
 
 /** The nearest days before and after `day` that have something. */
@@ -167,19 +190,24 @@ export function neighbors(days: string[], day: string): { before: string | null;
  * The year or month in care a day's page must ask about first, the way the year, month and trip pages do: the time I
  * marked ("2021" or "2021-03"), or null when the day isn't in care or I already chose to open that time (`opened`). So
  * a day reached from anywhere (Coming up, Ask, a memory, the day before or after) never opens a time in care by itself.
+ * A day beside such a time asks too when a talk goes from one to the other: `talks` are the days of its talks (dayView).
  */
-export function careToAsk(mine: Mine, day: string, opened: readonly string[]): string | null {
-  const care = careOf(mine, day);
-  return care && !opened.includes(care.time) ? care.time : null;
+export function careToAsk(mine: Mine, day: string, opened: readonly string[], talks: readonly string[] = []): string | null {
+  for (const one of [day, ...talks]) {
+    const care = careOf(mine, one);
+    if (care && !opened.includes(care.time)) return care.time;
+  }
+  return null;
 }
 
 /**
  * What a step to the day before or after carries: the time in care I opened, when the next day is in that same time, so
  * walking through a month I chose to open doesn't ask on every day. A step into another time in care carries nothing,
- * so that day asks first. undefined when there is nothing to carry.
+ * so that day asks first. A talk that goes over the edge of that time counts as being in it (`talks`: the days of the talks
+ * on the day I leave and on the next one). undefined when there is nothing to carry.
  */
-export function carriedOpen(mine: Mine, from: string, to: string, opened: readonly string[]): string | undefined {
-  const here = careOf(mine, from);
-  const there = careOf(mine, to);
-  return here && there && here.time === there.time && opened.includes(here.time) ? here.time : undefined;
+export function carriedOpen(mine: Mine, from: string, to: string, opened: readonly string[], talks: { from: readonly string[]; to: readonly string[] } = { from: [], to: [] }): string | undefined {
+  const times = (days: readonly string[]) => new Set(days.flatMap((day) => careOf(mine, day)?.time ?? []));
+  const there = times([to, ...talks.to]);
+  return [...times([from, ...talks.from])].find((time) => there.has(time) && opened.includes(time));
 }

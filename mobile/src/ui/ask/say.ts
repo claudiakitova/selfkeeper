@@ -129,7 +129,8 @@ export function twinWords(lang: Lang, model: string, found: { loose?: boolean; l
       ? 'Я ищу похожие сообщения среди тех, на которые у меня уже есть ответ. Другие слова или сообщение короче могут помочь.'
       : 'I look for messages like this one that I answered before. Other words, or a shorter message, may find one.',
     wrote: (who: string | null) => (ru ? (who ? `Сообщение от ${who}` : 'Сообщение') : `${who ?? 'Someone'} wrote`),
-    theyWrote: (who: string, said: string) => (ru ? `${who}: ${said}` : `${who} wrote: ${said}`),
+    // `day` when it isn't the day I answered, which is said under my answer
+    theyWrote: (who: string, said: string, day = '') => (ru ? `${who}${day && `, ${day}`}: ${said}` : `${who} wrote${day && ` on ${day}`}: ${said}`),
     answered: (day: string) => (ru ? `Мой ответ, ${day}` : `I answered, ${day}`),
     myReply: (who: string | null) => (ru ? (who ? `Мой ответ для ${who}` : 'Мой ответ') : who ? `My reply to ${who}` : 'My reply'),
     written: ru
@@ -163,6 +164,7 @@ export function replyWords(lang: Lang) {
       writeTo: 'Кому я могу написать',
       opens: (name: string) => `Открыть страницу: ${name}`,
       wroteMe: (who: string) => `От: ${who}`,
+      answeredOn: (day: string) => `Мой ответ, ${day}`,
       again: 'Спросить ещё раз',
     };
   }
@@ -182,6 +184,7 @@ export function replyWords(lang: Lang) {
     writeTo: 'Who I could write to',
     opens: (name: string) => `Opens ${name}'s page`,
     wroteMe: (who: string) => `${who} wrote to me`,
+    answeredOn: (day: string) => `I answered on ${day}`,
     again: 'Ask it again',
   };
 }

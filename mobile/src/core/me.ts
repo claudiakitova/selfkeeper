@@ -223,6 +223,14 @@ const KINDS: Record<string, { one: string; many: string; from: string; app?: str
 /** The kinds that run day after day: where they stop matters, since an answer about a later month can't use them. */
 const RUNNING = ['nights of sleep', 'days of steps', 'mood diary days', 'time tracker entries', 'location history files', 'songs played (Spotify)'];
 
+/** "412 songs played", "1 book read": so many of a kind, in its own words. Of a chat app it is messages, not chats. */
+export function kindWords(what: string, n: number): string {
+  if (what.endsWith(' chats') && what !== 'AI chats') return count(n, 'message');
+  if (what.endsWith(' comments')) return count(n, what.slice(0, -1));
+  const kind = Object.hasOwn(KINDS, what) ? KINDS[what] : undefined;
+  return `${thousands(n)} ${kind ? (n === 1 ? kind.one : kind.many) : what}`;
+}
+
 export type KeptKind = { what: string; line: string; span: [string, string] | null; from: string };
 
 /** Which months each kind covers, from the first to the last month that has it. One pass over the months. */
@@ -295,9 +303,10 @@ export function leftOutLines(read: Counter, skipped: Counter): string[] {
 /**
  * Where my data ends, said once on My life so far: "My data runs to Aug 28, 2025. For sleep and steps it runs only to
  * Jun 2025, for my time tracker to Jun 2024." Kinds that run day after day and stop in an earlier month are named, grouped by the month they stop. Null
- * when there's no end.
+ * when there's no end. `end` is where what I added ends (today.ts: copiesEnd), `photos` the day of my last photo: when it is
+ * from a later month, it is said apart.
  */
-export function endsLine(end: string | null, kinds: KeptKind[]): string | null {
+export function endsLine(end: string | null, kinds: KeptKind[], photos: string | null = null): string | null {
   if (!end) return null;
   const sooner = new Map<string, string[]>();
   for (const kind of kinds) {
@@ -309,7 +318,8 @@ export function endsLine(end: string | null, kinds: KeptKind[]): string | null {
   }
   const parts = [...sooner].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([month, names], i) => `for ${joined(names)}${i ? '' : ' it runs only'} to ${when(month)}`);
   const sentence = parts.length ? ` ${parts.length > 2 ? `${parts.slice(0, -1).join(', ')}, and ${parts[parts.length - 1]}` : parts.join(' and ')}.` : '';
-  return `My data runs to ${when(end)}.${sentence && sentence[0] + sentence[1].toUpperCase() + sentence.slice(2)}`;
+  const later = photos && photos.slice(0, 7) > end.slice(0, 7) ? `, and my photos to ${when(photos)}` : '';
+  return `My data runs to ${when(end)}${later}.${sentence && sentence[0] + sentence[1].toUpperCase() + sentence.slice(2)}`;
 }
 
 const SHORT_NAMES: Record<string, string> = {

@@ -18,14 +18,16 @@ function open(see: See) {
 
 /** What the files I just added brought, and what I should know about each that didn't come in whole. */
 export function CameIn({ adding }: { adding: Adding }) {
-  const { came, problems } = adding;
+  const { came, problems, newer } = adding;
   const see = came?.see;
+  // with a service that was here before, what is new in it, counted once; for first copies, what came in
+  const line = newer && (newer.services.some((one) => !one.first) || (!newer.services.length && !see)) ? newer.line : came?.line;
   return (
     <Card tint="note">
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
         <IconTile name={came ? 'check' : 'info'} tint={came ? 'book' : 'plain'} />
         <View style={{ flex: 1, gap: 6 }}>
-          {came ? <T kind="subheading">{came.line}</T> : null}
+          {line ? <T kind="subheading">{line}</T> : null}
           {problems.map((line) => (
             <T key={line} kind="small">
               {line}

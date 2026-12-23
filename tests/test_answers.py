@@ -117,7 +117,7 @@ class Answers(unittest.TestCase):
             "what was my worst month": "My lowest month was Dec 2023. Next come Jan 2025 and Nov 2023.",
             "какой был мой самый счастливый месяц": "Мой лучший месяц: май 2023. Дальше июнь 2023 и апрель 2025.",
             "why did I feel so bad in november": "My lowest November was November 2023: as often okay as bad.",
-            "what did I do on this day": "On this day in 2024 I wrote to Anna Berg: “just got in. thank you for tonight ✨”",
+            "what did I do on this day": "On this day in 2022 I wrote to Grandpa: “Next weekend, I promise”",
         }
         for question, text in said.items():
             self.assertEqual(self.summary(question), text, question)
@@ -131,6 +131,24 @@ class Answers(unittest.TestCase):
     def test_each_shape_says_exactly(self):
         for question, said in SAID.items():
             self.assertEqual(self.summary(question), said, question)
+
+    def test_their_words_are_told_on_the_day_they_wrote(self):
+        """Grandpa wrote on Aug 16, 2025 and I answered the next morning: each side has its own day, also at the end of a
+        month (Mira's data, and one made here)."""
+        line = "Aug 17, 2025 · chat · Grandpa, Aug 16, 2025: “Love you, sweetheart” Me: “Love you too, Grandpa”"
+        self.assertIn(line, [ask.line(record) for record in self.found])
+        life = lifekeeper.Life([])
+        life.conversation("Leo", [("2021-08-31", False, "Movie tonight?", 0), ("2021-09-01", True, "slept through it", 30000)])
+        found = ask.records(life)
+        self.assertEqual(ask.line(found[0]), "Sep 1, 2021 · chat · Leo, Aug 31, 2021: “Movie tonight?” Me: “slept through it”")
+        said = lambda question, today: ask.summary(found, question, today)["text"]  # noqa: E731
+        self.assertEqual(said("what did I do on this day", "2025-09-01"), "On this day in 2021 I wrote to Leo: “slept through it”")
+        self.assertEqual(said("what did I do on this day", "2025-08-31"), "On this day in 2021 Leo wrote to me: “Movie tonight?”")
+        self.assertEqual(said("что было в этот день", "2025-08-31"), "В этот день в 2021 году, Leo: «Movie tonight?».")
+        # asked about August, the message of Aug 31 is there although I answered in September
+        self.assertTrue(ask.record_on_time(found[0], {"2021"}, {8}, []))
+        self.assertTrue(ask.record_on_time(found[0], {"2021"}, {9}, []))
+        self.assertFalse(ask.record_on_time(found[0], {"2021"}, {10}, []))
 
     def test_no_summary_when_the_question_is_no_shape_or_the_numbers_are_not_there(self):
         for question in NO_SUMMARY:
@@ -296,6 +314,9 @@ class Answers(unittest.TestCase):
         for question in ("who haven't I talked to in a while", "who did I lose touch with"):
             self.assertEqual(self.summary(question), "I haven't written with Daniel Ross since Jun 25, 2024. Group chats are left out.")
             self.assertTrue(ask.summary(self.found, question, TODAY)["records"][0]["text"].startswith("Daniel Ross:"))
+        # photos and notes go on by themselves: only my chats say where my chats end
+        newer = self.found + [{"day": "2026-12-12", "kind": "note", "text": "Snow at last"}]
+        self.assertEqual(ask.summary(newer, "who did I lose touch with", TODAY)["text"], "I haven't written with Daniel Ross since Jun 25, 2024. Group chats are left out.")
         # 6. birthdays: my own isn't known (no guess from a chat line), others' from my calendar or posts, the next ones
         said = ask.summary(self.found, "when is my birthday", TODAY)
         self.assertEqual((said["text"], said["records"], said["alone"]), ("My own birthday isn't in my data.", [], True))

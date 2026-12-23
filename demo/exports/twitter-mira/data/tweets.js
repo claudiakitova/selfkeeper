@@ -44,7 +44,7 @@ window.YTD.tweets.part0 = [
  {
   "tweet": {
    "created_at": "Tue Jun 11 10:00:00 +0000 2024",
-   "full_text": "Promotion! Still can't believe it.",
+   "full_text": "Senior designer! Still can't believe it.",
    "id_str": "1006"
   }
  }

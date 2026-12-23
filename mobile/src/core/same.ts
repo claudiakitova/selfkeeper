@@ -9,10 +9,12 @@
 //   "samegave:<joined name>" → which of its words the kept name was given when they were joined, so parting takes
 //                          exactly those back and nobody is left with someone else's number
 //   "notsame:<a>\n<b>"   → "yes": I said these two are different people (a and b in code-point order), never asked again
-// Only what I said joins anyone: suggestions are only suggestions, each joined by my own tap.
+// Suggestions are only suggestions, each joined by my own tap. What joins without it is one chat that has another name in
+// another copy (copies.ts), and then my words go along (carryOver); that too I can take apart.
 //
 // Phone only: these rules read what I typed on the phone (mine.ts), so the Python toolkit has no twin of them.
 
+import { realName } from './copies.ts';
 import { count } from './dates.ts';
 import type { Life, Person } from './life.ts';
 import { marked, mineKey, said, type Mine } from './mine.ts';
@@ -26,6 +28,7 @@ export const namesKey = (name: string) => `person:${name}:names`;
 export const SAME = 'same:';
 export const NOT_SAME = 'notsame:';
 const GAVE = 'samegave:';
+const NEVER_ASK = 'ask:never:person:'; // "I'd rather not say" who they are (questions.ts: askKey.never)
 
 /** The key that says `joined` is the same person as the name it holds. */
 export const sameKey = (joined: string) => `${SAME}${joined}`;
@@ -39,7 +42,8 @@ const isGroup = (name: string) => name.endsWith(' (group)');
 
 /**
  * Every name I joined to another, as joined → kept, with chains followed (A joined to B and B to C: A and B show as C).
- * A group chat is never joined, nor joined into; a loop (A to B and B to A, said by mistake) joins nobody in it.
+ * A group chat is only ever joined to a group, when it was renamed (carryOver). A loop (A to B and B to A, said by
+ * mistake) joins nobody in it, and a name joined to one of those stays with that one.
  */
 export function joins(mine: Mine): Map<string, string> {
   const direct = new Map<string, string>();
@@ -47,7 +51,7 @@ export function joins(mine: Mine): Map<string, string> {
     if (!key.startsWith(SAME)) continue;
     const from = key.slice(SAME.length);
     const to = mine[key].trim();
-    if (!from || !to || from === to || isGroup(from) || isGroup(to)) continue;
+    if (!from || !to || from === to || isGroup(from) !== isGroup(to)) continue;
     direct.set(from, to);
   }
   const out = new Map<string, string>();
@@ -58,7 +62,7 @@ export function joins(mine: Mine): Map<string, string> {
       seen.add(to);
       to = direct.get(to) as string;
     }
-    if (!seen.has(to)) out.set(from, to); // else a loop
+    if (to !== from) out.set(from, to); // else it is in a loop
   }
   return out;
 }
@@ -66,6 +70,84 @@ export function joins(mine: Mine): Map<string, string> {
 /** The name a person shows under: the kept name when this one was joined to it, else the name itself. */
 export function keptName(mine: Mine, name: string): string {
   return joins(mine).get(name) ?? name;
+}
+
+/** What the readers need of my words about people (copies.ts: About). */
+export type SaidAbout = { said(name: string): boolean; apart(a: string, b: string): boolean };
+
+const GROUP = ' (group)';
+
+/** Every "these two are different people" of mine, by the names the two show under now (`to`: joins(mine)), as notSameKey. */
+function different(mine: Mine, to: Map<string, string>): Set<string> {
+  const out = new Set<string>();
+  for (const key of Object.keys(mine)) {
+    if (!key.startsWith(NOT_SAME) || !mine[key].trim()) continue;
+    const [a, b] = key.slice(NOT_SAME.length).split('\n');
+    if (a && b) out.add(notSameKey(to.get(a) ?? a, to.get(b) ?? b));
+  }
+  return out;
+}
+
+/** The names I wrote or marked something about, or joined to another. With `no`, also the ones I said are not someone. */
+function wroteAbout(mine: Mine, no = false): Set<string> {
+  const names = new Set<string>();
+  for (const key of Object.keys(mine)) {
+    if (!mine[key].trim()) continue;
+    if (key.startsWith('person:')) names.add(key.slice(7, key.lastIndexOf(':')));
+    else if (key.startsWith(NEVER_ASK)) names.add(key.slice(NEVER_ASK.length));
+    else if (key.startsWith(SAME)) for (const name of [key.slice(SAME.length), mine[key].trim()]) names.add(name);
+    else if (no && key.startsWith(NOT_SAME)) for (const name of key.slice(NOT_SAME.length).split('\n')) names.add(name);
+  }
+  return names;
+}
+
+/**
+ * Which names I wrote or marked something about, for the readers: a chat that has had two names keeps the one my words
+ * are under, and when they are under both, or I said they are two people, it stays two chats. Not when I joined the two
+ * myself. A group is listed with " (group)" after its name, which a file doesn't have, so a name is looked for both ways.
+ */
+export function saidAbout(mine: Mine): SaidAbout {
+  const [wrote, names, to] = [wroteAbout(mine), wroteAbout(mine, true), joins(mine)];
+  const never = different(mine, to);
+  const kept = (name: string) => to.get(name) ?? name;
+  const ways = (name: string) => (isGroup(name) ? [name] : [name, name + GROUP]);
+  return {
+    said: (name) => ways(name).some((one) => names.has(one)) && ways(name).every((one) => kept(one) === one),
+    apart: (a, b) =>
+      (isGroup(a) || isGroup(b) ? [''] : ['', GROUP]).some((end) => {
+        const [x, y] = [kept(a + end), kept(b + end)];
+        return x !== y && (never.has(notSameKey(x, y)) || (wrote.has(a + end) && wrote.has(b + end)));
+      }),
+  };
+}
+
+/**
+ * What to write to my words store when a reading gave someone another name, so that all I wrote about them goes along: a
+ * number that has a name now, or a name that is gone because I removed the copy that had it. `was` is what was on screen
+ * before. The new name is joined as I would join it (joining) to the one my words are under, which is the name I joined
+ * the old one to if I did; only a number goes under the name. Nothing I wrote is deleted, and I can take them apart. As
+ * [key, words] pairs, for setMine one by one.
+ */
+export function carryOver(mine: Mine, was: Pick<FileLife, 'renamed' | 'people'>, now: Pick<FileLife, 'renamed' | 'people'>): [string, string][] {
+  const out: [string, string][] = [];
+  let next = mine;
+  const pairs = [...was.renamed, ...now.renamed].flatMap(([a, b]) => [[a, b], [b, a]]);
+  for (const [mineIs, here] of pairs) {
+    if (!now.people.has(here)) continue;
+    // the old name can still be there for another chat with them, while the chat both names had is under the new one only:
+    // then the two together have no more than the one had
+    const n = (life: typeof now, name: string) => life.people.get(name)?.messages ?? 0;
+    const left = was.renamed.get(here) === mineIs && !was.people.has(here) && n(now, mineIs) + n(now, here) <= n(was, mineIs);
+    if (now.people.has(mineIs) && !left) continue;
+    const about = saidAbout(next);
+    const [owner, there] = [keptName(next, mineIs), keptName(next, here)];
+    if (owner === there || !wroteAbout(next, true).has(mineIs) || about.apart(mineIs, here)) continue;
+    const under = realName(owner) && !wroteAbout(next).has(here);
+    const words = under ? joining(next, here, owner) : joining(next, owner, here);
+    for (const [key, value] of words) next = { ...next, [key]: value };
+    out.push(...words);
+  }
+  return out;
 }
 
 /** The names joined into this one (directly or through another), A to Z: what its page lets me take apart. */
@@ -78,6 +160,29 @@ export function directlyJoined(mine: Mine, kept: string): string[] {
   const out: string[] = [];
   for (const key of Object.keys(mine)) if (key.startsWith(SAME) && mine[key].trim() === kept) out.push(key.slice(SAME.length));
   return out.sort((a, b) => a.localeCompare(b));
+}
+
+/**
+ * The other names this person has, each with "These are two different people" on their page: the ones I joined to them,
+ * and the ones one of their chats had in another copy, which the readers joined (`renamed`: FileLife.renamed). A to Z.
+ */
+export function otherNames(mine: Mine, renamed: ReadonlyMap<string, string>, here: string): string[] {
+  const to = joins(mine);
+  const never = different(mine, to);
+  const out = new Set(directlyJoined(mine, here));
+  for (const [other, name] of renamed) {
+    if (other !== here && (to.get(name) ?? name) === here && !never.has(notSameKey(to.get(other) ?? other, here))) out.add(other);
+  }
+  return [...out].sort((a, b) => a.localeCompare(b));
+}
+
+/**
+ * "These are two different people", said on the page of `here` about one of its otherNames: what to write (parting), and
+ * whether the copies have to be read again. They do when one chat had both names: only that tells whose messages are whose.
+ */
+export function takeApart(mine: Mine, renamed: ReadonlyMap<string, string>, other: string, here: string): { words: [string, string | null][]; again: boolean } {
+  const name = renamed.get(other);
+  return { words: parting(mine, other, name ? [here, name] : [here]), again: name !== undefined || [...renamed.values()].includes(other) };
 }
 
 /**
@@ -138,9 +243,26 @@ export function joinSame(files: FileLife, text: string): FileLife {
     talk.set(month, next);
   }
 
-  const replies: Reply[] = files.replies.map((reply) => (to.has(reply[1]) ? [reply[0], rename(reply[1]), reply[2], reply[3]] : reply));
+  const replies: Reply[] = files.replies.map((reply) => (to.has(reply[1]) ? [reply[0], rename(reply[1]), ...reply.slice(2)] as unknown as Reply : reply));
 
-  return Object.assign(Object.create(Object.getPrototypeOf(files)) as FileLife, files, { people, talk, replies });
+  // how far each service goes with them, and which of my downloads hold a chat with them
+  const held: FileLife['held'] = new Map();
+  for (const [what, card] of files.held) {
+    if (![...to.keys()].some((name) => card.people.has(name))) {
+      held.set(what, card);
+      continue;
+    }
+    const with_: typeof card.people = new Map();
+    for (const [name, [last, n]] of card.people) {
+      const was = with_.get(rename(name));
+      with_.set(rename(name), was ? [last > was[0] ? last : was[0], was[1] + n] : [last, n]);
+    }
+    held.set(what, { ...card, people: with_ });
+  }
+  const singly: FileLife['singly'] = new Map();
+  for (const [name, labels] of files.singly) singly.set(rename(name), [...new Set([...(singly.get(rename(name)) ?? []), ...labels])]);
+
+  return Object.assign(Object.create(Object.getPrototypeOf(files)) as FileLife, files, { people, talk, replies, held, singly });
 }
 
 /**
@@ -163,7 +285,7 @@ export function hideJoined(mine: Mine, text: string): Mine {
 }
 
 /** The kinds of words a person has in mine.ts, which follow the kept name when two are joined. */
-const PERSON_WORDS = [mineKey.personIs, mineKey.personClose, mineKey.personNotClose, mineKey.personGoodWords, mineKey.personQuiet, mineKey.personGone, mineKey.personPhone, namesKey];
+const PERSON_WORDS = [mineKey.personIs, mineKey.personClose, mineKey.personNotClose, mineKey.personGoodWords, mineKey.personQuiet, mineKey.personGone, mineKey.personPhone, namesKey, (name: string) => `${NEVER_ASK}${name}`];
 
 /**
  * What to write to my words store to join `joined` to `kept`: the join itself, and the other name's words copied to the
@@ -171,12 +293,12 @@ const PERSON_WORDS = [mineKey.personIs, mineKey.personClose, mineKey.personNotCl
  * the ones I see on the page I keep (so "my friend from school" on Anna Berg stays, and "Instagram" on her handle is not
  * lost: it comes back if I take the two apart). Anything joined to `joined` before now follows it to `kept`. What the
  * kept name was given is written down, for parting.
- * As [key, words] pairs, for setMine one by one. Nothing when the two are one name or either is a group chat.
+ * As [key, words] pairs, for setMine one by one. Nothing when the two are one name, or only one is a group chat.
  */
 export function joining(mine: Mine, joined: string, kept: string): [string, string][] {
   // kept may itself have been joined to someone: then join to where it shows
   const target = keptName(mine, kept);
-  if (joined === target || isGroup(joined) || isGroup(target)) return [];
+  if (joined === target || isGroup(joined) !== isGroup(target)) return [];
   const out: [string, string][] = [];
   for (const key of PERSON_WORDS) {
     const theirs = said(mine, key(joined));
@@ -191,10 +313,13 @@ export function joining(mine: Mine, joined: string, kept: string): [string, stri
  * What to write to my words store to take `joined` apart from the name it was joined to: the join goes, and so does each
  * thing the kept name was given from `joined` that I haven't changed since. Without this, Leo Hart would keep the number I
  * typed for the other Leo, or stay marked as died because someone else did. `joined` has all its own words back
- * (hideJoined only hid them). As [key, words or null] pairs, for setMine one by one.
+ * (hideJoined only hid them). `from`: other names of the person it is taken from. As [key, words or null] pairs, for
+ * setMine one by one.
  */
-export function parting(mine: Mine, joined: string): [string, string | null][] {
-  const out: [string, string | null][] = [];
+export function parting(mine: Mine, joined: string, from: string[] = []): [string, string | null][] {
+  const kept = said(mine, sameKey(joined));
+  // the next reading keeps them apart too, and I'm not asked about them
+  const out = [...new Set(kept ? [kept, ...from] : from)].filter((name) => name !== joined).map((name): [string, string | null] => [notSameKey(joined, name), 'yes']);
   const gave = said(mine, `${GAVE}${joined}`);
   if (gave) {
     for (const [key, words] of JSON.parse(gave) as [string, string][]) if (said(mine, key) === words) out.push([key, null]);
@@ -288,7 +413,8 @@ export function isHandle(name: string): boolean {
 /** Two names that may be one person, the one to keep first. */
 export type Maybe = { keep: string; join: string };
 
-type Seen = { person: Person; words: string[]; first: string; handle: boolean; letters: string };
+type Named = Pick<Person, 'name' | 'group' | 'messages'>;
+type Seen = { person: Named; words: string[]; first: string; handle: boolean; letters: string };
 
 /** The rest of two names after the first word agrees: one has none ("Leo" and "Leo Hart"), the last words are the same
  * ("Anna Berg" and "Anya Berg"), or one is the other's initial ("Leo H." and "Leo Hart"). */
@@ -308,6 +434,23 @@ const vague = (s: Seen) => s.words.length === 1 || s.words[s.words.length - 1].l
 const BARE_AT_MOST = 3;
 /** A last name shorter than this is too common inside other words to find in a handle ("lee" in "fleeting"). */
 const LAST_AT_LEAST = 4;
+
+/** A name as it is compared, or null for one that never is: a group chat, or a name the readers didn't know. */
+function seenAs(person: Named): Seen | null {
+  if (person.group || person.name.startsWith('an unknown ')) return null;
+  const words = nameWords(person.name);
+  return words.length ? { person, words, first: plainFirst(words[0]), handle: isHandle(person.name), letters: words.join('') } : null;
+}
+
+/** One first name, short forms included, and the rest agrees. */
+const firstAgrees = (a: Seen, b: Seen) => a.first === b.first && restAgrees(a.words, b.words);
+
+/** Whether `handle` is a handle that holds the last name of `other`, with their first name or its first letter. */
+function handleOf(handle: Seen, other: Seen): boolean {
+  if (!handle.handle || other.handle || other.words.length < 2) return false;
+  const last = other.words[other.words.length - 1];
+  return last.length >= LAST_AT_LEAST && handle.letters.includes(last) && (handle.letters.includes(other.words[0]) || handle.letters.startsWith(other.words[0][0]));
+}
 
 /** Which of two names to keep: a name over a handle, then the one with more words, then the longer ("Leo Hart" over
  * "Leo H."), then the one with more messages. */
@@ -332,13 +475,7 @@ function keepFirst(a: Seen, b: Seen): Maybe {
  * Never a group chat, never a name the readers didn't know ("an unknown ...").
  */
 export function likelyPairs(people: Person[]): Maybe[] {
-  const seen: Seen[] = [];
-  for (const person of people) {
-    if (person.group || person.name.startsWith('an unknown ')) continue;
-    const words = nameWords(person.name);
-    if (!words.length) continue;
-    seen.push({ person, words, first: plainFirst(words[0]), handle: isHandle(person.name), letters: words.join('') });
-  }
+  const seen = people.flatMap((person) => seenAs(person) ?? []);
   const found = new Map<string, Maybe>();
   const add = (a: Seen, b: Seen) => {
     if (a.person.name === b.person.name) return;
@@ -373,18 +510,7 @@ export function likelyPairs(people: Person[]): Maybe[] {
 
   // a handle that holds someone's last name
   const handles = seen.filter((s) => s.handle);
-  if (handles.length) {
-    for (const other of seen) {
-      if (other.handle || other.words.length < 2) continue;
-      const last = other.words[other.words.length - 1];
-      if (last.length < LAST_AT_LEAST) continue;
-      const first = other.words[0];
-      for (const handle of handles) {
-        if (!handle.letters.includes(last)) continue;
-        if (handle.letters.includes(first) || handle.letters.startsWith(first[0])) add(handle, other);
-      }
-    }
-  }
+  if (handles.length) for (const other of seen) for (const handle of handles) if (handleOf(handle, other)) add(handle, other);
 
   const messages = new Map(seen.map((s) => [s.person.name, s.person.messages] as const));
   const total = (pair: Maybe) => (messages.get(pair.keep) ?? 0) + (messages.get(pair.join) ?? 0);
@@ -410,6 +536,43 @@ export function sameSuggestions(pairs: Maybe[], mine: Mine, later: ReadonlySet<s
     const key = notSameKey(pair.keep, pair.join);
     return !marked(mine, key) && !later.has(key) && gone(pair.keep) === gone(pair.join);
   });
+}
+
+// ---------- someone who may have died under another name ----------
+
+const MAYBE_GONE = 'maybegone:'; // never kept: withMaybeGone adds it to what the screens see
+
+/** Whether this may be another name of someone I said has died (withMaybeGone). */
+export const maybeGone = (mine: Mine, name: string): boolean => marked(mine, `${MAYBE_GONE}${name}`);
+
+const mayBeThem = new WeakMap<Life, { gone: string; found: [name: string, gone: string][] }>();
+
+/**
+ * My words with a mark on everyone whose name may be another name of someone I said has died, by the names alone, as
+ * "Same person?" compares them: with "Leo Work" marked, "Leo" from the file from my computer is kept out of Today and of
+ * Lately on People without a word. It is a guess, so nothing else changes and nothing of it is kept. Not when I said
+ * they are two people. The one who died may have no chat here any more, and a first name alone counts for as many as
+ * "Same person?" asks about. `mine` is what hideJoined gives. The same object when there is no one.
+ */
+export function withMaybeGone(mine: Mine, life: Life): Mine {
+  const gone = Object.keys(mine).filter((key) => key.startsWith('person:') && key.endsWith(':gone') && mine[key].trim()).map((key) => key.slice(7, -5));
+  if (!gone.length) return mine;
+  const text = gone.join('\n');
+  let was = mayBeThem.get(life);
+  if (was?.gone !== text) {
+    const people = life.people.flatMap((person) => seenAs(person) ?? []);
+    const byName = new Map(people.map((one) => [one.person.name, one] as const));
+    const found = gone.flatMap((name): [string, string][] => {
+      const them = byName.get(name) ?? seenAs({ name, group: isGroup(name), messages: 0 });
+      const like = them ? people.filter((one) => one.person.name !== name && (firstAgrees(them, one) || handleOf(them, one) || handleOf(one, them))) : [];
+      return them && vague(them) && like.length > BARE_AT_MOST ? [] : like.map((one) => [one.person.name, name]);
+    });
+    mayBeThem.set(life, (was = { gone: text, found }));
+  }
+  const never = different(mine, joins(mine));
+  const out: Mine = {};
+  for (const [name, one] of was.found) if (!marked(mine, mineKey.personGone(name)) && !never.has(notSameKey(name, one))) out[`${MAYBE_GONE}${name}`] = 'yes';
+  return Object.keys(out).length ? { ...mine, ...out } : mine;
 }
 
 // ---------- the words on screen ----------

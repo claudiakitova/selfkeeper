@@ -8,7 +8,6 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { addToMyPeople, takeOffMyPeople } from '../../core/about.ts';
 import type { Entry } from '../../core/ask.ts';
-import { when } from '../../core/dates.ts';
 import type { Person } from '../../core/life.ts';
 import { mineKey } from '../../core/mine.ts';
 import { firstName } from '../../core/person.ts';
@@ -37,6 +36,7 @@ import {
 } from '../../core/people.ts';
 import { namesKey } from '../../core/same.ts';
 import { keepOutLine } from '../../core/today.ts';
+import { theirDaySaid } from '../../core/theirday.ts';
 import { CallButton } from '../Call';
 import { goTo } from '../go';
 import { Avatar, Button, Card, Group, Icon, Row, T } from '../kit';
@@ -468,11 +468,11 @@ export function TheirWords({ words }: { words: Warm[] }) {
         <View
           key={`${warm.day}${i}`}
           accessible
-          accessibilityLabel={`${when(warm.day)}. ${warm.said}`}
+          accessibilityLabel={`${theirDaySaid(warm)}. ${warm.said}`}
           style={[styles.warm, { borderBottomWidth: i === words.length - 1 ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line }]}
         >
           <T kind="small" style={{ fontWeight: '600' }}>
-            {when(warm.day)}
+            {theirDaySaid(warm)}
           </T>
           <Text selectable style={[type.body, { color: c.ink }]}>
             {warm.said}

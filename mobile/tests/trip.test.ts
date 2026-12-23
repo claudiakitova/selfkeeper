@@ -35,7 +35,7 @@ test('Mira: the Japan trip has its own page, words first', () => {
   assert.equal(page.photoIds.length, page.trip.photos);
   for (const id of page.photoIds) assert.ok(page.trip.start <= (photoOf(id)?.day ?? '') && (photoOf(id)?.day ?? '') <= page.trip.end);
   // what I wrote while away: my replies in chats on those days, in order, and the people I wrote to
-  assert.deepEqual(page.replies.map((r) => r.day), ['2025-04-09', '2025-04-11', '2025-04-16']);
+  assert.deepEqual(page.replies.map((r) => r.day), ['2025-04-08', '2025-04-10', '2025-04-16']);
   assert.equal(page.replies[1].text, 'the green one. always the green one');
   assert.deepEqual(page.people, ['Anna Berg', 'Leo Hart']);
   // someone I keep quiet is not ranked among who I wrote to

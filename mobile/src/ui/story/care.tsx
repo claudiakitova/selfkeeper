@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { careOf, careValue } from '../../core/chapters.ts';
+import { when } from '../../core/dates.ts';
 import { mineKey } from '../../core/mine.ts';
 import { Button, T } from '../kit';
 import { useLife } from '../LifeContext';
@@ -17,8 +18,9 @@ import { Head } from './rows';
 /** "this year" or "this month", for the words below. */
 const thisOne = (time: string) => (time.length === 4 ? 'this year' : 'this month');
 
-/** What a page in care shows first: the time, my line, and the choice to open it or leave. Nothing else of the page. */
-export function CareGate({ title, time, onOpen }: { title: string; time: string; onOpen: () => void }) {
+/** What a page in care shows first: the time, my line, and the choice to open it or leave. Nothing else of the page.
+ * `beside`: the page itself isn't in that time, but a talk on it is. */
+export function CareGate({ title, time, beside, onOpen }: { title: string; time: string; beside?: boolean; onOpen: () => void }) {
   const { mine } = useLife();
   const care = careOf(mine, time);
   return (
@@ -26,7 +28,7 @@ export function CareGate({ title, time, onOpen }: { title: string; time: string;
       <Head>
         <T kind="title">{title}</T>
       </Head>
-      <T style={styles.line}>{care?.line || `I handle ${care && care.time !== time ? 'this year' : thisOne(time)} with care.`}</T>
+      <T style={styles.line}>{beside ? `Something here is from ${when(time)}, which I handle with care.` : care?.line || `I handle ${care && care.time !== time ? 'this year' : thisOne(time)} with care.`}</T>
       <View style={{ gap: 10 }}>
         <Button title="Open it" kind="plain" onPress={onOpen} />
         <Button title="Not now" kind="plain" onPress={() => (router.canGoBack() ? router.back() : router.navigate('/(story)/story'))} />

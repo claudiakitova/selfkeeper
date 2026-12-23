@@ -13,6 +13,7 @@ import { firstName } from '../../../core/about.ts';
 import { count, span, when } from '../../../core/dates.ts';
 import { goneWithWords, goneWordsKey, goodKindWords, goodName, goodOrder, goodThings, notThisKey, takenOut, type Good } from '../../../core/good.ts';
 import type { Life } from '../../../core/life.ts';
+import { theirDaySaid } from '../../../core/theirday.ts';
 import { Button, Group, Label, Row, Screen, T, Thumb } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { useOwnWords } from '../../../ui/me/about';
@@ -113,7 +114,7 @@ export default function SomethingGood() {
             <T kind="heading">{good.kind === 'words' ? `${firstName(good.person)} wrote:` : 'I wrote:'}</T>
             <T style={BIG}>{`“${good.kind === 'words' ? good.said : good.text}”`}</T>
             <T soft style={styles.small}>
-              {when(good.day)}
+              {good.kind === 'words' ? theirDaySaid(good) : when(good.day)}
             </T>
           </View>
         )}
