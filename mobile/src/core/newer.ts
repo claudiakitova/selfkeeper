@@ -213,10 +213,12 @@ function sinceWhen(known: { had: string; begins: string }[]): string | null {
  * What came in with the copies I just added. `before` and `now` are what all my files say without them and with them.
  * "New since Jun 14, 2025: 3 services, 412 messages with 9 people, 530 songs played and 4 Facebook posts." A service
  * that is here for the first time is named by itself, and so is what is older than the day I had it to. Null when it
- * can't be said: the file from my computer was made by a Selfkeeper that didn't write down how far each service goes.
+ * can't be said: what was here before was read, on the phone or on my computer, by a Selfkeeper that didn't write down how
+ * far each service goes.
  */
 export function whatIsNew(before: FileLife, now: FileLife, today: string): Newer | null {
   if (before.computer?.held === false || now.computer?.held === false) return null;
+  if (!before.held.size && before.read.size) return null; // read by an earlier version, and not again yet
   const services: NewIn[] = [];
   const begins = new Map<string, string>(); // the service → its first month with something new
   const [talked, older] = [new Set<string>(), new Set<string>()];

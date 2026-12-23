@@ -135,6 +135,8 @@ test('a newer copy over the file from my computer, and a file that can say nothi
   assert.equal(whatIsNew(before, await read(snapshot(june), files(part(copies.december, 'result.json'), 'd')), TODAY)!.line, 'New in Telegram since Jun 13, 2026: 330 messages with 2 people.');
   const { held: _, ...older } = june;
   assert.equal(whatIsNew(await read(snapshot(older)), before, TODAY), null);
+  const { held: _held, ...kept } = lifeToJson(before) as Record<string, unknown>;
+  assert.equal(whatIsNew(lifeFromJson({ ...kept, computer: null }), before, TODAY), null, 'read by an earlier version');
 });
 
 test('how far each service goes, when I added it, how old that is', async () => {
