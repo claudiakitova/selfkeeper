@@ -1,5 +1,5 @@
-// "Call Leo": opens the phone's own dialer with the number I typed on that person's page. The app itself calls no one
-// and asks for no contacts.
+// "Call Leo": opens the phone's own dialer with the number I typed on that person's page, or the one in my contacts once
+// they are on. The app itself calls no one.
 
 import { Linking } from 'react-native';
 

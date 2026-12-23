@@ -82,6 +82,8 @@ export type MonthView = {
   steps: Counter;
   diary: Dated2[];
   calendar: Dated2[];
+  /** workouts and reminders done, from this phone, and calls, from a computer: day, 'workout', 'reminder' or 'call', and what */
+  did: Dated3[];
   kept: Dated2[];
   stories: Dated2[];
   comments: Dated3[];
@@ -144,6 +146,8 @@ export type Life = {
   itself: FileLife['itself'];
   /** how far each kind goes in my downloads */
   held: FileLife['held'];
+  /** person → the last day their birthday came around, from my contacts */
+  born: FileLife['born'];
 };
 
 function bump(counter: Counter, key: string, by = 1): void {
@@ -230,7 +234,7 @@ export function buildLife(photos: PhotoRecord[], myNotes: Note[], myHomes: Home[
   const keys = new Set<string>([...photoMonths.keys(), ...monthNotes.keys()]);
   for (const map of [files.visits, files.sent, files.talk, files.posts, files.work, files.music, files.watched, files.books,
     files.calendar, files.kept, files.searches, files.asked, files.hours, files.moods, files.stories, files.comments, files.periods,
-    files.sleep, files.steps]) {
+    files.sleep, files.steps, files.did]) {
     for (const key of (map as Map<string, unknown>).keys()) keys.add(key);
   }
   const monthKeys = [...keys].filter((m) => /^\d{4}-\d{2}$/.test(m)).sort();
@@ -258,6 +262,7 @@ export function buildLife(photos: PhotoRecord[], myNotes: Note[], myHomes: Home[
       steps: files.steps.get(month) ?? new Map(),
       diary: sorted(files.diary.get(month)),
       calendar: sorted(files.calendar.get(month)),
+      did: sorted(files.did.get(month)),
       kept: sorted(files.kept.get(month)),
       stories: sorted(files.stories.get(month)),
       comments: sorted(files.comments.get(month)),
@@ -354,6 +359,7 @@ export function buildLife(photos: PhotoRecord[], myNotes: Note[], myHomes: Home[
     skipped: files.skipped,
     itself: files.itself,
     held: files.held,
+    born: files.born,
   };
 }
 
@@ -393,14 +399,15 @@ export function tripPlaces(trip: Trip): string {
   return trip.places.slice(0, 5).join(', ') + (trip.places.length > 5 ? ' and more' : '');
 }
 
-const ORDER = ['snapshots from a computer', 'photos', 'Telegram chats', 'WhatsApp chats', 'Messenger chats', 'Instagram chats', 'text messages', 'emails I sent',
+const ORDER = ['snapshots from a computer', 'photos', 'Telegram chats', 'WhatsApp chats', 'Messenger chats', 'Instagram chats', 'text messages', 'calls', 'emails I sent',
   'location history files', 'Facebook posts', 'Instagram posts', 'X posts', 'retweets left out', 'Instagram stories', 'comments I wrote',
   'calendar events', 'events from the calendar on this phone', 'songs played (Spotify)', 'YouTube videos watched', 'Netflix titles watched', 'books read', 'books read without a date', 'shows watched without a date', 'Keep notes',
-  'searches', 'AI chats', 'time tracker entries', 'mood diary days', 'moods from Health', 'nights of sleep', 'days of steps', 'periods (Flo)', 'periods from Health', 'LinkedIn positions', 'notes of my own'];
+  'searches', 'AI chats', 'time tracker entries', 'mood diary days', 'moods from Health', 'nights of sleep', 'days of steps', 'workouts', 'periods (Flo)', 'periods from Health', 'reminders done', 'birthdays from my contacts', 'LinkedIn positions', 'notes of my own'];
 
 /** Kinds the page says in other words: one, many (selfkeeper.py: SAID). Each line of Netflix's file is one viewing, not one show. */
 const SAID: Record<string, [string, string]> = {
   'Netflix titles watched': ['episode or film watched on Netflix', 'episodes and films watched on Netflix'],
+  'birthdays from my contacts': ['birthday from my contacts', 'birthdays from my contacts'],
   'events from the calendar on this phone': ['event from the calendar on this phone', 'events from the calendar on this phone'],
 };
 

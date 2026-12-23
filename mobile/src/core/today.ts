@@ -7,7 +7,7 @@ import type { Life, Note, Person } from './life.ts';
 import { plans, type Replied } from './moments.ts';
 import { chatsEnd, firstName } from './person.ts';
 import type { Next } from './progress.ts';
-import { birthdayIn, birthdaysIn, byTrust, type BirthdayLine, type Found } from './birthdays.ts';
+import { birthdayIn, birthdaysIn, byTrust, CONTACT, type BirthdayLine, type Found } from './birthdays.ts';
 import { casefold } from './text.ts';
 import { inCare } from './chapters.ts';
 import { whoIsMeant } from './kin.ts';
@@ -148,6 +148,7 @@ export function yearlyDates(life: Life, today: string, replies: Replied = [], me
     for (const note of month.notes) if (note.date.length === 10) lines.push({ day: note.date, kind: 'my note', text: note.title });
     for (const [day, where, text] of month.posts) lines.push({ day, kind: `${where} post`, text });
   }
+  for (const [person, day] of life.born ?? []) lines.push({ day, kind: 'contact', text: person + CONTACT });
   for (const [day, person, , reply] of replies) lines.push({ day, kind: 'chat', text: reply, person });
   const asked = new Map<string, string | null>(); // a name → the person in my chats, worked out once
   const named = (name: string) => {

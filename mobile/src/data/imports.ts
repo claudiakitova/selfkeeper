@@ -173,6 +173,11 @@ export function clearLeftovers(list: Download[] | null, never?: string): void {
   void Image.clearDiskCache().catch(() => undefined);
 }
 
+/** The words of a file another app sent here: only for a note, which is small. */
+export function sharedText(uri: string): Promise<string> {
+  return new File(uri).text();
+}
+
 /** Files other apps sent here land in the app's own inbox. Each is a copy, and goes once I have answered for it. */
 export function clearShared(): void {
   if (Platform.OS !== 'ios') return;

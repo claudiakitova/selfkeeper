@@ -1,10 +1,10 @@
-// What comes in by itself from this phone, once I turn it on: sleep, steps, mood and my cycle from Health, and my
-// calendar. The phone's own module (modules/phone-records) hands over plain numbers; here they become days, are kept
+// What comes in by itself from this phone, once I turn it on: sleep, steps, workouts, mood and my cycle from Health, my
+// calendar, the reminders I ticked off, and birthdays and numbers from my contacts. The phone's own module (modules/phone-records) hands over plain numbers; here they become days, are kept
 // beside what was read before, and join what my downloads say, so a night, a day of steps or an event that is in both
 // counts once. Also Today's lines about it: what is next today, and last night. No React Native here, so tests run it.
 
 import { addDays, dayNumber, localDay } from './dates.ts';
-import { PHONE_EVENTS, PHONE_MOODS, PHONE_PERIODS, SLEEP, STEPS, type Itself } from './itself.ts';
+import { BIRTHDAYS, PHONE_EVENTS, PHONE_MOODS, PHONE_PERIODS, REMINDERS, SLEEP, STEPS, WORKOUTS, type Itself } from './itself.ts';
 import type { Mine } from './mine.ts';
 import type { Counter, FileLife } from './readers.ts';
 import { casefold, squash } from './text.ts';
@@ -12,23 +12,33 @@ import { mayMention, namesGone } from './thisday.ts';
 import { yearly } from './today.ts';
 
 /** What Health gave, by day, oldest first. */
-export type Health = { sleep: [day: string, minutes: number][]; steps: [day: string, steps: number][]; moods: [day: string, mood: string][]; periods: string[] };
+export type Health = {
+  sleep: [day: string, minutes: number][];
+  steps: [day: string, steps: number][];
+  moods: [day: string, mood: string][];
+  periods: string[];
+  workouts: Workout[];
+};
+/** One workout: its day, what it was in a word, how long and how far (0: it doesn't say). */
+export type Workout = [day: string, what: string, minutes: number, meters: number];
 /** One event of my calendar: a repeating one is here once. */
 export type PhoneEvent = [day: string, title: string, calendar: string, repeats: boolean];
 /** A calendar on the phone. `mine`: I can write in it; the ones I only follow (holidays, sports) stay out until I say. */
 export type PhoneCalendar = { id: string; title: string; mine: boolean };
 
-export const NO_HEALTH: Health = { sleep: [], steps: [], moods: [], periods: [] };
+export const NO_HEALTH: Health = { sleep: [], steps: [], moods: [], periods: [], workouts: [] };
 
 // ---------- from the phone's numbers to days ----------
 
 /** What the module reads from Health, times in milliseconds: steps a day; when I was asleep, and which app or watch says
- * so; moods, from 1 (very unpleasant) to 7 (very pleasant), `whole` for a whole day's; and the days of my period. */
+ * so; moods, from 1 (very unpleasant) to 7 (very pleasant), `whole` for a whole day's; the days of my period; and my
+ * workouts. */
 export type RawHealth = {
   steps: [at: number, steps: number][];
   sleep: [from: number, until: number, source: number][];
   moods: [at: number, mood: number, whole: number][];
   flow: number[];
+  workouts?: [from: number, until: number, what: string, meters: number][];
 };
 
 const EVENING = 18; // sleep that ends after this hour belongs to the night that has just begun
@@ -93,6 +103,28 @@ function starts(flow: number[]): string[] {
   return days.filter((day, i) => i === 0 || dayNumber(day) - dayNumber(days[i - 1]) > APART);
 }
 
+/** My workouts, each once: a watch and an app can both write down the same run. Of two that share more than half of the
+ * shorter one's time, the one that says how far it went stays, or else the longer one. */
+function workoutsDone(raw: NonNullable<RawHealth['workouts']>): Workout[] {
+  const each = raw.filter(([from, until]) => until > from).sort((a, b) => a[0] - b[0]);
+  const out: typeof each = [];
+  for (const one of each) {
+    const place = out.findLastIndex((had) => Math.min(had[1], one[1]) - Math.max(had[0], one[0]) > Math.min(had[1] - had[0], one[1] - one[0]) / 2);
+    if (place < 0) out.push(one);
+    else {
+      const had = out[place];
+      if (one[3] > 0 !== had[3] > 0 ? one[3] > 0 : one[1] - one[0] > had[1] - had[0]) out[place] = one;
+    }
+  }
+  return out.map(([from, until, what, meters]): Workout => [localDay(from), what, Math.max(1, Math.round((until - from) / 60000)), Math.round(meters)]);
+}
+
+/** "Running, 5.2 km, 31 min": what a workout was, how far when it says, and how long. */
+export function workoutWords([, what, minutes, meters]: Workout): string {
+  const far = meters >= 100 ? `${Number((meters / 1000).toFixed(1))} km` : null;
+  return [what, far, hoursWords(minutes)].filter(Boolean).join(', ');
+}
+
 const byDay = <T extends [string, ...unknown[]]>(list: T[]): T[] => list.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
 
 /** What Health says, by day. Today's steps wait until the day is over, so my life isn't put together again at every step. */
@@ -102,6 +134,7 @@ export function healthDays(raw: RawHealth, today: string): Health {
     steps: byDay(raw.steps.map(([at, steps]): [string, number] => [localDay(at), Math.trunc(steps)]).filter(([day, steps]) => steps > 0 && day < today)),
     moods: moodDays(raw.moods).filter(([day]) => day <= today),
     periods: starts(raw.flow).filter((day) => day <= today),
+    workouts: workoutsDone(raw.workouts ?? []).filter(([day]) => day <= today),
   };
 }
 
@@ -113,7 +146,7 @@ const AGAIN = 40;
 
 /** The day to read Health from: null for everything. Nothing that starts in the middle is kept: the first days read again
  * only tell a period that goes on from one that began. */
-export const healthFrom = (had: Health, read: string | null): string | null => (read && (had.sleep.length || had.steps.length || had.moods.length || had.periods.length) ? addDays(read, -AGAIN) : null);
+export const healthFrom = (had: Health, read: string | null): string | null => (read && (had.sleep.length || had.steps.length || had.moods.length || had.periods.length || had.workouts.length) ? addDays(read, -AGAIN) : null);
 
 /** What was kept with what was just read from `from` on (null: everything). From there on Health's word is the latest;
  * before the first day it has now, what I had stays: a new phone may have less. */
@@ -130,11 +163,83 @@ export function healthTogether(had: Health, now: Health, from: string | null): H
     steps: join(had.steps, now.steps, ([day]) => day),
     moods: join(had.moods, now.moods, ([day]) => day),
     periods: join(had.periods, now.periods, (day) => day),
+    workouts: join(had.workouts, now.workouts, ([day]) => day),
   };
 }
 
+// ---------- reminders ----------
+
+/** What the module reads from Reminders: the ones I ticked off, and the ones not done yet that have a day. */
+export type RawReminders = { done: { title: string; at: number }[]; due: RawDue[] };
+export type RawDue = { title: string; at: number; allDay: boolean };
+/** A reminder I ticked off, on the day I did. */
+export type DoneReminder = [day: string, title: string];
+
+/** The reminders I ticked off, on their days. Ticking the same one off twice in a day counts once. */
+export function remindersDone(raw: RawReminders['done'], today: string): DoneReminder[] {
+  const seen = new Set<string>();
+  return byDay(
+    raw.flatMap(({ title, at }): DoneReminder[] => {
+      const words = squash(title);
+      const day = localDay(at);
+      if (!words || day > today || seen.has(`${day} ${casefold(words)}`)) return [];
+      seen.add(`${day} ${casefold(words)}`);
+      return [[day, words]];
+    }),
+  );
+}
+
+/** The day to read reminders from again: null for everything. */
+export const remindersFrom = (had: DoneReminder[], read: string | null): string | null => (read && had.length ? addDays(read, -AGAIN) : null);
+
+/** What was kept with what was read from `from` on (null: everything). What Reminders no longer has from before stays. */
+export function remindersTogether(had: DoneReminder[], now: DoneReminder[], from: string | null): DoneReminder[] {
+  const begin = from ?? now[0]?.[0] ?? '9999';
+  return [...had.filter(([day]) => day < begin), ...now];
+}
+
+/** Reminders due today or tomorrow, in the shape of a calendar's events, so Today can say what is next of both. One
+ * that is due today stays until the day is over or I tick it off; one from an earlier day isn't brought up again. */
+export function dueSoon(due: RawDue[], now: number): RawEvent[] {
+  const today = localDay(now);
+  const tomorrow = addDays(today, 1);
+  return due.flatMap(({ title, at, allDay }): RawEvent[] => {
+    const day = localDay(at);
+    if (day < today || day > tomorrow || !squash(title)) return [];
+    return [{ calendar: 'reminders', title, from: at, until: dayStart(addDays(day, 1)), allDay, repeats: false, reminder: true }];
+  });
+}
+
+// ---------- contacts ----------
+
+/** Someone in my contacts, as the module gives them: the birthday as [year, month, day] (year 0 when it has none) or
+ * nothing, and their numbers. */
+export type RawContact = { name: string; born: number[]; phones: string[] };
+/** What is kept of a contact: the birthday as the last day it came around, or null, and the numbers. */
+export type PhoneContact = [name: string, born: string | null, phones: string[]];
+
+/** The last day a birthday came around, up to today; February 29 only in a year that has it. Null for no real day. */
+export function lastBirthday(month: number, day: number, today: string): string | null {
+  for (let year = Number(today.slice(0, 4)); year > Number(today.slice(0, 4)) - 9; year--) {
+    const at = new Date(Date.UTC(year, month - 1, day));
+    if (at.getUTCMonth() !== month - 1 || at.getUTCDate() !== day) continue;
+    const said = at.toISOString().slice(0, 10);
+    if (said <= today) return said;
+  }
+  return null;
+}
+
+export function contactsKept(raw: RawContact[], today: string): PhoneContact[] {
+  return raw.flatMap(({ name, born, phones }): PhoneContact[] => {
+    const said = squash(name);
+    const day = born.length === 3 ? lastBirthday(born[1], born[2], today) : null;
+    const numbers = [...new Set(phones.map(squash).filter(Boolean))];
+    return said && (day || numbers.length) ? [[said, day, numbers]] : [];
+  });
+}
+
 /** One event as the module gives it. A repeating one comes twice at most: the first time it was, and the last. */
-export type RawEvent = { calendar: string; title: string; from: number; until: number; allDay: boolean; repeats: boolean; last?: number };
+export type RawEvent = { calendar: string; title: string; from: number; until: number; allDay: boolean; repeats: boolean; last?: number; reminder?: boolean };
 
 /** My calendar up to today. A repeating event is there once, on its first day, as in a calendar file; a birthday or an
  * anniversary on the last day it came around, since its first can be the year someone was born. */
@@ -162,7 +267,7 @@ export function calendarTogether(had: PhoneEvent[], now: PhoneEvent[]): PhoneEve
 
 // ---------- with my downloads ----------
 
-export type FromPhone = { health: Health; events: PhoneEvent[] };
+export type FromPhone = { health: Health; events: PhoneEvent[]; done?: DoneReminder[]; contacts?: PhoneContact[] };
 
 /** Whether a calendar comes in: as I chose, or else when it is one I write in. One the phone no longer has does. */
 export function calendarOn(id: string, calendars: PhoneCalendar[], chosen: Record<string, boolean>): boolean {
@@ -171,8 +276,8 @@ export function calendarOn(id: string, calendars: PhoneCalendar[], chosen: Recor
 
 /** My downloads with what came from this phone. The same object when nothing did; what was read from the downloads is
  * never changed, and how far they go (`held`) stays as it was. */
-export function withPhone(files: FileLife, { health, events }: FromPhone): FileLife {
-  if (!events.length && !health.sleep.length && !health.steps.length && !health.moods.length && !health.periods.length) return files;
+export function withPhone(files: FileLife, { health, events, done = [], contacts = [] }: FromPhone): FileLife {
+  if (!events.length && !done.length && !contacts.length && !Object.values(health).some((list) => list.length)) return files;
   const read: Counter = new Map(files.read);
   const itself: Itself = new Map();
   const fresh = new Set<string>();
@@ -262,14 +367,41 @@ export function withPhone(files: FileLife, { health, events }: FromPhone): FileL
     }
     calendar = all;
   }
-  return Object.assign(Object.create(Object.getPrototypeOf(files)) as FileLife, files, { read, sleep, steps, moods, periods, calendar, itself });
+
+  const did: FileLife['did'] = lists(files.did);
+  for (const workout of health.workouts) {
+    put(did, workout[0], [workout[0], 'workout', workoutWords(workout)]);
+    came(WORKOUTS, workout[0], true);
+  }
+  for (const [day, title] of done) {
+    put(did, day, [day, 'reminder', title]);
+    came(REMINDERS, day, true);
+  }
+
+  // of my contacts only the people I have messages with: a dentist's birthday isn't part of my life
+  const born = new Map(files.born);
+  const phones = new Map(files.phones);
+  if (contacts.length) {
+    const people = new Map([...files.people.keys()].map((name) => [casefold(name), name]));
+    for (const [name, day, numbers] of contacts) {
+      const person = people.get(casefold(name));
+      if (!person) continue;
+      if (day && !born.has(person)) {
+        born.set(person, day);
+        read.set(BIRTHDAYS, (read.get(BIRTHDAYS) ?? 0) + 1);
+      }
+      if (numbers.length) phones.set(person, [...new Set([...(phones.get(person) ?? []), ...numbers])]);
+    }
+  }
+  return Object.assign(Object.create(Object.getPrototypeOf(files)) as FileLife, files, { read, sleep, steps, moods, periods, calendar, itself, did, born, phones });
 }
 
 // ---------- Today ----------
 
-export type Plan = { key: string; title: string; when: string; at: number };
+/** `reminder`: it is from Reminders, not from my calendar */
+export type Plan = { key: string; title: string; when: string; at: number; reminder: boolean };
 
-/** What is next in my calendar: what is left of today, two at most, or else the first thing tomorrow. An event that is
+/** What is next in my calendar and my reminders: what is left of today, two at most, or else the first thing tomorrow. An event that is
  * over is gone. Never a birthday (they have their own place under it), and never someone I marked gone or quiet.
  * `clock` says a time the way my phone does. */
 export function nextPlans(raw: RawEvent[], now: number, mine: Mine, clock: (at: number) => string, n = 2): { plans: Plan[]; more: number } {
@@ -287,8 +419,8 @@ export function nextPlans(raw: RawEvent[], now: number, mine: Mine, clock: (at: 
   const plans = days.slice(0, n).map((one): Plan => {
     const title = squash(one.title) || 'Something without a name';
     const day = localDay(one.from) > today ? 'Tomorrow' : 'Today';
-    const when = one.allDay ? `${day}, all day` : one.from <= now ? `Now, until ${localDay(one.until) > today ? 'tomorrow' : clock(one.until)}` : `${day} at ${clock(one.from)}`;
-    return { key: `${one.from} ${one.calendar} ${title}`, title, when, at: one.from };
+    const when = one.reminder ? `Due ${day.toLowerCase()}${one.allDay ? '' : ` at ${clock(one.from)}`}` : one.allDay ? `${day}, all day` : one.from <= now ? `Now, until ${localDay(one.until) > today ? 'tomorrow' : clock(one.until)}` : `${day} at ${clock(one.from)}`;
+    return { key: `${one.from} ${one.calendar} ${title}`, title, when, at: one.from, reminder: !!one.reminder };
   });
   return { plans, more: days.length - plans.length };
 }

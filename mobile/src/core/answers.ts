@@ -446,12 +446,23 @@ const THINGS: [pattern: string, kinds: string[], verb: string, noun: string, nou
   ['\\b(?:posts?|posted|tweets?)\\b', POSTS, 'I wrote', 'post', 'posts', false],
   ['\\bnotes?\\b', ['my note', 'Keep note'], 'I wrote', 'note', 'notes', true],
   ['\\b(?:calendar|events?|appointments?)\\b', ['calendar'], 'My calendar has', 'event', 'calendar events', true],
+  ['\\b(?:workouts?|trainings?)\\b', ['workout'], 'I did', 'workout', 'workouts', false],
+  ['\\b(?:phone\\s+)?calls?\\b', ['call'], 'My call history has', 'call', 'calls', false],
+  ['\\breminders?\\b', ['reminder'], 'I ticked off', 'reminder', 'reminders ticked off', true],
   ['\\b(?:ai|chatgpt|gpt)\\b', ['AI chat'], 'I started', 'AI chat', 'AI chats', true],
 ];
+/** Which calls "how many calls did I make" asks about (answers.py: CALL_SIDES): the words, how the sentence starts, what
+ * they are called when there are none, and how such a call's line begins (or doesn't). */
+const CALL_SIDES: [pattern: string, verb: string, nouns: string, is: (text: string) => boolean][] = [
+  ['\\b(?:make|made)\\b', 'I made', 'calls I made', (text) => text.startsWith('Called ')],
+  ['\\b(?:get|got|receive|received)\\b', 'I got', 'calls I got', (text) => !text.startsWith('Called ')],
+  ['\\bmiss(?:ed)?\\b', 'I missed', 'missed calls', (text) => text.startsWith('Missed ')],
+];
+const CALL_WORDS = ['make', 'made', 'get', 'got', 'receive', 'received', 'miss', 'missed'];
 /** A Map, so a word like "constructor" is only a word. */
 const PLATFORMS = new Map(Object.entries({ facebook: 'Facebook post', instagram: 'Instagram post', twitter: 'X post', x: 'X post' }));
 const COUNTED_WORDS = new RegExp(
-  `^(?:posts?|tweets?|notes?|events?|appointments?|ai|chatgpt|gpt|chats?|photos?|pictures?|messages?|texts?|calendar|${[...PLATFORMS.keys()].join('|')})$`,
+  `^(?:posts?|tweets?|notes?|events?|appointments?|workouts?|trainings?|reminders?|phone|calls?|ai|chatgpt|gpt|chats?|photos?|pictures?|messages?|texts?|calendar|${[...PLATFORMS.keys()].join('|')})$`,
   'u',
 );
 
@@ -469,7 +480,7 @@ const howMany: Shape = (found, reading) => {
   const label = time ? ` ${during(time[0])}` : '';
   const within = found.filter((entry) => !time || inside(entry, time[1], time[2]));
   const allowed = reading.own.filter((word) => COUNTED_WORDS.test(word));
-  if (leftover(reading, [...allowed, 'write', 'wrote', 'written', 'start', 'started', 'keep', 'kept', 'have', 'has']).length) return null;
+  if (leftover(reading, [...allowed, ...(asked[0]?.[1][0] === 'call' ? CALL_WORDS : []), 'did', 'do', 'done', 'tick', 'ticked', 'off', 'finish', 'finished', 'write', 'wrote', 'written', 'start', 'started', 'keep', 'kept', 'have', 'has']).length) return null;
   if (photos) {
     const partly = (entry: Entry) => time && PHOTOS_YEAR.test(entry.text) && overlaps(entry, time[1], time[2]) && !inside(entry, time[1], time[2]);
     if (found.some((entry) => entry.kind === 'photos' && partly(entry))) return null; // how many of a year's photos fall in the time isn't known
@@ -487,16 +498,18 @@ const howMany: Shape = (found, reading) => {
     if (!counted || !same(counted.low, counted.high)) return null; // some month's line leaves people out, so the whole month isn't known
     return { text: `${capital(during(time[0]))} there were ${count(total(counted.low), 'message')} in my chats.`, records: counted.lines };
   }
-  const [, asks, verb, one, many, named] = asked[0];
-  let [kinds, noun, nouns] = [asks, one, many];
+  const [, asks, begins, one, many, named] = asked[0];
+  let [kinds, noun, nouns, verb] = [asks, one, many, begins];
   const platforms = new Set(reading.own.filter((word) => PLATFORMS.has(word)).map((word) => PLATFORMS.get(word)));
   if (kinds === POSTS && platforms.size) {
     kinds = POSTS.filter((kind) => platforms.has(kind));
     if (kinds.length === 1) [noun, nouns] = [kinds[0], `${kinds[0]}s`]; // "how many Facebook posts"
   }
-  const counted = within.filter((entry) => kinds.includes(entry.kind));
+  const side = kinds[0] === 'call' ? CALL_SIDES.find(([pattern]) => has(pattern, text)) : undefined;
+  if (side) [, verb, nouns] = side;
+  const counted = within.filter((entry) => kinds.includes(entry.kind) && (!side || side[3](entry.text)));
   if (!counted.length) return { text: `My records have no ${nouns}${label}.`, records: [] };
-  const names = counted.map((entry) => (entry.kind === 'my note' ? entry.text.split(': ')[0] : entry.text));
+  const names = counted.map((entry) => (entry.kind === 'my note' ? entry.text.split(': ')[0] : entry.kind === 'reminder' ? entry.text.replace(/^Done: /, '') : entry.text));
   let said = `${verb} ${count(counted.length, noun)}${label}`;
   if (named && counted.length <= 3) said += `: ${joined(names)}`;
   else if (named) said += `. The latest was ${names[names.length - 1]}`;
@@ -699,6 +712,7 @@ const HOME = /^Home in (.+), ((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec
 const TAKEN = /(.+?) \(([\d,]+)\)(?:, |$)/gu;
 const LISTENED = /(.+?) \(([\d,]+) (min|h)\)(?:, |$)/gu;
 const SOURCE = new Map<string, [string, string]>([
+  ['contact', ['my contacts', 'моих контактов']],
   ['calendar', ['my calendar', 'моего календаря']], ['my note', ['my notes', 'моих заметок']], ['Keep note', ['my notes', 'моих заметок']],
   ['diary', ['my diary', 'моего дневника']], ['Facebook post', ['my Facebook post', 'моего поста в Facebook']],
   ['Instagram post', ['my Instagram post', 'моего поста в Instagram']], ['X post', ['my X post', 'моего поста в X']],
@@ -764,7 +778,7 @@ const newestShape: Shape = (found, reading) => {
 
 // ---------- birthdays ----------
 
-const BIRTHDAY_KINDS = ['calendar', 'my note', 'Keep note', 'diary', ...POSTS];
+const BIRTHDAY_KINDS = ['contact', 'calendar', 'my note', 'Keep note', 'diary', ...POSTS];
 type Birthday = Found & { entry: Entry };
 
 /** The birthdays my calendar, notes and posts tell (answers.py: birthdays), by the one rule of birthdays.ts: "Anna's

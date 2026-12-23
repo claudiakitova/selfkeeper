@@ -262,7 +262,13 @@ export function joinSame(files: FileLife, text: string): FileLife {
   const singly: FileLife['singly'] = new Map();
   for (const [name, labels] of files.singly) singly.set(rename(name), [...new Set([...(singly.get(rename(name)) ?? []), ...labels])]);
 
-  return Object.assign(Object.create(Object.getPrototypeOf(files)) as FileLife, files, { people, talk, replies, held, singly });
+  // the birthday and the numbers from my contacts go along with the name
+  const born: FileLife['born'] = new Map();
+  for (const [name, day] of files.born) if (!to.has(name) || !files.born.has(rename(name))) born.set(rename(name), day);
+  const phones: FileLife['phones'] = new Map();
+  for (const [name, numbers] of files.phones) phones.set(rename(name), [...new Set([...(phones.get(rename(name)) ?? []), ...numbers])]);
+
+  return Object.assign(Object.create(Object.getPrototypeOf(files)) as FileLife, files, { people, talk, replies, held, singly, born, phones });
 }
 
 /**

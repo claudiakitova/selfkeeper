@@ -3,7 +3,7 @@
 // from the computer. Parts I said I'd skip don't count.
 
 import { localDay } from './dates.ts';
-import { PHONE_EVENTS, PHONE_MOODS, PHONE_PERIODS } from './itself.ts';
+import { BIRTHDAYS, CALLS, PHONE_EVENTS, PHONE_MOODS, PHONE_PERIODS, REMINDERS, WORKOUTS } from './itself.ts';
 import type { Mine } from './mine.ts';
 import type { Counter } from './readers.ts';
 import { copyStands, SOURCES, type Source, type SourceState } from './sources.ts';
@@ -75,6 +75,7 @@ export const showBar = (b: Building) => b.parts.filter((part) => part.id !== 'ph
 /** What is read from other apps than the twelve services, in words, in this order. */
 const OTHER_APPS: [string, string][] = [
   ['text messages', 'my text messages'],
+  [CALLS, 'my calls'],
   ['emails I sent', 'emails I sent'],
   ['mood diary days', 'my mood diary'],
   [PHONE_EVENTS, "this phone's calendar"],
@@ -84,6 +85,9 @@ const OTHER_APPS: [string, string][] = [
   [PHONE_PERIODS, 'my cycle'],
   ['nights of sleep', 'sleep'],
   ['days of steps', 'steps'],
+  [WORKOUTS, 'my workouts'],
+  [REMINDERS, 'my reminders'],
+  [BIRTHDAYS, 'birthdays from my contacts'],
   ['notes of my own', 'a file of my own notes'],
 ];
 

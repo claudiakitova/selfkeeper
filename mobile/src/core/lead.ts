@@ -52,7 +52,7 @@ export type LeadLife = {
 };
 
 /** Where the answer comes from, said in a small line under it. */
-export type From = 'note' | 'diary' | 'post' | 'mine' | 'chats' | 'counted' | 'trips' | 'calendar' | 'work' | 'photos' | 'data' | 'guess';
+export type From = 'note' | 'diary' | 'post' | 'mine' | 'chats' | 'counted' | 'trips' | 'calendar' | 'contacts' | 'work' | 'photos' | 'data' | 'guess';
 
 /** A line someone wrote me, with who and when: the day they wrote, or the day I answered, marked so (theirday.ts). */
 export type Quote = TheirDay & { who: string; said: string };
@@ -91,6 +91,7 @@ function fromOf(kind: string): From {
   if (kind === 'chat') return 'chats';
   if (kind === 'trip') return 'trips';
   if (kind === 'calendar') return 'calendar';
+  if (kind === 'contact') return 'contacts';
   if (kind === 'LinkedIn') return 'work';
   if (kind === 'photos') return 'photos';
   return 'data';
@@ -100,12 +101,12 @@ function fromOf(kind: string): From {
 export function fromWords(from: From, russian: boolean): string {
   const en: Record<From, string> = {
     note: 'from my note', diary: 'from my diary', post: 'from my post', mine: 'from my own words', chats: 'from my chats',
-    counted: 'counted from my data', trips: 'from my trips', calendar: 'from my calendar', work: 'from LinkedIn', photos: 'from my photos',
+    counted: 'counted from my data', trips: 'from my trips', calendar: 'from my calendar', contacts: 'from my contacts', work: 'from LinkedIn', photos: 'from my photos',
     data: 'from my data', guess: 'a guess from my own past',
   };
   const rus: Record<From, string> = {
     note: 'из моей заметки', diary: 'из моего дневника', post: 'из моего поста', mine: 'мои собственные слова', chats: 'из моих переписок',
-    counted: 'посчитано по моим данным', trips: 'из моих поездок', calendar: 'из моего календаря', work: 'из LinkedIn', photos: 'из моих фото',
+    counted: 'посчитано по моим данным', trips: 'из моих поездок', calendar: 'из моего календаря', contacts: 'из моих контактов', work: 'из LinkedIn', photos: 'из моих фото',
     data: 'из моих данных', guess: 'догадка по моему прошлому',
   };
   return (russian ? rus : en)[from];
@@ -298,6 +299,7 @@ export function phrase(entry: Entry, russian = false): string {
   if (entry.kind === 'book read' && !russian) return `${on} ${day} I read ${entry.text}.`;
   if (entry.kind === 'trip') return entry.text.replace(TRIP_COUNTS, '');
   if (entry.kind === 'calendar') return russian ? `${day}, в моём календаре: ${entry.text}` : `${on} ${day}, my calendar says: ${entry.text}`;
+  if (entry.kind === 'contact') return russian ? `${day}, в моих контактах: ${entry.text}` : `${on} ${day}, my contacts say: ${entry.text}`;
   if (entry.kind === 'LinkedIn') return russian ? `${day}, LinkedIn: ${entry.text}` : `${on} ${day}, LinkedIn says: ${entry.text}`;
   return `${day}: ${clip(entry.text)}`;
 }

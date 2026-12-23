@@ -7,6 +7,7 @@ import { Alert, AppState, Platform } from 'react-native';
 import { localDay } from '../core/dates.ts';
 import { buildLife, shownNotes, withoutChanged, type Home, type Life, type Note, type PhotoRecord } from '../core/life.ts';
 import { withPhone } from '../core/phone.ts';
+import { withShortcuts } from '../core/shortcut.ts';
 import type { Towns } from '../core/places.ts';
 import { bump, FileLife, lifeFromJson, lifeToJson, READERS, readFiles } from '../core/readers.ts';
 import { sampleFromJson } from '../core/sample.ts';
@@ -135,7 +136,7 @@ type Value = {
   /** A file sent here from another app ("Selfkeeper" in its share sheet), by its place in the app's own inbox. */
   addShared: (uri: string) => Promise<Adding>;
   removeDownload: (id: string) => Promise<void>;
-  /** Health and my calendar, which come in by themselves once they are on; off in the made-up life */
+  /** Health, my calendar, reminders and contacts, and what a shortcut handed over, which come in by themselves once they are on; off in the made-up life */
   phone: Phone;
   stops: Stops;
   /** reads again, with one of the files the app closed at, or (no id) the ones that were waiting; what went wrong, or null */
@@ -204,7 +205,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   const [today, setToday] = useState(() => localDay(Date.now()));
   const [prefs, setPrefs] = useState<Prefs>({ look: 'phone', newestFirst: false, lock: false, name: '', ownWords: null, later: {}, opened: null, opens: 0 }); // oldest first, like Claudia's timeline
   const prefsNow = useRef(prefs);
-  const { phone, from: fromPhone, start: startPhone, refresh: refreshPhone, forget: forgetPhone } = usePhone();
+  const { phone, from: fromPhone, shortcuts, start: startPhone, refresh: refreshPhone, forget: forgetPhone } = usePhone();
 
   const changePrefs = useCallback((change: Partial<Prefs>) => {
     const next = { ...prefsNow.current, ...change };
@@ -643,7 +644,8 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   const usesPhotos = sample || (settings.source === 'mine' && settings.photos);
   const photos = sample ? SAMPLE.photos : usesPhotos ? photoList : NO_PHOTOS;
   const keptNotes = sample ? sampleNotes : myNotes; // with the ones that stand instead of a file's note
-  const mineFiles = useMemo(() => withPhone(files, fromPhone), [files, fromPhone]);
+  const withMessages = useMemo(() => withShortcuts(files, shortcuts), [files, shortcuts]);
+  const mineFiles = useMemo(() => withPhone(withMessages, fromPhone), [withMessages, fromPhone]);
   const allFiles = sample ? SAMPLE.files : mineFiles;
   // two names I said are one person are one person everywhere (core/same.ts); a string, so the life is rebuilt only
   // when a join changes

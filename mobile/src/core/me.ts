@@ -6,7 +6,7 @@ import { inCare } from './chapters.ts';
 import { count, joined, thousands, when } from './dates.ts';
 import type { Life, MonthView, Person } from './life.ts';
 import { firstNames } from './about.ts';
-import { PHONE_EVENTS, PHONE_MOODS, PHONE_PERIODS } from './itself.ts';
+import { BIRTHDAYS, CALLS, PHONE_EVENTS, PHONE_MOODS, PHONE_PERIODS, REMINDERS, WORKOUTS } from './itself.ts';
 import type { Mine } from './mine.ts';
 import type { SoFar } from './moments.ts';
 import { isGone } from './people.ts';
@@ -194,6 +194,7 @@ const KINDS: Record<string, { one: string; many: string; from: string; app?: str
   'Messenger chats': { one: 'Messenger chat', many: 'Messenger chats', from: 'Facebook' },
   'Instagram chats': { one: 'Instagram chat', many: 'Instagram chats', from: 'Instagram' },
   'text messages': { one: 'text message', many: 'text messages', from: "my phone's messages", app: 'messages' },
+  [CALLS]: { one: 'call', many: 'calls', from: 'a backup of my iPhone, read on a computer', app: 'phone', has: (m) => m.did.some((one) => one[1] === 'call') },
   'emails I sent': { one: 'email I sent', many: 'emails I sent', from: 'my email', app: 'email' },
   'location history files': { one: 'location history file', many: 'location history files', from: 'Google Maps Timeline', has: (m) => m.visited.length > 0 },
   'Facebook posts': { one: 'Facebook post', many: 'Facebook posts', from: 'Facebook', has: (m) => m.posts.some((p) => p[1] === 'Facebook') },
@@ -217,6 +218,9 @@ const KINDS: Record<string, { one: string; many: string; from: string; app?: str
   [PHONE_MOODS]: { one: 'day with a mood', many: 'days with a mood', from: 'Apple Health', app: 'health', has: (m) => m.moods.length > 0 },
   'nights of sleep': { one: 'night of sleep', many: 'nights of sleep', from: 'Apple Health', app: 'health', has: (m) => m.sleep.size > 0 },
   'days of steps': { one: 'day of steps', many: 'days of steps', from: 'Apple Health or Google Fit', app: 'health', has: (m) => m.steps.size > 0 },
+  [WORKOUTS]: { one: 'workout', many: 'workouts', from: 'Apple Health', app: 'health', has: (m) => m.did.some((one) => one[1] === 'workout') },
+  [REMINDERS]: { one: 'reminder ticked off', many: 'reminders ticked off', from: 'Reminders on this phone', app: 'reminders', has: (m) => m.did.some((one) => one[1] === 'reminder') },
+  [BIRTHDAYS]: { one: 'birthday', many: 'birthdays', from: 'my contacts', app: 'contacts' },
   'periods (Flo)': { one: 'period', many: 'periods', from: 'Flo', app: 'Flo', has: (m) => m.periods.length > 0 },
   [PHONE_PERIODS]: { one: 'period', many: 'periods', from: 'Apple Health', app: 'health', has: (m) => m.periods.length > 0 },
   'LinkedIn positions': { one: 'job on LinkedIn', many: 'jobs on LinkedIn', from: 'LinkedIn', has: (m) => m.work.length > 0 },

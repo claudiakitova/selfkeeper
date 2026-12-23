@@ -7,15 +7,20 @@ import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
 import { PHONE_EVENTS, PHONE_MOODS, PHONE_PERIODS } from '../src/core/itself.ts';
+import { records, summary } from '../src/core/ask.ts';
 import { buildLife, countList } from '../src/core/life.ts';
 import { endsLine, keptKinds } from '../src/core/me.ts';
 import { holdings } from '../src/core/newer.ts';
 import {
-  calendarDays, calendarTogether, healthDays, healthFrom, healthTogether, hoursWords, lastNight, nextPlans, NO_HEALTH, withPhone, type Health, type PhoneEvent, type RawEvent,
+  calendarDays, calendarTogether, contactsKept, dueSoon, healthDays, healthFrom, healthTogether, hoursWords, lastBirthday, lastNight, nextPlans, NO_HEALTH, remindersDone, remindersFrom, remindersTogether,
+  withPhone, workoutWords, type Health, type PhoneEvent, type RawEvent,
 } from '../src/core/phone.ts';
+import { birthdayFor, birthdayLine, birthdaysFound } from '../src/core/person.ts';
 import { alsoIn } from '../src/core/progress.ts';
-import { calendarEvents, FileLife, lifeToJson, readFiles } from '../src/core/readers.ts';
-import { copiesEnd } from '../src/core/today.ts';
+import { calendarEvents, FileLife, lifeFromJson, lifeToJson, readFiles } from '../src/core/readers.ts';
+import { joinSame, SAME, sameText } from '../src/core/same.ts';
+import { copiesEnd, upcoming } from '../src/core/today.ts';
+import { dayView } from '../src/core/day.ts';
 import { Towns } from '../src/core/places.ts';
 
 const towns = new Towns(gunzipSync(readFileSync(new URL('../assets/towns.tsv.gz', import.meta.url))).toString('utf8'));
@@ -58,11 +63,11 @@ test('a period starts after ten days without one', () => {
 });
 
 test('Health read again: its latest word, and what a new phone no longer has stays', () => {
-  const had: Health = { sleep: [['2020-01-01', 400], ['2026-12-10', 100], ['2026-12-20', 300]], steps: [['2026-12-20', 5000]], moods: [], periods: ['2026-11-02'] };
+  const had: Health = { sleep: [['2020-01-01', 400], ['2026-12-10', 100], ['2026-12-20', 300]], steps: [['2026-12-20', 5000]], moods: [], periods: ['2026-11-02'], workouts: [] };
   assert.equal(healthFrom(NO_HEALTH, TODAY), null);
   assert.equal(healthFrom(had, null), null);
   assert.equal(healthFrom(had, TODAY), '2026-11-13');
-  const part = healthTogether(had, { sleep: [['2026-11-13', 30], ['2026-12-10', 420], ['2026-12-23', 430]], steps: [], moods: [], periods: ['2026-11-13', '2026-12-01'] }, '2026-11-13');
+  const part = healthTogether(had, { sleep: [['2026-11-13', 30], ['2026-12-10', 420], ['2026-12-23', 430]], steps: [], moods: [], periods: ['2026-11-13', '2026-12-01'], workouts: [] }, '2026-11-13');
   assert.deepEqual(part.sleep, [['2020-01-01', 400], ['2026-12-10', 420], ['2026-12-23', 430]], 'the first days of a part say nothing');
   assert.deepEqual(part.steps, [], 'deleted in Health');
   assert.deepEqual(part.periods, ['2026-11-02', '2026-12-01']);
@@ -112,7 +117,7 @@ test('with my downloads: a day, a night, a mood, a period and an event that are 
   );
   const before = JSON.stringify(lifeToJson(files));
   const all = withPhone(files, {
-    health: { steps: [['2025-06-01', 8000], ['2025-06-02', 7000], ['2026-12-22', 6000]], sleep: [['2026-12-23', 430]], moods: [['2025-06-02', 'rad'], ['2026-12-20', 'good']], periods: ['2026-12-01'] },
+    health: { steps: [['2025-06-01', 8000], ['2025-06-02', 7000], ['2026-12-22', 6000]], sleep: [['2026-12-23', 430]], moods: [['2025-06-02', 'rad'], ['2026-12-20', 'good']], periods: ['2026-12-01'], workouts: [] },
     events: [['2025-06-01', 'lunch with Anna', 'home', false], ['2025-06-01', 'Lunch with Anna', 'home', false], ['2019-01-04', 'Choir', 'home', true], ['2026-12-22', 'Dentist', 'home', false]],
   });
   assert.equal(JSON.stringify(lifeToJson(files)), before, 'what was read from my downloads is never touched');
@@ -195,4 +200,115 @@ test('a calendar file read as before', () => {
   const life = new FileLife();
   calendarEvents(life, 'BEGIN:VEVENT\nDTSTART:20180105\nSUMMARY:Choir\nEND:VEVENT');
   assert.equal(life.itself.size, 0);
+});
+
+test('a workout a watch and an app both wrote down is one workout, with how far when one of them says it', () => {
+  const raw = {
+    steps: [], sleep: [], moods: [], flow: [],
+    workouts: [
+      [at('2026-12-20', '08:00'), at('2026-12-20', '08:31'), 'Running', 0],
+      [at('2026-12-20', '08:01'), at('2026-12-20', '08:30'), 'Running', 5230.4],
+      [at('2026-12-20', '18:00'), at('2026-12-20', '19:15'), 'Yoga', 0],
+      [at('2026-12-21', '08:00'), at('2026-12-21', '08:00'), 'Walking', 10],
+      [at('2026-12-24', '08:00'), at('2026-12-24', '09:00'), 'Walking', 4000],
+    ] as [number, number, string, number][],
+  };
+  const { workouts } = healthDays(raw, TODAY);
+  assert.deepEqual(workouts, [['2026-12-20', 'Running', 29, 5230], ['2026-12-20', 'Yoga', 75, 0]]);
+  assert.deepEqual(workouts.map(workoutWords), ['Running, 5.2 km, 29 min', 'Yoga, 1 h 15 min']);
+  assert.deepEqual(healthDays({ steps: [], sleep: [], moods: [], flow: [] }, TODAY).workouts, [], 'an earlier build of the app has none');
+});
+
+test('a reminder is on the day I ticked it off, and what is due is next beside my calendar', () => {
+  const done = remindersDone([{ title: ' Call the bank ', at: at('2026-12-21') }, { title: 'call the bank', at: at('2026-12-21', '15:00') }, { title: '', at: at('2026-12-21') }, { title: 'Buy bread', at: at('2026-12-20') }], TODAY);
+  assert.deepEqual(done, [['2026-12-20', 'Buy bread'], ['2026-12-21', 'Call the bank']]);
+  assert.equal(remindersFrom([], TODAY), null);
+  assert.equal(remindersFrom(done, null), null);
+  assert.deepEqual(remindersTogether([['2020-01-01', 'Old'], ['2026-12-20', 'Unticked since']], done, remindersFrom(done, TODAY)), [['2020-01-01', 'Old'], ...done]);
+
+  const now = at(TODAY, '09:00');
+  const due = dueSoon(
+    [
+      { title: 'Water the plants', at: at(TODAY, '00:00'), allDay: true },
+      { title: 'Call Mom', at: at(TODAY, '08:00'), allDay: false },
+      { title: 'From last week', at: at('2026-12-16'), allDay: false },
+      { title: 'Next week', at: at('2026-12-30'), allDay: false },
+    ],
+    now,
+  );
+  const { plans, more } = nextPlans([event(TODAY, 'Lunch with Anna'), ...due], now, {}, clock);
+  assert.deepEqual(plans.map(({ title, when, reminder }) => [title, when, reminder]), [['Call Mom', 'Due today at 08:00', true], ['Lunch with Anna', 'Today at 12:00', false]]);
+  assert.equal(more, 1);
+  assert.deepEqual(nextPlans(dueSoon([{ title: 'Pay rent', at: at('2026-12-24', '00:00'), allDay: true }], now), now, {}, clock).plans.map(({ when }) => when), ['Due tomorrow']);
+  assert.equal(nextPlans(dueSoon([{ title: 'Call Anna', at: at(TODAY), allDay: false }], now), now, { 'person:Anna Berg:gone': 'yes' }, clock).plans.length, 0);
+});
+
+test('from my contacts: the last day a birthday came around, and only people I have messages with', () => {
+  assert.equal(lastBirthday(12, 24, TODAY), '2025-12-24');
+  assert.equal(lastBirthday(12, 23, TODAY), TODAY);
+  assert.equal(lastBirthday(2, 29, TODAY), '2024-02-29');
+  assert.equal(lastBirthday(2, 30, TODAY), null);
+  const contacts = contactsKept(
+    [
+      { name: 'Anna Berg', born: [1990, 12, 30], phones: ['+49 30 1234567', '+49 30 1234567'] },
+      { name: 'Maria del Mar Ruiz', born: [0, 5, 4], phones: [] },
+      { name: 'Dentist', born: [1960, 1, 1], phones: ['030 555'] },
+      { name: 'Nothing', born: [], phones: [] },
+    ],
+    TODAY,
+  );
+  assert.deepEqual(contacts, [['Anna Berg', '2025-12-30', ['+49 30 1234567']], ['Maria del Mar Ruiz', '2026-05-04', []], ['Dentist', '2026-01-01', ['030 555']]]);
+
+  const files = new FileLife();
+  for (const name of ['anna berg', 'Maria del Mar Ruiz']) files.message('2026-12-01', name, true);
+  // my calendar has Anna's party, a day later: the contact has the day itself
+  const all = withPhone(files, { health: NO_HEALTH, events: [['2025-12-31', "Anna's birthday party", 'home', false]], contacts });
+  assert.deepEqual([...all.born], [['anna berg', '2025-12-30'], ['Maria del Mar Ruiz', '2026-05-04']]);
+  assert.deepEqual([...all.phones], [['anna berg', ['+49 30 1234567']]]);
+  assert.equal(files.born.size, 0);
+  const life = buildLife([], [], [], towns, all);
+  const near = upcoming(life, TODAY);
+  assert.deepEqual(near.map(({ day, person }) => [day, person]), [['2026-12-30', 'anna berg']]);
+  const born = birthdayFor('Maria del Mar Ruiz', birthdaysFound(life), (who) => ({ names: [who], person: who }));
+  assert.equal(birthdayLine(born!), 'Birthday: May 4, from my contacts');
+
+  // two names I joined are one person here too
+  const joined = joinSame(all, sameText({ [`${SAME}anna berg`]: 'Annie' }));
+  assert.equal(joined.born.get('Annie'), '2025-12-30');
+  assert.deepEqual(joined.phones.get('Annie'), ['+49 30 1234567']);
+});
+
+test('workouts and reminders are on their day, in their month and in Ask', () => {
+  const files = withPhone(new FileLife(), {
+    health: { ...NO_HEALTH, workouts: [['2026-12-20', 'Running', 29, 5230], ['2026-12-21', 'Yoga', 60, 0]] },
+    events: [],
+    done: [['2026-12-20', 'Buy bread']],
+  });
+  const life = buildLife([], [], [], towns, files);
+  const day = dayView(life, files, '2026-12-20', TODAY, () => null);
+  assert.deepEqual(day.did.map(({ kind, text }) => [kind, text]), [['reminder', 'Buy bread'], ['workout', 'Running, 5.2 km, 29 min']]);
+  assert.equal(day.empty, false);
+  assert.equal(life.months.get('2026-12')!.did.length, 3);
+  assert.equal(alsoIn(files.read), 'Also in: my workouts and my reminders.');
+  assert.ok(countList(files.read).includes('1 reminder done'));
+  assert.deepEqual(holdings(files, [], TODAY), [], 'nothing of it is a copy to renew');
+});
+
+test('calls come with the file a computer makes, and stay when the phone adds its own', () => {
+  const kept = lifeToJson(new FileLife()) as Record<string, unknown>;
+  assert.ok(!('did' in kept), 'a file without calls says nothing about them');
+  const files = lifeFromJson(JSON.parse(JSON.stringify({ ...kept, read: [['calls', 2]], did: [['2026-12', [['2026-12-20', 'call', 'Called Mom, 12 min'], ['2026-12-21', 'call', 'Leo called, 3 min']]]] })));
+  assert.deepEqual(lifeFromJson(JSON.parse(JSON.stringify(lifeToJson(files)))).did, files.did);
+  const all = withPhone(files, { health: { ...NO_HEALTH, workouts: [['2026-12-20', 'Running', 29, 5230]] }, events: [], done: [['2026-12-01', 'Buy bread']] });
+  assert.equal(files.did.get('2026-12')!.length, 2, 'what was read from the file is as it was');
+  const life = buildLife([], [], [], towns, all);
+  assert.deepEqual(dayView(life, all, '2026-12-20', TODAY, () => null).did.map(({ text }) => text), ['Called Mom, 12 min', 'Running, 5.2 km, 29 min']);
+  const mine = records(all, life);
+  const said = (question: string) => summary(mine, question, TODAY)?.text;
+  assert.equal(said('how many calls in 2026'), 'My call history has 2 calls in 2026.');
+  assert.equal(said('how many phone calls did I make in December 2026'), 'I made 1 call in December 2026.');
+  assert.equal(said('how many calls did I get'), 'I got 1 call.');
+  assert.equal(said('how many calls did I miss'), 'My records have no missed calls.');
+  assert.equal(said('how many workouts did I do in 2026'), 'I did 1 workout in 2026.');
+  assert.equal(said('how many reminders did I finish'), 'I ticked off 1 reminder: Buy bread.');
 });

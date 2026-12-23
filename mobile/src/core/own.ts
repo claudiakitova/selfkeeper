@@ -32,7 +32,7 @@ export function ownWords(mine: Mine, files: Files): Own[] {
 export function emptyMonth(month: string): MonthView {
   return {
     month, photos: 0, photoIds: [], places: [], notes: [], trips: [], work: [], visited: [], talk: [], music: [], watched: [], books: [], hours: [],
-    moods: [], periods: [], sleep: new Map(), steps: new Map(), diary: [], calendar: [], kept: [], stories: [], comments: [], searches: [], asked: [],
+    moods: [], periods: [], sleep: new Map(), steps: new Map(), diary: [], calendar: [], did: [], kept: [], stories: [], comments: [], searches: [], asked: [],
     posts: [],
   };
 }

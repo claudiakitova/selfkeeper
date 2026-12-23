@@ -191,7 +191,7 @@ export function onlyNotes(month: MonthView): boolean {
     month.sleep.size === 0 &&
     month.steps.size === 0 &&
     [month.photoIds, month.places, month.trips, month.work, month.visited, month.talk, month.music, month.watched, month.books,
-      month.hours, month.moods, month.periods, month.diary, month.calendar, month.kept, month.stories, month.comments,
+      month.hours, month.moods, month.periods, month.diary, month.calendar, month.did, month.kept, month.stories, month.comments,
       month.searches, month.asked, month.posts].every((list) => list.length === 0)
   );
 }

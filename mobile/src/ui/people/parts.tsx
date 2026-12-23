@@ -270,9 +270,10 @@ export function WhoLine({ person, named }: { person: Person; named: Entry[] | nu
  * someone who has died.
  */
 export function PhoneLine({ person }: { person: Person }) {
-  const { mine, setMine } = useLife();
+  const { mine, setMine, files } = useLife();
   const first = firstName(person);
   const words = numberWords(first);
+  const known = files.phones.get(person.name)?.filter((one) => !numberProblem(one)) ?? []; // from my contacts
   const key = mineKey.personPhone(person.name);
   const number = phoneOf(mine, person.name);
   const field = useFieldTyping(PHONE_TYPING, key, number ?? '');
@@ -309,6 +310,14 @@ export function PhoneLine({ person }: { person: Person }) {
             }}
           />
         ) : null}
+      </View>
+    );
+  }
+  if (!number && known.length) {
+    return (
+      <View style={{ gap: 0 }}>
+        <CallButton name={first} number={known[0]} />
+        <QuietLink title={`${known[0]}, from my contacts   Change`} label={`${known[0]}, from my contacts. ${words.change}`} onPress={field.start} />
       </View>
     );
   }

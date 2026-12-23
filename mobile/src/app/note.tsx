@@ -25,7 +25,7 @@ const DRAFTS = 'note-drafts';
 const SAVED_FOR = 1500;
 
 export default function NoteEditor() {
-  const params = useLocalSearchParams<{ id?: string; date?: string }>();
+  const params = useLocalSearchParams<{ id?: string; date?: string; title?: string; text?: string }>();
   const { life, notes, saveNote, deleteNote, today } = useLife();
   const c = useColors();
   // found once: saving a file's note changes the ids of the others
@@ -36,9 +36,10 @@ export default function NoteEditor() {
   // what the note says before I change anything: a draft is kept only when it differs from this
   const [first] = useState<NoteDraft>(() => ({
     ...startDate(existing?.date ?? params.date ?? '', today),
-    title: existing?.title ?? '',
-    text: existing?.note ?? '',
+    title: existing?.title ?? params.title ?? '',
+    text: existing?.note ?? params.text ?? '',
   }));
+  const given = !existing && !!params.title; // a note sent here from Notes (shared.tsx)
   const [year, setYear] = useState(first.year);
   const [month, setMonth] = useState(first.month);
   const [day, setDay] = useState(first.day);
@@ -57,7 +58,7 @@ export default function NoteEditor() {
   const [kept, setKept] = useState(false); // the words came back from a draft
   const [saved, setSaved] = useState<string | null>(null); // where the saved note is now: "April 2024"
   const [moved, setMoved] = useState<string | null>(null); // the month or year the note went to, when I changed its date
-  const key = draftKey(existing?.id);
+  const key = draftKey(given ? 'sent' : existing?.id);
   const drafts = useRef<NoteDrafts | null>(null); // null until loaded: nothing is written over drafts not yet read
   const closed = useRef(false); // saved or deleted: no draft after that
 
@@ -67,7 +68,7 @@ export default function NoteEditor() {
     void load<NoteDrafts>(DRAFTS, {}).then((all) => {
       if (!live) return;
       drafts.current = all;
-      const draft = all[key];
+      const draft = given ? null : all[key]; // what was sent just now, not what was sent before
       if (!draft || !hasWords(draft)) return;
       setYear(draft.year);
       setMonth(draft.month);
@@ -79,7 +80,7 @@ export default function NoteEditor() {
     return () => {
       live = false;
     };
-  }, [key]);
+  }, [key, given]);
 
   // what I type is kept a moment after I stop typing, and at once when I leave the screen
   const now = useRef<NoteDraft>(first);

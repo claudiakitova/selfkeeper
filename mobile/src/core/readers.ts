@@ -128,6 +128,9 @@ export class FileLife {
   periods = new Map<string, string[]>(); // month → day a period started
   sleep = new Map<string, Counter>(); // month → night (the day I woke up) → minutes asleep
   steps = new Map<string, Counter>(); // month → day → steps
+  did = new Map<string, [string, string, string][]>(); // month → (day, 'workout', 'reminder' or 'call', what): from this phone (phone.ts), and calls from a computer
+  born = new Map<string, string>(); // person → the last day their birthday came around, from my contacts (phone.ts)
+  phones = new Map<string, string[]>(); // person → their numbers in my contacts (phone.ts)
   read: Counter = new Map(); // what was read
   skipped: Counter = new Map(); // why something wasn't
   located = new Map<string, Counter>(); // town → day → photos (0 for a day known from the location history)
@@ -919,7 +922,7 @@ export function keepNote(life: FileLife, data: Json): void {
 }
 
 /** The last 9 digits, so "+1 (555) 010-2345" and "5550102345" are the same person (selfkeeper.py: handle_key). */
-function handleKey(handle: string): string | null {
+export function handleKey(handle: string): string | null {
   const trimmed = handle.trim();
   if (trimmed.includes('@')) return casefold(trimmed);
   const digits = trimmed.replace(/\D/g, '');
@@ -1371,6 +1374,7 @@ export function lifeToJson(life: FileLife): unknown {
     periods: pairs(life.periods),
     sleep: nested(life.sleep),
     steps: nested(life.steps),
+    ...(life.did.size ? { did: pairs(life.did) } : {}),
     replies: life.replies,
     their_days: true, // a reply names the day they wrote when it wasn't my answer's; files made before didn't
     read: pairs(life.read),
@@ -1419,6 +1423,7 @@ export function lifeFromJson(json: unknown): FileLife {
   life.periods = maps('periods');
   life.sleep = counters('sleep');
   life.steps = counters('steps');
+  life.did = maps('did');
   // a file made before the day they wrote was kept: which of these came the next day isn't known
   const told = (json as Json).their_days === true;
   life.replies = ((data.replies ?? []) as Reply[]).map((reply) => (told || reply.length > 4 ? [...reply] : [...reply, null]) as Reply);
@@ -1459,11 +1464,11 @@ export function mergeSnapshot(life: FileLife, data: Json): void {
 }
 
 const CHATS = new Set(['Telegram chats', 'WhatsApp chats', 'Messenger chats', 'Instagram chats']);
-const LISTS = ['posts', 'notes', 'work', 'books', 'calendar', 'kept', 'asked', 'moods', 'diary', 'stories', 'comments', 'periods'] as const;
+const LISTS = ['posts', 'notes', 'work', 'books', 'calendar', 'kept', 'asked', 'moods', 'diary', 'stories', 'comments', 'periods', 'did'] as const;
 const COUNTED = ['visits', 'talk', 'music', 'watched', 'searches', 'hours', 'located'] as const;
 const LINES: Partial<Record<(typeof LISTS)[number], string>> = { // a kind of line → what it is called in `read`; a job and a diary aren't one line each
   notes: 'notes of my own', books: 'books read', calendar: 'calendar events', kept: 'Keep notes', asked: 'AI chats', moods: 'mood diary days',
-  stories: 'Instagram stories', comments: 'comments I wrote', periods: 'periods (Flo)',
+  stories: 'Instagram stories', comments: 'comments I wrote', periods: 'periods (Flo)', did: 'calls',
 };
 
 /**

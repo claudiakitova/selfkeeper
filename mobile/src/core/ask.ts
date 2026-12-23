@@ -8,6 +8,7 @@
 // app, are records of the kind "my note", like the lines of my_events.csv. What I wrote in my chats is there too: each
 // reply of mine with the message before it, as a record of the kind "chat".
 
+import { CONTACT } from './birthdays.ts';
 import { danger, helpText } from './danger.ts';
 import { careOfDay, caredBy, daysOf, type Dated } from './care.ts';
 import { span, thousands, when, whole } from './dates.ts';
@@ -49,8 +50,8 @@ export const SYSTEM =
 /** The person's own account comes first when records are otherwise equal. "my line", "my answer" and "my words" are
  * what I typed on the phone (core/mywords.ts: ownRecords): phone-only, so the computer never has them and its order of
  * the other kinds is the same. */
-export const KINDS = ['my note', 'my line', 'my answer', 'my words', 'diary', 'Facebook post', 'Instagram post', 'X post', 'Instagram story', 'comment', 'trip', 'home', 'calendar',
-  'LinkedIn', 'book read', 'Keep note', 'AI chat', 'chat', 'person', 'messages', 'photos', 'location history', 'period', 'mood', 'time',
+export const KINDS = ['my note', 'my line', 'my answer', 'my words', 'diary', 'Facebook post', 'Instagram post', 'X post', 'Instagram story', 'comment', 'trip', 'home', 'calendar', 'contact',
+  'LinkedIn', 'book read', 'Keep note', 'workout', 'reminder', 'call', 'AI chat', 'chat', 'person', 'messages', 'photos', 'location history', 'period', 'mood', 'time',
   'searches', 'music', 'watched', 'sleep', 'steps'];
 
 const kindIndex = (kind: string) => (KINDS.includes(kind) ? KINDS.indexOf(kind) : KINDS.length);
@@ -84,6 +85,8 @@ export function records(files: FileLife, life: Pick<Life, 'trips' | 'months'> & 
   for (const items of files.posts.values()) for (const [day, where, text] of items) add(day, `${where} post`, text);
   for (const items of files.work.values()) for (const [day, text] of items) add(day, 'LinkedIn', text);
   for (const items of files.calendar.values()) for (const [day, title] of items) add(day, 'calendar', title);
+  for (const [person, day] of files.born) add(day, 'contact', person + CONTACT);
+  for (const items of files.did.values()) for (const [day, kind, what] of items) add(day, kind, kind === 'reminder' ? `Done: ${what}` : what);
   for (const items of files.kept.values()) for (const [day, text] of items) add(day, 'Keep note', text);
   for (const items of files.books.values()) {
     for (const [day, title, author] of items) add(day, 'book read', author ? `${title} by ${author}` : title);

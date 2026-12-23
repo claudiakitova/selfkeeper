@@ -94,6 +94,9 @@ export function MonthParts({ month, opened }: { month: MonthView; opened?: strin
   const culture = month.music.length || month.watched.length || month.books.length || told.length;
   const days = month.moods.length || month.sleep.size || month.steps.size || time.length || month.periods.length;
   const wrote = month.posts.length || month.stories.length || month.comments.length || month.kept.length;
+  const workouts = month.did.filter(([, kind]) => kind === 'workout');
+  const calls = month.did.filter(([, kind]) => kind === 'call');
+  const ticked = month.did.filter(([, kind]) => kind === 'reminder');
   const lookedUp = month.calendar.length || month.searches.length || month.asked.length;
   return (
     <>
@@ -243,6 +246,38 @@ export function MonthParts({ month, opened }: { month: MonthView; opened?: strin
               noun={['kept note', 'kept notes']}
               glimpse={cut(month.kept[0][1], 70)}
               items={month.kept.map(([day, text], i) => ({ key: `${day}${i}`, day, when: when(day), text: cut(text, 300) }))}
+            />
+          ) : null}
+        </Section>
+      ) : null}
+
+      {month.did.length ? (
+        <Section label="What I did">
+          {workouts.length ? (
+            <Folded
+              icon="heart"
+              tint="people"
+              noun={['workout', 'workouts']}
+              glimpse={cut(workouts[0][2], 70)}
+              items={workouts.map(([day, , text], i) => ({ key: `${day}${i}`, day, when: when(day), text }))}
+            />
+          ) : null}
+          {calls.length ? (
+            <Folded
+              icon="phone"
+              tint="time"
+              noun={['call', 'calls']}
+              glimpse={cut(calls[0][2], 70)}
+              items={calls.map(([day, , text], i) => ({ key: `${day}${i}`, day, when: when(day), text }))}
+            />
+          ) : null}
+          {ticked.length ? (
+            <Folded
+              icon="check"
+              tint="book"
+              noun={['reminder ticked off', 'reminders ticked off']}
+              glimpse={cut(ticked[0][2], 70)}
+              items={ticked.map(([day, , text], i) => ({ key: `${day}${i}`, day, when: when(day), text: cut(text, 200) }))}
             />
           ) : null}
         </Section>

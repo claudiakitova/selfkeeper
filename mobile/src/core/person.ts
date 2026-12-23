@@ -8,7 +8,7 @@ import { touchesCare } from './care.ts';
 import { count, MONTH_NAMES, monthTitle, when } from './dates.ts';
 import type { Life, Person } from './life.ts';
 import type { Counter } from './readers.ts';
-import { birthdaysIn, byTrust, type BirthdayLine, type Found } from './birthdays.ts';
+import { birthdaysIn, byTrust, CONTACT, type BirthdayLine, type Found } from './birthdays.ts';
 import type { Replied } from './moments.ts';
 import { personNamed } from './today.ts';
 import { wroteOn } from './theirday.ts';
@@ -147,9 +147,9 @@ function monthDay(md: string): string {
   return `${MONTH_NAMES[Number(md.slice(0, 2)) - 1]} ${Number(md.slice(3, 5))}`;
 }
 
-export type Birthday = { day: string; from: 'calendar' | 'notes' | 'posts' | 'chats' };
+export type Birthday = { day: string; from: 'contacts' | 'calendar' | 'notes' | 'posts' | 'chats' };
 
-const FROM = new Map<string, Birthday['from']>([['calendar', 'calendar'], ['my note', 'notes'], ['chat', 'chats']]);
+const FROM = new Map<string, Birthday['from']>([['contact', 'contacts'], ['calendar', 'calendar'], ['my note', 'notes'], ['chat', 'chats']]);
 
 /**
  * Everyone's birthday my calendar, my notes, my posts or my own chat messages tell, by the one rule of birthdays.ts
@@ -158,7 +158,7 @@ const FROM = new Map<string, Birthday['from']>([['calendar', 'calendar'], ['my n
  * notes win over a post and a post over a chat, then the newest line. Only people in my chats; never my own.
  * `replies` are my replies in chats (today.ts: Replied).
  */
-export function birthdays(life: Pick<Life, 'months' | 'people'>, replies: Replied = []): Map<string, Birthday> {
+export function birthdays(life: Pick<Life, 'months' | 'people'> & Partial<Pick<Life, 'born'>>, replies: Replied = []): Map<string, Birthday> {
   const asked = new Map<string, string | null>();
   return birthdaysOf(birthdaysTold(life, replies), (name) => {
     if (!asked.has(name)) asked.set(name, personNamed(life.people, name));
@@ -167,13 +167,14 @@ export function birthdays(life: Pick<Life, 'months' | 'people'>, replies: Replie
 }
 
 /** Every line of my life that tells a birthday, whoever it is about: the slow part, the same whatever I mark. */
-function birthdaysTold(life: Pick<Life, 'months' | 'people'>, replies: Replied): Found[] {
+function birthdaysTold(life: Pick<Life, 'months' | 'people'> & Partial<Pick<Life, 'born'>>, replies: Replied): Found[] {
   const lines: BirthdayLine[] = [];
   for (const month of life.months.values()) {
     for (const [day, text] of month.calendar) lines.push({ day, kind: 'calendar', text });
     for (const note of month.notes) lines.push({ day: note.date, kind: 'my note', text: note.title });
     for (const [day, where, text] of month.posts) lines.push({ day, kind: `${where} post`, text });
   }
+  for (const [person, day] of life.born ?? []) lines.push({ day, kind: 'contact', text: person + CONTACT });
   for (const [day, person, , reply] of replies) lines.push({ day, kind: 'chat', text: reply, person });
   const asked = new Map<string, string | null>(); // a name → the person in my chats, worked out once
   const named = (name: string) => {
@@ -205,7 +206,7 @@ const NO_REPLIES: Replied = [];
  * The lines that tell a birthday, found once per life and its replies and kept while they last: reading twenty thousand
  * replies takes a moment, so People asks for them after it shows, and a person's page then finds them ready.
  */
-export function birthdaysFound(life: Pick<Life, 'months' | 'people'>, replies: Replied = NO_REPLIES): Found[] {
+export function birthdaysFound(life: Pick<Life, 'months' | 'people'> & Partial<Pick<Life, 'born'>>, replies: Replied = NO_REPLIES): Found[] {
   let byReplies = keptBirthdays.get(life);
   if (!byReplies) keptBirthdays.set(life, (byReplies = new WeakMap()));
   let found = byReplies.get(replies);

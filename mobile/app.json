@@ -18,10 +18,13 @@
         "NSAppTransportSecurity": {
           "NSAllowsLocalNetworking": true
         },
-        "NSHealthShareUsageDescription": "Selfkeeper reads sleep, steps, mood and cycle to show them on the days of your life. It only reads, and nothing leaves your phone.",
+        "NSHealthShareUsageDescription": "Selfkeeper reads sleep, steps, workouts, mood and cycle to show them on the days of your life. It only reads, and nothing leaves your phone.",
         "NSHealthUpdateUsageDescription": "Selfkeeper never writes to Health.",
         "NSCalendarsFullAccessUsageDescription": "Selfkeeper reads your events to show them on the days of your life, and what is next today. It changes nothing in your calendar and sends your events nowhere.",
         "NSCalendarsUsageDescription": "Selfkeeper reads your events to show them on the days of your life, and what is next today. It changes nothing in your calendar and sends your events nowhere.",
+        "NSRemindersFullAccessUsageDescription": "Selfkeeper reads the reminders you ticked off to show them on the days of your life, and the ones due today. It changes nothing in Reminders and sends them nowhere.",
+        "NSRemindersUsageDescription": "Selfkeeper reads the reminders you ticked off to show them on the days of your life, and the ones due today. It changes nothing in Reminders and sends them nowhere.",
+        "NSContactsUsageDescription": "Selfkeeper reads the birthdays and phone numbers of the people in your chats, to show when their birthday is and to let you call them. It changes nothing in your contacts and sends them nowhere.",
         "LSSupportsOpeningDocumentsInPlace": false,
         "CFBundleDocumentTypes": [
           {
@@ -32,6 +35,7 @@
               "public.zip-archive",
               "com.pkware.zip-archive",
               "public.plain-text",
+              "net.daringfireball.markdown",
               "public.json",
               "public.comma-separated-values-text",
               "com.apple.ical.ics",
@@ -91,6 +95,7 @@
       "./plugins/with-android-signing.js",
       "./plugins/with-home-network.js",
       "./plugins/with-on-device-model.js",
+      "./plugins/with-shortcuts.js",
       "expo-font",
       [
         "expo-local-authentication",
