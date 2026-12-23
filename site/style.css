@@ -320,6 +320,7 @@ main.text h1 { font-size: 2.3rem; font-size: clamp(2.1rem, 5vw, 3.6rem); line-he
 main.text h2 { font-size: 1.6rem; line-height: 1.15; letter-spacing: -.03em; margin: 2em 0 .55em; }
 main.text p, main.text li { margin: 0 0 .85em; }
 main.text ul { padding-left: 1.2em; margin: 0 0 1em; list-style: disc; }
+main.text ol { padding-left: 1.4em; margin: 0 0 1em; list-style: decimal; }
 main.text .date { opacity: .8; margin: 1.2em 0 2em; }
 .lost { background: var(--night); color: var(--night-ink); --n: calc(var(--pic) * 1.72); }
 .lost main { position: relative; min-height: calc(100vh - var(--bar)); display: grid; align-content: start; justify-items: start; gap: 1.4rem; padding-top: 12vh; }

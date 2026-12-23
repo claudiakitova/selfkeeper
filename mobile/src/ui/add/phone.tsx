@@ -23,6 +23,8 @@ export function ComesByItself({ photos }: { photos: boolean }) {
   const all = access === 'all' || (!some && !canReadPhotos);
   if (source === 'sample') return null;
   const rows = WHAT.filter((what) => phone.can[what]);
+  // until there are shortcuts to add, the row shows only when something already came through one
+  const shortcuts = phone.canShortcut && (SHORTCUTS_OUT || shortcutsLine(phone.shortcuts) !== null);
   if (!rows.length && !photos) return null;
   return (
     <>
@@ -48,7 +50,7 @@ export function ComesByItself({ photos }: { photos: boolean }) {
               tint={tint}
               title={title}
               detail={on ? (what === 'health' && phone.askAgain ? 'Workouts can come in too' : 'What is new comes in by itself') : detail}
-              last={i === rows.length - 1 && !phone.canShortcut}
+              last={i === rows.length - 1 && !shortcuts}
               onPress={() => goTo(`/${what}`)}
               arrow={on}
               right={
@@ -63,7 +65,7 @@ export function ComesByItself({ photos }: { photos: boolean }) {
             />
           );
         })}
-        {phone.canShortcut ? (
+        {shortcuts ? (
           <Row
             icon="message"
             tint="note"
@@ -216,6 +218,7 @@ function shortcutsLine({ messages, notes }: { messages: unknown[]; notes: unknow
 }
 
 const SHORTCUTS = 'https://selfkeeper.app/shortcuts/'; // site/build.py makes this page
+const SHORTCUTS_OUT: boolean = false; // true once that page has shortcuts that were tried on an iPhone
 const FINDS_MESSAGES = 26; // the iPhone's Shortcuts can find messages from this version on
 
 export function ShortcutsPage() {
@@ -288,7 +291,7 @@ export function ShortcutsPage() {
         <T kind="small">2. In Shortcuts I tap it, and the phone asks if it may hand them to Selfkeeper.</T>
         <T kind="small">3. I come back here, and they are in.</T>
         <T kind="small" soft>
-          In Shortcuts, under Automation, it can also run by itself every day. What came before counts once.
+          I can run it again any day. What came before counts once.
         </T>
       </Card>
       {messages.length || notes.length ? <Button title="Take them out" kind="plain" onPress={drop} /> : null}

@@ -41,7 +41,11 @@ class Site(unittest.TestCase):
     def test_the_page_for_the_apps_shortcuts_has_only_links_that_are_there(self):
         app = (ROOT / "mobile" / "src" / "ui" / "add" / "phone.tsx").read_text(encoding="utf-8")
         self.assertIn(f"{build.ADDRESS}/shortcuts/", app)  # the address the app opens
-        self.assertIn("aren't here yet", (self.out / "shortcuts" / "index.html").read_text(encoding="utf-8"))
+        now = (self.out / "shortcuts" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("aren't here yet", now)
+        self.assertIn('href="/#computer">Get the computer app</a>', now)  # the way that works until then
+        self.assertIn('id="computer"', (self.out / "index.html").read_text(encoding="utf-8"))
+        self.assertIn("const SHORTCUTS_OUT: boolean = false;", app)  # and the app's row waits for them too
         with mock.patch.object(build, "SHORTCUTS", {"messages": "https://www.icloud.com/shortcuts/1", "notes": None}):
             page = build.shortcuts_page()
         self.assertIn('href="https://www.icloud.com/shortcuts/1">Get the shortcut for messages</a>', page)
