@@ -38,7 +38,7 @@
     if (by > 0) scrollBy({ top: by, behavior: calm.matches ? 'auto' : 'smooth' });
   });
 
-  // The years: choose one and the view travels to it, longer for a long way. A swipe is the browser's own.
+  // The years: choose one and the view travels to it, longer for a long way. A swipe moves it by hand.
   const road = document.querySelector('.road');
   if (!road) return;
   const years = [...road.children];
@@ -55,7 +55,7 @@
     // style.css says what can stand in the middle: a year, or on a phone each half of the two wide ones
     const end = road.scrollWidth - road.clientWidth;
     const left = road.getBoundingClientRect().left - road.scrollLeft;
-    places = [...road.querySelectorAll('li, .view, .trip, .stop')].filter((part) => getComputedStyle(part).scrollSnapAlign.includes('center')).map((part) => {
+    places = [...road.querySelectorAll('.road > li, .view, .trip, .stop')].filter((part) => getComputedStyle(part).scrollSnapAlign.includes('center')).map((part) => {
       const box = part.getBoundingClientRect();
       return { at: Math.max(0, Math.min(end, box.left - left + (box.width - road.clientWidth) / 2)), year: years.indexOf(part.closest('.road > li')) };
     });
@@ -88,7 +88,7 @@
   function stop() {
     cancelAnimationFrame(trip);
     trip = 0;
-    road.style.scrollSnapType = '';
+    road.style.scrollSnapType = road.style.overflowX = '';
   }
   function go(place) {
     stop();
@@ -108,7 +108,21 @@
   }
 
   road.addEventListener('scroll', () => requestAnimationFrame(show), { passive: true });
-  road.addEventListener('touchstart', stop, { passive: true });
+  // One swipe is one step, even a slow one across the two wide years, where the browser would slide back.
+  let touch = null;
+  road.addEventListener('touchstart', (event) => {
+    stop();
+    touch = event.touches.length === 1 ? { place: here, from: road.scrollLeft } : null;
+  }, { passive: true });
+  road.addEventListener('touchend', () => {
+    if (!touch) return;
+    const by = road.scrollLeft - touch.from;
+    const to = touch.place + Math.sign(by);
+    touch = null;
+    if (Math.abs(by) < 40 || calm.matches || !places[to]) return;
+    go(to);
+    if (trip) road.style.overflowX = 'hidden'; // stops the browser's own slide
+  }, { passive: true });
   road.addEventListener('wheel', stop, { passive: true });
   road.addEventListener('keydown', (event) => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;

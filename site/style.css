@@ -166,10 +166,10 @@ img { display: block; max-width: 100%; height: auto; }
 .step svg { display: block; width: 24px; height: 24px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .step:hover { background: var(--ink); color: var(--paper); }
 .step:disabled { opacity: .35; background: none; color: inherit; cursor: default; }
-.road { position: relative; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.road { position: relative; overscroll-behavior-x: contain; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 .road::-webkit-scrollbar { display: none; }
 .road:focus-visible { outline-offset: -3px; }
-.road li { position: relative; flex: none; display: flex; flex-direction: column; min-width: 24rem; padding: 0 1.8rem; scroll-snap-align: center; scroll-snap-stop: always; }
+.road > li { position: relative; flex: none; display: flex; flex-direction: column; min-width: 24rem; padding: 0 1.8rem; scroll-snap-align: center; scroll-snap-stop: always; }
 .view { position: relative; align-self: flex-start; --v: calc(var(--h) * var(--k) * var(--a)); width: var(--v); margin-top: calc(var(--h) - var(--v) / var(--a)); }
 .view > img:first-child { width: 100%; }
 .gull { position: absolute; left: 15.6%; top: 3.2%; width: 19.1%; }
@@ -186,7 +186,7 @@ img { display: block; max-width: 100%; height: auto; }
 #y2021 .told { grid-column: 1 / -1; max-width: 40rem; }
 .trip .name { font-size: 1.6rem; font-size: clamp(1.5rem, 2.3vw, 2.1rem); font-weight: 750; line-height: 1.1; letter-spacing: -.03em; text-wrap: balance; }
 .trip ul { margin-top: 1rem; }
-.road .trip li { display: block; min-width: 0; padding: .6rem 0; border-top: 2px solid var(--rule); font-size: 1.2rem; font-weight: 650; line-height: 1.25; }
+.trip li { display: block; min-width: 0; padding: .6rem 0; border-top: 2px solid var(--rule); font-size: 1.2rem; font-weight: 650; line-height: 1.25; }
 .trip li small { display: block; font-weight: 400; }
 
 /* ---------- 9. people: the picture on one page, their words on the other ---------- */
@@ -325,7 +325,7 @@ main.text .date { opacity: .8; margin: 1.2em 0 2em; }
   .js .step { display: none; }
   .rule a { font-size: 1rem; }
   /* on a phone one year fills the screen. Two years take two screens: Lisbon and what she wrote there, Mira and what she looks at */
-  .road li { min-width: 0; padding: 0 3vw; }
+  .road > li { min-width: 0; padding: 0 3vw; }
   .view { --v: min(86vw, calc(var(--h) * var(--k) * var(--a))); align-self: center; }
   .road .far { scroll-snap-align: none; }
   .far .stop, #y2021 .view, #y2021 .trip { scroll-snap-align: center; }
@@ -424,7 +424,7 @@ main.text .date { opacity: .8; margin: 1.2em 0 2em; }
   .answers { display: block; } .answer { visibility: visible; display: block; } .wide { height: auto; justify-content: flex-start; } .wide img { height: 90pt !important; width: auto; }
   .questions { margin-bottom: 8pt; } .questions label { min-height: 0; padding: 2pt 0 !important; border: 0 !important; font-size: 11pt; } .blank { height: auto; border: 0; }
   .road { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8pt; padding: 0 var(--pad); overflow: visible; }
-  .road li, #y2021 { display: block; min-width: 0; padding: 0; } .view { width: auto; margin: 0; } .view img { height: 110pt; width: auto !important; max-width: 100%; object-fit: contain; object-position: 0 100%; } .trip { margin-top: 6pt; } .told { position: static; display: block; width: auto; min-height: 0; padding: 4pt 0; opacity: 1 !important; visibility: visible !important; }
+  .road > li, #y2021 { display: block; min-width: 0; padding: 0; } .view { width: auto; margin: 0; } .view img { height: 110pt; width: auto !important; max-width: 100%; object-fit: contain; object-position: 0 100%; } .trip { margin-top: 6pt; } .told { position: static; display: block; width: auto; min-height: 0; padding: 4pt 0; opacity: 1 !important; visibility: visible !important; }
   .view img { transform: none !important; }
   li, figure, .print { break-inside: avoid; }
   .wait li, .wait p { opacity: 1 !important; transform: none !important; }
