@@ -33,8 +33,8 @@
   // After a question is chosen, its answer is brought into view if it stands below the edge of the screen.
   const ask = document.querySelector('.ask fieldset');
   if (ask) ask.addEventListener('change', () => {
-    const place = ask.getBoundingClientRect();
-    const by = Math.min(place.bottom + 16 - innerHeight, place.top - (small.matches ? 12 : bar.offsetHeight + 12));
+    const from = small.matches ? ask.querySelector('.questions') : ask; // on a phone the questions stand under the heading
+    const by = Math.min(ask.getBoundingClientRect().bottom + 16 - innerHeight, from.getBoundingClientRect().top - (small.matches ? 12 : bar.offsetHeight + 12));
     if (by > 0) scrollBy({ top: by, behavior: calm.matches ? 'auto' : 'smooth' });
   });
 
@@ -71,11 +71,15 @@
     const chosen = !trip && places[wanted] && Math.abs(places[wanted].at - x) < 2 ? places[wanted] : null;
     const at = chosen ? chosen.year : a.year + (b.year - a.year) * part;
     here = places.indexOf(chosen || (part < 0.5 ? a : b));
-    years.forEach((year) => {
+    years.forEach((year, i) => {
       const from = year.offsetLeft - x - wide / 2; // the middle of the screen, from this year's left edge
       const away = Math.max(from, -from - year.offsetWidth, 0) / wide;
-      const words = year.lastElementChild;
-      words.style.opacity = small.matches ? Math.max(0, 1 - away * 3).toFixed(2) : '';
+      // On a phone the words fade as their year leaves. On a computer a neighbor's words step back when the window's edge would cut them.
+      if (small.matches) year.lastElementChild.style.opacity = Math.max(0, 1 - away * 3).toFixed(2);
+      else year.querySelectorAll('.told, .trip').forEach((words) => {
+        const left = year.offsetLeft + words.offsetLeft - x;
+        words.style.opacity = i === Math.round(at) || (left >= 0 && left + words.offsetWidth <= wide) ? '' : 0;
+      });
       year.classList.toggle('seen', away < 0.1);
       if (gull && !calm.matches && year.contains(gull)) gull.style.transform = `translate(${Math.max(-60, Math.min(60, (from + year.offsetWidth / 2) / wide * 90)).toFixed(1)}%, ${(Math.abs(from + year.offsetWidth / 2) / wide * -30).toFixed(1)}%)`;
     });
@@ -138,8 +142,24 @@
   back.hidden = on.hidden = false;
   back.addEventListener('click', () => go(here - 1));
   on.addEventListener('click', () => go(here + 1));
-  addEventListener('resize', () => { const year = now; stop(); measure(); road.scrollLeft = places[placeOf(year)].at; show(); });
+  // A phone's browser also says "resize" each time its own bar comes or goes: the row is as it was then, and stays where it is.
+  let size = '';
+  const sized = () => `${road.clientWidth} ${road.scrollWidth}`;
+  const fit = () => {
+    if (sized() === size) return;
+    const [year, place, count] = [now, here, places.length];
+    stop();
+    measure();
+    size = sized();
+    road.scrollLeft = places[places.length === count ? place : placeOf(year)].at;
+    show();
+  };
+  addEventListener('resize', fit);
   measure();
+  size = sized();
   road.scrollLeft = places[placeOf(2)].at; // it opens on 2021, with Lisbon beside it and years on both sides
   show();
+  // The row changes without a "resize" too: when the letters come, and when the page gets its scroll bar.
+  if (document.fonts) document.fonts.ready.then(fit);
+  if ('ResizeObserver' in window) new ResizeObserver(fit).observe(road);
 })();

@@ -15,10 +15,26 @@ On Android:
 
 ## 1. Try it on your Android phone (free)
 
-Every pull request that changes the app builds a test version.
+Selfkeeper is available for testers on Google Play. You need an Android phone and a few minutes.
 
-1. On GitHub, open the pull request's checks, or the latest **android-app** run in the Actions tab, and download **Selfkeeper-android** under Artifacts. You need to be signed in to GitHub.
-2. Unzip it, send `Selfkeeper-0.2.0.apk` to your phone, and open it there. The first time, Android asks you to allow installing apps from your browser or Files.
+1. Join [the testers group](https://groups.google.com/g/selfkeeper-testers) with the Google account that's on your phone.
+2. On the phone, open [this page](https://play.google.com/apps/testing/io.github.claudiakitova.selfkeeper) and tap "Become a tester".
+3. Install Selfkeeper from the Google Play page that opens next.
+4. Please keep it installed for two weeks and open it once in a while: Google asks for that before a new app can be on Google Play for everyone.
+
+If something doesn't work, please [tell me](https://github.com/claudiakitova/selfkeeper/issues), without your own data in it.
+
+### The newest changes, before they are on Google Play
+
+GitHub builds a test version from every change to the app.
+
+1. Sign in to [GitHub](https://github.com/login). An account is free, and GitHub gives the file only to people who are signed in.
+2. Open [the list of Android builds](https://github.com/claudiakitova/selfkeeper/actions/workflows/android.yml?query=is%3Asuccess) and choose the first one.
+3. At the bottom of that page, under Artifacts, press **Selfkeeper-android**. A zip file downloads.
+4. Unzip it and open the file inside, `Selfkeeper-` with the version and `.apk`, on your phone. If you downloaded it on a computer, send it to your phone first.
+5. The first time, Android asks you to allow installing apps from your browser or Files. Allow it and press Install.
+
+GitHub keeps each test version for 14 days. If Selfkeeper-android isn't there, a newer one comes with the next change to the app.
 
 The test version is signed with Android's shared test key. Before installing a real version over it, remove the test version, because Android updates an app only with the same key.
 
