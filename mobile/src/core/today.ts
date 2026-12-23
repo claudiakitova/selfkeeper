@@ -7,7 +7,7 @@ import type { Life, Note, Person } from './life.ts';
 import { plans, type Replied } from './moments.ts';
 import { chatsEnd, firstName } from './person.ts';
 import type { Next } from './progress.ts';
-import { birthdayIn, birthdaysIn, byTrust, type BirthdayLine, type Found } from './birthdays.ts';
+import { birthdayIn, birthdaysIn, byTrust, CONTACT, type BirthdayLine, type Found } from './birthdays.ts';
 import { casefold } from './text.ts';
 import { inCare } from './chapters.ts';
 import { whoIsMeant } from './kin.ts';
@@ -148,6 +148,7 @@ export function yearlyDates(life: Life, today: string, replies: Replied = [], me
     for (const note of month.notes) if (note.date.length === 10) lines.push({ day: note.date, kind: 'my note', text: note.title });
     for (const [day, where, text] of month.posts) lines.push({ day, kind: `${where} post`, text });
   }
+  for (const [person, day] of life.born ?? []) lines.push({ day, kind: 'contact', text: person + CONTACT });
   for (const [day, person, , reply] of replies) lines.push({ day, kind: 'chat', text: reply, person });
   const asked = new Map<string, string | null>(); // a name → the person in my chats, worked out once
   const named = (name: string) => {
@@ -295,17 +296,17 @@ export type BackInTouch = { name: string; title: string; detail: string };
 /**
  * One person to get back in touch with: one to one, at least 50 messages, and the last one more than six months
  * before the end of my chats with them (not before today: when the copies are old, everyone would look lost, and photos
- * come in by themselves, so they say nothing about chats). The one I wrote most with first; each week the next. Never
+ * come in by themselves, so they say nothing about chats). Another one each day and each time I open the app (`turn`). Never
  * someone I marked gone or quiet (`mine`), nor one whose last message falls in a year or month I handle with care. Null
  * when nobody fits. `ends` is how far my chats go. "We last wrote in" is said only while they reach the last three
  * months; before that it is only the last message I have.
  */
-export function backInTouch(life: Life, today: string, mine: Mine = {}, ends: ChatEnds = null): BackInTouch | null {
+export function backInTouch(life: Life, today: string, mine: Mine = {}, ends: ChatEnds = null, turn = 0): BackInTouch | null {
   // nor someone whose last message is in a time I handle with care: the line would name that month
   const people = quiet(life.people, ends).filter((p) => speaksToday(mine, p.name) && !inCare(mine, p.last));
   if (!people.length) return null;
-  const week = Math.floor((dayNumber(today) + 3) / 7); // weeks start on a Monday
-  const person = people[((week % people.length) + people.length) % people.length];
+  const n = dayNumber(today) + turn;
+  const person = people[((n % people.length) + people.length) % people.length];
   const fresh = endWith(life.people, ends)(person.name) >= addMonths(today, -STALE);
   return {
     name: person.name,

@@ -6,20 +6,23 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { joined } from '../../core/dates.ts';
 import type { Life, Person } from '../../core/life.ts';
 import { chatName, findPeople } from '../../core/me.ts';
 import {
   joining,
+  joiningAll,
   joins,
   joinWords,
+  laterKey,
   notSameKey,
+  oneQuestion,
   otherNames,
   pairsOf,
   sameLine,
   sameSuggestions,
   suggestWords,
   takeApart,
-  type Maybe,
 } from '../../core/same.ts';
 import { Avatar, Button, Card, Group, T } from '../kit';
 import { useLife } from '../LifeContext';
@@ -191,39 +194,37 @@ function Side({ person, stacked }: { person: Person; stacked: boolean }) {
 }
 
 /**
- * On People, under My people: "Same person?" with one likely pair at a time, "Yes, the same", "No" (never asked again)
- * and "Later" (the next pair; this one comes back next time). Nothing is joined without my tap. Shows nothing when there
- * is no pair to ask about.
+ * On People, under My people: "Same person?" about one person at a time, with every name spelled the same on one card:
+ * "Yes, the same", "No" (never asked again) and "Later" (asked again in a month). Nothing is joined without my tap. Shows
+ * nothing when there is nobody to ask about.
  */
 export function SameCard({ life, stacked }: { life: Life; stacked: boolean }) {
-  const { mine, setMine } = useLife();
-  const [later, setLater] = useState<Set<string>>(() => new Set());
+  const { mine, setMine, today } = useLife();
   // the pairs are worked out once per life; what I said is only a filter over them
   const pairs = pairsOf(life);
-  const ask = useMemo(() => sameSuggestions(pairs, mine, later), [pairs, mine, later]);
   const byName = useMemo(() => new Map(life.people.map((p) => [p.name, p] as const)), [life]);
-  const pair: Maybe | undefined = ask.find((p) => byName.has(p.keep) && byName.has(p.join));
-  if (!pair) return null;
-  const keep = byName.get(pair.keep) as Person;
-  const other = byName.get(pair.join) as Person;
-  const key = notSameKey(pair.keep, pair.join);
-  const both = `${chatName(keep)} and ${chatName(other)}`;
+  const question = useMemo(() => oneQuestion(sameSuggestions(pairs, mine, today).filter((p) => byName.has(p.keep) && byName.has(p.join))), [pairs, mine, today, byName]);
+  if (!question) return null;
+  const { keep, join } = question;
+  const people = [keep, ...join].map((name) => byName.get(name) as Person);
+  const all = joined(people.map(chatName));
 
   return (
     <Card style={{ gap: 10 }}>
       <T kind="subheading" header>
         Same person?
       </T>
-      <T kind="small">The same name in two of my chats may be one person:</T>
-      <Side person={keep} stacked={stacked} />
-      <Side person={other} stacked={stacked} />
+      <T kind="small">{`${join.length > 1 ? 'These names' : 'These two names'} in my chats may be one person:`}</T>
+      {people.map((person) => (
+        <Side key={person.name} person={person} stacked={stacked} />
+      ))}
       <T kind="small" soft>
-        {suggestWords(pair)}
+        {suggestWords({ keep, join: join[0] })}
       </T>
-      <Button title="Yes, the same" onPress={() => joining(mine, pair.join, pair.keep).forEach(([k, words]) => setMine(k, words))} />
+      <Button title="Yes, the same" onPress={() => joiningAll(mine, join, keep).forEach(([k, words]) => setMine(k, words))} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 24 }}>
-        <Quiet title="No" label={`No, ${both} are two different people`} onPress={() => setMine(key, 'yes')} />
-        <Quiet title="Later" label={`Ask about ${both} later`} onPress={() => setLater(new Set([...later, key]))} />
+        <Quiet title="No" label={`No, ${all} are different people`} onPress={() => join.forEach((name) => setMine(notSameKey(keep, name), 'yes'))} />
+        <Quiet title="Later" label={`Ask about ${all} in a month`} onPress={() => join.forEach((name) => setMine(laterKey(keep, name), today))} />
       </View>
     </Card>
   );

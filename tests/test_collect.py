@@ -5,6 +5,7 @@ Everything here is made up.
     python -m unittest tests.test_collect
 """
 import hashlib
+import json
 import os
 import plistlib
 import shutil
@@ -20,6 +21,7 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "toolkit" / "selfkeeper"))
+import ask  # noqa: E402
 import collect  # noqa: E402
 import iphone  # noqa: E402
 import selfkeeper  # noqa: E402
@@ -75,6 +77,23 @@ CREATE TABLE ZWACHATSESSION (Z_PK INTEGER PRIMARY KEY, ZCONTACTJID VARCHAR, ZPAR
 CREATE TABLE ZWAMESSAGE (Z_PK INTEGER PRIMARY KEY, ZCHATSESSION INTEGER, ZISFROMME INTEGER, ZMESSAGEDATE TIMESTAMP,
                          ZMESSAGETYPE INTEGER, ZSTANZAID VARCHAR, ZTEXT VARCHAR);
 """
+CALLS = """
+CREATE TABLE ZCALLRECORD (Z_PK INTEGER PRIMARY KEY, ZANSWERED INTEGER, ZORIGINATED INTEGER, ZDATE TIMESTAMP, ZDURATION FLOAT, ZADDRESS VARCHAR,
+                          ZNAME VARCHAR, ZSERVICE_PROVIDER VARCHAR);
+"""
+
+
+def calls_rows():
+    phone = "com.apple.Telephony"
+    return [("ZCALLRECORD", [
+        (1, 0, 1, apple_s("2024-03-09"), 725.4, "+15550107777", None, phone),
+        (2, 1, 0, apple_s("2024-03-09", 15), 4000.0, "(555) 010-2345", None, phone),
+        (3, 0, 0, apple_s("2024-03-10"), 0.0, "+15550102345", None, phone),  # nobody picked up
+        (4, 0, 1, apple_s("2024-04-02"), 0.0, b"leo@example.com", None, "com.apple.FaceTime"),
+        (5, 1, 0, apple_s("2024-04-03"), 20.0, "leo@example.com", None, "com.apple.FaceTime"),
+        (6, 1, 0, apple_s("2024-04-04"), 60.0, "+15559990000", "Some Shop", phone),  # not in my contacts
+        (7, 1, 0, apple_s("2024-04-05"), 60.0, None, None, phone),  # a hidden number
+    ])]
 
 
 def messages_rows():
@@ -141,6 +160,27 @@ class Databases(unittest.TestCase):
         self.assertEqual(life.sent["2024-03"], 1 + 2 + 1)
         page = selfkeeper.render(life, "test")
         self.assertNotIn("555", page)
+
+    def test_calls_with_people_in_my_contacts(self):
+        database(self.root / "iphone-2024-06" / "CallHistory.storedata", CALLS, calls_rows()).close()
+        database(self.root / "iphone-2024-07" / "CallHistory.storedata", CALLS, calls_rows()).close()  # a newer copy of the same calls
+        life = selfkeeper.build(self.root, [])
+        self.assertEqual({month: sorted(items) for month, items in life.did.items()}, {
+            "2024-03": [("2024-03-09", "call", "Anna Berg called, 1 h 7 min"), ("2024-03-09", "call", "Called Mom, 12 min"),
+                        ("2024-03-10", "call", "Missed a call from Anna Berg")],
+            "2024-04": [("2024-04-02", "call", "Called Leo Hart"), ("2024-04-03", "call", "Leo Hart called, under a minute")]})
+        self.assertEqual(life.read["calls"], 5)
+        page = selfkeeper.render(life, "test")
+        self.assertIn("Called Mom, 12 min", page)
+        self.assertNotIn("555", page)
+        self.assertNotIn("Some Shop", page)
+        self.assertIn({"day": "2024-03-09", "kind": "call", "text": "Called Mom, 12 min"}, ask.records(life))
+
+    def test_calls_are_in_the_file_for_the_phone(self):
+        self.assertNotIn("did", selfkeeper.snapshot(selfkeeper.build(self.root, [])))  # nothing about calls when there are none
+        database(self.root / "iphone-2024-06" / "CallHistory.storedata", CALLS, calls_rows()).close()
+        kept = json.loads(json.dumps(selfkeeper.snapshot(selfkeeper.build(self.root, []))))
+        self.assertIn(["2024-04-02", "call", "Called Leo Hart"], dict(kept["did"])["2024-04"])
 
     def test_an_older_copy_counts_each_message_once(self):
         older = self.root / "iphone-2024-01.zip"  # an older copy, zipped: read from inside the zip
@@ -219,7 +259,7 @@ class Backups(unittest.TestCase):
         folder = self.exports / "iphone-2026-12"
         self.assertEqual(Path(result["folder"]), folder)
         self.assertEqual(result["copied"], ["WhatsApp", "contacts", "messages"])
-        self.assertEqual((result["messages"], result["whatsapp"]), (8, 8))  # the rows still in the journal came along
+        self.assertEqual((result["messages"], result["whatsapp"], result["calls"]), (8, 8, 0))  # the rows still in the journal came along
         self.assertFalse((folder / "sms.db-wal").exists())  # one self-contained file
         self.assertIn("00008110-000A", (folder / iphone.ABOUT).read_text(encoding="utf-8"))
         life = selfkeeper.build(self.exports, [])
@@ -274,7 +314,9 @@ class Backups(unittest.TestCase):
         with self.assertRaisesRegex(iphone.Problem, "encrypted"):
             iphone.copy_backup(found[0], self.exports, progress=lambda text: None)
         sources = {"Library/SMS/sms.db": self.sources / "sms.db", "Library/SMS/sms.db-wal": self.sources / "sms.db-wal",
-                   "Library/AddressBook/AddressBook.sqlitedb": self.sources / "AddressBook.sqlitedb"}
+                   "Library/AddressBook/AddressBook.sqlitedb": self.sources / "AddressBook.sqlitedb",
+                   "Library/CallHistoryDB/CallHistory.storedata": self.sources / "CallHistory.storedata"}
+        database(self.sources / "CallHistory.storedata", CALLS, calls_rows()).close()
 
         class IncorrectPassphraseError(ValueError):
             pass
@@ -305,7 +347,7 @@ class Backups(unittest.TestCase):
         with self.assertRaisesRegex(iphone.Problem, "didn't open"):
             iphone.copy_backup(found[0], self.exports, "wrong", progress=lambda text: None)
         result = iphone.copy_backup(found[0], self.exports, "right", progress=lambda text: None, photos=True)
-        self.assertEqual((result["copied"], result["messages"], result["whatsapp"]), (["contacts", "messages"], 8, 0))
+        self.assertEqual((result["copied"], result["messages"], result["whatsapp"], result["calls"]), (["calls", "contacts", "messages"], 8, 0, 7))
         photos = self.exports / "iphone-photos" / "CCCC"
         self.assertEqual(sorted(str(path.relative_to(photos)).replace("\\", "/") for path in photos.rglob("IMG_*")),
                          ["100APPLE/IMG_0001.HEIC", "101APPLE/IMG_0003.JPG"])
@@ -393,6 +435,30 @@ class Downloads(unittest.TestCase):
         self.assertEqual(collect.move(again, self.exports, self.downloads).name, "takeout-20261201T101010Z-001 (2).zip")
         arrived = {service["key"]: service["arrived"] for service in collect.services()}
         self.assertEqual(arrived["google"], time.strftime("%Y-%m-%d"))
+
+    def test_a_second_folder_is_looked_in_too(self):
+        drive = Path(self.folder.name) / "Google Drive" / "Takeout"
+        drive.mkdir(parents=True)
+        copy = self.zipped("takeout-20261201T101010Z-001.zip", ["Takeout/Keep/note.json"]).rename(drive / "takeout-20261201T101010Z-001.zip")
+        self.zipped("my_spotify_data.zip", ["x.json"])
+        with mock.patch.object(collect, "downloads_folder", lambda: self.downloads):
+            self.assertEqual([item["key"] for item in collect.waiting()], ["spotify"])
+            with self.assertRaisesRegex(ValueError, "other folder"):
+                collect.move(copy, self.exports)  # nothing is taken from a folder I didn't choose
+            collect.also_look(drive)
+            self.assertEqual(sorted(item["key"] for item in collect.waiting()), ["google", "spotify"])
+            self.assertTrue(collect.move(copy, self.exports).is_file())
+            self.assertFalse(copy.exists())
+            shutil.rmtree(drive)  # Google Drive isn't running: only Downloads is looked in
+            self.assertEqual([item["key"] for item in collect.waiting()], ["spotify"])
+            collect.also_look(None)
+        self.assertIsNone(collect.load_state()["also"])
+
+    def test_the_second_folder_is_not_my_exports(self):
+        collect.save_state({**collect.load_state(), "folder": str(self.exports)})
+        for wrong in (self.exports, self.exports / "missing"):
+            with self.assertRaisesRegex(ValueError, "where new copies arrive"):
+                collect.also_look(wrong)
 
     def test_moving_to_another_drive(self):
         takeout = self.zipped("takeout-20261201T101010Z-001.zip", ["Takeout/Keep/note.json"])

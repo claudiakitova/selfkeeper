@@ -147,18 +147,18 @@ test('a note I just saved shows on Today, with its day to open', () => {
   assert.equal(savedNote({ id: 'c', date: '2027-02', title: 'Japan again', note: '' }, '2026-12-13').link, 'Open February 2027');
 });
 
-test('someone to get back in touch with: by the end of my data, one to one, the same all week', () => {
+test('someone to get back in touch with: by the end of my data, one to one, another each day and each time I open the app', () => {
   const card = backInTouch(life, '2026-12-13');
   assert.deepEqual(card, { name: 'Daniel Ross', title: 'Write to Daniel Ross', detail: 'The last message I have is from June 2024' });
   // my chats go up to these days, so it is true that we haven't written since
   assert.equal(backInTouch(life, '2025-09-13')?.detail, 'We last wrote in June 2024');
   // Sofia's last message is four days before the end of the data, the book club is a group: never them
   for (let n = 0; n < 60; n++) assert.equal(backInTouch(life, new Date(Date.UTC(2026, 0, 1 + n)).toISOString().slice(0, 10))?.name, 'Daniel Ross');
-  // two people who fit: one a week, the one I wrote most with in its turn
+  // two people who fit: they take turns by the day
   const two = { ...life, people: [...life.people, { name: 'Eva Stone', first: '2019-02-01', last: '2023-01-10', messages: 400, mine: 200, busiest: '2020', group: false }] };
-  const weeks = [0, 7, 14, 21].map((n) => backInTouch(two, new Date(Date.UTC(2026, 11, 14 + n)).toISOString().slice(0, 10))?.name);
-  assert.deepEqual(new Set(weeks), new Set(['Eva Stone', 'Daniel Ross']));
-  assert.equal(backInTouch(two, '2026-12-14')?.name, backInTouch(two, '2026-12-20')?.name, 'Monday to Sunday is one week');
+  const days = [0, 1, 2, 3].map((n) => backInTouch(two, new Date(Date.UTC(2026, 11, 14 + n)).toISOString().slice(0, 10))?.name);
+  assert.deepEqual(new Set(days), new Set(['Eva Stone', 'Daniel Ross']));
+  assert.notEqual(backInTouch(two, '2026-12-14')?.name, backInTouch(two, '2026-12-14', {}, null, 1)?.name, 'and each time I open the app');
   assert.equal(backInTouch(buildLife([], [], [], towns), '2026-12-13'), null);
 });
 

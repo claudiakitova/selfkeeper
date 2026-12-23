@@ -20,22 +20,22 @@ import { useLife } from '../LifeContext';
 import { useColors } from '../theme';
 
 /** Today's questions for the life on the phone, kept while the app is open: coming back to Me makes nothing again. */
-let kept: { life: Life; day: string; mine: Mine; questions: string[] } | null = null;
+let kept: { life: Life; day: string; mine: Mine; opens: number; questions: string[] } | null = null;
 
 function useQuestions(): string[] {
-  const { life, files, notes, mine, source } = useLife();
+  const { life, files, notes, mine, source, opens } = useLife();
   const [questions, setQuestions] = useState<string[]>(() => (kept && kept.life === life ? kept.questions : []));
   useEffect(() => {
     if (!life) return undefined;
     const day = localDay(Date.now());
     const wait = setTimeout(() => {
       // a line typed on Me changes `mine`; the questions stay as they are unless a mark of mine changed
-      const same = kept && kept.life === life && kept.day === day && marksOf(kept.mine) === marksOf(mine);
-      if (!kept || !same) kept = { life, day, mine, questions: withAhead(todaysQuestions({ life, files, notes, mine, today: day }), lookAhead(life, files, mine, guessingDay(day, source === 'sample', life.people))) };
+      const same = kept && kept.life === life && kept.day === day && kept.opens === opens && marksOf(kept.mine) === marksOf(mine);
+      if (!kept || !same) kept = { life, day, mine, opens, questions: withAhead(todaysQuestions({ life, files, notes, mine, today: day }), lookAhead(life, files, mine, guessingDay(day, source === 'sample', life.people)), opens) };
       setQuestions(kept.questions);
     }, 0);
     return () => clearTimeout(wait);
-  }, [life, files, notes, mine, source]);
+  }, [life, files, notes, mine, source, opens]);
   return questions;
 }
 

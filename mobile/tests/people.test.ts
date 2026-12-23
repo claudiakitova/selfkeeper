@@ -29,6 +29,7 @@ import {
   whoIs,
   GONE_TYPING,
   diedWords,
+  remembered,
   outOfCare,
   keepTheirWords,
   theirWordsKept,
@@ -104,21 +105,21 @@ test('someone who has died: said by me, with when only if I said it, and undone 
   assert.equal(isGone(mine, 'Grandpa'), false);
 });
 
-test('the line that says it uses my words as I typed them, never "in on" and never a softer word', () => {
-  assert.equal(goneLine(grandpa, 'March 2026'), 'Grandpa died in March 2026.');
-  assert.equal(goneLine(grandpa, '2026'), 'Grandpa died in 2026.');
-  assert.equal(goneLine(grandpa, 'on March 3, 2026.'), 'Grandpa died on March 3, 2026.');
+test('the line that says it uses my words as I typed them, never "in on"', () => {
+  assert.equal(goneLine(grandpa, 'March 2026'), 'Grandpa passed away in March 2026.');
+  assert.equal(goneLine(grandpa, '2026'), 'Grandpa passed away in 2026.');
+  assert.equal(goneLine(grandpa, 'on March 3, 2026.'), 'Grandpa passed away on March 3, 2026.');
   // a day is "on", a month or a year is "in", however I wrote the day
-  assert.equal(goneLine(grandpa, 'March 14, 2026'), 'Grandpa died on March 14, 2026.');
-  assert.equal(goneLine(grandpa, '14 March 2026'), 'Grandpa died on 14 March 2026.');
-  assert.equal(goneLine(grandpa, '2026-03-14'), 'Grandpa died on 2026-03-14.');
-  assert.equal(goneLine(grandpa, '2026-03'), 'Grandpa died in 2026-03.');
-  assert.equal(goneLine(grandpa, 'last spring'), 'Grandpa died last spring.');
-  assert.equal(goneLine(grandpa, 'last spring'), 'Grandpa died last spring.');
-  assert.equal(goneLine(grandpa, 'yesterday'), 'Grandpa died yesterday.');
-  assert.equal(goneLine(grandpa, 'в марте 2026'), 'Grandpa died в марте 2026.');
-  assert.equal(goneLine(grandpa, null), 'Grandpa has died.');
-  assert.equal(goneLine(who('Anna Berg'), null), 'Anna has died.');
+  assert.equal(goneLine(grandpa, 'March 14, 2026'), 'Grandpa passed away on March 14, 2026.');
+  assert.equal(goneLine(grandpa, '14 March 2026'), 'Grandpa passed away on 14 March 2026.');
+  assert.equal(goneLine(grandpa, '2026-03-14'), 'Grandpa passed away on 2026-03-14.');
+  assert.equal(goneLine(grandpa, '2026-03'), 'Grandpa passed away in 2026-03.');
+  assert.equal(goneLine(grandpa, 'last spring'), 'Grandpa passed away last spring.');
+  assert.equal(goneLine(grandpa, 'last spring'), 'Grandpa passed away last spring.');
+  assert.equal(goneLine(grandpa, 'yesterday'), 'Grandpa passed away yesterday.');
+  assert.equal(goneLine(grandpa, 'в марте 2026'), 'Grandpa passed away в марте 2026.');
+  assert.equal(goneLine(grandpa, null), 'Grandpa has passed away.');
+  assert.equal(goneLine(who('Anna Berg'), null), 'Anna has passed away.');
 });
 
 test('kept out of Today, one of my people: my marks, each undone in the same place', () => {
@@ -332,20 +333,19 @@ test('the marks hold: no one gone or quiet, and nothing from a year or a month i
   // where I ask by name: finding him, choosing him, his own page saying it in my words
   assert.deepEqual(findPeople(life.people, 'Grandpa').people.map((p) => p.name), ['Grandpa']);
   assert.deepEqual(findPeople(life.people, 'Daniel').people.map((p) => p.name), ['Daniel Ross']);
-  assert.equal(goneLine(grandpa, goneWhen(mine, 'Grandpa')), 'Grandpa died in March 2026.');
+  assert.equal(goneLine(grandpa, goneWhen(mine, 'Grandpa')), 'Grandpa passed away in March 2026.');
 });
 
-test('saying someone has died is worded as something I do, never as news', () => {
-  assert.deepEqual(diedWords('Anna'), {
-    say: 'Say that Anna has died',
-    back: 'I can take this back here at any time.',
-    ask: 'When Anna died, in my words, if I want to say.',
-    field: 'When Anna died, if I want to say',
+test('saying that someone has passed away: the words of its own page, and who is on it', () => {
+  assert.deepEqual(diedWords(), {
+    back: 'I can take this back at any time.',
+    ask: 'When it was, in my words, if I want to say.',
+    field: 'When it was, if I want to say',
     example: 'For example, March 2024',
-    save: 'Save that Anna has died',
-    change: 'Save when Anna died',
+    save: 'Keep them here',
+    change: 'Save when it was',
   });
-  assert.match(diedWords('Anna').say, /^Say that /);
+  assert.deepEqual(remembered({ 'person:Will:gone': 'yes', 'person:Grandpa:gone': 'March 2026', 'person:Leo Hart:quiet': 'yes' }), ['Grandpa', 'Will']);
 });
 
 test('the number I typed: called while they live, never once I said they have died, back when that was a mistake', () => {

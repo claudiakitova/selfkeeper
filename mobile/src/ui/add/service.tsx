@@ -63,13 +63,15 @@ export function useAsking(on: boolean): { id: string; away: boolean; answer: (as
 export const openerOf = (source: Source): Opener | undefined => (android && source.androidOpen ? source.androidOpen : source.open);
 
 /** Opens where a service's steps start, and remembers it when that is a page where I ask for a copy. */
-export function useOpenSource(): (source: Source) => void {
+export function useOpenSource(): (source: Source, straight?: boolean) => void {
   const { source: life, setOpened } = useLife();
   const busy = useRef(false);
   return useCallback(
-    (source: Source) => {
-      const opener = openerOf(source);
-      if (!opener || busy.current) return;
+    (source: Source, straight = false) => {
+      const where = openerOf(source);
+      if (!where || busy.current) return;
+      // straight to the page where the copy is made: past the app, and here in Selfkeeper, so the app doesn't take it
+      const opener = straight ? { title: where.title, url: where.url } : where;
       busy.current = true;
       const asks = life === 'mine' && asksForIt(source);
       if (asks) setOpened(source.id); // before I leave: afterwards the app may no longer be running
@@ -82,7 +84,19 @@ export function useOpenSource(): (source: Source) => void {
   );
 }
 
-/** "Did I ask for the copy?", in the place of the steps. */
+/** The second button of a service whose app makes the copy: straight to that page, and which step I go on from there. */
+export function Straight({ source, step, onPress }: { source: Source; step: number; onPress: () => void }) {
+  return (
+    <View style={{ gap: 4 }}>
+      <Button title="Go straight to the download page" kind="plain" onPress={onPress} />
+      <T kind="tiny" soft>
+        {`It's ${source.name} on the web, so it may ask me to sign in. There I go on from step ${step}.`}
+      </T>
+    </View>
+  );
+}
+
+/** "Did I ask for the copy?", over the steps: they stay, because I may have come back to read the next one. */
 export function DidIAsk() {
   const asking = useContext(Asking);
   if (!asking) return null;
@@ -263,12 +277,14 @@ export function Steps({ source, read, add, last }: { source: Source; read: boole
   const every = own.some((step) => /\badd it here\b/i.test(step)) ? own : [...own, last];
   // once I've asked, what is left to do is the last step; how to ask is a tap away
   const [all, setAll] = useState(false);
-  const short = !read && state?.status === 'asked' && !all;
+  const back = asking?.id === source.id; // I just came back from there: every step stays in sight
+  const short = !read && state?.status === 'asked' && !all && !back;
   const steps = short ? [last] : every;
-  if (asking?.id === source.id) return <DidIAsk />;
   return (
     <View style={{ gap: 10 }}>
+      {back ? <DidIAsk /> : null}
       {opener ? <Button title={opener.title} kind="plain" onPress={() => open(source)} /> : null}
+      {opener?.straight && !short ? <Straight source={source} step={opener.straight.step} onPress={() => open(source, true)} /> : null}
       {steps.map((step, i) => (
         <View key={step} style={{ flexDirection: 'row', gap: 8 }}>
           {short ? null : (

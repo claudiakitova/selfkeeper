@@ -120,7 +120,7 @@ PAGE = r"""<!doctype html>
       <div class="services" id="services"></div>
     </details>
     <div class="svc">
-      <div class="svc-text"><b>iPhone</b><div class="how">iMessage, texts, every WhatsApp chat and photos, copied from an iPhone backup on this computer</div></div>
+      <div class="svc-text"><b>iPhone</b><div class="how">iMessage, texts, every WhatsApp chat and photos, copied from an iPhone backup on this computer. Calls too, when the backup is encrypted</div></div>
       <div class="svc-actions"><button class="small" id="findBackups">Find backups</button></div>
     </div>
     <div class="hidden" id="backups"></div>
@@ -130,6 +130,7 @@ PAGE = r"""<!doctype html>
     </div>
     <label class="check"><input type="checkbox" id="watch"> Watch my Downloads folder for exports</label>
     <div class="note" id="watchNote">Selfkeeper looks only at file names there. An export goes into your folder only when you press Move to my folder</div>
+    <div class="note" id="alsoRow"><span id="alsoText">Copies that Google puts into your Google Drive by itself can show up here too.</span> <button class="small" id="also">Choose that folder…</button></div>
     <div id="waiting"></div>
     <div class="status" id="collectStatus" style="margin-top:8px"></div>
   </section>
@@ -379,6 +380,17 @@ function watch(on) {
   clearInterval(watchTimer); watchTimer = null; $("waiting").innerHTML = "";
   if (on) { scan(); watchTimer = setInterval(scan, 15000); }
 }
+let alsoOn = false;
+function showAlso(where) {
+  alsoOn = !!where;
+  $("alsoText").textContent = where ? `Also looking in ${where}` : "Copies that Google puts into your Google Drive by itself can show up here too.";
+  $("also").textContent = where ? "Stop looking there" : "Choose that folder…";
+}
+$("also").onclick = async () => {
+  const r = await pywebview.api.also_look(!alsoOn);
+  showAlso(r.also); collectSaid(r.error || "", !!r.error);
+  if ($("watch").checked) scan();
+};
 $("watch").onchange = () => { pywebview.api.set_watch($("watch").checked); watch($("watch").checked); };
 
 window.iphoneProgress = text => { $("collectStatus").className = "status"; $("collectStatus").innerHTML = '<span class="spin"></span>' + text; };
@@ -392,7 +404,8 @@ async function copyPhone(id, button, password, photos) {
   if (r.folder) {
     const parts = [`${n(r.messages)} messages`];
     if (r.whatsapp) parts.push(`${n(r.whatsapp)} WhatsApp messages`);
-    said.push(`Copied ${parts.join(" and ")} into ${r.folder.split(/[\\/]/).pop()}`);
+    if (r.calls) parts.push(`${n(r.calls)} calls`);
+    said.push(`Copied ${parts.join(", ")} into ${r.folder.split(/[\\/]/).pop()}`);
   }
   if (r.photos != null) said.push(r.photos ? `${said.length ? "added" : "Added"} ${n(r.photos)} photo${r.photos === 1 ? "" : "s"} to iphone-photos`
     : `${said.length ? "no" : "No"} new photos (${n(r.photos_before)} were already there)`);
@@ -430,7 +443,7 @@ async function start() {
   $("fold").addEventListener("toggle", () => save("lk.fold", $("fold").open ? "open" : "closed"));
   if (s.folder && !folder) setFolder(s.folder, false);
   if (s.mac) $("macRow").classList.remove("hidden");
-  $("watch").checked = s.watch; watch(s.watch);
+  $("watch").checked = s.watch; watch(s.watch); showAlso(s.also);
 }
 if (window.pywebview && window.pywebview.api && window.pywebview.api.collect_state) start();
 else window.addEventListener("pywebviewready", start);

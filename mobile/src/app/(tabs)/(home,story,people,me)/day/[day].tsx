@@ -16,16 +16,23 @@ import { mineKey, said } from '../../../../core/mine.ts';
 import { calledIn, strangersBorn } from '../../../../core/today.ts';
 import { DayPhotos, DaySection, DaySteps, ReplyLine, WroteLine } from '../../../../ui/day/parts';
 import { goTo } from '../../../../ui/go';
-import { Icon, Screen, T } from '../../../../ui/kit';
+import { Icon, Screen, T, type IconName } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
 import { Fact } from '../../../../ui/parts';
 import { useStory } from '../../../../ui/story/book';
 import { CareGate } from '../../../../ui/story/care';
 import { More } from '../../../../ui/story/more';
-import { space, useColors } from '../../../../ui/theme';
+import { space, useColors, type Hue } from '../../../../ui/theme';
 import { Link } from '../../../../ui/today/Memory';
 import { NameMarks } from '../../../../ui/today/NameMarks';
 import { SectionLabel } from '../../../../ui/today/SectionLabel';
+
+/** How a line of "What I did" looks, by its kind. */
+const DID: Record<string, { label: string; icon: IconName; tint: Hue }> = {
+  workout: { label: 'workout', icon: 'heart', tint: 'people' },
+  call: { label: 'call', icon: 'phone', tint: 'time' },
+  reminder: { label: 'done', icon: 'check', tint: 'book' },
+};
 
 export default function DayScreen() {
   // `opened`: the time in care I already chose to open, carried by a step to the day before or after inside it
@@ -132,6 +139,16 @@ export default function DayScreen() {
         </DaySection>
       ) : null}
 
+      {view.did.length ? (
+        <DaySection label="What I did">
+          {view.did.map((one) => (
+            <Fact key={one.key} label={DID[one.kind].label} icon={DID[one.kind].icon} tint={DID[one.kind].tint}>
+              {one.text}
+            </Fact>
+          ))}
+        </DaySection>
+      ) : null}
+
       {strangers.map((who) => (
         <DaySection key={who} label={`About ${calledIn(who)}`}>
           <NameMarks who={who} />
@@ -139,7 +156,7 @@ export default function DayScreen() {
       ))}
 
       {view.also.length ? (
-        <DaySection label={line || view.places.length || trip || view.photoIds.length || view.wrote.length || view.calendar.length || strangers.length ? 'Also that day' : 'That day'}>
+        <DaySection label={line || view.places.length || trip || view.photoIds.length || view.wrote.length || view.calendar.length || view.did.length || strangers.length ? 'Also that day' : 'That day'}>
           {view.also.map((item) =>
             item.person ? (
               <Pressable

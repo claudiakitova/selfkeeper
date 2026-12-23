@@ -34,6 +34,8 @@ export type DayView = {
   photoIds: string[];
   wrote: Wrote[];
   calendar: string[];
+  /** workouts, calls, and reminders I ticked off */
+  did: { key: string; kind: string; text: string }[];
   /** a first message with someone, a book I finished */
   also: { key: string; text: string; person: string | null }[];
   /** my replies that day, and to what they wrote that day, in their order; the page shows the first few */
@@ -111,6 +113,7 @@ export function dayView(life: Life, files: Files, day: string, today: string, pl
   }
 
   const calendar = (month?.calendar ?? []).filter(([d]) => d === day).map(([, text]) => text);
+  const did = (month?.did ?? []).filter(([d]) => d === day).map(([, kind, text], i) => ({ key: `did${i}`, kind, text }));
   const also: DayView['also'] = [];
   for (const person of life.people) {
     if (person.first === day && !person.group) also.push({ key: `first${person.name}`, text: `My first message with ${person.name}`, person: person.name });
@@ -141,9 +144,10 @@ export function dayView(life: Life, files: Files, day: string, today: string, pl
     photoIds,
     wrote,
     calendar,
+    did,
     also,
     replies,
-    empty: !photoIds.length && !places.length && !trip && !wrote.length && !calendar.length && !also.length && !replies.length,
+    empty: !photoIds.length && !places.length && !trip && !wrote.length && !calendar.length && !did.length && !also.length && !replies.length,
   };
 }
 
@@ -153,7 +157,7 @@ export function daysWithSomething(life: Life, files: Files, today: string, mine:
   for (const [day] of saidUnder(mine, 'day:')) if (realDay(day)) days.add(day);
   for (const m of life.months.values()) {
     for (const note of m.notes) if (note.date.length === 10) days.add(note.date);
-    for (const list of [m.diary, m.posts, m.calendar, m.kept, m.comments, m.books]) for (const [day] of list) days.add(day);
+    for (const list of [m.diary, m.posts, m.calendar, m.did, m.kept, m.comments, m.books]) for (const [day] of list) days.add(day);
     for (const [day, caption] of m.stories) if (caption) days.add(day);
   }
   for (const person of life.people) if (!person.group) days.add(person.first);

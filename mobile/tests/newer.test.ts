@@ -449,7 +449,7 @@ test('someone who died under another name is not on Today, and I am not asked', 
     assert.ok(phone.files.people.has(known));
     assert.ok(!speaksToday(phone.seen(), known), 'not on Today');
     assert.ok(!isGone(phone.seen(), known), 'nothing else says it');
-    assert.deepEqual(sameSuggestions(likelyPairs(phone.life().people), phone.seen()).filter((pair) => [pair.keep, pair.join].includes(known)), []);
+    assert.deepEqual(sameSuggestions(likelyPairs(phone.life().people), phone.seen(), TODAY).filter((pair) => [pair.keep, pair.join].includes(known)), []);
   };
   holds();
   assert.ok(!Object.keys(phone.mine).some((key) => key.includes('maybe')), 'the guess is not kept');

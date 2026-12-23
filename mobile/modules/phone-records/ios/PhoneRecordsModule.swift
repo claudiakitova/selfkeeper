@@ -1,7 +1,8 @@
-// Reads Health and the calendar on this phone, once they are turned on in Selfkeeper and allowed in the phone's own
-// question. It only reads: nothing here writes, changes or deletes anything in Health or in a calendar, and nothing
-// leaves the phone. The numbers go to src/core/phone.ts, which turns them into days.
+// Reads Health, the calendar, reminders and contacts on this phone, once each is turned on in Selfkeeper and allowed in
+// the phone's own question. It only reads: nothing here writes, changes or deletes anything in them, and nothing leaves
+// the phone. What it reads goes to src/core/phone.ts, which turns it into days.
 
+import Contacts
 import EventKit
 import ExpoModulesCore
 import HealthKit
@@ -37,7 +38,8 @@ public class PhoneRecordsModule: Module {
       let sleep = try await self.sleep(from)
       let moods = try await self.moods(from)
       let flow = try await self.flow(from)
-      return ["steps": steps, "sleep": sleep, "moods": moods, "flow": flow]
+      let workouts = try await self.workouts(from)
+      return ["steps": steps, "sleep": sleep, "moods": moods, "flow": flow, "workouts": workouts]
     }
 
     // ---------- calendar ----------
@@ -68,6 +70,76 @@ public class PhoneRecordsModule: Module {
       Self.events(Date(timeIntervalSince1970: from / 1000), Date(timeIntervalSince1970: until / 1000), each: each)
     }
 
+    // ---------- reminders ----------
+
+    Function("remindersAccess") { () -> String in
+      Self.access(.reminder)
+    }
+
+    AsyncFunction("askReminders") { (promise: Promise) in
+      let done: (Bool, Error?) -> Void = { _, _ in promise.resolve(Self.access(.reminder)) }
+      if #available(iOS 17.0, *) {
+        EKEventStore().requestFullAccessToReminders(completion: done)
+      } else {
+        EKEventStore().requestAccess(to: .reminder, completion: done)
+      }
+    }
+
+    // The reminders I ticked off from a time on, and the ones not done yet that are due before `until` (milliseconds)
+    AsyncFunction("reminders") { (since: Double, until: Double) async -> [String: Any] in
+      guard Self.access(.reminder) == "all" else { return ["done": [], "due": []] }
+      let store = EKEventStore()
+      let lists = store.calendars(for: .reminder)
+      if lists.isEmpty { return ["done": [], "due": []] }
+      let from = Date(timeIntervalSince1970: since / 1000)
+      let done = await Self.reminders(store, store.predicateForCompletedReminders(withCompletionDateStarting: from, ending: nil, calendars: lists)) { reminder in
+        guard let at = reminder.completionDate else { return nil }
+        return ["title": reminder.title ?? "", "at": Self.ms(at)]
+      }
+      let end = Date(timeIntervalSince1970: until / 1000)
+      let due = await Self.reminders(store, store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: end, calendars: lists)) { reminder in
+        guard let parts = reminder.dueDateComponents, let at = Calendar.current.date(from: parts) else { return nil }
+        return ["title": reminder.title ?? "", "at": Self.ms(at), "allDay": parts.hour == nil]
+      }
+      return ["done": done, "due": due]
+    }
+
+    // ---------- contacts ----------
+
+    Function("contactsAccess") { () -> String in
+      Self.contactsAccess()
+    }
+
+    AsyncFunction("askContacts") { (promise: Promise) in
+      CNContactStore().requestAccess(for: .contacts) { _, _ in promise.resolve(Self.contactsAccess()) }
+    }
+
+    // Everyone in my contacts who has a birthday or a phone number: the name, the birthday (year 0 when there is none) and
+    // the numbers. No address, no note, no picture.
+    AsyncFunction("contacts") { () throws -> [[String: Any]] in
+      guard Self.contactsAccess() == "all" else { return [] }
+      let keys: [CNKeyDescriptor] = [
+        CNContactFormatter.descriptorForRequiredKeys(for: .fullName),
+        CNContactOrganizationNameKey as CNKeyDescriptor,
+        CNContactBirthdayKey as CNKeyDescriptor,
+        CNContactPhoneNumbersKey as CNKeyDescriptor,
+      ]
+      var out: [[String: Any]] = []
+      try CNContactStore().enumerateContacts(with: CNContactFetchRequest(keysToFetch: keys)) { contact, _ in
+        let name = CNContactFormatter.string(from: contact, style: .fullName) ?? contact.organizationName
+        let phones = contact.phoneNumbers.map { $0.value.stringValue }
+        var born: [Int] = []
+        if let day = contact.birthday, let month = day.month, let number = day.day {
+          born = [day.year ?? 0, month, number]
+        }
+        if name.isEmpty || (phones.isEmpty && born.isEmpty) { return }
+        out.append(["name": name, "born": born, "phones": phones])
+      }
+      return out
+    }
+
+    // ---------- the phone ----------
+
     // Whether the phone says 13:00 or 1:00 PM
     Function("clock24") { () -> Bool in
       !(DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: Locale.current) ?? "").contains("a")
@@ -85,7 +157,8 @@ public class PhoneRecordsModule: Module {
   // ---------- Health ----------
 
   private func kinds() -> Set<HKObjectType> {
-    var kinds: Set<HKObjectType> = [HKQuantityType(.stepCount), HKCategoryType(.sleepAnalysis), HKCategoryType(.menstrualFlow)]
+    var kinds: Set<HKObjectType> = [HKQuantityType(.stepCount), HKCategoryType(.sleepAnalysis), HKCategoryType(.menstrualFlow), HKObjectType.workoutType()]
+    Self.distances.forEach { kinds.insert(HKQuantityType($0)) } // how far a workout went
     if #available(iOS 18.0, *) {
       kinds.insert(HKObjectType.stateOfMindType())
     }
@@ -147,6 +220,61 @@ public class PhoneRecordsModule: Module {
     }
   }
 
+  private static let distances: [HKQuantityTypeIdentifier] = [.distanceWalkingRunning, .distanceCycling, .distanceSwimming]
+
+  /// My workouts: when, what it was in a word, and how far in meters (0 when it doesn't say). Never where: the route on a
+  /// map isn't read.
+  private func workouts(_ from: Date) async throws -> [[Any]] {
+    try await samples(HKObjectType.workoutType(), from).compactMap { sample in
+      guard let workout = sample as? HKWorkout else { return nil }
+      let far = Self.distances.compactMap { workout.statistics(for: HKQuantityType($0))?.sumQuantity()?.doubleValue(for: .meter()) }.max() ?? 0
+      return [Self.ms(workout.startDate), Self.ms(workout.endDate), Self.word(workout.workoutActivityType), far]
+    }
+  }
+
+  private static func word(_ type: HKWorkoutActivityType) -> String {
+    switch type {
+    case .running: return "Running"
+    case .walking: return "Walking"
+    case .hiking: return "Hiking"
+    case .cycling: return "Cycling"
+    case .swimming: return "Swimming"
+    case .yoga: return "Yoga"
+    case .pilates: return "Pilates"
+    case .barre: return "Barre"
+    case .cardioDance, .socialDance: return "Dancing"
+    case .traditionalStrengthTraining, .functionalStrengthTraining: return "Strength training"
+    case .coreTraining: return "Core training"
+    case .highIntensityIntervalTraining: return "Interval training"
+    case .elliptical: return "Elliptical"
+    case .rowing: return "Rowing"
+    case .stairClimbing, .stairs, .stepTraining: return "Stairs"
+    case .tennis: return "Tennis"
+    case .tableTennis: return "Table tennis"
+    case .badminton: return "Badminton"
+    case .basketball: return "Basketball"
+    case .soccer: return "Soccer"
+    case .volleyball: return "Volleyball"
+    case .golf: return "Golf"
+    case .climbing: return "Climbing"
+    case .boxing, .kickboxing: return "Boxing"
+    case .martialArts: return "Martial arts"
+    case .taiChi: return "Tai chi"
+    case .skatingSports: return "Skating"
+    case .downhillSkiing, .crossCountrySkiing: return "Skiing"
+    case .snowboarding: return "Snowboarding"
+    case .surfingSports: return "Surfing"
+    case .sailing: return "Sailing"
+    case .paddleSports: return "Paddling"
+    case .equestrianSports: return "Riding"
+    case .jumpRope: return "Jump rope"
+    case .flexibility: return "Stretching"
+    case .mindAndBody: return "Mind and body"
+    case .cooldown: return "Cooldown"
+    default: return "Workout"
+    }
+  }
+
   private func samples(_ type: HKSampleType, _ from: Date) async throws -> [HKSample] {
     try await withCheckedThrowingContinuation { (next: CheckedContinuation<[HKSample], Error>) in
       let query = HKSampleQuery(
@@ -178,11 +306,36 @@ public class PhoneRecordsModule: Module {
   // ---------- calendar ----------
 
   private static func calendarAccess() -> String {
-    let status = EKEventStore.authorizationStatus(for: .event)
+    access(.event)
+  }
+
+  private static func access(_ what: EKEntityType) -> String {
+    let status = EKEventStore.authorizationStatus(for: what)
     if status == .notDetermined { return "not asked" }
     if #available(iOS 17.0, *) { return status == .fullAccess ? "all" : "none" }
     return status == .authorized ? "all" : "none"
   }
+
+  /// The phone hands reminders over on a thread of its own, so they are turned into plain words there.
+  private static func reminders(_ store: EKEventStore, _ which: NSPredicate, _ plain: @escaping (EKReminder) -> [String: Any]?) async -> [[String: Any]] {
+    await withCheckedContinuation { (next: CheckedContinuation<[[String: Any]], Never>) in
+      _ = store.fetchReminders(matching: which) { found in
+        next.resume(returning: (found ?? []).compactMap(plain))
+      }
+    }
+  }
+
+  // ---------- contacts ----------
+
+  /// Only the contacts I picked (iOS 18 and later) count as allowed too: those are the ones it reads.
+  private static func contactsAccess() -> String {
+    let status = CNContactStore.authorizationStatus(for: .contacts)
+    if status == .notDetermined { return "not asked" }
+    if #available(iOS 18.0, *), status == .limited { return "all" }
+    return status == .authorized ? "all" : "none"
+  }
+
+  // ---------- events ----------
 
   private static func events(_ from: Date, _ until: Date, each: Bool) -> [[String: Any]] {
     guard calendarAccess() == "all" else { return [] }

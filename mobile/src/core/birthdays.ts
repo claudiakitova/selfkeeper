@@ -96,8 +96,11 @@ export function maybeBirthday(text: string): boolean {
   return NEEDED.some((word) => low.includes(word));
 }
 
-/** The kinds of line that tell a birthday: my calendar, my notes and diary, my posts, and my own words in a chat. */
-const KINDS = new Set(['calendar', 'my note', 'Keep note', 'diary', 'Facebook post', 'Instagram post', 'X post', 'chat']);
+/** The end of a line made from my contacts (phone.ts): the name before it is the person's whole name, however long. */
+export const CONTACT = "'s birthday";
+
+/** The kinds of line that tell a birthday: my contacts (on the phone only), my calendar, my notes and diary, my posts, and my own words in a chat. */
+const KINDS = new Set(['contact', 'calendar', 'my note', 'Keep note', 'diary', 'Facebook post', 'Instagram post', 'X post', 'chat']);
 
 /**
  * Whose birthday one line tells, and how; null when it tells none. `known` says whether a name is a person I talk to:
@@ -107,6 +110,7 @@ const KINDS = new Set(['calendar', 'my note', 'Keep note', 'diary', 'Facebook po
 export function birthdayIn(line: BirthdayLine, known: (name: string) => boolean): { who: string | null; how: How } | null {
   if (!KINDS.has(line.kind) || line.day.length !== 10 || !maybeBirthday(line.text)) return null;
   const { text } = line;
+  if (line.kind === 'contact') return text.endsWith(CONTACT) ? { who: text.slice(0, -CONTACT.length), how: 'named' } : null;
   if (line.kind === 'chat') {
     // only my own words: a greeting naming someone, or a bare one to the person I wrote to
     const to = greeted(text);
@@ -165,9 +169,10 @@ export function birthdaysIn(lines: Iterable<BirthdayLine>, known: (name: string)
   return out;
 }
 
-/** How much a kind of line is trusted for a birthday: my calendar and notes say it best, then a post of mine, then my
+/** How much a kind of line is trusted for a birthday: my contacts have the day itself, my calendar and notes say it next, then a post of mine, then my
  * own message in a chat. */
 export function trust(kind: string): number {
+  if (kind === 'contact') return -1;
   if (kind === 'calendar' || kind === 'my note' || kind === 'Keep note' || kind === 'diary') return 0;
   return kind === 'chat' ? 2 : 1;
 }

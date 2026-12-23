@@ -6,8 +6,8 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { itsIn } from '../core/renew.ts';
-import { sharedFile, sharedWords } from '../core/shared.ts';
-import { clearShared } from '../data/imports';
+import { isNote, noteIn, sharedFile, sharedWords } from '../core/shared.ts';
+import { clearShared, sharedText } from '../data/imports';
 import { ItsIn } from '../ui/add/again';
 import { CameIn } from '../ui/add/cards';
 import { goTo } from '../ui/go';
@@ -51,6 +51,31 @@ function Page({ shared }: { shared: ReturnType<typeof sharedFile> }) {
       setWorking(false);
     }
   };
+  // a note from Notes has no date in its file: it opens as a note of mine, where I check the day before I save it
+  if (isNote(shared)) {
+    const open = async () => {
+      setWorking(true);
+      try {
+        if (source !== 'mine') await startWithDownloads();
+        const note = noteIn(await sharedText(shared.uri), shared.name);
+        clearShared();
+        router.replace({ pathname: '/note', params: note });
+      } finally {
+        setWorking(false);
+      }
+    };
+    return (
+      <Screen padTop={false}>
+        <Card tint="accent" style={{ gap: 14 }}>
+          <T kind="heading" header>
+            {shared.name.replace(/\.[^.]+$/, '')}
+          </T>
+          <T kind="small">A note I sent here. Its file doesn&apos;t say when I wrote it, so I choose the day before I save it.</T>
+          <Button title="Add it as a note" icon="note" onPress={() => void open()} disabled={working} />
+        </Card>
+      </Screen>
+    );
+  }
   if (adding) {
     const said = itsIn(adding.newer, today, mine);
     return (

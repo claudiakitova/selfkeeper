@@ -15,6 +15,9 @@ export type Opener = {
   url: string;
   /** a link into the service's app, tried first */
   app?: string;
+  /** `url` is the very page where the copy is made, so a second button goes straight to it, past the app's menus: the
+   * step I go on from there, in the steps and in the shorter ones for a newer copy */
+  straight?: { step: number; again: number };
   /** an Android settings screen, tried first */
   settings?: string;
   /** the address opens outside Selfkeeper: Netflix's page gives the file on the spot and the browser keeps it in
@@ -111,7 +114,7 @@ export const SOURCES: Source[] = [
     gives: 'My posts, stories and comments, with dates',
     wait: 'Can take up to a month',
     slow: true,
-    open: { title: 'Open Instagram', app: 'instagram://', url: 'https://accountscenter.instagram.com/info_and_permissions/dyi/' },
+    open: { title: 'Open Instagram', app: 'instagram://', url: 'https://accountscenter.instagram.com/info_and_permissions/dyi/', straight: { step: 3, again: 2 } },
     steps: [
       'In the app: my picture at the bottom right, then ☰ at the top, then "Accounts Center" (or "Meta Account").',
       'Press "Your information and permissions", then "Export your information".',
@@ -137,7 +140,7 @@ export const SOURCES: Source[] = [
     gives: 'My posts, check-ins and messages',
     wait: 'Ready in hours to a few days',
     slow: true,
-    open: { title: 'Open Facebook', app: 'fb://', url: 'https://accountscenter.facebook.com/info_and_permissions/dyi/' },
+    open: { title: 'Open Facebook', app: 'fb://', url: 'https://accountscenter.facebook.com/info_and_permissions/dyi/', straight: { step: 3, again: 2 } },
     steps: [
       'In the app: the menu, then "Settings & privacy" and "Settings", then "Accounts Center" (or "Meta Account").',
       'Press "Your information and permissions", then "Export your information".',
@@ -179,7 +182,7 @@ export const SOURCES: Source[] = [
     gives: 'My posts, with dates',
     wait: 'Ready in a day or more',
     slow: true,
-    open: { title: 'Open X', app: 'twitter://', url: 'https://x.com/settings/download_your_data' },
+    open: { title: 'Open X', app: 'twitter://', url: 'https://x.com/settings/download_your_data', straight: { step: 2, again: 2 } },
     steps: [
       'In the app: my picture, "Settings and privacy", "Your account", then "Download an archive of your data".',
       'Confirm my password and press "Request archive".',
@@ -275,7 +278,7 @@ export const SOURCES: Source[] = [
     name: 'ChatGPT',
     gives: 'What I asked about, with dates',
     wait: 'Can take up to a week',
-    open: { title: 'Open ChatGPT', app: 'chatgpt://', url: 'https://chatgpt.com/#settings/DataControls', outside: true },
+    open: { title: 'Open ChatGPT', app: 'chatgpt://', url: 'https://chatgpt.com/#settings/DataControls', outside: true, straight: { step: 2, again: 2 } },
     steps: [
       'In the app: the menu, my name, then "Data controls".',
       'Press "Export data", then "Export" and "Confirm export".',

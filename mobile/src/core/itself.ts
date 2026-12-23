@@ -6,6 +6,10 @@ export const PHONE_MOODS = 'moods from Health';
 export const PHONE_PERIODS = 'periods from Health';
 export const SLEEP = 'nights of sleep';
 export const STEPS = 'days of steps';
+export const WORKOUTS = 'workouts';
+export const REMINDERS = 'reminders done';
+export const CALLS = 'calls'; // from a computer, which reads them in a backup of the iPhone
+export const BIRTHDAYS = 'birthdays from my contacts';
 
 /** What came in by itself, for the pages that say how far my copies go: which kinds, and from when to when. */
 export type Itself = Map<string, [first: string, last: string]>;

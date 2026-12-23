@@ -38,6 +38,16 @@ test('a service that makes the copy in its own app opens the app, and the steps 
   }
 });
 
+test('straight to the download page: past the menus, to the step that is on that page', () => {
+  const ways = SOURCES.filter((one) => one.open?.straight);
+  assert.deepEqual(ways.map(({ id }) => id).sort(), ['chatgpt', 'facebook', 'instagram', 'x']);
+  const first: Record<string, RegExp> = { facebook: /^Press "Create export"/, instagram: /^Press "Create export"/, x: /Request archive|^Confirm my password/, chatgpt: /^Press "Export data"/ };
+  for (const { id, open, steps, again } of ways) {
+    assert.match(steps[open!.straight!.step - 1], first[id], id);
+    assert.match(again.steps[open!.straight!.again - 1], first[id], id);
+  }
+});
+
 // The first screen's "How long it takes" sorts the services by the wait on their cards.
 test('every service is under one of the waits on the first screen', () => {
   const listed = byWait().flatMap((group) => group.names);

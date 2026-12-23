@@ -40,7 +40,7 @@ const names = (entries: Entry[], name: string) =>
   entries.some((entry) => (entry.kind === 'person' && entry.text.startsWith(`${name}: `)) || (entry.kind === 'messages' && entry.text.includes(`${name} (`)));
 
 test('my marks are read from my words, a colon in a name kept', () => {
-  assert.deepEqual([...marks.gone], [['Grandpa', 'Grandpa died in March 2026.']]);
+  assert.deepEqual([...marks.gone], [['Grandpa', 'Grandpa passed away in March 2026.']]);
   assert.deepEqual([...marks.quiet], ['Daniel Ross']);
   assert.deepEqual([...marks.care].sort(), ['2021', '2025-08']);
   const colon = marksOf(withMine(withMine({}, mineKey.personGone('Dr: Lee'), 'yes'), mineKey.personQuiet('A:B'), 'yes'));
@@ -90,7 +90,7 @@ test('asking by name is asking: the answer comes, in the past for someone who ha
   assert.equal(said(await ask('how many messages with Grandpa')), 'Grandpa and I wrote 821 messages to each other.');
   assert.equal(said(await ask('how many messages with Daniel')), 'Daniel Ross and I wrote 181 messages to each other.');
   const how = said(await ask('how is Grandpa doing?'));
-  assert.equal(how, 'Grandpa died in March 2026. Our last message was on Aug 28, 2025, and my last words about Grandpa are from Jun 18, 2023.');
+  assert.equal(how, 'Grandpa passed away in March 2026. Our last message was on Aug 28, 2025, and my last words about Grandpa are from Jun 18, 2023.');
   assert.doesNotMatch(how, /today|can't know/);
   assert.equal(said(await ask('how is Grandpa doing?', NO_MARKS)).startsWith("I can't know how Grandpa is today."), true);
   assert.match(said(await ask('как дела у дедушки')), /^Дедушки больше нет\./);
@@ -266,7 +266,7 @@ test('the marks cost no time on a life of real size', async () => {
 test('asking about someone who has died: their line says so first, in my words for when', async () => {
   const who = await ask('who is Grandpa');
   const line = shown(who).find((entry) => entry.kind === 'person');
-  assert.equal(line?.text, 'Grandpa died in March 2026. First message Mar 1, 2020, last message Aug 28, 2025, 821 messages');
+  assert.equal(line?.text, 'Grandpa passed away in March 2026. First message Mar 1, 2020, last message Aug 28, 2025, 821 messages');
   const plain = shown(await ask('who is Grandpa', NO_MARKS)).find((entry) => entry.kind === 'person');
   assert.equal(plain?.text, 'Grandpa: first message Mar 1, 2020, last message Aug 28, 2025, 821 messages');
 });

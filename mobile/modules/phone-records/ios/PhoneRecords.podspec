@@ -1,8 +1,8 @@
 Pod::Spec.new do |s|
   s.name           = 'PhoneRecords'
   s.version        = '1.0.0'
-  s.summary        = 'Reads Health and the calendar on this phone'
-  s.description    = 'Sleep, steps, mood and cycle from Health, and calendar events, for Selfkeeper. It only reads.'
+  s.summary        = 'Reads Health, the calendar, reminders and contacts on this phone'
+  s.description    = 'Sleep, steps, workouts, mood and cycle from Health, calendar events, reminders, and birthdays and numbers from contacts, for Selfkeeper. It only reads.'
   s.author         = ''
   s.homepage       = 'https://github.com/claudiakitova/selfkeeper'
   s.platforms      = {
@@ -12,7 +12,7 @@ Pod::Spec.new do |s|
   s.static_framework = true
 
   s.dependency 'ExpoModulesCore'
-  s.frameworks = 'EventKit', 'HealthKit'
+  s.frameworks = 'Contacts', 'EventKit', 'HealthKit'
 
   # Swift/Objective-C compatibility
   s.pod_target_xcconfig = {

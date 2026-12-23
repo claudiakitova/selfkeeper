@@ -7,7 +7,7 @@ import { gunzipSync } from 'node:zlib';
 import { firstName, peopleLine } from '../src/core/about.ts';
 import { buildLife, type Person } from '../src/core/life.ts';
 import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
-import { closeWords, FIRST_PEOPLE, firstPart, goneProblem, guessWords, myPeopleNow, myPeopleWords, ofMineLine, searchPeople } from '../src/core/mypeople.ts';
+import { closeWords, FIRST_PEOPLE, firstPart, goneProblem, guessWords, myPeopleNow, myPeopleWords, namesToRemember, ofMineLine, searchPeople } from '../src/core/mypeople.ts';
 import { joining, namesKey } from '../src/core/same.ts';
 import { Towns } from '../src/core/places.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
@@ -119,4 +119,11 @@ test('someone who has died is never a guess to confirm, and stands after the liv
   const anna = myPeopleNow(life, withMine({}, mineKey.personGone('Anna Berg'), 'yes'), today).map((one) => [one.person.name, one.chosen]);
   assert.deepEqual(anna[anna.length - 1], ['Anna Berg', true]);
   assert.equal(guessWords([{ person: { ...life.people[0] }, chosen: true }]), null);
+});
+
+test('People I remember finds the name I typed and nobody else', () => {
+  assert.deepEqual(namesToRemember(life.people, ['Anna', 'Aunt Annie'], 'Ann', {}), ['Anna Berg', 'Aunt Annie']); // not Daniel, not Grandpa, not Anna twice
+  assert.deepEqual(namesToRemember(life.people, [], 'a', {}), []);
+  assert.deepEqual(namesToRemember(life.people, [], 'Uncle Bob', {}), []);
+  assert.deepEqual(namesToRemember(life.people, [], '\u0410\u043d\u044f', {}), ['Anna Berg']); // the same name in Russian letters
 });

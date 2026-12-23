@@ -17,13 +17,15 @@
 
 Your photos, chats and posts are held by a dozen companies, and you only see them through their apps. Selfkeeper is how you take them back and put them together into one archive that you own and can read, search and correct.
 
-<p align="center"><img src="docs/images/demo.gif" alt="Getting the data, making the page and asking a question, with made-up data" width="520"></p>
+<p align="center"><img src="docs/images/demo.gif" alt="The computer app: getting the data, making the page, which opens in the browser, and asking a question" width="520"><br>The computer app, with made-up data</p>
+
+<p align="center"><img src="docs/images/iphone-app.png" alt="Six screens of the phone app: Me, Today, My story, a trip, Grandpa and My 2027" width="800"><br>The phone app, version 0.2, with made-up data</p>
 
 ## Make your page
 
 Selfkeeper reads a folder of exports and writes one HTML page: your life by year and month, with where you were, who you talked to, and what you posted, listened to, read and watched. This part works offline and sends nothing anywhere.
 
-It reads photos, Telegram, WhatsApp, Messenger and Instagram chats, Android texts, iPhone messages, sent Gmail, Google location history, Facebook, Instagram and X posts, Instagram stories, your comments, calendars, Google Keep, LinkedIn, Spotify, YouTube, Netflix, Goodreads, Google searches, ChatGPT chats, time trackers, mood diaries, Apple Health, Google Fit, Flo, and notes you write yourself. Zips can stay zipped. [Details](toolkit/selfkeeper/).
+It reads photos, Telegram, WhatsApp, Messenger and Instagram chats, Android texts, iPhone messages and calls, sent Gmail, Google location history, Facebook, Instagram and X posts, Instagram stories, your comments, calendars, Google Keep, LinkedIn, Spotify, YouTube, Netflix, Goodreads, Google searches, ChatGPT chats, time trackers, mood diaries, Apple Health, Google Fit, Flo, and notes you write yourself. Zips can stay zipped. [Details](toolkit/selfkeeper/).
 
 ### The app (Windows, Mac)
 
@@ -110,7 +112,7 @@ With a model on your own computer (`--ollama gemma3`), it drafts a new reply fro
 
 ## Getting your data
 
-- In the app, Get your data opens each service's download page, moves each export from your Downloads folder into your folder when it arrives, and copies iMessage, texts and every WhatsApp chat from an iPhone backup on your computer. [Details](toolkit/selfkeeper/#getting-your-data).
+- In the app, Get your data opens each service's download page, moves each export from your Downloads folder into your folder when it arrives, and copies iMessage, texts and every WhatsApp chat from an iPhone backup on your computer. From version 0.2.2 it copies your calls too, which are only in an encrypted backup. [Details](toolkit/selfkeeper/#getting-your-data).
 - [How to download it](docs/download-your-data/), step by step.
 - [Every source I know of](docs/sources.md), and which ones Selfkeeper reads.
 - [How much to collect](docs/collecting.md). An afternoon is enough to start.

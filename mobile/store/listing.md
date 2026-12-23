@@ -31,7 +31,7 @@ Add a chat, and you can ask about people. "What did Grandpa write to me?" shows 
 IN THE APP
 • Your year ahead: next year's guesses on one page. It needs about two years of chats, and photos and steps help too.
 • My steps bet: will you walk more today than yesterday? You guess, it guesses, and when the day is over you see who was right. It needs Apple Health.
-• Today: a memory from around this date in another year, birthdays coming up, and someone you haven't written to in a while. With Calendar and Apple Health on, also what's next and how you slept.
+• Today: a memory from around this date in another year, birthdays coming up, and someone you haven't written to in a while. With Calendar, Reminders and Apple Health on, also what's next and how you slept.
 • My story: your years and months, and a page for every trip. You can name the chapters.
 • People: a page for each person, with kind things they wrote to you. If you don't know what to write back, it finds how you answered a message like that before. On iPhones with Apple Intelligence it can draft the reply, and you send it yourself.
 • Me: a few lines about who you are, drafted from your life, for you to fix where they're wrong.
@@ -40,7 +40,7 @@ IN THE APP
 WHAT YOU ADD, AND HOW LONG IT TAKES
 Photos are enough to start. A photo gives a place only if the camera saved one.
 A WhatsApp chat can be added right away. For Google, Telegram, Facebook, Instagram, Spotify and others, you ask the company for a copy of your data, and Selfkeeper shows you the steps. Some copies are ready in minutes and most within a few days, but Instagram and Spotify can take up to a month. iMessages come in through Selfkeeper's computer app.
-You can also turn on Apple Health (sleep, steps, moods and period dates) and Calendar. Selfkeeper reads them and never changes them.
+You can also turn on Apple Health (sleep, steps, workouts, moods and period dates), Calendar, Reminders and Contacts (birthdays and phone numbers). Selfkeeper reads them and never changes them.
 
 PRIVACY
 Selfkeeper sends nothing anywhere. It has no account, no ads and no tracking. It doesn't change your photos or keep copies of them. If your iPhone's backup is on, it includes what Selfkeeper keeps, except what came from Apple Health. You can lock the app with Face ID, Touch ID or your passcode, and delete everything in Settings.
@@ -71,7 +71,7 @@ Primary: Lifestyle. Secondary: Photo & Video.
 
 Your digital self can guess now. Ask "What will my next year be like?" or open your year ahead on Me: who you'll still be writing to, how much you'll walk, when a round number comes, and how often such guesses were right in your past. You can also bet against it on your steps.
 
-Health and Calendar can come in by themselves, so Today can show what's next and how you slept. You can send a chat to Selfkeeper straight from WhatsApp.
+Health, Calendar, Reminders and Contacts can come in by themselves, so Today can show what's next, how you slept and whose birthday is near. You can send a chat to Selfkeeper straight from WhatsApp, and a note from Notes.
 
 Ask understands more questions and answers in a sentence. If a question sounds like you may be in danger, it shows people to call and crisis lines.
 

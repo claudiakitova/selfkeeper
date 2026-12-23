@@ -136,15 +136,15 @@ const AT = /^(?:in|on|at|around|about|last|this|early|late|yesterday|today|recen
 const A_DAY = /^\d{4}-\d{2}-\d{2}$|(?<![\d-])\d{1,2}(?:st|nd|rd|th)?(?![\d-])/u;
 
 /**
- * The line that says it, in my words: "Grandpa died in March 2026." when I said a month or a year, "Grandpa died on
- * March 14, 2026." when I said a day, "Grandpa has died." when I didn't say. What I typed is kept as I typed it: "on
- * March 3" reads "Grandpa died on March 3.", never "in on".
+ * The line that says it, in my words: "Grandpa passed away in March 2026." when I said a month or a year, "Grandpa
+ * passed away on March 14, 2026." when I said a day, "Grandpa has passed away." when I didn't say. What I typed is kept as I typed it: "on
+ * March 3" reads "Grandpa passed away on March 3.", never "in on".
  */
 export function goneLine(person: Named, whenSaid: string | null): string {
   const first = firstName(person);
-  if (!whenSaid) return `${first} has died.`;
+  if (!whenSaid) return `${first} has passed away.`;
   const words = whenSaid.replace(/[.\s]+$/, '');
-  return `${first} died ${AT.test(words) ? words : `${A_DAY.test(words) ? 'on' : 'in'} ${words}`}.`;
+  return `${first} passed away ${AT.test(words) ? words : `${A_DAY.test(words) ? 'on' : 'in'} ${words}`}.`;
 }
 
 /**
@@ -165,20 +165,20 @@ export function whoWords(first: string, gone: boolean, group = false): { ask: st
 }
 
 /**
- * The words around saying someone has died, low on their page: `say` is the row, worded as something I do ("Say that
- * Anna has died"), so it is never taken for news about her; `back` says before I do it that it can be undone; `ask` is the
+ * The words around saying someone has died. No page of anyone living ever asks it, in any words: scrolling my husband's
+ * page I must not meet it. It is said on one page of its own, People I remember, in Settings, that I open myself.
+ * `back` says before I do it that it can be undone; `ask` is the
  * line over the field for when, `field` the field's spoken name, `example` what the empty field shows, said to be one; and
  * `save` and `change` are the buttons, each saying what it does.
  */
-export function diedWords(first: string): { say: string; back: string; ask: string; field: string; example: string; save: string; change: string } {
+export function diedWords(): { back: string; ask: string; field: string; example: string; save: string; change: string } {
   return {
-    say: `Say that ${first} has died`,
-    back: 'I can take this back here at any time.',
-    ask: `When ${first} died, in my words, if I want to say.`,
-    field: `When ${first} died, if I want to say`,
+    back: 'I can take this back at any time.',
+    ask: 'When it was, in my words, if I want to say.',
+    field: 'When it was, if I want to say',
     example: 'For example, March 2024',
-    save: `Save that ${first} has died`,
-    change: `Save when ${first} died`,
+    save: 'Keep them here',
+    change: 'Save when it was',
   };
 }
 
@@ -467,3 +467,6 @@ export function whenWeTalked(
     months: shownMonths,
   };
 }
+
+/** Everyone I said has died, by name: the page People I remember. */
+export const remembered = (mine: Mine): string[] => Object.keys(mine).flatMap((key) => { const name = /^person:(.+):gone$/s.exec(key)?.[1]; return name && isGone(mine, name) ? [name] : []; }).sort((a, b) => a.localeCompare(b));

@@ -1,5 +1,5 @@
-// On top of Today, small, once Health or Calendar is on: what is next in my calendar, and last night. A plan opens my
-// calendar; last night opens the Health page, where it can be left out of Today.
+// On top of Today, small, once Health, Calendar or Reminders is on: what is next, and last night. A plan opens my
+// calendar, a reminder the page about Reminders; last night opens the Health page, where it can be left out of Today.
 
 import { Linking } from 'react-native';
 
@@ -17,11 +17,11 @@ export function Next({ plans, more, night }: { plans: Plan[]; more: number; nigh
       {plans.map((plan, i) => (
         <Row
           key={plan.key}
-          icon="calendar"
-          tint="place"
+          icon={plan.reminder ? 'check' : 'calendar'}
+          tint={plan.reminder ? 'book' : 'place'}
           title={plan.title}
           detail={more && i === plans.length - 1 ? `${plan.when}, and ${more} more after it` : plan.when}
-          onPress={() => open(plan.at)}
+          onPress={() => (plan.reminder ? goTo('/reminders') : open(plan.at))}
           last={!night && i === plans.length - 1}
         />
       ))}

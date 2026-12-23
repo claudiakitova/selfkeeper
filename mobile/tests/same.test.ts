@@ -18,6 +18,8 @@ import {
   joins,
   joinSame,
   keptName,
+  joiningAll,
+  laterKey,
   likelyPairs,
   maybeGone,
   nameWords,
@@ -26,6 +28,7 @@ import {
   parting,
   sameKey,
   sameLine,
+  oneQuestion,
   sameSuggestions,
   joinWords,
   suggestWords,
@@ -94,25 +97,62 @@ test('a bare first name that fits too many people is not suggested', () => {
   assert.ok(has(names(['Anna', 'Anna Berg', 'Anna Smith']), 'Anna', 'Anna Berg'));
 });
 
-test('the name kept is a name over a handle, then the longer one', () => {
+test('the name kept is a name over a handle, then the one I wrote with more', () => {
   const [pair] = likelyPairs([person('anna.berg.design', 900), person('Anna Berg', 10)]);
   assert.deepEqual(pair, { keep: 'Anna Berg', join: 'anna.berg.design' });
   const [second] = likelyPairs([person('Sofia', 500), person('Sofia Lind', 3)]);
-  assert.deepEqual(second, { keep: 'Sofia Lind', join: 'Sofia' });
+  assert.deepEqual(second, { keep: 'Sofia', join: 'Sofia Lind' });
+  // a last name cut to its initial is not the one to keep, and with as many messages the longer name stays
+  assert.deepEqual(likelyPairs([person('Leo H.', 900), person('Leo Hart', 10)])[0], { keep: 'Leo Hart', join: 'Leo H.' });
+  assert.deepEqual(names(['Sofia', 'Sofia Lind'])[0], { keep: 'Sofia Lind', join: 'Sofia' });
   assert.ok(isHandle('pixel_and_me') && isHandle('leohart') && !isHandle('Leo Hart') && !isHandle('Mom'));
 });
 
-test('a No is remembered, the dead are never paired with the living, Later skips for this visit', () => {
+test('a service before the name is not a part of it', () => {
+  const all = [person('Leo', 900), person('Leo HART', 2), person('Instagram · Leo Hart', 90), person('LinkedIn · Leo Hart', 9)];
+  const pairs = likelyPairs(all);
+  for (const other of ['Leo HART', 'Instagram · Leo Hart', 'LinkedIn · Leo Hart']) assert.ok(pairs.some((p) => p.keep === 'Leo' && p.join === other), other);
+  assert.ok(has(pairs, 'Instagram · Leo Hart', 'LinkedIn · Leo Hart'));
+  assert.deepEqual(names(['Instagram · anna.berg.design', 'Anna Berg']), [{ keep: 'Anna Berg', join: 'Instagram · anna.berg.design' }]);
+  // the service itself is no first name, and several names, a listing or a closed account are not one person
+  assert.equal(names(['Instagram · Anna Berg', 'Instagram · Leo Hart', 'Instagram', 'LinkedIn · Leo Hart, Tom Lee', 'Facebook Marketplace · Leo · a lamp', 'Instagram · deleted account (May 2024)', 'X · unknown']).length, 0);
+});
+
+test('a No is remembered, the dead are never paired with the living, Later waits a month', () => {
   const pairs = names(['Leo Hart', 'Leo H.', 'Sofia Lind', 'Sofia']);
-  assert.equal(sameSuggestions(pairs, {}).length, 2);
+  assert.equal(sameSuggestions(pairs, {}, '2026-12-23').length, 2);
   const no = withMine({}, notSameKey('Leo H.', 'Leo Hart'), 'yes');
-  assert.deepEqual(sameSuggestions(pairs, no).map((p) => p.keep), ['Sofia Lind']);
+  assert.deepEqual(sameSuggestions(pairs, no, '2026-12-23').map((p) => p.keep), ['Sofia Lind']);
   assert.equal(notSameKey('a', 'b'), notSameKey('b', 'a'));
   const gone = withMine({}, mineKey.personGone('Sofia'), 'March 2024');
-  assert.deepEqual(sameSuggestions(pairs, gone).map((p) => p.keep), ['Leo Hart']);
+  assert.deepEqual(sameSuggestions(pairs, gone, '2026-12-23').map((p) => p.keep), ['Leo Hart']);
   const bothGone = withMine(gone, mineKey.personGone('Sofia Lind'), 'yes');
-  assert.equal(sameSuggestions(pairs, bothGone).length, 2);
-  assert.deepEqual(sameSuggestions(pairs, {}, new Set([notSameKey('Sofia', 'Sofia Lind')])).map((p) => p.keep), ['Leo Hart']);
+  assert.equal(sameSuggestions(pairs, bothGone, '2026-12-23').length, 2);
+  const put = withMine({}, laterKey('Sofia', 'Sofia Lind'), '2026-12-23');
+  assert.deepEqual(sameSuggestions(pairs, put, '2027-01-10').map((p) => p.keep), ['Leo Hart']);
+  assert.equal(sameSuggestions(pairs, put, '2027-01-22').length, 2);
+});
+
+test('one person with several names is one question, and one answer settles it', () => {
+  const all = [person('Leo', 900), person('Leo HART', 2), person('Instagram · Leo Hart', 90), person('LinkedIn · Leo Hart', 9), person('Sofia Lind', 5), person('Sofia', 3)];
+  const pairs = likelyPairs(all);
+  const question = oneQuestion(sameSuggestions(pairs, {}, '2026-12-23'));
+  assert.equal(question?.keep, 'Leo');
+  assert.deepEqual([...(question?.join ?? [])].sort(), ['Instagram · Leo Hart', 'Leo HART', 'LinkedIn · Leo Hart']);
+  // yes: every name is Leo, with what I said about any of them
+  let mine: Mine = withMine({}, mineKey.personIs('LinkedIn · Leo Hart'), 'my partner');
+  mine = apply(mine, joiningAll(mine, question!.join, question!.keep));
+  assert.deepEqual([...joins(mine).values()], ['Leo', 'Leo', 'Leo']);
+  assert.equal(mine[mineKey.personIs('Leo')], 'my partner');
+  // two bare first names are never put together with a third
+  assert.deepEqual(oneQuestion(likelyPairs([person('Anna Berg', 9), person('Anna', 3)])), { keep: 'Anna Berg', join: ['Anna'] });
+  assert.equal(oneQuestion([]), null);
+});
+
+test('a No holds after one of the two is joined to a third name', () => {
+  const pairs = likelyPairs([person('Leo Hart', 900), person('Leo H.', 5)]);
+  const mine = withMine(withMine({}, notSameKey('Leo H.', 'Instagram · Leo Hart'), 'yes'), sameKey('Instagram · Leo Hart'), 'Leo Hart');
+  assert.equal(sameSuggestions(pairs, mine, '2026-12-23').length, 0);
 });
 
 test('1,200 people: suggestions are found fast and only for likely pairs', () => {

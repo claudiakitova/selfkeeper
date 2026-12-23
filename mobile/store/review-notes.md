@@ -14,15 +14,19 @@ Paste into App Store Connect → the version → App Review Information → Note
 >
 > The reply button on a person's page finds how the person answered similar messages in their own chats. With Apple Intelligence it says "Draft my reply" and the on-device model drafts one; otherwise "Help me answer" shows past replies. "Share or copy" opens the share sheet. Try "See you at 7?".
 >
-> If someone types into Ask that they want to die or hurt themselves, the app doesn't search or generate text. It shows a calm message, their own people to call, emergency numbers (112, 911), crisis lines (988, 116 123, and +7 495 989-50-50 for a question in Russian) and a link to findahelpline.com. The same page, "Urgent help", is the last row of "I'm having a hard day". "Call" opens the dialer with a number the person typed; the app doesn't read contacts.
+> If someone types into Ask that they want to die or hurt themselves, the app doesn't search or generate text. It shows a calm message, their own people to call, emergency numbers (112, 911), crisis lines (988, 116 123, and +7 495 989-50-50 for a question in Russian) and a link to findahelpline.com. The same page, "Urgent help", is the last row of "I'm having a hard day". "Call" opens the dialer with a number the person typed.
 >
 > Photos: the app reads only the date and place of each photo, and never uploads, changes or copies one.
 >
-> HealthKit: Me → Add to my digital self → Health. It asks to read sleep, steps, menstrual flow and state of mind, and writes nothing. They show on days and months and in "What made me well", answer questions in Ask, and steps are used for the step guesses; last night's sleep shows on Today and can be hidden. Health data is never sent or used for ads and is excluded from the iCloud backup. No medical advice or diagnosis.
+> HealthKit: Me → Add to my digital self → Health. It asks to read sleep, steps, menstrual flow, state of mind and workouts (no routes), and writes nothing. They show on days and months and in "What made me well", answer questions in Ask, and steps are used for the step guesses. Health data is never sent or used for ads and is excluded from the iCloud backup. No medical advice or diagnosis.
 >
-> Calendar: Me → Add to my digital self → Calendar. Full access is asked for because the app reads events; it never creates, changes or deletes one.
+> Calendar and Reminders, on the same page: full access is asked for because the app reads events, ticked reminders and what is due; it never creates, changes or deletes one.
 >
-> The Health and Calendar rows are not in the made-up life. To see them without photos, open a zip, text or JSON file from Files (Share → Selfkeeper) and tap "Add it".
+> Contacts, on the same page: names, birthdays and phone numbers, for birthdays on Today and a Call button on a person's page. All or some, as the person chooses.
+>
+> Shortcuts: the app has one action, "Add to Selfkeeper", which keeps text that the person's own shortcut hands over (messages or notes they chose). It stays on the device.
+>
+> These rows are not in the made-up life. To see them without photos, open a zip, text or JSON file from Files (Share → Selfkeeper) and tap "Add it".
 >
 > Files: the app opens zip, text, JSON, CSV, XML and calendar files that the person picks or shares to it, such as a WhatsApp chat, and asks before reading. Links lead to services' own data-download pages; the app doesn't sign in to them.
 >
@@ -36,7 +40,7 @@ App Store Connect → App Privacy → "Do you or your third-party partners colle
 
 That's accurate because:
 - the app makes no network requests of its own, except downloading the person's own file from their own computer on their home Wi-Fi when they ask (nothing is sent from the phone);
-- what it reads from Health and the calendar stays on the device, and what is from Health is left out of the iCloud backup;
+- what it reads from Health, the calendar, reminders and contacts, and what a shortcut hands over, stays on the device, and what is from Health is left out of the iCloud backup;
 - the day and place of photos, the text of downloads the person adds, notes and homes are stored only on the device, and in the phone's own backup if it's on;
 - a question spoken into Ask is recognized on the device, and the audio is neither stored nor sent;
 - it includes no analytics, ads or crash-reporting code.
@@ -49,5 +53,5 @@ Already answered in the app (`usesNonExemptEncryption: false` in `app.json`): th
 
 ## Age rating
 
-Answer "None" or "No" to every question except "Health or wellness topics", which is "Yes": the app shows sleep, steps, moods and period dates from files the person adds and from Apple Health. The rating is 9+.
+Answer "None" or "No" to every question except "Health or wellness topics", which is "Yes": the app shows sleep, steps, workouts, moods and period dates from files the person adds and from Apple Health. The rating is 9+.
 

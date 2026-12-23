@@ -25,6 +25,17 @@ export function sharedFile(link: string | undefined | null): Shared | null {
 /** Where the app goes with a link the phone opened it with: a file goes to its page, everything else where it says. */
 export const routeFor = (path: string): string => (/^file:/i.test(path) ? `/shared?file=${encodeURIComponent(path)}` : path);
 
+/** A note exported from Notes as Markdown, or null when the file is something else. */
+export const isNote = ({ name }: Shared): boolean => /\.(?:md|markdown)$/i.test(name);
+
+/** The note in such a file: its first line is its title, without the marks of a heading, and the rest is the note. A file
+ * with nothing in it goes by its own name. */
+export function noteIn(text: string, name: string): { title: string; text: string } {
+  const lines = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').trim().split('\n');
+  const title = lines[0].replace(/^#{1,6}\s+/, '').replace(/^(\*\*|__)(.+)\1$/, '$2').trim();
+  return { title: title || name.replace(/\.[^.]+$/, ''), text: lines.slice(1).join('\n').trim() };
+}
+
 /** What the page calls the file: "My chat with Grandpa" for a WhatsApp chat, or else its own name. */
 export function sharedWords({ name }: Shared): { title: string; from: string | null; person: string | null; text: string } {
   const person = whatsappChatName(name);

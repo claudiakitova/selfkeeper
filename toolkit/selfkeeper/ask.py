@@ -51,7 +51,7 @@ SYSTEM = (
 
 # The person's own account comes first when records are otherwise equal.
 KINDS = ["my note", "diary", "Facebook post", "Instagram post", "X post", "Instagram story", "comment", "trip", "home", "calendar", "LinkedIn", "book read",
-         "Keep note", "AI chat", "chat", "person", "messages", "photos", "location history", "period", "mood", "time", "searches", "music", "watched",
+         "Keep note", "call", "AI chat", "chat", "person", "messages", "photos", "location history", "period", "mood", "time", "searches", "music", "watched",
          "sleep", "steps"]
 
 
@@ -100,6 +100,9 @@ def records(life, chats=True):
     for items in life.calendar.values():
         for day, title in items:
             add(day, "calendar", title)
+    for items in life.did.values():
+        for day, kind, text in items:
+            add(day, kind, text)
     for items in life.kept.values():
         for day, text in items:
             add(day, "Keep note", text)

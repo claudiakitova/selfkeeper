@@ -23,10 +23,11 @@ Every source I know of, how to get it, and what it gives you, grouped by what it
 | Messenger, Instagram messages | Meta's "Export your information" (JSON) | Chats from Facebook and Instagram | ✓ |
 | Text messages (Android) | The "SMS Backup & Restore" app (XML) | Texts, by contact | ✓ |
 | Text messages (iPhone, Mac) | The Selfkeeper app copies them from an iPhone backup on your computer (Apple Devices app or iTunes on Windows, Finder on a Mac), or from Messages on a Mac | iMessage and SMS, with names from your contacts | ✓ |
+| Calls (iPhone, Mac) | The Selfkeeper app copies them from an encrypted iPhone backup, or from a Mac | Who called whom and for how long, for people in your contacts | ✓ |
 | Email | Google Takeout → Mail (.mbox); Outlook → export (.pst) | The people you wrote to, and when | ✓ Gmail, sent mail only |
 | Signal | No full export; its backups are encrypted | Nothing you can open | not yet |
 | VK, Viber, Discord, Slack | Each service's data download | Chats and posts | not yet |
-| Contacts | Google Contacts or iCloud → export (.vcf). An iPhone backup's contacts come along with its messages | Names, birthdays | names for iPhone and Mac messages; .vcf not yet |
+| Contacts | Google Contacts or iCloud → export (.vcf). An iPhone backup's contacts come along with its messages | Names, birthdays | names for iPhone and Mac messages; birthdays and numbers in the iPhone app; .vcf not yet |
 | Screenshots of chats | Chats you no longer have can be typed back in from screenshots, with a model's help | Conversations that were lost | not yet |
 
 ## What you wrote

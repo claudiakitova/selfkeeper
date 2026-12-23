@@ -7,8 +7,8 @@ It looks everywhere inside EXPORTS_FOLDER, including inside .zip files, for:
   - chats: Telegram Desktop (result.json), WhatsApp (.txt), Messenger and Instagram (message_1.json),
     Android text messages ("SMS Backup & Restore" .xml), and mail I sent (Gmail .mbox from Takeout, unzipped). The page
     counts them; from chats with one person, each reply I wrote is kept with the message before it, for my twin (twin.py)
-  - iPhone messages and texts (sms.db) and all WhatsApp chats (ChatStorage.sqlite) copied from an iPhone backup by
-    iphone.py, Messages on a Mac (chat.db), and the contacts that name the people in them (AddressBook)
+  - iPhone messages and texts (sms.db), calls (CallHistory.storedata) and all WhatsApp chats (ChatStorage.sqlite) copied from
+    an iPhone backup by iphone.py, Messages on a Mac (chat.db), and the contacts that name the people in them (AddressBook)
   - photos (.jpg .jpeg .png .heic .webp): date and place from Google Takeout's .json files next to them, from the
     photo's own data when Pillow is installed (pip install pillow; iPhone .heic photos also need pillow-heif), or else
     the date in the file name
@@ -166,6 +166,7 @@ class Life:
         self.undated_books = []                 # (title, author) of books I read, no one knows when
         self.undated_shows = Counter()          # show → episodes I watched, no one knows when (Claudia's snapshots; no export here has them)
         self.calendar = defaultdict(list)       # month → (day, event)
+        self.did = defaultdict(list)            # month → (day, "call", "Called Mom, 12 min")
         self.kept = defaultdict(list)           # month → (day, note) from Google Keep
         self.searches = defaultdict(Counter)    # month → what I searched for → times
         self.asked = defaultdict(list)          # month → (day, title) of a conversation with an AI
@@ -983,6 +984,27 @@ def apple_messages(life, path, contacts, seen):
             texted(life).add(key if kind == "one" else (kind, key), None if unnamed == person else person, rows, kind, look=False).unnamed = unnamed
 
 
+def apple_calls(life, path, contacts, seen):
+    """Calls from an iPhone or a Mac (CallHistory.storedata): who called whom, and for how long. Only with people in my
+    contacts: the numbers of everyone else are left out, and never reach the page. The phone doesn't say whether a call I
+    made was answered, so one with no length is only "Called Mom". A call in two copies counts once."""
+    with opened_database(path) as connection:
+        if "ZCALLRECORD" not in tables_of(connection):
+            return
+        for stamp, seconds, address, mine in connection.execute("SELECT ZDATE, ZDURATION, ZADDRESS, ZORIGINATED FROM ZCALLRECORD ORDER BY ZDATE"):
+            address = address.decode("utf-8", "replace") if isinstance(address, bytes) else str(address or "")
+            day, person = apple_day(stamp), contacts.get(handle_key(address))
+            if not day or not person or ("call", int(stamp), person) in seen:
+                continue
+            seen.add(("call", int(stamp), person))
+            minutes = round((seconds or 0) / 60)
+            long = f", {minutes // 60} h {minutes % 60} min" if minutes >= 60 else f", {minutes} min" if minutes else ", under a minute" if seconds else ""
+            text = f"Called {person}{long}" if mine else f"{person} called{long}" if seconds else f"Missed a call from {person}"
+            life.did[day[:7]].append((day, "call", text))
+            life.read["calls"] += 1
+            life.hold("calls", day, [person])
+
+
 def apple_whatsapp(life, path, contacts, seen):
     """WhatsApp on an iPhone (ChatStorage.sqlite from a backup): every chat at once, not one export per chat. Status
     updates, broadcast lists and channels aren't conversations. Exports of the same chats can lie next to it."""
@@ -1455,7 +1477,7 @@ def read_all(root, me, opened):
                 text_messages(life, read())
             elif suffix == ".xml" and b"<HealthData" in read()[:4000]:
                 apple_health(life, read().decode("utf-8", "replace"))
-            elif base in ("sms.db", "chat.db", "chatstorage.sqlite") or (base.startswith("addressbook") and suffix in (".sqlitedb", ".abcddb")):
+            elif base in ("sms.db", "chat.db", "chatstorage.sqlite", "callhistory.storedata") or (base.startswith("addressbook") and suffix in (".sqlitedb", ".abcddb")):
                 databases.append((name, read))  # read after the loop: contacts first, so messages get names
             elif suffix == ".mbox":
                 if Path(name).is_file():
@@ -1514,6 +1536,8 @@ def read_all(root, me, opened):
                     apple_contacts(path, contacts)
                 elif base == "chatstorage.sqlite":
                     apple_whatsapp(life, path, contacts, seen)
+                elif base == "callhistory.storedata":
+                    apple_calls(life, path, contacts, seen)
                 else:
                     apple_messages(life, path, contacts, seen)
         except (sqlite3.Error, OSError, zipfile.BadZipFile, ValueError):
@@ -1606,7 +1630,7 @@ def people_in_photos(life, root):
 
 # ---------- the page ----------
 
-ORDER = ["photos", "Telegram chats", "WhatsApp chats", "Messenger chats", "Instagram chats", "text messages", "emails I sent",
+ORDER = ["photos", "Telegram chats", "WhatsApp chats", "Messenger chats", "Instagram chats", "text messages", "calls", "emails I sent",
          "location history files", "Facebook posts", "Instagram posts", "X posts", "retweets left out", "Instagram stories", "comments I wrote", "calendar events",
          "songs played (Spotify)", "YouTube videos watched", "Netflix titles watched", "books read", "books read without a date", "shows watched without a date", "Keep notes",
          "searches", "AI chats", "time tracker entries", "mood diary days", "nights of sleep", "days of steps", "periods (Flo)", "LinkedIn positions", "notes of my own"]
@@ -1793,7 +1817,7 @@ def thinking_section(life):
 
 def render(life, title):
     months = sorted(set(life.photos) | set(life.places) | set(life.visits) | set(life.sent) | set(life.talk) | set(life.posts)
-                    | set(life.notes) | set(life.work) | set(life.music) | set(life.watched) | set(life.books) | set(life.calendar)
+                    | set(life.notes) | set(life.work) | set(life.music) | set(life.watched) | set(life.books) | set(life.calendar) | set(life.did)
                     | set(life.kept) | set(life.searches) | set(life.asked) | set(life.hours) | set(life.moods) | set(life.stories) | set(life.comments)
                     | set(life.periods) | set(life.photo_people) | set(life.sleep) | set(life.steps))
     months = [month for month in months if re.fullmatch(r"\d{4}-\d{2}", month)]
@@ -1894,6 +1918,9 @@ def render(life, title):
                 events = sorted(life.calendar[month])
                 cells.append(folded("calendar", [f"<li><span class=n>{when(day)}</span> {html.escape(event[:200])}</li>"
                                                  for day, event in events], events[0][1]))
+            if life.did.get(month):
+                calls = sorted(life.did[month])
+                cells.append(folded("calls", [f"<li><span class=n>{when(day)}</span> {html.escape(text)}</li>" for day, _, text in calls], calls[0][2]))
             if life.kept.get(month):
                 kept = sorted(life.kept[month])
                 cells.append(folded("kept notes", [f"<li><span class=n>{when(day)}</span> {html.escape(text[:300])}</li>"
@@ -2012,7 +2039,7 @@ def snapshot(life):
             "kept": lists(life.kept), "searches": nested(life.searches), "asked": lists(life.asked), "hours": nested(life.hours),
             "moods": lists(life.moods), "diary": lists(life.diary), "stories": lists(life.stories), "comments": lists(life.comments),
             "periods": lists(life.periods), "sleep": nested(life.sleep), "steps": nested(life.steps), "replies": latest_replies(life.replies),
-            "their_days": True,
+            "their_days": True, **({"did": lists(life.did)} if life.did else {}),
             "undated_books": [list(book) for book in life.undated_books], "undated_shows": pairs(life.undated_shows),
             "held": [[what, card["first"], card["last"], pairs(card["months"]), [[person, *said] for person, said in card["people"].items()]]
                      for what, card in life.held.items()],
@@ -2045,7 +2072,7 @@ def main():
             "photos": life.photos, "places": life.places, "visits": life.visits, "messages_i_wrote": life.sent, "talk": life.talk, "people": life.people,
             "posts": life.posts, "notes": life.notes, "work": life.work, "music_minutes": life.music, "watched": life.watched, "books": life.books,
             "books_without_a_date": life.undated_books,
-            "calendar": life.calendar, "kept": life.kept, "searches": life.searches, "asked_ai": life.asked,
+            "calendar": life.calendar, "calls": [[day, text] for items in life.did.values() for day, _, text in items], "kept": life.kept, "searches": life.searches, "asked_ai": life.asked,
             "hours": life.hours, "moods": life.moods, "diary": life.diary, "stories": life.stories, "comments": life.comments,
             "periods": life.periods, "read": life.read, "not_read": life.skipped}, ensure_ascii=False, indent=1), encoding="utf-8")
     phone_file = args.snapshot or (Path(args.out).with_name("my-life.selfkeeper.json") if args.phone else None)

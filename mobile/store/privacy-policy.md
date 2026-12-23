@@ -10,9 +10,18 @@ With your permission, Selfkeeper reads your photo library. From each photo it ke
 
 It also reads the files you choose to add under "Add to my digital self": the copies of your data that services such as Google, Instagram or WhatsApp let you download. It reads only the files you pick.
 
-On iPhone, if you turn on Health in Selfkeeper, it reads your sleep, steps, moods and period dates from Apple Health. If you turn on Calendar, it reads the events in the calendars on your phone. Both are off until you turn them on, and your phone asks you too. Selfkeeper only reads: it never adds, changes or deletes anything in Health or in your calendar. It uses them to show your days, to answer your questions in Ask, and to show what's next and last night's sleep on Today. They are never used for ads and never shared. You can turn them off at any time in Selfkeeper, and choose there whether what came in stays, or in your phone's Settings.
+On iPhone, four things can come in by themselves. Each is off until you turn it on, and your phone asks you too:
 
-On iPhone you can also send a file to Selfkeeper from another app's share sheet, for example a chat you export from WhatsApp. Selfkeeper asks before it reads it, and deletes the copy it was sent if you say no.
+- Health: your sleep, steps, moods, period dates and workouts (what kind, how long and how far, never the route).
+- Calendar: the events in the calendars on your phone.
+- Reminders: the reminders you ticked off, on the day you did, and the ones that are due soon.
+- Contacts: names, birthdays and phone numbers. You can give it all your contacts or only some. They are kept on your phone, and only the people you have messages with show in the app.
+
+Selfkeeper only reads: it never adds, changes or deletes anything there. It uses them to show your days, your people's birthdays and a Call button on their page, to answer your questions in Ask, and to show what's next and last night's sleep on Today. They are never used for ads and never shared. You can turn them off at any time in Selfkeeper, and choose there whether what came in stays, or in your phone's Settings.
+
+Your iPhone gives your messages and notes to no app by itself. If you want them in Selfkeeper, you can add a shortcut to Apple's Shortcuts app: it finds the messages of the last 7 days, or your notes, and hands them to Selfkeeper on the same phone, as text. It runs only when you run it, or on the schedule you set in Shortcuts. The page about it in Selfkeeper has a button that takes out everything that came in this way.
+
+On iPhone you can also send a file to Selfkeeper from another app's share sheet, for example a chat you export from WhatsApp or a note. Selfkeeper asks before it reads it, and deletes the copy it was sent if you say no.
 
 If you tap the microphone in Ask, Selfkeeper listens until you stop talking and turns what you say into your question, with your phone's own speech recognition, on the phone. It asks for the microphone the first time. Your voice isn't saved or sent anywhere. You can change this at any time: on iPhone in Settings → Selfkeeper → Microphone, on Android in Settings → Apps → Selfkeeper → Permissions.
 
@@ -22,7 +31,8 @@ If you tap the microphone in Ask, Selfkeeper listens until you stop talking and 
 - the text parts of the downloads you add (chats, posts, lists and the like), never the photos or videos inside them
 - from your chats with one person at a time, each reply you wrote with the message before it (the latest 20,000), so it can draft a reply the way you write
 - the health records in the downloads you add: nights of sleep, days of steps, mood diary days and period dates. They're shown only to you, on your phone
-- if you turned them on: nights of sleep, days of steps, moods and period dates from Apple Health, and the day, name and calendar of each event in your calendar
+- if you turned them on: nights of sleep, days of steps, moods, period dates and workouts from Apple Health, the day, name and calendar of each event in your calendar, the reminders you ticked off, and names, birthdays and phone numbers from your contacts
+- the messages and notes a shortcut handed over, if you added one
 - what you write or mark: notes, homes, plans, answers to its questions, a line about a day, phone numbers you type, who people are to you, who has died, and times to handle with care
 - what you ticked under "Add to my digital self", and the day you asked a service for a copy
 
@@ -44,7 +54,9 @@ If you tap "Share or copy" under a drafted reply, your phone's own share sheet o
 
 Under "Add to my digital self", a button opens a service's own download page (for example Google Takeout) in your browser, or the WhatsApp or Google Maps app. What you do there is between you and that service, under its own privacy policy. Selfkeeper doesn't see it.
 
-A "Call" button opens your phone's own dialer with the number. Selfkeeper doesn't read your contacts, and it doesn't know whether you called.
+A "Call" button opens your phone's own dialer with the number you typed or, if you turned on Contacts, the one saved there. Selfkeeper doesn't know whether you called.
+
+The buttons for the shortcuts open a page of selfkeeper.app in your browser. The page is the same for everyone, and Selfkeeper sends nothing along.
 
 If what you type into Ask may mean someone is in danger, Selfkeeper shows crisis numbers and the people whose number you typed. It decides that on the phone, tells no one and doesn't keep what you typed. A crisis number opens your phone's dialer or messages, and "Find a helpline in my country" opens findahelpline.com in your browser, only when you tap it.
 

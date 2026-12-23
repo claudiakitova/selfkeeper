@@ -15,9 +15,9 @@
 // Phone only: these rules read what I typed on the phone (mine.ts), so the Python toolkit has no twin of them.
 
 import { realName } from './copies.ts';
-import { count } from './dates.ts';
+import { count, dayNumber } from './dates.ts';
 import type { Life, Person } from './life.ts';
-import { marked, mineKey, said, type Mine } from './mine.ts';
+import { marked, mineKey, said, withMine, type Mine } from './mine.ts';
 import { casefold } from './text.ts';
 import type { FileLife, Reply } from './readers.ts';
 
@@ -262,7 +262,13 @@ export function joinSame(files: FileLife, text: string): FileLife {
   const singly: FileLife['singly'] = new Map();
   for (const [name, labels] of files.singly) singly.set(rename(name), [...new Set([...(singly.get(rename(name)) ?? []), ...labels])]);
 
-  return Object.assign(Object.create(Object.getPrototypeOf(files)) as FileLife, files, { people, talk, replies, held, singly });
+  // the birthday and the numbers from my contacts go along with the name
+  const born: FileLife['born'] = new Map();
+  for (const [name, day] of files.born) if (!to.has(name) || !files.born.has(rename(name))) born.set(rename(name), day);
+  const phones: FileLife['phones'] = new Map();
+  for (const [name, numbers] of files.phones) phones.set(rename(name), [...new Set([...(phones.get(rename(name)) ?? []), ...numbers])]);
+
+  return Object.assign(Object.create(Object.getPrototypeOf(files)) as FileLife, files, { people, talk, replies, held, singly, born, phones });
 }
 
 /**
@@ -414,7 +420,12 @@ export function isHandle(name: string): boolean {
 export type Maybe = { keep: string; join: string };
 
 type Named = Pick<Person, 'name' | 'group' | 'messages'>;
-type Seen = { person: Named; words: string[]; first: string; handle: boolean; letters: string };
+type Seen = { person: Named; words: string[]; first: string; handle: boolean; service: boolean; letters: string };
+
+/** The service a computer's file puts before a name ("Instagram · Leo Hart"): not a part of the name. */
+const SERVICE = /^(?:Facebook(?: Marketplace)?|Messenger|Instagram|LinkedIn|Threads|Telegram|WhatsApp|X) · /u;
+/** What such a file calls a chat that is not one person with a name: several names, a listing, a closed account. */
+const NOT_ONE = /, | · |^(?:unknown|deleted account|Instagram User|Facebook User|LinkedIn Member)/iu;
 
 /** The rest of two names after the first word agrees: one has none ("Leo" and "Leo Hart"), the last words are the same
  * ("Anna Berg" and "Anya Berg"), or one is the other's initial ("Leo H." and "Leo Hart"). */
@@ -438,8 +449,11 @@ const LAST_AT_LEAST = 4;
 /** A name as it is compared, or null for one that never is: a group chat, or a name the readers didn't know. */
 function seenAs(person: Named): Seen | null {
   if (person.group || person.name.startsWith('an unknown ')) return null;
-  const words = nameWords(person.name);
-  return words.length ? { person, words, first: plainFirst(words[0]), handle: isHandle(person.name), letters: words.join('') } : null;
+  const name = person.name.replace(SERVICE, '');
+  const service = name !== person.name;
+  if (service && NOT_ONE.test(name)) return null;
+  const words = nameWords(name);
+  return words.length ? { person, words, first: plainFirst(words[0]), handle: isHandle(name), service, letters: words.join('') } : null;
 }
 
 /** One first name, short forms included, and the rest agrees. */
@@ -452,10 +466,11 @@ function handleOf(handle: Seen, other: Seen): boolean {
   return last.length >= LAST_AT_LEAST && handle.letters.includes(last) && (handle.letters.includes(other.words[0]) || handle.letters.startsWith(other.words[0][0]));
 }
 
-/** Which of two names to keep: a name over a handle, then the one with more words, then the longer ("Leo Hart" over
- * "Leo H."), then the one with more messages. */
+/** Which of two names to keep: a name over a handle, one without a service in front, one whose last name isn't cut to its
+ * initial ("Leo Hart" over "Leo H."), then the one I wrote with more: it is the name I know them by. "Sofia" with 500
+ * messages stays Sofia, whatever a chat with three calls her. Then the longer. */
 function keepFirst(a: Seen, b: Seen): Maybe {
-  const score = (s: Seen) => [s.handle ? 0 : 1, s.words.length, s.letters.length, s.person.messages];
+  const score = (s: Seen) => [s.handle ? 0 : 1, s.service ? 0 : 1, s.words.length > 1 && s.words[s.words.length - 1].length === 1 ? 0 : 1, s.person.messages, s.words.length, s.letters.length];
   const x = score(a);
   const y = score(b);
   for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] > y[i] ? { keep: a.person.name, join: b.person.name } : { keep: b.person.name, join: a.person.name };
@@ -472,6 +487,7 @@ function keepFirst(a: Seen, b: Seen): Maybe {
  *   is suggested only when it fits at most three people, or it would be anyone's;
  * - or one is a handle that holds the other's last name (four letters or more) and either their first name or, at its
  *   start, its first letter ("anna.berg.design" or "aberg" for Anna Berg).
+ * A service before the name is not read as a part of it ("Instagram · Leo Hart" is Leo Hart).
  * Never a group chat, never a name the readers didn't know ("an unknown ...").
  */
 export function likelyPairs(people: Person[]): Maybe[] {
@@ -505,7 +521,8 @@ export function likelyPairs(people: Person[]): Maybe[] {
         if (!vague(a) && !vague(b)) add(a, b);
       }
     }
-    for (const [x, others] of fits) if (others.length <= BARE_AT_MOST) for (const y of others) add(x, y);
+    // one name on two services is one name that it fits
+    for (const [x, others] of fits) if (new Set(others.map((y) => y.letters)).size <= BARE_AT_MOST) for (const y of others) add(x, y);
   }
 
   // a handle that holds someone's last name
@@ -527,15 +544,51 @@ export function pairsOf(life: Life): Maybe[] {
 }
 
 /**
- * The pairs People asks me about, in order: not one I said no to, never someone I said has died with someone I haven't,
- * and not one I put off for later in this visit (`later`, the pairs' notSameKey).
+ * The pairs People asks me about, in order: not one I said no to (also when one of the two was joined to a third name
+ * since), never someone I said has died with someone I haven't, and not one I put off less than a month before `today`.
  */
-export function sameSuggestions(pairs: Maybe[], mine: Mine, later: ReadonlySet<string> = new Set()): Maybe[] {
+export function sameSuggestions(pairs: Maybe[], mine: Mine, today: string): Maybe[] {
+  const no = different(mine, joins(mine));
   const gone = (name: string) => marked(mine, mineKey.personGone(name));
   return pairs.filter((pair) => {
     const key = notSameKey(pair.keep, pair.join);
-    return !marked(mine, key) && !later.has(key) && gone(pair.keep) === gone(pair.join);
+    const put = said(mine, laterKey(pair.keep, pair.join));
+    const waits = put !== null && dayNumber(today) - dayNumber(put) < LATER_DAYS;
+    return !marked(mine, key) && !no.has(key) && !waits && gone(pair.keep) === gone(pair.join);
   });
+}
+
+const LATER_DAYS = 30;
+/** "Later" to a pair, with the day I said it: asked again a month after, not each time the app opens. */
+export const laterKey = (a: string, b: string): string => `samelater:${notSameKey(a, b).slice(NOT_SAME.length)}`;
+
+/**
+ * The one question to show now: the first pair, and with it every other name that is spelled the same as the one to join
+ * ("Leo HART", "Instagram · Leo Hart" and "LinkedIn · Leo Hart" next to "Leo"), so one person is asked about once, not
+ * once for each app. Only full names go together: two people can both be just "Anna". Null when nothing is left to ask.
+ */
+export function oneQuestion(ask: Maybe[]): { keep: string; join: string[] } | null {
+  const first = ask[0];
+  if (!first) return null;
+  const spelled = (name: string) => nameWords(name.replace(SERVICE, ''));
+  const words = spelled(first.join);
+  if (words.length < 2) return { keep: first.keep, join: [first.join] };
+  const same = ask.filter((pair) => pair.keep === first.keep && spelled(pair.join).join(' ') === words.join(' '));
+  return { keep: first.keep, join: same.map((pair) => pair.join) };
+}
+
+/** What to write when all the names of a question are one person: each joined in turn (joining), the later ones knowing
+ * what the ones before gave. */
+export function joiningAll(mine: Mine, names: string[], kept: string): [string, string][] {
+  const out: [string, string][] = [];
+  let now = mine;
+  for (const name of names) {
+    for (const [key, words] of joining(now, name, kept)) {
+      now = withMine(now, key, words);
+      out.push([key, words]);
+    }
+  }
+  return out;
 }
 
 // ---------- someone who may have died under another name ----------

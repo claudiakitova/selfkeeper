@@ -341,7 +341,7 @@ function small(): LeadLife {
 test('a death, an age, a meeting or a having is never read from a line that only has the name and the word', async () => {
   const at = small();
   const want: [string, string][] = [
-    ['When did Dad die?', "I don't know yet. Nothing here says that Dad died. Our last message is from Dec 1, 2026."],
+    ['When did Dad die?', "I don't know yet. Nothing here says that Dad passed away. Our last message is from Dec 1, 2026."],
     ['When did Nana die?', "On Aug 16, 2022 I wrote: Nana's funeral: Dad read the poem."],
     ['When did aunt Salma die?', 'On Dec 1, 2026 Dad wrote: “Your aunt Salma died last night” I answered: “I am so sorry, Dad”'],
     ['How old is Daniel?', "I don't know yet. Nothing here says how old Daniel is."],

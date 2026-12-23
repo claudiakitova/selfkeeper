@@ -103,6 +103,20 @@ export function searchPeople(people: Person[], query: string, order: Order, mine
   return names.size === had ? found : findPeople(people.filter((person) => names.has(person.name)), '', order);
 }
 
+/** Names for "People I remember" (Settings) by what I typed. Those with a word that starts so come alone when there are
+ * any: the loose search, which forgives a typo, would answer "Ann" with Daniel and Grandpa, and nobody should meet a wrong
+ * name there. `dated` are names only my calendar has; "Anna" is left out when Anna Berg is found. */
+export function namesToRemember(people: Person[], dated: string[], query: string, mine: Mine): string[] {
+  const typed = query.trim().toLocaleLowerCase();
+  if (typed.length < 2) return [];
+  const starts = (name: string) => ` ${name.toLocaleLowerCase()}`.includes(` ${typed}`);
+  const found = searchPeople(people, query, 'name', mine).people.map((person) => person.name);
+  const near = found.filter(starts);
+  const chats = near.length ? near : found;
+  const known = people.map((person) => person.name.toLocaleLowerCase());
+  return [...new Set([...chats, ...dated.filter((name) => starts(name) && !known.some((one) => one.startsWith(`${name.toLocaleLowerCase()} `)))])];
+}
+
 /** How many people show before "Show all": a long life has a thousand, and one letter typed finds most of them. */
 export const FIRST_PEOPLE = 40;
 
