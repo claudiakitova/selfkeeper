@@ -33,7 +33,7 @@ It reads photos, Telegram, WhatsApp, Messenger and Instagram chats, Android text
 4. To find the people in your photos, press **Find faces**.
 5. To ask a question about your life, type it in the same window.
 
-The app isn't signed, so the first time your computer asks before running it:
+The Mac app is for Macs with an Apple chip (M1 or later). The app isn't signed, so the first time your computer asks before running it:
 - Windows: "Windows protected your PC" → **More info** → **Run anyway**.
 - Mac: right-click the app → **Open** → **Open**.
 
@@ -52,7 +52,7 @@ selfkeeper-collect    # the exports waiting in your Downloads folder
 selfkeeper-iphone path/to/your/exports    # copy your messages from an iPhone backup
 ```
 
-Selfkeeper was called Lifekeeper until December 2026. Until version 0.2.0 is out, it's on PyPI under the old name: `pipx install lifekeeper`, with commands that start with `lifekeeper`.
+Selfkeeper was called Lifekeeper until December 2026. On PyPI it's still under the old name for now: `pipx install lifekeeper`, with commands that start with `lifekeeper`.
 
 Or run it from a copy of this repository. It needs Python 3.10 or newer and nothing else. With Pillow and pillow-heif (`pip install pillow pillow-heif`), it also reads the dates and places stored inside photos, iPhone photos included.
 
