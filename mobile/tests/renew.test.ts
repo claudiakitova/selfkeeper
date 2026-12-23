@@ -91,6 +91,8 @@ test('no chat with someone who has died is asked for, or named', () => {
   const mine = { [mineKey.personGone('Grandpa')]: 'yes' };
   assert.deepEqual(ids(round(ALL, {}, TODAY, mine).canWait).includes('whatsapp'), true);
   assert.equal(lastChats({ people: people('Grandpa') }, mine), '');
+  const telegram = (...names: string[]) => round([holding('telegram', '2025-08-28', 2000, { people: people(...names) })], {}, TODAY, mine);
+  assert.deepEqual([ids(telegram('Grandpa').worth), ids(telegram('Grandpa').canWait), ids(telegram('Grandpa', 'Leo').worth)], [[], ['telegram'], ['telegram']]);
   assert.equal(lastChats({ people: people('Grandpa', 'Leo Hart') }, mine), 'The chat I added last time is with Leo Hart.');
   assert.equal(lastChats({ people: people('Anna', 'Choir (group)', 'Leo', 'Mom', 'Dad') }, {}), 'The chats I added last time are with Anna, Choir, Leo and 2 more.');
 });
@@ -117,6 +119,10 @@ test("Today's card: after six months, not for three after Not now, not while I w
   const later = { today: putOffUntil(TODAY) };
   assert.deepEqual([card('2025-08-28', later), card('2025-08-28', later, '2026-05-31'), !!card('2025-08-28', later, '2026-06-01')], [null, null, true]);
   assert.equal(card('2025-08-28', {}, TODAY, round([...ALL, holding('chatgpt', '2025-08-01', 90, { askedAgain: '2026-02-27' })], {}, TODAY)), null);
+  // a copy that never came: the card is back, about the others
+  const late = round([...ALL.filter(({ id }) => id !== 'spotify'), holding('spotify', '2025-08-13', 4000, { askedAgain: '2025-12-20' })], {}, TODAY);
+  assert.equal(card('2025-08-28', {}, TODAY, late)?.title, 'My chats and calendar end in August 2025');
+  assert.equal(card('2025-08-28', {}, TODAY, round([...ALL.filter(({ id }) => id !== 'spotify'), holding('spotify', '2025-08-13', 4000, { askedAgain: '2026-02-28' })], {}, TODAY)), null);
   assert.equal(card('2025-08-28', {}, TODAY, round([holding('facebook', '2025-04-15', 1)], {}, TODAY)), null);
   assert.match(card('2025-08-28', {}, '2028-01-01', round(ALL, {}, '2028-01-01'))!.text, /the two years since then/);
 });
@@ -191,11 +197,11 @@ test('the short steps: every service has them, in my own words, with the day a p
   }
 });
 
-const newer = (more: Partial<Newer>): Newer => ({ since: null, services: [], messages: 0, people: [], newPeople: [], line: '', reach: { from: null, to: null, months: 0, first: null }, told: { replies: [], posts: [] }, ...more });
-const music = { id: 'spotify', name: 'Spotify', first: false, had: '2025-08-13', last: '2026-03-03', added: [{ what: 'songs played (Spotify)', n: 530, words: '530 songs played', last: '2026-03-03' }], earlier: [], earlierMonths: null, people: [] };
+const newer = (more: Partial<Newer>): Newer => ({ since: null, services: [], messages: 0, people: [], newPeople: [], unsure: false, line: '', reach: { from: null, to: null, months: 0, first: null }, told: { replies: [], posts: [] }, ...more });
+const music = { id: 'spotify', name: 'Spotify', first: false, had: '2025-08-13', last: '2026-03-03', added: [{ what: 'songs played (Spotify)', n: 530, words: '530 songs played', last: '2026-03-03' }], fresh: [], freshMonths: null, freshPeople: [], earlier: [], earlierMonths: null, people: [] };
 
 test('six more months of my life are here, only when it is so', async () => {
-  const chat = { id: 'whatsapp', name: 'WhatsApp', first: false, had: '2025-08-28', last: '2026-03-03', added: [{ what: 'WhatsApp chats', n: 312, words: '312 messages', last: '2026-03-03' }], earlier: [], earlierMonths: null, people: ['Grandpa'] };
+  const chat = { id: 'whatsapp', name: 'WhatsApp', first: false, had: '2025-08-28', last: '2026-03-03', added: [{ what: 'WhatsApp chats', n: 312, words: '312 messages', last: '2026-03-03' }], fresh: [], freshMonths: null, freshPeople: [], earlier: [], earlierMonths: null, people: ['Grandpa'] };
   const whole = itsIn(newer({ since: '2025-08-28', services: [chat, music], reach: { from: '2025-08-28', to: '2026-03-04', months: 7, first: '2025-09' } }), '2026-03-04')!;
   assert.deepEqual([whole.title, whole.span, whole.month], ['Six more months of my life are here', 'From September 2025 to today', '2025-09']);
   assert.deepEqual(whole.rows, [

@@ -2,7 +2,7 @@
 // brought. Everything here is counted after the copies were put together (core/copies.ts), so a message two copies hold
 // is one message. The screens have the words from here; nothing here draws.
 
-import { addMonths } from './today.ts';
+import { addMonths, NOT_REACH } from './today.ts';
 import { count, dayNumber, joined, when } from './dates.ts';
 import { kindWords } from './me.ts';
 import type { FileLife, Reply } from './readers.ts';
@@ -176,17 +176,24 @@ export type NewIn = {
   name: string;
   /** nothing of this service was here before */
   first: boolean;
-  /** the last day I had of it, or null when it is here for the first time */
+  /** the last day I had of what is new in it: of that chat (WhatsApp gives one at a time) or that kind (my calendar, what
+   * I watched). Null when all of that is here for the first time */
   had: string | null;
   /** the last day it has now */
   last: string;
   /** what is dated after the last day I had, each kind by itself, the most first; for a service here for the first time, all of it */
   added: Amount[];
+  /** chats and kinds that weren't here at all, in a service that was: a WhatsApp chat I never added, my calendar */
+  fresh: Amount[];
+  /** the months `fresh` is from, the first and the last, or null */
+  freshMonths: [string, string] | null;
+  /** who those chats are with */
+  freshPeople: string[];
   /** the same for what is dated before that day and wasn't here: an older copy, or one that has more */
   earlier: Amount[];
   /** the months `earlier` is from, the first and the last, or null */
   earlierMonths: [string, string] | null;
-  /** people with a message among `added`: no groups, no numbers without a name */
+  /** people with a message among `added` or `fresh`: no groups, no numbers without a name */
   people: string[];
 };
 
@@ -204,6 +211,9 @@ export type Newer = {
   line: string;
   /** all my services together: the last day they went to before and go to now, and how many months after the first of
    * these have something new. My calendar and my own notes aren't in it: they also have days to come */
+  /** a chat is new here by its name, from days the file from my computer has chats of: it may be someone I renamed, and
+   * then their messages count twice */
+  unsure: boolean;
   reach: { from: string | null; to: string | null; months: number; first: string | null };
   /** the talks and posts that weren't here before and are dated after what I had: one of them is told on the page that
    * says it's in (thisday.ts: newMemories) */
@@ -218,25 +228,22 @@ function amounts(counts: Map<string, number>, last: (what: string) => string = (
   return [...counts].filter(([, n]) => n > 0).map(([what, n]) => ({ what, n, words: kindWords(what, n), last: last(what) })).sort((a, b) => b.n - a.n);
 }
 
-/** Kinds that don't say how far my copies go: a calendar has days to come, and my own notes are mine to write any day. */
-const NOT_REACH = new Set(['calendar events', 'notes of my own']);
-
 function reachOf(life: FileLife, today: string): string | null {
   let to: string | null = null;
   for (const [what, { last }] of life.held) if (last.length === 10 && !NOT_REACH.has(what)) to = later(to, upTo(last, today));
   return to;
 }
 
-/** The talks and posts `now` has and `before` hadn't, dated after `since`. */
-function toldAfter(before: FileLife, now: FileLife, since: string | null, today: string): Newer['told'] {
-  if (!since) return { replies: [], posts: [] };
-  const fresh = (day: string) => day > since && day <= today;
+/** The talks and posts `now` has and `before` hadn't, dated after `since`, and the talks of chats that weren't here at all. */
+function toldAfter(before: FileLife, now: FileLife, since: string | null, freshPeople: ReadonlySet<string>, today: string): Newer['told'] {
+  if (!since && !freshPeople.size) return { replies: [], posts: [] };
+  const fresh = (day: string, person = '') => day <= today && ((since !== null && day > since) || freshPeople.has(person));
   const had = new Set<string>();
-  for (const reply of before.replies) if (fresh(reply[0])) had.add(exchange(reply));
-  const replies = now.replies.filter((reply) => fresh(reply[0]) && !had.has(exchange(reply)));
+  for (const reply of before.replies) if (fresh(reply[0], reply[1])) had.add(exchange(reply));
+  const replies = now.replies.filter((reply) => fresh(reply[0], reply[1]) && !had.has(exchange(reply)));
   const posts: Newer['told']['posts'] = [];
-  for (const [month, items] of now.posts) {
-    if (month < since.slice(0, 7)) continue;
+  for (const [month, items] of since ? now.posts : []) {
+    if (month < since!.slice(0, 7)) continue;
     const were = new Set((before.posts.get(month) ?? []).map((post) => post.join('\u0000')));
     for (const post of items) if (fresh(post[0]) && !were.has(post.join('\u0000'))) posts.push([post[0], post[1], post[2]]);
   }
@@ -266,10 +273,80 @@ function sinceWhen(known: { had: string; begins: string }[]): string | null {
   return days.findLast((day) => day.length === 10 && all(day)) ?? days[0];
 }
 
+/** The last day of my calendar up to `limit`: events still to come say nothing about how far it goes. */
+function calendarTo(life: FileLife, limit: string): string | null {
+  let to: string | null = null;
+  for (const [month, events] of life.calendar) if (month <= limit.slice(0, 7)) for (const [day] of events) if (day <= limit) to = later(to, day);
+  return to;
+}
+
+/** Someone who has another name now (a number I saved since, a contact I renamed): the name in `now` → the one in
+ * `before`. Only when one person alone has at least as many messages in each month as the one who is gone. */
+function renamed(before: FileLife, now: FileLife): Map<string, string> {
+  const out = new Map<string, string>();
+  const come = [...now.people.keys()].filter((name) => !before.people.has(name));
+  if (!come.length) return out;
+  for (const [name, was] of before.people) {
+    if (now.people.has(name)) continue;
+    const months = [...before.talk].filter(([, people]) => people.has(name));
+    const same = come.filter((one) => now.people.get(one)!.first <= was.first && months.every(([month, people]) => (now.talk.get(month)?.get(one) ?? 0) >= people.get(name)!));
+    if (same.length === 1) out.set(same[0], name);
+  }
+  return out;
+}
+
+/** One thing whose copies end on a day of their own: a kind of a service, or one WhatsApp chat. `had`: the last day I had
+ * of it, null when it wasn't here. `months`: how much more of it there is now, by month. */
+type Piece = { what: string; person: string | null; had: string | null; last: string; months: Map<string, number> };
+
+/** What more there is of a kind, in pieces. Most services give everything at once, so a kind goes as far as its copy.
+ * WhatsApp gives one chat at a time, so there each chat goes as far as itself. */
+function pieces(what: string, before: FileLife, now: FileLife, today: string, names: Map<string, string>): Piece[] {
+  const [was, card] = [before.held.get(what), now.held.get(what)!];
+  const more = new Map<string, number>();
+  for (const [month, n] of card.months) if (n > (was?.months.get(month) ?? 0)) more.set(month, n - (was?.months.get(month) ?? 0));
+  if (!more.size) return [];
+  if (what === 'calendar events') {
+    // the copy was made when the rest of what I had ended, more or less; what it has after that was still to come
+    const google = SERVICES.find(({ reads }) => reads.includes(what))!.reads;
+    const rest = [...before.gave.values()].filter((gave) => gave.has(what)).flatMap((gave) => google.filter((one) => !NOT_REACH.has(one) && gave.has(one)).map((one) => gave.get(one)![1])).sort();
+    const limit = upTo(rest[rest.length - 1] ?? reachOf(before, today) ?? today, today);
+    return [{ what, person: null, had: was ? (rest.length ? limit : (calendarTo(before, limit) ?? was.first)) : null, last: calendarTo(now, today) ?? upTo(card.last, today), months: more }];
+  }
+  const whole: Piece = { what, person: null, had: was ? upTo(was.last, today) : null, last: upTo(card.last, today), months: more };
+  if (what !== 'WhatsApp chats') return [whole];
+  const record = (life: FileLife, kind: string, name: string) => life.held.get(kind)?.people.get(name);
+  const out: Piece[] = [];
+  const together: { had: string | null; last: string }[] = []; // who has more in another app too: how much of it is WhatsApp isn't known by month
+  for (const [person, [last, n]] of card.people) {
+    const old = names.get(person) ?? person;
+    const had = record(before, what, old);
+    if (n <= (had?.[1] ?? 0)) continue;
+    const piece: Piece = { what, person, had: had ? upTo(had[0], today) : null, last: upTo(last, today), months: new Map() };
+    if ([...CHATS].some((kind) => kind !== what && (record(now, kind, person)?.[1] ?? 0) > (record(before, kind, old)?.[1] ?? 0))) {
+      together.push(piece);
+      continue;
+    }
+    for (const [month, left] of more) {
+      const n = Math.min(left, (now.talk.get(month)?.get(person) ?? 0) - (before.talk.get(month)?.get(old) ?? 0));
+      if (n <= 0) continue;
+      piece.months.set(month, n);
+      more.set(month, left - n);
+    }
+    if (piece.months.size) out.push(piece);
+  }
+  const months = new Map([...more].filter(([, n]) => n > 0));
+  if (!months.size) return out;
+  const hads = together.map(({ had }) => had);
+  const had = !together.length ? whole.had : hads.every((day) => day === null) ? null : hads.reduce((a, b) => (b !== null && (a === null || b > a) ? b : a), null);
+  return [...out, { ...whole, had, last: together.length ? together.reduce((day, one) => later(day, one.last), '') : whole.last, months }];
+}
+
 /**
  * What came in with the copies I just added. `before` and `now` are what all my files say without them and with them.
- * "New since Jun 14, 2025: 3 services, 412 messages with 9 people, 530 songs played and 4 Facebook posts." A service
- * that is here for the first time is named by itself, and so is what is older than the day I had it to. Null when it
+ * "New since Jun 14, 2025: 3 services, 412 messages with 9 people, 530 songs played and 4 Facebook posts." What I had is
+ * known for each kind, and for each WhatsApp chat: Anna's chat from June is not older because Leo's came yesterday. What
+ * is here for the first time is named by itself, and so is what is older than the day I had it to. Null when it
  * can't be said: what was here before was read, on the phone or on my computer, by a Selfkeeper that didn't write down how
  * far each service goes.
  */
@@ -277,64 +354,81 @@ export function whatIsNew(before: FileLife, now: FileLife, today: string): Newer
   if (before.computer?.held === false || now.computer?.held === false) return null;
   if (!before.held.size && before.read.size) return null; // read by an earlier version, and not again yet
   const services: NewIn[] = [];
-  const begins = new Map<string, string>(); // the service → its first month with something new
+  const known: { had: string; begins: string }[] = []; // each piece with something new after the day I had it to
   const [talked, older] = [new Set<string>(), new Set<string>()];
   const [from, to] = [reachOf(before, today), reachOf(now, today)];
   const filled = new Set<string>(); // the months after `from` with something new
+  const names = renamed(before, now);
   for (const { id, name, reads } of SERVICES) {
-    const [added, earlier] = [new Map<string, number>(), new Map<string, number>()];
-    const people = new Set<string>();
-    const months: string[] = [];
-    let [had, last]: (string | null)[] = [null, null];
+    const first = !reads.some((what) => before.held.has(what));
+    const [added, earlier, fresh] = [0, 1, 2].map(() => new Map<string, number>());
+    const ends = new Map<string, string>(); // the kind → the last day of what is new in it
+    const [people, freshPeople] = [new Set<string>(), new Set<string>()];
+    const [months, freshMonths]: string[][] = [[], []];
+    const mine: typeof known = [];
     for (const what of reads) {
-      const was = before.held.get(what);
-      if (was) had = later(had, upTo(was.last, today));
-    }
-    for (const what of reads) {
-      const card = now.held.get(what);
-      if (!card) continue;
-      const was = before.held.get(what);
-      last = later(last, upTo(card.last, today));
-      for (const [month, n] of card.months) {
-        const more = n - (was?.months.get(month) ?? 0);
-        // the month I had it to belongs to what came after, unless this copy goes no further than what I had
-        const isOlder = had !== null && (month < had.slice(0, 7) || (month === had.slice(0, 7) && card.last <= had));
-        if (more <= 0) continue;
-        const into = isOlder ? earlier : added;
-        into.set(what, (into.get(what) ?? 0) + more);
-        if (from && !NOT_REACH.has(what) && month > from.slice(0, 7) && month <= today.slice(0, 7)) filled.add(month);
-        if (isOlder) months.push(month);
-        else if (month < (begins.get(id) ?? '9999')) begins.set(id, month);
-      }
-      for (const [person, [day, n]] of card.people) {
-        if (n <= (was?.people.get(person)?.[1] ?? 0) || !named(person)) continue;
-        if (had !== null && day <= had) older.add(person);
-        else {
-          people.add(person);
-          if (had !== null) talked.add(person);
+      if (!now.held.has(what)) continue;
+      for (const { person, had, last, months: more } of pieces(what, before, now, today, names)) {
+        let begins = '';
+        for (const [month, n] of more) {
+          // the month I had it to belongs to what came after, unless this copy goes no further than what I had
+          const isOlder = had !== null && (month < had.slice(0, 7) || (month === had.slice(0, 7) && last <= had));
+          const into = isOlder ? earlier : had === null && !first ? fresh : added;
+          into.set(what, (into.get(what) ?? 0) + n);
+          if (from && !NOT_REACH.has(what) && month > from.slice(0, 7) && month <= today.slice(0, 7)) filled.add(month);
+          if (isOlder) months.push(month);
+          else if (into === fresh) freshMonths.push(month);
+          else if (!begins || month < begins) begins = month;
+        }
+        if (had !== null && begins) mine.push({ had, begins });
+        ends.set(what, later(ends.get(what) ?? null, last));
+        const those = person !== null ? [[person, last] as const] : [...now.held.get(what)!.people].filter(([one, [, n]]) => n > (before.held.get(what)?.people.get(names.get(one) ?? one)?.[1] ?? 0)).map(([one, [day]]) => [one, day] as const);
+        for (const [one, day] of those) {
+          if (!named(one)) continue;
+          if (had !== null && day <= had) older.add(one);
+          else {
+            people.add(one);
+            if (!first) talked.add(one);
+            if (had === null && !first) freshPeople.add(one);
+          }
         }
       }
     }
-    if (!added.size && !earlier.size) continue;
-    const ends = (what: string) => upTo(now.held.get(what)!.last, today);
-    services.push({ id, name, first: had === null, had, last: last!, added: amounts(added, ends), earlier: amounts(earlier, ends), earlierMonths: earlierMonths(months), people: [...people].sort() });
+    if (!added.size && !earlier.size && !fresh.size) continue;
+    known.push(...mine);
+    let last = '';
+    for (const what of reads) if (now.held.has(what)) last = later(last, what === 'calendar events' ? (calendarTo(now, today) ?? '') : upTo(now.held.get(what)!.last, today));
+    const parts = (counts: Map<string, number>) => amounts(counts, (what) => ends.get(what) ?? last);
+    services.push({
+      id, name, first, had: sinceWhen(mine), last, added: parts(added), fresh: parts(fresh), freshMonths: earlierMonths(freshMonths), freshPeople: [...freshPeople].sort(),
+      earlier: parts(earlier), earlierMonths: earlierMonths(months), people: [...people].sort(),
+    });
   }
-  const known = services.filter((one) => !one.first && one.added.length);
-  const since = sinceWhen(known.map((one) => ({ had: one.had!, begins: begins.get(one.id)! })));
-  const newPeople = [...now.people.keys()].filter((name) => named(name) && !before.people.has(name)).sort();
+  const more = services.filter((one) => !one.first && one.added.length);
+  const since = sinceWhen(known);
+  const newPeople = [...now.people.keys()].filter((name) => named(name) && !before.people.has(name) && !names.has(name)).sort();
   const people = [...talked].sort();
 
   const said: string[] = [];
   if (since) {
-    const parts = inWords(known.map((one) => one.added), people);
-    said.push(known.length === 1 ? `New in ${known[0].name} since ${when(since)}: ${joined(parts)}.` : `New since ${when(since)}: ${joined([count(known.length, 'service'), ...parts])}.`);
+    const parts = inWords(more.map((one) => one.added), people.filter((name) => more.some((one) => one.people.includes(name) && !one.freshPeople.includes(name))));
+    said.push(more.length === 1 ? `New in ${more[0].name} since ${when(since)}: ${joined(parts)}.` : `New since ${when(since)}: ${joined([count(more.length, 'service'), ...parts])}.`);
   }
-  const firsts = services.filter((one) => one.first);
-  if (firsts.length) said.push(`Here for the first time: ${joined(firsts.map(({ name, added }) => `${name} (${added[0].words})`))}.`);
+  const firsts = services.flatMap(({ first, name, added, fresh, freshPeople }) => {
+    if (first) return [`${name} (${added[0].words})`];
+    if (!fresh.length) return [];
+    return [`${fresh.length === 1 && freshPeople.length === 1 && CHATS.has(fresh[0].what) ? `my ${name} chat with ${freshPeople[0]}` : `more of ${name}`} (${fresh[0].words})`];
+  });
+  if (firsts.length) said.push(`Here for the first time: ${joined(firsts)}.`);
   const back = services.filter((one) => one.earlierMonths);
   const months = earlierMonths(back.flatMap((one) => one.earlierMonths!));
   if (months) said.push(`${since ? 'Also new' : 'New'} from ${months[0] === months[1] ? when(months[0]) : `${when(months[0])} to ${when(months[1])}`}: ${joined(inWords(back.map((one) => one.earlier), [...older]))}.`);
   if (!said.length) said.push('Nothing new: everything in it was here already.');
-  const messages = known.flatMap((one) => one.added).reduce((sum, { what, n }) => sum + (CHATS.has(what) ? n : 0), 0);
-  return { since, services, messages, people, newPeople, line: said.join(' '), reach: { from, to, months: filled.size, first: filled.size ? [...filled].sort()[0] : null }, told: toldAfter(before, now, since, today) };
+  const messages = services.filter((one) => !one.first).flatMap((one) => [...one.added, ...one.fresh]).reduce((sum, { what, n }) => sum + (CHATS.has(what) ? n : 0), 0);
+  const told = toldAfter(before, now, since, new Set(services.flatMap((one) => one.freshPeople)), today);
+  const unsure = !!before.computer && services.some(({ freshPeople, fresh }) => freshPeople.some((name) => fresh.some(({ what }) => {
+    const known = CHATS.has(what) && now.held.get(what)!.people.has(name) ? before.held.get(what) : undefined;
+    return !!known && [...now.talk].some(([month, people]) => people.has(name) && month >= known.first.slice(0, 7) && month <= known.last.slice(0, 7));
+  })));
+  return { since, services, messages, people, newPeople, unsure, line: said.join(' '), reach: { from, to, months: filled.size, first: filled.size ? [...filled].sort()[0] : null }, told };
 }

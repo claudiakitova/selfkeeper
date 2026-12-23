@@ -9,6 +9,7 @@ import { marksOf } from '../src/core/thisday.ts';
 import { buildLife } from '../src/core/life.ts';
 import { mineKey } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
+import { FileLife } from '../src/core/readers.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 import {
   addMonths, backInTouch, copiesEnd, dataEnd, dataEndLine, dateLabel, greeted, greeting, howSoon, newNote, nextStep, keepOutLine, personNamed, QUESTION_LABEL, savedNote, strangersBorn, upcoming, yearlyDates, yearlyText,
@@ -202,6 +203,14 @@ test('new photos and notes say nothing about how far my chats and the rest go', 
   const later = sampleFromJson(JSON.parse(read('../src/data/sample-life.json').toString())).files;
   later.calendar.set('2026-11', [['2026-11-20', 'Dentist']]);
   assert.equal(copiesEnd(buildLife(fresh, [], [], towns, later), '2026-12-13'), '2025-08-28');
+});
+
+test('music is kept by month in my life: the day it ends comes from what was read', () => {
+  const files = new FileLife();
+  files.music.set('2026-05', new Map([['Low', 3]]));
+  files.hold('songs played (Spotify)', '2026-05-01');
+  files.hold('calendar events', '2026-11-20');
+  assert.equal(copiesEnd(buildLife([], [], [], towns, files), '2026-12-22', files.held), '2026-05-01');
 });
 
 test('a newer copy of one service says nothing about people I write with in another', () => {

@@ -361,7 +361,7 @@ export function ItsIn({ said, newer, problems }: { said: NonNullable<ReturnType<
         ))}
       </Group>
       <T kind="small" soft>
-        Everything from before is still here. What was in both copies counts once.
+        {newer.unsure ? 'Everything from before is still here.' : 'Everything from before is still here. What was in both copies counts once.'}
       </T>
     </>
   );

@@ -3,6 +3,7 @@
 // a copy is in. Rules and words only, so they can be tested; newer.ts counts, and the screens draw.
 
 import { addDays, count, dayNumber, joined, monthTitle, when } from './dates.ts';
+import { kindWords } from './me.ts';
 import type { Mine } from './mine.ts';
 import { CHATS, type Amount, type Holding, type Newer } from './newer.ts';
 import type { FileLife } from './readers.ts';
@@ -119,7 +120,9 @@ export function round(all: Holding[], later: PutOff, today: string, mine: Mine =
     else if (upTo && upTo >= stale) out.fresh.push(row);
     else if (isPutOff(later, id, today)) out.canWait.push({ ...row, detail: `${whatItHas(holding, mine)}. Skipped this time` });
     else {
-      const n = id === 'whatsapp' && !holding.people.some(({ name }) => speaksToday(mine, name)) ? 0 : expected(holding, today);
+      // nothing new comes from a service that has only my chats with people who have died
+      const chats = id === 'whatsapp' || (holding.people.length > 0 && holding.ends.every(({ what }) => CHATS.has(what)));
+      const n = chats && !holding.people.some(({ name }) => speaksToday(mine, name)) ? 0 : expected(holding, today);
       brings.set(id, n);
       const erases = id === 'timeline' && !!last && !(added && between(last, added) > SILENT);
       (erases || n >= ENOUGH ? out.worth : out.canWait).push(row);
@@ -220,13 +223,16 @@ function howLong(months: number, more = ''): string {
   return `${inWords(n)}${more} ${unit}${n === 1 ? '' : 's'}`;
 }
 
+/** Whether a newer copy I asked for may still come by itself: one that is late doesn't hold back the rest. */
+const waited = (today: string) => ({ source, holding }: Row) => copyStands(source, holding.askedAgain!, today) !== 'late';
+
 /**
  * Today's card, once what I added is six months old: what ends when, and what a newer copy brings. Null in every other
- * case, and for three months after "Not now"; while I wait for a copy I asked for; and when no service is likely to have
- * much new. `end` is where all I added ends (today.ts: copiesEnd), so one newer copy is enough to send it away.
+ * case, and for three months after "Not now"; while I wait for a copy I asked for, until it is late: then it is about the
+ * other services again; and when no service is likely to have much new. `end` is where all I added ends (today.ts: copiesEnd), so one newer copy is enough to send it away.
  */
 export function todayCard(files: Pick<FileLife, 'held'>, now: Round, end: string | null, later: PutOff, today: string, allPhotos: boolean): { title: string; text: string } | null {
-  if (!end || end > addMonths(today, -CARD_AFTER) || now.asked.length || isPutOff(later, 'today', today)) return null;
+  if (!end || end > addMonths(today, -CARD_AFTER) || now.asked.some(waited(today)) || isPutOff(later, 'today', today)) return null;
   const said = ending(files, now.worth, today);
   if (!said) return null;
   const since = `A new copy from ${now.worth.length === 1 ? now.worth[0].source.name : 'each service'} brings the ${howLong(wholeMonths(said.last, today))} since then.`;
@@ -340,15 +346,25 @@ const ROWS: Record<string, string> = {
 };
 const PLURAL = /^(?:My (?:.* )?(?:chats|posts|jobs|notes|messages)\b|Places|Books|Text messages|Emails|Sleep and)/;
 
+/** What came after what I had, and what wasn't here at all, each kind once. */
+function both(added: Amount[], fresh: Amount[]): Amount[] {
+  const out = added.map((one) => {
+    const more = fresh.find(({ what }) => what === one.what);
+    return more ? { ...one, n: one.n + more.n, words: kindWords(one.what, one.n + more.n), last: more.last > one.last ? more.last : one.last } : one;
+  });
+  return [...out, ...fresh.filter(({ what }) => !added.some((one) => one.what === what))].sort((a, b) => b.n - a.n);
+}
+
 /** One service's part as one row, or several for Google, whose copy is of several things. */
-function rowsOf({ id, name, added, earlier, earlierMonths, first, people }: Newer['services'][number], mine: Mine): CameRow[] {
+function rowsOf({ id, name, added, fresh, earlier, earlierMonths, first, people }: Newer['services'][number], mine: Mine): CameRow[] {
   const row = (key: string, title: string, parts: Amount[], go?: CameRow['go']): CameRow => {
     const last = parts.reduce((day, one) => (one.last > day ? one.last : day), '');
-    const old = !added.length && earlierMonths;
-    const to = old ? (old[0] === old[1] ? `From ${when(old[0])}` : `From ${when(old[0])} to ${when(old[1])}`) : `${first ? 'Here for the first time, to' : 'To'} ${when(last)}`;
+    const old = !added.length && !fresh.length && earlierMonths;
+    const allNew = first || parts.every((one) => !added.some(({ what }) => what === one.what));
+    const to = old ? (old[0] === old[1] ? `From ${when(old[0])}` : `From ${when(old[0])} to ${when(old[1])}`) : `${allNew ? 'Here for the first time, to' : 'To'} ${when(last)}`;
     return { id: key, title, detail: `${amountWords(parts)}${to}`, go: go ?? { to: 'month', month: old ? old[1] : last.slice(0, 7) } };
   };
-  const parts = added.length ? added : earlier;
+  const parts = added.length || fresh.length ? both(added, fresh) : earlier;
   const chats = parts.some(({ what }) => CHATS.has(what));
   if (id === 'whatsapp') {
     const named = people.filter((one) => speaksToday(mine, one));
@@ -390,16 +406,22 @@ export function itsIn(newer: Newer | null | undefined, today: string, mine: Mine
     const long = howLong(more, ' more');
     return { title: `${long[0].toUpperCase()}${long.slice(1)} of my life ${/ (?:month|year)$/.test(long) ? 'is' : 'are'} here`, span: `From ${monthTitle(begins)} to ${recent}`, rows, month: first };
   }
-  const known = newer.services.filter((one) => !one.first && one.added.length);
+  const known = newer.services.filter((one) => !one.first && (one.added.length || one.fresh.length));
   if (!known.length) {
     const back = newer.services.flatMap((one) => one.earlierMonths ?? []).sort();
     const [a, b] = [back[0], back[back.length - 1]];
     return { title: 'An older part of my life is here', span: a === b ? `From ${monthTitle(a)}` : `From ${monthTitle(a)} to ${monthTitle(b)}`, rows, month: a };
   }
+  const fresh = known.flatMap((one) => one.freshMonths ?? []).sort();
+  if (!newer.since && fresh.length) {
+    // a chat or a kind I never added before
+    const title = rows.length === 1 ? `${rows[0].title} ${PLURAL.test(rows[0].title) ? 'are' : 'is'} here` : 'More of my life is here';
+    return { title, span: `For the first time, from ${monthTitle(fresh[0])}`, rows, month: fresh[0] };
+  }
   const start = first ?? (newer.since ? addDays(newer.since, 1).slice(0, 7) : null);
   if (rows.length === 1) {
     const [row] = rows;
-    const last = known[0].last;
+    const last = known[0].added.reduce((day, one) => (one.last > day ? one.last : day), '');
     return { title: `${row.title} now ${PLURAL.test(row.title) ? 'go' : 'goes'} to ${last >= addDays(today, -1) ? 'today' : when(last)}`, span: newer.since ? `New since ${when(newer.since)}` : '', rows, month: start };
   }
   return { title: 'More of my life is here', span: newer.since ? `New since ${when(newer.since)}` : '', rows, month: start };

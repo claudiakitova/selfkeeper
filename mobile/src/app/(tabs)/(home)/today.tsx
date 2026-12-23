@@ -70,7 +70,7 @@ export default function Today() {
   useEffect(() => {
     if (!life) return undefined;
     const wait = setTimeout(() => {
-      const end = copiesEnd(life, today);
+      const end = copiesEnd(life, today, files.held);
       // which newer copies are worth asking for, only when what I added has ended a while ago or I asked for one; never
       // in the made-up life
       const asked = Object.values(checklist).some(({ status }) => status === 'asked');

@@ -337,20 +337,25 @@ export function dataEnd(life: Life, today: string): string | null {
   return lastDay(life, today, true);
 }
 
+/** Kinds that don't say how far my copies go: a calendar has days to come, and my own notes are mine to write any day. */
+export const NOT_REACH: ReadonlySet<string> = new Set(['calendar events', 'notes of my own']);
+
 /**
- * The last day of what I add myself: chats, music, posts and so on. Not photos and my own notes, which come in by
+ * The last day of what I add myself: chats, music, posts and so on. Music and searches are kept by month in my life, so
+ * their last day comes from `held` (readers.ts: FileLife), where a file on the phone has said it. Not photos and my own notes, which come in by
  * themselves and would hide that the rest is old, and not my calendar, whose copy also has the days that were still to
  * come. Null when I've added none of it.
  */
-export function copiesEnd(life: Life, today: string): string | null {
-  return lastDay(life, today, false);
+export function copiesEnd(life: Life, today: string, held: ReadonlyMap<string, { last: string }> = new Map()): string | null {
+  return lastDay(life, today, false, [...held].flatMap(([what, { last }]) => (NOT_REACH.has(what) ? [] : [last])));
 }
 
-function lastDay(life: Life, today: string, all: boolean): string | null {
+function lastDay(life: Life, today: string, all: boolean, known: string[] = []): string | null {
   let last = '';
   const see = (day: string) => {
     if (day.length === 10 && day <= today && day > last) last = day;
   };
+  for (const day of known) see(day);
   if (all) for (const day of life.photosByDay.keys()) see(day);
   for (const person of life.people) see(person.last);
   let lastMonth = '';

@@ -5,10 +5,11 @@
 // Photos inside downloads are left out here: the phone reads photos from its own library instead. Gmail's .mbox files
 // are read on a computer for now.
 
-import { Copies, findMe, ME, THEM, type Chat, type Chats, type Kind, type Line, type Thing } from './copies.ts';
-import { dayFromNumber, pad, SHORT } from './dates.ts';
+import { Copies, findMe, ME, realName, THEM, type Chat, type Chats, type Kind, type Line, type Thing } from './copies.ts';
+import { dayFromNumber, dayNumber, pad, SHORT } from './dates.ts';
 import { isLifeFile } from './link.ts';
 import type { Towns } from './places.ts';
+import { joinSame } from './same.ts';
 import { exchange } from './theirday.ts';
 import { casefold, csvRecords, decode, readable, splitLines, squash, unescapeHtml, xmlElements } from './text.ts';
 
@@ -243,8 +244,13 @@ export class Overlap {
   private known: Map<string, Held>;
   private services: Set<string>;
   private made: string;
+  private replies: Reply[];
+  private exchanges: Map<string, [person: string, day: number][]> | null = null;
+  /** a number in the file → the name the phone has for it now */
+  names = new Map<string, string>();
 
   constructor(snapshot: FileLife) {
+    this.replies = snapshot.replies;
     this.known = snapshot.held;
     this.services = new Set(snapshot.read.keys());
     if (this.services.has('comments I wrote')) for (const where of ['Facebook', 'Instagram']) this.services.add(`${where} comments`);
@@ -259,7 +265,40 @@ export class Overlap {
     const with_ = held.people.get(person);
     return !!with_ && day <= with_[0];
   }
+
+  /** What the computer calls the person of this chat, when I renamed the contact since: someone it has in this service, of
+   * whom most of what we said to each other in the days it knows is the same, word for word. Null when that isn't
+   * certain, or the computer has a chat under this name. */
+  called(what: string, person: string, replies: Reply[]): string | null {
+    const held = this.known.get(what);
+    if (!held?.people.size || held.people.has(person) || !replies.length) return null;
+    if (!this.exchanges) {
+      this.exchanges = new Map();
+      for (const [day, one, said, answer] of this.replies) {
+        const key = `${said}\u0000${answer}`;
+        const list = this.exchanges.get(key);
+        if (list) list.push([one, dayNumber(day)]);
+        else this.exchanges.set(key, [[one, dayNumber(day)]]);
+      }
+    }
+    const same = new Map<string, Set<string>>();
+    const mine: [string, string][] = replies.map(([day, , said, answer]) => [day, `${said}\u0000${answer}`]);
+    for (const [day, key] of mine) {
+      for (const [one, at] of this.exchanges.get(key) ?? []) {
+        if (held.people.has(one) && Math.abs(at - dayNumber(day)) <= 1) within(same, one, () => new Set<string>()).add(key);
+      }
+    }
+    const found = [...same].filter(([one, keys]) => {
+      const until = held.people.get(one)![0];
+      const known = new Set(mine.filter(([day]) => day <= until).map(([, key]) => key));
+      return keys.size >= SAME_WORDS && keys.size * 2 > known.size;
+    });
+    return found.length === 1 ? found[0][0] : null;
+  }
 }
+
+/** How many different exchanges two chats must have in common, on the same days, to be one chat under two names. */
+const SAME_WORDS = 3;
 
 const copiesOf = (life: FileLife): Copies => (life.copies ??= new Copies());
 
@@ -281,6 +320,17 @@ function toldChat(life: FileLife, what: string, chat: Chat, each = false): strin
   if (chat.kind === 'group') person += ' (group)';
   else if (chat.kind === 'channel') person = null; // channels and public groups: only my own messages count
   const [mine, order] = [chat.calledMe(life.me), chat.order()];
+  const rows = chat.kind !== 'one' ? [] : order.map((n): Turn => [chat.day[n], mine.get(chat.who[n])!, chat.said[n], chat.at[n]]);
+  const said = new FileLife();
+  if (life.overlap && person && rows.length) {
+    said.conversation(person, rows);
+    const was = life.overlap.called(what, person, said.replies);
+    if (was) {
+      if (!realName(was) && realName(person)) life.overlap.names.set(was, person);
+      for (const reply of said.replies) reply[1] = was;
+      person = was;
+    }
+  }
   const people = person ? [person] : [];
   for (const n of order) {
     const into = life.at(what, chat.day[n], person);
@@ -289,14 +339,11 @@ function toldChat(life: FileLife, what: string, chat: Chat, each = false): strin
     if (each) bump(into.read, what);
   }
   if (!each) bump(life.read, what);
-  if (chat.kind !== 'one') return person;
-  const rows = order.map((n): Turn => [chat.day[n], mine.get(chat.who[n])!, chat.said[n], chat.at[n]]);
+  if (!person || !rows.length) return person;
   if (!life.overlap) {
     life.conversation(person, rows);
     return person;
   }
-  const said = new FileLife();
-  said.conversation(person, rows);
   for (const reply of said.replies) life.at(what, reply[0], person).replies.push(reply);
   return person;
 }
@@ -1257,6 +1304,7 @@ async function readAll(files: ExportFile[], life: FileLife, towns: Towns, fromCo
   if (computer) {
     if (life.overlap) largest(computer, life.overlap.beside);
     addSnapshot(life, computer);
+    if (life.overlap?.names.size) Object.assign(life, joinSame(life, [...life.overlap.names].map((pair) => pair.join('\u0000')).join('\n')));
   }
   life.copies = life.overlap = null;
   datedAfterAll(life);

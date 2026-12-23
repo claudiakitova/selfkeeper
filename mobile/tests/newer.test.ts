@@ -7,6 +7,7 @@ import { gunzipSync } from 'node:zlib';
 
 import { Towns } from '../src/core/places.ts';
 import { chatEnds, holdings, whatIsNew } from '../src/core/newer.ts';
+import { itsIn } from '../src/core/renew.ts';
 import { joinSame } from '../src/core/same.ts';
 import { FileLife, lifeFromJson, lifeToJson, readFiles, type ExportFile } from '../src/core/readers.ts';
 
@@ -177,4 +178,66 @@ test('how far my chats go with each person: the copy that ends sooner, and a Wha
   const one = joinSame(life, 'Grandpa\u0000Anna Berg');
   assert.ok(!chatEnds(one, []).has('Grandpa') && one.singly.has('Anna Berg'));
   assert.equal(one.held.get('WhatsApp chats')!.people.get('Anna Berg')![1], life.held.get('WhatsApp chats')!.people.get('Grandpa')![1]);
+});
+
+/** A WhatsApp chat with an exchange every few days, as WhatsApp gives it: one chat, one file. */
+function chatWith(name: string, from: string, to: string, step = 3, folder = name, who = name): ExportFile[] {
+  let words = '';
+  for (let at = Date.parse(from); at <= Date.parse(to); at += step * 864e5) {
+    const day = new Date(at).toISOString().slice(0, 10);
+    const [y, m, d] = day.split('-');
+    words += `${d}/${m}/${y}, 10:00 - ${name}: A line of ${who} from ${day}\n${d}/${m}/${y}, 10:05 - Me: My answer to ${who} on ${day}\n`;
+  }
+  return files({ [`WhatsApp Chat with ${name}.txt`]: words }, folder);
+}
+const chats = (...all: ExportFile[][]) => readFiles(all.flat(), ['Me'], towns);
+
+test('one WhatsApp chat at a time: each goes as far as itself', async () => {
+  const [leo, anna] = [chatWith('Leo', '2026-01-01', '2026-12-20'), chatWith('Anna', '2026-01-01', '2026-06-01')];
+  const more = whatIsNew(await chats(leo, anna), await chats(leo, anna, chatWith('Anna', '2026-01-01', '2026-12-19', 3, 'again')), TODAY)!;
+  assert.equal(more.line, 'New in WhatsApp since May 31, 2026: 134 messages with Anna.');
+  const page = itsIn(more, TODAY)!;
+  assert.deepEqual([page.title, page.span, page.rows.map((row) => row.detail)], ['My chat with Anna now goes to Dec 18, 2026', 'New since May 31, 2026', ['134 messages. To Dec 18, 2026']]);
+  // each chat a month after the other: the second one is not an older part of my life
+  const fresh = whatIsNew(await chats(leo), await chats(leo, anna), TODAY)!;
+  assert.equal(fresh.line, 'Here for the first time: my WhatsApp chat with Anna (102 messages).');
+  const first = itsIn(fresh, TODAY)!;
+  assert.deepEqual([first.title, first.span, first.rows.map((row) => row.detail)], ['My chat with Anna is here', 'For the first time, from January 2026', ['102 messages. Here for the first time, to May 31, 2026']]);
+  assert.ok(fresh.told.replies.length > 0 && fresh.told.replies.every(([, who]) => who === 'Anna'));
+  // both at once, one of them new
+  const both = whatIsNew(await chats(anna), await chats(anna, leo, chatWith('Anna', '2026-01-01', '2026-12-19', 3, 'again')), TODAY)!;
+  assert.equal(both.line, 'New in WhatsApp since May 31, 2026: 134 messages with Anna. Here for the first time: my WhatsApp chat with Leo (236 messages).');
+  assert.equal(itsIn(both, TODAY)!.title, 'Six more months of my life are here');
+});
+
+test('a calendar event that was still to come does not say how far my copy went', async () => {
+  const days = (from: string, to: string, step: number) => Array.from({ length: Math.floor((Date.parse(to) - Date.parse(from)) / (step * 864e5)) + 1 }, (_, n) => new Date(Date.parse(from) + n * step * 864e5).toISOString().slice(0, 10));
+  const google = (folder: string, to: string, plans: string[]) => files({
+    'Takeout/YouTube and YouTube Music/history/watch-history.json': JSON.stringify(days('2026-01-02', to, 2).map((day) => ({ header: 'YouTube', title: `Watched ${day}`, titleUrl: `https://youtube.com/watch?v=${day}`, time: `${day}T10:00:00Z`, subtitles: [{ name: 'TED' }] }))),
+    'Takeout/Calendar/Mira.ics': `BEGIN:VCALENDAR\n${[...days('2026-01-05', to, 7), ...plans].map((day) => `BEGIN:VEVENT\nUID:${day}\nDTSTART:${day.replace(/-/g, '')}T100000Z\nSUMMARY:Event ${day}\nEND:VEVENT\n`).join('')}END:VCALENDAR\n`,
+  }, folder);
+  for (const plans of [[], ['2026-11-20'], ['2027-05-01']]) {
+    const june = google('june', '2026-06-14', plans);
+    const newer = whatIsNew(await chats(june), await chats(june, google('december', '2026-12-20', plans)), TODAY)!;
+    assert.equal(newer.line, 'New in Google since Jun 13, 2026: 95 YouTube videos watched and 27 calendar events.', plans[0]);
+    assert.deepEqual(itsIn(newer, TODAY)!.rows.map((row) => row.detail), ['27 calendar events. To Dec 14, 2026', '95 YouTube videos watched. To Dec 20, 2026']);
+  }
+});
+
+test('someone I renamed since the file from my computer: one person when what we said is the same, else two', async () => {
+  const fromComputer = async (all: ExportFile[]) => snapshot({ ...(lifeToJson(await chats(all)) as object), lifekeeper: 'snapshot', version: 1, made: '2026-06-14' });
+  const file = await fromComputer(chatWith('Leo', '2026-01-01', '2026-06-14'));
+  const renamed = await chats(file, chatWith('Leo Work', '2026-01-01', '2026-12-19', 3, 'x', 'Leo'));
+  const plainly = await chats(file, chatWith('Leo', '2026-01-01', '2026-12-19'));
+  assert.deepEqual([...renamed.people], [...plainly.people]);
+  assert.equal(renamed.replies.length, plainly.replies.length);
+  const before = await chats(file);
+  assert.deepEqual([whatIsNew(before, renamed, TODAY)!.unsure, whatIsNew(before, plainly, TODAY)!.unsure], [false, false]);
+  // someone else, in the same months: two people, and the page doesn't say that everything counts once
+  const other = await chats(file, chatWith('Kai', '2026-01-02', '2026-12-19'));
+  assert.deepEqual([...other.people.keys()].sort(), ['Kai', 'Leo']);
+  assert.equal(whatIsNew(before, other, TODAY)!.unsure, true);
+  // a number that has a name now shows under the name
+  const number = await chats(await fromComputer(chatWith('+1 555 010 2030', '2026-01-01', '2026-06-14', 3, 'x', 'Leo')), chatWith('Plumber', '2026-01-01', '2026-12-19', 3, 'x', 'Leo'));
+  assert.deepEqual([...number.people].map(([name, card]) => [name, card.messages]), [['Plumber', plainly.people.get('Leo')!.messages]]);
 });

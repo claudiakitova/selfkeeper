@@ -30,14 +30,14 @@ const LOOK: Record<string, [IconName, Hue]> = {
 };
 
 export default function SoFar() {
-  const { life, photos, today, mine } = useLife();
+  const { life, files, photos, today, mine } = useLife();
   const all = useMemo(() => (life ? lifeSoFar(life, photos) : null), [life, photos]);
   const sofar = useMemo(() => (all ? { ...all, ...soFarShown(all, mine) } : null), [all, mine]);
   const ends = useMemo(() => {
     if (!life) return null;
     const lastPhoto = [...life.photosByDay.keys()].reduce((last, day) => (day > last && day <= today ? day : last), '');
-    return endsLine(copiesEnd(life, today) ?? dataEnd(life, today), keptKinds(life), lastPhoto);
-  }, [life, today]);
+    return endsLine(copiesEnd(life, today, files.held) ?? dataEnd(life, today), keptKinds(life), lastPhoto);
+  }, [life, files, today]);
   if (!life) return <Loading />;
   if (!sofar) {
     return (
