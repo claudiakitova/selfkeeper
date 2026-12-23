@@ -46,7 +46,7 @@ test('a day with photos at home and a reply: where, the photos, what I answered'
   assert.deepEqual(day.wrote, []);
   assert.deepEqual(
     day.replies.map((r) => [r.name, r.person, r.said, r.reply, r.answeredOn]),
-    [['Leo', 'Leo Hart', 'What do you want for dinner?', "pasta. it's always pasta", ''], ['Leo', 'Leo Hart', 'Movie tonight?', 'yes, you pick this time', ' on Dec 16']], // each opens Leo Hart's page
+    [['Leo', 'Leo Hart', 'What do you want for dinner?', "pasta. it's always pasta", ''], ['Leo', 'Leo Hart', 'Movie tonight?', 'yes, you pick this time', '']], // each opens Leo Hart's page
   );
   assert.equal(day.empty, false);
 });

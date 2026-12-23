@@ -127,6 +127,15 @@ class Twin(unittest.TestCase):
         self.assertEqual(twin.shown(night), "  Aug 31, 2021 · Bo: Good night\n      Me, Sep 1, 2021: good morning")
         self.assertEqual(twin.shown(coffee), "  Sep 1, 2021 · Bo: Coffee?\n      Me: yes")
 
+    def test_mira_answers_in_time(self):
+        """In the made-up life an answer comes minutes or hours later, and now and then the next morning. No evening
+        question ("Movie tonight?") waits for a day."""
+        found = twin.pairs(lifekeeper.build(str(ROOT / "demo" / "exports"), []))
+        late = [pair for pair in found if pair.get("wrote")]
+        self.assertTrue(10 < len(late) < 30, len(late))
+        self.assertFalse([pair for pair in late if "tonight" in pair["said"] or "Good" in pair["said"]])
+        self.assertIn({"day": "2025-08-17", "person": "Grandpa", "said": "Love you, sweetheart", "reply": "Love you too, Grandpa", "wrote": "2025-08-16"}, late)
+
     def test_mira(self):
         life = lifekeeper.build(str(ROOT / "demo" / "exports"), [])
         found = twin.pairs(life)

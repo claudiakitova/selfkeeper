@@ -163,8 +163,10 @@ test('a year is where I lived and where I went, not where I took the most photos
 
 test('a job that started and a post that is only big news are said on their month and their year', () => {
   const y2024 = life.years.find((y) => y.year === '2024') as YearView;
-  assert.equal(yearLine(y2024, runs), 'Adopted Pixel the cat · Started at Lumen Studio · Promotion');
-  assert.equal(monthLine(life.months.get('2024-06') as MonthView, 'Berlin'), 'Started at Lumen Studio · Promotion');
+  assert.equal(yearLine(y2024, runs), 'Adopted Pixel the cat · Started at Lumen Studio');
+  const june: MonthView = { ...(life.months.get('2024-06') as MonthView), posts: [['2024-06-11', 'X', "Promotion! Still can't believe it."]] };
+  assert.equal(monthLine(june, 'Berlin'), 'Started at Lumen Studio · Promotion');
+  assert.equal(yearLine({ ...y2024, months: y2024.months.map((m) => (m.month === june.month ? june : m)) }, runs), 'Adopted Pixel the cat · Started at Lumen Studio · Promotion');
   const month = life.months.get('2024-05') as MonthView;
   const news = (text: string) => monthNews({ ...month, notes: [], work: [], posts: [['2024-05-01', 'X', text]] });
   assert.deepEqual(news('We got married! What a day.'), ['We got married']);

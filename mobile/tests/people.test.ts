@@ -431,5 +431,5 @@ test('each exchange shows once on a page: the card, then their warm words, then 
 test("Daniel's card: the words shown are never taken for the last thing we wrote", () => {
   const daniel = who('Daniel Ross');
   const card = beforeCall(daniel, lastReplies(found, daniel)[0], null);
-  assert.deepEqual([card.last, card.before, card.theirs], ['We last wrote on Jun 25, 2024.', 'Before that, on Nov 17, 2023:', 'Daniel wrote on Nov 16: Lunch?']);
+  assert.deepEqual([card.last, card.before, card.theirs], ['We last wrote on Jun 25, 2024.', 'Before that, on Nov 16, 2023:', 'Daniel wrote: Lunch?']);
 });

@@ -72,9 +72,11 @@ test("Mira's three: Grandpa on Aug 16, Mom on Jul 2, Leo on Aug 19", () => {
   const newest = (name: string, said: string) => wordsFrom(mira.filter((pair) => pair.said === said), name)[0].day;
   assert.equal(newest('Grandpa', 'Love you, sweetheart'), '2025-08-16');
   assert.equal(newest('Mom', 'Good night, my dear'), '2025-07-02');
-  const leo = mira.find((pair) => pair.day === '2021-08-20' && pair.said === 'Movie tonight?')!;
-  assert.equal(leo.wrote, '2021-08-19');
-  assert.equal(answeredLine(leo), 'In answer to Leo, who wrote on Aug 19: Movie tonight?');
+  const leo = mira.find((pair) => pair.day === '2021-08-19' && pair.said === 'Movie tonight?')!;
+  assert.equal(leo.wrote, undefined, 'answered the same evening');
+  assert.equal(answeredLine(leo), 'In answer to Leo: Movie tonight?');
+  const grandpa = mira.find((pair) => pair.day === '2025-08-17' && pair.person === 'Grandpa')!;
+  assert.equal(answeredLine(grandpa), 'In answer to Grandpa, who wrote on Aug 16: Love you, sweetheart');
 });
 
 test('a day shows what they wrote that day and what I answered that day, each side with its day when it is another', () => {

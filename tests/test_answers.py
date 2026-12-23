@@ -117,7 +117,7 @@ class Answers(unittest.TestCase):
             "what was my worst month": "My lowest month was Dec 2023. Next come Jan 2025 and Nov 2023.",
             "какой был мой самый счастливый месяц": "Мой лучший месяц: май 2023. Дальше июнь 2023 и апрель 2025.",
             "why did I feel so bad in november": "My lowest November was November 2023: as often okay as bad.",
-            "what did I do on this day": "On this day in 2024 I wrote to Anna Berg: “just got in. thank you for tonight ✨”",
+            "what did I do on this day": "On this day in 2022 I wrote to Grandpa: “Next weekend, I promise”",
         }
         for question, text in said.items():
             self.assertEqual(self.summary(question), text, question)

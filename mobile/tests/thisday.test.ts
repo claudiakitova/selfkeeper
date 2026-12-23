@@ -23,13 +23,13 @@ const shown = (lines: YearLine[]) => lines.map(({ year, card }) => `${year} · $
 
 test('what Mira sees on Dec 13: one line per year, newest first, the date when it is from a day nearby', () => {
   assert.deepEqual(shown(linesOn('2026-12-13')), [
-    '2024 · just got in. thank you for tonight ✨ · my reply to Anna',
+    '2024 · just got in. thank you for tonight ✨ · Dec 12 · my reply to Anna',
     '2022 · Next weekend, I promise · my reply to Grandpa',
-    "2021 · no rush, I'm still at the studio · my reply to Leo",
-    '2020 · tired, but good tired · my reply to Anna',
-    '2019 · the green one. always the green one · Dec 11 · my reply to Anna',
+    "2021 · no rush, I'm still at the studio · Dec 12 · my reply to Leo",
+    '2020 · tired, but good tired · Dec 12 · my reply to Anna',
+    '2019 · всё хорошо, мам. позвоню вечером · Dec 14 · my reply to Mom',
   ]);
-  assert.equal(linesOn('2026-12-13')[0].card.day, '2024-12-13', 'a line opens its day');
+  assert.equal(linesOn('2026-12-13')[0].card.day, '2024-12-12', 'a line opens its day');
 });
 
 test("a year's line: my own words first, then my reply, then where I was and photos", () => {
@@ -99,13 +99,13 @@ test('a year whose only line is hidden is left out: someone who died, someone ke
 test('the list is called by its date only when every line is from it', () => {
   const same = buildLife([], [{ id: 'a', date: '2024-12-22', title: 'x', note: '' }, { id: 'b', date: '2020-12-22', title: 'y', note: '' }], [], towns);
   assert.equal(listTitle(yearLines(same, '2026-12-22')), 'On this day');
-  assert.equal(listTitle(linesOn('2026-12-13')), 'Around this day', 'one line is from Dec 11');
+  assert.equal(listTitle(linesOn('2026-12-13')), 'Around this day', 'most lines are from a day near it');
 });
 
 test('someone I marked gone or quiet is never a chat line on an ordinary day', () => {
   const lines = shown(linesOn('2026-12-13', { [mineKey.personGone('Grandpa')]: 'March 2026', [mineKey.personQuiet('Anna Berg')]: 'yes' }));
   assert.ok(!lines.some((l) => /Grandpa|Anna/.test(l)), lines.join('\n'));
-  assert.ok(lines.includes("2021 · no rush, I'm still at the studio · my reply to Leo"));
+  assert.ok(lines.includes("2021 · no rush, I'm still at the studio · Dec 12 · my reply to Leo"));
   // nor a first message with them; my own note about them stays, it is my words
   const leo = buildLife(photos, [], [], towns, files);
   const gone = { [mineKey.personGone('Leo Hart')]: 'yes' };
@@ -327,7 +327,7 @@ test('naming someone marked: a gone person stays in my own words, never in someo
   const plain = linesOn('2026-04-07');
   const asked = plain.find((l) => l.card.before.startsWith('Mom wrote'));
   assert.ok(asked, shown(plain).join('\n'));
-  assert.equal(asked.card.before, "Mom wrote on Apr 6: How is Grandpa's knee?"); // I answered on Apr 7
+  assert.equal(asked.card.before, "Mom wrote: How is Grandpa's knee?");
   const gone: Mine = { [mineKey.personGone('Grandpa')]: 'March 14, 2026' };
   for (const day of ['2026-04-07', '2026-07-20', '2026-05-14', '2027-04-07']) {
     for (const line of linesOn(day, gone)) assert.ok(!/Grandpa/.test(line.card.before + line.card.title), `${day}: ${line.card.label}`);
