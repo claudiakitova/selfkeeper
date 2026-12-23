@@ -4,6 +4,7 @@
 The pages here are copied as they are. The menu and footer of the privacy page come from index.html, and its text is written from mobile/store/privacy-policy.md, so the app's
 policy and the website's are one text. GitHub publishes the result (.github/workflows/site.yml). Standard library only.
 """
+import hashlib
 import html
 import re
 import shutil
@@ -88,6 +89,15 @@ def policy_page(text):
     return PAGE.format(title=html.escape(title, quote=False), address=ADDRESS, body="\n".join(body), menu=part("menu"), footer=part("footer"))
 
 
+def stamp(out):
+    """Adds a mark made from its content to the address of each style and script, so a browser never shows a new page with the old look it has kept."""
+    for name in ("style.css", "site.js"):
+        mark = hashlib.sha256((out / name).read_bytes()).hexdigest()[:10]
+        for page in out.rglob("*.html"):
+            text = page.read_text(encoding="utf-8")
+            page.write_bytes(text.replace(f'"/{name}"', f'"/{name}?v={mark}"').encode("utf-8"))
+
+
 def build(out):
     out = Path(out)
     if out.exists():
@@ -95,6 +105,7 @@ def build(out):
     shutil.copytree(HERE, out, ignore=shutil.ignore_patterns("build.py", "__pycache__", "README.md"))
     (out / "privacy").mkdir()
     (out / "privacy" / "index.html").write_bytes(policy_page(POLICY.read_text(encoding="utf-8")).encode("utf-8"))
+    stamp(out)
     pages = ["/", "/privacy/"]
     (out / "sitemap.xml").write_bytes(('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
                                        + "".join(f"  <url><loc>{ADDRESS}{page}</loc></url>\n" for page in pages) + "</urlset>\n").encode("utf-8"))

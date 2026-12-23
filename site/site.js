@@ -85,6 +85,7 @@
     on.disabled = here === places.length - 1;
     if (year === now) return;
     now = year;
+    years.forEach((one, i) => one.classList.toggle('now', i === year));
     links.forEach((link, i) => (i === year ? link.setAttribute('aria-current', 'true') : link.removeAttribute('aria-current')));
   }
   function stop() {
