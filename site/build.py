@@ -26,19 +26,25 @@ PAGE = """<!doctype html>
 <link rel="icon" href="/favicon.png" type="image/png">
 <link rel="stylesheet" href="/style.css">
 </head>
-<body>
+<body class="plain">
 
-<nav>
-  <div class="wrap">
-    <a href="/"><img class="light" src="/img/lockup.svg" alt="Selfkeeper"><img class="dark" src="/img/lockup-dark.svg" alt="Selfkeeper"></a>
-    <ul>
-      <li><a href="/">Selfkeeper</a></li>
-      <li><a href="https://github.com/claudiakitova/selfkeeper">GitHub</a></li>
-    </ul>
+<a class="skip" href="#main">Skip the menu</a>
+<div class="masthead">
+  <div class="wrap top">
+    <a href="/"><picture><source media="(prefers-color-scheme: dark)" srcset="/img/lockup-dark.svg"><img src="/img/lockup.svg" width="172" height="33" alt="Selfkeeper"></picture></a>
+  </div>
+</div>
+<nav class="menu wrap" aria-label="Menu">
+  <div>
+    <a href="/#computer">Computer</a>
+    <a href="/#phone">Phone</a>
+    <a href="/#privacy">Privacy</a>
+    <a href="/#help">Help</a>
+    <a class="out" href="https://github.com/claudiakitova/selfkeeper">GitHub</a>
   </div>
 </nav>
 
-<main class="wrap text">
+<main id="main" class="text">
 {body}
 </main>
 
@@ -46,6 +52,7 @@ PAGE = """<!doctype html>
   <div class="wrap">
     <a href="/">Selfkeeper</a>
     <a href="https://github.com/claudiakitova/selfkeeper">GitHub</a>
+    <a class="by" href="https://nubifere.com/">Made by Claudia Kitova</a>
   </div>
 </footer>
 

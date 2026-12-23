@@ -31,7 +31,7 @@ class Site(unittest.TestCase):
         self.assertIn("<li>the day and place of each photo</li>", page)
         self.assertIn('<a href="https://github.com/claudiakitova/selfkeeper/issues">', page)
         self.assertEqual(page.count("<h2>"), policy.count("\n## "))
-        self.assertEqual(page.count("<li>") - 2, policy.count("\n- "))  # two more in the page's own menu
+        self.assertEqual(page.count("<li>"), policy.count("\n- "))
         self.assertNotRegex(page, r"\n#|\n- |\]\(")  # no Markdown left
 
     def test_every_link_inside_the_site_leads_somewhere(self):
