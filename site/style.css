@@ -1,5 +1,5 @@
 /* Selfkeeper's website. It is a picture book in the app's colors: large type, and the pictures of site/art cut out and laid on the page. Text sizes are in rem, so they follow the
-   visitor's own text size. Light and dark. Nothing comes from another address.
+   visitor's own text size. Always light: Claudia chose one look for the site. Nothing comes from another address.
    1. colors  2. page  3. menu  4. pictures  5. the app's screens  6. first screen  7. ask  8. years and the trip
    9. people  10. hard day  11. privacy  12. start  13. help and footer  14. text pages  15. movement  16. printing */
 
@@ -7,13 +7,13 @@
 
 /* ---------- 1. colors: the app's own, from mobile/src/ui/theme.ts. A color that changes there changes here too ---------- */
 :root {
-  color-scheme: light dark;
+  color-scheme: only light;
   --bg: #f6f1e9; --card: #fffdf9; --ink: #211c17; --soft: #6b6158; --faint: #a2988c; --line: #e6ded1; --field: #efe8dc;
   --accent: #b84a32; --accent-soft: #f7e4da; --on: #ffffff; --note: #fbf0d9;
   --shadow: 0 1px 2px rgba(33, 28, 23, .05), 0 8px 24px rgba(33, 28, 23, .07);
-  /* the night of the app's made-up photos, and the words on it: the same in light and dark */
+  /* the night of the app's made-up photos, and the words on it */
   --night: #25304a; --night-ink: #f3ece2;
-  /* one loud page of the book: the accent in the light, its quiet shade in the dark */
+  /* one loud page of the book, in the accent */
   --loud: var(--accent); --loud-ink: var(--on); --mine: var(--note); --mine-ink: var(--ink); --sun: var(--note);
   --rule: rgba(33, 28, 23, .24); --bezel: #211c17;
   --av-teal: #1f6b66; --av-blue: #46539e; --av-green: #34714d; --av-red: #ad4229;
@@ -21,15 +21,6 @@
   --pic: clamp(200px, 36vh, 340px);
   --pad: clamp(16px, 5vw, 72px);
   --bar: 4rem;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #14110e; --card: #1f1b17; --ink: #f3ece2; --soft: #b0a597; --faint: #7a7064; --line: #2e2822; --field: #2a251f;
-    --accent: #ee8a6c; --accent-soft: #3a2620; --on: #1a120e; --note: #2c2519;
-    --shadow: inset 0 0 0 1px #2e2822;
-    --loud: var(--accent-soft); --loud-ink: var(--ink); --mine: var(--accent); --mine-ink: var(--on); --sun: var(--bg);
-    --rule: rgba(243, 236, 226, .24); --bezel: #4a4138;
-  }
 }
 
 /* ---------- 2. page ---------- */
@@ -97,10 +88,10 @@ img { display: block; max-width: 100%; height: auto; }
 .tabs span { display: grid; justify-items: center; gap: calc(3 * var(--u)); font-size: calc(11.5 * var(--u)); font-weight: 600; color: var(--soft); }
 .tabs .on { color: var(--accent); }
 
-/* ---------- 6. first screen: Mira and her cat sit on the floor, and the app stands beside them. All three have one floor ---------- */
-.hero { position: relative; --w: min(33vh, 19vw, 276px); --m: calc(var(--pic) * .9); --u: calc(var(--w) / 390); }
-.hero .wrap { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: center; min-height: min(calc(100vh - var(--bar)), 860px); padding-block: 24px 40px; }
-.hero h1 { font-size: 3rem; font-size: clamp(2.6rem, min(6.4vw, 14vh), 6rem); }
+/* ---------- 6. first screen: Mira and her cat sit on the floor, and the app stands behind them. The floor is the color of the next section ---------- */
+.hero { position: relative; --w: min(33vh, 19vw, 276px); --m: calc(var(--pic) * .8); --u: calc(var(--w) / 390); }
+.hero .wrap { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: center; min-height: min(calc(100vh - var(--bar) - 2.5rem), 820px); padding-block: 24px 0; }
+.hero h1 { font-size: 3rem; font-size: clamp(2.6rem, min(5.2vw, 12vh), 4.7rem); }
 .hero h1 span { display: block; white-space: nowrap; }
 .hero .lead { text-wrap: pretty; max-width: 29em; margin: 1.5em 0 1.4em; }
 .ways { display: flex; flex-wrap: wrap; gap: 14px 12px; }
@@ -111,14 +102,15 @@ img { display: block; max-width: 100%; height: auto; }
 .free { margin-top: 1.1em; font-weight: 600; }
 .who { font-size: 1rem; }
 /* the sizes of the two are those of one drawing: the cat is .64 of Mira's height, and her tail lies a little lower than Mira's feet */
-.stage { display: flex; align-items: flex-end; }
+.stage { position: relative; z-index: 2; align-self: end; display: flex; align-items: flex-end; margin-bottom: calc(var(--m) * -.16); }
+.hero .words { padding-bottom: 40px; }
 .stage img { flex: none; max-width: none; }
-.stage .mira { width: auto; height: var(--m); margin-bottom: calc(var(--m) * .107); }
-.stage .cat { width: auto; height: calc(var(--m) * .644); }
-.stage .phone { --w: inherit; flex: none; margin-left: calc(var(--m) * .08); margin-bottom: calc(var(--m) * .06); }
+.stage .mira { width: auto; height: var(--m); margin-bottom: calc(var(--m) * .07); }
+.stage .cat { width: auto; height: calc(var(--m) * .644); margin-left: calc(var(--m) * -.02); }
+.stage .phone { --w: inherit; flex: none; margin-left: calc(var(--m) * .16); margin-bottom: calc(var(--m) * .1); }
 
 /* ---------- 7. ask ---------- */
-.ask { background: var(--accent-soft); padding: clamp(36px, 5vh, 64px) 0 clamp(40px, 6vh, 72px); }
+.ask { background: var(--accent-soft); padding: clamp(72px, 10vh, 104px) 0 clamp(40px, 6vh, 72px); }
 .ask .lead { margin: .6em 0 1.2em; }
 .ask fieldset { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px clamp(24px, 4vw, 64px); align-items: start; }
 .questions label { display: flex; align-items: center; min-height: 4.1rem; padding: .7rem 1rem .7rem 0; border-top: 2px solid var(--rule); font-size: 1.35rem; font-weight: 650; line-height: 1.2; letter-spacing: -.02em; cursor: pointer; }
@@ -295,8 +287,9 @@ main.text .date { opacity: .8; margin: 1.2em 0 2em; }
   .bar-top .out { display: none; }
 
   .hero { --room: calc(100vw - 2 * var(--pad)); --w: min(var(--room) * .41, 236px); --m: min(var(--room) * .345, var(--pic) * .9); }
-  .hero .wrap { grid-template-columns: minmax(0, 1fr); gap: 26px; min-height: 0; padding-block: 28px 30px; }
-  .hero h1 { font-size: 3.6rem; font-size: clamp(2.2rem, 16.5vw, 7rem); }
+  .hero .wrap { grid-template-columns: minmax(0, 1fr); gap: 26px; min-height: 0; padding-block: 28px 0; }
+  .hero .words { padding-bottom: 0; }
+  .hero h1 { font-size: 3.6rem; font-size: clamp(2.2rem, 15.2vw, 6rem); }
   .hero .lead { margin: 1.1em 0 1.1em; }
   .ways { gap: 12px 10px; }
   .way { flex: 1 1 9.6rem; max-width: 20rem; }
@@ -366,7 +359,7 @@ main.text .date { opacity: .8; margin: 1.2em 0 2em; }
   .rule { grid-template-columns: repeat(auto-fit, minmax(3.4em, 1fr)); }
   .js .rule i { display: none; }
   .rule a[aria-current] { background: var(--ink); color: var(--bg); }
-  .hero h1 { font-size: 16.5vw; } .yours h2 { font-size: 13.5vw; } .start h2, .table h2, .hard h2, .ask h2, .years .head h2 { font-size: min(2.1rem, 13vw); } .paper .yr { font-size: 2rem; }
+  .hero h1 { font-size: 15.2vw; } .yours h2 { font-size: 13.5vw; } .start h2, .table h2, .hard h2, .ask h2, .years .head h2 { font-size: min(2.1rem, 13vw); } .paper .yr { font-size: 2rem; }
   .lands img { display: none; } .wide { height: auto; }
   .paper dl { grid-template-columns: minmax(0, 1fr); }
   .paper dd, .paper dt { grid-column: 1; margin: 0 !important; padding-left: 0 !important; }

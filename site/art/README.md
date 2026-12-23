@@ -8,7 +8,7 @@ The number at the end of a name is the picture's width in pixels. Each picture c
 - `grandpa`: the people section.
 - `night` and `night-off`: the hard day, with the light on and off. The ones with `small` in the name are for phones.
 
-Every picture except the night is cut out: it has no background, and around it there is a rim of paper about 3 pixels wide on the screen, in exactly `#f6f1e9`. That is the page's color in the light, so the rim isn't seen there. On the dark page it is seen, and it keeps dark hair and the black cat apart from the page.
+Every picture except the night is cut out: it has no background. Most have a rim of paper about 3 pixels wide, in exactly `#f6f1e9`, the page's color, so it isn't seen. `mira` and `cat` have no rim, because they sit on the colored floor. The site has one look, light, on every device.
 
 The night sky is exactly `#25304a`, the same as the section around it.
 
