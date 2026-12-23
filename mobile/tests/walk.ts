@@ -67,3 +67,12 @@ export async function exportEntries(files: Map<string, Uint8Array>, skipped: Cou
   }
   return out;
 }
+
+/** Mira's made-up life as the demo had it until August 2025 (tests/mira-2025.zip): exact answers are checked on it, so they
+ * don't move when the demo goes on (tests/mira_2025.py does the same for the toolkit's tests). */
+export async function mira2025(): Promise<Map<string, Uint8Array>> {
+  const zip = bufferSource(new Uint8Array(readFileSync(new URL('../../tests/mira-2025.zip', import.meta.url))));
+  const out = new Map<string, Uint8Array>();
+  for (const entry of await listZip(zip)) out.set(entry.name, await readZipEntry(zip, entry));
+  return out;
+}

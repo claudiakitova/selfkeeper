@@ -14,7 +14,7 @@ import { dataEnd, yearlyDates } from '../src/core/today.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
-const { photos, files } = sampleFromJson(JSON.parse(read('../src/data/sample-life.json').toString()));
+const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/mira-2025.json').toString()));
 const life = buildLife(photos, [], [], towns, files);
 const placeOf = (id: string) => photos.find((p) => p.id === id)?.place;
 

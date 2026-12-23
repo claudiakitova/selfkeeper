@@ -166,5 +166,53 @@
   "activityControls": [
    "Web & App Activity"
   ]
+ },
+ {
+  "header": "Search",
+  "title": "Searched for pottery class berlin beginners",
+  "titleUrl": "https://www.google.com/search?q=pottery+class+berlin+beginners",
+  "time": "2025-09-03T19:10:00.000Z",
+  "products": [
+   "Search"
+  ],
+  "activityControls": [
+   "Web & App Activity"
+  ]
+ },
+ {
+  "header": "Search",
+  "title": "Searched for why does clay crack",
+  "titleUrl": "https://www.google.com/search?q=why+does+clay+crack",
+  "time": "2025-09-07T19:11:00.000Z",
+  "products": [
+   "Search"
+  ],
+  "activityControls": [
+   "Web & App Activity"
+  ]
+ },
+ {
+  "header": "Search",
+  "title": "Searched for train berlin krakow",
+  "titleUrl": "https://www.google.com/search?q=train+berlin+krakow",
+  "time": "2026-05-03T19:10:00.000Z",
+  "products": [
+   "Search"
+  ],
+  "activityControls": [
+   "Web & App Activity"
+  ]
+ },
+ {
+  "header": "Search",
+  "title": "Searched for quiet hotel krakow old town",
+  "titleUrl": "https://www.google.com/search?q=quiet+hotel+krakow+old+town",
+  "time": "2026-05-07T19:11:00.000Z",
+  "products": [
+   "Search"
+  ],
+  "activityControls": [
+   "Web & App Activity"
+  ]
  }
 ]

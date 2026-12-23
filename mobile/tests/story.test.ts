@@ -38,7 +38,7 @@ import { homeForm, homeFormText, homeSaid, monthNews } from '../src/core/story.t
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
-const { photos, files } = sampleFromJson(JSON.parse(read('../src/data/sample-life.json').toString()));
+const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/mira-2025.json').toString()));
 const life = buildLife(photos, [], [], towns, files);
 const runs = homeRuns(life.homes);
 const byId = new Map(photos.map((p) => [p.id, p]));

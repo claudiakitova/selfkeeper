@@ -9,7 +9,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "toolkit" / "lifekeeper"))
+sys.path.insert(0, str(ROOT / "tests"))
 import lifekeeper  # noqa: E402
+import mira_2025  # noqa: E402
 import well  # noqa: E402
 
 
@@ -97,7 +99,7 @@ class Well(unittest.TestCase):
             "Work is known for only 3 of my 6 months, from Jan 2024 to Mar 2024, so those counts rest on fewer months."])
 
     def test_mira(self):
-        life = lifekeeper.build(str(ROOT / "demo" / "exports"), [])
+        life = lifekeeper.build(str(mira_2025.folder()), [])
         found = well.well(life)
         self.assertEqual(len(found["months"]), 32)
         self.assertEqual([beside["what"] for beside in found["sides"]], ["Trips", "Sleep", "Steps", "People", "Work"])

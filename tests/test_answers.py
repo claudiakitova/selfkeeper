@@ -12,8 +12,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "toolkit" / "lifekeeper"))
+sys.path.insert(0, str(ROOT / "tests"))
 import ask  # noqa: E402
 import lifekeeper  # noqa: E402
+import mira_2025  # noqa: E402
 
 TODAY = "2026-12-13"
 
@@ -91,7 +93,7 @@ NO_SUMMARY = ["what did I do last Christmas", "what happened", "what have I been
 class Answers(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.found = ask.records(lifekeeper.build(str(ROOT / "demo" / "exports"), []))
+        cls.found = ask.records(lifekeeper.build(str(mira_2025.folder()), []))
 
     def summary(self, question):
         said = ask.summary(self.found, question, TODAY)

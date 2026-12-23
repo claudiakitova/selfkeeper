@@ -197,12 +197,12 @@ test('the words', () => {
 
 test('the made-up life has a year ahead, quickly, and no dash or empty word in it', () => {
   const day = guessingDay('2026-12-23', true, mira.people);
-  assert.equal(day, '2025-09-01');
+  assert.equal(day, '2026-12-01');
   assert.equal(guessingDay('2026-12-23', false, mira.people), '2026-12-23');
   const start = performance.now();
   const ahead = lookAhead(mira, files, {}, day);
   assert.ok(performance.now() - start < 500);
-  assert.equal(ahead.year, '2026');
+  assert.equal(ahead.year, '2027');
   assert.ok(ahead.guesses.length >= 6, String(ahead.guesses.length));
   assert.ok(ahead.stay!.people.length >= 3);
   for (const guess of ahead.guesses) {

@@ -10,9 +10,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "toolkit" / "lifekeeper"))
+sys.path.insert(0, str(ROOT / "tests"))
 sys.path.insert(0, str(ROOT / "toolkit" / "lifekeeper"))
 import ask  # noqa: E402
 import lifekeeper  # noqa: E402
+import mira_2025  # noqa: E402
 
 
 def meta(text):
@@ -183,7 +185,7 @@ class Ask(unittest.TestCase):
 
     def test_everyday_questions_on_miras_life(self):
         """What a tester asked about Mira, and more everyday phrasings, with today fixed."""
-        found = ask.records(lifekeeper.build(str(ROOT / "demo" / "exports"), []))
+        found = ask.records(lifekeeper.build(str(mira_2025.folder()), []))
         today = "2026-12-13"
         best = lambda question, limit=3: ask.best(found, question, limit, today)  # noqa: E731
         lines = lambda question, limit=3: [ask.line(record) for record in best(question, limit)]  # noqa: E731
@@ -248,7 +250,7 @@ class Ask(unittest.TestCase):
         self.assertTrue(lines("Who did I talk to in March 2021?", 1)[0].startswith("Mar 2021 · messages · Messages with Leo Hart"))
 
     def test_everyday_words_find_the_kind_they_mean(self):
-        found = ask.records(lifekeeper.build(str(ROOT / "demo" / "exports"), []))
+        found = ask.records(lifekeeper.build(str(mira_2025.folder()), []))
         today = "2026-12-13"
         best = lambda question, limit=1: [ask.line(record) for record in ask.best(found, question, limit, today)]  # noqa: E731
         tokyo = "Apr 5, 2025 · trip · Trip to Tokyo, Kyoto (Japan), Apr 5–18, 2025, 14 days, 26 photos: Two weeks in Japan"

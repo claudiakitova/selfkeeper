@@ -18,7 +18,7 @@ import { askLife, cardToday } from '../src/core/questions.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
-const { photos, files } = sampleFromJson(JSON.parse(read('../src/data/sample-life.json').toString()));
+const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/mira-2025.json').toString()));
 const life = buildLife(photos, [], [], towns, files);
 
 test('the date and a greeting by the clock', () => {
@@ -200,7 +200,7 @@ test('new photos and notes say nothing about how far my chats and the rest go', 
     assert.deepEqual([card?.name, card?.detail], ['Daniel Ross', 'The last message I have is from June 2024']);
   }
   // a calendar's copy has the days that were to come: they don't make the rest newer
-  const later = sampleFromJson(JSON.parse(read('../src/data/sample-life.json').toString())).files;
+  const later = sampleFromJson(JSON.parse(read('./fixtures/mira-2025.json').toString())).files;
   later.calendar.set('2026-11', [['2026-11-20', 'Dentist']]);
   assert.equal(copiesEnd(buildLife(fresh, [], [], towns, later), '2026-12-13'), '2025-08-28');
 });
@@ -263,7 +263,7 @@ test('the marks Today reads include the years and months in care', () => {
 });
 
 test('where my data ends never counts a line dated after today: a plan, a calendar day, a post (checker, round 4)', () => {
-  const later = sampleFromJson(JSON.parse(read('../src/data/sample-life.json').toString())).files;
+  const later = sampleFromJson(JSON.parse(read('./fixtures/mira-2025.json').toString())).files;
   later.calendar.set('2030-01', [['2030-01-01', 'Dinner in Brno']]);
   later.calendar.set('2026-12', [['2026-12-24', 'Christmas in Berlin']]);
   later.posts.set('2027-02', [['2027-02-02', 'Instagram', 'Soon']]);

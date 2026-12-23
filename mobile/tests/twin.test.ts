@@ -12,7 +12,7 @@ import { FileLife, latestReplies, readFiles, type Reply } from '../src/core/read
 import { askedWords, checked, draft, first, FIRST_SYSTEM, latest, loose, pairs, similar, SYSTEM, tokens, voice, type Pair } from '../src/core/twin.ts';
 import { boxWords } from '../src/ui/ask/box.ts';
 import { dateIn, FROM_MY_NUMBERS, kindName, langOf, lifeWords, nextQuestions, opens, twinWords } from '../src/ui/ask/say.ts';
-import { exportEntries, folderFiles } from './walk.ts';
+import { exportEntries, mira2025 } from './walk.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
@@ -21,7 +21,7 @@ const photos = JSON.parse(read('fixtures/demo-photos.json').toString()).photos;
 
 async function mira(): Promise<{ found: Pair[]; life: Entry[] }> {
   const files = new FileLife();
-  await readFiles(await exportEntries(folderFiles(new URL('../../demo/exports', import.meta.url)), files.skipped), [], towns, files);
+  await readFiles(await exportEntries(await mira2025(), files.skipped), [], towns, files);
   return { found: pairs(files), life: records(files, buildLife(photos, [], [], towns, files), [], false) };
 }
 

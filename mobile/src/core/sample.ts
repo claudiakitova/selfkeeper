@@ -1,4 +1,4 @@
-// A made-up life to look around with: Mira Novak, who doesn't exist (Berlin, 2019–2025), the toolkit's demo person
+// A made-up life to look around with: Mira Novak, who doesn't exist (Berlin, 2019–2026), the toolkit's demo person
 // (demo/make_demo.py). Her photos come from the demo's Google Takeout, everything else from the rest of her exports,
 // read by the app's own readers into src/data/sample-life.json (scripts/make_sample.ts).
 

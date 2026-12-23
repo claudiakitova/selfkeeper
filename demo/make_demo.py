@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes demo/exports: the exports of Mira Novak, a person who doesn't exist (Berlin, 2019–2025).
+"""Makes demo/exports: the exports of Mira Novak, a person who doesn't exist (Berlin, 2019–2026).
 
     python demo/make_demo.py
 
@@ -8,6 +8,8 @@ a WhatsApp chat, a Google Takeout zip (photos with their .json files, Semantic L
 Timeline export, Facebook posts with Meta's broken text encoding, Instagram posts, and a my_events.csv of her own notes.
 In her chats, what she answers fits what she was asked (TALK), so her twin has real replies to learn from, and comes
 minutes or a few hours later, now and then the next morning (answered).
+Her last year and a bit (NEW: September 2025 to November 2026) was added later, with dice of its own, so that everything
+before it stayed as it was.
 """
 import base64
 import json
@@ -19,10 +21,12 @@ from pathlib import Path
 OUT = Path(__file__).resolve().parent / "exports"
 RNG = random.Random(42)
 ME, ME_ID = "Mira Novak", "user1000001"
+NEW = ("2025-09", "2026-11")  # the months added later
 TINY_JPEG = base64.b64decode(  # a 1×1 picture: every demo photo is this one, so the demo is the same on every computer
     "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////"
     "wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=")
 PLACES = {"Berlin": (52.52, 13.40), "Lisbon": (38.72, -9.14), "Istanbul": (41.01, 28.98), "Tokyo": (35.68, 139.69), "Krakow": (50.06, 19.94)}
+NEW_TRIPS = [("2026-05-14", 5, "Krakow", 18)]
 TRIPS = [("2019-10-11", 4, "Krakow", 10), ("2021-08-13", 9, "Lisbon", 22), ("2022-07-02", 6, "Lisbon", 12),
          ("2023-05-19", 5, "Istanbul", 18), ("2025-04-05", 14, "Tokyo", 26)]
 LINES_ME = ["See you at 7?", "Running late, sorry!", "How did it go?", "That's wonderful news", "I miss you", "Call me tonight?",
@@ -39,7 +43,8 @@ TALK = {  # what each person writes to her and what she answers; some only fit c
                   ("Did the bakery reopen?", "yes, and the bread is even better"), ("Can you talk?", "give me ten minutes"),
                   ("Look at this view", "wow. take me with you next time"), ("Are you free tonight?", "after 7, yes"),
                   ("I miss you", "miss you too. come over this week?"),
-                  ("What are you reading?", "Station Eleven. I can't put it down", "2020-04", "2020-05")],
+                  ("What are you reading?", "Station Eleven. I can't put it down", "2020-04", "2020-05"),
+                  ("How was Krakow?", "he showed me the street he grew up on", "2026-05", "2026-06")],
     "Mom": [("Did you eat today?", "yes Mom, a real dinner even"), ("Call me when you can", "tonight after work, I promise"),
             ("How is work?", "busy, but I like it"), ("Are you coming on Sunday?", "yes, I'll bring dessert"),
             ("It's cold, wear a scarf", "I'm wearing two"), ("How is Grandpa's knee?", "better. he walked to the garden today"),
@@ -52,7 +57,8 @@ TALK = {  # what each person writes to her and what she answers; some only fit c
                  ("Good morning", "morning ✨ coffee is on"), ("Did you see my keys?", "on the shelf by the door, as always"),
                  ("Love you", "love you too"), ("Are you home?", "ten minutes away"),
                  ("Shall we go to Lisbon again?", "yes. tomorrow, if you ask me", "2021-09"),
-                 ("Did you feed Pixel?", "twice. she says it was once", "2024-03")],
+                 ("Did you feed Pixel?", "twice. she says it was once", "2024-03"),
+                 ("Did the pot survive the kiln?", "one of two. a personal best", "2025-10")],
     "Daniel Ross": [("Can you send the file?", "sending it in five minutes"), ("Is the poster ready?", "almost. one more round on the colors"),
                     ("Meeting moved to 3", "works for me, thanks"), ("Did the client answer?", "not yet. I'll write to them again tomorrow"),
                     ("Lunch?", "yes, give me ten minutes"), ("Nice work on the layout", "thank you! that one was fun"),
@@ -60,10 +66,12 @@ TALK = {  # what each person writes to her and what she answers; some only fit c
     "Grandpa": [("How are you, sweetheart?", "I'm good, Grandpa! How is the knee?"), ("The tomatoes are ripe", "Save me some! I'm coming on Sunday"),
                 ("Come visit soon", "Next weekend, I promise"), ("Did you get home safely?", "Yes, just in. Thank you for the soup"),
                 ("Love you, sweetheart", "Love you too, Grandpa"), ("All good, the knee is better", "That's wonderful news"),
-                ("I found your old drawings", "Keep them for me! I want to see them")],
+                ("I found your old drawings", "Keep them for me! I want to see them"),
+                ("Thank you for Krakow, sweetheart", "Thank you for showing me your street", "2026-05", "2026-07")],
     "Sofia Lind": [("Coffee this week?", "yes! Thursday?"), ("Loved your story!", "thank you! it was such a good day"),
                    ("Are you going to the opening?", "yes, see you there"), ("How was Istanbul?", "the ferries! I want to go back", "2023-05", "2023-07"),
-                   ("Pixel is so cute", "she knows it, too", "2024-03")],
+                   ("Pixel is so cute", "she knows it, too", "2024-03"),
+                   ("Clay first or coffee first?", "clay first, always", "2025-10")],
 }
 TALK_DICE = random.Random(11)  # its own dice, so the rest of the made-up data stays as it was
 HOURS = {  # the hours a message of theirs makes sense in; any other message can come at any hour of the day
@@ -75,7 +83,7 @@ HOURS = {  # the hours a message of theirs makes sense in; any other message can
 CAN_WAIT = {  # messages it is natural to answer the next morning
     "Love you, sweetheart", "How are you, sweetheart?", "The tomatoes are ripe", "I found your old drawings", "Come visit soon", "How are you holding up?",
     "What are you reading?", "Did the bakery reopen?", "How is work?", "How is Grandpa's knee?", "Did you get the package?", "Nice work on the layout",
-    "Coffee this week?", "Loved your story!", "How was Istanbul?",
+    "Coffee this week?", "Loved your story!", "How was Istanbul?", "How was Krakow?", "Thank you for Krakow, sweetheart",
 }
 NEXT_MORNING = {"2025-08-16"}  # messages of this day are answered the next morning, whatever the dice say
 TIME_DICE = random.Random(5)
@@ -90,11 +98,11 @@ def months(first, last):
             year, month = year + 1, 1
 
 
-def moment(year, month):
-    return datetime(year, month, RNG.randint(1, 28), RNG.randint(8, 23), RNG.randint(0, 59), RNG.randint(0, 59))
+def moment(year, month, dice=RNG):
+    return datetime(year, month, dice.randint(1, 28), dice.randint(8, 23), dice.randint(0, 59), dice.randint(0, 59))
 
 
-def converse(turns, name, hers=FIRST, theirs=LINES_THEM):
+def converse(turns, name, hers=FIRST, theirs=LINES_THEM, dice=TALK_DICE):
     """What each message of a chat says. `turns` are (when, mine), oldest first. Where she answers a message the same day
     or the next, the two are one of TALK's exchanges; the rest is small talk."""
     said = []
@@ -102,15 +110,15 @@ def converse(turns, name, hers=FIRST, theirs=LINES_THEM):
         before = turns[n - 1] if n else None
         if mine and before and not before[1] and (when.date() - before[0].date()).days <= 1:
             month = f"{when:%Y-%m}"
-            asked, answer = TALK_DICE.choice([pair for pair in TALK[name] if "".join(pair[2:3]) <= month <= ("".join(pair[3:4]) or "9999")])[:2]
+            asked, answer = dice.choice([pair for pair in TALK[name] if "".join(pair[2:3]) <= month <= ("".join(pair[3:4]) or "9999")])[:2]
             said[-1] = asked
             said.append(answer)
         else:
-            said.append(TALK_DICE.choice(hers if mine else theirs))
+            said.append(dice.choice(hers if mine else theirs))
     return said
 
 
-def answered(turns, said):
+def answered(turns, said, dice=TIME_DICE):
     """The chat's times again, so an answer comes when a person would answer: `turns` and `said` as in converse. Every
     message of theirs keeps its day. An answer that came the next day or hours later comes on their day, most often
     within minutes, and a few still come the next morning. The order never changes."""
@@ -124,26 +132,36 @@ def answered(turns, said):
         late = turns[n][0].date() > theirs.date()
         if theirs.month != times[n].month:
             continue  # a message answered in the next month stays, so every month keeps its count
-        morning = late and said[n - 1] in CAN_WAIT and (f"{day:%Y-%m-%d}" in NEXT_MORNING or TIME_DICE.random() < 0.25)
+        morning = late and said[n - 1] in CAN_WAIT and (f"{day:%Y-%m-%d}" in NEXT_MORNING or dice.random() < 0.25)
         start, end = (21, 23) if morning else HOURS.get(said[n - 1], (theirs.hour, theirs.hour))
         first = max(day + timedelta(hours=start), times[n - 2] + apart if n > 1 else day)
         after = times[n + 1] - apart if n + 1 < len(turns) else day + timedelta(days=3)
         last = min(day + timedelta(hours=end), after - apart)
         if not start <= theirs.hour < max(end, start + 1) and first < last:
-            theirs = first + timedelta(seconds=TIME_DICE.randint(0, int((last - first).total_seconds())))
+            theirs = first + timedelta(seconds=dice.randint(0, int((last - first).total_seconds())))
         if morning:
-            wake = day + timedelta(days=1, hours=7, minutes=TIME_DICE.randint(20, 170))
+            wake = day + timedelta(days=1, hours=7, minutes=dice.randint(20, 170))
             if wake < after:
                 times[n - 1], times[n] = theirs, wake
             continue
         if not late and theirs == times[n - 1] and times[n] - theirs <= timedelta(hours=3):
             continue  # already natural
-        gap = TIME_DICE.choices([TIME_DICE.randint(60, 900), TIME_DICE.randint(900, 5400), TIME_DICE.randint(5400, 14400)], [65, 25, 10])[0]
+        gap = dice.choices([dice.randint(60, 900), dice.randint(900, 5400), dice.randint(5400, 14400)], [65, 25, 10])[0]
         room = int((min(day + timedelta(hours=23, minutes=59), after) - theirs).total_seconds())
         if room < 60:
             continue
         times[n - 1], times[n] = theirs, theirs + timedelta(seconds=gap if gap < room else min(room, 600))
     return times
+
+
+def added(name, seed, low, high, hers=FIRST, theirs=LINES_THEM, share=0.5):
+    """A chat in the months added later: (when, mine, text), oldest first."""
+    dice = random.Random(seed)
+    turns = sorted((moment(year, month, dice), dice.random() < share) for year, month in months(*NEW) for _ in range(dice.randint(low, high)))
+    turns.append((datetime(2026, 11, 29, 19, 5 + seed % 40), False))  # the chats end with the last Sunday of November
+    turns.append((datetime(2026, 11, 29, 19, 9 + seed % 40), True))
+    said = converse(turns, name, hers, theirs, dice)
+    return [(when, mine, text) for when, (_, mine), text in zip(answered(turns, said, dice), turns, said)]
 
 
 def telegram():
@@ -174,6 +192,11 @@ def telegram():
             message.update(date=when.isoformat(), date_unixtime=str(int(when.replace(tzinfo=timezone.utc).timestamp())), text=text)
             if name == "Leo Hart" and "2021-08-13" <= message["date"][:10] <= "2021-08-21" and "at the studio" in text:
                 message["text"] = "no rush, I'm by the river"  # she was in Lisbon
+        if last == "2025-08":  # the months added later; their numbers follow all the others
+            for when, mine, text in added(name, int(user_id[-1]), low, high):
+                messages.append({"id": 50000 + int(user_id[-1]) * 10000 + len(messages), "type": "message", "date": when.isoformat(),
+                                 "date_unixtime": str(int(when.replace(tzinfo=timezone.utc).timestamp())),
+                                 "from": ME if mine else name, "from_id": ME_ID if mine else user_id, "text": text})
         chats.append({"name": name, "type": "personal_chat", "id": int(user_id[4:]), "messages": messages})
     group = []
     for year, month in months("2019-06", "2023-12"):
@@ -186,7 +209,7 @@ def telegram():
     chats.append({"name": "Book club", "type": "private_group", "id": 3000001, "messages": sorted(group, key=lambda m: m["date"])})
     data = {"about": "Here is the data you requested.", "personal_information": {"user_id": 1000001, "first_name": "Mira", "last_name": "Novak"},
             "chats": {"about": "This page lists all chats from this export.", "list": chats}}
-    path = OUT / "telegram" / "DataExport_2025-09-01" / "result.json"
+    path = OUT / "telegram" / "DataExport_2026-12-01" / "result.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8", newline="\n")
 
@@ -204,6 +227,7 @@ def whatsapp():
     said = converse(turns, "Grandpa", hers, his)
     lines = [f"{when:%d.%m.%Y, %H:%M} - {ME if mine else 'Grandpa'}: {text}"
              for when, (_, mine), text in zip(answered(turns, said), turns, said)]
+    lines += [f"{when:%d.%m.%Y, %H:%M} - {ME if mine else 'Grandpa'}: {text}" for when, mine, text in added("Grandpa", 9, 6, 14, hers, his, 0.55)]
     path = OUT / "whatsapp" / "WhatsApp Chat with Grandpa.txt"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
@@ -211,7 +235,7 @@ def whatsapp():
 
 def put(archive, name, data):
     """A zip member with a fixed date, so the demo zip is the same on every run."""
-    info = zipfile.ZipInfo(name, date_time=(2025, 9, 1, 0, 0, 0))
+    info = zipfile.ZipInfo(name, date_time=(2026, 12, 1, 0, 0, 0))
     info.create_system = 3  # the same on Windows, Mac and Linux
     info.external_attr = 0o644 << 16
     info.compress_type = zipfile.ZIP_STORED  # stored, not compressed: compression differs between computers
@@ -233,7 +257,13 @@ def takeout():
         first = datetime.fromisoformat(start)
         shots += [(first + timedelta(days=RNG.randint(0, days - 1), hours=RNG.randint(9, 20), minutes=RNG.randint(0, 59)), city)
                   for _ in range(count)]
-    path = OUT / "takeout-20250901T000000Z-001.zip"
+    # the photos added later, taken from other dice: the ones above keep theirs
+    dice = random.Random(31)
+    extra = [(moment(year, month, dice), "Berlin") for year, month in months(*NEW) for _ in range(dice.randint(1, 4))]
+    for start, days, city, count in NEW_TRIPS:
+        first = datetime.fromisoformat(start)
+        extra += [(first + timedelta(days=n % days, hours=dice.randint(9, 20), minutes=dice.randint(0, 59)), city) for n in range(count)]
+    path = OUT / "takeout-20261201T000000Z-001.zip"
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
         for when, city in sorted(shots):
             name = f"Takeout/Google Photos/Photos from {when.year}/IMG_{when:%Y%m%d_%H%M%S}.jpg"
@@ -242,6 +272,14 @@ def takeout():
             put(archive, name + ".json", json.dumps({
                 "title": name.rsplit("/", 1)[1], "photoTakenTime": {"timestamp": str(int(when.replace(tzinfo=timezone.utc).timestamp()))},
                 "geoData": {"latitude": round(lat + RNG.uniform(-0.04, 0.04), 5), "longitude": round(lon + RNG.uniform(-0.04, 0.04), 5),
+                            "altitude": 0.0}}, indent=1))
+        for when, city in sorted(extra):
+            name = f"Takeout/Google Photos/Photos from {when.year}/IMG_{when:%Y%m%d_%H%M%S}.jpg"
+            lat, lon = PLACES[city]
+            put(archive, name, TINY_JPEG)
+            put(archive, name + ".json", json.dumps({
+                "title": name.rsplit("/", 1)[1], "photoTakenTime": {"timestamp": str(int(when.replace(tzinfo=timezone.utc).timestamp()))},
+                "geoData": {"latitude": round(lat + dice.uniform(-0.04, 0.04), 5), "longitude": round(lon + dice.uniform(-0.04, 0.04), 5),
                             "altitude": 0.0}}, indent=1))
         visits = {"2021/2021_AUGUST.json": [("2021-08-14T10:12:00Z", "Belém Tower", 38.6916, -9.2160), ("2021-08-15T19:40:00Z", "LX Factory", 38.7036, -9.1784),
                                              ("2021-08-17T11:05:00Z", "Sintra", 38.7979, -9.3906)],
@@ -254,7 +292,8 @@ def takeout():
                                 "duration": {"startTimestamp": start}}} for start, place, lat, lon in items]}, ensure_ascii=False, indent=1))
         keep = [("2021-08-10", "Lisbon list", "Belém, LX Factory, Sintra, pastéis de nata everywhere"),
                 ("2022-03-20", "Moving checklist", "boxes, internet, change address, plants last"),
-                ("2025-03-28", "Japan", "rail pass, Kyoto day trip, the teahouse Anna recommended")]
+                ("2025-03-28", "Japan", "rail pass, Kyoto day trip, the teahouse Anna recommended"),
+                ("2026-05-09", "Krakow with Grandpa", "his pills, the good hat, the address of the old house")]
         for index, (day, title, text) in enumerate(keep):
             stamp = int(datetime.fromisoformat(day).replace(hour=19, tzinfo=timezone.utc).timestamp() * 1_000_000)
             put(archive, f"Takeout/Keep/note{index + 1}.json", json.dumps({"title": title, "textContent": text, "isTrashed": False,
@@ -278,14 +317,17 @@ def social():
              ("2020-12-01", "I'm a designer now. Officially!"), ("2021-05-09", "С днём рождения, мама! Happy birthday, Mom."),
              ("2021-08-16", "Lisbon, you have my heart."), ("2022-04-02", "Boxes everywhere. We wanted a home with room for both our desks."),
              ("2023-06-18", "Grandpa turned 90 today. Four generations around one table."), ("2024-03-10", "Meet Pixel. She owns us now."),
-             ("2025-04-15", "Two weeks in Japan, and I want to stay forever.")]
+             ("2025-04-15", "Two weeks in Japan, and I want to stay forever."),
+             ("2025-12-24", "Nine people, one small kitchen, one very interested cat."),
+             ("2026-05-16", "Grandpa found the street he grew up on. The door is still green.")]
     facebook = [{"timestamp": int(datetime.fromisoformat(day).replace(hour=12, tzinfo=timezone.utc).timestamp()), "data": [{"post": meta(text)}],
                  "title": meta("Mira Novak updated her status.")} for day, text in posts]
     path = OUT / "facebook-mira" / "your_activity_across_facebook" / "posts" / "your_posts__check_ins__photos_and_videos_1.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(facebook, indent=1), encoding="utf-8", newline="\n")  # ASCII escapes, as Meta writes them
     captions = [("2021-08-14", "Pastéis de nata, day one of many"), ("2022-07-04", "Same city, one year later"), ("2023-05-21", "Ferry to Kadıköy"),
-                ("2024-03-12", "Pixel's first sunbeam"), ("2025-04-08", "Cherry blossoms, finally"), ("2025-04-12", "Kyoto mornings")]
+                ("2024-03-12", "Pixel's first sunbeam"), ("2025-04-08", "Cherry blossoms, finally"), ("2025-04-12", "Kyoto mornings"),
+                ("2025-11-17", "My first bowl that didn't crack"), ("2026-05-15", "Krakow with the best guide I know")]
     instagram = [{"media": [{"uri": f"media/posts/{day[:7].replace('-', '')}/{index}.jpg",
                              "creation_timestamp": int(datetime.fromisoformat(day).replace(hour=15, tzinfo=timezone.utc).timestamp()),
                              "title": meta(text)}]} for index, (day, text) in enumerate(captions)]
@@ -303,7 +345,9 @@ def notes():
                                        "2022-04-01,Moved in with Leo,The flat near the park.\n"
                                        "2023-06-18,Grandpa turned 90,The whole family came.\n"
                                        "2024-03-09,Adopted Pixel the cat,\n"
-                                       "2025-04-05,Two weeks in Japan,Tokyo and a day in Kyoto.\n", encoding="utf-8", newline="\n")
+                                       "2025-04-05,Two weeks in Japan,Tokyo and a day in Kyoto.\n"
+                                       "2025-10-06,Started a pottery class,\"Mondays after work, with Sofia.\"\n"
+                                       "2026-05-14,Krakow with Grandpa,He showed me the street he grew up on.\n", encoding="utf-8", newline="\n")
 
 
 def more():
@@ -322,6 +366,8 @@ def more():
     said = converse(talk, "Sofia Lind", small, ["Yes! Thursday?", "Pixel says hi", "So good!"])
     for (_, _, message), text, when in zip(turns, said, answered(talk, said)):
         message.update(content=meta(text), timestamp_ms=int(when.replace(tzinfo=timezone.utc).timestamp() * 1000))
+    messages += [{"sender_name": meta(ME if mine else "Sofia Lind"), "timestamp_ms": int(when.replace(tzinfo=timezone.utc).timestamp() * 1000), "content": meta(text)}
+                 for when, mine, text in added("Sofia Lind", 12, 2, 6, small, ["Yes! Thursday?", "Pixel says hi", "So good!"])]
     thread = {"participants": [{"name": meta("Sofia Lind")}, {"name": meta(ME)}], "messages": sorted(messages, key=lambda m: -m["timestamp_ms"]),
               "title": meta("Sofia Lind"), "thread_path": "inbox/sofialind_1029384756"}
     path = OUT / "instagram-mira" / "your_instagram_activity" / "messages" / "inbox" / "sofialind_1029384756" / "message_1.json"
@@ -341,7 +387,8 @@ def more():
 
     events = [("20190902", "Design course: first evening"), ("20200115", "Dentist"), ("20200313", "Anna's birthday"), ("20210313", "Anna's birthday party"),
               ("20210813", "Flight to Lisbon"), ("20220401", "Moving day"), ("20230519", "Flight to Istanbul"), ("20230618", "Grandpa's 90th"),
-              ("20240309", "Pick up Pixel from the shelter"), ("20240611", "Review with the studio"), ("20250405", "Flight to Tokyo")]
+              ("20240309", "Pick up Pixel from the shelter"), ("20240611", "Review with the studio"), ("20250405", "Flight to Tokyo"),
+              ("20251006", "Pottery class: first evening"), ("20260313", "Anna's birthday"), ("20260514", "Train to Krakow")]
     lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Demo//EN"]
     for index, (day, title) in enumerate(events):
         lines += ["BEGIN:VEVENT", f"UID:demo-{index}@example.com", f"DTSTART;VALUE=DATE:{day}", f"SUMMARY:{title.replace(',', chr(92) + ',')}", "END:VEVENT"]
@@ -358,7 +405,13 @@ def more():
                 artist = RNG.choices(artists, weights=[5, 3, 2])[0]
                 plays.append({"ts": moment(year, month).strftime("%Y-%m-%dT%H:%M:%SZ"), "master_metadata_album_artist_name": artist,
                               "master_metadata_track_name": "a song", "ms_played": RNG.randint(90_000, 300_000)})
-    path = OUT / "spotify-mira" / "Spotify Extended Streaming History" / "Streaming_History_Audio_2019-2025_0.json"
+    dice = random.Random(37)
+    for year, month in months(*NEW):
+        for _ in range(4):
+            artist = dice.choices(["Arooj Aftab", "Ryuichi Sakamoto", "Khruangbin"], weights=[5, 3, 2])[0]
+            plays.append({"ts": moment(year, month, dice).strftime("%Y-%m-%dT%H:%M:%SZ"), "master_metadata_album_artist_name": artist,
+                          "master_metadata_track_name": "a song", "ms_played": dice.randint(90_000, 300_000)})
+    path = OUT / "spotify-mira" / "Spotify Extended Streaming History" / "Streaming_History_Audio_2019-2026_0.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(plays, ensure_ascii=False), encoding="utf-8", newline="\n")
 
@@ -366,7 +419,7 @@ def more():
     path.parent.mkdir(parents=True, exist_ok=True)
     shows = [("2020-04-02", "Dark: Season 1: Secrets"), ("2020-04-03", "Dark: Season 1: Lies"), ("2020-04-09", "Dark: Season 2: Beginnings and Endings"),
              ("2021-06-12", "The Queen's Gambit: Limited Series: Openings"), ("2022-11-25", "Wednesday: Season 1: Wednesday's Child Is Full of Woe"),
-             ("2024-01-20", "Shōgun: Season 1: Anjin"), ("2025-02-14", "Pachinko: Season 1: Chapter One")]
+             ("2024-01-20", "Shōgun: Season 1: Anjin"), ("2025-02-14", "Pachinko: Season 1: Chapter One"), ("2026-01-10", "Dark: Season 3: Deja-vu")]
     path.write_text("Profile Name,Start Time,Duration,Title\n" + "".join(f"Mira,{day} 21:00:00,00:48:00,\"{title}\"\n" for day, title in shows), encoding="utf-8", newline="\n")
 
     (OUT / "goodreads_library_export.csv").write_text(
@@ -380,7 +433,9 @@ def more():
         "7,Some book for later,Someone,,to-read\n"
         "8,Momo,Michael Ende,,read\n"
         "9,The Little Prince,Antoine de Saint-Exupéry,,read\n"
-        "10,Pippi Longstocking,Astrid Lindgren,,read\n", encoding="utf-8", newline="\n")
+        "10,Pippi Longstocking,Astrid Lindgren,,read\n"
+        "11,Piranesi,Susanna Clarke,2026/01/18,read\n"
+        "12,The Housekeeper and the Professor,Yoko Ogawa,2026/08/09,read\n", encoding="utf-8", newline="\n")
 
     path = OUT / "linkedin-mira" / "Positions.csv"  # her sales version: "Designer", where her own note says junior designer
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -397,7 +452,9 @@ def newer():
                 "2021-08": ["flights berlin lisbon", "pastel de nata recipe", "lisbon tram 28 route", "flights berlin lisbon"],
                 "2022-03": ["flats near the park berlin", "how to split rent fairly", "moving checklist"],
                 "2024-03": ["kitten first week", "is my cat allowed cheese", "cat names"],
-                "2024-06": ["senior designer salary berlin", "how to give notice politely"]}
+                "2024-06": ["senior designer salary berlin", "how to give notice politely"],
+                "2025-09": ["pottery class berlin beginners", "why does clay crack"],
+                "2026-05": ["train berlin krakow", "quiet hotel krakow old town"]}
     activity = [{"header": "Search", "title": f"Searched for {query}", "titleUrl": "https://www.google.com/search?q=" + query.replace(" ", "+"),
                  "time": f"{month}-{3 + 4 * number:02d}T19:{10 + number:02d}:00.000Z", "products": ["Search"], "activityControls": ["Web & App Activity"]}
                 for month, queries in searched.items() for number, query in enumerate(queries)]
@@ -407,7 +464,8 @@ def newer():
 
     chats = [("2023-02-11", "Explain color contrast rules simply"), ("2023-06-10", "Toast for a grandfather's 90th birthday"),
              ("2024-03-12", "What a new kitten needs"), ("2024-05-20", "Rewrite my portfolio intro"),
-             ("2025-01-08", "Plan a week in Japan on a budget")]
+             ("2025-01-08", "Plan a week in Japan on a budget"), ("2025-10-13", "Why my bowls crack when they dry"),
+             ("2026-04-22", "Easy days in Krakow for a 92-year-old"), ("2026-09-10", "Names for a series of posters")]
     path = OUT / "chatgpt-mira" / "conversations.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps([{"title": title, "create_time": datetime.fromisoformat(day).replace(hour=18, tzinfo=timezone.utc).timestamp(),
@@ -440,18 +498,24 @@ def newer():
         for day in range(1, 29, 2):
             stamp = datetime(year, month, day)
             rows.append(f'{stamp:%Y-%m-%d},{stamp.day} {stamp:%B},{stamp:%A},21:30,{later.choice(moods)},,,""')
+    latest = random.Random(41)
+    for year, month in months(*NEW):
+        moods = ("rad", "rad", "good", "good", "meh") if (year, month) == (2026, 5) else ("good", "meh", "meh", "bad", "good", "awful") if month in (11, 12, 1) else ("good", "good", "good", "meh", "rad", "bad")
+        for day in range(1, 29, 2):
+            stamp = datetime(year, month, day)
+            rows.append(f'{stamp:%Y-%m-%d},{stamp.day} {stamp:%B},{stamp:%A},21:30,{latest.choice(moods)},,,""')
     (OUT / "daylio_export_mira.csv").write_text("\n".join(rows) + "\n", encoding="utf-8", newline="\n")
 
 
 def health():
     """Apple Health: steps from her phone and her watch, and sleep from the watch, from 2024 on. Its own dice, so the rest of
-    the made-up data stays as it was. More steps on the Japan trip, shorter nights in her last weeks at Studio Kran."""
+    the made-up data stays as it was. More steps on the trips to Japan and Krakow, shorter nights in her last weeks at Studio Kran."""
     dice = random.Random(11)
     rows, day = [], datetime(2024, 1, 1)
     record = '<Record type="{}" sourceName="{}" unit="{}" startDate="{} +0100" endDate="{} +0100" value="{}"/>'
-    while day < datetime(2025, 7, 1):
+    while day < datetime(2026, 12, 1):
         stamp = day.strftime("%Y-%m-%d")
-        away = "2025-04-05" <= stamp <= "2025-04-18"
+        away = "2025-04-05" <= stamp <= "2025-04-18" or "2026-05-14" <= stamp <= "2026-05-18"
         steps = dice.randint(9000, 16000) if away else dice.randint(3500, 9500)
         rows.append(record.format("HKQuantityTypeIdentifierStepCount", "Mira's iPhone", "count", f"{stamp} 08:00:00", f"{stamp} 20:00:00", steps - dice.randint(200, 900)))
         rows.append(record.format("HKQuantityTypeIdentifierStepCount", "Mira's Watch", "count", f"{stamp} 07:30:00", f"{stamp} 22:00:00", steps))

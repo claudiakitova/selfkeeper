@@ -31,7 +31,7 @@ import {
 import { buildLife } from '../src/core/life.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife, readFiles } from '../src/core/readers.ts';
-import { exportEntries, folderFiles } from './walk.ts';
+import { exportEntries, mira2025 } from './walk.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
@@ -41,7 +41,7 @@ const photos = JSON.parse(read('fixtures/demo-photos.json').toString()).photos;
 /** Mira's downloads read by the phone's readers, and her photos as the phone's library gives them. */
 async function mira() {
   const files = new FileLife();
-  await readFiles(await exportEntries(folderFiles(new URL('../../demo/exports', import.meta.url)), files.skipped), [], towns, files);
+  await readFiles(await exportEntries(await mira2025(), files.skipped), [], towns, files);
   return { files, life: buildLife(photos, [], [], towns, files) };
 }
 

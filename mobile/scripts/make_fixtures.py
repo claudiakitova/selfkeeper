@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "toolkit" / "lifekeeper"))
 sys.path.insert(0, str(ROOT / "tests"))
 import ask  # noqa: E402
+import mira_2025  # noqa: E402
 import newer_life  # noqa: E402
 import russian_life  # noqa: E402
 import words  # noqa: E402
@@ -36,6 +37,7 @@ import lifekeeper  # noqa: E402
 import places  # noqa: E402
 
 OUT = ROOT / "mobile" / "tests" / "fixtures"
+MIRA = mira_2025.folder()  # her life until August 2025, which exact answers are checked on; demo-now is the demo as it is
 RNG = random.Random(20261130)
 
 
@@ -132,7 +134,7 @@ def dates():
 def demo_photos():
     """The demo person's photos (Google Takeout, with .json next to each) as the phone would see them: a day and a place.
     What the page makes of them: photos and places by month, and trips with her own notes."""
-    exports = ROOT / "demo" / "exports"
+    exports = MIRA
     photos, life = [], lifekeeper.Life([])
     with zipfile.ZipFile(exports / "takeout-20250901T000000Z-001.zip") as archive:
         names = set(archive.namelist())
@@ -162,7 +164,7 @@ def dump(life):
 
 def demo_snapshot():
     """The demo person's snapshot, as the toolkit writes it for the iPhone app (the date it was made is fixed)."""
-    return dict(lifekeeper.snapshot(lifekeeper.build(ROOT / "demo" / "exports", [])), made="2026-01-01")
+    return dict(lifekeeper.snapshot(lifekeeper.build(MIRA, [])), made="2026-01-01")
 
 
 def formats():
@@ -217,9 +219,14 @@ def newer():
     return {"copies": copies, "cases": out, "june snapshot": dict(lifekeeper.snapshot(june), made="2026-06-14")}
 
 
-def demo_life():
+def demo_now():
+    """The demo as it is today, read whole."""
+    return demo_life(ROOT / "demo" / "exports")
+
+
+def demo_life(folder=MIRA):
     """The demo person's whole folder of exports, as the toolkit reads it: everything the files say, and her trips."""
-    life = lifekeeper.build(ROOT / "demo" / "exports", [])
+    life = lifekeeper.build(folder, [])
     return {"life": dump(life), "trips": life.trips,
             "months": {month: {"photos": life.photos[month], "places": list(life.places[month].items())} for month in sorted(life.photos)}}
 
@@ -302,7 +309,7 @@ def demo_ask():
     """Ask on the demo person's life: every record ask.py makes from her exports, the ones it finds for each question (by
     their place in that list), the words and dates it reads in a question, its typos, the sentence from the records'
     numbers (answers.py) with the records behind it, what a model is sent, and how a model's answer is checked. The phone makes its records from the same downloads and photos, so the two lists must be the same."""
-    found = ask.records(lifekeeper.build(ROOT / "demo" / "exports", []))
+    found = ask.records(lifekeeper.build(MIRA, []))
     place = {id(record): n for n, record in enumerate(found)}
     numbered = lambda records: [place[id(record)] for record in records]  # noqa: E731
     questions = asked(found, QUESTIONS, TODAY)
@@ -333,7 +340,7 @@ def demo_ask():
 
 def demo_think():
     """How I think on the demo person's life (think.py): her big choices with why, and what matters to her."""
-    return think.thinking(ask.records(lifekeeper.build(ROOT / "demo" / "exports", [])))
+    return think.thinking(ask.records(lifekeeper.build(MIRA, [])))
 
 
 MESSAGES = [("See you at 7?", None), ("see you at seven?", "Leo Hart"), ("Как ты, дочка?", None), ("did you eat?", None), ("❤️", None),
@@ -364,7 +371,7 @@ def demo_twin():
     """The twin on the demo person's chats (twin.py): for each message, the words it's read as and her replies to the
     messages most like it (by their place in the list of her replies); her latest replies; how she writes; what a
     model is sent, whole and cut to a phone's size; and how a model's reply is checked."""
-    life = lifekeeper.build(ROOT / "demo" / "exports", [])
+    life = lifekeeper.build(MIRA, [])
     found, records = twin.pairs(life), ask.records(life, chats=False)
     place = {id(pair): n for n, pair in enumerate(found)}
     numbered = lambda pairs: [place[id(pair)] for pair in pairs]  # noqa: E731
@@ -398,7 +405,7 @@ def demo_well():
         life = lifekeeper.Life([])
         life.moods.update(moods)
         cases.append({"moods": [[month, [list(day) for day in days]] for month, days in moods.items()], "well": well.well(life)})
-    return {"demo": well.well(lifekeeper.build(ROOT / "demo" / "exports", [])), "cases": cases}
+    return {"demo": well.well(lifekeeper.build(MIRA, [])), "cases": cases}
 
 
 def zip64():
@@ -421,7 +428,7 @@ def main():
     (OUT / "newer.json.gz").write_bytes(gzip.compress(json.dumps(newer(), ensure_ascii=False, separators=(",", ":")).encode("utf-8"), mtime=0))
     print("wrote newer.json.gz")
     for name, make in (("towns", towns), ("journeys", journeys), ("dates", dates), ("demo-photos", demo_photos),
-                       ("formats", formats), ("demo-life", demo_life), ("demo-snapshot", demo_snapshot), ("demo-ask", demo_ask), ("russian-ask", russian_ask), ("demo-think", demo_think), ("demo-twin", demo_twin), ("demo-well", demo_well)):
+                       ("formats", formats), ("demo-life", demo_life), ("demo-now", demo_now), ("demo-snapshot", demo_snapshot), ("demo-ask", demo_ask), ("russian-ask", russian_ask), ("demo-think", demo_think), ("demo-twin", demo_twin), ("demo-well", demo_well)):
         # bytes, so the file ends in "\n" on Windows too
         (OUT / f"{name}.json").write_bytes((json.dumps(make(), ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8"))
         print(f"wrote {name}.json")

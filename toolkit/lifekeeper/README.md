@@ -184,7 +184,7 @@ Ask searches your records and shows the ones that match. No model is used and no
 ```
 Records that match (no AI was used):
   Mar 14, 2021 · my note · Met Leo: At Anna's birthday party.
-  Mar 14, 2021 · person · Leo Hart: first message Mar 14, 2021, last message Aug 28, 2025, 1,122 messages
+  Mar 14, 2021 · person · Leo Hart: first message Mar 14, 2021, last message Nov 29, 2026, 1,321 messages
 ```
 
 Ask also reads what you wrote in your chats: each reply of yours with the message before it, as a record of the kind "chat" (`Leo Hart: “Did you see my keys?” Me: “on the shelf by the door, as always”`). The record has the day you answered; when they wrote the day before, their day is said beside their name. Chat lines are many and short, so they are searched on their own: one counts only when it has enough of the question's words, they take up to a third of the records found (more when little else matches), and the same exchange is shown once.

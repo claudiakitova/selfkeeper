@@ -14,7 +14,7 @@ import { Towns } from '../src/core/places.ts';
 import { FileLife, readFiles } from '../src/core/readers.ts';
 import { pairs } from '../src/core/twin.ts';
 import { firstLine, hostile, hostileFrom } from './hostile.ts';
-import { exportEntries, folderFiles } from './walk.ts';
+import { exportEntries, mira2025 } from './walk.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const TODAY = '2025-09-14';
@@ -22,7 +22,7 @@ const TODAY = '2025-09-14';
 async function mira(mine: Mine = {}, today = TODAY): Promise<OfferFrom> {
   const files = new FileLife();
   const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
-  await readFiles(await exportEntries(folderFiles(new URL('../../demo/exports', import.meta.url)), files.skipped), [], towns, files);
+  await readFiles(await exportEntries(await mira2025(), files.skipped), [], towns, files);
   const photos = JSON.parse(read('fixtures/demo-photos.json').toString()).photos;
   return { life: buildLife(photos, [], [], towns, files), files, notes: [], mine, today };
 }

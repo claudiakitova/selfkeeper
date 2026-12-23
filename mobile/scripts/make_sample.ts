@@ -14,7 +14,7 @@ export async function makeSample(): Promise<string> {
   const folder = folderFiles(new URL('../../demo/exports', import.meta.url));
   const files = new FileLife();
   await readFiles(await exportEntries(folder, files.skipped), [], towns, files);
-  return sampleJson(folder.get('takeout-20250901T000000Z-001.zip') as Uint8Array, lifeToJson(files), towns);
+  return sampleJson(folder.get('takeout-20261201T000000Z-001.zip') as Uint8Array, lifeToJson(files), towns);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
