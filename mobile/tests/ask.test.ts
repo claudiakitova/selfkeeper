@@ -27,6 +27,7 @@ import {
   SYSTEM,
   words,
   type Entry,
+  asking,
 } from '../src/core/ask.ts';
 import { buildLife } from '../src/core/life.ts';
 import { Towns } from '../src/core/places.ts';
@@ -276,4 +277,19 @@ test("a kind's name from the data is never looked up in a plain object (me.ts ke
   const { keptKinds } = await import('../src/core/me.ts');
   const life = { photos: 0, read: [['toString', 3], ['constructor', 1]], months: new Map() } as unknown as Parameters<typeof keptKinds>[0];
   assert.deepEqual(keptKinds(life).map((kind) => [kind.line, kind.from]), [['3 toString', ''], ['1 constructor', '']]);
+});
+
+// "What did Tim write to me?" said "I don't know yet" with 46,658 messages from Tim: "Instagram · Tim" was a Tim too (Dec 23, 2026)
+test('a first name means the chat called just that, else the one I wrote with far more; two alike stay two', () => {
+  const person = (name: string, messages: string): Entry => ({ day: '2019-01-02', kind: 'person', text: `${name}: first message Jan 2, 2019, last message Oct 1, 2026, ${messages} messages` });
+  const found = [person('Tom', '4,000'), person('Instagram · Tom', '900'), person('Tom Reed', '3,900'), person('Nina Hall', '5,000'), person('Nina Cole', '30'), person('Mark Hall', '200'), person('Mark Cole', '150')];
+  const named = (question: string) => [...new Set(asking(found, question).names.flat())].sort();
+  assert.deepEqual(named('What did Tom write to me?'), ['Tom']);
+  assert.deepEqual(named('Что мне писал Том?'), ['Tom']);
+  assert.deepEqual(named('What did Tom Reed write to me?'), ['Tom Reed']);
+  assert.deepEqual(named('What did Nina write to me?'), ['Nina Hall']);
+  assert.deepEqual(named('What did Nina Cole write to me?'), ['Nina Cole']);
+  assert.deepEqual(named('What did Mark Hall and Tom write?'), ['Mark Hall', 'Tom']);
+  assert.deepEqual(named('Who is Mark?'), ['Mark Cole', 'Mark Hall']);
+  assert.equal(summary(found, 'How many messages did I write with Tom?', '2026-12-23')?.text.startsWith('Tom and I wrote 4,000 messages'), true);
 });

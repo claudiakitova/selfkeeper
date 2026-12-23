@@ -682,6 +682,8 @@ type Prepared = {
   where: Map<string, number[]>;
   average: number;
   people: Map<string, Set<string>>;
+  /** person → messages both ways */
+  messages: Map<string, number>;
   /** the words by their length in letters, as letters: made the first time a typo is looked for (byLength) */
   byLength?: Map<number, string[][]>;
   /** the words of people's names with their keys: made the first time a question looks for a name (peopleIn) */
@@ -722,7 +724,7 @@ function prepare(found: Entry[]): Prepared {
       }
     });
     const average = each.length ? each.reduce((sum, one) => sum + one.length, 0) / each.length : 1;
-    prepared.set(found, (ready = { lengths: each.map((one) => one.length), counts, inHowMany, where, average, people: personNames(found) }));
+    prepared.set(found, (ready = { lengths: each.map((one) => one.length), counts, inHowMany, where, average, people: personNames(found), messages: messagesOf(found) }));
   }
   return ready;
 }
@@ -1057,6 +1059,42 @@ function personNames(found: Entry[]): Map<string, Set<string>> {
   return out;
 }
 
+/** How many messages each person's record says we wrote. */
+function messagesOf(found: Entry[]): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const { kind, text } of found) {
+    const n = kind === 'person' ? / ([\d,]+) messages$/.exec(text) : null;
+    if (n) out.set(text.split(': first message')[0], Number(n[1].replace(/,/g, '')));
+  }
+  return out;
+}
+
+/** Ten times the messages of anyone else with the same name: the one a first name means. */
+const FAR_MORE = 10;
+
+/**
+ * Of the people each word of a question could name, those it means (ask.py: who_is_named). "Tim" is the Tim whose chat is
+ * called just that, not "Instagram · Tim" or Tim Berg: every word of the name is in the question, and no longer name is.
+ * Else, when several are left, the one I wrote with far more than with each of the others. With neither, all of them stay.
+ */
+function whoIsNamed(names: Set<string>[], messages: Map<string, number>): Set<string>[] {
+  if (!names.some((each) => each.size > 1)) return names;
+  const times = new Map<string, number>(); // how many of the question's words name each person
+  for (const each of names) for (const name of each) times.set(name, (times.get(name) ?? 0) + 1);
+  const size = (name: string) => (name.match(WORD) ?? []).filter((word) => !/^\p{Nd}+$/u.test(word)).length;
+  return names.map((each) => {
+    if (each.size < 2) return each;
+    const whole = [...each].filter((name) => size(name) <= (times.get(name) as number));
+    const longest = Math.max(0, ...whole.map(size));
+    const left = whole.length ? whole.filter((name) => size(name) === longest) : [...each];
+    if (left.length > 1) {
+      const [most, next] = left.map((name) => messages.get(name) ?? 0).sort((a, b) => b - a);
+      if (most >= FAR_MORE * Math.max(1, next)) return new Set(left.filter((name) => messages.get(name) === most));
+    }
+    return new Set(left);
+  });
+}
+
 /** A word of a person's name, with its keys for a name in the other alphabet, its stem and the name it's in. */
 type NameWord = { word: string; cyrillic: boolean; keys: ru.NameKeys; stem: string; name: string };
 
@@ -1240,7 +1278,7 @@ function peopleIn(reading: Reading, ready: Prepared): { names: Set<string>[]; al
     names.push(found);
     alts.push(more);
   });
-  return { names, alts };
+  return { names: whoIsNamed(names, ready.messages), alts };
 }
 
 /** How the search reads a question (ask.py: read): the times it names, the kinds of record its everyday words point

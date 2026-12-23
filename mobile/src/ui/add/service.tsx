@@ -2,6 +2,7 @@
 // what I can say about it. After I went to a service's page from here to ask for my copy, "Did I ask for the copy?" is
 // asked once when I come back. The steps for a newer copy, shorter, are in again.tsx.
 
+import * as WebBrowser from 'expo-web-browser';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState, Linking, Pressable, StyleSheet, View } from 'react-native';
 
@@ -15,6 +16,9 @@ import { hue, useColors, type Hue } from '../theme';
 
 /** The service I just came back from, if I am to say whether I asked it for a copy. `answer` is my answer. */
 export const Asking = createContext<{ id: string; answer: (asked: boolean) => void } | null>(null);
+
+/** Who wants to know that I closed a service's page opened inside the app: the phone never left the app for it. */
+const onClosed = new Set<() => void>();
 
 /**
  * Which service to ask about, once: when I come back to the app after a button here opened its page. `away` is true when
@@ -37,9 +41,12 @@ export function useAsking(on: boolean): { id: string; away: boolean; answer: (as
       left = false;
       ask(false);
     });
+    const closed = () => ask(false);
+    onClosed.add(closed);
     return () => {
       clearTimeout(first);
       watch.remove();
+      onClosed.delete(closed);
     };
   }, [on, takeOpened]);
   const answer = useCallback(
@@ -168,6 +175,16 @@ export async function openIt(opener: Opener): Promise<boolean> {
     }
   } catch {
     // the app isn't on this phone: the page has the same steps
+  }
+  try {
+    if (!android && !opener.app && !opener.saves) {
+      // inside the app, over this screen: Apple's own Safari page, whose passwords and pages Selfkeeper can't see
+      await WebBrowser.openBrowserAsync(opener.url, { dismissButtonStyle: 'done', presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET });
+      onClosed.forEach((closed) => closed());
+      return true;
+    }
+  } catch {
+    // it couldn't open here: the browser can
   }
   try {
     await Linking.openURL(opener.url);

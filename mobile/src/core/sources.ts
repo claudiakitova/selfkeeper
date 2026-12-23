@@ -17,6 +17,8 @@ export type Opener = {
   app?: string;
   /** an Android settings screen, tried first */
   settings?: string;
+  /** the page gives the file on the spot: it opens in the browser, which keeps it in Downloads */
+  saves?: boolean;
 };
 
 /**
@@ -247,7 +249,7 @@ export const SOURCES: Source[] = [
     gives: 'The series and films I watched',
     wait: 'Ready right away',
     now: true,
-    open: { title: 'Open netflix.com', url: 'https://www.netflix.com/viewingactivity' },
+    open: { title: 'Open netflix.com', url: 'https://www.netflix.com/viewingactivity', saves: true },
     steps: [
       'Sign in and choose my profile.',
       'Press "Download all" at the bottom of the page.',
