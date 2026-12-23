@@ -15,7 +15,18 @@ On Android:
 
 ## 1. Try it on your Android phone (free)
 
-The test version is for testers: it's new, and things may not work yet. Please [report what goes wrong](https://github.com/claudiakitova/selfkeeper/issues), without your own data in it.
+Selfkeeper is available for testers on Google Play. You need an Android phone and a few minutes.
+
+1. Join [the testers group](https://groups.google.com/g/selfkeeper-testers) with the Google account that's on your phone.
+2. On the phone, open [this page](https://play.google.com/apps/testing/io.github.claudiakitova.selfkeeper) and tap "Become a tester".
+3. Install Selfkeeper from the Google Play page that opens next.
+4. Please keep it installed for two weeks and open it once in a while: Google asks for that before a new app can be on Google Play for everyone.
+
+If something doesn't work, please [tell me](https://github.com/claudiakitova/selfkeeper/issues), without your own data in it.
+
+### The newest changes, before they are on Google Play
+
+GitHub builds a test version from every change to the app.
 
 1. Sign in to [GitHub](https://github.com/login). An account is free, and GitHub gives the file only to people who are signed in.
 2. Open [the list of Android builds](https://github.com/claudiakitova/selfkeeper/actions/workflows/android.yml?query=is%3Asuccess) and choose the first one.

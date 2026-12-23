@@ -70,7 +70,7 @@ python toolkit/lifekeeper/lifekeeper.py path/to/your/exports --out my-life.html
 
 ## On your phone
 
-The phone app keeps your photos, chats, posts and music in one place, month by month, with your trips, where you lived, the people you talked to, a memory for each day, notes and plans in your own words, and answers to questions about your life. It reads the same exports as the computer version and sends nothing anywhere. For iPhone, it's [on the App Store](https://apps.apple.com/app/selfkeeper/id6850451198). For Android, there is [a test version](docs/android-app.md#1-try-it-on-your-android-phone-free) for testers. [What the phone app does](docs/iphone-app.md)
+The phone app keeps your photos, chats, posts and music in one place, month by month, with your trips, where you lived, the people you talked to, a memory for each day, notes and plans in your own words, and answers to questions about your life. It reads the same exports as the computer version and sends nothing anywhere. For iPhone, it's [on the App Store](https://apps.apple.com/app/selfkeeper/id6850451198). For Android, it's [available for testers](docs/android-app.md#1-try-it-on-your-android-phone-free) on Google Play. [What the phone app does](docs/iphone-app.md)
 
 ## People in your photos
 
