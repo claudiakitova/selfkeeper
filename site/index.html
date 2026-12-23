@@ -64,15 +64,15 @@
       <h1>Reclaim your <span>digital self</span></h1>
       <p class="lead">Take your photos, chats and posts back from the companies that hold them. Selfkeeper keeps your life in one place, on your own computer and phone, where you can ask about it and correct it.</p>
       <div class="ways">
-        <p class="way for-computer"><a class="button" href="#computer">Get the computer app</a><small>For Windows and Mac</small></p>
-        <p class="way for-phone"><a class="button" href="https://apps.apple.com/app/selfkeeper/id6850451198">Get the iPhone app</a><small>On the App Store. <a href="#phone">Android</a></small></p>
+        <a class="button for-computer" href="#computer">Get the computer app</a>
+        <a class="button for-phone" href="https://apps.apple.com/app/selfkeeper/id6850451198">Get the iPhone app</a>
       </div>
       <p class="free">Free and open source</p>
       <p class="who">Mira Novak, shown here, is made up.</p>
     </div>
     <div class="stage">
-      <img class="mira" src="/art/mira-880.webp" srcset="/art/mira-440.webp 440w, /art/mira-880.webp 880w" sizes="(max-width: 900px) 42vw, 368px" width="880" height="733" alt="Mira sitting on the floor, looking at her black cat Pixel, who sits in front of her">
-      <img class="cat" src="/art/cat-300.webp" srcset="/art/cat-150.webp 150w, /art/cat-300.webp 300w" sizes="(max-width: 900px) 13vw, 113px" width="300" height="522" alt="">
+      <img class="mira" src="/art/mira-880.webp" srcset="/art/mira-440.webp 440w, /art/mira-880.webp 880w" sizes="(max-width: 599px) 70vw, (max-width: 900px) 40vw, 368px" width="880" height="733" alt="Mira sitting on the floor, looking at her black cat Pixel, who sits in front of her">
+      <img class="cat" src="/art/cat-300.webp" srcset="/art/cat-150.webp 150w, /art/cat-300.webp 300w" sizes="(max-width: 599px) 22vw, (max-width: 900px) 13vw, 113px" width="300" height="522" alt="">
       <div class="phone"><div class="screen" role="img" aria-label="The app's first page, called Me. Mira Novak, my digital self, since 2019. I live in Berlin. My people: Anna, Leo and Grandpa. I work at Lumen Studio as a senior designer. Below is a field to ask myself a question.">
         <div class="app">
           <div class="row" style="gap:calc(16*var(--u))"><span class="face" style="--d:calc(72*var(--u))">MN</span><div><p style="font-size:calc(26*var(--u));font-weight:700;line-height:1.2;letter-spacing:-.015em">Mira Novak</p><p class="s">My digital self, since 2019</p></div></div>
@@ -96,13 +96,15 @@
 
 <section class="ask cut">
   <div class="wrap">
-    <h2 id="ask">Ask about your own life</h2>
-    <p class="lead">Choose a question to see what the app answers Mira.</p>
     <fieldset aria-labelledby="ask">
       <input class="vh" type="radio" name="q" id="q1" checked>
       <input class="vh" type="radio" name="q" id="q2">
       <input class="vh" type="radio" name="q" id="q3">
       <input class="vh" type="radio" name="q" id="q4">
+      <div>
+        <h2 id="ask">Ask about your own life</h2>
+        <p class="lead">Choose a question to see what the app answers Mira.</p>
+      </div>
       <div class="questions">
         <label for="q1">When did we get Pixel?</label>
         <label for="q2">How many countries have I been to?</label>
@@ -111,18 +113,22 @@
       </div>
       <div class="answers" aria-live="polite">
         <div class="answer a1">
+          <p class="asked">When did we get Pixel?</p>
           <div class="say"><p>On Mar 9, 2024, my note says: “<q>Adopted Pixel the cat</q>.”</p><small>from my note</small></div>
-          <div class="wide"><img src="/art/pixel-640.webp" srcset="/art/pixel-640.webp 640w, /art/pixel-1280.webp 1280w" sizes="(max-width: 900px) 82vw, 566px" width="1280" height="661" loading="lazy" decoding="async" alt="Pixel, a black cat, asleep on a yellow cushion"></div>
+          <div class="wide"><img src="/art/pixel-640.webp" srcset="/art/pixel-640.webp 640w, /art/pixel-1280.webp 1280w" sizes="(max-width: 900px) 82vw, 449px" width="1280" height="661" loading="lazy" decoding="async" alt="Pixel, a black cat, asleep on a yellow cushion"></div>
         </div>
         <div class="answer a2">
+          <p class="asked">How many countries have I been to?</p>
           <div class="say"><p>I went to 4 countries on my trips: Poland, Portugal, Turkey and Japan.</p><small>counted from my data</small></div>
-          <div class="wide lands"><ul><li>Poland <small>2019</small></li><li>Portugal <small>2021</small></li><li>Turkey <small>2023</small></li><li>Japan <small>2025</small></li></ul><img src="/art/tram-400.webp" srcset="/art/tram-400.webp 400w, /art/tram-740.webp 740w" sizes="(max-width: 900px) 40vw, 254px" width="740" height="851" loading="lazy" decoding="async" alt="A yellow tram in Lisbon"></div>
+          <div class="wide lands"><ul><li>Poland <small>2019</small></li><li>Portugal <small>2021</small></li><li>Turkey <small>2023</small></li><li>Japan <small>2025</small></li></ul><img src="/art/tram-400.webp" srcset="/art/tram-400.webp 400w, /art/tram-740.webp 740w" sizes="(max-width: 900px) 40vw, 201px" width="740" height="851" loading="lazy" decoding="async" alt="A yellow tram in Lisbon"></div>
         </div>
         <div class="answer a3">
+          <p class="asked">Tell me something I forgot</p>
           <div class="say"><p>On Mar 2, 2019 I wrote: <q>First day at the bookshop. Smells like paper and coffee.</q></p><small>from my own words</small></div>
-          <div class="wide low"><img src="/art/shelf-640.webp" srcset="/art/shelf-640.webp 640w, /art/shelf-1280.webp 1280w" sizes="(max-width: 900px) 52vw, 363px" width="1280" height="1030" loading="lazy" decoding="async" alt="Mira putting a book on a shelf"></div>
+          <div class="wide low"><img src="/art/shelf-640.webp" srcset="/art/shelf-640.webp 640w, /art/shelf-1280.webp 1280w" sizes="(max-width: 900px) 60vw, 327px" width="1280" height="1030" loading="lazy" decoding="async" alt="Mira putting a book on a shelf"></div>
         </div>
         <div class="answer a4">
+          <p class="asked">Where was I born?</p>
           <div class="say"><p>I don't know yet.</p><small>My data doesn't say where I was born.</small></div>
           <div class="wide blank"><p>You can write the answer down. The app has it the next time you ask.</p></div>
         </div>
@@ -143,15 +149,15 @@
   </nav>
   <ol class="road" tabindex="0" aria-label="Mira's years, 2019 to 2025">
     <li id="y2019" style="--a:0.691;--k:1">
-      <div class="view"><img src="/art/2019-480.webp" srcset="/art/2019-480.webp 480w, /art/2019-960.webp 960w" sizes="(max-width: 900px) 86vw, 235px" width="960" height="1389" loading="lazy" decoding="async" alt="Mira on a stool, putting books on a tall shelf"></div>
+      <div class="view"><img src="/art/2019-480.webp" srcset="/art/2019-480.webp 480w, /art/2019-960.webp 960w" sizes="(max-width: 900px) 47vw, 235px" width="960" height="1389" loading="lazy" decoding="async" alt="Mira on a stool, putting books on a tall shelf"></div>
       <div class="told"><h3>2019</h3><div><p>Started at the bookshop.</p><p class="own"><q>Shelving poetry today. Best part of the job.</q> <small>May 4, 2019</small></p></div></div>
     </li>
     <li id="y2020" style="--a:0.800;--k:0.96">
-      <div class="view"><img src="/art/2020-480.webp" srcset="/art/2020-480.webp 480w, /art/2020-960.webp 960w" sizes="(max-width: 900px) 86vw, 261px" width="960" height="1200" loading="lazy" decoding="async" alt="Mira in an apron, frowning at a loaf that came out flat"></div>
+      <div class="view"><img src="/art/2020-480.webp" srcset="/art/2020-480.webp 480w, /art/2020-960.webp 960w" sizes="(max-width: 900px) 54vw, 261px" width="960" height="1200" loading="lazy" decoding="async" alt="Mira in an apron, frowning at a loaf that came out flat"></div>
       <div class="told"><h3>2020</h3><div><p>First design job.</p><p class="own"><q>Week four at home. Baking bread like everyone else.</q> <small>Apr 11, 2020</small></p></div></div>
     </li>
     <li id="y2021" class="far" style="--a:0.896;--k:0.96">
-      <div class="view"><img src="/art/2021-480.webp" srcset="/art/2021-480.webp 480w, /art/2021-960.webp 960w" sizes="(max-width: 900px) 86vw, 293px" width="960" height="1071" loading="lazy" decoding="async" alt="Mira on a steep street in Lisbon, watching a yellow tram"></div>
+      <div class="view"><img src="/art/2021-480.webp" srcset="/art/2021-480.webp 480w, /art/2021-960.webp 960w" sizes="(max-width: 900px) 61vw, 293px" width="960" height="1071" loading="lazy" decoding="async" alt="Mira on a steep street in Lisbon, watching a yellow tram"></div>
       <div class="trip" id="trip">
         <p class="name">Lisbon and Sintra, 9&nbsp;days in August</p>
         <ul>
@@ -163,19 +169,19 @@
       <div class="told"><h3>2021</h3><div><p>Met Leo. Lisbon and Sintra.</p><p class="own">The app finds a trip from the days and places of your photos, and adds what you wrote there.</p></div></div>
     </li>
     <li id="y2022" style="--a:1.095;--k:0.84">
-      <div class="view"><img src="/art/2022-480.webp" srcset="/art/2022-480.webp 480w, /art/2022-960.webp 960w" sizes="(max-width: 900px) 86vw, 313px" width="960" height="877" loading="lazy" decoding="async" alt="Mira and Leo sitting on the floor in front of moving boxes and two desks"></div>
+      <div class="view"><img src="/art/2022-480.webp" srcset="/art/2022-480.webp 480w, /art/2022-960.webp 960w" sizes="(max-width: 900px) 74vw, 313px" width="960" height="877" loading="lazy" decoding="async" alt="Mira and Leo sitting on the floor in front of moving boxes and two desks"></div>
       <div class="told"><h3>2022</h3><div><p>Moved in with Leo. Lisbon and Cascais.</p><p class="own"><q>Boxes everywhere. We wanted a home with room for both our desks.</q> <small>Apr 2, 2022</small></p></div></div>
     </li>
     <li id="y2023" style="--a:1.234;--k:0.86">
-      <div class="view"><img src="/art/2023-480.webp" srcset="/art/2023-480.webp 480w, /art/2023-960.webp 960w" sizes="(max-width: 900px) 86vw, 361px" width="960" height="778" loading="lazy" decoding="async" alt="Mira at the rail of a ferry in Istanbul, with a glass of tea"><img class="gull" src="/art/gull-180.webp" width="180" height="102" loading="lazy" decoding="async" alt=""></div>
+      <div class="view"><img src="/art/2023-480.webp" srcset="/art/2023-480.webp 480w, /art/2023-960.webp 960w" sizes="(max-width: 900px) 84vw, 361px" width="960" height="778" loading="lazy" decoding="async" alt="Mira at the rail of a ferry in Istanbul, with a glass of tea"><img class="gull" src="/art/gull-180.webp" width="180" height="102" loading="lazy" decoding="async" alt=""></div>
       <div class="told"><h3>2023</h3><div><p>Grandpa turned 90. Istanbul.</p><p class="own"><q>Istanbul ferries are the best commute in the world.</q> <small>May 22, 2023</small></p></div></div>
     </li>
     <li id="y2024" class="far" style="--a:3.427;--k:0.66">
-      <div class="view"><img src="/art/2024-1100.webp" srcset="/art/2024-1100.webp 1100w, /art/2024-2200.webp 2200w" sizes="(max-width: 900px) 220vw, 769px" width="2200" height="642" loading="lazy" decoding="async" alt="Mira lying on the floor, looking at a red sofa. Two yellow eyes and a paw show under it."><i class="stop" style="left:21.6%"></i><i class="stop" style="left:64.9%"></i><i class="lid"></i><i class="lid two"></i></div>
+      <div class="view"><img src="/art/2024-1100.webp" srcset="/art/2024-1100.webp 1100w, /art/2024-2200.webp 2200w" sizes="(max-width: 900px) 232vw, 769px" width="2200" height="642" loading="lazy" decoding="async" alt="Mira lying on the floor, looking at a red sofa. Two yellow eyes and a paw show under it."><i class="stop" style="left:21.6%"></i><i class="stop" style="left:64.9%"></i><i class="lid"></i><i class="lid two"></i></div>
       <div class="told"><h3>2024</h3><div><p>Adopted Pixel the cat. Started at Lumen Studio.</p><p class="own"><q>Brought Pixel home. She hid under the sofa for three hours.</q> <small>Mar 9, 2024</small></p></div></div>
     </li>
     <li id="y2025" style="--a:0.757;--k:1">
-      <div class="view"><img src="/art/2025-480.webp" srcset="/art/2025-480.webp 480w, /art/2025-960.webp 960w" sizes="(max-width: 900px) 86vw, 257px" width="960" height="1269" loading="lazy" decoding="async" alt="Mira with a backpack under a cherry tree, looking up"></div>
+      <div class="view"><img src="/art/2025-480.webp" srcset="/art/2025-480.webp 480w, /art/2025-960.webp 960w" sizes="(max-width: 900px) 52vw, 257px" width="960" height="1269" loading="lazy" decoding="async" alt="Mira with a backpack under a cherry tree, looking up"></div>
       <div class="told"><h3>2025</h3><div><p>Two weeks in Japan.</p><p class="own"><q>Cherry blossoms, finally</q> <small>Apr 8, 2025</small></p></div></div>
     </li>
   </ol>
@@ -203,7 +209,7 @@
   </div>
 </section>
 
-<section class="hard cut b">
+<section class="hard">
   <div class="night"><picture><source media="(max-width: 900px)" srcset="/art/night-small-780.webp" width="780" height="774"><img src="/art/night-1280.webp" srcset="/art/night-1280.webp 1280w, /art/night-2000.webp 2000w" sizes="(max-width: 900px) 100vw, 1130px" width="1280" height="663" loading="lazy" decoding="async" alt="A house at night. One window is lit: Mira sits there with a cup, and Pixel is on the sill."></picture><picture class="off"><source media="(max-width: 900px)" srcset="/art/night-off-small-780.webp" width="780" height="774"><img src="/art/night-off-1280.webp" srcset="/art/night-off-1280.webp 1280w, /art/night-off-2000.webp 2000w" sizes="(max-width: 900px) 100vw, 1130px" width="1280" height="663" loading="lazy" decoding="async" alt=""></picture></div>
   <div class="wrap">
     <h2>A quiet page for a hard day</h2>
@@ -211,7 +217,7 @@
   </div>
 </section>
 
-<section id="privacy" class="yours cut">
+<section id="privacy" class="yours">
   <div class="wrap">
     <h2>The phone app sends nothing anywhere</h2>
     <div class="facts">
@@ -224,7 +230,7 @@
 </section>
 
 <div class="start">
-<section id="computer" class="computer cut b">
+<section id="computer" class="computer">
   <div class="wrap">
     <h2>On your computer</h2>
     <p class="lead">The app for Windows and Mac makes one page of your life, by year and month.</p>
@@ -253,14 +259,14 @@
   </div>
 </section>
 
-<section id="phone" class="onphone cut">
+<section id="phone" class="onphone">
   <div class="wrap">
     <h2>On your phone</h2>
     <p class="lead">The app for iPhone and Android starts with your photos: it reads the day and place of each one. You add your chats and posts when you like.</p>
     <div class="phone"><div class="screen" role="img" aria-label="Leo Hart's page in the app. We last wrote on Aug 28, 2025. Leo wrote: Did you feed Pixel? I answered: twice. she says it was once. How we met, from my note of Mar 14, 2021: at Anna's birthday party. Below is a button, Help me answer Leo, and Leo's words to me.">
       <div class="app">
         <div class="bar"><svg><use href="#i-back"/></svg></div>
-        <div class="row" style="gap:calc(16*var(--u));margin-top:calc(10*var(--u))"><span class="face" style="--d:calc(72*var(--u));--c:var(--av-blue)">LH</span><p style="font-size:calc(26*var(--u));font-weight:700">Leo Hart</p></div>
+        <div class="row" style="gap:calc(16*var(--u));margin-top:calc(10*var(--u))"><span class="face" style="--d:calc(72*var(--u));--c:var(--leo)">LH</span><p style="font-size:calc(26*var(--u));font-weight:700">Leo Hart</p></div>
         <p class="s" style="color:var(--accent);margin-top:calc(22*var(--u))">Who is Leo to me?</p>
         <p class="s" style="color:var(--accent);margin-top:calc(22*var(--u))">Add a phone number for Leo</p>
         <div class="card" style="margin-top:calc(22*var(--u));font-size:calc(15*var(--u))"><p style="font-weight:600">We last wrote on Aug 28, 2025.</p><p class="s" style="margin-top:calc(8*var(--u))">Before that, on Aug 26, 2025:<br>Leo wrote: <q>Did you feed Pixel?</q></p><p style="font-size:calc(17*var(--u));margin:calc(4*var(--u)) 0">I answered: <q>twice. she says it was once</q></p><p>How we met, from my note of Mar 14, 2021: <q>Met Leo: At Anna's birthday party.</q></p></div>
@@ -278,11 +284,12 @@
       <li><b>Android</b><span>It isn't on Google Play yet. To try it now, you need to sign in to GitHub, download a test version and allow your phone to install it.</span><a class="button second" href="https://github.com/claudiakitova/selfkeeper/blob/main/docs/android-app.md">Steps for Android</a></li>
     </ul>
     </div>
+    <div class="shot"><img src="/art/me-600.webp" srcset="/art/me-600.webp 600w, /art/me-1080.webp 1080w" sizes="(max-width: 420px) 86vw, 340px" width="1080" height="855" loading="lazy" decoding="async" alt="The app's first page, called Me. Mira Novak, my digital self, since 2019. I live in Berlin. My people: Anna, Leo and Grandpa. I work at Lumen Studio as a senior designer."></div>
   </div>
 </section>
 </div>
 
-<section id="help" class="help cut">
+<section id="help" class="help">
   <div class="wrap">
     <h2>Help</h2>
     <p><a href="https://github.com/claudiakitova/selfkeeper/issues">Report a problem</a> <a href="https://github.com/claudiakitova/selfkeeper/discussions">Ask a question</a></p>
