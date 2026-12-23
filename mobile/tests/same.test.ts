@@ -230,7 +230,8 @@ test('the number I typed under the other name is found under the kept one, and p
   assert.deepEqual(alsoCalled(shown, 'Leo Hart'), ['Lion']);
   assert.equal(phoneOf(shown, 'Leo H.'), null); // listed once
   // apart: nothing lost, and Leo Hart is not left with another person's number
-  assert.deepEqual(part(mine, 'Leo H.'), before);
+  const apart = { [notSameKey('Leo H.', 'Leo Hart')]: 'yes' }; // and I'm not asked about them again
+  assert.deepEqual(part(mine, 'Leo H.'), { ...before, ...apart });
   // a number I typed after the join is Leo Hart's own and stays
   const typed = withMine(mine, mineKey.personPhone('Leo Hart'), '+1 202 555 0199');
   assert.equal(phoneOf(part(typed, 'Leo H.'), 'Leo Hart'), '+1 202 555 0199');
@@ -240,7 +241,7 @@ test('the number I typed under the other name is found under the kept one, and p
   const own = both;
   both = apply(both, joining(both, 'Leo H.', 'Leo Hart'));
   assert.equal(phoneOf(hideJoined(both, sameText(both)), 'Leo Hart'), '030 1234');
-  assert.deepEqual(part(both, 'Leo H.'), own);
+  assert.deepEqual(part(both, 'Leo H.'), { ...own, ...apart });
 });
 
 test('two names joined by mistake, one of them of someone who has died: parting brings the living one back', () => {

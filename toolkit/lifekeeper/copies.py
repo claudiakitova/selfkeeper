@@ -20,10 +20,12 @@ from datetime import date, timedelta
 
 LONG = 8               # letters: shorter messages ("ok") say little about which chat this is
 RARE = 12              # letters: from here on the words alone can lead to the chat they were said in
-ENOUGH = 3             # so many messages with the same words at the same minutes are no chance
+ENOUGH = 5             # so many different long messages, at the same minutes, before two names can be one chat
+MANY = 20              # and so many from each side when all of mine are short ("ok")
 QUARTER = 900          # seconds: clocks around the world differ by whole quarters of an hour
 FARTHEST = 26 * 3600   # and never by more than this
-WORDS = ("words", "few words")
+RENAMED = ("other name", "other name, short answers")
+WORDS = ("words", *RENAMED)
 ME, THEM = "\0me", "\0them"  # who wrote it, where a file says only that much
 NOT_A_NAME = {"deleted account", "facebook user", "instagram user", "an unknown number", "an unknown address", "(unknown)"}
 
@@ -126,8 +128,9 @@ class Chat:
         """Adds another copy of this chat. `step`: the file tells the time to the second (1), to the minute and on the
         clock of the phone it came from (60, WhatsApp), or exactly (None). `sure`: how I know it is this chat. By the
         service's own number for it ("same number") there is no doubt. By "name", it isn't when the two cover the same
-        time and agree on less than half of it. By "words", it is only when they agree on half of it, and by "few words"
-        when that is ENOUGH messages too. When it isn't, nothing is added and the answer is False."""
+        time and agree on less than half of it. By "words", it is only when they agree on half of it. Under an "other
+        name", it is only when they agree on nearly all of it, whoever wrote: two people counted as one is worse than one
+        person counted twice. When it isn't, nothing is added and the answer is False."""
         if not rows:
             return True
         ours, theirs = spread([self.when(n) for n in range(len(self))]), spread([moment(row[0], row[1]) for row in rows])
@@ -183,7 +186,7 @@ class Chat:
         for j, row in enumerate(rows):
             if found[j] is not None and (row[3] or row[4] is not None):
                 votes.setdefault(row[2], Counter())[self.who[found[j]]] += 1
-        evident = True
+        evident, inside = True, None
         if step == 60 or sure != "same number":
             moved = [moment(row[0], row[1]) + shifts[j] for j, row in enumerate(rows)]
             mine = [self.when(n) for n in range(len(self))]
@@ -192,12 +195,13 @@ class Chat:
             there = sum(1 for at in moved if low <= at <= high)
             both = sum(1 for place in found if place is not None)
             evident = both > 0 and 2 * both >= min(here, there)
-            if sure == "few words" and both < ENOUGH or not evident and (min(here, there) > 0 or sure in WORDS) and sure != "same number":
+            inside = (moved, low, high)
+            if not evident and (min(here, there) > 0 or sure in WORDS) and sure != "same number":
                 return None, None
-        known = set(self.who)
+        known, also = set(self.who), dict(self.also)
         for name, count in votes.items():
             if name not in known:
-                self.also[name] = count.most_common(1)[0][0]
+                also[name] = count.most_common(1)[0][0]
         if evident:  # the same minute and person, other words: it was edited, or one copy has the picture's name instead
             spots = {}
             for n in range(len(self)):
@@ -207,9 +211,24 @@ class Chat:
                 places.reverse()
             for j, row in enumerate(rows):
                 if found[j] is None:
-                    places = spots.get((tick(moment(row[0], row[1]) + shifts[j]), self.also.get(row[2], row[2])))
+                    places = spots.get((tick(moment(row[0], row[1]) + shifts[j]), also.get(row[2], row[2])))
                     found[j] = self.take(places, row[4], row[3] if step == 60 else None)
+        if sure in RENAMED and not self.agree(rows, found, *inside, sure):
+            return None, None
+        self.also = also
         return found, shifts
+
+    def agree(self, rows, found, moved, low, high, sure):
+        """Whether nearly every message of the time both copies cover is in both, from each who wrote."""
+        same = set(found)
+        here = Counter(n in same for n in range(len(self)) if low <= self.when(n) <= high)
+        there = {}
+        for row, place, at in zip(rows, found, moved):
+            if low <= at <= high:
+                there.setdefault(row[2], Counter())[place is not None] += 1
+        if any(one[False] > max(1, (one[True] + one[False]) // 10) for one in (here, *there.values())):
+            return False
+        return sure != "other name, short answers" or sum(one[True] >= MANY for one in there.values()) > 1
 
     def take(self, places, uid, said=None):
         """The first of these places that can be the same message, and it is used up. Two different numbers are two messages,
@@ -301,6 +320,11 @@ def edited(was, now):
     return 2 * (start + end) > short
 
 
+def one_note(was, now):
+    """Whether two notes of one minute in a mood diary can be the same one: one was changed a little, or isn't there."""
+    return not was or not now or edited(was, now)
+
+
 def spread(times):
     return (min(times), max(times)) if times else None
 
@@ -362,21 +386,31 @@ class Chats:
         return chat
 
     def by_words(self, rows, known):
-        """The chats where the same things were said at the same times, whatever they are called there, and how sure that
-        makes me: said by two people, or by the one this chat is named for. What only I said can be one message to many."""
+        """The chats where the same things were said at the same times under another name, and how sure that makes me. Both
+        sides have to have said something long there more than once: what only I wrote can be one message to many, and what
+        only they wrote can be a text passed on. A group needs three who write, since two can post the same in two groups."""
         votes = {}
         for row in rows if self.step == 60 else ():
             hit = self.rare.get(row[3]) if letters(row[3]) >= RARE else None
             if hit:
                 shift = hit[1] // 60 * 60 - moment(row[0], row[1]) // 60 * 60
                 if abs(shift) <= FARTHEST and shift % QUARTER == 0:
-                    votes.setdefault(id(hit[0]), (hit[0], []))[1].append(row[2])
+                    votes.setdefault(id(hit[0]), (hit[0], {}))[1].setdefault(row[2], set()).add(row[3])
+        them = {who for who in {row[2] for row in rows} if who == THEM or (known and known_as(who) == known)} if votes else ()
         found = []
-        for chat, who in sorted(votes.values(), key=lambda vote: -len(vote[1])):
-            if len(set(who)) > 1:
-                found.append(("words", chat))
-            elif who[0] == THEM or (known and known_as(who[0]) == known):
-                found.append(("few words", chat))
+        for chat, said in sorted(votes.values(), key=lambda vote: -sum(map(len, vote[1].values()))):
+            total = sum(map(len, said.values()))
+            if them:
+                theirs = sum(len(those) for who, those in said.items() if who in them)
+                sides = (theirs, total - theirs)
+            else:
+                sides = sorted(map(len, said.values()))
+                if known and len(sides) < 3:
+                    continue
+            if total >= ENOUGH and len(sides) > 1 and (min(sides) > 1 or len(sides) > 2):
+                found.append(("other name", chat))
+            elif them and theirs >= MANY:
+                found.append(("other name, short answers", chat))
         return found
 
     def settle(self):
@@ -463,10 +497,11 @@ class Copies:
 
     def diary(self, head, days):
         """Which mood diary this file is of. Two apps can both have a line for one day, so it goes by the file's first line,
-        or, since an app adds a column now and then, by saying the same as before about half of the days or more."""
+        or, since an app adds a column now and then, by saying the same as before about half of the days or more. `days`:
+        when → (mood, note)."""
         for n, (heads, known) in enumerate(self.diaries):
             both = [when for when in days if when in known]
-            if head in heads or (both and 2 * sum(days[when] == known[when] for when in both) >= len(both)):
+            if head in heads or (both and 2 * sum(days[when][0] == known[when][0] and one_note(known[when][1], days[when][1]) for when in both) >= len(both)):
                 heads.add(head)
                 known.update(days)
                 return n

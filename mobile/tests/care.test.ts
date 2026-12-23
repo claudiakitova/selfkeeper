@@ -83,6 +83,35 @@ test('asking by name is asking, and naming both months too', async () => {
   assert.ok(said.kind === 'found' && has(said.records));
 });
 
+test('asked about by name, someone answers from other months, or it is said that there is only that time', async () => {
+  const SAY = {
+    en: { who: 'Leo', love: 'I love you, my dear, I am so proud of you', spring: 'Spring hello from the garden', back: 'love you too', month: 'in July 2025', asks: ['Leo', 'tell me about Leo', 'what did Leo write to me', 'who is Leo'], care: /handle with care\. It is in My story/ },
+    ru: { who: 'Лео', love: 'Я тебя люблю, родной, и очень горжусь тобой', spring: 'Весенний привет из сада', back: 'и я тебя', month: 'в июле 2025', asks: ['Лео', 'расскажи про Лео', 'что писал Лео', 'кто такой Лео'], care: /отношусь бережно\. Они в «Моей истории»/ },
+  };
+  const mine = { [mineKey.care('2025-07')]: 'yes' };
+  const marks = marksOf(mine);
+  for (const { who, love, spring, back, month, asks, care } of Object.values(SAY)) {
+    const said = async (question: string, ...replies: FileLife['replies']) => {
+      const one = new FileLife();
+      one.replies = replies;
+      for (const [day] of replies) for (const me of [false, true]) one.message(day, who, me);
+      const built = buildLife([], [], [], towns, one);
+      const found = records(one, built);
+      const a = await answer(found, question, undefined, Infinity, 30, '2026-12-22', marks);
+      return JSON.stringify([lead(a, question, { found, mine, today: '2026-12-22', people: built.people, pairs: pairs(one) }, marks), a]);
+    };
+    const [garden, july]: FileLife['replies'] = [['2025-05-10', who, spring, 'ok'], ['2025-08-01', who, love, back, '2025-07-31']];
+    for (const question of asks) {
+      const both = await said(question, garden, july);
+      assert.ok(both.includes(spring) && !both.includes(love) && !both.includes(back) && !care.test(both), `${question}: ${both}`);
+      const only = await said(question, july);
+      assert.ok(!only.includes(love) && !only.includes(back) && care.test(only), `${question}: ${only}`);
+    }
+    const asked = `${asks[2]} ${month}`;
+    assert.ok((await said(asked, garden, july)).includes(love), asked);
+  }
+});
+
 test('the day page of the other day asks first, and a step between the two asks once', () => {
   const [july, august] = ['2025-07-31', '2025-08-01'];
   const talks = (day: string) => dayView(life, files, day, '2026-12-22', () => undefined).replies.flatMap((reply) => reply.days);

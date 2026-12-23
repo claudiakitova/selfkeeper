@@ -2023,20 +2023,26 @@ export function careHidden(marks: Marks, question: string, today?: string): ((en
   return (entry) => daysOf(entry).some((day) => careOfDay(marks.care, day).some((time) => !named.has(time)));
 }
 
-/** What a question names: the people and places in it (with their other spellings, "Аня" for Anna) and any other name
- * it writes with a capital ("Did I ever go to Mars?"), as the search stems them. A line must have one of them to be
- * what I asked for by name. Not a common word ("birthday", "happy"), a time, or a selecting word ("most", "who"). */
-function askedWords(found: Entry[], given: string, today?: string): Set<string> {
+/** Whether a line from a time in care is what I asked for all the same: it has a place or another name the question names
+ * ("Did I ever go to Mars?"), or a person it names and what I asked about them ("when did I meet Leo" asks for "Met Leo").
+ * A person's name alone is not enough for anything but how much we wrote, and never a chat: "Leo" and "what did Leo write"
+ * don't ask for what was said in a time I handle with care. Words are as the search stems them, with other spellings. */
+function askedFor(found: Entry[], given: string, today?: string): (entry: Entry) => boolean {
   const { question } = corrected(found, given, today);
   const reading = read(question, today);
   const { names, alts } = peopleIn(reading, prepare(parts(found).rest));
-  const out = new Set(specific(question).names);
+  const [people, own, other] = [new Set<string>(), new Set<string>(), new Set<string>()];
   reading.own.forEach((word, n) => {
-    if (!names[n]?.size && !reading.places[n]) return;
-    out.add(word);
-    for (const alt of [...(alts[n] ?? []), ...(reading.alts[n] ?? [])]) out.add(alt);
+    const into = names[n]?.size ? people : reading.places[n] ? other : own;
+    for (const one of [word, ...(alts[n] ?? []), ...(reading.alts[n] ?? [])]) into.add(one);
   });
-  return out;
+  for (const name of specific(question).names) if (!people.has(name)) other.add(name);
+  return (entry) => {
+    if (entry.kind === 'chat') return false;
+    const said = words(entry.text);
+    if (said.some((word) => other.has(word))) return true;
+    return said.some((word) => people.has(word)) && (entry.kind === 'person' || entry.kind === 'messages' || said.some((word) => own.has(word)));
+  };
 }
 
 /**
@@ -2231,12 +2237,12 @@ export async function answer(
   const backing = said?.records ?? [];
   // my marks (phone-only): what the answer shows, and what a model is given, leaves out what I didn't ask for. Nobody
   // is left out for a mark (Dec 21, 2026); someone who has died is said so. A line from a time in care shows only when the question names that time, or
-  // when the line has the question's own words ("when did I meet Leo" asks for "Met Leo", whenever it was); never as
+  // when the line is what I asked for ("when did I meet Leo" asks for "Met Leo", whenever it was: askedFor); never as
   // the closest in time, the same season earlier, the latest, or a row under a count.
   const people = marks.gone.size > 0;
   const care = careHidden(marks, question, today);
-  const asked = care ? askedWords(found, question, today) : null;
-  const hide = care && asked ? (entry: Entry) => care(entry) && !words(entry.text).some((word) => asked.has(word)) : null;
+  const asked = care ? askedFor(found, question, today) : null;
+  const hide = care && asked ? (entry: Entry) => care(entry) && !asked(entry) : null;
   const shown = people || hide ? shownWith(marks, hide) : (entries: Entry[]) => entries;
   const first = (entries: Entry[]) => shown([...backing, ...related(found, question, said, entries, today).filter((entry) => !backing.includes(entry))]);
   const top = first(rank(found, question, 5, then, marks)).slice(0, 5);

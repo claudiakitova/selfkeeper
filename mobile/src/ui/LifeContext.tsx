@@ -37,7 +37,7 @@ import {
 import { askForPhotos, canReadPhotos, libraryFingerprint, photoAccess, readPhotos, type Access } from '../data/photos';
 import { withMine, type Mine } from '../core/mine.ts';
 import { forgetEverything, forgotten, load, save } from '../data/store';
-import { hideJoined, joinSame, sameText } from '../core/same.ts';
+import { carryOver, hideJoined, joinSame, saidAbout, sameText } from '../core/same.ts';
 import { loadTowns } from '../data/towns';
 import { goTo } from './go';
 import { setLook, type Look } from './theme';
@@ -185,6 +185,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   const downloadsNow = useRef<Download[]>([]);
   const filesNow = useRef(files);
   const joinsNow = useRef('');
+  const wordsNow = useRef<Mine>({});
   const turn = useRef<Promise<unknown>>(Promise.resolve()); // adding, removing and reading my files take turns
   const onScreen = useRef<(() => void)[]>([]); // who waits for what was read to be on screen
   const [today, setToday] = useState(() => localDay(Date.now()));
@@ -290,13 +291,21 @@ export function LifeProvider({ children }: { children: ReactNode }) {
       const done = await readSafely(stopsNow.current, downloadsNow.current, {
         write: keepStops,
         async read(some, at) {
-          const life = await readFiles(downloadFiles(some, at), me, t);
+          const life = await readFiles(downloadFiles(some, at), me, t, undefined, saidAbout(wordsNow.current));
           for (const d of some) for (const [why, n] of d.left) bump(life.skipped, why, n);
           return life;
         },
         show: (life) =>
           new Promise((resolve) => {
             onScreen.current.push(resolve);
+            // what I wrote about someone who has another name now goes along, before anything shows them
+            const along = carryOver(wordsNow.current, filesNow.current, life);
+            if (along.length) {
+              const next = along.reduce((words, [key, value]) => withMine(words, key, value), wordsNow.current);
+              wordsNow.current = next;
+              setMyWords(next);
+              void save('mine', next);
+            }
             setFiles(life);
           }),
         keep: (life) => save('files-life', { ...(lifeToJson(life) as object), readers: READERS }),
@@ -360,7 +369,8 @@ export function LifeProvider({ children }: { children: ReactNode }) {
             };
       setSettings(now);
       setMyNotes(notes);
-      setMyWords(words && typeof words === 'object' ? words : {});
+      wordsNow.current = words && typeof words === 'object' ? words : {};
+      setMyWords(wordsNow.current);
       setMyHomes(homes);
       setChecklist(marks);
       downloadsNow.current = list;
@@ -377,7 +387,10 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         setStops(state);
       }
       clearLeftovers(list, wasReading.at?.id);
-      if (cached) setFiles(lifeFromJson(cached));
+      if (cached) {
+        filesNow.current = lifeFromJson(cached);
+        setFiles(filesNow.current);
+      }
       const allowed = await photoAccess().catch((): Access => 'not asked');
       setAccess(allowed);
       if (now.source === 'mine') {
@@ -673,11 +686,9 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   const setMine = useCallback(
     (key: string, words: string | null) => {
       if (sample) return setSampleWords((now) => withMine(now, key, words));
-      setMyWords((now) => {
-        const next = withMine(now, key, words);
-        save('mine', next);
-        return next;
-      });
+      wordsNow.current = withMine(wordsNow.current, key, words);
+      setMyWords(wordsNow.current);
+      save('mine', wordsNow.current);
     },
     [sample],
   );
@@ -696,7 +707,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     // running is let go (it drops what it finds), so "Use my photos" works again at once
     reading.current = false;
     setMyNotes([]);
-    setMyWords({});
+    setMyWords((wordsNow.current = {}));
     setSampleWords({});
     setMyHomes([]);
     setChecklist({});
@@ -715,7 +726,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     setFiles(new FileLife());
     setDownloads([]);
     setMyNotes([]);
-    setMyWords({});
+    setMyWords((wordsNow.current = {}));
     setSampleWords({});
     setMyHomes([]);
     setChecklist({});

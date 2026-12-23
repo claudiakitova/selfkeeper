@@ -5,11 +5,11 @@
 // Photos inside downloads are left out here: the phone reads photos from its own library instead. Gmail's .mbox files
 // are read on a computer for now.
 
-import { Copies, findMe, ME, realName, THEM, type Chat, type Chats, type Kind, type Line, type Thing } from './copies.ts';
-import { dayFromNumber, dayNumber, pad, SHORT } from './dates.ts';
+import { Copies, findMe, ME, oneNote, THEM, type Chat, type Chats, type Kind, type Line, type Thing } from './copies.ts';
+import { dayFromNumber, pad, SHORT } from './dates.ts';
 import { isLifeFile } from './link.ts';
 import type { Towns } from './places.ts';
-import { joinSame } from './same.ts';
+import type { SaidAbout } from './same.ts';
 import { exchange } from './theirday.ts';
 import { casefold, csvRecords, decode, readable, splitLines, squash, unescapeHtml, xmlElements } from './text.ts';
 
@@ -140,7 +140,9 @@ export class FileLife {
   gave = new Map<string, Map<string, [first: string, last: string]>>(); // the download → what of each service is in it, from when to when
   computer: { made: string; held: boolean; file?: string } | null = null; // the file from my computer: its day, false when an older Selfkeeper made it, and its name
   singly = new Map<string, string[]>(); // person → the downloads with my WhatsApp chat with them: WhatsApp gives one chat at a time
+  renamed = new Map<string, string>(); // another name a chat had in one of its copies → the person it is with
   /** only while reading */
+  about: SaidAbout | null = null;
   copies: Copies | null = null;
   overlap: Overlap | null = null;
   from = ''; // the download being read
@@ -244,13 +246,8 @@ export class Overlap {
   private known: Map<string, Held>;
   private services: Set<string>;
   private made: string;
-  private replies: Reply[];
-  private exchanges: Map<string, [person: string, day: number][]> | null = null;
-  /** a number in the file → the name the phone has for it now */
-  names = new Map<string, string>();
 
   constructor(snapshot: FileLife) {
-    this.replies = snapshot.replies;
     this.known = snapshot.held;
     this.services = new Set(snapshot.read.keys());
     if (this.services.has('comments I wrote')) for (const where of ['Facebook', 'Instagram']) this.services.add(`${where} comments`);
@@ -265,42 +262,9 @@ export class Overlap {
     const with_ = held.people.get(person);
     return !!with_ && day <= with_[0];
   }
-
-  /** What the computer calls the person of this chat, when I renamed the contact since: someone it has in this service, of
-   * whom most of what we said to each other in the days it knows is the same, word for word. Null when that isn't
-   * certain, or the computer has a chat under this name. */
-  called(what: string, person: string, replies: Reply[]): string | null {
-    const held = this.known.get(what);
-    if (!held?.people.size || held.people.has(person) || !replies.length) return null;
-    if (!this.exchanges) {
-      this.exchanges = new Map();
-      for (const [day, one, said, answer] of this.replies) {
-        const key = `${said}\u0000${answer}`;
-        const list = this.exchanges.get(key);
-        if (list) list.push([one, dayNumber(day)]);
-        else this.exchanges.set(key, [[one, dayNumber(day)]]);
-      }
-    }
-    const same = new Map<string, Set<string>>();
-    const mine: [string, string][] = replies.map(([day, , said, answer]) => [day, `${said}\u0000${answer}`]);
-    for (const [day, key] of mine) {
-      for (const [one, at] of this.exchanges.get(key) ?? []) {
-        if (held.people.has(one) && Math.abs(at - dayNumber(day)) <= 1) within(same, one, () => new Set<string>()).add(key);
-      }
-    }
-    const found = [...same].filter(([one, keys]) => {
-      const until = held.people.get(one)![0];
-      const known = new Set(mine.filter(([day]) => day <= until).map(([, key]) => key));
-      return keys.size >= SAME_WORDS && keys.size * 2 > known.size;
-    });
-    return found.length === 1 ? found[0][0] : null;
-  }
 }
 
-/** How many different exchanges two chats must have in common, on the same days, to be one chat under two names. */
-const SAME_WORDS = 3;
-
-const copiesOf = (life: FileLife): Copies => (life.copies ??= new Copies());
+const copiesOf = (life: FileLife): Copies => (life.copies ??= new Copies(life.about ?? undefined));
 
 /** Writes down something of mine that waited until all its copies were read: its day first, then the rest. `service`: where
  * it is from, when `what` doesn't say. */
@@ -316,21 +280,13 @@ function written(life: FileLife, kind: 'posts' | 'notes' | 'calendar' | 'kept' |
 /** One chat, put together from all its copies: its messages are counted, and my replies in it kept. `each`: the service
  * counts messages, not chats. */
 function toldChat(life: FileLife, what: string, chat: Chat, each = false): string | null {
-  let person: string | null = chat.name()[0] || chat.unnamed || 'deleted account';
+  const name = chat.name()[0];
+  let person: string | null = name || chat.unnamed || 'deleted account';
   if (chat.kind === 'group') person += ' (group)';
   else if (chat.kind === 'channel') person = null; // channels and public groups: only my own messages count
   const [mine, order] = [chat.calledMe(life.me), chat.order()];
   const rows = chat.kind !== 'one' ? [] : order.map((n): Turn => [chat.day[n], mine.get(chat.who[n])!, chat.said[n], chat.at[n]]);
-  const said = new FileLife();
-  if (life.overlap && person && rows.length) {
-    said.conversation(person, rows);
-    const was = life.overlap.called(what, person, said.replies);
-    if (was) {
-      if (!realName(was) && realName(person)) life.overlap.names.set(was, person);
-      for (const reply of said.replies) reply[1] = was;
-      person = was;
-    }
-  }
+  if (name && chat.kind === 'one') for (const [, was] of chat.names) if (was && was !== name) life.renamed.set(was, name);
   const people = person ? [person] : [];
   for (const n of order) {
     const into = life.at(what, chat.day[n], person);
@@ -344,6 +300,8 @@ function toldChat(life: FileLife, what: string, chat: Chat, each = false): strin
     life.conversation(person, rows);
     return person;
   }
+  const said = new FileLife();
+  said.conversation(person, rows);
   for (const reply of said.replies) life.at(what, reply[0], person).replies.push(reply);
   return person;
 }
@@ -466,7 +424,7 @@ function telegramChat(store: Chats, owner: string | null, number: string, called
   const alone = ` ${number}`;
   if (owner) {
     const key = `${owner} ${number}`;
-    return !store.keys.has(key) && store.keys.get(alone)?.who.includes(owner) ? alone : key;
+    return !store.keys.has(key) && store.keys.get(alone)?.some((chat) => chat.who.includes(owner)) ? alone : key;
   }
   for (const who of called.keys()) if (store.keys.has(`${who} ${number}`)) return `${who} ${number}`;
   return alone;
@@ -1066,7 +1024,7 @@ export function moodDiary(life: FileLife, content: string): void {
     if (day > made) made = day;
     life.gives(what, day);
   }
-  const app = copiesOf(life).diary(content.split('\n', 1)[0].trim(), new Map(rows.map(([when, value]) => [when, value[1]])));
+  const app = copiesOf(life).diary(content.split('\n', 1)[0].trim(), new Map(rows.map(([when, value]) => [when, [value[1], value[2]]])));
   for (const row of rows) [row[0], row[3]] = [`${app} ${row[0]}`, made];
   const put = ([day, mood, words]: string[]) => {
     const into = life.at(what, day);
@@ -1075,7 +1033,7 @@ export function moodDiary(life: FileLife, content: string): void {
     bump(into.read, what);
     into.hold(what, day);
   };
-  copiesOf(life).things('moods', rows, put, undefined, (was, now) => [now[0], now[1], was[2]]); // the newer mood, and the note I had written
+  copiesOf(life).things('moods', rows, put, (was, now) => oneNote(was[2], now[2]), (was, now) => [now[0], now[1], was[2]]); // the newer mood, and the note I had written
 }
 
 const ASLEEP = new Set(['HKCategoryValueSleepAnalysisAsleep', 'HKCategoryValueSleepAnalysisAsleepCore', 'HKCategoryValueSleepAnalysisAsleepDeep',
@@ -1219,12 +1177,13 @@ export function firstName(base: string): string {
 
 /** What all the files say together: lifekeeper.py's read_all, without photos. Files are read in the order given, except
  * the file from my computer: it says what the computer had, so it comes before the downloads that may repeat it. */
-export async function readFiles(files: ExportFile[], me: string[], towns: Towns, life = new FileLife(me)): Promise<FileLife> {
+export async function readFiles(files: ExportFile[], me: string[], towns: Towns, life = new FileLife(me), about: SaidAbout | null = null): Promise<FileLife> {
   const first = new Set(files.filter(({ name }) => isLifeFile(baseName(name))));
   for (;;) {
     const work = new FileLife();
     work.me = new Set(life.me);
     work.skipped = new Map(life.skipped);
+    work.about = about;
     const late = await readAll([...first, ...files.filter((file) => !first.has(file))], work, towns, first.size);
     if (!late) return Object.assign(life, work);
     first.add(late); // it has another name than it was given: read again, with it first
@@ -1304,9 +1263,8 @@ async function readAll(files: ExportFile[], life: FileLife, towns: Towns, fromCo
   if (computer) {
     if (life.overlap) largest(computer, life.overlap.beside);
     addSnapshot(life, computer);
-    if (life.overlap?.names.size) Object.assign(life, joinSame(life, [...life.overlap.names].map((pair) => pair.join('\u0000')).join('\n')));
   }
-  life.copies = life.overlap = null;
+  life.copies = life.overlap = life.about = null;
   datedAfterAll(life);
   if (life.replies.length) life.read.set('replies I wrote', life.replies.length);
   life.replies = latestReplies(life.replies);
@@ -1393,6 +1351,7 @@ export function lifeToJson(life: FileLife): unknown {
     gave: nested(life.gave as unknown as Map<string, Counter>),
     computer: life.computer,
     singly: [...life.singly],
+    ...(life.renamed.size ? { renamed: [...life.renamed] } : {}),
   };
 }
 
@@ -1444,6 +1403,7 @@ export function lifeFromJson(json: unknown): FileLife {
   }
   life.gave = counters('gave') as unknown as FileLife['gave'];
   life.computer = ((json as Json).computer ?? null) as FileLife['computer'];
+  life.renamed = new Map((data.renamed ?? []) as [string, string][]);
   life.singly = new Map((data.singly ?? []) as [string, string[]][]);
   return life;
 }

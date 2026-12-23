@@ -18,7 +18,8 @@ import { casefold } from './text.ts';
 
 const LONG = 8; // letters: shorter messages ("ok") say little about which chat this is
 const RARE = 12; // letters: from here on the words alone can lead to the chat they were said in
-const ENOUGH = 3; // so many messages with the same words at the same minutes are no chance
+const ENOUGH = 5; // so many different long messages, at the same minutes, before two names can be one chat
+const MANY = 20; // and so many from each side when all of mine are short ("ok")
 const QUARTER = 900; // seconds: clocks around the world differ by whole quarters of an hour
 const FARTHEST = 26 * 3600; // and never by more than this
 export const ME = '\u0000me'; // who wrote it, where a file says only that much
@@ -115,8 +116,9 @@ class Things {
 /** [its time in seconds or null when the file gives only the day, the day, who wrote it, the words, its number] */
 export type Line = [at: number | null, day: string, who: string, said: string, uid: number | string | null];
 export type Kind = 'one' | 'group' | 'channel' | null;
-type Sure = 'same number' | 'name' | 'words' | 'few words';
-const byWhatWasSaid = (sure: Sure) => sure === 'words' || sure === 'few words';
+type Sure = 'same number' | 'name' | 'words' | 'other name' | 'other name, short answers';
+const renamed = (sure: Sure) => sure === 'other name' || sure === 'other name, short answers';
+const byWhatWasSaid = (sure: Sure) => sure === 'words' || renamed(sure);
 
 /** A message's time in seconds; when the file gives only the day, that day's start. */
 function moment(at: number | null, day: string): number {
@@ -137,6 +139,9 @@ function edited(was: string, now: string): boolean {
   while (end < short - start && a[a.length - 1 - end] === b[b.length - 1 - end]) end += 1;
   return 2 * (start + end) > short;
 }
+
+/** Whether two notes of one minute in a mood diary can be the same one: one was changed a little, or isn't there. */
+export const oneNote = (was: string, now: string): boolean => !was || !now || edited(was, now);
 
 const toMinute = (at: number) => Math.floor(at / 60) * 60;
 
@@ -163,6 +168,11 @@ function spotsOf(count: number, key: (n: number) => string | null): Map<string, 
   return spots;
 }
 
+/** What the app knows of my own words about people while it reads (same.ts: saidAbout): whether I wrote something about
+ * this name, and whether two names have to stay two people, whatever their chats say. */
+export type About = { said(name: string): boolean; apart(a: string, b: string): boolean };
+const NOTHING_SAID: About = { said: () => false, apart: () => false };
+
 /** One chat, put together from its copies. */
 export class Chat {
   key: string | null; // how its service knows it, or null
@@ -179,6 +189,7 @@ export class Chat {
   also = new Map<string, string>(); // a name in one copy → the same person's name here
   copies = 0;
   unnamed = ''; // what to call it when no copy has a name
+  about: About = NOTHING_SAID; // which of its names I wrote something about
   files = new Set<string>(); // the downloads it came in, where a chat comes by itself
 
   constructor(key: string | null, kind: Kind) {
@@ -193,8 +204,9 @@ export class Chat {
   /** Adds another copy of this chat. `step`: the file tells the time to the second (1), to the minute and on the clock of
    * the phone it came from (60, WhatsApp), or exactly (0). `sure`: how I know it is this chat. By the service's own number
    * for it ("same number") there is no doubt. By "name", it isn't when the two cover the same time and agree on less than
-   * half of it. By "words", it is only when they agree on half of it, and by "few words" when that is ENOUGH messages too.
-   * When it isn't, nothing is added and the answer is false. */
+   * half of it. By "words", it is only when they agree on half of it. Under an "other name", it is only when they agree on
+   * nearly all of it, whoever wrote: two people counted as one is worse than one person counted twice. When it isn't,
+   * nothing is added and the answer is false. */
   join(rows: Line[], made: number, step: number, sure: Sure = 'same number'): boolean {
     if (!rows.length) return true;
     let found: (number | null)[] | null = null;
@@ -287,6 +299,7 @@ export class Chat {
       vote.set(this.who[n], (vote.get(this.who[n]) ?? 0) + 1);
     }
     let evident = true;
+    let agreed: () => boolean = () => true;
     if (step === 60 || sure !== 'same number') {
       let [ourFirst, ourLast, first, last] = [Infinity, -Infinity, Infinity, -Infinity];
       for (let n = 0; n < count; n++) [ourFirst, ourLast] = [Math.min(ourFirst, this.when(n)), Math.max(ourLast, this.when(n))];
@@ -297,11 +310,12 @@ export class Chat {
       for (let n = 0; n < count; n++) if (low <= this.when(n) && this.when(n) <= high) here += 1;
       const there = moved.reduce((sum, at) => sum + (low <= at && at <= high ? 1 : 0), 0);
       evident = both > 0 && 2 * both >= Math.min(here, there);
-      if (sure === 'few words' && both < ENOUGH) return null;
+      if (renamed(sure)) agreed = () => this.agree(rows, found, moved, low, high, sure);
       if (!evident && (Math.min(here, there) > 0 || byWhatWasSaid(sure)) && sure !== 'same number') return null;
     }
     const known = new Set(this.who);
-    for (const [name, vote] of votes) if (!known.has(name)) this.also.set(name, most(vote) as string);
+    const also = new Map(this.also);
+    for (const [name, vote] of votes) if (!known.has(name)) also.set(name, most(vote) as string);
     if (evident) {
       // the same minute and person, other words: it was edited, or one copy has the picture's name instead
       spots = spotsOf(count, (n) => (free[n] ? `${tick(this.when(n))} ${this.who[n]}` : null));
@@ -309,11 +323,30 @@ export class Chat {
         for (let j = 0; j < rows.length; j++) {
           if (found[j] !== null) continue;
           const [at, day, who, said, uid] = rows[j];
-          found[j] = this.take(spots.get(`${tick(moment(at, day) + shifts[j])} ${this.also.get(who) ?? who}`), uid, step === 60 ? said : null);
+          found[j] = this.take(spots.get(`${tick(moment(at, day) + shifts[j])} ${also.get(who) ?? who}`), uid, step === 60 ? said : null);
         }
       }
     }
+    if (!agreed()) return null;
+    this.also = also;
     return [found, shifts];
+  }
+
+  /** Whether nearly every message of the time both copies cover is in both, from each who wrote. */
+  private agree(rows: Line[], found: (number | null)[], moved: number[], low: number, high: number, sure: Sure): boolean {
+    const same = new Set(found);
+    const here = [0, 0]; // [in one copy only, in both]
+    const there = new Map<string, number[]>();
+    for (let n = 0; n < this.at.length; n++) if (low <= this.when(n) && this.when(n) <= high) here[same.has(n) ? 1 : 0] += 1;
+    for (let j = 0; j < rows.length; j++) {
+      if (moved[j] < low || moved[j] > high) continue;
+      let one = there.get(rows[j][2]);
+      if (!one) there.set(rows[j][2], (one = [0, 0]));
+      one[found[j] === null ? 0 : 1] += 1;
+    }
+    const each = [...there.values()];
+    if ([here, ...each].some(([alone, both]) => alone > Math.max(1, Math.floor((alone + both) / 10)))) return false;
+    return sure !== 'other name, short answers' || each.filter(([, both]) => both >= MANY).length > 1;
   }
 
   /** The first of these places that can be the same message, and it is used up. Two different numbers are two messages, and
@@ -377,13 +410,14 @@ export class Chat {
     return mine;
   }
 
-  /** The oldest copy's name and people, so what I wrote about someone stays with them after they change their name. What a
-   * service writes for someone who has left is a name only when no copy has another. */
+  /** The name and people of the copy whose name I wrote something about, or else of the oldest one, so my words stay with
+   * someone who changes their name. A number, or what a service writes for someone who has left, only when no copy has a name. */
   name(): [string | null, string[]] {
     let best: [number, string, string[]] | null = null;
+    const rank = (name: string) => (realName(name) ? 2 : 0) + (this.about.said(name) ? 1 : 0);
     for (const one of this.names) {
-      const [real, was] = [realName(one[1]), best ? realName(best[1]) : false];
-      if (!best || (real && !was) || (real === was && one[0] < best[0])) best = one;
+      const more = best ? rank(one[1]) - rank(best[1]) : 1;
+      if (!best || more > 0 || (more === 0 && one[0] < best[0])) best = one;
     }
     return best ? [best[1], best[2]] : [null, []];
   }
@@ -403,6 +437,7 @@ function most(counter: Map<string, number>): string | undefined {
   return best;
 }
 
+
 type Coming = { kind?: Kind; people?: string[]; mine?: string[]; called?: Map<string, string>; made?: number; look?: boolean };
 
 /** The chats of one service. A copy of a chat finds its chat by the service's own number for it, or else by its name or
@@ -410,15 +445,17 @@ type Coming = { kind?: Kind; people?: string[]; mine?: string[]; called?: Map<st
  * was said in it. */
 export class Chats {
   all: Chat[] = [];
-  keys = new Map<string, Chat>();
+  keys = new Map<string, Chat[]>(); // more than one only when I wrote something about each of its names
   names = new Map<string, Chat[]>();
   rare = new Map<string, [Chat, number] | null>(); // words said once in all chats → their chat, and when
   put: (chat: Chat) => void;
   step: number;
+  about: About;
 
-  constructor(put: (chat: Chat) => void, step = 0) {
+  constructor(put: (chat: Chat) => void, step = 0, about = NOTHING_SAID) {
     this.put = put;
     this.step = step;
+    this.about = about;
   }
 
   /** One copy of one chat; `rows` are oldest first. `look`: whether to look for it by name and words when its number is new
@@ -428,7 +465,8 @@ export class Chats {
     for (const row of rows) ends = Math.max(ends, moment(row[0], row[1]));
     const version = made ?? ends;
     const known = knownAs(name);
-    let chat = key !== null ? this.keys.get(key) : undefined;
+    const mayBe = (one: Chat) => !name || one.names.every(([, was]) => was === name || !this.about.apart(was, name));
+    let chat = key !== null ? this.keys.get(key)?.find(mayBe) : undefined;
     if (chat) chat.join(rows, version, this.step);
     else if (look) {
       const byName: Sure = realName(name) ? 'name' : 'same number';
@@ -437,14 +475,19 @@ export class Chats {
         ...named.map((one): [Sure, Chat] => [key === null || one.key === null ? byName : 'words', one]),
         ...this.byWords(rows, known),
       ];
-      chat = tries.find(([sure, one]) => one.join(rows, version, this.step, sure))?.[1];
+      chat = tries.find(([sure, one]) => mayBe(one) && one.join(rows, version, this.step, sure))?.[1];
     }
     if (!chat) {
       chat = new Chat(key, kind);
+      chat.about = this.about;
       chat.join(rows, version, this.step);
       this.all.push(chat);
     }
-    if (key !== null && !this.keys.has(key)) this.keys.set(key, chat);
+    if (key !== null) {
+      const those = this.keys.get(key);
+      if (!those) this.keys.set(key, [chat]);
+      else if (!those.includes(chat)) those.push(chat);
+    }
     if (name) chat.names.push([ends, name, people]);
     if (known) {
       const those = this.names.get(known);
@@ -467,23 +510,33 @@ export class Chats {
     return chat;
   }
 
-  /** The chats where the same things were said at the same times, whatever they are called there, and how sure that makes me:
-   * said by two people, or by the one this chat is named for. What only I said can be one message to many. */
+  /** The chats where the same things were said at the same times under another name, and how sure that makes me. Both sides
+   * have to have said something long there more than once: what only I wrote can be one message to many, and what only they
+   * wrote can be a text passed on. A group needs three who write, since two can post the same in two groups. */
   private byWords(rows: Line[], known: string | null): [Sure, Chat][] {
     if (this.step !== 60) return [];
-    const votes = new Map<Chat, string[]>();
+    const votes = new Map<Chat, Map<string, Set<string>>>();
     for (const [at, day, who, said] of rows) {
       const hit = atLeast(said, RARE) ? this.rare.get(said) : null;
       if (!hit) continue;
       const shift = toMinute(hit[1]) - toMinute(moment(at, day));
       if (Math.abs(shift) > FARTHEST || shift % QUARTER !== 0) continue;
-      const vote = votes.get(hit[0]);
-      if (vote) vote.push(who);
-      else votes.set(hit[0], [who]);
+      let vote = votes.get(hit[0]);
+      if (!vote) votes.set(hit[0], (vote = new Map()));
+      const those = vote.get(who);
+      if (those) those.add(said);
+      else vote.set(who, new Set([said]));
     }
-    return [...votes].sort((a, b) => b[1].length - a[1].length).flatMap(([chat, who]): [Sure, Chat][] => {
-      if (new Set(who).size > 1) return [['words', chat]];
-      return who[0] === THEM || (known !== null && knownAs(who[0]) === known) ? [['few words', chat]] : [];
+    if (!votes.size) return [];
+    const them = new Set([...new Set(rows.map((row) => row[2]))].filter((who) => who === THEM || (known !== null && knownAs(who) === known)));
+    const total = (said: Map<string, Set<string>>) => [...said.values()].reduce((sum, those) => sum + those.size, 0);
+    return [...votes].sort((a, b) => total(b[1]) - total(a[1])).flatMap(([chat, said]): [Sure, Chat][] => {
+      const all = total(said);
+      const theirs = [...said].reduce((sum, [who, those]) => sum + (them.has(who) ? those.size : 0), 0);
+      const sides = them.size ? [theirs, all - theirs] : [...said.values()].map((those) => those.size);
+      if (!them.size && known !== null && sides.length < 3) return [];
+      if (all >= ENOUGH && sides.length > 1 && (Math.min(...sides) > 1 || sides.length > 2)) return [['other name', chat]];
+      return theirs >= MANY ? [['other name, short answers', chat]] : [];
     });
   }
 
@@ -559,7 +612,12 @@ export class Copies {
   private here = new Map<string, Map<string, number>>(); // the same for the file being read
   private kept = new Map<string, Things | Chats | NearDays>(); // what waits until every file is read, in the order it came
 
-  private diaries: [heads: Set<string>, known: Map<string, string>][] = []; // the mood diaries so far: the first lines of their files, and when → mood
+  private diaries: [heads: Set<string>, known: Map<string, [mood: string, note: string]>][] = []; // the mood diaries so far, with the first lines of their files
+  private about: About;
+
+  constructor(about = NOTHING_SAID) {
+    this.about = about;
+  }
 
   nextFile(): void {
     this.here = new Map();
@@ -579,16 +637,17 @@ export class Copies {
   }
 
   /** Which mood diary this file is of. Two apps can both have a line for one day, so it goes by the file's first line, or,
-   * since an app adds a column now and then, by saying the same as before about half of the days or more. */
-  diary(head: string, days: Map<string, string>): number {
+   * since an app adds a column now and then, by saying the same as before about half of the days or more. `days`:
+   * when → its mood and note. */
+  diary(head: string, days: Map<string, [mood: string, note: string]>): number {
     const place = this.diaries.findIndex(([heads, known]) => {
       const both = [...days].filter(([when]) => known.has(when));
-      return heads.has(head) || (both.length > 0 && 2 * both.filter(([when, mood]) => known.get(when) === mood).length >= both.length);
+      return heads.has(head) || (both.length > 0 && 2 * both.filter(([when, [mood, note]]) => known.get(when)![0] === mood && oneNote(known.get(when)![1], note)).length >= both.length);
     });
     if (place < 0) return this.diaries.push([new Set([head]), new Map(days)]) - 1;
     const [heads, known] = this.diaries[place];
     heads.add(head);
-    for (const [when, mood] of days) known.set(when, mood);
+    for (const [when, said] of days) known.set(when, said);
     return place;
   }
 
@@ -597,7 +656,7 @@ export class Copies {
   }
 
   chats(kind: string, put: (chat: Chat) => void, step = 0): Chats {
-    return this.waiting(kind, () => new Chats(put, step));
+    return this.waiting(kind, () => new Chats(put, step, this.about));
   }
 
   nearDays(kind: string, put: (thing: string, day: string) => void): NearDays {

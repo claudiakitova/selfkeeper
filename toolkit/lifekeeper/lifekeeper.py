@@ -47,11 +47,11 @@ from pathlib import Path
 
 try:  # installed with pip: part of the lifekeeper package
     from . import places
-    from .copies import Copies, ME, THEM, find_me
+    from .copies import Copies, ME, THEM, find_me, one_note
 except ImportError:  # run as a script from this folder
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import places  # noqa: E402
-    from copies import Copies, ME, THEM, find_me  # noqa: E402
+    from copies import Copies, ME, THEM, find_me, one_note  # noqa: E402
 
 try:
     from PIL import Image
@@ -1149,8 +1149,9 @@ def mood_diary(life, text):
         words = " ".join(part for part in (row.get("note_title"), row.get("note") or row.get("short_diary") or row.get("diary")) if part)
         rows.append((f"{row.get('full_date') or row.get('date')} {row.get('time') or ''}", (day, row["mood"], " ".join(words.split())), " ".join(words.split())))
     made = max((row[1][0] for row in rows), default="")
-    app = life.copies.diary(text.split("\n", 1)[0].strip(), {when: value[1] for when, value, _ in rows})
+    app = life.copies.diary(text.split("\n", 1)[0].strip(), {when: value[1:] for when, value, _ in rows})
     life.copies.things("moods", [(f"{app} {when}", value, words, made) for when, value, words in rows], put,
+                       close=lambda was, now: one_note(was[2], now[2]),  # other words at the same minute: both stay
                        blend=lambda was, now: (now[0], now[1], was[2]))  # the newer mood, and the note I had written
 
 

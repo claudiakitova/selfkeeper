@@ -242,15 +242,54 @@ class Small(unittest.TestCase):
         self.assertEqual({name: card["messages"] for name, card in life.people.items()}, {"+1 555 010 2345": 17, "+1 555 010 9999": 1, "Leo": 2})
 
     def test_a_number_that_got_a_name(self):
-        lines = "".join(f"{day:02}/06/2026, 10:00 - {{0}}: Your parcel {day} is ready\n{day:02}/06/2026, 10:05 - Mira: ok\n" for day in range(1, 9))
+        lines = "".join(f"{day:02}/06/2026, 10:00 - {{0}}: Your parcel {day} is ready\n{day:02}/06/2026, 10:05 - Mira: ok\n" for day in range(1, 25))
         self.write("a/WhatsApp Chat with +1 555 010 2345.txt", lines.format("+1 555 010 2345"))
         self.write("b/WhatsApp Chat with Plumber.txt", lines.format("Plumber") + "14/12/2026, 10:00 - Plumber: See you at noon\n")
         # too little was said to know: this number and Rosa stay two
         self.write("a/WhatsApp Chat with +1 555 010 9999.txt", "14/06/2026, 10:00 - +1 555 010 9999: hey\n14/06/2026, 10:01 - Mira: hi!\n")
         self.write("b/WhatsApp Chat with Rosa.txt", "14/06/2026, 10:00 - Rosa: hey\n14/06/2026, 10:01 - Mira: hi!\n")
         life = self.build("Mira")
-        self.assertEqual({name: card["messages"] for name, card in life.people.items()}, {"Plumber": 17, "+1 555 010 9999": 2, "Rosa": 2})
-        self.assertEqual(len(life.replies), 10)
+        self.assertEqual({name: card["messages"] for name, card in life.people.items()}, {"Plumber": 49, "+1 555 010 9999": 2, "Rosa": 2})
+        self.assertEqual(len(life.replies), 26)
+
+    def chat(self, folder, name, *talk):
+        """A WhatsApp chat; each of `talk` is (day of June, time, whether I wrote it, the words)."""
+        self.write(f"{folder}/WhatsApp Chat with {name}.txt", "".join(f"{day:02}/06/2026, {at} - {'Mira' if mine else name}: {said}\n" for day, at, mine, said in sorted(talk)))
+
+    def counts(self):
+        return {name: card["messages"] for name, card in sorted(self.build("Mira").people.items())}
+
+    def test_someone_i_renamed(self):
+        talk = [one for day in range(1, 7) for one in ((day, "10:00", False, f"The garden on day {day} of June"), (day, "10:05", True, f"I will come by at {day} then"))]
+        self.chat("a", "Leo", *talk)
+        self.chat("b", "Leo Work", *talk, (20, "10:00", False, "See you at noon"))
+        self.assertEqual(self.counts(), {"Leo": 13})
+
+    def test_two_people_who_sent_me_the_same(self):
+        # the same texts passed on in the same minutes, and my short thanks for them: Mom and Dad stay two
+        passed = [one for day in range(1, 11) for one in ((day, "10:00", False, f"Passed on: recipe {day} for pancakes"), (day, "10:01", True, "thanks!"))]
+        self.chat("a", "Mom", *passed)
+        self.chat("a", "Dad", *passed)
+        # one long greeting from me to both, and wishes from both with the same long answer
+        both = [one for day in range(1, 11) for one in ((day, "09:00", True, f"Good morning my dear family, day {day}"), (day, "09:10", False, f"Good morning to you, dear, day {day}"))]
+        self.chat("b", "Anna", *both, *((day, "18:00", False, f"Only Anna knows about day {day}") for day in range(1, 11)))
+        self.chat("b", "Rosa", *both)
+        self.assertEqual(self.counts(), {"Anna": 30, "Dad": 20, "Mom": 20, "Rosa": 20})
+
+    def test_a_renamed_chat_without_answers_of_mine(self):
+        news = [(day, "10:00", False, f"School is closed today, notice {day}") for day in range(1, 29)]
+        self.chat("a", "+1 555 010 2345", *news)
+        self.chat("b", "Dad", *news)
+        self.assertEqual(self.counts(), {"+1 555 010 2345": 28, "Dad": 28})
+
+    def test_two_groups_with_the_same_posts(self):
+        def group(folder, name, who):
+            self.write(f"{folder}/WhatsApp Chat with {name}.txt", "".join(f"{day:02}/06/2026, 10:0{n} - {one}: Post {day} from {one} to everyone\n" for day in range(1, 7) for n, one in enumerate(who)))
+        group("a", "Class A", ["Ms Lind", "Mr Ross"])
+        group("a", "Class B", ["Ms Lind", "Mr Ross"])
+        group("a", "Choir", ["Leo", "Anna", "Rosa", "Mira"])
+        group("b", "Choir 2026", ["Leo", "Anna", "Rosa", "Mira"])
+        self.assertEqual(self.counts(), {"Choir (group)": 24, "Class A (group)": 12, "Class B (group)": 12})
 
     def test_one_message_to_many_does_not_make_them_one(self):
         for folder, name in (("a", "Leo"), ("b", "Rosa")):
@@ -294,6 +333,16 @@ class Small(unittest.TestCase):
         life = self.build()
         self.assertEqual(sorted(life.moods["2026-05"]), [("2026-05-01", "good"), ("2026-05-02", "calm"), ("2026-05-02", "rad"), ("2026-05-03", "good"), ("2026-05-04", "good"), ("2026-05-05", "meh")])
         self.assertEqual(sorted(life.diary["2026-05"]), [("2026-05-01", "A long line about the day"), ("2026-05-02", "Rain")])
+
+    def test_two_mood_diaries_with_the_same_times(self):
+        self.write("a/daylio.csv", "full_date,date,weekday,time,mood,activities,note_title,note\n2026-05-01,May 1,Friday,20:00,good,,,Walked with Anna\n2026-05-02,May 2,Saturday,20:00,good,,,Quiet day\n"
+                                   "2026-05-03,May 3,Sunday,20:00,good,,,A long line about the sea\n")
+        self.write("b/other.csv", "date,time,mood,note\n2026-05-01,20:00,good,Dentist was fine\n2026-05-02,20:00,bad,Argued at work\n")
+        # the same diary later: one note got longer, one is another one
+        self.write("c/daylio.csv", "full_date,date,weekday,time,mood,activities,note_title,note\n2026-05-03,May 3,Sunday,20:00,good,,,A long line about the sea and the wind\n2026-05-02,May 2,Saturday,20:00,good,,,Mom called at noon\n")
+        life = self.build()
+        self.assertEqual(sorted(life.diary["2026-05"]), [("2026-05-01", "Dentist was fine"), ("2026-05-01", "Walked with Anna"), ("2026-05-02", "Argued at work"), ("2026-05-02", "Mom called at noon"),
+                                                         ("2026-05-02", "Quiet day"), ("2026-05-03", "A long line about the sea and the wind")])
 
     def test_my_own_notes(self):
         self.write("a/my_events.csv", "date,title,note\n2020-01,Moved to Lisbon,\n1977,Dad was born,in Kazan\n")

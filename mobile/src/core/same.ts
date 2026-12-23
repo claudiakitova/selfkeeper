@@ -13,6 +13,7 @@
 //
 // Phone only: these rules read what I typed on the phone (mine.ts), so the Python toolkit has no twin of them.
 
+import { realName } from './copies.ts';
 import { count } from './dates.ts';
 import type { Life, Person } from './life.ts';
 import { marked, mineKey, said, type Mine } from './mine.ts';
@@ -26,6 +27,7 @@ export const namesKey = (name: string) => `person:${name}:names`;
 export const SAME = 'same:';
 export const NOT_SAME = 'notsame:';
 const GAVE = 'samegave:';
+const NEVER_ASK = 'ask:never:person:'; // "I'd rather not say" who they are (questions.ts: askKey.never)
 
 /** The key that says `joined` is the same person as the name it holds. */
 export const sameKey = (joined: string) => `${SAME}${joined}`;
@@ -66,6 +68,51 @@ export function joins(mine: Mine): Map<string, string> {
 /** The name a person shows under: the kept name when this one was joined to it, else the name itself. */
 export function keptName(mine: Mine, name: string): string {
   return joins(mine).get(name) ?? name;
+}
+
+/** What the readers need of my words about people (copies.ts: About). */
+export type SaidAbout = { said(name: string): boolean; apart(a: string, b: string): boolean };
+
+/**
+ * Which names I wrote or marked something about, for the readers: a chat that has had two names keeps the one my words
+ * are under, and when they are under both, or I said they are two people, it stays two chats. Not when I joined the two
+ * myself. A group is listed with " (group)" after its name, which a file doesn't have.
+ */
+export function saidAbout(mine: Mine): SaidAbout {
+  const names = new Set<string>();
+  for (const key of Object.keys(mine)) {
+    if (!mine[key].trim()) continue;
+    if (key.startsWith('person:')) names.add(key.slice(7, key.lastIndexOf(':')));
+    else if (key.startsWith(NEVER_ASK)) names.add(key.slice(NEVER_ASK.length));
+    else if (key.startsWith(SAME)) for (const name of [key.slice(SAME.length), mine[key].trim()]) names.add(name);
+    else if (key.startsWith(NOT_SAME)) for (const name of key.slice(NOT_SAME.length).split('\n')) names.add(name);
+  }
+  const to = joins(mine);
+  const has = (name: string) => names.has(name) || names.has(`${name} (group)`);
+  const kept = (name: string) => to.get(name) ?? name;
+  return {
+    said: (name) => has(name) && kept(name) === name,
+    apart: (a, b) => kept(a) !== kept(b) && (marked(mine, notSameKey(a, b)) || (has(a) && has(b))),
+  };
+}
+
+/**
+ * What to write to my words store when a reading gave someone another name, so that all I wrote about them goes along: a
+ * number that has a name now, or a name that is gone because I removed the copy that had it. `was` is what was on screen
+ * before. The two names are joined as I would join them (joining): a number under the name, else the new name under the
+ * one I wrote about. Nothing I wrote is deleted, and I can take them apart. As [key, words] pairs, for setMine one by one.
+ */
+export function carryOver(mine: Mine, was: Pick<FileLife, 'renamed'>, now: Pick<FileLife, 'renamed' | 'people'>): [string, string][] {
+  const about = saidAbout(mine);
+  const out: [string, string][] = [];
+  const pairs = [...was.renamed, ...now.renamed].flatMap(([a, b]) => [[a, b], [b, a]]);
+  for (const [mineIs, here] of pairs) {
+    if (now.people.has(mineIs) || !now.people.has(here) || !about.said(mineIs) || about.apart(mineIs, here)) continue;
+    const next = out.reduce((words, [key, value]) => ({ ...words, [key]: value }), mine);
+    if (keptName(next, mineIs) === keptName(next, here)) continue;
+    out.push(...(realName(mineIs) ? joining(next, here, mineIs) : joining(next, mineIs, here)));
+  }
+  return out;
 }
 
 /** The names joined into this one (directly or through another), A to Z: what its page lets me take apart. */
@@ -180,7 +227,7 @@ export function hideJoined(mine: Mine, text: string): Mine {
 }
 
 /** The kinds of words a person has in mine.ts, which follow the kept name when two are joined. */
-const PERSON_WORDS = [mineKey.personIs, mineKey.personClose, mineKey.personNotClose, mineKey.personGoodWords, mineKey.personQuiet, mineKey.personGone, mineKey.personPhone, namesKey];
+const PERSON_WORDS = [mineKey.personIs, mineKey.personClose, mineKey.personNotClose, mineKey.personGoodWords, mineKey.personQuiet, mineKey.personGone, mineKey.personPhone, namesKey, (name: string) => `${NEVER_ASK}${name}`];
 
 /**
  * What to write to my words store to join `joined` to `kept`: the join itself, and the other name's words copied to the
@@ -212,6 +259,8 @@ export function joining(mine: Mine, joined: string, kept: string): [string, stri
  */
 export function parting(mine: Mine, joined: string): [string, string | null][] {
   const out: [string, string | null][] = [];
+  const kept = said(mine, sameKey(joined));
+  if (kept) out.push([notSameKey(joined, kept), 'yes']); // the next reading keeps them apart too, and I'm not asked about them
   const gave = said(mine, `${GAVE}${joined}`);
   if (gave) {
     for (const [key, words] of JSON.parse(gave) as [string, string][]) if (said(mine, key) === words) out.push([key, null]);

@@ -4,6 +4,7 @@
 
 import { addMonths, NOT_REACH } from './today.ts';
 import { count, dayNumber, joined, when } from './dates.ts';
+import { realName } from './copies.ts';
 import { kindWords } from './me.ts';
 import type { FileLife, Reply } from './readers.ts';
 import { SOURCES, type SourceState } from './sources.ts';
@@ -211,8 +212,8 @@ export type Newer = {
   line: string;
   /** all my services together: the last day they went to before and go to now, and how many months after the first of
    * these have something new. My calendar and my own notes aren't in it: they also have days to come */
-  /** a chat is new here by its name, from days the file from my computer has chats of: it may be someone I renamed, and
-   * then their messages count twice */
+  /** a chat is new here by its name, from days when the file from my computer, or a number without a name, has a chat: it
+   * may be the same person, and then their messages count twice */
   unsure: boolean;
   reach: { from: string | null; to: string | null; months: number; first: string | null };
   /** the talks and posts that weren't here before and are dated after what I had: one of them is told on the page that
@@ -426,9 +427,10 @@ export function whatIsNew(before: FileLife, now: FileLife, today: string): Newer
   if (!said.length) said.push('Nothing new: everything in it was here already.');
   const messages = services.filter((one) => !one.first).flatMap((one) => [...one.added, ...one.fresh]).reduce((sum, { what, n }) => sum + (CHATS.has(what) ? n : 0), 0);
   const told = toldAfter(before, now, since, new Set(services.flatMap((one) => one.freshPeople)), today);
-  const unsure = !!before.computer && services.some(({ freshPeople, fresh }) => freshPeople.some((name) => fresh.some(({ what }) => {
+  const unsure = services.some(({ freshPeople, fresh }) => freshPeople.some((name) => fresh.some(({ what }) => {
     const known = CHATS.has(what) && now.held.get(what)!.people.has(name) ? before.held.get(what) : undefined;
-    return !!known && [...now.talk].some(([month, people]) => people.has(name) && month >= known.first.slice(0, 7) && month <= known.last.slice(0, 7));
+    if (!known || !(before.computer || [...known.people.keys()].some((one) => !realName(one)))) return false;
+    return [...now.talk].some(([month, people]) => people.has(name) && month >= known.first.slice(0, 7) && month <= known.last.slice(0, 7));
   })));
   return { since, services, messages, people, newPeople, unsure, line: said.join(' '), reach: { from, to, months: filled.size, first: filled.size ? [...filled].sort()[0] : null }, told };
 }

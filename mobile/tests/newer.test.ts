@@ -6,9 +6,10 @@ import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
 import { Towns } from '../src/core/places.ts';
+import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
 import { chatEnds, holdings, whatIsNew } from '../src/core/newer.ts';
 import { itsIn } from '../src/core/renew.ts';
-import { joinSame } from '../src/core/same.ts';
+import { carryOver, joinSame, namesKey, parting, saidAbout, sameKey, sameText } from '../src/core/same.ts';
 import { FileLife, lifeFromJson, lifeToJson, readFiles, type ExportFile } from '../src/core/readers.ts';
 
 const fixture = (name: string) => gunzipSync(readFileSync(new URL(name, import.meta.url))).toString('utf8');
@@ -224,20 +225,67 @@ test('a calendar event that was still to come does not say how far my copy went'
   }
 });
 
-test('someone I renamed since the file from my computer: one person when what we said is the same, else two', async () => {
+test('someone I renamed since the file from my computer stays two: that file has no messages to compare', async () => {
   const fromComputer = async (all: ExportFile[]) => snapshot({ ...(lifeToJson(await chats(all)) as object), lifekeeper: 'snapshot', version: 1, made: '2026-06-14' });
   const file = await fromComputer(chatWith('Leo', '2026-01-01', '2026-06-14'));
-  const renamed = await chats(file, chatWith('Leo Work', '2026-01-01', '2026-12-19', 3, 'x', 'Leo'));
-  const plainly = await chats(file, chatWith('Leo', '2026-01-01', '2026-12-19'));
-  assert.deepEqual([...renamed.people], [...plainly.people]);
-  assert.equal(renamed.replies.length, plainly.replies.length);
   const before = await chats(file);
-  assert.deepEqual([whatIsNew(before, renamed, TODAY)!.unsure, whatIsNew(before, plainly, TODAY)!.unsure], [false, false]);
-  // someone else, in the same months: two people, and the page doesn't say that everything counts once
-  const other = await chats(file, chatWith('Kai', '2026-01-02', '2026-12-19'));
-  assert.deepEqual([...other.people.keys()].sort(), ['Kai', 'Leo']);
-  assert.equal(whatIsNew(before, other, TODAY)!.unsure, true);
-  // a number that has a name now shows under the name
-  const number = await chats(await fromComputer(chatWith('+1 555 010 2030', '2026-01-01', '2026-06-14', 3, 'x', 'Leo')), chatWith('Plumber', '2026-01-01', '2026-12-19', 3, 'x', 'Leo'));
-  assert.deepEqual([...number.people].map(([name, card]) => [name, card.messages]), [['Plumber', plainly.people.get('Leo')!.messages]]);
+  const renamed = await chats(file, chatWith('Leo Work', '2026-01-01', '2026-12-19', 3, 'x', 'Leo'));
+  assert.deepEqual([...renamed.people].map(([name, { messages }]) => [name, messages]).sort(), [['Leo Work', 236], ['Leo', 110]]);
+  assert.equal(whatIsNew(before, renamed, TODAY)!.unsure, true, 'the page does not say that everything counts once');
+  assert.equal(whatIsNew(before, await chats(file, chatWith('Leo', '2026-01-01', '2026-12-19')), TODAY)!.unsure, false);
+  // the same for a number without a name in another download, when too little was said to know
+  const [number, rosa, anna] = [chatWith('+1 555 010 9999', '2026-06-01', '2026-06-07'), chatWith('Rosa', '2026-06-01', '2026-06-07'), chatWith('Anna', '2026-06-01', '2026-06-07')];
+  assert.equal(whatIsNew(await chats(number), await chats(number, rosa), TODAY)!.unsure, true);
+  assert.equal(whatIsNew(await chats(anna), await chats(anna, rosa), TODAY)!.unsure, false);
 });
+
+test('what I wrote about someone goes along when their chat gets another name', async () => {
+  const number = '+1 555 010 2030';
+  const [june, december] = [chatWith(number, '2026-01-01', '2026-06-14', 3, 'june', 'Leo'), chatWith('Leo', '2026-01-01', '2026-12-19', 3, 'december')];
+  const typed: Mine = { [mineKey.personGone(number)]: 'March 2026', [mineKey.personQuiet(number)]: 'yes', [mineKey.personIs(number)]: 'my cousin', [mineKey.personClose(number)]: 'yes', [mineKey.personPhone(number)]: '1', [namesKey(number)]: 'Lion', [mineKey.personNotClose(number)]: 'yes', [mineKey.personGoodWords(number)]: 'yes' };
+  const readWith = (mine: Mine, ...all: ExportFile[][]) => readFiles(all.flat(), ['Me'], towns, undefined, saidAbout(mine));
+  const before = await readWith(typed, june);
+  const after = await readWith(typed, june, december);
+  assert.deepEqual([...after.people.keys()], ['Leo']);
+  const kept = carried(typed, before, after);
+  for (const key of Object.keys(typed)) {
+    assert.equal(kept[key], typed[key], 'nothing is deleted');
+    assert.equal(kept[key.replace(number, 'Leo')], typed[key], key);
+  }
+  assert.deepEqual(carryOver(kept, after, await readWith(kept, june, december)), [], 'once');
+
+  // words about both: two people, each with their own
+  const both: Mine = { ...typed, [mineKey.personIs('Leo')]: 'my neighbor' };
+  const two = await readWith(both, june, december);
+  assert.deepEqual([...two.people.keys()].sort(), [number, 'Leo']);
+  assert.deepEqual(carryOver(both, before, two), []);
+  // I said they are one, and later that they are not
+  assert.deepEqual([...(await readWith({ ...both, [sameKey(number)]: 'Leo' }, june, december)).people.keys()], ['Leo']);
+  const apart = parting(kept, number).reduce((mine, [key, words]) => withMine(mine, key, words), kept);
+  assert.deepEqual([...(await readWith(apart, june, december)).people.keys()].sort(), [number, 'Leo']);
+  assert.equal(apart[mineKey.personGone('Leo')], undefined);
+
+  // a contact I renamed keeps the name my words are under, and when the copy with that name goes, they stay with the person
+  const [older, newer] = [chatWith('Leo', '2026-01-01', '2026-06-14', 3, 'older'), chatWith('Leo Work', '2026-01-01', '2026-12-19', 3, 'newer', 'Leo')];
+  const work: Mine = { [mineKey.personGone('Leo Work')]: 'yes' };
+  assert.deepEqual([...(await readWith({}, older, newer)).people.keys()], ['Leo']);
+  const one = await readWith(work, older, newer);
+  assert.deepEqual([[...one.people.keys()], [...one.renamed]], [['Leo Work'], [['Leo', 'Leo Work']]]);
+  assert.deepEqual([...lifeFromJson(JSON.parse(JSON.stringify(lifeToJson(one)))).renamed], [...one.renamed]);
+  const left = await readWith(work, older);
+  const stays = carried(work, one, left);
+  assert.deepEqual([...joinSame(left, sameText(stays)).people.keys()], ['Leo Work']);
+  assert.equal(stays[mineKey.personGone('Leo Work')], 'yes');
+});
+
+test('a Telegram contact I renamed, with words about both names', async () => {
+  const chat = (name: string, folder: string) => files({ 'result.json': JSON.stringify({ personal_information: { user_id: 1 }, chats: { list: [{ name, type: 'personal_chat', id: 7, messages: [
+    { id: 1, type: 'message', date: '2026-06-10T10:00:00', date_unixtime: '1781085600', from: name, from_id: 'user7', text: 'Did you find the scarf?' }] }] } }) }, folder);
+  const readWith = (mine: Mine) => readFiles([chat('Leo', 'a'), chat('Leo Work', 'b'), chat('Leo Work', 'c')].flat(), [], towns, undefined, saidAbout(mine));
+  const counts = async (mine: Mine) => [...(await readWith(mine)).people].map(([name, card]) => [name, card.messages]).sort();
+  assert.deepEqual(await counts({}), [['Leo', 1]]);
+  assert.deepEqual(await counts({ [mineKey.personQuiet('Leo Work')]: 'yes' }), [['Leo Work', 1]]);
+  assert.deepEqual(await counts({ [mineKey.personQuiet('Leo Work')]: 'yes', [mineKey.personIs('Leo')]: 'my son' }), [['Leo Work', 1], ['Leo', 1]]);
+});
+
+const carried = (mine: Mine, before: FileLife, after: FileLife) => carryOver(mine, before, after).reduce((words, [key, value]) => withMine(words, key, value), mine);

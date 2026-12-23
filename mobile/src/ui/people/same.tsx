@@ -80,7 +80,7 @@ function PickRow({ person, last, onPress }: { person: Person; last: boolean; onP
  * started from keeps its name unless I pick the other one; then I'm taken to that page.
  */
 export function SamePerson({ life, person }: { life: Life; person: Person }) {
-  const { mine, setMine } = useLife();
+  const { files, mine, setMine, tryAgain } = useLife();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<Person | null>(null);
@@ -114,6 +114,12 @@ export function SamePerson({ life, person }: { life: Life; person: Person }) {
     if (kept !== here) router.replace({ pathname: '/person/[name]', params: { name: kept } });
   };
 
+  const part = (other: string) => {
+    parting(mine, other).forEach(([key, words]) => setMine(key, words));
+    // two names one chat had in two copies: only reading the copies again tells whose messages are whose
+    if (files.renamed.get(other) === here || files.renamed.get(here) === other) void tryAgain();
+  };
+
   const list = query.trim() ? found : likely;
   return (
     <View style={{ gap: 6 }}>
@@ -125,7 +131,7 @@ export function SamePerson({ life, person }: { life: Life; person: Person }) {
           <Quiet
             title="These are two different people"
             label={`${here} and ${other} are two different people`}
-            onPress={() => parting(mine, other).forEach(([key, words]) => setMine(key, words))}
+            onPress={() => part(other)}
           />
         </View>
       ))}
