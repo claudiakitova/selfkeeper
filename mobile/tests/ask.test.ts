@@ -1,4 +1,4 @@
-// Ask on the phone against ask.py on the computer (fixture demo-ask.json): the same records from Mira's made-up life, the
+// Ask on the phone against ask.py on the computer (fixture demo-ask.json): the same records from Irene's made-up life, the
 // same records found for each question, the same instructions for a model, and the same check of what a model writes.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -32,22 +32,22 @@ import {
 import { buildLife } from '../src/core/life.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife, readFiles } from '../src/core/readers.ts';
-import { exportEntries, mira2025 } from './walk.ts';
+import { exportEntries, irene2025 } from './walk.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
 const want = JSON.parse(read('fixtures/demo-ask.json').toString());
 const photos = JSON.parse(read('fixtures/demo-photos.json').toString()).photos;
 
-/** Mira's downloads read by the phone's readers, and her photos as the phone's library gives them. */
-async function mira() {
+/** Irene's downloads read by the phone's readers, and her photos as the phone's library gives them. */
+async function irene() {
   const files = new FileLife();
-  await readFiles(await exportEntries(await mira2025(), files.skipped), [], towns, files);
+  await readFiles(await exportEntries(await irene2025(), files.skipped), [], towns, files);
   return { files, life: buildLife(photos, [], [], towns, files) };
 }
 
 const found = (async () => {
-  const { files, life } = await mira();
+  const { files, life } = await irene();
   return records(files, life);
 })();
 
@@ -82,7 +82,7 @@ test('every question finds the same records, from its words and dates', async ()
   }
 });
 
-test("a tester's everyday questions about Mira, as on the computer", async () => {
+test("a tester's everyday questions about Irene, as on the computer", async () => {
   const mine = await found;
   const today = '2026-12-13';
   const best = (question: string, n = 3) => rank(mine, question, n, today);
@@ -238,13 +238,13 @@ test('a small model gets as many of the best records as fit', async () => {
 });
 
 test("notes written in the app are the person's own account, like my_events.csv", async () => {
-  const { files, life } = await mira();
+  const { files, life } = await irene();
   const mine = records(files, life, [{ id: 'n', date: '2025-05-02', title: 'Started piano lessons', note: 'With Leo.' }]);
   assert.equal(line(rank(mine, 'When did I start piano?', 1)[0]), 'May 2, 2025 · my note · Started piano lessons: With Leo.');
 });
 
 test('the questions to try come from the life, and each finds what it asks about', async () => {
-  const { files, life } = await mira();
+  const { files, life } = await irene();
   const mine = records(files, life);
   const best = (question: string) => line(rank(mine, question, 1)[0]);
   assert.deepEqual(examples(life), ['When did I first talk to Anna?', 'When did I go to Tokyo?', 'What happened in 2019?']);

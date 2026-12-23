@@ -270,7 +270,7 @@ export default function More() {
         {sample ? (
           <>
             <T kind="small">
-              This is the made-up life, with everything added. My own starts with my photos, or with a file I downloaded. Mira stays
+              This is the made-up life, with everything added. My own starts with my photos, or with a file I downloaded. Irene stays
               here to look at, under Me.
             </T>
             {/* the one button that works here, so it's the one that stands out */}

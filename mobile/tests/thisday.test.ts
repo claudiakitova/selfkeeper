@@ -1,4 +1,4 @@
-// This day, every year (src/core/thisday.ts), with the made-up life (Mira, from the demo).
+// This day, every year (src/core/thisday.ts), with the made-up life (Irene, from the demo).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -14,14 +14,14 @@ import { dataEnd, yearlyDates } from '../src/core/today.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
-const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/mira-2025.json').toString()));
+const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/irene-2025.json').toString()));
 const life = buildLife(photos, [], [], towns, files);
 const placeOf = (id: string) => photos.find((p) => p.id === id)?.place;
 
 const linesOn = (today: string, mine: Mine = {}, of = life) => yearLines(of, today, placeOf, files.replies, mine);
 const shown = (lines: YearLine[]) => lines.map(({ year, card }) => `${year} · ${card.title} · ${card.detail}`);
 
-test('what Mira sees on Dec 13: one line per year, newest first, the date when it is from a day nearby', () => {
+test('what Irene sees on Dec 13: one line per year, newest first, the date when it is from a day nearby', () => {
   assert.deepEqual(shown(linesOn('2026-12-13')), [
     '2024 · just got in. thank you for tonight ✨ · Dec 12 · my reply to Anna',
     '2022 · Next weekend, I promise · my reply to Grandpa',
@@ -243,7 +243,7 @@ test('when someone died, as I wrote it: a day, a month, or not a date', () => {
   assert.equal(goneWhen('3 сентября 2025'), '2025-09-03');
   assert.equal(goneWhen('декабрь 2024'), '2024-12');
   assert.equal(goneWhen('June 2019'), '2019-06');
-  // none of these makes a quiet day in Mira's year
+  // none of these makes a quiet day in Irene's year
   const end = dataEnd(life, '2026-12-13');
   for (let n = 0; n < 366; n++) {
     const today = addDays('2026-01-01', n);

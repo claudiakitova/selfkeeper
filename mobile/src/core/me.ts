@@ -15,7 +15,7 @@ import type { Counter } from './readers.ts';
 import { SOURCES, type Source } from './sources.ts';
 import { nameHasTyped, typedName } from './words.ts';
 
-/** "mira novak" → "Mira Novak": names worked out from chats are kept in lower case. */
+/** "irene brooks" → "Irene Brooks": names worked out from chats are kept in lower case. */
 function capitalized(name: string): string {
   return name.replace(/(^|[\s-])(\p{L})/gu, (_, before: string, letter: string) => before + letter.toUpperCase());
 }
@@ -32,7 +32,7 @@ export function myName(typed: string[], known: Iterable<string> = []): string | 
   return best ? capitalized(best) : null;
 }
 
-/** "Mira Novak" → "MN", "Leo" → "L". */
+/** "Irene Brooks" → "IB", "Leo" → "L". */
 export function initials(name: string): string {
   const words = name.replace(/[^\p{L}\p{N} ]/gu, ' ').trim().split(/\s+/).filter(Boolean);
   return ((words[0]?.[0] ?? '') + (words.length > 1 ? words[words.length - 1][0] : '')).toUpperCase();

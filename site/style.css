@@ -18,7 +18,7 @@
   --rule: rgba(33, 28, 23, .24); --bezel: #211c17;
   /* a full red field is a button, and nothing else. What you have chosen (a question, a year, more or less) is pink with a red edge */
   --chosen: inset 0 0 0 2px var(--accent);
-  /* a person's circle: Mira's, and Leo's as personColor() gives it */
+  /* a person's circle: Irene's, and Leo's as personColor() gives it */
   --people: #d4664b; --leo: #2e9c95;
   /* the year numbers: one face and one color wherever they stand */
   --years: "Years", "Inter", sans-serif;
@@ -95,21 +95,21 @@ img { display: block; max-width: 100%; height: auto; }
 .tabs span { display: grid; justify-items: center; gap: calc(2 * var(--u)); padding: calc(7 * var(--u)) 0; border-radius: 99em; font-size: calc(11.5 * var(--u)); font-weight: 600; color: var(--soft); }
 .tabs .on { color: var(--accent); background: var(--accent-soft); }
 
-/* ---------- 6. first screen: Mira and her cat sit on the floor, and the app stands behind them. The floor is the color of the next section ---------- */
+/* ---------- 6. first screen: Irene and her cat sit on the floor, and the app stands behind them. The floor is the color of the next section ---------- */
 .hero { position: relative; --w: clamp(200px, min(36vh, 18.5vw), 262px); --m: clamp(140px, min(29vh, 18vw), 256px); --u: calc(var(--w) / 390); }
 .hero .wrap { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: start; padding-block: clamp(16px, 3.4vh, 32px) 0; }
-.hero h1 { font-size: 3rem; font-size: clamp(2.6rem, min(6.2vw, 13vh), 6.2rem); white-space: nowrap; } /* it may reach over Mira, where the page is empty */
+.hero h1 { font-size: 3rem; font-size: clamp(2.6rem, min(6.2vw, 13vh), 6.2rem); white-space: nowrap; } /* it may reach over Irene, where the page is empty */
 .hero h1 span { display: block; }
 .hero .lead { text-wrap: pretty; max-width: 29em; margin: 1.5em 0 1.4em; }
 .ways { display: flex; flex-wrap: wrap; gap: 14px 12px; }
 .button.for-phone { background: var(--card); border-color: var(--rule); color: inherit; }
 .button.for-phone:hover { background: var(--ink); border-color: var(--ink); color: var(--bg); filter: none; }
 .free { text-wrap: balance; margin-top: 1.3em; font-size: 1rem; color: var(--soft); }
-/* the sizes of the two are those of one drawing: the cat is .64 of Mira's height, and her tail lies a little lower than Mira's feet */
+/* the sizes of the two are those of one drawing: the cat is .64 of Irene's height, and her tail lies a little lower than Irene's feet */
 .stage { position: relative; z-index: 2; align-self: end; display: flex; align-items: flex-end; margin-bottom: calc(var(--m) * -.16); }
 .hero .words { padding-block: 12px 40px; }
 .stage img { flex: none; max-width: none; }
-.stage .mira { width: auto; height: var(--m); margin-bottom: calc(var(--m) * .07); }
+.stage .irene { width: auto; height: var(--m); margin-bottom: calc(var(--m) * .07); }
 .stage .cat { width: auto; height: calc(var(--m) * .644); margin-left: calc(var(--m) * -.02); }
 .stage .phone { --w: inherit; flex: none; margin-left: calc(var(--m) * .16); margin-bottom: calc(var(--m) * .1); }
 
@@ -391,7 +391,7 @@ main.text .date { opacity: .8; margin: 1.2em 0 2em; }
   .js .step { display: none; }
   .rule a { font-size: 1.1rem; }
   .rule a:hover { text-decoration: none; }
-  /* on a phone one year fills the screen. Two years take two screens: Lisbon and what she wrote there, Mira and what she looks at */
+  /* on a phone one year fills the screen. Two years take two screens: Lisbon and what she wrote there, Irene and what she looks at */
   .road > li { min-width: 0; padding: 0 5vw; } /* wide enough that the next year stays outside the screen */
   .view { --k: 1; --v: min(90vw, calc(var(--h) * var(--a))); align-self: center; }
   .road .far { scroll-snap-align: none; }
@@ -442,7 +442,7 @@ main.text .date { opacity: .8; margin: 1.2em 0 2em; }
   .help a { margin-right: 1rem; }
   footer .by { margin-left: 0; }
 }
-/* a phone: Mira and her cat have the first screen to themselves, and a button is as wide as the text, as in the app */
+/* a phone: Irene and her cat have the first screen to themselves, and a button is as wide as the text, as in the app */
 @media (max-width: 599px), (max-width: 900px) and (max-height: 500px) {
   .hero { --m: min(var(--col) * .64, var(--pic)); }
   .stage .phone { display: none; }
@@ -501,7 +501,7 @@ main.text .date { opacity: .8; margin: 1.2em 0 2em; }
   @keyframes come { from { transform: translateX(40%); opacity: 0; } }
   @keyframes up { from { transform: translateY(8%); opacity: 0; } }
   .stage .phone { animation: up .7s cubic-bezier(.16, .84, .3, 1) backwards; }
-  .stage .mira { animation: up .7s .1s cubic-bezier(.16, .84, .3, 1) backwards; }
+  .stage .irene { animation: up .7s .1s cubic-bezier(.16, .84, .3, 1) backwards; }
   .stage .cat { animation: come .7s .55s cubic-bezier(.16, .84, .3, 1) backwards; }
 
   /* the answer: the words first, then its picture opens from the left */

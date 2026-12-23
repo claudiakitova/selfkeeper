@@ -19,7 +19,7 @@ import { keptWhen, readWhen, saidWhen, whenForm, whenFormOf, whenFormText, whenS
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
-const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/mira-2025.json').toString()));
+const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/irene-2025.json').toString()));
 const TODAY = '2026-12-22';
 const note = (date: string, title: string): Note => ({ id: `${date}:${title}`, date, title, note: '' });
 
@@ -30,7 +30,7 @@ function told({ mine = {}, notes = [], homes = [], from = files, pictures = phot
 }
 const titles = (story: ReturnType<typeof told>) => story.book.chapters.map((c) => chapterTitle(c, story.book.chapters.length === 1));
 
-test("with nothing typed, Mira's story is her life, the same years and months", () => {
+test("with nothing typed, Irene's story is her life, the same years and months", () => {
   const { life, raw, born } = told();
   assert.equal(born, null);
   assert.deepEqual([...life.months.keys()], [...raw.months.keys()]);

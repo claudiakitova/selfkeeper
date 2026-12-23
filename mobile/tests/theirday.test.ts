@@ -1,5 +1,5 @@
 // A message has the day they wrote it, my reply the day I answered (src/core/theirday.ts): the readers, files made
-// before their day was kept, and every place that shows someone's words. With Mira's made-up life and a few lines here.
+// before their day was kept, and every place that shows someone's words. With Irene's made-up life and a few lines here.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -24,9 +24,9 @@ import { pairs } from '../src/core/twin.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
-const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/mira-2025.json').toString()));
+const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/irene-2025.json').toString()));
 const life = buildLife(photos, [], [], towns, files);
-const mira = pairs(files);
+const irene = pairs(files);
 const file = (name: string, words: string): ExportFile => ({ name, read: () => new TextEncoder().encode(words) });
 const CHAT = file('WhatsApp Chat with Leo.txt',
   '31.08.2021, 21:40 - Leo: Movie tonight?\n01.09.2021, 08:10 - Me: slept through it\n' +
@@ -68,14 +68,14 @@ test('the day in words', () => {
   assert.deepEqual([wroteOn('2025-08-17', '2025-08-16'), wroteOn('2022-01-01', '2021-12-31'), wroteOn('2025-08-17', undefined), wroteOn('2025-08-17', null)], [' on Aug 16', ' on Dec 31, 2021', '', '']);
 });
 
-test("Mira's three: Grandpa on Aug 16, Mom on Jul 2, Leo on Aug 19", () => {
-  const newest = (name: string, said: string) => wordsFrom(mira.filter((pair) => pair.said === said), name)[0].day;
+test("Irene's three: Grandpa on Aug 16, Mom on Jul 2, Leo on Aug 19", () => {
+  const newest = (name: string, said: string) => wordsFrom(irene.filter((pair) => pair.said === said), name)[0].day;
   assert.equal(newest('Grandpa', 'Love you, sweetheart'), '2025-08-16');
   assert.equal(newest('Mom', 'Good night, my dear'), '2025-07-02');
-  const leo = mira.find((pair) => pair.day === '2021-08-19' && pair.said === 'Movie tonight?')!;
+  const leo = irene.find((pair) => pair.day === '2021-08-19' && pair.said === 'Movie tonight?')!;
   assert.equal(leo.wrote, undefined, 'answered the same evening');
   assert.equal(answeredLine(leo), 'In answer to Leo: Movie tonight?');
-  const grandpa = mira.find((pair) => pair.day === '2025-08-17' && pair.person === 'Grandpa')!;
+  const grandpa = irene.find((pair) => pair.day === '2025-08-17' && pair.person === 'Grandpa')!;
   assert.equal(answeredLine(grandpa), 'In answer to Grandpa, who wrote on Aug 16: Love you, sweetheart');
 });
 

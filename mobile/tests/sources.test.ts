@@ -27,6 +27,17 @@ test('a button that names an app opens that app', () => {
   }
 });
 
+test('a service that makes the copy in its own app opens the app, and the steps start there', () => {
+  // these four can make the export in their own app (Dec 23, 2026); the others can't
+  const inApp = SOURCES.filter((source) => source.open?.app && !source.now);
+  assert.deepEqual(inApp.map(({ id }) => id).sort(), ['chatgpt', 'facebook', 'instagram', 'x']);
+  for (const { id, steps, again, open } of inApp) {
+    assert.match(steps[0], /^In the app: /, id);
+    assert.equal(again.where, 'In the app', id);
+    assert.match(open?.url ?? '', /^https:/, id); // where the button goes when the app isn't on the phone
+  }
+});
+
 // The first screen's "How long it takes" sorts the services by the wait on their cards.
 test('every service is under one of the waits on the first screen', () => {
   const listed = byWait().flatMap((group) => group.names);

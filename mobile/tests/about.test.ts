@@ -1,4 +1,4 @@
-// About me, in my words (src/core/about.ts), with the made-up life (Mira, from the demo).
+// About me, in my words (src/core/about.ts), with the made-up life (Irene, from the demo).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -44,7 +44,7 @@ import { sampleFromJson } from '../src/core/sample.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
-const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/mira-2025.json').toString()));
+const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/irene-2025.json').toString()));
 const life = buildLife(photos, [], [], towns, files);
 const TODAY = '2026-12-13';
 const OWN_WORDS = [
@@ -52,14 +52,14 @@ const OWN_WORDS = [
   { day: '2024-02-11', text: 'I want to make things, not just sell them.' },
 ];
 
-test("Mira's lines are drafted from her homes, her chats and LinkedIn, each with its source and how old it is", () => {
+test("Irene's lines are drafted from her homes, her chats and LinkedIn, each with its source and how old it is", () => {
   const drafts = draftAbout({ life, work: files.work, mine: {}, today: TODAY });
   assert.deepEqual(
     aboutLines(drafts, {}).map((line) => [line.text, line.source]),
     [
       ['I live in Berlin.', 'from my homes, as of Aug 2025'],
       ['My people: Anna, Leo and Grandpa.', 'from my chats, as of Aug 2025'],
-      ['I work at Lumen Studio as a senior designer.', 'from LinkedIn, started in Jun 2024'],
+      ['LinkedIn says I work at Lumen Studio as a senior designer.', 'started in Jun 2024'],
     ],
   );
 });
@@ -170,9 +170,13 @@ test('two people with one first name keep their whole names', () => {
 
 test('what I do: the newest job, unless I left it', () => {
   const work = (lines: [string, string][]) => new Map(lines.map((line) => [line[0], [line]]));
-  assert.equal(workLine(work([['2020-01', 'Started as UX Engineer at Kran']]))?.text, 'I work at Kran as a UX engineer.');
-  assert.equal(workLine(work([['2020-01', 'Started as Engineer at Kran']]))?.text, 'I work at Kran as an engineer.');
-  assert.equal(workLine(work([['2020-01', 'Started at Kran']]))?.text, 'I work at Kran.');
+  assert.equal(workLine(work([['2020-01', 'Started as UX Engineer at Kran']]))?.text, 'LinkedIn says I work at Kran as a UX engineer.');
+  assert.equal(workLine(work([['2020-01', 'Started as Engineer at Kran']]))?.text, 'LinkedIn says I work at Kran as an engineer.');
+  assert.equal(workLine(work([['2020-01', 'Started at Kran']]))?.text, 'LinkedIn says I work at Kran.');
+  // the one I say yes to is said by me
+  const kran = workLine(work([['2020-01', 'Started at Kran']]), '2025-08');
+  assert.equal(kran?.mine, 'I work at Kran.');
+  assert.equal(kran?.then, 'LinkedIn says that in August 2025 I worked at Kran.');
   assert.equal(workLine(work([['2020-01', 'Started at Kran'], ['2022-03', 'Left Kran']])), null);
   assert.equal(workLine(null), null);
 });
@@ -280,10 +284,10 @@ test('my own sentences keep their day; one from a time in care is not offered as
 });
 
 test('my name, typed on Me and left before Save, is kept until I save it', () => {
-  let typing = withTyping({}, 'name', 'Mira Nov');
-  assert.equal(typed(typing, 'name'), 'Mira Nov');
+  let typing = withTyping({}, 'name', 'Irene Nov');
+  assert.equal(typed(typing, 'name'), 'Irene Nov');
   // saved: nothing left over to bring back
-  typing = withTyping(typing, 'name', 'Mira Novak', 'Mira Novak');
+  typing = withTyping(typing, 'name', 'Irene Brooks', 'Irene Brooks');
   assert.equal(typed(typing, 'name'), null);
 });
 

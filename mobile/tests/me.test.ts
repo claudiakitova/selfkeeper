@@ -1,4 +1,4 @@
-// Me, People and "Add to my digital self" in words (src/core/me.ts), with the made-up life (Mira, from the demo).
+// Me, People and "Add to my digital self" in words (src/core/me.ts), with the made-up life (Irene, from the demo).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -36,16 +36,16 @@ import { dataEnd } from '../src/core/today.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
-const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/mira-2025.json').toString()));
+const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/irene-2025.json').toString()));
 const life = buildLife(photos, [], [], towns, files);
 const countries = lifeSoFar(life, new Map(photos.map((p) => [p.id, p])))?.countries.length ?? 0;
 
 test('the name on Me: the one I typed, else the one worked out from my chats, else none', () => {
-  assert.equal(myName(['  Mira N. ', 'Mira']), 'Mira N.');
-  assert.equal(myName([], files.me), 'Mira Novak');
-  assert.equal(myName([], ['mira', 'mira novak']), 'Mira Novak');
+  assert.equal(myName(['  Irene N. ', 'Irene']), 'Irene N.');
+  assert.equal(myName([], files.me), 'Irene Brooks');
+  assert.equal(myName([], ['irene', 'irene brooks']), 'Irene Brooks');
   assert.equal(myName([], []), null);
-  assert.equal(initials('Mira Novak'), 'MN');
+  assert.equal(initials('Irene Brooks'), 'IB');
   assert.equal(initials('Leo'), 'L');
 });
 
@@ -152,7 +152,7 @@ test('People keeps its shape: the top block shows or not the same way in either 
   const most = findPeople(life.people, '', 'most').people;
   const az = findPeople(life.people, '', 'name').people;
   assert.equal(showInTouch(close, most), showInTouch(close, az));
-  assert.equal(showInTouch(close, life.people), false); // Mira's three newest are her three most: nothing to add
+  assert.equal(showInTouch(close, life.people), false); // Irene's three newest are her three most: nothing to add
 });
 
 test("What's kept: each kind with its months and where it came from, in words a stranger understands", () => {

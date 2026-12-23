@@ -241,7 +241,7 @@ class Formats(unittest.TestCase):
         self.write("instagram/your_instagram_activity/comments/reels_comments.json", json.dumps({"comments_reels_comments": [
             {"string_map_data": {"Comment": {"value": "So good"}, "Media Owner": {"value": "leo"}, "Time": {"timestamp": 1615734000}}}]}))
         self.write("facebook/your_activity_across_facebook/comments_and_reactions/comments.json", json.dumps({"comments_v2": [
-            {"timestamp": 1615737600, "data": [{"comment": {"comment": "Happy birthday!", "author": "Mira"}}], "title": "Mira commented"}]}))
+            {"timestamp": 1615737600, "data": [{"comment": {"comment": "Happy birthday!", "author": "Irene"}}], "title": "Irene commented"}]}))
         self.write("flo/flo.json", json.dumps({"operationalData": {"cycles": [
             {"period_start_date": "2021-03-02 00:00:00.0", "period_end_date": "2021-03-06 00:00:00.0"},
             {"period_start_date": "2021-03-30 00:00:00.0"}]}}))
@@ -299,12 +299,12 @@ class Formats(unittest.TestCase):
 
     def test_apple_health_steps_and_sleep(self):
         record = '<Record type="{}" sourceName="{}" unit="count" startDate="{}" endDate="{}" value="{}"/>'
-        rows = [record.format("HKQuantityTypeIdentifierStepCount", "Mira's iPhone", "2024-03-01 08:00:00 +0100", "2024-03-01 09:00:00 +0100", "4000"),
-                record.format("HKQuantityTypeIdentifierStepCount", "Mira's iPhone", "2024-03-01 18:00:00 +0100", "2024-03-01 19:00:00 +0100", "2500.5"),
-                record.format("HKQuantityTypeIdentifierStepCount", "Mira's Watch", "2024-03-01 08:00:00 +0100", "2024-03-01 19:00:00 +0100", "7000"),
-                record.format("HKCategoryTypeIdentifierSleepAnalysis", "Mira's Watch", "2024-03-01 23:30:00 +0100", "2024-03-02 03:00:00 +0100", "HKCategoryValueSleepAnalysisAsleepCore"),
-                record.format("HKCategoryTypeIdentifierSleepAnalysis", "Mira's Watch", "2024-03-02 03:00:00 +0100", "2024-03-02 07:15:30 +0100", "HKCategoryValueSleepAnalysisAsleepDeep"),
-                record.format("HKCategoryTypeIdentifierSleepAnalysis", "Mira's Watch", "2024-03-01 23:00:00 +0100", "2024-03-02 07:30:00 +0100", "HKCategoryValueSleepAnalysisInBed"),
+        rows = [record.format("HKQuantityTypeIdentifierStepCount", "Irene's iPhone", "2024-03-01 08:00:00 +0100", "2024-03-01 09:00:00 +0100", "4000"),
+                record.format("HKQuantityTypeIdentifierStepCount", "Irene's iPhone", "2024-03-01 18:00:00 +0100", "2024-03-01 19:00:00 +0100", "2500.5"),
+                record.format("HKQuantityTypeIdentifierStepCount", "Irene's Watch", "2024-03-01 08:00:00 +0100", "2024-03-01 19:00:00 +0100", "7000"),
+                record.format("HKCategoryTypeIdentifierSleepAnalysis", "Irene's Watch", "2024-03-01 23:30:00 +0100", "2024-03-02 03:00:00 +0100", "HKCategoryValueSleepAnalysisAsleepCore"),
+                record.format("HKCategoryTypeIdentifierSleepAnalysis", "Irene's Watch", "2024-03-02 03:00:00 +0100", "2024-03-02 07:15:30 +0100", "HKCategoryValueSleepAnalysisAsleepDeep"),
+                record.format("HKCategoryTypeIdentifierSleepAnalysis", "Irene's Watch", "2024-03-01 23:00:00 +0100", "2024-03-02 07:30:00 +0100", "HKCategoryValueSleepAnalysisInBed"),
                 record.format("HKCategoryTypeIdentifierSleepAnalysis", "Sleep app", "2024-03-01 23:00:00 +0100", "2024-03-02 06:00:00 +0100", "HKCategoryValueSleepAnalysisAsleepUnspecified")]
         self.write("apple_health_export/export.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<HealthData locale="en_US">\n' + "\n".join(rows) + "\n</HealthData>\n")
         self.write("Takeout/Fit/Daily activity metrics/Daily activity metrics.csv",
@@ -335,7 +335,7 @@ class Formats(unittest.TestCase):
     def test_sample_data_and_program_folders_are_left_out(self):
         # someone opens a whole downloaded copy of the project: the made-up demo and program folders stay out of their life
         self.write("project/demo/exports/.lifekeeper-sample", "made up\n")
-        self.write("project/demo/exports/my_events.csv", "date,title,note\n2020-05-01,Mira's note,\n")
+        self.write("project/demo/exports/my_events.csv", "date,title,note\n2020-05-01,Irene's note,\n")
         self.write("project/node_modules/pkg/photo_1@01-01-2020_10-00-00.jpg", b"an icon")
         self.write("project/.cache/IMG_20200101_100000.jpg", b"a thumbnail")
         self.write("mine/my_events.csv", "date,title,note\n2021-06-01,My note,\n")

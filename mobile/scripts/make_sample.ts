@@ -1,4 +1,4 @@
-// Makes src/data/sample-life.json: Mira Novak's made-up life (demo/exports), read by the app's own readers, for
+// Makes src/data/sample-life.json: Irene Brooks's made-up life (demo/exports), read by the app's own readers, for
 // "Look around a made-up life first", the screenshots and App Review.   npm run sample
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';

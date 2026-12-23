@@ -2,7 +2,7 @@
 // person marked gone, one kept out of Today, a year and a month in care, nothing of mine brings any of them up by
 // itself. Since Dec 21, 2026 someone kept out of Today shows like anyone else where I go to look: Me's "My people",
 // What made me well, My life so far.
-// Mira's made-up life only.
+// Irene's made-up life only.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -26,7 +26,7 @@ import { monthsShown, plainly, well, withMarks } from '../src/core/well.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
-const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/mira-2025.json').toString()));
+const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/irene-2025.json').toString()));
 const life = buildLife(photos, [], [], towns, files);
 const photoMap = new Map(photos.map((p) => [p.id, p]));
 const TODAY = '2026-12-13';
@@ -92,7 +92,7 @@ test('the marks hold: My life so far', () => {
   assert.ok(!shown.closest || shown.closest.name !== GONE);
   assert.ok(!shown.firstPhoto || !inMarkedTime(shown.firstPhoto.day));
   assert.ok(!shown.longestTrip || !inCare(mine, shown.longestTrip.start));
-  // on Mira's life the first photo and the longest trip are in care: left out. The one I wrote to most is Anna, whom I
+  // on Irene's life the first photo and the longest trip are in care: left out. The one I wrote to most is Anna, whom I
   // keep out of Today: she shows, since I came here to look
   assert.deepEqual({ ...shown, closest: shown.closest?.name ?? null }, { firstPhoto: null, longestTrip: null, closest: QUIET });
   // marked as died, she would be left out, not replaced by the next one

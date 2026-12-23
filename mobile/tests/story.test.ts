@@ -1,4 +1,4 @@
-// My story: chapters by where I lived, one line and one picture a year, trips and places in order. Mira's life (one
+// My story: chapters by where I lived, one line and one picture a year, trips and places in order. Irene's life (one
 // home, Berlin) and made-up lives with several homes.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -38,14 +38,14 @@ import { homeForm, homeFormText, homeSaid, monthNews } from '../src/core/story.t
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
-const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/mira-2025.json').toString()));
+const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/irene-2025.json').toString()));
 const life = buildLife(photos, [], [], towns, files);
 const runs = homeRuns(life.homes);
 const byId = new Map(photos.map((p) => [p.id, p]));
 const photoOf = (id: string) => byId.get(id);
 const dayOf = (id: string) => byId.get(id)?.day;
 
-test("Mira: one chapter, Berlin, 2019 to now", () => {
+test("Irene: one chapter, Berlin, 2019 to now", () => {
   const story = chapters(life.years, runs);
   assert.equal(story.length, 1);
   const [berlin] = story;
@@ -65,7 +65,7 @@ test("Mira: one chapter, Berlin, 2019 to now", () => {
   assert.deepEqual(chapters(life.years, runs, true)[0].years, ['2025', '2024', '2023', '2022', '2021', '2020', '2019']);
 });
 
-test('Mira: each year says what it was, my own notes first', () => {
+test('Irene: each year says what it was, my own notes first', () => {
   const lines = Object.fromEntries(life.years.map((year) => [year.year, yearLine(year, runs)]));
   assert.equal(lines['2021'], 'Met Leo · Lisbon and Sintra');
   assert.equal(lines['2025'], 'Two weeks in Japan'); // the note and the trip say the same: once
@@ -77,13 +77,13 @@ test('Mira: each year says what it was, my own notes first', () => {
   }
 });
 
-test('Mira: a year with no notes or trips falls back to where I mostly was', () => {
+test('Irene: a year with no notes or trips falls back to where I mostly was', () => {
   const year = { ...life.years[1], yearNotes: [], months: life.years[1].months.map((m) => ({ ...m, notes: [], trips: [], work: [] })) };
   assert.equal(yearLine(year), 'At home in Berlin');
   assert.equal(yearLine({ ...year, line: 'At home in St. Petersburg. Talked most with Ana.' }), 'At home in St. Petersburg');
 });
 
-test('Mira: the cover is from the longest trip, or the busiest month', () => {
+test('Irene: the cover is from the longest trip, or the busiest month', () => {
   for (const year of life.years) {
     const id = yearCover(year, life.months, photoOf);
     const trip = year.months.flatMap((m) => m.trips).sort((a, b) => b.days - a.days)[0];
@@ -103,7 +103,7 @@ test('Mira: the cover is from the longest trip, or the busiest month', () => {
   assert.equal(yearCover({ months: [] }, life.months, photoOf), null);
 });
 
-test('Mira: a month has a cover and a short line', () => {
+test('Irene: a month has a cover and a short line', () => {
   const april = life.months.get('2025-04') as MonthView;
   const cover = monthCover(april, photoOf) as string;
   assert.ok(april.photoIds.includes(cover));
@@ -113,7 +113,7 @@ test('Mira: a month has a cover and a short line', () => {
   assert.equal(monthLine(life.months.get('2021-08') as MonthView, 'Berlin'), 'Lisbon and Sintra');
 });
 
-test('Mira 2021: the year page leads with the year in short, and month rows say what happened in words, never counts', () => {
+test('Irene 2021: the year page leads with the year in short, and month rows say what happened in words, never counts', () => {
   const year = life.years.find((y) => y.year === '2021') as YearView;
   const lead = yearLead(year);
   assert.equal(lead, 'At home in Berlin. A trip to Lisbon and Sintra, 9 days. Talked most with Leo Hart, Grandpa and Anna Berg. Listened most to Fleetwood Mac, Radiohead and Tame Impala.');
@@ -143,7 +143,7 @@ test('a mood is said in plain words, and "mostly" only for more than half the da
   const days = (mood: string, n: number) => Array.from({ length: n }, (_, i) => [`2021-03-${String(i + 1).padStart(2, '0')}`, mood] as [string, string]);
   assert.equal(moodSaid(days('rad', 14)), 'Mood mostly very good (14 days marked)');
   assert.equal(moodSaid([...days('awful', 2), ...days('good', 1)]), 'Mood mostly awful (3 days marked)');
-  // Mira's April 2025: 5, 5 and 4 days
+  // Irene's April 2025: 5, 5 and 4 days
   assert.equal(moodSaid([...days('rad', 5), ...days('meh', 5), ...days('good', 4)]), 'Mood as often very good as okay (14 days marked)');
   assert.equal(moodSaid([...days('good', 6), ...days('meh', 4), ...days('rad', 4)]), 'Mood most often good (14 days marked)');
   assert.equal(moodSaid([...days('good', 7), ...days('meh', 7)]), 'Mood as often good as okay (14 days marked)', 'half is not most');
@@ -210,7 +210,7 @@ test('"to now" only while my data is fresh', () => {
   assert.equal(homeStay({ place: 'Riga', from: '2015-03', until: '2015-03' }, false), 'Mar 2015');
 });
 
-test('Mira: trips newest first in one list with no year headings, and the countries in the order I first went', () => {
+test('Irene: trips newest first in one list with no year headings, and the countries in the order I first went', () => {
   const inOrder = tripsInOrder(life.trips);
   assert.deepEqual(inOrder.map((t) => t.start.slice(0, 4)), ['2025', '2023', '2022', '2021', '2019']);
   assert.equal(inOrder[0].places[0], 'Tokyo');
@@ -354,7 +354,7 @@ test('quiet months in a row are one row, "May to July"; one alone stays its own'
   assert.deepEqual(quietRuns(year, () => true), [{ quiet: year }]);
 });
 
-test("Mira's 2021: May to July is one quiet row", () => {
+test("Irene's 2021: May to July is one quiet row", () => {
   const year = life.years.find((y) => y.year === '2021')!;
   const top = mostTalked(year);
   const met = firstsByMonth(life.people);

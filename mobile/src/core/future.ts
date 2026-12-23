@@ -24,6 +24,8 @@ const YEAR_LIKE = /\bwhat (?:will|is) (?:my )?(?:life|year|next year|20\d\d|21\d
 const PLANNED = /\b(?:planned|plans?|coming up|on my calendar)\b|(?<![а-яё])(?:планы?|планах|запланирован[оа]?)(?![а-яё])/u;
 const WHO = /\bwho\b.*\b(?:writ|text|talk|messag|in touch|friends?|lose|los)|(?<![а-яё])(?:кому|кем|кого)(?![а-яё]).*(?:пис|общ|обща|потеря|перепис)/u;
 const TOUCH = /\b(?:writ\w*|text\w*|talk\w*|messag\w*|in touch|lose|losing|friends)\b|(?<![а-яё])(?:пис\w*|пис[а-яё]*|общат[а-яё]*|перепис[а-яё]*|дружить|на связи)/u;
+/** Who I'm drifting away from now: the same guess, asked from the other side. */
+const LOSING = /\b(?:am i|i'm|i am)\b.*\b(?:los(?:e|ing) (?:touch|contact)|drifting (?:apart|away)|growing apart)\b|(?<![а-яё])теря(?:ю|ем) (?:связь|контакт)/u;
 const MANY = /\bhow (?:many|much|far)\b|(?<![а-яё])сколько(?![а-яё])/u;
 /** Nobody can know these, and an app has no business guessing. */
 const NEVER =
@@ -80,7 +82,7 @@ function asNow(life: LeadLife, ahead: Ahead, year: number, russian: boolean): st
   const lines = life.me?.lines ?? [];
   const first = (pattern: RegExp) => lines.map((line) => pattern.exec(line)?.[1]).find(Boolean);
   const home = first(/^I live in ([^.]+)\.$/u);
-  const work = first(/^I work at ([^.]+?)(?: as an? [^.]+)?\.$/u);
+  const work = first(/^(?:LinkedIn says )?I work at ([^.]+?)(?: as an? [^.]+)?\.$/u);
   const friend = ahead.stay?.people.find(({ chance }) => chance >= 0.65)?.name;
   const since = friend ? life.people.find((p) => p.name === friend)?.first.slice(0, 4) : undefined;
   const years = since ? year - Number(since) : 0;
@@ -110,7 +112,8 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
   const russian = ru.isCyrillic(q);
   const next = NEXT.test(q);
   const plans = PLANNED.test(q);
-  if (!FUTURE.test(q) && !next && !plans) return null;
+  const losing = LOSING.test(q);
+  if (!FUTURE.test(q) && !next && !plans && !losing) return null;
   const now = Number(life.today.slice(0, 4));
   const year = yearAsked(q, life.today);
   if (year !== null && year < now) return null; // "what will I ... in 2020" is about my past
@@ -136,7 +139,7 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
   const guessYear = Number(ahead.year);
 
   // one person: the chance that we still write at the end of the year
-  if (person && TOUCH.test(q) && !MANY.test(q)) {
+  if (person && (losing || TOUCH.test(q)) && !MANY.test(q)) {
     if (outOfTouch(marks, person) || far) return null;
     const one = ahead.stay?.people.find(({ name }) => name === person);
     const short = called(person, life.people as never);
@@ -155,6 +158,25 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
     );
   }
   if (names) return null; // anything else about a person is for my plans and the search
+
+  if (losing) {
+    const people = (ahead.stay?.people ?? []).filter(({ name }) => !outOfTouch(marks, name));
+    if (!people.length || !ahead.stay) return null;
+    const less = people.filter(({ chance }) => chance < 0.65).sort((a, b) => a.chance - b.chance).slice(0, 3);
+    const fair = russian ? fairRu(ahead.stay.score) : fairWords(ahead.stay.score).toLowerCase();
+    if (!less.length) {
+      return answer(
+        russian ? `Похоже, что ни с кем. В конце ${ahead.year} года я, скорее всего, буду писать всем, с кем пишу сейчас.`
+          : `Nobody, as far as I can guess. At the end of ${ahead.year} I'll probably still be writing to the people I write with now.`,
+        fair,
+      );
+    }
+    const names = less.map(({ name }) => (russian ? ru.personRu(name) : called(name, life.people as never)));
+    const percent = less.map(({ chance }) => `${Math.round(chance * 100)}%`);
+    if (russian) return answer(`Возможно: ${names.map((one, i) => `${one} (${percent[i]})`).join(', ')}. Это шанс, что в конце ${ahead.year} года мы всё ещё будем писать друг другу.`, fair);
+    const each = less.length === 1 ? percent[0] : joined(names.map((one, i) => `${percent[i]} for ${one}`));
+    return answer(`Maybe ${names.join(' or ')}. The chance that we'll still be writing at the end of ${ahead.year} is ${each}.`, fair);
+  }
 
   if (WHO.test(q) && !far) {
     const people = (ahead.stay?.people ?? []).filter(({ name }) => !outOfTouch(marks, name));

@@ -1,5 +1,5 @@
 // The twin on the phone against twin.py on the computer (fixture demo-twin.json): the same past replies for the same
-// message, the same notes on how Mira writes, the same words sent to a model, and the same check of what it writes.
+// message, the same notes on how Irene writes, the same words sent to a model, and the same check of what it writes.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -12,21 +12,21 @@ import { FileLife, latestReplies, readFiles, type Reply } from '../src/core/read
 import { askedWords, checked, draft, first, FIRST_SYSTEM, latest, loose, pairs, similar, SYSTEM, tokens, voice, type Pair } from '../src/core/twin.ts';
 import { boxWords } from '../src/ui/ask/box.ts';
 import { dateIn, FROM_MY_NUMBERS, kindName, langOf, lifeWords, nextQuestions, opens, twinWords } from '../src/ui/ask/say.ts';
-import { exportEntries, mira2025 } from './walk.ts';
+import { exportEntries, irene2025 } from './walk.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
 const want = JSON.parse(read('fixtures/demo-twin.json').toString());
 const photos = JSON.parse(read('fixtures/demo-photos.json').toString()).photos;
 
-async function mira(): Promise<{ found: Pair[]; life: Entry[] }> {
+async function irene(): Promise<{ found: Pair[]; life: Entry[] }> {
   const files = new FileLife();
-  await readFiles(await exportEntries(await mira2025(), files.skipped), [], towns, files);
+  await readFiles(await exportEntries(await irene2025(), files.skipped), [], towns, files);
   return { found: pairs(files), life: records(files, buildLife(photos, [], [], towns, files), [], false) };
 }
 
 test('the same past replies for the same message as the computer', async () => {
-  const { found } = await mira();
+  const { found } = await irene();
   const numbered = (some: Pair[]) => some.map((pair) => found.indexOf(pair));
   assert.equal(found.length, want.count);
   assert.deepEqual(numbered(latest(found)), want.latest);
@@ -43,7 +43,7 @@ test('the same past replies for the same message as the computer', async () => {
 });
 
 test('when no message is close enough, the closest ones that share a word, marked loose', async () => {
-  const { found, life } = await mira();
+  const { found, life } = await irene();
   const result = await draft(found, life, 'Hey! Shall we get coffee next month?', undefined, 'Anna Berg');
   assert.ok(result.kind === 'found' && result.loose === true);
   assert.ok(result.kind === 'found' && result.examples.some((pair) => pair.reply === 'yes! the usual place at 11?'));
@@ -59,7 +59,7 @@ test('when no message is close enough, the closest ones that share a word, marke
 });
 
 test('a Russian message finds my replies to English ones, and says so (testers, Dec 13, 2026)', async () => {
-  const { found } = await mira();
+  const { found } = await irene();
   for (const [russian, english, reply] of [
     ['Ты покормила Пикселя?', 'Did you feed Pixel?', 'twice. she says it was once'],
     ['Ты дома?', 'Are you home?', 'ten minutes away'],
@@ -83,13 +83,13 @@ test('a Russian message finds my replies to English ones, and says so (testers, 
 });
 
 test('how she writes is counted the same way', async () => {
-  const { found } = await mira();
+  const { found } = await irene();
   assert.deepEqual(voice(found), want.voice);
   for (const { replies, voice: lines } of want.voices) assert.deepEqual(voice(replies.map((reply: string) => ({ reply }))), lines);
 });
 
 test('a model is sent the same words, whole and cut to a phone', async () => {
-  const { found, life } = await mira();
+  const { found, life } = await irene();
   const sent: Record<string, string> = {};
   const whole = await draft(found, life, 'When did you meet Leo?', async (system, asked) => {
     Object.assign(sent, { system, prompt: asked });
@@ -114,7 +114,7 @@ test('a model is sent the same words, whole and cut to a phone', async () => {
 
 test('a reply keeps only what the model was given', async () => {
   for (const { written, evidence, text } of want.checks) assert.equal(checked(written, evidence), text, written);
-  const { found, life } = await mira();
+  const { found, life } = await irene();
   assert.deepEqual(await draft([], life, 'Lunch?'), { kind: 'nothing' });
   assert.equal((await draft(found, life, 'See you at 7?')).kind, 'found');
   assert.deepEqual(await draft(found, life, 'zzz'), { kind: 'found', examples: [] });
@@ -204,7 +204,7 @@ test('a line with a day opens that day, a month line the month (testers, Dec 13,
 });
 
 test('writing first shows how I wrote to them last, and a model drafts from that, as on the computer', async () => {
-  const { found } = await mira();
+  const { found } = await irene();
   const numbered = (some: Pair[]) => some.map((pair) => found.indexOf(pair));
   const sent: Record<string, string> = {};
   const opened = await first(found, want.first.person, async (system, asked) => (Object.assign(sent, { system, asked }), 'hey! long time. lunch soon?'));

@@ -1,4 +1,4 @@
-// Ask keeps to my marks (src/core/ask.ts: Marks, src/core/mywords.ts: marksOf), on Mira's made-up life: someone I said
+// Ask keeps to my marks (src/core/ask.ts: Marks, src/core/mywords.ts: marksOf), on Irene's made-up life: someone I said
 // has died or keep out of Today is never listed when I didn't ask about them, and a year or month I handle with care is
 // never offered when I didn't name it. Phone-only: the computer has no marks, and with none every answer is the
 // computer's (tests/ask.test.ts holds that).
@@ -20,7 +20,7 @@ import { pairs } from '../src/core/twin.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
-const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/mira-2025.json').toString()));
+const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/irene-2025.json').toString()));
 const life = buildLife(photos, [], [], towns, files);
 const found = records(files, life);
 const today = '2026-12-13';

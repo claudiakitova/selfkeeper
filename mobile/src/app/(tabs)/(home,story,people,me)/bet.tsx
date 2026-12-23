@@ -124,7 +124,7 @@ function Closed({ kind, my, sample }: { kind: BetKind; my: boolean; sample: bool
         <View style={{ flex: 1, gap: 4 }}>
           <T kind="subheading">{question(kind)}</T>
           <T>{`I said ${my ? 'more' : 'less'}. Its guess is closed.`}</T>
-          <T kind="small" soft>{sample ? "Mira's steps end here, so this one stays closed. With my own steps it opens." : opensWhen(kind)}</T>
+          <T kind="small" soft>{sample ? "Irene's steps end here, so this one stays closed. With my own steps it opens." : opensWhen(kind)}</T>
         </View>
       </View>
     </Card>

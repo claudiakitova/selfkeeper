@@ -1,4 +1,4 @@
-// A page about one person (src/core/person.ts), with the made-up life (Mira, from the demo).
+// A page about one person (src/core/person.ts), with the made-up life (Irene, from the demo).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -42,7 +42,7 @@ import { pairs } from '../src/core/twin.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
-const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/mira-2025.json').toString()));
+const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/irene-2025.json').toString()));
 const life = buildLife(photos, [], [], towns, files);
 const lines = records(files, life, [], false);
 const found = pairs(files);
@@ -150,7 +150,7 @@ test("a person's birthday from my calendar, notes or posts, in one line, by the 
   assert.equal(birthdayLine(known.get('Mom') as Birthday), 'Birthday: May 9, from my posts');
   assert.equal(birthdayLine(known.get('Grandpa') as Birthday), 'Birthday: June 18, from my notes');
   assert.equal(known.get('Leo Hart'), undefined);
-  // only the birthdays my posts and notes say: nobody else in Mira's chats has one
+  // only the birthdays my posts and notes say: nobody else in Irene's chats has one
   assert.deepEqual([...birthdays(life, files.replies).keys()].sort(), ['Anna Berg', 'Grandpa', 'Mom']);
   // only people in my chats, only birthdays, the newest line when two disagree, notes said as notes
   const month = (calendar: [string, string][], notes: { date: string; title: string }[] = []) => ({ calendar, notes, posts: [] });

@@ -1,4 +1,4 @@
-// A trip's own page, and the photo viewer's way to the photo before and after. Mira's life; a made-up long trip.
+// A trip's own page, and the photo viewer's way to the photo before and after. Irene's life; a made-up long trip.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -12,7 +12,7 @@ import { dayName, stretches, tripPage, tripStep } from '../src/core/trip.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
-const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/mira-2025.json').toString()));
+const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/irene-2025.json').toString()));
 const life = buildLife(photos, [], [], towns, files);
 const byId = new Map(photos.map((p) => [p.id, p]));
 const photoOf = (id: string) => {
@@ -20,7 +20,7 @@ const photoOf = (id: string) => {
   return photo ? { day: photo.day, place: photo.place ?? towns.placeName(photo.lat, photo.lon) } : undefined;
 };
 
-test('Mira: the Japan trip has its own page, words first', () => {
+test('Irene: the Japan trip has its own page, words first', () => {
   const page = tripPage(life, files, '2025-04-05', photoOf);
   assert.ok(page);
   assert.equal(page.title, 'Tokyo, Kyoto');
@@ -51,14 +51,14 @@ test('Mira: the Japan trip has its own page, words first', () => {
   assert.ok(!JSON.stringify(page).includes('—'));
 });
 
-test('Mira: my own name for a trip shows once', () => {
+test('Irene: my own name for a trip shows once', () => {
   const page = tripPage(life, files, '2025-04-05', photoOf);
   assert.ok(page);
   const said = page.wrote.some((w) => w.title === 'Two weeks in Japan' || w.text === 'Two weeks in Japan');
   assert.equal(page.name, said ? '' : 'Two weeks in Japan');
 });
 
-test('every trip of Mira has a page, and an unknown one has none', () => {
+test('every trip of Irene has a page, and an unknown one has none', () => {
   for (const trip of life.trips) assert.ok(tripPage(life, files, trip.start, photoOf), trip.start);
   assert.equal(tripPage(life, files, '2025-04-06', photoOf), null);
 });

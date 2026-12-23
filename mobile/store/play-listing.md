@@ -36,7 +36,7 @@ A WhatsApp chat can be added right away. For Google, Telegram, Facebook, Instagr
 PRIVACY
 Selfkeeper sends nothing anywhere. It has no account, no ads and no tracking. It doesn't change your photos or keep copies of them. If your phone's backup is on, it includes what Selfkeeper keeps. You can lock the app with your face, your fingerprint or your phone's passcode, and delete everything in Settings.
 
-You can look around before you add anything. The app comes with the life of a made-up woman, Mira Novak, with a grandfather, a cat named Pixel and somebody called Leo.
+You can look around before you add anything. The app comes with the life of a made-up woman, Irene Brooks, with a grandfather, a cat named Pixel and somebody called Leo.
 
 Selfkeeper is free and open source: github.com/claudiakitova/selfkeeper
 

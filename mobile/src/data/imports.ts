@@ -14,7 +14,7 @@ import { load, save } from './store';
 
 export type Download = {
   id: string;
-  /** the file's name, as it arrived ("instagram-mira-2025-09-01.zip") */
+  /** the file's name, as it arrived ("instagram-irene-2025-09-01.zip") */
   label: string;
   added: string;
   files: { name: string; stored: string; size: number }[];

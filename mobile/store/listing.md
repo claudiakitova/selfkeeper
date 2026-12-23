@@ -20,13 +20,17 @@ Companies use your data to guess what you'll do next. Take it back, and let your
 
 Companies have been using your data to guess what you'll do next for years. Selfkeeper lets you take it back and do the guessing yourself.
 
-It puts your photos, chats and posts together on your phone as a digital self that you can ask. When did Leo and I meet? Who am I losing touch with? What would I say to this? It answers from your own life and tells you when it's only guessing, and you correct it when it's wrong.
+It puts your photos, chats and posts together on your phone as a digital self that you can ask. When did Leo and I meet? How did I sleep last month? Who am I losing touch with? What will my next year be like? It answers from your own life and tells you when it's only guessing, and you correct it when it's wrong.
+
+Its guesses come from your own past: who you'll still be writing to at the end of next year, how many photos you'll take, around which month you'll send your 3,000th message. It tries each guess on earlier months of your life first and shows you how often it was right. You can keep the guesses, and as the year goes by it tells you which came true. It guesses habits, not your health or moods.
 
 It starts with your photos: from the day and place each one was taken, it works out your trips and the places you lived, which takes a minute or two. After that you can type "Where did I go in 2023?" or "How many countries have I been to?" and get a short answer.
 
 Add a chat, and you can ask about people. "What did Grandpa write to me?" shows his words with their dates, and "When did I first write to Leo?" gives you the day. Under an answer you can see what it came from. If nothing you added has the answer, Selfkeeper says it doesn't know, and you can write it down for next time.
 
 IN THE APP
+• Your year ahead: next year's guesses on one page. It needs about two years of chats, and photos and steps help too.
+• My steps bet: will you walk more today than yesterday? You guess, it guesses, and when the day is over you see who was right. It needs Apple Health.
 • Today: a memory from around this date in another year, birthdays coming up, and someone you haven't written to in a while. With Calendar and Apple Health on, also what's next and how you slept.
 • My story: your years and months, and a page for every trip. You can name the chapters.
 • People: a page for each person, with kind things they wrote to you. If you don't know what to write back, it finds how you answered a message like that before. On iPhones with Apple Intelligence it can draft the reply, and you send it yourself.
@@ -41,13 +45,13 @@ You can also turn on Apple Health (sleep, steps, moods and period dates) and Cal
 PRIVACY
 Selfkeeper sends nothing anywhere. It has no account, no ads and no tracking. It doesn't change your photos or keep copies of them. If your iPhone's backup is on, it includes what Selfkeeper keeps, except what came from Apple Health. You can lock the app with Face ID, Touch ID or your passcode, and delete everything in Settings.
 
-You can look around before you add anything. The app comes with the life of a made-up woman, Mira Novak, with a grandfather, a cat named Pixel and somebody called Leo.
+You can look around before you add anything. The app comes with the life of a made-up woman, Irene Brooks, with a grandfather, a cat named Pixel and somebody called Leo.
 
 Selfkeeper is free and open source: github.com/claudiakitova/selfkeeper
 
 ## Keywords (100)
 
-memories,journal,diary,timeline,travel,trip,countries,history,story,chat,messages,private,offline
+self,keeper,memories,journal,diary,timeline,predict,future,travel,countries,history,chat,private,ask
 
 ## Category
 
@@ -65,7 +69,9 @@ Primary: Lifestyle. Secondary: Photo & Video.
 
 ## What's new (version 0.2.0)
 
-Health and Calendar can come in by themselves now, so Today can show what's next and how you slept. You can send a chat to Selfkeeper straight from WhatsApp.
+Your digital self can guess now. Ask "What will my next year be like?" or open your year ahead on Me: who you'll still be writing to, how much you'll walk, when a round number comes, and how often such guesses were right in your past. You can also bet against it on your steps.
+
+Health and Calendar can come in by themselves, so Today can show what's next and how you slept. You can send a chat to Selfkeeper straight from WhatsApp.
 
 Ask understands more questions and answers in a sentence. If a question sounds like you may be in danger, it shows people to call and crisis lines.
 
@@ -73,13 +79,17 @@ A newer copy of your data no longer counts the same messages twice, and a very b
 
 ## Screenshots, in this order
 
-1. Ask, with "When were we in Lisbon?": Ask when you were in Lisbon
-2. The Lisbon trip: Every trip gets its own page
-3. Grandpa's page: What Grandpa wrote to you
-4. My story: Your years, back to your first photo
-5. Today: One old memory a day
-6. Me: A few lines about you, to correct
-7. A hard day: A quiet page for a hard day
+Each has its line above the phone. All of them show Irene's made-up life.
+
+1. Me: Reclaim your digital self
+2. Ask, "What will my 2027 be like?": Ask what your next year will be like
+3. My 2027: See who you'll still be writing to
+4. My steps bet: Guess your steps, and see who was right
+5. Ask, "When did I meet Leo?": Ask when you met someone
+6. Grandpa's page: Keep what your people wrote to you
+7. My story: Your years, back to your first photo
+8. The Lisbon trip: Every trip gets its own page
+9. A hard day: A quiet page for a hard day
 
 ## Header picture
 

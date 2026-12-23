@@ -69,7 +69,7 @@ export function hostileFrom(more: Mine = {}): OfferFrom {
 /** The life as Ask reads it. */
 export function hostile(more: Mine = {}): LeadLife {
   const at = hostileFrom(more);
-  return lifeToAsk({ ...at, name: 'Mira Novak', records: records(at.files, at.life), pairs: pairs(at.files) });
+  return lifeToAsk({ ...at, name: 'Irene Brooks', records: records(at.files, at.life), pairs: pairs(at.files) });
 }
 
 /** The first line Ask says, as the screen shows it. */

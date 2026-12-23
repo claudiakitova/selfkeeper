@@ -17,8 +17,8 @@ import { chapters, chapterTitle } from '../src/core/story.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
-const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/mira-2025.json').toString()));
-const mira = askLife(buildLife(photos, [], [], towns, files));
+const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/irene-2025.json').toString()));
+const irene = askLife(buildLife(photos, [], [], towns, files));
 const TODAY = '2026-12-13';
 
 const keepAll = (mine: Mine, pairs: [string, string][]) => pairs.reduce((m, [k, v]) => withMine(m, k, v), mine);
@@ -38,12 +38,12 @@ test('a new life is asked first where I was born, then where I grew up, then abo
 });
 
 test('the same question all day, and never a queue: once I deal with today’s, the card stays done until tomorrow', () => {
-  const day = (d: string, m: Mine = {}) => pickQuestion(mira, m, d)?.id;
+  const day = (d: string, m: Mine = {}) => pickQuestion(irene, m, d)?.id;
   assert.equal(day(TODAY), day(TODAY));
   let mine: Mine = {};
-  mine = answer(mine, fixed('born'), 'Brno', '1990', mira);
-  assert.deepEqual(doneToday(mira, mine, TODAY), { question: fixed('born'), outcome: 'answered', words: 'Brno, 1990' });
-  assert.equal(doneToday(mira, mine, '2026-12-14'), null);
+  mine = answer(mine, fixed('born'), 'Brno', '1990', irene);
+  assert.deepEqual(doneToday(irene, mine, TODAY), { question: fixed('born'), outcome: 'answered', words: 'Brno, 1990' });
+  assert.equal(doneToday(irene, mine, '2026-12-14'), null);
   assert.notEqual(day('2026-12-14', mine), 'born');
 });
 
@@ -66,22 +66,22 @@ test('nothing answered or refused is asked again, and in time the questions run 
   const seen = new Set<string>();
   for (let i = 0; i < 200; i++) {
     const day = new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10);
-    const q = pickQuestion(mira, mine, day);
+    const q = pickQuestion(irene, mine, day);
     if (!q) break;
     assert.ok(!seen.has(q.id), `${q.id} came back`);
     seen.add(q.id);
-    mine = i % 5 === 4 ? keepAll(mine, putOff(q, day, true)) : answer(mine, q, 'something', q.askYear ? '1990' : '', mira, day);
+    mine = i % 5 === 4 ? keepAll(mine, putOff(q, day, true)) : answer(mine, q, 'something', q.askYear ? '1990' : '', irene, day);
   }
-  assert.equal(pickQuestion(mira, mine, '2028-01-01'), null);
+  assert.equal(pickQuestion(irene, mine, '2028-01-01'), null);
   assert.ok(seen.has('person:Grandpa') && seen.has('trip:2021-08-13') && seen.has('grandparents'));
 });
 
 test('with data, gap questions are mixed in with the fixed ones', () => {
   let mine: Mine = {};
-  for (const id of ['born', 'grew-up']) mine = answer(mine, fixed(id), 'Brno', '1990', mira);
-  mine = answer(mine, gapQuestions(mira, mine)[0], 'my best friend', '', mira);
+  for (const id of ['born', 'grew-up']) mine = answer(mine, fixed(id), 'Brno', '1990', irene);
+  mine = answer(mine, gapQuestions(irene, mine)[0], 'my best friend', '', irene);
   const kinds = new Set<string>();
-  for (let i = 0; i < 8; i++) kinds.add(pickQuestion(mira, mine, new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10))?.kind ?? '');
+  for (let i = 0; i < 8; i++) kinds.add(pickQuestion(irene, mine, new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10))?.kind ?? '');
   assert.ok(kinds.has('fixed') && kinds.has('person') && kinds.has('trip'), [...kinds].join());
 });
 
@@ -201,10 +201,10 @@ test('never about this year, nor a year my data hasn’t finished', () => {
   // data up to today: 2026 is not over, so "What was 2026 like?" is not asked in December 2026
   const now: AskLife = { ...NO_LIFE, years: [{ year: '2025', notes: 0, items: 400 }, { year: '2026', notes: 0, items: 400 }], months: ['2025-01', '2026-12'] };
   assert.deepEqual(years(now), ['2025']);
-  // Mira's data ends in August 2025: 2025 isn't finished in it, on any day
-  assert.equal(dataEnd(mira, TODAY), '2025-08');
-  assert.ok(!finished('2025', dataEnd(mira, TODAY), TODAY) && finished('2024', dataEnd(mira, TODAY), TODAY));
-  for (let d = 0; d < 60; d++) assert.ok(!gapQuestions(mira, {}, new Date(Date.UTC(2026, 10, 1 + d)).toISOString().slice(0, 10)).some((q) => q.year === '2025' || q.year === '2026'));
+  // Irene's data ends in August 2025: 2025 isn't finished in it, on any day
+  assert.equal(dataEnd(irene, TODAY), '2025-08');
+  assert.ok(!finished('2025', dataEnd(irene, TODAY), TODAY) && finished('2024', dataEnd(irene, TODAY), TODAY));
+  for (let d = 0; d < 60; d++) assert.ok(!gapQuestions(irene, {}, new Date(Date.UTC(2026, 10, 1 + d)).toISOString().slice(0, 10)).some((q) => q.year === '2025' || q.year === '2026'));
   // ending in December, the year is whole; a plan dated next year is not where my data ends
   assert.deepEqual(years({ ...now, months: ['2025-01', '2025-12'] }, '2026-03-01'), ['2025']);
   assert.deepEqual(years({ ...now, months: ['2025-01', '2025-08', '2027-02'] }, '2026-03-01'), []);
@@ -291,15 +291,15 @@ test('the owner’s case: once I say where I was born and grew up, “Home not k
 });
 
 test('each answer lands where it belongs: a year, a trip, a person’s page, a home for years with none', () => {
-  const year = landing({ id: 'year:2012', kind: 'year', words: '', hint: '', year: '2012' }, 'I learned to drive. It took three tries.', '', mira, {}, TODAY);
+  const year = landing({ id: 'year:2012', kind: 'year', words: '', hint: '', year: '2012' }, 'I learned to drive. It took three tries.', '', irene, {}, TODAY);
   assert.deepEqual(year.note, { date: '2012', title: 'I learned to drive', note: 'It took three tries.' });
   assert.equal(year.said, 'Kept. My story now starts in 2012.');
-  const in2021 = landing({ id: 'year:2021', kind: 'year', words: '', hint: '', year: '2021' }, 'A good year', '', mira, {}, TODAY);
+  const in2021 = landing({ id: 'year:2021', kind: 'year', words: '', hint: '', year: '2021' }, 'A good year', '', irene, {}, TODAY);
   assert.equal(in2021.said, 'Kept. It’s in My story, 2021.');
-  const trip = landing(gapQuestions(mira, {}).find((q) => q.id === 'trip:2021-08-13') as Question, 'The tram up the hill', '', mira, {}, TODAY);
+  const trip = landing(gapQuestions(irene, {}).find((q) => q.id === 'trip:2021-08-13') as Question, 'The tram up the hill', '', irene, {}, TODAY);
   assert.deepEqual(trip.note, { date: '2021-08-13', title: 'The tram up the hill', note: '' });
   assert.equal(trip.said, 'Kept. It’s with my trip to Lisbon, Aug 2021.');
-  const person = landing(gapQuestions(mira, {}).find((q) => q.id === 'person:Grandpa') as Question, 'дедушка, мамин папа', '', mira, {}, TODAY);
+  const person = landing(gapQuestions(irene, {}).find((q) => q.id === 'person:Grandpa') as Question, 'дедушка, мамин папа', '', irene, {}, TODAY);
   assert.deepEqual(person.keep[2], [mineKey.personIs('Grandpa'), 'дедушка, мамин папа']); // kept as typed, in any language
   assert.equal(person.said, 'Kept. It’s on Grandpa’s page.');
   assert.deepEqual(person.open, { title: 'Open Grandpa', path: '/person/[name]', params: { name: 'Grandpa' } });
@@ -348,34 +348,34 @@ test('the marks hold: nobody gone or quiet and no time in care comes up unless I
     if (goneOk && gonePerson(q)) assert.ok(!/Who is Grandpa/.test(q.words), `${where}: ${q.words}`);
     else assert.ok(!gonePerson(q), `${where}: ${q.words}`);
   };
-  // Mira's life, with a few answers kept so the heavy questions are open too, and when I was born so the years before
+  // Irene's life, with a few answers kept so the heavy questions are open too, and when I was born so the years before
   // my data are asked about
-  for (const q of FIXED.filter((x) => !x.heavy).slice(0, SETTLED)) mine = answer(mine, q, 'Brno', q.askYear ? '1982' : '', mira);
+  for (const q of FIXED.filter((x) => !x.heavy).slice(0, SETTLED)) mine = answer(mine, q, 'Brno', q.askYear ? '1982' : '', irene);
   const fresh: Mine = { ...mine };
   for (const key of Object.keys(fresh)) if (key.startsWith('answer:') || key.startsWith('ask:')) delete fresh[key];
   for (const m of [fresh, mine]) {
     // the card on Me, every day for two years, and what it shows once a question is dealt with
     for (let d = 0; d < 731; d++) {
       const day = new Date(Date.UTC(2026, 0, 1 + d)).toISOString().slice(0, 10);
-      check(`pickQuestion ${day}`, pickQuestion(mira, m, day));
-      const card = cardToday(mira, m, day);
+      check(`pickQuestion ${day}`, pickQuestion(irene, m, day));
+      const card = cardToday(irene, m, day);
       check(`cardToday ${day}`, card && 'ask' in card ? card.ask : card?.done.question);
     }
     // every gap the life raises: Grandpa only gently (the page lists him for "Ask me something else")
-    for (const q of gapQuestions(mira, m, TODAY)) check('gapQuestions', q, true);
+    for (const q of gapQuestions(irene, m, TODAY)) check('gapQuestions', q, true);
     // "Ask me something else" on the question page, as far as it goes
     const seen: string[] = [];
-    for (let q = anotherQuestion(mira, m, TODAY, []); q; q = anotherQuestion(mira, m, TODAY, seen)) {
+    for (let q = anotherQuestion(irene, m, TODAY, []); q; q = anotherQuestion(irene, m, TODAY, seen)) {
       check('anotherQuestion', q, true);
       seen.push(q.id);
     }
   }
   // where I asked by name: a question opened by its id says it as it is, in the past tense for someone gone
-  assert.equal(questionById('person:Grandpa', mira, mine)?.words, 'Who was Grandpa to me?');
+  assert.equal(questionById('person:Grandpa', irene, mine)?.words, 'Who was Grandpa to me?');
   // dealt with on the question page, a question about him never shows on Me's card
-  const there = answer(mine, questionById('person:Grandpa', mira, mine) as Question, 'my grandfather', '', mira);
-  assert.equal(cardToday(mira, there, TODAY), null);
-  assert.equal(doneToday(mira, there, TODAY)?.question.words, 'Who was Grandpa to me?');
+  const there = answer(mine, questionById('person:Grandpa', irene, mine) as Question, 'my grandfather', '', irene);
+  assert.equal(cardToday(irene, there, TODAY), null);
+  assert.equal(doneToday(irene, there, TODAY)?.question.words, 'Who was Grandpa to me?');
 });
 
 test('an answer typed in Russian is kept in Russian words', () => {
@@ -447,8 +447,8 @@ test('an answer is corrected or taken back everywhere it landed', () => {
   assert.equal(changeAnswer(toldHome, null, NO_LIFE, second.mine, TODAY, [], [home], 'new').deleteHome, 'h1');
   // who someone is to me: their page too
   const person: Mine = { [mineKey.answer('person:Grandpa')]: 'a friend', [mineKey.personIs('Grandpa')]: 'a friend' };
-  const [grandpa] = toldSoFar(mira, person);
-  const is = changeAnswer(grandpa, { words: 'my grandfather', year: '' }, mira, person, TODAY, [], [], 'new');
+  const [grandpa] = toldSoFar(irene, person);
+  const is = changeAnswer(grandpa, { words: 'my grandfather', year: '' }, irene, person, TODAY, [], [], 'new');
   assert.ok(is.keep.some(([key, value]) => key === mineKey.personIs('Grandpa') && value === 'my grandfather'));
 });
 

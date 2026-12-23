@@ -1,5 +1,5 @@
 // Building my digital self: what is in, a thin bar once three services are, and the one next step with a button that goes there.
-// In the made-up life, a short notice that this is Mira instead.
+// In the made-up life, a short notice that this is Irene instead.
 
 import { View } from 'react-native';
 

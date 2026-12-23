@@ -23,7 +23,7 @@ const said = pairs(files);
 
 function asker(mine: Mine = {}, notes: Note[] = []) {
   const life = buildLife(photos, notes, [], towns, files);
-  const at = lifeToAsk({ life, files, notes, mine, today: '2026-12-23', name: 'Mira Novak', records: records(files, life, notes), pairs: said, guessFrom: '2026-12-01' });
+  const at = lifeToAsk({ life, files, notes, mine, today: '2026-12-23', name: 'Irene Brooks', records: records(files, life, notes), pairs: said, guessFrom: '2026-12-01' });
   return async (question: string) => (await firstAnswer(question, at)).reply;
 }
 const ask = asker();
@@ -101,6 +101,28 @@ test('the guesses I kept are the ones it says', async () => {
   const mine = keep({}, { ...ahead, guesses: ahead.guesses.map((g) => (g.kind === 'year' && g.what === 'photos' ? { ...g, n: 41 } : g)) }, '2026-12-01');
   const reply = await asker(mine)('How many photos will I take in 2027?');
   assert.ok(reply.kind === 'answer' && reply.say === "I'll take at least 41 photos in 2027.");
+});
+
+test('who I am losing touch with is a guess, not an introduction and not a death', async () => {
+  const who = await ask('Who am I losing touch with?');
+  assert.ok(who.kind === 'answer' && who.from === 'guess');
+  assert.equal(who.say, "Maybe Nina. The chance that we'll still be writing at the end of 2027 is 44%.");
+  const one = await ask('Am I losing touch with Nina?');
+  assert.ok(one.kind === 'answer' && /44% chance that Nina and I/.test(one.say));
+  const russian = await ask('С кем я теряю связь?');
+  assert.ok(russian.kind === 'answer' && russian.say.includes('44%'));
+  const gone = await asker({ 'person:Nina Vogel:gone': 'yes' })('Who am I losing touch with?');
+  assert.ok(gone.kind === 'answer' && gone.say.startsWith('Nobody'));
+  const past = await ask('Who did I lose touch with?');
+  assert.ok('say' in past && past.say.includes('Daniel Ross') && !/died/.test(past.say), JSON.stringify(past).slice(0, 200));
+  for (const question of ['Did I lose touch with Leo?', 'Did I lose my phone?', 'Who am I writing to most?']) {
+    const reply = JSON.stringify(await ask(question));
+    assert.ok(!/ died|I'm Irene Brooks\./.test(reply.slice(0, 300)), `${question} ${reply.slice(0, 200)}`);
+  }
+  for (const question of ['Who am I?', 'who am i again', 'Did I lose Grandpa?']) {
+    const reply = JSON.stringify(await ask(question));
+    assert.match(reply, question.startsWith('Did') ? / died/ : /I'm Irene Brooks/, question);
+  }
 });
 
 test('questions about my past go on to the search', async () => {

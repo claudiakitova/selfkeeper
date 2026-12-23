@@ -1,4 +1,4 @@
-"""Answers from my numbers (answers.py) and the words Ask reads differently since seven testers tried it on Mira's
+"""Answers from my numbers (answers.py) and the words Ask reads differently since seven testers tried it on Irene's
 made-up life. No model and no network are used here.
 
     python -m unittest discover -s tests
@@ -15,11 +15,11 @@ sys.path.insert(0, str(ROOT / "toolkit" / "selfkeeper"))
 sys.path.insert(0, str(ROOT / "tests"))
 import ask  # noqa: E402
 import selfkeeper  # noqa: E402
-import mira_2025  # noqa: E402
+import irene_2025  # noqa: E402
 
 TODAY = "2026-12-13"
 
-# What each shape says about Mira, word for word: the testers' own questions first, then more of the same shapes.
+# What each shape says about Irene, word for word: the testers' own questions first, then more of the same shapes.
 SAID = {
     # who most / least
     "who do i text the most": "I wrote most with Anna Berg: 1,240 messages. Then Leo Hart (1,122) and Grandpa (821).",
@@ -93,7 +93,7 @@ NO_SUMMARY = ["what did I do last Christmas", "what happened", "what have I been
 class Answers(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.found = ask.records(selfkeeper.build(str(mira_2025.folder()), []))
+        cls.found = ask.records(selfkeeper.build(str(irene_2025.folder()), []))
 
     def summary(self, question):
         said = ask.summary(self.found, question, TODAY)
@@ -113,8 +113,8 @@ class Answers(unittest.TestCase):
             "when did I last see grandpa": "My data doesn't say when I last saw Grandpa. We last wrote on Aug 28, 2025.",
             "who is my best friend": "I haven't said who my best friend is. I wrote most with Anna Berg: 1,240 messages.",
             "which month did I take the most photos": "I took the most photos in April 2025: 27.",
-            "where did I work": "I work at Lumen Studio as Senior Designer, since Jun 2024. Before that: Studio Kran and Corner Books.",
-            "где я работаю": "Сейчас моя работа: Lumen Studio, Senior Designer, с 2024 года. До этого: Studio Kran и Corner Books.",
+            "where did I work": "LinkedIn says I work at Lumen Studio as Senior Designer, since Jun 2024. Before that: Studio Kran and Corner Books.",
+            "где я работаю": "По LinkedIn, сейчас моя работа: Lumen Studio, Senior Designer, с 2024 года. До этого: Studio Kran и Corner Books.",
             "what was my best month": "My best month was May 2023. Next come Jun 2023 and Apr 2025.",
             "what was my worst month": "My lowest month was Dec 2023. Next come Jan 2025 and Nov 2023.",
             "какой был мой самый счастливый месяц": "Мой лучший месяц: май 2023. Дальше июнь 2023 и апрель 2025.",
@@ -136,7 +136,7 @@ class Answers(unittest.TestCase):
 
     def test_their_words_are_told_on_the_day_they_wrote(self):
         """Grandpa wrote on Aug 16, 2025 and I answered the next morning: each side has its own day, also at the end of a
-        month (Mira's data, and one made here)."""
+        month (Irene's data, and one made here)."""
         line = "Aug 17, 2025 · chat · Grandpa, Aug 16, 2025: “Love you, sweetheart” Me: “Love you too, Grandpa”"
         self.assertIn(line, [ask.line(record) for record in self.found])
         life = selfkeeper.Life([])
@@ -604,7 +604,7 @@ class Answers(unittest.TestCase):
         self.assertIsNone(ask.summary(found, "how many messages did I get in 2020", TODAY))  # March isn't known in full
 
     def test_speed(self):
-        """Ask on a life ten times Mira's runs well within a second here, after the words are counted once."""
+        """Ask on a life ten times Irene's runs well within a second here, after the words are counted once."""
         many = [dict(record, day=str(int(record["day"][:4]) - 7 * n) + record["day"][4:]) for n in range(10) for record in self.found]
         many.sort(key=lambda record: record["day"])
         ask.best(many, "warm up", 30, TODAY)

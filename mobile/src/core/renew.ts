@@ -72,7 +72,8 @@ const waitRank = (source: Source) => WAITS.findIndex(({ waits }) => waits.includ
 /** What a service's copy has, as I'd call it: "My music", "5 chats", "Calendar, YouTube and searches". */
 function whatItHas({ id, people, ends, lastYear }: Holding, mine: Mine): string {
   if (id === 'whatsapp') return count(people.filter(({ name }) => speaksToday(mine, name)).length || people.length, 'chat');
-  if (id === 'telegram') return count(people.length, 'chat');
+  // a life made on the computer doesn't say whom each chat is with: then there is no number to give
+  if (id === 'telegram') return people.length ? count(people.length, 'chat') : 'My chats';
   if (id === 'google') {
     const kinds = new Set((lastYear.length ? lastYear : ends).map(({ what }) => what));
     const names = [['calendar events', 'Calendar'], ['YouTube videos watched', 'YouTube'], ['searches', 'searches'], ['Keep notes', 'Keep notes']].filter(([what]) => kinds.has(what)).map(([, name]) => name);

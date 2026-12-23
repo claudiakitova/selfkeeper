@@ -78,7 +78,7 @@ class Services(unittest.TestCase):
             if service in ("cycle", "health"):  # one body: the same days
                 continue
             with self.subTest(service=service):
-                mine, second = (read(getattr(Export(account=account), service)()) for account in ("mira", "second"))
+                mine, second = (read(getattr(Export(account=account), service)()) for account in ("irene", "second"))
                 both = read(exports.pairs(service)[ACCOUNTS])
                 count = lambda life: sum(count for one, count in held(life).items() if one[0] not in ("person", "sent", "undated", "located"))  # noqa: E731
                 # Netflix's list has only days, so the same episode on the same day in both is one: nothing tells them apart
@@ -129,10 +129,10 @@ class Changed(unittest.TestCase):
 
     def test_i_have_another_name(self):
         files = side_by_side("messenger", Export(JUNE), Export())
-        files = {name: data.replace("Mira Novak", "Mira Hart") if name.startswith("b/") else data for name, data in files.items()}
+        files = {name: data.replace("Irene Brooks", "Irene Hart") if name.startswith("b/") else data for name, data in files.items()}
         self.assertEqual(held(read(files)), held(read(Export().messenger())))
         files = side_by_side("whatsapp", Export(JUNE), Export())
-        files = {name: data.replace(" - Mira:", " - Mira Novak:") if name.startswith("b/") else data for name, data in files.items()}
+        files = {name: data.replace(" - Irene:", " - Irene Brooks:") if name.startswith("b/") else data for name, data in files.items()}
         self.assertEqual(held(read(files)), held(read(Export().whatsapp())))
 
 
@@ -155,10 +155,10 @@ class Small(unittest.TestCase):
         return selfkeeper.build(self.root, list(me))
 
     def test_the_same_words_twice_are_two(self):
-        lines = "14/06/2026, 10:00 - Leo: ok\n14/06/2026, 10:00 - Leo: ok\n14/06/2026, 10:05 - Mira: see you there\n"
+        lines = "14/06/2026, 10:00 - Leo: ok\n14/06/2026, 10:00 - Leo: ok\n14/06/2026, 10:05 - Irene: see you there\n"
         self.write("a/WhatsApp Chat with Leo.txt", lines)
         self.write("b/WhatsApp Chat with Leo.txt", lines + "15/06/2026, 10:00 - Leo: ok\n")
-        life = self.build("Mira")
+        life = self.build("Irene")
         self.assertEqual(life.people["Leo"]["messages"], 4)
         self.assertEqual(life.read["WhatsApp chats"], 1)
 
@@ -173,7 +173,7 @@ class Small(unittest.TestCase):
 
     def test_one_chat_given_twice_does_not_make_the_other_person_me(self):
         for folder in "ab":
-            self.write(f"{folder}/WhatsApp Chat with Leo.txt", "14/06/2026, 10:00 - Leo: Are you up?\n14/06/2026, 10:05 - Mira: yes, and hungry\n")
+            self.write(f"{folder}/WhatsApp Chat with Leo.txt", "14/06/2026, 10:00 - Leo: Are you up?\n14/06/2026, 10:05 - Irene: yes, and hungry\n")
         life = self.build()
         self.assertEqual(life.people["Leo"]["messages"], 2)
         self.assertEqual(life.people["Leo"]["mine"], 0)  # one chat doesn't say who I am, however many copies of it I have
@@ -186,7 +186,7 @@ class Small(unittest.TestCase):
         self.write("Positions copy.csv", "Company Name,Title,Started On,Finished On\nKran,Designer,Dec 2020,May 2024\n")
         self.write("WhatsApp Chat with Leo.txt", "14/06/2026, 10:00 - Leo: Are you up?\n")
         self.write("WhatsApp Chat with Leo (1).txt", "14/06/2026, 10:00 - Leo: Are you up?\n14/12/2026, 10:00 - Leo: Merry Christmas\n")
-        life = self.build("Mira")
+        life = self.build("Irene")
         self.assertEqual({month: dict(shows) for month, shows in life.watched.items()}, {"2026-06": {"Dark": 1}, "2026-09": {"Pachinko": 1}})
         self.assertEqual((life.read["books read"], life.read["LinkedIn positions"]), (1, 1))
         self.assertEqual({name: card["messages"] for name, card in life.people.items()}, {"Leo": 2})
@@ -194,21 +194,21 @@ class Small(unittest.TestCase):
     def test_both_of_netflix_files(self):
         self.write("NetflixViewingHistory.csv", "Title,Date\n\"Dark: Season 1: Secrets\",6/2/26\n\"Dark: Season 1: Lies\",6/9/26\n\"Dark: Season 1: Lies\",6/9/26\n")
         self.write("ViewingActivity.csv", "Profile Name,Start Time,Duration,Attributes,Title\n"
-                                          "Mira,2026-06-01 23:10:00,00:50:00,,Dark: Season 1: Secrets (Episode 1)\nMira,2026-06-09 20:00:00,00:50:00,,Dark: Season 1: Lies (Episode 2)\n")
+                                          "Irene,2026-06-01 23:10:00,00:50:00,,Dark: Season 1: Secrets (Episode 1)\nMira,2026-06-09 20:00:00,00:50:00,,Dark: Season 1: Lies (Episode 2)\n")
         self.assertEqual(self.build().watched["2026-06"]["Dark"], 3)  # one day apart is one, and twice that day is two
 
     def test_what_someone_took_back_stays(self):
-        self.write("a/WhatsApp Chat with Leo.txt", "14/06/2026, 10:00 - Leo: I miss you\n14/06/2026, 10:05 - Mira: come over then\n")
-        self.write("b/WhatsApp Chat with Leo.txt", "14/06/2026, 10:00 - Leo: This message was deleted\n14/06/2026, 10:05 - Mira: come over then\n")
-        life = self.build("Mira")
+        self.write("a/WhatsApp Chat with Leo.txt", "14/06/2026, 10:00 - Leo: I miss you\n14/06/2026, 10:05 - Irene: come over then\n")
+        self.write("b/WhatsApp Chat with Leo.txt", "14/06/2026, 10:00 - Leo: This message was deleted\n14/06/2026, 10:05 - Irene: come over then\n")
+        life = self.build("Irene")
         self.assertEqual((life.people["Leo"]["messages"], life.replies), (2, [["2026-06-14", "Leo", "I miss you", "come over then"]]))
 
     def test_someone_who_left_keeps_the_name_i_know(self):
-        said = [{"sender_name": "Mira", "timestamp_ms": 1780000100000, "content": "hey"}]
+        said = [{"sender_name": "Irene", "timestamp_ms": 1780000100000, "content": "hey"}]
         for folder, name in (("a", "Facebook user"), ("b", "Daniel Ross")):
             older = [{"sender_name": name, "timestamp_ms": 1780000000000 + n, "content": "hi there"} for n in range(2 if folder == "a" else 1)]
-            self.write(f"{folder}/messages/inbox/daniel_77/message_1.json", json.dumps({"participants": [{"name": name}, {"name": "Mira"}], "messages": said + older, "title": name}))
-        life = self.build("Mira")
+            self.write(f"{folder}/messages/inbox/daniel_77/message_1.json", json.dumps({"participants": [{"name": name}, {"name": "Irene"}], "messages": said + older, "title": name}))
+        life = self.build("Irene")
         self.assertEqual({name: card["messages"] for name, card in life.people.items()}, {"Daniel Ross": 3})
 
     def test_a_job_i_left_since(self):
@@ -221,8 +221,8 @@ class Small(unittest.TestCase):
 
     def test_an_event_that_moved(self):
         event = "BEGIN:VEVENT\r\nUID:1@x\r\nDTSTAMP:{}T000000Z\r\nDTSTART:{}T100000Z\r\nSUMMARY:Dentist\r\nEND:VEVENT\r\n"
-        self.write("a/Mira.ics", event.format("20261220", "20260620"))
-        self.write("b/Mira.ics", event.format("20260614", "20260618") + event.replace("UID:1", "UID:2").format("20260614", "20260601"))
+        self.write("a/Irene.ics", event.format("20261220", "20260620"))
+        self.write("b/Irene.ics", event.format("20260614", "20260618") + event.replace("UID:1", "UID:2").format("20260614", "20260601"))
         self.assertEqual(dict(self.build().calendar), {"2026-06": [("2026-06-20", "Dentist"), ("2026-06-01", "Dentist")]})
 
     def test_half_a_day_of_steps(self):
@@ -233,31 +233,31 @@ class Small(unittest.TestCase):
         self.assertEqual(life.read["days of steps"], 3)
 
     def test_a_number_that_is_not_in_my_contacts(self):
-        lines = "".join(f"{day:02}/06/2026, 10:00 - {{0}}: Your parcel {day} is ready\n{day:02}/06/2026, 10:05 - Mira: ok\n" for day in range(1, 9))
+        lines = "".join(f"{day:02}/06/2026, 10:00 - {{0}}: Your parcel {day} is ready\n{day:02}/06/2026, 10:05 - Irene: ok\n" for day in range(1, 9))
         for folder, more in (("a", ""), ("b", "14/12/2026, 10:00 - {0}: Your parcel 9 is ready\n")):
             self.write(f"{folder}/WhatsApp Chat with +1 555 010 2345.txt", (lines + more).format("+1 555 010 2345"))
             self.write(f"{folder}/WhatsApp Chat with +1 555 010 9999.txt", "14/06/2026, 10:00 - +1 555 010 9999: ok\n")  # nobody answered it
-        self.write("a/WhatsApp Chat with Leo.txt", "14/06/2026, 10:00 - Leo: Are you up?\n14/06/2026, 10:05 - Mira: yes, and hungry\n")
-        life = self.build("Mira")
+        self.write("a/WhatsApp Chat with Leo.txt", "14/06/2026, 10:00 - Leo: Are you up?\n14/06/2026, 10:05 - Irene: yes, and hungry\n")
+        life = self.build("Irene")
         self.assertEqual({name: card["messages"] for name, card in life.people.items()}, {"+1 555 010 2345": 17, "+1 555 010 9999": 1, "Leo": 2})
 
     def test_a_number_that_got_a_name(self):
-        lines = "".join(f"{day:02}/06/2026, 10:00 - {{0}}: Your parcel {day} is ready\n{day:02}/06/2026, 10:05 - Mira: ok\n" for day in range(1, 25))
+        lines = "".join(f"{day:02}/06/2026, 10:00 - {{0}}: Your parcel {day} is ready\n{day:02}/06/2026, 10:05 - Irene: ok\n" for day in range(1, 25))
         self.write("a/WhatsApp Chat with +1 555 010 2345.txt", lines.format("+1 555 010 2345"))
         self.write("b/WhatsApp Chat with Plumber.txt", lines.format("Plumber") + "14/12/2026, 10:00 - Plumber: See you at noon\n")
         # too little was said to know: this number and Rosa stay two
-        self.write("a/WhatsApp Chat with +1 555 010 9999.txt", "14/06/2026, 10:00 - +1 555 010 9999: hey\n14/06/2026, 10:01 - Mira: hi!\n")
-        self.write("b/WhatsApp Chat with Rosa.txt", "14/06/2026, 10:00 - Rosa: hey\n14/06/2026, 10:01 - Mira: hi!\n")
-        life = self.build("Mira")
+        self.write("a/WhatsApp Chat with +1 555 010 9999.txt", "14/06/2026, 10:00 - +1 555 010 9999: hey\n14/06/2026, 10:01 - Irene: hi!\n")
+        self.write("b/WhatsApp Chat with Rosa.txt", "14/06/2026, 10:00 - Rosa: hey\n14/06/2026, 10:01 - Irene: hi!\n")
+        life = self.build("Irene")
         self.assertEqual({name: card["messages"] for name, card in life.people.items()}, {"Plumber": 49, "+1 555 010 9999": 2, "Rosa": 2})
         self.assertEqual(len(life.replies), 26)
 
     def chat(self, folder, name, *talk):
         """A WhatsApp chat; each of `talk` is (day of June, time, whether I wrote it, the words)."""
-        self.write(f"{folder}/WhatsApp Chat with {name}.txt", "".join(f"{day:02}/06/2026, {at} - {'Mira' if mine else name}: {said}\n" for day, at, mine, said in sorted(talk)))
+        self.write(f"{folder}/WhatsApp Chat with {name}.txt", "".join(f"{day:02}/06/2026, {at} - {'Irene' if mine else name}: {said}\n" for day, at, mine, said in sorted(talk)))
 
     def counts(self):
-        return {name: card["messages"] for name, card in sorted(self.build("Mira").people.items())}
+        return {name: card["messages"] for name, card in sorted(self.build("Irene").people.items())}
 
     def test_someone_i_renamed(self):
         talk = [one for day in range(1, 7) for one in ((day, "10:00", False, f"The garden on day {day} of June"), (day, "10:05", True, f"I will come by at {day} then"))]
@@ -287,22 +287,22 @@ class Small(unittest.TestCase):
             self.write(f"{folder}/WhatsApp Chat with {name}.txt", "".join(f"{day:02}/06/2026, 10:0{n} - {one}: Post {day} from {one} to everyone\n" for day in range(1, 7) for n, one in enumerate(who)))
         group("a", "Class A", ["Ms Lind", "Mr Ross"])
         group("a", "Class B", ["Ms Lind", "Mr Ross"])
-        group("a", "Choir", ["Leo", "Anna", "Rosa", "Mira"])
-        group("b", "Choir 2026", ["Leo", "Anna", "Rosa", "Mira"])
+        group("a", "Choir", ["Leo", "Anna", "Rosa", "Irene"])
+        group("b", "Choir 2026", ["Leo", "Anna", "Rosa", "Irene"])
         self.assertEqual(self.counts(), {"Choir (group)": 24, "Class A (group)": 12, "Class B (group)": 12})
 
     def test_one_message_to_many_does_not_make_them_one(self):
         for folder, name in (("a", "Leo"), ("b", "Rosa")):
-            self.write(f"{folder}/WhatsApp Chat with {name}.txt", "".join(f"{day:02}/06/2026, 10:00 - Mira: We meet at the lake on day {day}\n" for day in range(1, 5)))
-        self.assertEqual(sorted(self.build("Mira").people), ["Leo", "Rosa"])
+            self.write(f"{folder}/WhatsApp Chat with {name}.txt", "".join(f"{day:02}/06/2026, 10:00 - Irene: We meet at the lake on day {day}\n" for day in range(1, 5)))
+        self.assertEqual(sorted(self.build("Irene").people), ["Leo", "Rosa"])
 
     def test_the_day_moves_with_the_clock(self):
         # from Tokyo to New York, 13 hours back: Leo wrote at 8:00 on the 11th there, and I answered half an hour later
-        self.write("a/WhatsApp Chat with Leo.txt", "10/06/2026, 09:00 - Leo: Are you coming to the lake on Sunday?\n10/06/2026, 09:01 - Mira: Yes, I will bring the boat\n"
+        self.write("a/WhatsApp Chat with Leo.txt", "10/06/2026, 09:00 - Leo: Are you coming to the lake on Sunday?\n10/06/2026, 09:01 - Irene: Yes, I will bring the boat\n"
                                                    "11/06/2026, 08:00 - Leo: Did you find the scarf?\n")
-        self.write("b/WhatsApp Chat with Leo.txt", "09/06/2026, 20:00 - Leo: Are you coming to the lake on Sunday?\n09/06/2026, 20:01 - Mira: Yes, I will bring the boat\n"
-                                                   "10/06/2026, 19:00 - Leo: Did you find the scarf?\n10/06/2026, 19:30 - Mira: It was in the car all along\n")
-        life = self.build("Mira")
+        self.write("b/WhatsApp Chat with Leo.txt", "09/06/2026, 20:00 - Leo: Are you coming to the lake on Sunday?\n09/06/2026, 20:01 - Irene: Yes, I will bring the boat\n"
+                                                   "10/06/2026, 19:00 - Leo: Did you find the scarf?\n10/06/2026, 19:30 - Irene: It was in the car all along\n")
+        life = self.build("Irene")
         self.assertEqual(life.replies, [["2026-06-10", "Leo", "Are you coming to the lake on Sunday?", "Yes, I will bring the boat"],
                                         ["2026-06-11", "Leo", "Did you find the scarf?", "It was in the car all along"]])
         self.assertEqual(life.people["Leo"], {"first": "2026-06-10", "last": "2026-06-11", "messages": 4, "mine": 2})
@@ -313,14 +313,14 @@ class Small(unittest.TestCase):
             return json.dumps({"personal_information": {"user_id": 1}, "chats": {"list": [{"name": "Leo", "type": "personal_chat", "id": 7, "messages": [
                 {"id": n, "type": "message", "date": day, "date_unixtime": str(at), "from": who, "from_id": f"user{7 if who == 'Leo' else 1}", "text": said} for n, day, at, who, said in messages]}]}})
         self.write("a/result.json", chat((5, "2026-06-11T08:00:00", 1781132400, "Leo", "Did you find the scarf?")))
-        self.write("b/result.json", chat((5, "2026-06-10T19:00:00", 1781132400, "Leo", "Did you find the scarf?"), (6, "2026-06-10T19:30:00", 1781134200, "Mira", "It was in the car")))
+        self.write("b/result.json", chat((5, "2026-06-10T19:00:00", 1781132400, "Leo", "Did you find the scarf?"), (6, "2026-06-10T19:30:00", 1781134200, "Irene", "It was in the car")))
         self.assertEqual(self.build().replies, [["2026-06-10", "Leo", "Did you find the scarf?", "It was in the car"]])
 
     def test_two_messages_in_one_minute(self):
-        lines = "14/06/2026, 10:01 - Mira: Yes, I will bring the boat\n15/06/2026, 09:00 - Leo: Did you find the scarf?\n15/06/2026, 09:05 - Mira: It was in the car\n"
+        lines = "14/06/2026, 10:01 - Irene: Yes, I will bring the boat\n15/06/2026, 09:00 - Leo: Did you find the scarf?\n15/06/2026, 09:05 - Irene: It was in the car\n"
         self.write("a/WhatsApp Chat with Leo.txt", "14/06/2026, 10:00 - Leo: The secret is under the stone\n" + lines + "16/06/2026, 09:00 - Leo: See you on Sunday then\n")
         self.write("b/WhatsApp Chat with Leo.txt", "14/06/2026, 10:00 - Leo: Something else entirely here\n" + lines + "16/06/2026, 09:00 - Leo: See you on Saturday then\n")
-        life = self.build("Mira")
+        life = self.build("Irene")
         self.assertEqual(life.people["Leo"]["messages"], 6)  # the two at 10:00 both stay, and the one on the 16th was edited
         self.assertEqual(life.replies[0][2], "The secret is under the stone\nSomething else entirely here")
 
@@ -355,9 +355,9 @@ class Small(unittest.TestCase):
         self.assertEqual(life.told_homes, [("Lisbon", "2020-01", "2026-08"), ("Porto", "2026-08", "")])
 
     def test_how_far_my_copies_go(self):
-        self.write("a/WhatsApp Chat with Leo.txt", "14/05/2026, 10:00 - Leo: Are you up?\n14/06/2026, 10:05 - Mira: yes, and hungry\n")
+        self.write("a/WhatsApp Chat with Leo.txt", "14/05/2026, 10:00 - Leo: Are you up?\n14/06/2026, 10:05 - Irene: yes, and hungry\n")
         self.write("b/WhatsApp Chat with Leo.txt", "14/05/2026, 10:00 - Leo: Are you up?\n")
-        life = self.build("Mira")
+        life = self.build("Irene")
         self.assertEqual(life.held["WhatsApp chats"], {"first": "2026-05-14", "last": "2026-06-14", "months": {"2026-05": 1, "2026-06": 1}, "people": {"Leo": ("2026-06-14", 2)}})
 
 

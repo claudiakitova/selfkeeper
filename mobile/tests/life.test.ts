@@ -56,10 +56,10 @@ test('the made-up sample life is her whole demo, and up to date', async () => {
 
 test("the demo person's photos and downloads together: the toolkit's trips, months and people", async () => {
   const { FileLife, readFiles } = await import('../src/core/readers.ts');
-  const { exportEntries, mira2025 } = await import('./walk.ts');
+  const { exportEntries, irene2025 } = await import('./walk.ts');
   const full = JSON.parse(read('fixtures/demo-life.json').toString());
   const files = new FileLife();
-  await readFiles(await exportEntries(await mira2025(), files.skipped), [], towns, files);
+  await readFiles(await exportEntries(await irene2025(), files.skipped), [], towns, files);
   const life = buildLife(demo.photos, [], [], towns, files);
   assert.deepEqual(life.trips, full.trips);
   for (const [month, want] of Object.entries<{ photos: number; places: [string, number][] }>(full.months)) {

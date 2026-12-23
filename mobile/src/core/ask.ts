@@ -1,6 +1,6 @@
 // Ask: a question about your life, answered from what Selfkeeper read, with the records it used. A port of
 // toolkit/selfkeeper/ask.py (records, search, the instructions for a model and the sentence check), so the phone finds the
-// same records as the computer for the same question. tests/ask.test.ts checks it against the toolkit on Mira's made-up
+// same records as the computer for the same question. tests/ask.test.ts checks it against the toolkit on Irene's made-up
 // life (fixture demo-ask.json, made by scripts/make_fixtures.py).
 //
 // The phone has two sources fewer than the computer: who is in your photos (the computer's faces add-on) and photos

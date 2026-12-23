@@ -1,4 +1,4 @@
-// One person under two names (src/core/same.ts), with the made-up life of Mira: suggestions, joining, marks, undo.
+// One person under two names (src/core/same.ts), with the made-up life of Irene: suggestions, joining, marks, undo.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -41,8 +41,8 @@ const names = (people: string[]) => likelyPairs(people.map((n) => person(n)));
 const has = (pairs: { keep: string; join: string }[], a: string, b: string) => pairs.some((p) => (p.keep === a && p.join === b) || (p.keep === b && p.join === a));
 const apply = (mine: Mine, writes: [string, string][]) => writes.reduce((m, [key, words]) => withMine(m, key, words), mine);
 
-/** Mira's chats: Leo in WhatsApp as "Leo Hart" and on Instagram as "Leo H.", Anna on Instagram as a handle. */
-function miraFiles(): FileLife {
+/** Irene's chats: Leo in WhatsApp as "Leo Hart" and on Instagram as "Leo H.", Anna on Instagram as a handle. */
+function ireneFiles(): FileLife {
   const files = new FileLife();
   const say = (day: string, who: string, n: number, mine = false) => {
     for (let i = 0; i < n; i++) files.message(day, who, mine);
@@ -116,7 +116,7 @@ test('a No is remembered, the dead are never paired with the living, Later skips
 });
 
 test('1,200 people: suggestions are found fast and only for likely pairs', () => {
-  const first = ['Anna', 'Leo', 'Sofia', 'Daniel', 'Mira', 'Ivan', 'Olga', 'Tom', 'Kate', 'Sam'];
+  const first = ['Anna', 'Leo', 'Sofia', 'Daniel', 'Irene', 'Ivan', 'Olga', 'Tom', 'Kate', 'Sam'];
   const people: Person[] = [];
   for (let i = 0; i < 1200; i++) people.push(person(`${first[i % first.length]} Surname${i}`, i));
   people.push(person('leo.surname1.photos'), person('Leo S.'));
@@ -131,7 +131,7 @@ test('1,200 people: suggestions are found fast and only for likely pairs', () =>
 // ---------- joining ----------
 
 test('joined, they are one person: counts add up, first and last days, talk per month, replies, the year line', () => {
-  const files = miraFiles();
+  const files = ireneFiles();
   const mine = withMine({}, sameKey('Leo H.'), 'Leo Hart');
   const joined = joinSame(files, sameText(mine));
   assert.ok(!joined.people.has('Leo H.'));
@@ -154,7 +154,7 @@ test('joined, they are one person: counts add up, first and last days, talk per 
 });
 
 test('nothing joined: the same files back; a group chat is never joined', () => {
-  const files = miraFiles();
+  const files = ireneFiles();
   assert.equal(joinSame(files, sameText({})), files);
   const group = withMine({}, sameKey('Book club (group)'), 'Anna Berg');
   assert.equal(sameText(group), '');
@@ -222,7 +222,7 @@ test('who may be someone who died: likely names only, and not a first name that 
 // ---------- undo ----------
 
 test('"These are two different people": each is back with their own messages and words', () => {
-  const files = miraFiles();
+  const files = ireneFiles();
   let mine: Mine = withMine({}, mineKey.personIs('Leo H.'), 'Leo on Instagram');
   mine = apply(mine, joining(mine, 'Leo H.', 'Leo Hart'));
   assert.equal(whoIs(hideJoined(mine, sameText(mine)), 'Leo Hart'), 'Leo on Instagram');
