@@ -17,7 +17,9 @@
 
 Your photos, chats and posts are held by a dozen companies, and you only see them through their apps. Selfkeeper is how you take them back and put them together into one archive that you own and can read, search and correct.
 
-<p align="center"><img src="docs/images/demo.gif" alt="Getting the data, making the page and asking a question, with made-up data" width="520"></p>
+<p align="center"><img src="docs/images/demo.gif" alt="The computer app: getting the data, making the page, which opens in the browser, and asking a question" width="520"><br>The computer app, with made-up data</p>
+
+<p align="center"><img src="docs/images/iphone-app.png" alt="Six screens of the phone app: Me, Today, My story, a trip, Grandpa and My 2027" width="800"><br>The phone app, version 0.2, with made-up data</p>
 
 ## Make your page
 

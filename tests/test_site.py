@@ -63,6 +63,17 @@ class Site(unittest.TestCase):
         for old, new in zip(sum(before, []), sum(addresses(), [])):
             (self.assertNotEqual if "style" in old else self.assertEqual)(old, new)
 
+    def test_the_computer_page_it_shows_is_the_page_the_app_makes(self):
+        def plain(text):
+            return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", text))).strip()
+
+        made = plain((ROOT / "demo" / "life.html").read_text(encoding="utf-8"))
+        shown = (self.out / "index.html").read_text(encoding="utf-8").split('class="paper"')[1].split("</dl>")[0]
+        rows = [plain(row) for row in re.findall(r"<dd>(.*?)</dd>", shown, re.S)]
+        self.assertGreater(len(rows), 6)
+        for row in rows:
+            self.assertIn(row, made)
+
     def test_every_quote_from_irenes_life_is_in_her_data(self):
         life = json.loads((ROOT / "mobile" / "src" / "data" / "sample-life.json").read_text(encoding="utf-8"))
         said = set()

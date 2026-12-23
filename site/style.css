@@ -284,11 +284,13 @@ img { display: block; max-width: 100%; height: auto; }
 .try b { font-size: 1.35rem; letter-spacing: -.02em; }
 .try .button { align-self: start; margin-top: .4rem; } .try div { display: flex; flex-wrap: wrap; gap: .2rem 10px; }
 .window { grid-column: 2 !important; grid-row: 1 / 7; align-self: end; margin-bottom: calc(var(--y) * -1); border-radius: 22px 22px 0 0; box-shadow: var(--shadow); overflow: hidden; background: var(--card); font-size: 1rem; }
-.window .title { display: flex; align-items: center; gap: 7px; padding: .8rem 1.3rem; border-bottom: 1px solid var(--line); font-weight: 650; }
-.window .title i { width: 11px; height: 11px; border-radius: 50%; background: var(--faint); }
-.window .title span { margin-left: .5rem; }
-.paper { padding: 1.3rem 1.3rem 1.8rem; }
-.paper .yr { font-size: 2.2rem; font-weight: 700; letter-spacing: -.015em; line-height: 1; margin-bottom: .5rem; }
+/* the page opens in a browser, so it stands in one: a tab, and the address under it */
+.window .title { padding: .6rem 1rem 0; background: color-mix(in srgb, var(--rule) 45%, var(--bg)); font-weight: 650; }
+.window .title span { display: inline-block; padding: .5rem 1.1rem; border-radius: 12px 12px 0 0; background: var(--card); }
+.window .place { padding: .6rem 1rem; border-bottom: 1px solid var(--line); } .place small { display: block; padding: .25rem 1rem; border-radius: 99px; background: var(--bg); color: var(--soft); }
+.paper dd b { color: var(--accent); } .paper dd:has(i) { padding-left: 4.6rem; } .paper dt + dd:has(i) { padding-left: 6rem; }
+.paper dd i { float: left; margin-left: -4.6rem; font-style: normal; font-size: .9em; color: var(--soft); } .paper dd small { color: var(--soft); font-size: .95em; }
+.paper { padding: .2rem 1.3rem 1.8rem; }
 .paper dl { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 1.4rem; margin-top: .9rem; }
 .paper dt { grid-column: 1; font-weight: 650; border-top: 1px solid var(--line); padding-top: .6rem; }
 .paper dd { grid-column: 2; }
@@ -436,6 +438,7 @@ main.text .date { opacity: .8; margin: 1.2em 0 2em; }
   .computer .wrap { grid-template-columns: minmax(0, 1fr); }
   .computer .window { grid-area: auto; grid-column: 1 !important; margin-bottom: 1.4rem; border-radius: 22px; }
   .paper dd:last-child { display: none; }
+  .paper dl { display: block; } .paper dt + dd, .paper dt:not(:first-child) + dd { margin: 0; padding: .2rem 0 0; border: 0; } .paper dt + dd:has(i), .paper dt:not(:first-child) + dd:has(i) { padding-left: 4.6rem; }
   .start .phone { --w: min(var(--col) * .34, 270px); }
 
   .help { padding-bottom: 1.4rem; }
