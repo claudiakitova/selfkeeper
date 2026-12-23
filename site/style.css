@@ -1,6 +1,6 @@
 /* Selfkeeper's website. It is a picture book in the app's colors: large type, and the pictures of site/art cut out and laid on the page. Text sizes are in rem, so they follow the
    visitor's own text size. Always light: Claudia chose one look for the site. Nothing comes from another address.
-   1. colors  2. page  3. menu  4. pictures  5. the app's screens  6. first screen  7. ask  8. years and the trip
+   1. colors  2. page  3. menu  4. pictures  5. the app's screens  6. first screen  7. ask  8. years and the trip, and the year ahead
    9. people  10. hard day  11. privacy  12. start  13. help and footer  14. text pages  15. movement  16. printing */
 
 @font-face { font-family: "Inter"; src: url("/font/inter.woff2") format("woff2"); font-weight: 400 800; font-style: normal; font-display: swap; }
@@ -118,13 +118,15 @@ img { display: block; max-width: 100%; height: auto; }
 .ask .lead { margin: .8em 0 1.4em; text-wrap: balance; }
 .ask fieldset { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); grid-template-rows: auto 1fr; column-gap: clamp(32px, 5vw, 88px); align-items: start; }
 .questions { grid-area: 2 / 1; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.questions p { font-weight: 600; color: var(--soft); }
+.questions label + p { margin-top: .5rem; }
 .questions label { display: flex; align-items: center; min-height: 3.25rem; padding: .6rem 1.4rem; border-radius: 1.7rem; background: var(--card); font-weight: 600; line-height: 1.25; letter-spacing: -.01em; cursor: pointer; }
 .questions label:hover { background: var(--accent-soft); }
-#q1:checked ~ .questions [for=q1], #q2:checked ~ .questions [for=q2], #q3:checked ~ .questions [for=q3], #q4:checked ~ .questions [for=q4] { background: var(--accent); color: var(--on); }
-#q1:focus-visible ~ .questions [for=q1], #q2:focus-visible ~ .questions [for=q2], #q3:focus-visible ~ .questions [for=q3], #q4:focus-visible ~ .questions [for=q4] { outline: 3px solid var(--ink); outline-offset: 3px; }
+#q1:checked ~ .questions [for=q1], #q2:checked ~ .questions [for=q2], #q3:checked ~ .questions [for=q3], #q4:checked ~ .questions [for=q4], #q5:checked ~ .questions [for=q5], #q6:checked ~ .questions [for=q6] { background: var(--accent); color: var(--on); }
+#q1:focus-visible ~ .questions [for=q1], #q2:focus-visible ~ .questions [for=q2], #q3:focus-visible ~ .questions [for=q3], #q4:focus-visible ~ .questions [for=q4], #q5:focus-visible ~ .questions [for=q5], #q6:focus-visible ~ .questions [for=q6] { outline: 3px solid var(--ink); outline-offset: 3px; }
 .answers { --in: clamp(18px, 2.2vw, 32px); grid-area: 1 / 2 / 3; align-self: stretch; display: grid; padding: var(--in); background: var(--bg); border-radius: 36px; box-shadow: var(--shadow); overflow: hidden; }
 .answer { grid-area: 1 / 1; display: grid; grid-template-rows: auto auto 1fr; gap: 14px; visibility: hidden; }
-#q1:checked ~ .answers .a1, #q2:checked ~ .answers .a2, #q3:checked ~ .answers .a3, #q4:checked ~ .answers .a4 { visibility: visible; }
+#q1:checked ~ .answers .a1, #q2:checked ~ .answers .a2, #q3:checked ~ .answers .a3, #q4:checked ~ .answers .a4, #q5:checked ~ .answers .a5, #q6:checked ~ .answers .a6 { visibility: visible; }
 .asked { justify-self: end; padding: .6em 1em; border-radius: 1.2em; border-bottom-right-radius: .3em; background: var(--accent-soft); }
 .say { padding: 20px 24px 22px; border-radius: 22px; background: var(--card); box-shadow: 0 1px 2px rgba(33, 28, 23, .05), 0 4px 12px rgba(33, 28, 23, .06); } /* short, so it ends above the picture */
 .say p { font-size: 1.5rem; font-size: clamp(1.35rem, 1.75vw, 1.7rem); font-weight: 700; line-height: 1.24; letter-spacing: -.012em; text-wrap: balance; }
@@ -136,19 +138,24 @@ img { display: block; max-width: 100%; height: auto; }
 .lands { justify-content: center; gap: clamp(24px, 6vw, 96px); }
 .lands ul { align-self: center; font-size: 1.35rem; font-size: clamp(1.35rem, 1.75vw, 1.7rem); font-weight: 700; line-height: 1.5; letter-spacing: -.03em; }
 .lands small { font-weight: 400; letter-spacing: 0; color: var(--soft); }
-/* nothing to show, so a place to write: the app's note */
-.blank { align-items: stretch; }
-.blank p { width: 100%; padding: 18px 24px; text-wrap: balance; border-radius: 22px; background: linear-gradient(var(--rule), var(--rule)) 50% calc(100% - 26px) / calc(100% - 48px) 2px no-repeat var(--note); }
+/* the nights of a month, one bar each */
+.nights, .earlier { flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 12px; }
+.nights svg { width: 100%; flex: 1; min-height: 0; fill: var(--accent); }
+.nights p { color: var(--soft); font-size: 1rem; text-align: center; }
+.earlier li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1.2rem; padding: .7rem .2rem; border-top: 2px solid var(--rule); }
+.earlier small { min-width: 7.5rem; color: var(--soft); } .earlier q { font-weight: 600; font-size: 1.2rem; }
+/* the app's note */
+.wide.note p { width: 100%; padding: 18px 24px; text-wrap: balance; border-radius: 22px; background: var(--note); }
 
 /* ---------- 8. years: one long strip of paper. --h is the height of the tallest picture, --k a picture's part of it, --a its width by its height ---------- */
 .years { padding-block: var(--part) 0; --h: var(--pic); }
 .years .head .lead { margin-top: .8em; }
 .picker { display: flex; align-items: center; gap: 12px; margin-block: 1.2rem 1.6rem; }
-.rule { position: relative; flex: 1; display: grid; grid-template-columns: repeat(7, 1fr); border-radius: 1.5rem; background: var(--field); }
+.rule { position: relative; flex: 1; display: grid; grid-template-columns: repeat(8, 1fr); border-radius: 1.5rem; background: var(--field); }
 .rule a { position: relative; z-index: 1; display: grid; place-items: center; min-height: 3rem; border-radius: 1.5rem; font: 700 1.4rem/1 var(--years); text-decoration: none; }
 .rule a:hover { text-decoration: underline; }
 /* the chosen year: a white field with the app's red edge, as where you ask yourself */
-.rule i { display: none; position: absolute; top: 0; bottom: 0; left: 0; width: 14.2857%; border: 2px solid var(--accent); border-radius: 1.5rem; background: var(--card); }
+.rule i { display: none; position: absolute; top: 0; bottom: 0; left: 0; width: 12.5%; border: 2px solid var(--accent); border-radius: 1.5rem; background: var(--card); }
 .js .rule i { display: block; }
 .step { flex: none; width: 3rem; height: 3rem; padding: 0; border: 2px solid var(--rule); border-radius: 50%; background: var(--card); color: inherit; cursor: pointer; }
 .step[hidden] { display: none; }
@@ -178,6 +185,44 @@ img { display: block; max-width: 100%; height: auto; }
 .trip ul { margin-top: .7rem; }
 .trip li { display: block; min-width: 0; padding: .4rem 0 .45rem; border-top: 2px solid var(--rule); font-size: 1.125rem; font-weight: 650; line-height: 1.25; }
 .trip li small { display: block; font-weight: 400; }
+
+#y2026 .view { width: 21rem; margin-top: auto; }
+
+/* ---------- 8b. ahead: what the phone app guesses, in the shapes it has there: the pink card with bars, a bet, and three guesses with ten dots each ---------- */
+.ahead { padding-top: var(--part); }
+.ahead .lead { margin: .8em 0 1.6em; max-width: 36em; text-wrap: pretty; }
+.guesses { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
+.side { display: grid; grid-template-rows: 1fr auto; gap: 24px; }
+.still, .bet, .dates { border-radius: 28px; padding: clamp(20px, 2.4vw, 36px); }
+.still { background: var(--accent-soft); }
+.bet, .dates { background: var(--card); box-shadow: var(--shadow); }
+.ahead h3 { font-size: 1.5rem; font-size: clamp(1.4rem, 2vw, 1.9rem); line-height: 1.16; }
+.ahead strong { font-weight: 700; color: var(--accent); letter-spacing: -.012em; }
+.still > p strong { display: block; margin-top: .5rem; font-size: 2.6rem; line-height: 1.15; }
+.still ul { display: grid; gap: .9rem; margin: 1.2rem 0; }
+.still li p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; }
+.still li b { font-weight: 650; }
+.still li i { display: block; height: 8px; margin-top: .35rem; border-radius: 4px; background: linear-gradient(var(--accent), var(--accent)) 0 0 / var(--p) 100% no-repeat rgba(130, 110, 95, .2); }
+.bet { display: flex; flex-direction: column; gap: 1.1rem; }
+.bet h3 + p { color: var(--soft); margin-top: -.6rem; }
+.lock { display: flex; gap: .8rem; }
+.lock svg { flex: none; width: 24px; height: 24px; margin-top: .1rem; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pick { display: flex; gap: 12px; }
+.pick label { flex: 1; display: grid; place-items: center; min-height: 3.5rem; border-radius: 99em; background: var(--field); font-size: 1.2rem; font-weight: 650; cursor: pointer; }
+.pick label:hover { background: var(--accent-soft); }
+#more:checked ~ .pick [for=more], #less:checked ~ .pick [for=less] { background: var(--accent); color: var(--on); }
+#more:focus-visible ~ .pick [for=more], #less:focus-visible ~ .pick [for=less] { outline: 3px solid var(--ink); outline-offset: 3px; }
+.closed { display: grid; margin-top: auto; padding: 1rem 1.2rem; border-radius: 20px; background: var(--note); }
+.closed p { grid-area: 1 / 1; align-self: center; }
+.closed .more, .closed .less { visibility: hidden; font-weight: 650; }
+#more:checked ~ .closed .none, #less:checked ~ .closed .none { visibility: hidden; }
+#more:checked ~ .closed .more, #less:checked ~ .closed .less { visibility: visible; }
+.dates { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.dates li { display: flex; flex-direction: column; } .dates p { font-size: 1rem; line-height: 1.35; }
+.dates strong { font-size: 1.9rem; font-size: clamp(1.6rem, 2.3vw, 2.2rem); line-height: 1.2; }
+.dots { display: flex; gap: 4px; margin-top: auto; padding: .7rem 0 .3rem; }
+.dots b { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); } .dots .no { background: var(--line); }
+.limits { margin-top: 1.6rem; max-width: 44em; }
 
 /* ---------- 9. people: the picture on one side, their words on the other, as messages look in the app ---------- */
 .people { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: clamp(32px, 5vw, 88px); max-width: 1400px; margin-inline: auto; padding: var(--part) var(--pad); }
@@ -308,6 +353,7 @@ main.text .date { opacity: .8; margin: 1.2em 0 2em; }
   .ask fieldset { grid-template: none / minmax(0, 1fr); gap: 1.4rem; }
   .questions, .answers { grid-area: auto; }
   .questions { flex-flow: row wrap; gap: 8px; }
+  .questions p { flex: 1 1 100%; } .questions label + p { margin-top: .3rem; }
   .questions label { min-height: 44px; padding: .5rem 1rem; border-radius: 1.4rem; font-size: 1rem; }
   .answers { --in: 16px; border-radius: 30px; }
   .answer { gap: 12px; }
@@ -317,11 +363,11 @@ main.text .date { opacity: .8; margin: 1.2em 0 2em; }
   /* the cat on her cushion is the widest: she fills the page, and the others are as high as she is */
   .wide { --t: min((var(--col) - 32px) / 1.94, var(--pic) * .8); }
   .lands { justify-content: space-between; gap: 12px; padding-inline: 4px; }
-  .blank p { padding: 14px 18px; background-size: calc(100% - 36px) 2px; }
+  .wide.note p { padding: 14px 18px; }
 
   .picker { margin-block: 1rem 1.5rem; }
   .js .step { display: none; }
-  .rule a { font-size: 1.14rem; }
+  .rule a { font-size: 1.1rem; }
   .rule a:hover { text-decoration: none; }
   /* on a phone one year fills the screen. Two years take two screens: Lisbon and what she wrote there, Mira and what she looks at */
   .road > li { min-width: 0; padding: 0 5vw; } /* wide enough that the next year stays outside the screen */
@@ -336,6 +382,12 @@ main.text .date { opacity: .8; margin: 1.2em 0 2em; }
   .far .told { align-self: flex-start; }
   .told h3 { font-size: 3.4rem; }
   .told > div { margin-top: .6rem; }
+
+  #y2026 .view { width: min(90vw, 26rem); }
+
+  .ahead .lead { margin-bottom: 1.4rem; }
+  .guesses { grid-template-columns: minmax(0, 1fr); gap: 16px; } .side { gap: 16px; }
+  .still, .bet, .dates { border-radius: 24px; padding: 20px; }
 
   .people { grid-template-columns: minmax(0, 1fr); row-gap: 1.6rem; }
   .table figure { margin-top: 1.4rem; }
@@ -383,11 +435,15 @@ main.text .date { opacity: .8; margin: 1.2em 0 2em; }
   .stage .phone { display: none; }
 }
 @media (max-width: 599px) {
+  .dates { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .dates li + li { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+  .picker { padding-inline: 10px; }
+  .rule a { font-size: 1rem; }
   .button { width: 100%; padding-inline: .8rem; }
   .ways { gap: 10px; }
 }
 @media (max-width: 360px) {
-  .rule a { font-size: 1rem; }
+  .rule a { font-size: .82rem; }
   .bar-top .wrap { column-gap: .4rem; }
   .bar-top nav a { padding: 0 .35rem; font-size: .92rem; }
   .bar-top nav { margin-right: -.35rem; }
@@ -422,8 +478,8 @@ main.text .date { opacity: .8; margin: 1.2em 0 2em; }
   /* the answer: the words first, then its picture opens from the left */
   @keyframes say { from { opacity: 0; transform: translateY(18px); } }
   @keyframes open { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
-  #q1:checked ~ .answers .a1 .say, #q2:checked ~ .answers .a2 .say, #q3:checked ~ .answers .a3 .say, #q4:checked ~ .answers .a4 .say { animation: say .34s cubic-bezier(.16, .84, .3, 1) backwards; }
-  #q1:checked ~ .answers .a1 .wide, #q2:checked ~ .answers .a2 .wide, #q3:checked ~ .answers .a3 .wide, #q4:checked ~ .answers .a4 .wide { animation: open .5s .12s cubic-bezier(.5, 0, .2, 1) backwards; }
+  #q1:checked ~ .answers .a1 .say, #q2:checked ~ .answers .a2 .say, #q3:checked ~ .answers .a3 .say, #q4:checked ~ .answers .a4 .say, #q5:checked ~ .answers .a5 .say, #q6:checked ~ .answers .a6 .say { animation: say .34s cubic-bezier(.16, .84, .3, 1) backwards; }
+  #q1:checked ~ .answers .a1 .wide, #q2:checked ~ .answers .a2 .wide, #q3:checked ~ .answers .a3 .wide, #q4:checked ~ .answers .a4 .wide, #q5:checked ~ .answers .a5 .wide, #q6:checked ~ .answers .a6 .wide { animation: open .5s .12s cubic-bezier(.5, 0, .2, 1) backwards; }
   /* what comes together when it's first seen (site.js puts .wait on it, and takes it away) */
   /* Pixel blinks under the sofa when you get there */
   @keyframes blink { 0%, 88%, 100% { transform: scaleY(0); } 92%, 95% { transform: scaleY(1); } }
@@ -447,7 +503,7 @@ main.text .date { opacity: .8; margin: 1.2em 0 2em; }
   .hero .words, .ask, .yours, .hard .wrap, .start .wrap { padding-block: 10pt; }
   .hard { display: block; min-height: 0; padding: 0; } .people .table, .people .words { padding: 8pt var(--pad); } .table img { width: 50%; }
   .answers { display: block; } .answer { visibility: visible; display: block; } .wide, .wide.low { height: auto; margin: 0; justify-content: flex-start; } .wide img { height: 90pt !important; width: auto; }
-  .questions { margin-bottom: 8pt; } .questions label { min-height: 0; padding: 2pt 0 !important; border: 0 !important; font-size: 11pt; } .blank { height: auto; border: 0; }
+  .questions { margin-bottom: 8pt; } .questions label { min-height: 0; padding: 2pt 0 !important; border: 0 !important; font-size: 11pt; }
   .road { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8pt; padding: 0 var(--pad); overflow: visible; }
   .road > li, #y2021 { display: block; min-width: 0; padding: 0; } .view { width: auto; margin: 0; } .view img { height: 110pt; width: auto !important; max-width: 100%; object-fit: contain; object-position: 0 100%; } .trip { margin-top: 6pt; } .told { position: static; display: block; width: auto; min-height: 0; padding: 4pt 0; opacity: 1 !important; visibility: visible !important; }
   .view img { transform: none !important; }

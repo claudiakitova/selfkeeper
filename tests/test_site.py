@@ -82,7 +82,7 @@ class Site(unittest.TestCase):
             said.update(f"{title}: {text}" for _, title, text in notes if text)
         for _, posts in life["files"]["posts"]:  # one whole sentence of a post may stand alone
             for post in posts:
-                said.update(re.findall(r"[^.!?]+[.!?]", post[2]))
+                said.update(one.strip() for one in re.findall(r"[^.!?]+[.!?]", post[2]))
         page = (self.out / "index.html").read_text(encoding="utf-8")
         quotes = [html.unescape(re.sub(r"<[^>]+>", "", quote)) for quote in re.findall(r"<q>(.*?)</q>", page, re.S)]
         self.assertGreater(len(quotes), 15)
