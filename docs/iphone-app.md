@@ -2,7 +2,7 @@
 
 Selfkeeper for iPhone puts your life together in one place: your photos, chats, posts and music, month by month, with where you lived, your trips, the people you talked to, and notes in your own words. It gives you one memory a day, shows who you're in touch with now and what's coming up, and answers questions about your life. Selfkeeper sends nothing anywhere; the phone's own backup, if it's on, copies what the app keeps to iCloud. The code is in [`mobile/`](../mobile/).
 
-<p align="center"><img src="images/iphone-app.png" alt="The phone app with a made-up life, as it looked before the four tabs" width="800"></p>
+<p align="center"><img src="images/iphone-app.png" alt="Six screens of the phone app with a made-up life: Me, Today, My story, a trip, Grandpa and My 2027" width="800"></p>
 
 This page is the way from here to the App Store, step by step. Steps 1 and 2 are free. You can stop after any step.
 
