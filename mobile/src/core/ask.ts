@@ -9,6 +9,7 @@
 // reply of mine with the message before it, as a record of the kind "chat".
 
 import { danger, helpText } from './danger.ts';
+import { careOfDay, caredBy, daysOf, type Dated } from './care.ts';
 import { span, thousands, when, whole } from './dates.ts';
 import { homeRuns, mostCommon, sleepLine, stepsLine, type Life, type Note } from './life.ts';
 import type { Counter, FileLife } from './readers.ts';
@@ -24,6 +25,10 @@ export type Entry = {
   text: string;
   /** a month of my mood diary: its days with their moods (moods.ts) */
   moods?: [day: string, mood: string][];
+  /** a chat: the day they wrote when I answered on another day, or null when it isn't known (theirday.ts) */
+  wrote?: string | null;
+  /** their words: the day I answered when it was another one */
+  replied?: string;
 };
 
 export const NO_ANSWER = "The records don't say.";
@@ -69,9 +74,9 @@ const listened = (minutes: number) => (minutes < 60 ? `${whole(minutes)} min` : 
  */
 export function records(files: FileLife, life: Pick<Life, 'trips' | 'months'> & Partial<Pick<Life, 'homes'>>, notes: Note[] = [], chats = true): Entry[] {
   const out: Entry[] = [];
-  const add = (day: string, kind: string, text: string) => {
+  const add = (day: string, kind: string, text: string, wrote?: string | null) => {
     const line = squash(text);
-    if (day && line) out.push({ day, kind, text: line });
+    if (day && line) out.push(wrote === undefined ? { day, kind, text: line } : { day, kind, text: line, wrote });
   };
 
   for (const note of notes) add(note.date, 'my note', note.note ? `${note.title}: ${note.note}` : note.title);
@@ -88,7 +93,7 @@ export function records(files: FileLife, life: Pick<Life, 'trips' | 'months'> & 
   for (const items of files.comments.values()) for (const [day, where, text] of items) add(day, 'comment', `${where}: ${text}`);
   for (const days of files.periods.values()) for (const day of days) add(day, 'period', 'Period started');
   for (const items of files.asked.values()) for (const [day, title] of items) add(day, 'AI chat', title);
-  if (chats) for (const [day, person, said, reply] of files.replies) add(day, 'chat', `${person}: “${said}” Me: “${reply}”`);
+  if (chats) for (const [day, person, said, reply, wrote] of files.replies) add(day, 'chat', `${person}: “${said}” Me: “${reply}”`, wrote);
   for (const [month, queries] of files.searches) {
     add(month, 'searches', `Searched for ${mostCommon(queries, 12).map(([query]) => query).join('; ')}`);
   }
@@ -135,7 +140,14 @@ export function records(files: FileLife, life: Pick<Life, 'trips' | 'months'> & 
 
 /** "Mar 14, 2021 · my note · Met Leo: At Anna's birthday party." */
 export function line(entry: Entry): string {
-  return `${when(entry.day)} · ${entry.kind} · ${entry.text}`;
+  return `${when(entry.day)} · ${entry.kind} · ${textOf(entry)}`;
+}
+
+/** A line's words as they are shown: a message written the day before my answer says its own day ("Mom, Jul 2, 2025:
+ * “Good night” Me: “Good night!”"; ask.py: text_of). `date` says a day in the screen's language. */
+export function textOf(entry: Entry, date: (day: string) => string = when): string {
+  const cut = entry.wrote ? entry.text.indexOf(': “') : -1;
+  return cut < 0 ? entry.text : `${entry.text.slice(0, cut)}, ${date(entry.wrote as string)}${entry.text.slice(cut)}`;
 }
 
 // ---------- search ----------
@@ -768,6 +780,10 @@ function onTime(day: string, years: Set<string>, months: Set<number>, spans: [nu
   return (years.size > 0 || months.size > 0) && (!years.size || inYear) && (!months.size || inMonth);
 }
 
+/** onTime for a line: a chat counts on the day they wrote too, when I answered on another (ask.py: record_on_time). */
+const lineOnTime = (entry: Entry, years: Set<string>, months: Set<number>, spans: [number, number][]) =>
+  onTime(entry.day, years, months, spans) || (!!entry.wrote && onTime(entry.wrote, years, months, spans));
+
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 /** "A", "A and B", "A, B and C". */
@@ -897,7 +913,7 @@ export function outsideTime(chosen: Entry[], question: string, today?: string): 
   if (!label || !chosen.length) return null;
   const { years, months, spans } = datesIn(question, today);
   const numbered = spans.map(([first, last]) => [monthNumber(first), monthNumber(last)] as [number, number]);
-  return chosen.some((entry) => onTime(entry.day, years, months, numbered)) ? null : label;
+  return chosen.some((entry) => lineOnTime(entry, years, months, numbered)) ? null : label;
 }
 
 /** The months some record covers, chat lines aside, kept for a list of records (ask.py: covered). */
@@ -1623,7 +1639,7 @@ function ranked(found: Entry[], question: string, chat = false, today?: string, 
     let onDate = false;
     let far = 0.2;
     if (dated) {
-      onDate = onTime(entry.day, years, months, spans);
+      onDate = lineOnTime(entry, years, months, spans);
       if (nearTo.length && !onDate) {
         // the further from the time asked, the lower
         const [first, last] = monthsOf(entry.day);
@@ -1990,21 +2006,13 @@ export const outOfTouch = (marks: Marks, name: string) => marks.gone.has(name) |
 /** The line that says someone has died, in my words ("Grandpa died in March 2026."), or null when I didn't say so. */
 export const goneSaid = (marks: Marks, name: string): string | null => marks.gone.get(name) ?? null;
 
-/** The care marks a day, month or year falls in: its month's and its year's ("2021-03" and "2021"). */
-function careOfDay(care: Set<string>, day: string): string[] {
-  const out: string[] = [];
-  if (day.length >= 7 && care.has(day.slice(0, 7))) out.push(day.slice(0, 7));
-  if (care.has(day.slice(0, 4))) out.push(day.slice(0, 4));
-  return out;
-}
-
 /**
  * What a question leaves out of what Ask offers: a record from a year or month I handle with care, unless the question
  * names that time or a time inside it ("in 2021" names a year in care, and "in March 2021" names March of it; "in 2021"
- * doesn't name March 2021 when March has its own mark). Null when I marked no time: then nothing is looked at, so a
+ * doesn't name March 2021 when March has its own mark). A talk is left out for either of its two days. Null when I marked no time: then nothing is looked at, so a
  * life with no care marks costs nothing.
  */
-export function careHidden(marks: Marks, question: string, today?: string): ((entry: Pick<Entry, 'day'>) => boolean) | null {
+export function careHidden(marks: Marks, question: string, today?: string): ((entry: Dated) => boolean) | null {
   if (!marks.care.size) return null;
   const { times } = timesIn(question, today);
   const named = new Set<string>();
@@ -2012,23 +2020,29 @@ export function careHidden(marks: Marks, question: string, today?: string): ((en
     const [first, last] = monthsOf(time);
     if (times.some(([, from, until]) => first <= from && until <= last)) named.add(time);
   }
-  return (entry) => careOfDay(marks.care, entry.day).some((time) => !named.has(time));
+  return (entry) => daysOf(entry).some((day) => careOfDay(marks.care, day).some((time) => !named.has(time)));
 }
 
-/** What a question names: the people and places in it (with their other spellings, "Аня" for Anna) and any other name
- * it writes with a capital ("Did I ever go to Mars?"), as the search stems them. A line must have one of them to be
- * what I asked for by name. Not a common word ("birthday", "happy"), a time, or a selecting word ("most", "who"). */
-function askedWords(found: Entry[], given: string, today?: string): Set<string> {
+/** Whether a line from a time in care is what I asked for all the same: it has a place or another name the question names
+ * ("Did I ever go to Mars?"), or a person it names and what I asked about them ("when did I meet Leo" asks for "Met Leo").
+ * A person's name alone is not enough for anything but how much we wrote, and never a chat: "Leo" and "what did Leo write"
+ * don't ask for what was said in a time I handle with care. Words are as the search stems them, with other spellings. */
+function askedFor(found: Entry[], given: string, today?: string): (entry: Entry) => boolean {
   const { question } = corrected(found, given, today);
   const reading = read(question, today);
   const { names, alts } = peopleIn(reading, prepare(parts(found).rest));
-  const out = new Set(specific(question).names);
+  const [people, own, other] = [new Set<string>(), new Set<string>(), new Set<string>()];
   reading.own.forEach((word, n) => {
-    if (!names[n]?.size && !reading.places[n]) return;
-    out.add(word);
-    for (const alt of [...(alts[n] ?? []), ...(reading.alts[n] ?? [])]) out.add(alt);
+    const into = names[n]?.size ? people : reading.places[n] ? other : own;
+    for (const one of [word, ...(alts[n] ?? []), ...(reading.alts[n] ?? [])]) into.add(one);
   });
-  return out;
+  for (const name of specific(question).names) if (!people.has(name)) other.add(name);
+  return (entry) => {
+    if (entry.kind === 'chat') return false;
+    const said = words(entry.text);
+    if (said.some((word) => other.has(word))) return true;
+    return said.some((word) => people.has(word)) && (entry.kind === 'person' || entry.kind === 'messages' || said.some((word) => own.has(word)));
+  };
 }
 
 /**
@@ -2128,7 +2142,7 @@ export function fitting(found: Entry[], question: string, chars = Infinity, limi
  * a question whose answer is in a year or month I handle with care: each is offered without my asking. */
 export function examples(life: Pick<Life, 'people' | 'trips' | 'years'>, first?: string, found: Entry[] = [], marks: Marks = NO_MARKS): string[] {
   const out: string[] = [];
-  const cared = (day: string) => careOfDay(marks.care, day).length > 0;
+  const cared = caredBy(marks);
   const person = life.people.find((p) => !p.group && !outOfTouch(marks, p.name) && !cared(p.first));
   // `first` is a question chosen for a life: offered only when the line that answers it is not in a time in care
   const answersIn = (question: string) => rank(found, question, 1)[0]?.day ?? '';
@@ -2223,12 +2237,12 @@ export async function answer(
   const backing = said?.records ?? [];
   // my marks (phone-only): what the answer shows, and what a model is given, leaves out what I didn't ask for. Nobody
   // is left out for a mark (Dec 21, 2026); someone who has died is said so. A line from a time in care shows only when the question names that time, or
-  // when the line has the question's own words ("when did I meet Leo" asks for "Met Leo", whenever it was); never as
+  // when the line is what I asked for ("when did I meet Leo" asks for "Met Leo", whenever it was: askedFor); never as
   // the closest in time, the same season earlier, the latest, or a row under a count.
   const people = marks.gone.size > 0;
   const care = careHidden(marks, question, today);
-  const asked = care ? askedWords(found, question, today) : null;
-  const hide = care && asked ? (entry: Entry) => care(entry) && !words(entry.text).some((word) => asked.has(word)) : null;
+  const asked = care ? askedFor(found, question, today) : null;
+  const hide = care && asked ? (entry: Entry) => care(entry) && !asked(entry) : null;
   const shown = people || hide ? shownWith(marks, hide) : (entries: Entry[]) => entries;
   const first = (entries: Entry[]) => shown([...backing, ...related(found, question, said, entries, today).filter((entry) => !backing.includes(entry))]);
   const top = first(rank(found, question, 5, then, marks)).slice(0, 5);

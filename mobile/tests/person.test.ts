@@ -105,11 +105,11 @@ test('the busiest months are left out when they all have the same count', () => 
 });
 
 test('my last answers say what they are, never "lately", and lead with my words', () => {
-  // Dec 13: "What I wrote to Daniel lately" showed Nov 17, 2023 though our last message was Jun 25, 2024
+  // Dec 13: "What I wrote to Daniel lately" showed November 2023 though our last message was Jun 25, 2024
   const daniel = who('Daniel Ross');
   assert.equal(repliesHeading(daniel), 'More of my replies to Daniel');
   assert.equal(repliesHeading(leo, false), 'My replies to Leo');
-  assert.equal(lastReplies(found, daniel)[0].day, '2023-11-17');
+  assert.equal(lastReplies(found, daniel)[0].day, '2023-11-16');
   assert.ok(!/lately/.test(repliesHeading(daniel)));
   // their message is the small line under my answer, saying what it answered
   assert.equal(answeredLine({ person: 'Anna Berg', said: 'cake on Sunday?' }), 'In answer to Anna: cake on Sunday?');

@@ -52,11 +52,14 @@ test('my marks are read from my words, a colon in a name kept', () => {
 
 test('who I lost touch with never names someone who has died; someone I keep out of Today is named like anyone', async () => {
   assert.equal(said(await ask("who haven't I talked to in a while", NO_MARKS)), "I haven't written with Daniel Ross since Jun 25, 2024. Group chats are left out.");
+  // photos and notes go on by themselves: only my chats say where my chats end
+  const newer = await answer([...found, { day: '2026-12-12', kind: 'note', text: 'Snow at last' }], 'who did I lose touch with', undefined, Infinity, 30, today, NO_MARKS);
+  assert.equal(said(newer), "I haven't written with Daniel Ross since Jun 25, 2024. Group chats are left out.");
   // the owner's decision, Dec 21, 2026: "Keep X out of Today" only means the app never brings X up by itself
   const lost = await ask("who haven't I talked to in a while");
   assert.equal(said(lost), "I haven't written with Daniel Ross since Jun 25, 2024. Group chats are left out.");
   const gone = marksOf(withMine({}, mineKey.personGone('Daniel Ross'), 'yes'));
-  assert.equal(said(await ask("who haven't I talked to in a while", gone)), 'I wrote with everyone else in my chats in my last three months of data. Group chats are left out.');
+  assert.equal(said(await ask("who haven't I talked to in a while", gone)), 'I wrote with everyone else in my chats in the last three months they cover. Group chats are left out.');
   assert.doesNotMatch(said(await ask('с кем я давно не переписывалась', gone)), /Daniel/);
 });
 

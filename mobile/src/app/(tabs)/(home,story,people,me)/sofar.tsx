@@ -9,7 +9,7 @@ import { count, span, when } from '../../../core/dates.ts';
 import { tripPlaces } from '../../../core/life.ts';
 import { endsLine, keptKinds, soFarShown } from '../../../core/me.ts';
 import { lifeSoFar } from '../../../core/moments.ts';
-import { dataEnd } from '../../../core/today.ts';
+import { copiesEnd, dataEnd } from '../../../core/today.ts';
 import { goTo } from '../../../ui/go';
 import { Button, Card, Group, Row, Screen, T, type IconName } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
@@ -30,10 +30,14 @@ const LOOK: Record<string, [IconName, Hue]> = {
 };
 
 export default function SoFar() {
-  const { life, photos, today, mine } = useLife();
+  const { life, files, photos, today, mine } = useLife();
   const all = useMemo(() => (life ? lifeSoFar(life, photos) : null), [life, photos]);
   const sofar = useMemo(() => (all ? { ...all, ...soFarShown(all, mine) } : null), [all, mine]);
-  const ends = useMemo(() => (life ? endsLine(dataEnd(life, today), keptKinds(life)) : null), [life, today]);
+  const ends = useMemo(() => {
+    if (!life) return null;
+    const lastPhoto = [...life.photosByDay.keys()].reduce((last, day) => (day > last && day <= today ? day : last), '');
+    return endsLine(copiesEnd(life, today, files.held) ?? dataEnd(life, today), keptKinds(life), lastPhoto);
+  }, [life, files, today]);
   if (!life) return <Loading />;
   if (!sofar) {
     return (

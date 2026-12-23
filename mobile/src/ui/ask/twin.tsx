@@ -93,6 +93,7 @@ export function Past({ examples, lang = 'en' }: { examples: Pair[]; lang?: Lang 
   const [all, setAll] = useState(false);
   const shown = all ? examples : examples.slice(0, 3);
   const say = twinWords(lang, MODEL_NAME);
+  const wrote = (pair: Pair) => (pair.wrote ? dateIn(lang, when(pair.wrote)) : '');
   return (
     <>
       <Group>
@@ -102,10 +103,10 @@ export function Past({ examples, lang = 'en' }: { examples: Pair[]; lang?: Lang 
               key={`${pair.day}${pair.person}${i}`}
               accessible
               role="listitem"
-              accessibilityLabel={`${say.theyWrote(pair.person, pair.said)}. ${say.answered(dateIn(lang, when(pair.day)))}: ${pair.reply}.`}
+              accessibilityLabel={`${say.theyWrote(pair.person, pair.said, wrote(pair))}. ${say.answered(dateIn(lang, when(pair.day)))}: ${pair.reply}.`}
               style={[styles.past, { borderBottomWidth: i === shown.length - 1 ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line }]}
             >
-              <T kind="small" soft>{say.theyWrote(pair.person, pair.said)}</T>
+              <T kind="small" soft>{say.theyWrote(pair.person, pair.said, wrote(pair))}</T>
               <Text selectable style={[type.body, { color: c.ink }]}>
                 {pair.reply}
               </Text>

@@ -22,7 +22,6 @@ export function stretch(months: Iterable<string>, what: string): string {
 
 type Piece = { words: string; see: See };
 const STORY: See = { to: 'story' };
-const CHATS = ['Telegram chats', 'WhatsApp chats', 'Messenger chats', 'Instagram chats', 'text messages', 'emails I sent'];
 
 /** "38 people" or a name, for whoever isn't a group or a bare number. */
 function who(names: string[]): { words: string; see: See } {
@@ -33,32 +32,21 @@ function who(names: string[]): { words: string; see: See } {
   return { words: groups ? count(groups, 'group') : 'numbers without a name', see: { to: 'people' } };
 }
 
-/**
- * The people and months that weren't here before. When a person had messages in that month already, they are new if this
- * is the first file from its app, or if they are later or earlier than any I had with that person; otherwise the file
- * may only repeat them, and `again` says no more than that.
- */
-function chats(before: FileLife, now: FileLife): { piece: Piece | null; again: Piece | null } {
-  const firstOfApp = CHATS.some((app) => (now.read.get(app) ?? 0) > 0 && !before.read.get(app));
-  const [people, months, repeated] = [new Set<string>(), new Set<string>(), new Set<string>()];
+/** The people and months with messages that weren't here before. Copies that repeat each other count once (core/copies.ts),
+ * so a month that has more messages than it had is news, even if I knew the month. */
+function chats(before: FileLife, now: FileLife): Piece | null {
+  const [people, months] = [new Set<string>(), new Set<string>()];
   for (const [month, talk] of now.talk) {
     const had = before.talk.get(month);
     for (const [name, n] of talk) {
       if (n <= (had?.get(name) ?? 0)) continue;
-      const [old, card] = [before.people.get(name), now.people.get(name)];
-      const beyond = !old || !card || (card.last > old.last && card.last.startsWith(month)) || (card.first < old.first && card.first.startsWith(month));
-      if (!had?.has(name) || firstOfApp || beyond) {
-        people.add(name);
-        months.add(month);
-      } else repeated.add(name);
+      people.add(name);
+      months.add(month);
     }
   }
-  const piece = people.size ? who([...people]) : null;
-  const more = repeated.size ? who([...repeated]) : null;
-  return {
-    piece: piece && { words: `${stretch(months, 'chats')} with ${piece.words}`, see: piece.see },
-    again: more && { words: more.words, see: more.see },
-  };
+  if (!people.size) return null;
+  const { words, see } = who([...people]);
+  return { words: `${stretch(months, 'chats')} with ${words}`, see };
 }
 
 type Lists = 'posts' | 'stories' | 'comments' | 'books' | 'kept' | 'asked' | 'work' | 'notes' | 'calendar' | 'moods' | 'periods';
@@ -100,7 +88,7 @@ function pieces(before: FileLife, now: FileLife): Piece[] {
     const months = newMonths(before, now, key);
     add(months.length ? stretch(months, what) : null);
   };
-  const talked = chats(before, now).piece;
+  const talked = chats(before, now);
   if (talked) out.push(talked);
   running('visits', 'places I was');
   things('posts', 'post');
@@ -141,8 +129,6 @@ export function whatCame(before: FileLife, now: FileLife, replaced = false): Cam
     const { see } = found[0];
     return { line: `${replaced ? 'New since the last file' : 'In'}: ${joined(words)}.`, see, button: button(see) };
   }
-  const { again } = chats(before, now);
-  if (again && !replaced) return { line: `In: chats with ${again.words}, from months I had already.`, see: again.see, button: button(again.see) };
   return {
     line: replaced ? 'The newer file is in. It has nothing new since the last one.' : 'The file is in, but Selfkeeper found nothing new in it.',
     see: null,

@@ -6,8 +6,9 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { Image } from 'expo-image';
 import { Platform } from 'react-native';
 
+import { localDay } from '../core/dates.ts';
 import { bump, suffixOf, wanted, type Counter, type ExportFile } from '../core/readers.ts';
-import { HOLDS, isTemporaryCopy, NOT_READ, NOT_READING, readingFrom, room, takeZip, temporaryFolder, TOO_BIG, TOO_MUCH, type Reading } from '../core/reading.ts';
+import { HOLDS, isTemporaryCopy, nameFor, NOT_READ, NOT_READING, readingFrom, renumbered, room, takeZip, temporaryFolder, TOO_BIG, TOO_MUCH, type Reading } from '../core/reading.ts';
 import type { ZipSource } from '../core/zip.ts';
 import { load, save } from './store';
 
@@ -26,7 +27,7 @@ function folder(): Directory {
 }
 
 export async function loadDownloads(): Promise<Download[]> {
-  return load<Download[]>('downloads', []);
+  return renumbered(await load<Download[]>('downloads', []));
 }
 
 /** The system's picker, for one or more files from Files, iCloud Drive or another app's folder. */
@@ -76,8 +77,7 @@ export async function addDownload(
   existing: Download[],
   progress: (done: number, total: number) => void,
 ): Promise<Download> {
-  let label = file.name;
-  for (let n = 2; existing.some((d) => d.label === label); n++) label = `${file.name} (${n})`;
+  const label = nameFor(file.name, existing.map((d) => d.label));
   const dir = new Directory(folder(), id);
   dir.create({ intermediates: true, idempotent: true });
   const left: Counter = new Map();
@@ -115,7 +115,7 @@ export async function addDownload(
     dir.delete();
     throw error;
   }
-  return { id, label, added: new Date().toISOString().slice(0, 10), files, left: [...left] };
+  return { id, label, added: localDay(Date.now()), files, left: [...left] };
 }
 
 /** Whether this is a file I added before, to the last byte: its parts are the same size and have the same contents. */

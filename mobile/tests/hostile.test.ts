@@ -43,7 +43,7 @@ const SAID: [question: string, first: string][] = [
   ['Tell me about A Berg', "I don't know yet. I haven't said who A Berg is to me yet."],
   ['Tell me about May', "I don't know yet. I haven't said who May Lee is to me yet."],
   ['Tell me about Leo', 'On Feb 3, 2025 I wrote: A burger at a restaurant by the river. Leo was alive with stories.'],
-  ['Who is Anna?', "On Mar 14, 2021 I wrote: Met Leo: At Anna's birthday party."],
+  ['Who is Anna?', "I don't know yet. I haven't said who Anna Novak is to me yet."], // the line that names her is from 2021, in care
   ['Who is Grandpa?', "Grandpa was my mother's father, born in 1933. Grandpa died in March 2026."],
   ['Who was Ivan Petrovich?', "Grandpa was my mother's father, born in 1933. Grandpa died in March 2026."],
   ['What did May write to me?', 'May Lee wrote to me on Jun 3, 2025: “The gallery opens in May”'],

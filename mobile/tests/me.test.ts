@@ -75,14 +75,14 @@ test('progress in a line, and the next step in a sentence', () => {
 });
 
 test('the parts by where they stand: waiting first, the quick ones first among what I can do now', () => {
-  const b = building(new Map([['WhatsApp chats', 3]]), false, { google: { status: 'asked', on: '2026-12-01' }, netflix: { status: 'skip', on: '2026-12-01' } });
+  const b = building(new Map([['WhatsApp chats', 3]]), false, { google: { status: 'asked', on: '2026-12-01' }, x: { status: 'skip', on: '2026-12-01' } });
   const groups = stages(b);
   assert.deepEqual(groups.map((g) => g.stage), ['asked', 'now', 'computer', 'in', 'skip']);
   assert.deepEqual(groups[0].parts.map((p) => p.id), ['google']);
   const now = groups[1].parts.map((p) => p.id);
-  assert.deepEqual(now.slice(0, 3), ['photos', 'timeline', 'goodreads']);
+  assert.deepEqual(now.slice(0, 3), ['photos', 'timeline', 'netflix']);
   assert.ok(!now.includes('telegram'));
-  assert.deepEqual(groups[2].parts.map((p) => p.id), ['telegram']);
+  assert.deepEqual(groups[2].parts.map((p) => p.id), ['telegram', 'linkedin', 'goodreads']);
   assert.deepEqual(groups[3].parts.map((p) => p.id), ['whatsapp']);
   // every part is in exactly one group
   assert.equal(groups.flatMap((g) => g.parts).length, SOURCES.length + 1);
@@ -187,6 +187,8 @@ test('where my data ends, and the kinds that end sooner, said once', () => {
   );
   assert.equal(endsLine(null, []), null);
   assert.equal(endsLine('2025-08-28', []), 'My data runs to Aug 28, 2025.');
+  assert.equal(endsLine('2025-08-28', [], '2026-12-12'), 'My data runs to Aug 28, 2025, and my photos to Dec 12, 2026.');
+  assert.equal(endsLine('2025-08-28', [], '2025-08-30'), 'My data runs to Aug 28, 2025.');
 });
 
 test('My life so far: a first or most my marks keep out is left out, never replaced by the next one', () => {

@@ -26,7 +26,7 @@ The tests need nothing but Node 22.
 
 | Folder | What's in it |
 |---|---|
-| `src/core/` | Plain TypeScript with no phone code, tested with Node: the export readers (`readers.ts`), zips of any size (`zip.ts`), Python-like text and CSV (`text.ts`), places, homes and trips (`places.ts`), the timeline (`life.ts`), On this day, life so far, lately and coming up (`moments.ts`), Ask's records, search and answer check (`ask.ts`), How I think (`think.ts`), What made me well (`well.ts`), the twin's past replies, voice notes and reply check (`twin.ts`), the made-up life and the list of services. |
+| `src/core/` | Plain TypeScript with no phone code, tested with Node: the export readers (`readers.ts`), what makes two copies of an export count once (`copies.ts`), how far each service goes and what a newer copy brought (`newer.ts`), zips of any size (`zip.ts`), Python-like text and CSV (`text.ts`), places, homes and trips (`places.ts`), the timeline (`life.ts`), On this day, life so far, lately and coming up (`moments.ts`), Ask's records, search and answer check (`ask.ts`), How I think (`think.ts`), What made me well (`well.ts`), the twin's past replies, voice notes and reply check (`twin.ts`), the made-up life and the list of services. |
 | `src/data/` | The phone: reading the photo library, taking in downloads from Files (`imports.ts`), keeping JSON files in the app's folder, loading the town list, and Mira's made-up life (`sample-life.json`, made by `npm run sample`). |
 | `src/ui/` | Shared pieces: the colors, text, cards, buttons, and the state every screen shares (`LifeContext`). |
 | `src/app/` | The screens, one file each ([Expo Router](https://docs.expo.dev/router/introduction/)): the four tabs in `(tabs)/` (Today, My story, People, Me), each in its own folder, and beside them `(home,story,people,me)/` with the screens that open inside every tab with the tab bar still showing (a year, a month, a person, Ask, Add to my digital self and the rest). A photo, a note and How Selfkeeper works are outside `(tabs)/` and cover the whole screen. The first screen, before anything is read, is in `src/ui/start.tsx` and `src/ui/intro.tsx`. |
@@ -41,6 +41,7 @@ The readers, places and timeline rules are ports of [`toolkit/lifekeeper/lifekee
 
 - every case in the toolkit's own format tests (`tests/test_page.py`), with the files each test writes, picked up automatically;
 - the demo person's whole folder of exports, and her trips;
+- pairs of overlapping copies of the same exports (`tests/newer_life.py`): a whole newer one, only the last six months, one with things deleted, a second account, renamed people, another time zone;
 - Ask (`ask.py`) on the demo person's life: every record it makes, the ones it finds for 25 questions, what a model is sent, and how a model's answer is checked;
 - the twin (`twin.py`) on her chats: her replies to the messages most like 15 new ones, how she writes, what a model is sent, and how its reply is checked;
 - thousands of locations and made-up years of travel.

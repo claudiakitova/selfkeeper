@@ -158,7 +158,7 @@ class Databases(unittest.TestCase):
         life = lifekeeper.build(self.root, ["Mira"])
         self.assertEqual(life.people["Anna Berg"]["messages"], 5)
         self.assertEqual(life.people["Daniel"]["messages"], 2)
-        self.assertEqual(life.skipped["WhatsApp chats already read from the iPhone's database"], 1)
+        self.assertEqual(life.read["WhatsApp chats"], 5)  # four in the database, one of them exported too, and Daniel's
 
     def test_originals_are_not_touched(self):
         before = {path: path.read_bytes() for path in self.root.rglob("*") if path.is_file()}
@@ -361,6 +361,8 @@ class Downloads(unittest.TestCase):
             (self.downloads / name).write_bytes(b"")
             self.assertEqual(collect.recognize(self.downloads / name), key, name)
         self.assertEqual(collect.recognize(self.zipped("a1b2c3-2026-12-01.zip", ["conversations.json", "chat.html"])), "chatgpt")
+        self.assertEqual(collect.recognize(self.zipped("d4e5f6-2026-12-22.zip", ["conversations.json", "index.html"])), "chatgpt")
+        self.assertIsNone(collect.recognize(self.zipped("a website.zip", ["index.html", "style.css"])))
         self.assertEqual(collect.recognize(self.zipped("export (1).zip", ["Takeout/Keep/note.json"])), "google")
         self.assertEqual(collect.recognize(self.zipped("data.zip", ["Spotify Extended Streaming History/Streaming_History_Audio_2024.json"])), "spotify")
         self.assertIsNone(collect.recognize(self.zipped("holiday photos.zip", ["IMG_0001.jpg"])))

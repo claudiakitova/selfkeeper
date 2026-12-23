@@ -20,7 +20,7 @@ Every source I know of, how to get it, and what it gives you, grouped by what it
 |---|---|---|---|
 | Telegram | Desktop app → Settings → Advanced → Export (JSON) | Every chat, with dates | ✓ |
 | WhatsApp | Each chat → Export chat. On an iPhone, the Selfkeeper app copies every chat at once from an iPhone backup | One chat per file, or all of them | ✓ |
-| Messenger, Instagram messages | Meta's "Download your information" (JSON) | Chats from Facebook and Instagram | ✓ |
+| Messenger, Instagram messages | Meta's "Export your information" (JSON) | Chats from Facebook and Instagram | ✓ |
 | Text messages (Android) | The "SMS Backup & Restore" app (XML) | Texts, by contact | ✓ |
 | Text messages (iPhone, Mac) | The Selfkeeper app copies them from an iPhone backup on your computer (Apple Devices app or iTunes on Windows, Finder on a Mac), or from Messages on a Mac | iMessage and SMS, with names from your contacts | ✓ |
 | Email | Google Takeout → Mail (.mbox); Outlook → export (.pst) | The people you wrote to, and when | ✓ Gmail, sent mail only |
@@ -33,7 +33,7 @@ Every source I know of, how to get it, and what it gives you, grouped by what it
 
 | Source | How to get it | What it gives | Read |
 |---|---|---|---|
-| Facebook, Instagram posts, stories and comments | "Download your information" (JSON) | Posts, stories and your comments, with dates | ✓ |
+| Facebook, Instagram posts, stories and comments | "Export your information" (JSON) | Posts, stories and your comments, with dates | ✓ |
 | X / Twitter | Settings → Your account → Download an archive | Tweets (retweets are left out because they're other people's words) | ✓ |
 | Notes | Google Keep (Takeout) | Lists and notes with dates | ✓ |
 | Diaries and notes apps | Day One (JSON), Notion (Markdown), Evernote (ENEX), Apple Notes (with an exporter app) | Diary entries and notes | not yet |
@@ -48,8 +48,8 @@ Every source I know of, how to get it, and what it gives you, grouped by what it
 | Source | How to get it | What it gives | Read |
 |---|---|---|---|
 | Spotify | Account → Privacy → request "Extended streaming history" | What you listened to, month by month | ✓ |
-| YouTube | Google Takeout → YouTube → history | Channels you watched | ✓ |
-| Netflix | Account → Download your personal information; or Viewing activity → Download all | Series and films | ✓ |
+| YouTube | Google Takeout → YouTube → history, as JSON | Channels you watched | ✓ |
+| Netflix | Viewing activity → Download all | Series and films | ✓ |
 | Goodreads | My Books → Import and export → Export library | Books read, with dates; read books without a date are listed under "Date unknown" | ✓ |
 | Apple Music, Kindle, Letterboxd | Each service's privacy or export page | Listening, highlights, films | not yet |
 | TV trackers | MyShows, Trakt, TV Time: export in each app | Series you watched, by episode | not yet |
@@ -60,7 +60,7 @@ Every source I know of, how to get it, and what it gives you, grouped by what it
 
 | Source | How to get it | What it gives | Read |
 |---|---|---|---|
-| LinkedIn | Settings → Data privacy → Get a copy of your data | Jobs and dates. Like a CV, it's a sales version, so your own notes take priority | ✓ |
+| LinkedIn | On a computer: Settings → Data privacy → Get a copy of your data → Positions | Jobs and dates. Like a CV, it's a sales version, so your own notes take priority | ✓ |
 | CVs, contracts, payslips | Your files, scanned if on paper | Real titles, dates, pay | not yet |
 | Work files | Projects, presentations, papers, a dissertation, job applications | What you actually worked on | not yet |
 | Job search | Notion or spreadsheet trackers, applications, cover letters | Where you applied, and what happened | not yet |

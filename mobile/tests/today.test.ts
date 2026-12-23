@@ -9,9 +9,10 @@ import { marksOf } from '../src/core/thisday.ts';
 import { buildLife } from '../src/core/life.ts';
 import { mineKey } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
+import { FileLife } from '../src/core/readers.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 import {
-  addMonths, backInTouch, dataEnd, dataEndLine, dateLabel, greeted, greeting, howSoon, newNote, nextStep, keepOutLine, personNamed, QUESTION_LABEL, savedNote, strangersBorn, upcoming, yearlyDates, yearlyText,
+  addMonths, backInTouch, copiesEnd, dataEnd, dataEndLine, dateLabel, greeted, greeting, howSoon, newNote, nextStep, keepOutLine, personNamed, QUESTION_LABEL, savedNote, strangersBorn, upcoming, yearlyDates, yearlyText,
 } from '../src/core/today.ts';
 import { askLife, cardToday } from '../src/core/questions.ts';
 
@@ -148,7 +149,9 @@ test('a note I just saved shows on Today, with its day to open', () => {
 
 test('someone to get back in touch with: by the end of my data, one to one, the same all week', () => {
   const card = backInTouch(life, '2026-12-13');
-  assert.deepEqual(card, { name: 'Daniel Ross', title: 'Write to Daniel Ross', detail: 'We last wrote in June 2024' });
+  assert.deepEqual(card, { name: 'Daniel Ross', title: 'Write to Daniel Ross', detail: 'The last message I have is from June 2024' });
+  // my chats go up to these days, so it is true that we haven't written since
+  assert.equal(backInTouch(life, '2025-09-13')?.detail, 'We last wrote in June 2024');
   // Sofia's last message is four days before the end of the data, the book club is a group: never them
   for (let n = 0; n < 60; n++) assert.equal(backInTouch(life, new Date(Date.UTC(2026, 0, 1 + n)).toISOString().slice(0, 10))?.name, 'Daniel Ross');
   // two people who fit: one a week, the one I wrote most with in its turn
@@ -173,7 +176,7 @@ test('someone I marked gone or quiet: never in Get back in touch, and their birt
 test('where my data ends, said once it is more than three months old', () => {
   const end = dataEnd(life, '2026-12-13');
   assert.equal(end, '2025-08-28');
-  assert.equal(dataEndLine(end, '2026-12-13'), 'My data ends on Aug 28, 2025.');
+  assert.equal(dataEndLine(end, '2026-12-13'), 'What I added goes to Aug 28, 2025.');
   assert.equal(dataEndLine(end, '2025-11-28'), null, 'three months is still fresh');
   assert.ok(dataEndLine(end, '2025-11-29'));
   assert.equal(dataEndLine(null, '2026-12-13'), null);
@@ -182,6 +185,44 @@ test('where my data ends, said once it is more than three months old', () => {
   assert.equal(dataEnd(planned, '2026-12-13'), '2025-08-28');
   assert.equal(addMonths('2025-08-31', -6), '2025-02-28');
   assert.ok(!dataEndLine(end, '2026-12-13')?.includes('\u2014'));
+});
+
+test('new photos and notes say nothing about how far my chats and the rest go', () => {
+  const fresh = [...photos, { id: 'new', day: '2026-12-12', lat: 52.52, lon: 13.4 }];
+  const now = buildLife(fresh, [{ id: 'n', date: '2026-12-11', title: 'Snow', note: '' }], [], towns, files);
+  assert.equal(dataEnd(now, '2026-12-13'), '2026-12-12');
+  assert.equal(copiesEnd(now, '2026-12-13'), '2025-08-28');
+  assert.equal(dataEndLine(copiesEnd(now, '2026-12-13'), '2026-12-13'), 'What I added goes to Aug 28, 2025.');
+  assert.equal(copiesEnd(buildLife(fresh, [], [], towns), '2026-12-13'), null, 'photos alone are never old');
+  // everyone I wrote with until last summer is still only where my chats stop
+  for (let n = 0; n < 60; n++) {
+    const card = backInTouch(now, addDays('2026-12-13', n));
+    assert.deepEqual([card?.name, card?.detail], ['Daniel Ross', 'The last message I have is from June 2024']);
+  }
+  // a calendar's copy has the days that were to come: they don't make the rest newer
+  const later = sampleFromJson(JSON.parse(read('../src/data/sample-life.json').toString())).files;
+  later.calendar.set('2026-11', [['2026-11-20', 'Dentist']]);
+  assert.equal(copiesEnd(buildLife(fresh, [], [], towns, later), '2026-12-13'), '2025-08-28');
+});
+
+test('music is kept by month in my life: the day it ends comes from what was read', () => {
+  const files = new FileLife();
+  files.music.set('2026-05', new Map([['Low', 3]]));
+  files.hold('songs played (Spotify)', '2026-05-01');
+  files.hold('calendar events', '2026-11-20');
+  assert.equal(copiesEnd(buildLife([], [], [], towns, files), '2026-12-22', files.held), '2026-05-01');
+});
+
+test('a newer copy of one service says nothing about people I write with in another', () => {
+  // Mom and I write on WhatsApp, her chat was added in August 2025; Telegram is new, and Nina's chat there stopped long ago
+  const people = [
+    { name: 'Mom', first: '2019-01-01', last: '2025-08-20', messages: 900, mine: 400, busiest: '2024', group: false },
+    { name: 'Nina', first: '2019-01-01', last: '2024-03-02', messages: 300, mine: 100, busiest: '2020', group: false },
+    { name: 'Leo', first: '2019-01-01', last: '2026-12-10', messages: 500, mine: 100, busiest: '2020', group: false },
+  ];
+  const two = { ...life, people };
+  const ends = new Map([['Mom', '2025-08-20'], ['Nina', '2026-12-10'], ['Leo', '2026-12-10']]);
+  for (let n = 0; n < 28; n += 7) assert.deepEqual(backInTouch(two, addDays('2026-12-13', n), {}, ends), { name: 'Nina', title: 'Write to Nina', detail: 'We last wrote in March 2024' });
 });
 
 test('the next step in building my digital self, in a sentence', () => {
@@ -229,7 +270,7 @@ test('where my data ends never counts a line dated after today: a plan, a calend
   later.music.set('2027-03', new Map([['Fleetwood Mac', 30]]));
   const future = buildLife(photos, [{ id: 'p', date: '2027-01-05', title: 'Trip', note: '' }, { id: 'q', date: '2028', title: 'Move', note: '' }], [], towns, later);
   assert.equal(dataEnd(future, '2026-12-13'), '2025-08-28');
-  assert.equal(dataEndLine(dataEnd(future, '2026-12-13'), '2026-12-13'), 'My data ends on Aug 28, 2025.');
+  assert.equal(dataEndLine(dataEnd(future, '2026-12-13'), '2026-12-13'), 'What I added goes to Aug 28, 2025.');
 });
 
 test('large text: no line on Today or a day page is cut by a line limit, but the glimpse of a folded list', async () => {

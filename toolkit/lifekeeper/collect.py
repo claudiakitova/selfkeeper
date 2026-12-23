@@ -21,28 +21,29 @@ from pathlib import Path
 # The quick ones first, then the ones that take days. "how" says what to choose on the page; "wait" is how long the copy usually takes;
 # "now" means you make the file yourself on the spot, so there is nothing to ask for, only to do.
 SERVICES = [
-    {"key": "chatgpt", "name": "ChatGPT", "url": "https://chatgpt.com/#settings/DataControls", "wait": "minutes",
-     "how": "Export data. The link in the email works for 24 hours."},
     {"key": "netflix", "name": "Netflix", "url": "https://www.netflix.com/viewingactivity", "wait": "right away", "now": True,
      "how": "Choose your profile, then Download all at the bottom of the page."},
     {"key": "goodreads", "name": "Goodreads", "url": "https://www.goodreads.com/review/import", "wait": "right away", "now": True,
      "how": "Export library, then the link that appears under the button."},
+    {"key": "linkedin", "name": "LinkedIn", "url": "https://www.linkedin.com/mypreferences/d/download-my-data", "wait": "minutes",
+     "how": "Tick only Positions, then Request archive. The link in the email works for 72 hours."},
     {"key": "telegram", "name": "Telegram", "url": "https://desktop.telegram.org/", "wait": "minutes to hours", "now": True,
      "how": "In Telegram Desktop: Settings → Advanced → Export Telegram data. Format: Machine-readable JSON."},
     {"key": "whatsapp", "name": "WhatsApp", "url": "https://faq.whatsapp.com/1180414079177245", "wait": "right away", "now": True,
      "how": "iPhone: every chat comes with the iPhone backup below. Android: open a chat → ⋮ → More → Export chat."},
     {"key": "google", "name": "Google", "url": "https://takeout.google.com/", "wait": "hours to days",
-     "how": "Deselect all, then tick what you want: Photos, Calendar, Keep, YouTube, My Activity, Mail. Export once, as .zip."},
+     "how": "Deselect all, then tick what you want: Photos, Calendar, Keep, YouTube, My Activity, Mail. For My Activity and YouTube history choose JSON, not HTML. "
+            "Export once, as .zip. The link works for about a week."},
     {"key": "facebook", "name": "Facebook", "url": "https://accountscenter.facebook.com/info_and_permissions/dyi/", "wait": "hours to days",
-     "how": "Download or transfer information → Download to device. All time, format JSON, media quality High."},
-    {"key": "instagram", "name": "Instagram", "url": "https://accountscenter.instagram.com/info_and_permissions/dyi/", "wait": "hours to days",
-     "how": "The same as Facebook: Download to device, All time, JSON, High."},
-    {"key": "spotify", "name": "Spotify", "url": "https://www.spotify.com/account/privacy/", "wait": "up to 30 days",
-     "how": "Tick Extended streaming history, then Request data."},
+     "how": "Create export → Export to device. All time, format JSON, quality High, then Start export. You have 4 days to download it."},
+    {"key": "instagram", "name": "Instagram", "url": "https://accountscenter.instagram.com/info_and_permissions/dyi/", "wait": "up to 30 days",
+     "how": "The same as Facebook: Create export → Export to device, All time, JSON, High. You have 4 days to download it."},
+    {"key": "chatgpt", "name": "ChatGPT", "url": "https://chatgpt.com/#settings/DataControls", "wait": "up to 7 days",
+     "how": "Export data → Export → Confirm export. The link comes by email or text message and works for 24 hours."},
     {"key": "x", "name": "X (Twitter)", "url": "https://x.com/settings/download_your_data", "wait": "a day or more",
      "how": "Request archive."},
-    {"key": "linkedin", "name": "LinkedIn", "url": "https://www.linkedin.com/mypreferences/d/download-my-data", "wait": "within a day",
-     "how": "Download larger data archive."},
+    {"key": "spotify", "name": "Spotify", "url": "https://www.spotify.com/account/privacy/", "wait": "up to 30 days",
+     "how": "Tick only Extended streaming history, then Request data."},
 ]
 NAMES = {service["key"]: service["name"] for service in SERVICES}
 
@@ -64,7 +65,7 @@ BY_CONTENT = [  # a zip with an unfamiliar name: told apart by the files inside 
     ("instagram", lambda names: any("your_instagram_activity/" in name for name in names)),
     ("facebook", lambda names: any("your_facebook_activity/" in name for name in names)),
     ("linkedin", lambda names: any(name.rsplit("/", 1)[-1] == "Positions.csv" for name in names)),
-    ("chatgpt", lambda names: "conversations.json" in names and "chat.html" in names),
+    ("chatgpt", lambda names: "conversations.json" in names and ("index.html" in names or "chat.html" in names)),  # earlier exports had chat.html
     ("netflix", lambda names: any(name.endswith("ViewingActivity.csv") for name in names)),
     ("whatsapp", lambda names: any(name.rsplit("/", 1)[-1] == "_chat.txt" for name in names)),
 ]

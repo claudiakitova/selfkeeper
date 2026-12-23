@@ -28,7 +28,7 @@ test('a button that names an app opens that app', () => {
 });
 
 // The first screen's "How long it takes" sorts the services by the wait on their cards.
-test('every service is under one of the four waits on the first screen', () => {
+test('every service is under one of the waits on the first screen', () => {
   const listed = byWait().flatMap((group) => group.names);
   assert.deepEqual([...listed].sort(), SOURCES.map((source) => source.name).sort());
 });
@@ -37,10 +37,11 @@ test('the waits go from quickest to slowest', () => {
   assert.deepEqual(
     byWait().map((group) => [group.when, group.names]),
     [
-      ['Right away', ['WhatsApp', 'Google Maps Timeline']],
-      ['Minutes to an hour', ['ChatGPT', 'Goodreads', 'Telegram']],
-      ['Hours to a few days', ['Google', 'Instagram', 'Facebook', 'LinkedIn', 'X (Twitter)']],
-      ['Up to a month', ['Spotify', 'Netflix']],
+      ['Right away', ['WhatsApp', 'Google Maps Timeline', 'Netflix']],
+      ['Minutes to an hour', ['Telegram', 'LinkedIn', 'Goodreads']],
+      ['Hours to a few days', ['Google', 'Facebook', 'X (Twitter)']],
+      ['Up to a week', ['ChatGPT']],
+      ['Up to a month', ['Instagram', 'Spotify']],
     ],
   );
 });
@@ -49,11 +50,15 @@ const source = (id: string) => SOURCES.find((one) => one.id === id)!;
 
 test('a copy I asked for says the day, what to expect, and when it is worth looking', () => {
   const spotify = source('spotify');
-  assert.equal(waitingLine(spotify, '2026-12-22', '2026-12-22'), 'Asked on Dec 22. Spotify says up to 30 days. Worth a look from Dec 29.');
+  assert.equal(waitingLine(spotify, '2026-12-22', '2026-12-22'), 'Asked on Dec 22. It can take up to 30 days. Worth a look from Dec 29.');
   assert.equal(waitingLine(spotify, '2026-12-22', '2026-12-29'), 'Asked on Dec 22. Worth a look now: an email from Spotify may be here.');
   assert.equal(waitingLine(spotify, '2026-12-22', '2027-01-30'), "Asked on Dec 22, 2026. It should be here by now. If there's no email from Spotify, I ask again.");
   assert.equal(waitingLine(source('x'), '2026-12-22', '2026-12-23'), 'Asked on Dec 22. Worth a look now: X (Twitter) may have it ready.');
-  assert.equal(copyStands(source('chatgpt'), '2026-12-22', '2026-12-22'), 'look'); // minutes, not days
+  // ChatGPT may come within minutes or take a week: worth a look from the first day, and not late before the eighth
+  assert.deepEqual(['2026-12-22', '2026-12-29', '2026-12-30'].map((day) => copyStands(source('chatgpt'), '2026-12-22', day)), ['look', 'look', 'late']);
+  assert.equal(copyStands(source('instagram'), '2026-12-22', '2027-01-10'), 'look');
+  // who asked Netflix or LinkedIn for a copy before the steps changed still has a sentence
+  for (const id of ['netflix', 'linkedin']) for (const day of ['2026-12-22', '2026-12-25', '2027-02-01']) assert.doesNotMatch(waitingLine(source(id), '2026-12-22', day), /undefined/);
   for (const one of SOURCES) {
     // whatever I can say I asked for has its days, and a service whose copy comes by email says so in its own steps
     if (!one.computer && !one.now) assert.ok(one.asked && one.asked.look <= one.asked.late, one.id);
@@ -61,9 +66,20 @@ test('a copy I asked for says the day, what to expect, and when it is worth look
   }
 });
 
+test('the steps say what the readers need and what can be lost', () => {
+  const steps = (id: string) => [source(id).steps, source(id).android ?? source(id).steps].map((own) => own.join(' '));
+  for (const own of steps('google')) assert.match(own, /JSON instead of HTML/);
+  assert.match(source('timeline').notes![0], /3, 18 or 36 months, and they can't be brought back.*if I want to/);
+  assert.ok(steps('timeline').every((own) => !/auto-delete/i.test(own)), 'under the steps, not one of them');
+  for (const own of steps('spotify')) assert.match(own, /Tick only "Extended streaming history"/);
+  for (const id of ['facebook', 'instagram']) for (const own of steps(id)) assert.match(own, /JSON.*4 days/);
+  for (const id of ['linkedin', 'goodreads']) assert.ok(source(id).computer && steps(id).every((own) => /only on a computer/.test(own)), id);
+  for (const one of SOURCES) for (const own of steps(one.id)) assert.ok(!own.includes('\u2014'), one.id);
+});
+
 test('the steps speak as me, like the rest of the app', () => {
   for (const one of SOURCES) {
-    for (const words of [one.gives, one.wait, ...one.steps, ...(one.android ?? [])]) {
+    for (const words of [one.gives, one.wait, ...one.steps, ...(one.android ?? []), ...(one.notes ?? []), one.again.where, ...one.again.steps, ...(one.again.android?.steps ?? [])]) {
       const mine = words.replace(/"[^"]*"/g, ''); // a button's own words stay as they are
       assert.ok(!/\b(you|your|yours)\b/i.test(mine), `${one.id}: ${words}`);
     }

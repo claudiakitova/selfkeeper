@@ -39,7 +39,7 @@ Download a copy of your data instead of only giving a service access to it. A co
 
 ### Ask for all of them on the first day
 
-Most services give you a copy within minutes. Google Takeout, Facebook and Instagram take hours to days, so ask for them on the same day as the quick ones. [Step-by-step guides](download-your-data/). The Selfkeeper app's Get your data card lists the quick ones first and moves each one into your folder when it arrives.
+Telegram, WhatsApp, Netflix, Goodreads, LinkedIn and Google Maps Timeline give you a copy within minutes, or an hour or so for a big Telegram account. Google Takeout, Facebook and X usually take hours to days, ChatGPT up to a week, and Instagram, Spotify and Flo up to a month, so ask for them on the same day as the quick ones. Some links stop working soon: ChatGPT's after a day, LinkedIn's after 3 days, Facebook's and Instagram's after 4, Google's after about a week. [Step-by-step guides](download-your-data/). The Selfkeeper app's Get your data card lists the quick ones first and moves each one into your folder when it arrives.
 
 ### Keep originals exactly as they came
 
@@ -69,7 +69,9 @@ If a parent's photos or a friend's chats go into your archive, ask first, keep t
 
 ## Keep it going
 
-- Export twice a year. Put two reminders in your calendar. Keep every export, because each one is a snapshot and services delete old data.
+- Export once or twice a year, and put a reminder in your calendar. Start with Google Maps Timeline and your phone's messages, because both can be set to delete themselves.
+- Put the new copy next to the old one and keep both. Services delete old data, and a new copy doesn't have what you deleted since. Selfkeeper counts what is in both copies once and keeps what only one of them has.
+- For a later copy of Facebook or Instagram, you can choose a custom date range that starts a few days before your last copy. "Last 6 months" can leave a gap of a few days.
 - Write one line a day if you can, in a note app or a mood app with a note field.
 - Write one note a year: what happened, who mattered, what changed.
 - Back up after every new export. See [Backup](backup.md).

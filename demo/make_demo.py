@@ -6,7 +6,8 @@
 Everything is invented and the same on every run. The exports copy the real formats closely: a Telegram Desktop export,
 a WhatsApp chat, a Google Takeout zip (photos with their .json files, Semantic Location History), the newer phone
 Timeline export, Facebook posts with Meta's broken text encoding, Instagram posts, and a my_events.csv of her own notes.
-In her chats, what she answers fits what she was asked (TALK), so her twin has real replies to learn from.
+In her chats, what she answers fits what she was asked (TALK), so her twin has real replies to learn from, and comes
+minutes or a few hours later, now and then the next morning (answered).
 """
 import base64
 import json
@@ -65,6 +66,19 @@ TALK = {  # what each person writes to her and what she answers; some only fit c
                    ("Pixel is so cute", "she knows it, too", "2024-03")],
 }
 TALK_DICE = random.Random(11)  # its own dice, so the rest of the made-up data stays as it was
+HOURS = {  # the hours a message of theirs makes sense in; any other message can come at any hour of the day
+    "Good morning": (7, 9), "Good night, my dear": (21, 23), "Спокойной ночи": (21, 23), "Movie tonight?": (17, 20), "See you at 7?": (9, 18),
+    "What do you want for dinner?": (15, 19), "Are you free tonight?": (12, 18), "Did you eat today?": (18, 21), "Running late, sorry": (16, 19),
+    "Did you get home ok?": (21, 23), "Did you get home safely?": (19, 22), "Lunch?": (11, 13), "How was your day?": (17, 20),
+    "Meeting moved to 3": (9, 13), "Are you in tomorrow?": (14, 18), "Call me when you can": (9, 16), "Как ты?": (9, 17), "Are you home?": (16, 21),
+}
+CAN_WAIT = {  # messages it is natural to answer the next morning
+    "Love you, sweetheart", "How are you, sweetheart?", "The tomatoes are ripe", "I found your old drawings", "Come visit soon", "How are you holding up?",
+    "What are you reading?", "Did the bakery reopen?", "How is work?", "How is Grandpa's knee?", "Did you get the package?", "Nice work on the layout",
+    "Coffee this week?", "Loved your story!", "How was Istanbul?",
+}
+NEXT_MORNING = {"2025-08-16"}  # messages of this day are answered the next morning, whatever the dice say
+TIME_DICE = random.Random(5)
 
 
 def months(first, last):
@@ -96,6 +110,42 @@ def converse(turns, name, hers=FIRST, theirs=LINES_THEM):
     return said
 
 
+def answered(turns, said):
+    """The chat's times again, so an answer comes when a person would answer: `turns` and `said` as in converse. Every
+    message of theirs keeps its day. An answer that came the next day or hours later comes on their day, most often
+    within minutes, and a few still come the next morning. The order never changes."""
+    times = [when for when, _ in turns]
+    talked = {pair[0] for each in TALK.values() for pair in each}
+    apart = timedelta(minutes=11)  # more than the pause that ends a run of messages, so two runs never become one
+    for n in range(1, len(turns)):
+        if not turns[n][1] or turns[n - 1][1] or (turns[n][0].date() - turns[n - 1][0].date()).days > 1 or said[n - 1] not in talked:
+            continue
+        theirs, day = times[n - 1], times[n - 1].replace(hour=0, minute=0, second=0)
+        late = turns[n][0].date() > theirs.date()
+        if theirs.month != times[n].month:
+            continue  # a message answered in the next month stays, so every month keeps its count
+        morning = late and said[n - 1] in CAN_WAIT and (f"{day:%Y-%m-%d}" in NEXT_MORNING or TIME_DICE.random() < 0.25)
+        start, end = (21, 23) if morning else HOURS.get(said[n - 1], (theirs.hour, theirs.hour))
+        first = max(day + timedelta(hours=start), times[n - 2] + apart if n > 1 else day)
+        after = times[n + 1] - apart if n + 1 < len(turns) else day + timedelta(days=3)
+        last = min(day + timedelta(hours=end), after - apart)
+        if not start <= theirs.hour < max(end, start + 1) and first < last:
+            theirs = first + timedelta(seconds=TIME_DICE.randint(0, int((last - first).total_seconds())))
+        if morning:
+            wake = day + timedelta(days=1, hours=7, minutes=TIME_DICE.randint(20, 170))
+            if wake < after:
+                times[n - 1], times[n] = theirs, wake
+            continue
+        if not late and theirs == times[n - 1] and times[n] - theirs <= timedelta(hours=3):
+            continue  # already natural
+        gap = TIME_DICE.choices([TIME_DICE.randint(60, 900), TIME_DICE.randint(900, 5400), TIME_DICE.randint(5400, 14400)], [65, 25, 10])[0]
+        room = int((min(day + timedelta(hours=23, minutes=59), after) - theirs).total_seconds())
+        if room < 60:
+            continue
+        times[n - 1], times[n] = theirs, theirs + timedelta(seconds=gap if gap < room else min(room, 600))
+    return times
+
+
 def telegram():
     people = [  # name, id, first month, last month, messages a month (low, high)
         ("Anna Berg", "user2000002", "2019-01", "2025-08", (8, 24)),
@@ -118,8 +168,12 @@ def telegram():
                                  "text": RNG.choice(LINES_ME if mine else LINES_THEM)})
                 number += 1
         messages.sort(key=lambda m: m["date"])
-        for message, said in zip(messages, converse([(datetime.fromisoformat(m["date"]), m["from"] == ME) for m in messages], name)):
-            message["text"] = said
+        turns = [(datetime.fromisoformat(m["date"]), m["from"] == ME) for m in messages]
+        said = converse(turns, name)
+        for message, text, when in zip(messages, said, answered(turns, said)):
+            message.update(date=when.isoformat(), date_unixtime=str(int(when.replace(tzinfo=timezone.utc).timestamp())), text=text)
+            if name == "Leo Hart" and "2021-08-13" <= message["date"][:10] <= "2021-08-21" and "at the studio" in text:
+                message["text"] = "no rush, I'm by the river"  # she was in Lisbon
         chats.append({"name": name, "type": "personal_chat", "id": int(user_id[4:]), "messages": messages})
     group = []
     for year, month in months("2019-06", "2023-12"):
@@ -147,8 +201,9 @@ def whatsapp():
             mine = RNG.random() < 0.55
             RNG.choice(hers if mine else his)  # a draw kept, so the rest of the made-up data stays as it was
             turns.append((when, mine))
-    lines = [f"{when:%d.%m.%Y, %H:%M} - {ME if mine else 'Grandpa'}: {said}"
-             for (when, mine), said in zip(turns, converse(turns, "Grandpa", hers, his))]
+    said = converse(turns, "Grandpa", hers, his)
+    lines = [f"{when:%d.%m.%Y, %H:%M} - {ME if mine else 'Grandpa'}: {text}"
+             for when, (_, mine), text in zip(answered(turns, said), turns, said)]
     path = OUT / "whatsapp" / "WhatsApp Chat with Grandpa.txt"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
@@ -263,8 +318,10 @@ def more():
             turns.append((when, mine, messages[-1]))
     turns.sort(key=lambda turn: turn[0])
     small = ["this made me think of you", "are you around this week?", "that looks so good"]
-    for (_, _, message), said in zip(turns, converse([turn[:2] for turn in turns], "Sofia Lind", small, ["Yes! Thursday?", "Pixel says hi", "So good!"])):
-        message["content"] = meta(said)
+    talk = [turn[:2] for turn in turns]
+    said = converse(talk, "Sofia Lind", small, ["Yes! Thursday?", "Pixel says hi", "So good!"])
+    for (_, _, message), text, when in zip(turns, said, answered(talk, said)):
+        message.update(content=meta(text), timestamp_ms=int(when.replace(tzinfo=timezone.utc).timestamp() * 1000))
     thread = {"participants": [{"name": meta("Sofia Lind")}, {"name": meta(ME)}], "messages": sorted(messages, key=lambda m: -m["timestamp_ms"]),
               "title": meta("Sofia Lind"), "thread_path": "inbox/sofialind_1029384756"}
     path = OUT / "instagram-mira" / "your_instagram_activity" / "messages" / "inbox" / "sofialind_1029384756" / "message_1.json"
@@ -275,7 +332,7 @@ def more():
               ("2020-03-28", "Day 14 of staying home. Learned to make sourdough. Learned to fail at sourdough."),
               ("2021-01-15", "First real client feedback: \"we love it, change everything\". Welcome to design."),
               ("2022-09-03", "RT @berlinevents: Museum night this Saturday"), ("2023-05-22", "Istanbul ferries are the best commute in the world."),
-              ("2024-06-11", "Promotion! Still can't believe it.")]
+              ("2024-06-11", "Senior designer! Still can't believe it.")]
     items = [{"tweet": {"created_at": datetime.fromisoformat(day).replace(hour=10, tzinfo=timezone.utc).strftime("%a %b %d %H:%M:%S +0000 %Y"),
                         "full_text": text, "id_str": str(1000 + index)}} for index, (day, text) in enumerate(tweets)]
     path = OUT / "twitter-mira" / "data" / "tweets.js"

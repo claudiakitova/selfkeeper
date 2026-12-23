@@ -927,10 +927,10 @@ const lostTouch: Shape = (found, reading) => {
     }
   } else if (!has('\\bwho(?:m)?\\b', text) || !has(LOST_TOUCH, text)) return null;
   if (reading.people.length || reading.times.length) return null;
-  const end = dataEnd(found, dayOf(reading));
   // someone I said has died is never offered as someone to get back in touch with
   const everyone = people(found).filter((person) => person.last !== null && !reading.leftOut?.(person.name));
-  if (!everyone.length || end === null) return null;
+  if (!everyone.length) return null;
+  const end = Math.max(...people(found).map((person) => person.last ?? -Infinity)); // where my chats end: photos and notes go on without them
   const order = [...everyone].sort((a, b) => (a.last as number) - (b.last as number) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   const stale = order.filter((person) => isPerson(person.name) && (person.last as number) < end - 2).slice(0, 3);
   const groupsOut = order.some((person) => !isPerson(person.name) && (person.last as number) < end - 2);
@@ -938,12 +938,12 @@ const lostTouch: Shape = (found, reading) => {
   if (!stale.length) {
     // when my marks kept someone out, "everyone" would be untrue: it is everyone else (phone only: the marks are typed there)
     const someoneOut = people(found).some((person) => person.last !== null && reading.leftOut?.(person.name));
-    let said = `I wrote with everyone ${someoneOut ? 'else ' : ''}in my chats in my last three months of data.`;
+    let said = `I wrote with everyone ${someoneOut ? 'else ' : ''}in my chats in the last three months they cover.`;
     if (russian) {
       const all = someoneOut ? 'Со всеми остальными' : 'Со всеми';
       said = reading.gender === 'f'
-        ? `${all} из моих чатов я переписывалась в последние три месяца моих данных.`
-        : `${all} из моих чатов есть переписка за последние три месяца моих данных.`;
+        ? `${all} из моих чатов я переписывалась в последние три месяца, которые есть в чатах.`
+        : `${all} из моих чатов есть переписка за последние три месяца, которые есть в чатах.`;
     }
     if (groupsOut && someoneOut) said += russian ? ' Групповые чаты не учитываются.' : ' Group chats are left out.';
     return { text: said, records: backing };
@@ -2064,7 +2064,8 @@ const THIS_DAY_EN = '\\bon\\s+this\\s+day\\b|\\bthis\\s+(?:day|date)\\s+in\\s+(?
 const THIS_DAY_RU = `${RB}в\\s+этот\\s+(?:же\\s+)?день`;
 const CHAT = /^(.+?): “(.*)” Me: “(.*)”$/u;
 
-/** "What did I do on this day?": the lines from this same day in other years, my own words first, the newest first. */
+/** "What did I do on this day?": the lines from this same day in other years, my own words first, the newest first.
+ * A message is of the day they wrote it, my answer of the day I answered. */
 const onThisDay: Shape = (found, reading) => {
   const asked = reading.asked ?? reading.text;
   const russian = Boolean(reading.russian);
@@ -2072,18 +2073,31 @@ const onThisDay: Shape = (found, reading) => {
   const day = reading.day ?? '';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
   const md = day.slice(4);
-  const same = (entry: Entry) => entry.day.length === 10 && entry.day.slice(4) === md && entry.day < day;
+  const { hidden } = reading;
+  // the day of this line that is this one: the day I answered, else the day they wrote
+  const is = (each: string | null | undefined): each is string => !!each && each.length === 10 && each.slice(4) === md && each < day;
+  const thatDay = (entry: Entry) => (is(entry.day) ? entry.day : is(entry.wrote) ? entry.wrote : '');
+  const same = (entry: Entry) => thatDay(entry) !== '';
   const rank_ = (entry: Entry) => (MY_WORDS.includes(entry.kind) ? 0 : entry.kind === 'chat' ? 1 : 2);
   const lines = [...found.filter(same), ...(reading.chats ?? []).filter(same)].sort(
-    (a, b) => rank_(a) - rank_(b) || (a.day < b.day ? 1 : a.day > b.day ? -1 : 0),
+    (a, b) => rank_(a) - rank_(b) || (thatDay(a) < thatDay(b) ? 1 : thatDay(a) > thatDay(b) ? -1 : 0),
   );
   const named = russian ? `${Number(day.slice(8, 10))} ${ru.OF_MONTHS[Number(day.slice(5, 7)) - 1]}` : `${FULL_MONTHS[Number(day.slice(5, 7)) - 1]} ${Number(day.slice(8, 10))}`;
   if (!lines.length) {
     return { text: russian ? `В моих данных нет ничего за ${named} прошлых лет.` : `Nothing in my data is from ${named} in other years.`, records: [], alone: true };
   }
+  if (hidden && !lines.some((entry) => !hidden(entry))) {
+    // Phone-only: all of it is from a time I handle with care, or answers a message from one
+    return { text: russian ? `Всё, что у меня есть за ${named} прошлых лет, относится ко времени, к которому я отношусь бережно. Оно в «Моей истории».` : `What I have from ${named} in other years is from a time I handle with care. It is in My story.`, records: [], alone: true };
+  }
+  if (hidden) lines.splice(0, lines.length, ...lines.filter((entry) => !hidden(entry)));
   const [top] = lines;
-  const year = top.day.slice(0, 4);
+  const year = thatDay(top).slice(0, 4);
   const chat = top.kind === 'chat' ? CHAT.exec(top.text) : null;
+  if (chat && thatDay(top) !== top.day) {
+    // only their words are from this day
+    return { text: russian ? `В этот день в ${year} году, ${chat[1]}: «${chat[2]}».` : `On this day in ${year} ${chat[1]} wrote to me: “${chat[2]}”`, records: lines.slice(0, 5) };
+  }
   if (russian) {
     return { text: chat ? `В этот день в ${year} году, мой ответ ${chat[1]}: «${chat[3]}».` : `В этот день в ${year} году: ${top.text}`, records: lines.slice(0, 5) };
   }

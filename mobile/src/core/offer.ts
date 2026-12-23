@@ -4,6 +4,7 @@
 // handle with care, or a month with something that hurts in it. Other ones tomorrow. Nothing searches: it reads the months
 // and the lists my life already has, so Me opens as fast as before. Phone-only.
 
+import { touchesCare } from './care.ts';
 import { inCare } from './chapters.ts';
 import { monthTitle } from './dates.ts';
 import { hurts } from './gentle.ts';
@@ -12,7 +13,7 @@ import { wordsFrom } from './lead.ts';
 import { mineKey, said, saidUnder, type Mine } from './mine.ts';
 import { outOfTouch } from './people.ts';
 import type { FileLife } from './readers.ts';
-import type { Pair } from './twin.ts';
+import { asPair, type Pair } from './twin.ts';
 import { undatedItems } from './undated.ts';
 import { moodMonths, ranked } from './well.ts';
 
@@ -93,10 +94,10 @@ function aboutPeople({ life, files, mine }: OfferFrom): Offer[] {
           question: `What did ${firsts.get(first) === 1 ? first : person.name} write to me?`,
           good: () => {
             const theirs: Pair[] = [];
-            for (const [day, who, text, reply] of files.replies) if (who === person.name) theirs.push({ day, person: who, said: text, reply });
+            for (const one of files.replies) if (one[1] === person.name) theirs.push(asPair(one));
             // the words Ask says first, and the ones it shows under them
             const words = wordsFrom(theirs, person.name, 4);
-            return words.length > 0 && !words.some((one) => inCare(mine, one.day) || hurts(one.said));
+            return words.length > 0 && !words.some((one) => touchesCare((day) => inCare(mine, day), one) || hurts(one.said));
           },
         };
       }),

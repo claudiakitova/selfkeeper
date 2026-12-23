@@ -149,7 +149,7 @@ const found = pairs(files);
 test('their words to me: the warmest things they wrote, each once with its newest day, warmest first', () => {
   const words = theirWords(found, grandpa);
   assert.equal(words[0].said, 'Love you, sweetheart'); // "love you" and "sweetheart": the warmest
-  assert.equal(words[0].day, '2025-08-17'); // written many times: once, with the newest day
+  assert.equal(words[0].day, '2025-08-16'); // written many times: once, with the newest day they wrote it
   assert.equal(new Set(words.map((w) => w.said)).size, words.length);
   assert.ok(words.some((w) => w.said === 'How are you, sweetheart?'));
   assert.ok(!words.some((w) => w.said === 'The tomatoes are ripe')); // kind, but not warm words
@@ -310,7 +310,7 @@ test('the marks hold: no one gone or quiet, and nothing from a year or a month i
   // a person's page: nothing from a time in care, and no counts for someone who has died
   for (const person of life.people) {
     for (const pair of lastReplies(found, person, mine)) assert.ok(!cared(pair.day), `${person.name}: my answer of ${pair.day}`);
-    for (const warm of outOfCare(theirWords(found, person), (w) => w.day, mine)) assert.ok(!cared(warm.day), `${person.name}: words of ${warm.day}`);
+    for (const warm of outOfCare(theirWords(found, person), mine)) assert.ok(!cared(warm.day), `${person.name}: words of ${warm.day}`);
     const named = mentions(lines, person, mine);
     for (const entry of named) assert.ok(!cared(entry.day), `${person.name}: my note of ${entry.day}`);
     for (const offer of whoSuggestions(named, person)) assert.ok(!cared(offer.day));
@@ -431,5 +431,5 @@ test('each exchange shows once on a page: the card, then their warm words, then 
 test("Daniel's card: the words shown are never taken for the last thing we wrote", () => {
   const daniel = who('Daniel Ross');
   const card = beforeCall(daniel, lastReplies(found, daniel)[0], null);
-  assert.deepEqual([card.last, card.before, card.theirs], ['We last wrote on Jun 25, 2024.', 'Before that, on Nov 17, 2023:', 'Daniel wrote: Lunch?']);
+  assert.deepEqual([card.last, card.before, card.theirs], ['We last wrote on Jun 25, 2024.', 'Before that, on Nov 16, 2023:', 'Daniel wrote: Lunch?']);
 });

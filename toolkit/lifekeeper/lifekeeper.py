@@ -23,6 +23,9 @@ It looks everywhere inside EXPORTS_FOLDER, including inside .zip files, for:
     Netflix viewing history (.csv), Goodreads (goodreads_library_export.csv)
   - my_events.csv: your own notes (date,title,note). They come first in every month: your account wins.
 
+Two copies of the same service, say from June and from December, can lie in the folder together: what both of them hold is
+counted once, and what only one of them holds stays (copies.py).
+
 No network is used, except your home Wi-Fi when you send the file to your own phone with --phone. Files it can't read are counted at the end of the page, never skipped silently.
 """
 import argparse
@@ -44,9 +47,11 @@ from pathlib import Path
 
 try:  # installed with pip: part of the lifekeeper package
     from . import places
+    from .copies import Copies, ME, THEM, find_me, one_note
 except ImportError:  # run as a script from this folder
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import places  # noqa: E402
+    from copies import Copies, ME, THEM, find_me, one_note  # noqa: E402
 
 try:
     from PIL import Image
@@ -182,7 +187,18 @@ class Life:
         self.told_homes = []                    # (town, from, until) from my_homes.csv
         self.told_trips = []                    # (from, until, note) from my_trips.csv: days that were one trip
         self.trips = []                         # trips away from home (places.trips)
-        self.replies = []                       # [day, person, what they wrote, what I answered]: for my twin (twin.py)
+        self.replies = []                       # [day, person, what they wrote, what I answered, the day they wrote when it was another]: for my twin (twin.py)
+        self.held = {}                          # what was read, as in `read` → its first and last day, how much a month, and with whom
+        self.copies = Copies()                  # what the files read so far hold, to count what two of them share once
+
+    def hold(self, what, day, people=()):
+        """One thing of a service, on its day: how far my copies of it go, how much is in them and with whom."""
+        card = self.held.setdefault(what, {"first": day, "last": day, "months": Counter(), "people": {}})
+        card["first"], card["last"] = min(card["first"], day), max(card["last"], day)
+        card["months"][day[:7]] += 1
+        for person in people:
+            last, count = card["people"].get(person, (day, 0))
+            card["people"][person] = (max(last, day), count + 1)
 
     def message(self, day, person, mine):
         month = day[:7]
@@ -201,8 +217,9 @@ class Life:
         None when the export gives only the day. What one of us writes in a burst is one message: each message within
         BURST of the one before it, or on the same day when the time isn't known. So when someone writes "Yes, after 8",
         and hours later "Look at this view", my reply is paired with the second only, and a second burst of mine later
-        that day isn't part of the reply. A reply counts when it comes the same day or the next. A picture or a sticker
-        has no words, so it ends the exchange. Group chats and people without a name are left out."""
+        that day isn't part of the reply. A reply counts when it comes the same day or the next: `day` in it is my
+        answer's, and when they wrote on another day, that day comes last in it. A picture or a sticker has no words, so
+        it ends the exchange. Group chats and people without a name are left out."""
         if not person or person.endswith(" (group)") or person.startswith("an unknown "):
             return
         before = answer = None  # their latest burst as [day, text]; the reply I'm writing, already in self.replies
@@ -215,7 +232,7 @@ class Life:
                 if said and answer is not None and together:
                     answer[3] = (answer[3] + "\n" + said)[:REPLY_CHARS]
                 elif said and before is not None and days_apart(before[0], day) <= 1:
-                    answer = [day, person, before[1], said]
+                    answer = [day, person, before[1], said] + ([before[0]] if before[0] < day else [])  # never later than my answer
                     self.replies.append(answer)
                 else:
                     answer = None
@@ -249,7 +266,7 @@ BURST = 600           # seconds: messages from one side this close to the one be
 def clock(value):
     """A message's time in seconds, to tell a burst of messages from a pause, or None when only the day is known. A
     number is Unix time in seconds or milliseconds, as in day_of; text is an ISO time ("2021-05-01T10:00:00"), read
-    without its time zone: only the time between two messages of one chat matters."""
+    without its time zone: only the time between two messages of one chat matters (instant minds the zone)."""
     if isinstance(value, (int, float)) or (isinstance(value, str) and value.isdigit()):
         number = float(value)
         return number / 1000 if number > 1e11 else number
@@ -260,13 +277,23 @@ def clock(value):
         days = date(int(match.group(1)), int(match.group(2)), int(match.group(3))).toordinal()
     except ValueError:
         return None
-    return days * 86400 + int(match.group(4)) * 3600 + int(match.group(5)) * 60 + int(match.group(6) or 0)
+    return (days - 719163) * 86400 + int(match.group(4)) * 3600 + int(match.group(5)) * 60 + int(match.group(6) or 0)
+
+
+ZONE = re.compile(r"([+-])(\d{2}):?(\d{2})$")
+
+
+def instant(value):
+    """The moment itself, in seconds, whichever time zone the text gives it in. None when there is only a day."""
+    at = clock(value)
+    zone = ZONE.search(value) if at is not None and isinstance(value, str) else None
+    return at if not zone else at - (1 if zone.group(1) == "+" else -1) * (int(zone.group(2)) * 3600 + int(zone.group(3)) * 60)
 
 
 def apple_clock(value):
-    """An Apple time in seconds: Messages since iOS 11 counts nanoseconds (apple_day)."""
+    """An Apple time in seconds since 1970: Messages since iOS 11 counts nanoseconds (apple_day)."""
     number = stamp_number(value)
-    return number / 1e9 if number > 1e11 else number
+    return (number / 1e9 if number > 1e11 else number) + APPLE_EPOCH
 
 
 def chat_text(text):
@@ -312,6 +339,26 @@ def telegram_text(message):
     return said if isinstance(said, str) else ""
 
 
+def told_chat(life, what, chat, each=False):
+    """One chat, put together from all its copies: its messages are counted, and my replies in it kept. `each`: the service
+    counts messages, not chats."""
+    person = chat.name()[0] or chat.unnamed or "deleted account"
+    if chat.kind == "group":
+        person += " (group)"
+    elif chat.kind == "channel":
+        person = None  # channels and public groups: only my own messages count
+    mine, order = chat.called_by(life.me), chat.order()
+    for n in order:
+        life.message(chat.day[n], person, mine[chat.who[n]])
+        life.hold(what, chat.day[n], (person,) if person else ())
+    if chat.kind == "one":
+        life.conversation(person, [(chat.day[n], mine[chat.who[n]], chat.said[n], chat.at[n]) for n in order])
+    life.read[what] += len(order) if each else 1
+
+
+TELEGRAM_KINDS = {"personal_chat": "one", "private_group": "group", "private_supergroup": "group"}
+
+
 def telegram(life, data):
     info = data.get("personal_information") or {}
     owner = f"user{info['user_id']}" if info.get("user_id") else None
@@ -323,24 +370,38 @@ def telegram(life, data):
         for chat in chats:
             senders.update(list(dict.fromkeys(message.get("from_id") for message in chat.get("messages", []) if message.get("from_id"))))
         owner = senders.most_common(1)[0][0] if senders and len(chats) > 1 else None
+    store = life.copies.chats("Telegram chats", lambda chat: told_chat(life, "Telegram chats", chat))
+    found, made = [], 0
     for chat in chats:
-        kind = chat.get("type")
-        person = chat.get("name") or "deleted account"
-        if kind in ("private_group", "private_supergroup"):
-            person += " (group)"
-        elif kind != "personal_chat":
-            person = None  # channels and public groups: only my own messages count
-        rows = []
+        kind = TELEGRAM_KINDS.get(chat.get("type"), "channel")
+        rows, called = [], {}
         for message in chat.get("messages", []):
             day = day_of(message.get("date"))
             if message.get("type") != "message" or not day:
                 continue
-            mine = (owner and message.get("from_id") == owner) or (message.get("from") or "").casefold() in life.me
-            life.message(day, person, mine)
-            rows.append((day, bool(mine), telegram_text(message), clock(message.get("date"))))
-        if kind == "personal_chat":
-            life.conversation(person, rows)
-    life.read["Telegram chats"] += len(chats)
+            who = str(message.get("from_id") or message.get("from") or "")
+            if kind == "channel" and who != owner and (message.get("from") or "").casefold() not in life.me:
+                continue
+            called.setdefault(who, message.get("from") or "")
+            at = clock(message.get("date_unixtime") or message.get("date"))
+            rows.append((at, day, who, chat_text(telegram_text(message)), message.get("id")))
+            made = max(made, at or 0)
+        found.append((kind, chat, rows, called))
+    for kind, chat, rows, called in found:
+        name = chat.get("name")
+        number = str(chat.get("id") or name or "")
+        key = telegram_chat(store, owner, number, called) if number else None
+        store.add(key, name, rows, kind, mine=[owner] if owner else [], called=called, made=made, look=False)
+
+
+def telegram_chat(store, owner, number, called):
+    """How the store knows this chat. The same friend writes to two accounts of mine: those are two chats. A chat exported
+    by itself doesn't say whose account it is, so there it goes by who writes in it."""
+    if owner and (owner, number) not in store.keys:
+        return (None, number) if (None, number) in store.keys and owner in store.keys[(None, number)].who else (owner, number)
+    if not owner:
+        return next((key for key in store.keys if key[1] == number and key[0] in called), (None, number))
+    return (owner, number)
 
 
 WHATSAPP = re.compile(r"^‎?\[?(\d{1,4})[./-](\d{1,2})[./-](\d{2,4}),?\s+(\d{1,2}):(\d{2})(?::\d{2})?\s*([AaPp]\.?\s?[Mm]\.?)?\]?\s*(?:[-–]\s*)?"
@@ -389,7 +450,7 @@ def whatsapp_messages(text):
         except ValueError:
             continue
         out.append((when.strftime("%Y-%m-%d"), sender.strip(), "" if WHATSAPP_NO_WORDS.search(said.strip()) else said,
-                    when.toordinal() * 86400 + hour * 3600 + int(minute) * 60))
+                    (when.toordinal() - 719163) * 86400 + hour * 3600 + int(minute) * 60))
     return out
 
 
@@ -401,41 +462,55 @@ CHAT_NAME = [  # how WhatsApp names an exported chat in different languages; the
 ]
 
 
-def whatsapp_chat_name(name, senders, me):
-    # iPhone exports (_chat.txt) carry the name on their folder, or on the zip they came in ("WhatsApp Chat - Sam.zip")
-    for text in (Path(name).stem, re.sub(r"(?i)\.zip$", "", Path(name).parent.name)):
+TWICE = re.compile(r"\s*\(\d{1,2}\)$")  # what a browser or a phone adds to a file it already has: "WhatsApp Chat with Leo (1).txt"
+
+
+def whatsapp_chat_name(name):
+    """The chat's name from its file, or None. iPhone exports (_chat.txt) carry it on their folder, or on the zip they came
+    in ("WhatsApp Chat - Sam.zip")."""
+    for text in (Path(name).stem, re.sub(r"(?i)\.zip$", "", TWICE.sub("", Path(name).parent.name))):
         for pattern in CHAT_NAME:
-            match = pattern.match(text.strip())
+            match = pattern.match(TWICE.sub("", text.strip()))
             if match:
                 return match.group(1).strip()
-    others = [sender for sender, _ in senders.most_common() if sender.casefold() not in me]
-    return others[0] if others else Path(name).stem
+    return None
 
 
-def whatsapp(life, files, known=frozenset()):
-    """All WhatsApp chats together: whoever writes in most of them is me (unless --me said so). A chat in `known` was
-    already read whole from an iPhone's WhatsApp database, so its exported copy is left out instead of counted twice."""
-    parsed = [(name, whatsapp_messages(text)) for name, text in files]
-    parsed = [(name, rows) for name, rows in parsed if rows]
-    if not life.me:
-        presence = Counter()
-        for _, rows in parsed:
-            presence.update(list(dict.fromkeys(sender for _, sender, *_ in rows)))
-        if presence and len(parsed) > 1:
-            life.me.add(presence.most_common(1)[0][0].casefold())
-    for name, rows in parsed:
-        senders = Counter(sender for _, sender, *_ in rows)
-        others = [sender for sender in senders if sender.casefold() not in life.me]
-        person = whatsapp_chat_name(name, senders, life.me)
-        if person.casefold() in known:
-            life.skipped["WhatsApp chats already read from the iPhone's database"] += 1
-            continue
-        if len(others) >= (2 if life.me else 3):  # more than one other person writes: a group, not a person
-            person += " (group)"
-        for day, sender, *_ in rows:
-            life.message(day, person, sender.casefold() in life.me)
-        life.conversation(person, [(day, sender.casefold() in life.me, said, at) for day, sender, said, at in rows])
-        life.read["WhatsApp chats"] += 1
+def whatsapp_chats(life):
+    return life.copies.chats("WhatsApp chats", lambda chat: told_whatsapp(life, chat), step=60)
+
+
+def told_whatsapp(life, chat):
+    mine = chat.called_by(life.me)
+    others = [who for who, _ in Counter(chat.who).most_common() if not mine[who]]
+    if chat.kind is None:  # more than one other person writes: a group, not a person
+        chat.kind = "group" if len(others) >= (2 if life.me else 3) else "one"
+    if others and others[0] != THEM:
+        chat.unnamed = others[0]
+    told_chat(life, "WhatsApp chats", chat)
+
+
+def whatsapp(life, files):
+    """All WhatsApp chats together: whoever writes in most of them is me (unless --me said so). They can be copies of each
+    other, or of the chats in an iPhone's WhatsApp database."""
+    chats = whatsapp_chats(life)
+    for name, text in files:
+        rows = whatsapp_messages(text)
+        if rows:
+            chat = chats.add(None, whatsapp_chat_name(name), [(at, day, sender, chat_text(said), None) for day, sender, said, at in rows])
+            chat.unnamed = chat.unnamed or Path(name).stem
+    find_me(life.me, [chats])
+
+
+def visit_to(life, day, name, town, start):
+    """One visit, known by the minute it began: Google may have learned a better name for the place since."""
+    at = instant(start)
+    if not life.copies.fresh("visits", f"{day} {name}" if at is None else at // 60):
+        return 0
+    life.visits[day[:7]][name] += 1
+    life.locate(day, town)
+    life.hold("location history files", day)
+    return 1
 
 
 def location_history(life, data):
@@ -450,9 +525,7 @@ def location_history(life, data):
         town = place_name((place.get("latitudeE7") or 0) / 1e7, (place.get("longitudeE7") or 0) / 1e7)
         name = place.get("name") or town
         if day and name:
-            life.visits[day[:7]][name] += 1
-            life.locate(day, town)
-            found += 1
+            found += visit_to(life, day, name, town, duration.get("startTimestamp") or duration.get("startTimestampMs"))
     for segment in data.get("semanticSegments", []):  # the newer Timeline export from the phone
         visit = segment.get("visit")
         day = day_of(segment.get("startTime"))
@@ -461,74 +534,103 @@ def location_history(life, data):
         if day and len(numbers) == 2:
             name = place_name(float(numbers[0]), float(numbers[1]))
             if name:
-                life.visits[day[:7]][name] += 1
-                life.locate(day, name)
-                found += 1
+                found += visit_to(life, day, name, name, segment.get("startTime"))
     if found:
         life.read["location history files"] += 1
     return found
 
 
+def written(life, kind, what, service=None):
+    """Writes down something of mine that waited until all its copies were read: its day first, then the rest. `service`:
+    where it is from, when `what` doesn't say."""
+    def put(value):
+        getattr(life, kind)[value[0][:7]].append(value)
+        life.read[what] += 1
+        life.hold(service or what, value[0])
+    return put
+
+
+def posted(life, rows):
+    """Posts from one file: (id, (day, where, text), words, version)."""
+    life.copies.things("posts", rows, lambda value: written(life, "posts", f"{value[1]} posts")(value))
+
+
+def commented(life, rows):
+    """Comments from one file: (id, (day, where, text), words, version)."""
+    life.copies.things("comments", rows, lambda value: written(life, "comments", "comments I wrote", f"{value[1].partition(',')[0]} comments")(value))
+
+
+def latest(items, stamp):
+    """The last time in a file: how new this copy is."""
+    return max((instant(stamp(item)) or 0 for item in items if isinstance(item, dict)), default=0)
+
+
 def facebook_posts(life, items):
-    count = 0
+    rows, made = [], latest(items, lambda item: item.get("timestamp"))
     for item in items:
         day = day_of(item.get("timestamp"))
         texts = [readable(part["post"]) for part in item.get("data", []) if isinstance(part, dict) and part.get("post")]
         if day and texts:
-            life.posts[day[:7]].append((day, "Facebook", " ".join(texts)))
-            count += 1
-    life.read["Facebook posts"] += count
+            rows.append((f"Facebook {item.get('timestamp')}", (day, "Facebook", " ".join(texts)), " ".join(texts), made))
+    posted(life, rows)
 
 
 def instagram_posts(life, items):
-    count = 0
+    rows = []
     for item in items:
         media = item.get("media") or []
-        day = day_of(item.get("creation_timestamp") or (media[0].get("creation_timestamp") if media else None))
+        stamp = item.get("creation_timestamp") or (media[0].get("creation_timestamp") if media else None)
+        day = day_of(stamp)
         caption = readable(item.get("title") or (media[0].get("title") if media else "") or "")
         if day:
-            life.posts[day[:7]].append((day, "Instagram", caption or "(a post without a caption)"))
-            count += 1
-    life.read["Instagram posts"] += count
+            rows.append((f"Instagram {stamp}", (day, "Instagram", caption or "(a post without a caption)"), caption, instant(stamp)))
+    made = max((row[3] for row in rows), default=0)
+    posted(life, [(*row[:3], made) for row in rows])
 
 
 # what Meta writes in place of a picture or a reaction: not anyone's words
 META_NO_WORDS = re.compile(r"^(?:.{0,80} sent an attachment\.|Reacted .{0,16} to your message ?|Liked a message)$")
 
 
+THREAD = re.compile(r"_(\d+)$")
+
+
 def meta_threads(life, threads):
-    """Messenger and Instagram chats (message_1.json in each chat's folder). Whoever is in every chat is me."""
-    if not life.me:
-        presence = Counter()
-        for _, data in threads:
-            presence.update(list(dict.fromkeys(readable(p.get("name", "")) for p in data.get("participants", []))))
-        if presence and len(threads) > 1:
-            life.me.add(presence.most_common(1)[0][0].casefold())
+    """Messenger and Instagram chats (message_1.json in each chat's folder; a long chat goes on in message_2.json). Whoever
+    is in every chat is me. A chat's folder ends in its number, which stays the same in every copy."""
+    stores = []
     for name, data in threads:
         where = "Instagram chats" if "instagram" in name.lower() else "Messenger chats"
         people = [readable(p.get("name", "")) for p in data.get("participants", [])]
-        others = [person for person in people if person.casefold() not in life.me]
-        if len(people) == 2 and others:
-            person = others[0]
-        else:  # a group chat
-            person = (readable(data.get("title") or "") or ", ".join(others[:3])) + " (group)"
+        folder = str(data.get("thread_path") or "").rstrip("/").split("/")[-1] or Path(name).parent.name
+        number = THREAD.search(folder) or THREAD.search(Path(name).parent.name)
         rows = []
         for message in data.get("messages", []):
             day = day_of(message.get("timestamp_ms"))
             if day:
-                mine = readable(message.get("sender_name", "")).casefold() in life.me
-                life.message(day, person, mine)
                 said = readable(message.get("content") or "") if isinstance(message.get("content"), str) else ""
-                rows.append((stamp_number(message.get("timestamp_ms")), day, mine, "" if META_NO_WORDS.search(said) else said,
-                             clock(message.get("timestamp_ms"))))
+                rows.append((clock(message.get("timestamp_ms")), day, readable(message.get("sender_name", "")), "" if META_NO_WORDS.search(said) else chat_text(said), None))
         rows.sort(key=lambda row: row[0])  # Meta lists the newest message first
-        life.conversation(person, [row[1:] for row in rows])
-        life.read[where] += 1
+        store = life.copies.chats(where, lambda chat, where=where: told_thread(life, where, chat))
+        if store not in stores:
+            stores.append(store)
+        store.add(number.group(1) if number else str(Path(name).parent), readable(data.get("title") or "") or ", ".join(people), rows, people=people)
+    find_me(life.me, stores, lambda chat: chat.name()[1])
+
+
+def told_thread(life, where, chat):
+    title, people = chat.name()
+    others = [person for person in people if person.casefold() not in life.me]
+    chat.kind = "one" if len(people) == 2 and others else "group"
+    if chat.kind == "one" or not title or title == ", ".join(people):
+        chat.names = [(0, others[0] if chat.kind == "one" else ", ".join(others[:3]), people)]
+    told_chat(life, where, chat)
 
 
 def twitter(life, text):
     """X/Twitter archive (data/tweets.js). Retweets are other people's words, so they're left out."""
     items = json.loads(text[text.index("=") + 1:])
+    rows = []
     for item in items:
         tweet = item.get("tweet", item)
         words = tweet.get("full_text") or tweet.get("text") or ""
@@ -536,57 +638,93 @@ def twitter(life, text):
             day = datetime.strptime(tweet.get("created_at", ""), "%a %b %d %H:%M:%S %z %Y").strftime("%Y-%m-%d")
         except ValueError:
             continue
+        number = f"X {tweet.get('id_str') or tweet.get('id') or tweet.get('created_at')}"
         if words.startswith("RT @"):
-            life.read["retweets left out"] += 1
+            life.read["retweets left out"] += life.copies.fresh("retweets", number)
             continue
-        life.posts[day[:7]].append((day, "X", html.unescape(words)))
-        life.read["X posts"] += 1
+        rows.append((number, (day, "X", html.unescape(words)), words, 0))
+    posted(life, rows)
+
+
+EVENT_START = re.compile(r"^DTSTART[^:\n]*:((\d{4})(\d{2})(\d{2})[^\n]*)", re.M)
+EVENT_TITLE = re.compile(r"^SUMMARY[^:\n]*:(.*)$", re.M)
+EVENT_ID = re.compile(r"^UID[^:\n]*:(.*)$", re.M)
+EVENT_ONE = re.compile(r"^RECURRENCE-ID[^:\n]*:(.*)$", re.M)  # one date of a repeating event that was changed
+EVENT_EDITED = re.compile(r"^(?:LAST-MODIFIED|DTSTAMP)[^:\n]*:(.*)$", re.M)
 
 
 def calendar_events(life, text):
     text = re.sub(r"\n[ \t]", "", re.sub(r"\r+\n", "\n", text))  # long lines are folded in .ics files
+    rows = []
     for block in re.findall(r"BEGIN:VEVENT(.*?)END:VEVENT", text, re.S):
-        start = re.search(r"^DTSTART[^:\n]*:(\d{4})(\d{2})(\d{2})", block, re.M)
-        summary = re.search(r"^SUMMARY[^:\n]*:(.*)$", block, re.M)
+        start, summary = EVENT_START.search(block), EVENT_TITLE.search(block)
         if start:
-            day = f"{start.group(1)}-{start.group(2)}-{start.group(3)}"
+            day = f"{start.group(2)}-{start.group(3)}-{start.group(4)}"
             title = re.sub(r"\\([,;\\])", r"\1", summary.group(1).strip()).replace("\\n", " ") if summary else "(no title)"
-            life.calendar[day[:7]].append((day, title))
-            life.read["calendar events"] += 1
+            number, one = EVENT_ID.search(block), EVENT_ONE.search(block)
+            known = f"{number.group(1).strip()} {one.group(1).strip() if one else ''}" if number else f"{start.group(1).strip()} {title}"
+            rows.append((known, (day, title), title, max((edited.strip() for edited in EVENT_EDITED.findall(block)), default="")))
+    # an event that moved keeps its title, one that was renamed keeps its day: with neither, the number is no proof
+    life.copies.things("calendar", rows, written(life, "calendar", "calendar events"), lambda was, now: was[0] == now[0] or was[1] == now[1])
 
 
 def spotify(life, items):
+    """Both of Spotify's files: the "extended" one, and "account data" with the last year only, which gives the time to the
+    minute. A song is known by the minute it ended and how long it played, so a year that is in both counts once."""
     for item in items:
         artist = item.get("master_metadata_album_artist_name") or item.get("artistName")
-        day = day_of(item.get("ts") or (item.get("endTime") or "")[:10])
-        minutes = (item.get("ms_played") or item.get("msPlayed") or 0) / 60000
-        if artist and day and minutes >= 0.5:
+        ended, played = item.get("ts") or item.get("endTime") or "", item.get("ms_played") or item.get("msPlayed") or 0
+        day, at = day_of(item.get("ts") or ended[:10]), instant(ended)
+        minutes = played / 60000
+        if artist and day and minutes >= 0.5 and life.copies.fresh("songs", f"{ended if at is None else at // 60} {played}"):
             life.music[day[:7]][artist] += minutes
             life.read["songs played (Spotify)"] += 1
+            life.hold("songs played (Spotify)", day)
+
+
+VIDEO = re.compile(r"[?&]v=([\w-]+)")
 
 
 def youtube(life, items):
-    """Google's "My Activity" files from Takeout: videos watched on YouTube, and what was searched for."""
+    """Google's "My Activity" files from Takeout: videos watched on YouTube, and what was searched for. One download can
+    have the same video twice, in YouTube's own history and in My Activity: it is known by the second and the video."""
     for item in items:
         title = str(item.get("title", ""))
+        at = instant(item.get("time"))
+        second = item.get("time") if at is None else at
         if title.startswith("Searched for ") and not item.get("details"):
             day = day_of(item.get("time"))
-            if day:
-                life.searches[day[:7]][" ".join(title[len("Searched for "):].split())[:120]] += 1
+            words = " ".join(title[len("Searched for "):].split())
+            if day and life.copies.fresh("searches", f"{second} {words}"):
+                life.searches[day[:7]][words[:120]] += 1
                 life.read["searches"] += 1
+                life.hold("searches", day)
             continue
         if item.get("details") or not item.get("subtitles") or not title.startswith("Watched"):
             continue  # ads, removed videos, pages visited
         day = day_of(item.get("time"))
-        if day:
+        video = VIDEO.search(str(item.get("titleUrl") or ""))
+        if day and life.copies.fresh("videos", f"{second} {video.group(1) if video else title}"):
             life.watched[day[:7]][item["subtitles"][0].get("name", "YouTube")] += 1
             life.read["YouTube videos watched"] += 1
+            life.hold("YouTube videos watched", day)
+
+
+EPISODE = re.compile(r"\s*\(Episode \d+\)$")
 
 
 def netflix(life, text):
+    """Both of Netflix's files: the list on its website (a day for each title), and the copy I can ask for (the time, and
+    whose profile it was). What is in both counts once, a day apart at most."""
+    def put(full, day):
+        life.watched[day[:7]][full.split(":")[0].strip()] += 1  # "Dark: Season 1: Secrets" is Dark
+        life.read["Netflix titles watched"] += 1
+        life.hold("Netflix titles watched", day)
+    days = life.copies.near_days("netflix", put)
     for row in csv.DictReader(io.StringIO(text)):
-        title = (row.get("Title") or "").split(":")[0].strip()  # "Dark: Season 1: Secrets" is Dark
-        stamp = (row.get("Start Time") or row.get("Date") or "").strip()
+        full = EPISODE.sub("", (row.get("Title") or "").strip())
+        started = (row.get("Start Time") or "").strip()
+        stamp = started or (row.get("Date") or "").strip()
         day = None
         if re.match(r"\d{4}-\d{2}-\d{2}", stamp):
             day = stamp[:10]
@@ -596,15 +734,23 @@ def netflix(life, text):
         elif re.fullmatch(r"\d{1,2}\.\d{1,2}\.\d{2,4}", stamp):  # day.month.year in many countries
             date, month, year = stamp.split(".")
             day = f"{('20' + year) if len(year) == 2 else year}-{int(month):02d}-{int(date):02d}"
-        if title and day:
-            life.watched[day[:7]][title] += 1
-            life.read["Netflix titles watched"] += 1
+        if not full.split(":")[0].strip() or not day:
+            continue
+        if not started:
+            if life.copies.fresh("netflix days", f"{day} {full}"):
+                days.rows.append((full, day))
+        elif life.copies.fresh("netflix times", f"{started} {row.get('Profile Name') or ''} {full}"):
+            days.timed[(full, day)] += 1
+            put(full, day)
 
 
 def goodreads(life, text):
     for row in csv.DictReader(io.StringIO(text)):
         stamp = (row.get("Date Read") or "").strip().replace("/", "-")
         if re.match(r"\d{4}-\d{2}-\d{2}", stamp) and row.get("Title"):
+            if not life.copies.fresh("books", f"{stamp[:10]} {(row.get('Book Id') or row['Title']).strip().casefold()}"):
+                continue
+            life.hold("books read", stamp[:10])
             life.books[stamp[:7]].append((stamp[:10], row["Title"].strip(), (row.get("Author") or "").strip()))
             life.read["books read"] += 1
         elif row.get("Title") and (row.get("Exclusive Shelf") or "").strip() == "read":  # read, but Goodreads doesn't know when
@@ -641,15 +787,23 @@ def linkedin_positions(life, text):
             except ValueError:
                 continue
         return None
-    for row in csv.DictReader(io.StringIO(text)):
-        company, title = (row.get("Company Name") or "").strip(), (row.get("Title") or "").strip()
-        started, finished = month_of(row.get("Started On")), month_of(row.get("Finished On"))
+    def put(value):
+        company, title, started, finished = value
         if started and company:
             life.work[started].append((started, f"Started as {title} at {company}" if title else f"Started at {company}"))
         if finished and company:
             life.work[finished].append((finished, f"Left {company}"))
-        if started or finished:
-            life.read["LinkedIn positions"] += 1
+        life.read["LinkedIn positions"] += 1
+        for month in (started, finished):
+            if month:
+                life.hold("LinkedIn positions", month)
+    rows = []
+    for row in csv.DictReader(io.StringIO(text)):
+        company, title = (row.get("Company Name") or "").strip(), (row.get("Title") or "").strip()
+        started, finished = month_of(row.get("Started On")), month_of(row.get("Finished On"))
+        if started or finished:  # a job I had in June and left by December is one job
+            rows.append((f"{company} {started or title}", (company, title, started or "", finished or ""), finished or "", 0))
+    life.copies.things("work", rows, put)
 
 
 def keep_note(life, data):
@@ -660,28 +814,31 @@ def keep_note(life, data):
     if not text and data.get("listContent"):
         text = ", ".join(item.get("text", "") for item in data["listContent"][:5])
     if day and text:
-        life.kept[day[:7]].append((day, text))
-        life.read["Keep notes"] += 1
+        life.copies.things("kept", [(str(data["createdTimestampUsec"]), (day, text), text, int(data.get("userEditedTimestampUsec") or 0))], written(life, "kept", "Keep notes"))
+
+
+def texted(life):
+    """Texts: from an Android phone, an iPhone and a Mac, which can hold the same ones after I changed phones."""
+    return life.copies.chats("text messages", lambda chat: told_chat(life, "text messages", chat, each=True), step=1)
 
 
 def text_messages(life, data):
     """Android text messages saved by the "SMS Backup & Restore" app. Numbers never reach the page."""
     import xml.etree.ElementTree as ElementTree
-    chats = defaultdict(list)  # the other side's number → their name, and (time, day, mine, text)
+    chats = {}  # the other side's number → their name, and (time, day, who, text, no number of its own)
     for _, element in ElementTree.iterparse(io.BytesIO(data)):
         if element.tag == "sms":
             day = day_of(element.get("date"))
-            name = element.get("contact_name") or ""
-            person = name if name and name != "(Unknown)" else "an unknown number"
+            name, address = element.get("contact_name") or "", element.get("address") or ""
             if day:
-                life.message(day, person, element.get("type") == "2")
-                life.read["text messages"] += 1
-                chats[(person, element.get("address") or "")].append(
-                    (stamp_number(element.get("date")), day, element.get("type") == "2", element.get("body") or "", clock(element.get("date"))))
+                known = name if name != "(Unknown)" else ""
+                chat = chats.setdefault(handle_key(address) or address or known, [known, []])
+                chat[0] = chat[0] or known
+                chat[1].append((clock(element.get("date")), day, ME if element.get("type") == "2" else THEM, chat_text(element.get("body")), None))
         element.clear()
-    for (person, _), rows in chats.items():
+    for key, (name, rows) in chats.items():
         rows.sort(key=lambda row: row[0])
-        life.conversation(person, [row[1:] for row in rows])
+        texted(life).add(key, name, rows, "one", look=False).unnamed = "an unknown number"
 
 
 # ---------- iPhone and Mac databases (copied out of an iPhone backup by iphone.py, or from a Mac) ----------
@@ -794,9 +951,10 @@ def apple_messages(life, path, contacts, seen):
                 if kind == 43 or (kind is None and len(people) > 1):  # 43 is a group, 45 one person
                     known = [contacts[handle_key(handle)] for handle in people if contacts.get(handle_key(handle))]
                     named = (title or "").strip() or (", ".join(known[:3]) + (f" and {len(known) - 3} more" if len(known) > 3 else ""))
-                    chats[chat] = (named or "a group chat") + " (group)"
+                    chats[chat] = (identifier or chat, named or "a group chat", "group")
                 else:
-                    chats[chat] = name_of(identifier or (people[0] if people else ""))
+                    handle = identifier or (people[0] if people else "")
+                    chats[chat] = (handle_key(handle) or handle, name_of(handle), "one")
         columns = columns_of(connection, "message")
         rules = ["m.item_type = 0"] if "item_type" in columns else []
         if "associated_message_type" in columns:
@@ -806,29 +964,27 @@ def apple_messages(life, path, contacts, seen):
         words = "m.text" if "text" in columns else "NULL"
         query = (f"SELECT m.date, m.is_from_me, h.id, {chat}, {guid}, {words} FROM message m LEFT JOIN handle h ON h.ROWID = m.handle_id"
                  + (" WHERE " + " AND ".join(rules) if rules else ""))
-        talks = defaultdict(list)  # a chat → its person, and (time, day, mine, text)
+        talks = {}  # a chat → its name, and (time, day, who, text, no number of its own)
         for stamp, mine, handle, chat_id, message_id, said in connection.execute(query):
             day = apple_day(stamp)
             if not day or (message_id and ("imessage", message_id) in seen):
                 continue
             if message_id:
                 seen.add(("imessage", message_id))
-            person = chats.get(chat_id) or (name_of(handle) if handle else None)
-            life.message(day, person, bool(mine))
-            life.read["text messages"] += 1
-            talks[(person, chat_id if chat_id is not None else handle)].append((stamp_number(stamp), day, bool(mine), said or "", apple_clock(stamp)))
-        for (person, _), rows in talks.items():
+            key, person, kind = chats.get(chat_id) or (handle_key(handle) or handle, name_of(handle), "one") if handle or chat_id in chats else ("", None, "channel")
+            talks.setdefault((kind, key), (person, []))[1].append((apple_clock(stamp), day, ME if mine else THEM, chat_text(said), None))
+        for (kind, key), (person, rows) in talks.items():
             rows.sort(key=lambda row: row[0])
-            life.conversation(person, [row[1:] for row in rows])
+            unnamed = person if (person or "").startswith("an unknown ") else "an unknown number"
+            texted(life).add(key if kind == "one" else (kind, key), None if unnamed == person else person, rows, kind, look=False).unnamed = unnamed
 
 
 def apple_whatsapp(life, path, contacts, seen):
     """WhatsApp on an iPhone (ChatStorage.sqlite from a backup): every chat at once, not one export per chat. Status
-    updates, broadcast lists and channels aren't conversations. Returns the chats' names, so their exports aren't read twice."""
-    names = set()
+    updates, broadcast lists and channels aren't conversations. Exports of the same chats can lie next to it."""
     with opened_database(path) as connection:
         if not {"ZWAMESSAGE", "ZWACHATSESSION"} <= tables_of(connection):
-            return names
+            return
         sessions, jids = {}, {}
         for key, jid, partner in connection.execute("SELECT Z_PK, ZCONTACTJID, ZPARTNERNAME FROM ZWACHATSESSION"):
             jid, partner = jid or "", (partner or "").strip()
@@ -836,35 +992,27 @@ def apple_whatsapp(life, path, contacts, seen):
                 continue
             jids[key] = jid
             if jid.endswith("@g.us"):
-                sessions[key] = (partner or "a group chat") + " (group)"
+                sessions[key] = (partner or "a group chat", "group")
             elif partner and re.search(r"[^\d\s+()\-.~]", partner):  # a name, not just a number
-                sessions[key] = partner
+                sessions[key] = (partner, "one")
             else:
-                sessions[key] = contacts.get(phone_key(jid.split("@")[0])) or "an unknown number"
+                sessions[key] = (contacts.get(phone_key(jid.split("@")[0])), "one")
         columns = columns_of(connection, "ZWAMESSAGE")
         notices = " AND (ZMESSAGETYPE IS NULL OR ZMESSAGETYPE <> 6)" if "ZMESSAGETYPE" in columns else ""  # 6: "Anna joined"
         stanza = "ZSTANZAID" if "ZSTANZAID" in columns else "NULL"
         words = "ZTEXT" if "ZTEXT" in columns else "NULL"
-        chats, talks = set(), defaultdict(list)
+        talks = defaultdict(list)
         for stamp, mine, session, message_id, said in connection.execute(
                 f"SELECT ZMESSAGEDATE, ZISFROMME, ZCHATSESSION, {stanza}, {words} FROM ZWAMESSAGE WHERE ZCHATSESSION IS NOT NULL{notices}"):
-            person, day = sessions.get(session), apple_day(stamp)
-            if person is None or not day or (message_id and ("whatsapp", jids[session], message_id) in seen):
+            day = apple_day(stamp)
+            if session not in sessions or not day or (message_id and ("whatsapp", jids[session], message_id) in seen):
                 continue
             if message_id:
                 seen.add(("whatsapp", jids[session], message_id))
-            life.message(day, person, bool(mine))
-            chats.add(person)
-            talks[session].append((stamp_number(stamp), day, bool(mine), said or "", apple_clock(stamp)))
+            talks[session].append((apple_clock(stamp), day, ME if mine else THEM, chat_text(said), None))
         for session, rows in talks.items():
             rows.sort(key=lambda row: row[0])
-            life.conversation(sessions[session], [row[1:] for row in rows])
-    for person in chats:
-        if ("whatsapp chat", person) not in seen:
-            seen.add(("whatsapp chat", person))
-            life.read["WhatsApp chats"] += 1
-        names.add(person.removesuffix(" (group)").casefold())
-    return names
+            whatsapp_chats(life).add(jids[session], sessions[session][0], rows, sessions[session][1]).unnamed = "an unknown number"
 
 
 def sent_mail(life, path):
@@ -880,61 +1028,74 @@ def sent_mail(life, path):
                 day = parsedate_to_datetime(message["Date"]).strftime("%Y-%m-%d")
             except (TypeError, ValueError):
                 continue
-            for name, address in getaddresses(message.get_all("To", []) + message.get_all("Cc", [])):
-                life.message(day, name.strip() or address, True)
+            to = [name.strip() or address for name, address in getaddresses(message.get_all("To", []) + message.get_all("Cc", []))]
+            if not life.copies.fresh("mail", message.get("Message-ID") or f"{message['Date']} {', '.join(to)}"):
+                continue
+            for person in to:
+                life.message(day, person, True)
             life.read["emails I sent"] += 1
+            life.hold("emails I sent", day, to)
     finally:
         box.close()
 
 
 def instagram_stories(life, items):
+    rows, made = [], latest(items, lambda item: item.get("creation_timestamp"))
     for item in items:
         day = day_of(item.get("creation_timestamp"))
         if day:
-            life.stories[day[:7]].append((day, " ".join(readable(item.get("title") or "").split())))
-            life.read["Instagram stories"] += 1
+            words = " ".join(readable(item.get("title") or "").split())
+            rows.append((str(item["creation_timestamp"]), (day, words), words, made))
+    life.copies.things("stories", rows, written(life, "stories", "Instagram stories"))
 
 
 def instagram_comments(life, items):
     """Comments I wrote on Instagram posts and reels: string_map_data with Comment, Media Owner and Time."""
+    rows = []
     for item in items:
         fields = item.get("string_map_data") or {}
         text = readable((fields.get("Comment") or {}).get("value") or "")
-        day = day_of((fields.get("Time") or {}).get("timestamp"))
+        stamp = (fields.get("Time") or {}).get("timestamp")
+        day = day_of(stamp)
         owner = readable((fields.get("Media Owner") or {}).get("value") or "")
         if day and text.strip():
-            life.comments[day[:7]].append((day, f"Instagram{', on ' + owner if owner else ''}", " ".join(text.split())))
-            life.read["comments I wrote"] += 1
+            words = " ".join(text.split())
+            rows.append((f"Instagram {stamp} {words}", (day, f"Instagram{', on ' + owner if owner else ''}", words), words, 0))
+    commented(life, rows)
 
 
 def facebook_comments(life, items):
     """Comments I wrote on Facebook (comments_v2)."""
+    rows, made = [], latest(items, lambda item: item.get("timestamp"))
     for item in items:
         day = day_of(item.get("timestamp"))
         texts = [readable((part.get("comment") or {}).get("comment") or "") for part in item.get("data", []) if isinstance(part, dict)]
         text = " ".join(" ".join(texts).split())
         if day and text:
-            life.comments[day[:7]].append((day, "Facebook", text))
-            life.read["comments I wrote"] += 1
+            rows.append((f"Facebook {item['timestamp']}", (day, "Facebook", text), text, made))
+    commented(life, rows)
 
 
 def flo(life, data):
     """Flo's own data download: the day each period started."""
     for cycle in (data.get("operationalData") or {}).get("cycles") or []:
         day = day_of(str(cycle.get("period_start_date") or "")[:10])
-        if day:
+        if day and life.copies.fresh("periods", day):
             life.periods[day[:7]].append(day)
             life.read["periods (Flo)"] += 1
+            life.hold("periods (Flo)", day)
 
 
 def ai_chats(life, items):
     """A ChatGPT export (conversations.json): when each conversation started and what it was called.
     If other people used the account, some of these are theirs."""
+    rows = []
     for item in items:
         day = day_of(item.get("create_time"))
         if day:
-            life.asked[day[:7]].append((day, " ".join(str(item.get("title") or "(no title)").split())[:160]))
-            life.read["AI chats"] += 1
+            title = " ".join(str(item.get("title") or "(no title)").split())[:160]
+            rows.append((str(item.get("conversation_id") or item.get("id") or item["create_time"]), (day, title), title, instant(item.get("update_time")) or 0))
+    life.copies.things("asked", rows, written(life, "asked", "AI chats"))
 
 
 def stamp_day(value):
@@ -964,23 +1125,34 @@ def time_tracker(life, text):
         day = stamp_day(row.get("From"))
         parts = re.findall(r"\d+", row.get("Duration") or "")
         activity = (row.get("Activity type") or "").strip()
-        if day and activity and len(parts) >= 2:
+        if day and activity and len(parts) >= 2 and life.copies.fresh("hours", f"{activity} {row['From'].strip()}"):
             life.hours[day[:7]][activity] += int(parts[0]) + int(parts[1]) / 60 + (int(parts[2]) / 3600 if len(parts) > 2 else 0)
             life.read["time tracker entries"] += 1
+            life.hold("time tracker entries", day)
 
 
 def mood_diary(life, text):
     """A mood diary's CSV (Daylio, DailyBean and similar): a date, a mood, and sometimes a few words."""
+    def put(value):
+        day, mood, words = value
+        life.moods[day[:7]].append((day, mood))
+        if words:
+            life.diary[day[:7]].append((day, words))
+        life.read["mood diary days"] += 1
+        life.hold("mood diary days", day)
+    rows = []
     for row in csv.DictReader(io.StringIO(text)):
-        row = {(key or "").strip().lower(): (value or "").strip() for key, value in row.items()}
+        row = {(key or "").strip().lower(): (value or "").strip() for key, value in row.items() if not isinstance(value, list)}
         day = stamp_day(row.get("full_date") or row.get("date"))
         if not day or not row.get("mood"):
             continue
-        life.moods[day[:7]].append((day, row["mood"]))
         words = " ".join(part for part in (row.get("note_title"), row.get("note") or row.get("short_diary") or row.get("diary")) if part)
-        if words:
-            life.diary[day[:7]].append((day, " ".join(words.split())))
-        life.read["mood diary days"] += 1
+        rows.append((f"{row.get('full_date') or row.get('date')} {row.get('time') or ''}", (day, row["mood"], " ".join(words.split())), " ".join(words.split())))
+    made = max((row[1][0] for row in rows), default="")
+    app = life.copies.diary(text.split("\n", 1)[0].strip(), {when: value[1:] for when, value, _ in rows})
+    life.copies.things("moods", [(f"{app} {when}", value, words, made) for when, value, words in rows], put,
+                       close=lambda was, now: one_note(was[2], now[2]),  # other words at the same minute: both stay
+                       blend=lambda was, now: (now[0], now[1], was[2]))  # the newer mood, and the note I had written
 
 
 ASLEEP = {"HKCategoryValueSleepAnalysisAsleep", "HKCategoryValueSleepAnalysisAsleepCore", "HKCategoryValueSleepAnalysisAsleepDeep",
@@ -993,9 +1165,13 @@ def health_time(value):
     return datetime.strptime(value, "%Y-%m-%d %H:%M:%S %z")
 
 
-def keep_most(life_map, day, value):
-    """One number per day: the largest, as two sources (a phone and a watch, or two apps) count the same steps or sleep."""
-    month = life_map[day[:7]]
+def keep_most(life, kind, what, day, value):
+    """One number per day: the largest, as two sources (a phone and a watch, or two apps) count the same steps or sleep, and
+    so do two copies. The last day of a copy is rarely a whole one."""
+    month = getattr(life, kind)[day[:7]]
+    if day not in month:
+        life.read[what] += 1
+        life.hold(what, day)
     month[day] = max(month.get(day, 0), value)
 
 
@@ -1014,38 +1190,32 @@ def apple_health(life, text):
         except ValueError:
             continue
     for (day, _), total in steps.items():
-        keep_most(life.steps, day, int(total))
+        keep_most(life, "steps", "days of steps", day, int(total))
     for (night, _), seconds in sleep.items():
-        keep_most(life.sleep, night, seconds // 60)
-    if steps:
-        life.read["days of steps"] += len({day for day, _ in steps})
-    if sleep:
-        life.read["nights of sleep"] += len({night for night, _ in sleep})
+        keep_most(life, "sleep", "nights of sleep", night, seconds // 60)
 
 
 def daily_activity(life, text):
     """Google Fit's "Daily activity metrics.csv" (Takeout): steps per day."""
-    days = 0
     for row in csv.DictReader(io.StringIO(text)):
         row = {(key or "").strip().lower(): (value or "").strip() for key, value in row.items()}
         day, count = row.get("date", ""), row.get("step count", "")
         if re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) and count:
             try:
-                keep_most(life.steps, day, int(float(count)))
+                keep_most(life, "steps", "days of steps", day, int(float(count)))
             except ValueError:
                 continue
-            days += 1
-    if days:
-        life.read["days of steps"] += days
 
 
 def my_events(life, text):
+    rows = []
     for row in csv.DictReader(io.StringIO(text)):
         day = (row.get("date") or "").strip()
         if re.fullmatch(r"\d{4}(-\d{2}(-\d{2})?)?", day) and (row.get("title") or "").strip():
             # "1977" stays a year: it shows with the year, not under January
-            life.notes[day[:7]].append((day, row["title"].strip(), (row.get("note") or "").strip()))
-            life.read["notes of my own"] += 1
+            title, note = row["title"].strip(), (row.get("note") or "").strip()
+            rows.append((f"{day} {title}", (day, title, note), note, 0))
+    life.copies.things("notes", rows, written(life, "notes", "notes of my own"))
 
 
 def real_day(day):
@@ -1159,6 +1329,23 @@ def year_in_name(name):
 
 # ---------- walking the folder (and the zips inside it) ----------
 
+class Source:
+    """One file: called, it returns all its bytes. Its size is known without reading it, and its start can be read alone."""
+
+    def __init__(self, path, archive=None):
+        self.path, self.archive = path, archive
+
+    def __call__(self):
+        return self.archive.read(self.path) if self.archive else self.path.read_bytes()
+
+    def size(self):
+        return self.archive.getinfo(self.path).file_size if self.archive else self.path.stat().st_size
+
+    def start(self, count=65536):
+        with self.archive.open(self.path) if self.archive else self.path.open("rb") as file:
+            return file.read(count)
+
+
 def entries(root, opened, left_out=None):
     """(name, read) for every file under root and inside every .zip there; read() returns the bytes. Zips go in `opened`.
     Program and cache folders, hidden folders and the made-up sample data (a folder with .lifekeeper-sample in it, unless it's
@@ -1194,9 +1381,17 @@ def entries(root, opened, left_out=None):
             opened.append(archive)
             for member in sorted(archive.namelist()):
                 if not member.endswith("/") and kept(member.split("/")[:-1], member.split("/")[-1]):
-                    yield f"{path}/{member}", (lambda archive=archive, member=member: archive.read(member))
+                    yield f"{path}/{member}", Source(member, archive)
         else:
-            yield str(path), (lambda path=path: path.read_bytes())
+            yield str(path), Source(path)
+
+
+AGAIN = re.compile(r"(?:\s*\(\d{1,2}\)|[ _-]copy(?: \d{1,2})?|[ -]\d)(?=\.[a-z]+$)")
+
+
+def first_name(base):
+    """A file's name without what a browser adds when the folder already has one: "positions (1).csv", "positions-2.csv"."""
+    return AGAIN.sub("", base)
 
 
 def build(root, me):
@@ -1213,9 +1408,10 @@ def read_all(root, me, opened):
     files = {name: read for name, read in entries(root, opened, life.skipped)}
     whatsapp_files, threads, photos, databases = [], [], [], []
     for name, read in files.items():
+        life.copies.next_file()
         lower = name.lower()
         suffix = Path(lower).suffix
-        base = Path(lower).name
+        base = first_name(Path(lower).name)
         if read is None:
             life.skipped["damaged zip files"] += 1
             continue
@@ -1227,9 +1423,11 @@ def read_all(root, me, opened):
             elif base == "my_events.csv":
                 my_events(life, read().decode("utf-8-sig", "replace"))
             elif base == "my_homes.csv":
-                life.told_homes += places.read_homes(read().decode("utf-8-sig", "replace"))
+                life.copies.things("told homes", [(f"{home[0]} {home[1]}", tuple(home), home[2], 0) for home in places.read_homes(read().decode("utf-8-sig", "replace"))],
+                                   life.told_homes.append)
             elif base == "my_trips.csv":
-                life.told_trips += places.read_trips(read().decode("utf-8-sig", "replace"))
+                life.copies.things("told trips", [(f"{trip[0]} {trip[1]}", tuple(trip), trip[2], 0) for trip in places.read_trips(read().decode("utf-8-sig", "replace"))],
+                                   life.told_trips.append)
             elif base in ("viewingactivity.csv", "netflixviewinghistory.csv"):
                 netflix(life, read().decode("utf-8-sig", "replace"))
             elif base == "goodreads_library_export.csv":
@@ -1303,25 +1501,27 @@ def read_all(root, me, opened):
                     ai_chats(life, data)
         except (ValueError, OSError, zipfile.BadZipFile, KeyError, SyntaxError):
             life.skipped[f"unreadable {suffix or 'files'}"] += 1
-    contacts, seen, read_whole = {}, set(), set()
+    contacts, seen = {}, set()
     for name, read in sorted(databases, key=lambda item: not Path(item[0].lower()).name.startswith("addressbook")):
-        base = Path(name.lower()).name
+        base = first_name(Path(name.lower()).name)
         try:
             with database_file(name, read) as path:
                 if base.startswith("addressbook"):
                     apple_contacts(path, contacts)
                 elif base == "chatstorage.sqlite":
-                    read_whole |= apple_whatsapp(life, path, contacts, seen)
+                    apple_whatsapp(life, path, contacts, seen)
                 else:
                     apple_messages(life, path, contacts, seen)
         except (sqlite3.Error, OSError, zipfile.BadZipFile, ValueError):
             life.skipped["unreadable databases"] += 1
-    whatsapp(life, whatsapp_files, read_whole)
+    whatsapp(life, whatsapp_files)
     meta_threads(life, threads)
+    life.copies.settle()
     dated_after_all(life)
     if life.replies:
         life.read["replies I wrote"] = len(life.replies)
     life.readers = {photo_key(root, name): read for name, read in photos}
+    seen_photos = defaultdict(list)  # (file name, size, day) → the photos already counted
     for name, read in photos:
         key = photo_key(root, name)
         try:
@@ -1336,13 +1536,16 @@ def read_all(root, me, opened):
             dated = bool(sidecar and (sidecar.get("photoTakenTime") or {}).get("timestamp"))
             known = None if dated else (media_day(name, life.media) or tweet_media_day(name))  # dated by its export's JSON or post number
             day, lat, lon = (known, None, None) if known else photo_info(name, read() if Image is not None and not dated else None, sidecar)
+            year = None if day else year_in_name(name[len(str(Path(root))):])
+            if (day or year) and same_photo(seen_photos[(Path(name).name.lower(), read.size(), day or year)], read):
+                continue  # the same photo in a newer copy, or in an album next to its year's folder
             if day:
                 life.photo(day, lat, lon)
                 life.photo_files[key] = day
                 life.read["photos"] += 1
-            elif year_in_name(name[len(str(Path(root))):]):  # a scanned album: "1977 wedding.jpg", a folder called "1985"
-                life.photos_year[year_in_name(name[len(str(Path(root))):])] += 1
-                life.photo_files[key] = year_in_name(name[len(str(Path(root))):])
+            elif year:  # a scanned album: "1977 wedding.jpg", a folder called "1985"
+                life.photos_year[year] += 1
+                life.photo_files[key] = year
                 life.read["photos"] += 1
             else:
                 life.skipped["photos without a date"] += 1
@@ -1353,6 +1556,14 @@ def read_all(root, me, opened):
     life.trips = places.trips(life.located, life.told_homes, notes, life.told_trips) if life.located else []
     life.read["trips"] = len(life.trips)
     return life
+
+
+def same_photo(known, read):
+    """Whether one of these photos, of the same name, size and day, is this one: they begin with the same bytes."""
+    if known and any(one.start() == read.start() for one in known):
+        return True
+    known.append(read)
+    return False
 
 
 def photo_key(root, name):
@@ -1782,7 +1993,8 @@ def snapshot(life):
     """Everything the page knows, as one file the phone app opens (from Send to my phone, or Add files), so a life read on a computer can
     go to the phone. Every dict becomes a list of pairs, so the order things were found in survives JSON, and the phone
     works out trips and homes exactly as the page does. Photos are counts by month and place, not pictures. My latest
-    replies go along, each with the message before it, for the twin on the phone."""
+    replies go along, each with the message before it, for the twin on the phone; "their_days" says that a reply names
+    the day they wrote when it wasn't the day I answered, which files made before didn't."""
     pairs = lambda d: [[key, value] for key, value in d.items()]  # noqa: E731
     nested = lambda d: [[key, pairs(value)] for key, value in d.items()]  # noqa: E731
     lists = lambda d: [[key, [list(item) if isinstance(item, tuple) else item for item in items]] for key, items in d.items()]  # noqa: E731
@@ -1794,7 +2006,10 @@ def snapshot(life):
             "kept": lists(life.kept), "searches": nested(life.searches), "asked": lists(life.asked), "hours": nested(life.hours),
             "moods": lists(life.moods), "diary": lists(life.diary), "stories": lists(life.stories), "comments": lists(life.comments),
             "periods": lists(life.periods), "sleep": nested(life.sleep), "steps": nested(life.steps), "replies": latest_replies(life.replies),
+            "their_days": True,
             "undated_books": [list(book) for book in life.undated_books], "undated_shows": pairs(life.undated_shows),
+            "held": [[what, card["first"], card["last"], pairs(card["months"]), [[person, *said] for person, said in card["people"].items()]]
+                     for what, card in life.held.items()],
             "read": pairs(life.read), "skipped": pairs(life.skipped), "located": nested(life.located),
             "told_homes": [list(home) for home in life.told_homes], "told_trips": [list(trip) for trip in life.told_trips],
             "photo_months": [[month, life.photos[month], pairs(life.places.get(month, {}))] for month in sorted(life.photos)],

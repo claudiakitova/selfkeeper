@@ -4,12 +4,14 @@
 // words a screen reader says for People's headings, and when the text is too large for a name to share its row.
 
 import type { Entry } from './ask.ts';
+import { touchesCare } from './care.ts';
 import { count, MONTH_NAMES, monthTitle, when } from './dates.ts';
 import type { Life, Person } from './life.ts';
 import type { Counter } from './readers.ts';
 import { birthdaysIn, byTrust, type BirthdayLine, type Found } from './birthdays.ts';
 import type { Replied } from './moments.ts';
 import { personNamed } from './today.ts';
+import { wroteOn } from './theirday.ts';
 import { latest, type Pair } from './twin.ts';
 import { inCare } from './chapters.ts';
 import type { Mine } from './mine.ts';
@@ -98,9 +100,11 @@ export function repliesHeading(person: Named, more = true): string {
   return `${more ? 'More of my replies' : 'My replies'} to ${firstName(person)}`;
 }
 
-/** The small line under one of my answers, saying what it answered: "In answer to Anna: are you coming Sunday?" */
-export function answeredLine(pair: Pick<Pair, 'person' | 'said'>, short?: string): string {
-  return `In answer to ${firstName({ name: pair.person, group: false, short })}: ${pair.said}`;
+/** The small line under one of my answers, saying what it answered: "In answer to Anna: are you coming Sunday?", or "In
+ * answer to Anna, who wrote on Aug 16: ..." when it came another day. */
+export function answeredLine(pair: Pick<Pair, 'person' | 'said'> & Partial<Pick<Pair, 'day' | 'wrote'>>, short?: string): string {
+  const on = wroteOn(pair.day ?? '', pair.wrote);
+  return `In answer to ${firstName({ name: pair.person, group: false, short })}${on ? `, who wrote${on}` : ''}: ${pair.said}`;
 }
 
 /** The last day of my one-to-one chats: the newest last message of anyone. Empty when there are none. */
@@ -315,7 +319,7 @@ export function mentions(lines: Entry[], person: Named, marks: Mine = {}): Entry
 export function lastReplies(found: Pair[], person: Pick<Person, 'name' | 'group'>, mine: Mine = {}, limit = 3): Pair[] {
   if (person.group) return [];
   return latest(
-    found.filter((pair) => pair.person === person.name && !inCare(mine, pair.day)),
+    found.filter((pair) => pair.person === person.name && !touchesCare((day) => inCare(mine, day), pair)),
     limit,
   );
 }

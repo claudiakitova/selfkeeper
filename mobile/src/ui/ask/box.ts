@@ -3,6 +3,7 @@
 // words in place (mobile/tests/twin.test.ts): reply mode stays until I close it, and the screen always says which mode
 // it's in.
 
+import { caredBy, touchesCare } from '../../core/care.ts';
 import { outOfTouch, type Marks } from '../../core/ask.ts';
 import { latest, type Pair } from '../../core/twin.ts';
 
@@ -73,11 +74,11 @@ export function whoCanWrite(replies: Pick<Pair, 'person'>[], marks: Marks): stri
 }
 
 /** Messages people really sent me, to try in Draft my reply, each with who sent it: the latest short ones, never from
- * someone I said has died or keep out of Today. */
+ * someone I said has died or keep out of Today, nor from a time I handle with care. */
 export function messagesToTry(replies: Pair[], marks: Marks): { text: string; person: string }[] {
   const seen = new Set<string>();
   const out: { text: string; person: string }[] = [];
-  for (const pair of latest(replies, 40)) {
+  for (const pair of latest(replies, 40).filter((one) => !touchesCare(caredBy(marks), one))) {
     const text = pair.said.split('\n')[0];
     if (text.length > 40 || seen.has(text) || outOfTouch(marks, pair.person)) continue;
     seen.add(text);
