@@ -33,8 +33,8 @@
   // After a question is chosen, its answer is brought into view if it stands below the edge of the screen.
   const ask = document.querySelector('.ask fieldset');
   if (ask) ask.addEventListener('change', () => {
-    const place = ask.getBoundingClientRect();
-    const by = Math.min(place.bottom + 16 - innerHeight, place.top - (small.matches ? 12 : bar.offsetHeight + 12));
+    const from = small.matches ? ask.querySelector('.questions') : ask; // on a phone the questions stand under the heading
+    const by = Math.min(ask.getBoundingClientRect().bottom + 16 - innerHeight, from.getBoundingClientRect().top - (small.matches ? 12 : bar.offsetHeight + 12));
     if (by > 0) scrollBy({ top: by, behavior: calm.matches ? 'auto' : 'smooth' });
   });
 
@@ -138,8 +138,20 @@
   back.hidden = on.hidden = false;
   back.addEventListener('click', () => go(here - 1));
   on.addEventListener('click', () => go(here + 1));
-  addEventListener('resize', () => { const year = now; stop(); measure(); road.scrollLeft = places[placeOf(year)].at; show(); });
+  // A phone's browser also says "resize" each time its own bar comes or goes: the row is as it was then, and stays where it is.
+  let size = '';
+  const sized = () => `${road.clientWidth} ${road.scrollWidth}`;
+  addEventListener('resize', () => {
+    if (sized() === size) return;
+    const [year, place, count] = [now, here, places.length];
+    stop();
+    measure();
+    size = sized();
+    road.scrollLeft = places[places.length === count ? place : placeOf(year)].at;
+    show();
+  });
   measure();
+  size = sized();
   road.scrollLeft = places[placeOf(2)].at; // it opens on 2021, with Lisbon beside it and years on both sides
   show();
 })();
