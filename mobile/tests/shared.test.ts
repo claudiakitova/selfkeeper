@@ -20,8 +20,8 @@ test('a WhatsApp chat sent from WhatsApp opens the page that asks about it', () 
 test('names in other letters, with a % or a # in them, and any other file by its own name', () => {
   assert.equal(sharedWords(sharedFile(`${INBOX}${encodeURIComponent('Чат WhatsApp с Лео.zip')}`)!).title, 'My chat with Лео');
   assert.equal(sharedFile(`${INBOX}100%25%20%231.zip`)!.name, '100% #1.zip');
-  assert.deepEqual(sharedWords(sharedFile(`${INBOX}instagram-mira.zip`)!).person, null);
-  assert.equal(sharedWords(sharedFile(`${INBOX}instagram-mira.zip`)!).title, 'instagram-mira.zip');
+  assert.deepEqual(sharedWords(sharedFile(`${INBOX}instagram-irene.zip`)!).person, null);
+  assert.equal(sharedWords(sharedFile(`${INBOX}instagram-irene.zip`)!).title, 'instagram-irene.zip');
 });
 
 test('no other file on the phone, and no link from outside', () => {

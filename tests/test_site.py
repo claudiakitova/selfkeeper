@@ -1,5 +1,5 @@
 """The website (site/): the privacy page is the app's own policy, every page it links to is there, and what it quotes
-from Mira's made-up life is in her data word for word.
+from Irene's made-up life is in her data word for word.
 
     python -m unittest discover -s tests
 """
@@ -63,7 +63,7 @@ class Site(unittest.TestCase):
         for old, new in zip(sum(before, []), sum(addresses(), [])):
             (self.assertNotEqual if "style" in old else self.assertEqual)(old, new)
 
-    def test_every_quote_from_miras_life_is_in_her_data(self):
+    def test_every_quote_from_irenes_life_is_in_her_data(self):
         life = json.loads((ROOT / "mobile" / "src" / "data" / "sample-life.json").read_text(encoding="utf-8"))
         said = set()
 

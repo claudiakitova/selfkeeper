@@ -26,19 +26,19 @@ import { buildLife } from '../src/core/life.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife, readFiles } from '../src/core/readers.ts';
 import { cyrillic, date, latin, NAMES_TEXT, PLACES, PLACES_TEXT, plural, sameName, thousandsRu } from '../src/core/words.ts';
-import { exportEntries, mira2025 } from './walk.ts';
+import { exportEntries, irene2025 } from './walk.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const want = JSON.parse(read('fixtures/russian-ask.json').toString());
 const TODAY: string = want.today;
 const found: Entry[] = want.records.map(([day, kind, text]: [string, string, string]) => ({ day, kind, text }));
 
-/** Mira's made-up life (demo/), read as the phone reads it. */
-const mira = (async () => {
+/** Irene's made-up life (demo/), read as the phone reads it. */
+const irene = (async () => {
   const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
   const photos = JSON.parse(read('fixtures/demo-photos.json').toString()).photos;
   const files = new FileLife();
-  await readFiles(await exportEntries(await mira2025(), files.skipped), [], towns, files);
+  await readFiles(await exportEntries(await irene2025(), files.skipped), [], towns, files);
   return records(files, buildLife(photos, [], [], towns, files));
 })();
 
@@ -89,8 +89,8 @@ const SAID: [string, string][] = [
   ["сравни 2025 и 2026 год", "В 2025 году в моих записях 2 поездки, 1 заметка, 1 пост и 64 сообщения. В 2026 году в моих записях 1 поездка, 1 пост и 128 сообщений, заметок нет."],
 ];
 
-/** The same shapes on Mira's made-up life, asked in Russian (test_russian.py: SAID_MIRA). */
-const SAID_MIRA: [string, string][] = [
+/** The same shapes on Irene's made-up life, asked in Russian (test_russian.py: SAID_IRENE). */
+const SAID_IRENE: [string, string][] = [
   ["с кем я больше всего общалась", "Больше всего я переписывалась с Anna Berg: 1 240 сообщений. Дальше Leo Hart (1 122) и дедушка (821)."],
   ["с кем я больше всего общалась в 2024 году", "В 2024 году больше всего я переписывалась с Anna Berg: 187 сообщений. Дальше Leo Hart (173) и дедушка (145)."],
   ["с кем я меньше всего переписывался", "Меньше всего я переписывался с Sofia Lind: 111 сообщений. Дальше Daniel Ross (181) и мама (732). Групповые чаты не учитываются."],
@@ -213,7 +213,7 @@ test('a name decides: the records that name the person come before one that only
   const anna = rank(found, 'когда день рождения Анны', 5, TODAY).map(line);
   assert.ok(!anna.slice(0, 3).includes('Mar 13, 2022 · Facebook post · С днём рождения, мама! Люблю тебя.'));
   assert.ok(anna.slice(0, 2).every((one) => /Ани|Анечка|Аня/u.test(one)), anna.join('\n'));
-  const lines = rank(await mira, 'когда день рождения Анны', 3, TODAY).map(line);
+  const lines = rank(await irene, 'когда день рождения Анны', 3, TODAY).map(line);
   assert.match(lines[0], /^Jan 7, 2019 · person · Anna Berg/);
   assert.ok(!lines.includes('May 9, 2021 · Facebook post · С днём рождения, мама! Happy birthday, Mom.'));
 });
@@ -224,7 +224,7 @@ test('"недавно" is "recently"', async () => {
     'Oct 12, 2026 · diary · Устала, но вечер с Пикселем на подоконнике всё спас.',
     'Nov 3, 2026 · diary · Гуляли с Лео по набережной, было очень тепло.',
   ]);
-  const life = await mira;
+  const life = await irene;
   for (const [russian, english] of [['что я делала недавно', 'what have I been up to recently'], ['недавно', 'recently']]) {
     assert.deepEqual(search(life, russian, 30, TODAY), search(life, english, 30, TODAY));
     assert.equal(dataEnds(life, russian, TODAY), 'август 2025');
@@ -250,8 +250,8 @@ test('times and who asks, in Russian', () => {
 
 test('each shape says its sentence in Russian', async () => {
   for (const [question, said] of SAID) assert.equal(summary(found, question, TODAY)?.text, said, question);
-  const life = await mira;
-  for (const [question, said] of SAID_MIRA) assert.equal(summary(life, question, TODAY)?.text, said, question);
+  const life = await irene;
+  for (const [question, said] of SAID_IRENE) assert.equal(summary(life, question, TODAY)?.text, said, question);
   assert.equal(summary(found, 'когда я была в Японии', TODAY)?.text, 'Я была в Японии 5–18 апреля 2025.');
   for (const question of ['Лео', 'недавно', 'что я делала на Новый год']) assert.equal(summary(found, question, TODAY), null, question);
 });

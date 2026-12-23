@@ -1,6 +1,6 @@
 // The marks hold on Today, Me's memory and the day page (src/core/today.ts, thisday.ts, day.ts, moments.ts): with one
 // person marked gone, one kept out of Today, a year and a month handled with care, nothing of theirs comes up by itself
-// on any day of the year. Mira's made-up life only.
+// on any day of the year. Irene's made-up life only.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -21,7 +21,7 @@ import {
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
-const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/mira-2025.json').toString()));
+const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/irene-2025.json').toString()));
 const notes = [
   { id: 'a', date: '2021-06-02', title: 'Moved to Brno for the summer', note: '' },
   { id: 'b', date: '2023-08-10', title: 'The hospital in Berlin', note: '' },

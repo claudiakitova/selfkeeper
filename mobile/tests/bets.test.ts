@@ -102,10 +102,10 @@ test('the words', () => {
 });
 
 test('on the made-up life it bets on both, with a score that can lose, and quickly', () => {
-  const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/mira-2025.json').toString()));
-  const mira = buildLife(photos, [], [], new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8')), files);
+  const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/irene-2025.json').toString()));
+  const irene = buildLife(photos, [], [], new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8')), files);
   for (const [kind, at] of [['day', '2025-06-30'], ['week', '2025-06-30']] as const) {
-    const bet = betFor(mira, kind, at);
+    const bet = betFor(irene, kind, at);
     assert.ok(bet, kind);
     assert.ok(bet.score.right < bet.score.of && bet.score.right * 2 > bet.score.of, JSON.stringify(bet));
   }

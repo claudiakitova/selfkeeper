@@ -1,4 +1,4 @@
-// Today, the first screen (src/core/today.ts), with the made-up life (Mira, from the demo).
+// Today, the first screen (src/core/today.ts), with the made-up life (Irene, from the demo).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -18,7 +18,7 @@ import { askLife, cardToday } from '../src/core/questions.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
-const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/mira-2025.json').toString()));
+const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/irene-2025.json').toString()));
 const life = buildLife(photos, [], [], towns, files);
 
 test('the date and a greeting by the clock', () => {
@@ -26,10 +26,10 @@ test('the date and a greeting by the clock', () => {
   assert.equal(dateLabel('2026-03-01'), 'Sunday, March 1');
   assert.equal(greeting(4), 'Good evening');
   assert.equal(greeting(5), 'Good morning');
-  assert.equal(greeting(11, 'Mira'), 'Good morning, Mira');
+  assert.equal(greeting(11, 'Irene'), 'Good morning, Irene');
   assert.equal(greeting(12), 'Good afternoon');
   assert.equal(greeting(16), 'Good afternoon');
-  assert.equal(greeting(17, 'Mira'), 'Good evening, Mira');
+  assert.equal(greeting(17, 'Irene'), 'Good evening, Irene');
   assert.equal(greeting(23), 'Good evening');
 });
 
@@ -109,7 +109,7 @@ test('coming up: birthdays from clear words in my posts and my own chat messages
   assert.ok(mine.some((c) => c.text === "Grandpa's birthday" && c.person === 'Grandpa'));
   assert.ok(!mine.some((c) => c.person === 'Daniel Ross'), 'one bare greeting is not enough');
   // and never mine, even when a post greets me by name
-  const me = upcoming(buildLife([], [], [], towns), '2026-01-01', 3, [['2024-02-02', 'Anna Berg', 'hey', 'Happy birthday, Mira!']], new Set(['mira novak', 'mira']));
+  const me = upcoming(buildLife([], [], [], towns), '2026-01-01', 3, [['2024-02-02', 'Anna Berg', 'hey', 'Happy birthday, Irene!']], new Set(['irene brooks', 'irene']));
   assert.deepEqual(me, []);
 });
 
@@ -200,7 +200,7 @@ test('new photos and notes say nothing about how far my chats and the rest go', 
     assert.deepEqual([card?.name, card?.detail], ['Daniel Ross', 'The last message I have is from June 2024']);
   }
   // a calendar's copy has the days that were to come: they don't make the rest newer
-  const later = sampleFromJson(JSON.parse(read('./fixtures/mira-2025.json').toString())).files;
+  const later = sampleFromJson(JSON.parse(read('./fixtures/irene-2025.json').toString())).files;
   later.calendar.set('2026-11', [['2026-11-20', 'Dentist']]);
   assert.equal(copiesEnd(buildLife(fresh, [], [], towns, later), '2026-12-13'), '2025-08-28');
 });
@@ -263,7 +263,7 @@ test('the marks Today reads include the years and months in care', () => {
 });
 
 test('where my data ends never counts a line dated after today: a plan, a calendar day, a post (checker, round 4)', () => {
-  const later = sampleFromJson(JSON.parse(read('./fixtures/mira-2025.json').toString())).files;
+  const later = sampleFromJson(JSON.parse(read('./fixtures/irene-2025.json').toString())).files;
   later.calendar.set('2030-01', [['2030-01-01', 'Dinner in Brno']]);
   later.calendar.set('2026-12', [['2026-12-24', 'Christmas in Berlin']]);
   later.posts.set('2027-02', [['2027-02-02', 'Instagram', 'Soon']]);
@@ -293,7 +293,7 @@ test('the daily question is one row on Today, under its own name, and opens its 
   // it no longer echoes "Ask myself", the field where I ask (Dec 21, 2026)
   assert.equal(QUESTION_LABEL, 'One question for me');
   assert.ok(!/ask myself/i.test(QUESTION_LABEL));
-  // Mira, a new life to the questions: Today asks where she was born
+  // Irene, a new life to the questions: Today asks where she was born
   const card = cardToday(askLife(life), {}, '2026-12-21');
   assert.ok(card && 'ask' in card);
   assert.equal(card.ask.words, 'Where was I born?');

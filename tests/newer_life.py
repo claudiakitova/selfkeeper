@@ -1,6 +1,6 @@
 """Eighteen months of a made-up life as every service would export it, whole or in part, so the same life can be exported
 twice and the copies laid side by side: in June, again in December, only the last six months, with something deleted since,
-in another time zone, or from a second account of mine. Everything here is made up (Mira Novak doesn't exist).
+in another time zone, or from a second account of mine. Everything here is made up (Irene Brooks doesn't exist).
 
 tests/test_newer.py checks what the toolkit makes of the pairs, and mobile/scripts/make_fixtures.py hands the same pairs
 to the phone app's tests.
@@ -31,14 +31,14 @@ def moments(seed, a_week):
 
 class Export:
     """What a service has when I ask for my copy: everything from `since` until `until`, less what was `gone` by then.
-    `account` is another account of mine when it isn't "mira": its own chats and posts, not these. `hours` moves the
+    `account` is another account of mine when it isn't "irene": its own chats and posts, not these. `hours` moves the
     clock of files that say the time as the phone showed it (WhatsApp's), as when I moved between the two copies.
     `summer`: and one more hour from April to October. `renamed`: someone has another name in it. `edited`: some of what I wrote was changed since."""
 
-    def __init__(self, until=DECEMBER, since=START, gone=False, account="mira", hours=0, summer=False, renamed=False, edited=False):
+    def __init__(self, until=DECEMBER, since=START, gone=False, account="irene", hours=0, summer=False, renamed=False, edited=False):
         self.until, self.since, self.gone, self.account, self.hours = until, since, gone, account, hours
         self.summer, self.renamed, self.edited = summer, renamed, edited
-        self.seed = 0 if account == "mira" else 5000
+        self.seed = 0 if account == "irene" else 5000
 
     def those(self, seed, a_week):
         """(number, time) of each thing in this copy; the number is the thing's own, whichever copy it is in."""
@@ -63,24 +63,24 @@ class Export:
     # ---------- chats ----------
 
     def telegram(self):
-        me = 1000001 if self.account == "mira" else 1000002
+        me = 1000001 if self.account == "irene" else 1000002
         chats = []
         for seed, (name, other) in enumerate([("Leo Hart", 2000004), ("Anna Berg", 2000002)]):
             shown = "Leo (work)" if self.renamed and name == "Leo Hart" else name
             messages = [{"id": 10 + n + seed * 100000, "type": "message", "date": when.isoformat(), "date_unixtime": str(stamp(when)),
-                         "from": "Mira" if mine else shown, "from_id": f"user{me if mine else other}", "text": words}
+                         "from": "Irene" if mine else shown, "from_id": f"user{me if mine else other}", "text": words}
                         for n, when, mine, words in self.talk(10 + seed, 3)]
             chats.append({"name": shown, "type": "personal_chat", "id": other, "messages": messages})
         chats.append({"name": "Book club", "type": "private_group", "id": 3000001, "messages": [
-            {"id": 900000 + n, "type": "message", "date": when.isoformat(), "date_unixtime": str(stamp(when)), "from": "Mira" if mine else "Rosa",
+            {"id": 900000 + n, "type": "message", "date": when.isoformat(), "date_unixtime": str(stamp(when)), "from": "Irene" if mine else "Rosa",
              "from_id": f"user{me if mine else 2000007}", "text": words} for n, when, mine, words in self.talk(14, 1)]})
-        return {"result.json": dumps({"personal_information": {"user_id": me, "first_name": "Mira"}, "chats": {"list": chats}})}
+        return {"result.json": dumps({"personal_information": {"user_id": me, "first_name": "Irene"}, "chats": {"list": chats}})}
 
     def whatsapp(self):
         out = {}
         for seed, name in enumerate(["Grandpa", "Sofia Lind", "Kai"]):
             shown = "Kai Berlin" if self.renamed and name == "Kai" else name
-            lines = [f"{when + timedelta(hours=self.hours + (self.summer and 4 <= when.month <= 10)):%d/%m/%Y, %H:%M} - {'Mira' if mine else shown}: {words}"
+            lines = [f"{when + timedelta(hours=self.hours + (self.summer and 4 <= when.month <= 10)):%d/%m/%Y, %H:%M} - {'Irene' if mine else shown}: {words}"
                      for _, when, mine, words in self.talk(20 + seed, 2)]
             out[f"WhatsApp Chat with {shown}.txt"] = "\n".join(lines) + "\n"
         return out
@@ -89,11 +89,11 @@ class Export:
         out = {}
         for n, (name, number) in enumerate([("Anna Berg", 111), ("Leo Hart", 222), ("Daniel Ross", 333)]):
             shown = "Danny Ross" if self.renamed and name == "Daniel Ross" else name
-            messages = [{"sender_name": "Mira Novak" if mine else shown, "timestamp_ms": stamp(when) * 1000 + number, "content": meta(words)}
+            messages = [{"sender_name": "Irene Brooks" if mine else shown, "timestamp_ms": stamp(when) * 1000 + number, "content": meta(words)}
                         for _, when, mine, words in self.talk(seed + n, 1.5)]
             slug = f"{shown.lower().replace(' ', '')}_{number + self.seed}"
             out[f"{folder}/inbox/{slug}/message_1.json"] = dumps({
-                "participants": [{"name": shown}, {"name": "Mira Novak"}], "messages": messages[::-1], "title": shown, "thread_path": f"inbox/{slug}"})
+                "participants": [{"name": shown}, {"name": "Irene Brooks"}], "messages": messages[::-1], "title": shown, "thread_path": f"inbox/{slug}"})
         return out
 
     def messenger(self):
@@ -151,12 +151,12 @@ class Export:
             moved = when + timedelta(days=2) if self.edited and n % 12 == 5 else when
             events += ["BEGIN:VEVENT", f"UID:{self.account}-{n}@example.com", f"DTSTAMP:{self.until:%Y%m%dT%H%M%SZ}", f"DTSTART:{moved:%Y%m%dT%H%M%SZ}",
                        f"SUMMARY:{'Dentist' if n % 6 == 0 else f'Event {n}'}", "END:VEVENT"]
-        return {"Takeout/Calendar/Mira.ics": "\r\n".join(["BEGIN:VCALENDAR", *events, "END:VCALENDAR"]) + "\r\n"}
+        return {"Takeout/Calendar/Irene.ics": "\r\n".join(["BEGIN:VCALENDAR", *events, "END:VCALENDAR"]) + "\r\n"}
 
     def linkedin(self):
         rows = ["Company Name,Title,Started On,Finished On"]
         newer = self.until == DECEMBER
-        if self.account != "mira":
+        if self.account != "irene":
             rows += ["Night School,Teacher,Sep 2025,"]
         else:
             rows += [f"Lumen,Senior Designer,Jun 2024,{'Oct 2026' if newer else ''}", "Kran,Designer,Dec 2020,May 2024"] + (["Harbor,Art Director,Nov 2026,"] if newer else [])
@@ -169,8 +169,8 @@ class Export:
             number = (day - START).days
             if number % 3 or self.gone and number % 9 == 3:
                 continue
-            evening = "21:30" if self.account == "mira" else "20:15"
-            for hour in ("09:00" if self.account == "mira" else "08:45", evening) if number % 5 == 0 else (evening,):
+            evening = "21:30" if self.account == "irene" else "20:15"
+            for hour in ("09:00" if self.account == "irene" else "08:45", evening) if number % 5 == 0 else (evening,):
                 rows.append(f"{day:%Y-%m-%d},{day.day} {day:%B},{day:%A},{hour},{('good', 'meh', 'rad')[number % 7 % 3]},,,{f'A line about day {number}' if number % 4 == 0 else ''}")
         return {"daylio_export.csv": "\n".join(rows) + "\n"}
 
@@ -183,7 +183,7 @@ class Export:
         return {"flo.json": dumps({"operationalData": {"cycles": [{"period_start_date": f"{day:%Y-%m-%d} 00:00:00.0"} for day in days if self.since <= day < self.until]}})}
 
     def health(self):
-        record = '<Record type="{}" sourceName="Mira\'s Watch" startDate="{} +0100" endDate="{} +0100" value="{}"/>'
+        record = '<Record type="{}" sourceName="Irene\'s Watch" startDate="{} +0100" endDate="{} +0100" value="{}"/>'
         rows = []
         for n in range((self.until - self.since).days):
             day = self.since + timedelta(days=n)
@@ -196,7 +196,7 @@ class Export:
     # ---------- what I listened to, watched, read and looked for ----------
 
     def spotify(self):
-        artists = ["Björk", "Khruangbin", "Nils Frahm"] if self.account == "mira" else ["The Wiggles"]
+        artists = ["Björk", "Khruangbin", "Nils Frahm"] if self.account == "irene" else ["The Wiggles"]
         return {"Spotify Extended Streaming History/Streaming_History_Audio_0.json": dumps([
             {"ts": f"{when:%Y-%m-%dT%H:%M:%SZ}", "master_metadata_album_artist_name": artists[n % len(artists)], "master_metadata_track_name": f"Song {n % 40}",
              "ms_played": 120000 + (n % 100) * 1000} for n, when in self.those(80, 4)])}

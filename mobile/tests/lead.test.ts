@@ -1,4 +1,4 @@
-// What Ask says first (src/core/lead.ts), on Mira's made-up life: one short answer in plain words from the best kind of
+// What Ask says first (src/core/lead.ts), on Irene's made-up life: one short answer in plain words from the best kind of
 // evidence, at most three lines, "I don't know yet" below the floor, a feeling held, a person in their own words, my
 // words found in either language. Phone-only: the computer's Ask has no first answer of this kind (its sentences are
 // tests/answers.test.ts, the same as answers.py).
@@ -19,14 +19,14 @@ import { pairs } from '../src/core/twin.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
-const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/mira-2025.json').toString()));
+const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/irene-2025.json').toString()));
 const life = buildLife(photos, [], [], towns, files);
 const today = '2026-12-21';
 const replies = pairs(files);
 const asks = askLife(life);
 const firsts = new Map(life.people.map((person) => [person.name, person.first]));
 
-/** Mira's life with what she typed and the notes she kept, as Ask reads it. */
+/** Irene's life with what she typed and the notes she kept, as Ask reads it. */
 function lifeWith(mine: Mine = {}, notes: Note[] = []): LeadLife {
   const own = ownRecords(mine, asks, (name) => firsts.get(name), today);
   return { found: withOwn(records(files, life, notes), own), mine, today, people: life.people, pairs: replies };

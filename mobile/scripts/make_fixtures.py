@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "toolkit" / "selfkeeper"))
 sys.path.insert(0, str(ROOT / "tests"))
 import ask  # noqa: E402
-import mira_2025  # noqa: E402
+import irene_2025  # noqa: E402
 import newer_life  # noqa: E402
 import russian_life  # noqa: E402
 import words  # noqa: E402
@@ -37,7 +37,7 @@ import selfkeeper  # noqa: E402
 import places  # noqa: E402
 
 OUT = ROOT / "mobile" / "tests" / "fixtures"
-MIRA = mira_2025.folder()  # her life until August 2025, which exact answers are checked on; demo-now is the demo as it is
+IRENE = irene_2025.folder()  # her life until August 2025, which exact answers are checked on; demo-now is the demo as it is
 RNG = random.Random(20261130)
 
 
@@ -134,7 +134,7 @@ def dates():
 def demo_photos():
     """The demo person's photos (Google Takeout, with .json next to each) as the phone would see them: a day and a place.
     What the page makes of them: photos and places by month, and trips with her own notes."""
-    exports = MIRA
+    exports = IRENE
     photos, life = [], selfkeeper.Life([])
     with zipfile.ZipFile(exports / "takeout-20250901T000000Z-001.zip") as archive:
         names = set(archive.namelist())
@@ -164,7 +164,7 @@ def dump(life):
 
 def demo_snapshot():
     """The demo person's snapshot, as the toolkit writes it for the iPhone app (the date it was made is fixed)."""
-    return dict(selfkeeper.snapshot(selfkeeper.build(MIRA, [])), made="2026-01-01")
+    return dict(selfkeeper.snapshot(selfkeeper.build(IRENE, [])), made="2026-01-01")
 
 
 def formats():
@@ -224,7 +224,7 @@ def demo_now():
     return demo_life(ROOT / "demo" / "exports")
 
 
-def demo_life(folder=MIRA):
+def demo_life(folder=IRENE):
     """The demo person's whole folder of exports, as the toolkit reads it: everything the files say, and her trips."""
     life = selfkeeper.build(folder, [])
     return {"life": dump(life), "trips": life.trips,
@@ -309,7 +309,7 @@ def demo_ask():
     """Ask on the demo person's life: every record ask.py makes from her exports, the ones it finds for each question (by
     their place in that list), the words and dates it reads in a question, its typos, the sentence from the records'
     numbers (answers.py) with the records behind it, what a model is sent, and how a model's answer is checked. The phone makes its records from the same downloads and photos, so the two lists must be the same."""
-    found = ask.records(selfkeeper.build(MIRA, []))
+    found = ask.records(selfkeeper.build(IRENE, []))
     place = {id(record): n for n, record in enumerate(found)}
     numbered = lambda records: [place[id(record)] for record in records]  # noqa: E731
     questions = asked(found, QUESTIONS, TODAY)
@@ -340,7 +340,7 @@ def demo_ask():
 
 def demo_think():
     """How I think on the demo person's life (think.py): her big choices with why, and what matters to her."""
-    return think.thinking(ask.records(selfkeeper.build(MIRA, [])))
+    return think.thinking(ask.records(selfkeeper.build(IRENE, [])))
 
 
 MESSAGES = [("See you at 7?", None), ("see you at seven?", "Leo Hart"), ("Как ты, дочка?", None), ("did you eat?", None), ("❤️", None),
@@ -371,7 +371,7 @@ def demo_twin():
     """The twin on the demo person's chats (twin.py): for each message, the words it's read as and her replies to the
     messages most like it (by their place in the list of her replies); her latest replies; how she writes; what a
     model is sent, whole and cut to a phone's size; and how a model's reply is checked."""
-    life = selfkeeper.build(MIRA, [])
+    life = selfkeeper.build(IRENE, [])
     found, records = twin.pairs(life), ask.records(life, chats=False)
     place = {id(pair): n for n, pair in enumerate(found)}
     numbered = lambda pairs: [place[id(pair)] for pair in pairs]  # noqa: E731
@@ -405,7 +405,7 @@ def demo_well():
         life = selfkeeper.Life([])
         life.moods.update(moods)
         cases.append({"moods": [[month, [list(day) for day in days]] for month, days in moods.items()], "well": well.well(life)})
-    return {"demo": well.well(selfkeeper.build(MIRA, [])), "cases": cases}
+    return {"demo": well.well(selfkeeper.build(IRENE, [])), "cases": cases}
 
 
 def zip64():

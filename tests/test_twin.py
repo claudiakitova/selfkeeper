@@ -1,6 +1,6 @@
 """My twin: my replies to messages like a new one, counted notes on how I write, and a model's reply that keeps only
 what it was given. The same on the computer as on the phone (mobile/tests/twin.test.ts checks the phone against these
-rules, on Mira's made-up chats).
+rules, on Irene's made-up chats).
 
     python -m unittest discover -s tests
 """
@@ -127,7 +127,7 @@ class Twin(unittest.TestCase):
         self.assertEqual(twin.shown(night), "  Aug 31, 2021 · Bo: Good night\n      Me, Sep 1, 2021: good morning")
         self.assertEqual(twin.shown(coffee), "  Sep 1, 2021 · Bo: Coffee?\n      Me: yes")
 
-    def test_mira_answers_in_time(self):
+    def test_irene_answers_in_time(self):
         """In the made-up life an answer comes minutes or hours later, and now and then the next morning. No evening
         question ("Movie tonight?") waits for a day."""
         found = twin.pairs(selfkeeper.build(str(ROOT / "demo" / "exports"), []))
@@ -136,7 +136,7 @@ class Twin(unittest.TestCase):
         self.assertFalse([pair for pair in late if "tonight" in pair["said"] or "Good" in pair["said"]])
         self.assertIn({"day": "2025-08-17", "person": "Grandpa", "said": "Love you, sweetheart", "reply": "Love you too, Grandpa", "wrote": "2025-08-16"}, late)
 
-    def test_mira(self):
+    def test_irene(self):
         life = selfkeeper.build(str(ROOT / "demo" / "exports"), [])
         found = twin.pairs(life)
         self.assertEqual(len(found), life.read["replies I wrote"])

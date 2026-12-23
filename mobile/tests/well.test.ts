@@ -1,5 +1,5 @@
 // What made me well on the phone against well.py on the computer (fixture demo-well.json): the same best and lowest
-// months for Mira, and the same things set beside them.
+// months for Irene, and the same things set beside them.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -10,16 +10,16 @@ import { Towns } from '../src/core/places.ts';
 import { FileLife, readFiles } from '../src/core/readers.ts';
 import { fewer, line, lowMonths, monthsShown, moodMonths, NOTHING, plainly, ranked, well, withMarks, type Beside, type Well } from '../src/core/well.ts';
 import { mineKey, withMine } from '../src/core/mine.ts';
-import { exportEntries, mira2025 } from './walk.ts';
+import { exportEntries, irene2025 } from './walk.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
 const want = JSON.parse(read('fixtures/demo-well.json').toString());
 const photos = JSON.parse(read('fixtures/demo-photos.json').toString()).photos;
 
-test("Mira's good and hard months, and what they're set beside, as on the computer", async () => {
+test("Irene's good and hard months, and what they're set beside, as on the computer", async () => {
   const files = new FileLife();
-  await readFiles(await exportEntries(await mira2025(), files.skipped), [], towns, files);
+  await readFiles(await exportEntries(await irene2025(), files.skipped), [], towns, files);
   const found = well(files, buildLife(photos, [], [], towns, files));
   assert.deepEqual(found, want.demo);
   assert.equal(found?.months.length, 32);

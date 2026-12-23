@@ -17,7 +17,7 @@ import { sampleFromJson } from '../src/core/sample.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const { photos, files } = sampleFromJson(JSON.parse(read('../src/data/sample-life.json').toString()));
-const mira = buildLife(photos, [], [], new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8')), files);
+const irene = buildLife(photos, [], [], new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8')), files);
 
 const monthNo = (i: number) => `${2020 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`;
 /** A life of so many months from January 2020: each month says how much I wrote with whom. */
@@ -196,17 +196,17 @@ test('the words', () => {
 });
 
 test('the made-up life has a year ahead, quickly, and no dash or empty word in it', () => {
-  const day = guessingDay('2026-12-23', true, mira.people);
+  const day = guessingDay('2026-12-23', true, irene.people);
   assert.equal(day, '2026-12-01');
-  assert.equal(guessingDay('2026-12-23', false, mira.people), '2026-12-23');
+  assert.equal(guessingDay('2026-12-23', false, irene.people), '2026-12-23');
   const start = performance.now();
-  const ahead = lookAhead(mira, files, {}, day);
+  const ahead = lookAhead(irene, files, {}, day);
   assert.ok(performance.now() - start < 500);
   assert.equal(ahead.year, '2027');
   assert.ok(ahead.guesses.length >= 6, String(ahead.guesses.length));
   assert.ok(ahead.stay!.people.length >= 3);
   for (const guess of ahead.guesses) {
-    assert.ok(!/[\u2014\n]|undefined|NaN|null/.test(`${guessWords(guess, mira.people)} ${bigWords(guess, mira.people)}`), guessWords(guess, mira.people));
+    assert.ok(!/[\u2014\n]|undefined|NaN|null/.test(`${guessWords(guess, irene.people)} ${bigWords(guess, irene.people)}`), guessWords(guess, irene.people));
     assert.ok(guess.score.right / guess.score.of >= 0.55 && guess.score.of >= 12);
   }
 });

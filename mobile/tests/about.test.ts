@@ -1,4 +1,4 @@
-// About me, in my words (src/core/about.ts), with the made-up life (Mira, from the demo).
+// About me, in my words (src/core/about.ts), with the made-up life (Irene, from the demo).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -44,7 +44,7 @@ import { sampleFromJson } from '../src/core/sample.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
-const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/mira-2025.json').toString()));
+const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/irene-2025.json').toString()));
 const life = buildLife(photos, [], [], towns, files);
 const TODAY = '2026-12-13';
 const OWN_WORDS = [
@@ -52,7 +52,7 @@ const OWN_WORDS = [
   { day: '2024-02-11', text: 'I want to make things, not just sell them.' },
 ];
 
-test("Mira's lines are drafted from her homes, her chats and LinkedIn, each with its source and how old it is", () => {
+test("Irene's lines are drafted from her homes, her chats and LinkedIn, each with its source and how old it is", () => {
   const drafts = draftAbout({ life, work: files.work, mine: {}, today: TODAY });
   assert.deepEqual(
     aboutLines(drafts, {}).map((line) => [line.text, line.source]),
@@ -280,10 +280,10 @@ test('my own sentences keep their day; one from a time in care is not offered as
 });
 
 test('my name, typed on Me and left before Save, is kept until I save it', () => {
-  let typing = withTyping({}, 'name', 'Mira Nov');
-  assert.equal(typed(typing, 'name'), 'Mira Nov');
+  let typing = withTyping({}, 'name', 'Irene Nov');
+  assert.equal(typed(typing, 'name'), 'Irene Nov');
   // saved: nothing left over to bring back
-  typing = withTyping(typing, 'name', 'Mira Novak', 'Mira Novak');
+  typing = withTyping(typing, 'name', 'Irene Brooks', 'Irene Brooks');
   assert.equal(typed(typing, 'name'), null);
 });
 

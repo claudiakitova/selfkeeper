@@ -154,8 +154,8 @@ class Databases(unittest.TestCase):
 
     def test_exported_whatsapp_chat_is_not_counted_twice(self):
         (self.root / "WhatsApp Chat with Anna Berg.txt").write_text("10/03/2024, 12:00 - Anna Berg: hey\n", encoding="utf-8")
-        (self.root / "WhatsApp Chat with Daniel.txt").write_text("10/03/2024, 12:00 - Daniel: hi\n10/03/2024, 12:01 - Mira: hi\n", encoding="utf-8")
-        life = selfkeeper.build(self.root, ["Mira"])
+        (self.root / "WhatsApp Chat with Daniel.txt").write_text("10/03/2024, 12:00 - Daniel: hi\n10/03/2024, 12:01 - Irene: hi\n", encoding="utf-8")
+        life = selfkeeper.build(self.root, ["Irene"])
         self.assertEqual(life.people["Anna Berg"]["messages"], 5)
         self.assertEqual(life.people["Daniel"]["messages"], 2)
         self.assertEqual(life.read["WhatsApp chats"], 5)  # four in the database, one of them exported too, and Daniel's
@@ -171,7 +171,7 @@ def write_backup(folder, device_id, files, encrypted=False, day=datetime(2026, 1
     """A made-up iPhone backup: Info.plist, Manifest.plist, Manifest.db, and each file named by the hash of its path."""
     backup = folder / device_id
     backup.mkdir(parents=True)
-    (backup / "Info.plist").write_bytes(plistlib.dumps({"Device Name": "Mira's iPhone", "Product Version": "18.2", "Last Backup Date": day}))
+    (backup / "Info.plist").write_bytes(plistlib.dumps({"Device Name": "Irene's iPhone", "Product Version": "18.2", "Last Backup Date": day}))
     (backup / "Manifest.plist").write_bytes(plistlib.dumps({"IsEncrypted": encrypted, "Date": day}))
     if encrypted:
         return backup
@@ -214,7 +214,7 @@ class Backups(unittest.TestCase):
         write_backup(self.base / "Backup", "00008110-000A", self.plain_files())
         found = iphone.backups([self.base / "Backup", self.base / "missing"])
         self.assertEqual([(item["device"], item["ios"], item["day"], item["encrypted"]) for item in found],
-                         [("Mira's iPhone", "18.2", "2026-12-08", False)])
+                         [("Irene's iPhone", "18.2", "2026-12-08", False)])
         result = iphone.copy_backup(found[0], self.exports, progress=lambda text: None)
         folder = self.exports / "iphone-2026-12"
         self.assertEqual(Path(result["folder"]), folder)
@@ -352,8 +352,8 @@ class Downloads(unittest.TestCase):
         return self.downloads / name
 
     def test_recognized_by_name_and_by_what_is_inside(self):
-        named = {"takeout-20261201T101010Z-001.zip": "google", "facebook-mira-2026-12-01-AbC.zip": "facebook",
-                 "instagram-mira-2026-12-01-AbC.zip": "instagram", "twitter-2026-12-01-abc123.zip": "x",
+        named = {"takeout-20261201T101010Z-001.zip": "google", "facebook-irene-2026-12-01-AbC.zip": "facebook",
+                 "instagram-irene-2026-12-01-AbC.zip": "instagram", "twitter-2026-12-01-abc123.zip": "x",
                  "my_spotify_data.zip": "spotify", "Basic_LinkedInDataExport_12-01-2026.zip": "linkedin",
                  "NetflixViewingHistory.csv": "netflix", "goodreads_library_export.csv": "goodreads",
                  "WhatsApp Chat with Anna.zip": "whatsapp", "WhatsApp Chat - Anna.zip": "whatsapp"}

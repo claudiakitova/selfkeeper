@@ -45,7 +45,7 @@ You can also turn on Apple Health (sleep, steps, moods and period dates) and Cal
 PRIVACY
 Selfkeeper sends nothing anywhere. It has no account, no ads and no tracking. It doesn't change your photos or keep copies of them. If your iPhone's backup is on, it includes what Selfkeeper keeps, except what came from Apple Health. You can lock the app with Face ID, Touch ID or your passcode, and delete everything in Settings.
 
-You can look around before you add anything. The app comes with the life of a made-up woman, Mira Novak, with a grandfather, a cat named Pixel and somebody called Leo.
+You can look around before you add anything. The app comes with the life of a made-up woman, Irene Brooks, with a grandfather, a cat named Pixel and somebody called Leo.
 
 Selfkeeper is free and open source: github.com/claudiakitova/selfkeeper
 
@@ -79,7 +79,7 @@ A newer copy of your data no longer counts the same messages twice, and a very b
 
 ## Screenshots, in this order
 
-Each has its line above the phone. All of them show Mira's made-up life.
+Each has its line above the phone. All of them show Irene's made-up life.
 
 1. Me: Reclaim your digital self
 2. Ask, "What will my 2027 be like?": Ask what your next year will be like

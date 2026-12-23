@@ -18,7 +18,7 @@ import { listZip, readZipEntry, TooBig } from '../src/core/zip.ts';
 import { bufferSource } from './walk.ts';
 
 const towns = new Towns('');
-const chat = (who: string) => `01/02/2024, 10:00 - ${who}: Hello\n01/02/2024, 10:01 - Mira: Hi ${who}\n`;
+const chat = (who: string) => `01/02/2024, 10:00 - ${who}: Hello\n01/02/2024, 10:01 - Irene: Hi ${who}\n`;
 
 /** The phone's storage: what is on it stays when the app closes. */
 class Phone {
@@ -81,7 +81,7 @@ class App {
               return strToU8(chat(one.label));
             },
           })),
-          ['Mira'],
+          ['Irene'],
           towns,
         ),
       show: async (life) => {
@@ -350,7 +350,7 @@ test('a second file of the same name keeps its ending, so it is read', () => {
   assert.equal(nameFor('result.json', []), 'result.json');
   assert.equal(nameFor('result.json', ['result.json']), 'result (2).json');
   assert.equal(nameFor('result.json', ['result.json', 'result (2).json']), 'result (3).json');
-  assert.equal(nameFor('mira.selfkeeper.json', ['mira.selfkeeper.json']), 'mira (2).selfkeeper.json');
+  assert.equal(nameFor('irene.selfkeeper.json', ['irene.selfkeeper.json']), 'irene (2).selfkeeper.json');
   assert.equal(nameFor('WhatsApp Chat - J. Smith.zip', ['WhatsApp Chat - J. Smith.zip']), 'WhatsApp Chat - J. Smith (2).zip');
   assert.equal(nameFor('download', ['download']), 'download (2)');
 });
@@ -370,7 +370,7 @@ test('a second file an earlier version kept as "result.json (2)" is read after t
     ['WhatsApp Chat - Leo (2).zip', 'WhatsApp Chat - Leo (2).zip/_chat.txt'],
   ]);
   assert.deepEqual(renumbered(now), now);
-  const read = (list: typeof kept) => readFiles(list.slice(1).filter((one) => one.label.startsWith('W')).map((one) => ({ name: one.files[0].name, read: () => strToU8(chat(one.label.includes('Leo') ? 'Leo' : 'Anna')) })), ['Mira'], towns);
+  const read = (list: typeof kept) => readFiles(list.slice(1).filter((one) => one.label.startsWith('W')).map((one) => ({ name: one.files[0].name, read: () => strToU8(chat(one.label.includes('Leo') ? 'Leo' : 'Anna')) })), ['Irene'], towns);
   assert.deepEqual([...(await read(kept)).people.keys()], ['Leo'], 'what happened before');
   assert.deepEqual([...(await read(now)).people.keys()].sort(), ['Anna', 'Leo']);
 });

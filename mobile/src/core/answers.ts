@@ -1,6 +1,6 @@
 // Answers from my numbers: one or two plain sentences that count, add up or compare what the records already say, with
 // the records behind them. A port of toolkit/selfkeeper/answers.py; tests/answers.test.ts checks it against the toolkit
-// on Mira's made-up life. No model is used and nothing is guessed. A question that isn't one of the shapes below, or
+// on Irene's made-up life. No model is used and nothing is guessed. A question that isn't one of the shapes below, or
 // whose numbers the records don't hold, gets no summary, and Ask shows the matching records as before.
 //
 //     who I wrote with most or least           when I was happiest, and how many months were good or bad

@@ -1,4 +1,4 @@
-// What I said about the people in my life (src/core/people.ts), with the made-up life (Mira, from the demo).
+// What I said about the people in my life (src/core/people.ts), with the made-up life (Irene, from the demo).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -50,7 +50,7 @@ import { sampleFromJson } from '../src/core/sample.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
-const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/mira-2025.json').toString()));
+const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/irene-2025.json').toString()));
 const life = buildLife(photos, [], [], towns, files);
 const lines = records(files, life, [], false);
 const who = (name: string) => life.people.find((p) => p.name === name) as Person;
@@ -233,7 +233,7 @@ test('the numbers go into When we talked; for someone who has died, only when we
 test('the page of someone who has died shows the years we wrote in words: no fold, no bars, no counts', () => {
   const years = byYear(files.talk, 'Grandpa');
   const months = busiestMonths(files.talk, 'Grandpa');
-  assert.ok(years.length && months.length, 'Mira writes with Grandpa in more than one month');
+  assert.ok(years.length && months.length, 'Irene writes with Grandpa in more than one month');
   const living = whenWeTalked(grandpa, years, months, {});
   assert.equal(living.fold, true);
   assert.ok(living.years.length && living.months.length);
@@ -295,7 +295,7 @@ test('the marks hold: no one gone or quiet, and nothing from a year or a month i
 
   // People: Lately never names them
   const recent = lately(life, '2026-12-13');
-  assert.ok(recent && recent.people.some(([name]) => name === 'Grandpa'), 'Mira wrote with Grandpa lately');
+  assert.ok(recent && recent.people.some(([name]) => name === 'Grandpa'), 'Irene wrote with Grandpa lately');
   assert.ok(!stillInTouch(recent.people, ([name]) => name, mine).some(([name]) => marked(name)));
   assert.ok(!stillInTouch(recent.drifted, (d) => d.name, mine).some((d) => marked(d.name)));
   assert.ok(!stillInTouch(recent.newer, (name) => name, mine).some(marked));

@@ -1,4 +1,4 @@
-"""Answers from my numbers (answers.py) and the words Ask reads differently since seven testers tried it on Mira's
+"""Answers from my numbers (answers.py) and the words Ask reads differently since seven testers tried it on Irene's
 made-up life. No model and no network are used here.
 
     python -m unittest discover -s tests
@@ -15,11 +15,11 @@ sys.path.insert(0, str(ROOT / "toolkit" / "selfkeeper"))
 sys.path.insert(0, str(ROOT / "tests"))
 import ask  # noqa: E402
 import selfkeeper  # noqa: E402
-import mira_2025  # noqa: E402
+import irene_2025  # noqa: E402
 
 TODAY = "2026-12-13"
 
-# What each shape says about Mira, word for word: the testers' own questions first, then more of the same shapes.
+# What each shape says about Irene, word for word: the testers' own questions first, then more of the same shapes.
 SAID = {
     # who most / least
     "who do i text the most": "I wrote most with Anna Berg: 1,240 messages. Then Leo Hart (1,122) and Grandpa (821).",
@@ -93,7 +93,7 @@ NO_SUMMARY = ["what did I do last Christmas", "what happened", "what have I been
 class Answers(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.found = ask.records(selfkeeper.build(str(mira_2025.folder()), []))
+        cls.found = ask.records(selfkeeper.build(str(irene_2025.folder()), []))
 
     def summary(self, question):
         said = ask.summary(self.found, question, TODAY)
@@ -136,7 +136,7 @@ class Answers(unittest.TestCase):
 
     def test_their_words_are_told_on_the_day_they_wrote(self):
         """Grandpa wrote on Aug 16, 2025 and I answered the next morning: each side has its own day, also at the end of a
-        month (Mira's data, and one made here)."""
+        month (Irene's data, and one made here)."""
         line = "Aug 17, 2025 · chat · Grandpa, Aug 16, 2025: “Love you, sweetheart” Me: “Love you too, Grandpa”"
         self.assertIn(line, [ask.line(record) for record in self.found])
         life = selfkeeper.Life([])
@@ -604,7 +604,7 @@ class Answers(unittest.TestCase):
         self.assertIsNone(ask.summary(found, "how many messages did I get in 2020", TODAY))  # March isn't known in full
 
     def test_speed(self):
-        """Ask on a life ten times Mira's runs well within a second here, after the words are counted once."""
+        """Ask on a life ten times Irene's runs well within a second here, after the words are counted once."""
         many = [dict(record, day=str(int(record["day"][:4]) - 7 * n) + record["day"][4:]) for n in range(10) for record in self.found]
         many.sort(key=lambda record: record["day"])
         ask.best(many, "warm up", 30, TODAY)

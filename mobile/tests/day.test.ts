@@ -1,4 +1,4 @@
-// One day of my life (src/core/day.ts), with the made-up life (Mira, from the demo).
+// One day of my life (src/core/day.ts), with the made-up life (Irene, from the demo).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -13,7 +13,7 @@ import { sampleFromJson } from '../src/core/sample.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
-const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/mira-2025.json').toString()));
+const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/irene-2025.json').toString()));
 const life = buildLife(photos, [], [], towns, files);
 const placeOf = (id: string) => photos.find((p) => p.id === id)?.place;
 const TODAY = '2026-12-13';
@@ -101,7 +101,7 @@ test('a day in a year or month I handle with care asks first, from anywhere, and
   assert.equal(carriedOpen(mine, '2023-08-31', '2023-09-01', ['2023-08']), undefined);
   assert.equal(carriedOpen(mine, '2020-12-31', '2021-01-01', []), undefined);
   assert.equal(carriedOpen(mine, '2021-12-31', '2022-01-01', ['2021']), undefined);
-  // every day of Mira's life in a time in care asks, with nothing opened
+  // every day of Irene's life in a time in care asks, with nothing opened
   for (const day of daysWithSomething(life, files, TODAY)) {
     const cared = day.startsWith('2021') || day.startsWith('2023-08');
     assert.equal(careToAsk(mine, day, []) !== null, cared, day);

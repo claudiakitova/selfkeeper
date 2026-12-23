@@ -225,7 +225,7 @@ export async function takeZip(
   if (!took && failed && !(failed instanceof TooBig)) throw failed;
 }
 
-// a file from the computer keeps both parts of its ending: "mira (2).selfkeeper.json" is still known as one
+// a file from the computer keeps both parts of its ending: "irene (2).selfkeeper.json" is still known as one
 const ENDING = /(?:\.(?:selfkeeper|lifekeeper))?\.[a-z0-9]+$/i;
 
 /** The name a file is kept under: its own, or with a number when I have one of that name already: "result (2).json". The

@@ -1,5 +1,5 @@
 // How I think on the phone against think.py on the computer (fixture demo-think.json): the same big choices, the same
-// words about why, and the same sentences about what matters, from Mira's made-up life.
+// words about why, and the same sentences about what matters, from Irene's made-up life.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -12,21 +12,21 @@ import { FileLife, readFiles } from '../src/core/readers.ts';
 import { mattering, outsideCare, thinking } from '../src/core/think.ts';
 import { inCare } from '../src/core/chapters.ts';
 import { mineKey, withMine } from '../src/core/mine.ts';
-import { exportEntries, mira2025 } from './walk.ts';
+import { exportEntries, irene2025 } from './walk.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
 const want = JSON.parse(read('fixtures/demo-think.json').toString());
 const photos = JSON.parse(read('fixtures/demo-photos.json').toString()).photos;
 
-async function mira(): Promise<Entry[]> {
+async function irene(): Promise<Entry[]> {
   const files = new FileLife();
-  await readFiles(await exportEntries(await mira2025(), files.skipped), [], towns, files);
+  await readFiles(await exportEntries(await irene2025(), files.skipped), [], towns, files);
   return records(files, buildLife(photos, [], [], towns, files));
 }
 
 test('the same choices and the same words about them as the computer', async () => {
-  const mind = thinking(await mira());
+  const mind = thinking(await irene());
   assert.deepEqual(mind, want);
   const kran = mind.choices.find((choice) => choice.text === 'I left Studio Kran');
   assert.deepEqual(kran?.why.map((quote) => quote.text), ['I want to lead projects of my own, and Lumen lets me.']);
@@ -73,7 +73,7 @@ test('a reason goes to the nearest choice only', () => {
 });
 
 test('nothing from a time in care: no choice made then, no reason or value written then', async () => {
-  const mind = thinking(await mira());
+  const mind = thinking(await irene());
   const kran = mind.choices.find((choice) => choice.text === 'I left Studio Kran');
   assert.ok(kran);
   const year = kran.day.slice(0, 4);

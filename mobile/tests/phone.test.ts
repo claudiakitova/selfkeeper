@@ -104,7 +104,7 @@ test('with my downloads: a day, a night, a mood, a period and an event that are 
   const files = await readFiles(
     [
       file('export.zip/apple_health_export/export.xml', HEALTH_FILE),
-      file('google.zip/mira.ics', 'BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:1\nDTSTART:20250601T100000Z\nSUMMARY:Lunch with Anna\nEND:VEVENT\nBEGIN:VEVENT\nUID:2\nDTSTART:20180105T100000Z\nSUMMARY:Choir\nEND:VEVENT\nEND:VCALENDAR'),
+      file('google.zip/irene.ics', 'BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:1\nDTSTART:20250601T100000Z\nSUMMARY:Lunch with Anna\nEND:VEVENT\nBEGIN:VEVENT\nUID:2\nDTSTART:20180105T100000Z\nSUMMARY:Choir\nEND:VEVENT\nEND:VCALENDAR'),
       file('moods.csv', 'full_date,mood\n2025-06-01,4\n'),
     ],
     [],

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { fromComputer, homeNetwork, isLifeFile } from '../src/core/link.ts';
 
 test('only addresses on a home network', () => {
-  for (const host of ['192.168.1.10', '10.0.0.5', '172.16.0.1', '172.31.255.254', 'mira-pc.local']) assert.ok(homeNetwork(host), host);
+  for (const host of ['192.168.1.10', '10.0.0.5', '172.16.0.1', '172.31.255.254', 'irene-pc.local']) assert.ok(homeNetwork(host), host);
   for (const host of ['8.8.8.8', '172.32.0.1', '172.15.9.9', '127.0.0.1', '169.254.1.1', '192.169.0.1', '192.168.1.300', 'example.com', 'local'])
     assert.ok(!homeNetwork(host), host);
 });
@@ -16,7 +16,7 @@ test('a link from the computer, and nothing else', () => {
     host: '192.168.1.10',
     name: 'my-life.selfkeeper.json',
   });
-  assert.equal(fromComputer('http://10.0.0.2:8000/abc/Mira%20Novak.selfkeeper.json')?.name, 'Mira Novak.selfkeeper.json');
+  assert.equal(fromComputer('http://10.0.0.2:8000/abc/Irene%20Brooks.selfkeeper.json')?.name, 'Irene Brooks.selfkeeper.json');
   // made before the name changed
   assert.equal(fromComputer('http://10.0.0.2:8000/abc/my-life.lifekeeper.json')?.name, 'my-life.lifekeeper.json');
   for (const link of [

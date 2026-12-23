@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes demo/exports: the exports of Mira Novak, a person who doesn't exist (Berlin, 2019–2026).
+"""Makes demo/exports: the exports of Irene Brooks, a person who doesn't exist (Berlin, 2019–2026).
 
     python demo/make_demo.py
 
@@ -20,7 +20,7 @@ from pathlib import Path
 
 OUT = Path(__file__).resolve().parent / "exports"
 RNG = random.Random(42)
-ME, ME_ID = "Mira Novak", "user1000001"
+ME, ME_ID = "Irene Brooks", "user1000001"
 NEW = ("2025-09", "2026-11")  # the months added later
 TINY_JPEG = base64.b64decode(  # a 1×1 picture: every demo photo is this one, so the demo is the same on every computer
     "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////"
@@ -173,7 +173,7 @@ NOW_AND_THEN = [("2019-04", "2019-08"), ("2020-03", "2020-05"), ("2020-12", "202
 
 
 def now_and_then():
-    """A friend who comes and goes, so that not everyone in Mira's life is equally sure to be there next year."""
+    """A friend who comes and goes, so that not everyone in Irene's life is equally sure to be there next year."""
     dice = random.Random(21)
     turns = sorted((moment(year, month, dice), dice.random() < 0.5) for first, last in NOW_AND_THEN for year, month in months(first, last)
                    for _ in range(dice.randint(2, 6)))
@@ -227,7 +227,7 @@ def telegram():
                           "from": who[0], "from_id": who[1], "text": RNG.choice(["Chapter 5 tonight?", "Loved the ending", "Next book?"])})
             number += 1
     chats.append({"name": "Book club", "type": "private_group", "id": 3000001, "messages": sorted(group, key=lambda m: m["date"])})
-    data = {"about": "Here is the data you requested.", "personal_information": {"user_id": 1000001, "first_name": "Mira", "last_name": "Novak"},
+    data = {"about": "Here is the data you requested.", "personal_information": {"user_id": 1000001, "first_name": "Irene", "last_name": "Brooks"},
             "chats": {"about": "This page lists all chats from this export.", "list": chats}}
     path = OUT / "telegram" / "DataExport_2026-12-01" / "result.json"
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -341,8 +341,8 @@ def social():
              ("2025-12-24", "Nine people, one small kitchen, one very interested cat."),
              ("2026-05-16", "Grandpa found the street he grew up on. The door is still green.")]
     facebook = [{"timestamp": int(datetime.fromisoformat(day).replace(hour=12, tzinfo=timezone.utc).timestamp()), "data": [{"post": meta(text)}],
-                 "title": meta("Mira Novak updated her status.")} for day, text in posts]
-    path = OUT / "facebook-mira" / "your_activity_across_facebook" / "posts" / "your_posts__check_ins__photos_and_videos_1.json"
+                 "title": meta("Irene Brooks updated her status.")} for day, text in posts]
+    path = OUT / "facebook-irene" / "your_activity_across_facebook" / "posts" / "your_posts__check_ins__photos_and_videos_1.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(facebook, indent=1), encoding="utf-8", newline="\n")  # ASCII escapes, as Meta writes them
     captions = [("2021-08-14", "Pastéis de nata, day one of many"), ("2022-07-04", "Same city, one year later"), ("2023-05-21", "Ferry to Kadıköy"),
@@ -351,7 +351,7 @@ def social():
     instagram = [{"media": [{"uri": f"media/posts/{day[:7].replace('-', '')}/{index}.jpg",
                              "creation_timestamp": int(datetime.fromisoformat(day).replace(hour=15, tzinfo=timezone.utc).timestamp()),
                              "title": meta(text)}]} for index, (day, text) in enumerate(captions)]
-    path = OUT / "instagram-mira" / "your_instagram_activity" / "content" / "posts_1.json"
+    path = OUT / "instagram-irene" / "your_instagram_activity" / "content" / "posts_1.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(instagram, indent=1), encoding="utf-8", newline="\n")
 
@@ -390,7 +390,7 @@ def more():
                  for when, mine, text in added("Sofia Lind", 12, 2, 6, small, ["Yes! Thursday?", "Pixel says hi", "So good!"])]
     thread = {"participants": [{"name": meta("Sofia Lind")}, {"name": meta(ME)}], "messages": sorted(messages, key=lambda m: -m["timestamp_ms"]),
               "title": meta("Sofia Lind"), "thread_path": "inbox/sofialind_1029384756"}
-    path = OUT / "instagram-mira" / "your_instagram_activity" / "messages" / "inbox" / "sofialind_1029384756" / "message_1.json"
+    path = OUT / "instagram-irene" / "your_instagram_activity" / "messages" / "inbox" / "sofialind_1029384756" / "message_1.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(thread, indent=1), encoding="utf-8", newline="\n")
 
@@ -401,7 +401,7 @@ def more():
               ("2024-06-11", "Senior designer! Still can't believe it.")]
     items = [{"tweet": {"created_at": datetime.fromisoformat(day).replace(hour=10, tzinfo=timezone.utc).strftime("%a %b %d %H:%M:%S +0000 %Y"),
                         "full_text": text, "id_str": str(1000 + index)}} for index, (day, text) in enumerate(tweets)]
-    path = OUT / "twitter-mira" / "data" / "tweets.js"
+    path = OUT / "twitter-irene" / "data" / "tweets.js"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("window.YTD.tweets.part0 = " + json.dumps(items, indent=1), encoding="utf-8", newline="\n")
 
@@ -412,7 +412,7 @@ def more():
     lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Demo//EN"]
     for index, (day, title) in enumerate(events):
         lines += ["BEGIN:VEVENT", f"UID:demo-{index}@example.com", f"DTSTART;VALUE=DATE:{day}", f"SUMMARY:{title.replace(',', chr(92) + ',')}", "END:VEVENT"]
-    path = OUT / "calendar-mira" / "Mira Novak.ics"
+    path = OUT / "calendar-irene" / "Irene Brooks.ics"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\r\n".join(lines + ["END:VCALENDAR"]) + "\r\n", encoding="utf-8", newline="\n")
 
@@ -431,16 +431,16 @@ def more():
             artist = dice.choices(["Arooj Aftab", "Ryuichi Sakamoto", "Khruangbin"], weights=[5, 3, 2])[0]
             plays.append({"ts": moment(year, month, dice).strftime("%Y-%m-%dT%H:%M:%SZ"), "master_metadata_album_artist_name": artist,
                           "master_metadata_track_name": "a song", "ms_played": dice.randint(90_000, 300_000)})
-    path = OUT / "spotify-mira" / "Spotify Extended Streaming History" / "Streaming_History_Audio_2019-2026_0.json"
+    path = OUT / "spotify-irene" / "Spotify Extended Streaming History" / "Streaming_History_Audio_2019-2026_0.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(plays, ensure_ascii=False), encoding="utf-8", newline="\n")
 
-    path = OUT / "netflix-mira" / "CONTENT_INTERACTION" / "ViewingActivity.csv"
+    path = OUT / "netflix-irene" / "CONTENT_INTERACTION" / "ViewingActivity.csv"
     path.parent.mkdir(parents=True, exist_ok=True)
     shows = [("2020-04-02", "Dark: Season 1: Secrets"), ("2020-04-03", "Dark: Season 1: Lies"), ("2020-04-09", "Dark: Season 2: Beginnings and Endings"),
              ("2021-06-12", "The Queen's Gambit: Limited Series: Openings"), ("2022-11-25", "Wednesday: Season 1: Wednesday's Child Is Full of Woe"),
              ("2024-01-20", "Shōgun: Season 1: Anjin"), ("2025-02-14", "Pachinko: Season 1: Chapter One"), ("2026-01-10", "Dark: Season 3: Deja-vu")]
-    path.write_text("Profile Name,Start Time,Duration,Title\n" + "".join(f"Mira,{day} 21:00:00,00:48:00,\"{title}\"\n" for day, title in shows), encoding="utf-8", newline="\n")
+    path.write_text("Profile Name,Start Time,Duration,Title\n" + "".join(f"Irene,{day} 21:00:00,00:48:00,\"{title}\"\n" for day, title in shows), encoding="utf-8", newline="\n")
 
     (OUT / "goodreads_library_export.csv").write_text(
         "Book Id,Title,Author,Date Read,Exclusive Shelf\n"
@@ -457,7 +457,7 @@ def more():
         "11,Piranesi,Susanna Clarke,2026/01/18,read\n"
         "12,The Housekeeper and the Professor,Yoko Ogawa,2026/08/09,read\n", encoding="utf-8", newline="\n")
 
-    path = OUT / "linkedin-mira" / "Positions.csv"  # her sales version: "Designer", where her own note says junior designer
+    path = OUT / "linkedin-irene" / "Positions.csv"  # her sales version: "Designer", where her own note says junior designer
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("Company Name,Title,Description,Location,Started On,Finished On\n"
                     "Lumen Studio,Senior Designer,,Berlin,Jun 2024,\n"
@@ -486,7 +486,7 @@ def newer():
              ("2024-03-12", "What a new kitten needs"), ("2024-05-20", "Rewrite my portfolio intro"),
              ("2025-01-08", "Plan a week in Japan on a budget"), ("2025-10-13", "Why my bowls crack when they dry"),
              ("2026-04-22", "Easy days in Krakow for a 92-year-old"), ("2026-09-10", "Names for a series of posters")]
-    path = OUT / "chatgpt-mira" / "conversations.json"
+    path = OUT / "chatgpt-irene" / "conversations.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps([{"title": title, "create_time": datetime.fromisoformat(day).replace(hour=18, tzinfo=timezone.utc).timestamp(),
                                  "mapping": {}} for day, title in chats], ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
@@ -498,7 +498,7 @@ def newer():
                 hours = dice.randint(low, high) if (name != "Work" or day % 7 not in (6, 0)) else 0
                 if hours:
                     rows.append(f"{name},{hours:02d}:{dice.choice((0, 15, 30, 45)):02d},{year}-{month:02d}-{day:02d} 09:00,{year}-{month:02d}-{day:02d} {9 + hours:02d}:00,,")
-    (OUT / "timelogger-mira.csv").write_text("\n".join(rows) + "\n", encoding="utf-8", newline="\n")
+    (OUT / "timelogger-irene.csv").write_text("\n".join(rows) + "\n", encoding="utf-8", newline="\n")
 
     said = {"2024-03-09": "Brought Pixel home. She hid under the sofa for three hours.", "2024-04-03": "Long day. Drew for an hour and felt better.",
             "2024-05-27": "Last week at the studio. I want to lead projects of my own, and Lumen lets me. Cried a little, laughed more.", "2024-06-03": "First day at Lumen. Everyone was kind."}
@@ -524,7 +524,7 @@ def newer():
         for day in range(1, 29, 2):
             stamp = datetime(year, month, day)
             rows.append(f'{stamp:%Y-%m-%d},{stamp.day} {stamp:%B},{stamp:%A},21:30,{latest.choice(moods)},,,""')
-    (OUT / "daylio_export_mira.csv").write_text("\n".join(rows) + "\n", encoding="utf-8", newline="\n")
+    (OUT / "daylio_export_irene.csv").write_text("\n".join(rows) + "\n", encoding="utf-8", newline="\n")
 
 
 def health():
@@ -537,14 +537,14 @@ def health():
         stamp = day.strftime("%Y-%m-%d")
         away = "2025-04-05" <= stamp <= "2025-04-18" or "2026-05-14" <= stamp <= "2026-05-18"
         steps = dice.randint(9000, 16000) if away else dice.randint(3500, 9500)
-        rows.append(record.format("HKQuantityTypeIdentifierStepCount", "Mira's iPhone", "count", f"{stamp} 08:00:00", f"{stamp} 20:00:00", steps - dice.randint(200, 900)))
-        rows.append(record.format("HKQuantityTypeIdentifierStepCount", "Mira's Watch", "count", f"{stamp} 07:30:00", f"{stamp} 22:00:00", steps))
+        rows.append(record.format("HKQuantityTypeIdentifierStepCount", "Irene's iPhone", "count", f"{stamp} 08:00:00", f"{stamp} 20:00:00", steps - dice.randint(200, 900)))
+        rows.append(record.format("HKQuantityTypeIdentifierStepCount", "Irene's Watch", "count", f"{stamp} 07:30:00", f"{stamp} 22:00:00", steps))
         short = "2024-04-15" <= stamp <= "2024-05-31"
         asleep = dice.randint(300, 400) if short else dice.randint(380, 500)
         night = day - timedelta(days=1)
         start = night.replace(hour=23, minute=dice.randint(0, 50))
         end = start + timedelta(minutes=asleep)
-        rows.append(record.format("HKCategoryTypeIdentifierSleepAnalysis", "Mira's Watch", "", start.strftime("%Y-%m-%d %H:%M:%S"),
+        rows.append(record.format("HKCategoryTypeIdentifierSleepAnalysis", "Irene's Watch", "", start.strftime("%Y-%m-%d %H:%M:%S"),
                                   end.strftime("%Y-%m-%d %H:%M:%S"), "HKCategoryValueSleepAnalysisAsleepCore"))
         day += timedelta(days=1)
     path = OUT / "apple_health_export" / "export.xml"
@@ -555,8 +555,8 @@ def health():
 
 def marker():
     """A sign that this is made-up data: Selfkeeper leaves the folder out when someone opens a bigger folder around it
-    (a whole downloaded copy of this project), so Mira's life never mixes into theirs. Opened on its own, it reads as usual."""
-    (OUT / ".lifekeeper-sample").write_text("Made-up sample data (Mira Novak doesn't exist). Selfkeeper skips this folder unless "
+    (a whole downloaded copy of this project), so Irene's life never mixes into theirs. Opened on its own, it reads as usual."""
+    (OUT / ".lifekeeper-sample").write_text("Made-up sample data (Irene Brooks doesn't exist). Selfkeeper skips this folder unless "
                                          "you open it directly.\n", encoding="utf-8", newline="\n")
 
 

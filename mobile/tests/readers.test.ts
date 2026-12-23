@@ -9,7 +9,7 @@ import { Towns } from '../src/core/places.ts';
 import { FileLife, lifeFromJson, lifeToJson, readFiles } from '../src/core/readers.ts';
 import { csvRecords, decode, decodeSlowly, readable } from '../src/core/text.ts';
 import { listZip, readZipEntry } from '../src/core/zip.ts';
-import { bufferSource, exportEntries, folderFiles, mira2025 } from './walk.ts';
+import { bufferSource, exportEntries, folderFiles, irene2025 } from './walk.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
@@ -48,7 +48,7 @@ test('every format the toolkit tests reads the same on the phone', async () => {
 
 test("the demo person's exports read the same on the phone", async () => {
   const demo = JSON.parse(read('fixtures/demo-life.json').toString());
-  const life = await readCase(await mira2025(), []);
+  const life = await readCase(await irene2025(), []);
   compare(lifeToJson(life) as Record<string, unknown>, demo.life, 'demo');
   assert.equal(life.talk.size > 50, true);
   assert.equal(life.replies.length > 400, true);
@@ -61,13 +61,13 @@ test('the demo as it is today reads the same on the phone', async () => {
 });
 
 test('what was read survives being kept and loaded again', async () => {
-  const life = await readCase(await mira2025(), []);
+  const life = await readCase(await irene2025(), []);
   const again = lifeFromJson(JSON.parse(JSON.stringify(lifeToJson(life))));
   assert.deepEqual(lifeToJson(again), lifeToJson(life));
 });
 
 test('zips: the files inside, by name, with their bytes', async () => {
-  const bytes = new Uint8Array((await mira2025()).get('takeout-20250901T000000Z-001.zip')!);
+  const bytes = new Uint8Array((await irene2025()).get('takeout-20250901T000000Z-001.zip')!);
   const entries = await listZip(bufferSource(bytes));
   assert.ok(entries.length > 400);
   const keep = entries.find((e) => e.name.endsWith('.json') && e.name.includes('Keep'));

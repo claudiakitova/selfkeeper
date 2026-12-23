@@ -1,5 +1,5 @@
 // The chapters of My story in my own words: a name and a few lines kept under a chapter's first month, found again when
-// the chapter grows. Mira's life (one home, Berlin) and made-up lives.
+// the chapter grows. Irene's life (one home, Berlin) and made-up lives.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -40,12 +40,12 @@ import { sampleFromJson } from '../src/core/sample.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
-const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/mira-2025.json').toString()));
+const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/irene-2025.json').toString()));
 const life = buildLife(photos, [], [], towns, files);
 
 const note = (date: string, title: string, note = ''): Note => ({ id: `${date}:${title}`, date, title, note });
 
-test("Mira's Berlin is one chapter, named under its first month", () => {
+test("Irene's Berlin is one chapter, named under its first month", () => {
   const book = storyBook(life, '2026-12-13');
   assert.equal(book.chapters.length, 1);
   const [berlin] = book.chapters;
@@ -358,7 +358,7 @@ test('a trip in care gives the places list no count and no first date', () => {
 });
 
 test('the marks hold: nothing of My story brings up someone I keep quiet or a time I handle with care, unless I ask', () => {
-  // Mira's store: Grandpa has died, Leo is kept out of Today, 2021 is a year in care, May 2023 (Istanbul) a month in
+  // Irene's store: Grandpa has died, Leo is kept out of Today, 2021 is a year in care, May 2023 (Istanbul) a month in
   // care. Leo shows on My story like anyone else (Dec 21, 2026): only the times in care are left out here.
   let mine: Mine = {};
   mine = withMine(mine, mineKey.personGone('Grandpa'), 'March 2026');

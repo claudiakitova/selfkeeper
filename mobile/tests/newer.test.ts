@@ -168,7 +168,7 @@ test('how far each service goes, when I added it, how old that is', async () => 
 
 test('events still to come do not make a calendar newer than its copy', async () => {
   const ics = 'BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:20260501T100000Z\nSUMMARY:Dentist\nEND:VEVENT\nBEGIN:VEVENT\nDTSTART:20261101T100000Z\nSUMMARY:Trip\nEND:VEVENT\nEND:VCALENDAR\n';
-  const [google] = holdings(await read(files({ 'Mira.ics': ics }, 'g')), [{ label: 'g', added: '2026-06-15' }], TODAY);
+  const [google] = holdings(await read(files({ 'Irene.ics': ics }, 'g')), [{ label: 'g', added: '2026-06-15' }], TODAY);
   assert.deepEqual([google.last, google.old], ['2026-06-15', 190]);
 });
 
@@ -218,7 +218,7 @@ test('a calendar event that was still to come does not say how far my copy went'
   const days = (from: string, to: string, step: number) => Array.from({ length: Math.floor((Date.parse(to) - Date.parse(from)) / (step * 864e5)) + 1 }, (_, n) => new Date(Date.parse(from) + n * step * 864e5).toISOString().slice(0, 10));
   const google = (folder: string, to: string, plans: string[]) => files({
     'Takeout/YouTube and YouTube Music/history/watch-history.json': JSON.stringify(days('2026-01-02', to, 2).map((day) => ({ header: 'YouTube', title: `Watched ${day}`, titleUrl: `https://youtube.com/watch?v=${day}`, time: `${day}T10:00:00Z`, subtitles: [{ name: 'TED' }] }))),
-    'Takeout/Calendar/Mira.ics': `BEGIN:VCALENDAR\n${[...days('2026-01-05', to, 7), ...plans].map((day) => `BEGIN:VEVENT\nUID:${day}\nDTSTART:${day.replace(/-/g, '')}T100000Z\nSUMMARY:Event ${day}\nEND:VEVENT\n`).join('')}END:VCALENDAR\n`,
+    'Takeout/Calendar/Irene.ics': `BEGIN:VCALENDAR\n${[...days('2026-01-05', to, 7), ...plans].map((day) => `BEGIN:VEVENT\nUID:${day}\nDTSTART:${day.replace(/-/g, '')}T100000Z\nSUMMARY:Event ${day}\nEND:VEVENT\n`).join('')}END:VCALENDAR\n`,
   }, folder);
   for (const plans of [[], ['2026-11-20'], ['2027-05-01']]) {
     const june = google('june', '2026-06-14', plans);

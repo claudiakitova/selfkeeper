@@ -1,5 +1,5 @@
 // Answers from my numbers (answers.ts) against the computer's (answers.py), and the words Ask reads differently since
-// seven testers tried it on Mira's made-up life. The fixture demo-ask.json holds what the toolkit says for every
+// seven testers tried it on Irene's made-up life. The fixture demo-ask.json holds what the toolkit says for every
 // question; here each shape's sentence is also written out, word for word, and its numbers are counted again.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -26,7 +26,7 @@ import {
 import { buildLife } from '../src/core/life.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife, readFiles } from '../src/core/readers.ts';
-import { exportEntries, mira2025 } from './walk.ts';
+import { exportEntries, irene2025 } from './walk.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
@@ -35,11 +35,11 @@ const TODAY = '2026-12-13';
 
 const found = (async () => {
   const files = new FileLife();
-  await readFiles(await exportEntries(await mira2025(), files.skipped), [], towns, files);
+  await readFiles(await exportEntries(await irene2025(), files.skipped), [], towns, files);
   return records(files, buildLife(photos, [], [], towns, files));
 })();
 
-/** What each shape says about Mira, word for word, as tests/test_answers.py has it. */
+/** What each shape says about Irene, word for word, as tests/test_answers.py has it. */
 const SAID: [string, string][] = [
   ["who do i text the most", "I wrote most with Anna Berg: 1,240 messages. Then Leo Hart (1,122) and Grandpa (821)."],
   ["who did I talk to least", "I wrote least with Sofia Lind: 111 messages. Then Daniel Ross (181) and Mom (732). Group chats are left out."],

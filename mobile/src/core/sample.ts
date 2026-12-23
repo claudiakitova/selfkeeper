@@ -1,4 +1,4 @@
-// A made-up life to look around with: Mira Novak, who doesn't exist (Berlin, 2019–2026), the toolkit's demo person
+// A made-up life to look around with: Irene Brooks, who doesn't exist (Berlin, 2019–2026), the toolkit's demo person
 // (demo/make_demo.py). Her photos come from the demo's Google Takeout, everything else from the rest of her exports,
 // read by the app's own readers into src/data/sample-life.json (scripts/make_sample.ts).
 
@@ -8,7 +8,7 @@ import { dayOf, FileLife, lifeFromJson } from './readers.ts';
 import { decode } from './text.ts';
 import { listZip, readZipEntry } from './zip.ts';
 
-export const SAMPLE_PERSON = 'Mira Novak';
+export const SAMPLE_PERSON = 'Irene Brooks';
 /** What every screen says of the made-up life. */
 export const SAMPLE_WORDS = `${SAMPLE_PERSON} is made up. I can look around and try things here.`;
 

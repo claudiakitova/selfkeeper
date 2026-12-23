@@ -42,7 +42,7 @@ export function Face({ name, sub }: { name: string | null; sub: string }) {
         )}
       </View>
       <View style={{ flex: large ? 0 : 1, gap: 2 }}>
-        {/* the whole name, on more lines when the text is large: never cut to "Mira No..." */}
+        {/* the whole name, on more lines when the text is large: never cut to "Irene No..." */}
         <T kind="display">{name ?? 'Me'}</T>
         <T kind="small" soft>
           {sub}

@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 sys.path.insert(0, str(ROOT / "toolkit" / "selfkeeper"))
 import ask  # noqa: E402
 import selfkeeper  # noqa: E402
-import mira_2025  # noqa: E402
+import irene_2025  # noqa: E402
 
 
 def meta(text):
@@ -41,10 +41,10 @@ class Ask(unittest.TestCase):
         (root / "goodreads_library_export.csv").write_text(
             "Title,Author,Date Read\nKlara and the Sun,Kazuo Ishiguro,2021/04/11\n", encoding="utf-8")
         (root / "result.json").write_text(json.dumps({
-            "personal_information": {"user_id": 1, "first_name": "Mira", "last_name": "Novak"},
+            "personal_information": {"user_id": 1, "first_name": "Irene", "last_name": "Brooks"},
             "chats": {"list": [{"name": "Leo Hart", "type": "personal_chat", "messages": [
                 {"id": 1, "type": "message", "date": "2021-03-15T10:00:00", "from": "Leo Hart", "from_id": "user2", "text": "hi"},
-                {"id": 2, "type": "message", "date": "2021-03-15T10:01:00", "from": "Mira Novak", "from_id": "user1", "text": "hi"}]}]}}),
+                {"id": 2, "type": "message", "date": "2021-03-15T10:01:00", "from": "Irene Brooks", "from_id": "user1", "text": "hi"}]}]}}),
             encoding="utf-8")
         cls.found = ask.records(selfkeeper.build(str(root), []))
 
@@ -183,9 +183,9 @@ class Ask(unittest.TestCase):
         self.assertEqual(said("What did I do in summer?"), "June, July and August")
         self.assertIsNone(said("When did I meet Leo?"))
 
-    def test_everyday_questions_on_miras_life(self):
-        """What a tester asked about Mira, and more everyday phrasings, with today fixed."""
-        found = ask.records(selfkeeper.build(str(mira_2025.folder()), []))
+    def test_everyday_questions_on_irenes_life(self):
+        """What a tester asked about Irene, and more everyday phrasings, with today fixed."""
+        found = ask.records(selfkeeper.build(str(irene_2025.folder()), []))
         today = "2026-12-13"
         best = lambda question, limit=3: ask.best(found, question, limit, today)  # noqa: E731
         lines = lambda question, limit=3: [ask.line(record) for record in best(question, limit)]  # noqa: E731
@@ -236,7 +236,7 @@ class Ask(unittest.TestCase):
         anna = best("how did I end up being friends with Anna?", 10)
         self.assertEqual(ask.line(anna[0]),
                          "Jan 7, 2019 · person · Anna Berg: first message Jan 7, 2019, last message Aug 28, 2025, 1,240 messages")
-        # Mira's note and two calendar days name Anna: all three before the first monthly count
+        # Irene's note and two calendar days name Anna: all three before the first monthly count
         self.assertEqual([record["kind"] for record in anna[:5]], ["person", "my note", "calendar", "calendar", "messages"])
         entry = lambda day, kind, text: {"day": day, "kind": kind, "text": text}  # noqa: E731
         few = [entry(f"2020-{month:02d}", "messages", f"Messages with Anna Berg ({month}), Mom (3)") for month in range(1, 7)]
@@ -250,7 +250,7 @@ class Ask(unittest.TestCase):
         self.assertTrue(lines("Who did I talk to in March 2021?", 1)[0].startswith("Mar 2021 · messages · Messages with Leo Hart"))
 
     def test_everyday_words_find_the_kind_they_mean(self):
-        found = ask.records(selfkeeper.build(str(mira_2025.folder()), []))
+        found = ask.records(selfkeeper.build(str(irene_2025.folder()), []))
         today = "2026-12-13"
         best = lambda question, limit=1: [ask.line(record) for record in ask.best(found, question, limit, today)]  # noqa: E731
         tokyo = "Apr 5, 2025 · trip · Trip to Tokyo, Kyoto (Japan), Apr 5–18, 2025, 14 days, 26 photos: Two weeks in Japan"

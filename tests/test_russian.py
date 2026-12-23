@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT / "toolkit" / "selfkeeper"))
 sys.path.insert(0, str(ROOT / "tests"))
 import ask  # noqa: E402
 import selfkeeper  # noqa: E402
-import mira_2025  # noqa: E402
+import irene_2025  # noqa: E402
 import russian_life  # noqa: E402
 import words  # noqa: E402
 
@@ -72,8 +72,8 @@ SAID = {
                               "В 2026 году в моих записях 1 поездка, 1 пост и 128 сообщений, заметок нет.",
 }
 
-# The same shapes on Mira's made-up life (demo/), asked in Russian: each English sentence of test_answers.py, said in Russian.
-SAID_MIRA = {
+# The same shapes on Irene's made-up life (demo/), asked in Russian: each English sentence of test_answers.py, said in Russian.
+SAID_IRENE = {
     "с кем я больше всего общалась": "Больше всего я переписывалась с Anna Berg: 1 240 сообщений. Дальше Leo Hart (1 122) и дедушка (821).",
     "с кем я больше всего общалась в 2024 году":
         "В 2024 году больше всего я переписывалась с Anna Berg: 187 сообщений. Дальше Leo Hart (173) и дедушка (145).",
@@ -202,9 +202,9 @@ class RussianLife(unittest.TestCase):
         anna = self.best("когда день рождения Анны", 5)
         self.assertNotIn(mother, anna[:3])
         self.assertTrue(all("Ани" in found or "Анечка" in found or "Аня" in found for found in anna[:2]), anna)
-        # and in English, on Mira's life, where Anna Berg is written in Latin letters
-        mira = ask.records(selfkeeper.build(str(mira_2025.folder()), []))
-        lines = [line(record) for record in ask.best(mira, "когда день рождения Анны", 3, TODAY)]
+        # and in English, on Irene's life, where Anna Berg is written in Latin letters
+        irene = ask.records(selfkeeper.build(str(irene_2025.folder()), []))
+        lines = [line(record) for record in ask.best(irene, "когда день рождения Анны", 3, TODAY)]
         self.assertTrue(lines[0].startswith("Jan 7, 2019 · person · Anna Berg"), lines)
         self.assertNotIn("May 9, 2021 · Facebook post · С днём рождения, мама! Happy birthday, Mom.", lines)
 
@@ -213,11 +213,11 @@ class RussianLife(unittest.TestCase):
         self.assertEqual(ask.asked_time("недавно", TODAY), "октябрь–декабрь 2026")
         self.assertEqual(self.best("недавно", 2), ["Oct 12, 2026 · diary · Устала, но вечер с Пикселем на подоконнике всё спас.",
                                                    "Nov 3, 2026 · diary · Гуляли с Лео по набережной, было очень тепло."])
-        mira = ask.records(selfkeeper.build(str(mira_2025.folder()), []))
+        irene = ask.records(selfkeeper.build(str(irene_2025.folder()), []))
         for russian, english in (("что я делала недавно", "what have I been up to recently"), ("недавно", "recently")):
-            self.assertEqual(ask.search(mira, russian, 30, TODAY), ask.search(mira, english, 30, TODAY))
-            self.assertEqual(ask.data_ends(mira, russian, TODAY), "август 2025")
-        shown = ask.answer(mira, "что я делала недавно", today=TODAY)
+            self.assertEqual(ask.search(irene, russian, 30, TODAY), ask.search(irene, english, 30, TODAY))
+            self.assertEqual(ask.data_ends(irene, russian, TODAY), "август 2025")
+        shown = ask.answer(irene, "что я делала недавно", today=TODAY)
         self.assertTrue(shown.startswith("Ничего нет за октябрь–декабрь 2026 года. Мои данные заканчиваются в августе 2025 года. "
                                          "Вот самые последние записи.\n(без ИИ)"), shown)
 
@@ -245,9 +245,9 @@ class RussianLife(unittest.TestCase):
         for question, said in SAID.items():
             found = ask.summary(FOUND, question, TODAY)
             self.assertEqual(found and found["text"], said, question)
-        mira = ask.records(selfkeeper.build(str(mira_2025.folder()), []))
-        for question, said in SAID_MIRA.items():
-            found = ask.summary(mira, question, TODAY)
+        irene = ask.records(selfkeeper.build(str(irene_2025.folder()), []))
+        for question, said in SAID_IRENE.items():
+            found = ask.summary(irene, question, TODAY)
             self.assertEqual(found and found["text"], said, question)
         self.assertEqual(ask.summary(FOUND, "когда я была в Японии", TODAY)["text"], "Я была в Японии 5–18 апреля 2025.")
         for question in ("Лео", "недавно", "что я делала на Новый год"):

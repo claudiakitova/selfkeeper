@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "toolkit" / "selfkeeper"))
 sys.path.insert(0, str(ROOT / "tests"))
 import selfkeeper  # noqa: E402
-import mira_2025  # noqa: E402
+import irene_2025  # noqa: E402
 import well  # noqa: E402
 
 
@@ -73,7 +73,7 @@ class Well(unittest.TestCase):
         # a trip: 4 of 6 best against 6 of 30, a lead of 2.8 months; Kran: 5 of 6 lowest against 2 of 14, a lead of 4.1
         self.assertEqual(well.plainly(sides), ["Months at Kran were more often among my lowest months: 5 of 6, against 2 of 14 for my other months."])
         self.assertEqual(well.plainly(sides[:2]), ["Months I walked more were more often among my best months: 4 of 9, against 1 of 9 for months I walked less."])
-        # Mira's old headline: 4 of 9 lowest when I walked less, against 3 of 9: a month apart is never named
+        # Irene's old headline: 4 of 9 lowest when I walked less, against 3 of 9: a month apart is never named
         self.assertEqual(well.plainly([{"what": "Steps", "sides": [["Months I walked more", 9, 2, 3], ["Months I walked less", 9, 1, 4]]}]), [well.NOTHING])
         # two months with a trip, both best, are too few to name; so are the 30 without one, set against only two
         self.assertEqual(well.plainly([{"what": "Trips", "sides": [["Months with a trip", 2, 2, 0], ["Months without one", 30, 8, 10]]}]), [well.NOTHING])
@@ -98,8 +98,8 @@ class Well(unittest.TestCase):
             "Sleep and steps are known for only 4 of my 6 months, from Feb 2024 to May 2024, so those counts rest on fewer months.",
             "Work is known for only 3 of my 6 months, from Jan 2024 to Mar 2024, so those counts rest on fewer months."])
 
-    def test_mira(self):
-        life = selfkeeper.build(str(mira_2025.folder()), [])
+    def test_irene(self):
+        life = selfkeeper.build(str(irene_2025.folder()), [])
         found = well.well(life)
         self.assertEqual(len(found["months"]), 32)
         self.assertEqual([beside["what"] for beside in found["sides"]], ["Trips", "Sleep", "Steps", "People", "Work"])
@@ -108,7 +108,7 @@ class Well(unittest.TestCase):
         self.assertEqual(well.fewer(found), ["Sleep and steps are known for only 18 of my 32 months, from Jan 2024 to Jun 2025, so those counts rest on fewer months."])
         # Apr 2024 and May 2025 are mostly good days, yet in my lowest third: the list says lowest, never hard
         self.assertEqual(well.ranked(found["months"], "hard")[-2:], ["2025-05", "2024-04"])
-        page = selfkeeper.render(life, "Mira")
+        page = selfkeeper.render(life, "Irene")
         self.assertIn("<h2>What made me well</h2>", page)
         self.assertIn("Months with a trip: 2 of 2 were good, 0 hard", page)
         self.assertIn("it doesn't diagnose anything", page)
