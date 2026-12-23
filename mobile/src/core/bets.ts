@@ -1,220 +1,184 @@
-// A bet between me and my digital self about a coming month: will I walk more than the month before, will I go on a
-// trip. It makes its guess from my own past, I make mine, both are closed until the month is over, and then it says who
-// was right. It only bets on what comes in by itself (steps from Health, trips from my photos), so a bet can open
-// without a new copy of anything.
+// A bet between me and my digital self about my steps: will I walk more today than yesterday, or this week than last week.
+// It makes its guess from my own past, I make mine, both are closed until the day or the week is over, and then it says who
+// was right. Steps come in by themselves from Health, so a bet opens without a new copy of anything.
 //
-// How it guesses: there are a few plain ways to guess (the same as last time, as in the same month a year ago, back to
-// my usual, what happens most). It tries each on my own past months and takes the one that was right most often. The
-// score it shows is a fair one: for every past month it chose its way from the months before that one only.
+// How it guesses: there are a few plain ways (back to my usual, the opposite of the last change, the same as the last
+// change). It tries each on my own past and takes the one that was right most often. The score it shows is a fair one: for
+// every past day it chose its way from the days before that one only. Mostly it wins because an unusual day is followed by
+// a more usual one; it doesn't know why I walk.
 //
 // Phone only: it reads what I closed on the phone (mine.ts), so there is no Python twin.
 
-import { count, MONTH_NAMES } from './dates.ts';
+import { addDays, dayNumber } from './dates.ts';
 import type { Life } from './life.ts';
 import { mineKey, said, withMine, type Mine } from './mine.ts';
 
-export type BetKind = 'steps' | 'trip';
-export const BET_KINDS: readonly BetKind[] = ['steps', 'trip'];
+export type BetKind = 'day' | 'week';
+export const BET_KINDS: readonly BetKind[] = ['day', 'week'];
 
-/** One month of my past: for steps the usual day's steps, for trips 1 when I was away and 0 when I wasn't. */
-export type Point = { month: string; value: number };
+/** One day, or one week named by its Monday, with its steps (for a week, a day's steps on average). */
+export type Point = { at: string; value: number };
 export type Score = { right: number; of: number };
-/** `its` is what it guesses: yes means more steps, or a trip. */
-export type Bet = { kind: BetKind; month: string; its: boolean; score: Score };
-export type Opened = { kind: BetKind; month: string; my: boolean; its: boolean; was: boolean };
+/** `its` is what it guesses: true for more than the day or week before. */
+export type Bet = { kind: BetKind; at: string; its: boolean; score: Score };
+export type Opened = { kind: BetKind; at: string; my: boolean; its: boolean; was: boolean };
+type Walked = { months: ReadonlyMap<string, Pick<Life['months'] extends Map<string, infer M> ? M : never, 'steps'>> };
 
-/** A month of steps counts with this many days in it. */
-const DAYS = 20;
-/** It bets once it could have guessed this many of my past months. */
-const LEAST = 6;
+const RULES = {
+  /** `usual`: how many before it make my usual, and how many of those it needs; `score`: over how many the score is said */
+  day: { step: 1, usual: 14, least: 7, score: 60 },
+  week: { step: 7, usual: 8, least: 4, score: 26 },
+} as const;
+const WEEK_DAYS = 5; // a week counts with this many days of steps
+const TRIED = 6; // it bets once it could have guessed this many times
+const LOOKS_BACK = 400; // how many days or weeks it learns from: the way I walk changes
 
-/** The month `n` months from `month` ("2026-12", 1 → "2027-01"). */
-export function monthFrom(month: string, n: number): string {
-  const total = Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1 + n;
-  return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, '0')}`;
-}
+export const monday = (day: string): string => addDays(day, -((((dayNumber(day) + 3) % 7) + 7) % 7));
 
-/** My past months of one kind, oldest first, up to and with `last`. */
-export function points(life: Pick<Life, 'months' | 'trips' | 'photosByDay'>, kind: BetKind, last: string): Point[] {
-  if (kind === 'steps') {
-    const out: Point[] = [];
-    for (const { month, steps } of life.months.values()) {
-      if (month > last || steps.size < DAYS) continue;
-      let sum = 0;
-      for (const n of steps.values()) sum += n;
-      out.push({ month, value: sum / steps.size });
-    }
-    return out.sort((a, b) => (a.month < b.month ? -1 : 1));
+/** My days or weeks of steps, oldest first, before `end` (a day; a Monday for weeks). */
+export function points(life: Walked, kind: BetKind, end: string): Point[] {
+  const days: [string, number][] = [];
+  for (const { steps } of life.months.values()) for (const [day, n] of steps) if (n > 0 && day < end) days.push([day, n]);
+  days.sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  if (kind === 'day') return days.slice(-LOOKS_BACK).map(([at, value]) => ({ at, value }));
+  const weeks = new Map<string, number[]>();
+  for (const [day, n] of days) {
+    const at = monday(day);
+    const week = weeks.get(at);
+    if (week) week.push(n);
+    else weeks.set(at, [n]);
   }
-  let first = '';
-  for (const day of life.photosByDay.keys()) if (!first || day < first) first = day;
-  if (!first) return [];
-  const away = new Set<string>();
-  for (const trip of life.trips) for (let m = trip.start.slice(0, 7); m <= trip.end.slice(0, 7); m = monthFrom(m, 1)) away.add(m);
-  const out: Point[] = [];
-  for (let m = first.slice(0, 7); m <= last; m = monthFrom(m, 1)) out.push({ month: m, value: away.has(m) ? 1 : 0 });
-  return out;
+  return [...weeks]
+    .filter(([, list]) => list.length >= WEEK_DAYS)
+    .map(([at, list]) => ({ at, value: list.reduce((sum, n) => sum + n, 0) / list.length }))
+    .slice(-LOOKS_BACK);
 }
 
-/** What happened in the month at `i`: more steps than the month before, or a trip. Null when it can't be known. */
-function happened(kind: BetKind, past: Point[], i: number): boolean | null {
-  if (kind === 'trip') return past[i].value > 0;
+/** Whether it was more than the one right before it. Null when that one is missing, or they are equal. */
+function more(kind: BetKind, past: Point[], i: number): boolean | null {
   const before = past[i - 1];
-  return before && before.month === monthFrom(past[i].month, -1) ? past[i].value > before.value : null;
+  if (!before || !past[i] || before.at !== addDays(past[i].at, -RULES[kind].step) || before.value === past[i].value) return null;
+  return past[i].value > before.value;
 }
 
-/** A way to guess the month `target` from the months before it, `past[0..end)`. Null when it has nothing to go by. */
-type Way = (kind: BetKind, past: Point[], end: number, target: string) => boolean | null;
+/** A way to guess what comes right after `past[last]`. Null when it has too little to go by. */
+type Way = (kind: BetKind, past: Point[], last: number) => boolean | null;
 
-const mean = (list: Point[]) => list.reduce((sum, p) => sum + p.value, 0) / list.length;
+/** Back to my usual: after a day of much walking, less. */
+const usual: Way = (kind, past, last) => {
+  const { step, usual: many, least } = RULES[kind];
+  const from = addDays(past[last].at, -step * many);
+  let sum = 0;
+  let n = 0;
+  for (let i = last - 1; i >= 0 && past[i].at >= from; i -= 1) {
+    sum += past[i].value;
+    n += 1;
+  }
+  return n >= least ? past[last].value < sum / n : null;
+};
+/** The opposite of the last change. */
+const back: Way = (kind, past, last) => {
+  const was = more(kind, past, last);
+  return was === null ? null : !was;
+};
+/** The same as the last change. */
+const on: Way = (kind, past, last) => more(kind, past, last);
 
-/** What happens most, over the last two years. */
-const most: Way = (kind, past, end) => {
-  let yes = 0;
-  let all = 0;
-  for (let i = Math.max(0, end - 24); i < end; i += 1) {
-    const was = happened(kind, past, i);
+const WAYS: readonly Way[] = [usual, back, on];
+
+/** Goes through my past once, guessing each day from the ones before it. Gives its next guess and how often it was right. */
+function through(kind: BetKind, past: Point[]): { its: boolean | null; tried: boolean[] } {
+  const right = WAYS.map(() => 0);
+  const of = WAYS.map(() => 0);
+  const tried: boolean[] = [];
+  let its: boolean | null = null;
+  for (let last = 0; last < past.length; last += 1) {
+    const says = WAYS.map((way) => way(kind, past, last));
+    its = null;
+    let high = -1;
+    says.forEach((guess, w) => {
+      const good = (right[w] + 1) / (of[w] + 2); // a way tried only a few times counts for less
+      if (guess !== null && good > high) {
+        high = good;
+        its = guess;
+      }
+    });
+    const was = more(kind, past, last + 1);
     if (was === null) continue;
-    all += 1;
-    if (was) yes += 1;
+    if (its !== null) tried.push(its === was);
+    says.forEach((guess, w) => {
+      if (guess === null) return;
+      of[w] += 1;
+      if (guess === was) right[w] += 1;
+    });
   }
-  return all ? yes * 2 > all : null;
-};
-/** As in the same month a year before. */
-const season: Way = (kind, past, end, target) => {
-  const i = past.findIndex((p) => p.month === monthFrom(target, -12));
-  return i >= 0 && i < end ? happened(kind, past, i) : null;
-};
-/** Back to my usual: after a month of much walking, less. For trips: it's about time, by how far apart they usually are. */
-const usual: Way = (kind, past, end, target) => {
-  if (kind === 'steps') {
-    const last = past[end - 1];
-    return last && last.month === monthFrom(target, -1) && end >= 3 ? last.value < mean(past.slice(Math.max(0, end - 12), end)) : null;
-  }
-  const away: number[] = [];
-  for (let i = 0; i < end; i += 1) if (past[i].value > 0 && !(i > 0 && past[i - 1].value > 0)) away.push(i);
-  if (away.length < 2) return null;
-  const gaps = away.slice(1).map((n, i) => n - away[i]).sort((a, b) => a - b);
-  return end - away[away.length - 1] >= gaps[gaps.length >> 1];
-};
-/** The same as last month. */
-const again: Way = (kind, past, end) => (end > 0 ? happened(kind, past, end - 1) : null);
-
-const WAYS: readonly Way[] = [most, season, usual, again];
-
-/** Every guess it could have made and what happened, by way: `tried[way][month]` is 1 right, 0 wrong, -1 no guess. */
-function tries(kind: BetKind, past: Point[]): number[][] {
-  return WAYS.map((way) =>
-    past.map((p, i) => {
-      const was = happened(kind, past, i);
-      const guess = was === null ? null : way(kind, past, i, p.month);
-      return guess === null ? -1 : guess === was ? 1 : 0;
-    }),
-  );
+  return { its, tried };
 }
 
-/** Its guess for the month after `past[0..end)`, by the way that was right most often in the months before it. A way that
- * could guess only a few times counts for less than one that was as good many times. */
-function guess(kind: BetKind, past: Point[], end: number, target: string, tried: number[][]): boolean | null {
-  let best: boolean | null = null;
-  let high = -1;
-  WAYS.forEach((way, w) => {
-    const says = way(kind, past, end, target);
-    if (says === null) return;
-    let right = 0;
-    let of = 0;
-    for (let i = 0; i < end; i += 1) {
-      if (tried[w][i] < 0) continue;
-      of += 1;
-      right += tried[w][i];
-    }
-    const good = (right + 1) / (of + 2);
-    if (good > high) {
-      high = good;
-      best = says;
-    }
-  });
-  return best;
+/** Its bet for a day or a week (its Monday), from what came before, with its fair score lately. Null when my past is too
+ * short, or the day or week right before has no steps. */
+export function betFor(life: Walked, kind: BetKind, at: string): Bet | null {
+  const past = points(life, kind, at);
+  if (!past.length || past[past.length - 1].at !== addDays(at, -RULES[kind].step)) return null;
+  const { its, tried } = through(kind, past);
+  if (its === null || tried.length < TRIED) return null;
+  const lately = tried.slice(-RULES[kind].score);
+  return { kind, at, its, score: { right: lately.filter(Boolean).length, of: lately.length } };
 }
 
-/** Its bet for a month, from what came before it, with its fair score so far. Null when my past is too short. */
-export function betFor(life: Pick<Life, 'months' | 'trips' | 'photosByDay'>, kind: BetKind, month: string): Bet | null {
-  const past = points(life, kind, monthFrom(month, -1));
-  if (!past.length || past[past.length - 1].month !== monthFrom(month, -1)) return null;
-  // a bet has to be able to go either way: for someone who is seldom away, "no trip" is right almost every time
-  if (kind === 'trip') {
-    const share = mean(past.slice(-24));
-    if (share < 0.2 || share > 0.8) return null;
-  }
-  const tried = tries(kind, past);
-  const score: Score = { right: 0, of: 0 };
-  for (let i = 1; i < past.length; i += 1) {
-    const was = happened(kind, past, i);
-    const says = was === null ? null : guess(kind, past, i, past[i].month, tried);
-    if (says === null) continue;
-    score.of += 1;
-    if (says === was) score.right += 1;
-  }
-  const its = guess(kind, past, past.length, month, tried);
-  return its === null || score.of < LEAST ? null : { kind, month, its, score };
-}
-
-/** The month I can bet on today: in a month's last ten days the next one, in its first week this one, else none. */
-export function openMonth(today: string): string | null {
-  const month = today.slice(0, 7);
-  const day = Number(today.slice(8, 10));
-  if (day <= 7) return month;
-  const last = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0)).getUTCDate();
-  return day > last - 10 ? monthFrom(month, 1) : null;
+/** What I can bet on now: today until noon, this week on Monday and Tuesday. Later I would know too much. */
+export function openNow(today: string, hour: number): { kind: BetKind; at: string }[] {
+  const out: { kind: BetKind; at: string }[] = [];
+  if (hour < 12) out.push({ kind: 'day', at: today });
+  if (dayNumber(today) - dayNumber(monday(today)) <= 1) out.push({ kind: 'week', at: monday(today) });
+  return out;
 }
 
 // ---------- closed and opened ----------
 
+const yes = (more: boolean) => (more ? 'more' : 'less');
+
 /** Both guesses, closed: its guess is kept beside mine, so that new data can't change it later. */
 export function seal(mine: Mine, bet: Bet, my: boolean): Mine {
-  return withMine(mine, mineKey.bet(bet.month, bet.kind), `${my ? 'yes' : 'no'} ${bet.its ? 'yes' : 'no'}`);
+  return withMine(mine, mineKey.bet(bet.kind, bet.at), `${yes(my)} ${yes(bet.its)}`);
 }
 
-/** The bet I closed for a month, or null. */
-export function sealed(mine: Mine, kind: BetKind, month: string): { my: boolean; its: boolean } | null {
-  const match = /^(yes|no) (yes|no)$/.exec(said(mine, mineKey.bet(month, kind)) ?? '');
-  return match ? { my: match[1] === 'yes', its: match[2] === 'yes' } : null;
+/** The bet I closed, or null. */
+export function sealed(mine: Mine, kind: BetKind, at: string): { my: boolean; its: boolean } | null {
+  const match = /^(more|less) (more|less)$/.exec(said(mine, mineKey.bet(kind, at)) ?? '');
+  return match ? { my: match[1] === 'more', its: match[2] === 'more' } : null;
 }
 
-/** The closed bets whose month is over and whose answer is known, the latest first. */
-export function opened(life: Pick<Life, 'months' | 'trips' | 'photosByDay'>, mine: Mine, today: string): Opened[] {
-  const over = monthFrom(today.slice(0, 7), -1);
+/** The closed bets that are over and whose answer is known, the latest first. One without steps waits. */
+export function opened(life: Walked, mine: Mine, today: string): Opened[] {
   const out: Opened[] = [];
   for (const kind of BET_KINDS) {
-    const past = points(life, kind, over);
-    past.forEach(({ month }, i) => {
-      const bet = sealed(mine, kind, month);
-      const was = bet && happened(kind, past, i);
-      if (bet && was !== null) out.push({ kind, month, ...bet, was: was === true });
+    const past = points(life, kind, kind === 'day' ? today : monday(today));
+    past.forEach(({ at }, i) => {
+      const bet = sealed(mine, kind, at);
+      const was = bet ? more(kind, past, i) : null;
+      if (bet && was !== null) out.push({ kind, at, ...bet, was });
     });
   }
-  return out.sort((a, b) => (a.month > b.month ? -1 : a.month < b.month ? 1 : 0));
+  return out.sort((a, b) => (a.at > b.at ? -1 : a.at < b.at ? 1 : 0));
+}
+
+/** Who is ahead: how often each of us was right. */
+export function tally(bets: Opened[]): { my: number; its: number; of: number } {
+  return { my: bets.filter((b) => b.my === b.was).length, its: bets.filter((b) => b.its === b.was).length, of: bets.length };
 }
 
 // ---------- in words ----------
 
-const name = (month: string) => MONTH_NAMES[Number(month.slice(5, 7)) - 1];
+export const question = (kind: BetKind): string => (kind === 'day' ? 'Will I walk more today than yesterday?' : 'Will I walk more this week than last week?');
 
-export function question({ kind, month }: Pick<Bet, 'kind' | 'month'>): string {
-  return kind === 'steps' ? `Will I walk more in ${name(month)} than in ${name(monthFrom(month, -1))}?` : `Will I go on a trip in ${name(month)}?`;
-}
+export const opensWhen = (kind: BetKind): string => (kind === 'day' ? 'It opens tomorrow, next to mine.' : 'It opens on Monday, next to mine.');
 
-export const choices = (kind: BetKind): { yes: string; no: string } => (kind === 'steps' ? { yes: 'More', no: 'Less' } : { yes: 'Yes', no: 'No' });
-
-/** When both guesses open. */
-export const opensOn = (month: string): string => `It opens on ${name(monthFrom(month, 1))} 1, next to mine.`;
-
-/** "Right in 14 of 20 months", its fair score. */
-export const scoreWords = ({ right, of }: Score): string => `It would have been right in ${right} of my last ${count(of, 'month')}.`;
+export const scoreWords = (kind: BetKind, { right, of }: Score): string => `It would have been right on ${right} of my last ${of} ${kind === 'day' ? 'days' : 'weeks'}.`.replace('on', kind === 'day' ? 'on' : 'in');
 
 /** What came of a bet, both guesses in one line. */
 export function openedWords(bet: Opened): string {
-  const what = bet.kind === 'steps' ? (bet.was ? `I walked more in ${name(bet.month)}` : `I walked less in ${name(bet.month)}`) : bet.was ? `I went on a trip in ${name(bet.month)}` : `No trip in ${name(bet.month)}`;
+  const what = bet.kind === 'day' ? `I walked ${yes(bet.was)} than the day before` : `I walked ${yes(bet.was)} than the week before`;
   const right = bet.my === bet.was;
   const its = bet.its === bet.was;
   return `${what}. ${right && its ? 'We were both right.' : right ? 'I was right, and my digital self was wrong.' : its ? 'My digital self was right, and I was wrong.' : 'We were both wrong.'}`;
