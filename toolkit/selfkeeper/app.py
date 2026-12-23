@@ -258,7 +258,7 @@ class CollectApi:
         collect, _ = self._modules()
         state = collect.load_state()
         folder = state.get("folder")
-        return {"folder": folder if folder and Path(folder).is_dir() else None, "watch": bool(state.get("watch")),
+        return {"folder": folder if folder and Path(folder).is_dir() else None, "watch": bool(state.get("watch")), "also": state.get("also"),
                 "services": collect.services(state), "mac": sys.platform == "darwin", "downloads": str(collect.downloads_folder())}
 
     def remember_folder(self, folder):
@@ -273,6 +273,17 @@ class CollectApi:
         state["watch"] = bool(on)
         collect.save_state(state)
 
+    def also_look(self, on):
+        """The second place where copies arrive: chosen in the system's own window, or none."""
+        collect, _ = self._modules()
+        folder = self.choose_folder() if on else None
+        if on and not folder:
+            return {"also": collect.load_state().get("also")}
+        try:
+            return {"also": collect.also_look(folder)}
+        except ValueError as error:
+            return {"also": collect.load_state().get("also"), "error": str(error)}
+
     def mark_asked(self, key, on):
         collect, _ = self._modules()
         return collect.mark_asked(key, bool(on))
@@ -286,7 +297,7 @@ class CollectApi:
         try:
             return {"items": [dict(item, size=collect.size_text(item["size"])) for item in collect.waiting()]}
         except OSError as error:
-            return {"error": f"Couldn't look in your Downloads folder: {error}"}
+            return {"error": f"Couldn't look for your exports: {error}"}
 
     def move_download(self, path, folder):
         collect, _ = self._modules()

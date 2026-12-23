@@ -6,6 +6,9 @@ page and they email you a link; Selfkeeper only opens the page and keeps track. 
     python collect.py EXPORTS --move   # move them into EXPORTS, one folder per service and month
 
 Only file names, and the list of files inside zips, are looked at. A file is moved only when you ask.
+
+Google can make a copy by itself every two months for a year and put it into your Google Drive. With Google Drive on
+this computer, choose the folder they arrive in as the second place to look (also_look), and each one shows up here too.
 """
 import argparse
 import json
@@ -33,7 +36,7 @@ SERVICES = [
      "how": "iPhone: every chat comes with the iPhone backup below. Android: open a chat → ⋮ → More → Export chat."},
     {"key": "google", "name": "Google", "url": "https://takeout.google.com/", "wait": "hours to days",
      "how": "Deselect all, then tick what you want: Photos, Calendar, Keep, YouTube, My Activity, Mail. For My Activity and YouTube history choose JSON, not HTML. "
-            "Export once, as .zip. The link works for about a week."},
+            "Export once, as .zip. The link works for about a week. Or ask once for a whole year: Add to Drive, with scheduled exports every 2 months."},
     {"key": "facebook", "name": "Facebook", "url": "https://accountscenter.facebook.com/info_and_permissions/dyi/", "wait": "hours to days",
      "how": "Create export → Export to device. All time, format JSON, quality High, then Start export. You have 4 days to download it."},
     {"key": "instagram", "name": "Instagram", "url": "https://accountscenter.instagram.com/info_and_permissions/dyi/", "wait": "up to 30 days",
@@ -187,10 +190,28 @@ def size_of(path):
     return path.stat().st_size
 
 
+def second_folder(state=None):
+    """The other folder where copies arrive, if one was chosen and is there now: one in Google Drive, say."""
+    folder = (load_state() if state is None else state).get("also")
+    return Path(folder) if folder and Path(folder).is_dir() else None
+
+
+def also_look(folder):
+    """Look for exports in this folder too, or only in Downloads with None."""
+    state = load_state()
+    kept = state.get("folder")
+    if folder and (not Path(folder).is_dir() or (kept and Path(folder).resolve() == Path(kept).resolve())):
+        raise ValueError("Choose the folder where new copies arrive, not the one your exports are kept in.")
+    state["also"] = str(folder) if folder else None
+    save_state(state)
+    return state["also"]
+
+
 def waiting(folder=None):
-    """The exports in Downloads: [{path, name, key, service, size, downloading}], newest services first."""
+    """The exports in Downloads and in the second folder: [{path, name, key, service, size, downloading}]."""
     out = []
-    for path in candidates(folder or downloads_folder()):
+    places = [Path(folder)] if folder else [downloads_folder()] + [place for place in [second_folder()] if place]
+    for path in [path for place in places for path in candidates(place)]:
         plain = DOWNLOADING.sub("", path.name)
         downloading = plain != path.name
         key = by_name(plain) if downloading else recognize(path)  # a download still coming in is told apart by its name only
@@ -209,9 +230,9 @@ def same_drive(a, b):
 
 def move(path, exports, downloads=None):
     """Move one export from Downloads into exports/<service>-YYYY-MM (the month it arrived), as it is. Returns the new path."""
-    path, downloads = Path(path), Path(downloads or downloads_folder())
-    if path.parent.resolve() not in (downloads.resolve(), (downloads / "Telegram Desktop").resolve()):
-        raise ValueError("Only exports in your Downloads folder are moved.")
+    path, downloads, second = Path(path), Path(downloads or downloads_folder()), second_folder()
+    if path.parent.resolve() not in [place.resolve() for place in (downloads, downloads / "Telegram Desktop", second) if place]:
+        raise ValueError("Only exports in your Downloads folder, or in the other folder you chose, are moved.")
     if DOWNLOADING.search(path.name):
         raise ValueError("This one is still downloading.")
     key = recognize(path)

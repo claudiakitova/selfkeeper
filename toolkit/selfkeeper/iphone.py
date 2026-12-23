@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Copies your messages out of an iPhone backup on this computer, so Selfkeeper can read them: iMessage and texts, every
-WhatsApp chat at once, and your contacts, which put names on the numbers. On a Mac it can also copy Messages and
-Contacts from the Mac itself. Nothing is sent anywhere, and the backup is only read.
+WhatsApp chat at once, your calls, and your contacts, which put names on the numbers. On a Mac it can also copy Messages,
+calls and Contacts from the Mac itself. Nothing is sent anywhere, and the backup is only read.
 
     python iphone.py                                # list the iPhone backups on this computer
     python iphone.py EXPORTS [--backup ID] [--password PASSWORD] [--photos]
@@ -10,7 +10,8 @@ Contacts from the Mac itself. Nothing is sent anywhere, and the backup is only r
 
 To make a backup, connect the iPhone and open the Apple Devices app or iTunes (Windows) or Finder (Mac), choose
 "Back up all of the data on your iPhone to this computer", then "Back Up Now". If "Encrypt local backup" is on, the copy
-needs that password and the iphone_backup_decrypt package (pip install iphone_backup_decrypt).
+needs that password and the iphone_backup_decrypt package (pip install iphone_backup_decrypt). An iPhone puts its calls
+only into encrypted backups.
 
 The copy goes into EXPORTS/iphone-YYYY-MM (the month of the backup). Every copy is kept: an iPhone set to keep messages
 for a year forgets older ones, so an older copy may hold messages a newer one doesn't. Selfkeeper counts each message once.
@@ -35,6 +36,7 @@ from pathlib import Path
 WANTED = [
     ("messages", "HomeDomain", "Library/SMS/sms.db", "sms.db"),
     ("contacts", "HomeDomain", "Library/AddressBook/AddressBook.sqlitedb", "AddressBook.sqlitedb"),
+    ("calls", "HomeDomain", "Library/CallHistoryDB/CallHistory.storedata", "CallHistory.storedata"),  # only in encrypted backups
     ("WhatsApp", "AppDomainGroup-group.net.whatsapp.WhatsApp.shared", "ChatStorage.sqlite", "whatsapp/ChatStorage.sqlite"),
     ("WhatsApp Business", "AppDomainGroup-group.net.whatsapp.WhatsAppSMB.shared", "ChatStorage.sqlite", "whatsapp-business/ChatStorage.sqlite"),
 ]
@@ -304,30 +306,37 @@ def copy_backup(backup, exports, password=None, progress=print, photos=False):
             "Selfkeeper reads these files as they are. The backup itself wasn't changed.\n", encoding="utf-8")
     return {"folder": str(folder) if copied else None, "copied": sorted(copied),
             "messages": counted(copied["messages"], "message") if "messages" in copied else 0,
+            "calls": counted(copied["calls"], "ZCALLRECORD") if "calls" in copied else 0,
             "whatsapp": sum(counted(copied[what], "ZWAMESSAGE") for what in ("WhatsApp", "WhatsApp Business") if what in copied),
             "photos": added, "photos_before": had}
 
 
 def copy_mac(exports, progress=print):
-    """On a Mac: Messages (with iCloud, every message ever synced) and Contacts, from the Mac itself."""
+    """On a Mac: Messages (with iCloud, every message ever synced), the calls it keeps, and Contacts, from the Mac itself."""
     if sys.platform != "darwin":
         raise Problem("This copies Messages from a Mac. On this computer, use an iPhone backup.")
     home = Path.home()
     messages = home / "Library" / "Messages" / "chat.db"
     books = home / "Library" / "Application Support" / "AddressBook"
+    calls = home / "Library" / "Application Support" / "CallHistoryDB" / "CallHistory.storedata"
     folder = Path(exports) / f"mac-messages-{datetime.now():%Y-%m}"
     try:
         if not messages.is_file():
             raise Problem("There are no messages in Messages on this Mac.")
         progress("Copying Messages")
         self_contained(messages, messages.with_name("chat.db-wal") if messages.with_name("chat.db-wal").is_file() else None, folder / "chat.db")
+        if calls.is_file():
+            progress("Copying calls")
+            wal = calls.with_name("CallHistory.storedata-wal")
+            self_contained(calls, wal if wal.is_file() else None, folder / "CallHistory.storedata")
         progress("Copying Contacts")
         for number, book in enumerate(sorted(books.glob("**/AddressBook-v22.abcddb"))):
             wal = book.with_name(book.name + "-wal")
             self_contained(book, wal if wal.is_file() else None, folder / "contacts" / str(number) / "AddressBook-v22.abcddb")
     except PermissionError:
         raise mac_permission() from None
-    return {"folder": str(folder), "copied": ["messages", "contacts"], "messages": counted(folder / "chat.db", "message"), "whatsapp": 0}
+    return {"folder": str(folder), "copied": ["messages", "contacts"], "messages": counted(folder / "chat.db", "message"), "whatsapp": 0,
+            "calls": counted(folder / "CallHistory.storedata", "ZCALLRECORD")}
 
 
 def main():
@@ -356,7 +365,7 @@ def main():
         sys.exit(str(problem))
     if result["folder"]:
         print(f"Copied {', '.join(result['copied'])} into {result['folder']}: {result['messages']:,} messages, "
-              f"{result['whatsapp']:,} WhatsApp messages.")
+              f"{result['whatsapp']:,} WhatsApp messages, {result['calls']:,} calls.")
     if result.get("photos") is not None:
         print(f"Photos: {result['photos']:,} added, {result['photos_before']:,} were already there.")
 

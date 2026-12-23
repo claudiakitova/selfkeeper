@@ -420,14 +420,23 @@ THINGS = (
     (r"\b(?:posts?|posted|tweets?)\b", POSTS, "I wrote", "post", "posts", False),
     (r"\bnotes?\b", ("my note", "Keep note"), "I wrote", "note", "notes", True),
     (r"\b(?:calendar|events?|appointments?)\b", ("calendar",), "My calendar has", "event", "calendar events", True),
+    (r"\b(?:phone\s+)?calls?\b", ("call",), "My call history has", "call", "calls", False),
     (r"\b(?:ai|chatgpt|gpt)\b", ("AI chat",), "I started", "AI chat", "AI chats", True),
 )
+# Which calls "how many calls did I make" asks about: the words, how the sentence starts, what they are called when there
+# are none, and how such a call's line begins (or doesn't).
+CALL_SIDES = (
+    (r"\b(?:make|made)\b", "I made", "calls I made", lambda text: text.startswith("Called ")),
+    (r"\b(?:get|got|receive|received)\b", "I got", "calls I got", lambda text: not text.startswith("Called ")),
+    (r"\bmiss(?:ed)?\b", "I missed", "missed calls", lambda text: text.startswith("Missed ")),
+)
+CALL_WORDS = {"make", "made", "get", "got", "receive", "received", "miss", "missed"}
 PLATFORMS = {"facebook": "Facebook post", "instagram": "Instagram post", "twitter": "X post", "x": "X post"}
 
 
 def how_many(found, reading):
-    """How many books, posts, notes, calendar events or AI chats (counted one by one), or photos or messages (added up
-    from the monthly lines, when they state the number)."""
+    """How many books, posts, notes, calendar events, calls or AI chats (counted one by one), or photos or messages (added
+    up from the monthly lines, when they state the number)."""
     text = reading["text"]
     if not re.search(r"\bhow\s+many\b|\bnumber\s+of\b", text) or reading["people"]:
         return None
@@ -441,8 +450,10 @@ def how_many(found, reading):
         return None
     label = f" {during(time[0])}" if time else ""
     within = [record for record in found if not time or inside(record, time[1], time[2])]
-    allowed = {word for word in reading["own"] if re.fullmatch(r"posts?|tweets?|notes?|events?|appointments?|ai|chatgpt|gpt|chats?|"
+    allowed = {word for word in reading["own"] if re.fullmatch(r"posts?|tweets?|notes?|events?|appointments?|phone|calls?|ai|chatgpt|gpt|chats?|"
                                                                 r"photos?|pictures?|messages?|texts?|calendar|" + "|".join(PLATFORMS), word)}
+    if asked and asked[0][1] == ("call",):
+        allowed |= CALL_WORDS
     if leftover(reading, allowed | {"write", "wrote", "written", "start", "started", "keep", "kept", "have", "has"}):
         return None
     if photos:
@@ -466,7 +477,10 @@ def how_many(found, reading):
         kinds = tuple(kind for kind in POSTS if kind in platforms)
         if len(kinds) == 1:  # "how many Facebook posts"
             noun, nouns = kinds[0], kinds[0] + "s"
-    counted = [record for record in within if record["kind"] in kinds]
+    side = next((side for side in CALL_SIDES if re.search(side[0], text)), None) if kinds == ("call",) else None
+    if side:
+        verb, nouns = side[1], side[2]
+    counted = [record for record in within if record["kind"] in kinds and (not side or side[3](record["text"]))]
     if not counted:
         return f"My records have no {nouns}{label}.", []
     names = [record["text"].split(": ")[0] if record["kind"] == "my note" else record["text"] for record in counted]

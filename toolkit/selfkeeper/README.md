@@ -29,20 +29,20 @@ python collect.py path/to/your/exports --move   # move them into your exports fo
 
 ### iPhone messages and photos
 
-An iPhone backup on your computer holds your iMessages, texts, every WhatsApp chat and, unless iCloud Photos is on, your photos. To make one, connect the iPhone and open the Apple Devices app or iTunes (Windows) or Finder (Mac), choose "Back up all of the data on your iPhone to this computer", then "Back Up Now". Then press Find backups in the app, or:
+An iPhone backup on your computer holds your iMessages, texts, every WhatsApp chat and, unless iCloud Photos is on, your photos. If you tick "Encrypt local backup", it holds your calls too. To make one, connect the iPhone and open the Apple Devices app or iTunes (Windows) or Finder (Mac), choose "Back up all of the data on your iPhone to this computer", then "Back Up Now". Then press Find backups in the app, or:
 
 ```
 python iphone.py                             # the iPhone backups on this computer
 python iphone.py path/to/your/exports        # copy the newest one's messages into your exports folder
 python iphone.py path/to/your/exports --photos   # and its photos
-python iphone.py path/to/your/exports --mac  # on a Mac: Messages and Contacts from the Mac itself
+python iphone.py path/to/your/exports --mac  # on a Mac: Messages, calls and Contacts from the Mac itself
 ```
 
 The messages, the WhatsApp chats and your contacts (which put names on numbers) are copied into `iphone-2026-12`, the month of the backup. The backup isn't changed. An encrypted backup needs its password and `pip install iphone_backup_decrypt`. On a Mac, Selfkeeper needs Full Disk Access to read backups and Messages.
 
 With Also copy its photos ticked (or `--photos`), the backup's photos are added to `iphone-photos/<the phone>`, as they are and in the phone's own folders. Each later backup adds only the photos that aren't there yet, so none is counted twice. Videos stay in the backup. With iCloud Photos on, the photos aren't in the backup: download them from iCloud instead.
 
-Selfkeeper reads `sms.db`, `chat.db` and `ChatStorage.sqlite` wherever they are in your folder, without changing them. Reactions and group notices aren't counted, and people not in your contacts show as "an unknown number". Keep older copies: a message that is in two of them counts once, also when one of them is a WhatsApp chat you exported by hand.
+Selfkeeper reads `sms.db`, `chat.db`, `ChatStorage.sqlite` and `CallHistory.storedata` wherever they are in your folder, without changing them. Reactions and group notices aren't counted, and people not in your contacts show as "an unknown number". Calls are kept only with people in your contacts. Keep older copies: a message that is in two of them counts once, also when one of them is a WhatsApp chat you exported by hand.
 
 ## What it reads
 
@@ -55,6 +55,7 @@ Put your exports in one folder, as they came. Zips can stay zipped. For step-by-
 | Telegram (`result.json`), WhatsApp (`.txt`), Messenger and Instagram (`message_1.json`) | Who you talked to, and when. From chats with one person, each reply you wrote with the message before it, for [your twin](#my-twin) and for Ask |
 | Android texts (the "SMS Backup & Restore" app's `.xml`) | The same, by contact. Phone numbers are not shown on the page |
 | iPhone messages and every WhatsApp chat (`sms.db`, `ChatStorage.sqlite`, copied from an iPhone backup), Messages on a Mac (`chat.db`) | Who you talked to, and when, with names from your contacts. Phone numbers are not shown on the page |
+| Calls (`CallHistory.storedata`, from an encrypted iPhone backup or a Mac) | Who called whom, and for how long, for people in your contacts |
 | Gmail (Takeout's `.mbox`, unzipped) | The people you wrote to (only mail you sent) |
 | Facebook, Instagram and X posts | Your posts, with dates. Retweets are left out |
 | Calendars (`.ics`), Google Keep | Appointments, trips, notes |

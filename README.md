@@ -25,7 +25,7 @@ Your photos, chats and posts are held by a dozen companies, and you only see the
 
 Selfkeeper reads a folder of exports and writes one HTML page: your life by year and month, with where you were, who you talked to, and what you posted, listened to, read and watched. This part works offline and sends nothing anywhere.
 
-It reads photos, Telegram, WhatsApp, Messenger and Instagram chats, Android texts, iPhone messages, sent Gmail, Google location history, Facebook, Instagram and X posts, Instagram stories, your comments, calendars, Google Keep, LinkedIn, Spotify, YouTube, Netflix, Goodreads, Google searches, ChatGPT chats, time trackers, mood diaries, Apple Health, Google Fit, Flo, and notes you write yourself. Zips can stay zipped. [Details](toolkit/selfkeeper/).
+It reads photos, Telegram, WhatsApp, Messenger and Instagram chats, Android texts, iPhone messages and calls, sent Gmail, Google location history, Facebook, Instagram and X posts, Instagram stories, your comments, calendars, Google Keep, LinkedIn, Spotify, YouTube, Netflix, Goodreads, Google searches, ChatGPT chats, time trackers, mood diaries, Apple Health, Google Fit, Flo, and notes you write yourself. Zips can stay zipped. [Details](toolkit/selfkeeper/).
 
 ### The app (Windows, Mac)
 
@@ -112,7 +112,7 @@ With a model on your own computer (`--ollama gemma3`), it drafts a new reply fro
 
 ## Getting your data
 
-- In the app, Get your data opens each service's download page, moves each export from your Downloads folder into your folder when it arrives, and copies iMessage, texts and every WhatsApp chat from an iPhone backup on your computer. [Details](toolkit/selfkeeper/#getting-your-data).
+- In the app, Get your data opens each service's download page, moves each export from your Downloads folder into your folder when it arrives, and copies iMessage, texts, every WhatsApp chat and your calls from an iPhone backup on your computer. Calls are only in an encrypted backup. [Details](toolkit/selfkeeper/#getting-your-data).
 - [How to download it](docs/download-your-data/), step by step.
 - [Every source I know of](docs/sources.md), and which ones Selfkeeper reads.
 - [How much to collect](docs/collecting.md). An afternoon is enough to start.
