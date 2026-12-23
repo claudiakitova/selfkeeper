@@ -9,8 +9,9 @@ import type { Note } from '../../core/life.ts';
 import { savedNote } from '../../core/today.ts';
 import { choosePhotos } from '../../data/photos';
 import { goTo } from '../go';
-import { Button, Card, Icon, T } from '../kit';
+import { Button, Card, Icon, Pill, T } from '../kit';
 import { useColors } from '../theme';
+import { Link } from './Memory';
 
 export function LimitedPhotos({ onPicked }: { onPicked: () => void }) {
   return (
@@ -105,5 +106,22 @@ export function DataEnds({ line }: { line: string }) {
       </T>
       <LinkLine title="Add newer data" hint="Opens Add to my digital self" onPress={() => goTo('/more')} />
     </View>
+  );
+}
+
+/** The same once it is six months old, as a card: what ends when, what a newer copy brings, and the way to it. "Not now"
+ * puts it away for three months. */
+export function AddNewer({ title, text, onNotNow }: { title: string; text: string; onNotNow: () => void }) {
+  return (
+    <Card>
+      <T kind="subheading">{title}</T>
+      <T kind="small" soft>
+        {text}
+      </T>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 22 }}>
+        <Pill title="See what to add" onPress={() => goTo('/more')} />
+        <Link title="Not now" hint="Puts this away for three months" onPress={onNotNow} />
+      </View>
+    </Card>
   );
 }

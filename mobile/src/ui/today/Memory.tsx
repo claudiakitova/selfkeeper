@@ -13,22 +13,24 @@ import { space, useColors } from '../theme';
 
 /** The most characters of one side of a talk or of a note: the whole of it is on its day's page. */
 const LONGEST = 280;
+const ANOTHER = { title: 'Another year', hint: 'Shows this time in another year' };
 
-export function Memory({ cards, sample, placeOf, onAll }: {
+export function Memory({ cards, sample, placeOf, onAll, another: next = ANOTHER }: {
   cards: MemoryCard[];
   sample: boolean;
   placeOf: (id: string) => string | null | undefined;
   /** shows the list of years; null when there is nothing more in it, or it is open */
   onAll: (() => void) | null;
+  /** the link that shows the next card: its words, and what it does */
+  another?: { title: string; hint: string };
 }) {
   const c = useColors();
   const { width } = useWindowDimensions();
   const [at, setAt] = useState(0);
   const card = cards[at % cards.length];
   const another = () => {
-    const next = cards[(at + 1) % cards.length];
     setAt(at + 1);
-    AccessibilityInfo.announceForAccessibility(next.label);
+    AccessibilityInfo.announceForAccessibility(cards[(at + 1) % cards.length].label);
   };
   const wide = Math.min(width, 700) - space.gutter * 2 - 36;
   return (
@@ -53,7 +55,7 @@ export function Memory({ cards, sample, placeOf, onAll }: {
       </View>
       <View style={[styles.foot, { borderTopColor: c.line }]}>
         <Link title="See that day" hint={`Opens ${card.label.split('. ')[0]}`} onPress={() => goTo({ pathname: '/day/[day]', params: { day: card.day } })} />
-        {cards.length > 1 ? <Link title="Another year" hint="Shows this time in another year" onPress={another} /> : null}
+        {cards.length > 1 ? <Link title={next.title} hint={next.hint} onPress={another} /> : null}
         {at > 0 && onAll ? <Link title="All the years" hint="Shows one line for each year" onPress={onAll} /> : null}
       </View>
     </Card>

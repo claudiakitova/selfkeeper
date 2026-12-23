@@ -16,7 +16,8 @@ import { building } from '../../../core/progress.ts';
 import { askLife, cardToday } from '../../../core/questions.ts';
 import { SAMPLE_PERSON } from '../../../core/sample.ts';
 import { anyoneGone, marksOf, memories, memoryWords, quietDays, weekInOtherYears, yearLines, type MemoryCard } from '../../../core/thisday.ts';
-import { chatEnds } from '../../../core/newer.ts';
+import { chatEnds, holdings } from '../../../core/newer.ts';
+import { putOffUntil, round, todayCard, type Round } from '../../../core/renew.ts';
 import { backInTouch, copiesEnd, dataEndLine, dateLabel, greeting, newNote, upcoming, yearlyDates, type ChatEnds, type Coming } from '../../../core/today.ts';
 import { Card, Label, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
@@ -25,14 +26,14 @@ import { BuildingCard, SampleCard } from '../../../ui/today/Building';
 import { ComingUp } from '../../../ui/today/ComingUp';
 import { DayLine } from '../../../ui/today/DayLine';
 import { Memory } from '../../../ui/today/Memory';
-import { AddPhotos, DataEnds, Importing, LimitedPhotos, NothingYet, Saved } from '../../../ui/today/Notices';
+import { AddNewer, AddPhotos, DataEnds, Importing, LimitedPhotos, NothingYet, Saved } from '../../../ui/today/Notices';
 import { Quiet } from '../../../ui/today/Quiet';
 import { Rows } from '../../../ui/today/Rows';
 import { ThisDay } from '../../../ui/today/ThisDay';
 import { Week } from '../../../ui/today/Week';
 
 export default function Today() {
-  const { life, files, downloads, notes, mine, today, source, access, usesPhotos, photos, checklist, importing, canReadPhotos, startWithPhotos, readAgain } =
+  const { life, files, downloads, notes, mine, today, source, access, usesPhotos, photos, checklist, importing, canReadPhotos, startWithPhotos, readAgain, later: put, putOff } =
     useLife();
   const sample = source === 'sample';
   // the hour for the greeting, looked at again whenever I come back to the app or to this tab
@@ -65,12 +66,17 @@ export default function Today() {
   const words = useMemo(() => JSON.parse(wordsKey) as Mine, [wordsKey]);
   // The parts that read every line (birthdays, where my data ends) are worked out a moment after Today shows, once for
   // the day, and kept; so is the memory, again when a mark changes.
-  const [later, setLater] = useState<{ for: string; dates: Coming[]; end: string | null; chats: ChatEnds } | null>(null);
+  const [later, setLater] = useState<{ for: string; dates: Coming[]; end: string | null; chats: ChatEnds; copies: Round | null } | null>(null);
   useEffect(() => {
     if (!life) return undefined;
-    const wait = setTimeout(() => setLater({ for: today, dates: yearlyDates(life, today, files.replies, files.me), end: copiesEnd(life, today), chats: sample ? null : chatEnds(files, downloads) }), 50);
+    const wait = setTimeout(() => {
+      const end = copiesEnd(life, today);
+      // which newer copies are worth asking for, only when what I added has ended a while ago; never in the made-up life
+      const copies = sample || !dataEndLine(end, today) ? null : round(holdings(files, downloads, today, checklist), put, today, marks);
+      setLater({ for: today, dates: yearlyDates(life, today, files.replies, files.me), end, chats: sample ? null : chatEnds(files, downloads), copies });
+    }, 50);
     return () => clearTimeout(wait);
-  }, [life, today, files, downloads, sample]);
+  }, [life, today, files, downloads, sample, checklist, put, marks]);
   const ready = later?.for === today ? later : null;
   const [told, setTold] = useState<{ for: string; cards: MemoryCard[] } | null>(null);
   const toldFor = `${today}\n${wordsKey}`;
@@ -119,7 +125,9 @@ export default function Today() {
   }
   const empty = life.years.length === 0;
   const photosNext = now.next?.why === 'photos';
-  const ends = ready ? dataEndLine(ready.end, today) : null;
+  // where what I added ends: a small line after three months, a card after six, and nothing for three after "Not now"
+  const old = ready?.copies ? todayCard(files, ready.copies, ready.end, put, today, usesPhotos && (access === 'all' || !canReadPhotos)) : null;
+  const ends = ready && !sample && !old && !(put.today > today) ? dataEndLine(ready.end, today) : null;
   // someone with a birthday or a plan coming is not also "someone to write to"
   const person = lost && !soon.some((item) => item.person === lost.name) ? lost : null;
   return (
@@ -158,6 +166,7 @@ export default function Today() {
         </>
       ) : null}
       {!sample && usesPhotos && access === 'limited' ? <LimitedPhotos onPicked={readAgain} /> : null}
+      {old ? <AddNewer {...old} onNotNow={() => putOff('today', putOffUntil(today))} /> : null}
       {ends ? <DataEnds line={ends} /> : null}
       {sample ? <SampleCard onStart={canReadPhotos ? startWithPhotos : null} /> : null}
     </Screen>

@@ -2,25 +2,31 @@
 // copy I asked for, ready to do now, needs a computer, in, not for me). What's in is folded to one line. Each service's card has plain steps, a button
 // to where they start (the service's page in the browser, or the WhatsApp or Google Maps app), and "Add the file" to
 // bring the download in. Selfkeeper reads it on the phone and keeps only the text parts.
+// When what is in is months old, the same page is about newer copies instead (ui/add/again.tsx): the one to start with,
+// how far each service goes, and what I wait for; services I never added are folded under them.
 
 import { type Href } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { AccessibilityInfo, Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useMemo, useState, type ContextType, type ReactNode } from 'react';
+import { AccessibilityInfo, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { count, joined, localDay, thousands, when } from '../../../core/dates.ts';
+import { count, joined, when } from '../../../core/dates.ts';
 import { nextWords, stages, STAGES, type Stage } from '../../../core/me.ts';
 import { alsoIn, building, inWords, showBar, toldLine, type Part } from '../../../core/progress.ts';
-import { SOURCES, waitingLine, type Opener, type Source } from '../../../core/sources.ts';
+import { holdings } from '../../../core/newer.ts';
+import { canWaitLine, ending, isAgain, itsIn, putOffUntil, round, waitingFor, worthLook } from '../../../core/renew.ts';
+import { SOURCES, type Source } from '../../../core/sources.ts';
+import { ItsIn, NothingNow, PhotosRow, ReadingCard, ReadyCard, ServiceCard, ServiceRows, StartCard, WaitingRows } from '../../../ui/add/again';
 import { askToRemove, CameIn, StoppedFiles } from '../../../ui/add/cards';
+import { Asking, DidIAsk, InRow, LOOK, PhotosCard, ReadingNow, SourceCard, useAsking } from '../../../ui/add/service';
 import { goTo } from '../../../ui/go';
-import { Button, Card, Chip, Group, Icon, IconTile, Label, Screen, T, type IconName } from '../../../ui/kit';
+import { Button, Card, Group, IconTile, Label, Screen, T } from '../../../ui/kit';
 import { android } from '../../../ui/device';
 import { useLife, type Adding } from '../../../ui/LifeContext';
 import { Bar, Fold } from '../../../ui/me/parts';
-import { hue, useColors, type Hue } from '../../../ui/theme';
+import { useColors } from '../../../ui/theme';
 
 export default function More() {
-  const { checklist, life, source, usesPhotos, canAddFiles, canReadPhotos, startWithPhotos, addDownloads, importing, downloads, removeDownload, startWithDownloads, stops, mine, notes, homes } =
+  const { checklist, life, source, usesPhotos, canAddFiles, canReadPhotos, startWithPhotos, addDownloads, importing, downloads, removeDownload, startWithDownloads, stops, mine, notes, homes, files, today, later, putOff } =
     useLife();
   const c = useColors();
   const [result, setResult] = useState<{ n: number; adding: Adding | null }>({ n: 0, adding: null });
@@ -30,6 +36,12 @@ export default function More() {
   const next = sample ? null : built.next;
   const nextSource = next ? SOURCES.find((s) => s.id === next.id) : undefined;
   const groups = stages(built, SOURCES, nextSource?.id);
+  // newer copies of what is in: which are worth it, and what I wait for
+  const [doing, setDoing] = useState<string | null>(null);
+  const now = useMemo(() => round(sample ? [] : holdings(files, downloads, today, checklist), later, today, mine), [sample, files, downloads, today, checklist, later, mine]);
+  const title = useMemo(() => ending(files, now.worth, today)?.title, [files, now, today]);
+  const again = isAgain(now, built.next === null);
+  const asking = useAsking(!sample);
   const others = alsoIn(life?.read ?? new Map());
   const told = toldLine(mine, notes.length, homes.length);
   const onTimeline = (s: Source) => s.reads.some((key) => (life?.read.get(key) ?? 0) > 0);
@@ -39,7 +51,8 @@ export default function More() {
     if (!adding) return;
     // a new number starts the screen again from its top, where what came in is said: the button may be far below it
     setResult(({ n }) => ({ n: n + 1, adding }));
-    AccessibilityInfo.announceForAccessibility([adding.came?.line, ...adding.problems].filter(Boolean).join(' '));
+    setDoing(null);
+    AccessibilityInfo.announceForAccessibility([itsIn(adding.newer, today, mine)?.title ?? adding.came?.line, ...adding.problems].filter(Boolean).join(' '));
   };
   const canAdd = sample || !canAddFiles ? undefined : add;
   // what the steps end with, so they never stop at "they email me a link"
@@ -52,10 +65,192 @@ export default function More() {
     return s ? <SourceCard key={s.id} source={s} read={onTimeline(s)} add={canAdd} last={last} /> : null;
   };
 
-  return (
-    <Screen key={result.n} padTop={false}>
-      {result.adding ? <CameIn adding={result.adding} /> : null}
+  const said = result.adding ? itsIn(result.adding.newer, today, mine) : null;
+  const askedFor = asking?.away ? SOURCES.find((s) => s.id === asking.id) : undefined;
+  const top = (
+    <>
+      {result.adding ? said && result.adding.newer ? <ItsIn said={said} newer={result.adding.newer} problems={result.adding.problems} /> : <CameIn adding={result.adding} /> : null}
       {sample ? null : <StoppedFiles />}
+      {asking && askedFor ? (
+        <Card>
+          <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+            <IconTile name={LOOK[askedFor.id][0]} tint={LOOK[askedFor.id][1]} size={36} />
+            <T kind="subheading" style={{ flex: 1 }}>
+              {askedFor.name}
+            </T>
+          </View>
+          <Asking.Provider value={asking}>
+            <DidIAsk />
+          </Asking.Provider>
+        </Card>
+      ) : null}
+    </>
+  );
+  // in its place on the service's own card, unless it is on top already
+  const inPlace = asking?.away ? null : asking;
+  const addFile = !sample ? (
+    <Card>
+      <T kind="subheading">Add a file I downloaded</T>
+      <T kind="small" soft>
+        I pick the files from {android ? 'my Downloads or Google Drive' : 'Files or iCloud Drive'}: zip files as they came, a WhatsApp chat,
+        Telegram&apos;s result.json. I can pick several at once. Selfkeeper keeps only the text parts, never the photos or videos
+        inside.
+      </T>
+      {importing ? (
+        <ReadingNow />
+      ) : (
+        <Button title="Add files" icon="download" kind={nextSource || again ? 'plain' : 'primary'} onPress={add} disabled={!canAddFiles} />
+      )}
+    </Card>
+  ) : null;
+  const filesAdded = downloads.length && !sample ? (
+    <Card>
+      <T kind="subheading">Files I added</T>
+      {downloads.map((d) => (
+        <View key={d.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View style={{ flex: 1 }}>
+            <T kind="small" lines={1}>
+              {d.label}
+            </T>
+            <T kind="tiny" soft>
+              added {when(d.added)} · {stops.files.some((one) => one.id === d.id && !one.shown) ? 'not read' : `${count(d.files.length, 'file')} kept`}
+            </T>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Remove ${d.label}`}
+            style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }}
+            disabled={!!importing}
+            onPress={() => askToRemove(d.label, () => void removeDownload(d.id))}
+          >
+            <T kind="small" soft style={{ textDecorationLine: 'underline' }}>
+              remove
+            </T>
+          </Pressable>
+        </View>
+      ))}
+    </Card>
+  ) : null;
+  const vk = (
+    <T kind="small" soft>
+      VK isn&apos;t here: Selfkeeper can&apos;t read the copy VK gives yet.
+    </T>
+  );
+
+  if (again) {
+    const isIn = (s: Source) => built.parts.some((part) => part.id === s.id && part.state === 'in');
+    const asked = waitingFor(checklist, isIn, now);
+    const look = worthLook(asked, later, today);
+    const waiting = asked.filter(({ source: s }) => s.id !== look?.source.id);
+    // the one I do now, on a card of its own: the one I started, or while a copy is due one I can make here meanwhile
+    const started = importing ? undefined : now.worth.find(({ source: s }) => s.id === doing);
+    const meanwhile = look && !importing ? now.worth.find(({ source: s }) => s.now && !s.computer) : undefined;
+    const alone = started ?? meanwhile;
+    const rest = now.worth.filter((service) => service !== alone);
+    const skip = (id: string) => {
+      setDoing(null);
+      putOff(id, putOffUntil(today));
+    };
+    const firstTime = built.parts.filter((part) => part.state === 'todo');
+    const unused = built.parts.filter((part) => part.state === 'skip');
+    return (
+      <Page key={result.n} asking={inPlace}>
+        {top}
+        {importing ? (
+          <ReadingCard />
+        ) : look ? (
+          <ReadyCard asked={look} onAdd={canAdd} />
+        ) : started || said ? null : now.worth.length ? (
+          <StartCard
+            title={title ?? ''}
+            worth={now.worth}
+            going={asked.length > 0}
+            onStart={() => setDoing(now.worth[0].source.id)}
+            onFile={canAdd}
+          />
+        ) : (
+          <NothingNow waiting={asked.length > 0} />
+        )}
+        {alone ? (
+          <>
+            <Label>{started ? 'First' : 'I can do this one meanwhile'}</Label>
+            <ServiceCard
+              key={alone.source.id}
+              service={alone}
+              plain={!started}
+              add={canAdd}
+              last={last}
+              onSkip={() => skip(alone.source.id)}
+              onClose={started ? () => setDoing(null) : undefined}
+            />
+          </>
+        ) : null}
+        {waiting.length && !started ? (
+          <>
+            <Label>Waiting for a copy</Label>
+            <WaitingRows asked={waiting} add={canAdd} last={last} />
+          </>
+        ) : null}
+        {rest.length ? (
+          <>
+            <Label>{started ? 'Then' : 'Worth adding now'}</Label>
+            <Group>
+              <ServiceRows services={rest} add={canAdd} last={last} onSkip={skip} />
+            </Group>
+          </>
+        ) : null}
+        {now.canWait.length ? (
+          <Fold icon="time" tint="plain" title={now.canWait.length === 1 ? 'This can wait' : 'These can wait'} detail={canWaitLine(now.canWait, later, today)}>
+            <Group>
+              <ServiceRows services={now.canWait} add={canAdd} last={last} />
+            </Group>
+          </Fold>
+        ) : null}
+        {waiting.length && started ? (
+          <>
+            <Label>Waiting for a copy</Label>
+            <WaitingRows asked={waiting} add={canAdd} last={last} />
+          </>
+        ) : null}
+        {usesPhotos || now.fresh.length ? (
+          <>
+            <Label>Up to date</Label>
+            <Group>
+              {usesPhotos ? <PhotosRow last={!now.fresh.length} /> : null}
+              <ServiceRows services={now.fresh} done add={canAdd} last={last} />
+            </Group>
+          </>
+        ) : null}
+        {firstTime.length ? (
+          <Fold icon="plus" tint="plain" title="Not added yet" detail={inNames(firstTime)}>
+            {firstTime.map(card)}
+          </Fold>
+        ) : null}
+        {unused.length ? (
+          <Fold icon="close" tint="plain" title="What I don't use" detail={inNames(unused)}>
+            {unused.map(card)}
+          </Fold>
+        ) : null}
+        {importing ? null : addFile}
+        {others ? (
+          <T kind="small" soft>
+            {others}
+          </T>
+        ) : null}
+        {vk}
+        {downloads.length ? (
+          <Fold icon="archive" tint="plain" title="Files I added" detail={count(downloads.length, 'file')}>
+            {filesAdded}
+          </Fold>
+        ) : null}
+        <MyName />
+      </Page>
+    );
+  }
+
+  return (
+    <Page key={result.n} asking={inPlace}>
+      {top}
       <Card tint="accent">
         <T kind="heading">{inWords(built)}</T>
         {/* a bar only once three services are in: on the first day "0 of 12" says I failed */}
@@ -108,21 +303,7 @@ export default function More() {
         </>
       ) : null}
 
-      {!sample ? (
-        <Card>
-          <T kind="subheading">Add a file I downloaded</T>
-          <T kind="small" soft>
-            I pick the files from {android ? 'my Downloads or Google Drive' : 'Files or iCloud Drive'}: zip files as they came, a WhatsApp chat,
-            Telegram&apos;s result.json. I can pick several at once. Selfkeeper keeps only the text parts, never the photos or videos
-            inside.
-          </T>
-          {importing ? (
-            <ReadingNow />
-          ) : (
-            <Button title="Add files" icon="download" kind={nextSource ? 'plain' : 'primary'} onPress={add} disabled={!canAddFiles} />
-          )}
-        </Card>
-      ) : null}
+      {addFile}
 
       {groups.map(({ stage, parts }) => stage === 'in' ? (
         <Fold key={stage} icon="check" tint="book" title={STAGES.find((s) => s.stage === stage)!.title} detail={inNames(parts)}>
@@ -149,40 +330,20 @@ export default function More() {
         </View>
       ))}
 
-      <T kind="small" soft>
-        VK isn&apos;t here: Selfkeeper can&apos;t read the copy VK gives yet.
-      </T>
+      {vk}
 
-      {downloads.length && !sample ? (
-        <Card>
-          <T kind="subheading">Files I added</T>
-          {downloads.map((d) => (
-            <View key={d.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <View style={{ flex: 1 }}>
-                <T kind="small" lines={1}>
-                  {d.label}
-                </T>
-                <T kind="tiny" soft>
-                  added {when(d.added)} · {stops.files.some((one) => one.id === d.id && !one.shown) ? 'not read' : `${count(d.files.length, 'file')} kept`}
-                </T>
-              </View>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Remove ${d.label}`}
-                style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }}
-                disabled={!!importing}
-                onPress={() => askToRemove(d.label, () => void removeDownload(d.id))}
-              >
-                <T kind="small" soft style={{ textDecorationLine: 'underline' }}>
-                  remove
-                </T>
-              </Pressable>
-            </View>
-          ))}
-        </Card>
-      ) : null}
+      {filesAdded}
       {!sample ? <MyName /> : null}
-    </Screen>
+    </Page>
+  );
+}
+
+/** The screen; a card on it whose service I just came back from asks whether I asked for the copy. */
+function Page({ asking, children }: { asking: ContextType<typeof Asking>; children: ReactNode }) {
+  return (
+    <Asking.Provider value={asking}>
+      <Screen padTop={false}>{children}</Screen>
+    </Asking.Provider>
   );
 }
 
@@ -190,18 +351,6 @@ export default function More() {
 function inNames(parts: Part[]): string {
   const names = parts.map((part) => part.name);
   return names.length <= 3 ? joined(names) : `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`;
-}
-
-/** What is being read, in place of the button that adds files. */
-function ReadingNow() {
-  const { importing } = useLife();
-  if (!importing) return null;
-  return (
-    <T kind="small">
-      Reading {importing.label}
-      {importing.total ? ` · ${thousands(importing.done)} of ${thousands(importing.total)} files` : '…'}
-    </T>
-  );
 }
 
 function StageHeading({ stage, n }: { stage: Stage; n: number }) {
@@ -251,215 +400,6 @@ function MyName() {
   );
 }
 
-/** My photos as a part: in, with how many were read, or the button that reads them. */
-function PhotosCard({ part, photos, onRead }: { part: Part; photos: number; onRead?: () => void }) {
-  const isIn = part.state === 'in';
-  return (
-    <Card>
-      <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
-        <IconTile name="photo" tint="photo" size={36} />
-        <View style={{ flex: 1, gap: 3 }}>
-          <T kind="subheading">Photos</T>
-          <T kind="small">Where and when I was, from the day and place of each photo</T>
-          <Status tone={isIn ? 'book' : null}>{isIn ? (photos ? `In: ${count(photos, 'photo')}` : 'In my digital self') : 'Ready right away, on this phone'}</Status>
-        </View>
-      </View>
-      {!isIn && onRead ? <Button title="Read my photos" icon="camera" onPress={onRead} /> : null}
-    </Card>
-  );
-}
-
-function Status({ tone, children }: { tone: Hue | null; children: string }) {
-  const c = useColors();
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-      {tone ? <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: hue[tone] }} /> : null}
-      <T kind="tiny" style={tone ? { flex: 1, color: tone === 'trip' ? c.ink : hue[tone], fontWeight: '700' } : undefined} soft={!tone}>
-        {children}
-      </T>
-    </View>
-  );
-}
-
-/** Each service's icon and color on its card. */
-const LOOK: Record<string, [IconName, Hue]> = {
-  google: ['globe', 'place'],
-  instagram: ['camera', 'mood'],
-  facebook: ['post', 'post'],
-  spotify: ['music', 'book'],
-  netflix: ['watch', 'watch'],
-  linkedin: ['work', 'work'],
-  x: ['post', 'plain'],
-  whatsapp: ['message', 'book'],
-  timeline: ['map', 'place'],
-  chatgpt: ['ai', 'time'],
-  goodreads: ['book', 'trip'],
-  telegram: ['message', 'post'],
-};
-
-/** Where the steps start: the app or settings screen the button names, if the phone has it, else the page. */
-async function openIt(opener: Opener) {
-  try {
-    if (android && opener.settings) return await Linking.sendIntent(opener.settings);
-    if (opener.app) return await Linking.openURL(opener.app);
-  } catch {
-    // the app isn't on this phone: the page has the same steps
-  }
-  try {
-    await Linking.openURL(opener.url);
-  } catch {
-    // no browser to open it in: nothing more to try
-  }
-}
-
-function SourceCard({
-  source,
-  read,
-  add,
-  last,
-  startOpen = false,
-}: {
-  source: Source;
-  read: boolean;
-  add?: () => void;
-  /** the step after the service's own: adding the file here */
-  last: string;
-  startOpen?: boolean;
-}) {
-  const { checklist, today } = useLife();
-  const [open, setOpen] = useState(startOpen);
-  const state = checklist[source.id];
-  const status = read
-    ? 'In my digital self'
-    : state?.status === 'asked'
-      ? waitingLine(source, state.on, today)
-      : state?.status === 'have'
-        ? 'Downloaded: add the file'
-        : state?.status === 'skip'
-          ? "I don't use it"
-          : source.wait;
-  const [icon, tint] = LOOK[source.id] ?? (['download', 'plain'] as [IconName, Hue]);
-  const tone: Hue | null = read ? 'book' : state?.status === 'asked' ? 'trip' : state?.status === 'have' ? 'place' : null;
-  return (
-    <Card>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        onPress={() => setOpen(!open)}
-        style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}
-      >
-        <IconTile name={icon} tint={tint} size={36} />
-        <View style={{ flex: 1, gap: 3 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <T kind="subheading" style={{ flex: 1 }}>
-              {source.name}
-            </T>
-            <View style={{ transform: [{ rotate: open ? '-90deg' : '90deg' }] }}>
-              <Icon name="chevron" size={13} color={hue.plain} />
-            </View>
-          </View>
-          <T kind="small">{source.gives}</T>
-          <Status tone={tone}>{status}</Status>
-        </View>
-      </Pressable>
-      {open ? <Steps source={source} read={read} add={add} last={last} /> : null}
-    </Card>
-  );
-}
-
-/** A service's steps, the button to where they start, "Add the file", and the marks I can set. Asking starts the count of days. */
-function Steps({ source, read, add, last }: { source: Source; read: boolean; add?: () => void; last: string }) {
-  const { checklist, mark, importing } = useLife();
-  const state = checklist[source.id];
-  const today = () => localDay(Date.now()); // read when a chip is pressed, not while drawing
-  const opener = android && source.androidOpen ? source.androidOpen : source.open;
-  const own = android && source.android ? source.android : source.steps;
-  // a service whose own steps already end with adding the file doesn't say it twice
-  const every = own.some((step) => /\badd it here\b/i.test(step)) ? own : [...own, last];
-  // once I've asked, what is left to do is the last step; how to ask is a tap away
-  const [all, setAll] = useState(false);
-  const short = !read && state?.status === 'asked' && !all;
-  const steps = short ? [last] : every;
-  return (
-    <View style={{ gap: 10 }}>
-      {opener ? <Button title={opener.title} kind="plain" onPress={() => openIt(opener)} /> : null}
-      {steps.map((step, i) => (
-        <View key={step} style={{ flexDirection: 'row', gap: 8 }}>
-          {short ? null : (
-            <T kind="small" soft style={{ width: 18 }}>
-              {i + 1}.
-            </T>
-          )}
-          <T kind="small" style={{ flex: 1 }}>
-            {step}
-          </T>
-        </View>
-      ))}
-      {short ? <Button title="How to ask again" kind="quiet" onPress={() => setAll(true)} /> : null}
-      {importing && add ? <ReadingNow /> : <Button title="Add the file" onPress={add ?? (() => undefined)} disabled={!add} />}
-      {!read ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {!source.computer && !source.now ? (
-            <Chip
-              title="I asked for it"
-              on={state?.status === 'asked'}
-              onPress={() => mark(source.id, state?.status === 'asked' ? null : { status: 'asked', on: today() })}
-            />
-          ) : null}
-          <Chip
-            title="I don't use it"
-            on={state?.status === 'skip'}
-            onPress={() => mark(source.id, state?.status === 'skip' ? null : { status: 'skip', on: today() })}
-          />
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
-/** A part that's in, as one line: a tap opens its steps, to add a newer copy. */
-function InRow({ part, photos, add, then, last }: { part: Part; photos: number; add?: () => void; then: string; last?: boolean }) {
-  const c = useColors();
-  const [open, setOpen] = useState(false);
-  const source = SOURCES.find((s) => s.id === part.id);
-  const [icon, tint] = source ? (LOOK[source.id] ?? (['download', 'plain'] as [IconName, Hue])) : (['photo', 'photo'] as [IconName, Hue]);
-  const detail = source ? source.gives : photos ? count(photos, 'photo') : 'Where and when I was';
-  return (
-    <View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={source ? { expanded: open } : undefined}
-        disabled={!source}
-        onPress={() => setOpen(!open)}
-        style={({ pressed }) => [styles.inRow, { backgroundColor: pressed ? c.field : 'transparent' }]}
-      >
-        <IconTile name={icon} tint={tint} />
-        <View style={[styles.inBody, { borderBottomWidth: last && !open ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line }]}>
-          <View style={{ flex: 1, gap: 1 }}>
-            <T>{part.name}</T>
-            <T kind="tiny" soft lines={1}>
-              {detail}
-            </T>
-          </View>
-          <Icon name="check" size={16} color={hue.book} />
-          {source ? (
-            <View style={{ transform: [{ rotate: open ? '-90deg' : '90deg' }] }}>
-              <Icon name="chevron" size={13} color={c.faint} />
-            </View>
-          ) : null}
-        </View>
-      </Pressable>
-      {open && source ? (
-        <View style={{ paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line }}>
-          <Steps source={source} read add={add} last={then} />
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  inRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingLeft: 16 },
-  inBody: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, paddingRight: 16 },
   field: { borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12, fontSize: 17 },
 });
