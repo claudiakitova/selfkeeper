@@ -1968,12 +1968,14 @@ PAGE = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title>
 <style>
-:root { --ink: #1d1d1f; --soft: #6b6b70; --line: #e3e3e6; --bg: #fbfbfa; --accent: #2f5d50; }
-@media (prefers-color-scheme: dark) { :root { --ink: #e9e9ea; --soft: #9a9aa0; --line: #2c2c30; --bg: #141416; --accent: #8fc2b3; } }
+/* the phone app's colors (mobile/src/ui/theme.ts) */
+:root { --ink: #211c17; --soft: #6b6158; --line: #e6ded1; --bg: #f6f1e9; --card: #fffdf9; --accent: #b84a32; --edge: transparent; }
+@media (prefers-color-scheme: dark) { :root { --ink: #f3ece2; --soft: #b0a597; --line: #2e2822; --bg: #14110e; --card: #1f1b17; --accent: #ee8a6c; --edge: #2e2822; } }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
 main { max-width: 860px; margin: 0 auto; padding: 24px 16px 48px; }
-h1 { font-size: 26px; margin: 0 0 4px; } h2 { font-size: 21px; margin: 32px 0 4px; }
+h1 { font-size: 26px; margin: 0 0 4px; } h2 { font-size: 21px; margin: 0 0 4px; }
+section { margin: 20px 0 0; padding: 18px 20px 12px; background: var(--card); border: 1px solid var(--edge); border-radius: 20px; box-shadow: 0 1px 2px rgba(33, 28, 23, .05), 0 4px 12px rgba(33, 28, 23, .05); }
 .sum, .year, .n, footer { color: var(--soft); } .sum { margin: 0 0 12px; } .year { margin: 0 0 8px; }
 nav a { color: var(--accent); margin-right: 10px; text-decoration: none; white-space: nowrap; }
 table { width: 100%; border-collapse: collapse; }
@@ -1983,7 +1985,7 @@ th { width: 120px; font-weight: 600; } td p { margin: 0 0 4px; }
 .note b { color: var(--accent); } .r { text-align: right; } .people th { width: auto; }
 details summary { cursor: pointer; } details ul { margin: 6px 0 0; padding-left: 18px; } details li { margin-bottom: 6px; }
 footer { margin-top: 40px; font-size: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
-@media (max-width: 560px) { th { width: 84px; } }
+@media (max-width: 560px) { th { width: 84px; } section { padding: 16px 14px 10px; } }
 </style></head><body><main>
 {body}
 </main></body></html>

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { stretch, whatCame } from '../src/core/came.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife, readFiles } from '../src/core/readers.ts';
-import { folderFiles } from './walk.ts';
+import { mira2025 } from './walk.ts';
 
 const towns = new Towns('');
 const text = (words: string) => () => new TextEncoder().encode(words);
@@ -47,7 +47,7 @@ test('a kind at a time, three at most, and a word for the rest', async () => {
   const books = { name: 'goodreads_library_export.csv', read: text('Title,Author,Date Read,Exclusive Shelf\nMomo,Michael Ende,2024/02/03,read\nLost,,,read\n') };
   const came = whatCame(new FileLife(), await read(books, events));
   assert.deepEqual(came, { line: 'In: 1 note of my own, 1 book I read and 1 title without a date.', see: { to: 'story' }, button: 'See my story' });
-  const mira = await readFiles([...folderFiles(new URL('../../demo/exports', import.meta.url))].map(([name, bytes]) => ({ name, read: () => bytes })), [], towns);
+  const mira = await readFiles([...await mira2025()].map(([name, bytes]) => ({ name, read: () => bytes })), [], towns);
   assert.match(whatCame(new FileLife(), mira).line, /^In: \d+ years of chats with \d+ people, .+, .+ and more\.$/);
 });
 

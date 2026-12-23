@@ -1,11 +1,14 @@
 // The app's one field for asking, on Me ("Ask myself"): I type right here, and sending opens Ask with the question
-// already asked. Under it three questions to tap, other ones every day (core/offer.ts), made a moment after the screen
+// already asked. Under it three questions to tap, other ones every day (core/offer.ts), the last of them about my
+// year ahead (core/future.ts), made a moment after the screen
 // shows, so Me opens as fast as without them.
 
 import { useEffect, useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { guessingDay, lookAhead } from '../../core/ahead.ts';
 import { localDay } from '../../core/dates.ts';
+import { withAhead } from '../../core/future.ts';
 import type { Life } from '../../core/life.ts';
 import type { Mine } from '../../core/mine.ts';
 import { todaysQuestions } from '../../core/offer.ts';
@@ -20,7 +23,7 @@ import { useColors } from '../theme';
 let kept: { life: Life; day: string; mine: Mine; questions: string[] } | null = null;
 
 function useQuestions(): string[] {
-  const { life, files, notes, mine } = useLife();
+  const { life, files, notes, mine, source } = useLife();
   const [questions, setQuestions] = useState<string[]>(() => (kept && kept.life === life ? kept.questions : []));
   useEffect(() => {
     if (!life) return undefined;
@@ -28,11 +31,11 @@ function useQuestions(): string[] {
     const wait = setTimeout(() => {
       // a line typed on Me changes `mine`; the questions stay as they are unless a mark of mine changed
       const same = kept && kept.life === life && kept.day === day && marksOf(kept.mine) === marksOf(mine);
-      if (!kept || !same) kept = { life, day, mine, questions: todaysQuestions({ life, files, notes, mine, today: day }) };
+      if (!kept || !same) kept = { life, day, mine, questions: withAhead(todaysQuestions({ life, files, notes, mine, today: day }), lookAhead(life, files, mine, guessingDay(day, source === 'sample', life.people))) };
       setQuestions(kept.questions);
     }, 0);
     return () => clearTimeout(wait);
-  }, [life, files, notes, mine]);
+  }, [life, files, notes, mine, source]);
   return questions;
 }
 

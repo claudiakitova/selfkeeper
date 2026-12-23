@@ -7,13 +7,13 @@ PAGE = r"""<!doctype html>
 <title>Selfkeeper</title>
 <style>
   :root {
-    --bg: #f6f5f2; --card: #ffffff; --ink: #1d1d1f; --soft: #6e6e73; --faint: #a1a1a6;
-    --line: #e4e2dd; --field: #f6f5f2; --accent: #1d1d1f; --on-accent: #ffffff; --ok: #2d6a4f; --bad: #b3261e;
+    --bg: #f6f1e9; --card: #fffdf9; --ink: #211c17; --soft: #6b6158; --faint: #a2988c;
+    --line: #e6ded1; --field: #efe8dc; --accent: #b84a32; --on-accent: #ffffff; --ok: #2d6a4f; --bad: #b3261e;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #141416; --card: #1d1d20; --ink: #f2f2ef; --soft: #a1a1a6; --faint: #6e6e73;
-      --line: #2e2e33; --field: #26262a; --accent: #f2f2ef; --on-accent: #141416; --ok: #7cc8a0; --bad: #ff8a80;
+      --bg: #14110e; --card: #1f1b17; --ink: #f3ece2; --soft: #b0a597; --faint: #7a7064;
+      --line: #2e2822; --field: #2a251f; --accent: #ee8a6c; --on-accent: #1a120e; --ok: #7cc8a0; --bad: #ff8a80;
     }
   }
   * { box-sizing: border-box; }

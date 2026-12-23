@@ -245,10 +245,10 @@ def people_page(root):
         rows.append(f"<section><h2>{title} <span>{item['photos']:,} photo{'' if item['photos'] == 1 else 's'} · group {item['person']}</span></h2>"
                     f"<div>{faces}</div></section>")
     return ("<!doctype html><meta charset=utf-8><title>People in your photos</title><style>"
-            "body{font:15px/1.5 system-ui,sans-serif;max-width:900px;margin:40px auto;padding:0 20px;color:#1d1d1f;background:#f6f5f2}"
-            "h1{font-size:26px}h2{font-size:17px;margin:24px 0 8px}h2 span{color:#6e6e73;font-weight:400;font-size:14px}"
-            "img{width:84px;height:84px;object-fit:cover;border-radius:10px;margin:0 6px 6px 0}p{color:#6e6e73}"
-            "@media(prefers-color-scheme:dark){body{background:#141416;color:#f2f2ef}}</style>"
+            "body{font:15px/1.5 system-ui,sans-serif;max-width:900px;margin:40px auto;padding:0 20px;color:#211c17;background:#f6f1e9}"
+            "h1{font-size:26px}h2{font-size:17px;margin:24px 0 8px}h2 span{color:#6b6158;font-weight:400;font-size:14px}"
+            "img{width:84px;height:84px;object-fit:cover;border-radius:10px;margin:0 6px 6px 0}p{color:#6b6158}"
+            "@media(prefers-color-scheme:dark){body{background:#14110e;color:#f3ece2}}</style>"
             "<h1>People in your photos</h1><p>Name a group with <b>selfkeeper-faces name EXPORTS NUMBER NAME</b>, or in the app. "
             "Groups of strangers can be left out with <b>selfkeeper-faces hide EXPORTS NUMBER</b>.</p>" + "".join(rows))
 

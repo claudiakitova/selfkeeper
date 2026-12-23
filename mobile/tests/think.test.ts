@@ -12,7 +12,7 @@ import { FileLife, readFiles } from '../src/core/readers.ts';
 import { mattering, outsideCare, thinking } from '../src/core/think.ts';
 import { inCare } from '../src/core/chapters.ts';
 import { mineKey, withMine } from '../src/core/mine.ts';
-import { exportEntries, folderFiles } from './walk.ts';
+import { exportEntries, mira2025 } from './walk.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
@@ -21,7 +21,7 @@ const photos = JSON.parse(read('fixtures/demo-photos.json').toString()).photos;
 
 async function mira(): Promise<Entry[]> {
   const files = new FileLife();
-  await readFiles(await exportEntries(folderFiles(new URL('../../demo/exports', import.meta.url)), files.skipped), [], towns, files);
+  await readFiles(await exportEntries(await mira2025(), files.skipped), [], towns, files);
   return records(files, buildLife(photos, [], [], towns, files));
 }
 

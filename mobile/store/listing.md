@@ -10,44 +10,44 @@ If the name is taken: **Selfkeeper: My Digital Self** (27).
 
 ## Subtitle (30)
 
-A digital self on your phone
+Reclaim your digital self
 
 ## Promotional text (170)
 
-Your photos, chats and posts, put together on your phone into one life you can read, ask and correct. No account, and nothing is sent anywhere.
+Companies use your data to guess what you'll do next. Take it back, and let your digital self do the guessing for you. It all stays on your phone.
 
 ## Description (4,000)
 
-Selfkeeper puts your life together on your phone from what you already have: your photos, chats, posts, notes, music, sleep and mood. Your data is held by a dozen companies, and you only see it through their apps. Selfkeeper brings it into one place, for you to read, ask and correct.
+Companies have been using your data to guess what you'll do next for years. Selfkeeper lets you take it back and do the guessing yourself.
 
-It starts with your photos. Selfkeeper reads the day and place of each one and works out your months, where you lived and your trips, in a minute or two. Then you ask each company for a copy of your data, and your chats, posts, music and more join as the copies arrive.
+It puts your photos, chats and posts together on your phone as a digital self that you can ask. When did Leo and I meet? Who am I losing touch with? What would I say to this? It answers from your own life and tells you when it's only guessing, and you correct it when it's wrong.
 
-Selfkeeper sends nothing anywhere. There's no account, no Selfkeeper server, no ads and no tracking. Your photos are never changed, and the app doesn't keep copies of them. Your phone's own backup includes what Selfkeeper keeps, if you have it on. You can lock the app with your face, your fingerprint or your phone's passcode.
+It starts with your photos: from the day and place each one was taken, it works out your trips and the places you lived, which takes a minute or two. After that you can type "Where did I go in 2023?" or "How many countries have I been to?" and get a short answer.
 
-WHAT YOU SEE
-• Me: a few lines about who you are, drafted from your life and corrected by you, and one field to ask anything about your life.
-• Today: one memory from around this date in another year, one line about today that comes back next year, one question a day about what no service knows, birthdays coming up, and someone you haven't written to in a while.
-• My story: your life in chapters you can name, each year in one line, your trips with their own pages, and where you lived.
-• People: the few people who matter most at the top, a page for each person with their kind words to you, and the same person under two names joined into one.
+Add a chat, and you can ask about people. "What did Grandpa write to me?" shows his words with their dates, and "When did I first write to Leo?" gives you the day. Under an answer you can see what it came from. If nothing you added has the answer, Selfkeeper says it doesn't know, and you can write it down for next time.
 
-WHEN YOU ASK
-Type or say "When did I meet Leo?" or "Where did I go in 2023?" and get one short answer from your own notes, chats and posts, with the lines it came from. When your data doesn't know, it says so and lets you write the answer down. Three questions a day, made from your own life, are there to tap when you don't know what to ask. Russian questions are understood too. With Apple Intelligence, answers and draft replies are written on the phone.
+IN THE APP
+• Today: a memory from around this date in another year, birthdays coming up, and someone you haven't written to in a while. With Calendar and Apple Health on, also what's next and how you slept.
+• My story: your years and months, and a page for every trip. You can name the chapters.
+• People: a page for each person, with kind things they wrote to you. If you don't know what to write back, it finds how you answered a message like that before. On iPhones with Apple Intelligence it can draft the reply, and you send it yourself.
+• Me: a few lines about who you are, drafted from your life, for you to fix where they're wrong.
+• I'm having a hard day: a quiet page in large type with your people, one of them a tap away if you typed in the number, and a note you left yourself on a better day. Emergency numbers and crisis lines are there too.
 
-FOR A HARD DAY
-"I'm having a hard day" shows who you are, today's date, a note you wrote to yourself on a better day, and your people in large, calm type. A tap can call one of them, with a number you typed. "Something good" shows one kind message or photo at a time, with nothing to type. Urgent help has emergency numbers and crisis lines, and Ask shows them too when your words may mean you're in danger. You can mark someone who has died, keep someone out of what the app brings up by itself, or ask it to handle a year with care: then it stays closed until you open it.
+WHAT YOU ADD, AND HOW LONG IT TAKES
+Photos are enough to start. A photo gives a place only if the camera saved one.
+A WhatsApp chat can be added right away. For Google, Telegram, Facebook, Instagram, Spotify and others, you ask the company for a copy of your data, and Selfkeeper shows you the steps. Some copies are ready in minutes and most within a few days, but Instagram and Spotify can take up to a month. iMessages come in through Selfkeeper's computer app.
+You can also turn on Apple Health (sleep, steps, moods and period dates) and Calendar. Selfkeeper reads them and never changes them.
 
-HOW LONG IT TAKES
-Your photos give it your months, homes and trips today. For the rest, Selfkeeper shows you, step by step, how to ask Google, Instagram, Facebook, WhatsApp, Telegram, Spotify, LinkedIn, X, ChatGPT and more for a copy of your data. Some copies are ready right away and most within a few days. When a copy arrives, add it, and Selfkeeper reads it on your phone. Big zips are fine: it keeps only the text parts, never the photos or videos inside. Months later, it shows which services are worth a new copy, and what is in both copies counts once.
+PRIVACY
+Selfkeeper sends nothing anywhere. It has no account, no ads and no tracking. It doesn't change your photos or keep copies of them. If your iPhone's backup is on, it includes what Selfkeeper keeps, except what came from Apple Health. You can lock the app with Face ID, Touch ID or your passcode, and delete everything in Settings.
 
-LOOK AROUND FIRST
-Not ready to share anything? Look around a made-up life first: her photos, chats, posts and music.
+You can look around before you add anything. The app comes with the life of a made-up woman, Mira Novak, with a grandfather, a cat named Pixel and somebody called Leo.
 
-FREE AND OPEN
-Selfkeeper is free and open source. Delete everything at any time from Settings. There's also a Selfkeeper computer app: github.com/claudiakitova/selfkeeper
+Selfkeeper is free and open source: github.com/claudiakitova/selfkeeper
 
 ## Keywords (100)
 
-memories,on this day,journal,diary,life story,timeline,trips,chats,private,offline,archive
+memories,journal,diary,timeline,travel,trip,countries,history,story,chat,messages,private,offline
 
 ## Category
 
@@ -65,4 +65,22 @@ Primary: Lifestyle. Secondary: Photo & Video.
 
 ## What's new (version 0.2.0)
 
-The first version: your life on your phone, from your photos and the copies of your data you add. Me, Today, My story and People; answers to your questions in a short sentence; a page for a hard day, with urgent help and one person to call; an optional lock; and nothing is sent anywhere.
+Health and Calendar can come in by themselves now, so Today can show what's next and how you slept. You can send a chat to Selfkeeper straight from WhatsApp.
+
+Ask understands more questions and answers in a sentence. If a question sounds like you may be in danger, it shows people to call and crisis lines.
+
+A newer copy of your data no longer counts the same messages twice, and a very big file no longer closes the app.
+
+## Screenshots, in this order
+
+1. Ask, with "When were we in Lisbon?": Ask when you were in Lisbon
+2. The Lisbon trip: Every trip gets its own page
+3. Grandpa's page: What Grandpa wrote to you
+4. My story: Your years, back to your first photo
+5. Today: One old memory a day
+6. Me: A few lines about you, to correct
+7. A hard day: A quiet page for a hard day
+
+## Header picture
+
+A PNG of 3840 x 1646 without transparency. What matters stays in the middle 1646 x 661, because phones crop the sides. It goes to Asset Library first, and Apple reviews it there.

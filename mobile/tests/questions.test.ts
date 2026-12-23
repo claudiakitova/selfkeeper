@@ -17,7 +17,7 @@ import { chapters, chapterTitle } from '../src/core/story.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
-const { photos, files } = sampleFromJson(JSON.parse(read('../src/data/sample-life.json').toString()));
+const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/mira-2025.json').toString()));
 const mira = askLife(buildLife(photos, [], [], towns, files));
 const TODAY = '2026-12-13';
 

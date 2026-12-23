@@ -12,8 +12,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "toolkit" / "lifekeeper"))
+sys.path.insert(0, str(ROOT / "tests"))
 import ask  # noqa: E402
 import lifekeeper  # noqa: E402
+import mira_2025  # noqa: E402
 
 TODAY = "2026-12-13"
 
@@ -91,7 +93,7 @@ NO_SUMMARY = ["what did I do last Christmas", "what happened", "what have I been
 class Answers(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.found = ask.records(lifekeeper.build(str(ROOT / "demo" / "exports"), []))
+        cls.found = ask.records(lifekeeper.build(str(mira_2025.folder()), []))
 
     def summary(self, question):
         said = ask.summary(self.found, question, TODAY)
@@ -455,6 +457,10 @@ class Answers(unittest.TestCase):
             "how many days was I in Istanbul": "I was in Istanbul for 5 days: May 19 to 23, 2023.",
             "when was I in Tokyo": "I was in Tokyo from Apr 5 to 18, 2025.",
             "When did I go to Lisbon?": "I was in Lisbon twice: Aug 13 to 21, 2021 and Jul 2 to 7, 2022.",
+            "What year were we in Lisbon?": "I was in Lisbon twice: Aug 13 to 21, 2021 and Jul 2 to 7, 2022.",
+            "which year did I go to Japan": "I was in Japan from Apr 5 to 18, 2025.",
+            "what month did we go to Istanbul": "I was in Istanbul from May 19 to 23, 2023.",
+            "в каком году я была в Лиссабоне": "Я была в Лиссабоне 2 раза: 13–21 августа 2021 и 2–7 июля 2022.",
             "when did I meet Leo": "On Mar 14, 2021, my note says: “Met Leo: At Anna's birthday party.”",
             "when did I get my cat": "On Mar 9, 2024, my note says: “Adopted Pixel the cat.”",
             "how many ppl did i text in 2023": "In 2023 I wrote with 6 people. The most were Anna Berg (174), Leo Hart (163) and Grandpa (129).",

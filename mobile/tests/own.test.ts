@@ -19,7 +19,7 @@ import { keptWhen, readWhen, saidWhen, whenForm, whenFormOf, whenFormText, whenS
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
-const { photos, files } = sampleFromJson(JSON.parse(read('../src/data/sample-life.json').toString()));
+const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/mira-2025.json').toString()));
 const TODAY = '2026-12-22';
 const note = (date: string, title: string): Note => ({ id: `${date}:${title}`, date, title, note: '' });
 

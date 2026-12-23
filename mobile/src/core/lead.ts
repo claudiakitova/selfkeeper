@@ -21,6 +21,7 @@ import { mineKey, said, saidUnder, type Mine } from './mine.ts';
 import { moodSaid, moodsOf } from './moods.ts';
 import { calledNames, phoneOf, theirWords, warmth } from './people.ts';
 import { theirDay, type TheirDay } from './theirday.ts';
+import type { Ahead } from './ahead.ts';
 import type { Pair } from './twin.ts';
 import { kinOf, kinWords } from './kin.ts';
 import { aboutLiving, atOnce, known, type Titles } from './known.ts';
@@ -44,10 +45,12 @@ export type LeadLife = {
   /** my books and shows, with a date and without (known.ts: titlesOf) */
   titles?: Titles;
   pairs: Pair[];
+  /** my digital self's guesses about the year ahead, worked out when a question asks for them (future.ts) */
+  guessed?: () => Ahead;
 };
 
 /** Where the answer comes from, said in a small line under it. */
-export type From = 'note' | 'diary' | 'post' | 'mine' | 'chats' | 'counted' | 'trips' | 'calendar' | 'work' | 'photos' | 'data';
+export type From = 'note' | 'diary' | 'post' | 'mine' | 'chats' | 'counted' | 'trips' | 'calendar' | 'work' | 'photos' | 'data' | 'guess';
 
 /** A line someone wrote me, with who and when: the day they wrote, or the day I answered, marked so (theirday.ts). */
 export type Quote = TheirDay & { who: string; said: string };
@@ -58,8 +61,9 @@ export type Reply =
   /** one short answer, where it's from, at most three lines it used, and the rest. `full` is the whole counted
    * sentence when the answer is a part of it. `tell` is a question I can answer right here (the question card's id).
    * `sure`: from my own words and marks, so the phone's AI doesn't write over it; `titles`: it counts the books and
-   * shows with no date too, so no card about them follows. */
-  | { kind: 'answer'; say: string; from: From; lines: Entry[]; rest: Entry[]; full?: string; tell?: string; sure?: true; titles?: true }
+   * shows with no date too, so no card about them follows. `fair`: how often
+   * such a guess was right before; `open`: the page with the rest of my year ahead. */
+  | { kind: 'answer'; say: string; from: From; lines: Entry[]; rest: Entry[]; full?: string; tell?: string; sure?: true; titles?: true; fair?: string; open?: 'ahead' }
   /** nothing close enough: "I don't know yet", why, and what came close. `tell`: as above. */
   | { kind: 'unknown'; why: string; rest: Entry[]; tell?: string; sure?: true }
   /** words that may mean someone is in danger (danger.ts): how to reach a person now, and nothing beside it. `call` are
@@ -95,12 +99,12 @@ export function fromWords(from: From, russian: boolean): string {
   const en: Record<From, string> = {
     note: 'from my note', diary: 'from my diary', post: 'from my post', mine: 'from my own words', chats: 'from my chats',
     counted: 'counted from my data', trips: 'from my trips', calendar: 'from my calendar', work: 'from LinkedIn', photos: 'from my photos',
-    data: 'from my data',
+    data: 'from my data', guess: 'a guess from my own past',
   };
   const rus: Record<From, string> = {
     note: 'из моей заметки', diary: 'из моего дневника', post: 'из моего поста', mine: 'мои собственные слова', chats: 'из моих переписок',
     counted: 'посчитано по моим данным', trips: 'из моих поездок', calendar: 'из моего календаря', work: 'из LinkedIn', photos: 'из моих фото',
-    data: 'из моих данных',
+    data: 'из моих данных', guess: 'догадка по моему прошлому',
   };
   return (russian ? rus : en)[from];
 }

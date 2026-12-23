@@ -21,7 +21,7 @@ import {
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
-const { photos, files } = sampleFromJson(JSON.parse(read('../src/data/sample-life.json').toString()));
+const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/mira-2025.json').toString()));
 const notes = [
   { id: 'a', date: '2021-06-02', title: 'Moved to Brno for the summer', note: '' },
   { id: 'b', date: '2023-08-10', title: 'The hospital in Berlin', note: '' },

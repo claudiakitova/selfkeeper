@@ -20,7 +20,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MODEL_NAME, modelStatus, PHONE_CHARS, writeOnPhone, type ModelStatus } from '../../../../modules/on-device-model';
 import { answer, examples, goneSaid, type Entry } from '../../../core/ask.ts';
+import { guessingDay } from '../../../core/ahead.ts';
 import { firstAnswer, lifeToAsk } from '../../../core/asked.ts';
+import { futureQuestion } from '../../../core/future.ts';
 import { myName } from '../../../core/me.ts';
 import { marksOf } from '../../../core/mywords.ts';
 import { danger, helpWords, tells } from '../../../core/danger.ts';
@@ -93,12 +95,16 @@ export default function Ask() {
   const leadLife = useMemo<LeadLife | null>(() => {
     if (!life) return null;
     const name = source === 'sample' ? SAMPLE_PERSON : myName(myNameTyped ? [myNameTyped] : me, files.me);
-    return lifeToAsk({ life, files, notes, mine, today, name, records: sharedRecords(files, life, notes), pairs: replies });
+    return lifeToAsk({ life, files, notes, mine, today, name, records: sharedRecords(files, life, notes), pairs: replies, guessFrom: guessingDay(today, source === 'sample', life.people) });
   }, [life, files, notes, mine, today, replies, source, me, myNameTyped]);
   const found = leadLife?.found ?? NONE;
   const tries = useMemo(
-    () => (life ? examples(life, source === 'sample' ? 'When did I meet Leo?' : undefined, found, marks) : []),
-    [life, source, found, marks],
+    () => {
+      if (!life) return [];
+      const ahead = leadLife?.guessed ? futureQuestion(leadLife.guessed()) : null; // one about my year ahead
+      return [...examples(life, source === 'sample' ? 'When did I meet Leo?' : undefined, found, marks), ...(ahead ? [ahead] : [])];
+    },
+    [life, source, found, marks, leadLife],
   );
   // my replies are already here, as what I answered before: the lines of my life come without the chat lines
   const lines = useMemo(() => (life ? sharedRecords(files, life, notes, false) : []), [life, files, notes]);

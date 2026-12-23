@@ -26,7 +26,7 @@ import { buildLife } from '../src/core/life.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife, readFiles } from '../src/core/readers.ts';
 import { cyrillic, date, latin, NAMES_TEXT, PLACES, PLACES_TEXT, plural, sameName, thousandsRu } from '../src/core/words.ts';
-import { exportEntries, folderFiles } from './walk.ts';
+import { exportEntries, mira2025 } from './walk.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const want = JSON.parse(read('fixtures/russian-ask.json').toString());
@@ -38,7 +38,7 @@ const mira = (async () => {
   const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
   const photos = JSON.parse(read('fixtures/demo-photos.json').toString()).photos;
   const files = new FileLife();
-  await readFiles(await exportEntries(folderFiles(new URL('../../demo/exports', import.meta.url)), files.skipped), [], towns, files);
+  await readFiles(await exportEntries(await mira2025(), files.skipped), [], towns, files);
   return records(files, buildLife(photos, [], [], towns, files));
 })();
 

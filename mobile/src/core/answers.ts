@@ -1657,6 +1657,8 @@ const PLACE_TALK = ['trip', 'trips', 'visit', 'visited', 'days', 'day', 'go', 'w
 const PLACE_TALK_RU = ['стран', 'поездк', 'поездок', 'путешеств', 'отпуск', 'ездил', 'съездил', 'посетил', 'побывал', 'был', 'летал', 'отдыхал', 'дн',
   'день', 'раз', 'провел', 'провёл', 'долг'];
 
+const YEAR_TALK = new Set(['what', 'which', 'year', 'years', 'month', 'months', 'date', 'dates', 'каком', 'какие', 'каких', 'году', 'годы', 'годах', 'месяце']);
+
 /** "to" a place in Russian (answers.py: place_to): "Lisbon" → "в Лиссабон", "Japan" → "в Японию", "Tokyo" → "в Токио". */
 function placeTo(name: string): string {
   const said = ru.placeRu(name);
@@ -1677,8 +1679,12 @@ const atPlace: Shape = (found, reading) => {
   if (reading.people.length || reading.vague) return null;
   const days = russian ? hasR(`${RB}(?:сколько\\s+(?:${L}+\\s+)?дн|как\\s+долго)`, text) : has('\\bhow\\s+many\\s+days\\b|\\bhow\\s+long\\b', text);
   const counting = !days && (russian ? hasR(`${RB}сколько`, text) : has('\\bhow\\s+many\\b', text));
-  const askedWhen = russian ? hasR(`${RB}когда`, text) : has('\\bwhen\\b', text);
-  const rest = russian ? leftoverRu(reading, PLACE_TALK_RU) : leftover(reading, PLACE_TALK);
+  // "what year were we in Lisbon" asks when, in other words; its "year" is no part of the place
+  const whichYear = !days && !counting && (russian
+    ? hasR(`${RB}(?:каком\\s+(?:году|месяце)|какие\\s+годы|каких\\s+годах)`, text)
+    : has('\\b(?:what|which)\\s+(?:years?|months?|dates?)\\b', text));
+  const askedWhen = whichYear || (russian ? hasR(`${RB}когда`, text) : has('\\bwhen\\b', text));
+  const rest = (russian ? leftoverRu(reading, PLACE_TALK_RU) : leftover(reading, PLACE_TALK)).filter((word) => !whichYear || !YEAR_TALK.has(word));
   if (!(days || counting || askedWhen) || !rest.length || reading.kinds.some((kind) => kind !== 'trip')) return null;
   if (counting && !reading.kinds.includes('trip') && !has('\\b(?:trips?|visit\\w*)\\b', text)) return null;
   if (has('\\b(?:first|last|latest|longest|shortest)\\b', text) || hasR(`${RB}(?:перв|последн|длинн|коротк)`, text)) return null; // tripShape says those

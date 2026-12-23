@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT / "toolkit" / "lifekeeper"))
 sys.path.insert(0, str(ROOT / "tests"))
 import ask  # noqa: E402
 import lifekeeper  # noqa: E402
+import mira_2025  # noqa: E402
 import russian_life  # noqa: E402
 import words  # noqa: E402
 
@@ -202,7 +203,7 @@ class RussianLife(unittest.TestCase):
         self.assertNotIn(mother, anna[:3])
         self.assertTrue(all("Ани" in found or "Анечка" in found or "Аня" in found for found in anna[:2]), anna)
         # and in English, on Mira's life, where Anna Berg is written in Latin letters
-        mira = ask.records(lifekeeper.build(str(ROOT / "demo" / "exports"), []))
+        mira = ask.records(lifekeeper.build(str(mira_2025.folder()), []))
         lines = [line(record) for record in ask.best(mira, "когда день рождения Анны", 3, TODAY)]
         self.assertTrue(lines[0].startswith("Jan 7, 2019 · person · Anna Berg"), lines)
         self.assertNotIn("May 9, 2021 · Facebook post · С днём рождения, мама! Happy birthday, Mom.", lines)
@@ -212,7 +213,7 @@ class RussianLife(unittest.TestCase):
         self.assertEqual(ask.asked_time("недавно", TODAY), "октябрь–декабрь 2026")
         self.assertEqual(self.best("недавно", 2), ["Oct 12, 2026 · diary · Устала, но вечер с Пикселем на подоконнике всё спас.",
                                                    "Nov 3, 2026 · diary · Гуляли с Лео по набережной, было очень тепло."])
-        mira = ask.records(lifekeeper.build(str(ROOT / "demo" / "exports"), []))
+        mira = ask.records(lifekeeper.build(str(mira_2025.folder()), []))
         for russian, english in (("что я делала недавно", "what have I been up to recently"), ("недавно", "recently")):
             self.assertEqual(ask.search(mira, russian, 30, TODAY), ask.search(mira, english, 30, TODAY))
             self.assertEqual(ask.data_ends(mira, russian, TODAY), "август 2025")
@@ -244,7 +245,7 @@ class RussianLife(unittest.TestCase):
         for question, said in SAID.items():
             found = ask.summary(FOUND, question, TODAY)
             self.assertEqual(found and found["text"], said, question)
-        mira = ask.records(lifekeeper.build(str(ROOT / "demo" / "exports"), []))
+        mira = ask.records(lifekeeper.build(str(mira_2025.folder()), []))
         for question, said in SAID_MIRA.items():
             found = ask.summary(mira, question, TODAY)
             self.assertEqual(found and found["text"], said, question)

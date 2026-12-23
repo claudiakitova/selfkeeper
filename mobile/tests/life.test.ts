@@ -48,17 +48,18 @@ test('the made-up sample life is her whole demo, and up to date', async () => {
   const { photos, files } = sampleFromJson(JSON.parse(committed));
   const life = buildLife(photos, [], [], towns, files);
   assert.equal(life.years[0].year, '2019');
-  assert.deepEqual(life.trips.map((trip) => trip.places[0]), ['Kraków', 'Lisbon', 'Lisbon', 'Istanbul', 'Tokyo']);
+  assert.deepEqual(life.trips.map((trip) => trip.places[0]), ['Kraków', 'Lisbon', 'Lisbon', 'Istanbul', 'Tokyo', 'Kraków']);
+  assert.equal(life.years[life.years.length - 1].year, '2026');
   assert.equal(life.trips[4].note, 'Two weeks in Japan');
   assert.ok(life.people.length > 3 && life.posts > 10);
 });
 
 test("the demo person's photos and downloads together: the toolkit's trips, months and people", async () => {
   const { FileLife, readFiles } = await import('../src/core/readers.ts');
-  const { exportEntries, folderFiles } = await import('./walk.ts');
+  const { exportEntries, mira2025 } = await import('./walk.ts');
   const full = JSON.parse(read('fixtures/demo-life.json').toString());
   const files = new FileLife();
-  await readFiles(await exportEntries(folderFiles(new URL('../../demo/exports', import.meta.url)), files.skipped), [], towns, files);
+  await readFiles(await exportEntries(await mira2025(), files.skipped), [], towns, files);
   const life = buildLife(demo.photos, [], [], towns, files);
   assert.deepEqual(life.trips, full.trips);
   for (const [month, want] of Object.entries<{ photos: number; places: [string, number][] }>(full.months)) {
