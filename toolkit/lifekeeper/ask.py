@@ -923,6 +923,44 @@ def person_names(found, texts):
     return out
 
 
+def messages_of(found):
+    """How many messages each person's record says we wrote."""
+    out = {}
+    for record in found:
+        n = re.search(r" ([\d,]+) messages$", record["text"]) if record["kind"] == "person" else None
+        if n:
+            out[record["text"].split(": first message")[0]] = int(n[1].replace(",", ""))
+    return out
+
+
+FAR_MORE = 10  # times the messages of anyone else with the same name: the one a first name means
+
+
+def who_is_named(names, messages):
+    """Of the people each word of a question could name, those it means. "Tim" is the Tim whose chat is called just that,
+    not "Instagram · Tim" or Tim Berg: every word of the name is in the question, and no longer name is. Else, when
+    several are left, the one I wrote with far more than with each of the others. With neither, all of them stay."""
+    if not any(len(each) > 1 for each in names):
+        return names
+    times = Counter(name for each in names for name in each)  # how many of the question's words name each person
+
+    def size(name):
+        return sum(not word.isdigit() for word in WORD.findall(name))
+
+    out = []
+    for each in names:
+        if len(each) > 1:
+            whole = {name for name in each if size(name) <= times[name]}
+            longest = max(map(size, whole), default=0)
+            each = {name for name in whole if size(name) == longest} or each
+        if len(each) > 1:
+            most, second = sorted((messages.get(name, 0) for name in each), reverse=True)[:2]
+            if most >= FAR_MORE * max(1, second):
+                each = {name for name in each if messages.get(name, 0) == most}
+        out.append(each)
+    return out
+
+
 def person_keys(people):
     """Each word of the people's names with its keys for a name in the other alphabet (words.name_keys) and the names
     it's in, made the first time a question looks for one."""
@@ -958,6 +996,7 @@ def prepared(found):
         counts = [Counter(text) for text in texts]
         return {"texts": texts, "counts": counts, "in_how_many": Counter(word for each in counts for word in each),
                 "average": (sum(map(len, texts)) / len(texts)) if texts else 1, "people": person_names(found, texts),
+                "messages": messages_of(found),
                 "by_length": None, "keys": None}
     return kept(_READY, found, make)
 
@@ -1114,7 +1153,7 @@ def people_in(reading, ready):
                     more.add(part_stem)
         names.append(found)
         alts.append(more)
-    return names, alts
+    return who_is_named(names, ready["messages"]), alts
 
 
 def read(question, today=None):
