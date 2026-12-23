@@ -272,7 +272,7 @@ export function ShortcutsPage() {
         </Card>
       ) : (
         <Card tint="note">
-          <T kind="small">Shortcuts can find messages from iOS 26 on, and this iPhone has {String(Platform.Version)}. Notes work already.</T>
+          <T kind="small">Shortcuts can find messages from iOS 26 on, and this iPhone has {String(Platform.Version)}.</T>
         </Card>
       )}
       <Card style={{ gap: 12 }}>
