@@ -39,11 +39,29 @@ class Site(unittest.TestCase):
 
     def test_every_link_inside_the_site_leads_somewhere(self):
         for page in self.out.rglob("*.html"):
-            for link in re.findall(r'(?:href|src)="(/[^"#]*)', page.read_text(encoding="utf-8")):
+            for link in re.findall(r'(?:href|src)="(/[^"#?]*)', page.read_text(encoding="utf-8")):
                 target = self.out / link.lstrip("/")
                 self.assertTrue(target.is_file() or (target / "index.html").is_file(), f"{page.name}: {link}")
         self.assertIn("https://selfkeeper.app/privacy/", (self.out / "sitemap.xml").read_text(encoding="utf-8"))
         self.assertEqual((self.out / "CNAME").read_text(encoding="utf-8").strip(), "selfkeeper.app")
+
+    def test_a_changed_style_or_script_gets_a_new_address(self):
+        # a browser keeps a file for a while under its address: a new page must not be shown with the old look
+        def addresses():
+            return [re.findall(r'"(/(?:style\.css|site\.js)[^"]*)"', page.read_text(encoding="utf-8")) for page in sorted(self.out.rglob("*.html"))]
+
+        before = addresses()
+        self.assertTrue(all(before))
+        for link in sum(before, []):
+            self.assertRegex(link, r"\?v=[0-9a-f]{10}$")
+        self.assertEqual(before, (build.build(self.out), addresses())[1])  # nothing changed, so the address stays
+        style = self.out / "style.css"
+        style.write_bytes(style.read_bytes() + b"\n")
+        for page in self.out.rglob("*.html"):
+            page.write_bytes(re.sub(rb"\?v=[0-9a-f]{10}", b"", page.read_bytes()))
+        build.stamp(self.out)
+        for old, new in zip(sum(before, []), sum(addresses(), [])):
+            (self.assertNotEqual if "style" in old else self.assertEqual)(old, new)
 
     def test_every_quote_from_miras_life_is_in_her_data(self):
         life = json.loads((ROOT / "mobile" / "src" / "data" / "sample-life.json").read_text(encoding="utf-8"))
