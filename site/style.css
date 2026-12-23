@@ -116,7 +116,8 @@ img { display: block; max-width: 100%; height: auto; }
    the pictures are cut out with a rim of that color, which would show on the white of a card ---------- */
 .ask { background: var(--field); padding: var(--part) 0; }
 .ask .lead { margin: .8em 0 1.4em; text-wrap: balance; }
-.ask fieldset { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); grid-template-rows: auto 1fr; column-gap: clamp(32px, 5vw, 88px); align-items: start; }
+.ask fieldset { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: clamp(32px, 5vw, 88px); align-items: start; }
+.ask fieldset > div:first-of-type { grid-column: 1 / -1; } /* the heading stands over both, so the card is as high as the questions */
 .questions { grid-area: 2 / 1; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .questions p { font-weight: 600; color: var(--soft); }
 .questions label + p { margin-top: .5rem; }
@@ -124,7 +125,7 @@ img { display: block; max-width: 100%; height: auto; }
 .questions label:hover { background: var(--accent-soft); }
 #q1:checked ~ .questions [for=q1], #q2:checked ~ .questions [for=q2], #q3:checked ~ .questions [for=q3], #q4:checked ~ .questions [for=q4], #q5:checked ~ .questions [for=q5], #q6:checked ~ .questions [for=q6] { background: var(--accent); color: var(--on); }
 #q1:focus-visible ~ .questions [for=q1], #q2:focus-visible ~ .questions [for=q2], #q3:focus-visible ~ .questions [for=q3], #q4:focus-visible ~ .questions [for=q4], #q5:focus-visible ~ .questions [for=q5], #q6:focus-visible ~ .questions [for=q6] { outline: 3px solid var(--ink); outline-offset: 3px; }
-.answers { --in: clamp(18px, 2.2vw, 32px); grid-area: 1 / 2 / 3; align-self: stretch; display: grid; padding: var(--in); background: var(--bg); border-radius: 36px; box-shadow: var(--shadow); overflow: hidden; }
+.answers { --in: clamp(18px, 2.2vw, 32px); grid-area: 2 / 2; align-self: stretch; display: grid; padding: var(--in); background: var(--bg); border-radius: 36px; box-shadow: var(--shadow); overflow: hidden; }
 .answer { grid-area: 1 / 1; display: grid; grid-template-rows: auto auto 1fr; gap: 14px; visibility: hidden; }
 #q1:checked ~ .answers .a1, #q2:checked ~ .answers .a2, #q3:checked ~ .answers .a3, #q4:checked ~ .answers .a4, #q5:checked ~ .answers .a5, #q6:checked ~ .answers .a6 { visibility: visible; }
 .asked { justify-self: end; padding: .6em 1em; border-radius: 1.2em; border-bottom-right-radius: .3em; background: var(--accent-soft); }
