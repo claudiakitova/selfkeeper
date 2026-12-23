@@ -28,7 +28,7 @@ test('a button that names an app opens that app', () => {
 });
 
 test('a service that makes the copy in its own app opens the app, and the steps start there', () => {
-  // the owner, Dec 23, 2026: "i need facebook open facebook app and so on". The others have no export in their app.
+  // these four can make the export in their own app (Dec 23, 2026); the others can't
   const inApp = SOURCES.filter((source) => source.open?.app && !source.now);
   assert.deepEqual(inApp.map(({ id }) => id).sort(), ['chatgpt', 'facebook', 'instagram', 'x']);
   for (const { id, steps, again, open } of inApp) {
