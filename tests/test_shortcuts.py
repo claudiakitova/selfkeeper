@@ -35,6 +35,11 @@ class Shortcuts(unittest.TestCase):
         swift = (FOLDER / "AddToSelfkeeper.swift").read_text(encoding="utf-8")
         self.assertIn("struct AddToSelfkeeper: AppIntent", swift)
         self.assertRegex(swift, r"@Parameter\([^)]*\)\s*var text: String")
+        code = "\n".join(line for line in swift.splitlines() if not line.lstrip().startswith("//"))
+        said = re.findall(r'"([^"]*)"', code)
+        self.assertGreaterEqual(len(said), 5)
+        for words in said:  # App Store Connect refuses the whole build for one of these in an action's text (ITMS-90626)
+            self.assertNotRegex(words, r"(?i)\b(iphone|ipad|ipod|apple|mac|macos|ios|ipados|siri|icloud|imessage|facetime|airpods|homepod)\b")
         app = (ROOT / "mobile" / "app.json").read_text(encoding="utf-8")
         self.assertIn(f'"bundleIdentifier": "{build.SELFKEEPER["BundleIdentifier"]}"', app)
         for made in (build.messages(), build.notes()):

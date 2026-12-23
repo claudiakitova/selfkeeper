@@ -17,6 +17,7 @@ ADDRESS = "https://selfkeeper.app"
 # Where the iPhone app's two shortcuts are: iCloud links, or None while there is none to give. Apple signs a shortcut only
 # for someone signed in to iCloud, so they can't be made here (mobile/plugins/shortcuts/build.py has what is in them).
 SHORTCUTS = {"messages": None, "notes": None}
+BACKUP_STEPS = "https://github.com/claudiakitova/selfkeeper/tree/main/docs/download-your-data#messages-and-photos-on-an-iphone-imessage-texts-and-every-whatsapp-chat-at-once"
 
 PAGE = """<!doctype html>
 <html lang="en">
@@ -105,7 +106,14 @@ def shortcuts_page():
         if SHORTCUTS[what]:
             body += [f"  <h2>{what.capitalize()}</h2>", f"  <p>{about}</p>", f'  <p><a class="button" href="{SHORTCUTS[what]}">Get the shortcut for {what}</a></p>']
     if not any(SHORTCUTS.values()):
-        body.append("  <p>The two shortcuts aren't here yet. They are being tried on an iPhone first.</p>")
+        body += ["  <p>The two shortcuts for that aren't here yet. Until they are, your messages can come through Selfkeeper on your computer:</p>",
+                 "  <ol>",
+                 "    <li>Back up your iPhone to the computer. On a Mac that has your messages, you can skip this.</li>",
+                 "    <li>In Selfkeeper on the computer, under Get your data, press Find backups, then Copy messages. On a Mac, Messages on this Mac copies them without a backup.</li>",
+                 "    <li>Send to my phone brings what it found to your iPhone.</li>",
+                 "  </ol>",
+                 '  <p><a class="button" href="/#computer">Get the computer app</a></p>',
+                 f'  <p class="small"><a href="{BACKUP_STEPS}">How to make the backup, step by step</a></p>']
     return page("/shortcuts/", "Selfkeeper: messages and notes", "Two shortcuts that hand your messages and notes to Selfkeeper on your iPhone.", body)
 
 

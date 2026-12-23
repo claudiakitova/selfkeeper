@@ -6,9 +6,10 @@
 import AppIntents
 import Foundation
 
+// Apple turns a build away when a text of an action names one of its products (ITMS-90626), so none here does.
 struct AddToSelfkeeper: AppIntent {
   static let title: LocalizedStringResource = "Add to Selfkeeper"
-  static let description = IntentDescription("Keeps messages or notes in Selfkeeper on this iPhone. What is already there counts once.")
+  static let description = IntentDescription("Keeps messages or notes in Selfkeeper on this phone. What is already there counts once.")
   static let openAppWhenRun = false
 
   @Parameter(title: "Text", description: "One dictionary a line. A message has date, chat, from and text. A note has date, title and note.")
