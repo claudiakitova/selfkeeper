@@ -9,6 +9,7 @@ import re
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -36,6 +37,16 @@ class Site(unittest.TestCase):
         self.assertEqual(page.count("<h2>"), policy.count("\n## "))
         self.assertEqual(page.count("<li>"), policy.count("\n- "))
         self.assertNotRegex(page, r"\n#|\n- |\]\(")  # no Markdown left
+
+    def test_the_page_for_the_apps_shortcuts_has_only_links_that_are_there(self):
+        app = (ROOT / "mobile" / "src" / "ui" / "add" / "phone.tsx").read_text(encoding="utf-8")
+        self.assertIn(f"{build.ADDRESS}/shortcuts/", app)  # the address the app opens
+        self.assertIn("aren't here yet", (self.out / "shortcuts" / "index.html").read_text(encoding="utf-8"))
+        with mock.patch.object(build, "SHORTCUTS", {"messages": "https://www.icloud.com/shortcuts/1", "notes": None}):
+            page = build.shortcuts_page()
+        self.assertIn('href="https://www.icloud.com/shortcuts/1">Get the shortcut for messages</a>', page)
+        self.assertNotIn("Get the shortcut for notes", page)
+        self.assertNotIn("aren't here yet", page)
 
     def test_every_link_inside_the_site_leads_somewhere(self):
         for page in self.out.rglob("*.html"):

@@ -2,7 +2,7 @@
 """Makes the website (selfkeeper.app) from this folder: python site/build.py OUT_FOLDER
 
 The pages here are copied as they are. The menu and footer of the privacy page come from index.html, and its text is written from mobile/store/privacy-policy.md, so the app's
-policy and the website's are one text. GitHub publishes the result (.github/workflows/site.yml). Standard library only.
+policy and the website's are one text. The page about shortcuts is written here, and the iPhone app opens it. GitHub publishes the result (.github/workflows/site.yml). Standard library only.
 """
 import hashlib
 import html
@@ -14,6 +14,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 POLICY = HERE.parent / "mobile" / "store" / "privacy-policy.md"
 ADDRESS = "https://selfkeeper.app"
+# Where the iPhone app's two shortcuts are: iCloud links, or None while there is none to give. Apple signs a shortcut only
+# for someone signed in to iCloud, so they can't be made here (mobile/plugins/shortcuts/build.py has what is in them).
+SHORTCUTS = {"messages": None, "notes": None}
 
 PAGE = """<!doctype html>
 <html lang="en">
@@ -21,8 +24,8 @@ PAGE = """<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title>
-<meta name="description" content="Selfkeeper doesn't collect any information about you. It keeps what it reads on your phone and sends it nowhere.">
-<link rel="canonical" href="{address}/privacy/">
+<meta name="description" content="{about}">
+<link rel="canonical" href="{address}{path}">
 <link rel="icon" href="/img/logo.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png">
 <link rel="stylesheet" href="/style.css">
@@ -86,7 +89,24 @@ def policy_page(text):
         elif line:
             body.append(f"  <p>{words(line)}</p>")
     close_list()
-    return PAGE.format(title=html.escape(title, quote=False), address=ADDRESS, body="\n".join(body), menu=part("menu"), footer=part("footer"))
+    return page("/privacy/", title, "Selfkeeper doesn't collect any information about you. It keeps what it reads on your phone and sends it nowhere.", body)
+
+
+def page(path, title, about, body):
+    return PAGE.format(title=html.escape(title, quote=False), about=html.escape(about), address=ADDRESS, path=path, body="\n".join(body),
+                       menu=part("menu"), footer=part("footer"))
+
+
+def shortcuts_page():
+    """What the iPhone app's page "Messages and notes" opens: the two shortcuts to add."""
+    body = ["  <h1>Messages and notes for the iPhone app</h1>",
+            "  <p>An iPhone gives your messages and notes to no app by itself. Apple's Shortcuts app can find them and hand them to Selfkeeper, all on your phone.</p>"]
+    for what, about in (("messages", "Messages of the last 7 days. It needs iOS 26 or later."), ("notes", "Your notes, as text without pictures.")):
+        if SHORTCUTS[what]:
+            body += [f"  <h2>{what.capitalize()}</h2>", f"  <p>{about}</p>", f'  <p><a class="button" href="{SHORTCUTS[what]}">Get the shortcut for {what}</a></p>']
+    if not any(SHORTCUTS.values()):
+        body.append("  <p>The two shortcuts aren't here yet. They are being tried on an iPhone first.</p>")
+    return page("/shortcuts/", "Selfkeeper: messages and notes", "Two shortcuts that hand your messages and notes to Selfkeeper on your iPhone.", body)
 
 
 def stamp(out):
@@ -105,8 +125,10 @@ def build(out):
     shutil.copytree(HERE, out, ignore=shutil.ignore_patterns("build.py", "__pycache__", "README.md"))
     (out / "privacy").mkdir()
     (out / "privacy" / "index.html").write_bytes(policy_page(POLICY.read_text(encoding="utf-8")).encode("utf-8"))
+    (out / "shortcuts").mkdir()
+    (out / "shortcuts" / "index.html").write_bytes(shortcuts_page().encode("utf-8"))
     stamp(out)
-    pages = ["/", "/privacy/"]
+    pages = ["/", "/privacy/"] + (["/shortcuts/"] if any(SHORTCUTS.values()) else [])
     (out / "sitemap.xml").write_bytes(('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
                                        + "".join(f"  <url><loc>{ADDRESS}{page}</loc></url>\n" for page in pages) + "</urlset>\n").encode("utf-8"))
     return out

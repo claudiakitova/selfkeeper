@@ -56,7 +56,7 @@ Under "Add to my digital self", a button opens a service's own download page (fo
 
 A "Call" button opens your phone's own dialer with the number you typed or, if you turned on Contacts, the one saved there. Selfkeeper doesn't know whether you called.
 
-The buttons for the shortcuts open a file on selfkeeper.app in your browser. The file is the same for everyone, and Selfkeeper sends nothing along.
+The buttons for the shortcuts open a page of selfkeeper.app in your browser. The page is the same for everyone, and Selfkeeper sends nothing along.
 
 If what you type into Ask may mean someone is in danger, Selfkeeper shows crisis numbers and the people whose number you typed. It decides that on the phone, tells no one and doesn't keep what you typed. A crisis number opens your phone's dialer or messages, and "Find a helpline in my country" opens findahelpline.com in your browser, only when you tap it.
 

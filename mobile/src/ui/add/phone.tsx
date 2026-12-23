@@ -215,14 +215,14 @@ function shortcutsLine({ messages, notes }: { messages: unknown[]; notes: unknow
   return parts.length ? `${parts.join(' and ')} came in` : null;
 }
 
-const SHORTCUTS = 'https://selfkeeper.app/shortcuts';
+const SHORTCUTS = 'https://selfkeeper.app/shortcuts/'; // site/build.py makes this page
 const FINDS_MESSAGES = 26; // the iPhone's Shortcuts can find messages from this version on
 
 export function ShortcutsPage() {
   const { phone, source } = useLife();
   const { messages, notes } = phone.shortcuts;
   const version = Number.parseInt(String(Platform.Version), 10);
-  const get = (file: string) => void Linking.openURL(`${SHORTCUTS}/${file}`).catch(() => undefined);
+  const get = () => void Linking.openURL(SHORTCUTS).catch(() => undefined);
   const drop = () =>
     Alert.alert('Take them out?', 'The messages and notes that came through Shortcuts leave Selfkeeper. In Messages and Notes they stay.', [
       { text: 'Keep them', style: 'cancel' },
@@ -268,7 +268,7 @@ export function ShortcutsPage() {
           <T kind="small" soft>
             For the years before, a backup of this iPhone read by Selfkeeper on a computer has everything.
           </T>
-          <Button title="Get the shortcut for messages" icon="download" onPress={() => get('messages.shortcut')} />
+          <Button title="Get the shortcut for messages" icon="download" onPress={get} />
         </Card>
       ) : (
         <Card tint="note">
@@ -280,11 +280,11 @@ export function ShortcutsPage() {
         <T kind="small" soft>
           All notes come in as text, without pictures. If some hold passwords, I leave this out.
         </T>
-        <Button title="Get the shortcut for notes" icon="download" onPress={() => get('notes.shortcut')} />
+        <Button title="Get the shortcut for notes" icon="download" onPress={get} />
       </Card>
       <Card style={{ gap: 8 }}>
         <T>Then</T>
-        <T kind="small">1. The browser downloads a small file. I open it and add the shortcut.</T>
+        <T kind="small">1. A page opens in the browser, and there I add the shortcut.</T>
         <T kind="small">2. In Shortcuts I tap it, and the phone asks if it may hand them to Selfkeeper.</T>
         <T kind="small">3. I come back here, and they are in.</T>
         <T kind="small" soft>
