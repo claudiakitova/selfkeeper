@@ -11,7 +11,7 @@ import { holdings, whatIsNew, withoutArrived, type Holding, type Newer } from '.
 import { Towns } from '../src/core/places.ts';
 import { FileLife, readFiles, type ExportFile } from '../src/core/readers.ts';
 import {
-  againSteps, canWaitLine, ending, expected, isAgain, itsIn, lastChats, putOffUntil, readingWords, readyWords, round, startFrom, todayCard, waitingFor, waitWords, whyFirst, worthLook,
+  againSteps, canWaitLine, ending, expected, isAgain, itsIn, lastChats, putOffUntil, readingWords, readyLine, readyWords, round, startFrom, todayCard, waitingFor, waitWords, whyFirst, worthLook,
 } from '../src/core/renew.ts';
 import { SOURCES } from '../src/core/sources.ts';
 import { newMemories } from '../src/core/thisday.ts';
@@ -138,6 +138,22 @@ test('a copy I asked for: when to look, what to say, and no email yet', () => {
   assert.equal(readyWords(look, '2026-03-20').text, 'I asked on Mar 1. If there is no email from Google, I ask again: the steps are under Waiting for a copy.');
   assert.match(readyWords(asked[2], '2026-02-22').text, /^I asked on Feb 20\. I open X \(Twitter\)/);
   assert.equal(whyFirst(now.worth), '');
+});
+
+test("Today's line about a copy: once it may be here, not after No email yet, never for one that is in or skipped", () => {
+  const line = (marks: Parameters<typeof waitingFor>[0], today: string, { later = {}, isIn = [] as string[], again = null as string | null } = {}) =>
+    readyLine(waitingFor(marks, ({ id }) => isIn.includes(id), round(isIn.map((id) => holding(id, '2025-08-20', 300, { askedAgain: again })), later, today)), later, today);
+  const google = { google: { status: 'asked', on: '2026-03-01' } } as const;
+  assert.equal(line(google, '2026-03-01'), null, 'too soon');
+  assert.deepEqual(line(google, '2026-03-04'), { line: "Google's copy may be ready.", late: false }, 'a first copy');
+  assert.deepEqual(line(google, '2026-03-04', { isIn: ['google'], again: '2026-03-01' }), { line: "Google's copy may be ready.", late: false }, 'a newer copy');
+  assert.deepEqual(line(google, '2026-03-25'), { line: "Google's copy should be here by now.", late: true });
+  assert.equal(line(google, '2026-03-04', { isIn: ['google'] }), null, 'it is in');
+  assert.equal(line({ google: { status: 'skip', on: '2026-03-01' } }, '2026-03-04'), null, 'skipped');
+  assert.equal(line({ google: { status: 'skip', on: '2026-03-01' } }, '2026-03-04', { isIn: ['google'] }), null, 'skipped, with an older copy in');
+  assert.equal(line({}, '2026-03-04'), null);
+  const later = { 'look:google': '2026-03-06' };
+  assert.deepEqual([line(google, '2026-03-05', { later }), line(google, '2026-03-06', { later })?.line], [null, "Google's copy may be ready."]);
 });
 
 test('the mark clears when a newer copy of that service was read, and not for an older one', async () => {

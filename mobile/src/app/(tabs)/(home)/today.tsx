@@ -1,9 +1,9 @@
 // Today: the page for this date. The date, one memory of this day in another year told whole (a talk with both sides,
 // my own words, or a photo with its place), one line about today that I can write, someone to write to and one
-// question for me, a birthday or a plan in the next two weeks, and where my data ends. Each part only when it has
-// something. The list of years is behind "Another year". While my life has no memory to tell yet, the next step in
-// building it stands there instead. A note I just saved shows at the top until I leave. On the dates of someone I
-// marked gone, the page is quiet: only them under the date, and my line.
+// question for me, a birthday or a plan in the next two weeks, and where my data ends or that a copy I asked for may be
+// ready. Each part only when it has something. The list of years is behind "Another year". While my life has no memory
+// to tell yet, the next step in building it stands there instead. A note I just saved shows at the top until I leave.
+// On the dates of someone I marked gone, the page is quiet: only them under the date, and my line.
 
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -17,7 +17,7 @@ import { askLife, cardToday } from '../../../core/questions.ts';
 import { SAMPLE_PERSON } from '../../../core/sample.ts';
 import { anyoneGone, marksOf, memories, memoryWords, quietDays, weekInOtherYears, yearLines, type MemoryCard } from '../../../core/thisday.ts';
 import { chatEnds, holdings } from '../../../core/newer.ts';
-import { putOffUntil, round, todayCard, type Round } from '../../../core/renew.ts';
+import { putOffUntil, readyLine, round, todayCard, waitingFor, type Round } from '../../../core/renew.ts';
 import { backInTouch, copiesEnd, dataEndLine, dateLabel, greeting, newNote, upcoming, yearlyDates, type ChatEnds, type Coming } from '../../../core/today.ts';
 import { Card, Label, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
@@ -26,7 +26,7 @@ import { BuildingCard, SampleCard } from '../../../ui/today/Building';
 import { ComingUp } from '../../../ui/today/ComingUp';
 import { DayLine } from '../../../ui/today/DayLine';
 import { Memory } from '../../../ui/today/Memory';
-import { AddNewer, AddPhotos, DataEnds, Importing, LimitedPhotos, NothingYet, Saved } from '../../../ui/today/Notices';
+import { AddNewer, AddPhotos, CopyReady, DataEnds, Importing, LimitedPhotos, NothingYet, Saved } from '../../../ui/today/Notices';
 import { Quiet } from '../../../ui/today/Quiet';
 import { Rows } from '../../../ui/today/Rows';
 import { ThisDay } from '../../../ui/today/ThisDay';
@@ -71,8 +71,10 @@ export default function Today() {
     if (!life) return undefined;
     const wait = setTimeout(() => {
       const end = copiesEnd(life, today);
-      // which newer copies are worth asking for, only when what I added has ended a while ago; never in the made-up life
-      const copies = sample || !dataEndLine(end, today) ? null : round(holdings(files, downloads, today, checklist), put, today, marks);
+      // which newer copies are worth asking for, only when what I added has ended a while ago or I asked for one; never
+      // in the made-up life
+      const asked = Object.values(checklist).some(({ status }) => status === 'asked');
+      const copies = sample || !(asked || dataEndLine(end, today)) ? null : round(holdings(files, downloads, today, checklist), put, today, marks);
       setLater({ for: today, dates: yearlyDates(life, today, files.replies, files.me), end, chats: sample ? null : chatEnds(files, downloads), copies });
     }, 50);
     return () => clearTimeout(wait);
@@ -125,9 +127,14 @@ export default function Today() {
   }
   const empty = life.years.length === 0;
   const photosNext = now.next?.why === 'photos';
-  // where what I added ends: a small line after three months, a card after six, and nothing for three after "Not now"
-  const old = ready?.copies ? todayCard(files, ready.copies, ready.end, put, today, usesPhotos && (access === 'all' || !canReadPhotos)) : null;
-  const ends = ready && !sample && !old && !(put.today > today) ? dataEndLine(ready.end, today) : null;
+  // a copy I asked for that may be here: one quiet line, unless the card about the next step says it already
+  const isIn = ({ id }: { id: string }) => now.parts.some((part) => part.id === id && part.state === 'in');
+  const toldAbove = cards?.length === 0 && now.next?.why === 'waiting';
+  const copy = ready?.copies && !importing && !toldAbove ? readyLine(waitingFor(checklist, isIn, ready.copies), put, today) : null;
+  // where what I added ends: a small line after three months, a card after six, and nothing for three after "Not now".
+  // The line about a copy takes their place; one that is long overdue leaves the card where it is.
+  const old = ready?.copies && (!copy || copy.late) ? todayCard(files, ready.copies, ready.end, put, today, usesPhotos && (access === 'all' || !canReadPhotos)) : null;
+  const ends = ready && !sample && !old && !copy && !(put.today > today) ? dataEndLine(ready.end, today) : null;
   // someone with a birthday or a plan coming is not also "someone to write to"
   const person = lost && !soon.some((item) => item.person === lost.name) ? lost : null;
   return (
@@ -167,6 +174,7 @@ export default function Today() {
       ) : null}
       {!sample && usesPhotos && access === 'limited' ? <LimitedPhotos onPicked={readAgain} /> : null}
       {old ? <AddNewer {...old} onNotNow={() => putOff('today', putOffUntil(today))} /> : null}
+      {copy && !old ? <CopyReady line={copy.line} /> : null}
       {ends ? <DataEnds line={ends} /> : null}
       {sample ? <SampleCard onStart={canReadPhotos ? startWithPhotos : null} /> : null}
     </Screen>

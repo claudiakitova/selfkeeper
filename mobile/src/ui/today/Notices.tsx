@@ -1,6 +1,6 @@
 // The notices a first screen needs, under the Ask field so they never push it down: photos I picked only, a file being
 // read, photos not added yet, and nothing with a date yet. A note I just saved, at the top. And one quiet line at the
-// bottom when my data is old, with a clear link to add newer data.
+// bottom when my data is old or a copy I asked for may be ready, with a clear link to where I add it.
 
 import { Linking, Pressable, View } from 'react-native';
 
@@ -99,17 +99,26 @@ export function Saved({ note, today }: { note: Note; today: string }) {
 /** The quiet line at the bottom of Today when my data stops long before today, and a clear link to where newer data
  * comes in, beside it when there is room. */
 export function DataEnds({ line }: { line: string }) {
+  return <QuietLine line={line} link="Add newer data" />;
+}
+
+function QuietLine({ line, link }: { line: string; link: string }) {
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, paddingHorizontal: 4 }}>
       <T kind="small" soft>
         {line}
       </T>
-      <LinkLine title="Add newer data" hint="Opens Add to my digital self" onPress={() => goTo('/more')} />
+      <LinkLine title={link} hint="Opens Add to my digital self" onPress={() => goTo('/more')} />
     </View>
   );
 }
 
-/** The same once it is six months old, as a card: what ends when, what a newer copy brings, and the way to it. "Not now"
+/** In its place when a copy I asked for may be here: whose, and a link to the page that says what to do with it. */
+export function CopyReady({ line }: { line: string }) {
+  return <QuietLine line={line} link="See what to do" />;
+}
+
+/** Where what I added ends once it is six months old, as a card: what ends when, what a newer copy brings, and the way to it. "Not now"
  * puts it away for three months. */
 export function AddNewer({ title, text, onNotNow }: { title: string; text: string; onNotNow: () => void }) {
   return (

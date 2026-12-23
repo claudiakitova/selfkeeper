@@ -267,6 +267,16 @@ export function readyWords({ source, on }: { source: Source; on: string }, today
   return { title: `${whose} may be ready`, text: `${asked} ${find} Then I add it here.`, no: source.email ? 'No email yet' : 'Not ready yet' };
 }
 
+/**
+ * The quiet line at the bottom of Today when a copy I asked for may be here: "Google's copy may be ready." `late` when it
+ * should have come by now. Null when it's too soon, when I just looked ("No email yet"), and for a copy that is in or
+ * that I skipped, since waitingFor leaves those out.
+ */
+export function readyLine(asked: { source: Source; on: string }[], later: PutOff, today: string): { line: string; late: boolean } | null {
+  const look = worthLook(asked, later, today);
+  return look && { line: `${readyWords(look, today).title}.`, late: copyStands(look.source, look.on, today) === 'late' };
+}
+
 /** What a download is called when it comes from a service, by the start of its name. */
 const FILES: [RegExp, string][] = [
   [/^takeout[-_]/i, 'Google'],
