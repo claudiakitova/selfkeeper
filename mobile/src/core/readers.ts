@@ -5,7 +5,7 @@
 // Photos inside downloads are left out here: the phone reads photos from its own library instead. Gmail's .mbox files
 // are read on a computer for now.
 
-import { Copies, findMe, ME, oneNote, THEM, type Chat, type Chats, type Kind, type Line, type Thing } from './copies.ts';
+import { Copies, findMe, ME, oneNote, realName, THEM, type Chat, type Chats, type Kind, type Line, type Thing } from './copies.ts';
 import { dayFromNumber, pad, SHORT } from './dates.ts';
 import { isLifeFile } from './link.ts';
 import type { Towns } from './places.ts';
@@ -141,6 +141,7 @@ export class FileLife {
   computer: { made: string; held: boolean; file?: string } | null = null; // the file from my computer: its day, false when an older Selfkeeper made it, and its name
   singly = new Map<string, string[]>(); // person → the downloads with my WhatsApp chat with them: WhatsApp gives one chat at a time
   renamed = new Map<string, string>(); // another name a chat had in one of its copies → the person it is with
+  numbers = new Map<string, string>(); // a service and its own number for a chat → who it is with (from a snapshot): the name there can be another
   /** only while reading */
   about: SaidAbout | null = null;
   copies: Copies | null = null;
@@ -246,9 +247,12 @@ export class Overlap {
   private known: Map<string, Held>;
   private services: Set<string>;
   private made: string;
+  private numbers: Map<string, string>;
+  private two = new Set<string>(); // a name two of these chats have here: it says nothing about who it is
 
   constructor(snapshot: FileLife) {
     this.known = snapshot.held;
+    this.numbers = snapshot.numbers;
     this.services = new Set(snapshot.read.keys());
     if (this.services.has('comments I wrote')) for (const where of ['Facebook', 'Instagram']) this.services.add(`${where} comments`);
     this.made = snapshot.computer?.made || '9999';
@@ -262,7 +266,32 @@ export class Overlap {
     const with_ = held.people.get(person);
     return !!with_ && day <= with_[0];
   }
+
+  /** Who the file from my computer says this chat is with, by the service's own number for it. A contact saved as "Лео"
+   * can be Leo Hart there, and one renamed since has the old name there. Null when it doesn't know the chat, or when I
+   * said that the two names are two people. */
+  named(what: string, chat: Chat): string | null {
+    const number = chatNumber(chat.key);
+    const person = number && this.numbers.get(`${what} ${number}`);
+    const end = chat.kind === 'group' ? ' (group)' : '';
+    return person && !chat.names.some(([, was]) => was + end !== person && chat.about.apart(was + end, person)) ? person : null;
+  }
+
+  /** That a name in a download here is this person. When two chats have the name, it leads to neither. */
+  alsoNamed(life: FileLife, name: string, person: string): void {
+    if (name === person || this.two.has(name)) return;
+    const had = life.renamed.get(name);
+    if (had === undefined || had === person) life.renamed.set(name, person);
+    else {
+      this.two.add(name);
+      life.renamed.delete(name);
+    }
+  }
 }
+
+/** The service's own number for a chat, out of how the readers know it: Telegram's comes after my account's. Null when
+ * the chat goes by a name or a folder. */
+const chatNumber = (key: string | null): string | null => /(?:^| )(-?\d+)$/.exec(key ?? '')?.[1] ?? null;
 
 const copiesOf = (life: FileLife): Copies => (life.copies ??= new Copies(life.about ?? undefined));
 
@@ -281,13 +310,15 @@ function written(life: FileLife, kind: 'posts' | 'notes' | 'calendar' | 'kept' |
  * counts messages, not chats. */
 function toldChat(life: FileLife, what: string, chat: Chat, each = false): string | null {
   const name = chat.name()[0];
-  let person: string | null = name || chat.unnamed || 'deleted account';
-  if (chat.kind === 'group') person += ' (group)';
+  const told = life.overlap?.named(what, chat) ?? null;
+  let person: string | null = told ?? (name || chat.unnamed || 'deleted account');
+  if (chat.kind === 'group' && !told) person += ' (group)';
   else if (chat.kind === 'channel') person = null; // channels and public groups: only my own messages count
   const [mine, order] = [chat.calledMe(life.me), chat.order()];
   const rows = chat.kind !== 'one' ? [] : order.map((n): Turn => [chat.day[n], mine.get(chat.who[n])!, chat.said[n], chat.at[n]]);
   const end = chat.kind === 'group' ? ' (group)' : '';
-  if (name && chat.kind !== 'channel') for (const [, was] of chat.names) if (was && was !== name) life.renamed.set(was + end, name + end);
+  if (told && chat.kind !== 'channel') for (const [, was] of chat.names) if (was && realName(was)) life.overlap!.alsoNamed(life, was + end, told);
+  if (name && !told && chat.kind !== 'channel') for (const [, was] of chat.names) if (was && was !== name) life.renamed.set(was + end, name + end);
   const people = person ? [person] : [];
   for (const n of order) {
     const into = life.at(what, chat.day[n], person);
@@ -1402,6 +1433,7 @@ export function lifeFromJson(json: unknown): FileLife {
   for (const [what, first, last, months, people] of (data.held ?? []) as [string, string, string, [string, number][], [string, string, number][]][]) {
     life.held.set(what, { first, last, months: new Map(months), people: new Map(people.map(([person, ...said]) => [person, said])) });
   }
+  for (const [what, number, person] of (data.chats ?? []) as [string, string, string][]) life.numbers.set(`${what} ${number}`, person);
   life.gave = counters('gave') as unknown as FileLife['gave'];
   life.computer = ((json as Json).computer ?? null) as FileLife['computer'];
   life.renamed = new Map((data.renamed ?? []) as [string, string][]);
@@ -1502,6 +1534,7 @@ function largest(computer: FileLife, beside: FileLife): void {
     }
   }
   for (const [title, author] of beside.undatedBooks) undatedBook(computer, title, author);
+  for (const [number, person] of beside.numbers) if (!computer.numbers.has(number)) computer.numbers.set(number, person);
 }
 
 /** A snapshot is what Selfkeeper on a computer read (lifekeeper.py --snapshot, or Claudia), as one file. What the phone's

@@ -242,6 +242,40 @@ test('someone I renamed since the file from my computer stays two: that file has
   assert.equal(whatIsNew(await chats(anna), await chats(anna, rosa), TODAY)!.unsure, false);
 });
 
+test('a chat the file from my computer has under another name is known by its number', async () => {
+  // the file calls Leo another way than the services do, as a contact I renamed since
+  const other = (data: unknown, name = 'Лео Харт') => JSON.parse(JSON.stringify(data).replaceAll('"Leo Hart"', `"${name}"`)) as Record<string, unknown>;
+  const numbered = Object.entries(copies.december).filter(([name]) => name.includes('result.json') || name.includes('message_'));
+  const newer = files(Object.fromEntries(numbered), 'december');
+  const [same, renamed] = [await read(snapshot(june), newer), await read(snapshot(other(june)), newer)];
+  assert.ok(numbered.length > 1 && same.people.get('Leo Hart')!.messages > (await read(snapshot(june))).people.get('Leo Hart')!.messages);
+  assert.equal(renamed.people.has('Leo Hart'), false);
+  assert.deepEqual(holds(renamed), holds(lifeFromJson(other(lifeToJson(same)))), 'nothing else is different');
+  assert.equal(renamed.renamed.get('Leo Hart'), 'Лео Харт', 'his page can say what he is called there');
+  assert.equal(whatIsNew(await read(snapshot(other(june))), renamed, TODAY)!.people.includes('Лео Харт'), true);
+  // when I say that they are two people, they are
+  const told = await readFiles([...snapshot(other(june)), ...newer], [], towns, undefined, saidAbout({ [notSameKey('Leo Hart', 'Лео Харт')]: 'yes' }));
+  assert.deepEqual([told.people.has('Leo Hart'), told.people.has('Лео Харт')], [true, true]);
+  // a file made before it had the numbers: two people, as ever
+  assert.equal((await read(snapshot({ ...other(june), chats: undefined }), newer)).people.has('Leo Hart'), true);
+});
+
+test('two contacts with one name in the service are each their own person', async () => {
+  const chat = (id: number, name: string, days: number[]) => ({ id, name, type: 'personal_chat', messages: days.map((d, n) => ({ id: id * 100 + n, type: 'message', date: `2026-0${d}-02T10:00:00`, from: n % 2 ? 'Me' : name, from_id: n % 2 ? 'user1' : `user${id}`, text: `words ${id} ${d}` })) });
+  const telegram = files({ 'result.json': JSON.stringify({ personal_information: { user_id: 1, first_name: 'Me' }, chats: { list: [chat(7, 'Андрей', [5, 6, 7, 8]), chat(8, 'Андрей', [5, 6]), chat(9, 'Андрей', [8])] } }) }, 'telegram');
+  const card = { first: '2026-05-02', last: '2026-06-02', messages: 2, mine: 1 };
+  const file = snapshot({
+    lifekeeper: 'snapshot', version: 1, made: '2026-06-14', people: [['Andrey Volkov', card], ['Andrey Lis', card]], sent: [['2026-06', 2]], read: [['Telegram chats', 2]],
+    talk: [['2026-05', [['Andrey Volkov', 1], ['Andrey Lis', 1]]], ['2026-06', [['Andrey Volkov', 1], ['Andrey Lis', 1]]]],
+    held: [['Telegram chats', '2026-05-02', '2026-06-02', [['2026-05', 2], ['2026-06', 2]], []]], // without the people, as Claudia writes it
+    chats: [['Telegram chats', '7', 'Andrey Volkov'], ['Telegram chats', '8', 'Andrey Lis']],
+  });
+  const life = await read(file, telegram);
+  assert.deepEqual([...life.people].map(([name, { messages, mine }]) => [name, messages, mine]).sort(), [['Andrey Lis', 2, 1], ['Andrey Volkov', 4, 2], ['Андрей', 1, 0]]);
+  assert.equal([...life.sent.values()].reduce((sum, n) => sum + n, 0), 3);
+  assert.equal(life.renamed.has('Андрей'), false, 'the name leads to neither of them');
+});
+
 test('what I wrote about someone goes along when their chat gets another name', async () => {
   const number = '+1 555 010 2030';
   const [june, december] = [chatWith(number, '2026-01-01', '2026-06-14', 3, 'june', 'Leo'), chatWith('Leo', '2026-01-01', '2026-12-19', 3, 'december')];
