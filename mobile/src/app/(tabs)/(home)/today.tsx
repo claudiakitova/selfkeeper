@@ -1,9 +1,10 @@
-// Today: the page for this date. The date, what is next in my calendar and last night (when I turned those on), one memory of this day in another year told whole (a talk with both sides,
-// my own words, or a photo with its place), one line about today that I can write, someone to write to and one
-// question for me, a birthday or a plan in the next two weeks, and where my data ends or that a copy I asked for may be
-// ready. Each part only when it has something. The list of years is behind "Another year". While my life has no memory
-// to tell yet, the next step in building it stands there instead. A note I just saved shows at the top until I leave.
-// On the dates of someone I marked gone, the page is quiet: only them under the date, and my line.
+// Today: the page for this date. The date, what is next in my calendar and last night (when I turned those on), one
+// memory of this day in another year told whole (a talk with both sides, my own words, or a photo with its place), one
+// line about today that I can write, someone to write to and one question for me, a birthday or a plan in the next two
+// weeks, and where my data ends or that a copy I asked for may be ready. Each part only when it has something. The
+// list of years is behind "Another year". While my life has no memory to tell yet, the next step in building it stands
+// there instead. A note I just saved shows at the top until I leave. On the dates of someone I marked gone, the page
+// is quiet: only them under the date, and my line.
 
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
