@@ -46,8 +46,10 @@ TURNS = 3     # how much of the talk so far
 
 
 def pairs(life):
-    """Every reply I wrote with the message before it, in the order found: {"day", "person", "said", "reply"}."""
-    return [{"day": day, "person": person, "said": said, "reply": reply} for day, person, said, reply in life.replies]
+    """Every reply I wrote with the message before it, in the order found: {"day", "person", "said", "reply"}. `day` is
+    the day I answered; "wrote" is there too when they wrote on another day."""
+    return [{"day": day, "person": person, "said": said, "reply": reply, **({"wrote": wrote[0]} if wrote else {})}
+            for day, person, said, reply, *wrote in life.replies]
 
 
 # ---------- messages like this one ----------
@@ -515,6 +517,8 @@ def other_language(examples, message):
 
 def shown(pair):
     said, reply = pair["said"].replace("\n", " / "), pair["reply"].replace("\n", " / ")
+    if pair.get("wrote"):  # they wrote the day before: each side with its own day
+        return f"  {lifekeeper.when(pair['wrote'])} · {pair['person']}: {said}\n      Me, {lifekeeper.when(pair['day'])}: {reply}"
     return f"  {lifekeeper.when(pair['day'])} · {pair['person']}: {said}\n      Me: {reply}"
 
 

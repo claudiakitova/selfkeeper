@@ -327,7 +327,7 @@ test('naming someone marked: a gone person stays in my own words, never in someo
   const plain = linesOn('2026-04-07');
   const asked = plain.find((l) => l.card.before.startsWith('Mom wrote'));
   assert.ok(asked, shown(plain).join('\n'));
-  assert.equal(asked.card.before, "Mom wrote: How is Grandpa's knee?");
+  assert.equal(asked.card.before, "Mom wrote on Apr 6: How is Grandpa's knee?"); // I answered on Apr 7
   const gone: Mine = { [mineKey.personGone('Grandpa')]: 'March 14, 2026' };
   for (const day of ['2026-04-07', '2026-07-20', '2026-05-14', '2027-04-07']) {
     for (const line of linesOn(day, gone)) assert.ok(!/Grandpa/.test(line.card.before + line.card.title), `${day}: ${line.card.label}`);

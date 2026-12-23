@@ -19,6 +19,7 @@ import type { Life, Person } from './life.ts';
 import { mineKey, said, saidUnder, type Mine } from './mine.ts';
 import { moodSaid, moodsOf } from './moods.ts';
 import { calledNames, phoneOf, theirWords, warmth } from './people.ts';
+import { theirDay, type TheirDay } from './theirday.ts';
 import type { Pair } from './twin.ts';
 import { kinOf, kinWords } from './kin.ts';
 import { aboutLiving, atOnce, known, type Titles } from './known.ts';
@@ -47,8 +48,8 @@ export type LeadLife = {
 /** Where the answer comes from, said in a small line under it. */
 export type From = 'note' | 'diary' | 'post' | 'mine' | 'chats' | 'counted' | 'trips' | 'calendar' | 'work' | 'photos' | 'data';
 
-/** A line someone wrote me, with who and when. */
-export type Quote = { who: string; said: string; day: string };
+/** A line someone wrote me, with who and when: the day they wrote, or the day I answered, marked so (theirday.ts). */
+export type Quote = TheirDay & { who: string; said: string };
 
 export type Reply =
   /** the phone's AI wrote the answer: shown as it is, with its numbered lines */
@@ -273,6 +274,13 @@ export function phrase(entry: Entry, russian = false): string {
   if (OWN.has(entry.kind)) return russian ? `${day}, мои слова: ${quoted(clip(entry.text), true)}` : `${on} ${day} I wrote: ${clip(entry.text)}`;
   if (entry.kind === 'chat') {
     const chat = CHAT.exec(entry.text);
+    if (chat && entry.wrote !== undefined) {
+      // they wrote the day before I answered, or their day isn't known: then only my answer has a day
+      const [theirs, mine] = [clip(chat[2], 10), clip(chat[3], 10)];
+      const wrote = entry.wrote && dateOf(entry.wrote, russian);
+      if (russian) return `${wrote ? `${wrote}, ` : ''}${chat[1]}: ${quoted(theirs, true)}, мой ответ ${day}: ${quoted(mine, true)}`;
+      return `${wrote ? `On ${wrote} ` : ''}${chat[1]} wrote: ${quoted(theirs, false)} I answered on ${day}: ${quoted(mine, false)}`;
+    }
     if (chat) {
       return russian
         ? `${day}, ${chat[1]}: ${quoted(clip(chat[2], 10), true)}, мой ответ: ${quoted(clip(chat[3], 10), true)}`
@@ -384,14 +392,14 @@ const inCare = (marks: Marks, day: string) => marks.care.has(day.slice(0, 4)) ||
 /** Their words to me, the newest first: the warm ones (people.ts: theirWords), and when there are few, their latest others too. */
 export function wordsFrom(pairs: Pair[], name: string, limit = 3): Quote[] {
   const warm = theirWords(pairs, { name, group: false }).sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
-  const out: Quote[] = warm.slice(0, limit).map((one) => ({ who: name, said: one.said, day: one.day }));
+  const out: Quote[] = warm.slice(0, limit).map((one) => ({ who: name, ...one }));
   if (out.length >= limit) return out;
   const seen = new Set(out.map((one) => one.said.toLowerCase()));
   for (let i = pairs.length - 1; i >= 0 && out.length < limit; i--) {
     const pair = pairs[i];
     if (pair.person !== name || !pair.said.trim() || seen.has(pair.said.trim().toLowerCase())) continue;
     seen.add(pair.said.trim().toLowerCase());
-    out.push({ who: name, said: pair.said.trim(), day: pair.day });
+    out.push({ who: name, said: pair.said.trim(), ...theirDay(pair.day, pair.wrote) });
   }
   return out.sort((x, y) => (x.day < y.day ? 1 : x.day > y.day ? -1 : 0));
 }
@@ -410,9 +418,10 @@ function kindWords(pairs: Pair[]): Quote[] {
       if (score < 2) continue;
       const key = `${pair.person}\n${text.toLowerCase()}`;
       const had = best.get(key);
-      if (!had || pair.day > had.day) best.set(key, { who: pair.person, said: text, day: pair.day, score });
+      const at = theirDay(pair.day, pair.wrote);
+      if (!had || at.day > had.day) best.set(key, { who: pair.person, said: text, ...at, score });
     }
-    kept = [...best.values()].sort((a, b) => b.score - a.score || (a.day < b.day ? 1 : -1)).map(({ who, said: words_, day }) => ({ who, said: words_, day }));
+    kept = [...best.values()].sort((a, b) => b.score - a.score || (a.day < b.day ? 1 : -1)).map(({ score: _, ...quote }) => quote);
     KIND_WORDS.set(pairs, kept);
   }
   return kept;
@@ -444,7 +453,11 @@ export function personAsked(name: string | null, given: string): { name: string;
   return null;
 }
 
-const asLine = (quote: Quote): Entry => ({ day: quote.day, kind: 'their words', text: `${quote.who}: “${quote.said}”` });
+const asLine = (quote: Quote, russian: boolean): Entry => ({
+  day: quote.day,
+  kind: 'their words',
+  text: `${quote.who}: “${quote.said}”${quote.answered ? (russian ? ' (в этот день мой ответ)' : ' (I answered on this day)') : ''}`,
+});
 
 /** Of some lines of mine, those that name this person: by their name, by another name I call them, or by the family word
  * they are to me in either language (person.ts: mentions; plain lookups, no pattern made per line). */
@@ -463,10 +476,12 @@ function personReply(life: LeadLife, marks: Marks, name: string, asks: 'who' | '
   const theirs_ = linesWith(life.found, formsOf(namesOf(life, name)).flatMap((each) => words(each))).filter((entry) => OWN.has(entry.kind));
   const lines = (name.includes(' ') && isEveryday(word) ? own.filter((entry) => entry.text.includes(name)) : naming(life, name, theirs_)).slice(-2).reverse();
   const warm = theirs.filter((quote) => warmth(quote.said) >= 2);
-  const used = [...warm.map(asLine), ...lines];
+  const used = [...warm.map((quote) => asLine(quote, russian)), ...lines];
   const rest = others.filter((entry) => !(entry.kind === 'chat' && entry.text.startsWith(`${name}: `)));
   const said_ = (quote: Quote) =>
-    russian ? `${quote.who}, ${dateOf(quote.day, true)}: ${quoted(quote.said, true)}` : `${quote.who} wrote to me on ${when(quote.day)}: “${quote.said}”`;
+    quote.answered
+      ? russian ? `${quote.who}: ${quoted(quote.said, true)}, мой ответ ${dateOf(quote.day, true)}` : `${quote.who} wrote to me: “${quote.said}” I answered on ${when(quote.day)}.`
+    : russian ? `${quote.who}, ${dateOf(quote.day, true)}: ${quoted(quote.said, true)}` : `${quote.who} wrote to me on ${when(quote.day)}: “${quote.said}”`;
   if (asks === 'wrote') {
     if (about.length && theirs.length) {
       // "what did Leo say about the wedding": only their words that have it
@@ -474,7 +489,7 @@ function personReply(life: LeadLife, marks: Marks, name: string, asks: 'who' | '
       if (!theirs.length) return { kind: 'unknown', why: russian ? `В сообщениях от ${ru.personRu(name, 1)} этого нет.` : `Nothing ${name.split(' ')[0]} wrote to me says that.`, rest };
     }
     if (!theirs.length) return { kind: 'unknown', why: russian ? `У меня нет сообщений от ${name}.` : `I have no messages from ${name} on this phone.`, rest };
-    return { kind: 'answer', say: said_(theirs[0]), from: 'chats', lines: theirs.slice(1, 4).map(asLine), rest };
+    return { kind: 'answer', say: said_(theirs[0]), from: 'chats', lines: theirs.slice(1, 4).map((quote) => asLine(quote, russian)), rest };
   }
   const gone = marks.gone.get(name) ?? null;
   const is = said(life.mine, mineKey.personIs(name));

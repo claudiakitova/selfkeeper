@@ -9,19 +9,21 @@ import { Copies, findMe, ME, THEM, type Chat, type Chats, type Kind, type Line, 
 import { dayFromNumber, pad, SHORT } from './dates.ts';
 import { isLifeFile } from './link.ts';
 import type { Towns } from './places.ts';
+import { exchange } from './theirday.ts';
 import { casefold, csvRecords, decode, readable, splitLines, squash, unescapeHtml, xmlElements } from './text.ts';
 
 export type Counter = Map<string, number>;
 type Card = { first: string; last: string; messages: number; mine: number };
-/** A reply I wrote, with the message before it: [day, person, what they wrote, what I answered]. */
-export type Reply = [string, string, string, string];
+/** A reply I wrote, with the message before it: [day, person, what they wrote, what I answered], and the day they wrote
+ * when it was another one than my answer's, or null when a file made before that doesn't tell (theirday.ts). */
+export type Reply = [day: string, person: string, said: string, reply: string, wrote?: string | null];
 /** One message of a chat, oldest first: [day, mine, text, its time in seconds or null when only the day is known]. */
 type Turn = [string, boolean, string, number | null];
 
 /** Raised when the readers learn something new from the same files (2: my replies, for my twin; 3: sleep and steps; 4: a
  * pause of over 10 minutes splits a run of messages, so my reply goes with the last burst only; 5: read books without a day;
- * 6: what two copies of the same service share counts once), so the downloads the phone kept are read again once. */
-export const READERS = 6;
+ * 6: what two copies of the same service share counts once; 7: the day they wrote, beside the day I answered), so the downloads the phone kept are read again once. */
+export const READERS = 7;
 export const REPLY_CHARS = 400; // a longer message is cut here: enough to hear how I write
 export const REPLIES_KEPT = 20000; // how many replies the phone keeps: the latest ones
 export const BURST = 600; // seconds: messages from one side this close to the one before are one message
@@ -164,8 +166,9 @@ export class FileLife {
    * Life.conversation). `rows` are oldest first, each with its time in seconds, or null when the export gives only the
    * day. What one of us writes in a burst is one message: each message within BURST of the one before it, or on the
    * same day when the time isn't known. So my reply goes with the other person's last burst only, and a second burst of
-   * mine later that day isn't part of the reply. A reply counts when it comes the same day or the next. A picture or a
-   * sticker has no words, so it ends the exchange. Group chats and people without a name are left out.
+   * mine later that day isn't part of the reply. A reply counts when it comes the same day or the next: `day` in it
+   * is my answer's, and when they wrote on another day, that day comes last in it. A picture or a sticker has no words,
+   * so it ends the exchange. Group chats and people without a name are left out.
    */
   conversation(person: string | null, rows: Turn[]): void {
     if (!person || person.endsWith(' (group)') || person.startsWith('an unknown ')) return;
@@ -178,7 +181,7 @@ export class FileLife {
       if (mine) {
         if (said && answer && together) answer[3] = cut(`${answer[3]}\n${said}`);
         else if (said && before && daysApart(before[0], day) <= 1) {
-          answer = [day, person, before[1], said];
+          answer = before[0] === day ? [day, person, before[1], said] : [day, person, before[1], said, before[0]];
           this.replies.push(answer);
         } else answer = null;
         before = null;
@@ -1329,6 +1332,7 @@ export function lifeToJson(life: FileLife): unknown {
     sleep: nested(life.sleep),
     steps: nested(life.steps),
     replies: life.replies,
+    their_days: true, // a reply names the day they wrote when it wasn't my answer's; files made before didn't
     read: pairs(life.read),
     skipped: pairs(life.skipped),
     located: nested(life.located),
@@ -1374,7 +1378,9 @@ export function lifeFromJson(json: unknown): FileLife {
   life.periods = maps('periods');
   life.sleep = counters('sleep');
   life.steps = counters('steps');
-  life.replies = ((data.replies ?? []) as Reply[]).map((reply) => [...reply] as Reply);
+  // a file made before the day they wrote was kept: which of these came the next day isn't known
+  const told = (json as Json).their_days === true;
+  life.replies = ((data.replies ?? []) as Reply[]).map((reply) => (told || reply.length > 4 ? [...reply] : [...reply, null]) as Reply);
   life.read = maps('read');
   life.skipped = maps('skipped');
   life.located = counters('located');
@@ -1458,6 +1464,16 @@ function largest(computer: FileLife, beside: FileLife): void {
     }
     const what = LINES[key];
     if (what && all.size && computer.read.has(what)) computer.read.set(what, Math.max(computer.read.get(what)!, [...all.values()].reduce((sum, items) => sum + items.length, 0)));
+  }
+  if (computer.replies.some((reply) => reply[4] === null)) {
+    // an older file from the computer doesn't tell the day they wrote; the same exchange in a download here does
+    const days = new Map(beside.replies.map((reply) => [exchange(reply), reply[4]]));
+    computer.replies = computer.replies.map((reply) => {
+      const key = exchange(reply);
+      if (reply[4] !== null || !days.has(key)) return reply;
+      const wrote = days.get(key);
+      return (wrote === undefined ? reply.slice(0, 4) : [...reply.slice(0, 4), wrote]) as Reply;
+    });
   }
   const answered = new Set(computer.replies.map(([day, person]) => `${day} ${person}`));
   for (const reply of beside.replies) if (!answered.has(`${reply[0]} ${reply[1]}`)) computer.replies.push(reply);

@@ -24,6 +24,8 @@ export type Entry = {
   text: string;
   /** a month of my mood diary: its days with their moods (moods.ts) */
   moods?: [day: string, mood: string][];
+  /** a chat: the day they wrote when I answered on another day, or null when it isn't known (theirday.ts) */
+  wrote?: string | null;
 };
 
 export const NO_ANSWER = "The records don't say.";
@@ -69,9 +71,9 @@ const listened = (minutes: number) => (minutes < 60 ? `${whole(minutes)} min` : 
  */
 export function records(files: FileLife, life: Pick<Life, 'trips' | 'months'> & Partial<Pick<Life, 'homes'>>, notes: Note[] = [], chats = true): Entry[] {
   const out: Entry[] = [];
-  const add = (day: string, kind: string, text: string) => {
+  const add = (day: string, kind: string, text: string, wrote?: string | null) => {
     const line = squash(text);
-    if (day && line) out.push({ day, kind, text: line });
+    if (day && line) out.push(wrote === undefined ? { day, kind, text: line } : { day, kind, text: line, wrote });
   };
 
   for (const note of notes) add(note.date, 'my note', note.note ? `${note.title}: ${note.note}` : note.title);
@@ -88,7 +90,7 @@ export function records(files: FileLife, life: Pick<Life, 'trips' | 'months'> & 
   for (const items of files.comments.values()) for (const [day, where, text] of items) add(day, 'comment', `${where}: ${text}`);
   for (const days of files.periods.values()) for (const day of days) add(day, 'period', 'Period started');
   for (const items of files.asked.values()) for (const [day, title] of items) add(day, 'AI chat', title);
-  if (chats) for (const [day, person, said, reply] of files.replies) add(day, 'chat', `${person}: “${said}” Me: “${reply}”`);
+  if (chats) for (const [day, person, said, reply, wrote] of files.replies) add(day, 'chat', `${person}: “${said}” Me: “${reply}”`, wrote);
   for (const [month, queries] of files.searches) {
     add(month, 'searches', `Searched for ${mostCommon(queries, 12).map(([query]) => query).join('; ')}`);
   }
@@ -135,7 +137,14 @@ export function records(files: FileLife, life: Pick<Life, 'trips' | 'months'> & 
 
 /** "Mar 14, 2021 · my note · Met Leo: At Anna's birthday party." */
 export function line(entry: Entry): string {
-  return `${when(entry.day)} · ${entry.kind} · ${entry.text}`;
+  return `${when(entry.day)} · ${entry.kind} · ${textOf(entry)}`;
+}
+
+/** A line's words as they are shown: a message written the day before my answer says its own day ("Mom, Jul 2, 2025:
+ * “Good night” Me: “Good night!”"; ask.py: text_of). `date` says a day in the screen's language. */
+export function textOf(entry: Entry, date: (day: string) => string = when): string {
+  const cut = entry.wrote ? entry.text.indexOf(': “') : -1;
+  return cut < 0 ? entry.text : `${entry.text.slice(0, cut)}, ${date(entry.wrote as string)}${entry.text.slice(cut)}`;
 }
 
 // ---------- search ----------
@@ -768,6 +777,10 @@ function onTime(day: string, years: Set<string>, months: Set<number>, spans: [nu
   return (years.size > 0 || months.size > 0) && (!years.size || inYear) && (!months.size || inMonth);
 }
 
+/** onTime for a line: a chat counts on the day they wrote too, when I answered on another (ask.py: record_on_time). */
+const lineOnTime = (entry: Entry, years: Set<string>, months: Set<number>, spans: [number, number][]) =>
+  onTime(entry.day, years, months, spans) || (!!entry.wrote && onTime(entry.wrote, years, months, spans));
+
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 /** "A", "A and B", "A, B and C". */
@@ -897,7 +910,7 @@ export function outsideTime(chosen: Entry[], question: string, today?: string): 
   if (!label || !chosen.length) return null;
   const { years, months, spans } = datesIn(question, today);
   const numbered = spans.map(([first, last]) => [monthNumber(first), monthNumber(last)] as [number, number]);
-  return chosen.some((entry) => onTime(entry.day, years, months, numbered)) ? null : label;
+  return chosen.some((entry) => lineOnTime(entry, years, months, numbered)) ? null : label;
 }
 
 /** The months some record covers, chat lines aside, kept for a list of records (ask.py: covered). */
@@ -1623,7 +1636,7 @@ function ranked(found: Entry[], question: string, chat = false, today?: string, 
     let onDate = false;
     let far = 0.2;
     if (dated) {
-      onDate = onTime(entry.day, years, months, spans);
+      onDate = lineOnTime(entry, years, months, spans);
       if (nearTo.length && !onDate) {
         // the further from the time asked, the lower
         const [first, last] = monthsOf(entry.day);

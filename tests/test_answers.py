@@ -132,6 +132,24 @@ class Answers(unittest.TestCase):
         for question, said in SAID.items():
             self.assertEqual(self.summary(question), said, question)
 
+    def test_their_words_are_told_on_the_day_they_wrote(self):
+        """Grandpa wrote on Aug 16, 2025 and I answered the next morning: each side has its own day, also at the end of a
+        month (Mira's data, and one made here)."""
+        line = "Aug 17, 2025 · chat · Grandpa, Aug 16, 2025: “Love you, sweetheart” Me: “Love you too, Grandpa”"
+        self.assertIn(line, [ask.line(record) for record in self.found])
+        life = lifekeeper.Life([])
+        life.conversation("Leo", [("2021-08-31", False, "Movie tonight?", 0), ("2021-09-01", True, "slept through it", 30000)])
+        found = ask.records(life)
+        self.assertEqual(ask.line(found[0]), "Sep 1, 2021 · chat · Leo, Aug 31, 2021: “Movie tonight?” Me: “slept through it”")
+        said = lambda question, today: ask.summary(found, question, today)["text"]  # noqa: E731
+        self.assertEqual(said("what did I do on this day", "2025-09-01"), "On this day in 2021 I wrote to Leo: “slept through it”")
+        self.assertEqual(said("what did I do on this day", "2025-08-31"), "On this day in 2021 Leo wrote to me: “Movie tonight?”")
+        self.assertEqual(said("что было в этот день", "2025-08-31"), "В этот день в 2021 году, Leo: «Movie tonight?».")
+        # asked about August, the message of Aug 31 is there although I answered in September
+        self.assertTrue(ask.record_on_time(found[0], {"2021"}, {8}, []))
+        self.assertTrue(ask.record_on_time(found[0], {"2021"}, {9}, []))
+        self.assertFalse(ask.record_on_time(found[0], {"2021"}, {10}, []))
+
     def test_no_summary_when_the_question_is_no_shape_or_the_numbers_are_not_there(self):
         for question in NO_SUMMARY:
             self.assertIsNone(self.summary(question), question)

@@ -6,6 +6,7 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { count, when } from '../../core/dates.ts';
+import type { Reply } from '../../core/day.ts';
 import type { Note } from '../../core/life.ts';
 import { goTo } from '../go';
 import { Card, Icon, T, Thumb, type IconName } from '../kit';
@@ -93,20 +94,20 @@ export function WroteLine({ from, title, text, note }: { from: string; title: st
   );
 }
 
-/** One of my replies in a chat: what they wrote, then what I answered. It opens my page about that person. */
-export function ReplyLine({ name, person, said, reply }: { name: string; person: string; said: string; reply: string }) {
+/** One of my replies in a chat: what they wrote, then what I answered, each with its day when it isn't this one. It opens my page about that person. */
+export function ReplyLine({ name, person, said, reply, wroteOn, answeredOn }: Omit<Reply, 'key'>) {
   const c = useColors();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${name} wrote: ${said}. I answered: ${reply}`}
+      accessibilityLabel={`${name} wrote${wroteOn}: ${said}. I answered${answeredOn}: ${reply}`}
       accessibilityHint={`Opens my page about ${person}`}
       onPress={() => goTo({ pathname: '/person/[name]', params: { name: person } })}
       style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, opacity: pressed ? 0.6 : 1 })}
     >
       <View style={{ flex: 1, gap: 4 }}>
-        <T kind="small" soft>{`${name} wrote: ${said}`}</T>
-        <T kind="small">{`I answered: ${reply}`}</T>
+        <T kind="small" soft>{`${name} wrote${wroteOn}: ${said}`}</T>
+        <T kind="small">{`I answered${answeredOn}: ${reply}`}</T>
       </View>
       <Icon name="chevron" size={14} color={c.faint} />
     </Pressable>

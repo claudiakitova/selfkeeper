@@ -67,7 +67,7 @@ function Talk({ card }: { card: MemoryCard }) {
   return (
     <>
       <View style={{ gap: 4 }}>
-        <T kind="tiny" soft style={{ marginLeft: 54 }}>{`${card.called} wrote`}</T>
+        <T kind="tiny" soft style={{ marginLeft: 54 }}>{`${card.called} wrote${card.wroteOn}`}</T>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10 }}>
           <Avatar name={card.who} size={40} />
           <View style={[styles.bubble, { backgroundColor: c.field, borderBottomLeftRadius: 6 }]}>

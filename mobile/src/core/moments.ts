@@ -8,12 +8,14 @@ import type { Mine } from './mine.ts';
 import { isGone, outOfTouch } from './people.ts';
 import type { Trip } from './places.ts';
 
-/** One thing on a day. A reply of mine has who wrote (`person`) and what they wrote (`said`); `text` is my answer. */
-export type Moment = { kind: string; text: string; photoIds?: string[]; person?: string; said?: string };
+/** One thing on a day. A reply of mine has who wrote (`person`) and what they wrote (`said`); `text` is my answer. `wrote`
+ * is the day they wrote when it was another one, or null when it isn't known (theirday.ts). */
+export type Moment = { kind: string; text: string; photoIds?: string[]; person?: string; said?: string; wrote?: string | null };
 export type Day = { year: string; yearsAgo: number; day: string; moments: Moment[] };
 
-/** My replies in chats as the readers keep them: [day, person, what they wrote, what I answered]. */
-export type Replied = readonly (readonly [string, string, string, string])[];
+/** My replies in chats as the readers keep them: [day, person, what they wrote, what I answered], and the day they wrote
+ * when it was another one (readers.ts: Reply). */
+export type Replied = readonly (readonly [day: string, person: string, said: string, reply: string, wrote?: string | null])[];
 
 /** Every dated moment of a life by its month and day ("12-15"), then by its day: built once for a life (and its replies),
  * so a day of the year is found without going through the whole life. */
@@ -54,7 +56,9 @@ function momentIndex(life: Life, replies: Replied): Index {
   for (const month of months) for (const [d, text] of month.calendar) add(d, { kind: 'calendar', text });
   for (const month of months) for (const [d, text] of month.kept) add(d, { kind: 'kept', text });
   for (const month of months) for (const [d, title, author] of month.books) add(d, { kind: 'book', text: `Finished ${title}${author ? ` by ${author}` : ''}` });
-  for (const [day, person, said, reply] of replies) if (reply.trim()) add(day, { kind: 'reply', text: reply, person, said });
+  for (const [day, person, said, reply, wrote] of replies) {
+    if (reply.trim()) add(day, wrote === undefined ? { kind: 'reply', text: reply, person, said } : { kind: 'reply', text: reply, person, said, wrote });
+  }
   byReplies.set(replies, index);
   return index;
 }

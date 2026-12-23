@@ -202,7 +202,8 @@ function Held({ reply, lang }: { reply: Extract<Reply, { kind: 'held' }>; lang: 
 
 function QuoteCard({ quote, lang }: { quote: Quote; lang: Lang }) {
   const say = replyWords(lang);
-  const day = lang === 'ru' ? date(when(quote.day)) : when(quote.day);
+  const on = lang === 'ru' ? date(when(quote.day)) : when(quote.day);
+  const day = quote.answered ? say.answeredOn(on) : on;
   return (
     <Card>
       <Label>{say.wroteMe(quote.who)}</Label>

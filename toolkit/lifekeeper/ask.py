@@ -79,13 +79,14 @@ def home_runs(by_month):
 
 def records(life, chats=True):
     """Everything Selfkeeper found, as dated one-line records: {"day", "kind", "text"}. With `chats`, what I wrote in
-    my chats too: each reply of mine with the message before it, as a record of the kind "chat"."""
+    my chats too: each reply of mine with the message before it, as a record of the kind "chat". Its day is the day I
+    answered; "wrote" is the day they wrote, when it was another."""
     out = []
 
-    def add(day, kind, text):
+    def add(day, kind, text, wrote=None):
         text = " ".join(str(text).split())
         if day and text:
-            out.append({"day": day, "kind": kind, "text": text})
+            out.append({"day": day, "kind": kind, "text": text, **({"wrote": wrote} if wrote else {})})
 
     for items in life.notes.values():
         for day, title, note in items:
@@ -122,8 +123,8 @@ def records(life, chats=True):
         for day, title in items:
             add(day, "AI chat", title)
     if chats:
-        for day, person, said, reply in life.replies:
-            add(day, "chat", f"{person}: “{said}” Me: “{reply}”")
+        for day, person, said, reply, *wrote in life.replies:
+            add(day, "chat", f"{person}: “{said}” Me: “{reply}”", wrote[0] if wrote else None)
     for month, queries in life.searches.items():
         add(month, "searches", "Searched for " + "; ".join(query for query, _ in queries.most_common(12)))
     for month, activities in life.hours.items():
@@ -170,7 +171,16 @@ def records(life, chats=True):
 
 
 def line(record):
-    return f"{lifekeeper.when(record['day'])} · {record['kind']} · {record['text']}"
+    return f"{lifekeeper.when(record['day'])} · {record['kind']} · {text_of(record)}"
+
+
+def text_of(record):
+    """A record's words as they are shown: a message written the day before my answer says its own day ("Mom, Jul 2, 2025:
+    “Good night” Me: “Good night!”")."""
+    if not record.get("wrote"):
+        return record["text"]
+    who, rest = record["text"].split(": “", 1)
+    return f"{who}, {lifekeeper.when(record['wrote'])}: “{rest}"
 
 
 # ---------- search ----------
@@ -665,6 +675,11 @@ def on_time(day, years, months, spans):
     return bool(years or months) and (not years or in_year) and (not months or in_month)
 
 
+def record_on_time(record, years, months, spans):
+    """on_time for a record: a chat counts on the day they wrote too, when I answered on another."""
+    return on_time(record["day"], years, months, spans) or bool(record.get("wrote")) and on_time(record["wrote"], years, months, spans)
+
+
 MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 
 
@@ -776,7 +791,7 @@ def outside(chosen, question, today=None):
         return None
     years, months, spans = dates_in(question, today)
     spans = [(month_number(first), month_number(last)) for first, last in spans]
-    return None if any(on_time(record["day"], years, months, spans) for record in chosen) else label
+    return None if any(record_on_time(record, years, months, spans) for record in chosen) else label
 
 
 _COVERED = {}
@@ -1388,7 +1403,7 @@ def ranked(found, question, chat=False, today=None, matched=None):
             score = score * HINT_LIFT if has_words else HINT_ALONE * lean
         on_date, far = False, 0.2
         if dated:
-            on_date = on_time(record["day"], years, months, spans)
+            on_date = record_on_time(record, years, months, spans)
             if near_to and not on_date:  # the further from the time asked, the lower
                 first, last = months_of(record["day"])
                 gap = min(max(0, start - last, first - end) for start, end in near_to)

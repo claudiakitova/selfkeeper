@@ -175,7 +175,7 @@ test('a name alone is held with that person\'s newest kind words', async () => {
   for (const question of ['grandpa', 'дедушка']) {
     const reply = await first(question);
     assert.ok(reply.kind === 'held', question);
-    assert.deepEqual(reply.quote, { who: 'Grandpa', said: 'Love you, sweetheart', day: '2025-08-17' });
+    assert.deepEqual(reply.quote, { who: 'Grandpa', said: 'Love you, sweetheart', day: '2025-08-16' }); // I answered the next day
   }
 });
 

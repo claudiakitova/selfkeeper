@@ -10,12 +10,15 @@ import { saidUnder, type Mine } from './mine.ts';
 import { firstName } from './person.ts';
 import type { FileLife } from './readers.ts';
 import { dateLabel, howSoon } from './today.ts';
+import { wroteOn } from './theirday.ts';
 import { pairs } from './twin.ts';
 
 /** Something I wrote that day, with where it is from: "my note", "my Facebook post", "my diary". */
 export type Wrote = { key: string; from: string; text: string; title: string; note: Note | null };
 
-export type Reply = { key: string; name: string; person: string; said: string; reply: string };
+/** An exchange, on the day I answered and on the day they wrote when it was another: ` on Aug 16` goes with the side
+ * that isn't of this day, and is empty otherwise. */
+export type Reply = { key: string; name: string; person: string; said: string; reply: string; wroteOn: string; answeredOn: string };
 
 export type DayView = {
   day: string;
@@ -32,7 +35,7 @@ export type DayView = {
   calendar: string[];
   /** a first message with someone, a book I finished */
   also: { key: string; text: string; person: string | null }[];
-  /** my replies that day, in their order; the page shows the first few */
+  /** my replies that day, and to what they wrote that day, in their order; the page shows the first few */
   replies: Reply[];
   empty: boolean;
 };
@@ -116,8 +119,16 @@ export function dayView(life: Life, files: Files, day: string, today: string, pl
   }
 
   const replies = pairs(files)
-    .filter((pair) => pair.day === day)
-    .map((pair, i) => ({ key: `reply${i}`, name: firstName({ name: pair.person, group: false }), person: pair.person, said: pair.said, reply: pair.reply }));
+    .filter((pair) => pair.day === day || pair.wrote === day)
+    .map((pair, i) => ({
+      key: `reply${i}`,
+      name: firstName({ name: pair.person, group: false }),
+      person: pair.person,
+      said: pair.said,
+      reply: pair.reply,
+      wroteOn: pair.wrote === day ? '' : wroteOn(day, pair.wrote),
+      answeredOn: pair.day === day ? '' : wroteOn(day, pair.day),
+    }));
 
   return {
     day,
@@ -144,7 +155,10 @@ export function daysWithSomething(life: Life, files: Files, today: string, mine:
     for (const [day, caption] of m.stories) if (caption) days.add(day);
   }
   for (const person of life.people) if (!person.group) days.add(person.first);
-  for (const [day] of files.replies) days.add(day);
+  for (const [day, , , , wrote] of files.replies) {
+    days.add(day);
+    if (wrote) days.add(wrote);
+  }
   for (const town of files.located.values()) for (const day of town.keys()) days.add(day);
   for (const trip of life.trips) for (let n = dayNumber(trip.start); n <= dayNumber(trip.end); n++) days.add(new Date(n * 86_400_000).toISOString().slice(0, 10));
   return [...days].filter((day) => day.length === 10 && day <= today).sort();

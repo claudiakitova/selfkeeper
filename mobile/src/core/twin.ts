@@ -11,12 +11,14 @@
 
 import { inRussian, line, numbers, search, sentences, stem, STOP, type Entry, type Write } from './ask.ts';
 import { danger } from './danger.ts';
+import type { Replied } from './moments.ts';
 import type { FileLife } from './readers.ts';
 import { casefold, splitLines, squash } from './text.ts';
 import { isCyrillic, nameKeys } from './words.ts';
 
-/** A reply I wrote, with the message before it. */
-export type Pair = { day: string; person: string; said: string; reply: string };
+/** A reply I wrote, with the message before it. `day` is the day I answered; `wrote` is the day they wrote when it was
+ * another one, or null when it isn't known (theirday.ts). */
+export type Pair = { day: string; person: string; said: string; reply: string; wrote?: string | null };
 
 /** What a model is told, word for word as twin.py tells it. */
 export const SYSTEM =
@@ -33,9 +35,14 @@ const CLOSE = 0.4; // a message is like this one when it has this share of its w
 const RECORDS = 4; // how many lines of my life
 const TURNS = 3; // how much of the talk so far
 
+/** One kept reply by its names. */
+export function asPair([day, person, said, reply, wrote]: Replied[number]): Pair {
+  return wrote === undefined ? { day, person, said, reply } : { day, person, said, reply, wrote };
+}
+
 /** Every reply I wrote with the message before it, in the order found. */
 export function pairs(files: Pick<FileLife, 'replies'>): Pair[] {
-  return files.replies.map(([day, person, said, reply]) => ({ day, person, said, reply }));
+  return files.replies.map(asPair);
 }
 
 // ---------- messages like this one ----------

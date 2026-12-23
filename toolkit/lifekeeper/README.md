@@ -187,7 +187,7 @@ Records that match (no AI was used):
   Mar 14, 2021 · person · Leo Hart: first message Mar 14, 2021, last message Aug 28, 2025, 1,122 messages
 ```
 
-Ask also reads what you wrote in your chats: each reply of yours with the message before it, as a record of the kind "chat" (`Leo Hart: “Did you see my keys?” Me: “on the shelf by the door, as always”`). Chat lines are many and short, so they are searched on their own: one counts only when it has enough of the question's words, they take up to a third of the records found (more when little else matches), and the same exchange is shown once.
+Ask also reads what you wrote in your chats: each reply of yours with the message before it, as a record of the kind "chat" (`Leo Hart: “Did you see my keys?” Me: “on the shelf by the door, as always”`). The record has the day you answered; when they wrote the day before, their day is said beside their name. Chat lines are many and short, so they are searched on their own: one counts only when it has enough of the question's words, they take up to a third of the records found (more when little else matches), and the same exchange is shown once.
 
 A question that asks why ("Why did I leave Studio Kran?", "Почему я ушла?") also finds what you wrote in the month before and after the best match: your notes, diary, posts, comments, searches and moods, even when they don't use the question's words. A model is told to give only the reasons those records state.
 

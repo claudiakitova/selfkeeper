@@ -8,12 +8,13 @@ import { tripPlaces, type Life, type Note } from './life.ts';
 import { isTown, type Trip } from './places.ts';
 import type { FileLife } from './readers.ts';
 import { tripName, tripPhotoIds, type PhotoOf } from './story.ts';
+import { shortBeside } from './theirday.ts';
 
 /** A stretch of days in the same towns: "Apr 5 to 11: Tokyo", "Apr 12: Tokyo and Kyoto". */
 export type Stretch = { days: string[]; towns: string[]; line: string };
 
 /** Something I wrote during the trip, with where it's from ("my note", "my Instagram post", "my reply to Anna Berg"). */
-export type Written = { key: string; day: string; from: string; title: string; text: string; note: Note | null; person: string | null };
+export type Written = { key: string; day: string; from: string; title: string; text: string; note: Note | null; person: string | null; /** for a reply: "Aug 16", the day they wrote when it was another */ wrote?: string };
 
 export type TripPage = {
   trip: Trip;
@@ -140,9 +141,9 @@ export function tripPage(life: Life, files: Files, start: string, photoOf: Photo
 
   const replies: Written[] = [];
   const byPerson = new Map<string, number>();
-  for (const [day, person, said, reply] of files.replies) {
+  for (const [day, person, said, reply, wrote] of files.replies) {
     if (!inTrip(day)) continue;
-    replies.push({ key: `r${replies.length}`, day, from: `my reply to ${person}`, title: said, text: reply, note: null, person });
+    replies.push({ key: `r${replies.length}`, day, from: `my reply to ${person}`, title: said, text: reply, note: null, person, ...(wrote ? { wrote: shortBeside(wrote, day) } : {}) });
     byPerson.set(person, (byPerson.get(person) ?? 0) + 1);
   }
   replies.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));

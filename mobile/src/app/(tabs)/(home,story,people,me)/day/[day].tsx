@@ -169,7 +169,7 @@ export default function DayScreen() {
       {view.replies.length ? (
         <DaySection label="My replies in chats">
           <More items={view.replies}>
-            {(reply) => <ReplyLine key={reply.key} name={reply.name} person={reply.person} said={reply.said} reply={reply.reply} />}
+            {({ key, ...reply }) => <ReplyLine key={key} {...reply} />}
           </More>
         </DaySection>
       ) : null}

@@ -21,7 +21,8 @@ import { alsoCalled, theirWords, warmth } from './people.ts';
 import { names, shortName } from './person.ts';
 import { joins, SAME } from './same.ts';
 import { endWith, personNamed, type ChatEnds } from './today.ts';
-import type { Pair } from './twin.ts';
+import { wroteOn, type TheirDay } from './theirday.ts';
+import { asPair, type Pair } from './twin.ts';
 import { well } from './well.ts';
 
 /**
@@ -44,6 +45,8 @@ export type MemoryCard = {
   before: string;
   /** the same words alone, for a talk told whole */
   theirs: string;
+  /** " on Aug 16", when they wrote on another day than I answered; empty otherwise */
+  wroteOn: string;
   title: string;
   /** the rest of a note in my words, or the words of a diary line */
   body: string;
@@ -188,7 +191,7 @@ function pickOf(life: Life, day: string, replies: Replied, mine: Mine): Pick | n
   for (const m of momentsOn(life, day, replies)) {
     if (m.kind === 'photos') photoIds = m.photoIds ?? [];
     if (m.kind === 'trip') trip = m;
-    if (m.kind === 'reply' && (!m.person || !speaksToday(mine, m.person))) continue;
+    if (m.kind === 'reply' && (!m.person || !speaksToday(mine, m.person) || (m.wrote && inCare(mine, m.wrote)))) continue;
     if (m.kind === 'first' && !speaksToday(mine, m.text.replace('First message with ', ''))) continue;
     const worth = m.kind === 'reply' ? talkWorth(m.said ?? '', m.text) : 0;
     const rank = m.kind === 'photos' || m.kind === 'trip' ? RANK.place : m.kind === 'reply' && worth < 1 ? THIN_TALK : RANK[m.kind];
@@ -221,7 +224,7 @@ function cardOf(life: Life, day: string, pick: Pick, today: string, shift: numbe
   const spokenWhen = `${long}, ${when(day)}`;
   const base = {
     ago: `${long}${shift ? ` · ${short(day)}` : ''}`, over, date: shift ? when(day) : '', day, month: day.slice(0, 7), shift,
-    before: '', theirs: '', body: '', who: '', called: '', photoId: null as string | null,
+    before: '', theirs: '', wroteOn: '', body: '', who: '', called: '', photoId: null as string | null,
   };
   const card = (kind: string, title: string, from: string, more: Partial<MemoryCard> = {}): MemoryCard => {
     const detail = `${near}${from}`.replace(/ · $/, '');
@@ -247,7 +250,8 @@ function cardOf(life: Life, day: string, pick: Pick, today: string, shift: numbe
     case 'reply': {
       const who = m.person as string;
       const called = shortName({ name: who, group: false }, life.people);
-      return card('reply', m.text, `my reply to ${called}`, { before: `${called} wrote: ${m.said ?? ''}`, theirs: m.said ?? '', who, called });
+      const on = wroteOn(day, m.wrote);
+      return card('reply', m.text, `my reply to ${called}`, { before: `${called} wrote${on}: ${m.said ?? ''}`, theirs: m.said ?? '', wroteOn: on, who, called });
     }
     case 'first':
       return card('first', m.text, 'my chats', { who: m.text.replace('First message with ', '') });
@@ -455,9 +459,10 @@ export function newMemories(life: Life, told: { replies: Replied; posts: readonl
   const low = lowMonths(life);
   const may = (day: string, words: string, theirs = '') =>
     !inCare(mine, day) && !low.has(day.slice(0, 7)) && !HEAVY.test(words) && !HEAVY.test(theirs) && !hurts(words) && !hurts(theirs) && !namesGone(mine, words) && mayMention(mine, words, theirs);
-  for (const [day, person, theirs, answer] of told.replies) {
+  for (const [day, person, theirs, answer, wrote] of told.replies) {
+    if (wrote && (inCare(mine, wrote) || low.has(wrote.slice(0, 7)))) continue;
     const worth = talkWorth(theirs, answer);
-    if (worth >= 1 && speaksToday(mine, person)) found.push({ day, worth: 100 + worth, moment: { kind: 'reply', text: answer, person, said: theirs } });
+    if (worth >= 1 && speaksToday(mine, person)) found.push({ day, worth: 100 + worth, moment: { kind: 'reply', text: answer, person, said: theirs, wrote } });
   }
   for (const [day, where, text] of told.posts) {
     if (wordCount(text) >= 3 && !LINK.test(text)) found.push({ day, worth: 0, moment: { kind: 'post', text: `${where}: ${text}` } });
@@ -485,7 +490,7 @@ export type QuietDay = {
   is: string | null;
   /** why today: "Grandpa's birthday", "March 14, 2026", "We last wrote on Aug 2, 2024" */
   why: string;
-  words: { text: string; who: string; day: string } | null;
+  words: (TheirDay & { text: string; who: string }) | null;
   /** they are in my chats, so they have a page to open */
   page: boolean;
 };
@@ -545,12 +550,12 @@ export function goneWhen(words: string): string | null {
  */
 function wordsOf(person: string, replies: Replied, today: string, mine: Mine): QuietDay['words'] {
   const found: Pair[] = [];
-  for (const [day, who, said, reply] of replies) if (who === person && !inCare(mine, day)) found.push({ day, person: who, said, reply });
+  for (const one of replies) if (one[1] === person && !inCare(mine, one[0]) && !(one[4] && inCare(mine, one[4]))) found.push(asPair(one));
   // not a question: "How are you, sweetheart?" on the day of a loss reads as them asking now
   const warm = theirWords(found, { name: person, group: false }).filter((w) => w.said.length <= 240 && !/\?\s*$/.test(w.said));
   if (!warm.length) return null;
   const w = warm[Number(today.slice(0, 4)) % warm.length];
-  return { text: w.said, who: `${first(person)} wrote`, day: w.day };
+  return { text: w.said, who: `${first(person)} wrote`, day: w.day, ...(w.answered ? { answered: true } : {}) };
 }
 
 /**

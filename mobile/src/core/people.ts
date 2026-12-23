@@ -16,6 +16,7 @@ import type { Life, Person } from './life.ts';
 import { marked, mineKey, said, saidUnder, type Mine } from './mine.ts';
 import { firstName, names, personLine, type Named } from './person.ts';
 import { joinedInto, namesKey, nameWords as wordsOf, plainFirst, shortForms } from './same.ts';
+import { theirDay, wroteOn, type TheirDay } from './theirday.ts';
 import type { Pair } from './twin.ts';
 
 // ---------- my marks ----------
@@ -266,8 +267,9 @@ export function warmth(text: string): number {
   return strongest >= 2 ? score : 0;
 }
 
-/** One warm thing they wrote me, with the day they wrote it (the newest time, when they wrote it more than once). */
-export type Warm = { day: string; said: string };
+/** One warm thing they wrote me, with the day they wrote it (the newest time, when they wrote it more than once), or the
+ * day I answered, marked so, when the day they wrote isn't known. */
+export type Warm = TheirDay & { said: string };
 
 /**
  * The warmest things this person wrote me, warmest first, then the newest: the messages my replies answered (the life
@@ -284,16 +286,17 @@ export function theirWords(found: Pair[], person: Pick<Person, 'name' | 'group'>
     if (!text) continue;
     const key = text.toLowerCase().replace(/\s+/g, ' ');
     const had = best.get(key);
+    const at = theirDay(pair.day, pair.wrote);
     if (had) {
-      if (pair.day > had.day) had.day = pair.day;
+      if (at.day > had.day) best.set(key, { ...at, said: had.said, score: had.score });
       continue;
     }
     const score = warmth(text);
-    if (score >= least) best.set(key, { day: pair.day, said: text, score });
+    if (score >= least) best.set(key, { ...at, said: text, score });
   }
   return [...best.values()]
     .sort((a, b) => b.score - a.score || (a.day < b.day ? 1 : a.day > b.day ? -1 : 0))
-    .map(({ day, said: words }) => ({ day, said: words }));
+    .map(({ score: _, ...warm }) => warm);
 }
 
 const keptWords = new WeakMap<Pair[], Map<string, Warm[]>>();
@@ -377,7 +380,7 @@ export type BeforeCall = {
  */
 export function beforeCall(
   person: Named & Pick<Person, 'last'>,
-  latest: Pick<Pair, 'day' | 'said' | 'reply'> | null,
+  latest: Pick<Pair, 'day' | 'said' | 'reply' | 'wrote'> | null,
   met: { day: string; words: string } | null,
 ): BeforeCall {
   const first = firstName(person);
@@ -387,7 +390,7 @@ export function beforeCall(
   return {
     last: same ? `Last time, ${when(latest.day)}` : `We last wrote on ${when(person.last)}.`,
     before: same ? null : `Before that, on ${when(latest.day)}:`,
-    theirs: `${first} wrote: ${latest.said}`,
+    theirs: `${first} wrote${wroteOn(latest.day, latest.wrote)}: ${latest.said}`,
     mine: `I answered: ${latest.reply}`,
     met: metLine,
   };

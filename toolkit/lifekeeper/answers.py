@@ -2151,7 +2151,8 @@ CHAT = re.compile(r"^(.+?): “(.*)” Me: “(.*)”$")
 
 
 def on_this_day(found, reading):
-    """"What did I do on this day?": the lines from this same day in other years, my own words first, the newest first."""
+    """"What did I do on this day?": the lines from this same day in other years, my own words first, the newest first.
+    A message is of the day they wrote it, my answer of the day I answered."""
     asked, russian = reading.get("asked") or reading["text"], reading.get("russian")
     if not re.search(THIS_DAY_RU if russian else THIS_DAY_EN, asked) or reading["people"]:
         return None
@@ -2163,15 +2164,21 @@ def on_this_day(found, reading):
     def rank(record):
         return 0 if record["kind"] in MY_WORDS else 1 if record["kind"] == "chat" else 2
 
-    lines = [record for record in list(found) + list(reading.get("chats") or ())
-             if len(record["day"]) == 10 and record["day"][4:] == md and record["day"] < day]
-    lines = sorted(sorted(lines, key=lambda record: record["day"], reverse=True), key=rank)
+    def that_day(record):
+        """The day of this record that is this one, or None: the day I answered, else the day they wrote."""
+        return next((each for each in (record["day"], record.get("wrote") or "") if len(each) == 10 and each[4:] == md and each < day), None)
+
+    lines = [record for record in list(found) + list(reading.get("chats") or ()) if that_day(record)]
+    lines = sorted(sorted(lines, key=that_day, reverse=True), key=rank)
     named = f"{int(day[8:10])} {ru.OF_MONTHS[int(day[5:7]) - 1]}" if russian else f"{MONTH_NAMES[int(day[5:7]) - 1]} {int(day[8:10])}"
     if not lines:
         return (f"В моих данных нет ничего за {named} прошлых лет." if russian else f"Nothing in my data is from {named} in other years."), [], True
     top = lines[0]
-    year = top["day"][:4]
+    year = that_day(top)[:4]
     chat = CHAT.match(top["text"]) if top["kind"] == "chat" else None
+    if chat and that_day(top) != top["day"]:  # only their words are from this day
+        return (f"В этот день в {year} году, {chat.group(1)}: «{chat.group(2)}»." if russian
+                else f"On this day in {year} {chat.group(1)} wrote to me: “{chat.group(2)}”"), lines[:5]
     if russian:
         return (f"В этот день в {year} году, мой ответ {chat.group(1)}: «{chat.group(3)}»." if chat else f"В этот день в {year} году: {top['text']}"), lines[:5]
     return (f"On this day in {year} I wrote to {chat.group(1)}: “{chat.group(3)}”" if chat else f"On this day in {year}: {top['text']}"), lines[:5]

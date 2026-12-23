@@ -187,7 +187,7 @@ class Life:
         self.told_homes = []                    # (town, from, until) from my_homes.csv
         self.told_trips = []                    # (from, until, note) from my_trips.csv: days that were one trip
         self.trips = []                         # trips away from home (places.trips)
-        self.replies = []                       # [day, person, what they wrote, what I answered]: for my twin (twin.py)
+        self.replies = []                       # [day, person, what they wrote, what I answered, the day they wrote when it was another]: for my twin (twin.py)
         self.held = {}                          # what was read, as in `read` → its first and last day, how much a month, and with whom
         self.copies = Copies()                  # what the files read so far hold, to count what two of them share once
 
@@ -217,8 +217,9 @@ class Life:
         None when the export gives only the day. What one of us writes in a burst is one message: each message within
         BURST of the one before it, or on the same day when the time isn't known. So when someone writes "Yes, after 8",
         and hours later "Look at this view", my reply is paired with the second only, and a second burst of mine later
-        that day isn't part of the reply. A reply counts when it comes the same day or the next. A picture or a sticker
-        has no words, so it ends the exchange. Group chats and people without a name are left out."""
+        that day isn't part of the reply. A reply counts when it comes the same day or the next: `day` in it is my
+        answer's, and when they wrote on another day, that day comes last in it. A picture or a sticker has no words, so
+        it ends the exchange. Group chats and people without a name are left out."""
         if not person or person.endswith(" (group)") or person.startswith("an unknown "):
             return
         before = answer = None  # their latest burst as [day, text]; the reply I'm writing, already in self.replies
@@ -231,7 +232,7 @@ class Life:
                 if said and answer is not None and together:
                     answer[3] = (answer[3] + "\n" + said)[:REPLY_CHARS]
                 elif said and before is not None and days_apart(before[0], day) <= 1:
-                    answer = [day, person, before[1], said]
+                    answer = [day, person, before[1], said] + ([before[0]] if before[0] != day else [])
                     self.replies.append(answer)
                 else:
                     answer = None
@@ -1989,7 +1990,8 @@ def snapshot(life):
     """Everything the page knows, as one file the phone app opens (from Send to my phone, or Add files), so a life read on a computer can
     go to the phone. Every dict becomes a list of pairs, so the order things were found in survives JSON, and the phone
     works out trips and homes exactly as the page does. Photos are counts by month and place, not pictures. My latest
-    replies go along, each with the message before it, for the twin on the phone."""
+    replies go along, each with the message before it, for the twin on the phone; "their_days" says that a reply names
+    the day they wrote when it wasn't the day I answered, which files made before didn't."""
     pairs = lambda d: [[key, value] for key, value in d.items()]  # noqa: E731
     nested = lambda d: [[key, pairs(value)] for key, value in d.items()]  # noqa: E731
     lists = lambda d: [[key, [list(item) if isinstance(item, tuple) else item for item in items]] for key, items in d.items()]  # noqa: E731
@@ -2001,6 +2003,7 @@ def snapshot(life):
             "kept": lists(life.kept), "searches": nested(life.searches), "asked": lists(life.asked), "hours": nested(life.hours),
             "moods": lists(life.moods), "diary": lists(life.diary), "stories": lists(life.stories), "comments": lists(life.comments),
             "periods": lists(life.periods), "sleep": nested(life.sleep), "steps": nested(life.steps), "replies": latest_replies(life.replies),
+            "their_days": True,
             "undated_books": [list(book) for book in life.undated_books], "undated_shows": pairs(life.undated_shows),
             "held": [[what, card["first"], card["last"], pairs(card["months"]), [[person, *said] for person, said in card["people"].items()]]
                      for what, card in life.held.items()],

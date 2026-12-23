@@ -149,7 +149,7 @@ const found = pairs(files);
 test('their words to me: the warmest things they wrote, each once with its newest day, warmest first', () => {
   const words = theirWords(found, grandpa);
   assert.equal(words[0].said, 'Love you, sweetheart'); // "love you" and "sweetheart": the warmest
-  assert.equal(words[0].day, '2025-08-17'); // written many times: once, with the newest day
+  assert.equal(words[0].day, '2025-08-16'); // written many times: once, with the newest day they wrote it
   assert.equal(new Set(words.map((w) => w.said)).size, words.length);
   assert.ok(words.some((w) => w.said === 'How are you, sweetheart?'));
   assert.ok(!words.some((w) => w.said === 'The tomatoes are ripe')); // kind, but not warm words
@@ -431,5 +431,5 @@ test('each exchange shows once on a page: the card, then their warm words, then 
 test("Daniel's card: the words shown are never taken for the last thing we wrote", () => {
   const daniel = who('Daniel Ross');
   const card = beforeCall(daniel, lastReplies(found, daniel)[0], null);
-  assert.deepEqual([card.last, card.before, card.theirs], ['We last wrote on Jun 25, 2024.', 'Before that, on Nov 17, 2023:', 'Daniel wrote: Lunch?']);
+  assert.deepEqual([card.last, card.before, card.theirs], ['We last wrote on Jun 25, 2024.', 'Before that, on Nov 17, 2023:', 'Daniel wrote on Nov 16: Lunch?']);
 });

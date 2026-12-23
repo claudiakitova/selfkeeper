@@ -198,7 +198,7 @@ function WrittenList({ items }: { items: Written[] }) {
         >
           <T kind="tiny" soft>{`${when(item.day)} · ${item.from}`}</T>
           {item.person ? (
-            <T kind="small" soft>{`${item.person}: ${cut(item.title, 160)}`}</T>
+            <T kind="small" soft>{`${item.person}${item.wrote ? `, ${item.wrote}` : ''}: ${cut(item.title, 160)}`}</T>
           ) : item.title ? (
             <T kind="small" style={{ fontWeight: '700' }}>
               {item.title}

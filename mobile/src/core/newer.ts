@@ -7,6 +7,7 @@ import { count, dayNumber, joined, when } from './dates.ts';
 import { kindWords } from './me.ts';
 import type { FileLife, Reply } from './readers.ts';
 import { SOURCES, type SourceState } from './sources.ts';
+import { exchange } from './theirday.ts';
 
 /** A file I added, as much of it as is needed here: its name, as FileLife.gave has it, and the day I added it. */
 export type AddedFile = { label: string; added: string };
@@ -231,8 +232,8 @@ function toldAfter(before: FileLife, now: FileLife, since: string | null, today:
   if (!since) return { replies: [], posts: [] };
   const fresh = (day: string) => day > since && day <= today;
   const had = new Set<string>();
-  for (const reply of before.replies) if (fresh(reply[0])) had.add(reply.join('\u0000'));
-  const replies = now.replies.filter((reply) => fresh(reply[0]) && !had.has(reply.join('\u0000')));
+  for (const reply of before.replies) if (fresh(reply[0])) had.add(exchange(reply));
+  const replies = now.replies.filter((reply) => fresh(reply[0]) && !had.has(exchange(reply)));
   const posts: Newer['told']['posts'] = [];
   for (const [month, items] of now.posts) {
     if (month < since.slice(0, 7)) continue;

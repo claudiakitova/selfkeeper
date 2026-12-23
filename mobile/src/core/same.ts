@@ -138,7 +138,7 @@ export function joinSame(files: FileLife, text: string): FileLife {
     talk.set(month, next);
   }
 
-  const replies: Reply[] = files.replies.map((reply) => (to.has(reply[1]) ? [reply[0], rename(reply[1]), reply[2], reply[3]] : reply));
+  const replies: Reply[] = files.replies.map((reply) => (to.has(reply[1]) ? [reply[0], rename(reply[1]), ...reply.slice(2)] as unknown as Reply : reply));
 
   // how far each service goes with them, and which of my downloads hold a chat with them
   const held: FileLife['held'] = new Map();
