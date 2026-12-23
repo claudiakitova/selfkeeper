@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "toolkit" / "lifekeeper"))
+sys.path.insert(0, str(ROOT / "toolkit" / "selfkeeper"))
 import ask  # noqa: E402
 import danger  # noqa: E402
 import twin  # noqa: E402

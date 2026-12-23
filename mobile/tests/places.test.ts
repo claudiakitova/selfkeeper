@@ -1,4 +1,4 @@
-// The phone's places code against what toolkit/lifekeeper/places.py says (fixtures from scripts/make_fixtures.py).
+// The phone's places code against what toolkit/selfkeeper/places.py says (fixtures from scripts/make_fixtures.py).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -11,7 +11,7 @@ const read = (path: string) => readFileSync(new URL(path, here));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
 
 test('the town list is the same file as the toolkit', () => {
-  assert.deepEqual(read('../assets/towns.tsv.gz'), read('../../toolkit/lifekeeper/cities.tsv.gz'));
+  assert.deepEqual(read('../assets/towns.tsv.gz'), read('../../toolkit/selfkeeper/cities.tsv.gz'));
 });
 
 test('locations are named as the toolkit names them', () => {

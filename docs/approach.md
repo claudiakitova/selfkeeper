@@ -72,7 +72,7 @@ The most useful view is a question box: "When did I move to this city?", "What d
 - With a small model, do the searching for it. Small local models plan searches badly but write well from evidence. Run the searches yourself (timeline, people, search by meaning) and let the model only write.
 - The same question should get the same answer. Use a low temperature and a fixed seed, and keep earlier answers until the data changes.
 
-The [tool in this repository](../toolkit/lifekeeper/#ask-a-question) follows these rules for the records its page shows.
+The [tool in this repository](../toolkit/selfkeeper/#ask-a-question) follows these rules for the records its page shows.
 
 ## 10. Make it last
 

@@ -9,8 +9,8 @@ import unittest
 import zipfile
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "toolkit" / "lifekeeper"))
-import lifekeeper  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "toolkit" / "selfkeeper"))
+import selfkeeper  # noqa: E402
 import places  # noqa: E402
 
 
@@ -36,7 +36,7 @@ class Formats(unittest.TestCase):
         return path
 
     def build(self, *me):
-        return lifekeeper.build(self.root, list(me))
+        return selfkeeper.build(self.root, list(me))
 
     def test_whatsapp_us_and_iphone_formats(self):
         self.write("WhatsApp Chat with Pat.txt", "7/4/19, 9:41 PM - Pat: Happy 4th!\n7/4/19, 9:45 PM - Me: You too!\n")
@@ -107,8 +107,8 @@ class Formats(unittest.TestCase):
         self.write("NetflixViewingHistory.csv", 'Title,Date\n"Dark: Season 1: Secrets","4/2/20"\n')
         life = self.build()
         self.assertEqual(dict(life.watched["2020-04"]), {"Dark": 1})
-        self.assertEqual(lifekeeper.counted(life.read), "1 episode or film watched on Netflix")
-        self.assertEqual(lifekeeper.counted({"Netflix titles watched": 7}), "7 episodes and films watched on Netflix")
+        self.assertEqual(selfkeeper.counted(life.read), "1 episode or film watched on Netflix")
+        self.assertEqual(selfkeeper.counted({"Netflix titles watched": 7}), "7 episodes and films watched on Netflix")
 
     def test_goodreads_skips_unread(self):
         self.write("goodreads_library_export.csv", "Title,Author,Date Read\nKitchen,Banana Yoshimoto,2025/04/16\nLater,Someone,\n")
@@ -121,8 +121,8 @@ class Formats(unittest.TestCase):
         life = self.build()
         self.assertEqual(life.undated_books, [("Momo", "Michael Ende")])
         self.assertEqual((life.read["books read"], life.read["books read without a date"]), (1, 1))
-        self.assertEqual(lifekeeper.snapshot(life)["undated_books"], [["Momo", "Michael Ende"]])
-        page = lifekeeper.render(life, "x")
+        self.assertEqual(selfkeeper.snapshot(life)["undated_books"], [["Momo", "Michael Ende"]])
+        page = selfkeeper.render(life, "x")
         self.assertIn("Date unknown", page)
         self.assertIn("Momo", page)
         self.assertNotIn("Halfway", page)
@@ -189,9 +189,9 @@ class Formats(unittest.TestCase):
         self.write("DataExport/chats/chat_01/photos/photo_12@15-07-2023_12-02-58.jpg", b"not really a picture")
         life = self.build()
         self.assertEqual(life.photos["2023-07"], 1)
-        self.assertIsNone(lifekeeper.real_day("0000-00-00"))
-        self.assertIsNone(lifekeeper.real_day("2023-13-01"))
-        self.assertEqual(lifekeeper.real_day("2023-07-15"), "2023-07-15")
+        self.assertIsNone(selfkeeper.real_day("0000-00-00"))
+        self.assertIsNone(selfkeeper.real_day("2023-13-01"))
+        self.assertEqual(selfkeeper.real_day("2023-07-15"), "2023-07-15")
         # a clock's starting day inside a photo isn't its date: the folder's year is used instead
         self.write("Stroidvor 2008/IMGA8299.jpg", b"not really a picture")
         self.write("Stroidvor 2008/IMGA8299.jpg.json", json.dumps({"photoTakenTime": {"timestamp": "946684800"}}))  # Jan 1, 2000
@@ -228,7 +228,7 @@ class Formats(unittest.TestCase):
         self.assertEqual(dict(life.searches["2021-08"]), {"flights to lisbon": 2})
         self.assertEqual(life.asked["2021-08"], [("2021-08-09", "Packing list for Lisbon"), ("2021-08-10", "(no title)")])
         self.assertEqual((life.read["searches"], life.read["AI chats"]), (2, 2))
-        page = lifekeeper.render(life, "x")
+        page = selfkeeper.render(life, "x")
         self.assertIn("flights to lisbon", page)
         self.assertIn("Packing list for Lisbon", page)
 
@@ -250,7 +250,7 @@ class Formats(unittest.TestCase):
         self.assertEqual(sorted(text for _, _, text in life.comments["2021-03"]), ["Happy birthday!", "So good", "Красота"])
         self.assertEqual(life.periods["2021-03"], ["2021-03-02", "2021-03-30"])
         self.assertEqual((life.read["Instagram stories"], life.read["comments I wrote"], life.read["periods (Flo)"]), (2, 3, 2))
-        page = lifekeeper.render(life, "x")
+        page = selfkeeper.render(life, "x")
         for text in ("stories (2)", "Лиссабон!", "Красота", "Mar 2, 2021, Mar 30, 2021"):
             self.assertIn(text, page)
 
@@ -260,7 +260,7 @@ class Formats(unittest.TestCase):
         root = self.root / "exports"  # the faces file sits next to the exports folder, so give it its own folder
         self.write("exports/photos/IMG_20210314_120000.jpg", b"not really a picture")
         self.write("exports/photos/IMG_20210320_090000.jpg", b"not really a picture")
-        with closing(sqlite3.connect(lifekeeper.faces_file(root))) as connection:  # what the faces add-on writes
+        with closing(sqlite3.connect(selfkeeper.faces_file(root))) as connection:  # what the faces add-on writes
             connection.executescript("""
                 CREATE TABLE faces(id INTEGER PRIMARY KEY, photo TEXT, person INTEGER);
                 CREATE TABLE names(face_id INTEGER PRIMARY KEY, name TEXT);
@@ -268,9 +268,9 @@ class Formats(unittest.TestCase):
                                          (3, 'photos/IMG_20210314_120000.jpg', 1), (4, 'photos/IMG_20210320_090000.jpg', 2);
                 INSERT INTO names VALUES (1, 'Anna'), (3, 'Leo');""")
             connection.commit()
-        life = lifekeeper.build(root, [])
+        life = selfkeeper.build(root, [])
         self.assertEqual(dict(life.photo_people["2021-03"]), {"Anna": 2, "Leo": 1})  # group 0 named through one face; group 2 unnamed
-        self.assertIn("<span class=k>in photos</span> Anna <span class=n>(2 photos)</span>", lifekeeper.render(life, "x"))
+        self.assertIn("<span class=k>in photos</span> Anna <span class=n>(2 photos)</span>", selfkeeper.render(life, "x"))
 
     def test_time_tracker(self):
         self.write("timelogger.csv", "Activity type,Duration,From,To,Comment,Tags\n"
@@ -282,7 +282,7 @@ class Formats(unittest.TestCase):
         self.assertEqual(round(life.hours["2021-03"]["Work"], 2), 15.5)
         self.assertEqual(round(life.hours["2021-03"]["Reading"], 2), 0.75)
         self.assertEqual(life.read["time tracker entries"], 3)
-        self.assertIn("Work <span class=n>(16 h)</span>", lifekeeper.render(life, "x"))
+        self.assertIn("Work <span class=n>(16 h)</span>", selfkeeper.render(life, "x"))
 
     def test_mood_diaries(self):
         self.write("daylio_export.csv", "full_date,date,weekday,time,mood,activities,note_title,note\n"
@@ -292,8 +292,8 @@ class Formats(unittest.TestCase):
         self.write("beans/2022.csv", "date,mood,icons,short_diary,sleeps\n2022.12.30,4,\"walk, tea\",A quiet day.,\n2022.12.31,5,,,\n")
         life = self.build()
         self.assertEqual(life.diary["2021-03"], [("2021-03-14", "Met someone at the party.")])
-        self.assertEqual(lifekeeper.mood_line(life.moods["2021-03"]), "mostly good <span class=n>(3 days)</span>")
-        self.assertEqual(lifekeeper.mood_line(life.moods["2022-12"]), "4.5 on average <span class=n>(2 days)</span>")
+        self.assertEqual(selfkeeper.mood_line(life.moods["2021-03"]), "mostly good <span class=n>(3 days)</span>")
+        self.assertEqual(selfkeeper.mood_line(life.moods["2022-12"]), "4.5 on average <span class=n>(2 days)</span>")
         self.assertEqual(life.diary["2022-12"], [("2022-12-30", "A quiet day.")])
         self.assertEqual(life.read["mood diary days"], 5)
 
@@ -312,10 +312,10 @@ class Formats(unittest.TestCase):
         life = self.build()
         self.assertEqual(life.steps["2024-03"], {"2024-03-01": 7000, "2024-03-03": 3100})  # the watch's 7,000, more than the phone's 6,500
         self.assertEqual(life.sleep["2024-03"], {"2024-03-02": 465})  # 3 h 30 min + 4 h 15 min asleep, not the 8 h 30 min in bed
-        self.assertEqual(lifekeeper.sleep_line(life.sleep["2024-03"]), "7 h 45 min a night on average (1 night)")
-        self.assertEqual(lifekeeper.steps_line(life.steps["2024-03"]), "5,050 steps a day on average (2 days)")
+        self.assertEqual(selfkeeper.sleep_line(life.sleep["2024-03"]), "7 h 45 min a night on average (1 night)")
+        self.assertEqual(selfkeeper.steps_line(life.steps["2024-03"]), "5,050 steps a day on average (2 days)")
         self.assertEqual((life.read["days of steps"], life.read["nights of sleep"]), (2, 1))
-        page = lifekeeper.render(life, "Test")
+        page = selfkeeper.render(life, "Test")
         self.assertIn("<span class=k>sleep</span> 7 h 45 min a night", page)
 
     def test_other_csv_files_are_left_alone(self):
@@ -324,13 +324,13 @@ class Formats(unittest.TestCase):
         self.assertFalse(life.moods or life.hours)
 
     def test_year_in_name(self):
-        self.assertEqual(lifekeeper.year_in_name("Albums/1977/scan 3.jpg"), "1977")
-        self.assertEqual(lifekeeper.year_in_name("1985 dacha.jpg"), "1985")
-        self.assertIsNone(lifekeeper.year_in_name("IMG_1943.jpg"))  # a camera number
-        self.assertIsNone(lifekeeper.year_in_name("e46141c79ac1903ee7b9f95a0915030d-360.jpg"))  # a hash holds no year
-        self.assertIsNone(lifekeeper.year_in_name("photo1984x.jpg"))  # glued to letters: not a year on its own
-        self.assertEqual(lifekeeper.year_in_name("archive_2007-2011/2008/November/Promo/Team/IMGA1.jpg"), "2008")  # deep, nearest year
-        self.assertIsNone(lifekeeper.year_in_name("archive_2007-2011/misc/IMGA2.jpg"))  # a span of years isn't one year
+        self.assertEqual(selfkeeper.year_in_name("Albums/1977/scan 3.jpg"), "1977")
+        self.assertEqual(selfkeeper.year_in_name("1985 dacha.jpg"), "1985")
+        self.assertIsNone(selfkeeper.year_in_name("IMG_1943.jpg"))  # a camera number
+        self.assertIsNone(selfkeeper.year_in_name("e46141c79ac1903ee7b9f95a0915030d-360.jpg"))  # a hash holds no year
+        self.assertIsNone(selfkeeper.year_in_name("photo1984x.jpg"))  # glued to letters: not a year on its own
+        self.assertEqual(selfkeeper.year_in_name("archive_2007-2011/2008/November/Promo/Team/IMGA1.jpg"), "2008")  # deep, nearest year
+        self.assertIsNone(selfkeeper.year_in_name("archive_2007-2011/misc/IMGA2.jpg"))  # a span of years isn't one year
 
     def test_sample_data_and_program_folders_are_left_out(self):
         # someone opens a whole downloaded copy of the project: the made-up demo and program folders stay out of their life
@@ -344,7 +344,7 @@ class Formats(unittest.TestCase):
         self.assertEqual(life.photos, {})
         self.assertEqual(life.skipped["files of the made-up sample data"], 1)
         self.assertEqual(life.skipped["files in program, cache or hidden folders"], 2)
-        sample = lifekeeper.build(self.root / "project" / "demo" / "exports", [])  # opened on its own, it reads as usual
+        sample = selfkeeper.build(self.root / "project" / "demo" / "exports", [])  # opened on its own, it reads as usual
         self.assertEqual(list(sample.notes), ["2020-05"])
 
     def test_broken_file_is_counted_not_skipped_silently(self):
@@ -357,7 +357,7 @@ class Formats(unittest.TestCase):
     def test_the_page(self):
         self.write("my_events.csv", "date,title,note\n2021-03-14,Met Leo,At a party\n")
         self.write("WhatsApp Chat with Leo.txt", "14.03.2021, 21:00 - Leo: hi\n14.03.2021, 21:01 - Me: hi!\n")
-        page = lifekeeper.render(self.build("Me"), "Test")
+        page = selfkeeper.render(self.build("Me"), "Test")
         self.assertIn("Met Leo", page)
         self.assertIn("Mar 14, 2021", page)
         self.assertIn("Leo", page)
@@ -368,19 +368,19 @@ class Formats(unittest.TestCase):
         japan = {"start": "2025-04-02", "days": 14, "places": ["Tokyo", "Kyoto", "Nara"]}
         weekend = {"start": "2025-05-03", "days": 1, "places": ["Oslo"]}
         months = ["2025-04", "2025-05"]
-        self.assertEqual(lifekeeper.where_lines(months, homes, [japan]), ["At home in Berlin.", "A trip to Tokyo and Kyoto, 14 days."])
-        self.assertEqual(lifekeeper.where_lines(months, homes, [weekend, japan]), ["At home in Berlin.", "Trips to Tokyo and Oslo."])
-        self.assertEqual(lifekeeper.where_lines(months, {"2025-04": "Vienna", "2025-05": "Berlin"}, []), ["At home in Vienna, then Berlin."])
-        self.assertEqual(lifekeeper.where_lines(["2024-01"], homes, [japan]), [])
+        self.assertEqual(selfkeeper.where_lines(months, homes, [japan]), ["At home in Berlin.", "A trip to Tokyo and Kyoto, 14 days."])
+        self.assertEqual(selfkeeper.where_lines(months, homes, [weekend, japan]), ["At home in Berlin.", "Trips to Tokyo and Oslo."])
+        self.assertEqual(selfkeeper.where_lines(months, {"2025-04": "Vienna", "2025-05": "Berlin"}, []), ["At home in Vienna, then Berlin."])
+        self.assertEqual(selfkeeper.where_lines(["2024-01"], homes, [japan]), [])
 
     def test_mostly_is_more_than_half_the_days(self):
         def said(**days):
-            return lifekeeper.mood_words([("2025-04-01", mood) for mood, n in days.items() for _ in range(n)]).split(" <")[0]
+            return selfkeeper.mood_words([("2025-04-01", mood) for mood, n in days.items() for _ in range(n)]).split(" <")[0]
         self.assertEqual(said(rad=5, meh=5, good=4), "as often very good as okay")
         self.assertEqual(said(good=8, meh=6), "mostly good")
         self.assertEqual(said(good=6, meh=4, rad=4), "most often good")
         self.assertEqual(said(good=2, meh=2, bad=2), "good, okay and bad, the same number of days each")
-        self.assertEqual(lifekeeper.mood_words([("a", "4"), ("b", "3,5")]).split(" <")[0], "3.8 on average")
+        self.assertEqual(selfkeeper.mood_words([("a", "4"), ("b", "3,5")]).split(" <")[0], "3.8 on average")
 
     def test_my_trips(self):
         self.write("notes/my_trips.csv", "from,until,note\n2023-06-02,2023-06-20,By train\n")
@@ -470,7 +470,7 @@ class Formats(unittest.TestCase):
         self.assertEqual(life.replies, [["2021-09-01", "Leo", "Movie tonight?", "slept through it", "2021-08-31"],
                                         ["2021-09-05", "Leo", "Lunch?", "yes"],
                                         ["2022-01-01", "Leo", "Almost", "happy new year!", "2021-12-31"]])
-        data = json.loads(json.dumps(lifekeeper.snapshot(life)))
+        data = json.loads(json.dumps(selfkeeper.snapshot(life)))
         self.assertEqual((data["replies"], data["their_days"]), (life.replies, True))
 
     def test_snapshot_for_the_phone(self):
@@ -481,7 +481,7 @@ class Formats(unittest.TestCase):
             archive.writestr("Takeout/Google Photos/IMG_1.jpg.json", json.dumps({
                 "photoTakenTime": {"timestamp": "1628935200"}, "geoData": {"latitude": 38.72, "longitude": -9.14}}))
         life = self.build("Me")
-        data = json.loads(json.dumps(lifekeeper.snapshot(life)))  # it survives being written and read as JSON
+        data = json.loads(json.dumps(selfkeeper.snapshot(life)))  # it survives being written and read as JSON
         self.assertEqual((data["lifekeeper"], data["version"]), ("snapshot", 1))
         self.assertEqual(data["notes"], [["2021-03", [["2021-03-14", "Met Leo", "At a party"]]]])
         self.assertEqual(data["people"][0][0], "Leo")
@@ -490,17 +490,17 @@ class Formats(unittest.TestCase):
         self.assertEqual(data["replies"], [["2021-03-14", "Leo", "hi", "hi!"]])  # for my twin
         self.assertEqual(data["chats"], [])  # a WhatsApp chat has no number
         many = [[f"20{n % 20:02d}-01-01", "Leo", "hi", str(n)] for n in range(50)]
-        self.assertEqual(lifekeeper.latest_replies(many, 3), [many[19], many[38], many[39]])  # the latest, in the order found
+        self.assertEqual(selfkeeper.latest_replies(many, 3), [many[19], many[38], many[39]])  # the latest, in the order found
 
 
 class Places(unittest.TestCase):
     def test_names(self):
-        self.assertEqual(lifekeeper.place_name(52.52, 13.40), "Berlin")
-        self.assertEqual(lifekeeper.place_name(52.42, 13.05), "Potsdam")  # a real town of its own, 30 km from Berlin
-        self.assertEqual(lifekeeper.place_name(52.47, 13.31), "Berlin")   # a suburb takes the big city's name
-        self.assertEqual(lifekeeper.place_name(38.70, -9.15), "Lisbon")
-        self.assertIsNone(lifekeeper.place_name(0, 0))  # 0,0 means "no location"
-        self.assertTrue(lifekeeper.place_name(-60.0, -40.0).endswith("°"))  # the ocean: no town anywhere near
+        self.assertEqual(selfkeeper.place_name(52.52, 13.40), "Berlin")
+        self.assertEqual(selfkeeper.place_name(52.42, 13.05), "Potsdam")  # a real town of its own, 30 km from Berlin
+        self.assertEqual(selfkeeper.place_name(52.47, 13.31), "Berlin")   # a suburb takes the big city's name
+        self.assertEqual(selfkeeper.place_name(38.70, -9.15), "Lisbon")
+        self.assertIsNone(selfkeeper.place_name(0, 0))  # 0,0 means "no location"
+        self.assertTrue(selfkeeper.place_name(-60.0, -40.0).endswith("°"))  # the ocean: no town anywhere near
 
     def test_visits_and_trips(self):
         located = {"Berlin": {f"2021-{m:02d}-{d:02d}": 1 for m in range(1, 13) for d in (3, 17)},
@@ -518,8 +518,8 @@ class Places(unittest.TestCase):
         self.assertEqual([month for month, town in home.items() if town == "Brno"], ["1990-01", "1990-02", "1990-03"])
         self.assertEqual(list(home), sorted(home))
         self.assertEqual(places.homes({}, [("Brno", "1990", "1990-02")]), {"1990-01": "Brno", "1990-02": "Brno"})
-        self.assertEqual(lifekeeper.span("2021-08-28", "2021-09-03"), "Aug 28 – Sep 3, 2021")
-        self.assertEqual(lifekeeper.span("2021-08-13", "2021-08-21"), "Aug 13–21, 2021")
+        self.assertEqual(selfkeeper.span("2021-08-28", "2021-09-03"), "Aug 28 – Sep 3, 2021")
+        self.assertEqual(selfkeeper.span("2021-08-13", "2021-08-21"), "Aug 13–21, 2021")
 
     def test_home_month_by_month(self):
         berlin = {f"{y}-{m:02d}-{d:02d}": 1 for y in (2020, 2021) for m in range(1, 13) for d in (3, 17)}

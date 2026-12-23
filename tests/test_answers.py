@@ -11,10 +11,10 @@ from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "toolkit" / "lifekeeper"))
+sys.path.insert(0, str(ROOT / "toolkit" / "selfkeeper"))
 sys.path.insert(0, str(ROOT / "tests"))
 import ask  # noqa: E402
-import lifekeeper  # noqa: E402
+import selfkeeper  # noqa: E402
 import mira_2025  # noqa: E402
 
 TODAY = "2026-12-13"
@@ -93,7 +93,7 @@ NO_SUMMARY = ["what did I do last Christmas", "what happened", "what have I been
 class Answers(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.found = ask.records(lifekeeper.build(str(mira_2025.folder()), []))
+        cls.found = ask.records(selfkeeper.build(str(mira_2025.folder()), []))
 
     def summary(self, question):
         said = ask.summary(self.found, question, TODAY)
@@ -139,7 +139,7 @@ class Answers(unittest.TestCase):
         month (Mira's data, and one made here)."""
         line = "Aug 17, 2025 · chat · Grandpa, Aug 16, 2025: “Love you, sweetheart” Me: “Love you too, Grandpa”"
         self.assertIn(line, [ask.line(record) for record in self.found])
-        life = lifekeeper.Life([])
+        life = selfkeeper.Life([])
         life.conversation("Leo", [("2021-08-31", False, "Movie tonight?", 0), ("2021-09-01", True, "slept through it", 30000)])
         found = ask.records(life)
         self.assertEqual(ask.line(found[0]), "Sep 1, 2021 · chat · Leo, Aug 31, 2021: “Movie tonight?” Me: “slept through it”")

@@ -55,7 +55,7 @@ known traps: Meta's exports store text as UTF-8 read as Latin-1 (re-encode it); 
 dates; the same photos sit in several folders.
 
 ### 5. First look
-Run Selfkeeper (`toolkit/lifekeeper/lifekeeper.py exports --out derived/life.html`). Show them the page. The gaps and
+Run Selfkeeper (`toolkit/selfkeeper/selfkeeper.py exports --out derived/life.html`). Show them the page. The gaps and
 surprises tell you where to go next.
 
 ### 6. Catalog everything
@@ -91,7 +91,7 @@ manager and on paper. Run a restore test with them, and write the restore steps 
 ### 12. Ask (optional)
 If they want to ask questions of their archive: search first, cite every sentence, show nothing that cites nothing,
 check numbers against the cited sources, and start every question from their checked timeline and own career account.
-See step 9 of `docs/approach.md`. For what the page shows, `toolkit/lifekeeper/ask.py` already does this.
+See step 9 of `docs/approach.md`. For what the page shows, `toolkit/selfkeeper/ask.py` already does this.
 
 ## How to work with them
 

@@ -12,7 +12,7 @@ Mira Novak is a made-up person. Her exports in [`exports/`](exports/) are genera
 Open [`life.html`](life.html) to see the result, or make it again:
 
 ```
-python toolkit/lifekeeper/lifekeeper.py demo/exports --out demo/life.html
+python toolkit/selfkeeper/selfkeeper.py demo/exports --out demo/life.html
 ```
 
 To make the exports again (they come out the same every time, on any computer):

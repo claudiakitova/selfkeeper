@@ -24,12 +24,12 @@ from collections import Counter
 from datetime import date, timedelta
 from pathlib import Path
 
-try:  # installed with pip: part of the lifekeeper package
-    from . import danger, lifekeeper, moods as diary_moods, words as ru
+try:  # installed with pip: part of the selfkeeper package
+    from . import danger, selfkeeper, moods as diary_moods, words as ru
 except ImportError:  # run as a script from this folder
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import danger  # noqa: E402
-    import lifekeeper  # noqa: E402
+    import selfkeeper  # noqa: E402
     import moods as diary_moods  # noqa: E402
     import words as ru  # noqa: E402
 
@@ -136,22 +136,22 @@ def records(life, chats=True):
                         "moods": days})
     for month, nights in life.sleep.items():
         if nights:
-            add(month, "sleep", "Slept " + lifekeeper.sleep_line(nights))
+            add(month, "sleep", "Slept " + selfkeeper.sleep_line(nights))
     for month, days in life.steps.items():
         if days:
-            add(month, "steps", lifekeeper.steps_line(days))
+            add(month, "steps", selfkeeper.steps_line(days))
     for person, card in life.people.items():
-        add(card["first"], "person", f"{person}: first message {lifekeeper.when(card['first'])}, last message "
-                                     f"{lifekeeper.when(card['last'])}, {card['messages']:,} messages")
+        add(card["first"], "person", f"{person}: first message {selfkeeper.when(card['first'])}, last message "
+                                     f"{selfkeeper.when(card['last'])}, {card['messages']:,} messages")
     for month, people in life.talk.items():
         add(month, "messages", "Messages with " + top(people, 6))
     if life.located:
-        for place, start, end in home_runs(lifekeeper.places.homes(life.located, life.told_homes)):
-            add(start, "home", f"Home in {place}, {lifekeeper.when(start)} to {lifekeeper.when(end)}")
+        for place, start, end in home_runs(selfkeeper.places.homes(life.located, life.told_homes)):
+            add(start, "home", f"Home in {place}, {selfkeeper.when(start)} to {selfkeeper.when(end)}")
     for trip in life.trips:
         add(trip["start"], "trip", f"Trip to {', '.join(trip['places'][:6])}"
             + (f" ({', '.join(trip['countries'][:3])})" if trip["countries"] else "")
-            + f", {lifekeeper.span(trip['start'], trip['end'])}, {trip['days']} days, {trip['photos']:,} photos"
+            + f", {selfkeeper.span(trip['start'], trip['end'])}, {trip['days']} days, {trip['photos']:,} photos"
             + (f": {trip['note']}" if trip["note"] else ""))
     for month, people in life.photo_people.items():
         add(month, "photos", "In photos with " + top(people, 6))
@@ -171,7 +171,7 @@ def records(life, chats=True):
 
 
 def line(record):
-    return f"{lifekeeper.when(record['day'])} · {record['kind']} · {text_of(record)}"
+    return f"{selfkeeper.when(record['day'])} · {record['kind']} · {text_of(record)}"
 
 
 def text_of(record):
@@ -180,7 +180,7 @@ def text_of(record):
     if not record.get("wrote"):
         return record["text"]
     who, rest = record["text"].split(": “", 1)
-    return f"{who}, {lifekeeper.when(record['wrote'])}: “{rest}"
+    return f"{who}, {selfkeeper.when(record['wrote'])}: “{rest}"
 
 
 # ---------- search ----------
@@ -1892,7 +1892,7 @@ def main():
     elif args.ollama:
         write = lambda system, prompt: ollama(system, prompt, args.ollama)  # noqa: E731
 
-    found = records(lifekeeper.build(args.exports, args.me), chats=not args.gemini)  # other people's words stay on this computer
+    found = records(selfkeeper.build(args.exports, args.me), chats=not args.gemini)  # other people's words stay on this computer
     if not found:
         sys.exit("Nothing with a date was found. Check that the folder holds your exports (see docs/download-your-data).")
 

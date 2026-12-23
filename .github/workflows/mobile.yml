@@ -4,9 +4,9 @@ name: iphone-app
 # Python toolkit, so the fixtures are made again from the toolkit here and the app is tested against them.
 on:
   push:
-    paths: ["mobile/**", "toolkit/lifekeeper/**", "tests/**", "demo/**", ".github/workflows/mobile.yml"]
+    paths: ["mobile/**", "toolkit/selfkeeper/**", "tests/**", "demo/**", ".github/workflows/mobile.yml"]
   pull_request:
-    paths: ["mobile/**", "toolkit/lifekeeper/**", "tests/**", "demo/**", ".github/workflows/mobile.yml"]
+    paths: ["mobile/**", "toolkit/selfkeeper/**", "tests/**", "demo/**", ".github/workflows/mobile.yml"]
 
 jobs:
   test:

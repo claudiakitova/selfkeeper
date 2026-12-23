@@ -25,7 +25,7 @@ import time
 import urllib.parse
 from pathlib import Path
 
-try:  # installed with pip: part of the lifekeeper package
+try:  # installed with pip: part of the selfkeeper package
     from . import qr
 except ImportError:  # run as a script from this folder
     import qr

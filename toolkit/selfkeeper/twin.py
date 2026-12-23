@@ -7,7 +7,7 @@
     python twin.py EXPORTS --ollama gemma3                     # keep talking, one message per line
 
 It reads the same exports as Selfkeeper. From my chats with one person at a time it takes every reply I wrote, with the
-message before it (lifekeeper.py: Life.conversation). For a new message it finds the messages most like it and shows what
+message before it (selfkeeper.py: Life.conversation). For a new message it finds the messages most like it and shows what
 I answered. A model, when there is one, gets those replies, a few counted notes on how I write, and the records of my life
 that match (ask.py), and drafts the next reply. A sentence with a date or a number it wasn't given is left out. Nothing
 is trained and nothing leaves this computer: the only model is one that Ollama runs here. The phone does the same with its
@@ -20,13 +20,13 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-try:  # installed with pip: part of the lifekeeper package
-    from . import ask, danger, lifekeeper, words as ru
+try:  # installed with pip: part of the selfkeeper package
+    from . import ask, danger, selfkeeper, words as ru
 except ImportError:  # run as a script from this folder
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import ask  # noqa: E402
     import danger  # noqa: E402
-    import lifekeeper  # noqa: E402
+    import selfkeeper  # noqa: E402
     import words as ru  # noqa: E402
 
 SYSTEM = (
@@ -518,8 +518,8 @@ def other_language(examples, message):
 def shown(pair):
     said, reply = pair["said"].replace("\n", " / "), pair["reply"].replace("\n", " / ")
     if pair.get("wrote"):  # they wrote the day before: each side with its own day
-        return f"  {lifekeeper.when(pair['wrote'])} · {pair['person']}: {said}\n      Me, {lifekeeper.when(pair['day'])}: {reply}"
-    return f"  {lifekeeper.when(pair['day'])} · {pair['person']}: {said}\n      Me: {reply}"
+        return f"  {selfkeeper.when(pair['wrote'])} · {pair['person']}: {said}\n      Me, {selfkeeper.when(pair['day'])}: {reply}"
+    return f"  {selfkeeper.when(pair['day'])} · {pair['person']}: {said}\n      Me: {reply}"
 
 
 def main():
@@ -536,7 +536,7 @@ def main():
             stream.reconfigure(encoding="utf-8", errors="replace")
     if not Path(args.exports).is_dir():
         sys.exit(f"Not a folder: {args.exports}")
-    life = lifekeeper.build(args.exports, args.me)
+    life = selfkeeper.build(args.exports, args.me)
     found, records = pairs(life), ask.records(life, chats=False)  # my replies are already here, as examples
     if not found:
         sys.exit("No replies of yours were found. Your twin learns from chats with one person at a time: Telegram, WhatsApp, "

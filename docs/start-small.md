@@ -30,7 +30,7 @@ Day 4: put it together. Make one folder, say `my-archive/exports/`, and unpack e
 Day 5: first look. Run Selfkeeper on it:
 
 ```
-python toolkit/lifekeeper/lifekeeper.py my-archive/exports --out my-archive/life.html
+python toolkit/selfkeeper/selfkeeper.py my-archive/exports --out my-archive/life.html
 ```
 
 The page shows your years month by month: where you were, your trips, who you talked to most, what you posted. Empty months show you what's missing.

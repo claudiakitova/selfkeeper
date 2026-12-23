@@ -23,11 +23,11 @@ import urllib.request
 from contextlib import closing
 from pathlib import Path
 
-try:  # installed with pip: part of the lifekeeper package
-    from . import lifekeeper
+try:  # installed with pip: part of the selfkeeper package
+    from . import selfkeeper
 except ImportError:  # run as a script from this folder
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    import lifekeeper  # noqa: E402
+    import selfkeeper  # noqa: E402
 
 MODELS = {
     "face_detection_yunet_2023mar.onnx": (
@@ -67,7 +67,7 @@ def models():
 
 
 def connect(root):
-    connection = sqlite3.connect(lifekeeper.faces_file(root), timeout=60)
+    connection = sqlite3.connect(selfkeeper.faces_file(root), timeout=60)
     connection.executescript("""
         CREATE TABLE IF NOT EXISTS faces(id INTEGER PRIMARY KEY, photo TEXT NOT NULL, x INTEGER, y INTEGER, w INTEGER, h INTEGER,
                                          score REAL, embedding BLOB NOT NULL, crop BLOB NOT NULL, person INTEGER);
@@ -98,7 +98,7 @@ def scan(root, me=(), progress=print, limit=None):
     recognizer = cv2.FaceRecognizerSF.create(str(recognizer_file), "")
     opened = []
     try:
-        life = lifekeeper.read_all(root, list(me), opened)
+        life = selfkeeper.read_all(root, list(me), opened)
         with closing(connect(root)) as connection:
             done = {row[0] for row in connection.execute("SELECT photo FROM scanned")}
             todo = sorted(photo for photo in life.photo_files if photo not in done)[:limit]

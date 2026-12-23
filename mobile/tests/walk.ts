@@ -1,4 +1,4 @@
-// A folder of exports as the toolkit walks it (lifekeeper.py: entries): files in Python's path order, zips opened,
+// A folder of exports as the toolkit walks it (selfkeeper.py: entries): files in Python's path order, zips opened,
 // program, cache and hidden folders and the made-up sample data left out. The tests feed the result to readFiles.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';

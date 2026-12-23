@@ -1,4 +1,4 @@
-// Copies of the same service that overlap, counted once: toolkit/lifekeeper/copies.py in TypeScript, and the two must
+// Copies of the same service that overlap, counted once: toolkit/selfkeeper/copies.py in TypeScript, and the two must
 // agree (tests/newer.test.ts reads the same files with both).
 //
 // I download my data again every year or so, and the new copy holds most of the old one. The old one can't simply go: the

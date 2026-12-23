@@ -8,8 +8,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "toolkit" / "lifekeeper"))
-import lifekeeper  # noqa: E402
+sys.path.insert(0, str(ROOT / "toolkit" / "selfkeeper"))
+import selfkeeper  # noqa: E402
 import think  # noqa: E402
 
 
@@ -54,13 +54,13 @@ class Think(unittest.TestCase):
                          ["Two weeks in Japan, and I want to stay forever.", "I value quiet mornings."])
 
     def test_mira(self):
-        mind = think.thinking(think.ask.records(lifekeeper.build(str(ROOT / "demo" / "exports"), [])))
+        mind = think.thinking(think.ask.records(selfkeeper.build(str(ROOT / "demo" / "exports"), [])))
         self.assertIn("I left Corner Books", [choice["text"] for choice in mind["choices"]])  # a sentence, not a shop's name
         self.assertNotIn("Left Corner Books", [choice["text"] for choice in mind["choices"]])
         self.assertEqual(think.mattering(mind), [])  # one line about Japan isn't shown as what matters to me
 
     def test_the_demo_page_has_how_i_think(self):
-        page = lifekeeper.render(lifekeeper.build(str(ROOT / "demo" / "exports"), []), "Mira")
+        page = selfkeeper.render(selfkeeper.build(str(ROOT / "demo" / "exports"), []), "Mira")
         self.assertIn("<h2>How I think</h2>", page)
         self.assertIn("“I want to lead projects of my own, and Lumen lets me.”", page)
 

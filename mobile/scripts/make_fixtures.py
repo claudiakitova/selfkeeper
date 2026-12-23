@@ -3,11 +3,11 @@
 
     python3 mobile/scripts/make_fixtures.py
 
-The phone app's places, dates, timeline, export readers, Ask, How I think and the twin are a port of toolkit/lifekeeper.
+The phone app's places, dates, timeline, export readers, Ask, How I think and the twin are a port of toolkit/selfkeeper.
 These fixtures are what the original says for thousands of locations, made-up years of travel, every format its own
 tests check, the demo person's exports, the questions asked about her and the messages sent to her twin, so a test fails
 the moment the two disagree; and the same for a small made-up life in Russian (tests/russian_life.py). Run it again after
-changing places.py, lifekeeper.py, ask.py, answers.py, words.py, think.py or twin.py, and commit the result.
+changing places.py, selfkeeper.py, ask.py, answers.py, words.py, think.py or twin.py, and commit the result.
 """
 import base64
 import csv
@@ -23,7 +23,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "toolkit" / "lifekeeper"))
+sys.path.insert(0, str(ROOT / "toolkit" / "selfkeeper"))
 sys.path.insert(0, str(ROOT / "tests"))
 import ask  # noqa: E402
 import mira_2025  # noqa: E402
@@ -33,7 +33,7 @@ import words  # noqa: E402
 import think  # noqa: E402
 import twin  # noqa: E402
 import well  # noqa: E402
-import lifekeeper  # noqa: E402
+import selfkeeper  # noqa: E402
 import places  # noqa: E402
 
 OUT = ROOT / "mobile" / "tests" / "fixtures"
@@ -59,7 +59,7 @@ def towns():
         lat, lon = round(lat, 5), round(lon, 5)
         found = places.town_at(lat, lon)
         cases.append({"lat": lat, "lon": lon, "found": None if found is None else {"name": found[0], "country": found[1], "km": found[2]},
-                      "label": places.place_label(lat, lon), "name": lifekeeper.place_name(lat, lon)})
+                      "label": places.place_label(lat, lon), "name": selfkeeper.place_name(lat, lon)})
     return cases
 
 
@@ -127,22 +127,22 @@ def journeys():
 
 def dates():
     days = ["2019-03-14", "2021-08-13", "2021-08-21", "2021-08-28", "2021-09-03", "2021-12-30", "2022-01-02", "2000-02-29", "1987-07-04"]
-    return {"when": {value: lifekeeper.when(value) for value in days + ["2019-03", "2019", "1999-12"]},
-            "span": [[a, b, lifekeeper.span(a, b)] for a in days for b in days if a <= b]}
+    return {"when": {value: selfkeeper.when(value) for value in days + ["2019-03", "2019", "1999-12"]},
+            "span": [[a, b, selfkeeper.span(a, b)] for a in days for b in days if a <= b]}
 
 
 def demo_photos():
     """The demo person's photos (Google Takeout, with .json next to each) as the phone would see them: a day and a place.
     What the page makes of them: photos and places by month, and trips with her own notes."""
     exports = MIRA
-    photos, life = [], lifekeeper.Life([])
+    photos, life = [], selfkeeper.Life([])
     with zipfile.ZipFile(exports / "takeout-20250901T000000Z-001.zip") as archive:
         names = set(archive.namelist())
         for name in sorted(names):
             if not name.endswith(".jpg") or name + ".json" not in names:
                 continue
             sidecar = json.loads(archive.read(name + ".json"))
-            day, lat, lon = lifekeeper.photo_info(name, None, sidecar)
+            day, lat, lon = selfkeeper.photo_info(name, None, sidecar)
             photos.append({"id": name.rsplit("/", 1)[1], "day": day, "lat": lat, "lon": lon})
             life.photo(day, lat, lon)
     notes = []
@@ -156,7 +156,7 @@ def demo_photos():
 
 def dump(life):
     """What the files said, every list and count in its order: the toolkit's snapshot without its header and photo counts."""
-    data = lifekeeper.snapshot(life)
+    data = selfkeeper.snapshot(life)
     for key in ("lifekeeper", "version", "made", "photo_months", "countries"):
         data.pop(key)
     return data
@@ -164,17 +164,17 @@ def dump(life):
 
 def demo_snapshot():
     """The demo person's snapshot, as the toolkit writes it for the iPhone app (the date it was made is fixed)."""
-    return dict(lifekeeper.snapshot(lifekeeper.build(MIRA, [])), made="2026-01-01")
+    return dict(selfkeeper.snapshot(selfkeeper.build(MIRA, [])), made="2026-01-01")
 
 
 def formats():
     """Every case the toolkit's own format tests check (tests/test_page.py, and the small ones of tests/test_newer.py): the
-    files each test writes, and what the toolkit read from them. The tests are run with lifekeeper.build watched, so new tests are picked up by themselves."""
+    files each test writes, and what the toolkit read from them. The tests are run with selfkeeper.build watched, so new tests are picked up by themselves."""
     import unittest
     sys.path.insert(0, str(ROOT / "tests"))
     import test_newer
     import test_page
-    cases, current, real_build = [], [None], lifekeeper.build
+    cases, current, real_build = [], [None], selfkeeper.build
 
     def watched(root, me):
         life = real_build(root, me)
@@ -183,7 +183,7 @@ def formats():
         cases.append({"test": current[0], "me": list(me), "files": files, "life": dump(life)})
         return life
 
-    lifekeeper.build = watched
+    selfkeeper.build = watched
     try:
         for test in (test for tests in (test_page.Formats, test_newer.Small) for test in unittest.defaultTestLoader.loadTestsFromTestCase(tests)):
             current[0] = test.id().rsplit(".", 1)[-1]
@@ -192,7 +192,7 @@ def formats():
             if result.errors or result.failures:
                 raise SystemExit(f"{current[0]} failed: {(result.errors or result.failures)[0][1]}")
     finally:
-        lifekeeper.build = real_build
+        selfkeeper.build = real_build
     return cases
 
 
@@ -208,15 +208,15 @@ def newer():
                     path = Path(folder) / f"{n} {copy}" / path
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.write_bytes(data.encode("utf-8"))
-            life = lifekeeper.build(folder, [])
+            life = selfkeeper.build(folder, [])
         out.append({"name": name, "copies": order, "life": dump(life)})
     with tempfile.TemporaryDirectory() as folder:
         for path, data in copies["june"].items():
             path = Path(folder) / path
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data.encode("utf-8"))
-        june = lifekeeper.build(folder, [])
-    return {"copies": copies, "cases": out, "june snapshot": dict(lifekeeper.snapshot(june), made="2026-06-14")}
+        june = selfkeeper.build(folder, [])
+    return {"copies": copies, "cases": out, "june snapshot": dict(selfkeeper.snapshot(june), made="2026-06-14")}
 
 
 def demo_now():
@@ -226,7 +226,7 @@ def demo_now():
 
 def demo_life(folder=MIRA):
     """The demo person's whole folder of exports, as the toolkit reads it: everything the files say, and her trips."""
-    life = lifekeeper.build(folder, [])
+    life = selfkeeper.build(folder, [])
     return {"life": dump(life), "trips": life.trips,
             "months": {month: {"photos": life.photos[month], "places": list(life.places[month].items())} for month in sorted(life.photos)}}
 
@@ -309,7 +309,7 @@ def demo_ask():
     """Ask on the demo person's life: every record ask.py makes from her exports, the ones it finds for each question (by
     their place in that list), the words and dates it reads in a question, its typos, the sentence from the records'
     numbers (answers.py) with the records behind it, what a model is sent, and how a model's answer is checked. The phone makes its records from the same downloads and photos, so the two lists must be the same."""
-    found = ask.records(lifekeeper.build(MIRA, []))
+    found = ask.records(selfkeeper.build(MIRA, []))
     place = {id(record): n for n, record in enumerate(found)}
     numbered = lambda records: [place[id(record)] for record in records]  # noqa: E731
     questions = asked(found, QUESTIONS, TODAY)
@@ -340,7 +340,7 @@ def demo_ask():
 
 def demo_think():
     """How I think on the demo person's life (think.py): her big choices with why, and what matters to her."""
-    return think.thinking(ask.records(lifekeeper.build(MIRA, [])))
+    return think.thinking(ask.records(selfkeeper.build(MIRA, [])))
 
 
 MESSAGES = [("See you at 7?", None), ("see you at seven?", "Leo Hart"), ("Как ты, дочка?", None), ("did you eat?", None), ("❤️", None),
@@ -371,7 +371,7 @@ def demo_twin():
     """The twin on the demo person's chats (twin.py): for each message, the words it's read as and her replies to the
     messages most like it (by their place in the list of her replies); her latest replies; how she writes; what a
     model is sent, whole and cut to a phone's size; and how a model's reply is checked."""
-    life = lifekeeper.build(MIRA, [])
+    life = selfkeeper.build(MIRA, [])
     found, records = twin.pairs(life), ask.records(life, chats=False)
     place = {id(pair): n for n, pair in enumerate(found)}
     numbered = lambda pairs: [place[id(pair)] for pair in pairs]  # noqa: E731
@@ -402,10 +402,10 @@ def demo_well():
     for moods in ({"2024-01": [("2024-01-0%d" % day, "good") for day in range(1, 6)]},
                   {f"2023-{month:02d}": [(f"2023-{month:02d}-{day:02d}", str(1 + (month * day) % 5).replace("3", "3,5")) for day in range(1, 8)] for month in range(1, 10)},
                   {f"2022-{month:02d}": [(f"2022-{month:02d}-{day:02d}", ("Rad", " meh ", "so-so", "AWFUL", "ok")[(month + day) % 5]) for day in range(1, 9)] for month in range(1, 8)}):
-        life = lifekeeper.Life([])
+        life = selfkeeper.Life([])
         life.moods.update(moods)
         cases.append({"moods": [[month, [list(day) for day in days]] for month, days in moods.items()], "well": well.well(life)})
-    return {"demo": well.well(lifekeeper.build(MIRA, [])), "cases": cases}
+    return {"demo": well.well(selfkeeper.build(MIRA, [])), "cases": cases}
 
 
 def zip64():

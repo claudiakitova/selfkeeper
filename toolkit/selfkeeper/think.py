@@ -14,12 +14,12 @@ import sys
 from datetime import date
 from pathlib import Path
 
-try:  # installed with pip: part of the lifekeeper package
-    from . import ask, lifekeeper
+try:  # installed with pip: part of the selfkeeper package
+    from . import ask, selfkeeper
 except ImportError:  # run as a script from this folder
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import ask  # noqa: E402
-    import lifekeeper  # noqa: E402
+    import selfkeeper  # noqa: E402
 
 # where I speak in my own voice (AI chats are left out: their titles are made by the AI)
 VOICE = ("my note", "diary", "Facebook post", "Instagram post", "X post", "Instagram story", "comment", "Keep note")
@@ -132,21 +132,21 @@ def main():
     parser = argparse.ArgumentParser(description="How I think, in my own words: my big choices and what matters to me.")
     parser.add_argument("exports", help="the folder with your exports (the same one Selfkeeper reads)")
     args = parser.parse_args()
-    found = ask.records(lifekeeper.build(args.exports, []))
+    found = ask.records(selfkeeper.build(args.exports, []))
     mind = thinking(found)
     if not mind["choices"] and not mind["values"]:
         print("Your notes, diary and posts don't say yet what you chose or what matters to you.")
         return
     print("My big choices:")
     for choice in mind["choices"]:
-        print(f"  {lifekeeper.when(choice['day'])} · {choice['text']}")
+        print(f"  {selfkeeper.when(choice['day'])} · {choice['text']}")
         for why in choice["why"]:
-            print(f"      \"{why['text']}\" ({lifekeeper.when(why['day'])}, {why['kind']})")
+            print(f"      \"{why['text']}\" ({selfkeeper.when(why['day'])}, {why['kind']})")
     values = mattering(mind)
     if values:
         print("\nWhat matters to me:")
     for value in values:
-        print(f"  \"{value['text']}\" ({lifekeeper.when(value['day'])}, {value['kind']})")
+        print(f"  \"{value['text']}\" ({selfkeeper.when(value['day'])}, {value['kind']})")
 
 
 if __name__ == "__main__":
