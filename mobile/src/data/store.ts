@@ -1,11 +1,13 @@
 // What the app keeps, as small JSON files in its own folder on the phone. Nothing is sent anywhere.
 // Each save writes a new file and then puts it in place, so a phone that dies mid-save keeps the old one. Saves of one
-// file take turns, and reading waits for them: the rules, and why, are in core/saving.ts.
+// file take turns, and reading waits for them: the rules, and why, are in core/saving.ts. What came from Health stays out
+// of the phone's iCloud backup: Health keeps its own.
 
 import { Directory, File, Paths } from 'expo-file-system';
 import { Image } from 'expo-image';
 import { Platform } from 'react-native';
 
+import { phoneRecords } from '../../modules/phone-records';
 import { keeper, type Disk } from '../core/saving.ts';
 
 const web = Platform.OS === 'web'; // only for looking at the screens in a browser: kept in the browser
@@ -22,6 +24,7 @@ const phone: Disk = {
     if (!dir.exists) dir.create({ intermediates: true, idempotent: true });
     const next = new File(dir, file);
     next.create({ overwrite: true });
+    if (file.startsWith('health.')) await phoneRecords?.leaveOutOfBackup(next.uri); // before a word of it is in, or not at all
     await next.write(text);
   },
   async move(from, to) {

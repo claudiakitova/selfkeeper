@@ -5,6 +5,7 @@
 import { addMonths, NOT_REACH } from './today.ts';
 import { count, dayNumber, joined, when } from './dates.ts';
 import { realName } from './copies.ts';
+import { comesByItself } from './itself.ts';
 import { kindWords } from './me.ts';
 import type { FileLife, Reply } from './readers.ts';
 import { SOURCES, type SourceState } from './sources.ts';
@@ -73,8 +74,10 @@ export function holdings(files: FileLife, added: AddedFile[], today: string, mar
   const dayAdded = new Map(added.map((file) => [file.label, file.added]));
   const out: Holding[] = [];
   for (const { id, name, reads } of SERVICES) {
-    const kinds = reads.filter((what) => files.held.has(what));
-    if (!kinds.length && !reads.some((what) => (files.read.get(what) ?? 0) > 0)) continue;
+    // what this phone brings by itself needs no newer copy
+    const asks = reads.filter((what) => !comesByItself(files.itself, what));
+    const kinds = asks.filter((what) => files.held.has(what));
+    if (!kinds.length && !asks.some((what) => (files.read.get(what) ?? 0) > 0)) continue;
     let [first, last, furthest, latest]: (string | null)[] = [null, null, null, null];
     let reach = '';
     let from: string | null = null;

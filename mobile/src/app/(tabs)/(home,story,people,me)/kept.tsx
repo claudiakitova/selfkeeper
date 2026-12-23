@@ -17,7 +17,7 @@ import { Fold, Section, useLargeText } from '../../../ui/me/parts';
 import { useColors, type Hue } from '../../../ui/theme';
 
 export default function Kept() {
-  const { life, usesPhotos, checklist, locked } = useLife();
+  const { life, usesPhotos, checklist, locked, phone, source } = useLife();
   const c = useColors();
   const large = useLargeText(); // with large text the words get the whole width
   const kinds = useMemo(() => (life ? keptKinds(life) : []), [life]);
@@ -32,6 +32,7 @@ export default function Kept() {
       <Card>
         <Step icon="archive" tint="book" title="Where my life is kept" large={large}>
           <T kind="small">{staysWords(android)}</T>
+          {phone.on.health && source === 'mine' ? <T kind="small">What comes from Health on this phone is left out of that copy.</T> : null}
           <T kind="small">No account, no ads and no tracking.</T>
           <T kind="small" soft>
             {android

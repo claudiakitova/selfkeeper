@@ -15,8 +15,9 @@ import { alsoIn, building, inWords, showBar, toldLine, type Part } from '../../.
 import { holdings } from '../../../core/newer.ts';
 import { canWaitLine, ending, isAgain, itsIn, putOffUntil, round, waitingFor, worthLook } from '../../../core/renew.ts';
 import { SOURCES, type Source } from '../../../core/sources.ts';
-import { ItsIn, NothingNow, PhotosRow, ReadingCard, ReadyCard, ServiceCard, ServiceRows, StartCard, WaitingRows } from '../../../ui/add/again';
+import { ItsIn, NothingNow, ReadingCard, ReadyCard, ServiceCard, ServiceRows, StartCard, WaitingRows } from '../../../ui/add/again';
 import { askToRemove, CameIn, StoppedFiles } from '../../../ui/add/cards';
+import { ComesByItself } from '../../../ui/add/phone';
 import { Asking, DidIAsk, InRow, LOOK, PhotosCard, ReadingNow, SourceCard, useAsking } from '../../../ui/add/service';
 import { goTo } from '../../../ui/go';
 import { Button, Card, Group, IconTile, Label, Screen, T } from '../../../ui/kit';
@@ -185,6 +186,7 @@ export default function More() {
             />
           </>
         ) : null}
+        {started ? null : <ComesByItself photos={usesPhotos} />}
         {waiting.length && !started ? (
           <>
             <Label>Waiting for a copy</Label>
@@ -212,11 +214,11 @@ export default function More() {
             <WaitingRows asked={waiting} add={canAdd} last={last} />
           </>
         ) : null}
-        {usesPhotos || now.fresh.length ? (
+        {started ? <ComesByItself photos={usesPhotos} /> : null}
+        {now.fresh.length ? (
           <>
             <Label>Up to date</Label>
             <Group>
-              {usesPhotos ? <PhotosRow last={!now.fresh.length} /> : null}
               <ServiceRows services={now.fresh} done add={canAdd} last={last} />
             </Group>
           </>
@@ -304,6 +306,8 @@ export default function More() {
       ) : null}
 
       {addFile}
+
+      <ComesByItself photos={false} />
 
       {groups.map(({ stage, parts }) => stage === 'in' ? (
         <Fold key={stage} icon="check" tint="book" title={STAGES.find((s) => s.stage === stage)!.title} detail={inNames(parts)}>

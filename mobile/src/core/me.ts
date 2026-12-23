@@ -6,6 +6,7 @@ import { inCare } from './chapters.ts';
 import { count, joined, thousands, when } from './dates.ts';
 import type { Life, MonthView, Person } from './life.ts';
 import { firstNames } from './about.ts';
+import { PHONE_EVENTS, PHONE_MOODS, PHONE_PERIODS } from './itself.ts';
 import type { Mine } from './mine.ts';
 import type { SoFar } from './moments.ts';
 import { isGone } from './people.ts';
@@ -201,6 +202,7 @@ const KINDS: Record<string, { one: string; many: string; from: string; app?: str
   'Instagram stories': { one: 'Instagram story', many: 'Instagram stories', from: 'Instagram', has: (m) => m.stories.length > 0 },
   'comments I wrote': { one: 'comment I wrote', many: 'comments I wrote', from: 'Facebook and Instagram', has: (m) => m.comments.length > 0 },
   'calendar events': { one: 'calendar event', many: 'calendar events', from: 'Google Calendar, in my Google copy', has: (m) => m.calendar.length > 0 },
+  [PHONE_EVENTS]: { one: 'event from my calendar', many: 'events from my calendar', from: 'the calendar on this phone', app: 'calendar', has: (m) => m.calendar.length > 0 },
   'songs played (Spotify)': { one: 'song played', many: 'songs played', from: 'Spotify', has: (m) => m.music.length > 0 },
   'YouTube videos watched': { one: 'YouTube video watched', many: 'YouTube videos watched', from: 'YouTube, in my Google copy' },
   'Netflix titles watched': { one: 'episode or film watched on Netflix', many: 'episodes and films watched on Netflix', from: 'Netflix' },
@@ -212,13 +214,18 @@ const KINDS: Record<string, { one: string; many: string; from: string; app?: str
   'AI chats': { one: 'chat with ChatGPT', many: 'chats with ChatGPT', from: 'ChatGPT', has: (m) => m.asked.length > 0 },
   'time tracker entries': { one: 'entry from my time tracker', many: 'entries from my time tracker', from: 'my time tracker app', app: 'time tracker', has: (m) => m.hours.length > 0 },
   'mood diary days': { one: 'day in my mood diary', many: 'days in my mood diary', from: 'my mood diary app', app: 'mood diary', has: (m) => m.moods.length > 0 },
+  [PHONE_MOODS]: { one: 'day with a mood', many: 'days with a mood', from: 'Apple Health', app: 'health', has: (m) => m.moods.length > 0 },
   'nights of sleep': { one: 'night of sleep', many: 'nights of sleep', from: 'Apple Health', app: 'health', has: (m) => m.sleep.size > 0 },
   'days of steps': { one: 'day of steps', many: 'days of steps', from: 'Apple Health or Google Fit', app: 'health', has: (m) => m.steps.size > 0 },
   'periods (Flo)': { one: 'period', many: 'periods', from: 'Flo', app: 'Flo', has: (m) => m.periods.length > 0 },
+  [PHONE_PERIODS]: { one: 'period', many: 'periods', from: 'Apple Health', app: 'health', has: (m) => m.periods.length > 0 },
   'LinkedIn positions': { one: 'job on LinkedIn', many: 'jobs on LinkedIn', from: 'LinkedIn', has: (m) => m.work.length > 0 },
   'notes of my own': { one: 'note of my own', many: 'notes of my own', from: 'what I wrote myself', app: 'me', has: (m) => m.notes.length > 0 },
   'replies I wrote': { one: 'reply I wrote', many: 'replies I wrote', from: 'my chats' },
 };
+
+/** The kinds of a copy that this phone can bring too, under a name of their own. */
+const OVERLAPS = ['calendar events', 'mood diary days', 'periods (Flo)'];
 
 /** The kinds that run day after day: where they stop matters, since an answer about a later month can't use them. */
 const RUNNING = ['nights of sleep', 'days of steps', 'mood diary days', 'time tracker entries', 'location history files', 'songs played (Spotify)'];
@@ -262,9 +269,18 @@ export function keptKinds(life: Life): KeptKind[] {
   const order = Object.keys(KINDS);
   read.sort((a, b) => (order.includes(a[0]) ? order.indexOf(a[0]) : order.length) - (order.includes(b[0]) ? order.indexOf(b[0]) : order.length));
   const covered = spans(life, read.map(([what]) => what));
+  // my months hold what the phone brought and what my copies have together: here each says how far it goes itself
+  const own = (what: string): [string, string] | undefined => {
+    const phone = life.itself?.get(what);
+    const held = life.itself?.size && OVERLAPS.includes(what) ? life.held.get(what) : undefined;
+    const files = phone && life.held.get(what);
+    const [first, last] = phone ?? (held ? [held.first, held.last] : []);
+    if (!first || !last) return undefined;
+    return [(files && files.first < first ? files.first : first).slice(0, 7), (files && files.last > last ? files.last : last).slice(0, 7)];
+  };
   return read.map(([what, n]) => {
     const kind = Object.hasOwn(KINDS, what) ? KINDS[what] : undefined;
-    const span = covered.get(what) ?? null;
+    const span = own(what) ?? covered.get(what) ?? null;
     const words = `${thousands(n)} ${kind ? (n === 1 ? kind.one : kind.many) : what}`;
     return { what, line: span ? `${words}, ${spanWords(span)}` : words, span, from: kind ? `From ${kind.from}` : '' };
   });

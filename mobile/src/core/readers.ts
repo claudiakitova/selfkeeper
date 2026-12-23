@@ -141,6 +141,7 @@ export class FileLife {
   computer: { made: string; held: boolean; file?: string } | null = null; // the file from my computer: its day, false when an older Selfkeeper made it, and its name
   singly = new Map<string, string[]>(); // person → the downloads with my WhatsApp chat with them: WhatsApp gives one chat at a time
   renamed = new Map<string, string>(); // another name a chat had in one of its copies → the person it is with
+  itself = new Map<string, [first: string, last: string]>(); // what this phone brings by itself (phone.ts) → from when to when
   numbers = new Map<string, string>(); // a service and its own number for a chat → who it is with (from a snapshot): the name there can be another
   /** only while reading */
   about: SaidAbout | null = null;
@@ -530,7 +531,7 @@ const TWICE = /\s*\(\d{1,2}\)$/;
 
 /** The chat's name from its file, or null. iPhone exports (_chat.txt) carry it on their folder, or on the zip they came in
  * ("WhatsApp Chat - Sam.zip"). */
-function whatsappChatName(name: string): string | null {
+export function whatsappChatName(name: string): string | null {
   for (const candidate of [stemOf(name), parentName(name).replace(TWICE, '').replace(/\.zip$/i, '')]) {
     for (const pattern of CHAT_NAME) {
       const match = pattern.exec(candidate.trim().replace(TWICE, ''));

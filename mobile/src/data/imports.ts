@@ -173,6 +173,17 @@ export function clearLeftovers(list: Download[] | null, never?: string): void {
   void Image.clearDiskCache().catch(() => undefined);
 }
 
+/** Files other apps sent here land in the app's own inbox. Each is a copy, and goes once I have answered for it. */
+export function clearShared(): void {
+  if (Platform.OS !== 'ios') return;
+  try {
+    const inbox = new Directory(Paths.document, 'Inbox');
+    for (const one of inbox.exists ? inbox.list() : []) one.delete();
+  } catch {
+    // nothing there, or gone already
+  }
+}
+
 export async function loadReading(): Promise<Reading> {
   return readingFrom(await load<unknown>('reading', NOT_READING));
 }

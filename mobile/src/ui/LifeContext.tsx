@@ -6,6 +6,7 @@ import { Alert, AppState, Platform } from 'react-native';
 
 import { localDay } from '../core/dates.ts';
 import { buildLife, shownNotes, withoutChanged, type Home, type Life, type Note, type PhotoRecord } from '../core/life.ts';
+import { withPhone } from '../core/phone.ts';
 import type { Towns } from '../core/places.ts';
 import { bump, FileLife, lifeFromJson, lifeToJson, READERS, readFiles } from '../core/readers.ts';
 import { sampleFromJson } from '../core/sample.ts';
@@ -14,12 +15,14 @@ import { whatIsNew, withoutArrived, type Newer } from '../core/newer.ts';
 import type { PutOff } from '../core/renew.ts';
 import { aboutFile, again, atStart, NOT_READING, outdated, readSafely, readsAtStart, waits, type Reading, type Stopped } from '../core/reading.ts';
 import type { SourceState } from '../core/sources.ts';
-import type { File } from 'expo-file-system';
+import { File } from 'expo-file-system';
+import * as Linking from 'expo-linking';
 
 import { isLifeFile, type ComputerLink } from '../core/link.ts';
 import {
   addDownload,
   clearLeftovers,
+  clearShared,
   downloadFiles,
   fetchFromComputer,
   forgetDownload,
@@ -41,6 +44,7 @@ import { carryOver, hideJoined, joinSame, saidAbout, sameText, withMaybeGone } f
 import { loadTowns } from '../data/towns';
 import { goTo } from './go';
 import { setLook, type Look } from './theme';
+import { usePhone, type Phone } from './usePhone';
 
 /** What came of adding files: what they added, and what went wrong, a sentence each. */
 export type Adding = {
@@ -123,7 +127,11 @@ type Value = {
   addDownloads: () => Promise<Adding | null>;
   /** The file from Send to my phone on a computer. */
   addFromComputer: (link: ComputerLink) => Promise<Adding>;
+  /** A file sent here from another app ("Selfkeeper" in its share sheet), by its place in the app's own inbox. */
+  addShared: (uri: string) => Promise<Adding>;
   removeDownload: (id: string) => Promise<void>;
+  /** Health and my calendar, which come in by themselves once they are on; off in the made-up life */
+  phone: Phone;
   stops: Stops;
   /** reads again, with one of the files the app closed at, or (no id) the ones that were waiting; what went wrong, or null */
   tryAgain: (id?: string) => Promise<string | null>;
@@ -191,6 +199,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   const [today, setToday] = useState(() => localDay(Date.now()));
   const [prefs, setPrefs] = useState<Prefs>({ look: 'phone', newestFirst: false, lock: false, name: '', ownWords: null, later: {}, opened: null }); // oldest first, like Claudia's timeline
   const prefsNow = useRef(prefs);
+  const { phone, from: fromPhone, start: startPhone, refresh: refreshPhone, forget: forgetPhone } = usePhone();
 
   const changePrefs = useCallback((change: Partial<Prefs>) => {
     const next = { ...prefsNow.current, ...change };
@@ -344,6 +353,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         load<Partial<Prefs>>('prefs', {}),
         load<Mine>('mine', {}),
         loadReading(),
+        startPhone(),
       ]);
       const chosen: Prefs = {
         look: looks.look === 'dark' || looks.look === 'light' ? looks.look : 'phone',
@@ -387,6 +397,9 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         setStops(state);
       }
       clearLeftovers(list, wasReading.at?.id);
+      // a file another app sent and I never answered for goes, unless this start is what it came with
+      const opened = await Linking.getInitialURL().catch(() => 'unknown');
+      if (!opened || !/^(file:|unknown)/.test(opened)) clearShared();
       if (cached) {
         filesNow.current = lifeFromJson(cached);
         setFiles(filesNow.current);
@@ -401,6 +414,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         } else setMode('ready');
       } else if (now.source === 'sample') setMode('ready');
       else setMode('welcome');
+      void refreshPhone();
       if (wasReading.at) {
         // no name here: this shows over the lock too, and a file's name can say who I talk to
         Alert.alert('Selfkeeper closed while it was reading a file', 'It opened without that file. Everything it read before is here.', [
@@ -420,19 +434,23 @@ export function LifeProvider({ children }: { children: ReactNode }) {
       setProblem(String(error));
       setMode('welcome');
     });
-  }, [inTurn, keepStops, read, readDownloads]);
+  }, [inTurn, keepStops, read, readDownloads, refreshPhone, startPhone]);
 
-  // Coming back to the app (after taking photos, or changing access in Settings): check for new photos.
+  // Coming back to the app (after taking photos, or changing access in Settings): check for new photos, and for what is
+  // new in Health and my calendar.
   useEffect(() => {
     const subscription = AppState.addEventListener('change', async (state) => {
-      if (state === 'active') setToday(localDay(Date.now()));
+      if (state === 'active') {
+        setToday(localDay(Date.now()));
+        void refreshPhone();
+      }
       if (state !== 'active' || settings.source !== 'mine' || !settings.photos) return;
       const now = await photoAccess();
       setAccess(now);
       if (now === 'all' || now === 'limited') read(false, settings);
     });
     return () => subscription.remove();
-  }, [read, settings]);
+  }, [read, refreshPhone, settings]);
 
   const startWithPhotos = useCallback(async () => {
     setProblem(null);
@@ -556,6 +574,8 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     [addThese],
   );
 
+  const addShared = useCallback((uri: string) => addThese([new File(uri)]), [addThese]);
+
   const removeDownload = useCallback(
     (id: string) => {
       const deleted = sinceDeleted();
@@ -612,7 +632,8 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   const usesPhotos = sample || (settings.source === 'mine' && settings.photos);
   const photos = sample ? SAMPLE.photos : usesPhotos ? photoList : NO_PHOTOS;
   const keptNotes = sample ? sampleNotes : myNotes; // with the ones that stand instead of a file's note
-  const allFiles = sample ? SAMPLE.files : files;
+  const mineFiles = useMemo(() => withPhone(files, fromPhone), [files, fromPhone]);
+  const allFiles = sample ? SAMPLE.files : mineFiles;
   // two names I said are one person are one person everywhere (core/same.ts); a string, so the life is rebuilt only
   // when a join changes
   const words = sample ? sampleWords : myWords;
@@ -720,6 +741,8 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     setStops(NOT_READING);
     await forgetEverything();
     clearLeftovers(null); // the picker's copies too, if any were left
+    clearShared();
+    forgetPhone();
     // how the app looks and its lock stay; my name and my own sentences are part of what is forgotten
     prefsNow.current = { ...prefsNow.current, name: '', ownWords: null, later: {}, opened: null };
     setPrefs(prefsNow.current);
@@ -736,7 +759,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     setSampleNotes([]);
     setSampleHomes([]);
     setMode('welcome');
-  }, []);
+  }, [forgetPhone]);
 
   const readAgain = useCallback(() => read(true, settings), [read, settings]);
 
@@ -780,7 +803,9 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     readAgain,
     addDownloads,
     addFromComputer,
+    addShared,
     removeDownload,
+    phone,
     stops: stopsShown,
     tryAgain,
     dropLost,
