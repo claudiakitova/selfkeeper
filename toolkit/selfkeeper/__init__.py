@@ -1,3 +1,3 @@
 """Selfkeeper: one page of your life from the data you already have, and answers from your own records."""
 
-__version__ = "0.2.1"
+__version__ = "0.2.2"
