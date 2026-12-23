@@ -225,11 +225,27 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
   return answer(parts.join(' '), '', lines);
 }
 
-/** A question about my year ahead to offer under the field, once there is something to guess from. */
-export const futureQuestion = (ahead: Ahead): string | null => (ahead.guesses.length + (ahead.stay?.people.length ?? 0) >= 3 ? `What will my ${ahead.year} be like?` : null);
+/** The questions about what comes next that there is something to answer with, the whole year first. */
+export function futureQuestions(ahead: Ahead): string[] {
+  const people = ahead.stay?.people ?? [];
+  if (ahead.guesses.length + people.length < 3) return [];
+  return [
+    `What will my ${ahead.year} be like?`,
+    ...(people.length > 2 ? ['Who will I still be writing to next year?'] : []),
+    ...(people.length ? [`What will I be doing in ${Number(ahead.year) + 3}?`] : []),
+    ...(people.some(({ chance }) => chance < 0.65) ? ['Who am I losing touch with?'] : []),
+    ...(ahead.guesses.some((g) => g.kind === 'year' && g.what === 'photos') ? [`How many photos will I take in ${ahead.year}?`] : []),
+  ];
+}
 
-/** Today's questions with one about my year ahead as the last of three: the app is for what comes next as well as what was. */
-export function withAhead(questions: string[], ahead: Ahead): string[] {
-  const next = futureQuestion(ahead);
+/** One of them to offer under the field: another each time I open the app (`turn`). */
+export function futureQuestion(ahead: Ahead, turn = 0): string | null {
+  const all = futureQuestions(ahead);
+  return all.length ? all[turn % all.length] : null;
+}
+
+/** Today's questions with one about what comes next as the last of three: the app is for that as well as for what was. */
+export function withAhead(questions: string[], ahead: Ahead, turn = 0): string[] {
+  const next = futureQuestion(ahead, turn);
   return next ? [...questions.slice(0, 2), next] : questions;
 }

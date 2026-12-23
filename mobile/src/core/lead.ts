@@ -24,7 +24,7 @@ import { theirDay, type TheirDay } from './theirday.ts';
 import type { Ahead } from './ahead.ts';
 import type { Pair } from './twin.ts';
 import { kinOf, kinWords } from './kin.ts';
-import { aboutLiving, atOnce, known, type Titles } from './known.ts';
+import { aboutLiving, atOnce, known, type Titles, type Told } from './known.ts';
 import { isEveryday, namedPlainly } from './meant.ts';
 import { mentions, shortName } from './person.ts';
 import { askedOfMe, canSay, formsOf, them } from './whose.ts';
@@ -47,6 +47,8 @@ export type LeadLife = {
   pairs: Pair[];
   /** my digital self's guesses about the year ahead, worked out when a question asks for them (future.ts) */
   guessed?: () => Ahead;
+  /** what I was already told when I asked for something I forgot (known.ts: forgotten) */
+  told?: Told;
 };
 
 /** Where the answer comes from, said in a small line under it. */

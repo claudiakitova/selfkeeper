@@ -18,7 +18,7 @@ import { SOURCES, type Source } from '../../../core/sources.ts';
 import { ItsIn, NothingNow, ReadingCard, ReadyCard, ServiceCard, ServiceRows, StartCard, WaitingRows } from '../../../ui/add/again';
 import { askToRemove, CameIn, StoppedFiles } from '../../../ui/add/cards';
 import { ComesByItself } from '../../../ui/add/phone';
-import { Asking, DidIAsk, InRow, LOOK, PhotosCard, ReadingNow, SourceCard, useAsking } from '../../../ui/add/service';
+import { Asking, Steps, InRow, LOOK, PhotosCard, ReadingNow, SourceCard, useAsking } from '../../../ui/add/service';
 import { goTo } from '../../../ui/go';
 import { Button, Card, Group, IconTile, Label, Screen, T } from '../../../ui/kit';
 import { android } from '../../../ui/device';
@@ -81,7 +81,7 @@ export default function More() {
             </T>
           </View>
           <Asking.Provider value={asking}>
-            <DidIAsk />
+            <Steps source={askedFor} read={onTimeline(askedFor)} add={canAdd} last={last} />
           </Asking.Provider>
         </Card>
       ) : null}

@@ -18,7 +18,7 @@ import { useLife } from '../LifeContext';
 import { Bar, useLargeText } from '../me/parts';
 import { hue, useColors, type Hue } from '../theme';
 import { Link, Memory } from '../today/Memory';
-import { Asking, DidIAsk, LOOK, Notes, openerOf, Steps, useOpenSource } from './service';
+import { Asking, DidIAsk, LOOK, Notes, openerOf, Steps, Straight, useOpenSource } from './service';
 
 const look = (id: string): [IconName, Hue] => LOOK[id] ?? ['download', 'plain'];
 
@@ -123,7 +123,6 @@ function AgainSteps({ service, plain, add, last, onSkip }: { service: Service; p
   const open = useOpenSource();
   const [every, setEvery] = useState(false);
   const { source, holding } = service;
-  if (asking?.id === source.id) return <DidIAsk />;
   const short = againSteps(source, holding, android);
   const skip = onSkip ? <Link title="Skip it this time" hint="Puts it under These can wait for three months" onPress={onSkip} /> : null;
   if (every || !short) {
@@ -142,6 +141,7 @@ function AgainSteps({ service, plain, add, last, onSkip }: { service: Service; p
   const asks = asksForIt(source) && !source.computer;
   return (
     <View style={{ gap: 10 }}>
+      {asking?.id === source.id ? <DidIAsk /> : null}
       <T kind="small">{`${chats || 'I did this before.'} ${short.where}:`}</T>
       {short.steps.map((step, i) => (
         <View key={step} style={{ flexDirection: 'row', gap: 8 }}>
@@ -154,6 +154,7 @@ function AgainSteps({ service, plain, add, last, onSkip }: { service: Service; p
         </View>
       ))}
       {opener ? <Button title={opener.title} kind={plain ? 'plain' : 'primary'} onPress={() => open(source)} /> : null}
+      {opener?.straight ? <Straight source={source} step={opener.straight.again} onPress={() => open(source, true)} /> : null}
       {asks ? (
         <T kind="tiny" soft>{`${source.asked!.says} The file comes later${source.email ? ', by email' : ''}.`}</T>
       ) : (

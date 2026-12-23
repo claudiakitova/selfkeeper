@@ -22,6 +22,7 @@ import { MODEL_NAME, modelStatus, PHONE_CHARS, writeOnPhone, type ModelStatus } 
 import { answer, examples, goneSaid, type Entry } from '../../../core/ask.ts';
 import { guessingDay } from '../../../core/ahead.ts';
 import { firstAnswer, lifeToAsk } from '../../../core/asked.ts';
+import { asksForgotten, type Told } from '../../../core/known.ts';
 import { futureQuestion } from '../../../core/future.ts';
 import { myName } from '../../../core/me.ts';
 import { marksOf } from '../../../core/mywords.ts';
@@ -72,10 +73,12 @@ function spoken(reply: Reply | undefined): string | undefined {
 }
 
 const NONE: Entry[] = [];
+/** What I was told when I asked for something I forgot, while the app is open: it begins somewhere else each time. */
+const TOLD: Told = { from: Math.random(), lines: new Set() };
 
 export default function Ask() {
   const given = useLocalSearchParams<{ q?: string; listen?: string; reply?: string; say?: string; first?: string }>();
-  const { life, files, notes, source, me, myNameTyped, mine, setMine, saveNote } = useLife();
+  const { life, files, notes, source, me, myNameTyped, mine, setMine, saveNote, opens } = useLife();
   const c = useColors();
   const insets = useSafeAreaInsets();
   const header = useHeaderHeight();
@@ -95,16 +98,16 @@ export default function Ask() {
   const leadLife = useMemo<LeadLife | null>(() => {
     if (!life) return null;
     const name = source === 'sample' ? SAMPLE_PERSON : myName(myNameTyped ? [myNameTyped] : me, files.me);
-    return lifeToAsk({ life, files, notes, mine, today, name, records: sharedRecords(files, life, notes), pairs: replies, guessFrom: guessingDay(today, source === 'sample', life.people) });
+    return { ...lifeToAsk({ life, files, notes, mine, today, name, records: sharedRecords(files, life, notes), pairs: replies, guessFrom: guessingDay(today, source === 'sample', life.people) }), told: TOLD };
   }, [life, files, notes, mine, today, replies, source, me, myNameTyped]);
   const found = leadLife?.found ?? NONE;
   const tries = useMemo(
     () => {
       if (!life) return [];
-      const ahead = leadLife?.guessed ? futureQuestion(leadLife.guessed()) : null; // one about my year ahead
+      const ahead = leadLife?.guessed ? futureQuestion(leadLife.guessed(), opens) : null; // one about what comes next
       return [...examples(life, source === 'sample' ? 'When did I meet Leo?' : undefined, found, marks), ...(ahead ? [ahead] : [])];
     },
-    [life, source, found, marks, leadLife],
+    [life, source, found, marks, leadLife, opens],
   );
   // my replies are already here, as what I answered before: the lines of my life come without the chat lines
   const lines = useMemo(() => (life ? sharedRecords(files, life, notes, false) : []), [life, files, notes]);
@@ -298,6 +301,7 @@ export default function Ask() {
   // nor do "I don't know yet" and what my own words settle: the closest lines' months have nothing to do with "who am I"
   const more = useMemo(() => {
     const first = lastAsked?.reply;
+    if (lastAsked && first?.kind === 'answer' && asksForgotten(lastAsked.question)) return [lastAsked.question]; // another one
     if (!lastAsked || first?.kind === 'held' || first?.kind === 'help' || first?.kind === 'unknown' || (first?.kind === 'answer' && first.sure)) return [];
     return followUps(found, lastAsked, marks);
   }, [found, lastAsked, marks]);

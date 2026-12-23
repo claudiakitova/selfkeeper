@@ -9,7 +9,7 @@ import { buildLife, homeRuns } from '../src/core/life.ts';
 import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
 import {
-  anotherQuestion, askKey, askLife, cardToday, changeAnswer, dataEnd, finished, doneToday, doneWith, FIXED, questionById, gapQuestions, homeSpan, landing, LATER_DAYS, NO_LIFE, pickQuestion, putOff, SETTLED,
+  anotherQuestion, askKey, begunIn, askLife, cardToday, changeAnswer, dataEnd, finished, doneToday, doneWith, FIXED, questionById, gapQuestions, homeSpan, landing, LATER_DAYS, NO_LIFE, pickQuestion, putOff, SETTLED,
   titled, toldAs, toldSoFar, typedYear, typingFor, undoPutOff, withAnswerTyping, withoutAnswerTyping, yearProblem, type AskLife, type Question,
 } from '../src/core/questions.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
@@ -45,6 +45,19 @@ test('the same question all day, and never a queue: once I deal with today’s, 
   assert.deepEqual(doneToday(irene, mine, TODAY), { question: fixed('born'), outcome: 'answered', words: 'Brno, 1990' });
   assert.equal(doneToday(irene, mine, '2026-12-14'), null);
   assert.notEqual(day('2026-12-14', mine), 'born');
+});
+
+test('another question each time I open the app, but one I began to answer waits for me', () => {
+  for (const a of [irene, NO_LIFE]) {
+    const said = Array.from({ length: 6 }, (_, turn) => pickQuestion(a, {}, TODAY, turn)!.id);
+    assert.equal(said[0], 'born');
+    for (let i = 1; i < said.length; i++) assert.notEqual(said[i], said[i - 1], said.join());
+    assert.ok(new Set(said).size >= 4, said.join());
+  }
+  const typing = withAnswerTyping({}, 'grew-up', 'In Br', '1990');
+  assert.deepEqual(begunIn(typing), ['grew-up']);
+  for (let turn = 0; turn < 6; turn++) assert.equal(pickQuestion(irene, {}, TODAY, turn, begunIn(typing))?.id, 'grew-up');
+  assert.notEqual(pickQuestion(irene, answer({}, fixed('grew-up'), 'Brno'), TODAY, 0, ['grew-up'])?.id, 'grew-up');
 });
 
 test('"Not today" brings it back after a week; "I’d rather not say" never; either can be taken back', () => {

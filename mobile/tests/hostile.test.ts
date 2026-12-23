@@ -211,6 +211,17 @@ test('a draft for one person has nothing of someone who died, is kept out, or a 
   assert.deepEqual(linesFor(lines, 'Leo Hart', marks, (name) => (name === 'Grandpa' ? ['Gramps'] : [])).map((one) => one.text), ['Bread']);
 });
 
+test('something I forgot: another line each time I ask, and from the start again once all were told', async () => {
+  const at = hostile();
+  const notes: Entry[] = Array.from({ length: 30 }, (_, i) => ({ day: `2015-${String(1 + (i % 12)).padStart(2, '0')}-${String(1 + i).padStart(2, '0').replace(/^(29|30)$/, '28')}`, kind: 'diary', text: `Bread and soup again${'!'.repeat(i)}` }));
+  const life = { ...at, found: [...at.found, ...notes].sort((a, b) => a.day.localeCompare(b.day)), told: { from: 0.3, lines: new Set<string>() } };
+  const said: string[] = [];
+  for (let i = 0; i < 20; i++) said.push(await firstLine('Tell me something I forgot', life));
+  assert.equal(new Set(said).size, 20);
+  assert.ok([...life.told.lines].every((one) => /^[\d -]+$/.test(one)), 'none of my words are kept for it');
+  for (let i = 0; i < 60; i++) assert.match(await firstLine('Tell me something else I forgot', life), /wrote: /);
+});
+
 test('"Who is X" stays quick in a life of 45,000 lines', async () => {
   const at = hostile();
   const things = ['Bread and soup with Will', 'A walk by the river', 'May came by, we talked', 'Leo Hart fixed the lamp', 'Rain all day, I read', 'A Berg sent a map'];

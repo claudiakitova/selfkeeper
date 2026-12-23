@@ -1,7 +1,7 @@
-// One question a day: the app asks me what my phone never saw (where I was born, where I grew up, my grandparents,
+// One question at a time: the app asks me what my phone never saw (where I was born, where I grew up, my grandparents,
 // school, my first job) and what my own life leaves out (a year with nothing in it, years with no home known, someone I
-// wrote to a lot without a word on who they are to me, a trip with no note). One question all day, chosen from the
-// date; never one I answered or said I'd rather not; never about a year or month I marked to handle with care, never
+// wrote to a lot without a word on who they are to me, a trip with no note). Another each day and each time I open
+// the app; never one I answered or said I'd rather not; never about a year or month I marked to handle with care, never
 // about someone I keep quiet, and never by itself about someone I said has died (only when I open the question page and
 // ask for another). Never about this year, or a year my data hasn't finished. My answer is kept as my own words and goes where it belongs: a note in its year, a home in
 // Where I lived (offered, one tap), who someone is to me on their page.
@@ -281,9 +281,10 @@ function closed(q: Question, mine: Mine, today: string): boolean {
 export const answered = (mine: Mine) => saidUnder(mine, 'answer:').length;
 
 /**
- * Today's question, the same all day:
+ * The question for now: another each day and each time I open the app (`turn`, 0 the first time), except that one I began
+ * to answer (`begun`) waits for me:
  * - the first three come first, in order (born, grew up, my people), until I've answered three, so the first answers
- *   show in My story at once; with people in my chats, the third is who the one I wrote to most is to me (their page);
+ *   show in My story at once, and every other time I open the app one of the rest comes instead; with people in my chats, the third is who the one I wrote to most is to me (their page);
  * - then, with no data, the fixed ones; with data, gaps on even days and fixed ones on odd days, the other kind when one
  *   runs out. Gaps take turns by kind (home, year, person, trip); a home comes first within its kind, the longest first;
  * - never one answered, refused, or put off in the last week; "Who do I miss?" waits until I've answered SETTLED
@@ -292,35 +293,39 @@ export const answered = (mine: Mine) => saidUnder(mine, 'answer:').length;
  *   That question comes only when I open the question page and ask for another (anotherQuestion).
  * Null when there's nothing left to ask.
  */
-export function pickQuestion(a: AskLife, mine: Mine, today: string): Question | null {
+export function pickQuestion(a: AskLife, mine: Mine, today: string, turn = 0, begun: string[] = []): Question | null {
   const settled = answered(mine) >= SETTLED;
   const open = (q: Question) => !closed(q, mine, today) && (settled || !q.heavy) && !aboutGone(q, mine);
-  const gaps = gapQuestions(a, mine, today).filter(open);
-  const topPerson = gaps.find((q) => q.kind === 'person');
+  const gapsOpen = gapQuestions(a, mine, today).filter(open);
+  const half = begun.length ? [...FIXED.filter(open), ...gapsOpen].find((q) => begun.includes(q.id)) : null;
+  if (half) return half;
+  const topPerson = gapsOpen.find((q) => q.kind === 'person');
   // the first three only while I've answered fewer than three: after that, the rest take turns
   const firsts = FIXED.filter((q) => q.first && open(q) && answered(mine) < 3)
     .map((q) => (q.first === 3 && topPerson ? topPerson : q))
     .sort((x, y) => (x.first ?? 3) - (y.first ?? 3));
-  if (firsts.length) return firsts[0];
-  const fixed = FIXED.filter(open);
-  const n = dayNumber(today);
-  const turn = Math.floor(n / 2);
+  if (firsts.length && turn % 2 === 0) return firsts[(turn / 2) % firsts.length];
+  // between the first three come the others, so none is asked twice in a row
+  const others = [FIXED.filter(open), gapsOpen].map((some) => some.filter((q) => !firsts.includes(q)));
+  const [fixed, gaps] = others.some((some) => some.length) ? others : [firsts, []];
+  const n = dayNumber(today) + turn;
+  const pair = Math.floor(n / 2);
   const gap = (): Question | null => {
     const kinds: Question['kind'][] = ['home', 'year', 'person', 'trip'];
     for (let i = 0; i < kinds.length; i++) {
-      const of = gaps.filter((q) => q.kind === kinds[(turn + i) % kinds.length]);
+      const of = gaps.filter((q) => q.kind === kinds[(pair + i) % kinds.length]);
       if (!of.length) continue;
       if (of[0].kind === 'home') return of[0];
       if (of[0].kind === 'year') {
         const sparse = of.filter((q) => q.words.startsWith('What do I remember'));
         const from = sparse.length ? sparse : of;
-        return from[turn % from.length];
+        return from[pair % from.length];
       }
-      return of[turn % Math.min(of.length, 5)];
+      return of[pair % Math.min(of.length, 5)];
     }
     return null;
   };
-  const fixedOne = () => (fixed.length ? fixed[turn % fixed.length] : null);
+  const fixedOne = () => (fixed.length ? fixed[pair % fixed.length] : null);
   const hasData = a.years.some((y) => y.items) || a.people.length > 0;
   if (!hasData) return fixedOne() ?? gap();
   return n % 2 === 0 ? (gap() ?? fixedOne()) : (fixedOne() ?? gap());
@@ -350,10 +355,10 @@ export function anotherQuestion(a: AskLife, mine: Mine, today: string, seen: str
  * dealt with today is about someone who has died (I asked for it on the question page), Me shows nothing: it stays on
  * the page where I chose it.
  */
-export function cardToday(a: AskLife, mine: Mine, today: string): { done: NonNullable<ReturnType<typeof doneToday>> } | { ask: Question } | null {
+export function cardToday(a: AskLife, mine: Mine, today: string, turn = 0, begun: string[] = []): { done: NonNullable<ReturnType<typeof doneToday>> } | { ask: Question } | null {
   const done = doneToday(a, mine, today);
   if (done) return aboutGone(done.question, mine) ? null : { done };
-  const ask = pickQuestion(a, mine, today);
+  const ask = pickQuestion(a, mine, today, turn, begun);
   return ask ? { ask } : null;
 }
 
@@ -439,6 +444,9 @@ const yearOf = (id: string) => `${id}:year`;
 export function typingFor(typing: Typing, id: string): { words: string; year: string } {
   return { words: typed(typing, id) ?? '', year: typed(typing, yearOf(id)) ?? '' };
 }
+
+/** The questions I began to answer and haven't kept. */
+export const begunIn = (typing: Typing): string[] => Object.keys(typing).filter((key) => !key.endsWith(':year'));
 
 /** The typing after I type in this question's fields; the other questions' typing is left as it was. */
 export const withAnswerTyping = (typing: Typing, id: string, words: string, year: string): Typing =>

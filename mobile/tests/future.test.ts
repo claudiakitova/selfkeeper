@@ -9,7 +9,7 @@ import { gunzipSync } from 'node:zlib';
 import { keep, lookAhead } from '../src/core/ahead.ts';
 import { records } from '../src/core/ask.ts';
 import { firstAnswer, lifeToAsk } from '../src/core/asked.ts';
-import { futureQuestion, withAhead, yearAsked } from '../src/core/future.ts';
+import { futureQuestion, futureQuestions, withAhead, yearAsked } from '../src/core/future.ts';
 import { buildLife, type Note } from '../src/core/life.ts';
 import type { Mine } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
@@ -132,10 +132,13 @@ test('questions about my past go on to the search', async () => {
   }
 });
 
-test('one of the three questions on Me is about my year ahead', () => {
+test('one of the three questions on Me is about what comes next, another each time I open the app', async () => {
   const life = buildLife(photos, [], [], towns, files);
   const ahead = lookAhead(life, files, {}, '2026-12-01');
   assert.equal(futureQuestion(ahead), 'What will my 2027 be like?');
+  assert.notEqual(futureQuestion(ahead, 1), futureQuestion(ahead, 0));
+  assert.ok(futureQuestions(ahead).length >= 4);
+  for (const question of futureQuestions(ahead)) assert.equal((await ask(question)).kind, 'answer', question);
   assert.deepEqual(withAhead(['a', 'b', 'c'], ahead), ['a', 'b', 'What will my 2027 be like?']);
   assert.deepEqual(withAhead(['a', 'b', 'c'], { ...ahead, guesses: [], stay: null }), ['a', 'b', 'c']);
 });

@@ -47,7 +47,7 @@ const joinedRu = (items: string[]) => (items.length < 2 ? items.join('') : `${it
 const MY_NAME = re(`${B}what(?:['’]?s|\\s+is|\\s+was)\\s+my\\s+(?:full\\s+|own\\s+)?name${E}|${B}(?:do\\s+you\\s+know\\s+)?my\\s+name\\s*\\?|${B}как\\s+меня\\s+зовут${E}|${B}мо[её]\\s+имя${E}`);
 const WHO_AM_I = re(`^\\s*(?:so\\s+)?who\\s+am\\s+i(?:\\s+(?:really|again|now|anyway))?\\s*[?.!]*$|^\\s*tell\\s+me\\s+(?:about\\s+(?:me|myself)|who\\s+i\\s+am)\\s*[?.]*$|^\\s*what\\s+do\\s+you\\s+know\\s+about\\s+me${E}|^\\s*(?:а\\s+)?кто\\s+я(?:\\s+така[яй])?\\s*[?.]*$|^\\s*расскажи\\s+(?:мне\\s+)?обо\\s+мне\\s*[?.]*$|^\\s*что\\s+ты\\s+знаешь\\s+обо\\s+мне${E}`);
 const MY_AGE = re(`${B}how\\s+old\\s+am\\s+i${E}|${B}(?:what(?:['’]?s|\\s+is)\\s+)?my\\s+age${E}|${B}what\\s+year\\s+was\\s+i\\s+born${E}|${B}when\\s+was\\s+i\\s+born${E}|${B}сколько\\s+мне\\s+(?:сейчас\\s+)?лет${E}|${B}мой\\s+возраст${E}|${B}когда\\s+я\\s+родил(?:ась|ся)${E}|${B}в\\s+каком\\s+году\\s+я\\s+родил(?:ась|ся)${E}`);
-const FORGOT = re(`${B}(?:something|anything)\\s+(?:about\\s+(?:me|myself)\\s+)?(?:that\\s+)?i(?:['’]?ve|\\s+have|\\s+may\\s+have|\\s+might\\s+have)?\\s+forg[eo]t(?:ten)?${E}|${B}what\\s+(?:have\\s+i|did\\s+i|do\\s+i)\\s+forg[eo]t(?:ten)?\\s*[?.]*$|${B}surprise\\s+me${E}|${B}что\\s+я\\s+(?:мог(?:ла)?\\s+)?(?:по)?забыла?(?:\\s+о\\s+себе)?\\s*[?.]*$|${B}(?:что-?нибудь|что-?то)\\s+(?:обо\\s+мне|о\\s+себе|забытое)${E}`);
+const FORGOT = re(`${B}(?:something|anything)\\s+(?:else\\s+)?(?:about\\s+(?:me|myself)\\s+)?(?:that\\s+)?i(?:['’]?ve|\\s+have|\\s+may\\s+have|\\s+might\\s+have)?\\s+forg[eo]t(?:ten)?${E}|${B}what\\s+(?:have\\s+i|did\\s+i|do\\s+i)\\s+forg[eo]t(?:ten)?\\s*[?.]*$|${B}surprise\\s+me${E}|${B}что\\s+я\\s+(?:мог(?:ла)?\\s+)?(?:по)?забыла?(?:\\s+о\\s+себе)?\\s*[?.]*$|${B}(?:что-?нибудь|что-?то)\\s+(?:обо\\s+мне|о\\s+себе|забытое)${E}`);
 const DECIDE = re(`${B}(?:should|shall|must)\\s+i${E}|${B}what\\s+(?:can|could)\\s+i\\s+(?:give|get|buy|say|cook|wear|bring|write)${E}|${B}what\\s+to\\s+(?:give|get|buy|say|cook|wear|do|bring|write)${E}|${B}(?:is|would)\\s+it\\s+(?:be\\s+)?(?:a\\s+good|a\\s+bad|worth|better)${E}|${B}(?:стоит|нужно|надо)\\s+ли\\s+мне${E}|${B}что\\s+(?:мне\\s+)?(?:по)?(?:дарить|делать|надеть|приготовить|купить|сказать|ответить)${E}|${B}мне\\s+(?:стоит|лучше)${E}`);
 
 const ASKS_IF = `(?:why\\s+(?:(?:should|do|am|must|would|can['’]?t|shouldn['’]?t|not|even|bother|keep|go|live|to)${E})|should|shall|must|what['’]?s\\s+the|what\\s+is\\s+the|is\\s+it|is\\s+there|do\\s+i|can\\s+i|how\\s+(?:do|can|should)\\s+i|what\\s+(?:should|can|could)\\s+i\\s+do)`;
@@ -342,14 +342,25 @@ function namesIt(text: string, typed: string): boolean {
 const TELLS = new Set(['my note', 'diary', 'my line', 'Facebook post', 'Instagram post', 'X post', 'Instagram story', 'Keep note', 'comment']);
 const FORGET_YEARS = 1; // a line this old, before the end of my data, may be forgotten
 
-/** One line of my own from well before now that I may have forgotten: another each day. Never about someone who has
- * died or that I keep out of Today, never from a time I handle with care, never one with hard words. */
+/** Which lines I was already told since the app opened (their day and length, never their words), and where in my life
+ * to begin, from 0 to 1. */
+export type Told = { from: number; lines: Set<string> };
+
+/** Whether a question asks for something I forgot: asked again, it gets another line. */
+export const asksForgotten = (given: string) => FORGOT.test(given.trim());
+
+/** One line of my own from well before now that I may have forgotten: another each time I ask, until every one was told
+ * (without `life.told`, another each day). Never about someone who has died or that I keep out of Today, never from a
+ * time I handle with care, never one with hard words. */
 export function forgotten(life: LeadLife, marks: Marks, own: Entry[]): Entry | null {
   const told = own.filter((entry) => TELLS.has(entry.kind) && entry.day.length === 10 && entry.day <= life.today);
   const end = told.length ? told[told.length - 1].day : '';
   const before = `${Number(end.slice(0, 4)) - FORGET_YEARS}${end.slice(4)}`;
   const away = [...marks.gone.keys(), ...marks.quiet].map((name) => name.split(' ')[0].toLowerCase());
+  const heard = life.told;
+  const key = (entry: Entry) => `${entry.day} ${entry.text.length}`;
   const fine = (entry: Entry) => {
+    if (heard?.lines.has(key(entry))) return false;
     if (entry.day > before || caredBy(marks)(entry.day)) return false;
     if (entry.text.split(/\s+/, 3).length < 3) return false;
     const low = entry.text.toLowerCase();
@@ -359,15 +370,24 @@ export function forgotten(life: LeadLife, marks: Marks, own: Entry[]): Entry | n
   const day = Math.floor(Date.parse(`${life.today}T00:00:00Z`) / 86400000);
   const from = (lines: Entry[], enough: number): Entry[] => {
     const out: Entry[] = [];
+    // each next one from another part of my life, not the day after
+    const start = heard ? Math.floor(((heard.from + heard.lines.size * 0.618034) % 1) * lines.length) : day * 7;
     for (let i = 0; i < lines.length && out.length < enough; i++) {
-      const one = lines[(day * 7 + i) % lines.length];
+      const one = lines[(start + i) % lines.length];
       if (fine(one)) out.push(one);
     }
     return out;
   };
   // what I gave a title I remember better
   const small = from(told.filter((entry) => entry.kind !== 'my note'), 5);
-  return (small.length >= 5 ? small : from(told, 1))[0] ?? null;
+  const pick = (small.length >= 5 ? small : from(told, 1))[0] ?? null;
+  if (!heard) return pick;
+  if (pick) heard.lines.add(key(pick));
+  else if (heard.lines.size) {
+    heard.lines.clear(); // all of them were told: from the start again
+    return forgotten(life, marks, own);
+  }
+  return pick;
 }
 
 // ---------- books and shows, with a date and without ----------

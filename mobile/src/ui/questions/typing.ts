@@ -4,10 +4,10 @@
 // The rules are in core/questions.ts (typingFor, withAnswerTyping), on Me's typing (core/about.ts); this only shares
 // them between two screens. On the made-up life it is kept only until the app closes, like everything typed there.
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { type Typing } from '../../core/about.ts';
-import { typingFor, withAnswerTyping, withoutAnswerTyping } from '../../core/questions.ts';
+import { begunIn, typingFor, withAnswerTyping, withoutAnswerTyping } from '../../core/questions.ts';
 import { forgotten, load, save } from '../../data/store';
 import { useLife } from '../LifeContext';
 
@@ -34,6 +34,31 @@ function persist(at: 'soon' | 'now') {
   };
   if (at === 'now') write();
   else later = setTimeout(write, 400);
+}
+
+/** The questions I began to answer and haven't kept: Today and the question's page ask one of those first. */
+export function useBegun(): string[] {
+  const { source, files } = useLife();
+  const sample = source === 'sample';
+  const read = useCallback(() => begunIn(sample ? sampleNow : now?.owner === files && now.life === forgotten() ? now.typing : {}).join('\n'), [sample, files]);
+  const [ids, setIds] = useState(read);
+  useEffect(() => {
+    const heard = () => setIds(read());
+    listeners.add(heard);
+    let live = true;
+    if (!sample && !(now?.owner === files && now.life === forgotten())) {
+      void load<Typing>(NAME, {}).then((kept) => {
+        if (!live) return;
+        if (now?.owner !== files || now.life !== forgotten()) now = { owner: files, typing: kept && typeof kept === 'object' ? kept : {}, life: forgotten() };
+        heard();
+      });
+    }
+    return () => {
+      live = false;
+      listeners.delete(heard);
+    };
+  }, [read, sample, files]);
+  return useMemo(() => (ids ? ids.split('\n') : []), [ids]);
 }
 
 /** My words and year for question `id`, shared by every screen that shows it. `clear` after keeping or refusing it. */

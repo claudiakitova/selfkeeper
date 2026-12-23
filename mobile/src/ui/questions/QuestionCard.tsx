@@ -1,4 +1,4 @@
-// One question a day, on its own page (app/.../question.tsx): the app asks one thing my phone never saw, in my voice,
+// One question at a time, on its own page (app/.../question.tsx): the app asks one thing my phone never saw, in my voice,
 // and I answer in a few words, with the year only when the question needs it. Save is the main button; "Not today",
 // "I'd rather not say" and "Ask me something else" are quiet ones beside it. After I answer, the card says where my
 // answer went, with a way to open it or change it, and offers a town as my home with one tap. A year that can't be is
@@ -18,19 +18,21 @@ import { Button, Card, Icon, T } from '../kit';
 import { newId, useLife } from '../LifeContext';
 import { useColors } from '../theme';
 import { AnswerFields, Correct } from './Answer';
-import { useAnswerTyping } from './typing';
+import { useAnswerTyping, useBegun } from './typing';
 
 type Landed = { id: string; landing: Landing; home: 'offered' | 'added' | 'no' };
 
 /** `onShown` tells the page which answer the card shows, so the list under it doesn't say the same words again. */
 export function QuestionCard({ a, onShown }: { a: AskLife; onShown: (id: string | null) => void }) {
-  const { mine, setMine, saveNote, saveHome, today } = useLife();
+  const { mine, setMine, saveNote, saveHome, today, opens } = useLife();
+  const [turn] = useState(opens); // the question stays while the page is open, wherever I go meanwhile
+  const begun = useBegun();
   // a question I asked for ("Ask me something else"), and the ones shown before it on this visit
   const [asked, setAsked] = useState<{ id: string; seen: string[] } | null>(null);
   const shown = useMemo(() => {
     const done = asked ? doneWith(asked.id, a, mine, today) : doneToday(a, mine, today);
-    return done ? { done } : { ask: asked ? questionById(asked.id, a, mine) : pickQuestion(a, mine, today) };
-  }, [a, mine, today, asked]);
+    return done ? { done } : { ask: asked ? questionById(asked.id, a, mine) : pickQuestion(a, mine, today, turn, begun) };
+  }, [a, mine, today, asked, turn, begun]);
   const done = 'done' in shown ? shown.done : null;
   const question = 'ask' in shown ? shown.ask : null;
   const nowId = done?.question.id ?? question?.id ?? null;
