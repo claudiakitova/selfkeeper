@@ -10,11 +10,15 @@ If Google says the name is too close to another app's: **Selfkeeper: My Digital 
 
 ## Short description (80)
 
-Ask about your own life: when you were in Lisbon, what Grandpa wrote to you.
+Reclaim your data and start your digital self, on your own phone.
 
 ## Full description (4,000)
 
-Selfkeeper is an app you can ask about your own life. It starts with your photos: from the day and place each one was taken, it works out your trips and the places you lived, which takes a minute or two. After that you can type "Where did I go in 2023?" or "How many countries have I been to?" and get a short answer.
+Companies have been using your data to guess what you'll do next for years. Selfkeeper lets you take it back and do the guessing yourself.
+
+It puts your photos, chats and posts together on your phone as a digital self that you can ask. When did Leo and I meet? Who am I losing touch with? What would I say to this? It answers from your own life and tells you when it's only guessing, and you correct it when it's wrong.
+
+It starts with your photos: from the day and place each one was taken, it works out your trips and the places you lived, which takes a minute or two. After that you can type "Where did I go in 2023?" or "How many countries have I been to?" and get a short answer.
 
 Add a chat, and you can ask about people. "What did Grandpa write to me?" shows his words with their dates, and "When did I first write to Leo?" gives you the day. Under an answer you can see what it came from. If nothing you added has the answer, Selfkeeper says it doesn't know, and you can write it down for next time.
 
