@@ -297,7 +297,7 @@ img { display: block; max-width: 100%; height: auto; }
 .computer ol { counter-reset: n; }
 .computer ol li { counter-increment: n; display: flex; gap: 1rem; padding: .7rem 0; border-top: 2px solid var(--rule); }
 .computer ol li::before { content: counter(n); font-weight: 800; min-width: 1.2em; }
-.get { margin: 1.1rem 0 1rem; }
+.get { display: flex; flex-wrap: wrap; gap: .7rem; margin: 1.1rem 0 1rem; }
 .computer .small a { display: inline-block; white-space: nowrap; padding-block: .65rem; margin-block: -.65rem; }
 
 /* ---------- 13. help and footer ---------- */
