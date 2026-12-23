@@ -141,7 +141,7 @@ class Twin(unittest.TestCase):
         found = twin.pairs(life)
         self.assertEqual(len(found), life.read["replies I wrote"])
         self.assertGreater(len(found), 400)
-        self.assertEqual({found["person"] for found in found}, {"Anna Berg", "Mom", "Leo Hart", "Daniel Ross", "Grandpa", "Sofia Lind"})  # no Book club
+        self.assertEqual({found["person"] for found in found}, {"Anna Berg", "Mom", "Leo Hart", "Daniel Ross", "Grandpa", "Sofia Lind", "Nina Vogel"})  # no Book club
         first = twin.similar(found, "See you at 7?")[0]
         self.assertEqual((first["person"], first["reply"].split("\n")[0]), ("Leo Hart", "yes! I'll bring wine"))
         self.assertEqual(twin.similar(found, "Как ты, дочка?")[0]["reply"].split("\n")[0], "всё хорошо, мам. позвоню вечером")

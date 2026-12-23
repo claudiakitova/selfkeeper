@@ -4,7 +4,9 @@
 
 import { aboutLines, bornYear, draftAbout, fileNotes, myPeopleList, type AboutLine, type Slot } from './about.ts';
 import { answer, asking, type Answer, type Entry } from './ask.ts';
+import { keptFor, lookAhead, yearShown, type Ahead } from './ahead.ts';
 import { danger } from './danger.ts';
+import { aboutFuture } from './future.ts';
 import { titlesOf } from './known.ts';
 import { lead, leadAtOnce, type LeadLife, type Reply } from './lead.ts';
 import type { Life, Note } from './life.ts';
@@ -27,6 +29,8 @@ export type Asks = {
   /** the lines of my life (ask.ts: records), kept by the screen */
   records: Entry[];
   pairs: Pair[];
+  /** the day the guesses start from: today, or the end of the made-up life (ahead.ts: guessingDay) */
+  guessFrom?: string;
 };
 
 /** A line my data drafted about me, for a Russian question: «Близкие: Мама и Лена.», every name as it is, so no case is
@@ -49,7 +53,7 @@ function inRussianToo(line: AboutLine, life: Life, mine: Mine, today: string): s
 }
 
 /** Everything the first answer needs, from my life and what I typed. */
-export function lifeToAsk({ life, files, notes, mine, today, name, records, pairs }: Asks): LeadLife {
+export function lifeToAsk({ life, files, notes, mine, today, name, records, pairs, guessFrom = today }: Asks): LeadLife {
   const firsts = new Map(life.people.map((person) => [person.name, person.first]));
   const own = ownRecords(mine, askLife(life), (one) => firsts.get(one), today, files);
   // what I typed about myself comes before what my data says
@@ -57,7 +61,11 @@ export function lifeToAsk({ life, files, notes, mine, today, name, records, pair
   // a line my data drafted long ago is said with its time: "In August 2025 I lived in Berlin."
   const say = (line: AboutLine) => (line.mine ? line.text : (drafts[line.slot as Slot]?.then ?? line.text));
   const lines = aboutLines(drafts, mine).sort((a, b) => Number(!!b.mine) - Number(!!a.mine));
+  // the same guesses as on My year ahead: the ones I kept, or new ones, worked out once
+  let ahead: Ahead | null = null;
+  const guessed = () => (ahead ??= keptFor(mine, yearShown(mine, guessFrom)) ?? lookAhead(life, files, mine, guessFrom));
   return {
+    guessed,
     found: withOwn(records, own),
     mine,
     today,
@@ -84,7 +92,7 @@ export async function firstAnswer(question: string, at: LeadLife, before?: strin
   const marks = marksOf(at.mine);
   // words that may mean I'm in danger are read as typed, with nothing put in
   const meant = before && !danger(question) ? asMeant(pointing(question, about(before, at)), at.people, at.mine) : asMeant(question, at.people, at.mine);
-  const reply = leadAtOnce(meant, at, marks);
+  const reply = leadAtOnce(meant, at, marks) ?? aboutFuture(meant, at, marks, () => about(meant, at).person);
   if (reply) return { meant, matches: { kind: 'nothing' }, reply };
   const matches = await answer(at.found, meant, undefined, Infinity, 30, at.today, marks);
   return { meant, matches, reply: lead(matches, meant, at, marks) };

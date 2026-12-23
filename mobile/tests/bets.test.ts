@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
-import { betFor, monday, opened, openedWords, openNow, points, question, scoreWords, seal, sealed, tally, type Bet } from '../src/core/bets.ts';
+import { betFor, hasSteps, lastSteps, monday, opened, openedWords, openNow, points, question, scoreWords, seal, sealed, tally, wasWords, type Bet } from '../src/core/bets.ts';
 import { addDays } from '../src/core/dates.ts';
 import { buildLife, type Life } from '../src/core/life.ts';
 import { Towns } from '../src/core/places.ts';
@@ -109,4 +109,13 @@ test('on the made-up life it bets on both, with a score that can lose, and quick
     assert.ok(bet, kind);
     assert.ok(bet.score.right < bet.score.of && bet.score.right * 2 > bet.score.of, JSON.stringify(bet));
   }
+});
+
+test('what it is compared with, and whether there are steps to bet on', () => {
+  const life = walked('2026-01-05', [...Array(14).fill(6000), 6412]);
+  assert.equal(wasWords(life, { kind: 'day', at: '2026-01-20' }), 'Yesterday I walked 6,412 steps.');
+  assert.equal(wasWords(life, { kind: 'week', at: '2026-01-19' }), 'Last week I walked 6,000 steps a day.');
+  assert.equal(lastSteps(life, '2026-02-01'), '2026-01-19');
+  assert.equal(hasSteps(life, '2026-02-01'), true);
+  assert.equal(hasSteps(walked('2026-01-05', [5000]), '2026-02-01'), false);
 });

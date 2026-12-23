@@ -68,6 +68,9 @@ TALK = {  # what each person writes to her and what she answers; some only fit c
                 ("Love you, sweetheart", "Love you too, Grandpa"), ("All good, the knee is better", "That's wonderful news"),
                 ("I found your old drawings", "Keep them for me! I want to see them"),
                 ("Thank you for Krakow, sweetheart", "Thank you for showing me your street", "2026-05", "2026-07")],
+    "Nina Vogel": [("The shop smells the same, you should come by", "I will. Saturday?"), ("Found a book you'd love", "hide it under the counter for me"),
+                   ("It's been ages!", "too long. how are you?"), ("Still drawing?", "every day. it's my job now", "2020-12"),
+                   ("Are you in Berlin next week?", "yes! come over"), ("We put your poster in the window", "you didn't! send me a picture", "2021-09")],
     "Sofia Lind": [("Coffee this week?", "yes! Thursday?"), ("Loved your story!", "thank you! it was such a good day"),
                    ("Are you going to the opening?", "yes, see you there"), ("How was Istanbul?", "the ferries! I want to go back", "2023-05", "2023-07"),
                    ("Pixel is so cute", "she knows it, too", "2024-03"),
@@ -164,6 +167,22 @@ def added(name, seed, low, high, hers=FIRST, theirs=LINES_THEM, share=0.5):
     return [(when, mine, text) for when, (_, mine), text in zip(answered(turns, said, dice), turns, said)]
 
 
+# Nina from the bookshop writes for a few months, then not for half a year: (first month, last month) of each time
+NOW_AND_THEN = [("2019-04", "2019-08"), ("2020-03", "2020-05"), ("2020-12", "2021-01"), ("2021-09", "2021-11"), ("2022-06", "2022-07"),
+                ("2023-02", "2023-04"), ("2023-11", "2023-12"), ("2024-07", "2024-09"), ("2025-03", "2025-04"), ("2025-12", "2026-02"), ("2026-09", "2026-11")]
+
+
+def now_and_then():
+    """A friend who comes and goes, so that not everyone in Mira's life is equally sure to be there next year."""
+    dice = random.Random(21)
+    turns = sorted((moment(year, month, dice), dice.random() < 0.5) for first, last in NOW_AND_THEN for year, month in months(first, last)
+                   for _ in range(dice.randint(2, 6)))
+    said = converse(turns, "Nina Vogel", FIRST, LINES_THEM, dice)
+    return [{"id": 200000 + n, "type": "message", "date": when.isoformat(), "date_unixtime": str(int(when.replace(tzinfo=timezone.utc).timestamp())),
+             "from": ME if mine else "Nina Vogel", "from_id": ME_ID if mine else "user2000008", "text": text}
+            for n, (when, (_, mine), text) in enumerate(zip(answered(turns, said, dice), turns, said))]
+
+
 def telegram():
     people = [  # name, id, first month, last month, messages a month (low, high)
         ("Anna Berg", "user2000002", "2019-01", "2025-08", (8, 24)),
@@ -198,6 +217,7 @@ def telegram():
                                  "date_unixtime": str(int(when.replace(tzinfo=timezone.utc).timestamp())),
                                  "from": ME if mine else name, "from_id": ME_ID if mine else user_id, "text": text})
         chats.append({"name": name, "type": "personal_chat", "id": int(user_id[4:]), "messages": messages})
+    chats.append({"name": "Nina Vogel", "type": "personal_chat", "id": 2000008, "messages": now_and_then()})
     group = []
     for year, month in months("2019-06", "2023-12"):
         for _ in range(RNG.randint(3, 8)):

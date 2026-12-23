@@ -51,13 +51,14 @@ export function ReplyCard({ reply, lang, tell }: { reply: Exclude<Reply, { kind:
           {reply.say}
         </T>
         <T kind="small" soft>
-          {fromWords(reply.from, lang === 'ru')}
+          {reply.fair ? `${fromWords(reply.from, lang === 'ru')}, ${reply.fair}` : fromWords(reply.from, lang === 'ru')}
         </T>
         {reply.lines.length ? (
           <View style={{ marginHorizontal: -16 }}>
             <Lines entries={reply.lines} bare lang={lang} />
           </View>
         ) : null}
+        {reply.open ? <Button title={say.ahead} icon="star" kind="quiet" onPress={() => goTo('/ahead')} /> : null}
       </Card>
       {tell ? (
         <Card>

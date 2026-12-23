@@ -9,7 +9,7 @@
 //
 // Phone only: it reads what I closed on the phone (mine.ts), so there is no Python twin.
 
-import { addDays, dayNumber } from './dates.ts';
+import { addDays, dayNumber, thousands } from './dates.ts';
 import type { Life } from './life.ts';
 import { mineKey, said, withMine, type Mine } from './mine.ts';
 
@@ -172,9 +172,31 @@ export function tally(bets: Opened[]): { my: number; its: number; of: number } {
 
 export const question = (kind: BetKind): string => (kind === 'day' ? 'Will I walk more today than yesterday?' : 'Will I walk more this week than last week?');
 
-export const opensWhen = (kind: BetKind): string => (kind === 'day' ? 'It opens tomorrow, next to mine.' : 'It opens on Monday, next to mine.');
+export const opensWhen = (kind: BetKind): string => (kind === 'day' ? 'Both open tomorrow, once the steps are in.' : 'Both open on Monday, once the steps are in.');
 
-export const scoreWords = (kind: BetKind, { right, of }: Score): string => `It would have been right on ${right} of my last ${of} ${kind === 'day' ? 'days' : 'weeks'}.`.replace('on', kind === 'day' ? 'on' : 'in');
+export const scoreWords = (kind: BetKind, { right, of }: Score): string =>
+  `It would have been right ${kind === 'day' ? `on ${right} of my last ${of} days` : `in ${right} of my last ${of} weeks`}.`;
+
+/** What it is compared with: "Yesterday I walked 6,412 steps." */
+export function wasWords(life: Walked, { kind, at }: Pick<Bet, 'kind' | 'at'>): string {
+  const past = points(life, kind, at);
+  const n = thousands(Math.round(past[past.length - 1]?.value ?? 0));
+  return kind === 'day' ? `Yesterday I walked ${n} steps.` : `Last week I walked ${n} steps a day.`;
+}
+
+/** The newest day with steps before `today`, or null. */
+export function lastSteps(life: Walked, today: string): string | null {
+  const past = points(life, 'day', today);
+  return past.length ? past[past.length - 1].at : null;
+}
+
+/** Whether there are enough steps for a bet to make sense at all. */
+export const hasSteps = (life: Walked, today: string): boolean => points(life, 'day', today).length > RULES.day.usual;
+
+export const betNotes: readonly string[] = [
+  'It has a few plain ways to guess, tries each on my own past, and takes the one that was right most often. Mostly it wins because an unusual day is followed by a more usual one.',
+  'It doesn\'t know my plans, and I do. A guess can\'t be changed once it is closed, not mine and not its own.',
+];
 
 /** What came of a bet, both guesses in one line. */
 export function openedWords(bet: Opened): string {

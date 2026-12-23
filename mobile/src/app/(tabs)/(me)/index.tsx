@@ -18,6 +18,7 @@ import { Pressable, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { bornYear, fileNotes, sinceWords } from '../../../core/about.ts';
 import { guessingDay, yearShown } from '../../../core/ahead.ts';
+import { hasSteps } from '../../../core/bets.ts';
 import type { Life } from '../../../core/life.ts';
 import { chatEnds } from '../../../core/newer.ts';
 import { meToday, myName, progressLine, quietLine, topNumbers } from '../../../core/me.ts';
@@ -58,6 +59,8 @@ export default function Me() {
   // who is gone or quiet, as one string: typing my line about today doesn't set the quiet-day check off again
   const marksKey = marksOf(myWords);
   const gone = anyoneGone(myWords);
+  // the steps bet has a row once there are steps to guess from
+  const walks = useMemo(() => !!life && hasSteps(life, today), [life, today]);
   // the memory and whether today is a quiet day, a moment after Me shows: the memory builds the index of moments, and
   // the quiet day needs the birthdays, which read every line (only when anyone is marked gone)
   const [later, setLater] = useState<{ key: string; memory: MemoryCard | null; quiet: string[] | null } | null>(null);
@@ -174,8 +177,9 @@ export default function Me() {
               title={`My ${yearShown(myWords, guessingDay(today, sample, life?.people ?? []))}, before it happens`}
               detail="Who I'll still be writing to, and what I'll probably do"
               onPress={() => goTo('/ahead')}
-              last
+              last={!walks}
             />
+            {walks ? <Row icon="visited" tint="book" title="My steps bet" detail="Will I walk more today than yesterday?" onPress={() => goTo('/bet')} last /> : null}
           </Group>
         </>
       ) : (
