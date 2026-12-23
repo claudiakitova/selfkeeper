@@ -103,6 +103,28 @@ test('the guesses I kept are the ones it says', async () => {
   assert.ok(reply.kind === 'answer' && reply.say === "I'll take at least 41 photos in 2027.");
 });
 
+test('who I am losing touch with is a guess, not an introduction and not a death', async () => {
+  const who = await ask('Who am I losing touch with?');
+  assert.ok(who.kind === 'answer' && who.from === 'guess');
+  assert.equal(who.say, "Maybe Nina. The chance that we'll still be writing at the end of 2027 is 44%.");
+  const one = await ask('Am I losing touch with Nina?');
+  assert.ok(one.kind === 'answer' && /44% chance that Nina and I/.test(one.say));
+  const russian = await ask('С кем я теряю связь?');
+  assert.ok(russian.kind === 'answer' && russian.say.includes('44%'));
+  const gone = await asker({ 'person:Nina Vogel:gone': 'yes' })('Who am I losing touch with?');
+  assert.ok(gone.kind === 'answer' && gone.say.startsWith('Nobody'));
+  const past = await ask('Who did I lose touch with?');
+  assert.ok('say' in past && past.say.includes('Daniel Ross') && !/died/.test(past.say), JSON.stringify(past).slice(0, 200));
+  for (const question of ['Did I lose touch with Leo?', 'Did I lose my phone?', 'Who am I writing to most?']) {
+    const reply = JSON.stringify(await ask(question));
+    assert.ok(!/ died|I'm Mira Novak\./.test(reply.slice(0, 300)), `${question} ${reply.slice(0, 200)}`);
+  }
+  for (const question of ['Who am I?', 'who am i again', 'Did I lose Grandpa?']) {
+    const reply = JSON.stringify(await ask(question));
+    assert.match(reply, question.startsWith('Did') ? / died/ : /I'm Mira Novak/, question);
+  }
+});
+
 test('questions about my past go on to the search', async () => {
   for (const question of ['When did we get Pixel?', 'What did Leo say he will do?', 'Что было в 2020?', 'What happened next?', 'Will Leo like this?', 'When did I say I will visit Grandpa?']) {
     const reply = await ask(question);

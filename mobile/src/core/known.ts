@@ -45,7 +45,7 @@ const joinedRu = (items: string[]) => (items.length < 2 ? items.join('') : `${it
 // ---------- how each is asked ----------
 
 const MY_NAME = re(`${B}what(?:['’]?s|\\s+is|\\s+was)\\s+my\\s+(?:full\\s+|own\\s+)?name${E}|${B}(?:do\\s+you\\s+know\\s+)?my\\s+name\\s*\\?|${B}как\\s+меня\\s+зовут${E}|${B}мо[её]\\s+имя${E}`);
-const WHO_AM_I = re(`^\\s*(?:so\\s+)?who\\s+am\\s+i${E}|^\\s*tell\\s+me\\s+(?:about\\s+(?:me|myself)|who\\s+i\\s+am)\\s*[?.]*$|^\\s*what\\s+do\\s+you\\s+know\\s+about\\s+me${E}|^\\s*(?:а\\s+)?кто\\s+я(?:\\s+така[яй])?\\s*[?.]*$|^\\s*расскажи\\s+(?:мне\\s+)?обо\\s+мне\\s*[?.]*$|^\\s*что\\s+ты\\s+знаешь\\s+обо\\s+мне${E}`);
+const WHO_AM_I = re(`^\\s*(?:so\\s+)?who\\s+am\\s+i(?:\\s+(?:really|again|now|anyway))?\\s*[?.!]*$|^\\s*tell\\s+me\\s+(?:about\\s+(?:me|myself)|who\\s+i\\s+am)\\s*[?.]*$|^\\s*what\\s+do\\s+you\\s+know\\s+about\\s+me${E}|^\\s*(?:а\\s+)?кто\\s+я(?:\\s+така[яй])?\\s*[?.]*$|^\\s*расскажи\\s+(?:мне\\s+)?обо\\s+мне\\s*[?.]*$|^\\s*что\\s+ты\\s+знаешь\\s+обо\\s+мне${E}`);
 const MY_AGE = re(`${B}how\\s+old\\s+am\\s+i${E}|${B}(?:what(?:['’]?s|\\s+is)\\s+)?my\\s+age${E}|${B}what\\s+year\\s+was\\s+i\\s+born${E}|${B}when\\s+was\\s+i\\s+born${E}|${B}сколько\\s+мне\\s+(?:сейчас\\s+)?лет${E}|${B}мой\\s+возраст${E}|${B}когда\\s+я\\s+родил(?:ась|ся)${E}|${B}в\\s+каком\\s+году\\s+я\\s+родил(?:ась|ся)${E}`);
 const FORGOT = re(`${B}(?:something|anything)\\s+(?:about\\s+(?:me|myself)\\s+)?(?:that\\s+)?i(?:['’]?ve|\\s+have|\\s+may\\s+have|\\s+might\\s+have)?\\s+forg[eo]t(?:ten)?${E}|${B}what\\s+(?:have\\s+i|did\\s+i|do\\s+i)\\s+forg[eo]t(?:ten)?\\s*[?.]*$|${B}surprise\\s+me${E}|${B}что\\s+я\\s+(?:мог(?:ла)?\\s+)?(?:по)?забыла?(?:\\s+о\\s+себе)?\\s*[?.]*$|${B}(?:что-?нибудь|что-?то)\\s+(?:обо\\s+мне|о\\s+себе|забытое)${E}`);
 const DECIDE = re(`${B}(?:should|shall|must)\\s+i${E}|${B}what\\s+(?:can|could)\\s+i\\s+(?:give|get|buy|say|cook|wear|bring|write)${E}|${B}what\\s+to\\s+(?:give|get|buy|say|cook|wear|do|bring|write)${E}|${B}(?:is|would)\\s+it\\s+(?:be\\s+)?(?:a\\s+good|a\\s+bad|worth|better)${E}|${B}(?:стоит|нужно|надо)\\s+ли\\s+мне${E}|${B}что\\s+(?:мне\\s+)?(?:по)?(?:дарить|делать|надеть|приготовить|купить|сказать|ответить)${E}|${B}мне\\s+(?:стоит|лучше)${E}`);
@@ -88,7 +88,8 @@ const DIED: RegExp[] = [
   `${B}did\\s+${WHO}\\s+(?:die|pass\\s+away|pass)${E}`,
   `${B}(?:is|was)\\s+${WHO}\\s+(?:still\\s+)?(?:alive|dead|living|gone|with\\s+us)${E}`,
   `${B}has\\s+${WHO}\\s+(?:died|passed|passed\\s+away|gone)${E}`,
-  `${B}did\\s+i\\s+lose\\s+${WHO}\\s*[?.]*$`,
+  // "lose touch with Leo" and "lose my keys" are not about a death
+  `${B}did\\s+i\\s+lose\\s+(?!(?:touch|contact|track|sight|interest|hope|count|weight|sleep|time|money|(?:my|the|a|an)\\s+(?:keys?|phone|wallet|way|job|mind|bag|temper|voice|bet|game|passport|ticket))${E})${WHO}\\s*[?.]*$`,
   `${B}(?:when|how|where)\\s+${WHO}\\s+(?:died|passed\\s+away)${E}`,
   `${B}${WHO}['’]s\\s+(?:death|funeral)${E}`,
 ].map(re);

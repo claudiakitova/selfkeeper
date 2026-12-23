@@ -2,33 +2,31 @@
 
 ## Notes for App Review
 
-Paste into App Store Connect → the version → App Review Information → Notes.
+Paste into App Store Connect → the version → App Review Information → Notes. Apple allows 4,000 characters.
 
-> Selfkeeper works entirely on the device. It has no account or sign-in and sends nothing over the internet. (iOS itself may fetch a photo from the person's own iCloud Photos to show it.) The app's only network use is optional: Selfkeeper for Windows or Mac can send the person's own file to the app over their home Wi-Fi (Send to my phone). The app then downloads it from the computer's local address, after the person taps Add it.
+> Selfkeeper works on the device. It has no account or sign-in and sends nothing over the internet. (iOS may fetch a photo from the person's own iCloud Photos to show it.) Its only network use is optional: it can download the person's own file from Selfkeeper on their computer, at a local address over home Wi-Fi, after they tap Add it.
 >
-> The first screen has two short pages describing the app, then Where to start. To review it without personal data, tap "Skip", then "Look around a made-up life first". It shows a made-up person's years, trips, chats, posts and music (her photos are shown as colored tiles).
+> To review it without personal data: tap "Skip" on the first pages, then "Look around a made-up life first". It is the life of a made-up person; photos show as colored tiles.
 >
-> Face ID, Touch ID or the passcode is asked for only when the person turns on the lock in Me → Settings. The system does the check; the app gets only yes or no.
+> "Ask myself" on the first tab (Me) takes a question and searches the person's own data on the device. With Apple Intelligence (iOS 26 or later), Apple's on-device model (Foundation Models) writes a short answer from the matching lines. Try "When did I meet Leo?" and "What will my 2027 be like?".
 >
-> "Call" buttons open the system dialer (a tel: link) with a number the person typed. The app doesn't read contacts. If someone types into Ask that they want to die or hurt themselves, the app doesn't search or generate text: it shows a calm message, their own people to call, emergency numbers (112, 911), crisis lines (988, 116 123, and +7 495 989-50-50 when the question is in Russian) and a link to findahelpline.com, which opens in the browser. The same page, "Urgent help", is the last row of "I'm having a hard day". The check for such words runs on the device.
+> "My 2027, before it happens" on Me guesses the person's habits: whom they will still be writing to, how many messages, photos and steps. It is counted on the device from their own past and shows how often such a guess would have been right. It makes no guesses about health or moods. "My steps bet" on Me compares the person's own guess with the app's: more or fewer steps than yesterday. No money, prize or other person is involved. Both work in the made-up life.
 >
-> "Start with my photos" asks for photo library access. The app reads only each photo's creation date and location, to show where the person was each month, where they lived and their trips. Photos are never uploaded or changed, and the app keeps no copies of them.
+> The reply button on a person's page finds how the person answered similar messages in their own chats. With Apple Intelligence it says "Draft my reply" and the on-device model drafts one; otherwise "Help me answer" shows past replies. "Share or copy" opens the share sheet. Try "See you at 7?".
 >
-> "Ask myself", the field on the first tab (Me), takes a question and opens Ask with the answer. Ask searches the person's own data on the device. On devices with Apple Intelligence (iOS 26 or later), Apple's Foundation Models framework writes a short answer from the lines that match, with the on-device model (SystemLanguageModel); nothing is sent. In the made-up life, try "When did I meet Leo?".
+> If someone types into Ask that they want to die or hurt themselves, the app doesn't search or generate text. It shows a calm message, their own people to call, emergency numbers (112, 911), crisis lines (988, 116 123, and +7 495 989-50-50 for a question in Russian) and a link to findahelpline.com. The same page, "Urgent help", is the last row of "I'm having a hard day". "Call" opens the dialer with a number the person typed; the app doesn't read contacts.
 >
-> The reply button on each person's page (People tab), also in Ask, helps the person answer a message the way they write. It finds the replies they wrote to similar messages in their own chats, on the device. On devices with Apple Intelligence it says "Draft my reply", and the on-device model (SystemLanguageModel) drafts a new reply from those; nothing is sent. On other devices it says "Help me answer", shows their own past replies and drafts nothing. "Share or copy" opens the system share sheet with that text. In the made-up life, try "See you at 7?".
+> Photos: the app reads only the date and place of each photo, and never uploads, changes or copies one.
 >
-> HealthKit: Me → Add to my digital self → Health → Turn on Health. The app asks to read sleep analysis, step count, menstrual flow and state of mind, and writes nothing. It shows them on the person's days, months and in "What made me well", uses them for answers in Ask on the device, and shows last night's sleep on Today, which can be hidden. The data is never sent, never used for ads, and its file is excluded from the iCloud backup. It gives no medical advice or diagnosis.
+> HealthKit: Me → Add to my digital self → Health. It asks to read sleep, steps, menstrual flow and state of mind, and writes nothing. They show on days and months and in "What made me well", answer questions in Ask, and steps are used for the step guesses; last night's sleep shows on Today and can be hidden. Health data is never sent or used for ads and is excluded from the iCloud backup. No medical advice or diagnosis.
 >
-> Calendar: Me → Add to my digital self → Calendar → Turn on Calendar. The app asks for full access because it reads events; it never creates, changes or deletes one. Past events show on their days, and what is next shows on Today.
+> Calendar: Me → Add to my digital self → Calendar. Full access is asked for because the app reads events; it never creates, changes or deletes one.
 >
-> These two rows show once the person starts their own life; the made-up life doesn't have them. To see them without photos, open a zip, text or JSON file in the app from Files (Share → Selfkeeper) and tap "Add it".
+> The Health and Calendar rows are not in the made-up life. To see them without photos, open a zip, text or JSON file from Files (Share → Selfkeeper) and tap "Add it".
 >
-> The app opens zip, text, JSON, CSV, XML and calendar files from other apps' share sheets, for example a chat exported from WhatsApp. It asks before reading one.
+> Files: the app opens zip, text, JSON, CSV, XML and calendar files that the person picks or shares to it, such as a WhatsApp chat, and asks before reading. Links lead to services' own data-download pages; the app doesn't sign in to them.
 >
-> The microphone button in that field asks for microphone access. Speech is recognized on the device only (SFSpeechRecognitionRequest.requiresOnDeviceRecognition), the recognized words fill the question field, and the audio is neither stored nor sent. The button appears only where the device can recognize speech on the device.
->
-> "Add to my digital self" links to services' own data-download pages (for example takeout.google.com) or opens their apps (WhatsApp, Google Maps). The app doesn't sign in to them. "Add files" opens the system file picker; the app reads only the files the person picks, on the device, and keeps their text parts in its own storage.
+> Microphone: speech is recognized on the device only, fills the question field, and is neither stored nor sent. Face ID, Touch ID or the passcode is asked for only if the person turns on the lock.
 
 No demo account is needed: there is no sign-in.
 
