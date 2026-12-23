@@ -71,11 +71,15 @@
     const chosen = !trip && places[wanted] && Math.abs(places[wanted].at - x) < 2 ? places[wanted] : null;
     const at = chosen ? chosen.year : a.year + (b.year - a.year) * part;
     here = places.indexOf(chosen || (part < 0.5 ? a : b));
-    years.forEach((year) => {
+    years.forEach((year, i) => {
       const from = year.offsetLeft - x - wide / 2; // the middle of the screen, from this year's left edge
       const away = Math.max(from, -from - year.offsetWidth, 0) / wide;
-      const words = year.lastElementChild;
-      words.style.opacity = small.matches ? Math.max(0, 1 - away * 3).toFixed(2) : '';
+      // On a phone the words fade as their year leaves. On a computer a neighbor's words step back when the window's edge would cut them.
+      if (small.matches) year.lastElementChild.style.opacity = Math.max(0, 1 - away * 3).toFixed(2);
+      else year.querySelectorAll('.told, .trip').forEach((words) => {
+        const left = year.offsetLeft + words.offsetLeft - x;
+        words.style.opacity = i === Math.round(at) || (left >= 0 && left + words.offsetWidth <= wide) ? '' : 0;
+      });
       year.classList.toggle('seen', away < 0.1);
       if (gull && !calm.matches && year.contains(gull)) gull.style.transform = `translate(${Math.max(-60, Math.min(60, (from + year.offsetWidth / 2) / wide * 90)).toFixed(1)}%, ${(Math.abs(from + year.offsetWidth / 2) / wide * -30).toFixed(1)}%)`;
     });
