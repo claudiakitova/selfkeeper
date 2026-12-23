@@ -488,6 +488,7 @@ class Formats(unittest.TestCase):
         self.assertEqual(data["photo_months"], [["2021-08", 1, [["Lisbon", 1]]]])
         self.assertEqual(data["countries"], [["Lisbon", "Portugal"]])
         self.assertEqual(data["replies"], [["2021-03-14", "Leo", "hi", "hi!"]])  # for my twin
+        self.assertEqual(data["chats"], [])  # a WhatsApp chat has no number
         many = [[f"20{n % 20:02d}-01-01", "Leo", "hi", str(n)] for n in range(50)]
         self.assertEqual(lifekeeper.latest_replies(many, 3), [many[19], many[38], many[39]])  # the latest, in the order found
 
