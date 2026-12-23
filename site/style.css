@@ -167,6 +167,7 @@ img { display: block; max-width: 100%; height: auto; }
 .step:hover { background: var(--ink); color: var(--paper); }
 .step:disabled { opacity: .35; background: none; color: inherit; cursor: default; }
 .road { position: relative; overscroll-behavior-x: contain; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+@media (min-width: 901px) { .road { padding: 0 calc(max(var(--pad), 50vw - 700px + var(--pad)) - 1.8rem); } }
 .road::-webkit-scrollbar { display: none; }
 .road:focus-visible { outline-offset: -3px; }
 .road > li { position: relative; flex: none; display: flex; flex-direction: column; min-width: 24rem; padding: 0 1.8rem; scroll-snap-align: center; scroll-snap-stop: always; }

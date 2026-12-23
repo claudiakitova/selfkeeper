@@ -49,6 +49,7 @@
   let places = []; // where the row can stand: { at: how far it is moved, year: which year that is }
   let now = -1;
   let here = 0; // the place that is nearest to the middle now
+  let wanted = -1; // the place that was chosen last: at the ends of the row two years can stand in the same spot
   let trip = 0; // the running journey, if there is one
 
   function measure() {
@@ -67,8 +68,9 @@
     const next = places.findIndex((place, n) => n > 0 && x <= place.at + 1); // the row is between the places next - 1 and next
     const [a, b] = next < 0 ? [places[places.length - 1], places[places.length - 1]] : [places[next - 1], places[next]];
     const part = b.at > a.at ? Math.max(0, Math.min(1, (x - a.at) / (b.at - a.at))) : 0;
-    const at = a.year + (b.year - a.year) * part;
-    here = places.indexOf(part < 0.5 ? a : b);
+    const chosen = !trip && places[wanted] && Math.abs(places[wanted].at - x) < 2 ? places[wanted] : null;
+    const at = chosen ? chosen.year : a.year + (b.year - a.year) * part;
+    here = places.indexOf(chosen || (part < 0.5 ? a : b));
     years.forEach((year) => {
       const from = year.offsetLeft - x - wide / 2; // the middle of the screen, from this year's left edge
       const away = Math.max(from, -from - year.offsetWidth, 0) / wide;
@@ -92,17 +94,18 @@
   }
   function go(place) {
     stop();
-    const to = places[Math.max(0, Math.min(places.length - 1, place))].at;
+    wanted = Math.max(0, Math.min(places.length - 1, place));
+    const to = places[wanted].at;
     const from = road.scrollLeft;
     const far = Math.abs(to - from) / road.clientWidth * (small.matches ? 1 : 2.5);
-    if (calm.matches || far < 0.02) { road.scrollLeft = to; return; }
+    if (calm.matches || far < 0.02) { road.scrollLeft = to; show(); return; }
     const time = 520 + 150 * far; // the next year takes about 0.7 s, the whole life about 1.4 s
     const start = performance.now();
     road.style.scrollSnapType = 'none';
     const move = (t) => {
       const part = Math.min(1, Math.max(0, (t - start) / time));
       road.scrollLeft = from + (to - from) * (part < 0.5 ? 4 * part ** 3 : 1 - (2 - 2 * part) ** 3 / 2);
-      if (part < 1) trip = requestAnimationFrame(move); else stop();
+      if (part < 1) trip = requestAnimationFrame(move); else { stop(); show(); }
     };
     trip = requestAnimationFrame(move);
   }
