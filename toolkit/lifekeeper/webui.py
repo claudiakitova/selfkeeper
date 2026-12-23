@@ -97,6 +97,8 @@ PAGE = r"""<!doctype html>
   .phone { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
   .phone .actions { margin-top: 0; }
   .qrbox { display: flex; gap: 18px; align-items: center; margin-top: 14px; }
+  .qrbox > div:last-child { min-width: 0; overflow-wrap: anywhere; } /* a long folder name breaks instead of leaving the card */
+  .status, .how, .note { overflow-wrap: anywhere; min-width: 0; }
   .qr { width: 156px; height: 156px; flex-shrink: 0; border-radius: 12px; overflow: hidden; background: #fff; }
   .qr svg { width: 100%; height: 100%; display: block; }
   .hidden { display: none; }
