@@ -24,7 +24,8 @@ export function ComesByItself({ photos }: { photos: boolean }) {
   if (source === 'sample') return null;
   const rows = WHAT.filter((what) => phone.can[what]);
   // until there are shortcuts to add, the row shows only when something already came through one, read or not
-  const shortcuts = phone.canShortcut && (SHORTCUTS_OUT || phone.shortcutUnread || shortcutsLine(phone.shortcuts) !== null);
+  const cameIn = shortcutsLine(phone.shortcuts);
+  const shortcuts = phone.canShortcut && (SHORTCUTS_OUT || phone.shortcutUnread || cameIn !== null);
   if (!rows.length && !photos) return null;
   return (
     <>
@@ -70,8 +71,10 @@ export function ComesByItself({ photos }: { photos: boolean }) {
             icon="message"
             tint="note"
             title="Messages and notes"
-            detail={phone.shortcutUnread ? 'What came last couldn’t be read' : (shortcutsLine(phone.shortcuts) ?? 'With the Shortcuts app')}
+            detail={phone.shortcutUnread ? 'What came last couldn’t be read' : (cameIn ?? 'With the Shortcuts app')}
             onPress={() => goTo('/shortcuts')}
+            arrow
+            right={cameIn && !phone.shortcutUnread ? check : null}
             last
           />
         ) : null}
