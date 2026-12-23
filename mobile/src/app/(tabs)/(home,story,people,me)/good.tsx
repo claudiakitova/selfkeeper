@@ -145,7 +145,7 @@ function WhatShows({ goods }: { goods: Good[] }) {
       {gone.length ? (
         <>
           <T kind="small" soft>
-            The words of someone who has died come up here only if I choose it.
+            The words of someone who has passed away come up here only if I choose it.
           </T>
           <Group>
             {gone.map((person, i) => (

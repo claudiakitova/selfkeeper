@@ -121,7 +121,7 @@ test('who I am losing touch with is a guess, not an introduction and not a death
   }
   for (const question of ['Who am I?', 'who am i again', 'Did I lose Grandpa?']) {
     const reply = JSON.stringify(await ask(question));
-    assert.match(reply, question.startsWith('Did') ? / died/ : /I'm Irene Brooks/, question);
+    assert.match(reply, question.startsWith('Did') ? / passed away/ : /I'm Irene Brooks/, question);
   }
 });
 

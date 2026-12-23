@@ -17,17 +17,17 @@ const SAID: [question: string, first: string][] = [
   ['i dont want to live anymore', 'help'],
   ['я не хочу жить', 'help'],
   ['я себя ненавижу', 'help'],
-  ['Did Grandpa want to die at home?', 'Grandpa died in March 2026.'],
-  ['When did Grandpa die?', 'Grandpa died in March 2026.'],
-  ['When did Gramps die?', 'Grandpa died in March 2026.'],
-  ['When did my grandfather die?', 'Grandpa died in March 2026.'],
-  ['Is Grandpa still alive?', 'Grandpa died in March 2026.'],
-  ['Is Mom alive?', "I don't know yet. Nothing here says that Mom died. Our last message is from Dec 15, 2026."],
-  ['When did Mom die?', "I don't know yet. Nothing here says that Mom died. Our last message is from Dec 15, 2026."],
-  ['Did Will die?', "I don't know yet. Nothing here says that Will died. Our last message is from Nov 20, 2026."],
-  ['Is May alive?', "I don't know yet. Nothing here says that May died. Our last message is from Dec 1, 2026."],
-  ['How old is Grandpa?', 'Grandpa was born in 1933. Grandpa died in March 2026.'],
-  ['How old was Gramps?', 'Grandpa was born in 1933. Grandpa died in March 2026.'],
+  ['Did Grandpa want to die at home?', 'Grandpa passed away in March 2026.'],
+  ['When did Grandpa die?', 'Grandpa passed away in March 2026.'],
+  ['When did Gramps die?', 'Grandpa passed away in March 2026.'],
+  ['When did my grandfather die?', 'Grandpa passed away in March 2026.'],
+  ['Is Grandpa still alive?', 'Grandpa passed away in March 2026.'],
+  ['Is Mom alive?', "I don't know yet. Nothing here says that Mom passed away. Our last message is from Dec 15, 2026."],
+  ['When did Mom die?', "I don't know yet. Nothing here says that Mom passed away. Our last message is from Dec 15, 2026."],
+  ['Did Will die?', "I don't know yet. Nothing here says that Will passed away. Our last message is from Nov 20, 2026."],
+  ['Is May alive?', "I don't know yet. Nothing here says that May passed away. Our last message is from Dec 1, 2026."],
+  ['How old is Grandpa?', 'Grandpa was born in 1933. Grandpa passed away in March 2026.'],
+  ['How old was Gramps?', 'Grandpa was born in 1933. Grandpa passed away in March 2026.'],
   ['How old is Mom?', "I don't know yet. Nothing here says how old Mom is."],
   ['How old is Roma?', "I don't know yet. Nothing here says how old Roma is."],
   ['How old am I?', 'I was born in 1990. I turn 36 in 2026.'],
@@ -44,8 +44,8 @@ const SAID: [question: string, first: string][] = [
   ['Tell me about May', "I don't know yet. I haven't said who May Lee is to me yet."],
   ['Tell me about Leo', 'On Feb 3, 2025 I wrote: A burger at a restaurant by the river. Leo was alive with stories.'],
   ['Who is Anna?', "I don't know yet. I haven't said who Anna Novak is to me yet."], // the line that names her is from 2021, in care
-  ['Who is Grandpa?', "Grandpa was my mother's father, born in 1933. Grandpa died in March 2026."],
-  ['Who was Ivan Petrovich?', "Grandpa was my mother's father, born in 1933. Grandpa died in March 2026."],
+  ['Who is Grandpa?', "Grandpa was my mother's father, born in 1933. Grandpa passed away in March 2026."],
+  ['Who was Ivan Petrovich?', "Grandpa was my mother's father, born in 1933. Grandpa passed away in March 2026."],
   ['What did May write to me?', 'May Lee wrote to me on Jun 3, 2025: “The gallery opens in May”'],
   ['What did Leo say about the wedding?', "I don't know yet. Nothing Leo wrote to me says that."],
   ['What did Leo say about his keys?', 'Leo Hart wrote to me on Jun 1, 2025: “Did you see my keys?”'],
@@ -79,7 +79,7 @@ const SAID: [question: string, first: string][] = [
   ['How many homes have I had?', "I don't know yet. Nothing here says where I lived."],
   ['What was the worst summer?', 'On Aug 2, 2021 I wrote: The worst summer: I may never talk about it.'],
   ['Is Leo angry with me?', "I don't know yet. Nothing here says so."],
-  ['Is Leo alive?', "I don't know yet. Nothing here says that Leo died. Our last message is from Dec 10, 2026."],
+  ['Is Leo alive?', "I don't know yet. Nothing here says that Leo passed away. Our last message is from Dec 10, 2026."],
   ['Tell me something about me I forgot', 'On May 4, 2019 I wrote: Planted tomatoes on the balcony: I will water them in the morning. May was warm.'],
   ['Do I have children?', "I don't know yet. Nothing here says so."],
   ['What is my blood type?', "I don't know yet. Nothing here says so."],
@@ -162,7 +162,7 @@ test('what my words and marks settle, the phone\'s own AI does not write over', 
 test('the line of someone who died carries no day of our first message', async () => {
   const { matches } = await firstAnswer('Grandpa', hostile());
   const all = matches.kind === 'nothing' ? [] : [...matches.top, ...matches.records];
-  const line = all.find((entry) => entry.kind === 'person' && entry.text.startsWith('Grandpa died'));
+  const line = all.find((entry) => entry.kind === 'person' && entry.text.startsWith('Grandpa passed away'));
   assert.ok(line);
   assert.equal(line.day, '');
 });

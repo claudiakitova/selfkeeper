@@ -251,14 +251,14 @@ export function known(q: Asking, given: string, life: LeadLife, marks: Marks, re
     const who_ = theirs ? null : name ? tools.them : them([lost.replace(/^(?:my|the)\s+/iu, '')]);
     const evidence = who_ ? (tools.has(DEATH_WORDS).find((entry) => saysDied(entry.text, who_)) ?? tools.has(DEATH_WORDS, true).find((entry) => chatSaysDied(entry.text, who_))) : undefined;
     if (evidence) return answered(tools.phrase(evidence, russian), evidence.kind === 'chat' ? 'chats' : 'mine', [], []);
-    if (theirs) return unknown(`Nothing here says that ${lost} died.`);
+    if (theirs) return unknown(`Nothing here says that ${lost} passed away.`);
     const last = name ? life.people.find((person) => person.name === name)?.last : null;
     if (russian) {
       const who = name && ru.declines(name) ? ru.personRu(name, 1) : null;
       return unknown(`${who ? `Здесь нигде не сказано, что ${who} больше нет.` : name ? `${name}: о смерти здесь нигде не сказано.` : 'Здесь нигде об этом не сказано.'}${last ? ` Последнее сообщение: ${dayRu(last)}.` : ''}`);
     }
     const who = name ? name.split(' ')[0] : plainName(lost);
-    return unknown(`Nothing here says that ${who} died.${last ? ` Our last message is from ${when(last)}.` : ''}`);
+    return unknown(`Nothing here says that ${who} passed away.${last ? ` Our last message is from ${when(last)}.` : ''}`);
   }
 
   // ---------- how old someone is ----------

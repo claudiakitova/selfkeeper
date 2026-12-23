@@ -89,7 +89,7 @@ function useFieldTyping(store: string, key: string, saved: string) {
 }
 
 /** A field that takes my words right where I am, with Save and Cancel under it (`action` when the button should say more:
- * "Save that Grandpa has died"). No popup, no other screen. When my typing came back from last time, a line says so, with
+ * "Save that they have passed away"). No popup, no other screen. When my typing came back from last time, a line says so, with
  * Clear. `problem` is a kind sentence about what I typed: with one, Save keeps nothing and the sentence shows. */
 function WordsField({
   label,
@@ -562,13 +562,13 @@ export function Marks({ person, ofMine }: { person: Person; ofMine: OfMine[] }) 
 }
 
 /**
- * Last on the page, apart from the rest: "Say that Grandpa has died", a plain row worded as something I do, so it is never
- * taken for news. A tap only opens a field for when, if I want to say, with a line that it can be taken back; the button
+ * Last on the page, apart from the rest: "If they have passed away", a plain row without the name, so it is never taken
+ * for news. A tap only opens a field for when, if I want to say, with a line that it can be taken back; the button
  * says what it does, and a time that hasn't come is not saved. Once said, the same place changes when, or takes it back.
  */
 export function Died({ person }: { person: Person }) {
   const { mine, setMine, today } = useLife();
-  const words = diedWords(firstName(person));
+  const words = diedWords();
   const gone = isGone(mine, person.name);
   const key = mineKey.personGone(person.name);
   const when = goneWhen(mine, person.name);

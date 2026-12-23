@@ -192,7 +192,7 @@ test('who someone is: in my words when I said it, else their newest kind words a
   assert.equal(said_.from, 'mine');
   const gone = await first('who was Grandpa', lifeWith(withMine(withMine({}, mineKey.personIs('Grandpa'), "my mother's father"), mineKey.personGone('Grandpa'), 'March 2026')));
   assert.ok(gone.kind === 'answer');
-  assert.equal(gone.say, "Grandpa was my mother's father. Grandpa died in March 2026.");
+  assert.equal(gone.say, "Grandpa was my mother's father. Grandpa passed away in March 2026.");
   assert.match(say(await first('кто такая Анна')), /^Anna Berg, 11 сентября 2024: «I miss you»/);
 });
 

@@ -290,7 +290,7 @@ test('names with a colon, of one letter, or a first name two people share: every
   assert.equal(repliesHeading(page), 'More of my replies to Anna Berg');
   assert.equal(draftButton(page, '2025-08-28', true).title, 'Draft my reply to Anna Berg');
   assert.equal(answeredLine({ person: 'Anna Berg', said: 'coming Sunday?' }, page.short), 'In answer to Anna Berg: coming Sunday?');
-  assert.equal(goneLine(page, null), 'Anna Berg has died.');
+  assert.equal(goneLine(page, null), 'Anna Berg has passed away.');
   assert.equal(beforeCall(page, { day: '2025-08-01', said: 'hi', reply: 'hello' }, null).theirs, 'Anna Berg wrote: hi');
   assert.equal(whoWords(firstName(page), true).ask, 'Who was Anna Berg to me?');
   // my notes that name "Anna" alone are not taken for either Anna; her whole name is
