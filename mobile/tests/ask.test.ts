@@ -279,7 +279,7 @@ test("a kind's name from the data is never looked up in a plain object (me.ts ke
   assert.deepEqual(keptKinds(life).map((kind) => [kind.line, kind.from]), [['3 toString', ''], ['1 constructor', '']]);
 });
 
-// "What did Tim write to me?" said "I don't know yet" with 46,658 messages from Tim: "Instagram · Tim" was a Tim too (Dec 23, 2026)
+// "What did Tom write to me?" said "I don't know yet" when "Instagram · Tom" was a Tom too (Dec 23, 2026)
 test('a first name means the chat called just that, else the one I wrote with far more; two alike stay two', () => {
   const person = (name: string, messages: string): Entry => ({ day: '2019-01-02', kind: 'person', text: `${name}: first message Jan 2, 2019, last message Oct 1, 2026, ${messages} messages` });
   const found = [person('Tom', '4,000'), person('Instagram · Tom', '900'), person('Tom Reed', '3,900'), person('Nina Hall', '5,000'), person('Nina Cole', '30'), person('Mark Hall', '200'), person('Mark Cole', '150')];

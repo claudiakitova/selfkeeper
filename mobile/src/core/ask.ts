@@ -1073,8 +1073,8 @@ function messagesOf(found: Entry[]): Map<string, number> {
 const FAR_MORE = 10;
 
 /**
- * Of the people each word of a question could name, those it means (ask.py: who_is_named). "Tim" is the Tim whose chat is
- * called just that, not "Instagram · Tim" or Tim Berg: every word of the name is in the question, and no longer name is.
+ * Of the people each word of a question could name, those it means (ask.py: who_is_named). "Tom" is the Tom whose chat is
+ * called just that, not "Instagram · Tom" or Tom Berg: every word of the name is in the question, and no longer name is.
  * Else, when several are left, the one I wrote with far more than with each of the others. With neither, all of them stay.
  */
 function whoIsNamed(names: Set<string>[], messages: Map<string, number>): Set<string>[] {
