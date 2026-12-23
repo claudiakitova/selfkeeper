@@ -18,6 +18,7 @@ import { casefold } from './text.ts';
 
 const LONG = 8; // letters: shorter messages ("ok") say little about which chat this is
 const RARE = 12; // letters: from here on the words alone can lead to the chat they were said in
+const ENOUGH = 3; // so many messages with the same words at the same minutes are no chance
 const QUARTER = 900; // seconds: clocks around the world differ by whole quarters of an hour
 const FARTHEST = 26 * 3600; // and never by more than this
 export const ME = '\u0000me'; // who wrote it, where a file says only that much
@@ -26,7 +27,17 @@ const NOT_A_NAME = new Set(['deleted account', 'facebook user', 'instagram user'
 
 /** Whether this is what someone is called: not a phone number, nor what a service writes for someone who left. */
 export function realName(name: string | null): boolean {
-  return !!name && !NOT_A_NAME.has(casefold(name)) && /[^\d\s+()\-.~]/.test(name) && name[0] !== '\u0000';
+  return !!name && !NOT_A_NAME.has(casefold(name)) && !NUMBER.test(name) && name[0] !== '\u0000';
+}
+// digits and what is written between them; WhatsApp puts marks for the direction of writing around a number
+const NUMBER = /^[0-9\s+()\-.~\u2010-\u2015\u200e\u200f\u202a-\u202e\u2066-\u2069]*$/;
+
+/** What a chat is looked for by: the name, or for someone who isn't in my contacts the digits of the number. Null when it
+ * is neither. */
+function knownAs(name: string | null): string | null {
+  if (realName(name)) return casefold(name as string);
+  const digits = name && NUMBER.test(name) ? name.replace(/[^0-9]/g, '') : '';
+  return digits.length >= 5 ? `+${digits}` : null;
 }
 
 /** How many letters, as Python counts them. */
@@ -52,17 +63,19 @@ export type Thing = [id: string, value: string[], words: string, version: number
 const alike = (a: string[], b: string[]) => a.length === b.length && a.every((one, n) => one === b[n]);
 
 /** What can be changed after it was written: the same number in another copy is the same thing, and the newer version of it
- * is kept, but words never give way to none. `close` says whether two versions can be of one thing at all; `put` writes
- * one into the life at the end. */
+ * is kept, but words never give way to none. `close` says whether two versions can be of one thing at all; `blend` makes one
+ * of the words I have and a newer version without any; `put` writes one into the life at the end. */
 class Things {
   rows: Thing[] = [];
   places = new Map<string, number[]>(); // number → where in rows
   put: (value: string[]) => void;
   close?: (was: string[], now: string[]) => boolean;
+  blend?: (was: string[], now: string[]) => string[];
 
-  constructor(put: (value: string[]) => void, close?: (was: string[], now: string[]) => boolean) {
+  constructor(put: (value: string[]) => void, close?: (was: string[], now: string[]) => boolean, blend?: (was: string[], now: string[]) => string[]) {
     this.put = put;
     this.close = close;
+    this.blend = blend;
   }
 
   add(coming: Thing[]): void {
@@ -86,6 +99,10 @@ class Things {
         else this.places.set(one[0], [place]);
         this.rows.push(one);
       } else if (better(one[2], one[3], this.rows[place][2], this.rows[place][3])) this.rows[place] = one;
+      else if (this.blend && one[3] > this.rows[place][3]) {
+        const [id, was, words] = this.rows[place];
+        this.rows[place] = [id, this.blend(was, one[1]), words, one[3]];
+      }
       taken.add(place);
     }
   }
@@ -98,11 +115,27 @@ class Things {
 /** [its time in seconds or null when the file gives only the day, the day, who wrote it, the words, its number] */
 export type Line = [at: number | null, day: string, who: string, said: string, uid: number | string | null];
 export type Kind = 'one' | 'group' | 'channel' | null;
-type Sure = 'same number' | 'name' | 'words';
+type Sure = 'same number' | 'name' | 'words' | 'few words';
+const byWhatWasSaid = (sure: Sure) => sure === 'words' || sure === 'few words';
 
 /** A message's time in seconds; when the file gives only the day, that day's start. */
 function moment(at: number | null, day: string): number {
   return at ?? Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10))) / 1000;
+}
+
+/** The day of a time in seconds, on the clock it was written by. */
+const dayAt = (at: number) => new Date(Math.floor(at / 86400) * 86400000).toISOString().slice(0, 10);
+
+/** Whether one can be the other after a change: more than half of the shorter one stands at the two ends of both. A message
+ * without words can be a picture that the other copy has a name for. */
+function edited(was: string, now: string): boolean {
+  if (!was || !now) return true;
+  const [a, b] = [Array.from(was), Array.from(now)];
+  const short = Math.min(a.length, b.length);
+  let [start, end] = [0, 0];
+  while (start < short && a[start] === b[start]) start += 1;
+  while (end < short - start && a[a.length - 1 - end] === b[b.length - 1 - end]) end += 1;
+  return 2 * (start + end) > short;
 }
 
 const toMinute = (at: number) => Math.floor(at / 60) * 60;
@@ -160,8 +193,8 @@ export class Chat {
   /** Adds another copy of this chat. `step`: the file tells the time to the second (1), to the minute and on the clock of
    * the phone it came from (60, WhatsApp), or exactly (0). `sure`: how I know it is this chat. By the service's own number
    * for it ("same number") there is no doubt. By "name", it isn't when the two cover the same time and agree on less than
-   * half of it. By "words", it is only when they agree on half of it. When it isn't, nothing is added and the answer is
-   * false. */
+   * half of it. By "words", it is only when they agree on half of it, and by "few words" when that is ENOUGH messages too.
+   * When it isn't, nothing is added and the answer is false. */
   join(rows: Line[], made: number, step: number, sure: Sure = 'same number'): boolean {
     if (!rows.length) return true;
     let found: (number | null)[] | null = null;
@@ -182,15 +215,18 @@ export class Chat {
         const matched = this.match(rows, step, sure);
         if (!matched) return false;
         [found, shifts] = matched;
-      } else if (sure === 'words') return false;
+      } else if (byWhatWasSaid(sure)) return false;
     }
     this.copies += 1;
+    // on this chat's clock a message can be on another day; a phone's database has the exact time and the day beside it
+    const moves = !!shifts?.some((shift) => shift !== 0) && this.at.every((at, n) => at === null || dayAt(at) === this.day[n]);
     for (let n = 0; n < rows.length; n++) {
       const [at, day, who, said, uid] = rows[n];
       const place = found ? found[n] : null;
       if (place === null) {
-        this.at.push(at === null ? null : at + (shifts ? shifts[n] : 0));
-        this.day.push(day);
+        const shift = shifts ? shifts[n] : 0;
+        this.at.push(at === null ? null : at + shift);
+        this.day.push(moves && shift && at !== null ? dayAt(at + shift) : day);
         this.who.push(this.also.get(who) ?? who);
         this.said.push(said);
         this.uid.push(uid);
@@ -261,7 +297,8 @@ export class Chat {
       for (let n = 0; n < count; n++) if (low <= this.when(n) && this.when(n) <= high) here += 1;
       const there = moved.reduce((sum, at) => sum + (low <= at && at <= high ? 1 : 0), 0);
       evident = both > 0 && 2 * both >= Math.min(here, there);
-      if (!evident && (Math.min(here, there) > 0 || sure === 'words') && sure !== 'same number') return null;
+      if (sure === 'few words' && both < ENOUGH) return null;
+      if (!evident && (Math.min(here, there) > 0 || byWhatWasSaid(sure)) && sure !== 'same number') return null;
     }
     const known = new Set(this.who);
     for (const [name, vote] of votes) if (!known.has(name)) this.also.set(name, most(vote) as string);
@@ -271,18 +308,21 @@ export class Chat {
       if (spots.size) {
         for (let j = 0; j < rows.length; j++) {
           if (found[j] !== null) continue;
-          const [at, day, who, , uid] = rows[j];
-          found[j] = this.take(spots.get(`${tick(moment(at, day) + shifts[j])} ${this.also.get(who) ?? who}`), uid);
+          const [at, day, who, said, uid] = rows[j];
+          found[j] = this.take(spots.get(`${tick(moment(at, day) + shifts[j])} ${this.also.get(who) ?? who}`), uid, step === 60 ? said : null);
         }
       }
     }
     return [found, shifts];
   }
 
-  /** The first of these places that can be the same message, and it is used up. Two different numbers are two messages. */
-  private take(places: number[] | undefined, uid: number | string | null): number | null {
+  /** The first of these places that can be the same message, and it is used up. Two different numbers are two messages, and
+   * so are two different texts in one minute: `said` is given where only the minute is known. */
+  private take(places: number[] | undefined, uid: number | string | null, said: string | null = null): number | null {
     if (!places) return null;
-    for (let k = places.length - 1; k >= 0; k--) if (uid === null || this.uid[places[k]] === null) return places.splice(k, 1)[0];
+    for (let k = places.length - 1; k >= 0; k--) {
+      if ((uid === null || this.uid[places[k]] === null) && (said === null || edited(this.said[places[k]], said))) return places.splice(k, 1)[0];
+    }
     return null;
   }
 
@@ -365,8 +405,9 @@ function most(counter: Map<string, number>): string | undefined {
 
 type Coming = { kind?: Kind; people?: string[]; mine?: string[]; called?: Map<string, string>; made?: number; look?: boolean };
 
-/** The chats of one service. A copy of a chat finds its chat by the service's own number for it, or else by its name, or
- * else (WhatsApp, where a file has only a name, and people get renamed) by what was said in it. */
+/** The chats of one service. A copy of a chat finds its chat by the service's own number for it, or else by its name or
+ * the phone number that stands for it, or else (WhatsApp, where a file has only a name, and people get renamed) by what
+ * was said in it. */
 export class Chats {
   all: Chat[] = [];
   keys = new Map<string, Chat>();
@@ -386,13 +427,15 @@ export class Chats {
     let ends = rows.length ? -Infinity : 0;
     for (const row of rows) ends = Math.max(ends, moment(row[0], row[1]));
     const version = made ?? ends;
+    const known = knownAs(name);
     let chat = key !== null ? this.keys.get(key) : undefined;
     if (chat) chat.join(rows, version, this.step);
     else if (look) {
-      const named = realName(name) ? this.names.get(casefold(name as string)) ?? [] : [];
+      const byName: Sure = realName(name) ? 'name' : 'same number';
+      const named = (known && this.names.get(known)) || [];
       const tries: [Sure, Chat][] = [
-        ...named.map((one): [Sure, Chat] => [key === null || one.key === null ? 'name' : 'words', one]),
-        ...this.byWords(rows).map((one): [Sure, Chat] => ['words', one]),
+        ...named.map((one): [Sure, Chat] => [key === null || one.key === null ? byName : 'words', one]),
+        ...this.byWords(rows, known),
       ];
       chat = tries.find(([sure, one]) => one.join(rows, version, this.step, sure))?.[1];
     }
@@ -402,11 +445,11 @@ export class Chats {
       this.all.push(chat);
     }
     if (key !== null && !this.keys.has(key)) this.keys.set(key, chat);
-    if (name) {
-      chat.names.push([ends, name, people]);
-      const known = this.names.get(casefold(name));
-      if (!known) this.names.set(casefold(name), [chat]);
-      else if (!known.includes(chat)) known.push(chat);
+    if (name) chat.names.push([ends, name, people]);
+    if (known) {
+      const those = this.names.get(known);
+      if (!those) this.names.set(known, [chat]);
+      else if (!those.includes(chat)) those.push(chat);
     }
     for (const who of mine) chat.mine.add(chat.also.get(who) ?? who);
     for (const [who, so] of called ?? []) {
@@ -424,8 +467,9 @@ export class Chats {
     return chat;
   }
 
-  /** The chats where two people said the same things at the same times, whatever they are called there. */
-  private byWords(rows: Line[]): Chat[] {
+  /** The chats where the same things were said at the same times, whatever they are called there, and how sure that makes me:
+   * said by two people, or by the one this chat is named for. What only I said can be one message to many. */
+  private byWords(rows: Line[], known: string | null): [Sure, Chat][] {
     if (this.step !== 60) return [];
     const votes = new Map<Chat, string[]>();
     for (const [at, day, who, said] of rows) {
@@ -437,7 +481,10 @@ export class Chats {
       if (vote) vote.push(who);
       else votes.set(hit[0], [who]);
     }
-    return [...votes].filter(([, who]) => new Set(who).size > 1).sort((a, b) => b[1].length - a[1].length).map(([chat]) => chat);
+    return [...votes].sort((a, b) => b[1].length - a[1].length).flatMap(([chat, who]): [Sure, Chat][] => {
+      if (new Set(who).size > 1) return [['words', chat]];
+      return who[0] === THEM || (known !== null && knownAs(who[0]) === known) ? [['few words', chat]] : [];
+    });
   }
 
   settle(): void {
@@ -512,6 +559,8 @@ export class Copies {
   private here = new Map<string, Map<string, number>>(); // the same for the file being read
   private kept = new Map<string, Things | Chats | NearDays>(); // what waits until every file is read, in the order it came
 
+  private diaries: [heads: Set<string>, known: Map<string, string>][] = []; // the mood diaries so far: the first lines of their files, and when → mood
+
   nextFile(): void {
     this.here = new Map();
   }
@@ -529,8 +578,22 @@ export class Copies {
     return true;
   }
 
-  things(kind: string, rows: Thing[], put: (value: string[]) => void, close?: (was: string[], now: string[]) => boolean): void {
-    this.waiting(kind, () => new Things(put, close)).add(rows);
+  /** Which mood diary this file is of. Two apps can both have a line for one day, so it goes by the file's first line, or,
+   * since an app adds a column now and then, by saying the same as before about half of the days or more. */
+  diary(head: string, days: Map<string, string>): number {
+    const place = this.diaries.findIndex(([heads, known]) => {
+      const both = [...days].filter(([when]) => known.has(when));
+      return heads.has(head) || (both.length > 0 && 2 * both.filter(([when, mood]) => known.get(when) === mood).length >= both.length);
+    });
+    if (place < 0) return this.diaries.push([new Set([head]), new Map(days)]) - 1;
+    const [heads, known] = this.diaries[place];
+    heads.add(head);
+    for (const [when, mood] of days) known.set(when, mood);
+    return place;
+  }
+
+  things(kind: string, rows: Thing[], put: (value: string[]) => void, close?: (was: string[], now: string[]) => boolean, blend?: (was: string[], now: string[]) => string[]): void {
+    this.waiting(kind, () => new Things(put, close, blend)).add(rows);
   }
 
   chats(kind: string, put: (chat: Chat) => void, step = 0): Chats {

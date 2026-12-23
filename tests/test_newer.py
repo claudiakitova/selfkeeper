@@ -232,6 +232,69 @@ class Small(unittest.TestCase):
         self.assertEqual(life.steps["2026-06"], {"2026-06-13": 8000, "2026-06-14": 7000, "2026-06-15": 5000})
         self.assertEqual(life.read["days of steps"], 3)
 
+    def test_a_number_that_is_not_in_my_contacts(self):
+        lines = "".join(f"{day:02}/06/2026, 10:00 - {{0}}: Your parcel {day} is ready\n{day:02}/06/2026, 10:05 - Mira: ok\n" for day in range(1, 9))
+        for folder, more in (("a", ""), ("b", "14/12/2026, 10:00 - {0}: Your parcel 9 is ready\n")):
+            self.write(f"{folder}/WhatsApp Chat with +1 555 010 2345.txt", (lines + more).format("+1 555 010 2345"))
+            self.write(f"{folder}/WhatsApp Chat with +1 555 010 9999.txt", "14/06/2026, 10:00 - +1 555 010 9999: ok\n")  # nobody answered it
+        self.write("a/WhatsApp Chat with Leo.txt", "14/06/2026, 10:00 - Leo: Are you up?\n14/06/2026, 10:05 - Mira: yes, and hungry\n")
+        life = self.build("Mira")
+        self.assertEqual({name: card["messages"] for name, card in life.people.items()}, {"+1 555 010 2345": 17, "+1 555 010 9999": 1, "Leo": 2})
+
+    def test_a_number_that_got_a_name(self):
+        lines = "".join(f"{day:02}/06/2026, 10:00 - {{0}}: Your parcel {day} is ready\n{day:02}/06/2026, 10:05 - Mira: ok\n" for day in range(1, 9))
+        self.write("a/WhatsApp Chat with +1 555 010 2345.txt", lines.format("+1 555 010 2345"))
+        self.write("b/WhatsApp Chat with Plumber.txt", lines.format("Plumber") + "14/12/2026, 10:00 - Plumber: See you at noon\n")
+        # too little was said to know: this number and Rosa stay two
+        self.write("a/WhatsApp Chat with +1 555 010 9999.txt", "14/06/2026, 10:00 - +1 555 010 9999: hey\n14/06/2026, 10:01 - Mira: hi!\n")
+        self.write("b/WhatsApp Chat with Rosa.txt", "14/06/2026, 10:00 - Rosa: hey\n14/06/2026, 10:01 - Mira: hi!\n")
+        life = self.build("Mira")
+        self.assertEqual({name: card["messages"] for name, card in life.people.items()}, {"Plumber": 17, "+1 555 010 9999": 2, "Rosa": 2})
+        self.assertEqual(len(life.replies), 10)
+
+    def test_one_message_to_many_does_not_make_them_one(self):
+        for folder, name in (("a", "Leo"), ("b", "Rosa")):
+            self.write(f"{folder}/WhatsApp Chat with {name}.txt", "".join(f"{day:02}/06/2026, 10:00 - Mira: We meet at the lake on day {day}\n" for day in range(1, 5)))
+        self.assertEqual(sorted(self.build("Mira").people), ["Leo", "Rosa"])
+
+    def test_the_day_moves_with_the_clock(self):
+        # from Tokyo to New York, 13 hours back: Leo wrote at 8:00 on the 11th there, and I answered half an hour later
+        self.write("a/WhatsApp Chat with Leo.txt", "10/06/2026, 09:00 - Leo: Are you coming to the lake on Sunday?\n10/06/2026, 09:01 - Mira: Yes, I will bring the boat\n"
+                                                   "11/06/2026, 08:00 - Leo: Did you find the scarf?\n")
+        self.write("b/WhatsApp Chat with Leo.txt", "09/06/2026, 20:00 - Leo: Are you coming to the lake on Sunday?\n09/06/2026, 20:01 - Mira: Yes, I will bring the boat\n"
+                                                   "10/06/2026, 19:00 - Leo: Did you find the scarf?\n10/06/2026, 19:30 - Mira: It was in the car all along\n")
+        life = self.build("Mira")
+        self.assertEqual(life.replies, [["2026-06-10", "Leo", "Are you coming to the lake on Sunday?", "Yes, I will bring the boat"],
+                                        ["2026-06-11", "Leo", "Did you find the scarf?", "It was in the car all along"]])
+        self.assertEqual(life.people["Leo"], {"first": "2026-06-10", "last": "2026-06-11", "messages": 4, "mine": 2})
+
+    def test_they_never_wrote_after_my_answer(self):
+        # Telegram writes the day by the clock of the computer that made the copy, and the exact time beside it
+        def chat(*messages):
+            return json.dumps({"personal_information": {"user_id": 1}, "chats": {"list": [{"name": "Leo", "type": "personal_chat", "id": 7, "messages": [
+                {"id": n, "type": "message", "date": day, "date_unixtime": str(at), "from": who, "from_id": f"user{7 if who == 'Leo' else 1}", "text": said} for n, day, at, who, said in messages]}]}})
+        self.write("a/result.json", chat((5, "2026-06-11T08:00:00", 1781132400, "Leo", "Did you find the scarf?")))
+        self.write("b/result.json", chat((5, "2026-06-10T19:00:00", 1781132400, "Leo", "Did you find the scarf?"), (6, "2026-06-10T19:30:00", 1781134200, "Mira", "It was in the car")))
+        self.assertEqual(self.build().replies, [["2026-06-10", "Leo", "Did you find the scarf?", "It was in the car"]])
+
+    def test_two_messages_in_one_minute(self):
+        lines = "14/06/2026, 10:01 - Mira: Yes, I will bring the boat\n15/06/2026, 09:00 - Leo: Did you find the scarf?\n15/06/2026, 09:05 - Mira: It was in the car\n"
+        self.write("a/WhatsApp Chat with Leo.txt", "14/06/2026, 10:00 - Leo: The secret is under the stone\n" + lines + "16/06/2026, 09:00 - Leo: See you on Sunday then\n")
+        self.write("b/WhatsApp Chat with Leo.txt", "14/06/2026, 10:00 - Leo: Something else entirely here\n" + lines + "16/06/2026, 09:00 - Leo: See you on Saturday then\n")
+        life = self.build("Mira")
+        self.assertEqual(life.people["Leo"]["messages"], 6)  # the two at 10:00 both stay, and the one on the 16th was edited
+        self.assertEqual(life.replies[0][2], "The secret is under the stone\nSomething else entirely here")
+
+    def test_a_mood_diary_with_a_new_column(self):
+        self.write("a/daylio_export.csv", "full_date,date,weekday,time,mood,activities,note_title,note\n2026-05-01,May 1,Friday,21:30,awful,,,A long line about the day\n"
+                                          "2026-05-02,May 2,Saturday,21:30,meh,,,\n2026-05-03,May 3,Sunday,21:30,good,,,\n2026-05-04,May 4,Monday,21:30,good,,,\n")
+        self.write("b/daylio_export.csv", "full_date,date,weekday,time,mood,activities,scales,note_title,note\n2026-05-01,May 1,Friday,21:30,good,,,,\n"
+                                          "2026-05-02,May 2,Saturday,21:30,rad,,,,\n2026-05-03,May 3,Sunday,21:30,good,,,,\n2026-05-04,May 4,Monday,21:30,good,,,,\n2026-05-05,May 5,Tuesday,21:30,meh,,,,\n")
+        self.write("b/diary.csv", "date,mood,short_diary\n2026-05-02,calm,Rain\n")  # another app
+        life = self.build()
+        self.assertEqual(sorted(life.moods["2026-05"]), [("2026-05-01", "good"), ("2026-05-02", "calm"), ("2026-05-02", "rad"), ("2026-05-03", "good"), ("2026-05-04", "good"), ("2026-05-05", "meh")])
+        self.assertEqual(sorted(life.diary["2026-05"]), [("2026-05-01", "A long line about the day"), ("2026-05-02", "Rain")])
+
     def test_my_own_notes(self):
         self.write("a/my_events.csv", "date,title,note\n2020-01,Moved to Lisbon,\n1977,Dad was born,in Kazan\n")
         self.write("b/my_events.csv", "date,title,note\n2020-01,Moved to Lisbon,with two bags\n1977,Dad was born,in Kazan\n1977,Dad's twin was born,\n")

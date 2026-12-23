@@ -181,7 +181,7 @@ export class FileLife {
       if (mine) {
         if (said && answer && together) answer[3] = cut(`${answer[3]}\n${said}`);
         else if (said && before && daysApart(before[0], day) <= 1) {
-          answer = before[0] === day ? [day, person, before[1], said] : [day, person, before[1], said, before[0]];
+          answer = before[0] < day ? [day, person, before[1], said, before[0]] : [day, person, before[1], said]; // never later than my answer
           this.replies.push(answer);
         } else answer = null;
         before = null;
@@ -1007,7 +1007,6 @@ export function timeTracker(life: FileLife, content: string): void {
 /** A mood diary's CSV (Daylio, DailyBean and similar): a date, a mood, and sometimes a few words. */
 export function moodDiary(life: FileLife, content: string): void {
   const what = 'mood diary days';
-  const app = content.split('\n', 1)[0].trim(); // two diaries can both have a line for the same day
   const rows: Thing[] = [];
   let made = '';
   for (const raw of csvRecords(content)) {
@@ -1016,18 +1015,20 @@ export function moodDiary(life: FileLife, content: string): void {
     const day = stampDay(row.full_date || row.date);
     if (!day || !row.mood) continue;
     const words = squash([row.note_title, row.note || row.short_diary || row.diary].filter(Boolean).join(' '));
-    rows.push([`${app} ${row.full_date || row.date} ${row.time || ''}`, [day, row.mood, words], words, '']);
+    rows.push([`${row.full_date || row.date} ${row.time || ''}`, [day, row.mood, words], words, '']);
     if (day > made) made = day;
     life.gives(what, day);
   }
-  for (const row of rows) row[3] = made;
-  copiesOf(life).things('moods', rows, ([day, mood, words]) => {
+  const app = copiesOf(life).diary(content.split('\n', 1)[0].trim(), new Map(rows.map(([when, value]) => [when, value[1]])));
+  for (const row of rows) [row[0], row[3]] = [`${app} ${row[0]}`, made];
+  const put = ([day, mood, words]: string[]) => {
     const into = life.at(what, day);
     add(into.moods, day.slice(0, 7), [day, mood]);
     if (words) add(into.diary, day.slice(0, 7), [day, words]);
     bump(into.read, what);
     into.hold(what, day);
-  });
+  };
+  copiesOf(life).things('moods', rows, put, undefined, (was, now) => [now[0], now[1], was[2]]); // the newer mood, and the note I had written
 }
 
 const ASLEEP = new Set(['HKCategoryValueSleepAnalysisAsleep', 'HKCategoryValueSleepAnalysisAsleepCore', 'HKCategoryValueSleepAnalysisAsleepDeep',

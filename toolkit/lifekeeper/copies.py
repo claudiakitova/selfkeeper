@@ -20,15 +20,30 @@ from datetime import date, timedelta
 
 LONG = 8               # letters: shorter messages ("ok") say little about which chat this is
 RARE = 12              # letters: from here on the words alone can lead to the chat they were said in
+ENOUGH = 3             # so many messages with the same words at the same minutes are no chance
 QUARTER = 900          # seconds: clocks around the world differ by whole quarters of an hour
 FARTHEST = 26 * 3600   # and never by more than this
+WORDS = ("words", "few words")
 ME, THEM = "\0me", "\0them"  # who wrote it, where a file says only that much
 NOT_A_NAME = {"deleted account", "facebook user", "instagram user", "an unknown number", "an unknown address", "(unknown)"}
 
 
 def real_name(name):
     """Whether this is what someone is called: not a phone number, nor what a service writes for someone who left."""
-    return bool(name) and name.casefold() not in NOT_A_NAME and bool(re.search(r"[^\d\s+()\-.~]", name)) and name[0] != "\0"
+    return bool(name) and name.casefold() not in NOT_A_NAME and not NUMBER.fullmatch(name) and name[0] != "\0"
+
+
+# digits and what is written between them; WhatsApp puts marks for the direction of writing around a number
+NUMBER = re.compile(r"[0-9\s+()\-.~\u2010-\u2015\u200e\u200f\u202a-\u202e\u2066-\u2069]*")
+
+
+def known_as(name):
+    """What a chat is looked for by: the name, or for someone who isn't in my contacts the digits of the number. None when
+    it is neither."""
+    if real_name(name):
+        return name.casefold()
+    digits = re.sub(r"[^0-9]", "", name) if name and NUMBER.fullmatch(name) else ""
+    return f"+{digits}" if len(digits) >= 5 else None
 
 
 def letters(text):
@@ -38,10 +53,11 @@ def letters(text):
 class Things:
     """What can be changed after it was written. Each row is [its number or exact time, the thing, its words, its version]:
     the same number in another copy is the same thing, and the newer version of it is kept, but words never give way to
-    none. `close` says whether two versions can be of one thing at all; `put` writes one into the life at the end."""
+    none. `close` says whether two versions can be of one thing at all; `blend` makes one of the words I have and a newer
+    version without any; `put` writes one into the life at the end."""
 
-    def __init__(self, put, close=None):
-        self.put, self.close = put, close
+    def __init__(self, put, close=None, blend=None):
+        self.put, self.close, self.blend = put, close, blend
         self.rows = []
         self.places = {}  # number → where in rows
 
@@ -63,6 +79,8 @@ class Things:
                 self.rows.append(list(one))
             elif better(one[2], one[3], self.rows[place][2], self.rows[place][3]):
                 self.rows[place] = list(one)
+            elif self.blend and one[3] > self.rows[place][3]:
+                self.rows[place][1], self.rows[place][3] = self.blend(self.rows[place][1], one[1]), one[3]
             taken.add(place)
 
     def settle(self):
@@ -96,9 +114,9 @@ class Chat:
     def when(self, n):
         return moment(self.at[n], self.day[n])
 
-    def push(self, row, made, shift=0, who=None):
+    def push(self, row, made, shift=0, who=None, moves=False):
         self.at.append(row[0] if row[0] is None else row[0] + shift)
-        self.day.append(row[1])
+        self.day.append(day_at(row[0] + shift) if moves and shift and row[0] is not None else row[1])
         self.who.append(who if who is not None else row[2])
         self.said.append(row[3])
         self.uid.append(row[4])
@@ -108,8 +126,8 @@ class Chat:
         """Adds another copy of this chat. `step`: the file tells the time to the second (1), to the minute and on the
         clock of the phone it came from (60, WhatsApp), or exactly (None). `sure`: how I know it is this chat. By the
         service's own number for it ("same number") there is no doubt. By "name", it isn't when the two cover the same
-        time and agree on less than half of it. By "words", it is only when they agree on half of it. When it isn't,
-        nothing is added and the answer is False."""
+        time and agree on less than half of it. By "words", it is only when they agree on half of it, and by "few words"
+        when that is ENOUGH messages too. When it isn't, nothing is added and the answer is False."""
         if not rows:
             return True
         ours, theirs = spread([self.when(n) for n in range(len(self))]), spread([moment(row[0], row[1]) for row in rows])
@@ -118,14 +136,16 @@ class Chat:
             found, shifts = self.match(rows, step, sure)
             if found is None:
                 return False
-        elif sure == "words":
+        elif sure in WORDS:
             return False
         self.copies += 1
+        # on this chat's clock a message can be on another day; a phone's database has the exact time and the day beside it
+        moves = any(shifts) and all(at is None or day_at(at) == day for at, day in zip(self.at, self.day))
         for n, row in enumerate(rows):
             who = self.also.get(row[2], row[2])
             place = found[n]
             if place is None:
-                self.push(row, made, shifts[n], who)
+                self.push(row, made, shifts[n], who, moves)
                 continue
             if row[3] != self.said[place] and better(row[3], made, self.said[place], self.made[place]):
                 self.said[place] = row[3]
@@ -172,7 +192,7 @@ class Chat:
             there = sum(1 for at in moved if low <= at <= high)
             both = sum(1 for place in found if place is not None)
             evident = both > 0 and 2 * both >= min(here, there)
-            if not evident and (min(here, there) > 0 or sure == "words") and sure != "same number":
+            if sure == "few words" and both < ENOUGH or not evident and (min(here, there) > 0 or sure in WORDS) and sure != "same number":
                 return None, None
         known = set(self.who)
         for name, count in votes.items():
@@ -188,13 +208,14 @@ class Chat:
             for j, row in enumerate(rows):
                 if found[j] is None:
                     places = spots.get((tick(moment(row[0], row[1]) + shifts[j]), self.also.get(row[2], row[2])))
-                    found[j] = self.take(places, row[4])
+                    found[j] = self.take(places, row[4], row[3] if step == 60 else None)
         return found, shifts
 
-    def take(self, places, uid):
-        """The first of these places that can be the same message, and it is used up. Two different numbers are two messages."""
+    def take(self, places, uid, said=None):
+        """The first of these places that can be the same message, and it is used up. Two different numbers are two messages,
+        and so are two different texts in one minute: `said` is given where only the minute is known."""
         for k in range(len(places or ()) - 1, -1, -1):
-            if uid is None or self.uid[places[k]] is None:
+            if (uid is None or self.uid[places[k]] is None) and (said is None or edited(self.said[places[k]], said)):
                 return places.pop(k)
         return None
 
@@ -262,6 +283,24 @@ def moment(at, day):
     return (date(year, month, number).toordinal() - 719163) * 86400
 
 
+def day_at(at):
+    """The day of a time in seconds, on the clock it was written by."""
+    return date.fromordinal(719163 + int(at // 86400)).isoformat()
+
+
+def edited(was, now):
+    """Whether one can be the other after a change: more than half of the shorter one stands at the two ends of both. A
+    message without words can be a picture that the other copy has a name for."""
+    if not was or not now:
+        return True
+    short, start, end = min(len(was), len(now)), 0, 0
+    while start < short and was[start] == now[start]:
+        start += 1
+    while end < short - start and was[-1 - end] == now[-1 - end]:
+        end += 1
+    return 2 * (start + end) > short
+
+
 def spread(times):
     return (min(times), max(times)) if times else None
 
@@ -276,8 +315,9 @@ def single(rows, least):
 
 
 class Chats:
-    """The chats of one service. A copy of a chat finds its chat by the service's own number for it, or else by its name,
-    or else (WhatsApp, where a file has only a name, and people get renamed) by what was said in it."""
+    """The chats of one service. A copy of a chat finds its chat by the service's own number for it, or else by its name
+    or the phone number that stands for it, or else (WhatsApp, where a file has only a name, and people get renamed) by
+    what was said in it."""
 
     def __init__(self, put, step=None):
         self.put, self.step = put, step
@@ -289,12 +329,14 @@ class Chats:
         is new or it has none."""
         ends = max((moment(row[0], row[1]) for row in rows), default=0)
         made = ends if made is None else made
+        known = known_as(name)
         chat = self.keys.get(key) if key is not None else None
         if chat is not None:
             chat.join(rows, made, self.step)
         elif look:
-            named = self.names.get(name.casefold(), ()) if real_name(name) else ()
-            for sure, one in [*(("name" if key is None or one.key is None else "words", one) for one in named), *(("words", one) for one in self.by_words(rows))]:
+            by_name = "name" if real_name(name) else "same number"
+            named = self.names.get(known, ()) if known else ()
+            for sure, one in [*((by_name if key is None or one.key is None else "words", one) for one in named), *self.by_words(rows, known)]:
                 if one.join(rows, made, self.step, sure):
                     chat = one
                     break
@@ -306,9 +348,8 @@ class Chats:
             self.keys.setdefault(key, chat)
         if name:
             chat.names.append((ends, name, list(people)))
-            known = self.names.setdefault(name.casefold(), [])
-            if chat not in known:
-                known.append(chat)
+        if known and chat not in self.names.setdefault(known, []):
+            self.names[known].append(chat)
         chat.mine.update(chat.also.get(who, who) for who in mine)
         for who, called_so in (called or {}).items():
             chat.called.setdefault(chat.also.get(who, who), called_so)
@@ -320,8 +361,9 @@ class Chats:
                         self.rare[row[3]] = None  # said in two chats: it leads nowhere
         return chat
 
-    def by_words(self, rows):
-        """The chat where two people said the same things at the same times, whatever it is called there."""
+    def by_words(self, rows, known):
+        """The chats where the same things were said at the same times, whatever they are called there, and how sure that
+        makes me: said by two people, or by the one this chat is named for. What only I said can be one message to many."""
         votes = {}
         for row in rows if self.step == 60 else ():
             hit = self.rare.get(row[3]) if letters(row[3]) >= RARE else None
@@ -329,7 +371,13 @@ class Chats:
                 shift = hit[1] // 60 * 60 - moment(row[0], row[1]) // 60 * 60
                 if abs(shift) <= FARTHEST and shift % QUARTER == 0:
                     votes.setdefault(id(hit[0]), (hit[0], []))[1].append(row[2])
-        return [chat for chat, who in sorted(votes.values(), key=lambda vote: -len(vote[1])) if len(set(who)) > 1]
+        found = []
+        for chat, who in sorted(votes.values(), key=lambda vote: -len(vote[1])):
+            if len(set(who)) > 1:
+                found.append(("words", chat))
+            elif who[0] == THEM or (known and known_as(who[0]) == known):
+                found.append(("few words", chat))
+        return found
 
     def settle(self):
         for chat in self.all:
@@ -399,6 +447,7 @@ class Copies:
         self.known = {}  # kind → {thing: how many times the fullest copy has it}
         self.here = {}   # the same for the file being read
         self.kept = {}   # what waits until every file is read: Things and Chats, in the order they came
+        self.diaries = []  # the mood diaries so far, each as (the first lines of its files, {when: mood})
 
     def next_file(self):
         self.here = {}
@@ -412,9 +461,21 @@ class Copies:
         known[key] = count
         return True
 
-    def things(self, kind, rows, put, close=None):
+    def diary(self, head, days):
+        """Which mood diary this file is of. Two apps can both have a line for one day, so it goes by the file's first line,
+        or, since an app adds a column now and then, by saying the same as before about half of the days or more."""
+        for n, (heads, known) in enumerate(self.diaries):
+            both = [when for when in days if when in known]
+            if head in heads or (both and 2 * sum(days[when] == known[when] for when in both) >= len(both)):
+                heads.add(head)
+                known.update(days)
+                return n
+        self.diaries.append(({head}, dict(days)))
+        return len(self.diaries) - 1
+
+    def things(self, kind, rows, put, close=None, blend=None):
         if kind not in self.kept:
-            self.kept[kind] = Things(put, close)
+            self.kept[kind] = Things(put, close, blend)
         self.kept[kind].add(rows)
 
     def chats(self, kind, put, step=None):

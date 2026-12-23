@@ -232,7 +232,7 @@ class Life:
                 if said and answer is not None and together:
                     answer[3] = (answer[3] + "\n" + said)[:REPLY_CHARS]
                 elif said and before is not None and days_apart(before[0], day) <= 1:
-                    answer = [day, person, before[1], said] + ([before[0]] if before[0] != day else [])
+                    answer = [day, person, before[1], said] + ([before[0]] if before[0] < day else [])  # never later than my answer
                     self.replies.append(answer)
                 else:
                     answer = None
@@ -1140,16 +1140,18 @@ def mood_diary(life, text):
             life.diary[day[:7]].append((day, words))
         life.read["mood diary days"] += 1
         life.hold("mood diary days", day)
-    rows, app = [], text.split("\n", 1)[0].strip()  # two diaries can both have a line for the same day
+    rows = []
     for row in csv.DictReader(io.StringIO(text)):
         row = {(key or "").strip().lower(): (value or "").strip() for key, value in row.items() if not isinstance(value, list)}
         day = stamp_day(row.get("full_date") or row.get("date"))
         if not day or not row.get("mood"):
             continue
         words = " ".join(part for part in (row.get("note_title"), row.get("note") or row.get("short_diary") or row.get("diary")) if part)
-        rows.append((f"{app} {row.get('full_date') or row.get('date')} {row.get('time') or ''}", (day, row["mood"], " ".join(words.split())), " ".join(words.split())))
+        rows.append((f"{row.get('full_date') or row.get('date')} {row.get('time') or ''}", (day, row["mood"], " ".join(words.split())), " ".join(words.split())))
     made = max((row[1][0] for row in rows), default="")
-    life.copies.things("moods", [(*row, made) for row in rows], put)
+    app = life.copies.diary(text.split("\n", 1)[0].strip(), {when: value[1] for when, value, _ in rows})
+    life.copies.things("moods", [(f"{app} {when}", value, words, made) for when, value, words in rows], put,
+                       blend=lambda was, now: (now[0], now[1], was[2]))  # the newer mood, and the note I had written
 
 
 ASLEEP = {"HKCategoryValueSleepAnalysisAsleep", "HKCategoryValueSleepAnalysisAsleepCore", "HKCategoryValueSleepAnalysisAsleepDeep",
