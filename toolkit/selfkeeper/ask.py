@@ -937,8 +937,8 @@ FAR_MORE = 10  # times the messages of anyone else with the same name: the one a
 
 
 def who_is_named(names, messages):
-    """Of the people each word of a question could name, those it means. "Tim" is the Tim whose chat is called just that,
-    not "Instagram · Tim" or Tim Berg: every word of the name is in the question, and no longer name is. Else, when
+    """Of the people each word of a question could name, those it means. "Tom" is the Tom whose chat is called just that,
+    not "Instagram · Tom" or Tom Berg: every word of the name is in the question, and no longer name is. Else, when
     several are left, the one I wrote with far more than with each of the others. With neither, all of them stay."""
     if not any(len(each) > 1 for each in names):
         return names
