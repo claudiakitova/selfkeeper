@@ -1,9 +1,9 @@
 // Me: the first screen, where the app opens. Who I am, not where my data came from. My name and since when (or when I
 // was born, if I said), then a few lines about me in my own words (drafted from my life until I fix them), then the
 // one main thing: the field where I ask myself (the only field for asking in the app). Under it one quiet line that
-// changes every day, a memory from this day in another year, which opens Today. Then a quiet way in for a hard day
-// (my notes to myself are written there, where they are read), and something good to look at. Then how I think and what
-// made me well; adding to my digital self, what Selfkeeper keeps, and settings, one row each. On the made-up life the
+// changes every day, a memory from this day in another year, which opens Today, and under it my
+// year ahead. Before them a quiet way in for a hard day (my notes to myself are written there, where they are read), and
+// something good to look at. Then how I think and what made me well; adding to my digital self, what Selfkeeper keeps, and settings, one row each. On the made-up life the
 // first thing under the name says that it is made up.
 // My life so far lives in My story and Draft my reply on a person's page: Me stays one calm screen. Dark mode and
 // starting over live in Settings, one tap down. No numbers here. Nothing on Me reads every line of a life: it is the
@@ -17,6 +17,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { Pressable, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { bornYear, fileNotes, sinceWords } from '../../../core/about.ts';
+import { guessingDay, yearShown } from '../../../core/ahead.ts';
 import type { Life } from '../../../core/life.ts';
 import { chatEnds } from '../../../core/newer.ts';
 import { meToday, myName, progressLine, quietLine, topNumbers } from '../../../core/me.ts';
@@ -166,6 +167,16 @@ export default function Me() {
               </T>
             ) : null}
           </DayCard>
+          <Group>
+            <Row
+              icon="star"
+              tint="trip"
+              title={`My ${yearShown(myWords, guessingDay(today, sample, life?.people ?? []))}, before it happens`}
+              detail="Who I'll still be writing to, and what I'll probably do"
+              onPress={() => goTo('/ahead')}
+              last
+            />
+          </Group>
         </>
       ) : (
         <Card tint="accent">
