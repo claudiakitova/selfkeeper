@@ -67,12 +67,11 @@
         <a class="button for-computer" href="#computer">Get the computer app</a>
         <a class="button for-phone" href="https://apps.apple.com/app/selfkeeper/id6850451198">Get the iPhone app</a>
       </div>
-      <p class="free">Free and open source</p>
-      <p class="who">Mira Novak, shown here, is made up.</p>
+      <p class="free">Free and open source. Mira&nbsp;Novak, shown here, is made up.</p>
     </div>
     <div class="stage">
-      <img class="mira" src="/art/mira-880.webp" srcset="/art/mira-440.webp 440w, /art/mira-880.webp 880w" sizes="(max-width: 599px) 70vw, (max-width: 900px) 40vw, 368px" width="880" height="733" alt="Mira sitting on the floor, looking at her black cat Pixel, who sits in front of her">
-      <img class="cat" src="/art/cat-300.webp" srcset="/art/cat-150.webp 150w, /art/cat-300.webp 300w" sizes="(max-width: 599px) 22vw, (max-width: 900px) 13vw, 113px" width="300" height="522" alt="">
+      <img class="mira" src="/art/mira-880.webp" srcset="/art/mira-440.webp 440w, /art/mira-880.webp 880w" sizes="(max-width: 599px) 70vw, (max-width: 900px) 40vw, 308px" width="880" height="733" alt="Mira sitting on the floor, looking at her black cat Pixel, who sits in front of her">
+      <img class="cat" src="/art/cat-300.webp" srcset="/art/cat-150.webp 150w, /art/cat-300.webp 300w" sizes="(max-width: 599px) 22vw, (max-width: 900px) 13vw, 95px" width="300" height="522" alt="">
       <div class="phone"><div class="screen" role="img" aria-label="The app's first page, called Me. Mira Novak, my digital self, since 2019. I live in Berlin. My people: Anna, Leo and Grandpa. I work at Lumen Studio as a senior designer. Below is a field to ask myself a question.">
         <div class="app">
           <div class="row" style="gap:calc(16*var(--u))"><span class="face" style="--d:calc(72*var(--u))">MN</span><div><p style="font-size:calc(26*var(--u));font-weight:700;line-height:1.2;letter-spacing:-.015em">Mira Novak</p><p class="s">My digital self, since 2019</p></div></div>
@@ -141,7 +140,7 @@
         </div>
         <div class="answer a5">
           <p class="asked">What will my 2027 be like?</p>
-          <div class="say"><p>In 2027 I'll probably still be writing to 5 of the 6 people I write with now. I'll write at least 300 messages in 2027.</p><small>a guess from my own past</small></div>
+          <div class="say"><p>In 2027 I'll probably still be writing to 5 of the 6 people I write with now. I'll&nbsp;write at least 300 messages in 2027.</p><small>a guess from my own past</small></div>
           <div class="wide low"><img src="/art/shelf-640.webp" srcset="/art/shelf-640.webp 640w, /art/shelf-1280.webp 1280w" sizes="(max-width: 900px) 60vw, 327px" width="1280" height="1030" loading="lazy" decoding="async" alt="Mira putting a book on a shelf"></div>
         </div>
         <div class="answer a6">
@@ -212,14 +211,19 @@
   <div class="wrap">
     <h2>Your next year, before it happens</h2>
     <p class="lead">The phone app looks at how you've lived so far and guesses what comes next. It tries every guess on your past first, and tells you how often it was right.</p>
-    <div class="guesses">
-      <div class="still">
+    <div class="still">
+      <div class="sum">
         <h3>Who will I still be writing to at the end of 2027?</h3>
-        <p><strong>5 of 6</strong> Right about 9 times in 10</p>
-        <ul><li><p><b>Anna</b> <small>96%, almost surely</small></p><i style="--p:96%"></i></li><li><p><b>Leo</b> <small>96%, almost surely</small></p><i style="--p:96%"></i></li><li><p><b>Grandpa</b> <small>96%, almost surely</small></p><i style="--p:96%"></i></li><li><p><b>Mom</b> <small>96%, almost surely</small></p><i style="--p:96%"></i></li><li><p><b>Sofia</b> <small>96%, almost surely</small></p><i style="--p:96%"></i></li><li><p><b>Nina</b> <small>44%, could go either way</small></p><i style="--p:44%"></i></li></ul>
+        <p class="of"><b>5</b> of <b>6</b></p>
+        <p>Right about 9 times in 10</p>
+      </div>
+      <div class="faces">
+        <div class="yes"><ul><li><i style="--c:#d4664b" aria-hidden="true">AB</i><b>Anna</b></li><li><i style="--c:#2e9c95" aria-hidden="true">LH</i><b>Leo</b></li><li><i style="--c:#2e9c95" aria-hidden="true">G</i><b>Grandpa</b></li><li><i style="--c:#4e9a6a" aria-hidden="true">M</i><b>Mom</b></li><li><i style="--c:#3e7cb1" aria-hidden="true">SL</i><b>Sofia</b></li></ul><p>96%, almost surely</p></div>
+        <div class="maybe"><ul><li><i style="--c:#4e9a6a" aria-hidden="true">NV</i><b>Nina</b></li></ul><p>44%, could go either way</p></div>
         <p class="small">A low number means we write less often, not that someone matters less. One message changes it.</p>
       </div>
-      <div class="side">
+    </div>
+    <div class="guesses">
       <fieldset class="bet" aria-labelledby="bet">
         <h3 id="bet">Will I walk more today than yesterday?</h3>
         <p>Yesterday I walked 6,483 steps.</p>
@@ -228,11 +232,13 @@
         <div class="pick"><label for="more">More</label><label for="less">Less</label></div>
         <div class="closed" aria-live="polite"><p class="none">You guess too, and neither can change it. When the day is over, the app says who was right.</p><p class="more">I said more. Its guess is closed.</p><p class="less">I said less. Its guess is closed.</p></div>
       </fieldset>
-      <ul class="dates">
-        <li><small>Around July</small><strong>3,000</strong><p>The 3,000th message I've written.</p><i class="dots" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b class="no"></b><b class="no"></b></i><small>Right about 8 times in 10</small></li>
-        <li><small>In January</small><strong>5,500+</strong><p>I'll walk at least 5,500 steps a day in January.</p><i class="dots" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></i><small>Right nearly every time</small></li>
-        <li><small>All of 2027</small><strong>35+</strong><p>I'll take at least 35 photos in 2027.</p><i class="dots" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b class="no"></b><b class="no"></b></i><small>Right about 8 times in 10</small></li>
-      </ul>
+      <div class="dates">
+        <h3>Dates in my 2027</h3>
+        <ul>
+          <li><strong>3,000</strong><div><small>Around July</small><p>The 3,000th message I've written.</p><small>Right about 8 times in 10</small></div></li>
+          <li><strong>5,500+</strong><div><small>In January</small><p>I'll walk at least 5,500 steps a day in January.</p><small>Right nearly every time</small></div></li>
+          <li><strong>35+</strong><div><small>All of 2027</small><p>I'll take at least 35 photos in 2027.</p><small>Right about 8 times in 10</small></div></li>
+        </ul>
       </div>
     </div>
     <p class="limits">It guesses habits, not your health or moods, and it doesn't know your plans. All of it is counted on your phone.</p>
@@ -240,12 +246,11 @@
 </section>
 
 <section class="people">
-  <div class="table">
+  <div class="wrap">
     <h2>Your people, in their own words</h2>
     <p class="lead">Each person has a page: when you last wrote, the kind things they wrote to you, and how you met, if you ever wrote it down.</p>
-    <figure><img src="/art/grandpa-640.webp" srcset="/art/grandpa-640.webp 640w, /art/grandpa-1280.webp 1280w" sizes="(max-width: 900px) 90vw, 502px" width="1280" height="867" loading="lazy" decoding="async" alt="Mira and Grandpa at a table with a small birthday cake"><figcaption><q>Grandpa turned 90 today.</q> <small>Jun 18, 2023</small></figcaption></figure>
-  </div>
-  <div class="words cut b">
+    <div class="trio">
+    <figure><img src="/art/grandpa-640.webp" srcset="/art/grandpa-640.webp 640w, /art/grandpa-1280.webp 1280w" sizes="(max-width: 599px) 90vw, (max-width: 1199px) 48vw, 460px" width="1280" height="867" loading="lazy" decoding="async" alt="Mira and Grandpa at a table with a small birthday cake"><figcaption><q>Grandpa turned 90 today.</q> <small>Jun 18, 2023</small></figcaption></figure>
     <ul class="said">
       <li><q>Love you, sweetheart</q><small>Grandpa, Nov 23, 2026</small></li>
       <li><q>Love you</q><small>Leo, May 12, 2026</small></li>
@@ -257,6 +262,7 @@
         <p><q>Did you feed Pixel?</q><small>Leo, Oct 17, 2026</small></p>
         <p class="mine"><q>twice. she says it was once</q><small>What Mira answered</small></p>
       </div>
+    </div>
     </div>
   </div>
 </section>
@@ -282,6 +288,32 @@
 </section>
 
 <div class="start">
+<section id="phone" class="onphone">
+  <div class="wrap">
+    <h2>On your phone</h2>
+    <p class="lead">The app for iPhone and Android starts with your photos: it reads the day and place of each one. You add your chats and posts when you like. It's free on both.</p>
+    <div class="phone"><div class="screen" role="img" aria-label="Leo Hart's page in the app. Last time, Nov 29, 2026. Leo wrote: Did the pot survive the kiln? I answered: one of two. a personal best. How we met, from my note of Mar 14, 2021: at Anna's birthday party. Below is a button, Help me answer Leo, and Leo's words to me.">
+      <div class="app">
+        <div class="bar"><svg><use href="#i-back"/></svg></div>
+        <div class="row" style="gap:calc(16*var(--u));margin-top:calc(10*var(--u))"><span class="face" style="--d:calc(72*var(--u));--c:var(--leo)">LH</span><p style="font-size:calc(26*var(--u));font-weight:700">Leo Hart</p></div>
+        <p class="s" style="color:var(--accent);margin-top:calc(22*var(--u))">Who is Leo to me?</p>
+        <p class="s" style="color:var(--accent);margin-top:calc(22*var(--u))">Add a phone number for Leo</p>
+        <div class="card" style="margin-top:calc(22*var(--u));font-size:calc(15*var(--u))"><p style="font-weight:600">Last time, Nov 29, 2026</p><p class="s" style="margin-top:calc(4*var(--u))">Leo wrote: <q>Did the pot survive the kiln?</q></p><p style="font-size:calc(17*var(--u));margin:calc(4*var(--u)) 0">I answered: <q>one of two. a personal best</q></p><p>How we met, from my note of Mar 14, 2021: <q>Met Leo: At Anna's birthday party.</q></p></div>
+        <div class="big"><svg><use href="#i-talk"/></svg>Help me answer Leo</div>
+        <p class="s" style="text-align:center;margin-top:calc(9*var(--u))">I paste what Leo wrote, and see how I answered a message like it before. Nothing is sent.</p>
+        <p style="font-size:calc(21*var(--u));font-weight:700;margin-top:calc(22*var(--u))">Leo's words to me</p>
+        <div class="card"><p style="font-size:calc(15*var(--u));font-weight:600">May 12, 2026</p><p><q>Love you</q></p><hr><p style="font-size:calc(15*var(--u));font-weight:600">Feb 1, 2025</p><p><q>I miss you</q></p></div>
+      </div>
+      <div class="tabs"><span><svg><use href="#i-me"/></svg>Me</span><span><svg><use href="#i-today"/></svg>Today</span><span><svg><use href="#i-story"/></svg>My story</span><span class="on"><svg><use href="#i-people"/></svg>People</span></div>
+    </div></div>
+    <ul class="try">
+      <li><b>iPhone</b><span>It's on the App Store.</span><a class="button" href="https://apps.apple.com/app/selfkeeper/id6850451198">Get the iPhone app</a></li>
+      <li><b>Android</b><span>It's available for testers on Google Play. First join the testers group with the Google account that's on your phone. Then, on the phone, become a tester and install it.</span><div><a class="button second" href="https://groups.google.com/g/selfkeeper-testers">Join the group</a> <a class="button second" href="https://play.google.com/apps/testing/io.github.claudiakitova.selfkeeper">Become a tester</a></div></li>
+    </ul>
+    <div class="shot"><img src="/art/me-600.webp" srcset="/art/me-600.webp 600w, /art/me-1080.webp 1080w" sizes="(max-width: 420px) 86vw, 340px" width="1080" height="1828" loading="lazy" decoding="async" alt="The app's first page, called Me. Mira Novak, my digital self, since 2019. I live in Berlin. My people: Anna, Leo and Grandpa. I work at Lumen Studio as a senior designer. Below, I can ask myself: What will my 2027 be like?"></div>
+  </div>
+</section>
+
 <section id="computer" class="computer">
   <div class="wrap">
     <h2>On your computer</h2>
@@ -306,37 +338,8 @@
       <li>Ask each service for a copy of your data. The app shows you where.</li>
       <li>Choose the folder with your copies and press Make my page.</li>
     </ol>
-    <p><a class="button" href="https://github.com/claudiakitova/selfkeeper/releases/latest">Download for Windows or Mac</a></p>
+    <p class="get"><a class="button" href="https://github.com/claudiakitova/selfkeeper/releases/latest">Download for Windows or Mac</a></p>
     <p class="small">The button opens the download page on GitHub. The app isn't signed, so your computer asks before it opens it. <a href="https://github.com/claudiakitova/selfkeeper#the-app-windows-mac">What to press</a></p>
-  </div>
-</section>
-
-<section id="phone" class="onphone">
-  <div class="wrap">
-    <h2>On your phone</h2>
-    <p class="lead">The app for iPhone and Android starts with your photos: it reads the day and place of each one. You add your chats and posts when you like.</p>
-    <div class="phone"><div class="screen" role="img" aria-label="Leo Hart's page in the app. Last time, Nov 29, 2026. Leo wrote: Did the pot survive the kiln? I answered: one of two. a personal best. How we met, from my note of Mar 14, 2021: at Anna's birthday party. Below is a button, Help me answer Leo, and Leo's words to me.">
-      <div class="app">
-        <div class="bar"><svg><use href="#i-back"/></svg></div>
-        <div class="row" style="gap:calc(16*var(--u));margin-top:calc(10*var(--u))"><span class="face" style="--d:calc(72*var(--u));--c:var(--leo)">LH</span><p style="font-size:calc(26*var(--u));font-weight:700">Leo Hart</p></div>
-        <p class="s" style="color:var(--accent);margin-top:calc(22*var(--u))">Who is Leo to me?</p>
-        <p class="s" style="color:var(--accent);margin-top:calc(22*var(--u))">Add a phone number for Leo</p>
-        <div class="card" style="margin-top:calc(22*var(--u));font-size:calc(15*var(--u))"><p style="font-weight:600">Last time, Nov 29, 2026</p><p class="s" style="margin-top:calc(4*var(--u))">Leo wrote: <q>Did the pot survive the kiln?</q></p><p style="font-size:calc(17*var(--u));margin:calc(4*var(--u)) 0">I answered: <q>one of two. a personal best</q></p><p>How we met, from my note of Mar 14, 2021: <q>Met Leo: At Anna's birthday party.</q></p></div>
-        <div class="big"><svg><use href="#i-talk"/></svg>Help me answer Leo</div>
-        <p class="s" style="text-align:center;margin-top:calc(9*var(--u))">I paste what Leo wrote, and see how I answered a message like it before. Nothing is sent.</p>
-        <p style="font-size:calc(21*var(--u));font-weight:700;margin-top:calc(22*var(--u))">Leo's words to me</p>
-        <div class="card"><p style="font-size:calc(15*var(--u));font-weight:600">May 12, 2026</p><p><q>Love you</q></p><hr><p style="font-size:calc(15*var(--u));font-weight:600">Feb 1, 2025</p><p><q>I miss you</q></p></div>
-      </div>
-      <div class="tabs"><span><svg><use href="#i-me"/></svg>Me</span><span><svg><use href="#i-today"/></svg>Today</span><span><svg><use href="#i-story"/></svg>My story</span><span class="on"><svg><use href="#i-people"/></svg>People</span></div>
-    </div></div>
-    <div class="soon">
-    <p>It's free on both.</p>
-    <ul class="try">
-      <li><b>iPhone</b><span>It's on the App Store.</span><a class="button" href="https://apps.apple.com/app/selfkeeper/id6850451198">Get the iPhone app</a></li>
-      <li><b>Android</b><span>It's available for testers on Google Play. First join the testers group with the Google account that's on your phone. Then, on the phone, become a tester and install it.</span><a class="button second" href="https://groups.google.com/g/selfkeeper-testers">Join the group</a><a class="button second" href="https://play.google.com/apps/testing/io.github.claudiakitova.selfkeeper">Become a tester</a></li>
-    </ul>
-    </div>
-    <div class="shot"><img src="/art/me-600.webp" srcset="/art/me-600.webp 600w, /art/me-1080.webp 1080w" sizes="(max-width: 420px) 86vw, 340px" width="1080" height="1828" loading="lazy" decoding="async" alt="The app's first page, called Me. Mira Novak, my digital self, since 2019. I live in Berlin. My people: Anna, Leo and Grandpa. I work at Lumen Studio as a senior designer. Below, I can ask myself: What will my 2027 be like?"></div>
   </div>
 </section>
 </div>
