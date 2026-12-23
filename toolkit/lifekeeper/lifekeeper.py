@@ -47,11 +47,11 @@ from pathlib import Path
 
 try:  # installed with pip: part of the lifekeeper package
     from . import places
-    from .copies import Copies, ME, THEM, find_me, one_note
+    from .copies import Copies, ME, THEM, find_me, one_note, real_name
 except ImportError:  # run as a script from this folder
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import places  # noqa: E402
-    from copies import Copies, ME, THEM, find_me, one_note  # noqa: E402
+    from copies import Copies, ME, THEM, find_me, one_note, real_name  # noqa: E402
 
 try:
     from PIL import Image
@@ -189,6 +189,7 @@ class Life:
         self.trips = []                         # trips away from home (places.trips)
         self.replies = []                       # [day, person, what they wrote, what I answered, the day they wrote when it was another]: for my twin (twin.py)
         self.held = {}                          # what was read, as in `read` → its first and last day, how much a month, and with whom
+        self.chats = {}                         # (service, its own number for a chat) → who it is with, so the phone app knows the chat under another name
         self.copies = Copies()                  # what the files read so far hold, to count what two of them share once
 
     def hold(self, what, day, people=()):
@@ -347,6 +348,9 @@ def told_chat(life, what, chat, each=False):
         person += " (group)"
     elif chat.kind == "channel":
         person = None  # channels and public groups: only my own messages count
+    number = str(chat.key[1] if isinstance(chat.key, tuple) else chat.key)  # Telegram's goes with my account's
+    if person and real_name(chat.name()[0]) and re.fullmatch(r"-?[0-9]+", number):
+        life.chats[(what, number)] = person if life.chats.get((what, number), person) == person else None  # two accounts of mine, two names
     mine, order = chat.called_by(life.me), chat.order()
     for n in order:
         life.message(chat.day[n], person, mine[chat.who[n]])
@@ -2010,6 +2014,7 @@ def snapshot(life):
             "undated_books": [list(book) for book in life.undated_books], "undated_shows": pairs(life.undated_shows),
             "held": [[what, card["first"], card["last"], pairs(card["months"]), [[person, *said] for person, said in card["people"].items()]]
                      for what, card in life.held.items()],
+            "chats": [[*chat, person] for chat, person in life.chats.items() if person],
             "read": pairs(life.read), "skipped": pairs(life.skipped), "located": nested(life.located),
             "told_homes": [list(home) for home in life.told_homes], "told_trips": [list(trip) for trip in life.told_trips],
             "photo_months": [[month, life.photos[month], pairs(life.places.get(month, {}))] for month in sorted(life.photos)],
