@@ -75,14 +75,14 @@ test('progress in a line, and the next step in a sentence', () => {
 });
 
 test('the parts by where they stand: waiting first, the quick ones first among what I can do now', () => {
-  const b = building(new Map([['WhatsApp chats', 3]]), false, { google: { status: 'asked', on: '2026-12-01' }, netflix: { status: 'skip', on: '2026-12-01' } });
+  const b = building(new Map([['WhatsApp chats', 3]]), false, { google: { status: 'asked', on: '2026-12-01' }, x: { status: 'skip', on: '2026-12-01' } });
   const groups = stages(b);
   assert.deepEqual(groups.map((g) => g.stage), ['asked', 'now', 'computer', 'in', 'skip']);
   assert.deepEqual(groups[0].parts.map((p) => p.id), ['google']);
   const now = groups[1].parts.map((p) => p.id);
-  assert.deepEqual(now.slice(0, 3), ['photos', 'timeline', 'goodreads']);
+  assert.deepEqual(now.slice(0, 3), ['photos', 'timeline', 'netflix']);
   assert.ok(!now.includes('telegram'));
-  assert.deepEqual(groups[2].parts.map((p) => p.id), ['telegram']);
+  assert.deepEqual(groups[2].parts.map((p) => p.id), ['telegram', 'linkedin', 'goodreads']);
   assert.deepEqual(groups[3].parts.map((p) => p.id), ['whatsapp']);
   // every part is in exactly one group
   assert.equal(groups.flatMap((g) => g.parts).length, SOURCES.length + 1);

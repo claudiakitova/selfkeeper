@@ -48,6 +48,11 @@ export type Source = {
   email?: string;
 };
 
+// two settings that decide what Google Maps Timeline still has next time (the same page of Google's help)
+const AUTO_DELETE =
+  'With auto-delete on, Google Maps deletes the places older than 3, 18 or 36 months, and they can\'t be brought back. To turn it off, if I want to: my picture, "Your Timeline", ⋮ or More at the top right, "Location & privacy settings", "Auto-delete Timeline".';
+const BACKUP = 'With auto-delete off, the cloud at the top right of my Timeline turns on its backup: an encrypted copy on Google\'s servers, for a lost or new phone.';
+
 export const SOURCES: Source[] = [
   {
     id: 'google',
@@ -63,32 +68,34 @@ export const SOURCES: Source[] = [
       'Sign in, then press "Deselect all".',
       'Tick Calendar, My Activity and YouTube, and anything else I want to keep.',
       'Leave Google Photos out: Selfkeeper already reads my photos on this phone.',
+      'For My Activity and for YouTube history, choose JSON instead of HTML: Selfkeeper reads only JSON.',
       'Press "Next step", choose "Export once" and ".zip", then "Create export".',
-      'Google emails me a link when it is ready.',
+      'Google emails me a link when it is ready. It works for about a week.',
     ],
     android: [
       'Sign in, then press "Deselect all".',
       'Tick Calendar, My Activity and YouTube, and anything else I want to keep.',
       'Leave Google Photos out: Selfkeeper already reads my photos on this phone.',
+      'For My Activity and for YouTube history, choose JSON instead of HTML: Selfkeeper reads only JSON.',
       'Press "Next step", choose "Export once" and ".zip", then "Create export".',
-      'Google emails me a link when it is ready.',
+      'Google emails me a link when it is ready. It works for about a week.',
     ],
   },
   {
     id: 'instagram',
-    asked: { says: 'It can take hours to a few days.', look: 1, late: 7 },
+    asked: { says: 'Instagram says up to 30 days.', look: 1, late: 30 },
     email: 'Instagram',
     reads: ['Instagram posts', 'Instagram chats', 'Instagram stories'],
     name: 'Instagram',
     gives: 'My posts, stories and comments, with dates',
-    wait: 'Ready in hours to a few days',
+    wait: 'Can take up to a month',
     slow: true,
     open: { title: 'Open instagram.com', url: 'https://accountscenter.instagram.com/info_and_permissions/dyi/' },
     steps: [
-      'Choose "Download or transfer information", then my account.',
-      'Choose "All available information", then "Download to device".',
-      'Under Format choose JSON, under Date range All time. Then "Create files".',
-      'Instagram emails me when it is ready.',
+      'Press "Create export" and choose my profile, then "Export to device".',
+      'Choose all my information. Under format choose JSON, under date range All time. Then "Start export".',
+      'Instagram emails me when it is ready. Then I have 4 days to download it.',
+      'If the page opens somewhere else: Settings, "Meta Account" (or "Accounts Center"), "Your information and permissions", "Export your information".',
     ],
   },
   {
@@ -102,15 +109,15 @@ export const SOURCES: Source[] = [
     slow: true,
     open: { title: 'Open facebook.com', url: 'https://accountscenter.facebook.com/info_and_permissions/dyi/' },
     steps: [
-      'Choose "Download or transfer information", then my account.',
-      'Choose "All available information", then "Download to device".',
-      'Under Format choose JSON, under Date range All time. Then "Create files".',
-      'Facebook emails me when it is ready.',
+      'Press "Create export" and choose my profile, then "Export to device".',
+      'Choose all my information. Under format choose JSON, under date range All time. Then "Start export".',
+      'Facebook emails me when it is ready. Then I have 4 days to download it.',
+      'If the page opens somewhere else: Settings, "Meta Account" (or "Accounts Center"), "Your information and permissions", "Export your information".',
     ],
   },
   {
     id: 'spotify',
-    asked: { says: 'Spotify says up to 30 days.', look: 7, late: 30 },
+    asked: { says: 'It can take up to 30 days.', look: 7, late: 30 },
     email: 'Spotify',
     reads: ['songs played (Spotify)'],
     name: 'Spotify',
@@ -120,36 +127,8 @@ export const SOURCES: Source[] = [
     open: { title: 'Open spotify.com', url: 'https://www.spotify.com/account/privacy/' },
     steps: [
       'Sign in and find "Download your data" on the page.',
-      'Tick "Extended streaming history" and press "Request data".',
+      'Tick only "Extended streaming history": it has everything I ever played. Then press "Request data".',
       'Confirm in the email Spotify sends me. The download comes later.',
-    ],
-  },
-  {
-    id: 'netflix',
-    asked: { says: 'Netflix says up to 30 days.', look: 7, late: 30 },
-    email: 'Netflix',
-    reads: ['Netflix titles watched'],
-    name: 'Netflix',
-    gives: 'The series and films I watched',
-    wait: 'Can take up to a month',
-    slow: true,
-    open: { title: 'Open netflix.com', url: 'https://www.netflix.com/account/getmyinfo' },
-    steps: ['Sign in and press "Submit request".', 'Confirm in the email Netflix sends me. The download comes later.'],
-  },
-  {
-    id: 'linkedin',
-    asked: { says: 'It takes about a day.', look: 1, late: 4 },
-    email: 'LinkedIn',
-    reads: ['LinkedIn positions'],
-    name: 'LinkedIn',
-    gives: 'My jobs and their dates',
-    wait: 'Ready in about a day',
-    slow: true,
-    open: { title: 'Open linkedin.com', url: 'https://www.linkedin.com/mypreferences/d/download-my-data' },
-    steps: [
-      'Choose "Download larger data archive" and press "Request archive".',
-      'LinkedIn emails me within a day.',
-      'LinkedIn is the sales version of a career, so my own notes come first.',
     ],
   },
   {
@@ -175,7 +154,7 @@ export const SOURCES: Source[] = [
     androidOpen: { title: 'Open WhatsApp', app: 'whatsapp://send', url: 'https://faq.whatsapp.com/1180414079177245/?cms_platform=android' },
     steps: [
       'Open a chat and tap the name at the top.',
-      'Tap "Export Chat", then "Without Media".',
+      'Tap "Export chat", then "Without media".',
       'Choose "Save to Files", then add it here. Do this for each chat that matters to me.',
     ],
     android: [
@@ -207,33 +186,45 @@ export const SOURCES: Source[] = [
       'Tap "Export Timeline data", then "Save to Files".',
       // a non-breaking hyphen, so the file's name never splits across two lines
       'Add the file here. It is called location‑history.json.',
+      AUTO_DELETE,
+      BACKUP,
     ],
     android: [
       'In Location settings, tap "Location services", then "Timeline".',
       'Tap "Export Timeline data" and "Continue", choose where to save it, then "Save".',
       'Then add it here.',
+      AUTO_DELETE,
+      BACKUP,
+    ],
+  },
+  {
+    id: 'netflix',
+    reads: ['Netflix titles watched'],
+    name: 'Netflix',
+    gives: 'The series and films I watched',
+    wait: 'Ready right away',
+    now: true,
+    open: { title: 'Open netflix.com', url: 'https://www.netflix.com/viewingactivity' },
+    steps: [
+      'Sign in and choose my profile.',
+      'Press "Download all" at the bottom of the page.',
+      "If I don't see that button on this phone, I open the same page on a computer and send the file here.",
     ],
   },
   {
     id: 'chatgpt',
     email: 'ChatGPT',
-    asked: { says: 'It takes minutes.', look: 0, late: 2 },
+    asked: { says: 'ChatGPT says up to 7 days.', look: 0, late: 7 },
     reads: ['AI chats'],
     name: 'ChatGPT',
     gives: 'What I asked about, with dates',
-    wait: 'Ready in minutes',
+    wait: 'Can take up to a week',
     open: { title: 'Open chatgpt.com', url: 'https://chatgpt.com/#settings/DataControls' },
-    steps: ['Open Settings, then "Data controls".', 'Press "Export data" and confirm.', 'ChatGPT emails me a link, which works for a day.'],
-  },
-  {
-    id: 'goodreads',
-    reads: ['books read', 'books read without a date'],
-    name: 'Goodreads',
-    gives: 'The books I read',
-    wait: 'Ready in minutes',
-    now: true,
-    open: { title: 'Open goodreads.com', url: 'https://www.goodreads.com/review/import' },
-    steps: ['Press "Export Library".', 'Download the file when the link appears.'],
+    steps: [
+      'Open Settings, then "Data controls".',
+      'Press "Export data", then "Export" and "Confirm export".',
+      'ChatGPT emails or texts me a link, which works for a day, so I download the file as soon as it comes.',
+    ],
   },
   {
     id: 'telegram',
@@ -254,17 +245,64 @@ export const SOURCES: Source[] = [
       'Send result.json to this phone (Google Drive, or a cable) and add it here.',
     ],
   },
+  {
+    id: 'linkedin',
+    asked: { says: 'It takes minutes.', look: 0, late: 1 },
+    email: 'LinkedIn',
+    reads: ['LinkedIn positions'],
+    name: 'LinkedIn',
+    gives: 'My jobs and their dates',
+    wait: 'Ready in minutes',
+    computer: true,
+    open: { title: 'Open linkedin.com', url: 'https://www.linkedin.com/mypreferences/d/download-my-data' },
+    steps: [
+      'LinkedIn makes this copy only on a computer.',
+      'There: open this page, tick only "Positions" and press "Request archive".',
+      'LinkedIn emails me a link within minutes. It works for 72 hours.',
+      'Send the file to this phone (AirDrop or iCloud Drive) and add it here.',
+      'LinkedIn is the sales version of a career, so my own notes come first.',
+    ],
+    android: [
+      'LinkedIn makes this copy only on a computer.',
+      'There: open this page, tick only "Positions" and press "Request archive".',
+      'LinkedIn emails me a link within minutes. It works for 72 hours.',
+      'Send the file to this phone (Google Drive, or a cable) and add it here.',
+      'LinkedIn is the sales version of a career, so my own notes come first.',
+    ],
+  },
+  {
+    id: 'goodreads',
+    reads: ['books read', 'books read without a date'],
+    name: 'Goodreads',
+    gives: 'The books I read',
+    wait: 'Ready in minutes',
+    computer: true,
+    open: { title: 'Open goodreads.com', url: 'https://www.goodreads.com/review/import' },
+    steps: [
+      'Goodreads makes this file only on a computer.',
+      'There: open this page and press "Export Library".',
+      'Download the file when the link appears, a few minutes later.',
+      'Send it to this phone (AirDrop or iCloud Drive) and add it here.',
+    ],
+    android: [
+      'Goodreads makes this file only on a computer.',
+      'There: open this page and press "Export Library".',
+      'Download the file when the link appears, a few minutes later.',
+      'Send it to this phone (Google Drive, or a cable) and add it here.',
+    ],
+  },
 ];
 
-/** How long the services take to get a copy ready, quickest first: each card's wait under one of four plain times. */
+/** How long the services take to get a copy ready, quickest first: each card's wait under one of five plain times. */
 export const WAITS: { when: string; waits: string[] }[] = [
   { when: 'Right away', waits: ['Ready right away'] },
   { when: 'Minutes to an hour', waits: ['Ready in minutes', 'Ready in an hour or so'] },
-  { when: 'Hours to a few days', waits: ['Ready in hours to a few days', 'Ready in about a day', 'Ready in a day or more'] },
+  { when: 'Hours to a few days', waits: ['Ready in hours to a few days', 'Ready in a day or more'] },
+  { when: 'Up to a week', waits: ['Can take up to a week'] },
   { when: 'Up to a month', waits: ['Can take up to a month'] },
 ];
 
-/** The services under each of the four times, for the first screen's "How long it takes". */
+/** The services under each of these times, for the first screen's "How long it takes". */
 export function byWait(sources: Source[] = SOURCES): { when: string; names: string[] }[] {
   return WAITS.map(({ when, waits }) => ({
     when,

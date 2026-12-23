@@ -13,7 +13,7 @@ The Selfkeeper app can help. Its first card, Get your data, opens each service's
 4. Format: **Machine-readable JSON**. Click **Export**. It can take a while.
 
 ## WhatsApp (on the phone, one chat at a time)
-- **iPhone:** open a chat → tap the name at the top → **Export Chat** → **Attach Media** → save it to Files.
+- **iPhone:** open a chat → tap the name at the top → **Export chat** → **With all media** → save it to Files.
 - **Android:** open a chat → **⋮ → More → Export chat** → **Include media**.
 - **Every chat at once, from an iPhone:** see the next section.
 - WhatsApp's own steps: [How to export your chat history](https://faq.whatsapp.com/1180414079177245).
@@ -28,26 +28,29 @@ The copy goes into your exports folder as `iphone-` and the month of the backup.
 On a Mac, **Messages on this Mac** copies everything Messages keeps there. First turn on Selfkeeper in **System Settings → Privacy & Security → Full Disk Access**, or the Mac won't let it read Messages.
 
 ## Instagram
-[Open Instagram's download page](https://accountscenter.instagram.com/info_and_permissions/dyi/), or in the app: profile → **☰ → Accounts Center → Your information and permissions → Download your information** → **Download or transfer information** → your account → **All available information** → **Download to device** → Format **JSON**, Media quality **High**, Date range **All time** → **Create files**. You'll get an email when it's ready.
+[Open Instagram's download page](https://accountscenter.instagram.com/info_and_permissions/dyi/), or in the app: **Settings → Meta Account** (some people still see **Accounts Center**) **→ Your information and permissions → Export your information**. Then **Create export** → your profile → **Export to device** → all your information → Format **JSON**, Media quality **High**, Date range **All time** → **Start export**. You'll get an email when it's ready. Instagram says it can take up to 30 days. After that you have 4 days to download it.
 
 ## Facebook
-[Open Facebook's download page](https://accountscenter.facebook.com/info_and_permissions/dyi/), or in the app: **Settings & privacy → Settings → Accounts Center → Your information and permissions → Download your information**, then the same choices as Instagram: **JSON**, **All time**, **High** quality.
+[Open Facebook's download page](https://accountscenter.facebook.com/info_and_permissions/dyi/), or in the app: **Settings → Meta Account** (or **Accounts Center**) **→ Your information and permissions → Export your information**, then the same choices as Instagram: **Create export**, **Export to device**, **JSON**, **All time**, **High** quality, **Start export**. You have 4 days to download it once it's ready.
 
 ## Google (photos, Drive, contacts, calendar, YouTube)
 1. Go to [Google Takeout](https://takeout.google.com).
 2. **Deselect all**, then tick what you want: **Google Photos**, **Drive**, **Contacts**, **Calendar**, and **Mail** or **YouTube** if you want them.
-3. **Next step → Export once → .zip → Create export.**
-4. Your location history now lives on your phone. On an iPhone: **Google Maps → your picture → Settings → Location & Privacy → Export Timeline data**. On Android: **Settings → Location → Location services → Timeline → Export Timeline data**. Google's own steps: [Manage your Google Maps Timeline](https://support.google.com/maps/answer/6258979).
+3. If you tick **My Activity** or **YouTube**, choose **JSON** instead of HTML for My Activity and for YouTube history. Selfkeeper reads only the JSON.
+4. **Next step → Export once → .zip → Create export.** The link in the email works for about a week, and lets you download the copy 5 times.
+5. Your location history now lives on your phone. On an iPhone: **Google Maps → your picture → Settings → Location & Privacy → Export Timeline data**. On Android: **Settings → Location → Location services → Timeline → Export Timeline data**. Google's own steps: [Manage your Google Maps Timeline](https://support.google.com/maps/answer/6258979).
 
-## LinkedIn
-[Open LinkedIn's download page](https://www.linkedin.com/mypreferences/d/download-my-data), or **Me → Settings & Privacy → Data privacy → Get a copy of your data** → **Download larger data archive**. It arrives by email within a day. LinkedIn is a sales version of your career, so also write down what really happened in your own words.
+Look at two Timeline settings while you're there. With auto-delete on, Google Maps deletes the places older than 3, 18 or 36 months, and they can't be brought back. If you want to keep them, turn it off: in Google Maps, your picture → **Your Timeline → ⋮ or More → Location & privacy settings → Auto-delete Timeline**. The cloud at the top right of your Timeline then turns on a backup, an encrypted copy on Google's servers that you can bring to a new phone. It works only with auto-delete off. Whether to change either one is up to you. The exported file is yours in any case.
+
+## LinkedIn (on a computer)
+[Open LinkedIn's download page](https://www.linkedin.com/mypreferences/d/download-my-data), or **Me → Settings & Privacy → Data privacy → Get a copy of your data**. Tick only **Positions**, then **Request archive**. It arrives by email within minutes, and the link works for 72 hours. Selfkeeper reads only your jobs. If you want everything LinkedIn has, take the larger archive instead, which takes a day or two. LinkedIn is a sales version of your career, so also write down what really happened in your own words.
 
 ## Spotify, X, Netflix, ChatGPT, Goodreads
-- **Spotify:** [Privacy settings](https://www.spotify.com/account/privacy/) → tick **Extended streaming history** → **Request data**. It can take up to a month.
+- **Spotify:** [Privacy settings](https://www.spotify.com/account/privacy/) → tick only **Extended streaming history** → **Request data**. It covers the whole life of your account, while **Account data** has only the past year. It can take up to a month.
 - **X (Twitter):** [Download an archive of your data](https://x.com/settings/download_your_data) → **Request archive**.
-- **Netflix:** [Viewing activity](https://www.netflix.com/viewingactivity) → choose your profile → **Download all** at the bottom of the page.
-- **ChatGPT:** [Data controls](https://chatgpt.com/#settings/DataControls) → **Export data**. The link in the email works for 24 hours.
-- **Goodreads:** [Import and export](https://www.goodreads.com/review/import) → **Export Library**, then the link that appears under the button.
+- **Netflix:** [Viewing activity](https://www.netflix.com/viewingactivity) → choose your profile → **Download all** at the bottom of the page. The file comes right away. If you canceled Netflix, [ask for a copy of your information](https://www.netflix.com/account/getmyinfo) instead, which can take up to 30 days. Netflix keeps what you watched for 24 months after you leave.
+- **ChatGPT:** [Data controls](https://chatgpt.com/#settings/DataControls) → **Export data → Export → Confirm export**. It can take up to 7 days. The link comes by email or text message and works for 24 hours.
+- **Goodreads** (on a computer): [Import and export](https://www.goodreads.com/review/import) → **Export Library**, then the link that appears under the button.
 
 ## Health
 - **iPhone:** **Health** app → your picture → **Export All Health Data**.
