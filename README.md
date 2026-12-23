@@ -112,7 +112,7 @@ With a model on your own computer (`--ollama gemma3`), it drafts a new reply fro
 
 ## Getting your data
 
-- In the app, Get your data opens each service's download page, moves each export from your Downloads folder into your folder when it arrives, and copies iMessage, texts, every WhatsApp chat and your calls from an iPhone backup on your computer. Calls are only in an encrypted backup. [Details](toolkit/selfkeeper/#getting-your-data).
+- In the app, Get your data opens each service's download page, moves each export from your Downloads folder into your folder when it arrives, and copies iMessage, texts and every WhatsApp chat from an iPhone backup on your computer. From version 0.2.2 it copies your calls too, which are only in an encrypted backup. [Details](toolkit/selfkeeper/#getting-your-data).
 - [How to download it](docs/download-your-data/), step by step.
 - [Every source I know of](docs/sources.md), and which ones Selfkeeper reads.
 - [How much to collect](docs/collecting.md). An afternoon is enough to start.
