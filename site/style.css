@@ -32,10 +32,10 @@
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-top: calc(var(--bar) + .5rem); }
 body { margin: 0; background: var(--bg); color: var(--ink); overflow-x: hidden; overflow-x: clip; font: 400 1.125rem/1.5 "Inter", -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; overflow-wrap: break-word; }
-h1, h2, h3 { margin: 0; font-weight: 750; text-wrap: balance; }
-h1 { font-size: 3rem; font-size: clamp(2.6rem, min(8.1vw, 17vh), 8.2rem); line-height: .94; letter-spacing: -.045em; }
-h2 { font-size: 2.4rem; font-size: clamp(2.1rem, 3.9vw, 3.8rem); line-height: 1.04; letter-spacing: -.035em; }
-h3 { font-size: 1.6rem; font-size: clamp(1.5rem, 2.7vw, 2.4rem); line-height: 1.1; letter-spacing: -.03em; }
+h1, h2, h3 { margin: 0; font-weight: 700; text-wrap: balance; }
+h1 { font-size: 3rem; font-size: clamp(2.6rem, min(8.1vw, 17vh), 8.2rem); line-height: .98; letter-spacing: -.02em; }
+h2 { font-size: 2.4rem; font-size: clamp(2.1rem, 3.9vw, 3.8rem); line-height: 1.08; letter-spacing: -.016em; }
+h3 { font-size: 1.6rem; font-size: clamp(1.5rem, 2.7vw, 2.4rem); line-height: 1.1; letter-spacing: -.014em; }
 p, ul, ol, dl, dd, figure, fieldset { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
 fieldset { border: 0; min-width: 0; }
@@ -127,7 +127,7 @@ img { display: block; max-width: 100%; height: auto; }
 #q1:checked ~ .answers .a1, #q2:checked ~ .answers .a2, #q3:checked ~ .answers .a3, #q4:checked ~ .answers .a4 { visibility: visible; }
 .asked { justify-self: end; padding: .6em 1em; border-radius: 1.2em; border-bottom-right-radius: .3em; background: var(--accent-soft); }
 .say { padding: 20px 24px 22px; border-radius: 22px; background: var(--card); box-shadow: 0 1px 2px rgba(33, 28, 23, .05), 0 4px 12px rgba(33, 28, 23, .06); } /* short, so it ends above the picture */
-.say p { font-size: 1.5rem; font-size: clamp(1.35rem, 1.75vw, 1.7rem); font-weight: 700; line-height: 1.22; letter-spacing: -.025em; text-wrap: balance; }
+.say p { font-size: 1.5rem; font-size: clamp(1.35rem, 1.75vw, 1.7rem); font-weight: 700; line-height: 1.24; letter-spacing: -.012em; text-wrap: balance; }
 .say small { display: block; margin-top: .6em; color: var(--soft); }
 /* the picture's height is the same for every answer, so the page doesn't move when another question is chosen */
 .wide { --t: calc(var(--pic) * .68); align-self: end; height: calc(var(--t) + 10px); display: flex; justify-content: center; align-items: flex-end; }
@@ -174,7 +174,7 @@ img { display: block; max-width: 100%; height: auto; }
 .told small { white-space: nowrap; }
 #y2021 { display: grid; grid-template-columns: auto 18rem; column-gap: 2.4rem; align-content: start; align-items: end; }
 #y2021 .told { grid-column: 1 / -1; max-width: 40rem; }
-.trip .name { font-size: 1.5rem; font-size: clamp(1.4rem, 1.8vw, 1.7rem); font-weight: 750; line-height: 1.1; letter-spacing: -.03em; text-wrap: balance; }
+.trip .name { font-size: 1.5rem; font-size: clamp(1.4rem, 1.8vw, 1.7rem); font-weight: 700; line-height: 1.14; letter-spacing: -.014em; text-wrap: balance; }
 .trip ul { margin-top: .7rem; }
 .trip li { display: block; min-width: 0; padding: .4rem 0 .45rem; border-top: 2px solid var(--rule); font-size: 1.125rem; font-weight: 650; line-height: 1.25; }
 .trip li small { display: block; font-weight: 400; }
@@ -286,7 +286,7 @@ main.text .date { opacity: .8; margin: 1.2em 0 2em; }
    One ground, the page's cream. Color comes on cards, as in the app: yellow and pink where you get it, and one night. Cards, choices and messages have the app's own shapes */
 @media (max-width: 900px) {
   :root { --col: calc(100vw - 2 * var(--pad)); --pic: min(var(--col) * .75, 62vh, 340px); --part: clamp(40px, 11vw, 64px); }
-  h2 { font-size: 2.1rem; line-height: 1.06; }
+  h2 { font-size: 1.95rem; line-height: 1.1; }
   .lead, .ask .lead, .years .head .lead, .people .table .lead, .hard .lead { font-size: 1.15rem; margin: .7em 0 0; max-width: 32em; text-wrap: pretty; }
 
   .bar-top { transition: none; }
