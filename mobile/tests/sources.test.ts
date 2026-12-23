@@ -27,6 +27,17 @@ test('a button that names an app opens that app', () => {
   }
 });
 
+test('a service that makes the copy in its own app opens the app, and the steps start there', () => {
+  // the owner, Dec 23, 2026: "i need facebook open facebook app and so on". The others have no export in their app.
+  const inApp = SOURCES.filter((source) => source.open?.app && !source.now);
+  assert.deepEqual(inApp.map(({ id }) => id).sort(), ['chatgpt', 'facebook', 'instagram', 'x']);
+  for (const { id, steps, again, open } of inApp) {
+    assert.match(steps[0], /^In the app: /, id);
+    assert.equal(again.where, 'In the app', id);
+    assert.match(open?.url ?? '', /^https:/, id); // where the button goes when the app isn't on the phone
+  }
+});
+
 // The first screen's "How long it takes" sorts the services by the wait on their cards.
 test('every service is under one of the waits on the first screen', () => {
   const listed = byWait().flatMap((group) => group.names);

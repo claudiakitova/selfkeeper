@@ -177,7 +177,7 @@ export async function openIt(opener: Opener): Promise<boolean> {
     // the app isn't on this phone: the page has the same steps
   }
   try {
-    if (!android && !opener.app && !opener.saves) {
+    if (!android && !opener.outside) {
       // inside the app, over this screen: Apple's own Safari page, whose passwords and pages Selfkeeper can't see
       await WebBrowser.openBrowserAsync(opener.url, { dismissButtonStyle: 'done', presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET });
       onClosed.forEach((closed) => closed());

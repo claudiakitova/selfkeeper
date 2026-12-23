@@ -6,7 +6,7 @@
 
 import { addDays, dayNumber } from './dates.ts';
 
-/** A button that takes me where the steps start. Its words say where: an app's name ("Open WhatsApp") only when it
+/** A button that takes me where the steps start. Its words say where: an app's name ("Open Facebook") when it
  * opens that app, the web address ("Open instagram.com") when it opens a page in the browser. */
 export type Opener = {
   /** the button's words */
@@ -17,8 +17,9 @@ export type Opener = {
   app?: string;
   /** an Android settings screen, tried first */
   settings?: string;
-  /** the page gives the file on the spot: it opens in the browser, which keeps it in Downloads */
-  saves?: boolean;
+  /** the address opens outside Selfkeeper: Netflix's page gives the file on the spot and the browser keeps it in
+   * Downloads, and the ChatGPT app opens for its own web address */
+  outside?: boolean;
 };
 
 /**
@@ -110,18 +111,19 @@ export const SOURCES: Source[] = [
     gives: 'My posts, stories and comments, with dates',
     wait: 'Can take up to a month',
     slow: true,
-    open: { title: 'Open instagram.com', url: 'https://accountscenter.instagram.com/info_and_permissions/dyi/' },
+    open: { title: 'Open Instagram', app: 'instagram://', url: 'https://accountscenter.instagram.com/info_and_permissions/dyi/' },
     steps: [
+      'In the app: my picture at the bottom right, then ☰ at the top, then "Accounts Center" (or "Meta Account").',
+      'Press "Your information and permissions", then "Export your information".',
       'Press "Create export" and choose my profile, then "Export to device".',
       'Choose all my information. Under format choose JSON, under date range All time. Then "Start export".',
       'Instagram emails me when it is ready. Then I have 4 days to download it.',
-      'If the page opens somewhere else: Settings, "Meta Account" (or "Accounts Center"), "Your information and permissions", "Export your information".',
     ],
     again: {
-      where: 'On the page',
+      where: 'In the app',
       steps: [
-        'Press "Create export", choose my profile, then "Export to device".',
-        'Under date range choose Custom, from {from} to today. That is a few days before my last copy ends.',
+        'My picture at the bottom right, then ☰ at the top, "Accounts Center" (or "Meta Account"), "Your information and permissions", "Export your information".',
+        'Press "Create export", choose my profile, then "Export to device". Under date range choose Custom, from {from} to today. That is a few days before my last copy ends.',
         'Under format choose JSON, then "Start export".',
       ],
     },
@@ -135,18 +137,19 @@ export const SOURCES: Source[] = [
     gives: 'My posts, check-ins and messages',
     wait: 'Ready in hours to a few days',
     slow: true,
-    open: { title: 'Open facebook.com', url: 'https://accountscenter.facebook.com/info_and_permissions/dyi/' },
+    open: { title: 'Open Facebook', app: 'fb://', url: 'https://accountscenter.facebook.com/info_and_permissions/dyi/' },
     steps: [
+      'In the app: the menu, then "Settings & privacy" and "Settings", then "Accounts Center" (or "Meta Account").',
+      'Press "Your information and permissions", then "Export your information".',
       'Press "Create export" and choose my profile, then "Export to device".',
       'Choose all my information. Under format choose JSON, under date range All time. Then "Start export".',
       'Facebook emails me when it is ready. Then I have 4 days to download it.',
-      'If the page opens somewhere else: Settings, "Meta Account" (or "Accounts Center"), "Your information and permissions", "Export your information".',
     ],
     again: {
-      where: 'On the page',
+      where: 'In the app',
       steps: [
-        'Press "Create export", choose my profile, then "Export to device".',
-        'Under date range choose Custom, from {from} to today. That is a few days before my last copy ends.',
+        'The menu, then "Settings & privacy" and "Settings", "Accounts Center" (or "Meta Account"), "Your information and permissions", "Export your information".',
+        'Press "Create export", choose my profile, then "Export to device". Under date range choose Custom, from {from} to today. That is a few days before my last copy ends.',
         'Under format choose JSON, then "Start export".',
       ],
     },
@@ -176,9 +179,16 @@ export const SOURCES: Source[] = [
     gives: 'My posts, with dates',
     wait: 'Ready in a day or more',
     slow: true,
-    open: { title: 'Open x.com', url: 'https://x.com/settings/download_your_data' },
-    steps: ['Confirm my password and press "Request archive".', 'X tells me when it is ready.'],
-    again: { where: 'On the page', steps: ['Confirm my password.', 'Press "Request archive".'] },
+    open: { title: 'Open X', app: 'twitter://', url: 'https://x.com/settings/download_your_data' },
+    steps: [
+      'In the app: my picture, "Settings and privacy", "Your account", then "Download an archive of your data".',
+      'Confirm my password and press "Request archive".',
+      'X tells me when it is ready.',
+    ],
+    again: {
+      where: 'In the app',
+      steps: ['My picture, "Settings and privacy", "Your account", then "Download an archive of your data".', 'Confirm my password.', 'Press "Request archive".'],
+    },
   },
   {
     id: 'whatsapp',
@@ -249,7 +259,7 @@ export const SOURCES: Source[] = [
     gives: 'The series and films I watched',
     wait: 'Ready right away',
     now: true,
-    open: { title: 'Open netflix.com', url: 'https://www.netflix.com/viewingactivity', saves: true },
+    open: { title: 'Open netflix.com', url: 'https://www.netflix.com/viewingactivity', outside: true },
     steps: [
       'Sign in and choose my profile.',
       'Press "Download all" at the bottom of the page.',
@@ -265,15 +275,15 @@ export const SOURCES: Source[] = [
     name: 'ChatGPT',
     gives: 'What I asked about, with dates',
     wait: 'Can take up to a week',
-    open: { title: 'Open chatgpt.com', url: 'https://chatgpt.com/#settings/DataControls' },
+    open: { title: 'Open ChatGPT', app: 'chatgpt://', url: 'https://chatgpt.com/#settings/DataControls', outside: true },
     steps: [
-      'Open Settings, then "Data controls".',
+      'In the app: the menu, my name, then "Data controls".',
       'Press "Export data", then "Export" and "Confirm export".',
       'ChatGPT emails or texts me a link, which works for a day, so I download the file as soon as it comes.',
     ],
     again: {
-      where: 'On the page',
-      steps: ['Open "Data controls".', 'Press "Export data", then "Export" and "Confirm export".', 'Download the file as soon as the link comes: it works for a day.'],
+      where: 'In the app',
+      steps: ['The menu, my name, then "Data controls".', 'Press "Export data", then "Export" and "Confirm export".', 'Download the file as soon as the link comes: it works for a day.'],
     },
   },
   {
