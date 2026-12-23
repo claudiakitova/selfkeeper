@@ -20,6 +20,26 @@ test('a time in any way Shortcuts writes it', () => {
   for (const said of [null, '', 'yesterday', 12, '2026-13-40', at('2027-01-20') / 1000, {}]) assert.equal(handedTime(said, NOW), null, JSON.stringify(said));
 });
 
+test('a date in words, and a day alone, without the help of Date.parse', () => {
+  // the app's engine reads a date only when it is like 2026-12-20T09:15 or starts with a weekday, and the one here reads more
+  const parse = Date.parse;
+  Date.parse = (said) => (/^(\d{4}-\d{2}-\d{2}T|(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b)/.test(said) ? parse(said) : Number.NaN);
+  try {
+    const morning = at('2026-12-20', '09:15');
+    for (const said of ['Dec 20, 2026 at 9:15 AM', 'Dec 20, 2026 at 9:15\u202fAM', 'December 20, 2026 at 9:15 AM', 'Sunday, December 20, 2026 at 9:15 AM', '20 Dec 2026 at 09:15', '2026-12-20T09:15:00', new Date(morning).toISOString()]) {
+      assert.equal(handedTime(said, NOW), morning, said);
+    }
+    assert.equal(handedTime('Dec 20, 2026 at 12:05 AM', NOW), at('2026-12-20', '00:05'));
+    assert.equal(handedTime('Dec 20, 2026 at 9:15 PM', NOW), at('2026-12-20', '21:15'));
+    for (const said of ['2026-12-20', 'Dec 20, 2026']) assert.equal(handedTime(said, NOW), at('2026-12-20', '00:00'), said);
+    for (const said of ['Feb 30, 2026', '2026-02-30', 'Abc 20, 2026', '20 2026']) assert.equal(handedTime(said, NOW), null, said);
+    // a note with only its date is no note
+    assert.deepEqual(handed('{"date":"2026-12-20T09:15:00-05:00"}', NOW), NOTHING_HANDED);
+  } finally {
+    Date.parse = parse;
+  }
+});
+
 test('one dictionary a line, or one after another; what is broken is left out', () => {
   const text = [
     line(at('2026-12-20') / 1000, 'Anna Berg', 'Anna Berg', 'Two lines\nand a "}" in quotes'),

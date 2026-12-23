@@ -42,6 +42,8 @@ export type Phone = {
   /** what a shortcut handed over so far, and whether this phone and this build have the action for it */
   shortcuts: FromShortcuts;
   canShortcut: boolean;
+  /** a shortcut ran, and nothing in what it handed over could be read */
+  shortcutUnread: boolean;
   /** takes out everything shortcuts handed over */
   dropShortcuts: () => void;
   /** what is in my calendar and my reminders today and tomorrow */
@@ -86,6 +88,7 @@ export function usePhone() {
   const [done, setDone] = useState<DoneReminder[]>([]);
   const [contacts, setContacts] = useState<PhoneContact[]>([]);
   const [shortcuts, setShortcuts] = useState<FromShortcuts>(NOTHING_HANDED);
+  const [shortcutUnread, setShortcutUnread] = useState(false);
   const [next, setNext] = useState<RawEvent[]>([]);
   const [due, setDue] = useState<RawEvent[]>([]);
   const [busy, setBusy] = useState<What | null>(null);
@@ -204,19 +207,22 @@ export function usePhone() {
     const deleted = forgotten();
     const came = await readHanded();
     if (!came.files.length || forgotten() !== deleted) return;
-    const all = handedTogether(now.current.shortcuts, handed(came.text, Date.now()));
+    const read = handed(came.text, Date.now());
+    const all = handedTogether(now.current.shortcuts, read);
     if (all !== now.current.shortcuts) {
       await save('shortcuts', all);
       if (forgotten() !== deleted) return;
       now.current.shortcuts = all;
       setShortcuts(all);
     }
+    setShortcutUnread(!read.messages.length && !read.notes.length);
     clearHanded(came.files);
   }, []);
 
   const dropShortcuts = useCallback(() => {
     now.current.shortcuts = NOTHING_HANDED;
     setShortcuts(NOTHING_HANDED);
+    setShortcutUnread(false);
     void save('shortcuts', NOTHING_HANDED).catch(() => undefined);
   }, []);
 
@@ -320,6 +326,7 @@ export function usePhone() {
     setDone([]);
     setContacts([]);
     setShortcuts(NOTHING_HANDED);
+    setShortcutUnread(false);
     setNext([]);
     setDue([]);
   }, []);
@@ -340,6 +347,7 @@ export function usePhone() {
       contacts,
       shortcuts,
       canShortcut: canHandOver,
+      shortcutUnread,
       dropShortcuts,
       next: [...next.filter((one) => calendarOn(one.calendar, calendars, chosen)), ...due],
       turnOn,
@@ -347,7 +355,7 @@ export function usePhone() {
       showNight: (on) => choose({ night: on }),
       showCalendar: (id, on) => choose({ chosen: { ...now.current.choices.chosen, [id]: on } }),
     }),
-    [busy, calendars, choices, choose, chosen, contacts, done, dropShortcuts, due, from, health, next, shortcuts, turnOff, turnOn],
+    [busy, calendars, choices, choose, chosen, contacts, done, dropShortcuts, due, from, health, next, shortcuts, shortcutUnread, turnOff, turnOn],
   );
   return { phone, from, shortcuts, start, refresh, forget };
 }

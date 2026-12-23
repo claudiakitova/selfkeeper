@@ -23,8 +23,8 @@ export function ComesByItself({ photos }: { photos: boolean }) {
   const all = access === 'all' || (!some && !canReadPhotos);
   if (source === 'sample') return null;
   const rows = WHAT.filter((what) => phone.can[what]);
-  // until there are shortcuts to add, the row shows only when something already came through one
-  const shortcuts = phone.canShortcut && (SHORTCUTS_OUT || shortcutsLine(phone.shortcuts) !== null);
+  // until there are shortcuts to add, the row shows only when something already came through one, read or not
+  const shortcuts = phone.canShortcut && (SHORTCUTS_OUT || phone.shortcutUnread || shortcutsLine(phone.shortcuts) !== null);
   if (!rows.length && !photos) return null;
   return (
     <>
@@ -70,7 +70,7 @@ export function ComesByItself({ photos }: { photos: boolean }) {
             icon="message"
             tint="note"
             title="Messages and notes"
-            detail={shortcutsLine(phone.shortcuts) ?? 'With the Shortcuts app'}
+            detail={phone.shortcutUnread ? 'What came last couldn’t be read' : (shortcutsLine(phone.shortcuts) ?? 'With the Shortcuts app')}
             onPress={() => goTo('/shortcuts')}
             last
           />
@@ -265,6 +265,12 @@ export function ShortcutsPage() {
           The iPhone gives messages and notes to no app by itself. Its own Shortcuts app can find them and hand them to Selfkeeper, all on this phone.
         </T>
       </Card>
+      {phone.shortcutUnread ? (
+        <Card tint="note" style={{ gap: 8 }}>
+          <T>What came last couldn’t be read</T>
+          <T kind="small">A shortcut ran, but there was no message or note in what it gave me. A note needs its date, title and text, and a message its date, chat and text.</T>
+        </Card>
+      ) : null}
       {version >= FINDS_MESSAGES ? (
         <Card style={{ gap: 12 }}>
           <T>Messages of the last 7 days</T>
@@ -288,8 +294,9 @@ export function ShortcutsPage() {
       <Card style={{ gap: 8 }}>
         <T>Then</T>
         <T kind="small">1. A page opens in the browser, and there I add the shortcut.</T>
-        <T kind="small">2. In Shortcuts I tap it, and the phone asks if it may hand them to Selfkeeper.</T>
-        <T kind="small">3. I come back here, and they are in.</T>
+        <T kind="small">2. In the iPhone’s Settings, under Shortcuts and then Advanced, I turn on Allow Sharing Large Amounts of Data. Without it the phone stops when there are more than a few.</T>
+        <T kind="small">3. In Shortcuts I tap the shortcut, and the phone asks if it may hand them to Selfkeeper.</T>
+        <T kind="small">4. I come back here, and they are in.</T>
         <T kind="small" soft>
           I can run it again any day. What came before counts once.
         </T>

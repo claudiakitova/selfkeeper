@@ -46,6 +46,24 @@ function dictionaries(text: string): Record<string, unknown>[] {
   return out;
 }
 
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const DAY_ALONE = /^(\d{4})-(\d{1,2})-(\d{1,2})$/;
+const WORDS = /^(?:[a-z]+,?\s+)?(?:([a-z]{3,9})\.?\s+(\d{1,2})|(\d{1,2})\.?\s+([a-z]{3,9})\.?),?\s+(\d{4})(?:,?\s+(?:at\s+)?(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([ap]m)?)?$/i;
+
+/** A day alone, or a date in words ("Dec 20, 2026 at 9:15 AM"), by this phone's clock. Read here, because Date.parse in the
+ * app is not the one in the tests: it knows no such words, and takes a day alone for midnight in London. */
+function inWords(said: string): number {
+  const alone = DAY_ALONE.exec(said);
+  const [, name, after, before, named, year, hour, minute, second, half] = alone ? [] : (WORDS.exec(said) ?? []);
+  if (!alone && !year) return Number.NaN;
+  const month = alone ? Number(alone[2]) - 1 : MONTHS.indexOf((name ?? named).slice(0, 3).toLowerCase());
+  const day = Number(alone ? alone[3] : (after ?? before));
+  const hours = half ? (Number(hour) % 12) + (half.toLowerCase() === 'pm' ? 12 : 0) : Number(hour ?? 0);
+  const at = new Date(Number(alone ? alone[1] : year), month, day, hours, Number(minute ?? 0), Number(second ?? 0));
+  // Feb 30 is nobody's day, and neither is a month that isn't one
+  return month >= 0 && at.getMonth() === month && at.getDate() === day ? at.getTime() : Number.NaN;
+}
+
 /** A time as Shortcuts may write it: a number of seconds (from 1970 or from 2001, with the phone's own way to write a
  * number), a date with a time zone, or a date in words. Null for anything else, and for a day still to come. */
 export function handedTime(value: unknown, now: number): number | null {
@@ -58,7 +76,11 @@ export function handedTime(value: unknown, now: number): number | null {
     const seconds = Number(whole.replace(/\D/g, ''));
     // before 2005 in the count from 1970 is after 2032 in the count from 2001: no message is from either
     at = seconds > 1e11 ? seconds : seconds < 1.1e9 ? APPLE + seconds * 1000 : seconds * 1000;
-  } else if (/\d{4}/.test(said)) at = Date.parse(said.replace(/[\u202f\u00a0]/g, ' ').replace(/ at /, ' '));
+  } else if (/\d{4}/.test(said)) {
+    const plain = said.replace(/[\u202f\u00a0]/g, ' ');
+    at = inWords(plain);
+    if (Number.isNaN(at) && !DAY_ALONE.test(plain)) at = Date.parse(plain);
+  }
   return Number.isFinite(at) && at > APPLE && at <= now + 86_400_000 ? at : null;
 }
 

@@ -48,7 +48,8 @@ class Shortcut:
         self.add("is.workflow.actions.dictionary", "Dictionary",
                  WFItems={"Value": {"WFDictionaryFieldValueItems": rows}, "WFSerializationType": "WFDictionaryFieldValue"})
         every = self.add("is.workflow.actions.repeat.each", "Repeat Results", GroupingIdentifier=group, WFControlFlowMode=2)
-        # as one text: a list of hundreds of items Shortcuts won't pass to an app without a switch in its settings
+        # as one text, a dictionary a line. The iPhone still counts what is in it: a dozen already need the switch
+        # "Allow Sharing Large Amounts of Data" in its settings (seen on iOS 27)
         return self.add("is.workflow.actions.text.combine", "Combined Text", text=one(every), WFTextSeparator="New Lines")
 
     def save(self, folder):
