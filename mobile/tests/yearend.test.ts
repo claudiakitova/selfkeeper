@@ -99,3 +99,18 @@ test('the first question under "Ask myself" is about it, with an answer', async 
   }
   assert.ok(!todaysQuestions({ ...at, today: '2026-01-04' }).includes('What was my 2025 like?'));
 });
+
+test('every other day of it the second question is what changed, when something did', async () => {
+  const at = { life, files, notes: [], mine: {} };
+  const days = ['2025-12-27', '2025-12-28', '2025-12-29', '2025-12-30', '2025-12-31', '2026-01-01', '2026-01-02', '2026-01-03'];
+  const asked = days.filter((today) => todaysQuestions({ ...at, today })[1] === 'What changed in 2025?');
+  assert.equal(asked.length, 4);
+  for (const today of asked) {
+    const { reply } = await firstAnswer('What changed in 2025?', lifeToAsk({ ...at, today, name: 'Irene Brooks', records: records(files, life), pairs: pairs(files) }));
+    assert.ok(reply.kind === 'answer' && /^Compared with 2024, .* I went to Tokyo and Kyoto in 2025, and on no trip in 2024\./u.test(reply.say), JSON.stringify(reply).slice(0, 300));
+  }
+  // not when the year before was a hard one
+  for (const mine of [{ [mineKey.care('2024')]: 'yes' }, { [mineKey.personGone('Grandpa')]: 'May 2024' }] as Mine[]) {
+    assert.ok(!days.some((today) => todaysQuestions({ ...at, mine, today }).includes('What changed in 2025?')), JSON.stringify(mine));
+  }
+});
