@@ -61,8 +61,8 @@ export function LifeTurn({ asked, next, ask, tell }: { asked: Asked; next?: stri
             {say.meant(result.meant)}
           </T>
         ) : null}
-        {/* I asked about a time with nothing in it: say so, so the closest lines aren't taken for that time */}
-        {result && result.kind !== 'nothing' && result.notice ? (
+        {/* I asked about a time with nothing in it: say so, so the closest lines aren't taken for that time, unless the answer says it itself */}
+        {reply && 'otherTime' in reply && reply.otherTime ? null : result && result.kind !== 'nothing' && result.notice ? (
           <Card tint="accent">
             <T kind="subheading">{result.notice.title}</T>
             <T kind="small">{result.notice.line}</T>

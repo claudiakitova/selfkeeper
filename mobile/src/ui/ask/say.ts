@@ -116,6 +116,16 @@ function dayTold(reply: Reply | undefined, today?: string): Entry | null {
 export function followUps(found: Entry[], asked: { question: string; result: Answer | null; writing: boolean; reply?: Reply }, marks?: Marks, today?: string): string[] {
   const { result } = asked;
   if (!result || result.kind === 'nothing' || asked.writing) return [];
+  if (asked.reply && 'otherTime' in asked.reply && asked.reply.otherTime) {
+    // its line is from another time: what my life has from the one I asked about
+    const [then, ...others] = timesIn(asked.question, today).times;
+    const year = then && then[1] % 12 === 0 && then[2] === then[1] + 11;
+    if (!then || others.length || !(year || then[1] === then[2])) return [];
+    const time = year ? String(then[1] / 12) : monthOf(then[1]);
+    const from = (kinds: string[]) => found.some((entry) => kinds.includes(entry.kind) && entry.day.startsWith(time));
+    if (marks && careHidden(marks, asked.question)?.({ day: time })) return [];
+    return nextQuestions(langOf(asked.question), time).filter(([question, about]) => casefold(question) !== casefold(asked.question) && (about === 'mood' ? from(['mood', 'diary']) : about === 'people' && from(['messages']))).map(([question]) => question);
+  }
   const shown = result.kind === 'written' ? result.sources : result.top;
   const anchor = dayTold(asked.reply, today) ?? shown.find((entry) => /^\d{4}(-\d{2})?/.test(entry.day));
   if (!anchor) return [];
