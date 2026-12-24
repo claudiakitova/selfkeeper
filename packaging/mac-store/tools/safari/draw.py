@@ -109,35 +109,25 @@ SAFARI = (safari, "Safari", lambda child: tell("pkill", "-9", "-x", "Safari"), 2
 SELFKEEPER = opened(APP, "Selfkeeper")
 
 print("this Mac:", tell("sysctl", "-n", "kern.hv_vmm_present", "hw.model", "machdep.cpu.brand_string").stdout.split("\n"), "(1 first: a virtual Mac)")
+print("processor cores:", tell("sysctl", "-n", "hw.physicalcpu").stdout.strip(), "- WebKit draws pages in its graphics process only from 4 up")
 print("graphics:", sorted(set(re.findall(r'"IOClass" = "([^"]*(?:AGX|Paravirt|GPU|Accel)[^"]*)"', tell("ioreg", "-l", "-w0", seconds=40).stdout)))[:12])
 features = {str(feature.key()): feature for feature in WKPreferences._features()}
 print("WebKit's own choice here:", {key: bool(features[key].defaultValue()) for key in (GPU, DRAWING, "UseGPUProcessForCanvasRenderingEnabled") if key in features})
 sdk = re.search(r"sdk ([\d.]+)", tell("vtool", "-show-build", APP / "Contents" / "MacOS" / "Selfkeeper").stdout)
 print("Selfkeeper's program says SDK", sdk and sdk.group(1), "| this Xcode has", tell("xcrun", "--sdk", "macosx", "--show-sdk-version").stdout.strip())
-resources = Path("/System/Library/Frameworks/WebKit.framework/Versions/A/Resources")
-for profile in sorted(resources.glob("*WebProcess*.sb")) + sorted(resources.glob("*WebContent*.sb")):
-    lines = profile.read_text(errors="replace").splitlines()
-    print("the page process's sandbox:", profile.name, len(lines), "lines")
-    for number, line in enumerate(lines):
-        if re.search(r"IOSurface|Paravirt|IOGPU|AGXDevice", line):
-            print(f"    {number + 1}: {line.strip()[:170]}")
-
 log = open(WORK / "log.txt", "w")
 listener = subprocess.Popen(["log", "stream", "--style", "compact", "--predicate", 'eventMessage CONTAINS "IOSurface" OR eventMessage CONTAINS "deny("'], stdout=log, stderr=subprocess.DEVNULL)
-plain, boxed, old = bundle("Plain"), bundle("Boxed", sandbox=True), bundle("OldSDK", sandbox=True, sdk=sdk.group(1) if sdk else "26.0")
+plain, boxed = bundle("Plain"), bundle("Boxed", sandbox=True)
 time.sleep(1)
 
 print("--- as they are", flush=True)
 try_it("plain-app", *opened(plain, "Plain"))
 try_it("plain-app-in-the-sandbox", *opened(boxed, "Boxed"))
-try_it("plain-app-in-the-sandbox-with-our-sdk", *opened(old, "OldSDK"))
-try_it("pywebview-alone", with_python, "Python", lambda child: child.kill())
 try_it("selfkeeper", *SELFKEEPER)
-try_it("safari", *SAFARI)
 
 print("--- one setting at a time, for every app on this Mac", flush=True)
 found = []
-for key, value in ((f"WebKitDebug{GPU}", "true"), (f"WebKitExperimental{GPU}", "true"), (f"WebKitInternalDebug{GPU}", "true"), (f"WebKitDebug{DRAWING}", "false")):
+for key, value in (("WebKit2GPUProcessForDOMRendering", "true"), (f"WebKit{GPU}", "true"), (f"WebKitDebug{DRAWING}", "false")):
     tell("defaults", "write", "-g", key, "-bool", value)
     if try_it(f"plain-app-{key}", *opened(plain, "Plain")):
         found.append((key, value))
@@ -151,8 +141,10 @@ for key, value in found:
     tell("defaults", "write", "io.github.claudiakitova.selfkeeper", key, "-bool", value)
     try_it(f"selfkeeper-only-{key}", *SELFKEEPER)
     tell("defaults", "delete", "io.github.claudiakitova.selfkeeper", key)
-tell("defaults", "write", "com.apple.Safari", f"WebKitExperimental{GPU}", "-bool", "true")
-try_it("safari-with-its-setting", *SAFARI)
+if found:
+    tell("defaults", "write", "-g", found[0][0], "-bool", found[0][1])
+    try_it(f"safari-{found[0][0]}", *SAFARI)
+    tell("defaults", "delete", "-g", found[0][0])
 
 time.sleep(2)
 listener.terminate()
