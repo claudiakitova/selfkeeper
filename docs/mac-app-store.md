@@ -8,7 +8,7 @@ You need the Apple Developer account you used for the iPhone app. Steps 1 to 4 a
 
 ## 1. A key for sending the app to Apple
 
-1. Open [App Store Connect](https://appstoreconnect.apple.com) → **Users and Access** → **Integrations**. If you see **Request Access**, press it, agree, and wait until Apple says yes.
+1. Open [App Store Connect](https://appstoreconnect.apple.com). If it shows a new agreement, accept it first: Apple takes no uploads before that. Then open **Users and Access** → **Integrations**. If you see **Request Access**, press it, agree, and wait until Apple says yes.
 2. Choose **Team Keys**, then **Generate API Key** (it's a **+** if you already have a key).
 3. Name it "GitHub". Under **Access**, choose **Admin**: Apple lets only that role make certificates, and a key's role can't be changed later. Press **Generate**.
 4. Press **Download API Key** next to it. You get a file whose name ends in `.p8`. Apple gives it only once.
@@ -115,7 +115,9 @@ In App Store Connect → Selfkeeper → the macOS version, fill in:
 | App Review notes | [`listing.md`](../packaging/mac-store/listing.md). Replace the iPhone app's, and untick **Sign-in required** |
 | App Store Version Release | **Manually release this version**, if you want to choose the day |
 
-The name, category, age rating, price, privacy policy and App Privacy answers are the iPhone app's.
+The name, category, price, privacy policy and App Privacy answers are the iPhone app's.
+
+The age rating is the iPhone app's too, but Apple has added questions to it. Open **App Information** → **Age Rating** and answer any that are new: the answers are in [`review-notes.md`](../mobile/store/review-notes.md#age-rating). Apple doesn't take the app for review before that.
 
 Then press **Save**, **Add for Review**, and **Submit for Review**.
 
