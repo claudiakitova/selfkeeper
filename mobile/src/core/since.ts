@@ -9,7 +9,7 @@
 //
 // Phone-only.
 
-import { jobs, moves, namesIt, pets, placeAsked, tellable, tidy, trips, wrote } from './again.ts';
+import { askedOf, jobs, moves, namesIt, pets, placeAsked, tellable, tidy, trips, wrote } from './again.ts';
 import { asking, careHidden, words, type Entry, type Marks } from './ask.ts';
 import { sinceWhat } from './coming.ts';
 import { addDays, dayNumber, MONTH_NAMES, thousands } from './dates.ts';
@@ -82,14 +82,15 @@ const HERE = /^(?:(?:in|at) )?(?:here|this (?:flat|apartment|house|home|place)|m
 /** Nothing of these is counted: they are felt, or somebody else's to say. */
 const NOT_COUNTED = /(?<!\p{L})(?:sad|happy|unhappy|depress\p{L}*|lonely|alone|sick|ill|sober|clean|single|pregnant|therapy|treatment|medicat\p{L}*|pills?|pain|angry|tired|stressed|anxious|dead|died|death|gone|passed|broke up|divorc\p{L}*|separat\p{L}*|dumped|left me|unemployed|jobless|груст\p{L}*|болею|болен|больна|болит|трезв\p{L}*|одинок\p{L}*|терапи\p{L}*|лечен\p{L}*|лечусь|умер\p{L}*|смерт\p{L}*|похорон\p{L}*|расста\p{L}*|развел\p{L}*|развод\p{L}*|депресс\p{L}*)(?!\p{L})/u;
 
-export function aboutHowLong(question: string, meant: string, life: LeadLife, marks: Marks): Reply | null {
+export function aboutHowLong(question: string, meant: string, all: LeadLife, marks: Marks): Reply | null {
   const q = tidy(question);
   const asked = read(q);
   if (!asked || NOT_COUNTED.test(asked.about)) return null;
   const russian = ru.isCyrillic(question);
-  const hide = careHidden(marks, question, life.today) as ((entry: Entry) => boolean) | null;
+  const hide = careHidden(marks, question, all.today) as ((entry: Entry) => boolean) | null;
+  const names = [...new Set(asking(all.found, meant, all.today).names.flat())];
+  const life = askedOf(all, names);
   const open = (entry: Entry) => !hide?.(entry) && tellable(life, entry.text);
-  const names = [...new Set(asking(life.found, meant, life.today).names.flat())];
   const who = names.length === 1 ? names[0] : names.length ? null : oursWith(asked, life, open);
   if (who !== null && marks.gone.has(who) && asked.kind === 'state') return null; // never counted on
   const namesThem = (text: string) => who !== null && text.split(/[^\p{L}\p{N}]+/u).some((word) => word.length > 1 && ru.nameHas(who, word));

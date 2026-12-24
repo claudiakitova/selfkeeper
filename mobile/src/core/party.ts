@@ -7,7 +7,7 @@
 //
 // Phone-only.
 
-import { askedAgain, onDay, quote, tellable, tidy } from './again.ts';
+import { askedAgain, askedOf, onDay, quote, tellable, tidy } from './again.ts';
 import { careHidden, timesIn, type Entry, type Marks } from './ask.ts';
 import { greeted, maybeBirthday } from './birthdays.ts';
 import { saidDates } from './coming.ts';
@@ -25,7 +25,7 @@ const BIRTHDAY = /\b(?:birthdays?|bdays?|b-days?)\b|(?<!\p{L})д(?:ень|ня|�
 const START = '^(?:(?:and|so|but) )?';
 const re = (text: string) => new RegExp(`${START}(?:${text})`, 'u');
 /** What I gave, what I wrote, and how it was: asked by me about what I did, not when it is or what to give next time. */
-const GAVE = re("what (?:present |gift )?(?:did (?:i|we) (?:give|get|buy|bring|send|make)|(?:present|gift) did)\\b|which (?:present|gift)|что (?:я |мы )?(?:подар|дари|купил)\\p{L}*|какой подарок (?:я|мы)");
+const GAVE = re("what (?:present |gift )?(?:did (?:i|we) (?:give|get|buy|bring|send|make)|(?:present|gift) did)\\b|which (?:present|gift)|что (?:я |мы )?(?:подарил|дарил|купил)\\p{L}*|какой подарок (?:я|мы)");
 const A_GIFT = /\b(?:gifts?|presents?|gave|giving|bought|wrapped|wrapping)\b|(?<!\p{L})(?:подар\p{L}*|дарю|дарил\p{L}*|купил\p{L}*)/iu;
 const WROTE = re("(?:what|how) did (?:i|we) (?:write|say|text|send|message|wish|tell|congratulate)\\b|did (?:i|we) (?:(?:even|ever|really) )?(?:write|text|message|congratulate|wish|call|forget|remember|miss|say)\\b|что (?:я |мы )?(?:написа|писа|сказа|пожела)\\p{L}*|как (?:я |мы )?поздрав\\p{L}*|(?:я |мы )?(?:поздрав|написа)\\p{L}* (?:ли )?(?:я )?|(?:я )?забыл\\p{L}* (?:ли )?");
 const YES_NO = re("did (?:i|we)\\b|(?:я |мы )?(?:поздрав|написа)\\p{L}* |(?:я )?забыл");
@@ -61,7 +61,7 @@ function yearsOf(name: string, date: string, life: LeadLife, hide: ((entry: Entr
     const year = of(entry.day);
     if (!year) continue;
     const off = Math.abs(dayNumber(entry.day) - dayNumber(year.day));
-    const festive = maybeBirthday(entry.text) || PARTY.test(entry.text);
+    const festive = maybeBirthday(entry.text) || PARTY.test(entry.text) || (naming.has(entry) && A_GIFT.test(entry.text));
     if (name === 'me' ? off === 0 && entry.kind !== 'calendar' : naming.has(entry) ? off <= 1 || festive : off === 0 && festive) year.lines.push(entry);
   }
   if (name !== 'me') {
@@ -102,7 +102,7 @@ export function aboutBirthday(question: string, life: LeadLife, marks: Marks, na
   const thisYear = `${life.today.slice(0, 4)}-${date}`;
   const last = thisYear <= life.today ? thisYear : `${Number(life.today.slice(0, 4)) - 1}-${date}`;
   const lastAsked = /\b(?:last|latest|previous)\b(?! year)|(?<!\p{L})(?:прошл|последн)\p{L}* (?!год)/u.test(q);
-  const all = yearsOf(name, date, life, hide);
+  const all = yearsOf(name, date, askedOf(life, [name]), hide);
   const best = ({ lines }: Year) => [...lines].sort((a, b) => telling(b) - telling(a) || (a.day < b.day ? -1 : 1));
   const ofIt = all.filter(({ lines }) => lines.some((entry) => entry.kind !== 'calendar'));
   const sentOf = ({ sent }: Year) => sent.find(({ said }) => greeted(said)) ?? sent[0];

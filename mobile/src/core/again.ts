@@ -14,6 +14,7 @@ import { asking, careHidden, linesWith, timesIn, words, type Entry, type Marks, 
 import { fine } from './coming.ts';
 import { addDays, dayNumber, joined, MONTH_NAMES, monthTitle, when } from './dates.ts';
 import { NEVER } from './future.ts';
+import { NOT_YET } from './known.ts';
 import { clip, type LeadLife, type Reply } from './lead.ts';
 import { casefold } from './text.ts';
 import * as ru from './words.ts';
@@ -159,6 +160,13 @@ type Event = { day: string; lines: Entry[]; at?: string };
 const TEARS = /(?<!\p{L})(?:cried|cry|crying|tears|sad|alone|lonely|afraid|scared|awful|terribl\p{L}*|horribl\p{L}*|worst|hate|hated|sorry|anxi\p{L}*|panic\p{L}*|плак\p{L}*|плач\p{L}*|груст\p{L}*|одинок\p{L}*|страшн\p{L}*|боюсь|ужас\p{L}*|тоск\p{L}*|прости\p{L}*|извини\p{L}*)(?!\p{L})/giu;
 /** Whether a line may be told around such a day: nothing of a loss, an illness or a parting, and about nobody I keep out. */
 export const tellable = (life: Pick<LeadLife, 'mine'>, text: string): boolean => fine(life.mine, text.replace(TEARS, ' '));
+
+/** My life with the marks of these people taken off: whoever the question names may be told of, gone or kept out or not. */
+export function askedOf(life: LeadLife, names: string[]): LeadLife {
+  const marks = names.map((name) => `person:${name}:`);
+  if (!marks.some((mark) => Object.keys(life.mine).some((key) => key.startsWith(mark)))) return life;
+  return { ...life, mine: Object.fromEntries(Object.entries(life.mine).filter(([key]) => !marks.some((mark) => key.startsWith(mark)))) as LeadLife['mine'] };
+}
 
 /** The days between two days; a month counts from its first day. */
 const from1 = (day: string) => (day.length === 7 ? `${day}-01` : day);
@@ -360,6 +368,14 @@ function around(event: Event, life: LeadLife, hide: Hide, close: (entry: Entry) 
   }).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
 }
 
+/** What is said of a new job, a move or a pet when the last one can't be told: it was hard, it is from a time I keep with
+ * care, or there was none. The search would find one line of it and show that. */
+const cant = (asked: Asked, closed: boolean, russian: boolean): Reply => ({
+  kind: 'unknown', rest: [], sure: true,
+  why: asked.next ? NOT_YET[russian ? 'ru' : 'en']
+    : closed ? (russian ? 'Это относится ко времени, к которому я отношусь бережно. Оно в «Моей истории».' : 'That is from a time I handle with care. It is in My story.')
+      : russian ? 'О том, как это прошло, здесь ничего не сказано.' : 'Nothing here says how it went.',
+});
 const CANT_KNOW = { en: "I can't know that yet.", ru: 'Этого пока не узнать.' };
 
 /** `how`: "Last time", "Once before" when a later one stays closed, or only its day when the question says which one. */
@@ -451,7 +467,7 @@ const whenSpan = ({ entry }: TripTold) => /, (\w{3} \d.*?, \d{4})(?:, \d+ days?)
 // ---------- any other thing ----------
 
 /** Words that name no thing of their own: "my next big one", "tomorrow". */
-const NO_THING = new Set(words('my our the new next last first big another thing things day days week weeks month months year years time life future everything everyone something today tomorrow tonight weekend morning evening night monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september october november december spring summer fall autumn winter christmas holidays go going went come have had do did done make made get got take took start started see saw feel day week month мой моя мое мои наш новый новая следующий прошлый последний день дни неделя месяц год время жизнь завтра сегодня вечер утро весна лето осень зима январь февраль март апрель май июнь июль август сентябрь октябрь ноябрь декабрь'));
+const NO_THING = new Set(words('one two three four five six seven eight nine ten few couple several half whole один два две три четыре пять шесть семь восемь девять десять несколько my our the new next last first big another thing things day days week weeks month months year years time life future everything everyone something today tomorrow tonight weekend morning evening night monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september october november december spring summer fall autumn winter christmas holidays go going went come have had do did done make made get got take took start started see saw feel day week month мой моя мое мои наш новый новая следующий прошлый последний день дни неделя месяц год время жизнь завтра сегодня вечер утро весна лето осень зима январь февраль март апрель май июнь июль август сентябрь октябрь ноябрь декабрь'));
 
 /** An exam, an interview, a marathon, the dentist: the last lines of mine, or of my calendar, that name it. */
 function otherAgain(question: string, asked: Asked, life: LeadLife, hide: Hide, at: At, russian: boolean): Reply | null {
@@ -489,9 +505,10 @@ function somebodyElses(question: string, about: string, life: LeadLife): boolean
 const JOB_WORDS = /\b(?:job|work|office|team|boss|studio|company|colleagues?|coworkers?|designer|role|promot\w*)\b|(?<!\p{L})(?:работ\p{L}*|офис\p{L}*|команд\p{L}*|начальни\p{L}*|коллег\p{L}*|должност\p{L}*)/iu;
 const HOME_WORDS = /\b(?:mov(?:ed|ing)|boxes|box|unpack\w*|pack(?:ed|ing)|keys|flat|apartment|home|house|neighbou?rs?|landlord|furniture|kitchen)\b|(?<!\p{L})(?:перее\p{L}*|короб\p{L}*|ключ\p{L}*|квартир\p{L}*|дом(?:а|е|ой)?|сосед\p{L}*|мебел\p{L}*|кухн\p{L}*)(?!\p{L})/iu;
 
-export function aboutAgain(question: string, life: LeadLife, marks: Marks): Reply | null {
+export function aboutAgain(question: string, all: LeadLife, marks: Marks): Reply | null {
   const asked = askedAgain(question);
   if (!asked || NEVER.test(asked.about)) return null;
+  const life = askedOf(all, asking(all.found, question, all.today).names.flat());
   const { about } = asked;
   const russian = ru.isCyrillic(question);
   const hide: Hide = careHidden(marks, question, life.today) as Hide;
@@ -500,23 +517,25 @@ export function aboutAgain(question: string, life: LeadLife, marks: Marks): Repl
   if (times.length > 1 || (times.length && asked.next)) return null;
   const at = times[0] ? within(times[0]) : null;
   if (/birthday|\bbday\b|\bb-day\b|рожден/u.test(about) || somebodyElses(question, about, life)) return null; // birthdays are in party.ts
+  // a past one that isn't here at all is left to the search, which may know it by other words
+  const cantTell = (some: Event[]) => (asked.next || some.length ? cant(asked, some.some(({ day }) => (!at || at(day)) && hide?.({ day, kind: 'my note', text: '' })), russian) : null);
   if (!NOT_A_START.test(about)) {
     // a job named by its company: "How did my first day at Lumen go?"
     const that = asked.next || !A_START.test(about) ? null : jobs(life).find(({ at }) => at !== undefined && namesIt(about, at));
     if (that) return hide?.({ day: that.day, kind: 'LinkedIn', text: '' }) ? null : tell({ event: that, how: 'that', close: JOB_WORDS, moods: !/\bday\b|(?<!\p{L})день/u.test(about) }, asked, life, hide, russian);
     if (A_JOB.test(about)) {
       const found = newest(jobs(life), asked, life, hide, at);
-      return found && tell({ ...found, close: JOB_WORDS, moods: true }, asked, life, hide, russian);
+      return (found && tell({ ...found, close: JOB_WORDS, moods: true }, asked, life, hide, russian)) ?? cantTell(jobs(life));
     }
   }
   if (A_MOVE.test(about)) {
     const found = newest(moves(life), asked, life, hide, at);
-    return found && tell({ ...found, close: HOME_WORDS, moods: true }, asked, life, hide, russian);
+    return (found && tell({ ...found, close: HOME_WORDS, moods: true }, asked, life, hide, russian)) ?? cantTell(moves(life));
   }
   const animal = ANIMALS.find(([, named]) => named.test(about))?.[0] ?? (PET.test(about) ? null : undefined);
   if (animal !== undefined && A_PET.test(about)) {
     const pet = pets(life, animal).find(({ day }) => !at || at(day));
-    if (!pet || hide?.({ day: pet.day, kind: 'my note', text: '' })) return null;
+    if (!pet || hide?.({ day: pet.day, kind: 'my note', text: '' })) return asked.next || pet ? cantTell(pet ? [pet] : []) : null;
     const name = pet.lines.map(({ text }) => /\b(?:adopted|rescued|brought|meet) (\p{Lu}\p{L}+)/u.exec(text)?.[1]).find(Boolean);
     return tell({ event: pet, how: at || asked.loose ? 'that' : 'last', close: name ? re(`(?<!\\p{L})${name}(?!\\p{L})`) : null, moods: false }, asked, life, hide, russian);
   }
