@@ -633,3 +633,22 @@ test('how I am doing: the last 30 days in numbers, beside the year before', asyn
   assert.doesNotMatch(said(await asker({ mine: { 'care:2026-05': 'yes' }, today: '2026-06-03' })('How am I doing?')), /14 days/u);
   for (const question of ['How am I doing with money?', 'How are you?']) assert.doesNotMatch(said(await june(question)), /^In the last 30 days/u, question);
 });
+
+test('two days in one question are told one after the other', async () => {
+  const june = asker({ today: '2026-06-03' });
+  for (const [question, answer] of [
+    ['What did I do yesterday and today?', 'On Jun 2, 2026 Anna Berg wrote: “Any time”. On Jun 3, 2026 I wrote with Leo.'],
+    ['Compare May 1 and May 9', 'On May 1, 2026 Grandpa wrote: “Lovely!” On May 9, 2026 I wrote: Krakow with Grandpa.'],
+    ['What did I do on December 24 and December 25, 2024?', 'On Dec 24, 2024 I wrote with Anna. On Dec 25, 2024 Anna Berg wrote: “Rest a bit”.'],
+    ['What did I do on December 31 and January 1, 2025?', 'Nothing here is from Dec 31, 2024. On Jan 1, 2025 I was in Berlin, wrote with Leo and took 1 photo.'],
+    ['What did I do on Saturday and Sunday?', 'Nothing here is from May 30, 2026. Nothing here is from May 31, 2026.'],
+    ['How many steps did I walk on Monday and Tuesday?', 'I walked 6,549 steps on Jun 2, 2026, and 5,441 steps on Jun 1, 2026.'],
+    ['Что я делала вчера и сегодня?', '2 июня 2026, Anna Berg: «Any time». 3 июня 2026, в переписке: Leo.'],
+  ]) assert.equal(said(await june(question)), answer, question);
+  assert.match(said(await june('What did I do between May 1 and May 9?')), /^From May 1 to 9, 2026 /u);
+  // "and" between other things than days
+  assert.match(said(await june('What happened on May 14 and what did I write?')), /^On May 14, 2026 I wrote: Krakow with Grandpa/u);
+  // a time in care stays closed for each of them
+  const care = asker({ mine: { 'care:2026-05': 'yes' }, today: '2026-06-03' });
+  assert.doesNotMatch(said(await care('What did I do on May 14 and May 16?')), /Krakow|Grandpa/u);
+});

@@ -657,9 +657,9 @@ export function aboutDay(question: string, life: LeadLife, marks: Marks, named: 
   const daily = dailyAsked(said, life);
   const over = daily ? overDays(daily, question, said, life, marks, russian) : bestDay(question, said, life, marks, russian);
   if (over) return over;
-  if (!asked_) return null;
-  const two = daily && sideBySide(daily, asked_, life, russian);
+  const two = (daily && asked_ && sideBySide(daily, asked_, life, russian)) || (asked_?.week || asked_?.weekend ? null : eachOf(said, life, marks, named, russian));
   if (two) return two;
+  if (!asked_) return null;
   // "when" asks for the day only beside "the most"
   const [when_, most] = [HOUR.test(said), THE_MOST.test(said) || THE_LEAST.test(said)];
   const kind = daily && whoElse(asked_.rest.replace(HOUR, ' '), someone, () => null, COUNTING) === '' ? daily : null;
@@ -800,6 +800,32 @@ function sideBySide(kind: Daily, asked: DayAsked, life: LeadLife, russian: boole
   });
   const lines = times.flatMap(({ days }) => days.flatMap((day): Entry[] => { const n = dailyOf(life, kind, day); return n === null ? [] : [{ day, kind, text: kind === 'sleep' ? (russian ? `Сон: ${timeSlept(n, true)}` : `Slept ${timeSlept(n, false)}`) : russian ? stepsRu(n) : count(n, 'step') }]; }));
   return { kind: 'answer', say: russian ? `${kind === 'sleep' ? 'Сон' : 'Шаги'}. ${upper(said[0].ru)}. ${upper(said[1].ru)}.` : `I ${kind === 'sleep' ? 'slept' : 'walked'} ${said[0].en}, and ${said[1].en}.`, from: 'counted', lines: lines.slice(0, 3), rest: lines.slice(3), sure: true };
+}
+/** "What did I do on May 1 and May 9?", "yesterday and today": two days in one question, each told by itself, as they were said. Null when it names one. */
+function eachOf(said: string, life: LeadLife, marks: Marks, named: () => string | null, russian: boolean): Reply | null {
+  const alone = (asked: DayAsked | null) => !!asked && !asked.week && !asked.weekend && !asked.loose && !asked.none && asked.groups.length > 0;
+  /** the words for the day: what its rest has no more */
+  const words = (part: string, { rest }: DayAsked) => { let i = 0; while (i < rest.length && part[i] === rest[i]) i++; return part.slice(i, i + part.length - rest.length + 1).trim(); };
+  for (const joint of said.matchAll(/ (?:and|or|и|или|vs\.?|versus) (?:(?:on|in|в|на) )?/gu)) {
+    // the year may be said once, of both: "December 24 and December 25, 2024"
+    const years = [said.slice(0, joint.index), said.slice(joint.index + joint[0].length)].map((part) => /(?<=[\d\p{L}]) (?:19|20)\d\d(?= |$)/u.exec(part)?.[0] ?? '');
+    const [left, right] = [said.slice(0, joint.index), said.slice(joint.index + joint[0].length)].map((part, i) => part.replace(years[i], ''));
+    const [a, b] = [dayAsked(left, life.today), dayAsked(right, life.today)];
+    if (!a || !b || !alone(a) || !alone(b)) continue;
+    const [x, y] = [words(left, a), words(right, b)];
+    if (!x || !y || !left.endsWith(x) || !right.startsWith(y)) continue;
+    const [start, after] = [left.slice(0, left.length - x.length).replace(/^compare /u, 'what did i do on ').replace(/^сравни /u, 'что я делала '), right.slice(y.length)];
+    const then = [years[0] || (/\d/u.test(x) ? years[1] : ''), years[1] || (/\d/u.test(y) ? years[0] : '')];
+    const [from, until] = [dayAsked(x + then[0], life.today)?.groups[0]?.[0] ?? '', dayAsked(y + then[1], life.today)?.groups[0]?.[0] ?? ''];
+    if (!years[0] && years[1] && from > until) then[0] = ` ${Number(years[1]) - 1}`; // "December 31 and January 1, 2025"
+    const [one, other] = [`${start}${x}${then[0]}${after}`, `${start}${y}${then[1]}${after}`].map((question) => aboutDay(question, life, marks, named));
+    if (!one || !other || [one, other].some(({ kind }) => kind !== 'answer' && kind !== 'unknown')) return null;
+    const say = [one, other].map((reply) => (reply.kind === 'answer' ? reply.say : reply.kind === 'unknown' ? reply.why.replace(/ (?:The nearest day with something is|Ближайший день, за который что-то есть:) [^.]+\.$/u, '') : ''));
+    const lines = [one, other].flatMap((reply) => (reply.kind === 'answer' ? [...reply.lines, ...reply.rest] : []));
+    if (one.kind !== 'answer' && other.kind !== 'answer') return { kind: 'unknown', why: say.join(' '), rest: [], sure: true };
+    return { kind: 'answer', say: say.join(' '), from: 'data', lines: lines.slice(0, 3), rest: lines.slice(3), sure: true };
+  }
+  return null;
 }
 const BEFORE_THAT = / (?:(?:the )?(?:day|night) before(?: (?:that|it|last))?|(?:в )?(?:предыдущ|позапрошл)[а-я]+(?: (?:день|ночь|ночью))?)\s*$/u;
 const stepsRu = (n: number) => `${ru.thousandsRu(n)} ${ru.plural(n, 'шаг', 'шага', 'шагов')}`;
