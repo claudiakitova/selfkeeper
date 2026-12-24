@@ -4,7 +4,7 @@ It clicks through the app the way a person does (hands.py). The mac-pictures wor
     clang -fobjc-arc -framework Foundation -framework CoreGraphics packaging/mac-store/tools/retina.m -o retina && ./retina &
     python packaging/mac-store/pictures.py dist/Selfkeeper.app out
 
-It changes the desktop, the clock and the Dock of the Mac it runs on, so it runs only on GitHub.
+It changes the desktop, the menu bar and the Dock of the Mac it runs on, so it runs only on GitHub.
 """
 import base64
 import os
@@ -12,7 +12,6 @@ import shutil
 import subprocess
 import sys
 import time
-from datetime import datetime, timezone
 from pathlib import Path
 
 if not os.environ.get("GITHUB_ACTIONS"):
@@ -43,12 +42,9 @@ def run(*command):
 # ---------- a calm Mac ----------
 
 def tidy():
-    """No Dock, no date, a morning clock, scroll bars only while scrolling, our own background."""
-    hour = datetime.now(timezone.utc).hour
-    east = (10 - hour + 12) % 24 - 12
-    run("sudo", "ln", "-sf", f"/var/db/timezone/zoneinfo/Etc/GMT{-east:+d}" if east else "/var/db/timezone/zoneinfo/Etc/GMT", "/etc/localtime")
-    for domain, name, kind, value in (("com.apple.dock", "autohide", "-bool", "true"), ("com.apple.menuextra.clock", "ShowDate", "-int", "2"),
-                                      ("com.apple.menuextra.clock", "ShowDayOfWeek", "-bool", "false"), ("NSGlobalDomain", "AppleShowScrollBars", "-string", "WhenScrolling")):
+    """No Dock and no menu bar, scroll bars only while scrolling, our own background."""
+    for domain, name, kind, value in (("com.apple.dock", "autohide", "-bool", "true"), ("NSGlobalDomain", "_HIHideMenuBar", "-bool", "true"),
+                                      ("NSGlobalDomain", "AppleShowScrollBars", "-string", "WhenScrolling")):
         run("defaults", "write", domain, name, kind, value)
     run("killall", "Dock", "ControlCenter", "SystemUIServer")
     background = OUT / "background.png"
@@ -74,9 +70,9 @@ def window(app):
     return wait(lambda: next(iter(attribute(app.element, "AXWindows") or []), None), "a window")
 
 
-def put(app, wide, high, top=None):
-    """This big, in the middle, between the menu bar and the bottom."""
-    left, top = (WIDE - wide) / 2, (30 + (HIGH - 30 - high) / 2) if top is None else top
+def put(app, wide, high):
+    """This big, in the middle of the screen."""
+    left, top = (WIDE - wide) / 2, (HIGH - high) / 2
     for name, kind, value in (("AXPosition", AX.kAXValueCGPointType, Quartz.CGPointMake(left, top)), ("AXSize", AX.kAXValueCGSizeType, Quartz.CGSizeMake(wide, high)),
                               ("AXPosition", AX.kAXValueCGPointType, Quartz.CGPointMake(left, top))):
         AX.AXUIElementSetAttributeValue(window(app), name, AX.AXValueCreate(kind, value))
@@ -182,10 +178,10 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     say(f"screen {Quartz.CGDisplayPixelsWide(Quartz.CGMainDisplayID())} x {Quartz.CGDisplayPixelsHigh(Quartz.CGMainDisplayID())}")
     tidy()
-    picture("0-desktop", box=(0, 0, 2880, 60), tries=1)
+    picture("0-desktop", tries=1)
 
     app = App(APP)
-    put(app, 700, 790)
+    left, top = put(app, 700, 820)
     alone(app)
     picture("2-get-your-data")
 
@@ -200,8 +196,8 @@ def main():
     safari = Safari()
     wait(lambda: text(safari, "My life at a glance"), "the page in Safari", 40)
     alone(safari, app)
-    _, top = put(safari, 1180, 800)
-    under = top + 52  # Safari's own bar
+    _, under = put(safari, 1180, 800)
+    under += 52  # Safari's own bar
     say("Safari shows " + words(window(safari)))
     picture("page-top")
     for _ in range(2):  # 100, 115, 125 %
@@ -232,10 +228,9 @@ def main():
     write("When did I meet Leo?")
     key(RETURN)
     wait(lambda: app.sees("Met Leo"), "the answer")
-    to(text(app, "Ask about your life"), 130)
-    left, up = (WIDE - 700) / 2, 30 + (HIGH - 30 - 790) / 2
+    to(text(app, "Ask about your life"), top + 60)
     for kind in (Quartz.kCGEventLeftMouseDown, Quartz.kCGEventLeftMouseUp):  # a click on the empty edge, so nothing blinks
-        Quartz.CGEventPost(Quartz.kCGHIDEventTap, Quartz.CGEventCreateMouseEvent(None, kind, (left + 20, up + 400), Quartz.kCGMouseButtonLeft))
+        Quartz.CGEventPost(Quartz.kCGHIDEventTap, Quartz.CGEventCreateMouseEvent(None, kind, (left + 20, top + 400), Quartz.kCGMouseButtonLeft))
         time.sleep(0.1)
     picture("3-an-answer")
 
