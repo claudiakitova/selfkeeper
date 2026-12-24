@@ -2,8 +2,8 @@
 # Builds Selfkeeper for the Mac App Store, and Probe and Folders, the two small apps that test the sandbox. They end up in dist/.
 #   packaging/mac-store/build.sh
 # Needs a Mac with an Apple chip, Xcode, CMake and Python 3.12.10 (PYTHON says where, if it isn't python3). The first time takes about ten
-# minutes, because three parts are made from source. They stay in wheels/, and with them it
-# takes about a minute. Empty wheels/ after changing how they're made.
+# minutes, because three parts are made from source. They stay in wheels/, and with them it takes about a minute. Empty wheels/ after
+# changing how they're made.
 # The apps are signed with no one's name. sign.sh signs Selfkeeper for the store and gives it its build number.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
