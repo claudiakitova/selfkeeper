@@ -14,8 +14,6 @@ jobs:
       matrix:
         include:
           - { mac: macos-26, script: flags.py }
-          - { mac: macos-15, script: look.py }
-          - { mac: macos-14, script: look.py }
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 8
     steps:

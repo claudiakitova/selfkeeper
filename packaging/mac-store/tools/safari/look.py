@@ -3,10 +3,12 @@ counts the dark pixels where the text should be.
 
     python packaging/mac-store/tools/safari/look.py pictures    # needs pillow, pyobjc-framework-Quartz, pyobjc-framework-ApplicationServices
 
-FOUND (run 51670558039, macOS 26.7.3 with Safari 27.2): on GitHub's Mac, Safari draws the background and the scroll bar of a page and
-no text at all, also on a page of plain lines without any style, in front of everything, after a minute. So the page isn't at fault,
-that Mac's Safari is. Selfkeeper's own window draws its text there. Don't take pictures of Safari on macos-26 as it is.
-flags.py looks for a way to make it draw.
+FOUND (runs 51670558039, 51670986426, 51671490038): the page is fine. On GitHub's macos-26, Safari 27.2 draws no text on any page, not even on
+plain lines without a style, because there its page process may not make its drawing surfaces ("IOSurface creation failed, likely sandbox
+violation"). The same Safari on macos-15 draws the page, and so does the system's own web view on macos-26.
+TO GET A DRAWN PAGE ON macos-26, before Safari starts:
+    defaults write com.apple.Safari WebKitDebugUseGPUProcessForDOMRenderingEnabled -bool true
+and give Safari about 9 seconds for its first start there.
 """
 import os
 import re

@@ -1,44 +1,48 @@
-"""Safari on GitHub's Mac draws no text on any page (see look.py). Tries settings that change how it draws, asks Safari itself for a
-picture of the page through its WebDriver, and shows the page in a plain web view of the system.
+"""Safari on GitHub's Mac draws no text on any page (see look.py). Tries settings that change how it draws, the other browsers on that
+Mac, and a plain web view of the system, where it also checks the page's links and its dark look.
 
     python packaging/mac-store/tools/safari/flags.py pictures
 """
-import base64
-import json
-import re
+import faulthandler
 import subprocess
 import sys
 import time
-import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
 PICTURES = Path(sys.argv[1]).resolve()
 PICTURES.mkdir(parents=True, exist_ok=True)
 started, count = time.time(), 0
+faulthandler.dump_traceback_later(150, exit=True)  # says where it hangs, if it hangs
 
-import objc  # noqa: E402
 from AppKit import NSAppearance, NSApplication, NSBackingStoreBuffered, NSMakeRect, NSWindow  # noqa: E402
 from Foundation import NSURL, NSDate, NSRunLoop  # noqa: E402
+from WebKit import WKWebView  # noqa: E402
 
 from ink import dark_pixels  # noqa: E402
 
-LIFE, SIMPLE = ROOT / "demo" / "life.html", PICTURES.parent / "simple.html"
-SIMPLE.write_text("<!doctype html><meta charset=utf-8><title>simple</title>" + "".join(f"<p>Line {n} of a very simple page</p>" for n in range(400)), encoding="utf-8")
+LIFE = ROOT / "demo" / "life.html"
+
+
+def tell(*command):
+    """Runs a command, and says so when it doesn't come back."""
+    print(f"{time.time() - started:6.1f}s  > {' '.join(command)[:150]}", flush=True)
+    try:
+        return subprocess.run(command, capture_output=True, text=True, check=False, timeout=15)
+    except subprocess.TimeoutExpired:
+        print("        didn't come back within 15 seconds", flush=True)
+        return subprocess.CompletedProcess(command, 1, "", "too slow")
 
 
 def rest(seconds):
     NSRunLoop.currentRunLoop().runUntilDate_(NSDate.dateWithTimeIntervalSinceNow_(seconds))
 
 
-def look(name, file=None):
+def look(name):
     global count
     count += 1
     target = PICTURES / f"flags-{count:02}-{name}.png"
-    if file:
-        target.write_bytes(file)
-    else:
-        subprocess.run(["screencapture", "-x", str(target)], check=False)
+    tell("screencapture", "-x", str(target))
     dark = dark_pixels(target)
     print(f"{time.time() - started:6.1f}s  {'text   ' if dark > 1500 else 'NO TEXT'} {dark:7,} dark pixels  {name}", flush=True)
     return dark > 1500
@@ -53,53 +57,37 @@ def leave():
     subprocess.run(["pkill", "-9", "-x", "Safari"], check=False)
 
 
-def defaults(action, name, value=None):
-    lower = name[0].lower() + name[1:]
-    for domain in ("-g", "com.apple.Safari"):
-        for full in (f"WebKitDebug{name}", f"WebKitExperimental{name}", f"WebKitInternalDebug{name}", f"WebKit{name}", f"WebKitPreferences.{lower}", f"WebKitPreferences.{name}"):
-            done = subprocess.run(["defaults", action, domain, full, *(["-bool", value] if value else [])], capture_output=True, text=True, check=False)
-            if action == "write" and done.returncode:
-                print("   ", domain, full, done.stderr.strip()[:120])
-
-
-# ---------- what this system's WebKit can switch ----------
-objc.loadBundle("WebKit", globals(), "/System/Library/Frameworks/WebKit.framework")
-WKPreferences, WKWebView = objc.lookUpClass("WKPreferences"), objc.lookUpClass("WKWebView")
-features = {str(f.key()): bool(f.defaultValue()) for f in WKPreferences._features()}
-print("in the system's WebKit:", {k: v for k, v in sorted(features.items()) if re.search(r"GPU|LayerTree|Tile|HDR|SiteIsolation|AcceleratedDraw|AcceleratedComp|DynamicContent|Threaded", k)})
-
-# ---------- Safari with other settings ----------
+# ---------- Safari with one setting at a time, only for Safari, not for other apps ----------
+GPU, DRAWING = "UseGPUProcessForDOMRenderingEnabled", "AcceleratedDrawingEnabled"
 works = []
-for name, flags in {
-    "as-it-is": {},
-    "gpu-process-for-pages": {"UseGPUProcessForDOMRenderingEnabled": "true"},
-    "no-accelerated-drawing": {"AcceleratedDrawingEnabled": "false"},
-    "no-compositing": {"AcceleratedCompositingEnabled": "false"},
+for name, value in {
+    f"WebKitDebug{GPU}": "true",
+    "WebKitPreferences.u" + GPU[1:]: "true",
+    f"WebKitExperimental{GPU}": "true",
+    f"WebKitDebug{DRAWING}": "false",
+    "none": None,
 }.items():
     leave()
-    for flag, value in flags.items():
-        defaults("write", flag, value)
-    subprocess.run(["open", "-F", "-a", "Safari", "--args", *(part for flag, value in flags.items() for part in (f"-WebKitDebug{flag}", "YES" if value == "true" else "NO"))], check=True)
-    rest(5)  # its first, empty window
-    subprocess.run(["open", "-a", "Safari", str(LIFE)], check=True)
-    rest(5)
-    if look(f"safari-{name}"):
+    if value:
+        print("   ", tell("defaults", "write", "com.apple.Safari", name, "-bool", value).stderr.strip())
+    tell("open", "-F", "-a", "Safari", str(LIFE))  # what Selfkeeper does: Safari isn't running yet and gets the page
+    rest(9)
+    if look("only-" + name.replace(".", "-")):
         works.append(name)
-    for flag in flags:
-        defaults("delete", flag)
-leave()
+    if value:
+        tell("defaults", "delete", "com.apple.Safari", name)
 print("Safari draws with:", works or "none of these", flush=True)
 
-# ---------- other browsers on this Mac ----------
-for browser, more in (("Google Chrome", ["--no-first-run", "--no-default-browser-check"]), ("Firefox", [])):
-    if not Path(f"/Applications/{browser}.app").exists():
-        print("not here:", browser)
-        continue
-    subprocess.run(["open", "-a", browser, str(LIFE), *(["--args", *more] if more else [])], check=False)
-    rest(9)
-    look(browser.lower().replace(" ", "-"))
-    subprocess.run(["pkill", "-f", f"/Applications/{browser}.app"], check=False)
-    rest(1)
+# ---------- Safari in the dark ----------
+leave()
+tell("defaults", "write", "com.apple.Safari", f"WebKitDebug{GPU}", "-bool", "true")
+dark = tell("osascript", "-e", 'tell application "System Events" to tell appearance preferences to set dark mode to true')
+print("    dark mode:", dark.returncode, dark.stderr.strip()[:200])
+tell("open", "-F", "-a", "Safari", str(LIFE))
+rest(9)
+look("safari-in-the-dark")
+tell("osascript", "-e", 'tell application "System Events" to tell appearance preferences to set dark mode to false')
+leave()
 
 # ---------- the same engine in a plain window ----------
 app = NSApplication.sharedApplication()
