@@ -27,6 +27,8 @@ ROOT, TOOLS = Path(__file__).resolve().parents[2], Path(__file__).resolve().pare
 APP, OUT = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
 IRENE = Path("/Users/irene")  # her made-up home: the page's address is in the pictures
 SIZE, WIDE, HIGH = (2880, 1800), 1440, 900
+BAR = 52  # how high Safari's own bar is
+clean = {}  # the empty desktop in the corner where macOS shows that the screen is recorded
 SRGB = "/System/Library/ColorSync/Profiles/sRGB Profile.icc"
 started = time.time()
 
@@ -119,6 +121,22 @@ def to(element, y):
     say(f"{words(element)[:30]!r} is at {top_of(element):.0f}, wanted {y}")
 
 
+def whole_lines(app, wide, high, gap):
+    """A little lower, so that the window doesn't end in the middle of a line."""
+    left, top = put(app, wide, high)
+    bottom, cut = top + high, top + high
+    for element in everything(window(app)):
+        if attribute(element, "AXRole") == "AXStaticText":
+            up = top_of(element)
+            _, size = AX.AXValueGetValue(attribute(element, "AXSize"), AX.kAXValueCGSizeType, None)
+            if size.height and up - gap < bottom < up + size.height + 4:
+                cut = min(cut, up - gap)
+    if cut < bottom:
+        left, top = put(app, wide, round(cut - top))
+    say(f"the window is {round(cut - bottom + high)} high")
+    return left, top
+
+
 def text(app, said):
     return next((element for element in everything(app.element) if attribute(element, "AXRole") in ("AXHeading", "AXStaticText") and words(element) == said), None)
 
@@ -143,7 +161,7 @@ def ink(image, box):
     return sum(part.histogram()[:110]) / (part.width * part.height)
 
 
-def picture(name, box=(500, 300, 2380, 1600), quality=93, tries=8):
+def picture(name, box=(900, 300, 1980, 1600), quality=93, tries=8):
     mouse(WIDE - 2, HIGH / 2)
     file = OUT / f"{name}.png"
     for attempt in range(tries):
@@ -158,7 +176,11 @@ def picture(name, box=(500, 300, 2380, 1600), quality=93, tries=8):
     image = Image.open(file)
     if image.size != SIZE:
         raise SystemExit(f"{name} is {image.size}, not {SIZE}")
-    image.convert("RGB").save(OUT / f"{name}.jpg", quality=quality, subsampling=0, optimize=True, icc_profile=Path(SRGB).read_bytes())
+    image, corner = image.convert("RGB"), (SIZE[0] - 80, 0, SIZE[0], 60)
+    if name == "0-desktop":
+        clean["corner"] = image.crop(corner)
+    image.paste(clean["corner"], corner[:2])  # macOS puts a purple dot there while the screen is recorded
+    image.save(OUT / f"{name}.jpg", quality=quality, subsampling=0, optimize=True, icc_profile=Path(SRGB).read_bytes())
     file.unlink()
     say(f"{name}.jpg, {(OUT / f'{name}.jpg').stat().st_size:,} bytes, {ink(image, box):.3f} ink")
 
@@ -181,8 +203,8 @@ def main():
     picture("0-desktop", tries=1)
 
     app = App(APP)
-    left, top = put(app, 700, 820)
     alone(app)
+    whole_lines(app, 700, 850, gap=13)
     picture("2-get-your-data")
 
     click(app.find("AXButton", "Choose folder…"))
@@ -196,30 +218,31 @@ def main():
     safari = Safari()
     wait(lambda: text(safari, "My life at a glance"), "the page in Safari", 40)
     alone(safari, app)
-    _, under = put(safari, 1180, 800)
-    under += 52  # Safari's own bar
-    say("Safari shows " + words(window(safari)))
-    picture("page-top")
+    put(safari, 1180, 820)
     for _ in range(2):  # 100, 115, 125 %
         key(24, CMD)
         time.sleep(0.6)
+    whole_lines(safari, 1180, 820, gap=13)
+    picture("1-my-life-at-a-glance")
+
     link = next(element for element in everything(safari.element) if attribute(element, "AXRole") == "AXLink" and words(element) == "2021")
     AX.AXUIElementPerformAction(link, "AXPress")
     time.sleep(1)
     year = list(section(safari, "2021"))
-    to(year[0], under + 46)
-    picture("1-a-year")
+    _, top = put(safari, 1180, 820)
+    to(year[0], top + BAR + 46)
+    whole_lines(safari, 1180, 820, gap=13)
+    picture("5-a-year")
 
+    _, top = put(safari, 1180, 820)
     month = next(element for element in year if words(element) == "August")
-    to(month, under + 30)
-    triangles = [element for element in year if attribute(element, "AXRole") == "AXDisclosureTriangle"]
-    say("can be opened: " + ", ".join(f"{words(element)[:24]!r} at {top_of(element):.0f}" for element in triangles))
-    for element in triangles:
-        said = " ".join(words(part) for part in everything(element))
-        if top_of(month) < top_of(element) < top_of(month) + 420 and ("searched" in said or "posts" in said):
-            AX.AXUIElementPerformAction(element, "AXPress")
-            time.sleep(0.5)
-    to(month, under + 30)
+    to(month, top + BAR + 30)
+    for said in ("posts", "searched"):  # from the bottom up, so the one above stays where it is
+        click(next(element for element in year if attribute(element, "AXRole") == "AXDisclosureTriangle"
+                   and top_of(element) > top_of(month) and words(element).startswith(said)))
+        time.sleep(0.6)
+    to(month, top + BAR + 30)
+    whole_lines(safari, 1180, 820, gap=13)
     picture("4-a-month")
 
     alone(app, safari)
@@ -228,7 +251,9 @@ def main():
     write("When did I meet Leo?")
     key(RETURN)
     wait(lambda: app.sees("Met Leo"), "the answer")
+    _, top = put(app, 700, 850)
     to(text(app, "Ask about your life"), top + 60)
+    left, top = whole_lines(app, 700, 850, gap=8)
     for kind in (Quartz.kCGEventLeftMouseDown, Quartz.kCGEventLeftMouseUp):  # a click on the empty edge, so nothing blinks
         Quartz.CGEventPost(Quartz.kCGHIDEventTap, Quartz.CGEventCreateMouseEvent(None, kind, (left + 20, top + 400), Quartz.kCGMouseButtonLeft))
         time.sleep(0.1)

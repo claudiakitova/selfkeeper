@@ -8,7 +8,8 @@ on:
     paths:
       - ".github/workflows/mac-pictures.yml"
       - "packaging/mac-store/pictures.py"
-      - "packaging/mac-store/tools/**"
+      - "packaging/mac-store/tools/backdrop.py"
+      - "packaging/mac-store/tools/retina.m"
 
 permissions:
   contents: read
@@ -16,7 +17,7 @@ permissions:
 
 jobs:
   pictures:
-    runs-on: macos-15
+    runs-on: macos-15  # on GitHub's macOS 26 Safari shows every page without its text, on 15 it draws them
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
