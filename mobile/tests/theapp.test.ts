@@ -139,8 +139,9 @@ test('the day of a round number, and who is drifting away', async () => {
   assert.equal((await said('When will I send my 5,000th message?')).say, "I don't have a guess for that one. Around July I'll probably write my 3,000th message.");
   assert.match((await said('Когда будет моё 3000-е сообщение?')).say, /^Примерно в июле 2027/);
   assert.equal((await asked('When will Leo and I reach 1,000 messages?')).kind, 'unknown');
-  for (const question of ['Who is drifting away?', 'Who’s slipping away from me?', 'Who am I losing touch with?', 'Кто от меня отдаляется?']) assert.match((await said(question)).say, /Nina/, question);
-  for (const question of ['Is Nina losing touch with me?', 'Are Nina and I drifting apart?']) assert.match((await said(question)).say, /^There's a 44% chance that Nina/, question);
+  for (const question of ['Who is drifting away?', 'Who’s slipping away from me?', 'Who am I losing touch with?', 'Кто от меня отдаляется?']) assert.match((await said(question)).say, /Daniel.*(?:June|июнь) 2024/, question);
+  for (const question of ['Is Nina losing touch with me?', 'Are Nina and I drifting apart?']) assert.match((await said(question)).say, /^It doesn't look like it\. We wrote in 6 of/, question);
+  assert.match((await said('What are the odds that Nina and I still write in a year?')).say, /^There's a 44% chance that Nina/);
 });
 
 test('who I am, asked in other words, and something about me', async () => {

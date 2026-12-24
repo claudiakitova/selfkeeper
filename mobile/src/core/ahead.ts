@@ -58,6 +58,8 @@ export type Ahead = {
   stay: { people: Stays[]; score: Fair; all?: Fair } | null;
   /** who I write with in far fewer months than a year before: counted, not guessed */
   fewer?: Fewer[];
+  /** the same count for everyone I write with now, once my chats go back two years */
+  often?: Fewer[];
 };
 /** In how many of the last twelve months we wrote, and of the twelve before them. */
 export type Fewer = { name: string; now: number; before: number };
@@ -398,14 +400,20 @@ function staying(talk: Talk, year: string, speaks: (name: string) => boolean): A
   return people.length ? { people, score, all: { right: sum(yes), of: sum(of) } } : null;
 }
 
+/** In how many of the last twelve months I wrote with someone, and in how many of the twelve before. */
+function inYears({ months }: Talk, name: string): Fewer {
+  const last = months.length - 1;
+  const inYear = (to: number) => months.slice(Math.max(0, to - 11), Math.max(0, to + 1)).filter((month) => month.has(name)).length;
+  return { name, now: inYear(last), before: inYear(last - 12) };
+}
+
 /** Who I wrote with in five or more months fewer than in the twelve before, and in at most 60% as many: those I still write
  * with first, then the largest drop. Of people whose habit didn't change, at most 3 in 100 get here. It takes two years of
  * one chat, and no other. */
-function fading({ months, until }: Talk): Fewer[] {
-  const last = months.length - 1;
-  const inYear = (name: string, to: number) => months.slice(Math.max(0, to - 11), Math.max(0, to + 1)).filter((month) => month.has(name)).length;
-  return [...together(months.slice(-24)).keys()].filter((name) => until(name) >= last)
-    .map((name) => ({ name, now: inYear(name, last), before: inYear(name, last - 12) }))
+function fading(talk: Talk): Fewer[] {
+  const { months, until } = talk;
+  return [...together(months.slice(-24)).keys()].filter((name) => until(name) >= months.length - 1)
+    .map((name) => inYears(talk, name))
     .filter(({ now, before }) => before - now >= 5 && now <= before * 0.6)
     .sort((a, b) => Number(a.now === 0) - Number(b.now === 0) || (b.before - b.now) - (a.before - a.now) || (a.name < b.name ? -1 : 1));
 }
@@ -488,7 +496,7 @@ export function lookAhead(life: LifeRead, files: FilesRead, mine: Mine, today: s
     found.forEach((guess) => guess && guesses.push(guess.kind === 'round' && what === 'photos' ? { ...guess, who: PHOTOS } : guess));
   }
   const fewer = talk ? fading(talk).filter(({ name }) => speaks(name)) : [];
-  return { year, month, from: chats === null ? null : monthOf(chats), guesses, stay: talk ? staying(talk, year, speaks) : null, ...(fewer.length ? { fewer } : {}) };
+  return { year, month, from: chats === null ? null : monthOf(chats), guesses, stay: talk ? staying(talk, year, speaks) : null, ...(fewer.length ? { fewer } : {}), ...(talk && talk.months.length >= 24 ? { often: withNow(talk).filter(({ name }) => speaks(name)).map(({ name }) => inYears(talk, name)) } : {}) };
 }
 
 /** Whether a guess is about one month and nothing else. */

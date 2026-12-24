@@ -631,16 +631,22 @@ test('when everybody stays it says all of them, not 5 of the 5', async () => {
   assert.ok(five.kind === 'answer' && five.say.startsWith('В конце 2027 года я, скорее всего, буду переписываться с 5 из 6 людей, с которыми переписываюсь сейчас.'));
 });
 
-test('who I am losing touch with is a guess, not an introduction and not a death', async () => {
-  const who = await ask('Who am I losing touch with?');
-  assert.ok(who.kind === 'answer' && who.from === 'guess');
-  assert.equal(who.say, "Maybe Nina. The chance that we'll still be writing at the end of 2027 is 44%.");
-  const one = await ask('Am I losing touch with Nina?');
-  assert.ok(one.kind === 'answer' && /44% chance that Nina and I/.test(one.say));
-  const russian = await ask('С кем я теряю связь?');
-  assert.ok(russian.kind === 'answer' && russian.say.includes('44%'));
-  const gone = await asker({ 'person:Nina Vogel:gone': 'yes' })('Who am I losing touch with?');
-  assert.ok(gone.kind === 'answer' && gone.say.startsWith('Nobody'));
+test('who I am losing touch with is counted, never a chance, an introduction or a death', async () => {
+  const said = async (question: string, marks: Record<string, string> = {}) => {
+    const reply = await asker(marks)(question);
+    return reply.kind === 'answer' ? `${reply.from}: ${reply.say}` : JSON.stringify(reply);
+  };
+  assert.equal(await said('Who am I losing touch with?'), 'counted: Maybe Daniel. We last wrote in June 2024.');
+  assert.equal(await said('Am I losing touch with Daniel?'), 'counted: We last wrote in June 2024.');
+  // seldom, and still more often than before: a chance of 44% called that losing touch
+  assert.equal(await said('Am I losing touch with Nina?'), "counted: It doesn't look like it. We wrote in 6 of the last 12 months. The year before it was 2.");
+  assert.equal(await said('Are Leo and I drifting apart?'), "counted: It doesn't look like it. We wrote in every one of the last 12 months, and of the 12 before.");
+  assert.equal(await said('С кем я теряю связь?'), 'counted: Возможно: Daniel Ross. Последнее сообщение: июнь 2024.');
+  assert.equal(await said('Теряю ли я связь с Ниной?'), 'counted: Не похоже. За последние 12 месяцев переписка была в 6, а за год до этого в 2.');
+  // nobody who has died, whom I keep out of Today, or who is my ex
+  const nobody = 'counted: Nobody, as far as I can see. I write with Anna, Leo and Grandpa at least as often as a year ago.';
+  const marks: Record<string, string>[] = [{ 'person:Daniel Ross:gone': 'yes' }, { 'person:Daniel Ross:quiet': 'yes' }, { 'person:Daniel Ross:is': 'my ex' }];
+  for (const mark of marks) assert.equal(await said('Who am I losing touch with?', mark), nobody, JSON.stringify(mark));
   const past = await ask('Who did I lose touch with?');
   assert.ok(past.kind === 'answer' && past.say.includes('Daniel Ross') && !/died/.test(past.say), JSON.stringify(past).slice(0, 200));
   for (const question of ['Did I lose touch with Leo?', 'Did I lose my phone?', 'Who am I writing to most?']) {
