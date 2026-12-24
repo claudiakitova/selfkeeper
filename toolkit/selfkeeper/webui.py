@@ -244,14 +244,27 @@ function refreshAsk() {
   $("question").disabled = !there; $("send").disabled = !there || busy;
   $("question").placeholder = there ? "When did I meet Leo?" : "Make your page first";
 }
-$("choose").onclick = async () => { const p = await pywebview.api.choose_folder(); if (p) setFolder(p); };
+function statusSaid(text, bad) { $("status").className = "status" + (bad ? " bad" : ""); $("status").textContent = text; }
+async function reach(say) {  // my folder, or null after saying why it can't be opened: in the store version its drive may not be connected
+  const r = await pywebview.api.reach_folder(folder);
+  if (r.error) { say(r.error, true); return null; }
+  if (r.folder !== folder) setFolder(r.folder, false);
+  return folder;
+}
+$("choose").onclick = async () => {
+  const p = await pywebview.api.choose_folder(); if (!p) return;
+  setFolder(p); if (store && $("status").classList.contains("bad")) statusSaid("");
+};
+const READING = "Reading your exports. Big exports can take a few minutes";
 $("make").onclick = async () => {
   if (!folder) return;
   $("make").disabled = true; $("status").className = "status"; stopPhone();
-  $("status").innerHTML = '<span class="spin"></span>' + (store && !placed ? "Choose a folder for your page. Then your exports are read, which can take a few minutes" : "Reading your exports. Big exports can take a few minutes");
+  $("status").innerHTML = '<span class="spin"></span>' + (store && !placed ? "Choose a folder for your page. Then your exports are read, which can take a few minutes" : READING);
+  if (!await reach(statusSaid)) { $("make").disabled = false; return; }
+  $("make").disabled = true;
   const place = await pywebview.api.page_folder(folder);
-  if (place.error) { $("make").disabled = false; $("status").textContent = place.error; return; }
-  placed = true;
+  if (place.error) { placed = false; $("make").disabled = false; $("status").textContent = place.error; return; }
+  placed = true; $("status").innerHTML = '<span class="spin"></span>' + READING;
   const r = await pywebview.api.make_page(folder, $("name").value);
   $("make").disabled = false;
   if (r.error) { $("status").className = "status bad"; $("status").textContent = r.error; return; }
@@ -411,7 +424,7 @@ $("sendPhone").onclick = async () => {
   }, 1500);
 };
 async function needFolder() {
-  if (folder) return folder;
+  if (folder) return reach(collectSaid);
   const p = await pywebview.api.choose_folder();
   if (p) setFolder(p);
   return p;
@@ -441,6 +454,7 @@ function showServices(list) {
 async function scan() {
   const r = await pywebview.api.downloads_waiting(), box = $("waiting"); box.innerHTML = "";
   if (r.error) { collectSaid(r.error, true); return; }
+  if (r.away) box.appendChild(el("div", "note", r.away));
   if (!r.items.length) { box.appendChild(el("div", "note", "Nothing has arrived yet. Selfkeeper looks again every 15 seconds")); return; }
   r.items.forEach(item => {
     const row = el("div", "found"), name = el("div", "name");
@@ -531,6 +545,7 @@ async function start() {
   $("fold").open = saved("lk.fold") ? saved("lk.fold") === "open" : !s.folder;  // open the first time, then as you left it
   $("fold").addEventListener("toggle", () => save("lk.fold", $("fold").open ? "open" : "closed"));
   if (s.folder && !folder) setFolder(s.folder, false);
+  if (s.away) statusSaid(s.away, true);
   if (s.store) {
     store = true; placed = s.placed; document.querySelector('[data-mode="gemini"]').remove();
     $("macHow").textContent = "Every message Messages keeps on this Mac. Your Mac shows two windows, the folder with your messages and the one with your contacts: press Open in each";

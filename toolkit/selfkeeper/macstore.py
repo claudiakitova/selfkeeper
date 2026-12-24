@@ -16,6 +16,7 @@ except ImportError:  # run as a script from this folder
 
 KEEP, OPEN = 1 << 11, 1 << 10  # NSURLBookmarkCreationWithSecurityScope, NSURLBookmarkResolutionWithSecurityScope
 CHOSEN = ("folder", "also", "page_folder", "backups_folder")  # the folders Selfkeeper goes back to, by their names in its settings
+TRASH = {".Trash", ".Trashes"}  # on the Mac's own disk and in iCloud Drive, and on other drives
 
 
 def on():
@@ -40,14 +41,20 @@ def remember(folder):
     collect.save_state(state)
 
 
+def save_changes(state, before):
+    """Only when something changed, and a full disk is no reason not to start: next time it's found out again."""
+    if state != before:
+        try:
+            collect.save_state(state)
+        except OSError:
+            pass
+
+
 def forget_unused():
     """Drop the permission for folders that aren't used anymore, for example exports from before another folder was chosen."""
-    state = collect.load_state()
-    used = {state.get(key) for key in CHOSEN}
-    kept = {folder: mark for folder, mark in state.get("permissions", {}).items() if folder in used}
-    if kept != state.get("permissions", {}):
-        state["permissions"] = kept
-        collect.save_state(state)
+    before = collect.load_state()
+    used = {before.get(key) for key in CHOSEN}
+    save_changes(dict(before, permissions={folder: mark for folder, mark in before.get("permissions", {}).items() if folder in used}), before)
 
 
 def missing(folder):
@@ -61,30 +68,56 @@ def missing(folder):
         return False
 
 
-def restore():
-    """At the start: open the folders chosen before. One that was moved is found where it is now; one that's gone is forgotten."""
+def restore(only=None):
+    """At the start: open the folders chosen before, or only this one. One that was moved is found where it is now. One that
+    can't be found keeps its permission, because its drive may be connected later. One in the Trash was thrown away: it's forgotten."""
     from Foundation import NSURL, NSData
-    state = collect.load_state()
-    kept, opened = {}, []
-    for path, mark in state.get("permissions", {}).items():
-        try:
-            raw = base64.b64decode(mark)
-            url, _, _ = NSURL.URLByResolvingBookmarkData_options_relativeToURL_bookmarkDataIsStale_error_(
-                NSData.dataWithBytes_length_(raw, len(raw)), OPEN, None, None, None)
-        except ValueError:
-            continue
+    before = collect.load_state()
+    state, kept, opened = dict(before), {}, []
+    for path, mark in before.get("permissions", {}).items():
+        url = None
+        if only is None or path == str(only):
+            try:
+                raw = base64.b64decode(mark)
+                url, _, _ = NSURL.URLByResolvingBookmarkData_options_relativeToURL_bookmarkDataIsStale_error_(
+                    NSData.dataWithBytes_length_(raw, len(raw)), OPEN, None, None, None)
+            except ValueError:
+                pass
         if url is None or not url.startAccessingSecurityScopedResource():
+            kept[path] = mark
             continue
         now = str(url.path())
-        kept[now] = mark
-        opened.append(now)
-        for key in CHOSEN:
-            if state.get(key) == path:
-                state[key] = now
+        if TRASH.intersection(Path(now).parts):
+            url.stopAccessingSecurityScopedResource()
+            now = None
+        else:
+            kept[now] = mark
+            opened.append(now)
+        if now != path:
+            state.update({key: now for key in CHOSEN if before.get(key) == path})
+            if now:
+                move_faces(path, now)
     if "permissions" in state:
         state["permissions"] = kept
-        collect.save_state(state)
+    save_changes(state, before)
     return opened
+
+
+def listed(folder):
+    try:
+        os.scandir(folder).close()
+        return True
+    except OSError:
+        return False
+
+
+def reach(folder):
+    """Where this chosen folder is now, or None when it can't be opened. Tries its permission again, so connecting its drive is enough."""
+    if listed(folder):
+        return str(folder)
+    if str(folder) in collect.load_state().get("permissions", {}):
+        return next((now for now in restore(folder) if listed(now)), None)
+    return None
 
 
 def open_page(address):
@@ -99,6 +132,16 @@ def faces_file(root):
     name = hashlib.sha256(str(Path(root).resolve()).encode("utf-8")).hexdigest()[:16]
     collect.data_folder().mkdir(parents=True, exist_ok=True)
     return collect.data_folder() / f"faces-{name}.sqlite3"
+
+
+def move_faces(before, now):
+    """The faces file is named after its exports folder, so when that has a new name or place, so has the file."""
+    try:
+        old, new = faces_file(before), faces_file(now)
+        if old.is_file() and not new.exists():
+            os.replace(old, new)
+    except OSError:
+        pass
 
 
 def packed_models():

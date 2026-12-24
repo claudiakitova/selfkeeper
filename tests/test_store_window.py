@@ -256,9 +256,9 @@ class PageFolder(Store):
         self.assertIn("press Make my page again", api.page_folder(str(self.exports))["error"])
         for _ in range(2):
             self.assertIn("outside your exports", api.page_folder(str(self.exports))["error"])
-        self.assertEqual((self.remembered, app.store_page_folder()), ([], None))
+        self.assertEqual((self.remembered, app.store_page_folder(self.exports)), ([], None))
         self.assertEqual(api.page_folder(str(self.exports)), {"ok": True})
-        self.assertEqual((self.remembered, app.store_page_folder()), ([str(self.other)], self.other))
+        self.assertEqual((self.remembered, app.store_page_folder(self.exports)), ([str(self.other)], self.other))
         self.assertTrue(api.collect_state()["placed"])
 
     def test_an_empty_folder_is_said_without_a_way_that_isnt_there(self):

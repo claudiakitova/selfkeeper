@@ -30,24 +30,34 @@ def show_page(address):
         webbrowser.open(address)
 
 
-def store_page_folder():
-    """Mac App Store version: the folder chosen for the page, or None if it's gone or none was chosen."""
+def writable(place):
+    try:
+        test = Path(place) / ".lifekeeper-write-test"
+        test.write_text("", encoding="utf-8")
+        test.unlink()
+        return True
+    except OSError:
+        return False
+
+
+def inside(place, exports):
+    return Path(exports).resolve() in [Path(place).resolve(), *Path(place).resolve().parents]
+
+
+def store_page_folder(exports):
+    """Mac App Store version: the folder chosen for the page, or None when none was chosen or it can't be used: its drive isn't
+    connected, it can't be written, or it's inside the exports now."""
     folder = macstore.collect.load_state().get("page_folder")
-    return Path(folder) if folder and Path(folder).is_dir() else None
+    now = macstore.reach(folder) if folder else None
+    return Path(now) if now and not inside(now, exports) and writable(now) else None
 
 
 def page_path(folder):
     """The page goes next to the exports folder, never inside it: the originals stay untouched."""
-    if macstore.on() and store_page_folder():
-        return store_page_folder() / "my-life.html"
-    for place in (Path(folder).parent, Path.home() / "Documents", Path.home()):
-        try:
-            test = place / ".lifekeeper-write-test"
-            test.write_text("", encoding="utf-8")
-            test.unlink()
+    chosen = macstore.on() and store_page_folder(folder)
+    for place in ([chosen] if chosen else []) + [Path(folder).parent, Path.home() / "Documents", Path.home()]:
+        if writable(place):
             return place / "my-life.html"
-        except OSError:
-            continue
     raise OSError("There's nowhere to save the page. Try a folder you can write to.")
 
 
@@ -287,9 +297,23 @@ class CollectApi:
     def collect_state(self):
         collect, _ = self._modules()
         state = collect.load_state()
-        folder = state.get("folder")
-        return {"folder": folder if folder and Path(folder).is_dir() else None, "watch": bool(state.get("watch")), "also": state.get("also"),
-                "store": macstore.on(), "placed": macstore.on() and bool(store_page_folder()), "services": collect.services(state), "mac": sys.platform == "darwin", "downloads": str(collect.downloads_folder())}
+        folder, away = state.get("folder"), None
+        if folder and macstore.on():  # one that can't be opened now is still the person's folder: the window says so
+            now = macstore.reach(folder)
+            folder, away = now or folder, None if now else self._away(folder)
+        elif folder and not Path(folder).is_dir():
+            folder = None
+        return {"folder": folder, "away": away, "watch": bool(state.get("watch")), "also": state.get("also"),
+                "store": macstore.on(), "placed": macstore.on() and bool(state.get("page_folder")), "services": collect.services(state), "mac": sys.platform == "darwin", "downloads": str(collect.downloads_folder())}
+
+    def _away(self, folder):
+        return (f"Your exports folder can't be opened now: {folder}. If it's on a drive, connect the drive and try again. "
+                "Or press Choose folder and choose it again.")
+
+    def reach_folder(self, folder):
+        """The exports folder, where it is now, or why it can't be opened. Only the Mac App Store version needs to ask."""
+        now = macstore.reach(folder) if macstore.on() else folder
+        return {"folder": now} if now else {"error": self._away(folder)}
 
     def remember_folder(self, folder):
         collect, _ = self._modules()
@@ -324,8 +348,11 @@ class CollectApi:
 
     def downloads_waiting(self):
         collect, _ = self._modules()
+        also = macstore.on() and collect.load_state().get("also")
+        away = also and not macstore.reach(also)  # then Downloads is still looked at
         try:
-            return {"items": [dict(item, size=collect.size_text(item["size"])) for item in collect.waiting()]}
+            return {"items": [dict(item, size=collect.size_text(item["size"])) for item in collect.waiting(collect.downloads_folder() if away else None)],
+                    "away": f"The other folder you chose can't be opened now: {also}. If it's on a drive, connect the drive" if away else None}
         except OSError as error:
             return {"error": f"Couldn't look for your exports: {error}"}
 
@@ -367,20 +394,26 @@ class CollectApi:
         try:
             if not macstore.on():
                 return {"backups": iphone.backups()}
+            chosen = macstore.collect.load_state().get("backups_folder")
+            away = chosen and not macstore.reach(chosen) and macstore.missing(chosen)
+            if away and self._told != chosen:  # said once, and then it asks for another folder
+                self._told = chosen
+                return {"error": f"The folder with your backups can't be opened now: {chosen}. Connect its drive, or choose another folder: "
+                                 "either way, press Find backups again."}
             if self._store_backups():
                 try:
                     return {"backups": iphone.backups(self._store_backups())}
                 except iphone.Refused:  # the permission from before is gone: ask again
                     self._keep("backups_folder", None)
             usual = macstore.real_home() / "Library" / "Application Support" / "MobileSync" / "Backup"
-            if macstore.missing(usual):  # no iPhone was ever backed up here, so there's nothing to choose
+            if macstore.missing(usual) and not away:  # no iPhone was ever backed up here, so there's nothing to choose
                 return {"backups": []}
             folder = self.choose_folder(usual, keep=False)
             if not folder:
                 return {"error": "To find your backups, press Find backups again, then Open in the window that appears."}
             found = iphone.backups([Path(folder)])
             if found:
-                macstore.remember(folder)
+                self._remember(folder)
                 self._keep("backups_folder", folder)
             elif Path(folder) != usual:
                 return {"error": self._wrong_folder("backups", "There are no iPhone backups in that folder.", "Find backups")}
@@ -428,6 +461,7 @@ class Api(FacesApi, CollectApi, sample.SampleApi):
 
     def __init__(self):
         self._window, self._out, self._records, self._life, self._offer = None, None, None, None, None
+        self._told = None  # the chosen folder that was last said to be out of reach
         self._refused = {}  # how often macOS refused "messages", "contacts" and "backups" since they were last read
 
     def choose_folder(self, start=None, keep=True):
@@ -437,8 +471,14 @@ class Api(FacesApi, CollectApi, sample.SampleApi):
         else:
             chosen = self._window.create_file_dialog(webview.FileDialog.FOLDER)
         if chosen and keep and macstore.on():
-            macstore.remember(chosen[0])
+            self._remember(chosen[0])
         return chosen[0] if chosen else None
+
+    def _remember(self, folder):
+        try:
+            macstore.remember(folder)
+        except OSError:  # no permission for the next start, but this folder stays open until Selfkeeper closes
+            pass
 
     def _keep(self, key, folder):
         state = macstore.collect.load_state()
@@ -446,16 +486,28 @@ class Api(FacesApi, CollectApi, sample.SampleApi):
         macstore.collect.save_state(state)
 
     def page_folder(self, folder):
-        """Mac App Store version: asks once where the page goes. {"ok": True} when that's known."""
-        if not macstore.on() or store_page_folder():
+        """Mac App Store version: asks where the page goes, once and whenever that folder can't be used. {"ok": True} when it's known."""
+        if not macstore.on() or store_page_folder(folder):
+            self._told = None
             return {"ok": True}
+        before = macstore.collect.load_state().get("page_folder")
+        if before and self._told != before:  # said once, and then it asks for another folder
+            self._told = before
+            if inside(before, folder):
+                return {"error": f"The folder for your page is inside your exports now: {before}. Press Make my page again to choose another one."}
+            return {"error": f"The folder for your page can't be used now: {before}. Connect its drive, or choose another folder: either way, press Make my page again."}
         chosen = self.choose_folder(Path(folder).parent, keep=False)
         if not chosen:
             return {"error": "Choose a folder for your page, then press Make my page again."}
-        if Path(folder).resolve() in [Path(chosen).resolve(), *Path(chosen).resolve().parents]:
+        if inside(chosen, folder):
             return {"error": "Choose a folder outside your exports. Selfkeeper never adds its own files to them."}
-        macstore.remember(chosen)
-        self._keep("page_folder", chosen)
+        if not writable(chosen):
+            return {"error": "Selfkeeper can't save your page in that folder. Press Make my page again and choose another one."}
+        self._remember(chosen)
+        try:
+            self._keep("page_folder", chosen)
+        except OSError as error:
+            return {"error": f"Your page can't be saved: {error}"}
         return {"ok": True}
 
     def make_page(self, folder, name):
