@@ -164,7 +164,7 @@ class Person:
 
 def drive(on):
     start = time.monotonic()
-    subprocess.run(["hdiutil", *(["attach", "-quiet", "t7.dmg"] if on else ["detach", "-quiet", "-force", "/Volumes/T7"])], check=True)
+    subprocess.run(["hdiutil", *(["attach", "-quiet", "t7.sparseimage"] if on else ["detach", "-quiet", "-force", "/Volumes/T7"])], check=True)
     while os.path.ismount("/Volumes/T7") != on and time.monotonic() < start + 10:
         time.sleep(0.1)
 
@@ -190,7 +190,7 @@ def folders(person):
     print("mounted by the app itself:", os.path.ismount("/Volumes/T7"))
     if os.path.ismount("/Volumes/T7"):
         drive(False)
-    os.rename("t7.dmg", "elsewhere.dmg")
+    os.rename("t7.sparseimage", "elsewhere.sparseimage")
     gone = person.start(args=["look"])
     print("--- the drive is off and can't be found\n", json.dumps(gone, indent=1))
     person.check("a drive that's off is said", "can't be opened now" in str(gone.get("away")) and gone.get("folder") == "/Volumes/T7/exports")
@@ -201,7 +201,7 @@ def folders(person):
     run = person.start(args=["wait"], wait=False)
     person.until_seen()
     person.seen.unlink(missing_ok=True)
-    os.rename("elsewhere.dmg", "t7.dmg")
+    os.rename("elsewhere.sparseimage", "t7.sparseimage")
     drive(True)
     back = person.said(run)
     print("--- the drive came back while the app was open\n", json.dumps(back, indent=1))
@@ -234,7 +234,10 @@ def trash(person):
 
 def quitting(person):
     top, tmp = Path("/Volumes/T7"), person.data / "tmp"
-    print("chosen:", person.start(top / "exports", args=["keep"]))
+    chosen = person.start(top / "exports", args=["keep"])
+    print("chosen:", chosen)
+    if not chosen:
+        raise SystemExit("the exports folder on the drive wasn't opened")
     messages = person.data / "Documents" / "Messages"
     messages.mkdir(parents=True, exist_ok=True)
     database = sqlite3.connect(messages / "chat.db")
@@ -254,7 +257,7 @@ def quitting(person):
         said = person.until_seen()
         try:
             run.wait(6)
-            took = round(time.time() - said.get("at", 0), 1)
+            took = round(time.time() - said["at"], 1) if said else None
         except subprocess.TimeoutExpired:
             took = None
             for pid in person.inside_pids():
@@ -349,7 +352,6 @@ elif sys.argv[1] == "photos":
 else:
     person = Person(sys.argv[1])
     subprocess.run(["hdiutil", "create", "-quiet", "-size", "4g", "-type", "SPARSE", "-fs", "APFS", "-volname", "T7", "t7"], check=True)
-    os.rename("t7.sparseimage", "t7.dmg")
     for part in (photos, folders, vpn, quitting, trash):
         print(f"\n===== {part.__name__}", flush=True)
         start = time.monotonic()
