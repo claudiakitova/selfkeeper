@@ -25,7 +25,7 @@ const DRAFTS = 'note-drafts';
 const SAVED_FOR = 1500;
 
 export default function NoteEditor() {
-  const params = useLocalSearchParams<{ id?: string; date?: string; title?: string; text?: string; birthday?: string }>();
+  const params = useLocalSearchParams<{ id?: string; date?: string; title?: string; text?: string; birthday?: string; when?: string }>();
   const { life, notes, saveNote, deleteNote, today } = useLife();
   const c = useColors();
   // found once: saving a file's note changes the ids of the others
@@ -35,7 +35,7 @@ export default function NoteEditor() {
     existing?.fromFile ? { id: newId(), instead: noteKey(existing) } : existing ? { id: existing.id, instead: existing.instead } : { id: newId() };
   // what the note says before I change anything: a draft is kept only when it differs from this
   const [first] = useState<NoteDraft>(() => ({
-    ...startDate(existing?.date ?? params.date ?? '', today),
+    ...startDate(existing?.date ?? params.date ?? '', today, !existing && params.when === '1'),
     title: existing?.title ?? params.title ?? '',
     text: existing?.note ?? params.text ?? '',
   }));
@@ -48,7 +48,7 @@ export default function NoteEditor() {
   const [text, setText] = useState(first.text);
   const [problem, setProblem] = useState<{ at: 'title' | 'date'; words: string } | null>(null);
   // today is only where a new note starts; another year or month I give drops the rest of it
-  const guess = existing || params.date ? null : first;
+  const guess = existing || params.date || !first.year ? null : first;
   const changeDate = (part: Partial<Pick<NoteDraft, 'year' | 'month' | 'day'>>) => {
     const next = changedDate({ year, month, day }, part, guess);
     setYear(next.year);

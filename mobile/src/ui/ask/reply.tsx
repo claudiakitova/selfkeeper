@@ -11,7 +11,7 @@ import type { Entry } from '../../core/ask.ts';
 import { when } from '../../core/dates.ts';
 import { fromWords, type Page, type Quote, type Reply } from '../../core/lead.ts';
 import { date } from '../../core/words.ts';
-import { birthdayNote, noteFor } from '../../core/writedown.ts';
+import { asksWhen, birthdayNote, noteFor } from '../../core/writedown.ts';
 import { goTo } from '../go';
 import { Button, Card, Group, Label, Row, T, type IconName } from '../kit';
 import { useLife } from '../LifeContext';
@@ -53,7 +53,7 @@ export function ReplyCard({ question, reply, lang, tell }: { question: string; r
           {reply.begin ? <Button title={say.writeDown} icon="note" kind="quiet" onPress={() => goTo({ pathname: '/note', params: { text: reply.begin } })} /> : null}
           {reply.noteOn ? <Button title={say.noteOn} icon="note" kind="quiet" onPress={() => goTo({ pathname: '/note', params: { date: reply.noteOn } })} /> : null}
           {birthday ? <Button title={say.addBirthday(birthday)} icon="cake" kind="quiet" onPress={() => goTo({ pathname: '/note', params: { title: birthday, date: today.slice(0, 4), birthday: '1' } })} /> : null}
-          {note ? <Button title={say.writeDown} icon="note" kind="quiet" onPress={() => goTo({ pathname: '/note', params: { title: note } })} /> : null}
+          {note ? <Button title={say.writeDown} icon="note" kind="quiet" onPress={() => goTo({ pathname: '/note', params: { title: note, ...(asksWhen(question) ? { when: '1' } : {}) } })} /> : null}
         </Card>
         {!kept && reply.rest.length ? <Near entries={reply.rest} lang={lang} /> : null}
       </>

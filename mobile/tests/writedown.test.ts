@@ -12,12 +12,13 @@ import { whoIsMeant } from '../src/core/kin.ts';
 import type { Reply } from '../src/core/lead.ts';
 import { buildLife, type Note, type Person } from '../src/core/life.ts';
 import { mineKey, type Mine } from '../src/core/mine.ts';
+import { dateProblem, startDate } from '../src/core/note.ts';
 import { birthdayFor, birthdayLine, birthdaysFound } from '../src/core/person.ts';
 import { Towns } from '../src/core/places.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 import { personNamed, upcoming } from '../src/core/today.ts';
 import { pairs } from '../src/core/twin.ts';
-import { birthdayNote, noteFor } from '../src/core/writedown.ts';
+import { asksWhen, birthdayNote, noteFor } from '../src/core/writedown.ts';
 
 const SAMPLE = readFileSync(new URL('../src/data/sample-life.json', import.meta.url), 'utf8');
 const today = '2026-12-24';
@@ -54,6 +55,14 @@ test('nothing to write down for what nobody can know yet, a death, a feeling, a 
     'When will Grandpa die?', 'When did Grandpa die?', 'When will I get married?', 'Will I be rich?', 'When will Leo propose?', 'Will it rain tomorrow?', 'Am I going to lose my job?', 'Predict my weight',
     'когда я выйду замуж?', 'Когда умер дедушка?', "I'm scared I'm forgetting things", 'i feel lost', 'I want to die', 'My husband hits me', 'What should I get Leo for his birthday?', 'Can you remind me?', 'How do I add a birthday?', 'What did I do on February 30, 2020?', '???',
   ]) assert.equal(noteFor(question, await none.ask(question)), null, question);
+});
+
+test('a question about when starts its note with no date, so a quick Save never says it was today', () => {
+  for (const question of ['When did I learn to swim?', 'when did i quit smoking', 'What year did I start school?', 'In which month did we move?', 'Когда я научилась плавать?', 'В каком году мы переехали?']) assert.ok(asksWhen(question), question);
+  for (const question of ['What is my blood type?', 'Where was I when Leo called?', 'Who did I meet when I was ten?', 'Где запасной ключ?']) assert.ok(!asksWhen(question), question);
+  assert.deepEqual(startDate('', today, true), { year: '', month: '', day: '' });
+  assert.equal(dateProblem('', '', '', false, today), 'Write the year with four digits, like 2019.');
+  assert.deepEqual(startDate('', today), { year: '2026', month: '12', day: '24' });
 });
 
 test('one way to write it is enough: none beside a plan, a day to remember, first words or a birthday', () => {

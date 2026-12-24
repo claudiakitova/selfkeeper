@@ -32,6 +32,10 @@ export function noteFor(question: string, reply: Reply): string | null {
   return /\p{L}{2}/u.test(title) ? title.charAt(0).toUpperCase() + title.slice(1) : null;
 }
 
+/** Whether the date is the answer: "When did I learn to swim?". Its note starts with no date, so a quick Save never says it
+ * was today. */
+export const asksWhen = (question: string): boolean => /^\s*(?:(?:and|so|but)\s+)?(?:when\b|(?:in |on )?(?:what|which) (?:year|month|day|date)\b)|^\s*(?:а\s+)?(?:когда|в каком (?:году|месяце)|какого числа)(?![а-яё])/iu.test(question);
+
 /**
  * The note that tells someone's birthday: "Leo's birthday", by the first name, or by the whole one when two people share
  * it. `name` is as my life has it, or "me". Null for a group, for someone who has died, and for a name that would not be
