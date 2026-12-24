@@ -43,6 +43,14 @@ rm -rf "$work/python"
 "$python" -m unittest -q tests.test_mac_store_crypto  # macOS's own encryption opens a made-up iPhone backup
 XDG_CACHE_HOME="$work/cache" PYTHONPATH=toolkit "$python" -c "from selfkeeper import faces; faces.models()"  # checks their fingerprints
 "$python" "$here/photos.py" "$work/photos"
+# The icon with the margin Mac icons have. Without it, it's a fifth bigger than the others in the Dock of macOS 15. No pictures smaller than
+# 128: macOS 26 puts a grey frame around those, and makes good small ones itself.
+rm -rf "$work/Selfkeeper.iconset"; mkdir "$work/Selfkeeper.iconset"
+for size in 128 256 512; do
+  sips -z $size $size "$here/icon.png" --out "$work/Selfkeeper.iconset/icon_${size}x$size.png" > /dev/null
+  sips -z $((size * 2)) $((size * 2)) "$here/icon.png" --out "$work/Selfkeeper.iconset/icon_${size}x$size@2x.png" > /dev/null
+done
+iconutil -c icns "$work/Selfkeeper.iconset" -o "$work/Selfkeeper.icns"
 
 # --- The apps ---
 version=$("$python" -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
@@ -53,7 +61,7 @@ app() {  # name, bundle id, script, more options
   # The changed urllib and macOS's own encryption come before Python's and anyone else's
   PYTHONPATH="$work/changed:$here/system_crypto" PYINSTALLER_CONFIG_DIR="$work/cache-$name" "$work/python/bin/pyinstaller" \
     --noconfirm --windowed --log-level WARN --name "$name" --osx-bundle-identifier "$id" --workpath "$work/$name" --specpath "$work/$name" \
-    --icon "$PWD/toolkit/selfkeeper/icon.png" --add-data "$PWD/toolkit/selfkeeper/cities.tsv.gz:selfkeeper" --add-data "$work/cache/lifekeeper/models:selfkeeper/models" \
+    --icon "$work/Selfkeeper.icns" --add-data "$PWD/toolkit/selfkeeper/cities.tsv.gz:selfkeeper" --add-data "$work/cache/lifekeeper/models:selfkeeper/models" \
     --exclude-module tkinter --exclude-module pillow_heif --exclude-module ssl --exclude-module _ssl --exclude-module _hashlib \
     --hidden-import Quartz --paths toolkit "$@" "$script"
   put() { plutil -replace "$1" "-${3:-string}" "$2" "$plist"; }

@@ -17,6 +17,7 @@ on:
       - "packaging/mac-store/entitlements.plist"
       - "packaging/mac-store/folders.py"
       - "packaging/mac-store/hands.py"
+      - "packaging/mac-store/icon.png"
       - "packaging/mac-store/no_private_calls.py"
       - "packaging/mac-store/photos.py"
       - "packaging/mac-store/probe.py"
@@ -49,7 +50,7 @@ jobs:
         id: apps
         with:
           path: apps
-          key: store-apps-${{ steps.from.outputs.xcode }}-${{ env.PYTHON_VERSION }}-${{ hashFiles('toolkit/**', 'demo/exports/**', 'pyproject.toml', 'packaging/mac-store/build*', 'packaging/mac-store/system_crypto/**', 'packaging/mac-store/entitlements.plist', 'packaging/mac-store/no_private_calls.py', 'packaging/mac-store/probe.py', 'packaging/mac-store/folders.py', 'packaging/mac-store/photos.py') }}
+          key: store-apps-${{ steps.from.outputs.xcode }}-${{ env.PYTHON_VERSION }}-${{ hashFiles('toolkit/**', 'demo/exports/**', 'pyproject.toml', 'packaging/mac-store/build*', 'packaging/mac-store/system_crypto/**', 'packaging/mac-store/entitlements.plist', 'packaging/mac-store/icon.png', 'packaging/mac-store/no_private_calls.py', 'packaging/mac-store/probe.py', 'packaging/mac-store/folders.py', 'packaging/mac-store/photos.py') }}
       - uses: actions/cache@v4
         if: steps.apps.outputs.cache-hit != 'true'
         with:
