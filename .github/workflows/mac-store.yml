@@ -73,7 +73,7 @@ jobs:
           version=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
           build() {  # name, bundle id, script, more options
             name=$1 id=$2 script=$3; shift 3
-            pyinstaller --noconfirm --windowed --log-level WARN --name "$name" --osx-bundle-identifier "$id" --workpath "build/$name" --specpath "build/$name" \
+            PYINSTALLER_CONFIG_DIR="$PWD/build/cache-$name" pyinstaller --noconfirm --windowed --log-level WARN --name "$name" --osx-bundle-identifier "$id" --workpath "build/$name" --specpath "build/$name" \
               --icon "$PWD/toolkit/selfkeeper/icon.png" --add-data "$PWD/toolkit/selfkeeper/cities.tsv.gz:selfkeeper" --add-data "$PWD/models:selfkeeper/models" \
               --exclude-module tkinter --exclude-module pillow_heif --hidden-import Quartz --paths toolkit "$@" "$script"
             plist="dist/$name.app/Contents/Info.plist"
