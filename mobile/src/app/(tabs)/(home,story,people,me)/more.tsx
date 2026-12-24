@@ -109,7 +109,7 @@ export default function More() {
       <T kind="subheading">Add a file I downloaded</T>
       <T kind="small" soft>
         I pick the files from {android ? 'my Downloads or Google Drive' : 'Files or iCloud Drive'}: zip files as they came, a WhatsApp chat,
-        Telegram&apos;s result.json. I can pick several at once. Selfkeeper keeps only the text parts, never the photos or videos
+        Telegram&apos;s result.json, or what I typed on another phone. I can pick several at once. Selfkeeper keeps only the text parts, never the photos or videos
         inside.
       </T>
       {importing ? (

@@ -138,7 +138,7 @@ export default function Settings() {
       <View style={{ gap: 10, marginTop: 28 }}>
         <Section>Start over</Section>
         <T kind="small" soft>
-          {START_OVER} Selfkeeper asks me once more first.
+          {START_OVER} What I typed can be saved as a file before that, under What&apos;s kept, and privacy. Selfkeeper asks me once more first.
         </T>
         <Pressable
           accessibilityRole="button"

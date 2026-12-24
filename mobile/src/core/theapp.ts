@@ -249,8 +249,8 @@ export function aboutTheApp(question: string, android = false): Answered | null 
   }
   if (OUT.test(q)) {
     return answer(
-      `My photos and downloads stay where they are. Selfkeeper only reads them. What I typed here, like notes and names, can't be saved as a file yet.${android ? '' : ' A new iPhone set up from this one, or from its backup, gets all of it.'}`,
-      `Мои фото и скачанные файлы остаются на своих местах. Selfkeeper их только читает. То, что записано здесь, например заметки и имена, пока нельзя сохранить файлом.${android ? '' : ' На новый iPhone всё это переходит с этого или из его резервной копии.'}`,
+      `My photos and downloads stay where they are. Selfkeeper only reads them. What I typed here, like notes and names, can be saved as a file that opens in any browser and that Selfkeeper on another phone reads back.${android ? '' : ' A new iPhone set up from this one, or from its backup, gets all of it by itself.'}`,
+      `Мои фото и скачанные файлы остаются на своих местах. Selfkeeper их только читает. То, что записано здесь, например заметки и имена, можно сохранить файлом: он открывается в любом браузере, и Selfkeeper на другом телефоне его прочитает.${android ? '' : ' На новый iPhone всё это и само переходит с этого или из его резервной копии.'}`,
       { open: 'kept' },
     );
   }
