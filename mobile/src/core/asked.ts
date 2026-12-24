@@ -24,6 +24,7 @@ import { chatStarts } from './newer.ts';
 import type { FileLife } from './readers.ts';
 import { myMessages, wroteToMe, wroteToThem } from './said.ts';
 import { aboutPlans } from './plan.ts';
+import { aboutSelf } from './self.ts';
 import { aboutSurprises, holdUp, surprises } from './surprise.ts';
 import { aboutDay, aboutDayToCome, notThatDay, reminder, saysDay, thatDay } from './theday.ts';
 import { cutOff, upcoming } from './today.ts';
@@ -155,8 +156,8 @@ function newsOf(question: string, at: LeadLife, marks: Marks): string {
 }
 
 /** "What did I achieve this year?", «Чего я добилась?»: what counts as an achievement isn't known here, so the time is told like any other. */
-const ACHIEVED = /(?<=^(?:(?:so|and|but|well)\s+)*what\s+)(?:did\s+(?:i|we)\s+(?:achieve|accomplish|get\s+done|get\s+accomplished)|have\s+(?:i|we)\s+(?:achieved|accomplished|gotten\s+done|got\s+done))(?!\p{L})/iu;
-const ACHIEVED_RU = /(?<=^(?:(?:а|и|ну)\s+)*)чего\s+(я\s+|мы\s+)?(?:доби|дости)(ла|лась|лся|лись|г|гла|гли)(?!\p{L})/iu;
+const ACHIEVED = /(?<=^(?:(?:so|and|but|well)\s+)*what\s+)(?:did\s+(?:i|we)\s+(?:achieve|accomplish|get\s+done|get\s+accomplished)|have\s+(?:i|we)\s+(?:achieved|accomplished|gotten\s+done|got\s+done))(?!\p{L})(?!(?:\s+(?:so\s+far|in\s+(?:my\s+)?life))?[\s?!.]*$)/iu;
+const ACHIEVED_RU = /(?<=^(?:(?:а|и|ну)\s+)*)чего\s+(я\s+|мы\s+)?(?:доби|дости)(ла|лась|лся|лись|г|гла|гли)(?!\p{L})(?![\s?!.]*$)/iu;
 /** "What am I planning for 2027?", «Что я планирую на лето?»: "What are my plans for 2027?" */
 const PLANNING = /^(?:(?:so|and|but|well)\s+)*what\s+(?:am\s+i|are\s+we|have\s+i\s+been)\s+planning(?:\s+to\s+do)?(?!\p{L})/iu;
 const PLANNING_RU = /^(?:(?:а|и|ну)\s+)*что\s+(?:я|мы)\s+планиру(?:ю|ем)(?:\s+делать)?(?!\p{L})/iu;
@@ -169,7 +170,25 @@ const howItIs = (question: string) => {
   const russian = STOP_IT_RU.exec(question);
   return russian ? (russian[1] || russian[2] ? 'Мне грустно' : 'Мне тревожно') : question;
 };
-const achieved = (question: string) => howItIs(question).replace(PLANNING, 'What are my plans').replace(PLANNING_RU, 'Какие у меня планы').replace(ACHIEVED, 'did I do').replace(ACHIEVED_RU, (_, who: string | undefined, end: string) => `Что ${who ?? 'я '}дела${/^(?:лся|г)$/u.test(end) ? 'л' : /ли/u.test(end) ? 'ли' : 'ла'}`);
+/** "Am I happy?", "Am I doing better this year?": asked as the questions that have numbers. */
+const AM_I = /^(?:(?:so|and|but|well)\s+)*am\s+i\s+(?:(?:really|actually|still|even|generally)\s+)*(?:happy|okay|ok|alright|doing\s+(?:well|ok|okay|fine|good|alright)|happier|doing\s+better|better(?:\s+off)?)(?:\s+(?:now|these\s+days|lately|right\s+now|than\s+(?:before|i\s+was|i\s+used\s+to\s+be)|in\s+(?:general|life)|with\s+my\s+life|(this\s+year|than\s+last\s+year)))*[\s?!.]*$/iu;
+const AM_I_RU = /^(?:(?:а|и|ну|так)\s+)*(?:(?:я\s+(?:(?:сейчас|вообще|правда|действительно|стала?)\s+)*счастлив(?:а|ее)?|счастлива?\s+ли\s+я)(?:\s+(?:сейчас|чем\s+раньше|в\s+последнее\s+время|(в\s+этом\s+году|чем\s+(?:в\s+)?прошл\p{L}+(?:\s+год\p{L}*)?)))?)\s*\?[\s?!.]*$/iu;
+const amI = (question: string, { months, today }: LeadLife) => {
+  const [english, russian] = [AM_I.exec(question), AM_I_RU.exec(question)];
+  if (english?.[1]) return 'Am I better than last year?';
+  if (!english && !russian) return question;
+  // the moods I marked are the nearest thing to it: this year's, or in its first weeks the last one's
+  const marked = [...(months?.values() ?? [])].flatMap(({ moods }) => moods.map(([day]) => day));
+  const enough = (year: number) => marked.filter((day) => day.startsWith(String(year))).length >= 10;
+  const now = Number(today.slice(0, 4));
+  if (enough(now)) return english ? 'How were my moods this year?' : 'Как моё настроение в этом году?';
+  if (enough(now - 1)) return english ? 'How were my moods last year?' : 'Как моё настроение в прошлом году?';
+  return english ? 'How am I doing?' : 'Как у меня дела?';
+};
+/** "Am I free tomorrow?", "Am I busy on Friday?": what I have written down for it. */
+const FREE = /^(?:(?:so|and|but|well)\s+)*am\s+i\s+(?:free|busy|available)\s+(?=\p{L})/iu;
+const FREE_RU = /^(?:(?:а|и|ну)\s+)*я\s+(?:свобод(?:на|ен)|занят(?:а)?)\s+(?=\p{L}[^?]*\?)/iu;
+const achieved = (question: string, at: LeadLife) => amI(howItIs(question), at).replace(FREE, 'What are my plans for ').replace(FREE_RU, 'Какие у меня планы на ').replace(PLANNING, 'What are my plans').replace(PLANNING_RU, 'Какие у меня планы').replace(ACHIEVED, 'did I do').replace(ACHIEVED_RU, (_, who: string | undefined, end: string) => `Что ${who ?? 'я '}дела${/^(?:лся|г)$/u.test(end) ? 'л' : /ли/u.test(end) ? 'ли' : 'ла'}`);
 
 /** "What did I do in 2025?", «Что было прошлым летом?»: what that time was like, and then a line of mine from it, not that line alone. */
 const DID_THEN = /^(?:(?:so|and|but|well)\s+)*what\s+(?:did\s+(?:i|we)\s+do|have\s+(?:i|we)\s+(?:done|been\s+doing|been\s+up\s+to)|happened(?:\s+(?:to\s+me|in\s+my\s+life))?|was\s+(?:i|we)\s+(?:doing|up\s+to)|was\s+(?:going\s+on|important)|were\s+(?:the|my)\s+(?:highlights|(?:best|big)\s+(?:moments|parts|things)))\s+(?:of\s+)?(.+?)[\s?!.]*$/iu;
@@ -222,7 +241,7 @@ export async function firstAnswer(question: string, at: LeadLife, before?: strin
 
 async function answerTo(question: string, at: LeadLife, before?: string): Promise<{ meant: string; matches: Answer; reply: Reply }> {
   const marks = { ...marksOf(at.mine), cut: at.cut, missing: (russian: boolean) => elsewhere(at, russian) };
-  const typed = newsOf(achieved(direct(question)), at, marks);
+  const typed = newsOf(achieved(direct(question), at), at, marks);
   const meant = asMeant(before ? pointing(typed, about(before, at)) : typed, at.people, at.mine);
   const person = () => about(meant, at).person;
   const ahead = () => {
@@ -232,7 +251,7 @@ async function answerTo(question: string, at: LeadLife, before?: string): Promis
     return before?.kind === 'answer' ? before : guess;
   };
   // the note is called what I typed, not by the names in my chats
-  const reply = leadAtOnce(meant, at, marks) ?? aboutPlans(meant, at, marks, person) ?? reminder(question, at.today) ?? aboutSurprises(meant, at) ?? whatChanged(meant, at, marks) ?? aboutDayToCome(meant, at, marks, person) ?? ahead() ?? aboutDay(meant, at, marks, person);
+  const reply = leadAtOnce(meant, at, marks) ?? aboutPlans(meant, at, marks, person) ?? aboutSelf(meant, at, marks, person) ?? reminder(question, at.today) ?? aboutSurprises(meant, at) ?? whatChanged(meant, at, marks) ?? aboutDayToCome(meant, at, marks, person) ?? ahead() ?? aboutDay(meant, at, marks, person);
   if (reply) return { meant, matches: { kind: 'nothing' }, reply };
   const matches = await answer(at.found, meant, undefined, Infinity, 30, at.today, marks);
   const said_ = lead(matches, meant, at, marks);

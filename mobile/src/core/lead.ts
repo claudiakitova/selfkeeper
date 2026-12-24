@@ -45,7 +45,7 @@ export type LeadLife = {
   found: Entry[];
   mine: Mine;
   today: string;
-  people: { name: string; group: boolean; first: string; last: string; messages: number }[];
+  people: { name: string; group: boolean; first: string; last: string; messages: number; /** how many of them are mine */ mine?: number }[];
   /** whether my copy of the chat with someone ended while we still wrote (today.ts: cutOff) */
   cut?: (name: string) => boolean;
   /** how far my chats go with each person, and whose go on where I have no copy of them (newer.ts: chatEnds) */
@@ -603,6 +603,9 @@ function kindWords(pairs: Pair[]): Quote[] {
 /** Something to hold on a hard day: a note I wrote myself for a day like this, else a kind line someone wrote me, one
  * of the kindest, another each day. Never from someone who has died or that I keep out of Today, never from a time I
  * handle with care: nothing comes by surprise. */
+/** What a hard moment gets: my own note for it or a kind line, and the people I could write to. */
+export const comfort = (life: LeadLife, marks: Marks): Extract<Reply, { kind: 'held' }> => ({ kind: 'held', ...holding(life, marks), writeTo: writeTo(life, marks) });
+
 export function holding(life: LeadLife, marks: Marks): { quote: Quote | null; note: string | null } {
   const notes = saidUnder(life.mine, 'self:');
   if (notes.length) return { quote: null, note: notes[notes.length - 1][1] };
@@ -657,7 +660,7 @@ export function personAsked(name: string | null, given: string, topic = false): 
   return null;
 }
 
-const asLine = (quote: Quote, russian: boolean): Entry => ({
+export const asLine = (quote: Quote, russian: boolean): Entry => ({
   day: quote.day,
   ...(quote.replied ? { replied: quote.replied } : {}),
   kind: 'their words',

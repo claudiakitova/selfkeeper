@@ -18,6 +18,7 @@ import { firstOf, wordOf } from './names.ts';
 import { chatStarts } from './newer.ts';
 import { outOfTouch } from './people.ts';
 import type { FileLife } from './readers.ts';
+import { saidOfMe, usesEmoji } from './self.ts';
 import { asPair, type Pair } from './twin.ts';
 import { undatedItems } from './undated.ts';
 import { clearest, moodMonths, ranked, well, withMarks } from './well.ts';
@@ -127,6 +128,9 @@ function aboutMe({ life, files, mine, today }: OfferFrom): Offer[] {
     { question: 'Where did I grow up?', good: () => !!(said(mine, mineKey.answer('grew-up')) || said(mine, mineKey.answer('born'))) },
     { question: 'How many shows have I watched?', good: () => files.watched.size + undated('show') > 2 },
     { question: 'How many countries have I been to?', good: () => life.trips.length > 2 && !life.trips.some((trip) => inCare(mine, trip.start) || inCare(mine, trip.end)) },
+    { question: 'What do people like about me?', good: () => saidOfMe(files.replies.map(asPair), mine) },
+    { question: 'Who writes more?', good: () => life.people.filter(({ name, group }) => !group && !name.startsWith('an unknown ') && !outOfTouch(mine, name)).sort((a, b) => b.messages - a.messages).slice(0, 3).some((person) => !!person.mine && person.mine < person.messages) },
+    { question: 'What emoji do I use most?', good: () => usesEmoji(files.replies.map(([, , , reply]) => reply)) },
     { question: 'Who am I?', good: () => saidUnder(mine, 'about:').length > 0 },
     { question: 'Where should I go next?', good: () => life.trips.filter((trip) => trip.places.length && trip.start <= today && !inCare(mine, trip.start) && !inCare(mine, trip.end)).length > 2 },
     { question: 'What helps me sleep?', good: () => !!goesWith('sleep', days)?.clear.length },

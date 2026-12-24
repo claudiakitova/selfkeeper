@@ -29,7 +29,7 @@ import * as ru from './words.ts';
 // ---------- how each is asked ----------
 
 const re = (pattern: string) => new RegExp(pattern, 'u');
-const START = "^(?:(?:so|and|but|well|ok|okay|hey|please|now|then|а|и|ну|так|пожалуйста|слушай) )*";
+export const START = "^(?:(?:so|and|but|well|ok|okay|hey|please|now|then|а|и|ну|так|пожалуйста|слушай) )*";
 /** The words a time is said with, after what is asked: "for the long weekend", "on New Year's Eve", "in 2027". */
 const TIME = `(?:today|tonight|tomorrow|this|next|the|coming|upcoming|my|our|on|in|for|over|during|at|after|before|of|a|long|free|days?|off|weekends?|weeks?|months?|years?|evening|morning|afternoon|night|holidays?|vacation|break|new|year's|eve|christmas|easter|halloween|thanksgiving|valentine's|birthday|spring|summer|autumn|fall|winter|${MONTH_NAMES.join('|').toLowerCase()}|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|\\d{1,4}(?:st|nd|rd|th)?)`;
 const TIME_RU = `(?:сегодня|завтра|послезавтра|вечер(?:ом)?|утром|днем|ночь(?:ю)?|на|в|во|за|после|до|этой|этих|эти|этот|этом|эту|следующ\\p{L}+|ближайш\\p{L}+|предстоящ\\p{L}+|выходн\\p{L}+|недел\\p{L}+|месяц\\p{L}*|год(?:а|у)?|праздник\\p{L}*|каникул\\p{L}*|отпуск\\p{L}*|нов\\p{L}+|рождеств\\p{L}+|пасх\\p{L}+|мой|мою|моем|моего|мои|день|дня|рождения|весн\\p{L}+|лето|летом|лета|осень\\p{L}*|осени|зим\\p{L}+|${[...ru.MONTHS, ...ru.OF_MONTHS, ...ru.IN_MONTHS].join('|')}|понедельник\\p{L}*|вторник\\p{L}*|сред[ауы]|четверг\\p{L}*|пятниц\\p{L}+|суббот\\p{L}+|воскресень\\p{L}+|\\d{1,4}(?:-?го)?)`;
@@ -159,7 +159,8 @@ const WHOM_RU = re(`${START}${FIRST_RU}(?:кого|с кем|к кому) (?:(?:
 const NEXT_ONE = re(`${START}(?:(?:what|which)(?: (?:books?|shows?|series|movies?|films?))? (?:should|shall|could|can) (?:i|we) (?<verb>read|watch)|what to (?<to>read|watch)|(?:recommend|suggest)(?: me)? (?:an? |some )?(?:good )?(?<noun>books?|shows?|series|movies?|films?))(?: next| now| again| tonight| today| tomorrow| this weekend| on (?:my |a )?(?:vacation|trip|weekend|flight))*$`);
 const NEXT_ONE_RU = re(`${START}(?:что (?:(?:мне|нам|бы|такого|еще|дальше|можно) )*(?<verb>почитать|прочитать|посмотреть)|(?:посоветуй|предложи|подскажи)(?: мне)? (?:(?:хорош\\p{L}+|интересн\\p{L}+|какую-нибудь|какой-нибудь) )*(?<noun>книг\\p{L}|сериал\\p{L}*|фильм\\p{L}*))(?: (?:дальше|сегодня|вечером|на выходных|в отпуске|еще))*$`);
 
-const plainly = (question: string) => squash(casefold(question).replace(/[’‘`]/g, "'").replace(/[?!.,"“”«»;:…()]/g, ' ').replace(/ё/g, 'е')).trim();
+/** A question as the patterns read it: small letters, one kind of apostrophe, no other marks. */
+export const plainAsked = (question: string) => squash(casefold(question).replace(/[’‘`]/g, "'").replace(/[?!.,"“”«»;:…()]/g, ' ').replace(/ё/g, 'е')).trim();
 const first = (patterns: RegExp[], said: string): RegExpExecArray | null => {
   for (const pattern of patterns) {
     const found = pattern.exec(said);
@@ -189,11 +190,11 @@ function byIts(says: RegExp, entry: Entry): Entry {
   return one ? { ...entry, text: one.trim() } : entry;
 }
 
-const tripsOf = ({ life }: Tools): Trip[] => [...(life.months?.values() ?? [])].flatMap(({ trips }) => trips)
+export const tripsOf = ({ life }: Pick<Tools, 'life'>): Trip[] => [...(life.months?.values() ?? [])].flatMap(({ trips }) => trips)
   .filter((trip) => trip.places.length && trip.start <= life.today && !careOf(life.mine, trip.start) && !careOf(life.mine, trip.end)).sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
 
 /** "Lisbon (2021 and 2022)", "Moscow (12 times)". */
-function byYear(place: string, trips: Trip[], russian: boolean): string {
+export function byYear(place: string, trips: Trip[], russian: boolean): string {
   const years = [...new Set(trips.map(({ start }) => start.slice(0, 4)))];
   const called = russian ? ru.placeRu(place) : place;
   if (years.length > 3) return `${called} (${russian ? `${trips.length} ${ru.plural(trips.length, 'раз', 'раза', 'раз')}` : count(trips.length, 'time')})`;
@@ -515,7 +516,7 @@ function nextOne(said: string, { life, russian }: Tools): Reply | null {
  * `named` is the one person it names. */
 export function aboutPlans(question: string, life: LeadLife, marks: Marks, named: () => string | null = () => null): Reply | null {
   const russian = ru.isCyrillic(question);
-  const said = plainly(question);
+  const said = plainAsked(question);
   const tools: Tools = { life, marks, russian };
   return present(said, tools, named) ?? goes(said, tools) ?? whereTo(said, tools) ?? whenTo(said, tools) ?? better(said, tools) ?? goals(said, tools) ?? whom(said, tools) ?? nextOne(said, tools) ?? whatToDo(said, tools);
 }
