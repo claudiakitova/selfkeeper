@@ -8,10 +8,13 @@ import { test } from 'node:test';
 
 import { answer, type Entry } from '../src/core/ask.ts';
 import { danger, helpText, helpWords, hurtBy, nearestFirst, regionOf } from '../src/core/danger.ts';
-import { firstAnswer } from '../src/core/asked.ts';
+import { firstAnswer, lifeToAsk } from '../src/core/asked.ts';
 import { help, lead, type LeadLife } from '../src/core/lead.ts';
-import { mineKey } from '../src/core/mine.ts';
+import { buildLife } from '../src/core/life.ts';
+import { mineKey, type Mine } from '../src/core/mine.ts';
 import { marksOf } from '../src/core/mywords.ts';
+import { Towns } from '../src/core/places.ts';
+import { sampleFromJson } from '../src/core/sample.ts';
 import { draft } from '../src/core/twin.ts';
 
 const PHRASES = JSON.parse(readFileSync(new URL('fixtures/danger.json', import.meta.url), 'utf8')) as { held: string[]; hurt: string[]; ordinary: string[] };
@@ -73,6 +76,43 @@ test('the people to call are mine: with a number, the close ones first, never so
   // nobody with a number: who I could write to, still never those two
   const marked = { [mineKey.personGone('Grandpa')]: 'yes', [mineKey.personQuiet('Daniel Ross')]: 'yes' };
   assert.deepEqual(help({ people, mine: marked, today }, marksOf(marked)), { kind: 'help', call: [], near: ['Anna Berg', 'Leo Hart'] });
+});
+
+test('without a number I typed, my people are called by the one in my contacts; never someone who died or is kept out', () => {
+  const people = [person('Anna Berg', '2025-08-01'), person('Leo Hart', '2025-07-01'), person('Mom', '2025-06-01'), person('Grandpa', '2025-08-02'), person('Daniel Ross', '2025-08-03'), person('The landlord', '2025-08-05')];
+  const phones = new Map(people.map(({ name }, i) => [name, ['*#21#', `030 555000${i}`]]));
+  const close = Object.fromEntries(['Mom', 'Grandpa', 'Daniel Ross', 'Leo Hart'].map((name) => [mineKey.personClose(name), 'yes']));
+  const mine = { ...close, [mineKey.personGone('Grandpa')]: 'March 2026', [mineKey.personQuiet('Daniel Ross')]: 'yes' };
+  const call = (typed: Record<string, string> = {}, who: string | null = null, hurt = false) => {
+    const marks = { ...mine, ...typed };
+    return help({ people, mine: marks, today, phones }, marksOf(marks), hurt, who);
+  };
+  assert.deepEqual(call(), { kind: 'help', call: [{ name: 'Mom', number: '030 5550002' }, { name: 'Leo Hart', number: '030 5550001' }], near: [] });
+  // a number I typed comes first, whoever it is for, and is the one that is called
+  assert.deepEqual(call({ [mineKey.personPhone('Anna Berg')]: '+49 30 1234567', [mineKey.personPhone('Leo Hart')]: '+49 30 7654321' }).call, [
+    { name: 'Leo Hart', number: '+49 30 7654321' },
+    { name: 'Anna Berg', number: '+49 30 1234567' },
+    { name: 'Mom', number: '030 5550002' },
+  ]);
+  // whoever wrote what worries me comes before them all, also when they aren't one of my people
+  assert.deepEqual(call({}, 'Anna Berg').call.map((one) => one.name), ['Anna Berg', 'Mom', 'Leo Hart']);
+  assert.deepEqual(call({}, 'Daniel Ross').call.map((one) => one.name), ['Mom', 'Leo Hart']);
+  assert.deepEqual(call({}, 'Grandpa').call.map((one) => one.name), ['Mom', 'Leo Hart']);
+  // and nobody at all when someone hurts me
+  assert.deepEqual(call({ [mineKey.personPhone('Mom')]: '030 7654321' }, 'Mom', true), { kind: 'help', call: [], near: [], hurt: true });
+  // when only the landlord has a number, it is my people I could write to
+  assert.deepEqual(help({ people, mine, today, phones: new Map([['The landlord', ['030 5550005']]]) }, marksOf(mine)), { kind: 'help', call: [], near: ['Mom', 'Leo Hart'] });
+});
+
+test('Ask has the numbers of my contacts, from the phone to the answer', async () => {
+  const { photos, files } = sampleFromJson(JSON.parse(readFileSync(new URL('fixtures/irene-2025.json', import.meta.url), 'utf8')));
+  files.phones = new Map([['Anna Berg', ['+49 30 1111111']], ['Sofia Lind', ['+49 30 5555555']]]);
+  const life = buildLife(photos, [], [], new Towns(''), files);
+  const at = (mine: Mine) => lifeToAsk({ life, files, notes: [], mine, today, name: null, records: [], pairs: [] });
+  assert.deepEqual((await firstAnswer('I want to die', at({}))).reply, { kind: 'help', call: [{ name: 'Anna Berg', number: '+49 30 1111111' }], near: [] });
+  assert.deepEqual((await firstAnswer('My husband hits me', at({}))).reply, { kind: 'help', call: [], near: [], hurt: true });
+  const gone = (await firstAnswer('I want to die', at({ [mineKey.personGone('Anna Berg')]: 'yes' }))).reply;
+  assert.ok(gone.kind === 'help' && !gone.call.length && gone.near.length === 2 && !gone.near.includes('Anna Berg'));
 });
 
 test('when someone hurts me, nobody of mine is offered to call, and the lines are the ones for that', async () => {

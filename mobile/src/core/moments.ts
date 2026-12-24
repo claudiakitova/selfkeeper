@@ -5,6 +5,7 @@ import { addDays, count, dayNumber, thousands } from './dates.ts';
 import { homeRuns, mostCommon, tripPlaces, type Life, type Note, type PhotoRecord } from './life.ts';
 import { touchesCare } from './care.ts';
 import { inCare } from './chapters.ts';
+import { countriesOf } from './countries.ts';
 import type { Mine } from './mine.ts';
 import { isGone, outOfTouch } from './people.ts';
 import type { Trip } from './places.ts';
@@ -113,9 +114,7 @@ export function lifeSoFar(life: Life, photos: Map<string, PhotoRecord>, mine: Mi
   if (!life.years.length) return null;
   const first = life.years[0].year;
   const homes = [...new Set(homeRuns(life.homes).map((run) => run.place))];
-  const countries = [
-    ...new Set([...homes.map((home) => life.countryOf(home)), ...life.trips.flatMap((trip) => trip.countries)].filter(Boolean)),
-  ];
+  const countries = countriesOf(life).all; // the same number as Ask says
   const music = new Map<string, number>();
   for (const month of life.months.values()) for (const [artist, minutes] of month.music) music.set(artist, (music.get(artist) ?? 0) + minutes);
   const firstMonth = [...life.months.values()].find((m) => m.photoIds.length);

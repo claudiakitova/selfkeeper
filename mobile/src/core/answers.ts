@@ -74,7 +74,7 @@ export type Reading = {
 /** `alone`: the sentence says my records don't know, and no records are shown under it. */
 /** `whole` (phone-only): it says what a whole time was like, so no line of mine with a word of the question leads instead;
  * `time` with it: the year ("2026") or month ("2026-05") it was about, which has a page of its own. */
-export type Summary = { text: string; records: Entry[]; alone?: boolean; about?: string; whole?: boolean; time?: string };
+export type Summary = { text: string; records: Entry[]; alone?: boolean; about?: string; whole?: boolean; time?: string; birthdayOf?: string };
 
 const TOP_PEOPLE = 6; // a monthly "messages" line names at most this many people (ask.ts: records)
 const WORD = /[\p{L}\p{N}]+/gu;
@@ -985,7 +985,7 @@ const birthday: Shape = (found, reading) => {
   if (name && (askedWhen || bare)) {
     const told = birthdayOf(found, name, reading.chats);
     if (!told.length) {
-      if (name === 'me') return { text: russian ? 'Моего дня рождения нет в моих данных.' : "My own birthday isn't in my data.", records: [], alone: true };
+      if (name === 'me') return { text: russian ? 'Моего дня рождения нет в моих данных.' : "My own birthday isn't in my data.", records: [], alone: true, birthdayOf: name };
       const maybe = wishedOnce(reading.chats ?? [], name);
       if (maybe) {
         const [month, day, year] = [Number(maybe.day.slice(5, 7)), Number(maybe.day.slice(8, 10)), maybe.day.slice(0, 4)];
@@ -996,7 +996,7 @@ const birthday: Shape = (found, reading) => {
           records: [maybe.entry],
         };
       }
-      return { text: russian ? (ru.declines(name) ? `Дня рождения ${ru.personRu(name, 1)} нет в моих данных.` : `${name}: дня рождения нет в моих данных.`) : `${capital(whoSaid(name))}'s birthday isn't in my data.`, records: [], alone: true };
+      return { text: russian ? (ru.declines(name) ? `Дня рождения ${ru.personRu(name, 1)} нет в моих данных.` : `${name}: дня рождения нет в моих данных.`) : `${capital(whoSaid(name))}'s birthday isn't in my data.`, records: [], alone: true, birthdayOf: name };
     }
     const [first] = told;
     const where = SOURCE.get(first.entry.kind) ?? ['my records', 'моих записей'];

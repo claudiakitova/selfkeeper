@@ -47,8 +47,19 @@ export function dateProblem(year: string, month: string, day: string, ok: boolea
   return 'That day isn’t in that month. Check the year, month and day.';
 }
 
-/** The screen's words for a note with this date: one for a day still to come is a plan (moments.ts: plans). */
-export function noteWords(date: string | null, today: string) {
+/** The screen's words for a note with this date: one for a day still to come is a plan (moments.ts: plans). A `birthday`
+ * has its own, whatever its day (writedown.ts: birthdayNote). */
+export function noteWords(date: string | null, today: string, birthday = false) {
+  if (birthday) {
+    return {
+      screen: 'A birthday',
+      about: 'Once I save it, Ask knows it, and Today shows it when the day is near.',
+      what: 'Whose birthday',
+      like: 'Like: Leo\u2019s birthday',
+      missing: 'Write whose birthday it is, like: Leo\u2019s birthday.',
+      saved: (where: string) => `It is a note of mine in ${where}.`,
+    };
+  }
   return date && date > today
     ? {
         screen: 'A plan of my own',
@@ -68,6 +79,9 @@ export function noteWords(date: string | null, today: string) {
       };
 }
 
+/** What a birthday still needs: Ask and Today know it by its month and day, whatever the year. */
+export const NEEDS_DAY = 'A birthday needs its month and its day.';
+
 /** Where a saved note now is, in words: its month ("April 2024") for a day or a month, else its year ("2019"). */
 export function savedWhere(date: string): string {
   return date.length >= 7 ? monthTitle(date.slice(0, 7)) : date;
@@ -75,8 +89,10 @@ export function savedWhere(date: string): string {
 
 type DateParts = Pick<NoteDraft, 'year' | 'month' | 'day'>;
 
-/** The date a note starts with: the day, month or year it was opened for, or today when it was opened for none. */
-export function startDate(given: string, today: string): DateParts {
+/** The date a note starts with: the day, month or year it was opened for, or today when it was opened for none. With
+ * `unknown`, none at all: the date is what I was asked (writedown.ts: asksWhen). */
+export function startDate(given: string, today: string, unknown = false): DateParts {
+  if (unknown) return { year: '', month: '', day: '' };
   const date = given || today;
   return {
     year: date.slice(0, 4),
