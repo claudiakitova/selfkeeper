@@ -6,8 +6,9 @@
 
 import { careOf } from './chapters.ts';
 import { addDays, joined, thousands } from './dates.ts';
-import { hurts } from './gentle.ts';
-import { asLine, comfort, kindWords, type LeadLife, type Reply } from './lead.ts';
+import { asLine, comfort, oneOfEach, type LeadLife, type Reply } from './lead.ts';
+import { nextOf } from './known.ts';
+import { addUp } from './moods.ts';
 import type { Marks } from './ask.ts';
 import { rolesAsked } from './kin.ts';
 import type { Person } from './life.ts';
@@ -100,14 +101,20 @@ const TIRED_RU = [re(`${START}(?:почему|отчего|от чего) ${VERY
 
 const between = (from: string, to: string) => (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7));
 
+type Months = [month: string, mood: number, days: number, kind: string][];
+/** The three lowest months of my mood diary, the lowest first, and what a usual month is. */
+function lows(months: Months): { usual: number; lowest: Months } {
+  const moods = months.map(([, mood]) => mood).sort((a, b) => a - b);
+  const usual = (moods[Math.floor((moods.length - 1) / 2)] + moods[Math.ceil((moods.length - 1) / 2)]) / 2;
+  return { usual, lowest: months.filter(([, mood, , kind]) => kind === 'hard' && mood < usual).sort((a, b) => a[1] - b[1]).slice(0, 3) };
+}
+
 /** That it passed before: how many of the three lowest months in my mood diary were over, and how long the longest took to get back to
  * my usual month. Null when none is over yet. No month is named: it may have been the worst one. */
-export function cameBack(months: [month: string, mood: number, days: number, kind: string][]): { times: number; most: number } | null {
+export function cameBack(months: Months): { times: number; most: number } | null {
   if (!months.length) return null;
   const sorted = [...months].sort((a, b) => (a[0] < b[0] ? -1 : 1));
-  const moods = sorted.map(([, mood]) => mood).sort((a, b) => a - b);
-  const usual = (moods[Math.floor((moods.length - 1) / 2)] + moods[Math.ceil((moods.length - 1) / 2)]) / 2;
-  const lowest = [...sorted].filter(([, mood, , kind]) => kind === 'hard' && mood < usual).sort((a, b) => a[1] - b[1]).slice(0, 3);
+  const { usual, lowest } = lows(sorted);
   // one that isn't over is now
   const over = lowest.flatMap(([month]) => { const back = sorted.find(([later, mood]) => later > month && mood >= usual); return back ? [between(month, back[0])] : []; });
   return over.length ? { times: over.length, most: Math.max(...over) } : null;
@@ -116,17 +123,28 @@ export function cameBack(months: [month: string, mood: number, days: number, kin
 /** What a hard day gets, with the way to a person now under it: no list has every way of saying how bad it is. */
 const near = (life: LeadLife, marks: Marks): Extract<Reply, { kind: 'held' }> => ({ ...comfort(life, marks), urgent: true });
 
+/** How many days of the three lowest months I marked good all the same, null when my moods are numbers on a scale I don't know. */
+const goodThen = (months: Months, life: LeadLife) => addUp(lows(months).lowest.flatMap(([month]) => (life.months?.get(month)?.moods ?? []).map(([, mood]) => mood))).good;
+
 function hope(tools: Tools): Reply {
   const { life, marks, russian } = tools;
-  const back = cameBack(life.well?.()?.months ?? []);
+  const months: Months = life.well?.()?.months ?? [];
   const quiet = near(life, marks);
-  if (!back) return quiet;
+  const good = months.length ? goodThen(months, life) ?? 0 : 0;
+  const all = [passed(months, russian), good > 2 ? (russian ? `Даже в самые тяжёлые месяцы у меня были хорошие дни: ${good}.` : `Even my lowest months had good days: ${good} of them.`) : null].filter((one) => one !== null);
+  const past = nextOf(life.told, all, (one) => `past ${all.indexOf(one)}`);
+  return past ? { ...quiet, past } : quiet;
+}
+
+/** "My lowest months passed too: …", or null with nothing to say it from. */
+function passed(months: Months, russian: boolean): string | null {
+  const back = cameBack(months);
+  if (!back) return null;
   const { times, most } = back;
   const [en, inRu] = most > 6 ? ['', ''] : most === 1 ? [' within a month', ' уже через месяц'] : [` within ${most} months`, `, самое позднее через ${most} ${ru.plural(most, 'месяц', 'месяца', 'месяцев')}`];
-  const past = russian
+  return russian
     ? `${times === 1 ? 'Самый тяжёлый месяц в моём дневнике тоже прошёл: настроение вернулось' : 'Самые тяжёлые месяцы в моём дневнике тоже прошли: каждый раз настроение возвращалось'} к обычному${inRu}.`
     : `My lowest month${times === 1 ? '' : 's'} passed too: ${times === 1 ? '' : 'each time '}my mood was back to usual${en}.`;
-  return { ...quiet, past };
 }
 
 /** "Do I have friends?": the people I write with most, family aside, each with a kind line of theirs. */
@@ -136,8 +154,7 @@ function friends(tools: Tools, asks: boolean): Reply {
   const top = ([...life.people] as Person[]).filter(({ name, group, messages }) => !group && messages >= 20 && fine(name) && !name.startsWith('an unknown ') && !KIN.test(name)).sort((a, b) => b.messages - a.messages).slice(0, 3);
   if (!top.length) return near(life, marks);
   const each = top.map((one, i) => `${calls(one.name)} (${russian ? ru.thousandsRu(one.messages) : thousands(one.messages)}${i ? '' : russian ? ` ${ru.plural(one.messages, 'сообщение', 'сообщения', 'сообщений')}` : ' messages'})`);
-  const kind = kindWords(life.theirs ?? life.pairs).filter(({ day, said }) => !careOf(life.mine, day) && !hurts(said));
-  const lines = top.flatMap(({ name }) => kind.filter(({ who }) => who === name).slice(0, 1)).map((quote) => asLine(quote, russian));
+  const lines = oneOfEach(life, top.map(({ name }) => name), ({ day }) => !careOf(life.mine, day)).map((quote) => asLine(quote, russian));
   const say = russian ? `Больше всего переписка с такими людьми: ${ru.inWords(each)}.` : `The ${top.length === 1 ? 'person' : 'people'} I write with most ${top.length === 1 ? 'is' : 'are'} ${joined(each)}.`;
   return { kind: 'answer', say, from: lines.length ? 'chats' : 'counted', lines, rest: [], sure: true, apart: true, ...(asks ? { open: 'hard' as const } : {}) };
 }

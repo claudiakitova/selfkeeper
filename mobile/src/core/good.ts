@@ -17,7 +17,7 @@ import { firstName, saysWhatMatters, type OwnWord } from './about.ts';
 import { touchesCare } from './care.ts';
 import { inCare } from './chapters.ts';
 import { count, dayNumber, joined, when } from './dates.ts';
-import { hurts } from './gentle.ts';
+import { hurts, takesBack } from './gentle.ts';
 import type { Life, PhotoRecord } from './life.ts';
 import { mineKey, marked, saidUnder, type Mine } from './mine.ts';
 import type { Replied } from './moments.ts';
@@ -65,7 +65,7 @@ const GLAD_RE = new RegExp(`(?<!${L})(?:${GLAD.map(escape).join('|')})`, 'iu');
 const NOT_GLAD_RE = new RegExp(`(?<!${L})(?:not|never|don't|dont|doesn't|didn't|isn't|wasn't|no longer|не)\\s+(?:${L}+\\s+)?(?:${GLAD.map(escape).join('|')})`, 'iu');
 
 /** Whether someone's message is kind. */
-export const warm = (text: string) => WARM_RE.test(text) && !NOT_RE.test(text) && !hurts(text);
+export const warm = (text: string) => WARM_RE.test(text) && !NOT_RE.test(text) && !hurts(text) && !takesBack(text);
 
 /** Whether a line of my own is glad. */
 export const glad = (text: string) => GLAD_RE.test(text) && !NOT_GLAD_RE.test(text) && !hurts(text);

@@ -30,7 +30,7 @@ import type { Ahead, Ends, Guess, KeptSoFar } from './ahead.ts';
 import { readSaid } from './said.ts';
 import type { Pair } from './twin.ts';
 import { kinOf, kinWords } from './kin.ts';
-import { aboutLiving, atOnce, known, NOT_YET, type Titles, type Told } from './known.ts';
+import { aboutLiving, atOnce, known, nextOf, NOT_YET, type Titles, type Told } from './known.ts';
 import { isEveryday, namedPlainly } from './meant.ts';
 import { bornOn, mentions, ourChat, shortName } from './person.ts';
 import { askedOfMe, canSay, formsOf, them } from './whose.ts';
@@ -600,20 +600,65 @@ export function kindWords(pairs: Pair[]): Quote[] {
   return kept;
 }
 
-/** Something to hold on a hard day: a note I wrote myself for a day like this, else a kind line someone wrote me, one
- * of the kindest, another each day. Never from someone who has died or that I keep out of Today, never from a time I
- * handle with care: nothing comes by surprise. */
+const LINES = 24;
+/** A line without its capitals and marks: "Miss you too!" and "miss you too" are the same words. */
+const bareWords = (text: string) => (ru.fold(text).match(/[\p{L}\p{N}]+/gu) ?? []).join(' ');
+const lineKey = ({ day, said: words }: { day: string; said: string }) => `kind ${day} ${words.length}`;
+
+/** Kind lines in the order they take turns: the kindest of each person first, then the next of each, the same words only once. */
+function inTurns(kind: Quote[]): Quote[] {
+  const heard = new Set<string>();
+  const by = new Map<string, Quote[]>();
+  for (const one of kind) {
+    const same = bareWords(one.said);
+    if (heard.has(same)) continue;
+    heard.add(same);
+    const had = by.get(one.who);
+    if (had) had.push(one);
+    else by.set(one.who, [one]);
+  }
+  const out: Quote[] = [];
+  const most = Math.max(0, ...[...by.values()].map((all) => all.length));
+  for (let i = 0; i < most && out.length < LINES; i++) for (const all of by.values()) if (all[i]) out.push(all[i]);
+  return out.slice(0, LINES);
+}
+
+/** The kind lines a hard moment may get, from another place each time the app opens (each day without `life.told`). Never from someone
+ * who has died or that I keep out of Today, never from a time I handle with care: nothing comes by surprise. */
+function kindLines(life: LeadLife, marks: Marks): Quote[] {
+  const allowed = kindWords(life.pairs).filter((one) => !marks.gone.has(one.who) && !marks.quiet.has(one.who) && !touchesCare(caredBy(marks), one));
+  // what asks me something ("How are you, sweetheart?") waits for its turn after the others, and what is a little warm isn't needed when there is enough
+  const asks = ({ said: words }: Quote) => /\?\s*$/u.test(words);
+  const all = allowed.filter((one) => !asks(one));
+  const warmest = inTurns(all.filter((one) => warmth(one.said) > 2));
+  const lines = warmest.length > 4 ? warmest : inTurns(all);
+  const day = Math.floor(Date.parse(`${life.today}T00:00:00Z`) / 86400000) || 0;
+  const start = life.told ? Math.floor(life.told.from * lines.length) : day % (lines.length || 1);
+  return [...lines.slice(start), ...lines.slice(0, start), ...(lines.length > 4 ? [] : inTurns(allowed.filter(asks)))];
+}
+
+/** One kind line of each of these people, each in other words, and others when I ask again (dark.ts: "Do I have friends?"). */
+export function oneOfEach(life: LeadLife, names: string[], fine: (one: Quote) => boolean): Quote[] {
+  const kind = kindWords(life.theirs ?? life.pairs).filter(fine);
+  const heard = new Set<string>();
+  return names.flatMap((name) => {
+    const one = nextOf(life.told, kind.filter(({ who, said: words }) => who === name && !heard.has(bareWords(words))), lineKey);
+    if (!one) return [];
+    heard.add(bareWords(one.said));
+    return [one];
+  });
+}
+
 /** What a hard moment gets: my own note for it or a kind line, and the people I could write to. */
 export const comfort = (life: LeadLife, marks: Marks): Extract<Reply, { kind: 'held' }> => ({ kind: 'held', ...holding(life, marks), writeTo: writeTo(life, marks) });
 
+/** Something to hold on a hard day: a note I wrote myself for a day like this, the newest first, else a kind line someone wrote me.
+ * Asked again it is the next one, my notes before the lines, until each was shown. */
 export function holding(life: LeadLife, marks: Marks): { quote: Quote | null; note: string | null } {
-  const notes = saidUnder(life.mine, 'self:');
-  if (notes.length) return { quote: null, note: notes[notes.length - 1][1] };
-  const allowed = kindWords(life.pairs).filter((one) => !marks.gone.has(one.who) && !marks.quiet.has(one.who) && !touchesCare(caredBy(marks), one));
-  if (!allowed.length) return { quote: null, note: null };
-  const pick = allowed.slice(0, 5);
-  const day = Number(life.today.replace(/-/g, '')) || 0;
-  return { quote: pick[day % pick.length], note: null };
+  const notes = saidUnder(life.mine, 'self:').map(([day, words]) => ({ day, said: words, note: true as const })).reverse();
+  const next = nextOf<Quote | (typeof notes)[number]>(life.told, [...notes, ...kindLines(life, marks)], lineKey);
+  if (!next) return { quote: null, note: null };
+  return 'note' in next ? { quote: null, note: next.said } : { quote: next, note: null };
 }
 
 // ---------- a person ----------
@@ -960,8 +1005,10 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
   if (isFeeling(given)) return { kind: 'held', ...holding(life, marks), writeTo: writeTo(life, marks) };
   const alone = nameAlone(q, given) ?? (plainly && [plainly, firstOf(plainly), wordOf(plainly)].includes(given.trim().replace(/[?.!]+$/u, '')) ? plainly : null);
   if (alone) {
-    const [quote] = wordsFrom(life.theirs ?? life.pairs, alone, 1, hide);
-    if (!quote && hide && wordsFrom(life.theirs ?? life.pairs, alone, 1).length) return { kind: 'unknown', why: inCareSaid(alone, russian, 'all'), rest: show(all.filter((entry) => entry.kind === 'person')) };
+    const theirs = life.theirs ?? life.pairs;
+    // the newest of their kind words, and the next one when I type the name again
+    const quote = nextOf(life.told, wordsFrom(theirs, alone, LINES, hide).filter((one) => warmth(one.said) > 1), lineKey) ?? wordsFrom(theirs, alone, 1, hide)[0];
+    if (!quote && hide && wordsFrom(theirs, alone, 1).length) return { kind: 'unknown', why: inCareSaid(alone, russian, 'all'), rest: show(all.filter((entry) => entry.kind === 'person')) };
     return { kind: 'held', quote: quote ?? null, note: null, writeTo: marks.gone.has(alone) ? writeTo(life, marks) : [alone, ...writeTo(life, marks).filter((name) => name !== alone)].slice(0, 3) };
   }
   if (asksWhoToWrite(given)) return { kind: 'held', quote: null, note: null, writeTo: writeTo(life, marks), open: true };

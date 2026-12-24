@@ -9,6 +9,10 @@ import { gunzipSync } from 'node:zlib';
 import { records } from '../src/core/ask.ts';
 import { firstAnswer, lifeToAsk } from '../src/core/asked.ts';
 import { aboutDark, cameBack, unnamed, whoIsHe } from '../src/core/dark.ts';
+import { takesBack } from '../src/core/gentle.ts';
+import { warm } from '../src/core/good.ts';
+import { holding } from '../src/core/lead.ts';
+import { warmth } from '../src/core/people.ts';
 import { addDays } from '../src/core/dates.ts';
 import type { LeadLife, Reply } from '../src/core/lead.ts';
 import { buildLife } from '../src/core/life.ts';
@@ -177,4 +181,77 @@ test('a kind line from a time in care stays closed', () => {
   const care: Mine = { [mineKey.care('2024-03')]: 'yes' };
   const closed = aboutDark('Do I have friends?', at(care), marksOf(care));
   assert.ok(closed?.kind === 'answer' && closed.lines.length === 0);
+});
+
+/** One conversation, as the screen keeps it: what was shown while the app is open is remembered (known.ts: Told). */
+function talk(mine: Mine = {}, from = 0.3, given = pairs(files)) {
+  const at = { ...lifeToAsk({ life, files, notes: [], mine, today: '2026-12-24', name: 'Irene Brooks', records: all, pairs: given }), told: { from, lines: new Set<string>() } };
+  return async (question: string) => (await firstAnswer(question, at)).reply;
+}
+const kindLine = (reply: Reply) => (reply.kind === 'held' ? (reply.quote ? `${reply.quote.who}: ${reply.quote.said}` : reply.note) : null);
+
+test('one sad question after another brings another kind line each time, and so does the same one asked again', async () => {
+  for (const from of [0, 0.3, 0.55, 0.99]) {
+    const ask = talk({}, from);
+    const shown: (string | null)[] = [];
+    for (const question of ['Why am I so lonely?', 'Will it get better?', 'I feel sad', 'Why am I so lonely?', 'Почему мне грустно?']) shown.push(kindLine(await ask(question)));
+    assert.ok(shown.every(Boolean) && new Set(shown).size === 5, `${from}: ${shown.join(' | ')}`);
+    // more people than one, and what asks me something comes last
+    assert.ok(new Set(shown.map((line) => line?.split(':')[0])).size >= 4, shown.join(' | '));
+    assert.equal(shown.findIndex((line) => line?.endsWith('?')), 4, shown.join(' | '));
+    // all of them were shown: the one shown longest ago comes again
+    assert.equal(kindLine(await ask('Why me?')), shown[0]);
+  }
+});
+
+test('what says it passed takes turns too', async () => {
+  const ask = talk();
+  const said_ = [];
+  for (const question of ['Will it get better?', 'Will I be okay?', 'Will this pass?']) said_.push(said(await ask(question)));
+  assert.deepEqual(said_, ['My lowest months passed too: each time my mood was back to usual within 3 months.', 'Even my lowest months had good days: 6 of them.', 'My lowest months passed too: each time my mood was back to usual within 3 months.']);
+  const ru = talk();
+  await ru('Всё будет хорошо?');
+  assert.equal(said(await ru('Это пройдёт?')), 'Даже в самые тяжёлые месяцы у меня были хорошие дни: 6.');
+});
+
+test('"Do I have friends?" gives each their own words, never the same from two', async () => {
+  const ask = talk();
+  const words = async () => { const reply = await ask('Do I have friends?'); return reply.kind === 'answer' ? reply.lines.map(({ text }) => text.slice(text.indexOf('“'))) : []; };
+  const [first, second] = [await words(), await words()];
+  assert.ok(first.length === 2 && new Set(first).size === 2, first.join(' '));
+  assert.ok(second.length === 2 && new Set(second).size === 2 && second.join() !== first.join(), second.join(' '));
+});
+
+test('my own notes for a hard day come first, the newest before the older, then the kind lines', async () => {
+  const ask = talk({ 'self:2026-01-02': 'Call Anna and go outside', 'self:2026-08-09': 'It passed in May too' });
+  const shown = [];
+  for (const question of ['I feel sad', 'Why am I so lonely?', 'Will it get better?']) shown.push(kindLine(await ask(question)));
+  assert.deepEqual(shown.slice(0, 2), ['It passed in May too', 'Call Anna and go outside']);
+  assert.ok(/: /u.test(shown[2] ?? ''), String(shown[2]));
+});
+
+test('a name typed alone brings their next kind words when I type it again', async () => {
+  const ask = talk();
+  const [first, second] = [kindLine(await ask('Leo')), kindLine(await ask('Leo'))];
+  assert.ok(first?.startsWith('Leo Hart: ') && second?.startsWith('Leo Hart: ') && first !== second, `${first} | ${second}`);
+});
+
+test('a kind word taken back in the same breath is not a kind one: not on a hard day, not as something good', async () => {
+  const cruel = [
+    "I don't love you", "I don’t love you anymore", "I love you but it's over", "I love you, but I'm not in love with you", "Miss you but we can't be together", 'Honey, we need to talk', 'I miss you less every day', "I'm not proud of you", 'Nobody will ever love you', 'love you too much to stay',
+    'Congratulations, you ruined it', 'I used to miss you', 'I used to be so proud of you', "Sweetheart, I'm leaving you", 'Goodbye, darling', 'I will always love you, goodbye', 'I wish I could love you', 'You make it hard to love you', "Don't call me darling", 'Darling, I met somebody else',
+    'Я тебя не люблю', 'Я больше не люблю тебя', 'Люблю тебя, но нам лучше расстаться', 'Скучаю, но не вернусь', 'Никто тебя не любит', 'Милая, нам надо поговорить', 'Прощай, родная', 'Я люблю другую', 'Не называй меня милая',
+  ];
+  for (const line of cruel) assert.ok(warmth(line) === 0 && !warm(line), line);
+  for (const line of [
+    "I can't tell you how much I love you", "Don't forget I love you", 'Never forget how much I love you', "Can't wait to see you, love you", "I'm not going anywhere, love you", 'Love you no matter what', "I've never been so proud of you", "You don't know how much I love you",
+    "Happy birthday! I can't be there, but sending hugs", 'Left you some soup, love you', "It's not your fault, I love you", "It's late, go to sleep, love you", 'Good night, my dear', 'I wish you a happy birthday', 'Люблю тебя', 'Люблю, целую', 'Очень люблю!', 'Скучаю по тебе', 'Не забывай, что я тебя люблю',
+    'Уже поздно, спокойной ночи, целую', 'Ухожу на работу, целую', 'Горжусь тобой', 'Обнимаю крепко',
+  ]) assert.ok(warmth(line) >= 2 && !takesBack(line), line);
+  // said of coffee, not of me
+  assert.deepEqual(['Люблю кофе', 'Скучаю по Берлину'].map(warmth), [0, 0]);
+  // after a breakup, with nothing kinder in my chats, nothing is quoted at all
+  const only = cruel.map((line, i): Pair => ({ day: addDays('2026-11-01', i), person: 'Leo Hart', said: line, reply: 'ok' }));
+  const at = { ...lifeToAsk({ life, files, notes: [], mine: {}, today: '2026-12-24', name: 'Irene Brooks', records: all, pairs: only }), told: { from: 0, lines: new Set<string>() } };
+  assert.deepEqual(holding(at, marksOf({})), { quote: null, note: null });
 });
