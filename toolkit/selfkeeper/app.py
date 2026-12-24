@@ -15,9 +15,10 @@ import webbrowser
 from pathlib import Path
 
 try:  # installed with pip: part of the selfkeeper package
-    from . import macstore, selfkeeper
+    from . import macstore, sample, selfkeeper
 except ImportError:  # run as a script from this folder
     import macstore
+    import sample
     import selfkeeper
 
 
@@ -259,6 +260,18 @@ class FacesApi:
     def faces_hide(self, folder, person):
         return self._faces().hide(folder, person)
 
+    def faces_kept(self):
+        """Mac App Store version: whether there's anything for Delete all faces to delete."""
+        return macstore.on() and bool(macstore.kept_faces())
+
+    def faces_delete(self):
+        """Mac App Store version, where the faces are among the app's own files, out of sight."""
+        try:
+            macstore.delete_faces()
+        except OSError as error:
+            return {"error": f"The faces couldn't be deleted: {error}"}
+        return {"ok": True}
+
 
 class CollectApi:
     """Getting your data, for the window: the services' pages, exports waiting in Downloads, and iPhone backups."""
@@ -332,7 +345,7 @@ class CollectApi:
         """What went wrong, for the window. In the store version the folder a person opens is all the permission there is, so
         when macOS refuses one, it's opened again, and after that a copy of it."""
         if not macstore.on() or not isinstance(problem, self._modules()[1].Refused):
-            return str(problem)
+            return macstore.in_mac_words(problem)
         if what == "backups":
             self._keep("backups_folder", None)  # so that Find backups asks for the folder again
         self._refused[what] = self._refused.get(what, 0) + 1
@@ -410,7 +423,7 @@ class CollectApi:
             return {"error": f"The copy didn't finish: {error}"}
 
 
-class Api(FacesApi, CollectApi):
+class Api(FacesApi, CollectApi, sample.SampleApi):
     """What the window's page can ask Python to do. Each call runs in its own thread, so the window stays responsive."""
 
     def __init__(self):
@@ -471,13 +484,14 @@ class Api(FacesApi, CollectApi):
         except ImportError:
             import qr
             import send
-        if not self._life:
+        life = self._irene["life"] if self._irene else self._life
+        if not life:
             return {"error": "Make your page first."}
         if self._offer:
             self._offer.stop()
-        path = self._out.with_name("my-life.selfkeeper.json")
+        path = self._sample_file() if self._irene else self._out.with_name("my-life.selfkeeper.json")
         try:
-            path.write_text(json.dumps(selfkeeper.snapshot(self._life), ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+            path.write_text(json.dumps(selfkeeper.snapshot(life), ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
             self._offer = send.Offer(path)
         except OSError as error:
             return {"error": str(error)}
@@ -491,7 +505,7 @@ class Api(FacesApi, CollectApi):
             from . import ask
         except ImportError:
             import ask
-        write, found = None, self._records or []
+        write, found = None, (self._irene["records"] if self._irene else self._records) or []
         if mode == "ollama":
             write = lambda system, prompt: ask.ollama(system, prompt, value)  # noqa: E731
         elif mode == "gemini" and not macstore.on():  # the store version sends nothing to anyone
@@ -500,7 +514,7 @@ class Api(FacesApi, CollectApi):
         try:
             return {"text": ask.answer(found, question, write)}
         except Exception as error:  # a wrong key, Ollama not running, no connection
-            return {"error": str(error)}
+            return {"error": macstore.in_mac_words(error)}
 
 
 def store_start():
@@ -513,6 +527,7 @@ def store_start():
     macstore.restore()
     macstore.read_heic()
     selfkeeper.FACES_FILE, faces.PACKED = macstore.faces_file, macstore.packed_models()
+    macstore.say_it_for_a_mac(selfkeeper)
 
 
 def web_window():

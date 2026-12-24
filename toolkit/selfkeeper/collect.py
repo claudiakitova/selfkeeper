@@ -50,6 +50,7 @@ SERVICES = [
      "how": "Tick only Extended streaming history, then Request data."},
 ]
 NAMES = {service["key"]: service["name"] for service in SERVICES}
+OTHER_WORDS = {}  # service key → another "how", for the Mac App Store version (macstore.py)
 
 BY_NAME = [  # how each service names its download
     ("google", r"^takeout-\d{8}T\d{6}Z?(-\d+)*\.(zip|tgz)$"),
@@ -113,7 +114,8 @@ def services(state=None):
     """Every service, with the day you asked for your copy and the day it arrived, if you did."""
     state = load_state() if state is None else state
     asked, arrived = state.get("asked", {}), state.get("arrived", {})
-    return [dict(service, asked=asked.get(service["key"]), arrived=arrived.get(service["key"])) for service in SERVICES]
+    return [dict(service, how=OTHER_WORDS.get(service["key"], service["how"]), asked=asked.get(service["key"]), arrived=arrived.get(service["key"]))
+            for service in SERVICES]
 
 
 def mark_asked(key, on=True):

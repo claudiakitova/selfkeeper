@@ -65,6 +65,7 @@ except ImportError:  # dates still come from Takeout's .json files and from file
     Image = None
 
 FACES_FILE = None  # the Mac App Store version keeps the faces somewhere else (macstore.py)
+HOW_TO = "How to download each one: docs/download-your-data in the Selfkeeper repository."  # and says this in its own words
 PHOTO_TYPES = {".jpg", ".jpeg", ".png", ".heic", ".webp"}
 SAMPLE_MARKER = ".lifekeeper-sample"  # the made-up demo data has this file: left out unless you open that folder itself
 SKIP_DIRS = {"node_modules", "__pycache__", "site-packages", "venv", "$recycle.bin", "system volume information", "thumbs",
@@ -2144,7 +2145,7 @@ def render(life, title):
     hints = next_steps(life)
     if hints:
         body.append("<section id='next'><h2>What to add next</h2><ul>" + "".join(f"<li>{hint}</li>" for hint in hints) + "</ul>"
-                    "<p class=n>How to download each one: docs/download-your-data in the Selfkeeper repository.</p></section>")
+                    f"<p class=n>{HOW_TO}</p></section>")
     read, skipped = counted(life.read), counted(life.skipped)
     body.append(f"<footer><p>Read: {read or 'nothing yet'}.{(' Not read: ' + skipped + '.') if skipped else ''}</p>"
                 "<p>Made with Selfkeeper. Nothing left this computer.</p></footer>")

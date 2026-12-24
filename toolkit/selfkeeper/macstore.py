@@ -106,6 +106,46 @@ def packed_models():
     return Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / "selfkeeper" / "models"
 
 
+def kept_faces():
+    """Every file with faces in it: one for each exports folder they were ever looked for in."""
+    return sorted(collect.data_folder().glob("faces-*.sqlite3*"))
+
+
+def delete_faces():
+    """Every face picture, the numbers that describe it, and the names typed for them."""
+    for path in kept_faces():
+        path.unlink(missing_ok=True)
+
+
+def sample():
+    """The made-up exports inside the app (sample.py), or None if this copy has none."""
+    folder = Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / "selfkeeper" / "sample"
+    return folder.resolve() if folder.is_dir() else None
+
+
+# ---------- words ----------
+
+SERVICES = {  # what Get your data says of a service, for someone with a Mac and an iPhone
+    "whatsapp": "Every chat comes with the iPhone backup below. For one chat, open it on your iPhone → its name at the top → Export Chat, "
+                "then AirDrop the file to this Mac."}
+HOW_TO = "How to get each one: Get your data, at the top of Selfkeeper's window."  # at the end of the page
+SAID = (("the Apple Devices app, iTunes or Finder", "Finder"),
+        ("Start it, or install it from ollama.com.", "Open it, then ask again. My records works without it."))
+
+
+def say_it_for_a_mac(selfkeeper):
+    """Once at the start: no other systems' names, and no way that leads out of the app and nowhere."""
+    collect.OTHER_WORDS, selfkeeper.HOW_TO = SERVICES, HOW_TO
+
+
+def in_mac_words(problem):
+    """What went wrong, for the window. Only this version says it differently."""
+    text = str(problem)
+    for before, after in SAID if on() else ():
+        text = text.replace(before, after)
+    return text
+
+
 # ---------- iPhone photos ----------
 
 def read_heic():

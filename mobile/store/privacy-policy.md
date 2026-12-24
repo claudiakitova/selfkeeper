@@ -49,11 +49,19 @@ Your photos are never changed or deleted, and Selfkeeper doesn't keep copies of 
 
 ## Selfkeeper from the Mac App Store
 
-On a Mac, Selfkeeper reads the folders you choose and, if you turn on "Watch my Downloads folder", the names of the files there. If you ask it to, it copies messages and contacts from an iPhone backup or from Messages on your Mac into your exports folder, and it finds faces in your photos to group them by person. All of this happens on your Mac. Your page is saved in the folder you choose, and the faces are kept with the app's own files.
+On a Mac, Selfkeeper reads the folders you choose and, if you turn on "Watch my Downloads folder", the names of the files there and, in a zip it doesn't recognize, the names of the files inside. If you ask it to, it copies messages and contacts from an iPhone backup or from Messages on your Mac into your exports folder, and it finds faces in your photos to group them by person. All of this happens on your Mac. Your page is saved in the folder you choose, and the faces are kept with the app's own files, as described below.
 
 It sends nothing over the internet. Two things use your own network or computer, only when you choose them: Send to my phone offers your page to your phone over your Wi-Fi, without encryption, and "Model on this computer" asks Ollama, a separate program you may have on the same Mac.
 
 To delete it all, delete your page, your exports folder and the app, then the folder of the app's own files: in Finder, choose Go → Go to Folder and type ~/Library/Containers/io.github.claudiakitova.selfkeeper. The Mac download from selfkeeper.app also offers Google Gemini, which sends your question and the matching records to Google when you choose it. The App Store version doesn't have it.
+
+## Face data, in Selfkeeper from the Mac App Store
+
+Selfkeeper looks for faces only when you press Find faces, and only in the photos in the folder you chose. For each face it keeps a small picture of it, a row of numbers that describes it, which photo it's in, and the name you type for that person. It uses them for one thing: to put the photos of one person together, so that your page can show who was with you each month. It doesn't know who anyone is until you type a name.
+
+All of this stays on your Mac, with the app's own files. It's never sent to me or to anyone else, never shared and never used for anything else. The names you type are also on the page Selfkeeper makes for you. If you back up your Mac, the backup includes both.
+
+It's kept until you delete it. Delete all faces, beside Find faces, deletes every face picture, all the numbers and all the names you typed for them. A page made before still has those names, until you make it again. Your photos stay as they are.
 
 ## What it sends
 
