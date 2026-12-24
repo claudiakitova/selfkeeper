@@ -82,6 +82,14 @@ test('every question finds the same records, from its words and dates', async ()
   }
 });
 
+test('times as people type them, read as on the computer', () => {
+  assert.ok(want.times.length > 45);
+  for (const [question, years, months, spans, asked] of want.times) {
+    const read = datesIn(question, want.today);
+    assert.deepEqual([[...read.years].sort(), [...read.months].sort((a, b) => a - b), read.spans, askedTime(question, want.today)], [years, months, spans, asked], question);
+  }
+});
+
 test("a tester's everyday questions about Irene, as on the computer", async () => {
   const mine = await found;
   const today = '2026-12-13';

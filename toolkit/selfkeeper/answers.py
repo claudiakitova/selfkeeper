@@ -123,6 +123,18 @@ def leftover(reading, allowed=(), names=()):
     return [word for word in reading["own"] if word not in FILLER and word not in allowed and word not in name_words]
 
 
+# "How did my sleep change from 2024 to 2025?", "what's the difference between 2019 and 2023?", "как изменился мой сон".
+CHANGED = re.compile(r"\b(?:chang(?:e|ed|es|ing)|differ\w*)\b|(?<!\w)(?:измени|поменя|отлич|разниц)")
+CHANGED_WORDS = {"change", "changed", "changes", "changing", "differ", "differs", "different", "difference", "differences"}
+
+
+def only_changed(reading):
+    """Whether a question asks only how something changed: "how has my mood changed", not "how did I feel when I changed
+    jobs"."""
+    return bool(CHANGED.search(reading["text"])) and not [word for word in leftover(reading, CHANGED_WORDS | {"how", "как"})
+                                                          if not CHANGED.match(word)]
+
+
 # ---------- what the records say ----------
 
 def people(found):
@@ -496,12 +508,13 @@ def mood(found, reading):
     """The days I marked my mood in a time, by mood, and my best and lowest months of it by the average of their days
     (moods.py). "When was I happiest" with no time looks at every month."""
     text = reading["text"]
-    if "mood" not in reading["kinds"] or set(reading["kinds"]) - {"mood", "diary"} or reading["people"] or leftover(reading, {"how"}):
+    if "mood" not in reading["kinds"] or set(reading["kinds"]) - {"mood", "diary"} or reading["people"] \
+            or leftover(reading, CHANGED_WORDS | {"how"}):
         return None
     time = in_time(reading, found)
     if time is False:
         return None
-    if time is None and not re.search(r"\bwhen\s+was\s+i\b|\bhappiest\b|\bsaddest\b|\b(?:best|worst|hardest)\b", text):
+    if time is None and not re.search(r"\bwhen\s+was\s+i\b|\bhappiest\b|\bsaddest\b|\b(?:best|worst|hardest|changed?)\b", text):
         return None
     months = mood_months(found, time[1], time[2]) if time else mood_months(found)
     if not months:
@@ -545,9 +558,9 @@ def trend(found, reading):
     kinds = set(reading["kinds"])
     if kinds not in ({"sleep"}, {"steps"}) or reading["times"] or reading["vague"] or reading["people"]:
         return None
-    if not re.search(r"\b(?:worse|better|less|more|fewer|than|used\s+to|before|anymore|nowadays|compared?)\b", text):
+    if not re.search(r"\b(?:worse|better|less|more|fewer|than|used\s+to|before|anymore|nowadays|compared?|chang(?:e|ed|es|ing))\b", text):
         return None
-    if leftover(reading, {"worse", "better", "less", "fewer", "used", "before", "now", "nowadays", "anymore", "these", "days", "much"}):
+    if leftover(reading, CHANGED_WORDS | {"worse", "better", "less", "fewer", "used", "before", "now", "nowadays", "anymore", "these", "days", "much"}):
         return None
     sleep = kinds == {"sleep"}
     pattern = SLEEP if sleep else STEPS
@@ -648,9 +661,10 @@ def compare(found, reading):
     text = reading["text"]
     if len(reading["times"]) != 2 or reading["vague"] or reading["people"]:
         return None
-    if not re.search(r"\b(?:compar\w*|versus|vs|difference|differ)\b", text):
+    if not re.search(r"\b(?:compar\w*|versus|vs|differ\w*|chang(?:e|ed|es))\b", text):
         return None
-    if set(reading["kinds"]) - {"trip", "my note", "Keep note", "person", "messages"} or leftover(reading, {"how", "does", "do"}):
+    if set(reading["kinds"]) - {"trip", "my note", "Keep note", "person", "messages"} \
+            or leftover(reading, CHANGED_WORDS | {"how", "does", "do", "between"}):
         return None
     said, backing = [], []
     for label, first, last in sorted(reading["times"], key=lambda time: time[1]):
@@ -1459,14 +1473,17 @@ def what_said(record, russian=False):
         return f"поездка {ru.in_words([place_to(name) for name in where.split(', ')])}" if russian else f"my trip to {in_words(where.split(', '))}"
     if kind == "LinkedIn":
         return f"«{text}»" if russian else f"“{text}”"
-    return f"запись «{text[:40]}»" if russian else f"my {kind} “{text[:40]}”"
+    if len(text) > 45:
+        text = text[:40].rsplit(" ", 1)[0].rstrip(".,:;!?–- ") + "…"
+    return f"запись «{text}»" if russian else f"my {kind} “{text}”"
 
 
 def mood_at(found, reading):
     """How I felt around something I wrote about ("was I happy at my first design job?"): the mood of the months around
     that record (reading["anchor"], found by ask.summary), or that my mood diary doesn't reach back to then."""
     anchor = reading.get("anchor")
-    if not anchor or "mood" not in reading["kinds"] or reading["times"] or reading["people"]:
+    if not anchor or "mood" not in reading["kinds"] or reading["times"] or reading["people"] \
+            or only_changed(reading) and anchor["kind"] != "LinkedIn":
         return None
     span = kind_span(found, "mood")
     if not span:
@@ -1668,7 +1685,7 @@ def averages(found, reading):
     if kind not in ("sleep", "steps") or reading["people"] or reading["vague"] or len(reading["times"]) > 1:
         return None
     if (COMPARING_RU if russian else COMPARING).search(text) or re.search(r"\b(?:now|currently|nowadays|these\s+days|lately)\b", text) \
-            or re.search(B + r"(?:сейчас|теперь|нынче)", text):
+            or re.search(B + r"(?:сейчас|теперь|нынче)", text) or not reading["times"] and only_changed(reading):
         return None
     time = reading["times"][0] if reading["times"] else None
     values = daily(found, kind, time[1] if time else None, time[2] if time else None)
@@ -1744,7 +1761,7 @@ def compare_kind(found, reading):
     text, russian = reading["text"], reading.get("russian")
     if len(reading["times"]) != 2 or reading["vague"] or reading["people"]:
         return None
-    if not (COMPARING_RU if russian else COMPARING).search(text):
+    if not (COMPARING_RU if russian else COMPARING).search(text) and not CHANGED.search(text):
         return None
     kind = one_kind(reading)
     if kind is None:
@@ -1844,7 +1861,7 @@ def compare_kind(found, reading):
     if counted[0] == counted[1]:
         if russian:
             return f"{capital(labels[0])} и {labels[1]} поровну: по {ru.thousands_ru(counted[0])}.", backing
-        return f"The same {words_[0][1]} {labels[0]} and {labels[1]}: {counted[0]:,} each.", backing
+        return f"As many {words_[0][1]} {labels[0]} as {labels[1]}: {counted[0]:,} each.", backing
     more = 0 if counted[0] > counted[1] else 1
     if russian:
         return (f"Больше {words_[1][0]} {labels[more]}: {ru.thousands_ru(counted[more])}, а {labels[1 - more]} "
@@ -1991,17 +2008,25 @@ def where_trips(found, reading):
 # ---------- how many people ----------
 
 def how_many_people(found, reading):
-    """How many people I wrote with, overall or in a time, and the three I wrote with most. Group chats aren't people."""
+    """How many people I wrote with, overall or in a time, and the three I wrote with most. "Who did I talk to in 2021?" asks
+    for all of them, and gets the same answer; for the most, the last or the first of them it is another question. Group
+    chats aren't people."""
     text, russian = reading["text"], reading.get("russian")
     if russian:
-        if not re.search(B + r"(?:сколько|скольк)", text) or not re.search(B + r"(?:люд|человек|друз|контакт)", text):
-            return None
-    elif not re.search(r"\bhow\s+many\b|\bnumber\s+of\b", text) or not re.search(r"\b(?:people|persons?|friends|contacts)\b", text):
+        asks = re.search(B + r"(?:сколько|скольк)", text) and re.search(B + r"(?:люд|человек|друз|контакт)", text)
+        everyone = re.search(B + r"(?:кем|кому)(?!\w)", text) and re.search(B + "(?:" + "|".join(TALK_RU) + ")", text) \
+            and not re.search(B + r"(?:больше|чаще|меньше|реже|дольше|последн|перв|впервые|давно|перестал|не(?!\w))", text)
+    else:
+        asks = re.search(r"\bhow\s+many\b|\bnumber\s+of\b", text) and re.search(r"\b(?:people|persons?|friends|contacts)\b", text)
+        everyone = re.search(r"\bwhom?\s+(?:did|do|have|had|was|were|am)\s+i\s+(?:been\s+)?(?:text|messag|chat|talk|writ|wrote|spoke|speak)", text) \
+            and not re.search(r"\b(?:most|least|fewest|first|last|latest|longest|often|more|less|not|never)\b", text)
+    if not asks and not everyone:
         return None
     if reading["people"] or set(reading["kinds"]) - {"person", "messages"} or reading["vague"] or len(reading["times"]) > 1:
         return None
-    if (leftover_ru(reading, TALK_RU + ("друз", "контакт", "жизн")) if russian else
-            leftover(reading, {"text", "texted", "message", "messages", "chat", "chatted", "talk", "talked", "write", "wrote", "friends", "contacts", "life"})):
+    if (leftover_ru(reading, TALK_RU + ("друз", "контакт", "жизн", "кем", "кому")) if russian else
+            leftover(reading, {"text", "texted", "texting", "message", "messages", "messaged", "messaging", "chat", "chatted", "chatting", "talk", "talked",
+                               "talking", "write", "wrote", "writing", "written", "speak", "spoke", "speaking", "spoken", "friends", "contacts", "life"})):
         return None
     time = in_time(reading, found)
     if time is False:
@@ -2015,19 +2040,20 @@ def how_many_people(found, reading):
     if not wrote:
         return None
     order = sorted(wrote, key=lambda name: (-low[name], name))
-    top_ = order[:3]
+    top_, all_named = order[:3], len(order) <= 3
     if russian:
-        n = len(wrote)
-        number_ = ("не меньше чем с " if unsure else "с ") + many(n, "человеком", "людьми", "людьми")
+        number_ = ("не меньше чем с " if unsure else "с ") + many(len(wrote), "человеком", "людьми", "людьми")
         verb = past(reading, "я переписывалась", "я переписывался")
-        said = opening(time, f"{verb} {number_}." if verb else f"у меня переписка {number_}.")
+        said = opening(time, f"{verb} {number_}" if verb else f"у меня переписка {number_}")
         with_whom = all(ru.declines(name) for name in top_)
-        said += (" Больше всего с " if with_whom else " Больше всего сообщений: ") \
-            + ru.in_words([f"{ru.person_ru(name, 2 if with_whom else 0)} ({ru.thousands_ru(low[name])})" for name in top_]) + "."
+        said += ": " if all_named else ". Больше всего с " if with_whom else ". Больше всего сообщений: "
+        said += ru.in_words([f"{ru.person_ru(name, 2 if with_whom else 0)} "
+                             f"({ru.thousands_ru(low[name]) if n else many(low[name], 'сообщение', 'сообщения', 'сообщений')})" for n, name in enumerate(top_)]) + "."
     else:
         said = f"I wrote with {'at least ' if unsure else ''}{count(len(wrote), 'person', 'people')}"
-        said = f"{capital(during(time[0]))} {said}." if time else f"{said} in my chats."
-        said += " The most were " + in_words([f"{name} ({low[name]:,})" for name in top_]) + "."
+        said = f"{capital(during(time[0]))} {said}" if time else f"{said} in my chats"
+        said += ": " if all_named else ". The most were "
+        said += in_words([f"{name} ({f'{low[name]:,}' if n else count(low[name], 'message')})" for n, name in enumerate(top_)]) + "."
     return said, backing(order)
 
 
@@ -2182,10 +2208,14 @@ def work(found, reading):
     asked, russian = reading.get("asked") or reading["text"], reading.get("russian")
     if russian:
         asks = re.search(r"(?<!\w)(?:где\s+я\s+работа|кем\s+я\s+работа|мо(?:я|и)\s+работ)", asked)
+        moved = re.search(r"(?<!\w)(?:сменил|поменял|менял)[аи]?\s+работу", asked) and not re.search(r"(?<!\w)(?:почему|зачем)|\w{3}.*(?<!\w)когда(?!\w)", asked)
     else:
         asks = re.search(r"\bwhere\s+(?:do|did)\s+i\s+work\b|\bwhere\s+(?:am|was)\s+i\s+working\b|\bwhat\s+(?:is|was)\s+my\s+job\b|\bmy\s+jobs\b"
                          r"|\bwhat\s+do\s+i\s+do\s+for\s+(?:a\s+)?(?:living|work)\b", asked)
-    if not asks or reading["people"] or reading["times"]:
+        # "when did I change jobs": since when I have this one. "Was I happy when I changed jobs" is about my mood
+        moved = re.search(r"\b(?:did|have|had)\s+i\s+(?:(?:ever|last|first|just|really|actually)\s+)*(?:change|changed|switch|switched)\s+(?:my\s+)?jobs?\b", asked) \
+            and not re.search(r"\bwhy\b", asked)
+    if not (asks and not reading["times"] or moved) or reading["people"]:
         return None
     lines = [record for record in found if record["kind"] == "LinkedIn" and (STARTED.match(record["text"]) or LEFT.match(record["text"]))]
     jobs = []
@@ -2403,8 +2433,8 @@ def whole_time(found, reading):
         year = reading["today"] // 12 - (reading["today"] % 12 < 2)
         time = (str(year), year * 12, year * 12 + 11)
     label, first, last = time
-    year_long = first % 12 == 0 and last == first + 11
-    if not year_long and (A_DAY.search(asked) or not MONTH_OR_SEASON.search(asked)):
+    whole_years = first % 12 == 0 and last % 12 == 11
+    if not whole_years and (A_DAY.search(asked) or not MONTH_OR_SEASON.search(asked)):
         return None  # a day, a week or a holiday
     lived = []
     for record in found:
@@ -2431,7 +2461,8 @@ def whole_time(found, reading):
     records = mine + [trip["record"] for trip in went] + [record for _, record in lived] + (wrote or taken)
     homes_ = list(dict.fromkeys(place for place, _ in lived))
     longest = max(went, key=lambda trip: trip["days"]) if len(went) > 3 else None
-    month = lambda trip, names: names[months_of(trip["record"]["day"])[0] % 12]  # noqa: E731
+    its_year = lambda trip: f" {trip['record']['day'][:4]}" if last - first > 11 else ""  # noqa: E731  months of more than one year
+    month = lambda trip, names: names[months_of(trip["record"]["day"])[0] % 12] + its_year(trip)  # noqa: E731
     if russian:
         parts_ = []
         if homes_:
@@ -2737,12 +2768,12 @@ def how_many_ru(found, reading):
 def mood_ru(found, reading):
     text = reading["text"]
     if "mood" not in reading["kinds"] or set(reading["kinds"]) - {"mood", "diary"} or reading["people"] \
-            or leftover_ru(reading, ("настроен", "чувств", "счастлив", "грустн", "лучш", "худш", "трудн", "тяжел", "плох", "хорош")):
+            or leftover_ru(reading, ("настроен", "чувств", "счастлив", "грустн", "лучш", "худш", "трудн", "тяжел", "плох", "хорош", "измени", "поменя")):
         return None
     time = in_time(reading, found)
     if time is False:
         return None
-    if time is None and not re.search(B + r"(?:когда|счастлив\w*\s+всего|сам[аыо]|лучш|худш|трудн|тяжел|грустн)", text):
+    if time is None and not re.search(B + r"(?:когда|счастлив\w*\s+всего|сам[аыо]|лучш|худш|трудн|тяжел|грустн|измени|поменя)", text):
         return None
     months = mood_months(found, time[1], time[2]) if time else mood_months(found)
     if not months:
@@ -2755,10 +2786,10 @@ def trend_ru(found, reading):
     kinds = set(reading["kinds"])
     if kinds not in ({"sleep"}, {"steps"}) or reading["times"] or reading["vague"] or reading["people"]:
         return None
-    if not re.search(B + r"(?:хуже|лучше|меньше|больше|раньше|прежде|теперь|сейчас|стал|чем)(?!\w)", text):
+    if not re.search(B + r"(?:(?:хуже|лучше|меньше|больше|раньше|прежде|теперь|сейчас|стал|чем)(?!\w)|измени|поменя)", text):
         return None
     if leftover_ru(reading, ("хуже", "лучше", "меньше", "больше", "раньше", "прежде", "теперь", "сейчас", "стал", "чем", "сплю",
-                             "спать", "хожу", "гуляю", "шаг", "нынче")):
+                             "спать", "хожу", "гуляю", "шаг", "нынче", "измени", "поменя")):
         return None
     sleep = kinds == {"sleep"}
     pattern = SLEEP if sleep else STEPS
@@ -2821,10 +2852,10 @@ def compare_ru(found, reading):
     text = reading["text"]
     if len(reading["times"]) != 2 or reading["vague"] or reading["people"]:
         return None
-    if not re.search(B + r"(?:сравн|отлича|разниц|против)", text):
+    if not re.search(B + r"(?:сравн|отлича|разниц|против|измени|поменя)", text):
         return None
     if set(reading["kinds"]) - {"trip", "my note", "Keep note", "person", "messages"} \
-            or leftover_ru(reading, ("сравн", "отлича", "разниц", "против", "как", "чем")):
+            or leftover_ru(reading, ("сравн", "отлича", "разниц", "против", "как", "чем", "измени", "поменя", "межд")):
         return None
     said, backing = [], []
     for _, first, last in sorted(reading["times"], key=lambda time: time[1]):
@@ -2876,16 +2907,31 @@ def summarize(found, reading):
         asked    the whole question casefolded, short forms written out, with its times and kind phrases still in it
 
     "alone" in the answer says the sentence stands alone: it says the records don't know, and none are shown under it.
+
+    "How many trips did I take in 2021 and 2022?" gets a sentence for each time, when every one of them has one.
     """
-    if reading.get("russian"):
-        shapes = SHAPES_RU
-    elif re.search(r"[а-яё]", reading["text"]):
+    russian = reading.get("russian")
+    if not russian and re.search(r"[а-яё]", reading["text"]):
         return None  # an English question with Russian words in it: no shape reads it
-    else:
-        shapes = SHAPES
-    for shape in shapes:
-        found_ = shape(found, reading)
-        if found_:
-            text, records, *alone = found_
-            return {"text": text, "records": records, "alone": bool(alone and alone[0])}
-    return None
+
+    def first_shape(reading):
+        for shape in SHAPES_RU if russian else SHAPES:
+            found_ = shape(found, reading)
+            if found_:
+                text, records, *alone = found_
+                return {"text": text, "records": records, "alone": bool(alone and alone[0])}
+        return None
+
+    said = first_shape(reading)
+    if said or reading["vague"] or len(reading["times"]) not in (2, 3) \
+            or (COMPARING_RU if russian else COMPARING).search(reading["text"]) or CHANGED.search(reading["text"]):
+        return said
+    each = [first_shape({**reading, "times": [time]}) for time in sorted(reading["times"], key=lambda time: time[1])]
+    if not all(each) or any(one["alone"] for one in each):
+        return None
+    texts = [one["text"] for one in each]
+    ending = re.search(r"; [^;.]+\.$", texts[0])  # "my data doesn't say who wrote how many" is said once, at the end
+    if ending and all(text.endswith(ending.group()) for text in texts):
+        texts = [text[:-len(ending.group())] + "." for text in texts[:-1]] + texts[-1:]
+    records = {id(record): record for one in each for record in one["records"]}
+    return {"text": " ".join(texts), "records": list(records.values()), "alone": False}

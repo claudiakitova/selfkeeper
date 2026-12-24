@@ -355,7 +355,7 @@ test('where the numbers allow, one sentence instead of a list, as on the compute
     ["в каком году я была в Лиссабоне", "Я была в Лиссабоне 2 раза: 13–21 августа 2021 и 2–7 июля 2022."],
     ["when did I meet Leo", "On Mar 14, 2021, my note says: “Met Leo: At Anna's birthday party.”"],
     ["when did I get my cat", "On Mar 9, 2024, my note says: “Adopted Pixel the cat.”"],
-    ["how many ppl did i text in 2023", "In 2023 I wrote with 6 people. The most were Anna Berg (174), Leo Hart (163) and Grandpa (129)."],
+    ["how many ppl did i text in 2023", "In 2023 I wrote with 6 people. The most were Anna Berg (174 messages), Leo Hart (163) and Grandpa (129)."],
     ["what was my mood in March 2023", "In March 2023 I marked my mood on 14 days, mostly good."],
     ["was I happy in 2024", "In 2024 I marked my mood on 168 days: 18 were very good, 69 good, 44 okay, 33 bad and 4 awful. My best months were Aug 2024, May 2024 and Jun 2024, and my lowest were Jan 2024, Nov 2024 and Dec 2024."],
   ];
@@ -382,7 +382,7 @@ test('every sentence in the question\'s language, with Russian cases, family wor
     ["у кого скоро день рождения", "Ближайшие дни рождения: у Anna 13 марта, у мамы 9 мая и у дедушки 18 июня."],
     ["откуда дедушка", "В моих данных нет, откуда дедушка."],
     ["с кем я давно не общалась", "Дольше всего у меня нет переписки с Daniel Ross: последнее сообщение 25 июня 2024. Групповые чаты не учитываются."],
-    ["сколько людей я писала в 2023", "В 2023 году я переписывалась с 6 людьми. Больше всего с Anna Berg (174), Leo Hart (163) и дедушкой (129)."],
+    ["сколько людей я писала в 2023", "В 2023 году я переписывалась с 6 людьми. Больше всего с Anna Berg (174 сообщения), Leo Hart (163) и дедушкой (129)."],
   ];
   for (const [question, sentence] of said) assert.equal(summary(mine, question, TODAY)?.text, sentence, question);
   assert.deepEqual(notice(mine, 'что я делала вчера', TODAY), {

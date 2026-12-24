@@ -553,7 +553,9 @@ class Answers(unittest.TestCase):
             "в каком году я была в Лиссабоне": "Я была в Лиссабоне 2 раза: 13–21 августа 2021 и 2–7 июля 2022.",
             "when did I meet Leo": "On Mar 14, 2021, my note says: “Met Leo: At Anna's birthday party.”",
             "when did I get my cat": "On Mar 9, 2024, my note says: “Adopted Pixel the cat.”",
-            "how many ppl did i text in 2023": "In 2023 I wrote with 6 people. The most were Anna Berg (174), Leo Hart (163) and Grandpa (129).",
+            "how many ppl did i text in 2023": "In 2023 I wrote with 6 people. The most were Anna Berg (174 messages), Leo Hart (163) and Grandpa (129).",
+            "Who did I talk to in 2021?": "In 2021 I wrote with 5 people. The most were Leo Hart (390 messages), Grandpa (172) and Anna Berg (169).",
+            "Who did I write to in the 2010s?": "From 2010 to 2019 I wrote with 2 people: Anna Berg (192 messages) and Mom (113).",
             # 18. the days I marked my mood, as a person would say it
             "what was my mood in March 2023": "In March 2023 I marked my mood on 14 days, mostly good.",
             "was I happy in 2024": "In 2024 I marked my mood on 168 days: 18 were very good, 69 good, 44 okay, 33 bad and 4 awful. "
@@ -582,7 +584,8 @@ class Answers(unittest.TestCase):
             "у кого скоро день рождения": "Ближайшие дни рождения: у Anna 13 марта, у мамы 9 мая и у дедушки 18 июня.",
             "откуда дедушка": "В моих данных нет, откуда дедушка.",
             "с кем я давно не общалась": "Дольше всего у меня нет переписки с Daniel Ross: последнее сообщение 25 июня 2024. Групповые чаты не учитываются.",
-            "сколько людей я писала в 2023": "В 2023 году я переписывалась с 6 людьми. Больше всего с Anna Berg (174), Leo Hart (163) и дедушкой (129).",
+            "сколько людей я писала в 2023": "В 2023 году я переписывалась с 6 людьми. Больше всего с Anna Berg (174 сообщения), Leo Hart (163) и дедушкой (129).",
+            "с кем была переписка в 2019": "В 2019 году у меня переписка с 2 людьми: Anna Berg (192 сообщения) и мамой (113).",
         }
         for question, sentence in said.items():
             self.assertEqual(self.summary(question), sentence, question)
@@ -601,6 +604,33 @@ class Answers(unittest.TestCase):
         shown = ask.answer(self.found, "skolko soobshenii ot dedushki", today=TODAY)
         self.assertTrue(shown.startswith('Read "skolko" as "сколько".'), shown)
         self.assertIn("From your numbers (no AI was used): Мы с дедушкой написали друг другу 821 сообщение", shown)
+
+    def test_two_times_in_one_question_and_how_things_changed(self):
+        said = {
+            "How many trips did I take from 2019 to 2021?": "I went on 2 trips from 2019 to 2021. The latest was to Lisbon and Sintra (Portugal), "
+                                                            "Aug 13 to 21, 2021, 9 days.",
+            "How many messages did I send Anna between 2020 and 2022?": "From 2020 to 2022 Anna Berg and I wrote 560 messages to each other; "
+                                                                        "my data doesn't say who wrote how many.",
+            "How did I sleep in 2024 and 2025?": "In 2024 I slept 7 h 7 min a night on average. My best month was Nov 2024 (7 h 34 min), and my worst was "
+                                                 "May 2024 (5 h 46 min). In 2025 I slept 7 h 19 min a night on average. My best month was Jan 2025 "
+                                                 "(7 h 24 min), and my worst was May 2025 (7 h 12 min).",
+            "Did I sleep better in 2024 or 2025?": "In 2024 I slept 7 h 7 min a night on average, and in 2025 7 h 19 min.",
+            "Did I go on more trips in 2021 or 2022?": "As many trips in 2021 as in 2022: 1 each.",
+            "How has my sleep changed?": "In my latest 3 months with a sleep record, Apr 2025 to Jun 2025, I slept 7 h 16 min a night on average. In the 15 "
+                                         "months with a record before that, Jan 2024 to Mar 2025, I slept 7 h 10 min. That is about the same as before.",
+            "How did my mood change from 2023 to 2024?": "About the same: 94 of the 168 days I marked were good or better in 2023, and 87 of 168 in 2024.",
+            "How are 2024 and 2025 different?": "In 2024 my records have no trips, 1 note, 3 posts and 666 messages. "
+                                                "In 2025 my records have 1 trip, 2 notes, 3 posts and 459 messages.",
+            "When did I change jobs?": "LinkedIn says I work at Lumen Studio as Senior Designer, since Jun 2024. Before that: Studio Kran and Corner Books.",
+            "Was I happy when I changed jobs?": "Around “Started as Senior Designer at Lumen Studio” (Jun 2024), my mood was most often good: "
+                                                "I marked it on 14 days in June 2024.",
+            "Was I happy when Pixel came?": "Around my note “Adopted Pixel the cat” (Mar 9, 2024), my mood was most often good: I marked it on 14 days in March 2024.",
+            "Как изменилось моё настроение с 2023 по 2024?": "Примерно одинаково: в 2023 году «хорошо» или лучше было 94 из 168 отмеченных дней, в 2024 году 87 из 168.",
+            "Чем 2024 отличается от 2025?": "В 2024 году в моих записях 1 заметка, 3 поста и 666 сообщений, поездок нет. "
+                                            "В 2025 году в моих записях 1 поездка, 2 заметки, 3 поста и 459 сообщений.",
+        }
+        for question, sentence in said.items():
+            self.assertEqual(self.summary(question), sentence, question)
 
     def test_holidays_are_times(self):
         spans = lambda question, day=TODAY: ask.dates_in(question, day)[2]  # noqa: E731

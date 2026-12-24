@@ -442,14 +442,42 @@ SEASONS_RU = {"зим": 12, "весн": 3, "лет": 6, "осен": 9}
 NUMBERS = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
            "один": 1, "одну": 1, "два": 2, "две": 2, "пару": 2, "три": 3, "четыре": 4, "пять": 5, "шесть": 6, "семь": 7,
            "восемь": 8, "девять": 9, "десять": 10}
-SEASON = r"(winter|spring|summer|fall|autumn)"
+SEASONS_SAID = r"winter|spring|summer|fall|autumn"
+SEASON = "(" + SEASONS_SAID + ")"
 COUNT = r"([0-9]{1,2}|(?:a\s+)?couple(?:\s+of)?|an?|one|two|three|four|five|six|seven|eight|nine|ten)"
 COUNT_RU = r"([0-9]{1,2}|один|одну|два|две|пару|три|четыре|пять|шесть|семь|восемь|девять|десять)"
 # Each pattern with the kind of time it names. They are read in this order and taken out of the question, so a longer
 # phrase ("the summer before last") goes before a shorter one inside it ("in the summer").
-HOLIDAY = r"(christmas\s+eve|christmas|new\s+year['’]?s\s+eve|new\s+year(?:['’]?s)?(?:\s+day)?|easter|halloween|thanksgiving)"
+HOLIDAYS_SAID = r"christmas\s+eve|christmas|new\s+year['’]?s\s+eve|new\s+year(?:['’]?s)?(?:\s+day)?|easter|halloween|thanksgiving"
+HOLIDAY = "(" + HOLIDAYS_SAID + ")"
 HOLIDAY_RU = r"(рождеств\w*|нов(?:ый|ым|ого)\s+год\w*)"
+MONTHS_SAID = (r"january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sept|sep|october|oct|"
+               r"november|nov|december|dec")
+MONTHS_SAID_RU = (r"(?:январ|феврал|апрел|июн|июл|сентябр|октябр|ноябр|декабр)(?:ь|я|е|ю|ем|ём)|ма(?:й|я|е|ю|ем)|"
+                  r"(?:март|август)(?:а|е|у|ом)?")
+OF_MONTHS_RU = r"(?:январ|феврал|апрел|ма|июн|июл|сентябр|октябр|ноябр|декабр)я|(?:март|август)а"
+YEAR = r"((?:19|20)[0-9]{2})"
+YEAR_RU = YEAR + r"(?:\s+(?:годом|года|году|год|г\.?))?"
+ON_DAY = r"\s+(?:the\s+)?[0-9]{1,2}(?:st|nd|rd|th)?"
+# Where a stretch of time starts or ends: "April 2024", "April" or "2024". A day is read as its month.
+TURN = r"(?:(" + MONTHS_SAID + r")(?:" + ON_DAY + r")?(?:,?\s+(?:of\s+)?" + YEAR + r")?|" + YEAR + r")"
+TURN_RU = r"(?:(?:[0-9]{1,2}\s+)?(" + MONTHS_SAID_RU + r")(?:\s+" + YEAR_RU + r")?|" + YEAR_RU + r")"
 EVERYDAY_DATES = [(kind, re.compile(pattern)) for kind, pattern in (
+    ("stretch", r"\b(?:(from|between)\s+)?" + TURN + r"(?:\s*[-–—]\s*|\s+(to|till|until|through|and)\s+)(?:" + TURN
+     + r"|(now|today|(?:the\s+)?present))\b"),                                               # from 2019 to 2021, April-June 2025
+    ("stretch", r"(?<!\w)(?:(с|со|от|между)\s+)?" + TURN_RU + r"(?:\s*[-–—]\s*|\s+(по|до|и)\s+)(?:" + TURN_RU
+     + r"|(сейчас|сегодня))(?:\s+(?:годы|годах|годов|годами|гг\.?))?(?!\w)"),                # с апреля по июнь 2025
+    ("since month", r"\bsince\s+(?:(?:early|late|mid)\s+)?(" + MONTHS_SAID + r")(?:" + ON_DAY + r")?(?:,?\s+(?:of\s+)?"
+     + YEAR + r")?\b"),                                                                       # since May 2023
+    ("since month", r"(?<!\w)с\s+(?:(?:начала|середины|конца)\s+)?(" + OF_MONTHS_RU + r")(?:\s+" + YEAR_RU
+     + r")?(?!\w)(?!\s+(?:по|до)\s)"),                                                       # с мая 2023 года
+    ("since last", r"\bsince\s+(?:the\s+)?last\s+(year|month|week|" + SEASONS_SAID + "|" + MONTHS_SAID + r")\b"),  # since last summer
+    ("since last", r"(?<!\w)с\s+прошл(?:ого|ой)\s+(год(?=а)|месяц(?=а)|недел(?=и)|зим(?=ы)|весн(?=ы)|лет(?=а)|осен(?=и)|"
+     + OF_MONTHS_RU + r")\w?(?!\w)"),                                                         # с прошлого лета
+    ("after", r"\bafter\s+" + YEAR + r"\b"),                                                  # after 2022: from 2023 on
+    ("after", r"(?<!\w)после\s+" + YEAR_RU + r"(?!\w)"),
+    ("decade", r"\b(?:in\s+)?(?:the\s+)?((?:19|20)[0-9]0)['’]?s\b"),                          # in the 2010s
+    ("decade", r"(?<!\w)(?:в\s+)?((?:19|20)[0-9]0)-?(?:е|х|ые|ых)(?:\s+год(?:ы|ах|ов))?(?!\w)"),  # в 2010-х
     ("holiday year", r"\b" + HOLIDAY + r"\s+(?:of\s+)?((?:19|20)[0-9]{2})\b"),                 # Christmas 2023
     ("last holiday", r"\b(last|this)\s+" + HOLIDAY + r"\b"),                                    # last Christmas
     ("any holiday", r"\b" + HOLIDAY + r"\b"),                                                   # at Christmas: any year's
@@ -466,12 +494,13 @@ EVERYDAY_DATES = [(kind, re.compile(pattern)) for kind, pattern in (
     ("day", r"\b(yesterday|today)\b"),
     ("season year", r"\b(?:in\s+)?(?:the\s+)?" + SEASON + r"\s+(?:of\s+)?((?:19|20)[0-9]{2})\b"),  # in the summer of 2023
     ("season year", r"\b(?:in\s+)?(?:the\s+)?" + SEASON + r"\s+(?:of\s+)?['’]?([0-9]{2})\b"),    # summer 22, summer '22
+    ("season year", r"\b(?:in\s+(?:the\s+)?|the\s+)" + SEASON + r"\s+in\s+" + YEAR + r"\b"),    # in summer in 2023
     ("last season", r"\b(?:in\s+)?(last|this)\s+" + SEASON + r"\b"),                          # last summer, this winter
     ("last year", r"\b(?:in\s+)?(last|this)\s+(year|month)\b"),                                # last year, this month
     ("ago", r"\b" + COUNT + r"\s+(years?|months?)\s+ago\b"),                                   # 3 years ago, a couple of years ago
     ("season before last", r"(?<!\w)позапрошл\w*\s+(зим|весн|лет|осен)\w*"),                   # позапрошлым летом
     ("before last", r"(?<!\w)(?:в\s+)?позапрошл\w*\s+(год|месяц)\w*"),                        # в позапрошлом году
-    ("since", r"(?<!\w)с\s+((?:19|20)[0-9]{2})(?:\s+(?:года|г\.?))?(?!\w)"),                   # с 2023 года
+    ("since", r"(?<!\w)с\s+((?:19|20)[0-9]{2})(?:\s+(?:года|г\.?))?(?!\w)(?!\s+(?:по|до)\s)"),  # с 2023 года
     ("recently", r"(?<!\w)(?:недавно|в\s+последнее\s+время)(?!\w)"),
     ("week", r"(?<!\w)(?:на\s+)?(прошл\w*|эт\w*)\s+недел\w*"),                                 # на прошлой неделе
     ("day", r"(?<!\w)(вчера|сегодня)(?!\w)"),
@@ -481,6 +510,53 @@ EVERYDAY_DATES = [(kind, re.compile(pattern)) for kind, pattern in (
     ("season year", r"(?<!\w)(зим|весн|лет|осен)\w*\s+((?:19|20)?[0-9]{2})(?:\s+(?:года|г\.?))?(?!\w)"),  # весной 2024, летом 22
     ("any year", r"\b(?:in\s+(?:the\s+)?)" + SEASON + r"\b|(?<!\w)(летом|зимой|весной|осенью)(?!\w)"),  # in summer, летом
 )]
+
+
+# Two times held against each other are no stretch: "how did my sleep change from 2024 to 2025".
+AGAINST = re.compile(r"\b(?:chang(?:e|ed|es|ing)|compar\w*|differ\w*|versus|vs)\b|(?<!\w)(?:измен|помен|сравн|отлич|разниц|против)")
+MONTH_STEMS_RU = ("январ", "феврал", "март", "апрел", "ма", "июн", "июл", "август", "сентябр", "октябр", "ноябр", "декабр")
+
+
+def month_named(word):
+    """The number of a month in any of its forms: "sept" is 9, "апрелем" is 4."""
+    return MONTHS.get(word) or next(n for n, start in enumerate(MONTH_STEMS_RU, 1) if word.startswith(start))
+
+
+# A month, a season or a holiday beside its year said as of today: "in April last year", "Christmas two years ago", "last
+# year in summer".
+NAMED = r"(" + MONTHS_SAID + "|" + SEASONS_SAID + "|" + HOLIDAYS_SAID + r")"
+NAMED_RU = r"(" + MONTHS_SAID_RU + r"|зим(?:а|ы|е|у|ой)|весн(?:а|ы|е|у|ой)|лет(?:о|а|у|ом|е)|осен(?:ь|и|ью))"
+YEAR_BACK = r"(?:(last|this)\s+year|(?:the\s+)?year\s+(before)\s+last|" + COUNT + r"\s+years?\s+ago)"
+YEAR_BACK_RU = r"(?:(?:в\s+)?(прошл|позапрошл|эт)\w*\s+год[ау]|(?:" + COUNT_RU + r"\s+)?(?:год|года|лет)\s+назад)"
+NAMED_THEN_BACK = re.compile(
+    r"\b((?:in|the|of|on|at|around|during|over|for|since|until|till|before|after|from|to|and|or|between|early|late|mid|was|my)\s+)?"
+    + NAMED + r"(" + ON_DAY + r")?,?\s+(?:(?:of|in)\s+)?" + YEAR_BACK + r"\b")
+BACK_THEN_NAMED = re.compile(
+    r"\b(?:in\s+)?" + YEAR_BACK + r",?\s+((?:in|on|at|around|during|over|for|since|from|between)\s+(?:(?:the|early|late|mid)\s+)*)"
+    + NAMED + r"(" + ON_DAY + r")?\b")
+NAMED_THEN_BACK_RU = re.compile(r"(?<!\w)" + NAMED_RU + r"\s+" + YEAR_BACK_RU + r"(?!\w)")
+BACK_THEN_NAMED_RU = re.compile(
+    r"(?<!\w)" + YEAR_BACK_RU + r",?\s+((?:(?:в|во|на|с|до|после|начале|середине|конце)\s+)*)" + NAMED_RU + r"(?!\w)")
+
+
+def years_written(lowered, year):
+    """A casefolded question with the year written out beside a month, a season or a holiday, `year` being this one: "in april
+    last year" becomes "in april 2025", "last year in summer" becomes "in summer 2025"."""
+    def back(which, before, count):
+        if which:
+            return year - {"last": 1, "прошл": 1, "позапрошл": 2}.get(which, 0)
+        return year - (2 if before else how_many(count or ""))
+
+    def named_first(match):
+        opener, name, day, which, before, count = match.groups()
+        if name in ("may", "fall") and not opener:
+            return match.group()  # "did I fall last year": the verb
+        return f"{opener or ''}{name}{day or ''} {back(which, before, count)}"
+
+    lowered = NAMED_THEN_BACK.sub(named_first, lowered)
+    lowered = BACK_THEN_NAMED.sub(lambda m: f"{m[4]}{m[5]}{m[6] or ''} {back(m[1], m[2], m[3])}", lowered)
+    lowered = NAMED_THEN_BACK_RU.sub(lambda m: f"{m[1]} {back(m[2], None, m[3])}", lowered)
+    return BACK_THEN_NAMED_RU.sub(lambda m: f"{m[3]}{m[4]} {back(m[1], None, m[2])}", lowered)
 
 
 def easter(year):
@@ -533,10 +609,12 @@ def everyday_dates(lowered, today=None):
     left out), as spans of months ("2026-06", "2026-08"), plus the months of a season named without a year ("in summer"),
     and the question without them. "Last summer" is the latest summer that has ended, "two summers ago" the one before
     it; "this summer" is the one going on, or the latest one this year. "In the last 3 years", "since 2023" and
-    "recently" (the last 3 months) run up to this month; "last week", "yesterday" and "today" are the month they fall in."""
+    "recently" (the last 3 months) run up to this month; "last week", "yesterday" and "today" are the month they fall in.
+    "From April to June 2025" is one span, and "from April to June" the months between of no year in particular."""
     day = str(today or date.today())[:10]
     now = int(day[:4]) * 12 + int(day[5:7]) - 1
     spans, months = [], set()
+    lowered = years_written(lowered, now // 12)
 
     def season(start, last):
         begun = (now // 12) * 12 + start - 1  # this year's
@@ -550,10 +628,57 @@ def everyday_dates(lowered, today=None):
         then = date.fromisoformat(day) - timedelta(days=days_back)
         return then.year * 12 + then.month - 1
 
+    def since(month, year):
+        """From a month up to now: the latest one that has begun when no year is named."""
+        begun = (int(year) if year else now // 12) * 12 + month - 1
+        return min(begun if year or begun <= now else begun - 12, now), now
+
+    def stretch(month, year, until, end):
+        """From one month and year to another. A month or a year left out: from January, to December, and "November to
+        February 2025" starts the year before."""
+        if year and end and int(year) * 12 + (month or 1) > int(end) * 12 + (until or 12):
+            month, year, until, end = until, end, month, year  # "from 2021 to 2019"
+        month, until = month or 1, until or 12
+        length = (until - month) % 12
+        if not end:
+            return int(year) * 12 + month - 1, int(year) * 12 + month - 1 + length
+        close = int(end) * 12 + until - 1
+        return int(year) * 12 + month - 1 if year else close - length, close
+
     def found(match, kind):
         groups = match.groups()
         last = bool(groups) and (groups[0] or "").startswith(("last", "прошл"))
-        if kind == "holiday year":
+        if kind == "stretch":
+            opener, month, year, alone, joined_by, until, end, end_alone, up_to_now = groups
+            if joined_by and (AGAINST.search(lowered) or joined_by in ("and", "и") and opener not in ("between", "между")):
+                return match.group()  # "April and June": two times, each on its own
+            month, until = month and month_named(month), until and month_named(until)
+            year, end = year or alone, end or end_alone
+            if up_to_now:
+                spans.append(since(month or 1, year))
+            elif year or end:
+                spans.append(stretch(month, year, until, end))
+            else:
+                months.update((month - 1 + step) % 12 + 1 for step in range((until - month) % 12 + 1))
+        elif kind == "since month":
+            spans.append(since(month_named(groups[0]), groups[1]))
+        elif kind == "since last":
+            start = SEASONS.get(groups[0]) or SEASONS_RU.get(groups[0])
+            if start:
+                spans.append((season(start, True)[0], now))
+            elif groups[0] in ("year", "год"):
+                spans.append((now // 12 * 12 - 12, now))
+            elif groups[0] in ("month", "месяц"):
+                spans.append((now - 1, now))
+            else:
+                spans.append((month_of(7), now) if groups[0] in ("week", "недел") else since(month_named(groups[0]), None))
+        elif kind == "after":
+            if int(groups[0]) >= now // 12:
+                return match.group()
+            spans.append((int(groups[0]) * 12 + 12, now))
+        elif kind == "decade":
+            spans.append((int(groups[0]) * 12, int(groups[0]) * 12 + 119))
+        elif kind == "holiday year":
             when = holiday(groups[0], int(groups[1]))
             spans.append((when.year * 12 + when.month - 1,) * 2)
         elif kind == "last holiday":
@@ -654,13 +779,31 @@ def named_day(question, today=None):
     return str(day - timedelta(days=1 if (match.group(1) or match.group(2)) in ("yesterday", "вчера") else 0))
 
 
+# "May" is a month only where a month stands: "in May", "May 2025", "May 5", "April and May", "how was May". Elsewhere it is
+# the verb or someone's name ("what may I ask", "who is May").
+AND_MONTH = r"(?:\s*[,&/]\s*|\s+(?:and|or|than|to|with|vs\.?|versus)\s+)(?:in\s+)?"
+MAY = re.compile(
+    r"\b(?:in|of|last|this|next|since|until|till|before|after|during|each|every|early|late|mid|my)\s+may\b"
+    r"|(?<!what )\bmay,?\s+(?:of\s+)?(?:19|20)[0-9]{2}\b|\bmay\s+(?:19|20)[0-9]{2}\s+(?:was|were|looked|felt)\b"
+    r"|\bmay\s+[0-9]{1,2}(?:st|nd|rd|th)?\b|\b[0-9]{1,2}(?:st|nd|rd|th)?\s+may\b"
+    r"|\b(?:" + MONTHS_SAID + r")(?:\s+(?:19|20)[0-9]{2})?" + AND_MONTH + r"may\b|\bmay" + AND_MONTH + r"(?:" + MONTHS_SAID + r")\b"
+    r"|\bhow\s+was\s+may\b|\bwhat\s+was\s+may\s+like\b")
+MONTH_AND_YEAR = re.compile(r"(?<!\w)(" + MONTHS_SAID + "|" + MONTHS_SAID_RU + r")(?:" + ON_DAY + r")?,?\s+(?:of\s+)?" + YEAR + r"(?!\w)")
+
+
 def dates_in(question, today=None):
     """The years, months and spans of months a question names: "in 2021", "in March", "last summer" (as of `today`)."""
     spans, months, lowered = everyday_dates(in_full(question.casefold()), today)
     years = set(re.findall(r"\b(?:19|20)\d{2}\b", lowered))
     months |= {MONTHS[word] for word in WORD.findall(lowered) if word in MONTHS and word != "may"}
-    if re.search(r"\b(?:in|of|last|this|next|since|until|before|after)\s+may\b", lowered):
+    if MAY.search(lowered):
         months.add(5)
+    if len(years) > 1 and len(months) > 1:
+        # "December 2025 and January 2026": each month in its own year
+        named = {(month_named(month), year) for month, year in MONTH_AND_YEAR.findall(lowered)}
+        if {month for month, _ in named} == months and {year for _, year in named} == years:
+            spans += [(f"{year}-{month:02d}", f"{year}-{month:02d}") for year, month in sorted((year, month) for month, year in named)]
+            years, months = set(), set()
     return years, months, spans
 
 
@@ -745,13 +888,18 @@ NOT_PAST = set("""дела села сила скала школа пчела с
 сенегал""".split())
 
 
+# What was or changed by itself, not who asks: "с кем была переписка", "как изменился мой сон". With "я" it is about me:
+# "как я изменилась".
+BY_ITSELF = re.compile(r"был|была|(?:изменил|поменял|улучшил|ухудшил)(?:ся|ась)")
+
+
 def gender(question):
     """"f" when a Russian question's past tense is a woman's ("общалась", "ездила"), "m" when it is a man's ("общался",
     "ездил"), None when it shows neither, or both."""
     said = set()
     asked = [ru.fold(found) for found in WORD.findall(question)]
     for word in asked:
-        if word in NOT_PAST:
+        if word in NOT_PAST or "я" not in asked and BY_ITSELF.fullmatch(word):
             continue
         if re.fullmatch(r"[а-я]+[аеиоуыя]л(?:а|ась)", word):
             said.add("f")
@@ -1633,7 +1781,7 @@ def search(found, question, limit=30, today=None):
 
 
 # Words of a "when" question that a note needn't have: "when did I get my cat" is answered by "Adopted Pixel the cat".
-LIGHT = {stem(word) for word in """get go take make have happen come do day time year date moment actually exactly ever really
+LIGHT = {stem(word) for word in """get go take make have happen come came do day time year date moment actually exactly ever really
 получить взять случиться раз дата появился появилась появилось появились""".split()}
 
 
@@ -1698,6 +1846,10 @@ def anchor(found, question, reading):
             or reading["years"] or reading["months"] \
             or reading["spans"] or not reading["own"]:
         return None
+    if "LinkedIn" in reading["kinds"] and "chang" in reading["own"]:  # "when I changed jobs": the newest job it says I started
+        started = [record for record in found if record["kind"] == "LinkedIn" and record["text"].startswith("Started as ")]
+        if started:
+            return started[-1]
     asked = {word for word in set(words(question)) | {alt for look in reading["alts"] for alt in look}
              if HINTS.get(word) not in (("mood", "diary"),) and word not in SAD and word not in HAPPY}
     if not asked:
@@ -1707,7 +1859,8 @@ def anchor(found, question, reading):
     place = any(reading["places"])
     for record, counts in zip(found, ready["counts"]):
         if record["kind"] in EVENTS:
-            hits = sum(1 for word in asked if counts[word]) + (0.5 if place and record["kind"] == "trip" else 0)  # a place named: its trip
+            # "when Pixel came" is about Pixel, not about anyone who came; a place named: its trip
+            hits = sum(0.5 if word in LIGHT else 1 for word in asked if counts[word]) + (0.5 if place and record["kind"] == "trip" else 0)
             if hits > most or hits == most and best_ is not None and KINDS.index(record["kind"]) < KINDS.index(best_["kind"]):
                 best_, most = record, hits
     return best_

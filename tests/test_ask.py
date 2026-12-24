@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT / "toolkit" / "selfkeeper"))
 import ask  # noqa: E402
 import selfkeeper  # noqa: E402
 import irene_2025  # noqa: E402
+import typed_times  # noqa: E402
 
 
 def meta(text):
@@ -182,6 +183,10 @@ class Ask(unittest.TestCase):
         self.assertEqual(said("What happened in 2021 and 2022?"), "2021 and 2022")
         self.assertEqual(said("What did I do in summer?"), "June, July and August")
         self.assertIsNone(said("When did I meet Leo?"))
+
+    def test_times_as_people_type_them(self):
+        for question, said in typed_times.READ.items():
+            self.assertEqual(ask.asked_time(question, typed_times.TODAY), said, question)
 
     def test_everyday_questions_on_irenes_life(self):
         """What a tester asked about Irene, and more everyday phrasings, with today fixed."""

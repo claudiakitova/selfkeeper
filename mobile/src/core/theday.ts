@@ -127,6 +127,10 @@ const SLASHED = at('(\\d{1,2})([/.])(\\d{1,2})\\2((?:19|20)?\\d\\d)');
 const MONTH_DAY = at(`${MONTH} (?:the )?(\\d{1,2})(?:st|nd|rd|th)?`);
 const DAY_MONTH = at(`(\\d{1,2})(?:st|nd|rd|th)?(?: of)? ${MONTH}`);
 const DAY_MONTH_RU = at(`(\\d{1,2})(?:-?го)? ${MONTH_RU}`);
+/** Two days and the time between them ("from April 10 to 15, 2025", «с 10 по 15 апреля») are not one day. */
+const A_DAY = '(?:the )?\\d{1,2}(?:st|nd|rd|th|-?го)?';
+const DAYS_APART = [MONTH, MONTH_RU].map((month) => at(
+  `(?:${month} ${A_DAY}|${A_DAY}(?: of)? ${month})(?: ${YEAR})?(?: ?[-–—] ?| (?:to|till|until|through|and|по|до|и) )(?:${month} )?${A_DAY}|${A_DAY}(?: ?[-–—] ?| (?:to|till|until|through|and|по|до|и) )${A_DAY}(?: of)? ${month}`));
 const YEARS_AGO = at(`(?:(?:on )?this day |today )?${N} years? ago(?: today| on this day| to the day)?|(?:сегодня |в этот день )?(?:${N_RU} )?(?:год|года|лет) назад(?: сегодня| в этот день)?|(?:on )?this day last year`);
 const THAT_DAY = /today|this day|to the day|сегодня|в этот день/u;
 const DAYS_AGO = at(`${N} days? ago|(?:${N_RU} )?(?:день|дня|дней) назад`);
@@ -195,6 +199,7 @@ export function dayAsked(question: string, today: string, born: string | null = 
     if (age && born.length < 10) return null; // the year isn't known
     return yearly((y) => [iso(y, month, day)], theirs ?? { en: 'my birthday', ru: 'Мой день рождения' }, birthday, birthday[1], age ? Number(born.slice(0, 4)) + age : null);
   }
+  if (DAYS_APART.some((days) => days.test(said))) return null;
   const russian = DAY_MONTH_RU.exec(said);
   const date = russian ?? DAY_MONTH.exec(said) ?? MONTH_DAY.exec(said);
   if (date) {

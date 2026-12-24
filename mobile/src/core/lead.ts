@@ -275,6 +275,13 @@ function closeEnough(q: Asking, entry: Entry, look: Set<string>[]): boolean {
   return had >= Math.ceil((others * 2) / 3);
 }
 
+/** Words that only hold one time against another: "did I sleep better in 2024 or 2025" is not about the line "felt better". */
+const COMPARED = new Set(`better worse best worst good bad happy sad change changed changing differ different difference лучше хуже изменился изменилась изменилось
+изменились поменялся поменялась поменялось поменяла поменял сменила сменил отличается отличаются разница`.split(/\s+/).map((word) => stem(word)));
+const TWO_TIMES = /\b(?:than|chang(?:e|ed|es|ing)|differ\p{L}*)\b|(?<![\p{L}])(?:чем|измени|поменя|сменил|отлич|разниц)/iu;
+const onlyCompared = (q: Asking, given: string, today: string) =>
+  q.own.length > 0 && q.own.every((word, i) => COMPARED.has(word) && !q.names[i]?.length && !q.places[i]) && (TWO_TIMES.test(given) || timesIn(given, today).times.length > 1);
+
 /** Words for writing and saying, which a question about someone's words has. */
 const SAYING = new Set('his her their our he she they say said tell told write wrote written message words last сказал сказала говорил говорила писал писала написал написала'.split(' ').map((word) => stem(word)));
 
@@ -367,11 +374,23 @@ export function plain(entry: Entry, russian = false): Entry {
   return entry;
 }
 
+/** The sentences of a text; what is quoted in it stays in one piece: “Long day. Drew for an hour”. */
+function sentences(text: string): string[] {
+  const out = [''];
+  for (const part of text.match(/[^.!?]+[.!?]*\s*/gu) ?? [text]) {
+    const last = out[out.length - 1];
+    if (last && /[.!?]\s+$/u.test(last) && (last.match(/[“«]/gu) ?? []).length === (last.match(/[”»]/gu) ?? []).length) out.push(part);
+    else out[out.length - 1] = last + part;
+  }
+  return out.map((one) => one.trim()).filter(Boolean);
+}
+
 /** A long counted sentence said by its most fitting part: "when was I happiest" by "My best months were ...". */
 export function shortened(text: string, q: Asking, russian: boolean): string {
   if (text.split(/\s+/).length <= SHORT) return text;
-  const parts = text.match(/[^.!?]+[.!?]+(?=\s|$)/gu)?.map((part) => part.trim()) ?? [text];
+  const parts = sentences(text);
   if (parts.length < 2) return text;
+  if (/^(?:That is .+ before|Это .+)\.$/u.test(parts[parts.length - 1])) return `${parts[0]} ${parts[parts.length - 1]}`; // how it changed
   if (!/happ|sad|best|worst|lowest|hardest|счастл|грус|лучш|худш|тяжел/iu.test(q.question)) return parts[0];
   const low = q.side === 'sad' || /worst|lowest|hardest|saddest|худш|тяжел|грус/iu.test(q.question);
   const best = russian ? (low ? /низк|тяжел/iu : /лучш/iu) : low ? /lowest|worst|least/iu : /best|most/iu;
@@ -715,7 +734,8 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
 
   const nameless = (entry: Entry) => ASKS_NAME.test(given) && !namesSomething(entry.text, life);
   const can = fits(q, look, given, life);
-  const found = ownAnswer(q, life.found, can);
+  const compared = onlyCompared(q, given, life.today);
+  const found = compared ? null : ownAnswer(q, life.found, can);
   // a line of mine can't count: "how many bikes do I have" is not "Bought a bike"
   const own = found && !nameless(found) && !(COUNTS.test(given) && !/\d/u.test(found.text)) ? found : null;
   if (a.kind === 'nothing') {
@@ -730,7 +750,7 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
     return { kind: 'answer', say: phrase(own, russian), from: fromOf(own.kind), lines: [], rest: show(rest), ...(a.summary ? { full: a.summary } : {}) };
   }
   if (a.summary) {
-    const say = shortened(a.summary, q, russian);
+    const say = timesIn(given, life.today).times.length > 1 ? a.summary : shortened(a.summary, q, russian); // each time its sentence
     const first = backing[0];
     const from: From = first && quotes(a.summary, first) ? fromOf(first.kind) : 'counted';
     const lines = backing.slice(0, 3);
@@ -741,9 +761,11 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
   if (q.why) {
     // the reason is in my own words from around then, once some line says that it happened at all: nothing here says why
     // I broke up with Leo when nothing says that I did
-    const step = a.top.find((entry) => closeEnough(q, entry, look));
+    // "why did I change jobs" is about the job LinkedIn says I started, not a line with the word "change"
+    const step = a.top.find((entry) => (compared ? q.kinds.has(entry.kind) : closeEnough(q, entry, look)));
     const month = (entry: Entry) => Number(entry.day.slice(0, 4)) * 12 + Number(entry.day.slice(5, 7));
-    const mine = step ? a.top.find((entry) => OWN.has(entry.kind) && (entry === step || Math.abs(month(entry) - month(step)) <= 1)) : undefined;
+    const around = step ? a.top.filter((entry) => OWN.has(entry.kind) && (entry === step || Math.abs(month(entry) - month(step)) <= 1)) : [];
+    const mine = (step && !OWN.has(step.kind) ? around.find((entry) => entry.day < step.day) : undefined) ?? around[0]; // a reason is from before
     if (!mine) return nothing();
     if (mine) {
       const lines = a.top.filter((entry) => entry !== mine && !NEVER_LEAD.has(entry.kind)).slice(0, 2);
@@ -752,7 +774,7 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
   }
   // "when did I watch Pachinko" is not answered by the day I read the book
   const titles = q.kinds.has('watched') !== q.kinds.has('book read') ? (q.kinds.has('watched') ? 'watched' : 'book read') : null;
-  const near = [...a.top, ...(titles ? all.filter((entry) => entry.kind === titles) : [])].filter((entry) => (!NEVER_LEAD.has(entry.kind) || entry.kind === titles) && closeEnough(q, entry, look));
+  const near = compared ? [] : [...a.top, ...(titles ? all.filter((entry) => entry.kind === titles) : [])].filter((entry) => (!NEVER_LEAD.has(entry.kind) || entry.kind === titles) && closeEnough(q, entry, look));
   const close = near.filter(can);
   // only lines about something else have its words: the phone's AI doesn't answer from them either
   if (near.length && !close.length) return { ...nothing(), sure: true } as Reply;

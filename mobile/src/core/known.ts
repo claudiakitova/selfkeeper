@@ -418,7 +418,7 @@ function titlesAsked(q: Asking, text: string, life: LeadLife, russian: boolean, 
   const undated = time ? [] : life.titles.undated.filter((one) => one.shows === shows && !names.has(casefold(one.title)));
   const total = names.size + undated.length;
   const lines = rest.filter((entry) => entry.kind === kind && inside(entry.day)).slice(0, 3);
-  const during = time ? (russian ? ` ${ru.during(time[1], time[2])}` : ` in ${time[0]}`) : '';
+  const during = time ? (russian ? ` ${ru.during(time[1], time[2])}` : ` ${time[0].includes(' to ') ? 'from' : 'in'} ${time[0]}`) : '';
   if (/netflix|нетфликс/iu.test(text)) {
     return unknown(russian ? 'Здесь не записано, где я это смотрю.' : 'My data doesn’t say which shows I watched there.', rest.filter((entry) => entry.kind === kind));
   }
@@ -433,7 +433,7 @@ function titlesAsked(q: Asking, text: string, life: LeadLife, russian: boolean, 
   const noun = `${total} ${shows ? 'show' : 'book'}${total === 1 ? '' : 's'}`;
   const some = none ? (none === total ? (total === 1 ? ', with no date' : ', all with no date') : `, ${none} of them with no date`) : '';
   const last = latest.length ? ` The latest was ${latest[0].title}, in ${when(latest[0].day.slice(0, 7))}.` : '';
-  const say = time ? `In ${time[0]} I ${shows ? 'watched' : 'read'} ${total <= 3 ? joined(latest.map((one) => one.title)) : noun}.` : `I ${shows ? 'watched' : 'read'} ${noun}${some}.${last}`;
+  const say = time ? `${capital(during.trim())} I ${shows ? 'watched' : 'read'} ${total <= 3 ? joined(latest.map((one) => one.title)) : noun}.` : `I ${shows ? 'watched' : 'read'} ${noun}${some}.${last}`;
   return { ...(answered(say, 'counted', lines, rest.filter((entry) => !lines.includes(entry))) as Extract<Reply, { kind: 'answer' }>), titles: true };
 }
 

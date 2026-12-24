@@ -101,7 +101,7 @@ test('the testers\' confident wrong tops: answered when the data has it, "I don\
     ['which month did I take the most photos', 'I took the most photos in April 2025: 27.'],
     ['where did I work', 'LinkedIn says I work at Lumen Studio as Senior Designer, since Jun 2024. Before that: Studio Kran and Corner Books.'],
     ['what was my best month', 'My best month was May 2023. Next come Jun 2023 and Apr 2025.'],
-    ['how many people are in my life', 'I wrote with 6 people in my chats. The most were Anna Berg (1,240), Leo Hart (1,122) and Grandpa (821).'],
+    ['how many people are in my life', 'I wrote with 6 people in my chats. The most were Anna Berg (1,240 messages), Leo Hart (1,122) and Grandpa (821).'],
     ['why did I feel so bad in november', 'My lowest November was November 2023: as often okay as bad.'],
     ['what did I do on this day', 'On this day in 2022 I wrote to Anna Berg: “yes, but I\'m only halfway through the book”'],
     ['where was I born', "I don't know yet. My data doesn't say where I was born."],
@@ -112,6 +112,21 @@ test('the testers\' confident wrong tops: answered when the data has it, "I don\
   for (const [question, answer_] of expected) assert.equal(say(await first(question)), answer_, question);
   const born = await first('where was I born');
   assert.ok(born.kind === 'unknown' && born.tell === 'born' && born.rest.length === 0);
+});
+
+test('how something changed, two times in one question, and a stretch of days, said short', async () => {
+  const said: [string, string][] = [
+    ['How has my sleep changed?', 'In my latest 3 months with a sleep record, Apr 2025 to Jun 2025, I slept 7 h 16 min a night on average. That is about the same as before.'],
+    ['Как изменился мой сон?', 'За последние 3 месяца с записями сна, апрель 2025 – июнь 2025, сон в среднем 7 ч 16 мин за ночь. Это примерно столько же, сколько раньше.'],
+    ['Did I sleep better in 2024 or 2025?', 'In 2024 I slept 7 h 7 min a night on average, and in 2025 7 h 19 min.'],
+    ['How many books did I read from 2022 to 2024?', 'I read 2 books from 2022 to 2024: Pachinko by Min Jin Lee and Tomorrow and Tomorrow and Tomorrow by Gabrielle Zevin.'],
+    ['What did I do from April 10 to 15, 2025?', 'Trip to Tokyo, Kyoto (Japan), Apr 5–18, 2025: Two weeks in Japan'],
+  ];
+  for (const [question, sentence] of said) assert.equal(say(await first(question)), sentence, question);
+  // a reason is in my own words from before the new job, not in a line with the word "change"
+  assert.match(say(await first('Why did I change jobs?')), /^On May 27, 2024 I wrote: Last week at the studio\. I want to lead projects of my own/);
+  // both years in full, not the first sentence alone
+  assert.match(say(await first('How did I sleep in 2024 and 2025?')), /^In 2024 I slept .* In 2025 I slept /);
 });
 
 test('below the floor Ask says it doesn\'t know instead of showing what ranked first', async () => {

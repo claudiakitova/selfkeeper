@@ -29,6 +29,7 @@ import ask  # noqa: E402
 import irene_2025  # noqa: E402
 import newer_life  # noqa: E402
 import russian_life  # noqa: E402
+import typed_times  # noqa: E402
 import words  # noqa: E402
 import think  # noqa: E402
 import twin  # noqa: E402
@@ -275,8 +276,24 @@ QUESTIONS = [
     # what a whole time was like, and "like" that is no word to search for
     "What was my 2025 like?", "how was last year", "2019", "my 2021 recap", "how was summer 2022", "what was April 2025 like", "my year in review",
     "tell me about 2023", "what was 2010 like", "how was my trip in 2025", "what was Japan like", "what does Leo like", "Каким был 2019 год?", "итоги 2022",
+    # a stretch of time, two times in one question, and how something changed
+    "How many trips did I take from 2019 to 2021?", "How many photos did I take in April last year?", "How many books did I read from 2022 to 2024?",
+    "How many messages did I send Anna between 2020 and 2022?", "How many people did I write to in the 2010s?", "How was from April to June 2025?",
+    "How did I sleep in 2024 and 2025?", "Did I sleep better in 2024 or 2025?", "Did I go on more trips in 2021 or 2022?", "Compare my steps in 2024 and 2025",
+    "How has my sleep changed?", "How has my mood changed since 2023?", "How did my mood change from 2023 to 2024?", "How are 2024 and 2025 different?",
+    "What changed between 2023 and 2024?", "When did I change jobs?", "Did I change jobs in 2024?", "Why did I change jobs?",
+    "Was I happy when I changed jobs?", "Was I happy when Pixel came?", "Как изменился мой сон?", "Как изменилось моё настроение с 2023 по 2024?",
+    "Чем 2024 отличается от 2025?", "Сколько поездок было с 2019 по 2021?", "Когда я сменила работу?", "Сколько фото я сделала в апреле прошлого года?",
+    "Who did I talk to in 2021?", "Who did I talk to from 2019 to 2021?", "Who did I write to in the 2010s?", "Who do I talk to?",
+    "С кем я общалась в 2021?", "С кем была переписка в 2019?", "Кому я писал в марте 2021?",
 ]
 TODAY = "2026-12-13"  # "last summer" and the like are read as of this day, so the fixtures stay the same
+
+
+def read_time(question, today):
+    """The years, the months and the spans Ask reads in a question, and the time it names."""
+    years, months, spans = ask.dates_in(question, today)
+    return sorted(years), sorted(months), [list(span) for span in spans], ask.asked_time(question, today)
 
 
 def asked(found, questions, today):
@@ -286,13 +303,13 @@ def asked(found, questions, today):
     numbered = lambda records: [place[id(record)] for record in records]  # noqa: E731
     out = []
     for question in questions:
-        years, months, spans = ask.dates_in(question, today)
+        years, months, spans, time = read_time(question, today)
         chosen = ask.search(found, question, today=today)
         said = ask.summary(found, question, today)
-        out.append({"question": question, "words": ask.words(question), "years": sorted(years), "months": sorted(months),
-                    "spans": [list(span) for span in spans], "found": numbered(chosen),
+        out.append({"question": question, "words": ask.words(question), "years": years, "months": months,
+                    "spans": spans, "found": numbered(chosen),
                     "closest": numbered(ask.search(found, question, 10, today)),
-                    "asked": ask.asked_time(question, today), "outside": ask.outside(chosen, question, today),
+                    "asked": time, "outside": ask.outside(chosen, question, today),
                     "ends": ask.data_ends(found, question, today), "meant": [list(pair) for pair in ask.corrected(found, question, today)[1]],
                     "summary": said and said["text"], "backing": numbered(said["records"]) if said else []})
     return out
@@ -316,6 +333,7 @@ def demo_ask():
     place = {id(record): n for n, record in enumerate(found)}
     numbered = lambda records: [place[id(record)] for record in records]  # noqa: E731
     questions = asked(found, QUESTIONS, TODAY)
+    times = [[question, *read_time(question, typed_times.TODAY)] for question in typed_times.READ]
     sent = {}
     ask.answer(found, "When did I meet Leo?", lambda system, prompt: sent.update(system=system, prompt=prompt) or ask.NO_ANSWER)
     ask.answer(found, "Why did I leave Studio Kran?", lambda system, prompt: sent.update(why=prompt) or ask.NO_ANSWER)
@@ -337,7 +355,7 @@ def demo_ask():
         text, sources = ask.checked(written, leo)
         checks.append({"answer": written, "sentences": ask.sentences(written), "text": text, "sources": [in_leo[id(s)] for s in sources]})
     return {"records": [[record["day"], record["kind"], record["text"]] for record in found], "lines": [ask.line(record) for record in found],
-            "today": TODAY, "questions": questions, "system": sent["system"], "prompt": sent["prompt"], "why_prompt": sent["why"], "no_answer": ask.NO_ANSWER,
+            "today": TODAY, "questions": questions, "times": times, "system": sent["system"], "prompt": sent["prompt"], "why_prompt": sent["why"], "no_answer": ask.NO_ANSWER,
             "leo": numbered(leo), "checks": checks}
 
 
