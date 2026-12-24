@@ -8,7 +8,7 @@ import { useState, type ReactNode } from 'react';
 import { Alert, Linking, Platform, StyleSheet, View } from 'react-native';
 
 import { lately, NAME, openLink, SHORTCUT, type Kind } from '../../core/bring.ts';
-import { count, localDay, when } from '../../core/dates.ts';
+import { addDays, count, localDay, when } from '../../core/dates.ts';
 import { chatName } from '../../core/me.ts';
 import { useLife } from '../LifeContext';
 import { goTo } from '../go';
@@ -71,7 +71,7 @@ function TheSwitch() {
   return (
     <>
       <Step n={1}>I open Settings with the button below. It shows Selfkeeper&apos;s page.</Step>
-      <Step n={2}>The arrow at the top left leads to all my apps. There I tap Shortcuts, then Advanced.</Step>
+      <Step n={2}>The arrow at the top left leads to my apps (in Settings they are under Apps). There I tap Shortcuts, then Advanced.</Step>
       <Step n={3}>
         <T kind="small">I turn this on:</T>
         <Picture alt="The switch Allow Sharing Large Amounts of Data, turned on.">
@@ -100,7 +100,7 @@ function WhatDidISee({ kind }: { kind: Kind }) {
   const { phone } = useLife();
   return (
     <>
-      <Section>What did I see last?</Section>
+      <Section>{phone.roads[kind].started ? 'If nothing comes, what did I see last?' : 'What did I see last?'}</Section>
       <Fold icon="lock" tint="time" title="“…which is not allowed”" detail="One switch is missing">
         <Card style={{ gap: 12 }}>
           <TheSwitch />
@@ -149,7 +149,7 @@ function Trouble({ kind, again }: { kind: Kind; again: () => void }) {
     stopped: ['I stopped it', `Nothing changed, and my ${kind} are where they were.`],
     failed: ['The shortcut didn’t finish', `Nothing is broken, and my ${kind} are where they were.`],
     nothing: ['Nothing came in', `The shortcut ran, and handed over no ${kind}.`],
-    unread: ['What came couldn’t be read', `There was no ${kind === 'messages' ? 'message' : 'note'} in what the shortcut handed over. It may be an old one.`],
+    unread: ['What came couldn’t be read', `There was no ${kind === 'messages' ? 'message' : 'note'} in what came. The shortcut may be an old one.`],
   }[end ?? 'nothing'];
   return (
     <>
@@ -306,15 +306,14 @@ export function BringPage() {
       { text: 'Take them out', style: 'destructive', onPress: () => phone.dropShortcuts(kind) },
     ]);
   const last = road.at ? localDay(road.at) : null;
+  // as long as what is in doesn't go back that far, give or take two weeks
+  const further = ([['3 months', 91], ['a year', 366]] as const).filter(([, back]) => n && days[0] > addDays(today, 14 - back));
   return (
     <Screen padTop={false}>
       {title}
       <T kind="title" header>
         {messages ? 'My messages' : 'My notes'}
       </T>
-      {n ? null : (
-        <T soft>{messages ? 'Then I can ask who wrote what, and when.' : 'What I wrote down, on the day I began it.'}</T>
-      )}
       {n ? (
         <Card>
           <View accessible style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -354,7 +353,10 @@ export function BringPage() {
           <Button title="Try again" onPress={() => bring(messages ? undefined : 36_500)} />
         </Card>
       ) : !n ? (
-        <First kind={kind} bring={() => bring()} />
+        <>
+          <T soft>{messages ? 'Once they are in, I can ask who wrote what, and when.' : 'What I wrote down, on the day I began it.'}</T>
+          <First kind={kind} bring={() => bring()} />
+        </>
       ) : null}
 
       {n && !road.started && !road.end ? (
@@ -365,10 +367,13 @@ export function BringPage() {
           {messages ? (
             <Card style={{ gap: 10 }}>
               <T>Go further back</T>
-              <Choices>
-                <Choice title="3 months" label="Go back 3 months" onPress={() => bring(91)} />
-                <Choice title="A year" label="Go back a year" onPress={() => bring(366)} />
-              </Choices>
+              {further.length ? (
+                <Choices>
+                  {further.map(([title, back]) => (
+                    <Choice key={back} title={title} label={`Go back ${title}`} onPress={() => bring(back)} />
+                  ))}
+                </Choices>
+              ) : null}
               <T kind="tiny" soft>
                 The years before can come from a backup of this iPhone, read by Selfkeeper on a computer. Such a backup leaves out messages that are kept in iCloud.
               </T>
@@ -390,7 +395,7 @@ export function BringPage() {
           )}
         </>
       ) : null}
-      {n || road.at ? <Button title="Take them out" kind="plain" onPress={drop} /> : null}
+      {n ? <Button title="Take them out" kind="plain" onPress={drop} /> : null}
     </Screen>
   );
 }
