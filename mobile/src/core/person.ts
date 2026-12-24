@@ -10,6 +10,7 @@ import type { Life, Person } from './life.ts';
 import type { Counter } from './readers.ts';
 import { birthdaysIn, byTrust, CONTACT, type BirthdayLine, type Found } from './birthdays.ts';
 import type { Replied } from './moments.ts';
+import { firstOf } from './names.ts';
 import { personNamed } from './today.ts';
 import { wroteOn } from './theirday.ts';
 import { latest, type Pair } from './twin.ts';
@@ -20,15 +21,11 @@ import type { Mine } from './mine.ts';
  * my lines may use for them (people.ts: calledNames). */
 export type Named = Pick<Person, 'name' | 'group'> & { short?: string; also?: readonly string[] };
 
-/**
- * "Leo Hart" → "Leo", "Book club (group)" → "Book club": a group chat keeps its whole name. A colon or a comma after the
- * first word is not part of it: "Lena: Brno office" → "Lena". When the page gave a `short` name (shortName), that one.
- */
+/** "Leo Hart" → "Leo", "Book club (group)" → "Book club": a group chat keeps its whole name (names.ts: firstOf for the
+ * others). When the page gave a `short` name (shortName), that one. */
 export function firstName(person: Named): string {
   if (person.short) return person.short;
-  if (person.group) return person.name.replace(/ \(group\)$/, '');
-  const word = person.name.trim().split(/\s+/)[0] ?? person.name;
-  return word.replace(/[:;,.]+$/u, '') || word;
+  return person.group ? person.name.replace(/ \(group\)$/, '') : firstOf(person.name);
 }
 
 const firstsKept = new WeakMap<readonly Person[], Map<string, number>>();

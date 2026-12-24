@@ -4,6 +4,7 @@
 
 import { NO_MARKS, outOfTouch, type Entry, type Marks } from './ask.ts';
 import { caredBy, touchesCare } from './care.ts';
+import { wordOf } from './names.ts';
 import { names } from './person.ts';
 import { casefold } from './text.ts';
 import type { Pair } from './twin.ts';
@@ -36,6 +37,6 @@ export function pairsFor(found: Pair[], person: string | null, marks: Marks = NO
 export function linesFor(lines: Entry[], person: string | null, marks: Marks = NO_MARKS, called: (name: string) => string[] = () => []): Entry[] {
   const hidden = [...new Set([...marks.gone.keys(), ...marks.quiet])].filter((name) => name !== person);
   if (!hidden.length && !marks.care.size) return lines;
-  const words = [...new Set(hidden.flatMap((name) => [name, name.split(' ')[0], ...called(name)]))].filter((word) => word.length > 1);
+  const words = [...new Set(hidden.flatMap((name) => [name, wordOf(name), ...called(name)]))].filter((word) => word.length > 1);
   return lines.filter((entry) => !touchesCare(caredBy(marks), entry) && !words.some((word) => names(entry.text, word)));
 }

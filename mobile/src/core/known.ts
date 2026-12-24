@@ -12,6 +12,7 @@ import { hurts } from './gentle.ts';
 import type { LeadLife, Reply } from './lead.ts';
 import { homeRuns } from './life.ts';
 import { mineKey, said, saidUnder } from './mine.ts';
+import { firstOf, wordOf } from './names.ts';
 import { goneWhen } from './people.ts';
 import { casefold } from './text.ts';
 import { undatedItems } from './undated.ts';
@@ -257,7 +258,7 @@ export function known(q: Asking, given: string, life: LeadLife, marks: Marks, re
       const who = name && ru.declines(name) ? ru.personRu(name, 1) : null;
       return unknown(`${who ? `Здесь нигде не сказано, что ${who} больше нет.` : name ? `${name}: о смерти здесь нигде не сказано.` : 'Здесь нигде об этом не сказано.'}${last ? ` Последнее сообщение: ${dayRu(last)}.` : ''}`);
     }
-    const who = name ? name.split(' ')[0] : plainName(lost);
+    const who = name ? firstOf(name) : plainName(lost);
     return unknown(`Nothing here says that ${who} passed away.${last ? ` Our last message is from ${when(last)}.` : ''}`);
   }
 
@@ -265,7 +266,7 @@ export function known(q: Asking, given: string, life: LeadLife, marks: Marks, re
   const old = caught(OLD, text);
   if (old && tools.people < 2) {
     const gone = name ? (marks.gone.get(name) ?? null) : null;
-    const who = name ? name.split(' ')[0] : plainName(old);
+    const who = name ? firstOf(name) : plainName(old);
     const about = name && tools.them ? tools.naming(tools.has(formsOf(tools.them))) : own.filter((entry) => namesIt(entry.text, old));
     const is = name ? said(life.mine, mineKey.personIs(name)) : null;
     const year = is ? BORN_YEAR.exec(is) : null;
@@ -306,7 +307,7 @@ export function known(q: Asking, given: string, life: LeadLife, marks: Marks, re
     const first = life.people.find((person) => person.name === name)?.first;
     const near = who_ ? tools.naming(tools.has(formsOf(who_))).slice(0, 3) : [];
     if (russian) return unknown(`О знакомстве здесь ничего не записано.${first ? ` Первое сообщение: ${dayRu(first)}.` : ''}`, near);
-    return unknown(`Nothing here says ${(met[1] ?? 'when').toLowerCase()} I met ${name.split(' ')[0]}.${first ? ` Our first message is from ${when(first)}.` : ''}`, near);
+    return unknown(`Nothing here says ${(met[1] ?? 'when').toLowerCase()} I met ${firstOf(name)}.${first ? ` Our first message is from ${when(first)}.` : ''}`, near);
   }
 
   // ---------- counts ----------
@@ -357,7 +358,7 @@ export function forgotten(life: LeadLife, marks: Marks, own: Entry[]): Entry | n
   const told = own.filter((entry) => TELLS.has(entry.kind) && entry.day.length === 10 && entry.day <= life.today);
   const end = told.length ? told[told.length - 1].day : '';
   const before = `${Number(end.slice(0, 4)) - FORGET_YEARS}${end.slice(4)}`;
-  const away = [...marks.gone.keys(), ...marks.quiet].map((name) => name.split(' ')[0].toLowerCase());
+  const away = [...marks.gone.keys(), ...marks.quiet].map((name) => wordOf(name).toLowerCase());
   const heard = life.told; // the guesses told (future.ts: oneGuess) are in it too, under keys of their own
   const key = (entry: Entry) => `${entry.day} ${entry.text.length}`;
   const fine = (entry: Entry) => {

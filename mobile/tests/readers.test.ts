@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
 import { Towns } from '../src/core/places.ts';
-import { FileLife, lifeFromJson, lifeToJson, readFiles } from '../src/core/readers.ts';
+import { FileLife, lifeFromJson, lifeToJson, readFiles, whatsappMessages } from '../src/core/readers.ts';
 import { csvRecords, decode, decodeSlowly, readable } from '../src/core/text.ts';
 import { listZip, readZipEntry } from '../src/core/zip.ts';
 import { bufferSource, exportEntries, folderFiles, irene2025 } from './walk.ts';
@@ -90,4 +90,29 @@ test('text: replacement characters, Meta text and CSV like Python', () => {
   assert.equal(readable('ZoÃ«'), 'Zoë');
   assert.equal(readable('Zoë'), 'Zoë');
   assert.deepEqual(csvRecords('a,b\n"x, y","say ""hi"""\n\n1\n'), [{ a: 'x, y', b: 'say "hi"' }, { a: '1', b: undefined }]);
+});
+
+test('WhatsApp: what it adds to a message is not what somebody wrote', () => {
+  const L = '\u200e', R = '\u200f';
+  const said = (lines: string[]) => whatsappMessages(lines.join('\n')).map((row) => row[2]);
+  // an iPhone, in English, Russian and Hebrew
+  assert.deepEqual(said([
+    `[04.03.26, 11:26:41] Zoe Park: yes, soup ${L}<This message was edited>`,
+    `[04.03.26, 11:27:41] Zoe Park: two lines\nof soup ${L}<Сообщение изменено>`,
+    `[04.03.26, 11:28:41] Zoe Park: look ${L}<attached: 00000012-PHOTO-2026-03-04-11-28-41.jpg>`,
+    `${L}[04.03.26, 11:29:41] Zoe Park: ${L}<attached: 00000013-PHOTO-2026-03-04-11-29-41.jpg>`,
+    `[04.03.26, 11:30:41] Zoe Park: ${L}Missed voice call, ${L}Tap to call back`,
+    `[04.03.26, 11:31:41] Zoe Park: ${R}התמונה הושמטה`,
+    `[04.03.26, 11:32:41] Zoe Park: \u202b${R}שיחה שלא נענתה\u202c`,
+    `[04.03.26, 11:33:41] Zoe Park: 3 < 5 <3 and <b>`,
+  ]), ['yes, soup', 'two lines\nof soup', 'look', '', '', '', '', '3 < 5 <3 and <b>']);
+  // Android
+  assert.deepEqual(said([
+    '3/4/26, 11:26 AM - Zoe Park: yes, soup <This message was edited>',
+    '3/4/26, 11:27 AM - Zoe Park: IMG-20260304-WA0003.jpg (file attached)',
+    '3/4/26, 11:28 AM - Zoe Park: IMG-20260304-WA0004.jpg (file attached)\nlook at this one',
+    '3/4/26, 11:29 AM - Zoe Park: Данное сообщение удалено',
+    '3/4/26, 11:30 AM - Zoe Park: <Media omitted>',
+    '3/4/26, 11:31 AM - Zoe Park: see report.pdf (page two)',
+  ]), ['yes, soup', '', 'look at this one', '', '', 'see report.pdf (page two)']);
 });

@@ -13,6 +13,7 @@ import { danger, helpText } from './danger.ts';
 import { careOfDay, caredBy, daysOf, type Dated } from './care.ts';
 import { span, thousands, when, whole } from './dates.ts';
 import { homeRuns, mostCommon, sleepLine, stepsLine, type Life, type Note } from './life.ts';
+import { firstOf } from './names.ts';
 import type { Counter, FileLife } from './readers.ts';
 import { saidLine } from './said.ts';
 import { casefold, squash } from './text.ts';
@@ -2252,7 +2253,7 @@ export function examples(life: Pick<Life, 'people' | 'trips' | 'years'>, first?:
   // `first` is a question chosen for a life: offered only when the line that answers it is not in a time in care
   const answersIn = (question: string) => rank(found, question, 1)[0]?.day ?? '';
   if (first && !(marks.care.size && cared(answersIn(first)))) out.push(first);
-  else if (person) out.push(`When did I first talk to ${person.name.split(' ')[0]}?`);
+  else if (person) out.push(`When did I first talk to ${firstOf(person.name)}?`);
   const left = found.filter((entry) => entry.kind === 'LinkedIn' && entry.text.startsWith('Left ') && !cared(entry.day)).pop();
   if (left) out.push(`Why did I leave ${left.text.slice(5)}?`);
   const trip = life.trips.findLast((each) => !cared(each.start) && !cared(each.end));

@@ -4,6 +4,7 @@
 
 import { count, joined, MONTH_NAMES, monthTitle, noteDate, span, when } from './dates.ts';
 import { moodWords, mostCommon, whereLines, type MonthView, type Own, type Person, type YearView } from './life.ts';
+import { wordOf } from './names.ts';
 import { type Trip } from './places.ts';
 import { whenSaid } from './when.ts';
 
@@ -319,7 +320,7 @@ export function monthLine(
   }
   const said = parts.join(' ').toLowerCase();
   // someone new, unless my own note already says it ("Met Leo")
-  const met = (context.met ?? []).filter((name) => !said.includes(name.split(' ')[0].toLowerCase()));
+  const met = (context.met ?? []).filter((name) => !said.includes(wordOf(name).toLowerCase()));
   if (met.length) parts.push(`First messages with ${joined(met.slice(0, 2))}`);
   const top = month.talk.find(([name]) => !name.endsWith(' (group)'))?.[0];
   if (top && context.top !== undefined && top !== context.top && !met.includes(top)) parts.push(`Talked most with ${top}`);

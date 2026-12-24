@@ -469,9 +469,24 @@ WHATSAPP_WHO_THERE = re.compile(r"^(?:[.:]\d{2})?\s*([AaPp]\.?\s?[Mm]\.?|[\u0645
 LATER_HALF = re.compile(r"^(?:오후|下午|晚上|傍晚|中午|午後|\u0645|[Pp])")
 EARLIER_HALF = re.compile(r"^(?:오전|上午|早上|清晨|凌晨|午前|\u0635|[Aa])")
 PLAIN_DIGITS = {ord(first) + n: str(n) for first in "\u0660\u06f0" for n in range(10)}
-# a message without words: a picture left out of the export ("<Media omitted>", "image omitted", "<attached: …>"), a deleted one
-WHATSAPP_NO_WORDS = re.compile(r"^\u200e|^<[^<>]*>$|^(?:image|video|audio|sticker|gif|document|contact card) omitted$"
-                               r"|^(?:this message was deleted|you deleted this message)\.?$", re.IGNORECASE)
+# a message without words: a picture left out of the export ("<Media omitted>", "image omitted", "<attached: …>"), a deleted
+# one, a call. On an iPhone all that WhatsApp says itself starts with an invisible sign, with another one in Arabic, Hebrew
+# and Urdu
+WHATSAPP_NO_WORDS = re.compile(r"^[\u202a-\u202e]*[\u200e\u200f]|^<[^<>]*>$|^(?:image|video|audio|sticker|gif|document|contact card) omitted$"
+                               r"|^(?:this message was deleted|you deleted this message|данное сообщение удалено|вы удалили данное сообщение)\.?$",
+                               re.IGNORECASE)
+# what it puts behind somebody's words: "<This message was edited>" in the phone's language, and the file that came with
+# them, "look <attached: 00000012-PHOTO-2026-03-04.jpg>", each after such a sign
+WHATSAPP_BEHIND = re.compile(r"\s*(?:[\u200e\u200f]<[^<>\n]+>|<This message was edited>)\s*$")
+# on Android a file's name stands first, "IMG-20260304-WA0003.jpg (file attached)", and what was written to it below
+WHATSAPP_FILE = re.compile(r"^[\u200e\u200f]?(?:IMG|VID|PTT|AUD|STK|DOC)-[0-9]{8}-WA[0-9]{4,}\.\w+ \([^()\n]+\)\s*")
+
+
+def whatsapp_words(text):
+    """What somebody wrote, without what WhatsApp adds to it."""
+    if WHATSAPP_NO_WORDS.search(text.strip()):
+        return ""
+    return WHATSAPP_BEHIND.sub("", WHATSAPP_FILE.sub("", text))
 
 
 def whatsapp_line(line, there):
@@ -530,7 +545,7 @@ def whatsapp_messages(text):
             when = datetime(year, int(month), int(day))
         except ValueError:
             continue
-        out.append((when.strftime("%Y-%m-%d"), sender.strip(), "" if WHATSAPP_NO_WORDS.search(said.strip()) else said,
+        out.append((when.strftime("%Y-%m-%d"), sender.strip(), whatsapp_words(said),
                     (when.toordinal() - 719163) * 86400 + hour * 3600 + int(minute) * 60))
     return out
 

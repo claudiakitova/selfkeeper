@@ -20,6 +20,7 @@ import { telLink } from './call.ts';
 import type { Life, Person } from './life.ts';
 import { mineKey, said, saidUnder, type Mine } from './mine.ts';
 import { moodSaid, moodsOf } from './moods.ts';
+import { firstOf, wordOf } from './names.ts';
 import { calledNames, phoneOf, theirWords, warmth } from './people.ts';
 import { theirDay, type TheirDay } from './theirday.ts';
 import type { Coming } from './today.ts';
@@ -461,7 +462,7 @@ type Hide = ((one: Dated) => boolean) | null;
 /** What a question about someone gets when all it would quote is from a time I handle with care: that it is, no word of it. */
 function inCareSaid(name: string, russian: boolean, which: 'all' | 'then' | 'about'): string {
   if (russian) return `Сообщения от ${ru.personRu(name, 1)}${{ all: '', then: ' за это время', about: ' об этом' }[which]} относятся ко времени, к которому я отношусь бережно. Они в «Моей истории».`;
-  return `What ${name.split(' ')[0]} wrote to me${{ all: '', then: ' then', about: ' about that' }[which]} is from a time I handle with care. It is in My story.`;
+  return `What ${firstOf(name)} wrote to me${{ all: '', then: ' then', about: ' about that' }[which]} is from a time I handle with care. It is in My story.`;
 }
 
 const KIND_WORDS = new WeakMap<Pair[], Quote[]>();
@@ -536,7 +537,7 @@ export function naming(life: LeadLife, name: string, lines: Entry[]): Entry[] {
 function myWordsTo(life: LeadLife, name: string, russian: boolean, others: Entry[], about: Set<string>[], hide: Hide, times: Time[]): Reply {
   const to = (life.toThem?.() ?? []).filter((one) => one.person === name && !!one.said.trim());
   const rest = others.filter((entry) => !(entry.kind === 'chat' && entry.text.startsWith(`Me to ${name}: `)));
-  const first = name.split(' ')[0];
+  const first = firstOf(name);
   if (!to.length) return { kind: 'unknown', why: russian ? `На этом телефоне нет моих сообщений для ${name}.` : `I have no messages to ${name} on this phone.`, rest };
   const on = times.length ? to.filter(({ day }) => times.some(([, from, until]) => from <= monthNumber(day) && monthNumber(day) <= until)) : to;
   const some = (on.length ? on : to).filter((one) => about.every((each) => words(one.said).some((word) => each.has(word))));
@@ -578,7 +579,7 @@ function personReply(life: LeadLife, marks: Marks, name: string, asks: 'who' | '
       const some = (then.length ? then : all).filter((pair) => pair.person === name && about.every((each) => words(pair.said).some((word) => each.has(word))));
       theirs = wordsFrom(some, name, 4, hide);
       if (!theirs.length && from(some)) return { kind: 'unknown', why: inCareSaid(name, russian, 'about'), rest };
-      if (!theirs.length) return { kind: 'unknown', why: russian ? `В сообщениях от ${ru.personRu(name, 1)} этого нет.` : `Nothing ${name.split(' ')[0]} wrote to me says that.`, rest };
+      if (!theirs.length) return { kind: 'unknown', why: russian ? `В сообщениях от ${ru.personRu(name, 1)} этого нет.` : `Nothing ${firstOf(name)} wrote to me says that.`, rest };
     }
     if (!theirs.length && from(all)) return { kind: 'unknown', why: inCareSaid(name, russian, 'all'), rest };
     if (!theirs.length) return { kind: 'unknown', why: russian ? `У меня нет сообщений от ${name}.` : `I have no messages from ${name} on this phone.`, rest };
@@ -637,7 +638,7 @@ const FIRSTS = new WeakMap<LeadLife['people'], Set<string>>();
 function firstsOf(people: LeadLife['people']): Set<string> {
   let kept = FIRSTS.get(people);
   if (!kept) {
-    kept = new Set(people.filter((person) => !person.group).map((person) => person.name.split(' ')[0].toLowerCase()));
+    kept = new Set(people.filter((person) => !person.group).map((person) => wordOf(person.name).toLowerCase()));
     FIRSTS.set(people, kept);
   }
   return kept;
@@ -695,7 +696,7 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
   if (told) return told.kind === 'answer' ? { ...told, lines: show(told.lines), rest: show(told.rest) } : told.kind === 'unknown' ? { ...told, rest: show(told.rest) } : told;
 
   if (isFeeling(given)) return { kind: 'held', ...holding(life, marks), writeTo: writeTo(life, marks) };
-  const alone = nameAlone(q, given) ?? (plainly && [plainly, plainly.split(' ')[0]].includes(given.trim().replace(/[?.!]+$/u, '')) ? plainly : null);
+  const alone = nameAlone(q, given) ?? (plainly && [plainly, firstOf(plainly), wordOf(plainly)].includes(given.trim().replace(/[?.!]+$/u, '')) ? plainly : null);
   if (alone) {
     const [quote] = wordsFrom(life.theirs ?? life.pairs, alone, 1, hide);
     if (!quote && hide && wordsFrom(life.theirs ?? life.pairs, alone, 1).length) return { kind: 'unknown', why: inCareSaid(alone, russian, 'all'), rest: show(all.filter((entry) => entry.kind === 'person')) };

@@ -534,9 +534,22 @@ function whatsappLine(line: string, there: boolean): string[] | 'a notice' | nul
   return [...stamp[1].split(/[\u200e\u200f]?[./-] ?/), stamp[3], stamp[4], LATER_HALF.test(half) ? 'p' : EARLIER_HALF.test(half) ? 'a' : '', who[2], line.slice(stamp[0].length + who[0].length)];
 }
 
-/** A message without words: a picture left out of the export ("<Media omitted>", "image omitted", "<attached: …>"), a deleted one. */
+/** A message without words: a picture left out of the export ("<Media omitted>", "image omitted", "<attached: …>"), a
+ * deleted one, a call. On an iPhone all that WhatsApp says itself starts with an invisible sign, with another one in
+ * Arabic, Hebrew and Urdu. */
 const WHATSAPP_NO_WORDS =
-  /^\u200e|^<[^<>]*>$|^(?:image|video|audio|sticker|gif|document|contact card) omitted$|^(?:this message was deleted|you deleted this message)\.?$/i;
+  /^[\u202a-\u202e]*[\u200e\u200f]|^<[^<>]*>$|^(?:image|video|audio|sticker|gif|document|contact card) omitted$|^(?:this message was deleted|you deleted this message|данное сообщение удалено|вы удалили данное сообщение)\.?$/i;
+/** What it puts behind somebody's words: "<This message was edited>" in the phone's language, and the file that came with
+ * them, "look <attached: 00000012-PHOTO-2026-03-04.jpg>", each after such a sign. */
+const WHATSAPP_BEHIND = /\s*(?:[\u200e\u200f]<[^<>\n]+>|<This message was edited>)\s*$/;
+/** On Android a file's name stands first, "IMG-20260304-WA0003.jpg (file attached)", and what was written to it below. */
+const WHATSAPP_FILE = /^[\u200e\u200f]?(?:IMG|VID|PTT|AUD|STK|DOC)-\d{8}-WA\d{4,}\.\w+ \([^()\n]+\)\s*/;
+
+/** What somebody wrote, without what WhatsApp adds to it. */
+function whatsappWords(text: string): string {
+  if (WHATSAPP_NO_WORDS.test(text.trim())) return '';
+  return text.replace(WHATSAPP_FILE, '').replace(WHATSAPP_BEHIND, '');
+}
 
 /** (day, sender, text, its time in seconds) for every message. The date order (day first or month first) is worked out
  * from the file itself. A message can run over several lines; a notice ("Pat changed the subject") belongs to no one. */
@@ -570,7 +583,7 @@ export function whatsappMessages(content: string): [string, string, string, numb
     const half = row[5];
     const hour = half ? (Number(row[3]) % 12) + (half === 'p' ? 12 : 0) : Number(row[3]); // 12 AM is 0, 12 PM is 12
     const at = Date.UTC(Number(year), Number(month) - 1, Number(day), hour, Number(row[4])) / 1000;
-    if (date) out.push([date, row[6].trim(), WHATSAPP_NO_WORDS.test(row[7].trim()) ? '' : row[7], at]);
+    if (date) out.push([date, row[6].trim(), whatsappWords(row[7]), at]);
   }
   return out;
 }

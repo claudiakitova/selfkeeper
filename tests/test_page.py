@@ -87,6 +87,22 @@ class Formats(unittest.TestCase):
         life = self.build()
         self.assertEqual((dict(life.people), life.skipped), ({}, {"WhatsApp chats with dates Selfkeeper can't read": 2}))
 
+    def test_what_whatsapp_adds_to_a_message_is_nobodys_words(self):
+        """"<This message was edited>" behind the words, the name of a file, a call, each after an invisible sign on an iPhone."""
+        sign, rtl = "\u200e", "\u200f"
+        self.write("WhatsApp Chat - Zoe Park/_chat.txt", "".join(f"[04.03.26, 11:{26 + n}:41] {line}\n" for n, line in enumerate((
+            f"Zoe Park: soup at six, I promise {sign}<This message was edited>", f"Mia Stone: two lines\nof soup {sign}<Сообщение изменено>",
+            f"Zoe Park: look {sign}<attached: 00000012-PHOTO-2026-03-04-11-28-41.jpg>", f"Mia Stone: {sign}Missed voice call, {sign}Tap to call back",
+            f"Zoe Park: {rtl}התמונה הושמטה", "Mia Stone: 3 < 5 <3 and <b>"))))
+        self.write("WhatsApp Chat with Leo Hart.txt", "".join(f"3/4/26, 11:{26 + n} AM - {line}\n" for n, line in enumerate((
+            "Leo Hart: the red one <This message was edited>", "Mia Stone: IMG-20260304-WA0003.jpg (file attached)",
+            "Leo Hart: IMG-20260304-WA0004.jpg (file attached)\nlook at this one", "Mia Stone: Данное сообщение удалено", "Mia Stone: see report.pdf (page two)"))))
+        life = self.build("Mia Stone")
+        self.assertEqual({name: (card["messages"], card["mine"]) for name, card in life.people.items()}, {"Zoe Park": (6, 3), "Leo Hart": (5, 3)})
+        said = {(person, words) for _, person, theirs, mine, *_ in life.replies for words in (theirs, mine)} | {(person, words) for _, person, _, words in life.said}
+        self.assertEqual({words for _, words in said if "\u200e" in words or "edited" in words or "изменено" in words or "attached" in words or "IMG" in words or "call" in words}, set())
+        self.assertIn(("Zoe Park", "soup at six, I promise"), said)
+
     def test_whatsapp_chats_named_in_more_languages(self):
         for name in ("WhatsApp Chat with Zoe Park (1).txt", "WhatsApp-chat med Zoe Park.txt", "WhatsApp-chatt med Zoe Park.txt",
                      "Чат WhatsApp с Zoe Park.txt", "Чат WhatsApp с контактом Zoe Park.txt", "WhatsApp Chat - Zoe Park.zip/_chat.txt"):
