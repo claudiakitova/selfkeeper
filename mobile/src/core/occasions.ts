@@ -4,8 +4,9 @@
 //
 // Phone-only.
 
-import { saidDates, type Sure } from './coming.ts';
-import { addDays } from './dates.ts';
+import { countdown, saidDates, untilWords, type Sure } from './coming.ts';
+import { addDays, count } from './dates.ts';
+import { longDate } from './day.ts';
 import { soonAsked, yearAsked } from './future.ts';
 import type { LeadLife, Reply } from './lead.ts';
 import { firstOf } from './names.ts';
@@ -36,8 +37,28 @@ function ofUs(dates: Sure[], person: string | null): Sure[] {
   return all.filter(({ text }) => names(text).some((name) => first.includes(name)) || (!person && TOGETHER.test(text)));
 }
 
+/** "How many days until our anniversary?", "How long till the anniversary with Leo?" */
+const DAYS_UNTIL = /\bhow (?:many days|long|far|soon)\b.*\b(?:until|till|to|before|is)\b.*\banniversary\b|(?<![а-яё])(?:сколько|через сколько)(?![а-яё]).*(?:до|будет).*годовщин/u;
+/** "How long have we been together?", «Сколько мы вместе?» */
+const HOW_LONG_US = /\bhow (?:long|many years)\b.*\b(?:we|and i|and me)\b.*\btogether\b|(?<![а-яё])сколько(?![а-яё]).*(?<![а-яё])вместе(?![а-яё])/u;
+/** Which day of the week a birthday is on, or which day it is in a year: of one person it is told with its weekday. */
+const WHICH_DAY = /\bwhat day\b|\bwhich day\b|\bday of the week\b|\bwhen\b|(?<![а-яё])(?:какой день|в какой день|день недели|когда)(?![а-яё])/u;
+const DAYS_RU = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
+const weekday = (day: string) => new Date(`${day}T12:00:00Z`).getUTCDay();
+
 export function aboutOccasions(question: string, life: LeadLife, named: () => string | null = () => null): Reply | null {
   const q = question.toLowerCase().replace(/[’‘]/g, "'");
+  const told = (say: string): Reply => ({ kind: 'answer', say, from: 'data', lines: [], rest: [], sure: true, apart: true, open: 'ahead' });
+  const until_ = life.coming && DAYS_UNTIL.test(q);
+  if (life.coming && (until_ || HOW_LONG_US.test(q))) {
+    const all = life.coming(addDays(life.today, 1), addDays(life.today, 366));
+    const us = ofUs(all, named());
+    if (!us.length) return null; // the first message between us says it (known.ts)
+    const next = until_ ? countdown(us, life.today) : null;
+    if (!next) return told(saidDates(us, ru.isCyrillic(q)));
+    if (ru.isCyrillic(q)) return told(`${next.days} ${ru.plural(next.days, 'день', 'дня', 'дней')}. ${saidDates([next.date], true)}`);
+    return told(`${count(next.days, 'day')} ${untilWords(next.date)}, ${longDate(next.date.day!)}.`);
+  }
   const yearly = ANNIVERSARY.test(q);
   const party = !yearly && CELEBRATE.test(q);
   const keep = !yearly && !party && REMEMBER.test(q);
@@ -60,13 +81,22 @@ export function aboutOccasions(question: string, life: LeadLife, named: () => st
     if (ours) return ofUs(dates, person);
     return dates.filter(({ kind }) => !['birthday', 'calendar', 'plan'].includes(kind));
   };
-  const some = right(life.coming(from, until));
+  const every = right(life.coming(from, until));
+  // "What day is Grandpa's birthday next year?": only that one, with its weekday
+  const whose = birthdays ? named() : null;
+  const theirs = whose ? every.filter((date) => date.person === whose || date.who === whose) : [];
+  if (theirs.length === 1 && theirs[0].day && WHICH_DAY.test(q)) {
+    const [{ day, text }] = theirs;
+    if (ru.isCyrillic(q)) return told(`${saidDates(theirs, true).replace(/\.$/u, '')}, ${DAYS_RU[weekday(day!)]}.`);
+    return told(`${text}${/ turns? \d+$/u.test(text) ? '' : ' is'} on ${longDate(day!)}.`);
+  }
+  const some = theirs.length ? theirs : every;
   const next = !ours && /\b(?:next|coming|upcoming|soon|ahead)\b|скоро|впереди|ближайш|следующ/u.test(q) && year === null;
   if (some.length) return { kind: 'answer', say: saidDates(some, russian, { next }), from: 'data', lines: [], rest: [], sure: true, apart: true, open: 'ahead' };
   const near = soon || year !== null ? right(life.coming(addDays(until, 1), addDays(until, 366))) : [];
-  const when = soon ? (russian ? ` на ${soon.ru}` : ` for ${soon.en}`) : year === null ? '' : russian ? ` на ${year} год` : ` for ${year}`;
+  const then = soon ? (russian ? ` на ${soon.ru}` : ` for ${soon.en}`) : year === null ? '' : russian ? ` на ${year} год` : ` for ${year}`;
   const none = russian
-    ? `${yearly ? 'Годовщин' : birthdays ? 'Дней рождения' : 'Дат'}${when} здесь не записано.`
-    : `No ${yearly ? (person ? `anniversary with ${firstOf(person)}` : 'anniversary') : birthdays ? 'birthday' : 'date'} is written down here${when}.`;
+    ? `${yearly ? 'Годовщин' : birthdays ? 'Дней рождения' : 'Дат'}${then} здесь не записано.`
+    : `No ${yearly ? (person ? `anniversary with ${firstOf(person)}` : 'anniversary') : birthdays ? 'birthday' : 'date'} is written down here${then}.`;
   return { kind: 'unknown', why: [none, saidDates(near, russian, { most: 1, next: true, more: false })].filter(Boolean).join(' '), rest: [], sure: true, plan: soon?.month ?? (soon ? soon.from : year !== null && year > now ? String(year) : addDays(life.today, 1)) };
 }

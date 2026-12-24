@@ -389,7 +389,7 @@ function useMyPeople() {
   };
 }
 
-/** One of my people on People: name and line open their page; beside a guess, Add makes them my choice. With large text it
+/** One of my people on People: name and line open their page; beside a guess, Keep makes them my choice. With large text it
  * is under the name, or "Grandpa" has no room and breaks. */
 export function MyPersonRow({ one, last, stacked, onAdded }: { one: OfMine; last: boolean; stacked: boolean; onAdded: (name: string) => void }) {
   const { mine } = useLife();
@@ -424,7 +424,7 @@ export function MyPersonRow({ one, last, stacked, onAdded }: { one: OfMine; last
       {chosen ? null : (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Add ${name} to my people`}
+          accessibilityLabel={`Keep ${name} among my people`}
           onPress={() => {
             add(person.name);
             onAdded(person.name);
@@ -432,7 +432,7 @@ export function MyPersonRow({ one, last, stacked, onAdded }: { one: OfMine; last
           style={({ pressed }) => [styles.add, { backgroundColor: c.field, opacity: pressed ? 0.75 : 1 }]}
         >
           <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
-            Add
+            Keep
           </T>
         </Pressable>
       )}
@@ -441,7 +441,8 @@ export function MyPersonRow({ one, last, stacked, onAdded }: { one: OfMine; last
 }
 
 /** The card at the top of a living person's page: a few sentences, only what my life has. */
-export function BeforeCallCard({ card, birthday }: { card: BeforeCall; birthday: string | null }) {
+export function BeforeCallCard({ card, birthday, add }: { card: BeforeCall; birthday: string | null; /** the note that would tell their birthday, when none does (writedown.ts) */ add?: string | null }) {
+  const { today } = useLife();
   const c = useColors();
   return (
     <Card style={{ gap: 6 }}>
@@ -468,7 +469,7 @@ export function BeforeCallCard({ card, birthday }: { card: BeforeCall; birthday:
           </Text>
         ) : null}
       </View>
-      {birthday ? <T kind="small">{birthday}</T> : null}
+      {birthday ? <T kind="small">{birthday}</T> : add ? <QuietLink title={`Add ${add}`} onPress={() => goTo({ pathname: '/note', params: { title: add, date: today.slice(0, 4), birthday: '1' } })} /> : null}
       {card.met ? <T kind="small">{card.met}</T> : null}
     </Card>
   );

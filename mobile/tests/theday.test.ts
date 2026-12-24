@@ -280,9 +280,9 @@ test('what someone said about something, and whose words they are', async () => 
 
 test('whom I will talk to tomorrow is no guess: it says whom I write with now', async () => {
   for (const question of ['Who will I talk to tomorrow?', 'Who will I write to tomorrow?']) {
-    assert.equal(said(await irene(question)), 'I have no guess for tomorrow. In November 2026 I wrote most with Grandpa and Anna.', question);
+    assert.equal(said(await irene(question)), "I can't know that yet. In November 2026 I wrote most with Grandpa and Anna.", question);
   }
-  assert.equal(said(await irene('С кем я буду говорить завтра?')), 'На завтра у меня догадки нет. Больше всего сообщений в ноябре 2026: дедушка и Anna Berg.');
+  assert.equal(said(await irene('С кем я буду говорить завтра?')), 'Этого пока никто не знает. Больше всего сообщений в ноябре 2026: дедушка и Anna Berg.');
   // someone who has died, or whom I keep out of Today, isn't among them
   assert.equal(said(await asker({ mine: { 'person:Grandpa:gone': 'March 2026' } })('Who will I talk to next week?')).includes('Grandpa'), false);
   assert.equal(said(await asker({ mine: { 'person:Anna Berg:quiet': 'yes' } })('Who will I talk to next week?')).includes('Anna'), false);

@@ -1,7 +1,7 @@
 // A hard day: one calm page in large type, nothing to type and no numbers. Who I am and today's date, my own note to
 // myself right under it, then one person with one button that calls them, the others as quieter rows, and something good
 // to look at. What it shows, and who comes first, is worked out in core/hardday.ts. Calling opens the phone's own dialer
-// with the number I typed on that person's page; the app itself calls no one. Without a number the button shows what they
+// with the number I typed on that person's page, or the one in my contacts; the app itself calls no one. Without a number the button shows what they
 // wrote to me, when there are kind words of theirs, and adding a number is a small link for a good day. Urgent help comes
 // right after something good; below, my other notes and lines, and the way to write them.
 
@@ -29,7 +29,7 @@ export default function HardDay() {
   const { source, me, files, life, myNameTyped, mine, today } = useLife();
   const { drafts } = useAbout();
   const name = source === 'sample' ? SAMPLE_PERSON : myName(myNameTyped ? [myNameTyped] : me, files.me);
-  const day = useMemo(() => hardDay(life, mine, today, drafts), [life, mine, today, drafts]);
+  const day = useMemo(() => hardDay(life, mine, today, drafts, files.phones), [life, files, mine, today, drafts]);
   const hasNotes = saidUnder(mine, 'self:').length > 0;
   const { first } = day;
   // whether someone I can't call from here has written something kind to me: it reads our chat, so just after the page shows

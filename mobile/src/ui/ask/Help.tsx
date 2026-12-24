@@ -1,8 +1,8 @@
 // How to reach a person now, for words that may mean someone is in danger (core/danger.ts): one calm sentence, my own
-// people whose number I typed, the emergency numbers, and lines to talk with someone. It stands by itself, with no
-// search, no photo and nothing an AI wrote beside it. The phone's dialer, its messages or the browser open only when I
-// tap a row; the app sends nothing anywhere. The numbers, the countries they are for and where each was checked are in
-// core/danger.ts.
+// people with a number I typed or have in my contacts, the emergency numbers, and lines to talk with someone. It stands
+// by itself, with no search, no photo and nothing an AI wrote beside it. The phone's dialer, its messages or the browser
+// open only when I tap a row; the app sends nothing anywhere. The numbers, the countries they are for and where each was
+// checked are in core/danger.ts.
 //
 // <Help> is the whole of it, for Ask and for any other screen: it works out by itself who I can call.
 
@@ -25,11 +25,10 @@ const NO_PEOPLE: never[] = [];
  * opened it myself, with a button, so it doesn't answer words I never said. `hurt`: someone hurts me, so the lines are the
  * ones for that, and nobody of mine is offered to call: it may be the one who does it. */
 export function Help({ lang = 'en', worried = false, calm = true, came = false, hurt = false, who = null }: { lang?: Lang; worried?: boolean; calm?: boolean; came?: boolean; /** someone hurts me */ hurt?: boolean; /** who wrote the message I'm worried about: their number comes first */ who?: string | null }) {
-  const { life, mine, today } = useLife();
+  const { life, files, mine, today } = useLife();
   const say = helpWords(lang === 'ru');
-  const { call: known, near } = useMemo(() => help({ people: life?.people ?? NO_PEOPLE, months: life?.months, mine, today }, marksOf(mine), hurt && !worried), [life, mine, today, hurt, worried]);
+  const { call, near } = useMemo(() => help({ people: life?.people ?? NO_PEOPLE, months: life?.months, mine, today, phones: files.phones }, marksOf(mine), hurt && !worried, who), [life, files, mine, today, hurt, worried, who]);
   const region = useMemo(() => regionOf(Intl.DateTimeFormat().resolvedOptions().timeZone ?? ''), []);
-  const call = who ? [...known].sort((a, b) => Number(b.name === who) - Number(a.name === who)) : known;
   return (
     <View style={{ gap: 14 }}>
       {calm ? (

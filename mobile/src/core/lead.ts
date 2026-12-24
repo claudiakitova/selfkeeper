@@ -21,9 +21,10 @@ import type { Life, Person } from './life.ts';
 import { mineKey, said, saidUnder, type Mine } from './mine.ts';
 import { moodSaid, moodsOf } from './moods.ts';
 import { firstOf, wordOf } from './names.ts';
-import { calledNames, phoneOf, theirWords, warmth } from './people.ts';
+import { calledNames, numberFor, phoneOf, theirWords, warmth, type Phones } from './people.ts';
 import { theirDay, type TheirDay } from './theirday.ts';
 import type { Sure } from './coming.ts';
+import type { Countries } from './countries.ts';
 import type { ToCome } from './future.ts';
 import type { KeptKind } from './me.ts';
 import { aboutTheApp, asksForHelpNow, whatTheyHad } from './theapp.ts';
@@ -36,6 +37,7 @@ import { isEveryday, namedPlainly } from './meant.ts';
 import { bornOn, mentions, ourChat, shortName } from './person.ts';
 import { askedOfMe, canSay, formsOf, them } from './whose.ts';
 import type { LookedBack } from './lookback.ts';
+import type { ToldHome } from './places.ts';
 import type { Held, Surprise } from './surprise.ts';
 import type { Well } from './well.ts';
 import * as ru from './words.ts';
@@ -94,10 +96,18 @@ export type LeadLife = {
   well?: () => Well | null;
   /** a birthday my data knows, as "06-03": of a person, or mine ("me") */
   birthday?: (who: string) => string | null;
+  /** the homes I typed, for the last time I moved (again.ts) */
+  toldHomes?: ToldHome[];
+  /** whether what a line of mine told of that day has ended since, or was about someone, or a pet, who has died since (coming.ts: isOver) */
+  over?: (day: string, text: string) => boolean;
+  /** the countries I lived in and went to, counted as My life so far does (countries.ts) */
+  countries?: () => Countries;
+  /** the numbers in my contacts, for someone whose number I didn't type (help) */
+  phones?: Phones;
 };
 
 /** Where the answer comes from, said in a small line under it. */
-export type From = 'note' | 'diary' | 'post' | 'mine' | 'chats' | 'counted' | 'trips' | 'calendar' | 'contacts' | 'work' | 'photos' | 'data' | 'guess' | 'app';
+export type From = 'note' | 'diary' | 'post' | 'mine' | 'chats' | 'counted' | 'trips' | 'calendar' | 'contacts' | 'work' | 'photos' | 'data' | 'moods' | 'guess' | 'app';
 
 /** The pages an answer can open. */
 export type Page = 'ahead' | 'kept' | 'more' | 'settings' | 'hard' | 'well' | 'story';
@@ -118,9 +128,9 @@ export type Reply =
   /** nothing close enough: "I don't know yet", why, and what came close. `tell`: as above. `plan`: a day or a month with
    * nothing written down for it yet, to start a note with; `noteOn`: a day that is over with nothing from it, for what I
    * remember. `more`: there is too little of my past here, and more can be added. */
-  | { kind: 'unknown'; why: string; rest: Entry[]; tell?: string; sure?: true; /** nothing here is from the time asked, and it says so */ otherTime?: true; plan?: string; /** the first words of a note that would answer it next time */ begin?: string; noteOn?: string; more?: true }
+  | { kind: 'unknown'; why: string; rest: Entry[]; tell?: string; sure?: true; /** nothing here is from the time asked, and it says so */ otherTime?: true; plan?: string; /** the first words of a note that would answer it next time */ begin?: string; noteOn?: string; more?: true; /** whose birthday isn't here: a name, or "me" */ birthdayOf?: string }
   /** words that may mean someone is in danger (danger.ts): how to reach a person now, and nothing beside it. `call` are
-   * my people with a number I typed, the ones I chose first; `near` are people I could write to when no one has one */
+   * people I can call, a number I typed before one from my contacts; `near` are people I could write to when no one has one */
   | { kind: 'help'; call: { name: string; number: string }[]; near: string[]; /** someone hurts me: nobody of mine is named, and the lines are for that */ hurt?: true }
   /** a feeling or a name alone: one kind line (theirs, or a note of mine), and the people I could write to */
   | { kind: 'held'; quote: Quote | null; note: string | null; writeTo: string[]; open?: boolean; /** hard news I told: one kind sentence, and nothing brought up beside it */ say?: string; /** what my own past says to it, above the kind line (dark.ts) */ past?: string; /** the way to a person now stays near */ urgent?: true };
@@ -153,12 +163,12 @@ export function fromWords(from: From, russian: boolean): string {
   const en: Record<From, string> = {
     note: 'from my note', diary: 'from my diary', post: 'from my post', mine: 'from my own words', chats: 'from my chats',
     counted: 'counted from my data', trips: 'from my trips', calendar: 'from my calendar', contacts: 'from my contacts', work: 'from LinkedIn', photos: 'from my photos',
-    data: 'from my data', guess: 'a guess from my own past', app: 'about Selfkeeper',
+    data: 'from my data', moods: 'from my moods and what I wrote', guess: 'a guess from my own past', app: 'about Selfkeeper',
   };
   const rus: Record<From, string> = {
     note: 'из моей заметки', diary: 'из моего дневника', post: 'из моего поста', mine: 'мои собственные слова', chats: 'из моих переписок',
     counted: 'посчитано по моим данным', trips: 'из моих поездок', calendar: 'из моего календаря', contacts: 'из моих контактов', work: 'из LinkedIn', photos: 'из моих фото',
-    data: 'из моих данных', guess: 'догадка по моему прошлому', app: 'о Selfkeeper',
+    data: 'из моих данных', moods: 'из моих настроений и записей', guess: 'догадка по моему прошлому', app: 'о Selfkeeper',
   };
   return (russian ? rus : en)[from];
 }
@@ -535,18 +545,22 @@ export function writeTo(life: Pick<LeadLife, 'people' | 'mine'>, marks: Marks, l
     .map((person) => person.name);
 }
 
-/** Who I can reach now: up to three people whose number I typed (never someone who has died or that I keep out of
- * Today), and when there are none, two people I could write to. Nobody when someone `hurt`s me: it may be one of them. My people come first, in the order Me and the hard day
- * show them (about.ts: myPeopleList), then the others, the latest I wrote with first. */
-export function help(life: Pick<LeadLife, 'people' | 'mine' | 'months' | 'today'>, marks: Marks, hurt = false): Extract<Reply, { kind: 'help' }> {
+/** Who I can reach now: up to three people I can call (never someone who has died or that I keep out of Today), and when
+ * there are none, two people I could write to. Nobody when someone `hurt`s me: it may be one of them. My people come first,
+ * in the order Me and the hard day show them (about.ts: myPeopleList), then the others, the latest I wrote with first.
+ * Whoever I typed a number for comes before a number from my contacts, and those are offered for my people only: a landlord
+ * is in my contacts too. `who` wrote what I'm worried about: they come before everyone, with either number. */
+export function help(life: Pick<LeadLife, 'people' | 'mine' | 'months' | 'today' | 'phones'>, marks: Marks, hurt = false, who: string | null = null): Extract<Reply, { kind: 'help' }> {
   if (hurt) return { kind: 'help', call: [], near: [], hurt };
   const mine = myPeopleList({ months: life.months ?? new Map(), people: life.people as Life['people'] }, life.mine, life.today)
     .filter((person) => !person.gone && !marks.gone.has(person.name) && !marks.quiet.has(person.name))
     .map((person) => person.name);
   const names = [...new Set([...mine, ...writeTo(life, marks, Infinity)])];
-  const call = names.flatMap((name) => {
-    const number = phoneOf(life.mine, name);
-    return number && telLink(number) ? [{ name, number }] : [];
+  const typed = names.filter((name) => telLink(phoneOf(life.mine, name)));
+  const first = names.filter((name) => name === who);
+  const call = [...new Set([...first, ...typed, ...mine])].flatMap((name) => {
+    const number = numberFor(life.mine, name, life.phones);
+    return number ? [{ name, number }] : [];
   });
   return { kind: 'help', call: call.slice(0, 3), near: call.length ? [] : names.slice(0, 2) };
 }
@@ -927,7 +941,7 @@ function quotes(sentence: string, entry: Entry): boolean {
  * something I may have forgotten, a question about Selfkeeper itself, and a feeling, which is held. */
 export function leadAtOnce(given: string, life: LeadLife, marks: Marks): Reply | null {
   if (danger(given) || aboutLiving(given) || asksForHelpNow(given)) return help(life, marks, hurtBy(given));
-  const told = atOnce(given, life, marks, () => ownOf(life.found), phrase) ?? aboutTheApp(given, life.android) ?? (life.kept ? whatTheyHad(given, life.kept) : null);
+  const told = atOnce(given, life, marks, () => ownOf(life.found), phrase) ?? aboutTheApp(given, life.android, life.today) ?? (life.kept ? whatTheyHad(given, life.kept) : null);
   if (told) return told;
   if (feelsNow(given)) return heavyDay(given, life, marks);
   return isFeeling(given) ? { kind: 'held', ...holding(life, marks), writeTo: writeTo(life, marks) } : null;
@@ -1054,7 +1068,7 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
     if (own) return { kind: 'answer', say: `${before(own)}${phrase(own, russian)}`, ...other(own), from: fromOf(own.kind), lines: [], rest: [] };
     return { kind: 'unknown', why: russian ? 'Здесь об этом ничего не сказано.' : 'Nothing here says so.', rest: [] };
   }
-  if (a.summary && a.alone) return { kind: 'unknown', why: a.summary, rest: [], ...(a.about ? { tell: a.about } : {}) };
+  if (a.summary && a.alone) return { kind: 'unknown', why: a.summary, rest: [], ...(a.about ? { tell: a.about } : {}), ...(a.birthdayOf ? { birthdayOf: a.birthdayOf } : {}) };
 
   const backing = a.summary ? a.top.slice(0, a.backed ?? a.top.length) : [];
   if (own && (!a.summary || (!a.whole && offTopic(q, look, backing)))) {

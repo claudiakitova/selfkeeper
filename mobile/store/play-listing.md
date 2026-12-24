@@ -18,11 +18,14 @@ Companies have known for years where you went, who you wrote to and what you loo
 
 It puts your photos, chats and posts together on your phone as a digital self that you can ask. When did Leo and I meet? Who am I losing touch with? What would I say to this? It answers from your own life, and you correct it when it's wrong.
 
+It also knows your year ahead. My 2027 lists the dates that are already in your own photos, chats, notes and calendar: Grandpa turning 94 in June, six years since you met Leo, five since the trip to Lisbon. If you wrote something back then, it's under the date, and a tap shows the years before. Ask "How will a new job go?" and it tells you how your last one began.
+
 It starts with your photos: from the day and place each one was taken, it works out your trips and the places you lived, which takes a minute or two. After that you can type "Where did I go in 2023?" or "How many countries have I been to?" and get a short answer.
 
 Add a chat, and you can ask about people. "What did Grandpa write to me?" shows his words with their dates, and "When did I first write to Leo?" gives you the day. Under an answer you can see what it came from. If nothing you added has the answer, Selfkeeper says it doesn't know, and you can write it down for next time.
 
 IN THE APP
+• My 2027: birthdays, how long it has been since you met someone, moved or took a trip, your plans and your calendar, with the days left until the nearest one. Photos with places, a few notes or a longer chat with a friend are enough for the first dates.
 • Today: a memory from around this date in another year, birthdays coming up, and someone you haven't written to in a while.
 • My story: your years and months, and a page for every trip. You can name the chapters.
 • People: a page for each person, with kind things they wrote to you. If you don't know what to write back, it finds how you answered a message like that before. On phones with Gemini Nano it can draft the reply, and you send it yourself.

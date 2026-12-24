@@ -6,6 +6,7 @@
 //
 // Phone only, like the pages behind the buttons.
 
+import { yearComing } from './coming.ts';
 import { joined } from './dates.ts';
 import type { Reply } from './lead.ts';
 import type { KeptKind } from './me.ts';
@@ -139,6 +140,19 @@ const ADD = whole(
 /** What it is that I want to add, for the words of the answer: my iPhone's own messages and notes come in another way. */
 const OF_THE_PHONE = /\b(?:imessages?|messages?|texts?|sms|notes)\b|сообщени|смс|заметк/u;
 
+/** "How do I add a birthday?", "Where can I put in Leo's birthday?" */
+const ADD_DATE = whole(
+  "(?:(?:how|where) (?:do|can|could|to|should)(?: (?:i|we))?|can i|i want to) ?(?:add|enter|put in|put|write down|write|save|set|type in|type|note down)(?: (?:a|an|the|my|our|another|new|more|someone's|somebody's|people's|\\p{L}+'s))* (?:birthdays?|anniversar(?:y|ies)|dates?)(?: (?:to|in|on|into) .+)?",
+  '(?:(?:как|где|куда|можно|можно ли|хочу) )?(?:мне )?(?:добавить|записать|внести|вписать|указать)(?: (?:чей то|свой|мой|еще один))? (?:день рождения|дни рождения|дату|даты|годовщину)(?: \\p{L}+)?',
+);
+/** Reminded of a date, not to do something ("remind me to call Leo" is a plan), and not of what was ("about our trip"). */
+const OF_DATES = "(?:about|of|on|before|when|for) (?:.+ )?(?:birthdays?|dates?|anniversary|anniversaries|events?|holidays?|appointments?|something|things?|anything)(?: .+)?";
+/** "Can you remind me?", "Do you send notifications?" */
+const REMINDS = whole(
+  `(?:can|could|will|would|do|does) (?:you|it|selfkeeper|this app|the app) (?:please |also |ever )*(?:(?:remind|notify|alert) me(?: ${OF_DATES})?|send(?: me)? (?:any )?(?:reminders?|notifications?|alerts?)(?: .+)?)`, 'are there (?:any )?(?:reminders|notifications|alerts)(?: here)?',
+  '(?:(?:ты|можешь|можешь ли|умеешь|будешь|selfkeeper|приложение) )+(?:мне )?(?:(?:напоминать|напомнить|напоминаешь|напоминает)(?: (?:мне )?(?:о|об|про) (?:дн(?:е|ях|и|ень) рождени[яй]|дат\\p{L}*|годовщин\\p{L}*|праздник\\p{L}*))?|присылать уведомления|присылаешь уведомления)', '(?:есть|есть ли) (?:(?:тут|здесь) )?(?:напоминания|уведомления)',
+);
+
 const DELETE = whole(
   `(?:(?:how (?:do|can|to)(?: i| we)?|can (?:i|you)|could you|will you|i want to|please) )?(?:delete|erase|remove|wipe|clear|reset|forget) (?:everything|it all|all of it|all of this|all this|all|this app|the app|you|${MINE}|my account|my history|me)${HERE}(?: from (?:here|this phone|my phone|selfkeeper|this app|the app))?`,
   '(?:how (?:do|can) i |i want to |can i )?start (?:over|again from scratch|from scratch)', `(?:how (?:do|can) i |i want to )?(?:uninstall|get rid of) (?:this|it|selfkeeper|this app|the app|you)`,
@@ -218,7 +232,7 @@ export const toTryInRussian = (tries: string[], next: string[]): string[] => [
 export const asksForHelpNow = (question: string): boolean => NOW.test(started(cleaned(question)));
 
 /** The answer to a question about Selfkeeper itself, or null when it is one about my life. `android`: which phone this is. */
-export function aboutTheApp(question: string, android = false): Answered | null {
+export function aboutTheApp(question: string, android = false, today = ''): Answered | null {
   const all = cleaned(question);
   if (!all || all.length > 90) return null;
   const q = started(all);
@@ -288,6 +302,21 @@ export function aboutTheApp(question: string, android = false): Answered | null 
       'In Settings, at the bottom: Delete everything and start over. It deletes what Selfkeeper kept on this phone. My photos and files stay where they are.',
       'В настройках, внизу: Delete everything and start over. Удалится всё, что Selfkeeper хранит на этом телефоне. Мои фото и файлы останутся на месте.',
       { open: 'settings' },
+    );
+  }
+  const year = today ? `My ${yearComing(today)}` : 'the page of my year';
+  if (ADD_DATE.test(q)) {
+    return answer(
+      `With "Add a birthday" at the end of ${year}, or on that person's page. The ones in my Contacts and my calendar come in by themselves once those are turned on.`,
+      `Кнопкой «Add a birthday» в конце ${today ? year : 'страницы моего года'} или на странице этого человека. Те, что есть в контактах и в календаре, приходят сами, когда они включены.`,
+      { open: 'ahead' },
+    );
+  }
+  if (REMINDS.test(q)) {
+    return answer(
+      `No, Selfkeeper sends no reminders. Today shows a birthday when it's near, and ${year} has every date I know.`,
+      `Нет, напоминаний Selfkeeper не присылает. Близкий день рождения видно в Today, а все даты, которые здесь известны, в ${today ? year : 'странице моего года'}.`,
+      { open: 'ahead' },
     );
   }
   if (ADD.test(q)) {

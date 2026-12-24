@@ -125,13 +125,13 @@ test('more steps today is counted, and never guessed', async () => {
     const reply = await asked(question);
     assert.ok(reply.kind === 'unknown' && reply.more && /nothing to compare|сравнить не с чем/.test(reply.why ?? ''), `${question} ${JSON.stringify(reply).slice(0, 200)}`);
   }
-  assert.equal((await said('How many steps will I walk in January?')).from, 'guess');
+  assert.equal((await said('How many steps will I walk in January?')).from, 'counted');
 });
 
 test('more or fewer than a year before', async () => {
-  assert.equal((await said('Will I walk more in 2027?')).say, "In January 2027 I'll probably walk more steps a day than in January 2026, when it was 6,457.");
+  assert.equal((await said('Will I walk more in 2027?')).say, "I can't know that yet. In the last 12 months I walked 6,587 steps a day.");
   assert.match((await said('Will I write fewer messages next year?')).say, /^In January 2027 I'll probably write fewer messages than in January 2026/);
-  assert.match((await said('Я буду больше ходить в 2027? Больше шагов?')).say, /^Догадка на январь 2027: больше шагов в день/);
+  assert.match((await said('Я буду больше ходить в 2027? Больше шагов?')).say, /^Этого пока никто не знает\. За последние двенадцать месяцев было в среднем [\d\s]+ шагов в день\.$/u);
 });
 
 test('the day of a round number, and who is drifting away', async () => {
@@ -139,11 +139,26 @@ test('the day of a round number, and who is drifting away', async () => {
   assert.equal((await said('When will I send my 5,000th message?')).say, "I don't have a guess for that one. Around July I'll probably write my 3,000th message.");
   assert.match((await said('Когда будет моё 3000-е сообщение?')).say, /^Примерно в июле 2027/);
   assert.equal((await asked('When will Leo and I reach 1,000 messages?')).kind, 'unknown');
-  for (const question of ['Who is drifting away?', 'Who’s slipping away from me?', 'Who am I losing touch with?', 'Кто от меня отдаляется?']) assert.match((await said(question)).say, /Nina/, question);
-  for (const question of ['Is Nina losing touch with me?', 'Are Nina and I drifting apart?']) assert.match((await said(question)).say, /^There's a 44% chance that Nina/, question);
+  for (const question of ['Who is drifting away?', 'Who’s slipping away from me?', 'Who am I losing touch with?', 'Кто от меня отдаляется?']) assert.match((await said(question)).say, /Daniel.*(?:June|июнь) 2024/, question);
+  for (const question of ['Is Nina losing touch with me?', 'Are Nina and I drifting apart?']) assert.match((await said(question)).say, /^It doesn't look like it\. We wrote in 6 of/, question);
+  assert.match((await said('What are the odds that Nina and I still write in a year?')).say, /^There's a 44% chance that Nina/);
 });
 
 test('who I am, asked in other words, and something about me', async () => {
   for (const question of ['What am I like?', 'Describe me', 'What kind of person am I?', 'What does this app know about me?', 'Опиши меня', 'Что ты обо мне знаешь?', 'Что ты про меня знаешь?']) assert.match((await said(question)).say, /Irene Brooks/, question);
   for (const question of ['Tell me something', 'Tell me something interesting', 'Расскажи что-нибудь']) assert.equal((await said(question)).from, 'mine', question);
+});
+
+test('how to add a birthday, and whether it reminds me', async () => {
+  for (const question of ['How do I add a birthday?', "Where can I put in Leo's birthday?", 'how to add an anniversary', 'Can I add dates?', 'Как добавить день рождения?']) {
+    const reply = await said(question);
+    assert.ok(reply.from === 'app' && reply.open === 'ahead' && /Add a birthday.*My 2027/.test(reply.say), `${question} ${JSON.stringify(reply)}`);
+  }
+  for (const question of ['Can you remind me?', 'Will it remind me about birthdays?', 'Do you send notifications?', 'Ты будешь мне напоминать?']) {
+    const reply = await said(question);
+    assert.ok(reply.from === 'app' && /no reminders|напоминаний Selfkeeper не присылает/.test(reply.say), `${question} ${JSON.stringify(reply)}`);
+  }
+  assert.equal((await said("Remind me about Grandpa's birthday")).say, "Grandpa's birthday is on June 18, from my notes.");
+  // about my life, not about the app
+  for (const question of ['When did I write down my goals?', 'What dates should I remember?', 'What did Leo remind me about?']) assert.equal(aboutTheApp(question), null, question);
 });

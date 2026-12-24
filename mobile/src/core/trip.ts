@@ -98,9 +98,11 @@ export function tripPage(life: Life, files: Files, start: string, photoOf: Photo
 
   // where I was each day: the towns of that day's photos, most photos first, then the towns of the location history
   const located = new Map<string, string[]>();
+  const tracked = new Set<string>(); // from my location history, which counts no photos (readers.ts: located)
   for (const [town, days] of files.located) {
-    for (const day of days.keys()) {
+    for (const [day, taken] of days) {
       if (!inTrip(day)) continue;
+      if (!taken) tracked.add(`${day} ${town}`);
       const list = located.get(day);
       if (list) list.push(town);
       else located.set(day, [town]);
@@ -114,7 +116,11 @@ export function tripPage(life: Life, files: Files, start: string, photoOf: Photo
     }
     const towns = [...counted.entries()].sort((a, b) => b[1] - a[1]).map(([town]) => town);
     for (const town of located.get(day) ?? []) if (!towns.includes(town)) towns.push(town);
-    return towns;
+    // a photo with my home town on it in the middle of a trip was sent to me: that day is where the others were taken,
+    // unless my location history was at home too
+    const home = trip.start < day && day < trip.end ? life.homes.get(day.slice(0, 7)) : undefined;
+    const away = towns.filter((town) => town !== home || tracked.has(`${day} ${town}`));
+    return away.length ? away : towns;
   };
 
   const months: string[] = [];

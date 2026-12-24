@@ -76,7 +76,6 @@ function Body() {
     >
       <Stack.Screen name="year/[year]" options={{ title: '' }} />
       <Stack.Screen name="month/[month]" options={{ title: '' }} />
-      <Stack.Screen name="bet" options={{ title: 'My steps bet' }} />
       <Stack.Screen name="day/[day]" options={{ title: '' }} />
       <Stack.Screen name="trip/[id]" options={{ title: '' }} />
       <Stack.Screen name="person/[name]" options={{ title: '' }} />

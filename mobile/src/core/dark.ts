@@ -5,7 +5,7 @@
 // "my husband", when nothing here says who that is, is told so. Phone only.
 
 import { careOf } from './chapters.ts';
-import { addDays, joined, thousands } from './dates.ts';
+import { addDays, count, joined, thousands } from './dates.ts';
 import { asLine, comfort, oneOfEach, type LeadLife, type Reply } from './lead.ts';
 import { nextOf } from './known.ts';
 import { addUp } from './moods.ts';
@@ -175,11 +175,35 @@ function tired(tools: Tools): Reply | null {
   return { kind: 'answer', say: russian ? `${less ? 'Может быть, от недосыпа' : 'Сон почти как обычно'}: ${both}.` : `${less ? 'Maybe because I slept less' : 'Not from less sleep, going by my data'}: ${both}.`, from: 'counted', lines: [], rest: [], sure: true, open: 'hard' };
 }
 
+// ---------- afraid of forgetting ----------
+
+/** "I'm scared I'm forgetting things", "Am I losing my memory?", "Will I get Alzheimer's?"; never "When did I forget…" or "What did I forget?". */
+const FORGETS = re(`\\b(?:los(?:e|ing) my memor(?:y|ies)|my memory (?:is |gets? |has |feels )?(?:(?:getting|become|becoming|so|really|very|always) )*(?:worse|bad|terrible|awful|going|failing|fading|gone|slipping)|(?:forget|forgetting) (?:things|everything|everyone|everybody|it all|all of it|words|names|stuff|so much|a lot|my (?:own |whole )?life|who i am|who people are)|forgetful|(?:have|got|get|getting|having) (?:dementia|alzheimer'?s?|memory (?:loss|problems)))\\b`);
+const FORGETS_RU = re('(?<![а-я])(?:теряю память|потеряю память|(?:все|всех|слова|имена|многое|вещи|постоянно|часто) забываю|забываю (?:все|всех|слова|имена|многое|вещи|свою жизнь)|(?:все|всех|всю жизнь) забуду|забуду (?:все|всех|свою жизнь|кто я)|(?:плохая|ужасная|хуже) память|память (?:стала )?(?:все )?(?:плохая|хуже|ухудшается|подводит|слабеет)|(?:у меня|будет|есть) (?:ли )?(?:у меня )?(?:деменция|альцгеймер))(?![а-я])');
+const OF_THE_PAST = re("^(?:when|where|who|which|what|how (?:many|often)|did|have i ever|когда|где|кто|что|сколько)(?! if )(?!\\p{L})");
+function forgetting(tools: Tools): Reply {
+  const { life, marks, russian } = tools;
+  const months = [...(life.months ?? [])].sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  const add = (of: (view: (typeof months)[number][1]) => number) => months.reduce((sum, [, view]) => sum + of(view), 0);
+  const [messages, photos, notes] = [life.people.reduce((sum, { messages: n }) => sum + n, 0), add((view) => view.photos), add((view) => view.notes.length + view.diary.length)];
+  const all = russian
+    ? [messages && `${ru.thousandsRu(messages)} ${ru.plural(messages, 'сообщение', 'сообщения', 'сообщений')}`, photos && `${ru.thousandsRu(photos)} фото`, notes && `${ru.thousandsRu(notes)} ${ru.plural(notes, 'запись', 'записи', 'записей')}`]
+    : [messages && count(messages, 'message'), photos && count(photos, 'photo'), notes && count(notes, 'note')];
+  const kept = all.filter((one): one is string => !!one);
+  const doctor = russian ? 'Если это тревожит, проверить может врач.' : 'If it worries me, a doctor can check it.';
+  const first = months[0]?.[0];
+  const past = !kept.length ? doctor : russian
+    ? `Моя жизнь хранится здесь: ${ru.inWords(kept)}${first ? `, начиная с ${first.slice(0, 4)} года` : ''}. ${doctor}`
+    : `What I've lived is kept here: ${joined(kept)}${first ? `, back to ${first.slice(0, 4)}` : ''}. ${doctor}`;
+  return { ...comfort(life, marks), past };
+}
+
 /** The answer to a question asked in a dark moment, or null. */
 export function aboutDark(question: string, life: LeadLife, marks: Marks): Reply | null {
   const said = plainAsked(question);
   const russian = ru.isCyrillic(question);
   const tools = toolsOf(life, marks, russian);
+  if ((russian ? FORGETS_RU : FORGETS).test(said) && !OF_THE_PAST.test(said) && said.split(' ').length <= 14) return forgetting(tools);
   if (any(russian ? FRIENDS_RU : FRIENDS, said)) return friends(tools, !/^(?:.* )?(?:who|кто) /u.test(said));
   if (any(russian ? TIRED_RU : TIRED, said)) return tired(tools);
   if (any(russian ? HOPE_RU : HOPE, said)) return hope(tools);

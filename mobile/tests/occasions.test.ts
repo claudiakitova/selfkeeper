@@ -74,3 +74,26 @@ test('nothing of what is over, and nobody I keep out', async () => {
   const quiet = asking(irene, files, { [mineKey.personQuiet('Leo Hart')]: 'yes' });
   assert.equal(said(await quiet('When is our anniversary?')), '? No anniversary is written down here.');
 });
+
+test("how long until an anniversary, how long we have been together, and one person's birthday in a year", async () => {
+  assert.equal(said(await ask('How many days until our anniversary?')), "80 days until it's six years since I met Leo, Sunday, March 14, 2027.");
+  assert.equal(said(await ask('Сколько дней до нашей годовщины?')), '80 дней. 14 марта будет 6 лет: «Met Leo».');
+  for (const question of ['how long have we been together', 'How long have Leo and I been together?']) assert.equal(said(await ask(question)), "Five years and nine months, since March 14, 2021. That is since I met Leo: when we got together isn't written here.", question);
+  assert.match(said(await ask('How long have Anna and I been together?')), /^The first message between Anna Berg and me here is from /);
+  assert.equal(said(await ask("What day is Grandpa's birthday next year?")), 'Grandpa turns 94 on Friday, June 18, 2027.');
+  assert.equal(said(await ask("What day of the week is Anna's birthday in 2027?")), "Anna's birthday is on Saturday, March 13, 2027.");
+  assert.equal(said(await ask('Когда день рождения дедушки в 2027?')), '18 июня день рождения: дедушка, 94 года, пятница.');
+});
+
+test('questions typed in a hurry', async () => {
+  for (const question of ['whats comin up in 2027', "What's coming up in 2027?", "What's coming up next year?", "What's coming up in the new year?"]) assert.equal(said(await ask(question)), `I already know 12 dates in my 2027. ${YEAR}`, question);
+  assert.match(said(await ask('Is anything coming up?')), /^On March 9 it's three years since I adopted Pixel the cat\. /);
+  assert.equal(said(await ask('birthdays this month')), "No birthday comes up in December. The next one is Anna's on March 13.");
+  assert.equal(said(await ask('whens gramps bday')), "Grandpa's birthday is on June 18, from my notes.");
+  assert.equal(said(await ask('how many days till moms bday')), "136 days until Mom's birthday, Sunday, May 9, 2027.");
+  assert.equal(said(await ask('whens the last time i talked to daniel')), 'The last message between Daniel Ross and me was on Jun 25, 2024.');
+  // said, not asked, and a loss that isn't written down
+  assert.match(said(await ask("I'm scared of my new job")), /^Last time, in June 2024, the first month was one of my best\./);
+  assert.match(said(await ask("I'm adopting a cat tomorrow")), /Brought Pixel home/);
+  assert.equal(said(await ask('How long since Grandma died?')), '? Nothing here says that Grandma passed away.');
+});
