@@ -576,10 +576,17 @@ const topicsOf = (topic: string[], q: Asking, look: Set<string>[]) => topic.map(
 
 const A_JOB = stem('job');
 const SAYS_JOB = /(?<![\p{L}])(?:jobs?|work|working|worked|office|boss|интервью|собеседовани[а-яё]*|работ[а-яё]*)(?![\p{L}])/iu;
-/** Whether some words have everything a question asks about. "Sunday works" is not about a job. */
+const STARTS = new WeakMap<Set<string>[], RegExp[]>();
+/** Whether some words have everything a question asks about. "Sunday works" is not about a job. Twenty thousand messages are read for
+ * one question, so only those with the first letters of each word are split into words. */
 const isAbout = (text: string, about: Set<string>[]) => {
-  const said = about.length ? words(text) : [];
-  return about.every((each) => (each.has(A_JOB) ? SAYS_JOB.test(text) : said.some((word) => each.has(word))));
+  if (!about.length) return true;
+  let starts = STARTS.get(about);
+  if (!starts) STARTS.set(about, (starts = about.map((each) => new RegExp([...each].map((word) => word.slice(0, 3).replace(/[^\p{L}\p{N}]/gu, '.')).join('|'), 'u'))));
+  const plainText = ru.fold(text);
+  if (!about.every((each, i) => (each.has(A_JOB) ? SAYS_JOB.test(text) : starts[i].test(plainText)))) return false;
+  const said = words(text);
+  return about.every((each) => each.has(A_JOB) || said.some((word) => each.has(word)));
 };
 
 /** "What did I write to Paul (about the ladder, in March)": my own words to them, the newest first. */
