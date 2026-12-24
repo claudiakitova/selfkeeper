@@ -96,7 +96,9 @@ jobs:
           merge-multiple: true
       - name: what works in the sandbox
         run: |
-          for name in Selfkeeper-store-trial Probe Folders; do ditto -x -k $name.zip dist & done; wait
+          mkdir -p dist  # first, or the three below try to make it at the same moment
+          ditto -x -k Selfkeeper-store-trial.zip dist & a=$!; ditto -x -k Probe.zip dist & b=$!; ditto -x -k Folders.zip dist & c=$!
+          for job in $a $b $c; do wait $job; done  # one by one: a plain "wait" says yes even when one of them failed
           mkdir -p ~/Downloads ~/selfkeeper-exports ~/Library/Messages
           cp demo/exports/takeout-20261201T000000Z-001.zip ~/Downloads/
           cp demo/exports/my_events.csv ~/selfkeeper-exports/
