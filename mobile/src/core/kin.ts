@@ -103,6 +103,9 @@ export function rolesAsked(question: string, mine: Mine): { role: string; at: nu
   });
 }
 
+/** Whether my words about someone say they are an ex: "my ex-husband", «бывшая». */
+export const isEx = (words: string): boolean => roles.some(({ role, is }) => role === 'ex' && is.test(fold(words.split(/[,.;:(!?\n]/)[0].trim())));
+
 /** The people one name or family word may mean. `person` is the one in my chats, when it can only be one. */
 export type Meant = { names: string[]; person: string | null };
 

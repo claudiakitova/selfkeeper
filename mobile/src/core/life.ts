@@ -146,8 +146,9 @@ export type Life = {
   itself: FileLife['itself'];
   /** how far each kind goes in my downloads */
   held: FileLife['held'];
-  /** person → the last day their birthday came around, from my contacts */
+  /** person → the last day their birthday came around, from my contacts, and the year they were born when it is there */
   born: FileLife['born'];
+  bornIn: FileLife['bornIn'];
 };
 
 function bump(counter: Counter, key: string, by = 1): void {
@@ -360,6 +361,7 @@ export function buildLife(photos: PhotoRecord[], myNotes: Note[], myHomes: Home[
     itself: files.itself,
     held: files.held,
     born: files.born,
+    bornIn: files.bornIn,
   };
 }
 

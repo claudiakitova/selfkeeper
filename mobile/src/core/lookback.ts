@@ -9,7 +9,7 @@
 // Phone only, like ahead.ts.
 
 import { aroundWords, guessWords, lookAhead, lookAtMonth, monthly, outcome, PHOTOS, stayed, type Ends, type Guess } from './ahead.ts';
-import { joined, MONTH_NAMES, monthTitle, thousands, when } from './dates.ts';
+import { joined, MONTH_NAMES, monthTitle, thousands } from './dates.ts';
 import type { Life } from './life.ts';
 import type { Mine } from './mine.ts';
 import type { FileLife } from './readers.ts';
@@ -101,15 +101,7 @@ export function backCount(parts: Part[]): { right: number; of: number } {
   const all = parts.flatMap(({ guesses }) => guesses);
   return { right: all.filter(({ was }) => was).length, of: all.length };
 }
-/** "11 of 13 came true" */
-export function backWords(parts: Part[]): string {
-  const { right, of } = backCount(parts);
-  return right === of ? `All ${of} came true` : `${right || 'None'} of ${of} came true`;
-}
-
 const titled = ({ about }: Part): string => (about.length > 4 ? monthTitle(about) : about);
-/** "About November 2026, knowing nothing after Oct 31, 2026" */
-export const partTitle = (part: Part): string => `About ${titled(part)}, knowing nothing after ${when(part.from)}`;
 /** "November 2026 and 2025" */
 export const aboutWhat = (parts: Part[]): string => joined(parts.map(titled));
 

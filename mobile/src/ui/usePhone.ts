@@ -8,9 +8,10 @@ import { AppState, Linking } from 'react-native';
 
 import { phoneRecords } from '../../modules/phone-records';
 import { backHome, byItself, ended, givenUp, goesOn, halted, handedOver, KINDS, NO_ROAD, NO_ROADS, quiet, roadFrom, runOf, SHORTCUT, started, startLink, unfinished, waitedFor, wanted, type Back, type Kind, type Roads } from '../core/bring.ts';
+import type { Ahead } from '../core/coming.ts';
 import { addDays, localDay, pad } from '../core/dates.ts';
 import {
-  calendarDays, calendarOn, calendarTogether, contactsKept, dayStart, dueSoon, healthDays, healthFrom, healthTogether, NO_HEALTH, remindersDone, remindersFrom, remindersTogether,
+  calendarDays, calendarOn, calendarTogether, contactsKept, dayStart, dueSoon, eventsAhead, healthDays, healthFrom, healthTogether, NO_HEALTH, remindersDone, remindersFrom, remindersTogether,
   type DoneReminder, type FromPhone, type Health, type PhoneCalendar, type PhoneContact, type PhoneEvent, type RawEvent,
 } from '../core/phone.ts';
 import { handed, handedTogether, NOTHING_HANDED, thingsIn, type FromShortcuts } from '../core/shortcut.ts';
@@ -68,6 +69,8 @@ export type Phone = {
   dropShortcuts: (kind: Kind) => void;
   /** what is in my calendar and my reminders today and tomorrow */
   next: RawEvent[];
+  /** what my calendar has after today, to the end of next year */
+  ahead: Ahead[];
   /** asks the phone and reads everything; what went wrong, in a sentence, or null */
   turnOn: (what: What) => Promise<string | null>;
   /** `keep`: what came in stays in my life */
@@ -109,6 +112,7 @@ export function usePhone() {
   const [contacts, setContacts] = useState<PhoneContact[]>([]);
   const [shortcuts, setShortcuts] = useState<FromShortcuts>(NOTHING_HANDED);
   const [next, setNext] = useState<RawEvent[]>([]);
+  const [later, setLater] = useState<ReturnType<typeof eventsAhead>>([]);
   const [due, setDue] = useState<RawEvent[]>([]);
   const [busy, setBusy] = useState<What | null>(null);
   const [coming, setComing] = useState<Kind | null>(null);
@@ -184,7 +188,10 @@ export function usePhone() {
       const deleted = forgotten();
       const today = localDay(Date.now());
       const gone = () => forgotten() !== deleted || !now.current.choices.calendar;
-      if (phoneRecords.calendarAccess() !== 'all') return setNext([]);
+      if (phoneRecords.calendarAccess() !== 'all') {
+        setNext([]);
+        return setLater([]);
+      }
       const start = dayStart(today);
       const coming = await phoneRecords.events(start, dayStart(addDays(today, 2)), true);
       if (gone()) return;
@@ -192,7 +199,9 @@ export function usePhone() {
       if (!whole && past.current === today) return;
       const calendars = await phoneRecords.calendars();
       const all = await phoneRecords.events(dayStart(FIRST), dayStart(addDays(today, 1)), false);
+      const ahead = await phoneRecords.events(dayStart(addDays(today, 1)), dayStart(`${Number(today.slice(0, 4)) + 2}-01-01`), false).catch(() => []); // what was is not lost with it
       if (gone()) return;
+      setLater(eventsAhead(ahead, today));
       past.current = today;
       choose({ calendars });
       putEvents(calendarTogether(now.current.events, calendarDays(all, today)));
@@ -469,6 +478,7 @@ export function usePhone() {
         choose({ calendar: false });
         past.current = '';
         setNext([]);
+        setLater([]);
         if (!keep) putEvents([]);
       } else if (what === 'reminders') {
         choose({ reminders: false, ticked: null });
@@ -497,6 +507,7 @@ export function usePhone() {
     setContacts([]);
     setShortcuts(NOTHING_HANDED);
     setNext([]);
+    setLater([]);
     setDue([]);
   }, [noPiece, shown]);
 
@@ -527,12 +538,13 @@ export function usePhone() {
       shown,
       dropShortcuts,
       next: [...next.filter((one) => calendarOn(one.calendar, calendars, chosen)), ...due],
+      ahead: later.filter(([, , id]) => calendarOn(id, calendars, chosen)).map(([day, title]) => [day, title]),
       turnOn,
       turnOff,
       showNight: (on) => choose({ night: on }),
       showCalendar: (id, on) => choose({ chosen: { ...now.current.choices.chosen, [id]: on } }),
     }),
-    [bring, busy, calendars, choices, choose, chosen, coming, contacts, done, dropShortcuts, due, from, health, next, shortcuts, show, shown, stopBringing, turnOff, turnOn],
+    [bring, busy, calendars, choices, choose, chosen, coming, contacts, done, dropShortcuts, due, from, health, later, next, shortcuts, show, shown, stopBringing, turnOff, turnOn],
   );
   return { phone, from, shortcuts, start, refresh, forget };
 }

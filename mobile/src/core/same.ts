@@ -656,8 +656,11 @@ export function joiningAll(mine: Mine, names: string[], kept: string): [string, 
 
 const MAYBE_GONE = 'maybegone:'; // never kept: withMaybeGone adds it to what the screens see
 
-/** Whether this may be another name of someone I said has died (withMaybeGone). */
-export const maybeGone = (mine: Mine, name: string): boolean => marked(mine, `${MAYBE_GONE}${name}`);
+export const maybeGoneKey = (name: string): string => `${MAYBE_GONE}${name}`;
+
+/** Whether this may be another name of someone I said has died (withMaybeGone), or a line of mine says they have (over.ts:
+ * withDied). */
+export const maybeGone = (mine: Mine, name: string): boolean => marked(mine, maybeGoneKey(name));
 
 const mayBeThem = new WeakMap<Life, { gone: string; found: [name: string, gone: string][] }>();
 
@@ -685,7 +688,7 @@ export function withMaybeGone(mine: Mine, life: Life): Mine {
   }
   const never = different(mine, joins(mine));
   const out: Mine = {};
-  for (const [name, one] of was.found) if (!marked(mine, mineKey.personGone(name)) && !never.has(notSameKey(name, one))) out[`${MAYBE_GONE}${name}`] = 'yes';
+  for (const [name, one] of was.found) if (!marked(mine, mineKey.personGone(name)) && !never.has(notSameKey(name, one))) out[maybeGoneKey(name)] = 'yes';
   return Object.keys(out).length ? { ...mine, ...out } : mine;
 }
 

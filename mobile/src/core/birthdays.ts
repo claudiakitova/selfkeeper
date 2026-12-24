@@ -48,8 +48,9 @@ const NOT_A_NAME = new Set(['me', 'to', 'you', 'everyone', 'all', 'guys', 'dear'
 /** The words without which no line tells a birthday: a plain substring test before any pattern runs. */
 const NEEDED = ['birthday', 'bday', 'b-day', 'hbd', 'turned', 'рожден', 'юбиле', 'др', 'днюх', 'исполн'];
 
-/** "Anna's birthday", "Anna Berg's birthday party", "Mom's bday", "My birthday", at the start of a line. */
-const NAMED = /^\s*([\p{L}][\p{L}-]*(?:\s+[\p{L}][\p{L}-]*)?)['’]s\s+(?:birthday|bday)(?![\p{L}\p{N}_])|^\s*(my)\s+(?:birthday|bday)(?![\p{L}\p{N}_])/iu;
+/** "Anna's birthday", "Anna Berg's birthday party", "Simon B.'s birthday", "Mary Ann O'Neil's bday", "My birthday", at the start
+ * of a line. */
+const NAMED = /^\s*((?:[od]['’])?[\p{L}][\p{L}-]*\.?(?:\s+(?:[od]['’])?[\p{L}][\p{L}-]*\.?){0,2})['’]s\s+(?:birthday|bday)(?![\p{L}\p{N}_])|^\s*(my)\s+(?:birthday|bday)(?![\p{L}\p{N}_])/iu;
 /** «День рождения Маши», «др мамы», anywhere in a line. */
 const NAMED_RU = /(?<![\p{L}\p{N}_])(?:[Дд](?:ень|ня|нём|нем)\s+[Рр]ождения|[Дд][Рр])\s+(\p{L}[\p{L}-]*)/u;
 /** "Grandpa turned 90", "Anna Berg turned 30", at the start of a line; «Дедушке исполнилось 90». */
@@ -71,6 +72,14 @@ gorgeous handsome queen king cutie boss legend champ old young bestie lady sir s
 тебя тебе вас дорогой дорогая солнышко солнце любимый любимая милый милая родной родная дружище друг подруга подружка зайка зайчик котик красотка красавица красавчик бро брат братан братишка
 сестра сестрёнка сестренка малыш малышка чувак старик старина всего желаю пусть и от`.split(/\s+/),
 );
+
+const AGE = /(?<![\p{L}\p{N}_])turned\s+(\d{1,3})(?![\p{L}\p{N}_])|['’]s\s+(\d{1,3})(?:st|nd|rd|th)(?![\p{L}\p{N}_])|(?<!\p{L})исполнил(?:ось|ся|ась)\s+(\d{1,3})(?!\d)/iu;
+/** How old a birthday line says someone was: "Grandpa turned 90", "Anna's 30th birthday", «Дедушке исполнилось 90». Null when
+ * it says no age, or one nobody reaches. */
+export function ageTold(text: string): number | null {
+  const age = Number(AGE.exec(text)?.slice(1).find(Boolean) ?? 0);
+  return age > 0 && age < 120 ? age : null;
+}
 
 /** A name as a line writes it: a word or two that start with a capital letter. "toString", "__proto__" and "the
  * company" are not names. */

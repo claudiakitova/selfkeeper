@@ -1,10 +1,9 @@
-// The months my digital self didn't see coming: with many more photos, messages or steps than any of the twelve months
-// before. My year ahead (ahead.ts) says what my habits make likely; this is where they were no help. Each is told with
+// My most unusual months: with many more photos, messages or steps than any of the twelve months before. Each is told with
 // where I was, or what I noted that month, or whom I wrote with, when my data says it.
 //
 // Only more, never fewer: a month with hardly a photo may have been a hard one. Nothing from a time I handle with care,
 // from one of my lowest months or from a month with a heavy note or calendar entry, and nobody I marked gone or quiet.
-// Phone only, like ahead.ts.
+// Phone only.
 
 import { byMonth, called } from './ahead.ts';
 import { inRussian } from './ask.ts';
@@ -129,12 +128,6 @@ export function surprises(life: LifeRead, files: FilesRead, mine: Mine, today: s
   return out.sort((a, b) => strange(b.much[0]) - strange(a.much[0]) || (a.month < b.month ? 1 : -1));
 }
 
-/** The ones for My year ahead: of the last twelve months, at most three, in the order they came. */
-export function lately(life: LifeRead, files: FilesRead, mine: Mine, today: string): Surprise[] {
-  const now = ord(today.slice(0, 7));
-  return surprises(life, files, mine, today, monthOf(now - 12), monthOf(now)).slice(0, MOST).sort((a, b) => (a.month < b.month ? -1 : 1));
-}
-
 // ---------- in words ----------
 
 const NAMED: Record<Of, string> = { photos: 'photos', sent: 'messages', steps: 'steps a day' };
@@ -142,7 +135,7 @@ const DID: Record<Of, string> = { photos: 'took', sent: 'wrote', steps: 'walked'
 const say = (n: number) => thousands(Math.round(n));
 
 /** "21 photos" */
-export const muchWords = ({ what, n }: Much): string => `${say(n)} ${NAMED[what]}`;
+const muchWords = ({ what, n }: Much): string => `${say(n)} ${NAMED[what]}`;
 const usually = ({ what, usual }: Much): string => (Math.round(usual) ? `it's usually ${say(usual)}` : `most months I ${what === 'sent' ? 'write' : 'take'} none`);
 
 /** Where I was, what I noted, whom I wrote with. */
@@ -155,14 +148,7 @@ function because({ places, note, who }: Surprise, people: Life['people']): strin
   ];
 }
 
-/** Under the large number: "It's usually 2. I was in Krakow." */
-export function underIt(one: Surprise, people: Life['people']): string {
-  const [first, ...rest] = one.much;
-  const usual = usually(first);
-  return [`${usual[0].toUpperCase()}${usual.slice(1)}.`, ...rest.map((much) => `I also ${DID[much.what]} ${muchWords(much)}, and ${usually(much)}.`), ...because(one, people)].join(' ');
-}
-
-/** The same as one answer: "I took 21 photos, and it's usually 2. I was in Krakow." */
+/** One month as an answer: "I took 21 photos, and it's usually 2. I was in Krakow." */
 export function told(one: Surprise, people: Life['people']): string {
   return [...one.much.map((much) => `I ${DID[much.what]} ${muchWords(much)}, and ${usually(much)}.`), ...because(one, people)].join(' ');
 }
@@ -212,7 +198,7 @@ const monthNamed = (word: string): number => {
   return -1;
 };
 
-/** Whether a question is about what my digital self didn't see coming, and of which time: "2025" for a year, "2026-05" for
+/** Whether a question is about my most unusual months ("What surprised you?", "Was May like me?"), and of which time: "2025" for a year, "2026-05" for
  * one month, "" for none named. A month without a year is the latest one that is over. */
 export function asksSurprise(question: string, today: string): string | null {
   const q = question.toLowerCase().replace(/[’‘]/g, "'").replace(/ё/gu, 'е');
@@ -241,7 +227,7 @@ function aboutMonth(month: string, at: LeadLife, russian: boolean): Reply | null
   return { kind: 'answer', say, from: 'counted', lines: [], rest: [], sure: true, apart: true, see: month };
 }
 
-/** What it didn't see coming, as Ask says it: the most surprising month of the year asked about, or of the last twelve
+/** The month that stands out the most, as Ask says it: of the year asked about, or of the last twelve
  * months, or of my life. Null for any other question. */
 export function aboutSurprises(question: string, at: LeadLife): Reply | null {
   const from = at.guessFrom ?? at.today;
@@ -264,8 +250,8 @@ export function aboutSurprises(question: string, at: LeadLife): Reply | null {
   const people = at.people as unknown as Life['people'];
   const others = rest.slice(0, MOST - 1).map(({ month }) => month).sort();
   const say = russian
-    ? `Моя цифровая копия не ждала такого: ${ru.monthLabel(ord(one.month))}. ${toldInRussian(one, people)}${others.length ? ` И ещё: ${others.map((month) => ru.monthLabel(ord(month))).join(', ')}.` : ''}`
-    : `My digital self didn't see ${monthTitle(one.month)} coming. ${told(one, people)}${others.length ? ` It didn't see ${joined(others.map(monthTitle))} coming either.` : ''}`;
+    ? `Больше других выделяется ${ru.monthLabel(ord(one.month))}. ${toldInRussian(one, people)}${others.length ? ` И ещё: ${ru.inWords(others.map((month) => ru.monthLabel(ord(month))))}.` : ''}`
+    : `${monthTitle(one.month)} stands out the most. ${told(one, people)}${others.length ? ` ${joined(others.map(monthTitle))} ${others.length > 1 ? 'stand' : 'stands'} out too.` : ''}`;
   return { kind: 'answer', say, from: 'counted', lines: [], rest: [], sure: true, apart: true, see: one.month };
 }
 

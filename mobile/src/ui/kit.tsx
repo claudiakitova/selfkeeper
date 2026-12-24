@@ -440,6 +440,7 @@ const ICONS = {
   note: { ios: 'pencil', android: 'edit' },
   photo: { ios: 'photo.on.rectangle', android: 'photo_library' },
   calendar: { ios: 'calendar', android: 'calendar_month' },
+  cake: { ios: 'birthday.cake.fill', android: 'cake' },
   post: { ios: 'text.bubble.fill', android: 'chat' },
   watch: { ios: 'tv.fill', android: 'tv' },
   time: { ios: 'clock.fill', android: 'schedule' },
@@ -520,13 +521,13 @@ export function Avatar({ name, size = 42 }: { name: string; size?: number }) {
   );
 }
 
-/** A day as a little calendar page: the month on top, the day under it. */
+/** A day as a little calendar page: the month on top, the day under it. A date known only by its month has no `day`. */
 export function DateBadge({ month, day }: { month: string; day: string }) {
   const c = useColors();
   return (
     <View style={[styles.badge, { backgroundColor: c.card, borderColor: c.line }]}>
-      <Text style={[type.tiny, { color: c.accent, fontWeight: '700', fontSize: 11, lineHeight: 13 }]}>{month.toUpperCase()}</Text>
-      <Text style={[type.number, { color: c.ink, fontSize: 19, lineHeight: 22 }]}>{day}</Text>
+      <Text style={[type.tiny, { color: c.accent, fontWeight: '700', fontSize: day ? 11 : 13, lineHeight: day ? 13 : 16 }]}>{month.toUpperCase()}</Text>
+      {day ? <Text style={[type.number, { color: c.ink, fontSize: 19, lineHeight: 22 }]}>{day}</Text> : null}
     </View>
   );
 }

@@ -14,9 +14,9 @@ Reclaim your data and start your digital self, on your own phone.
 
 ## Full description (4,000)
 
-Companies have been using your data to guess what you'll do next for years. Selfkeeper lets you take it back and do the guessing yourself.
+Companies have known for years where you went, who you wrote to and what you looked for. Selfkeeper lets you take a copy of that back and ask it about your own life.
 
-It puts your photos, chats and posts together on your phone as a digital self that you can ask. When did Leo and I meet? Who am I losing touch with? What would I say to this? It answers from your own life and tells you when it's only guessing, and you correct it when it's wrong.
+It puts your photos, chats and posts together on your phone as a digital self that you can ask. When did Leo and I meet? Who am I losing touch with? What would I say to this? It answers from your own life, and you correct it when it's wrong.
 
 It starts with your photos: from the day and place each one was taken, it works out your trips and the places you lived, which takes a minute or two. After that you can type "Where did I go in 2023?" or "How many countries have I been to?" and get a short answer.
 
