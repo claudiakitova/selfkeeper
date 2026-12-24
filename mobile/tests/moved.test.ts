@@ -78,7 +78,7 @@ test('without the second file: how many go on in it, and what is said for each q
   assert.equal(await say('Who am I losing touch with?'), `${missing} Without it I can't tell who I write with now.`);
   assert.equal(await say('Who did I stop writing to?'), `${missing} So I can't tell who I stopped writing to.`);
   assert.match(await say('Кому я давно не писала?'), /^Возможно, 3 переписки из Messenger .* Поэтому не видно, с кем переписка прервалась\.$/);
-  assert.equal(await say('Will I still write to Sam?'), "My chat with Sam may go on in Facebook's second file, and it isn't here yet, so I have no guess.");
+  assert.equal(await say('Will I still write to Sam?'), "My chat with Sam may go on in Facebook's second file, and it isn't here yet, so I can't tell.");
   assert.match(await say('When did Zoe and I last write?'), /^The last message between Zoe Park and me that is here is from Mar \d, 2024, where my copy of that chat ends\.$/);
   assert.match(await say('Кому я ещё буду писать в декабре?'), /^Возможно, 3 переписки из Messenger продолжаются во втором файле Facebook, а его здесь пока нет\. Без него не видно/);
   assert.match(await say('Когда мы с Zoe последний раз переписывались?'), /2024( года)?, на этом моя копия чата заканчивается\.$/);

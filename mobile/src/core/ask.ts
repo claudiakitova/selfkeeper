@@ -2450,6 +2450,8 @@ type Shown = {
   danger?: boolean;
   /** with `alone`: the question only I can answer, as the question card names it ("born"), so the screen can ask me */
   about?: string;
+  /** whose birthday was asked and isn't here: a name, or "me" (writedown.ts) */
+  birthdayOf?: string;
   /** with `summary`: how many of `top` are the lines the sentence rests on */
   backed?: number;
   /** `summary` says what a whole time was like (answers.ts: wholeTime) */
@@ -2501,7 +2503,7 @@ export async function answer(
   const said = summary(found, question, today, marks);
   const { meant } = corrected(found, question, today);
   const russian = inRussian(question);
-  const extra = { ...(said ? { summary: said.text } : {}), ...(said?.about ? { about: said.about } : {}), ...(said?.whole ? { whole: true, ...(said.time ? { time: said.time } : {}) } : {}), ...(meant.length ? { meant } : {}), ...(russian ? { russian } : {}) };
+  const extra = { ...(said ? { summary: said.text } : {}), ...(said?.about ? { about: said.about } : {}), ...(said?.birthdayOf ? { birthdayOf: said.birthdayOf } : {}), ...(said?.whole ? { whole: true, ...(said.time ? { time: said.time } : {}) } : {}), ...(meant.length ? { meant } : {}), ...(russian ? { russian } : {}) };
   if (said?.alone) return { kind: 'found', records: [], top: [], alone: true, ...extra };
   const shift = instead(found, question, today);
   const then = shift?.then ?? today;

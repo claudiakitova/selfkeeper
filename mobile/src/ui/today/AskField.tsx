@@ -1,18 +1,17 @@
 // The app's one field for asking, on Me ("Ask myself"): I type right here, and sending opens Ask with the question
-// already asked. Under it three questions to tap, other ones every day (core/offer.ts), the last of them about my
-// year ahead (core/future.ts), made a moment after the screen
-// shows, so Me opens as fast as without them.
+// already asked. Under it three questions to tap, other ones every day (core/offer.ts), the last of them about what comes
+// next and is already known (core/future.ts), made a moment after the screen shows, so Me opens as fast as without them.
 
 import { useEffect, useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { guessingDay, lookAhead } from '../../core/ahead.ts';
+import { guessingDay } from '../../core/ahead.ts';
+import { toCome } from '../../core/asked.ts';
 import { localDay } from '../../core/dates.ts';
-import { withAhead } from '../../core/future.ts';
+import { futureQuestion } from '../../core/future.ts';
 import type { Life } from '../../core/life.ts';
 import type { Mine } from '../../core/mine.ts';
 import { todaysQuestions } from '../../core/offer.ts';
-import { surprises } from '../../core/surprise.ts';
 import { marksOf } from '../../core/thisday.ts';
 import { listenLanguage } from '../../data/speech';
 import { goTo } from '../go';
@@ -24,7 +23,8 @@ import { useColors } from '../theme';
 let kept: { life: Life; day: string; mine: Mine; opens: number; questions: string[] } | null = null;
 
 function useQuestions(): string[] {
-  const { life, files, ends, notes, mine, source, opens } = useLife();
+  const { life, files, ends, notes, mine, homes, source, opens, phone } = useLife();
+  const events = source === 'sample' ? undefined : phone.ahead;
   const [questions, setQuestions] = useState<string[]>(() => (kept && kept.life === life ? kept.questions : []));
   useEffect(() => {
     if (!life) return undefined;
@@ -33,14 +33,14 @@ function useQuestions(): string[] {
       // a line typed on Me changes `mine`; the questions stay as they are unless a mark of mine changed
       const same = kept && kept.life === life && kept.day === day && kept.opens === opens && marksOf(kept.mine) === marksOf(mine);
       if (!kept || !same) {
-        const from = guessingDay(day, source === 'sample', life.people);
-        const unseen = surprises(life, files, mine, from).length > 0;
-        kept = { life, day, mine, opens, questions: withAhead(todaysQuestions({ life, files, notes, mine, today: day }), lookAhead(life, files, mine, from, ends), opens, unseen) };
+        const next = futureQuestion(toCome({ life, files, mine, today: day, ends, homes, events }, guessingDay(day, source === 'sample', life.people)), opens);
+        const all = todaysQuestions({ life, files, notes, mine, today: day });
+        kept = { life, day, mine, opens, questions: next ? [...all.slice(0, 2), next] : all };
       }
       setQuestions(kept.questions);
     }, 0);
     return () => clearTimeout(wait);
-  }, [life, files, ends, notes, mine, source, opens]);
+  }, [life, files, ends, notes, mine, homes, events, source, opens]);
   return questions;
 }
 

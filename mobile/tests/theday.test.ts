@@ -280,9 +280,9 @@ test('what someone said about something, and whose words they are', async () => 
 
 test('whom I will talk to tomorrow is no guess: it says whom I write with now', async () => {
   for (const question of ['Who will I talk to tomorrow?', 'Who will I write to tomorrow?']) {
-    assert.equal(said(await irene(question)), 'I have no guess for tomorrow. In November 2026 I wrote most with Grandpa and Anna.', question);
+    assert.equal(said(await irene(question)), "I can't know that yet. In November 2026 I wrote most with Grandpa and Anna.", question);
   }
-  assert.equal(said(await irene('С кем я буду говорить завтра?')), 'На завтра у меня догадки нет. Больше всего сообщений в ноябре 2026: дедушка и Anna Berg.');
+  assert.equal(said(await irene('С кем я буду говорить завтра?')), 'Этого пока никто не знает. Больше всего сообщений в ноябре 2026: дедушка и Anna Berg.');
   // someone who has died, or whom I keep out of Today, isn't among them
   assert.equal(said(await asker({ mine: { 'person:Grandpa:gone': 'March 2026' } })('Who will I talk to next week?')).includes('Grandpa'), false);
   assert.equal(said(await asker({ mine: { 'person:Anna Berg:quiet': 'yes' } })('Who will I talk to next week?')).includes('Anna'), false);
@@ -503,11 +503,11 @@ test('a whole year: what it was like, and then a line of mine from it', async ()
   assert.equal(year.kind === 'answer' && year.see, '2025');
 });
 
-test('a month that is over gets no guess, and one to come does', async () => {
+test('a month that is over is told as it was, and one to come is no guess', async () => {
   const june = asker({ today: '2026-06-03' });
   assert.match(said(await june('Tell me about May 2026')), /^In May 2026 I lived in Berlin/u);
   assert.match(said(await june('Tell me about May 14, 2026')), /^On May 14, 2026 I wrote/u);
-  assert.match(said(await june('January 2027')), /^In January, /u);
+  assert.match(said(await june('January 2027')), /^I haven't written anything down for January 2027\. I took no trip in the \d Januarys here/u);
 });
 
 test('my record day, the days of the week and weekends, from the number of every day', async () => {

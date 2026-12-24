@@ -37,7 +37,7 @@ import {
   isGone,
   keepTheirWords,
   outOfCare,
-  phoneOf,
+  numberFor,
   theirWordsKept,
   whenWeTalked,
   type Warm,
@@ -62,6 +62,7 @@ import { myMessages } from '../../../../core/said.ts';
 import { keptName } from '../../../../core/same.ts';
 import { endWith, personNamed } from '../../../../core/today.ts';
 import { pairs, type Pair } from '../../../../core/twin.ts';
+import { birthdayNote } from '../../../../core/writedown.ts';
 import { Lines } from '../../../../ui/ask/lines';
 import { goTo } from '../../../../ui/go';
 import { Avatar, Button, Card, Screen, T, whole } from '../../../../ui/kit';
@@ -221,7 +222,7 @@ export default function PersonPage() {
       {gone ? (
         <T>{goneLine(person, goneWhen(mine, person.name))}</T>
       ) : (
-        <BeforeCallCard card={beforeCall(person, replies[0] ?? null, met)} birthday={birthday ? birthdayLine(birthday) : null} />
+        <BeforeCallCard card={beforeCall(person, replies[0] ?? null, met)} birthday={birthday ? birthdayLine(birthday) : null} add={birthday ? null : birthdayNote(person.name, life.people, mine)} />
       )}
 
       {drafts && !gone ? (
@@ -230,7 +231,7 @@ export default function PersonPage() {
             title={button.title}
             icon="message"
             // with a number, calling is the one thing this page asks for
-            kind={phoneOf(mine, person.name) ? 'plain' : 'primary'}
+            kind={numberFor(mine, person.name, files.phones) ? 'plain' : 'primary'}
             onPress={() => goTo({ pathname: '/ask', params: button.first ? { reply: person.name, first: '1' } : { reply: person.name } })}
           />
           <T kind="small" soft style={{ textAlign: 'center' }}>

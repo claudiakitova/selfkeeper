@@ -22,7 +22,7 @@ export function YearEnd({ end, sample, placeOf }: { end: End; sample: boolean; p
       </View>
       <View style={[styles.foot, { borderTopColor: c.line }]}>
         <Link title={`See my ${end.year}`} hint="Opens the year, month by month" onPress={() => goTo({ pathname: '/year/[year]', params: { year: end.year } })} />
-        <Link title={`What will my ${end.next} be like?`} hint="Opens what my digital self guesses" onPress={() => goTo('/ahead')} />
+        <Link title={`What's coming in ${end.next}`} hint="Opens the dates I already know" onPress={() => goTo({ pathname: '/ahead', params: { year: end.next } })} />
       </View>
     </Card>
   );

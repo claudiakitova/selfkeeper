@@ -1,0 +1,95 @@
+// A question the way people type it on a phone, written out as the rest of Ask reads it: "whens gramps bday" is "when's grandpa's
+// birthday", "whats on tmrw" is "what's on tomorrow", "grandpas birthday" has its apostrophe back. Only words that can mean one
+// thing are written out ("ill" and "id" stay), and never the name of someone I write with.
+//
+// It comes after what may mean I'm in danger is read, which is read as typed (asked.ts). Phone-only: what the computer reads
+// the same way is in ask.ts (SHORT_FORMS).
+
+const FORMS: Record<string, string> = {
+  whats: "what's", whens: "when's", wheres: "where's", hows: "how's", whos: "who's", whys: "why's", thats: "that's", theres: "there's",
+  ive: "i've", dont: "don't", didnt: "didn't", doesnt: "doesn't", havent: "haven't", hasnt: "hasn't", hadnt: "hadn't",
+  cant: "can't", wont: "won't", isnt: "isn't", arent: "aren't", wasnt: "wasn't", werent: "weren't", couldnt: "couldn't", shouldnt: "shouldn't", wouldnt: "wouldn't",
+  tmrw: 'tomorrow', tmr: 'tomorrow', tmrrw: 'tomorrow', tomorow: 'tomorrow', tommorow: 'tomorrow', tommorrow: 'tomorrow', tonite: 'tonight', yday: 'yesterday', yesturday: 'yesterday',
+  bday: 'birthday', bdays: 'birthdays', birtday: 'birthday', birthdy: 'birthday', brithday: 'birthday', bithday: 'birthday', birhday: 'birthday',
+  aniversary: 'anniversary', anniversery: 'anniversary', aniversery: 'anniversary', anniversay: 'anniversary',
+  til: 'until', till: 'until', comin: 'coming', goin: 'going', doin: 'doing', gonna: 'going to', wanna: 'want to',
+  wher: 'where', u: 'you', ur: 'your', r: 'are', pls: 'please', plz: 'please', abt: 'about', w: 'with',
+  gramps: 'grandpa',
+};
+const WORD = /(?<![\p{L}\p{N}_'’&-])[\p{L}]+(?![\p{L}\p{N}_'’&-])/gu;
+/** "grandpas birthday", "annas party": what my family or someone in my chats has, with no apostrophe. */
+const FAMILY = new Set('mom mum mother dad father grandpa grandma granny grandfather grandmother sister brother husband wife boyfriend girlfriend partner son daughter uncle aunt cousin nephew niece friend boss cat dog'.split(' '));
+const OWNERS = /(?<![\p{L}\p{N}_'’])(\p{L}{2,})(?=\s+(?:birthday|birthdays|party|wedding|funeral|name|age|number|address)(?![\p{L}\p{N}_]))/gu;
+function owned(word: string, names: Set<string>): string {
+  const low = word.toLowerCase();
+  if (!low.endsWith('s')) return word;
+  if (names.has(low)) return `${word}'s`;
+  return names.has(low.slice(0, -1)) || FAMILY.has(low.slice(0, -1)) ? `${word.slice(0, -1)}'s` : word;
+}
+/** "gramps birthday", "leo birthday" is asked as it is typed: only the family word gets its ending. */
+const KIN_BIRTHDAY = /(?<![\p{L}\p{N}_'’])(mom|mum|dad|grandpa|grandma|granny)(?=\s+birthday(?![\p{L}\p{N}_]))/giu;
+const NEW_YEARS = /(?<![\p{L}\p{N}_])new years(?=\s+(?:eve|day)(?![\p{L}\p{N}_]))/giu;
+/** "Mom's birthday" asks when it is, and "Birthdays this month" whose they are. Mine is a day of my own life. */
+const BARE = /^\s*(?:(my|our)\s+)?([\p{L}-]+)(?:\s+([\p{L}-]+))?['’]s\s+birthday\W*$/iu;
+const MONTHS_BIRTHDAYS = /^\s*(?:(?:are there |do i have |is there )?any |whats? )?birthdays?(?: are| is| do i have)?(?: coming up)? ((?:this|next) month|in (?:january|february|march|april|may|june|july|august|september|october|november|december))\W*$/iu;
+/** "When was I last in Lisbon?" asks when I last went there, and "What am I doing on Christmas?" what I will do. */
+const LAST_IN = /^\s*(?:when(?:'s| is| was)?\s+(?:the\s+)?(?:last\s+time\s+(?:that\s+)?i\s+was|was\s+i\s+(?:last|lately))|when\s+was\s+the\s+last\s+time\s+(?:that\s+)?i\s+was)\s+in\s+(?=\p{L})/iu;
+const DOING = /^\s*what\s+(?:am|are)\s+(i|we)\s+doing\s+(?=(?:on|for|at|over)\s+(?!earth\b|the\s+photo|this\s+photo)\p{L})/iu;
+/** "Remind me about Grandpa's birthday" asks when it is. */
+const REMIND = /^\s*(?:(?:can|could) you )?(?:please )?remind me (?:about|of) (?=(?:my |our )?[\p{L}'’ ]*\b(?:birthday|anniversary)\W*$)/iu;
+
+/** "How long since Grandma died?" asks how long ago it was. */
+const SINCE_A_DEATH = /^\s*how (?:long|many (?:days|weeks|months|years))(?: (?:has it been|is it|it's been|it has been))? since ((?:my |our )?[\p{L}'’ -]+?) (?:has )?(?:died|passed away|passed)\W*$/iu;
+const SINCE_A_DEATH_RU = /^\s*сколько (?:лет|месяцев|дней|времени) (?:назад|прошло с тех пор,? как) (?:не стало|умерл?а?|скончал[а-яё]*) (\p{L}[\p{L} -]*?)[^\p{L}\p{N}]*$/iu;
+
+/** `people` are the names in my chats: someone called Til or Wen stays who they are. */
+export function typedOut(question: string, people: { name: string }[]): string {
+  if (!/[a-z]/iu.test(question)) return question.replace(SINCE_A_DEATH_RU, 'Когда умер $1?');
+  const names = new Set(people.flatMap(({ name }) => name.toLowerCase().split(/[^\p{L}\p{N}]+/u)));
+  const known = (word: string) => names.has(word.toLowerCase()) || FAMILY.has(word.toLowerCase());
+  const written = question.replace(WORD, (word) => {
+    const low = word.toLowerCase();
+    const long = Object.hasOwn(FORMS, low) && !names.has(low) && !(word.length <= 3 && word === word.toUpperCase()) ? FORMS[low] : null;
+    return long === null ? word : word[0] !== low[0] ? long[0].toUpperCase() + long.slice(1) : long;
+  });
+  return written.replace(NEW_YEARS, "new year's").replace(OWNERS, (word) => owned(word, names)).replace(KIN_BIRTHDAY, "$1's").replace(REMIND, 'When is ')
+    .replace(BARE, (all, _mine, first, last) => (known(first) && (!last || known(last)) ? `When is ${all.trim().replace(/\W+$/u, '')}?` : all)).replace(MONTHS_BIRTHDAYS, 'Whose birthday is $1?')
+    .replace(LAST_IN, 'When did I last go to ').replace(DOING, 'What will $1 do ')
+    .replace(SINCE_A_DEATH, 'How long ago did $1 die?');
+}
+
+const LATER = "(?: (?:(?:on|in|at|from|this|next|after|before|with|to|out) .+|out|in|tomorrow|today|tonight|soon|again|now))*";
+const THING = '(?:(?:my|the|a|an|our|this) )?(?:(?:new|next|first|second|big|another) )*(?:job|role|position|move|moving|flat|apartment|house|trip|flight|class|course|school|cat|dog|puppy|kitten|pet)';
+const OFTEN = '(?:(?:so|really|very|a bit|a little|kind of|pretty|super|quite|still|also|just|finally|actually) )*';
+/** Said, not asked, about something that is about to begin: "I'm nervous about my new job", "We're moving in March". */
+const BEGINS = [
+  new RegExp(`^(?:i'm|i am|i feel|i'm feeling|we're|we are) ${OFTEN}(?:scared|afraid|nervous|worried|anxious|excited|stressed|terrified|unsure|not sure|not ready)(?: out)? (?:about|of|for|to) (?:(?:start|starting|begin|get|getting|having) )?(${THING})${LATER}$`, 'u'),
+  new RegExp(`^(?:(?:i'm|i am|we're|we are) ${OFTEN}(?:about to |going to )?(?:start|get|begin|adopt|starting|getting|beginning|adopting|taking)|(?:i|we) ${OFTEN}(?:start|begin|get|will start|got|have|found)) ((?:a|an|my|our|another) (?:(?:new|next|first|second|big|another) )*(?:job|role|position|flat|apartment|house|class|course|cat|dog|puppy|kitten|pet))${LATER}$`, 'u'),
+  new RegExp(`^(?:i'm|i am|we're|we are) ${OFTEN}(?:about to move|going to move|(moving))${LATER}$`, 'u'),
+];
+const BEGINS_RU = /^(?:(?:я|мы|мне|очень|так|немного|сильно|скоро|завтра|опять|снова) )*(?:боюсь|волнуюсь|переживаю|нервничаю|страшно|выхожу|начинаю|устроил[а-яё]*|нашл?а|переезжа(?:ю|ем))(?![а-яё])/u;
+/** The question such words ask: "How will my new job go?", or null. */
+export function begins(said: string): string | null {
+  const text = said.toLowerCase().replace(/[’‘`]/gu, "'").replace(/ё/gu, 'е').replace(/^\s+|[\s.!…]+$/gu, '').replace(/^im /u, "i'm ");
+  if (/[?]/u.test(said)) return null;
+  for (const each of BEGINS) {
+    const found = each.exec(text);
+    if (found) return `How will ${/\b(?:cat|dog|puppy|kitten|pet)$/u.test(found[1] ?? '') ? 'getting ' : ''}${found[1] ?? 'moving'} go?`;
+  }
+  if (!BEGINS_RU.test(text)) return null;
+  return /переез/u.test(text) ? 'Как пройдёт переезд?' : /нов[а-яё]+ (?:работ|долж)/u.test(text) ? 'Как пойдёт новая работа?' : null;
+}
+
+const MONTHS = 'january|february|march|april|may|june|july|august|september|october|november|december';
+const MONTHS_RU = ['январ', 'феврал', 'март', 'апрел', 'ма', 'июн', 'июл', 'август', 'сентябр', 'октябр', 'ноябр', 'декабр'];
+const AND_THEN = new RegExp(`^\\s*(?:(?:and|so|ok|okay|then|but|what about|how about|what's|what is)\\s+)*(?:(?:in|for|during|the|on)\\s+)*(${MONTHS}|spring|summer|fall|autumn|winter)\\W*$`, 'iu');
+const AND_THEN_RU = new RegExp(`^\\s*(?:(?:а|и|ну|что|как|насч[её]т)\\s+)*(?:в\\s+)?(?:(${MONTHS_RU.map((month) => (month === 'ма' ? 'ма[йея]' : `${month}[а-яё]*`)).join('|')})|(весной|летом|осенью|зимой))[^\\p{L}\\p{N}]*$`, 'iu');
+/** "And in June?" after "What's coming in 2027?" is about that June, not the last one. `year` is the year the question before
+ * it was about, when it is still to come. */
+export function goingOn(question: string, year: number | null): string {
+  if (year === null) return question;
+  const at = AND_THEN.exec(question)?.[1];
+  if (at) return `What's coming up in ${/^(?:spring|summer|fall|autumn|winter)$/iu.test(at) ? at.toLowerCase() : `${at[0].toUpperCase()}${at.slice(1).toLowerCase()}`} ${year}?`;
+  const found = AND_THEN_RU.exec(question);
+  return found ? `Что будет ${found[1] ? `в ${found[1].toLowerCase()}` : found[2].toLowerCase()} ${year}?` : question;
+}

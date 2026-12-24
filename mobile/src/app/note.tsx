@@ -11,7 +11,8 @@ import { AccessibilityInfo, Alert, StyleSheet, TextInput, View } from 'react-nat
 
 import { monthTitle, noteDate, SHORT } from '../core/dates.ts';
 import { findNote, noteKey } from '../core/life.ts';
-import { changedDate, dateProblem, draftKey, hasWords, noteWords, savedWhere, startDate, withDraft, withoutDraft, type NoteDraft, type NoteDrafts } from '../core/note.ts';
+import { birthdayProblem, birthdayYear, changedDate, dateProblem, draftKey, hasWords, NEEDS_ANSWER, noteWords, onlyAsks, savedWhere, startDate, withDraft, withoutDraft, type NoteDraft, type NoteDrafts } from '../core/note.ts';
+import { birthdayTitle, saysBirthday } from '../core/writedown.ts';
 import { forgotten, load, save } from '../data/store';
 import { goTo } from '../ui/go';
 import { Button, Icon, Screen, T } from '../ui/kit';
@@ -25,7 +26,7 @@ const DRAFTS = 'note-drafts';
 const SAVED_FOR = 1500;
 
 export default function NoteEditor() {
-  const params = useLocalSearchParams<{ id?: string; date?: string; title?: string; text?: string }>();
+  const params = useLocalSearchParams<{ id?: string; date?: string; title?: string; text?: string; birthday?: string; asked?: string; when?: string }>();
   const { life, notes, saveNote, deleteNote, today } = useLife();
   const c = useColors();
   // found once: saving a file's note changes the ids of the others
@@ -35,11 +36,13 @@ export default function NoteEditor() {
     existing?.fromFile ? { id: newId(), instead: noteKey(existing) } : existing ? { id: existing.id, instead: existing.instead } : { id: newId() };
   // what the note says before I change anything: a draft is kept only when it differs from this
   const [first] = useState<NoteDraft>(() => ({
-    ...startDate(existing?.date ?? params.date ?? '', today),
+    ...startDate(existing?.date ?? params.date ?? '', today, !existing && params.when === '1'),
     title: existing?.title ?? params.title ?? '',
     text: existing?.note ?? params.text ?? '',
   }));
-  const given = !existing && !!params.title; // a note sent here from Notes (shared.tsx)
+  const birthday = !existing && params.birthday === '1';
+  const given = birthday || (!existing && !!params.title); // a note sent here from Notes (shared.tsx), or begun in Ask, on a person's page or in My 2027
+  const question = given && params.asked === '1' && params.when !== '1' ? first.title.trim() : null; // a question about when is answered by the date
   const [year, setYear] = useState(first.year);
   const [month, setMonth] = useState(first.month);
   const [day, setDay] = useState(first.day);
@@ -47,7 +50,7 @@ export default function NoteEditor() {
   const [text, setText] = useState(first.text);
   const [problem, setProblem] = useState<{ at: 'title' | 'date'; words: string } | null>(null);
   // today is only where a new note starts; another year or month I give drops the rest of it
-  const guess = existing || params.date ? null : first;
+  const guess = existing || params.date || !first.year ? null : first;
   const changeDate = (part: Partial<Pick<NoteDraft, 'year' | 'month' | 'day'>>) => {
     const next = changedDate({ year, month, day }, part, guess);
     setYear(next.year);
@@ -68,7 +71,7 @@ export default function NoteEditor() {
     void load<NoteDrafts>(DRAFTS, {}).then((all) => {
       if (!live) return;
       drafts.current = all;
-      const draft = given ? null : all[key]; // what was sent just now, not what was sent before
+      const draft = given && all[key]?.title !== first.title ? null : all[key]; // what was sent just now, not what was sent before
       if (!draft || !hasWords(draft)) return;
       setYear(draft.year);
       setMonth(draft.month);
@@ -80,7 +83,7 @@ export default function NoteEditor() {
     return () => {
       live = false;
     };
-  }, [key, given]);
+  }, [key, given, first]);
 
   // what I type is kept a moment after I stop typing, and at once when I leave the screen
   const now = useRef<NoteDraft>(first);
@@ -117,7 +120,13 @@ export default function NoteEditor() {
   };
 
   // back to where I came from; opened by a link, with nothing behind it, to My story
-  const close = () => (router.canGoBack() ? router.back() : router.replace('/(story)/story'));
+  const left = useRef(false); // once: "Done" tapped just as the screen closes by itself doesn't go back twice
+  const close = () => {
+    if (left.current) return;
+    left.current = true;
+    if (router.canGoBack()) router.back();
+    else router.replace('/(story)/story');
+  };
 
   // "Saved" stays a moment, then the screen closes by itself
   useEffect(() => {
@@ -130,14 +139,17 @@ export default function NoteEditor() {
   const field = [styles.field, { backgroundColor: c.field, borderWidth: 1, borderColor: c.soft, color: c.ink }];
 
   // a day still to come makes it a plan; while the date is being typed, the one it was opened with counts
-  const say = noteWords(noteDate(year, month, day) ?? existing?.date ?? params.date ?? null, today);
+  const say = noteWords(noteDate(year, month, day) ?? existing?.date ?? params.date ?? null, today, birthday);
   const done = () => {
-    const date = noteDate(year, month, day);
-    if (!title.trim()) return setProblem({ at: 'title', words: say.missing });
-    const wrong = dateProblem(year, month, day, Boolean(date), today);
+    const date = noteDate(birthday ? birthdayYear(month, day, today) : year, month, day);
+    // "Leo" is enough for a birthday, and what isn't read as one would never come up
+    const called = birthday && title !== first.title ? birthdayTitle(title) : title.trim();
+    if (!called || (birthday && !saysBirthday(called, life?.people ?? []))) return setProblem({ at: 'title', words: say.missing });
+    if (onlyAsks(question, title, text)) return setProblem({ at: 'title', words: NEEDS_ANSWER });
+    const wrong = birthday ? (date?.length === 10 ? null : birthdayProblem(month, day)) : dateProblem(year, month, day, Boolean(date), today);
     if (wrong || !date) return setProblem({ at: 'date', words: wrong ?? '' });
     closed.current = true;
-    saveNote({ ...mine(), date, title: title.trim(), note: text.trim() });
+    saveNote({ ...mine(), date, title: called, note: text.trim() });
     dropDraft();
     // a note that left the month (or year) I opened it from says where it went, so it doesn't seem to vanish
     const place = (day: string) => day.slice(0, day.length >= 7 ? 7 : 4);
@@ -223,28 +235,30 @@ export default function NoteEditor() {
         <TextInput
           style={[field, { minHeight: 80, textAlignVertical: 'top' }]}
           value={text}
-          onChangeText={setText}
-          placeholder="More about it, if I like"
+          onChangeText={(words) => (setText(words), setProblem(null))}
+          placeholder={question ? 'My answer' : 'More about it, if I like'}
           placeholderTextColor={c.soft}
           multiline
-          accessibilityLabel="More about it"
+          accessibilityLabel={question ? 'My answer' : 'More about it'}
         />
         <View accessible accessibilityRole="header">
           <T kind="subheading">When</T>
         </View>
         <T kind="small" soft>
-          {guess ? 'Today, or any other day. The year alone is enough.' : 'The year, then the month and the day if I know them.'}
+          {birthday ? 'The day and the month.' : guess ? 'Today, or any other day. The year alone is enough.' : 'The year, then the month and the day if I know them.'}
         </T>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-          <TextInput
-            style={[field, { minWidth: 100 }]}
-            value={year}
-            onChangeText={(v) => changeDate({ year: v.replace(/\D/g, '').slice(0, 4) })}
-            keyboardType="number-pad"
-            placeholder="Year"
-            placeholderTextColor={c.soft}
-            accessibilityLabel="Year"
-          />
+          {birthday ? null : (
+            <TextInput
+              style={[field, { minWidth: 100 }]}
+              value={year}
+              onChangeText={(v) => changeDate({ year: v.replace(/\D/g, '').slice(0, 4) })}
+              keyboardType="number-pad"
+              placeholder="Year"
+              placeholderTextColor={c.soft}
+              accessibilityLabel="Year"
+            />
+          )}
           <TextInput
             style={[field, { minWidth: 100 }]}
             value={day}
@@ -252,11 +266,11 @@ export default function NoteEditor() {
             keyboardType="number-pad"
             placeholder="Day"
             placeholderTextColor={c.soft}
-            accessibilityLabel="Day of the month, if I know it"
+            accessibilityLabel={birthday ? 'Day of the month' : 'Day of the month, if I know it'}
           />
         </View>
         <Choices pick>
-          <Choice title="Don't know" label="Month: don't know" on={!month} onPress={() => changeDate({ month: '', day: '' })} />
+          {birthday ? null : <Choice title="Don't know" label="Month: don't know" on={!month} onPress={() => changeDate({ month: '', day: '' })} />}
           {SHORT.map((name, i) => (
             <Choice key={name} title={name} label={MONTHS[i]} on={month === String(i + 1)} onPress={() => changeDate({ month: String(i + 1) })} />
           ))}

@@ -11,8 +11,10 @@ import type { Entry } from '../../core/ask.ts';
 import { when } from '../../core/dates.ts';
 import { fromWords, type Page, type Quote, type Reply } from '../../core/lead.ts';
 import { date } from '../../core/words.ts';
+import { asksWhen, birthdayNote, noteFor } from '../../core/writedown.ts';
 import { goTo } from '../go';
 import { Button, Card, Group, Label, Row, T, type IconName } from '../kit';
+import { useLife } from '../LifeContext';
 import { useColors } from '../theme';
 import { Lines } from './lines';
 import { lifeWords, replyWords, unbroken, type Lang } from './say.ts';
@@ -21,18 +23,28 @@ import { lifeWords, replyWords, unbroken, type Lang } from './say.ts';
 export type Tell = { words: string; hint: string; askYear: boolean; /** keeps it, or says what is wrong with the year */ keep: (words: string, year: string) => string | null; again: () => void };
 
 /** The page an answer opens, with the icon of its button. */
-const PAGES: Record<Page, [Href, IconName]> = { ahead: ['/ahead', 'star'], bet: ['/bet', 'visited'], kept: ['/kept', 'lock'], more: ['/more', 'download'], settings: ['/settings', 'moon'], hard: ['/hard', 'heart'], well: ['/well', 'heart'], story: ['/story', 'book'] };
+const PAGES: Record<Page, [Href, IconName]> = { ahead: ['/ahead', 'calendar'], kept: ['/kept', 'lock'], more: ['/more', 'download'], settings: ['/settings', 'moon'], hard: ['/hard', 'heart'], well: ['/well', 'heart'], story: ['/story', 'book'] };
 
-export function ReplyCard({ reply, lang, tell }: { reply: Exclude<Reply, { kind: 'written' | 'help' }>; lang: Lang; tell?: Tell | null }) {
+export function ReplyCard({ question, reply, lang, tell, ask }: { question: string; reply: Exclude<Reply, { kind: 'written' | 'help' }>; lang: Lang; tell?: Tell | null; ask: (question: string) => void }) {
+  const { life, mine, notes, today } = useLife();
   const say = replyWords(lang);
   // once I've answered it myself, the card no longer says it doesn't know
   const [kept, setKept] = useState(false);
+  // the same when I come back from a note I opened here and saved: there is one more than when I left
+  const [left, setLeft] = useState<number | null>(null);
+  const written = left !== null && notes.length > left;
   if (reply.kind === 'held') return <Held reply={reply} lang={lang} />;
   if (reply.kind === 'unknown') {
+    const birthday = reply.birthdayOf && !written ? birthdayNote(reply.birthdayOf, life?.people ?? [], mine) : null;
+    const note = tell || written ? null : noteFor(question, reply); // a field for the answer is enough
+    const write = (params: Record<string, string>) => {
+      setLeft(notes.length);
+      goTo({ pathname: '/note', params });
+    };
     return (
       <>
         <Card>
-          {kept ? null : (
+          {kept || written ? null : (
             <>
               <T kind="heading" header>
                 {say.unknown}
@@ -42,13 +54,15 @@ export function ReplyCard({ reply, lang, tell }: { reply: Exclude<Reply, { kind:
               </T>
             </>
           )}
-          {tell ? <TellField tell={tell} lang={lang} kept={kept} onKept={() => setKept(true)} /> : null}
+          {tell ? <TellField tell={tell} lang={lang} kept={kept} onKept={() => setKept(true)} /> : written ? <Kept lang={lang} again={() => ask(question)} /> : null}
           {reply.more ? <Button title={say.add} icon="download" kind="quiet" onPress={() => goTo('/more')} /> : null}
           {reply.plan ? <Button title={say.plan} icon="note" kind="quiet" onPress={() => goTo({ pathname: '/note', params: { date: reply.plan } })} /> : null}
           {reply.begin ? <Button title={say.writeDown} icon="note" kind="quiet" onPress={() => goTo({ pathname: '/note', params: { text: reply.begin } })} /> : null}
           {reply.noteOn ? <Button title={say.noteOn} icon="note" kind="quiet" onPress={() => goTo({ pathname: '/note', params: { date: reply.noteOn } })} /> : null}
+          {birthday ? <Button title={say.addBirthday(birthday)} icon="cake" kind="quiet" onPress={() => write({ title: birthday, date: today.slice(0, 4), birthday: '1' })} /> : null}
+          {note ? <Button title={say.writeDown} icon="note" kind="quiet" onPress={() => write({ title: note, asked: '1', ...(asksWhen(question) ? { when: '1' } : {}) })} /> : null}
         </Card>
-        {!kept && reply.rest.length ? <Near entries={reply.rest} lang={lang} /> : null}
+        {!kept && !written && reply.rest.length ? <Near entries={reply.rest} lang={lang} /> : null}
       </>
     );
   }
@@ -127,6 +141,17 @@ function Everything({ entries, full, lang, title }: { entries: Entry[]; full?: s
   );
 }
 
+/** What I told is kept, and the question can be asked again. */
+function Kept({ lang, again }: { lang: Lang; again: () => void }) {
+  const say = replyWords(lang);
+  return (
+    <View style={{ gap: 6 }}>
+      <T kind="subheading">{say.kept}</T>
+      <Button title={say.again} kind="plain" onPress={again} />
+    </View>
+  );
+}
+
 /** A field for what only I can tell: kept where the question card keeps its answers, so Ask answers it next time. */
 function TellField({ tell, lang, kept, onKept }: { tell: Tell; lang: Lang; kept: boolean; onKept: () => void }) {
   const c = useColors();
@@ -135,14 +160,7 @@ function TellField({ tell, lang, kept, onKept }: { tell: Tell; lang: Lang; kept:
   const [year, setYear] = useState('');
   const [wrong, setWrong] = useState<string | null>(null);
   const field = [styles.field, { backgroundColor: c.field, borderWidth: 1, borderColor: c.soft, color: c.ink }];
-  if (kept) {
-    return (
-      <View style={{ gap: 6 }}>
-        <T kind="subheading">{say.kept}</T>
-        <Button title={say.again} kind="plain" onPress={tell.again} />
-      </View>
-    );
-  }
+  if (kept) return <Kept lang={lang} again={tell.again} />;
   const ready = words.trim().length > 0;
   const keep = () => {
     if (!ready) return;

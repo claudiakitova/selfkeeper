@@ -11,9 +11,10 @@
 
 import { careHidden, datesIn, gender, monthNumber, outOfTouch, timesIn, type Entry, type Marks } from './ask.ts';
 import { careOf } from './chapters.ts';
+import { saidDates } from './coming.ts';
 import { addDays, count, dayNumber, joined, monthTitle, thousands, when } from './dates.ts';
 import { longDate, realDay, type DayView } from './day.ts';
-import { aboutFuture, certain, FUTURE, planned, soonAsked } from './future.ts';
+import { asksPlans, FUTURE, planned, soonAsked } from './future.ts';
 import { CHAT, naming, personAsked, phrase, type LeadLife, type Reply } from './lead.ts';
 import type { Life } from './life.ts';
 import { addUp, daysByMood, moodNumber, moodRu, moodSaid, plainMood } from './moods.ts';
@@ -458,7 +459,7 @@ message messages messaged photo photos picture pictures pics take took taken lif
 const SAYING = new Set('say said tell told ask asked answer answered reply replied send sent call together сказал сказала сказали написал написала ответил ответила спросил спросила вместе'.split(' '));
 const COMING = new Set(
   `will i'll we'll won't gonna going plan plans planned calendar schedule agenda next coming happens like probably likely у буду будем будет будут план планы планах планов запланировано записано
-календаре есть ли собираюсь собираемся отмечать праздновать встречать делать провести следующий следующее следующую`.split(/\s+/),
+календаре есть ли собираюсь собираемся отмечать праздновать встречать делать напишет провести следующий следующее следующую`.split(/\s+/),
 );
 const TO_COME = /(?<![\p{L}'])(?:am i|are we|do (?:i|we) have|what's (?:on|up|planned)|(?:what|how)(?:'s| is| does) my (?:day|week|weekend)(?: (?:today|tomorrow))? (?:look(?:s|ing)?(?: like)?|like)|как(?:ая|ой|ие) у меня (?:неделя|день|выходные)|как выглядит мо[а-я]+ (?:неделя|день)|plans?|planned|is there (?:anything|something))(?![\p{L}])|(?<![\p{L}])(?:план[а-я]*|запланирован[а-я]*|есть ли|что у меня|собира(?:юсь|емся))(?![\p{L}])/u;
 const POSTED = /(?<![\p{L}])(?:post(?:ed)?|share(?:d)?|запостил[а]?|выложил[а]?|постил[а]?)(?![\p{L}])/u;
@@ -1275,20 +1276,19 @@ export function reminder(question: string, today: string): Reply | null {
 }
 
 /** "What will I do on Christmas?", "Do I have anything on January 5?": what I wrote down for that day, whose birthday it is, and what
- * it was like in the years before. Null for a day that is over, and for New Year's Eve, which has guesses of its own (future.ts), unless
- * there are none (`eve`). Before that, what a calendar says: the weekday of a date, or when a holiday is. */
+ * it was like in the years before. Null for a day that is over, and for New Year's Eve, which is asked in future.ts first (`eve`). Before that, what a calendar says: the weekday of a date, or when a holiday is. */
 export function aboutDayToCome(question: string, life: LeadLife, marks: Marks, named: () => string | null = () => null, eve = false): Reply | null {
   if (!life.dayOf) return null;
   const { said, russian, asked, mine, someone, born } = read(question, life, named);
   if ((mine || someone) && !born) {
     if (whoElse(said.replace(UNTIL, ' ').replace(WEEK_BY, ' ').replace(MINE, ' ').replace(BIRTHDAY, ' '), someone, () => null, COMING) !== '') return null;
     const them = someone && callThem(life, [someone])[0];
-    return { kind: 'unknown', why: russian ? (them ? `Дня рождения (${ru.personRu(them)}) нет в моих данных.` : 'Моего дня рождения нет в моих данных.') : `${them ? `${them}'s` : 'My own'} birthday isn't in my data.`, rest: [], sure: true };
+    return { kind: 'unknown', why: russian ? (them ? `Дня рождения (${ru.personRu(them)}) нет в моих данных.` : 'Моего дня рождения нет в моих данных.') : `${them ? `${them}'s` : 'My own'} birthday isn't in my data.`, rest: [], sure: true, birthdayOf: someone ?? 'me' };
   }
   const calendar = asked && (daysUntil(said, asked, someone, life.today, russian) ?? dateOf(said, asked, someone, life.today, russian));
   // a calendar knows it, not my data, unless it is somebody's birthday
   if (calendar) return { kind: 'answer', say: calendar, from: born ? 'counted' : 'app', lines: [], rest: [], sure: true };
-  if (asked?.next && (asked.week || asked.weekend)) return weekToCome(asked, someone, life, marks, named, russian);
+  if (asked?.next && (asked.week || asked.weekend)) return weekToCome(asked, asksPlans(said), someone, life, marks, named, russian);
   const day = asked?.next;
   if (!asked || !day || (!eve && soonAsked(said, life.today)?.eve)) return null;
   const once = !asked.every && !asked.past.length && asked.groups.flat()[0] === day; // a date with its year: it can only be to come
@@ -1299,7 +1299,7 @@ export function aboutDayToCome(question: string, life: LeadLife, marks: Marks, n
   const called = name?.en ?? when(day);
   const written = planned(life, null, { from: day, until: day, en: called, ru: called, month: null });
   const lines = person ? naming(life, person, written) : written;
-  const sure = person ? '' : certain(life.coming?.(day, day) ?? [], russian);
+  const sure = person ? '' : saidDates(life.coming?.(day, day) ?? [], russian);
   if (lines.length) return { kind: 'answer', say: `${sure ? `${sure} ` : ''}${russian ? 'Вот что записано на этот день.' : `This is what I wrote down for ${called}.`}`, from: 'mine', lines, rest: [], sure: true };
 
   const open = asked.past.map((group) => group.filter((one) => !careOf(life.mine, one)));
@@ -1309,15 +1309,13 @@ export function aboutDayToCome(question: string, life: LeadLife, marks: Marks, n
   const before = name && all.length >= 3 ? (person ? together(all, person, life, name.en, russian) : usually(all, asks, life, marks, null, russian)) : null;
   if (before && person) return { kind: 'answer', say: before, from: 'counted', lines: [], rest: [], sure: true, plan: day };
   const none = russian ? `На ${name ? forDay(name.ru) : dateSaid(day, true)} пока ничего не записано.` : `I haven't written anything down for ${called}.`;
-  if (before) return { kind: 'answer', say: `${sure ? `${sure} ` : ''}${none} ${before}`, from: 'counted', lines: [], rest: [], sure: true, plan: day };
-  // "on March 14": nothing of that day, but there may be a guess about its month
-  const month = FUTURE.test(said) && !sure && !person && soonAsked(said, life.today)?.month === day.slice(0, 7) ? aboutFuture(question, life, marks, named) : null;
-  if (month?.kind === 'answer' && month.from === 'guess') return { ...month, say: `${none} ${month.say}`, plan: day };
-  return { kind: 'unknown', why: `${none}${sure ? ` ${sure}` : ''}`, rest: [], sure: true, plan: day };
+  if (before) return { kind: 'answer', say: `${sure || none} ${before}`, from: 'counted', lines: [], rest: [], sure: true, plan: day };
+  if (sure && !asksPlans(said)) return { kind: 'answer', say: sure, from: 'data', lines: [], rest: [], sure: true, plan: day };
+  return { kind: 'unknown', why: sure ? `${none} ${sure}` : none, rest: [], sure: true, plan: day }; // a birthday is no plan, but good to know
 }
 
 /** What I wrote down for some days still to come, as "the week after Christmas", and whose birthday is in them. */
-function weekToCome({ groups: [days], rest }: DayAsked, someone: string | null, life: LeadLife, marks: Marks, named: () => string | null, russian: boolean): Reply | null {
+function weekToCome({ groups: [days], rest }: DayAsked, plans: boolean, someone: string | null, life: LeadLife, marks: Marks, named: () => string | null, russian: boolean): Reply | null {
   const person = whoElse(rest, someone, named, COMING);
   if (person === null || (person && outOfTouch(marks, person))) return null;
   const left = days.filter((day) => day >= life.today);
@@ -1325,9 +1323,10 @@ function weekToCome({ groups: [days], rest }: DayAsked, someone: string | null, 
   const time = datesSaid(left, false);
   const written = planned(life, null, { from: left[0], until: left[left.length - 1], ...time, month: null });
   const lines = person ? naming(life, person, written) : written;
-  const sure = person ? '' : certain(life.coming?.(left[0], left[left.length - 1]) ?? [], russian);
+  const sure = person ? '' : saidDates(life.coming?.(left[0], left[left.length - 1]) ?? [], russian);
   if (lines.length) return { kind: 'answer', say: `${sure ? `${sure} ` : ''}${russian ? `Вот что записано на ${time.ru}.` : `This is what I wrote down for ${time.en}.`}`, from: 'mine', lines, rest: [], sure: true };
-  return { kind: 'unknown', why: `${russian ? `На ${time.ru} пока ничего не записано.` : `I haven't written anything down for ${time.en}.`}${sure ? ` ${sure}` : ''}`, rest: [], sure: true, plan: left[0] };
+  if (sure && !plans) return { kind: 'answer', say: sure, from: 'data', lines: [], rest: [], sure: true, plan: left[0] };
+  return { kind: 'unknown', why: `${russian ? `На ${time.ru} пока ничего не записано.` : `I haven't written anything down for ${time.en}.`}${sure && ` ${sure}`}`, rest: [], sure: true, plan: left[0] };
 }
 
 const WHEN_IS = /^(?:when(?:'s| is| will)|что за день|когда)(?![\p{L}])/u;

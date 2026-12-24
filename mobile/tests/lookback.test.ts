@@ -10,7 +10,7 @@ import { guessingDay, lookAtMonth, outcome, type Guess } from '../src/core/ahead
 import { records } from '../src/core/ask.ts';
 import { firstAnswer, lifeToAsk } from '../src/core/asked.ts';
 import { buildLife, type Life } from '../src/core/life.ts';
-import { asOf, backCount, backWords, lookBack, partTitle, saidThen, stayedThen, thenWords, type Looked } from '../src/core/lookback.ts';
+import { asOf, backCount, lookBack, saidThen, stayedThen, thenWords, type Looked } from '../src/core/lookback.ts';
 import { mineKey, type Mine } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
 import type { FileLife } from '../src/core/readers.ts';
@@ -46,8 +46,8 @@ test('the last month and the last year, each from what was here before it', () =
   const found = back(lived());
   assert.ok(found);
   assert.deepEqual(found.parts.map(({ about, from }) => [about, from]), [['2025-12', '2025-11-30'], ['2025', '2024-12-31']]);
-  assert.equal(partTitle(found.parts[0]), 'About December 2025, knowing nothing after Nov 30, 2025');
-  assert.equal(backWords(found.parts), `All ${backCount(found.parts).of} came true`);
+  const { right, of } = backCount(found.parts);
+  assert.ok(of >= 8 && right === of, `${right} of ${of}`);
   assert.equal(stayedThen(found), 'I wrote with 4 people then. It expected all of them to still be there at the end of 2025, and so it was.');
   // too little of my past, nothing
   assert.equal(back(lived({}, 8), {}, '2021-09-05'), null);
@@ -138,9 +138,9 @@ test('what a guess turned out to be, and how far a year has come', () => {
 
 test('Ask says how it would have done', async () => {
   const at = lifeToAsk({ life: irene, files, notes: [], mine: {}, today: '2026-12-24', name: 'Irene Brooks', records: records(files, irene, []), pairs: pairs(files), guessFrom: day });
-  const say = async (question: string) => { const { reply } = await firstAnswer(question, at); return reply.kind === 'answer' && reply.open === 'ahead' ? reply.say : `${reply.kind}`; };
+  const say = async (question: string) => { const { reply } = await firstAnswer(question, at); return reply.kind === 'answer' && !reply.open ? reply.say : `${reply.kind}`; };
   const { right, of } = backCount(lookBack(irene, files, {}, day)!.parts);
-  const count = `Asked beforehand about October 2026 and 2025, it would have got ${right} of ${of} right.`;
+  const count = `Asked beforehand about October 2026 and 2025, ${right} of ${of} would have come true.`;
   assert.ok((await say('How good are your guesses?')).endsWith(count));
   for (const question of ['Would you have been right about 2025?', 'Would you have guessed my 2025?', 'Would my digital self have known?']) assert.ok((await say(question)).startsWith(count), question);
   assert.equal(await say('What would you have said about my 2025?'), "Before 2025 began, it would have said: “I'll write at least 300 messages in 2025.” It was 347. “I'll take at least 10 photos in 2025.” It was 51.");

@@ -815,7 +815,8 @@ NOT_A_NAME = {"me", "to", "you", "everyone", "all", "guys", "dear", "my", "love"
 BIRTHDAY_WORDS = ("birthday", "bday", "b-day", "hbd", "turned", "рожден", "юбиле", "др", "днюх", "исполн")
 _LETTERS = r"[^\W\d_](?:[^\W\d_]|-)*"  # a word of letters and hyphens, as \p{L}[\p{L}-]* on the phone
 _NAME = r"(" + _LETTERS + r"(?:\s+" + _LETTERS + r")?)"
-NAMED_BIRTHDAY = re.compile(r"^\s*" + _NAME + r"['’]s\s+(?:birthday|bday)(?!\w)|^\s*(my)\s+(?:birthday|bday)(?!\w)", re.IGNORECASE)
+_WHOLE_NAME = r"((?:[od]['’])?" + _LETTERS + r"\.?(?:\s+(?:[od]['’])?" + _LETTERS + r"\.?){0,2})"  # "Simon B.", "Mary Ann O'Neil"
+NAMED_BIRTHDAY = re.compile(r"^\s*" + _WHOLE_NAME + r"['’]s\s+(?:birthday|bday)(?!\w)|^\s*(my)\s+(?:birthday|bday)(?!\w)", re.IGNORECASE)
 NAMED_BIRTHDAY_RU = re.compile(r"(?<!\w)(?:[Дд](?:ень|ня|нём|нем)\s+[Рр]ождения|[Дд][Рр])\s+(" + _LETTERS + ")")
 TURNED = re.compile(r"^\s*" + _NAME + r"\s+turned\s+\d+(?!\w)", re.IGNORECASE)
 TURNED_RU = re.compile(r"^\s*(" + _LETTERS + r")\s+исполнил(?:ось|ся|ась)\s+\d+", re.IGNORECASE)
@@ -2648,7 +2649,7 @@ def when_note(found, reading):
     note = top_["text"]
     if russian:
         return f"{capital(ru.date(when(top_['day'])))}, из моей заметки: «{note.rstrip('.')}».", [top_]
-    return f"On {when(top_['day'])}, my note says: “{note if note[-1:] in '.!?' else note + '.'}”", [top_]
+    return f"{'On' if len(top_['day']) == 10 else 'In'} {when(top_['day'])}, my note says: “{note if note[-1:] in '.!?' else note + '.'}”", [top_]
 
 
 # ---------- what a person would answer (round 8): only I can tell, the last time I saw someone, my best friend, my

@@ -51,6 +51,15 @@ test('Irene: the Japan trip has its own page, words first', () => {
   assert.ok(!JSON.stringify(page).includes('—'));
 });
 
+test('a photo from home in the middle of a trip is not where I was that day, unless my location history was home too', () => {
+  const lines = (from: typeof files) => tripPage(life, from, '2021-08-13', photoOf)?.stretches.map((stretch) => stretch.line) ?? [];
+  assert.ok(photos.some((photo) => photo.day === '2021-08-18' && photoOf(photo.id)?.place === 'Berlin'), 'the made-up life has one');
+  assert.ok(lines(files).length && !lines(files).some((line) => line.includes('Berlin')), lines(files).join('; '));
+  const berlin = (taken: number) => Object.assign(Object.create(Object.getPrototypeOf(files)) as typeof files, files, { located: new Map([...files.located, ['Berlin', new Map([['2021-08-18', taken]])]]) });
+  assert.ok(lines(berlin(0)).includes('Aug 18: Lisbon and Berlin'), 'the location history, which counts no photos');
+  assert.ok(!lines(berlin(1)).some((line) => line.includes('Berlin')), 'a photo the computer counted');
+});
+
 test('Irene: my own name for a trip shows once', () => {
   const page = tripPage(life, files, '2025-04-05', photoOf);
   assert.ok(page);

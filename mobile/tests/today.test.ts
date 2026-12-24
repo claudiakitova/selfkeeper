@@ -97,7 +97,7 @@ test('coming up: birthdays from clear words in my posts and my own chat messages
   assert.equal(greeted('Birthday gift ideas for a friend'), null);
   // the made-up life's birthdays are the ones its posts, notes and calendar say, and no others
   const all = yearlyDates(life, '2026-12-13', files.replies, files.me).filter((c) => c.birthday);
-  assert.deepEqual(all.map((c) => c.text).sort(), ["Anna's birthday", "Grandpa's birthday", "Mom's birthday"]);
+  assert.deepEqual(all.map((c) => c.text).sort(), ["Anna's birthday", 'Grandpa turns 94', "Mom's birthday"]);
   // my own bare "Happy birthday!" to someone counts once it is on the same day in two years; named, at once
   const replies: [string, string, string, string][] = [
     ['2022-10-02', 'Sofia Lind', 'hi', 'Happy birthday!!'],
@@ -107,7 +107,7 @@ test('coming up: birthdays from clear words in my posts and my own chat messages
   ];
   const mine = yearlyDates(life, '2026-09-01', replies).filter((c) => c.birthday);
   assert.ok(mine.some((c) => c.text === "Sofia's birthday" && c.day === '2026-10-02'));
-  assert.ok(mine.some((c) => c.text === "Grandpa's birthday" && c.person === 'Grandpa'));
+  assert.ok(mine.some((c) => c.text === 'Grandpa turns 94' && c.person === 'Grandpa'));
   assert.ok(!mine.some((c) => c.person === 'Daniel Ross'), 'one bare greeting is not enough');
   // a greeting is mostly the first thing I write that day: no reply of mine, and read all the same
   const first = { replies: [['2024-06-01', 'Daniel Ross', 'thanks', 'Happy birthday bro!']] as Reply[], said: [['2025-06-01', 'Daniel Ross', '', 'happy bday!'], ['2025-07-07', 'Leo Hart', 'Leo Hart', 'Happy birthday, Leo!']] as Said[] };
@@ -124,7 +124,7 @@ test('coming up: Grandpa turned 90 is his birthday, not "4 years since" (checker
   const soon = upcoming(life, '2027-06-08', 3, files.replies, files.me);
   assert.ok(!soon.some((c) => c.text.includes('Grandpa turned 90')), soon.map((c) => c.text).join(' | '));
   const next = soon.find((c) => c.birthday);
-  assert.deepEqual(next && [next.text, next.day, next.person], ["Grandpa's birthday", '2027-06-18', 'Grandpa']);
+  assert.deepEqual(next && [next.text, next.day, next.person], ['Grandpa turns 94', '2027-06-18', 'Grandpa']); // 90 in 2023
   // something that turned an age is a birthday only for a person I talk to or family
   const notes = [
     { id: 'c', date: '2020-02-01', title: 'The company turned 10', note: '' },
