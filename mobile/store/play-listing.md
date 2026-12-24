@@ -18,7 +18,7 @@ Companies have known for years where you went, who you wrote to and what you loo
 
 It puts your photos, chats and posts together on your phone as a digital self that you can ask. When did Leo and I meet? Who am I losing touch with? What would I say to this? It answers from your own life, and you correct it when it's wrong.
 
-It also knows your year ahead. My 2027 lists the dates that are already in your own photos, chats, notes and calendar: Grandpa turning 94 in June, six years since you met Leo, five since the trip to Lisbon. Under each one is what you wrote back then, and a tap shows the years before. Ask "How will a new job go?" and it tells you how your last one began.
+It also knows your year ahead. My 2027 lists the dates that are already in your own photos, chats, notes and calendar: Grandpa turning 94 in June, six years since you met Leo, five since the trip to Lisbon. If you wrote something back then, it's under the date, and a tap shows the years before. Ask "How will a new job go?" and it tells you how your last one began.
 
 It starts with your photos: from the day and place each one was taken, it works out your trips and the places you lived, which takes a minute or two. After that you can type "Where did I go in 2023?" or "How many countries have I been to?" and get a short answer.
 
