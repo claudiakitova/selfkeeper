@@ -36,6 +36,7 @@ import { mentions, shortName } from './person.ts';
 import { askedOfMe, canSay, formsOf, them } from './whose.ts';
 import type { LookedBack } from './lookback.ts';
 import type { Held, Surprise } from './surprise.ts';
+import type { Well } from './well.ts';
 import * as ru from './words.ts';
 
 /** What the lead needs besides the answer: the lines of my life (with my own words among them), what I typed, today,
@@ -88,6 +89,8 @@ export type LeadLife = {
   /** one day as its page shows it, and every day that has something (day.ts), for a question about a day (theday.ts) */
   dayOf?: (day: string) => DayView;
   days?: () => string[];
+  /** what my good and my hard months are set beside (well.ts), worked out when a question asks for it */
+  well?: () => Well | null;
   /** a birthday my data knows, as "06-03": of a person, or mine ("me") */
   birthday?: (who: string) => string | null;
 };
@@ -96,7 +99,7 @@ export type LeadLife = {
 export type From = 'note' | 'diary' | 'post' | 'mine' | 'chats' | 'counted' | 'trips' | 'calendar' | 'contacts' | 'work' | 'photos' | 'data' | 'guess' | 'app';
 
 /** The pages an answer can open. */
-export type Page = 'ahead' | 'bet' | 'kept' | 'more' | 'settings' | 'hard';
+export type Page = 'ahead' | 'bet' | 'kept' | 'more' | 'settings' | 'hard' | 'well';
 
 /** A line someone wrote me, with who and when: the day they wrote, or the day I answered, marked so (theirday.ts). */
 export type Quote = TheirDay & { who: string; said: string };
@@ -126,7 +129,7 @@ export const SHORT = 25;
 
 // ---------- the kinds of evidence ----------
 
-const OWN = new Set(['my line', 'my answer', 'my words', 'my note', 'Keep note', 'diary', 'Facebook post', 'Instagram post', 'X post', 'Instagram story', 'comment']);
+export const OWN = new Set(['my line', 'my answer', 'my words', 'my note', 'Keep note', 'diary', 'Facebook post', 'Instagram post', 'X post', 'Instagram story', 'comment']);
 /** Lines that are a count, never the answer by themselves. */
 const NEVER_LEAD = new Set(['person', 'mood', 'messages', 'searches', 'music', 'watched', 'time', 'sleep', 'steps', 'location history', 'period', 'AI chat']);
 
