@@ -186,10 +186,10 @@ def _():
 
 def window():
     import webview
-    from selfkeeper import app, webui
+    from selfkeeper import app, macstore, webui
     said = {}
     api = app.Api()
-    api._window = view = webview.create_window("Selfkeeper", html=webui.PAGE, js_api=api, width=700, height=880)
+    api._window = view = webview.create_window("Selfkeeper", html=webui.page(macstore.on()), js_api=api, width=700, height=880)
     gemini = "document.querySelector('[data-mode=gemini]') ? 'yes' : 'no'"
 
     def look():

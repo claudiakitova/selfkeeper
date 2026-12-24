@@ -20,7 +20,7 @@ Only `system_crypto/` goes into the app.
 | File | What it does |
 |---|---|
 | `build.sh` | Builds the app |
-| `no_private_calls.py` | Takes the unpublished calls out of pywebview before the build. Stops if pywebview has changed |
+| `no_private_calls.py` | Before the build, takes the unpublished calls and the use of OpenSSL out of pywebview, and a word App Review looks for out of one Python file. Stops if one of them has changed |
 | `system_crypto/` | Lets the backup reader use macOS's own encryption instead of pycryptodome |
 | `entitlements.plist` | What the sandbox lets the app do |
 | `probe.py`, `folders.py`, `photos.py` | Test what works in the sandbox, and that chosen folders stay open after a restart |

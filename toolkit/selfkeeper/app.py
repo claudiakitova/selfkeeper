@@ -595,7 +595,7 @@ def web_window():
     if macstore.on():
         store_start()
     api = Api()
-    api._window = webview.create_window("Selfkeeper", html=webui.PAGE, js_api=api, width=700, height=880,
+    api._window = webview.create_window("Selfkeeper", html=webui.page(macstore.on()), js_api=api, width=700, height=880,
                                        min_size=(560, 640))
     if sys.platform == "darwin":  # Close and Quit end a long read too. Python would wait for it, with no window
         api._window.events.closing += macstore.collect.leave

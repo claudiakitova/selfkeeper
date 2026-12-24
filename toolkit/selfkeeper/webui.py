@@ -552,7 +552,7 @@ async function start() {
   if (s.folder && !folder) setFolder(s.folder, false);
   if (s.away) statusSaid(s.away, true);
   if (s.store) {
-    store = true; placed = s.placed; document.querySelector('[data-mode="gemini"]').remove();
+    store = true; placed = s.placed;
     $("macHow").textContent = "Every message Messages keeps on this Mac. Your Mac shows two windows, the folder with your messages and the one with your contacts: press Open in each";
   }
   if (s.mac) $("macRow").classList.remove("hidden");
@@ -564,3 +564,11 @@ else { window.addEventListener("pywebviewready", start); window.addEventListener
 </body>
 </html>
 """
+
+
+GEMINI_BUTTON = '      <button data-mode="gemini">Google Gemini</button>\n'
+
+
+def page(store=False):
+    """The window's page. The Mac App Store version has no Gemini button, not even for the moment before the window asks which version it is."""
+    return PAGE.replace(GEMINI_BUTTON, "") if store else PAGE

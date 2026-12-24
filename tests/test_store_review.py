@@ -223,6 +223,12 @@ class Texts(unittest.TestCase):
             self.assertIn(button, self.notes())
             self.assertIn(button, webui.PAGE)
 
+    def test_the_store_version_never_has_a_gemini_button(self):
+        import webui
+        self.assertNotIn('data-mode="gemini"', webui.page(store=True))
+        self.assertIn('data-mode="gemini"', webui.page())
+        self.assertEqual(webui.page(), webui.PAGE)
+
 
 if __name__ == "__main__":
     unittest.main()
