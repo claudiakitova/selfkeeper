@@ -139,12 +139,14 @@ const A_DAY = /^\d{4}-\d{2}-\d{2}$|(?<![\d-])\d{1,2}(?:st|nd|rd|th)?(?![\d-])/u;
 /**
  * The line that says it, in my words: "Grandpa passed away in March 2026." when I said a month or a year, "Grandpa
  * passed away on March 14, 2026." when I said a day, "Grandpa has passed away." when I didn't say. What I typed is kept as I typed it: "on
- * March 3" reads "Grandpa passed away on March 3.", never "in on".
+ * March 3" reads "Grandpa passed away on March 3.", never "in on"; only a date in numbers is read out: "2026-03-14" is
+ * "on Mar 14, 2026".
  */
 export function goneLine(person: Named, whenSaid: string | null): string {
   const first = firstName(person);
   if (!whenSaid) return `${first} has passed away.`;
-  const words = whenSaid.replace(/[.\s]+$/, '');
+  const typed = whenSaid.replace(/[.\s]+$/, '');
+  const words = /^\d{4}-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?$/.test(typed) ? when(typed) : typed;
   return `${first} passed away ${AT.test(words) ? words : `${A_DAY.test(words) ? 'on' : 'in'} ${words}`}.`;
 }
 
