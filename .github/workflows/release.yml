@@ -89,6 +89,26 @@ jobs:
           if (-not ($run | Where-Object { $_.MainWindowTitle -eq "Selfkeeper" })) { throw "its window didn't open" }
           $run | Stop-Process -Force
           Start-Sleep 3
+          # the same program with the package's own rights: it makes a page, and finds faces with the models it downloads
+          $made = "$env:RUNNER_TEMP/made"
+          New-Item -ItemType Directory $made | Out-Null
+          Copy-Item -Recurse demo/exports "$made/exports"
+          python -c "import sys; from PIL import Image; Image.new('RGB', (640, 480), 'gray').save(sys.argv[1])" "$made/exports/IMG_20240310_120000.jpg"
+          function Inside($arguments) {
+            powershell -NoProfile -Command "Invoke-CommandInDesktopPackage -PackageFamilyName '$($app.PackageFamilyName)' -AppId Selfkeeper -Command '$($app.InstallLocation)\Selfkeeper.exe' -Args '$arguments'"
+          }
+          function WaitFor($what, $check) {
+            for ($i = 0; $i -lt 60; $i++) { if (& $check) { Write-Host "${what}: yes"; return }; Start-Sleep 2 }
+            Get-ChildItem -Recurse -Depth 1 $made | Out-Host
+            throw "${what}: no"
+          }
+          Inside "$made/exports --out $made/life.html"
+          WaitFor "it made a page" { (Test-Path "$made/life.html") -and (Get-Item "$made/life.html").Length -gt 10000 }
+          Inside "faces scan $made/exports"
+          WaitFor "it looked at the photo" { (Test-Path "$made/lifekeeper-faces.sqlite3") -and ((python -c "import sqlite3, sys; print(sqlite3.connect(sys.argv[1]).execute('select count(*) from scanned').fetchone()[0])" "$made/lifekeeper-faces.sqlite3" 2>$null) -gt 0) }
+          $own = "$env:LOCALAPPDATA/Packages/$($app.PackageFamilyName)"
+          Get-ChildItem -Recurse "$own/LocalCache" -Filter *.onnx -ErrorAction SilentlyContinue | Format-Table Length, FullName
+          Start-Sleep 5
           Remove-AppxPackage $app.PackageFullName
           if (Get-AppxPackage $identity.name) { throw "still there after uninstalling" }
       - uses: actions/upload-artifact@v4
@@ -96,6 +116,23 @@ jobs:
         with:
           name: Selfkeeper-Store.msix
           path: Selfkeeper-Store.msix
+      # Microsoft's own check before a submission. Its report is kept; what it finds is for a person to read.
+      - name: the Windows App Certification Kit
+        if: runner.os == 'Windows' && github.event_name == 'workflow_dispatch'
+        continue-on-error: true
+        timeout-minutes: 15
+        shell: pwsh
+        run: |
+          $check = "C:/Program Files (x86)/Windows Kits/10/App Certification Kit/appcert.exe"
+          & $check reset
+          & $check test -appxpackagepath "$env:RUNNER_TEMP/test.msix" -reportoutputpath "$env:RUNNER_TEMP/wack.xml"
+          $report = [xml](Get-Content "$env:RUNNER_TEMP/wack.xml")
+          Write-Host "WACK overall: $($report.REPORT.OVERALL_RESULT)"
+          foreach ($test in $report.SelectNodes("//TEST")) {
+            $result = $test.RESULT.InnerText
+            Write-Host "WACK $result | $($test.NAME) | optional: $($test.OPTIONAL)"
+            if ($result -ne "PASS") { foreach ($message in $test.SelectNodes("MESSAGES/MESSAGE")) { Write-Host "WACK   $($message.TEXT)" } }
+          }
       - name: build the Mac app
         if: runner.os == 'macOS'
         run: |
