@@ -1,0 +1,50 @@
+name: mac-27
+
+# Temporary: uses the newest App Store build by hand on macOS 27 only, without building the app again.
+on:
+  push:
+    branches: [mac-app-store]
+    paths: [".github/workflows/mac-27.yml"]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  hand:
+    runs-on: xcode-27
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: the newest build
+        id: newest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=Selfkeeper-store-trial&per_page=5" -q '[.artifacts[] | select(.expired | not)][0] | "run=\(.workflow_run.id)\nsha=\(.workflow_run.head_sha)"' | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with:
+          name: Selfkeeper-store-trial
+          run-id: ${{ steps.newest.outputs.run }}
+          github-token: ${{ github.token }}
+      - name: what a person needs
+        run: |
+          sw_vers
+          ditto -x -k Selfkeeper-store-trial.zip dist
+          pip install -q --disable-pip-version-check pyobjc-framework-ApplicationServices pyobjc-framework-Quartz pyobjc-framework-Cocoa cryptography
+          mkdir -p faces && curl -sfL https://raw.githubusercontent.com/scikit-image/scikit-image/v0.24.0/skimage/data/astronaut.png -o astronaut.png
+          echo "88431cd9653ccd539741b555fb0a46b61558b301d4110412b5bc28b5e3ea6cb5  astronaut.png" | shasum -a 256 -c
+          sips -s format jpeg astronaut.png --out faces/1.jpg >/dev/null
+          sips -Z 420 faces/1.jpg --out faces/2.jpg >/dev/null
+          sips -Z 460 -s formatOptions 60 faces/1.jpg --out faces/3.jpg >/dev/null
+      - name: by hand
+        run: python -u packaging/mac-store/by_hand.py dist/Selfkeeper.app pictures
+      - name: pictures
+        if: always()
+        run: |
+          cd pictures
+          for p in *.png; do
+            sips -s format jpeg -s formatOptions 55 -Z 1500 "$p" --out "${p%.png}.jpg" >/dev/null
+            base64 -i "${p%.png}.jpg" | tr -d '\n' | fold -w 6000 | sed "s/^/PICTURE ${p%.png} /"; echo
+          done
