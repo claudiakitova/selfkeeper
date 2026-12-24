@@ -1,0 +1,64 @@
+name: mac-store
+
+# A trial of the Mac app for the App Store: built like the release, then sealed with Apple's sandbox, which every store app
+# needs. It's signed with no one's name ("-"), so nothing here can be published, and nothing is uploaded to Apple.
+on:
+  push:
+    branches: [mac-app-store]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sandbox:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pyinstaller==6.22.3 pillow==12.3.0 pywebview==6.2.1 opencv-python-headless==4.14.0.94 iphone_backup_decrypt==0.11.2 pycryptodome==3.23.0 pillow-heif==1.8.1
+      - name: build the app and the probe, both in the sandbox
+        run: |
+          build() {  # name, bundle id, script, more options
+            name=$1 id=$2 script=$3; shift 3
+            pyinstaller --noconfirm --windowed --name "$name" --osx-bundle-identifier "$id" --icon toolkit/selfkeeper/icon.png --add-data "toolkit/selfkeeper/cities.tsv.gz:selfkeeper" --add-data "toolkit/selfkeeper/icon.ico:selfkeeper" --paths toolkit "$@" "$script"
+            codesign --force --deep --sign - "dist/$name.app"
+            codesign --force --sign - --entitlements packaging/mac-store/entitlements.plist "dist/$name.app"
+            codesign --verify --deep --strict "dist/$name.app"
+            codesign -d --entitlements - "dist/$name.app" 2>/dev/null | grep -q app-sandbox
+          }
+          build Selfkeeper app.selfkeeper.trial toolkit/launch.py
+          build Probe app.selfkeeper.probe packaging/mac-store/probe.py --add-data "demo/exports:exports"
+      - name: what works in the sandbox
+        run: |
+          mkdir -p ~/Downloads ~/selfkeeper-exports
+          cp demo/exports/takeout-20261201T000000Z-001.zip ~/Downloads/
+          cp demo/exports/my_events.csv ~/selfkeeper-exports/
+          set -o pipefail
+          dist/Probe.app/Contents/MacOS/Probe 2>&1 | tee probe.txt
+      - name: the app itself starts and stays open
+        if: always()
+        run: |
+          dist/Selfkeeper.app/Contents/MacOS/Selfkeeper & app=$!
+          sleep 15
+          kill -0 $app || { echo "the app closed by itself"; exit 1; }
+          kill $app
+      - name: what the sandbox refused
+        if: always()
+        run: log show --last 10m --style compact --predicate 'sender == "Sandbox" AND (eventMessage CONTAINS "Probe" OR eventMessage CONTAINS "Selfkeeper")' | grep -o 'deny.*' | sort | uniq -c | sort -rn | head -60 || true
+      - name: what App Review may ask about
+        if: always()
+        run: |
+          app=dist/Selfkeeper.app
+          echo "Size:"; du -sh $app
+          echo "Programs and libraries, and the oldest macOS each allows:"
+          find $app -type f \( -name '*.so' -o -name '*.dylib' -o -perm -u+x \) | while read -r f; do
+            file -b "$f" | grep -q Mach-O || continue
+            echo "$(lipo -archs "$f") macOS $(otool -l "$f" | awk '/LC_BUILD_VERSION/{b=1} b&&/minos/{print $2; exit} /LC_VERSION_MIN_MACOSX/{v=1} v&&/version/{print $2; exit}') $(basename "$f")"
+          done | sort > binaries.txt
+          cut -d' ' -f1-3 binaries.txt | sort | uniq -c
+          grep -iE 'ssl|crypto|tcl|tk|avcodec|x26|libheif|libde265' binaries.txt || true
+          echo "Private Apple calls in the window library:"
+          grep -nE "webview\._|config\._|'(backspaceKeyNavigationEnabled|drawsTransparentBackground)'" "$(python -c 'import webview.platforms, os; print(os.path.dirname(webview.platforms.__file__))')/cocoa.py" || true
