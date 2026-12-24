@@ -295,6 +295,12 @@ function namesSomething(text: string, life: LeadLife): boolean {
   return [...text.matchAll(/(?<=[^.!?:\s]\s+)\p{Lu}[\p{L}’'-]+/gu)].some((found) => !people.has(found[0].replace(/['’]s$/u, '')) && !isEveryday(found[0].toLowerCase()));
 }
 
+/** The only one of some names, or null. */
+const alone_ = (names: string[]) => (new Set(names).size === 1 ? names[0] : null);
+
+/** What I do as a rule: "What do I do on weekends?" is not answered by what somebody wrote one day. */
+const HABIT = /\b(?:on|at|over|during)\s+(?:the\s+|my\s+)?(?:weekends|weekdays|evenings|mornings|nights|(?:mon|tues|wednes|thurs|fri|satur|sun)days)\b|(?<![\p{L}])по\s+(?:выходным|будням|вечерам|утрам|ночам|понедельникам|вторникам|средам|четвергам|пятницам|субботам|воскресеньям)(?![\p{L}])/iu;
+
 /** The things a question only wants counted, or a name for: a line that says something about them is no answer. */
 const COUNTS = /(?<![\p{L}])(?:how\s+(?:many|much|often|long|far|tall)|сколько|как\s+(?:часто|долго|далеко))(?![\p{L}])/iu;
 
@@ -526,7 +532,7 @@ export function holding(life: LeadLife, marks: Marks): { quote: Quote | null; no
 // ---------- a person ----------
 
 const WHO_IS = /^\s*(?:who\s*(?:is|was|['’]s|s)\b|whos\b|tell\s+me\s+about\b|what\s+(?:is|was|does)\s+.+\s+(?:to\s+me|mean\s+to\s+me)\b)|^\s*расскажи(?:те)?\s+(?:мне\s+)?(?:про|об?)\s|^\s*кто\s+(?:так(?:ой|ая|ие)\s+|для\s+меня\s+|мне\s+)?/iu;
-const WROTE = /\bwhat\s+(?:did|does|has)\s+.+\s+(?:write|written|say|said|tell|told)\b|\b(?:words|messages)\s+from\b|(?<![\p{L}])что\s+(?:мне\s+)?(?:писал|писала|написал|написала|говорил|говорила|сказал|сказала|пишет)/iu;
+const WROTE = /\bwhat\s+(?:did|does|has)\s+.+\s+(?:write|written|say|said|tell|told|ask|asked|text|texted|mention|mentioned)\b|\b(?:words|messages)\s+from\b|(?<![\p{L}])что\s+(?:мне\s+)?(?:(?!(?:я|мы)(?![\p{L}]))[\p{L}-]+\s+){0,2}(?:мне\s+)?(?:писал|писала|написал|написала|говорил|говорила|сказал|сказала|пишет)/iu;
 
 const I_WROTE = /\bwhat\s+(?:did|have)\s+I\s+(?:last\s+)?(?:write|written|say|said|tell|told|text|texted|send|sent|ask|asked|answer|answered|reply|replied)\b|(?<![\p{L}])что\s+я\s+(?:\p{L}+\s+){0,2}?(?:писал|написал|говорил|сказал|ответил|отвечал|спросил|спрашивал)а?(?![\p{L}])/iu;
 
@@ -534,11 +540,15 @@ const I_WROTE = /\bwhat\s+(?:did|have)\s+I\s+(?:last\s+)?(?:write|written|say|sa
 const TALKED_ABOUT =
   /\bwhat\s+(?:did|do|have|had|were|are)\b.*\b(?:talk(?:ed|ing)?|chat(?:ted|ting)?|text(?:ed|ing)?|writ(?:e|ing|ten)|speak(?:ing)?|spoken|discuss(?:ed|ing)?)\b(?:\s+with\b.*)?\s+about\b|\bwhat\s+(?:did|do|have|had|were|are)\b.*\bdiscuss(?:ed|ing)?\b|(?<![\p{L}])о\s+ч[её]м\s.*(?<![\p{L}])(?:говор|общ[аи]|перепис|пис[аы]|пиш|болта|разговар)/iu;
 
+/** Both of us: "what did Leo and I write about the move". */
+const TOGETHER = /\b(?:we|and\s+i|me\s+and|i\s+and)\b|(?<![\p{L}])мы(?![\p{L}])/iu;
+
 /** The one person a question is about, and whether it asks who they are, what they wrote me, what I wrote to them, or what we
- * talked about. */
-export function personAsked(name: string | null, given: string): { name: string; asks: 'who' | 'wrote' | 'mine' | 'both' } | null {
+ * talked about. `topic` says that it names what they wrote about, which "what did Anna write about" doesn't. */
+export function personAsked(name: string | null, given: string, topic = false): { name: string; asks: 'who' | 'wrote' | 'mine' | 'both'; side?: 'them' | 'me' } | null {
   if (!name) return null;
-  if (TALKED_ABOUT.test(given)) return { name, asks: 'both' };
+  const side = TOGETHER.test(given) ? null : I_WROTE.test(given) ? 'me' : WROTE.test(given) ? 'them' : null;
+  if (TALKED_ABOUT.test(given) && !(topic && side)) return { name, asks: 'both', ...(side ? { side } : {}) };
   if (I_WROTE.test(given)) return { name, asks: 'mine' };
   if (WROTE.test(given)) return { name, asks: 'wrote' };
   if (WHO_IS.test(given) && !/\b(?:best|bestie|лучш)/iu.test(given)) return { name, asks: 'who' };
@@ -561,6 +571,17 @@ export function naming(life: LeadLife, name: string, lines: Entry[]): Entry[] {
   return mentions(lines, { ...person, short: shortName(person, life.people as Person[]), also });
 }
 
+/** What each word of a topic may be found as. */
+const topicsOf = (topic: string[], q: Asking, look: Set<string>[]) => topic.map((word) => (q.own.includes(word) ? look[q.own.indexOf(word)] : new Set([word, ...(MEANING.get(word) ?? [])])));
+
+const A_JOB = stem('job');
+const SAYS_JOB = /(?<![\p{L}])(?:jobs?|work|working|worked|office|boss|интервью|собеседовани[а-яё]*|работ[а-яё]*)(?![\p{L}])/iu;
+/** Whether some words have everything a question asks about. "Sunday works" is not about a job. */
+const isAbout = (text: string, about: Set<string>[]) => {
+  const said = about.length ? words(text) : [];
+  return about.every((each) => (each.has(A_JOB) ? SAYS_JOB.test(text) : said.some((word) => each.has(word))));
+};
+
 /** "What did I write to Paul (about the ladder, in March)": my own words to them, the newest first. */
 function myWordsTo(life: LeadLife, name: string, russian: boolean, others: Entry[], about: Set<string>[], hide: Hide, times: Time[]): Reply {
   const to = (life.toThem?.() ?? []).filter((one) => one.person === name && !!one.said.trim());
@@ -568,7 +589,7 @@ function myWordsTo(life: LeadLife, name: string, russian: boolean, others: Entry
   const first = firstOf(name);
   if (!to.length) return { kind: 'unknown', why: russian ? `На этом телефоне нет моих сообщений для ${name}.` : `I have no messages to ${name} on this phone.`, rest };
   const on = times.length ? to.filter(({ day }) => times.some(([, from, until]) => from <= monthNumber(day) && monthNumber(day) <= until)) : to;
-  const some = (on.length ? on : to).filter((one) => about.every((each) => words(one.said).some((word) => each.has(word))));
+  const some = (on.length ? on : to).filter((one) => isAbout(one.said, about));
   const shown = hide ? some.filter((one) => !hide(one)) : some;
   if (!shown.length) {
     if (some.length) return { kind: 'unknown', why: russian ? 'Это относится ко времени, к которому я отношусь бережно. Оно в «Моей истории».' : `What I wrote to ${first} about that is from a time I handle with care. It is in My story.`, rest };
@@ -579,27 +600,49 @@ function myWordsTo(life: LeadLife, name: string, russian: boolean, others: Entry
   return { kind: 'answer', say, from: 'chats', lines: more.map((one): Entry => ({ day: one.day, kind: 'chat', text: `Me to ${name}: “${one.said}”` })), rest };
 }
 
+/** "What did I write about Leo", "what did I say about my job": my own lines that have it, the newest first, then what I wrote to others
+ * about it. Null when there are none. */
+function myWordsAbout(life: LeadLife, topic: Set<string>[], who: string | null, russian: boolean, others: Entry[], hide: Hide, times: Time[]): Reply | null {
+  const then = (day: string) => !times.length || times.some(([, from, until]) => from <= monthNumber(day) && monthNumber(day) <= until);
+  const forms = who && !isEveryday(who.split(' ')[0].toLowerCase()) ? new Set(formsOf(namesOf(life, who)).flatMap((each) => words(each))) : null;
+  const some = ownOf(life.found).filter((entry) => then(entry.day) && !hide?.(entry));
+  const own = (who ? naming(life, who, some) : some.filter((entry) => isAbout(entry.text, topic))).reverse();
+  const sent = (life.toThem?.() ?? []).filter((one) => one.person !== who && !!one.said.trim() && then(one.day) && !hide?.(one) && (who ? !!forms && words(one.said).some((word) => forms.has(word)) : isAbout(one.said, topic)));
+  const told = sent.reverse().map((one): Entry => ({ day: one.day, kind: 'chat', text: `Me to ${one.person}: “${one.said}”` }));
+  const [first, ...more] = [...own.slice(0, 4), ...told.slice(0, 4)];
+  if (!first) return null;
+  const say = own.length ? phrase(first, russian) : russian ? `${dateOf(sent[0].day, true)}, мои слова (${sent[0].person}): ${quoted(sent[0].said, true)}` : `I wrote to ${sent[0].person} on ${when(sent[0].day)}: “${sent[0].said}”`;
+  return { kind: 'answer', say, from: own.length ? fromOf(first.kind) : 'chats', lines: more.slice(0, 3), rest: others.filter((entry) => entry !== first && !more.slice(0, 3).includes(entry)) };
+}
+
 const TELLING = 2; // a line with fewer words of its own ("Sure!") says nothing about a talk
 
 /** "What did Leo and I talk about in 2022?": the lines of ours that say the most, theirs and mine, from different days. They
  * are quotes and not a summary: nothing here knows what a talk was about. */
-function talkedAbout(life: LeadLife, name: string, russian: boolean, others: Entry[], hide: Hide, times: Time[]): Reply {
+function talkedAbout(life: LeadLife, name: string, russian: boolean, others: Entry[], topic: Set<string>[], hide: Hide, times: Time[], side?: 'them' | 'me'): Reply {
   const rest = others.filter((entry) => !(entry.kind === 'chat' && (entry.text.startsWith(`${name}: `) || entry.text.startsWith(`Me to ${name}: `))));
   const then = (day: string) => !times.length || times.some(([, from, until]) => from <= monthNumber(day) && monthNumber(day) <= until);
   type Line = { day: string; mine: boolean; said: string; says: number };
   const lines: Line[] = [];
   let left = false; // some of it is from a time in care
+  let some = false; // we wrote then, about this or something else
   const add = (pair: Pair, mine: boolean) => {
     const text = pair.said.trim();
     const day = mine ? pair.day : theirDay(pair.day, pair.wrote).day;
     if (pair.person !== name || !text || !then(day)) return;
+    if (topic.length) {
+      some = true;
+      if (!isAbout(text, topic)) return;
+    }
     if (hide?.(pair)) left = true;
     else lines.push({ day, mine, said: text, says: Math.min(new Set(words(text)).size, 12) });
   };
-  for (const pair of life.theirs ?? life.pairs) add(pair, false);
-  for (const pair of life.toThem?.() ?? []) add(pair, true);
+  if (side !== 'me') for (const pair of life.theirs ?? life.pairs) add(pair, false);
+  if (side !== 'them') for (const pair of life.toThem?.() ?? []) add(pair, true);
   if (!lines.length) {
     if (left) return { kind: 'unknown', why: russian ? 'Это относится ко времени, к которому я отношусь бережно. Оно в «Моей истории».' : 'That is from a time I handle with care. It is in My story.', rest };
+    if (some) return { kind: 'unknown', why: russian ? `В нашей переписке этого нет (${name}).` : `Nothing ${firstOf(name)} and I wrote says that.`, rest };
+    if (side && !times.length) return { kind: 'unknown', why: russian ? (side === 'me' ? `На этом телефоне нет моих сообщений для ${name}.` : `У меня нет сообщений от ${name}.`) : side === 'me' ? `I have no messages to ${name} on this phone.` : `I have no messages from ${name} on this phone.`, rest };
     return { kind: 'unknown', why: russian ? `Наших слов ${times.length ? 'за это время ' : ''}на этом телефоне нет (${name}).` : `This phone has nothing ${firstOf(name)} and I wrote${times.length ? ' then' : ''}.`, rest };
   }
   const telling = lines.filter((one) => one.says >= TELLING && one.said.length <= 240);
@@ -642,7 +685,7 @@ function personReply(life: LeadLife, marks: Marks, name: string, asks: 'who' | '
     }
     if (about.length && (theirs.length || from(all))) {
       // "what did Leo say about the wedding": only their words that have it
-      const some = (then.length ? then : all).filter((pair) => pair.person === name && about.every((each) => words(pair.said).some((word) => each.has(word))));
+      const some = (then.length ? then : all).filter((pair) => pair.person === name && isAbout(pair.said, about));
       theirs = wordsFrom(some, name, 4, hide);
       if (!theirs.length && from(some)) return { kind: 'unknown', why: inCareSaid(name, russian, 'about'), rest };
       if (!theirs.length) return { kind: 'unknown', why: russian ? `В сообщениях от ${ru.personRu(name, 1)} этого нет.` : `Nothing ${firstOf(name)} wrote to me says that.`, rest };
@@ -770,12 +813,25 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
   }
   if (asksWhoToWrite(given)) return { kind: 'held', quote: null, note: null, writeTo: writeTo(life, marks), open: true };
 
-  const person = personAsked(one, given);
+  // "what did Mom say about Leo": hers are the words, and he is what they are about
+  const speaks = one ?? (q.about.length ? alone_(q.names.filter((_, i) => !q.about.includes(q.own[i])).flat()) : null);
+  const topic = q.about.filter((word) => !VAGUE.has(word) && !SAYING.has(word) && !(speaks && q.own.some((own, i) => own === word && q.names[i].includes(speaks))));
+  // "what did I write about Leo": he is what it is about, and the words are mine, to whoever they were
+  const aboutOne = speaks !== null && q.about.length > 0 && !TOGETHER.test(given) && q.names.some((each) => each.includes(speaks)) && q.names.every((each, i) => !each.includes(speaks) || q.about.includes(q.own[i]));
+  if (I_WROTE.test(given) && (aboutOne || (!named.size && !plainly && topic.length))) {
+    const { times } = timesIn(given, life.today);
+    const mine = myWordsAbout(life, topicsOf(topic, q, look), aboutOne ? speaks : null, russian, all, hide, times);
+    if (mine?.kind === 'answer') return { ...mine, lines: show(mine.lines), rest: show(mine.rest) };
+  }
+  const asks = personAsked(speaks, given, topic.length > 0);
+  const person = aboutOne && asks?.asks !== 'who' ? null : asks; // "what did people say about Leo" isn't about Leo's words
   if (person) {
     const theirName = new Set((plainly ?? '').split(' ').map((word) => stem(word.toLowerCase()))); // "Will" is not something Will said
-    const about = look.filter((_, i) => !q.names[i]?.length && !theirName.has(q.own[i]) && !VAGUE.has(q.own[i]) && !SAYING.has(q.own[i]));
+    // "my job" too, which the search takes for a kind of line and not for a word
+    const topics = topicsOf(topic, q, look);
+    const about = [...look.filter((_, i) => !q.names[i]?.length && !theirName.has(q.own[i]) && !VAGUE.has(q.own[i]) && !SAYING.has(q.own[i]) && !topic.includes(q.own[i])), ...topics];
     const { times } = timesIn(given, life.today);
-    const reply = person.asks === 'both' ? talkedAbout(life, person.name, russian, all, hide, times) : person.asks === 'mine' ? myWordsTo(life, person.name, russian, all, about, hide, times) : personReply(life, marks, person.name, person.asks, russian, all, about, hide, times);
+    const reply = person.asks === 'both' ? talkedAbout(life, person.name, russian, all, topics, hide, times, person.side) : person.asks === 'mine' ? myWordsTo(life, person.name, russian, all, about, hide, times) : personReply(life, marks, person.name, person.asks, russian, all, about, hide, times);
     return reply.kind === 'answer' || reply.kind === 'unknown' ? { ...reply, rest: show(reply.rest), ...(reply.kind === 'answer' ? { lines: show(reply.lines) } : {}) } : reply;
   }
 
@@ -804,7 +860,7 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
     return { kind: 'answer', say, from, lines: show(lines), rest: show(all.filter((entry) => !lines.includes(entry))), ...(say !== a.summary ? { full: a.summary } : {}) };
   }
   const nothing = (): Reply => ({ kind: 'unknown', why: russian ? 'Здесь об этом ничего не сказано.' : 'Nothing here says so.', rest: show(all.filter((entry) => entry.kind !== 'messages')) }); // a month's count of messages is near nothing
-  if (COUNTS.test(given)) return nothing(); // a line of mine can't count
+  if (COUNTS.test(given) || HABIT.test(given)) return nothing(); // a line of mine can't count
   if (q.why) {
     // the reason is in my own words from around then, once some line says that it happened at all: nothing here says why
     // I broke up with Leo when nothing says that I did

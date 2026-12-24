@@ -52,6 +52,18 @@ test('which day a question means', () => {
     ['Что было 9 мая 2021 года?', '2021-05-09'],
     ['What did I do yesterday?', '2026-12-23'],
     ['What did I do last night?', '2026-12-23'],
+    ['Что я делала прошлой ночью?', '2026-12-23'],
+    ['What did we do on the last night of the trip?', null],
+    // a Saturday and its Sunday, over or going on
+    ['What did I do last weekend?', '2026-12-19 2026-12-20'],
+    ['What did I do over the weekend?', '2026-12-19 2026-12-20'],
+    ['What did I do this weekend?', '2026-12-19 2026-12-20'],
+    ['Что я делала на прошлых выходных?', '2026-12-19 2026-12-20'],
+    ['What will I do this weekend?', null],
+    ['Do I have plans for the weekend?', null],
+    ['What did I say about next weekend?', null],
+    ['What do I do on weekends?', null],
+    ['Что я делаю по выходным?', null],
     ['Что было позавчера?', '2026-12-22'],
     ['What did I do three days ago?', '2026-12-21'],
     ['What did I do last Saturday?', '2026-12-19'],
@@ -84,6 +96,10 @@ test('which day a question means', () => {
   assert.ok(dayAsked('What did I do on February 30, 2021?', TODAY)?.none);
   assert.ok(dayAsked('What did I do on February 29, 2023?', TODAY)?.none);
   // the next time it comes
+  for (const [on, last] of [['2026-12-18', '2026-12-12'], ['2026-12-19', '2026-12-12'], ['2026-12-20', '2026-12-12'], ['2026-12-21', '2026-12-19']]) {
+    assert.equal(dayAsked('What did I do last weekend?', on)?.groups[0][0], last, on);
+  }
+  assert.equal(dayAsked('How was my weekend?', '2026-12-20')?.groups[0][0], '2026-12-19'); // on Sunday it is this one
   for (const [question, next] of [['What will I do on Christmas?', '2026-12-25'], ['What will I do on March 14?', '2027-03-14'], ['What am I doing on Friday?', '2026-12-25'], ['What am I doing on Thursday?', '2026-12-31'], ['What will I do on February 29?', '2028-02-29']]) {
     assert.equal(dayAsked(question, TODAY)?.next, next, question);
   }
@@ -160,6 +176,62 @@ test('something else about a day is answered by its own lines, or not at all', a
   assert.ok(food.kind === 'unknown' && food.why === 'Nothing here from May 9, 2021 says so.' && food.rest[0].day === '2021-05-09');
   // a count says itself what time it is of
   assert.match(said(await irene('How many steps did I take yesterday?')), /^My step counts start in January 2024 and end in November 2026/);
+});
+
+test('a weekend is told day by day', async () => {
+  const monday = asker({ today: '2026-11-30' });
+  const last = await monday('What did I do last weekend?');
+  assert.ok(last.kind === 'answer' && last.day === '2026-11-28' && [...last.lines, ...last.rest].every(({ day }) => day === '2026-11-28' || day === '2026-11-29'));
+  assert.equal(said(last), 'On Nov 28, 2026 Anna Berg wrote: “On my way”. On Nov 29, 2026 I wrote with Anna, Mom, Leo and 2 more people.');
+  assert.equal(said(await monday('Who did I write to last weekend?')), 'On Nov 29, 2026 I wrote with Anna, Mom, Leo and 2 more people.');
+  assert.equal(said(await monday('Where was I last weekend?')), 'No photo from the weekend of Nov 28, 2026 says where I was. Home was Berlin then.');
+  assert.equal(said(await monday('What did I eat last weekend?')), 'Nothing here from the weekend of Nov 28, 2026 says so.');
+  assert.equal(said(await irene('What did I do last weekend?')), 'Nothing here is from the weekend of Dec 19, 2026. The nearest day with something is Nov 29, 2026.');
+  assert.equal(said(await irene('Что я делала в прошлые выходные?')), 'За 19 и 20 декабря 2026 здесь ничего нет. Ближайший день, за который что-то есть: 29 ноября 2026.');
+  const careful = asker({ mine: { 'care:2026': 'yes' }, today: '2026-11-30' });
+  assert.match(said(await careful('What did I do last weekend?')), /is from a time I handle with care/);
+  // what I do as a rule is not what somebody wrote one day
+  for (const question of ['What do I do on weekends?', 'What do I do on Sundays?']) assert.equal(said(await irene(question)), 'Nothing here says so.', question);
+});
+
+test('my age in a year, and in the year something happened', async () => {
+  const born = asker({ mine: { 'about:more': 'I was born in 1990.' } });
+  assert.equal(said(await born('How old was I in 2019?')), 'I was born in 1990. I turned 29 in 2019.');
+  assert.equal(said(await born('How old was I last summer?')), 'I was born in 1990. I turn 36 in 2026.');
+  assert.equal(said(await born('Сколько мне было лет в 2019?')), 'Год моего рождения: 1990. В 2019 году мне исполнилось 29 лет.');
+  assert.equal(said(await born('How old was I in 1985?')), 'I was born in 1990.');
+  assert.equal(said(await born('How old was I when I met Leo?')), "I turned 31 in 2021. On Mar 14, 2021 I wrote: Met Leo: At Anna's birthday party.");
+  const unsaid = await irene('How old was I in 2019?');
+  assert.ok(unsaid.kind === 'unknown' && unsaid.why === 'I haven’t said what year I was born.' && unsaid.tell === 'born');
+});
+
+test('what someone said about something, and whose words they are', async () => {
+  // "my job" is a word here too, and "Sunday works" is not about a job
+  assert.equal(said(await irene('What did Mom say about my job?')), 'Mom wrote to me on Apr 21, 2025: “How is work?”');
+  assert.equal(said(await irene('What did I write to Mom about work?')), 'I wrote to Mom on Nov 13, 2025: “tonight after work, I promise”');
+  for (const [question, none] of [
+    ['What did Anna write about the wedding?', 'Nothing Anna wrote to me says that.'],
+    ['What did Mom say about Leo?', 'Nothing Mom wrote to me says that.'],
+    ['What did I tell Anna about Leo?', 'Nothing I wrote to Anna says that.'],
+    ['What did we write about the wedding with Anna?', 'Nothing Anna and I wrote says that.'],
+    ['Что мама писала о моей работе?', 'В сообщениях от мамы этого нет.'],
+  ]) assert.equal(said(await irene(question)), none, question);
+  assert.match(said(await irene('What did Anna write about in 2022?')), /^Anna Berg wrote to me on \p{L}+ \d+, 2022/u);
+  // about Leo, and not to him
+  assert.equal(said(await irene('What did I write about Leo?')), 'On Apr 1, 2022 I wrote: Moved in with Leo: The flat near the park.');
+  assert.equal(said(await irene('What did I write about work?')), 'On Oct 6, 2025 I wrote: Started a pottery class: Mondays after work, with Sofia.');
+  assert.match(said(await irene('Tell me about Leo')), /^Leo Hart wrote to me on /u); // who he is to me
+  assert.equal(said(await irene('What did people say about Leo?')), 'Nothing here says so.');
+});
+
+test('whom I will talk to tomorrow is no guess: it says whom I write with now', async () => {
+  for (const question of ['Who will I talk to tomorrow?', 'Who will I write to tomorrow?']) {
+    assert.equal(said(await irene(question)), 'I have no guess for tomorrow. In November 2026 I wrote most with Grandpa and Anna.', question);
+  }
+  assert.equal(said(await irene('С кем я буду говорить завтра?')), 'На завтра у меня догадки нет. Больше всего сообщений в ноябре 2026: дедушка и Anna Berg.');
+  // someone who has died, or whom I keep out of Today, isn't among them
+  assert.equal(said(await asker({ mine: { 'person:Grandpa:gone': 'March 2026' } })('Who will I talk to next week?')).includes('Grandpa'), false);
+  assert.equal(said(await asker({ mine: { 'person:Anna Berg:quiet': 'yes' } })('Who will I talk to next week?')).includes('Anna'), false);
 });
 
 test('a time I handle with care stays closed, unless the question says the day with its year', async () => {

@@ -2190,7 +2190,7 @@ def known_for(found, reading):
 OFTEN = re.compile(r"\b(?:often|regularly|still)\b|\ba\s+lot\b|\bhow\s+much\b|(?<!\w)(?:часто|много)(?!\w)")
 WHETHER = re.compile(r"^\W*(?:and\s+|so\s+)?(?:did|have|had|has)\b")
 NOT_WHETHER_RU = re.compile(r"(?<!\w)(?:что|чем|чём|кто|кого|когда|где|почему|зачем|сколько|как\w*)(?!\w)")
-ONE_DAY = re.compile(r"(?<!\w)(?:yesterday|today|tonight|week|weekend|morning|evening|(?:mon|tues|wednes|thurs|fri|satur|sun)day|вчера|сегодня|недел\w*|утром|вечером"
+ONE_DAY = re.compile(r"(?<!\w)(?:yesterday|today|tonight|week|weekend|morning|evening|night|(?:mon|tues|wednes|thurs|fri|satur|sun)day|вчера|сегодня|недел\w*|утром|вечером|ночью"
                      r"|понедельник|вторник|сред[уы]|четверг|пятниц\w|суббот\w|воскресенье)(?!\w)"
                      r"|(?<!\w)(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2}(?!\d)|(?<!\d)\d{1,2}(?:st|nd|rd|th)?\s+(?:of\s+)?"
                      r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|январ|феврал|март|апрел|ма[йя]|июн|июл|август|сентябр|октябр|ноябр|декабр)")
@@ -2784,10 +2784,12 @@ def work(found, reading):
     closed it there), and the ones before it, newest first."""
     asked, russian = reading.get("asked") or reading["text"], reading.get("russian")
     if russian:
-        asks = re.search(r"(?<!\w)(?:где\s+я\s+работа|кем\s+я\s+работа|мо(?:я|и)\s+работ)", asked)
+        asks = re.search(r"(?<!\w)(?:где\s+я\s+работа|кем\s+я\s+работа|мо(?:я|и)\s+работ|как(?:ая|ой)\s+у\s+меня\s+работ"
+                         r"|(?:расскажи\w*(?:\s+мне)?|что\s+(?:ты\s+|вы\s+)?зна\w+|что\s+известно)\s+(?:об?|про)\s+мо\w+\s+работ\w*\W*$)", asked)
         moved = re.search(r"(?<!\w)(?:сменил|поменял|менял)[аи]?\s+работу", asked) and not re.search(r"(?<!\w)(?:почему|зачем)|\w{3}.*(?<!\w)когда(?!\w)", asked)
     else:
-        asks = re.search(r"\bwhere\s+(?:do|did)\s+i\s+work\b|\bwhere\s+(?:am|was)\s+i\s+working\b|\bwhat\s+(?:is|was)\s+my\s+job\b|\bmy\s+jobs\b"
+        asks = re.search(r"\bwhere\s+(?:do|did)\s+i\s+work\b|\bwhere\s+(?:am|was)\s+i\s+working\b|\bwhat(?:['’]?s|\s+is|\s+was)\s+my\s+(?:current\s+)?(?:job|work)\b|\bmy\s+jobs\b"
+                         r"|^\W*(?:tell\s+me|what|how|and|what\s+do\s+you\s+know)\s+about\s+my\s+(?:current\s+)?(?:job|work)\W*$"
                          r"|\bwhat\s+do\s+i\s+do\s+for\s+(?:a\s+)?(?:living|work)\b", asked)
         # "when did I change jobs": since when I have this one. "Was I happy when I changed jobs" is about my mood
         moved = re.search(r"\b(?:did|have|had)\s+i\s+(?:(?:ever|last|first|just|really|actually)\s+)*(?:(?:change|changed|switch|switched)\s+(?:my\s+)?jobs?"

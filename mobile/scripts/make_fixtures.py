@@ -336,6 +336,8 @@ QUESTIONS = [
     "В скольких городах я была?", "What makes me sad?", "Что меня радует?", "What was the best month of 2024?", "Какой месяц был лучшим в 2024?",
     "Which cities did I visit in 2025?", "How long have Leo and I been together?", "Who is my favorite singer?", "What did I do in fall 2020?",
     "What was my hardest month last year?", "How long have I known Daniel?", "Is my sleep getting worse?", "What makes Leo happy?",
+    "What's my job?", "What is my work?", "Tell me about my job", "What about my work?", "Расскажи о моей работе", "Что ты знаешь о моей работе?", "Какая у меня работа?",
+    "How much did I sleep last night?", "Сколько я спала прошлой ночью?", "Did I talk to Leo last night?", "What did we do on the last night of the trip?",
     "How many trips did I take before 2023?", "What did I do before 2021?", "How did I sleep before 2024?", "Did I walk more before 2025 or after 2024?",
     "When did I leave my job?", "Why did I leave my job?", "Why did I quit my job?", "When did I start my new job?", "Когда я ушла с работы?", "Почему я ушла с работы?", "Почему я уволилась?",
     "What did I do before 2010?", "Сколько поездок было до 2023 года?", "Как я спала до 2024 года?", "Куда я ездила до мая 2022 года?",

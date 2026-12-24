@@ -9,7 +9,7 @@ import { aheadNow, keptSoFar, lookAtMonth, monthly, yearAhead, yearShown, type A
 import { danger } from './danger.ts';
 import { daysWithSomething, dayView } from './day.ts';
 import { aboutFuture, elsewhere } from './future.ts';
-import { titlesOf } from './known.ts';
+import { ageThen, titlesOf } from './known.ts';
 import { lead, leadAtOnce, type LeadLife, type Reply } from './lead.ts';
 import type { Life, Note } from './life.ts';
 import { keptKinds } from './me.ts';
@@ -140,16 +140,20 @@ export async function firstAnswer(question: string, at: LeadLife, before?: strin
   const reply = leadAtOnce(meant, at, marks) ?? aboutDayToCome(meant, at, marks, person) ?? ahead() ?? aboutDay(meant, at, marks, person);
   if (reply) return { meant, matches: { kind: 'nothing' }, reply };
   const matches = await answer(at.found, meant, undefined, Infinity, 30, at.today, marks);
-  const first = lead(matches, meant, at, marks);
+  const said_ = lead(matches, meant, at, marks);
+  const first = ageThen(meant, said_, at) ?? said_;
   const day = thatDay(meant, at, marks);
   if (!day || first.kind === 'help' || first.kind === 'held' || (first.kind === 'answer' ? WHOLE.has(first.from) : first.kind === 'unknown' && first.sure)) return { meant, matches, reply: first };
-  if (first.kind === 'answer' && saysDay(first.say, day.day)) return { meant, matches, reply: { ...first, day: day.day } };
+  const saidOn = (say: string) => day.days.find((one) => saysDay(say, one));
+  const on = first.kind === 'answer' ? saidOn(first.say) : undefined;
+  if (first.kind === 'answer' && on) return { meant, matches, reply: { ...first, day: on } };
   // "What did I eat on May 9, 2021?": only that day's lines can say it
-  const of = (pairs: Pair[]) => pairs.filter((pair) => pair.day === day.day || pair.wrote === day.day);
+  const of = (pairs: Pair[]) => pairs.filter((pair) => day.days.some((one) => pair.day === one || pair.wrote === one));
   const few: LeadLife = { ...at, found: [...day.lines, ...at.found.filter(({ kind }) => kind === 'person')], pairs: of(at.pairs), theirs: of(at.theirs ?? at.pairs), toThem: () => of(at.toThem?.() ?? []) };
   const then = await answer(few.found, day.rest, undefined, Infinity, 30, at.today, marks);
   const said = lead(then, day.rest, few, marks);
-  if (said.kind === 'answer' && saysDay(said.say, day.day)) return { meant, matches: then, reply: { ...said, day: day.day } };
+  const then_ = said.kind === 'answer' ? saidOn(said.say) : undefined;
+  if (said.kind === 'answer' && then_) return { meant, matches: then, reply: { ...said, day: then_ } };
   return { meant, matches: { kind: 'nothing' }, reply: notThatDay(day, matches.kind === 'nothing' ? [] : [...matches.top], at, ru.isCyrillic(meant)) };
 }
 

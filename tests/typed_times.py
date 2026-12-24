@@ -37,6 +37,11 @@ READ = {
     "Christmas two years ago": "December 2024",
     "in April the year before last": "April 2024",
     "How many times did I fall last year?": "2025",
+    # last night is a day, the last night of something isn't
+    "How much did I sleep last night?": "December 12, 2026",
+    "Сколько я спала прошлой ночью?": "12 декабря 2026",
+    "What did we do on the last night of the trip?": None,
+    "Where did we eat on our last night in Lisbon?": None,
     "Did I fall in 2023?": "2023",
     # since, after, before, and ten years at once
     "since May 2023": "May 2023 to December 2026",

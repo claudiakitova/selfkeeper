@@ -7,6 +7,7 @@
 // Phone only, like the guesses themselves.
 
 import { aroundWords, called, COUNTED, fairWords, goingOn, guessWords, likeWords, monthly, NEEDED, outOfTen, PHOTOS, stayedWords, WITHOUT_IT, yearAhead, type Ahead, type Fewer, type Guess, type Stays, type What } from './ahead.ts';
+import { messagesWith } from './answers.ts';
 import { afterToday, outOfTouch, type Entry, type Marks } from './ask.ts';
 import { betFor, monday, scoreWords } from './bets.ts';
 import { addDays, count, joined, MONTH_NAMES, monthTitle, thousands } from './dates.ts';
@@ -28,7 +29,7 @@ const PLANNED = /\b(?:planned|plans?|coming up|on my calendar)\b|(?<![а-яё])(
 const ORDINALS = ['third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth'];
 const ORDINALS_RU = ['трет', 'четв', 'пят', 'шест', 'седьм', 'восьм', 'девят', 'десят', 'одиннадцат', 'двенадцат'];
 const WHOS_THE = new RegExp(`^(?:(?:so|and|but) )?who(?:['’]?s| is) the (${ORDINALS.join('|')}|\\d{1,2}(?:st|nd|rd|th))(?: (?:one|person))?\\W*$|^(?:(?:а|и|так) )?кто (?:же )?(?:этот |эта )?((?:${ORDINALS_RU.join('|')})[а-яё]+)(?: человек)?\\W*$`, 'u');
-const WHO = /\bwho\b.*\b(?:writ|text|talk|messag|in touch|friends?|lose|los)|(?<![а-яё])(?:кому|кем|кого)(?![а-яё]).*(?:пис|общ|обща|потеря|перепис)/u;
+const WHO = /\bwho\b.*\b(?:writ|text|talk|messag|in touch|friends?|lose|los)|(?<![а-яё])(?:кому|кем|кого)(?![а-яё]).*(?:пис|общ|обща|потеря|перепис|говор|болта)/u;
 const TOUCH = /\b(?:writ\w*|text\w*|talk\w*|messag\w*|in touch|lose|losing|friends)\b|(?<![а-яё])(?:пис\w*|пис[а-яё]*|общат[а-яё]*|перепис[а-яё]*|дружить|на связи)/u;
 /** Who I'm drifting away from now: the same guess, asked from the other side. */
 const LOSING = /\b(?:am i|i'm|i am|are we|we're|who's|who is|(?:is|are) .+)\b.*\b(?:los(?:e|ing) (?:touch|contact)|drifting (?:apart|away)|growing apart|slipping away|fading away)\b|(?<![а-яё])теря(?:ю|ем) (?:связь|контакт)|(?<![а-яё])(?:кто|мы).*отдаля(?:ется|ются|емся)(?![а-яё])/u;
@@ -349,6 +350,18 @@ export function certain(coming: Coming[], russian: boolean): string {
   }
   const said = first.map(({ text, on, birthday }, n) => `${birthday && n && first[n - 1].birthday ? text.replace(/ birthday$/, '') : text} is on ${on}`);
   return `${capital(joined(said))}.${more ? ` ${count(more, 'more date')} ${more === 1 ? 'comes' : 'come'} after them.` : ''}`;
+}
+
+/** "Who will I talk to tomorrow?": a day or a week is too short to guess, so it says whom I wrote with most in the latest month here. */
+function lately(life: LeadLife, marks: Marks, soon: Soon, russian: boolean): Answered | null {
+  const latest = life.found.filter((entry) => entry.kind === 'messages' && entry.day.slice(0, 7) <= life.today.slice(0, 7)).reduce<Entry | null>((a, b) => (a && a.day > b.day ? a : b), null);
+  const people = latest ? messagesWith(latest.text).map(([name]) => name).filter((name) => !outOfTouch(marks, name) && !life.people.some((one) => one.group && one.name === name)).slice(0, 2) : [];
+  if (!latest || !people.length) return null;
+  const month = Number(latest.day.slice(5, 7)) - 1;
+  const say = russian
+    ? `На ${soon.ru} у меня догадки нет. Больше всего сообщений в ${ru.IN_MONTHS[month]} ${latest.day.slice(0, 4)}: ${ru.inWords(people.map((name) => ru.personRu(name)))}.`
+    : `I have no guess for ${soon.en}. In ${monthTitle(latest.day.slice(0, 7))} I wrote most with ${joined(people.map((name) => called(name, life.people as never)))}.`;
+  return { kind: 'answer', say, from: 'counted', lines: [], rest: [], sure: true };
 }
 
 /** What a month will probably be like: one thing I couldn't have said myself, then at least how much of each kind. Null when
@@ -720,6 +733,10 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
     if (one) return answer(one.say, one.fair);
   }
 
+  if (WHO.test(q) && soon && !soon.month && !soon.eve) {
+    const near = lately(life, marks, soon, russian);
+    if (near) return near;
+  }
   if (WHO.test(q)) {
     const stays = /\bstill\b|(?<![а-яё])ещ[её](?![а-яё])/u.test(q); // who stays, whatever month I name
     const first = stays ? undefined : inTime.find((g) => g.kind === 'first') ?? (/\bmost\b|\bbest friend\b|больше всего|чаще всего/u.test(q) ? best(ahead.guesses.filter((g) => g.kind === 'first')) : undefined);

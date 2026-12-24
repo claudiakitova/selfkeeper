@@ -190,6 +190,8 @@ function items(text: string): [string, number][] | null {
   const out = [...rest.matchAll(ITEM)].map((found) => [found[1], number(found[2])] as [string, number]);
   return out.map(([name, n]) => `${name} (${thousands(n)})`).join(', ') === rest ? out : null;
 }
+/** The same for the phone's other answers, none when the line can't be read. */
+export const messagesWith = (text: string): [string, number][] => items(text) ?? [];
 
 type Counted = { low: Map<string, number>; high: Map<string, number>; lines: Entry[] };
 
@@ -2020,7 +2022,7 @@ const OFTEN_RU = `${RB}(?:часто|много)(?!${L})`;
 const WHETHER = /^[^\p{L}\p{N}_]*(?:and\s+|so\s+)?(?:did|have|had|has)(?![\p{L}\p{N}_])/u;
 const NOT_WHETHER_RU = `${RB}(?:что|чем|чём|кто|кого|когда|где|почему|зачем|сколько|как${L}*)(?!${L})`;
 const ONE_DAY = new RegExp(
-  `${RB}(?:yesterday|today|tonight|week|weekend|morning|evening|(?:mon|tues|wednes|thurs|fri|satur|sun)day|вчера|сегодня|недел${L}*|утром|вечером` +
+  `${RB}(?:yesterday|today|tonight|week|weekend|morning|evening|night|(?:mon|tues|wednes|thurs|fri|satur|sun)day|вчера|сегодня|недел${L}*|утром|вечером|ночью` +
     `|понедельник|вторник|сред[уы]|четверг|пятниц${L}|суббот${L}|воскресенье)(?!${L})` +
     `|${RB}(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\s+[0-9]{1,2}(?![0-9])|(?<![0-9])[0-9]{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?` +
     '(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|январ|феврал|март|апрел|ма[йя]|июн|июл|август|сентябр|октябр|ноябр|декабр)',
@@ -2691,8 +2693,8 @@ const work: Shape = (found, reading) => {
   const asked = reading.asked ?? reading.text;
   const russian = Boolean(reading.russian);
   const asks = russian
-    ? hasR(`${RB}(?:где\\s+я\\s+работа|кем\\s+я\\s+работа|мо(?:я|и)\\s+работ)`, asked)
-    : has('\\bwhere\\s+(?:do|did)\\s+i\\s+work\\b|\\bwhere\\s+(?:am|was)\\s+i\\s+working\\b|\\bwhat\\s+(?:is|was)\\s+my\\s+job\\b|\\bmy\\s+jobs\\b|\\bwhat\\s+do\\s+i\\s+do\\s+for\\s+(?:a\\s+)?(?:living|work)\\b', asked);
+    ? hasR(`${RB}(?:где\\s+я\\s+работа|кем\\s+я\\s+работа|мо(?:я|и)\\s+работ|как(?:ая|ой)\\s+у\\s+меня\\s+работ|(?:расскажи${L}*(?:\\s+мне)?|что\\s+(?:ты\\s+|вы\\s+)?зна${L}+|что\\s+известно)\\s+(?:об?|про)\\s+мо${L}+\\s+работ${L}*[^\\p{L}\\p{N}_]*$)`, asked)
+    : has('\\bwhere\\s+(?:do|did)\\s+i\\s+work\\b|\\bwhere\\s+(?:am|was)\\s+i\\s+working\\b|\\bwhat(?:[\'’]?s|\\s+is|\\s+was)\\s+my\\s+(?:current\\s+)?(?:job|work)\\b|\\bmy\\s+jobs\\b|^[^\\p{L}\\p{N}_]*(?:tell\\s+me|what|how|and|what\\s+do\\s+you\\s+know)\\s+about\\s+my\\s+(?:current\\s+)?(?:job|work)[^\\p{L}\\p{N}_]*$|\\bwhat\\s+do\\s+i\\s+do\\s+for\\s+(?:a\\s+)?(?:living|work)\\b', asked);
   // "when did I change jobs": since when I have this one
   const moved = russian
     ? hasR(`${RB}(?:сменил|поменял|менял)[аи]?\\s+работу`, asked) && !hasR(`${RB}(?:почему|зачем)|${L}{3}.*${RB}когда(?!${L})`, asked)

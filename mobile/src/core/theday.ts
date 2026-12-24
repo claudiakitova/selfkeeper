@@ -41,6 +41,8 @@ export type DayAsked = {
   next: string | null;
   /** a date there is none of: "February 30" */
   none?: true;
+  /** its two days are one time: a Saturday and its Sunday */
+  weekend?: true;
 };
 
 // ---------- the days of a year ----------
@@ -135,7 +137,10 @@ const YEARS_AGO = at(`(?:(?:on )?this day |today )?${N} years? ago(?: today| on 
 const THAT_DAY = /today|this day|to the day|сегодня|в этот день/u;
 const DAYS_AGO = at(`${N} days? ago|(?:${N_RU} )?(?:день|дня|дней) назад`);
 const BEFORE = at('(?:the )?day before yesterday|позавчера');
-const YESTERDAY = at('yesterday|last night|вчера|вчерашн[а-я]+ (?:день|дня|вечер|вечером)');
+const YESTERDAY = at("yesterday|(?<!(?:the|our|my) )last night(?! (?:of|before)(?![a-z]))|вчера|вчерашн[а-я]+ (?:день|дня|вечер|вечером)|(?:прошлой|этой) ночью");
+/** A weekend that is over or going on. Weekends in general ("on weekends", «по выходным») are a habit and not a day. */
+const WEEKEND = at('(?:(?:over|on|at|during|for) )?(?:(?:the|my|our) )?(?:(last|past|previous|this past|this) )?weekend(?! (?:of|before|after)(?![a-z]))|(?:(?:в|на|за) )?(?:(прошл[а-я]+|последн[а-я]+|эт[а-я]+) )?выходн(?:ые|ых)');
+const OTHER_WEEKEND = /(?:next|coming|every|each|any|long) weekend|(?:следующ|ближайш|кажд)[а-я]+ выходн/u;
 const TODAY = at('today|tonight|this (?:morning|afternoon|evening)|сегодня');
 const WEEKDAY = at(`(?:(?:last|past|this past|this) )?(${WEEKDAYS.join('|')})|(?:(?:прошл|эт)[а-я]+ )?(?:(${WEEKDAYS_RU.join('|')})(?:е|у|ь|ья|ю|и)?)`);
 
@@ -219,6 +224,14 @@ export function dayAsked(question: string, today: string, born: string | null = 
   if (yesterday) return one(addDays(today, -1), yesterday);
   const thisOne = TODAY.exec(said);
   if (thisOne) return one(today, thisOne);
+  const weekend = WEEKEND.exec(said);
+  if (weekend) {
+    if (OTHER_WEEKEND.test(said) || FUTURE.test(said) || TO_COME.test(said)) return null; // one to come: future.ts
+    // on the weekend itself "last weekend" is the one before
+    const on = weekdayOf(today) % 6 === 0;
+    const saturday = addDays(today, -((weekdayOf(today) + 1) % 7) - (on && /^(?:last|past|previous|this past|прошл|последн)/u.test(weekend[1] ?? weekend[2] ?? '') ? 7 : 0));
+    return { ...one(saturday, weekend), groups: [[saturday, addDays(saturday, 1)]], next: null, weekend: true };
+  }
   const weekday = WEEKDAY.exec(said);
   if (weekday) {
     const wanted = weekday[1] ? WEEKDAYS.indexOf(weekday[1]) : WEEKDAYS_RU.indexOf(weekday[2]);
@@ -358,9 +371,10 @@ function has(one: Holds, asks: Asks): boolean {
   return asks === 'posted' ? one.entries.some(({ kind }) => POSTS.has(kind)) : true;
 }
 
-/** The answer to where I was, whom I wrote with, which photos there are, or what I did on a day that has something. */
-function tell(one: Holds, asks: Asks, life: LeadLife, russian: boolean): { say: string; used: Entry | null } {
-  const date = dateSaid(one.day, russian);
+/** The answer to where I was, whom I wrote with, which photos there are, or what I did on a day that has something. `none` is how the
+ * time is said when it has nothing of what is asked: a whole weekend and not its first day. */
+function tell(one: Holds, asks: Asks, life: LeadLife, russian: boolean, none?: string): { say: string; used: Entry | null } {
+  const date = (has(one, asks) ? null : none) ?? dateSaid(one.day, russian);
   if (asks === 'photos') {
     const n = one.view.photoIds.length;
     const places = placesOf(one);
@@ -475,20 +489,30 @@ export function aboutDay(question: string, life: LeadLife, marks: Marks, named: 
     return { kind: 'answer', say: tell(first, asks, life, russian).say, from: 'data', lines: others.slice(0, 3), rest: others.slice(3), sure: true, day: first.day };
   }
 
-  const one = days.map((day) => here.get(day)).find(Boolean) ?? null;
+  const held = days.flatMap((day) => here.get(day) ?? []);
+  const one = held[0] ?? null;
   if (!one && closed()) return { kind: 'answer', say: russian ? `Этот день ${inCareToo(true)}` : `${when(days[0])} ${inCareToo(false)}`, from: 'data', lines: [], rest: [], sure: true, day: days[0] };
-  if (!one) return nothingFrom(days[0], life, russian);
-  const { say, used } = tell(one, asks, life, russian);
-  const lines = linesOf(one, used);
-  return { kind: 'answer', say, from: 'data', lines: lines.slice(0, 3), rest: lines.slice(3), sure: true, day: one.day };
+  if (!one) return nothingFrom(days[0], life, russian, asked.weekend);
+  // a weekend is told day by day, each that has what is asked
+  const having = held.filter((each) => has(each, asks));
+  const all = (asked.weekend && having.length ? having : [one]).map((each) => ({ each, ...tell(each, asks, life, russian, asked.weekend && weekendSaid(days[0], russian)) }));
+  const lines = (asked.weekend ? held : [one]).flatMap((each) => linesOf(each, all.find((some) => some.each === each)?.used ?? null));
+  return { kind: 'answer', say: all.map(({ say }) => say).join(' '), from: 'data', lines: lines.slice(0, 3), rest: lines.slice(3), sure: true, day: all[0].each.day };
+}
+
+/** A Saturday and its Sunday, as one: "the weekend of Dec 19, 2026", «19 и 20 декабря 2026». */
+function weekendSaid(day: string, russian: boolean): string {
+  if (!russian) return `the weekend of ${when(day)}`;
+  const sunday = addDays(day, 1);
+  return `${day.slice(0, 7) === sunday.slice(0, 7) ? Number(day.slice(8)) : dateSaid(day, true)} и ${dateSaid(sunday, true)}`;
 }
 
 /** That there is nothing from a day, and the nearest day that has something: never one in care. */
-function nothingFrom(day: string, life: LeadLife, russian: boolean): Reply {
+function nothingFrom(day: string, life: LeadLife, russian: boolean, weekend = false): Reply {
   const away = (one: string) => Math.abs(dayNumber(one) - dayNumber(day));
   const [nearest] = (life.days?.() ?? []).filter((one) => away(one) <= NEAR && !careOf(life.mine, one)).sort((a, b) => away(a) - away(b));
   const near = nearest ? holding(life, [nearest], null).get(nearest) : undefined;
-  const nothing = day === life.today ? (russian ? 'За сегодня здесь пока ничего нет.' : 'Nothing here is from today yet.') : russian ? `За ${dateSaid(day, true)} здесь ничего нет.` : `Nothing here is from ${when(day)}.`;
+  const nothing = day === life.today ? (russian ? 'За сегодня здесь пока ничего нет.' : 'Nothing here is from today yet.') : russian ? `За ${weekend ? weekendSaid(day, true) : dateSaid(day, true)} здесь ничего нет.` : `Nothing here is from ${weekend ? weekendSaid(day, false) : when(day)}.`;
   return { kind: 'unknown', why: `${nothing}${near ? nearestSaid(near.day, russian) : ''}`, rest: near ? linesOf(near, null).slice(0, 6) : [], sure: true, noteOn: day };
 }
 const nearestSaid = (day: string, russian: boolean) => (russian ? ` Ближайший день, за который что-то есть: ${dateSaid(day, true)}.` : ` The nearest day with something is ${when(day)}.`);
@@ -561,7 +585,7 @@ function withThem(life: LeadLife, who: string, asks: 'wrote' | 'mine' | null, en
 
 /** "What did Anna write on May 9, 2021?", "Did I write with Anna on Christmas?": the lines of that day with them, or of the latest such
  * day that has some. */
-function withPerson(who: string, question: string, { groups, every, name }: DayAsked, life: LeadLife, hidden: ((entry: Entry) => boolean) | null, russian: boolean): Reply {
+function withPerson(who: string, question: string, { groups, every, name, weekend }: DayAsked, life: LeadLife, hidden: ((entry: Entry) => boolean) | null, russian: boolean): Reply {
   const reads = personAsked(who, question)?.asks;
   const asks = reads === 'wrote' || reads === 'mine' ? reads : null;
   const short = callThem(life, [who])[0];
@@ -587,8 +611,8 @@ function withPerson(who: string, question: string, { groups, every, name }: DayA
   const away = (one: string) => Math.abs(dayNumber(one) - dayNumber(near as string));
   const close = near ? withThem(life, who, asks, around).sort((a, b) => away(a.day) - away(b.day)) : [];
   const hint = close.length ? nearestSaid(close[0].day, russian) : '';
-  if (russian) return { kind: 'unknown', why: `${ru.personRu(short)}${near ? `, ${dateSaid(near, true)}` : ''}: ${every ? 'ни за один год ничего нет за этот день.' : 'за этот день здесь ничего нет.'}${hint}`, rest: close.slice(0, 6), sure: true };
-  const on = near ? when(near) : (name as Say).en;
+  if (russian) return { kind: 'unknown', why: `${ru.personRu(short)}${near ? `, ${weekend ? weekendSaid(near, true) : dateSaid(near, true)}` : ''}: ${every ? 'ни за один год ничего нет за этот день.' : weekend ? 'за эти выходные здесь ничего нет.' : 'за этот день здесь ничего нет.'}${hint}`, rest: close.slice(0, 6), sure: true };
+  const on = near ? (weekend ? weekendSaid(near, false) : when(near)) : (name as Say).en;
   const why = asks === 'wrote' ? `This phone keeps no words of ${short}'s from ${on}` : asks === 'mine' ? `This phone keeps nothing I wrote to ${short} ${near ? `on ${on}` : onDay(on)}` : `Nothing here from ${on} is about ${short}`;
   return { kind: 'unknown', why: `${why}${every ? ', in any year' : ''}.${hint}`, rest: close.slice(0, 6), sure: true };
 }
@@ -597,21 +621,23 @@ function withPerson(who: string, question: string, { groups, every, name }: DayA
 
 /** A question about something of one day that is over ("What did I eat on May 9, 2021?"): the day, the question without it and that
  * day's lines, so a line of another day never answers it. Null when it names no such day, or one I handle with care. */
-export function thatDay(question: string, life: LeadLife, marks: Marks): { day: string; rest: string; lines: Entry[] } | null {
+export function thatDay(question: string, life: LeadLife, marks: Marks): { day: string; days: string[]; weekend: boolean; rest: string; lines: Entry[] } | null {
   if (!life.dayOf) return null;
   const { asked } = read(question, life, () => null);
   if (!asked || asked.every || asked.none) return null;
   const days = asked.groups.flat().filter((day) => day <= life.today);
   if (!days.length || (!asked.plain && days.some((day) => careOf(life.mine, day)))) return null;
   const here = holding(life, days, careHidden(marks, asked.plain ? `in ${monthTitle(days[0].slice(0, 7))}` : '', life.today));
-  const one = days.map((day) => here.get(day)).find(Boolean);
-  return { day: one?.day ?? days[0], rest: squash(asked.rest).trim(), lines: one ? linesOf(one, null) : [] };
+  const held = days.flatMap((day) => here.get(day) ?? []);
+  const all = asked.weekend ? held : held.slice(0, 1);
+  const day = all[0]?.day ?? days[0];
+  return { day, days: asked.weekend ? days : [day], weekend: !!asked.weekend, rest: squash(asked.rest).trim(), lines: all.flatMap((one) => linesOf(one, null)) };
 }
 
 /** That nothing from that day says what the question asks, with the day's own lines and then the nearest others. */
-export function notThatDay({ day, lines }: { day: string; lines: Entry[] }, others: Entry[], life: LeadLife, russian: boolean): Reply {
-  if (!lines.length) return nothingFrom(day, life, russian);
-  return { kind: 'unknown', why: russian ? `За ${dateSaid(day, true)} здесь об этом ничего нет.` : `Nothing here from ${when(day)} says so.`, rest: [...new Set([...lines.slice(0, 4), ...others])].slice(0, 12), noteOn: day };
+export function notThatDay({ day, days, weekend, lines }: { day: string; days: string[]; weekend: boolean; lines: Entry[] }, others: Entry[], life: LeadLife, russian: boolean): Reply {
+  if (!lines.length) return nothingFrom(day, life, russian, weekend);
+  return { kind: 'unknown', why: russian ? `За ${weekend ? weekendSaid(days[0], true) : dateSaid(day, true)} здесь об этом ничего нет.` : `Nothing here from ${weekend ? weekendSaid(days[0], false) : when(day)} says so.`, rest: [...new Set([...lines.slice(0, 4), ...others])].slice(0, 12), noteOn: day };
 }
 /** Whether an answer is told of that day. */
 export const saysDay = (say: string, day: string) => say.includes(when(day)) || say.includes(ru.date(when(day)));

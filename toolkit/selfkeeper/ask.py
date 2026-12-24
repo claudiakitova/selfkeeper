@@ -462,6 +462,7 @@ MONTHS_SAID_RU = (r"(?:январ|феврал|апрел|июн|июл|сент
                   r"(?:март|август)(?:а|е|у|ом)?")
 OF_MONTHS_RU = r"(?:январ|феврал|апрел|ма|июн|июл|сентябр|октябр|ноябр|декабр)я|(?:март|август)а"
 YEAR = r"((?:19|20)[0-9]{2})"
+LAST_NIGHT = r"(?<!the )(?<!our )(?<!my )last\s+night(?!\s+(?:of|before)\b)"  # a day, and not "the last night of the trip"
 YEAR_RU = YEAR + r"(?:\s+(?:годом|года|году|год|г\.?))?"
 ON_DAY = r"\s+(?:the\s+)?[0-9]{1,2}(?:st|nd|rd|th)?"
 # Where a stretch of time starts or ends: "April 2024", "April" or "2024". A day is read as its month.
@@ -499,7 +500,7 @@ EVERYDAY_DATES = [(kind, re.compile(pattern)) for kind, pattern in (
     ("since", r"\bsince\s+((?:19|20)[0-9]{2})\b"),                                             # since 2023
     ("recently", r"\b(?:recently|lately)\b"),
     ("week", r"\b(last|this)\s+week\b"),                                                       # last week, this week
-    ("day", r"\b(yesterday|today)\b"),
+    ("day", r"\b(yesterday|today|" + LAST_NIGHT + r")\b"),
     ("season year", r"\b(?:in\s+)?(?:the\s+)?" + SEASON + r"\s+(?:of\s+)?((?:19|20)[0-9]{2})\b"),  # in the summer of 2023
     ("season year", r"\b(?:in\s+)?(?:the\s+)?" + SEASON + r"\s+(?:of\s+)?['’]?([0-9]{2})\b"),    # summer 22, summer '22
     ("season year", r"\b(?:in\s+(?:the\s+)?|the\s+)" + SEASON + r"\s+in\s+" + YEAR + r"\b"),    # in summer in 2023
@@ -511,7 +512,7 @@ EVERYDAY_DATES = [(kind, re.compile(pattern)) for kind, pattern in (
     ("since", r"(?<!\w)с\s+((?:19|20)[0-9]{2})(?:\s+(?:года|г\.?))?(?!\w)(?!\s+(?:по|до)\s)"),  # с 2023 года
     ("recently", r"(?<!\w)(?:недавно|в\s+последнее\s+время)(?!\w)"),
     ("week", r"(?<!\w)(?:на\s+)?(прошл\w*|эт\w*)\s+недел\w*"),                                 # на прошлой неделе
-    ("day", r"(?<!\w)(вчера|сегодня)(?!\w)"),
+    ("day", r"(?<!\w)(вчера|сегодня|(?:прошлой|этой)\s+ночью)(?!\w)"),
     ("last season", r"(?<!\w)(прошл\w*|эт\w*)\s+(зим|весн|лет|осен)\w*"),                      # прошлым летом, этой зимой
     ("last year", r"(?<!\w)(?:в\s+)?(прошл\w*|эт\w*)\s+(год|месяц)\w*"),                       # в прошлом году, в этом месяце
     ("ago", r"(?<!\w)(?:" + COUNT_RU + r"\s+)?(год|года|лет|месяц|месяца|месяцев)\s+назад(?!\w)"),  # 3 года назад, год назад
@@ -749,7 +750,7 @@ def everyday_dates(lowered, today=None):
             month = month_of(7 if last else 0)
             spans.append((month, month))
         elif kind == "day":
-            month = month_of(1 if groups[0] in ("yesterday", "вчера") else 0)
+            month = month_of(0 if groups[0] in ("today", "сегодня") else 1)
             spans.append((month, month))
         else:
             start = SEASONS[groups[0]] if groups[0] else {"зимой": 12, "весной": 3, "летом": 6, "осенью": 9}[groups[1]]
@@ -785,16 +786,17 @@ def cyclic(question):
     return None
 
 
-NAMED_DAY = re.compile(r"\b(yesterday|today)\b|(?<!\w)(вчера|сегодня)(?!\w)")
+NAMED_DAY = re.compile(r"\b(yesterday|today|" + LAST_NIGHT + r")\b|(?<!\w)(вчера|сегодня|(?:прошлой|этой)\s+ночью)(?!\w)")
 
 
 def named_day(question, today=None):
-    """The day a question names as "yesterday" or "today" ("вчера", "сегодня"), as "YYYY-MM-DD"; None otherwise."""
+    """The day a question names as "yesterday", "last night" or "today" ("вчера", "прошлой ночью", "сегодня"), as "YYYY-MM-DD"; None
+    otherwise."""
     match = NAMED_DAY.search(question.casefold())
     if not match:
         return None
     day = date.fromisoformat(str(today or date.today())[:10])
-    return str(day - timedelta(days=1 if (match.group(1) or match.group(2)) in ("yesterday", "вчера") else 0))
+    return str(day - timedelta(days=0 if (match.group(1) or match.group(2)) in ("today", "сегодня") else 1))
 
 
 # "May" is a month only where a month stands: "in May", "May 2025", "May 5", "April and May", "how was May". Elsewhere it is

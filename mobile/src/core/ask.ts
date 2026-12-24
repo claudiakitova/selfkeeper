@@ -423,6 +423,8 @@ const MONTHS_SAID = 'january|jan|february|feb|march|mar|april|apr|may|june|jun|j
 const MONTHS_SAID_RU = '(?:январ|феврал|апрел|июн|июл|сентябр|октябр|ноябр|декабр)(?:ь|я|е|ю|ем|ём)|ма(?:й|я|е|ю|ем)|(?:март|август)(?:а|е|у|ом)?';
 const OF_MONTHS_RU = '(?:январ|феврал|апрел|ма|июн|июл|сентябр|октябр|ноябр|декабр)я|(?:март|август)а';
 const YEAR = '((?:19|20)[0-9]{2})';
+/** A day, and not "the last night of the trip" (ask.py: LAST_NIGHT). */
+const LAST_NIGHT = `(?<!the )(?<!our )(?<!my )last\\s+night(?!\\s+(?:of|before)${E})`;
 const YEAR_RU = `${YEAR}(?:\\s+(?:годом|года|году|год|г\\.?))?`;
 const ON_DAY = '\\s+(?:the\\s+)?[0-9]{1,2}(?:st|nd|rd|th)?';
 /** Where a stretch of time starts or ends: "April 2024", "April" or "2024". A day is read as its month (ask.py: TURN). */
@@ -460,7 +462,7 @@ const EVERYDAY_DATES: [string, RegExp][] = (
     ['since', `${B}since\\s+((?:19|20)[0-9]{2})${E}`], // since 2023
     ['recently', `${B}(?:recently|lately)${E}`],
     ['week', `${B}(last|this)\\s+week${E}`], // last week, this week
-    ['day', `${B}(yesterday|today)${E}`],
+    ['day', `${B}(yesterday|today|${LAST_NIGHT})${E}`],
     ['season year', `${B}(?:in\\s+)?(?:the\\s+)?${SEASON}\\s+(?:of\\s+)?((?:19|20)[0-9]{2})${E}`], // in the summer of 2023
     ['season year', `${B}(?:in\\s+)?(?:the\\s+)?${SEASON}\\s+(?:of\\s+)?['’]?([0-9]{2})${E}`], // summer 22, summer '22
     ['season year', `${B}(?:in\\s+(?:the\\s+)?|the\\s+)${SEASON}\\s+in\\s+${YEAR}${E}`], // in summer in 2023
@@ -472,7 +474,7 @@ const EVERYDAY_DATES: [string, RegExp][] = (
     ['since', `(?<!${W})с\\s+((?:19|20)[0-9]{2})(?:\\s+(?:года|г\\.?))?(?!${W})(?!\\s+(?:по|до)\\s)`], // с 2023 года
     ['recently', `(?<!${W})(?:недавно|в\\s+последнее\\s+время)(?!${W})`],
     ['week', `(?<!${W})(?:на\\s+)?(прошл${W}*|эт${W}*)\\s+недел${W}*`], // на прошлой неделе
-    ['day', `(?<!${W})(вчера|сегодня)(?!${W})`],
+    ['day', `(?<!${W})(вчера|сегодня|(?:прошлой|этой)\\s+ночью)(?!${W})`],
     ['last season', `(?<!${W})(прошл${W}*|эт${W}*)\\s+(зим|весн|лет|осен)${W}*`], // прошлым летом, этой зимой
     ['last year', `(?<!${W})(?:в\\s+)?(прошл${W}*|эт${W}*)\\s+(год|месяц)${W}*`], // в прошлом году, в этом месяце
     ['ago', `(?<!${W})(?:${COUNT_RU}\\s+)?(год|года|лет|месяц|месяца|месяцев)\\s+назад(?!${W})`], // 3 года назад, год назад
@@ -679,7 +681,7 @@ function everydayDates(lowered: string, today?: string): { spans: [string, strin
       const month = monthOf(last ? 7 : 0);
       spans.push([month, month]);
     } else if (kind === 'day') {
-      const month = monthOf(one === 'yesterday' || one === 'вчера' ? 1 : 0);
+      const month = monthOf(one === 'today' || one === 'сегодня' ? 0 : 1);
       spans.push([month, month]);
     } else {
       const start = one ? SEASONS[one] : SEASON_WORDS_RU[two];
@@ -719,15 +721,15 @@ export function cyclic(question: string): ['season', number] | ['holiday', strin
   return null;
 }
 
-const NAMED_DAY = new RegExp(`${B}(yesterday|today)${E}|(?<!${W})(вчера|сегодня)(?!${W})`, 'u');
+const NAMED_DAY = new RegExp(`${B}(yesterday|today|${LAST_NIGHT})${E}|(?<!${W})(вчера|сегодня|(?:прошлой|этой)\\s+ночью)(?!${W})`, 'u');
 
-/** The day a question names as "yesterday" or "today" ("вчера", "сегодня"), as "YYYY-MM-DD"; null otherwise (ask.py:
- * named_day). */
+/** The day a question names as "yesterday", "last night" or "today" ("вчера", "прошлой ночью", "сегодня"), as "YYYY-MM-DD"; null
+ * otherwise (ask.py: named_day). */
 export function namedDay(question: string, today?: string): string | null {
   const match = NAMED_DAY.exec(casefold(question));
   if (!match) return null;
   const day = (today ?? todayHere()).slice(0, 10);
-  const back = (match[1] ?? match[2]) === 'yesterday' || (match[1] ?? match[2]) === 'вчера' ? 1 : 0;
+  const back = (match[1] ?? match[2]) === 'today' || (match[1] ?? match[2]) === 'сегодня' ? 0 : 1;
   const then = new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)) - back));
   return `${String(then.getUTCFullYear()).padStart(4, '0')}-${String(then.getUTCMonth() + 1).padStart(2, '0')}-${String(then.getUTCDate()).padStart(2, '0')}`;
 }
@@ -2152,7 +2154,12 @@ export type Asking = {
   timed: boolean;
   /** the months of a question with no year ("in May") */
   months: Set<number>;
+  /** what stands after "about", without its times, as the search stems it: "what did Mom say about my job in 2024" → job */
+  about: string[];
 };
+
+/** The words after "about": not a place or a time we talked in ("what did we talk about in Lisbon"). */
+const ABOUT = new RegExp(`${B}about\\s+(?!(?:in|on|at|when|while|during|before|after|with|last|this)${E})(.+)$|(?<!${W})(?:о|об|обо|про)\\s+(?!(?:ч[её]м|ком)(?!${W}))(.+)$`, 'u');
 
 export function asking(found: Entry[], given: string, today?: string): Asking {
   const { question } = corrected(found, given, today);
@@ -2170,6 +2177,7 @@ export function asking(found: Entry[], given: string, today?: string): Asking {
     why: WHY.test(question),
     timed: reading.years.size > 0 || reading.months.size > 0 || reading.spans.length > 0,
     months: reading.years.size || reading.spans.length ? new Set() : new Set(reading.months),
+    about: words(ABOUT.exec(reading.rest)?.slice(1).find(Boolean) ?? ''),
   };
 }
 

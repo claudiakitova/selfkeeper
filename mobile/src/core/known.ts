@@ -48,6 +48,8 @@ const joinedRu = (items: string[]) => (items.length < 2 ? items.join('') : `${it
 const MY_NAME = re(`${B}what(?:['’]?s|\\s+is|\\s+was)\\s+my\\s+(?:full\\s+|own\\s+)?name${E}|${B}(?:do\\s+you\\s+know\\s+)?my\\s+name\\s*\\?|${B}как\\s+меня\\s+зовут${E}|${B}мо[её]\\s+имя${E}`);
 const WHO_AM_I = re(`^\\s*(?:so\\s+)?who\\s+am\\s+i(?:\\s+(?:really|again|now|anyway))?\\s*[?.!]*$|^\\s*tell\\s+me\\s+(?:about\\s+(?:me|myself)|who\\s+i\\s+am)\\s*[?.]*$|^\\s*what\\s+(?:all\\s+)?(?:do\\s+you|does\\s+(?:this\\s+app|the\\s+app|selfkeeper|it))\\s+(?:(?:already|really|actually)\\s+)?(?:know\\s+about|have\\s+on)\\s+me${E}|^\\s*(?:а\\s+)?кто\\s+я(?:\\s+така[яй])?\\s*[?.]*$|^\\s*расскажи\\s+(?:мне\\s+)?обо\\s+мне\\s*[?.]*$|^\\s*что\\s+(?:ты|вы|приложение|selfkeeper)\\s+(?:(?:уже|вообще)\\s+)?(?:знае(?:шь|те|т)\\s+(?:обо|про)\\s+(?:мне|меня)|(?:обо|про)\\s+(?:мне|меня)\\s+(?:(?:уже|вообще)\\s+)?знае(?:шь|те|т))${E}|^\\s*(?:describe\\s+me|what\\s+am\\s+i\\s+like|what\\s+(?:kind|sort)\\s+of\\s+(?:a\\s+)?person\\s+am\\s+i|опиши\\s+меня|как(?:ая|ой)\\s+я(?:\\s+человек)?)\\s*[?.!]*$`);
 const MY_AGE = re(`${B}how\\s+old\\s+am\\s+i${E}|${B}(?:what(?:['’]?s|\\s+is)\\s+)?my\\s+age${E}|${B}what\\s+year\\s+was\\s+i\\s+born${E}|${B}when\\s+was\\s+i\\s+born${E}|${B}сколько\\s+мне\\s+(?:сейчас\\s+)?лет${E}|${B}мой\\s+возраст${E}|${B}когда\\s+я\\s+родил(?:ась|ся)${E}|${B}в\\s+каком\\s+году\\s+я\\s+родил(?:ась|ся)${E}`);
+/** "How old was I in 2019?", «сколько мне было лет в 2019». */
+const MY_AGE_WAS = re(`${B}(?:how\\s+old|what\\s+age)\\s+(?:was\\s+i|i\\s+was)${E}|${B}сколько\\s+(?:лет\\s+)?мне\\s+(?:лет\\s+)?(?:тогда\\s+)?было${E}|${B}сколько\\s+было\\s+мне\\s+лет${E}`);
 const FORGOT = re(`${B}(?:something|anything)\\s+(?:else\\s+)?(?:about\\s+(?:me|myself)\\s+)?(?:that\\s+)?i(?:['’]?ve|\\s+have|\\s+may\\s+have|\\s+might\\s+have)?\\s+forg[eo]t(?:ten)?${E}|${B}what\\s+(?:have\\s+i|did\\s+i|do\\s+i)\\s+forg[eo]t(?:ten)?\\s*[?.]*$|${B}surprise\\s+me${E}(?!.*(?:predict|guess|future))|${B}что\\s+я\\s+(?:мог(?:ла)?\\s+)?(?:по)?забыла?(?:\\s+о\\s+себе)?\\s*[?.]*$|${B}(?:что-?нибудь|что-?то)\\s+(?:обо\\s+мне|о\\s+себе|забытое)${E}|^\\s*tell\\s+me\\s+something(?:\\s+(?:else|new|old|interesting|random|cool|fun|nice|about\\s+(?:me|myself|my\\s+life)))*\\s*[?.!]*$|^\\s*расскажи\\s+(?:мне\\s+)?что-?\\s?нибудь(?:\\s+(?:интересное|новое|ещ[её]|обо\\s+мне))*\\s*[?.!]*$`);
 const DECIDE = re(`${B}(?:should|shall|must)\\s+i${E}|${B}what\\s+(?:can|could)\\s+i\\s+(?:give|get|buy|say|cook|wear|bring|write)${E}|${B}what\\s+to\\s+(?:give|get|buy|say|cook|wear|do|bring|write)${E}|${B}(?:is|would)\\s+it\\s+(?:be\\s+)?(?:a\\s+good|a\\s+bad|worth|better)${E}|${B}(?:стоит|нужно|надо)\\s+ли\\s+мне${E}|${B}что\\s+(?:мне\\s+)?(?:по)?(?:дарить|делать|надеть|приготовить|купить|сказать|ответить)${E}|${B}мне\\s+(?:стоит|лучше)${E}`);
 
@@ -192,6 +194,18 @@ export function atOnce(given: string, life: LeadLife, marks: Marks, own: () => E
     const age = Number(year) - Number(born);
     return answered(russian ? `Год моего рождения: ${born}. В ${year} году мне исполняется ${many(age, 'год', 'года', 'лет')}.` : `I was born in ${born}. I turn ${age} in ${year}.`, 'mine');
   }
+  if (MY_AGE_WAS.test(text)) {
+    const { times } = timesIn(text, life.today);
+    const [year, ...others] = new Set(times.flatMap(([, from, until]) => [Math.floor(from / 12), Math.floor(until / 12)]));
+    if (year && !others.length) {
+      const born = myBirthYear(life);
+      if (!born) return unknown(russian ? 'Год моего рождения здесь не записан.' : 'I haven’t said what year I was born.', [], 'born');
+      const age = year - Number(born);
+      if (age <= 0) return answered(russian ? `Год моего рождения: ${born}.` : `I was born in ${born}.`, 'mine');
+      const now = String(year) === life.today.slice(0, 4);
+      return answered(russian ? `Год моего рождения: ${born}. В ${year} году мне ${now ? 'исполняется' : 'исполнилось'} ${many(age, 'год', 'года', 'лет')}.` : `I was born in ${born}. I ${now ? 'turn' : 'turned'} ${age} in ${year}.`, 'mine');
+    }
+  }
   if (asksForgotten(text)) {
     const line = forgotten(life, marks, own());
     if (line) return answered(phrase(line, russian), 'mine', [], []);
@@ -199,6 +213,18 @@ export function atOnce(given: string, life: LeadLife, marks: Marks, own: () => E
   }
 
   return null;
+}
+
+/** "How old was I when I met Leo?": my age in the year of the line that tells of it, with that line. Null for another question. */
+export function ageThen(given: string, reply: Reply, life: LeadLife): Reply | null {
+  if (reply.kind !== 'answer' || !MY_AGE_WAS.test(given.trim())) return null;
+  const year = Number(/(?<!\d)(?:19|20)\d\d(?!\d)/u.exec(reply.say)?.[0] ?? NaN);
+  if (!year) return null;
+  const russian = inRussian(given);
+  const born = myBirthYear(life);
+  if (!born) return { ...reply, say: `${russian ? 'Год моего рождения здесь не записан.' : 'I haven’t said what year I was born.'} ${reply.say}` };
+  const age = year - Number(born);
+  return age > 0 ? { ...reply, say: `${russian ? `В ${year} году мне исполнилось ${many(age, 'год', 'года', 'лет')}.` : `I turned ${age} in ${year}.`} ${reply.say}` } : null;
 }
 
 /** The answers of this file, or null when the question is none of them. */
