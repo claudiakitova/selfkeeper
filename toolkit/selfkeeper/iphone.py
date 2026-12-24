@@ -34,6 +34,11 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
+try:  # installed with pip: part of the selfkeeper package
+    from . import collect
+except ImportError:  # run as a script from this folder
+    import collect
+
 # (what it is, iPhone domain, path inside the domain, where the copy goes inside the iphone-YYYY-MM folder)
 WANTED = [
     ("messages", "HomeDomain", "Library/SMS/sms.db", "sms.db"),
@@ -134,14 +139,16 @@ def self_contained(source, wal, target):
         target.parent.mkdir(parents=True, exist_ok=True)
         partial = target.with_name(target.name + ".part")
         partial.unlink(missing_ok=True)
-        old, new = sqlite3.connect(database), sqlite3.connect(partial)
-        try:
-            old.backup(new)
-            new.execute("PRAGMA journal_mode = DELETE")  # an ordinary single file, not one that expects a journal next to it
-        finally:
-            new.close()
-            old.close()
-        os.replace(partial, target)
+        with collect.unfinished(partial, partial.with_name(partial.name + "-journal")):
+            old, new = sqlite3.connect(database), sqlite3.connect(partial)
+            try:
+                old.backup(new)
+                new.execute("PRAGMA journal_mode = DELETE")  # an ordinary single file, not one that expects a journal next to it
+            finally:
+                new.close()
+                old.close()
+            with collect.WRITING:
+                os.replace(partial, target)
 
 
 def listed(backup, wanted, values):
@@ -262,14 +269,23 @@ def copy_photos(path, opened, folder, progress):
             target = photo_target(folder, relative)
             target.parent.mkdir(parents=True, exist_ok=True)
             partial = target.with_name(target.name + ".part")
-            shutil.copyfile(source, partial)
-            finish([partial])
+            with collect.unfinished(partial):
+                shutil.copyfile(source, partial)
+                with collect.WRITING:
+                    finish([partial])
         return len(todo), len(found) - len(todo)
-    pending, counts = [], {"added": 0, "already": 0}
+    pending, counts = [], {"added": 0, "already": 0}  # pending: the photo that's being written, and where it goes
+    work = folder / "unfinished.part"  # the library writes under names of its own, so it does that in here
+
+    def written():
+        with collect.WRITING:
+            for partial, target in pending:
+                if partial.is_file():
+                    os.replace(partial, target)
+            pending.clear()
 
     def pick(*, relative_path, n=0, total_files=0, **kwargs):  # the library asks about each file before decrypting it
-        finish(pending)  # the photo before this one is written in full by now
-        pending.clear()
+        written()  # the photo before this one, in full by now
         if Path(relative_path).suffix.lower() not in PHOTOS:
             return False
         target = photo_target(folder, relative_path)
@@ -278,17 +294,23 @@ def copy_photos(path, opened, folder, progress):
             return False
         if n % 25 == 0:
             progress(f"Copying photos: {n + 1:,} of {total_files:,} files")
-        target.parent.mkdir(parents=True, exist_ok=True)
-        pending.append(target.with_name(target.name + ".part"))
+        for place in (target.parent, work):
+            place.mkdir(parents=True, exist_ok=True)
+        pending.append((work / (target.name + ".part"), target))
         counts["added"] += 1
-        return str(pending[-1])
+        return str(pending[-1][0])
 
     folder.mkdir(parents=True, exist_ok=True)
-    opened.extract_files(relative_paths_like=CAMERA_FOLDER + "%", domain_like=CAMERA_DOMAIN, output_folder=str(folder), filter_callback=pick)
-    finish(pending)
+    with collect.unfinished(work):
+        try:
+            opened.extract_files(relative_paths_like=CAMERA_FOLDER + "%", domain_like=CAMERA_DOMAIN, output_folder=str(folder), filter_callback=pick)
+            written()
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
     return counts["added"], counts["already"]
 
 
+@collect.private_copies()
 def copy_backup(backup, exports, password=None, progress=print, photos=False):
     """Copy the messages, contacts and WhatsApp chats out of one backup (a dict from backups()), and with photos=True add
     its photos to the phone's photo folder. Returns what was copied."""
@@ -367,6 +389,7 @@ def address_books(folder):
         return [place / BOOK for place in (folder, *accounts) if there(place / BOOK)]
 
 
+@collect.private_copies()
 def copy_mac(exports, progress=print, messages=None, books=None):
     """On a Mac: Messages (with iCloud, every message ever synced), the calls it keeps, and Contacts, from the Mac itself.
     The Mac App Store version can open only the folders the person chose, so it says which: Messages, and Contacts if chosen.

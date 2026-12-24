@@ -61,14 +61,16 @@ def page_path(folder):
     raise OSError("There's nowhere to save the page. Try a folder you can write to.")
 
 
+@macstore.collect.private_copies()  # messages in a zip are read from a temporary copy
 def make_page(folder, name):
     life = selfkeeper.build(folder, [name] if name.strip() else [])
     page = selfkeeper.render(life, "My life at a glance")
     if page is None:
         raise ValueError("Nothing with a date was found in that folder. Check that it holds your exports " +
                          ("(Get your data, at the top of this window, says how to get them)." if macstore.on() else "(the guide is in docs/download-your-data)."))
-    out = page_path(folder)
-    out.write_text(page, encoding="utf-8")
+    with macstore.collect.WRITING:
+        out = page_path(folder)
+        out.write_text(page, encoding="utf-8")
     return out, life
 
 
@@ -543,7 +545,8 @@ class Api(FacesApi, CollectApi, sample.SampleApi):
             self._offer.stop()
         path = self._sample_file() if self._irene else self._out.with_name("my-life.selfkeeper.json")
         try:
-            path.write_text(json.dumps(selfkeeper.snapshot(life), ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+            with macstore.collect.WRITING:
+                path.write_text(json.dumps(selfkeeper.snapshot(life), ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
             self._offer = send.Offer(path)
         except OSError as error:
             return {"error": str(error)}
@@ -594,7 +597,11 @@ def web_window():
     api = Api()
     api._window = webview.create_window("Selfkeeper", html=webui.PAGE, js_api=api, width=700, height=880,
                                        min_size=(560, 640))
+    if sys.platform == "darwin":  # Close and Quit end a long read too. Python would wait for it, with no window
+        api._window.events.closing += macstore.collect.leave
     webview.start(dress, (api._window,))
+    if sys.platform == "darwin":
+        macstore.collect.leave()
 
 
 def dress(window):
@@ -664,6 +671,7 @@ def windows_icon():
 
 
 def window():
+    macstore.collect.empty_work()
     try:
         web_window()
     except Exception:  # no web engine here (pywebview or WebView2 missing): the plain window still works

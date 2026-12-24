@@ -11,13 +11,17 @@ Google can make a copy by itself every two months for a year and put it into you
 this computer, choose the folder they arrive in as the second place to look (also_look), and each one shows up here too.
 """
 import argparse
+import atexit
 import json
 import os
 import re
 import shutil
 import sys
+import tempfile
 import threading
+import time
 import zipfile
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
@@ -108,6 +112,101 @@ def save_state(state):
     partial = path.with_name(path.name + ".part")
     partial.write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")
     os.replace(partial, path)
+
+
+# ---------- temporary copies, and leaving in the middle ----------
+
+WORK, HELD = "selfkeeper-work-", "in-use"  # how the name of a folder for temporary copies starts, and the file in it that its owner keeps locked
+OWN = {"folder": None, "file": None, "users": 0, "usual": None}  # this program's own one, made when it's first needed
+OWN_LOCK = threading.Lock()
+WRITING = threading.RLock()  # held while a file of the person's is written or gets its real name: leave() waits for it
+UNFINISHED = set()  # files being copied under a temporary name: leave() deletes them
+
+
+def hold(file):
+    """Lock this open file, unless another program has it. The system lets go of it when a program ends, however it ends."""
+    try:
+        if os.name == "nt":
+            import msvcrt
+            msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return True
+    except OSError:
+        return False
+
+
+def empty_work():
+    """Delete the temporary copies of a Selfkeeper that was stopped in the middle: readable messages, for example. Only folders
+    Selfkeeper made for this, and none that a running one still holds."""
+    for folder in Path(tempfile.gettempdir()).glob(WORK + "*"):
+        try:
+            if folder.is_symlink() or 0 <= time.time() - (folder / HELD).stat().st_mtime < 5:  # so new that its owner may not hold it yet
+                continue
+            with open(folder / HELD, "rb") as file:
+                free = hold(file)
+            if free:
+                shutil.rmtree(folder, ignore_errors=True)
+        except OSError:  # not one of ours, or another person's on this computer
+            continue
+
+
+def drop_work():
+    """This program's own folder goes when the program ends."""
+    folder, file = OWN["folder"], OWN["file"]
+    OWN.update(folder=None, file=None)
+    if folder:
+        file.close()
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+@contextmanager
+def private_copies():
+    """Meanwhile every temporary file, those of the libraries too, goes into a folder of Selfkeeper's own that the next start can empty."""
+    with OWN_LOCK:
+        if not OWN["users"]:
+            if not OWN["folder"] or not OWN["folder"].is_dir():
+                empty_work()
+                folder = Path(tempfile.mkdtemp(prefix=WORK))
+                OWN.update(folder=folder, file=open(folder / HELD, "wb"))
+                hold(OWN["file"])
+                atexit.register(drop_work)
+            OWN["usual"], tempfile.tempdir = tempfile.tempdir, str(OWN["folder"])
+        OWN["users"] += 1
+    try:
+        yield
+    finally:
+        with OWN_LOCK:
+            OWN["users"] -= 1
+            if not OWN["users"]:
+                tempfile.tempdir = OWN["usual"]
+
+
+@contextmanager
+def unfinished(*partials):
+    """Around a copy under a temporary name, which leave() takes back."""
+    with WRITING:
+        UNFINISHED.update(partials)
+    try:
+        yield
+    finally:
+        UNFINISHED.difference_update(partials)
+
+
+def leave():
+    """End the program at once, also in the middle of reading. A file that's being written is finished first, for a minute at
+    most, and a copy under way is taken back: what it was made from is still there."""
+    WRITING.acquire(timeout=60)
+    until = time.monotonic() + 5
+    for partial in list(UNFINISHED):
+        while os.path.lexists(partial) and time.monotonic() < until:  # a folder can still be filling up
+            try:
+                shutil.rmtree(partial) if partial.is_dir() else partial.unlink()
+            except OSError:
+                time.sleep(0.02)
+    drop_work()
+    os._exit(0)
 
 
 def services(state=None):
@@ -258,21 +357,24 @@ def move(path, exports, downloads=None):
             target = folder / f"{path.stem} ({number}){path.suffix}" if path.is_file() else folder / f"{path.name} ({number})"
             number += 1
         if same_drive(path, folder):
-            os.replace(path, target)  # the same drive: renamed in place, at once
+            with WRITING:
+                os.replace(path, target)  # the same drive: renamed in place, at once
         else:  # another drive: copied under a temporary name first, so a copy that was stopped never looks finished
             partial = target.with_name(target.name + ".part")
             if partial.is_dir():
                 shutil.rmtree(partial)
             partial.unlink(missing_ok=True)
-            if path.is_dir():
-                shutil.copytree(path, partial)
-            else:
-                shutil.copy2(path, partial)
-            os.replace(partial, target)
-            if path.is_dir():
-                shutil.rmtree(path)
-            else:
-                path.unlink()
+            with unfinished(partial):
+                if path.is_dir():
+                    shutil.copytree(path, partial)
+                else:
+                    shutil.copy2(path, partial)
+                with WRITING:
+                    os.replace(partial, target)
+                    if path.is_dir():
+                        shutil.rmtree(path)
+                    else:
+                        path.unlink()
     finally:
         with MOVING_LOCK:
             MOVING.discard(str(path))
