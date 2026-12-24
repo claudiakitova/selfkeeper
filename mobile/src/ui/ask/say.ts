@@ -85,9 +85,14 @@ export function nextQuestions(lang: Lang, time: string): [question: string, abou
   ];
 }
 
+/** Lines that count a month, or a whole chat: the first of them under a counted answer says little about which time it is about. */
+const COUNTS = new Set(['messages', 'photos', 'sleep', 'steps', 'mood', 'searches', 'music', 'watched', 'time', 'location history', 'person']);
+const WHICH_MONTH = /(?<![\p{L}])(?:(?:which|what)\s+month|when|как\p{L}*\s+месяц|когда)(?![\p{L}])/iu;
+
 /**
  * Up to two questions to ask next, in the question's language, from the first line the answer rests on: what else
- * happened that month (or year), then how I felt or who I talked to then. Each is offered only when my life has a line
+ * happened that month (or year), then how I felt or who I talked to then. A counted answer names its time itself: the year
+ * I walked the most, not the first of its twelve months, and nothing when it is about no time ("in the last 12 months"). Each is offered only when my life has a line
  * for it that this answer didn't already show, and never the question just asked. With my marks (phone-only), never
  * about a year or month I handle with care that my question didn't name.
  */
@@ -99,9 +104,20 @@ export function followUps(found: Entry[], asked: { question: string; result: Ans
   if (!anchor) return [];
   if (marks && careHidden(marks, asked.question)?.(anchor)) return [];
   // asked about a whole year, the count of its January is only the first of twelve: the year goes on, not the month
-  const month = anchor.day.length === 7 ? monthNumber(anchor.day) : null;
-  const wholeYear = month !== null && timesIn(asked.question, today).times.some(([, first, last]) => last - first >= 11 && first <= month && month <= last);
-  const time = anchor.day.slice(0, wholeYear ? 4 : 7);
+  const month = /^\d{4}-\d{2}/.test(anchor.day) ? monthNumber(anchor.day) : null;
+  const names = (text: string, year: boolean) =>
+    month !== null && timesIn(text, today).times.some(([, first, last]) => (year ? last - first >= 11 && first <= month && month <= last : first === month && last === month));
+  let wholeYear = anchor.day.length === 7 && names(asked.question, true);
+  if (result.kind !== 'written' && result.summary && month !== null && COUNTS.has(anchor.kind) && !names(asked.question, false)) {
+    if (names(result.summary, false)) wholeYear &&= !WHICH_MONTH.test(asked.question);
+    else if (wholeYear || names(result.summary, true)) wholeYear = true;
+    else return [];
+  }
+  // "where did I live in 2020": the home is from 2019, the year I asked about is the one that goes on
+  const [only, ...more] = timesIn(asked.question, today).times;
+  const other = only && !more.length && only[1] % 12 === 0 && only[2] === only[1] + 11 && month !== null && (month < only[1] || month > only[2]) ? only[1] / 12 : null;
+  if (other !== null) wholeYear = true;
+  const time = other !== null ? String(other) : anchor.day.slice(0, wholeYear ? 4 : 7);
   const inTime = (entry: Entry) => entry.day.startsWith(time);
   const seen = new Set(result.kind === 'written' ? result.records : result.records.concat(result.top));
   const fit = {

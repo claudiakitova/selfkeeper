@@ -137,6 +137,11 @@ test('after a question about a whole year the next ones are about that year, not
   assert.deepEqual(await next('Who did I talk to in 2025?'), ['What else happened in 2025?', 'How did I feel in 2025?']);
   assert.deepEqual(await next('С кем я общалась в 2025?'), ['Что ещё было в 2025 году?', 'Какое у меня было настроение в 2025 году?']);
   assert.equal((await next('Did I sleep better in 2024 or 2025?'))[0], 'What else happened in 2024?');
+  // the time a counted answer names: the year I walked the most, the month in that year, and nothing for a whole chat
+  assert.equal((await next('Which year did I walk the most?'))[0], 'What else happened in 2025?');
+  assert.equal((await next('Which month did I walk the most in 2025?'))[0], 'What else happened in April 2025?');
+  assert.deepEqual(await next('Did I talk to Anna or Leo more?'), []);
+  assert.equal((await next('Where did I live in 2020?'))[0], 'What else happened in 2020?'); // not of the year I moved in
   // one month, and a trip on its day, stay what they are
   assert.equal((await next('Who did I talk to in March 2021?'))[0], 'What else happened in March 2021?');
   assert.equal((await next('How many trips did I take before 2023?'))[0], 'What else happened in July 2022?');
