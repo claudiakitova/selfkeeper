@@ -24,7 +24,7 @@ Paste into App Store Connect → the version → App Review Information → Note
 >
 > Contacts, on the same page: names, birthdays and phone numbers, for birthdays on Today and a Call button on a person's page. All or some, as the person chooses.
 >
-> Shortcuts: messages and notes come in only through a shortcut the person adds and allows. The app has three actions for it: "Days of messages" and "Days of notes" say how many days back the person asked for, and "Add to Selfkeeper" keeps the text the shortcut hands over. It stays on the device. An iPhone finds 500 messages at a time, so after one tap the app opens Shortcuts again for the next 500, until none are missing or the person taps "Stop here".
+> Shortcuts: messages and notes come in only through a shortcut the person adds and allows; the app opens its iCloud link or hands over the same shortcut as a file. The app has three actions for it: "Days of messages" and "Days of notes" say how many days back the person asked for, and "Add to Selfkeeper" keeps the text the shortcut hands over. It stays on the device. An iPhone finds 500 messages at a time, so after one tap the app opens Shortcuts again for the next 500, until none are missing or the person taps "Stop here".
 >
 > These rows are not in the made-up life. To see them without photos, open a zip, text or JSON file from Files (Share → Selfkeeper) and tap "Add it".
 >
