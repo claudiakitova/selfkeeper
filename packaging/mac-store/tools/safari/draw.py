@@ -1,7 +1,15 @@
 """Why is a web view empty on GitHub's macOS 27? Compares the smallest possible app, the same in Apple's sandbox, pywebview alone, the
 store app and Safari on one Mac, with what macOS writes in its log for each, and looks for a setting that makes them draw.
 
-    python packaging/mac-store/tools/safari/draw.py dist/Selfkeeper.app pictures
+    python packaging/mac-store/tools/safari/draw.py dist/Selfkeeper.app pictures    # needs pillow, pyobjc-framework-Quartz, pyobjc-framework-WebKit
+
+FOUND (runs 51682569630 and 51683652779, macOS 27.0.1): it's GitHub's Mac, not the app. Every web view is empty there, also the one in plain.m,
+with or without the sandbox, and all of them write "IOSurface creation failed ... (likely sandbox violation)". WebKit draws pages in its
+graphics process only on a Mac with 4 or more processor cores (defaultUseGPUProcessForDOMRenderingEnabled in WebKit's source). GitHub's
+Mac has 3, so the page process draws by itself, and there it isn't given a surface to draw on. No real Mac that runs macOS 27 has fewer than 6.
+
+TO MAKE EVERY APP DRAW THERE, before it starts (written for one app only, it does nothing):
+    defaults write -g WebKit2GPUProcessForDOMRendering -bool true
 """
 import collections
 import faulthandler
