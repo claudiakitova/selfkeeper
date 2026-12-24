@@ -263,7 +263,7 @@ test('what seven testers asked on Dec 13, 2026 and got the wrong top result for,
     assert.equal(said(question), "I haven't written with Daniel Ross since Jun 25, 2024. Group chats are left out.");
   }
   // 6. birthdays: mine isn't known, others' from my calendar or a post, and the next ones from today
-  assert.deepEqual(summary(mine, 'when is my birthday', TODAY), { text: "My own birthday isn't in my data.", records: [], alone: true, birthdayOf: 'me' }); // the last is for the phone's button
+  assert.deepEqual(summary(mine, 'when is my birthday', TODAY), { text: "My own birthday isn't in my data.", records: [], alone: true, birthdayOf: 'me' });
   const alone = await answer(mine, 'when is my birthday', undefined, Infinity, 30, TODAY);
   assert.ok(alone.kind === 'found' && alone.alone && !alone.top.length && !alone.records.length);
   assert.equal(said("when is mom's birthday"), "Mom's birthday is on May 9, from my Facebook post.");
@@ -297,7 +297,9 @@ test('what seven testers asked on Dec 13, 2026 and got the wrong top result for,
   for (const [question, text] of [["when is grandma's birthday", "Grandma's birthday isn't in my data."], ["when is dad's birthday", "Dad's birthday isn't in my data."],
     ["when is my sister's birthday", "My sister's birthday isn't in my data."], ["when is Pixel's birthday", "Pixel's birthday isn't in my data."],
     ['когда день рождения бабушки', 'Дня рождения бабушки нет в моих данных.']]) {
-    assert.deepEqual(summary(mine, question, TODAY), { text, records: [], alone: true }, question);
+    const { birthdayOf, ...shown } = summary(mine, question, TODAY) ?? { text: '', records: [] };
+    assert.deepEqual(shown, { text, records: [], alone: true }, question);
+    assert.ok(birthdayOf, 'whose it is, for the button that adds it (writedown.ts)');
   }
   assert.equal(said("when is grandpa's birthday"), "Grandpa's birthday is on June 18, from my notes.");
   // a word from the data is never a key of a plain object, a company that turned 10 isn't a person, nor is toString

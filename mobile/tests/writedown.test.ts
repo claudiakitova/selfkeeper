@@ -57,7 +57,7 @@ test('nothing to write down for what nobody can know yet, a death, a feeling, a 
 });
 
 test('one way to write it is enough: none beside a plan, a day to remember, first words or a birthday', () => {
-  const unknown = { kind: 'unknown', why: 'Nothing here says so.', rest: [] } as const;
+  const unknown = { kind: 'unknown' as const, why: 'Nothing here says so.', rest: [] };
   assert.equal(noteFor('Where is the spare key?', unknown), 'Where is the spare key');
   for (const own of [{ plan: '2027' }, { noteOn: today }, { begin: 'I regret ' }, { more: true as const }, { birthdayOf: 'Leo Hart' }]) assert.equal(noteFor('Where is the spare key?', { ...unknown, ...own }), null);
   assert.equal(noteFor('What did Leo write that year?', { ...unknown, why: 'What Leo wrote to me then is from a time I handle with care. It is in My story.' }), null);
@@ -93,11 +93,13 @@ test('my own birthday too, and that of someone who is not in my chats', async ()
   assert.equal(birthdayNote('me', none.life.people, {}), 'My birthday');
   const known = await withNotes([note('2026-02-28', 'My birthday')]).ask('When is my birthday?');
   assert.ok(known.kind === 'answer' && known.say.includes('February 28'), JSON.stringify(known).slice(0, 200));
-  const klaus = await none.ask("When is Klaus's birthday?");
-  assert.ok(klaus.kind === 'unknown' && klaus.birthdayOf);
-  assert.equal(birthdayNote(klaus.birthdayOf, none.life.people, {}), "Klaus's birthday");
-  const told = await withNotes([note('2026-02-28', "Klaus's birthday")]).ask("When is Klaus's birthday?");
-  assert.ok(told.kind === 'answer' && told.say.includes('February 28'), JSON.stringify(told).slice(0, 200));
+  for (const [question, title] of [["When is Klaus's birthday?", "Klaus's birthday"], ["When is Grandma's birthday?", "Grandma's birthday"], ["when is my sister's birthday", "Sister's birthday"], ["When is Pixel's birthday?", "Pixel's birthday"], ['когда день рождения бабушки?', "Grandma's birthday"]]) {
+    const reply = await none.ask(question);
+    assert.ok(reply.kind === 'unknown' && reply.birthdayOf, question);
+    assert.equal(birthdayNote(reply.birthdayOf, none.life.people, {}), title);
+    const told = await withNotes([note('2026-02-28', title)]).ask(question);
+    assert.ok(told.kind === 'answer' && /February 28|28 февраля/.test(told.say), `${question}: ${JSON.stringify(told).slice(0, 200)}`);
+  }
 });
 
 test('no birthday to add for a group, for someone who has died, or for a name that would not be read back', () => {
