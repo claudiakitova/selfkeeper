@@ -191,51 +191,30 @@ jobs:
             base64 -i "${p%.png}.jpg" | tr -d '\n' | fold -w 6000 | sed "s/^/PICTURE ${p%.png} /"; echo
           done
 
+  # Only for a tag. The four secrets are in the "app-store" environment, which only these tags can use. docs/mac-app-store.md says how to make them.
   upload:
     needs: [sandbox, check, hand]
     if: startsWith(github.ref, 'refs/tags/mac-store-')
     runs-on: macos-26
+    timeout-minutes: 30
     environment: app-store
-    env:
-      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: Selfkeeper-store-trial
-      - name: sign it, check it with Apple and upload it
+      - run: ditto -x -k Selfkeeper-store-trial.zip "$RUNNER_TEMP/app"
+      - name: sign it, have Apple check it, upload it
         env:
-          MAC_CERTIFICATES: ${{ secrets.MAC_CERTIFICATES }}
-          MAC_CERTIFICATES_PASSWORD: ${{ secrets.MAC_CERTIFICATES_PASSWORD }}
-          MAC_PROFILE: ${{ secrets.MAC_PROFILE }}
           ASC_KEY: ${{ secrets.ASC_KEY }}
-        run: |
-          for name in MAC_CERTIFICATES MAC_CERTIFICATES_PASSWORD MAC_PROFILE ASC_KEY ASC_KEY_ID ASC_ISSUER_ID; do
-            [ -n "${!name}" ] || { echo "The secret $name is missing. See docs/mac-app-store.md"; exit 1; }
-          done
-          cd "$RUNNER_TEMP"
-          printf %s "$MAC_CERTIFICATES" | base64 -D > certificates.p12
-          printf %s "$MAC_PROFILE" | base64 -D > store.provisionprofile
-          printf '%s\n' "$ASC_KEY" > upload.p8
-          pass=$(uuidgen)
-          security create-keychain -p "$pass" store.keychain
-          security set-keychain-settings -lut 3600 store.keychain
-          security unlock-keychain -p "$pass" store.keychain
-          security import certificates.p12 -k store.keychain -P "$MAC_CERTIFICATES_PASSWORD" -T /usr/bin/codesign -T /usr/bin/productbuild
-          security set-key-partition-list -S apple-tool:,apple: -s -k "$pass" store.keychain > /dev/null
-          security list-keychains -d user -s store.keychain $(security list-keychains -d user | tr -d '"')
-          named() { security find-identity -v store.keychain | sed -nE "s/.*\"(($1): .*)\"$/\1/p" | head -1; }
-          export APP_IDENTITY=$(named "Apple Distribution|3rd Party Mac Developer Application")
-          export INSTALLER_IDENTITY=$(named "3rd Party Mac Developer Installer|Mac Installer Distribution")
-          [ -n "$APP_IDENTITY" ] && [ -n "$INSTALLER_IDENTITY" ] || { echo "The file needs both certificates: Apple Distribution and Mac Installer Distribution"; exit 1; }
-          export PROFILE="$RUNNER_TEMP/store.provisionprofile"
-          ditto -x -k "$GITHUB_WORKSPACE/Selfkeeper-store-trial.zip" .
-          "$GITHUB_WORKSPACE/packaging/mac-store/sign.sh" Selfkeeper.app Selfkeeper.pkg
-          xcrun altool --validate-app Selfkeeper.pkg --api-key "$ASC_KEY_ID" --api-issuer "$ASC_ISSUER_ID" --p8-file-path "$RUNNER_TEMP/upload.p8"
-          xcrun altool --upload-package Selfkeeper.pkg --api-key "$ASC_KEY_ID" --api-issuer "$ASC_ISSUER_ID" --p8-file-path "$RUNNER_TEMP/upload.p8"
-      - name: forget the certificates
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          MAC_SIGNING_KEY: ${{ secrets.MAC_SIGNING_KEY }}
+        run: packaging/mac-store/upload.sh "$RUNNER_TEMP/app/Selfkeeper.app"
+      - uses: actions/upload-artifact@v4  # there only if Apple didn't let the key make a certificate
         if: always()
-        run: |
-          security delete-keychain store.keychain || true
-          rm -f "$RUNNER_TEMP"/upload.p8 "$RUNNER_TEMP"/certificates.p12 "$RUNNER_TEMP"/store.provisionprofile
+        with:
+          name: certificate-request
+          path: selfkeeper.certSigningRequest
+          if-no-files-found: ignore
+          overwrite: true

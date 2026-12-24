@@ -72,9 +72,9 @@ If something is red, open it: the last lines say what's wrong and what to do.
 
 **If Apple doesn't let GitHub make a certificate**, the run's page has a file for you, and says which two kinds of certificate to choose:
 
-1. Download the file from the run's page.
-2. Open [your certificates](https://developer.apple.com/account/resources/certificates/list) at Apple and press **+**. Choose the first kind, press **Continue**, choose the file, and press **Continue**. You don't need to download the certificate.
-3. Do it again with the second kind and the same file.
+1. On the run's page, under **Artifacts**, download **certificate-request**, and unzip it.
+2. Open [your certificates](https://developer.apple.com/account/resources/certificates/list) at Apple and press **+**. Choose **Mac App Distribution**, press **Continue**, choose the file `selfkeeper.certSigningRequest`, and press **Continue**. You don't need to download the certificate.
+3. Do it again with **Mac Installer Distribution** and the same file.
 4. Back on the run's page: **Re-run jobs** → **Re-run failed jobs**.
 
 If Apple says you have too many certificates, stop and tell me. Don't revoke the one Expo made: the iPhone app needs it.
