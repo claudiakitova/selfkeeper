@@ -1,6 +1,6 @@
 # Mac App Store texts
 
-The name, subtitle, category, privacy policy and App Privacy answers are shared with the iPhone app ([its texts](../../mobile/store/listing.md)). These are only for the Mac. "Data Not Collected" stays true: this version has no Gemini.
+The name, subtitle, category, age rating, privacy policy and App Privacy answers are shared with the iPhone app ([its texts](../../mobile/store/listing.md)). These are only for the Mac. "Data Not Collected" stays true: this version has no Gemini. The numbers are Apple's limits.
 
 ## Promotional text (170)
 
@@ -46,15 +46,32 @@ archive,export,takeout,life,timeline,photos,chats,faces,backup,messages,diary,me
 >
 > iPhone backups and Messages: only when the person presses "Find backups" or "Copy" and opens that folder in the system's window. The app copies from them into the person's own folder and changes nothing there.
 >
-> Network: "Send to my phone" offers one file to the person's phone on their own Wi-Fi, for one download or 15 minutes. "Model on this computer" is optional and talks to Ollama on the same Mac, if they have it. Buttons for each service open its page in the browser.
+> Network: "Send to my phone" offers one file to the person's phone on their own Wi-Fi, for one download or 15 minutes. That's when macOS asks about devices on the local network. "Model on this computer" is optional and talks to Ollama on the same Mac, if they have it. Buttons for each service open its page in the browser.
 >
 > Faces are found and grouped on the Mac with models inside the app. Nothing about them leaves it.
 
 ## Screenshots, in this order
 
-Between 1 and 10, all with Irene's made-up life. Apple's sizes for a Mac: 1280 x 800, 1440 x 900, 2560 x 1600 or 2880 x 1800 (check them in App Store Connect).
+[`pictures.py`](pictures.py) takes them on GitHub's Mac with Irene's made-up life, and they're in [`pictures/`](pictures/). Apple takes 1 to 10, as .jpg or .png, in one of these sizes: 1280 x 800, 1440 x 900, 2560 x 1600 or 2880 x 1800.
 
 1. The page, at a year with photos and people
 2. The window: Get your data
 3. Asking "When did I meet Leo?"
 4. A month on the page
+
+## TestFlight: What to Test
+
+Thank you for trying Selfkeeper on your Mac. Nothing you do in it leaves your Mac. Please try these, with your own things:
+
+1. Press "Choose folder…" and choose a folder with photos or downloads of your data. Press "Make my page". Does the page open in your browser?
+2. At "Messages on this Mac", press Copy, then Open in both windows. Does it say how many messages it copied?
+3. If you back up an iPhone to this Mac: press "Find backups", then Open. Does your iPhone appear, and can you copy from it?
+4. Press "Find faces". Are the people grouped right?
+5. Press "Send to my phone". Press Allow if your Mac asks. Does your phone open the link?
+6. Quit Selfkeeper and open it again. Does it still know your folder?
+
+Tell me what didn't work, with a picture of it if you can.
+
+## TestFlight: Beta App Description
+
+Selfkeeper makes one page of your life from copies of your own data: photos, chats, posts, places and music, by year and month. Everything happens on your Mac.
