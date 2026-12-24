@@ -81,7 +81,7 @@ const TOLD: Told = { from: Math.random(), lines: new Set() };
 
 export default function Ask() {
   const given = useLocalSearchParams<{ q?: string; listen?: string; reply?: string; say?: string; first?: string }>();
-  const { life, files, notes, source, me, myNameTyped, mine, setMine, saveNote, opens } = useLife();
+  const { life, files, notes, photos, source, me, myNameTyped, mine, setMine, saveNote, opens } = useLife();
   const c = useColors();
   const insets = useSafeAreaInsets();
   const header = useHeaderHeight();
@@ -101,8 +101,8 @@ export default function Ask() {
   const leadLife = useMemo<LeadLife | null>(() => {
     if (!life) return null;
     const name = source === 'sample' ? SAMPLE_PERSON : myName(myNameTyped ? [myNameTyped] : me, files.me);
-    return { ...lifeToAsk({ life, files, notes, mine, today, name, records: sharedRecords(files, life, notes), pairs: replies, guessFrom: guessingDay(today, source === 'sample', life.people) }), told: TOLD, android };
-  }, [life, files, notes, mine, today, replies, source, me, myNameTyped]);
+    return { ...lifeToAsk({ life, files, notes, mine, today, name, records: sharedRecords(files, life, notes), pairs: replies, guessFrom: guessingDay(today, source === 'sample', life.people), placeOf: (id) => photos.get(id)?.place }), told: TOLD, android };
+  }, [life, files, notes, photos, mine, today, replies, source, me, myNameTyped]);
   const found = leadLife?.found ?? NONE;
   const tries = useMemo(
     () => {

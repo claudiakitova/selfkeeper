@@ -846,6 +846,12 @@ function birthdayOf(found: Entry[], name: string, chats: Entry[] = []): Birthday
   return mine.sort(byTrust);
 }
 
+/** The birthday my data tells of a person, or mine ("me"), as "06-03"; null when it tells none. Phone-only (theday.ts). */
+export function birthdayTold(found: Entry[], who: string, chats: Entry[]): string | null {
+  const [first] = birthdayOf(found, who, chats);
+  return first ? `${String(first.month).padStart(2, '0')}-${String(first.day).padStart(2, '0')}` : null;
+}
+
 /** The words a birthday's "who" may use for the people I keep out of lists (Reading.leftOut): each one's whole name
  * and first name, casefolded ("grandpa", "anna berg", "anna"). Empty with no marks. */
 function leftOutWords(found: Entry[], reading: Reading): Set<string> {

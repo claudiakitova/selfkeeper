@@ -15,6 +15,7 @@ import { myPeopleList } from './about.ts';
 import { danger } from './danger.ts';
 import { caredBy, daysOf, touchesCare, type Dated } from './care.ts';
 import { when } from './dates.ts';
+import type { DayView } from './day.ts';
 import { telLink } from './call.ts';
 import type { Life, Person } from './life.ts';
 import { mineKey, said, saidUnder, type Mine } from './mine.ts';
@@ -69,6 +70,11 @@ export type LeadLife = {
   android?: boolean;
   /** everything Selfkeeper has read, a line for each kind (me.ts: keptKinds) */
   kept?: () => KeptKind[];
+  /** one day as its page shows it, and every day that has something (day.ts), for a question about a day (theday.ts) */
+  dayOf?: (day: string) => DayView;
+  days?: () => string[];
+  /** a birthday my data knows, as "06-03": of a person, or mine ("me") */
+  birthday?: (who: string) => string | null;
 };
 
 /** Where the answer comes from, said in a small line under it. */
@@ -88,11 +94,12 @@ export type Reply =
    * `sure`: from my own words and marks, so the phone's AI doesn't write over it; `titles`: it counts the books and
    * shows with no date too, so no card about them follows. `fair`: how often
    * such a guess was right before; `open`: the page that says more: my year ahead, my steps bet, what is kept, Add to my
-   * digital self, Settings. `offer`: questions to try follow it; `urgent`: the way to a person comes first (theapp.ts). */
-  | { kind: 'answer'; say: string; from: From; lines: Entry[]; rest: Entry[]; full?: string; tell?: string; sure?: true; titles?: true; fair?: string; open?: Page; /** the phone's own AI put it into words */ worded?: true; offer?: true; urgent?: true }
+   * digital self, Settings; `day`: the day it told, to open its page; `plan`: a day to come, to write a plan down. `offer`: questions to try follow it; `urgent`: the way to a person comes first (theapp.ts). */
+  | { kind: 'answer'; say: string; from: From; lines: Entry[]; rest: Entry[]; full?: string; tell?: string; sure?: true; titles?: true; fair?: string; open?: Page; day?: string; plan?: string; /** the phone's own AI put it into words */ worded?: true; offer?: true; urgent?: true }
   /** nothing close enough: "I don't know yet", why, and what came close. `tell`: as above. `plan`: a day or a month with
-   * nothing written down for it yet, to start a note with. `more`: there is too little of my past here, and more can be added. */
-  | { kind: 'unknown'; why: string; rest: Entry[]; tell?: string; sure?: true; plan?: string; more?: true }
+   * nothing written down for it yet, to start a note with; `noteOn`: a day that is over with nothing from it, for what I
+   * remember. `more`: there is too little of my past here, and more can be added. */
+  | { kind: 'unknown'; why: string; rest: Entry[]; tell?: string; sure?: true; plan?: string; noteOn?: string; more?: true }
   /** words that may mean someone is in danger (danger.ts): how to reach a person now, and nothing beside it. `call` are
    * my people with a number I typed, the ones I chose first; `near` are people I could write to when no one has one */
   | { kind: 'help'; call: { name: string; number: string }[]; near: string[] }
@@ -278,7 +285,7 @@ const COUNTS = /(?<![\p{L}])(?:how\s+(?:many|much|often|long|far|tall)|скол�
 
 // ---------- saying a line ----------
 
-const CHAT = /^(.+?): “(.*)” Me: “(.*)”$/u;
+export const CHAT = /^(.+?): “(.*)” Me: “(.*)”$/u;
 const PERSON = /^(.*): first message (.+?), last message (.+?), ([\d,]+) messages$/u;
 const TRIP_COUNTS = /, \d+ days, [\d,]+ photos(?=:|$)/u;
 
@@ -514,7 +521,7 @@ const asLine = (quote: Quote, russian: boolean): Entry => ({
 
 /** Of some lines of mine, those that name this person: by their name, by another name I call them, or by the family word
  * they are to me in either language (person.ts: mentions; plain lookups, no pattern made per line). */
-function naming(life: LeadLife, name: string, lines: Entry[]): Entry[] {
+export function naming(life: LeadLife, name: string, lines: Entry[]): Entry[] {
   const person = { name, group: false };
   const kin = kinOf(name);
   const also = [...calledNames(life.mine, person, life.people as Person[]), ...(kin ? kinWords(kin) : [])];

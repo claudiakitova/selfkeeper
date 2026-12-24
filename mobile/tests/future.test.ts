@@ -372,7 +372,9 @@ test('which dates are coming up: birthdays and anniversaries, which are no guess
 
 test("New Year's Eve is a night of its own, not the whole new year", async () => {
   const none = await ask("What will I do on New Year's Eve?");
-  assert.ok(none.kind === 'unknown' && none.why === "I haven't written anything down for New Year's Eve, and I have no guess for it." && none.plan === '2026-12-31');
+  // no plan and no guess: what it was like in the years before
+  assert.ok(none.kind === 'answer' && none.from === 'counted' && none.plan === '2026-12-31', JSON.stringify(none));
+  assert.equal(none.say, "I haven't written anything down for New Year's Eve. In 3 of the last 5 years here I wrote with Leo that day, and in 3 with Mom.");
   const party: Note[] = [{ id: 'n', date: '2026-12-31', title: 'Party at Leo’s', note: '' }];
   for (const question of ["What will I do on New Year's Eve?", 'What will New Year’s Eve be like?', 'Who will I celebrate New Year with?', 'Что я буду делать на Новый год?']) {
     const reply = await asker({}, party)(question);

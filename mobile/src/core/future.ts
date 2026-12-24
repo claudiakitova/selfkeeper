@@ -22,7 +22,7 @@ export type Guessed = () => Ahead;
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 type Answered = Extract<Reply, { kind: 'answer' | 'unknown' }>;
 
-const FUTURE = /\b(?:will|won't|gonna|going to|i'll|we'll)\b|(?<![а-яё])(?:буд(?:у|ет|ем|ут|ешь)|напишу|пройду|сниму|жд[её]т|стану|станет|поед(?:у|ем)|полечу|полетим|отправлюсь)(?![а-яё])/u;
+export const FUTURE = /\b(?:will|won't|gonna|going to|i'll|we'll)\b|(?<![а-яё])(?:буд(?:у|ет|ем|ут|ешь)|напишу|пройду|сниму|жд[её]т|стану|станет|поед(?:у|ем)|полечу|полетим|отправлюсь)(?![а-яё])/u;
 const NEXT = /^(?:so |and )?what(?:'s| is| comes| happens| will happen) (?:next|ahead|coming(?: up)?)(?: (?:for me|in my life|year|for us|soon|next))?$|^what(?:'s| is) (?:my|the) future$|^(?:а )?что (?:дальше|будет(?: дальше| потом)?|меня жд[её]т(?: дальше)?)$/u;
 const YEAR_LIKE = /\bwhat (?:will|is) (?:my )?(?:life|year|next year|20\d\d|21\d\d)\b.*\b(?:be|look|bring|like)\b|\bwhat (?:do you think )?(?:will (?:i|my)|i'll|i will) (?:do|be|become|have|look|see|expect|life|years?|future|days)\b|\bwhat (?:do you think )?will (?:happen|change)\b|\bwhat am i going to (?:do|be|become)\b|\bwhat's (?:going to happen|in store)\b|(?:каким|какой) будет|что (?:будет|я буду|меня жд[её]т|произойд[её]т|случится)|(?:чем|как) я буду/u;
 const PLANNED = /\b(?:planned|plans?|coming up|on my calendar)\b|(?<![а-яё])(?:планы?|планах|запланирован[оа]?)(?![а-яё])/u;
@@ -127,7 +127,7 @@ const OF_MINE = /^(?:(?:and|so|but|ok)\s+)*(?:what|which|who|whom|where|when|why
 
 /** `month` is the month a guess can be about, and `part` says the time asked about is longer than that. `eve`: New Year's Eve
  * and January 1, which have guesses of their own. */
-type Soon = { from: string; until: string; en: string; ru: string; month: string | null; part?: true; eve?: true };
+export type Soon = { from: string; until: string; en: string; ru: string; month: string | null; part?: true; eve?: true };
 const MONTH_IN = new RegExp(`\\b(?:in|for|this|next|of) (${MONTH_NAMES.join('|').toLowerCase()})\\b|(?<![а-яё])(?:в|на|за) (${ru.IN_MONTHS.join('|')}|${ru.MONTHS.join('|')})(?![а-яё])`, 'u');
 const nextMonth = (month: string) => (month.endsWith('-12') ? `${Number(month.slice(0, 4)) + 1}-01` : `${month.slice(0, 5)}${String(Number(month.slice(5)) + 1).padStart(2, '0')}`);
 
@@ -260,7 +260,7 @@ export function yearMeant(q: string, today: string): number | null {
 }
 
 /** What I wrote down for later, the soonest first: never a time I handle with care, nor a line that names someone who has died. */
-function planned(life: LeadLife, year: number | null, soon: Soon | null = null): Entry[] {
+export function planned(life: LeadLife, year: number | null, soon: Soon | null = null): Entry[] {
   const within = (day: string) => (soon ? day >= soon.from.slice(0, day.length) && day <= soon.until.slice(0, day.length) && (day.length === 10 || soon.month !== null) : year === null || day.startsWith(String(year)));
   return life.found
     .filter((e) => PLAN_KINDS.has(e.kind) && (afterToday(e.day, life.today) || (soon !== null && e.day === life.today)) && within(e.day))
@@ -328,7 +328,7 @@ function aboutEve(guesses: Guess[], life: LeadLife, russian: boolean): { say: st
 
 /** The birthdays and anniversaries of a time ahead, which are no guess: "Anna's birthday is on March 13 and Mom's is on May 9."
  * The first three, and how many more there are. */
-function certain(coming: Coming[], russian: boolean): string {
+export function certain(coming: Coming[], russian: boolean): string {
   const some = coming.flatMap((one) => (one.day ? [{ ...one, on: russian ? `${Number(one.day.slice(8, 10))} ${ru.OF_MONTHS[Number(one.day.slice(5, 7)) - 1]}` : `${MONTH_NAMES[Number(one.day.slice(5, 7)) - 1]} ${Number(one.day.slice(8, 10))}` }] : []));
   if (!some.length) return '';
   const first = some.slice(0, 3);
