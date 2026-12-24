@@ -607,3 +607,29 @@ test('since a day: its days until today, counted by the day', async () => {
   assert.match(said(await june('What did I do since last month?')), /^From May to June 2026 I lived in Berlin/u); // longer times by their months
   assert.doesNotMatch(said(await june('What did I do after 2026?')), /Nothing here/u);
 });
+
+test('how I am doing: the last 30 days in numbers, beside the year before', async () => {
+  const june = asker({ today: '2026-06-03' });
+  const now = 'In the last 30 days I marked my mood on 14 days: 3 were very good, 9 good, 1 okay and 1 bad. I walked 6,849 steps a day and slept 7 h 27 min a night on average; in the year before it was 6,408 steps and 7 h 18 min. I wrote with Leo, Grandpa, Anna and 2 more people.';
+  for (const question of ['How am I doing?', 'How have I been lately?', "Tell me how I'm doing", "How's my life going?"]) assert.equal(said(await june(question)), now, question);
+  assert.match(said(await june('Как у меня дела?')), /^За последние 30 дней настроение отмечено 14 дней: «очень хорошо» 3, .* В среднем 6 849 шагов в день и 7 ч 27 мин сна за ночь; за год до этого: 6 408 шагов и 7 ч 18 мин\. В переписке: /u);
+  const reply = await june('How am I doing?');
+  assert.ok(reply.kind === 'answer' && !reply.open);
+  // with nothing marked or counted, what the days have; with nothing at all, that
+  const fresh = () => sampleFromJson(JSON.parse(read('../src/data/sample-life.json').toString())).files;
+  const bare = fresh();
+  bare.moods = new Map(); bare.steps = new Map(); bare.sleep = new Map();
+  const chats = asker({ from: bare, today: '2026-06-03' });
+  assert.match(said(await chats('How am I doing?')), /^In the last 30 days I was .* wrote with Leo, Grandpa, Anna and 2 more people/u);
+  assert.match(said(await asker({ today: '2031-02-03' })('How am I doing?')), /^Nothing here is from the last 30 days\./u);
+  // mostly hard days: the numbers, and a quiet way to the page for a hard day
+  const sad = fresh();
+  sad.moods = new Map([['2026-05', [['2026-05-20', 'bad'], ['2026-05-22', 'awful'], ['2026-05-24', 'bad'], ['2026-05-28', 'good']]]]);
+  const low = asker({ from: sad, today: '2026-06-03' });
+  const hard = await low('How am I doing?');
+  assert.match(said(hard), /^In the last 30 days I marked my mood on 4 days: 1 was good, 2 bad and 1 awful\./u);
+  assert.ok(hard.kind === 'answer' && hard.open === 'hard');
+  // a time I handle with care is left out
+  assert.doesNotMatch(said(await asker({ mine: { 'care:2026-05': 'yes' }, today: '2026-06-03' })('How am I doing?')), /14 days/u);
+  for (const question of ['How am I doing with money?', 'How are you?']) assert.doesNotMatch(said(await june(question)), /^In the last 30 days/u, question);
+});

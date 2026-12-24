@@ -94,7 +94,7 @@ export type LeadLife = {
 export type From = 'note' | 'diary' | 'post' | 'mine' | 'chats' | 'counted' | 'trips' | 'calendar' | 'contacts' | 'work' | 'photos' | 'data' | 'guess' | 'app';
 
 /** The pages an answer can open. */
-export type Page = 'ahead' | 'bet' | 'kept' | 'more' | 'settings';
+export type Page = 'ahead' | 'bet' | 'kept' | 'more' | 'settings' | 'hard';
 
 /** A line someone wrote me, with who and when: the day they wrote, or the day I answered, marked so (theirday.ts). */
 export type Quote = TheirDay & { who: string; said: string };

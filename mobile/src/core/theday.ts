@@ -16,7 +16,7 @@ import { longDate, realDay, type DayView } from './day.ts';
 import { aboutFuture, certain, FUTURE, planned, soonAsked } from './future.ts';
 import { CHAT, naming, personAsked, phrase, type LeadLife, type Reply } from './lead.ts';
 import type { Life } from './life.ts';
-import { moodNumber, moodRu, plainMood } from './moods.ts';
+import { addUp, daysByMood, moodNumber, moodRu, moodSaid, plainMood } from './moods.ts';
 import { shortName } from './person.ts';
 import { readSaid } from './said.ts';
 import { casefold, squash } from './text.ts';
@@ -652,6 +652,8 @@ const inCareToo = (russian: boolean) => (russian ? 'относится ко вр
 export function aboutDay(question: string, life: LeadLife, marks: Marks, named: () => string | null = () => null): Reply | null {
   if (!life.dayOf) return null;
   const { said, russian, asked: asked_, someone } = read(question, life, named);
+  const now = howIAm(said, life, marks, russian);
+  if (now) return now;
   const daily = dailyAsked(said, life);
   const over = daily ? overDays(daily, question, said, life, marks, russian) : bestDay(question, said, life, marks, russian);
   if (over) return over;
@@ -990,10 +992,8 @@ function overDays(kind: Daily, question: string, said: string, life: LeadLife, m
   return answer(`${same ? 'About the same' : `I ${kind === 'sleep' ? 'sleep longer' : 'walk more'} ${x.en}`}: ${amount(x.n)}${kind === 'steps' ? ' steps a day' : ' a night'} on average${same ? ` ${x.en}` : ''}, and ${amount(y.n)} ${y.en}.${counted}${kind === 'sleep' ? ' A night goes by the day I wake up.' : ''}`);
 }
 
-/** A week, a month or some days as one time: where I was, whom I wrote with on the most days, how many photos, and my own words that say the
- * most. A whole month has its page, and my home when no photo says where I was. */
-function weekTold(held: Holds[], { start, from }: { start: Say; from: Say }, asks: Asks, days: string[], life: LeadLife, russian: boolean, month: string | null = null): Reply {
-  if (!held.length) return nothingFrom(days[days.length - 1], life, russian, from);
+/** Some days as one: its people and places those of the most days first, its lines the latest first. */
+function asOne(held: Holds[]): Holds {
   const latest = [...held].reverse();
   const sum = (all: string[][]) => {
     const n = new Map<string, number>();
@@ -1001,12 +1001,54 @@ function weekTold(held: Holds[], { start, from }: { start: Say; from: Say }, ask
     return [...n].sort((a, b) => b[1] - a[1]);
   };
   const places = sum(latest.map(({ view }) => view.places.map(([name]) => name)));
-  const whole: Holds = {
+  return {
     day: latest[0].day,
     view: { ...latest[0].view, photoIds: latest.flatMap(({ view }) => view.photoIds), places, trip: latest.find(({ view }) => view.trip)?.view.trip ?? null } as DayView,
     people: sum(latest.map(({ people }) => people)).map(([name]) => name),
     entries: latest.flatMap(({ entries }) => entries),
   };
+}
+
+const HOW_I_AM = /^(?:(?:so|and|hey|well|ok|okay) )*(?:how (?:am i|have i been)(?: (?:doing|holding up))?|how(?:'s| is) (?:my )?life(?: going)?|how (?:'s|is|are) (?:things|everything) (?:going )?(?:for|with) me|(?:(?:а|ну) )?как (?:(?:у меня|мои) дела|дела у меня|я (?:поживаю|живу|держусь)|(?:у меня |моя )жизнь))(?: (?:lately|recently|of late|these days|now|right now|at the moment|сейчас|теперь|в последнее время))?$/u;
+/** "How am I doing?", "How have I been lately?", «Как у меня дела?»: my moods, my steps and my sleep of the last 30 days, the last two beside
+ * the year before, and whom I wrote with. Only numbers, and no word on what they mean. When at least half of the days I marked were bad,
+ * the page for a hard day is one tap away. */
+function howIAm(said: string, life: LeadLife, marks: Marks, russian: boolean): Reply | null {
+  if (!HOW_I_AM.test(said)) return null;
+  const first = addDays(life.today, -29);
+  const within = (day: string) => day >= first && day <= life.today && !careOf(life.mine, day);
+  const earlier = (day: string) => day < first && day >= addDays(first, -365) && !careOf(life.mine, day);
+  const all = [...(life.months?.values() ?? [])];
+  const moods = addUp(all.flatMap((month) => month.moods).filter(([day]) => within(day)).map(([, mood]) => mood));
+  const daily = (kind: Daily, on: (day: string) => boolean) => all.flatMap((month) => [...month[kind]]).filter(([day, n]) => n > 0 && on(day) && !(kind === 'steps' && day === life.today)).map(([, n]) => n);
+  const now = (['steps', 'sleep'] as const).flatMap((kind) => { const days = daily(kind, within); return days.length < 7 ? [] : [{ kind, n: mean(days), then: daily(kind, earlier) }]; });
+  const amount = (kind: Daily, n: number, plain = false) => (kind === 'sleep' ? `${timeSlept(n, russian)}${plain ? '' : russian ? ' сна за ночь' : ''}` : russian ? stepsRu(n) : count(n, 'step'));
+  const then = now.filter(({ then: days }) => days.length >= 60).map(({ kind, then: days }) => amount(kind, mean(days), true));
+  const marked = moods.days < 3 ? '' : `${moods.times.length === 1 || moods.good === null ? `, ${moodSaid(moods, russian)}` : `: ${daysByMood(moods, russian)}`}.`;
+  const out = marks.gone.size || marks.quiet.size ? (one: string) => outOfTouch(marks, one) : null;
+  const days = Array.from({ length: 30 }, (_, i) => addDays(first, i)).filter(within);
+  const held = holding(life, days, careHidden(marks, '', life.today), out);
+  const whole = held.size ? asOne(days.flatMap((day) => held.get(day) ?? [])) : null;
+  if (!whole && !marked && !now.length) return nothingFrom(life.today, life, russian, { en: 'the last 30 days', ru: 'последние 30 дней' });
+  const people = whole?.people.length ? peopleSaid(life, whole.people, russian) : '';
+  if (!marked && !now.length) return { ...weekTold(days.flatMap((day) => held.get(day) ?? []), { start: { en: 'In the last 30 days', ru: 'За последние 30 дней' }, from: { en: 'the last 30 days', ru: 'последние 30 дней' } }, 'do', days, life, russian) };
+  const bad = moods.times.reduce((sum, [mood, n]) => sum + ((moodNumber(mood) ?? 5) <= 2 ? n : 0), 0);
+  const say = russian
+    ? [marked && `За последние 30 дней настроение отмечено ${moods.days} ${ru.plural(moods.days, 'день', 'дня', 'дней')}${marked}`,
+      now.length && `${marked ? 'В' : 'За последние 30 дней в'} среднем ${now.map(({ kind, n }) => (kind === 'steps' ? `${stepsRu(n)} в день` : amount(kind, n))).join(' и ')}${then.length ? `; за год до этого: ${then.join(' и ')}` : ''}.`,
+      people && `В переписке: ${people}.`]
+    : [marked && `In the last 30 days I marked my mood on ${count(moods.days, 'day')}${marked}`,
+      now.length && `${marked ? '' : 'In the last 30 days '}I ${now.map(({ kind, n }) => (kind === 'steps' ? `walked ${count(n, 'step')} a day` : `slept ${timeSlept(n, false)} a night`)).join(' and ')} on average${then.length ? `; in the year before it was ${then.join(' and ')}` : ''}.`,
+      people && `I wrote with ${people}.`];
+  const lines = whole ? linesOf(whole, null) : [];
+  return { kind: 'answer', say: say.filter(Boolean).join(' '), from: 'counted', lines: lines.slice(0, 3), rest: lines.slice(3), sure: true, ...(marked && moods.good !== null && bad * 2 >= moods.days ? { open: 'hard' as const } : {}) };
+}
+
+/** A week, a month or some days as one time: where I was, whom I wrote with on the most days, how many photos, and my own words that say the
+ * most. A whole month has its page, and my home when no photo says where I was. */
+function weekTold(held: Holds[], { start, from }: { start: Say; from: Say }, asks: Asks, days: string[], life: LeadLife, russian: boolean, month: string | null = null): Reply {
+  if (!held.length) return nothingFrom(days[days.length - 1], life, russian, from);
+  const whole = asOne(held);
   const people = whole.people.length ? peopleSaid(life, whole.people, russian) : '';
   const photos = whole.view.photoIds.length;
   const what = asks === 'where' ? whereSaid(whole, russian) : asks === 'who' || asks === 'met' ? people && (russian ? `в переписке: ${people}` : `wrote with ${people}`) : asks === 'photos' ? photos > 0 && (russian ? `фото: ${ru.thousandsRu(photos)}` : `took ${count(photos, 'photo')}`) : '';
