@@ -2,8 +2,10 @@
 // question, so the same question finds it next time, and the note that tells someone's birthday ("Leo's birthday" on its
 // day: core/birthdays.ts reads it). Phone-only: the screens are ui/ask/reply.tsx and a person's page.
 
+import { careHidden, type Entry, type Marks } from './ask.ts';
 import { birthdayIn } from './birthdays.ts';
 import { danger, tells } from './danger.ts';
+import { when } from './dates.ts';
 import { FUTURE } from './future.ts';
 import { whoIsMeant } from './kin.ts';
 import type { Reply } from './lead.ts';
@@ -36,6 +38,32 @@ export function noteFor(question: string, reply: Reply): string | null {
 /** Whether the date is the answer: "When did I learn to swim?". Its note starts with no date, so a quick Save never says it
  * was today. */
 export const asksWhen = (question: string): boolean => /^\s*(?:(?:and|so|but)\s+)?(?:when\b|(?:in |on )?(?:what|which) (?:year|month|day|date)\b)|^\s*(?:а\s+)?(?:когда|в каком (?:году|месяце)|какого числа)(?![а-яё])/iu.test(question);
+
+/** A question as it is known again in a note's title: small letters, no marks, "what's" as "what is". */
+const plain = (text: string) =>
+  text.toLowerCase().replace(/[’‘`]/gu, "'").replace(/ё/gu, 'е').replace(/\b(what|when|where|who|how)'s\b/gu, '$1 is').replace(/[^\p{L}\p{N}']+/gu, ' ').trim();
+
+/** What I wrote down under this very question, the newest: "A positive.", or for "When did I learn to swim?" its date,
+ * "In 1994.", never my own question said back to me. */
+export function writtenDown(question: string, found: Entry[], marks: Marks, today: string): Reply | null {
+  const asked = plain(question);
+  if (asked.split(' ').length < 3) return null;
+  const hide = careHidden(marks, question, today) as ((entry: Entry) => boolean) | null;
+  let note: Entry | null = null;
+  let words = '';
+  for (const entry of found) {
+    if (entry.kind !== 'my note' || hide?.(entry)) continue;
+    const ends = [...entry.text.matchAll(/: |$/gu)].map(({ index }) => index).find((at) => plain(entry.text.slice(0, at)) === asked);
+    if (ends === undefined) continue;
+    note = entry;
+    words = entry.text.slice(ends + 2).trim();
+  }
+  if (!note) return null;
+  const date = asksWhen(question) ? (ru.isCyrillic(question) ? ru.date(when(note.day)) : `${note.day.length === 10 ? 'On' : 'In'} ${when(note.day)}`) : null;
+  if (!date && !words) return null;
+  const say = [date, words].filter(Boolean).join(': ');
+  return { kind: 'answer', say: `${say.charAt(0).toUpperCase()}${say.slice(1)}${/[.!?…]["”»)]?$/u.test(say) ? '' : '.'}`, from: 'note', lines: [note], rest: [], sure: true };
+}
 
 /**
  * The note that tells someone's birthday: "Leo's birthday", by the first name, or by the whole one when two people share

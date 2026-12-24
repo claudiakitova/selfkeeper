@@ -134,6 +134,21 @@ test('a name is enough for a birthday, and what is not read as one is not promis
   assert.ok(!saysBirthday(birthdayTitle('leo, my husband'), []));
 });
 
+test('what I wrote down under my question is said by itself, never my question again', async () => {
+  const say = async (notes: Note[], question: string, mine: Mine = {}) => {
+    const reply = await withNotes(notes, mine).ask(question);
+    return reply.kind === 'answer' ? reply.say : reply.kind;
+  };
+  assert.equal(await say([note('1994', 'When did I learn to swim')], 'When did I learn to swim?'), 'In 1994.');
+  assert.equal(await say([note('1996-07', 'When did I learn to swim', 'At the lake with Grandpa.')], 'when did i learn to swim'), 'In Jul 1996: At the lake with Grandpa.');
+  assert.equal(await say([note(today, 'What is my blood type', 'A positive')], "What's my blood type?"), 'A positive.');
+  assert.equal(await say([note('2026-12-01', 'Where is the spare key', 'In the blue box'), note(today, 'Where is the spare key', 'Anna has it')], 'Where is the spare key?'), 'Anna has it.');
+  assert.equal(await say([note(today, 'Какая у меня группа крови', 'Вторая')], 'Какая у меня группа крови?'), 'Вторая.');
+  assert.notEqual(await say([note('1994', 'When did I learn to swim')], 'When did I learn to swim?', { 'care:1994': 'yes' }), 'In 1994.');
+  // another question is not this one
+  assert.doesNotMatch(await say([note(today, 'What is my blood type', 'A positive')], 'What is my shoe size?'), /positive/);
+});
+
 test('a note with only a year is told with "in", not "on"', async () => {
   const { life, files, ask } = withNotes([note('1994', 'Learned to swim')]);
   assert.match(JSON.stringify(await ask('When did I learn to swim?')), /"say":"In 1994/);
