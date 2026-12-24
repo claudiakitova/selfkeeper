@@ -8,7 +8,8 @@ Selfkeeper doesn't collect any information about you. It works on your computer,
 
 - the folder of exports you choose: photos, chats, posts, calendars, health records and whatever else you put there
 - if you turn on Watch my Downloads folder: the names of the files there and the lists of files inside zips, to find your exports
-- if you use the iPhone backup: your messages, WhatsApp chats and calls, and your photos if you choose them. If the backup is encrypted, you type its password, and Selfkeeper doesn't save it.
+- if you use the iPhone backup: your messages, WhatsApp chats, calls and contacts (for the names in your messages), and your photos if you choose them. If the backup is encrypted, you type its password, and Selfkeeper doesn't save it.
+- on a Mac, if you press Copy next to Messages on this Mac: the messages and calls kept there, and your contacts for the names
 
 Your exports can hold sensitive things, such as moods, sleep, period dates and other people's messages. Selfkeeper reads them to show them to you on your page and to answer your questions.
 
@@ -16,8 +17,8 @@ Your exports can hold sensitive things, such as moods, sleep, period dates and o
 
 Everything is on your computer:
 
-- your page, my-life.html, next to your exports folder
-- what an iPhone backup or your Downloads folder gave, in your exports folder, when you press the button for it
+- your page, my-life.html, next to your exports folder, or in Documents if it can't be saved there
+- what an iPhone backup, Messages on a Mac or your Downloads folder gave, in your exports folder, when you press the button for it
 - if you use Find faces: the faces it found, the numbers it compares them by, and the names you gave them, in the file lifekeeper-faces.sqlite3 next to your exports folder
 - if you use Send to my phone: the file it offers, my-life.selfkeeper.json, next to your page
 - in your computer's folder for app data: which folder you chose, which services you asked for your data and when, and the two models for finding faces
