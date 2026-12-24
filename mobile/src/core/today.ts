@@ -245,7 +245,8 @@ export const AHEAD = 14;
  * (kin.ts). A gone person's birthday is a quiet day (thisday.ts), not a reminder. When a family word may mean several
  * people and one of them has died, it is left out too: saying nothing costs less than that reminder. Nothing from a
  * year or month I handle with care: no anniversary found in it, no plan in it, and a birthday found only there doesn't
- * open that day. `replies` and `me` are for birthdays; `dates` is yearlyDates when it was already worked out.
+ * open that day. `replies` and `me` are for birthdays; `dates` is yearlyDates when it was already worked out; `limit` is the
+ * last day that counts, two weeks from now when Today asks, the end of a month when I ask what it will be like (asked.ts).
  */
 export function upcoming(
   life: Life,
@@ -255,8 +256,8 @@ export function upcoming(
   me: Set<string> = new Set(),
   dates: Coming[] = yearlyDates(life, today, replies, me),
   mine: Mine = {},
+  limit = addDays(today, AHEAD),
 ): Coming[] {
-  const limit = addDays(today, AHEAD);
   const items: (Coming & { at: string })[] = [];
   const meant = whoIsMeant(life.people, mine, (name) => personNamed(life.people, name));
   const seen = new Set<string>(); // one person's birthday on one day, once, however my lines name them

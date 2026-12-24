@@ -21,6 +21,7 @@ import { mineKey, said, saidUnder, type Mine } from './mine.ts';
 import { moodSaid, moodsOf } from './moods.ts';
 import { calledNames, phoneOf, theirWords, warmth } from './people.ts';
 import { theirDay, type TheirDay } from './theirday.ts';
+import type { Coming } from './today.ts';
 import type { KeptKind } from './me.ts';
 import { aboutTheApp, asksForHelpNow, whatTheyHad } from './theapp.ts';
 import type { Ahead, Guess, KeptSoFar } from './ahead.ts';
@@ -56,6 +57,8 @@ export type LeadLife = {
   guessed?: () => Ahead;
   /** the same about one month still to come: "2027-02" */
   guessedAt?: (month: string) => Guess[];
+  /** birthdays and anniversaries between two days still to come (today.ts: upcoming), no plans among them */
+  coming?: (from: string, until: string) => Coming[];
   /** what I was already told when I asked for something I forgot (known.ts: forgotten) */
   told?: Told;
   /** the day the guesses start from, when it isn't today (ahead.ts: guessingDay) */

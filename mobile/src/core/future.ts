@@ -14,6 +14,7 @@ import { myBirthYear } from './known.ts';
 import type { LeadLife, Reply } from './lead.ts';
 import { namedPlainly } from './meant.ts';
 import { inCare, namesGone } from './thisday.ts';
+import type { Coming } from './today.ts';
 import * as ru from './words.ts';
 
 /** The guesses about the year ahead, worked out when a question needs them. */
@@ -323,6 +324,15 @@ function aboutEve(guesses: Guess[], life: LeadLife, russian: boolean): { say: st
   return { say, fair: russian ? `верно в ${right} из последних ${of} лет` : fairWords({ right, of }, true).toLowerCase() };
 }
 
+/** The birthdays and anniversaries of a time ahead, which are no guess: "Anna's birthday is on March 13." */
+function certain(coming: Coming[], russian: boolean): string {
+  const of = (day: string) => (russian ? `${Number(day.slice(8, 10))} ${ru.OF_MONTHS[Number(day.slice(5, 7)) - 1]}` : `${MONTH_NAMES[Number(day.slice(5, 7)) - 1]} ${Number(day.slice(8, 10))}`);
+  const some = coming.flatMap(({ day, text, who, person, birthday }) => (day ? [{ on: of(day), text, birthday, name: person ?? who }] : []));
+  if (!some.length) return '';
+  if (!russian) return `${capital(joined(some.map(({ text, on }) => `${text} is on ${on}`)))}.`;
+  return some.map(({ text, on, birthday, name }) => (birthday && name ? `День рождения: ${ru.personRu(name)}, ${on}.` : `${on}: ${text}.`)).join(' ');
+}
+
 /** What a month will probably be like: one thing I couldn't have said myself, then at least how much of each kind. Null when
  * there is no guess about it. */
 function aboutMonth(guesses: Guess[], life: LeadLife, russian: boolean): { say: string; fair: string } | null {
@@ -549,8 +559,11 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
   if (soon && !names && (on || next || like || YEAR_LIKE.test(q) || OF_MINE.test(q)) && !MANY.test(q) && (soon.eve || !WHO.test(q)) && !TRAVEL.test(q)) {
     const lines = planned(life, null, soon);
     const guess = soon.eve ? aboutEve(inTime, life, russian) : aboutMonth(inTime, life, russian);
-    if (lines.length && !(like && guess)) return answer(russian ? 'Вот что записано на потом.' : 'This is what I wrote down for later.', null, lines);
-    if (guess) return answer(`${aMonthAtATime}${guess.say}`, guess.fair, lines);
+    const sure = certain(life.coming?.(soon.from, soon.until) ?? [], russian);
+    const first = sure ? `${sure} ` : '';
+    if (lines.length && !(like && guess)) return answer(`${first}${russian ? 'Вот что записано на потом.' : 'This is what I wrote down for later.'}`, null, lines);
+    if (guess) return answer(`${first}${aMonthAtATime}${guess.say}`, guess.fair, lines);
+    if (sure) return { kind: 'answer', say: sure, from: 'data', lines: [], rest: [], sure: true };
     return { kind: 'unknown', why: russian ? `На ${soon.ru} пока ничего не записано, и догадки у меня нет.` : `I haven't written anything down for ${soon.en}, and I have no guess for it.`, rest: [], sure: true, plan: soon.month ?? soon.from };
   }
 

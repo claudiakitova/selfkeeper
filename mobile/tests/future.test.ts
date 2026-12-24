@@ -281,9 +281,13 @@ test('what a month will be like, next month or any other', async () => {
     const reply = await ask(question);
     assert.ok(reply.kind === 'answer' && reply.from === 'guess' && reply.say === JANUARY && reply.fair === 'right about 8 times in 10' && reply.open === 'ahead', `${question} ${JSON.stringify(reply).slice(0, 300)}`);
   }
-  for (const [question, month] of [['What will February be like?', 'February'], ['What will May bring?', 'May'], ['What does March look like?', 'March']] as const) {
+  // the birthdays in it come first: they are certain
+  for (const [question, first] of [
+    ['What will February be like?', 'In February, Anna '], ['What will May bring?', "Mom's birthday is on May 9. In May, Anna "], ['What does March look like?', "Anna's birthday is on March 13. In March, Anna "],
+    ['Каким будет март?', 'День рождения: Anna Berg, 13 марта. В марте 2027 среди двух людей'], ['Что будет в мае?', 'День рождения: мама, 9 мая. В мае 2027 '],
+  ] as const) {
     const reply = await ask(question);
-    assert.ok(reply.kind === 'answer' && reply.say.startsWith(`In ${month}, Anna `), `${question} ${JSON.stringify(reply).slice(0, 200)}`);
+    assert.ok(reply.kind === 'answer' && reply.say.startsWith(first), `${question} ${JSON.stringify(reply).slice(0, 200)}`);
   }
   for (const question of ['Каким будет январь?', 'Каким будет следующий месяц?', 'Чего ждать от января?', 'Что будет в январе?', 'Предскажи мой январь']) {
     const reply = await ask(question);
@@ -315,16 +319,17 @@ test('what a month will be like, next month or any other', async () => {
 });
 
 test('a season, the next few months and half a year are told by their first month', async () => {
-  for (const [question, month] of [
-    ['What will this summer be like?', 'June'], ['What will spring be like?', 'March'], ['What will the fall of 2027 be like?', 'September'], ['How will this winter go?', 'January'], ['What will next winter be like?', 'December'],
-    ['What will the next three months be like?', 'January'], ['What do the next months look like?', 'January'], ['What will the second half of 2027 be like?', 'July'], ['What will the rest of the year be like?', 'December'],
+  for (const [question, month, sure] of [
+    ['What will this summer be like?', 'June', "Grandpa's birthday is on June 18. "], ['What will spring be like?', 'March', "Anna's birthday is on March 13 and Mom's birthday is on May 9. "], ['What will the fall of 2027 be like?', 'September', ''],
+    ['How will this winter go?', 'January', ''], ['What will next winter be like?', 'December', ''], ['What will the next three months be like?', 'January', "Anna's birthday is on March 13. "], ['What do the next months look like?', 'January', "Anna's birthday is on March 13. "],
+    ['What will the second half of 2027 be like?', 'July', ''], ['What will the rest of the year be like?', 'December', ''],
   ] as const) {
     const reply = await ask(question);
-    assert.ok(reply.kind === 'answer' && reply.from === 'guess' && reply.say.startsWith(`I guess a month at a time. In ${month}, Anna will probably be first or second`), `${question} ${JSON.stringify(reply).slice(0, 220)}`);
+    assert.ok(reply.kind === 'answer' && reply.from === 'guess' && reply.say.startsWith(`${sure}I guess a month at a time. In ${month}, Anna will probably be first or second`), `${question} ${JSON.stringify(reply).slice(0, 260)}`);
   }
   for (const question of ['Что будет летом?', 'Каким будет моё лето 2027?', 'Чего ждать от лета?']) {
     const reply = await ask(question);
-    assert.ok(reply.kind === 'answer' && reply.say.startsWith('Я угадываю по одному месяцу. В июне 2027 среди двух людей'), `${question} ${JSON.stringify(reply).slice(0, 220)}`);
+    assert.ok(reply.kind === 'answer' && reply.say.startsWith('День рождения: дедушка, 18 июня. Я угадываю по одному месяцу. В июне 2027 среди двух людей'), `${question} ${JSON.stringify(reply).slice(0, 260)}`);
   }
   assert.deepEqual([soonAsked('this summer', '2026-12-24')?.from, soonAsked('this summer', '2027-07-10')?.from, soonAsked('next summer', '2027-07-10')?.from, soonAsked('this summer', '2027-07-10')?.month], ['2027-06-01', '2027-07-10', '2028-06-01', '2027-08']);
   assert.deepEqual([soonAsked('winter', '2026-12-24')?.en, soonAsked('winter', '2027-02-20')?.month, soonAsked('winter', '2027-03-01')?.from], ['winter 2026–2027', '2027-02', '2027-12-01']);
@@ -401,7 +406,7 @@ test('the guesses I kept are told until they are over, and then the next month i
   const some = Array<string>(9).fill('Predict something about me');
   for (const [today, over, next] of [['2027-02-10', ['January'], 'March'], ['2027-07-10', ['January', 'February', 'June'], 'August'], ['2027-12-10', ['January', 'November'], 'January']] as const) {
     const [month, how, year, ...told] = await asked(today, ['What will next month be like?', 'How many steps will I walk next month?', 'What will my 2027 be like?', ...some]);
-    assert.ok(month.startsWith(`In ${next}, Anna `), month);
+    assert.ok(month.startsWith(`${next === 'March' ? "Anna's birthday is on March 13. " : ''}In ${next}, Anna `), month);
     if (today < '2027-12') assert.equal(how, `I'll walk at least 5,500 steps a day in ${next}.`); // her steps end more than a year before January 2028
     assert.ok(year.startsWith("In 2027 I'll probably still be writing to 5 of the 6"));
     // "January 2026" is what a month is held against
@@ -476,7 +481,13 @@ test('what I wrote down for later comes first, and never from a time in care', a
   assert.equal((await ask('What do I have planned?')).kind, 'unknown');
 });
 
-test('someone who has died is in no guess', async () => {
+test('someone who has died is in no guess, and their birthday is no date to look forward to', async () => {
+  for (const mark of ['gone', 'quiet']) {
+    const june = await asker({ [`person:Grandpa:${mark}`]: 'yes' })('What will June be like?');
+    assert.ok(june.kind === 'answer' && june.say.startsWith('In June, Anna '), JSON.stringify(june).slice(0, 200));
+    const spring = await asker({ [`person:Anna Berg:${mark}`]: 'yes' })('What will spring be like?');
+    assert.ok(spring.kind === 'answer' && spring.say.startsWith("Mom's birthday is on May 9. I guess a month at a time. ") && !spring.say.includes('Anna'), JSON.stringify(spring).slice(0, 200));
+  }
   const gone = asker({ 'person:Nina Vogel:gone': 'yes' });
   const who = await gone('Who will I still be writing to next year?');
   assert.ok(who.kind === 'answer' && !who.say.includes('Nina'));
