@@ -1,0 +1,22 @@
+name: mac-safari
+# Temporary: does Safari draw the page Selfkeeper makes? packaging/mac-store/tools/safari has the scripts.
+on:
+  push:
+    branches: [mac-app-store]
+    paths: [".github/workflows/mac-safari.yml", "packaging/mac-store/tools/safari/**"]
+permissions:
+  contents: read
+jobs:
+  safari:
+    runs-on: macos-26
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q pillow pyobjc-framework-ApplicationServices pyobjc-framework-Quartz pyobjc-framework-Cocoa
+      - run: sw_vers; defaults read /Applications/Safari.app/Contents/Info CFBundleShortVersionString; system_profiler SPDisplaysDataType | grep -iE "chipset|resolution|metal" || true
+      - run: python -u packaging/mac-store/tools/safari/look.py pictures
+      - if: always()
+        run: |
+          cd pictures; for p in *.png; do sips -s format jpeg -s formatOptions 50 "$p" --out "${p%.png}.jpg" >/dev/null; base64 -i "${p%.png}.jpg" | tr -d '\n' | fold -w 6000 | sed "s/^/PICTURE ${p%.png} /"; echo; done
