@@ -6,12 +6,12 @@ import { aboutLines, bornYear, draftAbout, fileNotes, myPeopleList, type AboutLi
 import { answer, asking, type Answer, type Entry } from './ask.ts';
 import { birthdayTold } from './answers.ts';
 import { aheadNow, keptSoFar, lookAtMonth, monthly, yearAhead, yearShown, type Ahead, type Ends, type Guess } from './ahead.ts';
-import { danger } from './danger.ts';
+import { danger, hurtBy } from './danger.ts';
 import { daysWithSomething, dayView } from './day.ts';
 import { direct } from './direct.ts';
 import { aboutFuture, elsewhere } from './future.ts';
 import { ageThen, titlesOf } from './known.ts';
-import { lead, leadAtOnce, type LeadLife, type Reply } from './lead.ts';
+import { help, lead, leadAtOnce, type LeadLife, type Reply } from './lead.ts';
 import type { Life, Note } from './life.ts';
 import { lookBack, type LookedBack } from './lookback.ts';
 import { keptKinds } from './me.ts';
@@ -134,6 +134,8 @@ function about(question: string, at: LeadLife): { place: string | null; person: 
 /** The answer to a question with no AI, and what is said first. `before` is the question asked just before it. `meant` is the question with the names as my chats have
  * them, for a model to be asked with. */
 export async function firstAnswer(question: string, at: LeadLife, before?: string): Promise<{ meant: string; matches: Answer; reply: Reply }> {
+  // words that may mean I'm in danger are read as typed, before a name is put in: «папа бьёт маму»
+  if (danger(question)) return { meant: question, matches: { kind: 'nothing' }, reply: help(at, marksOf(at.mine), hurtBy(question)) };
   const marks = { ...marksOf(at.mine), cut: at.cut, missing: (russian: boolean) => elsewhere(at, russian) };
   // words that may mean I'm in danger are read as typed, with nothing put in and nothing taken out
   const typed = danger(question) ? question : direct(question);

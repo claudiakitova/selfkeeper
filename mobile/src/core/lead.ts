@@ -12,7 +12,7 @@
 
 import { asking, careHidden, inRussian, linesWith, monthNumber, stem, timesIn, words, type Answer, type Asking, type Entry, type Marks, type Time } from './ask.ts';
 import { myPeopleList } from './about.ts';
-import { danger } from './danger.ts';
+import { danger, hurtBy } from './danger.ts';
 import { caredBy, daysOf, touchesCare, type Dated } from './care.ts';
 import { when } from './dates.ts';
 import type { DayView } from './day.ts';
@@ -115,7 +115,7 @@ export type Reply =
   | { kind: 'unknown'; why: string; rest: Entry[]; tell?: string; sure?: true; plan?: string; noteOn?: string; more?: true }
   /** words that may mean someone is in danger (danger.ts): how to reach a person now, and nothing beside it. `call` are
    * my people with a number I typed, the ones I chose first; `near` are people I could write to when no one has one */
-  | { kind: 'help'; call: { name: string; number: string }[]; near: string[] }
+  | { kind: 'help'; call: { name: string; number: string }[]; near: string[]; /** someone hurts me: nobody of mine is named, and the lines are for that */ hurt?: true }
   /** a feeling or a name alone: one kind line (theirs, or a note of mine), and the people I could write to */
   | { kind: 'held'; quote: Quote | null; note: string | null; writeTo: string[]; open?: boolean };
 
@@ -460,9 +460,10 @@ export function writeTo(life: Pick<LeadLife, 'people' | 'mine'>, marks: Marks, l
 }
 
 /** Who I can reach now: up to three people whose number I typed (never someone who has died or that I keep out of
- * Today), and when there are none, two people I could write to. My people come first, in the order Me and the hard day
+ * Today), and when there are none, two people I could write to. Nobody when someone `hurt`s me: it may be one of them. My people come first, in the order Me and the hard day
  * show them (about.ts: myPeopleList), then the others, the latest I wrote with first. */
-export function help(life: Pick<LeadLife, 'people' | 'mine' | 'months' | 'today'>, marks: Marks): Extract<Reply, { kind: 'help' }> {
+export function help(life: Pick<LeadLife, 'people' | 'mine' | 'months' | 'today'>, marks: Marks, hurt = false): Extract<Reply, { kind: 'help' }> {
+  if (hurt) return { kind: 'help', call: [], near: [], hurt };
   const mine = myPeopleList({ months: life.months ?? new Map(), people: life.people as Life['people'] }, life.mine, life.today)
     .filter((person) => !person.gone && !marks.gone.has(person.name) && !marks.quiet.has(person.name))
     .map((person) => person.name);
@@ -787,7 +788,7 @@ function quotes(sentence: string, entry: Entry): boolean {
 /** What is answered with no search at all, or null: words that need a person now, my name, who I am, my age,
  * something I may have forgotten, a question about Selfkeeper itself, and a feeling, which is held. */
 export function leadAtOnce(given: string, life: LeadLife, marks: Marks): Reply | null {
-  if (danger(given) || aboutLiving(given) || asksForHelpNow(given)) return help(life, marks);
+  if (danger(given) || aboutLiving(given) || asksForHelpNow(given)) return help(life, marks, hurtBy(given));
   const told = atOnce(given, life, marks, () => ownOf(life.found), phrase) ?? aboutTheApp(given, life.android) ?? (life.kept ? whatTheyHad(given, life.kept) : null);
   if (told) return told;
   return isFeeling(given) ? { kind: 'held', ...holding(life, marks), writeTo: writeTo(life, marks) } : null;
@@ -840,7 +841,7 @@ function fits(q: Asking, look: Set<string>[], given: string, life: LeadLife): (e
  * 8. the closest line that isn't a count, when it's close enough; else "I don't know yet".
  */
 export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Reply {
-  if (danger(given) || aboutLiving(given)) return help(life, marks);
+  if (danger(given) || aboutLiving(given)) return help(life, marks, hurtBy(given));
   if (a.kind === 'written') return { kind: 'written' };
   const russian = inRussian(given);
   const q = asking(life.found, given, life.today);
