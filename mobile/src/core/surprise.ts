@@ -13,6 +13,7 @@ import { hurts } from './gentle.ts';
 import type { Life, MonthView } from './life.ts';
 import type { LeadLife, Reply } from './lead.ts';
 import type { Mine } from './mine.ts';
+import { CHATS } from './newer.ts';
 import type { FileLife } from './readers.ts';
 import { HEAVY, inCare, namesGone, speaksToday } from './thisday.ts';
 import { lowMonths } from './well.ts';
@@ -33,7 +34,7 @@ export type Surprise = {
   who: string | null;
 };
 type LifeRead = Pick<Life, 'months' | 'people' | 'trips'>;
-type FilesRead = Pick<FileLife, 'sent' | 'steps' | 'replies' | 'moods'>;
+type FilesRead = Pick<FileLife, 'sent' | 'steps' | 'replies' | 'moods'> & Partial<Pick<FileLife, 'held'>>;
 
 /** How many times the usual month, and by how much at least: steps change far less from month to month. */
 const FAR: Record<Of, number> = { photos: 1.6, sent: 1.6, steps: 1.15 };
@@ -53,6 +54,26 @@ const strange = ({ what, n, usual }: Much): number => Math.log(n / Math.max(usua
 /** Whether something I named that month is heavy: a note's title or a calendar entry about a death, a hospital, words that
  * hurt. In all I wrote in a month there is nearly always one such word, so that would leave no month at all. */
 const heavy = (month: MonthView): boolean => [...month.notes.map(({ title }) => title), ...month.calendar.map(([, text]) => text)].some((text) => HEAVY.test(text) || hurts(text));
+
+/** A month nothing brings up by itself: in a time I handle with care, one of my lowest by my moods, or with a heavy note or
+ * calendar entry. */
+export function hardMonth(life: Pick<Life, 'months'>, files: Pick<FileLife, 'moods'>, mine: Mine, month: string, low = lowMonths(files.moods)): boolean {
+  const view = life.months.get(month);
+  return inCare(mine, month) || low.has(month) || (!!view && heavy(view));
+}
+
+/** How much of a month's messages is from services that were here all twelve months before it, from 0 to 1. My phone's own
+ * may begin in November only because I brought them in from there, and that is nothing to be surprised at. */
+function longHere({ held }: FilesRead, month: string): number {
+  let [all, fresh] = [0, 0];
+  for (const [what, { first, months }] of held ?? []) {
+    if (!CHATS.has(what)) continue;
+    const n = months.get(month) ?? 0;
+    all += n;
+    if (ord(first.slice(0, 7)) > ord(month) - BEFORE) fresh += n;
+  }
+  return all ? 1 - fresh / all : 1;
+}
 
 /** The one person most of a month's messages above the usual were with, or null when it was nobody in particular. */
 function whoWith(life: LifeRead, month: string): string | null {
@@ -75,20 +96,20 @@ export function surprises(life: LifeRead, files: FilesRead, mine: Mine, today: s
       const before = Array.from({ length: BEFORE }, (_, i) => values?.get(monthOf(ord(month) - 1 - i)));
       if (!before.every((one): one is number => typeof one === 'number')) continue;
       const usual = middle(before);
-      if (n > Math.max(...before) && n >= usual * FAR[what] && n - usual >= LEAST[what]) found.set(month, [...(found.get(month) ?? []), { what, n, usual }]);
+      const known = what === 'sent' ? n * longHere(files, month) : n;
+      if (known > Math.max(...before) && known >= usual * FAR[what] && known - usual >= LEAST[what]) found.set(month, [...(found.get(month) ?? []), { what, n, usual }]);
     }
   }
   const low = lowMonths(files.moods);
   const out: Surprise[] = [];
   for (const [month, all] of found) {
-    const view = life.months.get(month);
-    if (inCare(mine, month) || low.has(month) || (view && heavy(view))) continue;
+    if (hardMonth(life, files, mine, month, low)) continue;
     const who = all.some(({ what }) => what === 'sent') ? whoWith(life, month) : null;
     // so many messages with someone I marked gone or quiet are not brought up
     const much = (who && !speaksToday(mine, who) ? all.filter(({ what }) => what !== 'sent') : all).sort((a, b) => strange(b) - strange(a));
     if (!much.length) continue;
     const trips = life.trips.filter(({ start, end }) => start.slice(0, 7) <= month && end.slice(0, 7) >= month);
-    const note = view?.notes.find(({ title }) => title && !namesGone(mine, title))?.title ?? null;
+    const note = life.months.get(month)?.notes.find(({ title }) => title && !namesGone(mine, title))?.title ?? null;
     out.push({ month, much, places: [...new Set(trips.flatMap(({ places }) => places))], note: trips.length ? null : note, who: much.some(({ what }) => what === 'sent') ? who : null });
   }
   return out.sort((a, b) => strange(b.much[0]) - strange(a.much[0]) || (a.month < b.month ? 1 : -1));

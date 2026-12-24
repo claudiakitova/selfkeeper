@@ -4,13 +4,13 @@
 // guesses: from then on the page shows those, and says which came true as newer data comes in. The chance beside a
 // person is about a habit, and the page says so. Worked out a moment after the page opens, so it opens at once.
 
-import { Stack } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import {
   aroundWords, bigWords, called, cameTrue, chanceWords, COUNTED, fairWords, goingOn, guessingDay, guessWords, howMany, keptFor, keptWords,
-  lookAhead, lowWords, NEEDED, outOfTen, soFar, stayed, stayedWords, WITHOUT_IT, yearAhead, yearShown, yearsToShow, type Ahead, type Fair, type Guess, type What,
+  lookAhead, lowWords, monthly, monthOver, monthsKept, overWords, NEEDED, outOfTen, soFar, stayed, stayedWords, WITHOUT_IT, yearAhead, yearShown, yearsToShow, type Ahead, type Fair, type Guess, type What,
 } from '../../../core/ahead.ts';
 import { MONTH_NAMES, SHORT, monthTitle, thousands, when } from '../../../core/dates.ts';
 import type { Life } from '../../../core/life.ts';
@@ -20,16 +20,19 @@ import { goTo } from '../../../ui/go';
 import { Button, Card, Icon, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { Bar, Choice, Choices, Fold, Section, useLargeText } from '../../../ui/me/parts';
+import { nextMonthDay, useNextMonth } from '../../../ui/me/useNextMonth';
 import { Loading } from '../../../ui/start';
 import { useColors } from '../../../ui/theme';
 
 const FIRST = 8; // how many people show before "Show all"
 
 export default function MyYearAhead() {
-  const { life, files, ends, mine, setMine, source, today } = useLife();
+  const { life, files, ends, mine, setMine, source, today, later: put, putOff } = useLife();
+  useNextMonth();
   const day = life ? guessingDay(today, source === 'sample', life.people) : today;
   const [chosen, setChosen] = useState<string | null>(null);
-  const year = chosen ?? yearShown(mine, day);
+  const asked = useLocalSearchParams<{ month?: string }>().month; // a month Today told about: in January, one of last year
+  const year = chosen ?? (asked && keptFor(mine, asked.slice(0, 4)) ? asked.slice(0, 4) : yearShown(mine, day));
   const years = yearsToShow(mine, day);
   const kept = useMemo(() => keptFor(mine, year), [mine, year]);
   const unseen = useMemo(() => (life ? lately(life, files, mine, day) : []), [life, files, mine, day]);
@@ -39,6 +42,14 @@ export default function MyYearAhead() {
     const wait = setTimeout(() => setFresh(lookAhead(life, files, mine, day, ends)), 0);
     return () => clearTimeout(wait);
   }, [life, files, ends, mine, day, kept]);
+  // the single months I have guesses for: one kept with the year, and one kept before each month after it
+  const months = useMemo(() => (kept ? monthsKept(mine, year) : []), [mine, year, kept]);
+  const [monthChosen, setMonthChosen] = useState<string | null>(asked ?? null);
+  // seen here, so Today needn't say it: how the month that is over went
+  const over = useMemo(() => (life && kept ? monthOver(mine, life, files, day, ends) : null), [life, files, ends, mine, day, kept]);
+  useEffect(() => {
+    if (over && !((put.ahead ?? '') > day)) putOff('ahead', nextMonthDay(day));
+  }, [over, put, day, putOff]);
   const [again, setAgain] = useState(false);
   const [all, setAll] = useState(false);
   const large = useLargeText();
@@ -65,13 +76,63 @@ export default function MyYearAhead() {
   const low = ahead.stay && people.length ? lowWords(ahead.stay) : null;
   const before = stayedWords(ahead.stay?.all);
   const about = Math.round(people.reduce((sum, { chance }) => sum + chance, 0));
+  const shown = months.find(({ month }) => month === monthChosen) ?? months.find(({ month }) => month === day.slice(0, 7)) ?? months[months.length - 1];
+  const guesses = shown ? [...ahead.guesses.filter((g) => !monthly(g)), ...shown.guesses] : ahead.guesses;
   const dates = ahead.guesses.filter((g) => g.kind === 'round').sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
   const eve = ahead.guesses.filter((g) => g.kind === 'eve' || g.kind === 'eveWith');
-  const month = ahead.guesses.filter((g) => g.kind === 'first' || g.kind === 'two' || g.kind === 'back');
+  const month = guesses.filter((g) => g.kind === 'first' || g.kind === 'two' || g.kind === 'back');
   const counted = (Object.keys(COUNTED) as What[])
-    .map((what) => ({ what, of: ahead.guesses.filter((g) => 'what' in g && g.what === what) }))
+    .map((what) => ({ what, of: guesses.filter((g) => 'what' in g && g.what === what).sort((a, b) => Number(a.kind === 'year') - Number(b.kind === 'year')) }))
     .filter(({ of }) => of.length);
-  const monthName = MONTH_NAMES[Number(ahead.month.slice(5, 7)) - 1];
+  const monthName = MONTH_NAMES[Number((shown?.month ?? ahead.month).slice(5, 7)) - 1];
+
+  const later = months.filter((one) => one.month !== ahead.month).flatMap((one) => one.guesses); // kept after the year's, month by month
+  // how the month shown went, once it is over
+  const known = (shown?.guesses ?? []).map(came).filter((was) => was !== null);
+  const went = shown && shown.month < day.slice(0, 7) && known.length ? `${overWords({ month: shown.month, right: known.filter(Boolean).length, of: known.length })}.` : '';
+  // one month: the guesses about it, and how much of everything; first on the page when I came for that month
+  const here = !!asked && months.some((one) => one.month === asked);
+  const aMonth = (
+    <>
+      {months.length > 1 ? (
+        <>
+          <Section>Month by month</Section>
+          <Choices pick>
+            {months.map(({ month: each }) => (
+              <Choice key={each} title={MONTH_NAMES[Number(each.slice(5, 7)) - 1]} on={each === shown?.month} onPress={() => setMonthChosen(each)} />
+            ))}
+          </Choices>
+          {shown && (went || shown.on !== kept?.on) ? (
+            <T kind="small" soft>
+              {[shown.on === kept?.on ? '' : `Guessed on ${when(shown.on)}, before ${monthName} began.`, went].filter(Boolean).join(' ')}
+            </T>
+          ) : null}
+        </>
+      ) : null}
+      {month.length ? <Section>{`My ${monthName}`}</Section> : null}
+      {month.map((guess) => (
+        <OneGuess key={guess.kind} big={bigWords(guess, life.people)} words={guessWords(guess, life.people)} score={guess.score} came={came(guess)} />
+      ))}
+
+      {counted.length ? <Section>How much of everything</Section> : null}
+      {counted.map(({ what, of }) => (
+        <Card key={what} style={{ gap: 12 }}>
+          <T kind="subheading" header>{COUNTED[what][0].toUpperCase() + COUNTED[what].slice(1)}</T>
+          <View style={{ flexDirection: large ? 'column' : 'row', gap: 14 }}>
+            {of.map((guess) => (
+              <View key={guess.kind} accessible accessibilityLabel={`${guessWords(guess, life.people)} ${fairWords(guess.score)}.${cameWords(came(guess))}`} style={{ flex: large ? undefined : 1, gap: 4 }}>
+                <T kind="tiny" soft>{guess.kind === 'year' ? `All of ${year}` : guess.kind === 'than' ? `Than ${SHORT[Number(guess.at.slice(5, 7)) - 1]} ${Number(guess.at.slice(0, 4)) - 1}` : `In ${monthName}`}</T>
+                <Big small>{bigWords(guess, life.people)}</Big>
+                <Dots score={guess.score} />
+                <T kind="tiny" soft>{guess.kind === 'year' ? `${thousands(guess.past)} in my last 12 months` : guess.kind === 'than' ? `it was ${thousands(guess.before)}` : 'or more'}</T>
+                <Came was={came(guess)} />
+              </View>
+            ))}
+          </View>
+        </Card>
+      ))}
+    </>
+  );
 
   return (
     <Screen padTop={false}>
@@ -91,7 +152,7 @@ export default function MyYearAhead() {
         <Card tint="note">
           <T kind="subheading">{`Kept on ${when(kept.on)}`}</T>
           <T kind="small">
-            {`${soFar([...ahead.guesses.map(came), ...people.map(({ name }) => stayed(name, year, life, day, ends))])} Newer chats, photos and steps open the rest.`}
+            {`${soFar([...ahead.guesses.map(came), ...later.map(came), ...people.map(({ name }) => stayed(name, year, life, day, ends))])} Newer chats, photos and steps open the rest.${day.slice(0, 7) < `${year}-12` ? ' Before each month begins, my digital self adds its guesses about it.' : ''}`}
           </T>
         </Card>
       ) : (
@@ -100,6 +161,8 @@ export default function MyYearAhead() {
           <Button title="Keep these guesses" icon="lock" onPress={() => setMine(mineKey.ahead(year), keptWords(ahead, day))} />
         </Card>
       )}
+
+      {here ? aMonth : null}
 
       {eve.length ? <Section>{"New Year's Eve"}</Section> : null}
       {eve.map((guess) => (
@@ -140,28 +203,7 @@ export default function MyYearAhead() {
         <OneGuess key={guessWords(guess, life.people)} over={aroundWords(guess.at, year)} big={bigWords(guess, life.people)} words={guessWords(guess, life.people)} score={guess.score} came={came(guess)} />
       ))}
 
-      {month.length ? <Section>{`My ${monthName}`}</Section> : null}
-      {month.map((guess) => (
-        <OneGuess key={guess.kind} big={bigWords(guess, life.people)} words={guessWords(guess, life.people)} score={guess.score} came={came(guess)} />
-      ))}
-
-      {counted.length ? <Section>How much of everything</Section> : null}
-      {counted.map(({ what, of }) => (
-        <Card key={what} style={{ gap: 12 }}>
-          <T kind="subheading" header>{COUNTED[what][0].toUpperCase() + COUNTED[what].slice(1)}</T>
-          <View style={{ flexDirection: large ? 'column' : 'row', gap: 14 }}>
-            {of.map((guess) => (
-              <View key={guess.kind} accessible accessibilityLabel={`${guessWords(guess, life.people)} ${fairWords(guess.score)}.${cameWords(came(guess))}`} style={{ flex: large ? undefined : 1, gap: 4 }}>
-                <T kind="tiny" soft>{guess.kind === 'year' ? `All of ${year}` : guess.kind === 'than' ? `Than ${SHORT[Number(guess.at.slice(5, 7)) - 1]} ${Number(guess.at.slice(0, 4)) - 1}` : `In ${monthName}`}</T>
-                <Big small>{bigWords(guess, life.people)}</Big>
-                <Dots score={guess.score} />
-                <T kind="tiny" soft>{guess.kind === 'year' ? `${thousands(guess.past)} in my last 12 months` : guess.kind === 'than' ? `it was ${thousands(guess.before)}` : 'or more'}</T>
-                <Came was={came(guess)} />
-              </View>
-            ))}
-          </View>
-        </Card>
-      ))}
+      {here ? null : aMonth}
 
       <Unseen months={unseen} people={life.people} />
 

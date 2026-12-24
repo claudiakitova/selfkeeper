@@ -1,7 +1,7 @@
 // Today: the page for this date. The date, what is next in my calendar and last night (when I turned those on), one
 // memory of this day in another year told whole (a talk with both sides, my own words, or a photo with its place), one
-// line about today that I can write, someone to write to and one question for me, a birthday or a plan in the next two
-// weeks, and where my data ends or that a copy I asked for may be ready. Each part only when it has something. The
+// line about today that I can write, how many guesses about the month that is over came true, someone to write to and
+// one question for me, a birthday or a plan in the next two weeks, and where my data ends or that a copy I asked for may be ready. Each part only when it has something. The
 // list of years is behind "Another year". While my life has no memory to tell yet, the next step in building it stands
 // there instead. A note I just saved shows at the top until I leave. On the dates of someone I marked gone, the page
 // is quiet: only them under the date, and my line.
@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, View } from 'react-native';
 
 import { fileNotes } from '../../../core/about.ts';
+import { monthOver, overWords } from '../../../core/ahead.ts';
 import type { Note } from '../../../core/life.ts';
 import { lastNight, nextPlans } from '../../../core/phone.ts';
 import type { Mine } from '../../../core/mine.ts';
@@ -21,9 +22,12 @@ import { anyoneGone, marksOf, memories, memoryWords, quietDays, weekInOtherYears
 import { holdings } from '../../../core/newer.ts';
 import { putOffUntil, readyLine, round, todayCard, waitingFor, type Round } from '../../../core/renew.ts';
 import { myMessages } from '../../../core/said.ts';
+import { hardMonth } from '../../../core/surprise.ts';
 import { backInTouch, copiesEnd, dataEndLine, dateLabel, greeting, newNote, upcoming, yearlyDates, type Coming } from '../../../core/today.ts';
+import { goTo } from '../../../ui/go';
 import { Card, Label, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
+import { nextMonthDay, useNextMonth } from '../../../ui/me/useNextMonth';
 import { useBegun } from '../../../ui/questions/typing';
 import { Loading } from '../../../ui/start';
 import { BuildingCard, SampleCard } from '../../../ui/today/Building';
@@ -42,6 +46,7 @@ export default function Today() {
   const { life, files, ends: chats, downloads, notes, mine, today, source, access, usesPhotos, photos, checklist, importing, canReadPhotos, startWithPhotos, readAgain, later: put, putOff, phone, opens } =
     useLife();
   const sample = source === 'sample';
+  useNextMonth();
   // the time, for the greeting and what is next, looked at again whenever I come back to the app or to this tab
   const [time, setTime] = useState(() => Date.now());
   const hour = new Date(time).getHours();
@@ -104,6 +109,12 @@ export default function Today() {
 
   const soon = useMemo(() => (life && ready ? upcoming(life, today, 2, myMessages(files), files.me, ready.dates, marks) : []), [life, today, files, ready, marks]);
   const lost = useMemo(() => (life && ready ? backInTouch(life, today, marks, chats, opens) : null), [life, today, ready, marks, chats, opens]);
+  // how the guesses I kept about last month went, once this month has begun, until I've looked (the page puts it off)
+  const guessed = useMemo(() => JSON.stringify(Object.fromEntries(Object.entries(mine).filter(([key]) => key.startsWith('ahead:')))), [mine]);
+  const over = useMemo(() => {
+    const went = life && ready && !sample && !((put.ahead ?? '') > today) ? monthOver({ ...marks, ...(JSON.parse(guessed) as Mine) }, life, files, today, chats) : null;
+    return life && went && !hardMonth(life, files, marks, went.month) ? went : null; // a hard month isn't brought up here
+  }, [life, files, chats, today, ready, sample, put, marks, guessed]);
   const quiet = useMemo(() => (life && ready ? quietDays(life, today, marks, files.replies, ready.dates, chats) : []), [life, today, marks, files, ready, chats]);
   const asks = useMemo(() => askLife(life, [...notes, ...fileNotes(files)]), [life, notes, files]);
   const begun = useBegun();
@@ -170,7 +181,11 @@ export default function Today() {
 
       {waiting ? null : (
         <>
-          <Rows person={person} question={card && 'ask' in card ? card.ask.words : null} />
+          <Rows
+            over={over && { title: overWords(over), detail: `My ${over.month.slice(0, 4)}, as my digital self saw it coming`, onPress: () => { putOff('ahead', nextMonthDay(today)); goTo({ pathname: '/ahead', params: { month: over.month } }); } }}
+            person={person}
+            question={card && 'ask' in card ? card.ask.words : null}
+          />
           <ComingUp items={soon} />
         </>
       )}

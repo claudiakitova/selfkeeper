@@ -15,7 +15,7 @@ import { mineKey, type Mine } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
 import type { FileLife } from '../src/core/readers.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
-import { asksSurprise, lately, muchWords, surprises, told, underIt } from '../src/core/surprise.ts';
+import { asksSurprise, hardMonth, lately, muchWords, surprises, told, underIt } from '../src/core/surprise.ts';
 import { pairs } from '../src/core/twin.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
@@ -54,6 +54,20 @@ test("Irene's months, each with where she was", () => {
   assert.equal(`${muchWords(may.much[0])}. ${underIt(may, irene.people)}`, "21 photos. It's usually 2. I was in Kraków.");
 });
 
+test('a service that only begins here is no surprise', () => {
+  const much: [string, number][] = [['Ann Lee', 60], ['Ben Fox', 440]];
+  const mine = lived(24, { '2025-11': { talk: much }, '2025-12': { talk: [['Ann Lee', 60], ['Ben Fox', 40]] } });
+  assert.deepEqual(seen(mine).map(({ month }) => month), ['2025-11']);
+  // my phone's own messages, brought in from November on, are nearly all of it
+  const every = (n: number) => new Map(Array.from({ length: 24 }, (_, i): [string, number] => [monthNo(i), n]));
+  const card = (first: string, months: Map<string, number>) => ({ first, last: '2025-12-28', months, people: new Map() });
+  const held = new Map([['Telegram chats', card('2024-01-01', every(200))], ['text messages', card('2025-11-01', new Map([['2025-11', 800]]))]]);
+  assert.deepEqual(seen({ ...mine, files: { ...mine.files, held } as FileLife }), []);
+  // here for years, they count
+  held.set('text messages', card('2024-01-05', new Map([['2024-01', 20], ['2025-11', 800]])));
+  assert.deepEqual(seen({ ...mine, files: { ...mine.files, held } as FileLife }).map(({ month }) => month), ['2025-11']);
+});
+
 test('only more, never fewer, and never a little more', () => {
   assert.deepEqual(seen(lived(24)), []);
   assert.deepEqual(seen(lived(24, { '2025-06': { photos: 0 } })), []);
@@ -86,6 +100,9 @@ test('nothing from a time that may have been a hard one', () => {
   assert.deepEqual(seen(lived(24, { '2025-06': { ...many, calendar: ['Hospital, visit Dad'] } })), []);
   assert.deepEqual(seen(lived(24, { '2025-06': many }), { [mineKey.care('2025-06')]: 'yes' }), []);
   assert.deepEqual(seen(lived(24, { '2025-06': many }), { [mineKey.care('2025')]: 'yes' }), []);
+  // nor does Today bring up how such a month went
+  const hard = (said: Said, mine: Mine = {}, moods: unknown[] = []) => { const { life, files: f } = lived(24, { '2025-06': said }); return hardMonth(life, { ...f, moods } as unknown as FileLife, mine, '2025-06'); };
+  assert.deepEqual([hard({}), hard({ notes: ['A week by the sea'] }), hard({ notes: ["Grandpa's funeral"] }), hard({}, { [mineKey.care('2025-06')]: 'yes' })], [false, false, true, true]);
 });
 
 test('the questions that ask for them, and those that only sound like it', () => {
