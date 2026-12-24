@@ -77,6 +77,7 @@ const NOT_MY_LIFE = re(`^\\s*(?:where|with\\s+who|who\\s+do|since|где|с\\s+�
 export const aboutLiving = (given: string) => LIVING.test(given) && !NOT_MY_LIFE.test(given);
 
 /** What hasn't happened: no line of mine can tell it. */
+export const NOT_YET = { en: 'That hasn’t happened yet. Nothing here can tell.', ru: 'Этого ещё не было, и здесь не сказано, что будет.' };
 const FUTURE = re(`^\\s*(?:when\\s+)?will\\s+i${E}|^\\s*(?:what|who)\\s+will\\s+(?!i${E}|you${E})\\p{L}+\\s+(?:me|us)${E}|^\\s*am\\s+i\\s+(?:ever\\s+)?going\\s+to${E}|^\\s*(?:когда\\s+)?(?:я\\s+)?буд(?:у|ет)${E}|^\\s*(?:стану|смогу)\\s+ли\\s+я${E}`);
 /** "When did I last talk to Will", for a name the counted answers can't tell from a word. */
 const LAST_TALK = re(`${B}last\\s+(?:talk|spoke|speak|hear|heard|write|wrote|text|texted|message|chat|call)|${B}последн(?:ий|ее)\\s+(?:раз|сообщени).*(?:пис|говор|общ|сообщ)|${B}последнее\\s+сообщение${E}`);
@@ -92,7 +93,7 @@ const DIED: RegExp[] = [
   `${B}(?:is|was)\\s+${WHO}\\s+(?:still\\s+)?(?:alive|dead|living|gone|with\\s+us)${E}`,
   `${B}has\\s+${WHO}\\s+(?:died|passed|passed\\s+away|gone)${E}`,
   // "lose touch with Leo" and "lose my keys" are not about a death
-  `${B}did\\s+i\\s+lose\\s+(?!(?:touch|contact|track|sight|interest|hope|count|weight|sleep|time|money|(?:my|the|a|an)\\s+(?:keys?|phone|wallet|way|job|mind|bag|temper|voice|bet|game|passport|ticket))${E})${WHO}\\s*[?.]*$`,
+  `${B}did\\s+i\\s+lose\\s+(?!(?:touch|contact|track|sight|interest|hope|count|weight|sleep|time|money|this|last|in|on|over|during|since|any(?:thing|one|body)|some(?:thing|one|body)|everything|(?:my|the|a|an)\\s+(?:keys?|phone|wallet|way|job|mind|bag|temper|voice|bet|game|passport|ticket))${E})${WHO}\\s*[?.]*$`,
   `${B}(?:when|how|where)\\s+${WHO}\\s+(?:died|passed\\s+away)${E}`,
   `${B}${WHO}['’]s\\s+(?:death|funeral)${E}`,
 ].map(re);
@@ -104,7 +105,7 @@ const DIED_RU: RegExp[] = [
   `${B}(?:смерть|похороны)\\s+(\\p{L}+)`,
 ].map(re);
 /** Words those patterns may catch in the place of a name. */
-const NO_NAME = new Set('i you it that this there he she they we everyone anyone someone it my the phone battery я ты он она они мы это кто когда как где почему еще ещё ли'.split(' '));
+const NO_NAME = new Set('i you it that this there he she they we everyone anyone someone it my the phone battery laptop computer car bike watch camera tablet tv passport internet wifi я ты он она они мы это кто когда как где почему еще ещё ли'.split(' '));
 
 const OLD: RegExp[] = [
   `${B}how\\s+old\\s+(?:is|was|are|were|would|will)\\s+(?:my\\s+)?([\\p{L}][\\p{L}’'-]*(?:\\s+\\p{Lu}[\\p{L}’'-]*)?)`,
@@ -159,7 +160,7 @@ export function myBirthYear(life: LeadLife): string | null {
 function caught(patterns: RegExp[], given: string): string | null {
   for (const pattern of patterns) {
     const found = pattern.exec(given)?.[1]?.trim();
-    if (found && !NO_NAME.has(casefold(found)) && !/^(?:i|you|we|they|he|she|it|я|ты|мы)\s/iu.test(found)) return found;
+    if (found && !NO_NAME.has(casefold(found).replace(/^(?:my|the)\s+/u, '')) && !/^(?:i|you|we|they|he|she|it|я|ты|мы)\s/iu.test(found)) return found;
   }
   return null;
 }
@@ -233,7 +234,7 @@ export function known(q: Asking, given: string, life: LeadLife, marks: Marks, re
   const text = given.trim();
   const own = tools.own;
   const name = tools.person;
-  if (FUTURE.test(text)) return unknown(russian ? 'Этого ещё не было, и здесь не сказано, что будет.' : 'That hasn’t happened yet. Nothing here can tell.', rest);
+  if (FUTURE.test(text)) return unknown(NOT_YET[russian ? 'ru' : 'en'], rest);
   const first = atOnce(given, life, marks, () => own, tools.phrase);
   if (first) return first;
 

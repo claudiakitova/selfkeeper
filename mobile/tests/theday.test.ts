@@ -562,3 +562,48 @@ test("someone's news is the last thing they wrote", async () => {
   const quiet = asker({ mine: { 'person:Grandpa:gone': 'November 2026' } });
   assert.doesNotMatch(said(await quiet("What's new with Grandpa?")), /^The last message/u);
 });
+
+test('a line from another time than the question names says so', async () => {
+  for (const [question, answer] of [
+    ['What did I learn in 2024?', 'Nothing here from 2024 says so. On Mar 28, 2020 I wrote: Day 14 of staying home. Learned to make sourdough. Learned to fail at sourdough.'],
+    ['What did I bake this year?', 'Nothing here from 2026 says so. On Apr 11, 2020 I wrote: Week four at home. Baking bread like everyone else.'],
+    ['Did I bake in winter?', 'Nothing here from winter says so. On Apr 11, 2020 I wrote: Week four at home. Baking bread like everyone else.'],
+    ['When did I go to Tokyo in 2024?', 'Nothing here from 2024 says so. Trip to Tokyo, Kyoto (Japan), Apr 5–18, 2025: Two weeks in Japan'],
+    ['What did I bake in 2020?', 'On Apr 11, 2020 I wrote: Week four at home. Baking bread like everyone else.'],
+    // nothing from that time at all, or a time still to come: no line from another is an answer
+    ['Where was I in 2010?', 'Nothing here is from 2010.'],
+    ['What did I do in 2010?', 'Nothing here is from 2010.'],
+    ['Where was I before 2010?', 'Nothing here is from before 2010.'],
+    ['Что я делала до 2010 года?', 'До 2010 года здесь ничего нет.'],
+    ['Где я была в 2010 году?', 'За 2010 год здесь ничего нет.'],
+    ['What did I do in 2030?', 'That hasn’t happened yet. Nothing here can tell.'],
+    ['Who will I meet in 2027?', 'That hasn’t happened yet. Nothing here can tell.'],
+  ]) assert.equal(said(await irene(question)), answer, question);
+});
+
+test('what I did since a time is told like a time, and what I lost is no death', async () => {
+  const june = asker({ today: '2026-06-03' });
+  assert.equal(said(await june('What have I done since March?')), 'From March to June 2026 I lived in Berlin and went to Kraków in May. I wrote most with Anna Berg, Leo Hart and Mom.');
+  assert.match(said(await june('What did I do after 2020?')), /^From January 2021 to June 2026 I lived in Berlin and went on 5 trips, .* On Mar 14, 2021 I wrote: Met Leo/u);
+  assert.match(said(await june('Что я делала с марта?')), /^С марта по июнь 2026 мой дом был в Берлине\./u);
+  assert.doesNotMatch(said(await june('What did I do since 2021 with Anna?')), /^From January 2021/u);
+  for (const question of ['What did I lose this year?', 'Who did I lose last year?', 'When did my phone die?', 'Is my laptop dead?']) assert.equal(said(await irene(question)), 'Nothing here says so.', question);
+  assert.match(said(await irene('Did I lose Grandpa?')), /^Nothing here says that Grandpa passed away\./u);
+});
+
+test('since a day: its days until today, counted by the day', async () => {
+  const june = asker({ today: '2026-06-03' });
+  for (const [question, answer] of [
+    ['What did I do since last week?', 'From May 25 to Jun 3, 2026 I wrote with Leo, Grandpa, Mom and Anna.'],
+    ['What have I been up to since last weekend?', 'From May 30 to Jun 3, 2026 I wrote with Leo and Grandpa.'],
+    ['Where have I been since May 10?', 'From May 10 to Jun 3, 2026 I was in Kraków and Berlin.'],
+    ['How many steps have I walked since Monday?', 'From Jun 1 to 3, 2026 I walked 16,689 steps, 5,563 a day on average.'],
+    ['How many photos did I take since May 14?', 'From May 14 to Jun 3, 2026 I took 19 photos.'],
+    ['Что я делала с понедельника?', '1–3 июня 2026: в переписке: Leo и дедушка.'],
+    ['Сколько шагов я прошла с 1 по 2 июня?', '1–2 июня 2026: 11 990 шагов, в среднем 5 995 в день.'],
+    ['Кого я поздравила с 8 марта?', 'Здесь об этом ничего не сказано.'],
+    ['How long since I talked to Daniel?', 'The last message between Daniel Ross and me was on Jun 25, 2024.'],
+  ]) assert.equal(said(await june(question)), answer, question);
+  assert.match(said(await june('What did I do since last month?')), /^From May to June 2026 I lived in Berlin/u); // longer times by their months
+  assert.doesNotMatch(said(await june('What did I do after 2026?')), /Nothing here/u);
+});

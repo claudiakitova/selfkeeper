@@ -11,7 +11,7 @@ import { messagesWith } from './answers.ts';
 import { afterToday, careHidden, outOfTouch, type Entry, type Marks } from './ask.ts';
 import { betFor, monday, scoreWords } from './bets.ts';
 import { addDays, count, joined, MONTH_NAMES, monthTitle, thousands } from './dates.ts';
-import { joinedRu, myBirthYear } from './known.ts';
+import { joinedRu, myBirthYear, NOT_YET as NOT_YET_SAID } from './known.ts';
 import type { LeadLife, Reply } from './lead.ts';
 import { aboutWhat, backCount, saidThen, stayedThen, type LookedBack } from './lookback.ts';
 import { namedPlainly } from './meant.ts';
@@ -63,7 +63,7 @@ const PLAN_KINDS = new Set(['my note', 'my line', 'Keep note', 'calendar', 'my a
 /** What it doesn't guess, and what it does: "What will I read next year?" */
 const NOT_THAT = (russian: boolean): Answered => ({ kind: 'unknown', why: russian ? 'Этого я не угадываю. Я угадываю, кому я ещё буду писать и сколько будет сообщений, фото, постов и шагов.' : "I don't guess that one. I guess who I'll still be writing to, and how many messages, photos, posts and steps there'll be.", rest: [], sure: true });
 const WHAT_ELSE = /^(?:(?:and|so|but|ok)\s+)*what (?:(?:books?|shows?|movies?|films?|music|songs?) )?(?:will|am|do you think) i(?:'ll| will)? (?:be |going to )?(?:read|watch|eat|cook|buy|learn|study|listen|play|wear|draw|paint|write about|dream)/u;
-const NOT_YET = (russian: boolean): Answered => ({ kind: 'unknown', why: russian ? 'Этого ещё не было, и здесь не сказано, что будет.' : 'That hasn’t happened yet. Nothing here can tell.', rest: [], sure: true });
+const NOT_YET = (russian: boolean): Answered => ({ kind: 'unknown', why: NOT_YET_SAID[russian ? 'ru' : 'en'], rest: [], sure: true });
 
 // ---------- the whole time ahead ----------
 

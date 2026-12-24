@@ -168,6 +168,10 @@ const ANY_MONTH = `(?:${MONTH.replace('(', '(?:')}|${MONTH_RU.replace('(', '(?:'
 const A_DATE = `(?:${ANY_MONTH} (?:the )?\\d{1,2}(?:st|nd|rd|th)?|(?:the )?\\d{1,2}(?:st|nd|rd|th|-?го)?(?:(?: of)? ${ANY_MONTH})?)(?: (?:19|20)\\d\\d(?: года?)?)?`;
 const FROM_TO = at(`(?:(from|between|с|со|от|между) )?(${A_DATE})(?: ?[-–—] ?| (to|till|until|through|and|по|до|и) )(${A_DATE})`);
 /** Now and the time before it: "What have I been doing lately?", and what asks that with no word for the time. */
+/** "since Monday", "since last week", «с прошлой недели»: from then until today. */
+const SINCE_THEN = at(`(?:ever )?since|(?:со?)(?= (?:прошл|понедельник|вторник|сред|четверг|пятниц|суббот|воскресень|вчера|позавчера|\\d{1,2}(?:-?го)? ${MONTH_RU.replace('(', '(?:')}|рождества|нового года|пасхи)(?!.* (?:по|до) ))`);
+/** What stands after «с», as it stands after «в»: «с понедельника», «со среды», «со вчерашнего дня». */
+const sinceRu = (text: string) => text.replace(/вчерашнего дня/u, 'вчера').replace(/(понедельник|вторник|четверг)а(?![а-яё])/u, '$1').replace(/(сред|пятниц|суббот)ы(?![а-яё])/u, '$1у').replace(/воскресенья(?![а-яё])/u, 'воскресенье');
 const LATELY = at('lately|recently|of late|these days|(?:недавно|в последнее время)');
 const WHATS_UP = /^(?:so |and |hey )?(?:what(?:'s| is| has)(?: been)? (?:new|up|happening|going on)(?: with me| in my life)?|what have i been (?:up to|doing)|how have i been|что (?:у меня )?нового(?: у меня)?|чем я (?:живу|занимаюсь))$/u;
 const THIS_MONTH = /this month|эт(?:ом|от) месяц/u;
@@ -220,6 +224,12 @@ export function dayAsked(question: string, today: string, born: string | null = 
   const run = (first: string, n: number) => Array.from({ length: n }, (_, i) => addDays(first, i));
   const monday = (day: string) => addDays(day, -((weekdayOf(day) + 6) % 7));
 
+  const since = toCome || /поздрав/u.test(said) ? null : SINCE_THEN.exec(said); // «поздравила с 8 марта» is no "since"
+  if (since) {
+    const anchor = dayAsked(sinceRu(said.slice(since.index + since[0].length)), today, born, theirs);
+    const first = anchor && !anchor.loose && !anchor.none ? (anchor.itself?.find((day) => day <= today) ?? anchor.groups[0]?.[0]) : undefined;
+    if (anchor && first && first <= today && first > addDays(today, -366)) return some(run(first, dayNumber(today) - dayNumber(first) + 1), `${said.slice(0, since.index)} ${anchor.rest}`, anchor.plain);
+  }
   const beforeLast = BEFORE_LAST.exec(said);
   if (beforeLast && !toCome) {
     if (/^(?:weekend|выходн)/u.test(beforeLast[1] ?? beforeLast[2])) return pair(addDays(monday(today), weekdayOf(today) % 6 === 0 ? -9 - 7 : -9), cut(said, beforeLast), false);

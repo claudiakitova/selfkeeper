@@ -39,7 +39,12 @@ INSIDE = {
     "How long since I talked to Daniel?": "When did I last talk to Daniel?",
     "How long has it been since I last saw Anna?": "When did I last see Anna?",
     "How long is it since I met Leo?": "When did I meet Leo?",
+    "May I ask what I did in 2021?": "What did I do in 2021?",
+    "Can I ask you where I was in May 2024?": "Where was I in May 2024?",
+    "I want to ask you when I met Leo": "When did I meet Leo",
+    "Можно спросить, где я была в 2024?": "Где я была в 2024?",
     # these are no question inside another sentence
+    "Can I ask you something?": "Can I ask you something?",
     "Tell me about Leo": "Tell me about Leo",
     "Remind me to call Mom": "Remind me to call Mom",
     "I don't know why I'm so sad": "I don't know why I'm so sad",

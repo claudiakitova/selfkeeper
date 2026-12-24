@@ -8,15 +8,15 @@ const RUSSIAN = 'что|чем|ч[её]м|чего|кто|кого|кому|ке
 /** Not "I don't know why": that tells how I am, and is read as typed. */
 const OPENING = new RegExp(
   `^\\W*(?:(?:so|ok|okay|hey|hi|please|and|but|well|now)\\b\\W*)*(?:(?:(?:can|could|would|will)\\s+you\\s+)?(?:please\\s+)?(?:remind|tell|show)\\s+me(?:\\s+(?:again|please))?`
-  + `|(?:do|can)\\s+you\\s+(?:happen\\s+to\\s+)?(?:know|remember|recall|tell)|(?:do\\s+you\\s+have\\s+)?any\\s+idea|let\\s+me\\s+know|help\\s+me\\s+(?:to\\s+)?remember`
+  + `|(?:do|can)\\s+you\\s+(?:happen\\s+to\\s+)?(?:know|remember|recall|tell)|(?:do\\s+you\\s+have\\s+)?any\\s+idea|let\\s+me\\s+know|(?:(?:may|can|could)\\s+i|let\\s+me)\\s+ask(?:\\s+you)?|help\\s+me\\s+(?:to\\s+)?remember`
   + `|i(?:['’]ve)?\\s+(?:totally\\s+|completely\\s+)?forg[eo]t(?:ten)?|i\\s+(?:do\\s+not|don['’]?t|cannot|can['’]?t)\\s+(?:really\\s+)?(?:remember|recall)`
-  + `|i(?:\\s+would|['’]d)?\\s+(?:just\\s+)?(?:want|need|like|love)\\s+to\\s+(?:know|remember|see)|i(?:['’]m|\\s+am)?\\s+(?:just\\s+)?(?:wonder(?:ing)?|curious|trying\\s+to\\s+remember))`
+  + `|i(?:\\s+would|['’]d)?\\s+(?:just\\s+)?(?:want|need|like|love)\\s+to\\s+(?:know|remember|see|ask(?:\\s+you)?)|i(?:['’]m|\\s+am)?\\s+(?:just\\s+)?(?:wonder(?:ing)?|curious|trying\\s+to\\s+remember))`
   + `\\s*[,:]?\\s+(?=(?:${ASKING})(?![\\w]))(?!how\\s+to\\b)`,
   'iu',
 );
 const OPENING_RU = new RegExp(
   `^[^а-яё]*(?:(?:а|и|ну|так|слушай|пожалуйста)[\\s,]+)*(?:(?:ты\\s+)?не\\s+(?:напомнишь|подскажешь|помнишь|знаешь)(?:\\s+мне)?|(?:напомни|подскажи|скажи|покажи|расскажи)(?:те)?(?:\\s+мне)?(?:[\\s,]+пожалуйста)?`
-  + `|ты\\s+(?:помнишь|знаешь)|(?:я\\s+)?(?:уже\\s+)?(?:забыла?|не\\s+помню|не\\s+могу\\s+вспомнить)|(?:я\\s+)?(?:хочу|хотела?\\s+бы)\\s+(?:знать|узнать|вспомнить)|(?:мне\\s+)?интересно)`
+  + `|ты\\s+(?:помнишь|знаешь)|(?:я\\s+)?(?:уже\\s+)?(?:забыла?|не\\s+помню|не\\s+могу\\s+вспомнить)|можно\\s+(?:(?:тебя|я)\\s+)?(?:спросить|спрошу)|(?:я\\s+)?(?:хочу|хотела?\\s+бы)\\s+(?:тебя\\s+)?(?:знать|узнать|вспомнить|спросить)|(?:мне\\s+)?интересно)`
   + `[\\s,:]+(?=(?:(?:с|со|о|об|обо|про|в|во|на|у|к|от|из|до|за)\\s+)?(?:${RUSSIAN})(?![-а-яё]))`,
   'iu',
 );

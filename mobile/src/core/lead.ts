@@ -10,11 +10,11 @@
 // the screen's own choices, so ask.py has no twin of it. The rules that are about my data alone (where I was born,
 // the last time I saw someone, my best month and the rest) are answers.ts shapes, with their twins in answers.py.
 
-import { asking, careHidden, inRussian, linesWith, monthNumber, stem, timesIn, words, type Answer, type Asking, type Entry, type Marks, type Time } from './ask.ts';
+import { asking, careHidden, inRussian, linesWith, monthNumber, outsideTime, stem, timesIn, words, type Answer, type Asking, type Entry, type Marks, type Time } from './ask.ts';
 import { myPeopleList } from './about.ts';
 import { danger, helpWords, hurtBy } from './danger.ts';
 import { caredBy, daysOf, touchesCare, type Dated } from './care.ts';
-import { when } from './dates.ts';
+import { addDays, when } from './dates.ts';
 import type { DayView } from './day.ts';
 import { telLink } from './call.ts';
 import type { Life, Person } from './life.ts';
@@ -30,7 +30,7 @@ import type { Ahead, Ends, Guess, KeptSoFar } from './ahead.ts';
 import { readSaid } from './said.ts';
 import type { Pair } from './twin.ts';
 import { kinOf, kinWords } from './kin.ts';
-import { aboutLiving, atOnce, known, type Titles, type Told } from './known.ts';
+import { aboutLiving, atOnce, known, NOT_YET, type Titles, type Told } from './known.ts';
 import { isEveryday, namedPlainly } from './meant.ts';
 import { mentions, shortName } from './person.ts';
 import { askedOfMe, canSay, formsOf, them } from './whose.ts';
@@ -108,7 +108,7 @@ export type Reply =
    * shows with no date too, so no card about them follows. `fair`: how often
    * such a guess was right before; `open`: the page that says more: my year ahead, my steps bet, what is kept, Add to my
    * digital self, Settings; `day`: the day it told, to open its page; `plan`: a day to come, to write a plan down. `offer`: questions to try follow it; `urgent`: the way to a person comes first (theapp.ts). */
-  | { kind: 'answer'; say: string; from: From; lines: Entry[]; rest: Entry[]; full?: string; tell?: string; sure?: true; titles?: true; fair?: string; open?: Page; day?: string; plan?: string; /** what the plan's note is called */ planned?: string; /** the phone's own AI put it into words */ worded?: true; offer?: true; urgent?: true; /** its first sentence is large, the rest is text */ apart?: true; /** a month or a year of mine to open: "2026-05", "2026" */ see?: string }
+  | { kind: 'answer'; say: string; from: From; lines: Entry[]; rest: Entry[]; full?: string; tell?: string; sure?: true; titles?: true; /** its line is from another time than the question names, and it says so */ otherTime?: true; fair?: string; open?: Page; day?: string; plan?: string; /** what the plan's note is called */ planned?: string; /** the phone's own AI put it into words */ worded?: true; offer?: true; urgent?: true; /** its first sentence is large, the rest is text */ apart?: true; /** a month or a year of mine to open: "2026-05", "2026" */ see?: string }
   /** nothing close enough: "I don't know yet", why, and what came close. `tell`: as above. `plan`: a day or a month with
    * nothing written down for it yet, to start a note with; `noteOn`: a day that is over with nothing from it, for what I
    * remember. `more`: there is too little of my past here, and more can be added. */
@@ -245,6 +245,35 @@ function ownAnswer(q: Asking, found: Entry[], can: (entry: Entry) => boolean): E
     if (n === look.length && more && (!best || entry.day >= best.day) && can(entry)) best = entry;
   }
   return best;
+}
+
+/** Kinds whose day is only where they start, or no day of theirs at all. */
+const NO_DAY = new Set(['home', 'LinkedIn', 'contact', 'person', 'messages', 'my words', 'my answer']);
+/** What is said in front of a line from another time than the question names, or '': "Nothing here from 2024 says so. On
+ * Mar 28, 2020 I wrote: ..." A trip counts until its last day. */
+function notThen(entry: Entry, given: string, today: string, russian: boolean): string {
+  if (NO_DAY.has(entry.kind)) return '';
+  const days = entry.kind === 'trip' && entry.day.length === 10 ? Number(/, (\d+) days\b/u.exec(entry.text)?.[1] ?? 1) : 1;
+  const time = outsideTime(days > 1 ? [entry, { ...entry, day: addDays(entry.day, days - 1) }] : [entry], given, today);
+  return !time ? '' : russian ? `${overRu(time)} здесь об этом ничего нет. ` : `Nothing here from ${season(time)} says so. `;
+}
+const SEASONS = new Map([['January, February and December', 'winter'], ['March, April and May', 'spring'], ['June, July and August', 'summer'], ['September, October and November', 'fall'],
+  ['январь, февраль и декабрь', 'зиму'], ['март, апрель и май', 'весну'], ['июнь, июль и август', 'лето'], ['сентябрь, октябрь и ноябрь', 'осень']]);
+/** The months of a season are called by its name. */
+const season = (time: string) => SEASONS.get(time) ?? time;
+/** «За 2024 год», «До 2010 года». */
+const overRu = (time: string) => (time.startsWith('до ') ? `Д${time.slice(1)}` : `За ${season(time)}`);
+/** Whether the question is about a time that is still to come, or asks for nothing but a time I have nothing from: then no line from another time answers it. */
+function noThen(entry: Entry, q: Asking, given: string, life: LeadLife, russian: boolean): string | null {
+  const { times, vague } = timesIn(given, life.today);
+  if (vague || !times.length) return null;
+  const dated = !NO_DAY.has(entry.kind);
+  if (dated && !notThen(entry, given, life.today, russian)) return null;
+  if (times.every(([, from]) => from > monthNumber(life.today))) return NOT_YET[russian ? 'ru' : 'en'];
+  // "where was I in 2010": a home counts from its first month on
+  if (q.own.length || (!dated && !times.every(([, , until]) => until < monthNumber(entry.day)))) return null;
+  const time = outsideTime(life.found, given, life.today);
+  return time && (russian ? `${overRu(time)} здесь ничего нет.` : `Nothing here is from ${time}.`);
 }
 
 /** Words of a question for what it wants to know, which a line of mine needn't have: "what is my cat's name". */
@@ -945,11 +974,13 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
   const nameless = (entry: Entry) => ASKS_NAME.test(given) && !namesSomething(entry.text, life);
   const can = fits(q, look, given, life);
   const compared = onlyCompared(q, given, life.today);
-  const found = compared ? null : ownAnswer(q, life.found, can);
+  const before = (entry: Entry) => notThen(entry, given, life.today, russian);
+  const other = (entry: Entry) => (before(entry) ? { otherTime: true as const } : {});
+  const found = compared ? null : (ownAnswer(q, life.found, (entry) => can(entry) && !before(entry)) ?? ownAnswer(q, life.found, can));
   // a line of mine can't count: "how many bikes do I have" is not "Bought a bike"
-  const own = found && !nameless(found) && !(COUNTS.test(given) && !/\d/u.test(found.text)) ? found : null;
+  const own = found && !nameless(found) && !(COUNTS.test(given) && !/\d/u.test(found.text)) && !noThen(found, q, given, life, russian) ? found : null;
   if (a.kind === 'nothing') {
-    if (own) return { kind: 'answer', say: phrase(own, russian), from: fromOf(own.kind), lines: [], rest: [] };
+    if (own) return { kind: 'answer', say: `${before(own)}${phrase(own, russian)}`, ...other(own), from: fromOf(own.kind), lines: [], rest: [] };
     return { kind: 'unknown', why: russian ? 'Здесь об этом ничего не сказано.' : 'Nothing here says so.', rest: [] };
   }
   if (a.summary && a.alone) return { kind: 'unknown', why: a.summary, rest: [], ...(a.about ? { tell: a.about } : {}) };
@@ -957,7 +988,7 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
   const backing = a.summary ? a.top.slice(0, a.backed ?? a.top.length) : [];
   if (own && (!a.summary || (!a.whole && offTopic(q, look, backing)))) {
     const rest = all.filter((entry) => entry !== own);
-    return { kind: 'answer', say: phrase(own, russian), from: fromOf(own.kind), lines: [], rest: show(rest), ...(a.summary ? { full: a.summary } : {}) };
+    return { kind: 'answer', say: `${before(own)}${phrase(own, russian)}`, ...other(own), from: fromOf(own.kind), lines: [], rest: show(rest), ...(a.summary ? { full: a.summary } : {}) };
   }
   if (a.summary) {
     const say = timesIn(given, life.today).times.length > 1 ? a.summary : shortened(a.summary, q, russian); // each time its sentence
@@ -987,13 +1018,17 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
   // "when did I watch Pachinko" is not answered by the day I read the book
   const titles = q.kinds.has('watched') !== q.kinds.has('book read') ? (q.kinds.has('watched') ? 'watched' : 'book read') : null;
   const near = compared ? [] : [...a.top, ...(titles ? all.filter((entry) => entry.kind === titles) : [])].filter((entry) => (!NEVER_LEAD.has(entry.kind) || entry.kind === titles) && closeEnough(q, entry, look));
-  const close = near.filter(can);
+  const able = near.filter(can);
+  const then = able.filter((entry) => !before(entry));
+  const close = then.length ? then : able; // a line from the time asked goes before a closer one from another
   // only lines about something else have its words: the phone's AI doesn't answer from them either
   if (near.length && !close.length) return { ...nothing(), sure: true } as Reply;
   const top = close.find((entry) => entry.kind === titles) ?? close.find((entry) => !titles || (entry.kind !== 'watched' && entry.kind !== 'book read'));
   if (!top || nameless(top)) {
     return nothing();
   }
+  const none = noThen(top, q, given, life, russian);
+  if (none) return { ...nothing(), why: none, sure: true } as Reply;
   const lines = a.top.filter((entry) => entry !== top).slice(0, 2);
-  return { kind: 'answer', say: phrase(top, russian), from: fromOf(top.kind), lines: show(lines), rest: show(all.filter((entry) => entry !== top && !lines.includes(entry))) };
+  return { kind: 'answer', say: `${before(top)}${phrase(top, russian)}`, ...other(top), from: fromOf(top.kind), lines: show(lines), rest: show(all.filter((entry) => entry !== top && !lines.includes(entry))) };
 }

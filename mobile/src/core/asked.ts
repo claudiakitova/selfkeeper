@@ -146,6 +146,8 @@ const DID_THEN = /^(?:(?:so|and|but|well)\s+)*what\s+(?:did\s+(?:i|we)\s+do|have
 const DID_THEN_RU = /^(?:(?:а|и|ну)\s+)*(?:что\s+(?:я\s+|мы\s+)?(?:делал[аи]?|успел[аи]?)|чем\s+(?:я\s+|мы\s+)?занимал(?:ась|ся|ись)|что\s+(?:у\s+меня\s+)?(?:важного\s+|хорошего\s+)?(?:было|происходило|случилось|произошло))\s+(.+?)[\s?!.]*$/iu;
 /** "in the last 3 months", which is asked by its months: "from October to December 2026". */
 const LAST_MONTHS = /^(?:(?:in|over|during|for|within)\s+)?(?:the\s+)?(?:last|past)\s+(?:(?:few|couple\s+of|\p{L}+|\d{1,2})\s+)?(?:months|years)$/iu;
+/** "since 2021", "after last summer": asked by its months too. "Since last week" is told by its days (theday.ts). */
+const SINCE = /^(?:since|after|с|со|после)\s+(?!.*(?:week|night|day|недел|выходн|ноч|вчера|дня))(?:(?:last\s+|прошл\p{L}+\s+)?\p{L}+|(?:\p{L}+\s+)?\d{4}(?:\s+года)?)$/iu;
 /** Lines that say more than the time does by itself: its trips are said, and its photos and messages are counts. */
 const ADDS = new Set<string>(['note', 'diary', 'post', 'mine', 'data', 'work']);
 async function wholeTold(question: string, first: Reply, at: LeadLife, marks: Marks): Promise<Reply | null> {
@@ -153,13 +155,13 @@ async function wholeTold(question: string, first: Reply, at: LeadLife, marks: Ma
   const { times } = timesIn(question, at.today);
   if (!then || times.length !== 1 || times[0][1] === times[0][2]) return null; // a month is told by its days (theday.ts)
   const russian = ru.isCyrillic(question);
-  const [label] = times[0];
-  for (const ask of russian ? [`Каким было ${then}?`] : [`What was it like ${then}?`, ...(LAST_MONTHS.test(then) ? [`What was it like ${/ to /u.test(label) ? 'from' : 'in'} ${label}?`] : [])]) {
+  const [label, from, until] = times[0];
+  for (const ask of russian ? [`Каким было ${then}?`, ...(SINCE.test(then) ? [`Каким было время ${ru.during(from, until)}?`] : [])] : [`What was it like ${then}?`, ...(LAST_MONTHS.test(then) || SINCE.test(then) ? [`What was it like ${/ to /u.test(label) ? 'from' : 'in'} ${label}?`] : [])]) {
     const like = await answer(at.found, ask, undefined, Infinity, 30, at.today, marks);
     if (like.kind !== 'found' || !like.whole) continue;
     const whole = lead(like, ask, at, marks);
     if (whole.kind !== 'answer') continue;
-    const mine = first.kind === 'answer' && ADDS.has(first.from) && !whole.say.includes(first.say) ? first : null;
+    const mine = first.kind === 'answer' && ADDS.has(first.from) && !first.otherTime && !whole.say.includes(first.say) ? first : null;
     const same = (entry: Entry) => mine !== null && mine.say.includes(entry.text);
     return { ...whole, say: mine ? `${whole.say} ${/[.!?…»”]$/u.test(mine.say) ? mine.say : `${mine.say}.`}` : whole.say, lines: whole.lines.filter((entry) => !same(entry)) };
   }
