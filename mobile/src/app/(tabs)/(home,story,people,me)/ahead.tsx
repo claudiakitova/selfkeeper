@@ -1,6 +1,7 @@
 // My 2027: the dates of the year I already know (src/core/coming.ts). First how long it is until the nearest one, then all of
 // them by month: birthdays, how long it has been since I met someone or moved, trips, what I planned and what is in my
-// calendar. Nothing on this page is a guess. A tap on a date says where it comes from and starts a plan for that day.
+// calendar. Under each stands what my own data has from the last time (src/core/lasttime.ts). Nothing on this page is a guess.
+// A tap on a date shows those times, with my words and photos of them, and starts a plan for that day.
 // Worked out a moment after the page opens, so it opens at once.
 
 import { Stack, useLocalSearchParams } from 'expo-router';
@@ -10,6 +11,7 @@ import { View } from 'react-native';
 import { bornYear, fileNotes } from '../../../core/about.ts';
 import { byMonth, countdown, onDay, sureDates, untilWords, yearComing, type Sure } from '../../../core/coming.ts';
 import { count, MONTH_NAMES } from '../../../core/dates.ts';
+import { memories, timesBefore, type KnownThen, type Memory } from '../../../core/lasttime.ts';
 import { goTo } from '../../../ui/go';
 import { Avatar, Button, Card, IconTile, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
@@ -19,28 +21,31 @@ import { Loading } from '../../../ui/start';
 import { useColors } from '../../../ui/theme';
 
 export default function MyYear() {
-  const { life, files, ends, mine, notes, homes, source, today, phone } = useLife();
+  const { life, files, ends, mine, notes, homes, source, today, phone, photos } = useLife();
   const c = useColors();
   const asked = useLocalSearchParams<{ year?: string }>().year;
   const years = [today.slice(0, 4), String(Number(today.slice(0, 4)) + 1)];
   const [chosen, setChosen] = useState<string | null>(null);
   const year = chosen ?? (asked && years.includes(asked) ? asked : yearComing(today));
   const born = useMemo(() => bornYear(mine, [...notes, ...fileNotes(files)]), [mine, notes, files]);
-  const [found, setFound] = useState<{ for: string; dates: Sure[] } | null>(null);
+  const [found, setFound] = useState<{ for: string; dates: Sure[]; memories: Map<string, Memory> } | null>(null);
   const events = source === 'sample' ? undefined : phone.ahead;
+  const known = useMemo((): KnownThen | null => life && { life, files, mine, today, ends, homes, events, placeOf: (id) => photos.get(id)?.place }, [life, files, mine, today, ends, homes, events, photos]);
   useEffect(() => {
-    if (!life) return undefined;
+    if (!known) return undefined;
     const wait = setTimeout(() => {
-      setFound({ for: year, dates: sureDates({ life, files, mine, today, ends, homes, events }, `${year}-01-01`, `${year}-12-31`, born) });
+      const dates = sureDates(known, `${year}-01-01`, `${year}-12-31`, born);
+      setFound({ for: year, dates, memories: memories(known, dates) });
     }, 0);
     return () => clearTimeout(wait);
-  }, [life, files, mine, today, ends, homes, events, year, born]);
+  }, [known, year, born]);
   const title = <Stack.Screen options={{ title: `My ${year}` }} />;
-  if (!life || !found) return <>{title}<Loading /></>;
+  if (!known || !found) return <>{title}<Loading /></>;
   const dates = found.for === year ? found.dates : [];
   const next = countdown(dates, today);
   const soon = next && (next.days === 1 ? 'Tomorrow' : count(next.days, 'day'));
   const what = next && (next.days === 1 ? next.date.text : untilWords(next.date));
+  const then = next && found.memories.get(next.date.key);
   const plan = () => goTo({ pathname: '/note', params: { date: year === years[0] ? today : year } });
   return (
     <Screen padTop={false}>
@@ -54,13 +59,16 @@ export default function MyYear() {
       <T soft>From my own photos, chats, notes and calendar.</T>
       {next && soon && what ? (
         <Card tint="accent">
-          <View accessible accessibilityLabel={`${soon}${next.days === 1 ? ':' : ''} ${what}. ${onDay(next.date, year)}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-            <View style={{ flex: 1, gap: 2 }}>
-              <T kind="display" style={{ color: c.accent }}>{soon}</T>
-              <T kind="subheading">{what}</T>
-              <T kind="small" soft>{onDay(next.date, year)}</T>
+          <View accessible accessibilityLabel={`${soon}${next.days === 1 ? ':' : ''} ${what}. ${onDay(next.date, year)}${then ? `. ${then.whole}` : ''}`} style={{ gap: 10 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <T kind="display" style={{ color: c.accent }}>{soon}</T>
+                <T kind="subheading">{what}</T>
+                <T kind="small" soft>{onDay(next.date, year)}</T>
+              </View>
+              {next.date.birthday && next.date.person ? <Avatar name={next.date.person} size={64} /> : <IconTile name={next.date.birthday ? 'cake' : next.date.kind === 'trip' ? 'trip' : 'heart'} tint={next.date.kind === 'trip' ? 'trip' : 'people'} size={64} />}
             </View>
-            {next.date.birthday && next.date.person ? <Avatar name={next.date.person} size={64} /> : <IconTile name={next.date.birthday ? 'cake' : next.date.kind === 'trip' ? 'trip' : 'heart'} tint={next.date.kind === 'trip' ? 'trip' : 'people'} size={64} />}
+            {then ? <T kind="small">{then.short}</T> : null}
           </View>
         </Card>
       ) : null}
@@ -69,7 +77,7 @@ export default function MyYear() {
         return (
           <View key={`${year} ${month ?? ''}`} style={{ gap: 10 }}>
             <Section>{month ? name : `Some time in ${year}`}</Section>
-            <Dates dates={some} year={year} name={name} />
+            <Dates dates={some} year={year} name={name} memories={found.memories} before={(date) => timesBefore(known, date)} />
           </View>
         );
       })}
