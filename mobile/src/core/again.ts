@@ -150,7 +150,7 @@ const A_TRIP_ALONE = /^(?:(?:my|the|a|our|next|last|this|another|coming|upcoming
 
 /** My own lines with a day of their own. What I answered to the app's questions was typed on another day. */
 const MINE = new Set(['my line', 'my note', 'Keep note', 'diary', 'Facebook post', 'Instagram post', 'X post', 'Instagram story']);
-const wrote = ({ kind }: Entry) => MINE.has(kind);
+export const wrote = ({ kind }: Pick<Entry, 'kind'>): boolean => MINE.has(kind);
 
 /** One time it happened: its first day (or its month), the lines that say so, and what it was called. */
 type Event = { day: string; lines: Entry[]; at?: string };
@@ -172,7 +172,7 @@ const STARTED = /^Started (?:as (.+?) )?at (.+)$/u;
 /** The words of a company's name that tell it from others: "Lumen" of "Lumen Studio". */
 const COMMON_NAMES = new Set('the a an of and studio studios company co inc llc ltd group gmbh team labs lab school agency design media books shop store bank university institute'.split(' '));
 const nameWords = (name: string) => casefold(name).split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 2 && !COMMON_NAMES.has(word));
-const namesIt = (text: string, name: string) => { const said = new Set(casefold(text).split(/[^\p{L}\p{N}]+/u)); return nameWords(name).some((word) => said.has(word)); };
+export const namesIt = (text: string, name: string): boolean => { const said = new Set(casefold(text).split(/[^\p{L}\p{N}]+/u)); return nameWords(name).some((word) => said.has(word)); };
 
 /** Newest first, the ones a few weeks apart as one. */
 function apart(all: Event[], days = 45): Event[] {

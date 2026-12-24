@@ -1,0 +1,291 @@
+// How long something has been: "How long have I had Pixel?" is "Two years and nine months, since March 9, 2024.", "How many
+// days since I met Leo?" is "2,111 days, since March 14, 2021." and "When will it be 2,000 days since I met Leo?" is that
+// day. In English and Russian.
+//
+// The first day comes from what the app reads already (again.ts): my notes, diary, posts and calendar, LinkedIn, the homes I
+// typed, and trips. What has ended is never counted on: a pet who has died, a home I left, a job I left is told from its
+// first day to its last. When only a month is known, the count is in months. What isn't written here gets no answer from this
+// file, and the question goes on to the others.
+//
+// Phone-only.
+
+import { jobs, moves, namesIt, pets, placeAsked, tellable, tidy, trips, wrote } from './again.ts';
+import { asking, careHidden, words, type Entry, type Marks } from './ask.ts';
+import { sinceWhat } from './coming.ts';
+import { addDays, dayNumber, MONTH_NAMES, thousands } from './dates.ts';
+import { firstOf } from './names.ts';
+import type { LeadLife, Reply } from './lead.ts';
+import { saysMet, them } from './whose.ts';
+import * as ru from './words.ts';
+
+// ---------- what is asked ----------
+
+type Unit = 'day' | 'week' | 'month' | 'year' | null;
+/** `state`: what has gone on till now ("i had pixel"); `since`: something that happened ("i met leo"); `span`: something
+ * that is over ("work at studio kran"); `round`: when it will be so many days. */
+type Asked = { kind: 'state' | 'since' | 'span'; about: string; unit: Unit; ago?: true; round?: number };
+
+const UNIT = '(years?|months?|weeks?|days?|nights?)';
+const UNIT_RU = '(лет|год(?:а|ов)?|месяц(?:а|ев)?|недел(?:я|и|ь|ю)|дней|дня|день|суток)';
+const unitOf = (word: string | undefined): Unit => {
+  if (!word) return null;
+  if (/^(?:day|night|дн|ден|сут)/u.test(word)) return 'day';
+  if (/^(?:week|недел)/u.test(word)) return 'week';
+  return /^(?:month|месяц)/u.test(word) ? 'month' : 'year';
+};
+const number = (text: string) => Number(text.replace(/[ ,.\u00a0]/g, ''));
+const SINCE = "(?:since|from the (?:day|time|moment)|after)";
+
+function read(q: string): Asked | null {
+  const at = (re: RegExp) => re.exec(q);
+  let m = at(new RegExp(`^(?:when|what (?:day|date)|on what (?:day|date)) (?:(?:will|is|was|does|did|do|has|we|i|it|be|been|turn|hit|reach|have) )*(?:exactly )?(\\d[\\d,. ]*) ?${UNIT} (?:since|after|from|of|with) (.+)$`, 'u'))
+    ?? at(new RegExp(`^(\\d[\\d,. ]*) ?${UNIT} (?:since|after|from) (.+?)(?: is when| when)?$`, 'u'));
+  if (m) return { kind: 'since', about: m[3], unit: unitOf(m[2]), round: number(m[1]) };
+  m = at(new RegExp(`^(?:когда|какого числа) (?:(?:будет|исполнится|стукнет|пройдет|было|исполнилось|прошло) )?(?:ровно )?(\\d[\\d,. ]*) ?${UNIT_RU}[, ]+(?:(?:будет|исполнится),? )?(?:как|с тех пор,? как|с того дня,? как|с момента|со дня|с|со|после)[, ]+(.+)$`, 'u'));
+  if (m) return { kind: 'since', about: m[3], unit: unitOf(m[2]), round: number(m[1]) };
+  m = at(new RegExp(`^(?:how long|how many ${UNIT}|how much time) ago (?:did|was|were|have|had) (.+)$`, 'u'));
+  if (m) return { kind: 'since', about: m[2], unit: unitOf(m[1]), ago: true };
+  m = at(new RegExp(`^(?:it'?s been )?(?:how long|how many ${UNIT}|how much time|${UNIT})(?: (?:has it been|have passed|has passed|is it|it'?s been|it has been|have gone by|passed|went by|now))* ${SINCE} (.+)$`, 'u'));
+  if (m) return { kind: 'since', about: m[3], unit: unitOf(m[1] ?? m[2]) };
+  m = at(new RegExp(`^(?:for )?(?:how long|how many ${UNIT}|how much time) (?:have|has|'ve|'s) (.+)$`, 'u'));
+  if (m) return { kind: 'state', about: m[2], unit: unitOf(m[1]) };
+  m = at(new RegExp(`^(?:for )?(?:how long|how many ${UNIT}) (?:did|was|were) (?:i|we) (.+)$`, 'u'));
+  if (m) return { kind: 'span', about: m[2], unit: unitOf(m[1]) };
+  m = at(new RegExp(`^(?:сколько|как)(?: ${UNIT_RU}| времени)? (?:тому )?(?:назад|давно) (?:(?:был|была|было|были) )?(.+)$`, 'u'));
+  if (m && /назад/u.test(q)) return { kind: 'since', about: m[2], unit: unitOf(m[1]), ago: true };
+  m = at(new RegExp(`^(?:(?:сколько|как долго|как давно)(?: ${UNIT_RU}| времени)?|${UNIT_RU}) (?:уже )?(?:прош(?:ло|ел|ли|ла) )?(?:уже )?(?:с тех пор,? как|с того дня,? как|с момента,?(?: как)?|со дня|с|со|после) (.+)$`, 'u'));
+  if (m && !/^(?:мной|нами|лео|ним|ней)(?!\p{L})/u.test(m[3])) return { kind: 'since', about: m[3], unit: unitOf(m[1] ?? m[2]) };
+  m = at(new RegExp(`^(?:сколько|как долго|как давно)(?: ${UNIT_RU}| времени)? (?:уже )?(.+)$`, 'u'));
+  if (m) return { kind: /(?<!\p{L})(?:прожил|проработал|жил|работал|пробыл|был|прослужил|учил)\p{L}*/u.test(m[2]) ? 'span' : 'state', about: m[2], unit: unitOf(m[1]) };
+  return null;
+}
+
+// ---------- which day ----------
+
+/** The day it began, its last one when it is over, and the line that says so. `least`: my data begins there, and it may
+ * have begun earlier. `note`: a sentence more. */
+type Start = { day: string; until?: string; line?: Entry; least?: true; note?: string };
+
+const MOVED_IN = /(?<!\p{L})(?:moved in|move[ds]? in together|living together|съеха\p{L}*|въеха\p{L}*|живем вместе|живём вместе)/iu;
+const MARRIED = /(?<!\p{L})(?:got married|married|our wedding|wedding day|поженил\p{L}*|вышла замуж|женил\p{L}*|наша свадьба|расписал\p{L}*)/iu;
+const TOGETHER = /(?<!\p{L})(?:got together|started dating|first date|together since|начали встречаться|стали встречаться|первое свидание)/iu;
+const MET = /(?<!\p{L})(?:i |we |finally )?(?:met|meet|познакомил\p{L}*|встретил\p{L}*)(?!\p{L})/iu;
+
+/** My lines that name all of it, my notes before the rest: a note's title says that it began. */
+function lines(life: LeadLife, open: (entry: Entry) => boolean): Entry[] {
+  return life.found.filter((entry) => (wrote(entry) || entry.kind === 'calendar') && entry.day.length >= 7 && entry.day <= life.today && open(entry));
+}
+const day1 = (day: string) => (day.length === 7 ? `${day}-01` : day);
+const first = (all: Entry[]): Entry | undefined => [...all].sort((a, b) => (day1(a.day) < day1(b.day) ? -1 : 1))[0];
+
+const HERE = /^(?:(?:in|at) )?(?:here|this (?:flat|apartment|house|home|place)|my (?:flat|apartment|house|home|place)|our (?:flat|apartment|house|home|place)|the same (?:flat|apartment|house|place))$|^(?:здесь|тут|в (?:этой|этом|нашей|нашем|моей|моем|своей|своем) (?:квартире|доме))$/u;
+/** Nothing of these is counted: they are felt, or somebody else's to say. */
+const NOT_COUNTED = /(?<!\p{L})(?:sad|happy|unhappy|depress\p{L}*|lonely|alone|sick|ill|sober|clean|single|pregnant|therapy|treatment|medicat\p{L}*|pills?|pain|angry|tired|stressed|anxious|dead|died|death|gone|passed|broke up|divorc\p{L}*|separat\p{L}*|dumped|left me|unemployed|jobless|груст\p{L}*|болею|болен|больна|болит|трезв\p{L}*|одинок\p{L}*|терапи\p{L}*|лечен\p{L}*|лечусь|умер\p{L}*|смерт\p{L}*|похорон\p{L}*|расста\p{L}*|развел\p{L}*|развод\p{L}*|депресс\p{L}*)(?!\p{L})/u;
+
+export function aboutHowLong(question: string, meant: string, life: LeadLife, marks: Marks): Reply | null {
+  const q = tidy(question);
+  const asked = read(q);
+  if (!asked || NOT_COUNTED.test(asked.about)) return null;
+  const russian = ru.isCyrillic(question);
+  const hide = careHidden(marks, question, life.today) as ((entry: Entry) => boolean) | null;
+  const open = (entry: Entry) => !hide?.(entry) && tellable(life, entry.text);
+  const names = [...new Set(asking(life.found, meant, life.today).names.flat())];
+  const who = names.length === 1 ? names[0] : names.length ? null : oursWith(asked, life, open);
+  if (who !== null && marks.gone.has(who) && asked.kind === 'state') return null; // never counted on
+  const namesThem = (text: string) => who !== null && text.split(/[^\p{L}\p{N}]+/u).some((word) => word.length > 1 && ru.nameHas(who, word));
+  const start = find({ asked, life, open, who, namesThem, question });
+  if (!start || hide?.({ day: start.day, kind: 'my note', text: '' })) return null;
+  if (!start.until && asked.kind === 'state' && start.line && life.over?.(start.day, start.line.text)) return null; // it has ended, and nothing says when
+  if (asked.kind === 'span' && !start.until) return null;
+  return told(start, asked, life, russian);
+}
+
+/** "How long have we been together?" with no name: the one I moved in with, or married. */
+function oursWith({ about }: Asked, life: LeadLife, open: (entry: Entry) => boolean): string | null {
+  if (!/(?<!\p{L})(?:we|us|мы|нас|нами)(?!\p{L})/u.test(about) || !/(?<!\p{L})(?:together|married|вместе|женаты|в браке)(?!\p{L})/u.test(about)) return null;
+  const said = life.found.filter((entry) => wrote(entry) && entry.day <= life.today && (MOVED_IN.test(entry.text) || MARRIED.test(entry.text) || TOGETHER.test(entry.text)) && open(entry) && !life.over?.(entry.day, entry.text));
+  const all = new Set(said.flatMap(({ text }) => life.people.filter(({ name, group }) => !group && new RegExp(`(?<!\\p{L})${firstOf(name).replace(/[^\p{L} -]/gu, '')}(?!\\p{L})`, 'u').test(text)).map(({ name }) => name)));
+  return all.size === 1 ? [...all][0] : null;
+}
+
+type Look = { asked: Asked; life: LeadLife; open: (entry: Entry) => boolean; who: string | null; namesThem: (text: string) => boolean; question: string };
+
+function find({ asked, life, open, who, namesThem, question }: Look): Start | null {
+  const { about, kind } = asked;
+  const mine = lines(life, open);
+  const line = (one: Entry | undefined, more: Partial<Start> = {}): Start | null => (one ? { day: one.day, line: one, ...more } : null);
+  const moved = moves(life).filter(({ day, lines: all }) => all.every((entry) => open(entry)) && day.length >= 7);
+  const newestMove = moved[0] ? { day: moved[0].day, line: moved[0].lines.find(({ day }) => day === moved[0].day) } : null;
+
+  // ---------- who I live with, am with, met
+  if (/(?<!\p{L})(?:last |just )?(?:talk\p{L}*|spoke\p{L}*|speak\p{L}*|saw|seen|see|heard|hear|wrote|write|written|text\p{L}*|call\p{L}*|messag\p{L}*|chat\p{L}*|говорил\p{L}*|разговарив\p{L}*|видел\p{L}*|виделись|писал\p{L}*|звонил\p{L}*|общал\p{L}*|slept|sleep|waited|walked)(?!\p{L})/u.test(about)) return null; // the last time has its own answer
+  const living = /(?<!\p{L})(?:liv(?:ed?|ing)|share[ds]?|sharing|жив\p{L}*|прожил\p{L}*|жил\p{L}*)(?!\p{L})/u.test(about);
+  const withThem = /(?<!\p{L})(?:together|with|вместе|со?)(?!\p{L})/u.test(about) && (who !== null || /(?<!\p{L})(?:together|вместе)(?!\p{L})/u.test(about));
+  if (living && withThem) return line(first(mine.filter(({ text }) => MOVED_IN.test(text) && (who === null || namesThem(text)))));
+  if (/(?<!\p{L})(?:married|женат\p{L}*|замужем|в браке)(?!\p{L})/u.test(about)) return line(first(mine.filter(({ text }) => MARRIED.test(text) && (who === null || namesThem(text)))));
+  if (kind === 'state' && withThem && !living) {
+    const all = mine.filter(({ text }) => who === null || namesThem(text));
+    const began = first(all.filter(({ text }) => TOGETHER.test(text)));
+    if (began) return line(began);
+    if (who === null) return null;
+    const met = first(all.filter(({ text }) => saysMet(text, them([who]))));
+    const short = firstOf(who);
+    return line(met, { note: ru.isCyrillic(about) ? `Столько прошло со знакомства: когда мы стали вместе, здесь не записано.` : `That is since I met ${short}: when we got together isn't written here.` });
+  }
+
+  // ---------- where I live, where I work
+  if (living && kind !== 'since') {
+    if (HERE.test(about.replace(/^(?:i |we |я |мы )?(?:been )?(?:lived?|living|живу|живем) /u, ''))) return kind === 'state' ? newestMove : null;
+    const at = home(question, life);
+    if (at || !/(?<!\p{L})(?:у меня|у нас|с нами|со мной|with (?:me|us))(?!\p{L})/u.test(about)) return at;
+  }
+  const work = jobs(life).filter(({ lines: all }) => all.every(open));
+  const company = work.find(({ at }) => at !== undefined && namesIt(about, at));
+  const working = /(?<!\p{L})(?:work\p{L}*|job|position|role|employ\p{L}*|работ\p{L}*|проработ\p{L}*|должност\p{L}*)(?!\p{L})/u.test(about);
+  if (company?.at) {
+    const left = life.found.find((entry) => entry.kind === 'LinkedIn' && entry.text === `Left ${company.at}` && entry.day >= company.day.slice(0, 7));
+    const its = company.lines.find(({ day }) => day === company.day);
+    // "Left Studio Kran" is what a question about it asks to the end of, unless it asks how long ago it began
+    if (kind === 'since') return /(?<!\p{L})(?:left|quit|ушл\p{L}*|ушел|уволил\p{L}*)(?!\p{L})/u.test(about) ? line(left) : { day: company.day, line: its };
+    return { day: company.day, line: its, ...(left ? { until: left.day } : {}) };
+  }
+  if (working && kind === 'state' && /(?<!\p{L})(?:this|my|current|same|new|here|there|now|эт\p{L}+|мо\p{L}+|нынешн\p{L}+|нов\p{L}+|здесь|тут|там|сво\p{L}+)(?!\p{L})/u.test(about)) return work[0] ? { day: work[0].day, line: work[0].lines.find(({ day }) => day === work[0].day) } : null;
+  if (working && kind === 'state') return null;
+  if (working && kind === 'since' && /(?<!\p{L})(?:job|work|position|role|работ\p{L}*)$/u.test(about)) {
+    const one = /(?<!\p{L})(?:first|перв\p{L}*)(?!\p{L})/u.test(about) ? work[work.length - 1] : work[0];
+    return one ? { day: one.day, line: one.lines.find(({ day }) => day === one.day) } : null;
+  }
+  if (kind === 'since' && /(?<!\p{L})(?:mov(?:e|ed|ing)|переезд\p{L}*|перееха\p{L}*|въеха\p{L}*|съеха\p{L}*)(?!\p{L})/u.test(about)) {
+    if (who !== null) return line(first(mine.filter(({ text }) => MOVED_IN.test(text) && namesThem(text))));
+    return newestMove;
+  }
+
+  // ---------- trips
+  const place = placeAsked(question);
+  if (kind === 'since' && (/(?<!\p{L})(?:trip|vacation|holiday|travel\p{L}*|visit\p{L}*|been|was|were|went|go|in|поездк\p{L}*|отпуск\p{L}*|ездил\p{L}*|был\p{L}*|лета\p{L}*|в)(?!\p{L})/u.test(about))) {
+    const all = trips(life).filter((trip) => open(trip.entry) && open({ ...trip.entry, day: trip.end }));
+    const alone = /^(?:(?:my|our|the|мо\p{L}+|наш\p{L}+) )?(?:last|latest|последн\p{L}+|прошл\p{L}+) (?:trip|vacation|holiday|поездк\p{L}*|отпуск\p{L}*)$/u.test(about);
+    const trip = alone ? all[0] : all.find((one) => [...one.places, one.country].some((name) => name && place.is(name)));
+    // time since a trip is counted from its last day
+    if (trip) return { day: trip.end, line: trip.entry };
+  }
+
+  // ---------- a pet, and anything else that began
+  const pet = kind === 'state' && /(?<!\p{L})(?:cat|kitten|dog|puppy|pet|кошк\p{L}*|кот\p{L}{0,2}|собак\p{L}*|пес|щен\p{L}*)(?!\p{L})/u.test(about)
+    ? pets(life, /(?<!\p{L})(?:cat|kitten|кошк\p{L}*|кот\p{L}{0,2})(?!\p{L})/u.test(about) ? 'cat' : /(?<!\p{L})pet(?!\p{L})/u.test(about) ? null : 'dog')[0] : null;
+  if (pet && pet.lines.every(open)) return { day: pet.day, line: pet.lines[0] };
+  if (who !== null && MET.test(about)) return line(first(mine.filter(({ text }) => saysMet(text, them([who])))));
+  if (kind === 'state' && !GOES_ON.test(about)) return null; // "How long have I waited?"
+  const stems = [...new Set(words(about))].filter((stem) => !HELPS.has(stem));
+  if (!stems.length || stems.length > 4) return null;
+  // a pet or a friend typed in Russian is in my notes in English: «у меня Пиксель»
+  const has = (text: string) => {
+    const said = new Set(words(text));
+    const named = [...text.matchAll(/(?<!\p{L})\p{Lu}\p{L}+/gu)].map(([word]) => word);
+    return stems.every((stem) => said.has(stem) || (stem.length > 2 && named.some((word) => ru.nameHas(word, stem))));
+  };
+  const all = mine.filter(({ text }) => has(text));
+  const began = all.filter(({ kind: of, text }) => of !== 'calendar' && (sinceWhat(text) !== null || BEGAN.test(text)));
+  if (began.length) return line(first(began));
+  // "How long since the marathon?" needs no beginning: the last line that names it, or the first one
+  if (kind !== 'since') return null;
+  const sorted = [...all].sort((a, b) => (day1(a.day) < day1(b.day) ? -1 : 1));
+  return line(/(?<!\p{L})(?:first|перв\p{L}*)(?!\p{L})/u.test(about) ? sorted[0] : sorted[sorted.length - 1]);
+}
+
+/** What goes on: "i had pixel", "i been doing pottery", «у меня Pixel», «я учу испанский». */
+const GOES_ON = /(?<!\p{L})(?:had|been|owned|kept|played|studied|learned|learnt|practi[cs]ed|taken|done|used|collected|painted|danced|attended|volunteered|taught|trained|blogged|у меня|у нас|с нами|занима\p{L}*|хожу|учу|учусь|играю|веду|рисую|бегаю|танцую|пою|преподаю|собираю|вожу|пишу)(?!\p{L})/u;
+const HELPS = new Set(words('i we me my our had have has been be being was were am is are do doing done did going go gone get got since the a an using used own owned owning keep kept taking take playing play studying learning learn practicing doing started start began begin first last time with here at in on for it у меня нас нам есть уже я мы мой моя мое наш наша начала начал начали занимаюсь занимаемся хожу делаю учу учусь играю веду живет живут как тех пор'));
+const BEGAN = /^\W*(?:(?:i|we|my|our|a|the|today|finally|just|я|мы|мой|моя|наш|наша|сегодня|наконец) )*(?:started|began|adopted|got|bought|brought|joined|opened|new|first|meet|took up|signed up|picked up|завел\p{L}*|взял\p{L}*|купил\p{L}*|начал\p{L}*|перв\p{L}*|пошл\p{L}* на|записал\p{L}*)(?!\p{L})/iu;
+
+/** How long I have lived, or lived, in a town: from the homes I typed, else from where my photos say I lived. */
+function home(question: string, life: LeadLife): Start | null {
+  const place = placeAsked(question);
+  const typed = (life.toldHomes ?? []).filter((one) => one.from && place.is(one.place)).sort((a, b) => (a.from < b.from ? 1 : -1))[0];
+  if (typed) return { day: typed.from.length === 4 ? `${typed.from}-01` : typed.from, ...(typed.until ? { until: typed.until } : {}) };
+  const months = [...(life.homes ?? [])].sort(([a], [b]) => (a < b ? -1 : 1));
+  const at = months.map(([, town], n) => (place.is(town) ? n : -1)).filter((n) => n >= 0);
+  if (!at.length) return null;
+  let from = at[at.length - 1];
+  const until = from;
+  while (from > 0 && place.is(months[from - 1][1])) from -= 1;
+  return { day: months[from][0], ...(from === 0 ? { least: true as const } : {}), ...(until < months.length - 1 ? { until: months[until][0] } : {}) };
+}
+
+// ---------- telling it ----------
+
+const SMALL = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven'];
+const SMALL_RU = ['', 'один', 'два', 'три', 'четыре', 'пять', 'шесть', 'семь', 'восемь', 'девять', 'десять', 'одиннадцать'];
+const upper = (text: string) => `${text.slice(0, 1).toUpperCase()}${text.slice(1)}`;
+
+/** Whole months between two days, and the days over. A month alone counts from its first day. */
+function apart(from: string, to: string): { months: number; days: number } {
+  const [a, b] = [day1(from), day1(to)];
+  let months = (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7));
+  if (from.length === 10 && Number(b.slice(8)) < Number(a.slice(8))) months -= 1;
+  return { months, days: dayNumber(b) - dayNumber(a) };
+}
+
+/** "two years and nine months", "11 years", "five weeks", "12 days"; in Russian «два года и девять месяцев». */
+export function howLong(from: string, to: string, unit: Unit, russian: boolean): string {
+  const { months, days } = apart(from, to);
+  const said = (n: number, one: string, few: string, many: string, en: string, digits = false) => {
+    if (russian) return `${digits || n > 11 ? ru.thousandsRu(n) : n === 1 && one === 'неделя' ? 'одна' : n === 2 && one === 'неделя' ? 'две' : SMALL_RU[n] || String(n)} ${ru.plural(n, one, few, many)}`;
+    return `${digits || n > 11 ? thousands(n) : SMALL[n]} ${en}${n === 1 ? '' : 's'}`;
+  };
+  if (unit === 'day' || (unit === null && months === 0 && days < 14)) return said(days, 'день', 'дня', 'дней', 'day', unit === 'day');
+  if (unit === 'week' || (unit === null && months === 0)) return said(Math.floor(days / 7), 'неделя', 'недели', 'недель', 'week', unit === 'week');
+  if (unit === 'month') return said(months, 'месяц', 'месяца', 'месяцев', 'month', true);
+  const [years, rest] = [Math.floor(months / 12), months % 12];
+  const big = years > 11;
+  const parts = [...(years ? [said(years, 'год', 'года', 'лет', 'year', big)] : []), ...(rest || !years ? [said(rest, 'месяц', 'месяца', 'месяцев', 'month', big)] : [])];
+  return parts.join(russian ? ' и ' : ' and ');
+}
+
+/** "March 9, 2024", "June 2024"; «9 марта 2024», «июнь 2024» with its case by `ru_`. */
+function full(day: string, russian: boolean, of = false): string {
+  const month = Number(day.slice(5, 7)) - 1;
+  if (day.length === 10) return russian ? `${Number(day.slice(8))} ${ru.OF_MONTHS[month]} ${day.slice(0, 4)}` : `${MONTH_NAMES[month]} ${Number(day.slice(8))}, ${day.slice(0, 4)}`;
+  return russian ? `${of ? ru.OF_MONTHS[month] : ru.MONTHS[month]} ${day.slice(0, 4)}` : `${MONTH_NAMES[month]} ${day.slice(0, 4)}`;
+}
+
+/** The day so many days, weeks, months or years after one. */
+function later(from: string, n: number, unit: Unit): string {
+  if (unit === 'day' || unit === 'week' || unit === null) return addDays(from, n * (unit === 'week' ? 7 : 1));
+  const months = Number(from.slice(0, 4)) * 12 + Number(from.slice(5, 7)) - 1 + n * (unit === 'year' ? 12 : 1);
+  const [year, month] = [Math.floor(months / 12), (months % 12) + 1];
+  const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return `${year}-${String(month).padStart(2, '0')}-${String(Math.min(Number(from.slice(8)), last)).padStart(2, '0')}`;
+}
+
+function told(start: Start, asked: Asked, life: LeadLife, russian: boolean): Reply | null {
+  const { day, line, note } = start;
+  const more = note ? ` ${note}` : '';
+  const base = { kind: 'answer' as const, from: line ? (line.kind === 'LinkedIn' ? 'work' as const : line.kind === 'trip' ? 'trips' as const : line.kind === 'calendar' ? 'calendar' as const : 'counted' as const) : 'counted' as const, lines: line ? [line] : [], rest: [], sure: true as const };
+  const opens = day.length === 10 ? { day } : { see: day };
+  if (asked.round) {
+    if (day.length !== 10 || asked.round < 1 || asked.round > 50000) return null;
+    const on = later(day, asked.round, asked.unit);
+    if (on.length !== 10 || on > '2150') return null;
+    const off = dayNumber(on) - dayNumber(life.today);
+    const n = russian ? `${ru.thousandsRu(asked.round)} ${asked.unit === 'year' ? ru.plural(asked.round, 'год', 'года', 'лет') : asked.unit === 'month' ? ru.plural(asked.round, 'месяц', 'месяца', 'месяцев') : asked.unit === 'week' ? ru.plural(asked.round, 'неделя', 'недели', 'недель') : ru.plural(asked.round, 'день', 'дня', 'дней')}` : `${thousands(asked.round)} ${asked.unit ?? 'day'}${asked.round === 1 ? '' : 's'}`;
+    const far = Math.abs(off) > 365 ? howLong(off > 0 ? life.today : on, off > 0 ? on : life.today, null, russian) : russian ? `${ru.thousandsRu(Math.abs(off))} ${ru.plural(Math.abs(off), 'день', 'дня', 'дней')}` : `${thousands(Math.abs(off))} day${Math.abs(off) === 1 ? '' : 's'}`;
+    const say = russian
+      ? `${off === 0 ? `Это сегодня, ${full(on, true)}` : off > 0 ? `Это будет ${full(on, true)}, через ${far}` : `Это было ${full(on, true)}, ${far} назад`}: ${n} с ${full(day, true)}.`
+      : `${off === 0 ? `It is today, ${full(on, false)}` : off > 0 ? `It will be ${full(on, false)}, in ${far}` : `It was ${full(on, false)}, ${far} ago`}: ${n} since ${full(day, false)}.`;
+    return { ...base, say: `${say}${more}`, ...opens, ...(off > 0 ? { plan: on } : {}) };
+  }
+  if (start.until && asked.kind !== 'since') {
+    const until = start.until;
+    // LinkedIn's months are whole: from December 2020 to May 2024 is three years and six months
+    const end = until.length === 7 ? later(`${until}-01`, 1, 'month') : addDays(until, 1);
+    const long = howLong(day.length === 7 ? `${day}-01` : day, end, asked.unit, russian);
+    const say = russian ? `${upper(long)}, с ${full(day, true, true)} по ${until.length === 7 ? `${ru.MONTHS[Number(until.slice(5, 7)) - 1]} ${until.slice(0, 4)}` : full(until, true)}.` : `${upper(long)}, from ${full(day, false)} to ${full(until, false)}.`;
+    return { ...base, say: `${say}${more}`, ...opens };
+  }
+  if (day.length === 7 && (asked.unit === 'day' || asked.unit === 'week')) return told(start, { ...asked, unit: 'month' }, life, russian);
+  const long = howLong(day, life.today, asked.unit, russian);
+  if (asked.ago) return { ...base, say: russian ? `${upper(long)} назад, ${day.length === 10 ? full(day, true) : `в ${ru.IN_MONTHS[Number(day.slice(5, 7)) - 1]} ${day.slice(0, 4)} года`}.${more}` : `${upper(long)} ago, ${day.length === 10 ? 'on' : 'in'} ${full(day, false)}.${more}`, ...opens };
+  if (start.least) return { ...base, say: russian ? `Не меньше: ${long}. Мои данные начинаются с ${full(day, true, true)}.` : `At least ${long}: my data begins in ${full(day, false)}.`, ...opens };
+  return { ...base, say: `${upper(long)}, ${russian ? `с ${full(day, true, true)}` : `since ${full(day, false)}`}.${more}`, ...opens };
+}
