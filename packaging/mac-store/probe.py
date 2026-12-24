@@ -1,7 +1,7 @@
 """What works inside Apple's sandbox. The mac-store workflow builds this with the same parts and permissions as the real
 app and runs it on GitHub's Mac. It's never part of the app. Each line of the report is one thing the app does today.
 
-A "no" is a finding, not a failure of the run. Only the lines in MUST have to be "yes".
+Everything has to be "yes", except the lines in FINDINGS: those say what this Mac lets an app see, and GitHub's Macs let it see more.
 """
 import json
 import os
@@ -11,8 +11,7 @@ import threading
 import time
 from pathlib import Path
 
-MUST = {"runs in the sandbox", "is the store version", "reads its own packed files", "dates an iPhone photo", "turns an iPhone photo the right way",
-        "finds faces with the packed models", "sends nothing to Gemini", "makes the page from exports", "answers a question", "the window opens and talks to Python"}
+FINDINGS = {"reads exports nobody chose (should be NO)", "lists Messages on this Mac, nobody chose it", "lists iPhone backups, nobody chose them"}
 report = {}
 
 
@@ -157,9 +156,12 @@ def _():
     return f"opencv {cv2.__version__}, pillow {PIL.__version__}"
 
 
-@check("encrypted backup reader loads")
+@check("encrypted backup reader loads, and macOS does the decrypting")
 def _():
     import iphone_backup_decrypt  # noqa: F401
+    from Crypto.Cipher import AES
+    opened = AES.new(bytes(range(16)), AES.MODE_KW).unseal(bytes.fromhex("1fa68b0a8112b447aef34bd8fb5a7b829d3e862371d2cfe5"))  # RFC 3394, 4.1
+    return "commoncrypto" in sys.modules and opened == bytes.fromhex("00112233445566778899aabbccddeeff")
 
 
 @check("offers a file on the Wi-Fi (Send to my phone)")
@@ -228,6 +230,6 @@ def window():
 
 check("the window opens and talks to Python")(window)
 report.pop("life", None)
-missing = sorted(name for name in MUST if not report.get(name, {}).get("works"))
+missing = sorted(name for name in report if name not in FINDINGS and not report[name]["works"])
 print("\nMUST WORK, AND DOESN'T: " + ", ".join(missing) if missing else "\nEverything the app can't do without works.", flush=True)
 sys.exit(1 if missing else 0)
