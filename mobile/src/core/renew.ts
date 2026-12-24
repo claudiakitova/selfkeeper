@@ -34,6 +34,8 @@ export type Round = {
   fresh: Row[];
   /** I asked for a newer copy and it isn't in yet */
   asked: Row[];
+  /** I don't use it anymore: what is in stays, and no newer copy is asked for until I say I use it again */
+  stopped: Row[];
 };
 
 const shortMonth = (day: string) => when(day.slice(0, 7));
@@ -110,7 +112,7 @@ export function waitWords(source: Source): string {
  * more. A WhatsApp chat is saved one by one, so with nobody left to save a chat with, it can wait.
  */
 export function round(all: Holding[], later: PutOff, today: string, mine: Mine = {}): Round {
-  const out: Round = { worth: [], canWait: [], fresh: [], asked: [] };
+  const out: Round = { worth: [], canWait: [], fresh: [], asked: [], stopped: [] };
   const brings = new Map<string, number>();
   const stale = addMonths(today, -FRESH);
   for (const holding of all) {
@@ -121,7 +123,8 @@ export function round(all: Holding[], later: PutOff, today: string, mine: Mine =
     // a job has only its month: its copy is as old as the day I added it, unless it came in the file from my computer,
     // which says nothing of when I downloaded it there
     const upTo = last?.length === 10 || holding.computer ? last : (latest ?? last);
-    if (holding.askedAgain) out.asked.push(row);
+    if (holding.unused) out.stopped.push({ ...row, detail: `${whatItHas(holding, mine)}. What I added stays` });
+    else if (holding.askedAgain) out.asked.push(row);
     else if (upTo && upTo >= stale) out.fresh.push(row);
     else if (isPutOff(later, id, today)) out.canWait.push({ ...row, detail: `${whatItHas(holding, mine)}. Skipped this time` });
     else {
@@ -141,8 +144,19 @@ export function round(all: Holding[], later: PutOff, today: string, mine: Mine =
 }
 
 /** Whether the page is about newer copies: one is worth it now or I asked for one, or everything I use is in (`all`) and
- * something of it is old. With other services still to add for the first time, those come first. */
-export const isAgain = ({ worth, canWait, asked }: Round, all: boolean) => worth.length + asked.length > 0 || (all && canWait.length > 0);
+ * something of it is old, or is of a service I stopped using. With other services still to add for the first time, those
+ * come first. */
+export const isAgain = ({ worth, canWait, asked, stopped }: Round, all: boolean) => worth.length + asked.length > 0 || (all && canWait.length + stopped.length > 0);
+
+/** What the page says right after "I don't use ChatGPT anymore", beside Undo. */
+export const stoppedLine = (name: string) => `Selfkeeper won't ask for a new copy from ${name}. What I added stays.`;
+
+/** The card on top when no service is worth a newer copy now: what is old and why it can wait, if anything is. */
+export function nothingWords({ canWait }: Pick<Round, 'canWait'>, waiting: boolean): { title: string; text: string } {
+  if (waiting) return { title: 'Nothing more to ask for now', text: 'When a copy comes, I add its file here.' };
+  const old = 'What is old here had little new in its last year. If that has changed, I can still add a new copy below.';
+  return { title: 'Nothing needs a new copy now', text: canWait.length ? old : 'If I start using a service again, I can say so below, under What I don\'t use.' };
+}
 
 /** Why the first one is first, under its button; `going`: I asked for another before it, so it is the next one. */
 export function whyFirst(worth: Row[], going = false): string {

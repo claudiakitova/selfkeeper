@@ -151,10 +151,12 @@ test('how far each service goes, when I added it, how old that is', async () => 
   const of = (id: string) => all.find((one) => one.id === id)!;
   const { people, lastYear, ends, ...telegram } = of('telegram');
   assert.deepEqual(ends, [{ what: 'Telegram chats', last: '2026-12-19' }]);
-  assert.deepEqual(telegram, { id: 'telegram', name: 'Telegram', first: '2026-04-23', last: '2026-12-19', added: '2026-12-15', from: 'december', latest: '2026-12-15', old: 3, computer: false, askedAgain: null });
+  assert.deepEqual(telegram, { id: 'telegram', name: 'Telegram', first: '2026-04-23', last: '2026-12-19', added: '2026-12-15', from: 'december', latest: '2026-12-15', old: 3, computer: false, askedAgain: null, unused: false });
   assert.deepEqual(people[0], { name: 'Anna Berg', last: '2026-12-19', messages: 176 });
   assert.deepEqual(lastYear.map((one) => one.words), ['426 messages']);
   assert.equal(all[all.length - 1].id, 'telegram', 'the one that goes furthest is last');
+  const gone = holdings(life, added, TODAY, { telegram: { status: 'skip', on: TODAY } });
+  assert.deepEqual(gone.filter((one) => one.unused).map(({ id, askedAgain }) => [id, askedAgain]), [['telegram', null]], "I don't use it anymore");
   assert.deepEqual([of('whatsapp').added, of('whatsapp').old! > 180, of('spotify').askedAgain, of('x').askedAgain], ['2026-06-15', true, '2026-12-20', null]);
   assert.deepEqual([of('linkedin').last?.length, of('linkedin').old], [7, 190], 'a job has a month only: counted from the day I added the copy');
   assert.ok(!all.some((one) => /undefined|NaN|null/.test(JSON.stringify([one.name, one.old, one.lastYear]))));

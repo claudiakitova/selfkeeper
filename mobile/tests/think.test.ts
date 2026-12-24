@@ -9,7 +9,7 @@ import { records, type Entry } from '../src/core/ask.ts';
 import { buildLife } from '../src/core/life.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife, readFiles } from '../src/core/readers.ts';
-import { mattering, outsideCare, thinking } from '../src/core/think.ts';
+import { mattering, notThisQuoteKey, outsideCare, quotesOut, thinking, withoutOut } from '../src/core/think.ts';
 import { inCare } from '../src/core/chapters.ts';
 import { mineKey, withMine } from '../src/core/mine.ts';
 import { exportEntries, irene2025 } from './walk.ts';
@@ -87,4 +87,26 @@ test('nothing from a time in care: no choice made then, no reason or value writt
   const all = outsideCare(mind, () => false);
   assert.deepEqual({ choices: all.choices, values: all.values }, mind);
   assert.equal(all.left, 0);
+});
+
+test('a line I took out is gone from there, also as a reason, and comes back when I say so', async () => {
+  const mind = thinking(await irene());
+  const choice = mind.choices.find((one) => one.why.length > 0)!;
+  const reason = choice.why[0];
+  let mine = withMine({}, notThisQuoteKey(reason), reason.text);
+  const left = withoutOut(mind, mine).choices.find((one) => one.text === choice.text)!;
+  assert.deepEqual(left.why, choice.why.slice(1));
+  assert.ok(!withoutOut(mind, mine).values.some((one) => one.day === reason.day && one.text === reason.text));
+  mine = withMine(mine, notThisQuoteKey(choice), choice.text);
+  assert.equal(withoutOut(mind, mine).choices.length, mind.choices.length - 1);
+  assert.deepEqual(quotesOut(mine).map(([, line]) => line), [choice.text, reason.text]);
+  for (const [key] of quotesOut(mine)) mine = withMine(mine, key, null);
+  assert.equal(withoutOut(mind, mine), mind);
+});
+
+test('a line is found by any of its words, in capitals, in Russian and at both ends of my lines', () => {
+  const line = (day: string, text: string): Entry => ({ day, kind: 'diary', text });
+  const mind = thinking([line('2024-01-01', 'I WANT a garden.'), line('2024-02-01', 'Rain. Rain again.'), line('2024-02-02', 'Я решила уйти. Потому что устала.'), line('2024-02-03', 'Мне важно быть дома.')]);
+  assert.deepEqual(mind.values.map((one) => one.text), ['I WANT a garden.', 'Мне важно быть дома.']);
+  assert.deepEqual(mind.choices.map((one) => one.day), ['2024-02-02']);
 });

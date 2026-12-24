@@ -6,21 +6,22 @@
 // a phone a second or more, so the screen opens first and fills in after, the reading is kept for as long as the life
 // doesn't change, and long lists show a first part with "Show more". Nothing from a year or month I marked to handle
 // with care shows here (core/think.ts: outsideCare): those words are in My story, when I open that time. At the end it
-// may offer one line of mine for Me ("Add this to Me?"): it is there only when I add it.
+// may offer one line of mine for Me ("Add this to Me?"): it is there only when I add it. The x beside a line takes it out
+// of here for good; what I wrote stays where I wrote it, and each line I took out is a tap from coming back, at the end.
 
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
 
 import { keptOwnWord, mattersOffer, notThisLineKey, saysWhatMatters } from '../../../core/about.ts';
 import { inCare } from '../../../core/chapters.ts';
 import { records } from '../../../core/ask.ts';
 import { when } from '../../../core/dates.ts';
 import { mineKey } from '../../../core/mine.ts';
-import { mattering, outsideCare, thinking, type Choice, type Mind, type Quote } from '../../../core/think.ts';
+import { mattering, notThisQuoteKey, outsideCare, quotesOut, thinking, withoutOut, type Choice, type Mind, type Quote } from '../../../core/think.ts';
 import { goTo } from '../../../ui/go';
-import { Button, Card, Group, Icon, IconTile, Screen, T, type IconName } from '../../../ui/kit';
+import { Button, Card, Group, Icon, IconTile, Row, Screen, T, type IconName } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
-import { Section } from '../../../ui/me/parts';
+import { Fold, Section } from '../../../ui/me/parts';
 import { Loading } from '../../../ui/start';
 import { useColors, type Hue } from '../../../ui/theme';
 
@@ -43,7 +44,7 @@ const STEP = 12;
 const open = (day: string) => goTo(day.length >= 7 ? `/month/${day.slice(0, 7)}` : `/year/${day}`);
 
 export default function Think() {
-  const { life, files, notes, source, changePrefs, mine } = useLife();
+  const { life, files, notes, source, changePrefs, mine, setMine } = useLife();
   const [, readNow] = useState(0);
   const [choices, setChoices] = useState(STEP);
   // read after the screen is up, so the tap that opens it answers at once
@@ -70,7 +71,8 @@ export default function Think() {
     return () => clearTimeout(later);
   }, [life, files, notes, source, changePrefs]);
   const all = life ? read.get(life) : undefined;
-  const mind = useMemo(() => (all ? outsideCare(all, (day) => inCare(mine, day)) : undefined), [all, mine]);
+  const mind = useMemo(() => (all ? withoutOut(outsideCare(all, (day) => inCare(mine, day)), mine) : undefined), [all, mine]);
+  const out = useMemo(() => quotesOut(mine), [mine]);
   const values = useMemo(() => (mind ? mattering(mind) : []), [mind]);
   const offer = useMemo(() => (mind ? mattersOffer(mind.values, mine) : null), [mind, mine]);
   if (!life) return <Loading />;
@@ -88,7 +90,12 @@ export default function Think() {
   return (
     <Screen padTop={false}>
       <T soft>What I value and how I made my big choices, in my own words: from my notes, diary and posts.</T>
-      {!mind.choices.length && !values.length ? (
+      {mind.choices.length || values.length ? (
+        <T kind="small" soft>
+          The x takes a line out of here. What I wrote stays where I wrote it.
+        </T>
+      ) : null}
+      {!mind.choices.length && !values.length && !out.length ? (
         <Card>
           <T kind="subheading">Nothing here yet</T>
           <T kind="small" soft>
@@ -115,6 +122,15 @@ export default function Think() {
         </>
       ) : null}
       {offer ? <OfferLine text={offer.text} source={offer.source} /> : null}
+      {out.length ? (
+        <Fold icon="note" tint="plain" title="Lines I took out" detail={`${out.length}, to bring back`}>
+          <Group>
+            {out.map(([key, line], i) => (
+              <Row key={key} title={line} detail="Show it here again" onPress={() => setMine(key, null)} last={i === out.length - 1} />
+            ))}
+          </Group>
+        </Fold>
+      ) : null}
       {mind.left ? (
         <T kind="small" soft>
           Words from the times I keep with care are not shown here. They are in My story, when I open those times.
@@ -144,35 +160,65 @@ function OfferLine({ text, source }: { text: string; source: string }) {
   );
 }
 
+/** The x beside a line: it leaves this screen, and nothing else changes. */
+function TakeOut({ quote }: { quote: Quote }) {
+  const { setMine } = useLife();
+  const c = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Take this line out of How I think: ${quote.text}`}
+      onPress={() => {
+        setMine(notThisQuoteKey(quote), quote.text);
+        AccessibilityInfo.announceForAccessibility('Taken out. It is at the end of this page, to bring back.');
+      }}
+      style={({ pressed }) => [styles.out, { opacity: pressed ? 0.5 : 1 }]}
+    >
+      <Icon name="close" size={14} color={c.soft} />
+    </Pressable>
+  );
+}
+
 /** A choice: its date and my words for it, then what I wrote around it about why. It opens its month. */
 function ChoiceLine({ choice, last }: { choice: Choice; last: boolean }) {
   const c = useColors();
   const [icon, tint] = LOOK[choice.kind] ?? ['post', 'post'];
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${when(choice.day)}, ${FROM[choice.kind] ?? choice.kind}: ${choice.text}. ${choice.why.map((quote) => `${quote.text} (${quote.kind})`).join(' ')}`}
-      accessibilityHint="Opens that month"
-      onPress={() => open(choice.day)}
-      style={({ pressed }) => [styles.line, { backgroundColor: pressed ? c.field : 'transparent' }]}
-    >
+    <View style={styles.line}>
       <IconTile name={icon} tint={tint} size={30} />
       <View style={[styles.words, { borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line }]}>
-        <T kind="small" style={{ fontWeight: '700' }}>
-          {when(choice.day)}
-        </T>
-        <T>{choice.text}</T>
+        <View style={styles.side}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${when(choice.day)}, ${FROM[choice.kind] ?? choice.kind}: ${choice.text}`}
+            accessibilityHint="Opens that month"
+            onPress={() => open(choice.day)}
+            style={({ pressed }) => [styles.tap, { opacity: pressed ? 0.6 : 1 }]}
+          >
+            <T kind="small" style={{ fontWeight: '700' }}>
+              {when(choice.day)}
+            </T>
+            <T>{choice.text}</T>
+          </Pressable>
+          <TakeOut quote={choice} />
+        </View>
         {choice.why.map((quote) => (
-          <View key={`${quote.day}${quote.text}`} style={[styles.why, { borderLeftColor: c.accent }]}>
-            <T kind="small">{`“${quote.text}”`}</T>
-            <T kind="tiny" soft>{`${when(quote.day)}, ${quote.kind}`}</T>
+          <View key={`${quote.day}${quote.text}`} style={[styles.side, styles.why, { borderLeftColor: c.accent }]}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Why: ${quote.text}. ${when(quote.day)}, ${quote.kind}`}
+              accessibilityHint="Opens that month"
+              onPress={() => open(quote.day)}
+              style={({ pressed }) => [styles.tap, { opacity: pressed ? 0.6 : 1 }]}
+            >
+              <T kind="small">{`“${quote.text}”`}</T>
+              <T kind="tiny" soft>{`${when(quote.day)}, ${quote.kind}`}</T>
+            </Pressable>
+            <TakeOut quote={quote} />
           </View>
         ))}
       </View>
-      <View style={{ paddingTop: 14 }}>
-        <Icon name="chevron" size={14} color={c.faint} />
-      </View>
-    </Pressable>
+    </View>
   );
 }
 
@@ -186,21 +232,22 @@ function Quotes({ quotes }: { quotes: Quote[] }) {
     <>
       <Group>
         {shown.map((quote, i) => (
-          <Pressable
+          <View
             key={`${quote.day}${quote.text}`}
-            accessibilityRole="button"
-            accessibilityLabel={`${quote.text}. ${when(quote.day)}, ${quote.kind}`}
-            accessibilityHint="Opens that month"
-            onPress={() => open(quote.day)}
-            style={({ pressed }) => [styles.quote, { backgroundColor: pressed ? c.field : 'transparent' }]}
+            style={[styles.side, styles.quote, { borderBottomWidth: i === shown.length - 1 ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line }]}
           >
-            <View
-              style={[styles.quoteWords, { borderBottomWidth: i === shown.length - 1 ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line }]}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${quote.text}. ${when(quote.day)}, ${quote.kind}`}
+              accessibilityHint="Opens that month"
+              onPress={() => open(quote.day)}
+              style={({ pressed }) => [styles.tap, { opacity: pressed ? 0.6 : 1 }]}
             >
               <T>{`“${quote.text}”`}</T>
               <T kind="tiny" soft>{`${when(quote.day)}, ${quote.kind}`}</T>
-            </View>
-          </Pressable>
+            </Pressable>
+            <TakeOut quote={quote} />
+          </View>
         ))}
       </Group>
       {more > 0 ? <Button title={`Show ${more} more of ${quotes.length}`} kind="quiet" onPress={() => setCount(count + STEP)} /> : null}
@@ -209,9 +256,12 @@ function Quotes({ quotes }: { quotes: Quote[] }) {
 }
 
 const styles = StyleSheet.create({
-  line: { flexDirection: 'row', alignItems: 'flex-start', gap: 14, paddingLeft: 16, paddingRight: 16, paddingTop: 12 },
+  line: { flexDirection: 'row', alignItems: 'flex-start', gap: 14, paddingLeft: 16, paddingTop: 12 },
   words: { flex: 1, gap: 4, paddingBottom: 12 },
-  why: { borderLeftWidth: 2, paddingLeft: 10, gap: 1, marginTop: 4 },
-  quote: { paddingLeft: 16, paddingRight: 16, paddingTop: 12 },
-  quoteWords: { gap: 3, paddingBottom: 12 },
+  side: { flexDirection: 'row', alignItems: 'flex-start' },
+  tap: { flex: 1, gap: 3 },
+  why: { borderLeftWidth: 2, paddingLeft: 10, marginTop: 4 },
+  quote: { marginLeft: 16, paddingVertical: 12 },
+  // a fingertip wide and tall, with the x level with the first line of the words
+  out: { width: 44, minHeight: 44, alignItems: 'center', paddingTop: 5 },
 });

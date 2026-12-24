@@ -113,7 +113,7 @@ def bring():
     made.note("Brings my messages and notes to Selfkeeper on this iPhone. Selfkeeper says how many days back to look. Nothing is sent anywhere, and what is already there counts once.")
     new = newer(made, ours(made, "DaysOfMessages", "Days of messages"), "date")
     found = made.add("com.apple.MobileSMS.MessageEntity", "Messages", **action_of(MESSAGES, "MessageEntity"), WFContentItemFilter=new,
-                     WFContentItemSortProperty="date", WFContentItemSortOrder="Latest First")
+                     WFContentItemSortProperty="date", WFContentItemSortOrder="Oldest First")  # it finds 500 at once, and the app asks again for what came after them
     ours(made, "AddToSelfkeeper", text=one(made.each(found, {
         "date": [part("date"), AS_NUMBER], "chat": [part("conversation"), part("displayName"), AS_TEXT],
         "from": [part("author"), AS_TEXT], "text": [part("body"), AS_TEXT]})))

@@ -9,6 +9,8 @@
 //   "samegave:<joined name>" → which of its words the kept name was given when they were joined, so parting takes
 //                          exactly those back and nobody is left with someone else's number
 //   "notsame:<a>\n<b>"   → "yes": I said these two are different people (a and b in code-point order), never asked again
+//   "named:<name in my chats>" → the name I gave them instead, next to a "same:" that joins the two: a new name is a join
+//                          to a name nobody in my chats has, so it holds everywhere a join does (renaming)
 // Suggestions are only suggestions, each joined by my own tap. What joins without it is one chat that has another name in
 // another copy (copies.ts), and then my words go along (carryOver); that too I can take apart.
 //
@@ -18,7 +20,7 @@ import { realName } from './copies.ts';
 import { count, dayNumber } from './dates.ts';
 import type { Life, Person } from './life.ts';
 import { marked, mineKey, said, withMine, type Mine } from './mine.ts';
-import { casefold } from './text.ts';
+import { casefold, squash } from './text.ts';
 import type { FileLife, Reply } from './readers.ts';
 
 /** Other names I call someone, in one line ("Ivan Petrovich, Gramps"). A key of People's own, not one of mine.ts's (the lead
@@ -28,6 +30,7 @@ export const namesKey = (name: string) => `person:${name}:names`;
 export const SAME = 'same:';
 export const NOT_SAME = 'notsame:';
 const GAVE = 'samegave:';
+const NAMED = 'named:';
 const NEVER_ASK = 'ask:never:person:'; // "I'd rather not say" who they are (questions.ts: askKey.never)
 
 /** The key that says `joined` is the same person as the name it holds. */
@@ -336,6 +339,63 @@ export function parting(mine: Mine, joined: string, from: string[] = []): [strin
   return out;
 }
 
+// ---------- another name for someone ----------
+
+const NAME_CHARS = 80;
+
+/** A name as I typed it, as the readers would have it: on one line, and a group marked as one. */
+export function nameTyped(typed: string, group: boolean): string {
+  const name = [...squash(typed)].slice(0, NAME_CHARS).join('');
+  const bare = isGroup(name) ? name.slice(0, -GROUP.length).trim() : name;
+  return group && bare ? bare + GROUP : bare;
+}
+
+/** What is wrong with a name I typed, or null. */
+export const nameProblem = (typed: string): string | null => (nameTyped(typed, false) ? null : 'A name needs at least one letter.');
+
+/** The names in my chats that I gave this one instead, A to Z: the page says so and can put one back. */
+export function namedHere(mine: Mine, here: string): string[] {
+  return directlyJoined(mine, here).filter((name) => said(mine, `${NAMED}${name}`) === here);
+}
+
+/** Whose name in my chats this already is, other than the person's I am naming: then they may be one person, and I am
+ * asked before anything is joined. Also when I typed it in other capitals, and when that name is joined to someone. */
+export function alreadyNamed(mine: Mine, people: readonly Person[], here: string, to: string): Person | null {
+  const kept = keptName(mine, to);
+  if (to === here || kept === here) return null;
+  return people.find((one) => one.name === kept) ?? people.find((one) => one.name !== here && casefold(one.name) === casefold(to)) ?? null;
+}
+
+/**
+ * What to write to my words store so that `here` shows as `to` everywhere, with all my words about them. The chats keep
+ * their own name (it is joined to the new one), so a newer copy of them still finds its person. Everyone joined to `here`
+ * goes along. To go back to a name from my chats, `to` is that name. As [key, words or null] pairs, for setMine one by
+ * one. Nothing for the same name, or for a group and a person. Ask alreadyNamed first.
+ */
+export function renaming(mine: Mine, here: string, to: string): [string, string | null][] {
+  if (!to || to === here || isGroup(to) !== isGroup(here)) return [];
+  const [others, given] = [directlyJoined(mine, here), namedHere(mine, here)];
+  const [mineOnly, back] = [given.length > 0, given.includes(to)]; // `here` is only my name for them; `to` is what a chat says
+  const known = others.includes(to); // a name from my chats, already one of theirs
+  const out: [string, string | null][] = [];
+  if (known) for (const key of [sameKey(to), `${NAMED}${to}`, `${GAVE}${to}`]) out.push([key, null]);
+  for (const key of PERSON_WORDS) {
+    const words = said(mine, key(here));
+    // what I see now is what I said last: under the chat's own name there may be an older one
+    if (back ? words !== said(mine, key(to)) : words && !said(mine, key(to))) out.push([key(to), words]);
+    if (mineOnly && words) out.push([key(here), null]);
+  }
+  for (const name of others) {
+    if (name === to) continue;
+    out.push([sameKey(name), to]);
+    if (given.includes(name)) out.push([`${NAMED}${name}`, known ? null : to]);
+    const gave = said(mine, `${GAVE}${name}`);
+    if (gave) out.push([`${GAVE}${name}`, JSON.stringify((JSON.parse(gave) as [string, string][]).map(([key, words]) => [PERSON_WORDS.find((one) => one(here) === key)?.(to) ?? key, words]))]);
+  }
+  if (!mineOnly) out.push([sameKey(here), to], ...(known ? [] : [[`${NAMED}${here}`, to] as [string, string]]));
+  return out;
+}
+
 // ---------- suggestions ----------
 
 /**
@@ -631,12 +691,12 @@ export function withMaybeGone(mine: Mine, life: Life): Mine {
 
 // ---------- the words on screen ----------
 
-/** What tells two names apart when I'm asked if they are one person: "1,122 messages, 2021 to 2025" ("in 2024" for one
- * year). No source: the readers don't keep which app a chat came from. */
-export function sameLine(person: Pick<Person, 'messages' | 'first' | 'last'>): string {
+/** What tells two names apart when I'm asked if they are one person: "1,122 messages, 2021 to 2025, on WhatsApp" ("in
+ * 2024" for one year). `where` is chatWhere, empty when nothing says where the chat was. */
+export function sameLine(person: Pick<Person, 'messages' | 'first' | 'last'>, where = ''): string {
   const from = person.first.slice(0, 4);
   const until = person.last.slice(0, 4);
-  return `${count(person.messages, 'message')}, ${from === until ? `in ${from}` : `${from} to ${until}`}`;
+  return `${count(person.messages, 'message')}, ${from === until ? `in ${from}` : `${from} to ${until}`}${where ? `, ${where}` : ''}`;
 }
 
 /** The line over the choice of a name, once I picked who this is: what will happen, in plain words. */

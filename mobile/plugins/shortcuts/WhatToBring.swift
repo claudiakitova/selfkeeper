@@ -35,6 +35,18 @@ enum Wanted {
     return "\(words)-\(Int(Date().timeIntervalSince1970 * 1000)).txt"
   }
 
+  /// What was asked for is here: nothing more is wanted of that kind until the app has read it and says so. The phone may
+  /// run the shortcut again the moment the app opens, before that, and would find all of it once more.
+  static func answered(by name: String, in folder: URL) {
+    let said = name.split(separator: "-")
+    let file = folder.appendingPathComponent("want.json")
+    guard said.count == 3, said[1] != "0", let data = try? Data(contentsOf: file),
+      var want = (try? JSONSerialization.jsonObject(with: data)) as? [String: [Double]]
+    else { return }
+    want[String(said[0])] = nil
+    if let left = try? JSONSerialization.data(withJSONObject: want) { try? left.write(to: file, options: locked) }
+  }
+
   static func place() throws -> URL {
     try FileManager.default.url(for: .documentDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
       .appendingPathComponent("lifekeeper", isDirectory: true)

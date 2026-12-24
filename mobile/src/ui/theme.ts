@@ -85,6 +85,9 @@ export function useColors(): Colors {
   return (chosen === 'phone' ? phone : chosen) === 'dark' ? dark : light;
 }
 
+/** Whether these are the dark ones, for the parts the phone draws itself: its clock, and the button back. */
+export const isDark = (colors: Colors) => colors === dark;
+
 export const space = { gutter: 20, gap: 14, radius: 22 };
 
 /** The phone's own font everywhere (San Francisco on an iPhone, Roboto on Android): sizes and weights make the order. */

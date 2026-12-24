@@ -2,6 +2,8 @@
 // said in groups. The readers keep them (readers.ts: FileLife.said) only so that Ask finds them; Today, my story and my
 // twin go by my replies. Here is how such a message reads as a line of the kind "chat", and how it is read back.
 
+import { joined } from './dates.ts';
+import type { FileLife } from './readers.ts';
 import type { Pair } from './twin.ts';
 
 /** [day, the chat it is in, who wrote it ('' for me), its words]. A group's name ends in " (group)", as everywhere. */
@@ -45,4 +47,35 @@ export function wroteToThem(answered: Pair[], said: Said[]): Pair[] {
   const all = answered.map(({ day, person, reply }): Pair => ({ day, person, said: reply, reply: '' }));
   for (const [day, chat, by, words] of said) if (!by && !chat.endsWith(GROUP)) all.push({ day, person: chat, said: words, reply: '' });
   return all.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+}
+
+/** What was said at one time in a chat, oldest line first: `by` is '' for me. */
+export type Moment = { days: string[]; day: string; lines: { by: string; text: string }[] };
+
+/** What this phone keeps of my chat with one person, or of a group, the latest first: each message with my answer to it,
+ * and those no answer goes with. To see who someone is. */
+export function chatWith(files: Pick<FileLife, 'replies' | 'said'>, name: string): Moment[] {
+  const out: Moment[] = [];
+  for (const [day, person, theirs, reply, wrote] of files.replies) {
+    if (person === name) out.push({ day, days: wrote ? [wrote, day] : [day], lines: [{ by: name, text: theirs }, { by: '', text: reply }] });
+  }
+  for (const [day, chat, by, text] of files.said) if (chat === name) out.push({ day, days: [day], lines: [{ by, text }] });
+  return out.map((one, i) => ({ one, i })).sort((a, b) => (a.one.day < b.one.day ? 1 : a.one.day > b.one.day ? -1 : b.i - a.i)).map(({ one }) => one);
+}
+
+const APPS: [what: string, app: string][] = [['WhatsApp chats', 'WhatsApp'], ['Telegram chats', 'Telegram'], ['Messenger chats', 'Messenger'], ['Instagram chats', 'Instagram']];
+
+/** Where I wrote with them: "on WhatsApp and Instagram", "by text", "on Telegram and by text". Empty when nothing says (a
+ * file from an older computer app). */
+export function chatWhere(files: Pick<FileLife, 'held'>, name: string): string {
+  const has = (what: string) => !!files.held.get(what)?.people.has(name);
+  const apps = joined(APPS.filter(([what]) => has(what)).map(([, app]) => app));
+  return [apps && `on ${apps}`, has('text messages') && 'by text'].filter(Boolean).join(' and ');
+}
+
+/** The groups they wrote in, by name, those with the most of their messages first. */
+export function groupsWith(files: Pick<FileLife, 'said'>, name: string): string[] {
+  const n = new Map<string, number>();
+  for (const [, chat, by] of files.said) if (by === name && chat.endsWith(GROUP)) n.set(chat, (n.get(chat) ?? 0) + 1);
+  return [...n].sort((a, b) => b[1] - a[1]).map(([chat]) => chat.slice(0, -GROUP.length));
 }

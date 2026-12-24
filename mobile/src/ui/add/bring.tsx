@@ -7,16 +7,17 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Alert, Linking, Platform, StyleSheet, View } from 'react-native';
 
-import { lately, NAME, openLink, SHORTCUT, type Kind } from '../../core/bring.ts';
+import { howFar, lately, NAME, openLink, SHORTCUT, unfinished, type Kind, type Road } from '../../core/bring.ts';
 import { addDays, count, localDay, when } from '../../core/dates.ts';
 import { chatName } from '../../core/me.ts';
 import { useLife } from '../LifeContext';
 import { goTo } from '../go';
 import { Avatar, Button, Card, Group, Icon, IconTile, Label, Row, Screen, T } from '../kit';
-import { Choice, Choices, Fold, Section } from '../me/parts';
+import { Bar, Choice, Choices, Fold, Section } from '../me/parts';
 import { hue, useColors } from '../theme';
 
 const FINDS_MESSAGES = 26; // the iPhone's Shortcuts can find messages from this version on
+const ALL = 36_500; // days: a hundred years
 const RUNS_ITSELF = 27; // and a shortcut someone gives me brings its automation along from this one
 const version = Number.parseInt(String(Platform.Version), 10);
 
@@ -146,6 +147,7 @@ function Trouble({ kind, again }: { kind: Kind; again: () => void }) {
   }
   const [title, words] = {
     stopped: ['I stopped it', `Nothing changed, and my ${kind} are where they were.`],
+    missing: ['The shortcut isn’t there', `Selfkeeper looked for one with the name ${NAME}, and my phone has none. With another name, or a number after it, it isn’t found.`],
     failed: ['The shortcut didn’t finish', `Nothing is broken, and my ${kind} are where they were.`],
     nothing: ['Nothing came in', `The shortcut ran, and handed over no ${kind}.`],
     unread: ['What came couldn’t be read', `There was no ${kind === 'messages' ? 'message' : 'note'} in what came. The shortcut may be an old one.`],
@@ -158,11 +160,48 @@ function Trouble({ kind, again }: { kind: Kind; again: () => void }) {
         </T>
         <T kind="small">{words}</T>
         {end === 'failed' && said ? <T kind="small">{`My phone said: “${said}”`}</T> : null}
-        <Button title="Try again" onPress={again} />
+        {SHORTCUT && end === 'missing' ? <Button title="Add the shortcut" onPress={() => open(SHORTCUT!)} /> : null}
+        <Button title="Try again" kind={SHORTCUT && end === 'missing' ? 'outline' : 'primary'} onPress={again} />
         {SHORTCUT && end === 'unread' ? <Button title="Get the newest shortcut" kind="outline" onPress={() => open(SHORTCUT!)} /> : null}
       </Card>
       {end === 'failed' || end === 'nothing' ? <WhatDidISee kind={kind} /> : null}
     </>
+  );
+}
+
+/** "52 seconds", "3 minutes": how long a piece took. */
+const howLong = (ms: number) => (ms < 100_000 ? count(Math.round(ms / 1000), 'second') : count(Math.round(ms / 60_000), 'minute'));
+
+/** Messages come in pieces, since the phone finds about 500 at once: how far they are, and stopping or going on. */
+function Pieces({ road, going }: { road: Road; going: () => void }) {
+  const { phone } = useLife();
+  const c = useColors();
+  const [now] = useState(() => Date.now());
+  const far = howFar(road, now);
+  if (!far) return null;
+  const { from, to, then, part } = far;
+  const coming = phone.coming === 'messages';
+  return (
+    <Card tint="accent" style={{ gap: 12 }}>
+      <View accessibilityLiveRegion="polite" style={{ gap: 6 }}>
+        <T kind="heading" header>
+          {coming || road.started ? 'Bringing them in, piece by piece' : 'Some are still missing'}
+        </T>
+        {from < to ? <T kind="small">{`In so far: ${when(from)} to ${when(to)}${then ? `, and from ${when(then)} on` : ''}.`}</T> : null}
+      </View>
+      <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(part * 100) }}>
+        <Bar done={part} total={1} track={c.card} />
+      </View>
+      <T kind="small">
+        {coming ? 'The next piece starts in a moment.' : road.started ? 'Shortcuts is finding the next piece. If nothing happens, I start it again.' : 'My phone finds about 500 messages at a time. Selfkeeper goes on from there, piece after piece, until all are in.'}
+      </T>
+      {coming ? <Button title="Stop here" kind="outline" onPress={phone.stopBringing} /> : <Button title={road.started ? 'Start it again' : 'Go on'} kind={road.started ? 'outline' : 'primary'} onPress={going} />}
+      {road.took > 5000 ? (
+        <T kind="tiny" soft>
+          {`The last piece took ${howLong(road.took)}.`}
+        </T>
+      ) : null}
+    </Card>
   );
 }
 
@@ -305,40 +344,50 @@ export function BringPage() {
       { text: 'Take them out', style: 'destructive', onPress: () => phone.dropShortcuts(kind) },
     ]);
   const last = road.at ? localDay(road.at) : null;
+  const missing = messages && unfinished(road);
+  const begun = road.from ? localDay(road.from) : days[0];
   // as long as what is in doesn't go back that far, give or take two weeks
-  const further = ([['3 months', 91], ['a year', 366]] as const).filter(([, back]) => n && days[0] > addDays(today, 14 - back));
+  const further = ([['3 months', 91], ['a year', 366], ['all of them', ALL]] as const).filter(([, back]) => n && begun > addDays(today, 14 - back));
   return (
     <Screen padTop={false}>
       {title}
       <T kind="title" header>
         {messages ? 'My messages' : 'My notes'}
       </T>
-      {n ? (
+      {/* while the pieces come in, the card below says how far they are; the count is made again after the last one */}
+      {n && !(missing && road.going) ? (
         <Card>
           <View accessible style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <IconTile name={messages ? 'message' : 'note'} tint={messages ? 'people' : 'note'} />
             <View style={{ flex: 1, gap: 1 }}>
               <T>{`${count(n, messages ? 'message' : 'note')}, from ${when(days[0])}`}</T>
-              {last ? (
+              {last && !missing ? (
                 <T kind="tiny" soft>
                   {road.own ? 'New ones come in by themselves when I open Selfkeeper' : last === today ? 'In up to today' : `In up to ${when(last)}`}
                 </T>
               ) : null}
             </View>
-            {last === today && !road.end ? <Icon name="check" size={16} color={hue.book} /> : null}
+            {last === today && !road.end && !missing ? <Icon name="check" size={16} color={hue.book} /> : null}
           </View>
-          {road.cut ? <T kind="small">{`My phone finds only so many at once, the newest first. What was before ${when(road.cut)} didn’t come yet.`}</T> : null}
+          {road.missed.length ? (
+            <T kind="small">{`On ${when(road.missed[0])}${road.missed.length > 1 ? ` and ${count(road.missed.length - 1, 'more day')}` : ''} there were more messages than my phone finds at once, so not all of them are in.`}</T>
+          ) : null}
         </Card>
       ) : null}
 
-      {road.started ? (
+      {missing && !road.end ? (
+        <>
+          <Pieces road={road} going={() => bring()} />
+          {road.started ? <WhatDidISee kind={kind} /> : null}
+        </>
+      ) : road.started ? (
         <>
           <Card tint="accent" style={{ gap: 12 }}>
             <View accessibilityLiveRegion="polite" style={{ gap: 6 }}>
               <T kind="heading" header>
                 Waiting for the Shortcuts app
               </T>
-              <T kind="small">What it brings shows up here by itself.</T>
+              <T kind="small">{`What it brings shows up here by itself.${messages ? ' My phone finds about 500 messages at a time: with more, it goes there and back until all are in.' : ''}`}</T>
             </View>
             <Button title="Start it again" kind="outline" onPress={() => bring()} />
           </Card>
@@ -349,7 +398,7 @@ export function BringPage() {
       ) : road.at && !n ? (
         <Card tint="note" style={{ gap: 12 }}>
           <T kind="small">{messages ? 'The shortcut ran, and found no messages of the last month on this phone.' : 'The shortcut ran, and found no notes on this phone.'}</T>
-          <Button title="Try again" onPress={() => bring(messages ? undefined : 36_500)} />
+          <Button title="Try again" onPress={() => bring(messages ? undefined : ALL)} />
         </Card>
       ) : !n ? (
         <>
@@ -358,10 +407,10 @@ export function BringPage() {
         </>
       ) : null}
 
-      {n && !road.started && !road.end ? (
+      {n && !road.started && !road.end && !missing ? (
         <>
           {messages ? <Lately /> : null}
-          {road.own ? null : <Button title={`Bring new ${kind}`} kind="outline" icon="refresh" onPress={() => bring()} />}
+          <Button title={`Bring new ${kind}`} kind="outline" icon="refresh" onPress={() => bring()} />
           {!road.own && version >= RUNS_ITSELF ? <ByThemselves kind={kind} /> : null}
           {messages ? (
             <Card style={{ gap: 10 }}>
@@ -373,8 +422,13 @@ export function BringPage() {
                   ))}
                 </Choices>
               ) : null}
+              {further.length ? (
+                <T kind="small" soft>
+                  My phone finds about 500 at a time, so this goes to Shortcuts and back until all are in. I can stop it and go on another day.
+                </T>
+              ) : null}
               <T kind="tiny" soft>
-                The years before can come from a backup of this iPhone, read by Selfkeeper on a computer. Such a backup leaves out messages that are kept in iCloud.
+                They can also come from a backup of this iPhone, read by Selfkeeper on a computer. Such a backup leaves out messages that are kept in iCloud.
               </T>
             </Card>
           ) : null}

@@ -2123,7 +2123,8 @@ export function sentences(given: string): string[] {
   const out: string[] = [];
   let start = 0;
   for (const match of text.matchAll(/[.!?]\s+/gu)) {
-    const before = text.slice(start, match.index);
+    // the short words are four letters at most, so the end of the sentence is enough: a long one needn't be read again
+    const before = text.slice(Math.max(start, match.index - 8), match.index);
     const last = /[\p{L}\p{Nl}\p{No}]+$/u.exec(before)?.[0];
     if (last && (SHORT_WORDS.has(casefold(last)) || [...last].length === 1)) continue;
     out.push(text.slice(start, (match.index as number) + match[0].length).trim());

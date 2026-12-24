@@ -8,15 +8,18 @@ import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { aboutLines, canAdd, draftAbout, firstEmpty, isGuess, ownWordsShown, readOwnWords, type AboutLine, type Drafts, type OwnWord } from '../../core/about.ts';
+import { marked } from '../../core/mine.ts';
+import { notThisQuoteKey } from '../../core/think.ts';
 import { goTo } from '../go';
 import { Button, Card, Icon, T } from '../kit';
 import { useLife } from '../LifeContext';
 import { useColors } from '../theme';
 
-/** The sentences of my own How I think kept, each with its day; `shown` leaves out those from a time I keep with care. */
+/** The sentences of my own How I think kept, each with its day, without the ones I took out there; `shown` leaves out those
+ * from a time I keep with care. */
 export function useOwnWords(): { all: OwnWord[]; shown: OwnWord[] } {
   const { ownWords, mine } = useLife();
-  const all = useMemo(() => readOwnWords(ownWords), [ownWords]);
+  const all = useMemo(() => readOwnWords(ownWords).filter((word) => !marked(mine, notThisQuoteKey(word))), [ownWords, mine]);
   const shown = useMemo(() => ownWordsShown(all, mine), [all, mine]);
   return { all, shown };
 }

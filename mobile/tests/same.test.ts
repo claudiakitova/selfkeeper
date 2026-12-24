@@ -10,6 +10,7 @@ import { alsoCalled, isClose, isGone, isQuiet, phoneOf, whoIs } from '../src/cor
 import { Towns } from '../src/core/places.ts';
 import { FileLife } from '../src/core/readers.ts';
 import {
+  alreadyNamed,
   directlyJoined,
   hideJoined,
   isHandle,
@@ -23,9 +24,13 @@ import {
   likelyPairs,
   maybeGone,
   nameWords,
+  namedHere,
+  nameTyped,
   namesKey,
   notSameKey,
+  otherNames,
   parting,
+  renaming,
   sameKey,
   sameLine,
   oneQuestion,
@@ -319,4 +324,67 @@ test('the words: one line per name, which name it will show, no em dashes', () =
   assert.equal(words.keepOther, 'Show as Leo H.');
   assert.equal(suggestWords({ keep: 'Anna Berg', join: 'anna.berg.design' }), "If they are one person, I'll see them as Anna Berg.");
   for (const line of [words.line, suggestWords({ keep: 'a', join: 'b' })]) assert.ok(!line.includes('\u2014') && !line.includes('!'));
+});
+
+// ---------- another name for someone ----------
+
+const write = (mine: Mine, words: [string, string | null][]) => words.reduce((m, [key, said]) => withMine(m, key, said), mine);
+const shownAs = (mine: Mine) => hideJoined(mine, sameText(mine));
+
+test('a new name shows everywhere, with all my words, and the chat keeps the name it has', () => {
+  const files = ireneFiles();
+  let mine: Mine = withMine(withMine({}, mineKey.personIs('Leo H.'), 'my climbing friend'), mineKey.personPhone('Leo H.'), '+1 202 555 0143');
+  const before = mine;
+  mine = write(mine, renaming(shownAs(mine), 'Leo H.', 'Leo Instagram'));
+  const named = joinSame(files, sameText(mine));
+  assert.deepEqual([named.people.has('Leo H.'), named.people.get('Leo Instagram')?.messages], [false, 4]);
+  assert.equal(whoIs(shownAs(mine), 'Leo Instagram'), 'my climbing friend');
+  assert.equal(keptName(mine, 'Leo H.'), 'Leo Instagram');
+  assert.deepEqual(namedHere(mine, 'Leo Instagram'), ['Leo H.']);
+  // changed again, with a word I said since: nothing is left under the name in between
+  mine = withMine(mine, mineKey.personIs('Leo Instagram'), 'we climbed in Lisbon');
+  mine = write(mine, renaming(shownAs(mine), 'Leo Instagram', 'Leo the climber'));
+  assert.deepEqual([...joins(mine)], [['Leo H.', 'Leo the climber']]);
+  assert.ok(!Object.keys(mine).some((key) => key.includes('Leo Instagram')) && !Object.values(mine).includes('Leo Instagram'));
+  assert.equal(phoneOf(shownAs(mine), 'Leo the climber'), '+1 202 555 0143');
+  // and back to what the chat says, with what I said last
+  mine = write(mine, renaming(shownAs(mine), 'Leo the climber', 'Leo H.'));
+  assert.deepEqual(mine, { ...before, [mineKey.personIs('Leo H.')]: 'we climbed in Lisbon' });
+  assert.equal(joinSame(files, sameText(mine)), files);
+});
+
+test('someone joined to them goes along with a new name, and can still be taken apart', () => {
+  let mine: Mine = withMine({}, mineKey.personPhone('Leo H.'), '+1 202 555 0143');
+  mine = apply(mine, joining(mine, 'Leo H.', 'Leo Hart'));
+  mine = write(mine, renaming(shownAs(mine), 'Leo Hart', 'Leo'));
+  assert.equal(joinSame(ireneFiles(), sameText(mine)).people.get('Leo')?.messages, 13);
+  assert.deepEqual(otherNames(shownAs(mine), new Map(), 'Leo'), ['Leo H.', 'Leo Hart']);
+  assert.equal(phoneOf(shownAs(mine), 'Leo'), '+1 202 555 0143');
+  const apart = part(mine, 'Leo H.');
+  assert.deepEqual([...joins(apart)], [['Leo Hart', 'Leo']]);
+  assert.equal(phoneOf(shownAs(apart), 'Leo'), null, 'the number was the other one\'s');
+  // the name I joined can be the one to show, without a name of my own in between
+  const swapped = write(mine, renaming(shownAs(mine), 'Leo', 'Leo H.'));
+  assert.deepEqual([[...joins(swapped)], namedHere(swapped, 'Leo H.')], [[['Leo Hart', 'Leo H.']], []]);
+});
+
+test('a name someone else has already is asked about, not joined', () => {
+  const people = ['Leo Hart', 'Leo H.', 'Anna Berg'].map((name) => person(name));
+  assert.equal(alreadyNamed({}, people, 'Leo H.', 'Leo Hart')?.name, 'Leo Hart');
+  assert.equal(alreadyNamed({}, people, 'Leo H.', 'leo hart')?.name, 'Leo Hart');
+  assert.equal(alreadyNamed({}, people, 'Leo H.', 'Leo'), null);
+  assert.equal(alreadyNamed({}, people, 'Leo H.', 'LEO H.'), null, 'the same one in other letters');
+  const joinedOnce = apply({}, joining({}, 'Leo H.', 'Leo Hart'));
+  assert.equal(alreadyNamed(joinedOnce, people, 'Anna Berg', 'Leo H.')?.name, 'Leo Hart');
+  assert.equal(alreadyNamed(joinedOnce, people, 'Leo Hart', 'Leo H.'), null);
+});
+
+test('a name as I type it: one line, a group stays a group, nothing for nothing', () => {
+  assert.equal(nameTyped('  Leo \n Hart ', false), 'Leo Hart');
+  assert.equal(nameTyped('Leo (group)', false), 'Leo');
+  assert.equal(nameTyped('Climbers', true), 'Climbers (group)');
+  assert.equal(nameTyped('   ', true), '');
+  assert.deepEqual(renaming({}, 'Leo H.', ''), []);
+  assert.deepEqual(renaming({}, 'Climbing (group)', 'Climbers'), []);
+  assert.deepEqual([...joins(write({}, renaming({}, 'Climbing (group)', 'Climbers (group)')))], [['Climbing (group)', 'Climbers (group)']]);
 });
