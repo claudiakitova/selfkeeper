@@ -79,13 +79,7 @@ If something is red, open it: the last lines say what's wrong and what to do.
 
 If Apple says you have too many certificates, stop and tell me. Don't revoke the one Expo made: the iPhone app needs it.
 
-## 6. The encryption question
-
-In App Store Connect → Selfkeeper → **TestFlight** → **macOS**, the build may say **Missing Compliance**. Press **Manage** next to it.
-
-The Mac app can open encrypted iPhone backups. It does that with standard encryption (AES) that comes with the app, not with macOS. So choose the answer about **standard encryption algorithms**, not the answer you gave for the iPhone app, which has none. If the app is offered in France, Apple then asks for a French form. Stop there and tell me.
-
-## 7. Let someone try it on a Mac
+## 6. Let someone try it on a Mac
 
 GitHub's Mac has already used the app, with made-up data. It can't show how the app gets on with someone's own Messages, iPhone backup and phone. So ask one person to try it. They need a Mac with an Apple chip (M1 or later) and macOS 14 or later.
 
@@ -99,7 +93,7 @@ Apple looks at the first build before anyone gets it. Then your tester gets an e
 
 Go on when they say that everything on the list works. If something doesn't, send me what they saw.
 
-## 8. The store page and the review
+## 7. The store page and the review
 
 First open [selfkeeper.app/privacy](https://selfkeeper.app/privacy/). It must say "iPhone, Android and Mac". If it doesn't, tell me before you go on.
 
@@ -127,7 +121,7 @@ Apple emails you their answer. If it's no, send me what they wrote. If it's yes 
 
 1. Tell me what's new. I raise the version number and upload it.
 2. In App Store Connect, press **+** next to **macOS**, type the new number, and press **Create**.
-3. Fill in **What's New**, choose the new build, and do the end of step 8 again.
+3. Fill in **What's New**, choose the new build, and do the end of step 7 again.
 
 ## Take a key back
 

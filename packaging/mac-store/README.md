@@ -5,21 +5,23 @@ Built by [`mac-store.yml`](../../.github/workflows/mac-store.yml) on GitHub's Ma
 - The app opens only its own files, Downloads, and folders the person chooses. It remembers them (`toolkit/selfkeeper/macstore.py`).
 - The page goes to a folder the person chooses once, because the app can't write next to the exports folder.
 - iPhone backups, Messages and Contacts: the person opens the folder in a window. Calls from the Mac aren't copied.
-- Google Gemini is left out, so the store version sends nothing to anyone.
+- Google Gemini is left out, so the store version sends nothing over the internet.
 - The face models come inside the app. A store app may not download parts of itself.
 - iPhone photos are read by macOS, and OpenCV is built without video. The usual packages bring x264 and x265, whose license (GPL) doesn't fit the App Store.
+- Encrypted iPhone backups are opened with macOS's own encryption (`system_crypto/`). The app brings none, so Apple has no encryption question to ask.
 - Calls in pywebview that Apple doesn't publish are taken out.
 
 The steps to the store are in [docs/mac-app-store.md](../../docs/mac-app-store.md), and the texts in [listing.md](listing.md).
 
 ## What the files do
 
-None of them are in the app.
+Only `system_crypto/` goes into the app.
 
 | File | What it does |
 |---|---|
 | `build.sh` | Builds the app |
 | `no_private_calls.py` | Takes the unpublished calls out of pywebview before the build. Stops if pywebview has changed |
+| `system_crypto/` | Lets the backup reader use macOS's own encryption instead of pycryptodome |
 | `entitlements.plist` | What the sandbox lets the app do |
 | `probe.py`, `folders.py`, `photos.py` | Test what works in the sandbox, and that chosen folders stay open after a restart |
 | `by_hand.py` | Uses the finished app like a person: clicks, chooses folders in the system's own windows, asks a question, quits, and opens it again |
