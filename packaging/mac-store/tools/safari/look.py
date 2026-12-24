@@ -20,9 +20,8 @@ sys.path.insert(0, str(ROOT / "packaging" / "mac-store"))
 
 from AppKit import NSRunningApplication, NSWorkspace  # noqa: E402
 from Foundation import NSDate, NSRunLoop  # noqa: E402
-from PIL import Image  # noqa: E402
-
 from hands import AX, Quartz, attribute, key  # noqa: E402
+from ink import dark_pixels  # noqa: E402
 
 PICTURES, PAGES = Path(sys.argv[1]).resolve(), Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "pages"
 SAFARI, TEXTEDIT = "com.apple.Safari", "com.apple.TextEdit"
@@ -57,9 +56,7 @@ def bring(bundle):
 def look(name):
     file = PICTURES / f"{len(seen) + 1:02}-{name}.png"
     subprocess.run(["screencapture", "-x", str(file)], check=False)
-    image = Image.open(file).convert("L")
-    wide, high = image.size
-    seen[name] = sum(image.crop((int(wide * .06), int(high * .12), int(wide * .94), int(high * .88))).histogram()[:110])
+    seen[name] = dark_pixels(file)
     front = NSWorkspace.sharedWorkspace().frontmostApplication()
     print(f"{time.time() - started:6.1f}s  {'text   ' if seen[name] > 1500 else 'NO TEXT'} {seen[name]:7,} dark pixels  {name}   (in front: {front.localizedName() if front else None})", flush=True)
 
@@ -90,6 +87,7 @@ names = pages()
 
 print("--- opened directly, in front, Safari's first start")
 show(PAGES / "life.html", fresh=True)
+rest(4)  # its first start takes a while on this Mac
 for wait, name in ((2, "2-seconds"), (4, "6-seconds"), (9, "15-seconds")):
     rest(wait)
     look(f"life-{name}")
