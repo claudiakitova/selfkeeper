@@ -1,0 +1,249 @@
+// People: first my people, the same ones Me names (core/mypeople.ts, from about.ts): the ones I chose, and the app's guess
+// for the rest, said to be a guess, each with Keep to make it my choice. Someone who has died stays there as someone I
+// remember. Then who I'm close to now and who I've drifted from (the last three
+// months that have messages, against the same months a year before; never someone who has died or that I keep out of
+// Today, and not at all when those months touch a time I handle with care), then everyone, A to Z or most messages
+// first, with a field to find someone by any name I call them, and group chats apart. Every row is a name and one line: who
+// they are to me in my words, else when we last wrote. A tap on someone opens a page about them, which has the rest. When my
+// newest chats are months old, the heading says when they are from instead of "Lately". The top block shows or not by the
+// same rule whatever the sort, so the screen keeps its shape; at large text names get rows of their own. Long lists show a
+// first part, also while I search: one letter finds a thousand people. Under My people, one "Same person?" card asks about
+// one likely pair of names at a time (ui/people/same.tsx).
+import { useEffect, useMemo, useState } from 'react';
+import { Pressable, useWindowDimensions, View } from 'react-native';
+
+import { count } from '../../../core/dates.ts';
+import type { Person } from '../../../core/life.ts';
+import { chatName, driftLine, showInTouch, type Order } from '../../../core/me.ts';
+import { lately } from '../../../core/moments.ts';
+import { birthdaysFound, firstName, headingWords, latelyHeading, latelyInCare, stacked as isStacked } from '../../../core/person.ts';
+import { firstPart, guessWords, myPeopleNow, myPeopleWords, searchPeople } from '../../../core/mypeople.ts';
+import { isGone, numberFor, numberWords, stillInTouch } from '../../../core/people.ts';
+import { myMessages } from '../../../core/said.ts';
+import { goTo } from '../../../ui/go';
+import { Avatar, Button, Card, Group, IconTile, Label, Screen, Segmented, T } from '../../../ui/kit';
+import { useLife } from '../../../ui/LifeContext';
+import { FindField, PersonRow } from '../../../ui/me/parts';
+import { MyPersonRow } from '../../../ui/people/parts';
+import { SameCard } from '../../../ui/people/same';
+import { SectionHeading, TitleHeading } from '../../../ui/person';
+import { useColors } from '../../../ui/theme';
+
+export default function People() {
+  const { life, files, ends, today, mine, phone } = useLife();
+  const c = useColors();
+  const [query, setQuery] = useState('');
+  // A to Z by default: who matters is not who wrote most (her call to confirm)
+  const [order, setOrder] = useState<Order>('name');
+  // the search I asked to see all of ("" for everyone), else null: another letter starts short again
+  const [openFor, setOpenFor] = useState<string | null>(null);
+  // never names someone who has died or that I keep out of Today
+  const recent = useMemo(() => {
+    const found = life ? lately(life, today, {}, ends) : null;
+    // nor a time I handle with care: the block names who I talked to then
+    if (!found || latelyInCare(found.since, found.until, mine)) return null;
+    return {
+      ...found,
+      people: stillInTouch(found.people, ([name]) => name, mine),
+      newer: stillInTouch(found.newer, (name) => name, mine),
+      drifted: stillInTouch(found.drifted, (d) => d.name, mine),
+    };
+  }, [life, ends, today, mine]);
+  const found = useMemo(() => searchPeople(life?.people ?? [], query, order, mine), [life, query, order, mine]);
+  // "In touch most" only when it isn't the same people as the first rows of Everyone, sorted by messages whatever the
+  // order chosen: before, sorting A to Z made the block appear
+  const inTouch = useMemo(() => showInTouch((recent?.people ?? []).map(([name]) => name), life?.people ?? []), [recent, life]);
+  // the same people as on Me, my choice and the app's guess
+  const ofMine = useMemo(() => (life ? myPeopleNow(life, mine, today) : []), [life, mine, today]);
+  const guess = guessWords(ofMine);
+  const [added, setAdded] = useState<string | null>(null); // whom I just added, to offer a phone number for them
+  const toCall = ofMine.find((one) => one.person.name === added && one.chosen && !isGone(mine, one.person.name) && !numberFor(mine, one.person.name, files.phones))?.person;
+  const inMyWords = myPeopleWords(mine);
+  const { width, fontScale } = useWindowDimensions();
+  // everyone's birthday reads my calendar, notes, posts and replies once per life: done here just after People shows, so
+  // the person I open next has their birthday at once
+  useEffect(() => {
+    if (!life) return;
+    const handle = setTimeout(() => birthdaysFound(life, myMessages(files)), 0);
+    return () => clearTimeout(handle);
+  }, [life, files]);
+  const stacked = isStacked(width, fontScale);
+
+  if (!life?.people.length) {
+    return (
+      <Screen tab>
+        <TitleHeading title="People" />
+        <Card style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
+          <IconTile name="message" tint="people" />
+          <View style={{ flex: 1, gap: 8 }}>
+            <T kind="subheading">No chats yet</T>
+            <T kind="small" soft>
+              {`The people I talked to show here once my ${phone.offersShortcut ? 'messages' : 'WhatsApp, Telegram, Messenger or Instagram chats'} are in: who I’m close to now, who I’ve drifted from, and everyone since the first message.`}
+            </T>
+            {phone.offersShortcut ? <Button title="Bring my messages" icon="message" onPress={() => goTo({ pathname: '/shortcuts', params: { what: 'messages' } })} /> : null}
+            <Button title={phone.offersShortcut ? 'WhatsApp and others' : 'Add my chats'} icon={phone.offersShortcut ? undefined : 'download'} kind={phone.offersShortcut ? 'quiet' : 'primary'} onPress={() => goTo('/more')} />
+          </View>
+        </Card>
+      </Screen>
+    );
+  }
+
+  const byName = new Map(life.people.map((p) => [p.name, p]));
+  const close = (recent?.people ?? []).map(([name, n]) => [byName.get(name), n] as const).filter((x): x is readonly [Person, number] => !!x[0]);
+  const heading = recent ? latelyHeading(recent.since, recent.until, today) : null;
+  const newer = recent?.newer ?? [];
+  const drifted = recent?.drifted ?? [];
+  const open = (name: string) => goTo({ pathname: '/person/[name]', params: { name } });
+  const searching = query.trim().length > 0;
+  const shown = firstPart(found.people, query, openFor);
+  const groups = firstPart(found.groups, query, openFor);
+  const showAll = () => setOpenFor(query.trim());
+
+  return (
+    <Screen tab>
+      <TitleHeading title="People" />
+
+      <FindField value={query} onChange={setQuery} placeholder="Find someone" />
+
+      {!searching && ofMine.length ? (
+        <>
+          <SectionHeading title="My people" label={headingWords('My people', ofMine.length, 'person', 'people')} />
+          {inMyWords ? <T kind="small">{`What I wrote on Me: ${inMyWords}`}</T> : null}
+          <Group>
+            {ofMine.map((one, i) => (
+              <MyPersonRow key={one.person.name} one={one} last={i === ofMine.length - 1} stacked={stacked} onAdded={setAdded} />
+            ))}
+          </Group>
+          {/* asked on a good day, right after I chose them, so the hard day can call */}
+          {toCall ? <Button title={numberWords(firstName(toCall)).add} icon="phone" kind="quiet" onPress={() => goTo({ pathname: '/person/[name]', params: { name: toCall.name } })} /> : null}
+          {guess ? (
+            <T kind="small" soft>
+              {guess}
+            </T>
+          ) : null}
+        </>
+      ) : null}
+
+      {/* one likely pair at a time: the same person under two names, joined only when I say yes */}
+      {!searching ? <SameCard life={life} stacked={stacked} /> : null}
+
+      {!searching && (inTouch || newer.length || drifted.length) ? (
+        <>
+          <SectionHeading title={heading?.title ?? 'Lately'} detail={heading?.detail} label={[heading?.title ?? 'Lately', heading?.detail].filter(Boolean).join(', ')} />
+          <Card>
+            {heading?.old ? (
+              <T kind="tiny" soft>
+                Adding newer copies of my chats brings this up to date.
+              </T>
+            ) : null}
+            {inTouch ? (
+              <>
+                <Label>In touch most</Label>
+                <View style={{ flexDirection: stacked ? 'column' : 'row', gap: 8 }}>
+                  {close.map(([person, n]) => (
+                    <Pressable
+                      key={person.name}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${chatName(person)}, ${count(n, 'message')} ${heading?.old ? 'in those months' : 'lately'}`}
+                      onPress={() => open(person.name)}
+                      style={({ pressed }) => ({
+                        flex: stacked ? undefined : 1,
+                        alignItems: stacked ? 'flex-start' : 'center',
+                        gap: stacked ? 2 : 6,
+                        minHeight: 44,
+                        paddingVertical: 6,
+                        borderRadius: 14,
+                        backgroundColor: pressed ? c.field : 'transparent',
+                      })}
+                    >
+                      {stacked ? null : <Avatar name={chatName(person)} size={52} />}
+                      <T kind="small" style={{ fontWeight: '600', textAlign: stacked ? 'left' : 'center' }}>
+                        {chatName(person)}
+                      </T>
+                      <T kind="tiny" soft>
+                        {count(n, 'message')}
+                      </T>
+                    </Pressable>
+                  ))}
+                </View>
+              </>
+            ) : null}
+            {newer.length ? (
+              <>
+                <Label>New in my life</Label>
+                <T kind="small">{newer.join(', ')}</T>
+              </>
+            ) : null}
+            {drifted.length ? (
+              <>
+                <Label>Drifted apart</Label>
+                {drifted.map((d) => (
+                  <Pressable
+                    key={d.name}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${d.name}, ${driftLine(d.then, d.now)}`}
+                    onPress={() => open(d.name)}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 }}
+                  >
+                    {stacked ? null : <Avatar name={d.name} size={34} />}
+                    <View style={{ flex: 1 }}>
+                      <T kind="small" style={{ fontWeight: '600' }}>
+                        {d.name}
+                      </T>
+                      <T kind="tiny" soft>
+                        {driftLine(d.then, d.now)}
+                      </T>
+                    </View>
+                  </Pressable>
+                ))}
+              </>
+            ) : null}
+          </Card>
+        </>
+      ) : null}
+
+      <SectionHeading
+        title={searching ? 'Found' : 'Everyone'}
+        detail={`${found.people.length}`}
+        label={headingWords(searching ? 'Found' : 'Everyone', found.people.length, 'person', 'people', searching ? '' : order === 'most' ? 'most messages first' : 'A to Z')}
+      />
+      {!searching ? (
+        <View style={{ alignSelf: 'flex-start' }}>
+          <Segmented
+            value={order}
+            onChange={setOrder}
+            options={[
+              { title: 'A to Z', value: 'name' },
+              { title: 'Most messages', value: 'most' },
+            ]}
+          />
+        </View>
+      ) : null}
+      {shown.length ? (
+        <Group>
+          {shown.map((person, i) => (
+            <PersonRow key={person.name} person={person} last={i === shown.length - 1} stacked={stacked} />
+          ))}
+        </Group>
+      ) : (
+        <T kind="small" soft>
+          {searching ? `No one I wrote to is called "${query.trim()}".` : 'Only group chats so far.'}
+        </T>
+      )}
+
+      {shown.length < found.people.length ? <Button title={`Show all ${found.people.length}`} kind="plain" onPress={showAll} /> : null}
+
+      {found.groups.length ? (
+        <>
+          <SectionHeading title="Group chats" detail={`${found.groups.length}`} label={headingWords('Group chats', found.groups.length, 'group chat', 'group chats')} />
+          <Group>
+            {groups.map((person, i) => (
+              <PersonRow key={person.name} person={person} last={i === groups.length - 1} stacked={stacked} />
+            ))}
+          </Group>
+        </>
+      ) : null}
+      {groups.length < found.groups.length ? <Button title={`Show all ${found.groups.length} group chats`} kind="plain" onPress={showAll} /> : null}
+    </Screen>
+  );
+}

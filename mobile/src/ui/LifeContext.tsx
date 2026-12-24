@@ -1,0 +1,875 @@
+// Everything the screens share: the photos that were read, the downloads and what they say, notes, homes, the
+// checklist, and the life made from all of them.
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Alert, AppState, Platform } from 'react-native';
+
+import { localDay } from '../core/dates.ts';
+import { buildLife, shownNotes, withoutChanged, type Home, type Life, type Note, type PhotoRecord } from '../core/life.ts';
+import { withPhone } from '../core/phone.ts';
+import { withShortcuts } from '../core/shortcut.ts';
+import type { Towns } from '../core/places.ts';
+import { bump, FileLife, lifeFromJson, lifeToJson, READERS, readFiles } from '../core/readers.ts';
+import { sampleFromJson } from '../core/sample.ts';
+import { whatCame, type Came } from '../core/came.ts';
+import type { Ends } from '../core/ahead.ts';
+import { chatEnds, whatIsNew, withoutArrived, type Newer } from '../core/newer.ts';
+import type { PutOff } from '../core/renew.ts';
+import { aboutFile, again, atStart, NOT_READING, outdated, readSafely, readsAtStart, waits, type Reading, type Stopped } from '../core/reading.ts';
+import type { SourceState } from '../core/sources.ts';
+import { File } from 'expo-file-system';
+import * as Linking from 'expo-linking';
+
+import { isLifeFile, type ComputerLink } from '../core/link.ts';
+import {
+  addDownload,
+  clearLeftovers,
+  clearShared,
+  downloadFiles,
+  fetchFromComputer,
+  forgetDownload,
+  forgetFetched,
+  forgetPicked,
+  loadDownloads,
+  loadReading,
+  newDownloadId,
+  pickDownloads,
+  sameAs,
+  saveDownloads,
+  saveReading,
+  type Download,
+} from '../data/imports';
+import { askForPhotos, canReadPhotos, libraryFingerprint, photoAccess, readPhotos, type Access } from '../data/photos';
+import { withMine, type Mine } from '../core/mine.ts';
+import { withDied } from '../core/over.ts';
+import { forgetEverything, forgotten, load, save } from '../data/store';
+import { carryOver, hideJoined, joinSame, saidAbout, sameText, withMaybeGone } from '../core/same.ts';
+import { withTyped, type Typed } from '../core/typed.ts';
+import { loadTowns } from '../data/towns';
+import { typedIn } from '../data/typed';
+import { goTo } from './go';
+import { setLook, type Look } from './theme';
+import { usePhone, type Phone } from './usePhone';
+
+/** What came of adding files: what they added, and what went wrong, a sentence each. */
+export type Adding = {
+  came: Came | null;
+  problems: string[];
+  /** a file was in already, to the last byte */
+  already?: boolean;
+  /** what the files brought, per service, over what was here before (core/newer.ts) */
+  newer?: Newer | null;
+};
+/** Files the app closed at while reading: each is left alone until I say (core/reading.ts). `lost` never came in;
+ * `waits` when the app no longer reads the others by itself. */
+export type Stops = { files: Stopped[]; lost: string | null; waits: boolean };
+
+type Mode = 'loading' | 'welcome' | 'reading' | 'ready';
+type Source = 'mine' | 'sample';
+
+/** For work that takes a while (reading the photo library, taking in files): the check it returns says whether
+ * "Delete everything" has run since the work began. What it read is then dropped, not kept or shown again. */
+function sinceDeleted(): () => boolean {
+  const at = forgotten();
+  return () => forgotten() !== at;
+}
+
+type Settings = { source: Source | null; photos: boolean; me: string[]; library?: string };
+/** How the app looks, kept apart from the life so Start again doesn't change it. */
+/** `name` is the name I typed for the top of Me. `ownWords` are sentences of my own that How I think found, kept so Me
+ * can show one without reading every line again at each start; they belong to one life (`of`: 'sample' or 'mine'). `later` is what I put off when
+ * adding newer data, and until when (core/renew.ts). `opened` is the service whose page I went to from here to ask for a
+ * copy, until I'm asked whether I did: kept, since the phone may close the app while I'm in the browser. `opens` counts
+ * the times I opened the app or came back to it, so Today has someone else and another question each time. */
+type Prefs = { look: Look; newestFirst: boolean; lock: boolean; name: string; ownWords: { of: string; lines: string[] } | null; later: PutOff; opened: string | null; opens: number };
+/** Away for less than this, I didn't really leave: Today stays as it was. */
+const AWAY = 60_000;
+/** A photo as it's kept on the phone: [id, day, lat, lon, place]. */
+type Kept = [string, string, number | null, number | null, string | null];
+
+type Value = {
+  mode: Mode;
+  source: Source | null;
+  usesPhotos: boolean;
+  access: Access;
+  progress: { done: number; total: number } | null;
+  importing: { label: string; done: number; total: number } | null;
+  life: Life | null;
+  /** what the downloads say, in the order they were read: Ask's records come from here, as on a computer */
+  files: FileLife;
+  towns: Towns | null;
+  /** how far my chats go with each person (core/newer.ts: chatEnds); null in the made-up life, whose chats all end on one day */
+  ends: Ends;
+  /** today, by this phone's clock: checked again whenever the app comes back */
+  today: string;
+  photos: Map<string, PhotoRecord>;
+  notes: Note[];
+  homes: Home[];
+  downloads: Download[];
+  me: string[];
+  checklist: Record<string, SourceState>;
+  problem: string | null;
+  canReadPhotos: boolean;
+  canAddFiles: boolean;
+  look: Look;
+  /** years on My life: the latest at the top, or the first */
+  newestFirst: boolean;
+  /** the name I typed for the top of Me, '' when I haven't */
+  myNameTyped: string;
+  /** sentences of my own from How I think, for the life that's open, or none yet */
+  ownWords: string[];
+  /** the app asks for my face, fingerprint or passcode (ui/Lock.tsx) */
+  locked: boolean;
+  /** what I put off when adding newer data, and until when: a service, or Today's card */
+  later: PutOff;
+  /** put it off until a day, or no longer with null */
+  putOff: (what: string, until: string | null) => void;
+  /** I'm leaving for a service's page to ask for my copy (null: I didn't get there) */
+  setOpened: (id: string | null) => void;
+  /** the service I went to since this was last asked, once: asking again gives null */
+  takeOpened: () => string | null;
+  changePrefs: (change: Partial<Prefs>) => void;
+  /** how many times I opened the app or came back to it: Today's two rows change with it */
+  opens: number;
+  startWithPhotos: () => Promise<void>;
+  startWithDownloads: () => Promise<void>;
+  startWithSample: () => Promise<void>;
+  readAgain: () => Promise<void>;
+  /** null when nothing was picked */
+  addDownloads: () => Promise<Adding | null>;
+  /** The file from Send to my phone on a computer. */
+  addFromComputer: (link: ComputerLink) => Promise<Adding>;
+  /** A file sent here from another app ("Selfkeeper" in its share sheet), by its place in the app's own inbox. */
+  addShared: (uri: string) => Promise<Adding>;
+  removeDownload: (id: string) => Promise<void>;
+  /** Health, my calendar, reminders and contacts, and what a shortcut handed over, which come in by themselves once they are on; off in the made-up life */
+  phone: Phone;
+  stops: Stops;
+  /** reads again, with one of the files the app closed at, or (no id) the ones that were waiting; what went wrong, or null */
+  tryAgain: (id?: string) => Promise<string | null>;
+  /** I've seen that a file never came in */
+  dropLost: () => void;
+  setMe: (names: string[]) => Promise<void>;
+  /** my own words by key (core/mine.ts): who someone is to me, a chapter's name, a note to myself */
+  mine: Mine;
+  /** keep my words under a key, or remove them with null or '' */
+  setMine: (key: string, words: string | null) => void;
+  /** everything I typed, as it is kept, for a file of my own (core/typed.ts) */
+  typed: Typed;
+  saveNote: (note: Note) => void;
+  deleteNote: (id: string) => void;
+  saveHome: (home: Home) => void;
+  deleteHome: (id: string) => void;
+  mark: (id: string, state: SourceState | null) => void;
+  startAgain: () => Promise<void>;
+};
+
+const LifeContext = createContext<Value | null>(null);
+
+export function useLife(): Value {
+  const value = useContext(LifeContext);
+  if (!value) throw new Error('useLife outside LifeProvider');
+  return value;
+}
+
+export function newId(): string {
+  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+}
+
+/** Lets the screen show itself before work that holds the phone up. */
+const breathe = () => new Promise<void>((resolve) => setTimeout(resolve, 300));
+
+const NO_PHOTOS: PhotoRecord[] = [];
+const SAMPLE = sampleFromJson(require('../data/sample-life.json'));
+
+export function LifeProvider({ children }: { children: ReactNode }) {
+  const [mode, setMode] = useState<Mode>('loading');
+  const [settings, setSettings] = useState<Settings>({ source: null, photos: false, me: [] });
+  const [access, setAccess] = useState<Access>('not asked');
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [importing, setImporting] = useState<{ label: string; done: number; total: number } | null>(null);
+  const [towns, setTowns] = useState<Towns | null>(null);
+  const [photoList, setPhotoList] = useState<PhotoRecord[]>([]);
+  const [files, setFiles] = useState<FileLife>(() => new FileLife());
+  const [downloads, setDownloads] = useState<Download[]>([]);
+  const [myNotes, setMyNotes] = useState<Note[]>([]);
+  const [myHomes, setMyHomes] = useState<Home[]>([]);
+  const [checklist, setChecklist] = useState<Record<string, SourceState>>({});
+  const [problem, setProblem] = useState<string | null>(null);
+  // The made-up life's notes and homes can be changed to try things out, but are never saved.
+  const [myWords, setMyWords] = useState<Mine>({});
+  const [sampleWords, setSampleWords] = useState<Mine>({}); // tried on the made-up life: kept only until the app closes
+  const [sampleNotes, setSampleNotes] = useState<Note[]>([]);
+  const [sampleHomes, setSampleHomes] = useState<Home[]>([]);
+  const reading = useRef(false);
+  const [stops, setStops] = useState<Reading>(NOT_READING);
+  const stopsNow = useRef<Reading>(NOT_READING);
+  const downloadsNow = useRef<Download[]>([]);
+  const filesNow = useRef(files);
+  const joinsNow = useRef('');
+  const wordsNow = useRef<Mine>({});
+  const typedNow = useRef<Typed>({ mine: {}, notes: [], homes: [] });
+  const turn = useRef<Promise<unknown>>(Promise.resolve()); // adding, removing and reading my files take turns
+  const onScreen = useRef<(() => void)[]>([]); // who waits for what was read to be on screen
+  const [today, setToday] = useState(() => localDay(Date.now()));
+  const [prefs, setPrefs] = useState<Prefs>({ look: 'phone', newestFirst: false, lock: false, name: '', ownWords: null, later: {}, opened: null, opens: 0 }); // oldest first, like Claudia's timeline
+  const prefsNow = useRef(prefs);
+  const { phone, from: fromPhone, shortcuts, start: startPhone, refresh: refreshPhone, forget: forgetPhone } = usePhone();
+
+  const changePrefs = useCallback((change: Partial<Prefs>) => {
+    const next = { ...prefsNow.current, ...change };
+    prefsNow.current = next;
+    setPrefs(next);
+    if (change.look) setLook(change.look);
+    void save('prefs', next);
+  }, []);
+
+  const putOff = useCallback(
+    (what: string, until: string | null) => {
+      const { [what]: _, ...later } = prefsNow.current.later;
+      changePrefs({ later: until ? { ...later, [what]: until } : later });
+    },
+    [changePrefs],
+  );
+  const setOpened = useCallback((id: string | null) => changePrefs({ opened: id }), [changePrefs]);
+  const takeOpened = useCallback(() => {
+    const { opened } = prefsNow.current;
+    if (opened) changePrefs({ opened: null });
+    return opened;
+  }, [changePrefs]);
+
+  const keepSettings = useCallback(async (next: Settings) => {
+    setSettings(next);
+    await save('settings', next);
+  }, []);
+
+  /** Reads the photo library: all of it the first time (shown), then again only if something changed. */
+  const read = useCallback(
+    async (shown: boolean, now: Settings) => {
+      if (reading.current) return;
+      reading.current = true;
+      const deleted = sinceDeleted();
+      try {
+        const list = await loadTowns();
+        setTowns(list);
+        const fingerprint = await libraryFingerprint();
+        if (!shown && fingerprint === now.library) return; // nothing new since last time
+        if (shown) {
+          setMode('reading');
+          setProgress({ done: 0, total: 0 });
+        }
+        const records = await readPhotos(list, (done, total) => shown && setProgress({ done, total }));
+        if (deleted()) return;
+        setPhotoList(records);
+        await save('photos', records.map((p): Kept => [p.id, p.day, p.lat ?? null, p.lon ?? null, p.place ?? null]));
+        if (deleted()) return;
+        await keepSettings({ ...now, library: fingerprint });
+        if (deleted()) return;
+        setMode('ready');
+        setProblem(null);
+      } catch (error) {
+        if (deleted()) return;
+        setProblem(`My photos couldn't be read. ${error instanceof Error ? error.message : ''}`.trim());
+        setMode((m) => (m === 'reading' ? 'ready' : m));
+      } finally {
+        reading.current = false;
+        setProgress(null);
+      }
+    },
+    [keepSettings],
+  );
+
+  const keepStops = useCallback(async (next: Reading) => {
+    stopsNow.current = next;
+    setStops(next);
+    await saveReading(next);
+  }, []);
+
+  const keepDownloads = useCallback(async (list: Download[]) => {
+    downloadsNow.current = list;
+    setDownloads(list);
+    await saveDownloads(list);
+  }, []);
+
+  /** `work` once everything asked for before it is done: two readings at once would each lose what the other wrote down. */
+  const inTurn = useCallback(<T,>(work: () => Promise<T>): Promise<T> => {
+    const mine = turn.current.then(work);
+    turn.current = mine.catch(() => undefined);
+    return mine;
+  }, []);
+
+  // what was read is on screen: every screen has been drawn with it, and has done what it leaves for a moment later
+  useEffect(() => {
+    filesNow.current = files;
+    const waiting = onScreen.current.splice(0);
+    if (waiting.length) setTimeout(() => waiting.forEach((done) => done()), 0);
+  }, [files]);
+
+  /** Reads the kept downloads again, all together, as a computer reads a folder of exports: every one but those the app
+   * closed at before. core/reading.ts has the rules. Null when everything was deleted meanwhile. Only inside inTurn. */
+  const readDownloads = useCallback(
+    async (me: string[], deleted: () => boolean): Promise<FileLife | null> => {
+      const t = await loadTowns();
+      if (deleted()) return null;
+      const unread = new Set(stopsNow.current.fresh);
+      const done = await readSafely(stopsNow.current, downloadsNow.current, {
+        write: keepStops,
+        async read(some, at, shut) {
+          const life = await readFiles(downloadFiles(some, at, shut), me, t, undefined, saidAbout(wordsNow.current));
+          for (const d of some) for (const [why, n] of d.left) bump(life.skipped, why, n);
+          return life;
+        },
+        show: (life) =>
+          new Promise((resolve) => {
+            onScreen.current.push(resolve);
+            // what I wrote about someone who has another name now goes along, before anything shows them
+            const along = carryOver(wordsNow.current, filesNow.current, life);
+            if (along.length) {
+              const next = along.reduce((words, [key, value]) => withMine(words, key, value), wordsNow.current);
+              wordsNow.current = next;
+              setMyWords(next);
+              void save('mine', next);
+            }
+            setFiles(life);
+          }),
+        keep: (life) => save('files-life', { ...(lifeToJson(life) as object), readers: READERS }),
+        gone: deleted,
+      });
+      if (!done) return null;
+      const old = outdated(done.state, downloadsNow.current);
+      if (old.length) {
+        await keepDownloads(downloadsNow.current.filter((d) => !old.includes(d)));
+        for (const d of old) forgetDownload(d);
+      }
+      // a copy I asked for that has come is no longer waited for
+      const now = downloadsNow.current;
+      const come = new Set(now.filter((d) => unread.has(d.id) && !done.state.fresh.includes(d.id)).map((d) => d.label));
+      setChecklist((marks) => {
+        const left = withoutArrived(marks, done.life, now, come, localDay(Date.now()));
+        if (left !== marks) void save('checklist', left);
+        return left;
+      });
+      return done.life;
+    },
+    [keepDownloads, keepStops],
+  );
+
+  // Start: what was kept from last time shows at once; the library is checked again quietly for new photos.
+  useEffect(() => {
+    (async () => {
+      const [raw, kept, notes, homes, marks, list, cached, looks, words, wasReading] = await Promise.all([
+        load<{ source?: string | null; photos?: boolean; me?: string[]; library?: string }>('settings', {}),
+        load<Kept[]>('photos', []),
+        load<Note[]>('notes', []),
+        load<Home[]>('homes', []),
+        load<Record<string, SourceState>>('checklist', {}),
+        loadDownloads(),
+        load<{ readers?: number } | null>('files-life', null),
+        load<Partial<Prefs>>('prefs', {}),
+        load<Mine>('mine', {}),
+        loadReading(),
+        startPhone(),
+      ]);
+      const chosen: Prefs = {
+        look: looks.look === 'dark' || looks.look === 'light' ? looks.look : 'phone',
+        newestFirst: looks.newestFirst === true,
+        lock: looks.lock === true,
+        name: typeof looks.name === 'string' ? looks.name : '',
+        ownWords: looks.ownWords && Array.isArray(looks.ownWords.lines) ? { of: String(looks.ownWords.of), lines: looks.ownWords.lines.map(String) } : null,
+        later: looks.later && typeof looks.later === 'object' ? Object.fromEntries(Object.entries(looks.later).filter(([, until]) => typeof until === 'string')) : {},
+        opened: typeof looks.opened === 'string' ? looks.opened : null,
+        opens: typeof looks.opens === 'number' ? looks.opens + 1 : 0,
+      };
+      prefsNow.current = chosen;
+      setPrefs(chosen);
+      setLook(chosen.look);
+      void save('prefs', chosen);
+      // the first version kept { source: 'photos' }
+      const now: Settings =
+        raw.source === 'photos'
+          ? { source: 'mine', photos: true, me: [], library: raw.library }
+          : {
+              source: raw.source === 'mine' || raw.source === 'sample' ? raw.source : null,
+              photos: !!raw.photos,
+              me: raw.me ?? [],
+              library: raw.library,
+            };
+      setSettings(now);
+      setMyNotes(notes);
+      wordsNow.current = words && typeof words === 'object' ? words : {};
+      setMyWords(wordsNow.current);
+      setMyHomes(homes);
+      setChecklist(marks);
+      downloadsNow.current = list;
+      setDownloads(list);
+      const t = await loadTowns();
+      setTowns(t);
+      // what was read last time shows at once, whatever happened since. If the app closed while it was reading a file,
+      // that file is left alone from now on. Everything else is read again only after the app has opened: when a file
+      // was never read to the end, or the readers have learned something new since.
+      const state = atStart(wasReading, list);
+      if (wasReading.at) await keepStops(state).catch(() => undefined); // a full phone still opens
+      else {
+        stopsNow.current = state;
+        setStops(state);
+      }
+      clearLeftovers(list, wasReading.at?.id);
+      // a file another app sent and I never answered for goes, unless this start is what it came with
+      const opened = await Linking.getInitialURL().catch(() => 'unknown');
+      if (!opened || !/^(file:|unknown)/.test(opened)) clearShared();
+      if (cached) {
+        filesNow.current = lifeFromJson(cached);
+        setFiles(filesNow.current);
+      }
+      const allowed = await photoAccess().catch((): Access => 'not asked');
+      setAccess(allowed);
+      if (now.source === 'mine') {
+        if (now.photos && (allowed === 'all' || allowed === 'limited')) {
+          setPhotoList(kept.map(([id, day, lat, lon, place]) => ({ id, day, lat, lon, place })));
+          setMode('ready');
+          read(kept.length === 0, now);
+        } else setMode('ready');
+      } else if (now.source === 'sample') setMode('ready');
+      else setMode('welcome');
+      void refreshPhone();
+      if (wasReading.at) {
+        // no name here: this shows over the lock too, and a file's name can say who I talk to
+        Alert.alert('Selfkeeper closed while it was reading a file', 'It opened without that file. Everything it read before is here.', [
+          { text: 'OK', style: 'cancel' },
+          { text: 'See which file', onPress: () => goTo('/more') },
+        ]);
+      }
+      if (readsAtStart(state, list, cached ? (cached.readers ?? 0) : null, READERS)) {
+        setImporting({ label: 'my files again', done: 0, total: 0 });
+        const deleted = sinceDeleted();
+        await breathe();
+        await inTurn(() => readDownloads(now.me, deleted))
+          .catch(() => undefined) // what was read before is on screen
+          .finally(() => setImporting(null));
+      }
+    })().catch((error) => {
+      setProblem(String(error));
+      setMode('welcome');
+    });
+  }, [inTurn, keepStops, read, readDownloads, refreshPhone, startPhone]);
+
+  // Coming back to the app (after taking photos, or changing access in Settings): check for new photos, and for what is
+  // new in Health and my calendar.
+  const leftAt = useRef(0);
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', async (state) => {
+      if (state === 'background') leftAt.current = Date.now();
+      if (state === 'active') {
+        if (leftAt.current && Date.now() - leftAt.current >= AWAY) changePrefs({ opens: prefsNow.current.opens + 1 });
+        leftAt.current = 0;
+        setToday(localDay(Date.now()));
+        void refreshPhone();
+      }
+      if (state !== 'active' || settings.source !== 'mine' || !settings.photos) return;
+      const now = await photoAccess();
+      setAccess(now);
+      if (now === 'all' || now === 'limited') read(false, settings);
+    });
+    return () => subscription.remove();
+  }, [read, refreshPhone, settings, changePrefs]);
+
+  const startWithPhotos = useCallback(async () => {
+    setProblem(null);
+    const now = await askForPhotos();
+    setAccess(now);
+    if (now !== 'all' && now !== 'limited') return;
+    const next: Settings = { ...settings, source: 'mine', photos: true, library: undefined };
+    await keepSettings(next);
+    await read(true, next);
+  }, [keepSettings, read, settings]);
+
+  /** Your own life, from downloads: photos stay in if you allowed them before. */
+  const startWithDownloads = useCallback(async () => {
+    const next: Settings = { ...settings, source: 'mine' };
+    await keepSettings(next);
+    setMode('ready');
+    const allowed = next.photos ? await photoAccess() : 'none';
+    if (allowed === 'all' || allowed === 'limited') {
+      const kept = await load<Kept[]>('photos', []);
+      setPhotoList(kept.map(([id, day, lat, lon, place]) => ({ id, day, lat, lon, place })));
+      read(kept.length === 0, next);
+    }
+  }, [keepSettings, read, settings]);
+
+  const startWithSample = useCallback(async () => {
+    setTowns(await loadTowns());
+    setSampleNotes([]);
+    setSampleHomes([]);
+    await keepSettings({ ...settings, source: 'sample' });
+    setMode('ready');
+  }, [keepSettings, settings]);
+
+  /** What I typed on another phone comes in beside what I typed here, which stays as it is. Says what came, in words. */
+  const bringTyped = useCallback(
+    (from: Typed): string => {
+      const { typed, line } = withTyped({ ...typedNow.current, mine: wordsNow.current, name: prefsNow.current.name }, from);
+      typedNow.current = typed;
+      setMyWords((wordsNow.current = typed.mine));
+      setMyNotes(typed.notes);
+      setMyHomes(typed.homes);
+      save('mine', typed.mine);
+      save('notes', typed.notes);
+      save('homes', typed.homes);
+      if (typed.name && typed.name !== prefsNow.current.name) changePrefs({ name: typed.name });
+      return line;
+    },
+    [changePrefs],
+  );
+
+  /** Takes in files: the text parts of each are kept on the phone, then everything is read again together. A newer
+   * file from Selfkeeper on a computer replaces the older one, so nothing is counted twice. One file that can't be taken
+   * in doesn't keep the others out, and the picker's copies go in every case. */
+  const addThese = useCallback(
+    (picked: File[]): Promise<Adding> => {
+      const deleted = sinceDeleted();
+      const nothing: Adding = { came: null, problems: [] };
+      return inTurn(async () => {
+        const problems: string[] = [];
+        const why = (error: unknown) => (error instanceof Error ? ` ${error.message}` : '');
+        let added = 0;
+        let already = false;
+        let replaced = false;
+        let back: string | null = null;
+        try {
+          for (const file of picked) {
+            if (deleted()) return nothing;
+            const typed = await typedIn(file);
+            if (typed) {
+              back = bringTyped(typed);
+              forgetPicked([file]);
+              continue;
+            }
+            const id = newDownloadId();
+            const list = downloadsNow.current;
+            // the file it takes the place of; its room and its name are free for the new one
+            const others = isLifeFile(file.name) ? list.filter((d) => !isLifeFile(d.label)) : list;
+            setImporting({ label: file.name, done: 0, total: 0 });
+            let d: Download;
+            try {
+              await keepStops({ ...stopsNow.current, at: { id, label: file.name }, begun: [], lost: null });
+              d = await addDownload(id, file, others, (done, total) => setImporting({ label: file.name, done, total }));
+            } catch (error) {
+              problems.push(`${file.name} couldn't be read.${why(error)}`);
+              continue;
+            } finally {
+              forgetPicked([file]);
+            }
+            if (deleted()) {
+              forgetDownload(d);
+              return nothing;
+            }
+            const same = sameAs(d, list);
+            if (!d.files.length || same) forgetDownload(d);
+            const unread = stopsNow.current.stopped.some((one) => one.id === same?.id);
+            const said = aboutFile(file.name, d, same?.label ?? null, unread);
+            if (said) problems.push(said);
+            already ||= !!same && !unread;
+            if (!d.files.length || same) continue;
+            added += 1;
+            replaced ||= others.length < list.length;
+            await keepStops({ ...stopsNow.current, fresh: [...stopsNow.current.fresh, id] });
+            await keepDownloads([...list, d]);
+          }
+          if (!added) return { came: back ? { line: back, see: null, button: null } : null, problems, already };
+          if (back) problems.unshift(back);
+          setImporting({ label: 'everything together', done: 0, total: 0 });
+          const before = filesNow.current;
+          const life = await readDownloads(settings.me, deleted);
+          // names I joined are one person in what is new too, so someone marked as died is known under each of them
+          const joined = (one: FileLife) => joinSame(one, joinsNow.current);
+          return { came: life && whatCame(before, life, replaced), newer: life && whatIsNew(joined(before), joined(life), localDay(Date.now())), problems };
+        } catch (error) {
+          return deleted() ? nothing : { came: null, problems: [...problems, `That couldn't be read.${why(error)}`] };
+        } finally {
+          if (!deleted() && stopsNow.current.at) await keepStops({ ...stopsNow.current, at: null, begun: [] }).catch(() => undefined);
+          forgetPicked(picked);
+          setImporting(null);
+        }
+      });
+    },
+    [bringTyped, inTurn, keepDownloads, keepStops, readDownloads, settings.me],
+  );
+
+  const addDownloads = useCallback(async () => {
+    const picked = await pickDownloads();
+    return picked.length ? addThese(picked) : null;
+  }, [addThese]);
+
+  const addFromComputer = useCallback(
+    async (link: ComputerLink): Promise<Adding> => {
+      setImporting({ label: 'my life from the computer', done: 0, total: 0 });
+      let file: File;
+      try {
+        file = await fetchFromComputer(link.url, link.name);
+      } catch {
+        setImporting(null);
+        forgetFetched();
+        return { came: null, problems: ['This phone couldn’t reach the computer. Both need to be on the same Wi-Fi, with the code still on the computer’s screen. Then I try again.'] };
+      }
+      try {
+        return await addThese([file]);
+      } finally {
+        forgetFetched();
+      }
+    },
+    [addThese],
+  );
+
+  const addShared = useCallback((uri: string) => addThese([new File(uri)]), [addThese]);
+
+  const removeDownload = useCallback(
+    (id: string) => {
+      const deleted = sinceDeleted();
+      return inTurn(async () => {
+        const gone = downloadsNow.current.find((d) => d.id === id);
+        if (!gone || deleted()) return;
+        const was = stopsNow.current;
+        const unread = was.stopped.some((one) => one.id === id && !one.shown);
+        await keepDownloads(downloadsNow.current.filter((d) => d.id !== id));
+        forgetDownload(gone);
+        await keepStops({ ...was, fresh: was.fresh.filter((one) => one !== id), stopped: was.stopped.filter((one) => one.id !== id) });
+        if (unread) return; // nothing on screen came from it
+        setImporting({ label: 'everything else again', done: 0, total: 0 });
+        await readDownloads(settings.me, deleted).finally(() => setImporting(null));
+      }).catch(() => undefined);
+    },
+    [inTurn, keepDownloads, keepStops, readDownloads, settings.me],
+  );
+
+  const tryAgain = useCallback(
+    (id?: string) => {
+      const deleted = sinceDeleted();
+      return inTurn(async () => {
+        const was = stopsNow.current;
+        const stopped = was.stopped.find((one) => one.id === id);
+        setImporting({ label: stopped?.label ?? 'my files again', done: 0, total: 0 });
+        try {
+          await keepStops(again(was, id));
+          await breathe();
+          await readDownloads(settings.me, deleted);
+          return null;
+        } catch (error) {
+          return `That couldn't be read. ${error instanceof Error ? error.message : ''}`.trim();
+        } finally {
+          setImporting(null);
+        }
+      });
+    },
+    [inTurn, keepStops, readDownloads, settings.me],
+  );
+  const dropLost = useCallback(() => void keepStops({ ...stopsNow.current, lost: null }).catch(() => undefined), [keepStops]);
+
+  const setMe = useCallback(
+    async (names: string[]) => {
+      const next = { ...settings, me: names.map((n) => n.trim()).filter(Boolean) };
+      await keepSettings(next);
+      const deleted = sinceDeleted();
+      await inTurn(() => readDownloads(next.me, deleted));
+    },
+    [inTurn, keepSettings, readDownloads, settings],
+  );
+
+  const sample = settings.source === 'sample';
+  const usesPhotos = sample || (settings.source === 'mine' && settings.photos);
+  const photos = sample ? SAMPLE.photos : usesPhotos ? photoList : NO_PHOTOS;
+  const keptNotes = sample ? sampleNotes : myNotes; // with the ones that stand instead of a file's note
+  const withMessages = useMemo(() => withShortcuts(files, shortcuts), [files, shortcuts]);
+  const mineFiles = useMemo(() => withPhone(withMessages, fromPhone), [withMessages, fromPhone]);
+  const allFiles = sample ? SAMPLE.files : mineFiles;
+  // two names I said are one person are one person everywhere (core/same.ts); a string, so the life is rebuilt only
+  // when a join changes
+  const words = sample ? sampleWords : myWords;
+  const joinsText = useMemo(() => sameText(words), [words]);
+  useEffect(() => {
+    joinsNow.current = joinsText;
+  }, [joinsText]);
+  const fileLife = useMemo(() => joinSame(withoutChanged(allFiles, keptNotes), joinsText), [allFiles, keptNotes, joinsText]);
+  const notes = useMemo(() => shownNotes(keptNotes), [keptNotes]);
+  const homes = sample ? sampleHomes : myHomes;
+  useEffect(() => {
+    typedNow.current = { mine: myWords, notes: myNotes, homes: myHomes };
+  }, [myWords, myNotes, myHomes]);
+
+  const life = useMemo(
+    () => (towns && settings.source ? buildLife(photos, notes, homes, towns, fileLife) : null),
+    [towns, settings.source, photos, notes, homes, fileLife],
+  );
+  const shownMine = useMemo(() => {
+    const shown = hideJoined(words, joinsText);
+    return life ? withDied(withMaybeGone(shown, life), life, fileLife) : shown;
+  }, [words, joinsText, life, fileLife]);
+  const photoMap = useMemo(() => new Map(photos.map((p) => [p.id, p] as const)), [photos]);
+  const ends = useMemo(() => (sample ? null : chatEnds(fileLife, downloads, today, checklist)), [sample, fileLife, downloads, today, checklist]);
+
+  const saveNote = useCallback(
+    (note: Note) => {
+      const update = (list: Note[]) => [...list.filter((n) => n.id !== note.id), note];
+      if (sample) setSampleNotes(update);
+      else
+        setMyNotes((list) => {
+          const next = update(list);
+          save('notes', next);
+          return next;
+        });
+    },
+    [sample],
+  );
+  const deleteNote = useCallback(
+    (id: string) => {
+      // a note that stands instead of a file's note stays, as deleted, so the file's note doesn't come back
+      const without = (list: Note[]) => list.flatMap((n) => (n.id !== id ? [n] : n.instead ? [{ ...n, removed: true }] : []));
+      if (sample) setSampleNotes(without);
+      else
+        setMyNotes((list) => {
+          const next = without(list);
+          save('notes', next);
+          return next;
+        });
+    },
+    [sample],
+  );
+  const saveHome = useCallback(
+    (home: Home) => {
+      const update = (list: Home[]) => [...list.filter((h) => h.id !== home.id), home];
+      if (sample) setSampleHomes(update);
+      else
+        setMyHomes((list) => {
+          const next = update(list);
+          save('homes', next);
+          return next;
+        });
+    },
+    [sample],
+  );
+  const deleteHome = useCallback(
+    (id: string) => {
+      if (sample) setSampleHomes((list) => list.filter((h) => h.id !== id));
+      else
+        setMyHomes((list) => {
+          const next = list.filter((h) => h.id !== id);
+          save('homes', next);
+          return next;
+        });
+    },
+    [sample],
+  );
+  const setMine = useCallback(
+    (key: string, words: string | null) => {
+      if (sample) return setSampleWords((now) => withMine(now, key, words));
+      wordsNow.current = withMine(wordsNow.current, key, words);
+      setMyWords(wordsNow.current);
+      save('mine', wordsNow.current);
+    },
+    [sample],
+  );
+  const mark = useCallback((id: string, state: SourceState | null) => {
+    setChecklist((now) => {
+      const next = { ...now };
+      if (state) next[id] = state;
+      else delete next[id];
+      save('checklist', next);
+      return next;
+    });
+  }, []);
+
+  const startAgain = useCallback(async () => {
+    // what is shown is emptied first, so a save asked meanwhile can only hold the new, empty life; a photo read still
+    // running is let go (it drops what it finds), so "Use my photos" works again at once
+    reading.current = false;
+    setMyNotes([]);
+    setMyWords((wordsNow.current = {}));
+    setSampleWords({});
+    setMyHomes([]);
+    setChecklist({});
+    setDownloads([]);
+    stopsNow.current = NOT_READING;
+    downloadsNow.current = [];
+    setStops(NOT_READING);
+    await forgetEverything();
+    clearLeftovers(null); // the picker's copies too, if any were left
+    clearShared();
+    forgetPhone();
+    // how the app looks and its lock stay; my name and my own sentences are part of what is forgotten
+    prefsNow.current = { ...prefsNow.current, name: '', ownWords: null, later: {}, opened: null, opens: 0 };
+    setPrefs(prefsNow.current);
+    await save('prefs', prefsNow.current);
+    setSettings({ source: null, photos: false, me: [] });
+    setPhotoList([]);
+    setFiles(new FileLife());
+    setDownloads([]);
+    setMyNotes([]);
+    setMyWords((wordsNow.current = {}));
+    setSampleWords({});
+    setMyHomes([]);
+    setChecklist({});
+    setSampleNotes([]);
+    setSampleHomes([]);
+    setMode('welcome');
+  }, [forgetPhone]);
+
+  const readAgain = useCallback(() => read(true, settings), [read, settings]);
+
+  const stopsShown = useMemo((): Stops => ({ files: stops.stopped, lost: stops.lost, waits: waits(stops, downloads) }), [stops, downloads]);
+
+  const value: Value = {
+    mode,
+    source: settings.source,
+    usesPhotos,
+    access,
+    progress,
+    importing,
+    life,
+    files: fileLife,
+    ends,
+    towns,
+    today,
+    photos: photoMap,
+    notes,
+    homes,
+    downloads,
+    me: settings.me,
+    checklist,
+    mine: shownMine,
+    setMine,
+    typed: { mine: words, notes: keptNotes, homes, name: prefs.name },
+    problem,
+    canReadPhotos,
+    canAddFiles: Platform.OS !== 'web',
+    look: prefs.look,
+    newestFirst: prefs.newestFirst,
+    locked: prefs.lock,
+    myNameTyped: prefs.name,
+    ownWords: prefs.ownWords && prefs.ownWords.of === (settings.source ?? '') ? prefs.ownWords.lines : [],
+    later: prefs.later,
+    putOff,
+    setOpened,
+    takeOpened,
+    changePrefs,
+    opens: prefs.opens,
+    startWithPhotos,
+    startWithDownloads,
+    startWithSample,
+    readAgain,
+    addDownloads,
+    addFromComputer,
+    addShared,
+    removeDownload,
+    phone,
+    stops: stopsShown,
+    tryAgain,
+    dropLost,
+    setMe,
+    saveNote,
+    deleteNote,
+    saveHome,
+    deleteHome,
+    mark,
+    startAgain,
+  };
+  return <LifeContext.Provider value={value}>{children}</LifeContext.Provider>;
+}

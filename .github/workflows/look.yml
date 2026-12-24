@@ -1,0 +1,146 @@
+name: try the shortcut
+on:
+  push:
+    branches: [check-shortcuts]
+permissions: { actions: read, contents: read }
+jobs:
+  look:
+    needs: app
+    if: contains(github.event.head_commit.message, 'road')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { mac: macos-26, name: ios26 }
+          - { mac: xcode-27, name: ios27 }
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+      - run: which xcodegen || brew install xcodegen
+      - uses: actions/download-artifact@v4
+        with: { name: app, path: app }
+      - run: tar xzf app/app.tgz -C app && ls app
+      - name: road
+        working-directory: check
+        run: |
+          mkdir -p shots; xcodegen generate
+          D=$(xcrun simctl list devices available -j | python3 -c "
+          import json,re,sys
+          d=json.load(sys.stdin)['devices']
+          r=max((k for k in d if re.search(r'iOS-\d+-\d+$',k) and any(x['name']=='iPhone 17' for x in d[k])), key=lambda k:[int(n) for n in re.findall(r'\d+',k.split('iOS-')[1])])
+          print(next(x['udid'] for x in d[r] if x['name']=='iPhone 17'))")
+          echo "D=$D" >> $GITHUB_ENV
+          xcrun simctl boot $D; xcrun simctl bootstatus $D -b | tail -2
+          xcrun simctl getenv $D SIMULATOR_RUNTIME_VERSION
+          APP=no; if [ -d ../app/Selfkeeper.app ]; then xcrun simctl install $D ../app/Selfkeeper.app && APP=yes; fi; echo "app: $APP"
+          set -o pipefail
+          xcodebuild build-for-testing -project Road.xcodeproj -scheme Road -destination "id=$D" -derivedDataPath dd CODE_SIGN_IDENTITY=- 2>&1 | grep -E "error:|\*\*" | tail -20
+          for i in $(seq 1 72); do L=$(sysctl -n vm.loadavg | awk '{print $2}'); echo "load $L"; if awk "BEGIN{exit !($L<12)}"; then break; fi; sleep 10; done
+          KEPT="$(xcrun simctl get_app_container $D io.github.claudiakitova.selfkeeper data)/Documents"
+          TEST_RUNNER_KEPT="$KEPT" TEST_RUNNER_APP=$APP TEST_RUNNER_OUT=$PWD/shots xcodebuild test-without-building -project Road.xcodeproj -scheme Road -only-testing:Road/Road -skip-testing:Road/Road/test1Messages ${{ contains(github.event.head_commit.message, 'by hand only') && '-skip-testing:Road/Road/test6Closed -skip-testing:Road/Road/test7Automation -skip-testing:Road/Road/test8Opened' || '' }} -destination "id=$D" -derivedDataPath dd 2>&1 | grep -E "error:|Test Case|\*\*|failed" | tail -60 || true
+          cp "$(xcrun simctl get_app_container $D io.github.claudiakitova.selfkeeper data)/Documents/pretend.log" shots/pretend.txt || true
+          cp "$(xcrun simctl get_app_container $D io.github.claudiakitova.selfkeeper data)/Documents/back.log" shots/back.txt || true
+          cat shots/log.txt shots/pretend.txt shots/back.txt || true
+      - name: where the messages are, and what the app keeps
+        if: always()
+        run: |
+          H=~/Library/Developer/CoreSimulator/Devices/$D/data
+          find $H \( -iname "*sms*" -o -iname "*chat*.db" -o -iname "*message*.db" -o -iname "*imessage*" \) 2>/dev/null | grep -v "/Caches/com.apple" | head -40
+          for f in $(find $H \( -name "sms.db" -o -name "chat.db" \) 2>/dev/null); do echo "== $f"; sqlite3 "$f" ".tables" "select count(*) from message" "select rowid, is_from_me, date, text from message limit 12" || true; done
+          A=$(xcrun simctl get_app_container $D io.github.claudiakitova.selfkeeper data 2>/dev/null) && ls -laR "$A/Documents/lifekeeper" | head -60 && cat "$A/Documents/lifekeeper/from-shortcuts/want.json" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "${{ matrix.name }}", path: check/shots }
+  app:
+    runs-on: macos-26
+    timeout-minutes: 45
+    defaults: { run: { working-directory: mobile } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json }
+      - run: npm ci
+      - if: contains(github.event.head_commit.message, 'made-up')
+        run: python3 ../check/pretend.py plugins/shortcuts/AddToSelfkeeper.swift
+      - run: npx expo prebuild --platform ios
+      - name: build it with its own code inside, for the simulator
+        working-directory: mobile/ios
+        run: |
+          set -o pipefail
+          xcodebuild -workspace Selfkeeper.xcworkspace -scheme Selfkeeper -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= build \
+            | grep -E "error:|BUILD (SUCCEEDED|FAILED)|\*\* " || true
+          cd build/Build/Products/Release-iphonesimulator && tar czf /tmp/app.tgz Selfkeeper.app
+      - uses: actions/upload-artifact@v4
+        with: { name: app, path: /tmp/app.tgz }
+  audit:
+    needs: app
+    if: contains(github.event.head_commit.message, 'audit')
+    strategy:
+      fail-fast: false
+      matrix: { how: "${{ contains(github.event.head_commit.message, 'only large') && fromJSON('[\"large\"]') || fromJSON('[\"light\",\"dark\",\"large\"]') }}" }
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: which xcodegen || brew install xcodegen
+      - uses: actions/download-artifact@v4
+        with: { name: app, path: app }
+      - name: audit
+        working-directory: check
+        run: |
+          mkdir -p shots; xcodegen generate; tar xzf ../app/app.tgz -C ../app
+          D=$(xcrun simctl list devices available -j | python3 -c "
+          import json,re,sys
+          d=json.load(sys.stdin)['devices']
+          r=max((k for k in d if re.search(r'iOS-\d+-\d+$',k) and any(x['name']=='iPhone 17' for x in d[k])), key=lambda k:[int(n) for n in re.findall(r'\d+',k.split('iOS-')[1])])
+          print(next(x['udid'] for x in d[r] if x['name']=='iPhone 17'))")
+          xcrun simctl boot $D; xcrun simctl bootstatus $D -b | tail -1
+          if [ "${{ matrix.how }}" = dark ]; then xcrun simctl ui $D appearance dark; fi
+          if [ "${{ matrix.how }}" = large ]; then xcrun simctl ui $D content_size accessibility-extra-extra-extra-large; fi
+          xcrun simctl install $D ../app/Selfkeeper.app
+          set -o pipefail
+          TEST_RUNNER_APP=yes TEST_RUNNER_HOW=${{ matrix.how }} TEST_RUNNER_OUT=$PWD/shots xcodebuild test -project Road.xcodeproj -scheme Road -only-testing:Road/Audit -destination "id=$D" -derivedDataPath dd CODE_SIGN_IDENTITY=- 2>&1 | grep -E "error:|Test Case|\*\*|failed" | tail -60 || true
+          cat shots/log.txt || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "audit-${{ matrix.how }}", path: check/shots }
+  fields:
+    needs: app
+    if: contains(github.event.head_commit.message, 'fields')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { mac: macos-26, name: fields26, phone: iPhone 17 }
+          - { mac: xcode-27, name: fields27, phone: iPhone 17 }
+          - { mac: macos-26, name: fieldsSmall, phone: iPhone SE (3rd generation) }
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: which xcodegen || brew install xcodegen
+      - uses: actions/download-artifact@v4
+        with: { name: app, path: app }
+      - name: fields
+        working-directory: check
+        run: |
+          mkdir -p shots; xcodegen generate; tar xzf ../app/app.tgz -C ../app
+          D=$(xcrun simctl list devices available -j | python3 -c "
+          import json,re,sys
+          d=json.load(sys.stdin)['devices']
+          want='${{ matrix.phone }}'
+          rs=sorted((k for k in d if re.search(r'iOS-\d+-\d+$',k)), key=lambda k:[int(n) for n in re.findall(r'\d+',k.split('iOS-')[1])])
+          has=[k for k in rs if any(x['name']==want for x in d[k])]
+          print(next(x['udid'] for x in d[has[-1]] if x['name']==want) if has else 'none '+rs[-1])")
+          case "$D" in none*) D=$(xcrun simctl create mine "${{ matrix.phone }}" "${D#none }");; esac
+          echo "phone $D"
+          xcrun simctl boot $D; xcrun simctl bootstatus $D -b | tail -1
+          xcrun simctl install $D ../app/Selfkeeper.app
+          set -o pipefail
+          TEST_RUNNER_APP=yes TEST_RUNNER_OUT=$PWD/shots xcodebuild test -project Road.xcodeproj -scheme Road -only-testing:Road/Fields -destination "id=$D" -derivedDataPath dd CODE_SIGN_IDENTITY=- 2>&1 | grep -E "error:|Test Case|\*\*|failed" | tail -60 || true
+          cat shots/log.txt || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "${{ matrix.name }}", path: check/shots }

@@ -1,0 +1,170 @@
+// Settings: what used to sit at the bottom of Me, one tap down now that Me is the first screen I see. How the app
+// looks, the way to my data and reading all my photos from the start, the made-up life, the version, and starting over,
+// which sits apart at the very bottom as a button that doesn't look like a row to open and asks once more before it does anything.
+
+import Constants from 'expo-constants';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { Alert, Linking, Platform, Pressable, View } from 'react-native';
+
+import { START_OVER } from '../../../core/me.ts';
+import { SAMPLE_PERSON } from '../../../core/sample.ts';
+import { goTo } from '../../../ui/go';
+import { Group, Icon, IconTile, Row, Screen, T } from '../../../ui/kit';
+import { useLife } from '../../../ui/LifeContext';
+import { canLock, mayTurnOff, turnOn } from '../../../ui/Lock';
+import { Choice, Choices, Section } from '../../../ui/me/parts';
+import { useColors } from '../../../ui/theme';
+
+/** Dark mode's three choices. */
+const LOOKS: [string, 'phone' | 'dark' | 'light'][] = [
+  ['Same as phone', 'phone'],
+  ['On', 'dark'],
+  ['Off', 'light'],
+];
+
+const ADDRESS = 'hello@selfkeeper.app';
+/** A letter to the one who makes Selfkeeper, in my own mail app. It starts with the versions and nothing of mine. */
+function writeToClaudia(): void {
+  const subject = `Selfkeeper ${Constants.expoConfig?.version ?? ''}, ${Platform.OS === 'ios' ? 'iOS' : 'Android'} ${String(Platform.Version)}`;
+  Linking.openURL(`mailto:${ADDRESS}?subject=${encodeURIComponent(subject)}`).catch(() => Alert.alert('My mail app didn’t open', `The address is ${ADDRESS}`));
+}
+
+export default function Settings() {
+  const { startAgain, source, usesPhotos, startWithSample, startWithPhotos, canReadPhotos, readAgain, look, changePrefs, locked } = useLife();
+  const [lockSaid, setLockSaid] = useState<string | null>(null);
+  const setLock = async (on: boolean) => {
+    if (on === locked) return;
+    const no = on ? await turnOn() : (await mayTurnOff()) ? null : 'The lock is still on.';
+    setLockSaid(no);
+    if (!no) changePrefs({ lock: on });
+  };
+  const sample = source === 'sample';
+  const c = useColors();
+  const startOver = () =>
+    Alert.alert(
+      'Delete everything and start over?',
+      START_OVER,
+      [
+        { text: 'Keep everything', style: 'cancel' },
+        { text: 'Forget everything', style: 'destructive', onPress: () => void startAgain() },
+      ],
+    );
+
+  return (
+    <Screen padTop={false}>
+      <Section>How it looks</Section>
+      <Group>
+        <View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+            <IconTile name="moon" tint="time" />
+            <T style={{ flex: 1 }}>Dark mode</T>
+          </View>
+          <Choices pick>
+            {LOOKS.map(([title, value]) => (
+              <Choice key={value} title={title} label={`Dark mode: ${title}`} on={look === value} onPress={() => changePrefs({ look: value })} />
+            ))}
+          </Choices>
+        </View>
+      </Group>
+
+      {canLock ? (
+        <>
+          <Section>Lock</Section>
+          <Group>
+            <View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 10 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+                <IconTile name="lock" tint="place" />
+                <View style={{ flex: 1, gap: 1 }}>
+                  <T>Ask who I am before it opens</T>
+                  <T kind="tiny" soft>
+                    My face, my fingerprint or the phone&apos;s passcode. It asks again after a minute away.
+                    {Platform.OS === 'android' ? ' The list of open apps may still show my last page.' : ''}
+                  </T>
+                </View>
+              </View>
+              <Choices pick>
+                <Choice title="On" label="Lock: On" on={locked} onPress={() => void setLock(true)} />
+                <Choice title="Off" label="Lock: Off" on={!locked} onPress={() => void setLock(false)} />
+              </Choices>
+              {lockSaid ? (
+                <T kind="small" soft>
+                  {lockSaid}
+                </T>
+              ) : null}
+            </View>
+          </Group>
+        </>
+      ) : null}
+
+      {!sample ? (
+        <>
+          <Section>My data</Section>
+          <Group>
+            <Row icon="download" tint="place" title="My chats, music and the rest" detail="How far each one goes, and how to add a newer copy" onPress={() => goTo('/more')} />
+            <Row icon="heart" tint="people" title="People I remember" detail="Whom Selfkeeper should never suggest writing to" onPress={() => goTo('/remembered')} last={!usesPhotos} />
+            {usesPhotos ? (
+              <Row
+                icon="refresh"
+                tint="photo"
+                title="Read all my photos from the start"
+                detail="New ones come in by themselves. This is for when I changed the place or date of old ones."
+                onPress={readAgain}
+                last
+              />
+            ) : null}
+          </Group>
+        </>
+      ) : null}
+
+      {(sample && canReadPhotos) || !sample ? (
+        <>
+          <Section>Trying it out</Section>
+          <Group>
+            {sample && canReadPhotos ? (
+              <Row icon="camera" tint="photo" title="My own life" detail="Leave the made-up life and read my photos" onPress={startWithPhotos} last />
+            ) : null}
+            {!sample ? (
+              <Row
+                icon="ai"
+                tint="music"
+                title="Look at the made-up life"
+                detail={`${SAMPLE_PERSON}, who doesn't exist`}
+                onPress={() => startWithSample().then(() => router.navigate('/'))}
+                last
+              />
+            ) : null}
+          </Group>
+        </>
+      ) : null}
+
+      <Section>Something wrong, or an idea?</Section>
+      <Group>
+        <Row icon="mail" tint="people" title="Write to Claudia" detail="Claudia Kitova makes Selfkeeper. My mail app opens, with only the version filled in" onPress={writeToClaudia} last />
+      </Group>
+
+      <T kind="tiny" soft style={{ textAlign: 'center' }}>
+        {`Selfkeeper, version ${Constants.expoConfig?.version ?? ''}. Free, and its code is open for anyone to read.`}
+      </T>
+
+      <View style={{ gap: 10, marginTop: 28 }}>
+        <Section>Start over</Section>
+        <T kind="small" soft>
+          {START_OVER} What I typed can be saved as a file before that, under What&apos;s kept, and privacy. Selfkeeper asks me once more first.
+        </T>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityHint="Asks once more before deleting"
+          onPress={startOver}
+          style={({ pressed }) => [
+            { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 48, paddingHorizontal: 18, paddingVertical: 12 },
+            { borderRadius: 999, borderWidth: 1.5, borderColor: c.bad, backgroundColor: pressed ? c.field : 'transparent' },
+          ]}
+        >
+          <Icon name="restart" size={16} color={c.bad} />
+          <T kind="subheading" style={{ color: c.bad, textAlign: 'center', flexShrink: 1 }}>Delete everything and start over</T>
+        </Pressable>
+      </View>
+    </Screen>
+  );
+}

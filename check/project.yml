@@ -1,0 +1,20 @@
+name: Road
+options:
+  bundleIdPrefix: test.road
+  deploymentTarget: { iOS: "26.0" }
+targets:
+  Host:
+    type: application
+    platform: iOS
+    sources: [Host]
+    info: { path: Host/Info.plist, properties: { UILaunchScreen: {} } }
+  Road:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Road]
+    dependencies: [{ target: Host }]
+    settings: { TEST_TARGET_NAME: Host, GENERATE_INFOPLIST_FILE: "YES" }
+schemes:
+  Road:
+    build: { targets: { Host: all, Road: [test] } }
+    test: { targets: [Road] }

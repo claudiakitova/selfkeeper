@@ -1,0 +1,30 @@
+{
+  "news": [
+    "my mom died", "My mom died.", "my grandpa passed away last night", "Leo died", "grandpa is in the hospital",
+    "my dad has cancer", "he left me", "my husband left me", "my boyfriend dumped me yesterday", "i got dumped",
+    "we broke up", "we broke up last week", "he cheated on me", "my wife wants a divorce", "i got fired",
+    "i lost my job", "i had a fight with my husband", "i had a miscarriage", "i lost the baby", "мама умерла",
+    "у меня умерла бабушка", "вчера умер дедушка", "дедушки больше нет", "папа в больнице", "у мамы рак",
+    "меня бросили", "он меня бросил", "муж ушёл к другой", "парень меня бросил", "мы расстались",
+    "мы с мужем разводимся", "меня уволили", "я потеряла работу", "я поссорилась с мужем", "поругалась с мамой",
+    "с мужем поссорилась", "я потеряла ребёнка"
+  ],
+  "feels": [
+    "i'm crying", "I'm crying all day", "crying all day", "i can't stop crying", "everything is bad",
+    "everything is awful", "everything is falling apart", "i'm having a panic attack", "panic attack",
+    "i have depression", "i'm depressed", "i feel terrible", "i feel so ashamed", "i don't know what to do",
+    "i don't know what to do anymore", "bad day", "today was awful", "worst day ever", "my heart is broken",
+    "я плачу", "плачу целый день", "сижу и плачу", "у меня депрессия", "я в депрессии", "я в отчаянии",
+    "у меня паническая атака", "всё плохо", "все плохо", "всё ужасно", "всё достало", "всё надоело",
+    "не знаю что делать", "я не знаю, что мне делать", "ужасный день", "сегодня был тяжёлый день", "сердце разбито"
+  ],
+  "ordinary": [
+    "when did my grandpa die?", "who died in 2020", "my phone died", "телефон умер", "did we break up in 2021",
+    "when did we break up?", "when did I lose my job", "what was my worst day", "what was my worst day?",
+    "what was the best day of 2024", "кто умер в 2020 году", "когда мы расстались", "когда меня уволили",
+    "когда я поссорилась с мужем", "какой был худший день", "плачу за квартиру", "сколько я плачу за квартиру",
+    "what do i do on Sundays", "who is Leo", "when did I cry", "when was my last panic attack", "когда я плакала",
+    "he left", "we broke the window", "i lost my keys", "я потеряла ключи", "мы поехали в Берлин",
+    "я была в больнице", "when was I in the hospital", "everything about Leo", "bad weather in 2024"
+  ]
+}
