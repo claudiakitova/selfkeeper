@@ -13,9 +13,9 @@ import { count, joined, when } from '../../../core/dates.ts';
 import { nextWords, stages, STAGES, type Stage } from '../../../core/me.ts';
 import { alsoIn, building, inWords, showBar, toldLine, type Part } from '../../../core/progress.ts';
 import { holdings } from '../../../core/newer.ts';
-import { canWaitLine, ending, isAgain, itsIn, putOffUntil, round, waitingFor, worthLook } from '../../../core/renew.ts';
-import { SOURCES, type Source } from '../../../core/sources.ts';
-import { ItsIn, NothingNow, ReadingCard, ReadyCard, ServiceCard, ServiceRows, StartCard, WaitingRows } from '../../../ui/add/again';
+import { canWaitLine, ending, isAgain, itsIn, putOffUntil, round, stoppedLine, waitingFor, worthLook } from '../../../core/renew.ts';
+import { SOURCES, type Source, type SourceState } from '../../../core/sources.ts';
+import { ItsIn, NothingNow, ReadingCard, ReadyCard, ServiceCard, ServiceRows, StartCard, StoppedNow, StoppedRows, WaitingRows } from '../../../ui/add/again';
 import { askToRemove, CameIn, StoppedFiles } from '../../../ui/add/cards';
 import { FromThisPhone } from '../../../ui/add/phone';
 import { Asking, Steps, InRow, LOOK, PhotosCard, ReadingNow, SourceCard, useAsking } from '../../../ui/add/service';
@@ -27,7 +27,7 @@ import { Bar, Fold } from '../../../ui/me/parts';
 import { useColors } from '../../../ui/theme';
 
 export default function More() {
-  const { checklist, life, source, usesPhotos, canAddFiles, canReadPhotos, startWithPhotos, addDownloads, importing, downloads, removeDownload, startWithDownloads, stops, mine, notes, homes, files, today, later, putOff } =
+  const { checklist, life, source, usesPhotos, canAddFiles, canReadPhotos, startWithPhotos, addDownloads, importing, downloads, removeDownload, startWithDownloads, stops, mine, notes, homes, files, today, later, putOff, mark } =
     useLife();
   const c = useColors();
   const [result, setResult] = useState<{ n: number; adding: Adding | null }>({ n: 0, adding: null });
@@ -39,6 +39,7 @@ export default function More() {
   const groups = stages(built, SOURCES, nextSource?.id);
   // newer copies of what is in: which are worth it, and what I wait for
   const [doing, setDoing] = useState<string | null>(null);
+  const [stopped, setStopped] = useState<{ id: string; was: SourceState | null } | null>(null); // the one I just said I don't use
   const now = useMemo(() => round(sample ? [] : holdings(files, downloads, today, checklist), later, today, mine), [sample, files, downloads, today, checklist, later, mine]);
   const title = useMemo(() => ending(files, now.worth, today)?.title, [files, now, today]);
   const again = isAgain(now, built.next === null);
@@ -66,12 +67,26 @@ export default function More() {
     return s ? <SourceCard key={s.id} source={s} read={onTimeline(s)} add={canAdd} last={last} /> : null;
   };
 
+  const stop = (id: string) => {
+    setDoing(null);
+    setStopped({ id, was: checklist[id] ?? null });
+    mark(id, { status: 'skip', on: today });
+    AccessibilityInfo.announceForAccessibility(stoppedLine(SOURCES.find((s) => s.id === id)?.name ?? ''));
+  };
+  const takeBack = (id: string, was: SourceState | null = null) => {
+    setDoing(null);
+    setStopped(null);
+    mark(id, was);
+  };
+  const justStopped = stopped && now.stopped.find(({ source: s }) => s.id === stopped.id);
+
   const said = result.adding ? itsIn(result.adding.newer, today, mine) : null;
   const askedFor = asking?.away ? SOURCES.find((s) => s.id === asking.id) : undefined;
   const top = (
     <>
       {result.adding ? said && result.adding.newer ? <ItsIn said={said} newer={result.adding.newer} problems={result.adding.problems} /> : <CameIn adding={result.adding} /> : null}
       {sample ? null : <StoppedFiles />}
+      {justStopped ? <StoppedNow name={justStopped.source.name} onUndo={() => takeBack(justStopped.source.id, stopped.was)} /> : null}
       {asking && askedFor ? (
         <Card>
           <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
@@ -132,12 +147,6 @@ export default function More() {
       ))}
     </Card>
   ) : null;
-  const vk = (
-    <T kind="small" soft>
-      VK isn&apos;t here: Selfkeeper can&apos;t read the copy VK gives yet.
-    </T>
-  );
-
   if (again) {
     const isIn = (s: Source) => built.parts.some((part) => part.id === s.id && part.state === 'in');
     const asked = waitingFor(checklist, isIn, now);
@@ -168,9 +177,10 @@ export default function More() {
             going={asked.length > 0}
             onStart={() => setDoing(now.worth[0].source.id)}
             onFile={canAdd}
+            onStop={() => stop(now.worth[0].source.id)}
           />
         ) : (
-          <NothingNow waiting={asked.length > 0} />
+          <NothingNow now={now} waiting={asked.length > 0} />
         )}
         {alone ? (
           <>
@@ -182,6 +192,7 @@ export default function More() {
               add={canAdd}
               last={last}
               onSkip={() => skip(alone.source.id)}
+              onStop={() => stop(alone.source.id)}
               onClose={started ? () => setDoing(null) : undefined}
             />
           </>
@@ -197,14 +208,14 @@ export default function More() {
           <>
             <Label>{started ? 'Then' : 'Worth adding now'}</Label>
             <Group>
-              <ServiceRows services={rest} add={canAdd} last={last} onSkip={skip} />
+              <ServiceRows services={rest} add={canAdd} last={last} onSkip={skip} onStop={stop} />
             </Group>
           </>
         ) : null}
         {now.canWait.length ? (
           <Fold icon="time" tint="plain" title={now.canWait.length === 1 ? 'This can wait' : 'These can wait'} detail={canWaitLine(now.canWait, later, today)}>
             <Group>
-              <ServiceRows services={now.canWait} add={canAdd} last={last} />
+              <ServiceRows services={now.canWait} add={canAdd} last={last} onStop={stop} />
             </Group>
           </Fold>
         ) : null}
@@ -219,7 +230,7 @@ export default function More() {
           <>
             <Label>Up to date</Label>
             <Group>
-              <ServiceRows services={now.fresh} done add={canAdd} last={last} />
+              <ServiceRows services={now.fresh} done add={canAdd} last={last} onStop={stop} />
             </Group>
           </>
         ) : null}
@@ -228,8 +239,13 @@ export default function More() {
             {firstTime.map(card)}
           </Fold>
         ) : null}
-        {unused.length ? (
-          <Fold icon="close" tint="plain" title="What I don't use" detail={inNames(unused)}>
+        {unused.length + now.stopped.length ? (
+          <Fold icon="close" tint="plain" title="What I don't use" detail={inNames([...now.stopped.map(({ source: s }) => s), ...unused])}>
+            {now.stopped.length ? (
+              <Group>
+                <StoppedRows services={now.stopped} onAgain={(id) => takeBack(id)} />
+              </Group>
+            ) : null}
             {unused.map(card)}
           </Fold>
         ) : null}
@@ -239,7 +255,6 @@ export default function More() {
             {others}
           </T>
         ) : null}
-        {vk}
         {downloads.length ? (
           <Fold icon="archive" tint="plain" title="Files I added" detail={count(downloads.length, 'file')}>
             {filesAdded}
@@ -334,8 +349,6 @@ export default function More() {
         </View>
       ))}
 
-      {vk}
-
       {filesAdded}
       {!sample ? <MyName /> : null}
     </Page>
@@ -352,7 +365,7 @@ function Page({ asking, children }: { asking: ContextType<typeof Asking>; childr
 }
 
 /** "Photos, WhatsApp and 3 more": what's in, on the one line it is folded to. */
-function inNames(parts: Part[]): string {
+function inNames(parts: Pick<Part, 'name'>[]): string {
   const names = parts.map((part) => part.name);
   return names.length <= 3 ? joined(names) : `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`;
 }

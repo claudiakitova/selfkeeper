@@ -11,7 +11,7 @@ import { holdings, whatIsNew, withoutArrived, type Holding, type Newer } from '.
 import { Towns } from '../src/core/places.ts';
 import { FileLife, readFiles, type ExportFile } from '../src/core/readers.ts';
 import {
-  againSteps, canWaitLine, ending, expected, isAgain, itsIn, lastChats, putOffUntil, readingWords, readyLine, readyWords, round, startFrom, todayCard, waitingFor, waitWords, whyFirst, worthLook,
+  againSteps, canWaitLine, ending, expected, isAgain, itsIn, lastChats, nothingWords, putOffUntil, readingWords, readyLine, readyWords, round, startFrom, stoppedLine, todayCard, waitingFor, waitWords, whyFirst, worthLook,
 } from '../src/core/renew.ts';
 import { SOURCES } from '../src/core/sources.ts';
 import { newMemories } from '../src/core/thisday.ts';
@@ -30,7 +30,7 @@ function holding(id: string, last: string | null, n: number, more: Partial<Holdi
   const what = source(id).reads[0];
   return {
     id, name: source(id).name, first: '2019-01-01', last, added: last && '2025-08-28', from: 'zip', latest: '2025-08-28', old: null,
-    ends: last ? [{ what, last }] : [], lastYear: n ? [{ what, n, words: `${n} things` }] : [], people: [], computer: false, askedAgain: null, ...more,
+    ends: last ? [{ what, last }] : [], lastYear: n ? [{ what, n, words: `${n} things` }] : [], people: [], computer: false, askedAgain: null, unused: false, ...more,
   };
 }
 const held = (all: Holding[]) => ({ held: new Map(all.flatMap(({ ends }) => ends.map(({ what, last }) => [what, { first: '2019-01-01', last, months: new Map<string, number>(), people: new Map() }] as const))) });
@@ -97,6 +97,27 @@ test('skipped this time, nothing worth it, and a copy whose end is not known', (
   assert.deepEqual([quiet.worth, ids(quiet.canWait), quiet.canWait[1].to], [[], ['facebook', 'netflix'], '']);
   assert.deepEqual([isAgain(quiet, false), isAgain(quiet, true), isAgain(now, false)], [false, true, true]);
   assert.equal(ending(held(ALL), [], TODAY), null);
+});
+
+test("a service I don't use anymore: nothing asks for a newer copy, here or on Today, and what it has stays", () => {
+  const without = (...gone: string[]) => ALL.map((one) => ({ ...one, unused: gone.includes(one.id) }));
+  const now = round(without('spotify'), {}, TODAY);
+  assert.deepEqual([ids(now.worth), ids(now.stopped), ids(now.canWait).includes('spotify')], [['google', 'whatsapp', 'telegram'], ['spotify'], false]);
+  assert.deepEqual([now.stopped[0].to, now.stopped[0].detail], ['to Aug 2025', 'My music. What I added stays']);
+  assert.equal(ending(held(ALL), now.worth, TODAY)!.title, 'My chats and calendar end in August 2025', 'the heading leaves its music out');
+  assert.doesNotMatch(todayCard(held(ALL), now, '2025-08-28', {}, TODAY, true)!.title, /music/);
+  // also one whose copy I had asked for, one I had skipped this time, and the Timeline that comes first otherwise
+  assert.deepEqual(waitingFor({ spotify: { status: 'skip', on: TODAY } }, () => true, now), []);
+  assert.deepEqual(ids(round([holding('spotify', '2025-08-13', 4000, { askedAgain: '2026-02-20', unused: true })], {}, TODAY).asked), []);
+  assert.deepEqual(ids(round([holding('spotify', '2025-08-13', 4000, { unused: true })], { spotify: putOffUntil(TODAY) }, TODAY).stopped), ['spotify']);
+  assert.deepEqual(ids(round([holding('timeline', '2025-08-20', 3, { unused: true })], {}, TODAY).worth), []);
+  // with nothing else to ask for, the page still has the way back
+  const all = round(without(...ALL.map(({ id }) => id)), {}, TODAY);
+  assert.deepEqual([all.worth, all.canWait, all.stopped.length, isAgain(all, true), isAgain(all, false)], [[], [], ALL.length, true, false]);
+  assert.equal(todayCard(held(ALL), all, '2025-08-28', {}, TODAY, true), null);
+  assert.match(nothingWords(all, false).text, /under What I don't use\.$/);
+  assert.match(nothingWords(round([holding('facebook', '2025-04-15', 1)], {}, TODAY), false).text, /^What is old here had little new/);
+  assert.equal(stoppedLine('ChatGPT'), "Selfkeeper won't ask for a new copy from ChatGPT. What I added stays.");
 });
 
 test('no chat with someone who has died is asked for, or named', () => {

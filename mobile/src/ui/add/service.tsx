@@ -323,8 +323,10 @@ export function Steps({ source, read, add, last }: { source: Source; read: boole
 /** A part that's in, as one line: a tap opens its steps, to add a newer copy. */
 export function InRow({ part, photos, add, then, last }: { part: Part; photos: number; add?: () => void; then: string; last?: boolean }) {
   const c = useColors();
+  const { checklist, mark, today, source: whose } = useLife();
   const [open, setOpen] = useState(false);
   const source = SOURCES.find((s) => s.id === part.id);
+  const stopped = checklist[part.id]?.status === 'skip';
   const [icon, tint] = source ? (LOOK[source.id] ?? (['download', 'plain'] as [IconName, Hue])) : (['photo', 'photo'] as [IconName, Hue]);
   const detail = source ? source.gives : photos ? count(photos, 'photo') : 'Where and when I was';
   return (
@@ -353,8 +355,13 @@ export function InRow({ part, photos, add, then, last }: { part: Part; photos: n
         </View>
       </Pressable>
       {open && source ? (
-        <View style={{ paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line }}>
+        <View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 10, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line }}>
           <Steps source={source} read add={add} last={then} />
+          {whose === 'sample' ? null : (
+            <View style={{ flexDirection: 'row' }}>
+              <Chip title="I don't use it anymore" on={stopped} onPress={() => mark(source.id, stopped ? null : { status: 'skip', on: today })} />
+            </View>
+          )}
         </View>
       ) : null}
     </View>

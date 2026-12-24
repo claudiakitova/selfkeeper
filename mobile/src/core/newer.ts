@@ -59,6 +59,8 @@ export type Holding = {
   computer: boolean;
   /** the day I asked for a newer copy, while this one is in and the newer one isn't */
   askedAgain: string | null;
+  /** I said I don't use this service (anymore): what it has stays, and nothing asks for a newer copy */
+  unused: boolean;
 };
 
 /** A copy of a calendar has the days to come too: it goes no further than the day it was made. */
@@ -129,6 +131,7 @@ export function holdings(files: FileLife, added: AddedFile[], today: string, mar
       people: [...people.values()].sort((a, b) => (a.last === b.last ? b.messages - a.messages : a.last < b.last ? 1 : -1)),
       computer: !!files.computer && (files.computer.held ? reads.some((what) => files.gave.get(files.computer!.file ?? '')?.has(what)) : !last),
       askedAgain: mark?.status === 'asked' && (!furthest || mark.on >= furthest) ? mark.on : null,
+      unused: mark?.status === 'skip',
     });
   }
   return out.sort((a, b) => ((a.last ?? '9999') < (b.last ?? '9999') ? -1 : (a.last ?? '9999') > (b.last ?? '9999') ? 1 : 0));

@@ -7,7 +7,7 @@ import { useContext, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { Newer } from '../../core/newer.ts';
-import { againSteps, itsIn, lastChats, LOOK_AGAIN, readingWords, readyWords, whyFirst, type CameRow, type Row as Service } from '../../core/renew.ts';
+import { againSteps, itsIn, lastChats, LOOK_AGAIN, nothingWords, readingWords, readyWords, stoppedLine, whyFirst, type CameRow, type Round, type Row as Service } from '../../core/renew.ts';
 import { addDays } from '../../core/dates.ts';
 import { asksForIt, waitingLine, type Source } from '../../core/sources.ts';
 import { newMemories } from '../../core/thisday.ts';
@@ -35,14 +35,16 @@ function Arrow({ open }: { open: boolean }) {
 // ---------- the card on top ----------
 
 /** What ends when, why a newer copy, and the one to start with. */
-export function StartCard({ title, worth, going, onStart, onFile }: {
+export function StartCard({ title, worth, going, onStart, onFile, onStop }: {
   title: string;
   worth: Service[];
   /** I've already asked for one of them: this is the next one */
   going: boolean;
   onStart: () => void;
   onFile?: () => void;
+  onStop: () => void;
 }) {
+  const [{ source }] = worth;
   return (
     <Card tint="accent">
       <T kind="heading" header>
@@ -52,26 +54,38 @@ export function StartCard({ title, worth, going, onStart, onFile }: {
         Each service can give me a copy of my data, as a file. I ask for new ones here. What I already have stays, and what is in both
         copies counts once.
       </T>
-      <Button title={`${going ? 'Go on with' : 'Start with'} ${worth[0].source.name}`} onPress={onStart} />
+      <Button title={`${going ? 'Go on with' : 'Start with'} ${source.name}`} onPress={onStart} />
       <T kind="tiny" soft>
         {whyFirst(worth, going)}
       </T>
       {onFile ? <Link title="I have a file already" hint="Opens my files, to pick what I downloaded" onPress={onFile} /> : null}
+      <Link title={`I don't use ${source.name} anymore`} hint="Keeps what I added and asks for no newer copy" onPress={onStop} />
     </Card>
   );
 }
 
 /** Nothing is worth a newer copy: said calmly, with what I'd still find below. */
-export function NothingNow({ waiting }: { waiting: boolean }) {
+export function NothingNow({ now, waiting }: { now: Round; waiting: boolean }) {
+  const { title, text } = nothingWords(now, waiting);
   return (
     <Card tint="accent">
       <T kind="heading" header>
-        {waiting ? 'Nothing more to ask for now' : 'Nothing needs a new copy now'}
+        {title}
       </T>
-      <T kind="small">
-        {waiting ? 'When a copy comes, I add its file here.' : 'What is old here had little new in its last year. If that has changed, I can still add a new copy below.'}
-      </T>
+      <T kind="small">{text}</T>
     </Card>
+  );
+}
+
+/** Right after "I don't use it anymore": what that means, and the way back. */
+export function StoppedNow({ name, onUndo }: { name: string; onUndo: () => void }) {
+  return (
+    <View>
+      <T kind="small" soft>
+        {stoppedLine(name)}
+      </T>
+      <Link title="Undo" hint={`Asks for newer copies from ${name} again`} onPress={onUndo} />
+    </View>
   );
 }
 
@@ -117,7 +131,7 @@ export function ReadingCard() {
 // ---------- one service ----------
 
 /** The short steps for a newer copy; every step when I ask for them, or when the short ones wouldn't be enough. */
-function AgainSteps({ service, plain, add, last, onSkip }: { service: Service; plain?: boolean; add?: () => void; last: string; onSkip?: () => void }) {
+function AgainSteps({ service, plain, add, last, onSkip, onStop }: { service: Service; plain?: boolean; add?: () => void; last: string; onSkip?: () => void; onStop: () => void }) {
   const { mine, importing } = useLife();
   const asking = useContext(Asking);
   const open = useOpenSource();
@@ -125,6 +139,7 @@ function AgainSteps({ service, plain, add, last, onSkip }: { service: Service; p
   const { source, holding } = service;
   const short = againSteps(source, holding, android);
   const skip = onSkip ? <Link title="Skip it this time" hint="Puts it under These can wait for three months" onPress={onSkip} /> : null;
+  const stop = <Link title="I don't use it anymore" hint="Keeps what I added and asks for no newer copy" onPress={onStop} />;
   if (every || !short) {
     return (
       <View style={{ gap: 10 }}>
@@ -132,6 +147,7 @@ function AgainSteps({ service, plain, add, last, onSkip }: { service: Service; p
         <View style={styles.links}>
           {short ? <Link title="Show the short steps" onPress={() => setEvery(false)} /> : null}
           {skip}
+          {stop}
         </View>
       </View>
     );
@@ -164,6 +180,7 @@ function AgainSteps({ service, plain, add, last, onSkip }: { service: Service; p
       <View style={styles.links}>
         <Link title="Show every step" onPress={() => setEvery(true)} />
         {skip}
+        {stop}
       </View>
     </View>
   );
@@ -172,7 +189,15 @@ function AgainSteps({ service, plain, add, last, onSkip }: { service: Service; p
 const subtitle = ({ detail, to }: Service) => `${detail.slice(0, detail.lastIndexOf('. '))}${to ? `, ${to}` : ''}`;
 
 /** One service open on a card of its own: the one I start with, or one to do while I wait for another. */
-export function ServiceCard({ service, plain, add, last, onSkip, onClose }: { service: Service; plain?: boolean; add?: () => void; last: string; onSkip?: () => void; onClose?: () => void }) {
+export function ServiceCard({ service, plain, add, last, onSkip, onStop, onClose }: {
+  service: Service;
+  plain?: boolean;
+  add?: () => void;
+  last: string;
+  onSkip?: () => void;
+  onStop: () => void;
+  onClose?: () => void;
+}) {
   const { source } = service;
   const [closed, setClosed] = useState(false);
   const [icon, tint] = look(source.id);
@@ -194,7 +219,7 @@ export function ServiceCard({ service, plain, add, last, onSkip, onClose }: { se
         </View>
         <Arrow open={!closed} />
       </Pressable>
-      {closed ? null : <AgainSteps service={service} plain={plain} add={add} last={last} onSkip={onSkip} />}
+      {closed ? null : <AgainSteps service={service} plain={plain} add={add} last={last} onSkip={onSkip} onStop={onStop} />}
     </Card>
   );
 }
@@ -251,13 +276,32 @@ function OpenRow({ icon, tint, title, right, detail, last, done, children }: {
 }
 
 /** Services as rows, each opening its short steps in place. */
-export function ServiceRows({ services, done, add, last, onSkip }: { services: Service[]; done?: boolean; add?: () => void; last: string; onSkip?: (id: string) => void }) {
+export function ServiceRows({ services, done, add, last, onSkip, onStop }: {
+  services: Service[];
+  done?: boolean;
+  add?: () => void;
+  last: string;
+  onSkip?: (id: string) => void;
+  onStop: (id: string) => void;
+}) {
   return services.map((service, i) => {
     const { source, to, detail } = service;
     const [icon, tint] = look(source.id);
     return (
       <OpenRow key={source.id} icon={icon} tint={tint} title={source.name} right={to} detail={detail} last={i === services.length - 1} done={done}>
-        <AgainSteps service={service} add={add} last={last} onSkip={onSkip && (() => onSkip(source.id))} />
+        <AgainSteps service={service} add={add} last={last} onSkip={onSkip && (() => onSkip(source.id))} onStop={() => onStop(source.id)} />
+      </OpenRow>
+    );
+  });
+}
+
+/** Services I no longer use, with what they brought: each opens the way back. */
+export function StoppedRows({ services, onAgain }: { services: Service[]; onAgain: (id: string) => void }) {
+  return services.map(({ source, to, detail }, i) => {
+    const [icon, tint] = look(source.id);
+    return (
+      <OpenRow key={source.id} icon={icon} tint={tint} title={source.name} right={to} detail={detail} last={i === services.length - 1}>
+        <Link title="I use it again" hint="Asks for newer copies again" onPress={() => onAgain(source.id)} />
       </OpenRow>
     );
   });
