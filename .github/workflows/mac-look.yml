@@ -1,0 +1,71 @@
+name: mac-look
+on:
+  push:
+    branches: [mac-app-store-try]
+permissions:
+  contents: read
+  actions: read
+env:
+  RUN: "51663501181"
+jobs:
+  look:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [hand, check, retina]
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { name: Selfkeeper-store-trial, run-id: "${{ env.RUN }}", github-token: "${{ github.token }}" }
+      - run: ditto -x -k Selfkeeper-store-trial.zip dist && ls dist
+      - name: about this Mac
+        run: |
+          sw_vers; csrutil status || true; xcodebuild -version; system_profiler SPDisplaysDataType | grep -iE "resolution|display type|retina|main" || true
+          mkdir -p Control.app/Contents/MacOS
+          cat > control.m <<'M'
+          #import <Foundation/Foundation.h>
+          int main(void){ @autoreleasepool { NSMutableString *s=[NSMutableString string];
+            for (NSString *p in @[@"Library/Messages",@"Library/Application Support/AddressBook",@"Library/Application Support/MobileSync/Backup",@"Documents",@"Library/Safari"]) { NSError *e=nil;
+              NSArray *a=[[NSFileManager defaultManager] contentsOfDirectoryAtPath:[@"/Users/runner" stringByAppendingPathComponent:p] error:&e];
+              [s appendFormat:@"%@: %@\n",p,a?[NSString stringWithFormat:@"open, %lu files",(unsigned long)a.count]:[NSString stringWithFormat:@"refused, %@ %@",e.localizedDescription,e.userInfo[NSUnderlyingErrorKey]]]; }
+            [s writeToFile:@"/tmp/control.txt" atomically:YES encoding:NSUTF8StringEncoding error:nil]; } }
+          M
+          clang -framework Foundation control.m -o Control.app/Contents/MacOS/Control
+          plutil -create xml1 Control.app/Contents/Info.plist
+          plutil -insert CFBundleIdentifier -string app.selfkeeper.control Control.app/Contents/Info.plist
+          plutil -insert CFBundleExecutable -string Control Control.app/Contents/Info.plist
+          plutil -insert CFBundlePackageType -string APPL Control.app/Contents/Info.plist
+          plutil -insert LSUIElement -bool true Control.app/Contents/Info.plist
+          codesign --force --sign - Control.app
+          mkdir -p ~/Library/Messages; open -W "$PWD/Control.app" & o=$!
+          for _ in $(seq 20); do kill -0 $o 2>/dev/null || break; sleep 0.5; done
+          echo "an ordinary app, not sandboxed, without any permission:"; cat /tmp/control.txt || echo "still waiting for an answer"
+      - name: by hand
+        if: matrix.part == 'hand'
+        run: |
+          pip install -q pyobjc-framework-ApplicationServices pyobjc-framework-Quartz pyobjc-framework-Cocoa
+          mkdir -p faces
+          curl -sfL https://raw.githubusercontent.com/scikit-image/scikit-image/v0.24.0/skimage/data/astronaut.png -o astronaut.png && shasum -a 256 astronaut.png
+          sips -s format jpeg astronaut.png --out faces/1.jpg >/dev/null && sips -Z 420 faces/1.jpg --out faces/2.jpg >/dev/null && sips -Z 460 -s formatOptions 60 faces/1.jpg --out faces/3.jpg > /dev/null
+          python -u packaging/mac-store/by_hand.py dist/Selfkeeper.app pictures
+      - name: check
+        if: matrix.part == 'check'
+        run: |
+          pip install -q pyinstaller==6.22.3
+          python -u packaging/mac-store/check_app.py dist/Selfkeeper.app || true
+          plutil -p dist/Selfkeeper.app/Contents/Info.plist
+          ls -la dist/Selfkeeper.app/Contents dist/Selfkeeper.app/Contents/Frameworks/Python.framework dist/Selfkeeper.app/Contents/Frameworks/Python.framework/Versions
+      - name: retina
+        if: matrix.part == 'retina'
+        run: |
+          mkdir -p pictures; clang -fobjc-arc -framework Foundation -framework CoreGraphics packaging/mac-store/tools/retina.m -o retina
+          ./retina > retina.txt 2>&1 & r=$!; sleep 6; cat retina.txt; system_profiler SPDisplaysDataType | grep -iE "resolution|retina|main|virtual|UI Looks" || true
+          open dist/Selfkeeper.app; sleep 7; screencapture -x pictures/retina.png; sips -g pixelWidth -g pixelHeight pictures/retina.png; kill $r || true
+      - name: pictures
+        if: always()
+        run: |
+          cd pictures 2>/dev/null || exit 0
+          for p in *.png; do sips -s format jpeg -s formatOptions 55 -Z 1500 "$p" --out "${p%.png}.jpg" >/dev/null; base64 -i "${p%.png}.jpg" | tr -d '\n' | fold -w 6000 | sed "s/^/PICTURE ${{ matrix.part }}-${p%.png} /"; echo; done
