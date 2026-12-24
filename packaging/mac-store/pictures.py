@@ -28,6 +28,7 @@ APP, OUT = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
 IRENE = Path("/Users/irene")  # her made-up home: the page's address is in the pictures
 SIZE, WIDE, HIGH = (2880, 1800), 1440, 900
 BAR = 52  # how high Safari's own bar is
+NOT_SHOWN = "ChatGPT"  # a name that can keep an app out of some countries' stores
 SRGB = "/System/Library/ColorSync/Profiles/sRGB Profile.icc"
 started = time.time()
 
@@ -121,8 +122,12 @@ def to(element, y):
 
 
 def whole_lines(app, wide, high):
-    """This big or a little lower, so that the window ends between two lines and not in the middle of one."""
+    """This big or a little lower, so that the window ends between two lines and not in the middle of one, and above NOT_SHOWN."""
     _, top = put(app, wide, high)
+    unwanted = [top_of(element) for element in everything(window(app)) if NOT_SHOWN in words(element) and attribute(element, "AXRole") == "AXStaticText"]
+    if unwanted and top < min(unwanted) < top + high:
+        high = round(min(unwanted) - top) - 5
+        _, top = put(app, wide, high)
     lines = []
     for element in everything(window(app)):
         if attribute(element, "AXRole") == "AXStaticText":
@@ -136,6 +141,13 @@ def whole_lines(app, wide, high):
         high = round(above + max(1, min(8, (below - above) / 2)) - top)
         put(app, wide, high)
         say(f"{high} high: a line ends at {above:.0f} and the next starts at {below:.0f}")
+
+
+def nothing_unwanted(app):
+    at, high = top_of(window(app)), hands.size(window(app))[1]
+    for element in everything(window(app)):
+        if attribute(element, "AXRole") == "AXStaticText" and NOT_SHOWN in words(element) and at <= top_of(element) < at + high:
+            raise SystemExit(f"{NOT_SHOWN} can be seen in this picture: {words(element)[:80]!r}")
 
 
 def text(app, said):
@@ -162,7 +174,8 @@ def ink(image, box):
     return sum(part.histogram()[:110]) / (part.width * part.height)
 
 
-def picture(name, box=(900, 300, 1980, 1600), quality=93, tries=8):
+def picture(app, name, box=(900, 300, 1980, 1600), quality=93, tries=8):
+    nothing_unwanted(app)
     mouse(WIDE - 2, HIGH / 2)
     file = OUT / f"{name}.png"
     for attempt in range(tries):
@@ -202,9 +215,10 @@ def main():
     tidy()
 
     app = App(APP)
+    wait(lambda: app.find("AXButton", "Try it with a made-up life"), "the whole window")
     alone(app)
     whole_lines(app, 700, 850)
-    picture("2-get-your-data")
+    picture(app, "2-get-your-data")
 
     click(app.find("AXButton", "Choose folder…"))
     choose(app, IRENE / "My exports")
@@ -222,7 +236,7 @@ def main():
         key(24, CMD)
         time.sleep(0.6)
     whole_lines(safari, 1180, 820)
-    picture("1-my-life-at-a-glance")
+    picture(safari, "1-my-life-at-a-glance")
 
     link = next(element for element in everything(safari.element) if attribute(element, "AXRole") == "AXLink" and words(element) == "2021")
     AX.AXUIElementPerformAction(link, "AXPress")
@@ -237,7 +251,7 @@ def main():
         time.sleep(0.6)
     to(month, top + BAR + 30)
     whole_lines(safari, 1180, 820)
-    picture("4-a-month")
+    picture(safari, "4-a-month")
 
     alone(app, safari)
     field = next(element for element in everything(app.element) if attribute(element, "AXRole") == "AXTextArea")
@@ -251,7 +265,7 @@ def main():
     for kind in (Quartz.kCGEventLeftMouseDown, Quartz.kCGEventLeftMouseUp):  # a click on the empty edge, so nothing blinks
         Quartz.CGEventPost(Quartz.kCGHIDEventTap, Quartz.CGEventCreateMouseEvent(None, kind, (left + 20, top + 400), Quartz.kCGMouseButtonLeft))
         time.sleep(0.1)
-    picture("3-an-answer")
+    picture(app, "3-an-answer")
 
 
 if __name__ == "__main__":
