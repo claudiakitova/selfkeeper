@@ -10,6 +10,7 @@ import { dayFromNumber, pad, SHORT } from './dates.ts';
 import { isLifeFile } from './link.ts';
 import type { Towns } from './places.ts';
 import type { SaidAbout } from './same.ts';
+import type { Said } from './said.ts';
 import { exchange } from './theirday.ts';
 import { casefold, csvRecords, decode, readable, splitLines, squash, unescapeHtml, xmlElements } from './text.ts';
 
@@ -23,10 +24,12 @@ type Turn = [string, boolean, string, number | null];
 
 /** Raised when the readers learn something new from the same files (2: my replies, for my twin; 3: sleep and steps; 4: a
  * pause of over 10 minutes splits a run of messages, so my reply goes with the last burst only; 5: read books without a day;
- * 6: what two copies of the same service share counts once; 7: the day they wrote, beside the day I answered), so the downloads the phone kept are read again once. */
-export const READERS = 7;
+ * 6: what two copies of the same service share counts once; 7: the day they wrote, beside the day I answered; 8: messages
+ * no reply goes with, for Ask), so the downloads the phone kept are read again once. */
+export const READERS = 8;
 export const REPLY_CHARS = 400; // a longer message is cut here: enough to hear how I write
 export const REPLIES_KEPT = 20000; // how many replies the phone keeps: the latest ones
+export const SAID_KEPT = 20000; // and how many of the messages no reply goes with
 export const BURST = 600; // seconds: messages from one side this close to the one before are one message
 
 /** The first `limit` letters: Python counts letters, not UTF-16 units. */
@@ -66,8 +69,8 @@ function instant(value: unknown): number | null {
   return zone ? at! - (zone[1] === '+' ? 1 : -1) * (Number(zone[2]) * 3600 + Number(zone[3]) * 60) : at;
 }
 
-/** The latest `limit` replies, in the order they were found. */
-export function latestReplies(replies: Reply[], limit = REPLIES_KEPT): Reply[] {
+/** The latest `limit` replies, or other lines that begin with their day, in the order they were found. */
+export function latestReplies<T extends Reply | Said>(replies: T[], limit = REPLIES_KEPT): T[] {
   if (replies.length <= limit) return replies;
   const order = replies.map((_, n) => n).sort((a, b) => (replies[a][0] < replies[b][0] ? -1 : replies[a][0] > replies[b][0] ? 1 : a - b));
   return order.slice(-limit).sort((a, b) => a - b).map((n) => replies[n]);
@@ -139,6 +142,7 @@ export class FileLife {
   photoMonths = new Map<string, { photos: number; places: Counter }>(); // month → photos counted on a computer (from a snapshot)
   countries = new Map<string, string>(); // town → country, for towns the town list doesn't know (from a snapshot)
   replies: Reply[] = []; // my replies, each with the message before it: for my twin (twin.ts)
+  said: Said[] = []; // the messages no reply of mine goes with, in chats with one person and in groups: for Ask (said.ts)
   held = new Map<string, Held>(); // what was read, as in `read` → how far my copies of it go, how much is in them and with whom
   gave = new Map<string, Map<string, [first: string, last: string]>>(); // the download → what of each service is in it, from when to when
   computer: { made: string; held: boolean; file?: string } | null = null; // the file from my computer: its day, false when an older Selfkeeper made it, and its name
@@ -177,12 +181,19 @@ export class FileLife {
    * mine later that day isn't part of the reply. A reply counts when it comes the same day or the next: `day` in it
    * is my answer's, and when they wrote on another day, that day comes last in it. A picture or a sticker has no words,
    * so it ends the exchange. Group chats and people without a name are left out.
+   * What is in no reply (they wrote and I didn't answer, or I wrote first) goes into `said`, a burst a line.
    */
   conversation(person: string | null, rows: Turn[]): void {
     if (!person || person.endsWith(' (group)') || person.startsWith('an unknown ')) return;
     let before: [string, string] | null = null; // their latest burst: day, text
     let answer: Reply | null = null; // the reply I'm writing, already in this.replies
     let last: [string, number | null, boolean] | null = null; // the day and time of the message before this one
+    let alone: Said | null = null; // the burst before this message, when it is the last one in this.said
+    const saidAlone = (day: string, by: string, words: string, together: boolean) => {
+      if (words && alone && together) alone[3] = cut(`${alone[3]}\n${words}`);
+      else if (words) this.said.push((alone = [day, person, by, words]));
+      else alone = null;
+    };
     for (const [day, mine, words, at] of rows) {
       const said = chatText(words);
       const together = !!last && last[2] === mine && (at !== null && last[1] !== null ? at - last[1] <= BURST : last[0] === day);
@@ -191,14 +202,35 @@ export class FileLife {
         else if (said && before && daysApart(before[0], day) <= 1) {
           answer = before[0] < day ? [day, person, before[1], said, before[0]] : [day, person, before[1], said]; // never later than my answer
           this.replies.push(answer);
-        } else answer = null;
+          if (alone) this.said.pop(); // it has its answer now
+          alone = null;
+        } else {
+          answer = null;
+          saidAlone(day, '', said, together);
+        }
         before = null;
       } else {
         if (said && before && together) before[1] = cut(`${before[1]}\n${said}`);
         else before = said ? [day, said] : null;
+        saidAlone(day, person, said, together);
         answer = null;
       }
       last = [day, at, mine];
+    }
+  }
+
+  /** What was said in a group, a burst a line, for Ask: who wrote each ('' for me). My replies there are nobody's in
+   * particular, so none of it is for my twin. */
+  inGroup(group: string, rows: [day: string, by: string, words: string, at: number | null][]): void {
+    let last: [string, number | null, string] | null = null;
+    let line: Said | null = null;
+    for (const [day, by, words, at] of rows) {
+      const said = chatText(words);
+      const together = !!last && last[2] === by && (at !== null && last[1] !== null ? at - last[1] <= BURST : last[0] === day);
+      if (said && line && together) line[3] = cut(`${line[3]}\n${said}`);
+      else if (said) this.said.push((line = [day, group, by, said]));
+      else line = null;
+      last = [day, at, by];
     }
   }
 
@@ -310,6 +342,12 @@ function written(life: FileLife, kind: 'posts' | 'notes' | 'calendar' | 'kept' |
   };
 }
 
+/** Who wrote a message in a group, by name. Someone who isn't in my contacts is "Someone": a number says nothing to me. */
+function writer(chat: Chat, n: number): string {
+  const name = chat.called.get(chat.who[n]) ?? chat.who[n];
+  return realName(name) ? name : 'Someone';
+}
+
 /** One chat, put together from all its copies: its messages are counted, and my replies in it kept. `each`: the service
  * counts messages, not chats. */
 function toldChat(life: FileLife, what: string, chat: Chat, each = false): string | null {
@@ -331,14 +369,13 @@ function toldChat(life: FileLife, what: string, chat: Chat, each = false): strin
     if (each) bump(into.read, what);
   }
   if (!each) bump(life.read, what);
-  if (!person || !rows.length) return person;
-  if (!life.overlap) {
-    life.conversation(person, rows);
-    return person;
-  }
-  const said = new FileLife();
-  said.conversation(person, rows);
-  for (const reply of said.replies) life.at(what, reply[0], person).replies.push(reply);
+  if (!person || chat.kind === 'channel') return person;
+  const into = life.overlap ? new FileLife() : life;
+  if (chat.kind === 'one') into.conversation(person, rows);
+  else into.inGroup(person, order.map((n) => [chat.day[n], mine.get(chat.who[n])! ? '' : writer(chat, n), chat.said[n], chat.at[n]]));
+  if (into === life) return person;
+  for (const reply of into.replies) life.at(what, reply[0], person).replies.push(reply);
+  for (const line of into.said) life.at(what, line[0], person).said.push(line);
   return person;
 }
 
@@ -1304,6 +1341,7 @@ async function readAll(files: ExportFile[], life: FileLife, towns: Towns, fromCo
   datedAfterAll(life);
   if (life.replies.length) life.read.set('replies I wrote', life.replies.length);
   life.replies = latestReplies(life.replies);
+  life.said = latestReplies(life.said, SAID_KEPT);
   return null;
 }
 
@@ -1376,6 +1414,7 @@ export function lifeToJson(life: FileLife): unknown {
     steps: nested(life.steps),
     ...(life.did.size ? { did: pairs(life.did) } : {}),
     replies: life.replies,
+    ...(life.said.length ? { said: life.said } : {}),
     their_days: true, // a reply names the day they wrote when it wasn't my answer's; files made before didn't
     read: pairs(life.read),
     skipped: pairs(life.skipped),
@@ -1427,6 +1466,7 @@ export function lifeFromJson(json: unknown): FileLife {
   // a file made before the day they wrote was kept: which of these came the next day isn't known
   const told = (json as Json).their_days === true;
   life.replies = ((data.replies ?? []) as Reply[]).map((reply) => (told || reply.length > 4 ? [...reply] : [...reply, null]) as Reply);
+  life.said = ((data.said ?? []) as Said[]).map((line) => [...line] as Said);
   life.read = maps('read');
   life.skipped = maps('skipped');
   life.located = counters('located');
@@ -1525,6 +1565,8 @@ function largest(computer: FileLife, beside: FileLife): void {
   }
   const answered = new Set(computer.replies.map(([day, person]) => `${day} ${person}`));
   for (const reply of beside.replies) if (!answered.has(`${reply[0]} ${reply[1]}`)) computer.replies.push(reply);
+  const told = new Set(computer.said.map(([day, chat]) => `${day} ${chat}`));
+  for (const line of beside.said) if (!told.has(`${line[0]} ${line[1]}`)) computer.said.push(line);
   for (const [what, card] of beside.held) {
     const had = computer.held.get(what);
     if (!had) {
@@ -1569,6 +1611,7 @@ function addSnapshot(life: FileLife, other: FileLife): void {
     }
   }
   for (const reply of other.replies) life.replies.push(reply);
+  for (const line of other.said) life.said.push(line);
   for (const [why, n] of other.skipped) bump(life.skipped, why, n);
   for (const key of LISTS) {
     for (const [month, items] of other[key] as Map<string, unknown[]>) for (const item of items) add(life[key] as Map<string, unknown[]>, month, item);

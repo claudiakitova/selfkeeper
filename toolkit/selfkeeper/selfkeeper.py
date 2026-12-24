@@ -188,6 +188,7 @@ class Life:
         self.told_homes = []                    # (town, from, until) from my_homes.csv
         self.told_trips = []                    # (from, until, note) from my_trips.csv: days that were one trip
         self.trips = []                         # trips away from home (places.trips)
+        self.said = []                          # [day, chat, who wrote it ("" for me), words] of the messages no reply of mine goes with: for Ask (ask.py)
         self.replies = []                       # [day, person, what they wrote, what I answered, the day they wrote when it was another]: for my twin (twin.py)
         self.held = {}                          # what was read, as in `read` → its first and last day, how much a month, and with whom
         self.chats = {}                         # (service, its own number for a chat) → who it is with, so the phone app knows the chat under another name
@@ -221,11 +222,23 @@ class Life:
         and hours later "Look at this view", my reply is paired with the second only, and a second burst of mine later
         that day isn't part of the reply. A reply counts when it comes the same day or the next: `day` in it is my
         answer's, and when they wrote on another day, that day comes last in it. A picture or a sticker has no words, so
-        it ends the exchange. Group chats and people without a name are left out."""
+        it ends the exchange. Group chats and people without a name are left out.
+        What is in no reply (they wrote and I didn't answer, or I wrote first) goes into `said`, a burst a line."""
         if not person or person.endswith(" (group)") or person.startswith("an unknown "):
             return
         before = answer = None  # their latest burst as [day, text]; the reply I'm writing, already in self.replies
         last = None  # the day and time of the message before this one
+        alone = None  # the burst before this message, when it is the last one in self.said
+
+        def said_alone(day, by, words, together):
+            if words and alone is not None and together:
+                alone[3] = (alone[3] + "\n" + words)[:REPLY_CHARS]
+                return alone
+            if words:
+                self.said.append([day, person, by, words])
+                return self.said[-1]
+            return None
+
         for day, mine, said, at in rows:
             said = chat_text(said)
             together = last is not None and last[2] == mine and (
@@ -236,16 +249,38 @@ class Life:
                 elif said and before is not None and days_apart(before[0], day) <= 1:
                     answer = [day, person, before[1], said] + ([before[0]] if before[0] < day else [])  # never later than my answer
                     self.replies.append(answer)
+                    if alone is not None:
+                        self.said.pop()  # it has its answer now
+                    alone = None
                 else:
                     answer = None
+                    alone = said_alone(day, "", said, together)
                 before = None
             else:
                 if said and before is not None and together:
                     before[1] = (before[1] + "\n" + said)[:REPLY_CHARS]
                 else:
                     before = [day, said] if said else None
+                alone = said_alone(day, person, said, together)
                 answer = None
             last = (day, at, mine)
+
+    def in_group(self, group, rows):
+        """What was said in a group, a burst a line, for Ask: `rows` are (day, who wrote it ("" for me), text, at). My
+        replies there are nobody's in particular, so none of it is for my twin."""
+        last = line = None
+        for day, by, said, at in rows:
+            said = chat_text(said)
+            together = last is not None and last[2] == by and (
+                at - last[1] <= BURST if at is not None and last[1] is not None else last[0] == day)
+            if said and line is not None and together:
+                line[3] = (line[3] + "\n" + said)[:REPLY_CHARS]
+            elif said:
+                line = [day, group, by, said]
+                self.said.append(line)
+            else:
+                line = None
+            last = (day, at, by)
 
     def photo(self, day, lat=None, lon=None):
         self.photos[day[:7]] += 1
@@ -262,6 +297,7 @@ class Life:
 
 REPLY_CHARS = 400     # a longer message is cut here: enough to hear how I write
 REPLIES_KEPT = 20000  # how many replies go to the phone: the latest ones
+SAID_KEPT = 20000     # and how many of the messages no reply goes with
 BURST = 600           # seconds: messages from one side this close to the one before are one message
 
 
@@ -321,7 +357,7 @@ def stamp_number(value):
 
 
 def latest_replies(replies, limit=REPLIES_KEPT):
-    """The latest `limit` replies, in the order they were found."""
+    """The latest `limit` replies, or other lines that begin with their day, in the order they were found."""
     if len(replies) <= limit:
         return [list(reply) for reply in replies]
     keep = sorted(range(len(replies)), key=lambda n: (replies[n][0], n))[-limit:]
@@ -341,6 +377,12 @@ def telegram_text(message):
     return said if isinstance(said, str) else ""
 
 
+def writer(chat, n):
+    """Who wrote a message in a group, by name. Someone who isn't in my contacts is "Someone": a number says nothing to me."""
+    name = chat.called.get(chat.who[n], chat.who[n])
+    return name if real_name(name) else "Someone"
+
+
 def told_chat(life, what, chat, each=False):
     """One chat, put together from all its copies: its messages are counted, and my replies in it kept. `each`: the service
     counts messages, not chats."""
@@ -358,6 +400,8 @@ def told_chat(life, what, chat, each=False):
         life.hold(what, chat.day[n], (person,) if person else ())
     if chat.kind == "one":
         life.conversation(person, [(chat.day[n], mine[chat.who[n]], chat.said[n], chat.at[n]) for n in order])
+    elif chat.kind != "channel":
+        life.in_group(person, [(chat.day[n], "" if mine[chat.who[n]] else writer(chat, n), chat.said[n], chat.at[n]) for n in order])
     life.read[what] += len(order) if each else 1
 
 
@@ -2039,6 +2083,7 @@ def snapshot(life):
             "kept": lists(life.kept), "searches": nested(life.searches), "asked": lists(life.asked), "hours": nested(life.hours),
             "moods": lists(life.moods), "diary": lists(life.diary), "stories": lists(life.stories), "comments": lists(life.comments),
             "periods": lists(life.periods), "sleep": nested(life.sleep), "steps": nested(life.steps), "replies": latest_replies(life.replies),
+            **({"said": latest_replies(life.said, SAID_KEPT)} if life.said else {}),
             "their_days": True, **({"did": lists(life.did)} if life.did else {}),
             "undated_books": [list(book) for book in life.undated_books], "undated_shows": pairs(life.undated_shows),
             "held": [[what, card["first"], card["last"], pairs(card["months"]), [[person, *said] for person, said in card["people"].items()]]

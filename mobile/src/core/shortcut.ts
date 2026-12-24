@@ -46,6 +46,24 @@ function dictionaries(text: string): Record<string, unknown>[] {
   return out;
 }
 
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const DAY_ALONE = /^(\d{4})-(\d{1,2})-(\d{1,2})$/;
+const WORDS = /^(?:[a-z]+,?\s+)?(?:([a-z]{3,9})\.?\s+(\d{1,2})|(\d{1,2})\.?\s+([a-z]{3,9})\.?),?\s+(\d{4})(?:,?\s+(?:at\s+)?(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([ap]m)?)?$/i;
+
+/** A day alone, or a date in words ("Dec 20, 2026 at 9:15 AM"), by this phone's clock. Read here, because Date.parse in the
+ * app is not the one in the tests: it knows no such words, and takes a day alone for midnight in London. */
+function inWords(said: string): number {
+  const alone = DAY_ALONE.exec(said);
+  const [, name, after, before, named, year, hour, minute, second, half] = alone ? [] : (WORDS.exec(said) ?? []);
+  if (!alone && !year) return Number.NaN;
+  const month = alone ? Number(alone[2]) - 1 : MONTHS.indexOf((name ?? named).slice(0, 3).toLowerCase());
+  const day = Number(alone ? alone[3] : (after ?? before));
+  const hours = half ? (Number(hour) % 12) + (half.toLowerCase() === 'pm' ? 12 : 0) : Number(hour ?? 0);
+  const at = new Date(Number(alone ? alone[1] : year), month, day, hours, Number(minute ?? 0), Number(second ?? 0));
+  // Feb 30 is nobody's day, and neither is a month that isn't one
+  return month >= 0 && at.getMonth() === month && at.getDate() === day ? at.getTime() : Number.NaN;
+}
+
 /** A time as Shortcuts may write it: a number of seconds (from 1970 or from 2001, with the phone's own way to write a
  * number), a date with a time zone, or a date in words. Null for anything else, and for a day still to come. */
 export function handedTime(value: unknown, now: number): number | null {
@@ -58,7 +76,11 @@ export function handedTime(value: unknown, now: number): number | null {
     const seconds = Number(whole.replace(/\D/g, ''));
     // before 2005 in the count from 1970 is after 2032 in the count from 2001: no message is from either
     at = seconds > 1e11 ? seconds : seconds < 1.1e9 ? APPLE + seconds * 1000 : seconds * 1000;
-  } else if (/\d{4}/.test(said)) at = Date.parse(said.replace(/[\u202f\u00a0]/g, ' ').replace(/ at /, ' '));
+  } else if (/\d{4}/.test(said)) {
+    const plain = said.replace(/[\u202f\u00a0]/g, ' ');
+    at = inWords(plain);
+    if (Number.isNaN(at) && !DAY_ALONE.test(plain)) at = Date.parse(plain);
+  }
   return Number.isFinite(at) && at > APPLE && at <= now + 86_400_000 ? at : null;
 }
 
@@ -96,9 +118,9 @@ export function handedTogether(had: FromShortcuts, now: FromShortcuts): FromShor
 }
 
 /** A chat that goes by a number and not a name: a phone number, or a short one of a bank. */
-const isNumber = (name: string) => /^\+?[\d\s().\u00a0-]{3,}$/.test(name);
+export const isNumber = (name: string) => /^\+?[\d\s().\u00a0-]{3,}$/.test(name);
 
-type Chat = { name: string; group: boolean; rows: { at: number; mine: boolean; text: string }[] };
+type Chat = { name: string; group: boolean; rows: { at: number; mine: boolean; text: string; by: string }[] };
 
 /** The messages as chats: who each one is with, and which are mine. `me` are my own names, folded. */
 export function handedChats(messages: Handed[], me: ReadonlySet<string>): Chat[] {
@@ -125,7 +147,7 @@ export function handedChats(messages: Handed[], me: ReadonlySet<string>): Chat[]
       name,
       group: others.length > 1 || (others.length === 1 && !number && others[0] !== casefold(name)),
       // nobody's name is on a message from a number I haven't saved, nor on some of mine: there it isn't known, so it isn't said to be mine
-      rows: list.map(([at, , from, text]) => ({ at, mine: from ? mine.has(casefold(from)) : !number, text })),
+      rows: list.map(([at, , from, text]) => ({ at, mine: from ? mine.has(casefold(from)) : !number, text, by: from })),
     };
   });
 }
@@ -146,6 +168,7 @@ export function withShortcuts(files: FileLife, { messages, notes }: FromShortcut
     people: new Map([...files.people].map(([name, card]) => [name, { ...card }])),
     held: new Map([...files.held].map(([what, card]) => [what, what === TEXTS || what === NOTES ? { ...card, months: new Map(card.months), people: new Map([...card.people].map(([name, [last, n]]) => [name, [last, n] as [string, number]])) } : card])),
     replies: [...files.replies],
+    said: [...files.said],
     notes: new Map([...files.notes].map(([key, list]) => [key, [...list]])),
   });
   // who is who is worked out from everything that ever came, so a quiet week doesn't turn a group into a person
@@ -159,7 +182,8 @@ export function withShortcuts(files: FileLife, { messages, notes }: FromShortcut
       out.hold(TEXTS, day, [person]);
       out.read.set(TEXTS, (out.read.get(TEXTS) ?? 0) + 1);
     }
-    out.conversation(person, rows.map(({ at, mine: my, text }) => [localDay(at), my, text, at / 1000]));
+    if (chat.group) out.inGroup(person, rows.map(({ at, mine: my, text, by }) => [localDay(at), my ? '' : by || 'Someone', text, at / 1000]));
+    else out.conversation(person, rows.map(({ at, mine: my, text }) => [localDay(at), my, text, at / 1000]));
   }
   for (const [day, title, note] of mine) {
     const month = day.slice(0, 7);

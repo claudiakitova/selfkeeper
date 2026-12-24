@@ -381,7 +381,7 @@ export default function Ask() {
             <>
               {gone ? <T>{`${gone} What we wrote is still here, to ask about.`}</T> : null}
               <T kind="small" soft>
-                Selfkeeper looks through everything it has on this phone: my notes, posts, photos, what I wrote in my chats and
+                Selfkeeper looks through everything it has on this phone: my notes, posts, photos, what we wrote in my chats and
                 more.
               </T>
               {tries.length ? (

@@ -6,7 +6,8 @@
     python ask.py EXPORTS "When did I meet Leo?" --gemini          # a written answer from Google Gemini (key in GEMINI_API_KEY)
     python ask.py EXPORTS --gemini                                 # keep asking, one question per line
 
-It reads the same exports as Selfkeeper, and what I wrote in my chats: each reply of mine with the message before it.
+It reads the same exports as Selfkeeper, and my chats: each reply of mine with the message before it, and the
+messages that got no reply or began the talk.
 Chat lines hold other people's words, so they are never sent to Gemini. The search is done here, on this computer. A model only writes the answer from
 the records that were found, and every sentence has to point to a record: a sentence with no record behind it, or with a date
 or number that its records don't contain, is left out. Standard library only.
@@ -77,10 +78,18 @@ def home_runs(by_month):
     return [tuple(run) for run in runs]
 
 
+def said_line(day, chat, by, text):
+    """A message no reply of mine goes with, as a line: "Paul Reed: “…”", "Me to Paul Reed: “…”", "Paul Reed in Choir: “…”",
+    "Me in Choir: “…”" (said.ts: saidLine)."""
+    group = chat.endswith(" (group)")
+    where = f" in {chat[:-len(' (group)')]}" if group else "" if by else f" to {chat}"
+    return f"{by or 'Me'}{where}: “{text}”"
+
+
 def records(life, chats=True):
-    """Everything Selfkeeper found, as dated one-line records: {"day", "kind", "text"}. With `chats`, what I wrote in
-    my chats too: each reply of mine with the message before it, as a record of the kind "chat". Its day is the day I
-    answered; "wrote" is the day they wrote, when it was another."""
+    """Everything Selfkeeper found, as dated one-line records: {"day", "kind", "text"}. With `chats`, my chats too, as
+    records of the kind "chat": each reply of mine with the message before it (its day is the day I answered; "wrote" is
+    the day they wrote, when it was another), and the messages that got no reply or began the talk."""
     out = []
 
     def add(day, kind, text, wrote=None):
@@ -128,6 +137,8 @@ def records(life, chats=True):
     if chats:
         for day, person, said, reply, *wrote in life.replies:
             add(day, "chat", f"{person}: “{said}” Me: “{reply}”", wrote[0] if wrote else None)
+        for line in life.said:
+            add(line[0], "chat", said_line(*line))
     for month, queries in life.searches.items():
         add(month, "searches", "Searched for " + "; ".join(query for query, _ in queries.most_common(12)))
     for month, activities in life.hours.items():

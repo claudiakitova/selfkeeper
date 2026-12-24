@@ -24,7 +24,7 @@ Paste into App Store Connect → the version → App Review Information → Note
 >
 > Contacts, on the same page: names, birthdays and phone numbers, for birthdays on Today and a Call button on a person's page. All or some, as the person chooses.
 >
-> Shortcuts: the app has one action, "Add to Selfkeeper", which keeps text that the person's own shortcut hands over (messages or notes they chose). It stays on the device.
+> Shortcuts: messages and notes come in only through a shortcut the person adds and allows. The app has three actions for it: "Days of messages" and "Days of notes" say how many days back the person asked for, and "Add to Selfkeeper" keeps the text the shortcut hands over. It stays on the device.
 >
 > These rows are not in the made-up life. To see them without photos, open a zip, text or JSON file from Files (Share → Selfkeeper) and tap "Add it".
 >

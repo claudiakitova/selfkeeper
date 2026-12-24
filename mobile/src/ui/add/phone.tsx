@@ -1,12 +1,13 @@
-// What comes in by itself from this phone: the rows on the Add page (Photos, Health, Calendar, Reminders, Contacts,
-// Messages and notes), and the page behind each but the first. Off, the page says what would come in and has one button;
-// on, how much came in, what of it to show, and turning it off, with a choice whether what came in stays. Messages and
-// notes come through the Shortcuts app, so their page has the shortcuts instead of a switch.
+// What comes from this phone: the rows on the Add page (Photos, Messages, Notes, Health, Calendar, Reminders, Contacts),
+// and the pages of the last four. Off, the page says what would come in and has one button; on, how much came in, what of
+// it to show, and turning it off, with a choice whether what came in stays. Messages and notes come through the Shortcuts
+// app and have their own page (bring.tsx).
 
 import { useState, type ReactNode } from 'react';
-import { Alert, Linking, Platform, View } from 'react-native';
+import { Alert, Linking, View } from 'react-native';
 
-import { count, localDay, when } from '../../core/dates.ts';
+import { KINDS, rowOf } from '../../core/bring.ts';
+import { count, when } from '../../core/dates.ts';
 import { useLife } from '../LifeContext';
 import { goTo } from '../go';
 import { Button, Card, Group, Icon, IconTile, Row, Screen, T, type IconName } from '../kit';
@@ -14,21 +15,24 @@ import { Choice, Choices, Section } from '../me/parts';
 import { hue, useColors, type Hue } from '../theme';
 import { WHAT, type What } from '../usePhone';
 
-/** "Comes in by itself": Photos (once they are in use), and the rest as far as this phone has it. */
-export function ComesByItself({ photos }: { photos: boolean }) {
-  const { phone, source, access, canReadPhotos } = useLife();
+/** "From this phone": Photos (once they are in use), and the rest as far as this phone has it. */
+export function FromThisPhone({ photos }: { photos: boolean }) {
+  const { phone, source, access, canReadPhotos, today } = useLife();
   const c = useColors();
   const check = <Icon name="check" size={16} color={hue.book} />;
   const some = access === 'limited';
   const all = access === 'all' || (!some && !canReadPhotos);
   if (source === 'sample') return null;
   const rows = WHAT.filter((what) => phone.can[what]);
-  // until there are shortcuts to add, the row shows only when something already came through one
-  const shortcuts = phone.canShortcut && (SHORTCUTS_OUT || shortcutsLine(phone.shortcuts) !== null);
   if (!rows.length && !photos) return null;
+  const toDo = (words: string) => (
+    <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
+      {words}
+    </T>
+  );
   return (
     <>
-      <Section>Comes in by itself</Section>
+      <Section>From this phone</Section>
       <Group>
         {photos ? (
           <Row
@@ -40,6 +44,23 @@ export function ComesByItself({ photos }: { photos: boolean }) {
             last={!rows.length}
           />
         ) : null}
+        {phone.offersShortcut
+          ? KINDS.map((kind) => {
+              const { detail, right, check: done } = rowOf(kind, phone.roads[kind], phone.shortcuts[kind].length, today);
+              return (
+                <Row
+                  key={kind}
+                  icon={kind === 'messages' ? 'message' : 'note'}
+                  tint={kind === 'messages' ? 'people' : 'note'}
+                  title={kind === 'messages' ? 'Messages' : 'Notes'}
+                  detail={detail}
+                  onPress={() => goTo({ pathname: '/shortcuts', params: { what: kind } })}
+                  arrow={!right}
+                  right={right ? toDo(right) : done ? check : null}
+                />
+              );
+            })
+          : null}
         {rows.map((what, i) => {
           const { icon, tint, title, detail } = ROWS[what];
           const on = phone.on[what];
@@ -50,31 +71,13 @@ export function ComesByItself({ photos }: { photos: boolean }) {
               tint={tint}
               title={title}
               detail={on ? (what === 'health' && phone.askAgain ? 'Workouts can come in too' : 'What is new comes in by itself') : detail}
-              last={i === rows.length - 1 && !shortcuts}
+              last={i === rows.length - 1}
               onPress={() => goTo(`/${what}`)}
               arrow={on}
-              right={
-                on ? (
-                  check
-                ) : (
-                  <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
-                    Turn on
-                  </T>
-                )
-              }
+              right={on ? check : toDo('Turn on')}
             />
           );
         })}
-        {shortcuts ? (
-          <Row
-            icon="message"
-            tint="note"
-            title="Messages and notes"
-            detail={shortcutsLine(phone.shortcuts) ?? 'With the Shortcuts app'}
-            onPress={() => goTo('/shortcuts')}
-            last
-          />
-        ) : null}
       </Group>
     </>
   );
@@ -208,94 +211,6 @@ export function ContactsPage() {
       about="Only for the people I have chats with, when the name is the same in both. A birthday I add to a contact later comes in when I open Selfkeeper."
       asks="The phone asks next, and I can choose all my contacts or only some. Selfkeeper reads names, birthdays and numbers, nothing else. It changes nothing and sends them nowhere."
     />
-  );
-}
-
-/** "412 messages and 38 notes came in", or null when nothing did. */
-function shortcutsLine({ messages, notes }: { messages: unknown[]; notes: unknown[] }): string | null {
-  const parts = [messages.length ? count(messages.length, 'message') : '', notes.length ? count(notes.length, 'note') : ''].filter(Boolean);
-  return parts.length ? `${parts.join(' and ')} came in` : null;
-}
-
-const SHORTCUTS = 'https://selfkeeper.app/shortcuts/'; // site/build.py makes this page
-const SHORTCUTS_OUT: boolean = false; // true once that page has shortcuts that were tried on an iPhone
-const FINDS_MESSAGES = 26; // the iPhone's Shortcuts can find messages from this version on
-
-export function ShortcutsPage() {
-  const { phone, source } = useLife();
-  const { messages, notes } = phone.shortcuts;
-  const version = Number.parseInt(String(Platform.Version), 10);
-  const get = () => void Linking.openURL(SHORTCUTS).catch(() => undefined);
-  const drop = () =>
-    Alert.alert('Take them out?', 'The messages and notes that came through Shortcuts leave Selfkeeper. In Messages and Notes they stay.', [
-      { text: 'Keep them', style: 'cancel' },
-      { text: 'Take them out', style: 'destructive', onPress: phone.dropShortcuts },
-    ]);
-  if (source === 'sample' || !phone.canShortcut) {
-    return (
-      <Screen padTop={false}>
-        <Card>
-          <T kind="small">{source === 'sample' ? 'In the made-up life there are no messages to bring. In my own life I do it here.' : 'This phone has no Shortcuts app.'}</T>
-        </Card>
-      </Screen>
-    );
-  }
-  const came = [
-    { icon: 'message' as const, tint: 'people' as const, title: 'Messages', days: messages.map(([at]) => localDay(at)), word: 'message' },
-    { icon: 'note' as const, tint: 'note' as const, title: 'Notes', days: notes.map(([day]) => day), word: 'note' },
-  ];
-  return (
-    <Screen padTop={false}>
-      <T kind="title" header>
-        My messages and notes, with Shortcuts
-      </T>
-      <Card style={{ gap: 14 }}>
-        {came.map((line) => (
-          <View key={line.title} accessible accessibilityLabel={`${line.title}. ${cameLine(line.days, line.word)}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <IconTile name={line.icon} tint={line.tint} />
-            <View style={{ flex: 1, gap: 1 }}>
-              <T>{line.title}</T>
-              <T kind="tiny" soft>
-                {cameLine(line.days, line.word)}
-              </T>
-            </View>
-          </View>
-        ))}
-        <T kind="small" soft>
-          The iPhone gives messages and notes to no app by itself. Its own Shortcuts app can find them and hand them to Selfkeeper, all on this phone.
-        </T>
-      </Card>
-      {version >= FINDS_MESSAGES ? (
-        <Card style={{ gap: 12 }}>
-          <T>Messages of the last 7 days</T>
-          <T kind="small" soft>
-            For the years before, a backup of this iPhone read by Selfkeeper on a computer has everything.
-          </T>
-          <Button title="Get the shortcut for messages" icon="download" onPress={get} />
-        </Card>
-      ) : (
-        <Card tint="note">
-          <T kind="small">Shortcuts can find messages from iOS 26 on, and this iPhone has {String(Platform.Version)}.</T>
-        </Card>
-      )}
-      <Card style={{ gap: 12 }}>
-        <T>My notes, on the day I began them</T>
-        <T kind="small" soft>
-          All notes come in as text, without pictures. If some hold passwords, I leave this out.
-        </T>
-        <Button title="Get the shortcut for notes" icon="download" onPress={get} />
-      </Card>
-      <Card style={{ gap: 8 }}>
-        <T>Then</T>
-        <T kind="small">1. A page opens in the browser, and there I add the shortcut.</T>
-        <T kind="small">2. In Shortcuts I tap it, and the phone asks if it may hand them to Selfkeeper.</T>
-        <T kind="small">3. I come back here, and they are in.</T>
-        <T kind="small" soft>
-          I can run it again any day. What came before counts once.
-        </T>
-      </Card>
-      {messages.length || notes.length ? <Button title="Take them out" kind="plain" onPress={drop} /> : null}
-    </Screen>
   );
 }
 

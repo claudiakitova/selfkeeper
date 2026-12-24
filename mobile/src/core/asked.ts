@@ -15,6 +15,7 @@ import type { Mine } from './mine.ts';
 import { marksOf, ownRecords, withOwn } from './mywords.ts';
 import { askLife } from './questions.ts';
 import type { FileLife } from './readers.ts';
+import { wroteToMe, wroteToThem } from './said.ts';
 import type { Pair } from './twin.ts';
 import * as ru from './words.ts';
 
@@ -63,6 +64,7 @@ export function lifeToAsk({ life, files, notes, mine, today, name, records, pair
   const lines = aboutLines(drafts, mine).sort((a, b) => Number(!!b.mine) - Number(!!a.mine));
   // the same guesses as on My year ahead: the ones I kept, or new ones, worked out once
   let ahead: Ahead | null = null;
+  let toThem: Pair[] | null = null;
   const guessed = () => (ahead ??= keptFor(mine, yearShown(mine, guessFrom)) ?? lookAhead(life, files, mine, guessFrom));
   return {
     guessed,
@@ -73,6 +75,8 @@ export function lifeToAsk({ life, files, notes, mine, today, name, records, pair
     months: life.months,
     homes: life.homes,
     pairs,
+    theirs: wroteToMe(pairs, files.said),
+    toThem: () => (toThem ??= wroteToThem(pairs, files.said)),
     titles: titlesOf(files, mine),
     me: { name, born: bornYear(mine, [...notes, ...fileNotes(files)]), lines: lines.map(say), linesRu: lines.map((line) => (line.mine ? line.text : (inRussianToo({ ...line, text: say(line) }, life, mine, today) ?? say(line)))), guessed: !lines.slice(0, 3).every((line) => line.mine) },
   };

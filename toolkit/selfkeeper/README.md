@@ -6,7 +6,7 @@ Selfkeeper reads a folder of exports and writes one HTML page: your years, month
 
 Download it from [Releases](https://github.com/claudiakitova/selfkeeper/releases), double-click it, choose your exports folder, and press "Make my page". The page is saved next to that folder as `my-life.html` and opens in your browser. The first card, Get your data, helps you collect your exports ([how](#getting-your-data)). After that you can find the people in your photos and ask questions in the same window.
 
-The app is not signed. The first time, Windows says "Windows protected your PC" (choose **More info** → **Run anyway**), and a Mac asks you to right-click the app and choose **Open**.
+The app is not signed. The first time, Windows says "Windows protected your PC" (choose **More info** → **Run anyway**), and a Mac opens it only after System Settings → **Privacy & Security** → **Open Anyway** (on older versions of macOS: right-click the app → **Open**).
 
 ## The script
 

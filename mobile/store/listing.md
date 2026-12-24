@@ -71,7 +71,7 @@ Primary: Lifestyle. Secondary: Photo & Video.
 
 Your digital self can guess now. Ask "What will my next year be like?" or open your year ahead on Me: who you'll still be writing to, how much you'll walk, when a round number comes, and how often such guesses were right in your past. You can also bet against it on your steps.
 
-Health, Calendar, Reminders and Contacts can come in by themselves, so Today can show what's next, how you slept and whose birthday is near. You can send a chat to Selfkeeper straight from WhatsApp, and a note from Notes.
+Health, Calendar, Reminders and Contacts can come in by themselves, so Today can show what's next, how you slept and whose birthday is near. You can send a chat to Selfkeeper straight from WhatsApp, and a note from Notes. On iOS 26 and later, one shortcut brings in your messages and notes from the iPhone itself, and Ask finds what anyone wrote to you.
 
 Ask understands more questions and answers in a sentence. If a question sounds like you may be in danger, it shows people to call and crisis lines.
 

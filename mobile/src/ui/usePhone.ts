@@ -4,26 +4,31 @@
 // only reads) in modules/phone-records.
 
 import { useCallback, useMemo, useRef, useState } from 'react';
+import { Linking } from 'react-native';
 
 import { phoneRecords } from '../../modules/phone-records';
+import { ended, handedOver, NO_ROAD, NO_ROADS, runOf, SHORTCUT, started, startLink, wanted, type Back, type Kind, type Roads } from '../core/bring.ts';
 import { addDays, localDay, pad } from '../core/dates.ts';
 import {
   calendarDays, calendarOn, calendarTogether, contactsKept, dayStart, dueSoon, healthDays, healthFrom, healthTogether, NO_HEALTH, remindersDone, remindersFrom, remindersTogether,
   type DoneReminder, type FromPhone, type Health, type PhoneCalendar, type PhoneContact, type PhoneEvent, type RawEvent,
 } from '../core/phone.ts';
 import { handed, handedTogether, NOTHING_HANDED, type FromShortcuts } from '../core/shortcut.ts';
-import { canHandOver, clearHanded, readHanded } from '../data/shortcuts';
+import { canHandOver, clearHanded, hearBack, readHanded, writeWant } from '../data/shortcuts';
 import { forgotten, load, save } from '../data/store';
 
 export type What = 'health' | 'calendar' | 'reminders' | 'contacts';
 export const WHAT = ['health', 'calendar', 'reminders', 'contacts'] as const;
 
 /** `night`: last night shows on Today. `read`: the day Health was last read, `ticked` the day Reminders was. `asked`: which
- * of Health's kinds the phone has asked me about. `chosen`: the calendars I turned on or off myself, by their number. */
-type Choices = Record<What, boolean> & { night: boolean; read: string | null; ticked: string | null; asked: number; calendars: PhoneCalendar[]; chosen: Record<string, boolean> };
-const OFF: Choices = { health: false, calendar: false, reminders: false, contacts: false, night: true, read: null, ticked: null, asked: 1, calendars: [], chosen: {} };
+ * of Health's kinds the phone has asked me about. `chosen`: the calendars I turned on or off myself, by their number.
+ * `roads`: how far bringing my messages and my notes in has come, and `got`: I have the shortcut for it. */
+type Choices = Record<What, boolean> & { night: boolean; read: string | null; ticked: string | null; asked: number; calendars: PhoneCalendar[]; chosen: Record<string, boolean>; roads: Roads; got: boolean };
+const OFF: Choices = { health: false, calendar: false, reminders: false, contacts: false, night: true, read: null, ticked: null, asked: 1, calendars: [], chosen: {}, roads: NO_ROADS, got: false };
 const ASKS = 2; // 1: sleep, steps, mood and cycle; 2: workouts too
 const FIRST = '2000-01-01'; // no calendar on a phone goes back further
+const LOOK = 3000; // milliseconds between looks into the folder where a shortcut leaves things
+const LOOKS = 40; // how often, after the app opened or a shortcut was started: two minutes
 
 export type Phone = {
   /** whether this phone and this build can bring it at all */
@@ -39,11 +44,19 @@ export type Phone = {
   events: PhoneEvent[];
   done: DoneReminder[];
   contacts: PhoneContact[];
-  /** what a shortcut handed over so far, and whether this phone and this build have the action for it */
+  /** what a shortcut handed over so far, how that went, and whether there is a way to do it on this phone: the action in
+   * this build, and the shortcut to add or one that worked already */
   shortcuts: FromShortcuts;
+  roads: Roads;
   canShortcut: boolean;
-  /** takes out everything shortcuts handed over */
-  dropShortcuts: () => void;
+  offersShortcut: boolean;
+  /** I have the shortcut, or said so */
+  gotShortcut: boolean;
+  setGotShortcut: (got: boolean) => void;
+  /** starts the shortcut for one kind, `back` that many days, or since the last time */
+  bring: (kind: Kind, back?: number) => Promise<void>;
+  /** takes out what shortcuts handed over of one kind, and wants no more of it */
+  dropShortcuts: (kind: Kind) => void;
   /** what is in my calendar and my reminders today and tomorrow */
   next: RawEvent[];
   /** asks the phone and reads everything; what went wrong, in a sentence, or null */
@@ -92,6 +105,9 @@ export function usePhone() {
   const now = useRef({ choices, health, events, done, contacts, shortcuts });
   const past = useRef(''); // the day my whole calendar was last read
   const turn = useRef<Promise<unknown>>(Promise.resolve()); // readings take turns, so one never undoes another
+  const wanting = useRef<Promise<void>>(Promise.resolve()); // and so do the notes to the shortcut
+  const open = useRef(0); // since when the app is on the screen
+  const looks = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const inTurn = useCallback(<T,>(work: () => Promise<T>): Promise<T> => {
     const mine = turn.current.then(work);
@@ -199,26 +215,79 @@ export function usePhone() {
     putContacts(all);
   }, [putContacts]);
 
+  /** How far bringing in has come, kept, and what the shortcut finds when it asks. */
+  const putRoads = useCallback(
+    (roads: Roads) => {
+      choose({ roads });
+      const deleted = forgotten();
+      wanting.current = wanting.current.then(() => (forgotten() === deleted ? writeWant(wanted(roads)) : undefined));
+    },
+    [choose],
+  );
+
   /** What shortcuts put into the app's folder since: kept first, and only then gone from there. */
   const readShortcuts = useCallback(async () => {
     const deleted = forgotten();
-    const came = await readHanded();
-    if (!came.files.length || forgotten() !== deleted) return;
-    const all = handedTogether(now.current.shortcuts, handed(came.text, Date.now()));
+    const files = await readHanded();
+    if (!files.length || forgotten() !== deleted) return;
+    const runs = files.map(({ name, text }) => ({ run: runOf(name), read: handed(text, Date.now()), empty: !text.trim() }));
+    const all = runs.reduce((had, { read }) => handedTogether(had, read), now.current.shortcuts);
     if (all !== now.current.shortcuts) {
       await save('shortcuts', all);
       if (forgotten() !== deleted) return;
       now.current.shortcuts = all;
       setShortcuts(all);
     }
-    clearHanded(came.files);
-  }, []);
+    const roads = runs.reduce((had, { run, read, empty }) => handedOver(had, run, read, empty, Date.now(), open.current), now.current.choices.roads);
+    if (roads !== now.current.choices.roads) putRoads(roads);
+    clearHanded(files);
+  }, [putRoads]);
 
-  const dropShortcuts = useCallback(() => {
-    now.current.shortcuts = NOTHING_HANDED;
-    setShortcuts(NOTHING_HANDED);
-    void save('shortcuts', NOTHING_HANDED).catch(() => undefined);
-  }, []);
+  /** Looks every few seconds for a while: a shortcut that starts when the app opens is done only after that. */
+  const look = useCallback(() => {
+    if (looks.current) clearInterval(looks.current);
+    looks.current = null;
+    const { roads } = now.current.choices;
+    if (!canHandOver || !(roads.messages.at || roads.messages.started || roads.notes.at || roads.notes.started)) return;
+    let left = LOOKS;
+    looks.current = setInterval(() => {
+      if (--left <= 0 && looks.current) clearInterval(looks.current);
+      void inTurn(() => readShortcuts().catch(() => undefined));
+    }, LOOK);
+  }, [inTurn, readShortcuts]);
+
+  const bring = useCallback(
+    async (kind: Kind, back?: number) => {
+      const { roads } = now.current.choices;
+      putRoads({ ...roads, [kind]: started(roads[kind], kind, Date.now(), back) });
+      await wanting.current; // the shortcut asks as soon as it runs
+      await Linking.openURL(startLink()).then(look, () => putRoads(ended(now.current.choices.roads, { how: 'failed', said: 'The Shortcuts app isn’t on this phone. The App Store has it, from Apple.' })));
+    },
+    [look, putRoads],
+  );
+
+  /** Shortcuts came back: what it left is read first, and what it was started for and didn't leave went wrong. */
+  const cameHome = useCallback(
+    (back: Back) =>
+      void inTurn(async () => {
+        await readShortcuts().catch(() => undefined);
+        const { roads } = now.current.choices;
+        if (roads.messages.started || roads.notes.started) putRoads(ended(roads, back));
+      }),
+    [inTurn, putRoads, readShortcuts],
+  );
+
+  const dropShortcuts = useCallback(
+    (kind: Kind) =>
+      void inTurn(async () => {
+        const left = { ...now.current.shortcuts, [kind]: [] };
+        now.current.shortcuts = left;
+        setShortcuts(left);
+        putRoads({ ...now.current.choices.roads, [kind]: NO_ROAD });
+        await save('shortcuts', left).catch(() => undefined);
+      }),
+    [inTurn, putRoads],
+  );
 
   /** At a start: what was kept. */
   const start = useCallback(async () => {
@@ -227,7 +296,7 @@ export function usePhone() {
       load<Partial<FromShortcuts>>('shortcuts', {}),
     ]);
     now.current = {
-      choices: { ...OFF, ...kept },
+      choices: { ...OFF, ...kept, roads: { ...NO_ROADS, ...kept.roads } },
       health: { ...NO_HEALTH, ...days },
       events: Array.isArray(had) ? had : [],
       done: Array.isArray(ticked) ? ticked : [],
@@ -240,19 +309,23 @@ export function usePhone() {
     setDone(now.current.done);
     setContacts(now.current.contacts);
     setShortcuts(now.current.shortcuts);
-  }, []);
+    hearBack(cameHome);
+  }, [cameHome]);
 
   /** Quietly, whenever the app opens or comes back. What can't be read now is read the next time. */
   const refresh = useCallback(
-    () =>
-      inTurn(async () => {
+    () => {
+      open.current = Date.now();
+      return inTurn(async () => {
+        await readShortcuts().catch(() => undefined);
+        look();
         if (now.current.choices.health) await readHealth(false).catch(() => undefined);
         if (now.current.choices.calendar) await readCalendar(false).catch(() => undefined);
         if (now.current.choices.reminders) await readReminders(false).catch(() => undefined);
         if (now.current.choices.contacts) await readContacts().catch(() => undefined);
-        await readShortcuts().catch(() => undefined);
-      }),
-    [inTurn, readCalendar, readContacts, readHealth, readReminders, readShortcuts],
+      });
+    },
+    [inTurn, look, readCalendar, readContacts, readHealth, readReminders, readShortcuts],
   );
 
   const turnOn = useCallback(
@@ -314,6 +387,7 @@ export function usePhone() {
   const forget = useCallback(() => {
     now.current = { choices: OFF, health: NO_HEALTH, events: [], done: [], contacts: [], shortcuts: NOTHING_HANDED };
     past.current = '';
+    if (looks.current) clearInterval(looks.current);
     setChoices(OFF);
     setHealth(NO_HEALTH);
     setEvents([]);
@@ -339,7 +413,12 @@ export function usePhone() {
       done,
       contacts,
       shortcuts,
+      roads: choices.roads,
       canShortcut: canHandOver,
+      offersShortcut: canHandOver && (!!SHORTCUT || !!shortcuts.messages.length || !!shortcuts.notes.length || !same(choices.roads, NO_ROADS)),
+      gotShortcut: choices.got || !SHORTCUT,
+      setGotShortcut: (got) => choose({ got }),
+      bring,
       dropShortcuts,
       next: [...next.filter((one) => calendarOn(one.calendar, calendars, chosen)), ...due],
       turnOn,
@@ -347,7 +426,7 @@ export function usePhone() {
       showNight: (on) => choose({ night: on }),
       showCalendar: (id, on) => choose({ chosen: { ...now.current.choices.chosen, [id]: on } }),
     }),
-    [busy, calendars, choices, choose, chosen, contacts, done, dropShortcuts, due, from, health, next, shortcuts, turnOff, turnOn],
+    [bring, busy, calendars, choices, choose, chosen, contacts, done, dropShortcuts, due, from, health, next, shortcuts, turnOff, turnOn],
   );
   return { phone, from, shortcuts, start, refresh, forget };
 }
