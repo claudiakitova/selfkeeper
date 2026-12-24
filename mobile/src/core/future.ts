@@ -29,7 +29,7 @@ import * as ru from './words.ts';
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 type Answered = Extract<Reply, { kind: 'answer' | 'unknown' }>;
 
-export const FUTURE = /\b(?:will|won't|gonna|going to|i'll|we'll)\b|(?<![а-яё])(?:буд(?:у|ет|ем|ут|ешь)|напишу|пройду|сниму|жд[её]т|стану|станет|поед(?:у|ем)|полечу|полетим|отправлюсь)(?![а-яё])/u;
+export const FUTURE = /\b(?:will|won't|gonna|going to|i'll|we'll)\b|(?<![а-яё])(?:буд(?:у|ет|ем|ут|ешь)|напиш(?:у|ет)|пройду|сниму|жд[её]т|стану|станет|поед(?:у|ем)|полечу|полетим|отправлюсь)(?![а-яё])/u;
 const NEXT = /^(?:so |and )?what(?:'s| is| comes| happens| will happen) (?:next|ahead|coming(?: up)?)(?: (?:for me|in my life|year|for us|soon|next))?$|^what(?:'s| is) (?:my|the) future$|^(?:so |and )?what (?:do i have to|am i|can i|is there to) look(?:ing)? forward to(?: (?:next|soon|now))?$|^(?:а )?что (?:дальше|будет(?: дальше| потом)?|меня жд[её]т(?: дальше)?)$|^чего (?:мне )?(?:ждать|жду)(?: с нетерпением)?$/u;
 const YEAR_LIKE = /\bwhat (?:will|is) (?:my )?(?:life|year|next year|20\d\d|21\d\d)\b.*\b(?:be|look|bring|like)\b|\bwhat (?:do you think )?(?:will (?:i|my)|i'll|i will) (?:do|be|become|have|look|see|expect|life|years?|future|days)\b|\bwhat (?:do you think )?will (?:happen|change)\b|\bwhat am i going to (?:do|be|become)\b|\bwhat's (?:going to happen|in store)\b|\blook(?:ing)? forward to (?:in|next)\b|(?:каким|какой) будет|что (?:будет|я буду|меня жд[её]т|произойд[её]т|случится)|(?:чем|как) я буду/u;
 /** Asks for a guess in so many words. */
@@ -40,7 +40,7 @@ export const asksPlans = (q: string): boolean => PLANNED.test(q);
 const ORDINALS = ['third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth'];
 const ORDINALS_RU = ['трет', 'четв', 'пят', 'шест', 'седьм', 'восьм', 'девят', 'десят', 'одиннадцат', 'двенадцат'];
 const WHOS_THE = new RegExp(`^(?:(?:so|and|but) )?who(?:['’]?s| is) the (${ORDINALS.join('|')}|\\d{1,2}(?:st|nd|rd|th))(?: (?:one|person))?\\W*$|^(?:(?:а|и|так) )?кто (?:же )?(?:этот |эта )?((?:${ORDINALS_RU.join('|')})[а-яё]+)(?: человек)?\\W*$`, 'u');
-const WHO = /\bwho\b.*\b(?:writ|text|talk|messag|in touch|friends?|lose|los)|(?<![а-яё])(?:кому|кем|кого)(?![а-яё]).*(?:пис|общ|обща|потеря|перепис|говор|болта)/u;
+const WHO = /\bwho\b.*\b(?:writ|text|talk|messag|in touch|friends?|lose|los)|(?<![а-яё])кто(?![а-яё]).*напишет|(?<![а-яё])(?:кому|кем|кого)(?![а-яё]).*(?:пис|общ|обща|потеря|перепис|говор|болта)/u;
 const TOUCH = /\b(?:writ\w*|text\w*|talk\w*|messag\w*|in touch|lose|losing|friends)\b|(?<![а-яё])(?:пис\w*|пис[а-яё]*|общат[а-яё]*|перепис[а-яё]*|дружить|на связи)/u;
 /** Who I'm drifting away from now: the same guess, asked from the other side. */
 const LOSING = /\b(?:am i|i'm|i am|are we|we're|who's|who is|(?:is|are) .+)\b.*\b(?:los(?:e|ing) (?:touch|contact)|drifting (?:apart|away)|growing apart|slipping away|fading away)\b|(?<![а-яё])(?:по)?теря(?:ю|ем)(?: ли)?(?: (?:я|мы))? (?:связь|контакт)|(?<![а-яё])(?:кто|мы).*отдаля(?:ется|ются|емся)(?![а-яё])/u;
@@ -496,6 +496,20 @@ function lastWrote(name: string, life: LeadLife, russian: boolean): string {
 }
 const SILENT = 36; // months: someone who went quiet longer ago isn't being lost now
 
+/** "I took a trip in 6 of the last 8 years, the latest to Kraków in May 2026." Empty when I took none. */
+function tripsBefore(life: LeadLife, russian: boolean): string {
+  const trips = [...(life.months?.values() ?? [])].flatMap((month) => month.trips)
+    .filter(({ places, start, end }) => places.length && start <= life.today && !inCare(life.mine, start) && !inCare(life.mine, end))
+    .sort((a, b) => (a.start < b.start ? -1 : 1));
+  const last = trips[trips.length - 1];
+  if (!last) return '';
+  const years = new Set(trips.map(({ start }) => start.slice(0, 4))).size;
+  const of = Number(life.today.slice(0, 4)) - Number(trips[0].start.slice(0, 4)) + 1;
+  const [place, month] = [last.places[0], last.start.slice(0, 7)];
+  if (russian) return `${of > 1 ? `Из последних ${of} лет поездки были в ${years}, последняя` : 'Последняя поездка'}: ${ru.placeRu(place)}, ${ru.date(when(month))}.`;
+  return `${of > 1 ? `I took a trip in ${years === of ? `every one of the last ${of} years` : `${years} of the last ${of} years`}, the latest` : 'The latest was'} to ${place} in ${monthTitle(month)}.`;
+}
+
 /** There is too little of my past here for a guess: what it takes, and a button to add more. */
 const TOO_LITTLE = (russian: boolean, why?: string): Answered => ({
   kind: 'unknown',
@@ -834,6 +848,8 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
     if (one) return answer(one.say, one.fair);
   }
 
+  // who will write to me that night: who did in the years before (asked.ts goes on with theday.ts)
+  if (WHO.test(q) && soon?.eve && !wanted) return { kind: 'unknown', why: russian ? `На ${soon.ru} пока ничего не записано.` : `I haven't written anything down for ${soon.en}.`, rest: [], sure: true, plan: soon.from };
   if (WHO.test(q) && soon && !soon.month && !soon.eve) {
     const near = lately(life, marks, soon, russian);
     if (near) return near;
@@ -895,12 +911,15 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
     }
   }
 
-  // where I'll go: only what I wrote down. Trips were never guessed better than by chance (tried Dec 23, 2026)
+  // where I'll go: what I wrote down, or how often I went before. Trips were never guessed better than by chance (tried Dec 23, 2026)
   if (TRAVEL.test(q)) {
     const lines = planned(life, year, soon).filter(({ text }) => A_TRIP.test(text.toLowerCase()));
     if (lines.length) return answer(russian ? 'Вот что записано на потом.' : 'This is what I wrote down for later.', null, lines);
     const time = soon ? (russian ? ` на ${soon.ru}` : ` for ${soon.en}`) : year === null ? '' : russian ? ` на ${year} год` : ` for ${year}`;
-    return { kind: 'unknown', why: russian ? `Поездка${time} пока не записана, а поездки я не угадываю: прошлые о следующих почти ничего не говорят.` : `No trip is written down${time} yet, and I don't guess trips: the ones I took say too little about the next.`, rest: [], sure: true };
+    const none = russian ? `Поездка${time} пока не записана.` : `No trip is written down${time} yet.`;
+    const plan = soon ? (soon.month ?? soon.from) : year !== null ? String(year) : addDays(life.today, 1);
+    const before = tripsBefore(life, russian);
+    return before ? { kind: 'answer', say: `${none} ${before}`, from: 'trips', lines: [], rest: [], sure: true, plan } : { kind: 'unknown', why: none, rest: [], sure: true, plan };
   }
 
   if (!names && WHERE.test(q)) return { kind: 'answer', say: asNow(life, ahead, year ?? guessYear, russian), from: 'data', lines: [], rest: [], sure: true };

@@ -459,7 +459,7 @@ message messages messaged photo photos picture pictures pics take took taken lif
 const SAYING = new Set('say said tell told ask asked answer answered reply replied send sent call together сказал сказала сказали написал написала ответил ответила спросил спросила вместе'.split(' '));
 const COMING = new Set(
   `will i'll we'll won't gonna going plan plans planned calendar schedule agenda next coming happens like probably likely у буду будем будет будут план планы планах планов запланировано записано
-календаре есть ли собираюсь собираемся отмечать праздновать встречать делать провести следующий следующее следующую`.split(/\s+/),
+календаре есть ли собираюсь собираемся отмечать праздновать встречать делать напишет провести следующий следующее следующую`.split(/\s+/),
 );
 const TO_COME = /(?<![\p{L}'])(?:am i|are we|do (?:i|we) have|what's (?:on|up|planned)|(?:what|how)(?:'s| is| does) my (?:day|week|weekend)(?: (?:today|tomorrow))? (?:look(?:s|ing)?(?: like)?|like)|как(?:ая|ой|ие) у меня (?:неделя|день|выходные)|как выглядит мо[а-я]+ (?:неделя|день)|plans?|planned|is there (?:anything|something))(?![\p{L}])|(?<![\p{L}])(?:план[а-я]*|запланирован[а-я]*|есть ли|что у меня|собира(?:юсь|емся))(?![\p{L}])/u;
 const POSTED = /(?<![\p{L}])(?:post(?:ed)?|share(?:d)?|запостил[а]?|выложил[а]?|постил[а]?)(?![\p{L}])/u;

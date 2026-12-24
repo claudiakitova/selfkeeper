@@ -385,7 +385,7 @@ test('a season, the next few months and half a year are told by their dates, and
   const trip = await asker({}, plan)('Where will I go this summer?');
   assert.ok(trip.kind === 'answer' && trip.lines[0].day === '2027-07-12');
   const none = await asker({}, plan)('Where will I go in spring?');
-  assert.ok(none.kind === 'unknown' && none.why?.startsWith('No trip is written down for spring 2027 yet'));
+  assert.ok(none.kind === 'answer' && none.say.startsWith('No trip is written down for spring 2027 yet.') && none.plan === '2027-03');
   // a season that is over is a question about my past
   for (const question of ['What was last summer like?', 'What happened in summer?', 'Where was I in the fall of 2024?']) assert.ok(!JSON.stringify(await ask(question)).includes('"from":"guess"'), question);
 });
@@ -531,10 +531,21 @@ test('a day, a week or a month ahead', async () => {
   assert.ok(most.kind === 'answer' && /^In January, Anna will probably be first or second/.test(most.say));
 });
 
-test('where I will travel is only what I wrote down', async () => {
-  for (const question of ['Where will I travel in 2027?', 'Куда я поеду в 2027?']) {
+test('where I will travel is what I wrote down, or how often I went before', async () => {
+  const said = async (question: string, marks: Record<string, string> = {}) => {
+    const reply = await asker(marks)(question);
+    return reply.kind === 'answer' ? `${reply.from}: ${reply.say}` : reply.kind === 'unknown' ? reply.why : reply.kind;
+  };
+  assert.equal(await said('Where will I travel in 2027?'), 'trips: No trip is written down for 2027 yet. I took a trip in 6 of the last 8 years, the latest to Kraków in May 2026.');
+  assert.equal(await said('Куда я поеду в 2027?'), 'trips: Поездка на 2027 год пока не записана. Из последних 8 лет поездки были в 6, последняя: Краков, май 2026.');
+  // a trip in a time I handle with care isn't told
+  assert.equal(await said('Where will I travel in 2027?', { 'care:2026-05': 'yes' }), 'trips: No trip is written down for 2027 yet. I took a trip in 5 of the last 8 years, the latest to Tokyo in April 2025.');
+});
+
+test("who will write to me on New Year's Eve is told by the years before", async () => {
+  for (const question of ["Who will write to me on New Year's Eve?", 'Кто мне напишет на Новый год?']) {
     const reply = await ask(question);
-    assert.ok(reply.kind === 'unknown' && /No trip is written down for 2027|Поездка на 2027 год пока не записана/.test(reply.why ?? ''), question);
+    assert.ok(reply.kind === 'answer' && reply.from === 'counted' && /In 3 of the last 5 years here I wrote with Leo|За последние 5 лет/.test(reply.say), `${question} ${JSON.stringify(reply).slice(0, 300)}`);
   }
 });
 
