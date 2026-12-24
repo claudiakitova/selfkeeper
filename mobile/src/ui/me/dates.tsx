@@ -1,15 +1,17 @@
 // The rows of My 2027 (core/coming.ts): a date on its little calendar page, what it is, and a picture of it when I have one:
-// the person, or a photo of the day or the trip it is about. A tap opens the row in place: what it comes from, and what I
-// can do with it, which is to plan something for that day, or to go and see where it began.
+// the person, or a photo of the day or the trip it is about. Under it one line from the last time (core/lasttime.ts): what I
+// wrote that day, or on that birthday a year ago. A tap opens the row in place: what it comes from, those times with my words
+// and photos of them, and what I can do with it, which is to plan something for that day, or to go and see where it began.
 
 import { useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { badge, mostOf, onDay, weekdayOf, type Kind, type Sure } from '../../core/coming.ts';
-import { count } from '../../core/dates.ts';
+import { count, span, when } from '../../core/dates.ts';
+import type { Memory, Then } from '../../core/lasttime.ts';
 import type { Life } from '../../core/life.ts';
 import { shortName } from '../../core/person.ts';
-import { tripCover, tripPhotoIds } from '../../core/story.ts';
+import { shorten, tripCover } from '../../core/story.ts';
 import { goTo } from '../go';
 import { Avatar, Button, DateBadge, Group, Icon, IconTile, T, Thumb, type IconName } from '../kit';
 import { useLife } from '../LifeContext';
@@ -22,55 +24,62 @@ const ICON: Record<Kind, [IconName, Hue]> = {
 };
 const SIZE = 44;
 
-/** The photos of what a date is about: the trip's own, or the ones of that very day. */
-function usePhotosOf(): (date: Sure) => { cover: string | null; ids: string[]; set?: string } {
+/** The photo of what a date is about: one of the trip's own, or of that very day. */
+function useCoverOf(): (date: Sure) => string | null {
   const { life, photos } = useLife();
   return (date) => {
-    if (!life || date.birthday || date.plan || !date.from) return { cover: null, ids: [] };
+    if (!life || date.birthday || date.plan || !date.from) return null;
     const trip = date.trip ? life.trips.find(({ start }) => start === date.trip) : null;
-    if (trip) {
-      const photoOf = (id: string) => photos.get(id);
-      return { cover: tripCover(trip, life.months, photoOf), ids: spread(tripPhotoIds(trip, life.months, photoOf)), set: `trip:${trip.start}` };
-    }
+    if (trip) return tripCover(trip, life.months, (id) => photos.get(id));
     const ids = life.photosByDay.get(date.from) ?? [];
-    return { cover: ids[Math.floor(ids.length / 2)] ?? null, ids: spread(ids), set: `day:${date.from}` };
+    return ids[Math.floor(ids.length / 2)] ?? null;
   };
 }
-/** Four of many, from the first to the last. */
-const spread = (ids: string[]) => (ids.length <= 4 ? ids : [0, 1, 2, 3].map((n) => ids[Math.round((n * (ids.length - 1)) / 3)]));
 
-/** The dates of one month, or the plans for the whole year. `name` says which in "Show all 14 dates in March". */
-export function Dates({ dates: every, year, name }: { dates: Sure[]; year: string; name: string }) {
+type Dated = {
+  dates: Sure[];
+  year: string;
+  /** which dates, in "Show all 14 dates in March" */
+  name: string;
+  /** the line of each closed row, by the date's key */
+  memories: Map<string, Memory>;
+  /** the times before, for a row that is open */
+  before: (date: Sure) => Then[];
+};
+
+/** The dates of one month, or the plans for the whole year. */
+export function Dates({ dates: every, year, name, memories, before }: Dated) {
   const [open, setOpen] = useState<string | null>(null);
   const [all, setAll] = useState(false);
   const most = mostOf(every);
   const folds = most.length < every.length;
   const dates = all ? every : most;
   const { life, today } = useLife();
-  const photosOf = usePhotosOf();
+  const coverOf = useCoverOf();
   const c = useColors();
   return (
     <Group>
       {dates.map((date, i) => {
         const on = open === date.key;
-        const { cover, ids, set } = photosOf(date);
+        const memory = memories.get(date.key);
+        const times = on ? before(date) : [];
         return (
           <View key={date.key} style={{ borderBottomWidth: i === dates.length - 1 && !folds ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line }}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`${date.text}. ${onDay(date, year)}`}
+              accessibilityLabel={`${date.text}. ${onDay(date, year)}${memory ? `. ${memory.whole}` : ''}`}
               accessibilityHint={on ? undefined : 'Shows where it comes from, and a way to plan something'}
               accessibilityState={{ expanded: on }}
               aria-expanded={on}
               onPress={() => setOpen(on ? null : date.key)}
               style={({ pressed }) => ({ backgroundColor: pressed ? c.field : 'transparent' })}
             >
-              <Line date={date} year={year} cover={cover} open={on} />
+              <Line date={date} year={year} cover={coverOf(date)} memory={on ? undefined : memory} open={on} />
             </Pressable>
             {on ? (
               <View style={styles.more}>
                 {date.why ? <T kind="small" soft>{date.why}</T> : null}
-                <Strip ids={ids} set={set} />
+                {times.length ? <View style={styles.times}>{times.map((then) => <Before key={then.day} then={then} known={date.why} />)}</View> : null}
                 {date.plan ? (
                   <Button title="Change my plan" icon="note" kind="outline" onPress={() => goTo({ pathname: '/note', params: { id: date.note! } })} />
                 ) : (
@@ -99,7 +108,31 @@ function Where({ date: { person, trip, from }, life }: { date: Sure; life: Life 
   return null;
 }
 
-function Line({ date, year, cover, open }: { date: Sure; year: string; cover: string | null; open: boolean }) {
+const LONG = 260; // letters of one line of mine here; the day's page has all of it
+/** One time before: its date, what I wrote then and where, and a few photos. A tap opens that day, or that trip. `known` is
+ * what the row says it comes from: a date it begins with isn't said again. */
+function Before({ then: { day, until, lines, photoIds }, known }: { then: Then; known: string }) {
+  const c = useColors();
+  const at = until ? span(day, until) : when(day);
+  const open = () => goTo(until ? { pathname: '/trip/[id]', params: { id: day } } : { pathname: '/day/[day]', params: { day } });
+  return (
+    <View style={{ gap: 8 }}>
+      <Pressable accessibilityRole="button" accessibilityHint={until ? 'Opens that trip' : 'Opens that day'} onPress={open} style={({ pressed }) => ({ gap: 6, opacity: pressed ? 0.6 : 1 })}>
+        {known.startsWith(at) ? null : <T kind="small" style={{ fontWeight: '600', color: c.accent }}>{at}</T>}
+        {lines.map((line) => (
+          <View key={line.key} style={{ gap: 1 }}>
+            <T kind="small">{`“${shorten(line.text, LONG)}”`}</T>
+            <T kind="tiny" soft>{line.day === day && !until ? line.from : `${line.from}, ${when(line.day)}`}</T>
+          </View>
+        ))}
+      </Pressable>
+      <Strip ids={photoIds} set={until ? `trip:${day}` : `day:${day}`} />
+    </View>
+  );
+}
+
+const LARGE_TEXT = 1.2; // from here on the words stand under the date, and so does the line from the last time
+function Line({ date, year, cover, memory, open }: { date: Sure; year: string; cover: string | null; memory?: Memory; open: boolean }) {
   const c = useColors();
   const { fontScale } = useWindowDimensions();
   const { photos, source } = useLife();
@@ -127,13 +160,16 @@ function Line({ date, year, cover, open }: { date: Sure; year: string; cover: st
           <Icon name="chevron" size={13} color={c.faint} />
         </View>
       </View>
+      {memory ? <T kind="small" soft style={{ flexBasis: '100%', paddingLeft: fontScale < LARGE_TEXT ? styles.date.width + styles.row.columnGap : 0 }}>{memory.short}</T> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14, rowGap: 8, paddingHorizontal: 14, paddingVertical: 11 },
+  date: { width: 48 },
   words: { flexGrow: 1, flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: SIZE },
   more: { paddingHorizontal: 16, paddingBottom: 14, gap: 10 },
+  times: { gap: 14, paddingBottom: 6 },
   all: { minHeight: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 14 },
 });
