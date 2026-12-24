@@ -34,6 +34,7 @@ import { aboutLiving, atOnce, known, type Titles, type Told } from './known.ts';
 import { isEveryday, namedPlainly } from './meant.ts';
 import { mentions, shortName } from './person.ts';
 import { askedOfMe, canSay, formsOf, them } from './whose.ts';
+import type { LookedBack } from './lookback.ts';
 import type { Held, Surprise } from './surprise.ts';
 import * as ru from './words.ts';
 
@@ -74,6 +75,8 @@ export type LeadLife = {
   came?: () => KeptSoFar | null;
   /** the months my digital self didn't see coming, of these months or of all (surprise.ts) */
   surprised?: (from?: string, until?: string) => Surprise[];
+  /** what it would have said about the last month and the last year that are over (lookback.ts) */
+  back?: () => LookedBack | null;
   /** one month held against the year before it */
   heldUp?: (month: string) => Held;
   /** an Android phone, for the words about its backup (theapp.ts) */

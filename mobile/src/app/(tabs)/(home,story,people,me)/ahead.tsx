@@ -9,13 +9,15 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import {
-  aroundWords, bigWords, called, cameTrue, chanceWords, COUNTED, fairWords, goingOn, guessingDay, guessWords, howMany, keptFor, keptWords,
-  lookAhead, lowWords, monthly, monthOver, monthsKept, overWords, NEEDED, outOfTen, soFar, stayed, stayedWords, WITHOUT_IT, yearAhead, yearShown, yearsToShow, type Ahead, type Fair, type Guess, type What,
+  aroundWords, bigWords, called, chanceWords, COUNTED, fairWords, goingOn, guessingDay, guessWords, howMany, keptFor, keptWords,
+  lookAhead, lowWords, monthly, monthOver, monthsKept, outcome, overWords, NEEDED, outOfTen, soFar, stayed, stayedWords, WITHOUT_IT, yearAhead, yearShown, yearsToShow, type Ahead, type Fair, type Guess, type Outcome, type What,
 } from '../../../core/ahead.ts';
 import { MONTH_NAMES, SHORT, monthTitle, thousands, when } from '../../../core/dates.ts';
 import type { Life } from '../../../core/life.ts';
+import { aboutWhat, backWords, lookBack, partTitle, stayedThen, thenWords, type LookedBack } from '../../../core/lookback.ts';
 import { mineKey } from '../../../core/mine.ts';
 import { lately, muchWords, underIt, type Surprise } from '../../../core/surprise.ts';
+import { speaksToday } from '../../../core/thisday.ts';
 import { goTo } from '../../../ui/go';
 import { Button, Card, Icon, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
@@ -37,9 +39,13 @@ export default function MyYearAhead() {
   const kept = useMemo(() => keptFor(mine, year), [mine, year]);
   const unseen = useMemo(() => (life ? lately(life, files, mine, day) : []), [life, files, mine, day]);
   const [fresh, setFresh] = useState<Ahead | null>(null);
+  const [back, setBack] = useState<LookedBack | null>(null); // what it would have said before, while nothing I kept can be told
   useEffect(() => {
-    if (!life || kept) return undefined;
-    const wait = setTimeout(() => setFresh(lookAhead(life, files, mine, day, ends)), 0);
+    if (!life) return undefined;
+    const wait = setTimeout(() => {
+      setBack(lookBack(life, files, mine, day, ends));
+      if (!kept) setFresh(lookAhead(life, files, mine, day, ends));
+    }, 0);
     return () => clearTimeout(wait);
   }, [life, files, ends, mine, day, kept]);
   // the single months I have guesses for: one kept with the year, and one kept before each month after it
@@ -71,7 +77,7 @@ export default function MyYearAhead() {
       </Screen>
     );
   }
-  const came = (guess: Guess) => (kept ? cameTrue(guess, life, files, day, ends) : null);
+  const came = (guess: Guess): Outcome => (kept ? outcome(guess, life, files, day, ends, (name) => speaksToday(mine, name)) : { was: null, told: null });
   const people = ahead.stay?.people ?? [];
   const low = ahead.stay && people.length ? lowWords(ahead.stay) : null;
   const before = stayedWords(ahead.stay?.all);
@@ -87,8 +93,9 @@ export default function MyYearAhead() {
   const monthName = MONTH_NAMES[Number((shown?.month ?? ahead.month).slice(5, 7)) - 1];
 
   const later = months.filter((one) => one.month !== ahead.month).flatMap((one) => one.guesses); // kept after the year's, month by month
+  const results = [...[...ahead.guesses, ...later].map((guess) => came(guess).was), ...people.map(({ name }) => (kept ? stayed(name, year, life, day, ends) : null))];
   // how the month shown went, once it is over
-  const known = (shown?.guesses ?? []).map(came).filter((was) => was !== null);
+  const known = (shown?.guesses ?? []).map((guess) => came(guess).was).filter((was) => was !== null);
   const went = shown && shown.month < day.slice(0, 7) && known.length ? `${overWords({ month: shown.month, right: known.filter(Boolean).length, of: known.length })}.` : '';
   // one month: the guesses about it, and how much of everything; first on the page when I came for that month
   const here = !!asked && months.some((one) => one.month === asked);
@@ -125,7 +132,7 @@ export default function MyYearAhead() {
                 <Big small>{bigWords(guess, life.people)}</Big>
                 <Dots score={guess.score} />
                 <T kind="tiny" soft>{guess.kind === 'year' ? `${thousands(guess.past)} in my last 12 months` : guess.kind === 'than' ? `it was ${thousands(guess.before)}` : 'or more'}</T>
-                <Came was={came(guess)} />
+                <Came how={came(guess)} />
               </View>
             ))}
           </View>
@@ -152,7 +159,7 @@ export default function MyYearAhead() {
         <Card tint="note">
           <T kind="subheading">{`Kept on ${when(kept.on)}`}</T>
           <T kind="small">
-            {`${soFar([...ahead.guesses.map(came), ...later.map(came), ...people.map(({ name }) => stayed(name, year, life, day, ends))])} Newer chats, photos and steps open the rest.${day.slice(0, 7) < `${year}-12` ? ' Before each month begins, my digital self adds its guesses about it.' : ''}`}
+            {`${soFar(results)} Newer chats, photos and steps open the rest.${day.slice(0, 7) < `${year}-12` ? ' Before each month begins, my digital self adds its guesses about it.' : ''}`}
           </T>
         </Card>
       ) : (
@@ -161,6 +168,8 @@ export default function MyYearAhead() {
           <Button title="Keep these guesses" icon="lock" onPress={() => setMine(mineKey.ahead(year), keptWords(ahead, day))} />
         </Card>
       )}
+
+      {back && results.every((was) => was === null) ? <Before back={back} people={life.people} /> : null}
 
       {here ? aMonth : null}
 
@@ -260,7 +269,37 @@ function Unseen({ months, people }: { months: Surprise[]; people: Life['people']
   );
 }
 
-const cameWords = (was: boolean | null) => (was === null ? '' : was ? ' It happened.' : " It didn't happen.");
+const cameWords = ({ was, told }: Outcome) => `${was === null ? '' : was ? ' It happened.' : " It didn't happen."}${told ? ` ${told}` : ''}`;
+
+/** What it would have said about the last month and the last year that are over, and how that went: one row with the
+ * count on it, closed at first. */
+function Before({ back, people }: { back: LookedBack; people: Life['people'] }) {
+  const c = useColors();
+  return (
+    <Fold icon="time" tint="time" title="What it would have said before" detail={`About ${aboutWhat(back.parts)}: ${backWords(back.parts).toLowerCase()}`}>
+      {back.parts.map((part) => (
+        <Card key={part.about} style={{ gap: 12 }}>
+          <T kind="subheading" header>{partTitle(part)}</T>
+          {part.guesses.map((one) => {
+            const words = thenWords(one, part.about, people);
+            return (
+              <View key={words} accessible accessibilityLabel={`${words}${cameWords(one)}`} style={{ flexDirection: 'row', gap: 10 }}>
+                <View style={{ paddingTop: 3 }}>
+                  <Icon name={one.was ? 'check' : 'close'} size={13} color={one.was ? c.accent : c.soft} />
+                </View>
+                <View style={{ flex: 1, gap: 1 }}>
+                  <T kind="small">{words}</T>
+                  {one.told ? <T kind="small" soft>{one.told}</T> : null}
+                </View>
+              </View>
+            );
+          })}
+          {part.about === back.people?.year ? <T kind="small">{stayedThen(back)}</T> : null}
+        </Card>
+      ))}
+    </Fold>
+  );
+}
 
 /** The large word of a guess, in the app's own color. */
 function Big({ children, small }: { children: ReactNode; small?: boolean }) {
@@ -281,19 +320,19 @@ function Dots({ score }: { score: Fair }) {
   );
 }
 
-/** Whether a kept guess came true, once it is known. */
-function Came({ was }: { was: boolean | null }) {
+/** Whether a kept guess came true, once it is known, and what it turned out to be. A year that goes on says how far it is. */
+function Came({ how: { was, told } }: { how: Outcome }) {
   const c = useColors();
-  if (was === null) return null;
+  if (was === null) return told ? <T kind="small" soft>{told}</T> : null;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
       <Icon name={was ? 'check' : 'close'} size={12} color={was ? c.accent : c.soft} />
-      <T kind="small" style={{ fontWeight: '600', flexShrink: 1 }}>{was ? 'It happened' : "It didn't"}</T>
+      <T kind="small" style={{ fontWeight: '600', flexShrink: 1 }}>{told ?? (was ? 'It happened' : "It didn't")}</T>
     </View>
   );
 }
 
-function OneGuess({ over, big, words, score, yearly, came }: { over?: string; big: string; words: string; score: Fair; yearly?: boolean; came: boolean | null }) {
+function OneGuess({ over, big, words, score, yearly, came }: { over?: string; big: string; words: string; score: Fair; yearly?: boolean; came: Outcome }) {
   return (
     <Card>
       <View accessible accessibilityLabel={`${over ? `${over}. ` : ''}${words} ${fairWords(score, yearly)}.${cameWords(came)}`} style={{ gap: 5 }}>
@@ -304,7 +343,7 @@ function OneGuess({ over, big, words, score, yearly, came }: { over?: string; bi
           <Dots score={score} />
           <T kind="tiny" soft>{fairWords(score, yearly)}</T>
         </View>
-        <Came was={came} />
+        <Came how={came} />
       </View>
     </Card>
   );

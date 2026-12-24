@@ -13,6 +13,7 @@ import { aboutFuture, elsewhere } from './future.ts';
 import { ageThen, titlesOf } from './known.ts';
 import { lead, leadAtOnce, type LeadLife, type Reply } from './lead.ts';
 import type { Life, Note } from './life.ts';
+import { lookBack, type LookedBack } from './lookback.ts';
 import { keptKinds } from './me.ts';
 import { asMeant, namedPlainly, pointing } from './meant.ts';
 import type { Mine } from './mine.ts';
@@ -83,6 +84,7 @@ export function lifeToAsk({ life, files, notes, mine, today, name, records, pair
     byYear.set(year, ahead);
     return ahead;
   };
+  let looked: LookedBack | null | undefined;
   const byMonth = new Map<string, Guess[]>();
   const guessedAt = (month: string) => {
     const had = byMonth.get(month);
@@ -98,6 +100,7 @@ export function lifeToAsk({ life, files, notes, mine, today, name, records, pair
     coming: (from, until) => upcoming(life, from, Infinity, myMessages(files), files.me, undefined, mine, until).filter(({ plan }) => !plan),
     guessFrom,
     came: () => keptSoFar(mine, life, files, guessFrom, ends),
+    back: () => (looked === undefined ? (looked = lookBack(life, files, mine, guessFrom, ends)) : looked),
     kept: () => keptKinds(life),
     dayOf: (day) => dayView(life, files, day, today, placeOf),
     days: () => daysWithSomething(life, files, today, mine),
