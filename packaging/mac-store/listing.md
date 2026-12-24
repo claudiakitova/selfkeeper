@@ -59,7 +59,7 @@ App Store Connect → the version → App Review Information → Notes. Apple al
 >
 > MESSAGES, CONTACTS, IPHONE BACKUPS: read only after the person presses "Copy" or "Find backups" and opens each folder in the system's window. The app copies them into the person's own folder and never changes the originals. Contacts are the second window after "Copy". They only put names on the messages, and with Cancel the messages are copied without names. The app doesn't ask for Full Disk Access.
 >
-> FACE DATA: the app looks for faces only when the person presses "Find faces", with models that are inside the app. For each face it keeps a small picture, numbers that describe it, and the name the person types. They only group photos by person, and typed names appear on the person's page. All of it stays in the app's container on this Mac, is never sent or shared, and is kept until "Delete all faces", beside "Find faces".
+> FACE DATA: the app looks for faces only when the person presses "Find faces", with models that are inside the app. For each face it keeps a small picture, numbers that describe it, and the name the person types. They are used only to group photos by person. All of it stays in the app's container on this Mac, is never sent or shared, and is kept until the person presses "Delete all faces", beside "Find faces". The page the person saves also shows the names they typed.
 >
 > The names of services only say whose files the app can read. It never signs in to them: "Open" shows the service's own page in the browser.
 
