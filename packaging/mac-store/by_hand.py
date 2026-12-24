@@ -65,6 +65,17 @@ def ready_safari():
     return subprocess.run(["defaults", "read", "com.apple.Safari", name], capture_output=True, text=True).stdout.strip() == "1"
 
 
+def ready_windows():
+    """GitHub's Mac with macOS 27 is a virtual one that draws no web page in any app, not in Safari and not in the smallest possible
+    app from Apple's own parts, until this setting is on for all apps (tools/safari/draw.py). Only this test sets it, never Selfkeeper,
+    so what a real Mac with macOS 27 draws without it isn't tested here."""
+    version = subprocess.run(["sw_vers", "-productVersion"], capture_output=True, text=True, check=True).stdout.strip()
+    if int(version.split(".")[0]) < 27:
+        return f"macOS {version}, web pages are drawn without a setting"
+    subprocess.run(["defaults", "write", "-g", "WebKitDebugAcceleratedDrawingEnabled", "-bool", "false"], check=True)
+    return f"macOS {version}, with a setting for drawing web pages that only this test uses"
+
+
 # ---------- the made-up home folder ----------
 
 def prepare():
@@ -289,6 +300,7 @@ def reopen():
 
 
 drawn = {}  # how many greys each window shows, see "draws the words in its windows"
+say(ready_windows())
 say(f"Safari is ready, with its setting for drawing: {ready_safari()}")
 kept = prepare()
 before_all = originals()
