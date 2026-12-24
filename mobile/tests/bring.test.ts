@@ -45,8 +45,8 @@ test('after the first time, since the last one, and not again within the hour', 
   assert.equal(days(roads, 'messages', NOW + 5 * DAY), 6);
   // I ask myself: at once
   assert.equal(days(go(roads, 'messages', NOW + 120_000), 'messages', NOW + 120_000), 2);
-  // a run that was asked for nothing says nothing
-  assert.equal(handedOver(roads, runOf(`messages-0-${NOW + 90_000}.txt`), NOTHING_HANDED, 0, NOW + 90_000, NOW), roads);
+  // a run that was asked for nothing, and came while I wasn't in the app, says nothing
+  assert.equal(handedOver(roads, runOf(`messages-0-${NOW + 90_000}.txt`), NOTHING_HANDED, 0, NOW + 90_000, Infinity), roads);
 });
 
 test('a run I did not start, while the app is open, ran by itself; one from the Shortcuts app did not', () => {
@@ -59,6 +59,20 @@ test('a run I did not start, while the app is open, ran by itself; one from the 
   assert.equal(handedOver(go(had, 'notes'), run, NOTHING_HANDED, 0, NOW, NOW - 4000).messages.own, false);
   assert.equal(handedOver(had, run, NOTHING_HANDED, 0, NOW, Infinity).messages.own, false, 'the app was behind another one');
   assert.equal(go({ ...had, messages: { ...had.messages, own: true } }, 'messages').messages.own, false, 'I had to do it myself');
+});
+
+test('the automation shows at once that it is on, also when there is nothing new', () => {
+  const had: Roads = { ...NO_ROADS, messages: { ...NO_ROAD, from: at(30), at: at(0.01) } };
+  assert.equal(days(had, 'messages', NOW), 0, 'within the hour it is asked for nothing');
+  const nothing = runOf(`messages-0-${NOW}.txt`);
+  const on = handedOver(had, nothing, NOTHING_HANDED, 0, NOW, NOW - 4000);
+  assert.deepEqual(on, { ...had, messages: { ...had.messages, own: true } });
+  assert.equal(rowOf('messages', on.messages, 40, '2026-12-23').detail, 'New ones come in by themselves');
+  assert.equal(handedOver(on, nothing, NOTHING_HANDED, 0, NOW, NOW - 4000), on, 'and says so once');
+  assert.equal(handedOver(had, nothing, NOTHING_HANDED, 0, NOW, Infinity), had, 'the end of a run I started, behind the Shortcuts app');
+  const asked = go(had, 'messages');
+  assert.equal(handedOver(asked, nothing, NOTHING_HANDED, 0, NOW, NOW - 4000), asked);
+  assert.equal(handedOver(NO_ROADS, nothing, NOTHING_HANDED, 0, NOW, NOW - 4000), NO_ROADS, 'I never brought any');
 });
 
 test('a shortcut of my own, which never asked, counts for what is in it', () => {

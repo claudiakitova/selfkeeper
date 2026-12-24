@@ -137,21 +137,28 @@ function further(road: Road, start: number, end: number, full: boolean): Road {
   };
 }
 
+/** Whether a run came that I didn't start, while the app was open (`open` is since when, Infinity while it isn't): the
+ * automation is on, also when there was nothing new to bring. One I start for my notes looks for messages too, so it
+ * counts as started for both. */
+export const byItself = (roads: Roads, run: Run, open: number): boolean => !!run.kind && run.at !== null && run.at >= open && !KINDS.some((kind) => roads[kind].started);
+
 /** The roads after a run. `came` is what could be read in it, `n` how many things there were in it at all, `open` since
- * when the app is on the screen (Infinity while it isn't): a run that came then, and that I didn't start, ran by itself.
- * One I start for my notes brings what is new in my messages too, so it counts as started for both. */
+ * when the app is on the screen. */
 export function handedOver(roads: Roads, run: Run, came: FromShortcuts, n: number, now: number, open: number): Roads {
   const found = KINDS.filter((kind) => came[kind].length);
-  // it was asked for nothing, and brought nothing. Two runs at once can take each other's answers: what is in it counts
-  if (run.days === 0 && !found.some((kind) => roads[kind].started)) return roads;
   const at = Math.min(run.at ?? now, now);
+  // it was asked for nothing, and brought nothing. Two runs at once can take each other's answers: what is in it counts
+  if (run.days === 0 && !found.some((kind) => roads[kind].started)) {
+    const road = run.kind && byItself(roads, run, open) ? roads[run.kind] : null;
+    return road?.at && !road.own ? { ...roads, [run.kind!]: { ...road, own: true } } : roads;
+  }
   const kinds = run.kind && !(found.length && !found.includes(run.kind)) ? [run.kind] : found;
   // something came, and nothing in it is a message or a note
   if (!found.length && n) {
     const kind = run.kind ?? KINDS.find((one) => roads[one].started) ?? 'messages';
     return { ...roads, [kind]: { ...roads[kind], started: 0, end: 'unread', said: '', going: false } };
   }
-  const mine = KINDS.some((kind) => roads[kind].started);
+  const own = byItself(roads, run, open);
   const out = { ...roads };
   for (const kind of kinds) {
     const road = roads[kind];
@@ -172,7 +179,7 @@ export function handedOver(roads: Roads, run: Run, came: FromShortcuts, n: numbe
       since: 0,
       end: null,
       said: '',
-      own: !mine && !!run.kind && at >= open,
+      own,
     };
   }
   return out;
