@@ -8,7 +8,7 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { badge, mostOf, onDay, weekdayOf, type Kind, type Sure } from '../../core/coming.ts';
 import { count, span, when } from '../../core/dates.ts';
-import type { Memory, Then } from '../../core/lasttime.ts';
+import type { Memory, MonthLine, Then } from '../../core/lasttime.ts';
 import type { Life } from '../../core/life.ts';
 import { shortName } from '../../core/person.ts';
 import { shorten, tripCover } from '../../core/story.ts';
@@ -131,6 +131,29 @@ function Before({ then: { day, until, lines, photoIds }, known }: { then: Then; 
   );
 }
 
+/** A month with no date in it: one line from the same month of an earlier year. It has happened, so it has no calendar page and
+ * no card, and it says its day first, the year with it. A tap opens that day. */
+export function Once({ line: { day, short, whole, photoId } }: { line: MonthLine }) {
+  const c = useColors();
+  const { photos, source } = useLife();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${when(day)}. ${whole}`}
+      accessibilityHint="Opens that day"
+      onPress={() => goTo({ pathname: '/day/[day]', params: { day } })}
+      style={({ pressed }) => [styles.once, { opacity: pressed ? 0.6 : 1 }]}
+    >
+      <View style={{ flex: 1, gap: 2 }}>
+        <T kind="tiny" style={{ fontWeight: '600', color: c.accent }}>{when(day)}</T>
+        <T kind="small" soft>{short}</T>
+      </View>
+      {photoId ? <Thumb id={photoId} size={SIZE} radius={11} sample={source === 'sample'} place={photos.get(photoId)?.place} /> : null}
+      <Icon name="chevron" size={13} color={c.faint} />
+    </Pressable>
+  );
+}
+
 const LARGE_TEXT = 1.2; // from here on the words stand under the date, and so does the line from the last time
 function Line({ date, year, cover, memory, open }: { date: Sure; year: string; cover: string | null; memory?: Memory; open: boolean }) {
   const c = useColors();
@@ -171,5 +194,6 @@ const styles = StyleSheet.create({
   words: { flexGrow: 1, flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: SIZE },
   more: { paddingHorizontal: 16, paddingBottom: 14, gap: 10 },
   times: { gap: 14, paddingBottom: 6 },
+  once: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingRight: 14 },
   all: { minHeight: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 14 },
 });

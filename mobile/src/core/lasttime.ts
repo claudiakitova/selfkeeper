@@ -1,8 +1,8 @@
 // How it went last time, for My 2027 (coming.ts). Under a date stands what my own data has from the time it goes back to:
 // for a birthday that day in the years before, for "Three years since I adopted Pixel" the day she came, for a trip what I
-// wrote on it, for a job its first month, and for a plan or a line of my calendar the last time something like it was there. It
-// is my own words, what someone and I wrote to each other about it, or where I was. Nothing is made of them, and when there is
-// nothing, nothing is said.
+// wrote on it, for a job its first month, and for a plan or a line of my calendar the last time something like it was there. A
+// month that has no date gets one line from the same month of an earlier year. It is my own words, what someone and I wrote to
+// each other about it, or where I was. Nothing is made of them, and when there is nothing, nothing is said.
 //
 // The rules are the ones of the dates themselves (coming.ts: fine, isOver): nothing hard, nobody who has died or whom I keep
 // out of Today, no time I handle with care. Nor what the row says already, small talk, or one thing twice on a page.
@@ -18,7 +18,7 @@ import type { Life } from './life.ts';
 import { mineKey, said } from './mine.ts';
 import { wordOf } from './names.ts';
 import { whoIn } from './over.ts';
-import { warmth } from './people.ts';
+import { dayLines, warmth } from './people.ts';
 import { namesOneOf, shortName } from './person.ts';
 import type { Trip } from './places.ts';
 import type { FileLife } from './readers.ts';
@@ -109,6 +109,9 @@ function found({ day, kind, from }: Words, text: string, about: boolean, more = 
 /** The same thing said twice: one has the other in it. */
 const same = (a: string, b: string) => a === b || (Math.min(a.length, b.length) >= 8 && (a.includes(b) || b.includes(a)));
 
+/** A line as one sentence, so that a name at its beginning is seen as a name too: "Rex ate my shoe". */
+const asOne = (text: string) => `… ${text.replace(/[.!?:\n]+/gu, ',')}`;
+
 /** The lines that may come up by themselves, the best first, none twice. `had` was told before, and `title` is what the row
  * says already: a line that says it and more may come. */
 function pick(known: Known, lines: Found[], most: number, had_: string[] = [], title = ''): Found[] {
@@ -117,7 +120,7 @@ function pick(known: Known, lines: Found[], most: number, had_: string[] = [], t
   for (const line of [...lines].sort((a, b) => b.worth - a.worth || (a.day > b.day ? -1 : a.day < b.day ? 1 : 0))) {
     if (out.length === most) break;
     const low = letters(line.text);
-    if (low.length < 2 || title.includes(low) || had.some((one) => same(one, low)) || !fine(known.mine, line.text) || isOver(known, line.day, line.text)) continue;
+    if (low.length < 2 || title.includes(low) || had.some((one) => same(one, low)) || !fine(known.mine, line.text) || isOver(known, line.day, line.text) || isOver(known, line.day, asOne(line.text))) continue;
     had.push(low);
     out.push(line);
   }
@@ -512,13 +515,84 @@ export function memoryOf(known: KnownThen, date: Sure, used: string[] = []): Mem
   return null;
 }
 
+// ---------- a month with no date in it ----------
+
+/** One line from the same month of an earlier year. `short` has no day in it: the page says `day` before it. */
+export type MonthLine = Memory & { photoId: string | null };
+
+const OF_ME = /(?<!\p{L})(?:i|i['’](?:m|ve|ll|d)|me|my|we|we['’](?:re|ve|ll|d)|us|our|я|мы|мне|меня|мной|нам|нас|нами|мо(?:й|я|ё|е|и|ей|его|ему|им|их|ю)|наш\p{L}*)(?!\p{L})/iu;
+/** A list, a reply to someone or somebody else's words with their name under them: none of it is a line of mine. */
+const NOT_A_LINE = /^(?:rt )?@|^(?:[-•*+]|\d+[.)])\s|\n[^\n]*\n|[©:]\s*$|©|(?:^|\s)[-–\u2014]\s*\p{Lu}\p{L}+(?:\s\p{Lu}[\p{L}.]*)*\s*$|^(?:buy|call|pay|send|check|book|remind|todo|to do|купить|позвонить|оплатить|отправить|записаться|забрать|проверить|сделать|написать)(?!\p{L})/iu;
+/** What is written every evening and every year, however warm it is. */
+const A_WISH = /^(?:good (?:night|morning|evening)|sweet dreams|sleep well|happy |merry |congrat|thank|спокойной|доброе утро|добрый вечер|сладких|с дн[её]м|с новым|с праздник|поздравля|спасибо)/iu;
+const mostlyNumbers = (text: string) => (text.match(/\d/gu)?.length ?? 0) * 5 > text.length;
+/** How well a line of mine stands for a whole month: said about me, a whole sentence, and short enough to be read at once. */
+const standing = (text: string) => (OF_ME.test(text) ? 1.5 : 0) + (/^[\p{Lu}\p{N}“"«]/u.test(text) && /[.!…)”»"]$/u.test(text) ? 1 : 0) + (text.length <= FITS ? 1 : 0) - (text.endsWith('?') ? 1.5 : 0);
+/** What I wrote on the day itself says more of a month than the name of what happened in it. */
+const OF_A_MONTH: Record<Kind, number> = { ...BASE, diary: 4.5, post: 4, story: 3.5, note: 3, kept: 1 };
+const A_YEAR = 0.05; // what a line loses for each year it is older
+const SAME_YEAR = 0.8; // and for each month of the page that has a line of that year already: they are from all my years
+const LOOKED_AT = 40; // of a month in all years only the most promising lines are read closely
+
+/** The best line of mine from this month in an earlier year, then the warmest thing someone wrote me in it, then where I was
+ * away from home with my camera. */
+function monthLine(known: KnownThen, month: string, used: string[], years: string[]): MonthLine | null {
+  const { life, files, mine, today } = known;
+  const [rest, last] = [month.slice(4), Number(month.slice(0, 4)) - 1];
+  const ago = (day: string) => (last - Number(day.slice(0, 4))) * A_YEAR + years.filter((year) => day.startsWith(year)).length * SAME_YEAR;
+  const mineToo = dayLines(mine).filter(({ day }) => day.slice(4, 7) === rest).map(({ day, text }): Words => ({ day, kind: 'line', from: 'my line', title: '', text }));
+  const all: { one: Words; first: number }[] = [];
+  for (let year = last; year >= Math.min(index(life).first, Number(mineToo[0]?.day.slice(0, 4) ?? 9999)); year -= 1) {
+    const at = `${year}${rest}`;
+    if (inCare(mine, at)) continue;
+    for (const one of [...(index(life).months.get(at) ?? []), ...mineToo.filter(({ day }) => day.startsWith(at))]) {
+      const letters_ = one.title.length + one.text.length;
+      if (one.kind === 'calendar' || one.day.length !== 10 || one.day >= today || letters_ < 15) continue;
+      all.push({ one, first: OF_A_MONTH[one.kind] + (letters_ >= 30 && letters_ <= 180 ? 3 : 0) - ago(one.day) });
+    }
+  }
+  const lines = all.sort((a, b) => b.first - a.first).slice(0, LOOKED_AT).flatMap(({ one }): Found[] => {
+    const text = told(one);
+    if (wordsIn(text.slice(0, 200)).length < 4 || NOT_A_LINE.test(one.text.trim()) || mostlyNumbers(text)) return [];
+    return [found(one, text, true, OF_A_MONTH[one.kind] - BASE[one.kind] + standing(text) - ago(one.day))];
+  });
+  const line = (day: string, by: string, text: string): MonthLine => ({ day, short: `${by}“${inFew(text, FITS - by.length)}”`, whole: `${by}“${text}”`, photoId: photosOn(life, day)[0] ?? null });
+  const [best] = pick(known, lines, 1, used);
+  if (best) {
+    used.push(letters(best.text));
+    return line(best.day, '', best.text);
+  }
+  const warm = files.replies.flatMap(([answered, person, theirs, , wrote]): Found[] => {
+    const day = wrote ?? answered;
+    if (day.slice(4, 7) !== rest || Number(day.slice(0, 4)) > last || theirs.length < 15 || theirs.length > 160 || inCare(mine, day) || !speaksToday(mine, person)) return [];
+    const [text, score] = [clean(theirs), warmth(theirs)];
+    if (score < 2 || wordsIn(text).length < 5 || A_WISH.test(text)) return [];
+    const who = shortName({ name: person, group: false }, life.people);
+    return [found({ day, kind: 'chat', from: `${who} wrote`, title: '', text: '' }, text, true, Math.min(4, score) - ago(day), who)];
+  });
+  const [kind] = pick(known, warm, 1, used);
+  if (kind) {
+    used.push(letters(kind.text));
+    return line(kind.day, `${kind.by} wrote `, kind.text);
+  }
+  const days = [...life.photosByDay].filter(([day, ids]) => day.slice(4, 7) === rest && Number(day.slice(0, 4)) <= last && ids.length > 2 && !inCare(mine, day)).sort((a, b) => b[1].length - a[1].length || (a[0] < b[0] ? 1 : -1));
+  for (const [day, ids] of days.slice(0, LOOKED_AT)) {
+    const places = awayOn(known, day);
+    if (!places.length) continue;
+    const words = `In ${joined(places)}, ${count(ids.length, 'photo')}`;
+    return { day, short: words, whole: words, photoId: ids[Math.floor(ids.length / 2)] };
+  }
+  return null;
+}
+
 /** What is told first of a page: the day something began has its line before a birthday that has the same one. */
 const ORDER: Sure['kind'][] = ['since', 'friend', 'trip', 'work', 'home', 'yearly', 'birthday', 'plan', 'calendar', 'days'];
 
-/** The lines of a page, nothing said twice: `top` for the date that stands above all others, and `rows` for every row by the
- * date's key. The row of that date gets another line, when there is one. */
-export type Memories = { top: Memory | null; rows: Map<string, Memory> };
-export function memories(known: KnownThen, dates: Sure[], first: Sure | null = null): Memories {
+/** The lines of a page, nothing said twice: `top` for the date that stands above all others, `rows` for every row by the
+ * date's key, and `months` for the `empty` months, which have no date. The row of the first date gets another line, when there
+ * is one. */
+export type Memories = { top: Memory | null; rows: Map<string, Memory>; months: Map<string, MonthLine> };
+export function memories(known: KnownThen, dates: Sure[], first: Sure | null = null, empty: string[] = []): Memories {
   const used: string[] = [];
   const top = first && memoryOf(known, first, used);
   const rows = new Map<string, Memory>();
@@ -527,5 +601,10 @@ export function memories(known: KnownThen, dates: Sure[], first: Sure | null = n
     const memory = memoryOf(known, date, used);
     if (memory && memory.whole !== top?.whole) rows.set(date.key, memory);
   }
-  return { top, rows };
+  const months = new Map<string, MonthLine>();
+  for (const month of empty) {
+    const line = monthLine(known, month, used, [...months.values()].map(({ day }) => day.slice(0, 4)));
+    if (line) months.set(month, line);
+  }
+  return { top, rows, months };
 }
