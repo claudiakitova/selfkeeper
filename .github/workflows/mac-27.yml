@@ -1,6 +1,6 @@
 name: mac-27
 
-# Temporary: uses the newest App Store build by hand on macOS 27 only, without building the app again.
+# Temporary, second try: uses the newest App Store build by hand on macOS 27 only, without building the app again.
 on:
   push:
     branches: [mac-app-store]
