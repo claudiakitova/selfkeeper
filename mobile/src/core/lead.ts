@@ -23,7 +23,7 @@ import { calledNames, phoneOf, theirWords, warmth } from './people.ts';
 import { theirDay, type TheirDay } from './theirday.ts';
 import type { KeptKind } from './me.ts';
 import { aboutTheApp, asksForHelpNow, whatTheyHad } from './theapp.ts';
-import type { Ahead, KeptSoFar } from './ahead.ts';
+import type { Ahead, Guess, KeptSoFar } from './ahead.ts';
 import { readSaid } from './said.ts';
 import type { Pair } from './twin.ts';
 import { kinOf, kinWords } from './kin.ts';
@@ -54,6 +54,8 @@ export type LeadLife = {
   toThem?: () => Pair[];
   /** my digital self's guesses about the year ahead, worked out when a question asks for them (future.ts) */
   guessed?: () => Ahead;
+  /** the same about one month still to come: "2027-02" */
+  guessedAt?: (month: string) => Guess[];
   /** what I was already told when I asked for something I forgot (known.ts: forgotten) */
   told?: Told;
   /** the day the guesses start from, when it isn't today (ahead.ts: guessingDay) */

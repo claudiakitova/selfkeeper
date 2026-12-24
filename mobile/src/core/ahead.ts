@@ -409,6 +409,21 @@ export function lookAhead(life: LifeRead, files: FilesRead, mine: Mine, today: s
   return { year, month, from: chats === null ? null : monthOf(chats), guesses, stay: talk ? staying(talk, year, speaks) : null };
 }
 
+/** Whether a guess is about one month and nothing else. */
+export const monthly = (guess: Guess): boolean => guess.kind === 'first' || guess.kind === 'two' || guess.kind === 'back' || guess.kind === 'least' || guess.kind === 'than';
+
+/** The guesses about one month still to come, from my data as it is today. */
+export function lookAtMonth(life: LifeRead, files: FilesRead, mine: Mine, today: string, month: string): Ahead {
+  const chats = wholeMonth(life, today);
+  const talk = chats === null ? null : talkOf(life, chats);
+  const guesses = talk ? most(talk, month, (name) => speaksToday(mine, name)) : [];
+  for (const what of Object.keys(COUNTED) as What[]) {
+    const values = valuesOf(life, files, what, chats, today);
+    if (values) for (const guess of [least(values, what, month), than(values, what, month)]) if (guess) guesses.push(guess);
+  }
+  return { year: month.slice(0, 4), month, from: chats === null ? null : monthOf(chats), guesses, stay: null };
+}
+
 /** Stands where a round number of photos would name a person. No name has a line break in it. */
 export const PHOTOS = '\nphotos';
 
@@ -502,6 +517,17 @@ export function keptSoFar(mine: Mine, life: LifeRead, files: FilesRead, today: s
   const all = saidUnder(mine, 'ahead:').map(([year]) => keptFor(mine, year)).filter((kept) => kept !== null).sort((a, b) => (a.year < b.year ? 1 : -1))
     .map((kept) => ({ year: kept.year, results: [...kept.guesses.map((guess) => cameTrue(guess, life, files, today)), ...(kept.stay?.people ?? []).map(({ name }) => stayed(name, kept.year, life, today))] }));
   return all.find(({ results }) => results.some((r) => r !== null)) ?? all[0] ?? null;
+}
+
+/** What there is to say today about what comes next (asked.ts): the year's guesses I kept, without what is over by now, and
+ * new ones about the next month when the kept ones are about an earlier one. In March nothing is told about January. */
+export function aheadNow(life: LifeRead, files: FilesRead, mine: Mine, today: string): Ahead {
+  const kept = keptFor(mine, yearShown(mine, today));
+  if (!kept) return lookAhead(life, files, mine, today);
+  const now = today.slice(0, 7);
+  const month = kept.month > now ? kept.month : monthOf(ord(now) + 1);
+  const open = kept.guesses.filter((guess) => guess.at >= today.slice(0, guess.at.length) && !(guess.kind === 'round' && cameTrue(guess, life, files, today) !== null));
+  return { ...kept, month, guesses: month === kept.month ? open : [...open, ...lookAtMonth(life, files, mine, today, month).guesses] };
 }
 
 // ---------- in words ----------

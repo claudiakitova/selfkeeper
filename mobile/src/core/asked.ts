@@ -4,7 +4,7 @@
 
 import { aboutLines, bornYear, draftAbout, fileNotes, myPeopleList, type AboutLine, type Slot } from './about.ts';
 import { answer, asking, type Answer, type Entry } from './ask.ts';
-import { keptFor, keptSoFar, lookAhead, yearShown, type Ahead } from './ahead.ts';
+import { aheadNow, keptSoFar, lookAtMonth, monthly, type Ahead, type Guess } from './ahead.ts';
 import { danger } from './danger.ts';
 import { aboutFuture } from './future.ts';
 import { titlesOf } from './known.ts';
@@ -63,12 +63,22 @@ export function lifeToAsk({ life, files, notes, mine, today, name, records, pair
   // a line my data drafted long ago is said with its time: "In August 2025 I lived in Berlin."
   const say = (line: AboutLine) => (line.mine ? line.text : (drafts[line.slot as Slot]?.then ?? line.text));
   const lines = aboutLines(drafts, mine).sort((a, b) => Number(!!b.mine) - Number(!!a.mine));
-  // the same guesses as on My year ahead: the ones I kept, or new ones, worked out once
+  // the same guesses as on My year ahead: the ones I kept, or new ones, worked out once; and about any other month I ask for
   let ahead: Ahead | null = null;
   let toThem: Pair[] | null = null;
-  const guessed = () => (ahead ??= keptFor(mine, yearShown(mine, guessFrom)) ?? lookAhead(life, files, mine, guessFrom));
+  const guessed = () => (ahead ??= aheadNow(life, files, mine, guessFrom));
+  const byMonth = new Map<string, Guess[]>();
+  const guessedAt = (month: string) => {
+    const had = byMonth.get(month);
+    if (had) return had;
+    const own = guessed().guesses.filter((guess) => monthly(guess) && guess.at === month);
+    const found = own.length ? own : lookAtMonth(life, files, mine, guessFrom, month).guesses;
+    byMonth.set(month, found);
+    return found;
+  };
   return {
     guessed,
+    guessedAt,
     guessFrom,
     came: () => keptSoFar(mine, life, files, guessFrom),
     kept: () => keptKinds(life),
