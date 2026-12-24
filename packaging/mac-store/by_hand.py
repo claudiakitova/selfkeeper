@@ -7,6 +7,7 @@ The mac-store workflow runs it on every build, because nobody has to own a Mac t
 ANSWER="Don't Allow" gives that answer, not Allow, if macOS asks whether the app may look for devices on the local network.
 It puts made-up messages, contacts, an iPhone backup and exports into this Mac's home folder, so it runs only on GitHub.
 """
+import html
 import json
 import os
 import re
@@ -24,12 +25,10 @@ from pathlib import Path
 if not os.environ.get("GITHUB_ACTIONS"):
     sys.exit("This fills the home folder with made-up messages and contacts, so it runs only on GitHub's Macs.")
 
-from AppKit import NSWorkspace  # noqa: E402
-
 import hands  # noqa: E402
 from hands import (  # noqa: E402
     AX, CMD, CTRL, SHIFT, A, App, C, F, Q, Quartz, RETURN, V, W, Z,
-    answer_question, attribute, cancel, choose, click, everything, key, look, size, wait, words, write)
+    answer_question, attribute, cancel, choose, click, everything, in_front, key, look, place, shades, size, wait, words, write)
 
 ROOT = Path(__file__).resolve().parents[2]
 HOME = Path.home()
@@ -41,6 +40,8 @@ PASSWORD = "tree rings, 2026"
 MESSAGES = HOME / "Library" / "Messages"
 CONTACTS = HOME / "Library" / "Application Support" / "AddressBook"
 BACKUPS = HOME / "Library" / "Application Support" / "MobileSync" / "Backup"
+KEPT = HOME / "Library" / "Containers" / "io.github.claudiakitova.selfkeeper" / "Data" / "Library" / "Application Support" / "lifekeeper"
+IRENE = "The made-up life of Irene Brooks"
 MONTH = f"{datetime.now():%Y-%m}"
 hands.PICTURES = PICTURES
 report, started = {}, time.time()
@@ -115,7 +116,46 @@ def said(text, seconds=20):
 
 
 def question():
-    return next(element for element in everything(app.element) if attribute(element, "AXRole") == "AXTextArea")
+    return next(element for element in everything(app.window("Selfkeeper")) if attribute(element, "AXRole") == "AXTextArea")
+
+
+def shows(title, text):
+    """Does this window show this text? The app can have two windows."""
+    window = app.window(title)
+    return bool(window) and text in re.sub(r"\s+", " ", " ".join(words(element) for element in everything(window) if attribute(element, "AXRole") == "AXStaticText"))
+
+
+def named(window, role, name):
+    """A link or a heading by its text, which may be on the text inside it."""
+    return next((element for element in everything(window) if attribute(element, "AXRole") == role
+                 and name in (words(element).strip(), *(words(part).strip() for part in attribute(element, "AXChildren") or []))), None)
+
+
+def made_up_life():
+    app.bring("Selfkeeper")
+    click(button("Try it with a made-up life"))
+    wait(lambda: shows(IRENE, "Met Leo"), "her page")
+    time.sleep(1)
+
+
+def safari():
+    """Safari, or None while it isn't running."""
+    pid = subprocess.run(["pgrep", "-x", "Safari"], capture_output=True, text=True).stdout.split()
+    return AX.AXUIElementCreateApplication(int(pid[0])) if pid else None
+
+
+def safari_window(title):
+    return next((window for window in (attribute(safari(), "AXWindows") if safari() else None) or [] if title in (attribute(window, "AXTitle") or "")), None)
+
+
+def opens_in_browser(name):
+    app.front()
+    wait(lambda: in_front() == "Selfkeeper", "the app in front", 10)
+    click(button(name))
+    wait(lambda: in_front() == "Safari", "Safari", 15)
+    time.sleep(1)
+    fields = [attribute(element, "AXValue") for element in everything(safari()) if attribute(element, "AXRole") == "AXTextField"]
+    return f"{name}: Safari shows {next((field for field in fields if field), 'no address')}"
 
 
 def buttons(name):
@@ -166,6 +206,43 @@ def _():
     return about
 
 
+@step("shows a made-up life, without any folder of mine")
+def _():
+    made_up_life()
+    if button("Cancel"):
+        raise RuntimeError("it asks for a folder")
+    look("03-a-made-up-life")
+    seen = shades(app.window(IRENE))
+    if seen < 20:
+        raise RuntimeError(f"her page looks blank: {seen} greys")
+    down = lambda: round(place(named(app.window(IRENE), "AXHeading", "2021"))[1])  # noqa: E731
+    before = down()
+    click(named(app.window(IRENE), "AXLink", "2021"))
+    time.sleep(1.5)
+    after = down()
+    look("03-her-2021")
+    if not 0 < after < 350 or after >= before:
+        raise RuntimeError(f"the link 2021 on her page doesn't go there: the heading was {before} points down, now {after}")
+    key(W, CMD)  # closes only her window
+    wait(lambda: not app.window(IRENE), "her window to close", 10)
+    if not app.window("Selfkeeper"):
+        raise RuntimeError("the app's own window closed too")
+    click(button("Open her page"))
+    wait(lambda: shows(IRENE, "Met Leo"), "her page again")
+    app.bring("Selfkeeper")
+    click(question())
+    write("When did I meet Leo?")
+    key(RETURN)
+    wait(lambda: shows("Selfkeeper", "Met Leo"), "the answer", 20)
+    time.sleep(0.5)
+    look("03-a-question-about-her")
+    click(button("Stop, and use my own data"))
+    wait(lambda: not app.window(IRENE), "her window to close", 10)
+    said("Get your data")
+    same(bool(attribute(button("Make my page"), "AXEnabled")), False)
+    return f"{seen} greys on her page, 2021 went from {before} to {after} points down"
+
+
 @step("Cancel changes nothing")
 def _():
     click(button("Choose folder…"))
@@ -179,9 +256,13 @@ def _():
 
 @step("chooses the exports folder in the system's window")
 def _():
+    made_up_life()  # choosing my own folder ends it
+    app.bring("Selfkeeper")
     click(button("Choose folder…"))
     choose(app, EXPORTS, "03-choosing-a-folder")
     said(EXPORTS.name)
+    wait(lambda: not app.window(IRENE), "her window to close", 10)
+    same(app.sees("Irene Brooks is made up"), False)
 
 
 @step("asks for a folder for the page, and not one inside the exports")
@@ -200,10 +281,14 @@ def _():
     choose(app, PAGES)
     said("Your page is ready", 60)
     page = PAGES / "my-life.html"
-    time.sleep(3)
-    look("04-the-page-in-the-browser")
-    front = NSWorkspace.sharedWorkspace().frontmostApplication().localizedName()
-    return f"{page.stat().st_size:,} bytes, in front now: {front}"
+    title = html.unescape(re.search(r"<title>(.*?)</title>", page.read_text(encoding="utf-8")).group(1))
+    window = wait(lambda: safari_window(title), f"Safari with “{title}”", 60)  # its first start can take over 10 seconds
+    wait(lambda: named(window, "AXHeading", title), "the page's heading", 20)
+    try:
+        wait(lambda: shades(window) > 20, "the page to be drawn", 20)
+    finally:
+        look("04-the-page-in-the-browser")
+    return f"{page.stat().st_size:,} bytes, Safari shows “{title}”, in front now: {in_front()}"
 
 
 @step("says when a folder has nothing to read")
@@ -410,6 +495,36 @@ def _():
         raise RuntimeError("the name isn't on the page")
 
 
+@step("deletes all faces")
+def _():
+    if not (EXPORTS / "photos").is_dir():
+        return "no photos of people here, skipped"
+    same(bool(list(KEPT.glob("faces-*"))), True)
+    click(button("Delete all faces"))
+    click(wait(lambda: button("Keep them"), "the second question", 5))
+    click(wait(lambda: button("Delete all faces"), "the button again", 5))
+    click(wait(lambda: button("Yes, delete them"), "the second question", 5))
+    said("All faces are deleted")
+    look("12-faces-deleted")
+    same([bool(app.find("AXTextField", "Who is this?")), bool(button("Delete all faces")), [path.name for path in KEPT.glob("faces-*")]], [False, False, []])
+    before = (PAGES / "my-life.html").stat().st_mtime
+    click(button("Make my page"))
+    wait(lambda: (PAGES / "my-life.html").stat().st_mtime > before, "the page without names", 60)
+    said("Your page is ready", 60)
+    if "Eileen" in (PAGES / "my-life.html").read_text(encoding="utf-8"):
+        raise RuntimeError("the name is still on the page")
+    time.sleep(1)
+    app.front()
+
+
+@step("opens its privacy policy and contact page in the browser")
+def _():
+    seen = [opens_in_browser(name) for name in ("Privacy policy", "Contact")]
+    app.front()
+    time.sleep(0.5)
+    return "; ".join(seen)
+
+
 @step("fits in a small window and fills the screen")
 def _():
     window = app.window("Selfkeeper")
@@ -449,6 +564,14 @@ def _():
     said("Irene's iPhone")  # without asking for its folder
 
 
+@step("ends when its own window closes, with the made-up life open")
+def _():
+    made_up_life()
+    app.bring("Selfkeeper")
+    click(attribute(app.window("Selfkeeper"), "AXCloseButton"))
+    reopen()
+
+
 @step("closes with Cmd+W, and quits with Cmd+Q")
 def _():
     app.front()
@@ -459,6 +582,8 @@ def _():
     wait(lambda: not app.open(), "the app to quit", 10)
 
 
+late = answer_question(ANSWER, 1)  # a question stays until it's answered, so one that came at any time is still there
+say(f"macOS asked at the end: {late or 'nothing'}")
 bad = [name for name, result in report.items() if not result["works"]]
 (PICTURES / "report.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
 say("Everything works by hand." if not bad else "DOESN'T WORK BY HAND: " + ", ".join(bad))

@@ -10,6 +10,7 @@ from pathlib import Path
 import ApplicationServices as AX
 import Quartz
 from AppKit import NSRunningApplication
+from Foundation import NSURL
 
 BUNDLE = "io.github.claudiakitova.selfkeeper"
 PICTURES = Path("pictures")  # whoever uses this sets it
@@ -75,6 +76,11 @@ class App:
         windows = attribute(self.element, "AXWindows") or []
         return next((window for window in windows if title is None or attribute(window, "AXTitle") == title), None)
 
+    def bring(self, title):
+        """This window in front of the app's others, as when a person clicks its edge."""
+        AX.AXUIElementPerformAction(self.window(title), "AXRaise")
+        time.sleep(0.5)
+
     def menu(self, title, item):
         """Opens a menu at the top of the screen with the mouse and clicks this line in it."""
         bar = attribute(self.element, "AXMenuBar")
@@ -92,6 +98,12 @@ def wait(test, what, seconds=30):
             return found
         time.sleep(0.25)
     raise RuntimeError(f"waited {seconds} seconds for {what}")
+
+
+def in_front():
+    """The name of the app whose window is in front."""
+    return next((window.get("kCGWindowOwnerName", "") for window in
+                 Quartz.CGWindowListCopyWindowInfo(Quartz.kCGWindowListOptionOnScreenOnly, Quartz.kCGNullWindowID) or [] if window["kCGWindowLayer"] == 0), "")
 
 
 def asked(answer, but=()):
@@ -205,6 +217,20 @@ def cancel(app):
     button = panel(app)
     click(button)
     closed(app, button)
+
+
+def shades(window):
+    """How many different greys this window shows, on a small picture of what's under its title bar. A blank page has one or two."""
+    _, at = AX.AXValueGetValue(attribute(window, "AXPosition"), AX.kAXValueCGPointType, None)
+    wide, high = size(window)
+    part = PICTURES / "part.png"
+    subprocess.run(["screencapture", "-x", "-R", f"{at.x + 20},{at.y + 60},{wide - 60},{high - 100}", str(part)], check=True)
+    source = Quartz.CGImageSourceCreateWithURL(NSURL.fileURLWithPath_(str(part)), None)
+    pixels = bytearray(200 * 200)
+    paper = Quartz.CGBitmapContextCreate(pixels, 200, 200, 8, 200, Quartz.CGColorSpaceCreateDeviceGray(), Quartz.kCGImageAlphaNone)
+    Quartz.CGContextDrawImage(paper, Quartz.CGRectMake(0, 0, 200, 200), Quartz.CGImageSourceCreateImageAtIndex(source, 0, None))
+    part.unlink()
+    return len(set(pixels))
 
 
 def look(name):
