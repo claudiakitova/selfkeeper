@@ -10,7 +10,7 @@ You need the Apple Developer account you used for the iPhone app. Steps 1 to 4 a
 
 1. Open [App Store Connect](https://appstoreconnect.apple.com) → **Users and Access** → **Integrations**. If you see **Request Access**, press it, agree, and wait until Apple says yes.
 2. Choose **Team Keys**, then **Generate API Key** (it's a **+** if you already have a key).
-3. Name it "GitHub". Under **Access**, choose **ROLE**. Press **Generate**.
+3. Name it "GitHub". Under **Access**, choose **Admin**: Apple lets only that role make certificates, and a key's role can't be changed later. Press **Generate**.
 4. Press **Download API Key** next to it. You get a file whose name ends in `.p8`. Apple gives it only once.
 5. Leave the page open. Step 3 needs the **Key ID** next to the key and the **Issuer ID** near the top.
 

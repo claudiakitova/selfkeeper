@@ -64,7 +64,7 @@ archive,export,takeout,life,timeline,photos,chats,faces,backup,messages,diary,me
 Thank you for trying Selfkeeper on your Mac. Nothing you do in it leaves your Mac. Please try these, with your own things:
 
 1. Press "Choose folder…" and choose a folder with photos or downloads of your data. Press "Make my page". Does the page open in your browser?
-2. At "Messages on this Mac", press Copy, then Open in both windows. Does it say how many messages it copied?
+2. At "Messages on this Mac", press Copy, then Open in both windows, without clicking anything inside them. Does it say how many messages it copied? If it says that macOS didn't allow it, send me the exact words and your macOS version (Apple menu → About This Mac).
 3. If you back up an iPhone to this Mac: press "Find backups", then Open. Does your iPhone appear, and can you copy from it?
 4. Press "Find faces". Are the people grouped right?
 5. Press "Send to my phone". Press Allow if your Mac asks. Does your phone open the link?
