@@ -50,7 +50,7 @@ import { type, useColors } from '../theme';
  * field ("who is", "when they died"), so two fields on one page never write over each other's typing; `key` is the key
  * my words are kept under in mine.ts, so two people sharing a first name, or a name with a colon, never share typing.
  */
-function useFieldTyping(store: string, key: string, saved: string) {
+export function useFieldTyping(store: string, key: string, saved: string) {
   const { source } = useLife();
   const typing = useTyping(store, key, saved, source === 'sample');
   const [open, setOpen] = useState(false);
@@ -331,7 +331,7 @@ export function PhoneLine({ person }: { person: Person }) {
 }
 
 /** A quiet line in the accent color, a fingertip tall, that opens a field in its place. */
-function QuietLink({ title, label, onPress, strong }: { title: string; label?: string; onPress: () => void; strong?: boolean }) {
+export function QuietLink({ title, label, onPress, strong }: { title: string; label?: string; onPress: () => void; strong?: boolean }) {
   const c = useColors();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label ?? title} onPress={onPress} style={styles.link}>

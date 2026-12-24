@@ -1,35 +1,50 @@
 // One person under two names, on screen: low on a person's page, "This is the same person as..." to pick the other name
 // from People and choose which name stays, and for each other name this one has, "These are two different people";
-// on People, one "Same person?" card that asks about one likely pair at a time. The rules are in core/same.ts.
+// on People, one "Same person?" card that asks about one likely pair at a time. By a name alone I often can't tell, so
+// each name there opens its messages. Also "Change the name", under the name on a person's page. The rules are in
+// core/same.ts, the messages in core/said.ts.
 
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { joined } from '../../core/dates.ts';
+import { inCare } from '../../core/chapters.ts';
+import { joined, when } from '../../core/dates.ts';
 import type { Life, Person } from '../../core/life.ts';
 import { chatName, findPeople } from '../../core/me.ts';
+import { NEW_NAME_TYPING } from '../../core/people.ts';
+import { firstName } from '../../core/person.ts';
+import { chatWhere, chatWith, groupsWith } from '../../core/said.ts';
 import {
+  alreadyNamed,
   joining,
   joiningAll,
   joins,
   joinWords,
   laterKey,
+  namedHere,
+  nameProblem,
+  nameTyped,
   notSameKey,
   oneQuestion,
   otherNames,
   pairsOf,
+  renaming,
   sameLine,
   sameSuggestions,
   suggestWords,
   takeApart,
 } from '../../core/same.ts';
+import { goTo } from '../go';
 import { Avatar, Button, Card, Group, T } from '../kit';
 import { useLife } from '../LifeContext';
 import { FindField } from '../me/parts';
 import { useColors } from '../theme';
+import { QuietLink, useFieldTyping, WordsField } from './parts';
 
 const SHOWN = 8; // names shown while I look for the other one
+const LINES = 4; // exchanges shown when I open the messages, and how many more each tap adds
+const MORE = 10;
 
 /** A quiet link in the accent color that says in full what it does, for a screen reader too. */
 function Quiet({ title, label, onPress }: { title: string; label: string; onPress: () => void }) {
@@ -48,11 +63,146 @@ function Quiet({ title, label, onPress }: { title: string; label: string; onPres
   );
 }
 
+/**
+ * What we wrote, right where I'm asked who this is: the latest first, a few at a time, with the groups they are in and a way
+ * to their page. Nothing from a time I handle with care. Closed until I tap.
+ */
+function Messages({ person }: { person: Person }) {
+  const { files, mine } = useLife();
+  const c = useColors();
+  const [shown, setShown] = useState(0);
+  const name = chatName(person);
+  const open = shown > 0;
+  const all = useMemo(() => (open ? chatWith(files, person.name) : []), [open, files, person.name]);
+  const free = useMemo(() => all.filter(({ days }) => !days.some((day) => inCare(mine, day))), [all, mine]);
+  const groups = useMemo(() => (open ? groupsWith(files, person.name).slice(0, 3) : []), [open, files, person.name]);
+  if (!open) return <Quiet title="See the messages" label={`See the messages with ${name}`} onPress={() => setShown(LINES)} />;
+  const them = firstName(person);
+  return (
+    <View style={{ gap: 10, borderLeftWidth: 2, borderLeftColor: c.line, paddingLeft: 12 }}>
+      {groups.length ? <T kind="small">{`Also in ${groups.length > 1 ? 'the groups' : 'the group'} ${joined(groups)}.`}</T> : null}
+      {free.slice(0, shown).map(({ day, lines }, i) => (
+        <View key={`${day}${i}`} accessible style={{ gap: 2 }}>
+          <T kind="tiny" soft>
+            {when(day)}
+          </T>
+          {lines.map(({ by, text }, j) => (
+            <T key={j} kind="small" soft={!by}>
+              {`${by ? (by === person.name ? them : by) : 'Me'}: ${text}`}
+            </T>
+          ))}
+        </View>
+      ))}
+      {free.length ? null : (
+        <T kind="small" soft>
+          {all.length ? 'These messages are from a time I handle with care, so they stay closed here.' : 'Only their number and dates are on this phone, not the words.'}
+        </T>
+      )}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 24 }}>
+        {free.length > shown ? <Quiet title="Show more" label={`Show more messages with ${name}`} onPress={() => setShown(shown + MORE)} /> : null}
+        <Quiet title="Open the page" label={`Open the page about ${name}`} onPress={() => goTo({ pathname: '/person/[name]', params: { name: person.name } })} />
+        <Quiet title="Hide" label={`Hide the messages with ${name}`} onPress={() => setShown(0)} />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Under the name on a person's page: "Change the name" opens a field right there. My chats keep the name they have, so
+ * the page says which it was, with a way back. A name someone else in my chats has already may mean they are one person:
+ * then I'm asked, and see their messages, before anything is joined.
+ */
+export function ChangeName({ life, person }: { life: Life; person: Person }) {
+  const { mine, setMine } = useLife();
+  const here = person.name;
+  const shown = chatName(person);
+  const field = useFieldTyping(NEW_NAME_TYPING, `newname:${here}`, shown);
+  const [taken, setTaken] = useState<Person | null>(null);
+  const [other, setOther] = useState(false);
+  const was = useMemo(() => namedHere(mine, here), [mine, here]);
+
+  const write = (words: [string, string | null][], name: string) => {
+    for (const [key, said] of words) setMine(key, said);
+    router.setParams({ name });
+  };
+  const keep = (typed: string) => {
+    const to = nameTyped(typed, person.group);
+    const has = alreadyNamed(mine, life.people, here, to);
+    setOther(false);
+    if (has) return setTaken(has);
+    field.finish(shown);
+    if (to !== here) write(renaming(mine, here, to), to);
+  };
+  const cancel = () => {
+    setTaken(null);
+    setOther(false);
+    field.finish(shown);
+  };
+
+  if (taken) {
+    const name = chatName(taken);
+    return (
+      <Card style={{ gap: 10 }}>
+        <T>{`${name} is already in my chats. ${person.group ? 'A group needs a name of its own here.' : 'Is it the same person?'}`}</T>
+        <Side person={taken} stacked />
+        {person.group ? null : (
+          <Button
+            title="Yes, the same"
+            onPress={() => {
+              field.finish(shown);
+              write(joining(mine, here, taken.name), taken.name);
+            }}
+          />
+        )}
+        <Button
+          title={person.group ? 'Take another name' : 'No, take another name'}
+          kind="plain"
+          onPress={() => {
+            setTaken(null);
+            setOther(true);
+          }}
+        />
+        <Button title="Cancel" kind="quiet" onPress={cancel} />
+      </Card>
+    );
+  }
+  if (field.open) {
+    return (
+      <View style={{ gap: 8 }}>
+        <T kind="small" soft>
+          {other ? 'A name that nobody else in my chats has, so I can tell them apart:' : 'The new name shows everywhere in Selfkeeper. In my chats nothing changes.'}
+        </T>
+        <WordsField
+          label={`A new name for ${shown}`}
+          value={field.words}
+          onChange={field.setWords}
+          returned={field.returned}
+          onClear={field.clear}
+          placeholder="For example, Anna Berg"
+          problem={nameProblem}
+          onKeep={keep}
+          onCancel={cancel}
+        />
+      </View>
+    );
+  }
+  return (
+    <View>
+      <QuietLink title="Change the name" label={`Change the name ${shown}`} onPress={field.start} />
+      {was.map((name) => {
+        const old = name.replace(/ \(group\)$/, '');
+        return <QuietLink key={name} title={`${old} in my chats   Show that again`} label={`Show ${old} again, the name in my chats, instead of ${shown}`} onPress={() => write(renaming(mine, here, name), name)} />;
+      })}
+    </View>
+  );
+}
+
 /** A name to pick, with its messages and years, so two Annas can be told apart. */
 function PickRow({ person, last, onPress }: { person: Person; last: boolean; onPress: () => void }) {
+  const { files } = useLife();
   const c = useColors();
   const name = chatName(person);
-  const line = sameLine(person);
+  const line = sameLine(person, chatWhere(files, person.name));
   return (
     <Pressable
       accessibilityRole="button"
@@ -89,7 +239,11 @@ export function SamePerson({ life, person }: { life: Life; person: Person }) {
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<Person | null>(null);
   const here = person.name;
-  const joinedHere = useMemo(() => otherNames(mine, files.renamed, here), [mine, files.renamed, here]);
+  // a name I changed myself is not a second person: ChangeName has the way back
+  const joinedHere = useMemo(() => {
+    const was = namedHere(mine, here);
+    return otherNames(mine, files.renamed, here).filter((name) => !was.includes(name));
+  }, [mine, files.renamed, here]);
   const taken = useMemo(() => joins(mine), [mine]);
   // likely ones first, before I type: the pairs People would ask about that have this name
   const likely = useMemo(() => {
@@ -142,6 +296,7 @@ export function SamePerson({ life, person }: { life: Life; person: Person }) {
 
       {person.group ? null : picked ? (
         <Card style={{ gap: 10 }}>
+          <Side person={picked} stacked />
           <T kind="small">{joinWords(chatName(person), chatName(picked)).line}</T>
           <Button title={joinWords(chatName(person), chatName(picked)).keepHere} onPress={() => join(picked.name, here)} />
           <Button title={joinWords(chatName(person), chatName(picked)).keepOther} kind="plain" onPress={() => join(here, picked.name)} />
@@ -178,17 +333,21 @@ export function SamePerson({ life, person }: { life: Life; person: Person }) {
   );
 }
 
-/** One side of a pair on the suggestion card: the name, and its messages and years. */
+/** One side of a pair on the suggestion card: the name, its messages and years and where they are, and what we wrote. */
 function Side({ person, stacked }: { person: Person; stacked: boolean }) {
+  const { files } = useLife();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 }}>
-      {stacked ? null : <Avatar name={chatName(person)} size={34} />}
-      <View style={{ flex: 1, gap: 2 }}>
-        <T style={{ fontWeight: '600' }}>{chatName(person)}</T>
-        <T kind="tiny" soft>
-          {sameLine(person)}
-        </T>
+    <View style={{ gap: 2 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 }}>
+        {stacked ? null : <Avatar name={chatName(person)} size={34} />}
+        <View style={{ flex: 1, gap: 2 }}>
+          <T style={{ fontWeight: '600' }}>{chatName(person)}</T>
+          <T kind="tiny" soft>
+            {sameLine(person, chatWhere(files, person.name))}
+          </T>
+        </View>
       </View>
+      <Messages key={person.name} person={person} />
     </View>
   );
 }

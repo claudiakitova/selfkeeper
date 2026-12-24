@@ -128,6 +128,7 @@ export const WHO_TYPING = 'person-is-typing';
 export const GONE_TYPING = 'person-gone-typing';
 export const PHONE_TYPING = 'person-phone-typing';
 export const NAMES_TYPING = 'person-names-typing';
+export const NEW_NAME_TYPING = 'person-new-name-typing';
 
 const AT = /^(?:in|on|at|around|about|last|this|early|late|yesterday|today|recently|в|во|на|около|вчера|недавно)(?:\s|$)/iu;
 

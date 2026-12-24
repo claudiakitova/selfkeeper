@@ -69,7 +69,7 @@ import { useLife } from '../../../../ui/LifeContext';
 import { Fold } from '../../../../ui/me/parts';
 import { MonthRows, Replies, SectionHeading, YearBars } from '../../../../ui/person';
 import { BeforeCallCard, Died, Marks, OtherNames, PhoneLine, TheirWords, WhoLine } from '../../../../ui/people/parts';
-import { SamePerson } from '../../../../ui/people/same';
+import { ChangeName, SamePerson } from '../../../../ui/people/same';
 import { type, useColors } from '../../../../ui/theme';
 
 const FIRST = 5; // notes and posts shown before "Show more"
@@ -214,6 +214,7 @@ export default function PersonPage() {
       </View>
       {wordsFirst ? theirs : null}
       <View style={{ gap: 2 }}>
+        <ChangeName key={`name:${person.name}`} life={life} person={person} />
         <WhoLine key={person.name} person={person} named={ready} />
         <PhoneLine key={`phone:${person.name}`} person={person} />
       </View>

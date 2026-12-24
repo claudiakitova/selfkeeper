@@ -3,6 +3,7 @@
 // guessed. The words come from my notes, diary, posts, comments and Keep notes, the way Ask reads them.
 
 import { monthNumber, sentences, type Entry } from './ask.ts';
+import { marked, saidUnder, type Mine } from './mine.ts';
 
 /** Where I speak in my own voice (AI chats are left out: their titles are made by the AI). */
 const VOICE = ['my note', 'diary', 'Facebook post', 'Instagram post', 'X post', 'Instagram story', 'comment', 'Keep note'];
@@ -37,6 +38,31 @@ const MATTERS = new RegExp(
 /** A sentence that gives a reason. */
 const BECAUSE = new RegExp(`${start}(?:because|so that)${end}|${start}потому что${end}|${start}чтобы${end}`, 'iu');
 
+/** A piece of every way the patterns above can match, in small letters: a line without one of them needs no closer look. */
+const MATTERS_OR_BECAUSE = [
+  'want', 'need', 'love', 'believe', 'hope', 'care about', 'value', 'wish', 'miss', 'matter', 'important', 'proud', 'because', 'so that',
+  'хоч', 'хот', 'нужно', 'люблю', 'верю', 'надеюсь', 'ценю', 'важно', 'горжусь', 'мечтаю', 'скучаю', 'потому что', 'чтобы',
+];
+const CHOSE_ONE = ['decided', 'chose', 'quit', 'resigned', 'said yes', 'said no', 'accepted', 'turned down', 'gave up', 'handed in', 'решил', 'выбрал', 'уволил', 'согласил', 'отказал'];
+
+/**
+ * Which of the lines have one of these pieces in them. All lines are searched as one long text, which a phone does many
+ * times faster than looking at each: a long life has tens of thousands of lines, and a few in a hundred are about this.
+ */
+function having(all: string, starts: number[], pieces: string[]): Uint8Array {
+  const out = new Uint8Array(starts.length);
+  for (const piece of pieces) {
+    let line = 0;
+    for (let at = all.indexOf(piece); at >= 0; ) {
+      while (line + 1 < starts.length && starts[line + 1] <= at) line += 1;
+      out[line] = 1;
+      if (line + 1 >= starts.length) break;
+      at = all.indexOf(piece, starts[line + 1]);
+    }
+  }
+  return out;
+}
+
 /** What someone else said, quoted: "we love it, change everything" is the client's, not mine. */
 const QUOTED = /"[^"]*"|“[^”]*”|«[^»]*»/g;
 
@@ -66,8 +92,22 @@ export type Mind = { choices: Choice[]; values: Quote[] };
  * sentence in my voice: "I left Studio Kran", not "Left Studio Kran", which reads like a place's name.
  */
 export function thinking(found: Entry[]): Mind {
+  const voiced = found.filter((entry) => VOICE.includes(entry.kind));
+  const low = voiced.map((entry) => entry.text.toLowerCase());
+  const starts: number[] = [];
+  let length = 0;
+  for (const text of low) {
+    starts.push(length);
+    length += text.length + 1;
+  }
+  const all = low.join('\n');
+  const [telling, choosing] = [having(all, starts, MATTERS_OR_BECAUSE), having(all, starts, CHOSE_ONE)];
   const own: [Entry, string][] = [];
-  for (const entry of found) if (VOICE.includes(entry.kind)) for (const sentence of sentences(entry.text)) own.push([entry, sentence]);
+  const mayChoose = new Set<Entry>();
+  voiced.forEach((entry, i) => {
+    if (telling[i]) for (const sentence of sentences(entry.text)) own.push([entry, sentence]);
+    if (choosing[i]) mayChoose.add(entry);
+  });
   const quote = (entry: Entry, text: string): Quote => ({ day: entry.day, kind: entry.kind, text });
   // Each sentence is read once: whether it says what matters to me, and whether it can be a reason. The reasons are
   // kept by month, so a choice looks only at the three months around it. A long life has tens of thousands of
@@ -90,7 +130,7 @@ export function thinking(found: Entry[]): Mind {
     const step =
       (entry.kind === 'my note' && STEP.test(entry.text)) ||
       (entry.kind === 'LinkedIn' && entry.text.startsWith('Left ')) ||
-      (VOICE.includes(entry.kind) && mine(entry.text, CHOSE));
+      (mayChoose.has(entry) && mine(entry.text, CHOSE));
     if (!step || entry.day.length < 7) continue;
     const month = monthNumber(entry.day);
     const near: Near[] = [month - 1, month, month + 1]
@@ -124,7 +164,7 @@ function inMyVoice(entry: Entry): string {
 }
 
 /** The same words from the same day make the same key: a quote that's already on the screen. */
-const keyOf = (quote: Quote) => `${quote.day}\n${quote.text.trim()}`;
+const keyOf = (quote: Pick<Quote, 'day' | 'text'>) => `${quote.day}\n${quote.text.trim()}`;
 
 /**
  * What matters to me, as the screen shows it (think.py: mattering): the sentences not already shown with a choice, and
@@ -152,4 +192,20 @@ export function outsideCare(mind: Mind, held: (day: string) => boolean): Mind & 
     });
   const choices = keep(mind.choices).map((choice) => ({ ...choice, why: keep(choice.why) }));
   return { choices, values: keep(mind.values), left };
+}
+
+// ---------- my word on what shows ----------
+
+const NOT_THIS = 'think-not:';
+/** "Take it out": this line never shows here again. What I wrote stays where I wrote it. The words kept are the line. */
+export const notThisQuoteKey = (quote: Pick<Quote, 'day' | 'text'>) => `${NOT_THIS}${keyOf(quote)}`;
+
+/** The lines I took out, as [the key to clear, the line], the last one first. */
+export const quotesOut = (marks: Mine): [key: string, line: string][] => saidUnder(marks, NOT_THIS).map(([key, line]): [string, string] => [`${NOT_THIS}${key}`, line]).reverse();
+
+/** The same reading without the lines I took out. A choice I took out goes with its reasons; a reason alone goes alone. */
+export function withoutOut<M extends Mind>(mind: M, marks: Mine): M {
+  if (!quotesOut(marks).length) return mind;
+  const stays = (quote: Quote) => !marked(marks, notThisQuoteKey(quote));
+  return { ...mind, choices: mind.choices.filter(stays).map((choice) => ({ ...choice, why: choice.why.filter(stays) })), values: mind.values.filter(stays) };
 }

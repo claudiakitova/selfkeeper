@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { records } from '../src/core/ask.ts';
 import { firstAnswer, lifeToAsk } from '../src/core/asked.ts';
 import { FileLife, latestReplies, lifeFromJson, lifeToJson, SAID_KEPT } from '../src/core/readers.ts';
-import { readSaid, saidLine, wroteToMe, type Said } from '../src/core/said.ts';
+import { chatWhere, chatWith, groupsWith, readSaid, saidLine, wroteToMe, type Said } from '../src/core/said.ts';
 import { pairs } from '../src/core/twin.ts';
 import { buildLife } from '../src/core/life.ts';
 
@@ -104,4 +104,20 @@ test('the latest are kept, and a full list costs Ask little', async () => {
   await firstAnswer('What did Person 7 write?', at_);
   console.log(`first question ${Math.round(first)} ms, the next ${Math.round(performance.now() - again)} ms`);
   assert.ok(first < 6000, `${Math.round(first)} ms`);
+});
+
+test('what is kept of a chat, to see who someone is: the latest first, where it was, and the groups they are in', () => {
+  const life = new FileLife();
+  life.replies = [['2026-03-05', 'Anna', 'Are you coming?', 'Yes, at six', '2026-03-04'], ['2026-03-05', 'Paul Reed', 'Hi', 'Hello']];
+  life.said = [['2026-02-01', 'Anna', 'Anna', 'It is Anna from the choir'], ['2026-03-09', 'Anna', '', 'Did you get home?'], ['2026-03-02', 'Choir (group)', 'Anna', 'Tuesday?'], ['2026-03-02', 'Choir (group)', '', 'Fine']];
+  assert.deepEqual(chatWith(life, 'Anna'), [
+    { day: '2026-03-09', days: ['2026-03-09'], lines: [{ by: '', text: 'Did you get home?' }] },
+    { day: '2026-03-05', days: ['2026-03-04', '2026-03-05'], lines: [{ by: 'Anna', text: 'Are you coming?' }, { by: '', text: 'Yes, at six' }] },
+    { day: '2026-02-01', days: ['2026-02-01'], lines: [{ by: 'Anna', text: 'It is Anna from the choir' }] },
+  ]);
+  assert.deepEqual(chatWith(life, 'Nobody'), []);
+  assert.deepEqual([groupsWith(life, 'Anna'), groupsWith(life, 'Paul Reed')], [['Choir'], []]);
+  for (const what of ['Instagram chats', 'WhatsApp chats', 'text messages']) life.hold(what, '2026-03-05', ['Anna']);
+  life.hold('text messages', '2026-03-05', ['Paul Reed']);
+  assert.deepEqual(['Anna', 'Paul Reed', 'Nobody'].map((name) => chatWhere(life, name)), ['on WhatsApp and Instagram and by text', 'by text', '']);
 });
