@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-26]
+        os: [macos-15, macos-26]  # Full: without 16 and 32. Margin: without 16
     runs-on: ${{ matrix.os }}
     timeout-minutes: 6
     steps:
@@ -22,7 +22,7 @@ jobs:
           python3 -m venv v && v/bin/pip install -q pyobjc-framework-Cocoa
           make() {
             mkdir -p "$1.iconset" "apps/$1.app/Contents/MacOS" "apps/$1.app/Contents/Resources"
-            for s in 16 32 128 256 512; do
+            for s in $3; do
               sips -z $s $s "$2" --out "$1.iconset/icon_${s}x$s.png" >/dev/null; sips -z $((s*2)) $((s*2)) "$2" --out "$1.iconset/icon_${s}x$s@2x.png" >/dev/null
             done
             iconutil -c icns "$1.iconset" -o "apps/$1.app/Contents/Resources/I.icns"
@@ -31,7 +31,7 @@ jobs:
             for p in CFBundleExecutable:$1 CFBundleIdentifier:app.icon.$1 CFBundleIconFile:I CFBundlePackageType:APPL CFBundleName:$1 CFBundleVersion:1; do plutil -insert ${p%%:*} -string ${p#*:} "apps/$1.app/Contents/Info.plist"; done
             /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$PWD/apps/$1.app"
           }
-          make Full toolkit/selfkeeper/icon.png; make Margin packaging/mac-store/icon.png
+          make Full packaging/mac-store/icon.png "128 256 512"; make Margin packaging/mac-store/icon.png "32 128 256 512"
           tile() { echo "<dict><key>tile-data</key><dict><key>file-data</key><dict><key>_CFURLString</key><string>$1</string><key>_CFURLStringType</key><integer>0</integer></dict></dict></dict>"; }
           S=/System/Applications
           defaults write com.apple.dock persistent-apps -array "$(tile $S/Notes.app)" "$(tile $S/Photos.app)" "$(tile "$PWD/apps/Full.app")" "$(tile "$PWD/apps/Margin.app")" "$(tile $S/Calendar.app)" "$(tile $S/Books.app)" "$(tile "$S/App Store.app")"
