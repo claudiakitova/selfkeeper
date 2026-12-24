@@ -42,7 +42,8 @@ export type Road = {
   /** the stretch from further back that is still growing */
   begin: number;
   to: number;
-  /** the first message that is in */
+  /** the first message or note that is in. As long as there is none, the stretch above was only looked through: on a new
+   * iPhone they may still be on their way from iCloud, so every run looks through all of it again */
   first: number;
   /** how many days to step over, because a day had more than the phone finds at once; and the days that are not whole */
   skip: number;
@@ -64,13 +65,15 @@ export const NO_ROAD: Road = { from: 0, at: 0, more: false, begin: 0, to: 0, fir
 export type Roads = Record<Kind, Road>;
 export const NO_ROADS: Roads = { messages: NO_ROAD, notes: NO_ROAD };
 
+const start = (day: string) => new Date(`${day}T00:00:00`).getTime();
+
 /** A road as it was kept. Build 10 knew only the first day of a run that was cut short, and called all after it in: from
  * that day on, the pieces are brought again. `first` is the day of the first message or note that is in. */
 export function roadFrom(kept: (Partial<Road> & { cut?: string | null }) | undefined, first: string | null): Road {
   const { cut, ...all } = { ...NO_ROAD, ...kept };
-  if (!all.at || all.from) return all;
+  if (!all.at) return all;
+  if (all.from) return all.first || !first ? all : { ...all, first: start(first) };
   const road = { ...all, own: false }; // it took a run I had started for one of my own: the next one says it again
-  const start = (day: string) => new Date(`${day}T00:00:00`).getTime();
   const begun = first ? start(first) : road.at;
   return cut ? { ...road, from: road.at, begin: start(cut), to: start(cut), first: begun } : { ...road, from: begun, first: begun };
 }
@@ -81,8 +84,9 @@ export const unfinished = ({ to, more }: Pick<Road, 'to' | 'more'>): boolean => 
 /** What the shortcut is told, in seconds: look back to the first, and nothing before the second (want.json). */
 export type Want = Partial<Record<Kind, [since: number, after: number]>>;
 
-/** Where new ones begin: after the last one that is in, or a day before the last run, since some arrive late. */
-const newOnes = ({ at, more, to, skip }: Road) => (more ? at + (to ? 0 : skip * DAY) : at - DAY);
+/** Where new ones begin: after the last one that is in, or a day before the last run, since some arrive late. When none has
+ * come yet, as far back as the last time. */
+const newOnes = ({ from, at, more, to, first, skip }: Road) => (!first ? from : more ? at + (to ? 0 : skip * DAY) : at - DAY);
 
 /** I press the button, or the next piece starts. `back` is how many days; without it, as far as the try that didn't work,
  * or where the last piece ended, or since the last time, or a month of messages and all notes. */
@@ -165,16 +169,17 @@ export function handedOver(roads: Roads, run: Run, came: FromShortcuts, n: numbe
   const own = byItself(roads, run, open);
   const out = { ...roads };
   for (const kind of kinds) {
-    const road = roads[kind];
-    const times = kind === 'messages' ? came.messages.map(([time]) => time) : [];
+    // what was looked through while nothing came isn't in
+    const road = came[kind].length && !roads[kind].first ? { ...roads[kind], from: 0, at: 0, more: false, begin: 0, to: 0, skip: 0, missed: [] } : roads[kind];
+    const times = came[kind].map(([time]) => (typeof time === 'number' ? time : start(time)));
     const [first, last] = [times.reduce((a, b) => Math.min(a, b), at), Math.min(at, times.reduce((a, b) => Math.max(a, b), 0))];
     const days = kind === run.kind ? run.days : null;
     const asked = !!days || !!road.started;
     // a shortcut of my own doesn't say where it began: what was missing still is
     if (!asked && unfinished(road)) continue;
-    const start = days ? at - days * DAY : road.started ? road.since : road.at || first;
+    const begun = days ? at - days * DAY : road.started ? road.since : road.at || first;
     const full = asked && kind === 'messages' && n >= FULL && last > 0;
-    const next = further({ ...road, first: times.length ? Math.min(road.first || first, first) : road.first }, start, full ? last : at, full);
+    const next = further({ ...road, first: times.length ? Math.min(road.first || first, first) : road.first }, begun, full ? last : at, full);
     out[kind] = {
       ...next,
       going: next.going && unfinished(next),

@@ -60,6 +60,33 @@ test('nothing found: trying again looks as far back as before, and I can go furt
   assert.equal(lookedBack({ from: 0, at: 0 }), 30);
 });
 
+// A new iPhone gets its messages and notes from iCloud for hours: a first run that found none said all until then was in,
+// and only newer ones ever came (Dec 24, 2026)
+test('as long as nothing has come, nothing counts as in', () => {
+  const first = handedOver(go(NO_ROADS, 'messages'), runOf(`messages-31-${NOW}.txt`), NOTHING_HANDED, 0, NOW, Infinity);
+  // by itself: all of the month once more, and not only since yesterday
+  assert.equal(days(first, 'messages', NOW + 2 * 3_600_000), 32);
+  assert.equal(days(go(first, 'messages', NOW + 60_000), 'messages', NOW + 60_000), 32);
+  // a year then goes on to today, not to where the empty month begins
+  let roads = go(first, 'messages', NOW + 60_000, 366);
+  const all = some(1200, 360);
+  for (const [begin, end] of [[0, 500], [500, 1000], [1000, 1200]]) {
+    const piece = all.slice(begin, end);
+    roads = handedOver(roads, runOf(`messages-${days(roads, 'messages', NOW + 60_000)}-${NOW + 60_000}.txt`), messages(piece), piece.length, NOW + 60_000, Infinity);
+    assert.equal(goesOn(roads), end < 1200 ? 'messages' : null);
+    if (end < 1200) roads = go(roads, 'messages', NOW + 60_000);
+  }
+  assert.deepEqual([roads.messages.at, roads.messages.first, unfinished(roads.messages)], [NOW + 60_000, all[0][0], false]);
+  // my notes: none at first, and the next time all of them again
+  const none = handedOver(go(NO_ROADS, 'notes'), runOf(`notes-20811-${NOW}.txt`), NOTHING_HANDED, 0, NOW, Infinity);
+  assert.ok(days(none, 'notes', NOW + 2 * 3_600_000) > 20_000);
+  const later = handedOver(none, runOf(`notes-20812-${NOW + DAY}.txt`), { messages: [], notes: [['2024-05-01', 'Pie', 'Apples']] }, 1, NOW + DAY, Infinity);
+  assert.equal(days(later, 'notes', NOW + 2 * DAY), 2, 'and then only what is new');
+  // notes that came in before build 12 knew their first day are in all the same
+  assert.equal(roadFrom({ from: 1, at: NOW }, '2024-05-01').first, new Date('2024-05-01T00:00:00').getTime());
+  assert.equal(roadFrom({ from: 1, at: NOW }, null).first, 0);
+});
+
 test('a run I did not start, while the app is open, ran by itself; one from the Shortcuts app did not', () => {
   const had: Roads = { ...NO_ROADS, messages: { ...NO_ROAD, at: at(2) } };
   const run = runOf(`messages-3-${NOW}.txt`);
@@ -286,7 +313,7 @@ test('what the phone said decides if the switch is shown, and what I asked for s
   assert.equal(ended(asked, { how: 'done', said: '' }).messages.end, 'nothing');
   assert.equal(ended(asked, { how: 'stopped', said: '' }).messages.end, 'stopped');
   // a try that was stopped later on doesn't end the runs by themselves
-  const later = ended(go({ ...NO_ROADS, messages: { ...NO_ROAD, at: at(1) } }, 'messages'), { how: 'stopped', said: '' });
+  const later = ended(go({ ...NO_ROADS, messages: { ...NO_ROAD, from: at(31), at: at(1), first: at(30) } }, 'messages'), { how: 'stopped', said: '' });
   assert.equal(days(later, 'messages', NOW), 2);
 });
 
