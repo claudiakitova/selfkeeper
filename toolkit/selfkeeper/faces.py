@@ -48,8 +48,13 @@ def model_folder():
     return Path(base) / "lifekeeper" / "models"
 
 
+PACKED = None  # the folder with the models when they come inside the app (the Mac App Store version)
+
+
 def models():
     """The two model files, downloaded once and checked."""
+    if PACKED:
+        return [Path(PACKED) / name for name in MODELS]
     folder = model_folder()
     folder.mkdir(parents=True, exist_ok=True)
     paths = []

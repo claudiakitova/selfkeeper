@@ -125,7 +125,7 @@ PAGE = r"""<!doctype html>
     </div>
     <div class="hidden" id="backups"></div>
     <div class="svc hidden" id="macRow">
-      <div class="svc-text"><b>Messages on this Mac</b><div class="how">Every message Messages keeps on this Mac, with names from Contacts</div></div>
+      <div class="svc-text"><b>Messages on this Mac</b><div class="how" id="macHow">Every message Messages keeps on this Mac, with names from Contacts</div></div>
       <div class="svc-actions"><button class="small" id="copyMac">Copy</button></div>
     </div>
     <label class="check"><input type="checkbox" id="watch"> Watch my Downloads folder for exports</label>
@@ -193,6 +193,7 @@ PAGE = r"""<!doctype html>
 </main>
 <script>
 const $ = id => document.getElementById(id);
+let store = false;  // the Mac App Store version
 let folder = null, mode = "records", ready = false, busy = false;
 const notes = {
   records: "Shows the records that match. No AI, nothing leaves this computer",
@@ -217,7 +218,9 @@ $("choose").onclick = async () => { const p = await pywebview.api.choose_folder(
 $("make").onclick = async () => {
   if (!folder) return;
   $("make").disabled = true; $("status").className = "status"; stopPhone();
-  $("status").innerHTML = '<span class="spin"></span>Reading your exports. Big exports can take a few minutes';
+  $("status").innerHTML = '<span class="spin"></span>' + (store ? "The first time, choose a folder for your page. Then your exports are read, which can take a few minutes" : "Reading your exports. Big exports can take a few minutes");
+  const place = await pywebview.api.page_folder(folder);
+  if (place.error) { $("make").disabled = false; $("status").textContent = place.error; return; }
   const r = await pywebview.api.make_page(folder, $("name").value);
   $("make").disabled = false;
   if (r.error) { $("status").className = "status bad"; $("status").textContent = r.error; return; }
@@ -442,6 +445,10 @@ async function start() {
   $("fold").open = saved("lk.fold") ? saved("lk.fold") === "open" : !s.folder;  // open the first time, then as you left it
   $("fold").addEventListener("toggle", () => save("lk.fold", $("fold").open ? "open" : "closed"));
   if (s.folder && !folder) setFolder(s.folder, false);
+  if (s.store) {
+    store = true; document.querySelector('[data-mode="gemini"]').remove();
+    $("macHow").textContent = "Every message Messages keeps on this Mac. Your Mac shows two windows, the folder with your messages and the one with your contacts: press Open in each";
+  }
   if (s.mac) $("macRow").classList.remove("hidden");
   $("watch").checked = s.watch; watch(s.watch); showAlso(s.also);
 }

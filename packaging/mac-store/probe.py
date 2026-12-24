@@ -5,14 +5,14 @@ A "no" is a finding, not a failure of the run. Only the lines in MUST have to be
 """
 import json
 import os
-import subprocess
 import sys
 import tempfile
 import threading
 import time
 from pathlib import Path
 
-MUST = {"runs in the sandbox", "reads its own packed files", "makes the page from exports", "answers a question", "the window opens and talks to Python"}
+MUST = {"runs in the sandbox", "is the store version", "reads its own packed files", "dates an iPhone photo", "turns an iPhone photo the right way",
+        "finds faces with the packed models", "sends nothing to Gemini", "makes the page from exports", "answers a question", "the window opens and talks to Python"}
 report = {}
 
 
@@ -43,6 +43,61 @@ def _():
 @check("reads its own packed files")
 def _():
     return (packed / "exports").is_dir() and (packed / "selfkeeper" / "cities.tsv.gz").is_file()
+
+
+@check("is the store version")
+def _():
+    from selfkeeper import app, macstore
+    app.store_start()
+    return macstore.on()
+
+
+@check("dates an iPhone photo")
+def _():
+    from selfkeeper import selfkeeper
+    day, lat, lon = selfkeeper.photo_info("IMG.HEIC", (packed / "photos" / "turned.heic").read_bytes(), None)
+    if day != "2023-07-15" or abs(lat - 38.71) > 0.01 or abs(lon + 9.14) > 0.01:
+        raise RuntimeError(f"{day} {lat} {lon}")
+    return f"{day}, {lat:.2f}, {lon:.2f}"
+
+
+@check("turns an iPhone photo the right way")
+def _():
+    from PIL import Image, ImageOps
+    picture = ImageOps.exif_transpose(Image.open(packed / "photos" / "turned.heic")).convert("RGB")
+    usual = ImageOps.exif_transpose(Image.open(packed / "photos" / "turned.jpg")).convert("RGB")
+    spots = [(10, 10), (picture.width - 10, 10), (10, picture.height - 10), (picture.width - 10, picture.height - 10)]
+    far = max(abs(a - b) for spot in spots for a, b in zip(picture.getpixel(spot), usual.getpixel(spot)))
+    if picture.size != usual.size or far > 25:
+        raise RuntimeError(f"{picture.size} and {usual.size}, colors {far} apart")
+    return f"{picture.size}, colors at most {far} apart"
+
+
+@check("finds faces with the packed models")
+def _():
+    import cv2
+    import numpy
+    from selfkeeper import faces
+    finder, reader = faces.models()
+    cv2.FaceRecognizerSF.create(str(reader), "")
+    detector = cv2.FaceDetectorYN.create(str(finder), "", (320, 320), 0.8, 0.3, 5000)
+    detector.detect(numpy.zeros((320, 320, 3), "uint8"))
+    photos, _ = faces.scan(str(packed / "photos"))
+    if photos != 2 or not faces.selfkeeper.faces_file(packed / "photos").is_file():
+        raise RuntimeError(f"{photos} photos looked at")
+    return f"{photos} photos looked at"
+
+
+@check("sends nothing to Gemini")
+def _():
+    from selfkeeper import app, ask
+    def refuse(*_):
+        raise RuntimeError("it called Gemini")
+    ask.gemini = refuse
+    api = app.Api()
+    api._records = []
+    said = api.ask("When did I meet Leo?", "gemini", "key")
+    return "called Gemini" not in str(said)
 
 
 @check("makes the page from exports")
@@ -99,20 +154,12 @@ def _():
 def _():
     import cv2
     import PIL
-    import pillow_heif
-    return f"opencv {cv2.__version__}, pillow {PIL.__version__}, heif {pillow_heif.__version__}"
+    return f"opencv {cv2.__version__}, pillow {PIL.__version__}"
 
 
 @check("encrypted backup reader loads")
 def _():
     import iphone_backup_decrypt  # noqa: F401
-
-
-@check("downloads over https")
-def _():
-    import urllib.request
-    with urllib.request.urlopen("https://github.com/robots.txt", timeout=30) as response:
-        return response.status == 200
 
 
 @check("offers a file on the Wi-Fi (Send to my phone)")
@@ -126,21 +173,13 @@ def _():
     return link
 
 
-@check("opens a page Python's usual way (osascript)")
-def _():
-    done = subprocess.run(["osascript", "-e", 'open location "https://selfkeeper.app/"'], capture_output=True, text=True, timeout=60)
-    if done.returncode:
-        raise RuntimeError(done.stderr.strip() or f"code {done.returncode}")
-
-
 @check("opens the finished page with Apple's own call")
 def _():
-    from AppKit import NSWorkspace
-    from Foundation import NSURL
+    from selfkeeper import macstore
     page = Path.home() / "Documents" / "probe.html"
     page.parent.mkdir(parents=True, exist_ok=True)
     page.write_text("<p>hello")
-    return bool(NSWorkspace.sharedWorkspace().openURL_(NSURL.fileURLWithPath_(str(page))))
+    return macstore.open_page(page.as_uri())
 
 
 def window():
@@ -149,6 +188,7 @@ def window():
     said = {}
     api = app.Api()
     api._window = view = webview.create_window("Selfkeeper", html=webui.PAGE, js_api=api, width=700, height=880)
+    gemini = "document.querySelector('[data-mode=gemini]') ? 'yes' : 'no'"
 
     def look():
         try:
@@ -162,6 +202,7 @@ def window():
                 if view.evaluate_js("window.probe || ''"):
                     break
                 time.sleep(0.5)
+            said["gemini"] = view.evaluate_js(gemini)
             said["state"] = json.loads(view.evaluate_js("window.probe || 'null'") or "null")
         except Exception as error:
             said["error"] = repr(error)
@@ -180,6 +221,8 @@ def window():
     timer.cancel()
     if not said.get("state"):
         raise RuntimeError(said.get("error", "no answer from the page"))
+    if not said["state"]["store"] or said["gemini"] != "no":
+        raise RuntimeError(f"not the store version: {said['state']['store']}, Gemini button: {said['gemini']}")
     return f"{len(said['state']['services'])} services listed"
 
 

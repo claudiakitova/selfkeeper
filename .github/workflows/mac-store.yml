@@ -1,7 +1,8 @@
 name: mac-store
 
-# A trial of the Mac app for the App Store: built like the release, then sealed with Apple's sandbox, which every store app
-# needs. It's signed with no one's name ("-"), so nothing here can be published, and nothing is uploaded to Apple.
+# The Mac app for the App Store: like the release, sealed with Apple's sandbox, without the parts Apple or a license rules out.
+# It's signed with no one's name ("-") here, so it can't be published, and nothing is uploaded to Apple.
+# packaging/mac-store/README.md says what's different and why.
 on:
   push:
     branches: [mac-app-store]
@@ -10,55 +11,131 @@ on:
 permissions:
   contents: read
 
+env:
+  OPENCV: "4.14.0.94"
+  MACOSX_DEPLOYMENT_TARGET: "14.0"
+
 jobs:
+  # OpenCV's own package brings FFmpeg with x265 (GPL). Built here without video, with only what Find faces uses. Kept between runs.
+  opencv:
+    runs-on: macos-26
+    steps:
+      - uses: actions/cache@v4
+        id: kept
+        with:
+          path: wheels
+          key: opencv-no-video-${{ env.OPENCV }}-macos14-arm64-1
+      - uses: actions/setup-python@v5
+        if: steps.kept.outputs.cache-hit != 'true'
+        with:
+          python-version: "3.12"
+      - name: build OpenCV without video
+        if: steps.kept.outputs.cache-hit != 'true'
+        env:
+          ENABLE_HEADLESS: "1"
+          CMAKE_BUILD_PARALLEL_LEVEL: "4"
+          CMAKE_ARGS: >-
+            -DBUILD_LIST=core,imgproc,imgcodecs,dnn,flann,features2d,calib3d,objdetect,python3
+            -DWITH_FFMPEG=OFF -DWITH_AVFOUNDATION=OFF -DWITH_GSTREAMER=OFF -DWITH_OPENEXR=OFF -DWITH_AVIF=OFF
+            -DWITH_OPENJPEG=OFF -DWITH_JASPER=OFF -DWITH_WEBP=OFF -DWITH_TIFF=OFF
+            -DBUILD_JPEG=ON -DBUILD_PNG=ON -DBUILD_ZLIB=ON -DBUILD_PROTOBUF=ON
+            -DBUILD_TESTS=OFF -DBUILD_PERF_TESTS=OFF -DBUILD_opencv_apps=OFF
+        run: python -m pip wheel --no-deps --no-binary opencv-python-headless opencv-python-headless==$OPENCV -w wheels
+      - uses: actions/upload-artifact@v4
+        with:
+          name: opencv-no-video
+          path: wheels/*.whl
+          retention-days: 7
+
   sandbox:
+    needs: opencv
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install pyinstaller==6.22.3 pillow==12.3.0 pywebview==6.2.1 opencv-python-headless==4.14.0.94 iphone_backup_decrypt==0.11.2 pycryptodome==3.23.0 pillow-heif==1.8.1
-      - name: build the app and the probe, both in the sandbox
+      - uses: actions/download-artifact@v4
+        with:
+          name: opencv-no-video
+          path: wheels
+      - run: python -m pip install pyinstaller==6.22.3 pillow==12.3.0 pywebview==6.2.1 iphone_backup_decrypt==0.11.2 pycryptodome==3.23.0 wheels/*.whl
+      - run: python packaging/mac-store/no_private_calls.py
+      - name: the face models, checked against their fingerprints
         run: |
+          mkdir -p models && XDG_CACHE_HOME="$PWD/cache" PYTHONPATH=toolkit python -c "from selfkeeper import faces; faces.models()"
+          cp cache/lifekeeper/models/*.onnx models/
+          python packaging/mac-store/photos.py photos
+      - name: build the app and its two tests, all in the sandbox
+        run: |
+          version=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
           build() {  # name, bundle id, script, more options
             name=$1 id=$2 script=$3; shift 3
-            pyinstaller --noconfirm --windowed --name "$name" --osx-bundle-identifier "$id" --icon toolkit/selfkeeper/icon.png --add-data "toolkit/selfkeeper/cities.tsv.gz:selfkeeper" --add-data "toolkit/selfkeeper/icon.ico:selfkeeper" --paths toolkit "$@" "$script"
+            pyinstaller --noconfirm --windowed --log-level WARN --name "$name" --osx-bundle-identifier "$id" --workpath "build/$name" --specpath "build/$name" \
+              --icon "$PWD/toolkit/selfkeeper/icon.png" --add-data "$PWD/toolkit/selfkeeper/cities.tsv.gz:selfkeeper" --add-data "$PWD/models:selfkeeper/models" \
+              --exclude-module tkinter --exclude-module pillow_heif --hidden-import Quartz --paths toolkit "$@" "$script"
+            plist="dist/$name.app/Contents/Info.plist"
+            plutil -replace CFBundleShortVersionString -string "$version" "$plist"
+            plutil -replace CFBundleVersion -string "${{ github.run_number }}" "$plist"
+            plutil -replace LSMinimumSystemVersion -string "$MACOSX_DEPLOYMENT_TARGET" "$plist"
+            plutil -replace LSApplicationCategoryType -string public.app-category.lifestyle "$plist"
+            plutil -replace NSHumanReadableCopyright -string "2026 Claudia Kitova" "$plist"
+            plutil -replace NSLocalNetworkUsageDescription -string "Selfkeeper offers your page to your phone over your own Wi-Fi, when you press Send to my phone." "$plist"
+            [ "$name" != Folders ] || plutil -replace CFBundleDocumentTypes -json '[{"CFBundleTypeName":"Folder","CFBundleTypeRole":"Editor","LSItemContentTypes":["public.folder"]}]' "$plist"
             codesign --force --deep --sign - "dist/$name.app"
             codesign --force --sign - --entitlements packaging/mac-store/entitlements.plist "dist/$name.app"
             codesign --verify --deep --strict "dist/$name.app"
-            codesign -d --entitlements - "dist/$name.app" 2>/dev/null | grep -q app-sandbox
           }
-          build Selfkeeper app.selfkeeper.trial toolkit/launch.py
-          build Probe app.selfkeeper.probe packaging/mac-store/probe.py --add-data "demo/exports:exports"
+          build Selfkeeper io.github.claudiakitova.selfkeeper toolkit/launch.py > app.log 2>&1 & a=$!
+          build Probe app.selfkeeper.probe packaging/mac-store/probe.py --add-data "$PWD/demo/exports:exports" --add-data "$PWD/photos:photos" > probe.log 2>&1 & b=$!
+          build Folders app.selfkeeper.folders packaging/mac-store/folders.py --exclude-module cv2 > folders.log 2>&1 & c=$!
+          bad=0; for job in $a $b $c; do wait $job || bad=1; done
+          tail -n 15 app.log probe.log folders.log; exit $bad
+      - name: no GPL library, no plain window, nothing for another kind of Mac
+        run: |
+          app=dist/Selfkeeper.app; du -sh $app
+          if find $app \( -iname '*x264*' -o -iname '*x265*' -o -iname '*avcodec*' -o -iname '*libtk*' -o -iname '*libtcl*' -o -iname '*tkinter*' \) | grep .; then exit 1; fi
+          find $app -type f \( -name '*.so' -o -name '*.dylib' \) -exec sh -c 'for f; do echo "$(lipo -archs "$f") macOS $(otool -l "$f" | awk "/LC_BUILD_VERSION/{b=1} b&&/minos/{print \$2; exit}") $(basename "$f")"; done' _ {} + | sort > binaries.txt
+          cut -d' ' -f1-3 binaries.txt | uniq -c
+          echo "Libraries:"; grep '\.dylib$' binaries.txt
+          if cut -d' ' -f3 binaries.txt | grep -qE '^(1[5-9]|2[0-9])'; then echo "something here needs a newer macOS than $MACOSX_DEPLOYMENT_TARGET"; exit 1; fi
       - name: what works in the sandbox
+        if: always()
         run: |
           mkdir -p ~/Downloads ~/selfkeeper-exports
           cp demo/exports/takeout-20261201T000000Z-001.zip ~/Downloads/
           cp demo/exports/my_events.csv ~/selfkeeper-exports/
           set -o pipefail
           dist/Probe.app/Contents/MacOS/Probe 2>&1 | tee probe.txt
+      - name: chosen folders stay open after a restart
+        if: always()
+        run: |
+          mkdir -p ~/selfkeeper-exports ~/Library/Messages
+          [ -f ~/selfkeeper-exports/my_events.csv ] || cp demo/exports/my_events.csv ~/selfkeeper-exports/
+          seen=~/Library/Containers/app.selfkeeper.folders/Data/Documents/seen.json
+          for round in "$HOME/selfkeeper-exports $HOME/Library/Messages" ""; do
+            open -W -a "$PWD/dist/Folders.app" $round & o=$!
+            for _ in $(seq 60); do kill -0 $o 2>/dev/null || break; sleep 0.5; done
+            kill $o 2>/dev/null || true
+            echo "handed over: ${round:-nothing}"; cat "$seen" && echo && mv "$seen" last.json
+          done
+          python - <<'P'
+          import json, os
+          seen, exports = json.load(open("last.json")), os.path.expanduser("~/selfkeeper-exports")
+          assert "error" in seen["without"][exports], "it was open without the permission, so this shows nothing"
+          assert seen["after"][exports].get("writes"), "the folder was closed after a restart"
+          P
       - name: the app itself starts and stays open
         if: always()
         run: |
           dist/Selfkeeper.app/Contents/MacOS/Selfkeeper & app=$!
-          sleep 15
+          sleep 12
           kill -0 $app || { echo "the app closed by itself"; exit 1; }
           kill $app
-      - name: what the sandbox refused
-        if: always()
-        run: log show --last 10m --style compact --predicate 'sender == "Sandbox" AND (eventMessage CONTAINS "Probe" OR eventMessage CONTAINS "Selfkeeper")' | grep -o 'deny.*' | sort | uniq -c | sort -rn | head -60 || true
-      - name: what App Review may ask about
-        if: always()
-        run: |
-          app=dist/Selfkeeper.app
-          echo "Size:"; du -sh $app
-          echo "Programs and libraries, and the oldest macOS each allows:"
-          find $app -type f \( -name '*.so' -o -name '*.dylib' -o -perm -u+x \) | while read -r f; do
-            file -b "$f" | grep -q Mach-O || continue
-            echo "$(lipo -archs "$f") macOS $(otool -l "$f" | awk '/LC_BUILD_VERSION/{b=1} b&&/minos/{print $2; exit} /LC_VERSION_MIN_MACOSX/{v=1} v&&/version/{print $2; exit}') $(basename "$f")"
-          done | sort > binaries.txt
-          cut -d' ' -f1-3 binaries.txt | sort | uniq -c
-          grep -iE 'ssl|crypto|tcl|tk|avcodec|x26|libheif|libde265' binaries.txt || true
-          echo "Private Apple calls in the window library:"
-          grep -nE "webview\._|config\._|'(backspaceKeyNavigationEnabled|drawsTransparentBackground)'" "$(python -c 'import webview.platforms, os; print(os.path.dirname(webview.platforms.__file__))')/cocoa.py" || true
+      - name: pack it to try on a Mac
+        run: ditto -c -k --keepParent dist/Selfkeeper.app Selfkeeper-store-trial.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Selfkeeper-store-trial
+          path: Selfkeeper-store-trial.zip
+          retention-days: 14
