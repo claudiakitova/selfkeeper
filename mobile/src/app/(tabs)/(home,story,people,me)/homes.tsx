@@ -3,7 +3,7 @@
 
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { homeRuns } from '../../../core/life.ts';
 import { homeForm, homeFormText, homeSaid, type HomeForm } from '../../../core/story.ts';
@@ -49,7 +49,7 @@ export default function Homes() {
   const problem = (at: keyof HomeForm) => <Problem words={wrong?.at === at ? wrong.problem : ''} />;
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <>
       <Screen padTop={false}>
         {adding ? (
           <Card>
@@ -140,7 +140,7 @@ export default function Homes() {
           </T>
         </Card>
       </Screen>
-    </KeyboardAvoidingView>
+    </>
   );
 }
 

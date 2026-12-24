@@ -790,9 +790,20 @@ def in_words(items):
     return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " и " + items[-1]
 
 
+BEGINNING = 1900 * 12  # the first month of a time that is only "before 2023": earlier than anything I have
+
+
+def up_to(last):
+    """A time with no beginning, up to its last month: "до 2023 года", "до мая 2023 года"."""
+    year, month = divmod(last + 1, 12)
+    return f"до {OF_MONTHS[month]} {year} года" if month else f"до {year} года"
+
+
 def time_label(first, last):
     """A time as months counted from year 0 (first and last), said on its own: "2025 год", "2024–2026 годы", "декабрь
-    2025", "июнь–август 2026", "декабрь 2025 – февраль 2026"."""
+    2025", "июнь–август 2026", "декабрь 2025 – февраль 2026", "до 2023 года"."""
+    if first == BEGINNING:
+        return up_to(last)
     (a, m), (b, n) = divmod(first, 12), divmod(last, 12)
     if m == 0 and n == 11:
         return f"{a} год" if a == b else f"{a}–{b} годы"
@@ -805,7 +816,9 @@ def time_label(first, last):
 
 def during(first, last):
     """The same time in a sentence: "в 2025 году", "в 2024–2026 годах", "в декабре 2025", "с июня по август 2026", "с
-    декабря 2025 по февраль 2026"."""
+    декабря 2025 по февраль 2026", "до 2023 года"."""
+    if first == BEGINNING:
+        return up_to(last)
     (a, m), (b, n) = divmod(first, 12), divmod(last, 12)
     if m == 0 and n == 11:
         return f"в {a} году" if a == b else f"в {a}–{b} годах"
@@ -849,7 +862,9 @@ def date(text):
 
 def for_time(first, last):
     """A time after "за" ("nothing for"), with the year said as a year: "за 2025 год", "за 2024–2026 годы", "за декабрь
-    2025 года", "за июнь–август 2026 года", "за декабрь 2025 – февраль 2026 года"."""
+    2025 года", "за июнь–август 2026 года", "за декабрь 2025 – февраль 2026 года"; "до 2023 года" as it is."""
+    if first == BEGINNING:
+        return up_to(last)
     (a, m), (b, n) = divmod(first, 12), divmod(last, 12)
     if m == 0 and n == 11:
         return f"за {a} год" if a == b else f"за {a}–{b} годы"
@@ -868,7 +883,7 @@ def in_month(number):
 def span_label(first, last):
     """A time on its own, with the year said as a year: "июнь–август 2025 года", "декабрь 2024 года", "2023 год"."""
     said = time_label(first, last)
-    return said if said.endswith(("год", "годы")) else f"{said} года"
+    return said if said.endswith(("год", "годы", "года")) else f"{said} года"
 
 
 def day_label(day):
@@ -884,6 +899,7 @@ def day_label(day):
 MEANINGS_RU = (
     (("познаком",), (), ("meet", "met")),
     (("переех", "переезж", "переезд"), (), ("move", "moved")),
+    (("обещ", "пообещ"), (), ("promise", "promised")),
     ((), ("кот", "кота", "коту", "котом", "коте", "коты", "котов", "кошка", "кошки", "кошку", "кошкой", "кошке", "котенок", "котенка",
           "котика", "котик"), ("cat", "kitten")),
     ((), ("собака", "собаки", "собаку", "собакой", "собаке", "пес", "пса", "щенок", "щенка"), ("dog", "puppy")),
@@ -1101,6 +1117,37 @@ nana granny scar scars шрам шрамы ранить ранила тону т
 деревне дача даче сад саду парк парке театр театре музей кино ресторан ресторане кафе правда ложь ошибка вопрос ответ
 ответа причина смысл смысла мечта мечты мечтала мечтал планы план цель успех победа страшно больно обидно стыдно
 скучно интересно смешно странно трудно легко быстро медленно громко тихо тепло холодно
+birthday birthdays anniversary anniversaries vacation vacations future data digital online daily art arts center centre
+agency company companies gallery delivery service services customer official channel channels predict predicted
+prediction predictions guesses fortune fortunes destiny chances odds luck goals resolution resolutions habits plans
+dates messages photos pictures videos calls email emails contact contacts notes posts steps places trips books movies
+songs delete deleted remove hello hey hi thanks okay ok else dont didnt doesnt cant wont isnt wasnt arent couldnt wouldnt shouldnt havent hasnt ive youre theyre thats lets usually unusual unexpected unexpectedly surprises
+surprising biggest closest smallest longest happens reach writing wrote written talking drifting losing staying ahead
+accurate private review recap app apps three four five six eight nine ten hundred thousand million
+через кем чего обо тебя каким предскажи предсказать прогноз прогнозы будущее будущем будущего итоги итог нибудь
+расскажи расскажу ждёт ждет ждать ожидал ожидала добавить удалить помоги помочь умеешь приватно удивило удивит хорошим
+жить прошла прошел прошёл прошлый прошлая прошлом прошлого прошлой следующий следующая следующем следующего следующей
+выходные самым самый самая необычным необычного необычно писать напишу погадай моем моём моей моего теряю сниму мной
+делать даты дата впереди годовщина годовщины чей чья чьё чье кого кому сообщение вернётся вернется встречать пройду
+ходить месяце месяца месяцы месяцев днях неделе неделю недели людей людям друзьями друзей работой школой фотографий
+поездку поездках книг фильмов песен
+""".split())
+
+
+# The words of the two lists that are also how I name a contact: "when did I last write to my dentist" is about Anna
+# Dentist, but "what did I learn at school" is not about Anna School (ask.people_in).
+SOMEONE = set("""
+mother father dad parent brother sister aunt uncle cousin nephew niece husband wife friend boy girl kid child neighbor
+doctor dentist lawyer nurse teacher coach manager leader judge driver guard writer worker singer seller owner guest
+mayor patient pilot donor visitor runner queen expert police nana granny друг друга подруга подруги мама мамы мамой маме маму папа
+папы папой папе папу бабушка бабушки бабушкой дедушка дедушки дедушкой дедом деда деду девочка девушка мальчик малыш
+врач врача врачу сосед учитель учительница коллега начальник муж мужа мужем жена жены женой сын сына сыном дочь дочери
+ребенок ребенка внук внучка дядя тетя брат брата братом сестра сестры сестрой знакомый
+""".split())
+# And those that are a first name too: "what did hope say" is about Hope Miller, but "what was new" is not about New World.
+FIRST_NAMES = set("""
+hope may faith bill summer winter sunny olive cherry candy honey rich art chip cash river storm star rain destiny chance
+pepper junior lane lucky merry любовь рада
 """.split())
 
 

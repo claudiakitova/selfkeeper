@@ -96,6 +96,35 @@ test('each shape says exactly what the computer says', async () => {
   }
 });
 
+test('what a year, a season or a month was like', async () => {
+  const mine = await found;
+  for (const [question, text] of [
+    ["What was my 2025 like?", "In 2025 I lived in Berlin and went to Tokyo and Kyoto in April. I wrote most with Anna Berg, Leo Hart and Grandpa."],
+    ["What will my 2025 be like?", "In 2025 I lived in Berlin and went to Tokyo and Kyoto in April. I wrote most with Anna Berg, Leo Hart and Grandpa."],
+    ["how was last year", "In 2025 I lived in Berlin and went to Tokyo and Kyoto in April. I wrote most with Anna Berg, Leo Hart and Grandpa."],
+    ["2019", "In 2019 I lived in Berlin and went to Kraków in October. I wrote most with Anna Berg and Mom."],
+    ["what was my life like in 2019", "In 2019 I lived in Berlin and went to Kraków in October. I wrote most with Anna Berg and Mom."],
+    ["my 2021 recap", "In 2021 I lived in Berlin and went to Lisbon and Sintra in August. I wrote most with Leo Hart, Grandpa and Anna Berg."],
+    ["how was summer 2022", "From June to August 2022 I lived in Berlin and went to Lisbon and Cascais in July. I wrote most with Anna Berg, Leo Hart and Grandpa."],
+    ["what was April 2025 like", "In April 2025 I lived in Berlin, took 27 photos and went to Tokyo and Kyoto."],
+    ["Каким был 2019 год?", "В 2019 году мой дом был в Берлине. Поездка: Краков (октябрь). Больше всего переписки с Anna Berg и мамой."],
+    ["итоги 2022", "В 2022 году мой дом был в Берлине. Поездка: Лиссабон и Кашкайш (июль). Больше всего переписки с Leo Hart, Anna Berg и дедушкой."],
+  ]) assert.equal(summary(mine, question, TODAY)?.text, text, question);
+  for (const question of ["how was my trip in 2025", "how was Japan in 2025", "how was I in 2022", "how was yesterday", "how was last week", "how was Christmas 2024", "how was July 12, 2021", "how was work in 2024", "what does Leo like", "what was 2010 like", "what will 2026 be like"]) {
+    assert.equal(summary(mine, question, TODAY), null, question);
+  }
+  assert.ok(summary(mine, 'how was my year', '2025-12-23')?.text.startsWith('In 2025 I lived in Berlin'));
+  assert.ok(summary(mine, 'my year in review', '2026-01-10')?.text.startsWith('In 2025 I lived in Berlin'));
+  assert.ok(summary(mine, 'how was my year', '2025-06-10')?.text.startsWith('In 2025 so far I lived in Berlin'));
+  // a line of mine that happens to have "like" in it is not what the year was like, and my own lines from then come first
+  const shown = await answer(mine, 'What was 2019 like?', undefined, Infinity, 30, TODAY);
+  assert.ok(shown.kind === 'found' && shown.whole && shown.top[0].text.startsWith('Started at the bookshop'));
+  // a time I handle with care gives the year nothing, unless the question names it
+  const marks = { gone: new Map(), quiet: new Set<string>(), care: new Set(['2025-04']) };
+  assert.equal(summary(mine, 'What was 2025 like?', TODAY, marks)?.text, 'In 2025 I lived in Berlin. I wrote most with Anna Berg, Leo Hart and Grandpa.');
+  assert.ok(summary(mine, 'What was April 2025 like?', TODAY, marks)?.text.includes('Tokyo'));
+});
+
 test('the numbers are counted straight from the lines', async () => {
   const mine = (await found).filter((entry) => entry.kind !== 'chat');
   const of = (kind: string, year = '') => mine.filter((entry) => entry.kind === kind && entry.day.startsWith(year));
@@ -240,6 +269,29 @@ test('what seven testers asked on Dec 13, 2026 and got the wrong top result for,
   assert.equal(said("when is mom's birthday"), "Mom's birthday is on May 9, from my Facebook post.");
   assert.equal(said("when is Anna's birthday"), "Anna's birthday is on March 13, from my calendar.");
   assert.equal(said('whose birthday is coming up'), "The next birthdays are Anna's on March 13, Mom's on May 9 and Grandpa's on June 18.");
+  // whose are in a month, this one, the next one, or soon; a party in March is not a list of birthdays
+  const march = "The birthday in March is Anna's on March 13.";
+  const none = "No birthday comes up in January. The next one is Anna's on March 13.";
+  for (const [question, text] of [['Who has a birthday in March?', march], ['whose birthday is in march 2027', march], ['March birthdays', march], ['Who was born in March?', march],
+    ['Whose birthday is in January?', none], ['any birthdays next month?', none],
+    ['Any birthdays this week?', "The next birthdays are Anna's on March 13, Mom's on May 9 and Grandpa's on June 18."],
+    ['У кого день рождения в марте?', 'День рождения в марте: у Anna 13 марта.'],
+    ['Чьи дни рождения в следующем месяце?', 'В январе дней рождения нет. Ближайший: у Anna 13 марта.']] as const) assert.equal(said(question), text, question);
+  assert.equal(summary([...mine, { day: '2025-03-02', kind: 'calendar', text: "Leo's birthday" }], 'whose birthday is in March', TODAY)?.text, "The birthdays in March are Leo's on March 2 and Anna's on March 13.");
+  assert.doesNotMatch(said('Birthday party in March') ?? '', /birthday in March is/);
+  // what I wished people in chats: the same day in two years, or their name in it; just once is only a maybe
+  const wished = [...mine, ...([
+    ['2024-04-05', 'Leo Hart: “hey” Me: “Happy birthday bro!”'], ['2025-04-05', 'Me to Leo Hart: “happy bday!! 🎂”'], ['2023-07-02', 'Me to Daniel Ross: “Happy birthday, Dan!”'],
+    ['2024-08-20', 'Nina Vogel: “miss you” Me: “happy birthday beautiful!”'], ['2024-03-13', 'Me to Anna Berg: “Happy birthday, Anna!”'], ['2023-09-09', 'Grandpa: “Happy birthday!”'], ['2024-09-09', 'Grandpa: “Happy birthday!” Me: “Thank you!”'],
+  ] as const).map(([day, text]) => ({ day, kind: 'chat', text }))];
+  for (const [question, text] of [
+    ["when is Leo's birthday", "Leo Hart's birthday is on April 5, from my chats."], ["when is Daniel's birthday", "Daniel Ross's birthday is on July 2, from my chats."],
+    ["when is Nina's birthday", 'Maybe on August 20: I wished Nina Vogel a happy birthday that day in 2024.'], ["when is grandpa's birthday", "Grandpa's birthday is on June 18, from my notes."],
+    ['whose birthday is next', "The next birthdays are Anna's on March 13, Leo Hart's on April 5 and Mom's on May 9."], ['whose birthday is in August', "No birthday comes up in August. The next one is Anna's on March 13."],
+    ['когда день рождения Лео', 'У Leo Hart день рождения 5 апреля, это из моих чатов.'],
+  ] as const) assert.equal(summary(wished, question, TODAY)?.text, text, question);
+  const once = [...mine, { day: '2025-04-05', kind: 'chat', text: 'Me to Leo Hart: “happy bday!! 🎂”' }];
+  assert.equal(summary(once, 'когда день рождения Лео', TODAY)?.text, 'Может быть, 5 апреля: в этот день в 2025 году в чате с Leo Hart есть моё поздравление.');
   assert.equal(said('what did i do for my bday'), null);
   // checker, round 4: someone with no birthday in my data gets a plain answer with nothing under it, never another's date
   for (const [question, text] of [["when is grandma's birthday", "Grandma's birthday isn't in my data."], ["when is dad's birthday", "Dad's birthday isn't in my data."],
@@ -290,7 +342,7 @@ test('where the numbers allow, one sentence instead of a list, as on the compute
     ["How many steps did I walk in April 2025?", "In April 2025 I walked 9,514 steps a day on average."],
     ["was I happier in 2022 or 2024", "My mood diary starts in January 2023 and ends in August 2025, so I have none for 2022. In 2024, 87 of the 168 days I marked were good or better. I can compare 2023 and 2024."],
     ["was I happier in 2023 or 2024", "About the same: 94 of the 168 days I marked were good or better in 2023, and 87 of 168 in 2024."],
-    ["did I sleep more in 2024 or 2025", "In 2024 I slept 7 h 7 min a night on average, and in 2025 7 h 19 min."],
+    ["did I sleep more in 2024 or 2025", "I slept more in 2025: 7 h 19 min a night on average, against 7 h 7 min in 2024."],
     ["did I take more photos in 2021 or 2022", "I took more photos in 2021: 45, against 36 in 2022."],
     ["did I text more in 2021 or 2022", "My chats had more messages in 2021: 975, against 837 in 2022."],
     ["how many times did I go to Lisbon", "I went to Lisbon twice: Aug 2021 and Jul 2022."],
@@ -303,7 +355,7 @@ test('where the numbers allow, one sentence instead of a list, as on the compute
     ["в каком году я была в Лиссабоне", "Я была в Лиссабоне 2 раза: 13–21 августа 2021 и 2–7 июля 2022."],
     ["when did I meet Leo", "On Mar 14, 2021, my note says: “Met Leo: At Anna's birthday party.”"],
     ["when did I get my cat", "On Mar 9, 2024, my note says: “Adopted Pixel the cat.”"],
-    ["how many ppl did i text in 2023", "In 2023 I wrote with 6 people. The most were Anna Berg (174), Leo Hart (163) and Grandpa (129)."],
+    ["how many ppl did i text in 2023", "In 2023 I wrote with 6 people. The most were Anna Berg (174 messages), Leo Hart (163) and Grandpa (129)."],
     ["what was my mood in March 2023", "In March 2023 I marked my mood on 14 days, mostly good."],
     ["was I happy in 2024", "In 2024 I marked my mood on 168 days: 18 were very good, 69 good, 44 okay, 33 bad and 4 awful. My best months were Aug 2024, May 2024 and Jun 2024, and my lowest were Jan 2024, Nov 2024 and Dec 2024."],
   ];
@@ -330,7 +382,7 @@ test('every sentence in the question\'s language, with Russian cases, family wor
     ["у кого скоро день рождения", "Ближайшие дни рождения: у Anna 13 марта, у мамы 9 мая и у дедушки 18 июня."],
     ["откуда дедушка", "В моих данных нет, откуда дедушка."],
     ["с кем я давно не общалась", "Дольше всего у меня нет переписки с Daniel Ross: последнее сообщение 25 июня 2024. Групповые чаты не учитываются."],
-    ["сколько людей я писала в 2023", "В 2023 году я переписывалась с 6 людьми. Больше всего с Anna Berg (174), Leo Hart (163) и дедушкой (129)."],
+    ["сколько людей я писала в 2023", "В 2023 году я переписывалась с 6 людьми. Больше всего с Anna Berg (174 сообщения), Leo Hart (163) и дедушкой (129)."],
   ];
   for (const [question, sentence] of said) assert.equal(summary(mine, question, TODAY)?.text, sentence, question);
   assert.deepEqual(notice(mine, 'что я делала вчера', TODAY), {

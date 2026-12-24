@@ -13,9 +13,8 @@
 // its own AI (ui/ask/first.tsx); what they answer can then be pasted as a reply.
 
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Keyboard, KeyboardAvoidingView, Platform, StyleSheet, View, type TextInputInstance } from 'react-native';
+import { AccessibilityInfo, Keyboard, Platform, StyleSheet, View, type TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MODEL_NAME, modelStatus, PHONE_CHARS, writeOnPhone, type ModelStatus } from '../../../../modules/on-device-model';
@@ -23,23 +22,26 @@ import { answer, examples, goneSaid, type Entry } from '../../../core/ask.ts';
 import { guessingDay } from '../../../core/ahead.ts';
 import { firstAnswer, lifeToAsk } from '../../../core/asked.ts';
 import { asksForgotten, type Told } from '../../../core/known.ts';
-import { futureQuestion } from '../../../core/future.ts';
+import { afterGuess, futureQuestion, futureQuestions } from '../../../core/future.ts';
 import { lively } from '../../../core/lively.ts';
 import { myName } from '../../../core/me.ts';
 import { marksOf } from '../../../core/mywords.ts';
 import { danger, helpWords, tells } from '../../../core/danger.ts';
 import type { LeadLife, Reply } from '../../../core/lead.ts';
 import { SAMPLE_PERSON } from '../../../core/sample.ts';
+import { toTryInRussian } from '../../../core/theapp.ts';
 import { askKey, askLife, landing, questionById, yearProblem } from '../../../core/questions.ts';
 import { count, localDay } from '../../../core/dates.ts';
 import { linesFor, pairsFor } from '../../../core/drafting.ts';
 import { calledNames } from '../../../core/people.ts';
 import { draft, first, pairs, type First, type Turn } from '../../../core/twin.ts';
 import { undatedFor, undatedLine } from '../../../core/undated.ts';
+import { AboveKeyboard } from '../../../ui/ask/above';
 import { boxWords, messagesToTry, whoCanWrite } from '../../../ui/ask/box.ts';
+import { android } from '../../../ui/device';
 import { Composer, DraftBar } from '../../../ui/ask/composer';
 import { WriteFirst } from '../../../ui/ask/first';
-import { useKeyboardUp, useMic } from '../../../ui/ask/hooks';
+import { useKeyboard, useMic } from '../../../ui/ask/hooks';
 import { LifeTurn, type Asked } from '../../../ui/ask/life';
 import { followUps, langOf, lifeWords, twinWords } from '../../../ui/ask/say.ts';
 import { Thread } from '../../../ui/ask/thread';
@@ -50,9 +52,9 @@ import { Chip, Label, T } from '../../../ui/kit';
 import { newId, useLife } from '../../../ui/LifeContext';
 import type { Tell } from '../../../ui/ask/reply';
 import { sharedRecords } from '../../../ui/records';
+import { useLargeText } from '../../../ui/me/parts';
 import { ModelLine } from '../../../ui/model';
 import { Loading } from '../../../ui/start';
-import { useColors } from '../../../ui/theme';
 
 // after a question or a message: in a browser the focus stays in the box, for the next one; on a phone the keyboard
 // goes down, so the answer has the room
@@ -77,12 +79,15 @@ const NONE: Entry[] = [];
 /** What I was told when I asked for something I forgot, while the app is open: it begins somewhere else each time. */
 const TOLD: Told = { from: Math.random(), lines: new Set() };
 
+/** A link that comes while Ask is open begins afresh with what it asks, as a question from any other page does. */
 export default function Ask() {
+  return <AskPage key={JSON.stringify(useLocalSearchParams())} />;
+}
+
+function AskPage() {
   const given = useLocalSearchParams<{ q?: string; listen?: string; reply?: string; say?: string; first?: string }>();
-  const { life, files, notes, source, me, myNameTyped, mine, setMine, saveNote, opens } = useLife();
-  const c = useColors();
+  const { life, files, ends, notes, photos, source, me, myNameTyped, mine, setMine, saveNote, opens } = useLife();
   const insets = useSafeAreaInsets();
-  const header = useHeaderHeight();
   useHideTabBar(); // the field at the bottom takes the tab bar's place
 
   // my marks: who has died or is kept out of Today, and the times I handle with care (core/ask.ts: Marks)
@@ -99,8 +104,8 @@ export default function Ask() {
   const leadLife = useMemo<LeadLife | null>(() => {
     if (!life) return null;
     const name = source === 'sample' ? SAMPLE_PERSON : myName(myNameTyped ? [myNameTyped] : me, files.me);
-    return { ...lifeToAsk({ life, files, notes, mine, today, name, records: sharedRecords(files, life, notes), pairs: replies, guessFrom: guessingDay(today, source === 'sample', life.people) }), told: TOLD };
-  }, [life, files, notes, mine, today, replies, source, me, myNameTyped]);
+    return { ...lifeToAsk({ life, files, notes, mine, today, name, records: sharedRecords(files, life, notes), pairs: replies, guessFrom: guessingDay(today, source === 'sample', life.people), ends, placeOf: (id) => photos.get(id)?.place }), told: TOLD, android };
+  }, [life, files, ends, notes, photos, mine, today, replies, source, me, myNameTyped]);
   const found = leadLife?.found ?? NONE;
   const tries = useMemo(
     () => {
@@ -140,7 +145,8 @@ export default function Ask() {
   const next = useRef(1);
   const before = useRef<string | undefined>(undefined); // the last question, for "there" and "her" in the next one
   const fromLink = useRef(false);
-  const keyboard = useKeyboardUp();
+  const keyboard = useKeyboard();
+  const large = useLargeText();
   const field = useRef<TextInputInstance>(null);
 
   // ---------- writing first: they didn't write, so how I wrote to them last ----------
@@ -193,7 +199,7 @@ export default function Ask() {
       if (first.kind === 'answer' && first.from === 'guess' && (await modelStatus()) === 'ready') {
         show({ writing: true });
         const better = await lively(first.say, writeOnPhone);
-        const said = better ? { ...first, say: better, full: first.say } : first;
+        const said = better ? { ...first, say: better, full: first.say, worded: true as const } : first;
         show({ result: matches, reply: said, undated, writing: false });
         announce(said.say);
         return;
@@ -313,9 +319,16 @@ export default function Ask() {
   const more = useMemo(() => {
     const first = lastAsked?.reply;
     if (lastAsked && first?.kind === 'answer' && asksForgotten(lastAsked.question)) return [lastAsked.question]; // another one
+    if (lastAsked && first?.kind === 'answer' && first.offer) {
+      // "What can I ask?": the questions this life has an answer to, without the ones I asked already
+      const done = new Set(asked.map((one) => one.question));
+      const all = langOf(lastAsked.question) === 'ru' ? toTryInRussian(tries, leadLife?.guessed ? futureQuestions(leadLife.guessed(), true) : []) : tries;
+      return all.filter((one) => !done.has(one));
+    }
+    if (lastAsked && first?.kind === 'answer' && first.from === 'guess' && leadLife?.guessed) return afterGuess(lastAsked.question, leadLife.guessed(), today, asked.map((one) => one.question));
     if (!lastAsked || first?.kind === 'held' || first?.kind === 'help' || first?.kind === 'unknown' || (first?.kind === 'answer' && first.sure)) return [];
-    return followUps(found, lastAsked, marks);
-  }, [found, lastAsked, marks]);
+    return followUps(found, lastAsked, marks, today);
+  }, [found, lastAsked, marks, leadLife, today, asked, tries]);
   // the screen is named for what the box does now
   const mode = drafting ? (writeFirst && !said.length ? 'first' : 'reply') : 'ask';
   const words = boxWords({ mode, writes: status === 'ready', person, drafted: said.length, asked: asked.length, listening });
@@ -330,12 +343,20 @@ export default function Ask() {
   // after a first draft). Under an answer about something else it would only be in the way.
   const canDraft = !held && replies.length > 0 && (asked.length === 0 || drafting || said.length > 0 || params.reply !== undefined);
 
+  const draftBar = canDraft ? (
+    <DraftBar
+      on={drafting}
+      writes={status === 'ready'}
+      first={mode === 'first' ? person : null}
+      toggle={() => setDrafting(!drafting)}
+      people={people}
+      person={person}
+      choose={setPerson}
+    />
+  ) : null;
+
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: c.bg }}
-      behavior={Platform.OS === 'web' ? undefined : 'padding'}
-      keyboardVerticalOffset={Platform.OS === 'web' ? 0 : header}
-    >
+    <AboveKeyboard covers={keyboard}>
       <Stack.Screen options={{ title: words.title }} />
       <Thread
         turns={turns}
@@ -399,11 +420,14 @@ export default function Ask() {
           )
         }
         after={
-          unheard ? (
-            <T kind="small" soft>
-              {UNHEARD[unheard]}
-            </T>
-          ) : null
+          <>
+            {unheard ? (
+              <T kind="small" soft>
+                {UNHEARD[unheard]}
+              </T>
+            ) : null}
+            {large ? draftBar : null}
+          </>
         }
       />
 
@@ -418,24 +442,13 @@ export default function Ask() {
         field={field}
         mic={drafting ? null : mic}
         multiline={drafting}
-        above={
-          canDraft ? (
-            <DraftBar
-              on={drafting}
-              writes={status === 'ready'}
-              first={mode === 'first' ? person : null}
-              toggle={() => setDrafting(!drafting)}
-              people={people}
-              person={person}
-              choose={setPerson}
-            />
-          ) : null
-        }
+        // with large text it would take the room of the answers, so there it scrolls with them
+        above={large ? null : draftBar}
         bottom={keyboard ? 10 : insets.bottom + 10}
         // a browser draws a frame around a field that has the focus; the screenshots are of a browser
         autoFocus={Platform.OS !== 'web' && !params.q && !params.say && !params.listen}
       />
-    </KeyboardAvoidingView>
+    </AboveKeyboard>
   );
 }
 

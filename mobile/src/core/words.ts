@@ -791,9 +791,19 @@ const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'O
 /** "A", "A и B", "A, B и C". */
 export const inWords = (items: string[]) => (items.length === 1 ? items[0] : `${items.slice(0, -1).join(', ')} и ${items[items.length - 1]}`);
 
+/** The first month of a time that is only "before 2023": earlier than anything I have (words.py: BEGINNING). */
+export const BEGINNING = 1900 * 12;
+
+/** A time with no beginning, up to its last month (words.py: up_to): "до 2023 года", "до мая 2023 года". */
+function upTo(last: number): string {
+  const [year, month] = [Math.floor((last + 1) / 12), (last + 1) % 12];
+  return month ? `до ${OF_MONTHS[month]} ${year} года` : `до ${year} года`;
+}
+
 /** A time as months counted from year 0 (first and last), said on its own (words.py: time_label): "2025 год",
- * "2024–2026 годы", "декабрь 2025", "июнь–август 2026", "декабрь 2025 – февраль 2026". */
+ * "2024–2026 годы", "декабрь 2025", "июнь–август 2026", "декабрь 2025 – февраль 2026", "до 2023 года". */
 export function timeLabel(first: number, last: number): string {
+  if (first === BEGINNING) return upTo(last);
   const [a, m, b, n] = [Math.floor(first / 12), first % 12, Math.floor(last / 12), last % 12];
   if (m === 0 && n === 11) return a === b ? `${a} год` : `${a}–${b} годы`;
   if (first === last) return `${MONTHS[m]} ${a}`;
@@ -804,6 +814,7 @@ export function timeLabel(first: number, last: number): string {
 /** The same time in a sentence (words.py: during): "в 2025 году", "в 2024–2026 годах", "в декабре 2025", "с июня по
  * август 2026", "с декабря 2025 по февраль 2026". */
 export function during(first: number, last: number): string {
+  if (first === BEGINNING) return upTo(last);
   const [a, m, b, n] = [Math.floor(first / 12), first % 12, Math.floor(last / 12), last % 12];
   if (m === 0 && n === 11) return a === b ? `в ${a} году` : `в ${a}–${b} годах`;
   if (first === last) return `в ${IN_MONTHS[m]} ${a}`;
@@ -912,6 +923,7 @@ export function nameHasTyped(name: string, typed: TypedName): boolean {
 /** A time after "за" ("nothing for"), with the year said as a year (words.py: for_time): "за 2025 год", "за 2024–2026
  * годы", "за декабрь 2025 года", "за июнь–август 2026 года", "за декабрь 2025 – февраль 2026 года". */
 export function forTime(first: number, last: number): string {
+  if (first === BEGINNING) return upTo(last);
   const [a, m, b, n] = [Math.floor(first / 12), first % 12, Math.floor(last / 12), last % 12];
   if (m === 0 && n === 11) return a === b ? `за ${a} год` : `за ${a}–${b} годы`;
   if (first === last) return `за ${MONTHS[m]} ${a} года`;
@@ -925,7 +937,7 @@ export const inMonth = (n: number) => `в ${IN_MONTHS[n % 12]} ${Math.floor(n / 
 /** A time on its own, with the year said as a year: "июнь–август 2025 года", "декабрь 2024 года", "2023 год". */
 export function spanLabel(first: number, last: number): string {
   const said = timeLabel(first, last);
-  return said.endsWith('год') || said.endsWith('годы') ? said : `${said} года`;
+  return /(?:год|годы|года)$/u.test(said) ? said : `${said} года`;
 }
 
 /** A day "YYYY-MM-DD" in words: "12 декабря 2026 года". */
@@ -937,6 +949,7 @@ export const dayLabel = (day: string) => `${Number(day.slice(8, 10))} ${OF_MONTH
 const MEANINGS_RU: [string[], Set<string>, string[]][] = [
   [['познаком'], new Set(), ['meet', 'met']],
   [['переех', 'переезж', 'переезд'], new Set(), ['move', 'moved']],
+  [['обещ', 'пообещ'], new Set(), ['promise', 'promised']],
   [[], new Set(['кот', 'кота', 'коту', 'котом', 'коте', 'коты', 'котов', 'кошка', 'кошки', 'кошку', 'кошкой', 'кошке', 'котенок', 'котенка', 'котика', 'котик']), ['cat', 'kitten']],
   [[], new Set(['собака', 'собаки', 'собаку', 'собакой', 'собаке', 'пес', 'пса', 'щенок', 'щенка']), ['dog', 'puppy']],
 ];
@@ -1137,7 +1150,39 @@ nana granny scar scars шрам шрамы ранить ранила тону т
 море моря морем река реки реке гора горы озеро лес лесу дождь снег солнце погода страна город города городе деревня
 деревне дача даче сад саду парк парке театр театре музей кино ресторан ресторане кафе правда ложь ошибка вопрос ответ
 ответа причина смысл смысла мечта мечты мечтала мечтал планы план цель успех победа страшно больно обидно стыдно
-скучно интересно смешно странно трудно легко быстро медленно громко тихо тепло холодно`.split(/\s+/),
+скучно интересно смешно странно трудно легко быстро медленно громко тихо тепло холодно
+birthday birthdays anniversary anniversaries vacation vacations future data digital online daily art arts center centre
+agency company companies gallery delivery service services customer official channel channels predict predicted
+prediction predictions guesses fortune fortunes destiny chances odds luck goals resolution resolutions habits plans
+dates messages photos pictures videos calls email emails contact contacts notes posts steps places trips books movies
+songs delete deleted remove hello hey hi thanks okay ok else dont didnt doesnt cant wont isnt wasnt arent couldnt wouldnt shouldnt havent hasnt ive youre theyre thats lets usually unusual unexpected unexpectedly surprises
+surprising biggest closest smallest longest happens reach writing wrote written talking drifting losing staying ahead
+accurate private review recap app apps three four five six eight nine ten hundred thousand million
+через кем чего обо тебя каким предскажи предсказать прогноз прогнозы будущее будущем будущего итоги итог нибудь
+расскажи расскажу ждёт ждет ждать ожидал ожидала добавить удалить помоги помочь умеешь приватно удивило удивит хорошим
+жить прошла прошел прошёл прошлый прошлая прошлом прошлого прошлой следующий следующая следующем следующего следующей
+выходные самым самый самая необычным необычного необычно писать напишу погадай моем моём моей моего теряю сниму мной
+делать даты дата впереди годовщина годовщины чей чья чьё чье кого кому сообщение вернётся вернется встречать пройду
+ходить месяце месяца месяцы месяцев днях неделе неделю недели людей людям друзьями друзей работой школой фотографий
+поездку поездках книг фильмов песен`.split(/\s+/),
+);
+
+/** The words of the two lists that are also how I name a contact (words.py: SOMEONE): "when did I last write to my dentist"
+ * is about Anna Dentist, but "what did I learn at school" is not about Anna School (ask.ts peopleIn). */
+export const SOMEONE = new Set(
+  `mother father dad parent brother sister aunt uncle cousin nephew niece husband wife friend boy girl kid child neighbor
+doctor dentist lawyer nurse teacher coach manager leader judge driver guard writer worker singer seller owner guest
+mayor patient pilot donor visitor runner queen expert police nana granny друг друга подруга подруги мама мамы мамой маме маму папа
+папы папой папе папу бабушка бабушки бабушкой дедушка дедушки дедушкой дедом деда деду девочка девушка мальчик малыш
+врач врача врачу сосед учитель учительница коллега начальник муж мужа мужем жена жены женой сын сына сыном дочь дочери
+ребенок ребенка внук внучка дядя тетя брат брата братом сестра сестры сестрой знакомый`.split(/\s+/),
+);
+
+/** And those that are a first name too (words.py: FIRST_NAMES): "what did hope say" is about Hope Miller, but "what was
+ * new" is not about New World. */
+export const FIRST_NAMES = new Set(
+  `hope may faith bill summer winter sunny olive cherry candy honey rich art chip cash river storm star rain destiny chance
+pepper junior lane lucky merry любовь рада`.split(/\s+/),
 );
 
 /** Whether a Russian word looks like a verb in the past tense ("стала", "ездили", "общалась"): never a typo for a place. */

@@ -12,7 +12,9 @@ import { CONTACT } from './birthdays.ts';
 import { danger, helpText } from './danger.ts';
 import { careOfDay, caredBy, daysOf, type Dated } from './care.ts';
 import { span, thousands, when, whole } from './dates.ts';
+import { direct } from './direct.ts';
 import { homeRuns, mostCommon, sleepLine, stepsLine, type Life, type Note } from './life.ts';
+import { firstOf } from './names.ts';
 import type { Counter, FileLife } from './readers.ts';
 import { saidLine } from './said.ts';
 import { casefold, squash } from './text.ts';
@@ -166,7 +168,8 @@ so not no yes if into over out up down all some more most much many can could wo
 nowadays
 я мне меня мой моя моё мои ты вы он она оно мы они что когда где кто как почему зачем и или но в во на с со по о об к ко у за из
 от до для это этот эта эти был была было были ли же не да бы то куда себя какой какая какое какие каком какую каких какого
-сейчас теперь год году года годы годах годом лет делала делал делали делать делаю сделала сделал`.split(/\s+/),
+сейчас теперь год году года годы годах годом лет делала делал делали делать делаю сделала сделал
+каким какими каков какова каково каковы про`.split(/\s+/),
 );
 /** Irregular English verbs, read as their base form. A Map, so a word like "constructor" is only a word. */
 const SAME = new Map(
@@ -278,6 +281,7 @@ for (const [group, kinds] of [
     ['mood', 'diary'],
   ],
   ['work worked working job jobs hours busy работала работал работать работа', ['LinkedIn', 'time']],
+  ['уволился уволилась уволиться уволили', ['LinkedIn']],
   ['photo photos picture pictures фото фотография фотографии фотка снимок снимки', ['photos']],
   ['note notes заметка заметок записала записал', ['my note', 'Keep note']],
   ['search searched google googled искала искал гуглила гуглил', ['searches']],
@@ -298,8 +302,15 @@ const W = '[\\p{L}\\p{N}_]';
  * and taken out of the question. "What happened", "what's new" and "what have I been up to" ask for nothing in
  * particular: they are taken out too, and such a question is answered with the latest records (latest). */
 const HINT_PHRASES: [RegExp, string[]][] = [
-  [new RegExp(`${B}where\\s+(?:was|were)\\s+i${E}|${B}was\\s+i\\s+in${E}|${B}been\\s+to${E}`, 'gu'), ['trip']],
+  [
+    new RegExp(
+      `${B}where\\s+(?:was|were)\\s+i${E}|${B}was\\s+i\\s+in${E}(?!\\s+(?:the\\s+|early\\s+|late\\s+)?(?:(?:19|20)[0-9]{2}|january|february|march|april|may|june|july|august|september|october|november|december|spring|summer|fall|autumn|winter)${E})|${B}been\\s+to${E}`,
+      'gu',
+    ),
+    ['trip'],
+  ],
   [new RegExp(`${B}(?:wrote|write|written|jotted)\\s+down${E}`, 'gu'), ['my note', 'Keep note']],
+  [new RegExp(`${B}favou?rite\\s+(?:band|singer|musician|artist)s?${E}|(?<!${W})любим${W}*\\s+(?:групп${W}*|исполнител${W}*|певец|певиц${W}*|музыкант${W}*)`, 'gu'), ['music']],
   [new RegExp(`${B}(?:show|tell|give)\\s+me${E}|${B}going\\s+on${E}`, 'gu'), []],
   [
     new RegExp(
@@ -309,7 +320,7 @@ const HINT_PHRASES: [RegExp, string[]][] = [
     [],
   ],
   [
-    new RegExp(`(?<!${W})где\\s+(?:же\\s+)?(?:я\\s+)?был[аи]?(?:\\s+я)?(?!${W})|(?<!${W})был[аи]?\\s+(?:ли\\s+)?(?:я\\s+)?в(?!${W})`, 'gu'),
+    new RegExp(`(?<!${W})где\\s+(?:же\\s+)?(?:я\\s+)?был[аи]?(?:\\s+я)?(?!${W})|(?<!${W})был[аи]?\\s+(?:ли\\s+)?(?:я\\s+)?в(?!${W})(?!\\s+(?:19|20)[0-9]{2}(?![0-9]))`, 'gu'),
     ['trip'],
   ],
   [new RegExp(`(?<!${W})что\\s+(?:случилось|произошло)(?!${W})|(?<!${W})чем\\s+я\\s+занимал(?:ась|ся)(?!${W})`, 'gu'), []],
@@ -319,6 +330,14 @@ const HINT_PHRASES: [RegExp, string[]][] = [
 const HOW_MANY_TIMES = new RegExp(`${B}how\\s+(?:many\\s+times|often)${E}`, 'gu');
 const HOW_MANY_TIMES_RU = new RegExp(`(?<!${W})(?:сколько\\s+раз|как\\s+часто)(?!${W})`, 'gu');
 const RIGHT_NOW = new RegExp(`${B}right\\s+now${E}`, 'gu');
+/** "What was 2019 like", "what did it look like": "like" only asks how something was, so it isn't searched, or it would
+ * find any line with the word in it (ask.py: WHAT_LIKE). "What does Leo like" keeps it. */
+const WHAT_LIKE = new RegExp(
+  `${B}(what(?:['’]?s|\\s+(?:is|was|were|are))${E}(?:(?!${B}like${E}).)*?|` +
+    `what\\s+(?:did|does|do|will|would)${E}(?:(?!${B}like${E}).)*?(?=\\s+(?:look|be)\\s+like${E}))` +
+    `(?:\\s+(?:look|looked|looking|be|been))?\\s+like${E}`,
+  'gu',
+);
 const HINT_ALONE = 1.0; // a record of a hinted kind with none of the question's words: as much as a record that only has its date
 const HINT_LIFT = 2.0; // a record of a hinted kind that has the question's words counts twice
 const ECHO = 0.5; // a record whose whole text is one of the question's words counts half
@@ -328,7 +347,7 @@ const MONTH_WORDS = new Set([...MONTHS.keys()].map(stem));
 /** Words that choose or count among the records ("my last trip", "who did I text the most") rather than say what to
  * look for: searched, "last" would find every "last message". Only inside quotation marks are they searched as words. */
 const SELECTORS = new Set(
-  `last latest newest first most least longest shortest many much total average top best worst compare compared comparison сколько
+  `last latest newest first most least longest shortest many much total average top best worst year years год compare compared comparison сколько
 больше меньше всего чаще реже первый первая первое первую впервые последний последняя последнее последнюю самый самая самое самую
 самые длинная долгая короткая лучший худший сравни сравнить сравнение`
     .split(/\s+/)
@@ -373,7 +392,7 @@ export function words(text: string): string[] {
  * (ask.py: hints). `text` is casefolded. */
 function hints(text: string): { kinds: Set<string>; rest: string } {
   const kinds = new Set<string>();
-  text = text.replace(HOW_MANY_TIMES, ' how many ').replace(HOW_MANY_TIMES_RU, ' сколько ').replace(RIGHT_NOW, ' now ');
+  text = text.replace(WHAT_LIKE, '$1').replace(HOW_MANY_TIMES, ' how many ').replace(HOW_MANY_TIMES_RU, ' сколько ').replace(RIGHT_NOW, ' now ');
   for (const [pattern, said] of HINT_PHRASES) {
     pattern.lastIndex = 0;
     if (pattern.test(text)) {
@@ -394,15 +413,43 @@ const NUMBERS: Record<string, number> = {
   a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
   один: 1, одну: 1, два: 2, две: 2, пару: 2, три: 3, четыре: 4, пять: 5, шесть: 6, семь: 7, восемь: 8, девять: 9, десять: 10,
 };
-const SEASON = '(winter|spring|summer|fall|autumn)';
+const SEASONS_SAID = 'winter|spring|summer|fall|autumn';
+const SEASON = `(${SEASONS_SAID})`;
 const COUNT = '([0-9]{1,2}|(?:a\\s+)?couple(?:\\s+of)?|an?|one|two|three|four|five|six|seven|eight|nine|ten)';
 const COUNT_RU = '([0-9]{1,2}|один|одну|два|две|пару|три|четыре|пять|шесть|семь|восемь|девять|десять)';
-const HOLIDAY = "(christmas\\s+eve|christmas|new\\s+year['’]?s\\s+eve|new\\s+year(?:['’]?s)?(?:\\s+day)?|easter|halloween|thanksgiving)";
+const HOLIDAYS_SAID = "christmas\\s+eve|christmas|new\\s+year['’]?s\\s+eve|new\\s+year(?:['’]?s)?(?:\\s+day)?|easter|halloween|thanksgiving";
+const HOLIDAY = `(${HOLIDAYS_SAID})`;
 const HOLIDAY_RU = `(рождеств${W}*|нов(?:ый|ым|ого)\\s+год${W}*)`;
+const MONTHS_SAID = 'january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sept|sep|october|oct|november|nov|december|dec';
+const MONTHS_SAID_RU = '(?:январ|феврал|апрел|июн|июл|сентябр|октябр|ноябр|декабр)(?:ь|я|е|ю|ем|ём)|ма(?:й|я|е|ю|ем)|(?:март|август)(?:а|е|у|ом)?';
+const OF_MONTHS_RU = '(?:январ|феврал|апрел|ма|июн|июл|сентябр|октябр|ноябр|декабр)я|(?:март|август)а';
+const YEAR = '((?:19|20)[0-9]{2})';
+/** A day, and not "the last night of the trip" (ask.py: LAST_NIGHT). */
+const LAST_NIGHT = `(?<!the )(?<!our )(?<!my )last\\s+night(?!\\s+(?:of|before)${E})`;
+const YEAR_RU = `${YEAR}(?:\\s+(?:годом|года|году|год|г\\.?))?`;
+const ON_DAY = '\\s+(?:the\\s+)?[0-9]{1,2}(?:st|nd|rd|th)?';
+/** Where a stretch of time starts or ends: "April 2024", "April" or "2024". A day is read as its month (ask.py: TURN). */
+const TURN = `(?:(${MONTHS_SAID})(?:${ON_DAY})?(?:,?\\s+(?:of\\s+)?${YEAR})?|${YEAR})`;
+const TURN_RU = `(?:(?:[0-9]{1,2}\\s+)?(${MONTHS_SAID_RU})(?:\\s+${YEAR_RU})?|${YEAR_RU})`;
 /** Each pattern with the kind of time it names (ask.py: EVERYDAY_DATES). They are read in this order and taken out of
  * the question, so a longer phrase ("the summer before last") goes before a shorter one inside it ("in the summer"). */
 const EVERYDAY_DATES: [string, RegExp][] = (
   [
+    // from 2019 to 2021, April-June 2025
+    ['stretch', `${B}(?:(from|between)\\s+)?${TURN}(?:\\s*[-–—]\\s*|\\s+(to|till|until|through|and)\\s+)(?:${TURN}|(now|today|(?:the\\s+)?present))${E}`],
+    // с апреля по июнь 2025
+    ['stretch', `${B}(?:(с|со|от|между)\\s+)?${TURN_RU}(?:\\s*[-–—]\\s*|\\s+(по|до|и)\\s+)(?:${TURN_RU}|(сейчас|сегодня))(?:\\s+(?:годы|годах|годов|годами|гг\\.?))?${E}`],
+    ['since month', `${B}since\\s+(?:(?:early|late|mid)\\s+)?(${MONTHS_SAID})(?:${ON_DAY})?(?:,?\\s+(?:of\\s+)?${YEAR})?${E}`], // since May 2023
+    ['since month', `${B}с\\s+(?:(?:начала|середины|конца)\\s+)?(${OF_MONTHS_RU})(?:\\s+${YEAR_RU})?${E}(?!\\s+(?:по|до)\\s)`], // с мая 2023 года
+    ['since last', `${B}since\\s+(?:the\\s+)?last\\s+(year|month|week|${SEASONS_SAID}|${MONTHS_SAID})${E}`], // since last summer
+    ['since last', `${B}с\\s+прошл(?:ого|ой)\\s+(год(?=а)|месяц(?=а)|недел(?=и)|зим(?=ы)|весн(?=ы)|лет(?=а)|осен(?=и)|${OF_MONTHS_RU})${W}?${E}`], // с прошлого лета
+    ['after', `${B}after\\s+${YEAR}${E}`], // after 2022: from 2023 on
+    ['after', `${B}после\\s+${YEAR_RU}${E}`],
+    ['year before', `${B}(?:in\\s+)?(?:the\\s+)?year\\s+before\\s+${YEAR}${E}`], // the year before 2023
+    ['before', `${B}(?:before|until|till|prior\\s+to)\\s+(?:(${MONTHS_SAID}),?\\s+(?:of\\s+)?)?${YEAR}${E}`], // before 2023: up to 2022
+    ['before', `${B}до\\s+(?:(${OF_MONTHS_RU})\\s+)?${YEAR_RU}${E}`], // до мая 2023 года
+    ['decade', `${B}(?:in\\s+)?(?:the\\s+)?((?:19|20)[0-9]0)['’]?s${E}`], // in the 2010s
+    ['decade', `${B}(?:в\\s+)?((?:19|20)[0-9]0)-?(?:е|х|ые|ых)(?:\\s+год(?:ы|ах|ов))?${E}`], // в 2010-х
     ['holiday year', `${B}${HOLIDAY}\\s+(?:of\\s+)?((?:19|20)[0-9]{2})${E}`], // Christmas 2023
     ['last holiday', `${B}(last|this)\\s+${HOLIDAY}${E}`], // last Christmas
     ['any holiday', `${B}${HOLIDAY}${E}`], // at Christmas: any year's
@@ -416,18 +463,19 @@ const EVERYDAY_DATES: [string, RegExp][] = (
     ['since', `${B}since\\s+((?:19|20)[0-9]{2})${E}`], // since 2023
     ['recently', `${B}(?:recently|lately)${E}`],
     ['week', `${B}(last|this)\\s+week${E}`], // last week, this week
-    ['day', `${B}(yesterday|today)${E}`],
+    ['day', `${B}(yesterday|today|${LAST_NIGHT})${E}`],
     ['season year', `${B}(?:in\\s+)?(?:the\\s+)?${SEASON}\\s+(?:of\\s+)?((?:19|20)[0-9]{2})${E}`], // in the summer of 2023
     ['season year', `${B}(?:in\\s+)?(?:the\\s+)?${SEASON}\\s+(?:of\\s+)?['’]?([0-9]{2})${E}`], // summer 22, summer '22
+    ['season year', `${B}(?:in\\s+(?:the\\s+)?|the\\s+)${SEASON}\\s+in\\s+${YEAR}${E}`], // in summer in 2023
     ['last season', `${B}(?:in\\s+)?(last|this)\\s+${SEASON}${E}`], // last summer, this winter
     ['last year', `${B}(?:in\\s+)?(last|this)\\s+(year|month)${E}`], // last year, this month
     ['ago', `${B}${COUNT}\\s+(years?|months?)\\s+ago${E}`], // 3 years ago, a couple of years ago
     ['season before last', `(?<!${W})позапрошл${W}*\\s+(зим|весн|лет|осен)${W}*`], // позапрошлым летом
     ['before last', `(?<!${W})(?:в\\s+)?позапрошл${W}*\\s+(год|месяц)${W}*`], // в позапрошлом году
-    ['since', `(?<!${W})с\\s+((?:19|20)[0-9]{2})(?:\\s+(?:года|г\\.?))?(?!${W})`], // с 2023 года
+    ['since', `(?<!${W})с\\s+((?:19|20)[0-9]{2})(?:\\s+(?:года|г\\.?))?(?!${W})(?!\\s+(?:по|до)\\s)`], // с 2023 года
     ['recently', `(?<!${W})(?:недавно|в\\s+последнее\\s+время)(?!${W})`],
     ['week', `(?<!${W})(?:на\\s+)?(прошл${W}*|эт${W}*)\\s+недел${W}*`], // на прошлой неделе
-    ['day', `(?<!${W})(вчера|сегодня)(?!${W})`],
+    ['day', `(?<!${W})(вчера|сегодня|(?:прошлой|этой)\\s+ночью)(?!${W})`],
     ['last season', `(?<!${W})(прошл${W}*|эт${W}*)\\s+(зим|весн|лет|осен)${W}*`], // прошлым летом, этой зимой
     ['last year', `(?<!${W})(?:в\\s+)?(прошл${W}*|эт${W}*)\\s+(год|месяц)${W}*`], // в прошлом году, в этом месяце
     ['ago', `(?<!${W})(?:${COUNT_RU}\\s+)?(год|года|лет|месяц|месяца|месяцев)\\s+назад(?!${W})`], // 3 года назад, год назад
@@ -435,6 +483,38 @@ const EVERYDAY_DATES: [string, RegExp][] = (
     ['any year', `${B}(?:in\\s+(?:the\\s+)?)${SEASON}${E}|(?<!${W})(летом|зимой|весной|осенью)(?!${W})`], // in summer, летом
   ] as [string, string][]
 ).map(([kind, pattern]) => [kind, new RegExp(pattern, 'gu')]);
+
+/** Two times held against each other are no stretch: "how did my sleep change from 2024 to 2025" (ask.py: AGAINST). */
+const AGAINST = new RegExp(`${B}(?:chang(?:e|ed|es|ing)|compar${W}*|differ${W}*|versus|vs)${E}|${B}(?:измен|помен|сравн|отлич|разниц|против)`, 'u');
+const MONTH_STEMS_RU = ['январ', 'феврал', 'март', 'апрел', 'ма', 'июн', 'июл', 'август', 'сентябр', 'октябр', 'ноябр', 'декабр'];
+
+/** The number of a month in any of its forms: "sept" is 9, "апрелем" is 4 (ask.py: month_named). */
+const monthNamed = (word: string) => MONTHS.get(word) ?? MONTH_STEMS_RU.findIndex((start) => word.startsWith(start)) + 1;
+
+const NAMED = `(${MONTHS_SAID}|${SEASONS_SAID}|${HOLIDAYS_SAID})`;
+const NAMED_RU = `(${MONTHS_SAID_RU}|зим(?:а|ы|е|у|ой)|весн(?:а|ы|е|у|ой)|лет(?:о|а|у|ом|е)|осен(?:ь|и|ью))`;
+const YEAR_BACK = `(?:(last|this)\\s+year|(?:the\\s+)?year\\s+(before)\\s+last|${COUNT}\\s+years?\\s+ago)`;
+const YEAR_BACK_RU = `(?:(?:в\\s+)?(прошл|позапрошл|эт)${W}*\\s+год[ау]|(?:${COUNT_RU}\\s+)?(?:год|года|лет)\\s+назад)`;
+const NAMED_THEN_BACK = new RegExp(
+  `${B}((?:in|the|of|on|at|around|during|over|for|since|until|till|before|after|from|to|and|or|between|early|late|mid|was|my)\\s+)?` +
+    `${NAMED}(${ON_DAY})?,?\\s+(?:(?:of|in)\\s+)?${YEAR_BACK}${E}`, 'gu');
+const BACK_THEN_NAMED = new RegExp(
+  `${B}(?:in\\s+)?${YEAR_BACK},?\\s+((?:in|on|at|around|during|over|for|since|from|between)\\s+(?:(?:the|early|late|mid)\\s+)*)${NAMED}(${ON_DAY})?${E}`, 'gu');
+const NAMED_THEN_BACK_RU = new RegExp(`${B}${NAMED_RU}\\s+${YEAR_BACK_RU}${E}`, 'gu');
+const BACK_THEN_NAMED_RU = new RegExp(`${B}${YEAR_BACK_RU},?\\s+((?:(?:в|во|на|с|до|после|начале|середине|конце)\\s+)*)${NAMED_RU}${E}`, 'gu');
+
+/** A casefolded question with the year written out beside a month, a season or a holiday, `year` being this one: "in april
+ * last year" becomes "in april 2025", "last year in summer" becomes "in summer 2025" (ask.py: years_written). */
+function yearsWritten(lowered: string, year: number): string {
+  const back = (which?: string, before?: string, count?: string) =>
+    which ? year - ({ last: 1, прошл: 1, позапрошл: 2 }[which] ?? 0) : year - (before ? 2 : howMany(count ?? ''));
+  return lowered
+    .replace(NAMED_THEN_BACK, (whole: string, opener, name, day, which, before, count) =>
+      (name === 'may' || name === 'fall') && !opener ? whole : `${opener ?? ''}${name}${day ?? ''} ${back(which, before, count)}`) // "did I fall last year": the verb
+    .replace(BACK_THEN_NAMED, (_: string, which, before, count, opener, name, day) => `${opener}${name}${day ?? ''} ${back(which, before, count)}`)
+    .replace(NAMED_THEN_BACK_RU, (_: string, name, which, count) => `${name} ${back(which, undefined, count)}`)
+    .replace(BACK_THEN_NAMED_RU, (_: string, which, count, opener, name) => `${opener}${name} ${back(which, undefined, count)}`);
+}
 
 /** Western Easter Sunday of a year, as [month, day] (the Gregorian computus, as in the "anonymous" algorithm of 1876). */
 function easter(year: number): [number, number] {
@@ -487,10 +567,12 @@ function todayHere(): string {
  * question without them (ask.py: everyday_dates). "Last summer" is the latest summer that has ended, "two summers ago"
  * the one before it; "this summer" is the one going on, or the latest one this year. "In the last 3 years", "since 2023"
  * and "recently" (the last 3 months) run up to this month; "last week", "yesterday" and "today" are the month they fall in.
+ * "From April to June 2025" is one span, and "from April to June" the months between of no year in particular.
  */
 function everydayDates(lowered: string, today?: string): { spans: [string, string][]; months: Set<number>; rest: string } {
   const day = (today ?? todayHere()).slice(0, 10);
   const now = Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1;
+  lowered = yearsWritten(lowered, Math.floor(now / 12));
   const spans: [number, number][] = [];
   const months = new Set<number>();
   const season = (start: number, last: boolean): [number, number] => {
@@ -503,12 +585,55 @@ function everydayDates(lowered: string, today?: string): { spans: [string, strin
     const then = new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)) - daysBack));
     return then.getUTCFullYear() * 12 + then.getUTCMonth();
   };
+  /** From a month up to now: the latest one that has begun when no year is named. */
+  const since = (month: number, year?: string): [number, number] => {
+    const begun = (year ? Number(year) : Math.floor(now / 12)) * 12 + month - 1;
+    return [Math.min(year || begun <= now ? begun : begun - 12, now), now];
+  };
+  /** From one month and year to another. A month or a year left out: from January, to December, and "November to February
+   * 2025" starts the year before. */
+  const stretch = (month: number | null, year: string | undefined, until: number | null, end: string | undefined): [number, number] => {
+    if (year && end && Number(year) * 12 + (month ?? 1) > Number(end) * 12 + (until ?? 12)) return stretch(until, end, month, year); // "from 2021 to 2019"
+    const [first, last] = [month ?? 1, until ?? 12];
+    const length = (last - first + 12) % 12;
+    if (!end) return [Number(year) * 12 + first - 1, Number(year) * 12 + first - 1 + length];
+    const close = Number(end) * 12 + last - 1;
+    return [year ? Number(year) * 12 + first - 1 : close - length, close];
+  };
   const found = (kind: string, groups: (string | undefined)[], whole: string): string => {
     const [one, two] = groups as string[];
     const final = groups[groups.length - 1] as string;
     const last = groups.length > 0 && ((one ?? '').startsWith('last') || (one ?? '').startsWith('прошл'));
     const monthOfDay = (on: string) => Number(on.slice(0, 4)) * 12 + Number(on.slice(5, 7)) - 1;
-    if (kind === 'holiday year') {
+    if (kind === 'stretch') {
+      const [opener, from, fromYear, fromAlone, joinedBy, to, toYear, toAlone, upToNow] = groups;
+      const listed = (joinedBy === 'and' || joinedBy === 'и') && opener !== 'between' && opener !== 'между';
+      if (joinedBy && (listed || AGAINST.test(lowered))) return whole; // "April and June": two times, each on its own
+      const [month, until] = [from ? monthNamed(from) : null, to ? monthNamed(to) : null];
+      const [year, end] = [fromYear ?? fromAlone, toYear ?? toAlone];
+      if (upToNow) spans.push(since(month ?? 1, year));
+      else if (year || end) spans.push(stretch(month, year, until, end));
+      else for (let step = 0; step <= ((until as number) - (month as number) + 12) % 12; step++) months.add((((month as number) - 1 + step) % 12) + 1);
+    } else if (kind === 'since month') {
+      spans.push(since(monthNamed(one), two));
+    } else if (kind === 'since last') {
+      const start = SEASONS[one] ?? SEASONS_RU[one];
+      if (start) spans.push([season(start, true)[0], now]);
+      else if (one === 'year' || one === 'год') spans.push([Math.floor(now / 12) * 12 - 12, now]);
+      else if (one === 'month' || one === 'месяц') spans.push([now - 1, now]);
+      else spans.push(one === 'week' || one === 'недел' ? [monthOf(7), now] : since(monthNamed(one)));
+    } else if (kind === 'after') {
+      if (Number(one) >= Math.floor(now / 12)) return whole;
+      spans.push([Number(one) * 12 + 12, now]);
+    } else if (kind === 'year before') {
+      spans.push([Number(one) * 12 - 12, Number(one) * 12 - 1]);
+    } else if (kind === 'before') {
+      const end = Number(two) * 12 + (one ? monthNamed(one) : 1) - 2;
+      if (end > now) return whole;
+      spans.push([ru.BEGINNING, end]);
+    } else if (kind === 'decade') {
+      spans.push([Number(one) * 12, Number(one) * 12 + 119]);
+    } else if (kind === 'holiday year') {
       const on = monthOfDay(holiday(one, Number(two)));
       spans.push([on, on]);
     } else if (kind === 'last holiday') {
@@ -525,7 +650,10 @@ function everydayDates(lowered: string, today?: string): { spans: [string, strin
       const first = year * 12 + start - 1 - (start === 12 ? 12 : 0); // the winter of 2023 is Dec 2022 to Feb 2023
       spans.push([first, first + 2]);
     } else if (kind === 'last season') {
-      spans.push(season(SEASONS[two] ?? SEASONS_RU[two], last));
+      let [first, end] = season(SEASONS[two] ?? SEASONS_RU[two], last);
+      const both = last && new RegExp(`(?<!${W})(?:this\\s+(?:past\\s+)?|эт${W}*\\s+)${two}`, 'u').test(lowered);
+      if (both && season(SEASONS[two] ?? SEASONS_RU[two], false)[0] === first) [first, end] = [first - 12, end - 12]; // "this summer or last summer"
+      spans.push([first, end]);
     } else if (kind === 'seasons ago' || kind === 'season before last') {
       const back = kind === 'seasons ago' ? howMany(one) : 2; // one summer ago is last summer
       const [first, end] = season(SEASONS[final] ?? SEASONS_RU[final], true);
@@ -554,7 +682,7 @@ function everydayDates(lowered: string, today?: string): { spans: [string, strin
       const month = monthOf(last ? 7 : 0);
       spans.push([month, month]);
     } else if (kind === 'day') {
-      const month = monthOf(one === 'yesterday' || one === 'вчера' ? 1 : 0);
+      const month = monthOf(one === 'today' || one === 'сегодня' ? 0 : 1);
       spans.push([month, month]);
     } else {
       const start = one ? SEASONS[one] : SEASON_WORDS_RU[two];
@@ -594,18 +722,29 @@ export function cyclic(question: string): ['season', number] | ['holiday', strin
   return null;
 }
 
-const NAMED_DAY = new RegExp(`${B}(yesterday|today)${E}|(?<!${W})(вчера|сегодня)(?!${W})`, 'u');
+const NAMED_DAY = new RegExp(`${B}(yesterday|today|${LAST_NIGHT})${E}|(?<!${W})(вчера|сегодня|(?:прошлой|этой)\\s+ночью)(?!${W})`, 'u');
 
-/** The day a question names as "yesterday" or "today" ("вчера", "сегодня"), as "YYYY-MM-DD"; null otherwise (ask.py:
- * named_day). */
+/** The day a question names as "yesterday", "last night" or "today" ("вчера", "прошлой ночью", "сегодня"), as "YYYY-MM-DD"; null
+ * otherwise (ask.py: named_day). */
 export function namedDay(question: string, today?: string): string | null {
   const match = NAMED_DAY.exec(casefold(question));
   if (!match) return null;
   const day = (today ?? todayHere()).slice(0, 10);
-  const back = (match[1] ?? match[2]) === 'yesterday' || (match[1] ?? match[2]) === 'вчера' ? 1 : 0;
+  const back = (match[1] ?? match[2]) === 'today' || (match[1] ?? match[2]) === 'сегодня' ? 0 : 1;
   const then = new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)) - back));
   return `${String(then.getUTCFullYear()).padStart(4, '0')}-${String(then.getUTCMonth() + 1).padStart(2, '0')}-${String(then.getUTCDate()).padStart(2, '0')}`;
 }
+
+/** "May" is a month only where a month stands: "in May", "May 2025", "May 5", "April and May", "how was May". Elsewhere it
+ * is the verb or someone's name: "what may I ask", "who is May" (ask.py: MAY). */
+const AND_MONTH = '(?:\\s*[,&/]\\s*|\\s+(?:and|or|than|to|with|vs\\.?|versus)\\s+)(?:in\\s+)?';
+const MAY = new RegExp(
+  `${B}(?:in|of|last|this|next|since|until|till|before|after|during|each|every|early|late|mid|my)\\s+may${E}` +
+    `|(?<!what )${B}may,?\\s+(?:of\\s+)?(?:19|20)[0-9]{2}${E}|${B}may\\s+(?:19|20)[0-9]{2}\\s+(?:was|were|looked|felt)${E}` +
+    `|${B}may\\s+[0-9]{1,2}(?:st|nd|rd|th)?${E}|${B}[0-9]{1,2}(?:st|nd|rd|th)?\\s+may${E}` +
+    `|${B}(?:${MONTHS_SAID})(?:\\s+(?:19|20)[0-9]{2})?${AND_MONTH}may${E}|${B}may${AND_MONTH}(?:${MONTHS_SAID})${E}` +
+    `|${B}how\\s+was\\s+may${E}|${B}what\\s+was\\s+may\\s+like${E}`, 'u');
+const MONTH_AND_YEAR = new RegExp(`${B}(${MONTHS_SAID}|${MONTHS_SAID_RU})(?:${ON_DAY})?,?\\s+(?:of\\s+)?${YEAR}${E}`, 'gu');
 
 /** The years, months and spans of months a question names: "in 2021", "in March", "в марте 2021", "last summer" (as of
  * `today`). */
@@ -613,7 +752,14 @@ export function datesIn(question: string, today?: string): { years: Set<string>;
   const { spans, months, rest: lowered } = everydayDates(inFull(casefold(question)), today);
   const years = new Set(lowered.match(/(?<![\p{L}\p{N}_])(?:19|20)\p{Nd}{2}(?![\p{L}\p{N}_])/gu) ?? []);
   for (const word of lowered.match(WORD) ?? []) if (MONTHS.has(word) && word !== 'may') months.add(MONTHS.get(word) as number);
-  if (/(?<![\p{L}\p{N}_])(?:in|of|last|this|next|since|until|before|after)\s+may(?![\p{L}\p{N}_])/u.test(lowered)) months.add(5);
+  if (MAY.test(lowered)) months.add(5);
+  if (years.size > 1 && months.size > 1) {
+    // "December 2025 and January 2026": each month in its own year
+    const named = new Set([...lowered.matchAll(MONTH_AND_YEAR)].map((one) => `${one[2]}-${String(monthNamed(one[1])).padStart(2, '0')}`));
+    if (new Set([...named].map((one) => one.slice(5))).size === months.size && new Set([...named].map((one) => one.slice(0, 4))).size === years.size) {
+      return { years: new Set(), months: new Set(), spans: [...spans, ...[...named].sort().map((one) => [one, one] as [string, string])] };
+    }
+  }
   return { years, months, spans };
 }
 
@@ -643,7 +789,9 @@ function around(found: Entry[], scored: Scored[], anchors = 1, each = 8, events:
   const best = new Map<Entry, Scored>(scored.map((item) => [item.entry, item]));
   let count = scored.length;
   const dated = scored.filter((item) => item.entry.day.length >= 7);
-  const pointed = dated.filter((item) => events.has(item.entry.kind) && EVENTS.includes(item.entry.kind));
+  // the newest of steps that fit as well as each other: "why did I leave my job" is about the last one
+  const pointed = dated.filter((item) => events.has(item.entry.kind) && EVENTS.includes(item.entry.kind))
+    .sort((a, b) => a.score - b.score || monthNumber(b.entry.day) - monthNumber(a.entry.day));
   const byDay = (a: Entry, b: Entry) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0);
   const months = (pointed.length ? pointed : dated).slice(0, anchors).map((anchor) => monthNumber(anchor.entry.day));
   for (const anchor of (pointed.length ? pointed : dated).slice(0, anchors)) {
@@ -811,7 +959,8 @@ export function timesIn(question: string, today?: string): { times: Time[]; vagu
   for (const [first, last] of spans.map(([start, end]) => [monthNumber(start), monthNumber(end)])) {
     const [from, until] = [Math.floor(first / 12), Math.floor(last / 12)];
     let label: string;
-    if (first % 12 === 0 && last % 12 === 11) label = from === until ? String(from) : `${from} to ${until}`; // whole years
+    if (first === ru.BEGINNING) label = `before ${(last + 1) % 12 ? month(last + 1) : (last + 1) / 12}`;
+    else if (first % 12 === 0 && last % 12 === 11) label = from === until ? String(from) : `${from} to ${until}`; // whole years
     else if (first === last) label = month(first);
     else if (from === until) label = `${MONTH_NAMES[first % 12]} to ${month(last)}`;
     else label = `${month(first)} to ${month(last)}`;
@@ -845,13 +994,17 @@ const NOT_PAST = new Set(
 журнал канал финал вокзал футбол баскетбол волейбол идеал материал павел михаил даниил нил непал сенегал`.split(/\s+/),
 );
 
+/** What was or changed by itself, not who asks: "с кем была переписка", "как изменился мой сон". With "я" it is about me:
+ * "как я изменилась" (ask.py: BY_ITSELF). */
+const BY_ITSELF = /^(?:был|была|(?:изменил|поменял|улучшил|ухудшил)(?:ся|ась))$/u;
+
 /** "f" when a Russian question's past tense is a woman's ("общалась", "ездила"), "m" when it is a man's ("общался",
  * "ездил"), null when it shows neither, or both (ask.py: gender). */
 export function gender(question: string): 'f' | 'm' | null {
   const said = new Set<'f' | 'm'>();
   const asked = (question.match(WORD) ?? []).map(ru.fold);
   for (const word of asked) {
-    if (NOT_PAST.has(word)) continue;
+    if (NOT_PAST.has(word) || (!asked.includes('я') && BY_ITSELF.test(word))) continue;
     if (/^[а-я]+[аеиоуыя]л(?:а|ась)$/u.test(word)) said.add('f');
     else if (/^[а-я]+[аеиоуыя]л(?:ся)?$/u.test(word) && !asked.includes('кто')) said.add('m'); // "кто мне писал": the verb is theirs
   }
@@ -1048,6 +1201,9 @@ function specific(question: string): { names: string[]; phrases: string[] } {
   return { names, phrases };
 }
 
+/** A person's name without what stands after the @ of an address (ask.py: called): "coming" is nobody at gmail.com. */
+const called = (name: string) => name.replace(/(?<=[\p{L}\p{N}_])@[\p{L}\p{N}_.-]+/gu, '');
+
 /** The words of each person's name, from the records of the kind "person", as word → the names it's in (ask.py:
  * person_names). Group chats and unknown numbers aren't people. */
 function personNames(found: Entry[]): Map<string, Set<string>> {
@@ -1056,7 +1212,7 @@ function personNames(found: Entry[]): Map<string, Set<string>> {
     if (entry.kind !== 'person') continue;
     const name = entry.text.split(': first message')[0];
     if (name.endsWith(' (group)') || name.startsWith('an unknown ')) continue;
-    for (const word of words(name)) {
+    for (const word of words(called(name))) {
       if (!out.has(word)) out.set(word, new Set());
       out.get(word)?.add(name);
     }
@@ -1086,7 +1242,7 @@ function whoIsNamed(names: Set<string>[], messages: Map<string, number>): Set<st
   if (!names.some((each) => each.size > 1)) return names;
   const times = new Map<string, number>(); // how many of the question's words name each person
   for (const each of names) for (const name of each) times.set(name, (times.get(name) ?? 0) + 1);
-  const size = (name: string) => (name.match(WORD) ?? []).filter((word) => !/^\p{Nd}+$/u.test(word)).length;
+  const size = (name: string) => (called(name).match(WORD) ?? []).filter((word) => !/^\p{Nd}+$/u.test(word)).length;
   return names.map((each) => {
     if (each.size < 2) return each;
     const whole = [...each].filter((name) => size(name) <= (times.get(name) as number));
@@ -1109,7 +1265,7 @@ function personKeys(people: Map<string, Set<string>>): NameWord[] {
   const out: NameWord[] = [];
   const names = [...new Set([...people.values()].flatMap((each) => [...each]))].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   for (const name of names) {
-    for (const found of name.match(WORD) ?? []) {
+    for (const found of called(name).match(WORD) ?? []) {
       const word = casefold(found);
       if (STOP.has(word) || /^\p{Nd}+$/u.test(word)) continue;
       out.push({ word, cyrillic: ru.isCyrillic(word), keys: ru.nameKeys(word), stem: stem(ONE_WORD.get(word) ?? word), name });
@@ -1251,11 +1407,21 @@ function across(own: string[], typed: string[], capital: boolean[]): { alts: Set
   return { alts, fulls, places };
 }
 
+/** Which word of a person's name an everyday word or a place of the question is, or -1 (ask.py: word_of_name). An
+ * English word has to be written the same, not only share a stem: "time" is not Tim. */
+function wordOfName(name: string, typed: string, reading: Reading, n: number): number {
+  if (reading.places[n] || ru.isCyrillic(typed)) return words(called(name)).findIndex((word) => reading.alts[n].has(word));
+  return nameWords(called(name)).findIndex((word) => (ONE_WORD.get(word) ?? word) === typed);
+}
+
 /**
  * The people each of a question's own words names, and what it also stands for then (ask.py: people_in): their name's
  * word (stem), and that word in the other alphabet. A word names a person by a word of their name ("Leo"), through a
  * short name ("Аня" names "Anna Berg" through "Анна"), or as the same name in the other alphabet ("Лео" names "Leo
- * Hart"; words.ts sameName).
+ * Hart"; words.ts sameName). An everyday word in small letters names somebody only when it is their first name ("hope"
+ * for Hope Miller), when the whole name is in the question ("new world") or when another of its words names them too
+ * ("anna school"): "whose birthday is next" is not about Birthday Cakes by Kim. So does a place that isn't the first word
+ * of the name ("Berlin" is not Kate Berlin), and "in Florence" is never Florence herself.
  */
 function peopleIn(reading: Reading, ready: Prepared): { names: Set<string>[]; alts: Set<string>[] } {
   const people = ready.people;
@@ -1263,11 +1429,29 @@ function peopleIn(reading: Reading, ready: Prepared): { names: Set<string>[]; al
   const keys = ready.keys;
   const names: Set<string>[] = [];
   const alts: Set<string>[] = [];
-  reading.own.forEach((_, n) => {
+  const alone: Set<string>[] = [];
+  const maybe: Set<string>[] = [];
+  const asked = new Set(reading.alts.flatMap((each) => [...each]));
+  const whole = (name: string) => words(called(name)).every((word) => asked.has(word));
+  reading.typed.forEach((typed, n) => {
+    const place = !!reading.places[n];
+    const everyday = !place && !reading.inside.has(typed) && !ru.SOMEONE.has(typed) && (ru.COMMON.has(typed) || ru.ORDINARY.has(typed));
+    alone.push(new Set());
+    maybe.push(new Set());
+    for (const alt of reading.alts[n]) {
+      for (const name of people.get(alt) ?? []) {
+        const at = everyday || place ? wordOfName(name, typed, reading, n) : 0;
+        const onlyWith = (place && reading.afterIn.has(n)) || (everyday && name.includes('@'));
+        if (at === 0 && !onlyWith && (!everyday || ru.FIRST_NAMES.has(typed))) alone[n].add(name);
+        else if (at >= 0) (!onlyWith && whole(name) ? alone : maybe)[n].add(name);
+      }
+    }
+  });
+  reading.own.forEach((word, n) => {
     const typed = reading.typed[n];
     const more = new Set(reading.alts[n]);
-    const found = new Set<string>();
-    for (const alt of reading.alts[n]) for (const name of people.get(alt) ?? []) found.add(name);
+    const found = new Set(alone[n]);
+    for (const name of maybe[n]) if (alone.some((each, m) => reading.own[m] !== word && each.has(name))) found.add(name);
     if (found.size) more.add(otherAlphabet(typed));
     if (keys.length && !reading.places[n]) {
       // an everyday word in small letters is no name in the other alphabet: «где я рос» is not about Ross
@@ -1285,6 +1469,10 @@ function peopleIn(reading: Reading, ready: Prepared): { names: Set<string>[]; al
   });
   return { names: whoIsNamed(names, ready.messages), alts };
 }
+
+/** What an apostrophe leaves of a short form is no word (ask.py: NOT_WORDS): "Why don't I" is not about Don. */
+const NOT_WORDS = /(?<![\p{L}\p{N}_])\p{L}*n['’]t(?![\p{L}\p{N}_])|['’](?:ll|ve|re|d|m|s)(?![\p{L}\p{N}_])/gu;
+const AFTER_IN = /(?<![\p{L}\p{N}_])(?:in|near|around|в|во)\s+$/u;
 
 /** How the search reads a question (ask.py: read): the times it names, the kinds of record its everyday words point
  * to, and its own words, as the records' words are stemmed (`own`) and as typed (`typed`, casefolded, short forms
@@ -1309,6 +1497,10 @@ type Reading = {
   places: (Place | null)[];
   /** its words with a capital letter, casefolded */
   upper: Set<string>;
+  /** the same, without a word that only starts a sentence */
+  inside: Set<string>;
+  /** which of its own words stand right after "in" */
+  afterIn: Set<number>;
 };
 
 function read(question: string, today?: string): Reading {
@@ -1319,13 +1511,17 @@ function read(question: string, today?: string): Reading {
   const own: string[] = [];
   const typed: string[] = [];
   const feelings = new Set<string>();
-  for (const found of rest.replace(QUOTED, ' ').match(WORD) ?? []) {
+  const afterIn = new Set<number>();
+  const left = rest.replace(QUOTED, ' ').replace(NOT_WORDS, ' ');
+  for (const match of left.matchAll(WORD)) {
+    const found = match[0];
     let word = casefold(found);
     if (/^\p{Nd}+$/u.test(word) || (STOP.has(word) && !(named.has(word) && FULL_NAMES.has(stem(word))))) continue; // "Will" may be a name
     word = ONE_WORD.get(word) ?? word;
     const stemmed = stem(word);
     if (SAD.has(stemmed) || HAPPY.has(stemmed)) feelings.add(stemmed);
     if (!MONTH_WORDS.has(stemmed) && !HINTS.has(stemmed) && !SELECTORS.has(stemmed) && [...stemmed].length > 1) {
+      if (AFTER_IN.test(left.slice(0, match.index))) afterIn.add(own.length);
       own.push(stemmed);
       typed.push(word);
     }
@@ -1344,7 +1540,7 @@ function read(question: string, today?: string): Reading {
   const sad = [...feelings].some((word) => SAD.has(word));
   const happy = [...feelings].some((word) => HAPPY.has(word));
   const side = sad && !happy ? 'sad' : happy && !sad ? 'happy' : null;
-  return { years, months, spans, kinds, rest, own, typed, side, feelings, alts, fulls, places, upper };
+  return { years, months, spans, kinds, rest, own, typed, side, feelings, alts, fulls, places, upper, inside: named, afterIn };
 }
 
 /** Words a question uses for what it asks, which a typo can't be (ask.py: NEVER_CORRECTED): corrected, "grandma" would
@@ -1889,6 +2085,7 @@ export function summary(found: Entry[], given: string, today?: string, marks: Ma
     : {};
   const hidden = careHidden(marks, question, today);
   if (hidden) Object.assign(people, { hidden });
+  if (marks.cut) Object.assign(people, { cut: marks.cut, missing: marks.missing });
   const day = (today ?? todayHere()).slice(0, 10);
   const russian = inRussian(question);
   const own: string[] = [];
@@ -1926,7 +2123,7 @@ export function summary(found: Entry[], given: string, today?: string, marks: Ma
 
 /** Words of a "when" question that a note needn't have: "when did I get my cat" is answered by "Adopted Pixel the cat"
  * (ask.py: LIGHT). */
-const LIGHT = new Set('get go take make have happen come do day time year date moment actually exactly ever really получить взять случиться раз дата появился появилась появилось появились'.split(' ').map(stem));
+const LIGHT = new Set('get go take make have happen come came do day time year date moment actually exactly ever really получить взять случиться раз дата появился появилась появилось появились'.split(' ').map(stem));
 
 /** The best match, when it says what the question asks: it has every word of the question's own, and a person the
  * question names is in the note's title, not only in what comes under it (ask.py: told). "Met Leo: At Anna's birthday
@@ -1958,7 +2155,12 @@ export type Asking = {
   timed: boolean;
   /** the months of a question with no year ("in May") */
   months: Set<number>;
+  /** what stands after "about", without its times, as the search stems it: "what did Mom say about my job in 2024" → job */
+  about: string[];
 };
+
+/** The words after "about": not a place or a time we talked in ("what did we talk about in Lisbon"). */
+const ABOUT = new RegExp(`${B}about\\s+(?!(?:in|on|at|when|while|during|before|after|with|last|this)${E})(.+)$|(?<!${W})(?:о|об|обо|про)\\s+(?!(?:ч[её]м|ком)(?!${W}))(.+)$`, 'u');
 
 export function asking(found: Entry[], given: string, today?: string): Asking {
   const { question } = corrected(found, given, today);
@@ -1976,6 +2178,7 @@ export function asking(found: Entry[], given: string, today?: string): Asking {
     why: WHY.test(question),
     timed: reading.years.size > 0 || reading.months.size > 0 || reading.spans.length > 0,
     months: reading.years.size || reading.spans.length ? new Set() : new Set(reading.months),
+    about: words(ABOUT.exec(reading.rest)?.slice(1).find(Boolean) ?? ''),
   };
 }
 
@@ -1992,6 +2195,11 @@ function anchor(found: Entry[], question: string, reading: Reading): Entry | nul
     reading.spans.length || !reading.own.length) {
     return null;
   }
+  if (reading.kinds.has('LinkedIn') && reading.own.includes('chang')) {
+    // "when I changed jobs": the newest job it says I started
+    const started = found.findLast((entry) => entry.kind === 'LinkedIn' && entry.text.startsWith('Started as '));
+    if (started) return started;
+  }
   const asked = new Set([...words(question), ...reading.alts.flatMap((alt) => [...alt])].filter((word) => {
     const kinds = HINTS.get(word);
     return !(kinds && kinds.length === 2 && kinds[0] === 'mood' && kinds[1] === 'diary') && !SAD.has(word) && !HAPPY.has(word);
@@ -2004,7 +2212,7 @@ function anchor(found: Entry[], question: string, reading: Reading): Entry | nul
   found.forEach((entry, i) => {
     if (!EVENTS.includes(entry.kind)) return;
     let hits = place && entry.kind === 'trip' ? 0.5 : 0; // a place named: its trip
-    for (const word of asked) if (counts[i].get(word)) hits++;
+    for (const word of asked) if (counts[i].get(word)) hits += LIGHT.has(word) ? 0.5 : 1; // "when Pixel came" is about Pixel, not about anyone who came
     if (hits > most || (hits === most && best !== null && kindIndex(entry.kind) < kindIndex(best.kind))) [best, most] = [entry, hits];
   });
   return best;
@@ -2038,7 +2246,15 @@ export function nextQuestions(period: string, russian = false): [whatElse: strin
 
 /** My marks as Ask reads them (core/mywords.ts: marksOf makes them from my words): who has died, with the line that says
  * so in my words ("Grandpa died in March 2026."), who I keep quiet, and the years and months in care ("2021", "2021-03"). */
-export type Marks = { gone: Map<string, string>; quiet: Set<string>; care: Set<string> };
+export type Marks = {
+  gone: Map<string, string>;
+  quiet: Set<string>;
+  care: Set<string>;
+  /** no mark of mine: whether my copy of the chat with someone ended while we still wrote (today.ts: cutOff) */
+  cut?: (name: string) => boolean;
+  /** nor this: my chats that go on in a file that isn't here, in a sentence, or "" (future.ts: elsewhere) */
+  missing?: (russian: boolean) => string;
+};
 
 /** No marks: the computer's answers. */
 export const NO_MARKS: Marks = { gone: new Map(), quiet: new Set(), care: new Set() };
@@ -2191,7 +2407,7 @@ export function examples(life: Pick<Life, 'people' | 'trips' | 'years'>, first?:
   // `first` is a question chosen for a life: offered only when the line that answers it is not in a time in care
   const answersIn = (question: string) => rank(found, question, 1)[0]?.day ?? '';
   if (first && !(marks.care.size && cared(answersIn(first)))) out.push(first);
-  else if (person) out.push(`When did I first talk to ${person.name.split(' ')[0]}?`);
+  else if (person) out.push(`When did I first talk to ${firstOf(person.name)}?`);
   const left = found.filter((entry) => entry.kind === 'LinkedIn' && entry.text.startsWith('Left ') && !cared(entry.day)).pop();
   if (left) out.push(`Why did I leave ${left.text.slice(5)}?`);
   const trip = life.trips.findLast((each) => !cared(each.start) && !cared(each.end));
@@ -2230,6 +2446,8 @@ type Shown = {
   about?: string;
   /** with `summary`: how many of `top` are the lines the sentence rests on */
   backed?: number;
+  /** `summary` says what a whole time was like (answers.ts: wholeTime) */
+  whole?: boolean;
   russian?: boolean;
   meant?: [string, string][];
 };
@@ -2259,7 +2477,7 @@ function related(found: Entry[], given: string, said: Summary | null, entries: E
  * from the time the question names, `notice` says so, and for a season or holiday the same one earlier is shown. */
 export async function answer(
   found: Entry[],
-  question: string,
+  typed: string,
   write?: Write,
   chars = Infinity,
   limit = 30,
@@ -2267,14 +2485,15 @@ export async function answer(
   /** my marks (phone-only; marksOf): none on the computer */
   marks: Marks = NO_MARKS,
 ): Promise<Answer> {
-  if (danger(question)) {
-    const russian = inRussian(question);
+  if (danger(typed)) {
+    const russian = inRussian(typed);
     return { kind: 'found', records: [], top: [], alone: true, danger: true, summary: helpText(russian), ...(russian ? { russian } : {}) };
   }
+  const question = direct(typed);
   const said = summary(found, question, today, marks);
   const { meant } = corrected(found, question, today);
   const russian = inRussian(question);
-  const extra = { ...(said ? { summary: said.text } : {}), ...(said?.about ? { about: said.about } : {}), ...(meant.length ? { meant } : {}), ...(russian ? { russian } : {}) };
+  const extra = { ...(said ? { summary: said.text } : {}), ...(said?.about ? { about: said.about } : {}), ...(said?.whole ? { whole: true } : {}), ...(meant.length ? { meant } : {}), ...(russian ? { russian } : {}) };
   if (said?.alone) return { kind: 'found', records: [], top: [], alone: true, ...extra };
   const shift = instead(found, question, today);
   const then = shift?.then ?? today;

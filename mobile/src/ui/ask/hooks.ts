@@ -1,25 +1,32 @@
-// What Ask does around its thread: know when the keyboard is up, and take what I say through the
-// microphone.
+// What Ask does around its thread: know how much of the screen the keyboard covers, and take what I say through
+// the microphone.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Keyboard, Platform } from 'react-native';
+import { Dimensions, Keyboard, LayoutAnimation, Platform, type KeyboardMetrics } from 'react-native';
 
 import { listen, listenLanguage, stopListening, type Unheard } from '../../data/speech';
 
-/** True while the keyboard is up: the field sits on it, without the room kept for the home indicator. */
-export function useKeyboardUp(): boolean {
-  const [up, setUp] = useState(false);
+/** How much of the window's lower end the keyboard covers, 0 while it's down. The field then sits on the keyboard, without
+ * the room kept for the home indicator. It may be up already when Ask opens: a second question from a link. */
+export function useKeyboard(): number {
+  const [covers, setCovers] = useState(() => (Platform.OS === 'web' ? 0 : covered(Keyboard.metrics()))); // a browser has no metrics
   useEffect(() => {
     const ios = Platform.OS === 'ios';
-    const shown = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', () => setUp(true));
-    const hidden = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => setUp(false));
+    const shown = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', ({ endCoordinates, duration, easing }) => {
+      setCovers(covered(endCoordinates));
+      // the field goes up together with the keyboard
+      if (ios && duration > 10) LayoutAnimation.configureNext({ duration, update: { duration, type: LayoutAnimation.Types[easing] || 'keyboard' } });
+    });
+    const hidden = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => setCovers(0));
     return () => {
       shown.remove();
       hidden.remove();
     };
   }, []);
-  return up;
+  return covers;
 }
+/** With "Prefer Cross-Fade Transitions" an iPhone tells a keyboard that is going away as one at the top. */
+const covered = (keyboard: KeyboardMetrics | null | undefined): number => (keyboard?.screenY ? Math.max(0, Dimensions.get('window').height - keyboard.screenY) : 0);
 
 /** The microphone: what's heard fills the field (`fill`), and it's sent (`send`) as soon as it's all heard. `mic` is
  * null where the phone can't turn speech into text on the phone. Leaving the screen stops it. */

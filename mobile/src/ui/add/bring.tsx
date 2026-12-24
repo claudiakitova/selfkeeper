@@ -4,10 +4,10 @@
 // Settings shows only after the phone said no. Once they are in: who I talked to, new ones, older ones, taking them out.
 
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Alert, Linking, Platform, StyleSheet, View } from 'react-native';
 
-import { howFar, lately, NAME, openLink, SHORTCUT, unfinished, type Kind, type Road } from '../../core/bring.ts';
+import { howFar, lately, lookedBack, NAME, openLink, SHORTCUT, unfinished, type Kind, type Road } from '../../core/bring.ts';
 import { addDays, count, localDay, when } from '../../core/dates.ts';
 import { chatName } from '../../core/me.ts';
 import { useLife } from '../LifeContext';
@@ -250,10 +250,10 @@ function ByThemselves({ kind }: { kind: Kind }) {
   return (
     <Fold icon="refresh" tint="book" title={`New ${kind} by themselves`} detail="The shortcut can run whenever I open Selfkeeper">
       <Card style={{ gap: 12 }}>
-        <Step n={1}>I open the shortcut with the button below.</Step>
+        <Step n={1}>I open the shortcut with the button below. If its steps don’t show, I tap Edit, at the top right.</Step>
         <Step n={2}>I swipe up the box with Search, at the bottom. There I tap Automation, then App.</Step>
-        <Step n={3}>I choose Selfkeeper, and that it is opened.</Step>
-        <Step n={4}>The new block is at the top. I tap its arrow in the circle, turn on Enabled and turn off Notify.</Step>
+        <Step n={3}>A new block is at the top: When App is Opened. I tap the word App and choose Selfkeeper.</Step>
+        <Step n={4}>I tap the arrow in the circle next to Opened, turn on Enabled and turn off Notify.</Step>
         <Button title="Open the shortcut" kind="outline" onPress={() => open(openLink)} />
         <T kind="tiny" soft>
           It brings both my messages and my notes, as far as I brought them in here before. I can turn it off the same way.
@@ -301,7 +301,7 @@ function First({ kind, bring }: { kind: Kind; bring: () => void }) {
         <T kind="small" soft>
           {messages ? 'Shortcuts opens, finds my messages of the last month and hands them over. That can take a minute, and then it comes back here.' : 'Shortcuts opens, finds my notes and hands them over as text, without pictures. Then it comes back here.'}
         </T>
-        <T kind="small">I tap Always Allow each time my phone asks:</T>
+        <T kind="small">My phone asks a few times. I tap Allow, or Always Allow when it&apos;s there:</T>
         <AllowPicture kind={kind} />
         {messages ? null : <T kind="small">Selfkeeper can&apos;t tell which notes hold passwords. If some do, I don&apos;t bring my notes.</T>}
         <Button title={messages ? 'Bring my messages' : 'Bring my notes'} onPress={bring} />
@@ -320,6 +320,8 @@ export function BringPage() {
   const c = useColors();
   const kind: Kind = what === 'notes' ? 'notes' : 'messages';
   const messages = kind === 'messages';
+  const { shown } = phone;
+  useEffect(shown, [shown]);
   const other: Kind = messages ? 'notes' : 'messages';
   const title = <Stack.Screen options={{ title: messages ? 'Messages' : 'Notes' }} />;
   const closed = source === 'sample' ? `In the made-up life there are no ${kind} to bring. In my own life I do it here.`
@@ -348,7 +350,14 @@ export function BringPage() {
   const missing = messages && unfinished(road);
   const begun = road.from ? localDay(road.from) : days[0];
   // as long as what is in doesn't go back that far, give or take two weeks
-  const further = ([['3 months', 91], ['a year', 366], ['all of them', ALL]] as const).filter(([, back]) => n && begun > addDays(today, 14 - back));
+  const further = ([['3 months', 91], ['a year', 366], ['all of them', ALL]] as const).filter(([, back]) => (n || road.at) && begun > addDays(today, 14 - back));
+  const goBack = (
+    <Choices>
+      {further.map(([title, back]) => (
+        <Choice key={back} title={title} label={`Go back ${title}`} onPress={() => bring(back)} />
+      ))}
+    </Choices>
+  );
   return (
     <Screen padTop={false}>
       {title}
@@ -398,8 +407,14 @@ export function BringPage() {
         <Trouble kind={kind} again={() => bring()} />
       ) : road.at && !n ? (
         <Card tint="note" style={{ gap: 12 }}>
-          <T kind="small">{messages ? 'The shortcut ran, and found no messages of the last month on this phone.' : 'The shortcut ran, and found no notes on this phone.'}</T>
-          <Button title="Try again" onPress={() => bring(messages ? undefined : ALL)} />
+          <T kind="small">{messages ? `The shortcut ran, and found no messages on this phone since ${when(begun)}.` : 'The shortcut ran, and found no notes on this phone.'}</T>
+          {messages && further.length ? (
+            <>
+              <T>Look further back</T>
+              {goBack}
+            </>
+          ) : null}
+          <Button title="Try again" kind={messages && further.length ? 'outline' : 'primary'} onPress={() => bring(messages ? lookedBack(road) : ALL)} />
         </Card>
       ) : !n ? (
         <>
@@ -416,13 +431,7 @@ export function BringPage() {
           {messages ? (
             <Card style={{ gap: 10 }}>
               <T>Go further back</T>
-              {further.length ? (
-                <Choices>
-                  {further.map(([title, back]) => (
-                    <Choice key={back} title={title} label={`Go back ${title}`} onPress={() => bring(back)} />
-                  ))}
-                </Choices>
-              ) : null}
+              {further.length ? goBack : null}
               {further.length ? (
                 <T kind="small" soft>
                   My phone finds about 500 at a time, so this goes to Shortcuts and back until all are in. I can stop it and go on another day.

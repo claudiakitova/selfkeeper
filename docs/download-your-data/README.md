@@ -33,6 +33,8 @@ On a Mac, **Messages on this Mac** copies everything Messages keeps there. First
 ## Facebook
 [Open Facebook's download page](https://accountscenter.facebook.com/info_and_permissions/dyi/), or in the app: **Settings → Meta Account** (or **Accounts Center**) **→ Your information and permissions → Export your information**, then the same choices as Instagram: **Create export**, **Export to device**, **JSON**, **All time**, **High** quality, **Start export**. You have 4 days to download it once it's ready.
 
+Since 2024 most Messenger chats with one person are encrypted, and Facebook leaves them out of this download, so a chat can seem to stop that spring. They come in a second file. On a computer, open facebook.com/messages and follow [Facebook's steps for encrypted chats](https://www.facebook.com/help/messenger-app/677912386869109). Add that file as it is, next to the first one: Selfkeeper joins the two halves of a chat. I haven't tried it on a real second file yet, so if yours isn't read, please open an issue and say so.
+
 ## Google (photos, Drive, contacts, calendar, YouTube)
 1. Go to [Google Takeout](https://takeout.google.com).
 2. **Deselect all**, then tick what you want: **Google Photos**, **Drive**, **Contacts**, **Calendar**, and **Mail** or **YouTube** if you want them.

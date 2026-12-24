@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Linking } from 'react-native';
 
 import { phoneRecords } from '../../modules/phone-records';
-import { byItself, ended, goesOn, halted, handedOver, KINDS, NO_ROAD, NO_ROADS, roadFrom, runOf, SHORTCUT, started, startLink, unfinished, wanted, type Back, type Kind, type Roads } from '../core/bring.ts';
+import { backHome, byItself, ended, givenUp, goesOn, halted, handedOver, KINDS, NO_ROAD, NO_ROADS, roadFrom, runOf, SHORTCUT, started, startLink, unfinished, waitedFor, wanted, type Back, type Kind, type Roads } from '../core/bring.ts';
 import { addDays, localDay, pad } from '../core/dates.ts';
 import {
   calendarDays, calendarOn, calendarTogether, contactsKept, dayStart, dueSoon, healthDays, healthFrom, healthTogether, NO_HEALTH, remindersDone, remindersFrom, remindersTogether,
@@ -61,6 +61,9 @@ export type Phone = {
   /** the kind whose next piece starts by itself in a moment, and not to start it */
   coming: Kind | null;
   stopBringing: () => void;
+  /** the phone closed the app while I waited for a run: its page has to be opened again; and that it is open */
+  show: Kind | null;
+  shown: () => void;
   /** takes out what shortcuts handed over of one kind, and wants no more of it */
   dropShortcuts: (kind: Kind) => void;
   /** what is in my calendar and my reminders today and tomorrow */
@@ -109,6 +112,7 @@ export function usePhone() {
   const [due, setDue] = useState<RawEvent[]>([]);
   const [busy, setBusy] = useState<What | null>(null);
   const [coming, setComing] = useState<Kind | null>(null);
+  const [show, setShow] = useState<Kind | null>(null);
   const now = useRef({ choices, health, events, done, contacts, shortcuts });
   const past = useRef(''); // the day my whole calendar was last read
   const turn = useRef<Promise<unknown>>(Promise.resolve()); // readings take turns, so one never undoes another
@@ -223,6 +227,8 @@ export function usePhone() {
     if (forgotten() !== deleted || !now.current.choices.contacts) return;
     putContacts(all);
   }, [putContacts]);
+
+  const shown = useCallback(() => setShow(null), []);
 
   /** How far bringing in has come, kept, and what the shortcut finds when it asks. */
   const putRoads = useCallback(
@@ -345,11 +351,9 @@ export function usePhone() {
     (back: Back) =>
       void inTurn(async () => {
         await readShortcuts().catch(() => undefined);
-        const { roads } = now.current.choices;
-        const kind = goesOn(roads);
-        if (roads.messages.started || roads.notes.started) putRoads(ended(roads, back));
-        else if (back.how !== 'done') putRoads(halted(roads));
-        else if (kind) goOn(kind);
+        const { roads, next } = backHome(now.current.choices.roads, back);
+        if (roads !== now.current.choices.roads) putRoads(roads);
+        if (next) goOn(next);
       }),
     [goOn, inTurn, putRoads, readShortcuts],
   );
@@ -369,7 +373,8 @@ export function usePhone() {
 
   /** At a start: what was kept. */
   const start = useCallback(async () => {
-    const [kept, days, had, ticked, known, came] = await Promise.all([
+    const [link, kept, days, had, ticked, known, came] = await Promise.all([
+      Linking.getInitialURL().catch(() => null),
       load<Partial<Choices>>('phone', {}), load<Partial<Health>>('health', {}), load<PhoneEvent[]>('calendar', []), load<DoneReminder[]>('reminders', []), load<PhoneContact[]>('contacts', []),
       load<Partial<FromShortcuts>>('shortcuts', {}),
     ]);
@@ -378,6 +383,7 @@ export function usePhone() {
       messages: roadFrom(kept.roads?.messages, texts.length ? localDay(texts[0][0]) : null),
       notes: roadFrom(kept.roads?.notes, Array.isArray(came.notes) && came.notes.length ? came.notes[0][0] : null),
     };
+    setShow(waitedFor(roads, Date.now(), link ?? null));
     now.current = {
       // a piece I was waiting for may still come; without one, nothing starts by itself after a new start
       choices: { ...OFF, ...kept, roads: roads.messages.started ? roads : halted(roads) },
@@ -402,6 +408,8 @@ export function usePhone() {
       open.current = AppState.currentState === 'background' ? Infinity : Date.now();
       return inTurn(async () => {
         await readShortcuts().catch(() => undefined);
+        const roads = givenUp(now.current.choices.roads, Date.now());
+        if (roads !== now.current.choices.roads) putRoads(roads);
         look();
         if (now.current.choices.health) await readHealth(false).catch(() => undefined);
         if (now.current.choices.calendar) await readCalendar(false).catch(() => undefined);
@@ -409,7 +417,7 @@ export function usePhone() {
         if (now.current.choices.contacts) await readContacts().catch(() => undefined);
       });
     },
-    [inTurn, look, readCalendar, readContacts, readHealth, readReminders, readShortcuts],
+    [inTurn, look, putRoads, readCalendar, readContacts, readHealth, readReminders, readShortcuts],
   );
 
   const turnOn = useCallback(
@@ -473,6 +481,7 @@ export function usePhone() {
     past.current = '';
     if (looks.current) clearInterval(looks.current);
     noPiece();
+    shown();
     automation.current = { on: null, done: 0 };
     setChoices(OFF);
     setHealth(NO_HEALTH);
@@ -482,7 +491,7 @@ export function usePhone() {
     setShortcuts(NOTHING_HANDED);
     setNext([]);
     setDue([]);
-  }, [noPiece]);
+  }, [noPiece, shown]);
 
   const { calendars, chosen } = choices;
   const from = useMemo((): FromPhone => ({ health, events: events.filter(([, , id]) => calendarOn(id, calendars, chosen)), done, contacts }), [health, events, calendars, chosen, done, contacts]);
@@ -507,6 +516,8 @@ export function usePhone() {
       bring,
       coming,
       stopBringing,
+      show,
+      shown,
       dropShortcuts,
       next: [...next.filter((one) => calendarOn(one.calendar, calendars, chosen)), ...due],
       turnOn,
@@ -514,7 +525,7 @@ export function usePhone() {
       showNight: (on) => choose({ night: on }),
       showCalendar: (id, on) => choose({ chosen: { ...now.current.choices.chosen, [id]: on } }),
     }),
-    [bring, busy, calendars, choices, choose, chosen, coming, contacts, done, dropShortcuts, due, from, health, next, shortcuts, stopBringing, turnOff, turnOn],
+    [bring, busy, calendars, choices, choose, chosen, coming, contacts, done, dropShortcuts, due, from, health, next, shortcuts, show, shown, stopBringing, turnOff, turnOn],
   );
   return { phone, from, shortcuts, start, refresh, forget };
 }

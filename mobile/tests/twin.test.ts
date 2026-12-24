@@ -11,7 +11,7 @@ import { Towns } from '../src/core/places.ts';
 import { FileLife, latestReplies, readFiles, type Reply } from '../src/core/readers.ts';
 import { askedWords, checked, draft, first, FIRST_SYSTEM, latest, loose, pairs, similar, SYSTEM, tokens, voice, type Pair } from '../src/core/twin.ts';
 import { boxWords } from '../src/ui/ask/box.ts';
-import { dateIn, FROM_MY_NUMBERS, kindName, langOf, lifeWords, nextQuestions, opens, twinWords } from '../src/ui/ask/say.ts';
+import { dateIn, FROM_MY_NUMBERS, kindName, langOf, lifeWords, nextQuestions, opens, twinWords, unbroken } from '../src/ui/ask/say.ts';
 import { exportEntries, irene2025 } from './walk.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
@@ -226,4 +226,10 @@ test('the box in write-first mode says I write first, and a pasted answer turns 
   const opening = boxWords({ mode: 'first', writes: true, person: 'Daniel Ross', drafted: 0, asked: 0 });
   assert.deepEqual([opening.title, opening.placeholder], ['Write first', 'When Daniel Ross answers, paste it here']);
   assert.equal(boxWords({ mode: 'first', writes: true, person: 'Daniel Ross', drafted: 1, asked: 0 }).title, 'Draft my reply');
+});
+
+test('a time slept is not broken across lines in an answer', () => {
+  assert.equal(unbroken('I slept more in 2025: 7 h 19 min a night, against 7 h 7 min in 2024.'), 'I slept more in 2025: 7\u00a0h\u00a019\u00a0min a night, against 7\u00a0h\u00a07\u00a0min in 2024.');
+  assert.equal(unbroken('в среднем 7 ч 19 мин за ночь'), 'в среднем 7\u00a0ч\u00a019\u00a0мин за ночь');
+  assert.equal(unbroken('5 minutes later'), '5 minutes later');
 });

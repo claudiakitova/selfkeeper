@@ -29,6 +29,7 @@ import {
   type Entry,
   asking,
 } from '../src/core/ask.ts';
+import { direct } from '../src/core/direct.ts';
 import { buildLife } from '../src/core/life.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife, readFiles } from '../src/core/readers.ts';
@@ -79,6 +80,22 @@ test('every question finds the same records, from its words and dates', async ()
     const said = summary(mine, q.question, want.today);
     assert.equal(said?.text ?? null, q.summary, q.question);
     assert.deepEqual(numbered(said?.records ?? []), q.backing, q.question);
+  }
+});
+
+test('times as people type them, read as on the computer', () => {
+  assert.ok(want.times.length > 45);
+  for (const [question, years, months, spans, asked] of want.times) {
+    const read = datesIn(question, want.today);
+    assert.deepEqual([[...read.years].sort(), [...read.months].sort((a, b) => a - b), read.spans, askedTime(question, want.today)], [years, months, spans, asked], question);
+  }
+});
+
+test('a question told inside another sentence is read as the question itself, as on the computer', () => {
+  assert.ok(want.inside.length > 35);
+  for (const [question, itself] of want.inside) {
+    assert.equal(direct(question), itself, question);
+    assert.equal(direct(itself), itself, itself);
   }
 });
 
@@ -292,4 +309,33 @@ test('a first name means the chat called just that, else the one I wrote with fa
   assert.deepEqual(named('What did Mark Hall and Tom write?'), ['Mark Hall', 'Tom']);
   assert.deepEqual(named('Who is Mark?'), ['Mark Cole', 'Mark Hall']);
   assert.equal(summary(found, 'How many messages did I write with Tom?', '2026-12-23')?.text.startsWith('Tom and I wrote 4,000 messages'), true);
+});
+
+// "whose birthday is coming up" had no answer: "coming" was 23 addresses at .com, and "last time" was about Tim (Dec 24, 2026)
+test('an everyday word and a place are nobody by themselves, unless it is a first name or the whole name is there', () => {
+  const people = ['Tim Hart', 'Don Miller', 'Kate Berlin', 'Anna School', 'Birthday Cakes by Kim', 'help@shop.com', 'Florence Moss', 'Hope Miller', 'Olga Dentist', 'New World', 'Лена Работа', 'Мама', 'Павел Сочи'];
+  const found = people.map((name): Entry => ({ day: '2019-01-02', kind: 'person', text: `${name}: first message Jan 2, 2019, last message Oct 1, 2026, 100 messages` }));
+  const wanted: [string, string[]][] = [
+    ['Whose birthday is coming up?', []],
+    ['What did I do last time?', []],
+    ['time with tim', ['Tim Hart']],
+    ['What did I do in Berlin?', []],
+    ['When did I last see Kate Berlin?', ['Kate Berlin']],
+    ['What did I learn at school?', []],
+    ['what did i write to anna school', ['Anna School']],
+    ['help me plan a trip', []],
+    ['What did I do in Florence?', []],
+    ['What did I write to Florence?', ['Florence Moss']],
+    ["Why don't I see Kate anymore?", ['Kate Berlin']],
+    ['what did hope say', ['Hope Miller']],
+    ['when did I last write to my dentist', ['Olga Dentist']],
+    ['what did i write to new world', ['New World']],
+    ['what is new in the world', []],
+    ['что я писала про работу', []],
+    ['что я писала маме', ['Мама']],
+    ['Что я делала в Сочи?', []],
+  ];
+  for (const [question, names] of wanted) assert.deepEqual([...new Set(asking(found, question, '2026-12-24').names.flat())].sort(), names, question);
+  const birthday: Entry = { day: '2025-03-13', kind: 'my note', text: "Anna's birthday" };
+  assert.equal(summary([...found, birthday], 'Whose birthday is coming up?', '2026-12-24')?.text, "The next birthday is Anna's on March 13.");
 });

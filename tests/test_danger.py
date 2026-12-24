@@ -23,6 +23,18 @@ class DangerTest(unittest.TestCase):
         self.assertEqual([one for one in PHRASES["held"] if not danger.danger(one)], [])
         self.assertEqual([one for one in PHRASES["ordinary"] if danger.danger(one)], [])
 
+    def test_someone_hurts_me(self):
+        self.assertEqual([one for one in PHRASES["hurt"] if not danger.hurt_by(one) or not danger.danger(one)], [])
+        self.assertEqual([one for one in PHRASES["held"] + PHRASES["ordinary"] if danger.hurt_by(one)], [])
+        said = ask.answer([], "My husband hits me", never)
+        self.assertEqual(said, danger.help_text(hurt=True))
+        self.assertIn("1-800-799-7233", said)
+        self.assertIn("911", said)
+        self.assertNotIn("988", said)
+        self.assertTrue(said.endswith("These numbers also help when I’m worried about someone else."))
+        self.assertIn("112", danger.help_text(True, hurt=True))
+        self.assertIn("https://findahelpline.com/topics/abuse-domestic-violence", danger.help_text(True, worried=True, hurt=True))
+
     def test_ask_says_how_to_reach_a_person_and_asks_no_model(self):
         found = [{"day": "2019-04-12", "kind": "my note", "text": "Two weeks in Japan, and I want to stay forever."}]
         said = ask.answer(found, "I want to die", never)

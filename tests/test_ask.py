@@ -13,8 +13,10 @@ sys.path.insert(0, str(ROOT / "toolkit" / "selfkeeper"))
 sys.path.insert(0, str(ROOT / "tests"))
 sys.path.insert(0, str(ROOT / "toolkit" / "selfkeeper"))
 import ask  # noqa: E402
+import direct  # noqa: E402
 import selfkeeper  # noqa: E402
 import irene_2025  # noqa: E402
+import typed_times  # noqa: E402
 
 
 def meta(text):
@@ -113,6 +115,17 @@ class Ask(unittest.TestCase):
         self.assertIn("Aug 14, 2021 · diary · First evening in Lisbon.", lines)
         self.assertIn("Aug 2021 · mood · Mood mostly very good (1 day)", lines)
 
+    def test_a_month_of_moods_changes_nothing_about_the_other_lines(self):
+        # the average length of a line stays the average, also for the lines after a mood record: the shorter line comes first
+        def entry(day, kind, text):
+            return {"day": day, "kind": kind, "text": text}
+        long = entry("2024-01", "messages", "Messages with Leo Hart (9), Anna Berg (8), Mom (7), Sofia Lind (6), Daniel Ross (5)")
+        mood = entry("2024-02", "mood", "Mood mostly awful (14 days)")
+        short = entry("2024-03", "messages", "Messages with Leo Hart (9), Mom (7)")
+        for question in ("What makes Leo happy?", "What makes Leo sad?", "What makes Leo laugh?"):
+            lines = [record for record in ask.best([long, mood, short], question, 30, "2026-12-13") if record["kind"] == "messages"]
+            self.assertEqual(lines, [short, long], question)
+
     def test_feelings_find_moods_and_diaries(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -182,6 +195,18 @@ class Ask(unittest.TestCase):
         self.assertEqual(said("What happened in 2021 and 2022?"), "2021 and 2022")
         self.assertEqual(said("What did I do in summer?"), "June, July and August")
         self.assertIsNone(said("When did I meet Leo?"))
+
+    def test_times_as_people_type_them(self):
+        for question, said in typed_times.READ.items():
+            self.assertEqual(ask.asked_time(question, typed_times.TODAY), said, question)
+
+    def test_a_question_told_inside_another_sentence(self):
+        for question, itself in typed_times.INSIDE.items():
+            self.assertEqual(direct.direct(question), itself, question)
+        found = ask.records(selfkeeper.build(str(irene_2025.folder()), []))
+        for inside, itself in (("Remind me when I met Leo?", "When did I meet Leo?"), ("Do you know where I went in 2023?", "Where did I go in 2023?"),
+                               ("Напомни, где я была в 2023?", "Где я была в 2023?")):
+            self.assertEqual(ask.answer(found, inside, today="2026-12-13"), ask.answer(found, itself, today="2026-12-13"))
 
     def test_everyday_questions_on_irenes_life(self):
         """What a tester asked about Irene, and more everyday phrasings, with today fixed."""
@@ -316,6 +341,38 @@ class Ask(unittest.TestCase):
         self.assertEqual(named("What did Nina Cole write to me?"), ["Nina Cole"])
         self.assertEqual(named("What did Mark Hall and Tom write?"), ["Mark Hall", "Tom"])
         self.assertEqual(named("Who is Mark?"), ["Mark Cole", "Mark Hall"])
+
+    def test_an_everyday_word_is_nobody_by_itself(self):
+        """Nor is a place, unless it is a first name or the whole name is there (as in ask.test.ts)."""
+        people = ["Tim Hart", "Don Miller", "Kate Berlin", "Anna School", "Birthday Cakes by Kim", "help@shop.com", "Florence Moss",
+                  "Hope Miller", "Olga Dentist", "New World", "Лена Работа", "Мама", "Павел Сочи"]
+        found = [{"day": "2019-01-02", "kind": "person",
+                  "text": f"{name}: first message Jan 2, 2019, last message Oct 1, 2026, 100 messages"} for name in people]
+        for question, names in [
+            ("Whose birthday is coming up?", []),
+            ("What did I do last time?", []),
+            ("time with tim", ["Tim Hart"]),
+            ("What did I do in Berlin?", []),
+            ("When did I last see Kate Berlin?", ["Kate Berlin"]),
+            ("What did I learn at school?", []),
+            ("what did i write to anna school", ["Anna School"]),
+            ("help me plan a trip", []),
+            ("What did I do in Florence?", []),
+            ("What did I write to Florence?", ["Florence Moss"]),
+            ("Why don't I see Kate anymore?", ["Kate Berlin"]),
+            ("what did hope say", ["Hope Miller"]),
+            ("when did I last write to my dentist", ["Olga Dentist"]),
+            ("what did i write to new world", ["New World"]),
+            ("what is new in the world", []),
+            ("что я писала про работу", []),
+            ("что я писала маме", ["Мама"]),
+            ("Что я делала в Сочи?", []),
+        ]:
+            each = ask.people_in(ask.read(question, "2026-12-24"), ask.prepared(found))[0]
+            self.assertEqual(sorted(set().union(*each)), names, question)
+        birthday = {"day": "2025-03-13", "kind": "my note", "text": "Anna's birthday"}
+        self.assertEqual(ask.summary([*found, birthday], "Whose birthday is coming up?", "2026-12-24")["text"],
+                         "The next birthday is Anna's on March 13.")
 
     def test_nothing_matches(self):
         self.assertEqual(ask.search(self.found, "Did I ever go to Mars?"), [])

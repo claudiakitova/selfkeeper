@@ -36,7 +36,9 @@ export function Face({ name, sub }: { name: string | null; sub: string }) {
     >
       <View style={[styles.circle, { width: size, height: size, borderRadius: size / 2, backgroundColor: hue.people }]}>
         {name && initials(name) ? (
-          <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 27 }}>{whole(initials(name))}</Text>
+          <Text allowFontScaling={false} style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 27 }}>
+            {whole(initials(name))}
+          </Text>
         ) : (
           <Icon name="person" size={34} color="#FFFFFF" />
         )}
@@ -225,6 +227,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     minHeight: 44,
+    maxWidth: '100%',
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 22,

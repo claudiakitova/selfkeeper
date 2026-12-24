@@ -16,6 +16,7 @@ import type { Life, Note } from './life.ts';
 import { inCare } from './chapters.ts';
 import { hurts } from './gentle.ts';
 import { marked, mineKey, said, saidUnder, withMine, type Mine } from './mine.ts';
+import { firstOf } from './names.ts';
 import { mayMention } from './thisday.ts';
 import type { FileLife } from './readers.ts';
 
@@ -83,11 +84,11 @@ export const ownWordsShown = (words: OwnWord[], mine: Mine): OwnWord[] =>
 
 // ---------- names ----------
 
-/** People by the first word of their name, as I'd say it ("Leo Hart" → "Leo"), unless two of them share it: those keep
+/** People by their first name, as I'd say it ("Leo Hart" → "Leo"), unless two of them share it: those keep
  * the whole name. "Grandpa" stays "Grandpa". */
 export function firstNames(names: string[]): Map<string, string> {
   // a group chat keeps its whole name: "Book club", never "Book"
-  const first = (name: string) => (name.endsWith(' (group)') ? name.slice(0, -' (group)'.length) : name.trim().split(/\s+/)[0] ?? name);
+  const first = (name: string) => (name.endsWith(' (group)') ? name.slice(0, -' (group)'.length) : firstOf(name));
   const seen = new Map<string, number>();
   for (const name of names) seen.set(first(name).toLocaleLowerCase(), (seen.get(first(name).toLocaleLowerCase()) ?? 0) + 1);
   return new Map(names.map((name) => [name, (seen.get(first(name).toLocaleLowerCase()) ?? 0) > 1 ? name : first(name)]));

@@ -50,7 +50,6 @@ import {
   busiestToShow,
   byYear,
   canDraft,
-  chatsEnd,
   draftButton,
   firstName,
   shortName,
@@ -59,8 +58,9 @@ import {
   repliesHeading,
   stacked as isStacked,
 } from '../../../../core/person.ts';
+import { myMessages } from '../../../../core/said.ts';
 import { keptName } from '../../../../core/same.ts';
-import { personNamed } from '../../../../core/today.ts';
+import { endWith, personNamed } from '../../../../core/today.ts';
 import { pairs, type Pair } from '../../../../core/twin.ts';
 import { Lines } from '../../../../ui/ask/lines';
 import { goTo } from '../../../../ui/go';
@@ -70,7 +70,7 @@ import { Fold } from '../../../../ui/me/parts';
 import { MonthRows, Replies, SectionHeading, YearBars } from '../../../../ui/person';
 import { BeforeCallCard, Died, Marks, OtherNames, PhoneLine, TheirWords, WhoLine } from '../../../../ui/people/parts';
 import { ChangeName, SamePerson } from '../../../../ui/people/same';
-import { type, useColors } from '../../../../ui/theme';
+import { mostTimes, type, useColors } from '../../../../ui/theme';
 
 const FIRST = 5; // notes and posts shown before "Show more"
 const STEP = 20; // how many more each tap shows
@@ -80,7 +80,6 @@ const WARM_STEP = 5;
 // worked out once per life and kept while it lasts, so the second person's page opens without reading it all again
 const allLines = new WeakMap<Life, { files: FileLife; notes: Note[]; lines: Entry[] }>();
 const allPairs = new WeakMap<FileLife, Pair[]>();
-const allEnds = new WeakMap<Life, string>();
 
 function linesOf(life: Life, files: FileLife, notes: Note[]): Entry[] {
   const kept = allLines.get(life);
@@ -97,7 +96,7 @@ function keep<K extends object, V>(map: WeakMap<K, V>, key: K, make: () => V): V
 
 export default function PersonPage() {
   const { name: asked, words: wordsFirst } = useLocalSearchParams<{ name: string; words?: string }>();
-  const { life, files, notes, mine, today } = useLife();
+  const { life, files, ends, notes, mine, today } = useLife();
   // a name I joined to another one opens the page of the name I kept
   const name = asked ? keptName(mine, asked) : asked;
   const [shown, setShown] = useState(FIRST);
@@ -125,9 +124,10 @@ export default function PersonPage() {
   }, [found, person]);
   const [warmShown, setWarmShown] = useState(WARM_FIRST);
   const drafts = useMemo(() => (person ? canDraft(found, person) : false), [found, person]);
-  const end = useMemo(() => (life ? keep(allEnds, life, () => chatsEnd(life.people)) : ''), [life]);
+  // how far my chats go with them: WhatsApp gives one chat at a time, so theirs can end sooner than the rest
+  const end = useMemo(() => (life && name ? endWith(life.people, ends)(name) : ''), [life, ends, name]);
   // from my calendar, notes, posts and my own chat replies; People works it out after it shows, so it is usually ready
-  const birthday = useMemo(() => (life && person ? birthdayFor(person.name, birthdaysFound(life, files.replies), whoIsMeant(life.people, mine, (name) => personNamed(life.people, name))) : undefined), [life, files, person, mine]);
+  const birthday = useMemo(() => (life && person ? birthdayFor(person.name, birthdaysFound(life, myMessages(files)), whoIsMeant(life.people, mine, (name) => personNamed(life.people, name))) : undefined), [life, files, person, mine]);
   const years = useMemo(() => (person ? byYear(files.talk, person.name) : []), [files, person]);
   const months = useMemo(() => (person ? busiestToShow(busiestMonths(files.talk, person.name)) : []), [files, person]);
   // from my notes in the months only (a few hundred), so it's there as the page opens
@@ -202,7 +202,7 @@ export default function PersonPage() {
       <View style={{ flexDirection: stacked ? 'column' : 'row', alignItems: stacked ? 'flex-start' : 'center', gap: stacked ? 10 : 16 }}>
         <Avatar name={title} size={stacked ? 56 : 72} />
         <View style={{ flex: stacked ? undefined : 1, gap: 2 }}>
-          <Text accessibilityRole="header" style={[type.display, { color: c.ink }]}>
+          <Text accessibilityRole="header" maxFontSizeMultiplier={mostTimes('display')} style={[type.display, { color: c.ink }]}>
             {whole(title)}
           </Text>
           {person.group ? (

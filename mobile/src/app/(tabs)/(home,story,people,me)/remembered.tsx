@@ -8,6 +8,7 @@ import { AccessibilityInfo } from 'react-native';
 import { mineKey } from '../../../core/mine.ts';
 import { goneProblem, namesToRemember } from '../../../core/mypeople.ts';
 import { diedWords, goneLine, goneWhen, remembered } from '../../../core/people.ts';
+import { myMessages } from '../../../core/said.ts';
 import { yearlyDates } from '../../../core/today.ts';
 import { goTo } from '../../../ui/go';
 import { Card, Group, Row, Screen, T } from '../../../ui/kit';
@@ -27,7 +28,7 @@ export default function Remembered() {
   const [dated, setDated] = useState<string[]>([]);
   useEffect(() => {
     if (!life) return undefined;
-    const wait = setTimeout(() => setDated([...new Set(yearlyDates(life, today, files.replies, files.me).flatMap((item) => (item.who ? [item.who] : [])))]), 50);
+    const wait = setTimeout(() => setDated([...new Set(yearlyDates(life, today, myMessages(files), files.me).flatMap((item) => (item.who ? [item.who] : [])))]), 50);
     return () => clearTimeout(wait);
   }, [life, files, today]);
   const kept = useMemo(() => remembered(mine), [mine]);

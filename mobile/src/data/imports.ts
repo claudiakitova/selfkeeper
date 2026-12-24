@@ -8,7 +8,7 @@ import { Platform } from 'react-native';
 
 import { localDay } from '../core/dates.ts';
 import { bump, suffixOf, wanted, type Counter, type ExportFile } from '../core/readers.ts';
-import { HOLDS, isTemporaryCopy, nameFor, NOT_READ, NOT_READING, readingFrom, renumbered, room, takeZip, temporaryFolder, TOO_BIG, TOO_MUCH, type Reading } from '../core/reading.ts';
+import { HOLDS, isTemporaryCopy, nameFor, NOT_READING, readingFrom, renumbered, room, takeZip, temporaryFolder, TOO_BIG, TOO_MUCH, whyNot, type Reading } from '../core/reading.ts';
 import type { ZipSource } from '../core/zip.ts';
 import { load, save } from './store';
 
@@ -98,7 +98,7 @@ export async function addDownload(
       } finally {
         close();
       }
-    } else if (!wanted(file.name)) bump(left, NOT_READ);
+    } else if (!wanted(file.name)) bump(left, whyNot(file.name));
     else if (file.size > HOLDS.file) bump(left, TOO_BIG);
     else if (file.size > space) bump(left, TOO_MUCH);
     else {
@@ -236,15 +236,21 @@ function byParts(a: string, b: string): number {
   return x.length - y.length;
 }
 
-/** Every kept file of every download, ready for readFiles. `at` is told whose part is about to be read. */
-export function downloadFiles(downloads: Download[], at: (d: Download) => Promise<void> = async () => undefined): ExportFile[] {
+/** Every kept file of every download, ready for readFiles. `at` is told whose part is about to be read, and `shut` that
+ * one of them can't be opened. */
+export function downloadFiles(downloads: Download[], at: (d: Download) => Promise<void> = async () => undefined, shut: () => void = () => undefined): ExportFile[] {
   return downloads
     .flatMap((d) =>
       d.files.map((f) => ({
         name: f.name,
         read: async () => {
           await at(d);
-          return new File(folder(), d.id, f.stored).bytes();
+          try {
+            return await new File(folder(), d.id, f.stored).bytes();
+          } catch (error) {
+            shut();
+            throw error;
+          }
         },
       })),
     )

@@ -1,8 +1,10 @@
 // Messages that no reply of mine goes with: what someone wrote and I never answered, what I wrote first, and what was
 // said in groups. The readers keep them (readers.ts: FileLife.said) only so that Ask finds them; Today, my story and my
-// twin go by my replies. Here is how such a message reads as a line of the kind "chat", and how it is read back.
+// twin go by my replies, except for birthdays: a greeting is mostly the first thing I write that day (myMessages). Here is
+// how such a message reads as a line of the kind "chat", and how it is read back.
 
 import { joined } from './dates.ts';
+import type { Replied } from './moments.ts';
 import type { FileLife } from './readers.ts';
 import type { Pair } from './twin.ts';
 
@@ -31,6 +33,19 @@ export function readSaid(text: string): { by: string | null; to: string | null; 
   if (!theirs) return null;
   const [by, group] = theirs[1].split(/ in (.+)/su);
   return { by, to: null, group: group ?? null, words: theirs[2] };
+}
+
+const mineOf = new WeakMap<object, { said: Said[]; all: Replied }>();
+
+/** Everything I wrote in my chats, in the shape of my replies: those, and what I wrote first, with nothing before it. The
+ * same list each time, so what is worked out from it is kept. */
+export function myMessages(files: Pick<FileLife, 'replies' | 'said'>): Replied {
+  const had = mineOf.get(files.replies);
+  if (had?.said === files.said) return had.all;
+  const first = files.said.filter(([, , by]) => !by).map(([day, chat, , words]) => [day, chat, '', words] as const);
+  const all: Replied = first.length ? [...files.replies, ...first] : files.replies;
+  mineOf.set(files.replies, { said: files.said, all });
+  return all;
 }
 
 /** What people wrote to me alone, answered or not, by day: `answered` are my replies with the message before each. */

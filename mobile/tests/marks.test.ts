@@ -63,6 +63,27 @@ test('who I lost touch with never names someone who has died; someone I keep out
   assert.doesNotMatch(said(await ask('с кем я давно не переписывалась', gone)), /Daniel/);
 });
 
+test('how much I write with someone now and before: never "less" of someone who has died, and where a copy of a chat ends is said', async () => {
+  const gone = 'Grandpa passed away in March 2026. Our last message was on Aug 28, 2025.';
+  for (const question of ['Do I talk to Grandpa less?', 'Do I write to Grandpa less than last year?']) assert.equal(said(await ask(question)), gone, question);
+  assert.equal(said(await ask('Я стала меньше общаться с дедушкой?')), 'Дедушки больше нет. Наше последнее сообщение было 28 августа 2025.');
+  // two times in the past are what we had
+  const had = 'Did I talk to Grandpa more in 2021 or 2022?';
+  assert.equal(said(await ask(had)), said(await ask(had, NO_MARKS)));
+  assert.equal(said(await ask(had)), 'Grandpa and I wrote more in 2021: 172 messages, against 154 in 2022.');
+  // how often, and whether, as if it were today: the same. What we had is counted
+  for (const question of ['How often do I talk to Grandpa?', 'Do I still talk to Grandpa?', 'Did I talk to Grandpa this month?']) assert.equal(said(await ask(question)), gone, question);
+  assert.equal(said(await ask('How often did I talk to Grandpa in 2022?')), 'Grandpa and I wrote 154 messages in 2022, about 13 a month.');
+  assert.equal(said(await ask('How often did I talk to Grandpa?')), 'Grandpa and I wrote 821 messages from March 2020 to August 2025, about 12 a month.');
+  // my chat with Daniel Ross ends in a file from June 2024, while the others go on
+  const cut = { ...NO_MARKS, cut: (name: string) => name === 'Daniel Ross' };
+  assert.equal(said(await ask('Did I talk to Daniel more in 2024 or 2025?', cut)), 'My copy of the chat with Daniel Ross ends in June 2024. In 2024 Daniel Ross and I wrote 26 messages to each other.');
+  assert.equal(said(await ask('Did I talk to Daniel more in 2023 or 2024?', cut)), 'Daniel Ross and I wrote more in 2023: at least 49 messages, against 26 in 2024. My copy of the chat with Daniel Ross ends in June 2024.');
+  assert.equal(said(await ask('Do I talk to Daniel less?', cut)), 'From July 2023 to June 2024 Daniel Ross and I wrote at least 51 messages to each other, and in the 12 months before that at least 47. My copy of the chat with Daniel Ross ends in June 2024.');
+  assert.equal(said(await ask('Did I talk to Daniel in 2025?', cut)), 'My copy of the chat with Daniel Ross ends in June 2024.');
+  assert.match(said(await ask('Do I still talk to Daniel?', cut)), /from July 2023 to June 2024.* My copy of the chat with Daniel Ross ends in June 2024\.$/);
+});
+
 test('who I wrote with most or least counts everyone: someone who has died, and someone I keep out of Today', async () => {
   for (const question of ['who did I talk to most', 'who did I talk to least', 'с кем я больше всего переписывалась']) {
     assert.equal(said(await ask(question)), said(await ask(question, NO_MARKS)), question);
@@ -77,6 +98,7 @@ test('who I wrote with most or least counts everyone: someone who has died, and 
 test('the next birthdays leave out someone who has died, and name someone I keep out of Today', async () => {
   assert.match(said(await ask('whose birthday is coming up', NO_MARKS)), /Grandpa/);
   assert.equal(said(await ask('whose birthday is coming up')), "The next birthdays are Anna's on March 13 and Mom's on May 9.");
+  assert.equal(said(await ask('whose birthday is in June')), "No birthday comes up in June. The next one is Anna's on March 13.");
   // a tester kept Anna out of Today and got "The next birthday is Mom's on May 9" while Anna's came first
   const anna = marksOf(withMine({}, mineKey.personQuiet('Anna Berg'), 'yes'));
   assert.equal(said(await ask('whose birthday is coming up', anna)), "The next birthdays are Anna's on March 13, Mom's on May 9 and Grandpa's on June 18.");
@@ -108,6 +130,29 @@ test('the questions to try never name someone I keep out, nor a time in care', (
   assert.ok(!examples(life, undefined, found, leo).some((q) => /Anna|Leo/.test(q))); // Leo's first message is in 2021
   const trips = marksOf(withMine({}, mineKey.care('2025'), 'yes'));
   assert.ok(!examples(life, undefined, found, trips).includes('When did I go to Tokyo?'));
+});
+
+test('after a question about a whole year the next ones are about that year, not about its January', async () => {
+  const next = async (question: string) => followUps(found, { question, result: await ask(question), writing: false }, undefined, today);
+  assert.deepEqual(await next('Who did I talk to in 2025?'), ['What else happened in 2025?', 'How did I feel in 2025?']);
+  assert.deepEqual(await next('С кем я общалась в 2025?'), ['Что ещё было в 2025 году?', 'Какое у меня было настроение в 2025 году?']);
+  assert.equal((await next('Did I sleep better in 2024 or 2025?'))[0], 'What else happened in 2024?');
+  // the time a counted answer names: the year I walked the most, the month in that year, and nothing for a whole chat
+  assert.equal((await next('Which year did I walk the most?'))[0], 'What else happened in 2025?');
+  assert.equal((await next('Which month did I walk the most in 2025?'))[0], 'What else happened in April 2025?');
+  assert.deepEqual(await next('Did I talk to Anna or Leo more?'), []);
+  assert.equal((await next('Where did I live in 2020?'))[0], 'What else happened in 2020?'); // not of the year I moved in
+  assert.equal((await next('What did I do in the fall of 2024?'))[0], 'What else happened in November 2024?'); // nor in a season
+  assert.equal((await next('What was the hardest month of 2024?'))[0], 'What else happened in January 2024?');
+  // one month, and a trip on its day, stay what they are
+  assert.equal((await next('Who did I talk to in March 2021?'))[0], 'What else happened in March 2021?');
+  assert.equal((await next('How many trips did I take before 2023?'))[0], 'What else happened in July 2022?');
+  // somebody's words are from the day the first line says, whatever else was found, and a time inside them is not when they were written
+  const told = async (question: string, say: string, from: 'chats' | 'note' | 'counted') =>
+    followUps(found, { question, result: await ask(question), writing: false, reply: { kind: 'answer', say, from, lines: [], rest: [] } }, undefined, today)[0];
+  assert.equal(await told('What did Mom say about my job?', 'Mom wrote to me on Apr 21, 2025: “How is work since May 2021?”', 'chats'), 'What else happened in April 2025?');
+  assert.equal(await told('Что мама говорила о работе?', 'Mom, 21 апреля 2025: «How is work?»', 'chats'), 'Что ещё было в апреле 2025?');
+  assert.equal(await told('What did Leo write in 2025?', 'Leo Hart wrote to me on Apr 8, 2025: “What do you want for dinner?”', 'chats'), 'How did I feel in 2025?'); // the year I named goes on
 });
 
 test('a time in care is never offered when I did not name it', async () => {

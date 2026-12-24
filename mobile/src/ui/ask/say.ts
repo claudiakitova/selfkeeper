@@ -7,12 +7,15 @@ import {
   careHidden,
   FROM_MY_NUMBERS as NUMBERS,
   inRussian,
+  monthNumber,
   nextQuestions as askNext,
   rank,
+  timesIn,
   type Answer,
   type Entry,
   type Marks,
 } from '../../core/ask.ts';
+import type { Reply } from '../../core/lead.ts';
 import { casefold } from '../../core/text.ts';
 import { date } from '../../core/words.ts';
 
@@ -83,20 +86,56 @@ export function nextQuestions(lang: Lang, time: string): [question: string, abou
   ];
 }
 
+/** "7 h 19 min" stays on one line in large text: no break inside a time slept. */
+export const unbroken = (text: string) => text.replace(/(\d+) (h|ч) (\d+) (min|мин)(?![\p{L}])/gu, '$1\u00a0$2\u00a0$3\u00a0$4');
+
+/** Lines that count a month, or a whole chat: the first of them under a counted answer says little about which time it is about. */
+const COUNTS = new Set(['messages', 'photos', 'sleep', 'steps', 'mood', 'searches', 'music', 'watched', 'time', 'location history', 'person']);
+const WHICH_MONTH = /(?<![\p{L}])(?:(?:which|what)\s+month|(?:best|worst|hardest|happiest|saddest|lowest)\s+month|when|как\p{L}*\s+месяц|когда)(?![\p{L}])/iu;
+
+const monthOf = (month: number) => `${Math.floor(month / 12)}-${String((month % 12) + 1).padStart(2, '0')}`;
+
+/** The month the first line itself names, when it is somebody's words and not a count: "Mom wrote to me on Apr 21, 2025: …" is
+ * about April 2025, whatever else was found. What the words quote is not when they were written. */
+function dayTold(reply: Reply | undefined, today?: string): Entry | null {
+  if (reply?.kind !== 'answer' || reply.from === 'counted' || reply.from === 'guess') return null;
+  const [first] = reply.say.split(/[:“«]/u);
+  const [only, ...more] = timesIn(first, today).times;
+  if (!only || more.length || only[1] !== only[2]) return null;
+  return { day: monthOf(only[1]), kind: 'told', text: first };
+}
+
 /**
  * Up to two questions to ask next, in the question's language, from the first line the answer rests on: what else
- * happened that month (or year), then how I felt or who I talked to then. Each is offered only when my life has a line
+ * happened that month (or year), then how I felt or who I talked to then. A counted answer names its time itself: the year
+ * I walked the most, not the first of its twelve months, and nothing when it is about no time ("in the last 12 months"). Each is offered only when my life has a line
  * for it that this answer didn't already show, and never the question just asked. With my marks (phone-only), never
  * about a year or month I handle with care that my question didn't name.
  */
-export function followUps(found: Entry[], asked: { question: string; result: Answer | null; writing: boolean }, marks?: Marks): string[] {
+export function followUps(found: Entry[], asked: { question: string; result: Answer | null; writing: boolean; reply?: Reply }, marks?: Marks, today?: string): string[] {
   const { result } = asked;
   if (!result || result.kind === 'nothing' || asked.writing) return [];
   const shown = result.kind === 'written' ? result.sources : result.top;
-  const anchor = shown.find((entry) => /^\d{4}(-\d{2})?/.test(entry.day));
+  const anchor = dayTold(asked.reply, today) ?? shown.find((entry) => /^\d{4}(-\d{2})?/.test(entry.day));
   if (!anchor) return [];
   if (marks && careHidden(marks, asked.question)?.(anchor)) return [];
-  const time = anchor.day.length >= 7 ? anchor.day.slice(0, 7) : anchor.day.slice(0, 4);
+  // asked about a whole year, the count of its January is only the first of twelve: the year goes on, not the month
+  const month = /^\d{4}-\d{2}/.test(anchor.day) ? monthNumber(anchor.day) : null;
+  const names = (text: string, year: boolean) =>
+    month !== null && timesIn(text, today).times.some(([, first, last]) => (year ? last - first >= 11 && first <= month && month <= last : first === month && last === month));
+  let wholeYear = anchor.day.length === 7 && names(asked.question, true);
+  if (result.kind !== 'written' && result.summary && month !== null && COUNTS.has(anchor.kind) && !names(asked.question, false)) {
+    if (names(result.summary, false)) wholeYear &&= !WHICH_MONTH.test(asked.question);
+    else if (wholeYear || names(result.summary, true)) wholeYear = true;
+    else return [];
+  }
+  // "where did I live in 2020": the home is from 2019, the year I asked about is the one that goes on
+  const [only, ...more] = timesIn(asked.question, today).times;
+  const other = only && !more.length && only[1] % 12 === 0 && only[2] === only[1] + 11 && month !== null && (month < only[1] || month > only[2]) ? only[1] / 12 : null;
+  if (other !== null) wholeYear = true;
+  // the same for a season: what else happened in its last month, not in the month I moved in
+  const season = only && !more.length && only[2] - only[1] < 11 && month !== null && (month < only[1] || month > only[2]) ? monthOf(only[2]) : null;
+  const time = other !== null ? String(other) : (season ?? anchor.day.slice(0, wholeYear ? 4 : 7));
   const inTime = (entry: Entry) => entry.day.startsWith(time);
   const seen = new Set(result.kind === 'written' ? result.records : result.records.concat(result.top));
   const fit = {
@@ -104,7 +143,9 @@ export function followUps(found: Entry[], asked: { question: string; result: Ans
     mood: (entry: Entry) => inTime(entry) && (entry.kind === 'mood' || entry.kind === 'diary'),
     people: (entry: Entry) => inTime(entry) && (entry.kind === 'messages' || entry.kind === 'person'),
   };
-  const candidates = nextQuestions(langOf(asked.question), time).map(([question, about]): [string, (entry: Entry) => boolean] => [question, fit[about]]);
+  const candidates = nextQuestions(langOf(asked.question), time)
+    .filter(([, about]) => !(wholeYear && about !== 'else' && fit[about](anchor))) // that is what I asked
+    .map(([question, about]): [string, (entry: Entry) => boolean] => [question, fit[about]]);
   const out: string[] = [];
   for (const [question, fits] of candidates) {
     if (out.length === 2) break;
@@ -153,7 +194,12 @@ export function replyWords(lang: Lang) {
       close: 'Близко, но не ответ',
       more: (n: number) => `Показать ещё ${n}`,
       everything: 'Показать всё',
-      ahead: 'Мой год впереди',
+      open: { ahead: 'Мой год впереди', bet: 'Спор о шагах', kept: 'Что здесь хранится', more: 'Добавить мои данные', settings: 'Открыть настройки' },
+      openDay: 'Открыть этот день',
+      plan: 'Записать план',
+      noteOn: 'Записать, что я помню',
+      add: 'Добавить мои данные',
+      worded: (model: string) => `Пересказано на этом телефоне: ${model}`,
       fewer: 'Свернуть',
       save: 'Сохранить',
       year: 'Год, если знаю',
@@ -174,7 +220,12 @@ export function replyWords(lang: Lang) {
     close: 'Close, but not an answer',
     more: (n: number) => `Show ${n} more`,
     everything: 'See everything',
-    ahead: 'My year ahead',
+    open: { ahead: 'My year ahead', bet: 'My steps bet', kept: "What's kept, and privacy", more: 'Add to my digital self', settings: 'Open Settings' },
+    openDay: 'Open that day',
+    plan: 'Write down a plan',
+    noteOn: 'Write what I remember',
+    add: 'Add to my digital self',
+    worded: (model: string) => `Put into words by ${model} on this phone`,
     fewer: 'Show less',
     save: 'Save',
     year: 'Year, if I know',
@@ -215,7 +266,7 @@ const KIND_NAMES: Record<Lang, Record<string, string>> = {
   en: { 'their words': 'their words to me', 'Keep note': 'Google Keep note', time: 'time tracker', 'location history': 'Google Maps history' },
   ru: {
     'my note': 'моя заметка', 'my line': 'моя строчка', 'my answer': 'мой ответ', 'my words': 'мои слова', 'their words': 'их слова', diary: 'дневник', 'Facebook post': 'пост в Facebook', 'Instagram post': 'пост в Instagram', 'X post': 'пост в X',
-    'Instagram story': 'история в Instagram', comment: 'комментарий', trip: 'поездка', calendar: 'календарь', 'book read': 'прочитанная книга',
+    'Instagram story': 'история в Instagram', comment: 'комментарий', trip: 'поездка', calendar: 'календарь', day: 'день', 'book read': 'прочитанная книга',
     'Keep note': 'заметка Google Keep', 'AI chat': 'разговор с ИИ', chat: 'переписка', person: 'человек', messages: 'сообщения', photos: 'фото',
     'location history': 'история Google Карт', period: 'цикл', mood: 'настроение', time: 'учёт времени', searches: 'поиск', music: 'музыка',
     watched: 'просмотренное', sleep: 'сон', steps: 'шаги',

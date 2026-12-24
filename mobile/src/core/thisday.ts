@@ -22,6 +22,7 @@ import { alsoCalled, theirWords, warmth } from './people.ts';
 import { names, shortName } from './person.ts';
 import { joins, maybeGone, SAME } from './same.ts';
 import { endWith, personNamed, type ChatEnds } from './today.ts';
+import { firstOf, wordOf } from './names.ts';
 import { wroteOn, type TheirDay } from './theirday.ts';
 import { asPair, type Pair } from './twin.ts';
 import { well } from './well.ts';
@@ -80,7 +81,6 @@ const LOOK_BACK = 7;
 const RANK: Record<string, number> = { line: 0, note: 1, post: 2, diary: 3, kept: 4, reply: 5, first: 6, place: 7, calendar: 8, book: 9 };
 const THIN_TALK = 7.5;
 
-const first = (name: string) => name.trim().split(/\s+/)[0] || name;
 const isLeap = (year: number) => year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
 const short = (day: string) => `${SHORT[Number(day.slice(5, 7)) - 1]} ${Number(day.slice(8, 10))}`;
 
@@ -118,9 +118,9 @@ function markedNames(mine: Mine): { gone: Named; quiet: Named } {
       const to = named[mark[1] as 'gone' | 'quiet'];
       joined ??= [...joins(mine)];
       const all = [name, ...alsoCalled(mine, name), ...joined.filter(([, kept]) => kept === name).map(([other]) => other)];
-      const words = new Set(all.flatMap((n) => [n, first(n)]).filter((word) => [...word].length >= 2));
+      const words = new Set(all.flatMap((n) => [n, wordOf(n)]).filter((word) => [...word].length >= 2));
       to.words.push(...words);
-      const kin = new Set(all.map((n) => kinOf(first(n))).filter((k): k is string => !!k));
+      const kin = new Set(all.map((n) => kinOf(wordOf(n))).filter((k): k is string => !!k));
       const told = relationOf(said(mine, mineKey.personIs(name)) ?? '');
       if (told) kin.add(told.kin);
       for (const k of kin) for (const word of kinWords(k)) to.kin.add(word);
@@ -557,7 +557,7 @@ function wordsOf(person: string, replies: Replied, today: string, mine: Mine): Q
   const warm = theirWords(found, { name: person, group: false }).filter((w) => w.said.length <= 240 && !/\?\s*$/.test(w.said));
   if (!warm.length) return null;
   const w = warm[Number(today.slice(0, 4)) % warm.length];
-  return { text: w.said, who: `${first(person)} wrote`, day: w.day, ...(w.answered ? { answered: true } : {}) };
+  return { text: w.said, who: `${firstOf(person)} wrote`, day: w.day, ...(w.answered ? { answered: true } : {}) };
 }
 
 /**
@@ -590,7 +590,7 @@ export function quietDays(
     const name = id.slice(0, -':gone'.length);
     const wrote = said(mine, mineKey.personGone(name)) ?? '';
     let why = '';
-    if (born.has(name)) why = `${first(name)}'s birthday`;
+    if (born.has(name)) why = `${firstOf(name)}'s birthday`;
     const died = goneWhen(wrote);
     if (!why && died && (died.length === 10 ? died.slice(5) === mmdd : `${died.slice(5)}-01` === mmdd) && (died.length === 10 ? died : `${died}-01`) <= today) why = wrote;
     const person = life.people.find((p) => p.name === name && !p.group);
@@ -690,7 +690,7 @@ export function weekInOtherYears(
     const music = month?.music[0]?.[0] ?? null;
     const parts = [
       where ? `in ${where.replace(/, ([^,]*)$/, ' and $1')}` : null,
-      who ? `writing mostly with ${first(who)}` : null,
+      who ? `writing mostly with ${firstOf(who)}` : null,
       music ? `listening to ${music}` : null,
     ].filter((p): p is string => !!p);
     out.push({ year: String(year), text: `This week in ${year}: ${parts.join(', ')}.` });

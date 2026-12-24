@@ -59,6 +59,18 @@ export function endWith(people: Person[], ends: ChatEnds): (name: string) => str
   return (name) => (ends && typeof ends !== 'string' ? ends.get(name) : null) || all;
 }
 
+/** Whether my copy of the chat with someone ended while we were still writing, and sooner than the rest, or the chat goes
+ * on where I have no copy of it (`goOn`, newer.ts: chatEnds): then I can't say that we stopped. */
+export function cutOff(people: Person[], ends: ReadonlyMap<string, string> & { goOn?: ReadonlySet<string> }): (name: string) => boolean {
+  const rest = addMonths(chatsEnd(people), -2);
+  const lasts = new Map(people.map((person) => [person.name, person.last]));
+  return (name) => {
+    if (ends.goOn?.has(name)) return true;
+    const end = ends.get(name);
+    return !!end && end < rest && (lasts.get(name) ?? '') >= addMonths(end, -2);
+  };
+}
+
 /** People I wrote to one to one and haven't for over six months before the end of my chats with them, most messages first. */
 export function quiet(people: Person[], ends: ChatEnds, least = 50): Person[] {
   const end = endWith(people, ends);
@@ -245,7 +257,8 @@ export const AHEAD = 14;
  * (kin.ts). A gone person's birthday is a quiet day (thisday.ts), not a reminder. When a family word may mean several
  * people and one of them has died, it is left out too: saying nothing costs less than that reminder. Nothing from a
  * year or month I handle with care: no anniversary found in it, no plan in it, and a birthday found only there doesn't
- * open that day. `replies` and `me` are for birthdays; `dates` is yearlyDates when it was already worked out.
+ * open that day. `replies` and `me` are for birthdays; `dates` is yearlyDates when it was already worked out; `limit` is the
+ * last day that counts, two weeks from now when Today asks, the end of a month when I ask what it will be like (asked.ts).
  */
 export function upcoming(
   life: Life,
@@ -255,8 +268,8 @@ export function upcoming(
   me: Set<string> = new Set(),
   dates: Coming[] = yearlyDates(life, today, replies, me),
   mine: Mine = {},
+  limit = addDays(today, AHEAD),
 ): Coming[] {
-  const limit = addDays(today, AHEAD);
   const items: (Coming & { at: string })[] = [];
   const meant = whoIsMeant(life.people, mine, (name) => personNamed(life.people, name));
   const seen = new Set<string>(); // one person's birthday on one day, once, however my lines name them

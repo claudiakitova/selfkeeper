@@ -351,7 +351,8 @@ export function canSay(asked: Asked, entry: Pick<Entry, 'kind' | 'text'>, at: (c
   return pieces(chat ? chat[3] : entry.text).some((clause) => {
     const found = at(clause);
     if (found < 0 || WISH.test(clause)) return false;
-    if (asked === 'been') return !isOthers(clause, found, names) && (!chat || ME.test(clause));
+    // "At Anna's birthday party" in a line of mine is where I was, whosever party it is
+    if (asked === 'been') return (own && /^\s*(?:at|на)\s/iu.test(clause)) || (!isOthers(clause, found, names) && (!chat || ME.test(clause)));
     const before = clause.slice(0, found);
     if (/['’]s\s+(?:[\p{L}-]+\s+)?$/u.test(before) && !/(?:one|it|that|there|here)['’]s\s/iu.test(before)) return false; // Leo's cat
     if (mineToo(clause, at)) return true;

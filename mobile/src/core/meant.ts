@@ -7,6 +7,7 @@ import { kinOf, whoIsMeant } from './kin.ts';
 import type { Person } from './life.ts';
 import { saidUnder, type Mine } from './mine.ts';
 import { alsoCalled } from './people.ts';
+import { firstOf, wordOf } from './names.ts';
 import { joins } from './same.ts';
 import { casefold } from './text.ts';
 import * as ru from './words.ts';
@@ -117,15 +118,19 @@ export function namedPlainly(question: string, people: readonly Someone[]): stri
   };
   let first: string | null = null;
   let many = 0;
+  const near: string[] = [];
   for (const { name, group } of people) {
     if (group || !isCapital(name)) continue;
     if (name.includes(' ') && has(name)) return name;
-    const word = name.split(' ')[0];
+    // "Aunt Rose" is Aunt Rose Miller, however many aunts there are
+    if (firstOf(name).includes(' ') && has(firstOf(name))) near.push(name);
+    const word = wordOf(name);
     if ([...word].length > 1 && has(word)) {
       if (name === word) return name;
       first = name;
       many++;
     }
   }
+  if (near.length) return near.length === 1 ? near[0] : null;
   return many === 1 ? first : null;
 }

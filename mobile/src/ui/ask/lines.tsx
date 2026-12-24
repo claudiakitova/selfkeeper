@@ -29,6 +29,7 @@ const LOOK: Record<string, [IconName, Hue]> = {
   comment: ['post', 'post'],
   trip: ['trip', 'trip'],
   calendar: ['calendar', 'calendar'],
+  day: ['calendar', 'calendar'], // what a day held, in a few words (core/theday.ts)
   LinkedIn: ['work', 'work'],
   'book read': ['book', 'book'],
   'Keep note': ['note', 'note'],

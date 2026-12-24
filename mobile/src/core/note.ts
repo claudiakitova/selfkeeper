@@ -47,6 +47,27 @@ export function dateProblem(year: string, month: string, day: string, ok: boolea
   return 'That day isn’t in that month. Check the year, month and day.';
 }
 
+/** The screen's words for a note with this date: one for a day still to come is a plan (moments.ts: plans). */
+export function noteWords(date: string | null, today: string) {
+  return date && date > today
+    ? {
+        screen: 'A plan of my own',
+        about: 'What I plan, in my words. When the day is near, Today shows it.',
+        what: 'What I plan',
+        like: 'A few words, like: Dinner with Leo',
+        missing: 'Write what I plan, in a few words.',
+        saved: (where: string) => `My plan is in ${where}.`,
+      }
+    : {
+        screen: 'A note of my own',
+        about: 'What happened, in my words: a move, a job, a person, a birth, a loss. My notes come first in each month.',
+        what: 'What happened',
+        like: 'A few words, like: Met Leo',
+        missing: 'Write what happened, in a few words.',
+        saved: (where: string) => `My note is in ${where}.`,
+      };
+}
+
 /** Where a saved note now is, in words: its month ("April 2024") for a day or a month, else its year ("2019"). */
 export function savedWhere(date: string): string {
   return date.length >= 7 ? monthTitle(date.slice(0, 7)) : date;

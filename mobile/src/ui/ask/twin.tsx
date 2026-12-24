@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Share, StyleSheet, Text, View } from 'react-native';
 
 import { MODEL_NAME } from '../../../modules/on-device-model';
+import { hurtBy } from '../../core/danger.ts';
 import { when } from '../../core/dates.ts';
 import type { Draft, Pair } from '../../core/twin.ts';
 import { Avatar, Button, Card, Group, Label, T } from '../kit';
@@ -46,7 +47,7 @@ export function TwinTurn({ said }: { said: Said }) {
           </Theirs>
         </View>
       </View>
-      {result.kind === 'danger' ? <Help lang={lang} worried who={said.person} /> : null}
+      {result.kind === 'danger' ? <Help lang={lang} worried hurt={hurtBy(said.message)} who={said.person} /> : null}
       {said.writing ? <Writing text={say.writing} /> : null}
       {/* a new reply or a new result is read out by a screen reader when it comes */}
       <View aria-live="polite" style={styles.turn}>

@@ -180,8 +180,9 @@ function monthsBack(month: string, n: number): string {
 /**
  * The last three months that have messages, photos or music, against the same three months a year before. With `mine`,
  * nobody I marked gone or quiet is named, and a month I handle with care (or a month of a year I do) counts for nothing.
+ * `ends` is how far my chats go with each person (newer.ts: chatEnds): I didn't drift from someone whose copy ended.
  */
-export function lately(life: Life, today: string, mine: Mine = {}): Lately | null {
+export function lately(life: Life, today: string, mine: Mine = {}, ends: ReadonlyMap<string, string> | null = null): Lately | null {
   const now = today.slice(0, 7);
   const active = [...life.months.values()].filter((m) => m.month <= now && (m.talk.length || m.photos || m.music.length) && !inCare(mine, m.month));
   if (!active.length) return null;
@@ -200,7 +201,7 @@ export function lately(life: Life, today: string, mine: Mine = {}): Lately | nul
   const talkNow = sum(window, talk);
   const talkThen = sum(before, talk);
   const drifted = mostCommon(talkThen)
-    .filter(([name, then]) => then >= 20 && (talkNow.get(name) ?? 0) <= then / 4 && !name.endsWith(' (group)'))
+    .filter(([name, then]) => then >= 20 && (talkNow.get(name) ?? 0) <= then / 4 && !name.endsWith(' (group)') && (ends?.get(name) ?? '9999') >= until)
     .slice(0, 3)
     .map(([name, then]) => ({ name, then, now: talkNow.get(name) ?? 0 }));
   const newer = mostCommon(talkNow)

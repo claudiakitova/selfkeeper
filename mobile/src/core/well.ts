@@ -19,7 +19,7 @@ import { casefold } from './text.ts';
 
 /** Daylio's words, and a few like them. */
 const WORDS: Record<string, number> = { rad: 5, great: 5, good: 4, meh: 3, okay: 3, ok: 3, bad: 2, awful: 1, terrible: 1 };
-const MIN_DAYS = 5; // a month counts with this many days of moods, or nights of sleep, or days of steps
+export const MIN_DAYS = 5; // a month counts with this many days of moods, or nights of sleep, or days of steps
 export const MIN_MONTHS = 6; // fewer months than this say nothing
 const MIN_SIDE = 2; // two things are set side by side only when each has this many months
 const MOST = 3; // how many people, jobs or homes are set side by side

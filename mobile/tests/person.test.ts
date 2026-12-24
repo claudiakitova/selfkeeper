@@ -305,3 +305,18 @@ test('names with a colon, of one letter, or a first name two people share: every
   const mine = withMine({}, mineKey.personGone('Anna Berg'), 'yes');
   assert.equal(isGone(mine, 'Anna Novak'), false);
 });
+
+test('a first word that is no name by itself keeps the next one: Aunt Rose, Dr. Smith, Тётя Оля, Leo\'s mom', () => {
+  const called = (name: string) => firstName({ name, group: false });
+  for (const [name, short] of [
+    ['Aunt Rose', 'Aunt Rose'], ['Aunt Rose Miller', 'Aunt Rose'], ['Uncle Bob', 'Uncle Bob'], ['Dr. Smith', 'Dr. Smith'], ['Dr. Anna Smith', 'Dr. Anna'], ['Mrs. Lee', 'Mrs. Lee'],
+    ['van der Berg', 'van der Berg'], ['The Millers', 'The Millers'], ["Leo's mom", "Leo's mom"], ['Leo’s mom', 'Leo’s mom'], ['Grandma Jo', 'Grandma Jo'], ['New Neighbor', 'New Neighbor'], ['My Love ❤️', 'My Love'], ['❤️ Anna', 'Anna'],
+    ['Тётя Оля', 'Тётя Оля'], ['Дядя Вова Петров', 'Дядя Вова'], ['Баба Люба', 'Баба Люба'], ['Мама Тани', 'Мама Тани'], ['Танина мама', 'Танина мама'], ['Бабушка Нина', 'Бабушка Нина'], ['Моя любовь', 'Моя любовь'],
+    // and these are names, or say only which number it is
+    ['Mom', 'Mom'], ['Mom cell', 'Mom'], ['Mom 2', 'Mom'], ['Mom ❤️', 'Mom'], ['❤️', '❤️'], ['Мама новый', 'Мама'], ['Мама', 'Мама'], ['Aunt', 'Aunt'], ['Leo Hart', 'Leo'], ['Марина Петрова', 'Марина'], ['Lena: Brno office', 'Lena'], ['Drew Hall', 'Drew'], ['Vanessa Cole', 'Vanessa'],
+  ]) assert.equal(called(name), short, name);
+  // "Mom's birthday" in my calendar is my own mother's, not the one of Tanya's mother
+  const at = (name: string) => ({ name, first: '2020-01-01', last: '2026-12-01', messages: 5, group: false }) as Person;
+  assert.equal(personNamed([at('Мама Тани'), at('Мама')], 'Мама'), 'Мама');
+  assert.equal(personNamed([at('Мама Тани')], 'Мама'), null);
+});

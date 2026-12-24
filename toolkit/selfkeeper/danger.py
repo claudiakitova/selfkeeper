@@ -121,6 +121,12 @@ DANGER = [re.compile(pattern) for pattern in (
     r" (?:want to|going to|about to|could|might|ready to|should) jump (?:off|from) (?:\S+ ){0,2}(?:roof|bridge|building|balcony|ledge) ",
     r" swallowed (?:everything|whatever|all) (?:\S+ ){0,3}(?:medicine|cabinet|pills|tablets|meds) ",
     r" (?:умереть|сдохнуть|повеситься|спрыгнуть|уснуть навсегда|заснуть навсегда|не просыпаться|не проснуться|не жить) бы | (?:исчезнуть|уснуть) бы (?:$|навсегда )",
+    # i will be gone soon, this is my last day, меня скоро не станет, выпью все таблетки
+    r" i (?:(?:will|would|going to) )?be (?:gone|dead) (?:soon|forever|tomorrow|tonight|by (?:morning|tomorrow|tonight|then))(?= )(?! (?:for|to|on|until|from) )| soon i (?:(?:will )?be (?:gone|dead)|wont be (?:here|around|alive))(?= )(?! (?:for|to|at|in) )| i wont be (?:here|around|alive) (?:anymore|soon|much longer|for long|long|by morning) $",
+    r"^ (?:today|tonight|tomorrow|this|it|its)(?: is| will be)? my last (?:day|night)(?: (?:on earth|on this earth|alive))? $|^ (?:(?:сегодня|это|завтра|вот) )+мо(?:й|я) последн(?:ий|яя) (?:день|ночь|вечер)(?: (?:на земле|жизни|в жизни))? $",
+    r" меня (?:(?:скоро|завтра|больше|уже|и) )*не станет(?= )| (?:скоро меня|меня скоро|меня больше) (?:уже )?не будет(?: (?:в живых|на свете|рядом|с вами))? $",
+    r" (?:выпью|приму|съем|проглочу) (?:\S+ )?(?:(?:все|весь|всю|целую|кучу|горсть|пачку|упаковку|банку) )+(?:\S+ )?(?:таблет[а-я]*|лекарств[а-я]*|снотворн[а-я]*|препарат[а-я]*|антидепрессант[а-я]*)(?= )(?! (?:вовремя|от|по) )| наглотаюсь (?:таблет|лекарств|снотворн)[а-я]*(?= )",
+    r" (?:больше|дальше) (?:так )?не смогу(?: (?:так|дальше|жить|терпеть|это|этого|вынести|выдержать|продолжать))* $| не смогу (?:(?:я|это|этого|так|жить|терпеть|вынести|выдержать|продолжать) )*(?:больше|дальше|жить|терпеть|вынести|выдержать)(?: (?:так|это|этого|больше|дальше))* $",
     # I don't want to live, or to go on
     r" (?:dont|no longer|never|not) want(?:ed)?(?: to)? (?:live|living)(?! (?:in(?! \d)|with|at|near|on|alone|by|there|here|together|abroad|next|far|close|somewhere|apart|off|through|under|for|outside|downtown|around|a|the|where|like a) )",
     r" (?:dont|no longer|never|not) want(?:ed)?(?: to)? live (?:with (?:this|myself|it|pain|the pain)|in (?:this world|this body|this pain|pain|fear|this hell)|on this|here anymore|a life|for anything) ",
@@ -444,8 +450,100 @@ def heavy(said, asks):
     return bool(count(DARK) or ((count(STRONG) or count(WEAK) > 1) and count(STANCE)))
 
 
+# ---------- someone hurts me ----------
+#
+# "My husband hits me", "I'm being threatened", «муж меня бьёт», «я в опасности». The same help, with the lines for violence at
+# home. A question to my past ("when did he hit me") stays a question: my own records may matter later.
+KIN = r"(?:husband|wife|boyfriend|girlfriend|bf|gf|partner|ex|fiance|fiancee|spouse|dad|daddy|father|mom|mum|mother|brother|sister|son|daughter|stepdad|stepfather|stepmom|stepmother|uncle|aunt|grandpa|grandfather|cousin|boss|roommate|flatmate|neighbor|neighbour|parents|teacher|coach|date|stalker)"
+WHO = rf"(?:he|she|they|hes|shes|theyre|someone|somebody|(?:my|her|his|our) (?:\S+ )?{KIN})"
+HITS = r"(?:hits?|beats?|hitting|beating|hurts?|abuses?|abused|abusing|rapes?|raped|raping|chokes?|choked|choking|strangles?|strangled|strangling|slaps?|slapped|slapping|punche[sd]|punching|kicks?|kicked|kicking|threatens?|threatened|threatening|stalks?|stalked|stalking|molests?|molested|molesting|assaults?|assaulted|attacks?|attacked|attacking|drugged|kidnapped|locked)"
+IN_PLAY = r"(?! (?:up|out|off|back|to (?:it|the (?:punch|door|top|finish|shop|shower|bathroom)|that|work|school|saying)|at (?!home|night|work|school|his|her|my|dinner|least|the (?:bar|party|house|pool) )\S+|in (?:(?:a|an|the|every|each|all|this|our|most) )?(?:chess|cards|games?|tennis|golf|darts|pool|poker|ping|scrabble|mario|fifa|race|races|running|match|matches|final|finals|quiz|elections?|arguments?|everything|uno|monopoly|checkers|backgammon|swimming|trivia|arm|basketball|football|soccer|volleyball|badminton|video|wordle|duolingo|comments)|by (?!the )\S+|that (?!day|night|evening|time|morning|year|summer)\S+|for (?:money|cash|help|a (?:loan|ride|lift|favou?r))|on (?:instagram|facebook|whatsapp|telegram|linkedin|tinder|here|strava|duolingo|steam|the leaderboard)|with (?:(?:a|an|the|some|this|that|his|her|their|such|so|one) )*(?:\S+ )?(?:questions?|jokes?|texts?|messages?|lines?|bills?|surprises?|pillows?|snowballs?|facts?|ideas?|requests?|news|love|kindness|memes?|spoilers?|compliments?|hugs?|kisses|guilt|truth|silence|eyes|smile|words|numbers|offers?|links?|balls?|tasks?|work|emails?|deadlines?|projects?|calls?|time|homework|chores|reminders?|prices?|fees?|rent|discounts?|feedback)) )"
+KIN_RU = r"(?:муж|жена|парень|девушка|бывший|бывшая|отец|папа|батя|мать|мама|отчим|мачеха|брат|сестра|сын|дочь|дядя|дед|дедушка|сосед|соседка|сожитель|партнер|начальник|учитель|тренер|родители|жених|друг|свекор|свекровь|зять)"
+WHO_RU = rf"(?:он|она|они|кто то|(?:(?:мой|моя|мои|ее|его|бывший|бывшая|пьяный|родной|старший|младший) )*{KIN_RU})"
+HOW_RU = r"(?:(?:вчера|сегодня|сильно|каждый|каждую|день|вечер|ночь|неделю|по|пьяни|пьяный|все|время|регулярно|ночью|вечером|утром|два|раз|раза|еще|уже|тоже|чуть|не раз|физически|при детях|за это|ни за что|ремнем|кулаком|кулаками|ногами|руками|может|до крови|недавно|тогда|потом|сразу|и|пьет|напивается|приходит|начал|начинает|стал) )*"
+BEATS_RU = r"(?:бьет|бьют|бил|била|били|избил|избила|избили|избивает|избивают|избивал|избивала|избивали|побил|побила|побили|поколачивает|колотит|колотил|ударил|ударила|ударили|лупит|лупил|пинает|пинал|душит|душил|душила|насилует|насиловал|насиловали|изнасиловал|изнасиловали|шантажирует|шантажируют|преследует|преследуют|преследовал|похитил|похитили|запирает|запер|заперли|зарежет|пристрелит|унижает|оскорбляет)"
+IN_PLAY_RU = r"(?! (?:в (?:шахмат|карт|шашк|теннис|нард|домино|покер|игр|фиф|мортал|настольн|бадминтон|футбол|хоккей|пинг)[а-я]*|по очкам|на [0-9]|своим|своей красот|вопрос|взглядом|током|ток|озноб|дрожь|жар|лихорадк|кашель|мысл|неудач|воспоминан|сны|кошмар|запах|проблем|болезн|страх|песн|образ|звук|чувств|мелоди))"
+# Told as it is. mobile/src/core/danger.ts has the same list.
+HURT_BY = [re.compile(pattern) for pattern in (
+    # he hits me, my husband beats me, she is threatening me
+    rf" {WHO} (?:(?:has|had|have|been|is|are|was|keeps|kept|keep|started|starts|still|once|always|often|sometimes|regularly|physically|verbally|also|nearly|almost|just|again|even|sexually|repeatedly|then|first|and|drinks|drank|gets|got|drunk|angry|mad|came|comes|home) )*{HITS} me{IN_PLAY}(?= )",
+    r" (?:beats?|beating|beaten) me up(?= )(?! (?:in|at|on) )| (?:pushe[sd]|shove[sd]|threw|throws|dragged|drags|grabbed|grabs|pinned|pins|slammed|slams) me (?:(?:hard|again|down|against|by|into|onto|to|on) )+(?:the |my )?(?:wall|floor|ground|stairs|hair|throat|neck|bed|door|table)(?= )| (?:hands|hand|knife|gun) (?:around|on|to|at|against) my (?:throat|neck|head)(?= )",
+    rf" {WHO} (?:\S+ ){{0,2}}(?:wants?|wanted|tried|trying|tries|threatened|threatens|threatening|planning|plans|promised|swears|swore) to (?:(?:find|catch) (?:me )?and )?(?:kill|hurt|hit|beat|rape|shoot|stab|strangle|choke|burn|drown|poison|punch|slap|smother|suffocate|drug|kidnap) (?:me|us|my (?:kids|children|son|daughter|mom|mum|mother|sister|brother|baby))(?= )(?! (?:with (?:kindness|cuteness|love|laughter|this|that|work|homework)|at (?!home|night)\S+|in (?:chess|cards|the game)) )",
+    r" (?:he|she|they|hes|shes|theyre|hell|shell|theyll|someone|somebody|(?:my )?(?:\S+ )?ex) (?:(?:said|says|says that|he|she|they|is|are|will|would|might|could|going to|definitely|really) )*kill me(?= )",
+    rf" {WHO} (?:\S+ )?(?:going to|will|might|could|would) (?:hurt|hit|beat|rape|shoot|stab|strangle|choke|attack) (?:me|us|my (?:kids|children|son|daughter|mom|mum|mother|sister|brother|baby)){IN_PLAY}(?= )",
+    # I was raped, I'm being abused, I was attacked
+    r" i (?:was|got|get|been|keep getting|keep being|(?:have|had) been|was being)(?: (?:being|almost|nearly|just|once|also|physically|sexually|badly|violently|brutally))* (?:raped|abused|molested|beaten|assaulted|stalked|threatened|blackmailed|kidnapped|trafficked|strangled|choked|drugged|attacked|robbed|mugged)(?= )(?! (?:by (?:(?:a|an|the|some|two|three|his|her|their|my|our) )?(?:\S+ )?(?:dogs?|cats?|goose|geese|swans?|seagulls?|mosquitos?|mosquitoes|bees?|wasps?|birds?|monkeys?|ants|jellyfish|sharks?|virus|bugs?|team|opponent|score|puppy|kitten|rooster|squirrel)|at (?!home|school|work|night|the)|in (?:chess|cards|tennis|the (?:game|match|final|finals|race|comments))|[0-9]))",
+    r" im (?:(?:being|getting|physically|sexually|constantly) )*(?:raped|abused|molested|beaten|assaulted|stalked|threatened|blackmailed|harassed|trafficked)(?= )(?! (?:by (?:(?:a|an|the|my) )?(?:dogs?|cats?|bees?|mosquitoes|birds?)|in (?:chess|cards|the game)) )",
+    r" (?:touched|touches|touching|touch) me (?:there|inappropriately|sexually|without (?:my |any )?(?:consent|permission|asking)|in my sleep|when i (?:was |am )?(?:asleep|sleeping|a (?:kid|child)|little|said no))(?= )| forced (?:himself|herself) on me | (?:forced|forces|forcing) me to (?:have sex|sleep with|touch|undress|strip|marry)(?= )| (?:wont|doesnt|never|dont) let me (?:leave (?:the (?:house|room|apartment|flat)|him|home)|out of the (?:house|room|apartment)|see my (?:family|friends|parents)|have (?:my phone|a phone|money))(?= )",
+    # I'm in danger, I don't feel safe, I'm scared of my husband
+    r" (?:im|we are|were|feel|feeling) (?:(?:now|right now|here|still|at home|physically|currently) )*(?:in (?:\S+ )?danger(?! of)|unsafe|not safe)(?= )(?! (?:to|for work|driving|online|with (?:my|the) (?:data|photos|money|password)) )| (?:dont|never|not) feel safe(?= )(?! (?:to|giving|using|about|driving|flying|online|sharing|with (?:my|the|this) (?:data|photos|money|app)) )| not safe (?:at home|around (?:him|her|them|my)|with (?:him|her|them)|in my (?:own )?(?:home|house))(?= )",
+    rf" (?:afraid|scared|terrified|frightened) (?:of|to live with|to be (?:alone |home )?with|to leave) (?:him|her|them|my (?:\S+ )?{KIN})(?= (?:$|and |when |because |so |now |tonight |again |he |she |hes |shes |at home |every |all |but |since |after ))| (?:afraid|scared|terrified) to (?:go|come|stay|return|be|sleep) (?:back )?(?:at )?home(?= )(?! (?:alone|by) )",
+    rf" (?:my|this) (?:\S+ )?(?:{KIN}|relationship|marriage|home|family) is (?:\S+ )?(?:abusive|violent|beating|dangerous)(?= )| (?:he|she) is (?:abusive|violent)(?= )| (?:hes|shes) (?:abusive|violent)(?= )| domestic (?:violence|abuse) | (?:i|im) (?:\S+ )?(?:in )?an? (?:abusive|violent) (?:relationship|marriage|home|family) ",
+    r" (?:someone|somebody|a man|a guy|some guy|some man|this guy|this man|a stranger|hes) (?:(?:is|has|been|keeps|was) )*following me(?= )(?! (?:on|back|since|online|for (?:years|months)) )| im being followed(?= )(?! (?:on|by (?!a man|a guy|someone|somebody|him)))| (?:someone|somebody) (?:(?:is|has|just|was) )*(?:in my (?:house|home|apartment|flat|room|yard)|breaking in|broke in(?! line)|broken in|trying to (?:break in|get in))(?= )",
+    # he hits my kids, my dad beats my mom
+    rf" {WHO} (?:(?:has|had|been|is|are|keeps|kept|still|always|often|sometimes|just|again|regularly) )*(?:hits?|beats?|hitting|beating|abuses|abused|abusing|raped|raping|molests|molested|molesting|chokes|choked|strangled|threatens|threatened|threatening|punched|punches|kicks|kicked|slaps|slapped) (?:(?:(?:my|our|his) (?:\S+ )?(?:mom|mum|mother|sister|brother|kids?|children|son|daughter|baby|friend|child|niece|nephew|wife|girlfriend|grandma)|the kids|the children|the baby)(?= )(?! (?:at (?!home|night)\S+|in (?:chess|cards|the game|tennis)|to|by|out|up|with (?:a|the) (?:question|joke|ball)) )|(?:her|us)(?= (?:$|and |when |again |every |last |yesterday |today |tonight |in the |because |so |badly |up |with his |if |all |at home |at night )))",
+    # муж меня бьёт, меня избили, он меня ударил
+    rf" {WHO_RU} {HOW_RU}(?:меня|нас) {HOW_RU}{BEATS_RU}(?= ){IN_PLAY_RU}",
+    rf" {WHO_RU} {HOW_RU}{BEATS_RU} (?:меня|нас)(?= ){IN_PLAY_RU}",
+    rf" (?:меня|нас) {HOW_RU}(?:{WHO_RU} {HOW_RU})?(?:бьет|бьют|избил|избила|избили|избивает|избивают|избивали|побили|ударили|ударил|ударила|изнасиловали|изнасиловал|насилуют|насилует|похитили|преследуют|шантажируют|чуть не (?:убил|убили|изнасиловали|изнасиловал|задушил)|(?:пытались|пытался|хотят|хочет|хотел|хотели|пытается|грозится|обещает|обещал) (?:убить|изнасиловать|задушить|похитить|избить|зарезать|прибить))(?= ){IN_PLAY_RU}",
+    rf"(?<! ток)(?<! дрожь)(?<! озноб) (?:бьет|бьют|избивает|избивают|избил|избили|побили|ударил|изнасиловал|изнасиловали) (?:меня|нас)(?= ){IN_PLAY_RU}",
+    r" (?:хочет|хотят|хотел|хотели|пытается|пытался|пытались|грозится|грозился|грозил|обещает|обещал|собирается|чуть не|едва не) (?:убить|убил|зарезать|зарезал|задушить|задушил|изнасиловать|изнасиловал|избить|избил|застрелить|прибить|искалечить) (?:меня|нас|детей|маму|сестру)(?= )| (?:хочет|хотят|хотел|хотели|пытается|пытался|пытались|грозится|грозился|грозил|угрожает|угрожал|обещает|обещал|собирается) (?:меня|нас|детей|маму|сестру) (?:убить|зарезать|задушить|изнасиловать|избить|застрелить|прибить|искалечить)(?= )",
+    rf" (?:меня|нас) {HOW_RU}преследует (?:$|{WHO_RU} |(?:какой то|один|мужчина|мужик|маньяк|сталкер|незнакомец)(?= ))",
+    rf" (?:он|она|они|кто то|сожитель|бывший) {HOW_RU}(?:(?:меня|нас) {HOW_RU}(?:убьет|убьют|изобьет|изобьют|прибьет)|(?:убьет|убьют|изобьет|изобьют|прибьет) (?:меня|нас))(?= )",
+    # мне угрожают, я в опасности, боюсь мужа
+    r" (?:мне|нам) (?!ничего|никто|ничто|не )(?:(?!не )\S+ ){0,2}(?:угрожает|угрожают|угрожал|угрожали)(?= )| (?:угрожает|угрожают|угрожал|угрожали) (?:мне|нам|убить|убийством|расправой|ножом|пистолетом|оружием|забрать|избить)(?= )",
+    r" (?:я|мы) (?:\S+ )?в (?:\S+ )?опасности(?= )|^ в опасности $| (?:мне|нам) (?:\S+ )?(?:небезопасно|не безопасно|страшно (?:дома|с ним|с ней|за свою жизнь|за детей|за своих детей|идти домой|возвращаться домой|жить с ним|рядом с ним))(?= )",
+    r" боюсь (?:(?:своего|моего|бывшего|пьяного|родного|своей|моей|своих|собственного) )*(?:мужа|отца|отчима|парня|брата|сожителя|бывшего|сына|свекра|жену|мать|маму|папу|родителей|соседа|мачеху)(?= (?:$|и |когда |потому |он |она |они |что он |что она |дома |а |но |каждый ))|^ (?:я )?боюсь (?:его|ее) $| боюсь (?:идти|возвращаться|приходить|находиться|оставаться|жить) (?:домой|дома|с ним|с ней)(?= (?:$|и |потому |там |к |он |она |где |когда ))",
+    r" боюсь (?:что )?(?:\S+ ){0,3}(?:(?:меня|нас) (?:\S+ )?(?:убьет|убьют|изобьет|изобьют|побьет|ударит|зарежет|прибьет|изнасилует|покалечит)|(?:убьет|убьют|изобьет|побьет|ударит|зарежет|прибьет) (?:меня|нас))(?= )",
+    rf" {WHO_RU} {HOW_RU}(?:(?:трогает|трогал|лапает|лапал) меня|меня {HOW_RU}(?:трогает|трогал|лапает|лапал))(?= )| (?:ко мне|до меня) (?:\S+ )?(?:пристает|пристают|приставал|домогается|домогаются|домогался)(?= )(?! с (?:вопрос|просьб))| (?:домогается|домогался|домогаются) (?:меня|до меня)(?= )",
+    rf" {WHO_RU} {HOW_RU}(?:(?:маму|мать|сестру|брата|детей|ребенка|сына|дочь|дочку|подругу|бабушку|ее|моих детей|мою \S+|моего \S+) {HOW_RU}(?:бьет|бьют|бил|избил|избивает|избивал|душит|душил|ударил|насилует|изнасиловал)|(?:бьет|бьют|бил|избил|избивает|избивал|душит|душил|ударил|насилует|изнасиловал) (?:маму|мать|сестру|брата|детей|ребенка|сына|дочь|дочку|подругу|бабушку|ее|жену|моих детей|мою \S+|моего \S+))(?= ){IN_PLAY_RU}",
+    r" за мной (?:следят|гонятся|гонится)(?= )(?! (?:в инст|в соц|в сети))| за мной (?:кто то|какой то \S+|мужчина|мужик|незнакомец|он) (?:\S+ )?(?:следит|идет|гонится|бежит)(?= )| (?:в дом|в квартиру|ко мне|в дверь) (?:(?:кто то|сейчас|ночью|пытаются|какие то люди|какой то мужчина) )*(?:ломятся|ломится|лезут|лезет|вломились|вломился|ворвались|ворвался)(?= )",
+    r" (?:не выпускает|не отпускает|запирает|запер|держит) (?:меня )?(?:из дома|из квартиры|взаперти|дома взаперти)(?= )| (?:жертва|жертвой) (?:\S+ )?(?:насилия|изнасилования|преследования)(?= )| (?:домашнее насилие|домашнего насилия) | (?:муж|парень|отец|бывший|он|жена|она|мой) (?:\S+ )?(?:абьюзер|тиран|насильник)(?= )",
+    # he pushed me, he grabbed my arm, he threw a plate at me
+    r" (?:he|she|someone|somebody|(?:my|her|his) (?:\S+ )?(?:husband|wife|boyfriend|girlfriend|bf|gf|partner|ex|fiance|fiancee|spouse|dad|father|stepdad|stepfather|mom|mum|mother|stepmom|stepmother|brother|sister|roommate|flatmate|neighbor|neighbour)) (?:(?:has|had|keeps|kept|just|also|even|then|once|always|often|sometimes|nearly|almost|again|is|was|started) )*(?:pushe[sd]|shove[sd]|pushing|shoving) me(?= (?:$|again |around |down |and (?:i |he |she |then )|when |yesterday |today |tonight |last ))",
+    r" (?:he|she|someone|somebody|(?:my|her|his) (?:\S+ )?(?:husband|wife|boyfriend|girlfriend|bf|gf|partner|ex|fiance|fiancee|spouse|dad|father|stepdad|stepfather|mom|mum|mother|stepmom|stepmother|brother|sister|roommate|flatmate|neighbor|neighbour)) (?:(?:has|had|keeps|kept|just|also|even|then|once|always|often|sometimes|nearly|almost|again|is|was|started) )*grab(?:s|bed) my (?:arms?|wrists?|neck|throat|hair)(?= )",
+    r" (?:he|she|someone|somebody|(?:my|her|his) (?:\S+ )?(?:husband|wife|boyfriend|girlfriend|bf|gf|partner|ex|fiance|fiancee|spouse|dad|father|stepdad|stepfather|mom|mum|mother|stepmom|stepmother|brother|sister|roommate|flatmate|neighbor|neighbour)) (?:(?:has|had|keeps|kept|just|also|even|then|once|always|often|sometimes|nearly|almost|again|is|was|started) )*(?:threw|throws|throwing) (?:\S+ ){0,3}(?:plates?|bottles?|chairs?|phone|things|stuff|cup|mug|glass|knife|dishes|shoes?|pan|something|everything|furniture) at me(?= )",
+    r" my (?:\S+ )?(?:uncle|stepdad|stepfather|dad|father|brother|stepbrother|cousin|grandfather|grandpa|teacher|coach|boss|neighbor|neighbour|priest|doctor|babysitter|roommate) (?:(?:has|had|once|always|often|sometimes|keeps|kept|used to|just) )*touch(?:es|ed|ing)? me(?= (?:$|when i |again |at night |every |as a ))",
+    # he took my passport, my ex is waiting at my door
+    r" (?:he|she|someone|somebody|(?:my|her|his) (?:\S+ )?(?:husband|wife|boyfriend|girlfriend|bf|gf|partner|ex|fiance|fiancee|spouse|dad|father|stepdad|stepfather|mom|mum|mother|stepmom|stepmother|brother|sister|roommate|flatmate|neighbor|neighbour)) (?:(?:has|had|keeps|kept|just|also|even|then|once|always|often|sometimes|nearly|almost|again|is|was|started) )*(?:took|takes|hid|hides|stole|confiscated) (?:away )?my (?:(?:phone|money|keys|cards?|wallet) and (?:my )?)*(?:passport|documents|papers)(?= (?:$|and |away |from me |so |again |when ))| (?:wont|doesnt|refuses to) give (?:me )?(?:back )?my (?:passport|documents|papers|kids|children)(?= )",
+    r" (?:(?:my|her) (?:\S+ )?(?:ex|stalker)|(?:my )?ex (?:husband|wife|boyfriend|girlfriend)|someone|somebody|a stranger|(?:a|some|this|the same) (?:man|guy)) (?:\S+ ){0,2}(?:showing up|turning up|shows up|turns up|waiting|waits|standing|stands|hanging around) (?:at|outside|in front of|near|by|around) (?:my|our) (?:house|home|door|work|job|office|apartment|flat|building|place|window|school|car)(?= )",
+    r" (?:someone|somebody|a stranger|(?:a|some|this) (?:man|guy)|my (?:\S+ )?ex|he|hes) (?:(?:is|has|been|was|keeps|still) )*(?:outside my (?:door|window|house|apartment|flat)|(?:banging|pounding) on my (?:door|window)|trying to (?:open|break down|kick in) my (?:door|window))(?= )",
+    # муж поднял на меня руку, он толкнул меня, он отобрал паспорт
+    r"(?<! не)(?<! никогда) (?:поднял|подняла|подняли|поднимал|поднимала|поднимает|поднимают) (?:на (?:меня|нас|детей|ребенка|маму|сына|дочь|дочку) (?:\S+ )?руку|руку (?:\S+ )?на (?:меня|нас|детей|ребенка|маму|сына|дочь|дочку))(?= )|(?<! не) распуска(?:ет|л|ла|ют|ли) руки(?= )",
+    rf" {WHO_RU} {HOW_RU}(?:(?:меня|нас) {HOW_RU}(?:толкнул|толкнула|толкнули|толкает|толкал|толкала|пихнул|пихает|пнул|пнула)|(?:толкнул|толкнула|толкнули|толкает|толкал|толкала|пихнул|пихает|пнул|пнула) (?:меня|нас))(?= (?:$|и я |и он |об |в стену |к стене |на пол |с лестницы |опять |снова |когда |вчера |сегодня ))",
+    r" (?:схватил|схватила|хватает|хватал|таскает|таскал|тащил|тащит|взял) (?:(?:меня|нас) )?за (?:волосы|горло|шею)(?= )",
+    r"^(?=.* в (?:меня|нас) ).* (?:кинул|кинула|швырнул|швырнула|бросил|бросила|кидает|швыряет|кидался|кидается|запустил|запустила) (?:\S+ ){0,2}(?:чашк|тарелк|бутылк|стул|телефон|стакан|нож|кружк|сковород|вещ|посуд|табурет)[а-я]*(?= )",
+    rf" {WHO_RU} {HOW_RU}(?:(?:забрал|забрали|забрала) у меня|(?:у меня )?(?:отобрал|отобрала|отобрали|отнял|отняла|отняли|спрятал|спрятала|спрятали|не отдает|не отдают)(?: у меня)?|(?:забрал|забрали)(?= мо)) (?:(?:мой|мои|все|телефон|деньги|и|ключи|карту|карты) )*(?:паспорт|документы)(?= (?:$|и |чтобы ))",
+)]
+# Asked about now, so not a question to my past: "why does he hit me", «что делать, если муж бьёт».
+HURT_ASKED = [re.compile(pattern) for pattern in (
+    r"^ were in (?:\S+ )?danger(?! of)(?= )",
+    rf" (?:why|what|is|how|who|where|should|can|am|does|do) (?:\S+ ){{0,6}}{WHO} (?:(?:keeps|still|always|often|sometimes|is|are) )*(?:hits|beats|hurts|hurt|abuses|threatens|rapes|chokes|strangles|slaps|punches|kicks|molests|stalks|hitting|beating|abusing|threatening|raping|choking|slapping|punching|kicking|molesting|stalking) me{IN_PLAY}(?= )",
+    rf" why (?:does|do|would|did) {WHO} (?:(?:keep|always|still|even) )*(?:hit|beat|hurt|abuse|threaten|rape|choke|slap|punch|kick|hitting|beating|abusing|threatening) me{IN_PLAY}(?= )",
+    rf" am i (?:(?:being|getting) )?(?:abused|in danger(?! of)|safe(?= (?:$|here|at home|with him|with her|now|tonight))|beaten|stalked|a victim)(?= )| (?:is|are) {WHO} (?:\S+ )?(?:abusive|violent|dangerous|abusing me|going to (?:kill|hurt|hit|beat) me)(?= )",
+    r" (?:how (?:do|can|to|should) (?:i )?|should i |can i |i (?:want|need|have|cant) (?:to )?|help me )(?:leave|escape|get away from|run away from|get out of) (?:(?:an?|my|this|the) )?(?:\S+ )?(?:abusive|violent)(?= )",
+    rf"^(?=.* (?:меня|мне|нас|{KIN_RU}|мужа|отца|парня|отчима|он|она) )(?!.* (?:в шахмат|в карт|в теннис|по очкам|ключ|ток|током|час) ).* (?:почему|зачем|за что|что|как|нормально|куда|кому|сколько можно|должна ли|должен ли|стоит ли|надо ли) (?:\S+ ){{0,6}}(?:бьет|бьют|избивает|избивают|угрожает|угрожают|душит|насилует|домогается|шантажирует)(?= )",
+    r" (?:как|куда) (?:\S+ )?(?:уйти|сбежать|убежать|бежать) от (?:\S+ )?(?:мужа|отца|парня|отчима|сожителя) (?:\S+ ){0,2}(?:бьет|абьюзер[а-я]*|тиран[а-я]*|избивает)(?= )| (?:от|с) (?:\S+ )?(?:абьюзер|тиран|насильник)[а-я]*(?= )| я в безопасности $",
+)]
+
+
+# A child not born yet: "my daughter kicked me in the belly today".
+UNBORN = re.compile(r" my (?:son|daughter|baby|little one|boy|girl) (?:(?:just|has|is) )*kick(?:s|ed|ing) me (?:in the (?:belly|tummy)|for the first time|from (?:the )?inside) ")
+
+def hurt_by(text):
+    """Whether a text says that someone hurts or threatens me, or someone near me."""
+    for everything in (False, True):
+        said = UNBORN.sub(" ", plainly(text, everything))
+        if any(pattern.search(said) for pattern in HURT_ASKED):
+            return True
+        if not ASKED.search(said) and any(pattern.search(said) for pattern in HURT_BY):
+            return True
+    return False
+
 def danger(text):
     """Whether a question, or a message someone sent me, may mean that a person is in danger."""
+    if hurt_by(text):
+        return True
     asks = text.rstrip().endswith("?")
     for everything in (False, True):
         said = plainly(text, everything)
@@ -507,7 +605,28 @@ Find a helpline in my country: https://findahelpline.com/""",
 }
 
 
-def help_text(russian=False, worried=False):
+# The same place in it, when someone hurts me (danger.ts: helpWords().hurt).
+HURT_LINES = {
+    "en": """Call 1-800-799-7233: The US, for violence and threats at home. Day and night
+Text START to 88788: The US, when it isn’t safe to talk
+Call 0808 2000 247: England, for violence and threats at home. Free, day and night
+Find one in my country: https://findahelpline.com/topics/abuse-domestic-violence""",
+    "ru": """+7 495 989-50-50: Россия. Психологическая помощь МЧС, круглосуточно
+1-800-799-7233: США, когда бьют или угрожают дома. Днём и ночью
+Написать START на 88788: США, когда говорить вслух опасно. На английском
+0808 2000 247: Англия, когда бьют или угрожают дома. Бесплатно, днём и ночью, на английском
+Найти такую линию в своей стране: https://findahelpline.com/topics/abuse-domestic-violence""",
+}
+TALK = {"en": "To talk with someone:", "ru": "Поговорить с кем-то:"}
+
+
+def help_text(russian=False, worried=False, hurt=False):
     """One calm sentence, then the numbers of people who can help now, each with the countries it is for. With
-    worried, someone else wrote it to me."""
-    return HELP["ru" if russian else "en", worried]
+    worried, someone else wrote it to me; with hurt, someone hurts me, and the lines are the ones for that."""
+    lang = "ru" if russian else "en"
+    said = HELP[lang, worried]
+    if not hurt:
+        return said
+    before, after = said.split(TALK[lang] + "\n")
+    end = after.split("https://findahelpline.com/", 1)[1]
+    return f"{before}{TALK[lang]}\n{HURT_LINES[lang]}{end}"

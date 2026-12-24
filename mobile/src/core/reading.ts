@@ -13,7 +13,7 @@
 // data/imports.ts and ui/LifeContext.tsx run these rules on the phone; the tests run them on a disk that outlives the app.
 
 import { isLifeFile } from './link.ts';
-import { bump, kept, wanted, type Counter, type FileLife } from './readers.ts';
+import { bump, HTML, HTML_PAGE, kept, wanted, type Counter, type FileLife } from './readers.ts';
 import { listZip, readZipEntry, TooBig, type ZipSource } from './zip.ts';
 
 /** A file I added, as much of it as these rules need. */
@@ -121,8 +121,8 @@ export function again(state: Reading, id?: string): Reading {
 export type Shelf<T extends Added> = {
   /** writes down where reading is; done only when it is on the disk */
   write(state: Reading): Promise<void>;
-  /** reads the files together, calling `at` before each one's first part */
-  read(list: T[], at: (one: T) => Promise<void>): Promise<FileLife>;
+  /** reads the files together, calling `at` before each one's parts, and `shut` for a part that is kept and can't be opened */
+  read(list: T[], at: (one: T) => Promise<void>, shut: () => void): Promise<FileLife>;
   /** puts it on screen; done once it is there */
   show(life: FileLife): Promise<void>;
   /** keeps it for the next start */
@@ -141,8 +141,10 @@ export async function readSafely<T extends Added>(was: Reading, list: T[], shelf
   };
   const some = open(state, list);
   let stuck: unknown = null;
+  let [asked, closed] = [0, 0];
   try {
     const life = await shelf.read(some, async (one) => {
+      asked += 1;
       if (state.at?.id === one.id) return;
       try {
         await write({ ...state, at: { id: one.id, label: one.label }, begun: [...state.begun.filter((id) => id !== one.id), one.id] });
@@ -150,8 +152,9 @@ export async function readSafely<T extends Added>(was: Reading, list: T[], shelf
         stuck = error; // the readers pass over what they can't read; this is not the file's fault
         throw error;
       }
-    });
+    }, () => void (closed += 1));
     if (stuck) throw stuck; // a phone that can't write the line down (full, say) must not read, or lose what it has
+    if (asked && closed === asked) throw new Error('None of the kept files could be opened.'); // then what was read before stays
     if (shelf.gone()) return null;
     await shelf.show(life);
     if (shelf.gone()) return null;
@@ -175,6 +178,8 @@ export const TOO_BIG = 'files too big for the phone (Selfkeeper on a computer re
 export const TOO_MUCH = 'files more than the phone can hold at once (Selfkeeper on a computer reads them)';
 export const NOT_READ = 'photos, videos and other files Selfkeeper doesn’t read';
 export const DAMAGED = 'damaged or locked files in a zip';
+/** Why a file isn't read, by its name. */
+export const whyNot = (name: string): string => (HTML_PAGE.test(name) ? HTML : NOT_READ);
 
 /** How much of a zip, or of one file, still fits when `held` bytes are kept already. */
 export const room = (held: number) => Math.max(0, Math.min(HOLDS.zip, HOLDS.all - held));
@@ -193,7 +198,7 @@ export async function takeZip(
   for (const entry of entries) {
     if (!kept(entry.name, left)) continue;
     if (wanted(entry.name)) parts.push(entry);
-    else bump(left, NOT_READ);
+    else bump(left, whyNot(entry.name));
   }
   parts.sort((a, b) => a.size - b.size);
   let used = 0;
@@ -250,14 +255,19 @@ export function renumbered<T extends { label: string; files: { name: string }[] 
 }
 
 /** What I should know about one file after it was taken in, or null when all of it is in: it was in already (`same` is the
- * name it has there, `unread` when the app closed at it), nothing in it is read, or some of it is too much for a phone. */
+ * name it has there, `unread` when the app closed at it), nothing in it is read, some of it is too much for a phone, or
+ * some of it, or all, is HTML. */
 export function aboutFile(name: string, file: { files: unknown[]; left: [string, number][] }, same: string | null, unread = false): string | null {
   const heavy = file.left.reduce((n, [why, times]) => n + (why === TOO_BIG || why === TOO_MUCH ? times : 0), 0);
   const computer = 'Selfkeeper on a computer can read it, and Send to my phone brings it here.';
   if (same && unread) return `${name} is here already, but not read: Selfkeeper closed while reading it. "Try again" on this screen reads it.`;
   if (same) return `${name} is in already${same === name ? '' : `, as ${same}`}. Nothing new came in.`;
-  if (!file.files.length) return heavy ? `${name} is too big for the phone. ${computer}` : `Selfkeeper found nothing it reads in ${name}.`;
-  return heavy ? `${heavy === 1 ? 'One file' : `${heavy} files`} inside ${name} didn't fit on the phone. ${computer}` : null;
+  const html = file.left.reduce((n, [why, times]) => n + (why === HTML ? times : 0), 0);
+  const json = 'Selfkeeper reads the JSON version: I ask for the download once more, and where it says format, I choose JSON.';
+  if (!file.files.length && !heavy) return html ? `${name} is the HTML version of a download, made for looking at. ${json}` : `Selfkeeper found nothing it reads in ${name}.`;
+  if (!file.files.length) return `${name} is too big for the phone. ${computer}`;
+  if (heavy) return `${heavy === 1 ? 'One file' : `${heavy} files`} inside ${name} didn't fit on the phone. ${computer}`;
+  return html ? `${html === 1 ? 'One part' : `${html} parts`} of ${name} came as HTML. ${json}` : null;
 }
 
 /** Whether a picked file is a temporary copy made for the app, which goes once the app is done with it, whatever came of

@@ -2,8 +2,9 @@
 // birthday_in is the same rule on the computer). A birthday is told by my calendar's "Anna's birthday" or "Anna's
 // birthday party" («День рождения Маши», «др Маши»), by a note or post that wishes a named person ("Happy birthday,
 // Mom.", «С днём рождения, мама!»), by "Grandpa turned 90" when the one who turned is a person I talk to or a family
-// word, and by my own bare "Happy birthday!" in a chat when it comes on the same day in two years. Never by a greeting
-// somebody sent me, and my own birthday is never guessed: only a line that says "my birthday" is mine.
+// word, and by my own greeting in a chat: "Happy birthday, Leo!" to Leo at once, "Happy birthday!" or "happy bday bro" when
+// it comes on the same day in two years. Never by a greeting somebody sent me, and my own birthday is never guessed: only
+// a line that says "my birthday" is mine.
 //
 // No pattern runs on a line that has none of the few words a birthday needs: a life of 45,000 lines is read in one
 // cheap pass.
@@ -45,7 +46,7 @@ export function family(word: string): string | null {
 const NOT_A_NAME = new Set(['me', 'to', 'you', 'everyone', 'all', 'guys', 'dear', 'my', 'love', 'darling', 'friend', 'friends', 'мне', 'тебя', 'всех', 'дорогой', 'дорогая']);
 
 /** The words without which no line tells a birthday: a plain substring test before any pattern runs. */
-const NEEDED = ['birthday', 'bday', 'turned', 'рожден', 'юбиле', 'др', 'исполн'];
+const NEEDED = ['birthday', 'bday', 'b-day', 'hbd', 'turned', 'рожден', 'юбиле', 'др', 'днюх', 'исполн'];
 
 /** "Anna's birthday", "Anna Berg's birthday party", "Mom's bday", "My birthday", at the start of a line. */
 const NAMED = /^\s*([\p{L}][\p{L}-]*(?:\s+[\p{L}][\p{L}-]*)?)['’]s\s+(?:birthday|bday)(?![\p{L}\p{N}_])|^\s*(my)\s+(?:birthday|bday)(?![\p{L}\p{N}_])/iu;
@@ -56,10 +57,20 @@ const TURNED = /^\s*([\p{L}][\p{L}-]*(?:\s+[\p{L}][\p{L}-]*)?)\s+turned\s+\d+(?!
 const TURNED_RU = /^\s*(\p{L}[\p{L}-]*)\s+исполнил(?:ось|ся|ась)\s+\d+/iu;
 /** "Grandpa's 90th" at the start of a line. */
 const NTH = /^\s*([\p{L}][\p{L}-]*(?:\s+[\p{L}][\p{L}-]*)?)['’]s\s+\d+(?:st|nd|rd|th)(?![\p{L}\p{N}_])/iu;
+const WISH = '(?:happy\\s+(?:birthday|b-?day)|hbd|(?:поздравляю\\s+(?:(?:тебя|вас)\\s+)?)?с\\s+(?:дн[её]м\\s+рождения|др|днюхой))(?![\\p{L}\\p{N}_])';
 /** A greeting at the start of a line, with the word after it: "Happy birthday, Mom!", «С днём рождения, мама!». */
-const GREETING = /^\s*(?:happy\s+(?:birthday|bday)|с\s+(?:дн[её]м\s+рождения|др))(?![\p{L}\p{N}_])(?:,?\s+(?:to\s+)?(?:my\s+)?([\p{L}-]+))?/iu;
+const GREETING = new RegExp(`^\\s*${WISH}(?:,?\\s+(to\\s+)?(?:my\\s+)?([\\p{L}-]+))?`, 'iu');
 /** The same greeting in the middle of a line, after the end of a sentence: "...! Happy birthday, Mom." */
-const GREETING_ANYWHERE = /(?:^|[.!?\n]\s*)((?:happy\s+(?:birthday|bday)|с\s+(?:дн[её]м\s+рождения|др))(?![\p{L}\p{N}_])[^.!?\n]*)/giu;
+const GREETING_ANYWHERE = new RegExp(`(?:^|[.!?\\n]\\s*)(${WISH}[^.!?\\n]*)`, 'giu');
+/** In a chat a comma, an emoji or a hello may stand before it too: "Leo, happy birthday!!", "omg happy bday". Never a quotation mark. */
+const GREETING_IN_CHAT = new RegExp(`(?:^|[^\\p{L}\\p{N}_\\s"'“”‘’«»]\\s*|(?<![\\p{L}\\p{N}_])(?:hey+|hi+|hello|omg|yo|wow|aw+|привет|ура|эй|ой|ну)\\s+)(${WISH}[^.!?\\n]*)`, 'giu');
+/** What I call the one I greet instead of their name, and how such a sentence goes on: "happy bday bro", "Happy birthday beautiful", "happy birthday and have fun". */
+const SWEET = new Set(
+  `you u ya dear love darling friend buddy bud pal bro bruh brother sis sister girl girlie man dude mate babe baby bae honey hon hun sweetie sweetheart beautiful
+gorgeous handsome queen king cutie boss legend champ old young bestie lady sir sunshine angel princess sweet from and hope have wish wishing enjoy again
+тебя тебе вас дорогой дорогая солнышко солнце любимый любимая милый милая родной родная дружище друг подруга подружка зайка зайчик котик красотка красавица красавчик бро брат братан братишка
+сестра сестрёнка сестренка малыш малышка чувак старик старина всего желаю пусть и от`.split(/\s+/),
+);
 
 /** A name as a line writes it: a word or two that start with a capital letter. "toString", "__proto__" and "the
  * company" are not names. */
@@ -77,7 +88,7 @@ export function greeted(text: string): { name: string | null; bare: boolean } | 
   for (const line of lines) {
     const found = GREETING.exec(line);
     if (!found) continue;
-    const word = found[1];
+    const word = found[2];
     if (!word) {
       bare = true;
       continue;
@@ -88,6 +99,40 @@ export function greeted(text: string): { name: string | null; bare: boolean } | 
     if (capitalized(word)) return { name: word, bare: false };
   }
   return bare ? { name: null, bare: true } : null;
+}
+
+/** Whether a word is this person's first name, or how it is cut short: "Leo" and "Daniel Ross", "Dan" and "Daniel Ross". */
+const calls = (word: string, person: string) => {
+  const [low, first] = [casefold(word), casefold(person).split(/\s+/)[0]];
+  return first === low || (low.length > 2 && first.startsWith(low));
+};
+
+/**
+ * Whom my own greeting in a chat is for. To one person it is for them, whatever I call them; with their name in it once is
+ * enough, else `who` is null and it counts when it comes back (birthdaysIn). "Happy birthday, Grandpa!" is Grandpa's and
+ * "Happy birthday to Anna!" is Anna's, whoever I wrote it to. In a group only someone I talk to or a family word counts.
+ */
+function wished(text: string, person: string | null | undefined, known: (name: string) => boolean): { who: string | null; how: How } | null {
+  const alone = !!person && /\p{L}/u.test(person) && !person.endsWith(' (group)') && !person.startsWith('an unknown ');
+  let bare = false;
+  for (const [, line] of text.matchAll(GREETING_IN_CHAT)) {
+    const found = GREETING.exec(line);
+    if (!found) continue;
+    const [, to, word] = found;
+    const low = casefold(word ?? '');
+    if (!word || (to ? low === 'you' || low === 'the' || low === 'this' : SWEET.has(low))) {
+      bare ||= alone;
+      continue;
+    }
+    if (alone && !to && calls(word, person)) return { who: person, how: 'wished' };
+    const relation = family(word);
+    if (relation) return { who: relation, how: 'wished' };
+    if (NOT_A_NAME.has(low)) return null;
+    if (!capitalized(word)) continue;
+    if (alone && !to) bare = true; // a pet name
+    else if (known(word)) return { who: word, how: 'wished' };
+  }
+  return bare ? { who: null, how: 'wished' } : null;
 }
 
 /** True when the line has one of the words a birthday needs: the cheap test before any pattern. */
@@ -111,12 +156,7 @@ export function birthdayIn(line: BirthdayLine, known: (name: string) => boolean)
   if (!KINDS.has(line.kind) || line.day.length !== 10 || !maybeBirthday(line.text)) return null;
   const { text } = line;
   if (line.kind === 'contact') return text.endsWith(CONTACT) ? { who: text.slice(0, -CONTACT.length), how: 'named' } : null;
-  if (line.kind === 'chat') {
-    // only my own words: a greeting naming someone, or a bare one to the person I wrote to
-    const to = greeted(text);
-    if (to?.name) return { who: to.name, how: 'wished' };
-    return to?.bare && line.person && !line.person.endsWith(' (group)') ? { who: null, how: 'wished' } : null;
-  }
+  if (line.kind === 'chat') return wished(text, line.person, known); // only my own words
   const named = NAMED.exec(text);
   if (named) {
     if (named[2]) return { who: 'me', how: 'mine' };
@@ -145,8 +185,8 @@ export function birthdayIn(line: BirthdayLine, known: (name: string) => boolean)
 }
 
 /**
- * Every birthday the lines tell, in their order. My own bare "Happy birthday!" in a chat counts for the person I wrote
- * to once it comes on the same day of the year in two years.
+ * Every birthday the lines tell, in their order. My own "Happy birthday!" in a chat, with no name in it, counts for the
+ * person I wrote to once it comes on the same day of the year in two years.
  */
 export function birthdaysIn(lines: Iterable<BirthdayLine>, known: (name: string) => boolean): Found[] {
   const out: Found[] = [];

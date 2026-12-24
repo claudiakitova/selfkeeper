@@ -11,7 +11,7 @@ import type { Mine } from './mine.ts';
 import type { SoFar } from './moments.ts';
 import { isGone } from './people.ts';
 import { inWords, type Building, type Next, type Part } from './progress.ts';
-import type { Counter } from './readers.ts';
+import { SECOND_FILE, type Counter } from './readers.ts';
 import { SOURCES, type Source } from './sources.ts';
 import { nameHasTyped, typedName } from './words.ts';
 
@@ -315,7 +315,11 @@ export function leftOutLines(read: Counter, skipped: Counter): string[] {
     if (!n) continue;
     if (why.startsWith('photos in downloads')) {
       out.push(`${count(n, 'photo')} inside my downloads, skipped: my photos are read from this phone's photo library instead, so none is counted twice.`);
-    } else out.push(`${thousands(n)} ${why}`);
+    } else if (why === SECOND_FILE) {
+      out.push(`${count(n, 'Messenger chat')} may go on in a second file. Facebook leaves encrypted chats out of its download. How to get them is on Add, under Facebook.`);
+    } else if (n > 1) out.push(`${thousands(n)} ${why}`);
+    // "1 damaged file in a zip"; a photo, a video or another is only one of them
+    else out.push(`1 ${why.startsWith('photos, videos and other files') ? why.replace('photos, videos and other files', 'other file') : why.replace(/\b(\w+?)s\b/, '$1')}`);
   }
   return out;
 }

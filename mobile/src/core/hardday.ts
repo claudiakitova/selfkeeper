@@ -10,6 +10,7 @@ import { telLink } from './call.ts';
 import { MONTH_NAMES } from './dates.ts';
 import type { Life, Person } from './life.ts';
 import { marked, mineKey, said, saidUnder, type Mine } from './mine.ts';
+import { firstOf, wordOf } from './names.ts';
 import { alsoCalled, isGone, isQuiet, phoneOf } from './people.ts';
 import { names } from './person.ts';
 import { otherNames, sameName } from './words.ts';
@@ -70,7 +71,7 @@ function namedElsewhere(note: string, people: Pick<Person, 'name' | 'group'>[], 
   const byFirst = new Map<string, string[]>();
   for (const person of people) {
     if (person.group || isGone(mine, person.name)) continue;
-    const first = person.name.trim().split(/\s+/)[0];
+    const first = wordOf(person.name);
     if (person.name !== first && note.includes(person.name) && !known.has(person.name)) return person.name;
     if (!words.has(first)) continue;
     const same = byFirst.get(first);
@@ -109,7 +110,7 @@ export function hardDay(life: Pick<Life, 'months' | 'people'> | null, mine: Mine
     }
   }
   if (named && !living.some((person) => person.name === named)) {
-    living.unshift({ name: named, shown: named.trim().split(/\s+/)[0], is: said(mine, mineKey.personIs(named)), chosen: false, gone: false });
+    living.unshift({ name: named, shown: firstOf(named), is: said(mine, mineKey.personIs(named)), chosen: false, gone: false });
   }
 
   const rank = (person: HardDayPerson) => (person.name === named ? 0 : 4) + (person.chosen ? 0 : 2) + (person.phone ? 0 : 1);

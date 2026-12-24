@@ -143,7 +143,7 @@ export function DraftBar({
         style={[styles.open, { backgroundColor: c.card, borderColor: c.border, boxShadow: c.shadow }]}
       >
         <Icon name="message" size={15} color={c.accent} />
-        <T kind="small" style={{ color: c.accent, fontWeight: '700' }}>
+        <T kind="small" style={{ color: c.accent, fontWeight: '700', flexShrink: 1 }}>
           {title}
         </T>
       </Pressable>
@@ -223,7 +223,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    borderRadius: 999,
+    maxWidth: '100%',
+    borderRadius: 22,
     borderWidth: 1,
     paddingHorizontal: 14,
     paddingVertical: 8,

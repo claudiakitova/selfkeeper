@@ -13,6 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "toolkit" / "selfkeeper"))
 sys.path.insert(0, str(ROOT / "tests"))
+import answers  # noqa: E402
 import ask  # noqa: E402
 import selfkeeper  # noqa: E402
 import irene_2025  # noqa: E402
@@ -129,6 +130,47 @@ class Answers(unittest.TestCase):
         born = [{"day": "1990", "kind": "my note", "text": "Born in Brno"}] + self.found
         self.assertEqual(ask.summary(born, "where was I born", TODAY)["text"], "I was born in Brno in 1990.")
         self.assertEqual(ask.summary(born, "где я родилась", TODAY)["text"], "Место рождения: Brno, 1990.")
+
+    def test_a_whole_time(self):
+        """What a year, a season or a month was like: where I lived, my trips and whom I wrote with most, with my own lines
+        from then first behind it. A day, a holiday, a trip or a person is another question."""
+        said = {
+            "What was my 2025 like?": "In 2025 I lived in Berlin and went to Tokyo and Kyoto in April. I wrote most with Anna Berg, Leo Hart and Grandpa.",
+            "What will my 2025 be like?": "In 2025 I lived in Berlin and went to Tokyo and Kyoto in April. I wrote most with Anna Berg, Leo Hart and Grandpa.",
+            "how was last year": "In 2025 I lived in Berlin and went to Tokyo and Kyoto in April. I wrote most with Anna Berg, Leo Hart and Grandpa.",
+            "2019": "In 2019 I lived in Berlin and went to Kraków in October. I wrote most with Anna Berg and Mom.",
+            "what was my life like in 2019": "In 2019 I lived in Berlin and went to Kraków in October. I wrote most with Anna Berg and Mom.",
+            "my 2021 recap": "In 2021 I lived in Berlin and went to Lisbon and Sintra in August. I wrote most with Leo Hart, Grandpa and Anna Berg.",
+            "how was summer 2022": "From June to August 2022 I lived in Berlin and went to Lisbon and Cascais in July. I wrote most with Anna Berg, Leo Hart and Grandpa.",
+            "what was April 2025 like": "In April 2025 I lived in Berlin, took 27 photos and went to Tokyo and Kyoto.",
+            "Каким был 2019 год?": "В 2019 году мой дом был в Берлине. Поездка: Краков (октябрь). Больше всего переписки с Anna Berg и мамой.",
+            "итоги 2022": "В 2022 году мой дом был в Берлине. Поездка: Лиссабон и Кашкайш (июль). Больше всего переписки с Leo Hart, Anna Berg и дедушкой.",
+        }
+        for question, text in said.items():
+            self.assertEqual(self.summary(question), text, question)
+        for question in ("how was my trip in 2025", "how was Japan in 2025", "how was I in 2022", "how was yesterday", "how was last week",
+                         "how was Christmas 2024", "how was July 12, 2021", "how was work in 2024", "what does Leo like", "what was 2010 like", "what will 2026 be like"):
+            self.assertIsNone(self.summary(question), question)
+        behind = ask.summary(self.found, "what was 2019 like", TODAY)["records"]
+        self.assertEqual([(record["kind"], record["day"]) for record in behind[:4]],
+                         [("my note", "2019-03-01"), ("my note", "2019-09-02"), ("trip", "2019-10-11"), ("home", "2019-01")])
+        # "my year" is this one, and in January and February the one before
+        self.assertTrue(ask.summary(self.found, "how was my year", "2025-12-23")["text"].startswith("In 2025 I lived in Berlin"))
+        self.assertTrue(ask.summary(self.found, "my year in review", "2026-01-10")["text"].startswith("In 2025 I lived in Berlin"))
+        self.assertTrue(ask.summary(self.found, "how was my year", "2025-06-10")["text"].startswith("In 2025 so far I lived in Berlin"))
+        # only photos: how many; many trips: the longest
+        photos = [{"day": "2012-05", "kind": "photos", "text": "214 photos, taken in Brno (200), Prague (14)"}]
+        self.assertEqual(ask.summary(photos, "what was 2012 like", TODAY)["text"], "In 2012 I took 214 photos.")
+        trips = [{"day": f"2012-0{n}-03", "kind": "trip", "text": f"Trip to {place} (Italy), {month} 3–{end}, 2012, {end - 2} days, 9 photos"}
+                 for n, (place, month, end) in enumerate((("Rome", "Jan", 5), ("Milan", "Feb", 9), ("Turin", "Mar", 6), ("Genoa", "Apr", 5)), 1)]
+        self.assertEqual(ask.summary(trips, "what was 2012 like", TODAY)["text"], "In 2012 I went on 4 trips, the longest to Milan in February.")
+        self.assertEqual(ask.summary(trips[:3], "what was 2012 like", TODAY)["text"], "In 2012 I went to Rome in January, to Milan in February and to Turin in March.")
+
+    def test_what_something_was_like(self):
+        """"Like" at the end of "what was it like" is no word to search for; in "what does Leo like" it is."""
+        for question, own in (("what was Japan like", ["japan"]), ("what did the flat look like", ["flat"]), ("what was it like in Lisbon", ["lisbon"]),
+                              ("what does Leo like", ["leo", "lik"]), ("what did I like in 2019", ["lik"])):
+            self.assertEqual(ask.read(question)["own"], own, question)
 
     def test_each_shape_says_exactly(self):
         for question, said in SAID.items():
@@ -271,6 +313,29 @@ class Answers(unittest.TestCase):
         self.assertEqual(ask.best(self.found, "have I ever been to Peru", 30, TODAY), [])
         self.assertEqual(lines("Have I been to Japan?", 1)[0][:23], "Apr 5, 2025 · trip · Tr")
 
+    def test_a_greeting_in_a_chat_is_theirs(self):
+        """The same rule as on the phone (mobile/tests/birthdays.test.ts)."""
+        def whose(text, person="Leo Hart"):
+            told = answers.wished(text, person, lambda name: name in ("Anna", "Anna Berg", "Leo", "Mom", "Grandpa"))
+            return told and (told[0] or "theirs, when it comes back")
+
+        for text in ("Happy birthday, Leo!", "happy bday leo", "Hey, happy birthday Leo!!", "С днём рождения, Leo!"):
+            self.assertEqual(whose(text), "Leo Hart", text)
+        self.assertEqual(whose("Happy birthday, Dan! See you tonight", "Daniel Ross"), "Daniel Ross")
+        self.assertEqual(whose("С др, Маш!", "Маша Кузнецова"), "Маша Кузнецова")
+        for text in ("Happy birthday!", "happy bday bro", "Happy Birthday Beautiful!!", "Happy birthday, sis", "HBD!!", "happy b-day 🎂", "omg happy birthday", "Leo, happy birthday!!",
+                     "🎉🎉 Happy birthday my dear friend", "happy birthday to you", "Happy birthday to the best roommate", "Happy birthday and have fun tonight", "С днём рождения, солнышко!",
+                     "Поздравляю тебя с днём рождения!", "с др, братан", "Привет! С днюхой"):
+            self.assertEqual(whose(text), "theirs, when it comes back", text)
+        self.assertEqual([whose("Happy birthday to Anna!"), whose("Happy birthday, Grandpa!"), whose("Happy birthday to my sister")], ["Anna", "Grandpa", "Sister"])
+        for text in ("Happy birthday to me", "happy birthday to your mom", "Did you say happy birthday to him?", "We sang “Happy birthday” all night", "Happy birthday party on Friday?",
+                     "С днём рождения сына!", "Is it your birthday?"):
+            self.assertIsNone(whose(text), text)
+        self.assertEqual(whose("Happy birthday, Anna!", "Book club (group)"), "Anna")
+        for text in ("Happy birthday!", "Happy Birthday Beautiful!", "Happy birthday, Kim!"):
+            self.assertIsNone(whose(text, "Book club (group)"), text)
+        self.assertIsNone(whose("Happy birthday!", "+1 (555) 010-7788"))
+
     def test_round_four_wrong_top_results(self):
         """What seven testers asked on Dec 13, 2026 and got the wrong top result for, one finding after another."""
         meant = lambda question: ask.corrected(self.found, question, TODAY)[1]  # noqa: E731
@@ -327,6 +392,31 @@ class Answers(unittest.TestCase):
         self.assertEqual(self.summary("whose birthday is coming up"),
                          "The next birthdays are Anna's on March 13, Mom's on May 9 and Grandpa's on June 18.")
         self.assertIsNone(self.summary("what did i do for my bday"))  # not a question of when
+        # whose are in a month, this one, the next one, or soon; a party in March is not a list of birthdays
+        march, none = "The birthday in March is Anna's on March 13.", "No birthday comes up in January. The next one is Anna's on March 13."
+        for question, text in (("Who has a birthday in March?", march), ("whose birthday is in march 2027", march), ("March birthdays", march), ("Who was born in March?", march),
+                               ("Whose birthday is in January?", none), ("any birthdays next month?", none),
+                               ("Any birthdays this week?", "The next birthdays are Anna's on March 13, Mom's on May 9 and Grandpa's on June 18."),
+                               ("У кого день рождения в марте?", "День рождения в марте: у Anna 13 марта."),
+                               ("Чьи дни рождения в следующем месяце?", "В январе дней рождения нет. Ближайший: у Anna 13 марта.")):
+            self.assertEqual(self.summary(question), text, question)
+        both = self.found + [{"day": "2025-03-02", "kind": "calendar", "text": "Leo's birthday"}]
+        self.assertEqual(ask.summary(both, "whose birthday is in March", TODAY)["text"], "The birthdays in March are Leo's on March 2 and Anna's on March 13.")
+        self.assertNotIn("birthday in March is", str(self.summary("Birthday party in March")))
+        # what I wished people in chats: the same day in two years, or their name in it; just once is only a maybe
+        wished = self.found + [{"day": day, "kind": "chat", "text": text} for day, text in (
+            ("2024-04-05", "Leo Hart: “hey” Me: “Happy birthday bro!”"), ("2025-04-05", "Me to Leo Hart: “happy bday!! 🎂”"), ("2023-07-02", "Me to Daniel Ross: “Happy birthday, Dan!”"),
+            ("2024-08-20", "Nina Vogel: “miss you” Me: “happy birthday beautiful!”"), ("2024-03-13", "Me to Anna Berg: “Happy birthday, Anna!”"),
+            ("2023-09-09", "Grandpa: “Happy birthday!”"), ("2024-09-09", "Grandpa: “Happy birthday!” Me: “Thank you!”"))]
+        for question, text in (("when is Leo's birthday", "Leo Hart's birthday is on April 5, from my chats."), ("when is Daniel's birthday", "Daniel Ross's birthday is on July 2, from my chats."),
+                               ("when is Nina's birthday", "Maybe on August 20: I wished Nina Vogel a happy birthday that day in 2024."),
+                               ("when is grandpa's birthday", "Grandpa's birthday is on June 18, from my notes."),
+                               ("whose birthday is next", "The next birthdays are Anna's on March 13, Leo Hart's on April 5 and Mom's on May 9."),
+                               ("whose birthday is in August", "No birthday comes up in August. The next one is Anna's on March 13."),
+                               ("когда день рождения Лео", "У Leo Hart день рождения 5 апреля, это из моих чатов.")):
+            self.assertEqual(ask.summary(wished, question, TODAY)["text"], text, question)
+        once = self.found + [{"day": "2025-04-05", "kind": "chat", "text": "Me to Leo Hart: “happy bday!! 🎂”"}]
+        self.assertEqual(ask.summary(once, "когда день рождения Лео", TODAY)["text"], "Может быть, 5 апреля: в этот день в 2025 году в чате с Leo Hart есть моё поздравление.")
         # checker, round 4: someone with no birthday in my data gets a plain answer with nothing under it
         for question, text in (("when is grandma's birthday", "Grandma's birthday isn't in my data."), ("when is dad's birthday", "Dad's birthday isn't in my data."),
                                ("when is my sister's birthday", "My sister's birthday isn't in my data."),
@@ -449,7 +539,7 @@ class Answers(unittest.TestCase):
             "was I happier in 2022 or 2024": "My mood diary starts in January 2023 and ends in August 2025, so I have none for 2022. "
                                              "In 2024, 87 of the 168 days I marked were good or better. I can compare 2023 and 2024.",
             "was I happier in 2023 or 2024": "About the same: 94 of the 168 days I marked were good or better in 2023, and 87 of 168 in 2024.",
-            "did I sleep more in 2024 or 2025": "In 2024 I slept 7 h 7 min a night on average, and in 2025 7 h 19 min.",
+            "did I sleep more in 2024 or 2025": "I slept more in 2025: 7 h 19 min a night on average, against 7 h 7 min in 2024.",
             "did I take more photos in 2021 or 2022": "I took more photos in 2021: 45, against 36 in 2022.",
             "did I text more in 2021 or 2022": "My chats had more messages in 2021: 975, against 837 in 2022.",
             # 17. a place counted, and when
@@ -463,7 +553,9 @@ class Answers(unittest.TestCase):
             "в каком году я была в Лиссабоне": "Я была в Лиссабоне 2 раза: 13–21 августа 2021 и 2–7 июля 2022.",
             "when did I meet Leo": "On Mar 14, 2021, my note says: “Met Leo: At Anna's birthday party.”",
             "when did I get my cat": "On Mar 9, 2024, my note says: “Adopted Pixel the cat.”",
-            "how many ppl did i text in 2023": "In 2023 I wrote with 6 people. The most were Anna Berg (174), Leo Hart (163) and Grandpa (129).",
+            "how many ppl did i text in 2023": "In 2023 I wrote with 6 people. The most were Anna Berg (174 messages), Leo Hart (163) and Grandpa (129).",
+            "Who did I talk to in 2021?": "In 2021 I wrote with 5 people. The most were Leo Hart (390 messages), Grandpa (172) and Anna Berg (169).",
+            "Who did I write to in the 2010s?": "From 2010 to 2019 I wrote with 2 people: Anna Berg (192 messages) and Mom (113).",
             # 18. the days I marked my mood, as a person would say it
             "what was my mood in March 2023": "In March 2023 I marked my mood on 14 days, mostly good.",
             "was I happy in 2024": "In 2024 I marked my mood on 168 days: 18 were very good, 69 good, 44 okay, 33 bad and 4 awful. "
@@ -492,7 +584,8 @@ class Answers(unittest.TestCase):
             "у кого скоро день рождения": "Ближайшие дни рождения: у Anna 13 марта, у мамы 9 мая и у дедушки 18 июня.",
             "откуда дедушка": "В моих данных нет, откуда дедушка.",
             "с кем я давно не общалась": "Дольше всего у меня нет переписки с Daniel Ross: последнее сообщение 25 июня 2024. Групповые чаты не учитываются.",
-            "сколько людей я писала в 2023": "В 2023 году я переписывалась с 6 людьми. Больше всего с Anna Berg (174), Leo Hart (163) и дедушкой (129).",
+            "сколько людей я писала в 2023": "В 2023 году я переписывалась с 6 людьми. Больше всего с Anna Berg (174 сообщения), Leo Hart (163) и дедушкой (129).",
+            "с кем была переписка в 2019": "В 2019 году у меня переписка с 2 людьми: Anna Berg (192 сообщения) и мамой (113).",
         }
         for question, sentence in said.items():
             self.assertEqual(self.summary(question), sentence, question)
@@ -511,6 +604,135 @@ class Answers(unittest.TestCase):
         shown = ask.answer(self.found, "skolko soobshenii ot dedushki", today=TODAY)
         self.assertTrue(shown.startswith('Read "skolko" as "сколько".'), shown)
         self.assertIn("From your numbers (no AI was used): Мы с дедушкой написали друг другу 821 сообщение", shown)
+
+    def test_two_times_in_one_question_and_how_things_changed(self):
+        said = {
+            "How many trips did I take from 2019 to 2021?": "I went on 2 trips from 2019 to 2021. The latest was to Lisbon and Sintra (Portugal), "
+                                                            "Aug 13 to 21, 2021, 9 days.",
+            "How many messages did I send Anna between 2020 and 2022?": "From 2020 to 2022 Anna Berg and I wrote 560 messages to each other; "
+                                                                        "my data doesn't say who wrote how many.",
+            "How did I sleep in 2024 and 2025?": "In 2024 I slept 7 h 7 min a night on average. My best month was Nov 2024 (7 h 34 min), and my worst was "
+                                                 "May 2024 (5 h 46 min). In 2025 I slept 7 h 19 min a night on average. My best month was Jan 2025 "
+                                                 "(7 h 24 min), and my worst was May 2025 (7 h 12 min).",
+            "Did I sleep better in 2024 or 2025?": "I slept more in 2025: 7 h 19 min a night on average, against 7 h 7 min in 2024.",
+            "Did I go on more trips in 2021 or 2022?": "As many trips in 2021 as in 2022: 1 each.",
+            "How many trips did I take before 2023?": "I went on 3 trips before 2023. The latest was to Lisbon and Cascais (Portugal), "
+                                                      "Jul 2 to 7, 2022, 6 days.",
+            "How did I sleep before 2024?": "My sleep records start in January 2024 and end in June 2025, so I have none from before 2024.",
+            "Сколько поездок было до 2023 года?": "До 2023 года у меня 3 поездки. Последняя: Лиссабон и Кашкайш (Португалия), 2–7 июля 2022, 6 дней.",
+            "Как я спала до 2024 года?": "Мой сон записан с января 2024 по июнь 2025 года, до 2024 года записей нет.",
+            "How has my sleep changed?": "In my latest 3 months with a sleep record, Apr 2025 to Jun 2025, I slept 7 h 16 min a night on average. In the 15 "
+                                         "months with a record before that, Jan 2024 to Mar 2025, I slept 7 h 10 min. That is about the same as before.",
+            "How did my mood change from 2023 to 2024?": "About the same: 94 of the 168 days I marked were good or better in 2023, and 87 of 168 in 2024.",
+            "How are 2024 and 2025 different?": "In 2024 my records have no trips, 1 note, 3 posts and 666 messages. "
+                                                "In 2025 my records have 1 trip, 2 notes, 3 posts and 459 messages.",
+            "When did I change jobs?": "LinkedIn says I work at Lumen Studio as Senior Designer, since Jun 2024. Before that: Studio Kran and Corner Books.",
+            "When did I leave my job?": "LinkedIn says I left Studio Kran in May 2024, and started at Lumen Studio in Jun 2024.",
+            "Когда я уволилась?": "По LinkedIn, работа в Studio Kran закончилась в мае 2024, а в июне 2024 началась в Lumen Studio.",
+            "Was I happy when I changed jobs?": "Around “Started as Senior Designer at Lumen Studio” (Jun 2024), my mood was most often good: "
+                                                "I marked it on 14 days in June 2024.",
+            "Was I happy when Pixel came?": "Around my note “Adopted Pixel the cat” (Mar 9, 2024), my mood was most often good: I marked it on 14 days in March 2024.",
+            "Как изменилось моё настроение с 2023 по 2024?": "Примерно одинаково: в 2023 году «хорошо» или лучше было 94 из 168 отмеченных дней, в 2024 году 87 из 168.",
+            "Чем 2024 отличается от 2025?": "В 2024 году в моих записях 1 заметка, 3 поста и 666 сообщений, поездок нет. "
+                                            "В 2025 году в моих записях 1 поездка, 2 заметки, 3 поста и 459 сообщений.",
+        }
+        for question, sentence in said.items():
+            self.assertEqual(self.summary(question), sentence, question)
+
+    def test_two_times_side_by_side_and_the_better_year(self):
+        said = {
+            # the time that has more, or the one going on when only the other is named
+            "Do I sleep less than last year?": "My sleep records start in January 2024 and end in June 2025, so I have none for 2026. "
+                                               "In 2025 I slept 7 h 19 min a night on average. I can compare 2024 and 2025.",
+            "Did I take more photos this year than last year?": "My photos here start in January 2019 and end in August 2025, so I have none for 2026. "
+                                                               "In 2025 I took 42 photos.",
+            "Did I take more photos in 2024 or 2023?": "I took more photos in 2023: 42, against 24 in 2024.",
+            "Was 2025 better than 2024?": "I was happier in 2025: 64 of the 112 days I marked were good or better, against 87 of 168 in 2024.",
+            "2025 был лучше, чем 2024?": "Настроение было лучше в 2025 году: «хорошо» или лучше было 64 из 112 отмеченных дней, а в 2024 году 87 из 168.",
+            "Was 2024 a hard year?": "In 2024 I marked my mood on 168 days: 18 were very good, 69 good, 44 okay, 33 bad and 4 awful. "
+                                      "My best months were Aug 2024, May 2024 and Jun 2024, and my lowest were Jan 2024, Nov 2024 and Dec 2024.",
+            # one person in two times
+            "Did I text Leo more in 2021 or 2022?": "Leo Hart and I wrote more in 2021: 390 messages, against 285 in 2022.",
+            "Did I write to Sofia more in 2024 or 2025?": "Sofia Lind and I wrote more in 2024: 44 messages, against 32 in 2025. My chats here end in August 2025.",
+            "Do I talk to Mom less than before?": "Mom and I wrote more from September 2024 to August 2025: 124 messages, against 87 in the 12 months before that.",
+            "С Анной я больше общалась в 2024 или 2025?": "Мы с Anna Berg больше писали друг другу в 2024 году: 187 сообщений, а в 2025 году 127. "
+                                                         "Мои чаты здесь заканчиваются в августе 2025.",
+            "Do I talk to Daniel less than last year?": "No messages with Daniel Ross in 2025, and none in 2026. Our last one here is from Jun 25, 2024.",
+            "Did I talk to Leo more in 2019 or 2020?": "No messages with Leo Hart in 2019, and none in 2020. Our first one here is from Mar 14, 2021.",
+            # two people
+            "Did I talk to Anna or Leo more?": "I wrote more with Anna Berg: 1,240 messages, against 1,122 with Leo Hart.",
+            "Did I talk to Mom or Grandpa more in 2021?": "In 2021 I wrote more with Grandpa: 172 messages, against 126 with Mom.",
+            # the years side by side
+            "Which year did I sleep the most?": "I slept the most in 2025: 7 h 19 min a night on average. Then 2024 (7 h 7 min).",
+            "What was my best year?": "By my mood diary my best year was 2025: 64 of the 112 days I marked were good or better, and nearly the same in 2023 "
+                                      "(94 of 168). Then 2024 (87 of 168).",
+            "Which year did I talk to Anna the most?": "Anna Berg and I wrote most in 2020: 204 messages. Then 2019 (192).",
+            "When did I talk to Leo the most?": "Leo Hart and I wrote most in April 2021, January 2022, February 2022 and March 2022: 54 messages each.",
+            "Which month did I text Mom the most?": "Mom and I wrote most in 9 months, 14 messages each. The latest was August 2025.",
+            "Which year did I travel the least?": "I went on the fewest trips in 2020 and 2024: none.",
+            "В каком году я меньше всего путешествовала?": "Меньше всего поездок в 2020 и 2024 годах: ни одной.",
+            "В каком году я больше всего ходила?": "Больше всего шагов в 2025 году: в среднем 7 070 в день. Дальше 2024 (6 467).",
+        }
+        for question, sentence in said.items():
+            self.assertEqual(self.summary(question), sentence, question)
+
+    def test_whether_i_talked_to_someone_how_often_and_when_the_most(self):
+        said = {
+            "Did I talk to Leo in 2022?": "Yes, Leo Hart and I wrote 285 messages in 2022.",
+            "Did Leo write to me in 2022?": "Yes, Leo Hart and I wrote 285 messages in 2022; my data doesn't say who wrote how many.",
+            "Я общалась с Анной в 2022?": "Да, мы с Anna Berg написали друг другу 187 сообщений в 2022 году.",
+            "Did I talk to Daniel in 2025?": "No messages with Daniel Ross in 2025. Our last one here is from Jun 25, 2024.",
+            "How many messages with Leo in 2019?": "No messages with Leo Hart in 2019. Our first one here is from Mar 14, 2021.",
+            "Сколько сообщений с Daniel в 2025?": "Сообщений с Daniel Ross в 2025 году нет. Последнее здесь от 25 июня 2024.",
+            "Have I talked to Mom this month?": "My chats here start in January 2019 and end in August 2025, so I have none for December 2026.",
+            "Have I ever talked to Daniel?": "Yes, Daniel Ross and I wrote 181 messages from December 2020 to June 2024.",
+            "How often do I talk to Mom?": "Mom and I wrote 124 messages from September 2024 to August 2025, about 10 a month.",
+            "Как часто я пишу маме?": "Мы с мамой написали друг другу 124 сообщения с сентября 2024 по август 2025, примерно 10 в месяц.",
+            "How often did I talk to Grandpa in 2022?": "Grandpa and I wrote 154 messages in 2022, about 13 a month.",
+            "Do I still talk to Daniel?": "No messages with Daniel Ross from September 2024 to August 2025. Our last one here is from Jun 25, 2024.",
+            "Which month did I walk the most?": "I walked the most in April 2025: 9,514 steps a day on average. Then May 2024 (6,984) and January 2025 (6,802).",
+            "When did I sleep worst?": "I slept the least in May 2024: 5 h 46 min a night on average. Then April 2024 (6 h 34 min) and February 2024 (7 h 0 min).",
+            "Когда я больше всего ходила?": "Больше всего шагов в апреле 2025: в среднем 9 514 в день. Дальше май 2024 (6 984) и январь 2025 (6 802).",
+            "When did I take the most photos in 2025?": "I took the most photos in April 2025: 27.",
+            "How happy was I in 2024?": self.summary("Was I happy in 2024?"),
+        }
+        for question, sentence in said.items():
+            self.assertEqual(self.summary(question), sentence, question)
+        # «о чём» holds nothing against anything
+        for question in ("О чём мы с Анной говорили в 2022?", "О чём мы переписывались с Лео?"):
+            self.assertIsNone(self.summary(question), question)
+        # a day is not a month: the monthly lines don't know it
+        for question in ("Did I text Leo yesterday?", "Did I talk to Leo on May 3, 2022?", "Did I talk to Leo last week?"):
+            self.assertIsNone(self.summary(question), question)
+        self.assertEqual([answers.rate(n, months) for n, months in ((110, 11), (17, 12), (18, 12), (540, 12), (3650, 12), (50, 1))],
+                         [", about 10 a month", "", ", about 2 a month", ", about 1 a day", ", about 10 a day", ""])
+
+    def test_how_long_how_many_places_and_what_makes_me_happy(self):
+        said = {
+            "How long have I known Leo?": "The first message between Leo Hart and me here is from Mar 14, 2021, 5 years and 9 months ago.",
+            "How long have I known Daniel?": "The first message between Daniel Ross and me here is from Dec 2, 2020, 6 years ago.",
+            "Как давно мы знакомы с Анной?": "Наше первое сообщение с Anna Berg здесь от 7 января 2019, это 7 лет и 11 месяцев назад.",
+            "How many cities have I been to?": "I went to 7 places on my trips: Kraków, Lisbon, Sintra, Cascais, Istanbul, Tokyo and Kyoto.",
+            "В скольких городах я была?": "В моих поездках 7 мест: Краков, Лиссабон, Синтра, Кашкайш, Стамбул, Токио и Киото.",
+            "Who was I closest to in 2021?": "In 2021 I wrote most with Leo Hart: 390 messages. Then Grandpa (172) and Anna Berg (169).",
+            "Who is my favorite band?": "Fleetwood Mac is who I listened to most.",
+            # when, not why: my own words from those months are behind it
+            "What makes me happy?": "My mood diary knows when, not why: my best months were May 2023, Jun 2023 and Apr 2025.",
+            "Что меня радует?": "Мой дневник настроения знает когда, а не почему: лучшие месяцы май 2023, июнь 2023 и апрель 2025.",
+            "What was the hardest month of 2024?": "My lowest month was Jan 2024. Next come Nov 2024 and Dec 2024.",
+            "Какой месяц был лучшим в 2024?": "Мой лучший месяц: август 2024. Дальше май 2024 и июнь 2024.",
+            "Is my sleep getting better?": self.summary("Do I sleep better than before?"),
+        }
+        for question, sentence in said.items():
+            self.assertEqual(self.summary(question), sentence, question)
+        happy = ask.summary(self.found, "What makes me happy?", TODAY)["records"]
+        self.assertTrue(any(record["kind"] in answers.MY_WORDS for record in happy[:3]), happy[:3])
+
+    def test_this_summer_beside_last_summer(self):
+        spans = lambda question, day=TODAY: ask.dates_in(question, day)[2]  # noqa: E731
+        self.assertEqual(spans("Did I sleep better this summer than last summer?"), [("2026-06", "2026-08"), ("2025-06", "2025-08")])
+        self.assertEqual(spans("what did I do last summer"), [("2026-06", "2026-08")])  # alone, the one that is over
+        self.assertEqual(spans("Я больше ходила этим летом, чем прошлым летом?"), [("2026-06", "2026-08"), ("2025-06", "2025-08")])
 
     def test_holidays_are_times(self):
         spans = lambda question, day=TODAY: ask.dates_in(question, day)[2]  # noqa: E731

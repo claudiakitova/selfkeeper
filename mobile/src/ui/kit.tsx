@@ -20,7 +20,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { photoUri } from '../data/photos';
 import { InTab } from './tabs';
-import { hue as hues, jitter, personColor, postcard, space, type, useColors, type Hue } from './theme';
+import { hue as hues, jitter, mostTimes, personColor, postcard, space, type, useColors, type Hue } from './theme';
 
 type Kind = keyof typeof type;
 
@@ -38,18 +38,26 @@ export function T({
   children,
   lines,
   header,
+  most = 9,
 }: {
   kind?: Kind;
   soft?: boolean;
   style?: StyleProp<TextStyle>;
   children: ReactNode;
   lines?: number;
+  /** how many times their size the words may grow, where there is less than the whole width for them */
+  most?: number;
   /** a heading: a screen reader can jump from one to the next */
   header?: boolean;
 }) {
   const c = useColors();
   return (
-    <Text accessibilityRole={header ? 'header' : undefined} numberOfLines={lines} style={[type[kind], { color: soft ? c.soft : c.ink }, style]}>
+    <Text
+      accessibilityRole={header ? 'header' : undefined}
+      numberOfLines={lines}
+      maxFontSizeMultiplier={Math.min(most, mostTimes(kind, StyleSheet.flatten(style)?.fontSize))}
+      style={[type[kind], { color: soft ? c.soft : c.ink }, style]}
+    >
       {whole(children)}
     </Text>
   );
@@ -58,8 +66,8 @@ export function T({
 /**
  * Android can draw the keyboard over the app, so a field low on a screen would be typed in unseen. This is how much of
  * the scrolling area the keyboard covers: the area ends above it, and Android then scrolls the field into view. It's
- * measured again when the area's size changes, because some Android versions shrink the window themselves. An iPhone
- * does this by itself or with KeyboardAvoidingView.
+ * measured again when the area's size changes, because some Android versions shrink the window themselves. On an iPhone
+ * the scroll view does this itself (`Screen`), and Ask, whose field is not in one, has its own way (ui/ask/above.tsx).
  */
 function useKeyboardCover() {
   const area = useRef<HostInstance>(null);
@@ -111,6 +119,10 @@ export function Screen({ children, padTop = true, tab = false }: { children: Rea
       contentInsetAdjustmentBehavior={(tab || inTab) && ios ? 'automatic' : 'never'}
       // a button pressed while the keyboard is up works on the first tap, instead of only closing the keyboard
       keyboardShouldPersistTaps="handled"
+      // an iPhone ends the page above the keyboard and brings the field I type in up to it. React Native then puts the
+      // page where it was, and at the top of a tab it would stop under the clock if it weren't allowed past the edge
+      automaticallyAdjustKeyboardInsets={ios}
+      scrollToOverflowEnabled={ios}
     >
       {children}
     </ScrollView>
@@ -261,6 +273,7 @@ export function Button({
   const quiet = kind === 'quiet';
   // a button that can't be pressed is plain with gray words: still readable, never mistaken for the main one
   const color = disabled ? c.soft : primary ? c.onAccent : quiet ? c.accent : c.ink;
+  const word = !/\s/u.test(title.trim()); // one word gets smaller when it doesn't fit, instead of breaking: "Ne-xt"
   return (
     <Pressable
       accessibilityRole="button"
@@ -278,7 +291,9 @@ export function Button({
       ]}
     >
       {icon ? <Icon name={icon} size={17} color={color} /> : null}
-      <Text style={[type.subheading, { color, textAlign: 'center', flexShrink: 1 }]}>{whole(title)}</Text>
+      <Text numberOfLines={word ? 1 : undefined} adjustsFontSizeToFit={word} minimumFontScale={0.4} style={[type.subheading, { color, textAlign: 'center', flexShrink: 1 }]}>
+        {whole(title)}
+      </Text>
     </Pressable>
   );
 }
@@ -462,7 +477,9 @@ const ICONS = {
 } as const;
 export type IconName = keyof typeof ICONS;
 
-/** An icon from the phone's own set: SF Symbols on an iPhone, Material Symbols on Android and in a browser. */
+/** An icon from the phone's own set: SF Symbols on an iPhone, Material Symbols on Android and in a browser. VoiceOver and
+ * TalkBack pass it by: the words beside it say what it means, and its own name ("clock.arrow.circlepath") says nothing. A
+ * button that is only an icon has a label of its own. */
 export function Icon({ name, size = 17, color }: { name: IconName; size?: number; color?: string }) {
   const c = useColors();
   const icon = ICONS[name];
@@ -472,6 +489,8 @@ export function Icon({ name, size = 17, color }: { name: IconName; size?: number
       size={size}
       tintColor={color ?? c.ink}
       weight="semibold"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
       fallback={<View style={{ width: size, height: size }} />}
     />
   );
@@ -492,7 +511,10 @@ export function Avatar({ name, size = 42 }: { name: string; size?: number }) {
   const initials = ((words[0]?.[0] ?? '?') + (words.length > 1 ? words[words.length - 1][0] : '')).toUpperCase();
   return (
     <View style={[styles.tile, { width: size, height: size, borderRadius: size / 2, backgroundColor: personColor(name) }]}>
-      <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: size * 0.38 }}>{whole(initials)}</Text>
+      {/* the circle doesn't grow with the phone's text size, so its letters don't either */}
+      <Text allowFontScaling={false} style={{ color: '#FFFFFF', fontWeight: '700', fontSize: size * 0.38 }}>
+        {whole(initials)}
+      </Text>
     </View>
   );
 }
@@ -601,7 +623,7 @@ export function Gap({ size = 8 }: { size?: number }) {
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: space.radius, borderCurve: 'continuous', padding: 18, gap: 10 },
   button: {
-    borderRadius: 999,
+    borderRadius: 27, // round ends on one line; on four lines of large text it stays a button and not a circle
     paddingVertical: 15,
     paddingHorizontal: 22,
     flexDirection: 'row',

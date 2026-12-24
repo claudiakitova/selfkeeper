@@ -6,14 +6,14 @@
 
 import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { AccessibilityInfo, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { AccessibilityInfo, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { mineKey } from '../../../core/mine.ts';
 import { findUndated, saidItems, undatedItems, type Undated } from '../../../core/undated.ts';
 import { keptWhen, saidWhen, whenForm, whenFormOf, whenFormText, whenSaid, type When, type WhenForm } from '../../../core/when.ts';
 import { Button, Card, Icon, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
-import { FindField, Section } from '../../../ui/me/parts';
+import { FindField, Section, useLargeText } from '../../../ui/me/parts';
 import { useTyping } from '../../../ui/me/typing';
 import { More } from '../../../ui/story/more';
 import { MonthRow, Problem, YearField } from '../../../ui/story/when';
@@ -39,7 +39,7 @@ export default function DateUnknown() {
   const rows = (kind: Undated['kind']): Row[] => shown.filter((item) => item.kind === kind).map((item) => ({ item, when: null }));
   const nothing = !shown.length && !found.length;
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <>
       <Screen padTop={false}>
         {all.length ? (
           <T kind="small" soft>
@@ -56,12 +56,13 @@ export default function DateUnknown() {
           </Card>
         ) : null}
       </Screen>
-    </KeyboardAvoidingView>
+    </>
   );
 }
 
 function Titles({ title, rows, open, setOpen }: { title: string; rows: Row[]; open: string | null; setOpen: (key: string | null) => void }) {
   const c = useColors();
+  const large = useLargeText(); // "Say when" goes under the title then, so the title keeps its words whole
   if (!rows.length) return null;
   /** After one is kept, the one under it opens in its place, unless I'm only changing one. */
   const next = (i: number) => (rows[i].when ? null : rows[i + 1] ? keyOf(rows[i + 1].item) : null);
@@ -74,6 +75,11 @@ function Titles({ title, rows, open, setOpen }: { title: string; rows: Row[]; op
             const key = keyOf(item);
             const on = open === key;
             const under = [when ? whenSaid(when) : '', when?.line || item.detail].filter(Boolean).join(' · ');
+            const link = on ? null : (
+              <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
+                {when ? 'Change' : 'Say when'}
+              </T>
+            );
             return (
               <View key={`${key}${item.detail}`} style={{ borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderTopColor: c.line }}>
                 <Pressable
@@ -92,12 +98,9 @@ function Titles({ title, rows, open, setOpen }: { title: string; rows: Row[]; op
                         {under}
                       </T>
                     ) : null}
+                    {large ? link : null}
                   </View>
-                  {on ? null : (
-                    <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
-                      {when ? 'Change' : 'Say when'}
-                    </T>
-                  )}
+                  {large ? null : link}
                 </Pressable>
                 {on ? <SayWhen key={key} item={item} was={when} onDone={(kept) => setOpen(kept ? next(i) : null)} /> : null}
               </View>

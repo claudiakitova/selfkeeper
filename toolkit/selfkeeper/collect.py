@@ -38,7 +38,8 @@ SERVICES = [
      "how": "Deselect all, then tick what you want: Photos, Calendar, Keep, YouTube, My Activity, Mail. For My Activity and YouTube history choose JSON, not HTML. "
             "Export once, as .zip. The link works for about a week. Or ask once for a whole year: Add to Drive, with scheduled exports every 2 months."},
     {"key": "facebook", "name": "Facebook", "url": "https://accountscenter.facebook.com/info_and_permissions/dyi/", "wait": "hours to days",
-     "how": "Create export → Export to device. All time, format JSON, quality High, then Start export. You have 4 days to download it."},
+     "how": "Create export → Export to device. All time, format JSON, quality High, then Start export. You have 4 days to download it. "
+            "Encrypted Messenger chats aren't in it: they come in a second file, from facebook.com/messages."},
     {"key": "instagram", "name": "Instagram", "url": "https://accountscenter.instagram.com/info_and_permissions/dyi/", "wait": "up to 30 days",
      "how": "The same as Facebook: Create export → Export to device, All time, JSON, High. You have 4 days to download it."},
     {"key": "chatgpt", "name": "ChatGPT", "url": "https://chatgpt.com/#settings/DataControls", "wait": "up to 7 days",
@@ -67,6 +68,7 @@ BY_CONTENT = [  # a zip with an unfamiliar name: told apart by the files inside 
     ("spotify", lambda names: any("StreamingHistory" in name or "Streaming_History" in name for name in names)),
     ("instagram", lambda names: any("your_instagram_activity/" in name for name in names)),
     ("facebook", lambda names: any("your_facebook_activity/" in name for name in names)),
+    ("facebook", lambda names: any(re.search(r"(?:^|/)messages/[^/]+_\d+\.json$", name) for name in names)),  # the encrypted Messenger chats
     ("linkedin", lambda names: any(name.rsplit("/", 1)[-1] == "Positions.csv" for name in names)),
     ("chatgpt", lambda names: "conversations.json" in names and ("index.html" in names or "chat.html" in names)),  # earlier exports had chat.html
     ("netflix", lambda names: any(name.endswith("ViewingActivity.csv") for name in names)),

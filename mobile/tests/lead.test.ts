@@ -101,7 +101,7 @@ test('the testers\' confident wrong tops: answered when the data has it, "I don\
     ['which month did I take the most photos', 'I took the most photos in April 2025: 27.'],
     ['where did I work', 'LinkedIn says I work at Lumen Studio as Senior Designer, since Jun 2024. Before that: Studio Kran and Corner Books.'],
     ['what was my best month', 'My best month was May 2023. Next come Jun 2023 and Apr 2025.'],
-    ['how many people are in my life', 'I wrote with 6 people in my chats. The most were Anna Berg (1,240), Leo Hart (1,122) and Grandpa (821).'],
+    ['how many people are in my life', 'I wrote with 6 people in my chats. The most were Anna Berg (1,240 messages), Leo Hart (1,122) and Grandpa (821).'],
     ['why did I feel so bad in november', 'My lowest November was November 2023: as often okay as bad.'],
     ['what did I do on this day', 'On this day in 2022 I wrote to Anna Berg: “yes, but I\'m only halfway through the book”'],
     ['where was I born', "I don't know yet. My data doesn't say where I was born."],
@@ -112,6 +112,23 @@ test('the testers\' confident wrong tops: answered when the data has it, "I don\
   for (const [question, answer_] of expected) assert.equal(say(await first(question)), answer_, question);
   const born = await first('where was I born');
   assert.ok(born.kind === 'unknown' && born.tell === 'born' && born.rest.length === 0);
+});
+
+test('how something changed, two times in one question, and a stretch of days, said short', async () => {
+  const said: [string, string][] = [
+    ['How has my sleep changed?', 'In my latest 3 months with a sleep record, Apr 2025 to Jun 2025, I slept 7 h 16 min a night on average. That is about the same as before.'],
+    ['Как изменился мой сон?', 'За последние 3 месяца с записями сна, апрель 2025 – июнь 2025, сон в среднем 7 ч 16 мин за ночь. Это примерно столько же, сколько раньше.'],
+    ['Did I sleep better in 2024 or 2025?', 'I slept more in 2025: 7 h 19 min a night on average, against 7 h 7 min in 2024.'],
+    ['How many books did I read from 2022 to 2024?', 'I read 2 books from 2022 to 2024: Pachinko by Min Jin Lee and Tomorrow and Tomorrow and Tomorrow by Gabrielle Zevin.'],
+    ['What did I do from April 10 to 15, 2025?', 'Trip to Tokyo, Kyoto (Japan), Apr 5–18, 2025: Two weeks in Japan'],
+  ];
+  for (const [question, sentence] of said) assert.equal(say(await first(question)), sentence, question);
+  // a reason is in my own words from before the new job, not in a line with the word "change"
+  assert.match(say(await first('Why did I change jobs?')), /^On May 27, 2024 I wrote: Last week at the studio\. I want to lead projects of my own/);
+  for (const question of ['Why did I leave my job?', 'Why did I quit my job?']) assert.match(say(await first(question)), /^On May 27, 2024 I wrote: Last week at the studio\. I want to lead projects of my own/, question);
+  assert.match(say(await first('Почему я уволилась?')), /^27 мая 2024, мои слова: «Last week at the studio\./);
+  // both years in full, not the first sentence alone
+  assert.match(say(await first('How did I sleep in 2024 and 2025?')), /^In 2024 I slept .* In 2025 I slept /);
 });
 
 test('below the floor Ask says it doesn\'t know instead of showing what ranked first', async () => {
@@ -204,6 +221,24 @@ test('what someone wrote me is answered in their words, with dates, newest first
     assert.ok(reply.lines.every((entry: Entry) => entry.kind === 'their words' && entry.text.startsWith('Grandpa: “')), question);
     assert.ok(reply.lines.every((entry, i) => i === 0 || entry.day <= reply.lines[i - 1].day), question);
   }
+});
+
+test('what we talked about is quoted: the lines that say the most, theirs or mine, from that time and never from one in care', async () => {
+  const at = { ...lifeWith(), toThem: () => [
+    { person: 'Leo Hart', said: 'ok', reply: '', day: '2022-03-20', wrote: '2022-03-20' },
+    { person: 'Leo Hart', said: 'Bring the blue lamp from the old kitchen, it will look good near the park window', reply: '', day: '2022-03-23', wrote: '2022-03-23' },
+    { person: 'Leo Hart', said: 'The landlord finally fixed the heating in the flat this morning', reply: '', day: '2023-01-10', wrote: '2023-01-10' },
+  ] };
+  for (const question of ['What did Leo and I talk about in 2022?', 'What did I talk about with Leo in 2022?', 'О чём мы с Лео говорили в 2022?']) {
+    const reply = await first(question, at);
+    assert.ok(reply.kind === 'answer' && reply.from === 'chats', question);
+    assert.match(reply.say, /Bring the blue lamp from the old kitchen/, question);
+    assert.ok(reply.lines.length <= 3 && reply.lines.every((entry) => entry.day.startsWith('2022') && !/: “ok”$/.test(entry.text)), question);
+  }
+  assert.equal(say(await first('What did Leo and I talk about in 2019?', at)), "I don't know yet. This phone has nothing Leo and I wrote then.");
+  const cared = { ...at, mine: withMine({}, mineKey.care('2022'), 'yes') };
+  assert.doesNotMatch(say(await first('What did Leo and I talk about?', cared)), /blue lamp/);
+  assert.match(say(await first('What did Leo and I talk about in 2022?', cared)), /blue lamp/); // the question names that time
 });
 
 // ---------- 5. my own words, in my language ----------

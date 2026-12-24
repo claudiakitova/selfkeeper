@@ -4,7 +4,7 @@
 
 import { Stack } from 'expo-router';
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { mineKey, saidUnder } from '../../../core/mine.ts';
 import { Button, Screen, T } from '../../../ui/kit';
@@ -20,7 +20,7 @@ export default function NotesToMyself() {
   const [changing, setChanging] = useState<string | null>(null);
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <>
       <Stack.Screen options={{ title: 'Notes to myself' }} />
       <Screen padTop={false}>
         <T kind="small" soft>
@@ -45,7 +45,7 @@ export default function NotesToMyself() {
           ),
         )}
       </Screen>
-    </KeyboardAvoidingView>
+    </>
   );
 }
 

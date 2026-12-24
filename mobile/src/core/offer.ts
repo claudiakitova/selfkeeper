@@ -11,6 +11,7 @@ import { hurts } from './gentle.ts';
 import { homeRuns, type Life, type MonthView, type Note } from './life.ts';
 import { wordsFrom } from './lead.ts';
 import { mineKey, said, saidUnder, type Mine } from './mine.ts';
+import { firstOf, wordOf } from './names.ts';
 import { outOfTouch } from './people.ts';
 import type { FileLife } from './readers.ts';
 import { asPair, type Pair } from './twin.ts';
@@ -37,7 +38,7 @@ function awayOf(life: Life, mine: Mine): string[] {
     const name = id.replace(/:(?:gone|quiet)$/u, '');
     if (name !== id && outOfTouch(mine, name)) names.add(name);
   }
-  return [...names].map((name) => name.split(' ')[0].toLowerCase());
+  return [...names].map((name) => wordOf(name).toLowerCase());
 }
 
 /** What I wrote in a month, in my own words. */
@@ -83,13 +84,13 @@ function aboutPeople({ life, files, mine }: OfferFrom): Offer[] {
   const most = [...people].sort((a, b) => b.messages - a.messages).slice(0, 8);
   const top = most.slice(0, 3);
   const firsts = new Map<string, number>();
-  for (const person of people) firsts.set(person.name.split(' ')[0], (firsts.get(person.name.split(' ')[0]) ?? 0) + 1);
+  for (const person of people) firsts.set(firstOf(person.name), (firsts.get(firstOf(person.name)) ?? 0) + 1);
   return [
     { question: 'Who did I write to the most?', good: () => top.length === 3 && !top.some((person) => outOfTouch(mine, person.name)) },
     ...most
       .filter((person) => !outOfTouch(mine, person.name) && /^\p{Lu}/u.test(person.name))
       .map((person): Offer => {
-        const first = person.name.split(' ')[0];
+        const first = firstOf(person.name);
         return {
           question: `What did ${firsts.get(first) === 1 ? first : person.name} write to me?`,
           good: () => {

@@ -7,12 +7,12 @@ import { zipSync, strToU8 } from 'fflate';
 
 import { Towns } from '../src/core/places.ts';
 import {
-  aboutFile, again, atStart, HOLDS, isTemporaryCopy, NOT_READING, open, outdated, readingFrom, readSafely, readsAtStart, room,
-  takeZip, temporaryFolder, TOO_BIG, TOO_MUCH, waits, type Added, type Reading,
+  aboutFile, again, atStart, HOLDS, isTemporaryCopy, NOT_READ, NOT_READING, open, outdated, readingFrom, readSafely, readsAtStart, room,
+  takeZip, temporaryFolder, TOO_BIG, TOO_MUCH, waits, whyNot, type Added, type Reading,
   nameFor,
   renumbered,
 } from '../src/core/reading.ts';
-import { FileLife, lifeFromJson, lifeToJson, READERS, readFiles, type Counter } from '../src/core/readers.ts';
+import { FileLife, HTML, lifeFromJson, lifeToJson, READERS, readFiles, type Counter } from '../src/core/readers.ts';
 import { keeper, type Disk } from '../src/core/saving.ts';
 import { listZip, readZipEntry, TooBig } from '../src/core/zip.ts';
 import { bufferSource } from './walk.ts';
@@ -232,6 +232,35 @@ test('a phone that cannot write the line down does not read, and keeps what it h
   assert.deepEqual(kept, []);
 });
 
+test('kept files that cannot be opened never empty a life', async () => {
+  const kept: FileLife[] = [];
+  const state: Reading[] = [];
+  const run = (closed: string[]) =>
+    readSafely(NOT_READING, [{ id: 'a', label: 'a' }, { id: 'b', label: 'b' }], {
+      write: async (now) => void state.push(now),
+      read: (some, at, shut) =>
+        readFiles(some.map((one) => ({
+          name: `WhatsApp Chat with ${one.id}.txt`,
+          read: async () => {
+            await at(one);
+            if (!closed.includes(one.id)) return strToU8(chat(one.id));
+            shut();
+            throw new Error('no such file');
+          },
+        })), [], towns),
+      show: async (life) => void kept.push(life),
+      keep: async (life) => void kept.push(life),
+      gone: () => false,
+    });
+  await assert.rejects(run(['a', 'b']), /None of the kept files/);
+  assert.deepEqual(kept, [], 'what was read before stays');
+  assert.equal(state[state.length - 1].at, null, 'and no file is blamed for it');
+  // one of them that is closed doesn't keep the other out
+  const done = await run(['a']);
+  assert.deepEqual([...(done?.life.people.keys() ?? [])], ['b']);
+  assert.equal(kept.length, 2);
+});
+
 test('everything deleted meanwhile: nothing more is written or shown', async () => {
   let gone = false;
   const wrote: string[] = [];
@@ -344,6 +373,16 @@ test('what I am told about a file that did not come in whole', () => {
   assert.match(aboutFile('a.zip', { files: [1], left: [[TOO_MUCH, 2]] }, null) ?? '', /^2 files inside a\.zip didn't fit on the phone\. Selfkeeper on a computer/);
   assert.match(aboutFile('a.zip', { files: [], left: [[TOO_BIG, 1]] }, null) ?? '', /^a\.zip is too big for the phone\./);
   assert.equal(aboutFile('a.pdf', { files: [], left: [] }, null), 'Selfkeeper found nothing it reads in a.pdf.');
+  // the HTML version is what a service gives unless I choose JSON: said, with what to do
+  assert.equal(aboutFile('instagram-mia.zip', { files: [], left: [[NOT_READ, 30], [HTML, 12]] }, null),
+    'instagram-mia.zip is the HTML version of a download, made for looking at. Selfkeeper reads the JSON version: I ask for the download once more, and where it says format, I choose JSON.');
+  assert.match(aboutFile('takeout.zip', { files: [1], left: [[HTML, 2]] }, null) ?? '', /^2 parts of takeout\.zip came as HTML\. Selfkeeper reads the JSON version/);
+});
+
+test('which pages stand in for JSON, and which come beside it', () => {
+  for (const name of ['your_instagram_activity/messages/inbox/zoe_1/message_1.html', 'messages.html', 'chats/chat_01/messages2.html', 'Takeout/YouTube/history/watch-history.html',
+    'Takeout/My Activity/Search/MyActivity.html', 'your_facebook_activity/posts/your_posts__check_ins__photos_and_videos_1.html', 'MESSAGE_1.HTM']) assert.equal(whyNot(name), HTML, name);
+  for (const name of ['photo.jpg', 'Takeout/archive_browser.html', 'Takeout/Keep/Groceries.html', 'chat.html', 'start_here.html']) assert.equal(whyNot(name), NOT_READ, name);
 });
 
 test('a second file of the same name keeps its ending, so it is read', () => {

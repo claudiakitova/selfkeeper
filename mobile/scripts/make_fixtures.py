@@ -26,9 +26,11 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "toolkit" / "selfkeeper"))
 sys.path.insert(0, str(ROOT / "tests"))
 import ask  # noqa: E402
+import direct  # noqa: E402
 import irene_2025  # noqa: E402
 import newer_life  # noqa: E402
 import russian_life  # noqa: E402
+import typed_times  # noqa: E402
 import words  # noqa: E402
 import think  # noqa: E402
 import twin  # noqa: E402
@@ -240,7 +242,7 @@ QUESTIONS = [
     "What did I watch in 2023?", "How many hours did I work in 2024?", "What did I search for in March 2022?",
     "Когда я познакомилась с Лео?", "Когда у мамы день рождения?", "Что было в мае 2023?", "Did I ever go to Mars?",
     "Why did I leave Studio Kran?", "When did I leave Studio Kran?", "Почему я ушла из Studio Kran?", "How come I moved in with Leo?",
-    "Where are my keys?", "What did I tell Leo about dinner?", "Did Grandpa's knee get better?", "Что я писала маме про вечер?",  # her chats answer these
+    "Where are my keys?", "What did I tell Leo about dinner?", "Did Grandpa's knee get better?", "Что я писала маме про вечер?", "Что я обещала?",  # her chats answer these
     "where did I go on vacation last summer?", "when was I in Japan", "Where did I travel in the summer of 2023?",  # everyday words
     "Where was I in summer 2021?", "What did I watch last year?", "How did I sleep last winter?", "What music did I listen to 2 years ago?",
     "Who did I talk to this year?", "What did I write down about Japan?", "What photos did I take last month?",
@@ -272,8 +274,82 @@ QUESTIONS = [
     "when did I last see grandpa", "who is my best friend", "which month did I take the most photos", "where did I work",
     "где я работаю", "what was my best month", "какой был мой самый счастливый месяц", "how many people are in my life",
     "why did I feel so bad in november", "what did I do on this day", "в каком месяце больше всего фото",
+    # what a whole time was like, and "like" that is no word to search for
+    "What was my 2025 like?", "how was last year", "2019", "my 2021 recap", "how was summer 2022", "what was April 2025 like", "my year in review",
+    "tell me about 2023", "what was 2010 like", "how was my trip in 2025", "what was Japan like", "what does Leo like", "Каким был 2019 год?", "итоги 2022",
+    # a stretch of time, two times in one question, and how something changed
+    "How many trips did I take from 2019 to 2021?", "How many photos did I take in April last year?", "How many books did I read from 2022 to 2024?",
+    "How many messages did I send Anna between 2020 and 2022?", "How many people did I write to in the 2010s?", "How was from April to June 2025?",
+    "How did I sleep in 2024 and 2025?", "Did I sleep better in 2024 or 2025?", "Did I go on more trips in 2021 or 2022?", "Compare my steps in 2024 and 2025",
+    "How has my sleep changed?", "How has my mood changed since 2023?", "How did my mood change from 2023 to 2024?", "How are 2024 and 2025 different?",
+    "What changed between 2023 and 2024?", "When did I change jobs?", "Did I change jobs in 2024?", "Why did I change jobs?",
+    "Was I happy when I changed jobs?", "Was I happy when Pixel came?", "Как изменился мой сон?", "Как изменилось моё настроение с 2023 по 2024?",
+    "Чем 2024 отличается от 2025?", "Сколько поездок было с 2019 по 2021?", "Когда я сменила работу?", "Сколько фото я сделала в апреле прошлого года?",
+    "Who did I talk to in 2021?", "Who did I talk to from 2019 to 2021?", "Who did I write to in the 2010s?", "Who do I talk to?",
+    "С кем я общалась в 2021?", "С кем я чаще всего общаюсь?", "Кому я чаще всего пишу?", "Кто мне чаще всего пишет?", "С кем была переписка в 2019?", "Кому я писал в марте 2021?",
+    # two times, two people and the years side by side
+    "Which year did I travel most?", "Which year did I travel the least?", "Which year did I sleep the most?", "Which year did I sleep worst?",
+    "Which year did I walk the most?", "In which year was I happiest?", "What was my happiest year?", "What was my best year?",
+    "What was my worst year?", "Which year was the hardest?", "Which year did I take the most photos?", "Which year did I write the most messages?",
+    "Which year did I talk to Anna the most?", "When did I talk to Anna the most?", "Did I talk to Mom more this year than last year?",
+    "Do I talk to Leo less than last year?", "Do I talk to Mom less than before?", "Am I talking to Anna less?",
+    "Did I text Leo more in 2021 or 2022?", "Did I talk to Anna or Leo more?", "Who do I talk to more, Anna or Leo?",
+    "Do I travel more than last year?", "Did I travel more this year than last year?", "Am I sleeping better than last year?",
+    "Do I walk less than in 2024?", "Did I take more photos this year than last year?", "Did I sleep better this summer than last summer?",
+    "Am I more active than last year?", "Was this year better than last year?", "Is this year better than last year?", "Was 2025 better than 2024?",
+    "Was 2025 a good year?", "Was this a good year?", "How does this year compare to last year?", "Я сплю меньше, чем в прошлом году?",
+    "Я стала больше ходить, чем в прошлом году?", "Я счастливее, чем в прошлом году?", "В каком году я больше всего путешествовала?",
+    "В каком году я больше всего ходила?", "В каком году я спала лучше всего?", "Какой год был самым счастливым?", "Какой был мой лучший год?",
+    "С Анной я больше общалась в 2024 или 2025?", "Was 2024 a hard year?", "Has this been a good year?",
+    "Which year did I talk to Leo Hart the most?", "Do I write to Anna less than in 2021?", "Am I walking more?",
+    "Did I talk to Mom or Grandpa more in 2021?", "Was my mood better in 2024 than in 2023?", "How's my sleep compared to last year?",
+    "Do I take more photos than last year?", "С мамой я общаюсь меньше, чем в прошлом году?", "Я стала меньше общаться с Лео?",
+    "С кем я больше общаюсь, с Анной или с Лео?", "2025 был хорошим годом?", "2025 был лучше, чем 2024?", "Как мой сон по сравнению с прошлым годом?",
+    "В каком году я больше всего общалась с Анной?", "Какой год был самым тяжёлым?", "В каком году я меньше всего путешествовала?",
+    "When did I talk to Leo the most?", "Which month did I text Mom the most?", "Did I travel more this summer than last summer?",
+    "Я больше ходила этим летом, чем прошлым летом?", "Был ли 2025 лучше 2024?", "Did I write to Sofia more in 2024 or 2025?",
+    "What happened one year later?", "How many years did I live in Lisbon?",
+    "Do I talk to Daniel less than last year?", "Did I talk to Leo more in 2019 or 2020?", "С Daniel я общаюсь меньше, чем в прошлом году?", "Do I talk to Daniel less?",
+    "С Daniel я общаюсь меньше?", "Did I travel more this winter than last winter?", "Did I sleep better in the summer of 2024 or 2025?",
+    # did I, how often, and when the most
+    "Did I talk to Leo in 2022?", "Did I talk to Daniel in 2025?", "Did I write to Anna last month?", "Have I talked to Mom this month?",
+    "Did I text Leo yesterday?", "When did I last talk to Daniel?", "How often do I talk to Mom?", "How often do I write to Leo?",
+    "Did I ever talk to Daniel in 2020?", "Я общалась с Анной в 2022?", "Как часто я пишу маме?", "How many messages with Daniel in 2025?",
+    "How many messages with Leo in 2019?", "How happy was I in 2024?", "Which month did I sleep the least?", "Which month did I walk the most?",
+    "When did I take the most photos?", "Which month did I take the most photos?", "Was I happy in 2024?", "How was my mood in 2024?",
+    "Was I sad in 2024?", "Was I happy last month?", "How was my mood last month?", "Am I happy?", "Was I happy in Lisbon?",
+    "Was I happier before Berlin?", "Как у меня было настроение в 2024?", "Я была счастлива в 2024?", "Which month did I sleep the best?",
+    "When did I sleep best?", "When did I walk the most?", "Which month did I walk the least?", "When did I walk the least?",
+    "В каком месяце я больше всего ходила?", "В каком месяце я спала хуже всего?", "Когда я больше всего ходила?",
+    "Когда я сделала больше всего фото?", "In which month did I take the most photos in 2025?", "When did I take the most photos in 2025?",
+    "When did I travel most?", "When did I last travel?", "How often do I travel?", "How often did I walk more than 10,000 steps?",
+    "How often do I write to Mom?", "How often did I talk to Grandpa in 2022?", "How often do Leo and I talk?", "Do I talk to Leo often?",
+    "Do I talk to Mom a lot?", "Have I talked to Anna recently?", "Did I write to Sofia this year?", "Did I talk to Sofia last year?",
+    "Did I talk to Leo last summer?", "Did I message Anna in March 2024?", "Did Leo write to me in 2022?", "Did Mom write to me this month?",
+    "What did I write to Mom in 2021?", "What did Leo and I talk about in 2022?", "Did I talk to Leo last week?", "Did I talk to Leo on May 3, 2022?",
+    "Как часто мы с Анной переписываемся?", "Мы с Лео переписывались в 2022 году?", "Do I still talk to Daniel?", "Have I ever talked to Daniel?",
+    "О чём мы с Анной говорили в 2022?", "О чём мы переписывались с Лео?", "Чем я занималась в 2022?",
+    # how long, how many cities, what makes me happy
+    "Is my sleep getting better?", "Who is my favorite band?", "What makes me happy?", "What was the hardest month of 2024?",
+    "How long have I known Leo?", "How long have Anna and I been friends?", "Who was I closest to in 2021?", "How many cities have I been to?",
+    "What did I do this fall?", "What did I do last summer?", "What did I do in the summer of 2024?", "What did I do last fall?",
+    "Сколько лет я знаю Лео?", "Как давно мы знакомы с Анной?", "Что делает меня счастливой?", "Какая у меня любимая группа?",
+    "В скольких городах я была?", "What makes me sad?", "Что меня радует?", "What was the best month of 2024?", "Какой месяц был лучшим в 2024?",
+    "Which cities did I visit in 2025?", "How long have Leo and I been together?", "Who is my favorite singer?", "What did I do in fall 2020?",
+    "What was my hardest month last year?", "How long have I known Daniel?", "Is my sleep getting worse?", "What makes Leo happy?",
+    "What's my job?", "What is my work?", "Tell me about my job", "What about my work?", "Расскажи о моей работе", "Что ты знаешь о моей работе?", "Какая у меня работа?",
+    "How much did I sleep last night?", "Сколько я спала прошлой ночью?", "Did I talk to Leo last night?", "What did we do on the last night of the trip?",
+    "How many trips did I take before 2023?", "What did I do before 2021?", "How did I sleep before 2024?", "Did I walk more before 2025 or after 2024?",
+    "When did I leave my job?", "Why did I leave my job?", "Why did I quit my job?", "When did I start my new job?", "Когда я ушла с работы?", "Почему я ушла с работы?", "Почему я уволилась?",
+    "What did I do before 2010?", "Сколько поездок было до 2023 года?", "Как я спала до 2024 года?", "Куда я ездила до мая 2022 года?",
 ]
 TODAY = "2026-12-13"  # "last summer" and the like are read as of this day, so the fixtures stay the same
+
+
+def read_time(question, today):
+    """The years, the months and the spans Ask reads in a question, and the time it names."""
+    years, months, spans = ask.dates_in(question, today)
+    return sorted(years), sorted(months), [list(span) for span in spans], ask.asked_time(question, today)
 
 
 def asked(found, questions, today):
@@ -283,13 +359,13 @@ def asked(found, questions, today):
     numbered = lambda records: [place[id(record)] for record in records]  # noqa: E731
     out = []
     for question in questions:
-        years, months, spans = ask.dates_in(question, today)
+        years, months, spans, time = read_time(question, today)
         chosen = ask.search(found, question, today=today)
         said = ask.summary(found, question, today)
-        out.append({"question": question, "words": ask.words(question), "years": sorted(years), "months": sorted(months),
-                    "spans": [list(span) for span in spans], "found": numbered(chosen),
+        out.append({"question": question, "words": ask.words(question), "years": years, "months": months,
+                    "spans": spans, "found": numbered(chosen),
                     "closest": numbered(ask.search(found, question, 10, today)),
-                    "asked": ask.asked_time(question, today), "outside": ask.outside(chosen, question, today),
+                    "asked": time, "outside": ask.outside(chosen, question, today),
                     "ends": ask.data_ends(found, question, today), "meant": [list(pair) for pair in ask.corrected(found, question, today)[1]],
                     "summary": said and said["text"], "backing": numbered(said["records"]) if said else []})
     return out
@@ -313,6 +389,7 @@ def demo_ask():
     place = {id(record): n for n, record in enumerate(found)}
     numbered = lambda records: [place[id(record)] for record in records]  # noqa: E731
     questions = asked(found, QUESTIONS, TODAY)
+    times = [[question, *read_time(question, typed_times.TODAY)] for question in typed_times.READ]
     sent = {}
     ask.answer(found, "When did I meet Leo?", lambda system, prompt: sent.update(system=system, prompt=prompt) or ask.NO_ANSWER)
     ask.answer(found, "Why did I leave Studio Kran?", lambda system, prompt: sent.update(why=prompt) or ask.NO_ANSWER)
@@ -334,7 +411,7 @@ def demo_ask():
         text, sources = ask.checked(written, leo)
         checks.append({"answer": written, "sentences": ask.sentences(written), "text": text, "sources": [in_leo[id(s)] for s in sources]})
     return {"records": [[record["day"], record["kind"], record["text"]] for record in found], "lines": [ask.line(record) for record in found],
-            "today": TODAY, "questions": questions, "system": sent["system"], "prompt": sent["prompt"], "why_prompt": sent["why"], "no_answer": ask.NO_ANSWER,
+            "today": TODAY, "questions": questions, "times": times, "inside": [[question, direct.direct(question)] for question in typed_times.INSIDE], "system": sent["system"], "prompt": sent["prompt"], "why_prompt": sent["why"], "no_answer": ask.NO_ANSWER,
             "leo": numbered(leo), "checks": checks}
 
 

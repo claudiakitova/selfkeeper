@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 import zipfile
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "toolkit" / "selfkeeper"))
@@ -52,6 +53,69 @@ class Formats(unittest.TestCase):
         life = self.build("Me")
         self.assertEqual(list(life.people), ["Leo Hart"])  # not "Leo Hart.zip"
 
+    def test_whatsapp_as_phones_in_other_regions_write_it(self):
+        """The same two messages, December 24, 2026 at 9:14 PM and February 3, 2027 at 9:05 AM, as 12 regions write them."""
+        ways = {"United States": ("12/24/26, 9:14\u202fPM - ", "2/3/27, 9:05\u202fAM - "),
+                "United Kingdom, iPhone": ("[24/12/2026, 21:14:33] ", "\u200e[03/02/2027, 09:05:10] "),
+                "Denmark": ("24.12.2026 21.14 - ", "03.02.2027 09.05 - "),
+                "Denmark, iPhone": ("[24.12.2026 21.14.33] ", "[03.02.2027 09.05.10] "),
+                "Finland": ("24.12.2026 klo 21.14 - ", "3.2.2027 klo 9.05 - "),
+                "Indonesia": ("24/12/26 21.14 - ", "03/02/27 09.05 - "),
+                "Hungary": ("2026. 12. 24. 21:14 - ", "2027. 02. 03. 9:05 - "),
+                "South Korea, iPhone": ("[2026. 12. 24. 오후 9:14:33] ", "[2027. 2. 3. 오전 9:05:10] "),
+                "Taiwan": ("2026/12/24 晚上9:14 - ", "2027/2/3 上午9:05 - "),
+                "China": ("2026/12/24 21:14 - ", "2027/2/3 09:05 - "),  # one digit for the days 1 to 9
+                "Egypt": ("٢٤\u200f/١٢\u200f/٢٠٢٦، ٩:١٤ م - ", "٣/٢/٢٠٢٧، ٩:٠٥ ص - "),
+                "Thailand, iPhone": ("[24/12/2569 21:14:33] ", "[3/2/2570 09:05:10] ")}
+        for n, (first, second) in enumerate(ways.values()):
+            name = f"Person {chr(65 + n)}"
+            self.write(f"WhatsApp Chat - {name}/_chat.txt", f"{first}{name}: hello\n{second}Mia Stone: at 8.30: the usual\nand bring 24.12. 18.30 tickets: two\n")
+        life = self.build("Mia Stone")
+        self.assertEqual({name: (card["first"], card["last"], card["messages"], card["mine"]) for name, card in life.people.items()},
+                         {f"Person {chr(65 + n)}": ("2026-12-24", "2027-02-03", 2, 1) for n in range(len(ways))})
+        self.assertEqual(life.skipped, {})
+        for region, (first, second) in ways.items():
+            rows = selfkeeper.whatsapp_messages(f"{first}Zoe Park: hello\n{second}Mia Stone: at 8.30: the usual\nand bring 24.12. 18.30 tickets: two\n")
+            self.assertEqual([(day, who, said, at % 86400 // 60) for day, who, said, at in rows],
+                             [("2026-12-24", "Zoe Park", "hello", 21 * 60 + 14), ("2027-02-03", "Mia Stone", "at 8.30: the usual\nand bring 24.12. 18.30 tickets: two", 9 * 60 + 5)], region)
+
+    def test_a_whatsapp_chat_with_dates_no_one_can_read_is_counted(self):
+        self.write("WhatsApp Chat with Zoe Park.txt", "۱۴۰۵/۱۰/۳ ۲۱:۱۴ - Zoe Park: hello\n۱۴۰۵/۱۰/۴ ۲۱:۱۴ - Mia Stone: hi\n")  # Iran's own calendar
+        self.write("WhatsApp Chat with Sam Reed.txt", "Thursday evening, Sam Reed: hello\n")
+        self.write("WhatsApp Chat with Joe Lund.txt", "12/24/26, 9:14 PM - Messages and calls are end-to-end encrypted.\n")  # nobody wrote yet
+        self.write("WhatsApp Chat with Ann Lee.txt", "")
+        life = self.build()
+        self.assertEqual((dict(life.people), life.skipped), ({}, {"WhatsApp chats with dates Selfkeeper can't read": 2}))
+
+    def test_what_whatsapp_adds_to_a_message_is_nobodys_words(self):
+        """"<This message was edited>" behind the words, the name of a file, a call, each after an invisible sign on an iPhone."""
+        sign, rtl = "\u200e", "\u200f"
+        self.write("WhatsApp Chat - Zoe Park/_chat.txt", "".join(f"[04.03.26, 11:{26 + n}:41] {line}\n" for n, line in enumerate((
+            f"Zoe Park: soup at six, I promise {sign}<This message was edited>", f"Mia Stone: two lines\nof soup {sign}<Сообщение изменено>",
+            f"Zoe Park: look {sign}<attached: 00000012-PHOTO-2026-03-04-11-28-41.jpg>", f"Mia Stone: {sign}Missed voice call, {sign}Tap to call back",
+            f"Zoe Park: {rtl}התמונה הושמטה", "Mia Stone: 3 < 5 <3 and <b>"))))
+        self.write("WhatsApp Chat with Leo Hart.txt", "".join(f"3/4/26, 11:{26 + n} AM - {line}\n" for n, line in enumerate((
+            "Leo Hart: the red one <This message was edited>", "Mia Stone: IMG-20260304-WA0003.jpg (file attached)",
+            "Leo Hart: IMG-20260304-WA0004.jpg (file attached)\nlook at this one", "Mia Stone: Данное сообщение удалено", "Mia Stone: see report.pdf (page two)"))))
+        life = self.build("Mia Stone")
+        self.assertEqual({name: (card["messages"], card["mine"]) for name, card in life.people.items()}, {"Zoe Park": (6, 3), "Leo Hart": (5, 3)})
+        said = {(person, words) for _, person, theirs, mine, *_ in life.replies for words in (theirs, mine)} | {(person, words) for _, person, _, words in life.said}
+        self.assertEqual({words for _, words in said if "\u200e" in words or "edited" in words or "изменено" in words or "attached" in words or "IMG" in words or "call" in words}, set())
+        self.assertIn(("Zoe Park", "soup at six, I promise"), said)
+
+    def test_whatsapp_chats_named_in_more_languages(self):
+        for name in ("WhatsApp Chat with Zoe Park (1).txt", "WhatsApp-chat med Zoe Park.txt", "WhatsApp-chatt med Zoe Park.txt",
+                     "Чат WhatsApp с Zoe Park.txt", "Чат WhatsApp с контактом Zoe Park.txt", "WhatsApp Chat - Zoe Park.zip/_chat.txt"):
+            self.assertEqual(selfkeeper.whatsapp_chat_name(name), "Zoe Park", name)
+
+    def test_the_second_copy_of_a_whatsapp_chat_from_an_iphone(self):
+        """Files on an iPhone calls it "WhatsApp Chat - Zoe Park 2.zip". Somebody who is called that keeps the number."""
+        chat = lambda who, n: "".join(f"[{1 + i // 28}/{1 + i % 28}/26, 9:14:0{i % 10} PM] {who if i % 2 else 'Mia Stone'}: number {i} for {who}\n" for i in range(n))  # noqa: E731
+        for name, who, n in (("Zoe Park", "Zoe Park", 60), ("Zoe Park 2", "Zoe Park", 90), ("Flat 2", "Flat 2", 30)):
+            with zipfile.ZipFile(self.root / f"WhatsApp Chat - {name}.zip", "w") as archive:
+                archive.writestr("_chat.txt", chat(who, n))
+        self.assertEqual({name: card["messages"] for name, card in self.build().people.items()}, {"Zoe Park": 90, "Flat 2": 30})
+
     def test_telegram_owner_from_the_export(self):
         self.write("result.json", json.dumps({"personal_information": {"user_id": 1, "first_name": "Ana"}, "chats": {"list": [
             {"name": "Bo", "type": "personal_chat", "messages": [
@@ -69,6 +133,70 @@ class Formats(unittest.TestCase):
         life = self.build("Ana")
         self.assertIn("Zoë", life.people)  # the broken encoding is fixed
         self.assertEqual(life.read["Messenger chats"], 1)
+
+    def messenger(self, name, first, last, encrypted=0, group=()):
+        """One chat with Mia Stone, a message from each every tenth day: in Facebook's download, or in its second file."""
+        rows, day = [], datetime.fromisoformat(first).replace(tzinfo=timezone.utc)
+        while day.strftime("%Y-%m-%d") <= last:
+            rows += [(day.replace(hour=9), group[0] if group else name, f"Are you free on {day:%B %d}?"), (day.replace(hour=10), "Mia Stone", "Yes, at eight")]
+            day += timedelta(days=10)
+        stamp = lambda when: int(when.timestamp() * 1000)  # noqa: E731
+        if encrypted:
+            self.write(f"facebook 2/messages/{name}_{encrypted}.json", json.dumps({"participants": ["Mia Stone", name], "threadName": f"{name}_{encrypted}", "messages": [
+                {"isUnsent": False, "media": [], "reactions": [], "senderName": who, "text": said, "timestamp": stamp(when), "type": "text"} for when, who, said in rows]
+                + [{"isUnsent": True, "senderName": name, "text": "", "timestamp": stamp(rows[-1][0]) + 60000, "type": "text"}]}))
+        else:
+            people = [*(group or [name]), "Mia Stone"]
+            self.write(f"facebook 1/your_activity_across_facebook/messages/inbox/{name.lower().replace(' ', '')}_{len(name)}{sum(map(ord, name))}/message_1.json", json.dumps({
+                "participants": [{"name": one} for one in people], "title": name,
+                "messages": [{"sender_name": who, "timestamp_ms": stamp(when), "content": said} for when, who, said in reversed(rows)]}))
+        return len(rows)
+
+    def test_encrypted_messenger_chats_from_the_second_file(self):
+        """Facebook leaves encrypted chats out of its download. They come in a second file, with other names for the same things."""
+        friends = ("Zoe Park", "Sam Reed", "Lea Moss")
+        written = {name: self.messenger(name, "2020-01-05", "2024-04-10") + self.messenger(name, "2024-04-15", "2026-12-20", encrypted=n) for n, name in enumerate(friends, 1)}
+        self.messenger("Book Club", "2023-01-02", "2026-12-21", group=friends)
+        life = self.build()
+        self.assertEqual({name: (card["messages"], card["first"]) for name, card in life.people.items() if name in friends}, {name: (n, "2020-01-05") for name, n in written.items()})
+        self.assertEqual((life.read["Messenger chats"], life.me, life.skipped), (4, {"mia stone"}, {}))
+        self.assertEqual(selfkeeper.snapshot(life)["encrypted"][:9], "2026-12-1")
+
+    def test_the_second_file_alone(self):
+        for n, name in enumerate(("Zoe Park", "Sam Reed"), 1):
+            self.messenger(name, "2024-04-15", "2026-12-20", encrypted=n)
+        life = self.build()
+        self.assertEqual((sorted(life.people), life.me), (["Sam Reed", "Zoe Park"], {"mia stone"}))
+
+    def test_facebook_without_its_second_file(self):
+        """A chat that stops in its download after November 2023 may go on in the second file: counted, not read. One that
+        stopped before that, a group, and a chat that goes to the end of the download don't."""
+        for name, last in (("Zoe Park", "2024-03-09"), ("Sam Reed", "2024-06-02"), ("Joe Lund", "2022-06-01"), ("Ann Lee", "2026-12-01")):
+            self.messenger(name, "2020-01-05", last)
+        self.messenger("Book Club", "2023-01-02", "2026-12-21", group=("Zoe Park", "Sam Reed"))
+        self.messenger("Old Club", "2023-01-02", "2024-12-21", group=("Zoe Park", "Sam Reed"))
+        life = self.build()
+        self.assertEqual(selfkeeper.goes_on(life), ["Zoe Park", "Sam Reed"] if list(life.people)[0] == "Zoe Park" else ["Sam Reed", "Zoe Park"])
+        self.assertEqual(life.skipped, {selfkeeper.SECOND_FILE: 2})
+        self.assertNotIn("encrypted", selfkeeper.snapshot(life))
+        self.assertIn("2 Messenger chats that may go on in Facebook", selfkeeper.render(life, "My life"))
+
+    def test_a_newer_download_beside_an_older_second_file(self):
+        """The chats that went on to the end of the second file may go on after it; one that had stopped long before didn't."""
+        for n, (name, last) in enumerate((("Zoe Park", "2026-12-20"), ("Sam Reed", "2026-11-20"), ("Lea Moss", "2026-05-20")), 1):
+            self.messenger(name, "2020-01-05", "2024-04-10")
+            self.messenger(name, "2024-04-15", last, encrypted=n)
+        self.messenger("Book Club", "2023-01-02", "2027-03-01", group=("Zoe Park", "Sam Reed", "Lea Moss"))
+        life = self.build()
+        self.assertEqual((sorted(selfkeeper.goes_on(life)), life.skipped), (["Sam Reed", "Zoe Park"], {selfkeeper.SECOND_FILE: 2}))
+
+    def test_the_html_version_of_a_download_is_counted(self):
+        for name in ("instagram/your_instagram_activity/messages/inbox/zoe_1/message_1.html", "ChatExport/messages2.html",
+                     "Takeout/YouTube and YouTube Music/history/watch-history.html", "Takeout/My Activity/Search/MyActivity.html"):
+            self.write(name, "<html></html>")
+        for name in ("Takeout/archive_browser.html", "Takeout/Keep/Groceries.html", "chat.html", "instagram/start_here.html"):  # they come beside the JSON
+            self.write(name, "<html></html>")
+        self.assertEqual(self.build().skipped, {selfkeeper.HTML: 4})
 
     def test_posts_and_retweets(self):
         self.write("your_posts_1.json", json.dumps([{"timestamp": 1600000000, "data": [{"post": meta("Привет")}]}]))

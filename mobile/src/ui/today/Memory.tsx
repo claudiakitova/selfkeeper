@@ -9,6 +9,7 @@ import type { MemoryCard } from '../../core/thisday.ts';
 import { shorten } from '../../core/story.ts';
 import { goTo } from '../go';
 import { Avatar, Card, Label, T, Thumb } from '../kit';
+import { useLargeText } from '../me/parts';
 import { space, useColors } from '../theme';
 
 /** The most characters of one side of a talk or of a note: the whole of it is on its day's page. */
@@ -62,16 +63,20 @@ export function Memory({ cards, sample, placeOf, onAll, another: next = ANOTHER 
   );
 }
 
+/** Both sides of a talk. With large text the words get the whole width, and grow a little less: "sweetheart" stays whole. */
 function Talk({ card }: { card: MemoryCard }) {
   const c = useColors();
+  const large = useLargeText();
   return (
     <>
       <View style={{ gap: 4 }}>
-        <T kind="tiny" soft style={{ marginLeft: 54 }}>{`${card.called} wrote${card.wroteOn}`}</T>
+        <T kind="tiny" soft style={{ marginLeft: large ? 4 : 54 }}>{`${card.called} wrote${card.wroteOn}`}</T>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10 }}>
-          <Avatar name={card.who} size={40} />
+          {large ? null : <Avatar name={card.who} size={40} />}
           <View style={[styles.bubble, { backgroundColor: c.field, borderBottomLeftRadius: 6 }]}>
-            <T style={styles.big}>{shorten(card.theirs, LONGEST)}</T>
+            <T style={styles.big} most={2.2}>
+              {shorten(card.theirs, LONGEST)}
+            </T>
           </View>
         </View>
       </View>
@@ -79,8 +84,10 @@ function Talk({ card }: { card: MemoryCard }) {
         <T kind="tiny" soft style={{ marginRight: 4 }}>
           I answered
         </T>
-        <View style={[styles.bubble, { backgroundColor: c.accentSoft, borderBottomRightRadius: 6, marginLeft: 40 }]}>
-          <T style={styles.big}>{shorten(card.title, LONGEST)}</T>
+        <View style={[styles.bubble, { backgroundColor: c.accentSoft, borderBottomRightRadius: 6, marginLeft: large ? 0 : 40 }]}>
+          <T style={styles.big} most={2.2}>
+            {shorten(card.title, LONGEST)}
+          </T>
         </View>
       </View>
     </>

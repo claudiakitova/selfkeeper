@@ -19,6 +19,7 @@ import { lately } from '../../../core/moments.ts';
 import { birthdaysFound, firstName, headingWords, latelyHeading, latelyInCare, stacked as isStacked } from '../../../core/person.ts';
 import { firstPart, guessWords, myPeopleNow, myPeopleWords, searchPeople } from '../../../core/mypeople.ts';
 import { isGone, numberWords, phoneOf, stillInTouch } from '../../../core/people.ts';
+import { myMessages } from '../../../core/said.ts';
 import { goTo } from '../../../ui/go';
 import { Avatar, Button, Card, Group, IconTile, Label, Screen, Segmented, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
@@ -29,7 +30,7 @@ import { SectionHeading, TitleHeading } from '../../../ui/person';
 import { useColors } from '../../../ui/theme';
 
 export default function People() {
-  const { life, files, today, mine, phone } = useLife();
+  const { life, files, ends, today, mine, phone } = useLife();
   const c = useColors();
   const [query, setQuery] = useState('');
   // A to Z by default: who matters is not who wrote most (her call to confirm)
@@ -38,7 +39,7 @@ export default function People() {
   const [openFor, setOpenFor] = useState<string | null>(null);
   // never names someone who has died or that I keep out of Today
   const recent = useMemo(() => {
-    const found = life ? lately(life, today) : null;
+    const found = life ? lately(life, today, {}, ends) : null;
     // nor a time I handle with care: the block names who I talked to then
     if (!found || latelyInCare(found.since, found.until, mine)) return null;
     return {
@@ -47,7 +48,7 @@ export default function People() {
       newer: stillInTouch(found.newer, (name) => name, mine),
       drifted: stillInTouch(found.drifted, (d) => d.name, mine),
     };
-  }, [life, today, mine]);
+  }, [life, ends, today, mine]);
   const found = useMemo(() => searchPeople(life?.people ?? [], query, order, mine), [life, query, order, mine]);
   // "In touch most" only when it isn't the same people as the first rows of Everyone, sorted by messages whatever the
   // order chosen: before, sorting A to Z made the block appear
@@ -63,7 +64,7 @@ export default function People() {
   // the person I open next has their birthday at once
   useEffect(() => {
     if (!life) return;
-    const handle = setTimeout(() => birthdaysFound(life, files.replies), 0);
+    const handle = setTimeout(() => birthdaysFound(life, myMessages(files)), 0);
     return () => clearTimeout(handle);
   }, [life, files]);
   const stacked = isStacked(width, fontScale);
