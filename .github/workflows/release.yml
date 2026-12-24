@@ -80,10 +80,13 @@ jobs:
           Add-AppxPackage "$env:RUNNER_TEMP/test.msix"
           $app = Get-AppxPackage $identity.name
           if (-not $app) { throw "not installed" }
-          Start-Process "shell:AppsFolder/$($app.PackageFamilyName)!Selfkeeper"
+          Start-Process explorer.exe "shell:AppsFolder\$($app.PackageFamilyName)!Selfkeeper"
           Start-Sleep 15
           $run = Get-Process Selfkeeper -ErrorAction SilentlyContinue
           if (-not $run) { throw "the app didn't start, or closed by itself" }
+          $run | Format-List Id, Path, MainWindowTitle
+          if (-not ($run | Where-Object { $_.Path -like "$($app.InstallLocation)*" })) { throw "it isn't the Store copy that runs" }
+          if (-not ($run | Where-Object { $_.MainWindowTitle -eq "Selfkeeper" })) { throw "its window didn't open" }
           $run | Stop-Process -Force
           Start-Sleep 3
           Remove-AppxPackage $app.PackageFullName
