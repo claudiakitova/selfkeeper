@@ -72,8 +72,9 @@ export type Reading = {
 
 /** One or two sentences, and the records behind them, the most telling first. */
 /** `alone`: the sentence says my records don't know, and no records are shown under it. */
-/** `whole` (phone-only): it says what a whole time was like, so no line of mine with a word of the question leads instead. */
-export type Summary = { text: string; records: Entry[]; alone?: boolean; about?: string; whole?: boolean };
+/** `whole` (phone-only): it says what a whole time was like, so no line of mine with a word of the question leads instead;
+ * `time` with it: the year ("2026") or month ("2026-05") it was about, which has a page of its own. */
+export type Summary = { text: string; records: Entry[]; alone?: boolean; about?: string; whole?: boolean; time?: string };
 
 const TOP_PEOPLE = 6; // a monthly "messages" line names at most this many people (ask.ts: records)
 const WORD = /[\p{L}\p{N}]+/gu;
@@ -2984,6 +2985,7 @@ const wholeTime: Shape = (found, reading) => {
   if (mine.length > 3) mine = [mine[0], mine[Math.floor(mine.length / 2)], mine[mine.length - 1]]; // one from the beginning, the middle and the end
   const records = [...mine, ...went.map((trip) => trip.entry), ...lived.map(([, entry]) => entry), ...(chosen.length && counted ? counted.backing(chosen) : taken)];
   const homes = [...new Set(lived.map(([place]) => place))];
+  const page = wholeYears && last - first === 11 ? { time: String(first / 12) } : first === last ? { time: `${Math.floor(first / 12)}-${String((first % 12) + 1).padStart(2, '0')}` } : {};
   const longest = went.length > 3 ? went.reduce((a, b) => (b.days > a.days ? b : a)) : null;
   const month = (trip: Trip) => monthsOf(trip.entry.day)[0] % 12;
   const itsYear = (trip: Trip) => (last - first > 11 ? ` ${trip.entry.day.slice(0, 4)}` : ''); // months of more than one year
@@ -2997,7 +2999,7 @@ const wholeTime: Shape = (found, reading) => {
       const withWhom = chosen.every(ru.declines);
       parts.push(`больше всего ${withWhom ? 'переписки с ' : 'сообщений: '}${ru.inWords(chosen.map((name) => ru.personRu(name, withWhom ? 2 : 0)))}`);
     } else if (photos) parts.push(plenty(photos, 'фотография', 'фотографии', 'фотографий'));
-    return { text: [`${opening(time, parts[0])}.`, ...parts.slice(1).map((part) => `${capital(part)}.`)].join(' '), records, whole: true };
+    return { text: [`${opening(time, parts[0])}.`, ...parts.slice(1).map((part) => `${capital(part)}.`)].join(' '), records, whole: true, ...page };
   }
   const did = homes.length ? [`lived in ${joined(homes)}`] : [];
   if (photos && !chosen.length) did.push(`took ${count(photos, 'photo')}`);
@@ -3007,7 +3009,7 @@ const wholeTime: Shape = (found, reading) => {
   const when_ = `${capital(during(label))}${last > reading.today ? ' so far' : ''}`;
   const sentences = did.length ? [`${when_} I ${joined(did)}.`] : [];
   if (chosen.length) sentences.push(`${did.length ? '' : `${when_} `}I wrote most with ${joined(chosen)}.`);
-  return { text: sentences.join(' '), records, whole: true };
+  return { text: sentences.join(' '), records, whole: true, ...page };
 };
 
 const EITHER: Shape[] = [toldOnly, lastSaw, bestFriend, work, whichMonth, monthOfKind, bestMonth, bestYear, goodTime, knownFor, comparePerson, talkedIn, twoPeople, moodInMonth, onThisDay, newestShape, birthday, whereFrom, lostTouch, whyMoved, howIs, homesShape, coverage, latestOfKind, moodAt, music, photosInPlace,

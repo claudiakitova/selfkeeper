@@ -2448,6 +2448,8 @@ type Shown = {
   backed?: number;
   /** `summary` says what a whole time was like (answers.ts: wholeTime) */
   whole?: boolean;
+  /** with `whole`: its year or month, when it is one */
+  time?: string;
   russian?: boolean;
   meant?: [string, string][];
 };
@@ -2493,7 +2495,7 @@ export async function answer(
   const said = summary(found, question, today, marks);
   const { meant } = corrected(found, question, today);
   const russian = inRussian(question);
-  const extra = { ...(said ? { summary: said.text } : {}), ...(said?.about ? { about: said.about } : {}), ...(said?.whole ? { whole: true } : {}), ...(meant.length ? { meant } : {}), ...(russian ? { russian } : {}) };
+  const extra = { ...(said ? { summary: said.text } : {}), ...(said?.about ? { about: said.about } : {}), ...(said?.whole ? { whole: true, ...(said.time ? { time: said.time } : {}) } : {}), ...(meant.length ? { meant } : {}), ...(russian ? { russian } : {}) };
   if (said?.alone) return { kind: 'found', records: [], top: [], alone: true, ...extra };
   const shift = instead(found, question, today);
   const then = shift?.then ?? today;

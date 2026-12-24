@@ -108,7 +108,7 @@ export type Reply =
    * shows with no date too, so no card about them follows. `fair`: how often
    * such a guess was right before; `open`: the page that says more: my year ahead, my steps bet, what is kept, Add to my
    * digital self, Settings; `day`: the day it told, to open its page; `plan`: a day to come, to write a plan down. `offer`: questions to try follow it; `urgent`: the way to a person comes first (theapp.ts). */
-  | { kind: 'answer'; say: string; from: From; lines: Entry[]; rest: Entry[]; full?: string; tell?: string; sure?: true; titles?: true; fair?: string; open?: Page; day?: string; plan?: string; /** what the plan's note is called */ planned?: string; /** the phone's own AI put it into words */ worded?: true; offer?: true; urgent?: true; /** its first sentence is large, the rest is text */ apart?: true; /** a month of mine to open: "2026-05" */ see?: string }
+  | { kind: 'answer'; say: string; from: From; lines: Entry[]; rest: Entry[]; full?: string; tell?: string; sure?: true; titles?: true; fair?: string; open?: Page; day?: string; plan?: string; /** what the plan's note is called */ planned?: string; /** the phone's own AI put it into words */ worded?: true; offer?: true; urgent?: true; /** its first sentence is large, the rest is text */ apart?: true; /** a month or a year of mine to open: "2026-05", "2026" */ see?: string }
   /** nothing close enough: "I don't know yet", why, and what came close. `tell`: as above. `plan`: a day or a month with
    * nothing written down for it yet, to start a note with; `noteOn`: a day that is over with nothing from it, for what I
    * remember. `more`: there is too little of my past here, and more can be added. */
@@ -921,7 +921,7 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
     const first = backing[0];
     const from: From = first && quotes(a.summary, first) ? fromOf(first.kind) : 'counted';
     const lines = backing.slice(0, 3);
-    return { kind: 'answer', say, from, lines: show(lines), rest: show(all.filter((entry) => !lines.includes(entry))), ...(say !== a.summary ? { full: a.summary } : {}) };
+    return { kind: 'answer', say, from, lines: show(lines), rest: show(all.filter((entry) => !lines.includes(entry))), ...(say !== a.summary ? { full: a.summary } : {}), ...(a.time ? { see: a.time } : {}) };
   }
   const nothing = (): Reply => ({ kind: 'unknown', why: russian ? 'Здесь об этом ничего не сказано.' : 'Nothing here says so.', rest: show(all.filter((entry) => entry.kind !== 'messages')) }); // a month's count of messages is near nothing
   if (COUNTS.test(given) || HABIT.test(given)) return nothing(); // a line of mine can't count

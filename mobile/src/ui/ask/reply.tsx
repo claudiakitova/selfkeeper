@@ -71,7 +71,7 @@ export function ReplyCard({ reply, lang, tell }: { reply: Exclude<Reply, { kind:
           </View>
         ) : null}
         {reply.urgent ? <Button title={lifeWords(lang, MODEL_NAME).urgent} icon="phone" onPress={() => goTo('/help')} /> : null}
-        {reply.see ? <Button title={say.see(reply.see)} icon="calendar" kind="quiet" onPress={() => goTo(`/month/${reply.see}`)} /> : null}
+        {reply.see ? <See at={reply.see} lang={lang} /> : null}
         {reply.open ? <Button title={say.open[reply.open]} icon={PAGES[reply.open][1]} kind="quiet" onPress={() => goTo(PAGES[reply.open!][0])} /> : null}
         {reply.plan ? <Button title={say.plan} icon="note" kind="quiet" onPress={() => goTo({ pathname: '/note', params: { date: reply.plan, ...(reply.planned ? { title: reply.planned } : {}) } })} /> : null}
         {reply.day ? <Button title={say.openDay} icon="calendar" kind="quiet" onPress={() => goTo({ pathname: '/day/[day]', params: { day: reply.day! } })} /> : null}
@@ -87,6 +87,11 @@ export function ReplyCard({ reply, lang, tell }: { reply: Exclude<Reply, { kind:
       {reply.rest.length || reply.full ? <Everything entries={reply.rest} full={reply.full} lang={lang} title={say.everything} /> : null}
     </>
   );
+}
+
+/** Opens the month or the year an answer told. */
+export function See({ at, lang }: { at: string; lang: Lang }) {
+  return <Button title={replyWords(lang).see(at)} icon="calendar" kind="quiet" onPress={() => goTo((at.length === 4 ? `/year/${at}` : `/month/${at}`) as Href)} />;
 }
 
 const NEAR = 2; // how many near lines show at once

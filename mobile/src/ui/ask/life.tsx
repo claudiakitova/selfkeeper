@@ -17,7 +17,7 @@ import { Button, Card, Chip, Group, Row, T } from '../kit';
 import { useColors } from '../theme';
 import { Help } from './Help';
 import { Lines, More } from './lines';
-import { ReplyCard, type Tell } from './reply';
+import { ReplyCard, See, type Tell } from './reply';
 import { langOf, lifeWords, type Lang } from './say.ts';
 import { Mine, Turn, Writing } from './thread';
 
@@ -74,6 +74,7 @@ export function LifeTurn({ asked, next, ask, tell }: { asked: Asked; next?: stri
           </Card>
         ) : null}
         {result?.kind === 'written' ? <Written text={result.text} sources={result.sources} all={result.records} lang={lang} note={say.written} /> : null}
+        {result?.kind === 'written' && reply?.kind === 'answer' && reply.see ? <See at={reply.see} lang={lang} /> : null}
         {result?.kind === 'unsure' || result?.kind === 'unchecked' ? (
           <T kind="small" soft>
             {result.kind === 'unsure' ? say.unsure : say.unchecked}

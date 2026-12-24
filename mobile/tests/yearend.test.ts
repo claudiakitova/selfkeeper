@@ -15,6 +15,7 @@ import { Towns } from '../src/core/places.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 import { pairs } from '../src/core/twin.ts';
 import { endingYear, kindYear, yearEnd } from '../src/core/yearend.ts';
+import { langOf, replyWords } from '../src/ui/ask/say.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
@@ -68,6 +69,22 @@ test('never a year that could hurt, and nobody I keep out', () => {
     // and the question isn't offered, since its answer names who I wrote with most
     assert.ok(!todaysQuestions({ ...at, mine }).includes('What was my 2025 like?'));
   }
+});
+
+test('an answer about a whole year or month opens its page', async () => {
+  const at = lifeToAsk({ life, files, notes: [], mine: {}, today: '2025-12-31', name: 'Irene Brooks', records: records(files, life), pairs: pairs(files) });
+  const page = async (question: string) => {
+    const { reply } = await firstAnswer(question, at);
+    assert.equal(reply.kind, 'answer', question);
+    return reply.kind === 'answer' && reply.see ? [reply.see, replyWords(langOf(question)).see(reply.see)] : null;
+  };
+  assert.deepEqual(await page('What was my 2024 like?'), ['2024', 'See my 2024']);
+  assert.deepEqual(await page('How was my year?'), ['2025', 'See my 2025']);
+  assert.deepEqual(await page('Каким был мой 2024 год?'), ['2024', 'Открыть: 2024']);
+  assert.deepEqual(await page('How was April 2025?'), ['2025-04', 'See April 2025']);
+  // a season or two years have no page of their own, and a count isn't about the whole of a time
+  assert.deepEqual(await page('How was last summer?'), null);
+  assert.deepEqual(await page('How many trips did I take in 2025?'), null);
 });
 
 test('the first question under "Ask myself" is about it, with an answer', async () => {
