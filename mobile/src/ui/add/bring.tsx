@@ -261,7 +261,7 @@ function ByThemselves({ kind, on, once }: { kind: Kind; on: boolean; once: boole
     on ? 'I turn off Enabled.' : 'I turn on Enabled, and turn off Notify.',
   ];
   return (
-    <Fold icon="refresh" tint="book" title={`New ${kind} by themselves`} detail={on ? 'On. The shortcut runs whenever I open Selfkeeper' : once ? 'It just ran while Selfkeeper was open' : 'The shortcut can run whenever I open Selfkeeper'}>
+    <Fold icon="refresh" tint="book" title={`New ${kind} by themselves`} detail={on ? 'On. The shortcut runs whenever I open Selfkeeper' : once ? 'It ran once while Selfkeeper was open' : 'The shortcut can run whenever I open Selfkeeper'}>
       <Card style={{ gap: 12 }}>
         {on ? <T kind="small">It brings both my messages and my notes. This is how I turn it off:</T> : null}
         {once ? <T kind="small">If it does that the next time I open Selfkeeper too, it’s on, and this page says so. If not, these are the steps:</T> : null}

@@ -307,7 +307,7 @@ function namesSomething(text: string, life: LeadLife): boolean {
 const alone_ = (names: string[]) => (new Set(names).size === 1 ? names[0] : null);
 
 /** What I do as a rule: "What do I do on weekends?" is not answered by what somebody wrote one day. */
-const HABIT = /\b(?:on|at|over|during)\s+(?:the\s+|my\s+)?(?:weekends|weekdays|evenings|mornings|nights|(?:mon|tues|wednes|thurs|fri|satur|sun)days)\b|(?<![\p{L}])по\s+(?:выходным|будням|вечерам|утрам|ночам|понедельникам|вторникам|средам|четвергам|пятницам|субботам|воскресеньям)(?![\p{L}])/iu;
+const HABIT = /\b(?:on|at|over|during)\s+(?:the\s+|my\s+)?(?:weekends|weekdays|evenings|mornings|nights|(?:mon|tues|wednes|thurs|fri|satur|sun)days)\b|\bdo\s+(?:i|we)\b.*\bevery\s+(?:day|week|weekend|month|morning|evening|night|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b|(?<![\p{L}])по\s+(?:выходным|будням|вечерам|утрам|ночам|понедельникам|вторникам|средам|четвергам|пятницам|субботам|воскресеньям)(?![\p{L}])/iu;
 
 /** The things a question only wants counted, or a name for: a line that says something about them is no answer. */
 const COUNTS = /(?<![\p{L}])(?:how\s+(?:many|much|often|long|far|tall)|сколько|как\s+(?:часто|долго|далеко))(?![\p{L}])/iu;
