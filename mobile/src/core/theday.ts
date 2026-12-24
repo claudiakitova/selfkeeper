@@ -732,7 +732,8 @@ export function aboutDayToCome(question: string, life: LeadLife, marks: Marks, n
     return { kind: 'unknown', why: russian ? (them ? `Дня рождения (${ru.personRu(them)}) нет в моих данных.` : 'Моего дня рождения нет в моих данных.') : `${them ? `${them}'s` : 'My own'} birthday isn't in my data.`, rest: [], sure: true };
   }
   const calendar = asked && (daysUntil(said, asked, someone, life.today, russian) ?? dateOf(said, asked, someone, life.today, russian));
-  if (calendar) return { kind: 'answer', say: calendar, from: 'counted', lines: [], rest: [], sure: true };
+  // a calendar knows it, not my data, unless it is somebody's birthday
+  if (calendar) return { kind: 'answer', say: calendar, from: born ? 'counted' : 'app', lines: [], rest: [], sure: true };
   const day = asked?.next;
   if (!asked || !day || (!eve && soonAsked(said, life.today)?.eve)) return null;
   const once = !asked.every && !asked.past.length && asked.groups.flat()[0] === day; // a date with its year: it can only be to come

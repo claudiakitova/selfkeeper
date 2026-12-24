@@ -332,5 +332,11 @@ test('what a calendar says', async () => {
     ['When is Easter 2027?', 'Easter is on Sunday, March 28, 2027.'],
     ['Какой сегодня день?', 'Сегодня 24 декабря 2026 года, четверг.'],
     ['Какой день недели был 14 марта 2021?', '14 марта 2021 года, воскресенье.'],
-  ]) assert.equal(said(await irene(question)), wanted, question);
+  ]) {
+    const reply = await irene(question);
+    assert.equal(said(reply), wanted, question);
+    assert.ok(reply.kind === 'answer' && reply.from === 'app', question); // nothing in my data says it
+  }
+  const birthday = await irene("How many days until Anna's birthday?");
+  assert.ok(birthday.kind === 'answer' && birthday.from === 'counted');
 });
