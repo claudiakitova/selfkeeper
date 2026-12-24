@@ -12,7 +12,9 @@ from ctypes import POINTER, c_char_p, c_int32, c_size_t, c_uint32, c_void_p
 if sys.platform != "darwin":
     raise ImportError("This is macOS's own encryption: it's only on a Mac")
 
-WRONG_KEY = -4304  # kCCDecodeError: what CCSymmetricKeyUnwrap answers when the key doesn't fit
+# kCCDecodeError: what CCSymmetricKeyUnwrap answers when the key doesn't fit. Apple's header doesn't say it, its published source does
+# (CommonSymmetricKeywrap.c, the same from macOS 14.0 on), and so did macOS 15 and 26 in 800 tries each.
+WRONG_KEY = -4304
 NAMES = {-4300: "kCCParamError", -4301: "kCCBufferTooSmall", -4302: "kCCMemoryFailure", -4303: "kCCAlignmentError", WRONG_KEY: "kCCDecodeError",
          -4305: "kCCUnimplemented", -4306: "kCCOverflow", -4307: "kCCRNGFailure", -4308: "kCCUnspecifiedError", -4309: "kCCCallSequenceError",
          -4310: "kCCKeySizeError", -4311: "kCCInvalidKey"}
