@@ -14,7 +14,7 @@ import { MONTH_NAMES } from './dates.ts';
 import { aboutDark, unnamed, whoIsHe } from './dark.ts';
 import { daysWithSomething, dayView } from './day.ts';
 import { direct } from './direct.ts';
-import { aboutFuture, elsewhere, type Soon, type ToCome } from './future.ts';
+import { aboutFuture, elsewhere, yearMeant, type Soon, type ToCome } from './future.ts';
 import { ageThen, titlesOf } from './known.ts';
 import { hardNews, heavyDay, help, lead, leadAtOnce, type LeadLife, type Reply } from './lead.ts';
 import type { Life, Note } from './life.ts';
@@ -37,7 +37,7 @@ import type { ToldHome } from './places.ts';
 import type { Pair } from './twin.ts';
 import { aboutUsual } from './usual.ts';
 import { well, withMarks, type Well } from './well.ts';
-import { typedOut } from './hasty.ts';
+import { goingOn, typedOut } from './hasty.ts';
 import * as ru from './words.ts';
 
 export type Asks = {
@@ -285,6 +285,14 @@ function sameTime(soon: Soon, russian: boolean, at: LeadLife, marks: Marks): Rep
   return aboutUsual(russian ? `Что я обычно делаю ${when}?` : `What do I usually do in ${when}?`, at, marks);
 }
 
+/** The year a question is about when it is still to come: "What's coming in 2027?". */
+function yearToCome(question: string, { today }: LeadLife): number | null {
+  const year = yearMeant(question.toLowerCase(), today);
+  return year !== null && year > Number(today.slice(0, 4)) ? year : null;
+}
+
+/** "When will Grandpa die?", "How long does Mom have left?", «Когда умрёт дедушка?». Never about me. */
+const WHEN_DIES = /^\s*(?:(?:when(?:'s| is| will)|will|is|how long (?:does|will|has))\s+(?!i\b|we\b)([\p{L}][\p{L}'’ -]{1,40}?)\s+(?:(?:going\s+to|soon|really)\s+)*(?:die|pass\s+away|be\s+gone|dying|(?:have|got|live)(?:\s+(?:left|to\s+live))?)(?:\s+soon)?|(?:когда|скоро\s+ли)\s+умр[её]т\s+([\p{L}][\p{L} -]{1,40}?))[^\p{L}\p{N}]*$/iu;
 const NOTHING = /^(?:Nothing here says so|Здесь об этом ничего не сказано)\.$/u;
 
 /** The answer to a question with no AI, and what is said first. `before` is the question asked just before it. `meant` is the question with the names as my chats have
@@ -299,6 +307,13 @@ export async function firstAnswer(question: string, at: LeadLife, before?: strin
     const one = await answerTo(missed, at);
     if (one.reply.kind === 'held') return one;
   }
+  const dies = WHEN_DIES.exec(typedOut(question, at.people));
+  const dying = dies?.[1] ?? dies?.[2];
+  if (dying) {
+    // nobody can know when someone will die: that, and their own kind words
+    const one = await answerTo(dying, at);
+    if (one.reply.kind === 'held') return { ...one, reply: { ...one.reply, past: ru.isCyrillic(question) ? 'Этого никто не может знать.' : 'Nobody can know that.' } };
+  }
   const when = await whenNotWhy(question, at);
   if (when) return when;
   const found = await answerTo(question, at, before);
@@ -312,7 +327,7 @@ export async function firstAnswer(question: string, at: LeadLife, before?: strin
 
 async function answerTo(question: string, at: LeadLife, before?: string): Promise<{ meant: string; matches: Answer; reply: Reply }> {
   const marks = { ...marksOf(at.mine), cut: at.cut, missing: (russian: boolean) => elsewhere(at, russian) };
-  const typed = newsOf(achieved(direct(typedOut(question, at.people)), at), at, marks);
+  const typed = newsOf(achieved(direct(goingOn(typedOut(question, at.people), before ? yearToCome(before, at) : null)), at), at, marks);
   const meant = asMeant(before ? pointing(typed, about(before, at)) : typed, at.people, at.mine);
   const person = () => about(meant, at).person;
   const ahead = () => {

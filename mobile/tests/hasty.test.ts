@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { typedOut } from '../src/core/hasty.ts';
+import { goingOn, typedOut } from '../src/core/hasty.ts';
 
 const PEOPLE = [{ name: 'Anna Berg' }, { name: 'Leo Hart' }, { name: 'Mom' }, { name: 'James Lind' }, { name: 'Til Weber' }];
 const said = (question: string) => typedOut(question, PEOPLE);
@@ -14,7 +14,10 @@ test('letters and apostrophes people leave out are put back', () => {
     ['whats on tmrw', "what's on tomorrow"],
     ['Whens the last time i talked to leo', "When's the last time i talked to leo"],
     ['wher did i go in japan', 'where did i go in japan'],
-    ['what am i doing on new years eve', "what am i doing on new year's eve"],
+    ['what did i do on new years eve', "what did i do on new year's eve"],
+    ['What am I doing on new years eve?', "What will I do on new year's eve?"],
+    ['When was I last in Lisbon?', 'When did I last go to Lisbon?'],
+    ['When was the last time I was in Lisbon?', 'When did I last go to Lisbon?'],
     ['when was our aniversary', 'when was our anniversary'],
     ['how many days till grandpas birthday', "how many days until grandpa's birthday"],
     ['who came to annas party', "who came to anna's party"],
@@ -31,6 +34,7 @@ test('a birthday with nothing asked of it asks when it is', () => {
     ["Remind me about Grandpa's birthday", "When is Grandpa's birthday"],
     ['birthdays this month', 'Whose birthday is this month?'],
     ['Any birthdays next month?', 'Whose birthday is next month?'],
+    ['Any birthdays in December?', 'Whose birthday is in December?'],
   ]) assert.equal(said(typed), written, typed);
   for (const typed of ["What did I do on Mom's birthday?", "on Mom's birthday", 'My birthday', "How many days until Anna's birthday?", "Shakespeare's birthday"]) assert.equal(said(typed), typed);
 });
@@ -39,4 +43,13 @@ test('a name, a word of its own and another language stay as they are', () => {
   for (const typed of ['What did Til write?', 'til', 'When was I ill?', 'chris birthday', 'Was habe ich im Mai gemacht?', 'Photos of the UR exhibition', 'Когда день рождения мамы?', 'What did the boss say?', 'R Kelly songs', "What's next?"]) {
     assert.equal(said(typed), typed, typed);
   }
+});
+
+test('"And in June?" after a question about a year to come is about that June', () => {
+  for (const [typed, written] of [
+    ['And in June?', "What's coming up in June 2027?"], ['What about March?', "What's coming up in March 2027?"], ['and in the summer', "What's coming up in summer 2027?"],
+    ['А в июне?', 'Что будет в июне 2027?'], ['а в мае', 'Что будет в мае 2027?'], ['А летом?', 'Что будет летом 2027?'],
+  ]) assert.equal(goingOn(typed, 2027), written, typed);
+  for (const typed of ['And in June?', 'А летом?']) assert.equal(goingOn(typed, null), typed); // after a question about my past
+  for (const typed of ['What did I do in June?', 'And Leo?', 'Where was I in March?', 'А мама?', 'A march in June']) assert.equal(goingOn(typed, 2027), typed);
 });

@@ -119,7 +119,7 @@ In App Store Connect, open the app and fill in:
 | Privacy policy URL | `https://selfkeeper.app/privacy/`, made from [`mobile/store/privacy-policy.md`](../mobile/store/privacy-policy.md) |
 | App Privacy questions | "Data Not Collected" (details in [`review-notes.md`](../mobile/store/review-notes.md)) |
 | Notes for App Review | [`mobile/store/review-notes.md`](../mobile/store/review-notes.md) |
-| Age rating | Answer "None" to every question: 4+ |
+| Age rating | Answer "None" or "No" to every question, and "Yes" to "Health or wellness topics": 9+ (`mobile/store/review-notes.md`) |
 | Price | Free |
 | Screenshots | See below |
 

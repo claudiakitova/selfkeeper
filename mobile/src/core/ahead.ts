@@ -27,6 +27,8 @@ export const COUNTED = {
   steps: 'steps a day',
 } as const;
 export type What = keyof typeof COUNTED;
+/** What may be guessed: never my steps, which come from Health. What they were is counted (future.ts: stepsBefore). */
+const GUESSED = (Object.keys(COUNTED) as What[]).filter((what) => what !== 'steps');
 export type Fair = { right: number; of: number };
 type Told = { score: Fair };
 /** `at` is a month ("2027-01") or a year ("2027"). */
@@ -488,7 +490,7 @@ export function lookAhead(life: LifeRead, files: FilesRead, mine: Mine, today: s
       if (guess) guesses.push(guess);
     }
   }
-  for (const what of Object.keys(COUNTED) as What[]) {
+  for (const what of GUESSED) {
     const values = valuesOf(life, files, what, chats, today);
     if (!values) continue;
     const found = [least(values, what, month), than(values, what, month), inYear(values, what, year), what === 'sent' || what === 'photos' ? round(values, null, today, year) : null];
@@ -507,7 +509,7 @@ export function lookAtMonth(life: LifeRead, files: FilesRead, mine: Mine, today:
   const chats = chatsUntil(life, today, ends);
   const talk = chats === null ? null : talkOf(life, chats, ends);
   const guesses = talk ? most(talk, month, (name) => speaksToday(mine, name)) : [];
-  for (const what of Object.keys(COUNTED) as What[]) {
+  for (const what of GUESSED) {
     const values = valuesOf(life, files, what, chats, today);
     if (values) for (const guess of [least(values, what, month), than(values, what, month)]) if (guess) guesses.push(guess);
   }

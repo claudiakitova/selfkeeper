@@ -125,13 +125,13 @@ test('more steps today is counted, and never guessed', async () => {
     const reply = await asked(question);
     assert.ok(reply.kind === 'unknown' && reply.more && /nothing to compare|сравнить не с чем/.test(reply.why ?? ''), `${question} ${JSON.stringify(reply).slice(0, 200)}`);
   }
-  assert.equal((await said('How many steps will I walk in January?')).from, 'guess');
+  assert.equal((await said('How many steps will I walk in January?')).from, 'counted');
 });
 
 test('more or fewer than a year before', async () => {
-  assert.equal((await said('Will I walk more in 2027?')).say, "In January 2027 I'll probably walk more steps a day than in January 2026, when it was 6,457.");
+  assert.equal((await said('Will I walk more in 2027?')).say, "I can't know that yet. In the last 12 months I walked 6,587 steps a day.");
   assert.match((await said('Will I write fewer messages next year?')).say, /^In January 2027 I'll probably write fewer messages than in January 2026/);
-  assert.match((await said('Я буду больше ходить в 2027? Больше шагов?')).say, /^Догадка на январь 2027: больше шагов в день/);
+  assert.match((await said('Я буду больше ходить в 2027? Больше шагов?')).say, /^Этого пока никто не знает\. За последние двенадцать месяцев было в среднем [\d\s]+ шагов в день\.$/u);
 });
 
 test('the day of a round number, and who is drifting away', async () => {
