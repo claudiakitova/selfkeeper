@@ -707,6 +707,27 @@ class Answers(unittest.TestCase):
         self.assertEqual([answers.rate(n, months) for n, months in ((110, 11), (17, 12), (18, 12), (540, 12), (3650, 12), (50, 1))],
                          [", about 10 a month", "", ", about 2 a month", ", about 1 a day", ", about 10 a day", ""])
 
+    def test_how_long_how_many_places_and_what_makes_me_happy(self):
+        said = {
+            "How long have I known Leo?": "The first message between Leo Hart and me here is from Mar 14, 2021, 5 years and 9 months ago.",
+            "How long have I known Daniel?": "The first message between Daniel Ross and me here is from Dec 2, 2020, 6 years ago.",
+            "Как давно мы знакомы с Анной?": "Наше первое сообщение с Anna Berg здесь от 7 января 2019, это 7 лет и 11 месяцев назад.",
+            "How many cities have I been to?": "I went to 7 places on my trips: Kraków, Lisbon, Sintra, Cascais, Istanbul, Tokyo and Kyoto.",
+            "В скольких городах я была?": "В моих поездках 7 мест: Краков, Лиссабон, Синтра, Кашкайш, Стамбул, Токио и Киото.",
+            "Who was I closest to in 2021?": "In 2021 I wrote most with Leo Hart: 390 messages. Then Grandpa (172) and Anna Berg (169).",
+            "Who is my favorite band?": "Fleetwood Mac is who I listened to most.",
+            # when, not why: my own words from those months are behind it
+            "What makes me happy?": "My mood diary knows when, not why: my best months were May 2023, Jun 2023 and Apr 2025.",
+            "Что меня радует?": "Мой дневник настроения знает когда, а не почему: лучшие месяцы май 2023, июнь 2023 и апрель 2025.",
+            "What was the hardest month of 2024?": "My lowest month was Jan 2024. Next come Nov 2024 and Dec 2024.",
+            "Какой месяц был лучшим в 2024?": "Мой лучший месяц: август 2024. Дальше май 2024 и июнь 2024.",
+            "Is my sleep getting better?": self.summary("Do I sleep better than before?"),
+        }
+        for question, sentence in said.items():
+            self.assertEqual(self.summary(question), sentence, question)
+        happy = ask.summary(self.found, "What makes me happy?", TODAY)["records"]
+        self.assertTrue(any(record["kind"] in answers.MY_WORDS for record in happy[:3]), happy[:3])
+
     def test_this_summer_beside_last_summer(self):
         spans = lambda question, day=TODAY: ask.dates_in(question, day)[2]  # noqa: E731
         self.assertEqual(spans("Did I sleep better this summer than last summer?"), [("2026-06", "2026-08"), ("2025-06", "2025-08")])

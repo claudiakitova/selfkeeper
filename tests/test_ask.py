@@ -114,6 +114,17 @@ class Ask(unittest.TestCase):
         self.assertIn("Aug 14, 2021 · diary · First evening in Lisbon.", lines)
         self.assertIn("Aug 2021 · mood · Mood mostly very good (1 day)", lines)
 
+    def test_a_month_of_moods_changes_nothing_about_the_other_lines(self):
+        # the average length of a line stays the average, also for the lines after a mood record: the shorter line comes first
+        def entry(day, kind, text):
+            return {"day": day, "kind": kind, "text": text}
+        long = entry("2024-01", "messages", "Messages with Leo Hart (9), Anna Berg (8), Mom (7), Sofia Lind (6), Daniel Ross (5)")
+        mood = entry("2024-02", "mood", "Mood mostly awful (14 days)")
+        short = entry("2024-03", "messages", "Messages with Leo Hart (9), Mom (7)")
+        for question in ("What makes Leo happy?", "What makes Leo sad?", "What makes Leo laugh?"):
+            lines = [record for record in ask.best([long, mood, short], question, 30, "2026-12-13") if record["kind"] == "messages"]
+            self.assertEqual(lines, [short, long], question)
+
     def test_feelings_find_moods_and_diaries(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

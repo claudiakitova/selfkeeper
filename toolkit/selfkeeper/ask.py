@@ -310,6 +310,7 @@ HINT_PHRASES = [(re.compile(pattern), kinds) for pattern, kinds in (
     (r"\bwhere\s+(?:was|were)\s+i\b|\bwas\s+i\s+in\b(?!\s+(?:the\s+|early\s+|late\s+)?(?:(?:19|20)\d{2}|january|february|march|april|may|june|july|august|september|october|november|december|spring|summer|fall|autumn|winter)\b)"
      r"|\bbeen\s+to\b", ("trip",)),
     (r"\b(?:wrote|write|written|jotted)\s+down\b", ("my note", "Keep note")),
+    (r"\bfavou?rite\s+(?:band|singer|musician|artist)s?\b|(?<!\w)любим\w*\s+(?:групп\w*|исполнител\w*|певец|певиц\w*|музыкант\w*)", ("music",)),
     (r"\b(?:show|tell|give)\s+me\b|\bgoing\s+on\b", ()),
     (r"\bwhat\s*(?:['’]?s|\s+is)\s+new\b|\banything\s+new\b|\bwhat\s+happened\b|\bup\s+to\b|(?<!\w)что\s+нового(?!\w)", ()),
     (r"(?<!\w)где\s+(?:же\s+)?(?:я\s+)?был[аи]?(?:\s+я)?(?!\w)|(?<!\w)был[аи]?\s+(?:ли\s+)?(?:я\s+)?в(?!\w)(?!\s+(?:19|20)\d{2}(?!\d))", ("trip",)),
@@ -1662,8 +1663,8 @@ def ranked(found, question, chat=False, today=None, matched=None):
         hinted = record["kind"] in kinds
         lean = 1.0
         if hinted and side and record["kind"] == "mood":  # a feeling with a side: the months on that side first
-            average = (diary_moods.moods_of(record) or {"average": None})["average"]
-            lean = 0.5 if average is None else 0.5 + 0.625 * min(4, max(0, 5 - average if side == "sad" else average - 1))
+            mood = (diary_moods.moods_of(record) or {"average": None})["average"]
+            lean = 0.5 if mood is None else 0.5 + 0.625 * min(4, max(0, 5 - mood if side == "sad" else mood - 1))
         elif hinted and side and record["kind"] == "diary":  # and only the diary lines that say such a feeling
             hinted = any(counts[word] for word in reading["feelings"])
             lean = 3.0

@@ -309,6 +309,7 @@ const HINT_PHRASES: [RegExp, string[]][] = [
     ['trip'],
   ],
   [new RegExp(`${B}(?:wrote|write|written|jotted)\\s+down${E}`, 'gu'), ['my note', 'Keep note']],
+  [new RegExp(`${B}favou?rite\\s+(?:band|singer|musician|artist)s?${E}|(?<!${W})любим${W}*\\s+(?:групп${W}*|исполнител${W}*|певец|певиц${W}*|музыкант${W}*)`, 'gu'), ['music']],
   [new RegExp(`${B}(?:show|tell|give)\\s+me${E}|${B}going\\s+on${E}`, 'gu'), []],
   [
     new RegExp(
