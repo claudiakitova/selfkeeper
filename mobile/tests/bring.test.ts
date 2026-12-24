@@ -53,6 +53,10 @@ test('a run I did not start, while the app is open, ran by itself; one from the 
   assert.equal(handedOver(had, run, NOTHING_HANDED, true, NOW, NOW - 4000).messages.own, true);
   assert.equal(handedOver(had, run, NOTHING_HANDED, true, NOW + 9000, NOW + 5000).messages.own, false);
   assert.equal(handedOver(go(had, 'messages'), run, NOTHING_HANDED, true, NOW, NOW - 4000).messages.own, false);
+  // started for my notes, it brings what is new in my messages too, and nobody would call that by itself
+  assert.equal(handedOver(go(had, 'notes'), run, NOTHING_HANDED, true, NOW, NOW - 4000).messages.own, false);
+  assert.equal(handedOver(had, run, NOTHING_HANDED, true, NOW, Infinity).messages.own, false, 'the app was behind another one');
+  assert.equal(go({ ...had, messages: { ...had.messages, own: true } }, 'messages').messages.own, false, 'I had to do it myself');
 });
 
 test('a shortcut of my own, which never asked, counts for what is in it', () => {

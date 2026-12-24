@@ -3,8 +3,8 @@
 // it, what is new is read quietly. The rules are in core/phone.ts and core/shortcut.ts, and the module that reads (and
 // only reads) in modules/phone-records.
 
-import { useCallback, useMemo, useRef, useState } from 'react';
-import { Linking } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState, Linking } from 'react-native';
 
 import { phoneRecords } from '../../modules/phone-records';
 import { ended, handedOver, NO_ROAD, NO_ROADS, runOf, SHORTCUT, started, startLink, wanted, type Back, type Kind, type Roads } from '../core/bring.ts';
@@ -106,7 +106,7 @@ export function usePhone() {
   const past = useRef(''); // the day my whole calendar was last read
   const turn = useRef<Promise<unknown>>(Promise.resolve()); // readings take turns, so one never undoes another
   const wanting = useRef<Promise<void>>(Promise.resolve()); // and so do the notes to the shortcut
-  const open = useRef(0); // since when the app is on the screen
+  const open = useRef(Infinity); // since when the app is on the screen
   const looks = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const inTurn = useCallback(<T,>(work: () => Promise<T>): Promise<T> => {
@@ -225,6 +225,14 @@ export function usePhone() {
     [choose],
   );
 
+  // a shortcut's actions wake the app behind the Shortcuts app: what comes then didn't come while I had it open
+  useEffect(() => {
+    const watch = AppState.addEventListener('change', (state) => {
+      if (state === 'background') open.current = Infinity;
+    });
+    return () => watch.remove();
+  }, []);
+
   /** What shortcuts put into the app's folder since: kept first, and only then gone from there. */
   const readShortcuts = useCallback(async () => {
     const deleted = forgotten();
@@ -315,7 +323,7 @@ export function usePhone() {
   /** Quietly, whenever the app opens or comes back. What can't be read now is read the next time. */
   const refresh = useCallback(
     () => {
-      open.current = Date.now();
+      open.current = AppState.currentState === 'background' ? Infinity : Date.now();
       return inTurn(async () => {
         await readShortcuts().catch(() => undefined);
         look();

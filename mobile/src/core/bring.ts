@@ -49,7 +49,8 @@ export type Want = Partial<Record<Kind, [since: number, after: number]>>;
 export function started(road: Road, kind: Kind, now: number, back?: number): Road {
   const again = (road.end || road.started) && road.since;
   const since = back ? now - back * DAY : again ? again : road.at ? road.at - DAY : kind === 'messages' ? now - 30 * DAY : 0;
-  return { ...road, started: now, since, end: null, said: '' };
+  // if they come by themselves, the next run that nobody started says so again
+  return { ...road, started: now, since, end: null, said: '', own: false };
 }
 
 /** What each kind wants of the next run. After a refusal nothing until I try again, or the automation would run into it
@@ -74,7 +75,8 @@ export function runOf(name: string): Run {
 }
 
 /** The roads after a run. `came` is what could be read in it, `empty` whether there was anything in it at all, `open`
- * since when the app is on the screen: a run that came then, and that I didn't start, ran by itself. */
+ * since when the app is on the screen (Infinity while it isn't): a run that came then, and that I didn't start, ran by
+ * itself. One I start for my notes brings what is new in my messages too, so it counts as started for both. */
 export function handedOver(roads: Roads, run: Run, came: FromShortcuts, empty: boolean, now: number, open: number): Roads {
   if (run.days === 0) return roads; // it was asked for nothing, and brought nothing
   const at = run.at ?? now;
@@ -84,6 +86,7 @@ export function handedOver(roads: Roads, run: Run, came: FromShortcuts, empty: b
     const kind = run.kind ?? KINDS.find((one) => roads[one].started) ?? 'messages';
     return { ...roads, [kind]: { ...roads[kind], started: 0, end: 'unread', said: '' } };
   }
+  const mine = KINDS.some((kind) => roads[kind].started);
   const out = { ...roads };
   for (const kind of kinds) {
     const road = roads[kind];
@@ -97,7 +100,7 @@ export function handedOver(roads: Roads, run: Run, came: FromShortcuts, empty: b
       since: 0,
       end: null,
       said: '',
-      own: road.started ? road.own : !!run.kind && at >= open,
+      own: !mine && !!run.kind && at >= open,
       cut: cut ?? (from && road.cut && from < road.cut ? null : road.cut),
     };
   }

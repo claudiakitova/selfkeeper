@@ -363,7 +363,7 @@ export function BringPage() {
       {n && !road.started && !road.end ? (
         <>
           {messages ? <Lately /> : null}
-          {road.own ? null : <Button title={`Bring new ${kind}`} kind="outline" icon="refresh" onPress={() => bring()} />}
+          <Button title={`Bring new ${kind}`} kind="outline" icon="refresh" onPress={() => bring()} />
           {!road.own && version >= RUNS_ITSELF ? <ByThemselves kind={kind} /> : null}
           {messages ? (
             <Card style={{ gap: 10 }}>
