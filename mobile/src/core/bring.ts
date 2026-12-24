@@ -7,7 +7,8 @@
 // No React Native here, so tests run it.
 
 import { addDays, count, localDay, when } from './dates.ts';
-import { handedChats, isNumber, type FromShortcuts, type Handed } from './shortcut.ts';
+import { handedChats, handedWith, isName, type FromShortcuts, type Handed } from './shortcut.ts';
+import { casefold } from './text.ts';
 
 /** The shortcut's iCloud link, the way to share one: it opens in Shortcuts with one button to add it. The link keeps the
  * shortcut as it was when it was copied, so a change to it needs a new link here. plugins/shortcuts/build.py has its steps.
@@ -304,16 +305,32 @@ export function rowOf(kind: Kind, road: Road, n: number, today: string): { detai
   return { detail: last === today ? 'In up to today' : `In up to ${when(last)}`, right: null, check: true };
 }
 
+/** Who all of it is with: "With 14 people, in 3 groups, and from 22 numbers that aren't in my contacts". Null for nobody. */
+export function withWhom(messages: Handed[], me: ReadonlySet<string>): string | null {
+  const { people, groups, numbers } = handedWith(messages, me);
+  const said = [
+    people ? `with ${count(people, 'person', 'people')}` : '',
+    groups ? `in ${count(groups, 'group')}` : '',
+    numbers ? `from ${count(numbers, 'number')} that ${numbers === 1 ? 'isn’t' : 'aren’t'} in my contacts` : '',
+  ].filter(Boolean);
+  const line = said.length > 2 ? `${said[0]}, ${said[1]}, and ${said[2]}` : said.join(', and ');
+  return line ? line[0].toUpperCase() + line.slice(1) : null;
+}
+
 /** Who I talked to in the last month of what came in: the people I wrote with, most messages first. `since` is the first
  * day of it, null when it goes back the whole month. Numbers without a name are nobody to show. */
 export function lately(messages: Handed[], me: ReadonlySet<string>, now: number): { since: string | null; people: { name: string; n: number }[] } | null {
   const month = now - 30 * DAY;
   const fresh = messages.filter(([at]) => at >= month);
   if (!fresh.length) return null;
-  const people = handedChats(messages, me).flatMap(({ name, group, rows }) => {
+  const people: { name: string; n: number }[] = [];
+  for (const { name, group, rows } of handedChats(messages, me)) {
     const mine = rows.filter(({ at }) => at >= month);
-    return !group && !isNumber(name) && mine.some((one) => one.mine) ? [{ name, n: mine.length }] : [];
-  });
+    if (group || !isName(name) || !mine.some((one) => one.mine)) continue;
+    const same = people.find((one) => casefold(one.name) === casefold(name)); // two chats with one person: the phone's own name for them, and their number
+    if (same) same.n += mine.length;
+    else people.push({ name, n: mine.length });
+  }
   if (!people.length) return null;
   const first = fresh.reduce((a, [at]) => Math.min(a, at), Infinity);
   return { since: first > month + 3 * DAY ? localDay(first) : null, people: people.sort((a, b) => b.n - a.n || (a.name < b.name ? -1 : 1)) };

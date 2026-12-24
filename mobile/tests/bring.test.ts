@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { records } from '../src/core/ask.ts';
 import { firstAnswer, lifeToAsk } from '../src/core/asked.ts';
 import {
-  backHome, byItself, cameBack, ended, givenUp, goesOn, halted, handedOver, howFar, KINDS, lately, lookedBack, NAME, NO_ROAD, NO_ROADS, roadFrom, rowOf, runOf, started, startLink, unfinished, waitedFor, wanted, type Road, type Roads,
+  backHome, byItself, cameBack, ended, givenUp, goesOn, halted, handedOver, howFar, KINDS, lately, lookedBack, NAME, NO_ROAD, NO_ROADS, roadFrom, rowOf, runOf, started, startLink, unfinished, withWhom, waitedFor, wanted, type Road, type Roads,
 } from '../src/core/bring.ts';
 import { buildLife } from '../src/core/life.ts';
 import { lately as recently } from '../src/core/moments.ts';
@@ -400,6 +400,19 @@ test('who I talked to this month: people I wrote with, by how much, from the fir
   assert.deepEqual(lately(all, new Set(), NOW), { since: null, people: [{ name: 'Paul Reed', n: 3 }, { name: 'Anna Berg', n: 2 }] });
   assert.equal(lately(all.slice(5), new Set(), NOW)!.since, '2026-12-18');
   assert.equal(lately(all.slice(0, 2), new Set(), NOW), null);
+  // the first name over one chat and the number beside the words in it, the whole name in the other: one Anna
+  const twice = [say(5, 'Anna', 'Anna Berg'), say(4, 'Anna', ''), say(3, 'Anna Berg', 'Anna Berg'), say(2, 'Anna Berg', '')];
+  assert.deepEqual(lately(twice, new Set(), NOW)!.people, [{ name: 'Anna Berg', n: 4 }]);
+});
+
+test('who all of it is with', () => {
+  const say = (chat: string, from: string): Handed => [at(1), chat, from, 'Hi'];
+  const anna = say('Anna Berg', 'Anna Berg');
+  assert.equal(withWhom([anna, say('Leo Hart', 'Leo Hart'), say('Choir', 'Anna Berg'), say('72975', ''), say('+1 (202) 555-0143', '')], new Set()),
+    'With 2 people, in 1 group, and from 2 numbers that aren’t in my contacts');
+  assert.equal(withWhom([anna, say('72975', '')], new Set()), 'With 1 person, and from 1 number that isn’t in my contacts');
+  assert.equal(withWhom([anna], new Set()), 'With 1 person');
+  assert.equal(withWhom([], new Set()), null);
 });
 
 test('the shortcut, the app and the actions go by the same names', () => {

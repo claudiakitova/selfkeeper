@@ -7,7 +7,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Alert, Linking, Platform, StyleSheet, View } from 'react-native';
 
-import { howFar, lately, lookedBack, NAME, openLink, SHORTCUT, unfinished, type Kind, type Road } from '../../core/bring.ts';
+import { howFar, lately, lookedBack, NAME, openLink, SHORTCUT, unfinished, withWhom, type Kind, type Road } from '../../core/bring.ts';
 import { addDays, count, localDay, when } from '../../core/dates.ts';
 import { chatName } from '../../core/me.ts';
 import { useLife } from '../LifeContext';
@@ -319,7 +319,7 @@ function First({ kind, bring }: { kind: Kind; bring: () => void }) {
 
 export function BringPage() {
   const { what } = useLocalSearchParams<{ what?: string }>();
-  const { phone, source, today } = useLife();
+  const { phone, source, today, files } = useLife();
   const c = useColors();
   const kind: Kind = what === 'notes' ? 'notes' : 'messages';
   const messages = kind === 'messages';
@@ -351,6 +351,7 @@ export function BringPage() {
     ]);
   const last = road.at ? localDay(road.at) : null;
   const missing = messages && unfinished(road);
+  const who = messages && n && !(missing && road.going) ? withWhom(phone.shortcuts.messages, files.me) : null;
   const begun = road.from ? localDay(road.from) : days[0];
   // as long as what is in doesn't go back that far, give or take two weeks
   const further = ([['3 months', 91], ['a year', 366], ['all of them', ALL]] as const).filter(([, back]) => (n || road.at) && begun > addDays(today, 14 - back));
@@ -382,6 +383,7 @@ export function BringPage() {
             </View>
             {last === today && !road.end && !missing ? <Icon name="check" size={16} color={hue.book} /> : null}
           </View>
+          {who ? <T kind="small">{`${who}.`}</T> : null}
           {road.missed.length ? (
             <T kind="small">{`On ${when(road.missed[0])}${road.missed.length > 1 ? ` and ${count(road.missed.length - 1, 'more day')}` : ''} there were more messages than my phone finds at once, so not all of them are in.`}</T>
           ) : null}
