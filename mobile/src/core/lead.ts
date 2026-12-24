@@ -32,7 +32,7 @@ import type { Pair } from './twin.ts';
 import { kinOf, kinWords } from './kin.ts';
 import { aboutLiving, atOnce, known, NOT_YET, type Titles, type Told } from './known.ts';
 import { isEveryday, namedPlainly } from './meant.ts';
-import { mentions, shortName } from './person.ts';
+import { bornOn, mentions, ourChat, shortName } from './person.ts';
 import { askedOfMe, canSay, formsOf, them } from './whose.ts';
 import type { LookedBack } from './lookback.ts';
 import type { Held, Surprise } from './surprise.ts';
@@ -99,7 +99,7 @@ export type LeadLife = {
 export type From = 'note' | 'diary' | 'post' | 'mine' | 'chats' | 'counted' | 'trips' | 'calendar' | 'contacts' | 'work' | 'photos' | 'data' | 'guess' | 'app';
 
 /** The pages an answer can open. */
-export type Page = 'ahead' | 'bet' | 'kept' | 'more' | 'settings' | 'hard' | 'well';
+export type Page = 'ahead' | 'bet' | 'kept' | 'more' | 'settings' | 'hard' | 'well' | 'story';
 
 /** A line someone wrote me, with who and when: the day they wrote, or the day I answered, marked so (theirday.ts). */
 export type Quote = TheirDay & { who: string; said: string };
@@ -834,14 +834,28 @@ function personReply(life: LeadLife, marks: Marks, name: string, asks: 'who' | '
   }
   const gone = marks.gone.get(name) ?? null;
   const is = said(life.mine, mineKey.personIs(name));
+  const them = life.people.find((one) => one.name === name && !one.group);
+  const chat = (who?: string) => (them ? ourChat(them, life.months, { russian, gone: !!gone, who, mine: life.mine }) : '');
+  const day = gone ? null : life.birthday?.(name);
+  const short = shortName({ name, group: false }, life.people as Person[]);
+  const born = day ? bornOn(short, day, russian) : '';
   if (is) {
     const plainIs = /^(?:my|a|an|the|our|мой|моя|моё|мои|наш|наша)\s/iu.test(is);
     const say = russian
       ? `${name}: ${is.replace(/[.]+$/u, '')}.`
       : plainIs ? `${name} ${gone ? 'was' : 'is'} ${is.replace(/[.]+$/u, '')}.` : `${name}, in my words: “${is.replace(/[.]+$/u, '')}.”`;
-    return { kind: 'answer', say: gone ? `${say} ${gone}` : say, from: 'mine', lines: used.slice(0, 3), rest };
+    const more = [gone, chat(), born].filter(Boolean).join(' ');
+    return { kind: 'answer', say: more ? `${say} ${more}` : say, from: 'mine', lines: used.slice(0, 3), rest, apart: true };
   }
   const tell = `person:${name}`;
+  // nobody said who they are yet: our chat in a sentence, with their kind words and my lines about them under it
+  const summed = chat(short);
+  if (summed && used.length) {
+    // how we met or what we did, in my words, says more than one more kind word
+    const best = [...lines, ...warm.map((quote) => asLine(quote, russian))];
+    const shown = best.slice(0, 3);
+    return { kind: 'answer', say: born ? `${summed} ${born}` : summed, from: 'counted', lines: shown, rest: [...best.slice(3), ...rest.filter((entry) => !best.some(({ day: on, text }) => on === entry.day && text === entry.text))], tell, apart: true };
+  }
   // near lines are about them: how much we wrote, not other people's counts
   const near = [...new Set([...life.found.filter((entry) => entry.kind === 'person' && entry.text.startsWith(`${name}: `)), ...rest.filter((entry) => entry.text.includes(name))])];
   if (warm.length) return { kind: 'answer', say: said_(warm[0]), from: 'chats', lines: used.slice(1, 4), rest, tell };

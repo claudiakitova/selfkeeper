@@ -242,7 +242,8 @@ test('a weekend is told day by day', async () => {
   const careful = asker({ mine: { 'care:2026': 'yes' }, today: '2026-11-30' });
   assert.match(said(await careful('What did I do last weekend?')), /is from a time I handle with care/);
   // what I do as a rule is not what somebody wrote one day
-  for (const question of ['What do I do on weekends?', 'What do I do on Sundays?']) assert.equal(said(await irene(question)), 'Nothing here says so.', question);
+  // what I usually do on them is no one weekend (usual.ts)
+  for (const question of ['What do I do on weekends?', 'What do I do on Sundays?']) assert.match(said(await irene(question)), /^On (?:weekends|Sundays) I walk [\d,]+ steps and write [\d.]+ messages? on average\./u, question);
 });
 
 test('my age in a year, and in the year something happened', async () => {
@@ -273,7 +274,7 @@ test('what someone said about something, and whose words they are', async () => 
   // about Leo, and not to him
   assert.equal(said(await irene('What did I write about Leo?')), 'On Apr 1, 2022 I wrote: Moved in with Leo: The flat near the park.');
   assert.equal(said(await irene('What did I write about work?')), 'On Oct 6, 2025 I wrote: Started a pottery class: Mondays after work, with Sofia.');
-  assert.match(said(await irene('Tell me about Leo')), /^Leo Hart wrote to me on /u); // who he is to me
+  assert.match(said(await irene('Tell me about Leo')), /^Leo and I have written 1,321 messages here since March 2021/u); // who he is to me
   assert.equal(said(await irene('What did people say about Leo?')), 'Nothing here says so.');
 });
 
@@ -408,7 +409,7 @@ test('such a week is told by its dates, also when it is still to come', async ()
   assert.ok(noted.kind === 'answer' && noted.lines[0].text.startsWith('Dentist'));
   assert.equal(said(await irene('Who did I write with the week after my birthday?')), 'My own birthday isn\'t in my data.');
   // what I do as a rule isn't what somebody wrote one day
-  assert.equal(said(await irene('What do I do every week?')), 'Nothing here says so.');
+  assert.match(said(await irene('What do I do every week?')), /^Over the last year I walked [\d,]+ steps a day/u); // a usual one (usual.ts)
 });
 
 test('my steps and my sleep of a day or a week are those of these days, and not the average of the month', async () => {

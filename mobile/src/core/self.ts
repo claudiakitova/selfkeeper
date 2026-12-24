@@ -130,14 +130,22 @@ const LIKES = [
   re(`${START}what (?:do|did) i (?:(?:really|truly|still|actually) )*(?:like|love|enjoy)(?: (?:doing|to do))?${MOST}$`), re(`${START}what am i (?:(?:really|most) )*(?:into|interested in|passionate about|fond of)$`),
   re(`${START}what(?: are|'re) my (?:hobbies|interests|passions|likes|favou?rite things)$`), re(`${START}what do i (?:usually )?do (?:for fun|in my (?:free|spare) time)$`), re(`${START}what brings me joy$`),
 ];
-const MATTERS = [re(`${START}what(?: is|'s)? (?:(?:really|most|the most) )*(?:important|matters|valuable)${MOST} (?:to|for) me(?: (?:the )?most)?$`), re(`${START}what do i (?:really )?(?:care about|value)${MOST}$`)];
+const MATTERS = [re(`${START}what(?: are|'re) my (?:(?:core|main|personal|life|deepest) )*(?:values|priorities)(?: in life)?$`), re(`${START}what(?: is|'s)? (?:(?:really|most|the most) )*(?:important|matters|valuable)${MOST} (?:to|for) me(?: (?:the )?most)?$`), re(`${START}what do i (?:really )?(?:care about|value)${MOST}$`)];
 const DISLIKES = [re(`${START}what (?:do i (?:(?:really) )?(?:hate|dislike|not like|not enjoy)|don't i (?:like|enjoy))${MOST}$`)];
 const LIKES_RU = [re(`${START}что я ${MOST_RU}(?:люблю|обожаю)(?: делать| больше всего)*$`), re(`${START}что мне ${MOST_RU}нравится(?: делать| больше всего)*$`), re(`${START}(?:какие )?(?:у меня |мои )?(?:хобби|увлечения|интересы)$`), re(`${START}(?:чем я (?:увлекаюсь|интересуюсь)|что меня (?:радует|интересует))$`)];
-const MATTERS_RU = [re(`${START}что (?:для меня|мне) (?:(?:самое|действительно|правда) )*(?:важно|главное|важное|дорого)$`), re(`${START}чем я (?:больше всего )?дорожу$`)];
+const MATTERS_RU = [re(`${START}какие (?:у меня |мои )?(?:(?:главные|жизненные|личные) )*(?:ценности|приоритеты)$`), re(`${START}что (?:для меня|мне) (?:(?:самое|действительно|правда) )*(?:важно|главное|важное|дорого)$`), re(`${START}чем я (?:больше всего )?дорожу$`)];
 const DISLIKES_RU = [re(`${START}(?:что|чего) (?:я не люблю|мне не нравится|я ненавижу|я терпеть не могу)$`)];
 
 const PROUD = [re(`${START}what (?:am i|have i been|was i) (?:(?:most|really) )*proud of$`), re(`${START}what (?:did i|have i) (?:achieved?|accomplish(?:ed)?)(?: (?:so far|in (?:my )?life))?$`), re(`${START}what (?:are|were) my (?:(?:biggest|greatest|main) )?(?:achievements|accomplishments|wins|successes)$`)];
 const PROUD_RU = [re(`${START}(?:чем я (?:(?:больше всего|могу) )*(?:горжусь|гордиться)|чего я (?:доби\\p{L}+|достиг\\p{L}*)|(?:какие )?(?:у меня |мои )?(?:главные )?(?:достижения|победы|успехи))$`)];
+// What I'm afraid of and what I regret: my own lines that say so, and when there are none, that in so many words.
+const FEARS = [re(`${START}what (?:am i|was i) (?:(?:most|really|so|always) )*(?:afraid|scared|frightened|terrified|worried|anxious|nervous)(?: (?:of|about))?(?: most| the most)?$`), re(`${START}what (?:are|is|were|was|'s|'re) my (?:(?:biggest|greatest|worst|deepest|main) )?(?:fears?|worr(?:y|ies))$`), re(`${START}what (?:scares|frightens|terrifies|worries) me(?: (?:the )?most)?$`), re(`${START}what do i (?:fear|worry about)(?: (?:the )?most)?$`)];
+const FEARS_RU = [re(`${START}(?:чего|кого) я (?:больше всего )?(?:боюсь|боялась|боялся)(?: больше всего)?$`), re(`${START}(?:что меня (?:больше всего )?(?:пугает|беспокоит|тревожит)|о чем я (?:больше всего )?(?:беспокоюсь|переживаю|тревожусь))$`), re(`${START}какие (?:у меня |мои )?(?:главные )?(?:страхи|тревоги)$`)];
+const REGRETS = [re(`${START}what (?:do|did) i (?:(?:really|most) )?regret(?: (?:the )?most)?$`), re(`${START}what (?:are|is|were|was|'s|'re) my (?:(?:biggest|greatest|worst|main) )?(?:regrets?|mistakes?)(?: in life)?$`), re(`${START}do i have (?:any )?regrets$`)];
+const REGRETS_RU = [re(`${START}о чем я (?:больше всего )?(?:жалею|сожалею)$`), re(`${START}какая (?:у меня |моя )?(?:(?:самая )?(?:большая|главная) )?ошибка$`), re(`${START}какие (?:у меня |мои )?(?:главные )?(?:ошибки|сожаления)$`)];
+const I_FEAR = /(?<!\p{L})(?:i(?:'m| am| was|'ve been) (?:(?:so|really|very|still|always|a bit|a little|kind of) )*(?:afraid|scared|terrified|worried|anxious|nervous)|i (?:fear|dread|worry)|(?:scares|worries|frightens|terrifies) me|my (?:(?:biggest|greatest) )?fear|(?:я |мне )(?:(?:очень|так|немного|всегда) )*(?:боюсь|боялась|боялся|страшно|волнуюсь|переживаю|тревожно)|меня пугает)(?!\p{L})/iu;
+const I_REGRET = /(?<!\p{L})(?:i (?:(?:really|still|deeply) )?regret|i wish i (?:had|hadn't|could have)|i should(?:n't)? have|my (?:(?:biggest|greatest|worst) )?(?:regret|mistake)|if only i|я (?:(?:очень|так) )?(?:жалею|сожалею)|жаль,? что я|зря я|моя ошибка)(?!\p{L})/iu;
+
 const GRATEFUL = [re(`${START}what (?:am i|should i be|can i be|do i have to be) (?:(?:most|really) )*(?:grateful|thankful|happy|glad) (?:for|about)$`)];
 const GRATEFUL_RU = [re(`${START}(?:за что|чему) я (?:(?:больше всего|могу быть) )*(?:благодар\\p{L}+|рад\\p{L}*)$`)];
 const FAVORITE = re(`${START}(?:(?:what|which|who)(?: is| are|'s|'re| was| were)? )?my (?:(?:most|all time) )?favou?rite (?<what>place|city|town|country|destination|trip|vacation|book|show|series|tv show|movie|film|person|friend|people)s?(?: (?:in the world|of all(?: time)?|to (?:go|visit|travel|be)))*$`);
@@ -158,7 +166,7 @@ const LOW_WITH_RU = re(`${START}(?:кому|с кем) я (?:обычно )?(?:�
 
 // ---------- what is counted ----------
 
-type Tools = { life: LeadLife; marks: Marks; russian: boolean; fine: (name: string) => boolean; calls: (name: string) => string };
+export type Tools = { life: LeadLife; marks: Marks; russian: boolean; fine: (name: string) => boolean; calls: (name: string) => string };
 const answered = (say: string, from: Extract<Reply, { kind: 'answer' }>['from'], more: Partial<Extract<Reply, { kind: 'answer' }>> = {}): Reply => ({ kind: 'answer', say: say.trim(), from, lines: [], rest: [], sure: true, apart: true, ...more });
 const nothing = (russian: boolean): Reply => ({ kind: 'unknown', why: russian ? 'Здесь об этом ничего не сказано.' : 'Nothing here says so.', rest: [], sure: true });
 const times = (n: number, russian: boolean) => (russian ? `${ru.thousandsRu(n)} ${ru.plural(n, 'раз', 'раза', 'раз')}` : count(n, 'time'));
@@ -396,6 +404,17 @@ const I_DISLIKE = /(?<!\p{L})(?:i (?:(?:really|still|just) )*(?:hate|can't stand
 const I_DID = /(?<!\p{L})(?:proud of (?!you)|proud|promot(?:ed|ion)|finally (?!friday|weekend|home)|graduat\p{L}+|passed (?:my|the) |i (?:did|made|built|finished|won|got) (?:it|the job|in)|got the job|(?:my|the) first (?!day|time)|can't believe (?:it|i)|горжусь (?!тобой)|наконец-?то|повысили|повышение|диплом|получилось|сдала?(?!\p{L}))/iu;
 const I_THANK = /(?<!\p{L})(?:grateful|thankful|blessed|lucky|благодар\p{L}+|повезло|счастье)/iu;
 
+/** "What am I afraid of?", "What do I regret?": my own lines that say so, as I wrote them. */
+function fears(said: string, tools: Tools): Reply | null {
+  const { russian } = tools;
+  const afraid = !!some(russian ? FEARS_RU : FEARS, said);
+  if (!afraid && !some(russian ? REGRETS_RU : REGRETS, said)) return null;
+  const lines = ownLines(tools, afraid ? I_FEAR : I_REGRET);
+  if (lines.length) return answered(russian ? 'Вот мои слова об этом, сначала последние.' : 'This is what I wrote about it, the latest first.', 'mine', { lines: lines.slice(0, 3), rest: lines.slice(3, 8) });
+  const why = russian ? (afraid ? 'Мои страхи здесь не записаны.' : 'Здесь не записано ничего, о чём я жалею.') : afraid ? 'I haven’t written here what I’m afraid of.' : 'I haven’t written here about anything I regret.';
+  return { kind: 'unknown', why, rest: [], sure: true };
+}
+
 /** "What am I proud of?", "What am I grateful for?": my own lines that say so, and for the second the glad ones too. */
 function proud(said: string, tools: Tools): Reply | null {
   const { russian } = tools;
@@ -409,7 +428,8 @@ function proud(said: string, tools: Tools): Reply | null {
   return answered(say, 'mine', { lines: lines.slice(0, 3), rest: lines.slice(3, 8) });
 }
 
-function ownLines({ life }: Tools, says: RegExp): Entry[] {
+/** My own lines that say something, the latest first: nothing hard, nothing from a time in care, nobody I keep out. */
+export function ownLines({ life }: Pick<Tools, 'life'>, says: RegExp): Entry[] {
   const seen = new Set<string>();
   return life.found.filter(({ day, kind, text }) => OWN.has(kind) && day.length === 10 && day <= life.today && text.length <= 300 && says.test(text.replace(/[’‘]/gu, "'")) && !HEAVY.test(text) && !careOf(life.mine, day) && mayMention(life.mine, text))
     .sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0)).filter(({ text }) => !seen.has(text) && !!seen.add(text));
@@ -560,11 +580,15 @@ function lowDays(said: string, tools: Tools): Reply | null {
 
 /** The answer to a question about myself, or null when it asks something else or nothing here can tell. `named` is the one person it
  * names, `typed` the question as I typed it. */
-export function aboutSelf(question: string, life: LeadLife, marks: Marks, named: () => string | null = () => null): Reply | null {
-  const russian = ru.isCyrillic(question);
-  const said = plainAsked(question);
+/** What the answers about me work with: who may be named, and what I call them. */
+export function toolsOf(life: LeadLife, marks: Marks, russian: boolean): Tools {
   const known = new Set(life.people.filter(({ name, group }) => !group && !name.startsWith('an unknown ') && !outOfTouch(marks, name)).map(({ name }) => name));
   const calls = (name: string) => { const short = shortName({ name, group: false }, life.people as Person[]); return russian ? ru.personRu(short) : short; };
-  const tools: Tools = { life, marks, russian, fine: (name) => known.has(name), calls };
-  return share(said, tools, named) ?? saidTo(said, tools) ?? laughs(said, tools) ?? aboutMe(said, question, tools, named) ?? likes(said, tools) ?? proud(said, tools) ?? favorite(said, tools) ?? writing(said, tools, named) ?? newPeople(said, tools) ?? lowDays(said, tools);
+  return { life, marks, russian, fine: (name) => known.has(name), calls };
+}
+
+export function aboutSelf(question: string, life: LeadLife, marks: Marks, named: () => string | null = () => null): Reply | null {
+  const said = plainAsked(question);
+  const tools = toolsOf(life, marks, ru.isCyrillic(question));
+  return share(said, tools, named) ?? saidTo(said, tools) ?? laughs(said, tools) ?? aboutMe(said, question, tools, named) ?? likes(said, tools) ?? proud(said, tools) ?? fears(said, tools) ?? favorite(said, tools) ?? writing(said, tools, named) ?? newPeople(said, tools) ?? lowDays(said, tools);
 }
