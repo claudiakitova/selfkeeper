@@ -9,7 +9,8 @@ macos-15 draws the page, and so does the system's own web view on macos-26 (runs
 
 TO GET A DRAWN PAGE ON macos-26, before Safari starts (it changes only Safari, not the web view in Selfkeeper's window):
     defaults write com.apple.Safari WebKitExperimentalUseGPUProcessForDOMRenderingEnabled -bool true
-and give Safari 9 seconds for its first start. The same name with WebKitDebug in front does nothing.
+Safari's very first start there can take more than 10 seconds: start it once before the test, or wait until the page's title is in its
+window instead of counting seconds. The same setting with WebKitDebug instead of WebKitExperimental does nothing.
 """
 import os
 import re
