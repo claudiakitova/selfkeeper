@@ -40,7 +40,9 @@ jobs:
             -DWITH_OPENJPEG=OFF -DWITH_JASPER=OFF -DWITH_WEBP=OFF -DWITH_TIFF=OFF
             -DBUILD_JPEG=ON -DBUILD_PNG=ON -DBUILD_ZLIB=ON -DBUILD_PROTOBUF=ON
             -DBUILD_TESTS=OFF -DBUILD_PERF_TESTS=OFF -DBUILD_opencv_apps=OFF
-        run: python -m pip wheel --no-deps --no-binary opencv-python-headless opencv-python-headless==$OPENCV -w wheels
+        run: |  # its own list of tools takes the newest scikit-build, and 1.0 doesn't work with it
+          python -m pip install scikit-build==0.18.1 "setuptools<70" wheel numpy==2.0.2 packaging ninja
+          python -m pip wheel --no-deps --no-build-isolation --no-binary opencv-python-headless opencv-python-headless==$OPENCV -w wheels
       - uses: actions/upload-artifact@v4
         with:
           name: opencv-no-video
