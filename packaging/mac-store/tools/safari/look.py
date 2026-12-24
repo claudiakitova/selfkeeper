@@ -2,6 +2,11 @@
 counts the dark pixels where the text should be.
 
     python packaging/mac-store/tools/safari/look.py pictures    # needs pillow, pyobjc-framework-Quartz, pyobjc-framework-ApplicationServices
+
+FOUND (run 51670558039, macOS 26.7.3 with Safari 27.2): on GitHub's Mac, Safari draws the background and the scroll bar of a page and
+no text at all, also on a page of plain lines without any style, in front of everything, after a minute. So the page isn't at fault,
+that Mac's Safari is. Selfkeeper's own window draws its text there. Don't take pictures of Safari on macos-26 as it is.
+flags.py looks for a way to make it draw.
 """
 import os
 import re
