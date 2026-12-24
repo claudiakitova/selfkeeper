@@ -13,14 +13,14 @@ const fold = (word: string) => casefold(word).replace(/ё/gu, 'е');
 const isCapital = (word: string) => /^\p{Lu}/u.test(word);
 
 type Case = 'nom' | 'gen' | 'dat' | 'acc' | 'ins';
-const CASES: Case[] = ['nom', 'gen', 'dat', 'acc', 'ins'];
+export const CASES: readonly Case[] = ['nom', 'gen', 'dat', 'acc', 'ins'];
 
 /** One person as a line may name them: their first name and the other names I call them, in each Russian case; their
  * other names; the family words among them, which may be somebody else's ("Leo's dad"). */
 export type Them = Record<Case, Set<string>> & { last: Set<string>; kin: Set<string>; small: Set<string>; full: boolean };
 
 /** Names whose Russian cases drop a vowel: Павел, Павла. */
-const DROPS = new Map([['павел', 'павл'], ['лев', 'льв'], ['отец', 'отц']]);
+export const DROPS = new Map([['павел', 'павл'], ['лев', 'льв'], ['отец', 'отц']]);
 
 /** The Russian cases of one name or family word, every way they may be written; a name in Latin letters stays as it is. */
 function casesOf(word: string): Record<Case, string[]> {
@@ -152,12 +152,15 @@ export const formsOf = (who: Them): string[] => [...new Set([...CASES.flatMap((o
 const AFTER_LOST = /^(?:today|yesterday|to|last|this|on|in|too|when|after|at|and|so)$/u;
 
 /** Whether a line says that they died: "Dad died", "Dad's funeral", "we lost Dad", «папа умер», «похороны дяди Коли». */
-export function saysDied(text: string, who: Them): boolean {
+export const saysDied = (text: string, who: Them): boolean => deathIn(text)?.(who) ?? false;
+
+/** The same for a line that is asked about many people: it is taken apart once. Null when it tells of no death. */
+export function deathIn(text: string): ((who: Them) => boolean) | null {
   const low = text.toLowerCase();
-  if (!DEATHS.some((word) => low.includes(word))) return false;
-  return pieces(text).some((clause) => {
-    if (UNREAL.test(clause) || JOKED.test(clause)) return false;
-    const t = tokens(clause);
+  if (!DEATHS.some((word) => low.includes(word))) return null;
+  const clauses = pieces(text).filter((clause) => !UNREAL.test(clause) && !JOKED.test(clause)).map(tokens);
+  if (!clauses.length) return null;
+  return (who) => clauses.some((t) => {
     return t.some((one, i) => {
       if (one.w === 'died' || (one.w === 'passed' && t[i + 1]?.w === 'away')) {
         const at = subject(t, i);

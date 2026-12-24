@@ -216,7 +216,7 @@ export function dueSoon(due: RawDue[], now: number): RawEvent[] {
  * nothing, and their numbers. */
 export type RawContact = { name: string; born: number[]; phones: string[] };
 /** What is kept of a contact: the birthday as the last day it came around, or null, and the numbers. */
-export type PhoneContact = [name: string, born: string | null, phones: string[]];
+export type PhoneContact = [name: string, born: string | null, phones: string[], bornIn?: number];
 
 /** The last day a birthday came around, up to today; February 29 only in a year that has it. Null for no real day. */
 export function lastBirthday(month: number, day: number, today: string): string | null {
@@ -234,7 +234,9 @@ export function contactsKept(raw: RawContact[], today: string): PhoneContact[] {
     const said = squash(name);
     const day = born.length === 3 ? lastBirthday(born[1], born[2], today) : null;
     const numbers = [...new Set(phones.map(squash).filter(Boolean))];
-    return said && (day || numbers.length) ? [[said, day, numbers]] : [];
+    if (!said || !(day || numbers.length)) return [];
+    // a birthday without its year has 0 there, or 1604 on an iPhone
+    return [day && born[0] >= 1900 && born[0] <= Number(today.slice(0, 4)) ? [said, day, numbers, born[0]] : [said, day, numbers]];
   });
 }
 
@@ -251,6 +253,21 @@ export function calendarDays(raw: RawEvent[], today: string): PhoneEvent[] {
     if (day <= today) out.push([day, title, event.calendar, event.repeats]);
   }
   return byDay(out);
+}
+
+/** What my calendar has after today, for My 2027: each event once, on its first day. One that comes back every week says nothing
+ * about a year; a birthday or an anniversary is told with the others (coming.ts). */
+export function eventsAhead(raw: RawEvent[], today: string): [day: string, title: string, calendar: string][] {
+  const seen = new Set<string>();
+  return raw
+    .flatMap((event): [string, string, string][] => {
+      const [day, title] = [localDay(event.from), squash(event.title)];
+      const key = `${day} ${casefold(title)}`;
+      if (!title || event.repeats || day <= today || seen.has(key)) return [];
+      seen.add(key);
+      return [[day, title, event.calendar]];
+    })
+    .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
 }
 
 /** What was kept with what the calendar has now. An iPhone can be set to show only the last months of a calendar: what is
@@ -380,20 +397,22 @@ export function withPhone(files: FileLife, { health, events, done = [], contacts
 
   // of my contacts only the people I have messages with: a dentist's birthday isn't part of my life
   const born = new Map(files.born);
+  const bornIn = new Map(files.bornIn);
   const phones = new Map(files.phones);
   if (contacts.length) {
     const people = new Map([...files.people.keys()].map((name) => [casefold(name), name]));
-    for (const [name, day, numbers] of contacts) {
+    for (const [name, day, numbers, year] of contacts) {
       const person = people.get(casefold(name));
       if (!person) continue;
       if (day && !born.has(person)) {
         born.set(person, day);
         read.set(BIRTHDAYS, (read.get(BIRTHDAYS) ?? 0) + 1);
       }
+      if (year) bornIn.set(person, year);
       if (numbers.length) phones.set(person, [...new Set([...(phones.get(person) ?? []), ...numbers])]);
     }
   }
-  return Object.assign(Object.create(Object.getPrototypeOf(files)) as FileLife, files, { read, sleep, steps, moods, periods, calendar, itself, did, born, phones });
+  return Object.assign(Object.create(Object.getPrototypeOf(files)) as FileLife, files, { read, sleep, steps, moods, periods, calendar, itself, did, born, bornIn, phones });
 }
 
 // ---------- Today ----------

@@ -23,10 +23,11 @@ import { moodSaid, moodsOf } from './moods.ts';
 import { firstOf, wordOf } from './names.ts';
 import { calledNames, phoneOf, theirWords, warmth } from './people.ts';
 import { theirDay, type TheirDay } from './theirday.ts';
-import type { Coming } from './today.ts';
+import type { Sure } from './coming.ts';
+import type { ToCome } from './future.ts';
 import type { KeptKind } from './me.ts';
 import { aboutTheApp, asksForHelpNow, whatTheyHad } from './theapp.ts';
-import type { Ahead, Ends, Guess, KeptSoFar } from './ahead.ts';
+import type { Ahead, Ends, Guess } from './ahead.ts';
 import { readSaid } from './said.ts';
 import type { Pair } from './twin.ts';
 import { kinOf, kinWords } from './kin.ts';
@@ -65,18 +66,18 @@ export type LeadLife = {
   /** what I wrote to each of them, worked out when a question asks for it (said.ts: wroteToThem) */
   toThem?: () => Pair[];
   /** my digital self's guesses about the year ahead, worked out when a question asks for them (future.ts) */
-  guessed?: (year?: number | null) => Ahead;
+  guessed?: () => Ahead;
   /** the same about one month still to come: "2027-02" */
   guessedAt?: (month: string) => Guess[];
-  /** birthdays and anniversaries between two days still to come (today.ts: upcoming), no plans among them */
-  coming?: (from: string, until: string) => Coming[];
+  /** the dates between two days still to come that my data already knows (coming.ts), without my plans, which are lines */
+  coming?: (from: string, until: string) => Sure[];
+  /** what the questions to offer about the year that comes are made from (future.ts: futureQuestions) */
+  toCome?: () => ToCome;
   /** what I was already told when I asked for something I forgot (known.ts: forgotten) */
   told?: Told;
   /** the day the guesses start from, when it isn't today (ahead.ts: guessingDay) */
   guessFrom?: string;
-  /** how the guesses I kept went so far (ahead.ts: keptSoFar), worked out when a question asks for it */
-  came?: () => KeptSoFar | null;
-  /** the months my digital self didn't see coming, of these months or of all (surprise.ts) */
+  /** the months that stand out from the ones before them, of these months or of all (surprise.ts) */
   surprised?: (from?: string, until?: string) => Surprise[];
   /** what it would have said about the last month and the last year that are over (lookback.ts) */
   back?: () => LookedBack | null;
@@ -99,7 +100,7 @@ export type LeadLife = {
 export type From = 'note' | 'diary' | 'post' | 'mine' | 'chats' | 'counted' | 'trips' | 'calendar' | 'contacts' | 'work' | 'photos' | 'data' | 'guess' | 'app';
 
 /** The pages an answer can open. */
-export type Page = 'ahead' | 'bet' | 'kept' | 'more' | 'settings' | 'hard' | 'well' | 'story';
+export type Page = 'ahead' | 'kept' | 'more' | 'settings' | 'hard' | 'well' | 'story';
 
 /** A line someone wrote me, with who and when: the day they wrote, or the day I answered, marked so (theirday.ts). */
 export type Quote = TheirDay & { who: string; said: string };
@@ -111,7 +112,7 @@ export type Reply =
    * sentence when the answer is a part of it. `tell` is a question I can answer right here (the question card's id).
    * `sure`: from my own words and marks, so the phone's AI doesn't write over it; `titles`: it counts the books and
    * shows with no date too, so no card about them follows. `fair`: how often
-   * such a guess was right before; `open`: the page that says more: my year ahead, my steps bet, what is kept, Add to my
+   * such a guess was right before; `open`: the page that says more: my dates to come, what is kept, Add to my
    * digital self, Settings; `day`: the day it told, to open its page; `plan`: a day to come, to write a plan down. `offer`: questions to try follow it; `urgent`: the way to a person comes first (theapp.ts). */
   | { kind: 'answer'; say: string; from: From; lines: Entry[]; rest: Entry[]; full?: string; tell?: string; sure?: true; titles?: true; /** its line is from another time than the question names, and it says so */ otherTime?: true; fair?: string; open?: Page; day?: string; plan?: string; /** what the plan's note is called */ planned?: string; /** the phone's own AI put it into words */ worded?: true; offer?: true; urgent?: true; /** its first sentence is large, the rest is text */ apart?: true; /** a month or a year of mine to open: "2026-05", "2026" */ see?: string }
   /** nothing close enough: "I don't know yet", why, and what came close. `tell`: as above. `plan`: a day or a month with

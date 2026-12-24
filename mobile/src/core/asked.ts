@@ -5,13 +5,16 @@
 import { aboutLines, bornYear, draftAbout, fileNotes, myPeopleList, type AboutLine, type Slot } from './about.ts';
 import { answer, asking, outOfTouch, timesIn, type Answer, type Entry, type Marks } from './ask.ts';
 import { birthdayTold } from './answers.ts';
-import { aheadNow, keptSoFar, lookAtMonth, monthly, yearAhead, yearShown, type Ahead, type Ends, type Guess } from './ahead.ts';
+import { theirAge } from './ages.ts';
+import { lookAhead, lookAtMonth, monthly, type Ahead, type Ends, type Guess } from './ahead.ts';
 import { whatChanged } from './changed.ts';
+import { sureDates, yearComing, type Ahead as InCalendar, type Known } from './coming.ts';
 import { danger, hurtBy, tells } from './danger.ts';
+import { MONTH_NAMES } from './dates.ts';
 import { aboutDark, unnamed, whoIsHe } from './dark.ts';
 import { daysWithSomething, dayView } from './day.ts';
 import { direct } from './direct.ts';
-import { aboutFuture, elsewhere } from './future.ts';
+import { aboutFuture, elsewhere, type Soon, type ToCome } from './future.ts';
 import { ageThen, titlesOf } from './known.ts';
 import { hardNews, heavyDay, help, lead, leadAtOnce, type LeadLife, type Reply } from './lead.ts';
 import type { Life, Note } from './life.ts';
@@ -23,12 +26,13 @@ import { marksOf, ownRecords, withOwn } from './mywords.ts';
 import { askLife } from './questions.ts';
 import { chatStarts } from './newer.ts';
 import type { FileLife } from './readers.ts';
-import { myMessages, wroteToMe, wroteToThem } from './said.ts';
+import { wroteToMe, wroteToThem } from './said.ts';
 import { aboutPlans } from './plan.ts';
 import { aboutSelf } from './self.ts';
 import { aboutSurprises, holdUp, surprises } from './surprise.ts';
 import { aboutDay, aboutDayToCome, notThatDay, reminder, saysDay, thatDay } from './theday.ts';
-import { cutOff, upcoming } from './today.ts';
+import { cutOff } from './today.ts';
+import type { ToldHome } from './places.ts';
 import type { Pair } from './twin.ts';
 import { aboutUsual } from './usual.ts';
 import { well, withMarks, type Well } from './well.ts';
@@ -49,6 +53,9 @@ export type Asks = {
   guessFrom?: string;
   /** how far my chats go with each person (newer.ts: chatEnds) */
   ends?: Ends;
+  /** the homes I typed, and what is still to come in the phone's calendar, for the dates I already know (coming.ts) */
+  homes?: ToldHome[];
+  events?: InCalendar[];
   /** where a photo was taken, when it's known: a question about a day says it */
   placeOf?: (id: string) => string | null | undefined;
 };
@@ -73,7 +80,7 @@ function inRussianToo(line: AboutLine, life: Life, mine: Mine, today: string): s
 }
 
 /** Everything the first answer needs, from my life and what I typed. */
-export function lifeToAsk({ life, files, notes, mine, today, name, records, pairs, guessFrom = today, ends = null, placeOf = () => null }: Asks): LeadLife {
+export function lifeToAsk({ life, files, notes, mine, today, name, records, pairs, guessFrom = today, ends = null, homes, events, placeOf = () => null }: Asks): LeadLife {
   const firsts = new Map(life.people.map((person) => [person.name, person.first]));
   const own = ownRecords(mine, askLife(life), (one) => firsts.get(one), today, files);
   // what I typed about myself comes before what my data says
@@ -81,16 +88,13 @@ export function lifeToAsk({ life, files, notes, mine, today, name, records, pair
   // a line my data drafted long ago is said with its time: "In August 2025 I lived in Berlin."
   const say = (line: AboutLine) => (line.mine ? line.text : (drafts[line.slot as Slot]?.then ?? line.text));
   const lines = aboutLines(drafts, mine).sort((a, b) => Number(!!b.mine) - Number(!!a.mine));
-  // the same guesses as on My year ahead: the ones I kept, or new ones, worked out once; and about any other month I ask
-  // for. From July on there are two years to ask about, this one when I kept it, and the next
-  const byYear = new Map<string, Ahead>();
+  // the dates I already know, and the guesses, which are worked out once, and only when a question asks for one
+  const known: Known = { life, files, mine, today, ends, homes, events };
+  const born = bornYear(mine, [...notes, ...fileNotes(files)]);
+  let year: Ahead | undefined;
+  let next: ToCome | undefined;
   let toThem: Pair[] | null = null;
-  const guessed = (asked?: number | null) => {
-    const year = String(asked) === yearAhead(guessFrom) ? String(asked) : yearShown(mine, guessFrom);
-    const ahead = byYear.get(year) ?? aheadNow(life, files, mine, guessFrom, ends, year);
-    byYear.set(year, ahead);
-    return ahead;
-  };
+  const guessed = () => (year ??= lookAhead(life, files, mine, guessFrom, ends));
   let looked: LookedBack | null | undefined;
   let months: Well | null | undefined;
   const byMonth = new Map<string, Guess[]>();
@@ -105,9 +109,9 @@ export function lifeToAsk({ life, files, notes, mine, today, name, records, pair
   return {
     guessed,
     guessedAt,
-    coming: (from, until) => upcoming(life, from, Infinity, myMessages(files), files.me, undefined, mine, until).filter(({ plan }) => !plan),
+    coming: (from, until) => sureDates(known, from, until, born).filter(({ kind }) => kind !== 'plan'),
+    toCome: () => (next ??= toCome(known, guessFrom)),
     guessFrom,
-    came: () => keptSoFar(mine, life, files, guessFrom, ends),
     back: () => (looked === undefined ? (looked = lookBack(life, files, mine, guessFrom, ends)) : looked),
     kept: () => keptKinds(life),
     well: () => {
@@ -135,8 +139,14 @@ export function lifeToAsk({ life, files, notes, mine, today, name, records, pair
     theirs: wroteToMe(pairs, files.said),
     toThem: () => (toThem ??= wroteToThem(pairs, files.said)),
     titles: titlesOf(files, mine),
-    me: { name, born: bornYear(mine, [...notes, ...fileNotes(files)]), lines: lines.map(say), linesRu: lines.map((line) => (line.mine ? line.text : (inRussianToo({ ...line, text: say(line) }, life, mine, today) ?? say(line)))), guessed: !lines.slice(0, 3).every((line) => line.mine) },
+    me: { name, born, lines: lines.map(say), linesRu: lines.map((line) => (line.mine ? line.text : (inRussianToo({ ...line, text: say(line) }, life, mine, today) ?? say(line)))), guessed: !lines.slice(0, 3).every((line) => line.mine) },
   };
+}
+
+/** What the questions about the year that comes are made from. */
+export function toCome(known: Known, guessFrom: string): ToCome {
+  const year = yearComing(known.today);
+  return { year, dates: sureDates(known, `${year}-01-01`, `${year}-12-31`), unusual: surprises(known.life, known.files, known.mine, guessFrom).length > 0 };
 }
 
 /** What a question was about, for the next one to point at: its place, and its person when it names one. */
@@ -192,6 +202,7 @@ const FREE = /^(?:(?:so|and|but|well)\s+)*am\s+i\s+(?:free|busy|available)\s+(?=
 const FREE_RU = /^(?:(?:а|и|ну)\s+)*я\s+(?:свобод(?:на|ен)|занят(?:а)?)\s+(?=\p{L}[^?]*\?)/iu;
 /** Other words for what the app answers: "What music do I like?" is what I listen to, "What is my personality?" who I am. */
 const SAME_AS: [RegExp, string][] = [
+  [/^(?:(?:so|and|but|well)\s+)*how\s+many\s+years\s+have\s+(i|we)\s+(known|been)(?!\p{L})/iu, 'How long have $1 $2'],
   [/^(?:(?:so|and|but|well)\s+)*what\s+(?:(?:kind|sort|type)s?\s+of\s+)?(?:music|bands?|artists?|singers?|songs?)\s+(do|did)\s+i\s+(?:(?:really|usually|still)\s+)*(?:like|love|enjoy|prefer)(?:\s+(?:the\s+)?(?:most|best))?(?!\p{L})/iu, 'What $1 I listen to'],
   [/^(?:(?:а|и|ну)\s+)*(?:как(?:ую|ая|ие|ой)\s+(?:музык[уа]|групп[ыау]|исполнител[иейь]+|песни)\s+(?:я\s+(?:(?:больше|чаще)\s+всего\s+)?(?:люблю|слушаю|предпочитаю)|мне\s+(?:больше\s+всего\s+)?нрав(?:ится|ятся))|(?:что|кого)\s+я\s+(?:(?:(?:больше|чаще)\s+всего|обычно)\s+)?слушаю|(?:кто|как(?:ой|ая))\s+(?:у\s+меня\s+)?мо(?:й|я)\s+любим(?:ый|ая)\s+(?:исполнитель|певец|певица|группа|музыкант))(?:\s+(?:больше|чаще)\s+всего)?(?!\p{L})/iu, 'Какая моя любимая музыка'],
   [/^(?:(?:so|and|but|well)\s+)*what(?:\s+(?:is|are)|['’]?s)\s+my\s+(?:personality|character)(?:\s+like)?(?!\p{L})/iu, 'Who am I'],
@@ -263,6 +274,15 @@ async function whenNotWhy(question: string, at: LeadLife): Promise<Awaited<Retur
   return last.reply.kind === 'answer' ? { ...last, reply: { ...last.reply, say: `${first} ${last.reply.say}`, sure: true, apart: true } } : null;
 }
 
+/** What a month or a season still to come was like in other years, as "What do I usually do in January?" has it (usual.ts). */
+function sameTime(soon: Soon, russian: boolean, at: LeadLife, marks: Marks): Reply | null {
+  const [, season] = /^(?:the )?(spring|summer|fall|winter)(?= )/u.exec(soon.en) ?? [];
+  if (!soon.month || (soon.part && !season)) return null;
+  const month = Number(soon.month.slice(5)) - 1;
+  const when = season ? (russian ? { spring: 'весной', summer: 'летом', fall: 'осенью', winter: 'зимой' }[season] : season) : russian ? `в ${ru.IN_MONTHS[month]}` : MONTH_NAMES[month];
+  return aboutUsual(russian ? `Что я обычно делаю ${when}?` : `What do I usually do in ${when}?`, at, marks);
+}
+
 const NOTHING = /^(?:Nothing here says so|Здесь об этом ничего не сказано)\.$/u;
 
 /** The answer to a question with no AI, and what is said first. `before` is the question asked just before it. `meant` is the question with the names as my chats have
@@ -294,13 +314,13 @@ async function answerTo(question: string, at: LeadLife, before?: string): Promis
   const meant = asMeant(before ? pointing(typed, about(before, at)) : typed, at.people, at.mine);
   const person = () => about(meant, at).person;
   const ahead = () => {
-    const guess = aboutFuture(meant, at, marks, person);
-    // New Year's Eve with no guess about it: what it was like before
-    const before = guess?.kind === 'unknown' ? aboutDayToCome(meant, at, marks, person, true) : null;
-    return before?.kind === 'answer' ? before : guess;
+    const said = aboutFuture(meant, at, marks, person, (soon) => sameTime(soon, ru.isCyrillic(meant), at, marks));
+    // nothing is known about New Year's Eve: what it was like before
+    const before = said?.kind === 'unknown' ? aboutDayToCome(meant, at, marks, person, true) : null;
+    return before?.kind === 'answer' ? before : said;
   };
   // the note is called what I typed, not by the names in my chats
-  const reply = leadAtOnce(meant, at, marks) ?? aboutPlans(meant, at, marks, person) ?? aboutSelf(meant, at, marks, person) ?? aboutDark(meant, at, marks) ?? (person() ? null : whoIsHe(meant)) ?? aboutUsual(meant, at, marks) ?? reminder(question, at.today) ?? aboutSurprises(meant, at) ?? whatChanged(meant, at, marks) ?? aboutDayToCome(meant, at, marks, person) ?? ahead() ?? aboutDay(meant, at, marks, person);
+  const reply = leadAtOnce(meant, at, marks) ?? aboutPlans(meant, at, marks, person) ?? aboutSelf(meant, at, marks, person) ?? aboutDark(meant, at, marks) ?? (person() ? null : whoIsHe(meant)) ?? aboutUsual(meant, at, marks) ?? reminder(question, at.today) ?? aboutSurprises(meant, at) ?? whatChanged(meant, at, marks) ?? theirAge(meant, at, marks, person) ?? aboutDayToCome(meant, at, marks, person) ?? ahead() ?? aboutDay(meant, at, marks, person);
   if (reply) return { meant, matches: { kind: 'nothing' }, reply };
   const matches = await answer(at.found, meant, undefined, Infinity, 30, at.today, marks);
   const said_ = lead(matches, meant, at, marks);

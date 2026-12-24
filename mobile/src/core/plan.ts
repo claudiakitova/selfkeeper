@@ -8,8 +8,9 @@
 
 import { outOfTouch, type Entry, type Marks } from './ask.ts';
 import { careOf } from './chapters.ts';
-import { addDays, count, joined, MONTH_NAMES, monthTitle, thousands, when } from './dates.ts';
-import { certain, planned, soonAsked, yearAsked, type Soon } from './future.ts';
+import { saidDates } from './coming.ts';
+import { addDays, count, joined, MONTH_NAMES, monthsNamed, monthTitle, thousands, when } from './dates.ts';
+import { planned, soonAsked, yearAsked, type Soon } from './future.ts';
 import { hurts } from './gentle.ts';
 import { glad } from './good.ts';
 import { goesWith, type Goes } from './helps.ts';
@@ -243,14 +244,14 @@ function whatToDo(said: string, tools: Tools): Reply | null {
   const time = timeOf(found) || (asks ? '' : russian ? 'сегодня' : 'today');
   if (!time) return null;
   const told = aboutDayToCome(russian ? `Что я буду делать ${time}?` : `What will I do ${time}?`, life, marks, () => null, true);
-  if (told?.kind === 'answer' && told.from !== 'guess') return told; // what I wrote down for that day, or how it usually goes
-  const day = told?.kind === 'unknown' || told?.kind === 'answer' ? told.plan : undefined; // "on Friday": a day with nothing on it yet
+  if (told?.kind === 'answer') return told; // what I wrote down for that day, or how it usually goes
+  const day = told?.kind === 'unknown' ? told.plan : undefined; // "on Friday": a day with nothing on it yet
   const soon = soonAsked(russian ? `что буду делать ${time}` : `what will i do ${time}`, life.today) ?? (day ? { from: day, until: day, en: when(day), ru: ru.date(when(day)), month: null } : null);
   if (!soon) return told ?? wholeYear(said, time, tools);
   const lines = planned(life, null, soon);
   if (lines.length) return answered(russian ? `Вот что записано на ${soon.ru}.` : `This is what I wrote down for ${soon.en}.`, 'mine', { lines });
   const none = russian ? `На ${soon.ru} пока ничего не записано.` : `Nothing is written down for ${soon.en} yet.`;
-  const sure = certain(life.coming?.(soon.from, soon.until) ?? [], russian);
+  const sure = saidDates(life.coming?.(soon.from, soon.until) ?? [], russian, { most: 2, more: false });
   const idea = soon.month ? thisTimeBefore(soon, tools) : fromAGoodDay(soon, tools);
   if (!idea) return { kind: 'unknown', why: said_([none, sure]), rest: [], sure: true, plan: soon.from };
   return answered(said_([none, sure, idea]), 'mine', { plan: soon.from });
@@ -260,7 +261,7 @@ function whatToDo(said: string, tools: Tools): Reply | null {
 function wholeYear(said: string, time: string, tools: Tools): Reply | null {
   const { life, russian } = tools;
   const now = Number(life.today.slice(0, 4));
-  // "my year" in November and December is the one that comes, as on My year ahead
+  // "my year" in November and December is the one that comes, as on its own page
   const year = yearAsked(time, life.today) ?? (/(?<!\p{L})(?:year|год)(?!\p{L})/u.test(time) && !/(?:this|last)|эт\p{L}+|прошл/u.test(time) ? (monthOf(life.today) >= 11 ? now + 1 : now) : null);
   if (year === null || year < now) return null;
   const plan = year > now ? `${year}-01-01` : addDays(life.today, 1);
@@ -297,7 +298,7 @@ function thisTimeBefore(soon: Soon, tools: Tools): string | null {
   if (trips.length) {
     const to = trips.reverse().map((trip) => (russian ? `${ru.inWords(trip.places.slice(0, 2).map(ru.placeRu))} (${trip.start.slice(0, 4)})` : `${joined(trip.places.slice(0, 2))} (${trip.start.slice(0, 4)})`));
     if (russian) return `Поездки в это время в другие годы: ${to.join('; ')}.`;
-    return `${season ? `In other ${season === 'fall' ? 'falls' : `${season}s`}` : soon.part ? 'In these months of other years' : `In other ${MONTH_NAMES[monthOf(soon.from) - 1]}s`} I went to ${joined(to)}.`;
+    return `${season ? `In other ${season === 'fall' ? 'falls' : `${season}s`}` : soon.part ? 'In these months of other years' : `In other ${monthsNamed(MONTH_NAMES[monthOf(soon.from) - 1])}`} I went to ${joined(to)}.`;
   }
   const good = goodDay(tools, false, monthOf(soon.from));
   if (!good || !months.has(monthOf(good.day))) return null;

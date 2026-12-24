@@ -134,6 +134,7 @@ export class FileLife {
   steps = new Map<string, Counter>(); // month → day → steps
   did = new Map<string, [string, string, string][]>(); // month → (day, 'workout', 'reminder' or 'call', what): from this phone (phone.ts), and calls from a computer
   born = new Map<string, string>(); // person → the last day their birthday came around, from my contacts (phone.ts)
+  bornIn = new Map<string, number>(); // person → the year they were born, when my contacts have it (phone.ts)
   phones = new Map<string, string[]>(); // person → their numbers in my contacts (phone.ts)
   read: Counter = new Map(); // what was read
   skipped: Counter = new Map(); // why something wasn't
