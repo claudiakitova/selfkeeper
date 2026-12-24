@@ -9,6 +9,16 @@ on:
   push:
     branches: [mac-app-store]
     tags: ["mac-store-*"]
+    paths:  # what the app is made from; GitHub doesn't look at this list for tags
+      - ".github/workflows/mac-store.yml"
+      - "packaging/mac-store/build*"
+      - "packaging/mac-store/entitlements.plist"
+      - "packaging/mac-store/no_private_calls.py"
+      - "packaging/mac-store/probe.py"
+      - "packaging/mac-store/folders.py"
+      - "packaging/mac-store/photos.py"
+      - "toolkit/**"
+      - "pyproject.toml"
   workflow_dispatch:
 
 permissions:
