@@ -280,6 +280,7 @@ for (const [group, kinds] of [
     ['mood', 'diary'],
   ],
   ['work worked working job jobs hours busy работала работал работать работа', ['LinkedIn', 'time']],
+  ['уволился уволилась уволиться уволили', ['LinkedIn']],
   ['photo photos picture pictures фото фотография фотографии фотка снимок снимки', ['photos']],
   ['note notes заметка заметок записала записал', ['my note', 'Keep note']],
   ['search searched google googled искала искал гуглила гуглил', ['searches']],
@@ -434,6 +435,9 @@ const EVERYDAY_DATES: [string, RegExp][] = (
     ['since last', `${B}с\\s+прошл(?:ого|ой)\\s+(год(?=а)|месяц(?=а)|недел(?=и)|зим(?=ы)|весн(?=ы)|лет(?=а)|осен(?=и)|${OF_MONTHS_RU})${W}?${E}`], // с прошлого лета
     ['after', `${B}after\\s+${YEAR}${E}`], // after 2022: from 2023 on
     ['after', `${B}после\\s+${YEAR_RU}${E}`],
+    ['year before', `${B}(?:in\\s+)?(?:the\\s+)?year\\s+before\\s+${YEAR}${E}`], // the year before 2023
+    ['before', `${B}(?:before|until|till|prior\\s+to)\\s+(?:(${MONTHS_SAID}),?\\s+(?:of\\s+)?)?${YEAR}${E}`], // before 2023: up to 2022
+    ['before', `${B}до\\s+(?:(${OF_MONTHS_RU})\\s+)?${YEAR_RU}${E}`], // до мая 2023 года
     ['decade', `${B}(?:in\\s+)?(?:the\\s+)?((?:19|20)[0-9]0)['’]?s${E}`], // in the 2010s
     ['decade', `${B}(?:в\\s+)?((?:19|20)[0-9]0)-?(?:е|х|ые|ых)(?:\\s+год(?:ы|ах|ов))?${E}`], // в 2010-х
     ['holiday year', `${B}${HOLIDAY}\\s+(?:of\\s+)?((?:19|20)[0-9]{2})${E}`], // Christmas 2023
@@ -611,6 +615,12 @@ function everydayDates(lowered: string, today?: string): { spans: [string, strin
     } else if (kind === 'after') {
       if (Number(one) >= Math.floor(now / 12)) return whole;
       spans.push([Number(one) * 12 + 12, now]);
+    } else if (kind === 'year before') {
+      spans.push([Number(one) * 12 - 12, Number(one) * 12 - 1]);
+    } else if (kind === 'before') {
+      const end = Number(two) * 12 + (one ? monthNamed(one) : 1) - 2;
+      if (end > now) return whole;
+      spans.push([ru.BEGINNING, end]);
     } else if (kind === 'decade') {
       spans.push([Number(one) * 12, Number(one) * 12 + 119]);
     } else if (kind === 'holiday year') {
@@ -766,7 +776,9 @@ function around(found: Entry[], scored: Scored[], anchors = 1, each = 8, events:
   const best = new Map<Entry, Scored>(scored.map((item) => [item.entry, item]));
   let count = scored.length;
   const dated = scored.filter((item) => item.entry.day.length >= 7);
-  const pointed = dated.filter((item) => events.has(item.entry.kind) && EVENTS.includes(item.entry.kind));
+  // the newest of steps that fit as well as each other: "why did I leave my job" is about the last one
+  const pointed = dated.filter((item) => events.has(item.entry.kind) && EVENTS.includes(item.entry.kind))
+    .sort((a, b) => a.score - b.score || monthNumber(b.entry.day) - monthNumber(a.entry.day));
   const byDay = (a: Entry, b: Entry) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0);
   const months = (pointed.length ? pointed : dated).slice(0, anchors).map((anchor) => monthNumber(anchor.entry.day));
   for (const anchor of (pointed.length ? pointed : dated).slice(0, anchors)) {
@@ -934,7 +946,8 @@ export function timesIn(question: string, today?: string): { times: Time[]; vagu
   for (const [first, last] of spans.map(([start, end]) => [monthNumber(start), monthNumber(end)])) {
     const [from, until] = [Math.floor(first / 12), Math.floor(last / 12)];
     let label: string;
-    if (first % 12 === 0 && last % 12 === 11) label = from === until ? String(from) : `${from} to ${until}`; // whole years
+    if (first === ru.BEGINNING) label = `before ${(last + 1) % 12 ? month(last + 1) : (last + 1) / 12}`;
+    else if (first % 12 === 0 && last % 12 === 11) label = from === until ? String(from) : `${from} to ${until}`; // whole years
     else if (first === last) label = month(first);
     else if (from === until) label = `${MONTH_NAMES[first % 12]} to ${month(last)}`;
     else label = `${month(first)} to ${month(last)}`;

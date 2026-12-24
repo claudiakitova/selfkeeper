@@ -791,9 +791,19 @@ const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'O
 /** "A", "A и B", "A, B и C". */
 export const inWords = (items: string[]) => (items.length === 1 ? items[0] : `${items.slice(0, -1).join(', ')} и ${items[items.length - 1]}`);
 
+/** The first month of a time that is only "before 2023": earlier than anything I have (words.py: BEGINNING). */
+export const BEGINNING = 1900 * 12;
+
+/** A time with no beginning, up to its last month (words.py: up_to): "до 2023 года", "до мая 2023 года". */
+function upTo(last: number): string {
+  const [year, month] = [Math.floor((last + 1) / 12), (last + 1) % 12];
+  return month ? `до ${OF_MONTHS[month]} ${year} года` : `до ${year} года`;
+}
+
 /** A time as months counted from year 0 (first and last), said on its own (words.py: time_label): "2025 год",
- * "2024–2026 годы", "декабрь 2025", "июнь–август 2026", "декабрь 2025 – февраль 2026". */
+ * "2024–2026 годы", "декабрь 2025", "июнь–август 2026", "декабрь 2025 – февраль 2026", "до 2023 года". */
 export function timeLabel(first: number, last: number): string {
+  if (first === BEGINNING) return upTo(last);
   const [a, m, b, n] = [Math.floor(first / 12), first % 12, Math.floor(last / 12), last % 12];
   if (m === 0 && n === 11) return a === b ? `${a} год` : `${a}–${b} годы`;
   if (first === last) return `${MONTHS[m]} ${a}`;
@@ -804,6 +814,7 @@ export function timeLabel(first: number, last: number): string {
 /** The same time in a sentence (words.py: during): "в 2025 году", "в 2024–2026 годах", "в декабре 2025", "с июня по
  * август 2026", "с декабря 2025 по февраль 2026". */
 export function during(first: number, last: number): string {
+  if (first === BEGINNING) return upTo(last);
   const [a, m, b, n] = [Math.floor(first / 12), first % 12, Math.floor(last / 12), last % 12];
   if (m === 0 && n === 11) return a === b ? `в ${a} году` : `в ${a}–${b} годах`;
   if (first === last) return `в ${IN_MONTHS[m]} ${a}`;
@@ -912,6 +923,7 @@ export function nameHasTyped(name: string, typed: TypedName): boolean {
 /** A time after "за" ("nothing for"), with the year said as a year (words.py: for_time): "за 2025 год", "за 2024–2026
  * годы", "за декабрь 2025 года", "за июнь–август 2026 года", "за декабрь 2025 – февраль 2026 года". */
 export function forTime(first: number, last: number): string {
+  if (first === BEGINNING) return upTo(last);
   const [a, m, b, n] = [Math.floor(first / 12), first % 12, Math.floor(last / 12), last % 12];
   if (m === 0 && n === 11) return a === b ? `за ${a} год` : `за ${a}–${b} годы`;
   if (first === last) return `за ${MONTHS[m]} ${a} года`;
@@ -925,7 +937,7 @@ export const inMonth = (n: number) => `в ${IN_MONTHS[n % 12]} ${Math.floor(n / 
 /** A time on its own, with the year said as a year: "июнь–август 2025 года", "декабрь 2024 года", "2023 год". */
 export function spanLabel(first: number, last: number): string {
   const said = timeLabel(first, last);
-  return said.endsWith('год') || said.endsWith('годы') ? said : `${said} года`;
+  return /(?:год|годы|года)$/u.test(said) ? said : `${said} года`;
 }
 
 /** A day "YYYY-MM-DD" in words: "12 декабря 2026 года". */

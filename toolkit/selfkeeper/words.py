@@ -790,9 +790,20 @@ def in_words(items):
     return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " и " + items[-1]
 
 
+BEGINNING = 1900 * 12  # the first month of a time that is only "before 2023": earlier than anything I have
+
+
+def up_to(last):
+    """A time with no beginning, up to its last month: "до 2023 года", "до мая 2023 года"."""
+    year, month = divmod(last + 1, 12)
+    return f"до {OF_MONTHS[month]} {year} года" if month else f"до {year} года"
+
+
 def time_label(first, last):
     """A time as months counted from year 0 (first and last), said on its own: "2025 год", "2024–2026 годы", "декабрь
-    2025", "июнь–август 2026", "декабрь 2025 – февраль 2026"."""
+    2025", "июнь–август 2026", "декабрь 2025 – февраль 2026", "до 2023 года"."""
+    if first == BEGINNING:
+        return up_to(last)
     (a, m), (b, n) = divmod(first, 12), divmod(last, 12)
     if m == 0 and n == 11:
         return f"{a} год" if a == b else f"{a}–{b} годы"
@@ -805,7 +816,9 @@ def time_label(first, last):
 
 def during(first, last):
     """The same time in a sentence: "в 2025 году", "в 2024–2026 годах", "в декабре 2025", "с июня по август 2026", "с
-    декабря 2025 по февраль 2026"."""
+    декабря 2025 по февраль 2026", "до 2023 года"."""
+    if first == BEGINNING:
+        return up_to(last)
     (a, m), (b, n) = divmod(first, 12), divmod(last, 12)
     if m == 0 and n == 11:
         return f"в {a} году" if a == b else f"в {a}–{b} годах"
@@ -849,7 +862,9 @@ def date(text):
 
 def for_time(first, last):
     """A time after "за" ("nothing for"), with the year said as a year: "за 2025 год", "за 2024–2026 годы", "за декабрь
-    2025 года", "за июнь–август 2026 года", "за декабрь 2025 – февраль 2026 года"."""
+    2025 года", "за июнь–август 2026 года", "за декабрь 2025 – февраль 2026 года"; "до 2023 года" as it is."""
+    if first == BEGINNING:
+        return up_to(last)
     (a, m), (b, n) = divmod(first, 12), divmod(last, 12)
     if m == 0 and n == 11:
         return f"за {a} год" if a == b else f"за {a}–{b} годы"
@@ -868,7 +883,7 @@ def in_month(number):
 def span_label(first, last):
     """A time on its own, with the year said as a year: "июнь–август 2025 года", "декабрь 2024 года", "2023 год"."""
     said = time_label(first, last)
-    return said if said.endswith(("год", "годы")) else f"{said} года"
+    return said if said.endswith(("год", "годы", "года")) else f"{said} года"
 
 
 def day_label(day):

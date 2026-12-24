@@ -292,6 +292,7 @@ HINTS = {stem(word): kinds for group, kinds in (  # everyday words that say whic
      "счастье счастливая счастливый грустно грусть грустная грустный тревожно тревога стресс одиноко устала устал "
      "радость спокойно", ("mood", "diary")),
     ("work worked working job jobs hours busy работала работал работать работа", ("LinkedIn", "time")),
+    ("уволился уволилась уволиться уволили", ("LinkedIn",)),
     ("photo photos picture pictures фото фотография фотографии фотка снимок снимки", ("photos",)),
     ("note notes заметка заметок записала записал", ("my note", "Keep note")),
     ("search searched google googled искала искал гуглила гуглил", ("searches",)),
@@ -402,6 +403,8 @@ def around(found, scored, anchors=1, each=8, events=()):
     count = len(scored)
     dated = [item for item in scored if len(item[4]["day"]) >= 7]
     pointed = [item for item in dated if item[4]["kind"] in events and item[4]["kind"] in EVENTS]
+    # the newest of steps that fit as well as each other: "why did I leave my job" is about the last one
+    pointed.sort(key=lambda item: (item[0], -month_number(item[4]["day"])))
     months = [month_number(anchor[4]["day"]) for anchor in (pointed or dated)[:anchors]]
     for anchor in (pointed or dated)[:anchors]:
         month = month_number(anchor[4]["day"])
@@ -476,6 +479,9 @@ EVERYDAY_DATES = [(kind, re.compile(pattern)) for kind, pattern in (
      + OF_MONTHS_RU + r")\w?(?!\w)"),                                                         # с прошлого лета
     ("after", r"\bafter\s+" + YEAR + r"\b"),                                                  # after 2022: from 2023 on
     ("after", r"(?<!\w)после\s+" + YEAR_RU + r"(?!\w)"),
+    ("year before", r"\b(?:in\s+)?(?:the\s+)?year\s+before\s+" + YEAR + r"\b"),                # the year before 2023
+    ("before", r"\b(?:before|until|till|prior\s+to)\s+(?:(" + MONTHS_SAID + r"),?\s+(?:of\s+)?)?" + YEAR + r"\b"),  # before 2023: up to 2022
+    ("before", r"(?<!\w)до\s+(?:(" + OF_MONTHS_RU + r")\s+)?" + YEAR_RU + r"(?!\w)"),         # до мая 2023 года
     ("decade", r"\b(?:in\s+)?(?:the\s+)?((?:19|20)[0-9]0)['’]?s\b"),                          # in the 2010s
     ("decade", r"(?<!\w)(?:в\s+)?((?:19|20)[0-9]0)-?(?:е|х|ые|ых)(?:\s+год(?:ы|ах|ов))?(?!\w)"),  # в 2010-х
     ("holiday year", r"\b" + HOLIDAY + r"\s+(?:of\s+)?((?:19|20)[0-9]{2})\b"),                 # Christmas 2023
@@ -676,6 +682,13 @@ def everyday_dates(lowered, today=None):
             if int(groups[0]) >= now // 12:
                 return match.group()
             spans.append((int(groups[0]) * 12 + 12, now))
+        elif kind == "year before":
+            spans.append((int(groups[0]) * 12 - 12, int(groups[0]) * 12 - 1))
+        elif kind == "before":
+            end = int(groups[1]) * 12 + (month_named(groups[0]) if groups[0] else 1) - 2
+            if end > now:
+                return match.group()
+            spans.append((ru.BEGINNING, end))
         elif kind == "decade":
             spans.append((int(groups[0]) * 12, int(groups[0]) * 12 + 119))
         elif kind == "holiday year":
@@ -859,7 +872,9 @@ def times_in(question, today=None):
     month = lambda number: f"{MONTH_NAMES[number % 12]} {number // 12}"  # noqa: E731
     times = []
     for first, last in ((month_number(start), month_number(end)) for start, end in spans):
-        if first % 12 == 0 and last % 12 == 11:  # whole years
+        if first == ru.BEGINNING:
+            label = f"before {month(last + 1) if (last + 1) % 12 else (last + 1) // 12}"
+        elif first % 12 == 0 and last % 12 == 11:  # whole years
             label = str(first // 12) if first // 12 == last // 12 else f"{first // 12} to {last // 12}"
         elif first == last:
             label = month(first)

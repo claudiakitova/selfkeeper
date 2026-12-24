@@ -38,13 +38,18 @@ READ = {
     "in April the year before last": "April 2024",
     "How many times did I fall last year?": "2025",
     "Did I fall in 2023?": "2023",
-    # since, after, and ten years at once
+    # since, after, before, and ten years at once
     "since May 2023": "May 2023 to December 2026",
     "since April": "April to December 2026",
     "How have I been since last summer?": "June to December 2026",
     "How has my sleep changed since last year?": "2025 to 2026",
     "after 2022": "2023 to 2026",
     "What did I do in the 2010s?": "2010 to 2019",
+    "How many trips did I take before 2023?": "before 2023",
+    "What did I do until May 2023?": "before May 2023",
+    "the year before 2023": "2022",
+    "What will I do before 2030?": "2030",
+    "Have I been to Lisbon before?": None,
     # the same in Russian
     "Сколько поездок было с 2019 по 2021?": "2019–2021 годы",
     "между 2019 и 2021": "2019–2021 годы",
@@ -52,6 +57,8 @@ READ = {
     "с мая 2023 года": "май 2023 – декабрь 2026",
     "с прошлого лета": "июнь–декабрь 2026",
     "в 2010-х": "2010–2019 годы",
+    "Сколько поездок было до 2023 года?": "до 2023 года",
+    "Куда я ездила до мая 2022?": "до мая 2022 года",
     "в апреле прошлого года": "апрель 2025",
     "в прошлом году в апреле": "апрель 2025",
     "Как изменилось моё настроение с 2024 по 2025?": "2024 год и 2025 год",

@@ -118,8 +118,11 @@ function monthsOf(day: string): [number, number] {
 /** A month number as the records write that month: "Apr 2025". */
 const monthOf = (n: number) => `${SHORT[n % 12]} ${Math.floor(n / 12)}`;
 
-/** "in 2023", "in March 2021", "from June to August 2026". */
-const during = (label: string) => (label.includes(' to ') ? `from ${label}` : `in ${label}`);
+/** "in 2023", "in March 2021", "from June to August 2026", "before 2023". */
+const during = (label: string) => (label.startsWith('before ') ? label : label.includes(' to ') ? `from ${label}` : `in ${label}`);
+
+/** "for 2022", "from before 2022": what I have none of. */
+const forTime = (label: string) => `${label.startsWith('before ') ? 'from' : 'for'} ${label}`;
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -1256,9 +1259,9 @@ const homesShape: Shape = (found, reading) => {
 // ---------- a kind of record and the time asked ----------
 
 const COVERAGE = new Map<string, [string, string]>([
-  ['steps', ['My step counts start in {first} and end in {last}, so I have none for {time}.', 'Мои шаги записаны с {first} по {last}, {time} записей нет.']],
-  ['sleep', ['My sleep records start in {first} and end in {last}, so I have none for {time}.', 'Мой сон записан с {first} по {last}, {time} записей нет.']],
-  ['mood', ['My mood diary starts in {first} and ends in {last}, so I have none for {time}.', 'Мой дневник настроения ведётся с {first} по {last}, {time} записей нет.']],
+  ['steps', ['My step counts start in {first} and end in {last}, so I have none {time}.', 'Мои шаги записаны с {first} по {last}, {time} записей нет.']],
+  ['sleep', ['My sleep records start in {first} and end in {last}, so I have none {time}.', 'Мой сон записан с {first} по {last}, {time} записей нет.']],
+  ['mood', ['My mood diary starts in {first} and ends in {last}, so I have none {time}.', 'Мой дневник настроения ведётся с {first} по {last}, {time} записей нет.']],
 ]);
 const fill = (text: string, values: Record<string, string>) => text.replace(/\{(\w+)\}/g, (_, key: string) => values[key]);
 
@@ -1297,7 +1300,7 @@ const coverage: Shape = (found, reading) => {
         last: `${ru.MONTHS[last % 12]} ${Math.floor(last / 12)} года`,
         time: ru.forTime(time[1], time[2]),
       })
-    : fill(english, { first: monthSaid(first), last: monthSaid(last), time: time[0] });
+    : fill(english, { first: monthSaid(first), last: monthSaid(last), time: forTime(time[0]) });
   const earlier = latestSeason(found, reading, kind, time, first, last);
   if (earlier) return { text: `${text} ${earlier.text}`, records: [...earlier.records, ...(earlier.records.includes(nearest) ? [] : [nearest])] };
   return { text, records: [nearest] };
@@ -1701,7 +1704,7 @@ const compareKind: Shape = (found, reading) => {
       const [english, russianSaid] = COVERAGE.get(kind) as [string, string];
       said.push(russian
         ? fill(russianSaid, { first: `${ru.OF_MONTHS[first % 12]} ${Math.floor(first / 12)}`, last: `${ru.MONTHS[last % 12]} ${Math.floor(last / 12)} года`, time: ru.forTime(missing[1], missing[2]) })
-        : fill(english, { first: monthSaid(first), last: monthSaid(last), time: missing[0] }));
+        : fill(english, { first: monthSaid(first), last: monthSaid(last), time: forTime(missing[0]) }));
     }
     const shown = [0, 1].filter((n) => (got[n] as unknown[]).length);
     for (const n of shown) for (const each of got[n] as (Daily | MoodMonth)[]) backing.push(each[0]);
@@ -2106,8 +2109,13 @@ const work: Shape = (found, reading) => {
   // "when did I change jobs": since when I have this one
   const moved = russian
     ? hasR(`${RB}(?:сменил|поменял|менял)[аи]?\\s+работу`, asked) && !hasR(`${RB}(?:почему|зачем)|${L}{3}.*${RB}когда(?!${L})`, asked)
-    : has('\\b(?:did|have|had)\\s+i\\s+(?:(?:ever|last|first|just|really|actually)\\s+)*(?:change|changed|switch|switched)\\s+(?:my\\s+)?jobs?\\b', asked) && !has('\\bwhy\\b', asked);
-  if (!((asks && !reading.times.length) || moved) || reading.people.length) return null;
+    : has('\\b(?:did|have|had)\\s+i\\s+(?:(?:ever|last|first|just|really|actually)\\s+)*(?:(?:change|changed|switch|switched)\\s+(?:my\\s+)?jobs?|(?:start|started|get|got|begin|began)\\s+(?:my|this|the|a)\\s+(?:new|current)\\s+job)\\b', asked) && !has('\\bwhy\\b', asked);
+  // "when did I leave my job": the newest one LinkedIn says I left
+  const gone = (russian
+    ? hasR(`${RB}(?:уволил(?:ся|ась)|уш(?:ел|ла)\\s+с\\s+(?:(?:последней|прошлой|старой)\\s+)?работы)(?!${L})`, ru.fold(asked))
+    : has('\\b(?:did|have|had)\\s+i\\s+(?:(?:ever|last|just|really|actually)\\s+)*(?:leave|left|quit)\\s+(?:my|the|that)\\s+(?:(?:last|old|previous)\\s+)?job\\b', asked)) &&
+    !has('\\bwhy\\b', asked) && !hasR(`${RB}(?:почему|зачем)|${L}{3}.*${RB}когда(?!${L})`, asked);
+  if (!((asks && !reading.times.length) || moved || gone) || reading.people.length) return null;
   const lines = found.filter((entry) => entry.kind === 'LinkedIn' && (STARTED.test(entry.text) || LEFT.test(entry.text)));
   const jobs: { role: string; at: string; entry: Entry; left: Entry | null }[] = [];
   for (const entry of lines) {
@@ -2120,6 +2128,17 @@ const work: Shape = (found, reading) => {
     }
   }
   if (!jobs.length) return null;
+  if (gone) {
+    const old = jobs.findLast((one) => one.left);
+    if (!old) return null;
+    const left = old.left as Entry;
+    const next = jobs.find((one) => one.entry.day >= left.day);
+    const first = [left, ...(next ? [next.entry] : [])];
+    const shown = [...first, ...[...lines].reverse().filter((entry) => !first.includes(entry))];
+    const month = (entry: Entry) => ru.during(monthNumber(entry.day), monthNumber(entry.day));
+    if (russian) return { text: `По LinkedIn, работа в ${old.at} закончилась ${month(left)}${next ? `, а ${month(next.entry)} началась в ${next.at}` : ''}.`, records: shown };
+    return { text: `LinkedIn says I left ${old.at} in ${when(left.day)}${next ? `, and started at ${next.at} in ${when(next.entry.day)}` : ''}.`, records: shown };
+  }
   const now = jobs.findLast((one) => !one.left);
   const before = jobs.filter((one) => one !== now).reverse().map((one) => one.at);
   const records = [...lines].reverse();

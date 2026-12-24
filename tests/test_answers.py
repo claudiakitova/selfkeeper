@@ -616,12 +616,19 @@ class Answers(unittest.TestCase):
                                                  "(7 h 24 min), and my worst was May 2025 (7 h 12 min).",
             "Did I sleep better in 2024 or 2025?": "In 2024 I slept 7 h 7 min a night on average, and in 2025 7 h 19 min.",
             "Did I go on more trips in 2021 or 2022?": "As many trips in 2021 as in 2022: 1 each.",
+            "How many trips did I take before 2023?": "I went on 3 trips before 2023. The latest was to Lisbon and Cascais (Portugal), "
+                                                      "Jul 2 to 7, 2022, 6 days.",
+            "How did I sleep before 2024?": "My sleep records start in January 2024 and end in June 2025, so I have none from before 2024.",
+            "Сколько поездок было до 2023 года?": "До 2023 года у меня 3 поездки. Последняя: Лиссабон и Кашкайш (Португалия), 2–7 июля 2022, 6 дней.",
+            "Как я спала до 2024 года?": "Мой сон записан с января 2024 по июнь 2025 года, до 2024 года записей нет.",
             "How has my sleep changed?": "In my latest 3 months with a sleep record, Apr 2025 to Jun 2025, I slept 7 h 16 min a night on average. In the 15 "
                                          "months with a record before that, Jan 2024 to Mar 2025, I slept 7 h 10 min. That is about the same as before.",
             "How did my mood change from 2023 to 2024?": "About the same: 94 of the 168 days I marked were good or better in 2023, and 87 of 168 in 2024.",
             "How are 2024 and 2025 different?": "In 2024 my records have no trips, 1 note, 3 posts and 666 messages. "
                                                 "In 2025 my records have 1 trip, 2 notes, 3 posts and 459 messages.",
             "When did I change jobs?": "LinkedIn says I work at Lumen Studio as Senior Designer, since Jun 2024. Before that: Studio Kran and Corner Books.",
+            "When did I leave my job?": "LinkedIn says I left Studio Kran in May 2024, and started at Lumen Studio in Jun 2024.",
+            "Когда я уволилась?": "По LinkedIn, работа в Studio Kran закончилась в мае 2024, а в июне 2024 началась в Lumen Studio.",
             "Was I happy when I changed jobs?": "Around “Started as Senior Designer at Lumen Studio” (Jun 2024), my mood was most often good: "
                                                 "I marked it on 14 days in June 2024.",
             "Was I happy when Pixel came?": "Around my note “Adopted Pixel the cat” (Mar 9, 2024), my mood was most often good: I marked it on 14 days in March 2024.",

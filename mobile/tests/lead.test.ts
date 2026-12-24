@@ -125,6 +125,8 @@ test('how something changed, two times in one question, and a stretch of days, s
   for (const [question, sentence] of said) assert.equal(say(await first(question)), sentence, question);
   // a reason is in my own words from before the new job, not in a line with the word "change"
   assert.match(say(await first('Why did I change jobs?')), /^On May 27, 2024 I wrote: Last week at the studio\. I want to lead projects of my own/);
+  for (const question of ['Why did I leave my job?', 'Why did I quit my job?']) assert.match(say(await first(question)), /^On May 27, 2024 I wrote: Last week at the studio\. I want to lead projects of my own/, question);
+  assert.match(say(await first('Почему я уволилась?')), /^27 мая 2024, мои слова: «Last week at the studio\./);
   // both years in full, not the first sentence alone
   assert.match(say(await first('How did I sleep in 2024 and 2025?')), /^In 2024 I slept .* In 2025 I slept /);
 });

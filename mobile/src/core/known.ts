@@ -418,7 +418,7 @@ function titlesAsked(q: Asking, text: string, life: LeadLife, russian: boolean, 
   const undated = time ? [] : life.titles.undated.filter((one) => one.shows === shows && !names.has(casefold(one.title)));
   const total = names.size + undated.length;
   const lines = rest.filter((entry) => entry.kind === kind && inside(entry.day)).slice(0, 3);
-  const during = time ? (russian ? ` ${ru.during(time[1], time[2])}` : ` ${time[0].includes(' to ') ? 'from' : 'in'} ${time[0]}`) : '';
+  const during = time ? (russian ? ` ${ru.during(time[1], time[2])}` : ` ${time[0].startsWith('before ') ? '' : time[0].includes(' to ') ? 'from ' : 'in '}${time[0]}`) : '';
   if (/netflix|нетфликс/iu.test(text)) {
     return unknown(russian ? 'Здесь не записано, где я это смотрю.' : 'My data doesn’t say which shows I watched there.', rest.filter((entry) => entry.kind === kind));
   }

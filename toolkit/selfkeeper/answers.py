@@ -88,8 +88,13 @@ def count(n, word, many=None):
 
 
 def during(label):
-    """"in 2023", "in March 2021", "from June to August 2026"."""
-    return f"from {label}" if " to " in label else f"in {label}"
+    """"in 2023", "in March 2021", "from June to August 2026", "before 2023"."""
+    return label if label.startswith("before ") else f"from {label}" if " to " in label else f"in {label}"
+
+
+def for_time(label):
+    """"for 2022", "from before 2022": what I have none of."""
+    return f"{'from' if label.startswith('before ') else 'for'} {label}"
 
 
 def capital(text):
@@ -1330,11 +1335,11 @@ def why_moved(found, reading):
 # ---------- a kind of record and the time asked ----------
 
 COVERAGE = {
-    "steps": ("My step counts start in {first} and end in {last}, so I have none for {time}.",
+    "steps": ("My step counts start in {first} and end in {last}, so I have none {time}.",
               "Мои шаги записаны с {first} по {last}, {time} записей нет."),
-    "sleep": ("My sleep records start in {first} and end in {last}, so I have none for {time}.",
+    "sleep": ("My sleep records start in {first} and end in {last}, so I have none {time}.",
               "Мой сон записан с {first} по {last}, {time} записей нет."),
-    "mood": ("My mood diary starts in {first} and ends in {last}, so I have none for {time}.",
+    "mood": ("My mood diary starts in {first} and ends in {last}, so I have none {time}.",
              "Мой дневник настроения ведётся с {first} по {last}, {time} записей нет."),
 }
 
@@ -1375,7 +1380,7 @@ def coverage(found, reading):
         said = COVERAGE[kind][1].format(first=f"{ru.OF_MONTHS[first % 12]} {first // 12}", last=f"{ru.MONTHS[last % 12]} {last // 12} года",
                                         time=ru.for_time(time[1], time[2]))
     else:
-        said = COVERAGE[kind][0].format(first=month_said(first), last=month_said(last), time=time[0])
+        said = COVERAGE[kind][0].format(first=month_said(first), last=month_said(last), time=for_time(time[0]))
     earlier = latest_season(found, reading, kind, time, first, last)
     if earlier:
         return f"{said} {earlier[0]}", earlier[1] + [record for record in [nearest] if not any(record is told for told in earlier[1])]
@@ -1793,7 +1798,7 @@ def compare_kind(found, reading):
                 said.append(COVERAGE[kind][1].format(first=f"{ru.OF_MONTHS[first % 12]} {first // 12}", last=f"{ru.MONTHS[last % 12]} {last // 12} года",
                                                      time=ru.for_time(missing[1], missing[2])))
             else:
-                said.append(COVERAGE[kind][0].format(first=month_said(first), last=month_said(last), time=missing[0]))
+                said.append(COVERAGE[kind][0].format(first=month_said(first), last=month_said(last), time=for_time(missing[0])))
         shown = [n for n in range(2) if got[n]]
         for n in shown:
             backing += [each[0] for each in got[n]]
@@ -2213,9 +2218,14 @@ def work(found, reading):
         asks = re.search(r"\bwhere\s+(?:do|did)\s+i\s+work\b|\bwhere\s+(?:am|was)\s+i\s+working\b|\bwhat\s+(?:is|was)\s+my\s+job\b|\bmy\s+jobs\b"
                          r"|\bwhat\s+do\s+i\s+do\s+for\s+(?:a\s+)?(?:living|work)\b", asked)
         # "when did I change jobs": since when I have this one. "Was I happy when I changed jobs" is about my mood
-        moved = re.search(r"\b(?:did|have|had)\s+i\s+(?:(?:ever|last|first|just|really|actually)\s+)*(?:change|changed|switch|switched)\s+(?:my\s+)?jobs?\b", asked) \
+        moved = re.search(r"\b(?:did|have|had)\s+i\s+(?:(?:ever|last|first|just|really|actually)\s+)*(?:(?:change|changed|switch|switched)\s+(?:my\s+)?jobs?"
+                          r"|(?:start|started|get|got|begin|began)\s+(?:my|this|the|a)\s+(?:new|current)\s+job)\b", asked) \
             and not re.search(r"\bwhy\b", asked)
-    if not (asks and not reading["times"] or moved) or reading["people"]:
+    # "when did I leave my job": the newest one LinkedIn says I left
+    gone = re.search(r"(?<!\w)(?:уволил(?:ся|ась)|уш(?:ел|ла)\s+с\s+(?:(?:последней|прошлой|старой)\s+)?работы)(?!\w)" if russian else
+                     r"\b(?:did|have|had)\s+i\s+(?:(?:ever|last|just|really|actually)\s+)*(?:leave|left|quit)\s+(?:my|the|that)\s+(?:(?:last|old|previous)\s+)?job\b",
+                     ru.fold(asked)) and not re.search(r"\bwhy\b|(?<!\w)(?:почему|зачем)|\w{3}.*(?<!\w)когда(?!\w)", asked)
+    if not (asks and not reading["times"] or moved or gone) or reading["people"]:
         return None
     lines = [record for record in found if record["kind"] == "LinkedIn" and (STARTED.match(record["text"]) or LEFT.match(record["text"]))]
     jobs = []
@@ -2230,6 +2240,19 @@ def work(found, reading):
                 job["left"] = record
     if not jobs:
         return None
+    if gone:
+        old = next((one for one in reversed(jobs) if one["left"]), None)
+        if old is None:
+            return None
+        new = next((one for one in jobs if one["record"]["day"] >= old["left"]["day"]), None)
+        shown = [old["left"]] + ([new["record"]] if new else [])
+        shown += [record for record in reversed(lines) if not any(record is one for one in shown)]
+        if russian:
+            month = lambda record: ru.during(*[month_number(record["day"])] * 2)  # noqa: E731
+            return f"По LinkedIn, работа в {old['at']} закончилась {month(old['left'])}" \
+                + (f", а {month(new['record'])} началась в {new['at']}." if new else "."), shown
+        return f"LinkedIn says I left {old['at']} in {when(old['left']['day'])}" \
+            + (f", and started at {new['at']} in {when(new['record']['day'])}." if new else "."), shown
     now = next((one for one in reversed(jobs) if not one["left"]), None)
     before = [one["at"] for one in reversed(jobs) if one is not now]
     records = list(reversed(lines))

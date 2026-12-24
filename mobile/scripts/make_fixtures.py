@@ -286,6 +286,9 @@ QUESTIONS = [
     "Чем 2024 отличается от 2025?", "Сколько поездок было с 2019 по 2021?", "Когда я сменила работу?", "Сколько фото я сделала в апреле прошлого года?",
     "Who did I talk to in 2021?", "Who did I talk to from 2019 to 2021?", "Who did I write to in the 2010s?", "Who do I talk to?",
     "С кем я общалась в 2021?", "С кем была переписка в 2019?", "Кому я писал в марте 2021?",
+    "How many trips did I take before 2023?", "What did I do before 2021?", "How did I sleep before 2024?", "Did I walk more before 2025 or after 2024?",
+    "When did I leave my job?", "Why did I leave my job?", "Why did I quit my job?", "When did I start my new job?", "Когда я ушла с работы?", "Почему я ушла с работы?", "Почему я уволилась?",
+    "What did I do before 2010?", "Сколько поездок было до 2023 года?", "Как я спала до 2024 года?", "Куда я ездила до мая 2022 года?",
 ]
 TODAY = "2026-12-13"  # "last summer" and the like are read as of this day, so the fixtures stay the same
 

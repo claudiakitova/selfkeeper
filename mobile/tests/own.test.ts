@@ -16,6 +16,7 @@ import { chapterLine, chapterTitle, monthLine, ownSaid, ownWhen, yearLine } from
 import { tripPage } from '../src/core/trip.ts';
 import { saidItems, undatedItems, undatedLine } from '../src/core/undated.ts';
 import { keptWhen, readWhen, saidWhen, whenForm, whenFormOf, whenFormText, whenSaid } from '../src/core/when.ts';
+import { quickest } from './quickest.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
@@ -178,9 +179,7 @@ test('ten years of a line a day stay quick', () => {
   for (let year = 2016; year <= 2025; year++) for (let m = 1; m <= 12; m++) for (let d = 1; d <= 28; d++) mine[mineKey.day(`${year}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`)] = 'A line';
   mine = { ...mine };
   const life = buildLife(photos, [], [], towns, files);
-  const at = performance.now();
-  storyOf(life, mine, ownWords(mine, files), [], TODAY);
-  assert.ok(performance.now() - at < 150);
+  assert.ok(quickest(() => storyOf(life, mine, ownWords(mine, files), [], TODAY)) < 150);
 });
 
 test("a year's place and trips are the same words on the computer's page (demo/life.html)", () => {

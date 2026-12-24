@@ -275,6 +275,9 @@ function closeEnough(q: Asking, entry: Entry, look: Set<string>[]): boolean {
   return had >= Math.ceil((others * 2) / 3);
 }
 
+/** "Why did I leave my job?", «почему я уволилась»: the last one LinkedIn says I left. */
+const LEFT_JOB = /\b(?:leave|left|leaving|quit|quitting)\s+(?:my|the|that)\s+(?:(?:last|old|previous)\s+)?job\b|(?<!\p{L})(?:уволил(?:ся|ась)|уш(?:[её]л|ла)\s+с\s+(?:(?:последней|прошлой|старой)\s+)?работы)(?!\p{L})/iu;
+
 /** Words that only hold one time against another: "did I sleep better in 2024 or 2025" is not about the line "felt better". */
 const COMPARED = new Set(`better worse best worst good bad happy sad change changed changing differ different difference лучше хуже изменился изменилась изменилось
 изменились поменялся поменялась поменялось поменяла поменял сменила сменил отличается отличаются разница`.split(/\s+/).map((word) => stem(word)));
@@ -762,10 +765,12 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
     // the reason is in my own words from around then, once some line says that it happened at all: nothing here says why
     // I broke up with Leo when nothing says that I did
     // "why did I change jobs" is about the job LinkedIn says I started, not a line with the word "change"
-    const step = a.top.find((entry) => (compared ? q.kinds.has(entry.kind) : closeEnough(q, entry, look)));
+    const leftOne = LEFT_JOB.test(given) ? life.found.filter((entry) => entry.kind === 'LinkedIn' && entry.text.startsWith('Left ')).sort((a, b) => (a.day < b.day ? 1 : -1))[0] : undefined;
+    const step = leftOne ?? a.top.find((entry) => (compared ? q.kinds.has(entry.kind) : closeEnough(q, entry, look)));
     const month = (entry: Entry) => Number(entry.day.slice(0, 4)) * 12 + Number(entry.day.slice(5, 7));
     const around = step ? a.top.filter((entry) => OWN.has(entry.kind) && (entry === step || Math.abs(month(entry) - month(step)) <= 1)) : [];
-    const mine = (step && !OWN.has(step.kind) ? around.find((entry) => entry.day < step.day) : undefined) ?? around[0]; // a reason is from before
+    const until = step?.text.startsWith('Left ') ? `${step.day.slice(0, 7)}-99` : (step?.day ?? ''); // LinkedIn says only in which month I left
+    const mine = (step && !OWN.has(step.kind) ? around.find((entry) => entry.day < until) : undefined) ?? around[0]; // a reason is from before
     if (!mine) return nothing();
     if (mine) {
       const lines = a.top.filter((entry) => entry !== mine && !NEVER_LEAD.has(entry.kind)).slice(0, 2);
