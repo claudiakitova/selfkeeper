@@ -93,6 +93,9 @@ export function started(road: Road, kind: Kind, now: number, back?: number): Roa
   return { ...road, started: now, since: back ? now - back * DAY : again || next, end: null, said: '', own: false, going: kind === 'messages', skip: back ? 0 : road.skip };
 }
 
+/** How many days back the last run looked, a month at least: when it found nothing, trying again looks as far. */
+export const lookedBack = ({ from, at }: Pick<Road, 'from' | 'at'>): number => Math.max(30, Math.ceil((at - from) / DAY));
+
 /** What each kind wants of the next run. While pieces follow one another, only what I started; and after a refusal nothing
  * until I try again, or the automation would run into it each time the app opens. */
 export function wanted(roads: Roads): Want {

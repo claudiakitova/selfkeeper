@@ -7,7 +7,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Alert, Linking, Platform, StyleSheet, View } from 'react-native';
 
-import { howFar, lately, NAME, openLink, SHORTCUT, unfinished, type Kind, type Road } from '../../core/bring.ts';
+import { howFar, lately, lookedBack, NAME, openLink, SHORTCUT, unfinished, type Kind, type Road } from '../../core/bring.ts';
 import { addDays, count, localDay, when } from '../../core/dates.ts';
 import { chatName } from '../../core/me.ts';
 import { useLife } from '../LifeContext';
@@ -301,7 +301,7 @@ function First({ kind, bring }: { kind: Kind; bring: () => void }) {
         <T kind="small" soft>
           {messages ? 'Shortcuts opens, finds my messages of the last month and hands them over. That can take a minute, and then it comes back here.' : 'Shortcuts opens, finds my notes and hands them over as text, without pictures. Then it comes back here.'}
         </T>
-        <T kind="small">I tap Always Allow each time my phone asks:</T>
+        <T kind="small">My phone asks a few times. I tap Allow, or Always Allow when it&apos;s there:</T>
         <AllowPicture kind={kind} />
         {messages ? null : <T kind="small">Selfkeeper can&apos;t tell which notes hold passwords. If some do, I don&apos;t bring my notes.</T>}
         <Button title={messages ? 'Bring my messages' : 'Bring my notes'} onPress={bring} />
@@ -348,7 +348,14 @@ export function BringPage() {
   const missing = messages && unfinished(road);
   const begun = road.from ? localDay(road.from) : days[0];
   // as long as what is in doesn't go back that far, give or take two weeks
-  const further = ([['3 months', 91], ['a year', 366], ['all of them', ALL]] as const).filter(([, back]) => n && begun > addDays(today, 14 - back));
+  const further = ([['3 months', 91], ['a year', 366], ['all of them', ALL]] as const).filter(([, back]) => (n || road.at) && begun > addDays(today, 14 - back));
+  const goBack = (
+    <Choices>
+      {further.map(([title, back]) => (
+        <Choice key={back} title={title} label={`Go back ${title}`} onPress={() => bring(back)} />
+      ))}
+    </Choices>
+  );
   return (
     <Screen padTop={false}>
       {title}
@@ -398,8 +405,14 @@ export function BringPage() {
         <Trouble kind={kind} again={() => bring()} />
       ) : road.at && !n ? (
         <Card tint="note" style={{ gap: 12 }}>
-          <T kind="small">{messages ? 'The shortcut ran, and found no messages of the last month on this phone.' : 'The shortcut ran, and found no notes on this phone.'}</T>
-          <Button title="Try again" onPress={() => bring(messages ? undefined : ALL)} />
+          <T kind="small">{messages ? `The shortcut ran, and found no messages on this phone since ${when(begun)}.` : 'The shortcut ran, and found no notes on this phone.'}</T>
+          {messages && further.length ? (
+            <>
+              <T>Look further back</T>
+              {goBack}
+            </>
+          ) : null}
+          <Button title="Try again" kind={messages && further.length ? 'outline' : 'primary'} onPress={() => bring(messages ? lookedBack(road) : ALL)} />
         </Card>
       ) : !n ? (
         <>
@@ -416,13 +429,7 @@ export function BringPage() {
           {messages ? (
             <Card style={{ gap: 10 }}>
               <T>Go further back</T>
-              {further.length ? (
-                <Choices>
-                  {further.map(([title, back]) => (
-                    <Choice key={back} title={title} label={`Go back ${title}`} onPress={() => bring(back)} />
-                  ))}
-                </Choices>
-              ) : null}
+              {further.length ? goBack : null}
               {further.length ? (
                 <T kind="small" soft>
                   My phone finds about 500 at a time, so this goes to Shortcuts and back until all are in. I can stop it and go on another day.

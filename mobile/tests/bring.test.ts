@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { records } from '../src/core/ask.ts';
 import { firstAnswer, lifeToAsk } from '../src/core/asked.ts';
 import {
-  cameBack, ended, goesOn, halted, handedOver, howFar, KINDS, lately, NAME, NO_ROAD, NO_ROADS, roadFrom, rowOf, runOf, started, startLink, unfinished, wanted, type Road, type Roads,
+  cameBack, ended, goesOn, halted, handedOver, howFar, KINDS, lately, lookedBack, NAME, NO_ROAD, NO_ROADS, roadFrom, rowOf, runOf, started, startLink, unfinished, wanted, type Road, type Roads,
 } from '../src/core/bring.ts';
 import { buildLife } from '../src/core/life.ts';
 import { lately as recently } from '../src/core/moments.ts';
@@ -47,6 +47,17 @@ test('after the first time, since the last one, and not again within the hour', 
   assert.equal(days(go(roads, 'messages', NOW + 120_000), 'messages', NOW + 120_000), 2);
   // a run that was asked for nothing, and came while I wasn't in the app, says nothing
   assert.equal(handedOver(roads, runOf(`messages-0-${NOW + 90_000}.txt`), NOTHING_HANDED, 0, NOW + 90_000, Infinity), roads);
+});
+
+// "Try again" after a month with no messages looked back only one day (Dec 24, 2026)
+test('nothing found: trying again looks as far back as before, and I can go further', () => {
+  const none = (roads: Roads, back: number, now: number) => handedOver(go(roads, 'messages', now, back), runOf(`messages-${back + 1}-${now}.txt`), NOTHING_HANDED, 0, now, Infinity);
+  const month = none(NO_ROADS, 30, NOW);
+  assert.deepEqual([month.messages.at, month.messages.end, lookedBack(month.messages)], [NOW, null, 31]);
+  assert.equal(days(go(month, 'messages', NOW, lookedBack(month.messages)), 'messages', NOW), 31);
+  const year = none(month, 366, NOW + 60_000);
+  assert.equal(lookedBack(year.messages), 367);
+  assert.equal(lookedBack({ from: 0, at: 0 }), 30);
 });
 
 test('a run I did not start, while the app is open, ran by itself; one from the Shortcuts app did not', () => {
