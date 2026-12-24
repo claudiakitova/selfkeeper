@@ -83,9 +83,9 @@ What you typed can be saved as one file and read back on another phone. A newer 
 Each has its line above the phone. All of them show Irene's made-up life.
 
 1. Me: Reclaim your digital self
-2. My 2027: The dates of your year, from your own life
+2. My 2027: See what's coming in your 2027
 3. Ask, "What did Grandpa write to me?": Ask what anyone wrote to you
-4. Add to my digital self: Messages, notes, photos and chats in one place
+4. Add to my digital self: Bring in your messages and notes
 5. Ask, "When did I meet Leo?": Ask when you met someone
 6. Grandpa's page: Keep what your people wrote to you
 7. My story: Your years, back to your first photo
