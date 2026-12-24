@@ -190,44 +190,25 @@ img { display: block; max-width: 100%; height: auto; }
 .trip li small { display: block; font-weight: 400; }
 
 
-/* ---------- 8b. ahead: three guesses of the phone app. One leads: 5 of 6, in the year numbers' letters, with the six people beside it. The bet is on the app's yellow,
-   and the dates are a plain list on the page ---------- */
+/* ---------- 8b. ahead: the dates of the year the phone app already knows. One leads: the days left, in the year numbers' letters, beside the cat they are about. The others are a
+   plain list, two by two in a wide window, each with the month and the day as on the app's little calendar page ---------- */
 .ahead { padding-top: var(--part); }
 .ahead .lead { margin: .8em 0 1.6em; max-width: 36em; text-wrap: pretty; }
-.ahead p { text-wrap: pretty; }
-.ahead h3 { font-size: 1.5rem; font-size: clamp(1.4rem, 1.9vw, 1.75rem); line-height: 1.18; }
-.still { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); column-gap: clamp(32px, 5vw, 72px); align-items: center; padding: clamp(28px, 3.4vw, 48px); border-radius: 36px; background: var(--card); box-shadow: var(--shadow); }
-.of { margin: 1.1rem 0 .7rem; color: var(--accent); font-size: 1.7rem; font-weight: 700; line-height: 1; white-space: nowrap; }
+.ahead h3 { font-size: 1.5rem; font-size: clamp(1.4rem, 1.9vw, 1.75rem); line-height: 1.18; text-wrap: balance; }
+.still { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); column-gap: clamp(32px, 5vw, 72px); align-items: center; padding: clamp(28px, 3.4vw, 48px); border-radius: 36px; background: var(--card); box-shadow: var(--shadow); }
+.still img { width: 100%; height: auto; border-radius: 24px; }
+.still .sum p:last-child { margin-top: .9rem; color: var(--soft); text-wrap: pretty; }
+.of { margin: 0 0 .8rem; color: var(--accent); font-size: 1.7rem; font-weight: 700; line-height: 1; white-space: nowrap; }
 .of b { font: 700 6.4rem/.8 var(--years); font-size: clamp(5.4rem, 7.6vw, 6.8rem); }
-.of b:first-child { margin-right: .02em; } .of b:last-child { margin-left: .02em; }
-.faces { display: grid; grid-template-columns: 5fr minmax(0, 2.4fr); column-gap: 20px; text-align: center; line-height: 1.3; }
-.faces ul { display: grid; grid-template-columns: repeat(5, 1fr); } .maybe ul { grid-template-columns: 1fr; }
-.faces li { display: grid; justify-items: center; gap: .6rem; font-size: 1.05rem; }
-.faces li i { display: grid; place-items: center; width: min(4.6rem, 100% - 10px); aspect-ratio: 1; border: 8px solid var(--c); border-radius: 50%; font: 700 1.3rem/1 "Inter", sans-serif; }
-.maybe li i { border: 3px dashed var(--c); }
-.faces b { font-weight: 650; }
-.faces div > p { margin-top: .9rem; padding-top: .7rem; border-top: 2px solid var(--rule); font-size: 1rem; text-wrap: balance; }
-.faces .small { grid-column: 1 / -1; margin-top: 1.4rem; color: var(--soft); text-align: left; text-wrap: balance; }
-.guesses { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 56px); margin-top: 24px; }
-.bet { display: flex; flex-direction: column; gap: 1.2rem; padding: clamp(24px, 3vw, 40px); border-radius: 36px; background: var(--note); }
-.bet h3 + p { margin-top: -.7rem; }
-.lock { display: flex; gap: .8rem; }
-.lock svg { flex: none; width: 24px; height: 24px; margin-top: .1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.pick { display: flex; gap: 12px; }
-.pick label { flex: 1; display: grid; place-items: center; min-height: 3.25rem; border-radius: 99em; background: var(--card); box-shadow: inset 0 0 0 2px var(--rule); font-weight: 650; cursor: pointer; }
-.pick label:hover { background: var(--accent-soft); }
-#more:checked ~ .pick [for=more], #less:checked ~ .pick [for=less] { background: var(--accent-soft); box-shadow: var(--chosen); }
-#more:focus-visible ~ .pick [for=more], #less:focus-visible ~ .pick [for=less] { outline: 3px solid var(--ink); outline-offset: 3px; }
-.closed .more, .closed .less { display: none; margin: 0; font-weight: 650; }
-#more:checked ~ .closed .none, #less:checked ~ .closed .none { display: none; }
-#more:checked ~ .closed .more, #less:checked ~ .closed .less { display: block; }
-.dates { padding-block: clamp(24px, 3vw, 40px) 0; }
-.dates ul { margin-top: 1.2rem; }
-.dates li { display: grid; grid-template-columns: 8.2rem minmax(0, 1fr); align-items: start; padding: .8rem 0; border-top: 2px solid var(--rule); }
-.dates li:last-child { padding-bottom: 0; }
-.dates strong { font-size: 1.9rem; font-weight: 700; line-height: 1.2; letter-spacing: -.02em; }
-.dates small { display: block; color: var(--soft); } .dates p { font-weight: 600; line-height: 1.35; text-wrap: balance; }
-.limits { margin-top: 2rem; text-wrap: balance; }
+.dates { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: clamp(24px, 4vw, 56px); margin-top: clamp(20px, 2.6vw, 36px); }
+.dates li { display: grid; grid-template-columns: 4.2rem minmax(0, 1fr); gap: 1.1rem; align-items: start; padding: 1.1rem 0; border-top: 2px solid var(--rule); }
+.dates li:nth-child(-n+2) { border-top: 0; }
+.dates strong { display: grid; justify-items: center; padding: .45rem 0 .5rem; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 2px var(--rule); font-size: 1.5rem; font-weight: 700; line-height: 1.1; }
+.dates strong i { color: var(--accent); font-size: .8rem; font-style: normal; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.dates p { font-weight: 650; line-height: 1.35; text-wrap: balance; }
+.dates small { display: block; margin-top: .2rem; color: var(--soft); text-wrap: pretty; }
+.limits { margin-top: 1.4rem; text-wrap: balance; }
+.ahead q::before { content: "“"; } .ahead q::after { content: "”"; }
 
 /* ---------- 9. people: the picture, what they wrote, and how you answer. Three things in one row, two in a narrow window, one on a phone. Messages look as in the app ---------- */
 .people { padding-block: var(--part); }
@@ -412,9 +393,7 @@ main.text .date { opacity: .8; margin: 1.2em 0 2em; }
   .ahead .lead { margin-bottom: 1.4rem; }
   .still { grid-template-columns: minmax(0, 1fr); row-gap: 1.6rem; padding: 24px 20px; border-radius: 30px; }
   .of { margin-top: .9rem; }
-  .guesses { grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 16px; }
-  .bet { padding: 24px 20px; border-radius: 30px; }
-  .dates { padding-top: 2rem; }
+  .dates { grid-template-columns: minmax(0, 1fr); margin-top: 16px; } .dates li:nth-child(2) { border-top: 2px solid var(--rule); }
   .limits { margin-top: 1.4rem; }
 
   .people .lead { margin-bottom: 1.4rem; }
@@ -456,18 +435,10 @@ main.text .date { opacity: .8; margin: 1.2em 0 2em; }
   .before { padding-top: 1.3rem; border-top: 2px solid var(--rule); }
   .sum { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 1.1rem; align-items: end; } .sum h3 { grid-column: 1 / -1; } .of { margin-bottom: 0; } .sum > p { text-wrap: balance; line-height: 1.3; }
   /* six people in one row don't fit a thumb's screen: five, and Nina under them */
-  .faces { grid-template-columns: minmax(0, 1fr); row-gap: 1.3rem; }
-  .faces li { font-size: .95rem; gap: .4rem; }
-  .faces li i { width: 3.25rem; border-width: 6px; font-size: 1rem; } .maybe li i { border-width: 3px; }
-  .maybe { display: grid; grid-template-columns: 1fr 4fr; align-items: center; }
-  .faces .yes p { margin-top: .7rem; padding-top: .5rem; }
-  .faces .maybe p { margin: 0; padding: 0 0 0 .8rem; border: 0; text-align: left; }
-  .faces .small { margin-top: 0; text-wrap: pretty; }
-  .dates li { grid-template-columns: 5.9rem minmax(0, 1fr); } .dates strong { font-size: 1.45rem; }
   .onphone .wrap { grid-template-columns: minmax(0, 1fr); padding-bottom: 0; }
   .start .phone { display: none; }
   /* the real app, as large as it is in the hand: the card's edge cuts it off */
-  .shot { display: block; justify-self: center; width: min(100%, 390px); aspect-ratio: .745; margin-top: 1.8rem; padding: 9px 9px 0; border-radius: 44px 44px 0 0; overflow: hidden; background: var(--bezel); }
+  .shot { display: block; justify-self: center; width: min(100%, 390px); aspect-ratio: .65; margin-top: 1.8rem; padding: 9px 9px 0; border-radius: 44px 44px 0 0; overflow: hidden; background: var(--bezel); }
   .shot img { width: 100%; padding-block: 14px; border-radius: 35px 35px 0 0; background: var(--bg); }
   .picker { padding-inline: 10px; }
   .rule a { font-size: 1rem; }
@@ -480,7 +451,6 @@ main.text .date { opacity: .8; margin: 1.2em 0 2em; }
   .bar-top nav a { padding: 0 .35rem; font-size: .92rem; }
   .bar-top nav { margin-right: -.35rem; }
   .questions label { font-size: .92rem; }
-  .faces li { font-size: .78rem; } .faces li i { width: 2.7rem; font-size: .85rem; }
   .of b { font-size: 4.6rem; }
 }
 /* very large text, or a very small screen: rows become lines, and nothing is beside anything */
@@ -533,7 +503,7 @@ main.text .date { opacity: .8; margin: 1.2em 0 2em; }
   body { font-size: 11pt; }
   h1, h2, .yours h2 { font-size: 24pt !important; }
   .bar-top, .stage, .lid, .gull, .picker, .night, .skip, .onphone .phone, .shot, .vh { display: none !important; }
-  .hero .wrap, .ask fieldset, .trio, .start, .start .wrap, .still, .guesses, .years .head { display: block; min-height: 0; }
+  .hero .wrap, .ask fieldset, .trio, .start, .start .wrap, .still, .dates, .years .head { display: block; min-height: 0; }
   .hero .words, .ask, .yours, .hard .wrap, .start .wrap { padding-block: 10pt; }
   .hard { display: block; min-height: 0; padding: 0; } .people { padding-block: 8pt; } .trio img { width: 50%; }
   .answers { display: block; } .answer { visibility: visible; display: block; } .wide, .wide.low { height: auto; margin: 0; justify-content: flex-start; } .wide img { height: 90pt !important; width: auto; }
