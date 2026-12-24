@@ -6,7 +6,9 @@
 //
 // Phone only, like the pages behind the buttons.
 
+import { joined } from './dates.ts';
 import type { Reply } from './lead.ts';
+import type { KeptKind } from './me.ts';
 import { SOURCES } from './sources.ts';
 import { isCyrillic } from './words.ts';
 
@@ -125,6 +127,66 @@ const DELETE = whole(
   '(?:how (?:do|can) i |i want to |can i )?start (?:over|again from scratch|from scratch)', `(?:how (?:do|can) i |i want to )?(?:uninstall|get rid of) (?:this|it|selfkeeper|this app|the app|you)`,
   '(?:как |можно |можно ли |хочу )?(?:удалить|удали|стереть|сотри|очистить|очисти|забудь) (?:все|все это|все данные|все мои данные|мои данные|приложение|меня|историю)(?: (?:отсюда|здесь|с телефона))?', '(?:как |хочу )?начать (?:все )?(?:сначала|заново)',
 );
+
+// ---------- what the companies know ----------
+
+/** Whose copy each kind came from, and what a Russian answer calls it. WhatsApp's chats and Apple's Health aren't here:
+ * they come from my own phone, and those companies say they can't read them. */
+const HAD: Record<string, [company: string, russian: string]> = {
+  searches: ['Google', 'поиск'], 'location history files': ['Google', 'мои места'], 'YouTube videos watched': ['Google', 'просмотры на YouTube'], 'calendar events': ['Google', 'календарь'], 'Keep notes': ['Google', 'заметки'],
+  'Facebook posts': ['Facebook', 'посты'], 'Messenger chats': ['Facebook', 'переписки'],
+  'Instagram posts': ['Instagram', 'посты'], 'Instagram stories': ['Instagram', 'сторис'], 'Instagram chats': ['Instagram', 'переписки'],
+  'X posts': ['X', 'посты'], 'Telegram chats': ['Telegram', 'переписки'], 'songs played (Spotify)': ['Spotify', 'музыка'], 'Netflix titles watched': ['Netflix', 'просмотры'],
+  'books read': ['Goodreads', 'книги'], 'AI chats': ['ChatGPT', 'разговоры'], 'LinkedIn positions': ['LinkedIn', 'работа'], 'periods (Flo)': ['Flo', 'цикл'],
+};
+/** What a company is called when I type it. Meta is both of its apps here. */
+const CALLED: Record<string, string[]> = {
+  google: ['Google'], гугл: ['Google'], youtube: ['Google'], ютуб: ['Google'], facebook: ['Facebook'], фейсбук: ['Facebook'], instagram: ['Instagram'], инстаграм: ['Instagram'], meta: ['Facebook', 'Instagram'], мета: ['Facebook', 'Instagram'], twitter: ['X'], твиттер: ['X'], x: ['X'],
+  telegram: ['Telegram'], телеграм: ['Telegram'], spotify: ['Spotify'], netflix: ['Netflix'], goodreads: ['Goodreads'], chatgpt: ['ChatGPT'], openai: ['ChatGPT'], linkedin: ['LinkedIn'], flo: ['Flo'],
+};
+const WHOSE = `(${Object.keys(CALLED).join('|')}|companies|they|all these companies|the companies|big tech|these apps|компании|они|все эти компании|корпорации)`;
+const KNOWS = whole(
+  `(?:what|how much) (?:do|does|did|has|have) ${WHOSE} (?:really |actually |already )?(?:know|knows|have|has|got|keep|store|collect|collected|remember)(?: (?:on|about|of|from))? me`,
+  `what (?:data|information) (?:do|does|did|has|have) ${WHOSE} (?:have|keep|store|collect|collected|got)(?: (?:on|about|of|from))? me`,
+  `(?:что|сколько) ${WHOSE} (?:про меня |обо мне |на самом деле )?(?:знает|знают|хранит|хранят|собрал|собрали|собирает|собирают|помнит)(?: (?:обо мне|про меня))?`,
+);
+const WHO_HAS = whole('(?:who|which companies|what companies) (?:has|have|knows|know|collects|collect)(?: (?:the most|most))? (?:my data|about me|data about me|data on me)', '(?:у кого|у каких компаний) (?:есть )?мои данные', 'кто (?:собирает|хранит) мои данные');
+
+/** "What does Google know about me?": what was in the copy I got from it, a line for each kind, so at least that much. Null
+ * when the question is another one. `kept` is everything Selfkeeper has read (me.ts: keptKinds). */
+export function whatTheyHad(question: string, kept: () => KeptKind[]): Answered | null {
+  const q = started(cleaned(question));
+  const named = KNOWS.exec(q);
+  if (!named && !WHO_HAS.test(q)) return null;
+  const russian = isCyrillic(q);
+  const answer = (en: string, ru: string, open: Answered['open']): Answered => ({ kind: 'answer', say: russian ? ru : en, from: 'app', lines: [], rest: [], sure: true, open });
+  const wanted = CALLED[named?.slice(1).find(Boolean) ?? ''] ?? null;
+  const all = kept().filter(({ what }) => HAD[what]);
+  const mine = wanted ? all.filter(({ what }) => wanted.includes(HAD[what][0])) : all;
+  const names = [...new Set((mine.length ? mine : []).map(({ what }) => HAD[what][0]))];
+  if (!mine.length) {
+    const who = wanted ? joined(wanted) : null;
+    return answer(
+      who ? `I haven't added my copy from ${who} yet. Once it's here, this says what ${who} had.` : "I haven't added a copy from any company yet. Once one is here, this says what it had.",
+      who ? `Моей копии из ${who} здесь пока нет. Когда она появится, здесь будет видно, что в ней было.` : 'Здесь пока нет ни одной копии моих данных от компаний. Когда появится, будет видно, что в ней было.',
+      'more',
+    );
+  }
+  if (!wanted) {
+    return answer(
+      `At least what was in the copies I got. ${names.length === 1 ? `One of them is here: ${names[0]}.` : `${names.length} of them are here: ${joined(names)}.`} I can ask about one, like "What does ${names[0]} know about me?"`,
+      `По крайней мере то, что было в моих копиях. Здесь есть копии: ${names.join(', ')}. Можно спросить про одну: «Что ${names[0]} знает обо мне?»`,
+      'kept',
+    );
+  }
+  const line = ({ what, line: words }: KeptKind) => (what === 'location history files' ? `Where I was${words.includes(', ') ? words.slice(words.indexOf(', ')) : ''}` : words);
+  const lineRu = ({ what, line: words }: KeptKind) => (what === 'location history files' ? HAD[what][1] : `${HAD[what][1]}: ${/^[\d,]+/.exec(words)?.[0].replace(/,/g, '\u00a0') ?? ''}`);
+  return answer(
+    `At least this, when ${joined(names)} gave me my copy. ${mine.map(line).join('. ')}.`,
+    `По крайней мере это было в моей копии из ${names.join(' и ')}. ${mine.map(lineRu).map((one) => one[0].toUpperCase() + one.slice(1)).join('. ')}.`,
+    'kept',
+  );
+}
 
 /** Questions to try, for someone who asks in Russian: about the year one of the English ones names, and what comes next. */
 export const toTryInRussian = (tries: string[], next: string[]): string[] => [

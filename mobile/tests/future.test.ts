@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
-import { keep, lookAhead } from '../src/core/ahead.ts';
+import { cameTrue, keep, lookAhead } from '../src/core/ahead.ts';
 import { records } from '../src/core/ask.ts';
 import { firstAnswer, lifeToAsk } from '../src/core/asked.ts';
 import { afterGuess, asksOneGuess, futureQuestion, futureQuestions, soonAsked, withAhead, yearAsked, yearMeant } from '../src/core/future.ts';
@@ -14,7 +14,7 @@ import type { Told } from '../src/core/known.ts';
 import { buildLife, type Note } from '../src/core/life.ts';
 import type { Mine } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
-import { readFiles } from '../src/core/readers.ts';
+import { FileLife, readFiles } from '../src/core/readers.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 import { pairs } from '../src/core/twin.ts';
 
@@ -118,6 +118,57 @@ test('one guess at a time, another each time I ask, and what to ask next', async
   assert.deepEqual(afterGuess('Predict my 2027', ahead, '2026-12-23', ['Predict something about me', 'Predict my 2027']), ['Who will I still be writing to in 2027?', 'Who am I losing touch with?']);
   assert.deepEqual(afterGuess('Каким будет мой 2027?', ahead, '2026-12-23', ['Каким будет мой 2027?']), ['Предскажи что-нибудь обо мне', 'Кому я буду писать в 2027 году?']);
   for (const question of futureQuestions(ahead, true)) assert.equal((await ask(question)).kind, 'answer', question);
+});
+
+/** A newcomer's life: photos of the phone's own library and steps up to a day, and no chats. */
+function photosAndSteps(until: string, months: number) {
+  const nothing = new FileLife();
+  const mine: Parameters<typeof buildLife>[0] = [];
+  const end = Number(until.slice(0, 4)) * 12 + Number(until.slice(5, 7)) - 1;
+  for (let m = end - months; m <= end; m += 1) {
+    const month = `${Math.floor(m / 12)}-${String((m % 12) + 1).padStart(2, '0')}`;
+    const steps = new Map<string, number>();
+    for (let d = 1; d <= 28; d += 1) {
+      const day = `${month}-${String(d).padStart(2, '0')}`;
+      if (day >= until) break;
+      steps.set(day, 5000 + ((m * 7 + d * 131) % 3000));
+      if ((d + m) % 3 === 0) mine.push({ ...photos[0], id: day, day });
+    }
+    if (steps.size) nothing.steps.set(month, steps);
+  }
+  return { files: nothing, life: buildLife(mine, [], [], towns, nothing) };
+}
+
+test('with photos and steps alone, the year comes first', async () => {
+  const { files: only, life: new_ } = photosAndSteps('2027-01-10', 40);
+  const at = lifeToAsk({ life: new_, files: only, notes: [], mine: {}, today: '2027-01-10', name: null, records: records(only, new_, []), pairs: [], guessFrom: '2027-01-10' });
+  for (const question of ['What will my 2027 be like?', 'Predict my year']) {
+    const { reply } = await firstAnswer(question, at);
+    assert.ok(reply.kind === 'answer' && /^I'll take at least \d+ photos in 2027\. In February 2027 I'll probably /.test(reply.say), JSON.stringify(reply));
+  }
+});
+
+test('on March 1 the guess about February is known, even with no photo from March yet', () => {
+  const { files: only, life: new_ } = photosAndSteps('2027-03-01', 40);
+  const taken = new_.months.get('2027-02')!.photos;
+  const guess = (n: number) => ({ kind: 'least', what: 'photos', at: '2027-02', n, score: { right: 9, of: 10 } }) as const;
+  assert.equal(cameTrue(guess(taken), new_, only, '2027-03-01'), true);
+  assert.equal(cameTrue(guess(taken + 1), new_, only, '2027-03-01'), false);
+  assert.equal(cameTrue(guess(taken), new_, only, '2027-02-28'), null); // February isn't over
+  // a file from a computer may have been made in the middle of February
+  const file = { ...new_, months: new Map([...new_.months].map(([month, view]) => [month, { ...view, photoIds: [] }])) };
+  assert.equal(cameTrue(guess(taken), file, only, '2027-03-01'), null);
+});
+
+test('asked about another month or a day than the guess is about, it says so first', async () => {
+  const say = async (question: string, today: string) => {
+    const reply = await asker({}, [], undefined, today)(question);
+    return reply.kind === 'answer' ? reply.say : `${reply.kind}`;
+  };
+  assert.equal(await say('How much will I walk in February?', '2027-01-05'), "I have no guess for February 2027. I'll walk at least 5,500 steps a day in January.");
+  assert.equal(await say('How much will I walk in January?', '2026-12-24'), "I'll walk at least 5,500 steps a day in January.");
+  assert.equal(await say('How many photos will I take tomorrow?', '2026-12-24'), "I have no guess for tomorrow. I'll take at least 35 photos in 2027.");
+  assert.equal(await say('How many photos will I take in 2027?', '2026-12-24'), "I'll take at least 35 photos in 2027.");
 });
 
 test('every question the app offers has an answer, whatever the day', async () => {

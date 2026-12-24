@@ -128,8 +128,10 @@ function valuesOf(life: LifeRead, files: FilesRead, what: What, chats: number | 
   const months = [...found.keys()].filter((m) => m < now);
   if (!months.length) return null;
   const from = Math.min(...months);
+  // the phone's own photos go up to today, so a month that is over is whole, whether or not a photo came after it
+  const own = what === 'photos' && [...life.months.values()].some(({ photoIds }) => photoIds?.length);
   // the last month of a file is seldom whole, except steps, which count their days
-  const until = what === 'sent' && chats !== null ? Math.min(chats, now - 1) : Math.max(...months) - (what === 'steps' || Math.max(...found.keys()) >= now ? 0 : 1);
+  const until = what === 'sent' && chats !== null ? Math.min(chats, now - 1) : own ? now - 1 : Math.max(...months) - (what === 'steps' || Math.max(...found.keys()) >= now ? 0 : 1);
   if (until < from) return null;
   return { from, list: Array.from({ length: until - from + 1 }, (_, i) => found.get(from + i) ?? (what === 'steps' ? null : 0)) };
 }

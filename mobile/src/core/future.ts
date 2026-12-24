@@ -517,7 +517,22 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
     if (!guess) {
       return { kind: 'unknown', why: russian ? 'Для такой догадки моих данных пока мало.' : `I don't have enough of my own past to guess my ${COUNTED[what]} yet.`, rest: [], sure: true, more: true };
     }
-    return answer(`${russian ? countedRu(guess) : guessWords(guess, life.people as never)}${further}`, russian ? fairRu(guess.score) : fairWords(guess.score).toLowerCase());
+    // asked about February when the guess is about January, or about a day: said first, so the number isn't taken for it
+    const other = soon && !(guess.kind === 'least' && guess.at === soon.month) ? (russian ? `На ${soon.ru} у меня догадки нет. ` : `I have no guess for ${soon.en}. `) : '';
+    return answer(`${other}${russian ? countedRu(guess) : guessWords(guess, life.people as never)}${further}`, russian ? fairRu(guess.score) : fairWords(guess.score).toLowerCase());
+  }
+
+  // "Will I walk more in 2027?": more or fewer than in the same month a year before
+  if (FUTURE.test(q) && !names && /\b(?:more|less|fewer)\b|(?<![а-яё])(?:больше|меньше)(?![а-яё])/u.test(q)) {
+    const what = WHATS.find(([, pattern]) => pattern.test(q))?.[0];
+    const guess = ahead.guesses.find((g): g is Extract<Guess, { kind: 'than' }> => g.kind === 'than' && g.what === what);
+    if (guess) {
+      const at = Number(guess.at.slice(5, 7)) - 1;
+      const say = russian
+        ? `Догадка на ${ru.MONTHS[at]} ${guess.at.slice(0, 4)}: ${guess.more ? 'больше' : 'меньше'} ${WHATS_RU[guess.what]}, чем за тот же месяц год назад (${ru.thousandsRu(guess.before)}).`
+        : told(guess, life.people, false);
+      if (say) return answer(`${say}${further}`, russian ? fairRu(guess.score) : fairWords(guess.score).toLowerCase());
+    }
   }
 
   // where I'll go: only what I wrote down. Trips were never guessed better than by chance (tried Dec 23, 2026)
@@ -536,18 +551,23 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
   if (far) return { kind: 'answer', say: asNow(life, ahead, year, russian), from: 'data', lines, rest: [], sure: true, open: 'ahead' };
   if (year !== null && year < guessYear) return lines.length ? answer(russian ? 'Вот что записано на потом.' : 'This is what I wrote down for later.', null, lines) : null;
   const stay = ahead.stay && ahead.stay.people.length ? ahead.stay : null;
-  const counted = best(ahead.guesses.filter((g) => g.kind === 'year')) ?? best(ahead.guesses.filter((g) => g.kind === 'least'));
-  // one thing I couldn't have said myself (two when there is nobody to name); how many messages I'll write only when there is nothing better
-  const telling = TELLING.flatMap((kind) => best(ahead.guesses.filter((g) => g.kind === kind)) ?? []).flatMap((guess) => told(guess, life.people, russian) ?? []).slice(0, stay ? 1 : 2);
+  const yearly = best(ahead.guesses.filter((g) => g.kind === 'year'));
+  const counted = yearly ?? best(ahead.guesses.filter((g) => g.kind === 'least'));
+  // one thing I couldn't have said myself; how many messages I'll write only when there is nothing better. With nobody to
+  // name, what the whole year will have comes first: it is the year I asked about, and the rest may be about one month
+  const telling = TELLING.flatMap((kind) => best(ahead.guesses.filter((g) => g.kind === kind)) ?? []).flatMap((guess) => told(guess, life.people, russian) ?? []).slice(0, stay || yearly ? 1 : 2);
+  const first = !stay && telling.length ? yearly : undefined;
   if (!stay && !counted && !telling.length) return lines.length ? answer(russian ? 'Вот что записано на потом.' : 'This is what I wrote down for later.', null, lines) : TOO_LITTLE(russian);
   const sum = stay ? Math.round(stay.people.reduce((all, { chance }) => all + chance, 0)) : 0;
   const parts: string[] = [];
   if (russian) {
     if (stay) parts.push(`В ${ahead.year} году я, скорее всего, буду писать ${sum} из ${stay.people.length} людей, с кем пишу сейчас.`);
+    if (first?.kind === 'year') parts.push(countedRu(first));
     parts.push(...telling);
     if (!telling.length && counted && (counted.kind === 'year' || counted.kind === 'least')) parts.push(countedRu(counted));
   } else {
     if (stay) parts.push(`In ${ahead.year} I'll probably still be writing to ${sum} of the ${stay.people.length} people I write with now.`);
+    if (first) parts.push(guessWords(first, life.people as never));
     parts.push(...telling);
     if (!telling.length && counted) parts.push(guessWords(counted, life.people as never));
   }

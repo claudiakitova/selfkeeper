@@ -21,7 +21,8 @@ import { mineKey, said, saidUnder, type Mine } from './mine.ts';
 import { moodSaid, moodsOf } from './moods.ts';
 import { calledNames, phoneOf, theirWords, warmth } from './people.ts';
 import { theirDay, type TheirDay } from './theirday.ts';
-import { aboutTheApp, asksForHelpNow } from './theapp.ts';
+import type { KeptKind } from './me.ts';
+import { aboutTheApp, asksForHelpNow, whatTheyHad } from './theapp.ts';
 import type { Ahead, KeptSoFar } from './ahead.ts';
 import { readSaid } from './said.ts';
 import type { Pair } from './twin.ts';
@@ -61,6 +62,8 @@ export type LeadLife = {
   came?: () => KeptSoFar | null;
   /** an Android phone, for the words about its backup (theapp.ts) */
   android?: boolean;
+  /** everything Selfkeeper has read, a line for each kind (me.ts: keptKinds) */
+  kept?: () => KeptKind[];
 };
 
 /** Where the answer comes from, said in a small line under it. */
@@ -600,7 +603,7 @@ function quotes(sentence: string, entry: Entry): boolean {
  * something I may have forgotten, a question about Selfkeeper itself, and a feeling, which is held. */
 export function leadAtOnce(given: string, life: LeadLife, marks: Marks): Reply | null {
   if (danger(given) || aboutLiving(given) || asksForHelpNow(given)) return help(life, marks);
-  const told = atOnce(given, life, marks, () => ownOf(life.found), phrase) ?? aboutTheApp(given, life.android);
+  const told = atOnce(given, life, marks, () => ownOf(life.found), phrase) ?? aboutTheApp(given, life.android) ?? (life.kept ? whatTheyHad(given, life.kept) : null);
   if (told) return told;
   return isFeeling(given) ? { kind: 'held', ...holding(life, marks), writeTo: writeTo(life, marks) } : null;
 }

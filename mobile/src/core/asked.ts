@@ -10,6 +10,7 @@ import { aboutFuture } from './future.ts';
 import { titlesOf } from './known.ts';
 import { lead, leadAtOnce, type LeadLife, type Reply } from './lead.ts';
 import type { Life, Note } from './life.ts';
+import { keptKinds } from './me.ts';
 import { asMeant, namedPlainly, pointing } from './meant.ts';
 import type { Mine } from './mine.ts';
 import { marksOf, ownRecords, withOwn } from './mywords.ts';
@@ -70,6 +71,7 @@ export function lifeToAsk({ life, files, notes, mine, today, name, records, pair
     guessed,
     guessFrom,
     came: () => keptSoFar(mine, life, files, guessFrom),
+    kept: () => keptKinds(life),
     found: withOwn(records, own),
     mine,
     today,

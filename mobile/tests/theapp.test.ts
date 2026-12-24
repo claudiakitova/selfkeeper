@@ -14,7 +14,7 @@ import { buildLife } from '../src/core/life.ts';
 import type { Mine } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
-import { aboutTheApp, asksForHelpNow, toTryInRussian } from '../src/core/theapp.ts';
+import { aboutTheApp, asksForHelpNow, toTryInRussian, whatTheyHad } from '../src/core/theapp.ts';
 import { pairs } from '../src/core/twin.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
@@ -81,6 +81,18 @@ test('a question about my life never lands here', () => {
   assert.ok(!asksForHelpNow('When did I call the police?'));
 });
 
+test('what each company had, from the copies I added', async () => {
+  const google = await said('What does Google know about me?');
+  assert.match(google.say, /^At least this, when Google gave me my copy\. Where I was, Aug 2021 to Apr 2025\. 14 calendar events, .+ 18 Google searches, Mar 2021 to May 2026\.$/);
+  assert.equal(google.open, 'kept');
+  assert.match((await said('How much does Meta know about me?')).say, /^At least this, when Instagram and Facebook gave me my copy\. /);
+  assert.match((await said('What do companies know about me?')).say, /^At least what was in the copies I got\. \d+ of them are here: Telegram, Instagram, /);
+  assert.match((await said('Who has my data?')).say, /^At least what was in the copies I got\./);
+  assert.match((await said('Что Google знает обо мне?')).say, /^По крайней мере это было в моей копии из Google\. Мои места\. Календарь: 14\. Заметки: 4\. Поиск: 18\.$/);
+  assert.equal(whatTheyHad('What does Netflix know about me?', () => [])!.open, 'more');
+  for (const question of ['What does Leo know about me?', 'What do you know about me?', 'What does Google know about Leo?', 'Did Instagram have my photos?', 'What did they say about me?']) assert.equal(whatTheyHad(question, () => []), null, question);
+});
+
 test('how good the guesses are, and which came true', async () => {
   for (const question of ['How good are your guesses?', 'How accurate are you?', 'How often are you right?', 'Can I trust your predictions?', 'How do you predict the future?', 'Насколько точны твои догадки?', 'Можно ли тебе верить?']) {
     const reply = await said(question);
@@ -104,6 +116,12 @@ test('more steps today is my steps bet, and its guess stays closed', async () =>
   }
   assert.match((await said('Will I walk more this week than last week?')).say, /closed until the week is over/);
   assert.equal((await said('How many steps will I walk in January?')).open, 'ahead');
+});
+
+test('more or fewer than a year before', async () => {
+  assert.equal((await said('Will I walk more in 2027?')).say, "In January 2027 I'll probably walk more steps a day than in January 2026, when it was 6,457.");
+  assert.match((await said('Will I write fewer messages next year?')).say, /^In January 2027 I'll probably write fewer messages than in January 2026/);
+  assert.match((await said('Я буду больше ходить в 2027? Больше шагов?')).say, /^Догадка на январь 2027: больше шагов в день/);
 });
 
 test('the day of a round number, and who is drifting away', async () => {
