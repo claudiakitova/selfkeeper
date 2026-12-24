@@ -166,7 +166,12 @@ jobs:
   # Uses the app like a person: clicks, chooses folders in the system's own windows, asks a question, quits, and opens it again
   hand:
     needs: build
-    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15, xcode-27]  # xcode-27 is GitHub's Mac with macOS 27. It has none with macOS 14 any more
+    runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.os == 'xcode-27' }}
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
