@@ -21,7 +21,7 @@ import type { Life, Person } from './life.ts';
 import { mineKey, said, saidUnder, type Mine } from './mine.ts';
 import { moodSaid, moodsOf } from './moods.ts';
 import { firstOf, wordOf } from './names.ts';
-import { calledNames, phoneOf, theirWords, warmth } from './people.ts';
+import { calledNames, numberFor, phoneOf, theirWords, warmth, type Phones } from './people.ts';
 import { theirDay, type TheirDay } from './theirday.ts';
 import type { Sure } from './coming.ts';
 import type { ToCome } from './future.ts';
@@ -94,6 +94,8 @@ export type LeadLife = {
   well?: () => Well | null;
   /** a birthday my data knows, as "06-03": of a person, or mine ("me") */
   birthday?: (who: string) => string | null;
+  /** the numbers in my contacts, for someone whose number I didn't type (help) */
+  phones?: Phones;
 };
 
 /** Where the answer comes from, said in a small line under it. */
@@ -120,7 +122,7 @@ export type Reply =
    * remember. `more`: there is too little of my past here, and more can be added. */
   | { kind: 'unknown'; why: string; rest: Entry[]; tell?: string; sure?: true; /** nothing here is from the time asked, and it says so */ otherTime?: true; plan?: string; /** the first words of a note that would answer it next time */ begin?: string; noteOn?: string; more?: true }
   /** words that may mean someone is in danger (danger.ts): how to reach a person now, and nothing beside it. `call` are
-   * my people with a number I typed, the ones I chose first; `near` are people I could write to when no one has one */
+   * people I can call, a number I typed before one from my contacts; `near` are people I could write to when no one has one */
   | { kind: 'help'; call: { name: string; number: string }[]; near: string[]; /** someone hurts me: nobody of mine is named, and the lines are for that */ hurt?: true }
   /** a feeling or a name alone: one kind line (theirs, or a note of mine), and the people I could write to */
   | { kind: 'held'; quote: Quote | null; note: string | null; writeTo: string[]; open?: boolean; /** hard news I told: one kind sentence, and nothing brought up beside it */ say?: string; /** what my own past says to it, above the kind line (dark.ts) */ past?: string; /** the way to a person now stays near */ urgent?: true };
@@ -535,18 +537,22 @@ export function writeTo(life: Pick<LeadLife, 'people' | 'mine'>, marks: Marks, l
     .map((person) => person.name);
 }
 
-/** Who I can reach now: up to three people whose number I typed (never someone who has died or that I keep out of
- * Today), and when there are none, two people I could write to. Nobody when someone `hurt`s me: it may be one of them. My people come first, in the order Me and the hard day
- * show them (about.ts: myPeopleList), then the others, the latest I wrote with first. */
-export function help(life: Pick<LeadLife, 'people' | 'mine' | 'months' | 'today'>, marks: Marks, hurt = false): Extract<Reply, { kind: 'help' }> {
+/** Who I can reach now: up to three people I can call (never someone who has died or that I keep out of Today), and when
+ * there are none, two people I could write to. Nobody when someone `hurt`s me: it may be one of them. My people come first,
+ * in the order Me and the hard day show them (about.ts: myPeopleList), then the others, the latest I wrote with first.
+ * Whoever I typed a number for comes before a number from my contacts, and those are offered for my people only: a landlord
+ * is in my contacts too. `who` wrote what I'm worried about: they come before everyone, with either number. */
+export function help(life: Pick<LeadLife, 'people' | 'mine' | 'months' | 'today' | 'phones'>, marks: Marks, hurt = false, who: string | null = null): Extract<Reply, { kind: 'help' }> {
   if (hurt) return { kind: 'help', call: [], near: [], hurt };
   const mine = myPeopleList({ months: life.months ?? new Map(), people: life.people as Life['people'] }, life.mine, life.today)
     .filter((person) => !person.gone && !marks.gone.has(person.name) && !marks.quiet.has(person.name))
     .map((person) => person.name);
   const names = [...new Set([...mine, ...writeTo(life, marks, Infinity)])];
-  const call = names.flatMap((name) => {
-    const number = phoneOf(life.mine, name);
-    return number && telLink(number) ? [{ name, number }] : [];
+  const typed = names.filter((name) => telLink(phoneOf(life.mine, name)));
+  const first = names.filter((name) => name === who);
+  const call = [...new Set([...first, ...typed, ...mine])].flatMap((name) => {
+    const number = numberFor(life.mine, name, life.phones);
+    return number ? [{ name, number }] : [];
   });
   return { kind: 'help', call: call.slice(0, 3), near: call.length ? [] : names.slice(0, 2) };
 }

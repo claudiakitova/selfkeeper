@@ -1,5 +1,5 @@
 // The people on the hard-day page: the one it is about, large, and the others as quieter rows, each with Call when I
-// typed a number. A tap on a name opens that person's page. Someone who has died is there too, with no button to call.
+// typed a number or have one in my contacts. A tap on a name opens that person's page. Someone who has died is there too, with no button to call.
 
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 

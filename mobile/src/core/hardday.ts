@@ -6,16 +6,16 @@
 // Phone only: it reads what I typed on the phone (core/mine.ts), so there is no Python twin.
 
 import { aboutLines, hiddenKey, myPeopleList, type Drafts, type MyPerson } from './about.ts';
-import { telLink } from './call.ts';
 import { MONTH_NAMES } from './dates.ts';
 import type { Life, Person } from './life.ts';
 import { marked, mineKey, said, saidUnder, type Mine } from './mine.ts';
 import { firstOf, wordOf } from './names.ts';
-import { alsoCalled, isGone, isQuiet, phoneOf } from './people.ts';
+import { alsoCalled, isGone, isQuiet, numberFor, phoneOf, type Phones } from './people.ts';
 import { names } from './person.ts';
 import { otherNames, sameName } from './words.ts';
 
-/** One of my people on the hard-day page. `phone` is the number I typed for them, when it is one the phone can call. */
+/** One of my people on the hard-day page. `phone` is the number that calls them: the one I typed, else the one in my
+ * contacts, when it is one the phone can call. */
 export type HardDayPerson = MyPerson & { phone: string | null };
 
 export type HardDay = {
@@ -88,10 +88,11 @@ function namedElsewhere(note: string, people: Pick<Person, 'name' | 'group'>[], 
 /**
  * The hard-day page. The people are the one list Me and People show (about.ts: myPeopleList), without anyone I keep out
  * of Today unless my own note names them. First comes the person my note names, else one I chose, else the closest; of
- * two alike, the one whose number I typed. Someone who has died is never the one to call: they are in `remembered`.
- * The note at the top is the newest one that names someone I can still call, else the newest; the rest wait below.
+ * two alike, the one whose number I typed, then the one whose number is in my contacts (`phones`). Someone who has died is
+ * never the one to call: they are in `remembered`. The note at the top is the newest one that names someone I can still
+ * call, else the newest; the rest wait below.
  */
-export function hardDay(life: Pick<Life, 'months' | 'people'> | null, mine: Mine, today: string, drafts: Drafts): HardDay {
+export function hardDay(life: Pick<Life, 'months' | 'people'> | null, mine: Mine, today: string, drafts: Drafts, phones?: Phones): HardDay {
   const all = myPeopleList(life, mine, today);
   const living = all.filter((person) => !person.gone);
   const notes = saidUnder(mine, 'self:').map(([, words]) => words).reverse(); // the newest first
@@ -113,13 +114,11 @@ export function hardDay(life: Pick<Life, 'months' | 'people'> | null, mine: Mine
     living.unshift({ name: named, shown: firstOf(named), is: said(mine, mineKey.personIs(named)), chosen: false, gone: false });
   }
 
-  const rank = (person: HardDayPerson) => (person.name === named ? 0 : 4) + (person.chosen ? 0 : 2) + (person.phone ? 0 : 1);
+  const typed = (person: HardDayPerson) => person.phone !== null && person.phone === phoneOf(mine, person.name);
+  const rank = (person: HardDayPerson) => (person.name === named ? 0 : 6) + (person.chosen ? 0 : 3) + (typed(person) ? 0 : person.phone ? 1 : 2);
   const people = living
     .filter((person) => person.name === named || !isQuiet(mine, person.name))
-    .map((person): HardDayPerson => {
-      const phone = phoneOf(mine, person.name);
-      return { ...person, phone: telLink(phone) ? phone : null };
-    })
+    .map((person): HardDayPerson => ({ ...person, phone: numberFor(mine, person.name, phones) }))
     .sort((a, b) => rank(a) - rank(b));
   const [first = null, ...others] = people;
 

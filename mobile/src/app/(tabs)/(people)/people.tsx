@@ -18,7 +18,7 @@ import { chatName, driftLine, showInTouch, type Order } from '../../../core/me.t
 import { lately } from '../../../core/moments.ts';
 import { birthdaysFound, firstName, headingWords, latelyHeading, latelyInCare, stacked as isStacked } from '../../../core/person.ts';
 import { firstPart, guessWords, myPeopleNow, myPeopleWords, searchPeople } from '../../../core/mypeople.ts';
-import { isGone, numberWords, phoneOf, stillInTouch } from '../../../core/people.ts';
+import { isGone, numberFor, numberWords, stillInTouch } from '../../../core/people.ts';
 import { myMessages } from '../../../core/said.ts';
 import { goTo } from '../../../ui/go';
 import { Avatar, Button, Card, Group, IconTile, Label, Screen, Segmented, T } from '../../../ui/kit';
@@ -57,7 +57,7 @@ export default function People() {
   const ofMine = useMemo(() => (life ? myPeopleNow(life, mine, today) : []), [life, mine, today]);
   const guess = guessWords(ofMine);
   const [added, setAdded] = useState<string | null>(null); // whom I just added, to offer a phone number for them
-  const toCall = ofMine.find((one) => one.person.name === added && one.chosen && !isGone(mine, one.person.name) && !phoneOf(mine, one.person.name))?.person;
+  const toCall = ofMine.find((one) => one.person.name === added && one.chosen && !isGone(mine, one.person.name) && !numberFor(mine, one.person.name, files.phones))?.person;
   const inMyWords = myPeopleWords(mine);
   const { width, fontScale } = useWindowDimensions();
   // everyone's birthday reads my calendar, notes, posts and replies once per life: done here just after People shows, so

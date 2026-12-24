@@ -126,6 +126,7 @@ export function lifeToAsk({ life, files, notes, mine, today, name, records, pair
     dayOf: (day) => dayView(life, files, day, today, placeOf),
     days: () => daysWithSomething(life, files, today, mine),
     birthday: (who) => birthdayTold(records, who, records.filter(({ kind }) => kind === 'chat')),
+    phones: files.phones,
     surprised: (from, until) => surprises(life, files, mine, guessFrom, from, until),
     heldUp: (month) => holdUp(life, files, mine, guessFrom, month),
     found: withOwn(records, own),

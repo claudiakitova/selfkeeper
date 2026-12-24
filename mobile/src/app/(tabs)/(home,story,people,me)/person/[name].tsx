@@ -37,7 +37,7 @@ import {
   isGone,
   keepTheirWords,
   outOfCare,
-  phoneOf,
+  numberFor,
   theirWordsKept,
   whenWeTalked,
   type Warm,
@@ -230,7 +230,7 @@ export default function PersonPage() {
             title={button.title}
             icon="message"
             // with a number, calling is the one thing this page asks for
-            kind={phoneOf(mine, person.name) ? 'plain' : 'primary'}
+            kind={numberFor(mine, person.name, files.phones) ? 'plain' : 'primary'}
             onPress={() => goTo({ pathname: '/ask', params: button.first ? { reply: person.name, first: '1' } : { reply: person.name } })}
           />
           <T kind="small" soft style={{ textAlign: 'center' }}>
