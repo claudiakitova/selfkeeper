@@ -39,6 +39,7 @@ for name in app installer; do
   security verify-cert -q -l -L -p basic -c "$work/issuer.cer" || stop "The certificate from apple.com doesn't lead to a root this Mac trusts, so nothing is signed."
   security import "$work/issuer.cer" -k "$keychain" > /dev/null
   trusted $name || stop "This Mac doesn't trust the $name certificate from Apple, so nothing is signed."
+  echo "Added Apple's certificate behind the $name certificate"
 done
 
 APP_IDENTITY=$(cat "$work/app.sha1") INSTALLER_IDENTITY=$(cat "$work/installer.sha1")

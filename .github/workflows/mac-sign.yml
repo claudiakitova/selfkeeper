@@ -31,20 +31,21 @@ jobs:
           mkdir -p made-up/x && cd made-up
           export ASC_KEY="$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256)" ASC_KEY_ID=ABCDE12345 ASC_ISSUER_ID=11111111-2222-3333-4444-555555555555 MAC_SIGNING_KEY="$(openssl genrsa 2048 2>/dev/null)"
           python3 ../packaging/mac-store/apple.py prepare x com.example.rehearsal && exit 1
-          for way in "as it is" "with CFBundleSupportedPlatforms" "with DTPlatformName" "with --platform macos"; do  # what does altool take the platform from?
-            rm -rf Tiny.app; mkdir -p Tiny.app/Contents/MacOS; cp /usr/bin/true Tiny.app/Contents/MacOS/Selfkeeper; cp ../Selfkeeper.app/Contents/Info.plist Tiny.app/Contents/; more=
-            plutil -replace CFBundleIdentifier -string com.example.rehearsal Tiny.app/Contents/Info.plist
-            case "$way" in
-              "as it is") plutil -extract CFBundleSupportedPlatforms json -o - Tiny.app/Contents/Info.plist || true ;;
-              *Supported*) plutil -replace CFBundleSupportedPlatforms -json '["MacOSX"]' Tiny.app/Contents/Info.plist ;;
-              *DTPlatform*) plutil -replace DTPlatformName -string macosx Tiny.app/Contents/Info.plist ;;
-              *) more="--platform macos" ;;
-            esac
-            productbuild --component Tiny.app /Applications Tiny.pkg > /dev/null
-            code=0; xcrun altool --validate-app Tiny.pkg $more --api-key $ASC_KEY_ID --api-issuer $ASC_ISSUER_ID --p8-file-path x/upload.p8 > said.txt 2>&1 || code=$?
-            echo "== $way: ended with $code"; grep -E "ERROR|sage" said.txt | cut -c1-300
+          mkdir -p Tiny.app/Contents/MacOS; cp /usr/bin/true Tiny.app/Contents/MacOS/Selfkeeper; cp ../Selfkeeper.app/Contents/Info.plist Tiny.app/Contents/
+          plutil -replace CFBundleIdentifier -string com.example.rehearsal Tiny.app/Contents/Info.plist
+          productbuild --component Tiny.app /Applications Tiny.pkg > /dev/null
+          try() { code=0; xcrun altool "$@" --api-key $ASC_KEY_ID --api-issuer $ASC_ISSUER_ID --p8-file-path x/upload.p8 > said.txt 2>&1 || code=$?; echo "== $*: ended with $code"; grep -E "ERROR|sage" said.txt | cut -c1-300; }
+          for what in --validate-app --upload-package; do
+            try $what Tiny.pkg --apple-id 1234567890
+            try $what Tiny.pkg --apple-id 1234567890 --platform macos --bundle-id com.example.rehearsal --bundle-version 1 --bundle-short-version-string 0.2.2
+            try $what Tiny.pkg --no-such-option 1
           done
-          echo "== help"; { xcrun altool --help 2>&1 || true; } | grep -iE -B1 -A3 "platform|--type|-t " | head -60
+          echo "== Apple's own certificates, checked the way upload.sh does"
+          for n in 2 3 4 5 6 7 8; do curl -fsS "https://www.apple.com/certificateauthority/AppleWWDRCAG$n.cer" -o g$n.cer || continue
+            code=0; security verify-cert -q -l -L -p basic -c g$n.cer || code=$?; echo "G$n $code"; done
+          openssl req -x509 -newkey rsa:2048 -nodes -keyout /dev/null -subj "/CN=Nobody" -addext "keyUsage=critical,keyCertSign" -out nobody.pem 2>/dev/null
+          security verify-cert -q -l -L -p basic -c nobody.pem && echo "TRUSTS NOBODY" || echo "a stranger's: refused"
+          echo "== help"; xcrun altool --help 2>&1 | head -170 || true
 
   windows-key:  # the command in docs/mac-app-store.md, on a computer like the one it's written for
     runs-on: windows-latest

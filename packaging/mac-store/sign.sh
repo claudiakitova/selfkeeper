@@ -29,8 +29,8 @@ codesign --force --deep --sign "${APP_IDENTITY:--}" "$app"
 codesign --force --sign "${APP_IDENTITY:--}" --entitlements "$rights" "$app"
 codesign --verify --deep --strict "$app"
 if [ -n "${INSTALLER_IDENTITY:-}" ]; then
-  productbuild --component "$app" /Applications --sign "$INSTALLER_IDENTITY" "$pkg"
-  pkgutil --check-signature "$pkg" | grep Status  # not the names on the certificates: the log is public
+  productbuild --component "$app" /Applications --sign "$INSTALLER_IDENTITY" "$pkg" | grep -v identity  # that line has a person's name, and the log is public
+  pkgutil --check-signature "$pkg" | grep Status
 else
   productbuild --component "$app" /Applications "$pkg"
 fi
