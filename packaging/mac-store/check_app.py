@@ -207,7 +207,7 @@ class App:
                 yield f"{name} can't be read by everyone"
             if path.name in (".DS_Store", "__MACOSX") or path.name.startswith("._"):
                 yield f"{name} is a leftover"
-        marks = subprocess.run(["xattr", "-r", str(self.path)], capture_output=True, text=True, check=True).stdout
+        marks = subprocess.run(["xattr", *(str(path) for path in self.files if path.is_file() and not path.is_symlink())], capture_output=True, text=True, check=True).stdout
         yield from (f"{line.split(': ')[0]} is marked as downloaded" for line in marks.splitlines() if line.endswith("com.apple.quarantine"))
 
     def has_nothing_with_a_license_that_doesnt_fit(self):
