@@ -15,7 +15,7 @@ import { goTo } from '../go';
 import { Button, Card, Group, Label, Row, T, type IconName } from '../kit';
 import { useColors } from '../theme';
 import { Lines } from './lines';
-import { lifeWords, replyWords, type Lang } from './say.ts';
+import { lifeWords, replyWords, unbroken, type Lang } from './say.ts';
 
 /** A question I can answer right here: the card's question, as core/questions.ts has it. */
 export type Tell = { words: string; hint: string; askYear: boolean; /** keeps it, or says what is wrong with the year */ keep: (words: string, year: string) => string | null; again: () => void };
@@ -57,7 +57,7 @@ export function ReplyCard({ reply, lang, tell }: { reply: Exclude<Reply, { kind:
     <>
       <Card>
         <T kind="heading" header>
-          {first}
+          {unbroken(first)}
         </T>
         {more ? <T>{more}</T> : null}
         {reply.from === 'app' ? null : (

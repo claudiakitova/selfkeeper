@@ -85,6 +85,9 @@ export function nextQuestions(lang: Lang, time: string): [question: string, abou
   ];
 }
 
+/** "7 h 19 min" stays on one line in large text: no break inside a time slept. */
+export const unbroken = (text: string) => text.replace(/(\d+) (h|ч) (\d+) (min|мин)(?![\p{L}])/gu, '$1\u00a0$2\u00a0$3\u00a0$4');
+
 /** Lines that count a month, or a whole chat: the first of them under a counted answer says little about which time it is about. */
 const COUNTS = new Set(['messages', 'photos', 'sleep', 'steps', 'mood', 'searches', 'music', 'watched', 'time', 'location history', 'person']);
 const WHICH_MONTH = /(?<![\p{L}])(?:(?:which|what)\s+month|when|как\p{L}*\s+месяц|когда)(?![\p{L}])/iu;

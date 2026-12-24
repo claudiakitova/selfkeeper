@@ -579,7 +579,7 @@ function myWordsTo(life: LeadLife, name: string, russian: boolean, others: Entry
   return { kind: 'answer', say, from: 'chats', lines: more.map((one): Entry => ({ day: one.day, kind: 'chat', text: `Me to ${name}: “${one.said}”` })), rest };
 }
 
-const TELLING = 4; // a line with this many words of its own says something
+const TELLING = 2; // a line with fewer words of its own ("Sure!") says nothing about a talk
 
 /** "What did Leo and I talk about in 2022?": the lines of ours that say the most, theirs and mine, from different days. They
  * are quotes and not a summary: nothing here knows what a talk was about. */
