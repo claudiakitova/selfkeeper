@@ -55,3 +55,5 @@ Already answered in the app (`usesNonExemptEncryption: false` in `app.json`): th
 
 Answer "None" or "No" to every question except "Health or wellness topics", which is "Yes": the app shows sleep, steps, workouts, moods and period dates from files the person adds and from Apple Health. The rating is 9+.
 
+Since November 16, 2026 every update also needs an answer to two new questions, and both are "No". "Shared Location" is about showing a real place to another person or group, and the app shows my places only to me. "Dating and Relationships" is about connecting people for dating, or a companion with romantic content, and the app has neither.
+

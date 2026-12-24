@@ -252,7 +252,7 @@ function stayedFair(ahead: Ahead, russian: boolean): string {
 const TOO_LITTLE = (russian: boolean): Answered => ({
   kind: 'unknown',
   why: russian
-    ? 'Для догадки здесь пока мало моего прошлого. Для первых догадок хватит двух лет переписок или шагов, а чтобы угадать, с кем я останусь на связи, нужно три-четыре года переписок.'
+    ? 'Для догадки здесь пока мало моего прошлого. Для первых догадок обычно хватает чуть больше двух лет фото, переписок или шагов, а чтобы угадать, с кем я останусь на связи, нужно три-четыре года переписок.'
     : `My digital self guesses from my own past, and there isn’t enough of it here yet. ${NEEDED}`,
   rest: [],
   sure: true,

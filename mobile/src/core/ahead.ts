@@ -575,8 +575,9 @@ export function lowWords({ people, monthly = 0 }: NonNullable<Ahead['stay']>): s
   const every = monthly >= low + 0.1 ? ` People I write with every month are at ${Math.round(monthly * 100)}%.` : '';
   return `A low number means we write less often, not that someone matters less.${every}`;
 }
-/** What the guesses need, for a life that is too short here (counted Dec 23, 2026, on a made-up life cut to its last years). */
-export const NEEDED = 'Two years of chats or steps are enough for the first guesses, and three to four years of chats for who I’ll still be writing to.';
+/** What the guesses need, for a life that is too short here (counted Dec 23, 2026, on a made-up life cut to its last
+ * years and on invented people: from about 25 months, with regular photos too). */
+export const NEEDED = 'A little over two years of photos, chats or steps are usually enough for the first guesses, and three to four years of chats for who I’ll still be writing to.';
 
 /** What a chance means, said gently: it is about a habit, never about how much someone matters. */
 export const chanceWords = (chance: number): string => (chance >= 0.9 ? 'almost surely' : chance >= 0.65 ? 'likely' : chance >= 0.4 ? 'could go either way' : 'if one of us writes first');
