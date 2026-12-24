@@ -236,15 +236,21 @@ function byParts(a: string, b: string): number {
   return x.length - y.length;
 }
 
-/** Every kept file of every download, ready for readFiles. `at` is told whose part is about to be read. */
-export function downloadFiles(downloads: Download[], at: (d: Download) => Promise<void> = async () => undefined): ExportFile[] {
+/** Every kept file of every download, ready for readFiles. `at` is told whose part is about to be read, and `shut` that
+ * one of them can't be opened. */
+export function downloadFiles(downloads: Download[], at: (d: Download) => Promise<void> = async () => undefined, shut: () => void = () => undefined): ExportFile[] {
   return downloads
     .flatMap((d) =>
       d.files.map((f) => ({
         name: f.name,
         read: async () => {
           await at(d);
-          return new File(folder(), d.id, f.stored).bytes();
+          try {
+            return await new File(folder(), d.id, f.stored).bytes();
+          } catch (error) {
+            shut();
+            throw error;
+          }
         },
       })),
     )

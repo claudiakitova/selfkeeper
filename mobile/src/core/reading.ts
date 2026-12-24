@@ -121,8 +121,8 @@ export function again(state: Reading, id?: string): Reading {
 export type Shelf<T extends Added> = {
   /** writes down where reading is; done only when it is on the disk */
   write(state: Reading): Promise<void>;
-  /** reads the files together, calling `at` before each one's first part */
-  read(list: T[], at: (one: T) => Promise<void>): Promise<FileLife>;
+  /** reads the files together, calling `at` before each one's parts, and `shut` for a part that is kept and can't be opened */
+  read(list: T[], at: (one: T) => Promise<void>, shut: () => void): Promise<FileLife>;
   /** puts it on screen; done once it is there */
   show(life: FileLife): Promise<void>;
   /** keeps it for the next start */
@@ -141,8 +141,10 @@ export async function readSafely<T extends Added>(was: Reading, list: T[], shelf
   };
   const some = open(state, list);
   let stuck: unknown = null;
+  let [asked, closed] = [0, 0];
   try {
     const life = await shelf.read(some, async (one) => {
+      asked += 1;
       if (state.at?.id === one.id) return;
       try {
         await write({ ...state, at: { id: one.id, label: one.label }, begun: [...state.begun.filter((id) => id !== one.id), one.id] });
@@ -150,8 +152,9 @@ export async function readSafely<T extends Added>(was: Reading, list: T[], shelf
         stuck = error; // the readers pass over what they can't read; this is not the file's fault
         throw error;
       }
-    });
+    }, () => void (closed += 1));
     if (stuck) throw stuck; // a phone that can't write the line down (full, say) must not read, or lose what it has
+    if (asked && closed === asked) throw new Error('None of the kept files could be opened.'); // then what was read before stays
     if (shelf.gone()) return null;
     await shelf.show(life);
     if (shelf.gone()) return null;

@@ -232,6 +232,35 @@ test('a phone that cannot write the line down does not read, and keeps what it h
   assert.deepEqual(kept, []);
 });
 
+test('kept files that cannot be opened never empty a life', async () => {
+  const kept: FileLife[] = [];
+  const state: Reading[] = [];
+  const run = (closed: string[]) =>
+    readSafely(NOT_READING, [{ id: 'a', label: 'a' }, { id: 'b', label: 'b' }], {
+      write: async (now) => void state.push(now),
+      read: (some, at, shut) =>
+        readFiles(some.map((one) => ({
+          name: `WhatsApp Chat with ${one.id}.txt`,
+          read: async () => {
+            await at(one);
+            if (!closed.includes(one.id)) return strToU8(chat(one.id));
+            shut();
+            throw new Error('no such file');
+          },
+        })), [], towns),
+      show: async (life) => void kept.push(life),
+      keep: async (life) => void kept.push(life),
+      gone: () => false,
+    });
+  await assert.rejects(run(['a', 'b']), /None of the kept files/);
+  assert.deepEqual(kept, [], 'what was read before stays');
+  assert.equal(state[state.length - 1].at, null, 'and no file is blamed for it');
+  // one of them that is closed doesn't keep the other out
+  const done = await run(['a']);
+  assert.deepEqual([...(done?.life.people.keys() ?? [])], ['b']);
+  assert.equal(kept.length, 2);
+});
+
 test('everything deleted meanwhile: nothing more is written or shown', async () => {
   let gone = false;
   const wrote: string[] = [];

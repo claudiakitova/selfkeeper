@@ -308,8 +308,8 @@ export function LifeProvider({ children }: { children: ReactNode }) {
       const unread = new Set(stopsNow.current.fresh);
       const done = await readSafely(stopsNow.current, downloadsNow.current, {
         write: keepStops,
-        async read(some, at) {
-          const life = await readFiles(downloadFiles(some, at), me, t, undefined, saidAbout(wordsNow.current));
+        async read(some, at, shut) {
+          const life = await readFiles(downloadFiles(some, at, shut), me, t, undefined, saidAbout(wordsNow.current));
           for (const d of some) for (const [why, n] of d.left) bump(life.skipped, why, n);
           return life;
         },
