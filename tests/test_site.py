@@ -37,6 +37,14 @@ class Site(unittest.TestCase):
         self.assertEqual(page.count("<li>"), policy.count("\n- "))
         self.assertNotRegex(page, r"\n#|\n- |\]\(")  # no Markdown left
 
+    def test_the_computer_apps_privacy_page_is_its_policy(self):
+        page = (self.out / "privacy" / "computer" / "index.html").read_text(encoding="utf-8")
+        policy = build.COMPUTER_POLICY.read_text(encoding="utf-8")
+        self.assertIn("<h1>Selfkeeper for Windows and Mac: privacy policy</h1>", page)
+        self.assertEqual(page.count("<h2>"), policy.count("\n## "))
+        self.assertEqual(page.count("<li>"), policy.count("\n- "))
+        self.assertNotRegex(page, r"\n#|\n- |\]\(|\*\*")  # no Markdown left
+
     def test_every_link_inside_the_site_leads_somewhere(self):
         for page in self.out.rglob("*.html"):
             for link in re.findall(r'(?:href|src)="(/[^"#?]*)', page.read_text(encoding="utf-8")):

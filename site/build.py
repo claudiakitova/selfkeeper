@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Makes the website (selfkeeper.app) from this folder: python site/build.py OUT_FOLDER
 
-The pages here are copied as they are. The menu and footer of the privacy page come from index.html, and its text is written from mobile/store/privacy-policy.md, so the app's
-policy and the website's are one text. GitHub publishes the result (.github/workflows/site.yml). Standard library only.
+The pages here are copied as they are. The menu and footer of the privacy pages come from index.html, and their text is written from mobile/store/privacy-policy.md
+and packaging/store/privacy-policy.md, so the apps' policies and the website's are one text. GitHub publishes the result (.github/workflows/site.yml). Standard library only.
 """
 import hashlib
 import html
@@ -13,6 +13,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 POLICY = HERE.parent / "mobile" / "store" / "privacy-policy.md"
+COMPUTER_POLICY = HERE.parent / "packaging" / "store" / "privacy-policy.md"
 ADDRESS = "https://selfkeeper.app"
 
 PAGE = """<!doctype html>
@@ -61,7 +62,7 @@ def words(text):
     return "".join(out) + html.escape(text[last:], quote=False)
 
 
-def policy_page(text):
+def policy_page(text, path="/privacy/", about="Selfkeeper doesn't collect any information about you. It keeps what it reads on your phone and sends it nowhere."):
     """The privacy policy's Markdown (titles, paragraphs and lists) as the website's page."""
     body, items, title = [], [], "Privacy policy"
 
@@ -86,7 +87,7 @@ def policy_page(text):
         elif line:
             body.append(f"  <p>{words(line)}</p>")
     close_list()
-    return page("/privacy/", title, "Selfkeeper doesn't collect any information about you. It keeps what it reads on your phone and sends it nowhere.", body)
+    return page(path, title, about, body)
 
 
 def page(path, title, about, body):
@@ -110,8 +111,12 @@ def build(out):
     shutil.copytree(HERE, out, ignore=shutil.ignore_patterns("build.py", "__pycache__", "README.md"))
     (out / "privacy").mkdir()
     (out / "privacy" / "index.html").write_bytes(policy_page(POLICY.read_text(encoding="utf-8")).encode("utf-8"))
+    (out / "privacy" / "computer").mkdir()
+    (out / "privacy" / "computer" / "index.html").write_bytes(policy_page(
+        COMPUTER_POLICY.read_text(encoding="utf-8"), "/privacy/computer/",
+        "Selfkeeper for Windows and Mac works on your computer. It sends something only when you choose Google Gemini or Send to my phone.").encode("utf-8"))
     stamp(out)
-    pages = ["/", "/privacy/"]
+    pages = ["/", "/privacy/", "/privacy/computer/"]
     (out / "sitemap.xml").write_bytes(('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
                                        + "".join(f"  <url><loc>{ADDRESS}{page}</loc></url>\n" for page in pages) + "</urlset>\n").encode("utf-8"))
     return out

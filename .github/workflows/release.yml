@@ -51,6 +51,88 @@ jobs:
           Start-Process "$app/unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
           Start-Sleep 5
           if (Test-Path "$app/Selfkeeper.exe") { throw "still there after uninstalling" }
+      - name: make the Microsoft Store package
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          python packaging/store/package.py dist/Selfkeeper dist/store
+          if ($LASTEXITCODE) { throw "the package wasn't laid out" }
+          $kit = (Get-ChildItem "C:/Program Files (x86)/Windows Kits/10/bin/10.*/x64/makeappx.exe" | Sort-Object { [version]$_.Directory.Parent.Name } | Select-Object -Last 1).Directory
+          & "$kit/makepri.exe" createconfig /cf dist/priconfig.xml /dq en-US /o
+          if ($LASTEXITCODE) { throw "makepri createconfig" }
+          & "$kit/makepri.exe" new /pr dist/store /cf dist/priconfig.xml /mn dist/store/AppxManifest.xml /of dist/store/resources.pri /o
+          if ($LASTEXITCODE) { throw "makepri new" }
+          & "$kit/makeappx.exe" pack /d dist/store /p Selfkeeper-Store.msix /o
+          if ($LASTEXITCODE) { throw "makeappx" }
+      # The Store signs the package itself, so the one to upload has no signature. A copy signed with a throwaway key is installed here.
+      - name: the Store package installs, the app starts, and it uninstalls
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $kit = (Get-ChildItem "C:/Program Files (x86)/Windows Kits/10/bin/10.*/x64/signtool.exe" | Sort-Object { [version]$_.Directory.Parent.Name } | Select-Object -Last 1).Directory
+          $identity = Get-Content packaging/store/identity.json | ConvertFrom-Json
+          $key = New-SelfSignedCertificate -Type Custom -Subject $identity.publisher -KeyUsage DigitalSignature -CertStoreLocation Cert:/CurrentUser/My -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
+          Export-Certificate -Cert $key -FilePath "$env:RUNNER_TEMP/test.cer" | Out-Null
+          Import-Certificate -FilePath "$env:RUNNER_TEMP/test.cer" -CertStoreLocation Cert:/LocalMachine/TrustedPeople | Out-Null
+          Copy-Item Selfkeeper-Store.msix "$env:RUNNER_TEMP/test.msix"
+          & "$kit/signtool.exe" sign /fd SHA256 /sha1 $key.Thumbprint "$env:RUNNER_TEMP/test.msix"
+          if ($LASTEXITCODE) { throw "signtool" }
+          Add-AppxPackage "$env:RUNNER_TEMP/test.msix"
+          $app = Get-AppxPackage $identity.name
+          if (-not $app) { throw "not installed" }
+          Start-Process explorer.exe "shell:AppsFolder\$($app.PackageFamilyName)!Selfkeeper"
+          Start-Sleep 15
+          $run = Get-Process Selfkeeper -ErrorAction SilentlyContinue
+          if (-not $run) { throw "the app didn't start, or closed by itself" }
+          $run | Format-List Id, Path, MainWindowTitle
+          if (-not ($run | Where-Object { $_.Path -like "$($app.InstallLocation)*" })) { throw "it isn't the Store copy that runs" }
+          if (-not ($run | Where-Object { $_.MainWindowTitle -eq "Selfkeeper" })) { throw "its window didn't open" }
+          $run | Stop-Process -Force
+          Start-Sleep 3
+          # the same program with the package's own rights: it makes a page, and finds faces with the models it downloads
+          $made = "$env:RUNNER_TEMP/made"
+          New-Item -ItemType Directory $made | Out-Null
+          Copy-Item -Recurse demo/exports "$made/exports"
+          python -c "import sys; from PIL import Image; Image.new('RGB', (640, 480), 'gray').save(sys.argv[1])" "$made/exports/IMG_20240310_120000.jpg"
+          function Inside($arguments) {
+            powershell -NoProfile -Command "Invoke-CommandInDesktopPackage -PackageFamilyName '$($app.PackageFamilyName)' -AppId Selfkeeper -Command '$($app.InstallLocation)\Selfkeeper.exe' -Args '$arguments'"
+          }
+          function WaitFor($what, $check) {
+            for ($i = 0; $i -lt 60; $i++) { if (& $check) { Write-Host "${what}: yes"; return }; Start-Sleep 2 }
+            Get-ChildItem -Recurse -Depth 1 $made | Out-Host
+            throw "${what}: no"
+          }
+          Inside "$made/exports --out $made/life.html"
+          WaitFor "it made a page" { (Test-Path "$made/life.html") -and (Get-Item "$made/life.html").Length -gt 10000 }
+          Inside "faces scan $made/exports"
+          WaitFor "it looked at the photo" { (Test-Path "$made/lifekeeper-faces.sqlite3") -and ((python -c "import sqlite3, sys; print(sqlite3.connect(sys.argv[1]).execute('select count(*) from scanned').fetchone()[0])" "$made/lifekeeper-faces.sqlite3" 2>$null) -gt 0) }
+          $own = "$env:LOCALAPPDATA/Packages/$($app.PackageFamilyName)"
+          Get-ChildItem -Recurse "$own/LocalCache" -Filter *.onnx -ErrorAction SilentlyContinue | Format-Table Length, FullName
+          Start-Sleep 5
+          Remove-AppxPackage $app.PackageFullName
+          if (Get-AppxPackage $identity.name) { throw "still there after uninstalling" }
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: Selfkeeper-Store.msix
+          path: Selfkeeper-Store.msix
+      # Microsoft's own check before a submission. Its report is kept; what it finds is for a person to read.
+      - name: the Windows App Certification Kit
+        if: runner.os == 'Windows' && github.event_name == 'workflow_dispatch'
+        continue-on-error: true
+        timeout-minutes: 15
+        shell: pwsh
+        run: |
+          $check = "C:/Program Files (x86)/Windows Kits/10/App Certification Kit/appcert.exe"
+          & $check reset
+          & $check test -appxpackagepath "$env:RUNNER_TEMP/test.msix" -reportoutputpath "$env:RUNNER_TEMP/wack.xml"
+          $report = [xml](Get-Content "$env:RUNNER_TEMP/wack.xml")
+          Write-Host "WACK overall: $($report.REPORT.OVERALL_RESULT)"
+          foreach ($test in $report.SelectNodes("//TEST")) {
+            $result = $test.RESULT.InnerText
+            Write-Host "WACK $result | $($test.NAME) | optional: $($test.OPTIONAL)"
+            if ($result -ne "PASS") { foreach ($message in $test.SelectNodes("MESSAGES/MESSAGE")) { Write-Host "WACK   $($message.TEXT)" } }
+          }
       - name: build the Mac app
         if: runner.os == 'macOS'
         run: |
