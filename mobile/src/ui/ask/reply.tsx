@@ -45,6 +45,7 @@ export function ReplyCard({ reply, lang, tell }: { reply: Exclude<Reply, { kind:
           {tell ? <TellField tell={tell} lang={lang} kept={kept} onKept={() => setKept(true)} /> : null}
           {reply.more ? <Button title={say.add} icon="download" kind="quiet" onPress={() => goTo('/more')} /> : null}
           {reply.plan ? <Button title={say.plan} icon="note" kind="quiet" onPress={() => goTo({ pathname: '/note', params: { date: reply.plan } })} /> : null}
+          {reply.begin ? <Button title={say.writeDown} icon="note" kind="quiet" onPress={() => goTo({ pathname: '/note', params: { text: reply.begin } })} /> : null}
           {reply.noteOn ? <Button title={say.noteOn} icon="note" kind="quiet" onPress={() => goTo({ pathname: '/note', params: { date: reply.noteOn } })} /> : null}
         </Card>
         {!kept && reply.rest.length ? <Near entries={reply.rest} lang={lang} /> : null}

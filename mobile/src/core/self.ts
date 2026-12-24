@@ -412,7 +412,7 @@ function fears(said: string, tools: Tools): Reply | null {
   const lines = ownLines(tools, afraid ? I_FEAR : I_REGRET);
   if (lines.length) return answered(russian ? 'Вот мои слова об этом, сначала последние.' : 'This is what I wrote about it, the latest first.', 'mine', { lines: lines.slice(0, 3), rest: lines.slice(3, 8) });
   const why = russian ? (afraid ? 'Мои страхи здесь не записаны.' : 'Здесь не записано ничего, о чём я жалею.') : afraid ? 'I haven’t written here what I’m afraid of.' : 'I haven’t written here about anything I regret.';
-  return { kind: 'unknown', why, rest: [], sure: true };
+  return { kind: 'unknown', why, rest: [], sure: true, begin: russian ? (afraid ? 'Я боюсь ' : 'Я жалею, что ') : afraid ? "I'm afraid of " : 'I regret ' };
 }
 
 /** "What am I proud of?", "What am I grateful for?": my own lines that say so, and for the second the glad ones too. */

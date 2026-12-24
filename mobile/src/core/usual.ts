@@ -263,7 +263,11 @@ const EVERY_YEAR_RU = re(`${START}что (?:я (?:(?:обычно|всегда) 
 /** "What do I usually do in December?": home or away in every December here, and whom I write with then. */
 function eachYear(said: string, tools: Tools): Reply | null {
   const { life, russian, fine, calls } = tools;
-  if ((russian ? EVERY_YEAR_RU : EVERY_YEAR).test(said)) return { kind: 'unknown', why: russian ? 'По моим данным не видно, что повторяется каждый год.' : 'My data doesn’t show what comes back every year.', rest: [], sure: true };
+  if ((russian ? EVERY_YEAR_RU : EVERY_YEAR).test(said)) {
+    const lines = ownLines(tools, /(?<!\p{L})(?:(?:every|each) (?:single )?year|кажд(?:ый|ого) год(?:а)?|из года в год)(?!\p{L})/iu).slice(0, 3);
+    if (lines.length) return { ...answered(russian ? 'Вот мои слова об этом, сначала последние.' : 'This is what I wrote about it, the latest first.'), from: 'mine', lines } as Reply;
+    return { kind: 'unknown', why: russian ? 'По моим данным не видно, что повторяется каждый год.' : 'My data doesn’t show what comes back every year.', rest: [], sure: true, begin: russian ? 'Каждый год я ' : 'Every year I ' };
+  }
   const when = (russian ? EACH_RU : EACH).exec(said)?.groups?.when;
   if (!when) return null;
   const at = (russian ? ru.IN_MONTHS : MONTH_NAMES.map((name) => name.toLowerCase())).indexOf(when);
@@ -342,7 +346,7 @@ function childhood(said: string, tools: Tools): Reply | null {
   const why = russian
     ? `Мои данные здесь начинаются с ${ru.OF_MONTHS[Number(first.slice(5)) - 1]} ${first.slice(0, 4)}${age && age > GROWN ? `, тогда мне было около ${age}` : ''}. О детстве здесь пока ничего нет.`
     : `My data here starts in ${monthTitle(first)}${age && age > GROWN ? `, when I was about ${age}` : ''}. Nothing is from my childhood yet.`;
-  return { kind: 'unknown', why, rest: [], sure: true, ...(born ? {} : { tell: 'born' }) };
+  return { kind: 'unknown', why, rest: [], sure: true, begin: russian ? 'В детстве ' : 'When I was little, ' };
 }
 
 /** The answer to what my days are usually like, or null when it asks something else. */

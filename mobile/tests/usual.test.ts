@@ -124,6 +124,8 @@ test('the same time of every year: home or away, and never a year I handle with 
   assert.equal(await ask('Что я обычно делаю летом?'), 'Летом поездки были в 2 годах из 8: Лиссабон (2021 и 2022). Больше всего переписки с Anna, Leo и дедушкой.');
   assert.match(await irene({ 'care:2021': 'yes' })('What do I usually do in the summer?'), /^I was on a trip in 1 of the 7 summers here: Lisbon \(2022\)\./u);
   assert.equal(await ask('What do I do every year?'), 'My data doesn’t show what comes back every year.');
+  const told = usual('What do I do every year?', weeks({}, { found: [{ day: '2024-09-01', kind: 'my note', text: 'Every year I pick apples with Mira.' }] } as Partial<LeadLife>));
+  assert.ok(told?.kind === 'answer' && told.lines[0].text === 'Every year I pick apples with Mira.');
 });
 
 test('the story of my life so far leads to My story, and a childhood that isn’t here is not made up', async () => {
@@ -133,7 +135,7 @@ test('the story of my life so far leads to My story, and a childhood that isn’
   assert.equal(story.say, 'My story here goes from January 2019 to November 2026. I lived in Berlin, went on 6 trips and wrote most with Anna, Leo and Grandpa.');
   assert.equal(await ask('Расскажи историю моей жизни'), 'Моя история здесь идёт с января 2019 по ноябрь 2026. Дома: Берлин. Поездок: 6. Больше всего переписки с Anna, Leo и дедушкой.');
   const child = await ask.ask('Tell me about my childhood');
-  assert.ok(child.kind === 'unknown' && child.tell === 'born' && child.why === 'My data here starts in January 2019. Nothing is from my childhood yet.');
+  assert.ok(child.kind === 'unknown' && !child.tell && child.begin === 'When I was little, ' && child.why === 'My data here starts in January 2019. Nothing is from my childhood yet.');
   const line = (day: string, text: string): Entry => ({ day, kind: 'my note', text });
   const told = weeks({}, { found: [line('2024-05-02', 'When I was little we had a red boat on the lake.'), line('2024-06-01', 'Tom told me he grew up on a farm.')] } as Partial<LeadLife>);
   const mine = usual('What was my childhood like?', told);
@@ -150,6 +152,14 @@ test('what I’m afraid of and what I regret: in my own words, or said plainly t
   const about = (question: string) => { const reply = aboutSelf(question, life, marksOf(life.mine)); return reply?.kind === 'answer' ? reply.lines.map(({ text }) => text) : said(reply); };
   assert.deepEqual(about('What am I afraid of?'), ['I’m a little afraid of the deep end, but I went in.']);
   assert.deepEqual(about('What do I regret?'), ['I regret selling the blue bicycle.']);
+  // the note it offers to start is the one that answers it next time
+  for (const [question, rest] of [['What am I afraid of?', 'deep water'], ['What do I regret?', 'not learning to swim'], ['Чего я боюсь?', 'глубины'], ['О чём я жалею?', 'мы так и не поехали к морю']]) {
+    const none = aboutSelf(question, weeks({}), marksOf({}));
+    assert.ok(none?.kind === 'unknown' && none.begin, question);
+    const text = `${none.begin}${rest}`;
+    const next = aboutSelf(question, weeks({}, { found: [line('2025-01-01', text)] } as Partial<LeadLife>), marksOf({}));
+    assert.ok(next?.kind === 'answer' && next.lines[0].text === text, question);
+  }
 });
 
 test('the same question in other words: the music I like, my personality, what stayed the same, everything about someone', async () => {
