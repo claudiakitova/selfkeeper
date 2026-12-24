@@ -727,11 +727,11 @@ export function aboutDayToCome(question: string, life: LeadLife, marks: Marks, n
   if (!life.dayOf) return null;
   const { said, russian, asked, mine, someone, born } = read(question, life, named);
   if ((mine || someone) && !born) {
-    if (whoElse(said.replace(MINE, ' ').replace(BIRTHDAY, ' '), someone, () => null, COMING) !== '') return null;
+    if (whoElse(said.replace(UNTIL, ' ').replace(MINE, ' ').replace(BIRTHDAY, ' '), someone, () => null, COMING) !== '') return null;
     const them = someone && callThem(life, [someone])[0];
     return { kind: 'unknown', why: russian ? (them ? `Дня рождения (${ru.personRu(them)}) нет в моих данных.` : 'Моего дня рождения нет в моих данных.') : `${them ? `${them}'s` : 'My own'} birthday isn't in my data.`, rest: [], sure: true };
   }
-  const calendar = asked && dateOf(said, asked, someone, life.today, russian);
+  const calendar = asked && (daysUntil(said, asked, someone, life.today, russian) ?? dateOf(said, asked, someone, life.today, russian));
   if (calendar) return { kind: 'answer', say: calendar, from: 'counted', lines: [], rest: [], sure: true };
   const day = asked?.next;
   if (!asked || !day || (!eve && soonAsked(said, life.today)?.eve)) return null;
@@ -772,6 +772,18 @@ function dateOf(said: string, asked: DayAsked, someone: string | null, today: st
   if (day === today) return russian ? `Сегодня ${long}.` : `Today is ${long}.`;
   if (holiday && !/\d/u.test(name.en)) return russian ? `${upper(name.ru)}: ${long}.` : `${upper(name.en)} is on ${long}.`;
   return russian ? `${upper(long)}.` : `${when(day)} ${day > today ? 'is' : 'was'} a ${long.split(',')[0]}.`;
+}
+
+/** "How many days until New Year?", «Сколько дней до моего дня рождения?» */
+const UNTIL = /^(?:and |so )?(?:how (?:many (?:more )?days|long|far|soon)(?: (?:is it|are|there|do i have|left|away|is there|to go))*(?: (?:until|till|til|to|before|is))|(?:а )?(?:сколько|через сколько)(?: (?:ещё|еще|осталось|дней|дня|времени))* (?:до|будет))(?![\p{L}])/u;
+function daysUntil(said: string, asked: DayAsked, someone: string | null, today: string, russian: boolean): string | null {
+  // New Year is two days here, its eve and January 1
+  const day = asked.name?.en === 'New Year' && !/\beve\b/u.test(said) ? (today.endsWith('-01-01') ? today : `${Number(today.slice(0, 4)) + 1}-01-01`) : asked.next;
+  if (!day || !UNTIL.test(said) || whoElse(asked.rest.replace(UNTIL, ' '), someone, () => null, COMING) !== '') return null;
+  const left = dayNumber(day) - dayNumber(today);
+  if (russian) return left ? `Осталось ${left} ${ru.plural(left, 'день', 'дня', 'дней')}. ${asked.name ? `${upper(asked.name.ru)}: ` : ''}${ru.dayLabel(day)}, ${WEEKDAY_RU[weekdayOf(day)]}.` : 'Это сегодня.';
+  const called = asked.name && !/\d/u.test(asked.name.en) ? asked.name.en : null;
+  return left ? `${count(left, 'day')} until ${called ? `${called}, ${longDate(day)}` : longDate(day)}.` : `${called ? upper(called) : longDate(day)} is today.`;
 }
 
 /** How often I wrote with someone on a day: "In 1 of the last 5 years here I wrote with Anna on Christmas.", or when I last did. */

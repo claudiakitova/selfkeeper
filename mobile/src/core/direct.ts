@@ -1,6 +1,7 @@
 // "Remind me when I met Leo", "Do you know where I went in 2023?", «Напомни, где я была в мае»: a question told inside another
 // sentence, turned into the question itself ("When did I meet Leo?"), so it gets the same answer. Only when it opens with
-// such words: "When I was a child, where did I live?" stays as typed. The same as toolkit/selfkeeper/direct.py.
+// such words: "When I was a child, where did I live?" stays as typed. And "How long since I talked to Daniel?", which asks
+// when that was. The same as toolkit/selfkeeper/direct.py.
 
 const ASKING = 'what|which|who|whom|whose|when|where|why|how|if|whether';
 const RUSSIAN = 'что|чем|ч[её]м|чего|кто|кого|кому|кем|ком|когда|где|куда|откуда|как|какой|какая|какое|какие|каким|какую|каком|сколько|почему|зачем';
@@ -55,8 +56,15 @@ function helped(word: string, next: string, many: boolean): [string, string] | n
   return base !== word && NOW.has(base) ? ['does', base] : null;
 }
 
+/** "How long since I talked to Daniel?" is "When did I last talk to Daniel?"; "since I met Leo" is "When did I meet Leo?". */
+const SINCE = /^\W*how\s+long\s+(?:(?:has|is)\s+it\s+(?:been\s+)?)?since\s+(I|we)\s+(?:(?:last|first)\s+)?([a-z]+)(?![\w'’])/iu;
+const ONCE = new Set('met began left moved started married graduated joined quit became'.split(' '));
+
 /** The question itself, when it is told inside another sentence; as typed when it isn't. */
 export function direct(question: string): string {
+  const since = SINCE.exec(question);
+  const did = since && PAST.get(since[2].toLowerCase());
+  if (since && did) return `When did ${/^i$/i.test(since[1]) ? 'I' : 'we'} ${ONCE.has(since[2].toLowerCase()) ? '' : 'last '}${did}${question.slice(since[0].length)}`;
   const inside = OPENING_RU.exec(question);
   if (inside) return upper(question.slice(inside[0].length));
   const opening = OPENING.exec(question);

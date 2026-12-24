@@ -36,6 +36,9 @@ INSIDE = {
     "Не помню, о чём мы говорили с мамой": "О чём мы говорили с мамой",
     "Скажи, пожалуйста, сколько шагов я прошла в мае": "Сколько шагов я прошла в мае",
     "Ты помнишь, когда день рождения Анны?": "Когда день рождения Анны?",
+    "How long since I talked to Daniel?": "When did I last talk to Daniel?",
+    "How long has it been since I last saw Anna?": "When did I last see Anna?",
+    "How long is it since I met Leo?": "When did I meet Leo?",
     # these are no question inside another sentence
     "Tell me about Leo": "Tell me about Leo",
     "Remind me to call Mom": "Remind me to call Mom",

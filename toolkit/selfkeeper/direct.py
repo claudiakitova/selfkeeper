@@ -2,6 +2,7 @@
 
 "Remind me when I met Leo", "Do you know where I went in 2023?", «Напомни, где я была в мае» get the same answer as
 "When did I meet Leo?". Only when it opens with such words: "When I was a child, where did I live?" stays as typed.
+And "How long since I talked to Daniel?", which asks when that was.
 The same as mobile/src/core/direct.ts.
 """
 
@@ -78,8 +79,18 @@ def helped(word, following, many):
     return ("does", base) if base != word and base in NOW else None
 
 
+# "How long since I talked to Daniel?" is "When did I last talk to Daniel?"; "since I met Leo" is "When did I meet Leo?"
+SINCE = re.compile(r"^\W*how\s+long\s+(?:(?:has|is)\s+it\s+(?:been\s+)?)?since\s+(I|we)\s+(?:(?:last|first)\s+)?([a-z]+)(?![\w'’])", re.I)
+ONCE = set("met began left moved started married graduated joined quit became".split())
+
+
 def direct(question):
     """The question itself, when it is told inside another sentence; as typed when it isn't."""
+    since = SINCE.search(question)
+    did = PAST.get(since[2].lower()) if since else None
+    if did:
+        last = "" if since[2].lower() in ONCE else "last "
+        return f"When did {'I' if since[1].lower() == 'i' else 'we'} {last}{did}{question[since.end():]}"
     inside = OPENING_RU.search(question)
     if inside:
         return upper(question[inside.end():])

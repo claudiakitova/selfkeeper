@@ -310,6 +310,19 @@ test('a day still to come: what I wrote down for it, and what it was like before
   assert.equal(said(await irene("What are my plans for Mom's birthday?")), "I haven't written anything down for Mom's birthday. Mom's birthday is on May 9.");
 });
 
+test('how many days are left until a day', async () => {
+  for (const [question, wanted] of [
+    ['How many days until New Year?', '8 days until New Year, Friday, January 1, 2027.'],
+    ['How long until Christmas?', '1 day until Christmas, Friday, December 25, 2026.'],
+    ["How many days until Anna's birthday?", "79 days until Anna's birthday, Saturday, March 13, 2027."],
+    ['How many days are left until May 9?', '136 days until Sunday, May 9, 2027.'],
+    ['How many days until my birthday?', "My own birthday isn't in my data."],
+    ["How many days until Leo's birthday?", "Leo's birthday isn't in my data."],
+    ['Сколько дней до Нового года?', 'Осталось 8 дней. Новый год: 1 января 2027 года, пятница.'],
+    ['Сколько осталось до дня рождения Анны?', 'Осталось 79 дней. День рождения (Anna): 13 марта 2027 года, суббота.'],
+  ]) assert.equal(said(await irene(question)), wanted, question);
+});
+
 test('what a calendar says', async () => {
   for (const [question, wanted] of [
     ['What day is it today?', 'Today is Thursday, December 24, 2026.'],
