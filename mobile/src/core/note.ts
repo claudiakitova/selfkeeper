@@ -79,8 +79,13 @@ export function noteWords(date: string | null, today: string, birthday = false) 
       };
 }
 
-/** What a birthday still needs: Ask and Today know it by its month and day, whatever the year. */
-export const NEEDS_DAY = 'A birthday needs its month and its day.';
+/** The year a birthday's note is from, which nobody is asked for: this one, or the last with a February 29. */
+export function birthdayYear(month: string, day: string, today: string): string {
+  const year = Number(today.slice(0, 4));
+  return String(Number(month) === 2 && Number(day) === 29 ? year - (year % 4) : year);
+}
+/** What a birthday still needs: Ask and Today know it by its day and month, whatever the year. */
+export const birthdayProblem = (month: string, day: string): string => (month && day.trim() ? 'That day isn’t in that month.' : 'A birthday needs its day and its month.');
 
 /** Where a saved note now is, in words: its month ("April 2024") for a day or a month, else its year ("2019"). */
 export function savedWhere(date: string): string {

@@ -11,7 +11,7 @@ import { AccessibilityInfo, Alert, StyleSheet, TextInput, View } from 'react-nat
 
 import { monthTitle, noteDate, SHORT } from '../core/dates.ts';
 import { findNote, noteKey } from '../core/life.ts';
-import { changedDate, dateProblem, draftKey, hasWords, NEEDS_DAY, noteWords, savedWhere, startDate, withDraft, withoutDraft, type NoteDraft, type NoteDrafts } from '../core/note.ts';
+import { birthdayProblem, birthdayYear, changedDate, dateProblem, draftKey, hasWords, noteWords, savedWhere, startDate, withDraft, withoutDraft, type NoteDraft, type NoteDrafts } from '../core/note.ts';
 import { birthdayTitle, saysBirthday } from '../core/writedown.ts';
 import { forgotten, load, save } from '../data/store';
 import { goTo } from '../ui/go';
@@ -119,7 +119,13 @@ export default function NoteEditor() {
   };
 
   // back to where I came from; opened by a link, with nothing behind it, to My story
-  const close = () => (router.canGoBack() ? router.back() : router.replace('/(story)/story'));
+  const left = useRef(false); // once: "Done" tapped just as the screen closes by itself doesn't go back twice
+  const close = () => {
+    if (left.current) return;
+    left.current = true;
+    if (router.canGoBack()) router.back();
+    else router.replace('/(story)/story');
+  };
 
   // "Saved" stays a moment, then the screen closes by itself
   useEffect(() => {
@@ -134,13 +140,12 @@ export default function NoteEditor() {
   // a day still to come makes it a plan; while the date is being typed, the one it was opened with counts
   const say = noteWords(noteDate(year, month, day) ?? existing?.date ?? params.date ?? null, today, birthday);
   const done = () => {
-    const date = noteDate(year, month, day);
+    const date = noteDate(birthday ? birthdayYear(month, day, today) : year, month, day);
     // "Leo" is enough for a birthday, and what isn't read as one would never come up
     const called = birthday && title !== first.title ? birthdayTitle(title) : title.trim();
     if (!called || (birthday && !saysBirthday(called, life?.people ?? []))) return setProblem({ at: 'title', words: say.missing });
-    const wrong = dateProblem(year, month, day, Boolean(date), today);
+    const wrong = birthday ? (date?.length === 10 ? null : birthdayProblem(month, day)) : dateProblem(year, month, day, Boolean(date), today);
     if (wrong || !date) return setProblem({ at: 'date', words: wrong ?? '' });
-    if (birthday && date.length < 10) return setProblem({ at: 'date', words: NEEDS_DAY });
     closed.current = true;
     saveNote({ ...mine(), date, title: called, note: text.trim() });
     dropDraft();
@@ -238,18 +243,20 @@ export default function NoteEditor() {
           <T kind="subheading">When</T>
         </View>
         <T kind="small" soft>
-          {birthday ? 'The month and the day. The year can stay as it is.' : guess ? 'Today, or any other day. The year alone is enough.' : 'The year, then the month and the day if I know them.'}
+          {birthday ? 'The day and the month.' : guess ? 'Today, or any other day. The year alone is enough.' : 'The year, then the month and the day if I know them.'}
         </T>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-          <TextInput
-            style={[field, { minWidth: 100 }]}
-            value={year}
-            onChangeText={(v) => changeDate({ year: v.replace(/\D/g, '').slice(0, 4) })}
-            keyboardType="number-pad"
-            placeholder="Year"
-            placeholderTextColor={c.soft}
-            accessibilityLabel="Year"
-          />
+          {birthday ? null : (
+            <TextInput
+              style={[field, { minWidth: 100 }]}
+              value={year}
+              onChangeText={(v) => changeDate({ year: v.replace(/\D/g, '').slice(0, 4) })}
+              keyboardType="number-pad"
+              placeholder="Year"
+              placeholderTextColor={c.soft}
+              accessibilityLabel="Year"
+            />
+          )}
           <TextInput
             style={[field, { minWidth: 100 }]}
             value={day}
@@ -257,11 +264,11 @@ export default function NoteEditor() {
             keyboardType="number-pad"
             placeholder="Day"
             placeholderTextColor={c.soft}
-            accessibilityLabel="Day of the month, if I know it"
+            accessibilityLabel={birthday ? 'Day of the month' : 'Day of the month, if I know it'}
           />
         </View>
         <Choices pick>
-          <Choice title="Don't know" label="Month: don't know" on={!month} onPress={() => changeDate({ month: '', day: '' })} />
+          {birthday ? null : <Choice title="Don't know" label="Month: don't know" on={!month} onPress={() => changeDate({ month: '', day: '' })} />}
           {SHORT.map((name, i) => (
             <Choice key={name} title={name} label={MONTHS[i]} on={month === String(i + 1)} onPress={() => changeDate({ month: String(i + 1) })} />
           ))}

@@ -39,7 +39,7 @@ test('home is added once, and only when the count is exact', () => {
   };
   const two = 'I went to 2 countries on my trips: Poland and Germany.';
   assert.equal(said(two, ['Germany'], ['Poland', 'Germany']), '', 'I went around my own country too');
-  assert.equal(said(two, ['Kazakhstan', 'Germany', 'Spain'], ['Poland', 'Germany']), ' With my homes, in Kazakhstan and Spain, that makes 4.');
+  assert.equal(said(two, ['Norway', 'Germany', 'Spain'], ['Poland', 'Germany']), ' With my homes, in Norway and Spain, that makes 4.');
   assert.equal(said(two, [], ['Poland', 'Germany']), '');
   assert.equal(said('I went to at least 2 countries on my trips: Poland and Germany.', ['Spain'], ['Poland', 'Germany']), '');
   assert.equal(said(two, ['Spain'], ['Poland', 'Germany', 'Japan']), '', 'a trip Ask left out: no count that does not add up');

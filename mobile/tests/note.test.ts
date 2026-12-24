@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { noteDate } from '../src/core/dates.ts';
-import { changedDate, dateProblem, draftKey, hasWords, noteWords, savedWhere, startDate, withDraft, withoutDraft, type NoteDraft } from '../src/core/note.ts';
+import { birthdayProblem, birthdayYear, changedDate, dateProblem, draftKey, hasWords, noteWords, savedWhere, startDate, withDraft, withoutDraft, type NoteDraft } from '../src/core/note.ts';
 
 const blank: NoteDraft = { year: '2026', month: '', day: '', title: '', text: '' };
 
@@ -68,4 +68,13 @@ test('a new note starts today; another year or month never keeps the rest of tod
   assert.deepEqual(changedDate(today, { month: '3' }, today), { year: '2026', month: '3', day: '' });
   assert.deepEqual(changedDate(today, { day: '21' }, today), { year: '2026', month: '12', day: '21' });
   assert.deepEqual(changedDate({ year: '2021', month: '8', day: '13' }, { year: '2020' }, null), { year: '2020', month: '8', day: '13' }, 'a date I chose stays');
+});
+
+test('a birthday asks for its day and month only', () => {
+  assert.equal(noteDate(birthdayYear('6', '3', '2026-12-24'), '6', '3'), '2026-06-03');
+  assert.equal(noteDate(birthdayYear('2', '29', '2026-12-24'), '2', '29'), '2024-02-29'); // the last one there was
+  assert.equal(noteDate(birthdayYear('2', '29', '2028-03-01'), '2', '29'), '2028-02-29');
+  assert.equal(birthdayProblem('', '3'), 'A birthday needs its day and its month.');
+  assert.equal(birthdayProblem('6', ''), 'A birthday needs its day and its month.');
+  assert.equal(birthdayProblem('6', '31'), 'That day isn’t in that month.');
 });
