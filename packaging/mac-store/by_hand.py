@@ -66,13 +66,13 @@ def ready_safari():
 
 
 def ready_windows():
-    """GitHub's Mac with macOS 27 is a virtual one that draws no web page in any app, not in Safari and not in the smallest possible
-    app from Apple's own parts, until this setting is on for all apps (tools/safari/draw.py). Only this test sets it, never Selfkeeper,
-    so what a real Mac with macOS 27 draws without it isn't tested here."""
+    """GitHub's virtual Mac with macOS 27 has 3 processor cores and draws no web page in any app, not in Safari and not in the smallest
+    possible app from Apple's own parts. With this setting for all apps, macOS draws them in its graphics process, as it does by itself
+    on Macs with 4 cores or more (tools/safari/draw.py). Only this test sets it, never Selfkeeper."""
     version = subprocess.run(["sw_vers", "-productVersion"], capture_output=True, text=True, check=True).stdout.strip()
     if int(version.split(".")[0]) < 27:
         return f"macOS {version}, web pages are drawn without a setting"
-    subprocess.run(["defaults", "write", "-g", "WebKitDebugAcceleratedDrawingEnabled", "-bool", "false"], check=True)
+    subprocess.run(["defaults", "write", "-g", "WebKit2GPUProcessForDOMRendering", "-bool", "true"], check=True)
     return f"macOS {version}, with a setting for drawing web pages that only this test uses"
 
 
