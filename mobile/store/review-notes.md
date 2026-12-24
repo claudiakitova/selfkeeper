@@ -10,23 +10,23 @@ Paste into App Store Connect → the version → App Review Information → Note
 >
 > "Ask myself" on the first tab (Me) takes a question and searches the person's own data on the device. With Apple Intelligence (iOS 26 or later), Apple's on-device model (Foundation Models) writes a short answer from the matching lines. Try "When did I meet Leo?" and "What's coming in 2027?".
 >
-> "My 2027" on Me lists dates that are already in the person's data: birthdays, how many years it has been since something they wrote down, trips, plans and calendar events. It works in the made-up life. If a question in Ask asks for a prediction ("Predict my 2027"), the answer is counted on the device from the person's own past and says that it is a guess. It predicts nothing about health, moods or money.
+> "My 2027" on Me lists dates already in the person's data (birthdays, years since something they wrote down, trips, plans, calendar events) with what they wrote back then. It works in the made-up life. If a question in Ask asks for a prediction ("Predict my 2027"), the answer is counted on the device from the person's own past and says that it is a guess. It predicts nothing about health, moods or money.
 >
 > The reply button on a person's page finds how the person answered similar messages in their own chats. With Apple Intelligence it says "Draft my reply" and the on-device model drafts one; otherwise "Help me answer" shows past replies. "Share or copy" opens the share sheet. Try "See you at 7?".
 >
-> If someone types into Ask that they want to die or hurt themselves, the app doesn't search or generate text. It shows a calm message, their own people to call, emergency numbers (112, 911), crisis lines (988, 116 123, and +7 495 989-50-50 for a question in Russian) and a link to findahelpline.com. The same page, "Urgent help", is the last row of "I'm having a hard day". "Call" opens the dialer with a number the person typed.
+> If someone types into Ask that they want to die or hurt themselves, the app doesn't search or generate text. It shows a calm message, their own people to call, emergency numbers (112, 911), crisis lines (988, 116 123, and +7 495 989-50-50 for a question in Russian) and a link to findahelpline.com. The same page opens from "I need urgent help" on "I'm having a hard day". "Call" opens the dialer with a number the person typed or has in Contacts.
 >
 > Photos: the app reads only the date and place of each photo, and never uploads, changes or copies one.
 >
-> HealthKit: Me → Add to my digital self → Health. It asks to read sleep, steps, menstrual flow, state of mind and workouts (no routes), and writes nothing. They show on days and months and in "What made me well", and answer questions in Ask. Health data is never sent or used for ads and is excluded from the iCloud backup. No medical advice or diagnosis.
+> HealthKit: Me → Add to my digital self → Health. It asks to read sleep, steps, menstrual flow, state of mind, workouts (no routes) and walking or running, cycling and swimming distance, and writes nothing. They show on days and months and in "What made me well", and answer questions in Ask. Health data is never sent or used for ads and is excluded from the iCloud backup. No medical advice or diagnosis.
 >
 > Calendar and Reminders, on the same page: full access is asked for because the app reads events, ticked reminders and what is due; it never creates, changes or deletes one.
 >
-> Contacts, on the same page: names, birthdays and phone numbers, for birthdays on Today and a Call button on a person's page. All or some, as the person chooses.
+> Contacts, on the same page: names, birthdays and phone numbers, for birthdays and Call buttons. All or some, as the person chooses.
 >
 > Shortcuts: messages and notes come in only through a shortcut the person adds and allows; the app opens its iCloud link or hands over the same shortcut as a file. The app has three actions for it: "Days of messages" and "Days of notes" say how many days back the person asked for, and "Add to Selfkeeper" keeps the text the shortcut hands over. It stays on the device. An iPhone finds 500 messages at a time, so after one tap the app opens Shortcuts again for the next 500, until none are missing or the person taps "Stop here".
 >
-> These rows are not in the made-up life. To see them without photos, open a zip, text or JSON file from Files (Share → Selfkeeper) and tap "Add it".
+> These rows are not in the made-up life. To see them without photos: Settings → "Delete everything and start over", "Skip", "Start with a copy of my data instead", then Me → Add to my digital self.
 >
 > Files: the app opens zip, text, JSON, CSV, XML and calendar files that the person picks or shares to it, such as a WhatsApp chat, and asks before reading. Links lead to services' own data-download pages; the app doesn't sign in to them.
 >

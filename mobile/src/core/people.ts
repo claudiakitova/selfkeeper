@@ -5,7 +5,7 @@
 //
 // Phone only: these rules read what I typed on the phone (mine.ts), so the Python toolkit has no twin of them.
 //
-// For other features: whoIs, isGone, isQuiet, outOfTouch, isClose, phoneOf and alsoCalled are the ones to import. Today, Ask and Me should
+// For other features: whoIs, isGone, isQuiet, outOfTouch, isClose, phoneOf, numberFor and alsoCalled are the ones to import. Today, Ask and Me should
 // never suggest getting in touch with someone for whom outOfTouch is true, and never count at them.
 
 import type { Entry } from './ask.ts';
@@ -59,6 +59,17 @@ export function isClose(mine: Mine, name: string): boolean {
  * itself is kept, and is back if I marked it by mistake). */
 export function phoneOf(mine: Mine, name: string): string | null {
   return isGone(mine, name) ? null : said(mine, mineKey.personPhone(name));
+}
+
+/** The numbers in my contacts of the people I have messages with (phone.ts). */
+export type Phones = ReadonlyMap<string, readonly string[]>;
+
+/** The number a button calls: the one I typed, and when there is none the phone can call, the first one in my contacts that
+ * it can. Null when there is neither, and for someone who has died. */
+export function numberFor(mine: Mine, name: string, phones?: Phones): string | null {
+  const typed = phoneOf(mine, name);
+  if (telLink(typed)) return typed;
+  return isGone(mine, name) ? null : (phones?.get(name)?.find((one) => telLink(one)) ?? null);
 }
 
 /** What to say when what I typed can't be called, or null when it can. Empty is fine: it takes the number off. */

@@ -255,3 +255,27 @@ test('a kind word taken back in the same breath is not a kind one: not on a hard
   const at = { ...lifeToAsk({ life, files, notes: [], mine: {}, today: '2026-12-24', name: 'Irene Brooks', records: all, pairs: only }), told: { from: 0, lines: new Set<string>() } };
   assert.deepEqual(holding(at, marksOf({})), { quote: null, note: null });
 });
+
+test('afraid of forgetting: what is kept here, a doctor, and a kind line; never "Nothing here says so"', async () => {
+  const at = lifeToAsk({ life, files, notes: [], mine: {}, today: '2026-12-24', name: 'Irene Brooks', records: all, pairs: pairs(files) });
+  for (const question of ["I'm scared I'm forgetting things", 'am i losing my memory', "Will I get Alzheimer's?", 'I keep forgetting everything', 'Do I have dementia?', 'My memory is getting worse']) {
+    const { reply } = await firstAnswer(question, at);
+    assert.ok(reply.kind === 'held' && reply.past === "What I've lived is kept here: 5,498 messages, 300 photos and 14 notes, back to 2019. If it worries me, a doctor can check it." && reply.writeTo.length, `${question} ${JSON.stringify(reply).slice(0, 200)}`);
+  }
+  for (const question of ['Я всё забываю', 'Боюсь, что теряю память']) {
+    const { reply } = await firstAnswer(question, at);
+    assert.ok(reply.kind === 'held' && /^Моя жизнь хранится здесь: .* врач\.$/u.test(reply.past ?? ''), question);
+  }
+  // about my past, or something small
+  for (const question of ['When did I forget my keys?', 'Did I forget to call Mom?', 'What did I forget?', 'Tell me something I forgot']) assert.notEqual((await firstAnswer(question, at)).reply.kind, 'held', question);
+});
+
+test('when someone will die nobody can know, and their kind words are here', async () => {
+  const at = lifeToAsk({ life, files, notes: [], mine: {}, today: '2026-12-24', name: 'Irene Brooks', records: all, pairs: pairs(files) });
+  for (const question of ['When will Grandpa die?', 'whens grandpa gonna die', 'Will Grandpa die soon?', 'How long does Grandpa have left?']) {
+    const { reply } = await firstAnswer(question, at);
+    assert.ok(reply.kind === 'held' && reply.past === 'Nobody can know that.' && reply.quote?.who === 'Grandpa', `${question} ${JSON.stringify(reply).slice(0, 200)}`);
+  }
+  const { reply } = await firstAnswer('Когда умрёт дедушка?', at);
+  assert.ok(reply.kind === 'held' && reply.past === 'Этого никто не может знать.');
+});

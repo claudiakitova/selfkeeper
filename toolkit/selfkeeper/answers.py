@@ -2649,7 +2649,7 @@ def when_note(found, reading):
     note = top_["text"]
     if russian:
         return f"{capital(ru.date(when(top_['day'])))}, из моей заметки: «{note.rstrip('.')}».", [top_]
-    return f"On {when(top_['day'])}, my note says: “{note if note[-1:] in '.!?' else note + '.'}”", [top_]
+    return f"{'On' if len(top_['day']) == 10 else 'In'} {when(top_['day'])}, my note says: “{note if note[-1:] in '.!?' else note + '.'}”", [top_]
 
 
 # ---------- what a person would answer (round 8): only I can tell, the last time I saw someone, my best friend, my

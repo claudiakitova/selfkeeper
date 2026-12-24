@@ -243,7 +243,7 @@ function HowItWorks() {
 }
 
 /** Truth and control: my word wins, every answer has a source, and it stays on this phone (the backup
- * said in the same sentence, core/me.ts: staysWords). The short one, before anything is read, leaves out guesses and
+ * said in the same sentence, core/me.ts: staysWords). The short one, before anything is read, leaves out the
  * sources (the first page already says each answer shows where it comes from). */
 function IDecide({ short = false }: { short?: boolean }) {
   return (
@@ -251,7 +251,7 @@ function IDecide({ short = false }: { short?: boolean }) {
       <T kind="display">I decide</T>
       <T soft>My digital self says only what my own life says, and I choose what stays.</T>
       <Point icon="note" tint="note" title="My word wins">
-        When my notes and a guess disagree, my notes win. I can fix anything it gets wrong, and add what only I know.
+        What I write myself comes first. I can fix anything it gets wrong, and add what only I know.
       </Point>
       {short ? null : (
         <Point icon="search" tint="search" title="Every answer has a source">

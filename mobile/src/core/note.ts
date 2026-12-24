@@ -47,8 +47,19 @@ export function dateProblem(year: string, month: string, day: string, ok: boolea
   return 'That day isn’t in that month. Check the year, month and day.';
 }
 
-/** The screen's words for a note with this date: one for a day still to come is a plan (moments.ts: plans). */
-export function noteWords(date: string | null, today: string) {
+/** The screen's words for a note with this date: one for a day still to come is a plan (moments.ts: plans). A `birthday`
+ * has its own, whatever its day (writedown.ts: birthdayNote). */
+export function noteWords(date: string | null, today: string, birthday = false) {
+  if (birthday) {
+    return {
+      screen: 'A birthday',
+      about: 'Once I save it, Ask knows it, and Today shows it when the day is near.',
+      what: 'Whose birthday',
+      like: 'Like: Leo',
+      missing: 'Write whose birthday it is, just the name, like: Leo.',
+      saved: (where: string) => `It is a note of mine in ${where}.`,
+    };
+  }
   return date && date > today
     ? {
         screen: 'A plan of my own',
@@ -68,6 +79,19 @@ export function noteWords(date: string | null, today: string) {
       };
 }
 
+/** The year a birthday's note is from, which nobody is asked for: this one, or the last with a February 29. */
+export function birthdayYear(month: string, day: string, today: string): string {
+  const year = Number(today.slice(0, 4));
+  return String(Number(month) === 2 && Number(day) === 29 ? year - (year % 4) : year);
+}
+/** What a birthday still needs: Ask and Today know it by its day and month, whatever the year. */
+export const birthdayProblem = (month: string, day: string): string => (month && day.trim() ? 'That day isn’t in that month.' : 'A birthday needs its day and its month.');
+
+/** A note begun from a question of mine (writedown.ts: noteFor) that holds nothing but the question: saved like that,
+ * Ask would only say my question back to me. */
+export const onlyAsks = (question: string | null, title: string, text: string): boolean => question !== null && title.trim() === question && !text.trim();
+export const NEEDS_ANSWER = 'This is only the question. My answer goes under it.';
+
 /** Where a saved note now is, in words: its month ("April 2024") for a day or a month, else its year ("2019"). */
 export function savedWhere(date: string): string {
   return date.length >= 7 ? monthTitle(date.slice(0, 7)) : date;
@@ -75,8 +99,10 @@ export function savedWhere(date: string): string {
 
 type DateParts = Pick<NoteDraft, 'year' | 'month' | 'day'>;
 
-/** The date a note starts with: the day, month or year it was opened for, or today when it was opened for none. */
-export function startDate(given: string, today: string): DateParts {
+/** The date a note starts with: the day, month or year it was opened for, or today when it was opened for none. With
+ * `unknown`, none at all: the date is what I was asked (writedown.ts: asksWhen). */
+export function startDate(given: string, today: string, unknown = false): DateParts {
+  if (unknown) return { year: '', month: '', day: '' };
   const date = given || today;
   return {
     year: date.slice(0, 4),

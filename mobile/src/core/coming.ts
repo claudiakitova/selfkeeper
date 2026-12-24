@@ -130,13 +130,16 @@ type Item = Sure;
 const blank = { person: null, who: null, birthday: false, plan: false, from: null, note: null, trip: null } as const;
 
 /** Whether a line may come up by itself: about nobody I keep out, nothing hard, and from no time in care. */
-const fine = (mine: Mine, text: string) => !hurts(text) && !HEAVY.test(text) && !NOT_THIS.test(text) && !ofParting(text) && mayMention(mine, text) && !namesGone(mine, text);
+export const fine = (mine: Mine, text: string) => !hurts(text) && !HEAVY.test(text) && !NOT_THIS.test(text) && !ofParting(text) && mayMention(mine, text) && !namesGone(mine, text);
+
+/** A line as one sentence, so that a name at its beginning is seen as a name too: "Rex learned to swim". */
+const asOne = (text: string) => `… ${text.replace(/[.!?:\n]+/gu, ',')}`;
 
 /** Whether a line of mine from that day tells of what has ended since, or names someone, or a pet, who has died since. */
-function isOver({ life, files, mine }: Known, day: string, text: string): boolean {
+export function isOver({ life, files, mine }: Known, day: string, text: string): boolean {
   const { died, ended } = over(life, files);
   if (ended(day, text)) return true;
-  return whoIn(text).some((name) => {
+  return [...new Set([...whoIn(text), ...whoIn(asOne(text))])].some((name) => {
     const person = personNamed(life.people, name);
     const last = life.people.find((one) => one.name === person)?.last ?? '';
     return (person !== null && !speaksToday(mine, person)) || died([name], last > day ? last : day);
@@ -389,6 +392,17 @@ export function byMonth(dates: Sure[]): { month: string | null; dates: Sure[] }[
   return out;
 }
 
+/** Every month of a year with its dates, also the ones that have none; of this year only from this month on. */
+export function allMonths(dates: Sure[], year: string, today: string): { month: string | null; dates: Sure[] }[] {
+  const some = byMonth(dates);
+  const out = some.filter(({ month }) => month === null);
+  for (let n = 1; n <= 12; n += 1) {
+    const month = `${year}-${String(n).padStart(2, '0')}`;
+    if (month >= today.slice(0, 7)) out.push(some.find((one) => one.month === month) ?? { month, dates: [] });
+  }
+  return out;
+}
+
 const AGO = /^(.+), (\S+ (?:years?|days)) ago$/u; // a line of mine that can't be said as "since"
 /** What comes after "79 days": "until Anna's birthday", "until Grandpa turns 94", "until it's six years since I met Leo". */
 export function untilWords({ text }: Pick<Sure, 'text'>): string {
@@ -397,9 +411,10 @@ export function untilWords({ text }: Pick<Sure, 'text'>): string {
   return / (?:years?|days) since /u.test(text) ? `until it's ${text[0].toLowerCase()}${text.slice(1)}` : `until ${text}`;
 }
 
-/** The first date with a day: how many days are left until it. "79 days until Anna's birthday". */
-export function countdown(dates: Sure[], today: string): { date: Sure; days: number } | null {
-  const date = dates.find((one) => one.day !== null && one.day > today);
+/** The first date with a day: how many days are left until it. "79 days until Anna's birthday". With `todayToo` a date of
+ * today counts, with 0 days left. */
+export function countdown(dates: Sure[], today: string, todayToo = false): { date: Sure; days: number } | null {
+  const date = dates.find((one) => one.day !== null && (one.day > today || (todayToo && one.day === today)));
   return date ? { date, days: dayNumber(date.day as string) - dayNumber(today) } : null;
 }
 

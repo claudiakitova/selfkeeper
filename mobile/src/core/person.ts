@@ -319,6 +319,16 @@ function hasName(text: string, low: string, name: Wanted): boolean {
   return false;
 }
 
+/** Whether a text names one of these, whole and in any Russian case; a word given in small letters («дед») is found in either.
+ * The words are made ready once, for many texts. */
+export function namesOneOf(words: string[]): (text: string) => boolean {
+  const all = [...new Set(words)].filter((word) => [...word].length >= 2).map((word) => wanted(word, word === word.toLowerCase()));
+  return (text) => {
+    const low = text.toLowerCase();
+    return all.some((word) => hasName(text, low, word));
+  };
+}
+
 /**
  * My own notes, posts, diary lines and lines about a day that name this person, oldest first, none from a year or a month
  * I handle with care (`marks`): by their whole name or first name, or by another name I call them (`person.also`: the name
