@@ -25,7 +25,7 @@ import { theirDay, type TheirDay } from './theirday.ts';
 import type { Coming } from './today.ts';
 import type { KeptKind } from './me.ts';
 import { aboutTheApp, asksForHelpNow, whatTheyHad } from './theapp.ts';
-import type { Ahead, Guess, KeptSoFar } from './ahead.ts';
+import type { Ahead, Ends, Guess, KeptSoFar } from './ahead.ts';
 import { readSaid } from './said.ts';
 import type { Pair } from './twin.ts';
 import { kinOf, kinWords } from './kin.ts';
@@ -44,6 +44,8 @@ export type LeadLife = {
   people: { name: string; group: boolean; first: string; last: string; messages: number }[];
   /** whether my copy of the chat with someone ended while we still wrote (today.ts: cutOff) */
   cut?: (name: string) => boolean;
+  /** how far my chats go with each person, and whose go on where I have no copy of them (newer.ts: chatEnds) */
+  ends?: Ends;
   /** the months of my life, for who my people are (about.ts: myPeopleList) */
   months?: Life['months'];
   homes?: Life['homes'];

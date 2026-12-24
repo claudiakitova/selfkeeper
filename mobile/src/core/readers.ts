@@ -25,8 +25,9 @@ type Turn = [string, boolean, string, number | null];
 /** Raised when the readers learn something new from the same files (2: my replies, for my twin; 3: sleep and steps; 4: a
  * pause of over 10 minutes splits a run of messages, so my reply goes with the last burst only; 5: read books without a day;
  * 6: what two copies of the same service share counts once; 7: the day they wrote, beside the day I answered; 8: messages
- * no reply goes with, for Ask), so the downloads the phone kept are read again once. */
-export const READERS = 8;
+ * no reply goes with, for Ask; 9: WhatsApp chats from more regions, a second copy of one from an iPhone, and Facebook's
+ * second file), so the downloads the phone kept are read again once. */
+export const READERS = 9;
 export const REPLY_CHARS = 400; // a longer message is cut here: enough to hear how I write
 export const REPLIES_KEPT = 20000; // how many replies the phone keeps: the latest ones
 export const SAID_KEPT = 20000; // and how many of the messages no reply goes with
@@ -149,6 +150,7 @@ export class FileLife {
   singly = new Map<string, string[]>(); // person → the downloads with my WhatsApp chat with them: WhatsApp gives one chat at a time
   renamed = new Map<string, string>(); // another name a chat had in one of its copies → the person it is with
   itself = new Map<string, [first: string, last: string]>(); // what this phone brings by itself (phone.ts) → from when to when
+  encrypted = ''; // the last day in Facebook's second file, the one with the encrypted Messenger chats; '' when it isn't here
   numbers = new Map<string, string>(); // a service and its own number for a chat → who it is with (from a snapshot): the name there can be another
   /** only while reading */
   about: SaidAbout | null = null;
@@ -503,13 +505,35 @@ function telegramChat(store: Chats, owner: string | null, number: string, called
   return alone;
 }
 
-const WHATSAPP = new RegExp(
-  '^\\u200e?\\[?(\\d{1,4})[./-](\\d{1,2})[./-](\\d{2,4}),?\\s+(\\d{1,2}):(\\d{2})(?::\\d{2})?\\s*([AaPp]\\.?\\s?[Mm]\\.?)?\\]?\\s*(?:[-\\u2013]\\s*)?' +
-    '([^:]{1,60}?):\\s',
-);
+/** The start of a line that starts a message or a notice: its day, a word before the hour, the hour and the minute. Most
+ * regions write "12/24/26, 9:14 PM", "[24.12.2026, 21:14:33]" or "2027/2/3 09:05". */
+const WHATSAPP_STAMP = /^\u200e?\[?(\d{1,4}[./-]\d{1,2}[./-]\d{2,4}|\d{4}[./-]\d{1,2}[./-]\d),?\s+()(\d{1,2}):(\d{2})/;
+/** The others, tried only on a file with no message like the ones above: "24.12.2026 21.14" in Denmark and Indonesia,
+ * "24.12.2026 klo 21.14" in Finland, "2026. 12. 24. 21:14" in Hungary, "2026. 12. 24. 오후 9:14" in Korea, "2026/12/24
+ * 晚上9:14" in Taiwan, and with Arabic digits, which are made plain before, and the marks of direction that go with them. */
+const WHATSAPP_STAMP_THERE =
+  /^[\u200e\u200f]*\[?(\d{1,4}[\u200e\u200f]?[./-] ?\d{1,2}[\u200e\u200f]?[./-] ?\d{2,4}|\d{4}[./-] ?\d{1,2}[./-] ?\d)[.,\u060c]{0,2}\s+(?:([^\s\d:]{1,4})\s*)?(\d{1,2})[.:](\d{2})/;
+/** What follows: the seconds, the half of the day, and who wrote it. */
+const WHATSAPP_WHO = /^(?::\d{2})?\s*([AaPp]\.?\s?[Mm]\.?)?\]?\s*(?:[-\u2013]\s*)?([^:]{1,60}?):\s/;
+const WHATSAPP_WHO_THERE = /^(?:[.:]\d{2})?\s*([AaPp]\.?\s?[Mm]\.?|[\u0645\u0635](?=[\s\]]))?\]?\s*(?:[-\u2013]\s*)?([^:]{1,60}?):\s/;
+/** The later half of the day in Korean, Chinese, Japanese and Arabic, and the earlier one. */
+const LATER_HALF = /^(?:오후|下午|晚上|傍晚|中午|午後|\u0645|[Pp])/;
+const EARLIER_HALF = /^(?:오전|上午|早上|清晨|凌晨|午前|\u0635|[Aa])/;
+const plainDigits = (line: string) => line.replace(/[\u0660-\u0669\u06f0-\u06f9]/g, (digit) => String(digit.charCodeAt(0) & 15));
 
-/** A line that starts a message or a notice. */
-const WHATSAPP_STAMP = /^\u200e?\[?\d{1,4}[./-]\d{1,2}[./-]\d{2,4},?\s+\d{1,2}:\d{2}/;
+/** What a line starts: null when it goes on with the message before it, 'a notice' when nobody wrote it, else its day in
+ * three parts, the hour, the minute, "p", "a" or "" for the half of the day, who wrote it, and what. `there`: read the
+ * way the other regions write it. */
+function whatsappLine(line: string, there: boolean): string[] | 'a notice' | null {
+  const read = there ? plainDigits(line) : line;
+  const stamp = (there ? WHATSAPP_STAMP_THERE : WHATSAPP_STAMP).exec(read);
+  if (!stamp) return null;
+  const who = (there ? WHATSAPP_WHO_THERE : WHATSAPP_WHO).exec(read.slice(stamp[0].length));
+  if (!who) return 'a notice';
+  const half = who[1] || stamp[2] || '';
+  return [...stamp[1].split(/[\u200e\u200f]?[./-] ?/), stamp[3], stamp[4], LATER_HALF.test(half) ? 'p' : EARLIER_HALF.test(half) ? 'a' : '', who[2], line.slice(stamp[0].length + who[0].length)];
+}
+
 /** A message without words: a picture left out of the export ("<Media omitted>", "image omitted", "<attached: …>"), a deleted one. */
 const WHATSAPP_NO_WORDS =
   /^\u200e|^<[^<>]*>$|^(?:image|video|audio|sticker|gif|document|contact card) omitted$|^(?:this message was deleted|you deleted this message)\.?$/i;
@@ -518,10 +542,12 @@ const WHATSAPP_NO_WORDS =
  * from the file itself. A message can run over several lines; a notice ("Pat changed the subject") belongs to no one. */
 export function whatsappMessages(content: string): [string, string, string, number][] {
   const rows: string[][] = [];
-  for (const line of splitLines(content)) {
-    const match = WHATSAPP.exec(line);
-    if (match) rows.push([...match.slice(1), line.slice(match[0].length)]);
-    else if (rows.length && !WHATSAPP_STAMP.test(line)) rows[rows.length - 1][7] += `\n${line}`;
+  const lines = splitLines(content);
+  const there = !lines.some((line) => Array.isArray(whatsappLine(line, false)));
+  for (const line of lines) {
+    const row = whatsappLine(line, there);
+    if (Array.isArray(row)) rows.push(row);
+    else if (rows.length && row === null) rows[rows.length - 1][7] += `\n${line}`;
   }
   if (!rows.length) return [];
   let monthFirst = rows.some((row) => row[5]) && !rows.some((row) => Number(row[0]) > 12);
@@ -538,9 +564,11 @@ export function whatsappMessages(content: string): [string, string, string, numb
       [month, day] = monthFirst ? [a, b] : [b, a];
       if (year.length === 2) year = `20${year}`;
     }
+    if (Number(year) > 2400) year = String(Number(year) - 543); // an iPhone in Thailand counts the years its own way
+    if (Number(year) < 2009) continue; // before WhatsApp: a calendar I don't know, as in Iran
     const date = realDate(Number(year), Number(month), Number(day));
-    const noon = row[5];
-    const hour = noon ? (Number(row[3]) % 12) + (noon[0].toLowerCase() === 'p' ? 12 : 0) : Number(row[3]); // 12 AM is 0, 12 PM is 12
+    const half = row[5];
+    const hour = half ? (Number(row[3]) % 12) + (half === 'p' ? 12 : 0) : Number(row[3]); // 12 AM is 0, 12 PM is 12
     const at = Date.UTC(Number(year), Number(month) - 1, Number(day), hour, Number(row[4])) / 1000;
     if (date) out.push([date, row[6].trim(), WHATSAPP_NO_WORDS.test(row[7].trim()) ? '' : row[7], at]);
   }
@@ -548,7 +576,7 @@ export function whatsappMessages(content: string): [string, string, string, numb
 }
 
 const CHAT_NAME = [
-  /^(?:whatsapp[ -]?chat|chat de whatsapp|conversa do whatsapp|discussion whatsapp|chat whatsapp|czat whatsapp|чат whatsapp)\s*(?:with|con|com|mit|avec|met|z|с|з|-)\s+(.+)$/i,
+  /^(?:whatsapp[ -]?chatt?|chat de whatsapp|conversa do whatsapp|discussion whatsapp|chat whatsapp|czat whatsapp|чат whatsapp)\s*(?:with|con|com|mit|avec|met|med|z|с контактом|с|з|-)\s+(.+)$/i,
   /^whatsapp chat\s*-\s*(.+)$/i,
   /^(.+?)\s+ile whatsapp sohbeti$/i,
 ];
@@ -581,6 +609,19 @@ export function whatsappChatName(name: string): string | null {
   return null;
 }
 
+/** The chat's name as the people in it are called. Files on an iPhone calls the second copy of a chat "WhatsApp Chat - Zoe
+ * Park 2.zip": when Zoe Park writes in it and nobody called Zoe Park 2 does, it is Zoe's. */
+function nameInside(name: string | null, rows: [string, string, string, number][]): string | null {
+  const plain = name?.replace(/ \d{1,2}$/, '') ?? null;
+  return plain !== name && rows.some((row) => row[1] === plain) && !rows.some((row) => row[1] === name) ? plain : name;
+}
+
+/** Whether nobody has written in a chat yet: its file is empty, or has only notices ("Messages are encrypted"). */
+function nobodyWrote(content: string): boolean {
+  const lines = splitLines(content).filter((line) => line.trim()).map((line) => whatsappLine(line, false) ?? whatsappLine(line, true));
+  return !lines.length || (lines.includes('a notice') && !lines.some((line) => Array.isArray(line)));
+}
+
 /** One chat of many: if it can't be read it is counted as unreadable, and the others are still read. */
 function one(life: FileLife, kind: string, read: () => void): void {
   try {
@@ -599,9 +640,12 @@ export function whatsapp(life: FileLife, files: [string, string][]): void {
   for (const [name, content] of files) {
     life.from = name.split('/')[0];
     const rows = whatsappMessages(content);
-    if (!rows.length) continue;
+    if (!rows.length) {
+      if (!nobodyWrote(content)) bump(life.skipped, "WhatsApp chats with dates Selfkeeper can't read");
+      continue;
+    }
     for (const [day] of rows) life.gives(what, day);
-    const chat = chats.add(null, whatsappChatName(name), rows.map(([day, sender, said, at]): Line => [at, day, sender, chatText(said), null]));
+    const chat = chats.add(null, nameInside(whatsappChatName(name), rows), rows.map(([day, sender, said, at]): Line => [at, day, sender, chatText(said), null]));
     chat.unnamed ||= stemOf(name);
     chat.files.add(life.from);
   }
@@ -704,7 +748,8 @@ export function instagramPosts(life: FileLife, items: unknown[]): void {
 const META_NO_WORDS = /^(?:.{0,80} sent an attachment\.|Reacted .{0,16} to your message ?|Liked a message)$/;
 
 /** Messenger and Instagram chats (message_1.json in each chat's folder; a long chat goes on in message_2.json). Whoever is
- * in every chat is me. A chat's folder ends in its number, which stays the same in every copy. */
+ * in every chat is me. A chat's folder ends in its number, which stays the same in every copy. An encrypted chat, from
+ * Facebook's second file (slim), has no such number, so it finds the older part of the chat by its name. */
 export function metaThreads(life: FileLife, threads: [string, Json][]): void {
   const stores: Chats[] = [];
   for (const [name, data] of threads) one(life, '.json', () => {
@@ -724,7 +769,8 @@ export function metaThreads(life: FileLife, threads: [string, Json][]): void {
     rows.sort((a, b) => (a[0] as number) - (b[0] as number)); // Meta lists the newest message first
     const store = copiesOf(life).chats(where, (chat) => one(life, '.json', () => toldThread(life, where, chat)));
     if (!stores.includes(store)) stores.push(store);
-    store.add(number ? number[1] : name.split('/').slice(0, -1).join('/'), readable(text(data.title || '')) || people.join(', '), rows, { people });
+    if (data.encrypted) for (const [, day] of rows) if (day > life.encrypted) life.encrypted = day;
+    store.add(data.encrypted ? null : number ? number[1] : name.split('/').slice(0, -1).join('/'), readable(text(data.title || '')) || people.join(', '), rows, { people });
   });
   findMe(life.me, stores, (chat) => chat.name()[1]);
 }
@@ -1243,6 +1289,11 @@ export function wanted(name: string): boolean {
   return ['.txt', '.csv', '.ics', '.json', '.js', '.xml'].includes(suffix);
 }
 
+/** What Selfkeeper reads as JSON, in the HTML version of a download: Instagram, Facebook, Telegram and Google make that one,
+ * for looking at, unless I choose JSON. */
+export const HTML_PAGE = /(?:^|\/)(?:message_\d+|messages\d*|your_posts[^/]*|posts_\d+|stories|post_comments[^/]*|reels_comments|comments|watch-history|search-history|my ?activity)\.html?$/i;
+export const HTML = 'pages in HTML (Selfkeeper reads the JSON version of a download)';
+
 /** A file's name without what a browser adds when the folder already has one: "positions (1).csv", "positions-2.csv". */
 export function firstName(base: string): string {
   return base.replace(/(?:\s*\(\d{1,2}\)|[ _-]copy(?: \d{1,2})?|[ -]\d)(?=\.[a-z]+$)/, '');
@@ -1338,6 +1389,8 @@ async function readAll(files: ExportFile[], life: FileLife, towns: Towns, fromCo
     addSnapshot(life, computer);
   }
   life.copies = life.overlap = life.about = null;
+  life.skipped.delete(SECOND_FILE); // the computer may not have had that file when this phone does
+  if (goesOn(life).size) life.skipped.set(SECOND_FILE, goesOn(life).size);
   datedAfterAll(life);
   if (life.replies.length) life.read.set('replies I wrote', life.replies.length);
   life.replies = latestReplies(life.replies);
@@ -1346,12 +1399,46 @@ async function readAll(files: ExportFile[], life: FileLife, towns: Towns, fromCo
 }
 
 /** A chat as metaThreads needs it: every thread waits until all are read, so what isn't used (pictures, reactions, calls)
- * is let go at once instead of filling the phone's memory. */
+ * is let go at once instead of filling the phone's memory. Facebook has the encrypted Messenger chats in a second file,
+ * messages.zip, with other names for the same things: the people by their names alone, and the chat's name with a number
+ * after it that says nothing outside that file. */
 function slim(data: Json): Json {
+  const encrypted = 'threadName' in data;
   const messages = list(data.messages)
     .filter(isDict)
-    .map((m) => ({ sender_name: m.sender_name, timestamp_ms: m.timestamp_ms, content: m.content }));
-  return { participants: data.participants, title: data.title, messages };
+    .filter((m) => !m.isUnsent)
+    .map((m) => ({ sender_name: m.sender_name ?? m.senderName, timestamp_ms: m.timestamp_ms ?? m.timestamp, content: m.content ?? m.text }));
+  const participants = list(data.participants).map((one) => (typeof one === 'string' ? { name: one } : one));
+  return { participants, title: encrypted ? text(data.threadName).replace(/_\d+$/, '') : data.title, encrypted, messages };
+}
+
+const ENCRYPTED_SINCE = '2023-12-01';
+const STILL = 60; // days: a chat whose last message is this close to the end of the copy goes to its end
+/** What stands under what wasn't read while Facebook's second file isn't here (selfkeeper.py has the same words). */
+export const SECOND_FILE = "Messenger chats that may go on in Facebook's second file, the one with encrypted chats";
+
+/** The people whose Messenger chats stop in Facebook's download without having stopped. It encrypts chats with one person
+ * since December 2023, most since the spring of 2024, and leaves them out; groups go on in it. So a chat that stops after
+ * that day, two months or more before the last thing Facebook has of me, may go on in its second file. With that file
+ * here, only the chats that went on to its end, when the rest is from a later day: a newer copy of one, and not of the
+ * other. */
+export function goesOn({ held, encrypted }: Pick<FileLife, 'held' | 'encrypted'>): Set<string> {
+  const chats = held.get('Messenger chats');
+  if (!chats) return new Set();
+  const end = ['Facebook posts', 'Facebook comments'].reduce((last, what) => ((held.get(what)?.last ?? '') > last ? held.get(what)!.last : last), chats.last);
+  const stops = (last: string) => maybeEncrypted(last, end) && (!encrypted || (daysApart(last, encrypted) <= STILL && daysApart(encrypted, end) > STILL));
+  return new Set([...chats.people].filter(([person, [last]]) => !person.endsWith(' (group)') && stops(last)).map(([person]) => person));
+}
+
+/** Whether a chat with one person that stops on a day, in a copy that goes to `end`, may be an encrypted one. */
+const maybeEncrypted = (last: string, end: string): boolean => last >= ENCRYPTED_SINCE && daysApart(last, end) > STILL;
+
+/** How far I know a Messenger chat with one person whose last message is on `last`: to the end of my copy, or, when it
+ * may be an encrypted one, only as far as Facebook's second file goes, and to its own last message without that file. */
+export function messengerEnd({ held, encrypted }: Pick<FileLife, 'held' | 'encrypted'>, last: string): string {
+  const end = held.get('Messenger chats')?.last ?? last;
+  if (!maybeEncrypted(last, end)) return end;
+  return encrypted && daysApart(encrypted, end) <= STILL ? end : encrypted > last ? encrypted : last;
 }
 
 function readJson(life: FileLife, name: string, data: unknown, threads: [string, Json][], towns: Towns): void {
@@ -1428,6 +1515,7 @@ export function lifeToJson(life: FileLife): unknown {
     computer: life.computer,
     singly: [...life.singly],
     ...(life.renamed.size ? { renamed: [...life.renamed] } : {}),
+    ...(life.encrypted ? { encrypted: life.encrypted } : {}),
   };
 }
 
@@ -1483,6 +1571,7 @@ export function lifeFromJson(json: unknown): FileLife {
   life.gave = counters('gave') as unknown as FileLife['gave'];
   life.computer = ((json as Json).computer ?? null) as FileLife['computer'];
   life.renamed = new Map((data.renamed ?? []) as [string, string][]);
+  life.encrypted = text((json as Json).encrypted);
   life.singly = new Map((data.singly ?? []) as [string, string[]][]);
   return life;
 }
@@ -1591,6 +1680,7 @@ function largest(computer: FileLife, beside: FileLife): void {
  * without photos on this phone. My replies come with it, for my twin. */
 function addSnapshot(life: FileLife, other: FileLife): void {
   for (const name of other.me) life.me.add(name);
+  if (other.encrypted > life.encrypted) life.encrypted = other.encrypted;
   for (const key of COUNTED) {
     for (const [outer, counter] of other[key]) {
       const into = inner(life[key], outer);

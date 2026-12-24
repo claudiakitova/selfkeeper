@@ -8,7 +8,7 @@
 //
 // Phone only: it reads what I kept on the phone, so there is no Python twin.
 
-import { addDays, dayNumber, MONTH_NAMES, thousands } from './dates.ts';
+import { addDays, count, dayNumber, MONTH_NAMES, thousands } from './dates.ts';
 import type { Life } from './life.ts';
 import { mineKey, said, saidUnder, withMine, type Mine } from './mine.ts';
 import { chatsEnd, shortName } from './person.ts';
@@ -62,8 +62,9 @@ export type Ahead = {
 /** In how many of the last twelve months we wrote, and of the twelve before them. */
 export type Fewer = { name: string; now: number; before: number };
 /** How far my chats go with each person (newer.ts: chatEnds), or null when it isn't known: then every chat is taken to go
- * as far as the last message of all. A chat I didn't add again is not a silence. */
-export type Ends = ReadonlyMap<string, string> | null;
+ * as far as the last message of all. A chat I didn't add again is not a silence. `goOn`: the people whose chats go on
+ * in Facebook's second file, which isn't here, or `again` in a newer one than I have. */
+export type Ends = (ReadonlyMap<string, string> & { goOn?: ReadonlySet<string>; again?: boolean }) | null;
 type FilesRead = Pick<FileLife, 'sent' | 'steps' | 'replies'>;
 type LifeRead = Pick<Life, 'months' | 'people'>;
 type Values = { from: number; list: (number | null)[] };
@@ -276,7 +277,7 @@ function round({ from, list }: Values, who: string | null, today: string, year: 
 
 /** `until` is the last month (as a place in `months`) that my copy of the chat with someone reaches: WhatsApp gives one chat
  * at a time, so one of them can end sooner than the rest. */
-type Talk = { from: number; months: ReadonlyMap<string, number>[]; until: (name: string) => number };
+type Talk = { from: number; months: ReadonlyMap<string, number>[]; until: (name: string) => number; goOn?: ReadonlySet<string> };
 
 /** Who I wrote with one to one, month by month, up to the last whole month. */
 function talkOf(life: LifeRead, until: number, ends: Ends = null): Talk | null {
@@ -290,6 +291,7 @@ function talkOf(life: LifeRead, until: number, ends: Ends = null): Talk | null {
       const end = ends?.get(name);
       return end ? Math.min(until, ord(end.slice(0, 7)) - (Number(end.slice(8, 10)) >= 28 ? 0 : 1)) - from : until - from;
     },
+    goOn: ends?.goOn,
   };
 }
 
@@ -349,7 +351,7 @@ function returned(months: ReadonlyMap<string, number>[], i: number): boolean {
 /** The chance, for everyone I wrote with in the last three months, that we write in the last three months of the year:
  * how often it was so with people I had written with in as many of the twelve months before. */
 function staying(talk: Talk, year: string, speaks: (name: string) => boolean): Ahead['stay'] {
-  const { from, months, until } = talk;
+  const { from, months, until, goOn } = talk;
   const last = months.length - 1;
   const ahead = ord(`${year}-12`) - (from + last);
   if (ahead < 3 || ahead > FAR) return null;
@@ -370,7 +372,7 @@ function staying(talk: Talk, year: string, speaks: (name: string) => boolean): A
   const tries: boolean[] = [];
   const wrote = (name: string, i: number) => months.slice(i - 2, i + 1).some((month) => month.has(name));
   // where the copy of a chat ended before that month, nobody knows whether we wrote
-  const knows = (name: string, i: number) => until(name) >= i || until(name) < last - LEFT;
+  const knows = (name: string, i: number) => until(name) >= i || (until(name) < last - LEFT && !goOn?.has(name));
   for (let i = 11; i <= last; i += 1) {
     const learned = i - ahead; // what was said then is known by now
     if (learned >= 11) for (const [name, often] of now(learned)) {
@@ -694,6 +696,14 @@ export function lowWords({ people, monthly = 0 }: NonNullable<Ahead['stay']>): s
 /** What the guesses need, for a life that is too short here (counted Dec 23, 2026, on a made-up life cut to its last
  * years and on invented people: from about 25 months, with regular photos too). */
 export const NEEDED = 'A little over two years of photos, chats or steps are usually enough for the first guesses, and three to four years of chats for who I’ll still be writing to.';
+
+/** My chats that may go on in Facebook's second file while it isn't here (readers.ts: goesOn), "" when there are none.
+ * Without those of the people in `guessed`, who have a guess from what I have. */
+export function goingOn(ends: Ends, guessed: Ahead['stay'] = null): string {
+  const n = [...(ends?.goOn ?? [])].filter((name) => !guessed?.people.some((one) => one.name === name)).length;
+  return n ? `${count(n, 'Messenger chat')} may go on in ${ends?.again ? 'a newer second file from Facebook' : "Facebook's second file"}, and it isn't here yet.` : '';
+}
+export const WITHOUT_IT = "Without it I can't tell who I write with now.";
 
 /** What a chance means, said gently: it is about a habit, never about how much someone matters. */
 export const chanceWords = (chance: number): string => (chance >= 0.9 ? 'almost surely' : chance >= 0.65 ? 'likely' : chance >= 0.4 ? 'could go either way' : 'if one of us writes first');

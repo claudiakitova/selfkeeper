@@ -1167,7 +1167,7 @@ def lost_touch(found, reading):
         said += "".join(f", or with {person['name']} since {last(person)}" for person in stale[1:]) + "."
         if groups_out:
             said += " Group chats are left out."
-    return said, backing
+    return said, [person["record"] for person in stale]
 
 
 # ---------- homes ----------

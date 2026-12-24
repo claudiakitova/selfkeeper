@@ -8,7 +8,7 @@ import { birthdayTold } from './answers.ts';
 import { aheadNow, keptSoFar, lookAtMonth, monthly, yearAhead, yearShown, type Ahead, type Ends, type Guess } from './ahead.ts';
 import { danger } from './danger.ts';
 import { daysWithSomething, dayView } from './day.ts';
-import { aboutFuture } from './future.ts';
+import { aboutFuture, elsewhere } from './future.ts';
 import { titlesOf } from './known.ts';
 import { lead, leadAtOnce, type LeadLife, type Reply } from './lead.ts';
 import type { Life, Note } from './life.ts';
@@ -104,6 +104,7 @@ export function lifeToAsk({ life, files, notes, mine, today, name, records, pair
     mine,
     today,
     cut: ends ? cutOff(life.people, ends) : undefined,
+    ends,
     people: life.people,
     months: life.months,
     homes: life.homes,
@@ -126,7 +127,7 @@ function about(question: string, at: LeadLife): { place: string | null; person: 
 /** The answer to a question with no AI, and what is said first. `before` is the question asked just before it. `meant` is the question with the names as my chats have
  * them, for a model to be asked with. */
 export async function firstAnswer(question: string, at: LeadLife, before?: string): Promise<{ meant: string; matches: Answer; reply: Reply }> {
-  const marks = { ...marksOf(at.mine), cut: at.cut };
+  const marks = { ...marksOf(at.mine), cut: at.cut, missing: (russian: boolean) => elsewhere(at, russian) };
   // words that may mean I'm in danger are read as typed, with nothing put in
   const meant = before && !danger(question) ? asMeant(pointing(question, about(before, at)), at.people, at.mine) : asMeant(question, at.people, at.mine);
   const person = () => about(meant, at).person;

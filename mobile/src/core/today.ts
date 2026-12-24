@@ -59,12 +59,13 @@ export function endWith(people: Person[], ends: ChatEnds): (name: string) => str
   return (name) => (ends && typeof ends !== 'string' ? ends.get(name) : null) || all;
 }
 
-/** Whether my copy of the chat with someone ended while we were still writing, and sooner than the rest: then I can't say
- * that we stopped. */
-export function cutOff(people: Person[], ends: ReadonlyMap<string, string>): (name: string) => boolean {
+/** Whether my copy of the chat with someone ended while we were still writing, and sooner than the rest, or the chat goes
+ * on where I have no copy of it (`goOn`, newer.ts: chatEnds): then I can't say that we stopped. */
+export function cutOff(people: Person[], ends: ReadonlyMap<string, string> & { goOn?: ReadonlySet<string> }): (name: string) => boolean {
   const rest = addMonths(chatsEnd(people), -2);
   const lasts = new Map(people.map((person) => [person.name, person.last]));
   return (name) => {
+    if (ends.goOn?.has(name)) return true;
     const end = ends.get(name);
     return !!end && end < rest && (lasts.get(name) ?? '') >= addMonths(end, -2);
   };

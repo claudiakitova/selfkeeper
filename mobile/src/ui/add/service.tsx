@@ -118,6 +118,11 @@ export function Notes({ notes }: { notes?: string[] }) {
   ));
 }
 
+/** The service's own page about what the notes say. */
+export function Help({ help }: { help?: Opener }) {
+  return help ? <Button title={help.title} kind="quiet" onPress={() => void openIt(help)} /> : null;
+}
+
 /** What is being read, in place of the button that adds files. */
 export function ReadingNow() {
   const { importing } = useLife();
@@ -264,8 +269,9 @@ export function SourceCard({
   );
 }
 
-/** A service's steps, the button to where they start, "Add the file", and the marks I can set. Asking starts the count of days. */
-export function Steps({ source, read, add, last }: { source: Source; read: boolean; add?: () => void; last: string }) {
+/** A service's steps, the button to where they start, "Add the file", and the marks I can set. Asking starts the count of
+ * days. `noted` when the notes are above already. */
+export function Steps({ source, read, add, last, noted }: { source: Source; read: boolean; add?: () => void; last: string; noted?: boolean }) {
   const { checklist, mark, importing } = useLife();
   const open = useOpenSource();
   const asking = useContext(Asking);
@@ -297,7 +303,8 @@ export function Steps({ source, read, add, last }: { source: Source; read: boole
           </T>
         </View>
       ))}
-      {short ? null : <Notes notes={source.notes} />}
+      {short || noted ? null : <Notes notes={source.notes} />}
+      {short || noted ? null : <Help help={source.help} />}
       {short ? <Button title="How to ask again" kind="quiet" onPress={() => setAll(true)} /> : null}
       {importing && add ? <ReadingNow /> : <Button title="Add the file" onPress={add ?? (() => undefined)} disabled={!add} />}
       {!read ? (
@@ -323,9 +330,10 @@ export function Steps({ source, read, add, last }: { source: Source; read: boole
 /** A part that's in, as one line: a tap opens its steps, to add a newer copy. */
 export function InRow({ part, photos, add, then, last }: { part: Part; photos: number; add?: () => void; then: string; last?: boolean }) {
   const c = useColors();
-  const { checklist, mark, today, source: whose } = useLife();
+  const { checklist, ends, mark, today, source: whose } = useLife();
   const [open, setOpen] = useState(false);
   const source = SOURCES.find((s) => s.id === part.id);
+  const going = part.id === 'facebook' && ends?.goOn?.size ? `${count(ends.goOn.size, 'chat')} may go on in a second file` : null;
   const stopped = checklist[part.id]?.status === 'skip';
   const [icon, tint] = source ? (LOOK[source.id] ?? (['download', 'plain'] as [IconName, Hue])) : (['photo', 'photo'] as [IconName, Hue]);
   const detail = source ? source.gives : photos ? count(photos, 'photo') : 'Where and when I was';
@@ -342,8 +350,8 @@ export function InRow({ part, photos, add, then, last }: { part: Part; photos: n
         <View style={[styles.inBody, { borderBottomWidth: last && !open ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line }]}>
           <View style={{ flex: 1, gap: 1 }}>
             <T>{part.name}</T>
-            <T kind="tiny" soft lines={1}>
-              {detail}
+            <T kind="tiny" soft={!going} lines={1} style={going ? { color: c.accent } : undefined}>
+              {going ?? detail}
             </T>
           </View>
           <Icon name="check" size={16} color={hue.book} />
@@ -356,7 +364,19 @@ export function InRow({ part, photos, add, then, last }: { part: Part; photos: n
       </Pressable>
       {open && source ? (
         <View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 10, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line }}>
-          <Steps source={source} read add={add} last={then} />
+          {going ? (
+            // what is missing is the second file: how to get it comes before the steps for the first one
+            <>
+              {(source.notes ?? []).map((note) => (
+                <T key={note} kind="small">
+                  {note}
+                </T>
+              ))}
+              <Help help={source.help} />
+              <T kind="subheading">For a newer first file</T>
+            </>
+          ) : null}
+          <Steps source={source} read add={add} last={then} noted={!!going} />
           {whose === 'sample' ? null : (
             <View style={{ flexDirection: 'row' }}>
               <Chip title="I don't use it anymore" on={stopped} onPress={() => mark(source.id, stopped ? null : { status: 'skip', on: today })} />

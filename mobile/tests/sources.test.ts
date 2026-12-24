@@ -48,6 +48,14 @@ test('straight to the download page: past the menus, to the step that is on that
   }
 });
 
+test('Facebook says that encrypted chats come in a second file, and opens the page of Messenger that has the steps', () => {
+  const facebook = SOURCES.find(({ id }) => id === 'facebook')!;
+  assert.match(facebook.notes![0], /encrypted.*leaves them out of this copy.*a second file.*on a computer at facebook\.com\/messages/);
+  assert.equal(new URL(facebook.help!.url).hostname, 'www.facebook.com');
+  // messenger.com closed in April 2026
+  for (const { notes = [], steps, again } of SOURCES) for (const line of [...notes, ...steps, ...again.steps]) assert.doesNotMatch(line, /messenger\.com/);
+});
+
 // The first screen's "How long it takes" sorts the services by the wait on their cards.
 test('every service is under one of the waits on the first screen', () => {
   const listed = byWait().flatMap((group) => group.names);

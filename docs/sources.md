@@ -20,7 +20,7 @@ Every source I know of, how to get it, and what it gives you, grouped by what it
 |---|---|---|---|
 | Telegram | Desktop app → Settings → Advanced → Export (JSON) | Every chat, with dates | ✓ |
 | WhatsApp | Each chat → Export chat. On an iPhone, the Selfkeeper app copies every chat at once from an iPhone backup | One chat per file, or all of them | ✓ |
-| Messenger, Instagram messages | Meta's "Export your information" (JSON) | Chats from Facebook and Instagram | ✓ |
+| Messenger, Instagram messages | Meta's "Export your information" (JSON). Encrypted Messenger chats come in [a second file](download-your-data/#facebook) | Chats from Facebook and Instagram | ✓ |
 | Text messages (Android) | The "SMS Backup & Restore" app (XML) | Texts, by contact | ✓ |
 | Text messages (iPhone, Mac) | The Selfkeeper app copies them from an iPhone backup on your computer (Apple Devices app or iTunes on Windows, Finder on a Mac), or from Messages on a Mac | iMessage and SMS, with names from your contacts | ✓ |
 | Calls (iPhone, Mac) | The Selfkeeper app copies them from an encrypted iPhone backup, or from a Mac | Who called whom and for how long, for people in your contacts | ✓ |

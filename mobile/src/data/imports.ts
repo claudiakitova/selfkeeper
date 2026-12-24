@@ -8,7 +8,7 @@ import { Platform } from 'react-native';
 
 import { localDay } from '../core/dates.ts';
 import { bump, suffixOf, wanted, type Counter, type ExportFile } from '../core/readers.ts';
-import { HOLDS, isTemporaryCopy, nameFor, NOT_READ, NOT_READING, readingFrom, renumbered, room, takeZip, temporaryFolder, TOO_BIG, TOO_MUCH, type Reading } from '../core/reading.ts';
+import { HOLDS, isTemporaryCopy, nameFor, NOT_READING, readingFrom, renumbered, room, takeZip, temporaryFolder, TOO_BIG, TOO_MUCH, whyNot, type Reading } from '../core/reading.ts';
 import type { ZipSource } from '../core/zip.ts';
 import { load, save } from './store';
 
@@ -98,7 +98,7 @@ export async function addDownload(
       } finally {
         close();
       }
-    } else if (!wanted(file.name)) bump(left, NOT_READ);
+    } else if (!wanted(file.name)) bump(left, whyNot(file.name));
     else if (file.size > HOLDS.file) bump(left, TOO_BIG);
     else if (file.size > space) bump(left, TOO_MUCH);
     else {

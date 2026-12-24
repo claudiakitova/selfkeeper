@@ -7,12 +7,12 @@ import { zipSync, strToU8 } from 'fflate';
 
 import { Towns } from '../src/core/places.ts';
 import {
-  aboutFile, again, atStart, HOLDS, isTemporaryCopy, NOT_READING, open, outdated, readingFrom, readSafely, readsAtStart, room,
-  takeZip, temporaryFolder, TOO_BIG, TOO_MUCH, waits, type Added, type Reading,
+  aboutFile, again, atStart, HOLDS, isTemporaryCopy, NOT_READ, NOT_READING, open, outdated, readingFrom, readSafely, readsAtStart, room,
+  takeZip, temporaryFolder, TOO_BIG, TOO_MUCH, waits, whyNot, type Added, type Reading,
   nameFor,
   renumbered,
 } from '../src/core/reading.ts';
-import { FileLife, lifeFromJson, lifeToJson, READERS, readFiles, type Counter } from '../src/core/readers.ts';
+import { FileLife, HTML, lifeFromJson, lifeToJson, READERS, readFiles, type Counter } from '../src/core/readers.ts';
 import { keeper, type Disk } from '../src/core/saving.ts';
 import { listZip, readZipEntry, TooBig } from '../src/core/zip.ts';
 import { bufferSource } from './walk.ts';
@@ -344,6 +344,16 @@ test('what I am told about a file that did not come in whole', () => {
   assert.match(aboutFile('a.zip', { files: [1], left: [[TOO_MUCH, 2]] }, null) ?? '', /^2 files inside a\.zip didn't fit on the phone\. Selfkeeper on a computer/);
   assert.match(aboutFile('a.zip', { files: [], left: [[TOO_BIG, 1]] }, null) ?? '', /^a\.zip is too big for the phone\./);
   assert.equal(aboutFile('a.pdf', { files: [], left: [] }, null), 'Selfkeeper found nothing it reads in a.pdf.');
+  // the HTML version is what a service gives unless I choose JSON: said, with what to do
+  assert.equal(aboutFile('instagram-mia.zip', { files: [], left: [[NOT_READ, 30], [HTML, 12]] }, null),
+    'instagram-mia.zip is the HTML version of a download, made for looking at. Selfkeeper reads the JSON version: I ask for the download once more, and where it says format, I choose JSON.');
+  assert.match(aboutFile('takeout.zip', { files: [1], left: [[HTML, 2]] }, null) ?? '', /^2 parts of takeout\.zip came as HTML\. Selfkeeper reads the JSON version/);
+});
+
+test('which pages stand in for JSON, and which come beside it', () => {
+  for (const name of ['your_instagram_activity/messages/inbox/zoe_1/message_1.html', 'messages.html', 'chats/chat_01/messages2.html', 'Takeout/YouTube/history/watch-history.html',
+    'Takeout/My Activity/Search/MyActivity.html', 'your_facebook_activity/posts/your_posts__check_ins__photos_and_videos_1.html', 'MESSAGE_1.HTM']) assert.equal(whyNot(name), HTML, name);
+  for (const name of ['photo.jpg', 'Takeout/archive_browser.html', 'Takeout/Keep/Groceries.html', 'chat.html', 'start_here.html']) assert.equal(whyNot(name), NOT_READ, name);
 });
 
 test('a second file of the same name keeps its ending, so it is read', () => {

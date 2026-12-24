@@ -6,7 +6,7 @@
 //
 // Phone only, like the guesses themselves.
 
-import { aroundWords, called, COUNTED, fairWords, guessWords, likeWords, monthly, NEEDED, outOfTen, PHOTOS, stayedWords, yearAhead, type Ahead, type Fewer, type Guess, type Stays, type What } from './ahead.ts';
+import { aroundWords, called, COUNTED, fairWords, goingOn, guessWords, likeWords, monthly, NEEDED, outOfTen, PHOTOS, stayedWords, WITHOUT_IT, yearAhead, type Ahead, type Fewer, type Guess, type Stays, type What } from './ahead.ts';
 import { afterToday, outOfTouch, type Entry, type Marks } from './ask.ts';
 import { betFor, monday, scoreWords } from './bets.ts';
 import { addDays, count, joined, MONTH_NAMES, monthTitle, thousands } from './dates.ts';
@@ -392,7 +392,6 @@ function stayedFair(ahead: Ahead, russian: boolean): string {
   const n = outOfTen(all);
   return `где на такой срок оставались ${n === 10 ? 'почти все' : n === 0 ? 'очень немногие' : `примерно ${n} из 10 человек`}`;
 }
-/** There is too little of my past here for a guess: what it takes, and a button to add more. */
 /** "We wrote in 4 of the last 12 months. The year before it was all 12." */
 function fewerSaid({ now, before }: Fewer, russian: boolean): string {
   if (russian) return `За последние 12 месяцев ${now ? `переписка была в ${now}` : 'переписки не было'}, а за год до этого ${before === 12 ? 'во всех 12' : `в ${before}`}.`;
@@ -402,15 +401,29 @@ function fewerSaid({ now, before }: Fewer, russian: boolean): string {
 const fewerWords = (fewer: Fewer[], people: LeadLife['people'], russian: boolean): string =>
   fewer.map((one, i) => `${russian ? `${i ? 'Ещё, возможно' : 'Возможно'}: ${ru.personRu(one.name)}` : `${i ? 'And maybe' : 'Maybe'} ${called(one.name, people as never)}`}. ${fewerSaid(one, russian)}`).join(' ');
 
-const TOO_LITTLE = (russian: boolean): Answered => ({
+/** There is too little of my past here for a guess: what it takes, and a button to add more. */
+const TOO_LITTLE = (russian: boolean, why?: string): Answered => ({
   kind: 'unknown',
-  why: russian
+  why: why ?? (russian
     ? 'Для догадки здесь пока мало моего прошлого. Для первых догадок обычно хватает чуть больше двух лет фото, переписок или шагов, а чтобы угадать, с кем я останусь на связи, нужно три-четыре года переписок.'
-    : `My digital self guesses from my own past, and there isn’t enough of it here yet. ${NEEDED}`,
+    : `My digital self guesses from my own past, and there isn’t enough of it here yet. ${NEEDED}`),
   rest: [],
   sure: true,
   more: true,
 });
+
+/** My chats that may go on in Facebook's second file, which isn't here (ahead.ts: goingOn), in either language. */
+export function elsewhere({ ends = null }: LeadLife, russian: boolean, guessed: Ahead['stay'] = null): string {
+  const said = goingOn(ends, guessed);
+  const n = parseInt(said, 10);
+  return said && russian
+    ? `Возможно, ${n} ${ru.plural(n, 'переписка', 'переписки', 'переписок')} из Messenger ${n % 10 === 1 && n % 100 !== 11 ? 'продолжается' : 'продолжаются'} ${ends?.again ? 'в новом втором файле' : 'во втором файле'} Facebook, а его здесь пока нет.`
+    : said;
+}
+
+/** Too little for a guess about who I write with. When my chats go on in that file, more years wouldn't help, and it would. */
+const notKnown = (life: LeadLife, russian: boolean): Answered =>
+  TOO_LITTLE(russian, elsewhere(life, russian) ? `${elsewhere(life, russian)} ${russian ? 'Без него не видно, с кем я сейчас переписываюсь.' : WITHOUT_IT}` : undefined);
 
 /** One guess, and another each time I ask while the app is open (`life.told`): what I couldn't have said myself first,
  * starting somewhere else each time, then how much I'll write, walk and photograph. Null when there is none. */
@@ -661,6 +674,10 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
     if (!one) {
       const last = life.people.find((p) => p.name === person)?.last.slice(0, 7);
       if (!last) return null;
+      if (life.ends?.goOn?.has(person)) {
+        return TOO_LITTLE(russian, russian ? `Наша переписка с ${ru.personRu(person, 2)}, возможно, продолжается во втором файле Facebook, а его здесь пока нет, поэтому догадки нет.`
+          : `My chat with ${short} may go on in Facebook's second file, and it isn't here yet, so I have no guess.`);
+      }
       if (!ahead.stay) return TOO_LITTLE(russian);
       return answer(
         russian ? `${ru.personRu(person)} и я давно не писали друг другу, поэтому догадки нет. Я угадываю только про тех, с кем переписка была в последние три месяца.` : `${short} and I last wrote in ${monthTitle(last)}, so I have no guess. I only guess about people I wrote with in the last three months.`,
@@ -676,7 +693,7 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
     const fewer = (ahead.fewer ?? []).filter(({ name }) => !outOfTouch(marks, name)).slice(0, 2);
     if (fewer.length) return { kind: 'answer', say: fewerWords(fewer, life.people, russian), from: 'counted', lines: [], rest: [], sure: true };
     const people = (ahead.stay?.people ?? []).filter(({ name }) => !outOfTouch(marks, name));
-    if (!people.length || !ahead.stay) return TOO_LITTLE(russian);
+    if (!people.length || !ahead.stay) return notKnown(life, russian);
     const less = people.filter(({ chance }) => chance < 0.65).sort((a, b) => a.chance - b.chance).slice(0, 3);
     const fair = less.length === 1 ? likeFair(less[0], russian) : less.length ? '' : stayedFair(ahead, russian);
     // in chats where nobody ever stopped there is nothing to learn it from
@@ -709,14 +726,14 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
     const said = first ? told(first, life.people, russian) : null;
     if (first && said) return answer(`${first.at === soon?.month ? aMonthAtATime : ''}${said}${further}`, fairOf([first], russian));
     const people = (ahead.stay?.people ?? []).filter(({ name }) => !outOfTouch(marks, name));
-    if (!people.length || !ahead.stay) return TOO_LITTLE(russian);
+    if (!people.length || !ahead.stay) return notKnown(life, russian);
     const sum = Math.round(people.reduce((all, { chance }) => all + chance, 0));
     const least = people.reduce((a, b) => (b.chance < a.chance ? b : a));
     const unsure = least.chance < 0.9 ? least : null;
     return answer(
       (russian
         ? `В конце ${ahead.year} года я, скорее всего, буду переписываться ${ofMine(sum, people.length, true)}.${unsure ? ` Меньше всего уверенности здесь: ${ru.personRu(unsure.name)}, ${Math.round(unsure.chance * 100)}%.` : ''}`
-        : `At the end of ${ahead.year} I'll probably still be writing to ${ofMine(sum, people.length, false)}.${unsure ? ` I'm least sure about ${called(unsure.name, life.people as never)}, ${Math.round(unsure.chance * 100)}%.` : ''}`) + further,
+        : `At the end of ${ahead.year} I'll probably still be writing to ${ofMine(sum, people.length, false)}.${unsure ? ` I'm least sure about ${called(unsure.name, life.people as never)}, ${Math.round(unsure.chance * 100)}%.` : ''}`) + further + (elsewhere(life, russian, ahead.stay) && ` ${elsewhere(life, russian, ahead.stay)}`),
       stayedFair(ahead, russian),
     );
   }
@@ -782,7 +799,7 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
   // name, what the whole year will have comes first: it is the year I asked about, and the rest may be about one month
   const telling = TELLING.flatMap((kind) => best(ahead.guesses.filter((g) => g.kind === kind)) ?? []).flatMap((guess) => told(guess, life.people, russian) ?? []).slice(0, stay || yearly ? 1 : 2);
   const first = !stay && telling.length ? yearly : undefined;
-  if (!stay && !counted && !telling.length) return lines.length ? answer(russian ? 'Вот что записано на потом.' : 'This is what I wrote down for later.', null, lines) : TOO_LITTLE(russian);
+  if (!stay && !counted && !telling.length) return lines.length ? answer(russian ? 'Вот что записано на потом.' : 'This is what I wrote down for later.', null, lines) : notKnown(life, russian);
   const sum = stay ? Math.round(stay.people.reduce((all, { chance }) => all + chance, 0)) : 0;
   const parts: string[] = [];
   if (russian) {

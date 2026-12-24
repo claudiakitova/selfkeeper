@@ -9,8 +9,8 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import {
-  aroundWords, bigWords, called, cameTrue, chanceWords, COUNTED, fairWords, guessingDay, guessWords, howMany, keptFor, keptWords,
-  lookAhead, lowWords, NEEDED, outOfTen, soFar, stayed, stayedWords, yearAhead, yearShown, yearsToShow, type Ahead, type Fair, type Guess, type What,
+  aroundWords, bigWords, called, cameTrue, chanceWords, COUNTED, fairWords, goingOn, guessingDay, guessWords, howMany, keptFor, keptWords,
+  lookAhead, lowWords, NEEDED, outOfTen, soFar, stayed, stayedWords, WITHOUT_IT, yearAhead, yearShown, yearsToShow, type Ahead, type Fair, type Guess, type What,
 } from '../../../core/ahead.ts';
 import { MONTH_NAMES, SHORT, monthTitle, thousands, when } from '../../../core/dates.ts';
 import { mineKey } from '../../../core/mine.ts';
@@ -49,7 +49,7 @@ export default function MyYearAhead() {
         <Card>
           <T kind="subheading">Not enough to guess from yet</T>
           <T kind="small" soft>
-            {`My digital self guesses from my own past. ${NEEDED}`}
+            {`My digital self guesses from my own past. ${goingOn(ends) ? `${goingOn(ends)} ${WITHOUT_IT}` : NEEDED}`}
           </T>
           <Button title="Add to my digital self" icon="download" onPress={() => goTo('/more')} />
         </Card>
@@ -125,9 +125,10 @@ export default function MyYearAhead() {
           })}
           {people.length > FIRST ? <Button title={all ? 'Show fewer' : `Show all ${people.length}`} kind="quiet" onPress={() => setAll(!all)} /> : null}
           {low ? <T kind="tiny" soft>{low}</T> : null}
+          {goingOn(ends, ahead.stay) && !kept ? <T kind="tiny" soft>{goingOn(ends, ahead.stay)}</T> : null}
         </Card>
       ) : ahead.from && !kept ? (
-        <T kind="small" soft>{`Who I'll still be writing to at the end of ${year} takes three to four years of chats to guess.`}</T>
+        <T kind="small" soft>{goingOn(ends) ? `${goingOn(ends)} ${WITHOUT_IT}` : `Who I'll still be writing to at the end of ${year} takes three to four years of chats to guess.`}</T>
       ) : null}
 
       {dates.length ? <Section>{`Dates in my ${year}`}</Section> : null}

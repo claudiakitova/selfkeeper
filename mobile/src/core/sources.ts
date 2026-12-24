@@ -43,6 +43,8 @@ export type Source = {
   android?: string[];
   /** under the steps, in small letters: what else to know while I am there */
   notes?: string[];
+  /** the service's own page about what the notes say, as a button under them */
+  help?: Opener;
   /** the same for someone who has done it before (core/renew.ts) */
   again: Again;
   /** where the steps start */
@@ -148,6 +150,9 @@ export const SOURCES: Source[] = [
       'Choose all my information. Under format choose JSON, under date range All time. Then "Start export".',
       'Facebook emails me when it is ready. Then I have 4 days to download it.',
     ],
+    // Messenger's own help page, the same on every phone; the names of its buttons changed twice in 2026
+    notes: ['Since 2024 most Messenger chats with one person are encrypted, and Facebook leaves them out of this copy. They come in a second file, which I make on a computer at facebook.com/messages and add here too.'],
+    help: { title: "Facebook's steps for the second file", url: 'https://www.facebook.com/help/messenger-app/677912386869109' },
     again: {
       where: 'In the app',
       steps: [

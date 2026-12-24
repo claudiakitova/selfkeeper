@@ -42,7 +42,7 @@ import warnings
 import zipfile
 from collections import Counter, defaultdict
 from contextlib import contextmanager
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 try:  # installed with pip: part of the selfkeeper package
@@ -191,6 +191,7 @@ class Life:
         self.said = []                          # [day, chat, who wrote it ("" for me), words] of the messages no reply of mine goes with: for Ask (ask.py)
         self.replies = []                       # [day, person, what they wrote, what I answered, the day they wrote when it was another]: for my twin (twin.py)
         self.held = {}                          # what was read, as in `read` → its first and last day, how much a month, and with whom
+        self.encrypted = ""                     # the last day in Facebook's second file, the one with the encrypted Messenger chats
         self.chats = {}                         # (service, its own number for a chat) → who it is with, so the phone app knows the chat under another name
         self.copies = Copies()                  # what the files read so far hold, to count what two of them share once
 
@@ -453,14 +454,40 @@ def telegram_chat(store, owner, number, called):
     return (owner, number)
 
 
-WHATSAPP = re.compile(r"^‎?\[?(\d{1,4})[./-](\d{1,2})[./-](\d{2,4}),?\s+(\d{1,2}):(\d{2})(?::\d{2})?\s*([AaPp]\.?\s?[Mm]\.?)?\]?\s*(?:[-–]\s*)?"
-                      r"([^:]{1,60}?):\s")
-
-
-WHATSAPP_STAMP = re.compile(r"^\u200e?\[?\d{1,4}[./-]\d{1,2}[./-]\d{2,4},?\s+\d{1,2}:\d{2}")  # a line that starts a message or a notice
+# The start of a line that starts a message or a notice: its day, a word before the hour, the hour and the minute. Most
+# regions write "12/24/26, 9:14 PM", "[24.12.2026, 21:14:33]" or "2027/2/3 09:05".
+WHATSAPP_STAMP = re.compile(r"^\u200e?\[?(\d{1,4}[./-]\d{1,2}[./-]\d{2,4}|\d{4}[./-]\d{1,2}[./-]\d),?\s+()(\d{1,2}):(\d{2})")
+# The others, tried only on a file with no message like the ones above: "24.12.2026 21.14" in Denmark and Indonesia,
+# "24.12.2026 klo 21.14" in Finland, "2026. 12. 24. 21:14" in Hungary, "2026. 12. 24. 오후 9:14" in Korea, "2026/12/24
+# 晚上9:14" in Taiwan, and with Arabic digits, which are made plain before, and the marks of direction that go with them.
+WHATSAPP_STAMP_THERE = re.compile(r"^[\u200e\u200f]*\[?(\d{1,4}[\u200e\u200f]?[./-] ?\d{1,2}[\u200e\u200f]?[./-] ?\d{2,4}|\d{4}[./-] ?\d{1,2}[./-] ?\d)"
+                                  r"[.,\u060c]{0,2}\s+(?:([^\s\d:]{1,4})\s*)?(\d{1,2})[.:](\d{2})")
+# what follows: the seconds, the half of the day, and who wrote it
+WHATSAPP_WHO = re.compile(r"^(?::\d{2})?\s*([AaPp]\.?\s?[Mm]\.?)?\]?\s*(?:[-\u2013]\s*)?([^:]{1,60}?):\s")
+WHATSAPP_WHO_THERE = re.compile(r"^(?:[.:]\d{2})?\s*([AaPp]\.?\s?[Mm]\.?|[\u0645\u0635](?=[\s\]]))?\]?\s*(?:[-\u2013]\s*)?([^:]{1,60}?):\s")
+# the later half of the day in Korean, Chinese, Japanese and Arabic, and the earlier one
+LATER_HALF = re.compile(r"^(?:오후|下午|晚上|傍晚|中午|午後|\u0645|[Pp])")
+EARLIER_HALF = re.compile(r"^(?:오전|上午|早上|清晨|凌晨|午前|\u0635|[Aa])")
+PLAIN_DIGITS = {ord(first) + n: str(n) for first in "\u0660\u06f0" for n in range(10)}
 # a message without words: a picture left out of the export ("<Media omitted>", "image omitted", "<attached: …>"), a deleted one
 WHATSAPP_NO_WORDS = re.compile(r"^\u200e|^<[^<>]*>$|^(?:image|video|audio|sticker|gif|document|contact card) omitted$"
                                r"|^(?:this message was deleted|you deleted this message)\.?$", re.IGNORECASE)
+
+
+def whatsapp_line(line, there):
+    """What a line starts: None when it goes on with the message before it, "a notice" when nobody wrote it, else its day in
+    three parts, the hour, the minute, "p", "a" or "" for the half of the day, who wrote it, and what. `there`: read the way
+    the other regions write it."""
+    read = line.translate(PLAIN_DIGITS) if there else line
+    stamp = (WHATSAPP_STAMP_THERE if there else WHATSAPP_STAMP).match(read)
+    if not stamp:
+        return None
+    who = (WHATSAPP_WHO_THERE if there else WHATSAPP_WHO).match(read[stamp.end():])
+    if not who:
+        return "a notice"
+    half = who[1] or stamp[2] or ""
+    return [*re.split(r"[\u200e\u200f]?[./-] ?", stamp[1]), stamp[3], stamp[4], "p" if LATER_HALF.match(half) else "a" if EARLIER_HALF.match(half) else "",
+            who[2], line[stamp.end() + who.end():]]
 
 
 def whatsapp_lines(text):
@@ -473,11 +500,13 @@ def whatsapp_messages(text):
     first) is worked out from the file itself. A message can run over several lines; a notice ("Pat changed the
     subject") belongs to no one."""
     rows = []
-    for line in text.splitlines():
-        match = WHATSAPP.match(line)
-        if match:
-            rows.append([*match.groups(), line[match.end():]])
-        elif rows and not WHATSAPP_STAMP.match(line):
+    lines = text.splitlines()
+    there = not any(isinstance(whatsapp_line(line, False), list) for line in lines)
+    for line in lines:
+        row = whatsapp_line(line, there)
+        if isinstance(row, list):
+            rows.append(row)
+        elif rows and row is None:
             rows[-1][-1] += "\n" + line
     if not rows:
         return []
@@ -487,15 +516,18 @@ def whatsapp_messages(text):
     if any(int(row[0]) > 12 and len(row[0]) <= 2 for row in rows):
         month_first = False
     out = []
-    for a, b, year, hour, minute, noon, sender, said in rows:
+    for a, b, year, hour, minute, half, sender, said in rows:
         if len(a) == 4:  # 2021-03-14 style
             year, month, day = a, b, year
         else:
             month, day = (a, b) if month_first else (b, a)
             year = ("20" + year) if len(year) == 2 else year
-        hour = int(hour) % 12 + (12 if noon[:1].lower() == "p" else 0) if noon else int(hour)  # 12 AM is 0, 12 PM is 12
+        year = int(year) - 543 if int(year) > 2400 else int(year)  # an iPhone in Thailand counts the years its own way
+        if year < 2009:  # before WhatsApp: a calendar I don't know, as in Iran
+            continue
+        hour = int(hour) % 12 + (12 if half == "p" else 0) if half else int(hour)  # 12 AM is 0, 12 PM is 12
         try:
-            when = datetime(int(year), int(month), int(day))
+            when = datetime(year, int(month), int(day))
         except ValueError:
             continue
         out.append((when.strftime("%Y-%m-%d"), sender.strip(), "" if WHATSAPP_NO_WORDS.search(said.strip()) else said,
@@ -504,8 +536,8 @@ def whatsapp_messages(text):
 
 
 CHAT_NAME = [  # how WhatsApp names an exported chat in different languages; the name of the chat is what's left
-    re.compile(r"(?i)^(?:whatsapp[ -]?chat|chat de whatsapp|conversa do whatsapp|discussion whatsapp|chat whatsapp|czat whatsapp|"
-               r"чат whatsapp)\s*(?:with|con|com|mit|avec|met|z|с|з|-)\s+(.+)$"),
+    re.compile(r"(?i)^(?:whatsapp[ -]?chatt?|chat de whatsapp|conversa do whatsapp|discussion whatsapp|chat whatsapp|czat whatsapp|"
+               r"чат whatsapp)\s*(?:with|con|com|mit|avec|met|med|z|с контактом|с|з|-)\s+(.+)$"),
     re.compile(r"(?i)^whatsapp chat\s*-\s*(.+)$"),
     re.compile(r"(?i)^(.+?)\s+ile whatsapp sohbeti$"),
 ]
@@ -523,6 +555,20 @@ def whatsapp_chat_name(name):
             if match:
                 return match.group(1).strip()
     return None
+
+
+def name_inside(name, rows):
+    """The chat's name as the people in it are called. Files on an iPhone calls the second copy of a chat "WhatsApp Chat - Zoe
+    Park 2.zip": when Zoe Park writes in it and nobody called Zoe Park 2 does, it is Zoe's."""
+    plain = re.sub(r" \d{1,2}$", "", name) if name else name
+    writers = {row[1] for row in rows}
+    return plain if plain != name and plain in writers and name not in writers else name
+
+
+def nobody_wrote(text):
+    """Whether nobody has written in a chat yet: its file is empty, or has only notices ("Messages are encrypted")."""
+    lines = [whatsapp_line(line, False) or whatsapp_line(line, True) for line in text.splitlines() if line.strip()]
+    return not lines or ("a notice" in lines and not any(isinstance(line, list) for line in lines))
 
 
 def whatsapp_chats(life):
@@ -546,8 +592,10 @@ def whatsapp(life, files):
     for name, text in files:
         rows = whatsapp_messages(text)
         if rows:
-            chat = chats.add(None, whatsapp_chat_name(name), [(at, day, sender, chat_text(said), None) for day, sender, said, at in rows])
+            chat = chats.add(None, name_inside(whatsapp_chat_name(name), rows), [(at, day, sender, chat_text(said), None) for day, sender, said, at in rows])
             chat.unnamed = chat.unnamed or Path(name).stem
+        elif not nobody_wrote(text):
+            life.skipped["WhatsApp chats with dates Selfkeeper can't read"] += 1
     find_me(life.me, [chats])
 
 
@@ -644,11 +692,25 @@ META_NO_WORDS = re.compile(r"^(?:.{0,80} sent an attachment\.|Reacted .{0,16} to
 THREAD = re.compile(r"_(\d+)$")
 
 
+def encrypted_thread(data):
+    """A chat from Facebook's second file, messages.zip, as the others are written, or the same chat when it is one of the
+    others. Facebook has the encrypted Messenger chats there with other names for the same things: the people by their names
+    alone, and the chat's name with a number after it that says nothing outside that file."""
+    if "threadName" not in data:
+        return data
+    messages = [{"sender_name": m.get("senderName") or "", "timestamp_ms": m.get("timestamp"), "content": m.get("text")}
+                for m in data["messages"] if isinstance(m, dict) and not m.get("isUnsent")]
+    people = [{"name": one} if isinstance(one, str) else one for one in data.get("participants") or []]
+    return {"participants": people, "title": THREAD.sub("", str(data["threadName"] or "")), "messages": messages, "encrypted": True}
+
+
 def meta_threads(life, threads):
     """Messenger and Instagram chats (message_1.json in each chat's folder; a long chat goes on in message_2.json). Whoever
-    is in every chat is me. A chat's folder ends in its number, which stays the same in every copy."""
+    is in every chat is me. A chat's folder ends in its number, which stays the same in every copy. An encrypted chat, from
+    Facebook's second file, has no such number, so it finds the older part of the chat by its name."""
     stores = []
     for name, data in threads:
+        data = encrypted_thread(data)
         where = "Instagram chats" if "instagram" in name.lower() else "Messenger chats"
         people = [readable(p.get("name", "")) for p in data.get("participants", [])]
         folder = str(data.get("thread_path") or "").rstrip("/").split("/")[-1] or Path(name).parent.name
@@ -660,11 +722,36 @@ def meta_threads(life, threads):
                 said = readable(message.get("content") or "") if isinstance(message.get("content"), str) else ""
                 rows.append((clock(message.get("timestamp_ms")), day, readable(message.get("sender_name", "")), "" if META_NO_WORDS.search(said) else chat_text(said), None))
         rows.sort(key=lambda row: row[0])  # Meta lists the newest message first
+        if "encrypted" in data and rows:
+            life.encrypted = max(life.encrypted, rows[-1][1])
         store = life.copies.chats(where, lambda chat, where=where: told_thread(life, where, chat))
         if store not in stores:
             stores.append(store)
-        store.add(number.group(1) if number else str(Path(name).parent), readable(data.get("title") or "") or ", ".join(people), rows, people=people)
+        key = None if "encrypted" in data else number.group(1) if number else str(Path(name).parent)
+        store.add(key, readable(data.get("title") or "") or ", ".join(people), rows, people=people)
     find_me(life.me, stores, lambda chat: chat.name()[1])
+
+
+ENCRYPTED_SINCE = "2023-12-01"
+STILL = 60  # days: a chat whose last message is this close to the end of the copy goes to its end
+SECOND_FILE = "Messenger chats that may go on in Facebook's second file, the one with encrypted chats"
+
+
+def goes_on(life):
+    """The people whose Messenger chats stop in Facebook's download without having stopped. It encrypts chats with one person
+    since December 2023, most since the spring of 2024, and leaves them out; groups go on in it. So a chat that stops after
+    that day, two months or more before the last thing Facebook has of me, may go on in its second file. With that file
+    here, only the chats that went on to its end, when the rest is from a later day: a newer copy of one, and not of the
+    other."""
+    chats = life.held.get("Messenger chats")
+    if not chats:
+        return []
+    end = max([chats["last"], *(life.held[what]["last"] for what in ("Facebook posts", "Facebook comments") if what in life.held)])
+    before = lambda day: str(date.fromisoformat(day) - timedelta(days=STILL))  # noqa: E731
+    if life.encrypted and life.encrypted >= before(end):
+        return []
+    since = max(ENCRYPTED_SINCE, before(life.encrypted)) if life.encrypted else ENCRYPTED_SINCE
+    return [person for person, (last, _) in chats["people"].items() if not person.endswith(" (group)") and since <= last < before(end)]
 
 
 def told_thread(life, where, chat):
@@ -1464,6 +1551,13 @@ def first_name(base):
     return AGAIN.sub("", base)
 
 
+# What is read as JSON, in the HTML version of a download: Instagram, Facebook, Telegram and Google make that one, for looking
+# at, unless I choose JSON (readers.ts has the same).
+HTML_PAGE = re.compile(r"(?i)(?:^|[/\\])(?:message_\d+|messages\d*|your_posts[^/\\]*|posts_\d+|stories|post_comments[^/\\]*|reels_comments|comments"
+                       r"|watch-history|search-history|my ?activity)\.html?$")
+HTML = "pages in HTML (Selfkeeper reads the JSON version of a download)"
+
+
 def build(root, me):
     opened = []
     try:
@@ -1490,6 +1584,8 @@ def read_all(root, me, opened):
                 photos.append((name, read))  # read last: the exports' JSON can date them (Instagram, Facebook)
             elif suffix == ".txt" and ("whatsapp" in lower or lower.endswith("/_chat.txt") or lower.endswith("\\_chat.txt")):
                 whatsapp_files.append((name, read().decode("utf-8", "replace")))
+            elif HTML_PAGE.search(name):
+                life.skipped[HTML] += 1
             elif base == "my_events.csv":
                 my_events(life, read().decode("utf-8-sig", "replace"))
             elif base == "my_homes.csv":
@@ -1589,6 +1685,8 @@ def read_all(root, me, opened):
     whatsapp(life, whatsapp_files)
     meta_threads(life, threads)
     life.copies.settle()
+    if goes_on(life):
+        life.skipped[SECOND_FILE] = len(goes_on(life))
     dated_after_all(life)
     if life.replies:
         life.read["replies I wrote"] = len(life.replies)
@@ -2092,7 +2190,8 @@ def snapshot(life):
             "read": pairs(life.read), "skipped": pairs(life.skipped), "located": nested(life.located),
             "told_homes": [list(home) for home in life.told_homes], "told_trips": [list(trip) for trip in life.told_trips],
             "photo_months": [[month, life.photos[month], pairs(life.places.get(month, {}))] for month in sorted(life.photos)],
-            "countries": sorted([town, places.country_of(town)] for town in towns if places.country_of(town))}
+            "countries": sorted([town, places.country_of(town)] for town in towns if places.country_of(town)),
+            **({"encrypted": life.encrypted} if life.encrypted else {})}
 
 
 def main():

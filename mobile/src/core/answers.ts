@@ -65,6 +65,8 @@ export type Reading = {
   hidden?: (entry: Entry) => boolean;
   /** Phone-only: true for someone whose chat ends here only because my copy of it does: we may write every day */
   cut?: (name: string) => boolean;
+  /** Phone-only: my chats that go on in a file that isn't here, in a sentence, or "" */
+  missing?: (russian: boolean) => string;
 };
 
 
@@ -387,6 +389,8 @@ const firstOrLast: Shape = (found, reading) => {
   if (!person) return null;
   const said = PERSON.exec(person.entry.text) as RegExpExecArray;
   const first = asked[1] !== 'last' && asked[1] !== 'latest' && !asked[1].startsWith('most'); // "when did we start texting" asks for the first
+  // phone only: my copy of the chat ends there, and we may write every day since
+  if (!first && reading.cut?.(name)) return { text: `The last message between ${name} and me that is here is from ${said[3]}, where my copy of that chat ends.`, records: [person.entry] };
   return { text: `The ${first ? 'first' : 'last'} message between ${name} and me was on ${said[first ? 2 : 3]}.`, records: [person.entry] };
 };
 
@@ -1032,7 +1036,13 @@ const lostTouch: Shape = (found, reading) => {
   if (reading.people.length || reading.times.length) return null;
   // someone I said has died is never offered as someone to get back in touch with
   const everyone = people(found).filter((person) => person.last !== null && !reading.leftOut?.(person.name) && !reading.cut?.(person.name));
-  if (!everyone.length) return null;
+  const chats = people(found).filter((person) => person.last !== null && isPerson(person.name) && !reading.leftOut?.(person.name));
+  if (!everyone.length && !chats.length) return null;
+  // phone only: every chat with one person goes on after my copy of it
+  if (chats.length && chats.every((person) => reading.cut?.(person.name))) {
+    const missing = reading.missing?.(russian) || (russian ? 'Мои копии чатов заканчиваются раньше, чем сами чаты.' : 'My copies of my chats end before the chats do.');
+    return { text: `${missing} ${russian ? 'Поэтому не видно, с кем переписка прервалась.' : "So I can't tell who I stopped writing to."}`, records: [] };
+  }
   const end = Math.max(...people(found).map((person) => person.last ?? -Infinity)); // where my chats end: photos and notes go on without them
   const order = [...everyone].sort((a, b) => (a.last as number) - (b.last as number) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   const stale = order.filter((person) => isPerson(person.name) && (person.last as number) < end - 2).slice(0, 3);
@@ -1064,7 +1074,7 @@ const lostTouch: Shape = (found, reading) => {
     said += `${stale.slice(1).map((person) => `, or with ${person.name} since ${last(person)}`).join('')}.`;
     if (groupsOut) said += ' Group chats are left out.';
   }
-  return { text: said, records: backing };
+  return { text: said, records: stale.map((person) => person.entry) };
 };
 
 // ---------- homes ----------
@@ -2414,7 +2424,8 @@ const firstOrLastRu: Shape = (found, reading) => {
   const first = asked[1] !== 'последн';
   const which = first ? 'Первое' : 'Последнее';
   const between = ru.declines(name) ? `${which} сообщение между мной и ${ru.personRu(name, 2)}` : `${name}, ${which.toLowerCase()} сообщение`;
-  return { text: `${between}: ${ru.date(said[first ? 2 : 3])}.`, records: [person.entry] };
+  const end = !first && reading.cut?.(name) ? ', на этом моя копия чата заканчивается' : '';
+  return { text: `${between}: ${ru.date(said[first ? 2 : 3])}${end}.`, records: [person.entry] };
 };
 
 /** "Tokyo и Kyoto (Japan), 5–18 апреля 2025, 14 дней". */

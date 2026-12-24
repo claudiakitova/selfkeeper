@@ -7,7 +7,7 @@ import { count, dayNumber, joined, when } from './dates.ts';
 import { realName } from './copies.ts';
 import { comesByItself } from './itself.ts';
 import { kindWords } from './me.ts';
-import type { FileLife, Reply } from './readers.ts';
+import { goesOn, messengerEnd, type FileLife, type Reply } from './readers.ts';
 import { SOURCES, type SourceState } from './sources.ts';
 import { exchange } from './theirday.ts';
 
@@ -157,11 +157,15 @@ const MAIN = 3; // times: beside a place with so many more messages, another one
  * in two places alike is known only as far as the copy that ends sooner; a place we left years ago, or one with a few
  * words beside hundreds elsewhere, doesn't count. WhatsApp gives one chat at a time, so there a chat goes to the day I
  * added it; when only the file from my computer has it, to its own last message, since that file doesn't say when the
- * chat was saved. In a service I said I don't use anymore nothing newer can be, so it goes to `today`.
+ * chat was saved. In a service I said I don't use anymore nothing newer can be, so it goes to `today`. A Messenger chat
+ * that may go on in Facebook's second file goes only as far as I know it: those people are in `goOn`, and `again` says
+ * that the second file here is an older one.
  */
-export function chatEnds(files: FileLife, added: AddedFile[], today = '', marks: Record<string, SourceState> = {}): Map<string, string> {
+export function chatEnds(files: FileLife, added: AddedFile[], today = '', marks: Record<string, SourceState> = {}): Map<string, string> & { goOn: ReadonlySet<string>; again: boolean } {
   const dayAdded = new Map(added.map((file) => [file.label, file.added]));
   const left = new Set(SOURCES.filter(({ id }) => marks[id]?.status === 'skip').flatMap(({ reads }) => reads));
+  const moved = left.has('Messenger chats') ? new Set<string>() : goesOn(files);
+  const goOn = new Set<string>();
   const places = new Map<string, { day: string; n: number; end: string }[]>();
   for (const [what, { last, people }] of files.held) {
     if (!CHATS.has(what)) continue;
@@ -170,7 +174,7 @@ export function chatEnds(files: FileLife, added: AddedFile[], today = '', marks:
       if (what === 'WhatsApp chats') {
         end = day;
         for (const label of files.singly.get(person) ?? []) end = later(end, dayAdded.get(label) ?? day);
-      }
+      } else if (what === 'Messenger chats' && !person.endsWith(' (group)')) end = messengerEnd(files, day);
       const place = { day, n, end: left.has(what) ? later(end, today) : end };
       const all = places.get(person);
       if (all) all.push(place);
@@ -183,8 +187,10 @@ export function chatEnds(files: FileLife, added: AddedFile[], today = '', marks:
     const now = all.filter(({ day }) => day >= addMonths(last, -LATELY));
     const most = Math.max(...now.map(({ n }) => n));
     for (const { end } of now.filter(({ n }) => n * MAIN >= most)) if (!out.has(person) || end < out.get(person)!) out.set(person, end);
+    // where we mostly write now is Messenger, and nothing ends sooner
+    if (moved.has(person) && out.get(person) === messengerEnd(files, files.held.get('Messenger chats')!.people.get(person)![0])) goOn.add(person);
   }
-  return out;
+  return Object.assign(out, { goOn, again: files.encrypted !== '' });
 }
 
 // ---------- what a newer copy brought ----------

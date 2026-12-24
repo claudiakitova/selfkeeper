@@ -1941,7 +1941,7 @@ export function summary(found: Entry[], given: string, today?: string, marks: Ma
     : {};
   const hidden = careHidden(marks, question, today);
   if (hidden) Object.assign(people, { hidden });
-  if (marks.cut) Object.assign(people, { cut: marks.cut });
+  if (marks.cut) Object.assign(people, { cut: marks.cut, missing: marks.missing });
   const day = (today ?? todayHere()).slice(0, 10);
   const russian = inRussian(question);
   const own: string[] = [];
@@ -2097,6 +2097,8 @@ export type Marks = {
   care: Set<string>;
   /** no mark of mine: whether my copy of the chat with someone ended while we still wrote (today.ts: cutOff) */
   cut?: (name: string) => boolean;
+  /** nor this: my chats that go on in a file that isn't here, in a sentence, or "" (future.ts: elsewhere) */
+  missing?: (russian: boolean) => string;
 };
 
 /** No marks: the computer's answers. */
