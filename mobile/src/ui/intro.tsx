@@ -243,7 +243,7 @@ function HowItWorks() {
 }
 
 /** Truth and control: my word wins, every answer has a source, and it stays on this phone (the backup
- * said in the same sentence, core/me.ts: staysWords). The short one, before anything is read, leaves out guesses and
+ * said in the same sentence, core/me.ts: staysWords). The short one, before anything is read, leaves out the
  * sources (the first page already says each answer shows where it comes from). */
 function IDecide({ short = false }: { short?: boolean }) {
   return (
