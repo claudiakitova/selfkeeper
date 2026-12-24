@@ -67,7 +67,6 @@ const AllowPicture = ({ kind }: { kind: Kind }) => (
 
 /** The switch, after the phone said that a shortcut hands over too much. */
 function TheSwitch() {
-  const c = useColors();
   return (
     <>
       <Step n={1}>I open Settings with the button below. It shows Selfkeeper&apos;s page.</Step>
@@ -81,7 +80,7 @@ function TheSwitch() {
                 Allow Sharing Large Amounts of Data
               </T>
               <View style={[styles.track, { backgroundColor: hue.book }]}>
-                <View style={[styles.knob, { backgroundColor: c.card }]} />
+                <View style={styles.knob} />
               </View>
             </View>
           </Ring>
@@ -405,5 +404,5 @@ const styles = StyleSheet.create({
   picture: { borderRadius: 14, padding: 14, gap: 8 },
   ring: { borderWidth: 2, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 12 },
   track: { width: 44, height: 26, borderRadius: 13, padding: 2, alignItems: 'flex-end' },
-  knob: { width: 22, height: 22, borderRadius: 11 },
+  knob: { width: 22, height: 22, borderRadius: 11, backgroundColor: '#FFFFFF' },
 });

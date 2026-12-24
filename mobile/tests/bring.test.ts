@@ -4,8 +4,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
+import { records } from '../src/core/ask.ts';
+import { firstAnswer, lifeToAsk } from '../src/core/asked.ts';
 import { cameBack, ended, handedOver, KINDS, lately, NAME, NO_ROAD, NO_ROADS, rowOf, runOf, started, startLink, wanted, type Roads } from '../src/core/bring.ts';
-import { NOTHING_HANDED, type FromShortcuts, type Handed } from '../src/core/shortcut.ts';
+import { buildLife } from '../src/core/life.ts';
+import { lately as recently } from '../src/core/moments.ts';
+import { FileLife } from '../src/core/readers.ts';
+import { NOTHING_HANDED, withShortcuts, type FromShortcuts, type Handed } from '../src/core/shortcut.ts';
+import { pairs } from '../src/core/twin.ts';
 
 const DAY = 86_400_000;
 const NOW = new Date('2026-12-23T18:00:00').getTime();
@@ -135,4 +141,17 @@ test('the shortcut, the app and the actions go by the same names', () => {
   for (const kind of KINDS) assert.ok(swift.includes(`Wanted.days("${kind}")`), kind);
   assert.ok(swift.includes('want.json') && read('src/data/shortcuts.ts').includes("'want.json'"));
   assert.ok(read('plugins/shortcuts/build.py').includes(`"${NAME}"`));
+});
+
+test('a life of one month of messages: the questions on the page have answers, and nobody is called new', async () => {
+  const say = (days: number, from: string, text: string): Handed => [at(days), 'Paul Reed', from, text];
+  const month = Array.from({ length: 40 }, (_, i) => say(28 - i / 2, i % 2 ? 'Irene Brooks' : 'Paul Reed', i % 2 ? 'I will bring the ladder' : 'The concert starts at seven'));
+  const files = withShortcuts(new FileLife(), messages(month));
+  const life = buildLife([], [], [], null as never, files);
+  const ready = lifeToAsk({ life, files, notes: [], mine: {}, today: '2026-12-23', name: null, records: records(files, life), pairs: pairs(files) });
+  const said = async (q: string) => JSON.stringify((await firstAnswer(q, ready)).reply);
+  assert.match(await said('What did Paul Reed write?'), /The concert starts at seven/);
+  assert.match(await said('What did I write to Paul Reed?'), /I wrote to Paul Reed on .*I will bring the ladder/);
+  const now = recently(life, '2026-12-23')!;
+  assert.deepEqual([now.people[0], now.newer], [['Paul Reed', 40], []]);
 });

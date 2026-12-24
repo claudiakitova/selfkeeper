@@ -80,7 +80,7 @@ export default function People() {
               {`The people I talked to show here once my ${phone.offersShortcut ? 'messages' : 'WhatsApp, Telegram, Messenger or Instagram chats'} are in: who I’m close to now, who I’ve drifted from, and everyone since the first message.`}
             </T>
             {phone.offersShortcut ? <Button title="Bring my messages" icon="message" onPress={() => goTo({ pathname: '/shortcuts', params: { what: 'messages' } })} /> : null}
-            <Button title={phone.offersShortcut ? 'WhatsApp, Telegram and others' : 'Add my chats'} icon="download" kind={phone.offersShortcut ? 'quiet' : 'primary'} onPress={() => goTo('/more')} />
+            <Button title={phone.offersShortcut ? 'WhatsApp and others' : 'Add my chats'} icon={phone.offersShortcut ? undefined : 'download'} kind={phone.offersShortcut ? 'quiet' : 'primary'} onPress={() => goTo('/more')} />
           </View>
         </Card>
       </Screen>

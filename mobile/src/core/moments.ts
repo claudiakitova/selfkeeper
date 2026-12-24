@@ -166,7 +166,7 @@ export type Lately = {
   people: [string, number][];
   /** people you wrote to often a year before, and much less now */
   drifted: { name: string; then: number; now: number }[];
-  /** people you hardly wrote to a year before */
+  /** people you hardly wrote to a year before; nobody when there are no chats from then, so it can't be known */
   newer: string[];
   music: string[];
   places: string[];
@@ -204,7 +204,7 @@ export function lately(life: Life, today: string, mine: Mine = {}): Lately | nul
     .slice(0, 3)
     .map(([name, then]) => ({ name, then, now: talkNow.get(name) ?? 0 }));
   const newer = mostCommon(talkNow)
-    .filter(([name, n]) => n >= 20 && (talkThen.get(name) ?? 0) <= n / 4 && !name.endsWith(' (group)'))
+    .filter(([name, n]) => talkThen.size > 0 && n >= 20 && (talkThen.get(name) ?? 0) <= n / 4 && !name.endsWith(' (group)'))
     .slice(0, 3)
     .map(([name]) => name);
   return {
