@@ -22,7 +22,7 @@ Companies have known for years where you went, who you wrote to and what you loo
 
 It puts your photos, messages, notes and posts together on your phone as a digital self that you can ask. When did Leo and I meet? How did I sleep last month? Who am I losing touch with? What's coming in 2027? It answers from your own life, and you correct it when it's wrong.
 
-It also knows your year ahead. My 2027 lists the dates that are already in your own photos, chats, notes and calendar: Grandpa turning 94 in June, six years since you met Leo, five since the trip to Lisbon. Under each one is what you wrote back then, and a tap shows the years before. Ask "How will a new job go?" and it tells you how your last one began.
+It also knows your year ahead. My 2027 lists the dates that are already in your own photos, chats, notes and calendar: Grandpa turning 94 in June, six years since you met Leo, five since the trip to Lisbon. If you wrote something back then, it's under the date, and a tap shows the years before. Ask "How will a new job go?" and it tells you how your last one began.
 
 It starts with your photos: from the day and place each one was taken, it works out your trips and the places you lived, which takes a minute or two. After that you can type "Where did I go in 2023?" or "How many countries have I been to?" and get a short answer.
 
@@ -70,7 +70,7 @@ Primary: Lifestyle. Secondary: Photo & Video.
 
 ## What's new (version 0.2.0)
 
-My 2027, on Me, shows the dates you already know: birthdays, how many years it has been since you met someone, moved or took a trip, and what you planned. Under each one is what you wrote back then, and a tap shows the years before. Ask "What's coming in 2027?", "When is our anniversary?" or "How did it go last time I moved?" Ask "What was my most unusual month?" and it names the one that stood out.
+My 2027, on Me, shows the dates you already know: birthdays, how many years it has been since you met someone, moved or took a trip, and what you planned. If you wrote something back then, it's under the date, and a tap shows the years before. Ask "What's coming in 2027?", "When is our anniversary?" or "How did it go last time I moved?" Ask "What was my most unusual month?" and it names the one that stood out.
 
 Health, Calendar, Reminders and Contacts can come in by themselves, so Today can show what's next, how you slept and whose birthday is near. You can send a chat to Selfkeeper straight from WhatsApp. On iOS 26 and later, one shortcut brings in your messages and notes from the iPhone itself, and Ask finds what anyone wrote to you.
 
