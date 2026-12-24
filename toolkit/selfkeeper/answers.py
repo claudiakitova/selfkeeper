@@ -2170,6 +2170,7 @@ def mood_in_month(found, reading):
 THIS_DAY_EN = r"\bon\s+this\s+day\b|\bthis\s+(?:day|date)\s+in\s+(?:other|past|earlier|previous)\s+years\b"
 THIS_DAY_RU = r"(?<!\w)в\s+этот\s+(?:же\s+)?день"
 CHAT = re.compile(r"^(.+?): “(.*)” Me: “(.*)”$")
+ALONE = re.compile(r"^(?:Me (to|in) (.+?)|(.+?)(?: in (.+?))?): “(.*)”$")  # a message in no reply of mine (ask.py: said_line)
 
 
 def on_this_day(found, reading):
@@ -2183,8 +2184,8 @@ def on_this_day(found, reading):
         return None
     md = day[4:]
 
-    def rank(record):
-        return 0 if record["kind"] in MY_WORDS else 1 if record["kind"] == "chat" else 2
+    def rank(record):  # an exchange says more than a message by itself
+        return 0 if record["kind"] in MY_WORDS else 3 if record["kind"] != "chat" else 1 if CHAT.match(record["text"]) else 2
 
     def that_day(record):
         """The day of this record that is this one, or None: the day I answered, else the day they wrote."""
@@ -2201,6 +2202,13 @@ def on_this_day(found, reading):
     if chat and that_day(top) != top["day"]:  # only their words are from this day
         return (f"В этот день в {year} году, {chat.group(1)}: «{chat.group(2)}»." if russian
                 else f"On this day in {year} {chat.group(1)} wrote to me: “{chat.group(2)}”"), lines[:5]
+    alone = ALONE.match(top["text"]) if top["kind"] == "chat" and not chat else None
+    if alone:
+        how, whom, by, group, said = alone.groups()
+        if russian:
+            return f"В этот день в {year} году, {by or 'мои слова'}{f' ({whom or group})' if whom or group else ''}: «{said}».", lines[:5]
+        where = f" {how} {whom}" if how else f" in {group}" if group else " to me"
+        return f"On this day in {year} {by or 'I'} wrote{where}: “{said}”", lines[:5]
     if russian:
         return (f"В этот день в {year} году, мой ответ {chat.group(1)}: «{chat.group(3)}»." if chat else f"В этот день в {year} году: {top['text']}"), lines[:5]
     return (f"On this day in {year} I wrote to {chat.group(1)}: “{chat.group(3)}”" if chat else f"On this day in {year}: {top['text']}"), lines[:5]

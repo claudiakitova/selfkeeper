@@ -379,7 +379,7 @@ test("the checker's round 4 follow-up, as on the computer", async () => {
   for (const [question, said] of PAIRS) assert.equal(summary(mine, question, TODAY)?.text, said, question);
   const lines = (question: string, n = 3) => rank(mine, question, n, TODAY).map(line);
   // 5e. how someone is: the newest about them first, my last messages with them, then my last words about them
-  assert.deepEqual(summary(mine, 'How is Grandpa doing?', TODAY)?.records.slice(0, 3).map((entry) => entry.day), ['2025-08-17', '2025-07-15', '2023-06-18']);
+  assert.deepEqual(summary(mine, 'How is Grandpa doing?', TODAY)?.records.slice(0, 3).map((entry) => entry.day), ['2025-08-28', '2025-08-17', '2023-06-18']);
   // 5j. Russian typed in Latin letters is read in Cyrillic only when as typed it finds nothing, and says so
   assert.deepEqual(corrected(mine, 'skolko soobshenii ot dedushki', TODAY), {
     question: 'сколько сообщений от дедушки',

@@ -2084,6 +2084,7 @@ const moodInMonth: Shape = (found, reading) => {
 const THIS_DAY_EN = '\\bon\\s+this\\s+day\\b|\\bthis\\s+(?:day|date)\\s+in\\s+(?:other|past|earlier|previous)\\s+years\\b';
 const THIS_DAY_RU = `${RB}в\\s+этот\\s+(?:же\\s+)?день`;
 const CHAT = /^(.+?): “(.*)” Me: “(.*)”$/u;
+const ALONE = /^(?:Me (to|in) (.+?)|(.+?)(?: in (.+?))?): “(.*)”$/u; // a message in no reply of mine (said.ts: saidLine)
 
 /** "What did I do on this day?": the lines from this same day in other years, my own words first, the newest first.
  * A message is of the day they wrote it, my answer of the day I answered. */
@@ -2099,7 +2100,8 @@ const onThisDay: Shape = (found, reading) => {
   const is = (each: string | null | undefined): each is string => !!each && each.length === 10 && each.slice(4) === md && each < day;
   const thatDay = (entry: Entry) => (is(entry.day) ? entry.day : is(entry.wrote) ? entry.wrote : '');
   const same = (entry: Entry) => thatDay(entry) !== '';
-  const rank_ = (entry: Entry) => (MY_WORDS.includes(entry.kind) ? 0 : entry.kind === 'chat' ? 1 : 2);
+  // an exchange says more than a message by itself
+  const rank_ = (entry: Entry) => (MY_WORDS.includes(entry.kind) ? 0 : entry.kind !== 'chat' ? 3 : CHAT.test(entry.text) ? 1 : 2);
   const lines = [...found.filter(same), ...(reading.chats ?? []).filter(same)].sort(
     (a, b) => rank_(a) - rank_(b) || (thatDay(a) < thatDay(b) ? 1 : thatDay(a) > thatDay(b) ? -1 : 0),
   );
@@ -2118,6 +2120,13 @@ const onThisDay: Shape = (found, reading) => {
   if (chat && thatDay(top) !== top.day) {
     // only their words are from this day
     return { text: russian ? `В этот день в ${year} году, ${chat[1]}: «${chat[2]}».` : `On this day in ${year} ${chat[1]} wrote to me: “${chat[2]}”`, records: lines.slice(0, 5) };
+  }
+  const alone = top.kind === 'chat' && !chat ? ALONE.exec(top.text) : null;
+  if (alone) {
+    const [, how, whom, by, group, said] = alone;
+    if (russian) return { text: `В этот день в ${year} году, ${by ?? 'мои слова'}${whom || group ? ` (${whom || group})` : ''}: «${said}».`, records: lines.slice(0, 5) };
+    const where = how ? ` ${how} ${whom}` : group ? ` in ${group}` : ' to me';
+    return { text: `On this day in ${year} ${by ?? 'I'} wrote${where}: “${said}”`, records: lines.slice(0, 5) };
   }
   if (russian) {
     return { text: chat ? `В этот день в ${year} году, мой ответ ${chat[1]}: «${chat[3]}».` : `В этот день в ${year} году: ${top.text}`, records: lines.slice(0, 5) };

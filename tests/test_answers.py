@@ -413,7 +413,7 @@ class Answers(unittest.TestCase):
             self.assertEqual(self.summary(question), said, question)
         # 5e. how someone is: the newest about them first, my last messages with them, then my last words about them
         said = ask.summary(self.found, "How is Grandpa doing?", TODAY)["records"]
-        self.assertEqual([record["day"] for record in said[:3]], ["2025-08-17", "2025-07-15", "2023-06-18"])
+        self.assertEqual([record["day"] for record in said[:3]], ["2025-08-28", "2025-08-17", "2023-06-18"])  # what he wrote last has no answer
         self.assertFalse(any(read["english"] == "Delhi" for read in ask.read("как дела у дедушки")["places"] if read))  # «дела» is not Delhi
         # 5j. Russian typed in Latin letters is read in Cyrillic only when as typed it finds nothing, and says so
         self.assertEqual(ask.corrected(self.found, "skolko soobshenii ot dedushki", TODAY),

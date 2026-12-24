@@ -120,7 +120,7 @@ export function handedTogether(had: FromShortcuts, now: FromShortcuts): FromShor
 /** A chat that goes by a number and not a name: a phone number, or a short one of a bank. */
 const isNumber = (name: string) => /^\+?[\d\s().\u00a0-]{3,}$/.test(name);
 
-type Chat = { name: string; group: boolean; rows: { at: number; mine: boolean; text: string }[] };
+type Chat = { name: string; group: boolean; rows: { at: number; mine: boolean; text: string; by: string }[] };
 
 /** The messages as chats: who each one is with, and which are mine. `me` are my own names, folded. */
 export function handedChats(messages: Handed[], me: ReadonlySet<string>): Chat[] {
@@ -147,7 +147,7 @@ export function handedChats(messages: Handed[], me: ReadonlySet<string>): Chat[]
       name,
       group: others.length > 1 || (others.length === 1 && !number && others[0] !== casefold(name)),
       // nobody's name is on a message from a number I haven't saved, nor on some of mine: there it isn't known, so it isn't said to be mine
-      rows: list.map(([at, , from, text]) => ({ at, mine: from ? mine.has(casefold(from)) : !number, text })),
+      rows: list.map(([at, , from, text]) => ({ at, mine: from ? mine.has(casefold(from)) : !number, text, by: from })),
     };
   });
 }
@@ -168,6 +168,7 @@ export function withShortcuts(files: FileLife, { messages, notes }: FromShortcut
     people: new Map([...files.people].map(([name, card]) => [name, { ...card }])),
     held: new Map([...files.held].map(([what, card]) => [what, what === TEXTS || what === NOTES ? { ...card, months: new Map(card.months), people: new Map([...card.people].map(([name, [last, n]]) => [name, [last, n] as [string, number]])) } : card])),
     replies: [...files.replies],
+    said: [...files.said],
     notes: new Map([...files.notes].map(([key, list]) => [key, [...list]])),
   });
   // who is who is worked out from everything that ever came, so a quiet week doesn't turn a group into a person
@@ -181,7 +182,8 @@ export function withShortcuts(files: FileLife, { messages, notes }: FromShortcut
       out.hold(TEXTS, day, [person]);
       out.read.set(TEXTS, (out.read.get(TEXTS) ?? 0) + 1);
     }
-    out.conversation(person, rows.map(({ at, mine: my, text }) => [localDay(at), my, text, at / 1000]));
+    if (chat.group) out.inGroup(person, rows.map(({ at, mine: my, text, by }) => [localDay(at), my ? '' : by || 'Someone', text, at / 1000]));
+    else out.conversation(person, rows.map(({ at, mine: my, text }) => [localDay(at), my, text, at / 1000]));
   }
   for (const [day, title, note] of mine) {
     const month = day.slice(0, 7);

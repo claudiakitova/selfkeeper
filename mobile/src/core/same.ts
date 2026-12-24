@@ -244,6 +244,7 @@ export function joinSame(files: FileLife, text: string): FileLife {
   }
 
   const replies: Reply[] = files.replies.map((reply) => (to.has(reply[1]) ? [reply[0], rename(reply[1]), ...reply.slice(2)] as unknown as Reply : reply));
+  const said: FileLife['said'] = files.said.map(([day, chat, by, text]) => (to.has(chat) || to.has(by) ? [day, rename(chat), rename(by), text] : [day, chat, by, text]));
 
   // how far each service goes with them, and which of my downloads hold a chat with them
   const held: FileLife['held'] = new Map();
@@ -268,7 +269,7 @@ export function joinSame(files: FileLife, text: string): FileLife {
   const phones: FileLife['phones'] = new Map();
   for (const [name, numbers] of files.phones) phones.set(rename(name), [...new Set([...(phones.get(rename(name)) ?? []), ...numbers])]);
 
-  return Object.assign(Object.create(Object.getPrototypeOf(files)) as FileLife, files, { people, talk, replies, held, singly, born, phones });
+  return Object.assign(Object.create(Object.getPrototypeOf(files)) as FileLife, files, { people, talk, replies, said, held, singly, born, phones });
 }
 
 /**

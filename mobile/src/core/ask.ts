@@ -5,8 +5,8 @@
 //
 // The phone has two sources fewer than the computer: who is in your photos (the computer's faces add-on) and photos
 // dated only by a year in their file name (the phone's photo library dates every photo). Its own notes, written in the
-// app, are records of the kind "my note", like the lines of my_events.csv. What I wrote in my chats is there too: each
-// reply of mine with the message before it, as a record of the kind "chat".
+// app, are records of the kind "my note", like the lines of my_events.csv. My chats are there too, as records of the kind
+// "chat": each reply of mine with the message before it, and the messages that got no reply or began the talk (said.ts).
 
 import { CONTACT } from './birthdays.ts';
 import { danger, helpText } from './danger.ts';
@@ -14,6 +14,7 @@ import { careOfDay, caredBy, daysOf, type Dated } from './care.ts';
 import { span, thousands, when, whole } from './dates.ts';
 import { homeRuns, mostCommon, sleepLine, stepsLine, type Life, type Note } from './life.ts';
 import type { Counter, FileLife } from './readers.ts';
+import { saidLine } from './said.ts';
 import { casefold, squash } from './text.ts';
 import { summarize, type Summary } from './answers.ts';
 import { addUp, moodSaid, moodsOf } from './moods.ts';
@@ -71,7 +72,7 @@ const listened = (minutes: number) => (minutes < 60 ? `${whole(minutes)} min` : 
 /**
  * Everything Selfkeeper found, as dated one-line records, oldest first (ask.py: records). `files` is what the
  * downloads say, `life` gives the trips and the photos by month, and `notes` are the ones written in the app. With
- * `chats`, what I wrote in my chats too: each reply of mine with the message before it.
+ * `chats`, my chats too: each reply of mine with the message before it, and what is in no reply.
  */
 export function records(files: FileLife, life: Pick<Life, 'trips' | 'months'> & Partial<Pick<Life, 'homes'>>, notes: Note[] = [], chats = true): Entry[] {
   const out: Entry[] = [];
@@ -97,6 +98,7 @@ export function records(files: FileLife, life: Pick<Life, 'trips' | 'months'> & 
   for (const days of files.periods.values()) for (const day of days) add(day, 'period', 'Period started');
   for (const items of files.asked.values()) for (const [day, title] of items) add(day, 'AI chat', title);
   if (chats) for (const [day, person, said, reply, wrote] of files.replies) add(day, 'chat', `${person}: “${said}” Me: “${reply}”`, wrote);
+  if (chats) for (const line of files.said) add(line[0], 'chat', saidLine(line));
   for (const [month, queries] of files.searches) {
     add(month, 'searches', `Searched for ${mostCommon(queries, 12).map(([query]) => query).join('; ')}`);
   }
