@@ -210,6 +210,9 @@ test('the last and the first thing someone wrote to me are those, and not the ki
     assert.equal(said(await irene(question)), 'The last message from Grandpa here is from Nov 29, 2026: “I found your old drawings”', question);
   }
   assert.equal(said(await irene('Что мне последнее написал дедушка?')), '29 ноября 2026, последнее сообщение от дедушки: «I found your old drawings»');
+  assert.equal(said(await irene('Что дедушка написал в последний раз?')), '29 ноября 2026, последнее сообщение от дедушки: «I found your old drawings»');
+  assert.equal(said(await irene('Что я писала Анне в последний раз?')), '29 ноября 2026, последнее моё сообщение (Anna Berg): «after 7, yes»');
+  assert.equal(said(await irene('Когда Анна писала в последний раз?')), 'Последнее сообщение между мной и Anna Berg: 29 ноября 2026.');
   assert.equal(said(await irene('What was my last message to Grandpa?')), 'The last message I wrote to Grandpa here is from Nov 29, 2026: “Keep them for me! I want to see them”');
   // two from the same day: nothing says which came first
   const first = await irene('What was the first thing Leo ever said to me?');

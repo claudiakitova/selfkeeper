@@ -627,7 +627,7 @@ const END = new RegExp(
   `\\b(?:(first)|last|latest|most\\s+recent|final)\\s+(?:(?:ever|text|chat)\\s+)?(?:things?|words?|messages?|texts?|lines?)\\b|\\b(?:(first)|last)\\s+(?:${SAID_VERB})\\b|\\b(?:${SAID_VERB})(?:\\s+to)?(?:\\s+\\p{L}+)?\\s+(?:(first)|last)\\s*[?.!]*$`,
   'iu',
 );
-const END_RU = /(?<![\p{L}])(?:(перв(?:ое|ые|ым|ыми)|сначала)|последн(?:ее|ие|им|ими))(?![\p{L}])(?!\s+врем)/iu;
+const END_RU = /(?<![\p{L}])(?:(перв(?:ое|ые|ым|ыми|ый(?=\s+раз))|сначала)|последн(?:ее|ие|им|ими|ий(?=\s+раз)))(?![\p{L}])(?!\s+врем)/iu;
 const SAID_RU = /(?<![\p{L}])(?:сообщени|слов|фраз|(?:на)?писал|сказал|говорил|прислал|ответил)/iu;
 /** Not when, how many or who: the counted answers have the day and the numbers. */
 const NOT_WORDS = /\b(?:when|how|who|whom|where|why|between|which\s+(?:day|month|year)|what\s+(?:day|time|year|month))\b|(?<![\p{L}])(?:когда|сколько|кто|кого|где|почему|зачем|между|как(?:ого|ой)\s+(?:дня|числа|день|год))(?![\p{L}])/iu;
