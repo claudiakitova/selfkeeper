@@ -1283,7 +1283,7 @@ export function aboutDayToCome(question: string, life: LeadLife, marks: Marks, n
   if ((mine || someone) && !born) {
     if (whoElse(said.replace(UNTIL, ' ').replace(WEEK_BY, ' ').replace(MINE, ' ').replace(BIRTHDAY, ' '), someone, () => null, COMING) !== '') return null;
     const them = someone && callThem(life, [someone])[0];
-    return { kind: 'unknown', why: russian ? (them ? `Дня рождения (${ru.personRu(them)}) нет в моих данных.` : 'Моего дня рождения нет в моих данных.') : `${them ? `${them}'s` : 'My own'} birthday isn't in my data.`, rest: [], sure: true };
+    return { kind: 'unknown', why: russian ? (them ? `Дня рождения (${ru.personRu(them)}) нет в моих данных.` : 'Моего дня рождения нет в моих данных.') : `${them ? `${them}'s` : 'My own'} birthday isn't in my data.`, rest: [], sure: true, birthdayOf: someone ?? 'me' };
   }
   const calendar = asked && (daysUntil(said, asked, someone, life.today, russian) ?? dateOf(said, asked, someone, life.today, russian));
   // a calendar knows it, not my data, unless it is somebody's birthday

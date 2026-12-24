@@ -441,7 +441,8 @@ export function MyPersonRow({ one, last, stacked, onAdded }: { one: OfMine; last
 }
 
 /** The card at the top of a living person's page: a few sentences, only what my life has. */
-export function BeforeCallCard({ card, birthday }: { card: BeforeCall; birthday: string | null }) {
+export function BeforeCallCard({ card, birthday, add }: { card: BeforeCall; birthday: string | null; /** the note that would tell their birthday, when none does (writedown.ts) */ add?: string | null }) {
+  const { today } = useLife();
   const c = useColors();
   return (
     <Card style={{ gap: 6 }}>
@@ -468,7 +469,7 @@ export function BeforeCallCard({ card, birthday }: { card: BeforeCall; birthday:
           </Text>
         ) : null}
       </View>
-      {birthday ? <T kind="small">{birthday}</T> : null}
+      {birthday ? <T kind="small">{birthday}</T> : add ? <QuietLink title={`Add ${add}`} onPress={() => goTo({ pathname: '/note', params: { title: add, date: today.slice(0, 4), birthday: '1' } })} /> : null}
       {card.met ? <T kind="small">{card.met}</T> : null}
     </Card>
   );

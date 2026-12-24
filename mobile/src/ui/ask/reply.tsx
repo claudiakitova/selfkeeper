@@ -11,8 +11,10 @@ import type { Entry } from '../../core/ask.ts';
 import { when } from '../../core/dates.ts';
 import { fromWords, type Page, type Quote, type Reply } from '../../core/lead.ts';
 import { date } from '../../core/words.ts';
+import { birthdayNote, noteFor } from '../../core/writedown.ts';
 import { goTo } from '../go';
 import { Button, Card, Group, Label, Row, T, type IconName } from '../kit';
+import { useLife } from '../LifeContext';
 import { useColors } from '../theme';
 import { Lines } from './lines';
 import { lifeWords, replyWords, unbroken, type Lang } from './say.ts';
@@ -23,12 +25,15 @@ export type Tell = { words: string; hint: string; askYear: boolean; /** keeps it
 /** The page an answer opens, with the icon of its button. */
 const PAGES: Record<Page, [Href, IconName]> = { ahead: ['/ahead', 'calendar'], kept: ['/kept', 'lock'], more: ['/more', 'download'], settings: ['/settings', 'moon'], hard: ['/hard', 'heart'], well: ['/well', 'heart'], story: ['/story', 'book'] };
 
-export function ReplyCard({ reply, lang, tell }: { reply: Exclude<Reply, { kind: 'written' | 'help' }>; lang: Lang; tell?: Tell | null }) {
+export function ReplyCard({ question, reply, lang, tell }: { question: string; reply: Exclude<Reply, { kind: 'written' | 'help' }>; lang: Lang; tell?: Tell | null }) {
+  const { life, mine, today } = useLife();
   const say = replyWords(lang);
   // once I've answered it myself, the card no longer says it doesn't know
   const [kept, setKept] = useState(false);
   if (reply.kind === 'held') return <Held reply={reply} lang={lang} />;
   if (reply.kind === 'unknown') {
+    const birthday = reply.birthdayOf ? birthdayNote(reply.birthdayOf, life?.people ?? [], mine) : null;
+    const note = tell ? null : noteFor(question, reply); // a field for the answer is enough
     return (
       <>
         <Card>
@@ -47,6 +52,8 @@ export function ReplyCard({ reply, lang, tell }: { reply: Exclude<Reply, { kind:
           {reply.plan ? <Button title={say.plan} icon="note" kind="quiet" onPress={() => goTo({ pathname: '/note', params: { date: reply.plan } })} /> : null}
           {reply.begin ? <Button title={say.writeDown} icon="note" kind="quiet" onPress={() => goTo({ pathname: '/note', params: { text: reply.begin } })} /> : null}
           {reply.noteOn ? <Button title={say.noteOn} icon="note" kind="quiet" onPress={() => goTo({ pathname: '/note', params: { date: reply.noteOn } })} /> : null}
+          {birthday ? <Button title={say.addBirthday(birthday)} icon="cake" kind="quiet" onPress={() => goTo({ pathname: '/note', params: { title: birthday, date: today.slice(0, 4), birthday: '1' } })} /> : null}
+          {note ? <Button title={say.writeDown} icon="note" kind="quiet" onPress={() => goTo({ pathname: '/note', params: { title: note } })} /> : null}
         </Card>
         {!kept && reply.rest.length ? <Near entries={reply.rest} lang={lang} /> : null}
       </>
