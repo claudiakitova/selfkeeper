@@ -7,7 +7,7 @@
 
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Alert, KeyboardAvoidingView, Platform, StyleSheet, TextInput, View } from 'react-native';
+import { AccessibilityInfo, Alert, StyleSheet, TextInput, View } from 'react-native';
 
 import { monthTitle, noteDate, SHORT } from '../core/dates.ts';
 import { findNote, noteKey } from '../core/life.ts';
@@ -193,7 +193,7 @@ export default function NoteEditor() {
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <>
       <Stack.Screen options={{ title: existing ? 'Change a note' : say.screen }} />
       <Screen padTop={false}>
         <T kind="small" soft>
@@ -276,7 +276,7 @@ export default function NoteEditor() {
           </View>
         ) : null}
       </Screen>
-    </KeyboardAvoidingView>
+    </>
   );
 }
 

@@ -13,9 +13,8 @@
 // its own AI (ui/ask/first.tsx); what they answer can then be pasted as a reply.
 
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Keyboard, KeyboardAvoidingView, Platform, StyleSheet, View, type TextInputInstance } from 'react-native';
+import { AccessibilityInfo, Keyboard, Platform, StyleSheet, View, type TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MODEL_NAME, modelStatus, PHONE_CHARS, writeOnPhone, type ModelStatus } from '../../../../modules/on-device-model';
@@ -37,11 +36,12 @@ import { linesFor, pairsFor } from '../../../core/drafting.ts';
 import { calledNames } from '../../../core/people.ts';
 import { draft, first, pairs, type First, type Turn } from '../../../core/twin.ts';
 import { undatedFor, undatedLine } from '../../../core/undated.ts';
+import { AboveKeyboard } from '../../../ui/ask/above';
 import { boxWords, messagesToTry, whoCanWrite } from '../../../ui/ask/box.ts';
 import { android } from '../../../ui/device';
 import { Composer, DraftBar } from '../../../ui/ask/composer';
 import { WriteFirst } from '../../../ui/ask/first';
-import { useKeyboardUp, useMic } from '../../../ui/ask/hooks';
+import { useKeyboard, useMic } from '../../../ui/ask/hooks';
 import { LifeTurn, type Asked } from '../../../ui/ask/life';
 import { followUps, langOf, lifeWords, twinWords } from '../../../ui/ask/say.ts';
 import { Thread } from '../../../ui/ask/thread';
@@ -54,7 +54,6 @@ import type { Tell } from '../../../ui/ask/reply';
 import { sharedRecords } from '../../../ui/records';
 import { ModelLine } from '../../../ui/model';
 import { Loading } from '../../../ui/start';
-import { useColors } from '../../../ui/theme';
 
 // after a question or a message: in a browser the focus stays in the box, for the next one; on a phone the keyboard
 // goes down, so the answer has the room
@@ -82,9 +81,7 @@ const TOLD: Told = { from: Math.random(), lines: new Set() };
 export default function Ask() {
   const given = useLocalSearchParams<{ q?: string; listen?: string; reply?: string; say?: string; first?: string }>();
   const { life, files, notes, photos, source, me, myNameTyped, mine, setMine, saveNote, opens } = useLife();
-  const c = useColors();
   const insets = useSafeAreaInsets();
-  const header = useHeaderHeight();
   useHideTabBar(); // the field at the bottom takes the tab bar's place
 
   // my marks: who has died or is kept out of Today, and the times I handle with care (core/ask.ts: Marks)
@@ -142,7 +139,7 @@ export default function Ask() {
   const next = useRef(1);
   const before = useRef<string | undefined>(undefined); // the last question, for "there" and "her" in the next one
   const fromLink = useRef(false);
-  const keyboard = useKeyboardUp();
+  const keyboard = useKeyboard();
   const field = useRef<TextInputInstance>(null);
 
   // ---------- writing first: they didn't write, so how I wrote to them last ----------
@@ -340,11 +337,7 @@ export default function Ask() {
   const canDraft = !held && replies.length > 0 && (asked.length === 0 || drafting || said.length > 0 || params.reply !== undefined);
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: c.bg }}
-      behavior={Platform.OS === 'web' ? undefined : 'padding'}
-      keyboardVerticalOffset={Platform.OS === 'web' ? 0 : header}
-    >
+    <AboveKeyboard covers={keyboard}>
       <Stack.Screen options={{ title: words.title }} />
       <Thread
         turns={turns}
@@ -444,7 +437,7 @@ export default function Ask() {
         // a browser draws a frame around a field that has the focus; the screenshots are of a browser
         autoFocus={Platform.OS !== 'web' && !params.q && !params.say && !params.listen}
       />
-    </KeyboardAvoidingView>
+    </AboveKeyboard>
   );
 }
 

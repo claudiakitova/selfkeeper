@@ -58,8 +58,8 @@ export function T({
 /**
  * Android can draw the keyboard over the app, so a field low on a screen would be typed in unseen. This is how much of
  * the scrolling area the keyboard covers: the area ends above it, and Android then scrolls the field into view. It's
- * measured again when the area's size changes, because some Android versions shrink the window themselves. An iPhone
- * does this by itself or with KeyboardAvoidingView.
+ * measured again when the area's size changes, because some Android versions shrink the window themselves. On an iPhone
+ * the scroll view does this itself (`Screen`), and Ask, whose field is not in one, has its own way (ui/ask/above.tsx).
  */
 function useKeyboardCover() {
   const area = useRef<HostInstance>(null);
@@ -111,6 +111,10 @@ export function Screen({ children, padTop = true, tab = false }: { children: Rea
       contentInsetAdjustmentBehavior={(tab || inTab) && ios ? 'automatic' : 'never'}
       // a button pressed while the keyboard is up works on the first tap, instead of only closing the keyboard
       keyboardShouldPersistTaps="handled"
+      // an iPhone ends the page above the keyboard and brings the field I type in up to it. React Native then puts the
+      // page where it was, and at the top of a tab it would stop under the clock if it weren't allowed past the edge
+      automaticallyAdjustKeyboardInsets={ios}
+      scrollToOverflowEnabled={ios}
     >
       {children}
     </ScrollView>
@@ -261,6 +265,7 @@ export function Button({
   const quiet = kind === 'quiet';
   // a button that can't be pressed is plain with gray words: still readable, never mistaken for the main one
   const color = disabled ? c.soft : primary ? c.onAccent : quiet ? c.accent : c.ink;
+  const word = !/\s/u.test(title.trim()); // one word gets smaller when it doesn't fit, instead of breaking: "Ne-xt"
   return (
     <Pressable
       accessibilityRole="button"
@@ -278,7 +283,9 @@ export function Button({
       ]}
     >
       {icon ? <Icon name={icon} size={17} color={color} /> : null}
-      <Text style={[type.subheading, { color, textAlign: 'center', flexShrink: 1 }]}>{whole(title)}</Text>
+      <Text numberOfLines={word ? 1 : undefined} adjustsFontSizeToFit={word} minimumFontScale={0.4} style={[type.subheading, { color, textAlign: 'center', flexShrink: 1 }]}>
+        {whole(title)}
+      </Text>
     </Pressable>
   );
 }

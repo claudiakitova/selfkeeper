@@ -5,7 +5,7 @@
 
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, StyleSheet, TextInput, View } from 'react-native';
 
 import { ASKS, CHOSEN, hiddenKey, hiddenSlots, isSlot, ownSlot } from '../../../core/about.ts';
 import { mineKey, said } from '../../../core/mine.ts';
@@ -65,7 +65,7 @@ export default function AboutLine() {
     ]);
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <>
       <Stack.Screen options={{ title: ask.title }} />
       <Screen padTop={false}>
         {draft && !words ? (
@@ -116,7 +116,7 @@ export default function AboutLine() {
 
         {!words && !draft && hiddenSlots(mine).length ? <HiddenLines /> : null}
       </Screen>
-    </KeyboardAvoidingView>
+    </>
   );
 }
 

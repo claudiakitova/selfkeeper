@@ -6,7 +6,7 @@
 
 import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { AccessibilityInfo, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { AccessibilityInfo, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { mineKey } from '../../../core/mine.ts';
 import { findUndated, saidItems, undatedItems, type Undated } from '../../../core/undated.ts';
@@ -39,7 +39,7 @@ export default function DateUnknown() {
   const rows = (kind: Undated['kind']): Row[] => shown.filter((item) => item.kind === kind).map((item) => ({ item, when: null }));
   const nothing = !shown.length && !found.length;
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <>
       <Screen padTop={false}>
         {all.length ? (
           <T kind="small" soft>
@@ -56,7 +56,7 @@ export default function DateUnknown() {
           </Card>
         ) : null}
       </Screen>
-    </KeyboardAvoidingView>
+    </>
   );
 }
 

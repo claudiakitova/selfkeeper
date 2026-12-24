@@ -3,7 +3,6 @@
 
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Platform } from 'react-native';
 
 import { fileNotes } from '../../../core/about.ts';
 import { askLife, toldSoFar } from '../../../core/questions.ts';
@@ -27,7 +26,7 @@ export default function QuestionPage() {
   const before = useMemo(() => told.filter((item) => item.question.id !== onCard), [told, onCard]);
   const shown = all ? before : before.slice(0, FIRST);
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <>
       <Stack.Screen options={{ title: only ? 'What I told it' : 'A question for me' }} />
       <Screen padTop={false}>
         {only ? null : <QuestionCard a={a} onShown={setOnCard} />}
@@ -62,6 +61,6 @@ export default function QuestionPage() {
           </Card>
         ) : null}
       </Screen>
-    </KeyboardAvoidingView>
+    </>
   );
 }
