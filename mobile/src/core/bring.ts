@@ -100,15 +100,16 @@ export function started(road: Road, kind: Kind, now: number, back?: number): Roa
 /** How many days back the last run looked, a month at least: when it found nothing, trying again looks as far. */
 export const lookedBack = ({ from, at }: Pick<Road, 'from' | 'at'>): number => Math.max(30, Math.ceil((at - from) / DAY));
 
-/** What each kind wants of the next run. While pieces follow one another, only what I started; and after a refusal nothing
- * until I try again, or the automation would run into it each time the app opens. */
+/** What each kind wants of the next run. While pieces follow one another, only what I started; and after the phone said no
+ * nothing until I try again, or the automation would run into it each time the app opens. */
 export function wanted(roads: Roads): Want {
   const want: Want = {};
   for (const kind of KINDS) {
     const road = roads[kind];
-    const { at, started: mine, since, end, going } = road;
+    const { at, started: mine, since, end, said, going } = road;
+    const refused = end === 'refused' || end === 'missing' || (end === 'failed' && !!said);
     if (mine) want[kind] = [Math.floor(since / 1000), 0];
-    else if (at && !(going && unfinished(road)) && end !== 'refused' && end !== 'missing' && end !== 'failed') want[kind] = [Math.floor(newOnes(road) / 1000), Math.ceil((at + HOUR) / 1000)];
+    else if (at && !(going && unfinished(road)) && !refused) want[kind] = [Math.floor(newOnes(road) / 1000), Math.ceil((at + HOUR) / 1000)];
   }
   return want;
 }
@@ -202,9 +203,20 @@ export function halted(roads: Roads): Roads {
   return KINDS.some((kind) => roads[kind].going) ? { messages: { ...roads.messages, going: false }, notes: { ...roads.notes, going: false } } : roads;
 }
 
-/** The kind I was waiting for when the phone closed the app, or null. The app then starts on its first screen, behind the
- * Shortcuts app, and the page that says what came in has to be opened again. After an hour nobody waits for it. */
-export const waitedFor = (roads: Roads, now: number): Kind | null => KINDS.find((kind) => roads[kind].started > now - HOUR && roads[kind].started <= now) ?? null;
+/** Whether a run I started is one to wait for: it is over after an hour, or when the clock was set back. */
+const awaited = ({ started }: Road, now: number) => started > 0 && now - started < HOUR && started <= now;
+
+/** The kind I was waiting for when the phone closed the app, or null. The app then starts on its first screen, and the page
+ * I left has to be opened again. `link` is what the app was opened with: one of its own goes where it says. */
+export const waitedFor = (roads: Roads, now: number, link: string | null): Kind | null => (link && !cameBack(link) ? null : (KINDS.find((kind) => awaited(roads[kind], now)) ?? null));
+
+/** The roads without the runs nobody has heard of for too long: Shortcuts was closed, or never came back. When one brings
+ * something after all, it still counts. */
+export function givenUp(roads: Roads, now: number): Roads {
+  const out = { ...roads };
+  for (const kind of KINDS) if (roads[kind].started && !awaited(roads[kind], now)) out[kind] = { ...roads[kind], started: 0, going: false, end: 'failed', said: '' };
+  return KINDS.some((kind) => out[kind] !== roads[kind]) ? out : roads;
+}
 
 /** How far the pieces have come, in days and from 0 to 1. Null when nothing is missing. */
 export function howFar(road: Road, now: number): { from: string; to: string; then: string | null; part: number } | null {

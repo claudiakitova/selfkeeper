@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { records } from '../src/core/ask.ts';
 import { firstAnswer, lifeToAsk } from '../src/core/asked.ts';
 import {
-  backHome, cameBack, ended, goesOn, halted, handedOver, howFar, KINDS, lately, lookedBack, NAME, NO_ROAD, NO_ROADS, roadFrom, rowOf, runOf, started, startLink, unfinished, waitedFor, wanted, type Road, type Roads,
+  backHome, cameBack, ended, givenUp, goesOn, halted, handedOver, howFar, KINDS, lately, lookedBack, NAME, NO_ROAD, NO_ROADS, roadFrom, rowOf, runOf, started, startLink, unfinished, waitedFor, wanted, type Road, type Roads,
 } from '../src/core/bring.ts';
 import { buildLife } from '../src/core/life.ts';
 import { lately as recently } from '../src/core/moments.ts';
@@ -100,13 +100,33 @@ test('a run I did not start, while the app is open, ran by itself; one from the 
 });
 
 test('when the phone closed the app while I waited, it knows for an hour what for', () => {
-  assert.equal(waitedFor(NO_ROADS, NOW), null);
-  assert.equal(waitedFor(go(NO_ROADS, 'messages'), NOW + 5 * 60_000), 'messages');
-  assert.equal(waitedFor(go(NO_ROADS, 'notes'), NOW), 'notes');
-  assert.equal(waitedFor(go(NO_ROADS, 'messages'), NOW + 3_600_000), null, 'nobody waits that long');
-  assert.equal(waitedFor(go(NO_ROADS, 'messages'), NOW - 1), null, 'the clock was set back');
+  assert.equal(waitedFor(NO_ROADS, NOW, null), null);
+  assert.equal(waitedFor(go(NO_ROADS, 'messages'), NOW + 5 * 60_000, null), 'messages');
+  assert.equal(waitedFor(go(NO_ROADS, 'messages'), NOW, 'selfkeeper://from-shortcuts?how=done'), 'messages');
+  assert.equal(waitedFor(go(NO_ROADS, 'messages'), NOW, 'selfkeeper://ask?q=hello'), null, 'a link goes where it says');
+  assert.equal(waitedFor(go(NO_ROADS, 'notes'), NOW, null), 'notes');
+  assert.equal(waitedFor(go(NO_ROADS, 'messages'), NOW + 3_600_000, null), null, 'nobody waits that long');
+  assert.equal(waitedFor(go(NO_ROADS, 'messages'), NOW - 1, null), null, 'the clock was set back');
   const done = handedOver(go(NO_ROADS, 'messages'), runOf(`messages-31-${NOW}.txt`), NOTHING_HANDED, 0, NOW, Infinity);
-  assert.equal(waitedFor(done, NOW), null, 'it came in before');
+  assert.equal(waitedFor(done, NOW, null), null, 'it came in before');
+});
+
+test('a run that never came back is over after an hour, and new ones go on coming in by themselves', () => {
+  const HOUR = 3_600_000;
+  const had: Roads = { ...NO_ROADS, messages: { ...NO_ROAD, from: at(40), at: at(2), first: at(40) } };
+  const mine = go(had, 'messages');
+  assert.equal(givenUp(mine, NOW + HOUR - 1), mine);
+  assert.equal(givenUp(had, NOW + 9 * HOUR), had);
+  const lost = givenUp(mine, NOW + HOUR);
+  assert.deepEqual([lost.messages.started, lost.messages.end, lost.messages.said, lost.messages.going], [0, 'failed', '', false]);
+  assert.equal(rowOf('messages', lost.messages, 90, '2026-12-23').right, 'See why');
+  assert.ok(wanted(lost).messages, 'the automation still brings new ones');
+  assert.equal(wanted(ended(mine, { how: 'failed', said: 'The operation couldn’t be completed.' })).messages, undefined, 'but not into what my phone said no to');
+  assert.equal(go(lost, 'messages').messages.since, mine.messages.since, 'trying again looks as far back');
+  // it comes in after all
+  const late = handedOver(lost, runOf(`messages-3-${NOW + 2 * HOUR}.txt`), NOTHING_HANDED, 0, NOW + 2 * HOUR, Infinity).messages;
+  assert.deepEqual([late.end, late.at], [null, NOW + 2 * HOUR]);
+  assert.equal(givenUp(mine, NOW - 1).messages.end, 'failed', 'the clock was set back');
 });
 
 test('the automation shows at once that it is on, also when there is nothing new', () => {

@@ -13,9 +13,9 @@ import { Loading, Reading, Welcome } from '../../ui/start';
 import { TabBar } from '../../ui/tabs';
 import { useColors } from '../../ui/theme';
 
-/** Shortcuts is done with what I started there, and the phone had closed the app meanwhile: it is on its first screen, and
- * the page that says what came in opens over it. */
-function useWhatCameIn() {
+/** The phone closed the app while Shortcuts did what I had started: the app is on its first screen, and the page I left opens
+ * over it. */
+function useWhereIWas() {
   const { mode, phone } = useLife();
   const { show } = phone;
   useEffect(() => {
@@ -27,7 +27,7 @@ function useWhatCameIn() {
 
 export default function TabsLayout() {
   const { mode } = useLife();
-  useWhatCameIn();
+  useWhereIWas();
   const c = useColors();
   const [hidden, setHidden] = useState(false); // a screen with its own field at the bottom hides the bar (ui/tabs.tsx)
   if (mode === 'loading') return <Loading />;

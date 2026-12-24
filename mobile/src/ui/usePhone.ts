@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Linking } from 'react-native';
 
 import { phoneRecords } from '../../modules/phone-records';
-import { backHome, byItself, ended, goesOn, halted, handedOver, KINDS, NO_ROAD, NO_ROADS, roadFrom, runOf, SHORTCUT, started, startLink, unfinished, waitedFor, wanted, type Back, type Kind, type Roads } from '../core/bring.ts';
+import { backHome, byItself, ended, givenUp, goesOn, halted, handedOver, KINDS, NO_ROAD, NO_ROADS, roadFrom, runOf, SHORTCUT, started, startLink, unfinished, waitedFor, wanted, type Back, type Kind, type Roads } from '../core/bring.ts';
 import { addDays, localDay, pad } from '../core/dates.ts';
 import {
   calendarDays, calendarOn, calendarTogether, contactsKept, dayStart, dueSoon, healthDays, healthFrom, healthTogether, NO_HEALTH, remindersDone, remindersFrom, remindersTogether,
@@ -61,7 +61,7 @@ export type Phone = {
   /** the kind whose next piece starts by itself in a moment, and not to start it */
   coming: Kind | null;
   stopBringing: () => void;
-  /** a run I waited for is over, and the phone had closed the app meanwhile: its page has to be opened; and that it is open */
+  /** the phone closed the app while I waited for a run: its page has to be opened again; and that it is open */
   show: Kind | null;
   shown: () => void;
   /** takes out what shortcuts handed over of one kind, and wants no more of it */
@@ -120,7 +120,6 @@ export function usePhone() {
   const open = useRef(Infinity); // since when the app is on the screen
   const looks = useRef<ReturnType<typeof setInterval> | null>(null);
   const piece = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const waited = useRef<Kind | null>(null); // what I waited for when the phone closed the app, until its page is open
   const automation = useRef<{ on: boolean | null; done: number }>({ on: null, done: 0 }); // null: not known yet; and when it was last through: my notes come last
 
   const inTurn = useCallback(<T,>(work: () => Promise<T>): Promise<T> => {
@@ -229,16 +228,12 @@ export function usePhone() {
     putContacts(all);
   }, [putContacts]);
 
-  const shown = useCallback(() => {
-    waited.current = null;
-    setShow(null);
-  }, []);
+  const shown = useCallback(() => setShow(null), []);
 
   /** How far bringing in has come, kept, and what the shortcut finds when it asks. */
   const putRoads = useCallback(
     (roads: Roads) => {
       choose({ roads });
-      if (waited.current && !roads[waited.current].started) setShow(waited.current);
       // my life is made again once all the pieces are in, not after each
       if (!KINDS.some((kind) => roads[kind].going && unfinished(roads[kind]))) setShortcuts(now.current.shortcuts);
       const deleted = forgotten();
@@ -378,7 +373,8 @@ export function usePhone() {
 
   /** At a start: what was kept. */
   const start = useCallback(async () => {
-    const [kept, days, had, ticked, known, came] = await Promise.all([
+    const [link, kept, days, had, ticked, known, came] = await Promise.all([
+      Linking.getInitialURL().catch(() => null),
       load<Partial<Choices>>('phone', {}), load<Partial<Health>>('health', {}), load<PhoneEvent[]>('calendar', []), load<DoneReminder[]>('reminders', []), load<PhoneContact[]>('contacts', []),
       load<Partial<FromShortcuts>>('shortcuts', {}),
     ]);
@@ -387,7 +383,7 @@ export function usePhone() {
       messages: roadFrom(kept.roads?.messages, texts.length ? localDay(texts[0][0]) : null),
       notes: roadFrom(kept.roads?.notes, Array.isArray(came.notes) && came.notes.length ? came.notes[0][0] : null),
     };
-    waited.current = waitedFor(roads, Date.now());
+    setShow(waitedFor(roads, Date.now(), link ?? null));
     now.current = {
       // a piece I was waiting for may still come; without one, nothing starts by itself after a new start
       choices: { ...OFF, ...kept, roads: roads.messages.started ? roads : halted(roads) },
@@ -412,6 +408,8 @@ export function usePhone() {
       open.current = AppState.currentState === 'background' ? Infinity : Date.now();
       return inTurn(async () => {
         await readShortcuts().catch(() => undefined);
+        const roads = givenUp(now.current.choices.roads, Date.now());
+        if (roads !== now.current.choices.roads) putRoads(roads);
         look();
         if (now.current.choices.health) await readHealth(false).catch(() => undefined);
         if (now.current.choices.calendar) await readCalendar(false).catch(() => undefined);
@@ -419,7 +417,7 @@ export function usePhone() {
         if (now.current.choices.contacts) await readContacts().catch(() => undefined);
       });
     },
-    [inTurn, look, readCalendar, readContacts, readHealth, readReminders, readShortcuts],
+    [inTurn, look, putRoads, readCalendar, readContacts, readHealth, readReminders, readShortcuts],
   );
 
   const turnOn = useCallback(
