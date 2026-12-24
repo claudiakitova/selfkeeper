@@ -79,7 +79,12 @@ const NONE: Entry[] = [];
 /** What I was told when I asked for something I forgot, while the app is open: it begins somewhere else each time. */
 const TOLD: Told = { from: Math.random(), lines: new Set() };
 
+/** A link that comes while Ask is open begins afresh with what it asks, as a question from any other page does. */
 export default function Ask() {
+  return <AskPage key={JSON.stringify(useLocalSearchParams())} />;
+}
+
+function AskPage() {
   const given = useLocalSearchParams<{ q?: string; listen?: string; reply?: string; say?: string; first?: string }>();
   const { life, files, ends, notes, photos, source, me, myNameTyped, mine, setMine, saveNote, opens } = useLife();
   const insets = useSafeAreaInsets();

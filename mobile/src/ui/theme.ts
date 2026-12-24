@@ -105,7 +105,10 @@ export const type = {
 /** How many times their size the big kinds may grow with the phone's text size. With the largest text an iPhone has,
  * plain words are three times their size and Apple's own large title 1.8 times: a title three times its size is so wide
  * that "December" breaks in the middle. */
-export const LARGEST: Partial<Record<keyof typeof type, number>> = { title: 1.8, display: 2.1, heading: 2.5, number: 2.2 };
+const LARGEST: Partial<Record<keyof typeof type, number>> = { title: 1.8, display: 2.1, heading: 2.5, subheading: 2.8, number: 2.2 };
+/** And no words grow past this, or "Wednesday," is wider than the phone: a line set larger than its kind grows less. */
+const TALLEST = 56;
+export const mostTimes = (kind: keyof typeof type, size: number = type[kind].fontSize) => Math.min(LARGEST[kind] ?? 9, TALLEST / size);
 
 /** Made-up photos are little postcards: a sky, a sun and two hills, in one palette per place. */
 const POSTCARDS = [

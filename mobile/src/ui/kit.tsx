@@ -20,7 +20,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { photoUri } from '../data/photos';
 import { InTab } from './tabs';
-import { hue as hues, jitter, LARGEST, personColor, postcard, space, type, useColors, type Hue } from './theme';
+import { hue as hues, jitter, mostTimes, personColor, postcard, space, type, useColors, type Hue } from './theme';
 
 type Kind = keyof typeof type;
 
@@ -38,12 +38,15 @@ export function T({
   children,
   lines,
   header,
+  most = 9,
 }: {
   kind?: Kind;
   soft?: boolean;
   style?: StyleProp<TextStyle>;
   children: ReactNode;
   lines?: number;
+  /** how many times their size the words may grow, where there is less than the whole width for them */
+  most?: number;
   /** a heading: a screen reader can jump from one to the next */
   header?: boolean;
 }) {
@@ -52,7 +55,7 @@ export function T({
     <Text
       accessibilityRole={header ? 'header' : undefined}
       numberOfLines={lines}
-      maxFontSizeMultiplier={LARGEST[kind]}
+      maxFontSizeMultiplier={Math.min(most, mostTimes(kind, StyleSheet.flatten(style)?.fontSize))}
       style={[type[kind], { color: soft ? c.soft : c.ink }, style]}
     >
       {whole(children)}
@@ -620,7 +623,7 @@ export function Gap({ size = 8 }: { size?: number }) {
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: space.radius, borderCurve: 'continuous', padding: 18, gap: 10 },
   button: {
-    borderRadius: 999,
+    borderRadius: 27, // round ends on one line; on four lines of large text it stays a button and not a circle
     paddingVertical: 15,
     paddingHorizontal: 22,
     flexDirection: 'row',

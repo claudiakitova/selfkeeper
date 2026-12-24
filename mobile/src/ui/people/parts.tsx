@@ -389,7 +389,8 @@ function useMyPeople() {
   };
 }
 
-/** One of my people on People: name and line open their page; beside a guess, Add makes them my choice. */
+/** One of my people on People: name and line open their page; beside a guess, Add makes them my choice. With large text it
+ * is under the name, or "Grandpa" has no room and breaks. */
 export function MyPersonRow({ one, last, stacked, onAdded }: { one: OfMine; last: boolean; stacked: boolean; onAdded: (name: string) => void }) {
   const { mine } = useLife();
   const { add } = useMyPeople();
@@ -398,13 +399,18 @@ export function MyPersonRow({ one, last, stacked, onAdded }: { one: OfMine; last
   const name = chatName(person);
   const line = ofMineLine(one, mine, personRowLine(person));
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginLeft: 16, paddingRight: 16, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line }}>
+    <View
+      style={[
+        { marginLeft: 16, paddingRight: 16, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line },
+        stacked ? { alignItems: 'flex-start', paddingBottom: chosen ? 0 : 14 } : { flexDirection: 'row', alignItems: 'center', gap: 12 },
+      ]}
+    >
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${name}, ${line}`}
         accessibilityHint="Opens a page about them"
         onPress={() => goTo({ pathname: '/person/[name]', params: { name: person.name } })}
-        style={({ pressed }) => ({ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, paddingVertical: 12, opacity: pressed ? 0.75 : 1 })}
+        style={({ pressed }) => [stacked ? { alignSelf: 'stretch' } : { flex: 1 }, { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, paddingVertical: 12, opacity: pressed ? 0.75 : 1 }]}
       >
         {stacked ? null : <Avatar name={name} size={40} />}
         <View style={{ flex: 1, gap: 2 }}>
