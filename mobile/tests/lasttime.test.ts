@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
-import { countdown, sureDates, type Sure } from '../src/core/coming.ts';
+import { allMonths, countdown, sureDates, type Sure } from '../src/core/coming.ts';
 import { addDays } from '../src/core/dates.ts';
 import { memories, memoryOf, timesBefore, type KnownThen, type Then } from '../src/core/lasttime.ts';
 import { buildLife, type Note, type PhotoRecord } from '../src/core/life.ts';
@@ -88,7 +88,7 @@ test('the date with the countdown has its line on the first card, and its row an
   assert.equal(new Set(all).size, all.length);
   // a page without that card
   assert.equal(memories(irene, dates).top, null);
-  assert.deepEqual(memories(irene, []), { top: null, rows: new Map() });
+  assert.deepEqual(memories(irene, []), { top: null, rows: new Map(), months: new Map() });
 });
 
 test('a row that is opened: the years before, with where each line is from and its photos', () => {
@@ -367,10 +367,89 @@ test('a life with nothing in it, and one with dates and no words: nothing is sai
   assert.ok(page(bare).length >= 2);
   for (const date of datesOf(bare)) assert.deepEqual(timesBefore(bare, date), [], date.text);
   const nothing = made([]);
-  assert.deepEqual(memories(nothing, datesOf(nothing)), { top: null, rows: new Map() });
+  assert.deepEqual(memories(nothing, datesOf(nothing), null, ['2027-01', '2027-02']), { top: null, rows: new Map(), months: new Map() });
 });
 
 test('February 29 has its other years on the 28th', () => {
   const known = made([], (f) => { chat('Mom', '2024-02-29')(f); post('2023-02-28', "Mom's birthday, a day that isn't there this year")(f); });
   assert.equal(line(known, "Mom's birthday"), "2023: “Mom's birthday, a day that isn't there this year”");
+});
+
+/** The lines of the months that have no date, as the page tells them: the day, and the words. */
+const months = (known: KnownThen, year = '2027') => {
+  const dates = sureDates(known, `${year}-01-01`, `${year}-12-31`);
+  const empty = allMonths(dates, year, TODAY).flatMap(({ month, dates: some }) => (month && !some.length ? [month] : []));
+  return [...memories(known, dates, null, empty).months].map(([month, one]) => [month, one.day, one.short]);
+};
+/** What stands in February of the next year. */
+const february = (add: (f: FileLife) => void, more: Rest = {}, notes: Note[] = []) => {
+  const [first, ...rest] = months(made(notes, add, more)).filter(([month]) => month === '2027-02');
+  assert.equal(rest.length, 0);
+  return first ? `${first[1]} ${first[2]}` : null;
+};
+const posts = (...some: [string, string][]) => (f: FileLife) => some.forEach(([day, text]) => post(day, text)(f));
+
+test('a month with no date has a line of mine from the same month of an earlier year', () => {
+  assert.deepEqual(months(irene), [
+    ['2027-01', '2021-01-15', '“First real client feedback: "we love it, change everything". Welcome to design.”'],
+    // nothing worth saying was ever there in February
+    ['2027-08', '2021-08-16', '“Lisbon, you have my heart.”'],
+    ['2027-11', '2025-11-17', "“My first bowl that didn't crack”"],
+    ['2027-12', '2025-12-24', '“Nine people, one small kitchen, one very interested cat.”'],
+  ]);
+  // with the photo of that day, when there is one
+  const dates = datesOf(irene);
+  const august = memories(irene, dates, null, ['2027-08']).months.get('2027-08');
+  assert.equal(photos.find(({ id }) => id === august?.photoId)?.day, '2021-08-16');
+  // nothing is said twice on the page, whatever is asked for
+  const all = memories(irene, dates, countdown(dates, TODAY)!.date, allMonths(dates, '2027', TODAY).map(({ month }) => month!));
+  const said = [all.top!, ...all.rows.values(), ...all.months.values()].map(({ whole }) => whole);
+  assert.ok(all.months.size > 9 && new Set(said).size === said.length, said.join('\n'));
+  assert.ok([...all.months].every(([month, { day }]) => day.slice(5, 7) === month.slice(5) && day < TODAY));
+});
+
+test('a month: the best line and not the first or the newest one, and my own sentence before a chat or a place', () => {
+  assert.equal(february(posts(['2026-02-20', 'Snow again'], ['2023-02-11', 'We skated on the canal until the lamps came on.'], ['2021-02-02', 'The bus was late and the coffee was cold today'])), '2023-02-11 “We skated on the canal until the lamps came on.”');
+  // two as good: the newer one
+  assert.equal(february(posts(['2022-02-11', 'We skated on the canal until the lamps came on.'], ['2025-02-08', 'We walked along the river until the lamps came on.'])), '2025-02-08 “We walked along the river until the lamps came on.”');
+  const warm = (f: FileLife) => { chat('Anna Berg', '2026-03-13')(f); f.replies.push(['2024-02-10', 'Anna Berg', 'I am so proud of you, you did it all by yourself', 'Thank you, I still shake']); };
+  // four years ago: a trip that has no date of its own in the next year
+  const home = Array.from({ length: 300 }, (_, i) => photo(addDays('2023-01-01', i), 'Berlin')).filter(({ day }) => day < '2023-02-20' || day > '2023-02-23');
+  const away = { photos: [...home, ...['2023-02-20', '2023-02-21', '2023-02-21', '2023-02-21', '2023-02-22', '2023-02-23'].map((day) => photo(day, 'Lisbon'))] };
+  assert.equal(february((f) => { warm(f); posts(['2020-02-11', 'We skated on the canal until the lamps came on.'])(f); }, away), '2020-02-11 “We skated on the canal until the lamps came on.”');
+  assert.equal(february(warm, away), '2024-02-10 Anna wrote “I am so proud of you, you did it all by yourself”');
+  assert.equal(february(() => {}, away), '2023-02-21 In Lisbon, 3 photos');
+  // photos at home, a day or two of them away, and photos with no place say nothing
+  assert.equal(february(() => {}, { photos: Array.from({ length: 300 }, (_, i) => photo(addDays('2024-01-01', i % 60), 'Berlin')) }), null);
+  assert.equal(february(() => {}, { photos: [...home, photo('2023-02-21', 'Lisbon')] }), null);
+  assert.equal(february(() => {}, { photos: Array.from({ length: 9 }, () => ({ ...photo('2024-02-21', ''), lat: null, lon: null, place: null })) }), null);
+  // what is written every evening is no memory of a month
+  for (const text of ['Good night, my dear, sleep well and dream of the sea', 'Happy birthday, my love! You make every day better.', 'С днём рождения, любимая, обнимаю тебя крепко']) assert.equal(february((f) => { chat('Anna Berg', '2026-03-13')(f); f.replies.push(['2024-02-10', 'Anna Berg', text, 'Thank you!']); }), null, text);
+  // my own line about a day, and a line in Russian
+  assert.equal(february(() => {}, { mine: { [mineKey.day('2025-02-14')]: 'We burned the pancakes and laughed until noon.' } }), '2025-02-14 “We burned the pancakes and laughed until noon.”');
+  assert.equal(february(posts(['2022-02-14', 'Мы катались на коньках, пока не стемнело.'])), '2022-02-14 “Мы катались на коньках, пока не стемнело.”');
+});
+
+test('a month: no list, no link, no reply, nobody else\'s words, nothing hard and no time in care', () => {
+  for (const text of ['https://example.com/a/very/long/link', '@sam have you seen where we parked the car today?', 'Be yourself; everyone else is already taken. — Oscar Wilde', 'Snow again', 'Buy milk, eggs, flour and a new lamp for the hall', 'Купить молоко, яйца и новую лампу', '12:30 4.50 18.20 7.75 total 42.95',
+    'milk and eggs for the week\nflour and sugar\na lamp for the hall\nstamps', 'We spent the whole day at the hospital with Dad', 'Grandpa died this morning and I can hardly breathe']) assert.equal(february(posts(['2024-02-10', text])), null, text);
+  const good: [string, string] = ['2024-02-10', 'We skated on the canal until the lamps came on.'];
+  for (const time of ['2024-02', '2024']) assert.equal(february(posts(good), { mine: { [mineKey.care(time)]: 'yes' } }), null, time);
+  // who has died or is kept out of Today: neither their words nor mine about them
+  const withSam = (f: FileLife) => { chat('Sam Reed', '2026-11-02')(f); posts(['2024-02-10', 'Sam and I skated on the canal until the lamps came on.'])(f); f.replies.push(['2023-02-10', 'Sam Reed', 'I am so proud of you, you did it all by yourself', 'Thank you, I still shake']); };
+  assert.equal(february(withSam), '2024-02-10 “Sam and I skated on the canal until the lamps came on.”');
+  for (const key of [mineKey.personGone('Sam Reed'), mineKey.personQuiet('Sam Reed')]) assert.equal(february(withSam, { mine: { [key]: 'yes' } }), null, key);
+  // what is over by another line of mine
+  assert.equal(february(posts(['2024-02-10', 'Rex the dog ate my left shoe and slept on the right one.'])), '2024-02-10 “Rex the dog ate my left shoe and slept on the right one.”');
+  assert.equal(february(posts(['2024-02-10', 'Rex the dog ate my left shoe and slept on the right one.']), {}, [note('2025-06-10', 'Rex died')]), null);
+  // a note of a month has no day to open, and my calendar is no line of mine
+  assert.equal(february((f) => f.calendar.set('2024-02', [['2024-02-10', 'Skating on the canal with everyone from work']]), {}, [note('2024-02', 'We skated on the canal until the lamps came on')]), null);
+  // the lines of a page are from all my years, when they are as good: not twelve from the last one
+  const every = (year: number) => Array.from({ length: 12 }, (_, i): [string, string] => [`${year}-${String(i + 1).padStart(2, '0')}-10`, `We walked along the river in ${year} and month ${i + 1} was kind to us.`]);
+  const years = months(made([], posts(...[2020, 2021, 2022, 2023].flatMap(every)))).map(([, day]) => String(day).slice(0, 4));
+  assert.deepEqual([years.length, new Set(years).size, Math.max(...['2020', '2021', '2022', '2023'].map((year) => years.filter((one) => one === year).length))], [12, 4, 3]);
+  // cut at a sentence or a word on the page, whole for a screen reader
+  const long = 'We skated on the canal until the lamps came on. Then we found the only open bakery in town and ate everything they had left.';
+  const [one] = [...memories(made([], posts(['2024-02-10', long])), [], null, ['2027-02']).months.values()];
+  assert.deepEqual([one.short, one.whole], ['“We skated on the canal until the lamps came on.”', `“${long}”`]);
 });

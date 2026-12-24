@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
-import { badge, byMonth, countdown, mostOf, onDay, saidDates, sinceWhat, sureDates, tripName, untilWords, weekdayOf, yearComing, type Known, type Sure } from '../src/core/coming.ts';
+import { allMonths, badge, byMonth, countdown, mostOf, onDay, saidDates, sinceWhat, sureDates, tripName, untilWords, weekdayOf, yearComing, type Known, type Sure } from '../src/core/coming.ts';
 import { addDays } from '../src/core/dates.ts';
 import { buildLife, type Note } from '../src/core/life.ts';
 import { mineKey } from '../src/core/mine.ts';
@@ -179,9 +179,23 @@ test('the words of the page', () => {
   const near = countdown(of(irene), TODAY);
   assert.deepEqual([near?.days, near?.date.text], [75, 'Three years since I adopted Pixel the cat']);
   assert.equal(countdown([], TODAY), null);
+  // the nearest one is counted wherever it is, this year or the next, and today is 0 days away
+  const mira = made([note('2019-12-26', "Mira's birthday"), note('2020-01-01', "Sam's birthday")]);
+  const both = [...of(mira, '2026'), ...of(mira, '2027')];
+  assert.deepEqual([countdown(both, TODAY)?.date.day, countdown(both, TODAY)?.days], ['2026-12-26', 2]);
+  assert.equal(countdown(both, '2026-12-26')?.days, 6);
+  assert.deepEqual([countdown(both, '2026-12-26', true)?.date.text, countdown(both, '2026-12-26', true)?.days], ["Mira's birthday", 0]);
   assert.deepEqual(['Three years since I adopted Pixel the cat', "Anna's birthday", 'Grandpa turns 94', 'I turn 37', '2,000 days since I met Leo', 'Pottery fair', 'Dinner at the harbor with everyone, five years ago'].map((text) => untilWords({ text })), [
     "until it's three years since I adopted Pixel the cat", "until Anna's birthday", 'until Grandpa turns 94', 'until I turn 37', "until it's 2,000 days since I met Leo", 'until Pottery fair', "until it's five years since “Dinner at the harbor with everyone”",
   ]);
+});
+
+test('every month of a year, with its dates or without: of this year only what is still to come', () => {
+  const months = (dates: Sure[], year: string, today = TODAY) => allMonths(dates, year, today).map(({ month, dates: some }) => `${month} ${some.length}`);
+  assert.deepEqual(months(of(irene), '2027'), ['2027-01 0', '2027-02 0', '2027-03 3', '2027-04 2', '2027-05 2', '2027-06 2', '2027-07 1', '2027-08 0', '2027-09 1', '2027-10 1', '2027-11 0', '2027-12 0']);
+  assert.deepEqual(months([], '2026', '2026-10-05'), ['2026-10 0', '2026-11 0', '2026-12 0']);
+  // what I plan for some time in the year comes before all of them
+  assert.deepEqual(months(of(made([note('2027', 'Japan again'), note('2027-04', 'Paint the kitchen')])), '2027').slice(0, 5), ['null 1', '2027-01 0', '2027-02 0', '2027-03 0', '2027-04 1']);
 });
 
 test('a life with a thousand notes has a year that can be read', () => {
