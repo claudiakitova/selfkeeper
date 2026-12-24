@@ -930,6 +930,11 @@ def specific(question):
     return names, [phrase for phrase in phrases if phrase]
 
 
+def called(name):
+    """A person's name without what stands after the @ of an address: "coming" is nobody at gmail.com."""
+    return re.sub(r"(?<=\w)@[\w.-]+", "", name)
+
+
 def person_names(found, texts):
     """The words of each person's name, from the records of the kind "person" ("Anna Berg: first message ..."), as
     word → the names it's in. Group chats and unknown numbers aren't people."""
@@ -938,7 +943,7 @@ def person_names(found, texts):
         if record["kind"] == "person":
             name = record["text"].split(": first message")[0]
             if not name.endswith(" (group)") and not name.startswith("an unknown "):
-                for word in words(name):
+                for word in words(called(name)):
                     out.setdefault(word, set()).add(name)
     return out
 
@@ -965,7 +970,7 @@ def who_is_named(names, messages):
     times = Counter(name for each in names for name in each)  # how many of the question's words name each person
 
     def size(name):
-        return sum(not word.isdigit() for word in WORD.findall(name))
+        return sum(not word.isdigit() for word in WORD.findall(called(name)))
 
     out = []
     for each in names:
@@ -986,7 +991,7 @@ def person_keys(people):
     it's in, made the first time a question looks for one."""
     out = []
     for name in sorted({name for names in people.values() for name in names}):
-        for word in (found.casefold() for found in WORD.findall(name)):
+        for word in (found.casefold() for found in WORD.findall(called(name))):
             if word not in STOP and not word.isdigit():
                 out.append((word, ru.name_keys(word), stem(ONE_WORD.get(word, word)), name))
     return out
@@ -1147,18 +1152,45 @@ def across(own, typed, capital):
     return alts, fulls, places
 
 
+def word_of_name(name, typed, reading, n):
+    """Which word of a person's name an everyday word or a place of the question is, or -1. An English word has to be
+    written the same, not only share a stem: "time" is not Tim."""
+    if reading["places"][n] or ru.is_cyrillic(typed):
+        own = [word in reading["alts"][n] for word in words(called(name))]
+    else:
+        own = [ONE_WORD.get(word, word) == typed for word in _name_words(called(name))]
+    return own.index(True) if True in own else -1
+
+
 def people_in(reading, ready):
     """The people each of a question's own words names, and what it also stands for then (across, with them): their
     name's word (stem), and that word in the other alphabet. A word names a person by a word of their name ("Leo"),
     through a short name ("Аня" names "Anna Berg" through "Анна"), or as the same name in the other alphabet ("Лео" names
-    "Leo Hart"; words.same_name)."""
+    "Leo Hart"; words.same_name). An everyday word in small letters names somebody only when it is their first name
+    ("hope" for Hope Miller), when the whole name is in the question ("new world") or when another of its words names them
+    too ("anna school"): "whose birthday is next" is not about Birthday Cakes by Kim. So does a place that isn't the first
+    word of the name ("Berlin" is not Kate Berlin), and "in Florence" is never Florence herself."""
     people = ready["people"]
     if ready["keys"] is None:
         ready["keys"] = person_keys(people)
-    names, alts = [], []
+    asked = {alt for each in reading["alts"] for alt in each}
+    names, alts, alone, maybe = [], [], [], []
+    for n, typed in enumerate(reading["typed"]):
+        place = reading["places"][n]
+        everyday = not place and typed not in reading["inside"] and typed not in ru.SOMEONE and (typed in ru.COMMON or typed in ru.ORDINARY)
+        alone.append(set())
+        maybe.append(set())
+        for name in {name for alt in reading["alts"][n] for name in people.get(alt, ())}:
+            at = word_of_name(name, typed, reading, n) if everyday or place else 0
+            only_with = place and n in reading["after_in"] or everyday and "@" in name
+            if at == 0 and not only_with and (not everyday or typed in ru.FIRST_NAMES):
+                alone[n].add(name)
+            elif at >= 0:
+                (alone if not only_with and set(words(called(name))) <= asked else maybe)[n].add(name)
     for n, word in enumerate(reading["own"]):
         typed, more = reading["typed"][n], set(reading["alts"][n])
-        found = {name for alt in reading["alts"][n] for name in people.get(alt, ())}
+        others = [each for m, each in enumerate(alone) if reading["own"][m] != word]
+        found = alone[n] | {name for name in maybe[n] if any(name in each for each in others)}
         if found:
             more.add(other_alphabet(typed))
         if ready["keys"] and not reading["places"][n]:
@@ -1176,6 +1208,11 @@ def people_in(reading, ready):
     return who_is_named(names, ready["messages"]), alts
 
 
+# What an apostrophe leaves of a short form is no word: "Why don't I" is not about Don, nor "we'll" about anyone.
+NOT_WORDS = re.compile(r"(?<!\w)[^\W\d_]*n['’]t(?!\w)|['’](?:ll|ve|re|d|m|s)(?!\w)")
+AFTER_IN = re.compile(r"(?<!\w)(?:in|near|around|в|во)\s+$")
+
+
 def read(question, today=None):
     """How the search reads a question: the times it names, the kinds of record its everyday words point to, and its own
     words, as the records' words are stemmed (`own`) and as typed (`typed`, casefolded, short forms written out). A
@@ -1186,8 +1223,10 @@ def read(question, today=None):
     kinds, rest = hints(everyday_dates(in_full(question.casefold()), today)[2])
     quoted = " ".join("".join(groups) for groups in QUOTED.findall(rest))
     named = capitals(question)
-    own, typed, feelings = [], [], set()
-    for word in (found.casefold() for found in WORD.findall(QUOTED.sub(" ", rest))):
+    own, typed, feelings, after_in = [], [], set(), set()
+    rest_ = NOT_WORDS.sub(" ", QUOTED.sub(" ", rest))
+    for match in WORD.finditer(rest_):
+        word = match.group().casefold()
         if word.isdigit() or word in STOP and not (word in named and stem(word) in FULL_NAMES):  # "Will" may be a name
             continue
         word = ONE_WORD.get(word, word)
@@ -1195,6 +1234,8 @@ def read(question, today=None):
         if stemmed in SAD or stemmed in HAPPY:
             feelings.add(stemmed)
         if stemmed not in MONTH_WORDS and stemmed not in HINTS and stemmed not in SELECTORS and len(stemmed) > 1:
+            if AFTER_IN.search(rest_[:match.start()]):
+                after_in.add(len(own))
             own.append(stemmed)
             typed.append(word)
     for word in (found.casefold() for found in WORD.findall(quoted)):
@@ -1207,7 +1248,8 @@ def read(question, today=None):
     alts, fulls, places = across(own, typed, [word in upper for word in typed])
     side = "sad" if feelings & SAD and not feelings & HAPPY else "happy" if feelings & HAPPY and not feelings & SAD else None
     return {"years": years, "months": months, "spans": spans, "kinds": kinds, "rest": rest, "own": own, "typed": typed,
-            "side": side, "feelings": feelings, "alts": alts, "fulls": fulls, "places": places, "upper": upper}
+            "side": side, "feelings": feelings, "alts": alts, "fulls": fulls, "places": places, "upper": upper, "inside": named,
+            "after_in": after_in}
 
 
 # Words a question uses for what it asks, which a typo can't be: corrected, "grandma" would become "grandpa" when only

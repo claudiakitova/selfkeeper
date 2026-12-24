@@ -317,6 +317,38 @@ class Ask(unittest.TestCase):
         self.assertEqual(named("What did Mark Hall and Tom write?"), ["Mark Hall", "Tom"])
         self.assertEqual(named("Who is Mark?"), ["Mark Cole", "Mark Hall"])
 
+    def test_an_everyday_word_is_nobody_by_itself(self):
+        """Nor is a place, unless it is a first name or the whole name is there (as in ask.test.ts)."""
+        people = ["Tim Hart", "Don Miller", "Kate Berlin", "Anna School", "Birthday Cakes by Kim", "help@shop.com", "Florence Moss",
+                  "Hope Miller", "Olga Dentist", "New World", "Лена Работа", "Мама", "Павел Сочи"]
+        found = [{"day": "2019-01-02", "kind": "person",
+                  "text": f"{name}: first message Jan 2, 2019, last message Oct 1, 2026, 100 messages"} for name in people]
+        for question, names in [
+            ("Whose birthday is coming up?", []),
+            ("What did I do last time?", []),
+            ("time with tim", ["Tim Hart"]),
+            ("What did I do in Berlin?", []),
+            ("When did I last see Kate Berlin?", ["Kate Berlin"]),
+            ("What did I learn at school?", []),
+            ("what did i write to anna school", ["Anna School"]),
+            ("help me plan a trip", []),
+            ("What did I do in Florence?", []),
+            ("What did I write to Florence?", ["Florence Moss"]),
+            ("Why don't I see Kate anymore?", ["Kate Berlin"]),
+            ("what did hope say", ["Hope Miller"]),
+            ("when did I last write to my dentist", ["Olga Dentist"]),
+            ("what did i write to new world", ["New World"]),
+            ("what is new in the world", []),
+            ("что я писала про работу", []),
+            ("что я писала маме", ["Мама"]),
+            ("Что я делала в Сочи?", []),
+        ]:
+            each = ask.people_in(ask.read(question, "2026-12-24"), ask.prepared(found))[0]
+            self.assertEqual(sorted(set().union(*each)), names, question)
+        birthday = {"day": "2025-03-13", "kind": "my note", "text": "Anna's birthday"}
+        self.assertEqual(ask.summary([*found, birthday], "Whose birthday is coming up?", "2026-12-24")["text"],
+                         "The next birthday is Anna's on March 13.")
+
     def test_nothing_matches(self):
         self.assertEqual(ask.search(self.found, "Did I ever go to Mars?"), [])
         self.assertEqual(ask.answer(self.found, "Did I ever go to Mars?"), "Nothing in your records matches that question.")

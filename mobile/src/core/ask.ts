@@ -1057,6 +1057,9 @@ function specific(question: string): { names: string[]; phrases: string[] } {
   return { names, phrases };
 }
 
+/** A person's name without what stands after the @ of an address (ask.py: called): "coming" is nobody at gmail.com. */
+const called = (name: string) => name.replace(/(?<=[\p{L}\p{N}_])@[\p{L}\p{N}_.-]+/gu, '');
+
 /** The words of each person's name, from the records of the kind "person", as word → the names it's in (ask.py:
  * person_names). Group chats and unknown numbers aren't people. */
 function personNames(found: Entry[]): Map<string, Set<string>> {
@@ -1065,7 +1068,7 @@ function personNames(found: Entry[]): Map<string, Set<string>> {
     if (entry.kind !== 'person') continue;
     const name = entry.text.split(': first message')[0];
     if (name.endsWith(' (group)') || name.startsWith('an unknown ')) continue;
-    for (const word of words(name)) {
+    for (const word of words(called(name))) {
       if (!out.has(word)) out.set(word, new Set());
       out.get(word)?.add(name);
     }
@@ -1095,7 +1098,7 @@ function whoIsNamed(names: Set<string>[], messages: Map<string, number>): Set<st
   if (!names.some((each) => each.size > 1)) return names;
   const times = new Map<string, number>(); // how many of the question's words name each person
   for (const each of names) for (const name of each) times.set(name, (times.get(name) ?? 0) + 1);
-  const size = (name: string) => (name.match(WORD) ?? []).filter((word) => !/^\p{Nd}+$/u.test(word)).length;
+  const size = (name: string) => (called(name).match(WORD) ?? []).filter((word) => !/^\p{Nd}+$/u.test(word)).length;
   return names.map((each) => {
     if (each.size < 2) return each;
     const whole = [...each].filter((name) => size(name) <= (times.get(name) as number));
@@ -1118,7 +1121,7 @@ function personKeys(people: Map<string, Set<string>>): NameWord[] {
   const out: NameWord[] = [];
   const names = [...new Set([...people.values()].flatMap((each) => [...each]))].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   for (const name of names) {
-    for (const found of name.match(WORD) ?? []) {
+    for (const found of called(name).match(WORD) ?? []) {
       const word = casefold(found);
       if (STOP.has(word) || /^\p{Nd}+$/u.test(word)) continue;
       out.push({ word, cyrillic: ru.isCyrillic(word), keys: ru.nameKeys(word), stem: stem(ONE_WORD.get(word) ?? word), name });
@@ -1260,11 +1263,21 @@ function across(own: string[], typed: string[], capital: boolean[]): { alts: Set
   return { alts, fulls, places };
 }
 
+/** Which word of a person's name an everyday word or a place of the question is, or -1 (ask.py: word_of_name). An
+ * English word has to be written the same, not only share a stem: "time" is not Tim. */
+function wordOfName(name: string, typed: string, reading: Reading, n: number): number {
+  if (reading.places[n] || ru.isCyrillic(typed)) return words(called(name)).findIndex((word) => reading.alts[n].has(word));
+  return nameWords(called(name)).findIndex((word) => (ONE_WORD.get(word) ?? word) === typed);
+}
+
 /**
  * The people each of a question's own words names, and what it also stands for then (ask.py: people_in): their name's
  * word (stem), and that word in the other alphabet. A word names a person by a word of their name ("Leo"), through a
  * short name ("Аня" names "Anna Berg" through "Анна"), or as the same name in the other alphabet ("Лео" names "Leo
- * Hart"; words.ts sameName).
+ * Hart"; words.ts sameName). An everyday word in small letters names somebody only when it is their first name ("hope"
+ * for Hope Miller), when the whole name is in the question ("new world") or when another of its words names them too
+ * ("anna school"): "whose birthday is next" is not about Birthday Cakes by Kim. So does a place that isn't the first word
+ * of the name ("Berlin" is not Kate Berlin), and "in Florence" is never Florence herself.
  */
 function peopleIn(reading: Reading, ready: Prepared): { names: Set<string>[]; alts: Set<string>[] } {
   const people = ready.people;
@@ -1272,11 +1285,29 @@ function peopleIn(reading: Reading, ready: Prepared): { names: Set<string>[]; al
   const keys = ready.keys;
   const names: Set<string>[] = [];
   const alts: Set<string>[] = [];
-  reading.own.forEach((_, n) => {
+  const alone: Set<string>[] = [];
+  const maybe: Set<string>[] = [];
+  const asked = new Set(reading.alts.flatMap((each) => [...each]));
+  const whole = (name: string) => words(called(name)).every((word) => asked.has(word));
+  reading.typed.forEach((typed, n) => {
+    const place = !!reading.places[n];
+    const everyday = !place && !reading.inside.has(typed) && !ru.SOMEONE.has(typed) && (ru.COMMON.has(typed) || ru.ORDINARY.has(typed));
+    alone.push(new Set());
+    maybe.push(new Set());
+    for (const alt of reading.alts[n]) {
+      for (const name of people.get(alt) ?? []) {
+        const at = everyday || place ? wordOfName(name, typed, reading, n) : 0;
+        const onlyWith = (place && reading.afterIn.has(n)) || (everyday && name.includes('@'));
+        if (at === 0 && !onlyWith && (!everyday || ru.FIRST_NAMES.has(typed))) alone[n].add(name);
+        else if (at >= 0) (!onlyWith && whole(name) ? alone : maybe)[n].add(name);
+      }
+    }
+  });
+  reading.own.forEach((word, n) => {
     const typed = reading.typed[n];
     const more = new Set(reading.alts[n]);
-    const found = new Set<string>();
-    for (const alt of reading.alts[n]) for (const name of people.get(alt) ?? []) found.add(name);
+    const found = new Set(alone[n]);
+    for (const name of maybe[n]) if (alone.some((each, m) => reading.own[m] !== word && each.has(name))) found.add(name);
     if (found.size) more.add(otherAlphabet(typed));
     if (keys.length && !reading.places[n]) {
       // an everyday word in small letters is no name in the other alphabet: «где я рос» is not about Ross
@@ -1294,6 +1325,10 @@ function peopleIn(reading: Reading, ready: Prepared): { names: Set<string>[]; al
   });
   return { names: whoIsNamed(names, ready.messages), alts };
 }
+
+/** What an apostrophe leaves of a short form is no word (ask.py: NOT_WORDS): "Why don't I" is not about Don. */
+const NOT_WORDS = /(?<![\p{L}\p{N}_])\p{L}*n['’]t(?![\p{L}\p{N}_])|['’](?:ll|ve|re|d|m|s)(?![\p{L}\p{N}_])/gu;
+const AFTER_IN = /(?<![\p{L}\p{N}_])(?:in|near|around|в|во)\s+$/u;
 
 /** How the search reads a question (ask.py: read): the times it names, the kinds of record its everyday words point
  * to, and its own words, as the records' words are stemmed (`own`) and as typed (`typed`, casefolded, short forms
@@ -1318,6 +1353,10 @@ type Reading = {
   places: (Place | null)[];
   /** its words with a capital letter, casefolded */
   upper: Set<string>;
+  /** the same, without a word that only starts a sentence */
+  inside: Set<string>;
+  /** which of its own words stand right after "in" */
+  afterIn: Set<number>;
 };
 
 function read(question: string, today?: string): Reading {
@@ -1328,13 +1367,17 @@ function read(question: string, today?: string): Reading {
   const own: string[] = [];
   const typed: string[] = [];
   const feelings = new Set<string>();
-  for (const found of rest.replace(QUOTED, ' ').match(WORD) ?? []) {
+  const afterIn = new Set<number>();
+  const left = rest.replace(QUOTED, ' ').replace(NOT_WORDS, ' ');
+  for (const match of left.matchAll(WORD)) {
+    const found = match[0];
     let word = casefold(found);
     if (/^\p{Nd}+$/u.test(word) || (STOP.has(word) && !(named.has(word) && FULL_NAMES.has(stem(word))))) continue; // "Will" may be a name
     word = ONE_WORD.get(word) ?? word;
     const stemmed = stem(word);
     if (SAD.has(stemmed) || HAPPY.has(stemmed)) feelings.add(stemmed);
     if (!MONTH_WORDS.has(stemmed) && !HINTS.has(stemmed) && !SELECTORS.has(stemmed) && [...stemmed].length > 1) {
+      if (AFTER_IN.test(left.slice(0, match.index))) afterIn.add(own.length);
       own.push(stemmed);
       typed.push(word);
     }
@@ -1353,7 +1396,7 @@ function read(question: string, today?: string): Reading {
   const sad = [...feelings].some((word) => SAD.has(word));
   const happy = [...feelings].some((word) => HAPPY.has(word));
   const side = sad && !happy ? 'sad' : happy && !sad ? 'happy' : null;
-  return { years, months, spans, kinds, rest, own, typed, side, feelings, alts, fulls, places, upper };
+  return { years, months, spans, kinds, rest, own, typed, side, feelings, alts, fulls, places, upper, inside: named, afterIn };
 }
 
 /** Words a question uses for what it asks, which a typo can't be (ask.py: NEVER_CORRECTED): corrected, "grandma" would

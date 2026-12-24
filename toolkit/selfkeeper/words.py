@@ -1101,6 +1101,37 @@ nana granny scar scars шрам шрамы ранить ранила тону т
 деревне дача даче сад саду парк парке театр театре музей кино ресторан ресторане кафе правда ложь ошибка вопрос ответ
 ответа причина смысл смысла мечта мечты мечтала мечтал планы план цель успех победа страшно больно обидно стыдно
 скучно интересно смешно странно трудно легко быстро медленно громко тихо тепло холодно
+birthday birthdays anniversary anniversaries vacation vacations future data digital online daily art arts center centre
+agency company companies gallery delivery service services customer official channel channels predict predicted
+prediction predictions guesses fortune fortunes destiny chances odds luck goals resolution resolutions habits plans
+dates messages photos pictures videos calls email emails contact contacts notes posts steps places trips books movies
+songs delete deleted remove hello hey hi thanks okay ok else dont didnt doesnt cant wont isnt wasnt arent couldnt wouldnt shouldnt havent hasnt ive youre theyre thats lets usually unusual unexpected unexpectedly surprises
+surprising biggest closest smallest longest happens reach writing wrote written talking drifting losing staying ahead
+accurate private review recap app apps three four five six eight nine ten hundred thousand million
+через кем чего обо тебя каким предскажи предсказать прогноз прогнозы будущее будущем будущего итоги итог нибудь
+расскажи расскажу ждёт ждет ждать ожидал ожидала добавить удалить помоги помочь умеешь приватно удивило удивит хорошим
+жить прошла прошел прошёл прошлый прошлая прошлом прошлого прошлой следующий следующая следующем следующего следующей
+выходные самым самый самая необычным необычного необычно писать напишу погадай моем моём моей моего теряю сниму мной
+делать даты дата впереди годовщина годовщины чей чья чьё чье кого кому сообщение вернётся вернется встречать пройду
+ходить месяце месяца месяцы месяцев днях неделе неделю недели людей людям друзьями друзей работой школой фотографий
+поездку поездках книг фильмов песен
+""".split())
+
+
+# The words of the two lists that are also how I name a contact: "when did I last write to my dentist" is about Anna
+# Dentist, but "what did I learn at school" is not about Anna School (ask.people_in).
+SOMEONE = set("""
+mother father dad parent brother sister aunt uncle cousin nephew niece husband wife friend boy girl kid child neighbor
+doctor dentist lawyer nurse teacher coach manager leader judge driver guard writer worker singer seller owner guest
+mayor patient pilot donor visitor runner queen expert police nana granny друг друга подруга подруги мама мамы мамой маме маму папа
+папы папой папе папу бабушка бабушки бабушкой дедушка дедушки дедушкой дедом деда деду девочка девушка мальчик малыш
+врач врача врачу сосед учитель учительница коллега начальник муж мужа мужем жена жены женой сын сына сыном дочь дочери
+ребенок ребенка внук внучка дядя тетя брат брата братом сестра сестры сестрой знакомый
+""".split())
+# And those that are a first name too: "what did hope say" is about Hope Miller, but "what was new" is not about New World.
+FIRST_NAMES = set("""
+hope may faith bill summer winter sunny olive cherry candy honey rich art chip cash river storm star rain destiny chance
+pepper junior lane lucky merry любовь рада
 """.split())
 
 
