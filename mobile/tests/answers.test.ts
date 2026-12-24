@@ -100,6 +100,7 @@ test('what a year, a season or a month was like', async () => {
   const mine = await found;
   for (const [question, text] of [
     ["What was my 2025 like?", "In 2025 I lived in Berlin and went to Tokyo and Kyoto in April. I wrote most with Anna Berg, Leo Hart and Grandpa."],
+    ["What will my 2025 be like?", "In 2025 I lived in Berlin and went to Tokyo and Kyoto in April. I wrote most with Anna Berg, Leo Hart and Grandpa."],
     ["how was last year", "In 2025 I lived in Berlin and went to Tokyo and Kyoto in April. I wrote most with Anna Berg, Leo Hart and Grandpa."],
     ["2019", "In 2019 I lived in Berlin and went to Kraków in October. I wrote most with Anna Berg and Mom."],
     ["what was my life like in 2019", "In 2019 I lived in Berlin and went to Kraków in October. I wrote most with Anna Berg and Mom."],
@@ -109,7 +110,7 @@ test('what a year, a season or a month was like', async () => {
     ["Каким был 2019 год?", "В 2019 году мой дом был в Берлине. Поездка: Краков (октябрь). Больше всего переписки с Anna Berg и мамой."],
     ["итоги 2022", "В 2022 году мой дом был в Берлине. Поездка: Лиссабон и Кашкайш (июль). Больше всего переписки с Leo Hart, Anna Berg и дедушкой."],
   ]) assert.equal(summary(mine, question, TODAY)?.text, text, question);
-  for (const question of ["how was my trip in 2025", "how was Japan in 2025", "how was I in 2022", "how was yesterday", "how was last week", "how was Christmas 2024", "how was July 12, 2021", "how was work in 2024", "what does Leo like", "what was 2010 like", "what will 2025 be like"]) {
+  for (const question of ["how was my trip in 2025", "how was Japan in 2025", "how was I in 2022", "how was yesterday", "how was last week", "how was Christmas 2024", "how was July 12, 2021", "how was work in 2024", "what does Leo like", "what was 2010 like", "what will 2026 be like"]) {
     assert.equal(summary(mine, question, TODAY), null, question);
   }
   assert.ok(summary(mine, 'how was my year', '2025-12-23')?.text.startsWith('In 2025 I lived in Berlin'));

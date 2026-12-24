@@ -70,10 +70,10 @@ export type Reply =
    * `sure`: from my own words and marks, so the phone's AI doesn't write over it; `titles`: it counts the books and
    * shows with no date too, so no card about them follows. `fair`: how often
    * such a guess was right before; `open`: the page with the rest of my year ahead. */
-  | { kind: 'answer'; say: string; from: From; lines: Entry[]; rest: Entry[]; full?: string; tell?: string; sure?: true; titles?: true; fair?: string; open?: 'ahead' }
+  | { kind: 'answer'; say: string; from: From; lines: Entry[]; rest: Entry[]; full?: string; tell?: string; sure?: true; titles?: true; fair?: string; open?: 'ahead'; /** the phone's own AI put it into words */ worded?: true }
   /** nothing close enough: "I don't know yet", why, and what came close. `tell`: as above. `plan`: a day or a month with
-   * nothing written down for it yet, to start a note with. */
-  | { kind: 'unknown'; why: string; rest: Entry[]; tell?: string; sure?: true; plan?: string }
+   * nothing written down for it yet, to start a note with. `more`: there is too little of my past here, and more can be added. */
+  | { kind: 'unknown'; why: string; rest: Entry[]; tell?: string; sure?: true; plan?: string; more?: true }
   /** words that may mean someone is in danger (danger.ts): how to reach a person now, and nothing beside it. `call` are
    * my people with a number I typed, the ones I chose first; `near` are people I could write to when no one has one */
   | { kind: 'help'; call: { name: string; number: string }[]; near: string[] }

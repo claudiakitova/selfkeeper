@@ -6,6 +6,7 @@ import { type Href } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
+import { MODEL_NAME } from '../../../modules/on-device-model';
 import type { Entry } from '../../core/ask.ts';
 import { when } from '../../core/dates.ts';
 import { fromWords, type Quote, type Reply } from '../../core/lead.ts';
@@ -39,6 +40,7 @@ export function ReplyCard({ reply, lang, tell }: { reply: Exclude<Reply, { kind:
             </>
           )}
           {tell ? <TellField tell={tell} lang={lang} kept={kept} onKept={() => setKept(true)} /> : null}
+          {reply.more ? <Button title={say.add} icon="download" kind="quiet" onPress={() => goTo('/more')} /> : null}
           {reply.plan ? <Button title={say.plan} icon="note" kind="quiet" onPress={() => goTo({ pathname: '/note', params: { date: reply.plan } })} /> : null}
         </Card>
         {!kept && reply.rest.length ? <Near entries={reply.rest} lang={lang} /> : null}
@@ -52,7 +54,7 @@ export function ReplyCard({ reply, lang, tell }: { reply: Exclude<Reply, { kind:
           {reply.say}
         </T>
         <T kind="small" soft>
-          {reply.fair ? `${fromWords(reply.from, lang === 'ru')}, ${reply.fair}` : fromWords(reply.from, lang === 'ru')}
+          {`${fromWords(reply.from, lang === 'ru')}${reply.fair ? `, ${reply.fair}` : ''}${reply.worded ? `. ${say.worded(MODEL_NAME)}` : ''}`}
         </T>
         {reply.lines.length ? (
           <View style={{ marginHorizontal: -16 }}>

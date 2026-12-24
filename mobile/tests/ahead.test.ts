@@ -6,8 +6,8 @@ import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
 import {
-  aroundWords, bigWords, cameTrue, chanceWords, fairWords, guessingDay, guessWords, howMany, keep, keptFor, lookAhead, monthAhead,
-  plainNumber, soFar, stayed, yearAhead, yearShown, yearsToShow, type Guess,
+  aroundWords, bigWords, cameTrue, chanceWords, fairWords, guessingDay, guessWords, howMany, keep, keptFor, likeWords, lookAhead,
+  lowWords, monthAhead, plainNumber, soFar, stayed, stayedWords, yearAhead, yearShown, yearsToShow, type Guess,
 } from '../src/core/ahead.ts';
 import { buildLife, type Life } from '../src/core/life.ts';
 import { mineKey, withMine } from '../src/core/mine.ts';
@@ -78,6 +78,20 @@ test('a few letters after my chats end do not make those months whole', () => {
   assert.equal(ahead.from, '2023-12');
   assert.ok(find(ahead.guesses, 'least', 'sent')!.n > 400);
   assert.equal(cameTrue({ kind: 'least', what: 'sent', at: '2024-01', n: 400, score: { right: 9, of: 10 } }, life, f, '2024-03-05'), null);
+});
+
+test('what stands beside a chance: how it went with people like them, and what a low one means', () => {
+  assert.equal(likeWords({ right: 10, of: 21 }), 'people I wrote with this often stayed about 5 times in 10');
+  assert.equal(likeWords({ right: 3, of: 4 }), 'people I wrote with this often stayed 3 of 4 times');
+  assert.equal(likeWords({ right: 397, of: 4393 }), 'people I wrote with this often stayed about 1 time in 10');
+  assert.equal(likeWords({ right: 257, of: 268 }), 'people I wrote with this often stayed nearly every time');
+  assert.equal(likeWords(undefined), ''); // kept before the app counted it
+  assert.equal(stayedWords({ right: 288, of: 321 }), 'about 9 in 10 people stayed that long');
+  const list = (low: number, monthly?: number) => lowWords({ people: [{ name: 'Ann Lee', chance: 0.96 }, { name: 'Cat Ray', chance: low }], score: { right: 9, of: 10 }, monthly });
+  assert.equal(list(0.44, 0.96), 'A low number means we write less often, not that someone matters less. People I write with every month are at 96%.');
+  assert.equal(list(0.44), 'A low number means we write less often, not that someone matters less.');
+  assert.equal(list(0.6, 0.65), 'A low number means we write less often, not that someone matters less.');
+  assert.equal(list(0.7, 0.96), null);
 });
 
 test('people who come and go get a lower chance than the ones who stay', () => {

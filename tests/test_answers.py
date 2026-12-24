@@ -135,6 +135,7 @@ class Answers(unittest.TestCase):
         from then first behind it. A day, a holiday, a trip or a person is another question."""
         said = {
             "What was my 2025 like?": "In 2025 I lived in Berlin and went to Tokyo and Kyoto in April. I wrote most with Anna Berg, Leo Hart and Grandpa.",
+            "What will my 2025 be like?": "In 2025 I lived in Berlin and went to Tokyo and Kyoto in April. I wrote most with Anna Berg, Leo Hart and Grandpa.",
             "how was last year": "In 2025 I lived in Berlin and went to Tokyo and Kyoto in April. I wrote most with Anna Berg, Leo Hart and Grandpa.",
             "2019": "In 2019 I lived in Berlin and went to Kraków in October. I wrote most with Anna Berg and Mom.",
             "what was my life like in 2019": "In 2019 I lived in Berlin and went to Kraków in October. I wrote most with Anna Berg and Mom.",
@@ -147,7 +148,7 @@ class Answers(unittest.TestCase):
         for question, text in said.items():
             self.assertEqual(self.summary(question), text, question)
         for question in ("how was my trip in 2025", "how was Japan in 2025", "how was I in 2022", "how was yesterday", "how was last week",
-                         "how was Christmas 2024", "how was July 12, 2021", "how was work in 2024", "what does Leo like", "what was 2010 like", "what will 2025 be like"):
+                         "how was Christmas 2024", "how was July 12, 2021", "how was work in 2024", "what does Leo like", "what was 2010 like", "what will 2026 be like"):
             self.assertIsNone(self.summary(question), question)
         behind = ask.summary(self.found, "what was 2019 like", TODAY)["records"]
         self.assertEqual([(record["kind"], record["day"]) for record in behind[:4]],

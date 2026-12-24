@@ -193,7 +193,7 @@ export default function Ask() {
       if (first.kind === 'answer' && first.from === 'guess' && (await modelStatus()) === 'ready') {
         show({ writing: true });
         const better = await lively(first.say, writeOnPhone);
-        const said = better ? { ...first, say: better, full: first.say } : first;
+        const said = better ? { ...first, say: better, full: first.say, worded: true as const } : first;
         show({ result: matches, reply: said, undated, writing: false });
         announce(said.say);
         return;

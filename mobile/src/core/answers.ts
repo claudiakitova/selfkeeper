@@ -2141,7 +2141,7 @@ const onThisDay: Shape = (found, reading) => {
 const WHOLE = 'look looks looked sum summed summary summarize summarise recap review overview wrap wrapped life describe remind know story whole far turn turned treat treated please'.split(' ');
 const WHOLE_RU = ['прош', 'проход', 'расскаж', 'покаж', 'опиш', 'напомн', 'итог', 'сводк', 'подвед', 'обзор', 'жизн', 'сложил', 'весь', 'цел'];
 const WHOLE_ASKED =
-  "\\bwhat(?:['’]?s|\\s+(?:is|was|were|did|does|do|has|had))\\b.*\\blike\\b|\\bhow(?:['’]?s|\\s+(?:is|was|were|did|does|has|had))\\b(?!\\s+i\\b)|" +
+  "\\bwhat(?:['’]?s|\\s+(?:is|was|were|did|does|do|has|had|will))\\b.*\\blike\\b|\\bhow(?:['’]?s|\\s+(?:is|was|were|did|does|has|had))\\b(?!\\s+i\\b)|" +
   '\\b(?:tell|show|give|remind)\\s+me\\b|\\bdescribe\\b|\\b(?:sum(?:med)?\\s+up|summary|summari[sz]e|recap|review|overview|wrap\\s+up|wrapped)\\b';
 const WHOLE_ASKED_RU = `${RB}(?:как(?:им|ой|ая|ое|ими)\\s+(?:${L}+\\s+)?(?:был[аои]?|оказал${L}*)|каков${L}*|как\\s+(?:${L}+\\s+)?(?:прош|проход|сложил)|расскаж|покаж|опиш|напомн|итог|сводк|подвед|обзор)`;
 /** A question with none of these is only a time: "2026", "my 2026", "summer 2022", "мой 2019 год". */

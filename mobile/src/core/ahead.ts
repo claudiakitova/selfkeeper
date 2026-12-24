@@ -42,8 +42,9 @@ export type Guess = Told &
     | { kind: 'eve'; at: string; n: number }
     | { kind: 'eveWith'; at: string; who: string[] }
   );
-/** Someone I write with now, and the chance that we still write at the end of the year. */
-export type Stays = { name: string; chance: number };
+/** Someone I write with now, and the chance that we still write at the end of the year. `like` is what it rests on: how
+ * often it was so with people I had written with in as many months. */
+export type Stays = { name: string; chance: number; like?: Fair };
 export type Ahead = {
   /** "2027" */
   year: string;
@@ -52,7 +53,9 @@ export type Ahead = {
   /** the last whole month of my chats, which the guesses start from; null without chats */
   from: string | null;
   guesses: Guess[];
-  stay: { people: Stays[]; score: Fair } | null;
+  /** `all`: how often anyone I wrote with was still there that much later. `monthly`: the chance of someone I write with
+   * every month. Guesses kept before Dec 24, 2026 have neither. */
+  stay: { people: Stays[]; score: Fair; all?: Fair; monthly?: number } | null;
 };
 type FilesRead = Pick<FileLife, 'sent' | 'steps' | 'replies'>;
 type LifeRead = Pick<Life, 'months' | 'people'>;
@@ -68,6 +71,7 @@ const STEP_DAYS = 20; // a month counts for steps with this many days
 const ord = (month: string): number => Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1;
 const monthOf = (n: number): string => `${Math.floor(n / 12)}-${String((n % 12) + 1).padStart(2, '0')}`;
 const sum = (list: readonly number[]): number => list.reduce((all, n) => all + n, 0);
+const hundredths = (n: number): number => Math.round(n * 100) / 100;
 const right = (tries: boolean[]): Fair => ({ right: tries.filter(Boolean).length, of: tries.length });
 export const holds = ({ right: r, of }: Fair, least = SHOWN): boolean => of >= LEAST_TRIES && r / of >= least;
 
@@ -317,9 +321,9 @@ function staying({ from, months }: Talk, year: string, speaks: (name: string) =>
   const all = together(months.slice(-12));
   const people = now(last)
     .filter(([name]) => speaks(name))
-    .map(([name, often]) => ({ name, chance: Math.round(chance(often) * 100) / 100 }))
+    .map(([name, often]) => ({ name, chance: hundredths(chance(often)), like: { right: yes[step(often)], of: of[step(often)] } }))
     .sort((a, b) => b.chance - a.chance || (all.get(b.name) ?? 0) - (all.get(a.name) ?? 0));
-  return people.length ? { people, score } : null;
+  return people.length ? { people, score, all: { right: sum(yes), of: sum(of) }, monthly: hundredths(chance(12)) } : null;
 }
 
 // ---------- New Year ----------
@@ -538,6 +542,30 @@ export const aroundWords = (at: string, year: string): string => `Around ${month
 export const outOfTen = ({ right: r, of }: Fair): number => Math.round((r / of) * 10);
 export const fairWords = (score: Fair, yearly = false): string =>
   yearly ? `Right in ${score.right} of my last ${score.of} years` : outOfTen(score) === 10 ? 'Right nearly every time' : `Right about ${outOfTen(score)} times in 10`;
+
+/** What a chance about someone rests on. "Right 9 times in 10" would say little here: when nearly everyone stays, a yes to
+ * everyone is right as often. This says how it went with the people the chance was counted from. */
+export function likeWords(like?: Fair): string {
+  if (!like?.of) return '';
+  const n = outOfTen(like);
+  const often = like.of < LEAST_TRIES ? `stayed ${like.right} of ${like.of} times` : n === 10 ? 'stayed nearly every time' : n === 0 ? 'hardly ever stayed' : `stayed about ${n} ${n === 1 ? 'time' : 'times'} in 10`;
+  return `people I wrote with this often ${often}`;
+}
+/** The same for all of them: how many of the people I wrote with were still there that much later. */
+export function stayedWords(all?: Fair): string {
+  if (!all?.of) return '';
+  const n = outOfTen(all);
+  return `${n === 10 ? 'nearly everyone' : n === 0 ? 'hardly anyone' : `about ${n} in 10 people`} stayed that long`;
+}
+/** What a low number on the list means, and what moves it: the number of the ones I write with every month. */
+export function lowWords({ people, monthly = 0 }: NonNullable<Ahead['stay']>): string | null {
+  const low = Math.min(...people.map(({ chance }) => chance));
+  if (low >= 0.65) return null;
+  const every = monthly >= low + 0.1 ? ` People I write with every month are at ${Math.round(monthly * 100)}%.` : '';
+  return `A low number means we write less often, not that someone matters less.${every}`;
+}
+/** What the guesses need, for a life that is too short here (counted Dec 23, 2026, on a made-up life cut to its last years). */
+export const NEEDED = 'Two years of chats or steps are enough for the first guesses, and three to four years of chats for who I’ll still be writing to.';
 
 /** What a chance means, said gently: it is about a habit, never about how much someone matters. */
 export const chanceWords = (chance: number): string => (chance >= 0.9 ? 'almost surely' : chance >= 0.65 ? 'likely' : chance >= 0.4 ? 'could go either way' : 'if one of us writes first');

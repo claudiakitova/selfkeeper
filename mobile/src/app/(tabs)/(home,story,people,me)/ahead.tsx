@@ -10,7 +10,7 @@ import { View } from 'react-native';
 
 import {
   aroundWords, bigWords, called, cameTrue, chanceWords, COUNTED, fairWords, guessingDay, guessWords, howMany, keptFor, keptWords,
-  lookAhead, outOfTen, soFar, stayed, yearAhead, yearShown, yearsToShow, type Ahead, type Fair, type Guess, type What,
+  lookAhead, lowWords, NEEDED, outOfTen, soFar, stayed, stayedWords, yearAhead, yearShown, yearsToShow, type Ahead, type Fair, type Guess, type What,
 } from '../../../core/ahead.ts';
 import { MONTH_NAMES, SHORT, monthTitle, thousands, when } from '../../../core/dates.ts';
 import { mineKey } from '../../../core/mine.ts';
@@ -49,7 +49,7 @@ export default function MyYearAhead() {
         <Card>
           <T kind="subheading">Not enough to guess from yet</T>
           <T kind="small" soft>
-            My digital self guesses from my own past: about two years of chats is a good start. Photos and steps help too.
+            {`My digital self guesses from my own past. ${NEEDED}`}
           </T>
           <Button title="Add to my digital self" icon="download" onPress={() => goTo('/more')} />
         </Card>
@@ -58,6 +58,8 @@ export default function MyYearAhead() {
   }
   const came = (guess: Guess) => (kept ? cameTrue(guess, life, files, day) : null);
   const people = ahead.stay?.people ?? [];
+  const low = ahead.stay && people.length ? lowWords(ahead.stay) : null;
+  const before = stayedWords(ahead.stay?.all);
   const about = Math.round(people.reduce((sum, { chance }) => sum + chance, 0));
   const dates = ahead.guesses.filter((g) => g.kind === 'round').sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
   const eve = ahead.guesses.filter((g) => g.kind === 'eve' || g.kind === 'eveWith');
@@ -105,7 +107,7 @@ export default function MyYearAhead() {
           <T kind="heading" header>{`Who will I still be writing to at the end of ${year}?`}</T>
           <View>
             <Big>{`${about} of ${people.length}`}</Big>
-            <T kind="small">{`I write with ${people.length === 1 ? 'one person' : `${people.length} people`} now. Guesses like these: ${fairWords(ahead.stay.score).toLowerCase()}.`}</T>
+            <T kind="small">{`I write with ${people.length === 1 ? 'one person' : `${people.length} people`} now.${before ? ` In my past, ${before}.` : ''}`}</T>
           </View>
           {(all ? people : people.slice(0, FIRST)).map(({ name, chance }) => {
             const was = kept ? stayed(name, year, life, day) : null;
@@ -122,12 +124,10 @@ export default function MyYearAhead() {
             );
           })}
           {people.length > FIRST ? <Button title={all ? 'Show fewer' : `Show all ${people.length}`} kind="quiet" onPress={() => setAll(!all)} /> : null}
-          {people.some(({ chance }) => chance < 0.65) ? (
-            <T kind="tiny" soft>
-              A low number means we write less often, not that someone matters less. One message changes it.
-            </T>
-          ) : null}
+          {low ? <T kind="tiny" soft>{low}</T> : null}
         </Card>
+      ) : ahead.from && !kept ? (
+        <T kind="small" soft>{`Who I'll still be writing to at the end of ${year} takes three to four years of chats to guess.`}</T>
       ) : null}
 
       {dates.length ? <Section>{`Dates in my ${year}`}</Section> : null}
@@ -161,6 +161,9 @@ export default function MyYearAhead() {
       <Fold icon="info" tint="plain" title="How it guesses" detail="Plain counting, on this phone">
         <T kind="small" soft>
           It goes back to earlier months of my life and makes the same guess, knowing only what came before. Then it counts how often it was right. A guess that was seldom right isn&apos;t shown.
+        </T>
+        <T kind="small" soft>
+          For people it counts how often I was still writing, that much later, with someone I had written with in as many months of a year.
         </T>
         <T kind="small" soft>
           It knows my habits, not my plans or why things change. It doesn&apos;t guess about health or moods, and it leaves out anyone I keep out of Today.

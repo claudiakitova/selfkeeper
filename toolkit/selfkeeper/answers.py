@@ -2220,7 +2220,7 @@ def on_this_day(found, reading):
 WHOLE = {"look", "looks", "looked", "sum", "summed", "summary", "summarize", "summarise", "recap", "review", "overview", "wrap", "wrapped",
          "life", "describe", "remind", "know", "story", "whole", "far", "turn", "turned", "treat", "treated", "please"}
 WHOLE_RU = ("прош", "проход", "расскаж", "покаж", "опиш", "напомн", "итог", "сводк", "подвед", "обзор", "жизн", "сложил", "весь", "цел")
-WHOLE_ASKED = re.compile(r"\bwhat(?:['’]?s|\s+(?:is|was|were|did|does|do|has|had))\b.*\blike\b|"
+WHOLE_ASKED = re.compile(r"\bwhat(?:['’]?s|\s+(?:is|was|were|did|does|do|has|had|will))\b.*\blike\b|"
                          r"\bhow(?:['’]?s|\s+(?:is|was|were|did|does|has|had))\b(?!\s+i\b)|"
                          r"\b(?:tell|show|give|remind)\s+me\b|\bdescribe\b|"
                          r"\b(?:sum(?:med)?\s+up|summary|summari[sz]e|recap|review|overview|wrap\s+up|wrapped)\b")

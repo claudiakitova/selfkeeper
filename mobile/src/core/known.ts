@@ -191,7 +191,7 @@ export function atOnce(given: string, life: LeadLife, marks: Marks, own: () => E
     const age = Number(year) - Number(born);
     return answered(russian ? `Год моего рождения: ${born}. В ${year} году мне исполняется ${many(age, 'год', 'года', 'лет')}.` : `I was born in ${born}. I turn ${age} in ${year}.`, 'mine');
   }
-  if (FORGOT.test(text)) {
+  if (asksForgotten(text)) {
     const line = forgotten(life, marks, own());
     if (line) return answered(phrase(line, russian), 'mine', [], []);
     return unknown(russian ? 'Здесь пока слишком мало моих слов.' : 'There are too few words of mine here yet.');
@@ -347,7 +347,8 @@ const FORGET_YEARS = 1; // a line this old, before the end of my data, may be fo
 export type Told = { from: number; lines: Set<string> };
 
 /** Whether a question asks for something I forgot: asked again, it gets another line. */
-export const asksForgotten = (given: string) => FORGOT.test(given.trim());
+/** Asks for something I may have forgotten, not for a guess: «Предскажи что-нибудь обо мне» is future.ts's. */
+export const asksForgotten = (given: string) => FORGOT.test(given.trim()) && !/предска|погада|угада|прогноз/iu.test(given);
 
 /** One line of my own from well before now that I may have forgotten: another each time I ask, until every one was told
  * (without `life.told`, another each day). Never about someone who has died or that I keep out of Today, never from a
