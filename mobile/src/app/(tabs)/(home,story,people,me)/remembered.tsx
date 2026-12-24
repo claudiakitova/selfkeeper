@@ -49,7 +49,7 @@ export default function Remembered() {
 
   return (
     <Screen padTop={false}>
-      <T soft>For someone who is no longer here. Their words and photos stay. Selfkeeper never suggests writing to them, and guesses nothing about them.</T>
+      <T soft>For someone who is no longer here. Their words and photos stay. Selfkeeper never suggests writing to them, and never brings up their birthday.</T>
       {kept.length ? (
         <Group>
           {kept.map((name, i) => (

@@ -12,8 +12,7 @@ import { buildLife, countList } from '../src/core/life.ts';
 import { endsLine, keptKinds } from '../src/core/me.ts';
 import { holdings } from '../src/core/newer.ts';
 import {
-  calendarDays, calendarTogether, contactsKept, dueSoon, healthDays, healthFrom, healthTogether, hoursWords, lastBirthday, lastNight, nextPlans, NO_HEALTH, remindersDone, remindersFrom, remindersTogether,
-  withPhone, workoutWords, type Health, type PhoneEvent, type RawEvent,
+  calendarDays, calendarTogether, contactsKept, dueSoon, eventsAhead, healthDays, healthFrom, healthTogether, hoursWords, lastBirthday, lastNight, nextPlans, NO_HEALTH, remindersDone, remindersFrom, remindersTogether, withPhone, workoutWords, type Health, type PhoneEvent, type RawEvent,
 } from '../src/core/phone.ts';
 import { birthdayFor, birthdayLine, birthdaysFound } from '../src/core/person.ts';
 import { alsoIn } from '../src/core/progress.ts';
@@ -243,6 +242,12 @@ test('a reminder is on the day I ticked it off, and what is due is next beside m
   assert.equal(nextPlans(dueSoon([{ title: 'Call Anna', at: at(TODAY), allDay: false }], now), now, { 'person:Anna Berg:gone': 'yes' }, clock).plans.length, 0);
 });
 
+test('what my calendar has after today, for My 2027', () => {
+  const at = (day: string, title: string, repeats = false) => ({ calendar: 'home', title, from: new Date(`${day}T10:00:00`).getTime(), until: new Date(`${day}T11:00:00`).getTime(), allDay: false, repeats });
+  const ahead = eventsAhead([at('2027-05-20', 'Concert'), at('2027-02-01', '  Dentist '), at('2027-02-01', 'dentist'), at('2027-01-04', 'Standup', true), at(TODAY, 'Today'), at('2020-01-01', 'Long ago'), at('2027-03-03', ' ')], TODAY);
+  assert.deepEqual(ahead, [['2027-02-01', 'Dentist', 'home'], ['2027-05-20', 'Concert', 'home']], 'each once, nothing that comes every week, nothing that is over');
+});
+
 test('from my contacts: the last day a birthday came around, and only people I have messages with', () => {
   assert.equal(lastBirthday(12, 24, TODAY), '2025-12-24');
   assert.equal(lastBirthday(12, 23, TODAY), TODAY);
@@ -257,7 +262,8 @@ test('from my contacts: the last day a birthday came around, and only people I h
     ],
     TODAY,
   );
-  assert.deepEqual(contacts, [['Anna Berg', '2025-12-30', ['+49 30 1234567']], ['Maria del Mar Ruiz', '2026-05-04', []], ['Dentist', '2026-01-01', ['030 555']]]);
+  // with the year they were born, when the contact has it
+  assert.deepEqual(contacts, [['Anna Berg', '2025-12-30', ['+49 30 1234567'], 1990], ['Maria del Mar Ruiz', '2026-05-04', []], ['Dentist', '2026-01-01', ['030 555'], 1960]]);
 
   const files = new FileLife();
   for (const name of ['anna berg', 'Maria del Mar Ruiz']) files.message('2026-12-01', name, true);

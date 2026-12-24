@@ -87,7 +87,8 @@ export default function Ask() {
 
 function AskPage() {
   const given = useLocalSearchParams<{ q?: string; listen?: string; reply?: string; say?: string; first?: string }>();
-  const { life, files, ends, notes, photos, source, me, myNameTyped, mine, setMine, saveNote, opens } = useLife();
+  const { life, files, ends, notes, photos, source, me, myNameTyped, mine, setMine, saveNote, opens, homes, phone } = useLife();
+  const events = source === 'sample' ? undefined : phone.ahead; // what is still to come in my calendar
   const insets = useSafeAreaInsets();
   useHideTabBar(); // the field at the bottom takes the tab bar's place
 
@@ -105,13 +106,13 @@ function AskPage() {
   const leadLife = useMemo<LeadLife | null>(() => {
     if (!life) return null;
     const name = source === 'sample' ? SAMPLE_PERSON : myName(myNameTyped ? [myNameTyped] : me, files.me);
-    return { ...lifeToAsk({ life, files, notes, mine, today, name, records: sharedRecords(files, life, notes), pairs: replies, guessFrom: guessingDay(today, source === 'sample', life.people), ends, placeOf: (id) => photos.get(id)?.place }), told: TOLD, android };
-  }, [life, files, ends, notes, photos, mine, today, replies, source, me, myNameTyped]);
+    return { ...lifeToAsk({ life, files, notes, mine, today, name, records: sharedRecords(files, life, notes), pairs: replies, guessFrom: guessingDay(today, source === 'sample', life.people), ends, homes, events, placeOf: (id) => photos.get(id)?.place }), told: TOLD, android };
+  }, [life, files, ends, notes, photos, mine, homes, events, today, replies, source, me, myNameTyped]);
   const found = leadLife?.found ?? NONE;
   const tries = useMemo(
     () => {
       if (!life) return [];
-      const ahead = leadLife?.guessed ? futureQuestion(leadLife.guessed(), opens, !!leadLife.surprised?.().length) : null; // one about what comes next
+      const ahead = leadLife?.toCome ? futureQuestion(leadLife.toCome(), opens) : null; // one about what comes next
       return [...examples(life, source === 'sample' ? 'When did I meet Leo?' : undefined, found, marks), ...(ahead ? [ahead] : [])];
     },
     [life, source, found, marks, leadLife, opens],
@@ -323,10 +324,10 @@ function AskPage() {
     if (lastAsked && first?.kind === 'answer' && first.offer) {
       // "What can I ask?": the questions this life has an answer to, without the ones I asked already
       const done = new Set(asked.map((one) => one.question));
-      const all = langOf(lastAsked.question) === 'ru' ? toTryInRussian(tries, leadLife?.guessed ? futureQuestions(leadLife.guessed(), true, !!leadLife.surprised?.().length) : []) : tries;
+      const all = langOf(lastAsked.question) === 'ru' ? toTryInRussian(tries, leadLife?.toCome ? futureQuestions(leadLife.toCome(), true) : []) : tries;
       return all.filter((one) => !done.has(one));
     }
-    if (lastAsked && first?.kind === 'answer' && first.from === 'guess' && leadLife?.guessed) return afterGuess(lastAsked.question, leadLife.guessed(), today, asked.map((one) => one.question), !!leadLife.surprised?.().length);
+    if (lastAsked && first?.kind === 'answer' && first.from === 'guess' && leadLife?.toCome) return afterGuess(lastAsked.question, leadLife.toCome(), today, asked.map((one) => one.question));
     if (!lastAsked || first?.kind === 'held' || first?.kind === 'help' || first?.kind === 'unknown' || (first?.kind === 'answer' && first.sure)) return [];
     return followUps(found, lastAsked, marks, today);
   }, [found, lastAsked, marks, leadLife, today, asked, tries]);

@@ -4,7 +4,7 @@
 
 import { monthNumber, outOfTouch, timesIn, type Marks } from './ask.ts';
 import { careOf } from './chapters.ts';
-import { addDays, count, joined, MONTH_NAMES, monthTitle, thousands } from './dates.ts';
+import { addDays, count, joined, MONTH_NAMES, monthsNamed, monthTitle, thousands } from './dates.ts';
 import { myBirthYear } from './known.ts';
 import { OWN, type LeadLife, type Reply } from './lead.ts';
 import type { Person } from './life.ts';
@@ -296,7 +296,7 @@ function eachYear(said: string, tools: Tools): Reply | null {
     return { ...answered(`${went}${people.length ? ` Больше всего переписки с ${ru.inWords(people.map((name) => ru.personRu(calls(name), 2)))}.` : ''}`), lines } as Reply;
   }
   const name = upper(when);
-  const called = at >= 0 ? `${name}s` : `${when}s`;
+  const called = at >= 0 ? monthsNamed(name) : `${when}s`;
   const went = trips.length ? `I was on a trip in ${away} of the ${years.length} ${called} here: ${joined(where)}.` : `I took no trip in the ${years.length} ${called} here${homes.length ? `; home was ${joined(homes.slice(-2))}` : ''}.`;
   return { ...answered(`${went}${people.length ? ` I wrote most with ${joined(people.map(calls))}.` : ''}`), lines } as Reply;
 }

@@ -1,22 +1,22 @@
-// The months my digital self didn't see coming (src/core/surprise.ts): many more photos, messages or steps than in any of
-// the twelve months before, never fewer, never a time that may have been a hard one, and the question that asks for them.
+// My most unusual months (src/core/surprise.ts): many more photos, messages or steps than in any of the twelve months
+// before, never fewer, never a time that may have been a hard one, and the question that asks for them.
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
-import { guessingDay, lookAhead } from '../src/core/ahead.ts';
+import { guessingDay } from '../src/core/ahead.ts';
 import { records } from '../src/core/ask.ts';
-import { firstAnswer, lifeToAsk } from '../src/core/asked.ts';
-import { futureQuestions, withAhead } from '../src/core/future.ts';
+import { firstAnswer, lifeToAsk, toCome, type Asks } from '../src/core/asked.ts';
+import { futureQuestions } from '../src/core/future.ts';
 import type { Reply } from '../src/core/lead.ts';
 import { buildLife, type Life } from '../src/core/life.ts';
 import { mineKey, type Mine } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
 import type { FileLife } from '../src/core/readers.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
-import { asksSurprise, hardMonth, holdUp, lately, muchWords, surprises, told, underIt } from '../src/core/surprise.ts';
+import { asksSurprise, hardMonth, holdUp, surprises, told } from '../src/core/surprise.ts';
 import { pairs } from '../src/core/twin.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
@@ -49,10 +49,7 @@ test("Irene's months, each with where she was", () => {
   const all = surprises(irene, files, {}, from);
   assert.deepEqual(all.map(({ month }) => month), ['2021-08', '2025-04', '2026-05', '2023-05']);
   assert.equal(told(all[1], irene.people), "I took 27 photos, and it's usually 2. I walked 9,515 steps a day, and it's usually 6,553. I was in Tokyo and Kyoto.");
-  // on My year ahead: only the last twelve months
-  const [may, ...rest] = lately(irene, files, {}, from);
-  assert.equal(rest.length, 0);
-  assert.equal(`${muchWords(may.much[0])}. ${underIt(may, irene.people)}`, "21 photos. It's usually 2. I was in Kraków.");
+  assert.equal(told(all[2], irene.people), "I took 21 photos, and it's usually 2. I was in Kraków.");
 });
 
 test('a service that only begins here is no surprise', () => {
@@ -136,23 +133,22 @@ test('one month is held against the year before it, and a hard one is left to th
   assert.equal(held({ '2025-06': { photos: 90 } }, '2025-06', { [mineKey.care('2025-06')]: 'yes' }), null);
 });
 
-test('it is offered when there is such a month, first of all with photos alone', async () => {
-  const unseen = "What didn't you see coming?";
-  const { life } = lived(24, { '2025-06': { photos: 90 } });
-  const alone = { ...life, people: [], months: new Map([...life.months].map(([month, view]) => [month, { ...view, talk: [] }])) } as unknown as Life;
-  const none = { sent: new Map(), steps: new Map(), replies: [], moods: [], said: [], me: [] } as unknown as FileLife;
-  const ahead = lookAhead(alone, none, {}, '2026-01-05');
-  assert.equal(ahead.from, null);
-  assert.equal(futureQuestions(ahead, false, surprises(alone, none, {}, '2026-01-05').length > 0)[0], unseen);
-  // and when there is nothing else to say yet
-  assert.deepEqual(withAhead(['a', 'b', 'c'], { ...ahead, guesses: [], stay: null }, 5, true), ['a', 'b', unseen]);
-  assert.deepEqual(withAhead(['a', 'b', 'c'], { ...ahead, guesses: [], stay: null }, 5, false), ['a', 'b', 'c']);
-  // with chats it is one of the questions, and never without such a month
-  const mine = lookAhead(irene, files, {}, from);
-  assert.ok(futureQuestions(mine, false, true).indexOf(unseen) > 0);
-  assert.ok(!futureQuestions(mine).includes(unseen));
-  const at = lifeToAsk({ life: irene, files, notes: [], mine: {}, today: '2026-12-24', name: 'Irene Brooks', records: records(files, irene, []), pairs: pairs(files), guessFrom: from });
-  for (const question of [...futureQuestions(mine, false, true), ...futureQuestions(mine, true, true)]) assert.equal((await firstAnswer(question, at)).reply.kind, 'answer', question);
+test('it is offered when there is such a month, also with photos alone', async () => {
+  const unusual = 'What was my most unusual month?';
+  const none = { sent: new Map(), steps: new Map(), replies: [], moods: [], said: [], me: [], work: new Map() } as unknown as FileLife;
+  const alone = (not: Record<string, Said>) => {
+    const { life } = lived(24, not);
+    const photosOnly = { ...life, people: [], years: [], homes: new Map(), countryOf: () => undefined, months: new Map([...life.months].map(([month, view]) => [month, { ...view, talk: [], calendar: [], diary: [], kept: [] }])) } as unknown as Life;
+    return futureQuestions(toCome({ life: photosOnly, files: none, mine: {}, today: '2026-01-05' }, '2026-01-05'));
+  };
+  assert.deepEqual(alone({ '2025-06': { photos: 90 } }), [unusual]);
+  assert.deepEqual(alone({}), []);
+  // with chats it is one of the questions, and each of them has an answer
+  const known: Omit<Asks, 'records' | 'pairs' | 'name' | 'notes'> = { life: irene, files, mine: {}, today: '2026-12-24' };
+  const offered = futureQuestions(toCome(known, from));
+  assert.ok(offered.indexOf(unusual) > 0, offered.join());
+  const at = lifeToAsk({ ...known, notes: [], name: 'Irene Brooks', records: records(files, irene, []), pairs: pairs(files), guessFrom: from });
+  for (const question of [...offered, ...futureQuestions(toCome(known, from), true)]) assert.equal((await firstAnswer(question, at)).reply.kind, 'answer', question);
 });
 
 test('Ask tells the month and opens it', async () => {
@@ -160,11 +156,11 @@ test('Ask tells the month and opens it', async () => {
   const asked = async (question: string): Promise<Reply> => (await firstAnswer(question, at)).reply;
   const year = await asked('What surprised you about my 2026?');
   assert.ok(year.kind === 'answer' && year.see === '2026-05' && year.apart);
-  assert.equal(year.kind === 'answer' && year.say, "My digital self didn't see May 2026 coming. I took 21 photos, and it's usually 2. I was in Kraków.");
+  assert.equal(year.kind === 'answer' && year.say, "May 2026 stands out the most. I took 21 photos, and it's usually 2. I was in Kraków.");
   const ever = await asked('What was my most unusual month?');
-  assert.ok(ever.kind === 'answer' && ever.see === '2021-08' && /It didn't see April 2025 and May 2026 coming either\.$/.test(ever.say));
+  assert.ok(ever.kind === 'answer' && ever.see === '2021-08' && /^August 2021 stands out the most\. .* April 2025 and May 2026 stand out too\.$/.test(ever.say));
   const russian = await asked('Что тебя удивило в 2025 году?');
-  assert.equal(russian.kind === 'answer' && russian.say, 'Моя цифровая копия не ждала такого: апрель 2025. 27 фото, а обычно 2. 9 515 шагов в день, а обычно 6 553. Места: Токио, Киото.');
+  assert.equal(russian.kind === 'answer' && russian.say, 'Больше других выделяется апрель 2025. 27 фото, а обычно 2. 9 515 шагов в день, а обычно 6 553. Места: Токио, Киото.');
   // one month: like me or not, and one from my first year here can't be told
   const may = await asked('Was May like me?');
   assert.ok(may.kind === 'answer' && may.see === '2026-05');

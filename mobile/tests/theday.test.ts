@@ -503,11 +503,11 @@ test('a whole year: what it was like, and then a line of mine from it', async ()
   assert.equal(year.kind === 'answer' && year.see, '2025');
 });
 
-test('a month that is over gets no guess, and one to come does', async () => {
+test('a month that is over is told as it was, and one to come is no guess', async () => {
   const june = asker({ today: '2026-06-03' });
   assert.match(said(await june('Tell me about May 2026')), /^In May 2026 I lived in Berlin/u);
   assert.match(said(await june('Tell me about May 14, 2026')), /^On May 14, 2026 I wrote/u);
-  assert.match(said(await june('January 2027')), /^In January, /u);
+  assert.match(said(await june('January 2027')), /^I haven't written anything down for January 2027\. I took no trip in the \d Januarys here/u);
 });
 
 test('my record day, the days of the week and weekends, from the number of every day', async () => {
