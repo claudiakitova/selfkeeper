@@ -28,15 +28,15 @@ LISTING = Path(__file__).resolve().parents[2] / "mobile" / "store" / "listing.md
 # Names that are in none of Apple's headers and are fine all the same, with the reason. Anything else that isn't in a header is an error.
 # None of them is something the code asks for by name. Apple's compiler and linker write them into programs, so every app has some of them.
 FINE = {
-    "__memcpy_chk __memmove_chk __memset_chk __snprintf_chk __sprintf_chk __strcat_chk __strcpy_chk __strlcat_chk __strlcpy_chk __strncat_chk __strncpy_chk __vsnprintf_chk":
+    "__memcpy_chk __memmove_chk __memset_chk __strcat_chk __strcpy_chk __strlcat_chk __strlcpy_chk __strncat_chk __strncpy_chk":
         "memcpy and its like with a check of the length. Apple's headers (usr/include/secure) turn the plain ones into these",
     "__stack_chk_fail __stack_chk_guard __chkstk_darwin": "how clang notices that a function writes past its place in memory",
-    "_Unwind_Resume __cxa_atexit __objc_personality_v0": "errors and endings in C++ and Objective-C, from the published C++ ABI",
-    "dyld_stub_binder _tlv_bootstrap": "the linker's: finding a library's function at its first use, and a variable for each thread",
+    "__cxa_atexit __objc_personality_v0": "errors and endings in C++ and Objective-C, from the published C++ ABI",
+    "dyld_stub_binder": "the linker's: finds a library's function at its first use",
     "__udivti3 _availability_version_check": "clang's own small runtime: dividing 128-bit numbers, and the question \"is this macOS new enough?\" (@available)",
     "__CFConstantStringClassReference": "every constant text in Objective-C, @\"like this\", points to it",
-    "OBJC_EHTYPE_id objc_ehtype_vtable objc_begin_catch objc_end_catch objc_exception_rethrow": "what clang writes for @try and @catch in Objective-C",
-    "objc_alloc objc_retain objc_release objc_autorelease objc_autoreleasePoolPush objc_autoreleasePoolPop objc_loadWeakRetained objc_msgSendSuper2 _objc_empty_cache":
+    "OBJC_EHTYPE_id objc_ehtype_vtable": "what clang writes for @try and @catch in Objective-C",
+    "objc_alloc objc_retain objc_release objc_autorelease objc_autoreleasePoolPush objc_autoreleasePoolPop objc_loadWeakRetained objc_destroyWeak objc_msgSendSuper2 _objc_empty_cache":
         "what clang writes for [alloc], [retain], @autoreleasepool, weak variables, [super ...] and every class. In Clang's published description of ARC and Apple's published source of the runtime",
 }
 FINE = {name: why for names, why in FINE.items() for name in names.split()}
@@ -151,9 +151,12 @@ class App:
         if info.get("CFBundleSupportedPlatforms") != ["MacOSX"] or info.get("DTPlatformName") != "macosx" or not re.fullmatch(r"\d{4}", str(info.get("DTXcode"))):
             yield "Info.plist doesn't say it's made with Xcode for a Mac"
         yield from (f"{key} is {info.get(key)}, a beta" for key in ("DTXcodeBuild", "DTSDKBuild") if re.search(r"[a-z]$", str(info.get(key))))
-        made_with = [f"macosx{program.sdk[0]}.{program.sdk[1]}" for program in self.programs if program.path == self.main and program.sdk]
-        if made_with != [info.get("DTSDKName")]:
-            yield f"DTSDKName is {info.get('DTSDKName')}, and the main program is made with {made_with}"
+        # PyInstaller puts the SDK of Python's own library (12.1) into the main program, so that macOS treats both the same way. So it's older than
+        # DTSDKName, the one it's really made with. TestFlight wants Xcode 13 or later, and that one had 12.0.
+        sdk = next((program.sdk for program in self.programs if program.path == self.main), None)
+        stated = tuple(int(part) for part in re.findall(r"\d+", str(info.get("DTSDKName"))))
+        if not sdk or not (12, 0) <= sdk <= stated:
+            yield f"DTSDKName is {info.get('DTSDKName')}, and the main program says {sdk}"
 
     def has_an_icon_in_every_size(self):
         name = str(self.info.get("CFBundleIconFile") or "")
@@ -313,7 +316,7 @@ CHECKS = [App.says_what_apple_asks_for, App.has_an_icon_in_every_size, App.doesn
 def catches_every_fault():
     """A small app with everything wrong. Gives back the faults that weren't found."""
     faults = {  # the check, and what it has to say
-        App.says_what_apple_asks_for: ["no CFBundleVersion", "no DTXcode", "DTSDKBuild is 25F5042g", "needs at least 13.0", "the store page says", "the main program is made with"],
+        App.says_what_apple_asks_for: ["no CFBundleVersion", "no DTXcode", "DTSDKBuild is 25F5042g", "needs at least 13.0", "the store page says", "the main program says"],
         App.has_an_icon_in_every_size: ["no .icns icon"],
         App.doesnt_have_the_word_app_review_looks_for: ["Resources/list.txt", "archive.zip/inside.txt"],
         App.frameworks_are_laid_out_the_way_apple_wants: ["Versions/Current isn't a link", "Bad.framework/Bad isn't a link", "no CFBundleIdentifier"],
@@ -371,7 +374,7 @@ if __name__ == "__main__":
     for check in CHECKS:
         wrong = list(check(app))
         problems += len(wrong)
-        print(("NO   " if wrong else "yes  ") + check.__name__.replace("_", " ").replace("doesnt", "doesn't") + "".join(f"\n       {item}" for item in wrong), flush=True)
+        print(("NO   " if wrong else "yes  ") + check.__name__.replace("_", " ").replace("doesnt", "doesn't").replace("apple", "Apple").replace("macos", "macOS").replace("app review", "App Review") + "".join(f"\n       {item}" for item in wrong), flush=True)
     print("In none of Apple's headers, and fine:")
     for why in dict.fromkeys(FINE[name] for name in app.fine):
         print(f"       {', '.join(sorted(name for name in app.fine if FINE[name] == why))}: {why}")

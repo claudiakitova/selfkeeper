@@ -54,7 +54,7 @@ iconutil -c icns "$work/Selfkeeper.iconset" -o "$work/Selfkeeper.icns"
 
 # --- The apps ---
 version=$("$python" -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
-xcode=$(xcode-select -p)/../Info.plist
+xcode=($(xcodebuild -version | awk '/^Xcode/{split($2, n, "."); printf "%d%d%d ", n[1], n[2], n[3]} /^Build/{print $3}'))  # 26.6 is 2660
 sdk() { xcrun --sdk macosx "--show-sdk-$1"; }
 app() {  # name, bundle id, script, more options
   local name=$1 id=$2 script=$3 plist="dist/$1.app/Contents/Info.plist"; shift 3
@@ -78,8 +78,8 @@ app() {  # name, bundle id, script, more options
   put DTPlatformVersion "$(sdk platform-version)"
   put DTSDKName "macosx$(sdk version)"
   put DTSDKBuild "$(sdk build-version)"
-  put DTXcode "$(plutil -extract DTXcode raw "$xcode")"
-  put DTXcodeBuild "$(plutil -extract DTXcodeBuild raw "$xcode")"
+  put DTXcode "${xcode[0]}"
+  put DTXcodeBuild "${xcode[1]}"
   [ "$name" != Folders ] || put CFBundleDocumentTypes '[{"CFBundleTypeName":"Folder","CFBundleTypeRole":"Editor","LSItemContentTypes":["public.folder"]}]' json
   codesign --force --deep --sign - "dist/$name.app"
   codesign --force --sign - --entitlements "$here/entitlements.plist" "dist/$name.app"
