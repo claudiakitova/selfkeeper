@@ -190,6 +190,11 @@ function Held({ reply, lang }: { reply: Extract<Reply, { kind: 'held' }>; lang: 
   const [open, setOpen] = useState(Boolean(reply.open));
   return (
     <>
+      {reply.say ? (
+        <Card>
+          <T kind="heading">{reply.say}</T>
+        </Card>
+      ) : null}
       {reply.quote ? <QuoteCard quote={reply.quote} lang={lang} /> : null}
       {reply.note ? (
         <Card>
@@ -197,7 +202,7 @@ function Held({ reply, lang }: { reply: Extract<Reply, { kind: 'held' }>; lang: 
           <T kind="subheading">{reply.note}</T>
         </Card>
       ) : null}
-      {reply.open ? null : <Button title={say.good} icon="heart" onPress={() => goTo('/good' as Href)} />}
+      {reply.open || reply.say ? null : <Button title={say.good} icon="heart" onPress={() => goTo('/good' as Href)} />}
       {reply.writeTo.length ? (
         <>
           {reply.open ? null : <Button title={say.writeTo} kind="plain" icon="message" onPress={() => setOpen(!open)} />}
