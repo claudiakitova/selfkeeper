@@ -21,7 +21,8 @@ import { mineKey, said, saidUnder, type Mine } from './mine.ts';
 import { moodSaid, moodsOf } from './moods.ts';
 import { calledNames, phoneOf, theirWords, warmth } from './people.ts';
 import { theirDay, type TheirDay } from './theirday.ts';
-import type { Ahead } from './ahead.ts';
+import { aboutTheApp, asksForHelpNow } from './theapp.ts';
+import type { Ahead, KeptSoFar } from './ahead.ts';
 import { readSaid } from './said.ts';
 import type { Pair } from './twin.ts';
 import { kinOf, kinWords } from './kin.ts';
@@ -54,10 +55,19 @@ export type LeadLife = {
   guessed?: () => Ahead;
   /** what I was already told when I asked for something I forgot (known.ts: forgotten) */
   told?: Told;
+  /** the day the guesses start from, when it isn't today (ahead.ts: guessingDay) */
+  guessFrom?: string;
+  /** how the guesses I kept went so far (ahead.ts: keptSoFar), worked out when a question asks for it */
+  came?: () => KeptSoFar | null;
+  /** an Android phone, for the words about its backup (theapp.ts) */
+  android?: boolean;
 };
 
 /** Where the answer comes from, said in a small line under it. */
-export type From = 'note' | 'diary' | 'post' | 'mine' | 'chats' | 'counted' | 'trips' | 'calendar' | 'contacts' | 'work' | 'photos' | 'data' | 'guess';
+export type From = 'note' | 'diary' | 'post' | 'mine' | 'chats' | 'counted' | 'trips' | 'calendar' | 'contacts' | 'work' | 'photos' | 'data' | 'guess' | 'app';
+
+/** The pages an answer can open. */
+export type Page = 'ahead' | 'bet' | 'kept' | 'more' | 'settings';
 
 /** A line someone wrote me, with who and when: the day they wrote, or the day I answered, marked so (theirday.ts). */
 export type Quote = TheirDay & { who: string; said: string };
@@ -69,8 +79,9 @@ export type Reply =
    * sentence when the answer is a part of it. `tell` is a question I can answer right here (the question card's id).
    * `sure`: from my own words and marks, so the phone's AI doesn't write over it; `titles`: it counts the books and
    * shows with no date too, so no card about them follows. `fair`: how often
-   * such a guess was right before; `open`: the page with the rest of my year ahead. */
-  | { kind: 'answer'; say: string; from: From; lines: Entry[]; rest: Entry[]; full?: string; tell?: string; sure?: true; titles?: true; fair?: string; open?: 'ahead'; /** the phone's own AI put it into words */ worded?: true }
+   * such a guess was right before; `open`: the page that says more: my year ahead, my steps bet, what is kept, Add to my
+   * digital self, Settings. `offer`: questions to try follow it; `urgent`: the way to a person comes first (theapp.ts). */
+  | { kind: 'answer'; say: string; from: From; lines: Entry[]; rest: Entry[]; full?: string; tell?: string; sure?: true; titles?: true; fair?: string; open?: Page; /** the phone's own AI put it into words */ worded?: true; offer?: true; urgent?: true }
   /** nothing close enough: "I don't know yet", why, and what came close. `tell`: as above. `plan`: a day or a month with
    * nothing written down for it yet, to start a note with. `more`: there is too little of my past here, and more can be added. */
   | { kind: 'unknown'; why: string; rest: Entry[]; tell?: string; sure?: true; plan?: string; more?: true }
@@ -108,12 +119,12 @@ export function fromWords(from: From, russian: boolean): string {
   const en: Record<From, string> = {
     note: 'from my note', diary: 'from my diary', post: 'from my post', mine: 'from my own words', chats: 'from my chats',
     counted: 'counted from my data', trips: 'from my trips', calendar: 'from my calendar', contacts: 'from my contacts', work: 'from LinkedIn', photos: 'from my photos',
-    data: 'from my data', guess: 'a guess from my own past',
+    data: 'from my data', guess: 'a guess from my own past', app: 'about Selfkeeper',
   };
   const rus: Record<From, string> = {
     note: 'из моей заметки', diary: 'из моего дневника', post: 'из моего поста', mine: 'мои собственные слова', chats: 'из моих переписок',
     counted: 'посчитано по моим данным', trips: 'из моих поездок', calendar: 'из моего календаря', contacts: 'из моих контактов', work: 'из LinkedIn', photos: 'из моих фото',
-    data: 'из моих данных', guess: 'догадка по моему прошлому',
+    data: 'из моих данных', guess: 'догадка по моему прошлому', app: 'о Selfkeeper',
   };
   return (russian ? rus : en)[from];
 }
@@ -376,7 +387,7 @@ export function nameAlone(q: Asking, given: string): string | null {
   return [...named][0];
 }
 
-const WRITE_TO = /(?<![\p{L}])(?:who\s+(?:should|could|can)\s+i\s+(?:call|write|text|talk|reach)|кому\s+(?:мне\s+)?(?:позвонить|написать))/iu;
+const WRITE_TO = /(?<![\p{L}])(?:who\s+(?:should|could|can)\s+i\s+(?:call|write|text|talk|reach)|кому\s+(?:мне\s+)?(?:позвонить|написать))|^\s*(?:i\s+(?:really\s+|just\s+)?(?:need|want)\s+(?:to\s+talk\s+to\s+(?:someone|somebody|anyone)|someone\s+to\s+talk\s+to)|(?:мне\s+(?:нужно|надо)|я\s+хочу|хочу|хочется)\s+(?:с\s+кем-?\s?(?:то|нибудь)\s+)?поговорить(?:\s+с\s+кем-?\s?(?:то|нибудь))?)[\s.!]*$/iu;
 
 /** Whether a question asks who to write to ("who should I call"). */
 export const asksWhoToWrite = (given: string) => WRITE_TO.test(given);
@@ -586,10 +597,10 @@ function quotes(sentence: string, entry: Entry): boolean {
 // ---------- the answer ----------
 
 /** What is answered with no search at all, or null: words that need a person now, my name, who I am, my age,
- * something I may have forgotten, and a feeling, which is held. */
+ * something I may have forgotten, a question about Selfkeeper itself, and a feeling, which is held. */
 export function leadAtOnce(given: string, life: LeadLife, marks: Marks): Reply | null {
-  if (danger(given) || aboutLiving(given)) return help(life, marks);
-  const told = atOnce(given, life, marks, () => ownOf(life.found), phrase);
+  if (danger(given) || aboutLiving(given) || asksForHelpNow(given)) return help(life, marks);
+  const told = atOnce(given, life, marks, () => ownOf(life.found), phrase) ?? aboutTheApp(given, life.android);
   if (told) return told;
   return isFeeling(given) ? { kind: 'held', ...holding(life, marks), writeTo: writeTo(life, marks) } : null;
 }

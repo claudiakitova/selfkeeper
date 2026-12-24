@@ -4,7 +4,7 @@
 
 import { aboutLines, bornYear, draftAbout, fileNotes, myPeopleList, type AboutLine, type Slot } from './about.ts';
 import { answer, asking, type Answer, type Entry } from './ask.ts';
-import { keptFor, lookAhead, yearShown, type Ahead } from './ahead.ts';
+import { keptFor, keptSoFar, lookAhead, yearShown, type Ahead } from './ahead.ts';
 import { danger } from './danger.ts';
 import { aboutFuture } from './future.ts';
 import { titlesOf } from './known.ts';
@@ -68,6 +68,8 @@ export function lifeToAsk({ life, files, notes, mine, today, name, records, pair
   const guessed = () => (ahead ??= keptFor(mine, yearShown(mine, guessFrom)) ?? lookAhead(life, files, mine, guessFrom));
   return {
     guessed,
+    guessFrom,
+    came: () => keptSoFar(mine, life, files, guessFrom),
     found: withOwn(records, own),
     mine,
     today,

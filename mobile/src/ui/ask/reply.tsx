@@ -9,16 +9,19 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import { MODEL_NAME } from '../../../modules/on-device-model';
 import type { Entry } from '../../core/ask.ts';
 import { when } from '../../core/dates.ts';
-import { fromWords, type Quote, type Reply } from '../../core/lead.ts';
+import { fromWords, type Page, type Quote, type Reply } from '../../core/lead.ts';
 import { date } from '../../core/words.ts';
 import { goTo } from '../go';
-import { Button, Card, Group, Label, Row, T } from '../kit';
+import { Button, Card, Group, Label, Row, T, type IconName } from '../kit';
 import { useColors } from '../theme';
 import { Lines } from './lines';
-import { replyWords, type Lang } from './say.ts';
+import { lifeWords, replyWords, type Lang } from './say.ts';
 
 /** A question I can answer right here: the card's question, as core/questions.ts has it. */
 export type Tell = { words: string; hint: string; askYear: boolean; /** keeps it, or says what is wrong with the year */ keep: (words: string, year: string) => string | null; again: () => void };
+
+/** The page an answer opens, with the icon of its button. */
+const PAGES: Record<Page, [Href, IconName]> = { ahead: ['/ahead', 'star'], bet: ['/bet', 'visited'], kept: ['/kept', 'lock'], more: ['/more', 'download'], settings: ['/settings', 'moon'] };
 
 export function ReplyCard({ reply, lang, tell }: { reply: Exclude<Reply, { kind: 'written' | 'help' }>; lang: Lang; tell?: Tell | null }) {
   const say = replyWords(lang);
@@ -47,21 +50,27 @@ export function ReplyCard({ reply, lang, tell }: { reply: Exclude<Reply, { kind:
       </>
     );
   }
+  // about Selfkeeper itself: its first sentence large, the rest as text
+  const [first, more] = reply.from === 'app' ? (/^(.+?[.!?])\s+(.+)$/su.exec(reply.say)?.slice(1) ?? [reply.say, '']) : [reply.say, ''];
   return (
     <>
       <Card>
         <T kind="heading" header>
-          {reply.say}
+          {first}
         </T>
-        <T kind="small" soft>
-          {`${fromWords(reply.from, lang === 'ru')}${reply.fair ? `, ${reply.fair}` : ''}${reply.worded ? `. ${say.worded(MODEL_NAME)}` : ''}`}
-        </T>
+        {more ? <T>{more}</T> : null}
+        {reply.from === 'app' ? null : (
+          <T kind="small" soft>
+            {`${fromWords(reply.from, lang === 'ru')}${reply.fair ? `, ${reply.fair}` : ''}${reply.worded ? `. ${say.worded(MODEL_NAME)}` : ''}`}
+          </T>
+        )}
         {reply.lines.length ? (
           <View style={{ marginHorizontal: -16 }}>
             <Lines entries={reply.lines} bare lang={lang} />
           </View>
         ) : null}
-        {reply.open ? <Button title={say.ahead} icon="star" kind="quiet" onPress={() => goTo('/ahead')} /> : null}
+        {reply.urgent ? <Button title={lifeWords(lang, MODEL_NAME).urgent} icon="phone" onPress={() => goTo('/help')} /> : null}
+        {reply.open ? <Button title={say.open[reply.open]} icon={PAGES[reply.open][1]} kind="quiet" onPress={() => goTo(PAGES[reply.open!][0])} /> : null}
       </Card>
       {tell ? (
         <Card>

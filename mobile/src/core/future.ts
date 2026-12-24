@@ -8,6 +8,7 @@
 
 import { aroundWords, called, COUNTED, fairWords, guessWords, likeWords, NEEDED, outOfTen, PHOTOS, stayedWords, yearAhead, type Ahead, type Guess, type Stays, type What } from './ahead.ts';
 import { afterToday, outOfTouch, type Entry, type Marks } from './ask.ts';
+import { betFor, monday, scoreWords } from './bets.ts';
 import { addDays, joined, MONTH_NAMES, monthTitle, thousands } from './dates.ts';
 import { myBirthYear } from './known.ts';
 import type { LeadLife, Reply } from './lead.ts';
@@ -27,7 +28,7 @@ const PLANNED = /\b(?:planned|plans?|coming up|on my calendar)\b|(?<![а-яё])(
 const WHO = /\bwho\b.*\b(?:writ|text|talk|messag|in touch|friends?|lose|los)|(?<![а-яё])(?:кому|кем|кого)(?![а-яё]).*(?:пис|общ|обща|потеря|перепис)/u;
 const TOUCH = /\b(?:writ\w*|text\w*|talk\w*|messag\w*|in touch|lose|losing|friends)\b|(?<![а-яё])(?:пис\w*|пис[а-яё]*|общат[а-яё]*|перепис[а-яё]*|дружить|на связи)/u;
 /** Who I'm drifting away from now: the same guess, asked from the other side. */
-const LOSING = /\b(?:am i|i'm|i am)\b.*\b(?:los(?:e|ing) (?:touch|contact)|drifting (?:apart|away)|growing apart)\b|(?<![а-яё])теря(?:ю|ем) (?:связь|контакт)/u;
+const LOSING = /\b(?:am i|i'm|i am|are we|we're|who's|who is|(?:is|are) .+)\b.*\b(?:los(?:e|ing) (?:touch|contact)|drifting (?:apart|away)|growing apart|slipping away|fading away)\b|(?<![а-яё])теря(?:ю|ем) (?:связь|контакт)|(?<![а-яё])(?:кто|мы).*отдаля(?:ется|ются|емся)(?![а-яё])/u;
 const MANY = /\bhow (?:many|much|far)\b|(?<![а-яё])сколько(?![а-яё])/u;
 /** Where I'll go, and what a plan of mine says when it is a trip. */
 const TRAVEL = /\b(?:travel\w*|trips?|vacation|holidays?|fly)\b|\bwhere (?:will|am) i (?:go|going|be going|fly|visit)\b|(?<![а-яё])(?:поед(?:у|ем)|поездк|полеч|путешеств|отпуск)/u;
@@ -57,7 +58,7 @@ const PREDICTS = /^(?:(?:please|now|hey|ok|so|and|can you|could you|will you|wou
 /** What names the time ahead without a year. */
 const AHEAD_NAMED = /\b(?:future|next year|year ahead|coming year|ahead|in store|destiny|fortune|predict(?:ions?|ing)?|foresee|forecasts?)\b|будущ|следующ[а-я]* год|впереди|грядущ|предска|прогноз|погадай|судьб/u;
 /** "Guess what" asks nothing; "Guess something about me" does. */
-const GUESS_ME = /\bguess(?:es)?\b.*\b(?:me|my|life|year)\b|\b(?:make|give|tell) (?:me )?(?:a|an|one|some|another) (?:\w+ )?guess|(?:угада|догадк).*(?:мо[яйеию]|меня|мне|год|жизн)/u;
+const GUESS_ME = /\bguess(?:es)?\b.*\b(?:me|my|life|year)\b|^(?:what|show|tell|give|list).*\b(?:your|my|the|any) guess(?:es)?$|\b(?:make|give|tell) (?:me )?(?:a|an|one|some|another) (?:\w+ )?guess|(?:угада|догадк).*(?:мо[яйеию]|меня|мне|год|жизн)/u;
 /** All the words a question about the whole time ahead is made of, "ё" as "е". With any other word in it ("my goals for
  * 2027", "what did Leo predict") it asks something else, and goes on to the search. */
 const ONLY_AHEAD = new Set(
@@ -91,6 +92,19 @@ export function asksOneGuess(question: string, today: string): boolean {
   const q = plainly(question);
   return ONE.test(q.replace(/ё/gu, 'е').replace(/-/g, ' ')) && yearAsked(q, today) === null && asksAhead(q, null, today);
 }
+
+/** How good the guesses are, and which came true. The whole question is made of these words. */
+const YOU = "(?:you|you guys|it|they|the app|selfkeeper|my digital self|(?:your|my|the|these|those|its) (?:guess(?:es)?|predictions?|forecasts?))";
+const HOW_RIGHT = new RegExp(
+  `^(?:how (?:good|accurate|reliable|right|precise|correct|sure|trustworthy) (?:are|is|were|was) ${YOU}(?: so far| usually| about (?:this|that|it))?|how (?:often|many times) (?:are|is|were|was|have|has|do|does|did) ${YOU}(?: ever| usually)?(?: been| come| came| get| guess| turn out)?(?: it)? ?(?:right|wrong|true|correct|correctly)?(?: so far| before)?|(?:are|is|were|was) ${YOU}(?: ever| usually| always| any| really| often)* (?:right|good|accurate|true|reliable|correct|wrong)(?: so far)?|(?:can|should|do) i (?:trust|believe|rely on) ${YOU}|how (?:do|does|did|can) ${YOU} (?:guess|predict|know)(?: (?:this|that|it|the future|what comes next|what will happen|what's next|my future))?|(?:насколько|как) (?:точны|верны|хороши|надежны) (?:твои |эти |мои )?(?:догадки|прогнозы|предсказания)|(?:насколько|как) (?:точно|часто|хорошо) ты (?:угадываешь|предсказываешь|прав|права|ошибаешься)|(?:часто )?ли? ?ты (?:часто )?(?:угадываешь|ошибаешься)|(?:можно|стоит) ли (?:тебе|этому|догадкам|этим догадкам) верить|как ты (?:угадываешь|предсказываешь)(?: будущее)?|откуда ты знаешь(?: будущее| что будет)?)$`,
+  'u',
+);
+const CAME_TRUE = /^(?:(?:which|what|how many|did|have|do|are)(?: of| any| any of)? ?(?:your |my |the |these |those )?(?:guess(?:es)?|predictions?|forecasts?)(?: i kept| that| you made| have| has| did| ever)* ?(?:came|come|coming|were|was|are|turned out|been|got|get)(?: to be| out)? (?:true|right|correct|wrong)|what (?:did|have) you (?:get|got|gotten|guess|guessed|predict|predicted)(?: right| wrong| correctly)?|did (?:it|they|anything)(?: you (?:guessed|predicted|said))? come true|(?:какие|сколько|что из)(?: из)? ?(?:твоих |моих |этих )?(?:догад[а-я]+|предсказани[а-я]+|прогноз[а-я]+)? ?(?:уже )?(?:сбыл[а-я]+|верн[а-я]+|угадан[а-я]+)|что (?:уже )?сбылось|(?:догадки|предсказания|прогнозы) (?:уже )?сбылись)(?: so far| yet| already| this year| in 20\d\d)?$/u;
+/** More steps today than yesterday, or this week than last: my steps bet, whose guess stays closed (bets.ts). */
+const STEPS_NOW = /\b(?:walk|steps?)\b|(?<![а-яё])(?:шаг|пройду)/u;
+const NOW_OR_WEEK = /\b(?:today|tonight|this week)\b|(?<![а-яё])(?:сегодня|эт[а-яё]+ недел)/u;
+/** "When will I write my 3,000th message?" */
+const WHEN_ROUND = /(?:\bwhen\b|(?<![а-яё])когда(?![а-яё])).*?(?<!\d)(\d{1,3}(?:[ ,.]\d{3})+|\d+)(?:th|st|nd|rd)?(?![\d%])/u;
 
 /** "Will 2027 be a good year?": nobody can know. */
 const HOW_GOOD = /\b(?:20\d\d|year|life|future|it|things|everything)\b.*\b(?:good|great|bad|better|worse|hard|easy|fun|lucky|best|worst)\b|\b(?:good|great|bad|better|worse|hard|easy|fun|lucky)\b.*\b(?:20\d\d|year)\b|(?:хорош|лучш|плох|худш|легк|л[её]гк|тяж[её]л|трудн|удачн|счастлив).*(?:20\d\d|год|жизн)|(?:20\d\d|год|жизн).*(?:хорош|лучш|плох|худш|легк|л[её]гк|тяж[её]л|трудн|удачн|счастлив)/u;
@@ -303,6 +317,46 @@ function asNow(life: LeadLife, ahead: Ahead, year: number, russian: boolean): st
   return `If everything stays as it is now, in ${year} ${parts.length === 2 ? parts.join(', and ') : joined(parts)}. That is my life today, not a guess.`;
 }
 
+/** How good my guesses are: how often the ones here were right when tried on my past, and how the ones I kept went. Null
+ * when the question is another one. */
+function howRight(q: string, life: LeadLife, russian: boolean): Answered | null {
+  const which = CAME_TRUE.test(q);
+  if (!which && !HOW_RIGHT.test(q)) return null;
+  const say = (words: string, from: 'app' | 'guess' = 'app'): Answered => ({ kind: 'answer', say: words, from, lines: [], rest: [], sure: true, open: 'ahead' });
+  const kept = life.came?.() ?? null;
+  const known = (kept?.results ?? []).filter((r) => r !== null);
+  const came = known.filter(Boolean).length;
+  const went = kept && known.length
+    ? russian ? `Из моих догадок на ${kept.year} год, которые можно проверить, сбылось ${came} из ${known.length}.` : `Of the guesses I kept for ${kept.year}, ${came} of ${known.length} came true so far.`
+    : '';
+  if (which) {
+    if (went) return say(went);
+    if (kept) return say(russian ? `Догадки на ${kept.year} год сохранены, но проверить пока нельзя ни одну.` : `I kept my guesses for ${kept.year}, and none of them can be checked yet.`);
+    return say(russian ? 'Пока ни одна догадка не сохранена. На странице «Мой год впереди» их можно сохранить, и потом она покажет, какие сбылись.' : "I haven't kept any guesses yet. On My year ahead I can keep them, and later it says which came true.");
+  }
+  const ahead = life.guessed?.();
+  const of = (ahead?.guesses ?? []).reduce((all, { score }) => all + score.of, 0);
+  if (!ahead || !of) return went ? say(went) : TOO_LITTLE(russian);
+  const n = Math.round((ahead.guesses.reduce((all, { score }) => all + score.right, 0) / of) * 10);
+  const tried = russian
+    ? `Если проверить их на моём прошлом, догадки, которые здесь есть, были верны примерно ${n} из 10 раз. Те, что редко были верны, не показываются.`
+    : `The guesses here were right about ${n} times in 10 when tried on my own past. One that was seldom right isn't shown.`;
+  return say([went, tried].filter(Boolean).join(' '));
+}
+
+/** Whether I'll walk more today, or this week: my digital self has a guess and doesn't tell, since I guess too. */
+function stepsBet(life: LeadLife, kind: 'day' | 'week', russian: boolean): Answered {
+  const day = life.guessFrom ?? life.today;
+  const bet = life.months ? betFor({ months: life.months }, kind, kind === 'day' ? day : monday(day)) : null;
+  if (!bet) {
+    return { kind: 'unknown', why: russian ? 'Чтобы угадывать мои шаги, нужны вчерашние шаги и несколько недель до них.' : 'A guess about my steps needs yesterday’s steps and a few weeks before them.', rest: [], sure: true, more: true };
+  }
+  const say = russian
+    ? `Это мой спор о шагах. Моя догадка закрыта, пока ${kind === 'day' ? 'день не закончится' : 'неделя не закончится'}, и можно угадать самостоятельно. Раньше она была бы верна ${bet.score.right} из ${bet.score.of} раз.`
+    : `That's my steps bet. My digital self has a guess, closed until the ${kind} is over, and I can guess too. ${scoreWords(kind, bet.score)}`;
+  return { kind: 'answer', say, from: 'app', lines: [], rest: [], sure: true, open: 'bet' };
+}
+
 /** The question without the name of someone called Will, so it isn't read as the word: "What did Will write to me?" */
 const A_WILL = /(?<=\b(?:did|does|do|has|have|had|was|were|is|are|to|with|from|for|about|of|and|or|by|than|last|first|when|dear)\s)will\b(?!\s+(?:i|we|my|it|there|you)\b)|\bwill(?='s\b)|^will(?= (?:and|or|wrote|said|was|is|has|had|did|told|sent)\b)/gu;
 const withoutWill = (q: string, people: LeadLife['people']) => (/\bwill\b/u.test(q) && people.some(({ name }) => /^will\b/iu.test(name)) ? q.replace(A_WILL, 'someone') : q);
@@ -322,6 +376,8 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
   const predicts = PREDICTS.test(q);
   const soon = soonAsked(q, life.today);
   const on = soon !== null && soon.until > life.today && onThen(q);
+  const right = howRight(q.replace(/ё/gu, 'е'), life, russian);
+  if (right) return right;
   if (!FUTURE.test(q) && !next && !plans && !losing && !whole && !predicts && !on && !(year !== null && year > now && TRAVEL.test(q))) return null;
   if (year !== null && year < now) return null; // "what will I ... in 2020" is about my past
   // with nothing but words about the time ahead in it, a word that is close to a name ("Make a prediction", with a Маке in my
@@ -356,6 +412,8 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
     return answer(russian ? 'Вот что записано на потом.' : 'This is what I wrote down for later.', null, lines);
   }
 
+  if (!names && FUTURE.test(q) && STEPS_NOW.test(q) && NOW_OR_WEEK.test(q)) return stepsBet(life, /\bweek\b|недел/u.test(q) ? 'week' : 'day', russian);
+
   // a day, a week or a month: what I wrote down for it, else a guess about that month; a day is too short to guess
   if (soon && !names && (on || next || YEAR_LIKE.test(q) || OF_MINE.test(q)) && !MANY.test(q) && !WHO.test(q) && !TRAVEL.test(q)) {
     const lines = planned(life, null, soon);
@@ -375,6 +433,18 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
   const far = year !== null && year > Number(ahead.year);
   const guessYear = Number(ahead.year);
   const further = far ? (russian ? ' Дальше я не угадываю.' : " I can't guess further than that.") : '';
+
+  // the day of a round number: "When will I write my 3,000th message?"
+  const round = WHEN_ROUND.exec(q);
+  const counts = /\b(?:messages?|texts?)\b|сообщени/u.test(q) ? 'sent' : /\b(?:photos?|pictures?)\b|фото|снимк/u.test(q) ? 'photos' : null;
+  if (round && counts) {
+    const n = Number(round[1].replace(/\D/g, ''));
+    const of = ahead.guesses.filter((g): g is Extract<Guess, { kind: 'round' }> => g.kind === 'round' && (counts === 'photos' ? g.who === PHOTOS : (g.who ?? null) === person));
+    const guess = of.find((g) => g.n === n) ?? of[0];
+    if (!guess) return { kind: 'unknown', why: russian ? 'Для этого числа у меня догадки нет.' : "I don't have a guess for that one.", rest: [], sure: true };
+    const none = guess.n === n ? '' : russian ? 'Для этого числа догадки нет. ' : "I don't have a guess for that one. ";
+    return answer(`${none}${told(guess, life.people, russian)}`, russian ? fairRu(guess.score) : fairWords(guess.score).toLowerCase());
+  }
 
   // one person: the chance that we still write at the end of the year
   if (person && (losing || TOUCH.test(q)) && !MANY.test(q)) {

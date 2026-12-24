@@ -23,13 +23,14 @@ import { answer, examples, goneSaid, type Entry } from '../../../core/ask.ts';
 import { guessingDay } from '../../../core/ahead.ts';
 import { firstAnswer, lifeToAsk } from '../../../core/asked.ts';
 import { asksForgotten, type Told } from '../../../core/known.ts';
-import { afterGuess, futureQuestion } from '../../../core/future.ts';
+import { afterGuess, futureQuestion, futureQuestions } from '../../../core/future.ts';
 import { lively } from '../../../core/lively.ts';
 import { myName } from '../../../core/me.ts';
 import { marksOf } from '../../../core/mywords.ts';
 import { danger, helpWords, tells } from '../../../core/danger.ts';
 import type { LeadLife, Reply } from '../../../core/lead.ts';
 import { SAMPLE_PERSON } from '../../../core/sample.ts';
+import { toTryInRussian } from '../../../core/theapp.ts';
 import { askKey, askLife, landing, questionById, yearProblem } from '../../../core/questions.ts';
 import { count, localDay } from '../../../core/dates.ts';
 import { linesFor, pairsFor } from '../../../core/drafting.ts';
@@ -37,6 +38,7 @@ import { calledNames } from '../../../core/people.ts';
 import { draft, first, pairs, type First, type Turn } from '../../../core/twin.ts';
 import { undatedFor, undatedLine } from '../../../core/undated.ts';
 import { boxWords, messagesToTry, whoCanWrite } from '../../../ui/ask/box.ts';
+import { android } from '../../../ui/device';
 import { Composer, DraftBar } from '../../../ui/ask/composer';
 import { WriteFirst } from '../../../ui/ask/first';
 import { useKeyboardUp, useMic } from '../../../ui/ask/hooks';
@@ -99,7 +101,7 @@ export default function Ask() {
   const leadLife = useMemo<LeadLife | null>(() => {
     if (!life) return null;
     const name = source === 'sample' ? SAMPLE_PERSON : myName(myNameTyped ? [myNameTyped] : me, files.me);
-    return { ...lifeToAsk({ life, files, notes, mine, today, name, records: sharedRecords(files, life, notes), pairs: replies, guessFrom: guessingDay(today, source === 'sample', life.people) }), told: TOLD };
+    return { ...lifeToAsk({ life, files, notes, mine, today, name, records: sharedRecords(files, life, notes), pairs: replies, guessFrom: guessingDay(today, source === 'sample', life.people) }), told: TOLD, android };
   }, [life, files, notes, mine, today, replies, source, me, myNameTyped]);
   const found = leadLife?.found ?? NONE;
   const tries = useMemo(
@@ -313,10 +315,16 @@ export default function Ask() {
   const more = useMemo(() => {
     const first = lastAsked?.reply;
     if (lastAsked && first?.kind === 'answer' && asksForgotten(lastAsked.question)) return [lastAsked.question]; // another one
+    if (lastAsked && first?.kind === 'answer' && first.offer) {
+      // "What can I ask?": the questions this life has an answer to, without the ones I asked already
+      const done = new Set(asked.map((one) => one.question));
+      const all = langOf(lastAsked.question) === 'ru' ? toTryInRussian(tries, leadLife?.guessed ? futureQuestions(leadLife.guessed(), true) : []) : tries;
+      return all.filter((one) => !done.has(one));
+    }
     if (lastAsked && first?.kind === 'answer' && first.from === 'guess' && leadLife?.guessed) return afterGuess(lastAsked.question, leadLife.guessed(), today, asked.map((one) => one.question));
     if (!lastAsked || first?.kind === 'held' || first?.kind === 'help' || first?.kind === 'unknown' || (first?.kind === 'answer' && first.sure)) return [];
     return followUps(found, lastAsked, marks);
-  }, [found, lastAsked, marks, leadLife, today, asked]);
+  }, [found, lastAsked, marks, leadLife, today, asked, tries]);
   // the screen is named for what the box does now
   const mode = drafting ? (writeFirst && !said.length ? 'first' : 'reply') : 'ask';
   const words = boxWords({ mode, writes: status === 'ready', person, drafted: said.length, asked: asked.length, listening });

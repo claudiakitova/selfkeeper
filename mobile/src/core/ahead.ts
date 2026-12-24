@@ -493,6 +493,15 @@ export function stayed(name: string, year: string, life: LifeRead, today: string
   return ['10', '11', '12'].some((m) => life.months.get(`${year}-${m}`)?.talk.some(([other]) => other === name));
 }
 
+/** The guesses I kept for one year, and how they went: true, false, or null while nobody can know. */
+export type KeptSoFar = { year: string; results: (boolean | null)[] };
+/** How the guesses I kept went: for the newest year with something to say, else for the newest one. Null when I kept none. */
+export function keptSoFar(mine: Mine, life: LifeRead, files: FilesRead, today: string): KeptSoFar | null {
+  const all = saidUnder(mine, 'ahead:').map(([year]) => keptFor(mine, year)).filter((kept) => kept !== null).sort((a, b) => (a.year < b.year ? 1 : -1))
+    .map((kept) => ({ year: kept.year, results: [...kept.guesses.map((guess) => cameTrue(guess, life, files, today)), ...(kept.stay?.people ?? []).map(({ name }) => stayed(name, kept.year, life, today))] }));
+  return all.find(({ results }) => results.some((r) => r !== null)) ?? all[0] ?? null;
+}
+
 // ---------- in words ----------
 
 const monthName = (at: string) => MONTH_NAMES[Number(at.slice(5, 7)) - 1];

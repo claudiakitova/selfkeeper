@@ -1,0 +1,210 @@
+// Questions about Selfkeeper itself: "What can I ask?", "Is this private?", "Who are you?", "How do I add WhatsApp?",
+// "Help", in English and Russian. They are the first thing a new person types, and nothing in my life answers them: the
+// search found "Shall we go to Lisbon again?" for "What can I ask you?". Each is answered in a sentence or two that the
+// app's own pages say as well, with a button to the page that says more. A question counts only when it is made of such
+// words from its first to its last: "Is it safe to walk in Lisbon?" goes on to the search.
+//
+// Phone only, like the pages behind the buttons.
+
+import type { Reply } from './lead.ts';
+import { SOURCES } from './sources.ts';
+import { isCyrillic } from './words.ts';
+
+type Answered = Extract<Reply, { kind: 'answer' }>;
+const whole = (...patterns: string[]) => new RegExp(`^(?:${patterns.join('|')})$`, 'u');
+
+/** Small letters, "ё" as "е", no punctuation. */
+const cleaned = (question: string) =>
+  question.toLowerCase().replace(/[’‘`]/g, "'").replace(/ё/gu, 'е').replace(/[^\p{L}\p{N}'+]+/gu, ' ').trim();
+/** Without the words a question may start with: "So, is this private?" */
+const started = (q: string) => q.replace(/^(?:(?:so|ok|okay|and|but|hey|hi|hello|please|now|wait|well|um|а|и|ну|так|слушай|скажи|привет|пожалуйста)\s+)+(?=\S)/u, '');
+
+const IT = "(?:you|this|it|this app|the app|this thing|selfkeeper|my digital self)";
+const MINE = '(?:(?:all |all of )?(?:my|the|this|these) )?(?:data|stuff|things|information|info|messages|chats|texts|photos|pictures|notes|diary|posts|answers|questions|words|life)';
+const ANY = `(?:this|it|that|them|these|everything|anything|something|it all|all of it|all this|all of this|${MINE}|what i (?:write|type|ask|say|wrote|typed|asked|said)(?: here)?)`;
+const HERE = '(?: (?:here|in here|in this app|in the app|in selfkeeper|with you|to you|on this phone|on my phone))?';
+const AWAY = '(?: (?:anywhere|somewhere|outside|online|out|to (?:anyone|someone|anybody|others|other people|apple|google|a server|your server|your servers|the cloud|the internet|the web|you)|with (?:anyone|someone|anybody|others|other people|apple|google)|in the cloud|on (?:a|your|the) servers?|on the internet|(?:for|to) (?:training|train ai|train)))*';
+const ALL_RU = '(?:это|это все|все это|тут все|все|приложение|это приложение|selfkeeper|мои данные|мои сообщения|мои переписки|мои фото|мои заметки)';
+
+/** Where my data goes. */
+const PRIVATE = whole(
+  'privacy(?: policy)?', 'security', 'data privacy',
+  `(?:is|are) (?:${ANY}|${IT}) (?:really |still |all |kept |completely |totally |fully |100 )*(?:private|safe|secure|secret|encrypted|confidential)${HERE}`,
+  `how (?:private|safe|secure) (?:is|are) (?:${ANY}|${IT})${HERE}`,
+  `(?:is|are) ${ANY} (?:ever |being |getting )*(?:sent|shared|uploaded|sold|stored|saved|kept|backed up|collected|used|online)${HERE}${AWAY}`,
+  `(?:do|does|will|can|could|would|are|is) ${IT} (?:ever |really |secretly |going to |gonna )*(?:send|share|sell|upload|store|save|keep|collect|track|use|see|read|sending|sharing|selling|uploading|storing|saving|keeping|collecting|tracking|using|reading|spy on|spying on|listening to)(?: (?:me|${ANY}))?${AWAY}${HERE}`,
+  `(?:does|do|will|can|could) ${ANY} (?:ever )?(?:leave|go|get out|get sent|get shared|get uploaded)(?: (?:my|this|the) (?:phone|iphone|device))?${AWAY}`,
+  `where (?:is|are|does|do) ${ANY} (?:kept|stored|saved|go|live|sent|end up)${AWAY}`,
+  `where (?:do|does) ${IT} (?:keep|store|save|send) ${ANY}`,
+  `what (?:do|does|will) ${IT} do with ${ANY}`,
+  `(?:это |насколько это |здесь |тут )?(?:приватно|безопасно|конфиденциально|секретно)(?: ли это| ли здесь)?`, 'приватность', 'конфиденциальность', 'безопасность',
+  `${ALL_RU} (?:в безопасности|безопасно|приватно|защищено|защищены|приватны)`,
+  `(?:куда|где) (?:отправляются|уходят|идут|хранятся|хранится|лежат|лежит|сохраняются|сохраняется) ${ALL_RU}`,
+  `${ALL_RU} (?:куда то |куда нибудь )?(?:отправляются|отправляется|уходят|уходит|передаются|передается|хранятся|хранится)(?: (?:куда то|куда нибудь|в интернет|в облако|на сервер|в облаке|на сервере|кому то|кому нибудь))?`,
+  `(?:ты|приложение|это приложение|selfkeeper) (?:куда то |куда нибудь )?(?:отправляешь|отправляет|передаешь|передает|продаешь|продает|собираешь|собирает|хранишь|хранит|сохраняешь|сохраняет|читаешь|читает) (?:куда то |куда нибудь |кому то |кому нибудь )?${ALL_RU}(?: (?:куда то|куда нибудь|кому то|кому нибудь))?`,
+);
+/** Who can read it. */
+const SEEN = whole(
+  `who (?:else )?(?:can|could|will|gets to|is able to) (?:see|read|access|look at|open|hear) ${ANY}${HERE}`,
+  `who (?:else )?(?:has|gets) access(?: to ${ANY})?${HERE}`,
+  `can (?:anyone|anybody|someone|somebody|others|other people|people|strangers|apple|google|hackers|the developers?|my \\p{L}+)(?: else)? (?:see|read|access|look at|open|hear) (?:${ANY}|me)${HERE}`,
+  `кто (?:еще )?(?:это |все это |мои данные |мои сообщения )?(?:видит|читает|может видеть|может читать|может увидеть|может прочитать|может прочесть|увидит|прочитает)(?: ${ALL_RU})?`,
+  `кто нибудь (?:это )?(?:видит|читает|увидит|прочитает)(?: ${ALL_RU})?`,
+);
+const FREE = whole(
+  `(?:is|are) ${IT} (?:really |still |completely |totally |always )*(?:free|paid)(?: forever| to use)*`,
+  `(?:how much|what) (?:does|do|is|will|would) ${IT} (?:cost|going to cost|the price)(?: me)?`,
+  `(?:do|will|must|should) i (?:have to |need to |ever )*pay(?: for ${IT})?(?: later)?`,
+  'is there (?:a |any )*(?:subscription|fee|paid version|premium|premium version|pro version|trial)', 'are there (?:any )?ads',
+  '(?:это |приложение |selfkeeper )*(?:бесплатно|бесплатное|платно|платное)', '(?:сколько|и сколько) (?:это |приложение |selfkeeper )*стоит(?: это| приложение| selfkeeper)?', '(?:надо|нужно) ли (?:за это )?платить',
+);
+/** What answers me. */
+const AI = whole(
+  '(?:are you|am i talking to) (?:an? |just an? |some )*(?:ai|artificial intelligence|bot|robot|machine|computer|program|llm|chatbot|language model|model|chatgpt|claude|gemini|siri|apple intelligence)(?: or (?:an? )?(?:human|person|real|me))?',
+  `is ${IT} (?:an? |just |using )*(?:ai|artificial intelligence|bot|chatbot|chatgpt|claude|gemini)`,
+  `(?:do|does|are|is) ${IT} (?:use|using|run on|running on|need|have|powered by|based on) (?:an? |any )*(?:ai|artificial intelligence|ai model|language model|llm|model|machine learning|chatgpt|claude|gemini|apple intelligence)`,
+  `(?:what|which|whose) (?:ai|model|models|ai model|llm) (?:are|is|do|does) ${IT}(?: (?:use|using|run on|running on))?`,
+  '(?:ты |это |тут |ты это )(?:ии|бот|робот|нейросеть|искусственный интеллект|чат бот|чатбот|chatgpt|claude|gemini|siri)(?: или человек)?',
+  `(?:ты |приложение |selfkeeper |здесь |тут )*(?:используешь|использует|используется|работаешь на|работает на) (?:ии|нейросеть|искусственный интеллект|chatgpt)`,
+);
+const WHAT = whole(
+  `(?:who|what) (?:are|is) (?:you|this|selfkeeper|this app|the app|this thing|my digital self|a digital self)(?: exactly| really| for| all about| about)*`,
+  "(?:what|who)(?:'s|s) (?:this|this app|the app|this thing|selfkeeper|my digital self|a digital self)(?: for| about| all about)*",
+  `what (?:do|does) (?:selfkeeper|this app|the app|this thing) do`,
+  '(?:are you|am i talking to) (?:really )?(?:me|myself|real|human|a human|a person|a real person|alive|my twin|my digital twin|my digital self|someone|somebody|anyone)',
+  `(?:tell me|explain) (?:about |more about )?(?:yourself|selfkeeper|this app|the app|what this is|what you are)`, 'about', 'introduce yourself',
+  '(?:кто|что) (?:же )?(?:ты|это)(?: (?:такой|такая|такое|за приложение))?', 'ты (?:кто|что)(?: такой| такая| такое)?', 'что (?:такое |за приложение )(?:selfkeeper|это|это приложение)?', 'ты (?:это )?(?:я|человек|настоящий|живой|живая|реальный)', 'расскажи о себе', 'расскажи про (?:себя|приложение|selfkeeper)',
+);
+const HOW = whole(
+  `how (?:do|does|did|can|would) ${IT} (?:actually |even )?(?:work|know|know this|know that|know it|know all this|know these things|find this|find that|find out|do this|do that|do it|answer|answer me|answer this|answer questions)`,
+  `how (?:this|it|selfkeeper|this app|the app) works`,
+  `where (?:does|do|did) (?:this|it|that|these|this answer|that answer|the answers?|all this|all of this) come from`, "where(?:'s| is) (?:this|it|that|this answer|the answer|all this) from", `where (?:do|did) you get (?:this|that|it|all this|these|the answers?|your answers?|your data)(?: from)?`,
+  `how do you know(?: (?:about )?me)?`,
+  'как (?:ты |это |оно |приложение |selfkeeper |все это )*(?:работаешь|работает|устроено|устроен)(?: это| приложение| selfkeeper)?', 'откуда (?:ты )?(?:это |все это )?(?:знаешь|взялось|взято|берется|известно)(?: это| все это)?', 'откуда (?:это|ответ|ответы|данные)',
+);
+/** "What can I do?" alone may be about anything, so it needs "here" or "with this". */
+const ASK = whole(
+  `what (?:else |all )?(?:can|could|should|do|may|shall|might) (?:i|we) (?:ask|type|write|say|try)(?: (?:you|here|in here|this|it|now|next|first|about|for|with (?:this|you|it|selfkeeper|this app|the app)|this app|the app|selfkeeper))*`,
+  `what (?:else )?can i do (?:here|in here|with this|with you|with it|with this app|with selfkeeper|in this app|in selfkeeper)`,
+  `what (?:else )?(?:can|could|do) you (?:do|answer|know|help with|help me with|tell me|offer)(?: (?:here|now|for me))*`, `what (?:can|could) ${IT} (?:do|answer|tell me|help with|help me with)(?: (?:here|now|for me))*`,
+  `what (?:kind of |sort of |kinds of |sorts of )?(?:questions|things) (?:can|could|should|do) (?:i|you) (?:ask|answer)(?: (?:you|here))*`,
+  `how (?:do|can|should|to)(?: i| we)? (?:use|start|begin|ask|get started|talk to)(?: (?:this|you|it|this app|the app|selfkeeper|with this|with you|questions|a question|something|here))*`,
+  'where (?:do|should|can) i (?:start|begin)', '(?:give me |show me |any |some |an? |more )*(?:examples?|example questions?|suggestions|ideas|tips)(?: please| of questions)*', 'what are you for', 'what are you able to do',
+  'menu', 'commands', 'options', 'instructions', 'tutorial', 'test', 'testing', 'start',
+  '(?:что|о чем|про что|чего) (?:еще )?(?:можно |я могу |мне |здесь |тут |тебя |у тебя )*(?:спросить|спрашивать|написать|узнать|спросить тебя)(?: (?:тебя|здесь|тут|у тебя|сначала))*', 'что (?:ты |приложение |оно |selfkeeper )(?:умеешь|умеет|можешь|может|знаешь|знает)(?: делать)?', 'как (?:этим |тобой |приложением |этим приложением )?пользоваться(?: этим| приложением| тобой)?', 'с чего начать', '(?:дай |покажи )?(?:примеры?|примеры вопросов)', 'что (?:здесь|тут) можно(?: делать| сделать)?', 'что делать дальше',
+);
+/** It may be about the app or about me, so the way to a person comes first. */
+const HELP = whole(
+  '(?:i|we) (?:really |just )*need (?:some |your |a little |any )*help(?: (?:now|please|right now|with this|here|with this app|with selfkeeper))*',
+  '(?:help ?)+(?:me ?)?(?: ?(?:please|now|out|here|with this|with this app|with selfkeeper))*', '(?:can|could|will|would) (?:you|anyone|anybody|someone|somebody) (?:please )?help(?: me| us)?(?: (?:please|now|out|with this))*', 'how can you help(?: me)?',
+  '(?:мне |срочно |очень )*(?:нужна |нужна срочная )?помощь', 'нужна помощь', 'помоги(?:те)?(?: (?:мне|пожалуйста|срочно))*', '(?:ты )?(?:можешь|можете) (?:мне )?помочь', 'как ты можешь (?:мне )?помочь',
+);
+/** Said when someone needs a person now. */
+const NOW = whole('(?:sos ?)+', "(?:it's |its |this is |i have )?(?:an? )?emergency", '(?:please )?call (?:911|999|112|988|an? ambulance|the police|for help)', 'спасите(?: (?:меня|помогите))*', '(?:срочно )?(?:вызови(?:те)?|вызвать) (?:скорую|полицию)');
+const THANKS = whole('(?:thanks|thank you|thx|thank u|many thanks|great thanks|ok thanks)(?: (?:a lot|so much|very much|again|you|selfkeeper|me|for (?:this|that|it)))*', '(?:большое |огромное )?спасибо(?: (?:большое|тебе|огромное|за это))*');
+const HELLO = whole(
+  "how are you(?: (?:doing|today|now))*", "how(?:'s| is) it going", "what's up|sup|wassup", '(?:как )(?:дела|ты|поживаешь|жизнь)(?: (?:сегодня|сейчас))?',
+  '(?:hi|hello|hey|hiya|howdy|yo|greetings|good (?:morning|afternoon|evening|day))(?: (?:hi|hello|there|you|again|selfkeeper|me|myself|digital self|my digital self|everyone))*',
+  '(?:привет|приветик|хай|салют|здравствуй|здравствуйте|доброе утро|добрый день|добрый вечер|доброй ночи)(?: (?:привет|тебе|снова|selfkeeper|я|всем))*',
+);
+
+const SERVICE_NAMES = [...SOURCES.map((s) => s.name.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '')).flatMap((name) => [name, ...name.split(' ')]), 'messenger', 'imessages?', 'notes', 'texts?', 'sms', 'chats?', 'messages?', 'photos?', 'pictures?', 'data', 'files?', 'downloads?', 'archive', 'export', 'calendar', 'contacts?', 'health', 'steps', 'sleep', 'reminders', 'books', 'music', 'movies', 'posts', 'diary', 'journal', 'tiktok', 'snapchat', 'discord', 'viber', 'signal', 'gmail', 'emails?', 'apple music', 'youtube', 'claude', 'gemini', 'vk'];
+const SERVICE_NAMES_RU = 'сообщени[а-я]*|сообщеньк[а-я]*|смс|фото|фотографи[а-я]*|заметк[а-я]*|переписк[а-я]*|чат[а-я]*|данны[а-я]*|файл[а-я]*|архив[а-я]*|календар[а-я]*|контакт[а-я]*|шаг[а-я]*|здоровь[а-я]*|дневник[а-я]*|пост[а-я]*|музык[а-я]*|книг[а-я]*|вотсап|ватсап|телеграм|телеграмм|инстаграм|фейсбук|вк|вконтакте';
+const FILL = "my|all|the|more|old|new|other|in|into|here|to|from|on|off|and|of|or|it|this|you|app|selfkeeper|iphone|phone|computer|mac|pc|another|service|services|apps|accounts?|please|too|again|google's|apple's|own|life|past";
+const FILL_RU = 'мои|мой|мою|все|всю|весь|сюда|в|из|с|со|и|еще|новые|старые|другие|приложение|selfkeeper|айфона|телефона|компьютера|свои|себя|тебе|к|на|другой|сервис';
+const ADD = whole(
+  `(?:(?:how|where) (?:do|can|could|to|should|would)(?: (?:i|we|you))?|can (?:i|we|you)|i want to|let me)? ?(?:add|import|connect|upload|bring in|bring|put|load|sync|link|include|transfer|give you|give it|get)(?: (?:${FILL}|${SERVICE_NAMES.join('|')}))+`,
+  `(?:how|where) (?:do|can|should) i (?:add|import|connect|upload|sync)`,
+  `(?:как|куда|где|можно|можно ли|хочу) (?:мне )?(?:добавить|подключить|загрузить|импортировать|перенести|залить|закинуть|привязать)(?: (?:${FILL_RU}|${SERVICE_NAMES_RU}|${SERVICE_NAMES.join('|')}))*`,
+);
+/** What it is that I want to add, for the words of the answer: my iPhone's own messages and notes come in another way. */
+const OF_THE_PHONE = /\b(?:imessages?|messages?|texts?|sms|notes)\b|сообщени|смс|заметк/u;
+
+const DELETE = whole(
+  `(?:(?:how (?:do|can|to)(?: i| we)?|can (?:i|you)|could you|will you|i want to|please) )?(?:delete|erase|remove|wipe|clear|reset|forget) (?:everything|it all|all of it|all of this|all this|all|this app|the app|you|${MINE}|my account|my history|me)${HERE}(?: from (?:here|this phone|my phone|selfkeeper|this app|the app))?`,
+  '(?:how (?:do|can) i |i want to |can i )?start (?:over|again from scratch|from scratch)', `(?:how (?:do|can) i |i want to )?(?:uninstall|get rid of) (?:this|it|selfkeeper|this app|the app|you)`,
+  '(?:как |можно |можно ли |хочу )?(?:удалить|удали|стереть|сотри|очистить|очисти|забудь) (?:все|все это|все данные|все мои данные|мои данные|приложение|меня|историю)(?: (?:отсюда|здесь|с телефона))?', '(?:как |хочу )?начать (?:все )?(?:сначала|заново)',
+);
+
+/** Questions to try, for someone who asks in Russian: about the year one of the English ones names, and what comes next. */
+export const toTryInRussian = (tries: string[], next: string[]): string[] => [
+  ...tries.flatMap((one) => {
+    const year = /^What happened in (\d{4})\?$/.exec(one)?.[1];
+    return year ? [`Что было в ${year} году?`] : [];
+  }),
+  ...next.slice(0, 3),
+];
+
+/** Whether a text asks for a person's help now, in one or two words: "SOS", "emergency", «вызовите скорую». */
+export const asksForHelpNow = (question: string): boolean => NOW.test(started(cleaned(question)));
+
+/** The answer to a question about Selfkeeper itself, or null when it is one about my life. `android`: which phone this is. */
+export function aboutTheApp(question: string, android = false): Answered | null {
+  const all = cleaned(question);
+  if (!all || all.length > 90) return null;
+  const q = started(all);
+  const russian = isCyrillic(all);
+  const answer = (en: string, ru: string, more: Partial<Answered> = {}): Answered => ({ kind: 'answer', say: russian ? ru : en, from: 'app', lines: [], rest: [], sure: true, ...more });
+  const RANGE = 'my past, my life now and the year ahead';
+  const RANGE_RU = 'прошлое, мою жизнь сейчас и год впереди';
+  if (HELLO.test(all)) return answer(`Hi. I can ask about ${RANGE}.`, `Привет. Здесь можно спросить про ${RANGE_RU}.`, { offer: true });
+  if (THANKS.test(all) || THANKS.test(q)) return answer('Any time.', 'Всегда пожалуйста.');
+  if (HELP.test(q)) {
+    return answer(`If I need a person now, the numbers are one tap away. Selfkeeper can tell me about ${RANGE}.`, `Если мне сейчас нужен человек, номера в одном касании. А Selfkeeper может рассказать про ${RANGE_RU}.`, { urgent: true, offer: true });
+  }
+  if (ASK.test(q)) return answer(`Anything about ${RANGE}, in my own words.`, `Что угодно про ${RANGE_RU}, своими словами.`, { offer: true });
+  if (SEEN.test(q)) {
+    return answer(
+      'Anyone who can open my phone. Selfkeeper sends nothing to anyone, and with the lock in Settings on, it asks for me before it opens.',
+      'Любой, кто может открыть мой телефон. Selfkeeper никому ничего не отправляет, а с замком в настройках он сначала проверит, что это я.',
+      { open: 'kept' },
+    );
+  }
+  if (PRIVATE.test(q)) {
+    const [cloud, who, cloudRu] = android ? ["Google backup", 'Google', 'резервная копия Google'] : ['iCloud backup', 'Apple', 'резервная копия iCloud'];
+    return answer(
+      `What's here stays on this phone. Selfkeeper sends nothing. If my phone's ${cloud} is on, ${who} keeps a copy of what's here.`,
+      `Всё, что здесь есть, остаётся на этом телефоне. Selfkeeper ничего не отправляет. Если на телефоне включена ${cloudRu}, копия есть у ${who}.`,
+      { open: 'kept' },
+    );
+  }
+  if (FREE.test(q)) return answer('Selfkeeper is free: no ads, no subscription and no account.', 'Selfkeeper бесплатный: без рекламы, подписки и аккаунта.');
+  if (AI.test(q)) {
+    return answer(
+      'Selfkeeper searches, counts and quotes what it has read here, with no AI. Where the phone has an AI of its own, that one writes some of the answers, on this phone, and each of them says so. Nothing goes to ChatGPT or any other service.',
+      'Selfkeeper ищет, считает и цитирует то, что здесь прочитано, без ИИ. Если у телефона есть свой ИИ, часть ответов пишет он, прямо на телефоне, и под каждым таким ответом это сказано. В ChatGPT и другие сервисы ничего не уходит.',
+    );
+  }
+  if (WHAT.test(q)) {
+    return answer(
+      'This is my digital self. Selfkeeper answers from what it has read on this phone: my photos, chats, posts, notes and whatever else I add.',
+      'Это моя цифровая копия. Selfkeeper отвечает по тому, что прочитано на этом телефоне: мои фото, переписки, посты, заметки и всё, что я ещё добавлю.',
+      { offer: true },
+    );
+  }
+  if (HOW.test(q)) {
+    return answer(
+      'Selfkeeper reads what I give it and searches and counts it when I ask, all on this phone. Under an answer it says where it comes from.',
+      'Selfkeeper читает то, что я ему даю, а когда я спрашиваю, ищет и считает, всё на этом телефоне. Под ответом сказано, откуда он.',
+      { open: 'kept' },
+    );
+  }
+  if (DELETE.test(q)) {
+    return answer(
+      'In Settings, at the bottom: Delete everything and start over. It deletes what Selfkeeper kept on this phone. My photos and files stay where they are.',
+      'В настройках, внизу: Delete everything and start over. Удалится всё, что Selfkeeper хранит на этом телефоне. Мои фото и файлы останутся на месте.',
+      { open: 'settings' },
+    );
+  }
+  if (ADD.test(q)) {
+    if (OF_THE_PHONE.test(q) && !android) {
+      return answer(
+        "On the page Add to my digital self. My iPhone's messages and notes come in with one shortcut, and every other service has its own steps there.",
+        'На странице «Добавить мои данные». Сообщения и заметки с моего iPhone приносит одна быстрая команда, а у каждого другого сервиса там свои шаги.',
+        { open: 'more' },
+      );
+    }
+    return answer('On the page Add to my digital self. Each service has its steps there, and a button that opens the place to start.', 'На странице «Добавить мои данные». У каждого сервиса там свои шаги и кнопка, которая открывает нужное место.', { open: 'more' });
+  }
+  return null;
+}
