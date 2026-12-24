@@ -77,7 +77,7 @@ const NOT_MY_LIFE = re(`^\\s*(?:where|with\\s+who|who\\s+do|since|где|с\\s+�
 export const aboutLiving = (given: string) => LIVING.test(given) && !NOT_MY_LIFE.test(given);
 
 /** What hasn't happened: no line of mine can tell it. */
-const FUTURE = re(`^\\s*(?:when\\s+)?will\\s+i${E}|^\\s*am\\s+i\\s+(?:ever\\s+)?going\\s+to${E}|^\\s*(?:когда\\s+)?(?:я\\s+)?буд(?:у|ет)${E}|^\\s*(?:стану|смогу)\\s+ли\\s+я${E}`);
+const FUTURE = re(`^\\s*(?:when\\s+)?will\\s+i${E}|^\\s*(?:what|who)\\s+will\\s+(?!i${E}|you${E})\\p{L}+\\s+(?:me|us)${E}|^\\s*am\\s+i\\s+(?:ever\\s+)?going\\s+to${E}|^\\s*(?:когда\\s+)?(?:я\\s+)?буд(?:у|ет)${E}|^\\s*(?:стану|смогу)\\s+ли\\s+я${E}`);
 /** "When did I last talk to Will", for a name the counted answers can't tell from a word. */
 const LAST_TALK = re(`${B}last\\s+(?:talk|spoke|speak|hear|heard|write|wrote|text|texted|message|chat|call)|${B}последн(?:ий|ее)\\s+(?:раз|сообщени).*(?:пис|говор|общ|сообщ)|${B}последнее\\s+сообщение${E}`);
 

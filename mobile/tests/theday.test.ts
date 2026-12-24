@@ -58,6 +58,13 @@ test('which day a question means', () => {
     ['What did I do last weekend?', '2026-12-19 2026-12-20'],
     ['What did I do over the weekend?', '2026-12-19 2026-12-20'],
     ['What did I do this weekend?', '2026-12-19 2026-12-20'],
+    // a week from Monday, or the last seven days
+    ['What did I do this week?', '2026-12-21 2026-12-22 2026-12-23 2026-12-24'],
+    ['How was last week?', '2026-12-14 2026-12-15 2026-12-16 2026-12-17 2026-12-18 2026-12-19 2026-12-20'],
+    ['How was my week?', '2026-12-18 2026-12-19 2026-12-20 2026-12-21 2026-12-22 2026-12-23 2026-12-24'],
+    ['Что было на прошлой неделе?', '2026-12-14 2026-12-15 2026-12-16 2026-12-17 2026-12-18 2026-12-19 2026-12-20'],
+    ['What will I do this week?', null],
+    ['How many times a week do I run?', null],
     ['Что я делала на прошлых выходных?', '2026-12-19 2026-12-20'],
     ['What will I do this weekend?', null],
     ['Do I have plans for the weekend?', null],
@@ -176,6 +183,49 @@ test('something else about a day is answered by its own lines, or not at all', a
   assert.ok(food.kind === 'unknown' && food.why === 'Nothing here from May 9, 2021 says so.' && food.rest[0].day === '2021-05-09');
   // a count says itself what time it is of
   assert.match(said(await irene('How many steps did I take yesterday?')), /^My step counts start in January 2024 and end in November 2026/);
+});
+
+test('a week is told as one time', async () => {
+  const then = asker({ today: '2025-04-16' });
+  assert.equal(said(await then('What did I do last week?')), 'Last week I was in Tokyo, wrote with Anna, Leo and Grandpa and took 14 photos. On Apr 12, 2025 I wrote: Kyoto mornings.');
+  assert.equal(said(await then('How was my week?')), 'In the last 7 days I was in Tokyo, wrote with Anna and Leo and took 11 photos. On Apr 15, 2025 I wrote: Two weeks in Japan, and I want to stay forever.');
+  assert.equal(said(await then('Where was I last week?')), 'Last week I was in Tokyo.');
+  assert.equal(said(await then('How many photos did I take last week?')), 'Last week I took 14 photos.');
+  assert.equal(said(await then('Who did I talk to last week?')), 'Last week I wrote with Anna, Leo and Grandpa.');
+  assert.equal(said(await then('С кем я общалась на прошлой неделе?')), 'На прошлой неделе: в переписке: Anna, Leo и дедушка.');
+  // with someone's name: their words from that week, or that there are none
+  assert.equal(said(await then('What did Leo say last week?')), 'On Apr 12, 2025 Leo Hart wrote: “Miss you too”.');
+  assert.ok(said(await then('What did I write to Mom this week?')).startsWith('This phone keeps nothing I wrote to Mom this week.'));
+  // nothing yet, and never a line from another time as if it were from this week
+  for (const question of ['How was my week?', 'What have I done this week?', 'What did I do last week?']) {
+    const reply = await irene(question);
+    assert.ok(reply.kind === 'unknown' && reply.why.endsWith('The nearest day with something is Nov 29, 2026.'), `${question} ${said(reply)}`);
+  }
+  // a week I handle with care stays closed
+  const careful = asker({ today: '2025-04-16', mine: { 'care:2025': 'yes' } });
+  const closed = await careful('How was last week?');
+  assert.ok(/a time I handle with care/.test(said(closed)) && !/Kyoto|Anna/.test(JSON.stringify(closed)), JSON.stringify(closed).slice(0, 300));
+});
+
+test('the last and the first thing someone wrote to me are those, and not the kindest', async () => {
+  for (const question of ["What's the last thing Grandpa wrote to me?", 'What did Grandpa last write to me?', "What were Grandpa's last words to me?", 'Last message from Grandpa']) {
+    assert.equal(said(await irene(question)), 'The last message from Grandpa here is from Nov 29, 2026: “I found your old drawings”', question);
+  }
+  assert.equal(said(await irene('Что мне последнее написал дедушка?')), '29 ноября 2026, последнее сообщение от дедушки: «I found your old drawings»');
+  assert.equal(said(await irene('What was my last message to Grandpa?')), 'The last message I wrote to Grandpa here is from Nov 29, 2026: “Keep them for me! I want to see them”');
+  // two from the same day: nothing says which came first
+  const first = await irene('What was the first thing Leo ever said to me?');
+  assert.ok(first.kind === 'answer' && /^The first messages from Leo Hart here are from Mar 14, 2021\. One of them: “(?:Any time|Sleep well)”$/.test(first.say) && first.lines.length === 1, JSON.stringify(first).slice(0, 300));
+  assert.equal(said(await irene('What was the last thing Leo said about dinner?')), 'The last message from Leo Hart about that here is from Apr 8, 2025: “What do you want for dinner?”');
+  assert.equal(said(await irene('What did Leo last write to me in 2023?')), 'Of that time, the last message from Leo Hart here is from Dec 28, 2023: “Rest a bit”');
+  // the day is still what "when" asks for
+  assert.equal(said(await irene('When was the last message from Leo?')), 'The last message between Leo Hart and me was on Nov 29, 2026.');
+  // older messages the phone no longer keeps are said to have been there
+  const few = asker({ from: Object.assign(Object.create(Object.getPrototypeOf(files)), files, { replies: files.replies.filter(([day]) => day >= '2024'), said: [] }) as FileLife });
+  assert.match(said(await few('What was the first thing Leo ever said to me?')), / We first wrote on Mar 14, 2021\.$/);
+  // the last words from a time in care stay closed
+  const careful = await asker({ mine: { 'care:2026': 'yes' } })("What's the last thing Grandpa wrote to me?");
+  assert.ok(careful.kind === 'unknown' && /a time I handle with care/.test(careful.why) && !/drawings/.test(JSON.stringify(careful)), JSON.stringify(careful).slice(0, 300));
 });
 
 test('a weekend is told day by day', async () => {

@@ -307,7 +307,7 @@ test('what a month will be like, next month or any other', async () => {
     const reply = await ask(question);
     assert.ok(reply.kind === 'unknown' && reply.why === `I haven't written anything down for ${time}, and I have no guess for it.`, `${question} ${JSON.stringify(reply).slice(0, 200)}`);
   }
-  for (const question of ['Will next week be hard?', 'Will 2027 be a good year?', 'Следующая неделя будет удачной?']) assert.match(JSON.stringify(await ask(question)), /hasn’t happened yet|Этого ещё не было/, question);
+  for (const question of ['Will next week be hard?', 'Will 2027 be a good year?', 'Who will call me first?', 'Следующая неделя будет удачной?']) assert.match(JSON.stringify(await ask(question)), /hasn’t happened yet|Этого ещё не было/, question);
   // the past stays the past, and "may" is not always a month
   for (const question of ['What was January like?', 'What happened in January?', 'Tell me about January', 'January', 'What did I do in May?', 'Каким был январь?', 'Что было в мае?']) {
     const reply = await ask(question);

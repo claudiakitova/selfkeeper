@@ -540,6 +540,24 @@ const I_WROTE = /\bwhat\s+(?:did|have)\s+I\s+(?:last\s+)?(?:write|written|say|sa
 const TALKED_ABOUT =
   /\bwhat\s+(?:did|do|have|had|were|are)\b.*\b(?:talk(?:ed|ing)?|chat(?:ted|ting)?|text(?:ed|ing)?|writ(?:e|ing|ten)|speak(?:ing)?|spoken|discuss(?:ed|ing)?)\b(?:\s+with\b.*)?\s+about\b|\bwhat\s+(?:did|do|have|had|were|are)\b.*\bdiscuss(?:ed|ing)?\b|(?<![\p{L}])о\s+ч[её]м\s.*(?<![\p{L}])(?:говор|общ[аи]|перепис|пис[аы]|пиш|болта|разговар)/iu;
 
+const SAID_VERB = 'write|wrote|written|say|said|tell|told|text|texted|send|sent|ask|asked';
+/** "What was the last thing Grandpa wrote to me?", "my first message to Leo", «последнее сообщение от мамы». */
+const END = new RegExp(
+  `\\b(?:(first)|last|latest|most\\s+recent|final)\\s+(?:(?:ever|text|chat)\\s+)?(?:things?|words?|messages?|texts?|lines?)\\b|\\b(?:(first)|last)\\s+(?:${SAID_VERB})\\b|\\b(?:${SAID_VERB})(?:\\s+to)?(?:\\s+\\p{L}+)?\\s+(?:(first)|last)\\s*[?.!]*$`,
+  'iu',
+);
+const END_RU = /(?<![\p{L}])(?:(перв(?:ое|ые|ым|ыми)|сначала)|последн(?:ее|ие|им|ими))(?![\p{L}])(?!\s+врем)/iu;
+const SAID_RU = /(?<![\p{L}])(?:сообщени|слов|фраз|(?:на)?писал|сказал|говорил|прислал|ответил)/iu;
+/** Not when, how many or who: the counted answers have the day and the numbers. */
+const NOT_WORDS = /\b(?:when|how|who|whom|where|why|between|which\s+(?:day|month|year)|what\s+(?:day|time|year|month))\b|(?<![\p{L}])(?:когда|сколько|кто|кого|где|почему|зачем|между|как(?:ого|ой)\s+(?:дня|числа|день|год))(?![\p{L}])/iu;
+const BY_ME = new RegExp(`\\bI\\s+(?:(?:ever|last|first)\\s+)?(?:${SAID_VERB})\\b|\\bdid\\s+I\\b|\\bmy\\s+(?:very\\s+)?(?:first|last|latest|most\\s+recent|final)\\b(?!.*\\bfrom\\b)|(?<![\\p{L}])(?:я|мо[её]|мои)(?![\\p{L}])`, 'iu');
+type End = { last: boolean; mine: boolean };
+export function endAsked(given: string): End | null {
+  if (NOT_WORDS.test(given)) return null;
+  const end = END.exec(given) ?? (SAID_RU.test(given) ? END_RU.exec(given) : null);
+  return end ? { last: !(end[1] ?? end[2] ?? end[3]), mine: BY_ME.test(given) } : null;
+}
+
 /** Both of us: "what did Leo and I write about the move". */
 const TOGETHER = /\b(?:we|and\s+i|me\s+and|i\s+and)\b|(?<![\p{L}])мы(?![\p{L}])/iu;
 
@@ -620,6 +638,32 @@ function myWordsAbout(life: LeadLife, topic: Set<string>[], who: string | null, 
   if (!first) return null;
   const say = own.length ? phrase(first, russian) : russian ? `${dateOf(sent[0].day, true)}, мои слова (${sent[0].person}): ${quoted(sent[0].said, true)}` : `I wrote to ${sent[0].person} on ${when(sent[0].day)}: “${sent[0].said}”`;
   return { kind: 'answer', say, from: own.length ? fromOf(first.kind) : 'chats', lines: more.slice(0, 3), rest: others.filter((entry) => entry !== first && !more.slice(0, 3).includes(entry)) };
+}
+
+/** The last or the first words this phone keeps from someone, or of mine to them: the ones asked about, and no others that say more. Null when
+ * there are none, and a day in care is said to be that. When several are from that day, nothing here knows which came last. */
+function oneEnd(life: LeadLife, name: string, { last, mine }: End, topic: Set<string>[], times: Time[], russian: boolean, others: Entry[], hide: Hide): Reply | null {
+  const on = (pair: Pair) => (mine ? pair.day : theirDay(pair.day, pair.wrote).day);
+  const some = (mine ? (life.toThem?.() ?? []) : (life.theirs ?? life.pairs)).filter((pair) => pair.person === name && !!pair.said.trim() && isAbout(pair.said, topic)
+    && (!times.length || times.some(([, from, until]) => from <= monthNumber(on(pair)) && monthNumber(on(pair)) <= until)));
+  if (!some.length) return null;
+  const day = some.reduce((had, pair) => ((last ? on(pair) > had : on(pair) < had) ? on(pair) : had), on(some[0]));
+  const that = some.filter((pair) => on(pair) === day);
+  const rest = others.filter((entry) => !(entry.kind === 'chat' && (entry.text.startsWith(`${name}: `) || entry.text.startsWith(`Me to ${name}: `))));
+  if (hide && that.some((pair) => hide(pair))) return { kind: 'unknown', why: mine ? (russian ? 'Это относится ко времени, к которому я отношусь бережно. Оно в «Моей истории».' : 'That is from a time I handle with care. It is in My story.') : inCareSaid(name, russian, 'all'), rest };
+  const [one, ...more] = (last ? [...that].reverse() : that).map((pair) => pair.said.trim());
+  const several = more.length > 0;
+  // this phone keeps the latest messages: the first it has may not be the first there was
+  const began = !last && !topic.length && !times.length ? life.people.find((person) => person.name === name)?.first : undefined;
+  const before = began && began.length === 10 && began < day ? began : null;
+  const which = russian ? `${last ? 'последн' : 'перв'}${several ? (last ? 'ие' : 'ые') : last ? 'ее' : 'ое'}` : last ? 'last' : 'first';
+  const what = russian
+    ? `${which} ${mine ? `${several ? 'мои сообщения' : 'моё сообщение'} (${name})` : `${several ? 'сообщения' : 'сообщение'} от ${ru.personRu(name, 1)}`}${topic.length ? ' об этом' : ''}${times.length ? ' за то время' : ''}`
+    : `${times.length ? 'Of that time, the' : 'The'} ${which} ${several ? 'messages' : 'message'} ${mine ? `I wrote to ${name}` : `from ${name}`}${topic.length ? ' about that' : ''} here ${several ? 'are' : 'is'} from ${when(day)}`;
+  const say = russian
+    ? `${dateOf(day, true)}, ${what}${several ? '. Одно из них' : ''}: ${quoted(one, true)}${before ? ` Переписка началась раньше, ${dateOf(before, true)}.` : ''}`
+    : `${what}${several ? '. One of them' : ''}: “${one}”${before ? ` We first wrote on ${when(before)}.` : ''}`;
+  return { kind: 'answer', say, from: 'chats', lines: more.slice(0, 3).map((text): Entry => (mine ? { day, kind: 'chat', text: `Me to ${name}: “${text}”` } : asLine({ who: name, said: text, day }, russian))), rest };
 }
 
 const TELLING = 2; // a line with fewer words of its own ("Sure!") says nothing about a talk
@@ -824,6 +868,11 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
   const speaks = one ?? (q.about.length ? alone_(q.names.filter((_, i) => !q.about.includes(q.own[i])).flat()) : null);
   const topic = q.about.filter((word) => !VAGUE.has(word) && !SAYING.has(word) && !(speaks && q.own.some((own, i) => own === word && q.names[i].includes(speaks))));
   // "what did I write about Leo": he is what it is about, and the words are mine, to whoever they were
+  const end = speaks && !TOGETHER.test(given) ? endAsked(given) : null;
+  if (end && speaks) {
+    const kept = oneEnd(life, speaks, end, topicsOf(topic, q, look), timesIn(given, life.today).times, russian, all, hide);
+    if (kept) return kept.kind === 'answer' ? { ...kept, lines: show(kept.lines), rest: show(kept.rest) } : kept.kind === 'unknown' ? { ...kept, rest: show(kept.rest) } : kept;
+  }
   const aboutOne = speaks !== null && q.about.length > 0 && !TOGETHER.test(given) && q.names.some((each) => each.includes(speaks)) && q.names.every((each, i) => !each.includes(speaks) || q.about.includes(q.own[i]));
   if (I_WROTE.test(given) && (aboutOne || (!named.size && !plainly && topic.length))) {
     const { times } = timesIn(given, life.today);
