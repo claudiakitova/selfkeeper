@@ -1,0 +1,39 @@
+name: mac-pictures
+
+# Takes the pictures for the Mac App Store page: the newest finished build of the app, used by a script on GitHub's Mac with
+# Irene's made-up life. They come out in the log as text; the good ones are kept in packaging/mac-store/pictures/.
+on:
+  push:
+    branches: [mac-app-store]
+    paths:
+      - ".github/workflows/mac-pictures.yml"
+      - "packaging/mac-store/pictures.py"
+      - "packaging/mac-store/tools/**"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  pictures:
+    runs-on: macos-26
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: the newest app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -m pip install -q pyobjc-framework-ApplicationServices pyobjc-framework-Quartz pyobjc-framework-Cocoa pillow numpy & pip=$!
+          id=$(gh run list --workflow mac-store.yml --branch mac-app-store --status success --limit 1 --json databaseId -q '.[0].databaseId')
+          echo "from run $id"; gh run download "$id" -n Selfkeeper-store-trial
+          ditto -x -k Selfkeeper-store-trial.zip dist; wait $pip
+      - name: take the pictures
+        run: |
+          clang -fobjc-arc -framework Foundation -framework CoreGraphics packaging/mac-store/tools/retina.m -o retina
+          ./retina > retina.txt 2>&1 &
+          for _ in $(seq 20); do grep -q screen retina.txt && break; sleep 0.5; done; cat retina.txt
+          python -u packaging/mac-store/pictures.py dist/Selfkeeper.app out
