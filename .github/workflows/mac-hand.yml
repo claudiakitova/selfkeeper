@@ -1,6 +1,7 @@
 name: mac-hand
 
-# Uses the newest App Store build of the Mac app by hand, on each macOS that GitHub has (packaging/mac-store/by_hand.py).
+# Uses the newest App Store build of the Mac app by hand on macOS 15. The mac-store workflow does it on macOS 26.
+# GitHub has no macOS 14 anymore (packaging/mac-store/by_hand.py).
 on:
   push:
     branches: [mac-app-store]
@@ -38,7 +39,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26]
+        os: [macos-15]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     steps:
@@ -56,8 +57,6 @@ jobs:
           sw_vers; csrutil status || true
           ditto -x -k Selfkeeper-store-trial.zip dist
           pip install -q pyobjc-framework-ApplicationServices pyobjc-framework-Quartz pyobjc-framework-Cocoa cryptography
-          # Safari on GitHub's macOS 26 draws no text without this (packaging/mac-store/tools/safari/look.py)
-          defaults write com.apple.Safari WebKitExperimentalUseGPUProcessForDOMRenderingEnabled -bool true || true
           # Eileen Collins, a NASA portrait in the public domain, as three photos
           mkdir -p faces && curl -sfL https://raw.githubusercontent.com/scikit-image/scikit-image/v0.24.0/skimage/data/astronaut.png -o astronaut.png
           echo "88431cd9653ccd539741b555fb0a46b61558b301d4110412b5bc28b5e3ea6cb5  astronaut.png" | shasum -a 256 -c

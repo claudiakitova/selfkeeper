@@ -7,6 +7,7 @@ The mac-store workflow runs it on every build, because nobody has to own a Mac t
 ANSWER="Don't Allow" gives that answer, not Allow, if macOS asks whether the app may look for devices on the local network.
 It puts made-up messages, contacts, an iPhone backup and exports into this Mac's home folder, so it runs only on GitHub.
 """
+import hashlib
 import html
 import json
 import os
@@ -58,6 +59,8 @@ def prepare():
     import encrypted_backup
     import test_collect as made_up
     PICTURES.mkdir(parents=True, exist_ok=True)
+    # Safari on GitHub's macOS 26 draws no text without this (tools/safari/look.py). It changes nothing in Selfkeeper's window.
+    subprocess.run(["defaults", "write", "com.apple.Safari", "WebKitExperimentalUseGPUProcessForDOMRenderingEnabled", "-bool", "true"], check=False)
     shutil.copytree(ROOT / "demo" / "exports", EXPORTS)
     EMPTY.mkdir()
     for number, photo in enumerate(sorted((ROOT / "faces").glob("*.jpg")) if (ROOT / "faces").is_dir() else [], 1):
@@ -67,7 +70,7 @@ def prepare():
         if folder.exists():
             folder.rename(folder.with_name(folder.name + "-before"))
         folder.mkdir(parents=True)
-    made_up.database(MESSAGES / "chat.db", made_up.MESSAGES, made_up.messages_rows(), wal=True)
+    open_now = made_up.database(MESSAGES / "chat.db", made_up.MESSAGES, made_up.messages_rows(), wal=True)
     book = CONTACTS / "Sources" / "MADE-UP" / "AddressBook-v22.abcddb"
     made_up.database(book, """
         CREATE TABLE ZABCDRECORD (Z_PK INTEGER PRIMARY KEY, ZFIRSTNAME TEXT, ZLASTNAME TEXT, ZORGANIZATION TEXT);
@@ -84,7 +87,15 @@ def prepare():
         ("HomeDomain", "Library/SMS/sms.db"): sources / "sms.db", ("HomeDomain", "Library/AddressBook/AddressBook.sqlitedb"): sources / "AddressBook.sqlitedb"},
         PASSWORD, encrypted_backup.REAL, "Irene's old iPhone", datetime(2026, 11, 20, 9, 0))
     shutil.copy(ROOT / "demo" / "exports" / "goodreads_library_export.csv", HOME / "Downloads" / "goodreads_library_export.csv")
-    return made_up  # keeps the messages database open: its newest rows are only in its "-wal" file, like on a real Mac
+    if not (MESSAGES / "chat.db-wal").stat().st_size:
+        raise RuntimeError("the newest messages aren't in a file of their own")
+    return open_now  # stays open like on a real Mac, where the newest rows are only in the "-wal" file
+
+
+def originals():
+    """What every file the app reads from holds: Messages with its "-wal" file, Contacts, the iPhone backups and the exports."""
+    return {str(path.relative_to(HOME)): hashlib.sha256(path.read_bytes()).hexdigest()
+            for folder in (MESSAGES, CONTACTS, BACKUPS, EXPORTS) for path in sorted(folder.rglob("*")) if path.is_file()}
 
 
 # ---------- what a person does ----------
@@ -113,6 +124,15 @@ def button(name):
 
 def said(text, seconds=20):
     wait(lambda: app.sees(text), f"“{text}”", seconds)
+
+
+def in_sight(text):
+    """The words are on the screen where a person sees them, not further down in the window."""
+    window = app.window("Selfkeeper")
+    top = place(window)[1] - size(window)[1] / 2
+    found = next(element for element in everything(window) if attribute(element, "AXRole") == "AXStaticText" and text in re.sub(r"\s+", " ", words(element)))
+    if not top + 30 < place(found)[1] < top + size(window)[1]:
+        raise RuntimeError(f"“{text}” is there, but outside the window")
 
 
 def question():
@@ -177,6 +197,7 @@ def reopen():
 
 
 kept = prepare()
+before_all = originals()
 say(f"screen {Quartz.CGDisplayPixelsWide(Quartz.CGMainDisplayID())} x {Quartz.CGDisplayPixelsHigh(Quartz.CGMainDisplayID())}, may use the mouse: {bool(AX.AXIsProcessTrusted())}")
 app = App(APP)
 app.front()
@@ -370,6 +391,8 @@ def _():
             click(buttons("Copy")[-1])
             choose(app)
             said(advice)
+            time.sleep(0.7)
+            in_sight(advice)
     finally:
         MESSAGES.joinpath("chat.db").chmod(0o644)
     look("07-macos-said-no")
@@ -435,6 +458,8 @@ def _():
     write(PASSWORD.replace("rings", "ring"))
     copy()
     said("That password didn't open the backup", 90)
+    time.sleep(0.7)
+    in_sight("That password didn't open the backup")
     if folder.exists():
         raise RuntimeError("the wrong password left something behind")
     look("10-wrong-password")
@@ -580,6 +605,17 @@ def _():
     reopen()
     key(Q, CMD)
     wait(lambda: not app.open(), "the app to quit", 10)
+
+
+@step("leaves every original byte for byte as it was")
+def _():
+    now = originals()
+    same([name for name in before_all if now.get(name) != before_all[name]], [])
+    chat = [f"{name.rsplit('/', 1)[1]} {(HOME / name).stat().st_size:,} bytes" for name in before_all if "/Messages/" in name]
+    new = [name for name in now if name not in before_all and not name.startswith("My exports/")]
+    if any(name.startswith("Library/Messages/chat.db") for name in new):
+        raise RuntimeError(f"new files next to the messages: {new}")
+    return f"{len(before_all)} files the same, among them {', '.join(chat)}" + (f"; new, from macOS itself: {new}" if new else "")
 
 
 late = answer_question(ANSWER, 1)  # a question stays until it's answered, so one that came at any time is still there

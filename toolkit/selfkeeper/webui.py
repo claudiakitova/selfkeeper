@@ -82,6 +82,7 @@ PAGE = r"""<!doctype html>
   .svc { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--line); }
   .services .svc:first-child { border-top: none; padding-top: 0; }
   .svc-text { flex: 1; min-width: 0; }
+  #backups { padding-bottom: 14px; }
   .svc-text b { font-weight: 600; }
   .when { color: var(--faint); font-size: 12.5px; margin-left: 6px; }
   .when.ok { color: var(--ok); }
@@ -145,7 +146,7 @@ PAGE = r"""<!doctype html>
     <div class="note" id="watchNote">Selfkeeper looks only at file names there. An export goes into your folder only when you press Move to my folder</div>
     <div class="note" id="alsoRow"><span id="alsoText">Copies that Google puts into your Google Drive by itself can show up here too.</span> <button class="small" id="also">Choose that folder…</button></div>
     <div id="waiting"></div>
-    <div class="status" id="collectStatus" style="margin-top:8px"></div>
+    <div class="status" id="collectStatus" style="margin-top:8px; scroll-margin:24px"></div>
   </section>
 
   <section class="card">
@@ -429,7 +430,11 @@ async function needFolder() {
   if (p) setFolder(p);
   return p;
 }
-function collectSaid(text, bad) { $("collectStatus").className = "status" + (bad ? " bad" : ""); $("collectStatus").textContent = text; }
+function collectSaid(text, bad) {
+  $("collectStatus").className = "status" + (bad ? " bad" : ""); $("collectStatus").textContent = text;
+  if (text) inView();
+}
+function inView() { $("collectStatus").scrollIntoView({ block: "nearest", behavior: "smooth" }); }  // the answer comes below the list, often outside a small window
 function newData() {
   if (ready) { $("status").className = "status"; $("status").textContent = "New exports are in your folder. Make your page again to add them"; }
 }
@@ -496,7 +501,7 @@ $("watch").onchange = () => { pywebview.api.set_watch($("watch").checked); watch
 window.iphoneProgress = text => { $("collectStatus").className = "status"; $("collectStatus").innerHTML = '<span class="spin"></span>' + text; };
 async function copyPhone(id, button, password, photos) {
   const target = await needFolder(); if (!target) return;
-  button.disabled = true; iphoneProgress("Copying. A big backup can take a few minutes");
+  button.disabled = true; iphoneProgress("Copying. A big backup can take a few minutes"); inView();
   const r = await pywebview.api.iphone_copy(id, target, password || "", !!photos);
   button.disabled = false;
   if (r.error) { collectSaid(r.error, true); return; }
