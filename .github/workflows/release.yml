@@ -51,6 +51,48 @@ jobs:
           Start-Process "$app/unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
           Start-Sleep 5
           if (Test-Path "$app/Selfkeeper.exe") { throw "still there after uninstalling" }
+      - name: make the Microsoft Store package
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          python packaging/store/package.py dist/Selfkeeper dist/store
+          if ($LASTEXITCODE) { throw "the package wasn't laid out" }
+          $kit = (Get-ChildItem "C:/Program Files (x86)/Windows Kits/10/bin/10.*/x64/makeappx.exe" | Sort-Object { [version]$_.Directory.Parent.Name } | Select-Object -Last 1).Directory
+          & "$kit/makepri.exe" createconfig /cf dist/priconfig.xml /dq en-US /o
+          if ($LASTEXITCODE) { throw "makepri createconfig" }
+          & "$kit/makepri.exe" new /pr dist/store /cf dist/priconfig.xml /mn dist/store/AppxManifest.xml /of dist/store/resources.pri /o
+          if ($LASTEXITCODE) { throw "makepri new" }
+          & "$kit/makeappx.exe" pack /d dist/store /p Selfkeeper-Store.msix /o
+          if ($LASTEXITCODE) { throw "makeappx" }
+      # The Store signs the package itself, so the one to upload has no signature. A copy signed with a throwaway key is installed here.
+      - name: the Store package installs, the app starts, and it uninstalls
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $kit = (Get-ChildItem "C:/Program Files (x86)/Windows Kits/10/bin/10.*/x64/signtool.exe" | Sort-Object { [version]$_.Directory.Parent.Name } | Select-Object -Last 1).Directory
+          $identity = Get-Content packaging/store/identity.json | ConvertFrom-Json
+          $key = New-SelfSignedCertificate -Type Custom -Subject $identity.publisher -KeyUsage DigitalSignature -CertStoreLocation Cert:/CurrentUser/My -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
+          Export-Certificate -Cert $key -FilePath "$env:RUNNER_TEMP/test.cer" | Out-Null
+          Import-Certificate -FilePath "$env:RUNNER_TEMP/test.cer" -CertStoreLocation Cert:/LocalMachine/TrustedPeople | Out-Null
+          Copy-Item Selfkeeper-Store.msix "$env:RUNNER_TEMP/test.msix"
+          & "$kit/signtool.exe" sign /fd SHA256 /sha1 $key.Thumbprint "$env:RUNNER_TEMP/test.msix"
+          if ($LASTEXITCODE) { throw "signtool" }
+          Add-AppxPackage "$env:RUNNER_TEMP/test.msix"
+          $app = Get-AppxPackage $identity.name
+          if (-not $app) { throw "not installed" }
+          Start-Process "shell:AppsFolder/$($app.PackageFamilyName)!Selfkeeper"
+          Start-Sleep 15
+          $run = Get-Process Selfkeeper -ErrorAction SilentlyContinue
+          if (-not $run) { throw "the app didn't start, or closed by itself" }
+          $run | Stop-Process -Force
+          Start-Sleep 3
+          Remove-AppxPackage $app.PackageFullName
+          if (Get-AppxPackage $identity.name) { throw "still there after uninstalling" }
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: Selfkeeper-Store.msix
+          path: Selfkeeper-Store.msix
       - name: build the Mac app
         if: runner.os == 'macOS'
         run: |

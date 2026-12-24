@@ -197,7 +197,7 @@ let folder = null, mode = "records", ready = false, busy = false;
 const notes = {
   records: "Shows the records that match. No AI, nothing leaves this computer",
   ollama: "A model running in Ollama on this computer writes the answer. Nothing leaves this computer",
-  gemini: "Sends your question and the matching records to Google. Your key isn't saved",
+  gemini: "Sends your question and the matching records to Google. They can include moods, sleep, period dates and people's names, but never your chats. Your key isn't saved",
 };
 const placeholders = { ollama: "The model's name in Ollama, for example gemma3", gemini: "Your Gemini API key" };
 const saved = k => { try { return localStorage.getItem(k) || ""; } catch { return ""; } };
@@ -264,6 +264,11 @@ async function ask() {
   const box = $("answer"); box.classList.remove("hidden"); box.innerHTML = '<p class="status"><span class="spin"></span>Looking through your records</p>';
   const r = await pywebview.api.ask(q, mode, value);
   busy = false; refreshAsk(); show(r.error || r.text);
+  if (!r.ai) return;
+  const note = document.createElement("div"); note.className = "from"; note.textContent = "Written by AI. If it's wrong or harmful, ";
+  const report = document.createElement("button"); report.className = "link"; report.textContent = "write to hello@selfkeeper.app";
+  report.onclick = () => pywebview.api.report_answer();
+  note.appendChild(report); $("answer").appendChild(note);
 }
 $("send").onclick = ask;
 

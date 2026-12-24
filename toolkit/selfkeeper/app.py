@@ -176,10 +176,17 @@ def tk_window():  # the plain window, for computers without a web engine
         elif chosen == 2:
             write = lambda system, prompt: ask.gemini(system, prompt, value)  # noqa: E731
             found = ask.no_chats(found)  # chat lines hold other people's words: they stay on this computer
+        used = []  # stays empty when the answer needed no model
+        def model(system, prompt):
+            used.append(True)
+            return write(system, prompt)
         try:
-            text = ask.answer(found, asked, write)
+            text = ask.answer(found, asked, model if write else None)
         except Exception as error:  # a wrong key, no connection, Ollama not running: said in plain words
             text = str(error)
+        else:
+            if used:
+                text += "\n\nWritten by AI. To report a wrong or harmful answer, write to hello@selfkeeper.app"
         root.after(0, answered, text)
 
     def ask_now(_event=None):
@@ -292,6 +299,10 @@ class CollectApi:
         if isinstance(url, str) and url.startswith("https://"):
             webbrowser.open(url)
 
+    def report_answer(self):
+        """An empty email to me about an answer a model wrote. Nothing of the answer goes in by itself: it's about a life."""
+        webbrowser.open("mailto:hello@selfkeeper.app?subject=A%20wrong%20or%20harmful%20answer%20in%20Selfkeeper")
+
     def downloads_waiting(self):
         collect, _ = self._modules()
         try:
@@ -392,8 +403,13 @@ class Api(FacesApi, CollectApi):
         elif mode == "gemini":
             write = lambda system, prompt: ask.gemini(system, prompt, value)  # noqa: E731
             found = ask.no_chats(found)  # chat lines hold other people's words: they stay on this computer
+        asked = []  # stays empty when the answer needed no model: a count, or how to reach a person now
+        def model(system, prompt):
+            asked.append(True)
+            return write(system, prompt)
         try:
-            return {"text": ask.answer(found, question, write)}
+            text = ask.answer(found, question, model if write else None)
+            return {"text": text, "ai": bool(asked)}
         except Exception as error:  # a wrong key, Ollama not running, no connection
             return {"error": str(error)}
 

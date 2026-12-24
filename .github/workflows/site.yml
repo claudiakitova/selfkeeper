@@ -1,11 +1,11 @@
 name: website
 
-# Publishes site/ to selfkeeper.app with GitHub Pages. The privacy page is made from mobile/store/privacy-policy.md.
+# Publishes site/ to selfkeeper.app with GitHub Pages. The privacy pages are made from mobile/store/ and packaging/store/privacy-policy.md.
 
 on:
   push:
     branches: [main]
-    paths: ["site/**", "mobile/store/privacy-policy.md", ".github/workflows/site.yml"]
+    paths: ["site/**", "mobile/store/privacy-policy.md", "packaging/store/privacy-policy.md", ".github/workflows/site.yml"]
   workflow_dispatch:
 
 permissions:
