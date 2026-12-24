@@ -8,43 +8,17 @@ on:
 permissions:
   contents: read
 jobs:
-  crypto:
+  packed:
     runs-on: macos-26
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - name: three Pythons
-        run: |
-          python -m venv theirs & python -m venv ours & python -m venv store & wait
-          theirs/bin/pip install -q --disable-pip-version-check iphone_backup_decrypt==0.11.2 pycryptodome==3.23.0 & a=$!
-          ours/bin/pip install -q --disable-pip-version-check --no-deps iphone_backup_decrypt==0.11.2 & b=$!
-          store/bin/pip install -q --disable-pip-version-check pywebview==6.2.1 pillow==12.3.0 & c=$!
-          wait $a && wait $b && wait $c
-          store/bin/pip install -q --disable-pip-version-check --no-deps iphone_backup_decrypt==0.11.2
-      - name: Apple's header
-        run: sed -n '/CCSymmetricKeyUnwrap/,/API_AVAILABLE/p' "$(xcrun --show-sdk-path)/usr/include/CommonCrypto/CommonSymmetricKeywrap.h" | head -60
-      - name: the published examples and a made-up encrypted backup
-        run: |
-          ours/bin/python -m unittest tests.test_mac_store_crypto -v
-          echo "the same without ssl, _ssl and _hashlib:"
-          ours/bin/python -c "import sys, unittest; sys.modules.update(ssl=None, _ssl=None, _hashlib=None); unittest.main(module='tests.test_mac_store_crypto', argv=['x'])"
-      - name: compared with pycryptodome
-        if: always()
-        run: |
-          C=packaging/mac-store/system_crypto/compare.py
-          theirs/bin/python $C make "$RUNNER_TEMP/cases"
-          theirs/bin/python $C open "$RUNNER_TEMP/cases" theirs
-          ours/bin/python $C open "$RUNNER_TEMP/cases" ours
-          ours/bin/python $C check "$RUNNER_TEMP/cases"
-      - name: the app's code without ssl, as the window library comes
-        if: always()
-        run: store/bin/python packaging/mac-store/system_crypto/without_ssl.py || true
-      - name: the same with one line out of the window library
-        if: always()
-        run: |
-          store/bin/python - <<'P'
+      - run: |
+          pip install -q --disable-pip-version-check pyinstaller==6.22.3 pywebview==6.2.1
+          pip install -q --disable-pip-version-check --no-deps iphone_backup_decrypt==0.11.2
+          python - <<'P'
           import importlib.util
           from pathlib import Path
           file = Path(importlib.util.find_spec("webview").origin).parent / "http.py"
@@ -52,4 +26,40 @@ jobs:
           assert text.count("import ssl\n") == 1
           file.write_text(text.replace("import ssl\n", ""), encoding="utf-8")
           P
-          store/bin/python packaging/mac-store/system_crypto/without_ssl.py
+      - run: python -m unittest tests.test_mac_store_crypto
+      - name: a made-up backup with an iPhone's 10 million rounds
+        run: |
+          python - <<'P'
+          import json, sys
+          from pathlib import Path
+          sys.path.insert(0, "tests")
+          import test_mac_store_crypto as t
+          t.setUpModule()
+          case = t.EncryptedBackup("test_the_right_password_opens_it")
+          case.setUp()
+          t.encrypted_backup(Path("locked"), "00008110-PACKED", case.files, t.MacOS(), rounds=10_000_000)
+          Path("locked.json").write_text(json.dumps({"password": t.PASSWORD}))
+          case.doCleanups()
+          P
+          ls locked
+      - name: pack it
+        run: |
+          pyinstaller --noconfirm --windowed --log-level WARN --name Packed --osx-bundle-identifier app.selfkeeper.packed --paths toolkit \
+            --paths packaging/mac-store/system_crypto --exclude-module ssl --exclude-module _ssl --exclude-module _hashlib \
+            --exclude-module tkinter --exclude-module cv2 --exclude-module numpy --exclude-module PIL \
+            --add-data "$PWD/toolkit/selfkeeper/cities.tsv.gz:selfkeeper" --add-data "$PWD/locked:locked" --add-data "$PWD/locked.json:." packaging/mac-store/system_crypto/packed_probe.py
+          codesign --force --deep --sign - dist/Packed.app
+          codesign --force --sign - --entitlements packaging/mac-store/entitlements.plist dist/Packed.app
+          echo "files that would bring encryption along:"
+          if find dist/Packed.app \( -iname '*ssl*' -o -iname '*libcrypto*' -o -iname '*_hashlib*' -o -ipath '*Crypto/*.so' -o -iname '*cryptography*' \) | grep .; then exit 1; else echo none; fi
+          echo "programs that ask OpenSSL for anything:"
+          find dist/Packed.app -type f \( -name '*.so' -o -name '*.dylib' -o -perm +111 \) -exec sh -c 'for f; do otool -L "$f" 2>/dev/null | grep -iE "ssl|crypto" | sed "s#^#$(basename "$f") #"; done' _ {} + | grep . || echo none
+          grep -E "Crypto|fastpbkdf2|ssl|_hashlib" build/Packed/warn-Packed.txt || true
+          python - <<'P'
+          from PyInstaller.archive.readers import CArchiveReader
+          packed = CArchiveReader("dist/Packed.app/Contents/MacOS/Packed")
+          names = [name for pyz in packed.toc if pyz.endswith(".pyz") for name in packed.open_embedded_archive(pyz).toc]
+          print(sorted(name for name in names if name.split(".")[0] in ("Crypto", "commoncrypto", "fastpbkdf2", "ssl", "_ssl", "_hashlib", "iphone_backup_decrypt", "cryptography")))
+          P
+      - name: use it in the sandbox
+        run: dist/Packed.app/Contents/MacOS/Packed
