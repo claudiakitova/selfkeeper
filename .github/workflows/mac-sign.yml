@@ -35,17 +35,7 @@ jobs:
           plutil -replace CFBundleIdentifier -string com.example.rehearsal Tiny.app/Contents/Info.plist
           productbuild --component Tiny.app /Applications Tiny.pkg > /dev/null
           try() { code=0; xcrun altool "$@" --api-key $ASC_KEY_ID --api-issuer $ASC_ISSUER_ID --p8-file-path x/upload.p8 > said.txt 2>&1 || code=$?; echo "== $*: ended with $code"; grep -E "ERROR|sage" said.txt | cut -c1-300; }
-          for what in --validate-app --upload-package; do
-            try $what Tiny.pkg --apple-id 1234567890
-            try $what Tiny.pkg --apple-id 1234567890 --platform macos --bundle-id com.example.rehearsal --bundle-version 1 --bundle-short-version-string 0.2.2
-            try $what Tiny.pkg --no-such-option 1
-          done
-          echo "== Apple's own certificates, checked the way upload.sh does"
-          for n in 2 3 4 5 6 7 8; do curl -fsS "https://www.apple.com/certificateauthority/AppleWWDRCAG$n.cer" -o g$n.cer || continue
-            code=0; security verify-cert -q -l -L -p basic -c g$n.cer || code=$?; echo "G$n $code"; done
-          openssl req -x509 -newkey rsa:2048 -nodes -keyout /dev/null -subj "/CN=Nobody" -addext "keyUsage=critical,keyCertSign" -out nobody.pem 2>/dev/null
-          security verify-cert -q -l -L -p basic -c nobody.pem && echo "TRUSTS NOBODY" || echo "a stranger's: refused"
-          echo "== help"; xcrun altool --help 2>&1 | head -170 || true
+          for what in --validate-app --upload-package; do try $what Tiny.pkg --apple-id 1234567890; done
 
   windows-key:  # the command in docs/mac-app-store.md, on a computer like the one it's written for
     runs-on: windows-latest

@@ -548,7 +548,7 @@ def rehearse(app):
     tool = keep / "altool"
     tool.write_text(f"""#!/bin/bash
 # stands in for Apple's upload tool, and is as strict about how it's called
-[ "$#" = 8 ] && [ -s "$2" ] && [ "$3 $4" = "--api-key {KEY_ID}" ] && [ "$5 $6" = "--api-issuer {ISSUER}" ] && [ "$7" = --p8-file-path ] && grep -q BEGIN "$8" || exit 1
+[ "$#" = 10 ] && [ -s "$2" ] && [ "$3 $4" = "--apple-id {APP}" ] && [ "$5 $6" = "--api-key {KEY_ID}" ] && [ "$7 $8" = "--api-issuer {ISSUER}" ] && [ "$9" = --p8-file-path ] && grep -q BEGIN "${{10}}" || exit 1
 echo "$1" >> {keep}/called; cp "$2" {keep}/sent.pkg
 """, encoding="ascii")
     tool.chmod(0o755)
@@ -602,7 +602,10 @@ echo "$1" >> {keep}/called; cp "$2" {keep}/sent.pkg
     upload("started again after the person made them", words=["is there", "is in TestFlight"], orders=["MAC_APP_STORE"])
     world.start_over()
     upload("a new account", words=["is made", "is in TestFlight"], orders=[*both, "MAC_APP_STORE"])
-    upload("the next version", words=["is there", "is in TestFlight"])
+    shell("ssh-keygen", "-q", "-p", "-P", "", "-N", "", "-f", keep / "mine.key")  # the same key, written in OpenSSH's own format
+    keys["MAC_SIGNING_KEY"] = (keep / "mine.key").read_text()
+    assert "BEGIN OPENSSH PRIVATE KEY" in keys["MAC_SIGNING_KEY"]
+    upload("the next version, with the key in OpenSSH's format", words=["is there", "is in TestFlight"])
     print("\nThe rehearsal went through.")
 
 

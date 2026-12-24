@@ -343,6 +343,7 @@ def prepare(folder, bundle):
     if not mac_versions(connect, app):  # checked before anything is made at Apple
         raise Stop(f"macOS isn't part of the app in App Store Connect yet. Open {CONNECT}/apps/{app}, press **Add Platform** at the left, choose **macOS**, and press Add. {AGAIN}")
     print("App Store Connect knows the app, and macOS is added.", flush=True)
+    private(folder / "app.id", app)  # so Apple's upload tool doesn't have to guess which app it is
     certificates = get_certificates(connect, folder, key)
     get_profile(connect, folder, bundle, certificates["app"])
 

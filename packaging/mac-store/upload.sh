@@ -49,7 +49,7 @@ export APP_IDENTITY INSTALLER_IDENTITY BUILD_NUMBER PROFILE="$work/store.provisi
 build=$(fact CFBundleVersion)
 
 read -r key_id issuer < "$work/upload.ids"
-altool() { ${ALTOOL:-xcrun altool} "$@" --api-key "$key_id" --api-issuer "$issuer" --p8-file-path "$work/upload.p8"; }
+altool() { ${ALTOOL:-xcrun altool} "$@" --apple-id "$(cat "$work/app.id")" --api-key "$key_id" --api-issuer "$issuer" --p8-file-path "$work/upload.p8"; }
 echo "Apple checks Selfkeeper $version ($build)"
 altool --validate-app "$package" || stop "Apple's check found something in the app. The lines above this one in the log say what. Nothing was uploaded."
 altool --upload-package "$package" || stop "The upload to Apple didn't work. The lines above this one in the log say why."
