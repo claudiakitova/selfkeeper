@@ -1,5 +1,5 @@
 // People: first my people, the same ones Me names (core/mypeople.ts, from about.ts): the ones I chose, and the app's guess
-// for the rest, said to be a guess, each with Add to make it my choice. Someone who has died stays there as someone I
+// for the rest, said to be a guess, each with Keep to make it my choice. Someone who has died stays there as someone I
 // remember. Then who I'm close to now and who I've drifted from (the last three
 // months that have messages, against the same months a year before; never someone who has died or that I keep out of
 // Today, and not at all when those months touch a time I handle with care), then everyone, A to Z or most messages

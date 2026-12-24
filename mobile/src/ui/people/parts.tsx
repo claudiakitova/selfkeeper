@@ -389,7 +389,7 @@ function useMyPeople() {
   };
 }
 
-/** One of my people on People: name and line open their page; beside a guess, Add makes them my choice. With large text it
+/** One of my people on People: name and line open their page; beside a guess, Keep makes them my choice. With large text it
  * is under the name, or "Grandpa" has no room and breaks. */
 export function MyPersonRow({ one, last, stacked, onAdded }: { one: OfMine; last: boolean; stacked: boolean; onAdded: (name: string) => void }) {
   const { mine } = useLife();
@@ -424,7 +424,7 @@ export function MyPersonRow({ one, last, stacked, onAdded }: { one: OfMine; last
       {chosen ? null : (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Add ${name} to my people`}
+          accessibilityLabel={`Keep ${name} among my people`}
           onPress={() => {
             add(person.name);
             onAdded(person.name);
@@ -432,7 +432,7 @@ export function MyPersonRow({ one, last, stacked, onAdded }: { one: OfMine; last
           style={({ pressed }) => [styles.add, { backgroundColor: c.field, opacity: pressed ? 0.75 : 1 }]}
         >
           <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
-            Add
+            Keep
           </T>
         </Pressable>
       )}
