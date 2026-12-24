@@ -122,7 +122,7 @@ export type Reply =
    * my people with a number I typed, the ones I chose first; `near` are people I could write to when no one has one */
   | { kind: 'help'; call: { name: string; number: string }[]; near: string[]; /** someone hurts me: nobody of mine is named, and the lines are for that */ hurt?: true }
   /** a feeling or a name alone: one kind line (theirs, or a note of mine), and the people I could write to */
-  | { kind: 'held'; quote: Quote | null; note: string | null; writeTo: string[]; open?: boolean; /** hard news I told: one kind sentence, and nothing brought up beside it */ say?: string };
+  | { kind: 'held'; quote: Quote | null; note: string | null; writeTo: string[]; open?: boolean; /** hard news I told: one kind sentence, and nothing brought up beside it */ say?: string; /** what my own past says to it, above the kind line (dark.ts) */ past?: string; /** the way to a person now stays near */ urgent?: true };
 
 /** An answer of at most this many words is said whole; a longer counted sentence is said by its most fitting part. */
 export const SHORT = 25;
@@ -580,7 +580,7 @@ function inCareSaid(name: string, russian: boolean, which: 'all' | 'then' | 'abo
 const KIND_WORDS = new WeakMap<Pair[], Quote[]>();
 
 /** The kindest things people wrote me, the warmest and newest first, read once per list of replies. */
-function kindWords(pairs: Pair[]): Quote[] {
+export function kindWords(pairs: Pair[]): Quote[] {
   let kept = KIND_WORDS.get(pairs);
   if (!kept) {
     const best = new Map<string, Quote & { score: number }>();

@@ -3,7 +3,7 @@
 // words ("Will", "May", "A Berg"). Phone-only: it reads what I typed on the phone (core/mine.ts, core/kin.ts).
 
 import { inRussian, stem } from './ask.ts';
-import { kinOf, whoIsMeant } from './kin.ts';
+import { kinOf, rolesAsked, whoIsMeant } from './kin.ts';
 import type { Person } from './life.ts';
 import { saidUnder, type Mine } from './mine.ts';
 import { alsoCalled } from './people.ts';
@@ -77,6 +77,11 @@ export function asMeant(question: string, people: readonly Someone[], mine: Mine
       const { person } = meant(word);
       if (person && casefold(person) !== casefold(word) && (!direct.has(kinOf(word)) || kinOf(person) === kinOf(word))) changes.push({ at, end, name: person });
     }
+  }
+  // "my husband", «мужу»: the one person whose page says so. "Who is my best friend?" is answered in my own words (answers.ts)
+  for (const { role, at, end, names } of rolesAsked(question, mine)) {
+    const here = names.filter((name) => people.some((person) => person.name === name && !person.group));
+    if (here.length === 1 && free(at, end) && !(role === 'best friend' && /^\P{L}*(?:who|кто)(?!\p{L})/iu.test(question))) changes.push({ at, end, name: here[0] });
   }
   let out = question;
   for (const { at, end, name } of changes.sort((a, b) => b.at - a.at)) out = `${out.slice(0, at)}${inLettersOf(russian, name)}${out.slice(end)}`;

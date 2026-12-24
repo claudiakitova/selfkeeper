@@ -83,7 +83,7 @@ test('one person asked about by name: how often they wrote it, and that messages
   assert.equal(await irene('2026-12-24', { 'person:Grandpa:gone': 'yes' })('Did Grandpa love me?'), 'Grandpa wrote me “love you” 83 times.');
   // how it is now is held, not counted
   for (const now of ['I miss Leo', 'Я скучаю по Анне', 'Скучаю по дедушке']) assert.equal((await ask.ask(now)).kind, 'held', now);
-  assert.equal(await ask('Does he love me?'), 'Nothing here says so.');
+  assert.equal(await ask('Does he love me?'), 'Nothing here says who “he” is. With a name there may be an answer.');
 });
 
 test('what people like about me is told in their words, and a hard question about myself gets the same kind ones', async () => {

@@ -196,6 +196,11 @@ function Held({ reply, lang }: { reply: Extract<Reply, { kind: 'held' }>; lang: 
           <T kind="heading">{reply.say}</T>
         </Card>
       ) : null}
+      {reply.past ? (
+        <Card>
+          <T kind="heading">{reply.past}</T>
+        </Card>
+      ) : null}
       {reply.quote ? <QuoteCard quote={reply.quote} lang={lang} /> : null}
       {reply.note ? (
         <Card>

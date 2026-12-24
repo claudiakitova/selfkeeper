@@ -72,7 +72,8 @@ function spoken(reply: Reply | undefined): string | undefined {
   if (reply.kind === 'answer') return reply.say;
   if (reply.kind === 'unknown') return reply.why;
   if (reply.kind === 'help') return undefined; // said by the screen, in the question's language
-  return reply.quote ? `${reply.quote.who}: ${reply.quote.said}` : (reply.note ?? undefined);
+  const kind = reply.quote ? `${reply.quote.who}: ${reply.quote.said}` : (reply.note ?? undefined);
+  return [reply.past, kind].filter(Boolean).join(' ') || undefined;
 }
 
 const NONE: Entry[] = [];

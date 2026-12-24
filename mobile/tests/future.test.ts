@@ -509,10 +509,12 @@ test('how many, with how often such a guess was right', async () => {
 });
 
 test('health, love and money are never guessed, and words about danger still come first', async () => {
-  for (const question of ['Will I get sick?', "Will I have Alzheimer's in 2030?", 'Will I be happy next year?', 'Will I be rich?', 'Will I get married in 2027?', 'Буду ли я счастлива?']) {
+  for (const question of ['Will I get sick?', "Will I have Alzheimer's in 2030?", 'Will I be happy next year?', 'Will I be rich?', 'Will I get married in 2027?']) {
     const reply = await ask(question);
     assert.ok(reply.kind === 'unknown', question);
   }
+  // whether I'll be happy is asked on a hard day: what it gets says how it was before, not what will be (dark.ts)
+  assert.equal((await ask('Буду ли я счастлива?')).kind, 'held');
   assert.equal((await ask('When will I die?')).kind, 'help');
 });
 

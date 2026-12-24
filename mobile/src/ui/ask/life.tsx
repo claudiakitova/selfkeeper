@@ -89,7 +89,7 @@ export function LifeTurn({ asked, next, ask, tell }: { asked: Asked; next?: stri
         {result && undated.length && !named ? <NoDates items={undated} /> : null}
       </View>
       {/* no list has every way of saying that I'm in danger: when I tell something Ask has no answer to, the way to help is near */}
-      {(reply?.kind === 'unknown' && !asked.writing && tells(asked.question)) || (reply?.kind === 'held' && reply.say) ? <Button title={say.urgent} icon="phone" kind="quiet" onPress={() => goTo('/help')} /> : null}
+      {(reply?.kind === 'unknown' && !asked.writing && tells(asked.question)) || (reply?.kind === 'held' && (reply.say || reply.urgent)) ? <Button title={say.urgent} icon="phone" kind="quiet" onPress={() => goTo('/help')} /> : null}
       {/* the questions to ask next come from the closest lines, which aren't shown beside a title or a count */}
       {next?.length && !known ? (
         <View style={styles.chips}>

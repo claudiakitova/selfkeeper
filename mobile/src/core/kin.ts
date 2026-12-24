@@ -73,6 +73,36 @@ export function relationOf(text: string): { kin: string; names: string[] } | nul
   return null;
 }
 
+/** What someone is to me that isn't one of the family words above, as a question says it and as I said it on their page. `own`:
+ * the Russian word means somebody else too («девушка», «парень»), so it counts only with "my" before it. */
+const ROLES: { role: string; en: string; ru: string; own?: true }[] = [
+  { role: 'husband', en: 'husband|hubby', ru: 'муж(?:а|у|ем|е)?' }, { role: 'wife', en: 'wife', ru: 'жен(?:а|ы|е|у|ой)' },
+  { role: 'boyfriend', en: 'boyfriend|bf', ru: 'пар(?:ень|ня|ню|нем|не)', own: true }, { role: 'girlfriend', en: 'girlfriend|gf', ru: 'девушк(?:а|и|е|у|ой)', own: true },
+  { role: 'partner', en: 'partner', ru: 'партнер\\p{L}*', own: true }, { role: 'fiancé', en: 'fianc[eé]e?', ru: 'жених(?:а|у|ом|е)?|невест(?:а|ы|е|у|ой)', own: true },
+  { role: 'son', en: 'son', ru: 'сын(?:а|у|ом|е|ок|очек)?' }, { role: 'daughter', en: 'daughter', ru: 'доч(?:ь|ери|ерью|ка|ки|ке|ку|кой)' },
+  { role: 'cousin', en: 'cousin', ru: 'кузен\\p{L}*|кузин\\p{L}*|двоюродн\\p{L}+ (?:брат|сестр)\\p{L}*' }, { role: 'nephew', en: 'nephew', ru: 'племянник\\p{L}*' }, { role: 'niece', en: 'niece', ru: 'племянниц\\p{L}*' },
+  { role: 'boss', en: 'boss|manager', ru: 'начальни(?:к\\p{L}*|ц\\p{L}+)|босс\\p{L}*' }, { role: 'roommate', en: 'roommate|flatmate|housemate', ru: 'сосед\\p{L}* по (?:комнате|квартире)' },
+  { role: 'therapist', en: 'therapist|psychologist', ru: 'психолог\\p{L}*|терапевт\\p{L}*' }, { role: 'doctor', en: 'doctor', ru: 'врач\\p{L}*', own: true }, { role: 'teacher', en: 'teacher', ru: 'учител\\p{L}+', own: true },
+  { role: 'best friend', en: 'best friend|bff|bestie', ru: 'лучш\\p{L}+ (?:друг|подруг)\\p{L}*', own: true },
+  { role: 'ex', en: 'ex(?:[- ](?:husband|wife|boyfriend|girlfriend|partner))?', ru: 'бывш\\p{L}+(?: (?:муж|жен|парн|девушк)\\p{L}*)?', own: true },
+];
+const FIRST = `^(?:(?:${[...BEFORE].join('|')}|и|and) )*`;
+const roles = ROLES.map((one) => ({
+  ...one,
+  is: new RegExp(`${FIRST}(?:${one.en}|${one.ru})(?![\\p{L}\\p{N}]|['’-]\\p{L})(?! (?:of|\\p{L}+['’]s|мо(?:ей|его)|наш(?:ей|его)) )`, 'u'),
+  asked: new RegExp(`(?<![\\p{L}\\p{N}-])(?:(?:my|our) (?:${one.en})|(?:(?:мо(?:й|я|его|ему|ей|им|ем|ю)|сво(?:й|я|его|ему|ей|им|ем|ю)|наш(?:а|его|ему|ей|им|ем|у)?) )${one.own ? '' : '?'}(?:${one.ru}))(?![\\p{L}\\p{N}]|-\\p{L})`, 'iu'),
+}));
+
+/** The word for somebody in a question that is about "my husband", «мужу»: where it stands, and everyone my words call that. */
+export function rolesAsked(question: string, mine: Mine): { role: string; at: number; end: number; names: string[] }[] {
+  const told = saidUnder(mine, 'person:').filter(([id]) => id.endsWith(':is'));
+  const text = question.replace(/ё/g, 'е').replace(/Ё/g, 'Е');
+  return roles.flatMap(({ role, is, asked }) => {
+    const found = asked.exec(text);
+    return found ? [{ role, at: found.index, end: found.index + found[0].length, names: told.filter(([, words]) => is.test(fold(words.split(/[,.;:(!?\n]/)[0].trim()))).map(([id]) => id.slice(0, -3)) }] : [];
+  });
+}
+
 /** The people one name or family word may mean. `person` is the one in my chats, when it can only be one. */
 export type Meant = { names: string[]; person: string | null };
 
