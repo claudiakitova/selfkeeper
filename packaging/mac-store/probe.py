@@ -204,7 +204,11 @@ def window():
                 if view.evaluate_js("window.probe || ''"):
                     break
                 time.sleep(0.5)
-            said["gemini"] = view.evaluate_js(gemini)
+            for _ in range(40):  # the page takes the button away when its own question is answered, and that can be just after this one
+                said["gemini"] = view.evaluate_js(gemini)
+                if said["gemini"] == "no":
+                    break
+                time.sleep(0.25)
             said["state"] = json.loads(view.evaluate_js("window.probe || 'null'") or "null")
         except Exception as error:
             said["error"] = repr(error)
