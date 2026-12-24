@@ -193,7 +193,7 @@ PAGE = r"""<!doctype html>
 </main>
 <script>
 const $ = id => document.getElementById(id);
-let folder = null, mode = "records", ready = false, busy = false;
+let folder = null, mode = "records", ready = false, busy = false, store = false;
 const notes = {
   records: "Shows the records that match. No AI, nothing leaves this computer",
   ollama: "A model running in Ollama on this computer writes the answer. Nothing leaves this computer",
@@ -224,7 +224,7 @@ $("make").onclick = async () => {
   $("status").innerHTML = 'Your page is ready. <button class="link" id="open">Open it</button>';
   $("open").onclick = () => pywebview.api.open_page();
   ready = true; refreshAsk(); $("question").focus();
-  $("phone").classList.remove("hidden"); phoneSaid("Everything on your page, for Selfkeeper on your phone");
+  $("phone").classList.toggle("hidden", store); phoneSaid("Everything on your page, for Selfkeeper on your phone");
   $("findFaces").disabled = false;
   if ($("facesStatus").textContent.startsWith("Make your page first")) $("facesStatus").textContent = "Faces are found on this computer. Nothing leaves it";
   const known = await pywebview.api.faces_known(folder); if (known) showGroups();
@@ -443,6 +443,7 @@ $("copyMac").onclick = () => copyPhone("mac", $("copyMac"));
 
 async function start() {
   const s = await pywebview.api.collect_state();
+  store = s.store; if (store) document.querySelector("[data-mode=gemini]").remove();
   showServices(s.services);
   $("fold").open = saved("lk.fold") ? saved("lk.fold") === "open" : !s.folder;  // open the first time, then as you left it
   $("fold").addEventListener("toggle", () => save("lk.fold", $("fold").open ? "open" : "closed"));

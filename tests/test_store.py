@@ -4,6 +4,7 @@
 """
 import re
 import sys
+import tempfile
 import unittest
 import xml.etree.ElementTree as xml
 from pathlib import Path
@@ -45,6 +46,24 @@ class Listing(unittest.TestCase):
         self.assertTrue(all(len(one) <= 200 for one in features))
         self.assertLessEqual(len(parts["Search terms"].split(",")), 7)
         self.assertIn("AI", parts["Description"])  # the Store wants it said (11.16)
+
+
+class StoreVersion(unittest.TestCase):
+    def test_it_has_no_gemini_and_no_sending_to_a_phone(self):
+        with mock.patch.object(app, "from_the_store", return_value=True), mock.patch.object(ask, "gemini") as gemini:
+            api = app.Api()
+            api._records, api._life = [{"day": "2019-01-05", "kind": "my note", "text": "Leo brought soup"}], {}
+            self.assertIn("error", api.ask("What did Leo bring?", "gemini", "key"))
+            self.assertIn("error", api.send_to_phone())
+            self.assertFalse(gemini.called)
+        listing = (ROOT / "packaging" / "store" / "listing.md").read_text(encoding="utf-8")
+        self.assertNotRegex(listing, "Gemini|Send to my phone")
+
+    def test_the_manifest_next_to_the_program_tells(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(sys, "executable", str(Path(folder) / "Selfkeeper.exe")):
+            self.assertFalse(app.from_the_store())
+            (Path(folder) / "AppxManifest.xml").touch()
+            self.assertTrue(app.from_the_store())
 
 
 class WhoWroteIt(unittest.TestCase):

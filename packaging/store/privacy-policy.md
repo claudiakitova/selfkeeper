@@ -2,7 +2,7 @@
 
 Last updated: Dec 24, 2026
 
-Selfkeeper doesn't collect any information about you. It works on your computer, has no account, no analytics, no ads and no tracking, and nothing it reads comes to me. It sends something from your life only when you choose Google Gemini or Send to my phone, both described below.
+Selfkeeper doesn't collect any information about you. It works on your computer, has no account, no analytics, no ads and no tracking, and nothing it reads comes to me. It sends something from your life only when you choose Google Gemini or Send to my phone, both described below. The version from the Microsoft Store has neither.
 
 ## What it reads
 

@@ -20,6 +20,13 @@ except ImportError:  # run as a script from this folder
     import selfkeeper
 
 
+def from_the_store():
+    """Whether this is the Microsoft Store version: its manifest lies next to the program. That version leaves out Send
+    to my phone (the file isn't encrypted on the way) and Google Gemini (records can name other people), which the
+    Store's rules on personal information (10.5) make hard to offer."""
+    return Path(sys.executable).with_name("AppxManifest.xml").is_file()
+
+
 def page_path(folder):
     """The page goes next to the exports folder, never inside it: the originals stay untouched."""
     for place in (Path(folder).parent, Path.home() / "Documents", Path.home()):
@@ -139,7 +146,7 @@ def tk_window():  # the plain window, for computers without a web engine
 
     WAYS = ["Show my records (no AI, nothing leaves this computer)",
             "Answer with a model on this computer (Ollama)",
-            "Answer with Google Gemini (sends matching records to Google)"]
+            "Answer with Google Gemini (sends matching records to Google)"][:2 if from_the_store() else 3]
     way = ttk.Combobox(root, values=WAYS, state="readonly")
     way.current(0)
     way.pack(fill="x", padx=24, pady=(8, 0))
@@ -265,7 +272,7 @@ class CollectApi:
         collect, _ = self._modules()
         state = collect.load_state()
         folder = state.get("folder")
-        return {"folder": folder if folder and Path(folder).is_dir() else None, "watch": bool(state.get("watch")), "also": state.get("also"),
+        return {"store": from_the_store(), "folder": folder if folder and Path(folder).is_dir() else None, "watch": bool(state.get("watch")), "also": state.get("also"),
                 "services": collect.services(state), "mac": sys.platform == "darwin", "downloads": str(collect.downloads_folder())}
 
     def remember_folder(self, folder):
@@ -377,6 +384,8 @@ class Api(FacesApi, CollectApi):
         except ImportError:
             import qr
             import send
+        if from_the_store():
+            return {"error": "The Microsoft Store version doesn't send to a phone."}
         if not self._life:
             return {"error": "Make your page first."}
         if self._offer:
@@ -398,6 +407,8 @@ class Api(FacesApi, CollectApi):
         except ImportError:
             import ask
         write, found = None, self._records or []
+        if mode == "gemini" and from_the_store():
+            return {"error": "The Microsoft Store version doesn't use Google Gemini."}
         if mode == "ollama":
             write = lambda system, prompt: ask.ollama(system, prompt, value)  # noqa: E731
         elif mode == "gemini":
