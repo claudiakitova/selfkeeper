@@ -30,7 +30,7 @@ const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 type Answered = Extract<Reply, { kind: 'answer' | 'unknown' }>;
 
 export const FUTURE = /\b(?:will|won't|gonna|going to|i'll|we'll)\b|(?<![а-яё])(?:буд(?:у|ет|ем|ут|ешь)|напиш(?:у|ет)|пройду|сниму|жд[её]т|стану|станет|поед(?:у|ем)|полечу|полетим|отправлюсь)(?![а-яё])/u;
-const NEXT = /^(?:so |and )?what(?:'s| is| comes| happens| will happen) (?:next|ahead|coming(?: up)?)(?: (?:for me|in my life|year|for us|soon|next))?$|^what(?:'s| is) (?:my|the) future$|^(?:so |and )?what (?:do i have to|am i|can i|is there to) look(?:ing)? forward to(?: (?:next|soon|now))?$|^(?:а )?что (?:дальше|будет(?: дальше| потом)?|меня жд[её]т(?: дальше)?)$|^чего (?:мне )?(?:ждать|жду)(?: с нетерпением)?$/u;
+const NEXT = /^(?:so |and )?what(?:'s| is| comes| happens| will happen) (?:next|ahead|coming(?: up)?)(?: (?:for me|in my life|year|for us|soon|next))?$|^(?:so |and )?(?:do i have |have i got |is |(?:is |are )?there )?(?:any|some)(?:thing| dates?) (?:coming(?: up)?|ahead)(?: (?:for me|for us|soon|next))?$|^what(?:'s| is) (?:my|the) future$|^(?:so |and )?what (?:do i have to|am i|can i|is there to) look(?:ing)? forward to(?: (?:next|soon|now))?$|^(?:а )?что (?:дальше|будет(?: дальше| потом)?|меня жд[её]т(?: дальше)?)$|^чего (?:мне )?(?:ждать|жду)(?: с нетерпением)?$/u;
 const YEAR_LIKE = /\bwhat (?:will|is) (?:my )?(?:life|year|next year|20\d\d|21\d\d)\b.*\b(?:be|look|bring|like)\b|\bwhat (?:do you think )?(?:will (?:i|my)|i'll|i will) (?:do|be|become|have|look|see|expect|life|years?|future|days)\b|\bwhat (?:do you think )?will (?:happen|change)\b|\bwhat am i going to (?:do|be|become)\b|\bwhat's (?:going to happen|in store)\b|\blook(?:ing)? forward to (?:in|next)\b|(?:каким|какой) будет|что (?:будет|я буду|меня жд[её]т|произойд[её]т|случится)|(?:чем|как) я буду/u;
 /** Asks for a guess in so many words. */
 const A_GUESS = /\b(?:predict\w*|forecast\w*|foresee\w*|guess\w*|prophe\w*|fortune|destiny|probably|likely)\b|предска|прогноз|угада|догад|погада|судьб/u;
@@ -270,12 +270,14 @@ export function soonAsked(q: string, today: string): Soon | null {
   return month < now ? null : whole(month);
 }
 
+/** "Next year", "in the new year", «в новом году». */
+const NEXT_YEAR = /\bnext year\b|\b(?:in|for|of|over|during) (?:the|this) (?:new|coming) year\b(?! (?:eve|day))|следующ[а-яё]* год|(?<![а-яё])в(?: этом)? новом году(?![а-яё])/u;
 /** The year a question is about: written out, "next year", or "in 5 years". Null when it names none. */
 export function yearAsked(q: string, today: string): number | null {
   const now = Number(today.slice(0, 4));
   const written = /(?<!\d)(2\d{3})(?!\d)/.exec(q);
   if (written) return Number(written[1]);
-  if (/\bnext year\b|следующ[а-яё]* год/u.test(q)) return now + 1;
+  if (NEXT_YEAR.test(q)) return now + 1;
   const years = /\bin (\d{1,2}|a|one|two|three|five|ten|twenty) years?\b|через (\d{1,2})?\s?(?:год|года|лет)(?![а-яё])/u.exec(q);
   if (!years) return null;
   const NUMBERS: Record<string, number> = { a: 1, one: 1, two: 2, three: 3, five: 5, ten: 10, twenty: 20 };
@@ -287,7 +289,7 @@ export function yearAsked(q: string, today: string): number | null {
  * "my year" is still the one before (answers.ts: whole_time). */
 export function yearMeant(q: string, today: string): number | null {
   const year = yearAsked(q, today);
-  const named = /(?<!\d)2\d{3}(?!\d)/.test(q) || !/\bnext year\b|следующ[а-яё]* год/u.test(q);
+  const named = /(?<!\d)2\d{3}(?!\d)/.test(q) || !NEXT_YEAR.test(q);
   return year !== null && !named && Number(today.slice(5, 7)) <= 2 ? year - 1 : year;
 }
 
@@ -679,11 +681,12 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
     if (people.length >= 3 && n === people.length) return aboutFuture(russian ? 'Кому я ещё буду писать?' : 'Who will I still be writing to?', life, marks, named);
   }
   const next = NEXT.test(q);
-  const plans = PLANNED.test(q) && !next;
+  // "What's coming up in 2027?" is about the whole year, and "What's coming up in March?" about what is written down for it
+  const whole = asksAhead(q, yearMeant(q, life.today), life.today);
+  const plans = PLANNED.test(q) && !next && !whole;
   const losing = LOSING.test(q);
   const now = Number(life.today.slice(0, 4));
   const year = plans ? yearAsked(q, life.today) : yearMeant(q, life.today);
-  const whole = asksAhead(q, year, life.today);
   const predicts = PREDICTS.test(q);
   const soon = soonAsked(q, life.today);
   const on = soon !== null && soon.until > life.today && onThen(q);

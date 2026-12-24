@@ -37,6 +37,7 @@ import type { ToldHome } from './places.ts';
 import type { Pair } from './twin.ts';
 import { aboutUsual } from './usual.ts';
 import { well, withMarks, type Well } from './well.ts';
+import { typedOut } from './hasty.ts';
 import * as ru from './words.ts';
 
 export type Asks = {
@@ -311,7 +312,7 @@ export async function firstAnswer(question: string, at: LeadLife, before?: strin
 
 async function answerTo(question: string, at: LeadLife, before?: string): Promise<{ meant: string; matches: Answer; reply: Reply }> {
   const marks = { ...marksOf(at.mine), cut: at.cut, missing: (russian: boolean) => elsewhere(at, russian) };
-  const typed = newsOf(achieved(direct(question), at), at, marks);
+  const typed = newsOf(achieved(direct(typedOut(question, at.people)), at), at, marks);
   const meant = asMeant(before ? pointing(typed, about(before, at)) : typed, at.people, at.mine);
   const person = () => about(meant, at).person;
   const ahead = () => {
