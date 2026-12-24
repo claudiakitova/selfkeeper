@@ -42,8 +42,8 @@ h1{font-size:1.7em;margin:0 0 .4em}h2{font-size:1.15em;margin:2.2em 0 .5em}p{mar
 
 /**
  * The file. `own` are my lines as Ask reads them (core/mywords.ts: ownRecords), so a question I answered stands with its
- * words. Marks of mine that say nothing to a reader (a person I keep out of Today, a bet, a guess I kept) are only in the
- * part Selfkeeper reads, and the page says so.
+ * words. Marks of mine that say nothing to a reader (a person I keep out of Today) are only in the part Selfkeeper reads, and
+ * the page says so.
  */
 export function typedFile(typed: Typed, own: Entry[], who: string | null, today: string): string {
   const { mine, homes } = typed;
@@ -84,7 +84,7 @@ export function typedFile(typed: Typed, own: Entry[], who: string | null, today:
 <body>
 <h1>What I typed in Selfkeeper</h1>
 <p>${escaped(who ? `${who}, saved on ${when(today)}.` : `Saved on ${when(today)}.`)}</p>
-<p><small>Selfkeeper on another phone reads this file back: under Me, Add to my digital self, then Add files. It also has my marks, bets and kept guesses, which don't show on this page. My photos and downloads aren't in it.</small></p>
+<p><small>Selfkeeper on another phone reads this file back: under Me, Add to my digital self, then Add files. It also has my marks, which don't show on this page. My photos and downloads aren't in it.</small></p>
 ${all.length ? all.join('\n') : '<p>Nothing yet.</p>'}
 ${START}${data}${END}
 </body>

@@ -8,9 +8,9 @@ Paste into App Store Connect → the version → App Review Information → Note
 >
 > To review it without personal data: tap "Skip" on the first pages, then "Look around a made-up life first". It is the life of a made-up person; photos show as colored tiles.
 >
-> "Ask myself" on the first tab (Me) takes a question and searches the person's own data on the device. With Apple Intelligence (iOS 26 or later), Apple's on-device model (Foundation Models) writes a short answer from the matching lines. Try "When did I meet Leo?" and "What will my 2027 be like?".
+> "Ask myself" on the first tab (Me) takes a question and searches the person's own data on the device. With Apple Intelligence (iOS 26 or later), Apple's on-device model (Foundation Models) writes a short answer from the matching lines. Try "When did I meet Leo?" and "What's coming in 2027?".
 >
-> "My 2027, before it happens" on Me guesses the person's habits: whom they will still be writing to, how many messages, photos and steps. It is counted on the device from their own past and shows how often such a guess would have been right. It makes no guesses about health or moods. "My steps bet" on Me compares the person's own guess with the app's: more or fewer steps than yesterday. No money, prize or other person is involved. Both work in the made-up life.
+> "My 2027" on Me lists dates that are already in the person's data: birthdays, how many years it has been since something they wrote down, trips, plans and calendar events. It works in the made-up life. If a question in Ask asks for a prediction ("Predict my 2027"), the answer is counted on the device from the person's own past and says that it is a guess. It predicts nothing about health, moods or money.
 >
 > The reply button on a person's page finds how the person answered similar messages in their own chats. With Apple Intelligence it says "Draft my reply" and the on-device model drafts one; otherwise "Help me answer" shows past replies. "Share or copy" opens the share sheet. Try "See you at 7?".
 >
@@ -18,7 +18,7 @@ Paste into App Store Connect → the version → App Review Information → Note
 >
 > Photos: the app reads only the date and place of each photo, and never uploads, changes or copies one.
 >
-> HealthKit: Me → Add to my digital self → Health. It asks to read sleep, steps, menstrual flow, state of mind and workouts (no routes), and writes nothing. They show on days and months and in "What made me well", answer questions in Ask, and steps are used for the step guesses. Health data is never sent or used for ads and is excluded from the iCloud backup. No medical advice or diagnosis.
+> HealthKit: Me → Add to my digital self → Health. It asks to read sleep, steps, menstrual flow, state of mind and workouts (no routes), and writes nothing. They show on days and months and in "What made me well", and answer questions in Ask. Health data is never sent or used for ads and is excluded from the iCloud backup. No medical advice or diagnosis.
 >
 > Calendar and Reminders, on the same page: full access is asked for because the app reads events, ticked reminders and what is due; it never creates, changes or deletes one.
 >

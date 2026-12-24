@@ -69,6 +69,9 @@ export function span(start: string, end: string): string {
   return `${SHORT[am - 1]} ${ad}–${bd}, ${ay}`;
 }
 
+/** The same month in many years: "Januarys", "Marches". */
+export const monthsNamed = (name: string): string => (name === 'March' ? 'Marches' : `${name}s`);
+
 /** "August 2021" for "2021-08". */
 export function monthTitle(month: string): string {
   return `${MONTH_NAMES[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;

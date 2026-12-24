@@ -7,11 +7,12 @@ import type { Life, Note, Person } from './life.ts';
 import { plans, type Replied } from './moments.ts';
 import { chatsEnd, firstName } from './person.ts';
 import type { Next } from './progress.ts';
-import { birthdayIn, birthdaysIn, byTrust, CONTACT, type BirthdayLine, type Found } from './birthdays.ts';
+import { ageTold, birthdayIn, birthdaysIn, byTrust, CONTACT, type BirthdayLine, type Found } from './birthdays.ts';
 import { casefold } from './text.ts';
 import { inCare } from './chapters.ts';
 import { whoIsMeant } from './kin.ts';
 import { type Mine } from './mine.ts';
+import { over } from './over.ts';
 import { mayMention, namesGone, speaksToday } from './thisday.ts';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -118,19 +119,34 @@ export function yearlyText(text: string): { text: string; name: string | null } 
  * another case («Маши» finds Маша). Never a group chat. */
 export function personNamed(people: Person[], name: string): string | null {
   const said = casefold(name);
-  const stem = (word: string) => (word.length > 3 ? word.slice(0, -1) : word);
-  for (const person of people) {
-    if (person.group) continue;
-    const first = casefold(firstName(person));
-    if (casefold(person.name) === said || first === said) return person.name;
-  }
+  const { names, firsts, stems } = namesOf(people);
+  const at = names.get(said);
+  if (at !== undefined) return people[at].name;
   if (!/\p{Script=Cyrillic}/u.test(name)) return null;
-  for (const person of people) {
+  const near = Math.min(stems.get(stem(said)) ?? Infinity, firsts.get(stem(said)) ?? Infinity);
+  return near < Infinity ? people[near].name : null;
+}
+
+const stem = (word: string) => (word.length > 3 ? word.slice(0, -1) : word);
+type NamesOf = Record<'names' | 'firsts' | 'stems', Map<string, number>>;
+const namesKept = new WeakMap<Person[], NamesOf>();
+/** Where in the list the first person with a name is: whole or first, by first name, and by a first name without its last
+ * letter. Read once per list, which can have more than a thousand people. */
+function namesOf(people: Person[]): NamesOf {
+  let kept = namesKept.get(people);
+  if (kept) return kept;
+  kept = { names: new Map(), firsts: new Map(), stems: new Map() };
+  const put = (to: Map<string, number>, word: string, at: number) => void (to.has(word) || to.set(word, at));
+  for (const [at, person] of people.entries()) {
     if (person.group) continue;
     const first = casefold(firstName(person));
-    if (stem(first) === stem(said) || first === stem(said)) return person.name;
+    put(kept.names, casefold(person.name), at);
+    put(kept.names, first, at);
+    put(kept.firsts, first, at);
+    put(kept.stems, stem(first), at);
   }
-  return null;
+  namesKept.set(people, kept);
+  return kept;
 }
 
 /** The next time a month and day ("03-13") comes, from today on; Feb 29 comes on Feb 28 in other years. */
@@ -169,11 +185,15 @@ export function yearlyDates(life: Life, today: string, replies: Replied = [], me
   };
   /** person (folded) → the best birthday found for them */
   const best = new Map<string, { told: Found; person: string | null }>();
+  /** person (folded) → the year they were born, by the newest line that tells their age: "Grandpa turned 90" */
+  const ages = new Map<string, { day: string; born: number }>();
   for (const told of birthdaysIn(lines, (name) => named(name) !== null)) {
     if (told.who === 'me' || me.has(casefold(told.who))) continue;
     const person = named(told.who);
     if (person && me.has(casefold(person))) continue;
     const key = casefold(person ?? told.who);
+    const age = told.line.kind === 'chat' || told.line.kind === 'contact' ? null : ageTold(told.line.text);
+    if (age && (ages.get(key)?.day ?? '') <= told.line.day) ages.set(key, { day: told.line.day, born: Number(told.line.day.slice(0, 4)) - age });
     const had = best.get(key);
     if (!had || byTrust(told, had.told) < 0) best.set(key, { told, person });
   }
@@ -200,9 +220,17 @@ export function yearlyDates(life: Life, today: string, replies: Replied = [], me
         : told.who === 'Sister' || told.who === 'Brother'
           ? `My ${told.who.toLowerCase()}'s birthday`
           : `${told.who}'s birthday`;
-    out.push({ key: `birthday${key}`, day, text: said, when: howSoon(day, today), plan: false, person, who: told.who, birthday: true, from: date, note: null });
+    const born = (person ? life.bornIn?.get(person) : undefined) ?? ages.get(key)?.born ?? null;
+    out.push({ key: `birthday${key}`, day, text: turning(said, born, day), when: howSoon(day, today), plan: false, person, who: told.who, birthday: true, from: date, note: null, by: told.line.kind, ...(born ? { born } : {}), ...(ages.has(key) ? { alive: ages.get(key)?.day } : {}) });
   }
   return out;
+}
+
+/** "Grandpa turns 94" for "Grandpa's birthday" when the year he was born is known; the same words when it isn't, or for a
+ * birthday said another way. */
+export function turning(said: string, born: number | null | undefined, day: string): string {
+  const age = born ? Number(day.slice(0, 4)) - born : 0;
+  return age > 0 && age < 120 && said.endsWith(CONTACT) ? `${said.slice(0, -CONTACT.length)} turns ${age}` : said;
 }
 
 export type Coming = {
@@ -223,6 +251,12 @@ export type Coming = {
   from: string | null;
   /** the note of a plan: a tap opens it to change */
   note: string | null;
+  /** the year they were born, for a birthday, when a line of mine or my contacts tell it */
+  born?: number;
+  /** the kind of line a birthday was found in ("calendar", "contact", "my note") */
+  by?: string;
+  /** the last day a line of mine told how old they were: they were alive then */
+  alive?: string;
 };
 
 /** What a sentence calls someone a birthday line names: "Dad", "Viktor", "my sister". */
@@ -272,12 +306,14 @@ export function upcoming(
 ): Coming[] {
   const items: (Coming & { at: string })[] = [];
   const meant = whoIsMeant(life.people, mine, (name) => personNamed(life.people, name));
+  const { died, ended } = over(life); // what other lines of mine say, also when I marked nothing
   const seen = new Set<string>(); // one person's birthday on one day, once, however my lines name them
   for (const item of dates) {
     if (!item.day || item.day > limit) continue;
     const told = item.person ? { names: [item.person], person: item.person } : item.who ? meant(item.who) : null;
     if (told?.names.some((name) => !speaksToday(mine, name))) continue;
-    if (!told?.names.length && (!mayMention(mine, item.text) || namesGone(mine, item.text))) continue;
+    if (!told?.names.length && (!mayMention(mine, item.text) || namesGone(mine, item.text) || (item.who && died([item.who], item.alive)))) continue;
+    if (!item.birthday && item.from && ended(item.from, item.text)) continue; // our wedding anniversary, after a divorce
     const cared = !!item.from && inCare(mine, item.from);
     // a birthday is about the person now, not about the year it was found in; an anniversary is that day itself
     if (cared && !item.birthday) continue;

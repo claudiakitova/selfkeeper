@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
-import { guessingDay, keep, lookAhead } from '../src/core/ahead.ts';
+import { guessingDay } from '../src/core/ahead.ts';
 import { records } from '../src/core/ask.ts';
 import { firstAnswer, lifeToAsk } from '../src/core/asked.ts';
 import type { Reply } from '../src/core/lead.ts';
@@ -110,26 +110,22 @@ test('what each company had, from the copies I added', async () => {
 test('how good the guesses are, and which came true', async () => {
   for (const question of ['How good are your guesses?', 'How accurate are you?', 'How often are you right?', 'Can I trust your predictions?', 'How do you predict the future?', 'Насколько точны твои догадки?', 'Можно ли тебе верить?']) {
     const reply = await said(question);
-    assert.match(reply.say, /^(?:The guesses here were right about \d times in 10 when tried on my own past\.|Если проверить их на моём прошлом)/, question);
-    assert.equal(reply.open, 'ahead', question);
+    assert.match(reply.say, /^(?:When tried on my own past, my guesses were right about \d times in 10\.|Если проверить их на моём прошлом)/, question);
+    assert.ok(!reply.open, question); // no page of guesses to open
   }
-  assert.match((await said('Which guesses came true?')).say, /^I haven't kept any guesses yet\./);
-  const year = lookAhead(life, files, {}, '2025-12-10'); // the guesses for 2026, kept as 2025 ended
-  const mine = keep({}, year, '2025-12-10');
-  for (const question of ['Which guesses came true?', 'How many came true?', 'What came true?', 'Which ones came true?', 'Did any of your guesses come true?', 'What did you get right?', 'How good are your guesses?']) assert.match((await said(question, mine)).say, /^Of the guesses I kept for 2026, \d+ of \d+ came true so far\./, question);
-  assert.match((await said('Какие догадки сбылись?', mine)).say, /^Из моих догадок на 2026 год, которые можно проверить, сбылось \d+ из \d+\.$/);
-  const fresh = keep({}, lookAhead(life, files, {}, from), from);
-  assert.equal((await said('Which guesses came true?', fresh)).say, 'I kept my guesses for 2027, and none of them can be checked yet.');
+  for (const question of ['Which guesses came true?', 'How many came true?', 'What came true?', 'Which ones came true?', 'Did any of your guesses come true?', 'What did you get right?']) {
+    assert.match((await said(question)).say, /^I don't keep my guesses, so there are none to count\. Asked beforehand about October 2026 and 2025, \d of \d would have come true\.$/, question);
+  }
+  assert.match((await said('Какие догадки сбылись?')).say, /^Догадки я не храню, .* сбылось бы \d из \d\.$/);
 });
 
-test('more steps today is my steps bet, and its guess stays closed', async () => {
-  for (const question of ['Will I walk more today?', 'Will I walk more today than yesterday?', 'How many steps will I walk today?', 'Я сегодня пройду больше шагов, чем вчера?']) {
-    const reply = await said(question);
-    assert.equal(reply.open, 'bet', question);
-    assert.ok(!/\b(?:more|less)\b/.test(reply.say), reply.say); // it doesn't tell its guess
+test('more steps today is counted, and never guessed', async () => {
+  // Irene's steps end a month ago
+  for (const question of ['Will I walk more today?', 'Will I walk more today than yesterday?', 'How many steps will I walk today?', 'Я сегодня пройду больше шагов, чем вчера?', 'Will I walk more this week than last week?']) {
+    const reply = await asked(question);
+    assert.ok(reply.kind === 'unknown' && reply.more && /nothing to compare|сравнить не с чем/.test(reply.why ?? ''), `${question} ${JSON.stringify(reply).slice(0, 200)}`);
   }
-  assert.match((await said('Will I walk more this week than last week?')).say, /closed until the week is over/);
-  assert.equal((await said('How many steps will I walk in January?')).open, 'ahead');
+  assert.equal((await said('How many steps will I walk in January?')).from, 'guess');
 });
 
 test('more or fewer than a year before', async () => {

@@ -41,7 +41,7 @@ test('what to do at a time that is near: what is written down, how that day goes
   const button = await ask.ask('What should I do this weekend?');
   assert.equal(button.kind === 'answer' && button.plan, '2026-12-26');
   assert.equal(await ask('What should I do on New Year’s Eve?'), "I haven't written anything down for New Year's Eve. In 3 of the last 5 years here I wrote with Leo that day, and in 3 with Mom.");
-  assert.equal(await ask('What should I do this summer?'), "Nothing is written down for summer 2027 yet. Grandpa's birthday is on June 18. In other summers I went to Lisbon and Cascais (2022) and Lisbon and Sintra (2021).");
+  assert.equal(await ask('What should I do this summer?'), "Nothing is written down for summer 2027 yet. Grandpa turns 94 on June 18. On July 2 it's five years since Lisbon and Cascais. In other summers I went to Lisbon and Cascais (2022) and Lisbon and Sintra (2021).");
   assert.match(await ask('What should I do on Friday?'), /^Nothing is written down for Dec 25, 2026 yet\. A good day from before, /u);
   assert.match(await ask('Чем заняться на выходных?'), /^На выходные пока ничего не записано\. Из хороших выходных, 9 мая 2026, мои слова: «Krakow with Grandpa»\.$/u);
   for (const same of ['Any ideas for the weekend?', 'Plan my weekend', 'What can we do this weekend?', 'What should I do with Anna this weekend?', 'Help me plan the weekend']) assert.match(await ask(same), /^Nothing is written down for this weekend yet\. A good weekend day/u, same);

@@ -789,6 +789,13 @@ class Answers(unittest.TestCase):
             one, two = ask.answer(self.found, plain, today=TODAY), ask.answer(self.found, right, today=TODAY)
             self.assertEqual(one, two, plain)
 
+    def test_a_birthday_in_my_calendar_may_have_a_whole_name(self):
+        who = lambda text: (answers.birthday_in({"day": "2021-03-13", "kind": "calendar", "text": text}, lambda name: False) or (None,))[0]
+        for name in ("Simon B.", "Dr. Smith", "Mary Ann Lee", "Liam O'Neil", "D’Angelo", "Kim"):
+            self.assertEqual(who(f"{name}'s birthday"), name)
+        for text in ("Anna's mom's birthday", "My best friend's birthday", "The old cat's birthday", "First day of Leo's birthday"):
+            self.assertIsNone(who(text), text)
+
     def test_a_note_that_only_names_someone_does_not_say_when(self):
         """"Met Leo: At Anna's birthday party" is not when I met Anna."""
         note = {"day": "2020-03-14", "kind": "my note", "text": "Met Leo: At Anna's birthday party."}
