@@ -4,7 +4,8 @@
 //
 // Shortcuts doesn't say who a message is from in the way a download does: it gives the name of the chat, the name of the
 // one who wrote (nothing for some of my own and for numbers I haven't saved) and the time. Who is me is worked out from
-// that, and a chat with a number I haven't saved stays "an unknown number", as in every other copy of my messages.
+// that, and a chat with a number I haven't saved stays "an unknown number", as in every other copy of my messages. A phone
+// may call one person two things, "Anna" over the chat and "Anna Berg" or her number beside her words: she is one person.
 // No React Native here, so tests run it.
 
 import { localDay } from './dates.ts';
@@ -86,6 +87,10 @@ export function handedTime(value: unknown, now: number): number | null {
 
 const words = (value: unknown): string => (typeof value === 'string' ? value : typeof value === 'number' ? String(value) : '');
 
+// a phone puts marks for the direction of writing around names and numbers, which nobody sees
+const MARKS = /[\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g;
+const called = (value: unknown): string => squash(words(value).replace(MARKS, ''));
+
 /** How many things there are in a text a shortcut handed over, whether or not they can be read; words that are none of
  * them count as one. */
 export const thingsIn = (text: string): number => dictionaries(text).length || (text.trim() ? 1 : 0);
@@ -104,15 +109,44 @@ export function handed(text: string, now: number): FromShortcuts {
       const [first, ...rest] = note.split('\n');
       const body = title && squash(first) === title ? rest.join('\n').trim() : note;
       if (title || body) out.notes.push([localDay(at), title || squash(first).slice(0, 80), title ? body : rest.join('\n').trim()]);
-    } else if (words(one.get('chat')).trim()) out.messages.push([at, squash(words(one.get('chat'))), squash(words(one.get('from'))), words(one.get('text')).trim()]);
+    } else if (called(one.get('chat'))) out.messages.push([at, called(one.get('chat')), called(one.get('from')), words(one.get('text')).trim()]);
   }
   return out;
 }
 
+/** What was kept, by the names my phone uses now. A number I have saved since, or a chat that was renamed, comes in again
+ * with the same words at the same seconds under its new name: all of that chat goes by the new one then. The same list
+ * when nothing was renamed. */
+function asCalledNow(had: Handed[], now: Handed[]): Handed[] {
+  if (!had.length || !now.length) return had;
+  const id = ([at, , , text]: Handed) => `${Math.floor(at / 1000)} ${text}`;
+  const name = (said: string) => casefold(called(said));
+  const [first, last] = now.reduce(([a, b], [at]) => [Math.min(a, at), Math.max(b, at)], [Infinity, 0]);
+  const still = new Set(now.map((one) => name(one[1])));
+  const again = new Map(now.map((one) => [id(one), one]));
+  const news = new Map<string, { chat: string; from: Map<string, string> } | null>(); // null: not all of it came again
+  for (const one of had) {
+    const chat = name(one[1]);
+    if (still.has(chat) || one[0] < first || one[0] > last || news.get(chat) === null) continue;
+    const it = one[3] ? again.get(id(one)) : undefined;
+    const was = news.get(chat);
+    if (!it || (was && was.chat !== it[1])) news.set(chat, null);
+    else if (was) was.from.set(name(one[2]), it[2]);
+    else news.set(chat, { chat: it[1], from: new Map([[name(one[2]), it[2]]]) });
+  }
+  if (![...news.values()].some(Boolean)) return had;
+  return had.map((one): Handed => {
+    const it = news.get(name(one[1]));
+    return it ? [one[0], it.chat, it.from.get(name(one[2])) ?? one[2], one[3]] : one;
+  });
+}
+
 /** What was kept with what just came, each once: a shortcut reads the last days again every time it runs. A note I have
  * changed since is there as it is now. */
-export function handedTogether(had: FromShortcuts, now: FromShortcuts): FromShortcuts {
-  const key = ([at, ...rest]: Handed) => [Math.floor(at / 1000), ...rest].join('\u0000');
+export function handedTogether(before: FromShortcuts, now: FromShortcuts): FromShortcuts {
+  const renamed = asCalledNow(before.messages, now.messages);
+  const had = renamed === before.messages ? before : { ...before, messages: renamed };
+  const key = ([at, chat, from, text]: Handed) => [Math.floor(at / 1000), called(chat), called(from), text].join('\u0000');
   const messages = new Map(had.messages.map((one) => [key(one), one]));
   for (const one of now.messages) if (!messages.has(key(one))) messages.set(key(one), one);
   const notes = new Map(had.notes.map((one) => [`${one[0]} ${one[1]}`, one]));
@@ -122,38 +156,120 @@ export function handedTogether(had: FromShortcuts, now: FromShortcuts): FromShor
 }
 
 /** A chat that goes by a number and not a name: a phone number, or a short one of a bank. */
-export const isNumber = (name: string) => /^\+?[\d\s().\u00a0-]{3,}$/.test(name);
+const isNumber = (name: string) => /^(?:tel:)?\+?[\d\s().~\u2010-\u2015-]{3,}$/.test(called(name)) && /\d/.test(name);
+const isAddress = (name: string) => /^\S+@\S+\.\S+$/.test(name);
+/** Whether this is what someone is called, and not where they write from. */
+export const isName = (name: string) => !!name && !isNumber(name) && !isAddress(name);
+
+const parts = (name: string) => casefold(name).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+/** Whether every word of a name is in a longer one: "Anna" or "Anna B." in "Anna Berg". */
+const partOf = (short: string[], long: string[]) =>
+  short.length <= long.length && short.some((word) => word.length > 1) && short.every((word) => long.some((each) => (word.length > 1 ? each === word : each.startsWith(word))));
+/** How near the name of a chat is to the name of the one who writes in it: 3 for the same words, 2 when the chat has the
+ * shorter one ("Anna" and "Anna Berg"), 1 when it has the longer one, which can also be a group ("Anna's birthday"), 0 for
+ * two different names. */
+function nearness(chat: string, writer: string): 0 | 1 | 2 | 3 {
+  if (casefold(chat) === casefold(writer)) return 3;
+  const [one, other] = [parts(chat), parts(writer)];
+  return partOf(one, other) ? (one.length === other.length ? 3 : 2) : partOf(other, one) ? 1 : 0;
+}
+/** The names in the name of a group nobody has named: "Anna, Leo & Mom", "Anna and 2 others". Empty for any other. */
+function severalNames(name: string): string[] {
+  const each = name.split(/\s*,\s*|\s+(?:&|and|и|y|et|und|e)\s+/iu).filter(Boolean);
+  return each.length > 1 ? each : [];
+}
+
+type Open = { list: Handed[]; title: string; wrote: Map<string, string> }; // who wrote in it: their name, folded, and as it is
+
+/** My own names in these chats. In a chat with one person, the one who isn't them is me. */
+function mineIn(all: Open[], me: ReadonlySet<string>): Set<string> {
+  const mine = new Set(me);
+  const two = all.filter(({ wrote }) => wrote.size === 2);
+  for (const { title, wrote } of two) if (wrote.has(casefold(title))) for (const who of wrote.keys()) if (who !== casefold(title)) mine.add(who);
+  if (all.some(({ wrote }) => [...wrote.keys()].some((who) => mine.has(who)))) return mine;
+  // no chat goes by the very name beside their words: I am the one who writes in more of them than anyone else, and none
+  // of them is named after me. Where my words come without a name, one such chat isn't enough to say so
+  const nameless = all.some(({ list, title }) => isName(title) && list.some(([, , from]) => !from));
+  const theirs = new Set(all.flatMap(({ title, wrote }) => [...wrote].flatMap(([who, name]) => (nearness(title, name) ? [who] : []))));
+  const chats = new Map<string, number>();
+  for (const { wrote } of two) for (const who of wrote.keys()) if (!theirs.has(who)) chats.set(who, (chats.get(who) ?? 0) + 1);
+  const [first, second] = [...chats].sort((a, b) => b[1] - a[1]);
+  if (first && first[1] > (second?.[1] ?? 0) && (first[1] > 1 || !nameless)) mine.add(first[0]);
+  return mine;
+}
+
+const TALK = 5; // so many messages from each side, and nobody else's: that is two people talking, whatever the chat is called
 
 type Chat = { name: string; group: boolean; rows: { at: number; mine: boolean; text: string; by: string }[] };
 
+// my life, the list of who I talked to and the count of people all ask for the chats of one and the same list
+const made = new WeakMap<Handed[], { me: ReadonlySet<string>; names: number; chats: Chat[] }>();
+
 /** The messages as chats: who each one is with, and which are mine. `me` are my own names, folded. */
 export function handedChats(messages: Handed[], me: ReadonlySet<string>): Chat[] {
+  const was = made.get(messages);
+  if (was && was.me === me && was.names === me.size) return was.chats;
+  const chats = chatsOf(messages, me);
+  made.set(messages, { me, names: me.size, chats });
+  return chats;
+}
+
+// a heart on a message comes as a message of its own, with the whole one in it: nobody wrote that (as in selfkeeper.py)
+const REACTION = /^(?:(?:Loved|Liked|Disliked|Laughed at|Emphasized|Questioned|Reacted \S+ to) “[^]*”|(?:Removed an? .+ from) “[^]*”)$/;
+
+function chatsOf(messages: Handed[], me: ReadonlySet<string>): Chat[] {
   const chats = new Map<string, Handed[]>();
-  for (const one of messages) {
+  for (const [at, chat, from, text] of messages) {
+    if (REACTION.test(text)) continue;
+    const one: Handed = [at, called(chat), called(from), text]; // what was kept before the marks were taken off has them still
     const key = handleKey(one[1]) ?? casefold(one[1]);
     const list = chats.get(key);
     if (list) list.push(one);
     else chats.set(key, [one]);
   }
-  const names = (list: Handed[]) => new Set(list.flatMap(([, , from]) => (from ? [casefold(from)] : [])));
-  // in a chat with one person, named after them, the other one who writes is me
-  const mine = new Set(me);
-  for (const list of chats.values()) {
-    const who = names(list);
-    const chat = casefold(list[0][1]);
-    if (who.size === 2 && who.has(chat)) for (const name of who) if (name !== chat) mine.add(name);
-  }
-  return [...chats.values()].map((list): Chat => {
-    const name = list[list.length - 1][1];
-    const number = isNumber(name);
-    const others = [...names(list)].filter((who) => !mine.has(who));
-    return {
-      name,
-      group: others.length > 1 || (others.length === 1 && !number && others[0] !== casefold(name)),
-      // nobody's name is on a message from a number I haven't saved, nor on some of mine: there it isn't known, so it isn't said to be mine
-      rows: list.map(([at, , from, text]) => ({ at, mine: from ? mine.has(casefold(from)) : !number, text, by: from })),
-    };
+  const all = [...chats.values()].map((list): Open => ({
+    list, title: list[list.length - 1][1], wrote: new Map(list.flatMap(([, , from]) => (from ? [[casefold(from), from] as const] : []))),
+  }));
+  const mine = mineIn(all, me);
+  const seen = all.map((chat) => {
+    const others = [...chat.wrote].filter(([who]) => !mine.has(who));
+    return { ...chat, others, near: others.length === 1 ? nearness(chat.title, others[0][1]) : 0 };
   });
+
+  // someone has one chat with me: the one named after them, or else the one we write in most
+  const own = new Map<string, (typeof seen)[number]>();
+  for (const chat of seen) {
+    if (chat.others.length !== 1) continue;
+    const was = own.get(chat.others[0][0]);
+    if (!was || chat.near > was.near || (chat.near === was.near && chat.list.length > was.list.length)) own.set(chat.others[0][0], chat);
+  }
+  const alike = seen.some(({ near, title }) => near && isName(title)); // this phone does call a person the same in both places
+  const known = seen.flatMap(({ title, others }) => [title, ...others.map(([, name]) => name)]).filter((name) => isName(name) && !severalNames(name).length);
+  return seen.map((chat): Chat => {
+    const { list, title, others, near } = chat;
+    const number = !isName(title);
+    const only = others.length === 1 ? others[0][1] : '';
+    // nobody's name is on a message from a number I haven't saved, nor on some of mine: there it isn't known, so it isn't said to be mine
+    const rows = list.map(([at, , from, text]) => ({ at, mine: from ? mine.has(casefold(from)) : !number, text, by: from }));
+    const several = number || near === 3 ? [] : severalNames(title);
+    const listed = several.length > 2 || (several.length > 1 && several.every((one) => /^\d+ /.test(one) || known.some((name) => nearness(one, name))));
+    const my = rows.filter((row) => row.mine).length;
+    const talk = my >= TALK && rows.length - my >= TALK;
+    const group = others.length > 1 || listed || (!!only && !number && near < 2 && (own.get(others[0][0]) !== chat || (!near && alike && !talk)));
+    // the fuller of a person's two names is the one my other apps know them by
+    const fuller = !group && !number && isName(only) && (near === 2 || near === 0);
+    return { name: fuller ? only : title, group, rows };
+  });
+}
+
+/** Who a chat is with, as my people have it. */
+const withWhom = ({ name, group }: Chat): string => (isNumber(name) ? 'an unknown number' : isAddress(name) ? 'an unknown address' : name + (group ? ' (group)' : ''));
+
+/** How many people, groups, and numbers without a name are in what came in. */
+export function handedWith(messages: Handed[], me: ReadonlySet<string>): { people: number; groups: number; numbers: number } {
+  const chats = handedChats(messages, me);
+  const people = new Set(chats.filter(({ name, group }) => !group && isName(name)).map(({ name }) => casefold(name)));
+  return { people: people.size, groups: chats.filter(({ group }) => group).length, numbers: chats.filter(({ name, group }) => !group && !isName(name)).length };
 }
 
 /** My life with what came through Shortcuts. The same object when nothing did. Messages up to the last day my downloads
@@ -178,7 +294,7 @@ export function withShortcuts(files: FileLife, { messages, notes }: FromShortcut
   // who is who is worked out from everything that ever came, so a quiet week doesn't turn a group into a person
   const from = fresh[0]?.[0] ?? Infinity;
   for (const chat of handedChats(messages, files.me)) {
-    const person = isNumber(chat.name) ? 'an unknown number' : chat.name + (chat.group ? ' (group)' : '');
+    const person = withWhom(chat);
     const rows = chat.rows.filter(({ at }) => at >= from);
     for (const { at, mine: my } of rows) {
       const day = localDay(at);
@@ -186,7 +302,7 @@ export function withShortcuts(files: FileLife, { messages, notes }: FromShortcut
       out.hold(TEXTS, day, [person]);
       out.read.set(TEXTS, (out.read.get(TEXTS) ?? 0) + 1);
     }
-    if (chat.group) out.inGroup(person, rows.map(({ at, mine: my, text, by }) => [localDay(at), my ? '' : by || 'Someone', text, at / 1000]));
+    if (chat.group) out.inGroup(person, rows.map(({ at, mine: my, text, by }) => [localDay(at), my ? '' : isName(by) ? by : 'Someone', text, at / 1000]));
     else out.conversation(person, rows.map(({ at, mine: my, text }) => [localDay(at), my, text, at / 1000]));
   }
   for (const [day, title, note] of mine) {

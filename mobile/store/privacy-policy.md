@@ -1,6 +1,6 @@
 # Selfkeeper for iPhone and Android: privacy policy
 
-Last updated: Dec 23, 2026
+Last updated: Dec 24, 2026
 
 Selfkeeper doesn't collect any information about you. It keeps what it reads on your phone and sends it nowhere. If your phone's own backup is on, that backup includes it, like every app's data.
 
@@ -38,6 +38,8 @@ If you tap the microphone in Ask, Selfkeeper listens until you stop talking and 
 - what you ticked under "Add to my digital self", and the day you asked a service for a copy
 
 This is kept inside Selfkeeper on your phone. Like every app's data, it is included in your phone's own backup if that's on: iCloud or a computer on iPhone, Google's backup on Android, protected by your Apple or Google account. What Selfkeeper reads from Apple Health is the exception: it is left out of the iCloud backup.
+
+What you type can also be saved as a file, under "What's kept, and privacy". It goes only to the place you choose, and anyone who has the file can read it, so keep it somewhere of your own.
 
 The chats and posts in your downloads hold other people's names and words too. Selfkeeper keeps them only on your phone, as part of your own copy.
 

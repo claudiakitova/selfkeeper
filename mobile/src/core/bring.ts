@@ -7,12 +7,15 @@
 // No React Native here, so tests run it.
 
 import { addDays, count, localDay, when } from './dates.ts';
-import { handedChats, isNumber, type FromShortcuts, type Handed } from './shortcut.ts';
+import { handedChats, handedWith, isName, type FromShortcuts, type Handed } from './shortcut.ts';
+import { casefold } from './text.ts';
 
 /** The shortcut's iCloud link, the way to share one: it opens in Shortcuts with one button to add it. The link keeps the
  * shortcut as it was when it was copied, so a change to it needs a new link here. plugins/shortcuts/build.py has its steps.
  * Null would be none to give; then only someone who already has something from Shortcuts sees the rows. */
 export const SHORTCUT: string | null = 'https://www.icloud.com/shortcuts/295144ecae114563868b84fee972a683';
+/** Whether that link brings the automation along, off until I turn it on. Without it I add one in the shortcut first. */
+export const WITH_AUTOMATION: boolean = false;
 export const NAME = 'Bring to Selfkeeper';
 
 export type Kind = 'messages' | 'notes';
@@ -58,24 +61,26 @@ export type Road = {
   /** how the last try ended, when it brought nothing, and what the phone said about it */
   end: null | 'stopped' | 'refused' | 'missing' | 'failed' | 'nothing' | 'unread';
   said: string;
-  /** a run came in that I didn't start: the automation is on */
-  own: boolean;
+  /** the automation is on: the shortcut asked while Selfkeeper was on the screen, in two openings one after the other */
+  auto: boolean;
+  /** when it last did, 0 when it never did, or not in the last opening long enough to see it */
+  asked: number;
 };
-export const NO_ROAD: Road = { from: 0, at: 0, more: false, begin: 0, to: 0, first: 0, skip: 0, missed: [], going: false, took: 0, started: 0, since: 0, end: null, said: '', own: false };
+export const NO_ROAD: Road = { from: 0, at: 0, more: false, begin: 0, to: 0, first: 0, skip: 0, missed: [], going: false, took: 0, started: 0, since: 0, end: null, said: '', auto: false, asked: 0 };
 export type Roads = Record<Kind, Road>;
 export const NO_ROADS: Roads = { messages: NO_ROAD, notes: NO_ROAD };
 
 const start = (day: string) => new Date(`${day}T00:00:00`).getTime();
 
 /** A road as it was kept. Build 10 knew only the first day of a run that was cut short, and called all after it in: from
- * that day on, the pieces are brought again. `first` is the day of the first message or note that is in. */
-export function roadFrom(kept: (Partial<Road> & { cut?: string | null }) | undefined, first: string | null): Road {
-  const { cut, ...all } = { ...NO_ROAD, ...kept };
+ * that day on, the pieces are brought again. `first` is the day of the first message or note that is in. What builds 10 and
+ * 11 took for the automation (`own`) could be a run I had started, so it is left out: the next one of its own says it. */
+export function roadFrom(kept: (Partial<Road> & { cut?: string | null; own?: boolean }) | undefined, first: string | null): Road {
+  const { cut, own, ...all } = { ...NO_ROAD, ...kept };
   if (!all.at) return all;
   if (all.from) return all.first || !first ? all : { ...all, first: start(first) };
-  const road = { ...all, own: false }; // it took a run I had started for one of my own: the next one says it again
-  const begun = first ? start(first) : road.at;
-  return cut ? { ...road, from: road.at, begin: start(cut), to: start(cut), first: begun } : { ...road, from: begun, first: begun };
+  const begun = first ? start(first) : all.at;
+  return cut ? { ...all, from: all.at, begin: start(cut), to: start(cut), first: begun } : { ...all, from: begun, first: begun };
 }
 
 /** Some of what I asked for is still missing. */
@@ -93,8 +98,7 @@ const newOnes = ({ from, at, more, to, first, skip }: Road) => (!first ? from : 
 export function started(road: Road, kind: Kind, now: number, back?: number): Road {
   const again = (road.end || road.started) && road.since;
   const next = road.to ? road.to + road.skip * DAY : road.at ? newOnes(road) : kind === 'messages' ? now - 30 * DAY : 0;
-  // if they come by themselves, the next run that nobody started says so again
-  return { ...road, started: now, since: back ? now - back * DAY : again || next, end: null, said: '', own: false, going: kind === 'messages', skip: back ? 0 : road.skip };
+  return { ...road, started: now, since: back ? now - back * DAY : again || next, end: null, said: '', going: kind === 'messages', skip: back ? 0 : road.skip };
 }
 
 /** How many days back the last run looked, a month at least: when it found nothing, trying again looks as far. */
@@ -114,13 +118,15 @@ export function wanted(roads: Roads): Want {
   return want;
 }
 
-/** One handing over: which kind the shortcut had asked about, how many days back, and when. */
-export type Run = { kind: Kind | null; days: number | null; at: number | null };
+/** One handing over: which kind the shortcut had asked about, how many days back, whether Selfkeeper was on the screen when
+ * it asked, and when this came. */
+export type Run = { kind: Kind | null; days: number | null; at: number | null; open: boolean };
 
-/** From the name of the file it left ("messages-30-1766533333123.txt"); one without them comes from a shortcut of my own. */
+/** From the name of the file it left ("messages-30-1766533333123.txt", "messages-1-open-1766533333123.txt"); one without them
+ * comes from a shortcut of my own. */
 export function runOf(name: string): Run {
-  const said = /^(messages|notes)-(\d+)-(\d+)\.txt$/.exec(name);
-  return said ? { kind: said[1] as Kind, days: Number(said[2]), at: Number(said[3]) } : { kind: null, days: null, at: null };
+  const said = /^(messages|notes)-(\d+)(-open)?-(\d+)\.txt$/.exec(name);
+  return said ? { kind: said[1] as Kind, days: Number(said[2]), at: Number(said[4]), open: !!said[3] } : { kind: null, days: null, at: null, open: false };
 }
 
 /** What is in after a run that looked back to `start`: up to `end`, which is now, or its last message when it was full. */
@@ -146,28 +152,48 @@ function further(road: Road, start: number, end: number, full: boolean): Road {
   };
 }
 
-/** Whether a run came that I didn't start, while the app was open (`open` is since when, Infinity while it isn't): the
- * automation is on, also when there was nothing new to bring. One I start for my notes looks for messages too, so it
- * counts as started for both. */
+/** Whether something came that I didn't start, while the app was open (`open` is since when, Infinity while it isn't). The next
+ * piece waits for such a run to be through. It may still be one I started in Shortcuts, so it doesn't say that the automation
+ * is on. One I start for my notes looks for messages too, so it counts as started for both. */
 export const byItself = (roads: Roads, run: Run, open: number): boolean => !!run.kind && run.at !== null && run.at >= open && !KINDS.some((kind) => roads[kind].started);
 
-/** The roads after a run. `came` is what could be read in it, `n` how many things there were in it at all, `open` since
- * when the app is on the screen. */
-export function handedOver(roads: Roads, run: Run, came: FromShortcuts, n: number, now: number, open: number): Roads {
+/** Whether the automation may have run. A run I start leaves Selfkeeper for the Shortcuts app before it asks. Only the question about
+ * messages counts, the first thing the shortcut does: when it gets to my notes I may be back here already. */
+const automatic = (roads: Roads, run: Run): boolean => run.open && run.kind === 'messages' && !KINDS.some((kind) => roads[kind].started);
+
+const APART = 60_000; // two openings this near each other count as one
+
+/** The shortcut asked while Selfkeeper was open. Once can be a run I started by hand, with a quick way back here (seen on a test
+ * iPhone, 2.5 seconds). The automation does it each time Selfkeeper opens, so it counts as on when the opening before had one
+ * too. For all I ever brought in here: it is the same shortcut for both. `open` is since when the app is open. */
+function noticed(roads: Roads, run: Run, open: number): Roads {
+  const at = run.at ?? 0;
+  if (!KINDS.some((kind) => roads[kind].at && roads[kind].asked < open)) return roads; // this opening has its own already
+  const seen = (road: Road): Road => (road.at && road.asked < open ? { ...road, auto: road.auto || (road.asked > 0 && at >= open && at - road.asked >= APART), asked: at } : road);
+  return { messages: seen(roads.messages), notes: seen(roads.notes) };
+}
+
+/** Selfkeeper was open for as long as the shortcut can take, and it didn't ask. Once can be a slow phone; the second time the
+ * automation is off. */
+export function quiet(roads: Roads, open: number): Roads {
+  if (!KINDS.some((kind) => (roads[kind].auto || roads[kind].asked) && roads[kind].asked < open) || KINDS.some((kind) => roads[kind].started)) return roads;
+  const less = (road: Road): Road => (road.asked < open ? { ...road, asked: 0, auto: road.auto && road.asked > 0 } : road);
+  return { messages: less(roads.messages), notes: less(roads.notes) };
+}
+
+/** The roads after a run. `came` is what could be read in it, `n` how many things there were in it at all, and `open` since when the
+ * app is open. */
+export function handedOver(roads: Roads, run: Run, came: FromShortcuts, n: number, now: number, open = Infinity): Roads {
   const found = KINDS.filter((kind) => came[kind].length);
   const at = Math.min(run.at ?? now, now);
   // it was asked for nothing, and brought nothing. Two runs at once can take each other's answers: what is in it counts
-  if (run.days === 0 && !found.some((kind) => roads[kind].started)) {
-    const road = run.kind && byItself(roads, run, open) ? roads[run.kind] : null;
-    return road?.at && !road.own ? { ...roads, [run.kind!]: { ...road, own: true } } : roads;
-  }
+  if (run.days === 0 && !found.some((kind) => roads[kind].started)) return automatic(roads, run) ? noticed(roads, run, open) : roads;
   const kinds = run.kind && !(found.length && !found.includes(run.kind)) ? [run.kind] : found;
   // something came, and nothing in it is a message or a note
   if (!found.length && n) {
     const kind = run.kind ?? KINDS.find((one) => roads[one].started) ?? 'messages';
     return { ...roads, [kind]: { ...roads[kind], started: 0, end: 'unread', said: '', going: false } };
   }
-  const own = byItself(roads, run, open);
   const out = { ...roads };
   for (const kind of kinds) {
     // what was looked through while nothing came isn't in
@@ -189,10 +215,9 @@ export function handedOver(roads: Roads, run: Run, came: FromShortcuts, n: numbe
       since: 0,
       end: null,
       said: '',
-      own,
     };
   }
-  return out;
+  return automatic(roads, run) ? noticed(out, run, open) : out;
 }
 
 /** The kind whose next piece starts by itself now, or null. */
@@ -294,8 +319,20 @@ export function rowOf(kind: Kind, road: Road, n: number, today: string): { detai
   if (!road.at) return { detail: `${count(n, kind === 'messages' ? 'message' : 'note')} came in`, right: null, check: true };
   const last = localDay(road.at);
   if (last < addDays(today, -OLD)) return { detail: `They stop at ${when(last)}`, right: 'Bring new ones', check: false };
-  if (road.own) return { detail: 'New ones come in by themselves', right: null, check: true };
+  if (road.auto) return { detail: 'New ones come in by themselves', right: null, check: true };
   return { detail: last === today ? 'In up to today' : `In up to ${when(last)}`, right: null, check: true };
+}
+
+/** Who all of it is with: "With 14 people, in 3 groups, and from 22 numbers that aren't in my contacts". Null for nobody. */
+export function withWhom(messages: Handed[], me: ReadonlySet<string>): string | null {
+  const { people, groups, numbers } = handedWith(messages, me);
+  const said = [
+    people ? `with ${count(people, 'person', 'people')}` : '',
+    groups ? `in ${count(groups, 'group')}` : '',
+    numbers ? `from ${count(numbers, 'number')} that ${numbers === 1 ? 'isn’t' : 'aren’t'} in my contacts` : '',
+  ].filter(Boolean);
+  const line = said.length > 2 ? `${said[0]}, ${said[1]}, and ${said[2]}` : said.join(', and ');
+  return line ? line[0].toUpperCase() + line.slice(1) : null;
 }
 
 /** Who I talked to in the last month of what came in: the people I wrote with, most messages first. `since` is the first
@@ -304,10 +341,14 @@ export function lately(messages: Handed[], me: ReadonlySet<string>, now: number)
   const month = now - 30 * DAY;
   const fresh = messages.filter(([at]) => at >= month);
   if (!fresh.length) return null;
-  const people = handedChats(messages, me).flatMap(({ name, group, rows }) => {
+  const people: { name: string; n: number }[] = [];
+  for (const { name, group, rows } of handedChats(messages, me)) {
     const mine = rows.filter(({ at }) => at >= month);
-    return !group && !isNumber(name) && mine.some((one) => one.mine) ? [{ name, n: mine.length }] : [];
-  });
+    if (group || !isName(name) || !mine.some((one) => one.mine)) continue;
+    const same = people.find((one) => casefold(one.name) === casefold(name)); // two chats with one person: the phone's own name for them, and their number
+    if (same) same.n += mine.length;
+    else people.push({ name, n: mine.length });
+  }
   if (!people.length) return null;
   const first = fresh.reduce((a, [at]) => Math.min(a, at), Infinity);
   return { since: first > month + 3 * DAY ? localDay(first) : null, people: people.sort((a, b) => b.n - a.n || (a.name < b.name ? -1 : 1)) };

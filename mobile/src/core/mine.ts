@@ -41,8 +41,8 @@ export const mineKey = {
   /** a bet about a day or a week (core/bets.ts): my guess and my digital self's, closed together. I didn't type its
    * guess: it is kept so that it can't change once the bet is closed */
   bet: (kind: string, at: string) => `bet:${kind}:${at}`,
-  /** the guesses about a year that I kept (core/ahead.ts), closed as they were on that day. Like a bet's, I didn't type them */
-  ahead: (year: string) => `ahead:${year}`,
+  /** the guesses about a year that I kept, or about one month of it (core/ahead.ts), closed as they were on that day. Like a bet's, I didn't type them */
+  ahead: (time: string) => `ahead:${time}`,
 };
 
 /** What I said under a key, trimmed, or null. */

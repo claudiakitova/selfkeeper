@@ -51,8 +51,8 @@ export function ReplyCard({ reply, lang, tell }: { reply: Exclude<Reply, { kind:
       </>
     );
   }
-  // about Selfkeeper itself: its first sentence large, the rest as text
-  const [first, more] = reply.from === 'app' ? (/^(.+?[.!?])\s+(.+)$/su.exec(reply.say)?.slice(1) ?? [reply.say, '']) : [reply.say, ''];
+  // about Selfkeeper itself, or a story of a few sentences: the first large, the rest as text
+  const [first, more] = reply.from === 'app' || reply.apart ? (/^(.+?[.!?])\s+(.+)$/su.exec(reply.say)?.slice(1) ?? [reply.say, '']) : [reply.say, ''];
   return (
     <>
       <Card>
@@ -71,6 +71,7 @@ export function ReplyCard({ reply, lang, tell }: { reply: Exclude<Reply, { kind:
           </View>
         ) : null}
         {reply.urgent ? <Button title={lifeWords(lang, MODEL_NAME).urgent} icon="phone" onPress={() => goTo('/help')} /> : null}
+        {reply.see ? <See at={reply.see} lang={lang} /> : null}
         {reply.open ? <Button title={say.open[reply.open]} icon={PAGES[reply.open][1]} kind="quiet" onPress={() => goTo(PAGES[reply.open!][0])} /> : null}
         {reply.plan ? <Button title={say.plan} icon="note" kind="quiet" onPress={() => goTo({ pathname: '/note', params: { date: reply.plan, ...(reply.planned ? { title: reply.planned } : {}) } })} /> : null}
         {reply.day ? <Button title={say.openDay} icon="calendar" kind="quiet" onPress={() => goTo({ pathname: '/day/[day]', params: { day: reply.day! } })} /> : null}
@@ -86,6 +87,11 @@ export function ReplyCard({ reply, lang, tell }: { reply: Exclude<Reply, { kind:
       {reply.rest.length || reply.full ? <Everything entries={reply.rest} full={reply.full} lang={lang} title={say.everything} /> : null}
     </>
   );
+}
+
+/** Opens the month or the year an answer told. */
+export function See({ at, lang }: { at: string; lang: Lang }) {
+  return <Button title={replyWords(lang).see(at)} icon="calendar" kind="quiet" onPress={() => goTo((at.length === 4 ? `/year/${at}` : `/month/${at}`) as Href)} />;
 }
 
 const NEAR = 2; // how many near lines show at once
@@ -184,6 +190,11 @@ function Held({ reply, lang }: { reply: Extract<Reply, { kind: 'held' }>; lang: 
   const [open, setOpen] = useState(Boolean(reply.open));
   return (
     <>
+      {reply.say ? (
+        <Card>
+          <T kind="heading">{reply.say}</T>
+        </Card>
+      ) : null}
       {reply.quote ? <QuoteCard quote={reply.quote} lang={lang} /> : null}
       {reply.note ? (
         <Card>
@@ -191,7 +202,7 @@ function Held({ reply, lang }: { reply: Extract<Reply, { kind: 'held' }>; lang: 
           <T kind="subheading">{reply.note}</T>
         </Card>
       ) : null}
-      {reply.open ? null : <Button title={say.good} icon="heart" onPress={() => goTo('/good' as Href)} />}
+      {reply.open || reply.say ? null : <Button title={say.good} icon="heart" onPress={() => goTo('/good' as Href)} />}
       {reply.writeTo.length ? (
         <>
           {reply.open ? null : <Button title={say.writeTo} kind="plain" icon="message" onPress={() => setOpen(!open)} />}

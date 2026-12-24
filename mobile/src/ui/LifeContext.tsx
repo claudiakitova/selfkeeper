@@ -43,7 +43,9 @@ import { askForPhotos, canReadPhotos, libraryFingerprint, photoAccess, readPhoto
 import { withMine, type Mine } from '../core/mine.ts';
 import { forgetEverything, forgotten, load, save } from '../data/store';
 import { carryOver, hideJoined, joinSame, saidAbout, sameText, withMaybeGone } from '../core/same.ts';
+import { withTyped, type Typed } from '../core/typed.ts';
 import { loadTowns } from '../data/towns';
+import { typedIn } from '../data/typed';
 import { goTo } from './go';
 import { setLook, type Look } from './theme';
 import { usePhone, type Phone } from './usePhone';
@@ -151,6 +153,8 @@ type Value = {
   mine: Mine;
   /** keep my words under a key, or remove them with null or '' */
   setMine: (key: string, words: string | null) => void;
+  /** everything I typed, as it is kept, for a file of my own (core/typed.ts) */
+  typed: Typed;
   saveNote: (note: Note) => void;
   deleteNote: (id: string) => void;
   saveHome: (home: Home) => void;
@@ -203,6 +207,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   const filesNow = useRef(files);
   const joinsNow = useRef('');
   const wordsNow = useRef<Mine>({});
+  const typedNow = useRef<Typed>({ mine: {}, notes: [], homes: [] });
   const turn = useRef<Promise<unknown>>(Promise.resolve()); // adding, removing and reading my files take turns
   const onScreen = useRef<(() => void)[]>([]); // who waits for what was read to be on screen
   const [today, setToday] = useState(() => localDay(Date.now()));
@@ -498,6 +503,23 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     setMode('ready');
   }, [keepSettings, settings]);
 
+  /** What I typed on another phone comes in beside what I typed here, which stays as it is. Says what came, in words. */
+  const bringTyped = useCallback(
+    (from: Typed): string => {
+      const { typed, line } = withTyped({ ...typedNow.current, mine: wordsNow.current, name: prefsNow.current.name }, from);
+      typedNow.current = typed;
+      setMyWords((wordsNow.current = typed.mine));
+      setMyNotes(typed.notes);
+      setMyHomes(typed.homes);
+      save('mine', typed.mine);
+      save('notes', typed.notes);
+      save('homes', typed.homes);
+      if (typed.name && typed.name !== prefsNow.current.name) changePrefs({ name: typed.name });
+      return line;
+    },
+    [changePrefs],
+  );
+
   /** Takes in files: the text parts of each are kept on the phone, then everything is read again together. A newer
    * file from Selfkeeper on a computer replaces the older one, so nothing is counted twice. One file that can't be taken
    * in doesn't keep the others out, and the picker's copies go in every case. */
@@ -511,9 +533,16 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         let added = 0;
         let already = false;
         let replaced = false;
+        let back: string | null = null;
         try {
           for (const file of picked) {
             if (deleted()) return nothing;
+            const typed = await typedIn(file);
+            if (typed) {
+              back = bringTyped(typed);
+              forgetPicked([file]);
+              continue;
+            }
             const id = newDownloadId();
             const list = downloadsNow.current;
             // the file it takes the place of; its room and its name are free for the new one
@@ -545,7 +574,8 @@ export function LifeProvider({ children }: { children: ReactNode }) {
             await keepStops({ ...stopsNow.current, fresh: [...stopsNow.current.fresh, id] });
             await keepDownloads([...list, d]);
           }
-          if (!added) return { came: null, problems, already };
+          if (!added) return { came: back ? { line: back, see: null, button: null } : null, problems, already };
+          if (back) problems.unshift(back);
           setImporting({ label: 'everything together', done: 0, total: 0 });
           const before = filesNow.current;
           const life = await readDownloads(settings.me, deleted);
@@ -561,7 +591,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         }
       });
     },
-    [inTurn, keepDownloads, keepStops, readDownloads, settings.me],
+    [bringTyped, inTurn, keepDownloads, keepStops, readDownloads, settings.me],
   );
 
   const addDownloads = useCallback(async () => {
@@ -660,6 +690,9 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   const fileLife = useMemo(() => joinSame(withoutChanged(allFiles, keptNotes), joinsText), [allFiles, keptNotes, joinsText]);
   const notes = useMemo(() => shownNotes(keptNotes), [keptNotes]);
   const homes = sample ? sampleHomes : myHomes;
+  useEffect(() => {
+    typedNow.current = { mine: myWords, notes: myNotes, homes: myHomes };
+  }, [myWords, myNotes, myHomes]);
 
   const life = useMemo(
     () => (towns && settings.source ? buildLife(photos, notes, homes, towns, fileLife) : null),
@@ -802,6 +835,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     checklist,
     mine: shownMine,
     setMine,
+    typed: { mine: words, notes: keptNotes, homes, name: prefs.name },
     problem,
     canReadPhotos,
     canAddFiles: Platform.OS !== 'web',

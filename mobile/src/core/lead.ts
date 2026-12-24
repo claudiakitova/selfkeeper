@@ -12,7 +12,7 @@
 
 import { asking, careHidden, inRussian, linesWith, monthNumber, stem, timesIn, words, type Answer, type Asking, type Entry, type Marks, type Time } from './ask.ts';
 import { myPeopleList } from './about.ts';
-import { danger, hurtBy } from './danger.ts';
+import { danger, helpWords, hurtBy } from './danger.ts';
 import { caredBy, daysOf, touchesCare, type Dated } from './care.ts';
 import { when } from './dates.ts';
 import type { DayView } from './day.ts';
@@ -34,6 +34,8 @@ import { aboutLiving, atOnce, known, type Titles, type Told } from './known.ts';
 import { isEveryday, namedPlainly } from './meant.ts';
 import { mentions, shortName } from './person.ts';
 import { askedOfMe, canSay, formsOf, them } from './whose.ts';
+import type { LookedBack } from './lookback.ts';
+import type { Held, Surprise } from './surprise.ts';
 import * as ru from './words.ts';
 
 /** What the lead needs besides the answer: the lines of my life (with my own words among them), what I typed, today,
@@ -71,6 +73,12 @@ export type LeadLife = {
   guessFrom?: string;
   /** how the guesses I kept went so far (ahead.ts: keptSoFar), worked out when a question asks for it */
   came?: () => KeptSoFar | null;
+  /** the months my digital self didn't see coming, of these months or of all (surprise.ts) */
+  surprised?: (from?: string, until?: string) => Surprise[];
+  /** what it would have said about the last month and the last year that are over (lookback.ts) */
+  back?: () => LookedBack | null;
+  /** one month held against the year before it */
+  heldUp?: (month: string) => Held;
   /** an Android phone, for the words about its backup (theapp.ts) */
   android?: boolean;
   /** everything Selfkeeper has read, a line for each kind (me.ts: keptKinds) */
@@ -100,7 +108,7 @@ export type Reply =
    * shows with no date too, so no card about them follows. `fair`: how often
    * such a guess was right before; `open`: the page that says more: my year ahead, my steps bet, what is kept, Add to my
    * digital self, Settings; `day`: the day it told, to open its page; `plan`: a day to come, to write a plan down. `offer`: questions to try follow it; `urgent`: the way to a person comes first (theapp.ts). */
-  | { kind: 'answer'; say: string; from: From; lines: Entry[]; rest: Entry[]; full?: string; tell?: string; sure?: true; titles?: true; fair?: string; open?: Page; day?: string; plan?: string; /** what the plan's note is called */ planned?: string; /** the phone's own AI put it into words */ worded?: true; offer?: true; urgent?: true }
+  | { kind: 'answer'; say: string; from: From; lines: Entry[]; rest: Entry[]; full?: string; tell?: string; sure?: true; titles?: true; fair?: string; open?: Page; day?: string; plan?: string; /** what the plan's note is called */ planned?: string; /** the phone's own AI put it into words */ worded?: true; offer?: true; urgent?: true; /** its first sentence is large, the rest is text */ apart?: true; /** a month or a year of mine to open: "2026-05", "2026" */ see?: string }
   /** nothing close enough: "I don't know yet", why, and what came close. `tell`: as above. `plan`: a day or a month with
    * nothing written down for it yet, to start a note with; `noteOn`: a day that is over with nothing from it, for what I
    * remember. `more`: there is too little of my past here, and more can be added. */
@@ -109,7 +117,7 @@ export type Reply =
    * my people with a number I typed, the ones I chose first; `near` are people I could write to when no one has one */
   | { kind: 'help'; call: { name: string; number: string }[]; near: string[]; /** someone hurts me: nobody of mine is named, and the lines are for that */ hurt?: true }
   /** a feeling or a name alone: one kind line (theirs, or a note of mine), and the people I could write to */
-  | { kind: 'held'; quote: Quote | null; note: string | null; writeTo: string[]; open?: boolean };
+  | { kind: 'held'; quote: Quote | null; note: string | null; writeTo: string[]; open?: boolean; /** hard news I told: one kind sentence, and nothing brought up beside it */ say?: string };
 
 /** An answer of at most this many words is said whole; a longer counted sentence is said by its most fitting part. */
 export const SHORT = 25;
@@ -425,6 +433,47 @@ export function isFeeling(given: string): boolean {
   const said = given.toLocaleLowerCase().replace(/ё/gu, 'е').match(/[\p{L}'’-]+/gu) ?? [];
   const left = said.filter((word) => !STILL.has(word));
   return left.length > 0 && left.length <= 3 && left.every((word) => FEELINGS.has(word));
+}
+
+const PUNCT = /[.!…,;:()"“”«»\s]+/gu;
+const WHEN_IT_WAS = "(?: (?:today|yesterday|tonight|now|again|recently|(?:last|this) (?:night|morning|evening|week|month|year|summer|winter|spring|fall)|(?:a|an|one|two|three|\\d+|a few) (?:days?|weeks?|months?|years?) ago|on \\w+day|and .{2,80}|because .{2,80}|when .{2,80}))*";
+const WHEN_IT_WAS_RU = '(?: (?:сегодня|вчера|только что|недавно|опять|снова|ночью|утром|вечером|(?:год|месяц|неделю|два дня|три дня|\\d+ \\S+) назад|на (?:прошлой|этой) неделе|в (?:прошлом|этом) (?:году|месяце)|и .{2,80}|потому что .{2,80}|а .{2,80}))*';
+const THING = '(?:my|our|his|her|phone|battery|laptop|computer|car|wifi|internet|plant|plants|flowers?|mic|ipad|tablet|show|game|it|this|that|nobody|who|what|and|or|just|has|is|was) ';
+const SOMEONE = `(?:(?:my|our|his|her) )?(?!${THING})[\\p{L}'-]+(?: (?!${THING})[\\p{L}'-]+)?`;
+const RELATIVE_RU = "(?:мой |моя |наш |наша |наше |мои )?(?!(?:телефон|ноутбук|компьютер|батарея|батарейка|машина|интернет|цветок|цветы|кто|что|никто) )[\\p{L}-]+";
+/** What I tell of how it is now, in more than one word: "I can't stop crying", "everything is awful", «плачу весь день». */
+const FEELS_NOW = [
+  "i(?:'m| am|m)? (?:(?:just|so|sitting|here|and|still|really|literally) )*(?:crying|sobbing|falling apart|breaking down|heartbroken|broken hearted|burn(?:t|ed) out|devastated|grieving|panicking|having (?:a|another|such a) (?:(?:really|very|bad|small|huge) )*(?:panic attack|breakdown|bad (?:day|time|night|week)|hard (?:day|time|night|week)|rough (?:day|time|night|week)))(?: (?:all (?:day|night|morning)|right now|every (?:day|night)|so much))?",
+  "(?:just )?(?:crying|sobbing) (?:all (?:day|night)|right now|again|every (?:day|night))", "i (?:just )?(?:can'?t|cannot|couldn'?t) stop (?:crying|worrying|shaking)", "i cried (?:all (?:day|night)|today|again)",
+  "i (?:feel|felt|am feeling) (?:(?:so|really|very|just|like|totally) )*(?:terrible|awful|horrible|crying|shit|crap|shitty|heartbroken|guilty|ashamed|betrayed|rejected|devastated|down|depressed|anxious)", "i(?:'ve| have|'m| am)?(?: got| in| having)? (?:(?:a|an|really|bad|severe|such|so much) )*(?:depression|anxiety|panic attacks?)", "(?:a )?panic attack",
+  "(?:everything|it all|life|my life|all)(?:'s| is| feels| has gone| went| is going| goes)?(?: (?:so|all|just|really|too))* (?:bad|awful|terrible|horrible|wrong|falling apart|a mess|ruined|shit|too much|hard right now)", "(?:today (?:was|is) )?(?:such )?(?:a |the )?(?:bad|awful|terrible|horrible|hard|tough|rough|worst|shitty|crappy) (?:day|week|night|month)(?: (?:ever|today|of my life))?",
+  "today (?:was|is|has been) (?:(?:so|really|just|such|too) )*(?:bad|awful|terrible|horrible|hard|the worst|much|a (?:bad|hard|terrible|horrible) day)", "сегодня (?:было |был |все |всё )*(?:ужасно|плохо|тяжело|хреново|кошмар)", "i (?:really )?(?:don'?t|do not) know (?:what to do|what i(?:'m| am) doing|what i should do|how to cope|how to go on)(?: (?:anymore|now|with my life|next))?", "my heart is broken", "(?:he|she) broke my heart",
+  "(?:я )?(?:(?:просто|сижу и|весь день|целый день|всю ночь|опять|снова|постоянно|все время|сижу|уже) )*(?:плачу|реву|рыдаю)(?: (?:весь день|целый день|всю ночь|каждый день|каждую ночь|опять|снова|и .{2,80}|уже .{2,30}))?", "(?:я )?(?:опять |снова |просто )?в (?:депрессии|отчаянии|истерике|панике|полном отчаянии)", "(?:у меня|меня накрыла|опять|снова|накрыла)? ?(?:(?:опять|снова|сейчас|сильная|жуткая) )*(?:депрессия|паническая атака|панические атаки|истерика|нервный срыв|паника)",
+  "(?:у меня |в жизни )?(?:все|всё) (?:(?:очень|совсем|так|просто|опять|снова|реально|как то) )*(?:плохо|ужасно|хреново|рушится|разваливается|достало|надоело|пропало|валится из рук|бесит|тяжело|сложно|идет не так|идёт не так|против меня)", "(?:я )?(?:уже |просто |реально )*не знаю (?:что|как) (?:мне )?(?:делать|быть|поступить|справиться|справляться)(?: (?:дальше|теперь))?",
+  "(?:я )?не могу (?:успокоиться|перестать плакать|прийти в себя)", "(?:(?:сегодня|это|у меня|был|была|какой то|самый|такой) )*(?:ужасн|плох|тяж[её]л|худш|паршив|отвратительн|кошмарн)\\p{L}+ (?:день|неделя|ночь|вечер|месяц|период)", "(?:мне |у меня )?(?:разбили сердце|разбито сердце|сердце разбито)",
+].map((one) => new RegExp(`^(?:${one})$`, 'u'));
+/** What I tell that has just happened: "my mom died", "he left me", «меня уволили», «мы расстались». */
+const HARD_NEWS = [
+  `${SOMEONE} (?:just |has |have |had |suddenly )*(?:died|passed away|is dead|is gone|is dying|has cancer|had a stroke|had a heart attack|is in (?:the )?(?:hospital|icu|a coma)|is (?:very|really|seriously|terminally) (?:sick|ill))${WHEN_IT_WAS}`, `(?:we |i )(?:just )?(?:lost|buried) (?:my|our|the|him|her)(?: (?:mom|mum|mother|dad|father|baby|son|daughter|grandma|grandpa|grandmother|grandfather|brother|sister|husband|wife|friend|dog|cat|best friend|child))?${WHEN_IT_WAS}`,
+  `(?:he|she|${SOMEONE}) (?:just |has )*(?:(?:left|dumped|abandoned|cheated on|walked out on|betrayed) me|broke up with me|wants (?:a )?divorce|wants to break up|filed for divorce|doesn'?t love me(?: anymore)?)${WHEN_IT_WAS}`, `i (?:just |was |got |have been |'ve been )*(?:dumped|cheated on|fired|laid off|let go|made redundant|evicted|diagnosed(?: with .{2,40})?)${WHEN_IT_WAS}`,
+  `we(?:'re| are)? (?:just |both )*(?:broke up|split up|breaking up|getting (?:a )?divorced?|divorcing|separated|separating|had (?:a|another) (?:(?:big|huge|bad|terrible) )*(?:fight|argument)|fought)${WHEN_IT_WAS}`, `i (?:just )?(?:lost my (?:job|home|house)|lost everything|had a miscarriage|miscarried|have cancer|failed(?: (?:my|the|an|all my))? exams?)${WHEN_IT_WAS}`,
+  `i (?:just |had |got into |'ve had )*(?:(?:a|another) (?:(?:big|huge|bad|terrible|stupid) )*(?:fight|argument)|fought|argued|fell out) with .{2,40}`,
+  `(?:у меня |вчера |сегодня |недавно )*${RELATIVE_RU} (?:(?:вчера|сегодня|недавно|внезапно) )*(?:умер|умерла|умерли|скончал(?:ся|ась)|погиб|погибла|умирает|в больнице|в реанимации|в коме|тяжело болеет)${WHEN_IT_WAS_RU}`, `(?:у меня |вчера |сегодня |недавно )*(?:умер|умерла|скончал(?:ся|ась)|погиб|погибла) ${RELATIVE_RU}${WHEN_IT_WAS_RU}`, `(?:у меня )?[\\p{L}-]+ (?:больше|уже) нет`, `(?:вчера |сегодня )?(?:не стало [\\p{L}-]+|[\\p{L}-]+ не стало)${WHEN_IT_WAS_RU}`,
+  `у (?:меня|[\\p{L}-]+) (?:нашли |обнаружили )?(?:рак|инсульт|инфаркт|выкидыш|горе|опухоль)${WHEN_IT_WAS_RU}`, `(?:он|она|муж|жена|парень|девушка|[\\p{L}-]+) (?:меня |от меня |мне )(?:бросил|бросила|уш[её]л|ушла|изменил|изменила|изменяет|предал|предала|разлюбил|разлюбила|больше не любит|не любит)${WHEN_IT_WAS_RU}`, `(?:он|она|муж|жена|парень|девушка|[\\p{L}-]+) (?:бросил|бросила|предал|предала|разлюбил|разлюбила|изменил|изменила|уш[её]л|ушла) (?:меня|мне|от меня|к другой|к другому|из семьи)${WHEN_IT_WAS_RU}`, `(?:муж|жена) (?:уш[её]л|ушла|хочет развода|подал на развод|подала на развод)${WHEN_IT_WAS_RU}`,
+  `меня (?:только что |вчера |сегодня )?(?:бросил[аи]?|предал[аи]?|уволили|сократили|выгнали(?: с работы| из дома)?|кинул[аи]?|обманул[аи]?)${WHEN_IT_WAS_RU}`, `мы (?:с [\\p{L}-]+ )?(?:только что |вчера |сегодня |опять |снова |сильно )*(?:расстались|разошлись|разводимся|развелись|поссорились|поругались|расста[её]мся)(?: с .{2,30})?${WHEN_IT_WAS_RU}`,
+  `(?:я )?(?:только что |вчера |сегодня |опять |снова |сильно )*(?:рассталась|расстался|развелась|развожусь|разв[её]лся|поссорилась|поссорился|поругалась|поругался|разругалась|разругался) с .{2,40}`, `(?:я )?(?:опять |снова |вчера |сегодня )*с [\\p{L}-]+ (?:опять |снова |сильно )*(?:рассталась|расстался|поссорилась|поссорился|поругалась|поругался|разругалась|разругался)`, `я (?:только что |вчера |сегодня )?(?:потеряла|потерял) (?:работу|маму|папу|реб[её]нка|сына|дочь|мужа|жену|брата|сестру|подругу|друга|вс[её]|бабушку|дедушку|собаку|кошку|кота)${WHEN_IT_WAS_RU}`,
+].map((one) => new RegExp(`^(?:(?:so|well|and|omg|oh god|ну|вот|и|боже) )*(?:${one})$`, 'u'));
+const toldAs = (given: string) => (/\?\s*$/.test(given) ? '' : given.toLocaleLowerCase().replace(/[’‘]/gu, "'").replace(PUNCT, ' ').trim());
+
+/** Whether I tell how bad it is now, or something hard that has happened. A question ends with "?" or starts like one. */
+export const feelsNow = (given: string): boolean => FEELS_NOW.some((one) => one.test(toldAs(given)));
+export const hardNews = (given: string): boolean => HARD_NEWS.some((one) => one.test(toldAs(given)));
+
+/** What hard news gets when nothing of mine tells of it: one sentence, my own note for such a day, and who I could write
+ * to, behind a button and without the one it is about. No old line and no photo: they may be of the very same person. */
+export function heavyDay(given: string, life: LeadLife, marks: Marks, but: string | null = null): Extract<Reply, { kind: 'held' }> {
+  const notes = saidUnder(life.mine, 'self:');
+  return { kind: 'held', quote: null, note: notes.length ? notes[notes.length - 1][1] : null, writeTo: writeTo(life, marks, 4).filter((name) => name !== but).slice(0, 3), say: helpWords(inRussian(given)).alone };
 }
 
 /** The person a question is only the name of ("grandpa", "дедушка", "Anna Berg"), or null. */
@@ -783,6 +832,7 @@ export function leadAtOnce(given: string, life: LeadLife, marks: Marks): Reply |
   if (danger(given) || aboutLiving(given) || asksForHelpNow(given)) return help(life, marks, hurtBy(given));
   const told = atOnce(given, life, marks, () => ownOf(life.found), phrase) ?? aboutTheApp(given, life.android) ?? (life.kept ? whatTheyHad(given, life.kept) : null);
   if (told) return told;
+  if (feelsNow(given)) return heavyDay(given, life, marks);
   return isFeeling(given) ? { kind: 'held', ...holding(life, marks), writeTo: writeTo(life, marks) } : null;
 }
 
@@ -914,7 +964,7 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
     const first = backing[0];
     const from: From = first && quotes(a.summary, first) ? fromOf(first.kind) : 'counted';
     const lines = backing.slice(0, 3);
-    return { kind: 'answer', say, from, lines: show(lines), rest: show(all.filter((entry) => !lines.includes(entry))), ...(say !== a.summary ? { full: a.summary } : {}) };
+    return { kind: 'answer', say, from, lines: show(lines), rest: show(all.filter((entry) => !lines.includes(entry))), ...(say !== a.summary ? { full: a.summary } : {}), ...(a.time ? { see: a.time } : {}) };
   }
   const nothing = (): Reply => ({ kind: 'unknown', why: russian ? 'Здесь об этом ничего не сказано.' : 'Nothing here says so.', rest: show(all.filter((entry) => entry.kind !== 'messages')) }); // a month's count of messages is near nothing
   if (COUNTS.test(given) || HABIT.test(given)) return nothing(); // a line of mine can't count

@@ -7,7 +7,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Alert, Linking, Platform, StyleSheet, View } from 'react-native';
 
-import { howFar, lately, lookedBack, NAME, openLink, SHORTCUT, unfinished, type Kind, type Road } from '../../core/bring.ts';
+import { howFar, lately, lookedBack, NAME, openLink, SHORTCUT, unfinished, WITH_AUTOMATION, withWhom, type Kind, type Road } from '../../core/bring.ts';
 import { addDays, count, localDay, when } from '../../core/dates.ts';
 import { chatName } from '../../core/me.ts';
 import { useLife } from '../LifeContext';
@@ -18,7 +18,7 @@ import { hue, useColors } from '../theme';
 
 const FINDS_MESSAGES = 26; // the iPhone's Shortcuts can find messages from this version on
 const ALL = 36_500; // days: a hundred years
-const RUNS_ITSELF = 27; // and a shortcut someone gives me brings its automation along from this one
+const RUNS_ITSELF = 27; // and a shortcut can have its automation inside from this one on
 const version = Number.parseInt(String(Platform.Version), 10);
 
 const open = (link: string) => void Linking.openURL(link).catch(() => undefined);
@@ -245,19 +245,38 @@ function Lately() {
   );
 }
 
-/** New ones without me: the shortcut's own automation, which I add once. */
-function ByThemselves({ kind }: { kind: Kind }) {
+/** New ones without me: the shortcut's automation, which came with it or which I add once. When it is on this stays, since
+ * here is where I look for it. `once`: the shortcut asked while Selfkeeper was open, and the next opening tells whether it does so each time. */
+function ByThemselves({ kind, on, once }: { kind: Kind; on: boolean; once: boolean }) {
+  const there = on || WITH_AUTOMATION; // the block is in the shortcut already
+  const steps = [
+    'I open the shortcut with the button below. If its steps don’t show, I tap Edit, at the top right.',
+    ...(there
+      ? ['Next to Selfkeeper is Opened, I tap the arrow in the circle.']
+      : [
+          'I swipe up the box with Search, at the bottom. There I tap Automation, then App, further down.',
+          'A new block is at the top: When App is Opened. I tap the word App and choose Selfkeeper.',
+          'I tap the arrow in the circle next to Opened.',
+        ]),
+    on ? 'I turn off Enabled.' : 'I turn on Enabled, and turn off Notify.',
+  ];
   return (
-    <Fold icon="refresh" tint="book" title={`New ${kind} by themselves`} detail="The shortcut can run whenever I open Selfkeeper">
+    <Fold icon="refresh" tint="book" title={`New ${kind} by themselves`} detail={on ? 'On. The shortcut runs whenever I open Selfkeeper' : once ? 'It just ran while Selfkeeper was open' : 'The shortcut can run whenever I open Selfkeeper'}>
       <Card style={{ gap: 12 }}>
-        <Step n={1}>I open the shortcut with the button below. If its steps don’t show, I tap Edit, at the top right.</Step>
-        <Step n={2}>I swipe up the box with Search, at the bottom. There I tap Automation, then App.</Step>
-        <Step n={3}>A new block is at the top: When App is Opened. I tap the word App and choose Selfkeeper.</Step>
-        <Step n={4}>I tap the arrow in the circle next to Opened, turn on Enabled and turn off Notify.</Step>
+        {on ? <T kind="small">It brings both my messages and my notes. This is how I turn it off:</T> : null}
+        {once ? <T kind="small">If it does that the next time I open Selfkeeper too, it’s on, and this page says so. If not, these are the steps:</T> : null}
+        {steps.map((step, i) => (
+          <Step key={step} n={i + 1}>
+            {step}
+          </Step>
+        ))}
         <Button title="Open the shortcut" kind="outline" onPress={() => open(openLink)} />
-        <T kind="tiny" soft>
-          It brings both my messages and my notes, as far as I brought them in here before. I can turn it off the same way.
-        </T>
+        {on ? null : (
+          <T kind="tiny" soft>
+            It brings both my messages and my notes, as far as I brought them in here before. I can turn it off the same way.
+          </T>
+        )}
+        {!on && WITH_AUTOMATION && SHORTCUT ? <Button title="Selfkeeper isn’t in it? Get the newest one" kind="quiet" onPress={() => open(SHORTCUT!)} /> : null}
       </Card>
     </Fold>
   );
@@ -316,7 +335,7 @@ function First({ kind, bring }: { kind: Kind; bring: () => void }) {
 
 export function BringPage() {
   const { what } = useLocalSearchParams<{ what?: string }>();
-  const { phone, source, today } = useLife();
+  const { phone, source, today, files } = useLife();
   const c = useColors();
   const kind: Kind = what === 'notes' ? 'notes' : 'messages';
   const messages = kind === 'messages';
@@ -348,6 +367,7 @@ export function BringPage() {
     ]);
   const last = road.at ? localDay(road.at) : null;
   const missing = messages && unfinished(road);
+  const who = messages && n && !(missing && road.going) ? withWhom(phone.shortcuts.messages, files.me) : null;
   const begun = road.from ? localDay(road.from) : days[0];
   // as long as what is in doesn't go back that far, give or take two weeks
   const further = ([['3 months', 91], ['a year', 366], ['all of them', ALL]] as const).filter(([, back]) => (n || road.at) && begun > addDays(today, 14 - back));
@@ -373,12 +393,13 @@ export function BringPage() {
               <T>{`${count(n, messages ? 'message' : 'note')}, from ${when(days[0])}`}</T>
               {last && !missing ? (
                 <T kind="tiny" soft>
-                  {road.own ? 'New ones come in by themselves when I open Selfkeeper' : last === today ? 'In up to today' : `In up to ${when(last)}`}
+                  {road.auto ? 'New ones come in by themselves when I open Selfkeeper' : last === today ? 'In up to today' : `In up to ${when(last)}`}
                 </T>
               ) : null}
             </View>
             {last === today && !road.end && !missing ? <Icon name="check" size={16} color={hue.book} /> : null}
           </View>
+          {who ? <T kind="small">{`${who}.`}</T> : null}
           {road.missed.length ? (
             <T kind="small">{`On ${when(road.missed[0])}${road.missed.length > 1 ? ` and ${count(road.missed.length - 1, 'more day')}` : ''} there were more messages than my phone finds at once, so not all of them are in.`}</T>
           ) : null}
@@ -427,10 +448,10 @@ export function BringPage() {
         <>
           {messages ? <Lately /> : null}
           <Button title={`Bring new ${kind}`} kind="outline" icon="refresh" onPress={() => bring()} />
-          {!road.own && version >= RUNS_ITSELF ? <ByThemselves kind={kind} /> : null}
+          {version >= RUNS_ITSELF ? <ByThemselves kind={kind} on={road.auto} once={!road.auto && road.asked > 0} /> : null}
           {messages ? (
             <Card style={{ gap: 10 }}>
-              <T>Go further back</T>
+              <T>{further.length ? 'Go further back' : 'My phone found no older ones'}</T>
               {further.length ? goBack : null}
               {further.length ? (
                 <T kind="small" soft>
@@ -438,7 +459,7 @@ export function BringPage() {
                 </T>
               ) : null}
               <T kind="tiny" soft>
-                They can also come from a backup of this iPhone, read by Selfkeeper on a computer. Such a backup leaves out messages that are kept in iCloud.
+                {`${further.length ? 'They can also' : 'They can'} come from a backup of this iPhone, read by Selfkeeper on a computer. Such a backup leaves out messages that are kept in iCloud.`}
               </T>
             </Card>
           ) : null}

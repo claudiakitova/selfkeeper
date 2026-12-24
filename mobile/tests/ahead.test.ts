@@ -7,7 +7,7 @@ import { gunzipSync } from 'node:zlib';
 
 import {
   aheadNow, aroundWords, bigWords, cameTrue, chanceWords, fairWords, guessingDay, guessWords, howMany, keep, keptFor, keptSoFar, keptWords, likeWords, lookAhead,
-  lowWords, monthAhead, plainNumber, soFar, stayed, stayedWords, yearAhead, yearShown, yearsToShow, type Guess,
+  lookAtMonth, lowWords, monthAhead, monthly, monthOver, monthsKept, monthToKeep, overWords, plainNumber, soFar, stayed, stayedWords, yearAhead, yearShown, yearsToShow, type Guess,
 } from '../src/core/ahead.ts';
 import { buildLife, type Life } from '../src/core/life.ts';
 import { mineKey, withMine } from '../src/core/mine.ts';
@@ -318,4 +318,50 @@ test('the made-up life has a year ahead, quickly, and no dash or empty word in i
     assert.ok(!/[\u2014\n]|undefined|NaN|null/.test(`${guessWords(guess, irene.people)} ${bigWords(guess, irene.people)}`), guessWords(guess, irene.people));
     assert.ok(guess.score.right / guess.score.of >= 0.55 && guess.score.of >= 12);
   }
+});
+
+test('a month at a time: guessed before it begins, told when it is over', () => {
+  const upTo = (n: number) => lived(n, steady); // from January 2020
+  const before = upTo(48); // to December 2023
+  let mine = keep({}, lookAhead(before.life, before.files, {}, '2023-12-28'), '2023-12-28');
+  assert.deepEqual(monthsKept(mine, '2024').map(({ month }) => month), ['2024-01']);
+  assert.equal(monthToKeep(mine, '2023-12-30'), null, 'January is kept with the year');
+  // in January, February is still to come; and it is the same guess the page would make that day
+  assert.equal(monthToKeep(mine, '2024-01-10'), '2024-02');
+  const february = lookAtMonth(before.life, before.files, mine, '2024-01-10', '2024-02');
+  assert.ok(february.guesses.length >= 3 && february.guesses.every((guess) => monthly(guess) && guess.at === '2024-02'));
+  assert.deepEqual(february.guesses, lookAhead(before.life, before.files, mine, '2024-01-10').guesses.filter(monthly));
+  mine = withMine(mine, mineKey.ahead('2024-02'), keptWords(february, '2024-01-10'));
+  assert.equal(monthToKeep(mine, '2024-01-20'), null, 'kept once');
+  assert.deepEqual(monthsKept(mine, '2024').map(({ month, on }) => [month, on]), [['2024-01', '2023-12-28'], ['2024-02', '2024-01-10']]);
+  // a month is never a year of its own
+  assert.deepEqual(yearsToShow(mine, '2024-01-20'), ['2024']);
+  assert.equal(keptFor(mine, '2024')?.guesses.filter(monthly).every((guess) => guess.at === '2024-01'), true);
+  // Ask tells what I kept about February, not a newer guess
+  const now = aheadNow(before.life, before.files, mine, '2024-01-20');
+  assert.deepEqual([now.month, now.guesses.filter(monthly).filter((guess) => guess.at === '2024-02')], ['2024-02', february.guesses]);
+  // January isn't told in January, nor before my chats have all of it
+  const after = upTo(49);
+  assert.equal(monthOver(mine, after.life, after.files, '2024-01-31'), null);
+  assert.equal(monthOver(mine, before.life, before.files, '2024-02-02'), null);
+  const over = monthOver(mine, after.life, after.files, '2024-02-02');
+  assert.deepEqual(over && [over.month, over.right === over.of], ['2024-01', true]);
+  assert.equal(overWords(over!), `All ${over!.of} guesses about January came true`);
+  // in March it is about February, and January is no longer told
+  const later = upTo(50);
+  assert.equal(monthOver(mine, later.life, later.files, '2024-03-01')?.month, '2024-02');
+  // both months count when I ask which came true
+  const known = (kept: typeof mine) => keptSoFar(kept, later.life, later.files, '2024-03-01')!.results.filter((was) => was !== null).length;
+  assert.equal(known(mine) - known(withMine(mine, mineKey.ahead('2024-02'), null)), monthOver(mine, later.life, later.files, '2024-03-01')!.of);
+  // someone I marked gone is in none of them
+  const gone = withMine(mine, mineKey.personGone('Ann Lee'), 'yes');
+  assert.ok(monthsKept(gone, '2024').every(({ guesses }) => !JSON.stringify(guesses).includes('Ann Lee')));
+});
+
+test('without the year kept, no month is, and how it went in words', () => {
+  assert.equal(monthToKeep({}, '2024-01-10'), null);
+  assert.equal(monthToKeep(keep({}, lookAhead(irene, files, {}, '2026-12-01'), '2026-12-01'), '2027-12-10'), null, '2028 is another year');
+  assert.deepEqual([[4, 6], [0, 5], [6, 6], [1, 1], [0, 1]].map(([right, of]) => overWords({ month: '2027-02', right, of })), [
+    '4 of 6 guesses about February came true', 'None of 5 guesses about February came true', 'All 6 guesses about February came true', 'The guess about February came true', "The guess about February didn't come true",
+  ]);
 });

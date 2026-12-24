@@ -8,7 +8,7 @@
 //
 // Phone only: it reads what I kept on the phone, so there is no Python twin.
 
-import { addDays, count, dayNumber, MONTH_NAMES, thousands } from './dates.ts';
+import { addDays, count, dayNumber, joined, MONTH_NAMES, monthTitle, thousands } from './dates.ts';
 import type { Life } from './life.ts';
 import { mineKey, said, saidUnder, withMine, type Mine } from './mine.ts';
 import { chatsEnd, shortName } from './person.ts';
@@ -172,6 +172,12 @@ function valuesOf(life: LifeRead, files: FilesRead, what: What, chats: number | 
   const until = what === 'sent' && chats !== null ? Math.min(chats, now - 1) : own ? now - 1 : Math.max(...months) - (what === 'steps' || Math.max(...found.keys()) >= now ? 0 : 1);
   if (until < from) return null;
   return { from, list: Array.from({ length: until - from + 1 }, (_, i) => found.get(from + i) ?? (what === 'steps' ? null : 0)) };
+}
+
+/** One kind as a number a month, from its first month to its last whole one, null where it isn't known (surprise.ts). */
+export function byMonth(life: LifeRead, files: FilesRead, what: What, today: string): Map<string, number | null> | null {
+  const values = valuesOf(life, files, what, wholeMonth(life, today), today);
+  return values && new Map(values.list.map((n, i) => [monthOf(values.from + i), n]));
 }
 
 /** The last `n` numbers up to `i`, or null when one isn't known. */
@@ -514,13 +520,13 @@ export const keep = (mine: Mine, ahead: Ahead, today: string): Mine => withMine(
 /** What is kept under mineKey.ahead: the guesses as they are, and the day. */
 export const keptWords = ({ fewer: _, ...ahead }: Ahead, today: string): string => JSON.stringify({ ...ahead, on: today });
 
-/** The guesses I kept for a year, or null. Without anyone I marked gone or quiet since. */
-export function keptFor(mine: Mine, year: string): Kept | null {
-  const words = said(mine, mineKey.ahead(year));
+/** The guesses I kept for a year, or for one month of it ("2027-02"), or null. Without anyone I marked gone or quiet since. */
+export function keptFor(mine: Mine, time: string): Kept | null {
+  const words = said(mine, mineKey.ahead(time));
   if (!words) return null;
   try {
     const kept = JSON.parse(words) as Kept;
-    if (kept.year !== year || !Array.isArray(kept.guesses) || typeof kept.on !== 'string') return null;
+    if ((time.length === 4 ? kept.year : kept.month) !== time || !Array.isArray(kept.guesses) || typeof kept.on !== 'string') return null;
     const speaks = (name: string) => name === PHOTOS || speaksToday(mine, name);
     const named = (guess: Guess) => (guess.kind === 'first' || guess.kind === 'two' || guess.kind === 'eveWith' ? guess.who : guess.kind === 'round' && guess.who ? [guess.who] : []);
     return {
@@ -533,62 +539,106 @@ export function keptFor(mine: Mine, year: string): Kept | null {
   }
 }
 
+/** The guesses I kept about single months of a year, the oldest first: the month that was kept with the year, and those
+ * the app kept after it, one before each month began (monthToKeep). */
+export function monthsKept(mine: Mine, year: string): { month: string; on: string; guesses: Guess[] }[] {
+  const whole = keptFor(mine, year);
+  if (!whole) return [];
+  const own = { month: whole.month, on: whole.on, guesses: whole.guesses.filter(monthly) };
+  const rest = saidUnder(mine, `ahead:${year}-`).map(([m]) => keptFor(mine, `${year}-${m}`)).filter((kept) => kept !== null).filter(({ month }) => month !== own.month);
+  return [own, ...rest].filter(({ guesses }) => guesses.length).map(({ month, on, guesses }) => ({ month, on, guesses })).sort((a, b) => (a.month < b.month ? -1 : 1));
+}
+
+/** The next month, when I kept its year's guesses and nothing is kept for it yet. Guesses about it are kept while it is
+ * still to come, so nothing I did in it can be in them. */
+export function monthToKeep(mine: Mine, today: string): string | null {
+  const month = monthOf(ord(today.slice(0, 7)) + 1);
+  const whole = keptFor(mine, month.slice(0, 4));
+  return whole && month > whole.month && !said(mine, mineKey.ahead(month)) ? month : null;
+}
+
+/** The last month that is over and had kept guesses, with how many came true of those that can be told by now. Null when
+ * none can, or when it was longer ago than the month before this one. */
+export function monthOver(mine: Mine, life: LifeRead, files: FilesRead, today: string, ends: Ends = null): { month: string; right: number; of: number } | null {
+  const month = monthOf(ord(today.slice(0, 7)) - 1);
+  const kept = monthsKept(mine, month.slice(0, 4)).find((one) => one.month === month);
+  const known = (kept?.guesses ?? []).map((guess) => cameTrue(guess, life, files, today, ends)).filter((was) => was !== null);
+  return known.length ? { month, right: known.filter(Boolean).length, of: known.length } : null;
+}
+/** "4 of 6 guesses about February came true" */
+export function overWords({ month, right: r, of }: { month: string; right: number; of: number }): string {
+  const about = `about ${monthName(month)}`;
+  if (of === 1) return r ? `The guess ${about} came true` : `The guess ${about} didn't come true`;
+  return r === of ? `All ${of} guesses ${about} came true` : `${r || 'None'} of ${of} guesses ${about} came true`;
+}
+
 /** The years to choose from, oldest first: the ones I kept guesses for, and the one ahead. */
 export const yearsToShow = (mine: Mine, today: string): string[] =>
-  [...new Set([...saidUnder(mine, 'ahead:').map(([year]) => year).filter((year) => keptFor(mine, year)), yearAhead(today)])].sort();
+  [...new Set([...saidUnder(mine, 'ahead:').map(([year]) => year).filter((year) => year.length === 4 && keptFor(mine, year)), yearAhead(today)])].sort();
 
 /** The year the page opens on: this year while I have guesses kept for it, else the one ahead. */
 export const yearShown = (mine: Mine, today: string): string => (keptFor(mine, today.slice(0, 4)) ? today.slice(0, 4) : yearAhead(today));
 
-/** Whether a kept guess came true, by my data now. Null while it can't be known, and where my copies of the chats end too
- * soon to say no: what is missing in them can only add to a number. */
-export function cameTrue(guess: Guess, life: LifeRead, files: FilesRead, today: string, ends: Ends = null): boolean | null {
+/** How a guess went, by my data now. `was` is whether it came true: null while it can't be known, and where my copies of the
+ * chats end too soon to say no, since what is missing in them can only add to a number. `told` is what it turned out to
+ * be, "It was 43.", or how far a year has come, "210 up to May."; null when yes or no says it all, and when it would name
+ * someone I keep out of Today. */
+export type Outcome = { was: boolean | null; told: string | null };
+export const cameTrue = (guess: Guess, life: LifeRead, files: FilesRead, today: string, ends: Ends = null): boolean | null => outcome(guess, life, files, today, ends).was;
+export function outcome(guess: Guess, life: LifeRead, files: FilesRead, today: string, ends: Ends = null, speaks: (name: string) => boolean = () => true): Outcome {
   const chats = wholeMonth(life, today);
   const no = (known: boolean) => (known ? false : null);
+  const as = (was: boolean | null, told: string | null = null): Outcome => ({ was, told: was === null ? null : told });
   // the ones I wrote with in the year before count too: a copy that ended before this year began has no message in it
   const known = (day: string) => mostReach(life, ends, day, ord(`${guess.at.slice(0, 4)}-01`) - 12);
   if (guess.kind === 'first' || guess.kind === 'two' || guess.kind === 'back') {
     const talk = chats === null || chats < ord(guess.at) ? null : talkOf(life, chats);
-    if (!talk) return null;
+    if (!talk) return as(null);
     const i = ord(guess.at) - talk.from;
-    if (i < 0) return null;
+    if (i < 0) return as(null);
     const all = known(endOf(ord(guess.at)));
-    if (guess.kind === 'back') return returned(talk.months, i) || no(all);
-    if (!all) return null; // the ones that are missing may have been first
-    const top = leading(talk.months[i], 3);
-    return guess.kind === 'first' ? top.slice(0, 2).includes(guess.who[0]) : guess.who.filter((name) => top.includes(name)).length >= 2;
+    if (guess.kind === 'back') return as(returned(talk.months, i) || no(all));
+    if (!all) return as(null); // the ones that are missing may have been first
+    const top = leading(talk.months[i], guess.kind === 'first' ? 2 : 3);
+    const names = top.length && top.every(speaks) ? `It was ${joined(top.map((name) => called(name, life.people)))}.` : null;
+    return as(guess.kind === 'first' ? top.includes(guess.who[0]) : guess.who.filter((name) => top.includes(name)).length >= 2, names);
   }
   if (guess.kind === 'eve' || guess.kind === 'eveWith') {
     const people = newYears(files, today).get(guess.at.slice(0, 4));
     const after = addDays(guess.at, 1);
-    if (!people) return null;
-    return guess.kind === 'eve' ? people.size >= guess.n || no(known(after)) : people.has(guess.who[0]) || no(reaches(ends, guess.who[0], after));
+    if (!people) return as(null);
+    return guess.kind === 'eve' ? as(people.size >= guess.n || no(known(after)), !known(after) ? null : people.size ? `It was ${people.size}.` : 'There was nobody.') : as(people.has(guess.who[0]) || no(reaches(ends, guess.who[0], after)));
   }
   if (guess.kind === 'round') {
     const { who } = guess;
     const talk = who && who !== PHOTOS && chats !== null ? talkOf(life, chats) : null;
     const values = who && who !== PHOTOS ? talk && { from: talk.from, list: talk.months.map((m) => m.get(who) ?? 0) } : valuesOf(life, files, who ? 'photos' : 'sent', chats, today);
-    if (!values) return null;
+    if (!values) return as(null);
     let total = 0;
     const hit = values.list.findIndex((n) => (total += n ?? 0) >= guess.n);
-    if (hit >= 0) return Math.abs(values.from + hit - ord(guess.at)) <= 2;
+    if (hit >= 0) return as(Math.abs(values.from + hit - ord(guess.at)) <= 2, `It came in ${monthTitle(monthOf(values.from + hit))}.`);
     const late = ord(guess.at) + 2;
-    return values.from + values.list.length - 1 > late ? no(who === PHOTOS || (who ? reaches(ends, who, endOf(late)) : known(endOf(late)))) : null;
+    return as(values.from + values.list.length - 1 > late ? no(who === PHOTOS || (who ? reaches(ends, who, endOf(late)) : known(endOf(late)))) : null, "It hasn't come yet.");
   }
   const values = valuesOf(life, files, guess.what, chats, today);
-  if (!values) return null;
+  if (!values) return as(null);
   const last = values.from + values.list.length - 1;
   const whole = (month: number) => guess.what !== 'sent' || known(endOf(month));
   if (guess.kind === 'year') {
     const start = ord(`${guess.at}-01`);
     const got = sum(values.list.filter((_, i) => values.from + i >= start && values.from + i <= start + 11).map((n) => n ?? 0));
-    return got >= guess.n || (last >= start + 11 ? no(whole(start + 11)) : null);
+    const over = last >= start + 11;
+    // a year that goes on is told as far as it has come, before there is a yes or a no
+    const told = over ? `It was ${thousands(got)}.` : last >= start ? `${thousands(got)} up to ${MONTH_NAMES[last - start]}.` : null;
+    return { was: got >= guess.n || (over ? no(whole(start + 11)) : null), told: whole(Math.min(last, start + 11)) ? told : null };
   }
   const was = last >= ord(guess.at) ? values.list[ord(guess.at) - values.from] : null;
-  if (was === null || was === undefined) return null;
-  if (guess.kind === 'least') return was >= guess.n || no(whole(ord(guess.at)));
-  if (was > guess.before) return guess.more;
-  return whole(ord(guess.at)) ? !guess.more && was < guess.before : null;
+  if (was === null || was === undefined) return as(null);
+  const all = whole(ord(guess.at));
+  const told = !all ? null : Math.round(was) ? `It was ${thousands(Math.round(was))}${guess.what === 'steps' ? ' a day' : ''}.` : 'There were none.';
+  if (guess.kind === 'least') return as(was >= guess.n || no(all), told);
+  if (was > guess.before) return as(guess.more, told);
+  return as(all ? !guess.more && was < guess.before : null, told);
 }
 
 /** Whether we did still write at the end of the year. Null until my chats reach it, and "we stopped" only when my copy of
@@ -603,20 +653,27 @@ export function stayed(name: string, year: string, life: LifeRead, today: string
 export type KeptSoFar = { year: string; results: (boolean | null)[] };
 /** How the guesses I kept went: for the newest year with something to say, else for the newest one. Null when I kept none. */
 export function keptSoFar(mine: Mine, life: LifeRead, files: FilesRead, today: string, ends: Ends = null): KeptSoFar | null {
-  const all = saidUnder(mine, 'ahead:').map(([year]) => keptFor(mine, year)).filter((kept) => kept !== null).sort((a, b) => (a.year < b.year ? 1 : -1))
-    .map((kept) => ({ year: kept.year, results: [...kept.guesses.map((guess) => cameTrue(guess, life, files, today, ends)), ...(kept.stay?.people ?? []).map(({ name }) => stayed(name, kept.year, life, today, ends))] }));
+  const all = saidUnder(mine, 'ahead:').flatMap(([year]) => (year.length === 4 ? (keptFor(mine, year) ?? []) : [])).sort((a, b) => (a.year < b.year ? 1 : -1))
+    .map((kept) => ({
+      year: kept.year,
+      results: [
+        ...[...kept.guesses, ...monthsKept(mine, kept.year).filter(({ month }) => month !== kept.month).flatMap(({ guesses }) => guesses)].map((guess) => cameTrue(guess, life, files, today, ends)),
+        ...(kept.stay?.people ?? []).map(({ name }) => stayed(name, kept.year, life, today, ends)),
+      ],
+    }));
   return all.find(({ results }) => results.some((r) => r !== null)) ?? all[0] ?? null;
 }
 
-/** What there is to say today about what comes next (asked.ts): the year's guesses I kept, without what is over by now. What
- * they say nothing of is guessed from my data as it is now: the month to come (in March nothing is told about January), and
+/** What there is to say today about what comes next (asked.ts): the guesses I kept for the year and for its months, without
+ * what is over by now. What they say nothing of is guessed from my data as it is now: the month to come (in March nothing is told about January), and
  * all that came in after I kept them. So are the people, since who I write with now is not who it was then. `year` is the
  * one asked about: from July on there is this one, with what I kept for it, and the next. */
 export function aheadNow(life: LifeRead, files: FilesRead, mine: Mine, today: string, ends: Ends = null, year = yearShown(mine, today)): Ahead {
   const kept = keptFor(mine, year);
   const fresh = lookAhead(life, files, mine, today, ends, year);
   if (!kept) return fresh;
-  const open = kept.guesses.filter((guess) => guess.at >= today.slice(0, guess.at.length) && !(guess.kind === 'round' && cameTrue(guess, life, files, today, ends) !== null));
+  const all = [...kept.guesses, ...monthsKept(mine, year).filter(({ month }) => month !== kept.month).flatMap(({ guesses }) => guesses)];
+  const open = all.filter((guess) => guess.at >= today.slice(0, guess.at.length) && !(guess.kind === 'round' && cameTrue(guess, life, files, today, ends) !== null));
   const about = (guess: Guess) => (guess.kind === 'round' ? `round ${guess.who}` : `${guess.kind} ${'what' in guess ? guess.what : ''} ${guess.at}`);
   const said = new Set(open.map(about));
   return { ...fresh, stay: fresh.stay ?? kept.stay, guesses: [...open, ...fresh.guesses.filter((guess) => !said.has(about(guess)))] };

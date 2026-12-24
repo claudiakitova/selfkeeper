@@ -41,7 +41,7 @@ const B = '(?<![\\p{L}\\p{N}_])';
 const re = (pattern: string) => new RegExp(pattern, 'iu');
 const capital = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1);
 const many = (n: number, one: string, few: string, more: string) => `${n} ${ru.plural(n, one, few, more)}`;
-const joinedRu = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} и ${items[items.length - 1]}`);
+export const joinedRu = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} и ${items[items.length - 1]}`);
 
 // ---------- how each is asked ----------
 

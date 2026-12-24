@@ -29,7 +29,7 @@ It starts with your photos: from the day and place each one was taken, it works 
 Add a chat, and you can ask about people. "What did Grandpa write to me?" shows his words with their dates, and "When did I first write to Leo?" gives you the day. Under an answer you can see what it came from. If nothing you added has the answer, Selfkeeper says it doesn't know, and you can write it down for next time.
 
 IN THE APP
-• Your year ahead: guesses about the year and the next month, on one page. A little over two years of photos, chats or steps are usually enough for the first ones. For the people it needs three to four years of chats.
+• Your year ahead: guesses about the year and the next month, on one page, with what it would have said a year ago. A little over two years of photos, chats or steps are usually enough for the first ones. For the people it needs three to four years of chats.
 • My steps bet: will you walk more today than yesterday? You guess, it guesses, and when the day is over you see who was right. It needs Apple Health.
 • Today: a memory from around this date in another year, birthdays coming up, and someone you haven't written to in a while. With Calendar, Reminders and Apple Health on, also what's next and how you slept.
 • My story: your years and months, and a page for every trip. You can name the chapters.
@@ -71,13 +71,13 @@ Primary: Lifestyle. Secondary: Photo & Video.
 
 ## What's new (version 0.2.0)
 
-Your digital self can guess now. Ask "What will my 2027 be like?" or open your year ahead on Me: who you'll still be writing to, how much you'll walk, around when you'll send your 3,000th message, and how such guesses went in your past. You can also bet against it on your steps.
+Your digital self can guess now. Ask "What will my 2027 be like?" or open your year ahead on Me: who you'll still be writing to, how much you'll walk, around when you'll send your 3,000th message, and how such guesses went in your past. Ask "What didn't you see coming?" and it names the months that surprised it. You can also bet against it on your steps.
 
 Health, Calendar, Reminders and Contacts can come in by themselves, so Today can show what's next, how you slept and whose birthday is near. You can send a chat to Selfkeeper straight from WhatsApp, and a note from Notes. On iOS 26 and later, one shortcut brings in your messages and notes from the iPhone itself, and Ask finds what anyone wrote to you.
 
 Ask understands more questions and answers in a sentence: "What was my 2026 like?", "Who am I losing touch with?", "What does Google know about me?" If a question sounds like you may be in danger, it shows people to call and crisis lines.
 
-A newer copy of your data no longer counts the same messages twice, and a very big file no longer closes the app.
+What you typed can be saved as one file and read back on another phone. A newer copy of your data no longer counts the same messages twice, and a very big file no longer closes the app.
 
 ## Screenshots, in this order
 

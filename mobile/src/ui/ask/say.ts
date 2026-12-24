@@ -15,9 +15,10 @@ import {
   type Entry,
   type Marks,
 } from '../../core/ask.ts';
+import { monthTitle } from '../../core/dates.ts';
 import type { Reply } from '../../core/lead.ts';
 import { casefold } from '../../core/text.ts';
-import { date } from '../../core/words.ts';
+import { date, monthLabel } from '../../core/words.ts';
 
 export type Lang = 'en' | 'ru';
 
@@ -196,6 +197,7 @@ export function replyWords(lang: Lang) {
       everything: 'Показать всё',
       open: { ahead: 'Мой год впереди', bet: 'Спор о шагах', kept: 'Что здесь хранится', more: 'Добавить мои данные', settings: 'Открыть настройки' },
       openDay: 'Открыть этот день',
+      see: (time: string) => `Открыть: ${time.length === 4 ? time : monthLabel(Number(time.slice(0, 4)) * 12 + Number(time.slice(5, 7)) - 1)}`,
       plan: 'Записать план',
       noteOn: 'Записать, что я помню',
       add: 'Добавить мои данные',
@@ -222,6 +224,7 @@ export function replyWords(lang: Lang) {
     everything: 'See everything',
     open: { ahead: 'My year ahead', bet: 'My steps bet', kept: "What's kept, and privacy", more: 'Add to my digital self', settings: 'Open Settings' },
     openDay: 'Open that day',
+    see: (time: string) => (time.length === 4 ? `See my ${time}` : `See ${monthTitle(time)}`),
     plan: 'Write down a plan',
     noteOn: 'Write what I remember',
     add: 'Add to my digital self',

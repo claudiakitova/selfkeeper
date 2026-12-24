@@ -11,8 +11,9 @@ import { daysWithSomething, dayView } from './day.ts';
 import { direct } from './direct.ts';
 import { aboutFuture, elsewhere } from './future.ts';
 import { ageThen, titlesOf } from './known.ts';
-import { help, lead, leadAtOnce, type LeadLife, type Reply } from './lead.ts';
+import { hardNews, heavyDay, help, lead, leadAtOnce, type LeadLife, type Reply } from './lead.ts';
 import type { Life, Note } from './life.ts';
+import { lookBack, type LookedBack } from './lookback.ts';
 import { keptKinds } from './me.ts';
 import { asMeant, namedPlainly, pointing } from './meant.ts';
 import type { Mine } from './mine.ts';
@@ -20,6 +21,7 @@ import { marksOf, ownRecords, withOwn } from './mywords.ts';
 import { askLife } from './questions.ts';
 import type { FileLife } from './readers.ts';
 import { myMessages, wroteToMe, wroteToThem } from './said.ts';
+import { aboutSurprises, holdUp, surprises } from './surprise.ts';
 import { aboutDay, aboutDayToCome, notThatDay, reminder, saysDay, thatDay } from './theday.ts';
 import { cutOff, upcoming } from './today.ts';
 import type { Pair } from './twin.ts';
@@ -82,6 +84,7 @@ export function lifeToAsk({ life, files, notes, mine, today, name, records, pair
     byYear.set(year, ahead);
     return ahead;
   };
+  let looked: LookedBack | null | undefined;
   const byMonth = new Map<string, Guess[]>();
   const guessedAt = (month: string) => {
     const had = byMonth.get(month);
@@ -97,10 +100,13 @@ export function lifeToAsk({ life, files, notes, mine, today, name, records, pair
     coming: (from, until) => upcoming(life, from, Infinity, myMessages(files), files.me, undefined, mine, until).filter(({ plan }) => !plan),
     guessFrom,
     came: () => keptSoFar(mine, life, files, guessFrom, ends),
+    back: () => (looked === undefined ? (looked = lookBack(life, files, mine, guessFrom, ends)) : looked),
     kept: () => keptKinds(life),
     dayOf: (day) => dayView(life, files, day, today, placeOf),
     days: () => daysWithSomething(life, files, today, mine),
     birthday: (who) => birthdayTold(records, who, records.filter(({ kind }) => kind === 'chat')),
+    surprised: (from, until) => surprises(life, files, mine, guessFrom, from, until),
+    heldUp: (month) => holdUp(life, files, mine, guessFrom, month),
     found: withOwn(records, own),
     mine,
     today,
@@ -125,15 +131,32 @@ function about(question: string, at: LeadLife): { place: string | null; person: 
   return { place: place < 0 ? null : q.typed[place], person: people.length === 1 ? people[0] : people.length ? null : namedPlainly(question, at.people) };
 }
 
+/** "I miss Grandpa", «скучаю по дедушке»: whom, in the words typed. */
+const I_MISS = /^\s*(?:i\s+(?:(?:really|just|so|still|do|already)\s+)*miss|(?:я\s+)?(?:(?:очень|так|сильно|просто|уже|безумно)\s+)*скучаю(?:\s+(?:по|за|без))?|(?:мне\s+)?(?:(?:очень|так|сильно)\s+)*не\s+хватает)\s+(?:(?:my|our|мо\p{L}+|сво\p{L}+|наш\p{L}+)\s+)?(\p{L}[\p{L}' -]{1,30}?)(?:\s+(?:so\s+much|a\s+lot|very\s+much|today|now|every\s+day|очень|сильно|сегодня|безумно))*[\s.!…]*$/iu;
+const SOMEBODY = /^(?:him|her|them|you|someone|somebody|ним|нему|ней|ним|него|не[её]|них|тебе|тебя|его|е[её]|их|теб[ея]|вам|вас|кем-то)$/iu;
+
 /** The answer to a question with no AI, and what is said first. `before` is the question asked just before it. `meant` is the question with the names as my chats have
  * them, for a model to be asked with. */
 export async function firstAnswer(question: string, at: LeadLife, before?: string): Promise<{ meant: string; matches: Answer; reply: Reply }> {
-  // words that may mean I'm in danger are read as typed, before a name is put in: «папа бьёт маму»
-  if (danger(question)) return { meant: question, matches: { kind: 'nothing' }, reply: help(at, marksOf(at.mine), hurtBy(question)) };
-  const marks = { ...marksOf(at.mine), cut: at.cut, missing: (russian: boolean) => elsewhere(at, russian) };
   // words that may mean I'm in danger are read as typed, with nothing put in and nothing taken out
-  const typed = danger(question) ? question : direct(question);
-  const meant = before && !danger(question) ? asMeant(pointing(typed, about(before, at)), at.people, at.mine) : asMeant(typed, at.people, at.mine);
+  if (danger(question)) return { meant: question, matches: { kind: 'nothing' }, reply: help(at, marksOf(at.mine), hurtBy(question)) };
+  const missed = I_MISS.exec(question)?.[1];
+  if (missed) {
+    // someone I miss: what they get when I type only their name, their own kind words
+    if (SOMEBODY.test(missed)) return { meant: question, matches: { kind: 'nothing' }, reply: heavyDay(question, at, marksOf(at.mine)) };
+    const one = await answerTo(missed, at);
+    if (one.reply.kind === 'held') return one;
+  }
+  const first = await answerTo(question, at, before);
+  // "my mom died", "I got fired" aren't questions: "Nothing here says so", somebody's old line about it or a job from LinkedIn is no answer to that
+  if (!hardNews(question) || (first.reply.kind === 'answer' && first.reply.from !== 'chats' && first.reply.from !== 'work') || first.reply.kind === 'help' || first.reply.kind === 'held') return first;
+  return { meant: question, matches: { kind: 'nothing' }, reply: heavyDay(question, at, marksOf(at.mine), about(question, at).person) };
+}
+
+async function answerTo(question: string, at: LeadLife, before?: string): Promise<{ meant: string; matches: Answer; reply: Reply }> {
+  const marks = { ...marksOf(at.mine), cut: at.cut, missing: (russian: boolean) => elsewhere(at, russian) };
+  const typed = direct(question);
+  const meant = asMeant(before ? pointing(typed, about(before, at)) : typed, at.people, at.mine);
   const person = () => about(meant, at).person;
   const ahead = () => {
     const guess = aboutFuture(meant, at, marks, person);
@@ -142,7 +165,7 @@ export async function firstAnswer(question: string, at: LeadLife, before?: strin
     return before?.kind === 'answer' ? before : guess;
   };
   // the note is called what I typed, not by the names in my chats
-  const reply = leadAtOnce(meant, at, marks) ?? reminder(question, at.today) ?? aboutDayToCome(meant, at, marks, person) ?? ahead() ?? aboutDay(meant, at, marks, person);
+  const reply = leadAtOnce(meant, at, marks) ?? reminder(question, at.today) ?? aboutSurprises(meant, at) ?? aboutDayToCome(meant, at, marks, person) ?? ahead() ?? aboutDay(meant, at, marks, person);
   if (reply) return { meant, matches: { kind: 'nothing' }, reply };
   const matches = await answer(at.found, meant, undefined, Infinity, 30, at.today, marks);
   const said_ = lead(matches, meant, at, marks);

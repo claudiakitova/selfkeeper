@@ -11,8 +11,9 @@ import { messagesWith } from './answers.ts';
 import { afterToday, careHidden, outOfTouch, type Entry, type Marks } from './ask.ts';
 import { betFor, monday, scoreWords } from './bets.ts';
 import { addDays, count, joined, MONTH_NAMES, monthTitle, thousands } from './dates.ts';
-import { myBirthYear } from './known.ts';
+import { joinedRu, myBirthYear } from './known.ts';
 import type { LeadLife, Reply } from './lead.ts';
+import { aboutWhat, backCount, saidThen, stayedThen, type LookedBack } from './lookback.ts';
 import { namedPlainly } from './meant.ts';
 import { bestAndLowest, moodSaid, moodsOf, type Moods } from './moods.ts';
 import { inCare, namesGone } from './thisday.ts';
@@ -118,6 +119,12 @@ const HOW_RIGHT = new RegExp(
   'u',
 );
 const CAME_TRUE = /^(?:(?:how many|which|what)(?: ones| of (?:them|those|these))? (?:came|have come|did come) true(?: so far)?|did any(?: of (?:them|those|these))? come true|(?:сколько|что|какие)(?: из (?:них|этого))?(?: уже)? сбылось|какие(?: из них)?(?: уже)? сбылись|(?:which|what|how many|did|have|do|are)(?: of| any| any of)? ?(?:your |my |the |these |those )?(?:guess(?:es)?|predictions?|forecasts?)(?: i kept| that| you made| have| has| did| ever)* ?(?:came|come|coming|were|was|are|turned out|been|got|get)(?: to be| out)? (?:true|right|correct|wrong)|what (?:did|have) you (?:get|got|gotten|guess|guessed|predict|predicted)(?: right| wrong| correctly)?|did (?:it|they|anything)(?: you (?:guessed|predicted|said))? come true|(?:какие|сколько|что из)(?: из)? ?(?:твоих |моих |этих )?(?:догад[а-я]+|предсказани[а-я]+|прогноз[а-я]+)? ?(?:уже )?(?:сбыл[а-я]+|верн[а-я]+|угадан[а-я]+)|что (?:уже )?сбылось|(?:догадки|предсказания|прогнозы) (?:уже )?сбылись)(?: so far| yet| already| this year| in 20\d\d)?$/u;
+/** "Would you have been right about 2025?", "What would you have said about last month?" */
+const THAT_TIME = `(?:(?:my |the )?(?:last month|last year|year|month|(?:${MONTH_NAMES.join('|').toLowerCase()})(?: (?:19|20)\\d\\d)?|(?:19|20)\\d\\d)|it|that|this|me|right)`;
+const BEFOREHAND = new RegExp(
+  `^(?:(?:would|could) ${YOU} have (?:been right|guessed|known|predicted|seen it coming|got|gotten)(?: ${THAT_TIME})*(?: (?:about|for|in) ${THAT_TIME})?|what would ${YOU} have (?:said|guessed|predicted|told me)(?: (?:about|for|of) ${THAT_TIME})?(?: a year ago| last year| before)?|(?:что бы ты (?:сказал|предсказал)а?|(?:ты )?(?:угадал|предсказал)а? бы(?: ты)?|ты бы (?:угадал|предсказал)а?)(?: (?:про|о|об|мой|прошлый|прошлом|год|году|месяц|месяце|(?:19|20)\\d\\d|${[...ru.MONTHS, ...ru.IN_MONTHS].join('|')}))*)$`,
+  'u',
+);
 /** More steps today than yesterday, or this week than last: my steps bet, whose guess stays closed (bets.ts). */
 const STEPS_NOW = /\b(?:walk|steps?)\b|(?<![а-яё])(?:шаг|пройду)/u;
 const NOW_OR_WEEK = /\b(?:today|tonight|this week)\b|(?<![а-яё])(?:сегодня|эт[а-яё]+ недел)/u;
@@ -535,7 +542,8 @@ function asNow(life: LeadLife, ahead: Ahead, year: number, russian: boolean): st
  * when the question is another one. */
 function howRight(q: string, life: LeadLife, russian: boolean): Answered | null {
   const which = CAME_TRUE.test(q);
-  if (!which && !HOW_RIGHT.test(q)) return null;
+  const beforehand = BEFOREHAND.test(q);
+  if (!which && !beforehand && !HOW_RIGHT.test(q)) return null;
   const say = (words: string, from: 'app' | 'guess' = 'app'): Answered => ({ kind: 'answer', say: words, from, lines: [], rest: [], sure: true, open: 'ahead' });
   const kept = life.came?.() ?? null;
   const known = (kept?.results ?? []).filter((r) => r !== null);
@@ -543,6 +551,14 @@ function howRight(q: string, life: LeadLife, russian: boolean): Answered | null 
   const went = kept && known.length
     ? russian ? `Из моих догадок на ${kept.year} год, которые можно проверить, сбылось ${came} из ${known.length}.` : `Of the guesses I kept for ${kept.year}, ${came} of ${known.length} came true so far.`
     : '';
+  const looked = beforehand || (!which && !went) ? (life.back?.() ?? null) : null;
+  if (beforehand) {
+    if (!looked) return TOO_LITTLE(russian);
+    if (russian) return say(heldAgainst(looked, true));
+    const [year] = /(?:19|20)\d\d|last year/.exec(q) ?? [''];
+    const about = year === 'last year' ? String(Number(life.today.slice(0, 4)) - 1) : year || (/month/.test(q) ? (looked.parts.find((part) => part.about.length > 4)?.about ?? '') : '');
+    return say(/^what would/.test(q) ? saidThen(looked, life.people as never, about) : [heldAgainst(looked, false), stayedThen(looked)].filter(Boolean).join(' '));
+  }
   if (which) {
     if (went) return say(went);
     if (kept) return say(russian ? `Догадки на ${kept.year} год сохранены, но проверить пока нельзя ни одну.` : `I kept my guesses for ${kept.year}, and none of them can be checked yet.`);
@@ -555,7 +571,15 @@ function howRight(q: string, life: LeadLife, russian: boolean): Answered | null 
   const tried = russian
     ? `Если проверить их на моём прошлом, догадки, которые здесь есть, были верны примерно ${n} из 10 раз. Те, что редко были верны, не показываются.`
     : `The guesses here were right about ${n} times in 10 when tried on my own past. One that was seldom right isn't shown.`;
-  return say([went, tried].filter(Boolean).join(' '));
+  return say([went, tried, looked ? heldAgainst(looked, russian) : ''].filter(Boolean).join(' '));
+}
+
+/** One plain example of how good they are: "Asked beforehand about October 2026 and 2025, it would have got 5 of 8 right." */
+function heldAgainst({ parts }: LookedBack, russian: boolean): string {
+  const { right, of } = backCount(parts);
+  return russian
+    ? `Если спросить заранее, про ${joinedRu(parts.map(({ about }) => (about.length > 4 ? ru.monthLabel(Number(about.slice(0, 4)) * 12 + Number(about.slice(5)) - 1) : `${about} год`)))} сбылось бы ${right} из ${of}.`
+    : `Asked beforehand about ${aboutWhat(parts)}, it would have got ${right} of ${of} right.`;
 }
 
 /** Whether I'll walk more today, or this week: my digital self has a guess and doesn't tell, since I guess too. */
@@ -875,39 +899,43 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
 }
 
 /** The questions about what comes next that there is something to answer with, the whole year first. */
-export function futureQuestions(ahead: Ahead, russian = false): string[] {
+export function futureQuestions(ahead: Ahead, russian = false, unseen = false): string[] {
   const people = ahead.stay?.people ?? [];
-  if (ahead.guesses.length + people.length < 3) return [];
+  // what it didn't see coming: with photos alone this is the best it has to say, so then it comes first
+  const missed = unseen ? [russian ? 'Что было неожиданным?' : "What didn't you see coming?"] : [];
+  if (ahead.guesses.length + people.length < 3) return missed;
   const month = Number(ahead.month.slice(5, 7)) - 1;
   return [
+    ...(ahead.from ? [] : missed),
     russian ? `Каким будет мой ${ahead.year}?` : `What will my ${ahead.year} be like?`,
     russian ? 'Предскажи что-нибудь обо мне' : 'Predict something about me',
     ...(people.length > 2 ? [russian ? `Кому я буду писать в ${ahead.year} году?` : `Who will I still be writing to in ${ahead.year}?`] : []),
     ...(ahead.guesses.filter((g) => monthly(g) && g.at === ahead.month).length > 1 ? [russian ? `Каким будет ${ru.MONTHS[month]}?` : `What will ${MONTH_NAMES[month]} be like?`] : []),
     ...(people.some(({ chance }) => chance < 0.65) ? [russian ? 'С кем я теряю связь?' : 'Who am I losing touch with?'] : []),
+    ...(ahead.from ? missed : []),
     ...(ahead.guesses.some((g) => g.kind === 'year' && g.what === 'photos') ? [russian ? `Сколько фото я сниму в ${ahead.year}?` : `How many photos will I take in ${ahead.year}?`] : []),
   ];
 }
 
 /** What to ask after a guess, two at most, in the question's language: the same again when I asked for one guess, then
  * the questions about what comes next that I haven't asked yet. */
-export function afterGuess(question: string, ahead: Ahead, today: string, asked: string[]): string[] {
+export function afterGuess(question: string, ahead: Ahead, today: string, asked: string[], unseen = false): string[] {
   const ofYear = (one: string) => !asksOneGuess(one, today) && asksAhead(plainly(one), yearMeant(plainly(one), today), today);
   const done = new Set(asked.map(plainly));
   const one = asksOneGuess(question, today);
-  const others = futureQuestions(ahead, ru.isCyrillic(question))
+  const others = futureQuestions(ahead, ru.isCyrillic(question), unseen)
     .filter((each) => !done.has(plainly(each)) && !(one && asksOneGuess(each, today)) && !(ofYear(each) && asked.some(ofYear))); // the year asked in other words says the same
   return [...(one ? [question] : []), ...others].slice(0, 2);
 }
 
 /** One of them to offer under the field: another each time I open the app (`turn`). */
-export function futureQuestion(ahead: Ahead, turn = 0): string | null {
-  const all = futureQuestions(ahead);
+export function futureQuestion(ahead: Ahead, turn = 0, unseen = false): string | null {
+  const all = futureQuestions(ahead, false, unseen);
   return all.length ? all[turn % all.length] : null;
 }
 
 /** Today's questions with one about what comes next as the last of three: the app is for that as well as for what was. */
-export function withAhead(questions: string[], ahead: Ahead, turn = 0): string[] {
-  const next = futureQuestion(ahead, turn);
+export function withAhead(questions: string[], ahead: Ahead, turn = 0, unseen = false): string[] {
+  const next = futureQuestion(ahead, turn, unseen);
   return next ? [...questions.slice(0, 2), next] : questions;
 }

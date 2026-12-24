@@ -110,7 +110,7 @@ function AskPage() {
   const tries = useMemo(
     () => {
       if (!life) return [];
-      const ahead = leadLife?.guessed ? futureQuestion(leadLife.guessed(), opens) : null; // one about what comes next
+      const ahead = leadLife?.guessed ? futureQuestion(leadLife.guessed(), opens, !!leadLife.surprised?.().length) : null; // one about what comes next
       return [...examples(life, source === 'sample' ? 'When did I meet Leo?' : undefined, found, marks), ...(ahead ? [ahead] : [])];
     },
     [life, source, found, marks, leadLife, opens],
@@ -322,10 +322,10 @@ function AskPage() {
     if (lastAsked && first?.kind === 'answer' && first.offer) {
       // "What can I ask?": the questions this life has an answer to, without the ones I asked already
       const done = new Set(asked.map((one) => one.question));
-      const all = langOf(lastAsked.question) === 'ru' ? toTryInRussian(tries, leadLife?.guessed ? futureQuestions(leadLife.guessed(), true) : []) : tries;
+      const all = langOf(lastAsked.question) === 'ru' ? toTryInRussian(tries, leadLife?.guessed ? futureQuestions(leadLife.guessed(), true, !!leadLife.surprised?.().length) : []) : tries;
       return all.filter((one) => !done.has(one));
     }
-    if (lastAsked && first?.kind === 'answer' && first.from === 'guess' && leadLife?.guessed) return afterGuess(lastAsked.question, leadLife.guessed(), today, asked.map((one) => one.question));
+    if (lastAsked && first?.kind === 'answer' && first.from === 'guess' && leadLife?.guessed) return afterGuess(lastAsked.question, leadLife.guessed(), today, asked.map((one) => one.question), !!leadLife.surprised?.().length);
     if (!lastAsked || first?.kind === 'held' || first?.kind === 'help' || first?.kind === 'unknown' || (first?.kind === 'answer' && first.sure)) return [];
     return followUps(found, lastAsked, marks, today);
   }, [found, lastAsked, marks, leadLife, today, asked, tries]);

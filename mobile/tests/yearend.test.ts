@@ -1,0 +1,101 @@
+// Around New Year (src/core/yearend.ts): the year that ends, told on Today and offered under "Ask myself", with the
+// made-up life (Irene, from the demo).
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { gunzipSync } from 'node:zlib';
+
+import { records } from '../src/core/ask.ts';
+import { firstAnswer, lifeToAsk } from '../src/core/asked.ts';
+import { addDays } from '../src/core/dates.ts';
+import { buildLife } from '../src/core/life.ts';
+import { mineKey, type Mine } from '../src/core/mine.ts';
+import { todaysQuestions } from '../src/core/offer.ts';
+import { Towns } from '../src/core/places.ts';
+import { sampleFromJson } from '../src/core/sample.ts';
+import { pairs } from '../src/core/twin.ts';
+import { endingYear, kindYear, yearEnd } from '../src/core/yearend.ts';
+import { langOf, replyWords } from '../src/ui/ask/say.ts';
+
+const read = (path: string) => readFileSync(new URL(path, import.meta.url));
+const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
+const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/irene-2025.json').toString()));
+const life = buildLife(photos, [], [], towns, files);
+const photoOf = (id: string) => photos.find((photo) => photo.id === id);
+const end = (today: string, mine: Mine = {}) => yearEnd(life, mine, today, photoOf);
+
+test('the year that ends, only around New Year', () => {
+  assert.equal(endingYear('2025-12-26'), null);
+  assert.equal(endingYear('2025-12-27'), '2025');
+  assert.equal(endingYear('2026-01-03'), '2025');
+  assert.equal(endingYear('2026-01-04'), null);
+  const days = Array.from({ length: 366 }, (_, i) => addDays('2025-06-01', i));
+  assert.deepEqual(days.filter((day) => end(day)), ['2025-12-30', '2025-12-31', '2026-01-01', '2026-01-02']);
+  for (const day of ['2025-12-31', '2026-01-01']) assert.equal(end(day)?.year, '2025', day);
+});
+
+test('it is told in its own line with a picture, and leads to the next one', () => {
+  const card = end('2025-12-31');
+  assert.ok(card);
+  assert.equal(card.next, '2026');
+  assert.match(card.line, /^At home in Berlin\. .*Talked most with /);
+  assert.ok(card.photoId && photoOf(card.photoId)?.day.startsWith('2025'));
+  // a year with one thing to say is left alone, and so is a year that isn't here
+  assert.equal(yearEnd({ ...life, years: life.years.map((year) => ({ ...year, months: year.months.map((month) => ({ ...month, talk: [], music: [], trips: [] })) })) }, {}, '2025-12-31', photoOf), null);
+  assert.equal(yearEnd({ ...life, years: [] }, {}, '2025-12-31', photoOf), null);
+});
+
+test('never a year that could hurt, and nobody I keep out', () => {
+  const hard: Mine[] = [
+    { [mineKey.care('2025')]: 'yes' },
+    { [mineKey.care('2025-03')]: 'The hospital.' },
+    { [mineKey.personGone('Grandpa')]: 'yes' }, // I didn't say when: it may be this year
+    { [mineKey.personGone('Grandpa')]: 'last spring' },
+    { [mineKey.personGone('Grandpa')]: '2025' },
+    { [mineKey.personGone('Grandpa')]: '14 March 2025' },
+  ];
+  const at = { life, files, notes: [], today: '2025-12-31' };
+  for (const mine of hard) {
+    assert.equal(kindYear(mine, '2025'), false, JSON.stringify(mine));
+    assert.equal(end('2025-12-31', mine), null, JSON.stringify(mine));
+    assert.ok(!todaysQuestions({ ...at, mine }).some((question) => question.includes('2025')), JSON.stringify(mine));
+  }
+  // someone who died years ago, or whom I keep out of Today, isn't named, and the year still is told
+  const names = /Talked most with (.*?)\. /.exec(`${end('2025-12-31')?.line} `)?.[1].split(/, | and /) as string[];
+  assert.equal(names.length, 3);
+  for (const mine of [{ [mineKey.personGone(names[0])]: 'March 2019' }, { [mineKey.personQuiet(names[0])]: 'yes' }] as Mine[]) {
+    const card = end('2025-12-31', mine);
+    assert.ok(card && !card.line.includes(names[0]) && card.line.includes(names[1]));
+    // and the question isn't offered, since its answer names who I wrote with most
+    assert.ok(!todaysQuestions({ ...at, mine }).includes('What was my 2025 like?'));
+  }
+});
+
+test('an answer about a whole year or month opens its page', async () => {
+  const at = lifeToAsk({ life, files, notes: [], mine: {}, today: '2025-12-31', name: 'Irene Brooks', records: records(files, life), pairs: pairs(files) });
+  const page = async (question: string) => {
+    const { reply } = await firstAnswer(question, at);
+    assert.equal(reply.kind, 'answer', question);
+    return reply.kind === 'answer' && reply.see ? [reply.see, replyWords(langOf(question)).see(reply.see)] : null;
+  };
+  assert.deepEqual(await page('What was my 2024 like?'), ['2024', 'See my 2024']);
+  assert.deepEqual(await page('How was my year?'), ['2025', 'See my 2025']);
+  assert.deepEqual(await page('Каким был мой 2024 год?'), ['2024', 'Открыть: 2024']);
+  assert.deepEqual(await page('How was April 2025?'), ['2025-04', 'See April 2025']);
+  // a season or two years have no page of their own, and a count isn't about the whole of a time
+  assert.deepEqual(await page('How was last summer?'), null);
+  assert.deepEqual(await page('How many trips did I take in 2025?'), null);
+});
+
+test('the first question under "Ask myself" is about it, with an answer', async () => {
+  const at = { life, files, notes: [], mine: {} };
+  for (const today of ['2025-12-27', '2025-12-31', '2026-01-03']) {
+    const three = todaysQuestions({ ...at, today });
+    assert.equal(three[0], 'What was my 2025 like?');
+    assert.equal(new Set(three).size, 3);
+    assert.ok(!three.slice(1).some((question) => /^What happened in|I forgot/.test(question)), three.join(' | '));
+    const { reply } = await firstAnswer(three[0], lifeToAsk({ ...at, today, name: 'Irene Brooks', records: records(files, life), pairs: pairs(files) }));
+    assert.ok(reply.kind === 'answer' && /^In 2025 I lived in Berlin/.test(reply.say), JSON.stringify(reply).slice(0, 300));
+  }
+  assert.ok(!todaysQuestions({ ...at, today: '2026-01-04' }).includes('What was my 2025 like?'));
+});

@@ -1,5 +1,5 @@
-// The short group under the memory, two rows at most: someone to write to (their page, where I can draft the first
-// message), and one question for me, which opens its own page.
+// The short group under the memory: how many guesses about the month that is over came true, until I've looked; someone to
+// write to (their page, where I can draft the first message); and one question for me, which opens its own page.
 
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -11,10 +11,18 @@ import { goTo } from '../go';
 import { Avatar, Group, Icon, T } from '../kit';
 import { hue, useColors } from '../theme';
 
-export function Rows({ person, question }: { person: BackInTouch | null; question: string | null }) {
-  if (!person && !question) return null;
+export function Rows({ over = null, person, question }: { over?: { title: string; detail: string; onPress: () => void } | null; person: BackInTouch | null; question: string | null }) {
+  const c = useColors();
+  if (!over && !person && !question) return null;
   return (
     <Group>
+      {over ? (
+        <Row title={over.title} detail={over.detail} hint="Opens my year ahead at that month" onPress={over.onPress} last={!person && !question}>
+          <View accessible={false} style={[styles.ask, { backgroundColor: c.accent }]}>
+            <Icon name="star" size={18} color={c.onAccent} />
+          </View>
+        </Row>
+      ) : null}
       {person ? (
         <Row
           title={person.title}

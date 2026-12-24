@@ -6,12 +6,13 @@
 
 import AppIntents
 import Foundation
+import UIKit
 
 // Apple turns a build away when a text of an action names one of its products (ITMS-90626), so none here does.
 enum Wanted {
   /// How many days back, counted from now. want.json has for each kind the second it starts at, and the second before
   /// which it wants nothing new.
-  static func days(_ kind: String) -> Int {
+  static func days(_ kind: String) async -> Int {
     guard let folder = try? place() else { return 0 }
     var days = 0
     let now = Date().timeIntervalSince1970
@@ -21,8 +22,11 @@ enum Wanted {
     {
       days = min(36_500, max(1, Int(((now - times[0]) / 86_400).rounded(.up))))
     }
+    // Whether Selfkeeper is on the screen now. A shortcut I start puts Shortcuts there first, so only the phone's own
+    // automation asks while Selfkeeper is
+    let open = await MainActor.run { UIApplication.shared.applicationState == .active }
     // no folder: everything was deleted, and there is nothing to write down
-    try? Data("\(kind)-\(days)".utf8).write(to: folder.appendingPathComponent("asked"), options: locked)
+    try? Data("\(kind)-\(days)\(open ? "-open" : "")".utf8).write(to: folder.appendingPathComponent("asked"), options: locked)
     return days
   }
 
@@ -40,7 +44,7 @@ enum Wanted {
   static func answered(by name: String, in folder: URL) {
     let said = name.split(separator: "-")
     let file = folder.appendingPathComponent("want.json")
-    guard said.count == 3, said[1] != "0", let data = try? Data(contentsOf: file),
+    guard said.count >= 3, said[1] != "0", let data = try? Data(contentsOf: file),
       var want = (try? JSONSerialization.jsonObject(with: data)) as? [String: [Double]]
     else { return }
     want[String(said[0])] = nil
@@ -63,7 +67,7 @@ struct DaysOfMessages: AppIntent {
   static let openAppWhenRun = false
 
   func perform() async throws -> some IntentResult & ReturnsValue<Int> {
-    .result(value: Wanted.days("messages"))
+    .result(value: await Wanted.days("messages"))
   }
 }
 
@@ -73,6 +77,6 @@ struct DaysOfNotes: AppIntent {
   static let openAppWhenRun = false
 
   func perform() async throws -> some IntentResult & ReturnsValue<Int> {
-    .result(value: Wanted.days("notes"))
+    .result(value: await Wanted.days("notes"))
   }
 }
