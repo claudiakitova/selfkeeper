@@ -86,8 +86,9 @@ def look(wait=False):
     tell(**said)
     if wait:  # the app stays open, and the drive comes back
         until = time.monotonic() + 25
-        while "folder" not in (now := api.reach_folder(state["folder"])) and time.monotonic() < until:
+        while not os.path.lexists(state["folder"]) and time.monotonic() < until:
             time.sleep(0.3)
+        now = api.reach_folder(state["folder"])  # and then a button is pressed
         tell(back=now, page=api.page_folder(now.get("folder", "/nothing")), made=api.make_page(now.get("folder", "/nothing"), ""), backups=api.iphone_backups(), also=api.downloads_waiting().get("away"))
     os._exit(0)
 
@@ -165,13 +166,9 @@ class Person:
 
 def drive(on):
     start = time.monotonic()
-    done = subprocess.run(["hdiutil", *(["attach", "t7.sparseimage"] if on else ["detach", "-force", "/Volumes/T7"])], capture_output=True, text=True)
+    subprocess.run(["hdiutil", *(["attach", "t7.sparseimage"] if on else ["detach", "-force", "/Volumes/T7"])], stdout=subprocess.DEVNULL, timeout=30, check=True)
     while os.path.ismount("/Volumes/T7") != on and time.monotonic() < start + 10:
         time.sleep(0.1)
-    if done.returncode:  # the app can be faster: it asks for the folder all the time
-        print("hdiutil:", done.stderr.strip(), "| mounted now:", os.path.ismount("/Volumes/T7"), subprocess.run(["hdiutil", "info"], capture_output=True, text=True).stdout.count("t7.sparseimage"))
-    if os.path.ismount("/Volumes/T7") != on:
-        raise RuntimeError("the drive didn't come or go")
 
 
 def folders(person):
