@@ -130,10 +130,10 @@ type Item = Sure;
 const blank = { person: null, who: null, birthday: false, plan: false, from: null, note: null, trip: null } as const;
 
 /** Whether a line may come up by itself: about nobody I keep out, nothing hard, and from no time in care. */
-const fine = (mine: Mine, text: string) => !hurts(text) && !HEAVY.test(text) && !NOT_THIS.test(text) && !ofParting(text) && mayMention(mine, text) && !namesGone(mine, text);
+export const fine = (mine: Mine, text: string) => !hurts(text) && !HEAVY.test(text) && !NOT_THIS.test(text) && !ofParting(text) && mayMention(mine, text) && !namesGone(mine, text);
 
 /** Whether a line of mine from that day tells of what has ended since, or names someone, or a pet, who has died since. */
-function isOver({ life, files, mine }: Known, day: string, text: string): boolean {
+export function isOver({ life, files, mine }: Known, day: string, text: string): boolean {
   const { died, ended } = over(life, files);
   if (ended(day, text)) return true;
   return whoIn(text).some((name) => {
