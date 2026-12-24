@@ -142,7 +142,7 @@ def empty_work():
     Selfkeeper made for this, and none that a running one still holds."""
     for folder in Path(tempfile.gettempdir()).glob(WORK + "*"):
         try:
-            if folder.is_symlink() or 0 <= time.time() - (folder / HELD).stat().st_mtime < 5:  # so new that its owner may not hold it yet
+            if folder.is_symlink() or 0 <= time.time() - (folder / HELD).stat().st_mtime < 2:  # so new that its owner may not hold it yet
                 continue
             with open(folder / HELD, "rb") as file:
                 free = hold(file)
