@@ -22,11 +22,12 @@ const open = (link: string) => void Linking.openURL(link).catch(() => undefined)
 const NO_PEOPLE: never[] = [];
 
 /** `worried`: someone else wrote it to me. `calm` is left out where the screen has said something of its own. `came`: I
- * opened it myself, with a button, so it doesn't answer words I never said. */
-export function Help({ lang = 'en', worried = false, calm = true, came = false, who = null }: { lang?: Lang; worried?: boolean; calm?: boolean; came?: boolean; /** who wrote the message I'm worried about: their number comes first */ who?: string | null }) {
+ * opened it myself, with a button, so it doesn't answer words I never said. `hurt`: someone hurts me, so the lines are the
+ * ones for that, and nobody of mine is offered to call: it may be the one who does it. */
+export function Help({ lang = 'en', worried = false, calm = true, came = false, hurt = false, who = null }: { lang?: Lang; worried?: boolean; calm?: boolean; came?: boolean; /** someone hurts me */ hurt?: boolean; /** who wrote the message I'm worried about: their number comes first */ who?: string | null }) {
   const { life, mine, today } = useLife();
   const say = helpWords(lang === 'ru');
-  const { call: known, near } = useMemo(() => help({ people: life?.people ?? NO_PEOPLE, months: life?.months, mine, today }, marksOf(mine)), [life, mine, today]);
+  const { call: known, near } = useMemo(() => help({ people: life?.people ?? NO_PEOPLE, months: life?.months, mine, today }, marksOf(mine), hurt && !worried), [life, mine, today, hurt, worried]);
   const region = useMemo(() => regionOf(Intl.DateTimeFormat().resolvedOptions().timeZone ?? ''), []);
   const call = who ? [...known].sort((a, b) => Number(b.name === who) - Number(a.name === who)) : known;
   return (
@@ -56,7 +57,7 @@ export function Help({ lang = 'en', worried = false, calm = true, came = false, 
         </View>
       ) : null}
       <Ways title={say.now} ways={nearestFirst(say.emergency, region)} />
-      <Ways title={say.talk} ways={nearestFirst(say.lines, region)} />
+      <Ways title={say.talk} ways={nearestFirst(hurt ? say.hurt : say.lines, region)} />
       <T kind="small" soft>
         {[worried ? '' : say.other, say.quiet].filter(Boolean).join(' ')}
       </T>

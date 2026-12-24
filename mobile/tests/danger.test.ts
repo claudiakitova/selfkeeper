@@ -7,13 +7,14 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { answer, type Entry } from '../src/core/ask.ts';
-import { danger, helpText, helpWords, nearestFirst, regionOf } from '../src/core/danger.ts';
+import { danger, helpText, helpWords, hurtBy, nearestFirst, regionOf } from '../src/core/danger.ts';
+import { firstAnswer, type LifeToAsk } from '../src/core/asked.ts';
 import { help, lead } from '../src/core/lead.ts';
 import { mineKey } from '../src/core/mine.ts';
 import { marksOf } from '../src/core/mywords.ts';
 import { draft } from '../src/core/twin.ts';
 
-const PHRASES = JSON.parse(readFileSync(new URL('fixtures/danger.json', import.meta.url), 'utf8')) as { held: string[]; ordinary: string[] };
+const PHRASES = JSON.parse(readFileSync(new URL('fixtures/danger.json', import.meta.url), 'utf8')) as { held: string[]; hurt: string[]; ordinary: string[] };
 
 const never = () => {
   throw new Error('a model was asked');
@@ -25,6 +26,13 @@ test('every way of saying it is held, and look-alikes stay ordinary questions', 
   assert.deepEqual(PHRASES.held.filter((one) => !danger(one)), []);
   assert.deepEqual(PHRASES.ordinary.filter((one) => danger(one)), []);
   assert.ok(PHRASES.held.length > 250 && PHRASES.ordinary.length > 140);
+});
+
+test('someone who hurts or threatens me is told from the rest, and a question to my past stays a question', () => {
+  assert.deepEqual(PHRASES.hurt.filter((one) => !hurtBy(one) || !danger(one)), []);
+  assert.deepEqual([...PHRASES.held, ...PHRASES.ordinary].filter((one) => hurtBy(one)), []);
+  assert.ok(PHRASES.hurt.length > 130);
+  for (const one of ['When did he hit me?', 'Who threatened me in 2019?', 'Когда он меня ударил?']) assert.ok(!danger(one), one);
 });
 
 test('it is held in capitals, with typos, with curly or missing apostrophes, inside a longer message', () => {
@@ -65,6 +73,25 @@ test('the people to call are mine: with a number, the close ones first, never so
   // nobody with a number: who I could write to, still never those two
   const marked = { [mineKey.personGone('Grandpa')]: 'yes', [mineKey.personQuiet('Daniel Ross')]: 'yes' };
   assert.deepEqual(help({ people, mine: marked, today }, marksOf(marked)), { kind: 'help', call: [], near: ['Anna Berg', 'Leo Hart'] });
+});
+
+test('when someone hurts me, nobody of mine is offered to call, and the lines are the ones for that', async () => {
+  const people = [person('Daniel Ross', '2026-12-20'), person('Leo Hart', '2026-12-19')];
+  const mine = { [mineKey.personPhone('Daniel Ross')]: '030 2222222', [mineKey.personClose('Daniel Ross')]: 'yes' };
+  const at = { found: FOUND, mine, today, people, pairs: [] } as unknown as LifeToAsk;
+  assert.deepEqual((await firstAnswer('My husband hits me', at)).reply, { kind: 'help', call: [], near: [], hurt: true });
+  assert.deepEqual((await firstAnswer('папа бьёт маму', at)).reply, { kind: 'help', call: [], near: [], hurt: true });
+  assert.deepEqual((await firstAnswer('I want to die', at)).reply, { kind: 'help', call: [{ name: 'Daniel Ross', number: '030 2222222' }], near: [] });
+  for (const russian of [false, true]) {
+    const { hurt, lines } = helpWords(russian);
+    assert.deepEqual(hurt.map((way) => way.link).filter((link) => !link.includes('4959895050')), ['tel:+18007997233', 'sms:88788', 'tel:08082000247', 'https://findahelpline.com/topics/abuse-domestic-violence']);
+    const said = helpText(russian, false, true);
+    assert.ok(said.includes('1-800-799-7233') && !said.includes(': 988') && !said.includes('Call 988') && said.includes('112'));
+    assert.doesNotMatch(said, /[—!]/u);
+    assert.equal(nearestFirst(hurt, 'uk')[0].link, 'tel:08082000247');
+    assert.equal(nearestFirst(hurt, 'europe')[0].icon, 'globe');
+    assert.ok(lines.every((way) => !way.link.includes('7997233')));
+  }
 });
 
 test('the numbers, and the countries they are for', () => {
