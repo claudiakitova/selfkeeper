@@ -25,6 +25,7 @@ import macstore  # noqa: E402
 import sample  # noqa: E402
 import selfkeeper  # noqa: E402
 
+PACKED = macstore.sample  # the real one: most tests here put the demo in its place
 OTHER_SYSTEMS = re.compile(r"Android|Windows|iTunes|Apple Devices|Linux|Google Play")
 
 
@@ -153,6 +154,15 @@ class MadeUp(Store):
             self.assertIn("isn't in this copy", self.api.sample_start()["error"])
         with mock.patch.object(macstore, "on", return_value=False):
             self.assertFalse(self.api.sample_there())
+
+
+    def test_the_store_build_packs_it_where_the_app_looks(self):
+        build = (ROOT / "packaging" / "mac-store" / "build.sh").read_text(encoding="utf-8")
+        self.assertRegex(build, r'app Selfkeeper .*--add-data "\$PWD/demo/exports:selfkeeper/sample"')
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(sys, "_MEIPASS", folder, create=True):
+            self.assertIsNone(PACKED())
+            (Path(folder) / "selfkeeper" / "sample").mkdir(parents=True)
+            self.assertEqual(PACKED(), (Path(folder) / "selfkeeper" / "sample").resolve())
 
 
 class Words(Store):
