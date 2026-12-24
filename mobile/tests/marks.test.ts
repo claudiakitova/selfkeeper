@@ -63,6 +63,21 @@ test('who I lost touch with never names someone who has died; someone I keep out
   assert.doesNotMatch(said(await ask('с кем я давно не переписывалась', gone)), /Daniel/);
 });
 
+test('how much I write with someone now and before: never "less" of someone who has died, and where a copy of a chat ends is said', async () => {
+  const gone = 'Grandpa passed away in March 2026. Our last message was on Aug 28, 2025.';
+  for (const question of ['Do I talk to Grandpa less?', 'Do I write to Grandpa less than last year?']) assert.equal(said(await ask(question)), gone, question);
+  assert.equal(said(await ask('Я стала меньше общаться с дедушкой?')), 'Дедушки больше нет. Наше последнее сообщение было 28 августа 2025.');
+  // two times in the past are what we had
+  const had = 'Did I talk to Grandpa more in 2021 or 2022?';
+  assert.equal(said(await ask(had)), said(await ask(had, NO_MARKS)));
+  assert.equal(said(await ask(had)), 'Grandpa and I wrote more in 2021: 172 messages, against 154 in 2022.');
+  // my chat with Daniel Ross ends in a file from June 2024, while the others go on
+  const cut = { ...NO_MARKS, cut: (name: string) => name === 'Daniel Ross' };
+  assert.equal(said(await ask('Did I talk to Daniel more in 2024 or 2025?', cut)), 'My copy of the chat with Daniel Ross ends in June 2024. In 2024 Daniel Ross and I wrote 26 messages to each other.');
+  assert.equal(said(await ask('Did I talk to Daniel more in 2023 or 2024?', cut)), 'Daniel Ross and I wrote more in 2023: at least 49 messages, against 26 in 2024. My copy of the chat with Daniel Ross ends in June 2024.');
+  assert.equal(said(await ask('Do I talk to Daniel less?', cut)), 'From July 2023 to June 2024 Daniel Ross and I wrote at least 51 messages to each other, and in the 12 months before that at least 47. My copy of the chat with Daniel Ross ends in June 2024.');
+});
+
 test('who I wrote with most or least counts everyone: someone who has died, and someone I keep out of Today', async () => {
   for (const question of ['who did I talk to most', 'who did I talk to least', 'с кем я больше всего переписывалась']) {
     assert.equal(said(await ask(question)), said(await ask(question, NO_MARKS)), question);

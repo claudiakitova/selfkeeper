@@ -539,7 +539,7 @@ class Answers(unittest.TestCase):
             "was I happier in 2022 or 2024": "My mood diary starts in January 2023 and ends in August 2025, so I have none for 2022. "
                                              "In 2024, 87 of the 168 days I marked were good or better. I can compare 2023 and 2024.",
             "was I happier in 2023 or 2024": "About the same: 94 of the 168 days I marked were good or better in 2023, and 87 of 168 in 2024.",
-            "did I sleep more in 2024 or 2025": "In 2024 I slept 7 h 7 min a night on average, and in 2025 7 h 19 min.",
+            "did I sleep more in 2024 or 2025": "I slept more in 2025: 7 h 19 min a night on average, against 7 h 7 min in 2024.",
             "did I take more photos in 2021 or 2022": "I took more photos in 2021: 45, against 36 in 2022.",
             "did I text more in 2021 or 2022": "My chats had more messages in 2021: 975, against 837 in 2022.",
             # 17. a place counted, and when
@@ -614,7 +614,7 @@ class Answers(unittest.TestCase):
             "How did I sleep in 2024 and 2025?": "In 2024 I slept 7 h 7 min a night on average. My best month was Nov 2024 (7 h 34 min), and my worst was "
                                                  "May 2024 (5 h 46 min). In 2025 I slept 7 h 19 min a night on average. My best month was Jan 2025 "
                                                  "(7 h 24 min), and my worst was May 2025 (7 h 12 min).",
-            "Did I sleep better in 2024 or 2025?": "In 2024 I slept 7 h 7 min a night on average, and in 2025 7 h 19 min.",
+            "Did I sleep better in 2024 or 2025?": "I slept more in 2025: 7 h 19 min a night on average, against 7 h 7 min in 2024.",
             "Did I go on more trips in 2021 or 2022?": "As many trips in 2021 as in 2022: 1 each.",
             "How many trips did I take before 2023?": "I went on 3 trips before 2023. The latest was to Lisbon and Cascais (Portugal), "
                                                       "Jul 2 to 7, 2022, 6 days.",
@@ -638,6 +638,49 @@ class Answers(unittest.TestCase):
         }
         for question, sentence in said.items():
             self.assertEqual(self.summary(question), sentence, question)
+
+    def test_two_times_side_by_side_and_the_better_year(self):
+        said = {
+            # the time that has more, or the one going on when only the other is named
+            "Do I sleep less than last year?": "My sleep records start in January 2024 and end in June 2025, so I have none for 2026. "
+                                               "In 2025 I slept 7 h 19 min a night on average. I can compare 2024 and 2025.",
+            "Did I take more photos this year than last year?": "My photos here start in January 2019 and end in August 2025, so I have none for 2026. "
+                                                               "In 2025 I took 42 photos.",
+            "Did I take more photos in 2024 or 2023?": "I took more photos in 2023: 42, against 24 in 2024.",
+            "Was 2025 better than 2024?": "I was happier in 2025: 64 of the 112 days I marked were good or better, against 87 of 168 in 2024.",
+            "2025 был лучше, чем 2024?": "Настроение было лучше в 2025 году: «хорошо» или лучше было 64 из 112 отмеченных дней, а в 2024 году 87 из 168.",
+            "Was 2024 a hard year?": "In 2024 I marked my mood on 168 days: 18 were very good, 69 good, 44 okay, 33 bad and 4 awful. "
+                                      "My best months were Aug 2024, May 2024 and Jun 2024, and my lowest were Jan 2024, Nov 2024 and Dec 2024.",
+            # one person in two times
+            "Did I text Leo more in 2021 or 2022?": "Leo Hart and I wrote more in 2021: 390 messages, against 285 in 2022.",
+            "Did I write to Sofia more in 2024 or 2025?": "Sofia Lind and I wrote more in 2024: 44 messages, against 32 in 2025. My chats here end in August 2025.",
+            "Do I talk to Mom less than before?": "Mom and I wrote more from September 2024 to August 2025: 124 messages, against 87 in the 12 months before that.",
+            "С Анной я больше общалась в 2024 или 2025?": "Мы с Anna Berg больше писали друг другу в 2024 году: 187 сообщений, а в 2025 году 127. "
+                                                         "Мои чаты здесь заканчиваются в августе 2025.",
+            "Do I talk to Daniel less than last year?": "No messages with Daniel Ross in 2025, and none in 2026. Our last one here is from Jun 25, 2024.",
+            "Did I talk to Leo more in 2019 or 2020?": "No messages with Leo Hart in 2019, and none in 2020. Our first one here is from Mar 14, 2021.",
+            # two people
+            "Did I talk to Anna or Leo more?": "I wrote more with Anna Berg: 1,240 messages, against 1,122 with Leo Hart.",
+            "Did I talk to Mom or Grandpa more in 2021?": "In 2021 I wrote more with Grandpa: 172 messages, against 126 with Mom.",
+            # the years side by side
+            "Which year did I sleep the most?": "I slept the most in 2025: 7 h 19 min a night on average. Then 2024 (7 h 7 min).",
+            "What was my best year?": "By my mood diary my best year was 2025: 64 of the 112 days I marked were good or better, and nearly the same in 2023 "
+                                      "(94 of 168). Then 2024 (87 of 168).",
+            "Which year did I talk to Anna the most?": "Anna Berg and I wrote most in 2020: 204 messages. Then 2019 (192).",
+            "When did I talk to Leo the most?": "Leo Hart and I wrote most in April 2021, January 2022, February 2022 and March 2022: 54 messages each.",
+            "Which month did I text Mom the most?": "Mom and I wrote most in 9 months, 14 messages each. The latest was August 2025.",
+            "Which year did I travel the least?": "I went on the fewest trips in 2020 and 2024: none.",
+            "В каком году я меньше всего путешествовала?": "Меньше всего поездок в 2020 и 2024 годах: ни одной.",
+            "В каком году я больше всего ходила?": "Больше всего шагов в 2025 году: в среднем 7 070 в день. Дальше 2024 (6 467).",
+        }
+        for question, sentence in said.items():
+            self.assertEqual(self.summary(question), sentence, question)
+
+    def test_this_summer_beside_last_summer(self):
+        spans = lambda question, day=TODAY: ask.dates_in(question, day)[2]  # noqa: E731
+        self.assertEqual(spans("Did I sleep better this summer than last summer?"), [("2026-06", "2026-08"), ("2025-06", "2025-08")])
+        self.assertEqual(spans("what did I do last summer"), [("2026-06", "2026-08")])  # alone, the one that is over
+        self.assertEqual(spans("Я больше ходила этим летом, чем прошлым летом?"), [("2026-06", "2026-08"), ("2025-06", "2025-08")])
 
     def test_holidays_are_times(self):
         spans = lambda question, day=TODAY: ask.dates_in(question, day)[2]  # noqa: E731

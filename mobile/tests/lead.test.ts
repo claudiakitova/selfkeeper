@@ -118,7 +118,7 @@ test('how something changed, two times in one question, and a stretch of days, s
   const said: [string, string][] = [
     ['How has my sleep changed?', 'In my latest 3 months with a sleep record, Apr 2025 to Jun 2025, I slept 7 h 16 min a night on average. That is about the same as before.'],
     ['Как изменился мой сон?', 'За последние 3 месяца с записями сна, апрель 2025 – июнь 2025, сон в среднем 7 ч 16 мин за ночь. Это примерно столько же, сколько раньше.'],
-    ['Did I sleep better in 2024 or 2025?', 'In 2024 I slept 7 h 7 min a night on average, and in 2025 7 h 19 min.'],
+    ['Did I sleep better in 2024 or 2025?', 'I slept more in 2025: 7 h 19 min a night on average, against 7 h 7 min in 2024.'],
     ['How many books did I read from 2022 to 2024?', 'I read 2 books from 2022 to 2024: Pachinko by Min Jin Lee and Tomorrow and Tomorrow and Tomorrow by Gabrielle Zevin.'],
     ['What did I do from April 10 to 15, 2025?', 'Trip to Tokyo, Kyoto (Japan), Apr 5–18, 2025: Two weeks in Japan'],
   ];

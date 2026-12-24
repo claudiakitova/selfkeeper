@@ -339,7 +339,7 @@ const MONTH_WORDS = new Set([...MONTHS.keys()].map(stem));
 /** Words that choose or count among the records ("my last trip", "who did I text the most") rather than say what to
  * look for: searched, "last" would find every "last message". Only inside quotation marks are they searched as words. */
 const SELECTORS = new Set(
-  `last latest newest first most least longest shortest many much total average top best worst compare compared comparison сколько
+  `last latest newest first most least longest shortest many much total average top best worst year years год compare compared comparison сколько
 больше меньше всего чаще реже первый первая первое первую впервые последний последняя последнее последнюю самый самая самое самую
 самые длинная долгая короткая лучший худший сравни сравнить сравнение`
     .split(/\s+/)
@@ -640,7 +640,10 @@ function everydayDates(lowered: string, today?: string): { spans: [string, strin
       const first = year * 12 + start - 1 - (start === 12 ? 12 : 0); // the winter of 2023 is Dec 2022 to Feb 2023
       spans.push([first, first + 2]);
     } else if (kind === 'last season') {
-      spans.push(season(SEASONS[two] ?? SEASONS_RU[two], last));
+      let [first, end] = season(SEASONS[two] ?? SEASONS_RU[two], last);
+      const both = last && new RegExp(`(?<!${W})(?:this\\s+(?:past\\s+)?|эт${W}*\\s+)${two}`, 'u').test(lowered);
+      if (both && season(SEASONS[two] ?? SEASONS_RU[two], false)[0] === first) [first, end] = [first - 12, end - 12]; // "this summer or last summer"
+      spans.push([first, end]);
     } else if (kind === 'seasons ago' || kind === 'season before last') {
       const back = kind === 'seasons ago' ? howMany(one) : 2; // one summer ago is last summer
       const [first, end] = season(SEASONS[final] ?? SEASONS_RU[final], true);

@@ -342,7 +342,7 @@ test('where the numbers allow, one sentence instead of a list, as on the compute
     ["How many steps did I walk in April 2025?", "In April 2025 I walked 9,514 steps a day on average."],
     ["was I happier in 2022 or 2024", "My mood diary starts in January 2023 and ends in August 2025, so I have none for 2022. In 2024, 87 of the 168 days I marked were good or better. I can compare 2023 and 2024."],
     ["was I happier in 2023 or 2024", "About the same: 94 of the 168 days I marked were good or better in 2023, and 87 of 168 in 2024."],
-    ["did I sleep more in 2024 or 2025", "In 2024 I slept 7 h 7 min a night on average, and in 2025 7 h 19 min."],
+    ["did I sleep more in 2024 or 2025", "I slept more in 2025: 7 h 19 min a night on average, against 7 h 7 min in 2024."],
     ["did I take more photos in 2021 or 2022", "I took more photos in 2021: 45, against 36 in 2022."],
     ["did I text more in 2021 or 2022", "My chats had more messages in 2021: 975, against 837 in 2022."],
     ["how many times did I go to Lisbon", "I went to Lisbon twice: Aug 2021 and Jul 2022."],

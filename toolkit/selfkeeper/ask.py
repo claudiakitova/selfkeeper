@@ -329,7 +329,7 @@ ECHO = 0.5        # a record whose whole text is one of the question's words cou
 
 # Words that choose or count among the records ("my last trip", "who did I text the most") rather than say what to look
 # for: searched, "last" would find every "last message". Only inside quotation marks are they searched as words.
-SELECTORS = {stem(word) for word in "last latest newest first most least longest shortest many much total average top best worst "
+SELECTORS = {stem(word) for word in "last latest newest first most least longest shortest many much total average top best worst year years год "
                                     "compare compared comparison сколько больше меньше всего чаще реже первый первая первое "
                                     "первую впервые последний последняя последнее последнюю самый самая самое самую самые "
                                     "длинная долгая короткая лучший худший сравни сравнить сравнение".split()}
@@ -711,7 +711,10 @@ def everyday_dates(lowered, today=None):
             first = year * 12 + start - 1 - (12 if start == 12 else 0)  # the winter of 2023 is Dec 2022 to Feb 2023
             spans.append((first, first + 2))
         elif kind == "last season":
-            spans.append(season(SEASONS.get(groups[1]) or SEASONS_RU[groups[1]], last))
+            first, end = season(SEASONS.get(groups[1]) or SEASONS_RU[groups[1]], last)
+            if last and re.search(r"(?<!\w)(?:this\s+(?:past\s+)?|эт\w*\s+)" + groups[1], lowered) and season(SEASONS.get(groups[1]) or SEASONS_RU[groups[1]], False)[0] == first:
+                first, end = first - 12, end - 12  # "this summer or last summer"
+            spans.append((first, end))
         elif kind in ("seasons ago", "season before last"):
             back = how_many(groups[0]) if kind == "seasons ago" else 2  # one summer ago is last summer
             first, end = season(SEASONS.get(groups[-1]) or SEASONS_RU[groups[-1]], True)
