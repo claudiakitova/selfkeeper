@@ -20,6 +20,7 @@ import secrets
 import shutil
 import socket
 import socketserver
+import struct
 import sys
 import threading
 import time
@@ -37,23 +38,52 @@ TRUST = "The file isn't encrypted on the way, so use a Wi-Fi you trust, like the
 LETTERS = "abcdefghjkmnpqrstuvwxyz23456789"  # no 0/o, 1/l/i: easy to read aloud if it has to be typed
 
 
+def cards():
+    """[(address, is it a tunnel, like a VPN's?)] for the network cards that are on. Empty on Windows, which has no short way to ask."""
+    try:
+        import fcntl
+    except ImportError:
+        return []
+    ask_address, ask_kind = (0xC0206921, 0xC0206911) if sys.platform == "darwin" else (0x8915, 0x8913)  # SIOCGIFADDR, SIOCGIFFLAGS
+    found = []
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as asking:
+            for _, name in socket.if_nameindex():
+                question = struct.pack("16s240x", os.fsencode(name))
+                try:
+                    address = socket.inet_ntoa(fcntl.ioctl(asking, ask_address, question)[20:24])
+                    kind, = struct.unpack("H", fcntl.ioctl(asking, ask_kind, question)[16:18])
+                except OSError:  # a card without an address
+                    continue
+                if kind & 1:  # it's on
+                    found.append((address, bool(kind & 0x10)))  # point to point: a tunnel
+    except OSError:
+        pass
+    return found
+
+
 def home_address():
     """This computer's address on the home network, like 192.168.1.10, or None when it isn't on one."""
     def at_home(address):
         ip = ipaddress.ip_address(address)
         return ip.is_private and not ip.is_loopback and not ip.is_link_local
 
+    found, vpn = cards(), False
     for far in ("10.255.255.255", "192.0.2.1"):
         probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         try:
             probe.connect((far, 1))  # only asks which network card a packet would leave from; nothing is sent
             address = probe.getsockname()[0]
-            if at_home(address):
+            if (address, True) in found:  # with a VPN on, everything leaves through its tunnel, and a phone at home can't reach that
+                vpn = True
+            elif at_home(address):
                 return address
         except OSError:
             pass
         finally:
             probe.close()
+    if vpn:
+        return next((address for address, tunnel in found if not tunnel and at_home(address)), None)
     names = []
 
     def look_up():

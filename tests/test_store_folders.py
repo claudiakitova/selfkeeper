@@ -3,6 +3,7 @@ away, and one that can't be written. What macOS does is made up here; packaging/
 
     python -m unittest tests.test_store_folders
 """
+import importlib.util
 import os
 import sys
 import tempfile
@@ -317,6 +318,42 @@ class FullDisk(Folders):
             self.assertEqual(macstore.restore(), [str(now)])
             collect.state_file().write_text('{"permissions": {"/before": "MQ=="}}')
             self.start()
+
+
+@unittest.skipUnless(importlib.util.find_spec("PIL"), "needs Pillow")
+class Photos(unittest.TestCase):
+    def test_macos_gives_back_the_memory_of_each_photo(self):
+        """What macOS makes for a photo goes when a pool ends, and the threads the window's calls run in have none of their own."""
+        import io
+        from PIL import Image
+        jpeg, pools, made = io.BytesIO(), [], []
+        Image.new("RGB", (4, 4), "red").save(jpeg, "jpeg")
+
+        class Pool:
+            def __enter__(self):
+                pools.append(self)
+
+            def __exit__(self, *_):
+                pools.pop()
+
+        def makes(result):
+            def call(*_):
+                made.append(bool(pools))
+                return result
+            return call
+
+        quartz = types.SimpleNamespace(CGImageSourceCreateWithData=makes("source"), CGImageDestinationAddImage=makes(None), CGImageDestinationFinalize=makes(True),
+                                       CGImageSourceCopyPropertiesAtIndex=makes({"PixelWidth": 4, "PixelHeight": 4}), CGImageDestinationCreateWithData=makes("made"),
+                                       CGImageSourceCreateImageAtIndex=makes("image"), kCGImageDestinationLossyCompressionQuality="quality")
+        foundation = types.SimpleNamespace(NSData=types.SimpleNamespace(dataWithBytes_length_=makes(b"")), NSMutableData=types.SimpleNamespace(data=makes(jpeg.getvalue())))
+        Image.init()
+        with mock.patch.dict(sys.modules, Quartz=quartz, Foundation=foundation, objc=types.SimpleNamespace(autorelease_pool=Pool)), \
+                mock.patch.dict(Image.OPEN), mock.patch.dict(Image.EXTENSION), mock.patch.object(Image, "ID", list(Image.ID)):
+            macstore.read_heic()
+            picture = Image.open(io.BytesIO(b"\0\0\0\x18ftypheic" + b"\0" * 20))
+            picture.load()
+        self.assertEqual((picture.size, len(made)), ((4, 4), 8))
+        self.assertTrue(all(made), made)
 
 
 if __name__ == "__main__":

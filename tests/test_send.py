@@ -111,8 +111,8 @@ class Link(unittest.TestCase):
 
 
 class HomeAddress(unittest.TestCase):
-    def address(self, cards, names=()):
-        """home_address() when a packet to each far address would leave from this card (None: no way there)."""
+    def address(self, cards, names=(), all_cards=()):
+        """home_address() when a packet to each far address would leave from this card (None: no way there). all_cards: every card, and is it a tunnel?"""
         cards, asked = iter(cards), []
 
         class Probe:
@@ -135,12 +135,28 @@ class HomeAddress(unittest.TestCase):
                 time.sleep(names)
             return [(2, 1, 6, "", (name, 0)) for name in ([] if isinstance(names, float) else names)]
 
-        with mock.patch("socket.socket", Probe), mock.patch("socket.getaddrinfo", look_up):
+        with mock.patch("socket.socket", Probe), mock.patch("socket.getaddrinfo", look_up), mock.patch.object(send, "cards", lambda: list(all_cards)):
             return send.home_address(), len(asked)
 
     def test_the_card_says_it_without_a_lookup(self):
         self.assertEqual(self.address(["192.168.1.10"]), ("192.168.1.10", 0))
         self.assertEqual(self.address([None, "10.0.0.7"]), ("10.0.0.7", 0))
+
+    def test_a_vpn_is_not_the_home_network(self):
+        wifi, vpn, public = ("192.168.1.10", False), ("10.8.0.2", True), ("100.101.1.2", True)
+        for tunnel in (vpn, public):
+            for found in ([wifi, tunnel], [("127.0.0.1", False), ("169.254.3.4", False), tunnel, wifi]):
+                self.assertEqual(self.address([tunnel[0], tunnel[0]], all_cards=found), ("192.168.1.10", 0))
+        self.assertEqual(self.address([vpn[0], vpn[0]], all_cards=[vpn])[0], None)  # only the VPN: the phone can't reach that
+        self.assertEqual(self.address(["10.0.0.7"], all_cards=[("172.17.0.1", False), ("10.0.0.7", False)]), ("10.0.0.7", 0))  # no VPN: as always
+        self.assertEqual(self.address([None, None], all_cards=[("172.17.0.1", False)]), (None, 1))
+
+    def test_this_computers_cards(self):
+        found = send.cards()
+        if sys.platform in ("darwin", "linux"):
+            self.assertIn(("127.0.0.1", False), found)
+        else:
+            self.assertEqual(found, [])
 
     def test_names_are_the_last_way(self):
         self.assertEqual(self.address([None, None], ["127.0.1.1", "169.254.3.4", "192.168.7.2"]), ("192.168.7.2", 1))

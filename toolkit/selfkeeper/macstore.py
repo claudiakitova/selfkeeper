@@ -3,6 +3,7 @@ person chooses in the system's window. This remembers those folders for the next
 with Apple's own call, and reads iPhone photos (.heic) with macOS itself. Everywhere else, on() is False and none of this is used.
 """
 import base64
+import functools
 import hashlib
 import io
 import os
@@ -193,6 +194,7 @@ def in_mac_words(problem):
 
 def read_heic():
     """Teach Pillow to open .heic with macOS. The usual reader brings x265, whose license doesn't fit the App Store."""
+    import objc
     import Quartz
     from Foundation import NSData, NSMutableData
     from PIL import Image, ImageFile
@@ -200,9 +202,18 @@ def read_heic():
     def accept(start):
         return start[4:8] == b"ftyp" and start[8:12] in (b"heic", b"heix", b"hevc", b"hevx", b"heim", b"heis", b"mif1", b"msf1")
 
+    def pooled(call):
+        """What macOS makes for a photo goes when a pool ends. The threads that the window's calls run in have none of their own."""
+        @functools.wraps(call)
+        def inside(picture):
+            with objc.autorelease_pool():
+                return call(picture)
+        return inside
+
     class AppleHeic(ImageFile.ImageFile):
         format, format_description = "HEIF", "iPhone photo"
 
+        @pooled
         def _open(self):
             data = self.fp.read()
             self._source = Quartz.CGImageSourceCreateWithData(NSData.dataWithBytes_length_(data, len(data)), None)
@@ -228,6 +239,7 @@ def read_heic():
         def getexif(self):
             return self._found if getattr(self, "_found", None) is not None else super().getexif()
 
+        @pooled
         def load(self):
             if getattr(self, "_source", None) is not None:  # the pixels, only when they're asked for: dates need none
                 source, self._source = self._source, None
