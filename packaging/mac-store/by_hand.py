@@ -52,6 +52,19 @@ def say(text):
     print(f"{time.time() - started:5.1f}s  {text}", flush=True)
 
 
+def ready_safari():
+    """Safari on GitHub's macOS 26 draws no text without this setting (tools/safari/look.py), and only keeps it once it has run
+    and made its own settings folder. It changes nothing in Selfkeeper's window."""
+    name = "WebKitExperimentalUseGPUProcessForDOMRenderingEnabled"
+    subprocess.run(["open", "-g", "-a", "Safari"], check=True)
+    wait(lambda: safari() and attribute(safari(), "AXWindows"), "Safari's first window", 60)
+    time.sleep(2)
+    subprocess.run(["pkill", "-x", "Safari"], check=False)
+    wait(lambda: not safari(), "Safari to quit", 10)
+    subprocess.run(["defaults", "write", "com.apple.Safari", name, "-bool", "true"], check=True)
+    return subprocess.run(["defaults", "read", "com.apple.Safari", name], capture_output=True, text=True).stdout.strip() == "1"
+
+
 # ---------- the made-up home folder ----------
 
 def prepare():
@@ -59,8 +72,6 @@ def prepare():
     import encrypted_backup
     import test_collect as made_up
     PICTURES.mkdir(parents=True, exist_ok=True)
-    # Safari on GitHub's macOS 26 draws no text without this (tools/safari/look.py). It changes nothing in Selfkeeper's window.
-    subprocess.run(["defaults", "write", "com.apple.Safari", "WebKitExperimentalUseGPUProcessForDOMRenderingEnabled", "-bool", "true"], check=False)
     shutil.copytree(ROOT / "demo" / "exports", EXPORTS)
     EMPTY.mkdir()
     for number, photo in enumerate(sorted((ROOT / "faces").glob("*.jpg")) if (ROOT / "faces").is_dir() else [], 1):
@@ -196,6 +207,7 @@ def reopen():
     time.sleep(0.5)
 
 
+say(f"Safari is ready, with its setting for drawing: {ready_safari()}")
 kept = prepare()
 before_all = originals()
 say(f"screen {Quartz.CGDisplayPixelsWide(Quartz.CGMainDisplayID())} x {Quartz.CGDisplayPixelsHigh(Quartz.CGMainDisplayID())}, may use the mouse: {bool(AX.AXIsProcessTrusted())}")
@@ -612,10 +624,11 @@ def _():
     now = originals()
     same([name for name in before_all if now.get(name) != before_all[name]], [])
     chat = [f"{name.rsplit('/', 1)[1]} {(HOME / name).stat().st_size:,} bytes" for name in before_all if "/Messages/" in name]
-    new = [name for name in now if name not in before_all and not name.startswith("My exports/")]
-    if any(name.startswith("Library/Messages/chat.db") for name in new):
-        raise RuntimeError(f"new files next to the messages: {new}")
-    return f"{len(before_all)} files the same, among them {', '.join(chat)}" + (f"; new, from macOS itself: {new}" if new else "")
+    new = sorted({name.rsplit("/", 1)[0] for name in now if name not in before_all and not name.startswith("My exports/")})
+    beside = [name for name in now if name not in before_all and name.startswith("Library/Messages/chat.db")]
+    if beside:
+        raise RuntimeError(f"new files next to the messages: {beside}")
+    return f"{len(before_all)} files the same, among them {', '.join(chat)}" + (f"; new files from macOS itself in: {new}" if new else "")
 
 
 late = answer_question(ANSWER, 1)  # a question stays until it's answered, so one that came at any time is still there

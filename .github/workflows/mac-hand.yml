@@ -1,6 +1,6 @@
 name: mac-hand
 
-# Uses the newest App Store build of the Mac app by hand on macOS 15. The mac-store workflow does it on macOS 26.
+# Uses the newest App Store build of the Mac app by hand on each macOS that GitHub has and the app runs on.
 # GitHub has no macOS 14 anymore (packaging/mac-store/by_hand.py).
 on:
   push:
@@ -39,7 +39,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15]
+        os: [macos-26, macos-15]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     steps:
