@@ -9,8 +9,9 @@ import { whatChanged } from './changed.ts';
 import { inCare } from './chapters.ts';
 import { monthTitle } from './dates.ts';
 import { hurts } from './gentle.ts';
+import { goesWith } from './helps.ts';
 import { homeRuns, type Life, type MonthView, type Note } from './life.ts';
-import { wordsFrom } from './lead.ts';
+import { wordsFrom, type LeadLife } from './lead.ts';
 import { mineKey, said, saidUnder, type Mine } from './mine.ts';
 import { marksOf } from './mywords.ts';
 import { firstOf, wordOf } from './names.ts';
@@ -19,7 +20,7 @@ import { outOfTouch } from './people.ts';
 import type { FileLife } from './readers.ts';
 import { asPair, type Pair } from './twin.ts';
 import { undatedItems } from './undated.ts';
-import { moodMonths, ranked } from './well.ts';
+import { clearest, moodMonths, ranked, well, withMarks } from './well.ts';
 import { endingYear, kindYear } from './yearend.ts';
 
 export type OfferFrom = { life: Life; files: FileLife; notes: Note[]; mine: Mine; today: string };
@@ -109,8 +110,9 @@ function aboutPeople({ life, files, mine }: OfferFrom): Offer[] {
   ];
 }
 
-/** About me: counts and lines of mine. */
-function aboutMe({ life, files, mine }: OfferFrom): Offer[] {
+/** About me: counts and lines of mine, and what they help me choose. */
+function aboutMe({ life, files, mine, today }: OfferFrom): Offer[] {
+  const days = { months: life.months, mine, today } as LeadLife;
   const undated = (kind: 'show' | 'book') => undatedItems(files, mine).filter((item) => item.kind === kind).length;
   return [
     {
@@ -126,6 +128,15 @@ function aboutMe({ life, files, mine }: OfferFrom): Offer[] {
     { question: 'How many shows have I watched?', good: () => files.watched.size + undated('show') > 2 },
     { question: 'How many countries have I been to?', good: () => life.trips.length > 2 && !life.trips.some((trip) => inCare(mine, trip.start) || inCare(mine, trip.end)) },
     { question: 'Who am I?', good: () => saidUnder(mine, 'about:').length > 0 },
+    { question: 'Where should I go next?', good: () => life.trips.filter((trip) => trip.places.length && trip.start <= today && !inCare(mine, trip.start) && !inCare(mine, trip.end)).length > 2 },
+    { question: 'What helps me sleep?', good: () => !!goesWith('sleep', days)?.clear.length },
+    {
+      question: 'How can I have a better year?',
+      good: () => {
+        const found = well(files, life);
+        return !!found && (!!goesWith('mood', days)?.clear.length || !!clearest(withMarks(found, mine).sides));
+      },
+    },
   ];
 }
 

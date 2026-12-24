@@ -229,7 +229,7 @@ const short = (text: string) => (text.length <= LONG ? text : (/^.{40,}?[.!?…]
 
 // ---------- the answers ----------
 
-const answered = (say: string, from: Extract<Reply, { kind: 'answer' }>['from'], more: Partial<Extract<Reply, { kind: 'answer' }>> = {}): Reply => ({ kind: 'answer', say: say.trim(), from, lines: [], rest: [], sure: true, ...more });
+const answered = (say: string, from: Extract<Reply, { kind: 'answer' }>['from'], more: Partial<Extract<Reply, { kind: 'answer' }>> = {}): Reply => ({ kind: 'answer', say: say.trim(), from, lines: [], rest: [], sure: true, apart: true, ...more });
 const said_ = (parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(' ');
 
 /** "What should I do this weekend?", "I'm bored", «Чем заняться на выходных?»: what is written down for then, or how that day
