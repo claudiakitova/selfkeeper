@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Linking } from 'react-native';
 
 import { phoneRecords } from '../../modules/phone-records';
-import { ended, goesOn, halted, handedOver, KINDS, NO_ROAD, NO_ROADS, roadFrom, runOf, SHORTCUT, started, startLink, unfinished, wanted, type Back, type Kind, type Roads } from '../core/bring.ts';
+import { byItself, ended, goesOn, halted, handedOver, KINDS, NO_ROAD, NO_ROADS, roadFrom, runOf, SHORTCUT, started, startLink, unfinished, wanted, type Back, type Kind, type Roads } from '../core/bring.ts';
 import { addDays, localDay, pad } from '../core/dates.ts';
 import {
   calendarDays, calendarOn, calendarTogether, contactsKept, dayStart, dueSoon, healthDays, healthFrom, healthTogether, NO_HEALTH, remindersDone, remindersFrom, remindersTogether,
@@ -30,6 +30,8 @@ const FIRST = '2000-01-01'; // no calendar on a phone goes back further
 const LOOK = 3000; // milliseconds between looks into the folder where a shortcut leaves things
 const LOOKS = 40; // how often, after the app opened or a shortcut was started: two minutes
 const PAUSE = 2500; // between two pieces, long enough to read where it is and to stop it
+const WAIT = 15_000; // the longest a piece waits for the automation, which runs the shortcut too whenever the app opens
+const LEARN = 8000; // and the longest it waits, once, to find out whether there is one
 
 export type Phone = {
   /** whether this phone and this build can bring it at all */
@@ -114,6 +116,7 @@ export function usePhone() {
   const open = useRef(Infinity); // since when the app is on the screen
   const looks = useRef<ReturnType<typeof setInterval> | null>(null);
   const piece = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const automation = useRef<{ on: boolean | null; done: number }>({ on: null, done: 0 }); // null: not known yet; and when it was last through: my notes come last
 
   const inTurn = useCallback(<T,>(work: () => Promise<T>): Promise<T> => {
     const mine = turn.current.then(work);
@@ -253,6 +256,12 @@ export function usePhone() {
       if (forgotten() !== deleted) return;
       now.current.shortcuts = all;
     }
+    for (const { run } of runs) {
+      const { roads } = now.current.choices;
+      if (byItself(roads, run, open.current)) automation.current = { on: true, done: run.kind === 'notes' ? run.at! : automation.current.done };
+      // the piece I wait for was asked for days: a run that wasn't is another one
+      else if (run.kind && run.days === 0 && roads[run.kind].started) automation.current.on = true;
+    }
     const roads = runs.reduce((had, { run, read, n }) => handedOver(had, run, read, n, Date.now(), open.current), now.current.choices.roads);
     if (roads !== now.current.choices.roads) putRoads(roads);
     else if (!goesOn(roads)) setShortcuts(all);
@@ -282,7 +291,7 @@ export function usePhone() {
     putRoads(halted(now.current.choices.roads));
   }, [noPiece, putRoads]);
 
-  const bring = useCallback(
+  const run = useCallback(
     async (kind: Kind, back?: number) => {
       noPiece();
       const { roads } = now.current.choices;
@@ -292,20 +301,42 @@ export function usePhone() {
     },
     [look, noPiece, putRoads],
   );
+  const bring = useCallback(
+    (kind: Kind, back?: number) => {
+      const { roads } = now.current.choices;
+      if (roads.messages.own || roads.notes.own) automation.current.on = true;
+      return run(kind, back);
+    },
+    [run],
+  );
 
-  /** The next piece, after a moment. When I left the app meanwhile, it waits until I say so. */
+  /** The next piece, after a moment, and after the automation: the same shortcut doesn't run twice at once. The first time it
+   * waits to see whether there is one; one that didn't come in time isn't waited for again. When I left the app meanwhile,
+   * the piece waits until I say so. */
   const goOn = useCallback(
     (kind: Kind) => {
       noPiece();
       setComing(kind);
-      const due = Date.now() + PAUSE;
-      piece.current = setTimeout(() => {
-        const here = AppState.currentState === 'active' && Date.now() < due + 4 * PAUSE;
-        if (here && goesOn(now.current.choices.roads) === kind) void bring(kind);
-        else stopBringing();
-      }, PAUSE);
+      const home = Date.now();
+      const next = (after: number) => {
+        const due = Date.now() + after;
+        piece.current = setTimeout(() => {
+          const here = AppState.currentState === 'active' && Date.now() < due + 4 * PAUSE;
+          const since = Math.min(open.current, home); // it starts when the app opens, a little before I'm here
+          const { on, done } = automation.current;
+          if (!here || goesOn(now.current.choices.roads) !== kind) stopBringing();
+          else if (done < since && Date.now() < since + (on === null ? LEARN : on ? WAIT : 0)) {
+            void inTurn(() => readShortcuts().catch(() => undefined));
+            next(1000);
+          } else {
+            if (done < since) automation.current.on = false;
+            void run(kind);
+          }
+        }, after);
+      };
+      next(PAUSE);
     },
-    [bring, noPiece, stopBringing],
+    [inTurn, noPiece, readShortcuts, run, stopBringing],
   );
 
   /** Shortcuts came back: what it left is read first, and what it was started for and didn't leave went wrong. Then the next
@@ -442,6 +473,7 @@ export function usePhone() {
     past.current = '';
     if (looks.current) clearInterval(looks.current);
     noPiece();
+    automation.current = { on: null, done: 0 };
     setChoices(OFF);
     setHealth(NO_HEALTH);
     setEvents([]);

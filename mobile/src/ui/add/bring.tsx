@@ -193,7 +193,7 @@ function Pieces({ road, going }: { road: Road; going: () => void }) {
         <Bar done={part} total={1} track={c.card} />
       </View>
       <T kind="small">
-        {coming ? 'The next piece starts in a moment.' : road.started ? 'Shortcuts is finding the next piece. If nothing happens, I start it again.' : 'My phone finds about 500 messages at a time. Selfkeeper goes on from there, piece after piece, until all are in.'}
+        {coming ? 'The next piece starts in a few seconds.' : road.started ? 'Shortcuts is finding the next piece. If nothing happens, I start it again.' : 'My phone finds about 500 messages at a time. Selfkeeper goes on from there, piece after piece, until all are in.'}
       </T>
       {coming ? <Button title="Stop here" kind="outline" onPress={phone.stopBringing} /> : <Button title={road.started ? 'Start it again' : 'Go on'} kind={road.started ? 'outline' : 'primary'} onPress={going} />}
       {road.took > 5000 ? (
