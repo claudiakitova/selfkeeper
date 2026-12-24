@@ -6,6 +6,7 @@ import { aboutLines, bornYear, draftAbout, fileNotes, myPeopleList, type AboutLi
 import { answer, asking, outOfTouch, timesIn, type Answer, type Entry, type Marks } from './ask.ts';
 import { birthdayTold } from './answers.ts';
 import { aheadNow, keptSoFar, lookAtMonth, monthly, yearAhead, yearShown, type Ahead, type Ends, type Guess } from './ahead.ts';
+import { whatChanged } from './changed.ts';
 import { danger, hurtBy } from './danger.ts';
 import { daysWithSomething, dayView } from './day.ts';
 import { direct } from './direct.ts';
@@ -19,6 +20,7 @@ import { asMeant, namedPlainly, pointing } from './meant.ts';
 import type { Mine } from './mine.ts';
 import { marksOf, ownRecords, withOwn } from './mywords.ts';
 import { askLife } from './questions.ts';
+import { chatStarts } from './newer.ts';
 import type { FileLife } from './readers.ts';
 import { myMessages, wroteToMe, wroteToThem } from './said.ts';
 import { aboutSurprises, holdUp, surprises } from './surprise.ts';
@@ -112,6 +114,7 @@ export function lifeToAsk({ life, files, notes, mine, today, name, records, pair
     today,
     cut: ends ? cutOff(life.people, ends) : undefined,
     ends,
+    chatsFrom: chatStarts(files, life.people),
     people: life.people,
     months: life.months,
     homes: life.homes,
@@ -140,6 +143,11 @@ function newsOf(question: string, at: LeadLife, marks: Marks): string {
   if (!person || outOfTouch(marks, person) || !at.people.some(({ name, messages }) => name === person && messages > 0)) return question;
   return ru.isCyrillic(question) ? `Последнее сообщение от ${who}` : `What did ${who} write last?`;
 }
+
+/** "What did I achieve this year?", «Чего я добилась?»: what counts as an achievement isn't known here, so the time is told like any other. */
+const ACHIEVED = /(?<=^(?:(?:so|and|but|well)\s+)*what\s+)(?:did\s+(?:i|we)\s+(?:achieve|accomplish|get\s+done|get\s+accomplished)|have\s+(?:i|we)\s+(?:achieved|accomplished|gotten\s+done|got\s+done))(?!\p{L})/iu;
+const ACHIEVED_RU = /(?<=^(?:(?:а|и|ну)\s+)*)чего\s+(я\s+|мы\s+)?(?:доби|дости)(ла|лась|лся|лись|г|гла|гли)(?!\p{L})/iu;
+const achieved = (question: string) => question.replace(ACHIEVED, 'did I do').replace(ACHIEVED_RU, (_, who: string | undefined, end: string) => `Что ${who ?? 'я '}дела${/^(?:лся|г)$/u.test(end) ? 'л' : /ли/u.test(end) ? 'ли' : 'ла'}`);
 
 /** "What did I do in 2025?", «Что было прошлым летом?»: what that time was like, and then a line of mine from it, not that line alone. */
 const DID_THEN = /^(?:(?:so|and|but|well)\s+)*what\s+(?:did\s+(?:i|we)\s+do|have\s+(?:i|we)\s+(?:done|been\s+doing|been\s+up\s+to)|happened(?:\s+(?:to\s+me|in\s+my\s+life))?|was\s+(?:i|we)\s+(?:doing|up\s+to)|was\s+(?:going\s+on|important)|were\s+(?:the|my)\s+(?:highlights|(?:best|big)\s+(?:moments|parts|things)))\s+(?:of\s+)?(.+?)[\s?!.]*$/iu;
@@ -192,7 +200,7 @@ export async function firstAnswer(question: string, at: LeadLife, before?: strin
 
 async function answerTo(question: string, at: LeadLife, before?: string): Promise<{ meant: string; matches: Answer; reply: Reply }> {
   const marks = { ...marksOf(at.mine), cut: at.cut, missing: (russian: boolean) => elsewhere(at, russian) };
-  const typed = newsOf(direct(question), at, marks);
+  const typed = newsOf(achieved(direct(question)), at, marks);
   const meant = asMeant(before ? pointing(typed, about(before, at)) : typed, at.people, at.mine);
   const person = () => about(meant, at).person;
   const ahead = () => {
@@ -202,7 +210,7 @@ async function answerTo(question: string, at: LeadLife, before?: string): Promis
     return before?.kind === 'answer' ? before : guess;
   };
   // the note is called what I typed, not by the names in my chats
-  const reply = leadAtOnce(meant, at, marks) ?? reminder(question, at.today) ?? aboutSurprises(meant, at) ?? aboutDayToCome(meant, at, marks, person) ?? ahead() ?? aboutDay(meant, at, marks, person);
+  const reply = leadAtOnce(meant, at, marks) ?? reminder(question, at.today) ?? aboutSurprises(meant, at) ?? whatChanged(meant, at, marks) ?? aboutDayToCome(meant, at, marks, person) ?? ahead() ?? aboutDay(meant, at, marks, person);
   if (reply) return { meant, matches: { kind: 'nothing' }, reply };
   const matches = await answer(at.found, meant, undefined, Infinity, 30, at.today, marks);
   const said_ = lead(matches, meant, at, marks);

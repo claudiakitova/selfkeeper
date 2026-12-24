@@ -152,6 +152,22 @@ export function withoutArrived(marks: Record<string, SourceState>, files: FileLi
 const LATELY = 12; // months: where we wrote in the year before our last message is where we write
 const MAIN = 3; // times: beside a place with so many more messages, another one says little about whether we still write
 
+const WHOLE_CHAT = 39000; // messages: WhatsApp gives the last 40,000 of a chat, so a longer one starts somewhere in its middle
+
+/** From which day on my chats with someone are here, in every place where we write much: before it I may just have no copy. "" when a chat
+ * is here from its own beginning, as a WhatsApp chat is unless it is too long. */
+export function chatStarts({ held }: Pick<FileLife, 'held'>, known: { name: string; first: string }[]): (person: string) => string {
+  const firsts = new Map(known.map(({ name, first }) => [name, first]));
+  return (person) => {
+    const places = [...held].flatMap(([what, { first, people }]) => {
+      const n = CHATS.has(what) ? people.get(person)?.[1] : undefined;
+      return n ? [{ n, first: what !== 'WhatsApp chats' ? first : n >= WHOLE_CHAT ? (firsts.get(person) ?? '') : '' }] : [];
+    });
+    const most = Math.max(0, ...places.map(({ n }) => n));
+    return places.filter(({ n }) => n * MAIN >= most).reduce((day, { first }) => later(day, first), '');
+  };
+}
+
 /**
  * How far my chats go with each person: until this day I would know of a message, after it I can't. Someone I write with
  * in two places alike is known only as far as the copy that ends sooner; a place we left years ago, or one with a few

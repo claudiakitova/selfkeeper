@@ -49,6 +49,8 @@ export type LeadLife = {
   cut?: (name: string) => boolean;
   /** how far my chats go with each person, and whose go on where I have no copy of them (newer.ts: chatEnds) */
   ends?: Ends;
+  /** from which day on my chats with someone are here (newer.ts: chatStarts) */
+  chatsFrom?: (name: string) => string;
   /** the months of my life, for who my people are (about.ts: myPeopleList) */
   months?: Life['months'];
   homes?: Life['homes'];

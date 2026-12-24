@@ -544,7 +544,7 @@ const dateSaid = (day: string, russian: boolean) => (russian ? ru.date(when(day)
 /** A second sentence about the same day doesn't say its date again. */
 const sayAgain = (say: string, date: string, russian: boolean) => (russian ? say.replace(`${date}, `, 'В тот день ') : say.replace(`On ${date} `, 'That day ').replace(`On ${date}, `, 'That day '));
 const stop = (text: string) => (/[.!?…](?:[”»"])?$/u.test(text) ? text : `${text}.`);
-const upper = (text: string) => `${text.slice(0, 1).toUpperCase()}${text.slice(1)}`;
+export const upper = (text: string) => `${text.slice(0, 1).toUpperCase()}${text.slice(1)}`;
 
 /** One day in a sentence or two, and the line it was told with. */
 function told(one: Holds, life: LeadLife, russian: boolean): { say: string; used: Entry | null } {
@@ -769,10 +769,10 @@ function dailyAsked(said: string, life: LeadLife): Daily | null {
 const noHours = (kind: Daily, russian: boolean) =>
   kind === 'steps' ? (russian ? 'Шаги здесь посчитаны по дням, без времени.' : 'My steps are counted by the day here, without the hour.')
     : russian ? 'Сон записан здесь как число часов за ночь, без времени начала и конца.' : 'My sleep is kept here as hours a night, without the time I went to bed or woke up.';
-const timeSlept = (minutes: number, russian: boolean) => (russian ? `${Math.floor(minutes / 60)} ч ${minutes % 60} мин` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`);
+export const timeSlept = (minutes: number, russian: boolean) => (russian ? `${Math.floor(minutes / 60)} ч ${minutes % 60} мин` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`);
 const amountOf = (kind: Daily, n: number, russian: boolean) => (kind === 'sleep' ? timeSlept(n, russian) : russian ? ru.thousandsRu(n) : thousands(n));
 const dailyOf = (life: LeadLife, kind: Daily, day: string): number | null => life.months?.get(day.slice(0, 7))?.[kind].get(day) ?? null;
-const mean = (values: number[]) => Math.floor(values.reduce((sum, n) => sum + n, 0) / values.length);
+export const mean = (values: number[]) => Math.floor(values.reduce((sum, n) => sum + n, 0) / values.length);
 /** "Did I walk more today than yesterday?", "Did I sleep better this week than last week?": both numbers, the later time first. Null when the question
  * names only one time, or one of them has none. */
 function sideBySide(kind: Daily, asked: DayAsked, life: LeadLife, russian: boolean): Reply | null {
@@ -943,7 +943,7 @@ function bestDay(question: string, said: string, life: LeadLife, marks: Marks, r
 }
 
 /** How far apart two averages are, in standard errors: under 2 the days could differ by chance alone. */
-function apart(a: number[], b: number[]): number {
+export function apart(a: number[], b: number[]): number {
   const [x, y] = [a, b].map((values) => {
     const middle = values.reduce((sum, n) => sum + n, 0) / values.length;
     return { middle, spread: values.reduce((sum, n) => sum + (n - middle) ** 2, 0) / Math.max(1, values.length - 1) / values.length };
