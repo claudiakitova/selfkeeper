@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { goingOn, typedOut } from '../src/core/hasty.ts';
+import { begins, goingOn, typedOut } from '../src/core/hasty.ts';
 
 const PEOPLE = [{ name: 'Anna Berg' }, { name: 'Leo Hart' }, { name: 'Mom' }, { name: 'James Lind' }, { name: 'Til Weber' }];
 const said = (question: string) => typedOut(question, PEOPLE);
@@ -52,4 +52,21 @@ test('"And in June?" after a question about a year to come is about that June', 
   ]) assert.equal(goingOn(typed, 2027), written, typed);
   for (const typed of ['And in June?', 'А летом?']) assert.equal(goingOn(typed, null), typed); // after a question about my past
   for (const typed of ['What did I do in June?', 'And Leo?', 'Where was I in March?', 'А мама?', 'A march in June']) assert.equal(goingOn(typed, 2027), typed);
+});
+
+test('something about to begin, said and not asked, gets how it went last time', () => {
+  assert.equal(begins("I'm scared of my new job"), 'How will my new job go?');
+  assert.equal(begins('I start a new job on Monday!'), 'How will a new job go?');
+  assert.equal(begins("We're moving to Lisbon in March"), 'How will moving go?');
+  assert.equal(begins('im nervous about the move'), 'How will the move go?');
+  assert.equal(begins("I'm adopting a cat tomorrow"), 'How will getting a cat go?');
+  assert.equal(begins('Боюсь переезда'), 'Как пройдёт переезд?');
+  assert.equal(begins('Я выхожу на новую работу'), 'Как пойдёт новая работа?');
+  for (const other of ["I'm scared", "I'm scared of dying", "I'm worried about Grandpa", "I'm moving on", 'When did I start my new job?', 'I got a new phone', 'Боюсь темноты', 'Мне страшно']) assert.equal(begins(other), null, other);
+});
+
+test('how long ago someone died, however it is asked', () => {
+  for (const question of ['How long since Grandma died?', 'How long has it been since Grandma passed away?', 'How many years since Grandma died']) assert.equal(said(question), 'How long ago did Grandma die?', question);
+  assert.equal(said('Сколько лет назад умер дедушка?'), 'Когда умер дедушка?');
+  assert.equal(said('How long since I moved?'), 'How long since I moved?');
 });

@@ -78,7 +78,7 @@ test('nothing of what is over, and nobody I keep out', async () => {
 test("how long until an anniversary, how long we have been together, and one person's birthday in a year", async () => {
   assert.equal(said(await ask('How many days until our anniversary?')), "80 days until it's six years since I met Leo, Sunday, March 14, 2027.");
   assert.equal(said(await ask('Сколько дней до нашей годовщины?')), '80 дней. 14 марта будет 6 лет: «Met Leo».');
-  for (const question of ['how long have we been together', 'How long have Leo and I been together?']) assert.equal(said(await ask(question)), LEO, question);
+  for (const question of ['how long have we been together', 'How long have Leo and I been together?']) assert.equal(said(await ask(question)), "Five years and nine months, since March 14, 2021. That is since I met Leo: when we got together isn't written here.", question);
   assert.match(said(await ask('How long have Anna and I been together?')), /^The first message between Anna Berg and me here is from /);
   assert.equal(said(await ask("What day is Grandpa's birthday next year?")), 'Grandpa turns 94 on Friday, June 18, 2027.');
   assert.equal(said(await ask("What day of the week is Anna's birthday in 2027?")), "Anna's birthday is on Saturday, March 13, 2027.");
@@ -92,4 +92,8 @@ test('questions typed in a hurry', async () => {
   assert.equal(said(await ask('whens gramps bday')), "Grandpa's birthday is on June 18, from my notes.");
   assert.equal(said(await ask('how many days till moms bday')), "136 days until Mom's birthday, Sunday, May 9, 2027.");
   assert.equal(said(await ask('whens the last time i talked to daniel')), 'The last message between Daniel Ross and me was on Jun 25, 2024.');
+  // said, not asked, and a loss that isn't written down
+  assert.match(said(await ask("I'm scared of my new job")), /^Last time, in June 2024, the first month was one of my best\./);
+  assert.match(said(await ask("I'm adopting a cat tomorrow")), /Brought Pixel home/);
+  assert.equal(said(await ask('How long since Grandma died?')), '? Nothing here says that Grandma passed away.');
 });

@@ -38,9 +38,13 @@ const DOING = /^\s*what\s+(?:am|are)\s+(i|we)\s+doing\s+(?=(?:on|for|at|over)\s+
 /** "Remind me about Grandpa's birthday" asks when it is. */
 const REMIND = /^\s*(?:(?:can|could) you )?(?:please )?remind me (?:about|of) (?=(?:my |our )?[\p{L}'’ ]*\b(?:birthday|anniversary)\W*$)/iu;
 
+/** "How long since Grandma died?" asks how long ago it was. */
+const SINCE_A_DEATH = /^\s*how (?:long|many (?:days|weeks|months|years))(?: (?:has it been|is it|it's been|it has been))? since ((?:my |our )?[\p{L}'’ -]+?) (?:has )?(?:died|passed away|passed)\W*$/iu;
+const SINCE_A_DEATH_RU = /^\s*сколько (?:лет|месяцев|дней|времени) (?:назад|прошло с тех пор,? как) (?:не стало|умерл?а?|скончал[а-яё]*) (\p{L}[\p{L} -]*?)[^\p{L}\p{N}]*$/iu;
+
 /** `people` are the names in my chats: someone called Til or Wen stays who they are. */
 export function typedOut(question: string, people: { name: string }[]): string {
-  if (!/[a-z]/iu.test(question)) return question;
+  if (!/[a-z]/iu.test(question)) return question.replace(SINCE_A_DEATH_RU, 'Когда умер $1?');
   const names = new Set(people.flatMap(({ name }) => name.toLowerCase().split(/[^\p{L}\p{N}]+/u)));
   const known = (word: string) => names.has(word.toLowerCase()) || FAMILY.has(word.toLowerCase());
   const written = question.replace(WORD, (word) => {
@@ -50,7 +54,30 @@ export function typedOut(question: string, people: { name: string }[]): string {
   });
   return written.replace(NEW_YEARS, "new year's").replace(OWNERS, (word) => owned(word, names)).replace(KIN_BIRTHDAY, "$1's").replace(REMIND, 'When is ')
     .replace(BARE, (all, _mine, first, last) => (known(first) && (!last || known(last)) ? `When is ${all.trim().replace(/\W+$/u, '')}?` : all)).replace(MONTHS_BIRTHDAYS, 'Whose birthday is $1?')
-    .replace(LAST_IN, 'When did I last go to ').replace(DOING, 'What will $1 do ');
+    .replace(LAST_IN, 'When did I last go to ').replace(DOING, 'What will $1 do ')
+    .replace(SINCE_A_DEATH, 'How long ago did $1 die?');
+}
+
+const LATER = "(?: (?:(?:on|in|at|from|this|next|after|before|with|to|out) .+|out|in|tomorrow|today|tonight|soon|again|now))*";
+const THING = '(?:(?:my|the|a|an|our|this) )?(?:(?:new|next|first|second|big|another) )*(?:job|role|position|move|moving|flat|apartment|house|trip|flight|class|course|school|cat|dog|puppy|kitten|pet)';
+const OFTEN = '(?:(?:so|really|very|a bit|a little|kind of|pretty|super|quite|still|also|just|finally|actually) )*';
+/** Said, not asked, about something that is about to begin: "I'm nervous about my new job", "We're moving in March". */
+const BEGINS = [
+  new RegExp(`^(?:i'm|i am|i feel|i'm feeling|we're|we are) ${OFTEN}(?:scared|afraid|nervous|worried|anxious|excited|stressed|terrified|unsure|not sure|not ready)(?: out)? (?:about|of|for|to) (?:(?:start|starting|begin|get|getting|having) )?(${THING})${LATER}$`, 'u'),
+  new RegExp(`^(?:(?:i'm|i am|we're|we are) ${OFTEN}(?:about to |going to )?(?:start|get|begin|adopt|starting|getting|beginning|adopting|taking)|(?:i|we) ${OFTEN}(?:start|begin|get|will start|got|have|found)) ((?:a|an|my|our|another) (?:(?:new|next|first|second|big|another) )*(?:job|role|position|flat|apartment|house|class|course|cat|dog|puppy|kitten|pet))${LATER}$`, 'u'),
+  new RegExp(`^(?:i'm|i am|we're|we are) ${OFTEN}(?:about to move|going to move|(moving))${LATER}$`, 'u'),
+];
+const BEGINS_RU = /^(?:(?:я|мы|мне|очень|так|немного|сильно|скоро|завтра|опять|снова) )*(?:боюсь|волнуюсь|переживаю|нервничаю|страшно|выхожу|начинаю|устроил[а-яё]*|нашл?а|переезжа(?:ю|ем))(?![а-яё])/u;
+/** The question such words ask: "How will my new job go?", or null. */
+export function begins(said: string): string | null {
+  const text = said.toLowerCase().replace(/[’‘`]/gu, "'").replace(/ё/gu, 'е').replace(/^\s+|[\s.!…]+$/gu, '').replace(/^im /u, "i'm ");
+  if (/[?]/u.test(said)) return null;
+  for (const each of BEGINS) {
+    const found = each.exec(text);
+    if (found) return `How will ${/\b(?:cat|dog|puppy|kitten|pet)$/u.test(found[1] ?? '') ? 'getting ' : ''}${found[1] ?? 'moving'} go?`;
+  }
+  if (!BEGINS_RU.test(text)) return null;
+  return /переез/u.test(text) ? 'Как пройдёт переезд?' : /нов[а-яё]+ (?:работ|долж)/u.test(text) ? 'Как пойдёт новая работа?' : null;
 }
 
 const MONTHS = 'january|february|march|april|may|june|july|august|september|october|november|december';

@@ -40,7 +40,7 @@ import type { ToldHome } from './places.ts';
 import type { Pair } from './twin.ts';
 import { aboutUsual } from './usual.ts';
 import { well, withMarks, type Well } from './well.ts';
-import { goingOn, typedOut } from './hasty.ts';
+import { begins, goingOn, typedOut } from './hasty.ts';
 import * as ru from './words.ts';
 
 export type Asks = {
@@ -330,6 +330,13 @@ export async function firstAnswer(question: string, at: LeadLife, before?: strin
   return { meant: question, matches: { kind: 'nothing' }, reply: heavyDay(question, at, marksOf(at.mine), about(question, at).person) };
 }
 
+/** "I'm nervous about my new job" gets how it went last time, when there was one. */
+function howItBegan(said: string, at: LeadLife, marks: Marks): Reply | null {
+  const asked = begins(said);
+  const reply = asked ? aboutAgain(asked, at, marks) : null;
+  return reply?.kind === 'answer' ? reply : null;
+}
+
 async function answerTo(question: string, at: LeadLife, before?: string): Promise<{ meant: string; matches: Answer; reply: Reply }> {
   const marks = { ...marksOf(at.mine), cut: at.cut, missing: (russian: boolean) => elsewhere(at, russian) };
   const typed = newsOf(achieved(direct(goingOn(typedOut(question, at.people), before ? yearToCome(before, at) : null)), at), at, marks);
@@ -342,7 +349,7 @@ async function answerTo(question: string, at: LeadLife, before?: string): Promis
     return before?.kind === 'answer' ? before : said;
   };
   // the note is called what I typed, not by the names in my chats
-  const reply = leadAtOnce(meant, at, marks) ?? aboutOccasions(meant, at, person) ?? aboutHowLong(question, meant, at, marks) ?? aboutBirthday(meant, at, marks, person) ?? aboutAgain(meant, at, marks) ?? aboutPlans(meant, at, marks, person) ?? aboutSelf(meant, at, marks, person) ?? aboutDark(meant, at, marks) ?? (person() ? null : whoIsHe(meant)) ?? aboutUsual(meant, at, marks) ?? reminder(question, at.today) ?? aboutSurprises(meant, at) ?? whatChanged(meant, at, marks) ?? theirAge(meant, at, marks, person) ?? aboutDayToCome(meant, at, marks, person) ?? ahead() ?? aboutDay(meant, at, marks, person);
+  const reply = leadAtOnce(meant, at, marks) ?? aboutHowLong(typedOut(question, at.people), meant, at, marks) ?? aboutOccasions(meant, at, person) ?? aboutBirthday(meant, at, marks, person) ?? aboutAgain(meant, at, marks) ?? howItBegan(meant, at, marks) ?? aboutPlans(meant, at, marks, person) ?? aboutSelf(meant, at, marks, person) ?? aboutDark(meant, at, marks) ?? (person() ? null : whoIsHe(meant)) ?? aboutUsual(meant, at, marks) ?? reminder(question, at.today) ?? aboutSurprises(meant, at) ?? whatChanged(meant, at, marks) ?? theirAge(meant, at, marks, person) ?? aboutDayToCome(meant, at, marks, person) ?? ahead() ?? aboutDay(meant, at, marks, person);
   if (reply) return { meant, matches: { kind: 'nothing' }, reply };
   const matches = await answer(at.found, meant, undefined, Infinity, 30, at.today, marks);
   const said_ = lead(matches, meant, at, marks);

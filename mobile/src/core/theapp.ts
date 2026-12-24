@@ -145,10 +145,12 @@ const ADD_DATE = whole(
   "(?:(?:how|where) (?:do|can|could|to|should)(?: (?:i|we))?|can i|i want to) ?(?:add|enter|put in|put|write down|write|save|set|type in|type|note down)(?: (?:a|an|the|my|our|another|new|more|someone's|somebody's|people's|\\p{L}+'s))* (?:birthdays?|anniversar(?:y|ies)|dates?)(?: (?:to|in|on|into) .+)?",
   '(?:(?:как|где|куда|можно|можно ли|хочу) )?(?:мне )?(?:добавить|записать|внести|вписать|указать)(?: (?:чей то|свой|мой|еще один))? (?:день рождения|дни рождения|дату|даты|годовщину)(?: \\p{L}+)?',
 );
+/** Reminded of a date, not to do something ("remind me to call Leo" is a plan), and not of what was ("about our trip"). */
+const OF_DATES = "(?:about|of|on|before|when|for) (?:.+ )?(?:birthdays?|dates?|anniversary|anniversaries|events?|holidays?|appointments?|something|things?|anything)(?: .+)?";
 /** "Can you remind me?", "Do you send notifications?" */
 const REMINDS = whole(
-  '(?:can|could|will|would|do|does) (?:you|it|selfkeeper|this app|the app) (?:please |also |ever )*(?:(?:remind|notify|alert) me|send(?: me)? (?:any )?(?:reminders?|notifications?|alerts?))(?: .+)?', 'are there (?:any )?(?:reminders|notifications|alerts)(?: here)?',
-  '(?:(?:ты|можешь|можешь ли|умеешь|будешь|selfkeeper|приложение) )+(?:мне )?(?:напоминать|напомнить|напоминаешь|напоминает|присылать уведомления|присылаешь уведомления)(?: .+)?', '(?:есть|есть ли) (?:(?:тут|здесь) )?(?:напоминания|уведомления)',
+  `(?:can|could|will|would|do|does) (?:you|it|selfkeeper|this app|the app) (?:please |also |ever )*(?:(?:remind|notify|alert) me(?: ${OF_DATES})?|send(?: me)? (?:any )?(?:reminders?|notifications?|alerts?)(?: .+)?)`, 'are there (?:any )?(?:reminders|notifications|alerts)(?: here)?',
+  '(?:(?:ты|можешь|можешь ли|умеешь|будешь|selfkeeper|приложение) )+(?:мне )?(?:(?:напоминать|напомнить|напоминаешь|напоминает)(?: (?:мне )?(?:о|об|про) (?:дн(?:е|ях|и|ень) рождени[яй]|дат\\p{L}*|годовщин\\p{L}*|праздник\\p{L}*))?|присылать уведомления|присылаешь уведомления)', '(?:есть|есть ли) (?:(?:тут|здесь) )?(?:напоминания|уведомления)',
 );
 
 const DELETE = whole(
