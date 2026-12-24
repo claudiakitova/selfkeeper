@@ -301,7 +301,7 @@ class CollectApi:
         state = collect.load_state()
         folder, away = state.get("folder"), None
         if folder and macstore.on():  # one that can't be opened now is still the person's folder: the window says so
-            now = macstore.reach(folder)
+            now = macstore.reach(folder, mount=False)
             folder, away = now or folder, None if now else self._away(folder)
         elif folder and not Path(folder).is_dir():
             folder = None
@@ -351,7 +351,7 @@ class CollectApi:
     def downloads_waiting(self):
         collect, _ = self._modules()
         also = macstore.on() and collect.load_state().get("also")
-        away = also and not macstore.reach(also)  # then Downloads is still looked at
+        away = also and not macstore.reach(also, mount=False)  # then Downloads is still looked at
         try:
             return {"items": [dict(item, size=collect.size_text(item["size"])) for item in collect.waiting(collect.downloads_folder() if away else None)],
                     "away": f"The other folder you chose can't be opened now: {also}. If it's on a drive, connect the drive" if away else None}

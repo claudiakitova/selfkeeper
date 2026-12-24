@@ -69,18 +69,19 @@ def look(wait=False):
     from selfkeeper import app, collect, macstore, send
     app.show_page = lambda address: None
     said = {"sandbox": macstore.on(), "missing": {folder: macstore.missing(folder) for folder in collect.load_state().get("permissions", {})},
-            "no_mounting": resolved(1 << 10 | 1 << 8 | 1 << 9), "usual": resolved(1 << 10), "volumes": sorted(os.listdir("/Volumes"))}
+            "found": resolved(1 << 10 | 1 << 8 | 1 << 9)}
     start = time.monotonic()
     app.store_start()
     api = app.Api()
     state = api.collect_state()
     said.update(started=round(time.monotonic() - start, 2), folder=state["folder"], away=state["away"], also=api.downloads_waiting().get("away"),
+                volumes=sorted(os.listdir("/Volumes")), pressed=api.reach_folder(state["folder"] or "/nothing"), took=round(time.monotonic() - start, 2),
                 permissions=sorted(collect.load_state().get("permissions", {})), backups=api.iphone_backups(),
                 page=api.page_folder(state["folder"] or "/nothing") if collect.load_state().get("page_folder") else None,
                 names=[path.name for path in collect.data_folder().glob("faces-*")], cards=send.cards(), home=send.home_address())
     if state["folder"]:
         said["names_found"] = macstore.faces_file(state["folder"]).is_file()
-        if not state["away"]:
+        if "folder" in said["pressed"]:
             said["made"] = api.make_page(state["folder"], "")
     tell(**said)
     if wait:  # the app stays open, and the drive comes back
@@ -187,21 +188,22 @@ def folders(person):
     drive(False)
     gone = person.start(args=["look"])
     print("--- the drive is off, its image is still there\n", json.dumps(gone, indent=1))
-    print("mounted by the app itself:", os.path.ismount("/Volumes/T7"))
+    person.check("the start doesn't mount it", gone.get("volumes") == ["Macintosh HD"] and "can't be opened now" in str(gone.get("away")), gone.get("volumes"))
+    person.check("a button does", gone.get("pressed") == {"folder": "/Volumes/T7/exports"} and "out" in (gone.get("made") or {}), gone.get("pressed"))
     if os.path.ismount("/Volumes/T7"):
         drive(False)
-    os.rename("t7.sparseimage", "elsewhere.sparseimage")
+    os.chmod("t7.sparseimage", 0)  # now it's like a real drive: macOS can't bring it back
     gone = person.start(args=["look"])
-    print("--- the drive is off and can't be found\n", json.dumps(gone, indent=1))
+    print("--- the drive is off, and macOS can't bring it back\n", json.dumps(gone, indent=1))
     person.check("a drive that's off is said", "can't be opened now" in str(gone.get("away")) and gone.get("folder") == "/Volumes/T7/exports")
     person.check("so are the page's folder, the second place and the backups", all("now" in str(gone.get(key)) for key in ("page", "also", "backups")))
     person.check("every permission is kept", len(gone.get("permissions", [])) == 4)
-    person.check("it starts fast without the drive", gone.get("started", 99) < 5, gone.get("started"))
+    person.check("it starts fast without the drive", gone.get("started", 99) < 3, [gone.get("started"), gone.get("took")])
 
     run = person.start(args=["wait"], wait=False)
     person.until_seen()
     person.seen.unlink(missing_ok=True)
-    os.rename("elsewhere.sparseimage", "t7.sparseimage")
+    os.chmod("t7.sparseimage", 0o600)
     drive(True)
     back = person.said(run)
     print("--- the drive came back while the app was open\n", json.dumps(back, indent=1))
@@ -228,7 +230,7 @@ def trash(person):
             os.rename(home / name, Path.home() / ".Trash" / f"{name} {number}")
     said = person.start(args=["look"])
     print("--- in the Trash\n", json.dumps(said, indent=1))
-    person.check("macOS does find it in the Trash", ".Trash" in str(said.get("usual")), said.get("usual"))
+    person.check("macOS does find it in the Trash", ".Trash" in str(said.get("found")), said.get("found"))
     person.check("a folder in the Trash isn't used", said.get("folder") is None and said.get("away") is None and said.get("page") is None)
 
 

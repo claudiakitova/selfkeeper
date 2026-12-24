@@ -16,6 +16,7 @@ except ImportError:  # run as a script from this folder
     import collect
 
 KEEP, OPEN = 1 << 11, 1 << 10  # NSURLBookmarkCreationWithSecurityScope, NSURLBookmarkResolutionWithSecurityScope
+QUIETLY = 1 << 8 | 1 << 9  # NSURLBookmarkResolutionWithoutUI, NSURLBookmarkResolutionWithoutMounting
 CHOSEN = ("folder", "also", "page_folder", "backups_folder")  # the folders Selfkeeper goes back to, by their names in its settings
 TRASH = {".Trash", ".Trashes"}  # on the Mac's own disk and in iCloud Drive, and on other drives
 
@@ -69,9 +70,10 @@ def missing(folder):
         return False
 
 
-def restore(only=None):
+def restore(only=None, mount=False):
     """At the start: open the folders chosen before, or only this one. One that was moved is found where it is now. One that
-    can't be found keeps its permission, because its drive may be connected later. One in the Trash was thrown away: it's forgotten."""
+    can't be found keeps its permission, because its drive may be connected later. One in the Trash was thrown away: it's forgotten.
+    With mount, macOS connects a disk image or a server that a folder is on. That can take long, and nobody wants it by itself."""
     from Foundation import NSURL, NSData
     before = collect.load_state()
     state, kept, opened = dict(before), {}, []
@@ -81,7 +83,7 @@ def restore(only=None):
             try:
                 raw = base64.b64decode(mark)
                 url, _, _ = NSURL.URLByResolvingBookmarkData_options_relativeToURL_bookmarkDataIsStale_error_(
-                    NSData.dataWithBytes_length_(raw, len(raw)), OPEN, None, None, None)
+                    NSData.dataWithBytes_length_(raw, len(raw)), OPEN if mount else OPEN | QUIETLY, None, None, None)
             except ValueError:
                 pass
         if url is None or not url.startAccessingSecurityScopedResource():
@@ -112,12 +114,12 @@ def listed(folder):
         return False
 
 
-def reach(folder):
+def reach(folder, mount=True):
     """Where this chosen folder is now, or None when it can't be opened. Tries its permission again, so connecting its drive is enough."""
     if listed(folder):
         return str(folder)
     if str(folder) in collect.load_state().get("permissions", {}):
-        return next((now for now in restore(folder) if listed(now)), None)
+        return next((now for now in restore(folder, mount) if listed(now)), None)
     return None
 
 

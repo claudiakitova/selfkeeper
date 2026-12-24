@@ -18,6 +18,7 @@ from test_store_window import Window  # noqa: E402
 
 macstore, collect = app.macstore, app.macstore.collect
 SCANDIR = os.scandir
+NOT_MOUNTING = 1 << 9  # NSURLBookmarkResolutionWithoutMounting
 DAY = "date,title,note\n2024-05-01,Met Irene,In Lisbon\n"
 
 
@@ -25,7 +26,7 @@ class Mac:
     """macOS's part: a bookmark finds a folder by what it is, not by its name, and a sandboxed app opens nothing without one."""
 
     def __init__(self, home):
-        self.home, self.open, self.refuses = home, set(), False
+        self.home, self.open, self.refuses, self.image = home, set(), False, None
         mac = self
 
         class NSURL:
@@ -43,7 +44,10 @@ class Mac:
                 return (None, "The volume is read only") if mac.refuses else (str(os.stat(self.place).st_ino).encode(), None)
 
             @staticmethod
-            def URLByResolvingBookmarkData_options_relativeToURL_bookmarkDataIsStale_error_(mark, *_):
+            def URLByResolvingBookmarkData_options_relativeToURL_bookmarkDataIsStale_error_(mark, options, *_):
+                if mac.image and not options & NOT_MOUNTING:  # macOS connects a disk image or a server by itself then
+                    mac.image()
+                    mac.image = None
                 look = [mac.home]
                 for top in look:
                     for item in SCANDIR(top):
@@ -163,6 +167,16 @@ class Drive(Folders):
         self.plug_in()
         self.assertEqual(api.reach_folder(str(self.exports)), {"folder": str(self.exports)})
         self.assertIsNone(api.collect_state()["away"])
+
+    def test_a_disk_image_or_a_server_is_connected_only_when_a_button_is_pressed(self):
+        self.chosen(folder=self.exports, also=self.page)
+        self.unplug()
+        self.mac.image = self.plug_in
+        api = self.start()
+        self.assertIsNotNone(api.collect_state()["away"])
+        self.assertIsNotNone(api.downloads_waiting()["away"])  # it looks every 15 seconds, also after someone ejected the image
+        self.assertFalse(self.drive.exists())
+        self.assertEqual(api.reach_folder(str(self.exports)), {"folder": str(self.exports)})
 
     def test_the_same_drive_under_another_name(self):
         self.chosen(folder=self.exports)
