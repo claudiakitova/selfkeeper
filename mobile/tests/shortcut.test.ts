@@ -141,6 +141,16 @@ test('a group stays one when only one of them wrote, and a friend is never taken
   assert.deepEqual(rows.map(({ name, group, rows }) => [name, group, rows.map(({ mine }) => mine)]), [['Leo’s band', true, [false, false, true]], ['Sofia Lind', false, [false]]]);
 });
 
+test('a heart on a message is no message', () => {
+  const day = '2026-12-20';
+  const all: Handed[] = [
+    [at(day, '10:00'), 'Anna Berg', 'Anna Berg', 'See you at 7'], [at(day, '10:01'), 'Anna Berg', '', 'Loved “See you at 7”'],
+    [at(day, '10:02'), 'Anna Berg', 'Anna Berg', 'Reacted 😂 to “Bring the cat\nand the dog”'], [at(day, '10:03'), 'Anna Berg', '', 'Removed a heart from “See you at 7”'],
+    [at(day, '10:04'), 'Anna Berg', '', 'Liked the soup a lot, thank you'], [at(day, '10:05'), 'Anna Berg', '', 'Loved it'],
+  ];
+  assert.deepEqual(handedChats(all, new Set())[0].rows.map(({ text }) => text), ['See you at 7', 'Liked the soup a lot, thank you', 'Loved it']);
+});
+
 test('numbers and addresses, however they are written, are no names', () => {
   const day = '2026-12-20';
   const all: Handed[] = [

@@ -214,9 +214,13 @@ export function handedChats(messages: Handed[], me: ReadonlySet<string>): Chat[]
   return chats;
 }
 
+// a heart on a message comes as a message of its own, with the whole one in it: nobody wrote that (as in selfkeeper.py)
+const REACTION = /^(?:(?:Loved|Liked|Disliked|Laughed at|Emphasized|Questioned|Reacted \S+ to) “[^]*”|(?:Removed an? .+ from) “[^]*”)$/;
+
 function chatsOf(messages: Handed[], me: ReadonlySet<string>): Chat[] {
   const chats = new Map<string, Handed[]>();
   for (const [at, chat, from, text] of messages) {
+    if (REACTION.test(text)) continue;
     const one: Handed = [at, called(chat), called(from), text]; // what was kept before the marks were taken off has them still
     const key = handleKey(one[1]) ?? casefold(one[1]);
     const list = chats.get(key);
