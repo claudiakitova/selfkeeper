@@ -165,9 +165,13 @@ class Person:
 
 def drive(on):
     start = time.monotonic()
-    subprocess.run(["hdiutil", *(["attach", "-quiet", "t7.sparseimage"] if on else ["detach", "-quiet", "-force", "/Volumes/T7"])], check=True)
+    done = subprocess.run(["hdiutil", *(["attach", "t7.sparseimage"] if on else ["detach", "-force", "/Volumes/T7"])], capture_output=True, text=True)
     while os.path.ismount("/Volumes/T7") != on and time.monotonic() < start + 10:
         time.sleep(0.1)
+    if done.returncode:  # the app can be faster: it asks for the folder all the time
+        print("hdiutil:", done.stderr.strip(), "| mounted now:", os.path.ismount("/Volumes/T7"), subprocess.run(["hdiutil", "info"], capture_output=True, text=True).stdout.count("t7.sparseimage"))
+    if os.path.ismount("/Volumes/T7") != on:
+        raise RuntimeError("the drive didn't come or go")
 
 
 def folders(person):
