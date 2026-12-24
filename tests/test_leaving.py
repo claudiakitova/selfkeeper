@@ -69,8 +69,9 @@ class Leaving(unittest.TestCase):
         return program.until_ready()
 
     def readable(self):
-        """Every file with the messages in it, outside the folder they came from."""
-        return [path.relative_to(self.top).as_posix() for top in ("tmp", "exports") for path in (self.top / top).rglob("*") if path.is_file() and SECRET in path.read_bytes()]
+        """Every file with the messages in it, outside the folder they came from. Windows lets nobody read the empty file its owner holds."""
+        return [path.relative_to(self.top).as_posix() for top in ("tmp", "exports") for path in (self.top / top).rglob("*")
+                if path.is_file() and path.name != collect.HELD and SECRET in path.read_bytes()]
 
     COPYING = """
 def stop_here(*_):
@@ -105,6 +106,7 @@ class Copies(Leaving):
             program.run.wait()
             collect.empty_work()
         self.assertEqual(self.readable(), [])
+        self.assertEqual(list((self.top / "tmp").iterdir()), [])
 
     def test_only_selfkeepers_own_folders_are_emptied(self):
         others = [self.top / "tmp" / name for name in ("tmpabc", collect.WORK + "notes", collect.WORK + "file")]
