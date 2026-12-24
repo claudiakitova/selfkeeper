@@ -148,3 +148,17 @@ test('who I am, asked in other words, and something about me', async () => {
   for (const question of ['What am I like?', 'Describe me', 'What kind of person am I?', 'What does this app know about me?', 'Опиши меня', 'Что ты обо мне знаешь?', 'Что ты про меня знаешь?']) assert.match((await said(question)).say, /Irene Brooks/, question);
   for (const question of ['Tell me something', 'Tell me something interesting', 'Расскажи что-нибудь']) assert.equal((await said(question)).from, 'mine', question);
 });
+
+test('how to add a birthday, and whether it reminds me', async () => {
+  for (const question of ['How do I add a birthday?', "Where can I put in Leo's birthday?", 'how to add an anniversary', 'Can I add dates?', 'Как добавить день рождения?']) {
+    const reply = await said(question);
+    assert.ok(reply.from === 'app' && reply.open === 'ahead' && /Add a birthday.*My 2027/.test(reply.say), `${question} ${JSON.stringify(reply)}`);
+  }
+  for (const question of ['Can you remind me?', 'Will it remind me about birthdays?', 'Do you send notifications?', 'Ты будешь мне напоминать?']) {
+    const reply = await said(question);
+    assert.ok(reply.from === 'app' && /no reminders|напоминаний Selfkeeper не присылает/.test(reply.say), `${question} ${JSON.stringify(reply)}`);
+  }
+  assert.equal((await said("Remind me about Grandpa's birthday")).say, "Grandpa's birthday is on June 18, from my notes.");
+  // about my life, not about the app
+  for (const question of ['When did I write down my goals?', 'What dates should I remember?', 'What did Leo remind me about?']) assert.equal(aboutTheApp(question), null, question);
+});
