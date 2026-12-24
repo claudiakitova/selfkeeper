@@ -49,6 +49,10 @@ class TheShortcut(unittest.TestCase):
         for words in said:  # App Store Connect refuses the whole build for one of these in an action's text (ITMS-90626)
             self.assertNotRegex(words, r"(?i)\b(iphone|ipad|ipod|apple|mac|macos|ios|ipados|siri|icloud|imessage|facetime|airpods|homepod)\b")
 
+    def test_the_oldest_messages_come_first(self):
+        # the iPhone stops at 500, and the app goes on from the last one it got (src/core/bring.ts)
+        self.assertEqual([said["WFContentItemSortOrder"] for _, said in self.actions if "WFContentItemSortOrder" in said], ["Oldest First"])
+
     def test_only_selfkeeper_gets_them(self):
         self.assertFalse([name for name, _ in self.actions if re.search(r"url|download|sendmessage|sendemail|web", name)])  # nothing that goes out
         self.assertEqual(self.actions[-1][0], "is.workflow.actions.nothing")  # and nothing goes back to who started it

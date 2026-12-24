@@ -20,12 +20,36 @@ export const KINDS = ['messages', 'notes'] as const;
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
 const OLD = 7; // days without a run until the row stops saying all is here
-const FULL = 450; // this many at once, and the phone may have stopped before the first day: others saw it find about 500 at a time
+/** The iPhone finds 500 messages at once and no more (seen on iOS 27), the oldest first, the way the shortcut sorts them.
+ * With almost that many handed over, there may be more after them. */
+const FULL = 450;
+const STUCK = 3; // pieces in a row that brought nothing further, until I'm asked whether to go on
 
-/** One kind's road so far. Times are in milliseconds, 0 for never. */
+/**
+ * One kind's road so far. Times are in milliseconds, 0 for never.
+ *
+ * Messages come in pieces, the oldest first, so two stretches of my life can be in at once: the one that goes up to the
+ * last run (`from` to `at`), and one that began further back and hasn't reached it yet (`begin` to `to`).
+ */
 export type Road = {
-  /** when it was last handed over */
+  /** all is in from the first until the second. The second is when it was last handed over, or, with more to come, the time
+   * of the last message that is in */
+  from: number;
   at: number;
+  /** there is more between `at` and now: the last piece was full */
+  more: boolean;
+  /** the stretch from further back that is still growing */
+  begin: number;
+  to: number;
+  /** the first message that is in */
+  first: number;
+  /** how many days to step over, because a day had more than the phone finds at once; and the days that are not whole */
+  skip: number;
+  missed: string[];
+  /** I started it and pieces are missing: the next one starts by itself when the last one is in */
+  going: boolean;
+  /** how long the last one I started took */
+  took: number;
   /** when I started a run nobody has answered yet, and the day it looks back to */
   started: number;
   since: number;
@@ -34,33 +58,49 @@ export type Road = {
   said: string;
   /** a run came in that I didn't start: the automation is on */
   own: boolean;
-  /** the first day of a run that stopped before the day it should have gone back to */
-  cut: string | null;
 };
-export const NO_ROAD: Road = { at: 0, started: 0, since: 0, end: null, said: '', own: false, cut: null };
+export const NO_ROAD: Road = { from: 0, at: 0, more: false, begin: 0, to: 0, first: 0, skip: 0, missed: [], going: false, took: 0, started: 0, since: 0, end: null, said: '', own: false };
 export type Roads = Record<Kind, Road>;
 export const NO_ROADS: Roads = { messages: NO_ROAD, notes: NO_ROAD };
+
+/** A road as it was kept. Build 10 knew only the first day of a run that was cut short, and called all after it in: from
+ * that day on, the pieces are brought again. `first` is the day of the first message or note that is in. */
+export function roadFrom(kept: (Partial<Road> & { cut?: string | null }) | undefined, first: string | null): Road {
+  const { cut, ...all } = { ...NO_ROAD, ...kept };
+  if (!all.at || all.from) return all;
+  const road = { ...all, own: false }; // it took a run I had started for one of my own: the next one says it again
+  const start = (day: string) => new Date(`${day}T00:00:00`).getTime();
+  const begun = first ? start(first) : road.at;
+  return cut ? { ...road, from: road.at, begin: start(cut), to: start(cut), first: begun } : { ...road, from: begun, first: begun };
+}
+
+/** Some of what I asked for is still missing. */
+export const unfinished = ({ to, more }: Pick<Road, 'to' | 'more'>): boolean => to > 0 || more;
 
 /** What the shortcut is told, in seconds: look back to the first, and nothing before the second (want.json). */
 export type Want = Partial<Record<Kind, [since: number, after: number]>>;
 
-/** I press the button. `back` is how many days; without it, as far as the try that didn't work, or since the last time, or
- * a month of messages and all notes. */
+/** Where new ones begin: after the last one that is in, or a day before the last run, since some arrive late. */
+const newOnes = ({ at, more, to, skip }: Road) => (more ? at + (to ? 0 : skip * DAY) : at - DAY);
+
+/** I press the button, or the next piece starts. `back` is how many days; without it, as far as the try that didn't work,
+ * or where the last piece ended, or since the last time, or a month of messages and all notes. */
 export function started(road: Road, kind: Kind, now: number, back?: number): Road {
   const again = (road.end || road.started) && road.since;
-  const since = back ? now - back * DAY : again ? again : road.at ? road.at - DAY : kind === 'messages' ? now - 30 * DAY : 0;
+  const next = road.to ? road.to + road.skip * DAY : road.at ? newOnes(road) : kind === 'messages' ? now - 30 * DAY : 0;
   // if they come by themselves, the next run that nobody started says so again
-  return { ...road, started: now, since, end: null, said: '', own: false };
+  return { ...road, started: now, since: back ? now - back * DAY : again || next, end: null, said: '', own: false, going: kind === 'messages', skip: back ? 0 : road.skip };
 }
 
-/** What each kind wants of the next run. After a refusal nothing until I try again, or the automation would run into it
- * each time the app opens. */
+/** What each kind wants of the next run. While pieces follow one another, only what I started; and after a refusal nothing
+ * until I try again, or the automation would run into it each time the app opens. */
 export function wanted(roads: Roads): Want {
   const want: Want = {};
   for (const kind of KINDS) {
-    const { at, started: since, since: from, end } = roads[kind];
-    if (since) want[kind] = [Math.floor(from / 1000), 0];
-    else if (at && end !== 'refused' && end !== 'missing' && end !== 'failed') want[kind] = [Math.floor((at - DAY) / 1000), Math.ceil((at + HOUR) / 1000)];
+    const road = roads[kind];
+    const { at, started: mine, since, end, going } = road;
+    if (mine) want[kind] = [Math.floor(since / 1000), 0];
+    else if (at && !(going && unfinished(road)) && end !== 'refused' && end !== 'missing' && end !== 'failed') want[kind] = [Math.floor(newOnes(road) / 1000), Math.ceil((at + HOUR) / 1000)];
   }
   return want;
 }
@@ -74,37 +114,85 @@ export function runOf(name: string): Run {
   return said ? { kind: said[1] as Kind, days: Number(said[2]), at: Number(said[3]) } : { kind: null, days: null, at: null };
 }
 
-/** The roads after a run. `came` is what could be read in it, `empty` whether there was anything in it at all, `open`
- * since when the app is on the screen (Infinity while it isn't): a run that came then, and that I didn't start, ran by
- * itself. One I start for my notes brings what is new in my messages too, so it counts as started for both. */
-export function handedOver(roads: Roads, run: Run, came: FromShortcuts, empty: boolean, now: number, open: number): Roads {
-  if (run.days === 0) return roads; // it was asked for nothing, and brought nothing
-  const at = run.at ?? now;
-  const kinds = run.kind ? [run.kind] : KINDS.filter((kind) => came[kind].length);
+/** What is in after a run that looked back to `start`: up to `end`, which is now, or its last message when it was full. */
+function further(road: Road, start: number, end: number, full: boolean): Road {
+  const { from, at, begin, to, skip, more } = road;
+  const follows = to > 0 && start <= to + skip * DAY; // it goes on from the pieces before it
+  const reached = follows ? to : !to && more ? at : 0;
+  // a day with more than the phone finds at once brings the same ones again: the next piece steps over to the next day
+  if (full && reached && end < reached + 1000) return { ...road, skip: skip + 1, going: road.going && skip + 1 < STUCK };
+  const missed = skip && reached && start > reached ? [...new Set([...road.missed, localDay(reached)])] : road.missed;
+  const first = follows ? Math.min(begin, start) : start;
+  if (at && end < from) return { ...road, begin: first, to: end, skip: 0, missed };
+  const joins = follows || !at || start < from;
+  return {
+    ...road,
+    from: at ? (joins ? Math.min(from, first) : from) : first,
+    at: full ? Math.max(at, end) : end,
+    more: full && (more || end > at),
+    begin: joins ? 0 : begin,
+    to: joins ? 0 : to,
+    skip: joins || !to ? 0 : skip,
+    missed,
+  };
+}
+
+/** The roads after a run. `came` is what could be read in it, `n` how many things there were in it at all, `open` since
+ * when the app is on the screen (Infinity while it isn't): a run that came then, and that I didn't start, ran by itself.
+ * One I start for my notes brings what is new in my messages too, so it counts as started for both. */
+export function handedOver(roads: Roads, run: Run, came: FromShortcuts, n: number, now: number, open: number): Roads {
+  const found = KINDS.filter((kind) => came[kind].length);
+  // it was asked for nothing, and brought nothing. Two runs at once can take each other's answers: what is in it counts
+  if (run.days === 0 && !found.some((kind) => roads[kind].started)) return roads;
+  const at = Math.min(run.at ?? now, now);
+  const kinds = run.kind && !(found.length && !found.includes(run.kind)) ? [run.kind] : found;
   // something came, and nothing in it is a message or a note
-  if (!came.messages.length && !came.notes.length && !empty) {
+  if (!found.length && n) {
     const kind = run.kind ?? KINDS.find((one) => roads[one].started) ?? 'messages';
-    return { ...roads, [kind]: { ...roads[kind], started: 0, end: 'unread', said: '' } };
+    return { ...roads, [kind]: { ...roads[kind], started: 0, end: 'unread', said: '', going: false } };
   }
   const mine = KINDS.some((kind) => roads[kind].started);
   const out = { ...roads };
   for (const kind of kinds) {
     const road = roads[kind];
-    const days = kind === 'messages' ? came.messages.map(([time]) => time) : [];
-    const first = days.reduce((a, b) => Math.min(a, b), Infinity);
-    const from = run.days ? localDay(at - run.days * DAY + DAY) : null;
-    const cut = from && days.length >= FULL && localDay(first) > from ? localDay(first) : null;
+    const times = kind === 'messages' ? came.messages.map(([time]) => time) : [];
+    const [first, last] = [times.reduce((a, b) => Math.min(a, b), at), Math.min(at, times.reduce((a, b) => Math.max(a, b), 0))];
+    const days = kind === run.kind ? run.days : null;
+    const asked = !!days || !!road.started;
+    // a shortcut of my own doesn't say where it began: what was missing still is
+    if (!asked && unfinished(road)) continue;
+    const start = days ? at - days * DAY : road.started ? road.since : road.at || first;
+    const full = asked && kind === 'messages' && n >= FULL && last > 0;
+    const next = further({ ...road, first: times.length ? Math.min(road.first || first, first) : road.first }, start, full ? last : at, full);
     out[kind] = {
-      at: Math.max(road.at, at),
+      ...next,
+      going: next.going && unfinished(next),
+      took: road.started ? at - road.started : road.took,
       started: 0,
       since: 0,
       end: null,
       said: '',
       own: !mine && !!run.kind && at >= open,
-      cut: cut ?? (from && road.cut && from < road.cut ? null : road.cut),
     };
   }
   return out;
+}
+
+/** The kind whose next piece starts by itself now, or null. */
+export const goesOn = (roads: Roads): Kind | null => KINDS.find((kind) => roads[kind].going && !roads[kind].started && unfinished(roads[kind])) ?? null;
+
+/** No next piece by itself: I stopped it, or left. What is in stays, and it can go on from there. */
+export function halted(roads: Roads): Roads {
+  return KINDS.some((kind) => roads[kind].going) ? { messages: { ...roads.messages, going: false }, notes: { ...roads.notes, going: false } } : roads;
+}
+
+/** How far the pieces have come, in days and from 0 to 1. Null when nothing is missing. */
+export function howFar(road: Road, now: number): { from: string; to: string; then: string | null; part: number } | null {
+  if (!unfinished(road)) return null;
+  const until = road.to || road.at;
+  const goal = road.to ? road.from : now;
+  const begun = Math.max(road.to ? road.begin : road.from, road.first);
+  return { from: localDay(Math.min(begun, until)), to: localDay(until), then: road.to && road.from < road.at ? localDay(road.from) : null, part: goal > begun ? Math.min(1, Math.max(0, (until - begun) / (goal - begun))) : 1 };
 }
 
 /** How a run ended, from the address Shortcuts comes back with. */
@@ -149,7 +237,7 @@ export function ended(roads: Roads, { how, said }: Back): Roads {
   const out = { ...roads };
   for (const kind of KINDS) {
     if (!roads[kind].started) continue;
-    out[kind] = { ...roads[kind], started: 0, end: how === 'done' ? 'nothing' : how === 'stopped' ? 'stopped' : TOO_MUCH.test(said) ? 'refused' : NOT_THERE.test(said) ? 'missing' : 'failed', said };
+    out[kind] = { ...roads[kind], started: 0, going: false, end: how === 'done' ? 'nothing' : how === 'stopped' ? 'stopped' : TOO_MUCH.test(said) ? 'refused' : NOT_THERE.test(said) ? 'missing' : 'failed', said };
   }
   return out;
 }
@@ -159,6 +247,7 @@ export function rowOf(kind: Kind, road: Road, n: number, today: string): { detai
   if (road.started) return { detail: 'Waiting for the Shortcuts app', right: null, check: false };
   if (road.end === 'unread') return { detail: 'What came last couldn’t be read', right: 'See why', check: false };
   if (road.end) return { detail: road.end === 'stopped' ? 'I stopped the last try' : road.end === 'missing' ? 'The shortcut isn’t there' : 'The last try didn’t work', right: 'See why', check: false };
+  if (unfinished(road)) return { detail: `Some are missing after ${when(localDay(road.to || road.at))}`, right: 'Go on', check: false };
   if (road.at && !n) return { detail: 'The shortcut found none', right: 'Try again', check: false };
   if (!road.at && !n) return { detail: kind === 'messages' ? 'Who I write with, and when' : 'What I wrote down, on its day', right: 'Bring in', check: false };
   // from a shortcut I made myself, before Selfkeeper kept when it ran

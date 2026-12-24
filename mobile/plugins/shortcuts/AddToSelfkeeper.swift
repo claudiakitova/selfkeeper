@@ -23,7 +23,9 @@ struct AddToSelfkeeper: AppIntent {
   func perform() async throws -> some IntentResult {
     let folder = try Wanted.place()
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    try Data((text ?? "").utf8).write(to: folder.appendingPathComponent(Wanted.name(in: folder)), options: Wanted.locked)
+    let name = Wanted.name(in: folder)
+    try Data((text ?? "").utf8).write(to: folder.appendingPathComponent(name), options: Wanted.locked)
+    Wanted.answered(by: name, in: folder)
     return .result()
   }
 }

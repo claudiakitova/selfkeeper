@@ -86,6 +86,10 @@ export function handedTime(value: unknown, now: number): number | null {
 
 const words = (value: unknown): string => (typeof value === 'string' ? value : typeof value === 'number' ? String(value) : '');
 
+/** How many things there are in a text a shortcut handed over, whether or not they can be read; words that are none of
+ * them count as one. */
+export const thingsIn = (text: string): number => dictionaries(text).length || (text.trim() ? 1 : 0);
+
 /** What is in the text a shortcut handed over. `now` is the time it is read. */
 export function handed(text: string, now: number): FromShortcuts {
   const out: FromShortcuts = { messages: [], notes: [] };
