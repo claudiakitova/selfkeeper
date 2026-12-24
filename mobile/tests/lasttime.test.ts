@@ -193,6 +193,21 @@ test('a birthday away from home: where I was, and with how many photos', () => {
   assert.equal(opened(there, "Mom's birthday")[0].photoIds.length, 1);
 });
 
+test('a date of every year that is no birthday: what I wrote about it, and never only its name', () => {
+  const known = made([note('2021-06-20', 'Our anniversary'), note('2023-06-20', 'Our anniversary', 'Dinner on the roof with candles and no phones.')], (f) => {
+    post('2025-06-20', 'The bus was late again and it rained on everyone')(f); // that day, and not about it
+    post('2025-06-21', 'Best anniversary so far, we burned the cake and ate it anyway')(f);
+  });
+  // my note of the very day before a post of the day after, though it is older
+  assert.equal(line(known, /anniversary/i), '2023: “Our anniversary. Dinner on the roof with candles and no phones.”');
+  assert.deepEqual(told(opened(known, /anniversary/i)), [
+    ['2025-06-20', 'my Facebook post: The bus was late again and it rained on everyone', 'my Facebook post: Best anniversary so far, we burned the cake and ate it anyway'],
+    ['2023-06-20', 'my note: Our anniversary. Dinner on the roof with candles and no phones.'],
+  ]);
+  const ru = made([note('2021-06-20', 'Наша годовщина')], post('2024-06-20', 'Годовщина на крыше со свечами и без телефонов'));
+  assert.equal(line(ru, /годовщина/i), '2024: “Годовщина на крыше со свечами и без телефонов”');
+});
+
 test('since something began: that day in my words, and the years after when I wrote about it again', () => {
   const known = made([note('2022-06-10', 'Adopted Rex the dog', 'He ate one of my shoes before dinner.')], (f) => {
     post('2022-06-12', 'Rex slept on my feet all night long')(f);

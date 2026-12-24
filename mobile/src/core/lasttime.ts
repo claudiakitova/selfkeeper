@@ -190,7 +190,8 @@ function yearsBefore(known: Known, date: Sure): Time[] {
   const { life, files, mine, today } = known;
   if (!date.day) return [];
   const own = date.who === 'me';
-  const words = date.birthday ? calledOf(date, life) : tokens(date.text).filter((word) => !GENERAL.has(word));
+  const its = tokens(date.text); // "Our anniversary" has no other word to know it by
+  const words = date.birthday ? calledOf(date, life) : its.some((word) => !GENERAL.has(word)) ? its.filter((word) => !GENERAL.has(word)) : its;
   const named = namesOneOf(words);
   const parts = new Set(words.flatMap((word) => wordsIn(word)).map(casefold));
   /** only the name of the day itself, also with a name in another alphabet: «День рождения Анны» for Anna */
@@ -244,23 +245,25 @@ function yearsBefore(known: Known, date: Sure): Time[] {
   return out;
 }
 
-const greetings = new WeakMap<object, Map<string, { person: string; text: string }[]>>();
+type Greetings = { on: string; days: Map<string, { person: string; text: string }[]> };
+const greetings = new WeakMap<object, Greetings>();
 /** The warmest greeting I got on my birthday, and who wrote it. */
 function greetedMe({ life, files, mine }: Known, day: string): Found[] {
+  const on = day.slice(4); // of a life of messages only the ones of this day of the year are read
   let all = greetings.get(files.replies);
-  if (!all) {
-    all = new Map();
+  if (all?.on !== on) {
+    const days: Greetings['days'] = new Map();
     const add = (at: string, person: string, text: string) => {
-      if (!greets(text)) return;
-      const list = all!.get(at);
+      if (!at.endsWith(on) || !greets(text)) return;
+      const list = days.get(at);
       if (list) list.push({ person, text });
-      else all!.set(at, [{ person, text }]);
+      else days.set(at, [{ person, text }]);
     };
     for (const [answered, person, theirs, , wrote] of files.replies) add(wrote ?? answered, person, theirs);
     for (const [at, chat, by, text] of files.said) if (by && by === chat) add(at, chat, text);
-    greetings.set(files.replies, all);
+    greetings.set(files.replies, (all = { on, days }));
   }
-  const best = (all.get(day) ?? []).filter(({ person }) => speaksToday(mine, person))
+  const best = (all.days.get(day) ?? []).filter(({ person }) => speaksToday(mine, person))
     .map(({ person, text }) => ({ person, text: clean(text), warm: warmth(text) + Math.min(6, wordsIn(text).length) / 3 })).sort((a, b) => b.warm - a.warm)[0];
   if (!best) return [];
   const who = shortName({ name: best.person, group: false }, life.people);
