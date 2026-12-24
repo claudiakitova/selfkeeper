@@ -1,17 +1,16 @@
-"""Makes the shortcut that hands messages and notes to Selfkeeper: "Bring to Selfkeeper".
+"""Writes the shortcut that hands messages and notes to Selfkeeper, "Bring to Selfkeeper", step by step.
 
     python build.py some/folder --unsigned            # writes it, on any computer
     python build.py some/folder                       # writes and signs it, on a Mac that is signed in to iCloud
 
-An iPhone opens only a signed shortcut, and Apple signs one only for someone signed in to iCloud, so GitHub's Macs can't.
-Its link goes into SHORTCUT in src/core/bring.ts, and the app opens that. Once for messages and once for notes, the
-shortcut asks the app how many days back to look (WhatToBring.swift), finds what is that new, writes every one as a
-dictionary (src/core/shortcut.ts reads them), and passes them all as one text to the app's action "Add to Selfkeeper"
-(AddToSelfkeeper.swift). Nothing in it goes to the network. It ends on Nothing: what a shortcut ends on is handed to the
-app that started it, and the phone would ask about that too.
+An iPhone opens only a signed shortcut, and Apple signs one only for someone signed in to iCloud, so the one the app gives
+is behind an iCloud link (SHORTCUT in src/core/bring.ts), put together by hand on an iPhone with iOS 27. This writes the
+same steps, so what the shortcut does can be read here.
 
-The two shortcuts this one is made of worked on iOS 27, put together by hand. Selfkeeper's questions, the filter for notes
-and the automation are new, and this file hasn't been opened in Shortcuts since.
+Once for messages and once for notes, it asks the app how many days back to look (WhatToBring.swift), finds what is that
+new, writes every one as a dictionary (src/core/shortcut.ts reads them), and passes them all as one text to the app's
+action "Add to Selfkeeper" (AddToSelfkeeper.swift). Nothing in it goes to the network. It ends on Nothing: what a shortcut
+ends on is handed to the app that started it, and the phone would ask about that too.
 """
 import argparse
 import plistlib
@@ -21,6 +20,7 @@ from pathlib import Path
 
 SELFKEEPER = {"BundleIdentifier": "io.github.claudiakitova.selfkeeper", "Name": "Selfkeeper", "TeamIdentifier": "98PM5SR8B6"}
 MESSAGES = {"BundleIdentifier": "com.apple.MobileSMS", "Name": "Messages", "TeamIdentifier": "0000000000"}
+NOTES = {"BundleIdentifier": "com.apple.mobilenotes", "Name": "Notes", "TeamIdentifier": "0000000000"}
 NAME = "Bring to Selfkeeper"  # the app starts it by this name (src/core/bring.ts)
 HERE = "\ufffc"  # where a variable stands in a text
 
@@ -32,29 +32,32 @@ class Shortcut:
         self.name, self.actions = name, []
 
     def add(self, action, output=None, **parameters):
-        me = str(uuid.uuid5(uuid.NAMESPACE_URL, f"{self.name} {len(self.actions)}")).upper()  # the same each time, so a new copy differs only where I changed it
+        me = self.new_id("")  # the same each time, so a new copy differs only where I changed it
         self.actions.append({"WFWorkflowActionIdentifier": action, "WFWorkflowActionParameters": {"UUID": me, **parameters}})
         return {"Type": "ActionOutput", "OutputUUID": me, "OutputName": output or "Result"}
 
-    def note(self, words):
-        self.add("is.workflow.actions.comment", WFCommentActionText=words)
+    def new_id(self, what):
+        return str(uuid.uuid5(uuid.NAMESPACE_URL, f"{self.name}{what} {len(self.actions)}")).upper()
 
-    def days_ago(self, days):
-        now = self.add("is.workflow.actions.date", "Date", WFDateActionMode="Current Date")
-        length = {"Value": {"Magnitude": days, "Unit": "days"}, "WFSerializationType": "WFQuantityFieldValue"}
-        return now, self.add("is.workflow.actions.adjustdate", "Adjusted Date", WFDate=words(now), WFAdjustOperation="Subtract", WFDuration=length)
+    def each(self, things):
+        """Everything until end() is done with each of them, which is then Repeat Item."""
+        group = self.new_id(" each")
+        self.actions.append({"WFWorkflowActionIdentifier": "is.workflow.actions.repeat.each", "WFWorkflowActionParameters": {
+            "GroupingIdentifier": group, "WFControlFlowMode": 0, "WFInput": one(things)}})
+        return group
 
-    def each(self, things, fields):
-        """A dictionary for each thing: {key: [the property's path in it, and what it is read as]}. All of them in one text."""
-        group = str(uuid.uuid5(uuid.NAMESPACE_URL, f"{self.name} each {len(self.actions)}")).upper()
-        item = self.add("is.workflow.actions.repeat.each", "Repeat Item", GroupingIdentifier=group, WFControlFlowMode=0, WFInput=one(things))
-        rows = [{"WFItemType": 0, "WFKey": words(key), "WFValue": words({**item, "Aggrandizements": how})} for key, how in fields.items()]
-        self.add("is.workflow.actions.dictionary", "Dictionary",
-                 WFItems={"Value": {"WFDictionaryFieldValueItems": rows}, "WFSerializationType": "WFDictionaryFieldValue"})
-        every = self.add("is.workflow.actions.repeat.each", "Repeat Results", GroupingIdentifier=group, WFControlFlowMode=2)
-        # as one text, a dictionary a line. The iPhone still counts what is in it: a dozen notes already needed the switch
-        # "Allow Sharing Large Amounts of Data" in its settings (seen on iOS 27)
-        return self.add("is.workflow.actions.text.combine", "Combined Text", text=one(every), WFTextSeparator="New Lines")
+    def end(self, group):
+        return self.add("is.workflow.actions.repeat.each", "Repeat Results", GroupingIdentifier=group, WFControlFlowMode=2)
+
+    def put(self, dictionary, key, value):
+        """The dictionary with one more field."""
+        return self.add("is.workflow.actions.setvalueforkey", "Dictionary", WFDictionary=one(dictionary), WFDictionaryKey=key, WFDictionaryValue=words(value))
+
+    def hand_over(self, every):
+        """All of them as one text, a dictionary a line, to Selfkeeper. The iPhone still counts what is in it: a dozen notes
+        already needed the switch "Allow Sharing Large Amounts of Data" in its settings (seen on iOS 27)."""
+        text = self.add("is.workflow.actions.text.combine", "Combined Text", text=one(every), WFTextSeparator="New Lines")
+        ours(self, "AddToSelfkeeper", text=words(text))
 
     def save(self, folder):
         path = Path(folder) / f"{self.name}.unsigned.shortcut"
@@ -81,14 +84,15 @@ def words(what):
     return {"Value": value, "WFSerializationType": "WFTextTokenString"}
 
 
-def part(identifier, name=None):
-    """A property of a message, or of a note: those go by the name Shortcuts shows, and by the identifier alone they are lost."""
-    return {"Type": "WFPropertyVariableAggrandizement", "PropertyName": name or identifier,
-            "PropertyUserInfo": {"WFLinkEntityContentPropertyUserInfoPropertyIdentifier": identifier}}
+def part(name, identifier=None, *how):
+    """A property of the message, or of the note, the repeat is at. A note's goes by the name Shortcuts shows, with its
+    identifier beside it."""
+    named = {"PropertyUserInfo": {"WFLinkEntityContentPropertyUserInfoPropertyIdentifier": identifier}} if identifier else {}
+    return {"Type": "Variable", "VariableName": "Repeat Item",
+            "Aggrandizements": [{"Type": "WFPropertyVariableAggrandizement", "PropertyName": name, **named}, *how]}
 
 
-AS_TEXT = {"Type": "WFCoercionVariableAggrandizement", "CoercionItemClass": "WFStringContentItem"}
-AS_NUMBER = {"Type": "WFCoercionVariableAggrandizement", "CoercionItemClass": "WFNumberContentItem"}  # a date as seconds, the same in every language
+ISO = {"WFDateFormatStyle": "ISO 8601", "WFISO8601IncludeTime": True}  # the same on a phone in any language
 
 
 def action_of(app, name):
@@ -100,28 +104,37 @@ def ours(shortcut, name, output=None, **parameters):
     return shortcut.add(f"{SELFKEEPER['BundleIdentifier']}.{name}", output, **action_of(SELFKEEPER, name), **parameters)
 
 
-def newer(shortcut, days, field):
-    """Only what has a date in the last so many days; none in 0 days."""
-    now, then = shortcut.days_ago(days)
-    between = {"Property": field, "Operator": 1003, "Removable": True, "Values": {"Date": one(then), "AnotherDate": one(now)}}
-    return {"Value": {"WFActionParameterFilterPrefix": 1, "WFActionParameterFilterTemplates": [between], "WFContentPredicateBoundedDate": False},
+def newer(days, field, **more):
+    """Only what has its date in the last so many days."""
+    last = {"Property": field, "Operator": 1001, "Removable": True, "Values": {"Number": one(days), "Unit": 16}, **more}  # 16: days
+    return {"Value": {"WFActionParameterFilterPrefix": 1, "WFActionParameterFilterTemplates": [last], "WFContentPredicateBoundedDate": False},
             "WFSerializationType": "WFContentPredicateTableTemplate"}
 
 
 def bring():
     made = Shortcut(NAME)
-    made.note("Brings my messages and notes to Selfkeeper on this iPhone. Selfkeeper says how many days back to look. Nothing is sent anywhere, and what is already there counts once.")
-    new = newer(made, ours(made, "DaysOfMessages", "Days of messages"), "date")
-    found = made.add("com.apple.MobileSMS.MessageEntity", "Messages", **action_of(MESSAGES, "MessageEntity"), WFContentItemFilter=new,
-                     WFContentItemSortProperty="date", WFContentItemSortOrder="Oldest First")  # it finds 500 at once, and the app asks again for what came after them
-    ours(made, "AddToSelfkeeper", text=one(made.each(found, {
-        "date": [part("date"), AS_NUMBER], "chat": [part("conversation"), part("displayName"), AS_TEXT],
-        "from": [part("author"), AS_TEXT], "text": [part("body"), AS_TEXT]})))
-    new = newer(made, ours(made, "DaysOfNotes", "Days of notes"), "Last Modified Date")
-    found = made.add("is.workflow.actions.filter.notes", "Notes", WFContentItemFilter=new)
-    ours(made, "AddToSelfkeeper", text=one(made.each(found, {
-        "date": [part("creationDate", "Creation Date"), AS_NUMBER], "title": [part("name", "Name"), AS_TEXT],
-        "note": [part("content", "Body"), AS_TEXT]})))
+
+    days = ours(made, "DaysOfMessages", "Days of messages")
+    # the oldest first: the iPhone finds 500 at once, and the app asks again for what came after them
+    found = made.add("com.apple.MobileSMS.MessageEntity", "Message", **action_of(MESSAGES, "MessageEntity"),
+                     WFContentItemFilter=newer(days, "date", Bounded=True), WFContentItemSortProperty="date", WFContentItemSortOrder="Oldest First")
+    group = made.each(found)
+    date = made.add("is.workflow.actions.format.date", "Formatted Date", WFDate=words(part("date")), **ISO)
+    message = made.add("is.workflow.actions.gettext", "Text", WFTextActionText="{}")
+    for key, value in {"date": date, "chat": part("conversation"), "from": part("author"), "text": part("body")}.items():
+        message = made.put(message, key, value)
+    made.add("is.workflow.actions.getvariable", WFVariable=one(message))
+    made.hand_over(made.end(group))
+
+    days = ours(made, "DaysOfNotes", "Days of notes")
+    found = made.add("is.workflow.actions.filter.notes", "Note", **action_of(NOTES, "NoteEntity"), WFContentItemFilter=newer(days, "Last Modified Date"))
+    group = made.each(found)
+    rows = [{"WFItemType": 0, "WFKey": words(key), "WFValue": words(value)} for key, value in {"title": part("Name", "name"), "note": part("Body", "content")}.items()]
+    note = made.add("is.workflow.actions.dictionary", "Dictionary",
+                    WFItems={"Value": {"WFDictionaryFieldValueItems": rows}, "WFSerializationType": "WFDictionaryFieldValue"})
+    made.put(note, "date", part("Creation Date", "creationDate", {"Type": "WFDateFormatVariableAggrandizement", **ISO}))
+    made.hand_over(made.end(group))
+
     made.add("is.workflow.actions.nothing")
     return made
 
