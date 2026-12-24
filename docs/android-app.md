@@ -22,7 +22,7 @@ Selfkeeper is available for testers on Google Play. You need an Android phone an
 3. Install Selfkeeper from the Google Play page that opens next.
 4. Please keep it installed for two weeks and open it once in a while: Google asks for that before a new app can be on Google Play for everyone.
 
-If something doesn't work, please [tell me](https://github.com/claudiakitova/selfkeeper/issues), without your own data in it.
+If something doesn't work, please write to hello@selfkeeper.app or [open an issue](https://github.com/claudiakitova/selfkeeper/issues), without your own data in it.
 
 ### The newest changes, before they are on Google Play
 

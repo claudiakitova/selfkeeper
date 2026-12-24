@@ -457,6 +457,7 @@ const ICONS = {
   restart: { ios: 'arrow.counterclockwise', android: 'restart_alt' },
   download: { ios: 'tray.and.arrow.down.fill', android: 'download' },
   code: { ios: 'chevron.left.forwardslash.chevron.right', android: 'code' },
+  mail: { ios: 'envelope.fill', android: 'mail' },
   moon: { ios: 'moon.fill', android: 'dark_mode' },
   star: { ios: 'star.fill', android: 'star' },
   globe: { ios: 'globe.europe.africa.fill', android: 'public' },

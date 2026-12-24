@@ -77,4 +77,4 @@ If this policy changes, the new version will be posted on https://selfkeeper.app
 
 ## Contact
 
-Open an issue at https://github.com/claudiakitova/selfkeeper/issues.
+Write to hello@selfkeeper.app. Then I have your address and what you wrote, and I use them only to answer you. You can also open an issue at https://github.com/claudiakitova/selfkeeper/issues, where everyone can read it.
