@@ -338,6 +338,7 @@ class FromApple(unittest.TestCase):
         self.assertEqual(self.made(), ["MAC_APP_DISTRIBUTION", "MAC_INSTALLER_DISTRIBUTION", "MAC_APP_STORE"])
         self.assertEqual(self.world.certificates[:4], theirs)
         self.assertEqual({method for method, *_ in self.world.asked}, {"GET", "POST"})
+        self.assertEqual(self.ask("prepare", BUNDLE).count("is there"), 3, "ours are on a later page of Apple's list")
 
     def test_takes_only_a_profile_for_this_app_and_this_certificate(self):
         self.ask("prepare", BUNDLE)
@@ -500,5 +501,112 @@ class FromApple(unittest.TestCase):
         self.assertEqual((work / "issuer.cer").read_bytes(), run("x509", "-in", self.world.between, "-outform", "DER"))
 
 
+# ---------- the rehearsal on GitHub's Mac ----------
+
+def shell(*command, **options):
+    done = subprocess.run([str(part) for part in command], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False, **options)
+    if done.returncode:
+        raise RuntimeError(f"{command[0]} {command[1]}: {done.stdout[-1500:]}")
+    return done.stdout
+
+
+def looks_right(package, folder, world, build):
+    """Takes the finished package apart and looks at it like Apple does."""
+    assert "signed by a certificate trusted" in shell("pkgutil", "--check-signature", package), "the package's signature"
+    assert NAMES["MAC_INSTALLER_DISTRIBUTION"] in shell("pkgutil", "--check-signature", package)
+    shell("pkgutil", "--expand-full", package, folder / "open")
+    app = next((folder / "open").rglob("*.app"))
+    shell("codesign", "--verify", "--deep", "--strict", "--verbose=2", app)
+    rights = plistlib.loads(subprocess.run(["codesign", "-d", "--entitlements", "-", "--xml", str(app)], capture_output=True, check=True).stdout)
+    wanted = plistlib.loads((ROOT / "packaging" / "mac-store" / "entitlements.plist").read_bytes())
+    assert rights == {**wanted, "com.apple.application-identifier": f"{TEAM}.{BUNDLE}", "com.apple.developer.team-identifier": TEAM}, rights
+    assert (app / "Contents" / "embedded.provisionprofile").read_bytes() == base64.b64decode(world.profiles[-1]["attributes"]["profileContent"])
+    assert plistlib.loads((app / "Contents" / "Info.plist").read_bytes())["CFBundleVersion"] == build
+    files = [file for file in app.rglob("*") if file.is_file() and not file.is_symlink()]
+    programs = [file for file in files if file.open("rb").read(4) in (b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe")]
+    signed = subprocess.run(["codesign", "-dvv", *map(str, programs)], capture_output=True, text=True, check=True).stderr.split("Executable=")[1:]
+    for one in signed:
+        chain = re.findall(r"^Authority=(.+)$", one, re.MULTILINE)
+        assert len(chain) == 3 and chain[0].startswith(tuple(NAMES.values())), f"signed by {chain}: {one.splitlines()[0]}"
+    assert len(signed) == len(programs) > 0
+    assert not [file for file in files if file.stat().st_mode & 0o044 != 0o044], "files only their owner can read"
+    assert not shell("xattr", "-r", app).strip(), "marks on files"
+    return f"{len(programs)} programs and libraries, all signed with the made-up certificate"
+
+
+def rehearse(app):
+    """The whole of upload.sh on a finished app, with the made-up Apple and a root this Mac is told to trust. Changes the Mac, so only GitHub's."""
+    global BUNDLE
+    if sys.platform != "darwin" or not os.environ.get("GITHUB_ACTIONS"):
+        sys.exit("The rehearsal makes the Mac trust a made-up Apple, so it runs only on GitHub's.")
+    facts = plistlib.loads((Path(app) / "Contents" / "Info.plist").read_bytes())
+    BUNDLE, version = facts["CFBundleIdentifier"], facts["CFBundleShortVersionString"]
+    keep = Path(tempfile.mkdtemp()).resolve()
+    (keep / "apple").mkdir()
+    world = MadeUpApple(keep / "apple")
+    shell("sudo", "security", "add-trusted-cert", "-d", "-r", "trustRoot", "-k", "/Library/Keychains/System.keychain", world.root)
+    tool = keep / "altool"
+    tool.write_text(f"""#!/bin/bash
+# stands in for Apple's upload tool, and is as strict about how it's called
+[ "$#" = 8 ] && [ -s "$2" ] && [ "$3 $4" = "--api-key {KEY_ID}" ] && [ "$5 $6" = "--api-issuer {ISSUER}" ] && [ "$7" = --p8-file-path ] && grep -q BEGIN "$8" || exit 1
+echo "$1" >> {keep}/called; cp "$2" {keep}/sent.pkg
+""", encoding="ascii")
+    tool.chmod(0o755)
+    keys = {"ASC_KEY": (world.folder / "AuthKey.p8").read_text(), "MAC_SIGNING_KEY": new_key(keep / "mine.key").read_text()}
+    turn, before = 0, shell("security", "list-keychains", "-d", "user")
+
+    def upload(what, works=True, words=(), orders=()):
+        nonlocal turn
+        turn, started = turn + 1, time.time()
+        folder = keep / f"turn{turn}"
+        (folder / "tmp").mkdir(parents=True)
+        shell("ditto", app, folder / "Selfkeeper.app")
+        world.orders.clear()
+        (keep / "called").write_text("")
+        world.platforms["MAC_OS"] = world.platforms.get("MAC_OS") and [version]
+        world.builds = [{"build": f"7.{turn}", "now": [state and {"type": "builds", "id": "B", "attributes": {
+            "version": f"7.{turn}", "processingState": state, "usesNonExemptEncryption": None}} for state in (None, "PROCESSING", "VALID")]}]
+        done = subprocess.run([ROOT / "packaging" / "mac-store" / "upload.sh", "Selfkeeper.app"], cwd=folder, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False, env={
+            **os.environ, **keys, "ASC_KEY_ID": KEY_ID, "ASC_ISSUER_ID": ISSUER, "APPLE_API": world.place, "APPLE_PATIENCE": "0.01", "ALTOOL": str(tool), "TMPDIR": str(folder / "tmp"),
+            "GITHUB_RUN_NUMBER": "7", "GITHUB_RUN_ATTEMPT": str(turn), "GITHUB_STEP_SUMMARY": str(folder / "page.md")})
+        print(f"\n===== {what}: {time.time() - started:.0f}s\n" + done.stdout, flush=True)
+        assert (done.returncode == 0) == works, f"it ended with {done.returncode}"
+        for word in words:
+            assert word in done.stdout, f"it doesn't say {word!r}"
+        made = [order["attributes"].get("certificateType") or order["attributes"]["profileType"] for order in world.orders]
+        assert made == list(orders), f"made at Apple: {made}"
+        shown = [line for text in keys.values() for line in text.splitlines()[1:-1] if line[:24] in done.stdout or line[-24:] in done.stdout]
+        assert not shown and "Made-up Person" not in done.stdout, "a part of a key, or the name on a certificate, is in the log"
+        assert not list((folder / "tmp").iterdir()), f"left behind: {list((folder / 'tmp').iterdir())}"
+        assert shell("security", "list-keychains", "-d", "user") == before, "the Mac's list of keychains has changed"
+        assert (keep / "called").read_text().split() == (["--validate-app", "--upload-package"] if works else [])
+        if works:
+            print(looks_right(keep / "sent.pkg", folder, world, f"7.{turn}"), flush=True)
+        return folder
+
+    both, mac = ["MAC_APP_DISTRIBUTION", "MAC_INSTALLER_DISTRIBUTION"], world.platforms.pop("MAC_OS")
+    upload("macOS isn't added yet", works=False, words=["**Add Platform**"])
+    world.platforms["MAC_OS"] = mac
+    yesterday, other = datetime.now(timezone.utc) - timedelta(days=1), keep / "other"
+    other.mkdir()
+    new_key(other / "k")
+    ours, theirs = (apple.make_request(folder, folder / name) for folder, name in ((keep, "mine.key"), (other, "k")))
+    world.certificate("DISTRIBUTION", theirs)
+    for kind in both:
+        world.certificate(kind, ours, yesterday)
+    world.refuse["POST /v1/certificates"] = ROLE
+    folder = upload("Apple makes no certificates; there's an expired one of each kind, and the iPhone app's", works=False, words=["**Artifacts**", ROLE[2]])
+    for kind in both:  # what the person does in the browser
+        world.certificate(kind, (folder / apple.REQUEST).read_text())
+    upload("started again after the person made them", words=["is there", "is in TestFlight"], orders=["MAC_APP_STORE"])
+    world.start_over()
+    upload("a new account", words=["is made", "is in TestFlight"], orders=[*both, "MAC_APP_STORE"])
+    upload("the next version", words=["is there", "is in TestFlight"])
+    print("\nThe rehearsal went through.")
+
+
 if __name__ == "__main__":
-    unittest.main()
+    if sys.argv[1:2] == ["rehearse"]:
+        rehearse(sys.argv[2])
+    else:
+        unittest.main()

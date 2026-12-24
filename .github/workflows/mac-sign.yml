@@ -1,0 +1,76 @@
+name: mac-sign
+
+# Rehearses the way to TestFlight on GitHub's Mac: a made-up App Store Connect, made-up certificates and the finished app.
+# Nothing goes to Apple and no secret is used. Temporary: the rehearsal belongs in mac-store.yml, before the real upload.
+on:
+  push:
+    branches: [mac-app-store]
+    paths: [packaging/mac-store/apple.py, packaging/mac-store/upload.sh, packaging/mac-store/sign.sh, tests/test_mac_store_apple.py, .github/workflows/mac-sign.yml]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  rehearsal:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: the newest finished app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh run list --workflow mac-store.yml --branch mac-app-store --status success --limit 1 --json databaseId -q '.[0].databaseId'); echo "from run $id"
+          gh run download "$id" -n Selfkeeper-store-trial -D . && ditto -x -k Selfkeeper-store-trial.zip . && ls -d *.app
+          openssl version; python3 --version; which openssl python3
+      - name: rehearse
+        run: python3 -u tests/test_mac_store_apple.py rehearse Selfkeeper.app
+      - name: what the real Apple says to a made-up key
+        if: always()
+        run: |
+          mkdir -p made-up/x && cd made-up
+          export ASC_KEY="$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256)" ASC_KEY_ID=ABCDE12345 ASC_ISSUER_ID=11111111-2222-3333-4444-555555555555 MAC_SIGNING_KEY="$(openssl genrsa 2048 2>/dev/null)"
+          python3 ../packaging/mac-store/apple.py prepare x com.example.rehearsal && exit 1
+          mkdir -p Tiny.app/Contents/MacOS && cp /usr/bin/true Tiny.app/Contents/MacOS/Tiny
+          for pair in "CFBundleIdentifier com.example.rehearsal" "CFBundleExecutable Tiny" "CFBundlePackageType APPL" "CFBundleShortVersionString 1.0" "CFBundleVersion 1"; do
+            /usr/libexec/PlistBuddy -c "Add :${pair% *} string ${pair#* }" Tiny.app/Contents/Info.plist > /dev/null; done
+          productbuild --component Tiny.app /Applications Tiny.pkg
+          for what in --validate-app --upload-package; do
+            code=0; xcrun altool $what Tiny.pkg --api-key $ASC_KEY_ID --api-issuer $ASC_ISSUER_ID --p8-file-path x/upload.p8 > said.txt 2>&1 || code=$?
+            echo "== altool $what ended with $code"; cut -c1-400 said.txt | head -25
+          done
+          echo "== help"; { xcrun altool --help 2>&1 || true; } | sed -n '/--upload-package <filepath>/,/^--upload-app/p' | head -40
+
+  windows-key:  # the command in docs/mac-app-store.md, on a computer like the one it's written for
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: make a key like the guide says, and paste it
+        shell: powershell
+        run: |
+          cd ~
+          (Get-Command ssh-keygen).Source
+          ssh-keygen -q -t rsa -b 2048 -m PEM -f mac-signing-key -N '""'
+          $env:MAC_SIGNING_KEY = (cat mac-signing-key) -join "`r`n"
+          "first line: " + (cat mac-signing-key)[0] + "; last line: " + (cat mac-signing-key)[-1] + "; longest line: " + ((cat mac-signing-key) | Measure-Object -Property Length -Maximum).Maximum
+          cd $env:GITHUB_WORKSPACE
+          python -c "import sys; sys.path.insert(0, 'packaging/mac-store'); import apple, pathlib; k = apple.key_from('MAC_SIGNING_KEY', pathlib.Path('k.pem'), apple.RSA); print(apple.make_request(pathlib.Path('.'), k).splitlines()[0], 'Apple can make a certificate from it')"
+
+  built:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo app > app.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: rehearsal-app, path: app.txt, retention-days: 1 }
+
+  started-again:  # fails the first time on purpose: does "Re-run failed jobs" find the app from the first try, and can the file be offered twice?
+    needs: built
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: rehearsal-app }
+      - run: cat app.txt && echo "try ${{ github.run_attempt }}" > selfkeeper.certSigningRequest
+      - run: '[ "${{ github.run_attempt }}" -gt 1 ]'
+      - uses: actions/upload-artifact@v4
+        if: failure() || github.run_attempt == 2
+        with: { name: rehearsal-request, path: selfkeeper.certSigningRequest, if-no-files-found: ignore, overwrite: true, retention-days: 1 }
