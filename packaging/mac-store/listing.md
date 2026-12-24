@@ -54,7 +54,7 @@ App Store Connect → the version → App Review Information → Notes. Apple al
 > files.user-selected.read-write: to read the folder with the person's exports, save the page, and copy messages or an iPhone backup into that folder. The person chooses every folder in the system's window.
 > files.bookmarks.app-scope: to remember those folders, so they are asked for only once.
 > files.downloads.read-write: for "Watch my Downloads folder", which is off at first. It finds exports by their names (in an unfamiliar zip, by the names of the files inside). A file moves only when the person presses "Move to my folder".
-> network.server: only for "Send to my phone", which appears once a page is made. The Mac offers one file to a phone on the same Wi-Fi, for one download or 15 minutes. macOS asks about the local network at that moment.
+> network.server: only for "Send to my phone", which appears once a page is made. The Mac offers one file to a phone on the same Wi-Fi, for one download or 15 minutes. macOS may ask about the local network at that moment.
 > network.client: the window is a WKWebView, which needs it even to show the app's own page. "Model on this computer" uses it too. That's optional and talks only to Ollama on the same Mac, if the person has it.
 >
 > MESSAGES, CONTACTS, IPHONE BACKUPS: read only after the person presses "Copy" or "Find backups" and opens each folder in the system's window. The app copies them into the person's own folder and never changes the originals. Contacts are the second window after "Copy". They only put names on the messages, and with Cancel the messages are copied without names. The app doesn't ask for Full Disk Access.
