@@ -15,13 +15,30 @@ import webbrowser
 from pathlib import Path
 
 try:  # installed with pip: part of the selfkeeper package
-    from . import selfkeeper
+    from . import macstore, selfkeeper
 except ImportError:  # run as a script from this folder
+    import macstore
     import selfkeeper
+
+
+def show_page(address):
+    """In the browser. The Mac App Store version asks macOS itself."""
+    if macstore.on():
+        macstore.open_page(address)
+    else:
+        webbrowser.open(address)
+
+
+def store_page_folder():
+    """Mac App Store version: the folder chosen for the page, or None if it's gone or none was chosen."""
+    folder = macstore.collect.load_state().get("page_folder")
+    return Path(folder) if folder and Path(folder).is_dir() else None
 
 
 def page_path(folder):
     """The page goes next to the exports folder, never inside it: the originals stay untouched."""
+    if macstore.on() and store_page_folder():
+        return store_page_folder() / "my-life.html"
     for place in (Path(folder).parent, Path.home() / "Documents", Path.home()):
         try:
             test = place / ".lifekeeper-write-test"
@@ -259,7 +276,7 @@ class CollectApi:
         state = collect.load_state()
         folder = state.get("folder")
         return {"folder": folder if folder and Path(folder).is_dir() else None, "watch": bool(state.get("watch")), "also": state.get("also"),
-                "services": collect.services(state), "mac": sys.platform == "darwin", "downloads": str(collect.downloads_folder())}
+                "store": macstore.on(), "services": collect.services(state), "mac": sys.platform == "darwin", "downloads": str(collect.downloads_folder())}
 
     def remember_folder(self, folder):
         collect, _ = self._modules()
@@ -290,7 +307,7 @@ class CollectApi:
 
     def open_url(self, url):
         if isinstance(url, str) and url.startswith("https://"):
-            webbrowser.open(url)
+            show_page(url)
 
     def downloads_waiting(self):
         collect, _ = self._modules()
@@ -306,10 +323,20 @@ class CollectApi:
         except (ValueError, OSError) as error:
             return {"error": str(error)}
 
+    def _store_backups(self):
+        """Mac App Store version: the folder with the iPhone backups, chosen by the person once."""
+        folder = macstore.collect.load_state().get("backups_folder")
+        return [Path(folder)] if folder and Path(folder).is_dir() else None
+
     def iphone_backups(self):
         _, iphone = self._modules()
         try:
-            return {"backups": iphone.backups()}
+            if macstore.on() and not self._store_backups():
+                folder = self.choose_folder(macstore.real_home() / "Library" / "Application Support" / "MobileSync" / "Backup")
+                if not folder:
+                    return {"error": "To find your backups, press Find backups again, then Open in the window that appears."}
+                self._keep("backups_folder", folder)
+            return {"backups": iphone.backups(self._store_backups() if macstore.on() else None)}
         except iphone.Problem as problem:
             return {"error": str(problem)}
 
@@ -317,9 +344,15 @@ class CollectApi:
         _, iphone = self._modules()
         report = lambda text: self._window.evaluate_js(f"iphoneProgress({json.dumps(text)})")  # noqa: E731
         try:
+            if backup_id == "mac" and macstore.on():
+                messages = self.choose_folder(macstore.real_home() / "Library" / "Messages", keep=False)
+                if not messages:
+                    return {"error": "To copy your messages, press Copy again, then Open in the window that appears."}
+                books = self.choose_folder(macstore.real_home() / "Library" / "Application Support" / "AddressBook", keep=False)
+                return iphone.copy_mac(folder, progress=report, messages=messages, books=books)
             if backup_id == "mac":
                 return iphone.copy_mac(folder, progress=report)
-            chosen = [item for item in iphone.backups() if item["id"] == backup_id]
+            chosen = [item for item in iphone.backups(self._store_backups() if macstore.on() else None) if item["id"] == backup_id]
             if not chosen:
                 return {"error": "That backup isn't on this computer anymore."}
             return iphone.copy_backup(chosen[0], folder, password or None, progress=report, photos=bool(photos))
@@ -335,10 +368,29 @@ class Api(FacesApi, CollectApi):
     def __init__(self):
         self._window, self._out, self._records, self._life, self._offer = None, None, None, None, None
 
-    def choose_folder(self):
+    def choose_folder(self, start=None, keep=True):
         import webview
-        chosen = self._window.create_file_dialog(webview.FileDialog.FOLDER)
+        chosen = self._window.create_file_dialog(webview.FileDialog.FOLDER, directory=str(start or ""))
+        if chosen and keep and macstore.on():
+            macstore.remember(chosen[0])
         return chosen[0] if chosen else None
+
+    def _keep(self, key, folder):
+        state = macstore.collect.load_state()
+        state[key] = str(folder)
+        macstore.collect.save_state(state)
+
+    def page_folder(self, folder):
+        """Mac App Store version: asks once where the page goes. {"ok": True} when that's known."""
+        if not macstore.on() or store_page_folder():
+            return {"ok": True}
+        chosen = self.choose_folder(Path(folder).parent)
+        if not chosen:
+            return {"error": "Choose a folder for your page, then press Make my page again."}
+        if Path(folder).resolve() in [Path(chosen).resolve(), *Path(chosen).resolve().parents]:
+            return {"error": "Choose a folder outside your exports. Selfkeeper never adds its own files to them."}
+        self._keep("page_folder", chosen)
+        return {"ok": True}
 
     def make_page(self, folder, name):
         if self._offer:  # a link from before has the old page in it
@@ -352,12 +404,12 @@ class Api(FacesApi, CollectApi):
         except ImportError:
             import ask
         self._out, self._records, self._life = out, ask.records(life), life
-        webbrowser.open(out.as_uri())
+        show_page(out.as_uri())
         return {"out": str(out)}
 
     def open_page(self):
         if self._out:
-            webbrowser.open(self._out.as_uri())
+            show_page(self._out.as_uri())
 
     def send_to_phone(self):
         """Puts everything on the page into one file next to it and offers it on the home Wi-Fi (send.py): a QR code to scan."""
@@ -389,13 +441,24 @@ class Api(FacesApi, CollectApi):
         write, found = None, self._records or []
         if mode == "ollama":
             write = lambda system, prompt: ask.ollama(system, prompt, value)  # noqa: E731
-        elif mode == "gemini":
+        elif mode == "gemini" and not macstore.on():  # the store version sends nothing to anyone
             write = lambda system, prompt: ask.gemini(system, prompt, value)  # noqa: E731
             found = ask.no_chats(found)  # chat lines hold other people's words: they stay on this computer
         try:
             return {"text": ask.answer(found, question, write)}
         except Exception as error:  # a wrong key, Ollama not running, no connection
             return {"error": str(error)}
+
+
+def store_start():
+    """What's different in the Mac App Store version, set once at the start."""
+    try:
+        from . import faces
+    except ImportError:
+        import faces
+    macstore.restore()
+    macstore.read_heic()
+    selfkeeper.FACES_FILE, faces.PACKED = macstore.faces_file, macstore.packed_models()
 
 
 def web_window():
@@ -405,6 +468,8 @@ def web_window():
         from . import webui
     except ImportError:
         import webui
+    if macstore.on():
+        store_start()
     api = Api()
     api._window = webview.create_window("Selfkeeper", html=webui.PAGE, js_api=api, width=700, height=880,
                                        min_size=(560, 640))
@@ -440,6 +505,8 @@ def window():
     try:
         web_window()
     except Exception:  # no web engine here (pywebview or WebView2 missing): the plain window still works
+        if macstore.on():  # a Mac always has one, and the store version comes without the plain window
+            raise
         tk_window()
 
 

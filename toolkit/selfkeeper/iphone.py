@@ -311,13 +311,14 @@ def copy_backup(backup, exports, password=None, progress=print, photos=False):
             "photos": added, "photos_before": had}
 
 
-def copy_mac(exports, progress=print):
-    """On a Mac: Messages (with iCloud, every message ever synced), the calls it keeps, and Contacts, from the Mac itself."""
+def copy_mac(exports, progress=print, messages=None, books=None):
+    """On a Mac: Messages (with iCloud, every message ever synced), the calls it keeps, and Contacts, from the Mac itself.
+    The Mac App Store version can open only the folders the person chose, so it says which: Messages, and Contacts if chosen."""
     if sys.platform != "darwin":
         raise Problem("This copies Messages from a Mac. On this computer, use an iPhone backup.")
-    home = Path.home()
-    messages = home / "Library" / "Messages" / "chat.db"
-    books = home / "Library" / "Application Support" / "AddressBook"
+    home, chosen = Path.home(), messages is not None
+    messages = Path(messages) / "chat.db" if chosen else home / "Library" / "Messages" / "chat.db"
+    books = (Path(books) if books else None) if chosen else home / "Library" / "Application Support" / "AddressBook"
     calls = home / "Library" / "Application Support" / "CallHistoryDB" / "CallHistory.storedata"
     folder = Path(exports) / f"mac-messages-{datetime.now():%Y-%m}"
     try:
@@ -325,18 +326,18 @@ def copy_mac(exports, progress=print):
             raise Problem("There are no messages in Messages on this Mac.")
         progress("Copying Messages")
         self_contained(messages, messages.with_name("chat.db-wal") if messages.with_name("chat.db-wal").is_file() else None, folder / "chat.db")
-        if calls.is_file():
+        if not chosen and calls.is_file():
             progress("Copying calls")
             wal = calls.with_name("CallHistory.storedata-wal")
             self_contained(calls, wal if wal.is_file() else None, folder / "CallHistory.storedata")
         progress("Copying Contacts")
-        for number, book in enumerate(sorted(books.glob("**/AddressBook-v22.abcddb"))):
+        for number, book in enumerate(sorted(books.glob("**/AddressBook-v22.abcddb")) if books else []):
             wal = book.with_name(book.name + "-wal")
             self_contained(book, wal if wal.is_file() else None, folder / "contacts" / str(number) / "AddressBook-v22.abcddb")
     except PermissionError:
         raise mac_permission() from None
     return {"folder": str(folder), "copied": ["messages", "contacts"], "messages": counted(folder / "chat.db", "message"), "whatsapp": 0,
-            "calls": counted(folder / "CallHistory.storedata", "ZCALLRECORD")}
+            "calls": counted(folder / "CallHistory.storedata", "ZCALLRECORD") if (folder / "CallHistory.storedata").is_file() else 0}
 
 
 def main():

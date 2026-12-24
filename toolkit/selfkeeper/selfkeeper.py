@@ -59,11 +59,12 @@ try:
     try:  # iPhone photos (.heic): their date and place too, when the reader for them is installed (pip install pillow-heif)
         import pillow_heif
         pillow_heif.register_heif_opener()
-    except ImportError:
+    except ImportError:  # the Mac App Store version reads them with macOS (macstore.py)
         pass
 except ImportError:  # dates still come from Takeout's .json files and from file names
     Image = None
 
+FACES_FILE = None  # the Mac App Store version keeps the faces somewhere else (macstore.py)
 PHOTO_TYPES = {".jpg", ".jpeg", ".png", ".heic", ".webp"}
 SAMPLE_MARKER = ".lifekeeper-sample"  # the made-up demo data has this file: left out unless you open that folder itself
 SKIP_DIRS = {"node_modules", "__pycache__", "site-packages", "venv", "$recycle.bin", "system volume information", "thumbs",
@@ -1758,6 +1759,8 @@ def photo_key(root, name):
 
 def faces_file(root):
     """Where the faces add-on keeps what it found and the names you gave: next to the exports folder, never inside it."""
+    if FACES_FILE:
+        return FACES_FILE(root)
     return Path(root).resolve().parent / "lifekeeper-faces.sqlite3"
 
 
