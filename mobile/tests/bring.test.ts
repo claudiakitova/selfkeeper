@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { records } from '../src/core/ask.ts';
 import { firstAnswer, lifeToAsk } from '../src/core/asked.ts';
 import {
-  cameBack, ended, goesOn, halted, handedOver, howFar, KINDS, lately, lookedBack, NAME, NO_ROAD, NO_ROADS, roadFrom, rowOf, runOf, started, startLink, unfinished, waitedFor, wanted, type Road, type Roads,
+  backHome, cameBack, ended, goesOn, halted, handedOver, howFar, KINDS, lately, lookedBack, NAME, NO_ROAD, NO_ROADS, roadFrom, rowOf, runOf, started, startLink, unfinished, waitedFor, wanted, type Road, type Roads,
 } from '../src/core/bring.ts';
 import { buildLife } from '../src/core/life.ts';
 import { lately as recently } from '../src/core/moments.ts';
@@ -315,6 +315,24 @@ test('what the phone said decides if the switch is shown, and what I asked for s
   // a try that was stopped later on doesn't end the runs by themselves
   const later = ended(go({ ...NO_ROADS, messages: { ...NO_ROAD, from: at(31), at: at(1), first: at(30) } }, 'messages'), { how: 'stopped', said: '' });
   assert.equal(days(later, 'messages', NOW), 2);
+});
+
+test('a phone without Notes: the shortcut fails once my messages are in, and the next piece starts all the same', () => {
+  const failed = { how: 'failed' as const, said: 'This action requires Notes to be installed.' };
+  const phone = new Phone(spread(1300, 360));
+  phone.bring(366);
+  for (const back of [failed, { how: 'done' as const, said: '' }]) assert.deepEqual(backHome(phone.roads, back), { roads: phone.roads, next: 'messages' });
+  const stop = backHome(phone.roads, { how: 'stopped', said: '' });
+  assert.deepEqual([stop.next, goesOn(stop.roads), stop.roads.messages.at], [null, null, phone.roads.messages.at], 'my own Stop halts it');
+  while (backHome(phone.roads, failed).next && phone.runs < 20) {
+    phone.now += 2500;
+    phone.bring();
+  }
+  assert.deepEqual([phone.kept.messages.length, unfinished(phone.roads.messages), phone.roads.messages.end], [1300, false, null]);
+  assert.deepEqual(backHome(phone.roads, failed), { roads: phone.roads, next: null }, 'nothing went wrong with my messages');
+  // what I waited for and didn't get did, and nothing starts after it
+  const none = backHome(go(phone.roads, 'notes', phone.now), failed);
+  assert.deepEqual([none.roads.notes.end, none.roads.notes.said, none.next], ['failed', failed.said, null]);
 });
 
 test('the row says how it is, and a check only when there is nothing to do', () => {

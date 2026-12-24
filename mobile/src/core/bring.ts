@@ -262,6 +262,14 @@ export function ended(roads: Roads, { how, said }: Back): Roads {
   return out;
 }
 
+/** When Shortcuts has come back and what it left is read: the roads, and the kind whose next piece starts now. What I waited
+ * for and didn't get went wrong. With it here the pieces go on, also when the shortcut failed after it: on a phone without
+ * Notes it does so each time, once my messages are in. Only my own Stop halts them. */
+export function backHome(roads: Roads, back: Back): { roads: Roads; next: Kind | null } {
+  if (KINDS.some((kind) => roads[kind].started)) return { roads: ended(roads, back), next: null };
+  return back.how === 'stopped' ? { roads: halted(roads), next: null } : { roads, next: goesOn(roads) };
+}
+
 /** What the row on the Add page says, and what a tap does; a check means all is here and there is nothing to do. */
 export function rowOf(kind: Kind, road: Road, n: number, today: string): { detail: string; right: string | null; check: boolean } {
   if (road.started) return { detail: 'Waiting for the Shortcuts app', right: null, check: false };

@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Linking } from 'react-native';
 
 import { phoneRecords } from '../../modules/phone-records';
-import { byItself, ended, goesOn, halted, handedOver, KINDS, NO_ROAD, NO_ROADS, roadFrom, runOf, SHORTCUT, started, startLink, unfinished, waitedFor, wanted, type Back, type Kind, type Roads } from '../core/bring.ts';
+import { backHome, byItself, ended, goesOn, halted, handedOver, KINDS, NO_ROAD, NO_ROADS, roadFrom, runOf, SHORTCUT, started, startLink, unfinished, waitedFor, wanted, type Back, type Kind, type Roads } from '../core/bring.ts';
 import { addDays, localDay, pad } from '../core/dates.ts';
 import {
   calendarDays, calendarOn, calendarTogether, contactsKept, dayStart, dueSoon, healthDays, healthFrom, healthTogether, NO_HEALTH, remindersDone, remindersFrom, remindersTogether,
@@ -356,11 +356,9 @@ export function usePhone() {
     (back: Back) =>
       void inTurn(async () => {
         await readShortcuts().catch(() => undefined);
-        const { roads } = now.current.choices;
-        const kind = goesOn(roads);
-        if (roads.messages.started || roads.notes.started) putRoads(ended(roads, back));
-        else if (back.how !== 'done') putRoads(halted(roads));
-        else if (kind) goOn(kind);
+        const { roads, next } = backHome(now.current.choices.roads, back);
+        if (roads !== now.current.choices.roads) putRoads(roads);
+        if (next) goOn(next);
       }),
     [goOn, inTurn, putRoads, readShortcuts],
   );
