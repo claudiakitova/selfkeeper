@@ -11,7 +11,7 @@ import { AccessibilityInfo, Alert, StyleSheet, TextInput, View } from 'react-nat
 
 import { monthTitle, noteDate, SHORT } from '../core/dates.ts';
 import { findNote, noteKey } from '../core/life.ts';
-import { changedDate, dateProblem, draftKey, hasWords, NEEDS_DAY, noteWords, savedWhere, startDate, withDraft, withoutDraft, type NoteDraft, type NoteDrafts } from '../core/note.ts';
+import { changedDate, dateProblem, draftKey, hasWords, NEEDS_ANSWER, NEEDS_DAY, noteWords, onlyAsks, savedWhere, startDate, withDraft, withoutDraft, type NoteDraft, type NoteDrafts } from '../core/note.ts';
 import { forgotten, load, save } from '../data/store';
 import { goTo } from '../ui/go';
 import { Button, Icon, Screen, T } from '../ui/kit';
@@ -25,7 +25,7 @@ const DRAFTS = 'note-drafts';
 const SAVED_FOR = 1500;
 
 export default function NoteEditor() {
-  const params = useLocalSearchParams<{ id?: string; date?: string; title?: string; text?: string; birthday?: string; when?: string }>();
+  const params = useLocalSearchParams<{ id?: string; date?: string; title?: string; text?: string; birthday?: string; asked?: string; when?: string }>();
   const { life, notes, saveNote, deleteNote, today } = useLife();
   const c = useColors();
   // found once: saving a file's note changes the ids of the others
@@ -41,6 +41,7 @@ export default function NoteEditor() {
   }));
   const given = !existing && !!params.title; // a note sent here from Notes (shared.tsx), or begun in Ask or on a person's page
   const birthday = given && params.birthday === '1';
+  const question = given && params.asked === '1' && params.when !== '1' ? first.title.trim() : null; // a question about when is answered by the date
   const [year, setYear] = useState(first.year);
   const [month, setMonth] = useState(first.month);
   const [day, setDay] = useState(first.day);
@@ -135,6 +136,7 @@ export default function NoteEditor() {
   const done = () => {
     const date = noteDate(year, month, day);
     if (!title.trim()) return setProblem({ at: 'title', words: say.missing });
+    if (onlyAsks(question, title, text)) return setProblem({ at: 'title', words: NEEDS_ANSWER });
     const wrong = dateProblem(year, month, day, Boolean(date), today);
     if (wrong || !date) return setProblem({ at: 'date', words: wrong ?? '' });
     if (birthday && date.length < 10) return setProblem({ at: 'date', words: NEEDS_DAY });
@@ -225,11 +227,11 @@ export default function NoteEditor() {
         <TextInput
           style={[field, { minHeight: 80, textAlignVertical: 'top' }]}
           value={text}
-          onChangeText={setText}
-          placeholder="More about it, if I like"
+          onChangeText={(words) => (setText(words), setProblem(null))}
+          placeholder={question ? 'My answer' : 'More about it, if I like'}
           placeholderTextColor={c.soft}
           multiline
-          accessibilityLabel="More about it"
+          accessibilityLabel={question ? 'My answer' : 'More about it'}
         />
         <View accessible accessibilityRole="header">
           <T kind="subheading">When</T>

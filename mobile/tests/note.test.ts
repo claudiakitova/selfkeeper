@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { noteDate } from '../src/core/dates.ts';
-import { changedDate, dateProblem, draftKey, hasWords, noteWords, savedWhere, startDate, withDraft, withoutDraft, type NoteDraft } from '../src/core/note.ts';
+import { changedDate, dateProblem, draftKey, hasWords, noteWords, onlyAsks, savedWhere, startDate, withDraft, withoutDraft, type NoteDraft } from '../src/core/note.ts';
 
 const blank: NoteDraft = { year: '2026', month: '', day: '', title: '', text: '' };
 
@@ -68,4 +68,12 @@ test('a new note starts today; another year or month never keeps the rest of tod
   assert.deepEqual(changedDate(today, { month: '3' }, today), { year: '2026', month: '3', day: '' });
   assert.deepEqual(changedDate(today, { day: '21' }, today), { year: '2026', month: '12', day: '21' });
   assert.deepEqual(changedDate({ year: '2021', month: '8', day: '13' }, { year: '2020' }, null), { year: '2020', month: '8', day: '13' }, 'a date I chose stays');
+});
+
+test('a note with nothing but my question is not an answer', () => {
+  const asked = 'What is my blood type';
+  assert.ok(onlyAsks(asked, `${asked} `, ' '));
+  assert.ok(!onlyAsks(asked, asked, 'A positive'), 'the answer is under it');
+  assert.ok(!onlyAsks(asked, 'My blood type is A positive', ''), 'the answer took its place');
+  assert.ok(!onlyAsks(null, asked, ''), 'a note I began myself');
 });

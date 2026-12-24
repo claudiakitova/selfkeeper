@@ -60,7 +60,7 @@ export function ReplyCard({ question, reply, lang, tell, ask }: { question: stri
           {reply.begin ? <Button title={say.writeDown} icon="note" kind="quiet" onPress={() => goTo({ pathname: '/note', params: { text: reply.begin } })} /> : null}
           {reply.noteOn ? <Button title={say.noteOn} icon="note" kind="quiet" onPress={() => goTo({ pathname: '/note', params: { date: reply.noteOn } })} /> : null}
           {birthday ? <Button title={say.addBirthday(birthday)} icon="cake" kind="quiet" onPress={() => write({ title: birthday, date: today.slice(0, 4), birthday: '1' })} /> : null}
-          {note ? <Button title={say.writeDown} icon="note" kind="quiet" onPress={() => write({ title: note, ...(asksWhen(question) ? { when: '1' } : {}) })} /> : null}
+          {note ? <Button title={say.writeDown} icon="note" kind="quiet" onPress={() => write({ title: note, asked: '1', ...(asksWhen(question) ? { when: '1' } : {}) })} /> : null}
         </Card>
         {!kept && !written && reply.rest.length ? <Near entries={reply.rest} lang={lang} /> : null}
       </>
