@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { records } from '../src/core/ask.ts';
 import { firstAnswer, lifeToAsk } from '../src/core/asked.ts';
 import {
-  backHome, byItself, cameBack, ended, givenUp, goesOn, halted, handedOver, howFar, KINDS, lately, lookedBack, NAME, NO_ROAD, NO_ROADS, roadFrom, rowOf, runOf, started, startLink, unfinished, withWhom, waitedFor, wanted, type Road, type Roads,
+  backHome, byItself, cameBack, ended, givenUp, goesOn, halted, handedOver, howFar, KINDS, lately, lookedBack, NAME, NO_ROAD, NO_ROADS, quiet, roadFrom, rowOf, runOf, started, startLink, unfinished, withWhom, waitedFor, wanted, type Road, type Roads,
 } from '../src/core/bring.ts';
 import { buildLife } from '../src/core/life.ts';
 import { lately as recently } from '../src/core/moments.ts';
@@ -87,20 +87,41 @@ test('as long as nothing has come, nothing counts as in', () => {
   assert.equal(roadFrom({ from: 1, at: NOW }, null).first, 0);
 });
 
-test('the automation is on when the shortcut asked while Selfkeeper was on the screen', () => {
+test('the automation is on when the shortcut asked while Selfkeeper was on the screen, in two openings one after the other', () => {
   const had: Roads = { messages: { ...NO_ROAD, from: at(30), at: at(2) }, notes: { ...NO_ROAD, from: at(30), at: at(2) } };
-  const after = (roads: Roads, ...names: string[]) => names.reduce((all, name) => handedOver(all, runOf(`${name}-${NOW}.txt`), NOTHING_HANDED, 0, NOW), roads);
+  const MINUTE = 60_000;
+  /** Selfkeeper opens at `opened`, and these come at `minute` */
+  const at_ = (roads: Roads, opened: number, minute: number, ...names: string[]) =>
+    names.reduce((all, name) => handedOver(all, runOf(`${name}-${NOW + minute * MINUTE + 3000}.txt`), NOTHING_HANDED, 0, NOW + minute * MINUTE + 3500, NOW + opened * MINUTE), roads);
+  const opens = (roads: Roads, minute: number, ...names: string[]) => at_(roads, minute, minute, ...names);
+  const after = (roads: Roads, ...names: string[]) => opens(opens(roads, 0, ...names), 5, ...names);
   const auto = (roads: Roads) => KINDS.map((kind) => roads[kind].auto);
-  const on = after(had, 'messages-3-open');
+  // once can be a run I started by hand in Shortcuts, with a quick way back
+  const once = opens(had, 0, 'messages-3-open');
+  assert.deepEqual([auto(once), once.messages.asked, once.notes.asked], [[false, false], NOW + 3000, NOW + 3000]);
+  const on = opens(once, 5, 'messages-1-open', 'notes-1-open');
   assert.deepEqual(auto(on), [true, true], 'it is one shortcut for both');
-  assert.deepEqual(auto(after(on, 'notes-3-open')), [true, true]);
+  // twice in one opening is once, and so are two openings within a minute
+  assert.deepEqual(auto(at_(once, 0, 9, 'messages-1-open')), [false, false]);
+  assert.deepEqual(auto(opens(once, 0.5, 'messages-0-open')), [false, false]);
+  // it is read only the next time the app opens: it belongs to the opening before
+  assert.deepEqual(auto(at_(once, 9, 8, 'messages-1-open')), [false, false]);
+  // an opening long enough to see it, and it didn't ask
+  assert.equal(quiet(once, NOW), once, 'this one had it');
+  assert.equal(quiet(had, NOW), had);
+  assert.deepEqual(auto(opens(quiet(once, NOW + 5 * MINUTE), 9, 'messages-1-open')), [false, false], 'not one after the other');
+  const slow = quiet(on, NOW + 60 * MINUTE);
+  assert.deepEqual(auto(slow), [true, true], 'once can be a slow phone');
+  assert.deepEqual(auto(quiet(slow, NOW + 90 * MINUTE)), [false, false], 'turned off');
+  assert.deepEqual(auto(quiet(opens(slow, 70, 'messages-1-open'), NOW + 90 * MINUTE)), [true, true]);
+  assert.equal(quiet(go(slow, 'messages'), NOW + 90 * MINUTE).messages.auto, true, 'nothing is known while a run of mine is out');
   // started by hand in Shortcuts, and I was back in Selfkeeper before it was done, or when it got to my notes
   assert.deepEqual(auto(after(had, 'messages-3', 'notes-3')), [false, false]);
   assert.deepEqual(auto(after(had, 'messages-3', 'notes-3-open')), [false, false]);
   // pressed twice: the second one comes when nobody waits any more
   assert.deepEqual(auto(after(go(had, 'messages'), 'messages-3', 'notes-3', 'messages-3', 'notes-3')), [false, false]);
   assert.deepEqual(auto(after(go(had, 'notes'), 'messages-3-open')), [false, false], 'one I started is mine');
-  assert.equal(go(on, 'messages').messages.auto, false, 'I had to do it myself');
+  assert.equal(go(on, 'messages').messages.auto, true, 'what I start myself says nothing about it');
   assert.deepEqual(auto(after({ ...had, notes: NO_ROAD }, 'messages-3-open')), [true, false], 'I never brought my notes');
 });
 
@@ -145,14 +166,15 @@ test('a run that never came back is over after an hour, and new ones go on comin
   assert.equal(givenUp(mine, NOW - 1).messages.end, 'failed', 'the clock was set back');
 });
 
-test('the automation shows at once that it is on, also when there is nothing new', () => {
+test('the automation shows that it is on also when there is nothing new', () => {
   const had: Roads = { ...NO_ROADS, messages: { ...NO_ROAD, from: at(30), at: at(0.01) } };
   assert.equal(days(had, 'messages', NOW), 0, 'within the hour it is asked for nothing');
   const nothing = runOf(`messages-0-open-${NOW}.txt`);
-  const on = handedOver(had, nothing, NOTHING_HANDED, 0, NOW);
-  assert.deepEqual(on, { ...had, messages: { ...had.messages, auto: true } });
+  const once: Roads = { ...had, messages: { ...had.messages, asked: NOW - 5 * 60_000 } }; // the opening before had one
+  const on = handedOver(once, nothing, NOTHING_HANDED, 0, NOW, NOW - 2000);
+  assert.deepEqual(on, { ...had, messages: { ...had.messages, auto: true, asked: NOW } });
   assert.equal(rowOf('messages', on.messages, 40, '2026-12-23').detail, 'New ones come in by themselves');
-  assert.equal(handedOver(on, nothing, NOTHING_HANDED, 0, NOW), on, 'and says so once');
+  assert.equal(handedOver(on, nothing, NOTHING_HANDED, 0, NOW, NOW - 2000), on, 'and says so once');
   assert.equal(handedOver(had, runOf(`messages-0-${NOW}.txt`), NOTHING_HANDED, 0, NOW), had, 'the end of a run I started, behind the Shortcuts app');
   const asked = go(had, 'messages');
   assert.equal(handedOver(asked, nothing, NOTHING_HANDED, 0, NOW), asked);
@@ -195,7 +217,7 @@ class Phone {
     this.now += 40_000;
     this.runs += 1;
     this.kept = handedTogether(this.kept, messages(found));
-    this.roads = handedOver(this.roads, runOf(`messages-${back}${auto ? '-open' : ''}-${this.now}.txt`), messages(found), found.length, this.now + 500);
+    this.roads = handedOver(this.roads, runOf(`messages-${back}${auto ? '-open' : ''}-${this.now}.txt`), messages(found), found.length, this.now + 500, this.now - 3000);
     return found.length;
   }
   bring(back?: number) {
@@ -276,7 +298,10 @@ test('stopped on the way, it goes on from there, and new ones still come in by t
   assert.equal(days(phone.roads, 'messages', phone.now), 4);
   phone.run(true);
   assert.ok(phone.kept.messages.some(([, , , text]) => text === 'New one'));
-  assert.deepEqual([phone.roads.messages.to, phone.roads.messages.auto, goesOn(phone.roads)], [to, true, null], 'what is missing still is');
+  assert.deepEqual([phone.roads.messages.to, phone.roads.messages.auto, goesOn(phone.roads)], [to, false, null], 'what is missing still is');
+  phone.now += DAY;
+  phone.run(true);
+  assert.deepEqual([phone.roads.messages.to, phone.roads.messages.auto], [to, true], 'and the day after it is known to be on');
   phone.all_in();
   assert.deepEqual([phone.kept.messages.length, unfinished(phone.roads.messages), howFar(phone.roads.messages, phone.now)], [3001, false, null]);
 });

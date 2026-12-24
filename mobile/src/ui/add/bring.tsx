@@ -246,8 +246,8 @@ function Lately() {
 }
 
 /** New ones without me: the shortcut's automation, which came with it or which I add once. When it is on this stays, since
- * here is where I look for it. */
-function ByThemselves({ kind, on }: { kind: Kind; on: boolean }) {
+ * here is where I look for it. `once`: the shortcut asked while Selfkeeper was open, and the next opening tells whether it does so each time. */
+function ByThemselves({ kind, on, once }: { kind: Kind; on: boolean; once: boolean }) {
   const there = on || WITH_AUTOMATION; // the block is in the shortcut already
   const steps = [
     'I open the shortcut with the button below. If its steps don’t show, I tap Edit, at the top right.',
@@ -261,9 +261,10 @@ function ByThemselves({ kind, on }: { kind: Kind; on: boolean }) {
     on ? 'I turn off Enabled.' : 'I turn on Enabled, and turn off Notify.',
   ];
   return (
-    <Fold icon="refresh" tint="book" title={`New ${kind} by themselves`} detail={on ? 'On. The shortcut runs whenever I open Selfkeeper' : 'The shortcut can run whenever I open Selfkeeper'}>
+    <Fold icon="refresh" tint="book" title={`New ${kind} by themselves`} detail={on ? 'On. The shortcut runs whenever I open Selfkeeper' : once ? 'It just ran while Selfkeeper was open' : 'The shortcut can run whenever I open Selfkeeper'}>
       <Card style={{ gap: 12 }}>
         {on ? <T kind="small">It brings both my messages and my notes. This is how I turn it off:</T> : null}
+        {once ? <T kind="small">If it does that the next time I open Selfkeeper too, it’s on, and this page says so. If not, these are the steps:</T> : null}
         {steps.map((step, i) => (
           <Step key={step} n={i + 1}>
             {step}
@@ -447,7 +448,7 @@ export function BringPage() {
         <>
           {messages ? <Lately /> : null}
           <Button title={`Bring new ${kind}`} kind="outline" icon="refresh" onPress={() => bring()} />
-          {version >= RUNS_ITSELF ? <ByThemselves kind={kind} on={road.auto} /> : null}
+          {version >= RUNS_ITSELF ? <ByThemselves kind={kind} on={road.auto} once={!road.auto && road.asked > 0} /> : null}
           {messages ? (
             <Card style={{ gap: 10 }}>
               <T>{further.length ? 'Go further back' : 'My phone found no older ones'}</T>

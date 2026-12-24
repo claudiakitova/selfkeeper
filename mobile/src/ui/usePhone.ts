@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Linking } from 'react-native';
 
 import { phoneRecords } from '../../modules/phone-records';
-import { backHome, byItself, ended, givenUp, goesOn, halted, handedOver, KINDS, NO_ROAD, NO_ROADS, roadFrom, runOf, SHORTCUT, started, startLink, unfinished, waitedFor, wanted, type Back, type Kind, type Roads } from '../core/bring.ts';
+import { backHome, byItself, ended, givenUp, goesOn, halted, handedOver, KINDS, NO_ROAD, NO_ROADS, quiet, roadFrom, runOf, SHORTCUT, started, startLink, unfinished, waitedFor, wanted, type Back, type Kind, type Roads } from '../core/bring.ts';
 import { addDays, localDay, pad } from '../core/dates.ts';
 import {
   calendarDays, calendarOn, calendarTogether, contactsKept, dayStart, dueSoon, healthDays, healthFrom, healthTogether, NO_HEALTH, remindersDone, remindersFrom, remindersTogether,
@@ -268,7 +268,7 @@ export function usePhone() {
       // the piece I wait for was asked for days: a run that wasn't is another one
       else if (run.kind && run.days === 0 && roads[run.kind].started) automation.current.on = true;
     }
-    const roads = runs.reduce((had, { run, read, n }) => handedOver(had, run, read, n, Date.now()), now.current.choices.roads);
+    const roads = runs.reduce((had, { run, read, n }) => handedOver(had, run, read, n, Date.now(), open.current), now.current.choices.roads);
     if (roads !== now.current.choices.roads) putRoads(roads);
     else if (!goesOn(roads)) setShortcuts(all);
     clearHanded(files);
@@ -280,12 +280,19 @@ export function usePhone() {
     looks.current = null;
     const { roads } = now.current.choices;
     if (!canHandOver || !(roads.messages.at || roads.messages.started || roads.notes.at || roads.notes.started)) return;
+    const since = open.current;
     let left = LOOKS;
     looks.current = setInterval(() => {
-      if (--left <= 0 && looks.current) clearInterval(looks.current);
-      void inTurn(() => readShortcuts().catch(() => undefined));
+      const last = --left <= 0;
+      if (last && looks.current) clearInterval(looks.current);
+      void inTurn(async () => {
+        await readShortcuts().catch(() => undefined);
+        // I was here all this time
+        const still = last && open.current === since ? quiet(now.current.choices.roads, since) : now.current.choices.roads;
+        if (still !== now.current.choices.roads) putRoads(still);
+      });
     }, LOOK);
-  }, [inTurn, readShortcuts]);
+  }, [inTurn, putRoads, readShortcuts]);
 
   const noPiece = useCallback(() => {
     if (piece.current) clearTimeout(piece.current);

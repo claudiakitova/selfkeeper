@@ -61,10 +61,12 @@ export type Road = {
   /** how the last try ended, when it brought nothing, and what the phone said about it */
   end: null | 'stopped' | 'refused' | 'missing' | 'failed' | 'nothing' | 'unread';
   said: string;
-  /** the automation is on: the shortcut asked while Selfkeeper was on the screen */
+  /** the automation is on: the shortcut asked while Selfkeeper was on the screen, in two openings one after the other */
   auto: boolean;
+  /** when it last did, 0 when it never did, or not in the last opening long enough to see it */
+  asked: number;
 };
-export const NO_ROAD: Road = { from: 0, at: 0, more: false, begin: 0, to: 0, first: 0, skip: 0, missed: [], going: false, took: 0, started: 0, since: 0, end: null, said: '', auto: false };
+export const NO_ROAD: Road = { from: 0, at: 0, more: false, begin: 0, to: 0, first: 0, skip: 0, missed: [], going: false, took: 0, started: 0, since: 0, end: null, said: '', auto: false, asked: 0 };
 export type Roads = Record<Kind, Road>;
 export const NO_ROADS: Roads = { messages: NO_ROAD, notes: NO_ROAD };
 
@@ -96,8 +98,7 @@ const newOnes = ({ from, at, more, to, first, skip }: Road) => (!first ? from : 
 export function started(road: Road, kind: Kind, now: number, back?: number): Road {
   const again = (road.end || road.started) && road.since;
   const next = road.to ? road.to + road.skip * DAY : road.at ? newOnes(road) : kind === 'messages' ? now - 30 * DAY : 0;
-  // if they come by themselves, the automation's next run says so again
-  return { ...road, started: now, since: back ? now - back * DAY : again || next, end: null, said: '', auto: false, going: kind === 'messages', skip: back ? 0 : road.skip };
+  return { ...road, started: now, since: back ? now - back * DAY : again || next, end: null, said: '', going: kind === 'messages', skip: back ? 0 : road.skip };
 }
 
 /** How many days back the last run looked, a month at least: when it found nothing, trying again looks as far. */
@@ -156,22 +157,37 @@ function further(road: Road, start: number, end: number, full: boolean): Road {
  * is on. One I start for my notes looks for messages too, so it counts as started for both. */
 export const byItself = (roads: Roads, run: Run, open: number): boolean => !!run.kind && run.at !== null && run.at >= open && !KINDS.some((kind) => roads[kind].started);
 
-/** Whether the automation ran. A run I start leaves Selfkeeper for the Shortcuts app before it asks. Only the question about
+/** Whether the automation may have run. A run I start leaves Selfkeeper for the Shortcuts app before it asks. Only the question about
  * messages counts, the first thing the shortcut does: when it gets to my notes I may be back here already. */
 const automatic = (roads: Roads, run: Run): boolean => run.open && run.kind === 'messages' && !KINDS.some((kind) => roads[kind].started);
 
-/** The automation is on, for all I ever brought in here: it is the same shortcut for both. */
-function noticed(roads: Roads): Roads {
-  if (!KINDS.some((kind) => roads[kind].at && !roads[kind].auto)) return roads;
-  return { messages: { ...roads.messages, auto: roads.messages.at > 0 }, notes: { ...roads.notes, auto: roads.notes.at > 0 } };
+const APART = 60_000; // two openings this near each other count as one
+
+/** The shortcut asked while Selfkeeper was open. Once can be a run I started by hand, with a quick way back here (seen on a test
+ * iPhone, 2.5 seconds). The automation does it each time Selfkeeper opens, so it counts as on when the opening before had one
+ * too. For all I ever brought in here: it is the same shortcut for both. `open` is since when the app is open. */
+function noticed(roads: Roads, run: Run, open: number): Roads {
+  const at = run.at ?? 0;
+  if (!KINDS.some((kind) => roads[kind].at && roads[kind].asked < open)) return roads; // this opening has its own already
+  const seen = (road: Road): Road => (road.at && road.asked < open ? { ...road, auto: road.auto || (road.asked > 0 && at >= open && at - road.asked >= APART), asked: at } : road);
+  return { messages: seen(roads.messages), notes: seen(roads.notes) };
 }
 
-/** The roads after a run. `came` is what could be read in it, `n` how many things there were in it at all. */
-export function handedOver(roads: Roads, run: Run, came: FromShortcuts, n: number, now: number): Roads {
+/** Selfkeeper was open for as long as the shortcut can take, and it didn't ask. Once can be a slow phone; the second time the
+ * automation is off. */
+export function quiet(roads: Roads, open: number): Roads {
+  if (!KINDS.some((kind) => (roads[kind].auto || roads[kind].asked) && roads[kind].asked < open) || KINDS.some((kind) => roads[kind].started)) return roads;
+  const less = (road: Road): Road => (road.asked < open ? { ...road, asked: 0, auto: road.auto && road.asked > 0 } : road);
+  return { messages: less(roads.messages), notes: less(roads.notes) };
+}
+
+/** The roads after a run. `came` is what could be read in it, `n` how many things there were in it at all, and `open` since when the
+ * app is open. */
+export function handedOver(roads: Roads, run: Run, came: FromShortcuts, n: number, now: number, open = Infinity): Roads {
   const found = KINDS.filter((kind) => came[kind].length);
   const at = Math.min(run.at ?? now, now);
   // it was asked for nothing, and brought nothing. Two runs at once can take each other's answers: what is in it counts
-  if (run.days === 0 && !found.some((kind) => roads[kind].started)) return automatic(roads, run) ? noticed(roads) : roads;
+  if (run.days === 0 && !found.some((kind) => roads[kind].started)) return automatic(roads, run) ? noticed(roads, run, open) : roads;
   const kinds = run.kind && !(found.length && !found.includes(run.kind)) ? [run.kind] : found;
   // something came, and nothing in it is a message or a note
   if (!found.length && n) {
@@ -201,7 +217,7 @@ export function handedOver(roads: Roads, run: Run, came: FromShortcuts, n: numbe
       said: '',
     };
   }
-  return automatic(roads, run) ? noticed(out) : out;
+  return automatic(roads, run) ? noticed(out, run, open) : out;
 }
 
 /** The kind whose next piece starts by itself now, or null. */
