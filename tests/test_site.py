@@ -29,7 +29,7 @@ class Site(unittest.TestCase):
     def test_the_privacy_page_is_the_apps_policy(self):
         page = (self.out / "privacy" / "index.html").read_text(encoding="utf-8")
         policy = build.POLICY.read_text(encoding="utf-8")
-        self.assertIn("<h1>Selfkeeper for iPhone and Android: privacy policy</h1>", page)
+        self.assertIn("<h1>Selfkeeper for iPhone, Android and Mac: privacy policy</h1>", page)
         self.assertIn('<p class="date">Last updated:', page)
         self.assertIn("<li>the day and place of each photo</li>", page)
         self.assertIn('<a href="https://github.com/claudiakitova/selfkeeper/issues">', page)

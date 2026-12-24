@@ -11,3 +11,5 @@ Built by [`mac-store.yml`](../../.github/workflows/mac-store.yml) from the same 
 - `no_private_calls.py` takes out calls in pywebview that Apple doesn't publish.
 
 `probe.py`, `folders.py` and `photos.py` test it on GitHub's Mac. They aren't in the app.
+
+`sign.sh` signs and packs it for Apple. The steps to the store are in [docs/mac-app-store.md](../../docs/mac-app-store.md), and the texts in [listing.md](listing.md).
