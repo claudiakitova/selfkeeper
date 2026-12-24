@@ -10,11 +10,11 @@
 // the screen's own choices, so ask.py has no twin of it. The rules that are about my data alone (where I was born,
 // the last time I saw someone, my best month and the rest) are answers.ts shapes, with their twins in answers.py.
 
-import { asking, careHidden, inRussian, linesWith, monthNumber, stem, timesIn, words, type Answer, type Asking, type Entry, type Marks, type Time } from './ask.ts';
+import { askedThen, asking, careHidden, inRussian, linesWith, monthNumber, stem, timesIn, words, type Answer, type Asking, type Entry, type Marks, type Time } from './ask.ts';
 import { myPeopleList } from './about.ts';
 import { danger, helpWords, hurtBy } from './danger.ts';
 import { caredBy, daysOf, touchesCare, type Dated } from './care.ts';
-import { when } from './dates.ts';
+import { addDays, when } from './dates.ts';
 import type { DayView } from './day.ts';
 import { telLink } from './call.ts';
 import type { Life, Person } from './life.ts';
@@ -30,12 +30,13 @@ import type { Ahead, Ends, Guess, KeptSoFar } from './ahead.ts';
 import { readSaid } from './said.ts';
 import type { Pair } from './twin.ts';
 import { kinOf, kinWords } from './kin.ts';
-import { aboutLiving, atOnce, known, type Titles, type Told } from './known.ts';
+import { aboutLiving, atOnce, known, NOT_YET, type Titles, type Told } from './known.ts';
 import { isEveryday, namedPlainly } from './meant.ts';
 import { mentions, shortName } from './person.ts';
 import { askedOfMe, canSay, formsOf, them } from './whose.ts';
 import type { LookedBack } from './lookback.ts';
 import type { Held, Surprise } from './surprise.ts';
+import type { Well } from './well.ts';
 import * as ru from './words.ts';
 
 /** What the lead needs besides the answer: the lines of my life (with my own words among them), what I typed, today,
@@ -49,6 +50,8 @@ export type LeadLife = {
   cut?: (name: string) => boolean;
   /** how far my chats go with each person, and whose go on where I have no copy of them (newer.ts: chatEnds) */
   ends?: Ends;
+  /** from which day on my chats with someone are here (newer.ts: chatStarts) */
+  chatsFrom?: (name: string) => string;
   /** the months of my life, for who my people are (about.ts: myPeopleList) */
   months?: Life['months'];
   homes?: Life['homes'];
@@ -86,6 +89,8 @@ export type LeadLife = {
   /** one day as its page shows it, and every day that has something (day.ts), for a question about a day (theday.ts) */
   dayOf?: (day: string) => DayView;
   days?: () => string[];
+  /** what my good and my hard months are set beside (well.ts), worked out when a question asks for it */
+  well?: () => Well | null;
   /** a birthday my data knows, as "06-03": of a person, or mine ("me") */
   birthday?: (who: string) => string | null;
 };
@@ -94,7 +99,7 @@ export type LeadLife = {
 export type From = 'note' | 'diary' | 'post' | 'mine' | 'chats' | 'counted' | 'trips' | 'calendar' | 'contacts' | 'work' | 'photos' | 'data' | 'guess' | 'app';
 
 /** The pages an answer can open. */
-export type Page = 'ahead' | 'bet' | 'kept' | 'more' | 'settings';
+export type Page = 'ahead' | 'bet' | 'kept' | 'more' | 'settings' | 'hard' | 'well';
 
 /** A line someone wrote me, with who and when: the day they wrote, or the day I answered, marked so (theirday.ts). */
 export type Quote = TheirDay & { who: string; said: string };
@@ -108,11 +113,11 @@ export type Reply =
    * shows with no date too, so no card about them follows. `fair`: how often
    * such a guess was right before; `open`: the page that says more: my year ahead, my steps bet, what is kept, Add to my
    * digital self, Settings; `day`: the day it told, to open its page; `plan`: a day to come, to write a plan down. `offer`: questions to try follow it; `urgent`: the way to a person comes first (theapp.ts). */
-  | { kind: 'answer'; say: string; from: From; lines: Entry[]; rest: Entry[]; full?: string; tell?: string; sure?: true; titles?: true; fair?: string; open?: Page; day?: string; plan?: string; /** what the plan's note is called */ planned?: string; /** the phone's own AI put it into words */ worded?: true; offer?: true; urgent?: true; /** its first sentence is large, the rest is text */ apart?: true; /** a month or a year of mine to open: "2026-05", "2026" */ see?: string }
+  | { kind: 'answer'; say: string; from: From; lines: Entry[]; rest: Entry[]; full?: string; tell?: string; sure?: true; titles?: true; /** its line is from another time than the question names, and it says so */ otherTime?: true; fair?: string; open?: Page; day?: string; plan?: string; /** what the plan's note is called */ planned?: string; /** the phone's own AI put it into words */ worded?: true; offer?: true; urgent?: true; /** its first sentence is large, the rest is text */ apart?: true; /** a month or a year of mine to open: "2026-05", "2026" */ see?: string }
   /** nothing close enough: "I don't know yet", why, and what came close. `tell`: as above. `plan`: a day or a month with
    * nothing written down for it yet, to start a note with; `noteOn`: a day that is over with nothing from it, for what I
    * remember. `more`: there is too little of my past here, and more can be added. */
-  | { kind: 'unknown'; why: string; rest: Entry[]; tell?: string; sure?: true; plan?: string; noteOn?: string; more?: true }
+  | { kind: 'unknown'; why: string; rest: Entry[]; tell?: string; sure?: true; /** nothing here is from the time asked, and it says so */ otherTime?: true; plan?: string; noteOn?: string; more?: true }
   /** words that may mean someone is in danger (danger.ts): how to reach a person now, and nothing beside it. `call` are
    * my people with a number I typed, the ones I chose first; `near` are people I could write to when no one has one */
   | { kind: 'help'; call: { name: string; number: string }[]; near: string[]; /** someone hurts me: nobody of mine is named, and the lines are for that */ hurt?: true }
@@ -124,7 +129,7 @@ export const SHORT = 25;
 
 // ---------- the kinds of evidence ----------
 
-const OWN = new Set(['my line', 'my answer', 'my words', 'my note', 'Keep note', 'diary', 'Facebook post', 'Instagram post', 'X post', 'Instagram story', 'comment']);
+export const OWN = new Set(['my line', 'my answer', 'my words', 'my note', 'Keep note', 'diary', 'Facebook post', 'Instagram post', 'X post', 'Instagram story', 'comment']);
 /** Lines that are a count, never the answer by themselves. */
 const NEVER_LEAD = new Set(['person', 'mood', 'messages', 'searches', 'music', 'watched', 'time', 'sleep', 'steps', 'location history', 'period', 'AI chat']);
 
@@ -247,6 +252,35 @@ function ownAnswer(q: Asking, found: Entry[], can: (entry: Entry) => boolean): E
   return best;
 }
 
+/** Kinds whose day is only where they start, or no day of theirs at all. */
+const NO_DAY = new Set(['home', 'LinkedIn', 'contact', 'person', 'messages', 'my words', 'my answer']);
+/** What is said in front of a line from another time than the question names, or '': "Nothing here from 2024 says so. On
+ * Mar 28, 2020 I wrote: ..." A trip counts until its last day. */
+function notThen(entry: Entry, then: ReturnType<typeof askedThen>, russian: boolean): string {
+  if (!then || NO_DAY.has(entry.kind) || then.has(entry)) return '';
+  const days = entry.kind === 'trip' && entry.day.length === 10 ? Number(/, (\d+) days\b/u.exec(entry.text)?.[1] ?? 1) : 1;
+  if (days > 1 && then.has({ ...entry, day: addDays(entry.day, days - 1) })) return '';
+  return russian ? `${overRu(then.label)} здесь об этом ничего нет. ` : `Nothing here from ${season(then.label)} says so. `;
+}
+const SEASONS = new Map([['January, February and December', 'winter'], ['March, April and May', 'spring'], ['June, July and August', 'summer'], ['September, October and November', 'fall'],
+  ['январь, февраль и декабрь', 'зиму'], ['март, апрель и май', 'весну'], ['июнь, июль и август', 'лето'], ['сентябрь, октябрь и ноябрь', 'осень']]);
+/** The months of a season are called by its name. */
+const season = (time: string) => SEASONS.get(time) ?? time;
+/** «За 2024 год», «До 2010 года». */
+const overRu = (time: string) => (time.startsWith('до ') ? `Д${time.slice(1)}` : `За ${season(time)}`);
+/** Whether the question is about a time that is still to come, or asks for nothing but a time I have nothing from: then no line from another time answers it. */
+function noThen(entry: Entry, then: ReturnType<typeof askedThen>, q: Asking, given: string, life: LeadLife, russian: boolean): string | null {
+  const dated = !NO_DAY.has(entry.kind);
+  if (!then || (dated && !notThen(entry, then, russian))) return null;
+  const { times, vague } = timesIn(given, life.today);
+  if (vague || !times.length) return null;
+  if (times.every(([, from]) => from > monthNumber(life.today))) return NOT_YET[russian ? 'ru' : 'en'];
+  // "where was I in 2010": a home counts from its first month on
+  if (q.own.length || (!dated && !times.every(([, , until]) => until < monthNumber(entry.day)))) return null;
+  if (!life.found.length || life.found.some(then.has)) return null;
+  return russian ? `${overRu(then.label)} здесь ничего нет.` : `Nothing here is from ${then.label}.`;
+}
+
 /** Words of a question for what it wants to know, which a line of mine needn't have: "what is my cat's name". */
 const FORM = new Set('own owned visit visited есть ездил ездила летал get got go went have take took make made come came мою моего моей моих моему моим name called call kind sort type age old exactly really actually remember know think имя зовут звали называется назывался называлась помню'.split(' ').map((word) => stem(word)));
 
@@ -307,7 +341,7 @@ function namesSomething(text: string, life: LeadLife): boolean {
 const alone_ = (names: string[]) => (new Set(names).size === 1 ? names[0] : null);
 
 /** What I do as a rule: "What do I do on weekends?" is not answered by what somebody wrote one day. */
-const HABIT = /\b(?:on|at|over|during)\s+(?:the\s+|my\s+)?(?:weekends|weekdays|evenings|mornings|nights|(?:mon|tues|wednes|thurs|fri|satur|sun)days)\b|(?<![\p{L}])по\s+(?:выходным|будням|вечерам|утрам|ночам|понедельникам|вторникам|средам|четвергам|пятницам|субботам|воскресеньям)(?![\p{L}])/iu;
+const HABIT = /\b(?:on|at|over|during)\s+(?:the\s+|my\s+)?(?:weekends|weekdays|evenings|mornings|nights|(?:mon|tues|wednes|thurs|fri|satur|sun)days)\b|\bdo\s+(?:i|we)\b.*\bevery\s+(?:day|week|weekend|month|morning|evening|night|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b|(?<![\p{L}])по\s+(?:выходным|будням|вечерам|утрам|ночам|понедельникам|вторникам|средам|четвергам|пятницам|субботам|воскресеньям)(?![\p{L}])/iu;
 
 /** The things a question only wants counted, or a name for: a line that says something about them is no answer. */
 const COUNTS = /(?<![\p{L}])(?:how\s+(?:many|much|often|long|far|tall)|сколько|как\s+(?:часто|долго|далеко))(?![\p{L}])/iu;
@@ -596,7 +630,7 @@ const END = new RegExp(
   `\\b(?:(first)|last|latest|most\\s+recent|final)\\s+(?:(?:ever|text|chat)\\s+)?(?:things?|words?|messages?|texts?|lines?)\\b|\\b(?:(first)|last)\\s+(?:${SAID_VERB})\\b|\\b(?:${SAID_VERB})(?:\\s+to)?(?:\\s+\\p{L}+)?\\s+(?:(first)|last)\\s*[?.!]*$`,
   'iu',
 );
-const END_RU = /(?<![\p{L}])(?:(перв(?:ое|ые|ым|ыми)|сначала)|последн(?:ее|ие|им|ими))(?![\p{L}])(?!\s+врем)/iu;
+const END_RU = /(?<![\p{L}])(?:(перв(?:ое|ые|ым|ыми|ый(?=\s+раз))|сначала)|последн(?:ее|ие|им|ими|ий(?=\s+раз)))(?![\p{L}])(?!\s+врем)/iu;
 const SAID_RU = /(?<![\p{L}])(?:сообщени|слов|фраз|(?:на)?писал|сказал|говорил|прислал|ответил)/iu;
 /** Not when, how many or who: the counted answers have the day and the numbers. */
 const NOT_WORDS = /\b(?:when|how|who|whom|where|why|between|which\s+(?:day|month|year)|what\s+(?:day|time|year|month))\b|(?<![\p{L}])(?:когда|сколько|кто|кого|где|почему|зачем|между|как(?:ого|ой)\s+(?:дня|числа|день|год))(?![\p{L}])/iu;
@@ -945,11 +979,14 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
   const nameless = (entry: Entry) => ASKS_NAME.test(given) && !namesSomething(entry.text, life);
   const can = fits(q, look, given, life);
   const compared = onlyCompared(q, given, life.today);
-  const found = compared ? null : ownAnswer(q, life.found, can);
+  const then = askedThen(given, life.today);
+  const before = (entry: Entry) => notThen(entry, then, russian);
+  const other = (entry: Entry) => (before(entry) ? { otherTime: true as const } : {});
+  const found = compared ? null : ((then && ownAnswer(q, life.found, (entry) => !before(entry) && can(entry))) || ownAnswer(q, life.found, can));
   // a line of mine can't count: "how many bikes do I have" is not "Bought a bike"
-  const own = found && !nameless(found) && !(COUNTS.test(given) && !/\d/u.test(found.text)) ? found : null;
+  const own = found && !nameless(found) && !(COUNTS.test(given) && !/\d/u.test(found.text)) && !noThen(found, then, q, given, life, russian) ? found : null;
   if (a.kind === 'nothing') {
-    if (own) return { kind: 'answer', say: phrase(own, russian), from: fromOf(own.kind), lines: [], rest: [] };
+    if (own) return { kind: 'answer', say: `${before(own)}${phrase(own, russian)}`, ...other(own), from: fromOf(own.kind), lines: [], rest: [] };
     return { kind: 'unknown', why: russian ? 'Здесь об этом ничего не сказано.' : 'Nothing here says so.', rest: [] };
   }
   if (a.summary && a.alone) return { kind: 'unknown', why: a.summary, rest: [], ...(a.about ? { tell: a.about } : {}) };
@@ -957,7 +994,7 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
   const backing = a.summary ? a.top.slice(0, a.backed ?? a.top.length) : [];
   if (own && (!a.summary || (!a.whole && offTopic(q, look, backing)))) {
     const rest = all.filter((entry) => entry !== own);
-    return { kind: 'answer', say: phrase(own, russian), from: fromOf(own.kind), lines: [], rest: show(rest), ...(a.summary ? { full: a.summary } : {}) };
+    return { kind: 'answer', say: `${before(own)}${phrase(own, russian)}`, ...other(own), from: fromOf(own.kind), lines: [], rest: show(rest), ...(a.summary ? { full: a.summary } : {}) };
   }
   if (a.summary) {
     const say = timesIn(given, life.today).times.length > 1 ? a.summary : shortened(a.summary, q, russian); // each time its sentence
@@ -987,13 +1024,17 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
   // "when did I watch Pachinko" is not answered by the day I read the book
   const titles = q.kinds.has('watched') !== q.kinds.has('book read') ? (q.kinds.has('watched') ? 'watched' : 'book read') : null;
   const near = compared ? [] : [...a.top, ...(titles ? all.filter((entry) => entry.kind === titles) : [])].filter((entry) => (!NEVER_LEAD.has(entry.kind) || entry.kind === titles) && closeEnough(q, entry, look));
-  const close = near.filter(can);
+  const able = near.filter(can);
+  const ofThen = able.filter((entry) => !before(entry));
+  const close = ofThen.length ? ofThen : able; // a line from the time asked goes before a closer one from another
   // only lines about something else have its words: the phone's AI doesn't answer from them either
   if (near.length && !close.length) return { ...nothing(), sure: true } as Reply;
   const top = close.find((entry) => entry.kind === titles) ?? close.find((entry) => !titles || (entry.kind !== 'watched' && entry.kind !== 'book read'));
   if (!top || nameless(top)) {
     return nothing();
   }
+  const none = noThen(top, then, q, given, life, russian);
+  if (none) return { ...nothing(), why: none, sure: true, otherTime: true } as Reply;
   const lines = a.top.filter((entry) => entry !== top).slice(0, 2);
-  return { kind: 'answer', say: phrase(top, russian), from: fromOf(top.kind), lines: show(lines), rest: show(all.filter((entry) => entry !== top && !lines.includes(entry))) };
+  return { kind: 'answer', say: `${before(top)}${phrase(top, russian)}`, ...other(top), from: fromOf(top.kind), lines: show(lines), rest: show(all.filter((entry) => entry !== top && !lines.includes(entry))) };
 }

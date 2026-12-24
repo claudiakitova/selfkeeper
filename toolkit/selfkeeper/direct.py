@@ -16,16 +16,16 @@ OPENING = re.compile(
     r"^\W*(?:(?:so|ok|okay|hey|hi|please|and|but|well|now)\b\W*)*"
     r"(?:(?:(?:can|could|would|will)\s+you\s+)?(?:please\s+)?(?:remind|tell|show)\s+me(?:\s+(?:again|please))?"
     r"|(?:do|can)\s+you\s+(?:happen\s+to\s+)?(?:know|remember|recall|tell)|(?:do\s+you\s+have\s+)?any\s+idea|let\s+me\s+know"
-    r"|help\s+me\s+(?:to\s+)?remember|i(?:['’]ve)?\s+(?:totally\s+|completely\s+)?forg[eo]t(?:ten)?"
+    r"|(?:(?:may|can|could)\s+i|let\s+me)\s+ask(?:\s+you)?|help\s+me\s+(?:to\s+)?remember|i(?:['’]ve)?\s+(?:totally\s+|completely\s+)?forg[eo]t(?:ten)?"
     r"|i\s+(?:do\s+not|don['’]?t|cannot|can['’]?t)\s+(?:really\s+)?(?:remember|recall)"
-    r"|i(?:\s+would|['’]d)?\s+(?:just\s+)?(?:want|need|like|love)\s+to\s+(?:know|remember|see)"
+    r"|i(?:\s+would|['’]d)?\s+(?:just\s+)?(?:want|need|like|love)\s+to\s+(?:know|remember|see|ask(?:\s+you)?)"
     r"|i(?:['’]m|\s+am)?\s+(?:just\s+)?(?:wonder(?:ing)?|curious|trying\s+to\s+remember))"
     rf"\s*[,:]?\s+(?=(?:{ASKING})(?!\w))(?!how\s+to\b)", re.I)
 OPENING_RU = re.compile(
     r"^[^а-яё]*(?:(?:а|и|ну|так|слушай|пожалуйста)[\s,]+)*(?:(?:ты\s+)?не\s+(?:напомнишь|подскажешь|помнишь|знаешь)(?:\s+мне)?"
     r"|(?:напомни|подскажи|скажи|покажи|расскажи)(?:те)?(?:\s+мне)?(?:[\s,]+пожалуйста)?|ты\s+(?:помнишь|знаешь)"
     r"|(?:я\s+)?(?:уже\s+)?(?:забыла?|не\s+помню|не\s+могу\s+вспомнить)"
-    r"|(?:я\s+)?(?:хочу|хотела?\s+бы)\s+(?:знать|узнать|вспомнить)|(?:мне\s+)?интересно)"
+    r"|можно\s+(?:(?:тебя|я)\s+)?(?:спросить|спрошу)|(?:я\s+)?(?:хочу|хотела?\s+бы)\s+(?:тебя\s+)?(?:знать|узнать|вспомнить|спросить)|(?:мне\s+)?интересно)"
     rf"[\s,:]+(?=(?:(?:с|со|о|об|обо|про|в|во|на|у|к|от|из|до|за)\s+)?(?:{RUSSIAN})(?![-а-яё]))", re.I)
 
 # what I did -> do: the everyday ones, as people type them

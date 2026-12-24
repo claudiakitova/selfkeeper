@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { records } from '../src/core/ask.ts';
 import { firstAnswer, lifeToAsk } from '../src/core/asked.ts';
 import {
-  backHome, byItself, cameBack, ended, givenUp, goesOn, halted, handedOver, howFar, KINDS, lately, lookedBack, NAME, NO_ROAD, NO_ROADS, quiet, roadFrom, rowOf, runOf, started, startLink, unfinished, withWhom, waitedFor, wanted, type Road, type Roads,
+  backHome, byItself, cameBack, ended, givenUp, goesOn, halted, handedOver, howFar, KINDS, lately, lookedBack, NAME, NO_ROAD, NO_ROADS, quiet, roadFrom, rowOf, runOf, SHORTCUT, started, startLink, unfinished, withWhom, waitedFor, wanted, type Road, type Roads,
 } from '../src/core/bring.ts';
 import { buildLife } from '../src/core/life.ts';
 import { lately as recently } from '../src/core/moments.ts';
@@ -446,6 +446,12 @@ test('the shortcut, the app and the actions go by the same names', () => {
   for (const kind of KINDS) assert.ok(swift.includes(`Wanted.days("${kind}")`), kind);
   assert.ok(swift.includes('want.json') && read('src/data/shortcuts.ts').includes("'want.json'"));
   assert.ok(read('plugins/shortcuts/build.py').includes(`"${NAME}"`));
+});
+
+test('the shortcut inside the app is the one behind the link, signed by Apple', () => {
+  const file = readFileSync(new URL('../assets/shortcut/bring.shortcut', import.meta.url));
+  assert.equal(file.toString('latin1', 0, 4), 'AEA1'); // an iPhone opens only a signed one
+  assert.ok(file.includes(SHORTCUT!.split('/').pop()!)); // Apple's certificate in it has the link's number for a name
 });
 
 test('a life of one month of messages: the questions on the page have answers, and nobody is called new', async () => {

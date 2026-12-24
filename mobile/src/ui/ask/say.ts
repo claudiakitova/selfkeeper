@@ -116,6 +116,16 @@ function dayTold(reply: Reply | undefined, today?: string): Entry | null {
 export function followUps(found: Entry[], asked: { question: string; result: Answer | null; writing: boolean; reply?: Reply }, marks?: Marks, today?: string): string[] {
   const { result } = asked;
   if (!result || result.kind === 'nothing' || asked.writing) return [];
+  if (asked.reply && 'otherTime' in asked.reply && asked.reply.otherTime) {
+    // its line is from another time: what my life has from the one I asked about
+    const [then, ...others] = timesIn(asked.question, today).times;
+    const year = then && then[1] % 12 === 0 && then[2] === then[1] + 11;
+    if (!then || others.length || !(year || then[1] === then[2])) return [];
+    const time = year ? String(then[1] / 12) : monthOf(then[1]);
+    const from = (kinds: string[]) => found.some((entry) => kinds.includes(entry.kind) && entry.day.startsWith(time));
+    if (marks && careHidden(marks, asked.question)?.({ day: time })) return [];
+    return nextQuestions(langOf(asked.question), time).filter(([question, about]) => casefold(question) !== casefold(asked.question) && (about === 'mood' ? from(['mood', 'diary']) : about === 'people' && from(['messages']))).map(([question]) => question);
+  }
   const shown = result.kind === 'written' ? result.sources : result.top;
   const anchor = dayTold(asked.reply, today) ?? shown.find((entry) => /^\d{4}(-\d{2})?/.test(entry.day));
   if (!anchor) return [];
@@ -195,7 +205,7 @@ export function replyWords(lang: Lang) {
       close: 'Близко, но не ответ',
       more: (n: number) => `Показать ещё ${n}`,
       everything: 'Показать всё',
-      open: { ahead: 'Мой год впереди', bet: 'Спор о шагах', kept: 'Что здесь хранится', more: 'Добавить мои данные', settings: 'Открыть настройки' },
+      open: { ahead: 'Мой год впереди', bet: 'Спор о шагах', kept: 'Что здесь хранится', more: 'Добавить мои данные', settings: 'Открыть настройки', hard: 'Мне сейчас тяжело', well: 'Мои хорошие и трудные месяцы' },
       openDay: 'Открыть этот день',
       see: (time: string) => `Открыть: ${time.length === 4 ? time : monthLabel(Number(time.slice(0, 4)) * 12 + Number(time.slice(5, 7)) - 1)}`,
       plan: 'Записать план',
@@ -222,7 +232,7 @@ export function replyWords(lang: Lang) {
     close: 'Close, but not an answer',
     more: (n: number) => `Show ${n} more`,
     everything: 'See everything',
-    open: { ahead: 'My year ahead', bet: 'My steps bet', kept: "What's kept, and privacy", more: 'Add to my digital self', settings: 'Open Settings' },
+    open: { ahead: 'My year ahead', bet: 'My steps bet', kept: "What's kept, and privacy", more: 'Add to my digital self', settings: 'Open Settings', hard: "I'm having a hard day", well: 'What made me well' },
     openDay: 'Open that day',
     see: (time: string) => (time.length === 4 ? `See my ${time}` : `See ${monthTitle(time)}`),
     plan: 'Write down a plan',

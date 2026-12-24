@@ -85,7 +85,7 @@ test('the year ahead, however I ask for it', async () => {
 test('words of my own in the question, or a year that is over, are not about the year ahead', async () => {
   for (const question of ['What are my goals for 2027?', 'What did Leo predict?', 'What did I write about the future?', 'Predict the weather', 'Guess what', 'My 2026', 'What was my 2026 like?', 'Tell me about 2019', 'What should I do in 2027?']) {
     const reply = await ask(question);
-    assert.ok(!('open' in reply) && !(reply.kind === 'answer' && reply.from === 'guess'), question);
+    assert.ok(!(reply.kind === 'answer' && (reply.open === 'ahead' || reply.from === 'guess')), question);
   }
   // in the first half of a year the guesses are about that year, and in the second about the next one
   const summer = await asker({}, [], undefined, '2027-08-01')('My 2027');

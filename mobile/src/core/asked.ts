@@ -3,9 +3,10 @@
 // search (ask.ts) and what is said first (lead.ts). Phone-only.
 
 import { aboutLines, bornYear, draftAbout, fileNotes, myPeopleList, type AboutLine, type Slot } from './about.ts';
-import { answer, asking, type Answer, type Entry } from './ask.ts';
+import { answer, asking, outOfTouch, timesIn, type Answer, type Entry, type Marks } from './ask.ts';
 import { birthdayTold } from './answers.ts';
 import { aheadNow, keptSoFar, lookAtMonth, monthly, yearAhead, yearShown, type Ahead, type Ends, type Guess } from './ahead.ts';
+import { whatChanged } from './changed.ts';
 import { danger, hurtBy } from './danger.ts';
 import { daysWithSomething, dayView } from './day.ts';
 import { direct } from './direct.ts';
@@ -19,12 +20,15 @@ import { asMeant, namedPlainly, pointing } from './meant.ts';
 import type { Mine } from './mine.ts';
 import { marksOf, ownRecords, withOwn } from './mywords.ts';
 import { askLife } from './questions.ts';
+import { chatStarts } from './newer.ts';
 import type { FileLife } from './readers.ts';
 import { myMessages, wroteToMe, wroteToThem } from './said.ts';
+import { aboutPlans } from './plan.ts';
 import { aboutSurprises, holdUp, surprises } from './surprise.ts';
 import { aboutDay, aboutDayToCome, notThatDay, reminder, saysDay, thatDay } from './theday.ts';
 import { cutOff, upcoming } from './today.ts';
 import type { Pair } from './twin.ts';
+import { well, withMarks, type Well } from './well.ts';
 import * as ru from './words.ts';
 
 export type Asks = {
@@ -85,6 +89,7 @@ export function lifeToAsk({ life, files, notes, mine, today, name, records, pair
     return ahead;
   };
   let looked: LookedBack | null | undefined;
+  let months: Well | null | undefined;
   const byMonth = new Map<string, Guess[]>();
   const guessedAt = (month: string) => {
     const had = byMonth.get(month);
@@ -102,6 +107,13 @@ export function lifeToAsk({ life, files, notes, mine, today, name, records, pair
     came: () => keptSoFar(mine, life, files, guessFrom, ends),
     back: () => (looked === undefined ? (looked = lookBack(life, files, mine, guessFrom, ends)) : looked),
     kept: () => keptKinds(life),
+    well: () => {
+      if (months === undefined) {
+        const found = well(files, life);
+        months = found && withMarks(found, mine);
+      }
+      return months;
+    },
     dayOf: (day) => dayView(life, files, day, today, placeOf),
     days: () => daysWithSomething(life, files, today, mine),
     birthday: (who) => birthdayTold(records, who, records.filter(({ kind }) => kind === 'chat')),
@@ -112,6 +124,7 @@ export function lifeToAsk({ life, files, notes, mine, today, name, records, pair
     today,
     cut: ends ? cutOff(life.people, ends) : undefined,
     ends,
+    chatsFrom: chatStarts(files, life.people),
     people: life.people,
     months: life.months,
     homes: life.homes,
@@ -129,6 +142,60 @@ function about(question: string, at: LeadLife): { place: string | null; person: 
   const place = q.places.findIndex(Boolean);
   const people = [...new Set(q.names.flat())];
   return { place: place < 0 ? null : q.typed[place], person: people.length === 1 ? people[0] : people.length ? null : namedPlainly(question, at.people) };
+}
+
+/** "What's new with Anna?", "Any news from Leo?", «Что нового у мамы?»: the last thing they wrote, and not an old line with their name in it. */
+const NEWS = /^(?:(?:so|and|hey)\s+)*(?:what(?:['’]?s|\s+is|\s+has\s+been)\s+(?:new|up|going\s+on|happening)\s+with\s+(.+?)|any\s+(?:news|word)\s+(?:from|of|about)\s+(.+?)|what(?:['’]?s|\s+is)\s+(.+?)\s+up\s+to)(?:\s+(?:lately|these\s+days|now|today))?[\s?!.]*$/iu;
+const NEWS_RU = /^(?:(?:а|и|ну)\s+)*(?:что\s+нового\s+у|(?:какие\s+|есть\s+)?новости\s+(?:у|от|про|об?))\s+(.+?)[\s?!.]*$/iu;
+function newsOf(question: string, at: LeadLife, marks: Marks): string {
+  const who = NEWS.exec(question)?.slice(1).find(Boolean) ?? NEWS_RU.exec(question)?.[1];
+  const person = who ? about(who, at).person : null;
+  if (!person || outOfTouch(marks, person) || !at.people.some(({ name, messages }) => name === person && messages > 0)) return question;
+  return ru.isCyrillic(question) ? `Последнее сообщение от ${who}` : `What did ${who} write last?`;
+}
+
+/** "What did I achieve this year?", «Чего я добилась?»: what counts as an achievement isn't known here, so the time is told like any other. */
+const ACHIEVED = /(?<=^(?:(?:so|and|but|well)\s+)*what\s+)(?:did\s+(?:i|we)\s+(?:achieve|accomplish|get\s+done|get\s+accomplished)|have\s+(?:i|we)\s+(?:achieved|accomplished|gotten\s+done|got\s+done))(?!\p{L})/iu;
+const ACHIEVED_RU = /(?<=^(?:(?:а|и|ну)\s+)*)чего\s+(я\s+|мы\s+)?(?:доби|дости)(ла|лась|лся|лись|г|гла|гли)(?!\p{L})/iu;
+/** "What am I planning for 2027?", «Что я планирую на лето?»: "What are my plans for 2027?" */
+const PLANNING = /^(?:(?:so|and|but|well)\s+)*what\s+(?:am\s+i|are\s+we|have\s+i\s+been)\s+planning(?:\s+to\s+do)?(?!\p{L})/iu;
+const PLANNING_RU = /^(?:(?:а|и|ну)\s+)*что\s+(?:я|мы)\s+планиру(?:ю|ем)(?:\s+делать)?(?!\p{L})/iu;
+/** "How do I stop being sad?", «Как успокоиться?»: said as how it is now, which the app knows how to answer. */
+const STOP_IT = /^(?:(?:so|and|but|please|well)\s+)*how\s+(?:(?:can|could|do|should|will)\s+i|to)\s+(?:(?:(?:stop|quit)\s+(?:being|feeling)|not\s+(?:be|feel)|get\s+over\s+(?:being|feeling))\s+(?:so\s+)?(sad|lonely|anxious|depressed|stressed|upset|unhappy|miserable|down|low|bad|scared|angry)|(cheer\s+(?:myself\s+)?up)|calm\s+(?:myself\s+)?down)(?:\s+(?:now|today|again|all\s+the\s+time))?[\s?!.]*$/iu;
+const STOP_IT_RU = /^(?:(?:а|и|ну)\s+)*как\s+(?:мне\s+)?(?:(?:перестать|больше\s+не|не)\s+(грустить|плакать|тосковать)|(поднять\s+себе\s+настроение|взбодриться)|(?:перестать|не)\s+(?:тревожиться|волноваться|бояться|переживать|нервничать)|успокоиться)[\s?!.]*$/iu;
+const howItIs = (question: string) => {
+  const found = STOP_IT.exec(question);
+  if (found) return `I feel ${found[1]?.toLowerCase() ?? (found[2] ? 'sad' : 'anxious')}`;
+  const russian = STOP_IT_RU.exec(question);
+  return russian ? (russian[1] || russian[2] ? 'Мне грустно' : 'Мне тревожно') : question;
+};
+const achieved = (question: string) => howItIs(question).replace(PLANNING, 'What are my plans').replace(PLANNING_RU, 'Какие у меня планы').replace(ACHIEVED, 'did I do').replace(ACHIEVED_RU, (_, who: string | undefined, end: string) => `Что ${who ?? 'я '}дела${/^(?:лся|г)$/u.test(end) ? 'л' : /ли/u.test(end) ? 'ли' : 'ла'}`);
+
+/** "What did I do in 2025?", «Что было прошлым летом?»: what that time was like, and then a line of mine from it, not that line alone. */
+const DID_THEN = /^(?:(?:so|and|but|well)\s+)*what\s+(?:did\s+(?:i|we)\s+do|have\s+(?:i|we)\s+(?:done|been\s+doing|been\s+up\s+to)|happened(?:\s+(?:to\s+me|in\s+my\s+life))?|was\s+(?:i|we)\s+(?:doing|up\s+to)|was\s+(?:going\s+on|important)|were\s+(?:the|my)\s+(?:highlights|(?:best|big)\s+(?:moments|parts|things)))\s+(?:of\s+)?(.+?)[\s?!.]*$/iu;
+const DID_THEN_RU = /^(?:(?:а|и|ну)\s+)*(?:что\s+(?:я\s+|мы\s+)?(?:делал[аи]?|успел[аи]?)|чем\s+(?:я\s+|мы\s+)?занимал(?:ась|ся|ись)|что\s+(?:у\s+меня\s+)?(?:важного\s+|хорошего\s+)?(?:было|происходило|случилось|произошло))\s+(.+?)[\s?!.]*$/iu;
+/** "in the last 3 months", which is asked by its months: "from October to December 2026". */
+const LAST_MONTHS = /^(?:(?:in|over|during|for|within)\s+)?(?:the\s+)?(?:last|past)\s+(?:(?:few|couple\s+of|\p{L}+|\d{1,2})\s+)?(?:months|years)$/iu;
+/** "since 2021", "after last summer": asked by its months too. "Since last week" is told by its days (theday.ts). */
+const SINCE = /^(?:since|after|с|со|после)\s+(?!.*(?:week|night|day|недел|выходн|ноч|вчера|дня))(?:(?:last\s+|прошл\p{L}+\s+)?\p{L}+|(?:\p{L}+\s+)?\d{4}(?:\s+года)?)$/iu;
+/** Lines that say more than the time does by itself: its trips are said, and its photos and messages are counts. */
+const ADDS = new Set<string>(['note', 'diary', 'post', 'mine', 'data', 'work']);
+async function wholeTold(question: string, first: Reply, at: LeadLife, marks: Marks): Promise<Reply | null> {
+  const then = (DID_THEN.exec(question) ?? DID_THEN_RU.exec(question))?.[1];
+  const { times } = timesIn(question, at.today);
+  if (!then || times.length !== 1 || times[0][1] === times[0][2]) return null; // a month is told by its days (theday.ts)
+  const russian = ru.isCyrillic(question);
+  const [label, from, until] = times[0];
+  for (const ask of russian ? [`Каким было ${then}?`, ...(SINCE.test(then) ? [`Каким было время ${ru.during(from, until)}?`] : [])] : [`What was it like ${then}?`, ...(LAST_MONTHS.test(then) || SINCE.test(then) ? [`What was it like ${/ to /u.test(label) ? 'from' : 'in'} ${label}?`] : [])]) {
+    const like = await answer(at.found, ask, undefined, Infinity, 30, at.today, marks);
+    if (like.kind !== 'found' || !like.whole) continue;
+    const whole = lead(like, ask, at, marks);
+    if (whole.kind !== 'answer') continue;
+    const mine = first.kind === 'answer' && ADDS.has(first.from) && !first.otherTime && !whole.say.includes(first.say) ? first : null;
+    const same = (entry: Entry) => mine !== null && mine.say.includes(entry.text);
+    return { ...whole, say: mine ? `${whole.say} ${/[.!?…»”]$/u.test(mine.say) ? mine.say : `${mine.say}.`}` : whole.say, lines: whole.lines.filter((entry) => !same(entry)) };
+  }
+  return null;
 }
 
 /** "I miss Grandpa", «скучаю по дедушке»: whom, in the words typed. */
@@ -155,7 +222,7 @@ export async function firstAnswer(question: string, at: LeadLife, before?: strin
 
 async function answerTo(question: string, at: LeadLife, before?: string): Promise<{ meant: string; matches: Answer; reply: Reply }> {
   const marks = { ...marksOf(at.mine), cut: at.cut, missing: (russian: boolean) => elsewhere(at, russian) };
-  const typed = direct(question);
+  const typed = newsOf(achieved(direct(question)), at, marks);
   const meant = asMeant(before ? pointing(typed, about(before, at)) : typed, at.people, at.mine);
   const person = () => about(meant, at).person;
   const ahead = () => {
@@ -165,11 +232,13 @@ async function answerTo(question: string, at: LeadLife, before?: string): Promis
     return before?.kind === 'answer' ? before : guess;
   };
   // the note is called what I typed, not by the names in my chats
-  const reply = leadAtOnce(meant, at, marks) ?? reminder(question, at.today) ?? aboutSurprises(meant, at) ?? aboutDayToCome(meant, at, marks, person) ?? ahead() ?? aboutDay(meant, at, marks, person);
+  const reply = leadAtOnce(meant, at, marks) ?? aboutPlans(meant, at, marks, person) ?? reminder(question, at.today) ?? aboutSurprises(meant, at) ?? whatChanged(meant, at, marks) ?? aboutDayToCome(meant, at, marks, person) ?? ahead() ?? aboutDay(meant, at, marks, person);
   if (reply) return { meant, matches: { kind: 'nothing' }, reply };
   const matches = await answer(at.found, meant, undefined, Infinity, 30, at.today, marks);
   const said_ = lead(matches, meant, at, marks);
   const first = ageThen(meant, said_, at) ?? said_;
+  const whole = await wholeTold(meant, first, at, marks);
+  if (whole) return { meant, matches, reply: whole };
   const day = thatDay(meant, at, marks);
   if (!day || first.kind === 'help' || first.kind === 'held' || (first.kind === 'answer' ? WHOLE.has(first.from) : first.kind === 'unknown' && first.sure)) return { meant, matches, reply: first };
   const saidOn = (say: string) => day.days.find((one) => saysDay(say, one));

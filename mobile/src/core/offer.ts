@@ -5,18 +5,22 @@
 // and the lists my life already has, so Me opens as fast as before. Phone-only.
 
 import { touchesCare } from './care.ts';
+import { whatChanged } from './changed.ts';
 import { inCare } from './chapters.ts';
 import { monthTitle } from './dates.ts';
 import { hurts } from './gentle.ts';
+import { goesWith } from './helps.ts';
 import { homeRuns, type Life, type MonthView, type Note } from './life.ts';
-import { wordsFrom } from './lead.ts';
+import { wordsFrom, type LeadLife } from './lead.ts';
 import { mineKey, said, saidUnder, type Mine } from './mine.ts';
+import { marksOf } from './mywords.ts';
 import { firstOf, wordOf } from './names.ts';
+import { chatStarts } from './newer.ts';
 import { outOfTouch } from './people.ts';
 import type { FileLife } from './readers.ts';
 import { asPair, type Pair } from './twin.ts';
 import { undatedItems } from './undated.ts';
-import { moodMonths, ranked } from './well.ts';
+import { clearest, moodMonths, ranked, well, withMarks } from './well.ts';
 import { endingYear, kindYear } from './yearend.ts';
 
 export type OfferFrom = { life: Life; files: FileLife; notes: Note[]; mine: Mine; today: string };
@@ -106,8 +110,9 @@ function aboutPeople({ life, files, mine }: OfferFrom): Offer[] {
   ];
 }
 
-/** About me: counts and lines of mine. */
-function aboutMe({ life, files, mine }: OfferFrom): Offer[] {
+/** About me: counts and lines of mine, and what they help me choose. */
+function aboutMe({ life, files, mine, today }: OfferFrom): Offer[] {
+  const days = { months: life.months, mine, today } as LeadLife;
   const undated = (kind: 'show' | 'book') => undatedItems(files, mine).filter((item) => item.kind === kind).length;
   return [
     {
@@ -123,18 +128,37 @@ function aboutMe({ life, files, mine }: OfferFrom): Offer[] {
     { question: 'How many shows have I watched?', good: () => files.watched.size + undated('show') > 2 },
     { question: 'How many countries have I been to?', good: () => life.trips.length > 2 && !life.trips.some((trip) => inCare(mine, trip.start) || inCare(mine, trip.end)) },
     { question: 'Who am I?', good: () => saidUnder(mine, 'about:').length > 0 },
+    { question: 'Where should I go next?', good: () => life.trips.filter((trip) => trip.places.length && trip.start <= today && !inCare(mine, trip.start) && !inCare(mine, trip.end)).length > 2 },
+    { question: 'What helps me sleep?', good: () => !!goesWith('sleep', days)?.clear.length },
+    {
+      question: 'How can I have a better year?',
+      good: () => {
+        const found = well(files, life);
+        return !!found && (!!goesWith('mood', days)?.clear.length || !!clearest(withMarks(found, mine).sides));
+      },
+    },
   ];
 }
 
-/** Around New Year, the year that ends: when something is known of it, and nothing in it could hurt. */
-function theYear({ life, mine, today }: OfferFrom): Offer[] {
+/** Around New Year, the year that ends: when something is known of it, and nothing in it could hurt. Every other day a second one asks what
+ * was different from the year before, when something was. */
+function theYear({ life, files, mine, today }: OfferFrom): Offer[] {
   const key = endingYear(today);
   const year = key && life.years.find((one) => one.year === key);
   if (!key || !year) return [];
   const with_ = new Map<string, number>();
   for (const month of year.months) for (const [name, n] of month.talk) with_.set(name, (with_.get(name) ?? 0) + n);
   const top = [...with_].sort((a, b) => b[1] - a[1]).slice(0, 3);
-  return [{ question: `What was my ${key} like?`, good: () => kindYear(mine, key) && year.line !== '' && !top.some(([name]) => outOfTouch(mine, name)) }];
+  const changed = `What changed in ${key}?`;
+  const differs = () => {
+    if (!kindYear(mine, key) || !kindYear(mine, String(Number(key) - 1))) return false;
+    const told = whatChanged(changed, { found: [], pairs: [], mine, today, people: life.people, months: life.months, homes: life.homes, chatsFrom: chatStarts(files, life.people) }, marksOf(mine));
+    return told?.kind === 'answer' && !told.say.includes('not much changed');
+  };
+  return [
+    { question: `What was my ${key} like?`, good: () => kindYear(mine, key) && year.line !== '' && !top.some(([name]) => outOfTouch(mine, name)) },
+    ...(dayNumber(today) % 2 ? [] : [{ question: changed, good: differs }]),
+  ];
 }
 
 const kindsOf = (at: OfferFrom): Offer[][] => [remember(at), aboutPeople(at), aboutMe(at)].map((list) => list.filter((one) => fits(one.question)));

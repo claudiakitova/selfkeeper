@@ -29,10 +29,10 @@ export type Moods = {
 
 type Line = { day: string; text: string; moods?: [string, string][] };
 
-const plainMood = (mood: string) => PLAIN.get(casefold(mood.trim())) ?? mood.trim();
+export const plainMood = (mood: string) => PLAIN.get(casefold(mood.trim())) ?? mood.trim();
 export const moodRu = (mood: string) => RUSSIAN.get(casefold(mood)) ?? mood;
 
-function moodNumber(mood: string): number | null {
+export function moodNumber(mood: string): number | null {
   const text = mood.trim().replace(/,/g, '.');
   if (/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(text)) return Number(text);
   return WORDS.get(casefold(text)) ?? (casefold(text) === 'very good' ? 5 : null);

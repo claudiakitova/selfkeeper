@@ -1069,11 +1069,17 @@ export function dataEnds(found: Entry[], question: string, today?: string): stri
  * from June to August 2026. The closest in time:" above them.
  */
 export function outsideTime(chosen: Entry[], question: string, today?: string): string | null {
+  const then = chosen.length ? askedThen(question, today) : null;
+  return !then || chosen.some(then.has) ? null : then.label;
+}
+
+/** The time the question names (askedTime), and whether a line is from it, for many lines: the question is read once. Null when it names none. */
+export function askedThen(question: string, today?: string): { label: string; has: (entry: Entry) => boolean } | null {
   const label = askedTime(question, today);
-  if (!label || !chosen.length) return null;
+  if (!label) return null;
   const { years, months, spans } = datesIn(question, today);
   const numbered = spans.map(([first, last]) => [monthNumber(first), monthNumber(last)] as [number, number]);
-  return chosen.some((entry) => lineOnTime(entry, years, months, numbered)) ? null : label;
+  return { label, has: (entry) => lineOnTime(entry, years, months, numbered) };
 }
 
 /** The months some record covers, chat lines aside, kept for a list of records (ask.py: covered). */

@@ -153,6 +153,13 @@ test('after a question about a whole year the next ones are about that year, not
   assert.equal(await told('What did Mom say about my job?', 'Mom wrote to me on Apr 21, 2025: “How is work since May 2021?”', 'chats'), 'What else happened in April 2025?');
   assert.equal(await told('Что мама говорила о работе?', 'Mom, 21 апреля 2025: «How is work?»', 'chats'), 'Что ещё было в апреле 2025?');
   assert.equal(await told('What did Leo write in 2025?', 'Leo Hart wrote to me on Apr 8, 2025: “What do you want for dinner?”', 'chats'), 'How did I feel in 2025?'); // the year I named goes on
+  // a line from another time than I asked about: the next questions stay with the time I asked about
+  const other = { kind: 'answer', say: 'Nothing here from 2025 says so. On Mar 28, 2020 I wrote: Learned to make sourdough.', from: 'post', lines: [], rest: [], otherTime: true } as const;
+  const after = async (question: string, theMarks?: typeof marks) => followUps(found, { question, result: await ask(question), writing: false, reply: { ...other, lines: [], rest: [] } }, theMarks, today);
+  assert.deepEqual(await after('What did I learn in 2025?'), ['How did I feel in 2025?', 'Who did I talk to in 2025?']);
+  assert.deepEqual(await after('Чему я научилась в 2025?'), ['Какое у меня было настроение в 2025 году?', 'С кем была переписка в 2025 году?']);
+  assert.deepEqual(await after('What did I learn in 2010?'), []);
+  assert.deepEqual(await after('What did I learn in 2024 and 2025?'), []);
 });
 
 test('a time in care is never offered when I did not name it', async () => {
