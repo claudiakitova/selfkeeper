@@ -4,7 +4,7 @@ name: mac-hand
 on:
   push:
     branches: [mac-app-store]
-    paths: ["packaging/mac-store/by_hand.py", "packaging/mac-store/hands.py", ".github/workflows/mac-hand.yml"]
+    paths: ["packaging/mac-store/by_hand.py", "packaging/mac-store/hands.py", "tests/encrypted_backup.py", ".github/workflows/mac-hand.yml"]
 permissions:
   contents: read
   actions: read
@@ -55,7 +55,7 @@ jobs:
         run: |
           sw_vers; csrutil status || true
           ditto -x -k Selfkeeper-store-trial.zip dist
-          pip install -q pyobjc-framework-ApplicationServices pyobjc-framework-Quartz pyobjc-framework-Cocoa
+          pip install -q pyobjc-framework-ApplicationServices pyobjc-framework-Quartz pyobjc-framework-Cocoa cryptography
           # Eileen Collins, a NASA portrait in the public domain, as three photos
           mkdir -p faces && curl -sfL https://raw.githubusercontent.com/scikit-image/scikit-image/v0.24.0/skimage/data/astronaut.png -o astronaut.png
           echo "88431cd9653ccd539741b555fb0a46b61558b301d4110412b5bc28b5e3ea6cb5  astronaut.png" | shasum -a 256 -c

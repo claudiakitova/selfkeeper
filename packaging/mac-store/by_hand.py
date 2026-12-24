@@ -37,6 +37,7 @@ APP, PICTURES = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
 EXPORTS, PAGES, EMPTY = HOME / "My exports", HOME / "Documents", HOME / "Nothing here (yet)"
 VERSION = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
 ANSWER = os.environ.get("ANSWER") or "Allow"
+PASSWORD = "tree rings, 2026"
 MESSAGES = HOME / "Library" / "Messages"
 CONTACTS = HOME / "Library" / "Application Support" / "AddressBook"
 BACKUPS = HOME / "Library" / "Application Support" / "MobileSync" / "Backup"
@@ -53,6 +54,7 @@ def say(text):
 
 def prepare():
     sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "toolkit" / "selfkeeper")]
+    import encrypted_backup
     import test_collect as made_up
     PICTURES.mkdir(parents=True, exist_ok=True)
     shutil.copytree(ROOT / "demo" / "exports", EXPORTS)
@@ -77,6 +79,9 @@ def prepare():
     made_up.database(sources / "AddressBook.sqlitedb", made_up.CONTACTS, made_up.contacts_rows()).close()
     made_up.write_backup(BACKUPS, "00008110-000A1B2C3D4E5F6A", {("HomeDomain", "Library/SMS/sms.db"): sources / "sms.db",
                                                                ("HomeDomain", "Library/AddressBook/AddressBook.sqlitedb"): sources / "AddressBook.sqlitedb"})
+    encrypted_backup.write_encrypted_backup(BACKUPS, "00008120-001122334455667E", {
+        ("HomeDomain", "Library/SMS/sms.db"): sources / "sms.db", ("HomeDomain", "Library/AddressBook/AddressBook.sqlitedb"): sources / "AddressBook.sqlitedb"},
+        PASSWORD, encrypted_backup.REAL, "Irene's old iPhone", datetime(2026, 11, 20, 9, 0))
     shutil.copy(ROOT / "demo" / "exports" / "goodreads_library_export.csv", HOME / "Downloads" / "goodreads_library_export.csv")
     return made_up  # keeps the messages database open: its newest rows are only in its "-wal" file, like on a real Mac
 
@@ -113,8 +118,8 @@ def question():
     return next(element for element in everything(app.element) if attribute(element, "AXRole") == "AXTextArea")
 
 
-def copy_buttons():
-    return [element for element in everything(app.element) if attribute(element, "AXRole") == "AXButton" and words(element) == "Copy"]
+def buttons(name):
+    return [element for element in everything(app.element) if attribute(element, "AXRole") == "AXButton" and words(element) == name]
 
 
 def clipboard(text=None):
@@ -255,17 +260,17 @@ def _():
 
 @step("doesn't copy Messages from a wrong folder")
 def _():
-    click(copy_buttons()[-1])
+    click(buttons("Copy")[-1])
     cancel(app)
     said("press Copy again, then Open")
-    click(copy_buttons()[-1])
+    click(buttons("Copy")[-1])
     choose(app, PAGES)
     said("Your messages aren't in that folder")
 
 
 @step("copies Messages without names when I don't open Contacts")
 def _():
-    click(copy_buttons()[-1])
+    click(buttons("Copy")[-1])
     choose(app)
     cancel(app)
     said("Copied 8 messages")
@@ -274,7 +279,7 @@ def _():
 
 @step("copies Messages and contacts from this Mac")
 def _():
-    click(copy_buttons()[-1])
+    click(buttons("Copy")[-1])
     choose(app, None, "07-the-messages-folder")
     choose(app)
     wait(lambda: app.sees("Copied 8 messages") and not app.sees("without names"), "the copy")
@@ -300,6 +305,32 @@ def _():
     wait(lambda: (EXPORTS / "iphone-2026-12" / "sms.db").is_file(), "the copy")
 
 
+@step("opens an encrypted iPhone backup, only with its password")
+def _():
+    said("Irene's old iPhone")
+    copy = lambda: click(buttons("Copy messages")[1])  # noqa: E731
+    copy()
+    said("This backup is encrypted. Type the password")
+    folder, field = EXPORTS / "iphone-2026-11", app.find("AXTextField", "The backup's password", exact=False)
+    click(field)
+    write(PASSWORD.replace("rings", "ring"))
+    copy()
+    said("That password didn't open the backup", 90)
+    if folder.exists():
+        raise RuntimeError("the wrong password left something behind")
+    look("10-wrong-password")
+    click(field)
+    key(A, CMD)
+    write(PASSWORD)
+    began = time.time()
+    copy()
+    said("Copied 8 messages into iphone-2026-11", 90)
+    took = time.time() - began
+    messages = sqlite3.connect(folder / "sms.db").execute("SELECT count(*) FROM message").fetchone()[0]
+    names = sqlite3.connect(folder / "AddressBook.sqlitedb").execute("SELECT count(*) FROM ABPerson").fetchone()[0]
+    return f"{messages} messages and {names} contacts, opened and copied in {took:.0f}s"
+
+
 @step("sees a new export in Downloads and moves it")
 def _():
     click(app.find("AXCheckBox", "Watch my Downloads folder for exports", exact=False))
@@ -316,7 +347,7 @@ def _():
     link = wait(lambda: re.search(r"http://[\d.]+:\d+/\w+", app.text()), "the link").group(0)
     took = time.time() - began
     asked = answer_question(ANSWER, 2, [app.pid])
-    look("10-send-to-my-phone")
+    look("11-send-to-my-phone")
     page = urllib.request.urlopen(link, timeout=10).read().decode()
     file = re.search(r'href="([^"]+\.selfkeeper\.json)"', page).group(1)
     life = json.loads(urllib.request.urlopen(urllib.parse.urljoin(link + "/", file), timeout=20).read())
@@ -340,7 +371,7 @@ def _():
     time.sleep(1)
     app.front()
     wait(lambda: any(attribute(element, "AXValue") == "Eileen" for element in everything(app.element) if attribute(element, "AXRole") == "AXTextField"), "the name")
-    look("11-faces")
+    look("12-faces")
     if "Eileen" not in (PAGES / "my-life.html").read_text(encoding="utf-8"):
         raise RuntimeError("the name isn't on the page")
 
@@ -352,13 +383,13 @@ def _():
     AX.AXUIElementSetAttributeValue(window, "AXSize", AX.AXValueCreate(AX.kAXValueCGSizeType, Quartz.CGSizeMake(200, 200)))
     time.sleep(0.7)
     small = size(window)
-    look("12-small")
+    look("13-small")
     if small[0] < 500 or small[1] < 500:
         raise RuntimeError(f"it can be made as small as {small}")
     key(F, CTRL, CMD)
     wait(lambda: attribute(window, "AXFullScreen"), "full screen", 10)
     time.sleep(1.5)
-    look("13-full-screen")
+    look("14-full-screen")
     key(F, CTRL, CMD)
     wait(lambda: not attribute(window, "AXFullScreen"), "the window again", 10)
     time.sleep(1.5)
@@ -377,7 +408,7 @@ def _():
         raise RuntimeError("the page wasn't written again")
     time.sleep(1)
     app.front()
-    look("14-after-a-restart")
+    look("15-after-a-restart")
     if "text message" not in (PAGES / "my-life.html").read_text(encoding="utf-8"):
         raise RuntimeError("the copied messages aren't on the page")
     click(button("Find backups"))

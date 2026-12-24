@@ -1,6 +1,6 @@
 """The Mac App Store version. Apple keeps a store app in a sandbox: it can open its own files, Downloads, and the folders the
-person chooses in the system's window. This remembers those folders for the next start, opens pages with Apple's own call,
-and reads iPhone photos (.heic) with macOS itself. Everywhere else, on() is False and none of this is used.
+person chooses in the system's window. This remembers those folders for the next start, as long as they're used, opens pages
+with Apple's own call, and reads iPhone photos (.heic) with macOS itself. Everywhere else, on() is False and none of this is used.
 """
 import base64
 import hashlib

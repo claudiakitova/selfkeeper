@@ -5,6 +5,7 @@ Everything here is made up.
     python -m unittest tests.test_collect
 """
 import hashlib
+import importlib.util
 import json
 import os
 import plistlib
@@ -20,7 +21,7 @@ from unittest import mock
 from datetime import datetime
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "toolkit" / "selfkeeper"))
+sys.path[:0] = [str(Path(__file__).resolve().parent.parent / "toolkit" / "selfkeeper"), str(Path(__file__).resolve().parent)]
 import ask  # noqa: E402
 import collect  # noqa: E402
 import iphone  # noqa: E402
@@ -355,6 +356,19 @@ class Backups(unittest.TestCase):
         again = iphone.copy_backup(found[0], self.exports, "right", progress=lambda text: None, photos=True)
         self.assertEqual((again["photos"], again["photos_before"]), (0, 2))
         self.assertEqual([path.name for path in self.exports.rglob("*.part")], [])
+
+    @unittest.skipUnless(all(importlib.util.find_spec(name) for name in ("iphone_backup_decrypt", "cryptography")), "needs iphone_backup_decrypt and cryptography")
+    def test_a_really_encrypted_backup(self):
+        from encrypted_backup import write_encrypted_backup
+        write_encrypted_backup(self.base / "Backup", "DDDD", {
+            ("HomeDomain", "Library/SMS/sms.db"): self.sources / "sms.db", ("HomeDomain", "Library/SMS/sms.db-wal"): self.sources / "sms.db-wal",
+            ("HomeDomain", "Library/AddressBook/AddressBook.sqlitedb"): self.sources / "AddressBook.sqlitedb"}, "correct horse")
+        found = iphone.backups([self.base / "Backup"])[0]
+        with self.assertRaisesRegex(iphone.Problem, "didn't open"):
+            iphone.copy_backup(found, self.exports, "correct house", progress=lambda text: None)
+        self.assertEqual(list(self.exports.iterdir()), [])
+        result = iphone.copy_backup(found, self.exports, "correct horse", progress=lambda text: None)
+        self.assertEqual((result["copied"], result["messages"]), (["contacts", "messages"], 8))
 
     def test_no_backups(self):
         self.assertEqual(iphone.backups([self.base / "nothing here"]), [])
