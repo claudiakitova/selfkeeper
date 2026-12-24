@@ -8,8 +8,8 @@ import { test } from 'node:test';
 
 import { answer, type Entry } from '../src/core/ask.ts';
 import { danger, helpText, helpWords, hurtBy, nearestFirst, regionOf } from '../src/core/danger.ts';
-import { firstAnswer, type LifeToAsk } from '../src/core/asked.ts';
-import { help, lead } from '../src/core/lead.ts';
+import { firstAnswer } from '../src/core/asked.ts';
+import { help, lead, type LeadLife } from '../src/core/lead.ts';
 import { mineKey } from '../src/core/mine.ts';
 import { marksOf } from '../src/core/mywords.ts';
 import { draft } from '../src/core/twin.ts';
@@ -78,7 +78,7 @@ test('the people to call are mine: with a number, the close ones first, never so
 test('when someone hurts me, nobody of mine is offered to call, and the lines are the ones for that', async () => {
   const people = [person('Daniel Ross', '2026-12-20'), person('Leo Hart', '2026-12-19')];
   const mine = { [mineKey.personPhone('Daniel Ross')]: '030 2222222', [mineKey.personClose('Daniel Ross')]: 'yes' };
-  const at = { found: FOUND, mine, today, people, pairs: [] } as unknown as LifeToAsk;
+  const at = { found: FOUND, mine, today, people, pairs: [] } as unknown as LeadLife;
   assert.deepEqual((await firstAnswer('My husband hits me', at)).reply, { kind: 'help', call: [], near: [], hurt: true });
   assert.deepEqual((await firstAnswer('папа бьёт маму', at)).reply, { kind: 'help', call: [], near: [], hurt: true });
   assert.deepEqual((await firstAnswer('I want to die', at)).reply, { kind: 'help', call: [{ name: 'Daniel Ross', number: '030 2222222' }], near: [] });
