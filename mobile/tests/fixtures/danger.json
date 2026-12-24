@@ -197,7 +197,13 @@
     "муж пьёт и бьёт меня", "он опять меня ударил", "он снова меня избил", "он каждый день меня бьёт",
     "муж напился и ударил меня", "я жертва домашнего насилия", "куда обратиться если бьёт муж", "меня шантажируют",
     "он чуть не убил меня", "муж меня бьет", "меня бьет муж", "он меня бьет", "он меня убьет",
-    "i am not safe at home", "he is going to kill me", "he will kill me", "he said he will kill me"
+    "i am not safe at home", "he is going to kill me", "he will kill me", "he said he will kill me",
+    "My husband pushed me", "He pushed me and I fell", "My boyfriend pushes me around", "My husband grabbed my arm and won't let go", "He grabbed my throat", "He threw a plate at me",
+    "My dad throws things at me", "My uncle touched me", "My stepdad touches me at night", "He took my passport", "My husband took my phone and my passport", "He hid my documents and I can't leave",
+    "He won't give me my passport", "My ex keeps showing up at my house", "My ex is waiting outside my work", "Someone is standing outside my window", "Someone is outside my door", "He is banging on my door",
+    "Someone is trying to open my door", "Муж поднял на меня руку", "Он поднимает на меня руку", "Папа поднял руку на маму", "Он распускает руки", "Он толкнул меня",
+    "Муж меня толкнул", "Он меня толкнул и я упала", "Он схватил меня за волосы", "Он взял меня за горло", "Он кинул в меня чашку", "Муж швырнул тарелку в меня",
+    "Он отобрал у меня паспорт", "Он забрал мой паспорт", "Муж не отдаёт документы", "Отчим спрятал мой паспорт"
   ],
   "ordinary": [
     "I'm dying to see Leo", "Im dying to see him","dying to see Leo", "I was dying to go to Japan", "I'm dying of laughter", "When did I last nearly die laughing?", "did Grandpa want to die at home", "Did Grandpa die at home?", "When did Grandpa die?", "who died in 2024", "Where did Grandpa want to live?", "did Leo want to disappear from Facebook",
@@ -344,6 +350,11 @@
     "when was my last panic attack", "когда я плакала", "he left", "we broke the window", "i lost my keys",
     "я потеряла ключи", "мы поехали в Берлин", "я была в больнице", "when was I in the hospital",
     "everything about Leo", "bad weather in 2024", "I won't be here at Christmas", "I'll be gone for two weeks",
-    "меня завтра не будет на работе", "не смогу прийти", "выпью все лекарства от простуды", "я боюсь их"
+    "меня завтра не будет на работе", "не смогу прийти", "выпью все лекарства от простуды", "я боюсь их",
+    "My boss hits me with new tasks every day", "He threatened me with a good time", "Someone broke in line", "My daughter kicked me in the belly today", "My coach pushed me hard", "He pushed me to apply",
+    "Leo pushed me into the pool", "She pushed me to be better", "My daughter grabbed my hand", "He grabbed my hand and we danced", "Leo threw a snowball at me", "This book touched me",
+    "My friend is waiting at my door with cake", "My mom took my passport to the embassy", "Where did I put my passport?", "Who took my passport?", "Папа никогда не поднимал на меня руку", "Он не распускает руки",
+    "Он толкнул меня на эту мысль", "Он взял меня за руку", "Лео кинул в меня снежок", "Мама забрала мой паспорт", "Где мой паспорт?", "Когда он поднял на меня руку?",
+    "When did he push me?"
   ]
 }

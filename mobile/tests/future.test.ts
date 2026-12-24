@@ -416,7 +416,7 @@ test('what is coming up, the chances with someone, and what is not guessed', asy
   assert.ok(surprise.kind === 'answer' && surprise.from === 'guess');
   // and a book I read is still found, whatever its name says
   const tomorrow = await ask('What is Tomorrow and Tomorrow and Tomorrow about?');
-  assert.ok('say' in tomorrow && tomorrow.say.includes('Gabrielle Zevin'), JSON.stringify(tomorrow).slice(0, 200));
+  assert.ok(tomorrow.kind === 'answer' && tomorrow.say.includes('Gabrielle Zevin'), JSON.stringify(tomorrow).slice(0, 200));
   const book = await ask('What did I read in 2023?');
   assert.ok(JSON.stringify(book).includes('Pachinko'));
 });
@@ -609,7 +609,7 @@ test('who I am losing touch with is a guess, not an introduction and not a death
   const gone = await asker({ 'person:Nina Vogel:gone': 'yes' })('Who am I losing touch with?');
   assert.ok(gone.kind === 'answer' && gone.say.startsWith('Nobody'));
   const past = await ask('Who did I lose touch with?');
-  assert.ok('say' in past && past.say.includes('Daniel Ross') && !/died/.test(past.say), JSON.stringify(past).slice(0, 200));
+  assert.ok(past.kind === 'answer' && past.say.includes('Daniel Ross') && !/died/.test(past.say), JSON.stringify(past).slice(0, 200));
   for (const question of ['Did I lose touch with Leo?', 'Did I lose my phone?', 'Who am I writing to most?']) {
     const reply = JSON.stringify(await ask(question));
     assert.ok(!/ died|I'm Irene Brooks\./.test(reply.slice(0, 300)), `${question} ${reply.slice(0, 200)}`);
