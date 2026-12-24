@@ -43,7 +43,9 @@ const WHOS_THE = new RegExp(`^(?:(?:so|and|but) )?who(?:['’]?s| is) the (${ORD
 const WHO = /\bwho\b.*\b(?:writ|text|talk|messag|in touch|friends?|lose|los)|(?<![а-яё])кто(?![а-яё]).*напишет|(?<![а-яё])(?:кому|кем|кого)(?![а-яё]).*(?:пис|общ|обща|потеря|перепис|говор|болта)/u;
 const TOUCH = /\b(?:writ\w*|text\w*|talk\w*|messag\w*|in touch|lose|losing|friends)\b|(?<![а-яё])(?:пис\w*|пис[а-яё]*|общат[а-яё]*|перепис[а-яё]*|дружить|на связи)/u;
 /** Who I'm drifting away from now: the same guess, asked from the other side. */
-const LOSING = /\b(?:am i|i'm|i am|are we|we're|who's|who is|(?:is|are) .+)\b.*\b(?:los(?:e|ing) (?:touch|contact)|drifting (?:apart|away)|growing apart|slipping away|fading away)\b|(?<![а-яё])(?:по)?теря(?:ю|ем)(?: ли)?(?: (?:я|мы))? (?:связь|контакт)|(?<![а-яё])(?:кто|мы).*отдаля(?:ется|ются|емся)(?![а-яё])/u;
+const LOSING = /\bwho(?:m)? (?:will|might|could) (?:i|we) lose (?:touch|contact)\b|(?<![а-яё])с кем (?:я|мы) (?:потеряю|потеряем) связь|\b(?:am i|i'm|i am|are we|we're|who's|who is|(?:is|are) .+)\b.*\b(?:los(?:e|ing) (?:touch|contact)|drifting (?:apart|away)|growing apart|slipping away|fading away)\b|(?<![а-яё])(?:по)?теря(?:ю|ем)(?: ли)?(?: (?:я|мы))? (?:связь|контакт)|(?<![а-яё])(?:кто|мы).*отдаля(?:ется|ются|емся)(?![а-яё])/u;
+const MOST = /\bmost\b|\bbest friend\b|больше всего|чаще всего/u;
+const STILL = /\bstill\b|(?<![а-яё])ещ[её](?![а-яё])/u; // who stays, whatever month I name
 const MANY = /\bhow (?:many|much|far)\b|(?<![а-яё])сколько(?![а-яё])/u;
 /** How likely it is that we'll still write: a chance, with no "will" in the question. */
 const ODDS = /\b(?:odds|chances?|likelihood|probability|how likely)\b|(?<![а-яё])(?:шанс|вероятн)/u;
@@ -421,14 +423,14 @@ function moodsBefore(q: string, soon: Soon | null, life: LeadLife, marks: Marks,
 }
 
 /** "Who will I talk to tomorrow?": a day or a week is too short to guess, so it says whom I wrote with most in the latest month here. */
-function lately(life: LeadLife, marks: Marks, soon: Soon, russian: boolean): Answered | null {
+function lately(life: LeadLife, marks: Marks, russian: boolean): Answered | null {
   const latest = life.found.filter((entry) => entry.kind === 'messages' && entry.day.slice(0, 7) <= life.today.slice(0, 7)).reduce<Entry | null>((a, b) => (a && a.day > b.day ? a : b), null);
   const people = latest ? messagesWith(latest.text).map(([name]) => name).filter((name) => !outOfTouch(marks, name) && !life.people.some((one) => one.group && one.name === name)).slice(0, 2) : [];
   if (!latest || !people.length) return null;
   const month = Number(latest.day.slice(5, 7)) - 1;
   const say = russian
-    ? `На ${soon.ru} у меня догадки нет. Больше всего сообщений в ${ru.IN_MONTHS[month]} ${latest.day.slice(0, 4)}: ${ru.inWords(people.map((name) => ru.personRu(name)))}.`
-    : `I have no guess for ${soon.en}. In ${monthTitle(latest.day.slice(0, 7))} I wrote most with ${joined(people.map((name) => called(name, life.people as never)))}.`;
+    ? `${NOT_KNOWN(true)} Больше всего сообщений в ${ru.IN_MONTHS[month]} ${latest.day.slice(0, 4)}: ${ru.inWords(people.map((name) => ru.personRu(name)))}.`
+    : `${NOT_KNOWN(false)} In ${monthTitle(latest.day.slice(0, 7))} I wrote most with ${joined(people.map((name) => called(name, life.people as never)))}.`;
   return { kind: 'answer', say, from: 'counted', lines: [], rest: [], sure: true };
 }
 
@@ -494,6 +496,8 @@ function lastWrote(name: string, life: LeadLife, russian: boolean): string {
   if (russian) return `${fresh ? 'Последнее сообщение' : 'Последнее сообщение здесь'}: ${ru.date(when(month))}.`;
   return fresh ? `We last wrote in ${monthTitle(month)}.` : `The last message I have is from ${monthTitle(month)}.`;
 }
+/** What nobody can know, before what can be counted. */
+const NOT_KNOWN = (russian: boolean): string => (russian ? 'Этого пока никто не знает.' : "I can't know that yet.");
 const SILENT = 36; // months: someone who went quiet longer ago isn't being lost now
 
 /** "I took a trip in 6 of the last 8 years, the latest to Kraków in May 2026." Empty when I took none. */
@@ -802,6 +806,14 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
     // the guess about that very month, or about New Year's Eve, when it names them
     const then = inTime.find((g) => (g.kind === 'first' || g.kind === 'eveWith') && g.who[0] === person);
     if (then && !losing) return answer(`${aMonthAtATime}${told(then, life.people, russian)}`, fairOf([then], russian));
+    // "Will Anna write to me tomorrow?": how often we write, or whom I wrote with that night in other years, and no chance
+    if (soon && !losing && !wanted && !ODDS.test(q) && !STILL.test(q)) {
+      const night = soon.eve ? before(soon) : null;
+      const short = russian ? ru.personRu(person) : called(person, life.people as never);
+      if (night?.kind === 'answer' && night.say.includes(short)) return { ...night, say: `${NOT_KNOWN(russian)} ${night.say}` };
+      const often = ahead.often?.find(({ name }) => name === person);
+      return counted(`${NOT_KNOWN(russian)} ${often ? fewerSaid(often, russian) : lastWrote(person, life, russian)}`);
+    }
     // what can be counted says more than a chance: a friend of years who fades still has a high one
     const less = losing ? ahead.fewer?.find(({ name }) => name === person) : undefined;
     if (less) return counted(`${russian ? 'Возможно' : 'Maybe'}. ${fewerSaid(less, russian)}`);
@@ -851,12 +863,14 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
   // who will write to me that night: who did in the years before (asked.ts goes on with theday.ts)
   if (WHO.test(q) && soon?.eve && !wanted) return { kind: 'unknown', why: russian ? `На ${soon.ru} пока ничего не записано.` : `I haven't written anything down for ${soon.en}.`, rest: [], sure: true, plan: soon.from };
   if (WHO.test(q) && soon && !soon.month && !soon.eve) {
-    const near = lately(life, marks, soon, russian);
+    const near = lately(life, marks, russian);
     if (near) return near;
   }
   if (WHO.test(q)) {
-    const stays = /\bstill\b|(?<![а-яё])ещ[её](?![а-яё])/u.test(q); // who stays, whatever month I name
-    const first = stays ? undefined : inTime.find((g) => g.kind === 'first') ?? (/\bmost\b|\bbest friend\b|больше всего|чаще всего/u.test(q) ? best(ahead.guesses.filter((g) => g.kind === 'first')) : undefined);
+    const stays = STILL.test(q);
+    const near = !soon && year === null && !stays && !wanted && !ODDS.test(q) && !MOST.test(q) ? lately(life, marks, russian) : null;
+    if (near) return near;
+    const first = stays ? undefined : inTime.find((g) => g.kind === 'first') ?? (MOST.test(q) ? best(ahead.guesses.filter((g) => g.kind === 'first')) : undefined);
     const said = first ? told(first, life.people, russian) : null;
     if (first && said) return answer(`${first.at === soon?.month ? aMonthAtATime : ''}${said}${further}`, fairOf([first], russian));
     const people = (ahead.stay?.people ?? []).filter(({ name }) => !outOfTouch(marks, name));

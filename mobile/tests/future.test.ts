@@ -542,6 +542,21 @@ test('where I will travel is what I wrote down, or how often I went before', asy
   assert.equal(await said('Where will I travel in 2027?', { 'care:2026-05': 'yes' }), 'trips: No trip is written down for 2027 yet. I took a trip in 5 of the last 8 years, the latest to Tokyo in April 2025.');
 });
 
+test('whether someone will write tomorrow is told by how often we write, never as a chance', async () => {
+  const said = async (question: string) => {
+    const reply = await ask(question);
+    return reply.kind === 'answer' ? `${reply.from}: ${reply.say}` : JSON.stringify(reply);
+  };
+  assert.equal(await said('Will Anna write to me tomorrow?'), "counted: I can't know that yet. We wrote in every one of the last 12 months, and of the 12 before.");
+  assert.equal(await said('Will Nina text me next week?'), "counted: I can't know that yet. We wrote in 6 of the last 12 months. The year before it was 2.");
+  assert.equal(await said('Will Daniel write to me tomorrow?'), "counted: I can't know that yet. We last wrote in June 2024.");
+  assert.equal(await said('Who will write to me first?'), "counted: I can't know that yet. In November 2026 I wrote most with Grandpa and Anna.");
+  assert.equal(await said('Who will I lose touch with?'), await said('Who am I losing touch with?'));
+  // a chance is for a question that asks for one
+  assert.match(await said('Will Nina and I still be writing next year?'), /^guess: There's a 44% chance/);
+  assert.match(await said('What are the odds that Nina and I will still be friends?'), /^guess: There's a 44% chance/);
+});
+
 test("who will write to me on New Year's Eve is told by the years before", async () => {
   for (const question of ["Who will write to me on New Year's Eve?", 'Кто мне напишет на Новый год?']) {
     const reply = await ask(question);
