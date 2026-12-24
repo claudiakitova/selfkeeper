@@ -1,4 +1,4 @@
-# Selfkeeper for iPhone and Android: privacy policy
+# Selfkeeper for iPhone, Android and Mac: privacy policy
 
 Last updated: Dec 24, 2026
 
@@ -46,6 +46,14 @@ The chats and posts in your downloads hold other people's names and words too. S
 Anyone who can open your phone can open Selfkeeper. You can turn on a lock in Me → Settings: the app then asks for your face, your fingerprint or your phone's passcode. Your phone does the checking and tells Selfkeeper only yes or no.
 
 Your photos are never changed or deleted, and Selfkeeper doesn't keep copies of them.
+
+## Selfkeeper from the Mac App Store
+
+On a Mac, Selfkeeper reads the folders you choose and, if you turn on "Watch my Downloads folder", the names of the files there. If you ask it to, it copies messages and contacts from an iPhone backup or from Messages on your Mac into your exports folder, and it finds faces in your photos to group them by person. All of this happens on your Mac. Your page is saved in the folder you choose, and the faces are kept with the app's own files.
+
+It sends nothing over the internet. Two things use your own network or computer, only when you choose them: Send to my phone offers your page to your phone over your Wi-Fi, without encryption, and "Model on this computer" asks Ollama, a separate program you may have on the same Mac.
+
+To delete it all, delete your page, your exports folder and the app, then the folder of the app's own files: in Finder, choose Go → Go to Folder and type ~/Library/Containers/io.github.claudiakitova.selfkeeper. The Mac download from selfkeeper.app also offers Google Gemini, which sends your question and the matching records to Google when you choose it. The App Store version doesn't have it.
 
 ## What it sends
 
