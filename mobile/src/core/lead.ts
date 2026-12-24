@@ -42,6 +42,8 @@ export type LeadLife = {
   mine: Mine;
   today: string;
   people: { name: string; group: boolean; first: string; last: string; messages: number }[];
+  /** whether my copy of the chat with someone ended while we still wrote (today.ts: cutOff) */
+  cut?: (name: string) => boolean;
   /** the months of my life, for who my people are (about.ts: myPeopleList) */
   months?: Life['months'];
   homes?: Life['homes'];
@@ -55,7 +57,7 @@ export type LeadLife = {
   /** what I wrote to each of them, worked out when a question asks for it (said.ts: wroteToThem) */
   toThem?: () => Pair[];
   /** my digital self's guesses about the year ahead, worked out when a question asks for them (future.ts) */
-  guessed?: () => Ahead;
+  guessed?: (year?: number | null) => Ahead;
   /** the same about one month still to come: "2027-02" */
   guessedAt?: (month: string) => Guess[];
   /** birthdays and anniversaries between two days still to come (today.ts: upcoming), no plans among them */

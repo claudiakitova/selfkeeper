@@ -1941,6 +1941,7 @@ export function summary(found: Entry[], given: string, today?: string, marks: Ma
     : {};
   const hidden = careHidden(marks, question, today);
   if (hidden) Object.assign(people, { hidden });
+  if (marks.cut) Object.assign(people, { cut: marks.cut });
   const day = (today ?? todayHere()).slice(0, 10);
   const russian = inRussian(question);
   const own: string[] = [];
@@ -2090,7 +2091,13 @@ export function nextQuestions(period: string, russian = false): [whatElse: strin
 
 /** My marks as Ask reads them (core/mywords.ts: marksOf makes them from my words): who has died, with the line that says
  * so in my words ("Grandpa died in March 2026."), who I keep quiet, and the years and months in care ("2021", "2021-03"). */
-export type Marks = { gone: Map<string, string>; quiet: Set<string>; care: Set<string> };
+export type Marks = {
+  gone: Map<string, string>;
+  quiet: Set<string>;
+  care: Set<string>;
+  /** no mark of mine: whether my copy of the chat with someone ended while we still wrote (today.ts: cutOff) */
+  cut?: (name: string) => boolean;
+};
 
 /** No marks: the computer's answers. */
 export const NO_MARKS: Marks = { gone: new Map(), quiet: new Set(), care: new Set() };

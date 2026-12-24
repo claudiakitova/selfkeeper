@@ -24,7 +24,7 @@ import { useColors } from '../../../ui/theme';
 const FIRST = 8; // how many people show before "Show all"
 
 export default function MyYearAhead() {
-  const { life, files, mine, setMine, source, today } = useLife();
+  const { life, files, ends, mine, setMine, source, today } = useLife();
   const day = life ? guessingDay(today, source === 'sample', life.people) : today;
   const [chosen, setChosen] = useState<string | null>(null);
   const year = chosen ?? yearShown(mine, day);
@@ -33,9 +33,9 @@ export default function MyYearAhead() {
   const [fresh, setFresh] = useState<Ahead | null>(null);
   useEffect(() => {
     if (!life || kept) return undefined;
-    const wait = setTimeout(() => setFresh(lookAhead(life, files, mine, day)), 0);
+    const wait = setTimeout(() => setFresh(lookAhead(life, files, mine, day, ends)), 0);
     return () => clearTimeout(wait);
-  }, [life, files, mine, day, kept]);
+  }, [life, files, ends, mine, day, kept]);
   const [again, setAgain] = useState(false);
   const [all, setAll] = useState(false);
   const large = useLargeText();
@@ -56,7 +56,7 @@ export default function MyYearAhead() {
       </Screen>
     );
   }
-  const came = (guess: Guess) => (kept ? cameTrue(guess, life, files, day) : null);
+  const came = (guess: Guess) => (kept ? cameTrue(guess, life, files, day, ends) : null);
   const people = ahead.stay?.people ?? [];
   const low = ahead.stay && people.length ? lowWords(ahead.stay) : null;
   const before = stayedWords(ahead.stay?.all);
@@ -87,7 +87,7 @@ export default function MyYearAhead() {
         <Card tint="note">
           <T kind="subheading">{`Kept on ${when(kept.on)}`}</T>
           <T kind="small">
-            {`${soFar([...ahead.guesses.map(came), ...people.map(({ name }) => stayed(name, year, life, day))])} Newer chats, photos and steps open the rest.`}
+            {`${soFar([...ahead.guesses.map(came), ...people.map(({ name }) => stayed(name, year, life, day, ends))])} Newer chats, photos and steps open the rest.`}
           </T>
         </Card>
       ) : (
@@ -110,7 +110,7 @@ export default function MyYearAhead() {
             <T kind="small">{`I write with ${people.length === 1 ? 'one person' : `${people.length} people`} now.${before ? ` In my past, ${before}.` : ''}`}</T>
           </View>
           {(all ? people : people.slice(0, FIRST)).map(({ name, chance }) => {
-            const was = kept ? stayed(name, year, life, day) : null;
+            const was = kept ? stayed(name, year, life, day, ends) : null;
             const short = called(name, life.people);
             const words = was === null ? chanceWords(chance) : was ? 'we still write' : 'we stopped for now';
             return (

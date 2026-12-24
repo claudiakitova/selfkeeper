@@ -63,6 +63,8 @@ export type Reading = {
   gone?: (name: string) => string | null;
   /** Phone-only: true for a record from a year or month I handle with care that the question doesn't name */
   hidden?: (entry: Entry) => boolean;
+  /** Phone-only: true for someone whose chat ends here only because my copy of it does: we may write every day */
+  cut?: (name: string) => boolean;
 };
 
 
@@ -1029,7 +1031,7 @@ const lostTouch: Shape = (found, reading) => {
   } else if (!has('\\bwho(?:m)?\\b', text) || !has(LOST_TOUCH, text)) return null;
   if (reading.people.length || reading.times.length) return null;
   // someone I said has died is never offered as someone to get back in touch with
-  const everyone = people(found).filter((person) => person.last !== null && !reading.leftOut?.(person.name));
+  const everyone = people(found).filter((person) => person.last !== null && !reading.leftOut?.(person.name) && !reading.cut?.(person.name));
   if (!everyone.length) return null;
   const end = Math.max(...people(found).map((person) => person.last ?? -Infinity)); // where my chats end: photos and notes go on without them
   const order = [...everyone].sort((a, b) => (a.last as number) - (b.last as number) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));

@@ -59,6 +59,17 @@ export function endWith(people: Person[], ends: ChatEnds): (name: string) => str
   return (name) => (ends && typeof ends !== 'string' ? ends.get(name) : null) || all;
 }
 
+/** Whether my copy of the chat with someone ended while we were still writing, and sooner than the rest: then I can't say
+ * that we stopped. */
+export function cutOff(people: Person[], ends: ReadonlyMap<string, string>): (name: string) => boolean {
+  const rest = addMonths(chatsEnd(people), -2);
+  const lasts = new Map(people.map((person) => [person.name, person.last]));
+  return (name) => {
+    const end = ends.get(name);
+    return !!end && end < rest && (lasts.get(name) ?? '') >= addMonths(end, -2);
+  };
+}
+
 /** People I wrote to one to one and haven't for over six months before the end of my chats with them, most messages first. */
 export function quiet(people: Person[], ends: ChatEnds, least = 50): Person[] {
   const end = endWith(people, ends);

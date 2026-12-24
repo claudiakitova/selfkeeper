@@ -5,7 +5,7 @@
 import { aboutLines, bornYear, draftAbout, fileNotes, myPeopleList, type AboutLine, type Slot } from './about.ts';
 import { answer, asking, type Answer, type Entry } from './ask.ts';
 import { birthdayTold } from './answers.ts';
-import { aheadNow, keptSoFar, lookAtMonth, monthly, type Ahead, type Guess } from './ahead.ts';
+import { aheadNow, keptSoFar, lookAtMonth, monthly, yearAhead, yearShown, type Ahead, type Ends, type Guess } from './ahead.ts';
 import { danger } from './danger.ts';
 import { daysWithSomething, dayView } from './day.ts';
 import { aboutFuture } from './future.ts';
@@ -20,7 +20,7 @@ import { askLife } from './questions.ts';
 import type { FileLife } from './readers.ts';
 import { myMessages, wroteToMe, wroteToThem } from './said.ts';
 import { aboutDay, aboutDayToCome, notThatDay, saysDay, thatDay } from './theday.ts';
-import { upcoming } from './today.ts';
+import { cutOff, upcoming } from './today.ts';
 import type { Pair } from './twin.ts';
 import * as ru from './words.ts';
 
@@ -37,6 +37,8 @@ export type Asks = {
   pairs: Pair[];
   /** the day the guesses start from: today, or the end of the made-up life (ahead.ts: guessingDay) */
   guessFrom?: string;
+  /** how far my chats go with each person (newer.ts: chatEnds) */
+  ends?: Ends;
   /** where a photo was taken, when it's known: a question about a day says it */
   placeOf?: (id: string) => string | null | undefined;
 };
@@ -61,7 +63,7 @@ function inRussianToo(line: AboutLine, life: Life, mine: Mine, today: string): s
 }
 
 /** Everything the first answer needs, from my life and what I typed. */
-export function lifeToAsk({ life, files, notes, mine, today, name, records, pairs, guessFrom = today, placeOf = () => null }: Asks): LeadLife {
+export function lifeToAsk({ life, files, notes, mine, today, name, records, pairs, guessFrom = today, ends = null, placeOf = () => null }: Asks): LeadLife {
   const firsts = new Map(life.people.map((person) => [person.name, person.first]));
   const own = ownRecords(mine, askLife(life), (one) => firsts.get(one), today, files);
   // what I typed about myself comes before what my data says
@@ -69,16 +71,22 @@ export function lifeToAsk({ life, files, notes, mine, today, name, records, pair
   // a line my data drafted long ago is said with its time: "In August 2025 I lived in Berlin."
   const say = (line: AboutLine) => (line.mine ? line.text : (drafts[line.slot as Slot]?.then ?? line.text));
   const lines = aboutLines(drafts, mine).sort((a, b) => Number(!!b.mine) - Number(!!a.mine));
-  // the same guesses as on My year ahead: the ones I kept, or new ones, worked out once; and about any other month I ask for
-  let ahead: Ahead | null = null;
+  // the same guesses as on My year ahead: the ones I kept, or new ones, worked out once; and about any other month I ask
+  // for. From July on there are two years to ask about, this one when I kept it, and the next
+  const byYear = new Map<string, Ahead>();
   let toThem: Pair[] | null = null;
-  const guessed = () => (ahead ??= aheadNow(life, files, mine, guessFrom));
+  const guessed = (asked?: number | null) => {
+    const year = String(asked) === yearAhead(guessFrom) ? String(asked) : yearShown(mine, guessFrom);
+    const ahead = byYear.get(year) ?? aheadNow(life, files, mine, guessFrom, ends, year);
+    byYear.set(year, ahead);
+    return ahead;
+  };
   const byMonth = new Map<string, Guess[]>();
   const guessedAt = (month: string) => {
     const had = byMonth.get(month);
     if (had) return had;
     const own = guessed().guesses.filter((guess) => monthly(guess) && guess.at === month);
-    const found = own.length ? own : lookAtMonth(life, files, mine, guessFrom, month).guesses;
+    const found = own.length ? own : lookAtMonth(life, files, mine, guessFrom, month, ends).guesses;
     byMonth.set(month, found);
     return found;
   };
@@ -87,7 +95,7 @@ export function lifeToAsk({ life, files, notes, mine, today, name, records, pair
     guessedAt,
     coming: (from, until) => upcoming(life, from, Infinity, myMessages(files), files.me, undefined, mine, until).filter(({ plan }) => !plan),
     guessFrom,
-    came: () => keptSoFar(mine, life, files, guessFrom),
+    came: () => keptSoFar(mine, life, files, guessFrom, ends),
     kept: () => keptKinds(life),
     dayOf: (day) => dayView(life, files, day, today, placeOf),
     days: () => daysWithSomething(life, files, today, mine),
@@ -95,6 +103,7 @@ export function lifeToAsk({ life, files, notes, mine, today, name, records, pair
     found: withOwn(records, own),
     mine,
     today,
+    cut: ends ? cutOff(life.people, ends) : undefined,
     people: life.people,
     months: life.months,
     homes: life.homes,
@@ -117,7 +126,7 @@ function about(question: string, at: LeadLife): { place: string | null; person: 
 /** The answer to a question with no AI, and what is said first. `before` is the question asked just before it. `meant` is the question with the names as my chats have
  * them, for a model to be asked with. */
 export async function firstAnswer(question: string, at: LeadLife, before?: string): Promise<{ meant: string; matches: Answer; reply: Reply }> {
-  const marks = marksOf(at.mine);
+  const marks = { ...marksOf(at.mine), cut: at.cut };
   // words that may mean I'm in danger are read as typed, with nothing put in
   const meant = before && !danger(question) ? asMeant(pointing(question, about(before, at)), at.people, at.mine) : asMeant(question, at.people, at.mine);
   const person = () => about(meant, at).person;

@@ -30,7 +30,7 @@ import { SectionHeading, TitleHeading } from '../../../ui/person';
 import { useColors } from '../../../ui/theme';
 
 export default function People() {
-  const { life, files, today, mine, phone } = useLife();
+  const { life, files, ends, today, mine, phone } = useLife();
   const c = useColors();
   const [query, setQuery] = useState('');
   // A to Z by default: who matters is not who wrote most (her call to confirm)
@@ -39,7 +39,7 @@ export default function People() {
   const [openFor, setOpenFor] = useState<string | null>(null);
   // never names someone who has died or that I keep out of Today
   const recent = useMemo(() => {
-    const found = life ? lately(life, today) : null;
+    const found = life ? lately(life, today, {}, ends) : null;
     // nor a time I handle with care: the block names who I talked to then
     if (!found || latelyInCare(found.since, found.until, mine)) return null;
     return {
@@ -48,7 +48,7 @@ export default function People() {
       newer: stillInTouch(found.newer, (name) => name, mine),
       drifted: stillInTouch(found.drifted, (d) => d.name, mine),
     };
-  }, [life, today, mine]);
+  }, [life, ends, today, mine]);
   const found = useMemo(() => searchPeople(life?.people ?? [], query, order, mine), [life, query, order, mine]);
   // "In touch most" only when it isn't the same people as the first rows of Everyone, sorted by messages whatever the
   // order chosen: before, sorting A to Z made the block appear

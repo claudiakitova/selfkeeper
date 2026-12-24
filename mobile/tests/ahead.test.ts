@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
 import {
-  aroundWords, bigWords, cameTrue, chanceWords, fairWords, guessingDay, guessWords, howMany, keep, keptFor, likeWords, lookAhead,
+  aheadNow, aroundWords, bigWords, cameTrue, chanceWords, fairWords, guessingDay, guessWords, howMany, keep, keptFor, keptSoFar, keptWords, likeWords, lookAhead,
   lowWords, monthAhead, plainNumber, soFar, stayed, stayedWords, yearAhead, yearShown, yearsToShow, type Guess,
 } from '../src/core/ahead.ts';
 import { buildLife, type Life } from '../src/core/life.ts';
@@ -103,6 +103,60 @@ test('people who come and go get a lower chance than the ones who stay', () => {
   assert.ok(chance('Guest 14') < 0.3, String(chance('Guest 14')));
 });
 
+test('one message after two years does not make someone surer than those I write with every month', () => {
+  // four people were new once and stayed, Ivy wrote every month and stopped, and Eve comes back with one message
+  const news = { 'Dan Poe': 12, 'Fay Orr': 15, 'Gus Ash': 18, 'Hal Lim': 21 };
+  const { life, files: f } = lived(60, (i) => ({
+    ...steady(),
+    ...Object.fromEntries(Object.entries(news).filter(([, from]) => i >= from).map(([name]) => [name, 5])),
+    ...(i < 34 ? { 'Ivy Fry': 8 } : {}), ...(i < 30 && i % 2 === 0 ? { 'Eve Poe': 9 } : {}), ...(i === 59 ? { 'Eve Poe': 1 } : {}),
+  }));
+  const people = lookAhead(life, f, {}, '2025-01-10').stay!.people;
+  assert.equal(people.length, 8);
+  assert.equal(people.at(-1)!.name, 'Eve Poe', JSON.stringify(people));
+  assert.ok(people.at(-1)!.chance < people[0].chance);
+});
+
+test('who I write with in far fewer months than a year before is counted, whatever the chance says', () => {
+  // Dan and I wrote every month for three years, and in seven of the last twelve
+  const { life, files: f } = lived(48, (i) => ({ ...steady(), ...(i < 36 || i % 12 < 7 ? { 'Dan Poe': 10 } : {}), ...(i % 2 ? { 'Eve Poe': 4 } : {}) }));
+  const ahead = lookAhead(life, f, {}, '2024-01-10');
+  assert.deepEqual(ahead.fewer, [{ name: 'Dan Poe', now: 7, before: 12 }], 'not Eve, who always wrote every second month');
+  assert.equal(lookAhead(life, f, { [mineKey.personQuiet('Dan Poe')]: 'yes' }, '2024-01-10').fewer, undefined);
+  assert.ok(!keptWords(ahead, '2024-01-10').includes('fewer'), 'it is counted again each time, not kept');
+});
+
+test('a copy that ended is not a silence: the guesses start where my copies of most chats end', () => {
+  // Ann, Ben, Cat and the group are in a copy up to October 15, 2024; Dee writes on my phone, which goes to today
+  const { life, files: f } = lived(62, (i) => ({ ...(i < 58 ? steady() : {}), ...(i > 56 ? { 'Dee Poe': 200 } : {}) }));
+  const ends = new Map([...['Ann Lee', 'Ben Fox', 'Cat Ray', 'Climbing group'].map((name) => [name, '2024-10-15'] as const), ['Dee Poe', '2025-03-09']]);
+  const names = (list: { name: string }[] | undefined) => (list ?? []).map(({ name }) => name).sort();
+  const ahead = lookAhead(life, f, {}, '2025-03-10', ends);
+  assert.equal(ahead.from, '2024-09');
+  assert.deepEqual(names(ahead.stay?.people), ['Ann Lee', 'Ben Fox', 'Cat Ray']);
+  assert.equal(ahead.fewer, undefined);
+  assert.deepEqual(find(ahead.guesses, 'first')?.who, ['Ann Lee']);
+  const blind = lookAhead(life, f, {}, '2025-03-10');
+  assert.deepEqual([blind.from, names(blind.stay?.people), names(blind.fewer)], ['2025-02', ['Dee Poe'], []], 'without the ends only Dee would be left');
+  // once most of my messages are where the copies go on, the old copy no longer holds the rest back
+  const later = lived(74, (i) => ({ ...(i < 58 ? steady() : {}), ...(i > 56 ? { 'Dee Poe': 200 } : {}) }));
+  assert.equal(lookAhead(later.life, later.files, {}, '2026-03-10', new Map([...ends, ['Dee Poe', '2026-03-09']])).from, '2026-02');
+});
+
+test('a WhatsApp chat I added before the others counts up to its own end', () => {
+  const { life, files: f } = lived(62, (i) => ({ 'Ben Fox': 60, 'Cat Ray': 50, ...(i < 56 ? { 'Ann Lee': 10 } : {}) })); // Ann's up to August 2024
+  const ends = new Map([['Ann Lee', '2024-08-30'], ['Ben Fox', '2025-03-09'], ['Cat Ray', '2025-03-09']]);
+  const ahead = lookAhead(life, f, {}, '2025-03-10', ends);
+  assert.equal(ahead.from, '2025-02');
+  const ann = ahead.stay!.people.find(({ name }) => name === 'Ann Lee')!;
+  assert.ok(ann.chance > 0.9 && !ahead.fewer);
+  // the same months without knowing where her copy ends look like a friend who is fading
+  assert.deepEqual(lookAhead(life, f, {}, '2025-03-10').fewer?.map(({ name }) => name), ['Ann Lee']);
+  // over a year without a newer copy says nothing of now, and it is no silence either
+  const old = lookAhead(life, f, {}, '2025-03-10', new Map([...ends, ['Ann Lee', '2023-11-02']]));
+  assert.ok(!JSON.stringify([old.stay, old.fewer]).includes('Ann'));
+});
+
 test('nobody I marked gone or quiet is in it, also when I marked them after keeping it', () => {
   const { life, files: f } = lived(48, steady);
   const names = (mine: Record<string, string>) => JSON.stringify(lookAhead(life, f, mine, '2024-01-10'));
@@ -143,6 +197,47 @@ test('kept guesses stay as they were, and newer data says which came true', () =
   // words that aren't mine to read are no guesses
   assert.equal(keptFor(withMine({}, mineKey.ahead('2024'), 'something else'), '2024'), null);
   assert.equal(keptFor(withMine({}, mineKey.ahead('2024'), '{"year":"2024"}'), '2024'), null);
+});
+
+test('a chat I did not add again never makes a kept guess wrong', () => {
+  const before = lived(48, steady); // to December 2023
+  const kept = lookAhead(before.life, before.files, {}, '2024-01-10');
+  const mine = keep({}, kept, '2024-01-10');
+  // a year later only the chat with Ann came in again, up to January 8, 2025
+  const after = lived(60, (i) => (i < 48 ? steady() : { 'Ann Lee': 60 }));
+  const names = ['Ann Lee', 'Ben Fox', 'Cat Ray', 'Climbing group'];
+  const ends = new Map(names.map((name) => [name, name === 'Ann Lee' ? '2025-01-08' : '2023-12-28']));
+  const stays = (to: Map<string, string> | null) => names.slice(0, 3).map((name) => stayed(name, '2024', after.life, '2025-01-10', to));
+  assert.deepEqual(stays(ends), [true, null, null]);
+  assert.deepEqual(stays(null), [true, false, false], 'without knowing how far the copies go');
+  const ofMonth = kept.guesses.filter((g) => ['first', 'two'].includes(g.kind) || (g.kind === 'least' && g.what === 'sent'));
+  assert.ok(ofMonth.length >= 3);
+  for (const guess of ofMonth) assert.equal(cameTrue(guess, after.life, after.files, '2025-01-10', ends), null, guess.kind);
+  assert.ok(!keptSoFar(mine, after.life, after.files, '2025-01-10', ends)!.results.includes(false));
+  // sent in again with nothing new in it: now it is one, and the page says so
+  const all = new Map(names.map((name) => [name, '2025-01-08']));
+  assert.deepEqual(stays(all), [true, false, false]);
+  assert.equal(cameTrue(find(kept.guesses, 'two')!, after.life, after.files, '2025-01-10', all), false);
+  // what is reached without the missing chats is reached
+  assert.equal(cameTrue({ ...find(kept.guesses, 'least', 'sent')!, n: 50 }, after.life, after.files, '2025-01-10', ends), true);
+  const than: Guess = { kind: 'than', what: 'sent', at: '2024-01', more: false, before: 40, score: { right: 9, of: 12 } };
+  assert.equal(cameTrue(than, after.life, after.files, '2025-01-10', ends), false, 'more than 40 already, and the rest can only add to it');
+  assert.equal(cameTrue({ ...than, before: 610 }, after.life, after.files, '2025-01-10', ends), null);
+  assert.equal(cameTrue({ ...than, before: 610 }, after.life, after.files, '2025-01-10', all), true);
+});
+
+test('what came in after I kept my guesses is guessed too, and what I kept stays as it was', () => {
+  const { life, files: f } = lived(48, steady);
+  const whole = lookAhead(life, f, {}, '2024-01-10');
+  // kept when only my photos were here
+  const photos: Guess = { kind: 'year', what: 'photos', at: '2024', n: 41, past: 60, score: { right: 11, of: 12 } };
+  const mine = keep({}, { ...whole, from: null, guesses: [photos], stay: null }, '2024-01-10');
+  const now = aheadNow(life, f, mine, '2024-01-20');
+  assert.deepEqual(now.guesses[0], photos);
+  assert.deepEqual([now.stay, now.guesses.slice(1)], [whole.stay, whole.guesses]);
+  // what I kept is not said twice with another number
+  const other = keep({}, { ...whole, guesses: whole.guesses.map((g) => (g.kind === 'year' ? { ...g, n: 7 } : g)) }, '2024-01-10');
+  assert.deepEqual(aheadNow(life, f, other, '2024-01-20').guesses.filter((g) => g.kind === 'year').map((g) => 'n' in g && g.n), [7]);
 });
 
 test('the guesses I kept stay on the page through their year, also when the next one can be guessed', () => {

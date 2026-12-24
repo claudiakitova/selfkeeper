@@ -78,7 +78,7 @@ test('the year ahead, however I ask for it', async () => {
   }
   for (const question of ['Предскажи мой 2027', 'Предскажи моё будущее', 'Мой 2027', 'Каким будет мой 2027?', 'Чего ждать от 2027?', 'Прогноз на 2027', 'Какое у меня будущее?', 'Расскажи о моём будущем', 'Что меня ждёт?']) {
     const reply = await ask(question);
-    assert.ok(reply.kind === 'answer' && reply.from === 'guess' && reply.say.startsWith('В 2027 году я, скорее всего, буду писать 5 из 6 людей'), question);
+    assert.ok(reply.kind === 'answer' && reply.from === 'guess' && reply.say.startsWith('В 2027 году я, скорее всего, буду переписываться с 5 из 6 людей, с которыми переписываюсь сейчас.'), question);
   }
 });
 
@@ -421,6 +421,22 @@ test('what is coming up, the chances with someone, and what is not guessed', asy
   assert.ok(JSON.stringify(book).includes('Pachinko'));
 });
 
+test('from July on both years can be asked about: the one I kept, and the next', async () => {
+  const life = buildLife(photos, [], [], towns, files);
+  const mine = keep({}, lookAhead(life, files, {}, '2026-12-24'), '2026-12-24');
+  const at = lifeToAsk({ life, files, notes: [], mine, today: '2027-08-10', name: 'Irene Brooks', records: records(files, life, []), pairs: said });
+  const say = async (question: string) => {
+    const { reply } = await firstAnswer(question, at);
+    return reply.kind === 'answer' ? reply.say : JSON.stringify(reply);
+  };
+  assert.match(await say('What will my 2027 be like?'), /^In 2027 I'll probably still be writing to 5 of the 6/);
+  for (const question of ['What will my 2028 be like?', 'What will next year be like?', 'Who will I still be writing to next year?']) {
+    const reply = await say(question);
+    assert.ok(/2028/.test(reply) && !/2027|can't guess further/.test(reply), `${question} ${reply}`);
+  }
+  assert.match(await say('What will my 2029 be like?'), /That is my life today, not a guess/);
+});
+
 test('the guesses I kept are told until they are over, and then the next month is guessed anew', async () => {
   const life = buildLife(photos, [], [], towns, files);
   const mine = keep({}, lookAhead(life, files, {}, '2026-12-24'), '2026-12-24');
@@ -521,8 +537,57 @@ test('someone who has died is in no guess, and their birthday is no date to look
   const gone = asker({ 'person:Nina Vogel:gone': 'yes' });
   const who = await gone('Who will I still be writing to next year?');
   assert.ok(who.kind === 'answer' && !who.say.includes('Nina'));
-  const one = await gone('Will I still write to Nina next year?');
-  assert.ok(!('say' in one) || !/chance/.test(one.say));
+  // no chance and no "not yet" about them, only that our words are here
+  assert.equal(((await gone('Will I still write to Nina next year?')) as { say: string }).say, 'What Nina and I wrote is still here.');
+  assert.equal(((await gone('Мы с Ниной ещё будем переписываться?')) as { say: string }).say, 'Наша переписка с Nina Vogel остаётся здесь.');
+});
+
+test('who I will still write to is about everyone, whatever month I name', async () => {
+  for (const question of ['Who will I still be writing to in December?', 'Who will I still be writing to in December 2027?', "Who'll I still be writing to?", 'Кому я ещё буду писать в декабре?', 'С кем я всё ещё буду общаться в декабре?']) {
+    const reply = await ask(question);
+    assert.ok(reply.kind === 'answer' && /5 (?:of the|из) 6/.test(reply.say), `${question} ${JSON.stringify(reply).slice(0, 200)}`);
+  }
+  const most = await ask('Who will I write to most in December?');
+  assert.ok(most.kind === 'answer' && !most.say.includes('5 of the 6'));
+});
+
+test('a friend who is fading is named by what can be counted, when the chance still says yes', async () => {
+  // Irene's life as it was on December 2, 2024: Daniel and I last wrote in June
+  const until = '2024-12';
+  const then = Object.assign(Object.create(Object.getPrototypeOf(files)) as FileLife, files, {
+    talk: new Map([...files.talk].filter(([month]) => month < until)),
+    sent: new Map([...files.sent].filter(([month]) => month < until)),
+  });
+  const seen = (name: string) => [...then.talk].filter(([, with_]) => with_.has(name)).map(([month]) => month).sort().at(-1);
+  then.people = new Map([...files.people].flatMap(([name, card]) => (seen(name) ? [[name, { ...card, last: card.last.slice(0, 7) === seen(name) ? card.last : `${seen(name)}-28` }] as const] : [])));
+  const life = buildLife(photos.filter(({ day }) => day < until), [], [], towns, then);
+  const at = lifeToAsk({ life, files: then, notes: [], mine: {}, today: '2024-12-02', name: 'Irene Brooks', records: [], pairs: [] });
+  const say = async (question: string) => {
+    const { reply } = await firstAnswer(question, at);
+    return reply.kind === 'answer' ? `${reply.from}: ${reply.say}` : JSON.stringify(reply);
+  };
+  assert.equal(await say('Who am I losing touch with?'), 'counted: Maybe Daniel. We wrote in 7 of the last 12 months. The year before it was all 12.');
+  assert.equal(await say('Am I losing touch with Daniel?'), 'counted: Maybe. We wrote in 7 of the last 12 months. The year before it was all 12.');
+  assert.equal(await say('С кем я теряю связь?'), 'counted: Возможно: Daniel Ross. За последние 12 месяцев переписка была в 7, а за год до этого во всех 12.');
+});
+
+test('who the last one of them is, asked back after "5 of the 6 people"', async () => {
+  const whole = await ask('Who will I still be writing to?');
+  assert.ok(whole.kind === 'answer' && whole.say.includes('5 of the 6 people'));
+  for (const question of ["Who's the sixth?", 'Who’s the sixth?', 'Who is the 6th one?', "So who's the sixth person?"]) assert.deepEqual(await ask(question), whole, question);
+  const russian = await ask('А кто шестой?');
+  assert.ok(russian.kind === 'answer' && russian.say.includes('44%'));
+  for (const question of ["Who's the fifth?", 'Who is the first?', "Who's the 21st?", 'Who is the sixth sister?']) assert.equal((await ask(question)).kind, 'unknown', question);
+});
+
+test('when everybody stays it says all of them, not 5 of the 5', async () => {
+  const all = asker({ 'person:Nina Vogel:gone': 'yes' });
+  const reply = await all('Who will I still be writing to?');
+  assert.ok(reply.kind === 'answer' && reply.say.startsWith("At the end of 2027 I'll probably still be writing to all 5 people I write with now."), JSON.stringify(reply));
+  const russian = await all('Кому я ещё буду писать?');
+  assert.ok(russian.kind === 'answer' && russian.say.startsWith('В конце 2027 года я, скорее всего, буду переписываться со всеми, с кем переписываюсь сейчас.'), JSON.stringify(russian));
+  const five = await ask('Кому я ещё буду писать?');
+  assert.ok(five.kind === 'answer' && five.say.startsWith('В конце 2027 года я, скорее всего, буду переписываться с 5 из 6 людей, с которыми переписываюсь сейчас.'));
 });
 
 test('the guesses I kept are the ones it says', async () => {

@@ -56,7 +56,14 @@ export type Ahead = {
   /** `all`: how often anyone I wrote with was still there that much later. `monthly`: the chance of someone I write with
    * every month. Guesses kept before Dec 24, 2026 have neither. */
   stay: { people: Stays[]; score: Fair; all?: Fair; monthly?: number } | null;
+  /** who I write with in far fewer months than a year before: counted, not guessed, so it isn't kept with the guesses */
+  fewer?: Fewer[];
 };
+/** In how many of the last twelve months we wrote, and of the twelve before them. */
+export type Fewer = { name: string; now: number; before: number };
+/** How far my chats go with each person (newer.ts: chatEnds), or null when it isn't known: then every chat is taken to go
+ * as far as the last message of all. A chat I didn't add again is not a silence. */
+export type Ends = ReadonlyMap<string, string> | null;
 type FilesRead = Pick<FileLife, 'sent' | 'steps' | 'replies'>;
 type LifeRead = Pick<Life, 'months' | 'people'>;
 type Values = { from: number; list: (number | null)[] };
@@ -67,6 +74,8 @@ const HOLDS = 0.75; // "at least" takes the highest number that held this often
 const FAR = 30; // months: further ahead than this from where my data ends, there is no guessing
 const YEARS = 3; // a guess about a day that comes once a year needs this many years to have been tried on
 const STEP_DAYS = 20; // a month counts for steps with this many days
+const MOST = 0.75; // a month of my chats is known when the people whose copies reach it hold this much of the year before
+const LEFT = 24; // months: a copy that ended longer ago than this is of a place I left, and the silence there is one
 
 const ord = (month: string): number => Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1;
 const monthOf = (n: number): string => `${Math.floor(n / 12)}-${String((n % 12) + 1).padStart(2, '0')}`;
@@ -89,8 +98,9 @@ export function plainNumber(x: number): number {
 
 /** The year the page is about: the next one from July on, this one before that. */
 export const yearAhead = (today: string): string => String(Number(today.slice(0, 4)) + (Number(today.slice(5, 7)) >= 7 ? 1 : 0));
+const monthIn = (year: string, today: string): string => monthOf(Math.max(ord(`${year}-01`), ord(today.slice(0, 7)) + 1));
 /** The month the month guesses are about. */
-export const monthAhead = (today: string): string => monthOf(Math.max(ord(`${yearAhead(today)}-01`), ord(today.slice(0, 7)) + 1));
+export const monthAhead = (today: string): string => monthIn(yearAhead(today), today);
 
 // ---------- my months as numbers ----------
 
@@ -108,6 +118,33 @@ function wholeMonth({ people, months }: LifeRead, today: string): number | null 
     if (usual < 20 || wrote(month) >= usual / 4) break;
   }
   return month;
+}
+
+/** Whether my copy of the chats with someone goes to a day; to a month is to its 28th day. */
+const reaches = (ends: Ends, name: string, day: string): boolean => ends === null || (ends.get(name) ?? '9999') >= day;
+const endOf = (month: number): string => `${monthOf(month)}-28`;
+
+/** Whether my copies go to a day with most of the people I write with, by the messages from the month `since` up to it. */
+function mostReach(life: LifeRead, ends: Ends, day: string, since: number): boolean {
+  if (ends === null) return true;
+  let [all, known] = [0, 0];
+  for (let month = since; month <= ord(day.slice(0, 7)); month += 1) {
+    for (const [name, n] of life.months.get(monthOf(month))?.talk ?? []) {
+      all += n;
+      if (reaches(ends, name, day)) known += n;
+    }
+  }
+  return known >= all * MOST;
+}
+
+/** The month my guesses start from: the last whole one that my copies reach with most of the people I write with. My
+ * phone's own messages may come in every day while my Telegram ends in October. By February, only the people in the first
+ * would look like the ones I write with now, and all the others would look silent. */
+function chatsUntil(life: LifeRead, today: string, ends: Ends): number | null {
+  const whole = wholeMonth(life, today);
+  if (whole === null) return null;
+  for (let month = whole; month > whole - FAR; month -= 1) if (mostReach(life, ends, endOf(month), month - 11)) return month;
+  return whole;
 }
 
 /** One kind, a number a month from its first month to its last whole one. A month without steps is not known; a month
@@ -237,16 +274,22 @@ function round({ from, list }: Values, who: string | null, today: string, year: 
 
 // ---------- my people ----------
 
-type Talk = { from: number; months: ReadonlyMap<string, number>[] };
+/** `until` is the last month (as a place in `months`) that my copy of the chat with someone reaches: WhatsApp gives one chat
+ * at a time, so one of them can end sooner than the rest. */
+type Talk = { from: number; months: ReadonlyMap<string, number>[]; until: (name: string) => number };
 
 /** Who I wrote with one to one, month by month, up to the last whole month. */
-function talkOf(life: LifeRead, until: number): Talk | null {
+function talkOf(life: LifeRead, until: number, ends: Ends = null): Talk | null {
   const oneToOne = new Set(life.people.filter((p) => !p.group && !p.name.startsWith('an unknown ')).map((p) => p.name));
   const from = Math.min(...[...life.months].filter(([, view]) => view.talk.length).map(([month]) => ord(month)));
   if (!Number.isFinite(from) || until < from) return null;
   return {
     from,
     months: Array.from({ length: until - from + 1 }, (_, i) => new Map((life.months.get(monthOf(from + i))?.talk ?? []).filter(([name]) => oneToOne.has(name)))),
+    until: (name) => {
+      const end = ends?.get(name);
+      return end ? Math.min(until, ord(end.slice(0, 7)) - (Number(end.slice(8, 10)) >= 28 ? 0 : 1)) - from : until - from;
+    },
   };
 }
 
@@ -259,8 +302,20 @@ function together(months: ReadonlyMap<string, number>[]): Map<string, number> {
   return all;
 }
 
+/** Everyone I wrote with in the last three months, and in how many of the last twelve: up to the last whole month, or up to
+ * where my copy of the chat with them ends. One that ended over a year ago says nothing of now. */
+function withNow({ months, until }: Talk): { name: string; often: number; n: number }[] {
+  const last = months.length - 1;
+  return [...together(months.slice(-12)).keys()].flatMap((name) => {
+    const to = until(name);
+    const n = sum(months.slice(Math.max(0, to - 2), to + 1).map((month) => month.get(name) ?? 0));
+    return to < 0 || to <= last - 12 || !n ? [] : [{ name, often: months.slice(Math.max(0, to - 11), to + 1).filter((month) => month.has(name)).length, n }];
+  });
+}
+
 /** Who I'll write with most: by my last three months. */
-function most({ from, months }: Talk, at: string, speaks: (name: string) => boolean): Guess[] {
+function most(talk: Talk, at: string, speaks: (name: string) => boolean): Guess[] {
+  const { from, months } = talk;
   const last = months.length - 1;
   const ahead = ord(at) - (from + last);
   if (ahead < 1 || ahead > FAR) return [];
@@ -275,7 +330,7 @@ function most({ from, months }: Talk, at: string, speaks: (name: string) => bool
     if (i >= 11) back.push(returned(months, i + ahead));
   }
   const out: Guess[] = [];
-  const who = leading(together(months.slice(-3)), 3);
+  const who = leading(new Map(withNow(talk).map(({ name, n }) => [name, n])), 3);
   if (who.length > 1 && speaks(who[0]) && holds(right(first))) out.push({ kind: 'first', at, who: [who[0]], score: right(first) });
   if (who.length === 3 && who.every(speaks) && holds(right(two))) out.push({ kind: 'two', at, who, score: right(two) });
   if (holds(right(back))) out.push({ kind: 'back', at, score: right(back) });
@@ -293,7 +348,8 @@ function returned(months: ReadonlyMap<string, number>[], i: number): boolean {
 
 /** The chance, for everyone I wrote with in the last three months, that we write in the last three months of the year:
  * how often it was so with people I had written with in as many of the twelve months before. */
-function staying({ from, months }: Talk, year: string, speaks: (name: string) => boolean): Ahead['stay'] {
+function staying(talk: Talk, year: string, speaks: (name: string) => boolean): Ahead['stay'] {
+  const { from, months, until } = talk;
   const last = months.length - 1;
   const ahead = ord(`${year}-12`) - (from + last);
   if (ahead < 3 || ahead > FAR) return null;
@@ -302,30 +358,48 @@ function staying({ from, months }: Talk, year: string, speaks: (name: string) =>
   const step = (often: number) => (often >= 11 ? 4 : often >= 8 ? 3 : often >= 5 ? 2 : often >= 3 ? 1 : 0);
   const yes = [0, 0, 0, 0, 0];
   const of = [0, 0, 0, 0, 0];
-  // a little of everyone's chance is in each step's, so that a few people don't make it certain
+  // a little of everyone's chance is in each step's, so that a few people don't make it certain; and someone I write with
+  // seldom is never surer than those I write with more often, so a step with few tries (one message after two years, in a
+  // life where that hardly ever happened) takes the lowest chance of the steps above it
   const chance = (often: number) => {
     const all = (sum(yes) + 1) / (sum(of) + 2);
+    const at = (s: number) => (yes[s] + 3 * all) / (of[s] + 3);
     const s = step(often);
-    return Math.min(0.97, Math.max(0.03, (yes[s] + 3 * all) / (of[s] + 3)));
+    return Math.min(0.97, Math.max(0.03, of[s] >= LEAST_TRIES ? at(s) : Math.min(...of.map((_, i) => (i < s ? 1 : at(i))))));
   };
   const tries: boolean[] = [];
   const wrote = (name: string, i: number) => months.slice(i - 2, i + 1).some((month) => month.has(name));
+  // where the copy of a chat ended before that month, nobody knows whether we wrote
+  const knows = (name: string, i: number) => until(name) >= i || until(name) < last - LEFT;
   for (let i = 11; i <= last; i += 1) {
     const learned = i - ahead; // what was said then is known by now
     if (learned >= 11) for (const [name, often] of now(learned)) {
+      if (!knows(name, i)) continue;
       of[step(often)] += 1;
       if (wrote(name, i)) yes[step(often)] += 1;
     }
-    if (i + ahead <= last && sum(of) >= LEAST_TRIES) for (const [name, often] of now(i)) tries.push(chance(often) > 0.5 === wrote(name, i + ahead));
+    if (i + ahead <= last && sum(of) >= LEAST_TRIES) for (const [name, often] of now(i)) if (knows(name, i + ahead)) tries.push(chance(often) > 0.5 === wrote(name, i + ahead));
   }
   const score = right(tries);
   if (sum(of) < LEAST_TRIES || !holds(score)) return null;
   const all = together(months.slice(-12));
-  const people = now(last)
-    .filter(([name]) => speaks(name))
-    .map(([name, often]) => ({ name, chance: hundredths(chance(often)), like: { right: yes[step(often)], of: of[step(often)] } }))
+  const people = withNow(talk)
+    .filter(({ name }) => speaks(name))
+    .map(({ name, often }) => ({ name, chance: hundredths(chance(often)), like: { right: yes[step(often)], of: of[step(often)] } }))
     .sort((a, b) => b.chance - a.chance || (all.get(b.name) ?? 0) - (all.get(a.name) ?? 0));
   return people.length ? { people, score, all: { right: sum(yes), of: sum(of) }, monthly: hundredths(chance(12)) } : null;
+}
+
+/** Who I wrote with in five or more months fewer than in the twelve before, and in at most 60% as many: those I still write
+ * with first, then the largest drop. Of people whose habit didn't change, at most 3 in 100 get here. It takes two years of
+ * one chat, and no other. */
+function fading({ months, until }: Talk): Fewer[] {
+  const last = months.length - 1;
+  const inYear = (name: string, to: number) => months.slice(Math.max(0, to - 11), Math.max(0, to + 1)).filter((month) => month.has(name)).length;
+  return [...together(months.slice(-24)).keys()].filter((name) => until(name) >= last)
+    .map((name) => ({ name, now: inYear(name, last), before: inYear(name, last - 12) }))
+    .filter(({ now, before }) => before - now >= 5 && now <= before * 0.6)
+    .sort((a, b) => Number(a.now === 0) - Number(b.now === 0) || (b.before - b.now) - (a.before - a.now) || (a.name < b.name ? -1 : 1));
 }
 
 // ---------- New Year ----------
@@ -384,14 +458,13 @@ function newYear(files: FilesRead, today: string, speaks: (name: string) => bool
 // ---------- all of it ----------
 
 /** My year ahead, guessed from my data as it is today. */
-export function lookAhead(life: LifeRead, files: FilesRead, mine: Mine, today: string): Ahead {
-  const year = yearAhead(today);
-  const month = monthAhead(today);
-  const chats = wholeMonth(life, today);
+export function lookAhead(life: LifeRead, files: FilesRead, mine: Mine, today: string, ends: Ends = null, year = yearAhead(today)): Ahead {
+  const month = monthIn(year, today);
+  const chats = chatsUntil(life, today, ends);
   const speaks = (name: string) => speaksToday(mine, name);
   const guesses: Guess[] = [];
   if (year > today.slice(0, 4) && chats !== null && ord(`${year}-01`) - chats <= 12) guesses.push(...newYear(files, today, speaks));
-  const talk = chats === null ? null : talkOf(life, chats);
+  const talk = chats === null ? null : talkOf(life, chats, ends);
   if (talk) {
     guesses.push(...most(talk, month, speaks));
     for (const name of leading(together(talk.months.slice(-12)), 3).filter(speaks)) {
@@ -406,16 +479,17 @@ export function lookAhead(life: LifeRead, files: FilesRead, mine: Mine, today: s
     // two round numbers without a name would read the same: a photo's is said with its word
     found.forEach((guess) => guess && guesses.push(guess.kind === 'round' && what === 'photos' ? { ...guess, who: PHOTOS } : guess));
   }
-  return { year, month, from: chats === null ? null : monthOf(chats), guesses, stay: talk ? staying(talk, year, speaks) : null };
+  const fewer = talk ? fading(talk).filter(({ name }) => speaks(name)) : [];
+  return { year, month, from: chats === null ? null : monthOf(chats), guesses, stay: talk ? staying(talk, year, speaks) : null, ...(fewer.length ? { fewer } : {}) };
 }
 
 /** Whether a guess is about one month and nothing else. */
 export const monthly = (guess: Guess): boolean => guess.kind === 'first' || guess.kind === 'two' || guess.kind === 'back' || guess.kind === 'least' || guess.kind === 'than';
 
 /** The guesses about one month still to come, from my data as it is today. */
-export function lookAtMonth(life: LifeRead, files: FilesRead, mine: Mine, today: string, month: string): Ahead {
-  const chats = wholeMonth(life, today);
-  const talk = chats === null ? null : talkOf(life, chats);
+export function lookAtMonth(life: LifeRead, files: FilesRead, mine: Mine, today: string, month: string, ends: Ends = null): Ahead {
+  const chats = chatsUntil(life, today, ends);
+  const talk = chats === null ? null : talkOf(life, chats, ends);
   const guesses = talk ? most(talk, month, (name) => speaksToday(mine, name)) : [];
   for (const what of Object.keys(COUNTED) as What[]) {
     const values = valuesOf(life, files, what, chats, today);
@@ -436,7 +510,7 @@ export type Kept = Ahead & { on: string };
 
 export const keep = (mine: Mine, ahead: Ahead, today: string): Mine => withMine(mine, mineKey.ahead(ahead.year), keptWords(ahead, today));
 /** What is kept under mineKey.ahead: the guesses as they are, and the day. */
-export const keptWords = (ahead: Ahead, today: string): string => JSON.stringify({ ...ahead, on: today });
+export const keptWords = ({ fewer: _, ...ahead }: Ahead, today: string): string => JSON.stringify({ ...ahead, on: today });
 
 /** The guesses I kept for a year, or null. Without anyone I marked gone or quiet since. */
 export function keptFor(mine: Mine, year: string): Kept | null {
@@ -464,21 +538,29 @@ export const yearsToShow = (mine: Mine, today: string): string[] =>
 /** The year the page opens on: this year while I have guesses kept for it, else the one ahead. */
 export const yearShown = (mine: Mine, today: string): string => (keptFor(mine, today.slice(0, 4)) ? today.slice(0, 4) : yearAhead(today));
 
-/** Whether a kept guess came true, by my data now. Null while it can't be known. */
-export function cameTrue(guess: Guess, life: LifeRead, files: FilesRead, today: string): boolean | null {
+/** Whether a kept guess came true, by my data now. Null while it can't be known, and where my copies of the chats end too
+ * soon to say no: what is missing in them can only add to a number. */
+export function cameTrue(guess: Guess, life: LifeRead, files: FilesRead, today: string, ends: Ends = null): boolean | null {
   const chats = wholeMonth(life, today);
+  const no = (known: boolean) => (known ? false : null);
+  // the ones I wrote with in the year before count too: a copy that ended before this year began has no message in it
+  const known = (day: string) => mostReach(life, ends, day, ord(`${guess.at.slice(0, 4)}-01`) - 12);
   if (guess.kind === 'first' || guess.kind === 'two' || guess.kind === 'back') {
     const talk = chats === null || chats < ord(guess.at) ? null : talkOf(life, chats);
     if (!talk) return null;
     const i = ord(guess.at) - talk.from;
     if (i < 0) return null;
-    if (guess.kind === 'back') return returned(talk.months, i);
+    const all = known(endOf(ord(guess.at)));
+    if (guess.kind === 'back') return returned(talk.months, i) || no(all);
+    if (!all) return null; // the ones that are missing may have been first
     const top = leading(talk.months[i], 3);
     return guess.kind === 'first' ? top.slice(0, 2).includes(guess.who[0]) : guess.who.filter((name) => top.includes(name)).length >= 2;
   }
   if (guess.kind === 'eve' || guess.kind === 'eveWith') {
     const people = newYears(files, today).get(guess.at.slice(0, 4));
-    return people ? (guess.kind === 'eve' ? people.size >= guess.n : people.has(guess.who[0])) : null;
+    const after = addDays(guess.at, 1);
+    if (!people) return null;
+    return guess.kind === 'eve' ? people.size >= guess.n || no(known(after)) : people.has(guess.who[0]) || no(reaches(ends, guess.who[0], after));
   }
   if (guess.kind === 'round') {
     const { who } = guess;
@@ -488,46 +570,54 @@ export function cameTrue(guess: Guess, life: LifeRead, files: FilesRead, today: 
     let total = 0;
     const hit = values.list.findIndex((n) => (total += n ?? 0) >= guess.n);
     if (hit >= 0) return Math.abs(values.from + hit - ord(guess.at)) <= 2;
-    return values.from + values.list.length - 1 > ord(guess.at) + 2 ? false : null;
+    const late = ord(guess.at) + 2;
+    return values.from + values.list.length - 1 > late ? no(who === PHOTOS || (who ? reaches(ends, who, endOf(late)) : known(endOf(late)))) : null;
   }
   const values = valuesOf(life, files, guess.what, chats, today);
   if (!values) return null;
   const last = values.from + values.list.length - 1;
+  const whole = (month: number) => guess.what !== 'sent' || known(endOf(month));
   if (guess.kind === 'year') {
     const start = ord(`${guess.at}-01`);
     const got = sum(values.list.filter((_, i) => values.from + i >= start && values.from + i <= start + 11).map((n) => n ?? 0));
-    return got >= guess.n ? true : last >= start + 11 ? false : null;
+    return got >= guess.n || (last >= start + 11 ? no(whole(start + 11)) : null);
   }
   const was = last >= ord(guess.at) ? values.list[ord(guess.at) - values.from] : null;
   if (was === null || was === undefined) return null;
-  return guess.kind === 'least' ? was >= guess.n : guess.more ? was > guess.before : was < guess.before;
+  if (guess.kind === 'least') return was >= guess.n || no(whole(ord(guess.at)));
+  if (was > guess.before) return guess.more;
+  return whole(ord(guess.at)) ? !guess.more && was < guess.before : null;
 }
 
-/** Whether we did still write at the end of the year. Null until my chats reach it. */
-export function stayed(name: string, year: string, life: LifeRead, today: string): boolean | null {
+/** Whether we did still write at the end of the year. Null until my chats reach it, and "we stopped" only when my copy of
+ * this chat does. */
+export function stayed(name: string, year: string, life: LifeRead, today: string, ends: Ends = null): boolean | null {
   const chats = wholeMonth(life, today);
   if (chats === null || chats < ord(`${year}-12`)) return null;
-  return ['10', '11', '12'].some((m) => life.months.get(`${year}-${m}`)?.talk.some(([other]) => other === name));
+  return ['10', '11', '12'].some((m) => life.months.get(`${year}-${m}`)?.talk.some(([other]) => other === name)) || (reaches(ends, name, `${year}-12-28`) ? false : null);
 }
 
 /** The guesses I kept for one year, and how they went: true, false, or null while nobody can know. */
 export type KeptSoFar = { year: string; results: (boolean | null)[] };
 /** How the guesses I kept went: for the newest year with something to say, else for the newest one. Null when I kept none. */
-export function keptSoFar(mine: Mine, life: LifeRead, files: FilesRead, today: string): KeptSoFar | null {
+export function keptSoFar(mine: Mine, life: LifeRead, files: FilesRead, today: string, ends: Ends = null): KeptSoFar | null {
   const all = saidUnder(mine, 'ahead:').map(([year]) => keptFor(mine, year)).filter((kept) => kept !== null).sort((a, b) => (a.year < b.year ? 1 : -1))
-    .map((kept) => ({ year: kept.year, results: [...kept.guesses.map((guess) => cameTrue(guess, life, files, today)), ...(kept.stay?.people ?? []).map(({ name }) => stayed(name, kept.year, life, today))] }));
+    .map((kept) => ({ year: kept.year, results: [...kept.guesses.map((guess) => cameTrue(guess, life, files, today, ends)), ...(kept.stay?.people ?? []).map(({ name }) => stayed(name, kept.year, life, today, ends))] }));
   return all.find(({ results }) => results.some((r) => r !== null)) ?? all[0] ?? null;
 }
 
-/** What there is to say today about what comes next (asked.ts): the year's guesses I kept, without what is over by now, and
- * new ones about the next month when the kept ones are about an earlier one. In March nothing is told about January. */
-export function aheadNow(life: LifeRead, files: FilesRead, mine: Mine, today: string): Ahead {
-  const kept = keptFor(mine, yearShown(mine, today));
-  if (!kept) return lookAhead(life, files, mine, today);
-  const now = today.slice(0, 7);
-  const month = kept.month > now ? kept.month : monthOf(ord(now) + 1);
-  const open = kept.guesses.filter((guess) => guess.at >= today.slice(0, guess.at.length) && !(guess.kind === 'round' && cameTrue(guess, life, files, today) !== null));
-  return { ...kept, month, guesses: month === kept.month ? open : [...open, ...lookAtMonth(life, files, mine, today, month).guesses] };
+/** What there is to say today about what comes next (asked.ts): the year's guesses I kept, without what is over by now. What
+ * they say nothing of is guessed from my data as it is now: the month to come (in March nothing is told about January), and
+ * all that came in after I kept them. So are the people, since who I write with now is not who it was then. `year` is the
+ * one asked about: from July on there is this one, with what I kept for it, and the next. */
+export function aheadNow(life: LifeRead, files: FilesRead, mine: Mine, today: string, ends: Ends = null, year = yearShown(mine, today)): Ahead {
+  const kept = keptFor(mine, year);
+  const fresh = lookAhead(life, files, mine, today, ends, year);
+  if (!kept) return fresh;
+  const open = kept.guesses.filter((guess) => guess.at >= today.slice(0, guess.at.length) && !(guess.kind === 'round' && cameTrue(guess, life, files, today, ends) !== null));
+  const about = (guess: Guess) => (guess.kind === 'round' ? `round ${guess.who}` : `${guess.kind} ${'what' in guess ? guess.what : ''} ${guess.at}`);
+  const said = new Set(open.map(about));
+  return { ...fresh, stay: fresh.stay ?? kept.stay, guesses: [...open, ...fresh.guesses.filter((guess) => !said.has(about(guess)))] };
 }
 
 // ---------- in words ----------

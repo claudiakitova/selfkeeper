@@ -18,10 +18,10 @@ import { building } from '../../../core/progress.ts';
 import { askLife, cardToday } from '../../../core/questions.ts';
 import { SAMPLE_PERSON } from '../../../core/sample.ts';
 import { anyoneGone, marksOf, memories, memoryWords, quietDays, weekInOtherYears, yearLines, type MemoryCard } from '../../../core/thisday.ts';
-import { chatEnds, holdings } from '../../../core/newer.ts';
+import { holdings } from '../../../core/newer.ts';
 import { putOffUntil, readyLine, round, todayCard, waitingFor, type Round } from '../../../core/renew.ts';
 import { myMessages } from '../../../core/said.ts';
-import { backInTouch, copiesEnd, dataEndLine, dateLabel, greeting, newNote, upcoming, yearlyDates, type ChatEnds, type Coming } from '../../../core/today.ts';
+import { backInTouch, copiesEnd, dataEndLine, dateLabel, greeting, newNote, upcoming, yearlyDates, type Coming } from '../../../core/today.ts';
 import { Card, Label, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { useBegun } from '../../../ui/questions/typing';
@@ -39,7 +39,7 @@ import { Week } from '../../../ui/today/Week';
 import { clock } from '../../../ui/usePhone';
 
 export default function Today() {
-  const { life, files, downloads, notes, mine, today, source, access, usesPhotos, photos, checklist, importing, canReadPhotos, startWithPhotos, readAgain, later: put, putOff, phone, opens } =
+  const { life, files, ends: chats, downloads, notes, mine, today, source, access, usesPhotos, photos, checklist, importing, canReadPhotos, startWithPhotos, readAgain, later: put, putOff, phone, opens } =
     useLife();
   const sample = source === 'sample';
   // the time, for the greeting and what is next, looked at again whenever I come back to the app or to this tab
@@ -73,7 +73,7 @@ export default function Today() {
   const words = useMemo(() => JSON.parse(wordsKey) as Mine, [wordsKey]);
   // The parts that read every line (birthdays, where my data ends) are worked out a moment after Today shows, once for
   // the day, and kept; so is the memory, again when a mark changes.
-  const [later, setLater] = useState<{ for: string; dates: Coming[]; end: string | null; chats: ChatEnds; copies: Round | null } | null>(null);
+  const [later, setLater] = useState<{ for: string; dates: Coming[]; end: string | null; copies: Round | null } | null>(null);
   useEffect(() => {
     if (!life) return undefined;
     const wait = setTimeout(() => {
@@ -82,7 +82,7 @@ export default function Today() {
       // in the made-up life
       const asked = Object.values(checklist).some(({ status }) => status === 'asked');
       const copies = sample || !(asked || dataEndLine(end, today)) ? null : round(holdings(files, downloads, today, checklist), put, today, marks);
-      setLater({ for: today, dates: yearlyDates(life, today, myMessages(files), files.me), end, chats: sample ? null : chatEnds(files, downloads), copies });
+      setLater({ for: today, dates: yearlyDates(life, today, myMessages(files), files.me), end, copies });
     }, 50);
     return () => clearTimeout(wait);
   }, [life, today, files, downloads, sample, checklist, put, marks]);
@@ -103,8 +103,8 @@ export default function Today() {
   const week = useMemo(() => (life && list ? weekInOtherYears(life, today, placeOf, files.replies, words) : []), [life, list, today, placeOf, files, words]);
 
   const soon = useMemo(() => (life && ready ? upcoming(life, today, 2, myMessages(files), files.me, ready.dates, marks) : []), [life, today, files, ready, marks]);
-  const lost = useMemo(() => (life && ready ? backInTouch(life, today, marks, ready.chats, opens) : null), [life, today, ready, marks, opens]);
-  const quiet = useMemo(() => (life && ready ? quietDays(life, today, marks, files.replies, ready.dates, ready.chats) : []), [life, today, marks, files, ready]);
+  const lost = useMemo(() => (life && ready ? backInTouch(life, today, marks, chats, opens) : null), [life, today, ready, marks, chats, opens]);
+  const quiet = useMemo(() => (life && ready ? quietDays(life, today, marks, files.replies, ready.dates, chats) : []), [life, today, marks, files, ready, chats]);
   const asks = useMemo(() => askLife(life, [...notes, ...fileNotes(files)]), [life, notes, files]);
   const begun = useBegun();
   const card = useMemo(() => cardToday(asks, mine, today, opens, begun), [asks, mine, today, opens, begun]);

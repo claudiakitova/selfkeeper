@@ -174,11 +174,21 @@ test('events still to come do not make a calendar newer than its copy', async ()
   assert.deepEqual([google.last, google.old], ['2026-06-15', 190]);
 });
 
-test('how far my chats go with each person: the copy that ends sooner, and a WhatsApp chat to the day I added it', async () => {
+test('how far my chats go with each person: where we mostly write, and a WhatsApp chat to the day I added it', async () => {
   const life = await read(files(copies.june, 'june'), files(part(copies.december, 'result.json'), 'december'));
-  const ends = chatEnds(life, [{ label: 'june', added: '2026-06-15' }, { label: 'december', added: '2026-12-20' }]);
-  assert.ok(ends.get('Anna Berg')! < '2026-06-15', 'Telegram goes to December, her other chats only to June');
+  const added = [{ label: 'june', added: '2026-06-15' }, { label: 'december', added: '2026-12-20' }];
+  const ends = chatEnds(life, added);
+  assert.equal(ends.get('Anna Berg'), '2026-12-19', 'nearly all of it is on Telegram, which goes to December');
+  assert.equal(ends.get('Daniel Ross'), '2026-06-12', 'as much on Messenger as on Instagram: the copy that ends sooner');
   assert.equal(ends.get('Grandpa'), '2026-06-15');
+  // nothing newer can be in a service I don't use anymore
+  const left = chatEnds(life, added, TODAY, { telegram: { status: 'skip', on: '2026-12-21' }, whatsapp: { status: 'skip', on: '2026-12-21' } });
+  assert.deepEqual([left.get('Anna Berg'), left.get('Grandpa'), left.get('Daniel Ross')], [TODAY, TODAY, '2026-06-12']);
+  // an old archive of a place we left says nothing of now
+  const moved = new FileLife();
+  for (let year = 2012; year < 2020; year += 1) for (let day = 10; day < 28; day += 1) moved.hold('Messenger chats', `${year}-05-${day}`, ['Ann Lee', 'Ben Fox']);
+  for (let day = 10; day < 28; day += 1) moved.hold('Telegram chats', `2026-10-${day}`, ['Ann Lee']);
+  assert.deepEqual([...chatEnds(moved, [])], [['Ann Lee', '2026-10-27'], ['Ben Fox', '2019-05-27']]);
   assert.equal(chatEnds(await read(snapshot(june)), []).get('Grandpa'), (await read(snapshot(june))).people.get('Grandpa')!.last);
   // two names I joined are one person here too
   const one = joinSame(life, 'Grandpa\u0000Anna Berg');

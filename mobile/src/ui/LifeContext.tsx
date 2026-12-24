@@ -12,7 +12,8 @@ import type { Towns } from '../core/places.ts';
 import { bump, FileLife, lifeFromJson, lifeToJson, READERS, readFiles } from '../core/readers.ts';
 import { sampleFromJson } from '../core/sample.ts';
 import { whatCame, type Came } from '../core/came.ts';
-import { whatIsNew, withoutArrived, type Newer } from '../core/newer.ts';
+import type { Ends } from '../core/ahead.ts';
+import { chatEnds, whatIsNew, withoutArrived, type Newer } from '../core/newer.ts';
 import type { PutOff } from '../core/renew.ts';
 import { aboutFile, again, atStart, NOT_READING, outdated, readSafely, readsAtStart, waits, type Reading, type Stopped } from '../core/reading.ts';
 import type { SourceState } from '../core/sources.ts';
@@ -94,6 +95,8 @@ type Value = {
   /** what the downloads say, in the order they were read: Ask's records come from here, as on a computer */
   files: FileLife;
   towns: Towns | null;
+  /** how far my chats go with each person (core/newer.ts: chatEnds); null in the made-up life, whose chats all end on one day */
+  ends: Ends;
   /** today, by this phone's clock: checked again whenever the app comes back */
   today: string;
   photos: Map<string, PhotoRecord>;
@@ -667,6 +670,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     return life ? withMaybeGone(shown, life) : shown;
   }, [words, joinsText, life]);
   const photoMap = useMemo(() => new Map(photos.map((p) => [p.id, p] as const)), [photos]);
+  const ends = useMemo(() => (sample ? null : chatEnds(fileLife, downloads, today, checklist)), [sample, fileLife, downloads, today, checklist]);
 
   const saveNote = useCallback(
     (note: Note) => {
@@ -787,6 +791,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     importing,
     life,
     files: fileLife,
+    ends,
     towns,
     today,
     photos: photoMap,

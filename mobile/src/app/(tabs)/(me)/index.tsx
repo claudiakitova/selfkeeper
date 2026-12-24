@@ -20,7 +20,6 @@ import { bornYear, fileNotes, sinceWords } from '../../../core/about.ts';
 import { guessingDay, yearShown } from '../../../core/ahead.ts';
 import { hasSteps } from '../../../core/bets.ts';
 import type { Life } from '../../../core/life.ts';
-import { chatEnds } from '../../../core/newer.ts';
 import { meToday, myName, progressLine, quietLine, topNumbers } from '../../../core/me.ts';
 import type { Mine } from '../../../core/mine.ts';
 import { building } from '../../../core/progress.ts';
@@ -49,7 +48,7 @@ function datesOf(life: Life, today: string, files: Parameters<typeof myMessages>
 }
 
 export default function Me() {
-  const { source, usesPhotos, life, photos, files, downloads, me, checklist, today, myNameTyped, changePrefs, mine: myWords, notes, canReadPhotos, startWithPhotos } = useLife();
+  const { source, usesPhotos, life, photos, files, ends, me, checklist, today, myNameTyped, changePrefs, mine: myWords, notes, canReadPhotos, startWithPhotos } = useLife();
   const sample = source === 'sample';
   const c = useColors();
   // a list of books or shows without a date is something to ask about too, also once I've dated every one of them
@@ -74,7 +73,7 @@ export default function Me() {
       let quiet: string[] = [];
       if (gone) {
         const { dates } = datesOf(life, today, files);
-        quiet = quietDays(life, today, JSON.parse(marksKey) as Mine, [], dates, sample ? null : chatEnds(files, downloads)).map((day) => day.name);
+        quiet = quietDays(life, today, JSON.parse(marksKey) as Mine, [], dates, ends).map((day) => day.name);
       }
       if (on) setLater({ key: laterKey, memory, quiet });
     }, 0);
@@ -82,7 +81,7 @@ export default function Me() {
       on = false;
       clearTimeout(wait);
     };
-  }, [life, today, placeOf, files, downloads, sample, myWords, gone, marksKey, laterKey]);
+  }, [life, today, placeOf, files, ends, myWords, gone, marksKey, laterKey]);
   const ready = later?.key === laterKey ? later : null;
   const shows = meToday(gone, ready ? ready.quiet : null, ready ? ready.memory : undefined);
   const memory = shows.row === 'memory' ? ready?.memory ?? null : null;
