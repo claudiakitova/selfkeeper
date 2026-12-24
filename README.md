@@ -54,7 +54,7 @@ selfkeeper-collect    # the exports waiting in your Downloads folder
 selfkeeper-iphone path/to/your/exports    # copy your messages from an iPhone backup
 ```
 
-Selfkeeper was called Lifekeeper until December 2026. On PyPI it's still under the old name for now: `pipx install lifekeeper`, with commands that start with `lifekeeper`.
+Selfkeeper was called Lifekeeper until December 2026. If you installed lifekeeper, remove it first with `pipx uninstall lifekeeper`.
 
 Or run it from a copy of this repository. It needs Python 3.10 or newer and nothing else. With Pillow and pillow-heif (`pip install pillow pillow-heif`), it also reads the dates and places stored inside photos, iPhone photos included.
 
