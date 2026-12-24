@@ -173,14 +173,20 @@ CMD, SHIFT, CTRL = Quartz.kCGEventFlagMaskCommand, Quartz.kCGEventFlagMaskShift,
 
 
 def panel(app):
-    """Waits for the system's window for choosing a folder."""
+    """Waits for the system's window for choosing a folder. Returns its Cancel button: another window has another one."""
     wait(lambda: app.find("AXButton", "Open") if app.find("AXButton", "Cancel") else None, "the window for choosing a folder")
     time.sleep(0.8)
+    return app.find("AXButton", "Cancel")
+
+
+def closed(app, button):
+    """Waits for that window to close. The next one may open in the same moment, as for messages and then contacts."""
+    wait(lambda: app.find("AXButton", "Cancel") != button, "that window to close")
 
 
 def choose(app, folder=None, picture=None):
     """In the system's window for choosing a folder: go to this one, or take the one it shows, and press Open."""
-    panel(app)
+    button = panel(app)
     if folder:
         key(G, CMD, SHIFT)
         time.sleep(0.8)
@@ -191,14 +197,14 @@ def choose(app, folder=None, picture=None):
     if picture:
         look(picture)
     click(app.find("AXButton", "Open"))
-    wait(lambda: not app.find("AXButton", "Cancel"), "that window to close")
+    closed(app, button)
 
 
 def cancel(app):
     """In the system's window for choosing a folder: press Cancel."""
-    panel(app)
-    click(app.find("AXButton", "Cancel"))
-    wait(lambda: not app.find("AXButton", "Cancel"), "that window to close")
+    button = panel(app)
+    click(button)
+    closed(app, button)
 
 
 def look(name):

@@ -383,7 +383,7 @@ def _():
     asked = answer_question(ANSWER, 2, [app.pid])
     look("11-send-to-my-phone")
     page = urllib.request.urlopen(link, timeout=10).read().decode()
-    file = re.search(r'href="([^"]+\.selfkeeper\.json)"', page).group(1)
+    file = re.search(r'href="((?!selfkeeper:)[^"]+\.selfkeeper\.json)"', page).group(1)
     life = json.loads(urllib.request.urlopen(urllib.parse.urljoin(link + "/", file), timeout=20).read())
     said("Sent. Your phone has everything on your page", 10)
     if took > 6:
