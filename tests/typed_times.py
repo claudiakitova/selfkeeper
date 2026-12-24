@@ -2,6 +2,51 @@
 gets the same ones to read (mobile/scripts/make_fixtures.py)."""
 
 TODAY = "2026-12-13"
+
+# a question told inside another sentence, and the question itself (direct.py): test_ask.py and the phone check them too
+INSIDE = {
+    "Remind me when I met Leo": "When did I meet Leo",
+    "Tell me what Leo said about dinner": "What did Leo say about dinner",
+    "Can you tell me where I went in 2023?": "Where did I go in 2023?",
+    "Do you know when Anna's birthday is?": "When is Anna's birthday?",
+    "I want to know who I talked to most": "Who did I talk to most",
+    "I forgot when I met Leo": "When did I meet Leo",
+    "Tell me who I am": "Who am I",
+    "Tell me how I’m doing": "How am I doing",
+    "Tell me how my year was": "How was my year",
+    "Tell me how 2021 was": "How was 2021",
+    "Tell me what happened when I met Leo": "What happened when I met Leo",
+    "Show me where I've been": "Where have I been",
+    "Do you remember who my best friend was in 2019?": "Who was my best friend in 2019?",
+    "I can't remember what the name of the hotel was": "What was the name of the hotel",
+    "Remind me how many steps I walked in May": "How many steps did I walk in May",
+    "Tell me how much time I spent with Anna": "How much time did I spend with Anna",
+    "Do you know what kind of music I listened to in 2021?": "What kind of music did I listen to in 2021?",
+    "Do you know if Leo likes jazz?": "Does Leo like jazz?",
+    "Tell me if I ever went to Japan": "Did I ever go to Japan",
+    "Do you know whether I was in Lisbon in 2022?": "Was I in Lisbon in 2022?",
+    "Tell me what I had for dinner": "What did I have for dinner",
+    "Tell me how many friends I have": "How many friends do I have",
+    "Do you know what time I usually wake up?": "What time do I usually wake up?",
+    "I wonder what I'll do in January": "What will I do in January",
+    "I'm trying to remember where Anna and I went in 2019": "Where did Anna and I go in 2019",
+    "Tell me who wrote to me most in 2021": "Who wrote to me most in 2021",
+    "Напомни, где я была в мае 2021": "Где я была в мае 2021",
+    "Подскажи, с кем я чаще всего общаюсь": "С кем я чаще всего общаюсь",
+    "Не помню, о чём мы говорили с мамой": "О чём мы говорили с мамой",
+    "Скажи, пожалуйста, сколько шагов я прошла в мае": "Сколько шагов я прошла в мае",
+    "Ты помнишь, когда день рождения Анны?": "Когда день рождения Анны?",
+    # these are no question inside another sentence
+    "Tell me about Leo": "Tell me about Leo",
+    "Remind me to call Mom": "Remind me to call Mom",
+    "I don't know why I'm so sad": "I don't know why I'm so sad",
+    "I forgot how to be happy": "I forgot how to be happy",
+    "When I was a child, where did I live?": "When I was a child, where did I live?",
+    "Напомни мне позвонить маме": "Напомни мне позвонить маме",
+    "Я не знаю, что делать": "Я не знаю, что делать",
+    "Расскажи что-нибудь": "Расскажи что-нибудь",
+    "Tell me what's next": "What's next",
+}
 READ = {
     # May is a month where a month stands, and a word or a name elsewhere
     "How was May 2025?": "May 2025",

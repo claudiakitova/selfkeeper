@@ -3203,7 +3203,7 @@ def who_ru(found, reading):
     text = reading["text"]
     asked = re.search(B + r"(больше|чаще|меньше|реже)(?!\w)", text)
     if not re.search(B + r"(?:кто|кем|кому|кого)(?!\w)", text) or not asked or reading["people"] \
-            or set(reading["kinds"]) - {"person", "messages"} or leftover_ru(reading, TALK_RU + ("кем", "кому", "кого")):
+            or set(reading["kinds"]) - {"person", "messages"} or leftover_ru(reading, TALK_RU + ("обща", "пиш", "говор", "болта", "кем", "кому", "кого")):
         return None
     most = asked.group(1) in ("больше", "чаще")
     time = in_time(reading, found)

@@ -13,6 +13,7 @@ sys.path.insert(0, str(ROOT / "toolkit" / "selfkeeper"))
 sys.path.insert(0, str(ROOT / "tests"))
 sys.path.insert(0, str(ROOT / "toolkit" / "selfkeeper"))
 import ask  # noqa: E402
+import direct  # noqa: E402
 import selfkeeper  # noqa: E402
 import irene_2025  # noqa: E402
 import typed_times  # noqa: E402
@@ -198,6 +199,14 @@ class Ask(unittest.TestCase):
     def test_times_as_people_type_them(self):
         for question, said in typed_times.READ.items():
             self.assertEqual(ask.asked_time(question, typed_times.TODAY), said, question)
+
+    def test_a_question_told_inside_another_sentence(self):
+        for question, itself in typed_times.INSIDE.items():
+            self.assertEqual(direct.direct(question), itself, question)
+        found = ask.records(selfkeeper.build(str(irene_2025.folder()), []))
+        for inside, itself in (("Remind me when I met Leo?", "When did I meet Leo?"), ("Do you know where I went in 2023?", "Where did I go in 2023?"),
+                               ("Напомни, где я была в 2023?", "Где я была в 2023?")):
+            self.assertEqual(ask.answer(found, inside, today="2026-12-13"), ask.answer(found, itself, today="2026-12-13"))
 
     def test_everyday_questions_on_irenes_life(self):
         """What a tester asked about Irene, and more everyday phrasings, with today fixed."""

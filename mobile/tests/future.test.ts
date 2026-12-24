@@ -307,7 +307,7 @@ test('what a month will be like, next month or any other', async () => {
     const reply = await ask(question);
     assert.ok(reply.kind === 'unknown' && reply.why === `I haven't written anything down for ${time}, and I have no guess for it.`, `${question} ${JSON.stringify(reply).slice(0, 200)}`);
   }
-  for (const question of ['Will January be good?', 'Will next month be better?', 'Will next week be hard?', 'Январь будет удачным?']) assert.match(JSON.stringify(await ask(question)), /hasn’t happened yet|Этого ещё не было/, question);
+  for (const question of ['Will next week be hard?', 'Will 2027 be a good year?', 'Следующая неделя будет удачной?']) assert.match(JSON.stringify(await ask(question)), /hasn’t happened yet|Этого ещё не было/, question);
   // the past stays the past, and "may" is not always a month
   for (const question of ['What was January like?', 'What happened in January?', 'Tell me about January', 'January', 'What did I do in May?', 'Каким был январь?', 'Что было в мае?']) {
     const reply = await ask(question);
@@ -618,6 +618,37 @@ test('who I am losing touch with is a guess, not an introduction and not a death
     const reply = JSON.stringify(await ask(question));
     assert.match(reply, question.startsWith('Did') ? / passed away/ : /I'm Irene Brooks/, question);
   }
+});
+
+test('how a month will feel is no guess: my mood diary says what it was like before', async () => {
+  const text = (reply: Awaited<ReturnType<typeof ask>>) => (reply.kind === 'answer' ? reply.say : reply.kind === 'unknown' ? reply.why : reply.kind);
+  const january = "I don't guess how I'll feel. In my mood diary January was most often okay in 2024, most often bad in 2025 and most often good in 2026.";
+  for (const question of ['Will January be hard for me?', 'What will my mood be in January?', 'How will I feel in January?', 'Will I be happy in January?', 'Will January be good?', 'Will next month be better?']) {
+    const reply = await ask(question);
+    assert.equal(text(reply), january, question);
+    assert.deepEqual(reply.kind === 'answer' && reply.lines.map(({ day }) => day), ['2026-01', '2025-01', '2024-01'], question);
+  }
+  assert.equal(text(await ask('Какое у меня будет настроение в январе?')), 'Как мне будет, я не угадываю. По дневнику настроения январь: чаще всего «так себе» в 2024, чаще всего «плохо» в 2025, чаще всего «хорошо» в 2026.');
+  assert.equal(text(await ask('What month will be the hardest?')), "I don't guess that. In my mood diary the lowest month was January in 2024, January in 2025 and November in 2026.");
+  assert.equal(text(await ask('Which month of 2027 will be the best?')), "I don't guess that. In my mood diary the best month was August in 2024, April in 2025 and May in 2026.");
+  // being ill is no mood, and a year I handle with care isn't told
+  assert.equal(text(await ask('Will I be sick in January?')), 'That hasn’t happened yet. Nothing here can tell.');
+  assert.equal(text(await asker({ 'care:2025': 'yes' })('Will January be hard for me?')), "I don't guess how I'll feel. In my mood diary January was most often okay in 2023, most often okay in 2024 and most often good in 2026.");
+});
+
+test('"Remind me to" offers a note for that day, and says that nothing here rings', async () => {
+  const flowers = await ask('Remind me to buy flowers for Mom on January 5');
+  assert.ok(flowers.kind === 'answer' && flowers.plan === '2027-01-05' && flowers.planned === 'Buy flowers for Mom', JSON.stringify(flowers));
+  assert.equal(flowers.say, "I can write it down for Jan 5, 2027. Selfkeeper sends no reminders, but it will be on Today when that day is near.");
+  const call = await ask('Can you remind me to call Leo tomorrow?');
+  assert.ok(call.kind === 'answer' && call.plan === '2026-12-24' && call.planned === 'Call Leo' && call.say === 'I can write it down for tomorrow. Selfkeeper sends no reminders, but it will be on Today.', JSON.stringify(call));
+  const russian = await ask('Напомни мне позвонить маме завтра');
+  assert.ok(russian.kind === 'answer' && russian.plan === '2026-12-24' && russian.planned === 'Позвонить маме', JSON.stringify(russian));
+  // "remind me when" and "remind me about our trip" ask to remember
+  for (const [question, itself] of [['Remind me when I met Leo', 'When did I meet Leo'], ['Do you know where I went in 2023?', 'Where did I go in 2023?'], ['Напомни, где я была в мае 2021', 'Где я была в мае 2021']]) {
+    assert.deepEqual(await ask(question), await ask(itself), question);
+  }
+  assert.ok(!('planned' in (await ask('Remind me about our trip to Lisbon'))));
 });
 
 test('questions about my past go on to the search', async () => {

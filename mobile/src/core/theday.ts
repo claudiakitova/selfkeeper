@@ -644,6 +644,28 @@ export const saysDay = (say: string, day: string) => say.includes(when(day)) || 
 
 // ---------- a day still to come ----------
 
+const REMIND = /^\W*(?:(?:please|hey|ok) )*(?:(?:(?:can|could|will|would) you )?(?:please )?remind me (?:to|tomorrow|today|tonight|on|in|next|this|(about|that))\b|(?:set|make|create|add) (?:me )?a reminder\b)|^[^а-яё]*напомни(?:те)?(?: мне)?(?: (?:пожалуйста|завтра|сегодня|в [а-яё]+|через [а-яё]+))* [а-яё]+(?:ть|ться|ти|чь)(?![а-яё])/u;
+/** "Remind me to call Mom tomorrow": nothing here can ring, but a note with that day on it is on Today when the day is near. */
+export function reminder(question: string, today: string): Reply | null {
+  const said = plainly(question);
+  const found = REMIND.exec(said);
+  if (!found) return null;
+  const russian = ru.isCyrillic(said);
+  const soon = soonAsked(said, today);
+  const day = dayAsked(said, today)?.next ?? (soon && !soon.month ? soon.from : null);
+  if (found[1] && !day) return null; // "Remind me about our trip to Lisbon" asks to remember it
+  const close = day !== null && day <= addDays(today, 1);
+  const called = !day ? null : day === today ? (russian ? 'сегодня' : 'today') : day === addDays(today, 1) ? (russian ? 'завтра' : 'tomorrow') : russian ? dateSaid(day, true) : when(day);
+  const what = squash(question.replace(/^.*?\b(?:remind me|reminder)(?: (?:to|about|that))?|^.*?напомни(?:те)?(?: мне)?/iu, ' ')
+    .replace(/\b(?:tomorrow|today|tonight|(?:on|this|next) (?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:this|next) week(?:end)?|on (?:\w+ \d{1,2}(?:st|nd|rd|th)?|\d{1,2} \w+))(?!\w)|(?<![а-яё])(?:завтра|сегодня|послезавтра|пожалуйста|в (?:понедельник|вторник|среду|четверг|пятницу|субботу|воскресенье)|\d{1,2} [а-яё]+я)(?![а-яё])/giu, ' '))
+    .replace(/^\s*(?:to|about|that)\s+/u, '').replace(/[\s.!?,]+$/u, '').trim();
+  return {
+    kind: 'answer', from: 'app', lines: [], rest: [], sure: true, plan: day ?? addDays(today, 1), ...(what ? { planned: upper(what) } : {}),
+    say: russian ? `Это можно записать ${called ? `на ${called}` : 'с датой'}. Напоминаний Selfkeeper не присылает, но запись будет на экране «Сегодня»${close ? '' : ', когда этот день близко'}.`
+      : `I can write it down ${called ? `for ${called}` : 'with a date'}. Selfkeeper sends no reminders, but it will be on Today${close ? '' : ' when that day is near'}.`,
+  };
+}
+
 /** "What will I do on Christmas?", "Do I have anything on January 5?": what I wrote down for that day, whose birthday it is, and what
  * it was like in the years before. Null for a day that is over, and for New Year's Eve, which has guesses of its own (future.ts), unless
  * there are none (`eve`). Before that, what a calendar says: the weekday of a date, or when a holiday is. */

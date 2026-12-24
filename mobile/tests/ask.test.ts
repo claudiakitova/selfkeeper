@@ -29,6 +29,7 @@ import {
   type Entry,
   asking,
 } from '../src/core/ask.ts';
+import { direct } from '../src/core/direct.ts';
 import { buildLife } from '../src/core/life.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife, readFiles } from '../src/core/readers.ts';
@@ -87,6 +88,14 @@ test('times as people type them, read as on the computer', () => {
   for (const [question, years, months, spans, asked] of want.times) {
     const read = datesIn(question, want.today);
     assert.deepEqual([[...read.years].sort(), [...read.months].sort((a, b) => a - b), read.spans, askedTime(question, want.today)], [years, months, spans, asked], question);
+  }
+});
+
+test('a question told inside another sentence is read as the question itself, as on the computer', () => {
+  assert.ok(want.inside.length > 35);
+  for (const [question, itself] of want.inside) {
+    assert.equal(direct(question), itself, question);
+    assert.equal(direct(itself), itself, itself);
   }
 });
 

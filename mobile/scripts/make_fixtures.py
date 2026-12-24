@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "toolkit" / "selfkeeper"))
 sys.path.insert(0, str(ROOT / "tests"))
 import ask  # noqa: E402
+import direct  # noqa: E402
 import irene_2025  # noqa: E402
 import newer_life  # noqa: E402
 import russian_life  # noqa: E402
@@ -285,7 +286,7 @@ QUESTIONS = [
     "Was I happy when I changed jobs?", "Was I happy when Pixel came?", "Как изменился мой сон?", "Как изменилось моё настроение с 2023 по 2024?",
     "Чем 2024 отличается от 2025?", "Сколько поездок было с 2019 по 2021?", "Когда я сменила работу?", "Сколько фото я сделала в апреле прошлого года?",
     "Who did I talk to in 2021?", "Who did I talk to from 2019 to 2021?", "Who did I write to in the 2010s?", "Who do I talk to?",
-    "С кем я общалась в 2021?", "С кем была переписка в 2019?", "Кому я писал в марте 2021?",
+    "С кем я общалась в 2021?", "С кем я чаще всего общаюсь?", "Кому я чаще всего пишу?", "Кто мне чаще всего пишет?", "С кем была переписка в 2019?", "Кому я писал в марте 2021?",
     # two times, two people and the years side by side
     "Which year did I travel most?", "Which year did I travel the least?", "Which year did I sleep the most?", "Which year did I sleep worst?",
     "Which year did I walk the most?", "In which year was I happiest?", "What was my happiest year?", "What was my best year?",
@@ -410,7 +411,7 @@ def demo_ask():
         text, sources = ask.checked(written, leo)
         checks.append({"answer": written, "sentences": ask.sentences(written), "text": text, "sources": [in_leo[id(s)] for s in sources]})
     return {"records": [[record["day"], record["kind"], record["text"]] for record in found], "lines": [ask.line(record) for record in found],
-            "today": TODAY, "questions": questions, "times": times, "system": sent["system"], "prompt": sent["prompt"], "why_prompt": sent["why"], "no_answer": ask.NO_ANSWER,
+            "today": TODAY, "questions": questions, "times": times, "inside": [[question, direct.direct(question)] for question in typed_times.INSIDE], "system": sent["system"], "prompt": sent["prompt"], "why_prompt": sent["why"], "no_answer": ask.NO_ANSWER,
             "leo": numbered(leo), "checks": checks}
 
 

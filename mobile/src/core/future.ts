@@ -8,14 +8,16 @@
 
 import { aroundWords, called, COUNTED, fairWords, goingOn, guessWords, likeWords, monthly, NEEDED, outOfTen, PHOTOS, stayedWords, WITHOUT_IT, yearAhead, type Ahead, type Fewer, type Guess, type Stays, type What } from './ahead.ts';
 import { messagesWith } from './answers.ts';
-import { afterToday, outOfTouch, type Entry, type Marks } from './ask.ts';
+import { afterToday, careHidden, outOfTouch, type Entry, type Marks } from './ask.ts';
 import { betFor, monday, scoreWords } from './bets.ts';
 import { addDays, count, joined, MONTH_NAMES, monthTitle, thousands } from './dates.ts';
 import { myBirthYear } from './known.ts';
 import type { LeadLife, Reply } from './lead.ts';
 import { namedPlainly } from './meant.ts';
+import { bestAndLowest, moodSaid, moodsOf, type Moods } from './moods.ts';
 import { inCare, namesGone } from './thisday.ts';
 import type { Coming } from './today.ts';
+import { MIN_DAYS } from './well.ts';
 import * as ru from './words.ts';
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -32,7 +34,7 @@ const WHOS_THE = new RegExp(`^(?:(?:so|and|but) )?who(?:['’]?s| is) the (${ORD
 const WHO = /\bwho\b.*\b(?:writ|text|talk|messag|in touch|friends?|lose|los)|(?<![а-яё])(?:кому|кем|кого)(?![а-яё]).*(?:пис|общ|обща|потеря|перепис|говор|болта)/u;
 const TOUCH = /\b(?:writ\w*|text\w*|talk\w*|messag\w*|in touch|lose|losing|friends)\b|(?<![а-яё])(?:пис\w*|пис[а-яё]*|общат[а-яё]*|перепис[а-яё]*|дружить|на связи)/u;
 /** Who I'm drifting away from now: the same guess, asked from the other side. */
-const LOSING = /\b(?:am i|i'm|i am|are we|we're|who's|who is|(?:is|are) .+)\b.*\b(?:los(?:e|ing) (?:touch|contact)|drifting (?:apart|away)|growing apart|slipping away|fading away)\b|(?<![а-яё])теря(?:ю|ем) (?:связь|контакт)|(?<![а-яё])(?:кто|мы).*отдаля(?:ется|ются|емся)(?![а-яё])/u;
+const LOSING = /\b(?:am i|i'm|i am|are we|we're|who's|who is|(?:is|are) .+)\b.*\b(?:los(?:e|ing) (?:touch|contact)|drifting (?:apart|away)|growing apart|slipping away|fading away)\b|(?<![а-яё])(?:по)?теря(?:ю|ем) (?:связь|контакт)|(?<![а-яё])(?:кто|мы).*отдаля(?:ется|ются|емся)(?![а-яё])/u;
 const MANY = /\bhow (?:many|much|far)\b|(?<![а-яё])сколько(?![а-яё])/u;
 /** How likely it is that we'll still write: a chance, with no "will" in the question. */
 const ODDS = /\b(?:odds|chances?|likelihood|probability|how likely)\b|(?<![а-яё])(?:шанс|вероятн)/u;
@@ -352,6 +354,39 @@ export function certain(coming: Coming[], russian: boolean): string {
   return `${capital(joined(said))}.${more ? ` ${count(more, 'more date')} ${more === 1 ? 'comes' : 'come'} after them.` : ''}`;
 }
 
+const FEELS = /\b(?:moods?|feel(?:ing)?|happy|happier|sad|sadder|good|great|bad|better|worse|hard|harder|difficult|tough|rough|easy|easier|fun|lucky)\b|настроени[а-яё]*|(?<![а-яё])(?:чувств|счастлив|груст|хорош|лучш|плох|худш|л[её]гк|тяж[её]л|трудн|удачн)[а-яё]*/gu;
+const WHICH_HARD = /\b(?:which|what) month\b.*\b(hardest|worst|saddest|lowest|toughest|best|happiest|easiest)\b|(?<![а-яё])какой месяц.*(?<![а-яё])(?:(хорош|лучш|счастлив|л[её]гк)|плох|худш|тяж[её]л|трудн|груст)/u;
+/** "Will January be hard for me?", "What month will be the hardest?": nobody can know, but my mood diary has the Januaries before it, and
+ * the best or lowest month of each year (the one rule for that: moods.ts). Null when it asks something else too, or the diary has none.
+ * Nothing of a time I handle with care. */
+function moodsBefore(q: string, soon: Soon | null, life: LeadLife, marks: Marks, russian: boolean, question: string): Answered | null {
+  const without = q.replace(FEELS, ' ');
+  const which = WHICH_HARD.exec(q);
+  if ((without === q && !which) || NEVER.test(without)) return null; // being sick is not a mood
+  const hide = careHidden(marks, question, life.today);
+  const all = life.found.filter((entry) => entry.kind === 'mood' && entry.day.length === 7 && entry.day <= life.today && !hide?.(entry)).flatMap((entry): [Entry, Moods][] => {
+    const moods = moodsOf(entry);
+    return moods && moods.average !== null ? [[entry, moods]] : [];
+  });
+  const say = (lines: Entry[], text: string): Answered => ({ kind: 'answer', from: 'counted', say: text, lines: [...lines].reverse(), rest: [], sure: true });
+  if (which) {
+    const best = /^(?:best|happiest|easiest)$/u.test(which[1] ?? '') || !!which[2];
+    const years = [...new Set(all.map(([{ day }]) => day.slice(0, 4)))];
+    const one = years.flatMap((year) => bestAndLowest(all.filter(([{ day }]) => day.startsWith(year)))[best ? 'best' : 'lowest'].slice(0, 1)).slice(-3);
+    if (!one.length) return null;
+    const month = ({ day }: Entry) => Number(day.slice(5)) - 1;
+    return say(one, russian ? `Этого я не угадываю. ${best ? 'Лучший' : 'Самый трудный'} месяц по дневнику настроения: ${ru.inWords(one.map((entry) => `${ru.MONTHS[month(entry)]} ${entry.day.slice(0, 4)}`))}.`
+      : `I don't guess that. In my mood diary the ${best ? 'best' : 'lowest'} month was ${joined(one.map((entry) => `${MONTH_NAMES[month(entry)]} in ${entry.day.slice(0, 4)}`))}.`);
+  }
+  const named = (names: readonly string[], sign: (name: string) => string) => names.findIndex((name) => new RegExp(sign(name.toLowerCase()), 'u').test(q)) + 1;
+  const month = (soon?.month && !soon.part ? Number(soon.month.slice(5)) : 0) || named(MONTH_NAMES, (name) => `\\b(?:will|in|this|next) ${name}\\b`) || (russian ? named(ru.MONTHS, (name) => `(?<![а-яё])${name}(?![а-яё])`) : 0);
+  const before = all.filter(([{ day }, moods]) => month && Number(day.slice(5)) === month && moods.days >= MIN_DAYS).slice(-3);
+  if (!before.length) return null;
+  const said = before.map(([{ day }, moods]) => `${moodSaid(moods, russian)} ${russian ? 'в' : 'in'} ${day.slice(0, 4)}`);
+  return say(before.map(([entry]) => entry), russian ? `Как мне будет, я не угадываю. По дневнику настроения ${ru.MONTHS[month - 1]}: ${said.join(', ')}.`
+    : `I don't guess how I'll feel. In my mood diary ${MONTH_NAMES[month - 1]} was ${joined(said)}.`);
+}
+
 /** "Who will I talk to tomorrow?": a day or a week is too short to guess, so it says whom I wrote with most in the latest month here. */
 function lately(life: LeadLife, marks: Marks, soon: Soon, russian: boolean): Answered | null {
   const latest = life.found.filter((entry) => entry.kind === 'messages' && entry.day.slice(0, 7) <= life.today.slice(0, 7)).reduce<Entry | null>((a, b) => (a && a.day > b.day ? a : b), null);
@@ -583,6 +618,10 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
   // chats) is no name
   const person = namedPlainly(question, life.people) ?? (whole || on || like ? null : named());
   const names = person !== null;
+  if (!names && (FUTURE.test(q) || like)) {
+    const felt = moodsBefore(q, soon, life, marks, russian, question);
+    if (felt) return felt;
+  }
   if (NEVER.test(q)) {
     if ((!FUTURE.test(q) && !predicts) || !/\b(?:i|me|my|we)\b|(?<![а-яё])(?:я|мне|меня|мы|мо[йяеи])(?![а-яё])/u.test(q)) return null;
     return NOT_YET(russian);
@@ -615,7 +654,7 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
     const lines = planned(life, year, soon);
     const sure = soon ? certain(life.coming?.(soon.from, soon.until) ?? [], russian) : ''; // Anna's birthday is no plan, but good to know
     if (!lines.length && soon) return { kind: 'unknown', why: russian ? `На ${soon.ru} пока ничего не записано.${sure && ` ${sure}`}` : `I haven't written anything down for ${soon.en}${sure ? `, but ${sure}` : '.'}`, rest: [], sure: true, plan: soon.month ?? soon.from };
-    if (!lines.length && !/\bi\b|\bmy\b|(?<![а-яё])(?:я|меня|мо[йяеи]|мне)(?![а-яё])/u.test(q)) return null;
+    if (!lines.length && !/\bi\b|\bm[ey]\b|(?<![а-яё])(?:я|меня|мо[йяеи]|мне)(?![а-яё])/u.test(q)) return null;
     if (!lines.length) {
       const near = certain((life.coming?.(life.today, addDays(life.today, 120)) ?? []).slice(0, 2), russian);
       const how = russian ? 'План можно записать заметкой с датой.' : 'A note with a date still to come is a plan.';

@@ -3063,7 +3063,7 @@ const whoRu: Shape = (found, reading) => {
   if (!hasRu(`${B}(?:кто|кем|кому|кого)(?!${LETTER})`, text) || !asked || reading.people.length || !onlyKindsRu(reading, ['person', 'messages'])) {
     return null;
   }
-  if (leftoverRu(reading, [...TALK_RU, 'кем', 'кому', 'кого']).length) return null;
+  if (leftoverRu(reading, [...TALK_RU, 'обща', 'пиш', 'говор', 'болта', 'кем', 'кому', 'кого']).length) return null;
   const most = asked[1] === 'больше' || asked[1] === 'чаще';
   const time = inTime(reading, found);
   if (time === false) return null;

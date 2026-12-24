@@ -26,10 +26,11 @@ from datetime import date, timedelta
 from pathlib import Path
 
 try:  # installed with pip: part of the selfkeeper package
-    from . import danger, selfkeeper, moods as diary_moods, words as ru
+    from . import danger, direct, selfkeeper, moods as diary_moods, words as ru
 except ImportError:  # run as a script from this folder
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import danger  # noqa: E402
+    import direct  # noqa: E402
     import selfkeeper  # noqa: E402
     import moods as diary_moods  # noqa: E402
     import words as ru  # noqa: E402
@@ -2059,9 +2060,11 @@ def answer(found, question, write=None, limit=30, note=None, today=None):
     2026. My data ends in August 2025.", and for a season or holiday the same one earlier is shown instead (instead). A
     question in Russian is answered in Russian (SAY, NOTICE).
     Words that may mean someone is in danger ("I want to die", danger.py) come before all of it: how to reach a person
-    now, with no search and no model."""
+    now, with no search and no model. A question told inside another sentence ("Remind me when I met Leo") is read as
+    the question itself (direct.py)."""
     if danger.danger(question):
         return danger.help_text(in_russian(question))
+    question = direct.direct(question)
     say = SAY["ru" if in_russian(question) else "en"]
     said = summary(found, question, today)
     head = "".join(say["read"].format(typed=typed, used=used) for typed, used in corrected(found, question, today)[1])

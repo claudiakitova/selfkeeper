@@ -12,6 +12,7 @@ import { CONTACT } from './birthdays.ts';
 import { danger, helpText } from './danger.ts';
 import { careOfDay, caredBy, daysOf, type Dated } from './care.ts';
 import { span, thousands, when, whole } from './dates.ts';
+import { direct } from './direct.ts';
 import { homeRuns, mostCommon, sleepLine, stepsLine, type Life, type Note } from './life.ts';
 import { firstOf } from './names.ts';
 import type { Counter, FileLife } from './readers.ts';
@@ -2476,7 +2477,7 @@ function related(found: Entry[], given: string, said: Summary | null, entries: E
  * from the time the question names, `notice` says so, and for a season or holiday the same one earlier is shown. */
 export async function answer(
   found: Entry[],
-  question: string,
+  typed: string,
   write?: Write,
   chars = Infinity,
   limit = 30,
@@ -2484,10 +2485,11 @@ export async function answer(
   /** my marks (phone-only; marksOf): none on the computer */
   marks: Marks = NO_MARKS,
 ): Promise<Answer> {
-  if (danger(question)) {
-    const russian = inRussian(question);
+  if (danger(typed)) {
+    const russian = inRussian(typed);
     return { kind: 'found', records: [], top: [], alone: true, danger: true, summary: helpText(russian), ...(russian ? { russian } : {}) };
   }
+  const question = direct(typed);
   const said = summary(found, question, today, marks);
   const { meant } = corrected(found, question, today);
   const russian = inRussian(question);
