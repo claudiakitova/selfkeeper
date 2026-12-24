@@ -3,12 +3,13 @@ counts the dark pixels where the text should be.
 
     python packaging/mac-store/tools/safari/look.py pictures    # needs pillow, pyobjc-framework-Quartz, pyobjc-framework-ApplicationServices
 
-FOUND (runs 51670558039, 51670986426, 51671490038): the page is fine. On GitHub's macos-26, Safari 27.2 draws no text on any page, not even on
-plain lines without a style, because there its page process may not make its drawing surfaces ("IOSurface creation failed, likely sandbox
-violation"). The same Safari on macos-15 draws the page, and so does the system's own web view on macos-26.
-TO GET A DRAWN PAGE ON macos-26, before Safari starts:
-    defaults write com.apple.Safari WebKitDebugUseGPUProcessForDOMRenderingEnabled -bool true
-and give Safari about 9 seconds for its first start there.
+FOUND: the page is fine, GitHub's Mac isn't. On macos-26, Safari 27.2 draws no text on any page, not even on plain lines without a style:
+its page process may not make its drawing surfaces there ("IOSurface creation failed, likely sandbox violation"). The same Safari on
+macos-15 draws the page, and so does the system's own web view on macos-26 (runs 51670558039, 51670986426, 51671490038, 51673318104).
+
+TO GET A DRAWN PAGE ON macos-26, before Safari starts (it changes only Safari, not the web view in Selfkeeper's window):
+    defaults write com.apple.Safari WebKitExperimentalUseGPUProcessForDOMRenderingEnabled -bool true
+and give Safari 9 seconds for its first start. The same name with WebKitDebug in front does nothing.
 """
 import os
 import re
