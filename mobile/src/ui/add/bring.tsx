@@ -146,6 +146,7 @@ function Trouble({ kind, again }: { kind: Kind; again: () => void }) {
   }
   const [title, words] = {
     stopped: ['I stopped it', `Nothing changed, and my ${kind} are where they were.`],
+    missing: ['The shortcut isn’t there', `Selfkeeper looked for one with the name ${NAME}, and my phone has none. With another name, or a number after it, it isn’t found.`],
     failed: ['The shortcut didn’t finish', `Nothing is broken, and my ${kind} are where they were.`],
     nothing: ['Nothing came in', `The shortcut ran, and handed over no ${kind}.`],
     unread: ['What came couldn’t be read', `There was no ${kind === 'messages' ? 'message' : 'note'} in what came. The shortcut may be an old one.`],
@@ -158,7 +159,8 @@ function Trouble({ kind, again }: { kind: Kind; again: () => void }) {
         </T>
         <T kind="small">{words}</T>
         {end === 'failed' && said ? <T kind="small">{`My phone said: “${said}”`}</T> : null}
-        <Button title="Try again" onPress={again} />
+        {SHORTCUT && end === 'missing' ? <Button title="Add the shortcut" onPress={() => open(SHORTCUT!)} /> : null}
+        <Button title="Try again" kind={SHORTCUT && end === 'missing' ? 'outline' : 'primary'} onPress={again} />
         {SHORTCUT && end === 'unread' ? <Button title="Get the newest shortcut" kind="outline" onPress={() => open(SHORTCUT!)} /> : null}
       </Card>
       {end === 'failed' || end === 'nothing' ? <WhatDidISee kind={kind} /> : null}

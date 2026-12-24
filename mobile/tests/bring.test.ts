@@ -101,6 +101,9 @@ test('what the phone said decides if the switch is shown, and what I asked for s
   assert.deepEqual(wanted(no), {}, 'the automation would run into it each time');
   assert.equal(days(go(no, 'messages', NOW + 60_000), 'messages', NOW + 60_000), 367, 'trying again goes as far back');
   assert.equal(ended(asked, { how: 'failed', said: 'Access to Messages was not allowed.' }).messages.end, 'failed');
+  const gone = ended(asked, { how: 'failed', said: 'Could not find the shortcut “Bring to Selfkeeper.”' });
+  assert.deepEqual([gone.messages.end, wanted(gone)], ['missing', {}]);
+  assert.equal(rowOf('messages', gone.messages, 47, '2026-12-23').detail, 'The shortcut isn’t there');
   assert.equal(ended(asked, { how: 'done', said: '' }).messages.end, 'nothing');
   assert.equal(ended(asked, { how: 'stopped', said: '' }).messages.end, 'stopped');
   // a try that was stopped later on doesn't end the runs by themselves

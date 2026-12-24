@@ -30,7 +30,7 @@ export type Road = {
   started: number;
   since: number;
   /** how the last try ended, when it brought nothing, and what the phone said about it */
-  end: null | 'stopped' | 'refused' | 'failed' | 'nothing' | 'unread';
+  end: null | 'stopped' | 'refused' | 'missing' | 'failed' | 'nothing' | 'unread';
   said: string;
   /** a run came in that I didn't start: the automation is on */
   own: boolean;
@@ -59,7 +59,7 @@ export function wanted(roads: Roads): Want {
   for (const kind of KINDS) {
     const { at, started: since, since: from, end } = roads[kind];
     if (since) want[kind] = [Math.floor(from / 1000), 0];
-    else if (at && end !== 'refused' && end !== 'failed') want[kind] = [Math.floor((at - DAY) / 1000), Math.ceil((at + HOUR) / 1000)];
+    else if (at && end !== 'refused' && end !== 'missing' && end !== 'failed') want[kind] = [Math.floor((at - DAY) / 1000), Math.ceil((at + HOUR) / 1000)];
   }
   return want;
 }
@@ -138,13 +138,15 @@ export function cameBack(link: string): Back | null {
 
 /** The phone's way to say that a shortcut hands over too much, until I turn a switch on (seen in English). */
 const TOO_MUCH = /trying to share \d|large amounts? of data/i;
+/** And that there is no shortcut with this name: "Could not find the shortcut “Bring to Selfkeeper.”" (seen on iOS 27). */
+const NOT_THERE = /could(?: not|n.t) find the shortcut/i;
 
 /** The roads after a run came back without having brought what I started it for. */
 export function ended(roads: Roads, { how, said }: Back): Roads {
   const out = { ...roads };
   for (const kind of KINDS) {
     if (!roads[kind].started) continue;
-    out[kind] = { ...roads[kind], started: 0, end: how === 'done' ? 'nothing' : how === 'stopped' ? 'stopped' : TOO_MUCH.test(said) ? 'refused' : 'failed', said };
+    out[kind] = { ...roads[kind], started: 0, end: how === 'done' ? 'nothing' : how === 'stopped' ? 'stopped' : TOO_MUCH.test(said) ? 'refused' : NOT_THERE.test(said) ? 'missing' : 'failed', said };
   }
   return out;
 }
@@ -153,7 +155,7 @@ export function ended(roads: Roads, { how, said }: Back): Roads {
 export function rowOf(kind: Kind, road: Road, n: number, today: string): { detail: string; right: string | null; check: boolean } {
   if (road.started) return { detail: 'Waiting for the Shortcuts app', right: null, check: false };
   if (road.end === 'unread') return { detail: 'What came last couldn’t be read', right: 'See why', check: false };
-  if (road.end) return { detail: road.end === 'stopped' ? 'I stopped the last try' : 'The last try didn’t work', right: 'See why', check: false };
+  if (road.end) return { detail: road.end === 'stopped' ? 'I stopped the last try' : road.end === 'missing' ? 'The shortcut isn’t there' : 'The last try didn’t work', right: 'See why', check: false };
   if (road.at && !n) return { detail: 'The shortcut found none', right: 'Try again', check: false };
   if (!road.at && !n) return { detail: kind === 'messages' ? 'Who I write with, and when' : 'What I wrote down, on its day', right: 'Bring in', check: false };
   // from a shortcut I made myself, before Selfkeeper kept when it ran
