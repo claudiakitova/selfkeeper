@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { records } from '../src/core/ask.ts';
 import { firstAnswer, lifeToAsk } from '../src/core/asked.ts';
 import {
-  backHome, cameBack, ended, givenUp, goesOn, halted, handedOver, howFar, KINDS, lately, lookedBack, NAME, NO_ROAD, NO_ROADS, roadFrom, rowOf, runOf, started, startLink, unfinished, waitedFor, wanted, type Road, type Roads,
+  backHome, byItself, cameBack, ended, givenUp, goesOn, halted, handedOver, howFar, KINDS, lately, lookedBack, NAME, NO_ROAD, NO_ROADS, roadFrom, rowOf, runOf, started, startLink, unfinished, waitedFor, wanted, type Road, type Roads,
 } from '../src/core/bring.ts';
 import { buildLife } from '../src/core/life.ts';
 import { lately as recently } from '../src/core/moments.ts';
@@ -37,8 +37,8 @@ test('nothing is wanted until I ask, and then only what I asked for', () => {
 
 test('after the first time, since the last one, and not again within the hour', () => {
   const run = runOf(`messages-31-${NOW + 60_000}.txt`);
-  assert.deepEqual(run, { kind: 'messages', days: 31, at: NOW + 60_000 });
-  const roads = handedOver(go(NO_ROADS, 'messages'), run, messages(some(40, 30)), 40, NOW + 61_000, NOW - 1000);
+  assert.deepEqual(run, { kind: 'messages', days: 31, at: NOW + 60_000, open: false });
+  const roads = handedOver(go(NO_ROADS, 'messages'), run, messages(some(40, 30)), 40, NOW + 61_000);
   assert.deepEqual(roads.messages, { ...NO_ROAD, from: NOW + 60_000 - 31 * DAY, at: NOW + 60_000, first: at(30), took: 60_000 });
   assert.equal(days(roads, 'messages', NOW + 30 * 60_000), 0);
   assert.equal(days(roads, 'messages', NOW + 2 * 3_600_000), 2);
@@ -46,12 +46,12 @@ test('after the first time, since the last one, and not again within the hour', 
   // I ask myself: at once
   assert.equal(days(go(roads, 'messages', NOW + 120_000), 'messages', NOW + 120_000), 2);
   // a run that was asked for nothing, and came while I wasn't in the app, says nothing
-  assert.equal(handedOver(roads, runOf(`messages-0-${NOW + 90_000}.txt`), NOTHING_HANDED, 0, NOW + 90_000, Infinity), roads);
+  assert.equal(handedOver(roads, runOf(`messages-0-${NOW + 90_000}.txt`), NOTHING_HANDED, 0, NOW + 90_000), roads);
 });
 
 // "Try again" after a month with no messages looked back only one day (Dec 24, 2026)
 test('nothing found: trying again looks as far back as before, and I can go further', () => {
-  const none = (roads: Roads, back: number, now: number) => handedOver(go(roads, 'messages', now, back), runOf(`messages-${back + 1}-${now}.txt`), NOTHING_HANDED, 0, now, Infinity);
+  const none = (roads: Roads, back: number, now: number) => handedOver(go(roads, 'messages', now, back), runOf(`messages-${back + 1}-${now}.txt`), NOTHING_HANDED, 0, now);
   const month = none(NO_ROADS, 30, NOW);
   assert.deepEqual([month.messages.at, month.messages.end, lookedBack(month.messages)], [NOW, null, 31]);
   assert.equal(days(go(month, 'messages', NOW, lookedBack(month.messages)), 'messages', NOW), 31);
@@ -63,7 +63,7 @@ test('nothing found: trying again looks as far back as before, and I can go furt
 // A new iPhone gets its messages and notes from iCloud for hours: a first run that found none said all until then was in,
 // and only newer ones ever came (Dec 24, 2026)
 test('as long as nothing has come, nothing counts as in', () => {
-  const first = handedOver(go(NO_ROADS, 'messages'), runOf(`messages-31-${NOW}.txt`), NOTHING_HANDED, 0, NOW, Infinity);
+  const first = handedOver(go(NO_ROADS, 'messages'), runOf(`messages-31-${NOW}.txt`), NOTHING_HANDED, 0, NOW);
   // by itself: all of the month once more, and not only since yesterday
   assert.equal(days(first, 'messages', NOW + 2 * 3_600_000), 32);
   assert.equal(days(go(first, 'messages', NOW + 60_000), 'messages', NOW + 60_000), 32);
@@ -72,31 +72,47 @@ test('as long as nothing has come, nothing counts as in', () => {
   const all = some(1200, 360);
   for (const [begin, end] of [[0, 500], [500, 1000], [1000, 1200]]) {
     const piece = all.slice(begin, end);
-    roads = handedOver(roads, runOf(`messages-${days(roads, 'messages', NOW + 60_000)}-${NOW + 60_000}.txt`), messages(piece), piece.length, NOW + 60_000, Infinity);
+    roads = handedOver(roads, runOf(`messages-${days(roads, 'messages', NOW + 60_000)}-${NOW + 60_000}.txt`), messages(piece), piece.length, NOW + 60_000);
     assert.equal(goesOn(roads), end < 1200 ? 'messages' : null);
     if (end < 1200) roads = go(roads, 'messages', NOW + 60_000);
   }
   assert.deepEqual([roads.messages.at, roads.messages.first, unfinished(roads.messages)], [NOW + 60_000, all[0][0], false]);
   // my notes: none at first, and the next time all of them again
-  const none = handedOver(go(NO_ROADS, 'notes'), runOf(`notes-20811-${NOW}.txt`), NOTHING_HANDED, 0, NOW, Infinity);
+  const none = handedOver(go(NO_ROADS, 'notes'), runOf(`notes-20811-${NOW}.txt`), NOTHING_HANDED, 0, NOW);
   assert.ok(days(none, 'notes', NOW + 2 * 3_600_000) > 20_000);
-  const later = handedOver(none, runOf(`notes-20812-${NOW + DAY}.txt`), { messages: [], notes: [['2024-05-01', 'Pie', 'Apples']] }, 1, NOW + DAY, Infinity);
+  const later = handedOver(none, runOf(`notes-20812-${NOW + DAY}.txt`), { messages: [], notes: [['2024-05-01', 'Pie', 'Apples']] }, 1, NOW + DAY);
   assert.equal(days(later, 'notes', NOW + 2 * DAY), 2, 'and then only what is new');
   // notes that came in before build 12 knew their first day are in all the same
   assert.equal(roadFrom({ from: 1, at: NOW }, '2024-05-01').first, new Date('2024-05-01T00:00:00').getTime());
   assert.equal(roadFrom({ from: 1, at: NOW }, null).first, 0);
 });
 
-test('a run I did not start, while the app is open, ran by itself; one from the Shortcuts app did not', () => {
+test('the automation is on when the shortcut asked while Selfkeeper was on the screen', () => {
+  const had: Roads = { messages: { ...NO_ROAD, from: at(30), at: at(2) }, notes: { ...NO_ROAD, from: at(30), at: at(2) } };
+  const after = (roads: Roads, ...names: string[]) => names.reduce((all, name) => handedOver(all, runOf(`${name}-${NOW}.txt`), NOTHING_HANDED, 0, NOW), roads);
+  const auto = (roads: Roads) => KINDS.map((kind) => roads[kind].auto);
+  const on = after(had, 'messages-3-open');
+  assert.deepEqual(auto(on), [true, true], 'it is one shortcut for both');
+  assert.deepEqual(auto(after(on, 'notes-3-open')), [true, true]);
+  // started by hand in Shortcuts, and I was back in Selfkeeper before it was done, or when it got to my notes
+  assert.deepEqual(auto(after(had, 'messages-3', 'notes-3')), [false, false]);
+  assert.deepEqual(auto(after(had, 'messages-3', 'notes-3-open')), [false, false]);
+  // pressed twice: the second one comes when nobody waits any more
+  assert.deepEqual(auto(after(go(had, 'messages'), 'messages-3', 'notes-3', 'messages-3', 'notes-3')), [false, false]);
+  assert.deepEqual(auto(after(go(had, 'notes'), 'messages-3-open')), [false, false], 'one I started is mine');
+  assert.equal(go(on, 'messages').messages.auto, false, 'I had to do it myself');
+  assert.deepEqual(auto(after({ ...had, notes: NO_ROAD }, 'messages-3-open')), [true, false], 'I never brought my notes');
+});
+
+test('a piece waits for a run that came while the app was open and that I did not start', () => {
   const had: Roads = { ...NO_ROADS, messages: { ...NO_ROAD, at: at(2) } };
   const run = runOf(`messages-3-${NOW}.txt`);
-  assert.equal(handedOver(had, run, NOTHING_HANDED, 0, NOW, NOW - 4000).messages.own, true);
-  assert.equal(handedOver(had, run, NOTHING_HANDED, 0, NOW + 9000, NOW + 5000).messages.own, false);
-  assert.equal(handedOver(go(had, 'messages'), run, NOTHING_HANDED, 0, NOW, NOW - 4000).messages.own, false);
-  // started for my notes, it brings what is new in my messages too, and nobody would call that by itself
-  assert.equal(handedOver(go(had, 'notes'), run, NOTHING_HANDED, 0, NOW, NOW - 4000).messages.own, false);
-  assert.equal(handedOver(had, run, NOTHING_HANDED, 0, NOW, Infinity).messages.own, false, 'the app was behind another one');
-  assert.equal(go({ ...had, messages: { ...had.messages, own: true } }, 'messages').messages.own, false, 'I had to do it myself');
+  assert.equal(byItself(had, run, NOW - 4000), true);
+  assert.equal(byItself(had, run, NOW + 5000), false, 'it came before');
+  assert.equal(byItself(had, run, Infinity), false, 'the app was behind another one');
+  assert.equal(byItself(go(had, 'messages'), run, NOW - 4000), false);
+  assert.equal(byItself(go(had, 'notes'), run, NOW - 4000), false, 'started for my notes, it looks for messages too');
+  assert.equal(byItself(had, runOf('mine.txt'), NOW - 4000), false);
 });
 
 test('when the phone closed the app while I waited, it knows for an hour what for', () => {
@@ -107,7 +123,7 @@ test('when the phone closed the app while I waited, it knows for an hour what fo
   assert.equal(waitedFor(go(NO_ROADS, 'notes'), NOW, null), 'notes');
   assert.equal(waitedFor(go(NO_ROADS, 'messages'), NOW + 3_600_000, null), null, 'nobody waits that long');
   assert.equal(waitedFor(go(NO_ROADS, 'messages'), NOW - 1, null), null, 'the clock was set back');
-  const done = handedOver(go(NO_ROADS, 'messages'), runOf(`messages-31-${NOW}.txt`), NOTHING_HANDED, 0, NOW, Infinity);
+  const done = handedOver(go(NO_ROADS, 'messages'), runOf(`messages-31-${NOW}.txt`), NOTHING_HANDED, 0, NOW);
   assert.equal(waitedFor(done, NOW, null), null, 'it came in before');
 });
 
@@ -124,7 +140,7 @@ test('a run that never came back is over after an hour, and new ones go on comin
   assert.equal(wanted(ended(mine, { how: 'failed', said: 'The operation couldn’t be completed.' })).messages, undefined, 'but not into what my phone said no to');
   assert.equal(go(lost, 'messages').messages.since, mine.messages.since, 'trying again looks as far back');
   // it comes in after all
-  const late = handedOver(lost, runOf(`messages-3-${NOW + 2 * HOUR}.txt`), NOTHING_HANDED, 0, NOW + 2 * HOUR, Infinity).messages;
+  const late = handedOver(lost, runOf(`messages-3-${NOW + 2 * HOUR}.txt`), NOTHING_HANDED, 0, NOW + 2 * HOUR).messages;
   assert.deepEqual([late.end, late.at], [null, NOW + 2 * HOUR]);
   assert.equal(givenUp(mine, NOW - 1).messages.end, 'failed', 'the clock was set back');
 });
@@ -132,30 +148,30 @@ test('a run that never came back is over after an hour, and new ones go on comin
 test('the automation shows at once that it is on, also when there is nothing new', () => {
   const had: Roads = { ...NO_ROADS, messages: { ...NO_ROAD, from: at(30), at: at(0.01) } };
   assert.equal(days(had, 'messages', NOW), 0, 'within the hour it is asked for nothing');
-  const nothing = runOf(`messages-0-${NOW}.txt`);
-  const on = handedOver(had, nothing, NOTHING_HANDED, 0, NOW, NOW - 4000);
-  assert.deepEqual(on, { ...had, messages: { ...had.messages, own: true } });
+  const nothing = runOf(`messages-0-open-${NOW}.txt`);
+  const on = handedOver(had, nothing, NOTHING_HANDED, 0, NOW);
+  assert.deepEqual(on, { ...had, messages: { ...had.messages, auto: true } });
   assert.equal(rowOf('messages', on.messages, 40, '2026-12-23').detail, 'New ones come in by themselves');
-  assert.equal(handedOver(on, nothing, NOTHING_HANDED, 0, NOW, NOW - 4000), on, 'and says so once');
-  assert.equal(handedOver(had, nothing, NOTHING_HANDED, 0, NOW, Infinity), had, 'the end of a run I started, behind the Shortcuts app');
+  assert.equal(handedOver(on, nothing, NOTHING_HANDED, 0, NOW), on, 'and says so once');
+  assert.equal(handedOver(had, runOf(`messages-0-${NOW}.txt`), NOTHING_HANDED, 0, NOW), had, 'the end of a run I started, behind the Shortcuts app');
   const asked = go(had, 'messages');
-  assert.equal(handedOver(asked, nothing, NOTHING_HANDED, 0, NOW, NOW - 4000), asked);
-  assert.equal(handedOver(NO_ROADS, nothing, NOTHING_HANDED, 0, NOW, NOW - 4000), NO_ROADS, 'I never brought any');
+  assert.equal(handedOver(asked, nothing, NOTHING_HANDED, 0, NOW), asked);
+  assert.equal(handedOver(NO_ROADS, nothing, NOTHING_HANDED, 0, NOW), NO_ROADS, 'I never brought any');
 });
 
 test('a shortcut of my own, which never asked, counts for what is in it', () => {
   const run = runOf('0F0C7E5A-3E0B-4E0E-9A55-6B1E1B1F7A11.txt');
-  assert.deepEqual(run, { kind: null, days: null, at: null });
-  const roads = handedOver(NO_ROADS, run, { messages: some(3, 2), notes: [['2024-05-04', 'Balcony', 'Tomatoes']] }, 4, NOW, NOW);
+  assert.deepEqual(run, { kind: null, days: null, at: null, open: false });
+  const roads = handedOver(NO_ROADS, run, { messages: some(3, 2), notes: [['2024-05-04', 'Balcony', 'Tomatoes']] }, 4, NOW);
   assert.deepEqual(KINDS.map((kind) => roads[kind].at), [NOW, NOW]);
-  assert.deepEqual(handedOver(NO_ROADS, run, NOTHING_HANDED, 0, NOW, NOW), NO_ROADS);
+  assert.deepEqual(handedOver(NO_ROADS, run, NOTHING_HANDED, 0, NOW), NO_ROADS);
 });
 
 test('something came that is no message and no note', () => {
-  const roads = handedOver(go(NO_ROADS, 'notes'), runOf(`notes-9-${NOW}.txt`), NOTHING_HANDED, 1, NOW, NOW);
+  const roads = handedOver(go(NO_ROADS, 'notes'), runOf(`notes-9-${NOW}.txt`), NOTHING_HANDED, 1, NOW);
   assert.equal(roads.notes.end, 'unread');
   assert.equal(roads.messages.end, null);
-  assert.equal(handedOver(NO_ROADS, runOf('x.txt'), NOTHING_HANDED, 1, NOW, NOW).messages.end, 'unread');
+  assert.equal(handedOver(NO_ROADS, runOf('x.txt'), NOTHING_HANDED, 1, NOW).messages.end, 'unread');
 });
 
 /** A phone that finds 500 messages at once and no more, the oldest first, in the last so many days. Whether such a day is
@@ -171,7 +187,7 @@ class Phone {
     this.all = all;
     this.midnight = midnight;
   }
-  run(open = Infinity) {
+  run(auto = false) {
     const back = days(this.roads, 'messages', this.now);
     const start = this.now - back * DAY;
     const from = this.midnight ? new Date(start).setHours(0, 0, 0, 0) : start;
@@ -179,7 +195,7 @@ class Phone {
     this.now += 40_000;
     this.runs += 1;
     this.kept = handedTogether(this.kept, messages(found));
-    this.roads = handedOver(this.roads, runOf(`messages-${back}-${this.now}.txt`), messages(found), found.length, this.now + 500, open);
+    this.roads = handedOver(this.roads, runOf(`messages-${back}${auto ? '-open' : ''}-${this.now}.txt`), messages(found), found.length, this.now + 500);
     return found.length;
   }
   bring(back?: number) {
@@ -258,9 +274,9 @@ test('stopped on the way, it goes on from there, and new ones still come in by t
   phone.now += 2 * DAY;
   phone.all.push([phone.now - DAY, 'Leo Hart', 'Leo Hart', 'New one']);
   assert.equal(days(phone.roads, 'messages', phone.now), 4);
-  phone.run(phone.now - 1000);
+  phone.run(true);
   assert.ok(phone.kept.messages.some(([, , , text]) => text === 'New one'));
-  assert.deepEqual([phone.roads.messages.to, phone.roads.messages.own, goesOn(phone.roads)], [to, true, null], 'what is missing still is');
+  assert.deepEqual([phone.roads.messages.to, phone.roads.messages.auto, goesOn(phone.roads)], [to, true, null], 'what is missing still is');
   phone.all_in();
   assert.deepEqual([phone.kept.messages.length, unfinished(phone.roads.messages), howFar(phone.roads.messages, phone.now)], [3001, false, null]);
 });
@@ -287,21 +303,25 @@ test('what build 10 left: the newest 500 and the oldest 500 of a year, and nothi
   assert.deepEqual([phone.kept.messages.length, unfinished(phone.roads.messages)], [2600, false]);
   // without a cut, all since the first one is in
   const whole = roadFrom({ ...kept, cut: null }, '2026-10-15');
-  assert.deepEqual([whole.from, whole.to, unfinished(whole), whole.own], [new Date('2026-10-15T00:00:00').getTime(), 0, false, false]);
+  assert.deepEqual([whole.from, whole.to, unfinished(whole), whole.auto], [new Date('2026-10-15T00:00:00').getTime(), 0, false, false]);
   assert.deepEqual([roadFrom(undefined, null), roadFrom(NO_ROAD, null)], [NO_ROAD, NO_ROAD]);
   assert.equal(roadFrom({ ...NO_ROAD, from: 5, at: NOW } as Road, '2026-01-01').from, 5);
+  // what build 11 took for the automation could be a run I had started
+  const eleven = roadFrom({ from: 5, at: NOW, first: 5, own: true }, '2026-01-01');
+  assert.deepEqual([eleven.auto, 'own' in eleven, eleven.from], [false, false, 5]);
+  assert.equal(roadFrom({ ...eleven, auto: true }, '2026-01-01').auto, true);
 });
 
 test('two runs at once can take each other\'s answers, and what came still counts', () => {
   const asked = go({ ...NO_ROADS, notes: { ...NO_ROAD, at: NOW, from: at(9) } }, 'messages', NOW, 366);
   const found = messages(spread(500, 360, 200));
   for (const name of [`notes-0-${NOW}.txt`, '0F0C7E5A-3E0B-4E0E-9A55-6B1E1B1F7A11.txt']) {
-    const roads = handedOver(asked, runOf(name), found, 500, NOW, NOW);
+    const roads = handedOver(asked, runOf(name), found, 500, NOW);
     assert.deepEqual([roads.messages.started, goesOn(roads), roads.notes], [0, 'messages', asked.notes], name);
   }
   // a shortcut of my own, while some are missing: they still are
-  const some = halted(handedOver(asked, runOf(`messages-366-${NOW}.txt`), found, 500, NOW, NOW));
-  assert.deepEqual(handedOver(some, runOf('mine.txt'), messages(spread(3, 2)), 3, NOW, NOW), some);
+  const some = halted(handedOver(asked, runOf(`messages-366-${NOW}.txt`), found, 500, NOW));
+  assert.deepEqual(handedOver(some, runOf('mine.txt'), messages(spread(3, 2)), 3, NOW), some);
 });
 
 test('how many things a shortcut handed over, also those that can\'t be read', () => {
@@ -361,8 +381,8 @@ test('the row says how it is, and a check only when there is nothing to do', () 
   assert.deepEqual(row({}, 12, 'notes'), { detail: '12 notes came in', right: null, check: true });
   assert.deepEqual(row({ at: NOW }, 40), { detail: 'In up to today', right: null, check: true });
   assert.deepEqual(row({ at: at(3) }, 40), { detail: 'In up to Dec 20, 2026', right: null, check: true });
-  assert.deepEqual(row({ at: at(3), own: true }, 40), { detail: 'New ones come in by themselves', right: null, check: true });
-  assert.deepEqual(row({ at: at(9), own: true }, 40), { detail: 'They stop at Dec 14, 2026', right: 'Bring new ones', check: false });
+  assert.deepEqual(row({ at: at(3), auto: true }, 40), { detail: 'New ones come in by themselves', right: null, check: true });
+  assert.deepEqual(row({ at: at(9), auto: true }, 40), { detail: 'They stop at Dec 14, 2026', right: 'Bring new ones', check: false });
   assert.deepEqual(row({ at: NOW }, 0), { detail: 'The shortcut found none', right: 'Try again', check: false });
   assert.deepEqual(row({ at: NOW, end: 'refused' }, 40), { detail: 'The last try didn’t work', right: 'See why', check: false });
   assert.deepEqual(row({ started: NOW }, 0), { detail: 'Waiting for the Shortcuts app', right: null, check: false });

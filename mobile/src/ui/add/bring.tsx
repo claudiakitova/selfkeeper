@@ -245,18 +245,22 @@ function Lately() {
   );
 }
 
-/** New ones without me: the automation that came with the shortcut, off until I turn it on. */
-function ByThemselves({ kind }: { kind: Kind }) {
+/** New ones without me: the automation that came with the shortcut, off until I turn it on. Once it is on this stays, since
+ * here is where I look for it. */
+function ByThemselves({ kind, on }: { kind: Kind; on: boolean }) {
   return (
-    <Fold icon="refresh" tint="book" title={`New ${kind} by themselves`} detail="The shortcut can run whenever I open Selfkeeper">
+    <Fold icon="refresh" tint="book" title={`New ${kind} by themselves`} detail={on ? 'On. The shortcut runs whenever I open Selfkeeper' : 'The shortcut can run whenever I open Selfkeeper'}>
       <Card style={{ gap: 12 }}>
+        {on ? <T kind="small">It brings both my messages and my notes. This is how I turn it off:</T> : null}
         <Step n={1}>I open the shortcut with the button below. If its steps don’t show, I tap Edit, at the top right.</Step>
         <Step n={2}>Next to Selfkeeper is Opened, I tap the arrow in the circle.</Step>
-        <Step n={3}>I turn on Enabled, and turn off Notify.</Step>
+        <Step n={3}>{on ? 'I turn off Enabled.' : 'I turn on Enabled, and turn off Notify.'}</Step>
         <Button title="Open the shortcut" kind="outline" onPress={() => open(openLink)} />
-        <T kind="tiny" soft>
-          It brings both my messages and my notes, as far as I brought them in here before. I can turn it off the same way.
-        </T>
+        {on ? null : (
+          <T kind="tiny" soft>
+            It brings both my messages and my notes, as far as I brought them in here before. I can turn it off the same way.
+          </T>
+        )}
       </Card>
     </Fold>
   );
@@ -372,7 +376,7 @@ export function BringPage() {
               <T>{`${count(n, messages ? 'message' : 'note')}, from ${when(days[0])}`}</T>
               {last && !missing ? (
                 <T kind="tiny" soft>
-                  {road.own ? 'New ones come in by themselves when I open Selfkeeper' : last === today ? 'In up to today' : `In up to ${when(last)}`}
+                  {road.auto ? 'New ones come in by themselves when I open Selfkeeper' : last === today ? 'In up to today' : `In up to ${when(last)}`}
                 </T>
               ) : null}
             </View>
@@ -426,10 +430,10 @@ export function BringPage() {
         <>
           {messages ? <Lately /> : null}
           <Button title={`Bring new ${kind}`} kind="outline" icon="refresh" onPress={() => bring()} />
-          {!road.own && version >= RUNS_ITSELF ? <ByThemselves kind={kind} /> : null}
+          {version >= RUNS_ITSELF ? <ByThemselves kind={kind} on={road.auto} /> : null}
           {messages ? (
             <Card style={{ gap: 10 }}>
-              <T>Go further back</T>
+              <T>{further.length ? 'Go further back' : 'My phone found no older ones'}</T>
               {further.length ? goBack : null}
               {further.length ? (
                 <T kind="small" soft>
@@ -437,7 +441,7 @@ export function BringPage() {
                 </T>
               ) : null}
               <T kind="tiny" soft>
-                They can also come from a backup of this iPhone, read by Selfkeeper on a computer. Such a backup leaves out messages that are kept in iCloud.
+                {`${further.length ? 'They can also' : 'They can'} come from a backup of this iPhone, read by Selfkeeper on a computer. Such a backup leaves out messages that are kept in iCloud.`}
               </T>
             </Card>
           ) : null}

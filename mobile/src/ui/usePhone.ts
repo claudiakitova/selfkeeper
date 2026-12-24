@@ -268,7 +268,7 @@ export function usePhone() {
       // the piece I wait for was asked for days: a run that wasn't is another one
       else if (run.kind && run.days === 0 && roads[run.kind].started) automation.current.on = true;
     }
-    const roads = runs.reduce((had, { run, read, n }) => handedOver(had, run, read, n, Date.now(), open.current), now.current.choices.roads);
+    const roads = runs.reduce((had, { run, read, n }) => handedOver(had, run, read, n, Date.now()), now.current.choices.roads);
     if (roads !== now.current.choices.roads) putRoads(roads);
     else if (!goesOn(roads)) setShortcuts(all);
     clearHanded(files);
@@ -310,7 +310,7 @@ export function usePhone() {
   const bring = useCallback(
     (kind: Kind, back?: number) => {
       const { roads } = now.current.choices;
-      if (roads.messages.own || roads.notes.own) automation.current.on = true;
+      if (roads.messages.auto || roads.notes.auto) automation.current.on = true;
       return run(kind, back);
     },
     [run],
