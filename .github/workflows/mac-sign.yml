@@ -23,6 +23,8 @@ jobs:
           id=$(gh run list --workflow mac-store.yml --branch mac-app-store --status success --limit 1 --json databaseId -q '.[0].databaseId'); echo "from run $id"
           gh run download "$id" -n Selfkeeper-store-trial -D . && ditto -x -k Selfkeeper-store-trial.zip . && ls -d *.app
           openssl version; python3 --version; which openssl python3
+      - name: the tests, by name
+        run: python3 -m unittest -v tests.test_mac_store_apple
       - name: rehearse
         run: python3 -u tests/test_mac_store_apple.py rehearse Selfkeeper.app
       - name: what the real Apple says to a made-up key
@@ -55,6 +57,9 @@ jobs:
   built:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+      - name: the tests, by name
+        run: python3 -m unittest -v tests.test_mac_store_apple
       - run: echo app > app.txt
       - uses: actions/upload-artifact@v4
         with: { name: rehearsal-app, path: app.txt, retention-days: 1 }
