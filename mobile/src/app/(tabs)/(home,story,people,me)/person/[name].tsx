@@ -70,7 +70,7 @@ import { Fold } from '../../../../ui/me/parts';
 import { MonthRows, Replies, SectionHeading, YearBars } from '../../../../ui/person';
 import { BeforeCallCard, Died, Marks, OtherNames, PhoneLine, TheirWords, WhoLine } from '../../../../ui/people/parts';
 import { ChangeName, SamePerson } from '../../../../ui/people/same';
-import { type, useColors } from '../../../../ui/theme';
+import { LARGEST, type, useColors } from '../../../../ui/theme';
 
 const FIRST = 5; // notes and posts shown before "Show more"
 const STEP = 20; // how many more each tap shows
@@ -202,7 +202,7 @@ export default function PersonPage() {
       <View style={{ flexDirection: stacked ? 'column' : 'row', alignItems: stacked ? 'flex-start' : 'center', gap: stacked ? 10 : 16 }}>
         <Avatar name={title} size={stacked ? 56 : 72} />
         <View style={{ flex: stacked ? undefined : 1, gap: 2 }}>
-          <Text accessibilityRole="header" style={[type.display, { color: c.ink }]}>
+          <Text accessibilityRole="header" maxFontSizeMultiplier={LARGEST.display} style={[type.display, { color: c.ink }]}>
             {whole(title)}
           </Text>
           {person.group ? (

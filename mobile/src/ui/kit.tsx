@@ -20,7 +20,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { photoUri } from '../data/photos';
 import { InTab } from './tabs';
-import { hue as hues, jitter, personColor, postcard, space, type, useColors, type Hue } from './theme';
+import { hue as hues, jitter, LARGEST, personColor, postcard, space, type, useColors, type Hue } from './theme';
 
 type Kind = keyof typeof type;
 
@@ -49,7 +49,12 @@ export function T({
 }) {
   const c = useColors();
   return (
-    <Text accessibilityRole={header ? 'header' : undefined} numberOfLines={lines} style={[type[kind], { color: soft ? c.soft : c.ink }, style]}>
+    <Text
+      accessibilityRole={header ? 'header' : undefined}
+      numberOfLines={lines}
+      maxFontSizeMultiplier={LARGEST[kind]}
+      style={[type[kind], { color: soft ? c.soft : c.ink }, style]}
+    >
       {whole(children)}
     </Text>
   );
@@ -503,7 +508,10 @@ export function Avatar({ name, size = 42 }: { name: string; size?: number }) {
   const initials = ((words[0]?.[0] ?? '?') + (words.length > 1 ? words[words.length - 1][0] : '')).toUpperCase();
   return (
     <View style={[styles.tile, { width: size, height: size, borderRadius: size / 2, backgroundColor: personColor(name) }]}>
-      <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: size * 0.38 }}>{whole(initials)}</Text>
+      {/* the circle doesn't grow with the phone's text size, so its letters don't either */}
+      <Text allowFontScaling={false} style={{ color: '#FFFFFF', fontWeight: '700', fontSize: size * 0.38 }}>
+        {whole(initials)}
+      </Text>
     </View>
   );
 }

@@ -52,6 +52,7 @@ import { Chip, Label, T } from '../../../ui/kit';
 import { newId, useLife } from '../../../ui/LifeContext';
 import type { Tell } from '../../../ui/ask/reply';
 import { sharedRecords } from '../../../ui/records';
+import { useLargeText } from '../../../ui/me/parts';
 import { ModelLine } from '../../../ui/model';
 import { Loading } from '../../../ui/start';
 
@@ -140,6 +141,7 @@ export default function Ask() {
   const before = useRef<string | undefined>(undefined); // the last question, for "there" and "her" in the next one
   const fromLink = useRef(false);
   const keyboard = useKeyboard();
+  const large = useLargeText();
   const field = useRef<TextInputInstance>(null);
 
   // ---------- writing first: they didn't write, so how I wrote to them last ----------
@@ -336,6 +338,18 @@ export default function Ask() {
   // after a first draft). Under an answer about something else it would only be in the way.
   const canDraft = !held && replies.length > 0 && (asked.length === 0 || drafting || said.length > 0 || params.reply !== undefined);
 
+  const draftBar = canDraft ? (
+    <DraftBar
+      on={drafting}
+      writes={status === 'ready'}
+      first={mode === 'first' ? person : null}
+      toggle={() => setDrafting(!drafting)}
+      people={people}
+      person={person}
+      choose={setPerson}
+    />
+  ) : null;
+
   return (
     <AboveKeyboard covers={keyboard}>
       <Stack.Screen options={{ title: words.title }} />
@@ -401,11 +415,14 @@ export default function Ask() {
           )
         }
         after={
-          unheard ? (
-            <T kind="small" soft>
-              {UNHEARD[unheard]}
-            </T>
-          ) : null
+          <>
+            {unheard ? (
+              <T kind="small" soft>
+                {UNHEARD[unheard]}
+              </T>
+            ) : null}
+            {large ? draftBar : null}
+          </>
         }
       />
 
@@ -420,19 +437,8 @@ export default function Ask() {
         field={field}
         mic={drafting ? null : mic}
         multiline={drafting}
-        above={
-          canDraft ? (
-            <DraftBar
-              on={drafting}
-              writes={status === 'ready'}
-              first={mode === 'first' ? person : null}
-              toggle={() => setDrafting(!drafting)}
-              people={people}
-              person={person}
-              choose={setPerson}
-            />
-          ) : null
-        }
+        // with large text it would take the room of the answers, so there it scrolls with them
+        above={large ? null : draftBar}
         bottom={keyboard ? 10 : insets.bottom + 10}
         // a browser draws a frame around a field that has the focus; the screenshots are of a browser
         autoFocus={Platform.OS !== 'web' && !params.q && !params.say && !params.listen}
