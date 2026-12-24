@@ -177,7 +177,7 @@ jobs:
           cd "$RUNNER_TEMP"
           printf %s "$MAC_CERTIFICATES" | base64 -D > certificates.p12
           printf %s "$MAC_PROFILE" | base64 -D > store.provisionprofile
-          mkdir -p ~/.appstoreconnect/private_keys && printf '%s\n' "$ASC_KEY" > ~/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8
+          printf '%s\n' "$ASC_KEY" > upload.p8
           pass=$(uuidgen)
           security create-keychain -p "$pass" store.keychain
           security set-keychain-settings -lut 3600 store.keychain
@@ -192,10 +192,10 @@ jobs:
           export PROFILE="$RUNNER_TEMP/store.provisionprofile"
           ditto -x -k "$GITHUB_WORKSPACE/Selfkeeper-store-trial.zip" .
           "$GITHUB_WORKSPACE/packaging/mac-store/sign.sh" Selfkeeper.app Selfkeeper.pkg
-          xcrun altool --validate-app -f Selfkeeper.pkg -t macos --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
-          xcrun altool --upload-app -f Selfkeeper.pkg -t macos --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+          xcrun altool --validate-app Selfkeeper.pkg --api-key "$ASC_KEY_ID" --api-issuer "$ASC_ISSUER_ID" --p8-file-path "$RUNNER_TEMP/upload.p8"
+          xcrun altool --upload-package Selfkeeper.pkg --api-key "$ASC_KEY_ID" --api-issuer "$ASC_ISSUER_ID" --p8-file-path "$RUNNER_TEMP/upload.p8"
       - name: forget the certificates
         if: always()
         run: |
           security delete-keychain store.keychain || true
-          rm -rf ~/.appstoreconnect/private_keys "$RUNNER_TEMP"/certificates.p12 "$RUNNER_TEMP"/store.provisionprofile
+          rm -f "$RUNNER_TEMP"/upload.p8 "$RUNNER_TEMP"/certificates.p12 "$RUNNER_TEMP"/store.provisionprofile
