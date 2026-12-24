@@ -109,9 +109,6 @@ function found({ day, kind, from }: Words, text: string, about: boolean, more = 
 /** The same thing said twice: one has the other in it. */
 const same = (a: string, b: string) => a === b || (Math.min(a.length, b.length) >= 8 && (a.includes(b) || b.includes(a)));
 
-/** A line as one sentence, so that a name at its beginning is seen as a name too: "Rex ate my shoe". */
-const asOne = (text: string) => `… ${text.replace(/[.!?:\n]+/gu, ',')}`;
-
 /** The lines that may come up by themselves, the best first, none twice. `had` was told before, and `title` is what the row
  * says already: a line that says it and more may come. */
 function pick(known: Known, lines: Found[], most: number, had_: string[] = [], title = ''): Found[] {
@@ -120,7 +117,7 @@ function pick(known: Known, lines: Found[], most: number, had_: string[] = [], t
   for (const line of [...lines].sort((a, b) => b.worth - a.worth || (a.day > b.day ? -1 : a.day < b.day ? 1 : 0))) {
     if (out.length === most) break;
     const low = letters(line.text);
-    if (low.length < 2 || title.includes(low) || had.some((one) => same(one, low)) || !fine(known.mine, line.text) || isOver(known, line.day, line.text) || isOver(known, line.day, asOne(line.text))) continue;
+    if (low.length < 2 || title.includes(low) || had.some((one) => same(one, low)) || !fine(known.mine, line.text) || isOver(known, line.day, line.text)) continue;
     had.push(low);
     out.push(line);
   }

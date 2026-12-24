@@ -63,7 +63,7 @@ export default function MyYear() {
   const soon = near && (near.days === 0 ? 'Today' : near.days === 1 ? 'Tomorrow' : count(near.days, 'day'));
   const what = near && (near.days < 2 ? near.date.text : untilWords(near.date));
   // the name goes before what is there already, and the day after the year: birthdays.ts reads "Leo's birthday" as his
-  const birthday = () => goTo({ pathname: '/note', params: { title: "'s birthday", date: today.slice(0, 4) } });
+  const birthday = () => goTo({ pathname: '/note', params: { birthday: '1', date: today.slice(0, 4) } });
   const plan = () => goTo({ pathname: '/note', params: { date: year === today.slice(0, 4) ? today : year } });
   return (
     <Screen padTop={false}>

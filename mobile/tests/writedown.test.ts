@@ -18,7 +18,7 @@ import { Towns } from '../src/core/places.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 import { personNamed, upcoming } from '../src/core/today.ts';
 import { pairs } from '../src/core/twin.ts';
-import { asksWhen, birthdayNote, noteFor } from '../src/core/writedown.ts';
+import { asksWhen, birthdayNote, birthdayTitle, noteFor, saysBirthday } from '../src/core/writedown.ts';
 
 const SAMPLE = readFileSync(new URL('../src/data/sample-life.json', import.meta.url), 'utf8');
 const today = '2026-12-24';
@@ -119,4 +119,17 @@ test('no birthday to add for a group, for someone who has died, or for a name th
   assert.equal(birthdayNote('+49 30 1234567', people, {}), null);
   assert.equal(birthdayNote('Anna Berg', people, {}), "Anna Berg's birthday", 'two Annas: the whole name');
   assert.equal(birthdayNote('Мама', people, {}), "Мама's birthday");
+});
+
+test('a name is enough for a birthday, and what is not read as one is not promised', () => {
+  const titles: Record<string, string> = {
+    leo: "Leo's birthday", "leo's birthday": "Leo's birthday", 'birthday of leo': "Leo's birthday", 'Leo bday': "Leo's birthday", 'mary ann': "Mary Ann's birthday", 'my sister': "Sister's birthday",
+    me: 'My birthday', 'my birthday': 'My birthday', 'я': 'My birthday', 'мама': 'День рождения мамы', 'день рождения мамы': 'День рождения мамы', 'Лео': 'День рождения Лео',
+  };
+  for (const [typed, title] of Object.entries(titles)) {
+    assert.equal(birthdayTitle(typed), title, typed);
+    assert.ok(saysBirthday(title, []), title);
+  }
+  for (const nothing of ['', '  ', 'birthday', "'s birthday"]) assert.equal(birthdayTitle(nothing), '', nothing);
+  assert.ok(!saysBirthday(birthdayTitle('leo, my husband'), []));
 });

@@ -55,8 +55,8 @@ export function noteWords(date: string | null, today: string, birthday = false) 
       screen: 'A birthday',
       about: 'Once I save it, Ask knows it, and Today shows it when the day is near.',
       what: 'Whose birthday',
-      like: 'Like: Leo\u2019s birthday',
-      missing: 'Write whose birthday it is, like: Leo\u2019s birthday.',
+      like: 'Like: Leo',
+      missing: 'Write whose birthday it is, just the name, like: Leo.',
       saved: (where: string) => `It is a note of mine in ${where}.`,
     };
   }

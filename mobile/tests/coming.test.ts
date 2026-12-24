@@ -234,3 +234,10 @@ test('it is quick, also asked for one month after another', () => {
   for (let month = 1; month <= 12; month += 1) sureDates(irene, `2027-${String(month).padStart(2, '0')}-01`, `2027-${String(month).padStart(2, '0')}-28`);
   assert.ok(performance.now() - start < 1500);
 });
+
+test('a pet who has died is not brought up, also when a line begins with the name', () => {
+  const lines = [note('2022-05-03', 'Rex learned to swim'), note('2022-06-04', 'Dinner at the harbor')];
+  assert.ok(words(of(made(lines))).some((text) => text.includes('Rex')));
+  const after = words(of(made([...lines, note('2025-02-01', 'Rex died')])));
+  assert.ok(after.length && !after.some((text) => text.includes('Rex')), JSON.stringify(after));
+});

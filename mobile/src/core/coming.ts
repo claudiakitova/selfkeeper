@@ -132,11 +132,14 @@ const blank = { person: null, who: null, birthday: false, plan: false, from: nul
 /** Whether a line may come up by itself: about nobody I keep out, nothing hard, and from no time in care. */
 export const fine = (mine: Mine, text: string) => !hurts(text) && !HEAVY.test(text) && !NOT_THIS.test(text) && !ofParting(text) && mayMention(mine, text) && !namesGone(mine, text);
 
+/** A line as one sentence, so that a name at its beginning is seen as a name too: "Rex learned to swim". */
+const asOne = (text: string) => `… ${text.replace(/[.!?:\n]+/gu, ',')}`;
+
 /** Whether a line of mine from that day tells of what has ended since, or names someone, or a pet, who has died since. */
 export function isOver({ life, files, mine }: Known, day: string, text: string): boolean {
   const { died, ended } = over(life, files);
   if (ended(day, text)) return true;
-  return whoIn(text).some((name) => {
+  return [...new Set([...whoIn(text), ...whoIn(asOne(text))])].some((name) => {
     const person = personNamed(life.people, name);
     const last = life.people.find((one) => one.name === person)?.last ?? '';
     return (person !== null && !speaksToday(mine, person)) || died([name], last > day ? last : day);

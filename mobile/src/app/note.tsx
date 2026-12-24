@@ -12,6 +12,7 @@ import { AccessibilityInfo, Alert, StyleSheet, TextInput, View } from 'react-nat
 import { monthTitle, noteDate, SHORT } from '../core/dates.ts';
 import { findNote, noteKey } from '../core/life.ts';
 import { changedDate, dateProblem, draftKey, hasWords, NEEDS_DAY, noteWords, savedWhere, startDate, withDraft, withoutDraft, type NoteDraft, type NoteDrafts } from '../core/note.ts';
+import { birthdayTitle, saysBirthday } from '../core/writedown.ts';
 import { forgotten, load, save } from '../data/store';
 import { goTo } from '../ui/go';
 import { Button, Icon, Screen, T } from '../ui/kit';
@@ -39,8 +40,8 @@ export default function NoteEditor() {
     title: existing?.title ?? params.title ?? '',
     text: existing?.note ?? params.text ?? '',
   }));
-  const given = !existing && !!params.title; // a note sent here from Notes (shared.tsx), or begun in Ask or on a person's page
-  const birthday = given && params.birthday === '1';
+  const birthday = !existing && params.birthday === '1';
+  const given = birthday || (!existing && !!params.title); // a note sent here from Notes (shared.tsx), or begun in Ask, on a person's page or in My 2027
   const [year, setYear] = useState(first.year);
   const [month, setMonth] = useState(first.month);
   const [day, setDay] = useState(first.day);
@@ -134,12 +135,14 @@ export default function NoteEditor() {
   const say = noteWords(noteDate(year, month, day) ?? existing?.date ?? params.date ?? null, today, birthday);
   const done = () => {
     const date = noteDate(year, month, day);
-    if (!title.trim()) return setProblem({ at: 'title', words: say.missing });
+    // "Leo" is enough for a birthday, and what isn't read as one would never come up
+    const called = birthday && title !== first.title ? birthdayTitle(title) : title.trim();
+    if (!called || (birthday && !saysBirthday(called, life?.people ?? []))) return setProblem({ at: 'title', words: say.missing });
     const wrong = dateProblem(year, month, day, Boolean(date), today);
     if (wrong || !date) return setProblem({ at: 'date', words: wrong ?? '' });
     if (birthday && date.length < 10) return setProblem({ at: 'date', words: NEEDS_DAY });
     closed.current = true;
-    saveNote({ ...mine(), date, title: title.trim(), note: text.trim() });
+    saveNote({ ...mine(), date, title: called, note: text.trim() });
     dropDraft();
     // a note that left the month (or year) I opened it from says where it went, so it doesn't seem to vanish
     const place = (day: string) => day.slice(0, day.length >= 7 ? 7 : 4);

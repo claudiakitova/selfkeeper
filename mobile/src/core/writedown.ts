@@ -12,6 +12,7 @@ import type { Mine } from './mine.ts';
 import { isGone } from './people.ts';
 import { shortName } from './person.ts';
 import { personNamed } from './today.ts';
+import * as ru from './words.ts';
 
 /** Nobody can write down what hasn't happened; `FUTURE` (future.ts) has the most common words for it. */
 const TO_COME = /(?<![а-яё])(?:выйду|женюсь|умру|рожу|встречу|найду|смогу|получу|завтра)(?![а-яё])|\b(?:tomorrow|predict\w*|forecast|guess)\b|предска|угада|погада/iu;
@@ -55,3 +56,20 @@ export function birthdayNote(name: string, people: Person[], mine: Mine): string
   }
   return null;
 }
+
+const SAYS_BIRTHDAY = /\b(?:birthday|bday|b-day)\b|(?<![а-яё])(?:день|дня) рождения(?![а-яё])/iu;
+/** What a birthday's note is called from what I typed: "leo" is "Leo's birthday", and words that say it already stay. */
+export function birthdayTitle(typed: string): string {
+  const words = typed.trim().replace(/\s+/gu, ' ').replace(/[\s.,!]+$/u, '');
+  const name = words
+    .replace(/^(?:the )?(?:birthday|bday|b-day) of /iu, '')
+    .replace(/(?:['’]s?)?\s*\b(?:birthday|bday|b-day)$/iu, '')
+    .replace(/^my (?=\p{L})/iu, '')
+    .replace(/(?<![\p{L}'’-])\p{L}/gu, (letter) => letter.toUpperCase());
+  if (/^(?:me|my|mine|myself|i|я|мой|мо[её]|мой день рождения)$/iu.test(name)) return 'My birthday';
+  if (ru.isCyrillic(words)) return SAYS_BIRTHDAY.test(words) ? words.charAt(0).toUpperCase() + words.slice(1) : `День рождения ${ru.declines(name) ? ru.personRu(name, 1) : name}`;
+  return name ? `${name}'s birthday` : '';
+}
+
+/** Whether a note called that is read as somebody's birthday, so what the screen promises is kept. */
+export const saysBirthday = (title: string, people: Person[]): boolean => birthdayIn({ day: '2000-01-01', kind: 'my note', text: title }, (one) => personNamed(people, one) !== null)?.who != null;
