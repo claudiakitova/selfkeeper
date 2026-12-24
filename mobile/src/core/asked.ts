@@ -20,6 +20,7 @@ import { marksOf, ownRecords, withOwn } from './mywords.ts';
 import { askLife } from './questions.ts';
 import type { FileLife } from './readers.ts';
 import { myMessages, wroteToMe, wroteToThem } from './said.ts';
+import { aboutSurprises, surprises } from './surprise.ts';
 import { aboutDay, aboutDayToCome, notThatDay, reminder, saysDay, thatDay } from './theday.ts';
 import { cutOff, upcoming } from './today.ts';
 import type { Pair } from './twin.ts';
@@ -101,6 +102,7 @@ export function lifeToAsk({ life, files, notes, mine, today, name, records, pair
     dayOf: (day) => dayView(life, files, day, today, placeOf),
     days: () => daysWithSomething(life, files, today, mine),
     birthday: (who) => birthdayTold(records, who, records.filter(({ kind }) => kind === 'chat')),
+    surprised: (from, until) => surprises(life, files, mine, guessFrom, from, until),
     found: withOwn(records, own),
     mine,
     today,
@@ -140,7 +142,7 @@ export async function firstAnswer(question: string, at: LeadLife, before?: strin
     return before?.kind === 'answer' ? before : guess;
   };
   // the note is called what I typed, not by the names in my chats
-  const reply = leadAtOnce(meant, at, marks) ?? reminder(question, at.today) ?? aboutDayToCome(meant, at, marks, person) ?? ahead() ?? aboutDay(meant, at, marks, person);
+  const reply = leadAtOnce(meant, at, marks) ?? reminder(question, at.today) ?? aboutSurprises(meant, at) ?? aboutDayToCome(meant, at, marks, person) ?? ahead() ?? aboutDay(meant, at, marks, person);
   if (reply) return { meant, matches: { kind: 'nothing' }, reply };
   const matches = await answer(at.found, meant, undefined, Infinity, 30, at.today, marks);
   const said_ = lead(matches, meant, at, marks);

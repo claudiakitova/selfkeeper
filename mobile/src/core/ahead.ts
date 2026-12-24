@@ -174,6 +174,12 @@ function valuesOf(life: LifeRead, files: FilesRead, what: What, chats: number | 
   return { from, list: Array.from({ length: until - from + 1 }, (_, i) => found.get(from + i) ?? (what === 'steps' ? null : 0)) };
 }
 
+/** One kind as a number a month, from its first month to its last whole one, null where it isn't known (surprise.ts). */
+export function byMonth(life: LifeRead, files: FilesRead, what: What, today: string): Map<string, number | null> | null {
+  const values = valuesOf(life, files, what, wholeMonth(life, today), today);
+  return values && new Map(values.list.map((n, i) => [monthOf(values.from + i), n]));
+}
+
 /** The last `n` numbers up to `i`, or null when one isn't known. */
 function lately(list: (number | null)[], i: number, n: number): number[] | null {
   if (i - n + 1 < 0) return null;

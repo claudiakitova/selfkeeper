@@ -51,8 +51,8 @@ export function ReplyCard({ reply, lang, tell }: { reply: Exclude<Reply, { kind:
       </>
     );
   }
-  // about Selfkeeper itself: its first sentence large, the rest as text
-  const [first, more] = reply.from === 'app' ? (/^(.+?[.!?])\s+(.+)$/su.exec(reply.say)?.slice(1) ?? [reply.say, '']) : [reply.say, ''];
+  // about Selfkeeper itself, or a story of a few sentences: the first large, the rest as text
+  const [first, more] = reply.from === 'app' || reply.apart ? (/^(.+?[.!?])\s+(.+)$/su.exec(reply.say)?.slice(1) ?? [reply.say, '']) : [reply.say, ''];
   return (
     <>
       <Card>
@@ -71,6 +71,7 @@ export function ReplyCard({ reply, lang, tell }: { reply: Exclude<Reply, { kind:
           </View>
         ) : null}
         {reply.urgent ? <Button title={lifeWords(lang, MODEL_NAME).urgent} icon="phone" onPress={() => goTo('/help')} /> : null}
+        {reply.see ? <Button title={say.see(reply.see)} icon="calendar" kind="quiet" onPress={() => goTo(`/month/${reply.see}`)} /> : null}
         {reply.open ? <Button title={say.open[reply.open]} icon={PAGES[reply.open][1]} kind="quiet" onPress={() => goTo(PAGES[reply.open!][0])} /> : null}
         {reply.plan ? <Button title={say.plan} icon="note" kind="quiet" onPress={() => goTo({ pathname: '/note', params: { date: reply.plan, ...(reply.planned ? { title: reply.planned } : {}) } })} /> : null}
         {reply.day ? <Button title={say.openDay} icon="calendar" kind="quiet" onPress={() => goTo({ pathname: '/day/[day]', params: { day: reply.day! } })} /> : null}

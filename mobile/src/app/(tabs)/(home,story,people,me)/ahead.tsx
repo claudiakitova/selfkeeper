@@ -13,7 +13,9 @@ import {
   lookAhead, lowWords, NEEDED, outOfTen, soFar, stayed, stayedWords, WITHOUT_IT, yearAhead, yearShown, yearsToShow, type Ahead, type Fair, type Guess, type What,
 } from '../../../core/ahead.ts';
 import { MONTH_NAMES, SHORT, monthTitle, thousands, when } from '../../../core/dates.ts';
+import type { Life } from '../../../core/life.ts';
 import { mineKey } from '../../../core/mine.ts';
+import { lately, muchWords, underIt, type Surprise } from '../../../core/surprise.ts';
 import { goTo } from '../../../ui/go';
 import { Button, Card, Icon, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
@@ -30,6 +32,7 @@ export default function MyYearAhead() {
   const year = chosen ?? yearShown(mine, day);
   const years = yearsToShow(mine, day);
   const kept = useMemo(() => keptFor(mine, year), [mine, year]);
+  const unseen = useMemo(() => (life ? lately(life, files, mine, day) : []), [life, files, mine, day]);
   const [fresh, setFresh] = useState<Ahead | null>(null);
   useEffect(() => {
     if (!life || kept) return undefined;
@@ -53,6 +56,7 @@ export default function MyYearAhead() {
           </T>
           <Button title="Add to my digital self" icon="download" onPress={() => goTo('/more')} />
         </Card>
+        <Unseen months={unseen} people={life.people} />
       </Screen>
     );
   }
@@ -159,6 +163,8 @@ export default function MyYearAhead() {
         </Card>
       ))}
 
+      <Unseen months={unseen} people={life.people} />
+
       <Fold icon="info" tint="plain" title="How it guesses" detail="Plain counting, on this phone">
         <T kind="small" soft>
           It goes back to earlier months of my life and makes the same guess, knowing only what came before. Then it counts how often it was right. A guess that was seldom right isn&apos;t shown.
@@ -182,6 +188,33 @@ export default function MyYearAhead() {
         )
       ) : null}
     </Screen>
+  );
+}
+
+/** The months that broke my habits, each with what it was, when my data says it, or a place to write it down. */
+function Unseen({ months, people }: { months: Surprise[]; people: Life['people'] }) {
+  if (!months.length) return null;
+  return (
+    <>
+      <Section>{"What it didn't see coming"}</Section>
+      {months.map((one) => {
+        const known = one.places.length || one.note || one.who;
+        return (
+          <Card key={one.month}>
+            <View accessible style={{ gap: 5 }}>
+              <T kind="small" style={{ fontWeight: '600' }}>{monthTitle(one.month)}</T>
+              <Big>{muchWords(one.much[0])}</Big>
+              <T>{underIt(one, people)}</T>
+            </View>
+            {known ? (
+              <Button title="See that month" icon="calendar" kind="quiet" onPress={() => goTo(`/month/${one.month}`)} />
+            ) : (
+              <Button title="What was that?" icon="note" kind="quiet" onPress={() => goTo({ pathname: '/note', params: { date: one.month } })} />
+            )}
+          </Card>
+        );
+      })}
+    </>
   );
 }
 

@@ -358,7 +358,7 @@ function lowMonths(life: Life): Set<string> {
 }
 
 /** Words of a hard time: a memory with one never leads when there is another. */
-const HEAVY = /(?<!\p{L})(?:died|death|funeral|hospital|cancer|miscarriage|divorce|suicid\p{L}*|умер(?:ла|ли)?|смерт\p{L}*|похорон\p{L}*|больниц\p{L}*|развод\p{L}*)(?!\p{L})/iu;
+export const HEAVY = /(?<!\p{L})(?:died|death|funeral|hospital|cancer|miscarriage|divorce|suicid\p{L}*|умер(?:ла|ли)?|смерт\p{L}*|похорон\p{L}*|больниц\p{L}*|развод\p{L}*)(?!\p{L})/iu;
 const heavy = (life: Life, card: MemoryCard) => lowMonths(life).has(card.month) || HEAVY.test(`${card.title} ${card.theirs} ${card.body}`);
 
 /** The order memories lead in: this exact day first, then my own words, then a talk, then where I was and photos (away
