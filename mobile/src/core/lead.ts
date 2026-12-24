@@ -34,7 +34,7 @@ import { aboutLiving, atOnce, known, type Titles, type Told } from './known.ts';
 import { isEveryday, namedPlainly } from './meant.ts';
 import { mentions, shortName } from './person.ts';
 import { askedOfMe, canSay, formsOf, them } from './whose.ts';
-import type { Surprise } from './surprise.ts';
+import type { Held, Surprise } from './surprise.ts';
 import * as ru from './words.ts';
 
 /** What the lead needs besides the answer: the lines of my life (with my own words among them), what I typed, today,
@@ -74,6 +74,8 @@ export type LeadLife = {
   came?: () => KeptSoFar | null;
   /** the months my digital self didn't see coming, of these months or of all (surprise.ts) */
   surprised?: (from?: string, until?: string) => Surprise[];
+  /** one month held against the year before it */
+  heldUp?: (month: string) => Held;
   /** an Android phone, for the words about its backup (theapp.ts) */
   android?: boolean;
   /** everything Selfkeeper has read, a line for each kind (me.ts: keptKinds) */

@@ -875,39 +875,43 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
 }
 
 /** The questions about what comes next that there is something to answer with, the whole year first. */
-export function futureQuestions(ahead: Ahead, russian = false): string[] {
+export function futureQuestions(ahead: Ahead, russian = false, unseen = false): string[] {
   const people = ahead.stay?.people ?? [];
-  if (ahead.guesses.length + people.length < 3) return [];
+  // what it didn't see coming: with photos alone this is the best it has to say, so then it comes first
+  const missed = unseen ? [russian ? 'Что было неожиданным?' : "What didn't you see coming?"] : [];
+  if (ahead.guesses.length + people.length < 3) return missed;
   const month = Number(ahead.month.slice(5, 7)) - 1;
   return [
+    ...(ahead.from ? [] : missed),
     russian ? `Каким будет мой ${ahead.year}?` : `What will my ${ahead.year} be like?`,
     russian ? 'Предскажи что-нибудь обо мне' : 'Predict something about me',
     ...(people.length > 2 ? [russian ? `Кому я буду писать в ${ahead.year} году?` : `Who will I still be writing to in ${ahead.year}?`] : []),
     ...(ahead.guesses.filter((g) => monthly(g) && g.at === ahead.month).length > 1 ? [russian ? `Каким будет ${ru.MONTHS[month]}?` : `What will ${MONTH_NAMES[month]} be like?`] : []),
     ...(people.some(({ chance }) => chance < 0.65) ? [russian ? 'С кем я теряю связь?' : 'Who am I losing touch with?'] : []),
+    ...(ahead.from ? missed : []),
     ...(ahead.guesses.some((g) => g.kind === 'year' && g.what === 'photos') ? [russian ? `Сколько фото я сниму в ${ahead.year}?` : `How many photos will I take in ${ahead.year}?`] : []),
   ];
 }
 
 /** What to ask after a guess, two at most, in the question's language: the same again when I asked for one guess, then
  * the questions about what comes next that I haven't asked yet. */
-export function afterGuess(question: string, ahead: Ahead, today: string, asked: string[]): string[] {
+export function afterGuess(question: string, ahead: Ahead, today: string, asked: string[], unseen = false): string[] {
   const ofYear = (one: string) => !asksOneGuess(one, today) && asksAhead(plainly(one), yearMeant(plainly(one), today), today);
   const done = new Set(asked.map(plainly));
   const one = asksOneGuess(question, today);
-  const others = futureQuestions(ahead, ru.isCyrillic(question))
+  const others = futureQuestions(ahead, ru.isCyrillic(question), unseen)
     .filter((each) => !done.has(plainly(each)) && !(one && asksOneGuess(each, today)) && !(ofYear(each) && asked.some(ofYear))); // the year asked in other words says the same
   return [...(one ? [question] : []), ...others].slice(0, 2);
 }
 
 /** One of them to offer under the field: another each time I open the app (`turn`). */
-export function futureQuestion(ahead: Ahead, turn = 0): string | null {
-  const all = futureQuestions(ahead);
+export function futureQuestion(ahead: Ahead, turn = 0, unseen = false): string | null {
+  const all = futureQuestions(ahead, false, unseen);
   return all.length ? all[turn % all.length] : null;
 }
 
 /** Today's questions with one about what comes next as the last of three: the app is for that as well as for what was. */
-export function withAhead(questions: string[], ahead: Ahead, turn = 0): string[] {
-  const next = futureQuestion(ahead, turn);
+export function withAhead(questions: string[], ahead: Ahead, turn = 0, unseen = false): string[] {
+  const next = futureQuestion(ahead, turn, unseen);
   return next ? [...questions.slice(0, 2), next] : questions;
 }

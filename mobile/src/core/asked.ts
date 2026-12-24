@@ -20,7 +20,7 @@ import { marksOf, ownRecords, withOwn } from './mywords.ts';
 import { askLife } from './questions.ts';
 import type { FileLife } from './readers.ts';
 import { myMessages, wroteToMe, wroteToThem } from './said.ts';
-import { aboutSurprises, surprises } from './surprise.ts';
+import { aboutSurprises, holdUp, surprises } from './surprise.ts';
 import { aboutDay, aboutDayToCome, notThatDay, reminder, saysDay, thatDay } from './theday.ts';
 import { cutOff, upcoming } from './today.ts';
 import type { Pair } from './twin.ts';
@@ -103,6 +103,7 @@ export function lifeToAsk({ life, files, notes, mine, today, name, records, pair
     days: () => daysWithSomething(life, files, today, mine),
     birthday: (who) => birthdayTold(records, who, records.filter(({ kind }) => kind === 'chat')),
     surprised: (from, until) => surprises(life, files, mine, guessFrom, from, until),
+    heldUp: (month) => holdUp(life, files, mine, guessFrom, month),
     found: withOwn(records, own),
     mine,
     today,

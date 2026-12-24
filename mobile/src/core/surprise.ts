@@ -8,7 +8,7 @@
 
 import { byMonth, called } from './ahead.ts';
 import { inRussian } from './ask.ts';
-import { joined, monthTitle, thousands } from './dates.ts';
+import { MONTH_NAMES, joined, monthTitle, thousands } from './dates.ts';
 import { hurts } from './gentle.ts';
 import type { Life, MonthView } from './life.ts';
 import type { LeadLife, Reply } from './lead.ts';
@@ -84,6 +84,20 @@ function whoWith(life: LifeRead, month: string): string | null {
   const all = more.reduce((sum, [, n]) => sum + n, 0);
   const most = more.sort((a, b) => b[1] - a[1])[0];
   return most && most[1] >= all / 2 ? most[0] : null;
+}
+
+/** One month held against the year before it: what there was so much more of, "usual" when nothing stood out, "unknown" when
+ * there isn't a whole year before it to hold it against, and null for a month that may have been a hard one. */
+export type Held = Surprise | 'usual' | 'unknown' | null;
+export function holdUp(life: LifeRead, files: FilesRead, mine: Mine, today: string, month: string): Held {
+  if (hardMonth(life, files, mine, month)) return null;
+  const [found] = surprises(life, files, mine, today, month, month);
+  if (found) return found;
+  const known = (['photos', 'sent', 'steps'] as const).some((what) => {
+    const values = byMonth(life, files, what, today);
+    return Array.from({ length: BEFORE + 1 }, (_, i) => values?.get(monthOf(ord(month) - i))).every((n) => typeof n === 'number');
+  });
+  return known ? 'usual' : 'unknown';
 }
 
 /** The surprising months from `from` to `until` (both months), the most surprising first. */
@@ -166,37 +180,65 @@ function toldInRussian(one: Surprise, people: Life['people']): string {
 
 // ---------- the question ----------
 
-/** "What surprised you about my 2026?", "What didn't you see coming?", "What was my most unusual month?" */
+/** "What surprised you about my 2026?", "What didn't you see coming?", "What was my most unusual month?", "Was May like me?" */
 const ASKS = new RegExp(
   [
     String.raw`\bsurpris(?:ed|es|ing)\b|\bsurprise (?:you|my digital self)\b`,
     String.raw`\b(?:didn't|did not|couldn't|could not|did you not|never) (?:you |it |my digital self )?(?:see|saw|expect|predict|foresee|guess)\b`,
+    String.raw`\b(?:did|could) (?:you|it|my digital self) not (?:see|expect|predict|foresee|guess)\b`,
     String.raw`\b(?:unusual|unexpected|out of the ordinary|unlike me)\b`,
+    String.raw`\b(?:not|wasn't|weren't) (?:really )?(?:like|typical (?:for|of)) (?:me|myself)\b`,
     String.raw`\b(?:habits?)\b.*\b(?:change|break|broken)\b|\bbreak my habits?\b`,
-    String.raw`удивил|(?<![а-я])не (?:ожидал|ждал|предвидел|предсказал|угадал)|необычн|неожиданн`,
+    String.raw`удивил|(?<![а-я])не (?:ожидал|ждал|предвидел|предсказал|угадал)|необычн|неожиданн|(?<![а-я])не похож[аеи]? на (?:меня|себя)`,
   ].join('|'),
   'u',
 );
+/** "Was May like me?", only with a month in it. */
+const LIKE_ME = /\b(?:was|is) (?:my |last )?\p{L}+(?: (?:19|20)\d\d)? (?:really )?(?:like|typical (?:for|of)) me\b|(?<![а-я])похож[аеи]? (?:ли )?.*на меня/u;
 /** All the words such a question is made of, "ё" as "е". With another in it ("what surprised you about Leo") it asks
  * something else, and goes on to the search. */
 const ONLY = new Set(
-  `a about all and any anything at been break broken by change changed coming could couldn did didn digital do ever expect expected for foresee from guess guessed habit habits
+  `a about all and any anything aren at been break broken by change changed coming could couldn did didn digital do ever expect expected for foresee from guess guessed habit habits
 has have i in is it last lately life like me month months most my near never not of on one ones ordinary out past predict predicted really recently s saw see self so something surprise surprised
-surprises surprising t tell that the there these thing things this time to unexpected unlike unusual us was were what when which with year years you your
+surprises surprising t tell that the there these thing things this time to typical unexpected unlike unusual us was wasn were weren what when which with year years you your myself
 а был была были было в во год года году годы для ждал ждала ждали жизни за и или как какие какой когда мне моем моей мой моя месяц месяца месяце месяцы меня мои моего
-не необычная необычного необычное необычной необычный необычным необычных неожиданного неожиданное неожиданный неожиданным ничего ожидал ожидала ожидали о об обо последнее последние последний
-прошлом предвидел предвидела предсказал предсказала самым самое самый самая со тебя ты угадал угадала удивил удивила удивили удивило удивительного чего что чем это этом`.split(/\s+/),
+не необычная необычного необычное необычной необычный необычным необычных неожиданного неожиданное неожиданный неожиданным ничего ли на не похож похожа похоже похожи себя себе ожидал ожидала ожидали о об обо последнее последние последний
+прошлом прошлый предвидел предвидела предсказал предсказала самым самое самый самая со тебя ты угадал угадала удивил удивила удивили удивило удивительного чего что чем это этом я`.split(/\s+/),
 );
 
-/** Whether a question is about what my digital self didn't see coming, and of which year: "" for none named. */
+/** Which month a word names, 0 to 11, or -1. */
+const monthNamed = (word: string): number => {
+  for (const names of [MONTH_NAMES.map((name) => name.toLowerCase()), ru.MONTHS, ru.OF_MONTHS, ru.IN_MONTHS]) if (names.includes(word)) return names.indexOf(word);
+  return -1;
+};
+
+/** Whether a question is about what my digital self didn't see coming, and of which time: "2025" for a year, "2026-05" for
+ * one month, "" for none named. A month without a year is the latest one that is over. */
 export function asksSurprise(question: string, today: string): string | null {
   const q = question.toLowerCase().replace(/[’‘]/g, "'").replace(/ё/gu, 'е');
-  if (!ASKS.test(q) || !(q.match(/[\p{L}\p{N}]+/gu) ?? []).every((word) => ONLY.has(word) || /^(?:19|20)\d\d$/.test(word))) return null;
-  const written = /(?<!\d)((?:19|20)\d\d)(?!\d)/.exec(q)?.[1];
-  if (written) return written;
-  if (/\bthis year\b|(?<![а-я])этом году/u.test(q)) return today.slice(0, 4);
-  if (/\blast year\b|прошлом году/u.test(q)) return String(Number(today.slice(0, 4)) - 1);
-  return '';
+  const all = q.match(/[\p{L}\p{N}]+/gu) ?? [];
+  const now = ord(today.slice(0, 7));
+  const named = all.map(monthNamed).filter((n) => n >= 0);
+  const before = /\blast month\b|прошл(?:ый|ом) месяце?(?![а-я])/u.test(q);
+  if (named.length > 1 || !(ASKS.test(q) || ((named.length || before) && LIKE_ME.test(q)))) return null;
+  if (!all.every((word) => ONLY.has(word) || monthNamed(word) >= 0 || /^(?:19|20)\d\d$/.test(word))) return null;
+  const year = /(?<!\d)((?:19|20)\d\d)(?!\d)/.exec(q)?.[1] ?? (/\bthis year\b|(?<![а-я])этом году/u.test(q) ? today.slice(0, 4) : /\blast year\b|прошлом году/u.test(q) ? String(Number(today.slice(0, 4)) - 1) : '');
+  if (named.length) return year ? monthOf(Number(year) * 12 + named[0]) : monthOf(now - 1 - ((now - 1 - named[0]) % 12));
+  return before ? monthOf(now - 1) : year;
+}
+
+/** One month asked about by name: whether it was like me, as far as numbers can tell. A month that may have been a hard one
+ * goes on to the search, which knows how to be careful with it. */
+function aboutMonth(month: string, at: LeadLife, russian: boolean): Reply | null {
+  const held = at.heldUp?.(month);
+  if (!held) return null;
+  const title = russian ? ru.monthLabel(ord(month)) : monthTitle(month);
+  if (held === 'unknown') return { kind: 'unknown', why: russian ? `Не могу сказать, каким был ${title}: для этого нужен целый год фото, сообщений или шагов до него.` : `I can't tell about ${title}. That takes a whole year of photos, messages or steps before it.`, rest: [], sure: true };
+  const people = at.people as unknown as Life['people'];
+  const say = held === 'usual'
+    ? russian ? `${title[0].toUpperCase()}${title.slice(1)}: фото, сообщений и шагов было не намного больше, чем за месяцы до него.` : `I didn't have many more photos, messages or steps in ${title} than in the months before it.`
+    : russian ? `${title[0].toUpperCase()}${title.slice(1)} не похож на месяцы до него. ${toldInRussian(held, people)}` : `${title} wasn't like me. ${told(held, people)}`;
+  return { kind: 'answer', say, from: 'counted', lines: [], rest: [], sure: true, apart: true, see: month };
 }
 
 /** What it didn't see coming, as Ask says it: the most surprising month of the year asked about, or of the last twelve
@@ -206,6 +248,7 @@ export function aboutSurprises(question: string, at: LeadLife): Reply | null {
   const year = asksSurprise(question, at.today);
   if (year === null || !at.surprised) return null;
   const russian = inRussian(question);
+  if (year.length > 4) return aboutMonth(year, at, russian);
   const now = ord(from.slice(0, 7));
   // "my most unusual month" is of all my life
   const ever = /\bmost\b|\bever\b|самым? |самое /u.test(question.toLowerCase());

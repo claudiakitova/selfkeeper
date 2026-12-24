@@ -12,6 +12,7 @@ import { withAhead } from '../../core/future.ts';
 import type { Life } from '../../core/life.ts';
 import type { Mine } from '../../core/mine.ts';
 import { todaysQuestions } from '../../core/offer.ts';
+import { surprises } from '../../core/surprise.ts';
 import { marksOf } from '../../core/thisday.ts';
 import { listenLanguage } from '../../data/speech';
 import { goTo } from '../go';
@@ -31,7 +32,11 @@ function useQuestions(): string[] {
     const wait = setTimeout(() => {
       // a line typed on Me changes `mine`; the questions stay as they are unless a mark of mine changed
       const same = kept && kept.life === life && kept.day === day && kept.opens === opens && marksOf(kept.mine) === marksOf(mine);
-      if (!kept || !same) kept = { life, day, mine, opens, questions: withAhead(todaysQuestions({ life, files, notes, mine, today: day }), lookAhead(life, files, mine, guessingDay(day, source === 'sample', life.people), ends), opens) };
+      if (!kept || !same) {
+        const from = guessingDay(day, source === 'sample', life.people);
+        const unseen = surprises(life, files, mine, from).length > 0;
+        kept = { life, day, mine, opens, questions: withAhead(todaysQuestions({ life, files, notes, mine, today: day }), lookAhead(life, files, mine, from, ends), opens, unseen) };
+      }
       setQuestions(kept.questions);
     }, 0);
     return () => clearTimeout(wait);
