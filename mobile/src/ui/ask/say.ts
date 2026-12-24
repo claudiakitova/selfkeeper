@@ -7,8 +7,10 @@ import {
   careHidden,
   FROM_MY_NUMBERS as NUMBERS,
   inRussian,
+  monthNumber,
   nextQuestions as askNext,
   rank,
+  timesIn,
   type Answer,
   type Entry,
   type Marks,
@@ -89,14 +91,17 @@ export function nextQuestions(lang: Lang, time: string): [question: string, abou
  * for it that this answer didn't already show, and never the question just asked. With my marks (phone-only), never
  * about a year or month I handle with care that my question didn't name.
  */
-export function followUps(found: Entry[], asked: { question: string; result: Answer | null; writing: boolean }, marks?: Marks): string[] {
+export function followUps(found: Entry[], asked: { question: string; result: Answer | null; writing: boolean }, marks?: Marks, today?: string): string[] {
   const { result } = asked;
   if (!result || result.kind === 'nothing' || asked.writing) return [];
   const shown = result.kind === 'written' ? result.sources : result.top;
   const anchor = shown.find((entry) => /^\d{4}(-\d{2})?/.test(entry.day));
   if (!anchor) return [];
   if (marks && careHidden(marks, asked.question)?.(anchor)) return [];
-  const time = anchor.day.length >= 7 ? anchor.day.slice(0, 7) : anchor.day.slice(0, 4);
+  // asked about a whole year, the count of its January is only the first of twelve: the year goes on, not the month
+  const month = anchor.day.length === 7 ? monthNumber(anchor.day) : null;
+  const wholeYear = month !== null && timesIn(asked.question, today).times.some(([, first, last]) => last - first >= 11 && first <= month && month <= last);
+  const time = anchor.day.slice(0, wholeYear ? 4 : 7);
   const inTime = (entry: Entry) => entry.day.startsWith(time);
   const seen = new Set(result.kind === 'written' ? result.records : result.records.concat(result.top));
   const fit = {
@@ -104,7 +109,9 @@ export function followUps(found: Entry[], asked: { question: string; result: Ans
     mood: (entry: Entry) => inTime(entry) && (entry.kind === 'mood' || entry.kind === 'diary'),
     people: (entry: Entry) => inTime(entry) && (entry.kind === 'messages' || entry.kind === 'person'),
   };
-  const candidates = nextQuestions(langOf(asked.question), time).map(([question, about]): [string, (entry: Entry) => boolean] => [question, fit[about]]);
+  const candidates = nextQuestions(langOf(asked.question), time)
+    .filter(([, about]) => !(wholeYear && about !== 'else' && fit[about](anchor))) // that is what I asked
+    .map(([question, about]): [string, (entry: Entry) => boolean] => [question, fit[about]]);
   const out: string[] = [];
   for (const [question, fits] of candidates) {
     if (out.length === 2) break;

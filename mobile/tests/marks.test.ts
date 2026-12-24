@@ -111,6 +111,16 @@ test('the questions to try never name someone I keep out, nor a time in care', (
   assert.ok(!examples(life, undefined, found, trips).includes('When did I go to Tokyo?'));
 });
 
+test('after a question about a whole year the next ones are about that year, not about its January', async () => {
+  const next = async (question: string) => followUps(found, { question, result: await ask(question), writing: false }, undefined, today);
+  assert.deepEqual(await next('Who did I talk to in 2025?'), ['What else happened in 2025?', 'How did I feel in 2025?']);
+  assert.deepEqual(await next('С кем я общалась в 2025?'), ['Что ещё было в 2025 году?', 'Какое у меня было настроение в 2025 году?']);
+  assert.equal((await next('Did I sleep better in 2024 or 2025?'))[0], 'What else happened in 2024?');
+  // one month, and a trip on its day, stay what they are
+  assert.equal((await next('Who did I talk to in March 2021?'))[0], 'What else happened in March 2021?');
+  assert.equal((await next('How many trips did I take before 2023?'))[0], 'What else happened in July 2022?');
+});
+
 test('a time in care is never offered when I did not name it', async () => {
   const careDay = (entry: Entry) => entry.day.startsWith('2025-08') || entry.day.startsWith('2021');
   for (const question of ['what happened?', "what's the latest", 'what did I do recently?', 'where did I go on vacation last summer?']) {

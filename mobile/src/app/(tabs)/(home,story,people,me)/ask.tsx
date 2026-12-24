@@ -327,7 +327,7 @@ function AskPage() {
     }
     if (lastAsked && first?.kind === 'answer' && first.from === 'guess' && leadLife?.guessed) return afterGuess(lastAsked.question, leadLife.guessed(), today, asked.map((one) => one.question));
     if (!lastAsked || first?.kind === 'held' || first?.kind === 'help' || first?.kind === 'unknown' || (first?.kind === 'answer' && first.sure)) return [];
-    return followUps(found, lastAsked, marks);
+    return followUps(found, lastAsked, marks, today);
   }, [found, lastAsked, marks, leadLife, today, asked, tries]);
   // the screen is named for what the box does now
   const mode = drafting ? (writeFirst && !said.length ? 'first' : 'reply') : 'ask';
