@@ -165,6 +165,13 @@ const A_BIRTHDAY = /(?<!\p{L})(?:birthday|b-?day|hbd|turn(?:s|ed) \d+|party|cake
 /** The words of a line that is only the birthday's name: "Anna's birthday", "Grandpa's 90th", «День рождения мамы». */
 const ITS_NAME = /^(?:s|the|my|our|is|a|birthday|bday|b|day|turns|turned|today|\d+(?:st|nd|rd|th)?|день|рождения|др|юбилей|исполнилось|лет|год|года)$/iu;
 
+/** Whose birthday a line is about, also when it begins with the name: "Ben's birthday party on the roof". */
+const WHOSE = /\p{L}['’]s (?:\d+\p{L}* )?(?:birthday|b-?day|party|cake|\d+(?:st|nd|rd|th)(?!\p{L}))/iu;
+/** A greeting in a chat, whatever I am called in it: "Happy birthday, my love!". And one that is for someone else. */
+const GREETS = /(?<!\p{L})(?:happy (?:\S+ )?(?:birthday|b-?day)|hbd|с (?:\S+ )?дн(?:[её]м (?:\S+ )?рожден[иь]я|юх\p{L}*)|с др)(?!\p{L})/iu;
+const NOT_YOURS = /(?<!\p{L})(?:(?:to|for) (?:me|my|our|your|his|her|their)|(?:мо|тво|сво|ваш|наш|его|её|их)\p{L}* (?:мам|пап|мал|сест|брат|сын|доч|муж|жен|бабушк|дедушк|подруг|друг)\p{L}*)(?!\p{L})/iu;
+const greets = (text: string) => GREETS.test(text) && !NOT_YOURS.test(text);
+
 /** Everyone's names for the person a date is about: the ones in my chats and in my lines, and the family word. */
 function calledOf({ person, who }: Pick<Sure, 'person' | 'who'>, life: Life): string[] {
   const kin = [who, person].flatMap((name) => (name ? (kinOf(wordOf(name)) ?? []) : []));
@@ -186,9 +193,17 @@ function yearsBefore(known: Known, date: Sure): Time[] {
   const words = date.birthday ? calledOf(date, life) : tokens(date.text).filter((word) => !GENERAL.has(word));
   const named = namesOneOf(words);
   const parts = new Set(words.flatMap((word) => wordsIn(word)).map(casefold));
-  /** only the name of the day itself */
-  const only = (text: string) => text.length < 80 && wordsIn(text).flatMap((word) => word.split(/['’]/u)).every((word) => ITS_NAME.test(word) || parts.has(casefold(word)) || named(word));
-  const isAbout = ({ title, text }: Words) => named(text) || named(title) || (date.birthday && (A_BIRTHDAY.test(text) || A_BIRTHDAY.test(title)) && (own || !whoIn(`${title}. ${text}`).length));
+  /** only the name of the day itself, also with a name in another alphabet: «День рождения Анны» for Anna */
+  const only = (text: string) => {
+    if (text.length >= 80) return false;
+    const rest = wordsIn(text).flatMap((word) => word.split(/['’]/u)).filter((word) => !ITS_NAME.test(word) && !parts.has(casefold(word)) && !named(word));
+    return !rest.length || (rest.length === 1 && date.birthday === true && /^\p{Lu}/u.test(rest[0]) && A_BIRTHDAY.test(text));
+  };
+  const isAbout = ({ title, text }: Words) => {
+    if (named(text) || named(title)) return true;
+    const all = `${title}. ${text}`;
+    return date.birthday === true && A_BIRTHDAY.test(all) && !WHOSE.test(all) && (own || !whoIn(all).length);
+  };
   const talk = date.birthday && date.person && !own ? talkWith(files, date.person) : SILENCE;
   const who = date.person ? shortName({ name: date.person, group: false }, life.people) : (date.who ?? '');
   const kin = kinOf(wordOf(date.who ?? date.person ?? ''));
@@ -204,14 +219,17 @@ function yearsBefore(known: Known, date: Sure): Time[] {
         if (near !== 0 && one.kind === 'calendar') continue;
         const about = isAbout(one);
         const text = near === 0 || about ? told(one) : '';
-        if (text && !only(text)) lines.push(found(one, text, about, near === 0 ? 0 : -0.5));
+        // what I wrote on my own birthday is how it went, whatever it is about
+        const mineToo = own && !about && one.kind !== 'calendar';
+        if (text && !only(text)) lines.push(found(one, text, about || mineToo, (near === 0 ? 0 : -0.5) - (mineToo ? 1.5 : 0)));
       }
     }
     // my greeting on the day or the day after, and how they thanked me
     const both = [day, addDays(day, 1)].flatMap((at) => (inCare(mine, at) ? [] : (talk.get(at) ?? [])));
     const greeting = both.find((one) => {
-      const to = one.mine ? greeted(clean(one.text)) : null;
-      return !!to && !(to.name && kinOf(to.name) && kinOf(to.name) !== kin);
+      if (!one.mine || !greets(one.text)) return false;
+      const to = kinOf(greeted(clean(one.text))?.name ?? '');
+      return !to || to === kin;
     });
     if (greeting) {
       const from = `I wrote to ${who}`;
@@ -233,7 +251,7 @@ function greetedMe({ life, files, mine }: Known, day: string): Found[] {
   if (!all) {
     all = new Map();
     const add = (at: string, person: string, text: string) => {
-      if (!/birthday|bday|b-day|hbd|рожден|днюх/iu.test(text) || !greeted(clean(text))) return;
+      if (!greets(text)) return;
       const list = all!.get(at);
       if (list) list.push({ person, text });
       else all!.set(at, [{ person, text }]);

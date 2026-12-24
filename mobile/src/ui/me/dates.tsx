@@ -11,7 +11,7 @@ import { count, span, when } from '../../core/dates.ts';
 import type { Memory, Then } from '../../core/lasttime.ts';
 import type { Life } from '../../core/life.ts';
 import { shortName } from '../../core/person.ts';
-import { shorten, tripCover, tripPhotoIds } from '../../core/story.ts';
+import { shorten, tripCover } from '../../core/story.ts';
 import { goTo } from '../go';
 import { Avatar, Button, DateBadge, Group, Icon, IconTile, T, Thumb, type IconName } from '../kit';
 import { useLife } from '../LifeContext';
@@ -62,6 +62,7 @@ export function Dates({ dates: every, year, name, memories, before }: Dated) {
       {dates.map((date, i) => {
         const on = open === date.key;
         const memory = memories.get(date.key);
+        const times = on ? before(date) : [];
         return (
           <View key={date.key} style={{ borderBottomWidth: i === dates.length - 1 && !folds ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line }}>
             <Pressable
@@ -78,7 +79,7 @@ export function Dates({ dates: every, year, name, memories, before }: Dated) {
             {on ? (
               <View style={styles.more}>
                 {date.why ? <T kind="small" soft>{date.why}</T> : null}
-                {before(date).map((then) => <Before key={then.day} then={then} known={date.why} />)}
+                {times.length ? <View style={styles.times}>{times.map((then) => <Before key={then.day} then={then} known={date.why} />)}</View> : null}
                 {date.plan ? (
                   <Button title="Change my plan" icon="note" kind="outline" onPress={() => goTo({ pathname: '/note', params: { id: date.note! } })} />
                 ) : (
@@ -169,5 +170,6 @@ const styles = StyleSheet.create({
   date: { width: 48 },
   words: { flexGrow: 1, flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: SIZE },
   more: { paddingHorizontal: 16, paddingBottom: 14, gap: 10 },
+  times: { gap: 14, paddingBottom: 6 },
   all: { minHeight: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 14 },
 });
