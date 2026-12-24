@@ -307,11 +307,12 @@ HINTS = {stem(word): kinds for group, kinds in (  # everyday words that say whic
 # "What happened", "what's new" and "what have I been up to" ask for nothing in particular: they are taken out too, and
 # such a question is answered with the latest records (latest).
 HINT_PHRASES = [(re.compile(pattern), kinds) for pattern, kinds in (
-    (r"\bwhere\s+(?:was|were)\s+i\b|\bwas\s+i\s+in\b|\bbeen\s+to\b", ("trip",)),
+    (r"\bwhere\s+(?:was|were)\s+i\b|\bwas\s+i\s+in\b(?!\s+(?:the\s+|early\s+|late\s+)?(?:(?:19|20)\d{2}|january|february|march|april|may|june|july|august|september|october|november|december|spring|summer|fall|autumn|winter)\b)"
+     r"|\bbeen\s+to\b", ("trip",)),
     (r"\b(?:wrote|write|written|jotted)\s+down\b", ("my note", "Keep note")),
     (r"\b(?:show|tell|give)\s+me\b|\bgoing\s+on\b", ()),
     (r"\bwhat\s*(?:['’]?s|\s+is)\s+new\b|\banything\s+new\b|\bwhat\s+happened\b|\bup\s+to\b|(?<!\w)что\s+нового(?!\w)", ()),
-    (r"(?<!\w)где\s+(?:же\s+)?(?:я\s+)?был[аи]?(?:\s+я)?(?!\w)|(?<!\w)был[аи]?\s+(?:ли\s+)?(?:я\s+)?в(?!\w)", ("trip",)),
+    (r"(?<!\w)где\s+(?:же\s+)?(?:я\s+)?был[аи]?(?:\s+я)?(?!\w)|(?<!\w)был[аи]?\s+(?:ли\s+)?(?:я\s+)?в(?!\w)(?!\s+(?:19|20)\d{2}(?!\d))", ("trip",)),
     (r"(?<!\w)что\s+(?:случилось|произошло)(?!\w)|(?<!\w)чем\s+я\s+занимал(?:ась|ся)(?!\w)", ()),
 )]
 # "How many times" and "how often" count: the word "times" isn't searched (it would find the time tracker's months).

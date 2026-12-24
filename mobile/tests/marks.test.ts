@@ -71,11 +71,17 @@ test('how much I write with someone now and before: never "less" of someone who 
   const had = 'Did I talk to Grandpa more in 2021 or 2022?';
   assert.equal(said(await ask(had)), said(await ask(had, NO_MARKS)));
   assert.equal(said(await ask(had)), 'Grandpa and I wrote more in 2021: 172 messages, against 154 in 2022.');
+  // how often, and whether, as if it were today: the same. What we had is counted
+  for (const question of ['How often do I talk to Grandpa?', 'Do I still talk to Grandpa?', 'Did I talk to Grandpa this month?']) assert.equal(said(await ask(question)), gone, question);
+  assert.equal(said(await ask('How often did I talk to Grandpa in 2022?')), 'Grandpa and I wrote 154 messages in 2022, about 13 a month.');
+  assert.equal(said(await ask('How often did I talk to Grandpa?')), 'Grandpa and I wrote 821 messages from March 2020 to August 2025, about 12 a month.');
   // my chat with Daniel Ross ends in a file from June 2024, while the others go on
   const cut = { ...NO_MARKS, cut: (name: string) => name === 'Daniel Ross' };
   assert.equal(said(await ask('Did I talk to Daniel more in 2024 or 2025?', cut)), 'My copy of the chat with Daniel Ross ends in June 2024. In 2024 Daniel Ross and I wrote 26 messages to each other.');
   assert.equal(said(await ask('Did I talk to Daniel more in 2023 or 2024?', cut)), 'Daniel Ross and I wrote more in 2023: at least 49 messages, against 26 in 2024. My copy of the chat with Daniel Ross ends in June 2024.');
   assert.equal(said(await ask('Do I talk to Daniel less?', cut)), 'From July 2023 to June 2024 Daniel Ross and I wrote at least 51 messages to each other, and in the 12 months before that at least 47. My copy of the chat with Daniel Ross ends in June 2024.');
+  assert.equal(said(await ask('Did I talk to Daniel in 2025?', cut)), 'My copy of the chat with Daniel Ross ends in June 2024.');
+  assert.match(said(await ask('Do I still talk to Daniel?', cut)), /from July 2023 to June 2024.* My copy of the chat with Daniel Ross ends in June 2024\.$/);
 });
 
 test('who I wrote with most or least counts everyone: someone who has died, and someone I keep out of Today', async () => {

@@ -301,7 +301,13 @@ const W = '[\\p{L}\\p{N}_]';
  * and taken out of the question. "What happened", "what's new" and "what have I been up to" ask for nothing in
  * particular: they are taken out too, and such a question is answered with the latest records (latest). */
 const HINT_PHRASES: [RegExp, string[]][] = [
-  [new RegExp(`${B}where\\s+(?:was|were)\\s+i${E}|${B}was\\s+i\\s+in${E}|${B}been\\s+to${E}`, 'gu'), ['trip']],
+  [
+    new RegExp(
+      `${B}where\\s+(?:was|were)\\s+i${E}|${B}was\\s+i\\s+in${E}(?!\\s+(?:the\\s+|early\\s+|late\\s+)?(?:(?:19|20)[0-9]{2}|january|february|march|april|may|june|july|august|september|october|november|december|spring|summer|fall|autumn|winter)${E})|${B}been\\s+to${E}`,
+      'gu',
+    ),
+    ['trip'],
+  ],
   [new RegExp(`${B}(?:wrote|write|written|jotted)\\s+down${E}`, 'gu'), ['my note', 'Keep note']],
   [new RegExp(`${B}(?:show|tell|give)\\s+me${E}|${B}going\\s+on${E}`, 'gu'), []],
   [
@@ -312,7 +318,7 @@ const HINT_PHRASES: [RegExp, string[]][] = [
     [],
   ],
   [
-    new RegExp(`(?<!${W})где\\s+(?:же\\s+)?(?:я\\s+)?был[аи]?(?:\\s+я)?(?!${W})|(?<!${W})был[аи]?\\s+(?:ли\\s+)?(?:я\\s+)?в(?!${W})`, 'gu'),
+    new RegExp(`(?<!${W})где\\s+(?:же\\s+)?(?:я\\s+)?был[аи]?(?:\\s+я)?(?!${W})|(?<!${W})был[аи]?\\s+(?:ли\\s+)?(?:я\\s+)?в(?!${W})(?!\\s+(?:19|20)[0-9]{2}(?![0-9]))`, 'gu'),
     ['trip'],
   ],
   [new RegExp(`(?<!${W})что\\s+(?:случилось|произошло)(?!${W})|(?<!${W})чем\\s+я\\s+занимал(?:ась|ся)(?!${W})`, 'gu'), []],

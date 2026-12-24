@@ -530,9 +530,15 @@ const WROTE = /\bwhat\s+(?:did|does|has)\s+.+\s+(?:write|written|say|said|tell|t
 
 const I_WROTE = /\bwhat\s+(?:did|have)\s+I\s+(?:last\s+)?(?:write|written|say|said|tell|told|text|texted|send|sent|ask|asked|answer|answered|reply|replied)\b|(?<![\p{L}])что\s+я\s+(?:\p{L}+\s+){0,2}?(?:писал|написал|говорил|сказал|ответил|отвечал|спросил|спрашивал)а?(?![\p{L}])/iu;
 
-/** The one person a question is about, and whether it asks who they are, what they wrote me or what I wrote to them. */
-export function personAsked(name: string | null, given: string): { name: string; asks: 'who' | 'wrote' | 'mine' } | null {
+/** "What did Leo and I talk about", "what do I write about with Mom", «о чём мы говорили». */
+const TALKED_ABOUT =
+  /\bwhat\s+(?:did|do|have|had|were|are)\b.*\b(?:talk(?:ed|ing)?|chat(?:ted|ting)?|text(?:ed|ing)?|writ(?:e|ing|ten)|speak(?:ing)?|spoken|discuss(?:ed|ing)?)\b(?:\s+with\b.*)?\s+about\b|\bwhat\s+(?:did|do|have|had|were|are)\b.*\bdiscuss(?:ed|ing)?\b|(?<![\p{L}])о\s+ч[её]м\s.*(?<![\p{L}])(?:говор|общ[аи]|перепис|пис[аы]|пиш|болта|разговар)/iu;
+
+/** The one person a question is about, and whether it asks who they are, what they wrote me, what I wrote to them, or what we
+ * talked about. */
+export function personAsked(name: string | null, given: string): { name: string; asks: 'who' | 'wrote' | 'mine' | 'both' } | null {
   if (!name) return null;
+  if (TALKED_ABOUT.test(given)) return { name, asks: 'both' };
   if (I_WROTE.test(given)) return { name, asks: 'mine' };
   if (WROTE.test(given)) return { name, asks: 'wrote' };
   if (WHO_IS.test(given) && !/\b(?:best|bestie|лучш)/iu.test(given)) return { name, asks: 'who' };
@@ -571,6 +577,44 @@ function myWordsTo(life: LeadLife, name: string, russian: boolean, others: Entry
   const [last, ...more] = shown.slice(-4).reverse();
   const say = russian ? `${dateOf(last.day, true)}, мои слова (${name}): ${quoted(last.said, true)}` : `I wrote to ${name} on ${when(last.day)}: “${last.said}”`;
   return { kind: 'answer', say, from: 'chats', lines: more.map((one): Entry => ({ day: one.day, kind: 'chat', text: `Me to ${name}: “${one.said}”` })), rest };
+}
+
+const TELLING = 4; // a line with this many words of its own says something
+
+/** "What did Leo and I talk about in 2022?": the lines of ours that say the most, theirs and mine, from different days. They
+ * are quotes and not a summary: nothing here knows what a talk was about. */
+function talkedAbout(life: LeadLife, name: string, russian: boolean, others: Entry[], hide: Hide, times: Time[]): Reply {
+  const rest = others.filter((entry) => !(entry.kind === 'chat' && (entry.text.startsWith(`${name}: `) || entry.text.startsWith(`Me to ${name}: `))));
+  const then = (day: string) => !times.length || times.some(([, from, until]) => from <= monthNumber(day) && monthNumber(day) <= until);
+  type Line = { day: string; mine: boolean; said: string; says: number };
+  const lines: Line[] = [];
+  let left = false; // some of it is from a time in care
+  const add = (pair: Pair, mine: boolean) => {
+    const text = pair.said.trim();
+    const day = mine ? pair.day : theirDay(pair.day, pair.wrote).day;
+    if (pair.person !== name || !text || !then(day)) return;
+    if (hide?.(pair)) left = true;
+    else lines.push({ day, mine, said: text, says: Math.min(new Set(words(text)).size, 12) });
+  };
+  for (const pair of life.theirs ?? life.pairs) add(pair, false);
+  for (const pair of life.toThem?.() ?? []) add(pair, true);
+  if (!lines.length) {
+    if (left) return { kind: 'unknown', why: russian ? 'Это относится ко времени, к которому я отношусь бережно. Оно в «Моей истории».' : 'That is from a time I handle with care. It is in My story.', rest };
+    return { kind: 'unknown', why: russian ? `Наших слов ${times.length ? 'за это время ' : ''}на этом телефоне нет (${name}).` : `This phone has nothing ${firstOf(name)} and I wrote${times.length ? ' then' : ''}.`, rest };
+  }
+  const telling = lines.filter((one) => one.says >= TELLING && one.said.length <= 240);
+  const order = (telling.length ? telling : lines).sort((a, b) => b.says - a.says || (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
+  const chosen: Line[] = [];
+  for (const one of order) {
+    if (chosen.length === 4) break;
+    if (!chosen.some((had) => had.day === one.day || had.said.toLowerCase() === one.said.toLowerCase())) chosen.push(one);
+  }
+  const [top, ...more] = chosen;
+  const say = russian
+    ? `${dateOf(top.day, true)}, ${top.mine ? `мои слова (${name})` : name}: ${quoted(top.said, true)}`
+    : top.mine ? `I wrote to ${name} on ${when(top.day)}: “${top.said}”` : `${name} wrote to me on ${when(top.day)}: “${top.said}”`;
+  const asEntry = (one: Line): Entry => (one.mine ? { day: one.day, kind: 'chat', text: `Me to ${name}: “${one.said}”` } : asLine({ who: name, said: one.said, day: one.day }, russian));
+  return { kind: 'answer', say, from: 'chats', lines: more.sort((a, b) => (a.day < b.day ? 1 : -1)).map(asEntry), rest };
 }
 
 function personReply(life: LeadLife, marks: Marks, name: string, asks: 'who' | 'wrote', russian: boolean, others: Entry[], about: Set<string>[], hide: Hide, times: Time[]): Reply {
@@ -731,7 +775,7 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
     const theirName = new Set((plainly ?? '').split(' ').map((word) => stem(word.toLowerCase()))); // "Will" is not something Will said
     const about = look.filter((_, i) => !q.names[i]?.length && !theirName.has(q.own[i]) && !VAGUE.has(q.own[i]) && !SAYING.has(q.own[i]));
     const { times } = timesIn(given, life.today);
-    const reply = person.asks === 'mine' ? myWordsTo(life, person.name, russian, all, about, hide, times) : personReply(life, marks, person.name, person.asks, russian, all, about, hide, times);
+    const reply = person.asks === 'both' ? talkedAbout(life, person.name, russian, all, hide, times) : person.asks === 'mine' ? myWordsTo(life, person.name, russian, all, about, hide, times) : personReply(life, marks, person.name, person.asks, russian, all, about, hide, times);
     return reply.kind === 'answer' || reply.kind === 'unknown' ? { ...reply, rest: show(reply.rest), ...(reply.kind === 'answer' ? { lines: show(reply.lines) } : {}) } : reply;
   }
 

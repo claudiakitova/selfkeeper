@@ -223,6 +223,24 @@ test('what someone wrote me is answered in their words, with dates, newest first
   }
 });
 
+test('what we talked about is quoted: the lines that say the most, theirs or mine, from that time and never from one in care', async () => {
+  const at = { ...lifeWith(), toThem: () => [
+    { person: 'Leo Hart', said: 'ok', reply: '', day: '2022-03-20', wrote: '2022-03-20' },
+    { person: 'Leo Hart', said: 'Bring the blue lamp from the old kitchen, it will look good near the park window', reply: '', day: '2022-03-23', wrote: '2022-03-23' },
+    { person: 'Leo Hart', said: 'The landlord finally fixed the heating in the flat this morning', reply: '', day: '2023-01-10', wrote: '2023-01-10' },
+  ] };
+  for (const question of ['What did Leo and I talk about in 2022?', 'What did I talk about with Leo in 2022?', 'О чём мы с Лео говорили в 2022?']) {
+    const reply = await first(question, at);
+    assert.ok(reply.kind === 'answer' && reply.from === 'chats', question);
+    assert.match(reply.say, /Bring the blue lamp from the old kitchen/, question);
+    assert.ok(reply.lines.length <= 3 && reply.lines.every((entry) => entry.day.startsWith('2022') && !/: “ok”$/.test(entry.text)), question);
+  }
+  assert.equal(say(await first('What did Leo and I talk about in 2019?', at)), "I don't know yet. This phone has nothing Leo and I wrote then.");
+  const cared = { ...at, mine: withMine({}, mineKey.care('2022'), 'yes') };
+  assert.doesNotMatch(say(await first('What did Leo and I talk about?', cared)), /blue lamp/);
+  assert.match(say(await first('What did Leo and I talk about in 2022?', cared)), /blue lamp/); // the question names that time
+});
+
 // ---------- 5. my own words, in my language ----------
 
 test('what I typed in Russian is found by a Russian question and an English one, before step averages', async () => {

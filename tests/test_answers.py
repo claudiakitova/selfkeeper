@@ -676,6 +676,37 @@ class Answers(unittest.TestCase):
         for question, sentence in said.items():
             self.assertEqual(self.summary(question), sentence, question)
 
+    def test_whether_i_talked_to_someone_how_often_and_when_the_most(self):
+        said = {
+            "Did I talk to Leo in 2022?": "Yes, Leo Hart and I wrote 285 messages in 2022.",
+            "Did Leo write to me in 2022?": "Yes, Leo Hart and I wrote 285 messages in 2022; my data doesn't say who wrote how many.",
+            "Я общалась с Анной в 2022?": "Да, мы с Anna Berg написали друг другу 187 сообщений в 2022 году.",
+            "Did I talk to Daniel in 2025?": "No messages with Daniel Ross in 2025. Our last one here is from Jun 25, 2024.",
+            "How many messages with Leo in 2019?": "No messages with Leo Hart in 2019. Our first one here is from Mar 14, 2021.",
+            "Сколько сообщений с Daniel в 2025?": "Сообщений с Daniel Ross в 2025 году нет. Последнее здесь от 25 июня 2024.",
+            "Have I talked to Mom this month?": "My chats here start in January 2019 and end in August 2025, so I have none for December 2026.",
+            "Have I ever talked to Daniel?": "Yes, Daniel Ross and I wrote 181 messages from December 2020 to June 2024.",
+            "How often do I talk to Mom?": "Mom and I wrote 124 messages from September 2024 to August 2025, about 10 a month.",
+            "Как часто я пишу маме?": "Мы с мамой написали друг другу 124 сообщения с сентября 2024 по август 2025, примерно 10 в месяц.",
+            "How often did I talk to Grandpa in 2022?": "Grandpa and I wrote 154 messages in 2022, about 13 a month.",
+            "Do I still talk to Daniel?": "No messages with Daniel Ross from September 2024 to August 2025. Our last one here is from Jun 25, 2024.",
+            "Which month did I walk the most?": "I walked the most in April 2025: 9,514 steps a day on average. Then May 2024 (6,984) and January 2025 (6,802).",
+            "When did I sleep worst?": "I slept the least in May 2024: 5 h 46 min a night on average. Then April 2024 (6 h 34 min) and February 2024 (7 h 0 min).",
+            "Когда я больше всего ходила?": "Больше всего шагов в апреле 2025: в среднем 9 514 в день. Дальше май 2024 (6 984) и январь 2025 (6 802).",
+            "When did I take the most photos in 2025?": "I took the most photos in April 2025: 27.",
+            "How happy was I in 2024?": self.summary("Was I happy in 2024?"),
+        }
+        for question, sentence in said.items():
+            self.assertEqual(self.summary(question), sentence, question)
+        # «о чём» holds nothing against anything
+        for question in ("О чём мы с Анной говорили в 2022?", "О чём мы переписывались с Лео?"):
+            self.assertIsNone(self.summary(question), question)
+        # a day is not a month: the monthly lines don't know it
+        for question in ("Did I text Leo yesterday?", "Did I talk to Leo on May 3, 2022?", "Did I talk to Leo last week?"):
+            self.assertIsNone(self.summary(question), question)
+        self.assertEqual([answers.rate(n, months) for n, months in ((110, 11), (17, 12), (18, 12), (540, 12), (3650, 12), (50, 1))],
+                         [", about 10 a month", "", ", about 2 a month", ", about 1 a day", ", about 10 a day", ""])
+
     def test_this_summer_beside_last_summer(self):
         spans = lambda question, day=TODAY: ask.dates_in(question, day)[2]  # noqa: E731
         self.assertEqual(spans("Did I sleep better this summer than last summer?"), [("2026-06", "2026-08"), ("2025-06", "2025-08")])
