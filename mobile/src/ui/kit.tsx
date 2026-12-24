@@ -462,7 +462,9 @@ const ICONS = {
 } as const;
 export type IconName = keyof typeof ICONS;
 
-/** An icon from the phone's own set: SF Symbols on an iPhone, Material Symbols on Android and in a browser. */
+/** An icon from the phone's own set: SF Symbols on an iPhone, Material Symbols on Android and in a browser. VoiceOver and
+ * TalkBack pass it by: the words beside it say what it means, and its own name ("clock.arrow.circlepath") says nothing. A
+ * button that is only an icon has a label of its own. */
 export function Icon({ name, size = 17, color }: { name: IconName; size?: number; color?: string }) {
   const c = useColors();
   const icon = ICONS[name];
@@ -472,6 +474,8 @@ export function Icon({ name, size = 17, color }: { name: IconName; size?: number
       size={size}
       tintColor={color ?? c.ink}
       weight="semibold"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
       fallback={<View style={{ width: size, height: size }} />}
     />
   );
