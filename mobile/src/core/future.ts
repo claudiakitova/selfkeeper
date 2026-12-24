@@ -9,7 +9,7 @@
 import { aroundWords, called, COUNTED, fairWords, guessWords, likeWords, monthly, NEEDED, outOfTen, PHOTOS, stayedWords, yearAhead, type Ahead, type Guess, type Stays, type What } from './ahead.ts';
 import { afterToday, outOfTouch, type Entry, type Marks } from './ask.ts';
 import { betFor, monday, scoreWords } from './bets.ts';
-import { addDays, joined, MONTH_NAMES, monthTitle, thousands } from './dates.ts';
+import { addDays, count, joined, MONTH_NAMES, monthTitle, thousands } from './dates.ts';
 import { myBirthYear } from './known.ts';
 import type { LeadLife, Reply } from './lead.ts';
 import { namedPlainly } from './meant.ts';
@@ -133,11 +133,13 @@ const nextMonth = (month: string) => (month.endsWith('-12') ? `${Number(month.sl
 
 /** "What's on tomorrow?", «Что у меня на следующей неделе?»: every word is one of these, so nothing else is asked. */
 const ON_THEN = new Set(
-  `a after agenda am anything are at be calendar coming day do doing for going happening have i in is my next now of on our plan planned plans s schedule
+  `a after agenda am anything are at be calendar coming dates day do doing for going happening happens have i important in is my next now of on our plan planned plans s schedule
 something the there this to tomorrow up we week weekend what month ${MONTH_NAMES.join(' ').toLowerCase()}
 будет в выходные выходных есть завтра и как какие месяц месяце мои моих мы на неделе неделю нас планах планы по послезавтра следующая следующей следующем
 следующие следующих следующую следующий у меня что эта этих эти это этом этой эту ${ru.IN_MONTHS.join(' ')} ${ru.MONTHS.join(' ')}`.split(/\s+/),
 );
+/** "What dates are coming up?", "When is the next anniversary?", «Какие даты впереди?»: the ones that come every year. */
+const DATES = /\b(?:dates|anniversar(?:y|ies))\b.*\b(?:coming|upcoming|next|ahead|soon)\b|\b(?:coming|upcoming|next)\b.*\b(?:dates|anniversar(?:y|ies))\b|(?<![а-яё])(?:дат[аы]?|годовщин[аы]?)(?![а-яё]).*(?:скоро|впереди|ближайш|следующ)|(?:скоро|впереди|ближайш|следующ).*(?<![а-яё])(?:дат[аы]?|годовщин[аы]?)(?![а-яё])/u;
 /** New Year's Eve, not the whole new year. */
 const NEW_YEAR = /\bnew year(?:'?s\b|s? (?:eve|day|night|party)\b)|\b(?:on|celebrat\w+|ring in|see in) (?:the )?new year\b|(?<![а-яё])(?:на|под|встре[а-яё]+|отме[а-яё]+|праздн[а-яё]+) (?:этот )?нов[а-яё]+ год|новогодн/u;
 /** A season: how it is asked for, its name after "for" in both languages, and its first month. */
@@ -324,13 +326,22 @@ function aboutEve(guesses: Guess[], life: LeadLife, russian: boolean): { say: st
   return { say, fair: russian ? `верно в ${right} из последних ${of} лет` : fairWords({ right, of }, true).toLowerCase() };
 }
 
-/** The birthdays and anniversaries of a time ahead, which are no guess: "Anna's birthday is on March 13." */
+/** The birthdays and anniversaries of a time ahead, which are no guess: "Anna's birthday is on March 13 and Mom's is on May 9."
+ * The first three, and how many more there are. */
 function certain(coming: Coming[], russian: boolean): string {
-  const of = (day: string) => (russian ? `${Number(day.slice(8, 10))} ${ru.OF_MONTHS[Number(day.slice(5, 7)) - 1]}` : `${MONTH_NAMES[Number(day.slice(5, 7)) - 1]} ${Number(day.slice(8, 10))}`);
-  const some = coming.flatMap(({ day, text, who, person, birthday }) => (day ? [{ on: of(day), text, birthday, name: person ?? who }] : []));
+  const some = coming.flatMap((one) => (one.day ? [{ ...one, on: russian ? `${Number(one.day.slice(8, 10))} ${ru.OF_MONTHS[Number(one.day.slice(5, 7)) - 1]}` : `${MONTH_NAMES[Number(one.day.slice(5, 7)) - 1]} ${Number(one.day.slice(8, 10))}` }] : []));
   if (!some.length) return '';
-  if (!russian) return `${capital(joined(some.map(({ text, on }) => `${text} is on ${on}`)))}.`;
-  return some.map(({ text, on, birthday, name }) => (birthday && name ? `День рождения: ${ru.personRu(name)}, ${on}.` : `${on}: ${text}.`)).join(' ');
+  const first = some.slice(0, 3);
+  const more = some.length - first.length;
+  if (russian) {
+    const said = first.map(({ text, on, birthday, person, who }, n) => {
+      const name = birthday ? person ?? who : null;
+      return name ? `${n && first[n - 1].birthday ? '' : 'день рождения: '}${ru.personRu(name)} ${on}` : `${text} ${on}`;
+    });
+    return `${capital(ru.inWords(said))}.${more ? ` И ещё ${more} ${ru.plural(more, 'дата', 'даты', 'дат')} после ${first.length > 1 ? 'них' : 'неё'}.` : ''}`;
+  }
+  const said = first.map(({ text, on, birthday }, n) => `${birthday && n && first[n - 1].birthday ? text.replace(/ birthday$/, '') : text} is on ${on}`);
+  return `${capital(joined(said))}.${more ? ` ${count(more, 'more date')} ${more === 1 ? 'comes' : 'come'} after them.` : ''}`;
 }
 
 /** What a month will probably be like: one thing I couldn't have said myself, then at least how much of each kind. Null when
@@ -514,9 +525,10 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
   const on = soon !== null && soon.until > life.today && onThen(q);
   const like = soon !== null && asksTime(q) && !/\bi (?:be )?do(?:ing)?\b|(?<![а-яё])дел(?:аю|ать)(?![а-яё])/u.test(q); // what that time will be like; what I'll do in it is a plan of mine first
   const comesBack = COMES_BACK.test(q) && (FUTURE.test(q) || russian);
+  const dates = DATES.test(q);
   const right = howRight(q.replace(/ё/gu, 'е'), life, russian);
   if (right) return right;
-  if (!FUTURE.test(q) && !next && !plans && !losing && !whole && !predicts && !on && !like && !(ODDS.test(q) && TOUCH.test(q)) && !comesBack && !(year !== null && year > now && TRAVEL.test(q))) return null;
+  if (!FUTURE.test(q) && !next && !plans && !dates && !losing && !whole && !predicts && !on && !like && !(ODDS.test(q) && TOUCH.test(q)) && !comesBack && !(year !== null && year > now && TRAVEL.test(q))) return null;
   if (year !== null && year < now) return null; // "what will I ... in 2020" is about my past
   // with nothing but words about the time ahead in it, a word that is close to a name ("Make a prediction", with a Маке in my
   // chats) is no name
@@ -542,11 +554,24 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
     return { kind: 'answer', say: russian ? `В ${then} году мне исполнится ${years} ${ru.plural(years, 'год', 'года', 'лет')}.` : `I turn ${years} in ${then}.`, from: 'mine', lines: [], rest: [], sure: true };
   }
 
+  if (dates && !names && !soon) {
+    const some = life.coming?.(life.today, addDays(life.today, 365)) ?? [];
+    const only = /anniversar|годовщин/u.test(q) ? some.filter((one) => !one.birthday) : some;
+    if (only.length) return { kind: 'answer', say: certain(only, russian), from: 'data', lines: [], rest: [], sure: true };
+    const what = /anniversar|годовщин/u.test(q);
+    return { kind: 'unknown', why: russian ? `${what ? 'Годовщин' : 'Дней рождения и годовщин'} нет ни в моём календаре, ни в заметках, ни в постах.` : `No ${what ? 'anniversary' : 'birthday or anniversary'} is written down in my calendar, notes or posts.`, rest: [], sure: true };
+  }
+
   if (plans && !names) {
     const lines = planned(life, year, soon);
-    if (!lines.length && soon) return { kind: 'unknown', why: russian ? `На ${soon.ru} пока ничего не записано.` : `I haven't written anything down for ${soon.en}.`, rest: [], sure: true, plan: soon.month ?? soon.from };
+    const sure = soon ? certain(life.coming?.(soon.from, soon.until) ?? [], russian) : ''; // Anna's birthday is no plan, but good to know
+    if (!lines.length && soon) return { kind: 'unknown', why: russian ? `На ${soon.ru} пока ничего не записано.${sure && ` ${sure}`}` : `I haven't written anything down for ${soon.en}${sure ? `, but ${sure}` : '.'}`, rest: [], sure: true, plan: soon.month ?? soon.from };
     if (!lines.length && !/\bi\b|\bmy\b|(?<![а-яё])(?:я|меня|мо[йяеи]|мне)(?![а-яё])/u.test(q)) return null;
-    if (!lines.length) return { kind: 'unknown', why: russian ? 'На потом пока ничего не записано. План можно записать заметкой с датой.' : "I haven't written anything down for later. A note with a date still to come is a plan.", rest: [], sure: true, plan: addDays(life.today, 1) };
+    if (!lines.length) {
+      const near = certain((life.coming?.(life.today, addDays(life.today, 120)) ?? []).slice(0, 2), russian);
+      const how = russian ? 'План можно записать заметкой с датой.' : 'A note with a date still to come is a plan.';
+      return { kind: 'unknown', why: russian ? `На потом пока ничего не записано. ${near && `${near} `}${how}` : `I haven't written anything down for later${near ? `, but ${near}` : '.'} ${how}`, rest: [], sure: true, plan: addDays(life.today, 1) };
+    }
     return answer(russian ? 'Вот что записано на потом.' : 'This is what I wrote down for later.', null, lines);
   }
 

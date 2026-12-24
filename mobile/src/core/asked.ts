@@ -80,7 +80,7 @@ export function lifeToAsk({ life, files, notes, mine, today, name, records, pair
   return {
     guessed,
     guessedAt,
-    coming: (from, until) => upcoming(life, from, 4, files.replies, files.me, undefined, mine, until).filter(({ plan }) => !plan),
+    coming: (from, until) => upcoming(life, from, Infinity, files.replies, files.me, undefined, mine, until).filter(({ plan }) => !plan),
     guessFrom,
     came: () => keptSoFar(mine, life, files, guessFrom),
     kept: () => keptKinds(life),

@@ -368,6 +368,17 @@ class Answers(unittest.TestCase):
         self.assertEqual(self.summary("whose birthday is coming up"),
                          "The next birthdays are Anna's on March 13, Mom's on May 9 and Grandpa's on June 18.")
         self.assertIsNone(self.summary("what did i do for my bday"))  # not a question of when
+        # whose are in a month, this one, the next one, or soon; a party in March is not a list of birthdays
+        march, none = "The birthday in March is Anna's on March 13.", "No birthday comes up in January. The next one is Anna's on March 13."
+        for question, text in (("Who has a birthday in March?", march), ("whose birthday is in march 2027", march), ("March birthdays", march), ("Who was born in March?", march),
+                               ("Whose birthday is in January?", none), ("any birthdays next month?", none),
+                               ("Any birthdays this week?", "The next birthdays are Anna's on March 13, Mom's on May 9 and Grandpa's on June 18."),
+                               ("У кого день рождения в марте?", "День рождения в марте: у Anna 13 марта."),
+                               ("Чьи дни рождения в следующем месяце?", "В январе дней рождения нет. Ближайший: у Anna 13 марта.")):
+            self.assertEqual(self.summary(question), text, question)
+        both = self.found + [{"day": "2025-03-02", "kind": "calendar", "text": "Leo's birthday"}]
+        self.assertEqual(ask.summary(both, "whose birthday is in March", TODAY)["text"], "The birthdays in March are Leo's on March 2 and Anna's on March 13.")
+        self.assertNotIn("birthday in March is", str(self.summary("Birthday party in March")))
         # checker, round 4: someone with no birthday in my data gets a plain answer with nothing under it
         for question, text in (("when is grandma's birthday", "Grandma's birthday isn't in my data."), ("when is dad's birthday", "Dad's birthday isn't in my data."),
                                ("when is my sister's birthday", "My sister's birthday isn't in my data."),

@@ -269,6 +269,16 @@ test('what seven testers asked on Dec 13, 2026 and got the wrong top result for,
   assert.equal(said("when is mom's birthday"), "Mom's birthday is on May 9, from my Facebook post.");
   assert.equal(said("when is Anna's birthday"), "Anna's birthday is on March 13, from my calendar.");
   assert.equal(said('whose birthday is coming up'), "The next birthdays are Anna's on March 13, Mom's on May 9 and Grandpa's on June 18.");
+  // whose are in a month, this one, the next one, or soon; a party in March is not a list of birthdays
+  const march = "The birthday in March is Anna's on March 13.";
+  const none = "No birthday comes up in January. The next one is Anna's on March 13.";
+  for (const [question, text] of [['Who has a birthday in March?', march], ['whose birthday is in march 2027', march], ['March birthdays', march], ['Who was born in March?', march],
+    ['Whose birthday is in January?', none], ['any birthdays next month?', none],
+    ['Any birthdays this week?', "The next birthdays are Anna's on March 13, Mom's on May 9 and Grandpa's on June 18."],
+    ['У кого день рождения в марте?', 'День рождения в марте: у Anna 13 марта.'],
+    ['Чьи дни рождения в следующем месяце?', 'В январе дней рождения нет. Ближайший: у Anna 13 марта.']] as const) assert.equal(said(question), text, question);
+  assert.equal(summary([...mine, { day: '2025-03-02', kind: 'calendar', text: "Leo's birthday" }], 'whose birthday is in March', TODAY)?.text, "The birthdays in March are Leo's on March 2 and Anna's on March 13.");
+  assert.doesNotMatch(said('Birthday party in March') ?? '', /birthday in March is/);
   assert.equal(said('what did i do for my bday'), null);
   // checker, round 4: someone with no birthday in my data gets a plain answer with nothing under it, never another's date
   for (const [question, text] of [["when is grandma's birthday", "Grandma's birthday isn't in my data."], ["when is dad's birthday", "Dad's birthday isn't in my data."],

@@ -910,10 +910,27 @@ def asked_about(reading):
     return capital(said.group(1)) if said and said.group(1) not in NOBODY else None
 
 
+def month_named(asked, russian):
+    """The month of the year a question names, whatever year: 2 for March; None when it names none."""
+    said = (MONTH_ASKED_RU if russian else MONTH_ASKED_EN).search(asked)
+    if not said:
+        return None
+    if russian:
+        return next(n for n, start in enumerate(MONTH_STARTS_RU) if said.group(1).startswith(start))
+    return [name.lower() for name in MONTH_NAMES].index(said.group(1))
+
+
+BIRTHDAY_FILLER = set("""whose who has have born coming come comes next upcoming soon up this week weekend month today tomorrow birthday
+birthdays january february march april may june july august september october november december""".split())
+BIRTHDAY_FILLER_RU = ("чьи", "чей", "чья", "кто", "кого", "есть", "день", "дня", "дни", "дней", "рожд", "родил", "следующ", "ближайш", "эт", "текущ",
+                      "недел", "месяц", "скоро", "будет", "будут", "сегодня", "завтра", "выходн")
+
+
 def birthday(found, reading):
-    """When someone's birthday is, from my calendar, notes or posts, and whose birthdays come next."""
+    """When someone's birthday is, from my calendar, notes or posts, whose birthdays come next, and whose are in a month:
+    "whose birthday is in March?", "any birthdays next month?"."""
     text, russian = reading["text"], reading.get("russian")
-    if not (re.search(r"\bbirthdays?\b", text) or re.search(B + r"(?:день|дня|дне|дни)\s+рождени", text)):
+    if not (re.search(r"\bbirthdays?\b|\bwho\s+(?:was|were|is)\s+born\b", text) or re.search(B + r"(?:день|дня|дне|дни|дней)\s+рождени|" + B + r"кто\s+родил", text)):
         return None
     if len(reading["people"]) > 1:
         return None
@@ -942,7 +959,16 @@ def birthday(found, reading):
         else:
             said = f"{capital(who_said(first['who']))}'s birthday is on {day_said(first['month'], first['day'])}, from {where[0]}."
         return said, [each["record"] for each in told]
-    if reading["people"] or mine or not coming or leftover(reading, {"whose", "coming", "next", "upcoming", "soon", "up", "birthday", "birthdays"}) and not russian:
+    asked = reading.get("asked") or text
+    after = re.search(r"\bnext\s+month\b", asked) or re.search(B + r"следующ\w*\s+месяц", asked)
+    month = None if name else month_named(asked, russian)
+    if month is None and not name and (after or re.search(r"\bthis\s+month\b", asked) or re.search(B + r"(?:этом|текущем)\s+месяц", asked)):
+        month = (reading["today"] + (1 if after else 0)) % 12
+    near = not name and (re.search(r"\b(?:this|next)\s+week(?:end)?\b|\b(?:today|tomorrow)\b", asked)
+                         or re.search(B + r"(?:сегодня|завтра|(?:эт|следующ)\w+\s+(?:недел|выходн))", asked))
+    if reading["people"] or mine or not (coming or month is not None or near):
+        return None
+    if (month is not None or near) and leftover_ru(reading, BIRTHDAY_FILLER_RU) if russian else leftover(reading, BIRTHDAY_FILLER):
         return None
     day = reading.get("day") or f"{reading['today'] // 12:04d}-{reading['today'] % 12 + 1:02d}-01"
     now = (int(day[5:7]), int(day[8:10]))
@@ -954,16 +980,28 @@ def birthday(found, reading):
                 each_one[key] = told
     if not each_one:
         return None
-    order = sorted(each_one.values(), key=lambda told: ((told["month"], told["day"]) < now, told["month"], told["day"]))[:3]
-    if russian:
+    every = sorted(each_one.values(), key=lambda told: ((told["month"], told["day"]) < now, told["month"], told["day"]))
+
+    def listed(some):
+        if not russian:
+            return in_words([f"{capital(who_said(told['who']))}'s on {day_said(told['month'], told['day'])}" for told in some])
         # a name whose cases aren't known makes the whole list plain names: «мама 9 мая и Лена 3 июня»
-        at = (lambda who: f"у {ru.person_ru(who, 1)}") if all(ru.declines(told["who"]) for told in order) else ru.person_ru
-        said = ru.in_words([f"{at(told['who'])} {day_said(told['month'], told['day'], True)}" for told in order])
-        return f"{'Ближайшие дни рождения' if len(order) > 1 else 'Ближайший день рождения'}: {said}.", [told["record"] for told in order]
-    named = [f"{capital(who_said(told['who']))}'s on {day_said(told['month'], told['day'])}" for told in order]
-    if len(order) == 1:
-        return f"The next birthday is {named[0]}.", [order[0]["record"]]
-    return f"The next birthdays are {in_words(named)}.", [told["record"] for told in order]
+        at = (lambda who: f"у {ru.person_ru(who, 1)}") if all(ru.declines(told["who"]) for told in some) else ru.person_ru
+        return ru.in_words([f"{at(told['who'])} {day_said(told['month'], told['day'], True)}" for told in some])
+
+    if month is not None:
+        those = sorted((told for told in every if told["month"] == month + 1), key=lambda told: told["day"])
+        at = f"в {ru.IN_MONTHS[month]}" if russian else f"in {MONTH_NAMES[month]}"
+        if not those:
+            return (f"{capital(at)} дней рождения нет. Ближайший: {listed(every[:1])}." if russian
+                    else f"No birthday comes up {at}. The next one is {listed(every[:1])}."), [every[0]["record"]]
+        several = len(those) > 1
+        return (f"{'Дни' if several else 'День'} рождения {at}: {listed(those)}." if russian
+                else f"The {'birthdays' if several else 'birthday'} {at} {'are' if several else 'is'} {listed(those)}."), [told["record"] for told in those]
+    order = every[:3]
+    several = len(order) > 1
+    return (f"{'Ближайшие дни рождения' if several else 'Ближайший день рождения'}: {listed(order)}." if russian
+            else f"The next {'birthdays are' if several else 'birthday is'} {listed(order)}."), [told["record"] for told in order]
 
 
 def where_from(found, reading):
@@ -2143,16 +2181,12 @@ def mood_in_month(found, reading):
     asked, russian = reading.get("asked") or reading["text"], reading.get("russian")
     if reading["times"] or reading["people"]:
         return None
-    said = (MONTH_ASKED_RU if russian else MONTH_ASKED_EN).search(asked)
-    if not said:
+    m = month_named(asked, russian)
+    if m is None:
         return None
     bad = bool(FELT_BAD.search(asked))
     if bad == bool(FELT_GOOD.search(asked)):
         return None
-    if russian:
-        m = next(n for n, start in enumerate(MONTH_STARTS_RU) if said.group(1).startswith(start))
-    else:
-        m = [name.lower() for name in MONTH_NAMES].index(said.group(1))
     months = [(record, moods) for record, moods in mood_months(found) or [] if len(record["day"]) == 7 and int(record["day"][5:7]) == m + 1
               and moods["average"] is not None]
     if not months:

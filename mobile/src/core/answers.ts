@@ -850,11 +850,23 @@ function askedAbout(reading: Reading): string | null {
   return said && !NOBODY.has(said[1]) ? capital(said[1]) : null;
 }
 
-/** When someone's birthday is, from my calendar, notes or posts, and whose birthdays come next. */
+/** The month of the year a question names, whatever year: 2 for March; null when it names none (answers.py: month_named). */
+function monthNamed(asked: string, russian: boolean): number | null {
+  const said = (russian ? MONTH_ASKED_RU : MONTH_ASKED_EN).exec(asked);
+  if (!said) return null;
+  return russian ? MONTH_STARTS_RU.findIndex((start) => said[1].startsWith(start)) : FULL_MONTHS.findIndex((name) => name.toLowerCase() === said[1]);
+}
+
+const BIRTHDAY_FILLER = `whose who has have born coming come comes next upcoming soon up this week weekend month today tomorrow birthday birthdays
+  ${MONTH_NAMES.map((name) => name.toLowerCase()).join(' ')}`.split(/\s+/);
+const BIRTHDAY_FILLER_RU = ['чьи', 'чей', 'чья', 'кто', 'кого', 'есть', 'день', 'дня', 'дни', 'дней', 'рожд', 'родил', 'следующ', 'ближайш', 'эт', 'текущ', 'недел', 'месяц', 'скоро', 'будет', 'будут', 'сегодня', 'завтра', 'выходн'];
+
+/** When someone's birthday is, from my calendar, notes or posts, whose birthdays come next, and whose are in a month:
+ * "whose birthday is in March?", "any birthdays next month?". */
 const birthday: Shape = (found, reading) => {
   const { text } = reading;
   const russian = Boolean(reading.russian);
-  if (!has('\\bbirthdays?\\b', text) && !hasR(`${RB}(?:день|дня|дне|дни)\\s+рождени`, text)) return null;
+  if (!has('\\bbirthdays?\\b|\\bwho\\s+(?:was|were|is)\\s+born\\b', text) && !hasR(`${RB}(?:день|дня|дне|дни|дней)\\s+рождени|${RB}кто\\s+родил`, text)) return null;
   if (reading.people.length > 1) return null;
   const mine = has('\\bmy\\s+birthday\\b|\\bwas\\s+i\\s+born\\b', text) || hasR(`${RB}(?:мой\\s+день\\s+рождени|у\\s+меня\\s+день\\s+рождени|я\\s+родил)`, text);
   const coming = has('\\b(?:coming|next|upcoming|soon)\\b', text) || hasR(`${RB}(?:скоро|ближайш|следующ|будет)`, text);
@@ -885,8 +897,12 @@ const birthday: Shape = (found, reading) => {
     else said = `${capital(whoSaid(first.who))}'s birthday is on ${daySaid(first.month, first.day)}, from ${where[0]}.`;
     return { text: said, records: told.map((each) => each.entry) };
   }
-  const allowed = ['whose', 'coming', 'next', 'upcoming', 'soon', 'up', 'birthday', 'birthdays'];
-  if (reading.people.length || mine || !coming || (leftover(reading, allowed).length && !russian)) return null;
+  const asked = reading.asked ?? text;
+  const next = has('\\bnext\\s+month\\b', asked) || hasR(`${RB}следующ${L}*\\s+месяц`, asked);
+  const month = name ? null : monthNamed(asked, russian) ?? (next || has('\\bthis\\s+month\\b', asked) || hasR(`${RB}(?:этом|текущем)\\s+месяц`, asked) ? (reading.today + (next ? 1 : 0)) % 12 : null);
+  const near = !name && (has('\\b(?:this|next)\\s+week(?:end)?\\b|\\b(?:today|tomorrow)\\b', asked) || hasR(`${RB}(?:сегодня|завтра|(?:эт|следующ)${L}+\\s+(?:недел|выходн))`, asked));
+  if (reading.people.length || mine || !(coming || month !== null || near)) return null;
+  if (russian ? (month !== null || near) && leftoverRu(reading, BIRTHDAY_FILLER_RU).length : leftover(reading, BIRTHDAY_FILLER).length) return null;
   const day = reading.day ?? `${String(Math.floor(reading.today / 12)).padStart(4, '0')}-${String((reading.today % 12) + 1).padStart(2, '0')}-01`;
   const now: [number, number] = [Number(day.slice(5, 7)), Number(day.slice(8, 10))];
   const eachOne = new Map<string, Birthday>();
@@ -900,16 +916,28 @@ const birthday: Shape = (found, reading) => {
   }
   if (!eachOne.size) return null;
   const before = (told: Birthday) => (told.month < now[0] || (told.month === now[0] && told.day < now[1]) ? 1 : 0);
-  const order = [...eachOne.values()].sort((a, b) => before(a) - before(b) || a.month - b.month || a.day - b.day).slice(0, 3);
-  if (russian) {
+  const all = [...eachOne.values()].sort((a, b) => before(a) - before(b) || a.month - b.month || a.day - b.day);
+  const list = (some: Birthday[]) => {
+    if (!russian) return joined(some.map((told) => `${capital(whoSaid(told.who))}'s on ${daySaid(told.month, told.day)}`));
     // a name whose cases aren't known makes the whole list plain names: «мама 9 мая и Лена 3 июня»
-    const at = order.every((told) => ru.declines(told.who)) ? (who: string) => `у ${ru.personRu(who, 1)}` : (who: string) => ru.personRu(who);
-    const said = ru.inWords(order.map((told) => `${at(told.who)} ${daySaid(told.month, told.day, true)}`));
-    return { text: `${order.length > 1 ? 'Ближайшие дни рождения' : 'Ближайший день рождения'}: ${said}.`, records: order.map((told) => told.entry) };
+    const at = some.every((told) => ru.declines(told.who)) ? (who: string) => `у ${ru.personRu(who, 1)}` : (who: string) => ru.personRu(who);
+    return ru.inWords(some.map((told) => `${at(told.who)} ${daySaid(told.month, told.day, true)}`));
+  };
+  if (month !== null) {
+    const those = all.filter((told) => told.month === month + 1).sort((a, b) => a.day - b.day);
+    const at = russian ? `в ${ru.IN_MONTHS[month]}` : `in ${FULL_MONTHS[month]}`;
+    if (!those.length) {
+      return { text: russian ? `${capital(at)} дней рождения нет. Ближайший: ${list([all[0]])}.` : `No birthday comes up ${at}. The next one is ${list([all[0]])}.`, records: [all[0].entry] };
+    }
+    const several = those.length > 1;
+    return { text: russian ? `${several ? 'Дни' : 'День'} рождения ${at}: ${list(those)}.` : `The ${several ? 'birthdays' : 'birthday'} ${at} ${several ? 'are' : 'is'} ${list(those)}.`, records: those.map((told) => told.entry) };
   }
-  const named = order.map((told) => `${capital(whoSaid(told.who))}'s on ${daySaid(told.month, told.day)}`);
-  if (order.length === 1) return { text: `The next birthday is ${named[0]}.`, records: [order[0].entry] };
-  return { text: `The next birthdays are ${joined(named)}.`, records: order.map((told) => told.entry) };
+  const order = all.slice(0, 3);
+  const several = order.length > 1;
+  return {
+    text: russian ? `${several ? 'Ближайшие дни рождения' : 'Ближайший день рождения'}: ${list(order)}.` : `The next ${several ? 'birthdays are' : 'birthday is'} ${list(order)}.`,
+    records: order.map((told) => told.entry),
+  };
 };
 
 /** Where someone is from, or was born: my records never say, and the answer says so instead of showing counts. */
@@ -2065,11 +2093,10 @@ const moodInMonth: Shape = (found, reading) => {
   const asked = reading.asked ?? reading.text;
   const russian = Boolean(reading.russian);
   if (reading.times.length || reading.people.length) return null;
-  const said = (russian ? MONTH_ASKED_RU : MONTH_ASKED_EN).exec(asked);
-  if (!said) return null;
+  const m = monthNamed(asked, russian);
+  if (m === null) return null;
   const bad = FELT_BAD.test(asked);
   if (bad === FELT_GOOD.test(asked)) return null;
-  const m = russian ? MONTH_STARTS_RU.findIndex((start) => said[1].startsWith(start)) : FULL_MONTHS.findIndex((name) => name.toLowerCase() === said[1]);
   const months = (moodMonths(found) ?? []).filter(([entry, moods]) => entry.day.length === 7 && Number(entry.day.slice(5, 7)) === m + 1 && moods.average !== null);
   if (!months.length) return null;
   const side = bad ? 1 : -1;

@@ -77,6 +77,7 @@ test('who I wrote with most or least counts everyone: someone who has died, and 
 test('the next birthdays leave out someone who has died, and name someone I keep out of Today', async () => {
   assert.match(said(await ask('whose birthday is coming up', NO_MARKS)), /Grandpa/);
   assert.equal(said(await ask('whose birthday is coming up')), "The next birthdays are Anna's on March 13 and Mom's on May 9.");
+  assert.equal(said(await ask('whose birthday is in June')), "No birthday comes up in June. The next one is Anna's on March 13.");
   // a tester kept Anna out of Today and got "The next birthday is Mom's on May 9" while Anna's came first
   const anna = marksOf(withMine({}, mineKey.personQuiet('Anna Berg'), 'yes'));
   assert.equal(said(await ask('whose birthday is coming up', anna)), "The next birthdays are Anna's on March 13, Mom's on May 9 and Grandpa's on June 18.");
