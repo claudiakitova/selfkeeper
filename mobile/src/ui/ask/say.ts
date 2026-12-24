@@ -15,6 +15,7 @@ import {
   type Entry,
   type Marks,
 } from '../../core/ask.ts';
+import type { Reply } from '../../core/lead.ts';
 import { casefold } from '../../core/text.ts';
 import { date } from '../../core/words.ts';
 
@@ -90,7 +91,19 @@ export const unbroken = (text: string) => text.replace(/(\d+) (h|ч) (\d+) (min|
 
 /** Lines that count a month, or a whole chat: the first of them under a counted answer says little about which time it is about. */
 const COUNTS = new Set(['messages', 'photos', 'sleep', 'steps', 'mood', 'searches', 'music', 'watched', 'time', 'location history', 'person']);
-const WHICH_MONTH = /(?<![\p{L}])(?:(?:which|what)\s+month|when|как\p{L}*\s+месяц|когда)(?![\p{L}])/iu;
+const WHICH_MONTH = /(?<![\p{L}])(?:(?:which|what)\s+month|(?:best|worst|hardest|happiest|saddest|lowest)\s+month|when|как\p{L}*\s+месяц|когда)(?![\p{L}])/iu;
+
+const monthOf = (month: number) => `${Math.floor(month / 12)}-${String((month % 12) + 1).padStart(2, '0')}`;
+
+/** The month the first line itself names, when it is somebody's words and not a count: "Mom wrote to me on Apr 21, 2025: …" is
+ * about April 2025, whatever else was found. What the words quote is not when they were written. */
+function dayTold(reply: Reply | undefined, today?: string): Entry | null {
+  if (reply?.kind !== 'answer' || reply.from === 'counted' || reply.from === 'guess') return null;
+  const [first] = reply.say.split(/[:“«]/u);
+  const [only, ...more] = timesIn(first, today).times;
+  if (!only || more.length || only[1] !== only[2]) return null;
+  return { day: monthOf(only[1]), kind: 'told', text: first };
+}
 
 /**
  * Up to two questions to ask next, in the question's language, from the first line the answer rests on: what else
@@ -99,11 +112,11 @@ const WHICH_MONTH = /(?<![\p{L}])(?:(?:which|what)\s+month|when|как\p{L}*\s+�
  * for it that this answer didn't already show, and never the question just asked. With my marks (phone-only), never
  * about a year or month I handle with care that my question didn't name.
  */
-export function followUps(found: Entry[], asked: { question: string; result: Answer | null; writing: boolean }, marks?: Marks, today?: string): string[] {
+export function followUps(found: Entry[], asked: { question: string; result: Answer | null; writing: boolean; reply?: Reply }, marks?: Marks, today?: string): string[] {
   const { result } = asked;
   if (!result || result.kind === 'nothing' || asked.writing) return [];
   const shown = result.kind === 'written' ? result.sources : result.top;
-  const anchor = shown.find((entry) => /^\d{4}(-\d{2})?/.test(entry.day));
+  const anchor = dayTold(asked.reply, today) ?? shown.find((entry) => /^\d{4}(-\d{2})?/.test(entry.day));
   if (!anchor) return [];
   if (marks && careHidden(marks, asked.question)?.(anchor)) return [];
   // asked about a whole year, the count of its January is only the first of twelve: the year goes on, not the month
@@ -120,7 +133,9 @@ export function followUps(found: Entry[], asked: { question: string; result: Ans
   const [only, ...more] = timesIn(asked.question, today).times;
   const other = only && !more.length && only[1] % 12 === 0 && only[2] === only[1] + 11 && month !== null && (month < only[1] || month > only[2]) ? only[1] / 12 : null;
   if (other !== null) wholeYear = true;
-  const time = other !== null ? String(other) : anchor.day.slice(0, wholeYear ? 4 : 7);
+  // the same for a season: what else happened in its last month, not in the month I moved in
+  const season = only && !more.length && only[2] - only[1] < 11 && month !== null && (month < only[1] || month > only[2]) ? monthOf(only[2]) : null;
+  const time = other !== null ? String(other) : (season ?? anchor.day.slice(0, wholeYear ? 4 : 7));
   const inTime = (entry: Entry) => entry.day.startsWith(time);
   const seen = new Set(result.kind === 'written' ? result.records : result.records.concat(result.top));
   const fit = {

@@ -142,9 +142,17 @@ test('after a question about a whole year the next ones are about that year, not
   assert.equal((await next('Which month did I walk the most in 2025?'))[0], 'What else happened in April 2025?');
   assert.deepEqual(await next('Did I talk to Anna or Leo more?'), []);
   assert.equal((await next('Where did I live in 2020?'))[0], 'What else happened in 2020?'); // not of the year I moved in
+  assert.equal((await next('What did I do in the fall of 2024?'))[0], 'What else happened in November 2024?'); // nor in a season
+  assert.equal((await next('What was the hardest month of 2024?'))[0], 'What else happened in January 2024?');
   // one month, and a trip on its day, stay what they are
   assert.equal((await next('Who did I talk to in March 2021?'))[0], 'What else happened in March 2021?');
   assert.equal((await next('How many trips did I take before 2023?'))[0], 'What else happened in July 2022?');
+  // somebody's words are from the day the first line says, whatever else was found, and a time inside them is not when they were written
+  const told = async (question: string, say: string, from: 'chats' | 'note' | 'counted') =>
+    followUps(found, { question, result: await ask(question), writing: false, reply: { kind: 'answer', say, from, lines: [], rest: [] } }, undefined, today)[0];
+  assert.equal(await told('What did Mom say about my job?', 'Mom wrote to me on Apr 21, 2025: “How is work since May 2021?”', 'chats'), 'What else happened in April 2025?');
+  assert.equal(await told('Что мама говорила о работе?', 'Mom, 21 апреля 2025: «How is work?»', 'chats'), 'Что ещё было в апреле 2025?');
+  assert.equal(await told('What did Leo write in 2025?', 'Leo Hart wrote to me on Apr 8, 2025: “What do you want for dinner?”', 'chats'), 'How did I feel in 2025?'); // the year I named goes on
 });
 
 test('a time in care is never offered when I did not name it', async () => {

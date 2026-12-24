@@ -222,7 +222,7 @@ export function ageThen(given: string, reply: Reply, life: LeadLife): Reply | nu
   if (!year) return null;
   const russian = inRussian(given);
   const born = myBirthYear(life);
-  if (!born) return { ...reply, say: `${russian ? 'Год моего рождения здесь не записан.' : 'I haven’t said what year I was born.'} ${reply.say}` };
+  if (!born) return unknown(`${russian ? 'Год моего рождения здесь не записан.' : 'I haven’t said what year I was born.'} ${reply.say}`, [...reply.lines, ...reply.rest], 'born');
   const age = year - Number(born);
   return age > 0 ? { ...reply, say: `${russian ? `В ${year} году мне исполнилось ${many(age, 'год', 'года', 'лет')}.` : `I turned ${age} in ${year}.`} ${reply.say}` } : null;
 }

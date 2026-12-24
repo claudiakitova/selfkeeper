@@ -203,6 +203,8 @@ test('my age in a year, and in the year something happened', async () => {
   assert.equal(said(await born('How old was I when I met Leo?')), "I turned 31 in 2021. On Mar 14, 2021 I wrote: Met Leo: At Anna's birthday party.");
   const unsaid = await irene('How old was I in 2019?');
   assert.ok(unsaid.kind === 'unknown' && unsaid.why === 'I haven’t said what year I was born.' && unsaid.tell === 'born');
+  const met = await irene('How old was I when I met Leo?');
+  assert.ok(met.kind === 'unknown' && met.why === "I haven’t said what year I was born. On Mar 14, 2021 I wrote: Met Leo: At Anna's birthday party." && met.tell === 'born');
 });
 
 test('what someone said about something, and whose words they are', async () => {
