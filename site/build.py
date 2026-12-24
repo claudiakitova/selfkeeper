@@ -27,7 +27,7 @@ PAGE = """<!doctype html>
 <title>{title}</title>
 <meta name="description" content="{about}">
 <link rel="canonical" href="{address}{path}">
-<link rel="icon" href="/img/logo.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png">
 <link rel="stylesheet" href="/style.css">
 <script src="/site.js" defer></script>
