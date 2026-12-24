@@ -30,6 +30,10 @@ on:
 permissions:
   contents: read
 
+concurrency:  # one run at a time, and of the ones that wait only the newest: it holds the others' changes too
+  group: mac-store-${{ github.ref }}
+  cancel-in-progress: false
+
 env:
   PYTHON_VERSION: "3.12.10"
 
@@ -157,7 +161,6 @@ jobs:
           pkgutil --payload-files Selfkeeper.pkg | grep -q 'Selfkeeper.app/Contents/MacOS/Selfkeeper'
           wait $pip
       - name: look for what Apple refuses
-        continue-on-error: true  # until every name in it is sorted
         run: python packaging/mac-store/check_app.py Selfkeeper.app
 
   # Uses the app like a person: clicks, chooses folders in the system's own windows, asks a question, quits, and opens it again

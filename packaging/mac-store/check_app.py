@@ -26,7 +26,18 @@ FROM_THE_PROFILE = {"com.apple.application-identifier", "com.apple.developer.tea
 LISTING = Path(__file__).resolve().parents[2] / "mobile" / "store" / "listing.md"
 
 # Names that are in none of Apple's headers and are fine all the same, with the reason. Anything else that isn't in a header is an error.
+# None of them is something the code asks for by name. Apple's compiler and linker write them into programs, so every app has some of them.
 FINE = {
+    "__memcpy_chk __memmove_chk __memset_chk __snprintf_chk __sprintf_chk __strcat_chk __strcpy_chk __strlcat_chk __strlcpy_chk __strncat_chk __strncpy_chk __vsnprintf_chk":
+        "memcpy and its like with a check of the length. Apple's headers (usr/include/secure) turn the plain ones into these",
+    "__stack_chk_fail __stack_chk_guard __chkstk_darwin": "how clang notices that a function writes past its place in memory",
+    "_Unwind_Resume __cxa_atexit __objc_personality_v0": "errors and endings in C++ and Objective-C, from the published C++ ABI",
+    "dyld_stub_binder _tlv_bootstrap": "the linker's: finding a library's function at its first use, and a variable for each thread",
+    "__udivti3 _availability_version_check": "clang's own small runtime: dividing 128-bit numbers, and the question \"is this macOS new enough?\" (@available)",
+    "__CFConstantStringClassReference": "every constant text in Objective-C, @\"like this\", points to it",
+    "OBJC_EHTYPE_id objc_ehtype_vtable objc_begin_catch objc_end_catch objc_exception_rethrow": "what clang writes for @try and @catch in Objective-C",
+    "objc_alloc objc_retain objc_release objc_autorelease objc_autoreleasePoolPush objc_autoreleasePoolPop objc_loadWeakRetained objc_msgSendSuper2 _objc_empty_cache":
+        "what clang writes for [alloc], [retain], @autoreleasepool, weak variables, [super ...] and every class. In Clang's published description of ARC and Apple's published source of the runtime",
 }
 FINE = {name: why for names, why in FINE.items() for name in names.split()}
 
@@ -256,7 +267,7 @@ class App:
                 elif re.match(r"/usr/lib/libc\+\+(abi)?\.", library):
                     continue  # the C++ standard library: the compiler makes these names from ones in its headers
                 name = re.sub(r"\$(NOCANCEL|DARWIN_EXTSN|UNIX2003|INODE64|1050)$", "", symbol.removeprefix("_"))  # how the headers spell another version of a function
-                name = re.sub(r"^OBJC_(CLASS|METACLASS|IVAR)_\$_", "", name)
+                name = re.sub(r"^OBJC_(CLASS|METACLASS|EHTYPE)_\$_", "", name)
                 if name.encode() in published():
                     continue
                 if name in FINE:
