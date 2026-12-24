@@ -10,6 +10,7 @@ import { Alert, Linking, Platform, StyleSheet, View } from 'react-native';
 import { howFar, lately, lookedBack, NAME, openLink, SHORTCUT, unfinished, WITH_AUTOMATION, withWhom, type Kind, type Road } from '../../core/bring.ts';
 import { addDays, count, localDay, when } from '../../core/dates.ts';
 import { chatName } from '../../core/me.ts';
+import { handShortcut } from '../../data/shortcutfile.ts';
 import { useLife } from '../LifeContext';
 import { goTo } from '../go';
 import { Avatar, Button, Card, Group, Icon, IconTile, Label, Row, Screen, T } from '../kit';
@@ -22,6 +23,19 @@ const RUNS_ITSELF = 27; // and a shortcut can have its automation inside from th
 const version = Number.parseInt(String(Platform.Version), 10);
 
 const open = (link: string) => void Linking.openURL(link).catch(() => undefined);
+
+const openFile = () => void handShortcut().catch(() => Alert.alert('The file didn’t open', 'My phone may have no space left for it.'));
+
+/** The shortcut once more: behind Apple's link, and the same one as a file for when Apple's server doesn't answer. */
+function Again({ title, kind = 'outline' }: { title: string; kind?: 'primary' | 'outline' }) {
+  return (
+    <>
+      <Button title={title} kind={kind} onPress={() => open(SHORTCUT!)} />
+      <T kind="small">If Shortcuts says “Can’t connect to the Gallery”, Apple’s server isn’t answering. Selfkeeper has the same shortcut as a file: I open it, tap Shortcuts in the row of apps, then Add Shortcut.</T>
+      <Button title="Open the file" kind="outline" onPress={openFile} />
+    </>
+  );
+}
 
 /** A numbered line of what I do in the phone's own apps. */
 function Step({ n, children }: { n: number; children: ReactNode }) {
@@ -117,7 +131,7 @@ function WhatDidISee({ kind }: { kind: Kind }) {
       <Fold icon="search" tint="trip" title="The shortcut wasn’t there" detail={SHORTCUT ? 'I add it again' : 'It has to have its own name'}>
         <Card style={{ gap: 12 }}>
           <T kind="small">{`Selfkeeper looks for a shortcut with the name ${NAME}. With another name, or a number after it, it isn’t found.`}</T>
-          {SHORTCUT ? <Button title="Add the shortcut again" kind="outline" onPress={() => open(SHORTCUT!)} /> : null}
+          {SHORTCUT ? <Again title="Add the shortcut again" /> : null}
         </Card>
       </Fold>
       <Fold icon="time" tint="book" title="It was still working" detail="I give it a minute">
@@ -160,7 +174,7 @@ function Trouble({ kind, again }: { kind: Kind; again: () => void }) {
         </T>
         <T kind="small">{words}</T>
         {end === 'failed' && said ? <T kind="small">{`My phone said: “${said}”`}</T> : null}
-        {SHORTCUT && end === 'missing' ? <Button title="Add the shortcut" onPress={() => open(SHORTCUT!)} /> : null}
+        {SHORTCUT && end === 'missing' ? <Again title="Add the shortcut" kind="primary" /> : null}
         <Button title="Try again" kind={SHORTCUT && end === 'missing' ? 'outline' : 'primary'} onPress={again} />
         {SHORTCUT && end === 'unread' ? <Button title="Get the newest shortcut" kind="outline" onPress={() => open(SHORTCUT!)} /> : null}
       </Card>
@@ -328,7 +342,13 @@ function First({ kind, bring }: { kind: Kind; bring: () => void }) {
           {`My ${kind} stay on this phone.`}
         </T>
       </Card>
-      {SHORTCUT ? <Button title="Get the shortcut again" kind="quiet" onPress={() => phone.setGotShortcut(false)} /> : null}
+      {SHORTCUT ? (
+        <Fold icon="search" tint="trip" title="I don’t have the shortcut yet" detail="Two ways to add it">
+          <Card style={{ gap: 12 }}>
+            <Again title="Open Shortcuts again" />
+          </Card>
+        </Fold>
+      ) : null}
     </>
   );
 }

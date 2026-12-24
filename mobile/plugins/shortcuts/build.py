@@ -5,7 +5,9 @@
 
 An iPhone opens only a signed shortcut, and Apple signs one only for someone signed in to iCloud, so the one the app gives
 is behind an iCloud link (SHORTCUT in src/core/bring.ts), put together by hand on an iPhone with iOS 27. This writes the
-same steps, so what the shortcut does can be read here.
+same steps, so what the shortcut does can be read here. The app also has the signed file from behind that link, for when
+Apple's server doesn't answer (assets/shortcut/bring.shortcut, from signedShortcut in icloud.com/shortcuts/api/records/ and
+the link's number). A new link needs its file too, and so does a new year: this one's certificate ends on January 18, 2028.
 
 Once for messages and once for notes, it asks the app how many days back to look (WhatToBring.swift), finds what is that
 new, writes every one as a dictionary (src/core/shortcut.ts reads them), and passes them all as one text to the app's
