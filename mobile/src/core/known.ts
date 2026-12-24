@@ -374,6 +374,17 @@ const FORGET_YEARS = 1; // a line this old, before the end of my data, may be fo
  * to begin, from 0 to 1. */
 export type Told = { from: number; lines: Set<string> };
 
+/** The first of some lines that I wasn't told while the app is open, so asking again, or asking something close, brings another one.
+ * When all of them were told, the one told longest ago. Without `told`, the first. */
+export function nextOf<One>(told: Told | undefined, all: One[], key: (one: One) => string): One | null {
+  if (!told || !all.length) return all[0] ?? null;
+  const heard = [...told.lines];
+  const pick = all.find((one) => !told.lines.has(key(one))) ?? all.reduce((a, b) => (heard.indexOf(key(b)) < heard.indexOf(key(a)) ? b : a));
+  told.lines.delete(key(pick)); // to the end, as the one told last
+  told.lines.add(key(pick));
+  return pick;
+}
+
 /** Whether a question asks for something I forgot: asked again, it gets another line. */
 /** Asks for something I may have forgotten, not for a guess: «Предскажи что-нибудь обо мне» is future.ts's. */
 export const asksForgotten = (given: string) => FORGOT.test(given.trim()) && !/предска|погада|угада|прогноз/iu.test(given);
@@ -414,7 +425,7 @@ export function forgotten(life: LeadLife, marks: Marks, own: Entry[]): Entry | n
   if (pick) heard.lines.add(key(pick));
   else {
     // all of them were told: from the start again
-    const mine = [...heard.lines].filter((line) => !line.startsWith('ahead '));
+    const mine = [...heard.lines].filter((line) => /^\d/u.test(line)); // the guesses and the kind lines told have keys of their own
     for (const line of mine) heard.lines.delete(line);
     if (mine.length) return forgotten(life, marks, own);
   }

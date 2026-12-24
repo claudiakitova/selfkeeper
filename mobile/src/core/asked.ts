@@ -7,7 +7,8 @@ import { answer, asking, outOfTouch, timesIn, type Answer, type Entry, type Mark
 import { birthdayTold } from './answers.ts';
 import { aheadNow, keptSoFar, lookAtMonth, monthly, yearAhead, yearShown, type Ahead, type Ends, type Guess } from './ahead.ts';
 import { whatChanged } from './changed.ts';
-import { danger, hurtBy } from './danger.ts';
+import { danger, hurtBy, tells } from './danger.ts';
+import { aboutDark, unnamed, whoIsHe } from './dark.ts';
 import { daysWithSomething, dayView } from './day.ts';
 import { direct } from './direct.ts';
 import { aboutFuture, elsewhere } from './future.ts';
@@ -24,10 +25,12 @@ import { chatStarts } from './newer.ts';
 import type { FileLife } from './readers.ts';
 import { myMessages, wroteToMe, wroteToThem } from './said.ts';
 import { aboutPlans } from './plan.ts';
+import { aboutSelf } from './self.ts';
 import { aboutSurprises, holdUp, surprises } from './surprise.ts';
 import { aboutDay, aboutDayToCome, notThatDay, reminder, saysDay, thatDay } from './theday.ts';
 import { cutOff, upcoming } from './today.ts';
 import type { Pair } from './twin.ts';
+import { aboutUsual } from './usual.ts';
 import { well, withMarks, type Well } from './well.ts';
 import * as ru from './words.ts';
 
@@ -155,8 +158,8 @@ function newsOf(question: string, at: LeadLife, marks: Marks): string {
 }
 
 /** "What did I achieve this year?", «Чего я добилась?»: what counts as an achievement isn't known here, so the time is told like any other. */
-const ACHIEVED = /(?<=^(?:(?:so|and|but|well)\s+)*what\s+)(?:did\s+(?:i|we)\s+(?:achieve|accomplish|get\s+done|get\s+accomplished)|have\s+(?:i|we)\s+(?:achieved|accomplished|gotten\s+done|got\s+done))(?!\p{L})/iu;
-const ACHIEVED_RU = /(?<=^(?:(?:а|и|ну)\s+)*)чего\s+(я\s+|мы\s+)?(?:доби|дости)(ла|лась|лся|лись|г|гла|гли)(?!\p{L})/iu;
+const ACHIEVED = /(?<=^(?:(?:so|and|but|well)\s+)*what\s+)(?:did\s+(?:i|we)\s+(?:achieve|accomplish|get\s+done|get\s+accomplished)|have\s+(?:i|we)\s+(?:achieved|accomplished|gotten\s+done|got\s+done))(?!\p{L})(?!(?:\s+(?:so\s+far|in\s+(?:my\s+)?life))?[\s?!.]*$)/iu;
+const ACHIEVED_RU = /(?<=^(?:(?:а|и|ну)\s+)*)чего\s+(я\s+|мы\s+)?(?:доби|дости)(ла|лась|лся|лись|г|гла|гли)(?!\p{L})(?![\s?!.]*$)/iu;
 /** "What am I planning for 2027?", «Что я планирую на лето?»: "What are my plans for 2027?" */
 const PLANNING = /^(?:(?:so|and|but|well)\s+)*what\s+(?:am\s+i|are\s+we|have\s+i\s+been)\s+planning(?:\s+to\s+do)?(?!\p{L})/iu;
 const PLANNING_RU = /^(?:(?:а|и|ну)\s+)*что\s+(?:я|мы)\s+планиру(?:ю|ем)(?:\s+делать)?(?!\p{L})/iu;
@@ -169,7 +172,48 @@ const howItIs = (question: string) => {
   const russian = STOP_IT_RU.exec(question);
   return russian ? (russian[1] || russian[2] ? 'Мне грустно' : 'Мне тревожно') : question;
 };
-const achieved = (question: string) => howItIs(question).replace(PLANNING, 'What are my plans').replace(PLANNING_RU, 'Какие у меня планы').replace(ACHIEVED, 'did I do').replace(ACHIEVED_RU, (_, who: string | undefined, end: string) => `Что ${who ?? 'я '}дела${/^(?:лся|г)$/u.test(end) ? 'л' : /ли/u.test(end) ? 'ли' : 'ла'}`);
+/** "Am I happy?", "Am I doing better this year?": asked as the questions that have numbers. */
+const AM_I = /^(?:(?:so|and|but|well)\s+)*am\s+i\s+(?:(?:really|actually|still|even|generally)\s+)*(?:happy|okay|ok|alright|doing\s+(?:well|ok|okay|fine|good|alright)|happier|doing\s+better|better(?:\s+off)?)(?:\s+(?:now|these\s+days|lately|right\s+now|than\s+(?:before|i\s+was|i\s+used\s+to\s+be)|in\s+(?:general|life)|with\s+my\s+life|(this\s+year|than\s+last\s+year)))*[\s?!.]*$/iu;
+const AM_I_RU = /^(?:(?:а|и|ну|так)\s+)*(?:(?:я\s+(?:(?:сейчас|вообще|правда|действительно|стала?)\s+)*счастлив(?:а|ее)?|счастлива?\s+ли\s+я)(?:\s+(?:сейчас|чем\s+раньше|в\s+последнее\s+время|(в\s+этом\s+году|чем\s+(?:в\s+)?прошл\p{L}+(?:\s+год\p{L}*)?)))?)\s*\?[\s?!.]*$/iu;
+const amI = (question: string, { months, today }: LeadLife) => {
+  const [english, russian] = [AM_I.exec(question), AM_I_RU.exec(question)];
+  if (english?.[1]) return 'Am I better than last year?';
+  if (!english && !russian) return question;
+  // the moods I marked are the nearest thing to it: this year's, or in its first weeks the last one's
+  const marked = [...(months?.values() ?? [])].flatMap(({ moods }) => moods.map(([day]) => day));
+  const enough = (year: number) => marked.filter((day) => day.startsWith(String(year))).length >= 10;
+  const now = Number(today.slice(0, 4));
+  if (enough(now)) return english ? 'How were my moods this year?' : 'Как моё настроение в этом году?';
+  if (enough(now - 1)) return english ? 'How were my moods last year?' : 'Как моё настроение в прошлом году?';
+  return english ? 'How am I doing?' : 'Как у меня дела?';
+};
+/** "Am I free tomorrow?", "Am I busy on Friday?": what I have written down for it. */
+const FREE = /^(?:(?:so|and|but|well)\s+)*am\s+i\s+(?:free|busy|available)\s+(?=\p{L})/iu;
+const FREE_RU = /^(?:(?:а|и|ну)\s+)*я\s+(?:свобод(?:на|ен)|занят(?:а)?)\s+(?=\p{L}[^?]*\?)/iu;
+/** Other words for what the app answers: "What music do I like?" is what I listen to, "What is my personality?" who I am. */
+const SAME_AS: [RegExp, string][] = [
+  [/^(?:(?:so|and|but|well)\s+)*what\s+(?:(?:kind|sort|type)s?\s+of\s+)?(?:music|bands?|artists?|singers?|songs?)\s+(do|did)\s+i\s+(?:(?:really|usually|still)\s+)*(?:like|love|enjoy|prefer)(?:\s+(?:the\s+)?(?:most|best))?(?!\p{L})/iu, 'What $1 I listen to'],
+  [/^(?:(?:а|и|ну)\s+)*(?:как(?:ую|ая|ие|ой)\s+(?:музык[уа]|групп[ыау]|исполнител[иейь]+|песни)\s+(?:я\s+(?:(?:больше|чаще)\s+всего\s+)?(?:люблю|слушаю|предпочитаю)|мне\s+(?:больше\s+всего\s+)?нрав(?:ится|ятся))|(?:что|кого)\s+я\s+(?:(?:(?:больше|чаще)\s+всего|обычно)\s+)?слушаю|(?:кто|как(?:ой|ая))\s+(?:у\s+меня\s+)?мо(?:й|я)\s+любим(?:ый|ая)\s+(?:исполнитель|певец|певица|группа|музыкант))(?:\s+(?:больше|чаще)\s+всего)?(?!\p{L})/iu, 'Какая моя любимая музыка'],
+  [/^(?:(?:so|and|but|well)\s+)*what(?:\s+(?:is|are)|['’]?s)\s+my\s+(?:personality|character)(?:\s+like)?(?!\p{L})/iu, 'Who am I'],
+  [/^(?:(?:а|и|ну)\s+)*какой\s+у\s+меня\s+характер(?!\p{L})/iu, 'Кто я'],
+  [/^(?:(?:so|and|but|well)\s+)*do\s+i\s+(?:even\s+|really\s+)?have\s+a\s+best\s+friend(?!\p{L})/iu, 'Who is my best friend'],
+  [/^(?:(?:а|и|ну)\s+)*(?:есть\s+ли\s+)?у\s+меня\s+(?:есть\s+)?лучш(?:ий\s+друг|ая\s+подруга)(?!\p{L})/iu, 'Кто мой лучший друг'],
+  [/^(?:(?:so|and|but|well)\s+)*(?:how\s+(?:do\s+i\s+feel|am\s+i\s+feeling)|(?:how|what)(?:\s+is|['’]?s)\s+my\s+mood)(?:\s+(?:now|lately|these\s+days|right\s+now|in\s+general|like))*(?=\s*[?!.]*$)/iu, 'How have I been feeling lately'],
+  [/^(?:(?:а|и|ну)\s+)*(?:как\s+я\s+себя\s+(?:сейчас\s+)?чувствую|как(?:ое|ово)?\s+(?:сейчас\s+)?(?:у\s+меня\s+|мо[её]\s+)?(?:сейчас\s+)?настроение)(?:\s+сейчас)?(?=\s*[?!.]*$)/iu, 'Каким было моё настроение в последнее время'],
+  [/^(?:(?:so|and|but|well)\s+)*why\s+was\s+(?:my\s+)?((?:19|20)\d\d|last\s+year|this\s+year)\s+(?:(?:so|such|this|a|really|the)\s+)*(?:hard|bad|sad|difficult|tough|rough|awful|terrible|horrible|good|happy|great|nice|best|worst|hardest)(?:\s+(?:year|one|time))?(?:\s+for\s+me)?(?!\p{L})/iu, 'What was $1 like'],
+  [/^(?:(?:so|and|but|well)\s+)*what\s+(?:has\s+)?(?:stayed|remained|is\s+still)\s+the\s+same(?:\s+in\s+my\s+life)?(?!\p{L})/iu, 'How have I changed'],
+  [/^(?:(?:so|and|but|well)\s+)*what\s+should\s+i\s+remember\s+(?:about|from|of)\s+(?=(?:19|20)\d\d|last|this|my\s+(?:19|20)\d\d)/iu, 'What was it like in '],
+];
+const said_ = (question: string) => SAME_AS.reduce((text, [asked, same]) => text.replace(asked, same), question);
+/** "Tell me everything about Mom", "What do I know about Leo?", «Что я знаю про Лео?»: "Who is Leo?", when that is somebody here. */
+const ALL_OF = /^(?:(?:so|and|but|well|please)\s+)*(?:tell\s+me\s+(?:everything|all|more|something|a\s+bit)(?:\s+(?:you\s+know|i\s+know))?|what\s+(?:do|can)\s+(?:i|you)\s+(?:know|remember|say|tell\s+me)|what\s+is\s+there)\s+about\s+(.+?)[\s?!.]*$/iu;
+const ALL_OF_RU = /^(?:(?:а|и|ну)\s+)*(?:расскажи(?:\s+мне)?\s+(?:вс[её]|подробнее|побольше|что-нибудь)|что\s+(?:я|ты)\s+(?:знаю|знаешь|помню|помнишь))\s+(?:про|о|об|обо)\s+(.+?)[\s?!.]*$/iu;
+function whoIs(question: string, at: LeadLife): string {
+  const who = ALL_OF.exec(question)?.[1] ?? ALL_OF_RU.exec(question)?.[1];
+  const person = who ? about(who, at).person : null;
+  return person ? (ru.isCyrillic(question) ? `Расскажи про ${who}` : `Who is ${who}?`) : question;
+}
+const achieved = (question: string, at: LeadLife) => amI(howItIs(whoIs(said_(question), at)), at).replace(FREE, 'What are my plans for ').replace(FREE_RU, 'Какие у меня планы на ').replace(PLANNING, 'What are my plans').replace(PLANNING_RU, 'Какие у меня планы').replace(ACHIEVED, 'did I do').replace(ACHIEVED_RU, (_, who: string | undefined, end: string) => `Что ${who ?? 'я '}дела${/^(?:лся|г)$/u.test(end) ? 'л' : /ли/u.test(end) ? 'ли' : 'ла'}`);
 
 /** "What did I do in 2025?", «Что было прошлым летом?»: what that time was like, and then a line of mine from it, not that line alone. */
 const DID_THEN = /^(?:(?:so|and|but|well)\s+)*what\s+(?:did\s+(?:i|we)\s+do|have\s+(?:i|we)\s+(?:done|been\s+doing|been\s+up\s+to)|happened(?:\s+(?:to\s+me|in\s+my\s+life))?|was\s+(?:i|we)\s+(?:doing|up\s+to)|was\s+(?:going\s+on|important)|were\s+(?:the|my)\s+(?:highlights|(?:best|big)\s+(?:moments|parts|things)))\s+(?:of\s+)?(.+?)[\s?!.]*$/iu;
@@ -199,8 +243,27 @@ async function wholeTold(question: string, first: Reply, at: LeadLife, marks: Ma
 }
 
 /** "I miss Grandpa", «скучаю по дедушке»: whom, in the words typed. */
-const I_MISS = /^\s*(?:i\s+(?:(?:really|just|so|still|do|already)\s+)*miss|(?:я\s+)?(?:(?:очень|так|сильно|просто|уже|безумно)\s+)*скучаю(?:\s+(?:по|за|без))?|(?:мне\s+)?(?:(?:очень|так|сильно)\s+)*не\s+хватает)\s+(?:(?:my|our|мо\p{L}+|сво\p{L}+|наш\p{L}+)\s+)?(\p{L}[\p{L}' -]{1,30}?)(?:\s+(?:so\s+much|a\s+lot|very\s+much|today|now|every\s+day|очень|сильно|сегодня|безумно))*[\s.!…]*$/iu;
+const I_MISS = /^\s*(?:(?:why\s+do\s+)?i\s+(?:(?:really|just|so|still|do|already)\s+)*miss|(?:почему\s+)?(?:я\s+)?(?:(?:очень|так|сильно|просто|уже|безумно)\s+)*скучаю(?:\s+(?:по|за|без))?|(?:мне\s+)?(?:(?:очень|так|сильно)\s+)*не\s+хватает)\s+(?:(?:my|our|мо\p{L}+|сво\p{L}+|наш\p{L}+)\s+)?(\p{L}[\p{L}' -]{1,30}?)(?:\s+(?:so\s+much|a\s+lot|very\s+much|today|now|every\s+day|очень|сильно|сегодня|безумно))*[\s.!?…]*$/iu;
 const SOMEBODY = /^(?:him|her|them|you|someone|somebody|ним|нему|ней|ним|него|не[её]|них|тебе|тебя|его|е[её]|их|теб[ея]|вам|вас|кем-то)$/iu;
+
+/** "Why did Anna stop writing to me?", "Is Anna mad at me?", «Почему Аня не пишет?»: my chats know when, not why. */
+const STOPPED = /^(?:(?:so|and|but|well)\s+)*(?:why\s+(?:did|has|does|is|do|doesn['’]?t|didn['’]?t|hasn['’]?t|won['’]?t|isn['’]?t)\s+(.+?)\s+(?:(?:suddenly|just|never|not|ever)\s+)*(?:stop(?:ped)?\s+)?(?:writ(?:e|ing|ten)|text(?:ing|ed)?|talk(?:ing|ed)?|call(?:ing|ed)?|messag(?:e|ing|ed)|answer(?:ing|ed)?|repl(?:y|ying|ied)|respond(?:ing|ed)?|reach(?:ing|ed)?\s+out)(?:\s+(?:to|with))?(?:\s+me)?(?:\s+(?:back|anymore|any\s+more|again|lately|now))*|why\s+did\s+(?:me\s+and\s+(.+?)|(.+?)\s+and\s+(?:me|i))\s+(?:stop\s+(?:talking|writing|texting)|drift\s+apart|lose\s+touch|grow\s+apart)|(?:why\s+)?is\s+(.+?)\s+(?:(?:so|still|really)\s+)*(?:mad|angry|upset|annoyed|disappointed)\s+(?:at|with|in)\s+me)[\s?!.]*$/iu;
+const STOPPED_RU = /^(?:(?:а|и|ну)\s+)*(?:почему\s+(\p{L}[\p{L} -]*?)\s+(?:(?:мне|со\s+мной|больше|давно|уже|вдруг)\s+)*(?:перестал[аи]?\s+(?:(?:мне|со\s+мной)\s+)?(?:писать|звонить|отвечать|общаться|разговаривать)|не\s+(?:пишет|звонит|отвечает|общается|разговаривает))(?:\s+(?:мне|со\s+мной|больше))*|почему\s+мы\s+с\s+(\p{L}[\p{L} -]*?)\s+(?:перестали\s+(?:общаться|переписываться|разговаривать)|больше\s+не\s+(?:общаемся|переписываемся)|отдалились)|(?:почему\s+)?(\p{L}[\p{L} -]*?)\s+(?:(?:на\s+меня|ещ[её]|сильно)\s+)*(?:злится|сердится|обижен[аы]?|обиделась|обиделся|обижается)(?:\s+на\s+меня)?)[\s?!.]*$/iu;
+async function whenNotWhy(question: string, at: LeadLife): Promise<Awaited<ReturnType<typeof answerTo>> | null> {
+  const found = STOPPED.exec(question) ?? STOPPED_RU.exec(question);
+  const who = found?.slice(1).find(Boolean);
+  const them = who ? about(who, at).person : null;
+  if (!who || !them || !at.people.some(({ name, messages, group }) => name === them && messages > 0 && !group)) return null;
+  // someone who has died: their own kind words
+  if (marksOf(at.mine).gone.has(them)) { const one = await answerTo(who, at); return one.reply.kind === 'held' ? one : null; }
+  const russian = ru.isCyrillic(question);
+  const last = await answerTo(russian ? `Последнее сообщение от ${who}` : `What did ${who} write last?`, at);
+  const angry = /(?<!\p{L})(?:mad|angry|upset|annoyed|disappointed|злится|сердится|обижен[аы]?|обиделась|обиделся|обижается)(?!\p{L})/iu.test(question);
+  const first = russian ? (angry ? 'Переписка этого не говорит.' : 'Переписка знает, когда, но не почему.') : angry ? 'My chats don’t say.' : 'My chats know when, not why.';
+  return last.reply.kind === 'answer' ? { ...last, reply: { ...last.reply, say: `${first} ${last.reply.say}`, sure: true, apart: true } } : null;
+}
+
+const NOTHING = /^(?:Nothing here says so|Здесь об этом ничего не сказано)\.$/u;
 
 /** The answer to a question with no AI, and what is said first. `before` is the question asked just before it. `meant` is the question with the names as my chats have
  * them, for a model to be asked with. */
@@ -214,7 +277,12 @@ export async function firstAnswer(question: string, at: LeadLife, before?: strin
     const one = await answerTo(missed, at);
     if (one.reply.kind === 'held') return one;
   }
-  const first = await answerTo(question, at, before);
+  const when = await whenNotWhy(question, at);
+  if (when) return when;
+  const found = await answerTo(question, at, before);
+  // "Who is my husband?" when I haven't said so: that, and not "Nothing here says so"
+  const why = found.reply.kind === 'unknown' && NOTHING.test(found.reply.why) && !tells(question) ? unnamed(found.meant, at.mine) : null;
+  const first = why ? { ...found, reply: { kind: 'unknown' as const, why, rest: [], sure: true as const } } : found;
   // "my mom died", "I got fired" aren't questions: "Nothing here says so", somebody's old line about it or a job from LinkedIn is no answer to that
   if (!hardNews(question) || (first.reply.kind === 'answer' && first.reply.from !== 'chats' && first.reply.from !== 'work') || first.reply.kind === 'help' || first.reply.kind === 'held') return first;
   return { meant: question, matches: { kind: 'nothing' }, reply: heavyDay(question, at, marksOf(at.mine), about(question, at).person) };
@@ -222,7 +290,7 @@ export async function firstAnswer(question: string, at: LeadLife, before?: strin
 
 async function answerTo(question: string, at: LeadLife, before?: string): Promise<{ meant: string; matches: Answer; reply: Reply }> {
   const marks = { ...marksOf(at.mine), cut: at.cut, missing: (russian: boolean) => elsewhere(at, russian) };
-  const typed = newsOf(achieved(direct(question)), at, marks);
+  const typed = newsOf(achieved(direct(question), at), at, marks);
   const meant = asMeant(before ? pointing(typed, about(before, at)) : typed, at.people, at.mine);
   const person = () => about(meant, at).person;
   const ahead = () => {
@@ -232,7 +300,7 @@ async function answerTo(question: string, at: LeadLife, before?: string): Promis
     return before?.kind === 'answer' ? before : guess;
   };
   // the note is called what I typed, not by the names in my chats
-  const reply = leadAtOnce(meant, at, marks) ?? aboutPlans(meant, at, marks, person) ?? reminder(question, at.today) ?? aboutSurprises(meant, at) ?? whatChanged(meant, at, marks) ?? aboutDayToCome(meant, at, marks, person) ?? ahead() ?? aboutDay(meant, at, marks, person);
+  const reply = leadAtOnce(meant, at, marks) ?? aboutPlans(meant, at, marks, person) ?? aboutSelf(meant, at, marks, person) ?? aboutDark(meant, at, marks) ?? (person() ? null : whoIsHe(meant)) ?? aboutUsual(meant, at, marks) ?? reminder(question, at.today) ?? aboutSurprises(meant, at) ?? whatChanged(meant, at, marks) ?? aboutDayToCome(meant, at, marks, person) ?? ahead() ?? aboutDay(meant, at, marks, person);
   if (reply) return { meant, matches: { kind: 'nothing' }, reply };
   const matches = await answer(at.found, meant, undefined, Infinity, 30, at.today, marks);
   const said_ = lead(matches, meant, at, marks);

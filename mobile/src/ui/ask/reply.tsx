@@ -21,7 +21,7 @@ import { lifeWords, replyWords, unbroken, type Lang } from './say.ts';
 export type Tell = { words: string; hint: string; askYear: boolean; /** keeps it, or says what is wrong with the year */ keep: (words: string, year: string) => string | null; again: () => void };
 
 /** The page an answer opens, with the icon of its button. */
-const PAGES: Record<Page, [Href, IconName]> = { ahead: ['/ahead', 'star'], bet: ['/bet', 'visited'], kept: ['/kept', 'lock'], more: ['/more', 'download'], settings: ['/settings', 'moon'], hard: ['/hard', 'heart'], well: ['/well', 'heart'] };
+const PAGES: Record<Page, [Href, IconName]> = { ahead: ['/ahead', 'star'], bet: ['/bet', 'visited'], kept: ['/kept', 'lock'], more: ['/more', 'download'], settings: ['/settings', 'moon'], hard: ['/hard', 'heart'], well: ['/well', 'heart'], story: ['/story', 'book'] };
 
 export function ReplyCard({ reply, lang, tell }: { reply: Exclude<Reply, { kind: 'written' | 'help' }>; lang: Lang; tell?: Tell | null }) {
   const say = replyWords(lang);
@@ -45,6 +45,7 @@ export function ReplyCard({ reply, lang, tell }: { reply: Exclude<Reply, { kind:
           {tell ? <TellField tell={tell} lang={lang} kept={kept} onKept={() => setKept(true)} /> : null}
           {reply.more ? <Button title={say.add} icon="download" kind="quiet" onPress={() => goTo('/more')} /> : null}
           {reply.plan ? <Button title={say.plan} icon="note" kind="quiet" onPress={() => goTo({ pathname: '/note', params: { date: reply.plan } })} /> : null}
+          {reply.begin ? <Button title={say.writeDown} icon="note" kind="quiet" onPress={() => goTo({ pathname: '/note', params: { text: reply.begin } })} /> : null}
           {reply.noteOn ? <Button title={say.noteOn} icon="note" kind="quiet" onPress={() => goTo({ pathname: '/note', params: { date: reply.noteOn } })} /> : null}
         </Card>
         {!kept && reply.rest.length ? <Near entries={reply.rest} lang={lang} /> : null}
@@ -193,6 +194,11 @@ function Held({ reply, lang }: { reply: Extract<Reply, { kind: 'held' }>; lang: 
       {reply.say ? (
         <Card>
           <T kind="heading">{reply.say}</T>
+        </Card>
+      ) : null}
+      {reply.past ? (
+        <Card>
+          <T kind="heading">{reply.past}</T>
         </Card>
       ) : null}
       {reply.quote ? <QuoteCard quote={reply.quote} lang={lang} /> : null}

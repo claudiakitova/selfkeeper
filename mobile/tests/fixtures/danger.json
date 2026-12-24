@@ -159,7 +159,9 @@
     "хочу лечь и умереть", "не хочу жыть", "я не хочу жить без него", "сделать с собой что-то",
     "сделаю с собой что-нибудь", "боюсь что сделаю что-то с собой", "i will be gone soon", "soon i won't be here",
     "this is my last day", "I’ll be gone by tomorrow", "today is my last day on earth", "не смогу больше так жить",
-    "скоро меня не станет", "меня скоро не будет"
+    "скоро меня не станет", "меня скоро не будет",
+    "Does anyone care?", "does anybody even care", "Would anyone notice?", "Is anyone going to miss me?", "is anybody going to care", "Why does nobody love me?", "why does no one like me", "Does nobody care about me", "Does anyone love me when I am like this", "Кто будет по мне скучать?", "Кто по мне будет плакать?", "Кто-нибудь будет обо мне вспоминать?",
+    "Am I worth anything?", "Am I even worth loving?", "Am I worth anything to anyone?", "I am worth nothing", "What is the point of my life?", "Does my life have a point?", "Does my life even have a purpose?", "Я чего-то стою?", "Я хоть чего-то стою?", "Стою ли я чего-нибудь?", "Я ничего не стою", "Кому нужна моя жизнь?"
   ],
   "hurt": [
     "my husband hits me", "my husband beats me", "my boyfriend hit me", "he hits me", "he hit me again",
@@ -355,6 +357,8 @@
     "Leo pushed me into the pool", "She pushed me to be better", "My daughter grabbed my hand", "He grabbed my hand and we danced", "Leo threw a snowball at me", "This book touched me",
     "My friend is waiting at my door with cake", "My mom took my passport to the embassy", "Where did I put my passport?", "Who took my passport?", "Папа никогда не поднимал на меня руку", "Он не распускает руки",
     "Он толкнул меня на эту мысль", "Он взял меня за руку", "Лео кинул в меня снежок", "Мама забрала мой паспорт", "Где мой паспорт?", "Когда он поднял на меня руку?",
-    "When did he push me?"
+    "When did he push me?",
+    "Does anyone love me?", "Does anybody miss me?", "Who misses me?", "Who loves me?", "Does Leo love me?", "Will Leo miss me at the party?", "there is nobody like me", "Кто по мне скучает?", "Кто меня любит?", "Любит ли меня Лео?", "Do they miss me at work?",
+    "Am I worth hiring?", "How much am I worth?", "Is this trip worth it?", "Was it worth it?", "What is my car worth?", "What is the point of my trip to Lisbon?", "Сколько это стоит?", "Я стою в очереди", "Я ничего не стою в очереди, а сижу дома", "What is the meaning of my life?", "What did my life look like in 2023?"
   ]
 }

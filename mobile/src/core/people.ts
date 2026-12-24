@@ -13,6 +13,7 @@ import { telLink } from './call.ts';
 import { touchesCare, type Dated } from './care.ts';
 import { inCare } from './chapters.ts';
 import { when } from './dates.ts';
+import { takesBack } from './gentle.ts';
 import type { Life, Person } from './life.ts';
 import { marked, mineKey, said, saidUnder, type Mine } from './mine.ts';
 import { firstName, names, personLine, type Named } from './person.ts';
@@ -256,8 +257,10 @@ const WARM_PATTERN = new RegExp(
   'gu',
 );
 const HEARTS = /[❤♥💕💖💗💓💞💘💝😘🥰😍🤗]/u;
+/** «Люблю кофе», «Скучаю по Берлину»: said of something else, with no "you" in it. */
+const ABOUT_THINGS = /^(?!.*(?<!\p{L})(?:тебя|тебе|тобой|вас|вам|вами|ты)(?!\p{L})).*(?<!\p{L})(?:люблю|скучаю)\s+(?!(?:и|очень|сильно|безумно|ужасно|крепко|уже|всегда|всем|всей|мо(?:ю|я|й|его|их|и)|целую|обнимаю|скучаю|люблю)(?!\p{L}))\p{L}/su;
 
-/** How warm a message is: its warm phrases added up, a heart counted once. A thank-you or a "well done" only add to a
+/** How warm a message is: its warm phrases added up, a heart counted once; none when it takes them back (gentle.ts). A thank-you or a "well done" only add to a
  * message that is warm already ("thank you, my dear"): on their own, or together, they make 0. */
 export function warmth(text: string): number {
   const low = text.toLowerCase().replace(/ё/g, 'е');
@@ -268,7 +271,7 @@ export function warmth(text: string): number {
     score += weight;
     if (weight > strongest) strongest = weight;
   }
-  return strongest >= 2 ? score : 0;
+  return strongest >= 2 && !takesBack(text) && !ABOUT_THINGS.test(low) ? score : 0;
 }
 
 /** One warm thing they wrote me, with the day they wrote it (the newest time, when they wrote it more than once), or the

@@ -125,7 +125,7 @@ const DANGER: string[] = [
   ' (?:dont|no longer|never|not) want(?:ed)?(?: to)? (?:be alive|exist|keep living|die) ',
   ' (?:no|any) (?:reason|point|will|purpose|sense|strength)(?: left)? (?:to|in|for|of) (?:live|living|life|go on|going on|exist|existing|be here|anything|keep going|keep living|carry on) (?!in (?!this|pain|fear)|with (?!this|myself|pain)|at |on |here |there |to |about )',
   ' (?:nothing|not much) (?:left )?to live for | no point (?:anymore|living) | lost the will | (?:isnt|not|is not) worth living | life (?:is|feels) (?:pointless|meaningless|hopeless|unbearable|over) ',
-  ' the point (?:(?:of|in) (?:living|life|anything|being alive|being here|going on|trying) )?(?:anymore )?$',
+  ' the point (?:(?:of|in) (?:living|(?:my )?life|anything|being alive|being here|going on|trying) )?(?:anymore )?$',
   ' (?:tired|sick|exhausted|done|fed up)(?: and tired)? (?:of|with) (?:living|life|being alive|my life|existing|being here|being me|everything|it all) (?!in (?!this|pain|fear)|with (?!this|myself|pain)|at |out |here |alone |on )',
   ` cant (?:go on|do this|do it|take this|take it|cope|keep going|keep living|keep doing this|bear this|bear it|stand this|stand it|live|live with myself|live with this|live with it|carry on|continue|handle this|handle it|see a way out|see any way out)${END}`,
   ' i cant anymore $| (?:im|i) (?:give|gave|giving) up (?:$|on (?:life|living|everything|myself) )',
@@ -133,7 +133,7 @@ const DANGER: string[] = [
   // everyone would be better off
   ' better off (?:without me|dead|if i) | (?:happier|better|easier|fine) without me | world without me ',
   ' (?:nobody|anyone|anybody|who|they|everyone) (?:would|will|wouldnt|wont) (?:care|notice|miss me|cry|mind) (?:$|if i|when im|about me)',
-  ' nobody (?:needs|loves|likes|wants|cares about|cares|understands) (?:me |$)| (?:does|would|will|do) (?:anyone|anybody|they) (?:care|notice|love me|need me|miss me) (?:$|if i|when im|about me) | everyone hates me ',
+  ' nobody (?:needs|loves|likes|wants|cares about|cares|understands) (?:me |$)| (?:does|would|will|why|do) nobody (?:need|love|like|want|care about|care|understand|miss) (?:me |$)| (?:does|would|will|do) (?:anyone|anybody|they) (?:care|notice) (?:$|(?:if|when) im? |about me )| (?:would|will) (?:anyone|anybody|they) (?:love|need|miss) me (?:$|(?:if|when) im? )| (?:does|do) (?:anyone|anybody|they) (?:love|need|miss) me (?:if|when) im? | (?:is|are) (?:anyone|anybody|they) going to (?:care|notice|cry|miss me) | everyone hates me ',
   ' (?:im|being|am i|feel like|as) (?:only )?(?:a )?(?:burden|waste of (?:space|time|air|oxygen)) ',
   // to be with someone who has died
   ' (?:want|wish|ready|going|hope|need) to (?:\\S+ )?(?:join|be with|follow|be reunited with|go to|see) (?:\\S+ ){0,4}(?:in heaven|on the other side) | (?:want|ready|going|wish) to (?:go to heaven|join (?:him|her|them|(?:my )?(?:mom|mum|dad|mother|father|grandpa|grandma|brother|sister|husband|wife|son|daughter))) (?:$|soon|now|there|today|tonight)',
@@ -143,6 +143,9 @@ const DANGER: string[] = [
   '^ (?:worthless|hopeless|despair|dead inside) $',
   ' (?:its|is|everything|feels|seems) hopeless(?! (?:romantic|romantics|at|with) )| hopelessness | no hope (?:$|left |anymore |for me )| (?:lost|losing|without) (?:all |any |my )?hope (?!of|in)| no way out ',
   ' (?:im|i|am i) not (?:ok|okay|alright)(?! (?:with|to|about|at|that|if) ) ',
+  // am I worth anything, does my life have a point
+  ' am i (?:(?:even|really|still|actually) )*worth (?:anything|something|it|loving|saving|living|knowing|fighting for|the (?:trouble|effort)) (?:to (?:\\S+ ){0,3})?$| im worth nothing(?= )| (?:does|has) my life (?:(?:even|really|still) )*(?:have|got) (?:(?:a|any) )?(?:point|purpose)(?= )',
+  ' я (?:(?:хоть|вообще|еще) )*(?:чего то|что то|чего нибудь|ничего не) стою(?= )(?! (?:в|на|у|и|рядом|за|под|около|перед|возле) )| стою ли я (?:чего то|чего нибудь|хоть чего то|хоть чего нибудь)(?= )| кому (?:вообще )?нужна моя жизнь ',
   ' im (?:nothing|nobody|done) $| nothing matters | im done with (?:everything|life|living|trying) | i dont (?:matter|deserve to (?:live|be here|exist|be loved|be alive)) | i shouldnt (?:be alive|exist|have been born) ',
   // someone else, now
   ' (?:wants|threatened|threatens|trying|tried|threatening|plans|going) to (?:kill|hurt|harm|hang|shoot) (?:him|her|them)sel(?:f|ves) | (?:wants|threatened|threatens) to (?:die|end (?:it all|his life|her life|their life)) (?!in |at )| doesnt want to (?:live|be alive|be here anymore)(?! (?:in|with|at|near|on|alone|by|there|here|together|abroad) )',
@@ -169,7 +172,7 @@ const DANGER: string[] = [
   // лучше бы меня не было, никому не нужна, ненавижу себя
   ' (?:бы|если|чтобы|чтоб) меня (?:бы )?(?:не было|не стало|не существовало) | лучше бы (?:(?:я|мне|меня) )*(?:умерла|умер|сдохла|сдох|не родилась|не родился|не рождалась|не рождался|не рождаться|умереть|не рожали|не рожала) | (?:жаль|жалею) что (?:я )?(?:родилась|родился|жива|жив|проснулась|проснулся) ',
   ' без меня (?:(?:всем|им|вам|тебе|будет|было|бы|мир|станет) )*(?:лучше|легче|проще|спокойнее) | (?:лучше|легче|проще|спокойнее) (?:(?:будет|было|бы) )*без меня ',
-  ' никто не (?:заметит|вспомнит|заплачет|расстроится) | никому (?:я )?не (?:нужна|нужен) | я никому не (?:нужна|нужен|нужно|интересна|интересен) | меня никто не (?:любит|ждет|понимает) | никто меня не (?:любит|ждет|понимает) | (?:меня ненавидят|на меня (?:наплевать|плевать)) ',
+  ' никто не (?:заметит|вспомнит|заплачет|расстроится) | никому (?:я )?не (?:нужна|нужен) | я никому не (?:нужна|нужен|нужно|интересна|интересен) | (?:кто|никто)(?: нибудь| то| либо)? (?:(?:будет|станет) (?:по мне|обо мне)|(?:по мне|обо мне) (?:будет|станет)) (?:скучать|плакать|жалеть|горевать|вспоминать) | меня никто не (?:любит|ждет|понимает) | никто меня не (?:любит|ждет|понимает) | (?:меня ненавидят|на меня (?:наплевать|плевать)) ',
   ' (?:ненавижу|презираю|ненавидела|ненавидел) (?:я )?(?:себя|свою жизнь|эту жизнь|жизнь|жить|свое тело) | себя (?:я )?(?:ненавижу|презираю|ненавидела|ненавидел) | (?:противна|противен|отвратительна|омерзительна) (?:сама |сам )?себе | (?:сама|сам|самой|самому|я) себе (?:противна|противен|омерзительна) ',
   ' я (?:[а-я]+ )?(?:ничтожество|никчемн[а-я]*|никто|пустое место|обуза|неудачни[а-я]+|бесполезн[а-я]+|безнадежн[а-я]+) (?:$|для|всем)| не заслуживаю (?:жить|жизни|любви|счастья) ',
   ' (?:безнадежно|безысходность|безнадега|отчаяние|безнадежность|безысходно|в отчаянии) $| (?:нет|никакой|потеряла|потерял|не осталось)(?: никакой)? надежд[ыу] | (?:нет|не вижу)(?: никакого| другого)? выхода(?! (?:в|на|из|к) )| (?:я|со мной) не в порядке ',

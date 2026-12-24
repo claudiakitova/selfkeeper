@@ -198,19 +198,25 @@ test('a name alone is held with that person\'s newest kind words', async () => {
 
 // ---------- 4. a person ----------
 
-test('who someone is: in my words when I said it, else their newest kind words and a field to say it', async () => {
+test('who someone is: in my words when I said it, else our chat in a sentence with what I wrote about them, and a field to say it', async () => {
   const before = await first('who is Leo');
-  assert.ok(before.kind === 'answer' && before.tell === 'person:Leo Hart' && before.from === 'chats');
-  assert.equal(before.say, 'Leo Hart wrote to me on Feb 1, 2025: “I miss you”');
-  assert.ok(before.lines.some((entry) => entry.text.startsWith('Moved in with Leo')));
+  assert.ok(before.kind === 'answer' && before.tell === 'person:Leo Hart' && before.from === 'counted');
+  assert.match(before.say, /^Leo and I have written [\d,]+ messages here since \p{L}+ \d{4}, the last on \p{L}+ \d+, \d{4}\./u);
+  assert.ok(before.lines[0].text.startsWith('Moved in with Leo')); // my own words first, then theirs
+  assert.ok(before.lines.some((entry) => entry.text === 'Leo Hart: “I miss you”'));
   const said_ = await first('who is Leo', lifeWith(withMine({}, mineKey.personIs('Leo Hart'), 'my partner')));
   assert.ok(said_.kind === 'answer' && !said_.tell);
-  assert.equal(said_.say, 'Leo Hart is my partner.');
+  assert.match(said_.say, /^Leo Hart is my partner\. We have written [\d,]+ messages here since /u);
   assert.equal(said_.from, 'mine');
   const gone = await first('who was Grandpa', lifeWith(withMine(withMine({}, mineKey.personIs('Grandpa'), "my mother's father"), mineKey.personGone('Grandpa'), 'March 2026')));
   assert.ok(gone.kind === 'answer');
-  assert.equal(gone.say, "Grandpa was my mother's father. Grandpa passed away in March 2026.");
-  assert.match(say(await first('кто такая Анна')), /^Anna Berg, 11 сентября 2024: «I miss you»/);
+  // nothing of a last message, and no birthday, for someone who has died
+  assert.match(gone.say, /^Grandpa was my mother's father\. Grandpa passed away in March 2026\. We wrote [\d,]+ messages here, the first in \p{L}+ \d{4}\.(?: The most were in \d{4}\.)?$/u);
+  assert.match(say(await first('кто такая Анна')), /^Мы с Anna написали друг другу [\d\s]+ сообщени[еяй]+ с \p{L}+ \d{4}, последнее /u);
+  // a year I handle with care isn't named
+  const most = async (mine = {}) => say(await first('who is Leo', lifeWith(mine)));
+  const year = /The most were in (\d{4})/u.exec(await most())?.[1];
+  if (year) assert.doesNotMatch(await most(withMine({}, mineKey.care(year), 'yes')), /The most were/u);
 });
 
 test('what someone wrote me is answered in their words, with dates, newest first', async () => {

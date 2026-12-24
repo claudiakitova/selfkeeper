@@ -14,8 +14,9 @@ import { firstOf } from './names.ts';
 import { personNamed } from './today.ts';
 import { wroteOn } from './theirday.ts';
 import { latest, type Pair } from './twin.ts';
-import { inCare } from './chapters.ts';
+import { careOf, inCare } from './chapters.ts';
 import type { Mine } from './mine.ts';
+import * as ru from './words.ts';
 
 /** A person as a page names them: `short`, when given, is the name to call them by (shortName); `also`, the other names
  * my lines may use for them (people.ts: calledNames). */
@@ -56,6 +57,32 @@ export function personLine(person: Pick<Person, 'first' | 'last' | 'messages'>):
   if (person.first === person.last) return `${count(person.messages, 'message')} on ${when(person.first)}`;
   return `Since ${when(person.first)} · ${count(person.messages, 'message')} · last on ${when(person.last)}`;
 }
+
+/** Our chat in a sentence: "We have written 1,321 messages here since March 2021, the last on Nov 29, 2026. The most were in 2023." For someone
+ * who has died there is no last one in it, and a year I handle with care isn't named. Empty for a few messages. `who` stands for "We" when
+ * nothing was said of them yet. */
+export function ourChat(person: Pick<Person, 'name' | 'first' | 'last' | 'messages'>, months: Life['months'] | undefined, { russian, gone, who, mine }: { russian: boolean; gone: boolean; who?: string; mine: Mine }): string {
+  const { messages, first, last } = person;
+  if (messages < 5 || !first) return '';
+  const [year, m] = [first.slice(0, 4), Number(first.slice(5, 7)) - 1];
+  const years = new Map<string, number>();
+  for (const [key, { talk }] of months ?? []) for (const [name, n] of talk) if (name === person.name) years.set(key.slice(0, 4), (years.get(key.slice(0, 4)) ?? 0) + n);
+  const [top, second] = [...years].sort((a, b) => b[1] - a[1]);
+  const most = years.size > 2 && top[1] >= second[1] * 1.15 && !careOf(mine, top[0]) ? top[0] : null;
+  if (russian) {
+    const n = `${ru.thousandsRu(messages)} ${ru.plural(messages, 'сообщение', 'сообщения', 'сообщений')}`;
+    const us = !who ? 'Мы' : ru.declines(who) ? `Мы с ${ru.personRu(who, 2)}` : `${who} и я`;
+    return `${us} написали друг другу ${n}${gone ? `, первое в ${ru.IN_MONTHS[m]} ${year}` : ` с ${ru.OF_MONTHS[m]} ${year}, последнее ${ru.date(when(last))}`}.${most ? ` Больше всего в ${most} году.` : ''}`;
+  }
+  const us = who ? `${who} and I` : 'We';
+  return `${us} ${gone ? 'wrote' : 'have written'} ${count(messages, 'message')} here${gone ? `, the first in ${MONTH_NAMES[m]} ${year}` : ` since ${MONTH_NAMES[m]} ${year}, the last on ${when(last)}`}.${most ? ` The most were in ${most}.` : ''}`;
+}
+
+/** "Anna’s birthday is on March 13.", «День рождения 13 марта.»: from "03-13". */
+export const bornOn = (who: string, day: string, russian: boolean): string => {
+  const [month, date] = [Number(day.slice(0, 2)) - 1, Number(day.slice(3))];
+  return russian ? `День рождения ${date} ${ru.OF_MONTHS[month]}.` : `${who}’s birthday is on ${MONTH_NAMES[month]} ${date}.`;
+};
 
 /** Our messages each year, from the first year to the last, with the quiet years in between as 0. */
 export function byYear(talk: Map<string, Counter>, name: string): { year: string; messages: number }[] {
