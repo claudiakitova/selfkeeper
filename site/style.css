@@ -438,7 +438,7 @@ main.text .date { opacity: .8; margin: 1.2em 0 2em; }
   .onphone .wrap { grid-template-columns: minmax(0, 1fr); padding-bottom: 0; }
   .start .phone { display: none; }
   /* the real app, as large as it is in the hand: the card's edge cuts it off */
-  .shot { display: block; justify-self: center; width: min(100%, 390px); aspect-ratio: .745; margin-top: 1.8rem; padding: 9px 9px 0; border-radius: 44px 44px 0 0; overflow: hidden; background: var(--bezel); }
+  .shot { display: block; justify-self: center; width: min(100%, 390px); aspect-ratio: .65; margin-top: 1.8rem; padding: 9px 9px 0; border-radius: 44px 44px 0 0; overflow: hidden; background: var(--bezel); }
   .shot img { width: 100%; padding-block: 14px; border-radius: 35px 35px 0 0; background: var(--bg); }
   .picker { padding-inline: 10px; }
   .rule a { font-size: 1rem; }
