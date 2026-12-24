@@ -277,9 +277,9 @@ def in_the_browser(refusals, there, request):
     full = [name for name, refused in refusals.items() if "already have a current" in refused.text]
     if full:
         have = "\n".join(f"- {described(item)}" for item in there if item["attributes"]["certificateType"] in [CERTIFICATES[name][0] for name in full])
-        raise Stop(f"Apple allows only a few certificates of each kind, and this account has them all:\n\n{have}\n\nNone of them fits the key in the secret MAC_SIGNING_KEY. "
-                   "If you still have the key they were made for, put it into MAC_SIGNING_KEY. If nobody uses them any more, revoke one in the browser: "
-                   f"{ACCOUNT}/certificates/list. Never the one called Apple Distribution: the iPhone app is signed with it. {AGAIN}")
+        raise Stop(f"Apple says this account has too many certificates of this kind already:\n\n{have or '- none that this key can see'}\n\nNone of them fits the key in the secret "
+                   f"MAC_SIGNING_KEY. If you still have the key they were made for, put it into MAC_SIGNING_KEY. {AGAIN}\n\n"
+                   "If not, stop here and ask. Don't revoke anything: the iPhone app is signed with a certificate from the same list.")
     Path(REQUEST).write_text(request, encoding="ascii", newline="\n")
     names = [CALLED[CERTIFICATES[name][0]] for name in refusals]
     more = "" if len(names) == 1 else f"\n3. Do the same once more with **{names[1]}**."
