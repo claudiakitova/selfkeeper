@@ -7,7 +7,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Alert, Linking, Platform, StyleSheet, View } from 'react-native';
 
-import { howFar, lately, lookedBack, NAME, openLink, SHORTCUT, unfinished, withWhom, type Kind, type Road } from '../../core/bring.ts';
+import { howFar, lately, lookedBack, NAME, openLink, SHORTCUT, unfinished, WITH_AUTOMATION, withWhom, type Kind, type Road } from '../../core/bring.ts';
 import { addDays, count, localDay, when } from '../../core/dates.ts';
 import { chatName } from '../../core/me.ts';
 import { useLife } from '../LifeContext';
@@ -18,7 +18,7 @@ import { hue, useColors } from '../theme';
 
 const FINDS_MESSAGES = 26; // the iPhone's Shortcuts can find messages from this version on
 const ALL = 36_500; // days: a hundred years
-const RUNS_ITSELF = 27; // and a shortcut someone gives me brings its automation along from this one
+const RUNS_ITSELF = 27; // and a shortcut can have its automation inside from this one on
 const version = Number.parseInt(String(Platform.Version), 10);
 
 const open = (link: string) => void Linking.openURL(link).catch(() => undefined);
@@ -245,22 +245,37 @@ function Lately() {
   );
 }
 
-/** New ones without me: the automation that came with the shortcut, off until I turn it on. Once it is on this stays, since
+/** New ones without me: the shortcut's automation, which came with it or which I add once. When it is on this stays, since
  * here is where I look for it. */
 function ByThemselves({ kind, on }: { kind: Kind; on: boolean }) {
+  const there = on || WITH_AUTOMATION; // the block is in the shortcut already
+  const steps = [
+    'I open the shortcut with the button below. If its steps don’t show, I tap Edit, at the top right.',
+    ...(there
+      ? ['Next to Selfkeeper is Opened, I tap the arrow in the circle.']
+      : [
+          'I swipe up the box with Search, at the bottom. There I tap Automation, then App, further down.',
+          'A new block is at the top: When App is Opened. I tap the word App and choose Selfkeeper.',
+          'I tap the arrow in the circle next to Opened.',
+        ]),
+    on ? 'I turn off Enabled.' : 'I turn on Enabled, and turn off Notify.',
+  ];
   return (
     <Fold icon="refresh" tint="book" title={`New ${kind} by themselves`} detail={on ? 'On. The shortcut runs whenever I open Selfkeeper' : 'The shortcut can run whenever I open Selfkeeper'}>
       <Card style={{ gap: 12 }}>
         {on ? <T kind="small">It brings both my messages and my notes. This is how I turn it off:</T> : null}
-        <Step n={1}>I open the shortcut with the button below. If its steps don’t show, I tap Edit, at the top right.</Step>
-        <Step n={2}>Next to Selfkeeper is Opened, I tap the arrow in the circle.</Step>
-        <Step n={3}>{on ? 'I turn off Enabled.' : 'I turn on Enabled, and turn off Notify.'}</Step>
+        {steps.map((step, i) => (
+          <Step key={step} n={i + 1}>
+            {step}
+          </Step>
+        ))}
         <Button title="Open the shortcut" kind="outline" onPress={() => open(openLink)} />
         {on ? null : (
           <T kind="tiny" soft>
             It brings both my messages and my notes, as far as I brought them in here before. I can turn it off the same way.
           </T>
         )}
+        {!on && WITH_AUTOMATION && SHORTCUT ? <Button title="Selfkeeper isn’t in it? Get the newest one" kind="quiet" onPress={() => open(SHORTCUT!)} /> : null}
       </Card>
     </Fold>
   );

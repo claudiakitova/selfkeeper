@@ -14,6 +14,8 @@ import { casefold } from './text.ts';
  * shortcut as it was when it was copied, so a change to it needs a new link here. plugins/shortcuts/build.py has its steps.
  * Null would be none to give; then only someone who already has something from Shortcuts sees the rows. */
 export const SHORTCUT: string | null = 'https://www.icloud.com/shortcuts/295144ecae114563868b84fee972a683';
+/** Whether that link brings the automation along, off until I turn it on. Without it I add one in the shortcut first. */
+export const WITH_AUTOMATION: boolean = false;
 export const NAME = 'Bring to Selfkeeper';
 
 export type Kind = 'messages' | 'notes';
