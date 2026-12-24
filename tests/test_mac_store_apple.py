@@ -563,7 +563,8 @@ echo "$1" >> {keep}/called; cp "$2" {keep}/sent.pkg
         shell("ditto", app, folder / "Selfkeeper.app")
         world.orders.clear()
         (keep / "called").write_text("")
-        world.platforms["MAC_OS"] = world.platforms.get("MAC_OS") and [version]
+        if "MAC_OS" in world.platforms:
+            world.platforms["MAC_OS"] = [version]
         world.builds = [{"build": f"7.{turn}", "now": [state and {"type": "builds", "id": "B", "attributes": {
             "version": f"7.{turn}", "processingState": state, "usesNonExemptEncryption": None}} for state in (None, "PROCESSING", "VALID")]}]
         done = subprocess.run([ROOT / "packaging" / "mac-store" / "upload.sh", "Selfkeeper.app"], cwd=folder, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False, env={
