@@ -33,12 +33,13 @@ const BACK = 3; // months or years: longer ago than this it says little about it
 const monthOf = (n: number): string => `${Math.floor(n / 12)}-${String((n % 12) + 1).padStart(2, '0')}`;
 const lastDay = (month: string): string => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).toISOString().slice(0, 10);
 
-/** My life as it was at the end of a month. */
+/** My life as it was at the end of a month, looked at on the first day of the next one: on its last day a month isn't over
+ * yet, and the guesses would leave it out. */
 export function asOf(life: LifeRead, files: FilesRead, ends: Ends, month: string): { life: LifeRead; files: FilesRead; ends: Ends; today: string } {
   const day = lastDay(month);
   const until = (one: string) => (one > day ? day : one);
   return {
-    today: day,
+    today: `${monthOf(Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)))}-01`,
     life: {
       months: new Map([...life.months].filter(([each]) => each <= month)),
       people: life.people.filter(({ first }) => first <= day).map((person) => ({ ...person, last: until(person.last) })),
@@ -60,19 +61,10 @@ export function lookBack(life: LifeRead, files: FilesRead, mine: Mine, today: st
     const { was, told } = outcome(guess, life, files, today, ends, speaks);
     return was === null ? [] : [{ guess, was, told }];
   });
-  const parts: Part[] = [];
+  const months: Part[] = [];
+  const years: Part[] = [];
+  const results = () => [...months, ...years].reduce((all, { guesses }) => all + guesses.length, 0);
   let people: LookedBack['people'] = null;
-
-  const now = Number(today.slice(0, 4)) * 12 + Number(today.slice(5, 7)) - 1;
-  for (let back = 1; back <= BACK; back += 1) {
-    const month = monthOf(now - back);
-    if (hardMonth(life, files, mine, month)) continue;
-    const then = asOf(life, files, ends, monthOf(now - back - 1));
-    const guesses = held(lookAtMonth(then.life, then.files, mine, then.today, month, then.ends).guesses);
-    if (!guesses.length) continue;
-    parts.push({ about: month, from: then.today, guesses });
-    break;
-  }
 
   const last = Number(today.slice(0, 4)) - 1;
   for (let year = last; year > last - BACK; year -= 1) {
@@ -86,10 +78,20 @@ export function lookBack(life: LifeRead, files: FilesRead, mine: Mine, today: st
     });
     if (known.length >= LEAST) people = { year: String(year), of: known.length, expected: Math.round(known.reduce((sum, { chance }) => sum + chance, 0)), stayed: known.filter(({ was }) => was).length };
     if (!guesses.length && !people) continue;
-    parts.push({ about: String(year), from: then.today, guesses });
+    years.push({ about: String(year), from: lastDay(`${year - 1}-12`), guesses });
     break;
   }
-  return parts.reduce((all, { guesses }) => all + guesses.length, 0) >= LEAST ? { parts, people } : null;
+
+  // one month, and with few results, as when there are only photos or only steps, the ones before it too
+  const now = Number(today.slice(0, 4)) * 12 + Number(today.slice(5, 7)) - 1;
+  for (let back = 1; back <= BACK && (!months.length || results() < LEAST); back += 1) {
+    const month = monthOf(now - back);
+    if (hardMonth(life, files, mine, month)) continue;
+    const then = asOf(life, files, ends, monthOf(now - back - 1));
+    const guesses = held(lookAtMonth(then.life, then.files, mine, then.today, month, then.ends).guesses);
+    if (guesses.length) months.push({ about: month, from: lastDay(monthOf(now - back - 1)), guesses });
+  }
+  return results() >= LEAST ? { parts: [...months, ...years], people } : null;
 }
 
 // ---------- in words ----------

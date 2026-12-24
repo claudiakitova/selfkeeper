@@ -11,7 +11,7 @@ import { messagesWith } from './answers.ts';
 import { afterToday, careHidden, outOfTouch, type Entry, type Marks } from './ask.ts';
 import { betFor, monday, scoreWords } from './bets.ts';
 import { addDays, count, joined, MONTH_NAMES, monthTitle, thousands } from './dates.ts';
-import { myBirthYear } from './known.ts';
+import { joinedRu, myBirthYear } from './known.ts';
 import type { LeadLife, Reply } from './lead.ts';
 import { aboutWhat, backCount, saidThen, stayedThen, type LookedBack } from './lookback.ts';
 import { namedPlainly } from './meant.ts';
@@ -578,7 +578,7 @@ function howRight(q: string, life: LeadLife, russian: boolean): Answered | null 
 function heldAgainst({ parts }: LookedBack, russian: boolean): string {
   const { right, of } = backCount(parts);
   return russian
-    ? `Если спросить заранее, про ${parts.map(({ about }) => (about.length > 4 ? ru.monthLabel(Number(about.slice(0, 4)) * 12 + Number(about.slice(5)) - 1) : `${about} год`)).join(' и ')} сбылось бы ${right} из ${of}.`
+    ? `Если спросить заранее, про ${joinedRu(parts.map(({ about }) => (about.length > 4 ? ru.monthLabel(Number(about.slice(0, 4)) * 12 + Number(about.slice(5)) - 1) : `${about} год`)))} сбылось бы ${right} из ${of}.`
     : `Asked beforehand about ${aboutWhat(parts)}, it would have got ${right} of ${of} right.`;
 }
 

@@ -58,7 +58,7 @@ test('nothing that came later is in the guesses', () => {
   const other = lived(Object.fromEntries(Array.from({ length: 12 }, (_, i): [string, Said] => [monthNo(48 + i), { talk: [['Eve New', 900]], photos: 500 }])));
   other.life.people.push({ ...other.life.people[0], name: 'Eve New', first: '2025-01-01' });
   const then = asOf(life, f, null, '2024-12');
-  assert.equal(then.today, '2024-12-31');
+  assert.equal(then.today, '2025-01-01'); // on its last day a month isn't over yet, and it would be left out
   const same = (a: ReturnType<typeof asOf>) => JSON.stringify(lookAtMonth(a.life, a.files, {}, a.today, '2025-01', a.ends));
   assert.equal(same(asOf(other.life, other.files, null, '2024-12')), same(then));
   assert.ok(!asOf(other.life, other.files, null, '2024-12').life.people.some(({ name }) => name === 'Eve New'));
@@ -92,7 +92,27 @@ test('someone it was wrong about is not named, and those who are gone are not in
 test('a hard month and a year in care are passed over', () => {
   assert.deepEqual(back(lived({ '2025-12': { notes: ["Grandpa's funeral"] } }))!.parts.map(({ about }) => about), ['2025-11', '2025']);
   assert.deepEqual(back(lived(), { [mineKey.care('2025-06')]: 'yes' })!.parts.map(({ about }) => about), ['2025-12', '2024']);
-  assert.equal(back(lived(), { [mineKey.care('2025')]: 'yes' }), null); // only two guesses about 2024 are left, too few to say anything
+  assert.deepEqual(back(lived(), { [mineKey.care('2025')]: 'yes' })!.parts.map(({ about }) => about), ['2024']);
+  assert.equal(back(lived({}, 36), { [mineKey.care('2023')]: 'yes' }, '2024-01-05'), null); // too few guesses about 2022 are left to say anything
+});
+
+test('with few guesses about last month, the ones before it are held against what came too', () => {
+  // two and a half years of photos and nothing else: a guess or two about each month, and none yet about the year
+  const months = new Map(Array.from({ length: 30 }, (_, i) => [monthNo(30 + i), { month: monthNo(30 + i), photos: 40 + ((i * 7) % 11), photoIds: ['a'], talk: [], stories: [], posts: [], comments: [], asked: [], calendar: [], notes: [] }]));
+  const life = { months, people: [], trips: [] } as unknown as Life;
+  const f = { sent: new Map(), steps: new Map(), replies: [], moods: [] } as unknown as FileLife;
+  const found = lookBack(life, f, {}, TODAY)!;
+  const about = found.parts.map((part) => part.about).filter((one) => one.length > 4);
+  assert.ok(about.length > 1, 'more than one month');
+  assert.deepEqual(about, ['2025-12', '2025-11', '2025-10'].slice(0, about.length)); // the last one first
+  assert.ok(found.parts.reduce((all, part) => all + part.guesses.length, 0) >= 3);
+  for (const part of found.parts) assert.ok(part.from < part.about, 'each from what was here before it');
+  // a round number that came in the month before isn't guessed any more: 40 photos a month, the 2,000th in month 50
+  const many = lived(Object.fromEntries(Array.from({ length: 60 }, (_, i): [string, Said] => [monthNo(i), { photos: i === 47 ? 200 : 40 }])));
+  const rounds = back(many)!.parts.flatMap((part) => part.guesses.filter(({ guess }) => guess.kind === 'round').map(({ told }) => told));
+  assert.ok(rounds.length && rounds.every((told) => !/2024/.test(told ?? '')), rounds.join(' '));
+  // where one month and the year have enough, it stays at one
+  assert.equal(back(lived())!.parts.filter((part) => part.about.length > 4).length, 1);
 });
 
 test('what a guess turned out to be, and how far a year has come', () => {
@@ -123,7 +143,7 @@ test('Ask says how it would have done', async () => {
   const count = `Asked beforehand about October 2026 and 2025, it would have got ${right} of ${of} right.`;
   assert.ok((await say('How good are your guesses?')).endsWith(count));
   for (const question of ['Would you have been right about 2025?', 'Would you have guessed my 2025?', 'Would my digital self have known?']) assert.ok((await say(question)).startsWith(count), question);
-  assert.equal(await say('What would you have said about my 2025?'), "Before 2025 began, it would have said: “I'll write at least 300 messages in 2025.” It was 347. “I'll take at least 11 photos in 2025.” It was 51.");
+  assert.equal(await say('What would you have said about my 2025?'), "Before 2025 began, it would have said: “I'll write at least 300 messages in 2025.” It was 347. “I'll take at least 10 photos in 2025.” It was 51.");
   assert.match(await say('What would you have said about last month?'), /^Before October 2026 began, it would have said: “/);
   assert.equal(await say('Угадала бы ты мой 2025 год?'), `Если спросить заранее, про октябрь 2026 и 2025 год сбылось бы ${right} из ${of}.`);
   for (const question of ['Would Anna have known?', 'What would you have said to Leo?', 'What would Leo have said about my 2025?']) assert.notEqual((await say(question)).slice(0, 5), 'Asked', question);
