@@ -240,7 +240,7 @@ QUESTIONS = [
     "What did I watch in 2023?", "How many hours did I work in 2024?", "What did I search for in March 2022?",
     "Когда я познакомилась с Лео?", "Когда у мамы день рождения?", "Что было в мае 2023?", "Did I ever go to Mars?",
     "Why did I leave Studio Kran?", "When did I leave Studio Kran?", "Почему я ушла из Studio Kran?", "How come I moved in with Leo?",
-    "Where are my keys?", "What did I tell Leo about dinner?", "Did Grandpa's knee get better?", "Что я писала маме про вечер?",  # her chats answer these
+    "Where are my keys?", "What did I tell Leo about dinner?", "Did Grandpa's knee get better?", "Что я писала маме про вечер?", "Что я обещала?",  # her chats answer these
     "where did I go on vacation last summer?", "when was I in Japan", "Where did I travel in the summer of 2023?",  # everyday words
     "Where was I in summer 2021?", "What did I watch last year?", "How did I sleep last winter?", "What music did I listen to 2 years ago?",
     "Who did I talk to this year?", "What did I write down about Japan?", "What photos did I take last month?",

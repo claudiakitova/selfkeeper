@@ -43,6 +43,20 @@ test('where my data goes, and who can read it', async () => {
   assert.match(aboutTheApp('Is this private?', true)!.say, /Google backup is on, Google keeps/);
 });
 
+test('whether it is encrypted, and how to take it with me', async () => {
+  for (const question of ['Is it encrypted?', 'Is my data encrypted?', 'Do you encrypt my data?', 'Is there encryption?', 'Это зашифровано?', 'Мои данные зашифрованы?']) {
+    assert.match((await said(question)).say, /it encrypts what its apps keep|он шифрует всё, что хранят приложения/, question);
+  }
+  assert.match(aboutTheApp('Is it encrypted?', true)!.say, /with a screen lock on/);
+  for (const question of ['Can I get my data out?', 'How do I export my data?', 'Can I export my notes?', 'Can I back it up?', 'What if I lose my phone?', 'What happens to my data if I get a new phone?', 'Как выгрузить мои данные?', 'А если я потеряю телефон?']) {
+    assert.match((await said(question)).say, /^My photos and downloads stay where they are\. Selfkeeper only reads them|остаются на своих местах/, question);
+  }
+  assert.doesNotMatch(aboutTheApp('Can I get my data out?', true)!.say, /iPhone/);
+  // to bring it in is another page
+  for (const question of ['How do I export WhatsApp?', 'How do I download my Facebook data?']) assert.equal((await said(question)).open, 'more', question);
+  for (const question of ['What if I lose my job?', 'When did I get a new phone?', 'Когда я потеряла телефон?']) assert.equal(aboutTheApp(question), null, question);
+});
+
 test('what it is, how it works, and whether there is AI in it', async () => {
   for (const question of ['Who are you?', 'What is this app?', 'What does this app do?', 'Are you me?', 'What’s Selfkeeper?', 'Кто ты?', 'Что это?', 'Ты человек?']) assert.match((await said(question)).say, /digital self|цифровая копия/, question);
   for (const question of ['How does this work?', 'How do you know that?', 'Where does this come from?', 'Как это работает?', 'Откуда ты это знаешь?']) assert.match((await said(question)).say, /reads what I give it|читает то, что я ему даю/, question);
@@ -102,7 +116,7 @@ test('how good the guesses are, and which came true', async () => {
   assert.match((await said('Which guesses came true?')).say, /^I haven't kept any guesses yet\./);
   const year = lookAhead(life, files, {}, '2025-12-10'); // the guesses for 2026, kept as 2025 ended
   const mine = keep({}, year, '2025-12-10');
-  for (const question of ['Which guesses came true?', 'Did any of your guesses come true?', 'What did you get right?', 'How good are your guesses?']) assert.match((await said(question, mine)).say, /^Of the guesses I kept for 2026, \d+ of \d+ came true so far\./, question);
+  for (const question of ['Which guesses came true?', 'How many came true?', 'What came true?', 'Which ones came true?', 'Did any of your guesses come true?', 'What did you get right?', 'How good are your guesses?']) assert.match((await said(question, mine)).say, /^Of the guesses I kept for 2026, \d+ of \d+ came true so far\./, question);
   assert.match((await said('Какие догадки сбылись?', mine)).say, /^Из моих догадок на 2026 год, которые можно проверить, сбылось \d+ из \d+\.$/);
   const fresh = keep({}, lookAhead(life, files, {}, from), from);
   assert.equal((await said('Which guesses came true?', fresh)).say, 'I kept my guesses for 2027, and none of them can be checked yet.');
@@ -134,6 +148,6 @@ test('the day of a round number, and who is drifting away', async () => {
 });
 
 test('who I am, asked in other words, and something about me', async () => {
-  for (const question of ['What am I like?', 'Describe me', 'What kind of person am I?', 'Опиши меня']) assert.match((await said(question)).say, /Irene Brooks/, question);
+  for (const question of ['What am I like?', 'Describe me', 'What kind of person am I?', 'What does this app know about me?', 'Опиши меня', 'Что ты обо мне знаешь?', 'Что ты про меня знаешь?']) assert.match((await said(question)).say, /Irene Brooks/, question);
   for (const question of ['Tell me something', 'Tell me something interesting', 'Расскажи что-нибудь']) assert.equal((await said(question)).from, 'mine', question);
 });

@@ -9,7 +9,7 @@ import { listen, listenLanguage, stopListening, type Unheard } from '../../data/
 /** How much of the window's lower end the keyboard covers, 0 while it's down. The field then sits on the keyboard, without
  * the room kept for the home indicator. It may be up already when Ask opens: a second question from a link. */
 export function useKeyboard(): number {
-  const [covers, setCovers] = useState(() => covered(Keyboard.metrics()));
+  const [covers, setCovers] = useState(() => (Platform.OS === 'web' ? 0 : covered(Keyboard.metrics()))); // a browser has no metrics
   useEffect(() => {
     const ios = Platform.OS === 'ios';
     const shown = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', ({ endCoordinates, duration, easing }) => {

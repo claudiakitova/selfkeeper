@@ -31,7 +31,7 @@ const ALL_RU = '(?:это|это все|все это|тут все|все|пр�
 /** Where my data goes. */
 const PRIVATE = whole(
   'privacy(?: policy)?', 'security', 'data privacy',
-  `(?:is|are) (?:${ANY}|${IT}) (?:really |still |all |kept |completely |totally |fully |100 )*(?:private|safe|secure|secret|encrypted|confidential)${HERE}`,
+  `(?:is|are) (?:${ANY}|${IT}) (?:really |still |all |kept |completely |totally |fully |100 )*(?:private|safe|secure|secret|confidential)${HERE}`,
   `how (?:private|safe|secure) (?:is|are) (?:${ANY}|${IT})${HERE}`,
   `(?:is|are) ${ANY} (?:ever |being |getting )*(?:sent|shared|uploaded|sold|stored|saved|kept|backed up|collected|used|online)${HERE}${AWAY}`,
   `(?:do|does|will|can|could|would|are|is) ${IT} (?:ever |really |secretly |going to |gonna )*(?:send|share|sell|upload|store|save|keep|collect|track|use|see|read|sending|sharing|selling|uploading|storing|saving|keeping|collecting|tracking|using|reading|spy on|spying on|listening to)(?: (?:me|${ANY}))?${AWAY}${HERE}`,
@@ -44,6 +44,23 @@ const PRIVATE = whole(
   `(?:куда|где) (?:отправляются|уходят|идут|хранятся|хранится|лежат|лежит|сохраняются|сохраняется) ${ALL_RU}`,
   `${ALL_RU} (?:куда то |куда нибудь )?(?:отправляются|отправляется|уходят|уходит|передаются|передается|хранятся|хранится)(?: (?:куда то|куда нибудь|в интернет|в облако|на сервер|в облаке|на сервере|кому то|кому нибудь))?`,
   `(?:ты|приложение|это приложение|selfkeeper) (?:куда то |куда нибудь )?(?:отправляешь|отправляет|передаешь|передает|продаешь|продает|собираешь|собирает|хранишь|хранит|сохраняешь|сохраняет|читаешь|читает) (?:куда то |куда нибудь |кому то |кому нибудь )?${ALL_RU}(?: (?:куда то|куда нибудь|кому то|кому нибудь))?`,
+);
+/** Whether it is encrypted: a yes or no, and who does it. */
+const ENCRYPTED = whole(
+  'encrypted', 'encryption', `(?:is|are) (?:${ANY}|${IT}) (?:really |all |also |still |ever |being |end to end )*encrypted${HERE}${AWAY}`,
+  `(?:do|does|will|can) ${IT} (?:ever |really )?(?:encrypt|use encryption)(?: ${ANY})?${HERE}`, `(?:is there|do you have|does it have|does (?:selfkeeper|this app|the app) have) (?:any )?encryption${HERE}`,
+  `(?:${ALL_RU} |данные |здесь |тут |ли |это )*(?:зашифрован[аоы]?|шифруется|шифруются)(?: (?:ли|${ALL_RU}|данные|здесь|тут))*`, `(?:ты |приложение |selfkeeper )*(?:шифруешь|шифрует)(?: (?:${ALL_RU}|данные))?`, '(?:есть ли |есть |здесь |тут )*шифрование(?: здесь| тут)?',
+);
+/** How to take it with me: a file, a computer, a new phone. */
+const MY_OUT = `(?:${ANY}|(?:my |the )?(?:selfkeeper )?(?:backup|copy))`;
+const OUT = whole(
+  `(?:(?:how (?:do|can|could|would|to)(?: i| we)?|can (?:i|we|you)|could i|will i be able to|is there (?:a|any) way to|is it possible to|i want to|let me|where (?:do|can) i) )?(?:get|take|move|copy|transfer|save|send|pull|bring|back up|export) ${MY_OUT}${HERE}(?: back)?(?: (?:out|elsewhere|somewhere else|anywhere else|with me|(?:out of|from) (?:here|it|this|this app|the app|selfkeeper|this phone|my phone)|(?:to|onto|on|in|into|as|for) (?:an? |my |the |another |some )*(?:new |other |old |next )?(?:file|files|computer|laptop|pc|mac|phone|iphone|ipad|android|device|drive|icloud|icloud drive|google drive|csv|json|pdf)))+`,
+  `(?:(?:how (?:do|can|could|to)(?: i| we)?|can (?:i|we|you)|is there (?:a|any) way to|i want to) )?(?:(?:export|back up)(?: ${MY_OUT})?|back ${ANY} up)${HERE}`,
+  `(?:what|what (?:happens|will happen|about)|will i lose ${ANY}|do i lose ${ANY})(?: (?:to|with) ${ANY})?${HERE} (?:if|when) i (?:get|buy|have|switch to|change to|move to|lose|break|change|replace) (?:an? |my |to )*(?:new |other |another )?(?:phone|iphone|phones|device)`,
+  `(?:how (?:do|can) i )?(?:move|switch|change|go)(?: (?:this|it|selfkeeper|everything|my data))? (?:to|over to) (?:an? |my |another )*(?:new |other )?(?:phone|iphone|device)`,
+  `(?:как |можно |можно ли |хочу |где )*(?:выгрузить|экспортировать|вытащить|забрать|сохранить|перенести|скопировать|скачать) ${ALL_RU}(?: (?:отсюда|из приложения|из selfkeeper|из телефона|в файл|файлом|на компьютер|на другой телефон|на новый телефон|себе|обратно))+`,
+  `(?:как |можно |можно ли |хочу )*(?:экспортировать|выгрузить)(?: ${ALL_RU})?`, 'экспорт(?: данных| моих данных)?',
+  `(?:а )?(?:что )?(?:(?:будет|станет|случится) )?(?:с (?:моими )?данными )?(?:если|когда) (?:я )?(?:куплю|поменяю|сменю|потеряю|сломаю|заменю) (?:новый )?(?:телефон|айфон|iphone)`,
 );
 /** Who can read it. */
 const SEEN = whole(
@@ -115,7 +132,7 @@ const SERVICE_NAMES_RU = 'сообщени[а-я]*|сообщеньк[а-я]*|с
 const FILL = "my|all|the|more|old|new|other|in|into|here|to|from|on|off|and|of|or|it|this|you|app|selfkeeper|iphone|phone|computer|mac|pc|another|service|services|apps|accounts?|please|too|again|google's|apple's|own|life|past";
 const FILL_RU = 'мои|мой|мою|все|всю|весь|сюда|в|из|с|со|и|еще|новые|старые|другие|приложение|selfkeeper|айфона|телефона|компьютера|свои|себя|тебе|к|на|другой|сервис';
 const ADD = whole(
-  `(?:(?:how|where) (?:do|can|could|to|should|would)(?: (?:i|we|you))?|can (?:i|we|you)|i want to|let me)? ?(?:add|import|connect|upload|bring in|bring|put|load|sync|link|include|transfer|give you|give it|get)(?: (?:${FILL}|${SERVICE_NAMES.join('|')}))+`,
+  `(?:(?:how|where) (?:do|can|could|to|should|would)(?: (?:i|we|you))?|can (?:i|we|you)|i want to|let me)? ?(?:add|import|connect|upload|bring in|bring|put|load|sync|link|include|transfer|give you|give it|get|export|download)(?: (?:${FILL}|${SERVICE_NAMES.join('|')}))+`,
   `(?:how|where) (?:do|can|should) i (?:add|import|connect|upload|sync)`,
   `(?:как|куда|где|можно|можно ли|хочу) (?:мне )?(?:добавить|подключить|загрузить|импортировать|перенести|залить|закинуть|привязать)(?: (?:${FILL_RU}|${SERVICE_NAMES_RU}|${SERVICE_NAMES.join('|')}))*`,
 );
@@ -219,6 +236,21 @@ export function aboutTheApp(question: string, android = false): Answered | null 
     return answer(
       'Anyone who can open my phone. Selfkeeper sends nothing to anyone, and with the lock in Settings on, it asks for me before it opens.',
       'Любой, кто может открыть мой телефон. Selfkeeper никому ничего не отправляет, а с замком в настройках он сначала проверит, что это я.',
+      { open: 'kept' },
+    );
+  }
+  if (ENCRYPTED.test(q)) {
+    const [lock, lockRu] = android ? ['a screen lock', 'Если на телефоне есть блокировка экрана'] : ['a passcode', 'Если на телефоне есть код-пароль'];
+    return answer(
+      `My phone does that: with ${lock} on, it encrypts what its apps keep. Selfkeeper adds no encryption of its own, and it sends nothing.`,
+      `Это делает сам телефон. ${lockRu}, он шифрует всё, что хранят приложения. Своего шифрования у Selfkeeper нет, и он ничего никуда не отправляет.`,
+      { open: 'kept' },
+    );
+  }
+  if (OUT.test(q)) {
+    return answer(
+      `My photos and downloads stay where they are. Selfkeeper only reads them. What I typed here, like notes and names, can't be saved as a file yet.${android ? '' : ' A new iPhone set up from this one, or from its backup, gets all of it.'}`,
+      `Мои фото и скачанные файлы остаются на своих местах. Selfkeeper их только читает. То, что записано здесь, например заметки и имена, пока нельзя сохранить файлом.${android ? '' : ' На новый iPhone всё это переходит с этого или из его резервной копии.'}`,
       { open: 'kept' },
     );
   }
