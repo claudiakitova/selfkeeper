@@ -20,7 +20,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          id=$(gh run list --workflow mac-store.yml --branch mac-app-store --status success --limit 1 --json databaseId -q '.[0].databaseId'); echo "from run $id"
+          read -r id commit < <(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=Selfkeeper-store-trial&per_page=50" -q '[.artifacts[]|select((.expired|not) and .workflow_run.head_branch=="mac-app-store")]|max_by(.created_at)|"\(.workflow_run.id) \(.workflow_run.head_sha)"'); echo "from run $id, commit $commit"
           gh run download "$id" -n Selfkeeper-store-trial -D . && ditto -x -k Selfkeeper-store-trial.zip . && ls -d *.app
           openssl version; python3 --version; which openssl python3
       - name: the tests, by name
