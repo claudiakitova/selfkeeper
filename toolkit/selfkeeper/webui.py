@@ -193,7 +193,7 @@ PAGE = r"""<!doctype html>
 </main>
 <script>
 const $ = id => document.getElementById(id);
-let store = false;  // the Mac App Store version
+let store = false, placed = false;  // the Mac App Store version, and whether it knows the folder for the page
 let folder = null, mode = "records", ready = false, busy = false;
 const notes = {
   records: "Shows the records that match. No AI, nothing leaves this computer",
@@ -205,7 +205,8 @@ const saved = k => { try { return localStorage.getItem(k) || ""; } catch { retur
 const save = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 
 function setFolder(p, remember = true) {
-  folder = p; $("path").textContent = p; $("path").classList.add("set"); $("make").disabled = false;
+  folder = p; $("path").textContent = "\u200e" + p + "\u200e";  // the marks keep the first / and a last ) in their places: .path runs from the right, to show the end of a long one
+  $("path").classList.add("set"); $("make").disabled = false;
   ready = false; refreshAsk();
   if (remember) pywebview.api.remember_folder(p);
 }
@@ -218,9 +219,10 @@ $("choose").onclick = async () => { const p = await pywebview.api.choose_folder(
 $("make").onclick = async () => {
   if (!folder) return;
   $("make").disabled = true; $("status").className = "status"; stopPhone();
-  $("status").innerHTML = '<span class="spin"></span>' + (store ? "The first time, choose a folder for your page. Then your exports are read, which can take a few minutes" : "Reading your exports. Big exports can take a few minutes");
+  $("status").innerHTML = '<span class="spin"></span>' + (store && !placed ? "Choose a folder for your page. Then your exports are read, which can take a few minutes" : "Reading your exports. Big exports can take a few minutes");
   const place = await pywebview.api.page_folder(folder);
   if (place.error) { $("make").disabled = false; $("status").textContent = place.error; return; }
+  placed = true;
   const r = await pywebview.api.make_page(folder, $("name").value);
   $("make").disabled = false;
   if (r.error) { $("status").className = "status bad"; $("status").textContent = r.error; return; }
@@ -409,6 +411,7 @@ async function copyPhone(id, button, password, photos) {
     if (r.whatsapp) parts.push(`${n(r.whatsapp)} WhatsApp messages`);
     if (r.calls) parts.push(`${n(r.calls)} calls`);
     said.push(`Copied ${parts.join(", ")} into ${r.folder.split(/[\\/]/).pop()}`);
+    if (r.names === 0) { collectSaid(said[0] + " in your folder, without names. For names, press Copy again, then Open in the second window too"); newData(); return; }
   }
   if (r.photos != null) said.push(r.photos ? `${said.length ? "added" : "Added"} ${n(r.photos)} photo${r.photos === 1 ? "" : "s"} to iphone-photos`
     : `${said.length ? "no" : "No"} new photos (${n(r.photos_before)} were already there)`);
@@ -446,7 +449,7 @@ async function start() {
   $("fold").addEventListener("toggle", () => save("lk.fold", $("fold").open ? "open" : "closed"));
   if (s.folder && !folder) setFolder(s.folder, false);
   if (s.store) {
-    store = true; document.querySelector('[data-mode="gemini"]').remove();
+    store = true; placed = s.placed; document.querySelector('[data-mode="gemini"]').remove();
     $("macHow").textContent = "Every message Messages keeps on this Mac. Your Mac shows two windows, the folder with your messages and the one with your contacts: press Open in each";
   }
   if (s.mac) $("macRow").classList.remove("hidden");

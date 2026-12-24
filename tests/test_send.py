@@ -95,10 +95,62 @@ class Link(unittest.TestCase):
         offer.stop()
         self.assertEqual(offer.wait(1), "stopped")
 
+    def test_it_never_waits_for_the_network_to_say_this_computers_name(self):
+        # On a Mac each of these waits until the person says whether Selfkeeper may look for devices on the local network
+        asked = AssertionError("asked the network for a name")
+        with mock.patch("socket.getfqdn", side_effect=asked), mock.patch("socket.gethostbyaddr", side_effect=asked), \
+                mock.patch("socket.getaddrinfo", side_effect=asked):
+            offer = send.Offer(self.file)
+        self.addCleanup(offer.stop)
+        self.assertIn(b"Open in Selfkeeper", self.get(offer.link))
+
     def test_clock(self):
         moment = time.mktime((2026, 12, 11, 18, 5, 0, 0, 0, -1))
         self.assertEqual(send.clock(moment), "6:05 PM")
         self.assertEqual(send.clock(moment - 18 * 3600), "12:05 AM")
+
+
+class HomeAddress(unittest.TestCase):
+    def address(self, cards, names=()):
+        """home_address() when a packet to each far address would leave from this card (None: no way there)."""
+        cards, asked = iter(cards), []
+
+        class Probe:
+            def __init__(self, *kind):
+                self.card = next(cards)
+
+            def connect(self, far):
+                if not self.card:
+                    raise OSError("Network is unreachable")
+
+            def getsockname(self):
+                return self.card, 50000
+
+            def close(self):
+                pass
+
+        def look_up(*question):
+            asked.append(question)
+            if isinstance(names, float):
+                time.sleep(names)
+            return [(2, 1, 6, "", (name, 0)) for name in ([] if isinstance(names, float) else names)]
+
+        with mock.patch("socket.socket", Probe), mock.patch("socket.getaddrinfo", look_up):
+            return send.home_address(), len(asked)
+
+    def test_the_card_says_it_without_a_lookup(self):
+        self.assertEqual(self.address(["192.168.1.10"]), ("192.168.1.10", 0))
+        self.assertEqual(self.address([None, "10.0.0.7"]), ("10.0.0.7", 0))
+
+    def test_names_are_the_last_way(self):
+        self.assertEqual(self.address([None, None], ["127.0.1.1", "169.254.3.4", "192.168.7.2"]), ("192.168.7.2", 1))
+        self.assertEqual(self.address(["8.8.4.4", "8.8.4.4"], ["8.8.4.4"]), (None, 1))
+
+    def test_a_lookup_that_hangs_is_left(self):
+        start = time.monotonic()
+        with mock.patch.object(send, "LOOK_UP", 0.2):
+            self.assertEqual(self.address([None, None], 1.5), (None, 1))
+        self.assertLess(time.monotonic() - start, 1.2)
 
 
 if __name__ == "__main__":

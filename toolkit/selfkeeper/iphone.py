@@ -311,6 +311,14 @@ def copy_backup(backup, exports, password=None, progress=print, photos=False):
             "photos": added, "photos_before": had}
 
 
+def has_messages(folder):
+    """Is this the folder where Messages keeps its messages?"""
+    try:
+        return (Path(folder) / "chat.db").is_file()
+    except PermissionError:
+        raise mac_permission() from None
+
+
 def copy_mac(exports, progress=print, messages=None, books=None):
     """On a Mac: Messages (with iCloud, every message ever synced), the calls it keeps, and Contacts, from the Mac itself.
     The Mac App Store version can open only the folders the person chose, so it says which: Messages, and Contacts if chosen."""
@@ -331,13 +339,16 @@ def copy_mac(exports, progress=print, messages=None, books=None):
             wal = calls.with_name("CallHistory.storedata-wal")
             self_contained(calls, wal if wal.is_file() else None, folder / "CallHistory.storedata")
         progress("Copying Contacts")
-        for number, book in enumerate(sorted(books.glob("**/AddressBook-v22.abcddb")) if books else []):
+        places = ("AddressBook-v22.abcddb", "Sources/*/AddressBook-v22.abcddb") if chosen else ("**/AddressBook-v22.abcddb",)  # another folder chosen by mistake can be huge
+        found = sorted(book for place in places for book in books.glob(place)) if books else []
+        for number, book in enumerate(found):
             wal = book.with_name(book.name + "-wal")
             self_contained(book, wal if wal.is_file() else None, folder / "contacts" / str(number) / "AddressBook-v22.abcddb")
     except PermissionError:
         raise mac_permission() from None
-    return {"folder": str(folder), "copied": ["messages", "contacts"], "messages": counted(folder / "chat.db", "message"), "whatsapp": 0,
+    said = {"folder": str(folder), "copied": ["messages", "contacts"], "messages": counted(folder / "chat.db", "message"), "whatsapp": 0,
             "calls": counted(folder / "CallHistory.storedata", "ZCALLRECORD") if (folder / "CallHistory.storedata").is_file() else 0}
+    return dict(said, names=len(found)) if chosen else said
 
 
 def main():

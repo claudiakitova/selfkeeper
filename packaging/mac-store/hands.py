@@ -13,6 +13,7 @@ from AppKit import NSRunningApplication
 
 BUNDLE = "io.github.claudiakitova.selfkeeper"
 PICTURES = Path("pictures")  # whoever uses this sets it
+OTHERS = {"Window Server", "Dock", "Finder", "Safari", "Control Center", "Spotlight", "SystemUIServer", "Wallpaper", "Terminal"}  # never ask anything here
 
 
 # ---------- eyes ----------
@@ -33,11 +34,23 @@ def words(element):
     return next((str(value) for value in (attribute(element, name) for name in ("AXTitle", "AXDescription", "AXValue", "AXPlaceholderValue")) if value), "")
 
 
+def running(path):
+    """The process number of the app at this path, or None. Asked fresh each time: macOS tells a script about apps that end only much later."""
+    inside = f"{path}/Contents/MacOS/"
+    for line in subprocess.run(["ps", "-axww", "-o", "pid=,comm="], capture_output=True, text=True, check=False).stdout.splitlines():
+        pid, _, program = line.strip().partition(" ")
+        if program.strip().startswith(inside):
+            return int(pid)
+    return None
+
+
 class App:
     def __init__(self, path):
         subprocess.run(["open", "-a", str(path)], check=True)
-        self.running = wait(lambda: next(iter(NSRunningApplication.runningApplicationsWithBundleIdentifier_(BUNDLE)), None), "the app to start")
-        self.element = AX.AXUIElementCreateApplication(self.running.processIdentifier())
+        self.path = path
+        self.pid = wait(lambda: running(path), "the app to start")
+        self.element = AX.AXUIElementCreateApplication(self.pid)
+        self.running = wait(lambda: NSRunningApplication.runningApplicationWithProcessIdentifier_(self.pid), "macOS to know the app")
         wait(lambda: self.find("AXButton", "Choose folder…"), "its window")
 
     def find(self, role, name, exact=True):
@@ -53,9 +66,22 @@ class App:
 
     def front(self):
         self.running.activateWithOptions_(3)
+        AX.AXUIElementSetAttributeValue(self.element, "AXFrontmost", True)
 
     def open(self):
-        return not self.running.isTerminated()
+        return running(self.path) == self.pid
+
+    def window(self, title=None):
+        windows = attribute(self.element, "AXWindows") or []
+        return next((window for window in windows if title is None or attribute(window, "AXTitle") == title), None)
+
+    def menu(self, title, item):
+        """Opens a menu at the top of the screen with the mouse and clicks this line in it."""
+        bar = attribute(self.element, "AXMenuBar")
+        top = next(entry for entry in attribute(bar, "AXChildren") if attribute(entry, "AXTitle") == title)
+        click(top)
+        time.sleep(0.6)
+        click(next(entry for entry in everything(top) if attribute(entry, "AXRole") == "AXMenuItem" and attribute(entry, "AXTitle") == item))
 
 
 def wait(test, what, seconds=30):
@@ -68,6 +94,34 @@ def wait(test, what, seconds=30):
     raise RuntimeError(f"waited {seconds} seconds for {what}")
 
 
+def asked(answer, but=()):
+    """A question that macOS itself puts in front of everything, as (the button with this answer, its words), or None."""
+    seen = {window["kCGWindowOwnerPID"]: window.get("kCGWindowOwnerName", "")
+            for window in Quartz.CGWindowListCopyWindowInfo(Quartz.kCGWindowListOptionOnScreenOnly, Quartz.kCGNullWindowID) or []}
+    for pid, owner in seen.items():
+        if owner in OTHERS or pid in but:
+            continue
+        parts = list(everything(AX.AXUIElementCreateApplication(pid)))
+        button = next((part for part in parts if attribute(part, "AXRole") == "AXButton" and words(part).replace("’", "'") == answer), None)
+        if button:
+            return button, f"{owner}: " + " ".join(words(part) for part in parts if attribute(part, "AXRole") == "AXStaticText")
+    return None
+
+
+def answer_question(answer="Allow", seconds=2, but=()):
+    """If macOS asks something within these seconds, presses this answer and returns the question. None when it doesn't ask."""
+    end = time.time() + seconds
+    while True:
+        question = asked(answer, but)
+        if question:
+            click(question[0])
+            time.sleep(0.5)
+            return question[1]
+        if time.time() > end:
+            return None
+        time.sleep(0.25)
+
+
 # ---------- hands ----------
 
 def place(element):
@@ -77,13 +131,23 @@ def place(element):
     return point.x + wide.width / 2, point.y + wide.height / 2
 
 
-def click(element):
+def size(element):
+    _, wide = AX.AXValueGetValue(attribute(element, "AXSize"), AX.kAXValueCGSizeType, None)
+    return round(wide.width), round(wide.height)
+
+
+def click(element, times=1):
     AX.AXUIElementPerformAction(element, "AXScrollToVisible")
     time.sleep(0.3)
     spot = place(element)
-    for kind in (Quartz.kCGEventMouseMoved, Quartz.kCGEventLeftMouseDown, Quartz.kCGEventLeftMouseUp):
-        Quartz.CGEventPost(Quartz.kCGHIDEventTap, Quartz.CGEventCreateMouseEvent(None, kind, spot, Quartz.kCGMouseButtonLeft))
-        time.sleep(0.05)
+    Quartz.CGEventPost(Quartz.kCGHIDEventTap, Quartz.CGEventCreateMouseEvent(None, Quartz.kCGEventMouseMoved, spot, Quartz.kCGMouseButtonLeft))
+    time.sleep(0.05)
+    for count in range(1, times + 1):
+        for kind in (Quartz.kCGEventLeftMouseDown, Quartz.kCGEventLeftMouseUp):
+            event = Quartz.CGEventCreateMouseEvent(None, kind, spot, Quartz.kCGMouseButtonLeft)
+            Quartz.CGEventSetIntegerValueField(event, Quartz.kCGMouseEventClickState, count)
+            Quartz.CGEventPost(Quartz.kCGHIDEventTap, event)
+            time.sleep(0.05)
 
 
 def key(code, *held):
@@ -104,13 +168,19 @@ def write(text):
         time.sleep(0.05)
 
 
-RETURN, G, Q, CMD, SHIFT = 36, 5, 12, Quartz.kCGEventFlagMaskCommand, Quartz.kCGEventFlagMaskShift
+A, C, F, G, M, Q, V, W, Z, RETURN = 0, 8, 3, 5, 46, 12, 9, 13, 6, 36
+CMD, SHIFT, CTRL = Quartz.kCGEventFlagMaskCommand, Quartz.kCGEventFlagMaskShift, Quartz.kCGEventFlagMaskControl
+
+
+def panel(app):
+    """Waits for the system's window for choosing a folder."""
+    wait(lambda: app.find("AXButton", "Open") if app.find("AXButton", "Cancel") else None, "the window for choosing a folder")
+    time.sleep(0.8)
 
 
 def choose(app, folder=None, picture=None):
     """In the system's window for choosing a folder: go to this one, or take the one it shows, and press Open."""
-    wait(lambda: app.find("AXButton", "Open") if app.find("AXButton", "Cancel") else None, "the window for choosing a folder")
-    time.sleep(0.8)
+    panel(app)
     if folder:
         key(G, CMD, SHIFT)
         time.sleep(0.8)
@@ -121,6 +191,13 @@ def choose(app, folder=None, picture=None):
     if picture:
         look(picture)
     click(app.find("AXButton", "Open"))
+    wait(lambda: not app.find("AXButton", "Cancel"), "that window to close")
+
+
+def cancel(app):
+    """In the system's window for choosing a folder: press Cancel."""
+    panel(app)
+    click(app.find("AXButton", "Cancel"))
     wait(lambda: not app.find("AXButton", "Cancel"), "that window to close")
 
 

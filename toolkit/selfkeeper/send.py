@@ -19,6 +19,7 @@ import os
 import secrets
 import shutil
 import socket
+import socketserver
 import sys
 import threading
 import time
@@ -31,30 +32,41 @@ except ImportError:  # run as a script from this folder
     import qr
 
 MINUTES = 15
+LOOK_UP = 3  # seconds
 TRUST = "The file isn't encrypted on the way, so use a Wi-Fi you trust, like the one at home."
 LETTERS = "abcdefghjkmnpqrstuvwxyz23456789"  # no 0/o, 1/l/i: easy to read aloud if it has to be typed
 
 
 def home_address():
     """This computer's address on the home network, like 192.168.1.10, or None when it isn't on one."""
-    found = []
-    probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    try:
-        probe.connect(("10.255.255.255", 1))  # only asks which network card a packet would leave from; nothing is sent
-        found.append(probe.getsockname()[0])
-    except OSError:
-        pass
-    finally:
-        probe.close()
-    try:
-        found += [info[4][0] for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)]
-    except OSError:
-        pass
-    for address in found:
+    def at_home(address):
         ip = ipaddress.ip_address(address)
-        if ip.is_private and not ip.is_loopback and not ip.is_link_local:
-            return address
-    return None
+        return ip.is_private and not ip.is_loopback and not ip.is_link_local
+
+    for far in ("10.255.255.255", "192.0.2.1"):
+        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            probe.connect((far, 1))  # only asks which network card a packet would leave from; nothing is sent
+            address = probe.getsockname()[0]
+            if at_home(address):
+                return address
+        except OSError:
+            pass
+        finally:
+            probe.close()
+    names = []
+
+    def look_up():
+        try:
+            names.extend(info[4][0] for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET))
+        except (OSError, UnicodeError):
+            pass
+
+    # Last, and not for long: a Mac holds this until the person says whether Selfkeeper may look for devices on the network
+    asking = threading.Thread(target=look_up, daemon=True)
+    asking.start()
+    asking.join(LOOK_UP)
+    return next((address for address in list(names) if at_home(address)), None)
 
 
 def clock(moment):
@@ -96,6 +108,13 @@ PAGE = """<!doctype html>
 """
 
 
+class Server(http.server.ThreadingHTTPServer):
+    def server_bind(self):
+        """Python's own version also asks the network for this computer's name. Nothing here needs it, and a Mac can take half a minute over it."""
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 class Offer:
     """One file on the home Wi-Fi: a page for the phone and the file itself, under a random path, until one download
     finishes or the minutes run out. status is "waiting", then "sent", "ended" (time ran out) or "stopped"."""
@@ -121,7 +140,7 @@ class Offer:
             def log_message(self, *args):
                 pass
 
-        self._server = http.server.ThreadingHTTPServer((address, 0), Handler)
+        self._server = Server((address, 0), Handler)
         self.link = f"http://{address}:{self._server.server_address[1]}/{token}"
         self.file_link = f"{self.link}/{urllib.parse.quote(self.path.name)}"
         app = app or os.environ.get("LIFEKEEPER_APP") or "selfkeeper://"

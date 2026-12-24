@@ -4,6 +4,7 @@ The mac-store workflow runs it on every build, because nobody has to own a Mac t
 
     python packaging/mac-store/by_hand.py dist/Selfkeeper.app pictures
 
+ANSWER="Don't Allow" gives that answer, not Allow, if macOS asks whether the app may look for devices on the local network.
 It puts made-up messages, contacts, an iPhone backup and exports into this Mac's home folder, so it runs only on GitHub.
 """
 import json
@@ -14,6 +15,7 @@ import sqlite3
 import subprocess
 import sys
 import time
+import tomllib
 import urllib.parse
 import urllib.request
 from datetime import datetime
@@ -25,12 +27,16 @@ if not os.environ.get("GITHUB_ACTIONS"):
 from AppKit import NSWorkspace  # noqa: E402
 
 import hands  # noqa: E402
-from hands import AX, CMD, Q, RETURN, App, Quartz, attribute, choose, click, everything, key, look, wait, words, write  # noqa: E402
+from hands import (  # noqa: E402
+    AX, CMD, CTRL, SHIFT, A, App, C, F, Q, Quartz, RETURN, V, W, Z,
+    answer_question, attribute, cancel, choose, click, everything, key, look, size, wait, words, write)
 
 ROOT = Path(__file__).resolve().parents[2]
 HOME = Path.home()
 APP, PICTURES = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
-EXPORTS, PAGES = HOME / "My exports", HOME / "Documents"
+EXPORTS, PAGES, EMPTY = HOME / "My exports", HOME / "Documents", HOME / "Nothing here (yet)"
+VERSION = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+ANSWER = os.environ.get("ANSWER") or "Allow"
 MESSAGES = HOME / "Library" / "Messages"
 CONTACTS = HOME / "Library" / "Application Support" / "AddressBook"
 BACKUPS = HOME / "Library" / "Application Support" / "MobileSync" / "Backup"
@@ -50,6 +56,7 @@ def prepare():
     import test_collect as made_up
     PICTURES.mkdir(parents=True, exist_ok=True)
     shutil.copytree(ROOT / "demo" / "exports", EXPORTS)
+    EMPTY.mkdir()
     for number, photo in enumerate(sorted((ROOT / "faces").glob("*.jpg")) if (ROOT / "faces").is_dir() else [], 1):
         (EXPORTS / "photos").mkdir(exist_ok=True)
         shutil.copy(photo, EXPORTS / "photos" / f"2024050{number}_120000.jpg")
@@ -78,14 +85,50 @@ def prepare():
 
 def step(name):
     def run(test):
+        began = time.time()
         try:
             said = test()
             report[name] = {"works": True, "said": str(said or "")}
         except Exception as error:
             report[name] = {"works": False, "said": f"{type(error).__name__}: {error}"}
             look(f"failed-{len(report):02}")
-        say(("yes  " if report[name]["works"] else "NO   ") + name + "  " + report[name]["said"][:300])
+        say(("yes  " if report[name]["works"] else "NO   ") + f"{name} ({time.time() - began:.0f}s)  " + report[name]["said"][:400])
     return run
+
+
+def same(seen, meant):
+    if seen != meant:
+        raise RuntimeError(f"{seen!r}, not {meant!r}")
+
+
+def button(name):
+    return app.find("AXButton", name)
+
+
+def said(text, seconds=20):
+    wait(lambda: app.sees(text), f"“{text}”", seconds)
+
+
+def question():
+    return next(element for element in everything(app.element) if attribute(element, "AXRole") == "AXTextArea")
+
+
+def copy_buttons():
+    return [element for element in everything(app.element) if attribute(element, "AXRole") == "AXButton" and words(element) == "Copy"]
+
+
+def clipboard(text=None):
+    if text is None:
+        return subprocess.run(["pbpaste"], capture_output=True, text=True, check=True).stdout
+    return subprocess.run(["pbcopy"], input=text, text=True, check=True)
+
+
+def reopen():
+    global app
+    wait(lambda: not app.open(), "the app to end", 10)
+    app = App(APP)
+    app.front()
+    time.sleep(0.5)
 
 
 kept = prepare()
@@ -96,70 +139,171 @@ app.front()
 
 @step("opens with its first page")
 def _():
-    look("1-first-start")
-    if app.find("AXButton", "Google Gemini"):
+    look("01-first-start")
+    if button("Google Gemini"):
         raise RuntimeError("it offers Gemini, so it isn't the store version")
+
+
+@step("has a Mac's menus, and About says the version")
+def _():
+    titles = [attribute(entry, "AXTitle") for entry in attribute(attribute(app.element, "AXMenuBar"), "AXChildren")]
+    same(titles[1:], ["Selfkeeper", "Edit", "View", "Window"])
+    app.menu("Selfkeeper", "About Selfkeeper")
+    said(f"Version {VERSION}")
+    time.sleep(0.5)
+    look("02-about")
+    about = " ".join(words(part) for window in attribute(app.element, "AXWindows") if attribute(window, "AXTitle") != "Selfkeeper"
+                     for part in everything(window) if attribute(part, "AXRole") == "AXStaticText")
+    key(W, CMD)  # closes only the window in front
+    wait(lambda: not app.sees(f"Version {VERSION}"), "About to close")
+    if not app.window("Selfkeeper"):
+        raise RuntimeError("the app's own window closed too")
+    return about
+
+
+@step("Cancel changes nothing")
+def _():
+    click(button("Choose folder…"))
+    cancel(app)
+    said("The folder with your exports")
+    same(bool(attribute(button("Make my page"), "AXEnabled")), False)
+    click(button("Choose that folder…"))
+    cancel(app)
+    same(bool(button("Choose that folder…")), True)
 
 
 @step("chooses the exports folder in the system's window")
 def _():
-    click(app.find("AXButton", "Choose folder…"))
-    choose(app, EXPORTS, "2-choosing-a-folder")
-    wait(lambda: app.sees(EXPORTS.name), "the folder's name")
+    click(button("Choose folder…"))
+    choose(app, EXPORTS, "03-choosing-a-folder")
+    said(EXPORTS.name)
+
+
+@step("asks for a folder for the page, and not one inside the exports")
+def _():
+    click(button("Make my page"))
+    cancel(app)
+    said("Choose a folder for your page, then press Make my page again")
+    click(button("Make my page"))
+    choose(app, EXPORTS)
+    said("Choose a folder outside your exports")
 
 
 @step("makes the page in a folder I choose")
 def _():
-    click(app.find("AXButton", "Make my page"))
+    click(button("Make my page"))
     choose(app, PAGES)
-    wait(lambda: app.sees("Your page is ready"), "the page", 60)
+    said("Your page is ready", 60)
     page = PAGES / "my-life.html"
-    time.sleep(4)
-    look("3-the-page-in-the-browser")
+    time.sleep(3)
+    look("04-the-page-in-the-browser")
     front = NSWorkspace.sharedWorkspace().frontmostApplication().localizedName()
     return f"{page.stat().st_size:,} bytes, in front now: {front}"
 
 
-@step("answers a question")
+@step("says when a folder has nothing to read")
 def _():
     app.front()
     time.sleep(0.5)
-    click(next(element for element in everything(app.element) if attribute(element, "AXRole") == "AXTextArea"))
+    click(button("Choose folder…"))
+    choose(app, EMPTY)
+    said(EMPTY.name)
+    click(button("Make my page"))
+    said("Nothing with a date was found in that folder")
+    look("05-an-empty-folder")
+    click(button("Choose folder…"))
+    choose(app, EXPORTS)
+    said(EXPORTS.name)
+
+
+@step("makes one page when pressed twice quickly")
+def _():
+    click(button("Make my page"), times=2)
+    said("Your page is ready", 60)
+    time.sleep(2)
+    app.front()
+    same(app.sees("Your page is ready"), True)
+
+
+@step("answers a question")
+def _():
+    time.sleep(0.5)
+    click(question())
     write("When did I meet Leo?")
     key(RETURN)
-    wait(lambda: app.sees("Met Leo"), "the answer")
+    said("Met Leo")
     time.sleep(0.5)
-    look("4-an-answer")
+    look("06-an-answer")
+
+
+@step("copies, pastes and undoes in the question")
+def _():
+    click(question())
+    key(A, CMD)
+    key(C, CMD)
+    time.sleep(0.3)
+    same(clipboard(), "When did I meet Leo?")
+    clipboard("Who did I write to most?")
+    key(A, CMD)
+    key(V, CMD)
+    wait(lambda: attribute(question(), "AXValue") == "Who did I write to most?", "the pasted question", 5)
+    key(Z, CMD)
+    wait(lambda: attribute(question(), "AXValue") == "When did I meet Leo?", "the question from before", 5)
+    key(Z, CMD, SHIFT)
+    wait(lambda: attribute(question(), "AXValue") == "Who did I write to most?", "the pasted question again", 5)
+
+
+@step("doesn't copy Messages from a wrong folder")
+def _():
+    click(copy_buttons()[-1])
+    cancel(app)
+    said("press Copy again, then Open")
+    click(copy_buttons()[-1])
+    choose(app, PAGES)
+    said("Your messages aren't in that folder")
+
+
+@step("copies Messages without names when I don't open Contacts")
+def _():
+    click(copy_buttons()[-1])
+    choose(app)
+    cancel(app)
+    said("Copied 8 messages")
+    said("without names")
 
 
 @step("copies Messages and contacts from this Mac")
 def _():
-    row = app.find("AXStaticText", "Messages on this Mac")
-    buttons = [element for element in everything(app.element) if attribute(element, "AXRole") == "AXButton" and words(element) == "Copy"]
-    click(buttons[-1])
-    choose(app, None, "5-the-messages-folder")
+    click(copy_buttons()[-1])
+    choose(app, None, "07-the-messages-folder")
     choose(app)
-    wait(lambda: app.sees("Copied 8 messages"), "the copy")
-    look("6-messages-copied")
+    wait(lambda: app.sees("Copied 8 messages") and not app.sees("without names"), "the copy")
+    look("08-messages-copied")
     folder = EXPORTS / f"mac-messages-{MONTH}"
     names = sqlite3.connect(next(folder.glob("contacts/*/AddressBook-v22.abcddb"))).execute("SELECT count(*) FROM ZABCDRECORD").fetchone()[0]
-    return f"8 messages and {names} contacts in {folder.name}" + ("" if row else ", but the row has no name")
+    return f"8 messages and {names} contacts in {folder.name}"
 
 
 @step("finds the iPhone backup and copies it")
 def _():
-    click(app.find("AXButton", "Find backups"))
+    click(button("Find backups"))
+    cancel(app)
+    said("press Find backups again")
+    click(button("Find backups"))
+    choose(app, PAGES)
+    said("There are no iPhone backups in that folder")
+    click(button("Find backups"))
     choose(app)
-    wait(lambda: app.sees("Irene's iPhone"), "the backup")
-    look("7-iphone-backup")
-    click(app.find("AXButton", "Copy messages"))
+    said("Irene's iPhone")
+    look("09-iphone-backup")
+    click(button("Copy messages"))
     wait(lambda: (EXPORTS / "iphone-2026-12" / "sms.db").is_file(), "the copy")
 
 
 @step("sees a new export in Downloads and moves it")
 def _():
     click(app.find("AXCheckBox", "Watch my Downloads folder for exports", exact=False))
-    click(wait(lambda: app.find("AXButton", "Move to my folder"), "the export"))
+    click(wait(lambda: button("Move to my folder"), "the export"))
     wait(lambda: (EXPORTS / f"goodreads-{MONTH}" / "goodreads_library_export.csv").is_file(), "the move")
     if (HOME / "Downloads" / "goodreads_library_export.csv").exists():
         raise RuntimeError("it's still in Downloads")
@@ -167,49 +311,87 @@ def _():
 
 @step("offers everything to the phone")
 def _():
-    click(app.find("AXButton", "Send to my phone"))
+    click(button("Send to my phone"))
+    began = time.time()
     link = wait(lambda: re.search(r"http://[\d.]+:\d+/\w+", app.text()), "the link").group(0)
-    time.sleep(0.5)
-    look("8-send-to-my-phone")
+    took = time.time() - began
+    asked = answer_question(ANSWER, 2, [app.pid])
+    look("10-send-to-my-phone")
     page = urllib.request.urlopen(link, timeout=10).read().decode()
     file = re.search(r'href="([^"]+\.selfkeeper\.json)"', page).group(1)
     life = json.loads(urllib.request.urlopen(urllib.parse.urljoin(link + "/", file), timeout=20).read())
-    return f"{len(json.dumps(life)):,} letters arrived"
+    said("Sent. Your phone has everything on your page", 10)
+    if took > 6:
+        raise RuntimeError(f"the code took {took:.0f} seconds")
+    return f"the code came after {took:.1f}s, {len(json.dumps(life)):,} letters arrived, macOS asked: {asked or 'nothing'}"
 
 
 @step("finds faces and keeps a name")
 def _():
     if not (EXPORTS / "photos").is_dir():
         return "no photos of people here, skipped"
-    click(app.find("AXButton", "Find faces"))
-    field = wait(lambda: app.find("AXTextField", "Who is this?"), "the faces", 120)
+    click(button("Find faces"))
+    field = wait(lambda: app.find("AXTextField", "Who is this?"), "the faces", 90)
     click(field)
     write("Eileen")
     key(RETURN)
+    click(wait(lambda: button("Update my page with these names"), "the button for the names"))
+    said("Your page is ready", 60)
     time.sleep(1)
-    look("9-faces")
+    app.front()
+    wait(lambda: any(attribute(element, "AXValue") == "Eileen" for element in everything(app.element) if attribute(element, "AXRole") == "AXTextField"), "the name")
+    look("11-faces")
+    if "Eileen" not in (PAGES / "my-life.html").read_text(encoding="utf-8"):
+        raise RuntimeError("the name isn't on the page")
 
 
-@step("quits, opens again, and still has my folders")
+@step("fits in a small window and fills the screen")
 def _():
-    global app
-    app.front()
-    time.sleep(0.5)
+    window = app.window("Selfkeeper")
+    before = size(window)
+    AX.AXUIElementSetAttributeValue(window, "AXSize", AX.AXValueCreate(AX.kAXValueCGSizeType, Quartz.CGSizeMake(200, 200)))
+    time.sleep(0.7)
+    small = size(window)
+    look("12-small")
+    if small[0] < 500 or small[1] < 500:
+        raise RuntimeError(f"it can be made as small as {small}")
+    key(F, CTRL, CMD)
+    wait(lambda: attribute(window, "AXFullScreen"), "full screen", 10)
+    time.sleep(1.5)
+    look("13-full-screen")
+    key(F, CTRL, CMD)
+    wait(lambda: not attribute(window, "AXFullScreen"), "the window again", 10)
+    time.sleep(1.5)
+    return f"from {before} to {small}"
+
+
+@step("closes with the red button, opens again, and still has my folders")
+def _():
     before = (PAGES / "my-life.html").stat().st_mtime
-    key(Q, CMD)
-    wait(lambda: not app.open(), "the app to quit")
-    app = App(APP)
-    app.front()
-    wait(lambda: app.sees(EXPORTS.name), "the folder it had")
-    click(app.find("AXButton", "Make my page"))
-    wait(lambda: app.sees("Your page is ready"), "the page, without asking for a folder", 60)
+    click(attribute(app.window("Selfkeeper"), "AXCloseButton"))
+    reopen()
+    said(EXPORTS.name)
+    click(button("Make my page"))
+    said("Your page is ready", 60)  # without asking for a folder
     if (PAGES / "my-life.html").stat().st_mtime <= before:
         raise RuntimeError("the page wasn't written again")
-    text = (PAGES / "my-life.html").read_text(encoding="utf-8")
     time.sleep(1)
     app.front()
-    look("10-after-a-restart")
-    return "the copied messages are on the page" if "text message" in text else "the page doesn't show the copied messages"
+    look("14-after-a-restart")
+    if "text message" not in (PAGES / "my-life.html").read_text(encoding="utf-8"):
+        raise RuntimeError("the copied messages aren't on the page")
+    click(button("Find backups"))
+    said("Irene's iPhone")  # without asking for its folder
+
+
+@step("closes with Cmd+W, and quits with Cmd+Q")
+def _():
+    app.front()
+    time.sleep(0.5)
+    key(W, CMD)
+    reopen()
+    key(Q, CMD)
+    wait(lambda: not app.open(), "the app to quit", 10)
 
 
 bad = [name for name, result in report.items() if not result["works"]]

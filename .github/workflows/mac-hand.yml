@@ -1,0 +1,74 @@
+name: mac-hand
+
+# Uses the newest App Store build of the Mac app by hand, on each macOS that GitHub has (packaging/mac-store/by_hand.py).
+on:
+  push:
+    branches: [mac-app-store]
+    paths: ["packaging/mac-store/by_hand.py", "packaging/mac-store/hands.py", ".github/workflows/mac-hand.yml"]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      run: ${{ steps.newest.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - name: wait for the build with the newest change to the app
+        id: newest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          want=$(git log -1 --format=%H -- toolkit)
+          for _ in $(seq 100); do
+            git fetch -q origin mac-app-store
+            while read -r run sha; do
+              if git merge-base --is-ancestor "$want" "$sha" 2>/dev/null; then echo "build $run of $sha, which has $want"; echo "run=$run" >> "$GITHUB_OUTPUT"; exit 0; fi
+            done < <(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=Selfkeeper-store-trial&per_page=20" -q '.artifacts[] | select(.expired | not) | "\(.workflow_run.id) \(.workflow_run.head_sha)"')
+            sleep 10
+          done
+          echo "no build has $want"; exit 1
+  hand:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: Selfkeeper-store-trial
+          run-id: ${{ needs.build.outputs.run }}
+          github-token: ${{ github.token }}
+      - name: what a person needs
+        run: |
+          sw_vers; csrutil status || true
+          ditto -x -k Selfkeeper-store-trial.zip dist
+          pip install -q pyobjc-framework-ApplicationServices pyobjc-framework-Quartz pyobjc-framework-Cocoa
+          # Eileen Collins, a NASA portrait in the public domain, as three photos
+          mkdir -p faces && curl -sfL https://raw.githubusercontent.com/scikit-image/scikit-image/v0.24.0/skimage/data/astronaut.png -o astronaut.png
+          echo "88431cd9653ccd539741b555fb0a46b61558b301d4110412b5bc28b5e3ea6cb5  astronaut.png" | shasum -a 256 -c
+          sips -s format jpeg astronaut.png --out faces/1.jpg >/dev/null
+          sips -Z 420 faces/1.jpg --out faces/2.jpg >/dev/null
+          sips -Z 460 -s formatOptions 60 faces/1.jpg --out faces/3.jpg >/dev/null
+      - name: by hand
+        run: python -u packaging/mac-store/by_hand.py dist/Selfkeeper.app pictures
+      - name: pictures
+        if: always()
+        run: |
+          cd pictures
+          for p in *.png; do
+            sips -s format jpeg -s formatOptions 55 -Z 1500 "$p" --out "${p%.png}.jpg" >/dev/null
+            base64 -i "${p%.png}.jpg" | tr -d '\n' | fold -w 6000 | sed "s/^/PICTURE ${{ matrix.os }}-${p%.png} /"; echo
+          done

@@ -54,11 +54,16 @@ def make_page(folder, name):
     life = selfkeeper.build(folder, [name] if name.strip() else [])
     page = selfkeeper.render(life, "My life at a glance")
     if page is None:
-        raise ValueError("Nothing with a date was found in that folder. Check that it holds your exports "
-                         "(the guide is in docs/download-your-data).")
+        raise ValueError("Nothing with a date was found in that folder. Check that it holds your exports " +
+                         ("(Get your data, at the top of this window, says how to get them)." if macstore.on() else "(the guide is in docs/download-your-data)."))
     out = page_path(folder)
     out.write_text(page, encoding="utf-8")
     return out, life
+
+
+def in_window(problem):
+    """What went wrong, for the window. The store version has no script that would run in Terminal."""
+    return str(problem).replace(" (or Terminal, for the script)", "") if macstore.on() else str(problem)
 
 
 def tk_window():  # the plain window, for computers without a web engine
@@ -276,7 +281,7 @@ class CollectApi:
         state = collect.load_state()
         folder = state.get("folder")
         return {"folder": folder if folder and Path(folder).is_dir() else None, "watch": bool(state.get("watch")), "also": state.get("also"),
-                "store": macstore.on(), "services": collect.services(state), "mac": sys.platform == "darwin", "downloads": str(collect.downloads_folder())}
+                "store": macstore.on(), "placed": macstore.on() and bool(store_page_folder()), "services": collect.services(state), "mac": sys.platform == "darwin", "downloads": str(collect.downloads_folder())}
 
     def remember_folder(self, folder):
         collect, _ = self._modules()
@@ -331,33 +336,48 @@ class CollectApi:
     def iphone_backups(self):
         _, iphone = self._modules()
         try:
-            if macstore.on() and not self._store_backups():
-                folder = self.choose_folder(macstore.real_home() / "Library" / "Application Support" / "MobileSync" / "Backup")
-                if not folder:
-                    return {"error": "To find your backups, press Find backups again, then Open in the window that appears."}
+            if not macstore.on() or self._store_backups():
+                return {"backups": iphone.backups(self._store_backups() if macstore.on() else None)}
+            usual = macstore.real_home() / "Library" / "Application Support" / "MobileSync" / "Backup"
+            if macstore.missing(usual):  # no iPhone was ever backed up here, so there's nothing to choose
+                return {"backups": []}
+            folder = self.choose_folder(usual, keep=False)
+            if not folder:
+                return {"error": "To find your backups, press Find backups again, then Open in the window that appears."}
+            found = iphone.backups([Path(folder)])
+            if found:
+                macstore.remember(folder)
                 self._keep("backups_folder", folder)
-            return {"backups": iphone.backups(self._store_backups() if macstore.on() else None)}
+            elif Path(folder) != usual:
+                return {"error": "There are no iPhone backups in that folder. Press Find backups again, then Open, without choosing another folder."}
+            return {"backups": found}
         except iphone.Problem as problem:
-            return {"error": str(problem)}
+            return {"error": in_window(problem)}
+
+    def _store_messages(self, iphone, folder, report):
+        """Mac App Store version: copies Messages from the two folders the person opens in the system's own window."""
+        library = macstore.real_home() / "Library"
+        messages = self.choose_folder(library / "Messages", keep=False)
+        if not messages:
+            return {"error": "To copy your messages, press Copy again, then Open in the window that appears."}
+        if not iphone.has_messages(messages):
+            return {"error": "There are no messages in Messages on this Mac." if Path(messages) == library / "Messages" else
+                    "Your messages aren't in that folder. Press Copy again, then Open, without choosing another folder."}
+        books = self.choose_folder(library / "Application Support" / "AddressBook", keep=False)
+        return iphone.copy_mac(folder, progress=report, messages=messages, books=books)
 
     def iphone_copy(self, backup_id, folder, password, photos=False):
         _, iphone = self._modules()
         report = lambda text: self._window.evaluate_js(f"iphoneProgress({json.dumps(text)})")  # noqa: E731
         try:
-            if backup_id == "mac" and macstore.on():
-                messages = self.choose_folder(macstore.real_home() / "Library" / "Messages", keep=False)
-                if not messages:
-                    return {"error": "To copy your messages, press Copy again, then Open in the window that appears."}
-                books = self.choose_folder(macstore.real_home() / "Library" / "Application Support" / "AddressBook", keep=False)
-                return iphone.copy_mac(folder, progress=report, messages=messages, books=books)
             if backup_id == "mac":
-                return iphone.copy_mac(folder, progress=report)
+                return self._store_messages(iphone, folder, report) if macstore.on() else iphone.copy_mac(folder, progress=report)
             chosen = [item for item in iphone.backups(self._store_backups() if macstore.on() else None) if item["id"] == backup_id]
             if not chosen:
                 return {"error": "That backup isn't on this computer anymore."}
             return iphone.copy_backup(chosen[0], folder, password or None, progress=report, photos=bool(photos))
         except iphone.Problem as problem:
-            return {"error": str(problem)}
+            return {"error": in_window(problem)}
         except Exception as error:  # a damaged backup or a full disk, said in plain words
             return {"error": f"The copy didn't finish: {error}"}
 
@@ -370,7 +390,10 @@ class Api(FacesApi, CollectApi):
 
     def choose_folder(self, start=None, keep=True):
         import webview
-        chosen = self._window.create_file_dialog(webview.FileDialog.FOLDER, directory=str(start or ""))
+        if start and macstore.on():  # past the library's own check that this folder exists: the system's window can open folders that the sandbox hides from the app
+            chosen = self._window.gui.create_file_dialog(webview.FileDialog.FOLDER, str(start), False, "", (), self._window.uid)
+        else:
+            chosen = self._window.create_file_dialog(webview.FileDialog.FOLDER)
         if chosen and keep and macstore.on():
             macstore.remember(chosen[0])
         return chosen[0] if chosen else None
@@ -384,11 +407,12 @@ class Api(FacesApi, CollectApi):
         """Mac App Store version: asks once where the page goes. {"ok": True} when that's known."""
         if not macstore.on() or store_page_folder():
             return {"ok": True}
-        chosen = self.choose_folder(Path(folder).parent)
+        chosen = self.choose_folder(Path(folder).parent, keep=False)
         if not chosen:
             return {"error": "Choose a folder for your page, then press Make my page again."}
         if Path(folder).resolve() in [Path(chosen).resolve(), *Path(chosen).resolve().parents]:
             return {"error": "Choose a folder outside your exports. Selfkeeper never adds its own files to them."}
+        macstore.remember(chosen)
         self._keep("page_folder", chosen)
         return {"ok": True}
 
@@ -456,6 +480,7 @@ def store_start():
         from . import faces
     except ImportError:
         import faces
+    macstore.forget_unused()
     macstore.restore()
     macstore.read_heic()
     selfkeeper.FACES_FILE, faces.PACKED = macstore.faces_file, macstore.packed_models()
@@ -473,7 +498,48 @@ def web_window():
     api = Api()
     api._window = webview.create_window("Selfkeeper", html=webui.PAGE, js_api=api, width=700, height=880,
                                        min_size=(560, 640))
-    webview.start(windows_icon)
+    webview.start(dress, (api._window,))
+
+
+def dress(window):
+    """What the window still needs from each system once it's there."""
+    windows_icon()
+    mac_menus(window)
+
+
+def mac_menus(window):
+    """On a Mac: Close, Minimize and Zoom, and Undo and Redo, in the menus and on their usual keys. The library brings only
+    the app's own menu, Edit without Undo, and View."""
+    if sys.platform != "darwin":
+        return
+    try:
+        import AppKit
+        from PyObjCTools import AppHelper
+    except ImportError:  # a menu is never worth failing over
+        return
+
+    def add():
+        try:
+            app = AppKit.NSApplication.sharedApplication()
+            bar = app.mainMenu()
+            for item in bar.itemArray():
+                menu = item.submenu()
+                if menu and menu.indexOfItemWithTarget_andAction_(None, "copy:") >= 0:
+                    menu.insertItemWithTitle_action_keyEquivalent_atIndex_("Undo", "undo:", "z", 0)
+                    menu.insertItemWithTitle_action_keyEquivalent_atIndex_("Redo", "redo:", "Z", 1)
+                    menu.insertItem_atIndex_(AppKit.NSMenuItem.separatorItem(), 2)
+            menu = AppKit.NSMenu.alloc().initWithTitle_("Window")
+            for title, action, key in (("Close", "performClose:", "w"), ("Minimize", "performMiniaturize:", "m"), ("Zoom", "performZoom:", "")):
+                menu.addItemWithTitle_action_keyEquivalent_(title, action, key)
+            item = AppKit.NSMenuItem.alloc().init()
+            item.setSubmenu_(menu)
+            bar.addItem_(item)
+            app.setWindowsMenu_(menu)
+        except Exception:
+            pass
+
+    window.events.shown.wait(20)
+    AppHelper.callAfter(add)  # menus belong to the main thread
 
 
 def windows_icon():

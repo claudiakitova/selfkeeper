@@ -15,6 +15,7 @@ except ImportError:  # run as a script from this folder
     import collect
 
 KEEP, OPEN = 1 << 11, 1 << 10  # NSURLBookmarkCreationWithSecurityScope, NSURLBookmarkResolutionWithSecurityScope
+CHOSEN = ("folder", "also", "page_folder", "backups_folder")  # the folders Selfkeeper goes back to, by their names in its settings
 
 
 def on():
@@ -39,6 +40,27 @@ def remember(folder):
     collect.save_state(state)
 
 
+def forget_unused():
+    """Drop the permission for folders that aren't used anymore, for example exports from before another folder was chosen."""
+    state = collect.load_state()
+    used = {state.get(key) for key in CHOSEN}
+    kept = {folder: mark for folder, mark in state.get("permissions", {}).items() if folder in used}
+    if kept != state.get("permissions", {}):
+        state["permissions"] = kept
+        collect.save_state(state)
+
+
+def missing(folder):
+    """True only when there's surely no such folder. When the Mac won't say, it may well be there."""
+    try:
+        os.lstat(folder)
+        return False
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False
+
+
 def restore():
     """At the start: open the folders chosen before. One that was moved is found where it is now; one that's gone is forgotten."""
     from Foundation import NSURL, NSData
@@ -56,7 +78,7 @@ def restore():
         now = str(url.path())
         kept[now] = mark
         opened.append(now)
-        for key in ("folder", "also", "page_folder"):
+        for key in CHOSEN:
             if state.get(key) == path:
                 state[key] = now
     if "permissions" in state:
