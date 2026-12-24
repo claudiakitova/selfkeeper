@@ -36,6 +36,7 @@ import { isEveryday, namedPlainly } from './meant.ts';
 import { bornOn, mentions, ourChat, shortName } from './person.ts';
 import { askedOfMe, canSay, formsOf, them } from './whose.ts';
 import type { LookedBack } from './lookback.ts';
+import type { ToldHome } from './places.ts';
 import type { Held, Surprise } from './surprise.ts';
 import type { Well } from './well.ts';
 import * as ru from './words.ts';
@@ -94,10 +95,14 @@ export type LeadLife = {
   well?: () => Well | null;
   /** a birthday my data knows, as "06-03": of a person, or mine ("me") */
   birthday?: (who: string) => string | null;
+  /** the homes I typed, for the last time I moved (again.ts) */
+  toldHomes?: ToldHome[];
+  /** whether what a line of mine told of that day has ended since, or was about someone, or a pet, who has died since (coming.ts: isOver) */
+  over?: (day: string, text: string) => boolean;
 };
 
 /** Where the answer comes from, said in a small line under it. */
-export type From = 'note' | 'diary' | 'post' | 'mine' | 'chats' | 'counted' | 'trips' | 'calendar' | 'contacts' | 'work' | 'photos' | 'data' | 'guess' | 'app';
+export type From = 'note' | 'diary' | 'post' | 'mine' | 'chats' | 'counted' | 'trips' | 'calendar' | 'contacts' | 'work' | 'photos' | 'data' | 'moods' | 'guess' | 'app';
 
 /** The pages an answer can open. */
 export type Page = 'ahead' | 'kept' | 'more' | 'settings' | 'hard' | 'well' | 'story';
@@ -153,12 +158,12 @@ export function fromWords(from: From, russian: boolean): string {
   const en: Record<From, string> = {
     note: 'from my note', diary: 'from my diary', post: 'from my post', mine: 'from my own words', chats: 'from my chats',
     counted: 'counted from my data', trips: 'from my trips', calendar: 'from my calendar', contacts: 'from my contacts', work: 'from LinkedIn', photos: 'from my photos',
-    data: 'from my data', guess: 'a guess from my own past', app: 'about Selfkeeper',
+    data: 'from my data', moods: 'from my moods and what I wrote', guess: 'a guess from my own past', app: 'about Selfkeeper',
   };
   const rus: Record<From, string> = {
     note: 'из моей заметки', diary: 'из моего дневника', post: 'из моего поста', mine: 'мои собственные слова', chats: 'из моих переписок',
     counted: 'посчитано по моим данным', trips: 'из моих поездок', calendar: 'из моего календаря', contacts: 'из моих контактов', work: 'из LinkedIn', photos: 'из моих фото',
-    data: 'из моих данных', guess: 'догадка по моему прошлому', app: 'о Selfkeeper',
+    data: 'из моих данных', moods: 'из моих настроений и записей', guess: 'догадка по моему прошлому', app: 'о Selfkeeper',
   };
   return (russian ? rus : en)[from];
 }

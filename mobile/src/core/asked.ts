@@ -5,10 +5,11 @@
 import { aboutLines, bornYear, draftAbout, fileNotes, myPeopleList, type AboutLine, type Slot } from './about.ts';
 import { answer, asking, outOfTouch, timesIn, type Answer, type Entry, type Marks } from './ask.ts';
 import { birthdayTold } from './answers.ts';
+import { aboutAgain } from './again.ts';
 import { theirAge } from './ages.ts';
 import { lookAhead, lookAtMonth, monthly, type Ahead, type Ends, type Guess } from './ahead.ts';
 import { whatChanged } from './changed.ts';
-import { sureDates, yearComing, type Ahead as InCalendar, type Known } from './coming.ts';
+import { isOver, sureDates, yearComing, type Ahead as InCalendar, type Known } from './coming.ts';
 import { danger, hurtBy, tells } from './danger.ts';
 import { MONTH_NAMES } from './dates.ts';
 import { aboutDark, unnamed, whoIsHe } from './dark.ts';
@@ -136,6 +137,8 @@ export function lifeToAsk({ life, files, notes, mine, today, name, records, pair
     people: life.people,
     months: life.months,
     homes: life.homes,
+    toldHomes: homes,
+    over: (day, text) => isOver(known, day, text),
     pairs,
     theirs: wroteToMe(pairs, files.said),
     toThem: () => (toThem ??= wroteToThem(pairs, files.said)),
@@ -321,7 +324,7 @@ async function answerTo(question: string, at: LeadLife, before?: string): Promis
     return before?.kind === 'answer' ? before : said;
   };
   // the note is called what I typed, not by the names in my chats
-  const reply = leadAtOnce(meant, at, marks) ?? aboutOccasions(meant, at, person) ?? aboutPlans(meant, at, marks, person) ?? aboutSelf(meant, at, marks, person) ?? aboutDark(meant, at, marks) ?? (person() ? null : whoIsHe(meant)) ?? aboutUsual(meant, at, marks) ?? reminder(question, at.today) ?? aboutSurprises(meant, at) ?? whatChanged(meant, at, marks) ?? theirAge(meant, at, marks, person) ?? aboutDayToCome(meant, at, marks, person) ?? ahead() ?? aboutDay(meant, at, marks, person);
+  const reply = leadAtOnce(meant, at, marks) ?? aboutOccasions(meant, at, person) ?? aboutAgain(meant, at, marks) ?? aboutPlans(meant, at, marks, person) ?? aboutSelf(meant, at, marks, person) ?? aboutDark(meant, at, marks) ?? (person() ? null : whoIsHe(meant)) ?? aboutUsual(meant, at, marks) ?? reminder(question, at.today) ?? aboutSurprises(meant, at) ?? whatChanged(meant, at, marks) ?? theirAge(meant, at, marks, person) ?? aboutDayToCome(meant, at, marks, person) ?? ahead() ?? aboutDay(meant, at, marks, person);
   if (reply) return { meant, matches: { kind: 'nothing' }, reply };
   const matches = await answer(at.found, meant, undefined, Infinity, 30, at.today, marks);
   const said_ = lead(matches, meant, at, marks);
