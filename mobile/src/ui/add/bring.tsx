@@ -245,14 +245,15 @@ function Lately() {
   );
 }
 
-/** New ones without me: the automation that came with the shortcut, off until I turn it on. */
+/** New ones without me: the shortcut's own automation, which I add once. */
 function ByThemselves({ kind }: { kind: Kind }) {
   return (
     <Fold icon="refresh" tint="book" title={`New ${kind} by themselves`} detail="The shortcut can run whenever I open Selfkeeper">
       <Card style={{ gap: 12 }}>
         <Step n={1}>I open the shortcut with the button below.</Step>
-        <Step n={2}>Next to Selfkeeper is Opened, I tap the arrow in the circle.</Step>
-        <Step n={3}>I turn on Enabled, and turn off Notify.</Step>
+        <Step n={2}>I swipe up the box with Search, at the bottom. There I tap Automation, then App.</Step>
+        <Step n={3}>I choose Selfkeeper, and that it is opened.</Step>
+        <Step n={4}>The new block is at the top. I tap its arrow in the circle, turn on Enabled and turn off Notify.</Step>
         <Button title="Open the shortcut" kind="outline" onPress={() => open(openLink)} />
         <T kind="tiny" soft>
           It brings both my messages and my notes, as far as I brought them in here before. I can turn it off the same way.

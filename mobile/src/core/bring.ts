@@ -9,9 +9,10 @@
 import { addDays, count, localDay, when } from './dates.ts';
 import { handedChats, isNumber, type FromShortcuts, type Handed } from './shortcut.ts';
 
-/** The shortcut's iCloud link, the way to share one: it opens in Shortcuts with one button to add it. Null while there is
- * none to give; then only someone who already has something from Shortcuts sees the rows. */
-export const SHORTCUT: string | null = null;
+/** The shortcut's iCloud link, the way to share one: it opens in Shortcuts with one button to add it. The link keeps the
+ * shortcut as it was when it was copied, so a change to it needs a new link here. plugins/shortcuts/build.py has its steps.
+ * Null would be none to give; then only someone who already has something from Shortcuts sees the rows. */
+export const SHORTCUT: string | null = 'https://www.icloud.com/shortcuts/295144ecae114563868b84fee972a683';
 export const NAME = 'Bring to Selfkeeper';
 
 export type Kind = 'messages' | 'notes';

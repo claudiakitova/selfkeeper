@@ -25,9 +25,15 @@ class TheShortcut(unittest.TestCase):
 
     def test_it_hands_over_the_fields_the_app_reads(self):
         reader = (ROOT / "mobile" / "src" / "core" / "shortcut.ts").read_text(encoding="utf-8")
-        rows = [said["WFItems"]["Value"]["WFDictionaryFieldValueItems"] for name, said in self.actions if name.endswith(".dictionary")]
-        fields = [[item["WFKey"]["Value"]["string"] for item in items] for items in rows]
-        self.assertEqual(fields, [["date", "chat", "from", "text"], ["date", "title", "note"]])
+        fields = [[]]
+        for name, said in self.actions:
+            if name.endswith(".dictionary"):
+                fields[-1] += [item["WFKey"]["Value"]["string"] for item in said["WFItems"]["Value"]["WFDictionaryFieldValueItems"]]
+            elif name.endswith(".setvalueforkey"):
+                fields[-1].append(said["WFDictionaryKey"])
+            elif name.endswith(".AddToSelfkeeper"):
+                fields.append([])
+        self.assertEqual(fields, [["date", "chat", "from", "text"], ["title", "note", "date"], []])
         for field in sum(fields, []):
             self.assertRegex(reader, rf"one\.(?:get|has)\('{field}'\)")
 
@@ -53,6 +59,16 @@ class TheShortcut(unittest.TestCase):
         # the iPhone stops at 500, and the app goes on from the last one it got (src/core/bring.ts)
         self.assertEqual([said["WFContentItemSortOrder"] for _, said in self.actions if "WFContentItemSortOrder" in said], ["Oldest First"])
 
+    def test_it_asks_selfkeeper_how_far_back(self):
+        for name, asked in (("MessageEntity", "Days of messages"), ("filter.notes", "Days of notes")):
+            said = next(said for action, said in self.actions if action.endswith(name))
+            [only] = said["WFContentItemFilter"]["Value"]["WFActionParameterFilterTemplates"]
+            self.assertEqual((only["Operator"], only["Values"]["Unit"], only["Values"]["Number"]["Value"]["OutputName"]), (1001, 16, asked))  # in the last so many days
+
+    def test_the_app_gives_the_one_behind_an_icloud_link(self):
+        rules = (ROOT / "mobile" / "src" / "core" / "bring.ts").read_text(encoding="utf-8")
+        self.assertRegex(rules, r"SHORTCUT: string \| null = 'https://www\.icloud\.com/shortcuts/[0-9a-f]{32}';")
+
     def test_only_selfkeeper_gets_them(self):
         self.assertFalse([name for name, _ in self.actions if re.search(r"url|download|sendmessage|sendemail|web", name)])  # nothing that goes out
         self.assertEqual(self.actions[-1][0], "is.workflow.actions.nothing")  # and nothing goes back to who started it
@@ -61,8 +77,9 @@ class TheShortcut(unittest.TestCase):
         seen = set()
         for name, said in self.actions:
             self.assertLessEqual(set(re.findall(r"'OutputUUID': '([^']+)'", str(said))), seen)
-            self.assertNotIn(said["UUID"], seen)
-            seen.add(said["UUID"])
+            if said.get("WFControlFlowMode") != 0:  # nothing comes out of the start of a repeat
+                self.assertNotIn(said["UUID"], seen)
+                seen.add(said["UUID"])
         groups = [said["GroupingIdentifier"] for _, said in self.actions if "GroupingIdentifier" in said]
         self.assertEqual([groups.count(one) for one in groups], [2, 2, 2, 2])
 
