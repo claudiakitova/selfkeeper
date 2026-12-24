@@ -1,0 +1,29 @@
+name: mac-draw
+# Temporary: why web views are empty on GitHub's macOS 27. packaging/mac-store/tools/safari/draw.py
+on:
+  push:
+    branches: [mac-app-store]
+    paths: [".github/workflows/mac-draw.yml", "packaging/mac-store/tools/safari/**"]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  draw:
+    runs-on: xcode-27
+    timeout-minutes: 11
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: the newest app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -m pip install -q pillow pyobjc-framework-Quartz pyobjc-framework-WebKit pywebview==6.2.1 & pip=$!
+          read -r id commit < <(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=Selfkeeper-store-trial&per_page=50" -q '[.artifacts[]|select((.expired|not) and .workflow_run.head_branch=="mac-app-store")]|max_by(.created_at)|"\(.workflow_run.id) \(.workflow_run.head_sha)"')
+          echo "from run $id, commit $commit"; gh run download "$id" -n Selfkeeper-store-trial
+          ditto -x -k Selfkeeper-store-trial.zip dist; wait $pip; sw_vers
+      - run: python -u packaging/mac-store/tools/safari/draw.py dist/Selfkeeper.app pictures
+      - if: always()
+        run: |
+          cd pictures; for p in *.png; do sips -s format jpeg -s formatOptions 45 "$p" --out "${p%.png}.jpg" >/dev/null; base64 -i "${p%.png}.jpg" | tr -d '\n' | fold -w 6000 | sed "s/^/PICTURE ${p%.png} /"; echo; done
