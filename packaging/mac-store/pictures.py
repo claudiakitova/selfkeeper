@@ -122,21 +122,20 @@ def to(element, y):
 
 
 def whole_lines(app, wide, high):
-    """This big or a little lower, so that the window ends between two lines and not in the middle of one, and above NOT_SHOWN."""
+    """This big or a little lower, so that the window ends between two lines, not in the middle of a line or a button, and above NOT_SHOWN."""
     _, top = put(app, wide, high)
-    unwanted = [top_of(element) for element in everything(window(app)) if NOT_SHOWN in words(element) and attribute(element, "AXRole") == "AXStaticText"]
-    if unwanted and top < min(unwanted) < top + high:
-        high = round(min(unwanted) - top) - 5
-        _, top = put(app, wide, high)
-    lines = []
+    lines, end = [], top + high
     for element in everything(window(app)):
-        if attribute(element, "AXRole") == "AXStaticText":
-            _, size = AX.AXValueGetValue(attribute(element, "AXSize"), AX.kAXValueCGSizeType, None)
-            if size.height:
-                lines.append((top_of(element), top_of(element) + size.height))
-    over = [up for up, down in lines if up < top + high < down + 4]
-    if over:
+        if attribute(element, "AXRole") in ("AXStaticText", "AXButton", "AXCheckBox"):
+            tall = hands.size(element)[1]
+            if tall:
+                lines.append((top_of(element), top_of(element) + tall))
+            if NOT_SHOWN in words(element) and top < top_of(element) < end:
+                end = top_of(element) - 5
+    below = end
+    while over := [up for up, down in lines if up < below < down + 4]:
         below = min(over)
+    if below < top + high:
         above = max(down for up, down in lines if down <= below + 2)
         high = round(above + max(1, min(8, (below - above) / 2)) - top)
         put(app, wide, high)
