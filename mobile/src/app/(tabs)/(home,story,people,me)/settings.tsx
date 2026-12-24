@@ -5,7 +5,7 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Platform, Pressable, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, View } from 'react-native';
 
 import { START_OVER } from '../../../core/me.ts';
 import { SAMPLE_PERSON } from '../../../core/sample.ts';
@@ -22,6 +22,13 @@ const LOOKS: [string, 'phone' | 'dark' | 'light'][] = [
   ['On', 'dark'],
   ['Off', 'light'],
 ];
+
+const ADDRESS = 'hello@selfkeeper.app';
+/** A letter to the one who makes Selfkeeper, in my own mail app. It starts with the versions and nothing of mine. */
+function writeToClaudia(): void {
+  const subject = `Selfkeeper ${Constants.expoConfig?.version ?? ''}, ${Platform.OS === 'ios' ? 'iOS' : 'Android'} ${String(Platform.Version)}`;
+  Linking.openURL(`mailto:${ADDRESS}?subject=${encodeURIComponent(subject)}`).catch(() => Alert.alert('My mail app didn’t open', `The address is ${ADDRESS}`));
+}
 
 export default function Settings() {
   const { startAgain, source, usesPhotos, startWithSample, startWithPhotos, canReadPhotos, readAgain, look, changePrefs, locked } = useLife();
@@ -130,6 +137,11 @@ export default function Settings() {
           </Group>
         </>
       ) : null}
+
+      <Section>Something wrong, or an idea?</Section>
+      <Group>
+        <Row icon="mail" tint="people" title="Write to Claudia" detail="Claudia Kitova makes Selfkeeper. My mail app opens, with only the version filled in" onPress={writeToClaudia} last />
+      </Group>
 
       <T kind="tiny" soft style={{ textAlign: 'center' }}>
         {`Selfkeeper, version ${Constants.expoConfig?.version ?? ''}. Free, and its code is open for anyone to read.`}

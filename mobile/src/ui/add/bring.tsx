@@ -272,7 +272,7 @@ function ByThemselves({ kind, on, once }: { kind: Kind; on: boolean; once: boole
           'A new block is at the top: When App is Opened. I tap the word App and choose Selfkeeper.',
           'I tap the arrow in the circle next to Opened.',
         ]),
-    on ? 'I turn off Enabled.' : 'I turn on Enabled, and turn off Notify.',
+    on ? 'I turn off the first switch, Automation or Enabled.' : 'The first switch, Automation or Enabled, is on, and Notify is off.',
   ];
   return (
     <Fold icon="refresh" tint="book" title={`New ${kind} by themselves`} detail={on ? 'On. The shortcut runs whenever I open Selfkeeper' : once ? 'It ran once while Selfkeeper was open' : 'The shortcut can run whenever I open Selfkeeper'}>
