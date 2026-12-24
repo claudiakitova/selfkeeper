@@ -17,6 +17,7 @@ import { NEVER } from './future.ts';
 import { NOT_YET } from './known.ts';
 import { clip, type LeadLife, type Reply } from './lead.ts';
 import { casefold } from './text.ts';
+import { formsOf, them } from './whose.ts';
 import * as ru from './words.ts';
 
 // ---------- what is asked ----------
@@ -26,7 +27,7 @@ import * as ru from './words.ts';
 export type Asked = { next: boolean; yesNo: boolean; loose: boolean; /** only a job, a move, a pet or a trip may answer it: "How was Japan?" */ known?: boolean; about: string };
 
 /** The question in small letters, with plain apostrophes, "ё" as "е", and no end mark or small talk around it. */
-export const tidy = (question: string): string => question.toLowerCase().replace(/[’‘`´]/g, "'").replace(/ё/g, 'е').replace(/[\s?!.…]+$/u, '').replace(/\s*(?:\.{2,}|…|[?!;:]| [-–—])\s*/gu, ', ').replace(/\s+/g, ' ').trim()
+export const tidy = (question: string): string => question.toLowerCase().replace(/[’‘`´]/g, "'").replace(/ё/g, 'е').replace(/[\s?!.…]+$/u, '').replace(/\s*(?:\.{2,}|…|[?!;:]| [-–—]|\.(?= ))\s*/gu, ', ').replace(/(?<!\p{L})(what|how|that)s(?!\p{L})/gu, "$1's").replace(/ w\/? /gu, ' with ').replace(/\s+/g, ' ').trim()
   .replace(/^(?:(?:so|and|but|well|ok|okay|hey|hi|also|now|please|tell me|i wonder|а|и|ну|так|слушай|скажи|интересно),? )+/u, '')
   .replace(/(?:,? (?:do you think|you think|think|for me|then|please|this time|next time|again|как думаешь|думаешь|для меня|в этот раз|опять|снова))+$/u, '');
 
@@ -40,7 +41,7 @@ const NEXT: { re: RegExp; yes?: true }[] = [
   { re: new RegExp(`^how(?:'ll| will| would) (.+?) ${GOES}$`, 'u') },
   { re: new RegExp(`^how(?:'s| is| are|s) (.+?) (?:going to|gonna) ${GOES}$`, 'u') },
   { re: new RegExp(`^how (?:(?:'ll|will|would) i|am i (?:going to|gonna)) (?:feel|do|manage|cope|handle|deal|survive|be|like) (?:${WHEN} )*(?:(?:i|we) )?(.+)$`, 'u') },
-  { re: new RegExp(`^what(?:'ll| will| would|'s| is) (?:it|things|life) (?:going to |gonna )?(?:be|feel|look) like (?:${WHEN} )+(?:(?:i|we) )?(.+)$`, 'u') },
+  { re: new RegExp(`^what(?:'ll| will| would|'s| is) (?:it|things|life) (?:going to |gonna )?(?:be|feel|look) like (?:${WHEN} )*(?:(?:i|we) )?(.+)$`, 'u') },
   { re: /^what(?:'ll| will| would) (.+?) (?:be|feel|look) like$/u },
   { re: /^what(?:'s| is) (.+?) (?:going to|gonna) (?:be|feel|look) like$/u },
   { re: new RegExp(`^(?:will|would|is|'ll) it (?:going to be |gonna be |be )?${HARD} (?:${WHEN} )+(?:(?:i|we|me) )?(?:to )?(.+)$`, 'u'), yes: true },
@@ -82,11 +83,18 @@ const LAST: { re: RegExp; loose?: true; last?: true; known?: true }[] = [
   { re: new RegExp(`^${LAST_TIME} (?:(?:i|we|i'd|i had|in|at|on|with) )*(.+?),? (?:how (?:did it go|was it|did that go)|what (?:happened|was it like))$`, 'u') },
   { re: new RegExp(`^(?:how|what) (?:did|was|were|is) (?:it|that|things|everything|i|we|life) (?:(?:go|be|like|feel|do|happen|manage|cope|write|say|think|post|note|end) )*(?:for me )?${LAST_TIME},? (?:(?:i|we|i'd|i had|in|at|on|with|when) )*(.+)$`, 'u') },
   { re: new RegExp(`^(?:what|how) (?:happened|went)(?: (?:to me|down))? ${LAST_TIME},? (?:(?:i|we|i'd|in|at|on|with|when) )*(.+)$`, 'u') },
-  { re: new RegExp(`^(?:(?:what|how) about |about )?${LAST_TIME} (?:i|we) (.+)$`, 'u') },
+  { re: new RegExp(`^(.+?),? (?:(?:so|and) )?(?:how (?:did (?:it|that) go|was (?:it|that))|what (?:happened|was it like)|was (?:it|that) ${HARD}) ${LAST_TIME}$`, 'u') },
+  { re: new RegExp(`^when (?:was|is) ${LAST_TIME} (?:i|we) (.+)$`, 'u'), loose: true, known: true },
+  { re: new RegExp(`^(?:(?:what|how) about |about )?${LAST_TIME} (?:i|we|in|at|with) (.+)$`, 'u') },
   { re: new RegExp(`^how (?:did|was|were) (.+?)(?: go| like)? ${LAST_TIME}$`, 'u') },
   { re: /^what (?:was|were) (?:my|the|our) (?:last|previous|latest) (.+?) like$/u, last: true },
   { re: /^how (?:did|was|were) (?:my|the|our) (?:last|previous|latest) (.+?)(?: go| turn out| work out)?$/u, last: true },
-  { re: /^how did (.+?) (?:go|turn out|work out)$/u, loose: true },
+  { re: /^how did (.+?) (?:go|turn out|work out|feel)$/u, loose: true },
+  { re: new RegExp(`^(?:was|were) it ${HARD} (?:to|when i|when we|after i|at|in|with) (.+)$`, 'u'), loose: true, known: true },
+  { re: new RegExp(`^(?:was|were|did) (.+?) (?:${HARD}|go well|go ok|go okay|go badly|get better|get easier)$`, 'u'), loose: true, known: true },
+  { re: /^did (?:it|things|life) (?:get|become|go) (?:better|easier|worse|harder|well) (?:after|when|once) (?:i|we) (.+)$/u, loose: true, known: true },
+  { re: /^how long did it take (?:me |us )?(?:to|until|till|before) (?:(?:i|we) )?(?:feel|felt|get|got|settle|settled|adjust|adjusted|adapt|adapted|be|was|were|like|liked|calm|recover)(?!\p{L}).*? (?:in|into|at|to|after|with) (.+)$/u, loose: true, known: true },
+  { re: /^((?:my |the )?first (?:day|days|week|weeks|month|months) (?:at|in|with|of|on) .+)$/u, loose: true, known: true },
   { re: /^how (?:was|were) (.+)$/u, loose: true, known: true },
   { re: /^what (?:was|were) (.+?) like$/u, loose: true, known: true },
   { re: /^(?:how|what) (?:was it|did (?:it|things|that) go|were things)(?: like)? (?:when (?:i|we)|to|after (?:i|we)) (.+)$/u, loose: true },
@@ -95,7 +103,8 @@ const LAST: { re: RegExp; loose?: true; last?: true; known?: true }[] = [
   { re: /^(?:как (?:(?:все|это) )?было )?(?:в |за )?(?:прошлый|последний) раз[, ]+когда (?:(?:я|мы) )?(.+)$/u },
   { re: /^как (?:(?:все|это) )?(?:было|прошло)[, ]+когда (?:я|мы) (?:в )?последний раз (.+)$/u },
   { re: /^как (?:прошел|прошла|прошло|прошли) (?:мой |моя |мое |мои |наш |наша |наше )?(?:прошл|последн|предыдущ)\p{L}+ (.+)$/u, last: true },
-  { re: /^как (.+?) (?:прошел|прошла|прошло|прошли) в (?:прошлый|последний) раз$/u },
+  { re: /^как (?:(?:все|это) )?(?:(?:было|прошло) )?(.+?) (?:(?:было|прошел|прошла|прошло|прошли) )?в (?:прошлый|последний) раз$/u },
+  { re: /^когда (?:(?:я|мы) )?(?:в )?последний раз (?:(?:я|мы) )?(.+)$/u, loose: true, known: true },
   { re: /^как (?:прошел|прошла|прошло|прошли) (.+)$/u, loose: true },
   { re: /^как (?:(?:мне|нам|все) )?(?:было|был|была|были) (.+)$/u, loose: true, known: true },
   { re: /^как (?:(?:все|это) )?(?:было|прошло)[, ]+когда (?:я|мы) (.+)$/u, loose: true },
@@ -125,6 +134,8 @@ const A_JOB = new RegExp([
   "\\b(?:chang|switch|start|begin|began|get|got|tak|took|land|join)\\w* (?:[\\w']+ ){0,3}(?:jobs?|work|working|role|position|careers?|companies|employers?)\\b",
   '\\b(?:job|career) (?:change|switch|move)\\b',
   "\\bfirst (?:day|week|month|days|weeks|months) (?:at|of|on|in) (?:[\\w']+ ){0,3}(?:work|job|office)\\b",
+  '^(?:my |the )?first (?:day|week|month)$',
+  '(?<!\\p{L})перв\\p{L}+ (?:рабоч\\p{L}+ )?(?:день|дни|недел\\p{L}*|месяц\\p{L}*) (?:на|в) (?:\\p{L}+ ){0,2}(?:работ|офис)\\p{L}*',
   '(?<!\\p{L})(?:нов|перв|прошл|следующ|друг|последн)\\p{L}* (?:рабоч\\p{L}* )?(?:работ\\p{L}*|должност\\p{L}*|мест\\p{L}* работы|офис\\p{L}*)',
   '(?<!\\p{L})(?:смен|поменя|меня|наш|устро|устраив|нач|выход|выйд|выйт|вышл|пойд|пойт|переш|перей|перех|приступ)\\p{L}* (?:[\\p{L}]+ ){0,3}работ\\p{L}*',
   '(?<!\\p{L})смен\\p{L}* работы',
@@ -145,7 +156,7 @@ const ANIMALS: [string, RegExp][] = [
 const A_PET = /\b(?:new|another|second|first|get|getting|got|adopt\w*|bring\w*|brought|having|last)\b|(?<!\p{L})(?:нов|втор|перв|завест|завед|завел|взя|возьм|приют|друг)\p{L}*/u;
 const PET = /(?<!\p{L})(?:pets?|питом\p{L}*)(?!\p{L})/iu;
 const TRAVELS = /\b(?:trip|trips|travel\w*|vacation|holiday|journey|visit\w*|flying|flight|fly|flew|going|went|go|gone|weekend in|week in|days in|in|to)\b|(?<!\p{L})(?:поездк\p{L}*|путешеств\p{L}*|отпуск\p{L}*|съезд\p{L}*|ездил\p{L}*|поеха\p{L}*|поед\p{L}*|полет\p{L}*|слета\p{L}*|лета\p{L}*|полеч\p{L}*|был|была|были|в|во)(?!\p{L})/u;
-const A_TRIP_ALONE = /^(?:(?:my|the|a|our|next|last|this|another|coming|upcoming|big|summer|winter) )*(?:trip|vacation|holiday|journey|travels?|travelling|traveling)(?: abroad| away)?$|^(?:(?:мо\p{L}+|наш\p{L}+|следующ\p{L}+|прошл\p{L}+|последн\p{L}+|эт\p{L}+|нов\p{L}+) )*(?:поездк\p{L}*|отпуск\p{L}*|путешестви\p{L}*)$/u;
+const A_TRIP_ALONE = /^(?:(?:my|the|a|our|next|last|this|another|coming|upcoming|big|summer|winter) )*(?:trip|vacation|holiday|journey|travels?|travelling|traveling)(?: away)?$|^(?:travell?ed|(?:went|go|going|was|took|take|had) (?:(?:on|away|off|a|my|the|our|for) )*(?:trip|vacation|holiday|journey|travell?ing))$|^(?:путешествовал\p{L}*|(?:ездил\p{L}*|был\p{L}*|летал\p{L}*) в (?:отпуск\p{L}*|поездк\p{L}*|путешестви\p{L}*))$|^(?:(?:мо\p{L}+|наш\p{L}+|следующ\p{L}+|прошл\p{L}+|последн\p{L}+|эт\p{L}+|нов\p{L}+) )*(?:поездк\p{L}*|отпуск\p{L}*|путешестви\p{L}*)$/u;
 
 // ---------- what happened then ----------
 
@@ -223,6 +234,7 @@ export function moves(life: LeadLife): Event[] {
 }
 
 const CAME_HOME = /\b(?:adopted|rescued|brought \p{Lu}?\p{L}+ home|picked up (?:our|the|my)|got (?:a|an|our|my|another|the|ourselves a) |new (?:kitten|puppy|cat|dog|pet))\b|(?<!\p{L})(?:завел\p{L}*|взял\p{L}*|приютил\p{L}*|забрал\p{L}*|появил\p{L}*)/iu;
+const PET_NAME = /(?<!\p{L})(?:[Aa]dopted|[Rr]escued|[Bb]rought|[Mm]eet) (\p{Lu}\p{L}+)/u;
 /** Each pet that came to live with me, the newest first: of the kind asked about when the line says a kind. */
 export function pets(life: LeadLife, animal: string | null): Event[] {
   const lines = life.found.filter((entry) => {
@@ -398,7 +410,7 @@ function tell({ event, how, close, moods }: Told, asked: Asked, life: LeadLife, 
   const shown = best(near.filter(({ kind }) => kind !== 'calendar'), 3);
   const lines = shown.length ? shown : near.length ? near.slice(0, 3) : linkedIn;
   if (well) {
-    return { kind: 'answer', say: `${before}${start(event.day.slice(0, 7))}, ${well.say}`, from: 'moods', lines, rest: [], sure: true, ...day };
+    return { kind: 'answer', say: `${before}${start(event.day.slice(0, 7))}${russian && how === 'that' ? '' : ','} ${well.say}`, from: 'moods', lines, rest: [], sure: true, ...day };
   }
   // without moods: the day itself, and what I wrote in the first weeks
   const after_ = near.filter((entry) => daysBetween(event.day, entry.day) >= 0);
@@ -436,12 +448,16 @@ function tripAgain(question: string, asked: Asked, life: LeadLife, hide: Hide, a
   const place = placeAsked(question);
   const named = alone ? [] : all.filter((trip) => [...trip.places, trip.country].some((one) => one && place.is(one)));
   // a place I haven't been to is told by the last trip, when the question is about going there
+  const people = asking(life.found, question, life.today).names.flat();
+  const withThem = (text: string) => text.split(/[^\p{L}]+/u).some((word) => word.length > 1 && /^\p{Lu}/u.test(word) && people.some((name) => sameName(name, word)));
+  if (!alone && !named.length && !place.known.length && people.length === 1 && A_TRIP_WITH.test(asked.about)) {
+    named.push(...all.filter((one) => withThem(one.title) || life.found.some((entry) => wrote(entry) && entry.day >= one.start && entry.day <= one.end && withThem(entry.text))));
+  }
   const newPlace = !alone && !named.length && asked.next && place.known.length === 1 && GOING.test(asked.about) ? place.known[0] : null;
   if (!alone && !named.length && !newPlace) return null;
   // "How was the weather in Lisbon?" is about the weather
-  const people = asking(life.found, question, life.today).names.flat();
   const of = new Set([...place.stems, ...named.flatMap((one) => [...one.places, one.country].flatMap((name) => words(bare(name)))), ...TRIP_STEMS]);
-  if (!alone && asked.about.split(/[^\p{L}\p{N}']+/u).some((word) => words(bare(word)).some((stem) => !of.has(stem) && !/^\d+$/u.test(stem)) && !people.some((name) => ru.nameHas(name, word)))) return null;
+  if (!alone && asked.about.split(/[^\p{L}\p{N}']+/u).some((word) => words(bare(word)).some((stem) => !of.has(stem) && !/^\d+$/u.test(stem)) && !people.some((name) => sameName(name, word)))) return null;
   const trip = (named.length ? named : all).find((one) => !hide?.(one.entry) && !hide?.({ ...one.entry, day: one.end }) && tellable(life, one.title));
   if (!trip) return null;
   const places = trip.places.map((one) => (russian ? ru.placeRu(one) : one));
@@ -459,7 +475,8 @@ function tripAgain(question: string, asked: Asked, life: LeadLife, hide: Hide, a
   const said = wrote_[0] ? (russian ? ` Мои слова: ${quote(wrote_[0].text, true)}` : ` I wrote: ${quote(wrote_[0].text, false)}`) : '';
   return { kind: 'answer', say: `${before}${start}${said}`, from: 'trips', lines: [trip.entry, ...wrote_.slice(1, 3)], rest: [], sure: true, day: trip.start, ...(before ? {} : { apart: true as const }) };
 }
-const TRIP_STEMS = words('trip trips travel traveling travelling vacation holiday journey visit visiting visited flying flight fly flew going went go gone being been weekend week days time last next new second first long short big whole tour abroad there with family friends поездка поездки путешествие отпуск съездить съездила съездил ездила ездил поехать поехала поехал поеду поедем полет лечу полечу полететь слетать была был были неделя выходные дни раз прошлая последняя следующая новая вторая первая семьей друзьями');
+const A_TRIP_WITH = /(?<!\p{L})(?:trip|vacation|holiday|journey|travel\p{L}*|поездк\p{L}*|отпуск\p{L}*|путешестви\p{L}*)(?!\p{L}).*(?<!\p{L})(?:with|с|со)(?!\p{L})/u;
+export const TRIP_STEMS = words('trip trips travel traveling travelling vacation holiday journey visit visiting visited flying flight fly flew going went go gone being been weekend week days time last next new second first long short big whole tour abroad there with family friends поездка поездки путешествие отпуск съездить съездила съездил ездила ездил поехать поехала поехал поеду поедем полет лечу полечу полететь слетать была был были неделя выходные дни раз прошлая последняя следующая новая вторая первая семьей друзьями');
 const GOING = /\b(?:trip|travel\w*|vacation|holiday|journey|visit\w*|fly|flying|flight|go|going|week|weekend|days)\b|(?<!\p{L})(?:поездк\p{L}*|путешеств\p{L}*|отпуск\p{L}*|поед\p{L}*|полет\p{L}*|полеч\p{L}*|съезж\p{L}*)/u;
 /** "Apr 5–18, 2025", from the trip's own line. */
 const whenSpan = ({ entry }: TripTold) => /, (\w{3} \d.*?, \d{4})(?:, \d+ days?)/u.exec(entry.text)?.[1] ?? when(entry.day);
@@ -494,20 +511,34 @@ function otherAgain(question: string, asked: Asked, life: LeadLife, hide: Hide, 
 
 // ---------- the answer ----------
 
+/** A word is one of somebody's names as they are written: "leo", "Hart" or «Лео» for Leo Hart, "grandfather" for Grandpa,
+ * «Пиксель» for Pixel. A part of a name is nobody: "art" isn't Leo Hart. */
+export function sameName(name: string, typed: string): boolean {
+  const word = casefold(typed).replace(/['’]s$/u, '');
+  if (word.length < 2) return false;
+  let known = nameParts.get(name);
+  if (!known) nameParts.set(name, known = { all: new Set([...casefold(name).split(/[^\p{L}\p{N}]+/u), ...formsOf(them([name]))]), parts: name.split(/[^\p{L}\p{N}]+/u).filter((part) => part.length > 2) });
+  return known.all.has(word) || (word.length > 2 && known.parts.some((part) => ru.isCyrillic(part) !== ru.isCyrillic(word) && ru.nameHas(part, word)));
+}
+const nameParts = new Map<string, { all: Set<string>; parts: string[] }>();
+
 /** Somebody else's: "Leo's trip to Oslo", "her new job", «переезд Лео». "Moving in with Leo" is mine. */
 function somebodyElses(question: string, about: string, life: LeadLife): boolean {
   if (/(?<!\p{L})(?:his|her|their|your|its|его|ее|их|твой|твоя|твое|твои|ваш\p{L}*)(?!\p{L})|\p{L}'s? (?!going|gonna)\p{L}/u.test(about)) return true;
   const people = asking(life.found, question, life.today).names.flat();
   if (!people.length || !ru.isCyrillic(about)) return false;
-  return about.split(' ').some((word, n, all) => n > 0 && word.length > 1 && people.some((name) => ru.nameHas(name, word)) && !/^(?:с|со|к|ко|у|от|и|на|в|для|про|о|об)$/u.test(all[n - 1]));
+  return about.split(' ').some((word, n, all) => n > 0 && word.length > 1 && people.some((name) => sameName(name, word)) && !/^(?:с|со|к|ко|у|от|и|на|в|для|про|о|об)$/u.test(all[n - 1]));
 }
 
+/** "scared to move, how did it go last time", "new job nerves, was it hard last time". */
+const FEELING = /^(?:(?:i'm|im|i am|i|we're|we) )?(?:(?:so|really|very|kinda|a bit|a little) )*(?:scared|nervous|anxious|worried|excited|afraid|stressed|thinking|planning|about|going)(?: (?:to|of|about|for))? |,? (?:nerves|jitters|anxiety|stress)$|^(?:(?:я|мне) )?(?:(?:очень|так) )?(?:страшно|боюсь|волнуюсь|нервничаю)(?: (?:перед|за|из-за))? /gu;
 const JOB_WORDS = /\b(?:job|work|office|team|boss|studio|company|colleagues?|coworkers?|designer|role|promot\w*)\b|(?<!\p{L})(?:работ\p{L}*|офис\p{L}*|команд\p{L}*|начальни\p{L}*|коллег\p{L}*|должност\p{L}*)/iu;
 const HOME_WORDS = /\b(?:mov(?:ed|ing)|boxes|box|unpack\w*|pack(?:ed|ing)|keys|flat|apartment|home|house|neighbou?rs?|landlord|furniture|kitchen)\b|(?<!\p{L})(?:перее\p{L}*|короб\p{L}*|ключ\p{L}*|квартир\p{L}*|дом(?:а|е|ой)?|сосед\p{L}*|мебел\p{L}*|кухн\p{L}*)(?!\p{L})/iu;
 
 export function aboutAgain(question: string, all: LeadLife, marks: Marks): Reply | null {
   const asked = askedAgain(question);
   if (!asked || NEVER.test(asked.about)) return null;
+  asked.about = asked.about.replace(FEELING, '') || asked.about;
   const life = askedOf(all, asking(all.found, question, all.today).names.flat());
   const { about } = asked;
   const russian = ru.isCyrillic(question);
@@ -532,11 +563,16 @@ export function aboutAgain(question: string, all: LeadLife, marks: Marks): Reply
     const found = newest(moves(life), asked, life, hide, at);
     return (found && tell({ ...found, close: HOME_WORDS, moods: true }, asked, life, hide, russian)) ?? cantTell(moves(life));
   }
+  const called = asked.next ? null : pets(life, null).find(({ day, lines }) => (!at || at(day)) && lines.some(({ text }) => { const name = PET_NAME.exec(text)?.[1]; return name !== undefined && about.split(/[^\p{L}]+/u).some((word) => word.length > 1 && sameName(name, word)); }));
+  if (called && /(?<!\p{L})(?:first|new|adopt\p{L}*|got|get\p{L}*|brought|bring\p{L}*|came|home|beginning|перв\p{L}*|нов\p{L}*|взя\p{L}*|завел\p{L}*|появил\p{L}*)(?!\p{L})/u.test(about)) {
+    const name = called.lines.map(({ text }) => PET_NAME.exec(text)?.[1]).find(Boolean) as string;
+    if (!hide?.({ day: called.day, kind: 'my note', text: '' })) return tell({ event: called, how: 'that', close: re(`(?<!\\p{L})${name}(?!\\p{L})`), moods: false }, asked, life, hide, russian);
+  }
   const animal = ANIMALS.find(([, named]) => named.test(about))?.[0] ?? (PET.test(about) ? null : undefined);
   if (animal !== undefined && A_PET.test(about)) {
     const pet = pets(life, animal).find(({ day }) => !at || at(day));
     if (!pet || hide?.({ day: pet.day, kind: 'my note', text: '' })) return asked.next || pet ? cantTell(pet ? [pet] : []) : null;
-    const name = pet.lines.map(({ text }) => /\b(?:adopted|rescued|brought|meet) (\p{Lu}\p{L}+)/u.exec(text)?.[1]).find(Boolean);
+    const name = pet.lines.map(({ text }) => PET_NAME.exec(text)?.[1]).find(Boolean);
     return tell({ event: pet, how: at || asked.loose ? 'that' : 'last', close: name ? re(`(?<!\\p{L})${name}(?!\\p{L})`) : null, moods: false }, asked, life, hide, russian);
   }
   if (TRAVELS.test(about) || !asked.loose || asked.known) {

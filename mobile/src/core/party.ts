@@ -27,7 +27,12 @@ const re = (text: string) => new RegExp(`${START}(?:${text})`, 'u');
 /** What I gave, what I wrote, and how it was: asked by me about what I did, not when it is or what to give next time. */
 const GAVE = re("what (?:present |gift )?(?:did (?:i|we) (?:give|get|buy|bring|send|make)|(?:present|gift) did)\\b|which (?:present|gift)|что (?:я |мы )?(?:подарил|дарил|купил)\\p{L}*|какой подарок (?:я|мы)");
 const A_GIFT = /\b(?:gifts?|presents?|gave|giving|bought|wrapped|wrapping)\b|(?<!\p{L})(?:подар\p{L}*|дарю|дарил\p{L}*|купил\p{L}*)/iu;
-const WROTE = re("(?:what|how) did (?:i|we) (?:write|say|text|send|message|wish|tell|congratulate)\\b|did (?:i|we) (?:(?:even|ever|really) )?(?:write|text|message|congratulate|wish|call|forget|remember|miss|say)\\b|что (?:я |мы )?(?:написа|писа|сказа|пожела)\\p{L}*|как (?:я |мы )?поздрав\\p{L}*|(?:я |мы )?(?:поздрав|написа)\\p{L}* (?:ли )?(?:я )?|(?:я )?забыл\\p{L}* (?:ли )?");
+const WROTE = re("(?:what|how) did (?:i|we) (?:write|say|text|send|message|wish|tell|congratulate)\\b|did (?:i|we) (?:(?:even|ever|really) )?(?:write|text|message|congratulate|wish|forget|remember|miss|say)\\b|что (?:я |мы )?(?:написа|писа|сказа|пожела)\\p{L}*|как (?:я |мы )?поздрав\\p{L}*|(?:я |мы )?(?:поздрав|написа)\\p{L}* (?:ли )?(?:я )?|(?:я )?забыл\\p{L}* (?:ли )?");
+/** "What should I write to Grandpa for his birthday?": my own last greeting is the best start. */
+const TO_WRITE = re("(?:what|how) (?:do|should|can|could|shall) (?:i|we) (?:write|say|text|wish|congratulate)\\b|что (?:мне )?(?:написать|пожелать|сказать)|как (?:мне )?поздравить");
+/** "What did I do on Mom's birthday?", or on my own, asks for the day itself (theday.ts), and "for her birthday" for what
+ * was about it. */
+const THE_DAY = /\b(?:do|happened)\b.* on (?:my (?:(?:own|last|\d+(?:st|nd|rd|th)) )*|(?:\p{L}+ )?\p{L}+(?:'s|s) (?:last )?)(?:birthday|b-?day)/u;
 const YES_NO = re("did (?:i|we)\\b|(?:я |мы )?(?:поздрав|написа)\\p{L}* |(?:я )?забыл");
 const FORGOT = /\b(?:forget|miss)\b|забыл/u;
 const WENT = re("how (?:was|were|did)\\b|what (?:was|happened)\\b|what did (?:i|we) (?:do|plan|organi[sz]e|arrange|celebrate|have planned)\\b|how did (?:i|we) (?:celebrate|spend|mark)\\b|did (?:i|we) (?:celebrate|do|have|make|bake)\\b|(?:как|что) (?:мы |я )?(?:был|прош[её]?л|прошел|отмеча|отмет|праздновал|отпраздн|делал|сделал|случил|провел|провёл)\\p{L}*");
@@ -81,7 +86,7 @@ export function aboutBirthday(question: string, life: LeadLife, marks: Marks, na
   const q = tidy(question);
   if (!BIRTHDAY.test(q)) return null;
   const next = askedAgain(question)?.next ?? false;
-  const kind = next ? 'next' : GAVE.test(q) ? 'gave' : WROTE.test(q) ? 'wrote' : WENT.test(q) ? 'went' : null;
+  const kind = next ? 'next' : GAVE.test(q) ? 'gave' : WROTE.test(q) ? 'wrote' : TO_WRITE.test(q) ? 'to write' : WENT.test(q) && !THE_DAY.test(q) ? 'went' : null;
   if (!kind) return null;
   const russian = ru.isCyrillic(question);
   const name = named() ?? (/\bmy (?:own |last |next |\d+(?:st|nd|rd|th) )*(?:birthday|b-?day)|(?<!\p{L})(?:мой|моего|моем|свой|своем) (?:\p{L}+ )?(?:день|дня|дне|др)/u.test(q) ? 'me' : null);
@@ -128,6 +133,14 @@ export function aboutBirthday(question: string, life: LeadLife, marks: Marks, na
 
   const asked = year ? `${year}-${date}` : last;
   if (year && asked > life.today) return null;
+
+  if (kind === 'to write') {
+    const had = all.map((one) => ({ pair: one.sent.find(({ said }) => greeted(said)), post: best(one).find((entry) => greeted(entry.text)) })).find((one) => one.pair ?? one.post);
+    if (!had || gone) return null;
+    const day = (had.pair ?? had.post)?.day as string;
+    const lead = russian ? `В прошлый раз, ${onDay(day, true)}` : `Last time, ${onDay(day, false)},`;
+    return { kind: 'answer', say: had.pair ? sentTo(had.pair, lead) : wrote(had.post as Entry, lead), from: had.pair ? 'chats' : 'mine', lines: [], rest: [], sure: true, day };
+  }
 
   if (kind === 'gave') {
     const gifts = all.filter((one) => !year || one.year === year).flatMap((one) => [...one.lines.filter(({ text }) => A_GIFT.test(text)), ...one.sent.filter(({ said }) => A_GIFT.test(said)).map((pair) => lineOf(pair, short))]);
