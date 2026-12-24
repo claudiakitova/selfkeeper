@@ -9,7 +9,7 @@
 //
 // Phone-only.
 
-import { askedOf, jobs, moves, namesIt, pets, placeAsked, tellable, tidy, trips, wrote } from './again.ts';
+import { askedOf, jobs, moves, namesIt, pets, placeAsked, sameName, tellable, tidy, TRIP_STEMS, trips, wrote } from './again.ts';
 import { asking, careHidden, words, type Entry, type Marks } from './ask.ts';
 import { sinceWhat } from './coming.ts';
 import { addDays, dayNumber, MONTH_NAMES, thousands } from './dates.ts';
@@ -23,7 +23,7 @@ import * as ru from './words.ts';
 type Unit = 'day' | 'week' | 'month' | 'year' | null;
 /** `state`: what has gone on till now ("i had pixel"); `since`: something that happened ("i met leo"); `span`: something
  * that is over ("work at studio kran"); `round`: when it will be so many days. */
-type Asked = { kind: 'state' | 'since' | 'span'; about: string; unit: Unit; ago?: true; round?: number };
+type Asked = { kind: 'state' | 'since' | 'span'; about: string; unit: Unit; ago?: true; round?: number; /** "between meeting Leo and moving in" */ until?: string };
 
 const UNIT = '(years?|months?|weeks?|days?|nights?)';
 const UNIT_RU = '(лет|год(?:а|ов)?|месяц(?:а|ев)?|недел(?:я|и|ь|ю)|дней|дня|день|суток)';
@@ -38,16 +38,22 @@ const SINCE = "(?:since|from the (?:day|time|moment)|after)";
 
 function read(q: string): Asked | null {
   const at = (re: RegExp) => re.exec(q);
-  let m = at(new RegExp(`^(?:when|what (?:day|date)|on what (?:day|date)) (?:(?:will|is|was|does|did|do|has|we|i|it|be|been|turn|hit|reach|have) )*(?:exactly )?(\\d[\\d,. ]*) ?${UNIT} (?:since|after|from|of|with) (.+)$`, 'u'))
+  let m = at(new RegExp(`^(?:when|what (?:day|date)|on what (?:day|date)) (?:(?:will|is|was|does|did|do|has|we|i|it|be|been|turn|hit|reach|have|get to) )*(?:exactly )?(\\d[\\d,. ]*) ?${UNIT} (?:since|after|from|of|with|at|in|as) (.+)$`, 'u'))
+    ?? at(new RegExp(`^(?:how long|how many ${UNIT.replace('(', '(?:')}) (?:until|till|before|to) (?:(?:i|we|it|it's|will|is|be|hit|reach|have|get to) )*(\\d[\\d,. ]*) ?${UNIT} (?:since|after|from|of|with|at|in|as) (.+)$`, 'u'))
     ?? at(new RegExp(`^(\\d[\\d,. ]*) ?${UNIT} (?:since|after|from) (.+?)(?: is when| when)?$`, 'u'));
   if (m) return { kind: 'since', about: m[3], unit: unitOf(m[2]), round: number(m[1]) };
   m = at(new RegExp(`^(?:когда|какого числа) (?:(?:будет|исполнится|стукнет|пройдет|было|исполнилось|прошло) )?(?:ровно )?(\\d[\\d,. ]*) ?${UNIT_RU}[, ]+(?:(?:будет|исполнится),? )?(?:как|с тех пор,? как|с того дня,? как|с момента|со дня|с|со|после)[, ]+(.+)$`, 'u'));
   if (m) return { kind: 'since', about: m[3], unit: unitOf(m[2]), round: number(m[1]) };
+  m = at(new RegExp(`^(?:how long|how many ${UNIT}|how much time) (?:(?:was|were|is|passed|did it take) )?(?:it |there )?(?:between|from) (.+?) (?:and|to|till|until) (.+)$`, 'u'))
+    ?? at(new RegExp(`^сколько(?: ${UNIT_RU}| времени)? (?:прошло )?(?:между|от|с) (.+?) (?:и|до) (.+)$`, 'u'));
+  if (m) return { kind: 'since', about: m[2], unit: unitOf(m[1]), until: m[3] };
   m = at(new RegExp(`^(?:how long|how many ${UNIT}|how much time) ago (?:did|was|were|have|had) (.+)$`, 'u'));
   if (m) return { kind: 'since', about: m[2], unit: unitOf(m[1]), ago: true };
   m = at(new RegExp(`^(?:it'?s been )?(?:how long|how many ${UNIT}|how much time|${UNIT})(?: (?:has it been|have passed|has passed|is it|it'?s been|it has been|have gone by|passed|went by|now))* ${SINCE} (.+)$`, 'u'));
   if (m) return { kind: 'since', about: m[3], unit: unitOf(m[1] ?? m[2]) };
   m = at(new RegExp(`^(?:for )?(?:how long|how many ${UNIT}|how much time) (?:have|has|'ve|'s) (.+)$`, 'u'));
+  if (m) return { kind: 'state', about: m[2], unit: unitOf(m[1]) };
+  m = at(new RegExp(`^(?:how long|how many ${UNIT}) ((?:(?:me and \\p{L}+|\\p{L}+ and (?:me|i)|i|we|i'm|am i|are we) )?(?:at|with|in|together|here|live|lived|living|work|worked|working|been)(?!\\p{L}).*)$`, 'u'));
   if (m) return { kind: 'state', about: m[2], unit: unitOf(m[1]) };
   m = at(new RegExp(`^(?:for )?(?:how long|how many ${UNIT}) (?:did|was|were) (?:i|we) (.+)$`, 'u'));
   if (m) return { kind: 'span', about: m[2], unit: unitOf(m[1]) };
@@ -56,7 +62,7 @@ function read(q: string): Asked | null {
   m = at(new RegExp(`^(?:(?:сколько|как долго|как давно)(?: ${UNIT_RU}| времени)?|${UNIT_RU}) (?:уже )?(?:прош(?:ло|ел|ли|ла) )?(?:уже )?(?:с тех пор,? как|с того дня,? как|с момента,?(?: как)?|со дня|с|со|после) (.+)$`, 'u'));
   if (m && !/^(?:мной|нами|лео|ним|ней)(?!\p{L})/u.test(m[3])) return { kind: 'since', about: m[3], unit: unitOf(m[1] ?? m[2]) };
   m = at(new RegExp(`^(?:сколько|как долго|как давно)(?: ${UNIT_RU}| времени)? (?:уже )?(.+)$`, 'u'));
-  if (m) return { kind: /(?<!\p{L})(?:прожил|проработал|жил|работал|пробыл|был|прослужил|учил)\p{L}*/u.test(m[2]) ? 'span' : 'state', about: m[2], unit: unitOf(m[1]) };
+  if (m) return { kind: /(?<!\p{L})(?:перееха|съеха|въеха|познакоми|встрети|завел|взял|купил|устрои|поженил)\p{L}*/u.test(m[2]) ? 'since' : /(?<!\p{L})(?:прожил|проработал|жил|работал|пробыл|был|прослужил|учил)\p{L}*/u.test(m[2]) ? 'span' : 'state', about: m[2], unit: unitOf(m[1]) };
   return null;
 }
 
@@ -69,7 +75,7 @@ type Start = { day: string; until?: string; line?: Entry; least?: true; note?: s
 const MOVED_IN = /(?<!\p{L})(?:moved in|move[ds]? in together|living together|съеха\p{L}*|въеха\p{L}*|живем вместе|живём вместе)/iu;
 const MARRIED = /(?<!\p{L})(?:got married|married|our wedding|wedding day|поженил\p{L}*|вышла замуж|женил\p{L}*|наша свадьба|расписал\p{L}*)/iu;
 const TOGETHER = /(?<!\p{L})(?:got together|started dating|first date|together since|начали встречаться|стали встречаться|первое свидание)/iu;
-const MET = /(?<!\p{L})(?:i |we |finally )?(?:met|meet|познакомил\p{L}*|встретил\p{L}*)(?!\p{L})/iu;
+const MET = /(?<!\p{L})(?:i |we |finally )?(?:met|meet|meeting|познакомил\p{L}*|знакомств\p{L}*|встретил\p{L}*|встреч\p{L}*)(?!\p{L})/iu;
 
 /** My lines that name all of it, my notes before the rest: a note's title says that it began. */
 function lines(life: LeadLife, open: (entry: Entry) => boolean): Entry[] {
@@ -93,11 +99,19 @@ export function aboutHowLong(question: string, meant: string, all: LeadLife, mar
   const open = (entry: Entry) => !hide?.(entry) && tellable(life, entry.text);
   const who = names.length === 1 ? names[0] : names.length ? null : oursWith(asked, life, open);
   if (who !== null && marks.gone.has(who) && asked.kind === 'state') return null; // never counted on
-  const namesThem = (text: string) => who !== null && text.split(/[^\p{L}\p{N}]+/u).some((word) => word.length > 1 && ru.nameHas(who, word));
-  const start = find({ asked, life, open, who, namesThem, question });
+  const namesThem = (text: string) => who !== null && text.split(/[^\p{L}\p{N}]+/u).some((word) => word.length > 1 && sameName(who, word));
+  const look = { life, open, who, namesThem, question };
+  const start = find({ ...look, asked });
   if (!start || hide?.({ day: start.day, kind: 'my note', text: '' })) return null;
   if (!start.until && asked.kind === 'state' && start.line && life.over?.(start.day, start.line.text)) return null; // it has ended, and nothing says when
   if (asked.kind === 'span' && !start.until) return null;
+  if (asked.until) {
+    const end = NOT_COUNTED.test(asked.until) ? null : find({ ...look, asked: { ...asked, about: asked.until } });
+    if (!end || end.day < start.day || end.least || start.least || hide?.({ day: end.day, kind: 'my note', text: '' })) return null;
+    const till = end.line?.kind === 'trip' && end.line.day >= start.day ? end.line.day : end.day; // to a trip is to its first day
+    const long = howLong(start.day, till, asked.unit, russian);
+    return { kind: 'answer', say: russian ? `${upper(long)}, с ${full(start.day, true, true)} по ${full(till, true)}.` : `${upper(long)}, from ${full(start.day, false)} to ${full(till, false)}.`, from: 'counted', lines: [start.line, end.line].flatMap((entry) => (entry ? [entry] : [])), rest: [], sure: true, ...(till.length === 10 ? { day: till } : {}) };
+  }
   return told(start, asked, life, russian);
 }
 
@@ -124,6 +138,7 @@ function find({ asked, life, open, who, namesThem, question }: Look): Start | nu
   const withThem = /(?<!\p{L})(?:together|with|вместе|со?)(?!\p{L})/u.test(about) && (who !== null || /(?<!\p{L})(?:together|вместе)(?!\p{L})/u.test(about));
   if (living && withThem) return line(first(mine.filter(({ text }) => MOVED_IN.test(text) && (who === null || namesThem(text)))));
   if (/(?<!\p{L})(?:married|женат\p{L}*|замужем|в браке)(?!\p{L})/u.test(about)) return line(first(mine.filter(({ text }) => MARRIED.test(text) && (who === null || namesThem(text)))));
+  if (kind === 'state' && who !== null && asked.unit !== null && asked.unit !== 'year' && /(?<!\p{L})(?:known|знаю|знаком\p{L}*)(?!\p{L})/u.test(about)) return line(first(mine.filter(({ text }) => saysMet(text, them([who])))));
   if (kind === 'state' && withThem && !living) {
     const all = mine.filter(({ text }) => who === null || namesThem(text));
     const began = first(all.filter(({ text }) => TOGETHER.test(text)));
@@ -141,7 +156,9 @@ function find({ asked, life, open, who, namesThem, question }: Look): Start | nu
     if (at || !/(?<!\p{L})(?:у меня|у нас|с нами|со мной|with (?:me|us))(?!\p{L})/u.test(about)) return at;
   }
   const work = jobs(life).filter(({ lines: all }) => all.every(open));
-  const company = work.find(({ at }) => at !== undefined && namesIt(about, at));
+  const title = /(?<!\p{L})(?:been|was|as|am) (?:an? )?((?:\p{L}+ )?\p{L}+)$/u.exec(`${kind === 'span' ? 'was ' : ''}${about}`)?.[1];
+  const company = work.find(({ at }) => at !== undefined && namesIt(about, at))
+    ?? (kind === 'span' && title ? work.find(({ lines: all }) => all.some((entry) => entry.kind === 'LinkedIn' && words(title).length > 0 && words(title).every((stem) => words(entry.text.replace(/ at .+$/u, '')).includes(stem)))) : undefined);
   const working = /(?<!\p{L})(?:work\p{L}*|job|position|role|employ\p{L}*|работ\p{L}*|проработ\p{L}*|должност\p{L}*)(?!\p{L})/u.test(about);
   if (company?.at) {
     const left = life.found.find((entry) => entry.kind === 'LinkedIn' && entry.text === `Left ${company.at}` && entry.day >= company.day.slice(0, 7));
@@ -152,7 +169,7 @@ function find({ asked, life, open, who, namesThem, question }: Look): Start | nu
   }
   if (working && kind === 'state' && /(?<!\p{L})(?:this|my|current|same|new|here|there|now|эт\p{L}+|мо\p{L}+|нынешн\p{L}+|нов\p{L}+|здесь|тут|там|сво\p{L}+)(?!\p{L})/u.test(about)) return work[0] ? { day: work[0].day, line: work[0].lines.find(({ day }) => day === work[0].day) } : null;
   if (working && kind === 'state') return null;
-  if (working && kind === 'since' && /(?<!\p{L})(?:job|work|position|role|работ\p{L}*)$/u.test(about)) {
+  if (working && kind === 'since' && /^(?:(?:i|we|я|мы|started|starting|got|began|my|the|this|a|first|last|new|current|at|мо\p{L}+|перв\p{L}+|нов\p{L}+|последн\p{L}+|начал\p{L}*|на) )*(?:job|work|working|position|role|работ\p{L}*)$/u.test(about)) {
     const one = /(?<!\p{L})(?:first|перв\p{L}*)(?!\p{L})/u.test(about) ? work[work.length - 1] : work[0];
     return one ? { day: one.day, line: one.lines.find(({ day }) => day === one.day) } : null;
   }
@@ -163,7 +180,8 @@ function find({ asked, life, open, who, namesThem, question }: Look): Start | nu
 
   // ---------- trips
   const place = placeAsked(question);
-  if (kind === 'since' && (/(?<!\p{L})(?:trip|vacation|holiday|travel\p{L}*|visit\p{L}*|been|was|were|went|go|in|поездк\p{L}*|отпуск\p{L}*|ездил\p{L}*|был\p{L}*|лета\p{L}*|в)(?!\p{L})/u.test(about))) {
+  const only = [...new Set(words(about))].every((stem) => place.stems.has(stem) || TRIP_STEMS.includes(stem));
+  if (kind === 'since' && (only || /(?<!\p{L})(?:trip|vacation|holiday|travel\p{L}*|visit\p{L}*|been|was|were|went|go|in|поездк\p{L}*|отпуск\p{L}*|ездил\p{L}*|был\p{L}*|лета\p{L}*|в)(?!\p{L})/u.test(about))) {
     const all = trips(life).filter((trip) => open(trip.entry) && open({ ...trip.entry, day: trip.end }));
     const alone = /^(?:(?:my|our|the|мо\p{L}+|наш\p{L}+) )?(?:last|latest|последн\p{L}+|прошл\p{L}+) (?:trip|vacation|holiday|поездк\p{L}*|отпуск\p{L}*)$/u.test(about);
     const trip = alone ? all[0] : all.find((one) => [...one.places, one.country].some((name) => name && place.is(name)));
@@ -183,7 +201,7 @@ function find({ asked, life, open, who, namesThem, question }: Look): Start | nu
   const has = (text: string) => {
     const said = new Set(words(text));
     const named = [...text.matchAll(/(?<!\p{L})\p{Lu}\p{L}+/gu)].map(([word]) => word);
-    return stems.every((stem) => said.has(stem) || (stem.length > 2 && named.some((word) => ru.nameHas(word, stem))));
+    return stems.every((stem) => said.has(stem) || named.some((word) => sameName(word, stem)));
   };
   const all = mine.filter(({ text }) => has(text));
   const began = all.filter(({ kind: of, text }) => of !== 'calendar' && (sinceWhat(text) !== null || BEGAN.test(text)));

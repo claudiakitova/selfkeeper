@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
-import { askedAgain, quote, tidy } from '../src/core/again.ts';
+import { askedAgain, quote, sameName, tidy } from '../src/core/again.ts';
 import { records } from '../src/core/ask.ts';
 import { firstAnswer, lifeToAsk } from '../src/core/asked.ts';
 import type { LeadLife, Reply } from '../src/core/lead.ts';
@@ -112,6 +112,10 @@ test('a move, a pet and a class: what I wrote then', async () => {
   for (const question of ['What will it be like to move?', 'How did it go last time I moved?', 'last time i moved', 'How was my last move?', 'moving again.. what should i expect']) assert.equal(say(await ask(question)), `Last time, on Apr 1, 2022, I wrote: ${MOVE}`, question);
   for (const question of ['Will the move be hard?', 'is moving hard?', 'Will I regret moving?']) assert.equal(say(await ask(question)), `I can't know that yet. Last time, on Apr 1, 2022, I wrote: ${MOVE}`, question);
   assert.equal(say(await ask('How was moving in with Leo?')), `On Apr 1, 2022 I wrote: ${MOVE}`);
+  // half a sentence, with how I feel about it
+  assert.equal(say(await ask('scared to move, how did it go last time')), `Last time, on Apr 1, 2022, I wrote: ${MOVE}`);
+  assert.equal(say(await ask('was moving stressful')), `On Apr 1, 2022 I wrote: ${MOVE}`);
+  assert.equal(say(await ask('How did the first week with Pixel go?')), 'On Mar 9, 2024 I wrote: “Brought Pixel home. She hid under the sofa for three hours.” The next day: “Meet Pixel. She owns us now.”');
   assert.match(say(await ask('Как пройдёт переезд?')), /^В прошлый раз, 1 апреля 2022, мои слова: «Moved in with Leo: The flat near the park»\. На следующий день: «Boxes everywhere\./u);
   assert.match(say(await ask('Будет ли тяжело переехать?')), /^Этого пока не узнать\. В прошлый раз, 1 апреля 2022/u);
   for (const question of ['What should I expect from a new cat?', 'new cat - what should i expect?']) assert.equal(say(await ask(question)), 'Last time, on Mar 9, 2024, I wrote: “Brought Pixel home. She hid under the sofa for three hours.” The next day: “Meet Pixel. She owns us now.”', question);
@@ -130,10 +134,12 @@ test('a trip: the last one there, and a place I have never been to', async () =>
   for (const question of ['What was it like last time in Lisbon?', 'How was the trip to Lisbon?', 'How was Lisbon?']) assert.equal(say(await ask(question)), 'Last time, Jul 2–7, 2022, it was Lisbon and Cascais for 6 days. I wrote: “Same city, one year later.”', question);
   assert.match(say(await ask('How was Lisbon in 2021?')), /^It was Lisbon and Sintra for 9 days, Aug 13–21, 2021\./u);
   assert.match(say(await ask('how was it last time in krakow')), /^Last time, May 14–18, 2026, it was Kraków for 5 days\./u);
-  assert.match(say(await ask('How did my last trip go?')), /^My last trip was to Kraków, May 14–18, 2026, 5 days\. I wrote: “Grandpa found the street/u);
+  for (const question of ['How did my last trip go?', 'How did it go the last time I traveled?', 'What happened last time I went on a trip?', 'how was it last time i travelled']) assert.match(say(await ask(question)), /^My last trip was to Kraków, May 14–18, 2026, 5 days\. I wrote: “Grandpa found the street/u, question);
+  assert.match(say(await ask('Как прошло в прошлый раз, когда я путешествовала?')), /^Последняя поездка: Краков, 14–18 мая 2026, 5 дней\. Мои слова: /u);
   assert.match(say(await ask('How will my trip to Peru go?')), /^No trip to Peru is here yet\. My last trip was to Kraków/u);
   assert.match(say(await ask('Как пройдёт поездка в Японию?')), /^В прошлый раз, 5–18 апреля 2025: Токио и Киото, 14 дней\./u);
   assert.match(say(await ask('Как пройдёт поездка в Перу?')), /^Поездки сюда \(Перу\) здесь ещё нет\. Последняя поездка: Краков/u);
+  for (const question of ['how was the trip with grandpa', 'Как прошла поездка с дедушкой?']) assert.match(say(await ask(question)), /Grandpa found the street he grew up on/u, question);
   const reply = await ask('How will my trip to Japan go?');
   assert.ok(reply.kind === 'answer' && reply.day === '2025-04-05' && reply.from === 'trips');
   // the weather there, and Leo's trip, are other questions
@@ -241,9 +247,16 @@ test('how long it has been, from the first day my life has for it', async () => 
     ['How long have Leo and I been together?', "Five years and nine months, since March 14, 2021. That is since I met Leo: when we got together isn't written here."],
     ['how many days since the move', '1,728 days, since April 1, 2022.'],
     ['How long since my trip to Japan?', 'One year and eight months, since April 18, 2025.'],
+    ['How long has it been since Lisbon?', 'Four years and five months, since July 7, 2022.'], // the last of two trips
+    ['how long at lumen', 'Two years and six months, since June 3, 2024.'],
+    ['how many days between adopting pixel and japan', '392 days, from March 9, 2024 to April 5, 2025.'],
+    ['how long between meeting leo and moving in', 'One year, from March 14, 2021 to April 1, 2022.'],
     ['When will it be 2,000 days since I met Leo?', 'It was September 4, 2026, 111 days ago: 2,000 days since March 14, 2021.'],
     ['when will it be 10 years since i met leo', 'It will be March 14, 2031, in four years and two months: 10 years since March 14, 2021.'],
     ['Сколько лет у меня Pixel?', 'Два года и девять месяцев, с 9 марта 2024.'],
+    ['Сколько у меня Пиксель?', 'Два года и девять месяцев, с 9 марта 2024.'],
+    ['Как давно я переехала к Лео?', 'Четыре года и восемь месяцев, с 1 апреля 2022.'],
+    ['Сколько прошло от знакомства с Лео до переезда?', 'Один год, с 14 марта 2021 по 1 апреля 2022.'],
     ['Сколько мы живём вместе с Лео?', 'Четыре года и восемь месяцев, с 1 апреля 2022.'],
     ['Сколько я живу в Берлине?', 'Не меньше: семь лет и одиннадцать месяцев. Мои данные начинаются с января 2019.'],
     ['Как давно я работаю в Lumen Studio?', 'Два года и шесть месяцев, с 3 июня 2024.'],
@@ -254,7 +267,7 @@ test('how long it has been, from the first day my life has for it', async () => 
   const reply = await ask('How long have I had Pixel?');
   assert.ok(reply.kind === 'answer' && reply.day === '2024-03-09' && reply.lines.length === 1);
   // what nothing here says a beginning for, and the last time I wrote to somebody, keep their answers
-  for (const question of ['How long have I waited?', 'How long have I slept?', 'How long have I been working?', 'How long have I been married?', 'How long since I last wrote to Anna?', 'How long since Grandpa died?', 'How long have I known Leo?', 'How long was I in Japan?']) assert.doesNotMatch(say(await ask(question)), /, since [A-Z]|, from [A-Z]/u, question);
+  for (const question of ['How long have I waited?', 'How long have I slept?', 'How long have I been working?', 'How long have I been married?', 'How long since I last wrote to Anna?', 'How long since Grandpa died?', 'How long have I known Leo?', 'How long was I in Japan?', 'how long since the wedding', 'How long since the art class?']) assert.doesNotMatch(say(await ask(question)), /, since [A-Z]|, from [A-Z]/u, question);
 });
 
 test('how long: homes I typed, months, round days, and what has ended', async () => {
@@ -283,8 +296,11 @@ test('what is asked: the questions that are about another time, and the ones tha
   assert.deepEqual(next('Will the move be hard?'), [true, true, 'the move']);
   assert.deepEqual(next('So how did it go the last time I moved?'), [false, false, 'moved']);
   assert.deepEqual(next('Как пройдёт переезд?'), [true, false, 'переезд']);
-  for (const question of ['When was the last time I saw Leo?', 'Who will I talk to most?', 'How many people will come?', 'Where will I live?', 'How long have I had Pixel?', 'What did I do yesterday?', '']) assert.equal(next(question), null, question);
+  for (const question of ['Who will I talk to most?', 'How many people will come?', 'Where will I live?', 'How long have I had Pixel?', 'What did I do yesterday?', '']) assert.equal(next(question), null, question);
   assert.equal(tidy('So, new job... how will it go for me?!'), 'new job, how will it go');
   assert.equal(quote('Rested', false), '“Rested.”');
   assert.equal(quote('Ура!', true), '«Ура!»');
+  // a name is known by its whole word, in either alphabet, and by what family is called
+  for (const [name, word] of [['Leo Hart', 'leo'], ['Leo Hart', "Leo's"], ['Leo Hart', 'Лео'], ['Pixel', 'Пиксель'], ['Grandpa', 'grandfather'], ['Grandpa', 'дедушкой'], ['Лена', 'Лене']]) assert.ok(sameName(name, word), `${name} ${word}`);
+  for (const [name, word] of [['Leo Hart', 'art'], ['Moved', 'wedd'], ['Leo Hart', 'le'], ['Anna Berg', 'an'], ['Leo Hart', 'Sam']]) assert.ok(!sameName(name, word), `${name} ${word}`);
 });
