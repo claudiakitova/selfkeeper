@@ -2549,7 +2549,7 @@ const whenNote: Shape = (_found, reading) => {
   if (russian ? !hasR(`${RB}когда(?!${L})`, text) : !has('\\bwhen\\b', text)) return null;
   const note = top.text;
   if (russian) return { text: `${capital(ru.date(when(top.day)))}, из моей заметки: «${note.replace(/\.+$/, '')}».`, records: [top] };
-  return { text: `On ${when(top.day)}, my note says: “${/[.!?]$/.test(note) ? note : `${note}.`}”`, records: [top] };
+  return { text: `${top.day.length === 10 ? 'On' : 'In'} ${when(top.day)}, my note says: “${/[.!?]$/.test(note) ? note : `${note}.`}”`, records: [top] };
 };
 
 // ---------- what a person would answer (round 8): only I can tell, the last time I saw someone, my best friend, my

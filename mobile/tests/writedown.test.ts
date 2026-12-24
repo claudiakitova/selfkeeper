@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { records } from '../src/core/ask.ts';
+import { answer, records } from '../src/core/ask.ts';
 import { firstAnswer, lifeToAsk } from '../src/core/asked.ts';
 import { sureDates } from '../src/core/coming.ts';
 import { addDays } from '../src/core/dates.ts';
@@ -132,4 +132,11 @@ test('a name is enough for a birthday, and what is not read as one is not promis
   }
   for (const nothing of ['', '  ', 'birthday', "'s birthday"]) assert.equal(birthdayTitle(nothing), '', nothing);
   assert.ok(!saysBirthday(birthdayTitle('leo, my husband'), []));
+});
+
+test('a note with only a year is told with "in", not "on"', async () => {
+  const { life, files, ask } = withNotes([note('1994', 'Learned to swim')]);
+  assert.match(JSON.stringify(await ask('When did I learn to swim?')), /"say":"In 1994/);
+  const told = await answer(records(files, life, [note('1994', 'Learned to swim')]), 'When did I learn to swim?', undefined, Infinity, 30, today);
+  assert.equal(told.kind === 'found' && told.summary, 'In 1994, my note says: “Learned to swim.”');
 });

@@ -83,7 +83,7 @@ export function LifeTurn({ asked, next, ask, tell }: { asked: Asked; next?: stri
         {/* the first answer, as a person would give it (core/lead.ts) */}
         {result && named ? <NoDates items={undated} /> : null}
         {result && result.kind !== 'written' && reply && reply.kind !== 'written' && !known ? (
-          <ReplyCard question={asked.question} reply={reply} lang={lang} tell={'tell' in reply && reply.tell ? (tell?.(reply.tell, asked.question) ?? null) : null} />
+          <ReplyCard question={asked.question} reply={reply} lang={lang} ask={ask} tell={'tell' in reply && reply.tell ? (tell?.(reply.tell, asked.question) ?? null) : null} />
         ) : null}
         {/* how many more there are comes after the count it adds to */}
         {result && undated.length && !named ? <NoDates items={undated} /> : null}

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { noteDate } from '../src/core/dates.ts';
-import { birthdayProblem, birthdayYear, changedDate, dateProblem, draftKey, hasWords, noteWords, savedWhere, startDate, withDraft, withoutDraft, type NoteDraft } from '../src/core/note.ts';
+import { birthdayProblem, birthdayYear, changedDate, dateProblem, draftKey, hasWords, noteWords, onlyAsks, savedWhere, startDate, withDraft, withoutDraft, type NoteDraft } from '../src/core/note.ts';
 
 const blank: NoteDraft = { year: '2026', month: '', day: '', title: '', text: '' };
 
@@ -77,4 +77,12 @@ test('a birthday asks for its day and month only', () => {
   assert.equal(birthdayProblem('', '3'), 'A birthday needs its day and its month.');
   assert.equal(birthdayProblem('6', ''), 'A birthday needs its day and its month.');
   assert.equal(birthdayProblem('6', '31'), 'That day isn’t in that month.');
+});
+
+test('a note with nothing but my question is not an answer', () => {
+  const asked = 'What is my blood type';
+  assert.ok(onlyAsks(asked, `${asked} `, ' '));
+  assert.ok(!onlyAsks(asked, asked, 'A positive'), 'the answer is under it');
+  assert.ok(!onlyAsks(asked, 'My blood type is A positive', ''), 'the answer took its place');
+  assert.ok(!onlyAsks(null, asked, ''), 'a note I began myself');
 });

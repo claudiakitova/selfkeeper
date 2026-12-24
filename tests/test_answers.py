@@ -468,6 +468,10 @@ class Answers(unittest.TestCase):
                          ["Sofia Lind", "Daniel Ross", "Mom", "Grandpa", "Leo Hart", "Anna Berg"])
         self.assertNotIn("· time ·", ask.answer(self.found, "how many times did I go to Lisbon", today=TODAY))
 
+    def test_a_note_with_only_a_year_is_told_with_in(self):
+        note = {"day": "1994", "kind": "my note", "text": "Learned to swim"}
+        self.assertEqual(ask.summary([note], "When did I learn to swim?", TODAY)["text"], "In 1994, my note says: “Learned to swim.”")
+
     # The checker's round 4 follow-up (Dec 13, 2026): each English sentence fires for its Russian question too.
     PAIRS = (
         ("when did I meet Leo", "On Mar 14, 2021, my note says: “Met Leo: At Anna's birthday party.”"),

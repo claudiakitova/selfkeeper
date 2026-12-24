@@ -87,6 +87,11 @@ export function birthdayYear(month: string, day: string, today: string): string 
 /** What a birthday still needs: Ask and Today know it by its day and month, whatever the year. */
 export const birthdayProblem = (month: string, day: string): string => (month && day.trim() ? 'That day isn’t in that month.' : 'A birthday needs its day and its month.');
 
+/** A note begun from a question of mine (writedown.ts: noteFor) that holds nothing but the question: saved like that,
+ * Ask would only say my question back to me. */
+export const onlyAsks = (question: string | null, title: string, text: string): boolean => question !== null && title.trim() === question && !text.trim();
+export const NEEDS_ANSWER = 'This is only the question. My answer goes under it.';
+
 /** Where a saved note now is, in words: its month ("April 2024") for a day or a month, else its year ("2019"). */
 export function savedWhere(date: string): string {
   return date.length >= 7 ? monthTitle(date.slice(0, 7)) : date;
