@@ -9,6 +9,7 @@ import { theirAge } from './ages.ts';
 import { lookAhead, lookAtMonth, monthly, type Ahead, type Ends, type Guess } from './ahead.ts';
 import { whatChanged } from './changed.ts';
 import { sureDates, yearComing, type Ahead as InCalendar, type Known } from './coming.ts';
+import { countriesOf, withHome } from './countries.ts';
 import { danger, hurtBy, tells } from './danger.ts';
 import { MONTH_NAMES } from './dates.ts';
 import { aboutDark, unnamed, whoIsHe } from './dark.ts';
@@ -127,6 +128,7 @@ export function lifeToAsk({ life, files, notes, mine, today, name, records, pair
     days: () => daysWithSomething(life, files, today, mine),
     birthday: (who) => birthdayTold(records, who, records.filter(({ kind }) => kind === 'chat')),
     phones: files.phones,
+    countries: () => countriesOf(life),
     surprised: (from, until) => surprises(life, files, mine, guessFrom, from, until),
     heldUp: (month) => holdUp(life, files, mine, guessFrom, month),
     found: withOwn(records, own),
@@ -327,7 +329,7 @@ async function answerTo(question: string, at: LeadLife, before?: string): Promis
   if (reply) return { meant, matches: { kind: 'nothing' }, reply };
   const matches = await answer(at.found, meant, undefined, Infinity, 30, at.today, marks);
   const said_ = lead(matches, meant, at, marks);
-  const first = ageThen(meant, said_, at) ?? said_;
+  const first = ageThen(meant, said_, at) ?? withHome(said_, at.countries);
   const whole = await wholeTold(meant, first, at, marks);
   if (whole) return { meant, matches, reply: whole };
   const day = thatDay(meant, at, marks);

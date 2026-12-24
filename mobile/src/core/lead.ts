@@ -24,6 +24,7 @@ import { firstOf, wordOf } from './names.ts';
 import { calledNames, numberFor, phoneOf, theirWords, warmth, type Phones } from './people.ts';
 import { theirDay, type TheirDay } from './theirday.ts';
 import type { Sure } from './coming.ts';
+import type { Countries } from './countries.ts';
 import type { ToCome } from './future.ts';
 import type { KeptKind } from './me.ts';
 import { aboutTheApp, asksForHelpNow, whatTheyHad } from './theapp.ts';
@@ -94,6 +95,8 @@ export type LeadLife = {
   well?: () => Well | null;
   /** a birthday my data knows, as "06-03": of a person, or mine ("me") */
   birthday?: (who: string) => string | null;
+  /** the countries I lived in and went to, counted as My life so far does (countries.ts) */
+  countries?: () => Countries;
   /** the numbers in my contacts, for someone whose number I didn't type (help) */
   phones?: Phones;
 };
