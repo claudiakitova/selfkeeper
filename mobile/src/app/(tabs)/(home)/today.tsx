@@ -20,6 +20,7 @@ import { askLife, cardToday } from '../../../core/questions.ts';
 import { SAMPLE_PERSON } from '../../../core/sample.ts';
 import { anyoneGone, marksOf, memories, memoryWords, quietDays, weekInOtherYears, yearLines, type MemoryCard } from '../../../core/thisday.ts';
 import { holdings } from '../../../core/newer.ts';
+import { yearEnd } from '../../../core/yearend.ts';
 import { putOffUntil, readyLine, round, todayCard, waitingFor, type Round } from '../../../core/renew.ts';
 import { myMessages } from '../../../core/said.ts';
 import { hardMonth } from '../../../core/surprise.ts';
@@ -40,6 +41,7 @@ import { Quiet } from '../../../ui/today/Quiet';
 import { Rows } from '../../../ui/today/Rows';
 import { ThisDay } from '../../../ui/today/ThisDay';
 import { Week } from '../../../ui/today/Week';
+import { YearEnd } from '../../../ui/today/YearEnd';
 import { clock } from '../../../ui/usePhone';
 
 export default function Today() {
@@ -100,6 +102,7 @@ export default function Today() {
     return () => clearTimeout(wait);
   }, [life, today, placeOf, files, words, toldFor]);
   const cards = told?.for === toldFor ? told.cards : null;
+  const ending = useMemo(() => (life ? yearEnd(life, marks, today, (id) => photos.get(id)) : null), [life, marks, today, photos]);
 
   // the list of years, once I asked for it, until another day
   const [listFor, setListFor] = useState('');
@@ -165,6 +168,7 @@ export default function Today() {
       {importing ? <Importing {...importing} /> : null}
       {waiting ? null : <Next plans={next.plans} more={next.more} night={night} />}
 
+      {ending && !waiting ? <YearEnd end={ending} sample={sample} placeOf={placeOf} /> : null}
       {waiting || empty ? null : cards === null ? (
         <Card style={{ minHeight: 220 }}>{null}</Card> // its place, for the moment it takes to choose it
       ) : cards.length ? (
