@@ -2,7 +2,10 @@
 
     python -m unittest tests.test_store_window
 """
+import os
 import plistlib
+import shutil
+import sqlite3
 import sys
 import tempfile
 import types
@@ -17,6 +20,7 @@ import iphone  # noqa: E402
 from test_collect import MESSAGES, database, messages_rows  # noqa: E402
 
 macstore, collect = app.macstore, app.macstore.collect
+LOCKS = os.name == "posix" and os.geteuid() != 0  # chmod 000 keeps nobody out on Windows, nor root anywhere
 
 
 class Window:
@@ -65,6 +69,20 @@ class Store(unittest.TestCase):
         self.api._window = Window(*folders)
         return self.api
 
+    def lock(self, path):
+        """Nobody can read this anymore, like a folder macOS protects."""
+        before = path.stat().st_mode
+        path.chmod(0)
+        self.addCleanup(lambda: path.exists() and path.chmod(before))
+        return lambda: path.chmod(before)
+
+    def says_no(self, said, *parts):
+        """A refusal is never told as "there's nothing", and never sends anyone to Full Disk Access."""
+        for part in ("macOS didn't let Selfkeeper read", *parts):
+            self.assertIn(part, said)
+        for part in ("Full Disk Access", "Terminal", "There are no", "There is no", "aren't in that folder", "didn't finish"):
+            self.assertNotIn(part, said)
+
     def one_backup(self):
         backup = self.backups / "00008110-000A1B2C3D4E5F6A"
         backup.mkdir(parents=True)
@@ -94,6 +112,46 @@ class Backups(Store):
         self.assertEqual(self.remembered, [])
         self.assertEqual(len(api.iphone_backups()["backups"]), 1)  # it asks again, so the right one can still be chosen
 
+    @unittest.skipUnless(LOCKS, "needs a computer and a user that chmod 000 keeps out")
+    def test_a_folder_the_mac_keeps_closed(self):
+        self.one_backup()
+        copy = self.other / "Backup"
+        shutil.copytree(self.backups, copy)
+        unlock = self.lock(self.backups)
+        api = self.choosing(self.backups, self.backups, self.exports, copy)
+        self.says_no(api.iphone_backups()["error"], "Press Find backups again, then Open, without clicking anything inside.")
+        self.says_no(api.iphone_backups()["error"], "type ~/Library/Application Support/MobileSync/Backup, copy that folder to your Desktop, press Find backups again and choose the copy there.")
+        self.assertIn("choose the copy you made", api.iphone_backups()["error"])  # a wrong folder now
+        self.assertEqual(self.remembered, [])
+        self.assertEqual(len(api.iphone_backups()["backups"]), 1)  # the copy
+        self.assertEqual(self.remembered, [str(copy)])
+        unlock()
+
+    @unittest.skipUnless(LOCKS, "needs a computer and a user that chmod 000 keeps out")
+    def test_one_backup_or_its_list_kept_closed(self):
+        self.one_backup()
+        backup = next(self.backups.iterdir())
+        for locked in (backup, backup / "Manifest.plist"):
+            unlock = self.lock(locked)
+            self.says_no(self.choosing(self.backups).iphone_backups()["error"])
+            unlock()
+        (backup / "Manifest.db").write_bytes(b"")
+        self.assertEqual(len(self.choosing(self.backups).iphone_backups()["backups"]), 1)
+        self.lock(backup / "Manifest.db")  # SQLite meets this one, and says "unable to open database file"
+        self.says_no(self.api.iphone_copy(backup.name, str(self.exports), "")["error"], "Find backups again")
+        self.assertIsNone(self.api._store_backups())  # so Find backups does ask for the folder
+
+    @unittest.skipUnless(LOCKS, "needs a computer and a user that chmod 000 keeps out")
+    def test_a_remembered_folder_that_closed_is_asked_for_again(self):
+        self.one_backup()
+        copy = self.other / "Backup"
+        shutil.copytree(self.backups, copy)
+        self.assertEqual(len(self.choosing(copy).iphone_backups()["backups"]), 1)
+        self.lock(copy)
+        api = self.choosing(self.backups)
+        self.assertEqual(len(api.iphone_backups()["backups"]), 1)
+        self.assertEqual(api._window.opened, [self.backups])
+
     def test_a_folder_the_mac_hides_is_not_taken_for_missing(self):
         self.assertTrue(macstore.missing(self.home / "nothing here"))
         self.assertFalse(macstore.missing(self.other))
@@ -106,8 +164,8 @@ class Messages(Store):
         super().setUp()
         self.messages.mkdir(parents=True)
         database(self.messages / "chat.db", MESSAGES, messages_rows()).close()
-        book = self.books / "Sources" / "A" / "AddressBook-v22.abcddb"
-        database(book, "CREATE TABLE ZABCDRECORD (Z_PK INTEGER PRIMARY KEY);", []).close()
+        self.book = self.books / "Sources" / "A" / "AddressBook-v22.abcddb"
+        database(self.book, "CREATE TABLE ZABCDRECORD (Z_PK INTEGER PRIMARY KEY);", []).close()
 
     def copy(self, *folders):
         return self.choosing(*folders).iphone_copy("mac", str(self.exports), "")
@@ -129,11 +187,66 @@ class Messages(Store):
         (self.messages / "chat.db").unlink()
         self.assertIn("no messages in Messages on this Mac", self.copy(self.messages)["error"])
 
-    def test_a_folder_the_mac_protects(self):
-        with mock.patch.object(Path, "is_file", side_effect=PermissionError(1, "Operation not permitted")):
-            said = self.copy(self.messages)["error"]
-        self.assertIn("Full Disk Access", said)
-        self.assertNotIn("Terminal", said)
+    def test_every_way_the_mac_says_no(self):
+        for error in (PermissionError(1, "Operation not permitted"), sqlite3.DatabaseError("authorization denied"), sqlite3.OperationalError("unable to open database file")):
+            for call in ("os.stat", "os.listdir", "builtins.open", "shutil.copyfile"):
+                self.api._refused.clear()
+                if call == "os.listdir":
+                    (self.messages / "chat.db").rename(self.messages / "elsewhere")
+                with self.subTest(error=str(error), call=call), mock.patch(call, side_effect=error):
+                    self.says_no(self.copy(self.messages, self.books)["error"], "Press Copy again, then Open, without clicking anything inside.")
+                if call == "os.listdir":
+                    (self.messages / "elsewhere").rename(self.messages / "chat.db")
+        self.assertEqual(list(self.exports.iterdir()), [])  # nothing half done stays
+
+    @unittest.skipUnless(LOCKS, "needs a computer and a user that chmod 000 keeps out")
+    def test_a_folder_the_mac_keeps_closed(self):
+        for locked in (self.messages, self.messages / "chat.db"):
+            self.api._refused.clear()
+            unlock = self.lock(locked)
+            self.says_no(self.copy(self.messages)["error"], "Press Copy again, then Open, without clicking anything inside.")
+            self.says_no(self.copy(self.messages)["error"], "In Finder, choose Go → Go to Folder, type ~/Library/Messages, copy that folder to your Desktop, "
+                                                            "press Copy again and choose the copy there.")
+            self.assertIn("choose the copy you made", self.copy(self.other)["error"])
+            unlock()
+            self.assertEqual(self.copy(self.messages, None)["messages"], 8)
+            unlock = self.lock(locked)
+            self.says_no(self.copy(self.messages)["error"], "then Open")  # it worked in between, so it starts from the first advice
+            unlock()
+
+    def test_a_copy_of_the_folder_in_another_place(self):
+        (self.messages / "chat.db").unlink()
+        open_now = database(self.messages / "chat.db", MESSAGES, messages_rows(), wal=True)  # the newest rows are only in the "-wal" file
+        self.addCleanup(open_now.close)
+        copy, books = self.other / "Messages", self.other / "AddressBook"
+        shutil.copytree(self.messages, copy, ignore=shutil.ignore_patterns("*-shm"))  # Windows doesn't let anyone copy that one while it's open
+        shutil.copytree(self.books, books)
+        self.assertTrue((copy / "chat.db-wal").stat().st_size)
+        result = self.copy(copy, books)
+        self.assertEqual((result["messages"], result["names"], result["refused"]), (8, 1, False))
+
+    @unittest.skipUnless(LOCKS, "needs a computer and a user that chmod 000 keeps out")
+    def test_only_the_contacts_kept_closed(self):
+        for locked in (self.books, self.books / "Sources", self.book.parent, self.book):
+            self.api._refused.clear()
+            unlock = self.lock(locked)
+            result = self.copy(self.messages, self.books)
+            self.assertEqual((result["messages"], result["names"], result["refused"]), (8, 0, True))
+            self.says_no(result["nameless"], "your contacts", "Open in both windows")
+            self.says_no(self.copy(self.messages, self.books)["nameless"], "~/Library/Application Support/AddressBook", "in the second window")
+            unlock()
+            self.assertNotIn("nameless", self.copy(self.messages, self.books))
+
+    @unittest.skipUnless(LOCKS, "needs a computer and a user that chmod 000 keeps out")
+    def test_the_website_version_still_says_full_disk_access(self):
+        self.lock(self.messages)
+        with mock.patch.object(macstore, "on", return_value=False), mock.patch.object(Path, "home", return_value=self.home):
+            self.assertIn("Full Disk Access, turn on Selfkeeper (or Terminal, for the script)", self.api.iphone_copy("mac", str(self.exports), "")["error"])
+
+    @unittest.skipUnless(LOCKS, "needs a computer and a user that chmod 000 keeps out")
+    def test_an_exports_folder_that_cant_be_written_is_not_blamed_on_messages(self):
+        self.lock(self.exports)
+        self.assertIn("The copy didn't finish", self.copy(self.messages, self.books)["error"])
 
 
 class PageFolder(Store):

@@ -27,8 +27,10 @@ import os
 import plistlib
 import shutil
 import sqlite3
+import stat
 import sys
 import tempfile
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
@@ -43,10 +45,16 @@ WANTED = [
 ABOUT = "About this copy.txt"
 CAMERA_DOMAIN, CAMERA_FOLDER = "CameraRollDomain", "Media/DCIM/"  # where an iPhone keeps the photos it took
 PHOTOS = {".jpg", ".jpeg", ".png", ".heic", ".webp"}  # the kinds Selfkeeper reads; videos stay in the backup
+BOOK = "AddressBook-v22.abcddb"  # Contacts on a Mac: one in its folder, and one more for each account
+SQLITE_REFUSED = ("authorization denied", "access permission denied", "unable to open database file")  # SQLite's words when a Mac says no
 
 
 class Problem(Exception):
     """Something the person can fix, said in plain words."""
+
+
+class Refused(Problem):
+    """The Mac didn't let Selfkeeper read something that is there, or may be. Never the same as "there's nothing"."""
 
 
 def backup_folders():
@@ -63,8 +71,29 @@ def backup_folders():
 
 
 def mac_permission():
-    return Problem("Your Mac needs to let Selfkeeper read this. Open System Settings → Privacy & Security → Full Disk Access, "
+    return Refused("Your Mac needs to let Selfkeeper read this. Open System Settings → Privacy & Security → Full Disk Access, "
                    "turn on Selfkeeper (or Terminal, for the script), then try again.")
+
+
+@contextmanager
+def reading():
+    """Around everything a Mac may keep from the app: a refusal becomes Refused, whether Python meets it or SQLite."""
+    try:
+        yield
+    except (PermissionError, sqlite3.Error) as error:
+        if sys.platform == "darwin" and (isinstance(error, PermissionError) or any(words in str(error) for words in SQLITE_REFUSED)):
+            raise mac_permission() from None
+        raise
+
+
+def there(path):
+    """Is this file there? When the computer won't say, that's an error. Path.is_file() says no then, from Python 3.14 on."""
+    try:
+        return stat.S_ISREG(os.stat(path).st_mode)
+    except PermissionError:
+        raise
+    except OSError:
+        return False
 
 
 def backups(folders=None):
@@ -72,14 +101,16 @@ def backups(folders=None):
     found = []
     for folder in folders or backup_folders():
         try:
-            candidates = sorted(path for path in folder.iterdir() if path.is_dir()) if folder.is_dir() else []
+            candidates = sorted(folder.iterdir())
         except PermissionError:
             raise mac_permission() from None
+        except OSError:  # no such folder
+            continue
         for path in candidates:
-            if not (path / "Manifest.plist").is_file():
-                continue
             try:
-                info = plistlib.loads((path / "Info.plist").read_bytes()) if (path / "Info.plist").is_file() else {}
+                if not there(path / "Manifest.plist"):
+                    continue
+                info = plistlib.loads((path / "Info.plist").read_bytes()) if there(path / "Info.plist") else {}
                 manifest = plistlib.loads((path / "Manifest.plist").read_bytes())
             except PermissionError:
                 raise mac_permission() from None
@@ -96,9 +127,10 @@ def self_contained(source, wal, target):
     """Write a database as one file, with what's still in its "-wal" journal folded in, so it can be read anywhere."""
     with tempfile.TemporaryDirectory() as work:
         database = Path(work) / "copy.sqlite"
-        shutil.copyfile(source, database)
-        if wal:
-            shutil.copyfile(wal, Path(work) / "copy.sqlite-wal")
+        with reading():
+            shutil.copyfile(source, database)
+            if wal:
+                shutil.copyfile(wal, Path(work) / "copy.sqlite-wal")
         target.parent.mkdir(parents=True, exist_ok=True)
         partial = target.with_name(target.name + ".part")
         partial.unlink(missing_ok=True)
@@ -112,24 +144,31 @@ def self_contained(source, wal, target):
         os.replace(partial, target)
 
 
-def stored(backup, domain, relative):
-    """The file in a plain backup that holds domain/relative, or None. Files are named by a hash of their path."""
-    name = None
+def listed(backup, wanted, values):
+    """(name, path in the phone) of the files a plain backup's own list has, or None for an old backup without a list."""
     manifest = backup / "Manifest.db"
-    if manifest.is_file():
+    with reading():
+        if not there(manifest):
+            return None
         connection = sqlite3.connect(manifest.resolve().as_uri() + "?immutable=1", uri=True)
         try:
-            row = connection.execute("SELECT fileID FROM Files WHERE domain = ? AND relativePath = ? AND flags = 1", (domain, relative)).fetchone()
+            return connection.execute(f"SELECT fileID, relativePath FROM Files WHERE {wanted} AND flags = 1", values).fetchall()
         finally:
             connection.close()
-        if not row:
-            return None
-        name = row[0]
-    name = name or hashlib.sha1(f"{domain}-{relative}".encode()).hexdigest()
-    for path in (backup / name[:2] / name, backup / name):  # iOS 10 and later keep files in folders by their first two letters
-        if path.is_file():
-            return path
-    return None
+
+
+def in_backup(backup, name):
+    """The file with this name in a backup, or None. iOS 10 and later keep files in folders by their first two letters."""
+    with reading():
+        return next((path for path in (backup / name[:2] / name, backup / name) if there(path)), None)
+
+
+def stored(backup, domain, relative):
+    """The file in a plain backup that holds domain/relative, or None. Files are named by a hash of their path."""
+    rows = listed(backup, "domain = ? AND relativePath = ?", (domain, relative))
+    if rows is None:
+        return in_backup(backup, hashlib.sha1(f"{domain}-{relative}".encode()).hexdigest())
+    return in_backup(backup, rows[0][0]) if rows else None
 
 
 def unlocked(backup, password):
@@ -141,8 +180,11 @@ def unlocked(backup, password):
     except ImportError:
         raise Problem("Encrypted backups need one more package: pip install iphone_backup_decrypt") from None
     try:
-        opened = EncryptedBackup(backup_directory=str(backup), passphrase=password)
-        opened.test_decryption()
+        with reading():
+            opened = EncryptedBackup(backup_directory=str(backup), passphrase=password)
+            opened.test_decryption()
+    except Refused:
+        raise
     except Exception as error:  # the library says "incorrect passphrase" in its own words
         if "passphrase" in str(error).lower() or type(error).__name__ == "IncorrectPassphraseError":
             raise Problem("That password didn't open the backup. It's the one chosen for encrypted backups, not the iPhone's passcode.") from None
@@ -183,19 +225,10 @@ def photo_target(folder, relative):
 
 def plain_photos(path):
     """(the stored file, its path in the phone) for every photo in a plain backup."""
-    manifest = path / "Manifest.db"
-    if not manifest.is_file():
-        return []
-    connection = sqlite3.connect(manifest.resolve().as_uri() + "?immutable=1", uri=True)
-    try:
-        rows = connection.execute("SELECT fileID, relativePath FROM Files WHERE domain = ? AND relativePath LIKE ? AND flags = 1",
-                                  (CAMERA_DOMAIN, CAMERA_FOLDER + "%")).fetchall()
-    finally:
-        connection.close()
     found = []
-    for file_id, relative in rows:
+    for file_id, relative in listed(path, "domain = ? AND relativePath LIKE ?", (CAMERA_DOMAIN, CAMERA_FOLDER + "%")) or []:
         if Path(relative).suffix.lower() in PHOTOS:
-            source = next((place for place in (path / file_id[:2] / file_id, path / file_id) if place.is_file()), None)
+            source = in_backup(path, file_id)
             if source:
                 found.append((source, relative))
     return found
@@ -274,7 +307,8 @@ def copy_backup(backup, exports, password=None, progress=print, photos=False):
                     for suffix, out in (("", source), ("-wal", wal)):
                         out.unlink(missing_ok=True)
                         try:
-                            opened.extract_file(relative_path=relative + suffix, domain_like=domain, output_filename=str(out))
+                            with reading():
+                                opened.extract_file(relative_path=relative + suffix, domain_like=domain, output_filename=str(out))
                         except FileNotFoundError:
                             pass
                     source, wal = (source if source.is_file() else None), (wal if wal.is_file() else None)
@@ -312,16 +346,31 @@ def copy_backup(backup, exports, password=None, progress=print, photos=False):
 
 
 def has_messages(folder):
-    """Is this the folder where Messages keeps its messages?"""
-    try:
-        return (Path(folder) / "chat.db").is_file()
-    except PermissionError:
-        raise mac_permission() from None
+    """Is this the folder where Messages keeps its messages, or a copy of it? Reads a little, so a refusal is known right away."""
+    with reading():
+        if not there(Path(folder) / "chat.db"):
+            os.listdir(folder)  # a folder that can't be read isn't one without messages
+            return False
+        with open(Path(folder) / "chat.db", "rb") as file:
+            file.read(1)
+        return True
+
+
+def address_books(folder):
+    """The address books in a chosen folder: its own and one for each account. Looks nowhere else, because a folder chosen by
+    mistake can be huge, and doesn't use glob(), which finds nothing when it's refused."""
+    folder, accounts = Path(folder), []
+    with reading():
+        os.listdir(folder)
+        if os.path.isdir(folder / "Sources"):
+            accounts = sorted((folder / "Sources").iterdir())
+        return [place / BOOK for place in (folder, *accounts) if there(place / BOOK)]
 
 
 def copy_mac(exports, progress=print, messages=None, books=None):
     """On a Mac: Messages (with iCloud, every message ever synced), the calls it keeps, and Contacts, from the Mac itself.
-    The Mac App Store version can open only the folders the person chose, so it says which: Messages, and Contacts if chosen."""
+    The Mac App Store version can open only the folders the person chose, so it says which: Messages, and Contacts if chosen.
+    There the result also has names (how many address books were copied) and refused (True when the Mac kept them from us)."""
     if sys.platform != "darwin":
         raise Problem("This copies Messages from a Mac. On this computer, use an iPhone backup.")
     home, chosen = Path.home(), messages is not None
@@ -329,26 +378,33 @@ def copy_mac(exports, progress=print, messages=None, books=None):
     books = (Path(books) if books else None) if chosen else home / "Library" / "Application Support" / "AddressBook"
     calls = home / "Library" / "Application Support" / "CallHistoryDB" / "CallHistory.storedata"
     folder = Path(exports) / f"mac-messages-{datetime.now():%Y-%m}"
+    copied, refused = 0, False
     try:
-        if not messages.is_file():
+        if not there(messages):
             raise Problem("There are no messages in Messages on this Mac.")
         progress("Copying Messages")
-        self_contained(messages, messages.with_name("chat.db-wal") if messages.with_name("chat.db-wal").is_file() else None, folder / "chat.db")
-        if not chosen and calls.is_file():
+        self_contained(messages, messages.with_name("chat.db-wal") if there(messages.with_name("chat.db-wal")) else None, folder / "chat.db")
+        if not chosen and there(calls):
             progress("Copying calls")
             wal = calls.with_name("CallHistory.storedata-wal")
-            self_contained(calls, wal if wal.is_file() else None, folder / "CallHistory.storedata")
+            self_contained(calls, wal if there(wal) else None, folder / "CallHistory.storedata")
         progress("Copying Contacts")
-        places = ("AddressBook-v22.abcddb", "Sources/*/AddressBook-v22.abcddb") if chosen else ("**/AddressBook-v22.abcddb",)  # another folder chosen by mistake can be huge
-        found = sorted(book for place in places for book in books.glob(place)) if books else []
-        for number, book in enumerate(found):
-            wal = book.with_name(book.name + "-wal")
-            self_contained(book, wal if wal.is_file() else None, folder / "contacts" / str(number) / "AddressBook-v22.abcddb")
+        try:
+            for book in (address_books(books) if books else []) if chosen else sorted(books.glob("**/" + BOOK)):
+                wal = book.with_name(book.name + "-wal")
+                self_contained(book, wal if there(wal) else None, folder / "contacts" / str(copied) / BOOK)
+                copied += 1
+        except Refused:
+            if not chosen:
+                raise
+            refused = True  # the messages are copied, and only the names are missing
     except PermissionError:
+        if chosen:  # what was read is covered above, so this is about the exports folder
+            raise
         raise mac_permission() from None
     said = {"folder": str(folder), "copied": ["messages", "contacts"], "messages": counted(folder / "chat.db", "message"), "whatsapp": 0,
             "calls": counted(folder / "CallHistory.storedata", "ZCALLRECORD") if (folder / "CallHistory.storedata").is_file() else 0}
-    return dict(said, names=len(found)) if chosen else said
+    return dict(said, names=copied, refused=refused) if chosen else said
 
 
 def main():

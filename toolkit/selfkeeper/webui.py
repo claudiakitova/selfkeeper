@@ -411,7 +411,10 @@ async function copyPhone(id, button, password, photos) {
     if (r.whatsapp) parts.push(`${n(r.whatsapp)} WhatsApp messages`);
     if (r.calls) parts.push(`${n(r.calls)} calls`);
     said.push(`Copied ${parts.join(", ")} into ${r.folder.split(/[\\/]/).pop()}`);
-    if (r.names === 0) { collectSaid(said[0] + " in your folder, without names. For names, press Copy again, then Open in the second window too"); newData(); return; }
+    if (r.nameless || r.names === 0) {
+      collectSaid(said[0] + " in your folder, without " + (r.names ? "some of the names: " : r.nameless ? "names: " : "names. ") +
+        (r.nameless || "For names, press Copy again, then Open in the second window too")); newData(); return;
+    }
   }
   if (r.photos != null) said.push(r.photos ? `${said.length ? "added" : "Added"} ${n(r.photos)} photo${r.photos === 1 ? "" : "s"} to iphone-photos`
     : `${said.length ? "no" : "No"} new photos (${n(r.photos_before)} were already there)`);

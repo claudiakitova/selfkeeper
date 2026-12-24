@@ -274,7 +274,41 @@ def _():
     choose(app)
     cancel(app)
     said("Copied 8 messages")
-    said("without names")
+    said("without names. For names, press Copy again")
+
+
+@step("says what to do when macOS doesn't let it read Messages")
+def _():
+    MESSAGES.joinpath("chat.db").chmod(0)
+    try:
+        for advice in ("Press Copy again, then Open, without clicking anything inside", "type ~/Library/Messages, copy that folder to your Desktop"):
+            click(buttons("Copy")[-1])
+            choose(app)
+            said(advice)
+    finally:
+        MESSAGES.joinpath("chat.db").chmod(0o644)
+    look("07-macos-said-no")
+    if app.sees("Full Disk Access"):
+        raise RuntimeError("it points to Full Disk Access")
+
+
+@step("copies Messages from a copy of its folder, and says when contacts are refused")
+def _():
+    copy, book = HOME / "Desktop" / "Messages", next(CONTACTS.glob("Sources/*/AddressBook-v22.abcddb"))
+    shutil.copytree(MESSAGES, copy)
+    waiting = (copy / "chat.db-wal").stat().st_size
+    book.chmod(0)
+    try:
+        click(buttons("Copy")[-1])
+        choose(app, copy)
+        choose(app)
+        said("Copied 8 messages")
+        said("without names: macOS didn't let Selfkeeper read your contacts")
+    finally:
+        book.chmod(0o644)
+        shutil.rmtree(copy)
+    look("07-contacts-refused")
+    return f"8 messages, with {waiting:,} bytes of them in the -wal file"
 
 
 @step("copies Messages and contacts from this Mac")

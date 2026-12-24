@@ -61,11 +61,6 @@ def make_page(folder, name):
     return out, life
 
 
-def in_window(problem):
-    """What went wrong, for the window. The store version has no script that would run in Terminal."""
-    return str(problem).replace(" (or Terminal, for the script)", "") if macstore.on() else str(problem)
-
-
 def tk_window():  # the plain window, for computers without a web engine
     import tkinter as tk
     from tkinter import filedialog, messagebox, scrolledtext, ttk
@@ -331,13 +326,39 @@ class CollectApi:
     def _store_backups(self):
         """Mac App Store version: the folder with the iPhone backups, chosen by the person once."""
         folder = macstore.collect.load_state().get("backups_folder")
-        return [Path(folder)] if folder and Path(folder).is_dir() else None
+        return [Path(folder)] if folder and not macstore.missing(folder) else None
+
+    def _said(self, problem, what):
+        """What went wrong, for the window. In the store version the folder a person opens is all the permission there is, so
+        when macOS refuses one, it's opened again, and after that a copy of it."""
+        if not macstore.on() or not isinstance(problem, self._modules()[1].Refused):
+            return str(problem)
+        if what == "backups":
+            self._keep("backups_folder", None)  # so that Find backups asks for the folder again
+        self._refused[what] = self._refused.get(what, 0) + 1
+        start = "macOS didn't let Selfkeeper read " + ("your contacts. " if what == "contacts" else "this folder. ")
+        press = {"messages": "Press Copy again", "contacts": "Press Copy again", "backups": "Press Find backups again"}[what]
+        if self._refused[what] == 1:
+            return start + press + (", then Open in both windows" if what == "contacts" else ", then Open") + ", without clicking anything inside."
+        folder = {"messages": "Messages", "contacts": "Application Support/AddressBook", "backups": "Application Support/MobileSync/Backup"}[what]
+        return (f"{start}In Finder, choose Go → Go to Folder, type ~/Library/{folder}, copy that folder to your Desktop, "
+                f"{press[0].lower() + press[1:]} and choose the copy {'in the second window' if what == 'contacts' else 'there'}.")
+
+    def _wrong_folder(self, what, start, again):
+        """For a folder without what was looked for. After a second refusal the person looks for the copy they made."""
+        return start + (f" Press {again} again and choose the copy you made." if self._refused.get(what, 0) > 1 else
+                        f" Press {again} again, then Open, without choosing another folder.")
 
     def iphone_backups(self):
         _, iphone = self._modules()
         try:
-            if not macstore.on() or self._store_backups():
-                return {"backups": iphone.backups(self._store_backups() if macstore.on() else None)}
+            if not macstore.on():
+                return {"backups": iphone.backups()}
+            if self._store_backups():
+                try:
+                    return {"backups": iphone.backups(self._store_backups())}
+                except iphone.Refused:  # the permission from before is gone: ask again
+                    self._keep("backups_folder", None)
             usual = macstore.real_home() / "Library" / "Application Support" / "MobileSync" / "Backup"
             if macstore.missing(usual):  # no iPhone was ever backed up here, so there's nothing to choose
                 return {"backups": []}
@@ -349,10 +370,11 @@ class CollectApi:
                 macstore.remember(folder)
                 self._keep("backups_folder", folder)
             elif Path(folder) != usual:
-                return {"error": "There are no iPhone backups in that folder. Press Find backups again, then Open, without choosing another folder."}
+                return {"error": self._wrong_folder("backups", "There are no iPhone backups in that folder.", "Find backups")}
+            self._refused.pop("backups", None)
             return {"backups": found}
         except iphone.Problem as problem:
-            return {"error": in_window(problem)}
+            return {"error": self._said(problem, "backups")}
 
     def _store_messages(self, iphone, folder, report):
         """Mac App Store version: copies Messages from the two folders the person opens in the system's own window."""
@@ -362,9 +384,15 @@ class CollectApi:
             return {"error": "To copy your messages, press Copy again, then Open in the window that appears."}
         if not iphone.has_messages(messages):
             return {"error": "There are no messages in Messages on this Mac." if Path(messages) == library / "Messages" else
-                    "Your messages aren't in that folder. Press Copy again, then Open, without choosing another folder."}
+                    self._wrong_folder("messages", "Your messages aren't in that folder.", "Copy")}
         books = self.choose_folder(library / "Application Support" / "AddressBook", keep=False)
-        return iphone.copy_mac(folder, progress=report, messages=messages, books=books)
+        result = iphone.copy_mac(folder, progress=report, messages=messages, books=books)
+        self._refused.pop("messages", None)
+        if result["refused"]:
+            return dict(result, nameless=self._said(iphone.mac_permission(), "contacts"))
+        if result["names"]:
+            self._refused.pop("contacts", None)
+        return result
 
     def iphone_copy(self, backup_id, folder, password, photos=False):
         _, iphone = self._modules()
@@ -377,7 +405,7 @@ class CollectApi:
                 return {"error": "That backup isn't on this computer anymore."}
             return iphone.copy_backup(chosen[0], folder, password or None, progress=report, photos=bool(photos))
         except iphone.Problem as problem:
-            return {"error": in_window(problem)}
+            return {"error": self._said(problem, "messages" if backup_id == "mac" else "backups")}
         except Exception as error:  # a damaged backup or a full disk, said in plain words
             return {"error": f"The copy didn't finish: {error}"}
 
@@ -387,6 +415,7 @@ class Api(FacesApi, CollectApi):
 
     def __init__(self):
         self._window, self._out, self._records, self._life, self._offer = None, None, None, None, None
+        self._refused = {}  # how often macOS refused "messages", "contacts" and "backups" since they were last read
 
     def choose_folder(self, start=None, keep=True):
         import webview
@@ -400,7 +429,7 @@ class Api(FacesApi, CollectApi):
 
     def _keep(self, key, folder):
         state = macstore.collect.load_state()
-        state[key] = str(folder)
+        state[key] = str(folder) if folder else None
         macstore.collect.save_state(state)
 
     def page_folder(self, folder):
