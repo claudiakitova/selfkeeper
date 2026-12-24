@@ -29,7 +29,7 @@ import { SectionHeading, TitleHeading } from '../../../ui/person';
 import { useColors } from '../../../ui/theme';
 
 export default function People() {
-  const { life, files, today, mine } = useLife();
+  const { life, files, today, mine, phone } = useLife();
   const c = useColors();
   const [query, setQuery] = useState('');
   // A to Z by default: who matters is not who wrote most (her call to confirm)
@@ -77,10 +77,10 @@ export default function People() {
           <View style={{ flex: 1, gap: 8 }}>
             <T kind="subheading">No chats yet</T>
             <T kind="small" soft>
-              The people I talked to show here once my WhatsApp, Telegram, Messenger or Instagram chats are in: who I&apos;m
-              close to now, who I&apos;ve drifted from, and everyone since the first message.
+              {`The people I talked to show here once my ${phone.offersShortcut ? 'messages' : 'WhatsApp, Telegram, Messenger or Instagram chats'} are in: who I’m close to now, who I’ve drifted from, and everyone since the first message.`}
             </T>
-            <Button title="Add my chats" icon="download" onPress={() => goTo('/more')} />
+            {phone.offersShortcut ? <Button title="Bring my messages" icon="message" onPress={() => goTo({ pathname: '/shortcuts', params: { what: 'messages' } })} /> : null}
+            <Button title={phone.offersShortcut ? 'WhatsApp, Telegram and others' : 'Add my chats'} icon="download" kind={phone.offersShortcut ? 'quiet' : 'primary'} onPress={() => goTo('/more')} />
           </View>
         </Card>
       </Screen>

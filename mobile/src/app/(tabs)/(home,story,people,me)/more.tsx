@@ -17,7 +17,7 @@ import { canWaitLine, ending, isAgain, itsIn, putOffUntil, round, waitingFor, wo
 import { SOURCES, type Source } from '../../../core/sources.ts';
 import { ItsIn, NothingNow, ReadingCard, ReadyCard, ServiceCard, ServiceRows, StartCard, WaitingRows } from '../../../ui/add/again';
 import { askToRemove, CameIn, StoppedFiles } from '../../../ui/add/cards';
-import { ComesByItself } from '../../../ui/add/phone';
+import { FromThisPhone } from '../../../ui/add/phone';
 import { Asking, Steps, InRow, LOOK, PhotosCard, ReadingNow, SourceCard, useAsking } from '../../../ui/add/service';
 import { goTo } from '../../../ui/go';
 import { Button, Card, Group, IconTile, Label, Screen, T } from '../../../ui/kit';
@@ -186,7 +186,7 @@ export default function More() {
             />
           </>
         ) : null}
-        {started ? null : <ComesByItself photos={usesPhotos} />}
+        {started ? null : <FromThisPhone photos={usesPhotos} />}
         {waiting.length && !started ? (
           <>
             <Label>Waiting for a copy</Label>
@@ -214,7 +214,7 @@ export default function More() {
             <WaitingRows asked={waiting} add={canAdd} last={last} />
           </>
         ) : null}
-        {started ? <ComesByItself photos={usesPhotos} /> : null}
+        {started ? <FromThisPhone photos={usesPhotos} /> : null}
         {now.fresh.length ? (
           <>
             <Label>Up to date</Label>
@@ -307,7 +307,7 @@ export default function More() {
 
       {addFile}
 
-      <ComesByItself photos={false} />
+      <FromThisPhone photos={false} />
 
       {groups.map(({ stage, parts }) => stage === 'in' ? (
         <Fold key={stage} icon="check" tint="book" title={STAGES.find((s) => s.stage === stage)!.title} detail={inNames(parts)}>

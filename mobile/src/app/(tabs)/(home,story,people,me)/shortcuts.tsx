@@ -1,3 +1,3 @@
-// Messages and notes, which come through the Shortcuts app: the shortcuts, what came in, and taking it out.
+// My messages, or my notes (`what`), brought in with a shortcut.
 
-export { ShortcutsPage as default } from '../../../ui/add/phone';
+export { BringPage as default } from '../../../ui/add/bring';

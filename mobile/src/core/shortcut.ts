@@ -118,7 +118,7 @@ export function handedTogether(had: FromShortcuts, now: FromShortcuts): FromShor
 }
 
 /** A chat that goes by a number and not a name: a phone number, or a short one of a bank. */
-const isNumber = (name: string) => /^\+?[\d\s().\u00a0-]{3,}$/.test(name);
+export const isNumber = (name: string) => /^\+?[\d\s().\u00a0-]{3,}$/.test(name);
 
 type Chat = { name: string; group: boolean; rows: { at: number; mine: boolean; text: string; by: string }[] };
 

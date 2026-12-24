@@ -1,13 +1,17 @@
-"""Makes the two shortcuts that hand messages and notes to Selfkeeper: "Messages to Selfkeeper" and "Notes to Selfkeeper".
+"""Makes the shortcut that hands messages and notes to Selfkeeper: "Bring to Selfkeeper".
 
-    python build.py some/folder --unsigned            # writes them, on any computer
-    python build.py some/folder                       # writes and signs them, on a Mac that is signed in to iCloud
+    python build.py some/folder --unsigned            # writes it, on any computer
+    python build.py some/folder                       # writes and signs it, on a Mac that is signed in to iCloud
 
 An iPhone opens only a signed shortcut, and Apple signs one only for someone signed in to iCloud, so GitHub's Macs can't.
-Where the signed ones are goes into SHORTCUTS in site/build.py, and the app's page opens that. Each shortcut finds its
-things, writes every one as a dictionary (src/core/shortcut.ts reads them), and passes them all as one text to the app's
-action "Add to Selfkeeper" (AddToSelfkeeper.swift). Nothing in them goes to the network. How the Mac's Shortcuts shows
-them was checked on macOS 26.
+Its link goes into SHORTCUT in src/core/bring.ts, and the app opens that. Once for messages and once for notes, the
+shortcut asks the app how many days back to look (WhatToBring.swift), finds what is that new, writes every one as a
+dictionary (src/core/shortcut.ts reads them), and passes them all as one text to the app's action "Add to Selfkeeper"
+(AddToSelfkeeper.swift). Nothing in it goes to the network. It ends on Nothing: what a shortcut ends on is handed to the
+app that started it, and the phone would ask about that too.
+
+The two shortcuts this one is made of worked on iOS 27, put together by hand. Selfkeeper's questions, the filter for notes
+and the automation are new, and this file hasn't been opened in Shortcuts since.
 """
 import argparse
 import plistlib
@@ -17,7 +21,7 @@ from pathlib import Path
 
 SELFKEEPER = {"BundleIdentifier": "io.github.claudiakitova.selfkeeper", "Name": "Selfkeeper", "TeamIdentifier": "98PM5SR8B6"}
 MESSAGES = {"BundleIdentifier": "com.apple.MobileSMS", "Name": "Messages", "TeamIdentifier": "0000000000"}
-DAYS = 7  # how many days of messages one run hands over
+NAME = "Bring to Selfkeeper"  # the app starts it by this name (src/core/bring.ts)
 HERE = "\ufffc"  # where a variable stands in a text
 
 
@@ -37,18 +41,18 @@ class Shortcut:
 
     def days_ago(self, days):
         now = self.add("is.workflow.actions.date", "Date", WFDateActionMode="Current Date")
-        length = {"Value": {"Magnitude": str(days), "Unit": "days"}, "WFSerializationType": "WFQuantityFieldValue"}
+        length = {"Value": {"Magnitude": days, "Unit": "days"}, "WFSerializationType": "WFQuantityFieldValue"}
         return now, self.add("is.workflow.actions.adjustdate", "Adjusted Date", WFDate=words(now), WFAdjustOperation="Subtract", WFDuration=length)
 
     def each(self, things, fields):
         """A dictionary for each thing: {key: [the property's path in it, and what it is read as]}. All of them in one text."""
-        group = str(uuid.uuid5(uuid.NAMESPACE_URL, f"{self.name} each")).upper()
+        group = str(uuid.uuid5(uuid.NAMESPACE_URL, f"{self.name} each {len(self.actions)}")).upper()
         item = self.add("is.workflow.actions.repeat.each", "Repeat Item", GroupingIdentifier=group, WFControlFlowMode=0, WFInput=one(things))
         rows = [{"WFItemType": 0, "WFKey": words(key), "WFValue": words({**item, "Aggrandizements": how})} for key, how in fields.items()]
         self.add("is.workflow.actions.dictionary", "Dictionary",
                  WFItems={"Value": {"WFDictionaryFieldValueItems": rows}, "WFSerializationType": "WFDictionaryFieldValue"})
         every = self.add("is.workflow.actions.repeat.each", "Repeat Results", GroupingIdentifier=group, WFControlFlowMode=2)
-        # as one text, a dictionary a line. The iPhone still counts what is in it: a dozen already need the switch
+        # as one text, a dictionary a line. The iPhone still counts what is in it: a dozen notes already needed the switch
         # "Allow Sharing Large Amounts of Data" in its settings (seen on iOS 27)
         return self.add("is.workflow.actions.text.combine", "Combined Text", text=one(every), WFTextSeparator="New Lines")
 
@@ -59,6 +63,9 @@ class Shortcut:
             "WFWorkflowMinimumClientVersionString": "900", "WFWorkflowIcon": {"WFWorkflowIconStartColor": 4274264319, "WFWorkflowIconGlyphNumber": 59511},
             "WFWorkflowImportQuestions": [], "WFWorkflowTypes": [], "WFQuickActionSurfaces": [], "WFWorkflowHasOutputFallback": False,
             "WFWorkflowHasShortcutInputVariables": False, "WFWorkflowInputContentItemClasses": [], "WFWorkflowOutputContentItemClasses": [],
+            # runs it whenever Selfkeeper is opened, from iOS 27 on; off until the person turns it on
+            "WFWorkflowTriggers": [{"WFTriggerIdentifier": "WFAppInFocusTrigger", "WFTriggerUUID": str(uuid.uuid5(uuid.NAMESPACE_URL, self.name)).upper(),
+                                    "WFTriggerSerializedParameters": {"WFSelectedApps": [SELFKEEPER]}}],
         }, fmt=plistlib.FMT_BINARY))
         return path
 
@@ -88,29 +95,34 @@ def action_of(app, name):
     return {"AppIntentDescriptor": {**app, "AppIntentIdentifier": name}}
 
 
-def hand_over(shortcut, text):
-    shortcut.add(f"{SELFKEEPER['BundleIdentifier']}.AddToSelfkeeper", **action_of(SELFKEEPER, "AddToSelfkeeper"), text=one(text))
+def ours(shortcut, name, output=None, **parameters):
+    """One of Selfkeeper's own actions."""
+    return shortcut.add(f"{SELFKEEPER['BundleIdentifier']}.{name}", output, **action_of(SELFKEEPER, name), **parameters)
 
 
-def messages(end=hand_over):
-    made = Shortcut("messages")
-    made.note(f"Finds the messages of the last {DAYS} days and hands them to Selfkeeper on this iPhone. Nothing is sent anywhere. What is already there counts once.")
-    now, then = made.days_ago(DAYS)
-    between = {"Property": "date", "Operator": 1003, "Removable": True, "Values": {"Date": one(then), "AnotherDate": one(now)}}
-    found = made.add("com.apple.MobileSMS.MessageEntity", "Messages", **action_of(MESSAGES, "MessageEntity"), WFContentItemFilter={
-        "Value": {"WFActionParameterFilterPrefix": 1, "WFActionParameterFilterTemplates": [between], "WFContentPredicateBoundedDate": False},
-        "WFSerializationType": "WFContentPredicateTableTemplate"})
-    end(made, made.each(found, {"date": [part("date"), AS_NUMBER], "chat": [part("conversation"), part("displayName"), AS_TEXT],
-                                "from": [part("author"), AS_TEXT], "text": [part("body"), AS_TEXT]}))
-    return made
+def newer(shortcut, days, field):
+    """Only what has a date in the last so many days; none in 0 days."""
+    now, then = shortcut.days_ago(days)
+    between = {"Property": field, "Operator": 1003, "Removable": True, "Values": {"Date": one(then), "AnotherDate": one(now)}}
+    return {"Value": {"WFActionParameterFilterPrefix": 1, "WFActionParameterFilterTemplates": [between], "WFContentPredicateBoundedDate": False},
+            "WFSerializationType": "WFContentPredicateTableTemplate"}
 
 
-def notes(end=hand_over):
-    made = Shortcut("notes")
-    made.note("Finds my notes and hands them to Selfkeeper on this iPhone, as text without pictures. Nothing is sent anywhere. What is already there counts once.")
-    found = made.add("is.workflow.actions.filter.notes", "Notes")
-    end(made, made.each(found, {"date": [part("creationDate", "Creation Date"), AS_NUMBER], "title": [part("name", "Name"), AS_TEXT],
-                                "note": [part("content", "Body"), AS_TEXT]}))
+def bring():
+    made = Shortcut(NAME)
+    made.note("Brings my messages and notes to Selfkeeper on this iPhone. Selfkeeper says how many days back to look. Nothing is sent anywhere, and what is already there counts once.")
+    new = newer(made, ours(made, "DaysOfMessages", "Days of messages"), "date")
+    found = made.add("com.apple.MobileSMS.MessageEntity", "Messages", **action_of(MESSAGES, "MessageEntity"), WFContentItemFilter=new,
+                     WFContentItemSortProperty="date", WFContentItemSortOrder="Latest First")
+    ours(made, "AddToSelfkeeper", text=one(made.each(found, {
+        "date": [part("date"), AS_NUMBER], "chat": [part("conversation"), part("displayName"), AS_TEXT],
+        "from": [part("author"), AS_TEXT], "text": [part("body"), AS_TEXT]})))
+    new = newer(made, ours(made, "DaysOfNotes", "Days of notes"), "Last Modified Date")
+    found = made.add("is.workflow.actions.filter.notes", "Notes", WFContentItemFilter=new)
+    ours(made, "AddToSelfkeeper", text=one(made.each(found, {
+        "date": [part("creationDate", "Creation Date"), AS_NUMBER], "title": [part("name", "Name"), AS_TEXT],
+        "note": [part("content", "Body"), AS_TEXT]})))
+    made.add("is.workflow.actions.nothing")
     return made
 
 
@@ -128,11 +140,10 @@ def sign(path):
 
 
 if __name__ == "__main__":
-    ask = argparse.ArgumentParser(description="Make the two shortcuts for Selfkeeper.")
+    ask = argparse.ArgumentParser(description="Make the shortcut for Selfkeeper.")
     ask.add_argument("folder")
-    ask.add_argument("--unsigned", action="store_true", help="only write them, without signing")
+    ask.add_argument("--unsigned", action="store_true", help="only write it, without signing")
     said = ask.parse_args()
     Path(said.folder).mkdir(parents=True, exist_ok=True)
-    for shortcut in (messages(), notes()):
-        written = shortcut.save(said.folder)
-        print(written if said.unsigned else sign(written))
+    written = bring().save(said.folder)
+    print(written if said.unsigned else sign(written))
