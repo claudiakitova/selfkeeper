@@ -682,7 +682,7 @@ TAKEN = re.compile(r"(.+?) \(([\d,]+)\)(?:, |$)")
 LISTENED = re.compile(r"(.+?) \(([\d,]+) (min|h)\)(?:, |$)")
 SOURCE = {"calendar": ("my calendar", "моего календаря"), "my note": ("my notes", "моих заметок"), "Keep note": ("my notes", "моих заметок"),
           "diary": ("my diary", "моего дневника"), "Facebook post": ("my Facebook post", "моего поста в Facebook"),
-          "Instagram post": ("my Instagram post", "моего поста в Instagram"), "X post": ("my X post", "моего поста в X")}
+          "Instagram post": ("my Instagram post", "моего поста в Instagram"), "chat": ("my chats", "моих чатов"), "X post": ("my X post", "моего поста в X")}
 
 
 def month_said(number_, russian=False):
@@ -739,9 +739,10 @@ def newest(found, reading):
 # Whose birthday a line of my life tells: one rule for Ask here and for Ask, a person's page and Today's Coming up on the
 # phone (mobile/src/core/birthdays.ts). My calendar's "Anna's birthday" or "Anna's birthday party" («День рождения Маши»,
 # «др Маши»); a note or post that wishes a named person ("Happy birthday, Mom.", «С днём рождения, мама!»); "Grandpa
-# turned 90" when the one who turned is a person I talk to or a family word. Never a greeting somebody sent me, and my
-# own birthday never guessed: only a line that says "my birthday" is mine. No pattern runs on a line without one of
-# BIRTHDAY_WORDS.
+# turned 90" when the one who turned is a person I talk to or a family word; my own greeting in a chat, "Happy birthday,
+# Leo!" to Leo at once, "Happy birthday!" or "happy bday bro" when it comes on the same day in two years. Never a greeting
+# somebody sent me, and my own birthday never guessed: only a line that says "my birthday" is mine. No pattern runs on a
+# line without one of BIRTHDAY_WORDS.
 
 FAMILY = {}
 for _canon, _words in (("Mom", "mom mum mommy mother мама мамочка мамуля мам мамы маме мамин"),
@@ -754,7 +755,7 @@ for _canon, _words in (("Mom", "mom mum mommy mother мама мамочка м�
         FAMILY[_word] = _canon
 NOT_A_NAME = {"me", "to", "you", "everyone", "all", "guys", "dear", "my", "love", "darling", "friend", "friends", "мне", "тебя", "всех",
               "дорогой", "дорогая"}
-BIRTHDAY_WORDS = ("birthday", "bday", "turned", "рожден", "юбиле", "др", "исполн")
+BIRTHDAY_WORDS = ("birthday", "bday", "b-day", "hbd", "turned", "рожден", "юбиле", "др", "днюх", "исполн")
 _LETTERS = r"[^\W\d_](?:[^\W\d_]|-)*"  # a word of letters and hyphens, as \p{L}[\p{L}-]* on the phone
 _NAME = r"(" + _LETTERS + r"(?:\s+" + _LETTERS + r")?)"
 NAMED_BIRTHDAY = re.compile(r"^\s*" + _NAME + r"['’]s\s+(?:birthday|bday)(?!\w)|^\s*(my)\s+(?:birthday|bday)(?!\w)", re.IGNORECASE)
@@ -762,9 +763,17 @@ NAMED_BIRTHDAY_RU = re.compile(r"(?<!\w)(?:[Дд](?:ень|ня|нём|нем)\s
 TURNED = re.compile(r"^\s*" + _NAME + r"\s+turned\s+\d+(?!\w)", re.IGNORECASE)
 TURNED_RU = re.compile(r"^\s*(" + _LETTERS + r")\s+исполнил(?:ось|ся|ась)\s+\d+", re.IGNORECASE)
 NTH = re.compile(r"^\s*" + _NAME + r"['’]s\s+\d+(?:st|nd|rd|th)(?!\w)", re.IGNORECASE)
-GREETING = re.compile(r"^\s*(?:happy\s+(?:birthday|bday)|с\s+(?:дн[её]м\s+рождения|др))(?!\w)(?:,?\s+(?:to\s+)?(?:my\s+)?(" + _LETTERS + "))?",
-                      re.IGNORECASE)
-GREETING_ANYWHERE = re.compile(r"(?:^|[.!?\n]\s*)((?:happy\s+(?:birthday|bday)|с\s+(?:дн[её]м\s+рождения|др))(?!\w)[^.!?\n]*)", re.IGNORECASE)
+_WISH = r"(?:happy\s+(?:birthday|b-?day)|hbd|(?:поздравляю\s+(?:(?:тебя|вас)\s+)?)?с\s+(?:дн[её]м\s+рождения|др|днюхой))(?!\w)"
+GREETING = re.compile(r"^\s*" + _WISH + r"(?:,?\s+(to\s+)?(?:my\s+)?(" + _LETTERS + "))?", re.IGNORECASE)
+GREETING_ANYWHERE = re.compile(r"(?:^|[.!?\n]\s*)(" + _WISH + r"[^.!?\n]*)", re.IGNORECASE)
+# in a chat a comma, an emoji or a hello may stand before it too: "Leo, happy birthday!!", "omg happy bday". Never a quotation mark
+GREETING_IN_CHAT = re.compile(r"(?:^|[^\w\s\"'“”‘’«»]\s*|(?<!\w)(?:hey+|hi+|hello|omg|yo|wow|aw+|привет|ура|эй|ой|ну)\s+)(" + _WISH + r"[^.!?\n]*)", re.IGNORECASE)
+# what I call the one I greet instead of their name, and how such a sentence goes on: "happy bday bro", "happy birthday and have fun"
+SWEET = set("""you u ya dear love darling friend buddy bud pal bro bruh brother sis sister girl girlie man dude mate babe baby bae honey hon hun sweetie
+sweetheart beautiful gorgeous handsome queen king cutie boss legend champ old young bestie lady sir sunshine angel princess sweet from and hope have
+wish wishing enjoy again
+тебя тебе вас дорогой дорогая солнышко солнце любимый любимая милый милая родной родная дружище друг подруга подружка зайка зайчик котик красотка
+красавица красавчик бро брат братан братишка сестра сестрёнка сестренка малыш малышка чувак старик старина всего желаю пусть и от""".split())
 BIRTHDAY_KINDS = ("calendar", "my note", "Keep note", "diary") + POSTS
 
 
@@ -790,7 +799,7 @@ def greeted(text):
         found = GREETING.match(line)
         if not found:
             continue
-        word = found.group(1)
+        word = found.group(2)
         if not word:
             bare = True
             continue
@@ -801,6 +810,65 @@ def greeted(text):
         if capitalized(word):
             return word, False
     return (None, True) if bare else None
+
+
+def my_words_in(record):
+    """My own words in a chat line, a reply or what I wrote first, and to whom: (person, words); None for what they wrote."""
+    reply = CHAT.match(record["text"])
+    if reply:
+        return reply.group(1), reply.group(3)
+    alone = ALONE.match(record["text"])
+    if not alone or not alone.group(1):
+        return None
+    return alone.group(2) + (" (group)" if alone.group(1) == "in" else ""), alone.group(5)
+
+
+def calls(word, person):
+    """Whether a word is this person's first name, or how it is cut short: "Leo", "Dan" and "Daniel Ross"."""
+    low, first = word.casefold(), (person.casefold().split() or [""])[0]
+    return first == low or len(low) > 2 and first.startswith(low)
+
+
+def wished(text, person, known):
+    """Whom my own greeting in a chat is for, as (who, how), or None. To one person it is for them, whatever I call them;
+    with their name in it once is enough, else who is None and it counts when it comes back (birthdays_in). "Happy birthday,
+    Grandpa!" is Grandpa's and "Happy birthday to Anna!" is Anna's, whoever I wrote it to. In a group only someone I talk to
+    or a family word counts."""
+    alone = bool(re.search(r"[^\W\d_]", person)) and is_person(person)
+    bare = False
+    for line in GREETING_IN_CHAT.finditer(text):
+        found = GREETING.match(line.group(1))
+        if not found:
+            continue
+        to, word = found.group(1), found.group(2)
+        low = (word or "").casefold()
+        if not word or (low in ("you", "the", "this") if to else low in SWEET):
+            bare = bare or alone
+            continue
+        if alone and not to and calls(word, person):
+            return person, "wished"
+        if family(word):
+            return family(word), "wished"
+        if low in NOT_A_NAME:
+            return None
+        if not capitalized(word):
+            continue
+        if alone and not to:
+            bare = True  # a pet name
+        elif known(word):
+            return word, "wished"
+    return (None, "wished") if bare else None
+
+
+def greetings(chats):
+    """My own lines in chats that may greet someone, as [(record, person, my words)]."""
+    out = []
+    for record in chats:
+        text = record["text"].lower()
+        mine = my_words_in(record) if any(word in text for word in BIRTHDAY_WORDS) else None
+        if mine and len(record["day"]) == 10 and any(word in mine[1].lower() for word in BIRTHDAY_WORDS):
+            out.append((record, *mine))
+    return out
 
 
 def birthday_in(record, known):
@@ -851,9 +919,9 @@ def by_trust(each):
 _BIRTHDAYS = {}  # id of a list of records → (the list, its length, its birthdays): read once per list
 
 
-def birthdays(found):
-    """The birthdays my calendar, notes and posts tell, as [{"who", "month", "day", "record", "how"}], by birthday_in.
-    "who" is "me" for my own."""
+def birthdays(found, chats=()):
+    """The birthdays my calendar, notes, posts and my own greetings in chats tell, as [{"who", "month", "day", "record",
+    "how"}], by birthday_in and wished. "who" is "me" for my own."""
     had = _BIRTHDAYS.get(id(found))
     if had and had[0] is found and had[1] == len(found):
         return had[2]
@@ -863,10 +931,24 @@ def birthdays(found):
             names.add(person["name"].casefold())
             names.add(person["name"].split(" ")[0].casefold())
     out = []
+
+    def add(who, how, record):
+        out.append({"who": who, "how": how, "month": int(record["day"][5:7]), "day": int(record["day"][8:10]), "record": record})
+
     for record in found:
         told = birthday_in(record, lambda name: name.casefold() in names)
         if told:
-            out.append({"who": told[0], "how": told[1], "month": int(record["day"][5:7]), "day": int(record["day"][8:10]), "record": record})
+            add(told[0], told[1], record)
+    bare = {}  # person and day of the year → the years I greeted them with no name in it
+    for record, person, words in greetings(chats):
+        told = wished(words, person, lambda name: name.casefold() in names)
+        if told and told[0]:
+            add(told[0], told[1], record)
+        elif told:
+            years = bare.setdefault((person, record["day"][5:]), set())
+            years.add(record["day"][:4])
+            if len(years) == 2:
+                add(person, told[1], record)
     _BIRTHDAYS.clear()
     _BIRTHDAYS[id(found)] = (found, len(found), out)
     return out
@@ -882,10 +964,29 @@ def who_is(who):
     return names
 
 
-def birthday_of(found, name):
+def whole_names(found):
+    """First names in my chats that only one person has, with that person's whole name: "anna" → "anna berg"."""
+    out, twice = {}, set()
+    for person in people(found):
+        if is_person(person["name"]):
+            first = person["name"].split(" ")[0].casefold()
+            if first in out:
+                twice.add(first)
+            out[first] = person["name"].casefold()
+    return {first: name for first, name in out.items() if first not in twice}
+
+
+def wished_once(chats, name):
+    """The day I wished someone a happy birthday just once, or on another day each time: maybe their birthday. The newest."""
+    theirs = [(record, person) for record, person, words in greetings(chats)
+              if (person == name or person.split(" ")[0].casefold() == name.casefold()) and wished(words, person, lambda _: False) == (None, "wished")]
+    return max(theirs, key=lambda one: one[0]["day"], default=None)
+
+
+def birthday_of(found, name, chats=()):
     """The birthdays told of a person, the calendar's first."""
     words_ = {word.casefold() for word in WORD.findall(name)}
-    mine = [each for each in birthdays(found)
+    mine = [each for each in birthdays(found, chats)
             if (name == "me" and each["who"] == "me") or (name != "me" and each["who"] != "me" and (who_is(each["who"]) & ({name.casefold()} | words_)))]
     return sorted(mine, key=by_trust)
 
@@ -943,10 +1044,16 @@ def birthday(found, reading):
         if name and not reading["times"] and not reading["vague"] else False
     bare = bare and not re.search(r"\b(?:what|how|where|who|which|did|do|was|were|had)\b|(?<!\w)(?:что|как|где|кто|чем|какой)(?!\w)", text)
     if name and (asked_when or bare):
-        told = birthday_of(found, name)
+        told = birthday_of(found, name, reading.get("chats") or ())
         if not told:
             if name == "me":
                 return ("Моего дня рождения нет в моих данных." if russian else "My own birthday isn't in my data."), [], True
+            maybe = wished_once(reading.get("chats") or (), name)
+            if maybe:
+                record, person = maybe
+                month, day, year = int(record["day"][5:7]), int(record["day"][8:10]), record["day"][:4]
+                return (f"Может быть, {day_said(month, day, True)}: в этот день в {year} году в чате с {person} есть моё поздравление." if russian
+                        else f"Maybe on {day_said(month, day)}: I wished {person} a happy birthday that day in {year}."), [record]
             return (((f"Дня рождения {ru.person_ru(name, 1)} нет в моих данных." if ru.declines(name) else f"{name}: дня рождения нет в моих данных.") if russian else f"{capital(who_said(name))}'s birthday isn't in my data."), [], True)
         first = told[0]
         where = SOURCE.get(first["record"]["kind"], ("my records", "моих записей"))
@@ -972,10 +1079,10 @@ def birthday(found, reading):
         return None
     day = reading.get("day") or f"{reading['today'] // 12:04d}-{reading['today'] % 12 + 1:02d}-01"
     now = (int(day[5:7]), int(day[8:10]))
-    each_one = {}
-    for told in birthdays(found):
+    each_one, full = {}, whole_names(found)
+    for told in birthdays(found, reading.get("chats") or ()):
         if told["who"] != "me":
-            key = sorted(who_is(told["who"]))[0]
+            key = full.get(told["who"].casefold()) or sorted(who_is(told["who"]))[0]  # "Anna" of my calendar is Anna Berg of my chats
             if key not in each_one or by_trust(told) < by_trust(each_one[key]):
                 each_one[key] = told
     if not each_one:

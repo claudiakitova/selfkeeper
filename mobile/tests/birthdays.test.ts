@@ -47,6 +47,31 @@ test("a greeting somebody sent me never counts; my own bare one counts when it c
   assert.deepEqual(birthdaysIn([chat('2022-10-02', 'Happy birthday!!', 'Book club (group)'), chat('2023-10-02', 'Happy birthday!!', 'Book club (group)')], known), []);
 });
 
+test('in a chat with one person a greeting is theirs, whatever I call them', () => {
+  const chat = (text: string, person = 'Leo Hart', day = '2024-04-05'): BirthdayLine => ({ day, kind: 'chat', text, person });
+  const whose = (text: string, person?: string) => {
+    const told = birthdayIn(chat(text, person), known);
+    return told ? told.who ?? 'theirs, when it comes back' : null;
+  };
+  const back = 'theirs, when it comes back';
+  // with their name in it, once is enough
+  for (const text of ['Happy birthday, Leo!', 'happy bday leo', 'Hey, happy birthday Leo!!', 'С днём рождения, Leo!']) assert.equal(whose(text), 'Leo Hart', text);
+  assert.equal(whose('Happy birthday, Dan! See you tonight', 'Daniel Ross'), 'Daniel Ross');
+  assert.equal(whose('С др, Маш!', 'Маша Кузнецова'), 'Маша Кузнецова');
+  // with a pet name or nothing, when it comes back: never "My brother's birthday" or "Beautiful's birthday"
+  for (const text of ['Happy birthday!', 'happy bday bro', 'Happy Birthday Beautiful!!', 'Happy birthday, sis', 'HBD!!', 'happy b-day 🎂', 'omg happy birthday', 'Leo, happy birthday!!', '🎉🎉 Happy birthday my dear friend', 'happy birthday to you',
+    'Happy birthday to the best roommate', 'Happy birthday and have fun tonight', 'С днём рождения, солнышко!', 'Поздравляю тебя с днём рождения!', 'с др, братан', 'Привет! С днюхой']) assert.equal(whose(text), back, text);
+  // someone else's
+  assert.equal(whose('Happy birthday to Anna!'), 'Anna');
+  assert.equal(whose('Happy birthday, Grandpa!'), 'Grandpa');
+  assert.equal(whose('Happy birthday to my sister'), 'Sister');
+  for (const text of ['Happy birthday to me', 'happy birthday to your mom', 'Did you say happy birthday to him?', 'We sang “Happy birthday” all night', 'Happy birthday party on Friday?', 'С днём рождения сына!', 'Is it your birthday?']) assert.equal(whose(text), null, text);
+  // in a group only a name I know, and an unknown number is nobody
+  assert.equal(whose('Happy birthday, Anna!', 'Book club (group)'), 'Anna');
+  for (const text of ['Happy birthday!', 'Happy Birthday Beautiful!', 'Happy birthday, Kim!']) assert.equal(whose(text, 'Book club (group)'), null, text);
+  assert.equal(whose('Happy birthday!', '+1 (555) 010-7788'), null);
+});
+
 test('lines without a birthday word are skipped before any pattern, and the calendar is trusted first', () => {
   assert.equal(maybeBirthday('Lunch with Leo'), false);
   assert.equal(maybeBirthday("Anna's Birthday"), true);

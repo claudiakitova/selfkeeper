@@ -13,6 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "toolkit" / "selfkeeper"))
 sys.path.insert(0, str(ROOT / "tests"))
+import answers  # noqa: E402
 import ask  # noqa: E402
 import selfkeeper  # noqa: E402
 import irene_2025  # noqa: E402
@@ -312,6 +313,29 @@ class Answers(unittest.TestCase):
         self.assertEqual(ask.best(self.found, "have I ever been to Peru", 30, TODAY), [])
         self.assertEqual(lines("Have I been to Japan?", 1)[0][:23], "Apr 5, 2025 · trip · Tr")
 
+    def test_a_greeting_in_a_chat_is_theirs(self):
+        """The same rule as on the phone (mobile/tests/birthdays.test.ts)."""
+        def whose(text, person="Leo Hart"):
+            told = answers.wished(text, person, lambda name: name in ("Anna", "Anna Berg", "Leo", "Mom", "Grandpa"))
+            return told and (told[0] or "theirs, when it comes back")
+
+        for text in ("Happy birthday, Leo!", "happy bday leo", "Hey, happy birthday Leo!!", "С днём рождения, Leo!"):
+            self.assertEqual(whose(text), "Leo Hart", text)
+        self.assertEqual(whose("Happy birthday, Dan! See you tonight", "Daniel Ross"), "Daniel Ross")
+        self.assertEqual(whose("С др, Маш!", "Маша Кузнецова"), "Маша Кузнецова")
+        for text in ("Happy birthday!", "happy bday bro", "Happy Birthday Beautiful!!", "Happy birthday, sis", "HBD!!", "happy b-day 🎂", "omg happy birthday", "Leo, happy birthday!!",
+                     "🎉🎉 Happy birthday my dear friend", "happy birthday to you", "Happy birthday to the best roommate", "Happy birthday and have fun tonight", "С днём рождения, солнышко!",
+                     "Поздравляю тебя с днём рождения!", "с др, братан", "Привет! С днюхой"):
+            self.assertEqual(whose(text), "theirs, when it comes back", text)
+        self.assertEqual([whose("Happy birthday to Anna!"), whose("Happy birthday, Grandpa!"), whose("Happy birthday to my sister")], ["Anna", "Grandpa", "Sister"])
+        for text in ("Happy birthday to me", "happy birthday to your mom", "Did you say happy birthday to him?", "We sang “Happy birthday” all night", "Happy birthday party on Friday?",
+                     "С днём рождения сына!", "Is it your birthday?"):
+            self.assertIsNone(whose(text), text)
+        self.assertEqual(whose("Happy birthday, Anna!", "Book club (group)"), "Anna")
+        for text in ("Happy birthday!", "Happy Birthday Beautiful!", "Happy birthday, Kim!"):
+            self.assertIsNone(whose(text, "Book club (group)"), text)
+        self.assertIsNone(whose("Happy birthday!", "+1 (555) 010-7788"))
+
     def test_round_four_wrong_top_results(self):
         """What seven testers asked on Dec 13, 2026 and got the wrong top result for, one finding after another."""
         meant = lambda question: ask.corrected(self.found, question, TODAY)[1]  # noqa: E731
@@ -379,6 +403,20 @@ class Answers(unittest.TestCase):
         both = self.found + [{"day": "2025-03-02", "kind": "calendar", "text": "Leo's birthday"}]
         self.assertEqual(ask.summary(both, "whose birthday is in March", TODAY)["text"], "The birthdays in March are Leo's on March 2 and Anna's on March 13.")
         self.assertNotIn("birthday in March is", str(self.summary("Birthday party in March")))
+        # what I wished people in chats: the same day in two years, or their name in it; just once is only a maybe
+        wished = self.found + [{"day": day, "kind": "chat", "text": text} for day, text in (
+            ("2024-04-05", "Leo Hart: “hey” Me: “Happy birthday bro!”"), ("2025-04-05", "Me to Leo Hart: “happy bday!! 🎂”"), ("2023-07-02", "Me to Daniel Ross: “Happy birthday, Dan!”"),
+            ("2024-08-20", "Nina Vogel: “miss you” Me: “happy birthday beautiful!”"), ("2024-03-13", "Me to Anna Berg: “Happy birthday, Anna!”"),
+            ("2023-09-09", "Grandpa: “Happy birthday!”"), ("2024-09-09", "Grandpa: “Happy birthday!” Me: “Thank you!”"))]
+        for question, text in (("when is Leo's birthday", "Leo Hart's birthday is on April 5, from my chats."), ("when is Daniel's birthday", "Daniel Ross's birthday is on July 2, from my chats."),
+                               ("when is Nina's birthday", "Maybe on August 20: I wished Nina Vogel a happy birthday that day in 2024."),
+                               ("when is grandpa's birthday", "Grandpa's birthday is on June 18, from my notes."),
+                               ("whose birthday is next", "The next birthdays are Anna's on March 13, Leo Hart's on April 5 and Mom's on May 9."),
+                               ("whose birthday is in August", "No birthday comes up in August. The next one is Anna's on March 13."),
+                               ("когда день рождения Лео", "У Leo Hart день рождения 5 апреля, это из моих чатов.")):
+            self.assertEqual(ask.summary(wished, question, TODAY)["text"], text, question)
+        once = self.found + [{"day": "2025-04-05", "kind": "chat", "text": "Me to Leo Hart: “happy bday!! 🎂”"}]
+        self.assertEqual(ask.summary(once, "когда день рождения Лео", TODAY)["text"], "Может быть, 5 апреля: в этот день в 2025 году в чате с Leo Hart есть моё поздравление.")
         # checker, round 4: someone with no birthday in my data gets a plain answer with nothing under it
         for question, text in (("when is grandma's birthday", "Grandma's birthday isn't in my data."), ("when is dad's birthday", "Dad's birthday isn't in my data."),
                                ("when is my sister's birthday", "My sister's birthday isn't in my data."),

@@ -26,6 +26,7 @@ import type { Mine } from '../../../core/mine.ts';
 import { building } from '../../../core/progress.ts';
 import { SAMPLE_PERSON, SAMPLE_WORDS } from '../../../core/sample.ts';
 import { anyoneGone, marksOf, quietDays } from '../../../core/thisday.ts';
+import { myMessages } from '../../../core/said.ts';
 import { memories, yearlyDates, type Coming, type MemoryCard } from '../../../core/today.ts';
 import { undatedLine } from '../../../core/undated.ts';
 import { goTo } from '../../../ui/go';
@@ -39,10 +40,10 @@ import { AskField } from '../../../ui/today/AskField';
 
 /** The birthdays, which read every line: worked out once per life and day, and kept. */
 const yearly = new WeakMap<Life, { for: string; dates: Coming[] }>();
-function datesOf(life: Life, today: string, files: { replies: Parameters<typeof yearlyDates>[2]; me: Set<string> }) {
+function datesOf(life: Life, today: string, files: Parameters<typeof myMessages>[0] & { me: Set<string> }) {
   const kept = yearly.get(life);
   if (kept?.for === today) return kept;
-  const next = { for: today, dates: yearlyDates(life, today, files.replies, files.me) };
+  const next = { for: today, dates: yearlyDates(life, today, myMessages(files), files.me) };
   yearly.set(life, next);
   return next;
 }

@@ -59,6 +59,7 @@ import {
   repliesHeading,
   stacked as isStacked,
 } from '../../../../core/person.ts';
+import { myMessages } from '../../../../core/said.ts';
 import { keptName } from '../../../../core/same.ts';
 import { personNamed } from '../../../../core/today.ts';
 import { pairs, type Pair } from '../../../../core/twin.ts';
@@ -127,7 +128,7 @@ export default function PersonPage() {
   const drafts = useMemo(() => (person ? canDraft(found, person) : false), [found, person]);
   const end = useMemo(() => (life ? keep(allEnds, life, () => chatsEnd(life.people)) : ''), [life]);
   // from my calendar, notes, posts and my own chat replies; People works it out after it shows, so it is usually ready
-  const birthday = useMemo(() => (life && person ? birthdayFor(person.name, birthdaysFound(life, files.replies), whoIsMeant(life.people, mine, (name) => personNamed(life.people, name))) : undefined), [life, files, person, mine]);
+  const birthday = useMemo(() => (life && person ? birthdayFor(person.name, birthdaysFound(life, myMessages(files)), whoIsMeant(life.people, mine, (name) => personNamed(life.people, name))) : undefined), [life, files, person, mine]);
   const years = useMemo(() => (person ? byYear(files.talk, person.name) : []), [files, person]);
   const months = useMemo(() => (person ? busiestToShow(busiestMonths(files.talk, person.name)) : []), [files, person]);
   // from my notes in the months only (a few hundred), so it's there as the page opens

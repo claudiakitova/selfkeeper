@@ -16,7 +16,7 @@ import type { Mine } from './mine.ts';
 import { marksOf, ownRecords, withOwn } from './mywords.ts';
 import { askLife } from './questions.ts';
 import type { FileLife } from './readers.ts';
-import { wroteToMe, wroteToThem } from './said.ts';
+import { myMessages, wroteToMe, wroteToThem } from './said.ts';
 import { upcoming } from './today.ts';
 import type { Pair } from './twin.ts';
 import * as ru from './words.ts';
@@ -80,7 +80,7 @@ export function lifeToAsk({ life, files, notes, mine, today, name, records, pair
   return {
     guessed,
     guessedAt,
-    coming: (from, until) => upcoming(life, from, Infinity, files.replies, files.me, undefined, mine, until).filter(({ plan }) => !plan),
+    coming: (from, until) => upcoming(life, from, Infinity, myMessages(files), files.me, undefined, mine, until).filter(({ plan }) => !plan),
     guessFrom,
     came: () => keptSoFar(mine, life, files, guessFrom),
     kept: () => keptKinds(life),

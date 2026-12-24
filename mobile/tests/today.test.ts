@@ -9,7 +9,8 @@ import { marksOf } from '../src/core/thisday.ts';
 import { buildLife } from '../src/core/life.ts';
 import { mineKey } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
-import { FileLife } from '../src/core/readers.ts';
+import { FileLife, type Reply } from '../src/core/readers.ts';
+import { myMessages, type Said } from '../src/core/said.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 import {
   addMonths, backInTouch, copiesEnd, dataEnd, dataEndLine, dateLabel, greeted, greeting, howSoon, newNote, nextStep, keepOutLine, personNamed, QUESTION_LABEL, savedNote, strangersBorn, upcoming, yearlyDates, yearlyText,
@@ -108,6 +109,12 @@ test('coming up: birthdays from clear words in my posts and my own chat messages
   assert.ok(mine.some((c) => c.text === "Sofia's birthday" && c.day === '2026-10-02'));
   assert.ok(mine.some((c) => c.text === "Grandpa's birthday" && c.person === 'Grandpa'));
   assert.ok(!mine.some((c) => c.person === 'Daniel Ross'), 'one bare greeting is not enough');
+  // a greeting is mostly the first thing I write that day: no reply of mine, and read all the same
+  const first = { replies: [['2024-06-01', 'Daniel Ross', 'thanks', 'Happy birthday bro!']] as Reply[], said: [['2025-06-01', 'Daniel Ross', '', 'happy bday!'], ['2025-07-07', 'Leo Hart', 'Leo Hart', 'Happy birthday, Leo!']] as Said[] };
+  assert.equal(myMessages(first), myMessages(first), 'made once');
+  const daniel = yearlyDates(life, '2026-05-20', myMessages(first)).filter((c) => c.birthday);
+  assert.ok(daniel.some((c) => c.text === "Daniel's birthday" && c.day === '2026-06-01'), daniel.map((c) => c.text).join());
+  assert.ok(!daniel.some((c) => /brother|Leo/.test(c.text)), daniel.map((c) => c.text).join());
   // and never mine, even when a post greets me by name
   const me = upcoming(buildLife([], [], [], towns), '2026-01-01', 3, [['2024-02-02', 'Anna Berg', 'hey', 'Happy birthday, Irene!']], new Set(['irene brooks', 'irene']));
   assert.deepEqual(me, []);

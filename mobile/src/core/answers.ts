@@ -16,7 +16,7 @@
 import type { Entry, Time } from './ask.ts';
 import { count, joined, MONTH_NAMES, SHORT, thousands, when } from './dates.ts';
 import { casefold } from './text.ts';
-import { birthdaysIn, byTrust, family, maybeBirthday, type Found } from './birthdays.ts';
+import { birthdayIn, birthdaysIn, byTrust, family, maybeBirthday, type BirthdayLine, type Found } from './birthdays.ts';
 import { bestAndLowest, daysByMood, moodSaid, moodsOf, moodsWithin, together, type Moods } from './moods.ts';
 import * as ru from './words.ts';
 
@@ -716,7 +716,7 @@ const SOURCE = new Map<string, [string, string]>([
   ['contact', ['my contacts', 'моих контактов']],
   ['calendar', ['my calendar', 'моего календаря']], ['my note', ['my notes', 'моих заметок']], ['Keep note', ['my notes', 'моих заметок']],
   ['diary', ['my diary', 'моего дневника']], ['Facebook post', ['my Facebook post', 'моего поста в Facebook']],
-  ['Instagram post', ['my Instagram post', 'моего поста в Instagram']], ['X post', ['my X post', 'моего поста в X']],
+  ['Instagram post', ['my Instagram post', 'моего поста в Instagram']], ['X post', ['my X post', 'моего поста в X']], ['chat', ['my chats', 'моих чатов']],
 ]);
 const L = '[\\p{L}\\p{N}_]';
 const RB = `(?<!${L})`;
@@ -782,12 +782,20 @@ const newestShape: Shape = (found, reading) => {
 const BIRTHDAY_KINDS = ['contact', 'calendar', 'my note', 'Keep note', 'diary', ...POSTS];
 type Birthday = Found & { entry: Entry };
 
-/** The birthdays my calendar, notes and posts tell (answers.py: birthdays), by the one rule of birthdays.ts: "Anna's
- * birthday" in my calendar, "Happy birthday, Mom." in a post, "Grandpa turned 90" in a note when Grandpa is family or
- * someone I talk to. "who" is "me" for my own. */
+/** My own words in a chat line, a reply or what I wrote first, and to whom; null for what they wrote (answers.py: my_words_in). */
+function myWordsIn(entry: Entry): { person: string; words: string } | null {
+  const reply = CHAT.exec(entry.text);
+  if (reply) return { person: reply[1], words: reply[3] };
+  const alone = ALONE.exec(entry.text);
+  return alone?.[1] ? { person: alone[1] === 'in' ? `${alone[2]} (group)` : alone[2], words: alone[5] } : null;
+}
+
+/** The birthdays my calendar, notes, posts and my own greetings in chats tell (answers.py: birthdays), by the one rule of
+ * birthdays.ts: "Anna's birthday" in my calendar, "Happy birthday, Mom." in a post, "Grandpa turned 90" in a note when
+ * Grandpa is family or someone I talk to. "who" is "me" for my own. */
 const BIRTHDAYS = new WeakMap<Entry[], Birthday[]>(); // read once per list of lines
 
-function birthdays(found: Entry[]): Birthday[] {
+function birthdays(found: Entry[], chats: Entry[] = []): Birthday[] {
   const had = BIRTHDAYS.get(found);
   if (had) return had;
   const names = new Set<string>();
@@ -796,10 +804,29 @@ function birthdays(found: Entry[]): Birthday[] {
     names.add(casefold(person.name));
     names.add(casefold(person.name.split(' ')[0]));
   }
-  const lines = found.filter((entry) => BIRTHDAY_KINDS.includes(entry.kind) && entry.day.length === 10 && maybeBirthday(entry.text));
-  const out = birthdaysIn(lines, (name) => names.has(casefold(name))).map((told) => ({ ...told, entry: told.line as Entry }));
+  const lines = found
+    .filter((entry) => BIRTHDAY_KINDS.includes(entry.kind) && entry.day.length === 10 && maybeBirthday(entry.text))
+    .map((entry): LineOf => ({ day: entry.day, kind: entry.kind, text: entry.text, entry }));
+  const out = birthdaysIn([...lines, ...greetings(chats)], (name) => names.has(casefold(name))).map((told) => ({ ...told, entry: (told.line as LineOf).entry }));
   BIRTHDAYS.set(found, out);
   return out;
+}
+
+type LineOf = BirthdayLine & { entry: Entry };
+
+/** My own lines in chats that may greet someone. */
+function greetings(chats: Entry[]): LineOf[] {
+  return chats.flatMap((entry) => {
+    const mine = maybeBirthday(entry.text) ? myWordsIn(entry) : null;
+    return mine ? [{ day: entry.day, kind: 'chat', text: mine.words, person: mine.person, entry }] : [];
+  });
+}
+
+/** The day I wished someone a happy birthday just once, or on another day each time: maybe their birthday. The newest. */
+function wishedOnce(chats: Entry[], name: string): LineOf | null {
+  const is = (person: string) => person === name || casefold(person.split(' ')[0]) === casefold(name);
+  const theirs = greetings(chats).filter((line) => is(line.person ?? '') && birthdayIn(line, () => false)?.who === null);
+  return theirs.sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0))[0] ?? null;
 }
 
 /** The names a birthday's "who" may stand for: itself and, for a short or family word, its full names ("мама" is "Mom"). */
@@ -812,9 +839,9 @@ function whoIs(who: string): Set<string> {
 }
 
 /** The birthdays told of a person, the calendar's first. */
-function birthdayOf(found: Entry[], name: string): Birthday[] {
+function birthdayOf(found: Entry[], name: string, chats: Entry[] = []): Birthday[] {
   const said = new Set([casefold(name), ...(name.match(WORD) ?? []).map(casefold)]);
-  const mine = birthdays(found).filter((each) =>
+  const mine = birthdays(found, chats).filter((each) =>
     name === 'me' ? each.who === 'me' : each.who !== 'me' && [...whoIs(each.who)].some((word) => said.has(word)));
   return mine.sort(byTrust);
 }
@@ -829,6 +856,20 @@ function leftOutWords(found: Entry[], reading: Reading): Set<string> {
     out.add(casefold(person.name));
     out.add(casefold(person.name.split(' ')[0]));
   }
+  return out;
+}
+
+/** First names in my chats that only one person has, with that person's whole name: "anna" → "anna berg" (answers.py: whole_names). */
+function wholeNames(found: Entry[]): Map<string, string> {
+  const out = new Map<string, string>();
+  const twice = new Set<string>();
+  for (const { name } of people(found)) {
+    if (!isPerson(name)) continue;
+    const first = casefold(name.split(' ')[0]);
+    if (out.has(first)) twice.add(first);
+    out.set(first, casefold(name));
+  }
+  for (const first of twice) out.delete(first);
   return out;
 }
 
@@ -876,9 +917,19 @@ const birthday: Shape = (found, reading) => {
   const bare = name !== null && !/(?<![\p{L}\p{N}_])(?:what|how|where|who|which|did|do|was|were|had|что|как|где|кто|чем|какой)(?![\p{L}\p{N}_])/u.test(text) && !reading.times.length && !reading.vague
     && !(russian ? leftoverRu(reading, ['день', 'дня', 'рожден'], [name]) : leftover(reading, ['birthday', 'birthdays', 'bday'], [name])).length;
   if (name && (askedWhen || bare)) {
-    const told = birthdayOf(found, name);
+    const told = birthdayOf(found, name, reading.chats);
     if (!told.length) {
       if (name === 'me') return { text: russian ? 'Моего дня рождения нет в моих данных.' : "My own birthday isn't in my data.", records: [], alone: true };
+      const maybe = wishedOnce(reading.chats ?? [], name);
+      if (maybe) {
+        const [month, day, year] = [Number(maybe.day.slice(5, 7)), Number(maybe.day.slice(8, 10)), maybe.day.slice(0, 4)];
+        return {
+          text: russian
+            ? `Может быть, ${daySaid(month, day, true)}: в этот день в ${year} году в чате с ${maybe.person} есть моё поздравление.`
+            : `Maybe on ${daySaid(month, day)}: I wished ${maybe.person} a happy birthday that day in ${year}.`,
+          records: [maybe.entry],
+        };
+      }
       return { text: russian ? (ru.declines(name) ? `Дня рождения ${ru.personRu(name, 1)} нет в моих данных.` : `${name}: дня рождения нет в моих данных.`) : `${capital(whoSaid(name))}'s birthday isn't in my data.`, records: [], alone: true };
     }
     const [first] = told;
@@ -907,10 +958,11 @@ const birthday: Shape = (found, reading) => {
   const now: [number, number] = [Number(day.slice(5, 7)), Number(day.slice(8, 10))];
   const eachOne = new Map<string, Birthday>();
   const leftOut = leftOutWords(found, reading);
-  for (const told of birthdays(found)) {
+  const full = wholeNames(found);
+  for (const told of birthdays(found, reading.chats)) {
     if (told.who === 'me') continue;
     if (leftOut.size && [...whoIs(told.who)].some((word) => leftOut.has(word))) continue;
-    const key = [...whoIs(told.who)].sort()[0];
+    const key = full.get(casefold(told.who)) ?? [...whoIs(told.who)].sort()[0]; // "Anna" of my calendar is Anna Berg of my chats
     const had = eachOne.get(key);
     if (!had || byTrust(told, had) < 0) eachOne.set(key, told);
   }
