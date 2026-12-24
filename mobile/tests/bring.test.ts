@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { records } from '../src/core/ask.ts';
 import { firstAnswer, lifeToAsk } from '../src/core/asked.ts';
 import {
-  cameBack, ended, goesOn, halted, handedOver, howFar, KINDS, lately, lookedBack, NAME, NO_ROAD, NO_ROADS, roadFrom, rowOf, runOf, started, startLink, unfinished, wanted, type Road, type Roads,
+  cameBack, ended, goesOn, halted, handedOver, howFar, KINDS, lately, lookedBack, NAME, NO_ROAD, NO_ROADS, roadFrom, rowOf, runOf, started, startLink, unfinished, waitedFor, wanted, type Road, type Roads,
 } from '../src/core/bring.ts';
 import { buildLife } from '../src/core/life.ts';
 import { lately as recently } from '../src/core/moments.ts';
@@ -70,6 +70,16 @@ test('a run I did not start, while the app is open, ran by itself; one from the 
   assert.equal(handedOver(go(had, 'notes'), run, NOTHING_HANDED, 0, NOW, NOW - 4000).messages.own, false);
   assert.equal(handedOver(had, run, NOTHING_HANDED, 0, NOW, Infinity).messages.own, false, 'the app was behind another one');
   assert.equal(go({ ...had, messages: { ...had.messages, own: true } }, 'messages').messages.own, false, 'I had to do it myself');
+});
+
+test('when the phone closed the app while I waited, it knows for an hour what for', () => {
+  assert.equal(waitedFor(NO_ROADS, NOW), null);
+  assert.equal(waitedFor(go(NO_ROADS, 'messages'), NOW + 5 * 60_000), 'messages');
+  assert.equal(waitedFor(go(NO_ROADS, 'notes'), NOW), 'notes');
+  assert.equal(waitedFor(go(NO_ROADS, 'messages'), NOW + 3_600_000), null, 'nobody waits that long');
+  assert.equal(waitedFor(go(NO_ROADS, 'messages'), NOW - 1), null, 'the clock was set back');
+  const done = handedOver(go(NO_ROADS, 'messages'), runOf(`messages-31-${NOW}.txt`), NOTHING_HANDED, 0, NOW, Infinity);
+  assert.equal(waitedFor(done, NOW), null, 'it came in before');
 });
 
 test('the automation shows at once that it is on, also when there is nothing new', () => {

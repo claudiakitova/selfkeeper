@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Linking } from 'react-native';
 
 import { phoneRecords } from '../../modules/phone-records';
-import { byItself, ended, goesOn, halted, handedOver, KINDS, NO_ROAD, NO_ROADS, roadFrom, runOf, SHORTCUT, started, startLink, unfinished, wanted, type Back, type Kind, type Roads } from '../core/bring.ts';
+import { byItself, ended, goesOn, halted, handedOver, KINDS, NO_ROAD, NO_ROADS, roadFrom, runOf, SHORTCUT, started, startLink, unfinished, waitedFor, wanted, type Back, type Kind, type Roads } from '../core/bring.ts';
 import { addDays, localDay, pad } from '../core/dates.ts';
 import {
   calendarDays, calendarOn, calendarTogether, contactsKept, dayStart, dueSoon, healthDays, healthFrom, healthTogether, NO_HEALTH, remindersDone, remindersFrom, remindersTogether,
@@ -61,6 +61,9 @@ export type Phone = {
   /** the kind whose next piece starts by itself in a moment, and not to start it */
   coming: Kind | null;
   stopBringing: () => void;
+  /** a run I waited for is over, and the phone had closed the app meanwhile: its page has to be opened; and that it is open */
+  show: Kind | null;
+  shown: () => void;
   /** takes out what shortcuts handed over of one kind, and wants no more of it */
   dropShortcuts: (kind: Kind) => void;
   /** what is in my calendar and my reminders today and tomorrow */
@@ -109,6 +112,7 @@ export function usePhone() {
   const [due, setDue] = useState<RawEvent[]>([]);
   const [busy, setBusy] = useState<What | null>(null);
   const [coming, setComing] = useState<Kind | null>(null);
+  const [show, setShow] = useState<Kind | null>(null);
   const now = useRef({ choices, health, events, done, contacts, shortcuts });
   const past = useRef(''); // the day my whole calendar was last read
   const turn = useRef<Promise<unknown>>(Promise.resolve()); // readings take turns, so one never undoes another
@@ -116,6 +120,7 @@ export function usePhone() {
   const open = useRef(Infinity); // since when the app is on the screen
   const looks = useRef<ReturnType<typeof setInterval> | null>(null);
   const piece = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const waited = useRef<Kind | null>(null); // what I waited for when the phone closed the app, until its page is open
   const automation = useRef<{ on: boolean | null; done: number }>({ on: null, done: 0 }); // null: not known yet; and when it was last through: my notes come last
 
   const inTurn = useCallback(<T,>(work: () => Promise<T>): Promise<T> => {
@@ -224,10 +229,16 @@ export function usePhone() {
     putContacts(all);
   }, [putContacts]);
 
+  const shown = useCallback(() => {
+    waited.current = null;
+    setShow(null);
+  }, []);
+
   /** How far bringing in has come, kept, and what the shortcut finds when it asks. */
   const putRoads = useCallback(
     (roads: Roads) => {
       choose({ roads });
+      if (waited.current && !roads[waited.current].started) setShow(waited.current);
       // my life is made again once all the pieces are in, not after each
       if (!KINDS.some((kind) => roads[kind].going && unfinished(roads[kind]))) setShortcuts(now.current.shortcuts);
       const deleted = forgotten();
@@ -378,6 +389,7 @@ export function usePhone() {
       messages: roadFrom(kept.roads?.messages, texts.length ? localDay(texts[0][0]) : null),
       notes: roadFrom(kept.roads?.notes, Array.isArray(came.notes) && came.notes.length ? came.notes[0][0] : null),
     };
+    waited.current = waitedFor(roads, Date.now());
     now.current = {
       // a piece I was waiting for may still come; without one, nothing starts by itself after a new start
       choices: { ...OFF, ...kept, roads: roads.messages.started ? roads : halted(roads) },
@@ -473,6 +485,7 @@ export function usePhone() {
     past.current = '';
     if (looks.current) clearInterval(looks.current);
     noPiece();
+    shown();
     automation.current = { on: null, done: 0 };
     setChoices(OFF);
     setHealth(NO_HEALTH);
@@ -482,7 +495,7 @@ export function usePhone() {
     setShortcuts(NOTHING_HANDED);
     setNext([]);
     setDue([]);
-  }, [noPiece]);
+  }, [noPiece, shown]);
 
   const { calendars, chosen } = choices;
   const from = useMemo((): FromPhone => ({ health, events: events.filter(([, , id]) => calendarOn(id, calendars, chosen)), done, contacts }), [health, events, calendars, chosen, done, contacts]);
@@ -507,6 +520,8 @@ export function usePhone() {
       bring,
       coming,
       stopBringing,
+      show,
+      shown,
       dropShortcuts,
       next: [...next.filter((one) => calendarOn(one.calendar, calendars, chosen)), ...due],
       turnOn,
@@ -514,7 +529,7 @@ export function usePhone() {
       showNight: (on) => choose({ night: on }),
       showCalendar: (id, on) => choose({ chosen: { ...now.current.choices.chosen, [id]: on } }),
     }),
-    [bring, busy, calendars, choices, choose, chosen, coming, contacts, done, dropShortcuts, due, from, health, next, shortcuts, stopBringing, turnOff, turnOn],
+    [bring, busy, calendars, choices, choose, chosen, coming, contacts, done, dropShortcuts, due, from, health, next, shortcuts, show, shown, stopBringing, turnOff, turnOn],
   );
   return { phone, from, shortcuts, start, refresh, forget };
 }

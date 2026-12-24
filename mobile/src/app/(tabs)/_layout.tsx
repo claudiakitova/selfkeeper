@@ -5,15 +5,29 @@
 // there's a life to show, the first screen or the photo reading takes the whole screen instead.
 
 import { NativeTabs } from 'expo-router/native-tabs';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
+import { goTo } from '../../ui/go';
 import { useLife } from '../../ui/LifeContext';
 import { Loading, Reading, Welcome } from '../../ui/start';
 import { TabBar } from '../../ui/tabs';
 import { useColors } from '../../ui/theme';
 
+/** Shortcuts is done with what I started there, and the phone had closed the app meanwhile: it is on its first screen, and
+ * the page that says what came in opens over it. */
+function useWhatCameIn() {
+  const { mode, phone } = useLife();
+  const { show } = phone;
+  useEffect(() => {
+    if (mode !== 'ready' || !show) return undefined;
+    const wait = setTimeout(() => goTo({ pathname: '/shortcuts', params: { what: show } }), 0); // once the tabs are there
+    return () => clearTimeout(wait);
+  }, [mode, show]);
+}
+
 export default function TabsLayout() {
   const { mode } = useLife();
+  useWhatCameIn();
   const c = useColors();
   const [hidden, setHidden] = useState(false); // a screen with its own field at the bottom hides the bar (ui/tabs.tsx)
   if (mode === 'loading') return <Loading />;

@@ -4,7 +4,7 @@
 // Settings shows only after the phone said no. Once they are in: who I talked to, new ones, older ones, taking them out.
 
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Alert, Linking, Platform, StyleSheet, View } from 'react-native';
 
 import { howFar, lately, lookedBack, NAME, openLink, SHORTCUT, unfinished, type Kind, type Road } from '../../core/bring.ts';
@@ -320,6 +320,8 @@ export function BringPage() {
   const c = useColors();
   const kind: Kind = what === 'notes' ? 'notes' : 'messages';
   const messages = kind === 'messages';
+  const { shown } = phone;
+  useEffect(shown, [shown]);
   const other: Kind = messages ? 'notes' : 'messages';
   const title = <Stack.Screen options={{ title: messages ? 'Messages' : 'Notes' }} />;
   const closed = source === 'sample' ? `In the made-up life there are no ${kind} to bring. In my own life I do it here.`

@@ -197,6 +197,10 @@ export function halted(roads: Roads): Roads {
   return KINDS.some((kind) => roads[kind].going) ? { messages: { ...roads.messages, going: false }, notes: { ...roads.notes, going: false } } : roads;
 }
 
+/** The kind I was waiting for when the phone closed the app, or null. The app then starts on its first screen, behind the
+ * Shortcuts app, and the page that says what came in has to be opened again. After an hour nobody waits for it. */
+export const waitedFor = (roads: Roads, now: number): Kind | null => KINDS.find((kind) => roads[kind].started > now - HOUR && roads[kind].started <= now) ?? null;
+
 /** How far the pieces have come, in days and from 0 to 1. Null when nothing is missing. */
 export function howFar(road: Road, now: number): { from: string; to: string; then: string | null; part: number } | null {
   if (!unfinished(road)) return null;
