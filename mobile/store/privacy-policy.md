@@ -1,6 +1,6 @@
 # Selfkeeper for iPhone and Android: privacy policy
 
-Last updated: Dec 23, 2026
+Last updated: Dec 24, 2026
 
 Selfkeeper doesn't collect any information about you. It keeps what it reads on your phone and sends it nowhere. If your phone's own backup is on, that backup includes it, like every app's data.
 
