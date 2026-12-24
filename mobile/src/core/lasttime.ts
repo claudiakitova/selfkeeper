@@ -25,6 +25,7 @@ import type { FileLife } from './readers.ts';
 import { shorten } from './story.ts';
 import { casefold } from './text.ts';
 import { inCare, speaksToday } from './thisday.ts';
+import * as ru from './words.ts';
 
 /** One thing from that time: `by` is who wrote it, null when I did. */
 export type Line = { key: string; day: string; text: string; from: string; by: string | null };
@@ -174,7 +175,8 @@ const isLeap = (year: number) => year % 4 === 0 && (year % 100 !== 0 || year % 4
 /** The same day in another year. */
 const inYear = (day: string, year: number) => `${year}${day.slice(4) === '-02-29' && !isLeap(year) ? '-02-28' : day.slice(4)}`;
 
-type Time = { day: string; until: string | null; lines: Found[]; photoIds: string[] };
+/** `place` is the one a plan of mine names, when it was a trip there. */
+type Time = { day: string; until: string | null; lines: Found[]; photoIds: string[]; place?: string | null };
 
 /** The same day in the years before, the latest first: a birthday, or a date like "Our anniversary". */
 function yearsBefore(known: Known, date: Sure): Time[] {
@@ -272,7 +274,8 @@ const COUNTED = /(?<!\p{L})(?:years?|anniversar\p{L}*|ago|birthday|today|год\
  * wrote about it again: "A year with Pixel". */
 function began(known: Known, date: Sure, from: string): Time[] {
   const { life, files, mine, today } = known;
-  const names = [...new Set([...whoIn(date.why.replace(/^[^:]*:\s*/u, '. ')), ...(date.person ? calledOf(date, life) : [])])];
+  const what = /^[^:]*:\s*(.+)$/su.exec(date.why)?.[1] ?? ''; // "Met Leo. At Anna's birthday party."
+  const names = [...new Set([...whoIn(`. ${what}`), ...(date.person ? calledOf(date, life) : [])])];
   const named = namesOneOf(names);
   const lines: Found[] = [];
   for (let near = 0; near <= BIG_DAY; near += 1) {
@@ -304,10 +307,13 @@ function began(known: Known, date: Sure, from: string): Time[] {
   return out;
 }
 
+/** A place as I may write it: "Kraków", "Krakow", «Краков». */
+const placeNames = (place: string) => [place, place.normalize('NFD').replace(/\p{M}/gu, ''), ru.placeRu(place)];
+
 /** A trip, with what I wrote on it. */
 function tripTime(known: Known, trip: Trip): Time {
   const { life } = known;
-  const named = namesOneOf([...trip.places, ...trip.countries]);
+  const named = namesOneOf([...trip.places, ...trip.countries].flatMap(placeNames));
   const [lines, photoIds]: [Found[], string[]] = [[], []];
   for (let day = trip.start; day <= trip.end; day = addDays(day, 1)) {
     photoIds.push(...photosOn(life, day));
@@ -354,11 +360,12 @@ function marked({ life }: Known): Marked[] {
 }
 
 /** For a plan or a line of my calendar: my last trip to a place it names, or the last day that had the same in my calendar or my notes. */
-function lastLike(known: Known, date: Sure): (Time & { place: string | null }) | null {
+function lastLike(known: Known, date: Sure): Time | null {
   const { life, mine, today } = known;
   const before = date.day && date.day < today ? date.day : today;
-  const trip = [...life.trips].reverse().find((one) => one.end < before && !careWithin(mine, one.start, one.end) && [...one.places, ...one.countries].some((place) => namesOneOf([place])(date.text)));
-  if (trip) return { ...tripTime(known, trip), place: [...trip.places, ...trip.countries].find((place) => namesOneOf([place])(date.text)) ?? null };
+  const placeIn = (trip: Trip) => [...trip.places, ...trip.countries].find((place) => namesOneOf(placeNames(place))(date.text)) ?? null;
+  const trip = life.trips.filter(({ start, end }) => end < before && !careWithin(mine, start, end)).sort((a, b) => (a.start < b.start ? 1 : -1)).find(placeIn);
+  if (trip) return { ...tripTime(known, trip), place: placeIn(trip) };
   const words = tokens(date.text);
   if (!words.some((word) => !GENERAL.has(word))) return null;
   const like = marked(known).find((one) => {
@@ -373,7 +380,7 @@ function lastLike(known: Known, date: Sure): (Time & { place: string | null }) |
     // the line itself says no more than the row
     return !text || tokens(text).every((word) => words.includes(word)) || (one.kind === 'calendar' && !named(text)) ? [] : [found(one, text, named(text))];
   });
-  return { day: like.day, until: null, lines, photoIds: spread(photosOn(life, like.day)), place: null };
+  return { day: like.day, until: null, lines, photoIds: spread(photosOn(life, like.day)) };
 }
 
 // ---------- the times and the line ----------
@@ -456,6 +463,8 @@ function awayOn({ life, placeOf }: KnownThen, day: string): string[] {
 export function memoryOf(known: KnownThen, date: Sure, used: string[] = []): Memory | null {
   const again = date.kind === 'birthday' || date.kind === 'yearly';
   const all = times(known, date);
+  const like = date.kind === 'plan' || date.kind === 'calendar' ? all[0] : null;
+  const where = like?.place ? ` in ${like.place}` : '';
   const newest = Number(all[0]?.day.slice(0, 4) ?? 0);
   const lines = all.flatMap(({ lines: some, day }) =>
     some.filter(({ kind, about, text }) => kind !== 'calendar' && (about || !again) && wordsIn(text.slice(0, 200)).length >= 3).map((line) => ({ ...line, worth: line.worth - (again ? (newest - Number(day.slice(0, 4))) * 0.3 : 0) })),
@@ -463,14 +472,12 @@ export function memoryOf(known: KnownThen, date: Sure, used: string[] = []): Mem
   const [best] = pick(known, lines, 1, used);
   if (best) {
     used.push(letters(best.text));
-    const year = again ? `${best.day.slice(0, 4)}: ` : date.kind === 'plan' || date.kind === 'calendar' ? `Last time, ${when(best.day)}: ` : '';
+    const year = again ? `${best.day.slice(0, 4)}: ` : like ? `Last time${where}, ${when(like.until ? best.day.slice(0, 7) : best.day)}: ` : '';
     const by = best.kind === 'chat' ? `${best.by ?? 'I'} wrote ` : '';
     return { day: best.day, short: `${year}${by}“${inFew(best.text, FITS - year.length - by.length)}”`, whole: `${year}${by}“${best.text}”` };
   }
-  const like = date.kind === 'plan' || date.kind === 'calendar' ? all[0] : null;
   if (like) {
-    const { place = null } = like as Partial<{ place: string | null }>;
-    const words = `Last time${place ? ` in ${place}` : ''}: ${like.until ? span(like.day, like.until) : when(like.day)}`;
+    const words = `Last time${where}: ${like.until ? span(like.day, like.until) : when(like.day)}`;
     return { day: like.day, short: words, whole: words };
   }
   if (!again) return null;
@@ -487,14 +494,17 @@ export function memoryOf(known: KnownThen, date: Sure, used: string[] = []): Mem
 /** What is told first of a page: the day something began has its line before a birthday that has the same one. */
 const ORDER: Sure['kind'][] = ['since', 'friend', 'trip', 'work', 'home', 'yearly', 'birthday', 'plan', 'calendar', 'days'];
 
-/** The line of every row of a page, by the date's key, nothing said twice. The nearest years first within each kind. */
-export function memories(known: KnownThen, dates: Sure[]): Map<string, Memory> {
+/** The lines of a page, nothing said twice: `top` for the date that stands above all others, and `rows` for every row by the
+ * date's key. The row of that date gets another line, when there is one. */
+export type Memories = { top: Memory | null; rows: Map<string, Memory> };
+export function memories(known: KnownThen, dates: Sure[], first: Sure | null = null): Memories {
   const used: string[] = [];
-  const out = new Map<string, Memory>();
+  const top = first && memoryOf(known, first, used);
+  const rows = new Map<string, Memory>();
   const at = ({ day, month }: Sure) => day ?? month ?? '';
   for (const date of [...dates].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || b.weight - a.weight || (at(a) < at(b) ? -1 : 1))) {
     const memory = memoryOf(known, date, used);
-    if (memory) out.set(date.key, memory);
+    if (memory && memory.whole !== top?.whole) rows.set(date.key, memory);
   }
-  return out;
+  return { top, rows };
 }

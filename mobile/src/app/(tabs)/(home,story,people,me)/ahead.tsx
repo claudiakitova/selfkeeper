@@ -11,7 +11,7 @@ import { View } from 'react-native';
 import { bornYear, fileNotes } from '../../../core/about.ts';
 import { byMonth, countdown, onDay, sureDates, untilWords, yearComing, type Sure } from '../../../core/coming.ts';
 import { count, MONTH_NAMES } from '../../../core/dates.ts';
-import { memories, timesBefore, type KnownThen, type Memory } from '../../../core/lasttime.ts';
+import { memories, timesBefore, type KnownThen, type Memories } from '../../../core/lasttime.ts';
 import { goTo } from '../../../ui/go';
 import { Avatar, Button, Card, IconTile, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
@@ -28,24 +28,24 @@ export default function MyYear() {
   const [chosen, setChosen] = useState<string | null>(null);
   const year = chosen ?? (asked && years.includes(asked) ? asked : yearComing(today));
   const born = useMemo(() => bornYear(mine, [...notes, ...fileNotes(files)]), [mine, notes, files]);
-  const [found, setFound] = useState<{ for: string; dates: Sure[]; memories: Map<string, Memory> } | null>(null);
+  const [found, setFound] = useState<{ for: string; dates: Sure[]; then: Memories } | null>(null);
   const events = source === 'sample' ? undefined : phone.ahead;
   const known = useMemo((): KnownThen | null => life && { life, files, mine, today, ends, homes, events, placeOf: (id) => photos.get(id)?.place }, [life, files, mine, today, ends, homes, events, photos]);
   useEffect(() => {
     if (!known) return undefined;
     const wait = setTimeout(() => {
       const dates = sureDates(known, `${year}-01-01`, `${year}-12-31`, born);
-      setFound({ for: year, dates, memories: memories(known, dates) });
+      setFound({ for: year, dates, then: memories(known, dates, countdown(dates, today)?.date ?? null) });
     }, 0);
     return () => clearTimeout(wait);
-  }, [known, year, born]);
+  }, [known, year, born, today]);
   const title = <Stack.Screen options={{ title: `My ${year}` }} />;
   if (!known || !found) return <>{title}<Loading /></>;
   const dates = found.for === year ? found.dates : [];
   const next = countdown(dates, today);
   const soon = next && (next.days === 1 ? 'Tomorrow' : count(next.days, 'day'));
   const what = next && (next.days === 1 ? next.date.text : untilWords(next.date));
-  const then = next && found.memories.get(next.date.key);
+  const then = next && found.then.top;
   const plan = () => goTo({ pathname: '/note', params: { date: year === years[0] ? today : year } });
   return (
     <Screen padTop={false}>
@@ -77,7 +77,7 @@ export default function MyYear() {
         return (
           <View key={`${year} ${month ?? ''}`} style={{ gap: 10 }}>
             <Section>{month ? name : `Some time in ${year}`}</Section>
-            <Dates dates={some} year={year} name={name} memories={found.memories} before={(date) => timesBefore(known, date)} />
+            <Dates dates={some} year={year} name={name} memories={found.then.rows} before={(date) => timesBefore(known, date)} />
           </View>
         );
       })}
