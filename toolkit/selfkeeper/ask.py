@@ -206,7 +206,8 @@ so not no yes if into over out up down all some more most much many can could wo
 nowadays
 я мне меня мой моя моё мои ты вы он она оно мы они что когда где кто как почему зачем и или но в во на с со по о об к ко у за из
 от до для это этот эта эти был была было были ли же не да бы то куда себя какой какая какое какие каком какую каких какого
-сейчас теперь год году года годы годах годом лет делала делал делали делать делаю сделала сделал""".split())
+сейчас теперь год году года годы годах годом лет делала делал делали делать делаю сделала сделал
+каким какими каков какова каково каковы про""".split())
 SAME = {"met": "meet", "went": "go", "gone": "go", "bought": "buy", "began": "begin", "got": "get", "left": "leave", "saw": "see",
         "seen": "see", "took": "take", "wrote": "write", "read": "read", "ate": "eat", "ran": "run", "flew": "fly", "made": "make"}
 MONTHS = {name: number for number, names in enumerate(
@@ -316,6 +317,11 @@ HINT_PHRASES = [(re.compile(pattern), kinds) for pattern, kinds in (
 HOW_MANY_TIMES = re.compile(r"\bhow\s+(?:many\s+times|often)\b")
 HOW_MANY_TIMES_RU = re.compile(r"(?<!\w)(?:сколько\s+раз|как\s+часто)(?!\w)")
 RIGHT_NOW = re.compile(r"\bright\s+now\b")
+# "What was 2019 like", "what did it look like": "like" only asks how something was, so it isn't searched, or it would find
+# any line with the word in it. "What does Leo like" keeps it.
+WHAT_LIKE = re.compile(r"\b(what(?:['’]?s|\s+(?:is|was|were|are))\b(?:(?!\blike\b).)*?|"
+                       r"what\s+(?:did|does|do|will|would)\b(?:(?!\blike\b).)*?(?=\s+(?:look|be)\s+like\b))"
+                       r"(?:\s+(?:look|looked|looking|be|been))?\s+like\b")
 HINT_ALONE = 1.0  # a record of a hinted kind with none of the question's words: as much as a record that only has its date
 HINT_LIFT = 2.0   # a record of a hinted kind that has the question's words counts twice
 ECHO = 0.5        # a record whose whole text is one of the question's words counts half
@@ -362,7 +368,7 @@ def hints(text):
     """The kinds of record a question's everyday words point to, and the question without the phrases that said so.
     "Where did I go on vacation" points to trips, "who did I talk to" to people and messages (HINTS, HINT_PHRASES)."""
     kinds = set()
-    text = RIGHT_NOW.sub(" now ", HOW_MANY_TIMES_RU.sub(" сколько ", HOW_MANY_TIMES.sub(" how many ", text)))
+    text = RIGHT_NOW.sub(" now ", HOW_MANY_TIMES_RU.sub(" сколько ", HOW_MANY_TIMES.sub(" how many ", WHAT_LIKE.sub(r"\1", text))))
     for pattern, said in HINT_PHRASES:
         if pattern.search(text):
             kinds.update(said)

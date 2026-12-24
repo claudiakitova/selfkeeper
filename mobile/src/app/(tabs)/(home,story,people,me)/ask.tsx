@@ -23,7 +23,7 @@ import { answer, examples, goneSaid, type Entry } from '../../../core/ask.ts';
 import { guessingDay } from '../../../core/ahead.ts';
 import { firstAnswer, lifeToAsk } from '../../../core/asked.ts';
 import { asksForgotten, type Told } from '../../../core/known.ts';
-import { futureQuestion } from '../../../core/future.ts';
+import { afterGuess, futureQuestion } from '../../../core/future.ts';
 import { lively } from '../../../core/lively.ts';
 import { myName } from '../../../core/me.ts';
 import { marksOf } from '../../../core/mywords.ts';
@@ -313,9 +313,10 @@ export default function Ask() {
   const more = useMemo(() => {
     const first = lastAsked?.reply;
     if (lastAsked && first?.kind === 'answer' && asksForgotten(lastAsked.question)) return [lastAsked.question]; // another one
+    if (lastAsked && first?.kind === 'answer' && first.from === 'guess' && leadLife?.guessed) return afterGuess(lastAsked.question, leadLife.guessed(), today, asked.map((one) => one.question));
     if (!lastAsked || first?.kind === 'held' || first?.kind === 'help' || first?.kind === 'unknown' || (first?.kind === 'answer' && first.sure)) return [];
     return followUps(found, lastAsked, marks);
-  }, [found, lastAsked, marks]);
+  }, [found, lastAsked, marks, leadLife, today, asked]);
   // the screen is named for what the box does now
   const mode = drafting ? (writeFirst && !said.length ? 'first' : 'reply') : 'ask';
   const words = boxWords({ mode, writes: status === 'ready', person, drafted: said.length, asked: asked.length, listening });

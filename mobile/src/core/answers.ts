@@ -7,14 +7,14 @@
 //     my first, last, longest or shortest trip  whether I sleep or walk less than before
 //     how many trips, countries, books, posts   which year had the most photos, trips, posts or messages
 //     how many messages with someone            two times side by side ("this year with last year")
-//     when I first or last wrote with someone
+//     when I first or last wrote with someone   what a year, a season or a month was like
 //
 // ask.ts (summary) reads the question, its times, its people and its words, and calls summarize here; this file only
 // does the arithmetic, so it doesn't need the search, and ask.ts can import it without a loop. A question asked in
 // Russian gets its sentence in Russian, from the same shapes said in Russian words (SHAPES_RU).
 
 import type { Entry, Time } from './ask.ts';
-import { count, joined, SHORT, thousands, when } from './dates.ts';
+import { count, joined, MONTH_NAMES, SHORT, thousands, when } from './dates.ts';
 import { casefold } from './text.ts';
 import { birthdaysIn, byTrust, family, maybeBirthday, type Found } from './birthdays.ts';
 import { bestAndLowest, daysByMood, moodSaid, moodsOf, moodsWithin, together, type Moods } from './moods.ts';
@@ -68,7 +68,8 @@ export type Reading = {
 
 /** One or two sentences, and the records behind them, the most telling first. */
 /** `alone`: the sentence says my records don't know, and no records are shown under it. */
-export type Summary = { text: string; records: Entry[]; alone?: boolean; about?: string };
+/** `whole` (phone-only): it says what a whole time was like, so no line of mine with a word of the question leads instead. */
+export type Summary = { text: string; records: Entry[]; alone?: boolean; about?: string; whole?: boolean };
 
 const TOP_PEOPLE = 6; // a monthly "messages" line names at most this many people (ask.ts: records)
 const WORD = /[\p{L}\p{N}]+/gu;
@@ -2134,8 +2135,94 @@ const onThisDay: Shape = (found, reading) => {
   return { text: chat ? `On this day in ${year} I wrote to ${chat[1]}: “${chat[3]}”` : `On this day in ${year}: ${top.text}`, records: lines.slice(0, 5) };
 };
 
+// ---------- a whole time: what a year, a season or a month was like ----------
+
+/** Words a question about a whole time may have besides the time. */
+const WHOLE = 'look looks looked sum summed summary summarize summarise recap review overview wrap wrapped life describe remind know story whole far turn turned treat treated please'.split(' ');
+const WHOLE_RU = ['прош', 'проход', 'расскаж', 'покаж', 'опиш', 'напомн', 'итог', 'сводк', 'подвед', 'обзор', 'жизн', 'сложил', 'весь', 'цел'];
+const WHOLE_ASKED =
+  "\\bwhat(?:['’]?s|\\s+(?:is|was|were|did|does|do|has|had))\\b.*\\blike\\b|\\bhow(?:['’]?s|\\s+(?:is|was|were|did|does|has|had))\\b(?!\\s+i\\b)|" +
+  '\\b(?:tell|show|give|remind)\\s+me\\b|\\bdescribe\\b|\\b(?:sum(?:med)?\\s+up|summary|summari[sz]e|recap|review|overview|wrap\\s+up|wrapped)\\b';
+const WHOLE_ASKED_RU = `${RB}(?:как(?:им|ой|ая|ое|ими)\\s+(?:${L}+\\s+)?(?:был[аои]?|оказал${L}*)|каков${L}*|как\\s+(?:${L}+\\s+)?(?:прош|проход|сложил)|расскаж|покаж|опиш|напомн|итог|сводк|подвед|обзор)`;
+/** A question with none of these is only a time: "2026", "my 2026", "summer 2022", "мой 2019 год". */
+const SAYS_MORE = '\\b(?:what|how|who|whom|whose|when|where|why|which|did|do|does|was|were|am|is|are|have|has|had|will|would|can|could|should|i|we|you|he|she|they)\\b';
+const SAYS_MORE_RU = `${RB}(?:что|кто|кого|кому|кем|где|куда|когда|почему|зачем|сколько|как${L}*|был[аои]?|буд${L}+|я|мы|ты|вы|он|она|они|ли)(?!${L})`;
+const MY_YEAR = `\\b(?:my|the|this)\\s+(?:past\\s+|whole\\s+)?year\\b|${RB}год(?:а|у|ом)?(?!${L})`;
+const MONTH_OR_SEASON =
+  '\\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|winter|spring|summer|fall|autumn|months?)\\b|' +
+  `${RB}(?:январ|феврал|март|апрел|ма[йея](?!${L})|июн|июл|август|сентябр|октябр|ноябр|декабр|зим|весн|лет[оаеу]м?(?!${L})|осен|месяц)`;
+const A_DAY = `\\b\\d{1,2}(?:st|nd|rd|th)?\\b|\\b(?:days?|weeks?|weekend|morning|evening|night)\\b|${RB}(?:дн|день|недел|выходн|утр|вечер|ноч)`;
+
+/** What a year, a season or a month was like ("what was my 2026 like", "how was last summer", "my year in review",
+ * "2019"; answers.py: whole_time): where I lived, my trips, and who I wrote with most, or how many photos I took when I
+ * wrote with no one. My own lines from then come first behind it. "My year" is this one, and in January and February the
+ * one before. Phone-only: a time I handle with care gives it nothing unless the question names that time. */
+const wholeTime: Shape = (found, reading) => {
+  const asked = reading.asked ?? reading.text;
+  const russian = Boolean(reading.russian);
+  if (reading.people.length || !onlyKinds(reading, ['trip'])) return null;
+  // "how did 2026 go" is about the year, "how was my trip in 2025" isn't
+  if (reading.kinds.length && (russian || has('\\b(?:trips?|travel\\w*|vacations?|holidays?|visit\\w*|fl[ey]w?|flights?|abroad)\\b', asked))) return null;
+  if ((russian ? leftoverRu(reading, WHOLE_RU) : leftover(reading, WHOLE)).length) return null;
+  if (russian ? !hasR(WHOLE_ASKED_RU, asked) && hasR(SAYS_MORE_RU, asked) : !has(WHOLE_ASKED, asked) && has(SAYS_MORE, asked)) return null;
+  let time = inTime(reading, found);
+  if (time === false) return null;
+  if (time === null) {
+    if (!has(MY_YEAR, asked)) return null;
+    const year = Math.floor(reading.today / 12) - (reading.today % 12 < 2 ? 1 : 0);
+    time = [String(year), year * 12, year * 12 + 11];
+  }
+  const [label, first, last] = time;
+  const yearLong = first % 12 === 0 && last === first + 11;
+  if (!yearLong && (has(A_DAY, asked) || !has(MONTH_OR_SEASON, asked))) return null; // a day, a week or a holiday
+  const open = found.filter((entry) => !reading.hidden?.(entry));
+  const lived: [string, Entry][] = [];
+  for (const entry of found) {
+    const said = entry.kind === 'home' ? HOME.exec(entry.text) : null;
+    if (said && (monthFrom(said[2]) as number) <= last && (monthFrom(said[3]) as number) >= first) lived.push([said[1], entry]);
+  }
+  const went = trips(open).filter((trip) => inside(trip.entry, first, last));
+  const counted = countsOfPeople(open, time);
+  const chosen = counted ? chosenPeople(counted.low, counted.high, true) : [];
+  const taken = open.filter((entry) => entry.kind === 'photos' && overlaps(entry, first, last));
+  const photos = taken.some((entry) => !inside(entry, first, last))
+    ? 0
+    : taken.reduce((all, entry) => all + number((PHOTOS.exec(entry.text) ?? PHOTOS_YEAR.exec(entry.text))?.[1] ?? '0'), 0);
+  if (!went.length && !chosen.length && !photos) return null;
+  let mine = open.filter((entry) => inside(entry, first, last) && (MY_WORDS.includes(entry.kind) || entry.kind === 'my line'));
+  const written = mine.filter((entry) => ['my note', 'my line', 'diary'].includes(entry.kind));
+  if (written.length) mine = written;
+  mine = [...mine].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+  if (mine.length > 3) mine = [mine[0], mine[Math.floor(mine.length / 2)], mine[mine.length - 1]]; // one from the beginning, the middle and the end
+  const records = [...mine, ...went.map((trip) => trip.entry), ...lived.map(([, entry]) => entry), ...(chosen.length && counted ? counted.backing(chosen) : taken)];
+  const homes = [...new Set(lived.map(([place]) => place))];
+  const longest = went.length > 3 ? went.reduce((a, b) => (b.days > a.days ? b : a)) : null;
+  const month = (trip: Trip) => monthsOf(trip.entry.day)[0] % 12;
+  if (russian) {
+    const parts: string[] = [];
+    if (homes.length) parts.push(`мой дом был ${ru.inWords(homes.map((place) => ru.placeIn(place) ?? `в ${ru.placeRu(place)}`))}`);
+    const said = (trip: Trip) => `${ru.inWords(trip.places.map(ru.placeRu))}${first === last ? '' : ` (${ru.MONTHS[month(trip)]})`}`;
+    if (longest) parts.push(`${plenty(went.length, 'поездка', 'поездки', 'поездок')}, самая долгая: ${said(longest)}`);
+    else if (went.length) parts.push(`${went.length === 1 ? 'поездка' : 'поездки'}: ${ru.inWords(went.map(said))}`);
+    if (chosen.length) {
+      const withWhom = chosen.every(ru.declines);
+      parts.push(`больше всего ${withWhom ? 'переписки с ' : 'сообщений: '}${ru.inWords(chosen.map((name) => ru.personRu(name, withWhom ? 2 : 0)))}`);
+    } else if (photos) parts.push(plenty(photos, 'фотография', 'фотографии', 'фотографий'));
+    return { text: [`${opening(time, parts[0])}.`, ...parts.slice(1).map((part) => `${capital(part)}.`)].join(' '), records, whole: true };
+  }
+  const did = homes.length ? [`lived in ${joined(homes)}`] : [];
+  if (photos && !chosen.length) did.push(`took ${count(photos, 'photo')}`);
+  const said = (trip: Trip) => `to ${joined(trip.places)}${first === last ? '' : ` in ${MONTH_NAMES[month(trip)]}`}`;
+  if (longest) did.push(`went on ${count(went.length, 'trip')}, the longest ${said(longest)}`);
+  else if (went.length) did.push(`went ${joined(went.map(said))}`);
+  const when_ = `${capital(during(label))}${last > reading.today ? ' so far' : ''}`;
+  const sentences = did.length ? [`${when_} I ${joined(did)}.`] : [];
+  if (chosen.length) sentences.push(`${did.length ? '' : `${when_} `}I wrote most with ${joined(chosen)}.`);
+  return { text: sentences.join(' '), records, whole: true };
+};
+
 const EITHER: Shape[] = [toldOnly, lastSaw, bestFriend, work, whichMonth, bestMonth, moodInMonth, onThisDay, newestShape, birthday, whereFrom, lostTouch, whyMoved, howIs, homesShape, coverage, latestOfKind, moodAt, music, photosInPlace,
-  compareKind, averages, whereTrips, atPlace, howManyPeople];
+  compareKind, averages, whereTrips, atPlace, howManyPeople, wholeTime];
 
 const SHAPES: Shape[] = [...EITHER, compare, whichYear, who, withPerson, firstOrLast, tripShape, howMany, mood, trend, whenNote];
 

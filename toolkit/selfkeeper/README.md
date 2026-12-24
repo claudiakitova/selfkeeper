@@ -192,6 +192,8 @@ Ask also reads what you wrote in your chats: each reply of yours with the messag
 
 A question that asks why ("Why did I leave Studio Kran?", "Почему я ушла?") also finds what you wrote in the month before and after the best match: your notes, diary, posts, comments, searches and moods, even when they don't use the question's words. A model is told to give only the reasons those records state.
 
+Some questions get a sentence first, counted from the records under it: "Who did I write to most in 2022?", "How many countries have I been to?", "What was my 2025 like?" (where you lived, where you went and who you wrote with most).
+
 ### A model on your own computer
 
 Install [Ollama](https://ollama.com), get a model (`ollama pull gemma3`), and add `--ollama` with the model's name:

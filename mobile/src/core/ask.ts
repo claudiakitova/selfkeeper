@@ -166,7 +166,8 @@ so not no yes if into over out up down all some more most much many can could wo
 nowadays
 я мне меня мой моя моё мои ты вы он она оно мы они что когда где кто как почему зачем и или но в во на с со по о об к ко у за из
 от до для это этот эта эти был была было были ли же не да бы то куда себя какой какая какое какие каком какую каких какого
-сейчас теперь год году года годы годах годом лет делала делал делали делать делаю сделала сделал`.split(/\s+/),
+сейчас теперь год году года годы годах годом лет делала делал делали делать делаю сделала сделал
+каким какими каков какова каково каковы про`.split(/\s+/),
 );
 /** Irregular English verbs, read as their base form. A Map, so a word like "constructor" is only a word. */
 const SAME = new Map(
@@ -319,6 +320,14 @@ const HINT_PHRASES: [RegExp, string[]][] = [
 const HOW_MANY_TIMES = new RegExp(`${B}how\\s+(?:many\\s+times|often)${E}`, 'gu');
 const HOW_MANY_TIMES_RU = new RegExp(`(?<!${W})(?:сколько\\s+раз|как\\s+часто)(?!${W})`, 'gu');
 const RIGHT_NOW = new RegExp(`${B}right\\s+now${E}`, 'gu');
+/** "What was 2019 like", "what did it look like": "like" only asks how something was, so it isn't searched, or it would
+ * find any line with the word in it (ask.py: WHAT_LIKE). "What does Leo like" keeps it. */
+const WHAT_LIKE = new RegExp(
+  `${B}(what(?:['’]?s|\\s+(?:is|was|were|are))${E}(?:(?!${B}like${E}).)*?|` +
+    `what\\s+(?:did|does|do|will|would)${E}(?:(?!${B}like${E}).)*?(?=\\s+(?:look|be)\\s+like${E}))` +
+    `(?:\\s+(?:look|looked|looking|be|been))?\\s+like${E}`,
+  'gu',
+);
 const HINT_ALONE = 1.0; // a record of a hinted kind with none of the question's words: as much as a record that only has its date
 const HINT_LIFT = 2.0; // a record of a hinted kind that has the question's words counts twice
 const ECHO = 0.5; // a record whose whole text is one of the question's words counts half
@@ -373,7 +382,7 @@ export function words(text: string): string[] {
  * (ask.py: hints). `text` is casefolded. */
 function hints(text: string): { kinds: Set<string>; rest: string } {
   const kinds = new Set<string>();
-  text = text.replace(HOW_MANY_TIMES, ' how many ').replace(HOW_MANY_TIMES_RU, ' сколько ').replace(RIGHT_NOW, ' now ');
+  text = text.replace(WHAT_LIKE, '$1').replace(HOW_MANY_TIMES, ' how many ').replace(HOW_MANY_TIMES_RU, ' сколько ').replace(RIGHT_NOW, ' now ');
   for (const [pattern, said] of HINT_PHRASES) {
     pattern.lastIndex = 0;
     if (pattern.test(text)) {
@@ -2230,6 +2239,8 @@ type Shown = {
   about?: string;
   /** with `summary`: how many of `top` are the lines the sentence rests on */
   backed?: number;
+  /** `summary` says what a whole time was like (answers.ts: wholeTime) */
+  whole?: boolean;
   russian?: boolean;
   meant?: [string, string][];
 };
@@ -2274,7 +2285,7 @@ export async function answer(
   const said = summary(found, question, today, marks);
   const { meant } = corrected(found, question, today);
   const russian = inRussian(question);
-  const extra = { ...(said ? { summary: said.text } : {}), ...(said?.about ? { about: said.about } : {}), ...(meant.length ? { meant } : {}), ...(russian ? { russian } : {}) };
+  const extra = { ...(said ? { summary: said.text } : {}), ...(said?.about ? { about: said.about } : {}), ...(said?.whole ? { whole: true } : {}), ...(meant.length ? { meant } : {}), ...(russian ? { russian } : {}) };
   if (said?.alone) return { kind: 'found', records: [], top: [], alone: true, ...extra };
   const shift = instead(found, question, today);
   const then = shift?.then ?? today;

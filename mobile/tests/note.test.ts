@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { noteDate } from '../src/core/dates.ts';
-import { changedDate, dateProblem, draftKey, hasWords, savedWhere, startDate, withDraft, withoutDraft, type NoteDraft } from '../src/core/note.ts';
+import { changedDate, dateProblem, draftKey, hasWords, noteWords, savedWhere, startDate, withDraft, withoutDraft, type NoteDraft } from '../src/core/note.ts';
 
 const blank: NoteDraft = { year: '2026', month: '', day: '', title: '', text: '' };
 
@@ -46,6 +46,12 @@ test('a plan can be up to the end of next year; a note further ahead or long ago
   assert.equal(check('2099', '1', '1'), 'That is too far ahead. A plan can be up to the end of 2027.');
   assert.equal(check('1874', '5'), null, 'my family before me');
   assert.equal(check('1019'), 'That is before 1700. Check the year.');
+});
+
+test('a day still to come is asked for as a plan, any other as what happened', () => {
+  for (const date of ['2026-12-24', '2027', '2027-06']) assert.equal(noteWords(date, '2026-12-23').what, 'What I plan', date);
+  for (const date of ['2026-12-23', '2026-12', '2026', '2019-04', null]) assert.equal(noteWords(date, '2026-12-23').what, 'What happened', String(date));
+  assert.equal(noteWords('2027-01', '2026-12-23').saved(savedWhere('2027-01')), 'My plan is in January 2027.');
 });
 
 test('a new note starts today; another year or month never keeps the rest of today', () => {

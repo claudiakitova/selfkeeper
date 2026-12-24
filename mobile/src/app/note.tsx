@@ -11,7 +11,7 @@ import { AccessibilityInfo, Alert, KeyboardAvoidingView, Platform, StyleSheet, T
 
 import { monthTitle, noteDate, SHORT } from '../core/dates.ts';
 import { findNote, noteKey } from '../core/life.ts';
-import { changedDate, dateProblem, draftKey, hasWords, savedWhere, startDate, withDraft, withoutDraft, type NoteDraft, type NoteDrafts } from '../core/note.ts';
+import { changedDate, dateProblem, draftKey, hasWords, noteWords, savedWhere, startDate, withDraft, withoutDraft, type NoteDraft, type NoteDrafts } from '../core/note.ts';
 import { forgotten, load, save } from '../data/store';
 import { goTo } from '../ui/go';
 import { Button, Icon, Screen, T } from '../ui/kit';
@@ -129,9 +129,11 @@ export default function NoteEditor() {
 
   const field = [styles.field, { backgroundColor: c.field, borderWidth: 1, borderColor: c.soft, color: c.ink }];
 
+  // a day still to come makes it a plan; while the date is being typed, the one it was opened with counts
+  const say = noteWords(noteDate(year, month, day) ?? existing?.date ?? params.date ?? null, today);
   const done = () => {
     const date = noteDate(year, month, day);
-    if (!title.trim()) return setProblem({ at: 'title', words: 'Write what happened, in a few words.' });
+    if (!title.trim()) return setProblem({ at: 'title', words: say.missing });
     const wrong = dateProblem(year, month, day, Boolean(date), today);
     if (wrong || !date) return setProblem({ at: 'date', words: wrong ?? '' });
     closed.current = true;
@@ -184,7 +186,7 @@ export default function NoteEditor() {
       <Screen padTop={false}>
         <Stack.Screen options={{ title: 'Saved' }} />
         <Done words="Saved" />
-        <T soft>{`My note is in ${saved}.`}</T>
+        <T soft>{say.saved(saved)}</T>
         <Button title="Done" kind="plain" onPress={close} />
       </Screen>
     );
@@ -192,10 +194,10 @@ export default function NoteEditor() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Stack.Screen options={{ title: existing ? 'Change a note' : 'A note of my own' }} />
+      <Stack.Screen options={{ title: existing ? 'Change a note' : say.screen }} />
       <Screen padTop={false}>
         <T kind="small" soft>
-          What happened, in my words: a move, a job, a person, a birth, a loss. My notes come first in each month.
+          {say.about}
         </T>
         {kept ? (
           <View style={[styles.kept, { backgroundColor: c.note }]}>
@@ -206,16 +208,16 @@ export default function NoteEditor() {
           </View>
         ) : null}
         <View accessible accessibilityRole="header">
-          <T kind="subheading">What happened</T>
+          <T kind="subheading">{say.what}</T>
         </View>
         <TextInput
           style={field}
           value={title}
           onChangeText={(words) => (setTitle(words), setProblem(null))}
-          placeholder="A few words, like: Met Leo"
+          placeholder={say.like}
           placeholderTextColor={c.soft}
           returnKeyType="next"
-          accessibilityLabel="What happened"
+          accessibilityLabel={say.what}
         />
         <Problem words={problem?.at === 'title' ? problem.words : ''} />
         <TextInput

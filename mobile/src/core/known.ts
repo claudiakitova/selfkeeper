@@ -143,7 +143,7 @@ const dayRu = (day: string) => ru.date(when(day));
 
 /** The year I was born, when I said it: in my answer to "Where was I born?", in a line about me, or in a note whose
  * title says it (about.ts: bornYear reads the first and the last the same way). */
-function myBirthYear(life: LeadLife): string | null {
+export function myBirthYear(life: LeadLife): string | null {
   if (life.me?.born) return life.me.born;
   for (const [, words] of saidUnder(life.mine, 'about:')) {
     const told = /(?:\bborn|родил(?:ась|ся))\P{N}{0,40}(1[89]\d\d|20\d\d)(?!\d)/iu.exec(words);
@@ -357,7 +357,7 @@ export function forgotten(life: LeadLife, marks: Marks, own: Entry[]): Entry | n
   const end = told.length ? told[told.length - 1].day : '';
   const before = `${Number(end.slice(0, 4)) - FORGET_YEARS}${end.slice(4)}`;
   const away = [...marks.gone.keys(), ...marks.quiet].map((name) => name.split(' ')[0].toLowerCase());
-  const heard = life.told;
+  const heard = life.told; // the guesses told (future.ts: oneGuess) are in it too, under keys of their own
   const key = (entry: Entry) => `${entry.day} ${entry.text.length}`;
   const fine = (entry: Entry) => {
     if (heard?.lines.has(key(entry))) return false;
@@ -383,9 +383,11 @@ export function forgotten(life: LeadLife, marks: Marks, own: Entry[]): Entry | n
   const pick = (small.length >= 5 ? small : from(told, 1))[0] ?? null;
   if (!heard) return pick;
   if (pick) heard.lines.add(key(pick));
-  else if (heard.lines.size) {
-    heard.lines.clear(); // all of them were told: from the start again
-    return forgotten(life, marks, own);
+  else {
+    // all of them were told: from the start again
+    const mine = [...heard.lines].filter((line) => !line.startsWith('ahead '));
+    for (const line of mine) heard.lines.delete(line);
+    if (mine.length) return forgotten(life, marks, own);
   }
   return pick;
 }

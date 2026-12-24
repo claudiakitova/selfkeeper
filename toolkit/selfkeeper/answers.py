@@ -6,7 +6,7 @@ whose numbers the records don't hold, gets no summary, and Ask shows the matchin
     my first, last, longest or shortest trip  whether I sleep or walk less than before
     how many trips, countries, books, posts   which year had the most photos, trips, posts or messages
     how many messages with someone            two times side by side ("this year with last year")
-    when I first or last wrote with someone
+    when I first or last wrote with someone   what a year, a season or a month was like
 
 ask.summary reads the question (its times, its people, its words) and calls summarize here; this module only does the
 arithmetic, so it doesn't need the search. A question asked in Russian gets its sentence in Russian, from the same
@@ -2214,8 +2214,117 @@ def on_this_day(found, reading):
     return (f"On this day in {year} I wrote to {chat.group(1)}: “{chat.group(3)}”" if chat else f"On this day in {year}: {top['text']}"), lines[:5]
 
 
+# ---------- a whole time: what a year, a season or a month was like ----------
+
+# Words a question about a whole time may have besides the time.
+WHOLE = {"look", "looks", "looked", "sum", "summed", "summary", "summarize", "summarise", "recap", "review", "overview", "wrap", "wrapped",
+         "life", "describe", "remind", "know", "story", "whole", "far", "turn", "turned", "treat", "treated", "please"}
+WHOLE_RU = ("прош", "проход", "расскаж", "покаж", "опиш", "напомн", "итог", "сводк", "подвед", "обзор", "жизн", "сложил", "весь", "цел")
+WHOLE_ASKED = re.compile(r"\bwhat(?:['’]?s|\s+(?:is|was|were|did|does|do|has|had))\b.*\blike\b|"
+                         r"\bhow(?:['’]?s|\s+(?:is|was|were|did|does|has|had))\b(?!\s+i\b)|"
+                         r"\b(?:tell|show|give|remind)\s+me\b|\bdescribe\b|"
+                         r"\b(?:sum(?:med)?\s+up|summary|summari[sz]e|recap|review|overview|wrap\s+up|wrapped)\b")
+WHOLE_ASKED_RU = re.compile(r"(?<!\w)(?:как(?:им|ой|ая|ое|ими)\s+(?:\w+\s+)?(?:был[аои]?|оказал\w*)|каков\w*|как\s+(?:\w+\s+)?(?:прош|проход|сложил)|"
+                            r"расскаж|покаж|опиш|напомн|итог|сводк|подвед|обзор)")
+# A question with none of these is only a time: "2026", "my 2026", "summer 2022", "мой 2019 год".
+SAYS_MORE = re.compile(r"\b(?:what|how|who|whom|whose|when|where|why|which|did|do|does|was|were|am|is|are|have|has|had|will|would|can|could|"
+                       r"should|i|we|you|he|she|they)\b")
+SAYS_MORE_RU = re.compile(r"(?<!\w)(?:что|кто|кого|кому|кем|где|куда|когда|почему|зачем|сколько|как\w*|был[аои]?|буд\w+|я|мы|ты|вы|он|она|они|ли)(?!\w)")
+MY_YEAR = re.compile(r"\b(?:my|the|this)\s+(?:past\s+|whole\s+)?year\b|(?<!\w)год(?:а|у|ом)?(?!\w)")
+MONTH_OR_SEASON = re.compile(r"\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|"
+                             r"nov(?:ember)?|dec(?:ember)?|winter|spring|summer|fall|autumn|months?)\b|"
+                             r"(?<!\w)(?:январ|феврал|март|апрел|ма[йея](?!\w)|июн|июл|август|сентябр|октябр|ноябр|декабр|зим|весн|лет[оаеу]м?(?!\w)|осен|месяц)")
+A_DAY = re.compile(r"\b\d{1,2}(?:st|nd|rd|th)?\b|\b(?:days?|weeks?|weekend|morning|evening|night)\b|(?<!\w)(?:дн|день|недел|выходн|утр|вечер|ноч)")
+
+
+def whole_time(found, reading):
+    """What a year, a season or a month was like ("what was my 2026 like", "how was last summer", "my year in review",
+    "2019"): where I lived, my trips, and who I wrote with most, or how many photos I took when I wrote with no one. My
+    own lines from then come first behind it. "My year" is this one, and in January and February the one before."""
+    asked, russian = reading.get("asked", reading["text"]), reading.get("russian")
+    if reading["people"] or set(reading["kinds"]) - {"trip"}:
+        return None
+    if reading["kinds"] and (re.search(r"\b(?:trips?|travel\w*|vacations?|holidays?|visit\w*|fl[ey]w?|flights?|abroad)\b", asked) or russian):
+        return None  # "how did 2026 go" is about the year, "how was my trip in 2025" isn't
+    if leftover_ru(reading, WHOLE_RU) if russian else leftover(reading, WHOLE):
+        return None
+    if russian:
+        if not WHOLE_ASKED_RU.search(asked) and SAYS_MORE_RU.search(asked):
+            return None
+    elif not WHOLE_ASKED.search(asked) and SAYS_MORE.search(asked):
+        return None
+    time = in_time(reading, found)
+    if time is False:
+        return None
+    if time is None:
+        if not MY_YEAR.search(asked):
+            return None
+        year = reading["today"] // 12 - (reading["today"] % 12 < 2)
+        time = (str(year), year * 12, year * 12 + 11)
+    label, first, last = time
+    year_long = first % 12 == 0 and last == first + 11
+    if not year_long and (A_DAY.search(asked) or not MONTH_OR_SEASON.search(asked)):
+        return None  # a day, a week or a holiday
+    lived = []
+    for record in found:
+        said = record["kind"] == "home" and HOME.match(record["text"])
+        if said and month_from(said.group(2)) <= last and month_from(said.group(3)) >= first:
+            lived.append((said.group(1), record))
+    went = [trip for trip in trips(found) if inside(trip["record"], first, last)]
+    counted = counts_of_people(found, time)
+    chosen, wrote = [], []
+    if counted:
+        low, high, backing = counted
+        chosen = chosen_people(low, high, True)
+        wrote = backing(chosen) if chosen else []
+    taken = [record for record in found if record["kind"] == "photos" and overlaps(record, first, last)]
+    photos = 0 if any(not inside(record, first, last) for record in taken) else \
+        sum(number(said.group(1)) for said in (PHOTOS.match(record["text"]) or PHOTOS_YEAR.match(record["text"]) for record in taken) if said)
+    if not (went or chosen or photos):
+        return None
+    mine = [record for record in found if inside(record, first, last) and record["kind"] in MY_WORDS + ("my line",)]
+    mine = [record for record in mine if record["kind"] in ("my note", "my line", "diary")] or mine
+    mine.sort(key=lambda record: record["day"])
+    if len(mine) > 3:  # one from the beginning, the middle and the end
+        mine = [mine[0], mine[len(mine) // 2], mine[-1]]
+    records = mine + [trip["record"] for trip in went] + [record for _, record in lived] + (wrote or taken)
+    homes_ = list(dict.fromkeys(place for place, _ in lived))
+    longest = max(went, key=lambda trip: trip["days"]) if len(went) > 3 else None
+    month = lambda trip, names: names[months_of(trip["record"]["day"])[0] % 12]  # noqa: E731
+    if russian:
+        parts_ = []
+        if homes_:
+            parts_.append(f"мой дом был {ru.in_words([ru.place_in(place) or f'в {ru.place_ru(place)}' for place in homes_])}")
+        said_ru = lambda trip: ru.in_words([ru.place_ru(place) for place in trip["places"]]) + (  # noqa: E731
+            "" if first == last else f" ({month(trip, ru.MONTHS)})")
+        if longest:
+            parts_.append(f"{many(len(went), 'поездка', 'поездки', 'поездок')}, самая долгая: {said_ru(longest)}")
+        elif went:
+            parts_.append(f"{'поездка' if len(went) == 1 else 'поездки'}: {ru.in_words([said_ru(trip) for trip in went])}")
+        if chosen:
+            with_whom = all(ru.declines(name) for name in chosen)
+            parts_.append(f"больше всего {'переписки с ' if with_whom else 'сообщений: '}"
+                          f"{ru.in_words([ru.person_ru(name, 2 if with_whom else 0) for name in chosen])}")
+        elif photos:
+            parts_.append(many(photos, "фотография", "фотографии", "фотографий"))
+        return " ".join([opening(time, parts_[0]) + "."] + [f"{capital(part)}." for part in parts_[1:]]), records
+    did = [f"lived in {in_words(homes_)}"] if homes_ else []
+    if photos and not chosen:
+        did.append(f"took {count(photos, 'photo')}")
+    said_en = lambda trip: f"to {in_words(trip['places'])}" + ("" if first == last else f" in {month(trip, MONTH_NAMES)}")  # noqa: E731
+    if longest:
+        did.append(f"went on {count(len(went), 'trip')}, the longest {said_en(longest)}")
+    elif went:
+        did.append(f"went {in_words([said_en(trip) for trip in went])}")
+    so_far = " so far" if last > reading["today"] else ""
+    said = [f"{capital(during(label))}{so_far} I {in_words(did)}."] if did else []
+    if chosen:
+        said.append(f"{'' if did else capital(during(label)) + so_far + ' '}I wrote most with {in_words(chosen)}.")
+    return " ".join(said), records
+
+
 EITHER = (told_only, last_saw, best_friend, work, which_month, best_month, mood_in_month, on_this_day, newest, birthday, where_from, lost_touch, why_moved, how_is, homes, coverage, latest_of_kind, mood_at, music, photos_in_place,
-          compare_kind, averages, where_trips, at_place, how_many_people)
+          compare_kind, averages, where_trips, at_place, how_many_people, whole_time)
 
 
 SHAPES = EITHER + (compare, which_year, who, with_person, first_or_last, trip_shape, how_many, mood, trend, when_note)

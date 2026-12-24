@@ -71,8 +71,9 @@ export type Reply =
    * shows with no date too, so no card about them follows. `fair`: how often
    * such a guess was right before; `open`: the page with the rest of my year ahead. */
   | { kind: 'answer'; say: string; from: From; lines: Entry[]; rest: Entry[]; full?: string; tell?: string; sure?: true; titles?: true; fair?: string; open?: 'ahead' }
-  /** nothing close enough: "I don't know yet", why, and what came close. `tell`: as above. */
-  | { kind: 'unknown'; why: string; rest: Entry[]; tell?: string; sure?: true }
+  /** nothing close enough: "I don't know yet", why, and what came close. `tell`: as above. `plan`: a day or a month with
+   * nothing written down for it yet, to start a note with. */
+  | { kind: 'unknown'; why: string; rest: Entry[]; tell?: string; sure?: true; plan?: string }
   /** words that may mean someone is in danger (danger.ts): how to reach a person now, and nothing beside it. `call` are
    * my people with a number I typed, the ones I chose first; `near` are people I could write to when no one has one */
   | { kind: 'help'; call: { name: string; number: string }[]; near: string[] }
@@ -693,7 +694,7 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
   if (a.summary && a.alone) return { kind: 'unknown', why: a.summary, rest: [], ...(a.about ? { tell: a.about } : {}) };
 
   const backing = a.summary ? a.top.slice(0, a.backed ?? a.top.length) : [];
-  if (own && (!a.summary || offTopic(q, look, backing))) {
+  if (own && (!a.summary || (!a.whole && offTopic(q, look, backing)))) {
     const rest = all.filter((entry) => entry !== own);
     return { kind: 'answer', say: phrase(own, russian), from: fromOf(own.kind), lines: [], rest: show(rest), ...(a.summary ? { full: a.summary } : {}) };
   }

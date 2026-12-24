@@ -272,6 +272,9 @@ QUESTIONS = [
     "when did I last see grandpa", "who is my best friend", "which month did I take the most photos", "where did I work",
     "где я работаю", "what was my best month", "какой был мой самый счастливый месяц", "how many people are in my life",
     "why did I feel so bad in november", "what did I do on this day", "в каком месяце больше всего фото",
+    # what a whole time was like, and "like" that is no word to search for
+    "What was my 2025 like?", "how was last year", "2019", "my 2021 recap", "how was summer 2022", "what was April 2025 like", "my year in review",
+    "tell me about 2023", "what was 2010 like", "how was my trip in 2025", "what was Japan like", "what does Leo like", "Каким был 2019 год?", "итоги 2022",
 ]
 TODAY = "2026-12-13"  # "last summer" and the like are read as of this day, so the fixtures stay the same
 

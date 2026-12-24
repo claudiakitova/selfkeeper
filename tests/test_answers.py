@@ -130,6 +130,46 @@ class Answers(unittest.TestCase):
         self.assertEqual(ask.summary(born, "where was I born", TODAY)["text"], "I was born in Brno in 1990.")
         self.assertEqual(ask.summary(born, "где я родилась", TODAY)["text"], "Место рождения: Brno, 1990.")
 
+    def test_a_whole_time(self):
+        """What a year, a season or a month was like: where I lived, my trips and whom I wrote with most, with my own lines
+        from then first behind it. A day, a holiday, a trip or a person is another question."""
+        said = {
+            "What was my 2025 like?": "In 2025 I lived in Berlin and went to Tokyo and Kyoto in April. I wrote most with Anna Berg, Leo Hart and Grandpa.",
+            "how was last year": "In 2025 I lived in Berlin and went to Tokyo and Kyoto in April. I wrote most with Anna Berg, Leo Hart and Grandpa.",
+            "2019": "In 2019 I lived in Berlin and went to Kraków in October. I wrote most with Anna Berg and Mom.",
+            "what was my life like in 2019": "In 2019 I lived in Berlin and went to Kraków in October. I wrote most with Anna Berg and Mom.",
+            "my 2021 recap": "In 2021 I lived in Berlin and went to Lisbon and Sintra in August. I wrote most with Leo Hart, Grandpa and Anna Berg.",
+            "how was summer 2022": "From June to August 2022 I lived in Berlin and went to Lisbon and Cascais in July. I wrote most with Anna Berg, Leo Hart and Grandpa.",
+            "what was April 2025 like": "In April 2025 I lived in Berlin, took 27 photos and went to Tokyo and Kyoto.",
+            "Каким был 2019 год?": "В 2019 году мой дом был в Берлине. Поездка: Краков (октябрь). Больше всего переписки с Anna Berg и мамой.",
+            "итоги 2022": "В 2022 году мой дом был в Берлине. Поездка: Лиссабон и Кашкайш (июль). Больше всего переписки с Leo Hart, Anna Berg и дедушкой.",
+        }
+        for question, text in said.items():
+            self.assertEqual(self.summary(question), text, question)
+        for question in ("how was my trip in 2025", "how was Japan in 2025", "how was I in 2022", "how was yesterday", "how was last week",
+                         "how was Christmas 2024", "how was July 12, 2021", "how was work in 2024", "what does Leo like", "what was 2010 like", "what will 2025 be like"):
+            self.assertIsNone(self.summary(question), question)
+        behind = ask.summary(self.found, "what was 2019 like", TODAY)["records"]
+        self.assertEqual([(record["kind"], record["day"]) for record in behind[:4]],
+                         [("my note", "2019-03-01"), ("my note", "2019-09-02"), ("trip", "2019-10-11"), ("home", "2019-01")])
+        # "my year" is this one, and in January and February the one before
+        self.assertTrue(ask.summary(self.found, "how was my year", "2025-12-23")["text"].startswith("In 2025 I lived in Berlin"))
+        self.assertTrue(ask.summary(self.found, "my year in review", "2026-01-10")["text"].startswith("In 2025 I lived in Berlin"))
+        self.assertTrue(ask.summary(self.found, "how was my year", "2025-06-10")["text"].startswith("In 2025 so far I lived in Berlin"))
+        # only photos: how many; many trips: the longest
+        photos = [{"day": "2012-05", "kind": "photos", "text": "214 photos, taken in Brno (200), Prague (14)"}]
+        self.assertEqual(ask.summary(photos, "what was 2012 like", TODAY)["text"], "In 2012 I took 214 photos.")
+        trips = [{"day": f"2012-0{n}-03", "kind": "trip", "text": f"Trip to {place} (Italy), {month} 3–{end}, 2012, {end - 2} days, 9 photos"}
+                 for n, (place, month, end) in enumerate((("Rome", "Jan", 5), ("Milan", "Feb", 9), ("Turin", "Mar", 6), ("Genoa", "Apr", 5)), 1)]
+        self.assertEqual(ask.summary(trips, "what was 2012 like", TODAY)["text"], "In 2012 I went on 4 trips, the longest to Milan in February.")
+        self.assertEqual(ask.summary(trips[:3], "what was 2012 like", TODAY)["text"], "In 2012 I went to Rome in January, to Milan in February and to Turin in March.")
+
+    def test_what_something_was_like(self):
+        """"Like" at the end of "what was it like" is no word to search for; in "what does Leo like" it is."""
+        for question, own in (("what was Japan like", ["japan"]), ("what did the flat look like", ["flat"]), ("what was it like in Lisbon", ["lisbon"]),
+                              ("what does Leo like", ["leo", "lik"]), ("what did I like in 2019", ["lik"])):
+            self.assertEqual(ask.read(question)["own"], own, question)
+
     def test_each_shape_says_exactly(self):
         for question, said in SAID.items():
             self.assertEqual(self.summary(question), said, question)

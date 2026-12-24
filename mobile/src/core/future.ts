@@ -1,14 +1,15 @@
-// Questions about what hasn't happened yet: "What's next?", "What will I be doing in 2030?", "Will I still write to Nina
-// next year?", "How many photos will I take in 2027?", in English and Russian. The answer is a plan I wrote down, a guess
+// Questions about what hasn't happened yet: "Predict my 2027", "What's next?", "What will I be doing in 2030?", "Will I
+// still write to Nina next year?", "What will I do tomorrow?", in English and Russian. The answer is a plan I wrote down, a guess
 // from my own past (ahead.ts) with how often such a guess was right, or, for a year too far to guess, what my life would
 // be if everything stayed as it is now; that one is answered when I ask it and never offered. It says which of the three it is. It never guesses about health, moods, money or
 // love; those are told that nobody can know. Any other question goes on to the search as before.
 //
 // Phone only, like the guesses themselves.
 
-import { aroundWords, called, COUNTED, fairWords, guessWords, PHOTOS, type Ahead, type Guess, type What } from './ahead.ts';
+import { aroundWords, called, COUNTED, fairWords, guessWords, PHOTOS, yearAhead, type Ahead, type Guess, type Stays, type What } from './ahead.ts';
 import { afterToday, outOfTouch, type Entry, type Marks } from './ask.ts';
-import { joined, MONTH_NAMES, monthTitle, thousands } from './dates.ts';
+import { addDays, joined, MONTH_NAMES, monthTitle, thousands } from './dates.ts';
+import { myBirthYear } from './known.ts';
 import type { LeadLife, Reply } from './lead.ts';
 import { namedPlainly } from './meant.ts';
 import { inCare, namesGone } from './thisday.ts';
@@ -33,7 +34,7 @@ const TRAVEL = /\b(?:travel\w*|trips?|vacation|holidays?|fly)\b|\bwhere (?:will|
 const A_TRIP = /\b(?:trip|flight|fly|flying|travel\w*|hotel|train to|vacation|holidays?|airport|visit\w*)\b|(?<![а-яё])(?:поезд|рейс|перел[её]т|вылет|отел|отпуск|путешеств|самол[её]т|аэропорт)/u;
 /** Nobody can know these, and an app has no business guessing. */
 const NEVER =
-  /\b(?:die|dying|death|dead|sick|ill|illness|disease|cancer|dementia|alzheimer\w*|healthy|health|forget|memory|pregnan\w*|baby|happy|happier|sad|depress\w*|anxious|lonely|alone|rich|poor|money|earn\w*|lottery|win|marry|married|wedding|divorc\w*|love|break up)\b|(?:умр|умер|смерт|боле(?:ть|ю|зн)|забол|рак(?:ом)?(?![а-яё])|деменц|альцгеймер|здоров|забуд|памят|берем|реб[её]н|счастлив|груст|депресс|одинок|богат|бедн|деньг|зарабат|лотере|замуж|жен(?:юсь|ат)|свадьб|разв[её]д|любов|любить|расста)/u;
+  /\b(?:die|dying|death|dead|sick|ill|illness|disease|cancer|dementia|alzheimer\w*|healthy|health|forget|memory|pregnan\w*|baby|happy|happier|sad|depress\w*|anxious|lonely|alone|rich|poor|money|earn\w*|lottery|win|marry|married|wedding|divorc\w*|love|break up|(?:stay|be|live) together)\b|(?:умр|умер|смерт|боле(?:ть|ю|зн)|забол|рак(?:ом)?(?![а-яё])|деменц|альцгеймер|здоров|забуд|памят|берем|реб[её]н|счастлив|груст|депресс|одинок|богат|бедн|деньг|зарабат|лотере|замуж|жен(?:юсь|ат)|свадьб|разв[её]д|любов|любить|расста)/u;
 const WHATS: [What, RegExp][] = [
   ['steps', /\bsteps?\b|\bwalk|(?<![а-яё])шаг|пройду/u],
   ['photos', /\bphotos?\b|\bpictures?\b|фото|снимк/u],
@@ -46,6 +47,101 @@ const WHATS: [What, RegExp][] = [
 const WHATS_RU: Record<What, string> = { sent: 'сообщений', photos: 'фото', stories: 'сторис', posts: 'постов', comments: 'комментариев', asked: 'разговоров с ИИ', steps: 'шагов в день' };
 
 const PLAN_KINDS = new Set(['my note', 'my line', 'Keep note', 'calendar', 'my answer']);
+
+const NOT_YET = (russian: boolean): Answered => ({ kind: 'unknown', why: russian ? 'Этого ещё не было, и здесь не сказано, что будет.' : 'That hasn’t happened yet. Nothing here can tell.', rest: [], sure: true });
+
+// ---------- the whole time ahead ----------
+
+/** An order to look ahead: "Predict my steps", "Предскажи, кому я буду писать". */
+const PREDICTS = /^(?:(?:please|now|hey|ok|so|and|can you|could you|will you|would you|try to)\s+)*(?:predict|forecast|foresee)\b|^(?:(?:пожалуйста|ну|а|можешь|попробуй)\s+)*(?:предскаж|предсказать|спрогнозируй)/u;
+/** What names the time ahead without a year. */
+const AHEAD_NAMED = /\b(?:future|next year|year ahead|coming year|ahead|in store|destiny|fortune|predict(?:ions?|ing)?|foresee|forecasts?)\b|будущ|следующ[а-я]* год|впереди|грядущ|предска|прогноз|погадай|судьб/u;
+/** "Guess what" asks nothing; "Guess something about me" does. */
+const GUESS_ME = /\bguess(?:es)?\b.*\b(?:me|my|life|year)\b|\b(?:make|give|tell) (?:me )?(?:a|an|one|some|another) (?:\w+ )?guess|(?:угада|догадк).*(?:мо[яйеию]|меня|мне|год|жизн)/u;
+/** All the words a question about the whole time ahead is made of, "ё" as "е". With any other word in it ("my goals for
+ * 2027", "what did Leo predict") it asks something else, and goes on to the search. */
+const ONLY_AHEAD = new Set(
+  `a about ahead all am an and another any anything are as at be bring brings can change changes come comes coming could describe destiny do does doing else everything
+expect for forecast forecasts foresee fortune from future give go goes going gonna guess guesses happen happening happens have hey hold holds how i imagine in
+is it know let lie lies life like likely ll look looking looks m make may me might more my myself new next now of ok on one our out outlook please predict predicting
+prediction predictions probably re s see shall shape should show so some something store tell that the thing things think this to turn up us we what where
+will with would year years you your
+а бы будем будет будешь буду будут будущая будущего будущее будущей будущем в видишь во впереди вообще все выглядеть выглядит где год года годом году годы
+грядущем грядущий дай дальше для догадка догадки догадку другое думаешь еще ждать ждет ждут же жизни жизнь жизнью за знаешь и изменится к как какая какие каким какими каков какова
+каково какое какой лет ли меня мне мной мое моего моей моем моих может можешь можно мой мою моя мы на нам нас наш нибудь новом новый ну о об обо ожидает ожидать
+опиши от погадай покажи потом предскажи одно предсказание предсказания предсказать принесет про прогноз прогнозы произойдет пройдет расскажи с сделай скажи следующая
+следующего следующем следующий случится со спрогнозируй станет судьба судьбу судьбы так там то ты у угадай угадать чего чем чему что это я`.split(/\s+/),
+);
+
+/** Whether a question is about the whole time ahead and nothing in particular: "Predict my 2027", "2027", "What does my
+ * future look like?", "Make a prediction", «Чего ждать от 2027?». A year counts from the one the guesses are about. */
+export function asksAhead(q: string, year: number | null, today: string): boolean {
+  const said = q.replace(/ё/gu, 'е');
+  if (year !== null && year < Number(yearAhead(today))) return false;
+  if (year === null && !AHEAD_NAMED.test(said) && !GUESS_ME.test(said) && !(FUTURE.test(q) && /\b(?:year|life|happen)\b|(?<![а-я])(?:год|жизн)/u.test(said))) return false;
+  if (/\b(?:should|could|can) (?:i|we)\b(?! expect)/u.test(said)) return false; // "what should I do in 2027" is mine to decide
+  return (said.match(/[\p{L}\p{N}]+/gu) ?? []).every((word) => ONLY_AHEAD.has(word) || /^\p{N}+$/u.test(word));
+}
+
+/** Asks for one guess, not the year: "Predict something about me", "Make a prediction", "Tell my fortune". Asked again, it
+ * gets another. */
+const ONE = /\b(?:something|anything|else|another|more|fortune|destiny|(?:a|one) (?:new )?(?:prediction|guess|forecast)|what can you (?:predict|guess))\b|(?<![а-я])(?:что нибудь|что то|еще|другое|погадай|одно|судьб[уы])(?![а-я])/u;
+const plainly = (question: string) => question.toLowerCase().replace(/[’‘]/g, "'").replace(/[?!.…]+\s*$/u, '').trim();
+export function asksOneGuess(question: string, today: string): boolean {
+  const q = plainly(question);
+  return ONE.test(q.replace(/ё/gu, 'е').replace(/-/g, ' ')) && yearAsked(q, today) === null && asksAhead(q, null, today);
+}
+
+/** "Will 2027 be a good year?": nobody can know. */
+const HOW_GOOD = /\b(?:20\d\d|year|life|future|it|things|everything)\b.*\b(?:good|great|bad|better|worse|hard|easy|fun|lucky|best|worst)\b|\b(?:good|great|bad|better|worse|hard|easy|fun|lucky)\b.*\b(?:20\d\d|year)\b|(?:хорош|лучш|плох|худш|легк|л[её]гк|тяж[её]л|трудн|удачн|счастлив).*(?:20\d\d|год|жизн)|(?:20\d\d|год|жизн).*(?:хорош|лучш|плох|худш|легк|л[её]гк|тяж[её]л|трудн|удачн|счастлив)/u;
+/** Where I'll be, live or work: my life as it is now says it. */
+const WHERE = /\bwhere\b.*\b(?:be|live|living|work|working|end up)\b|(?<![а-яё])где(?![а-яё]).*(?:буд(?:у|ем)|жить|работать)/u;
+const MY_AGE_THEN = /\b(?:how old|what age) (?:will|am|would) i (?:be|going to be|turn)\b|\bwhen (?:will|do|am) i (?:going to )?(?:turn|be) (\d{1,3})\b|(?<![а-яё])сколько (?:мне )?(?:лет )?(?:мне )?(?:будет|исполнится)(?: мне)?(?![а-яё])|(?<![а-яё])когда мне (?:будет|исполнится) (\d{1,3})(?!\d)/u;
+/** A question about me and what hasn't happened: "Who will I meet in 2027?" A past day can't answer it. */
+const OF_MINE = /^(?:(?:and|so|but|ok)\s+)*(?:what|which|who|whom|where|when|why|how)\b.*?\bwill (?:be )?(?:i|we|my|there)\b|^(?:(?:а|и|ну)\s+)*(?:что|кто|кого|с кем|где|когда|куда|как|какой|какая|какие|сколько)(?![а-яё]).*(?<![а-яё])буд(?:у|ем)(?![а-яё])/u;
+
+// ---------- a day, a week or a month ahead ----------
+
+type Soon = { from: string; until: string; en: string; ru: string; month: string | null };
+const MONTH_IN = new RegExp(`\\b(?:in|for|this|next|of) (${MONTH_NAMES.join('|').toLowerCase()})\\b|(?<![а-яё])(?:в|на|за) (${ru.IN_MONTHS.join('|')}|${ru.MONTHS.join('|')})(?![а-яё])`, 'u');
+const nextMonth = (month: string) => (month.endsWith('-12') ? `${Number(month.slice(0, 4)) + 1}-01` : `${month.slice(0, 5)}${String(Number(month.slice(5)) + 1).padStart(2, '0')}`);
+
+/** "What's on tomorrow?", «Что у меня на следующей неделе?»: every word is one of these, so nothing else is asked. */
+const ON_THEN = new Set(
+  `a after agenda am anything are at be calendar coming day do doing for going happening have i in is my next now of on our plan planned plans s schedule
+something the there this to tomorrow up we week weekend what month ${MONTH_NAMES.join(' ').toLowerCase()}
+будет в выходные выходных есть завтра и как какие месяц месяце мои моих мы на неделе неделю нас планах планы по послезавтра следующая следующей следующем
+следующие следующих следующую следующий у меня что эта этих эти это этом этой эту ${ru.IN_MONTHS.join(' ')} ${ru.MONTHS.join(' ')}`.split(/\s+/),
+);
+const onThen = (q: string) => /\b(?:what|anything|something|do i|is there)\b|(?<![а-яё])(?:что|какие|есть)(?![а-яё])/u.test(q) && (q.match(/[\p{L}\p{N}]+/gu) ?? []).every((word) => ON_THEN.has(word) || /^\p{N}+$/u.test(word));
+
+/** The day, week or month ahead a question names, with how a sentence says it, or null: "tomorrow", "this weekend", "next
+ * month", "in January". A month of no year is the next one to come. */
+export function soonAsked(q: string, today: string): Soon | null {
+  const day = (n: number, en: string, russian: string): Soon => ({ from: addDays(today, n), until: addDays(today, n), en, ru: russian, month: null });
+  if (/\bday after tomorrow\b|послезавтра/u.test(q)) return day(2, 'the day after tomorrow', 'послезавтра');
+  if (/\btomorrow\b|(?<![а-яё])завтра(?![а-яё])/u.test(q)) return day(1, 'tomorrow', 'завтра');
+  if (/\b(?:today|tonight)\b|(?<![а-яё])сегодня(?![а-яё])/u.test(q)) return day(0, 'today', 'сегодня');
+  const weekday = (new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7; // Monday is 0
+  if (/\bweekend\b|выходн/u.test(q)) {
+    const later = /\bnext weekend\b|следующ/u.test(q);
+    const saturday = 5 - weekday + (later ? 7 : 0);
+    return { from: addDays(today, Math.max(0, saturday)), until: addDays(today, saturday + 1), en: later ? 'next weekend' : 'this weekend', ru: later ? 'следующие выходные' : 'выходные', month: null };
+  }
+  if (/\bnext week\b|следующ[а-яё]* недел/u.test(q)) return { from: addDays(today, 7 - weekday), until: addDays(today, 13 - weekday), en: 'next week', ru: 'следующую неделю', month: null };
+  if (/\bthis week\b|эт[а-яё]* недел/u.test(q)) return { from: today, until: addDays(today, 6 - weekday), en: 'this week', ru: 'эту неделю', month: null };
+  const now = today.slice(0, 7);
+  const whole = (month: string): Soon => ({ from: month === now ? today : `${month}-01`, until: addDays(`${nextMonth(month)}-01`, -1), en: monthTitle(month), ru: `${ru.MONTHS[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`, month });
+  if (/\bnext month\b|следующ[а-яё]* месяц/u.test(q)) return whole(nextMonth(now));
+  if (/\bthis month\b|эт[а-яё]* месяц/u.test(q)) return whole(now);
+  const named = MONTH_IN.exec(q);
+  if (!named) return null;
+  const n = named[1] ? MONTH_NAMES.findIndex((month) => month.toLowerCase() === named[1]) : Math.max(ru.IN_MONTHS.indexOf(named[2]), ru.MONTHS.indexOf(named[2]));
+  const written = /(?<!\d)(2\d{3})(?!\d)/.exec(q)?.[1];
+  const of = (year: string) => `${year}-${String(n + 1).padStart(2, '0')}`;
+  const month = written ? of(written) : of(today.slice(0, 4)) >= now ? of(today.slice(0, 4)) : of(String(Number(today.slice(0, 4)) + 1));
+  return month < now ? null : whole(month);
+}
 
 /** The year a question is about: written out, "next year", or "in 5 years". Null when it names none. */
 export function yearAsked(q: string, today: string): number | null {
@@ -61,9 +157,10 @@ export function yearAsked(q: string, today: string): number | null {
 }
 
 /** What I wrote down for later, the soonest first: never a time I handle with care, nor a line that names someone who has died. */
-function planned(life: LeadLife, year: number | null): Entry[] {
+function planned(life: LeadLife, year: number | null, soon: Soon | null = null): Entry[] {
+  const within = (day: string) => (soon ? day.length === 10 ? day >= soon.from && day <= soon.until : soon.month !== null && day === soon.month : year === null || day.startsWith(String(year)));
   return life.found
-    .filter((e) => PLAN_KINDS.has(e.kind) && afterToday(e.day, life.today) && (year === null || e.day.startsWith(String(year))))
+    .filter((e) => PLAN_KINDS.has(e.kind) && (afterToday(e.day, life.today) || (soon !== null && e.day === life.today)) && within(e.day))
     .filter((e) => !inCare(life.mine, e.day) && !namesGone(life.mine, e.text))
     .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0))
     .slice(0, 3);
@@ -102,7 +199,45 @@ function told(guess: Guess, people: LeadLife['people'], russian: boolean): strin
   }
   if (guess.kind === 'back') return `In ${MONTH_NAMES[month % 12]}, someone I haven't written with for half a year will probably be back.`;
   if (guess.kind === 'two' || guess.kind === 'least' || guess.kind === 'year') return null;
+  // on the year's page this stands under the month's name; alone it has to say the month itself
+  if (guess.kind === 'than') return `In ${MONTH_NAMES[month % 12]} ${guess.at.slice(0, 4)} I'll probably ${guessWords(guess, people as never).replace(/^I'll /, '')}`;
   return guessWords(guess, people as never).replace(/\bwill (?!probably)|\bI'll (?!probably)/, (word) => `${word}probably `);
+}
+
+/** The chance that someone and I still write at the end of the year, as a sentence. */
+function chance(one: Stays, ahead: Ahead, people: LeadLife['people'], russian: boolean): string {
+  const percent = Math.round(one.chance * 100);
+  if (russian) return `Шанс, что в конце ${ahead.year} года ${ru.personRu(one.name)} и я всё ещё будем писать друг другу: ${percent}%.`;
+  return `There's a ${percent}% chance that ${called(one.name, people as never)} and I will still be writing at the end of ${ahead.year}.`;
+}
+
+/** One guess, and another each time I ask while the app is open (`life.told`): what I couldn't have said myself first,
+ * starting somewhere else each time, then how much I'll write, walk and photograph. Null when there is none. */
+function oneGuess(ahead: Ahead, life: LeadLife, marks: Marks, russian: boolean): { say: string; fair: string } | null {
+  const words = (score: Guess['score']) => (russian ? fairRu(score) : fairWords(score).toLowerCase());
+  const line = (guess: Guess) => told(guess, life.people, russian) ?? (guess.kind === 'least' || guess.kind === 'year' ? (russian ? countedRu(guess) : guessWords(guess, life.people as never)) : null);
+  const of = (kinds: Guess['kind'][]) => kinds.flatMap((kind) => ahead.guesses.filter((guess) => guess.kind === kind)).flatMap((guess) => {
+    const say = line(guess);
+    return say ? [{ say, fair: words(guess.score) }] : [];
+  });
+  const { stay } = ahead;
+  const doubtful = (stay?.people ?? []).filter((one) => one.chance < 0.9 && !outOfTouch(marks, one.name)).map((one) => ({
+    say: `${chance(one, ahead, life.people, russian)}${one.chance < 0.65 ? (russian ? ' Одно сообщение это изменит.' : ' One message changes that.') : ''}`,
+    fair: words(stay!.score),
+  }));
+  const telling = [...of(TELLING), ...doubtful];
+  const heard = life.told;
+  const start = heard ? Math.floor(heard.from * telling.length) : 0;
+  const all = [...telling.slice(start), ...telling.slice(0, start), ...of(['least', 'year'])];
+  if (!all.length) return null;
+  const key = ({ say }: { say: string }) => `ahead ${say}`;
+  let pick = all.find((one) => !heard?.lines.has(key(one)));
+  if (!pick) {
+    for (const one of all) heard?.lines.delete(key(one)); // all of them were told: from the start again
+    pick = all[0];
+  }
+  heard?.lines.add(key(pick));
+  return pick;
 }
 
 /** What my life would be in a year too far to guess, if everything stayed as it is now. */
@@ -138,30 +273,64 @@ function asNow(life: LeadLife, ahead: Ahead, year: number, russian: boolean): st
  * person written another way («Нине»), only when it's needed. */
 export function aboutFuture(question: string, life: LeadLife, marks: Marks, named: () => string | null = () => null): Answered | null {
   if (!life.guessed) return null;
-  const q = question.toLowerCase().replace(/[’‘]/g, "'").replace(/[?!.…]+\s*$/u, '').trim();
+  const q = plainly(question);
   const russian = ru.isCyrillic(q);
   const next = NEXT.test(q);
   const plans = PLANNED.test(q);
   const losing = LOSING.test(q);
   const now = Number(life.today.slice(0, 4));
   const year = yearAsked(q, life.today);
-  if (!FUTURE.test(q) && !next && !plans && !losing && !(year !== null && year > now && TRAVEL.test(q))) return null;
+  const whole = asksAhead(q, year, life.today);
+  const predicts = PREDICTS.test(q);
+  const soon = soonAsked(q, life.today);
+  const on = soon !== null && soon.until > life.today && onThen(q);
+  if (!FUTURE.test(q) && !next && !plans && !losing && !whole && !predicts && !on && !(year !== null && year > now && TRAVEL.test(q))) return null;
   if (year !== null && year < now) return null; // "what will I ... in 2020" is about my past
-  const person = namedPlainly(question, life.people) ?? named();
+  // with nothing but words about the time ahead in it, a word that is close to a name ("Make a prediction", with a Маке in my
+  // chats) is no name
+  const person = namedPlainly(question, life.people) ?? (whole || on ? null : named());
   const names = person !== null;
   if (NEVER.test(q)) {
-    if (!FUTURE.test(q) || !/\b(?:i|me|my|we)\b|(?<![а-яё])(?:я|мне|меня|мы|мо[йяеи])(?![а-яё])/u.test(q)) return null;
-    return { kind: 'unknown', why: russian ? 'Этого ещё не было, и здесь не сказано, что будет.' : 'That hasn’t happened yet. Nothing here can tell.', rest: [], sure: true };
+    if ((!FUTURE.test(q) && !predicts) || !/\b(?:i|me|my|we)\b|(?<![а-яё])(?:я|мне|меня|мы|мо[йяеи])(?![а-яё])/u.test(q)) return null;
+    return NOT_YET(russian);
   }
+  if (!names && FUTURE.test(q) && HOW_GOOD.test(q)) return NOT_YET(russian);
   const answer = (say: string, guess: string | null, lines: Entry[] = []): Answered => ({
     kind: 'answer', say, from: guess === null ? 'mine' : 'guess', lines, rest: [], sure: true, ...(guess ? { fair: guess } : {}), ...(guess === null ? {} : { open: 'ahead' as const }),
   });
 
+  const age = names ? null : MY_AGE_THEN.exec(q);
+  if (age) {
+    const born = Number(myBirthYear(life) ?? NaN);
+    if (!born) return { kind: 'unknown', why: russian ? 'Год моего рождения здесь не записан.' : 'I haven’t said what year I was born.', rest: [], tell: 'born', sure: true };
+    const turning = Number(age[1] ?? age[2] ?? NaN);
+    const then = turning ? born + turning : (year ?? Number(yearAhead(life.today)));
+    if (then < now) return null;
+    const years = then - born;
+    return { kind: 'answer', say: russian ? `В ${then} году мне исполнится ${years} ${ru.plural(years, 'год', 'года', 'лет')}.` : `I turn ${years} in ${then}.`, from: 'mine', lines: [], rest: [], sure: true };
+  }
+
   if (plans && !names) {
-    const lines = planned(life, year);
+    const lines = planned(life, year, soon);
+    if (!lines.length && soon) return { kind: 'unknown', why: russian ? `На ${soon.ru} пока ничего не записано.` : `I haven't written anything down for ${soon.en}.`, rest: [], sure: true, plan: soon.month ?? soon.from };
     if (!lines.length && !/\bi\b|\bmy\b|(?<![а-яё])(?:я|меня|мо[йяеи]|мне)(?![а-яё])/u.test(q)) return null;
-    if (!lines.length) return { kind: 'unknown', why: russian ? 'На потом пока ничего не записано. План можно записать заметкой с датой.' : "I haven't written anything down for later. A note with a date still to come is a plan.", rest: [], sure: true };
+    if (!lines.length) return { kind: 'unknown', why: russian ? 'На потом пока ничего не записано. План можно записать заметкой с датой.' : "I haven't written anything down for later. A note with a date still to come is a plan.", rest: [], sure: true, plan: addDays(life.today, 1) };
     return answer(russian ? 'Вот что записано на потом.' : 'This is what I wrote down for later.', null, lines);
+  }
+
+  // a day, a week or a month: what I wrote down for it, else a guess about that month; a day is too short to guess
+  if (soon && !names && (on || next || YEAR_LIKE.test(q) || OF_MINE.test(q)) && !MANY.test(q) && !WHO.test(q) && !TRAVEL.test(q)) {
+    const lines = planned(life, null, soon);
+    if (lines.length) return answer(russian ? 'Вот что записано на потом.' : 'This is what I wrote down for later.', null, lines);
+    const guesses = life.guessed().guesses.filter((g) => g.at === soon.month);
+    const best_ = TELLING.flatMap((kind) => best(guesses.filter((g) => g.kind === kind)) ?? []).find((g) => told(g, life.people, russian));
+    const least = best(guesses.filter((g) => g.kind === 'least'));
+    const guess = best_ ?? least;
+    if (guess) {
+      const say = told(guess, life.people, russian) ?? (guess.kind === 'least' ? (russian ? countedRu(guess) : guessWords(guess, life.people as never)) : null);
+      if (say) return answer(say, russian ? fairRu(guess.score) : fairWords(guess.score).toLowerCase());
+    }
+    return { kind: 'unknown', why: russian ? `На ${soon.ru} пока ничего не записано, и догадки у меня нет.` : `I haven't written anything down for ${soon.en}, and I have no guess for it.`, rest: [], sure: true, plan: soon.month ?? soon.from };
   }
 
   const ahead = life.guessed();
@@ -181,11 +350,7 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
         '',
       );
     }
-    const percent = Math.round(one.chance * 100);
-    return answer(
-      russian ? `Шанс, что в конце ${ahead.year} года ${ru.personRu(person)} и я всё ещё будем писать друг другу: ${percent}%.` : `There's a ${percent}% chance that ${short} and I will still be writing at the end of ${ahead.year}.`,
-      russian ? fairRu(ahead.stay!.score) : fairWords(ahead.stay!.score).toLowerCase(),
-    );
+    return answer(chance(one, ahead, life.people, russian), russian ? fairRu(ahead.stay!.score) : fairWords(ahead.stay!.score).toLowerCase());
   }
   if (names) return null; // anything else about a person is for my plans and the search
 
@@ -208,7 +373,15 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
     return answer(`Maybe ${names.join(' or ')}. The chance that we'll still be writing at the end of ${ahead.year} is ${each}.`, fair);
   }
 
+  if (whole && year === null && asksOneGuess(question, life.today)) {
+    const one = oneGuess(ahead, life, marks, russian);
+    if (one) return answer(one.say, one.fair);
+  }
+
   if (WHO.test(q) && !far) {
+    const first = /\bmost\b|\bbest friend\b|больше всего|чаще всего/u.test(q) ? best(ahead.guesses.filter((g) => g.kind === 'first')) : undefined;
+    const said = first ? told(first, life.people, russian) : null;
+    if (first && said) return answer(said, russian ? fairRu(first.score) : fairWords(first.score).toLowerCase());
     const people = (ahead.stay?.people ?? []).filter(({ name }) => !outOfTouch(marks, name));
     if (!people.length || !ahead.stay) return null;
     const sum = Math.round(people.reduce((all, { chance }) => all + chance, 0));
@@ -223,9 +396,12 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
     );
   }
 
-  if (MANY.test(q) && !far) {
-    const what = WHATS.find(([, pattern]) => pattern.test(q))?.[0];
-    if (!what) return null;
+  const counted_ = MANY.test(q) || predicts ? WHATS.find(([, pattern]) => pattern.test(q))?.[0] : undefined;
+  if (MANY.test(q) && !counted_ && OF_MINE.test(q) && !TRAVEL.test(q)) {
+    return { kind: 'unknown', why: russian ? 'Этого я не угадываю. Я угадываю, сколько будет сообщений, фото, постов и шагов.' : "I don't guess that one. I guess how many messages, photos, posts and steps there'll be.", rest: [], sure: true };
+  }
+  if (counted_ && !far) {
+    const what = counted_;
     const of = ahead.guesses.filter((g): g is Extract<Guess, { kind: 'least' | 'year' }> => (g.kind === 'least' || g.kind === 'year') && g.what === what);
     const monthly = /\b(?:month|january|february|march|april|may|june|july|august|september|october|november|december)\b|месяц|январ|феврал|март|апрел|мае|июн|июл|август|сентябр|октябр|ноябр|декабр/u.test(q);
     const guess = of.find((g) => g.kind === (monthly || what === 'steps' ? 'least' : 'year')) ?? of[0];
@@ -243,7 +419,9 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
     return { kind: 'unknown', why: russian ? `Поездка${time} пока не записана, а поездки я не угадываю: прошлые о следующих почти ничего не говорят.` : `No trip is written down${time} yet, and I don't guess trips: the ones I took say too little about the next.`, rest: [], sure: true };
   }
 
-  if (!next && !YEAR_LIKE.test(q) && !(far && /\b(?:where|what|how)\b|(?<![а-яё])(?:где|что|как|чем)(?![а-яё])/u.test(q))) return null;
+  if (!names && WHERE.test(q)) return { kind: 'answer', say: asNow(life, ahead, year ?? guessYear, russian), from: 'data', lines: [], rest: [], sure: true, open: 'ahead' };
+  if (!next && !whole && OF_MINE.test(q) && !YEAR_LIKE.test(q) && !far) return NOT_YET(russian);
+  if (!next && !whole && !YEAR_LIKE.test(q) && !(far && /\b(?:where|what|how)\b|(?<![а-яё])(?:где|что|как|чем)(?![а-яё])/u.test(q))) return null;
   const lines = planned(life, year);
   // what would be if nothing changed is my data as it is, not a guess
   if (far) return { kind: 'answer', say: asNow(life, ahead, year, russian), from: 'data', lines, rest: [], sure: true, open: 'ahead' };
@@ -268,15 +446,27 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
 }
 
 /** The questions about what comes next that there is something to answer with, the whole year first. */
-export function futureQuestions(ahead: Ahead): string[] {
+export function futureQuestions(ahead: Ahead, russian = false): string[] {
   const people = ahead.stay?.people ?? [];
   if (ahead.guesses.length + people.length < 3) return [];
   return [
-    `What will my ${ahead.year} be like?`,
-    ...(people.length > 2 ? ['Who will I still be writing to next year?'] : []),
-    ...(people.some(({ chance }) => chance < 0.65) ? ['Who am I losing touch with?'] : []),
-    ...(ahead.guesses.some((g) => g.kind === 'year' && g.what === 'photos') ? [`How many photos will I take in ${ahead.year}?`] : []),
+    russian ? `Каким будет мой ${ahead.year}?` : `What will my ${ahead.year} be like?`,
+    russian ? 'Предскажи что-нибудь обо мне' : 'Predict something about me',
+    ...(people.length > 2 ? [russian ? 'Кому я буду писать в следующем году?' : 'Who will I still be writing to next year?'] : []),
+    ...(people.some(({ chance }) => chance < 0.65) ? [russian ? 'С кем я теряю связь?' : 'Who am I losing touch with?'] : []),
+    ...(ahead.guesses.some((g) => g.kind === 'year' && g.what === 'photos') ? [russian ? `Сколько фото я сниму в ${ahead.year}?` : `How many photos will I take in ${ahead.year}?`] : []),
   ];
+}
+
+/** What to ask after a guess, two at most, in the question's language: the same again when I asked for one guess, then
+ * the questions about what comes next that I haven't asked yet. */
+export function afterGuess(question: string, ahead: Ahead, today: string, asked: string[]): string[] {
+  const ofYear = (one: string) => !asksOneGuess(one, today) && asksAhead(plainly(one), yearAsked(plainly(one), today), today);
+  const done = new Set(asked.map(plainly));
+  const one = asksOneGuess(question, today);
+  const others = futureQuestions(ahead, ru.isCyrillic(question))
+    .filter((each) => !done.has(plainly(each)) && !(one && asksOneGuess(each, today)) && !(ofYear(each) && asked.some(ofYear))); // the year asked in other words says the same
+  return [...(one ? [question] : []), ...others].slice(0, 2);
 }
 
 /** One of them to offer under the field: another each time I open the app (`turn`). */

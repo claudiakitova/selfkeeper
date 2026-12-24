@@ -96,6 +96,34 @@ test('each shape says exactly what the computer says', async () => {
   }
 });
 
+test('what a year, a season or a month was like', async () => {
+  const mine = await found;
+  for (const [question, text] of [
+    ["What was my 2025 like?", "In 2025 I lived in Berlin and went to Tokyo and Kyoto in April. I wrote most with Anna Berg, Leo Hart and Grandpa."],
+    ["how was last year", "In 2025 I lived in Berlin and went to Tokyo and Kyoto in April. I wrote most with Anna Berg, Leo Hart and Grandpa."],
+    ["2019", "In 2019 I lived in Berlin and went to Kraków in October. I wrote most with Anna Berg and Mom."],
+    ["what was my life like in 2019", "In 2019 I lived in Berlin and went to Kraków in October. I wrote most with Anna Berg and Mom."],
+    ["my 2021 recap", "In 2021 I lived in Berlin and went to Lisbon and Sintra in August. I wrote most with Leo Hart, Grandpa and Anna Berg."],
+    ["how was summer 2022", "From June to August 2022 I lived in Berlin and went to Lisbon and Cascais in July. I wrote most with Anna Berg, Leo Hart and Grandpa."],
+    ["what was April 2025 like", "In April 2025 I lived in Berlin, took 27 photos and went to Tokyo and Kyoto."],
+    ["Каким был 2019 год?", "В 2019 году мой дом был в Берлине. Поездка: Краков (октябрь). Больше всего переписки с Anna Berg и мамой."],
+    ["итоги 2022", "В 2022 году мой дом был в Берлине. Поездка: Лиссабон и Кашкайш (июль). Больше всего переписки с Leo Hart, Anna Berg и дедушкой."],
+  ]) assert.equal(summary(mine, question, TODAY)?.text, text, question);
+  for (const question of ["how was my trip in 2025", "how was Japan in 2025", "how was I in 2022", "how was yesterday", "how was last week", "how was Christmas 2024", "how was July 12, 2021", "how was work in 2024", "what does Leo like", "what was 2010 like", "what will 2025 be like"]) {
+    assert.equal(summary(mine, question, TODAY), null, question);
+  }
+  assert.ok(summary(mine, 'how was my year', '2025-12-23')?.text.startsWith('In 2025 I lived in Berlin'));
+  assert.ok(summary(mine, 'my year in review', '2026-01-10')?.text.startsWith('In 2025 I lived in Berlin'));
+  assert.ok(summary(mine, 'how was my year', '2025-06-10')?.text.startsWith('In 2025 so far I lived in Berlin'));
+  // a line of mine that happens to have "like" in it is not what the year was like, and my own lines from then come first
+  const shown = await answer(mine, 'What was 2019 like?', undefined, Infinity, 30, TODAY);
+  assert.ok(shown.kind === 'found' && shown.whole && shown.top[0].text.startsWith('Started at the bookshop'));
+  // a time I handle with care gives the year nothing, unless the question names it
+  const marks = { gone: new Map(), quiet: new Set<string>(), care: new Set(['2025-04']) };
+  assert.equal(summary(mine, 'What was 2025 like?', TODAY, marks)?.text, 'In 2025 I lived in Berlin. I wrote most with Anna Berg, Leo Hart and Grandpa.');
+  assert.ok(summary(mine, 'What was April 2025 like?', TODAY, marks)?.text.includes('Tokyo'));
+});
+
 test('the numbers are counted straight from the lines', async () => {
   const mine = (await found).filter((entry) => entry.kind !== 'chat');
   const of = (kind: string, year = '') => mine.filter((entry) => entry.kind === kind && entry.day.startsWith(year));
