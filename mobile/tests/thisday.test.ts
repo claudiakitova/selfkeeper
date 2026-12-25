@@ -343,3 +343,16 @@ test('naming someone marked: a gone person stays in my own words, never in someo
   assert.ok(!shown(linesOn('2026-03-14', { [mineKey.personQuiet('Anna Berg')]: 'yes' })).some((l) => l.includes('Met Leo')), "Met Leo: At Anna's birthday party names Anna");
   assert.ok(shown(linesOn('2026-03-14')).includes('2021 · Met Leo · my note'));
 });
+
+test('the memory: something of the last two years that may still be raw never leads, by any words (Ruth, round 13)', () => {
+  const old = ['2019-03-04', '2018-05-05', '2017-11-11', '2016-01-20'].map((date, i) => ({ id: `old${i}`, date, title: `A long walk ${i}`, note: '' }));
+  const lead = (date: string, title: string, note = '', today = '2027-08-20') => memories(buildLife([], [...old, { id: 'a', date, title, note }], [], towns), today).cards[0].title;
+  for (const [title, note] of [['No heartbeat', 'Eleven weeks.'], ['Leo moved out', ''], ['Last day at Lumen', 'They closed the studio'], ['It has a name now', 'MS.'], ['First New Year without him', ''], ['Последний день в студии', '']]) {
+    assert.match(lead('2026-08-20', title, note), /^A long walk/, title);
+  }
+  // glad ones do, and so does whatever is older
+  for (const title of ['Adopted Pixel the cat', 'The best soup of my life', 'Dinner with Anna on the roof', 'Свадьба Ани']) assert.equal(lead('2026-08-20', title), title);
+  assert.equal(lead('2025-08-20', 'Sold the old bike'), 'Sold the old bike');
+  // it isn't hidden: it is there when I ask for another one
+  assert.ok(memories(buildLife([], [...old, { id: 'a', date: '2026-08-20', title: 'Sold the old bike', note: '' }], [], towns), '2027-08-20').cards.some(({ title }) => title === 'Sold the old bike'));
+});

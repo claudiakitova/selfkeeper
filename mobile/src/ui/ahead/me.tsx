@@ -1,5 +1,5 @@
-// On Me, under the notebook: one card for today, and the pages about what is ahead of me, each with its line. What is chosen and in
-// which order is in core/me-ahead.ts. `quiet` is a day that belongs to someone I marked gone, or not known yet (core/me.ts:
+// On Me, around the notebook: one card for today over it, and under it the pages about what is ahead of me, each with its line. What
+// is chosen and in which order is in core/me-ahead.ts. `quiet` is a day that belongs to someone I marked gone, or not known yet (core/me.ts:
 // meToday): then nothing shows.
 //
 // The first day there is one row with something to write down, another one each day, and one that names the rest. A page gets its
@@ -33,11 +33,11 @@ const LOOKS: Record<RowKey, { icon: IconName; tint: Hue; to: '/dread' | '/wishes
   waiting: { icon: 'check', tint: 'photo', to: '/waiting' },
 };
 
-export function AheadOfMe({ quiet }: { quiet: boolean }) {
-  return quiet ? null : <Ahead />;
+export function AheadOfMe({ quiet, children }: { quiet: boolean; children?: ReactNode }) {
+  return quiet ? children : <Ahead>{children}</Ahead>;
 }
 
-function Ahead() {
+function Ahead({ children }: { children: ReactNode }) {
   const { mine, notes, today, life } = useLife();
   const [apart, away] = [useApart(), useAway()];
   const chores = useChores();
@@ -77,6 +77,7 @@ function Ahead() {
           </Card>
         </Seen>
       ) : null}
+      {children}
       {wait || (!rows.length && !more.length) ? null : (
         <View style={{ gap: 10 }}>
           <Heading title="Ahead of me" />

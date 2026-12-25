@@ -33,6 +33,13 @@ class Think(unittest.TestCase):
         self.assertEqual([why["text"] for why in mind["choices"][2]["why"]],
                          ["Quit my job: I need more time for drawing.", "Я решила уйти, потому что устала."])
 
+    def test_a_job_that_was_taken_away_is_no_choice_of_mine(self):
+        for line in ("Lost my job.", "We were laid off today", "They closed the studio", "Меня уволили", "Мы попали под сокращение"):
+            mind = think.thinking([entry("2026-10-02", "my note", line), entry("2026-10", "LinkedIn", "Left Lumen Studio"), entry("2022-03", "LinkedIn", "Left Studio Kran")])
+            self.assertEqual([choice["text"] for choice in mind["choices"]], ["I left Studio Kran"], line)
+        mind = think.thinking([entry("2026-10-02", "my note", "Fired up the old oven, and closed the curtains"), entry("2026-10", "LinkedIn", "Left Lumen Studio")])
+        self.assertEqual([choice["text"] for choice in mind["choices"]], ["I left Lumen Studio"])
+
     def test_a_reason_goes_to_the_nearest_choice_only(self):
         mind = think.thinking([
             entry("2022-04-01", "my note", "Moved in with Leo: The flat near the park."),

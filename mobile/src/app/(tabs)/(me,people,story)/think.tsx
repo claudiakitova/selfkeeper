@@ -102,6 +102,7 @@ export default function Think() {
             When my notes, diary or posts say what I chose or what matters to me, those words show here. Add a note for a
             move, a job or a decision, in my own words.
           </T>
+          <Button title="Write a note" icon="note" onPress={() => goTo('/note')} />
         </Card>
       ) : null}
       {mind.choices.length ? (

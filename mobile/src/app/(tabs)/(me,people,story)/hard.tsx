@@ -73,7 +73,7 @@ export default function HardDay() {
       ) : null}
       <OtherPeople people={day.others} remembered={day.remembered} onOpen={pageOf} />
 
-      <Button title="Show me something good" icon="heart" kind="plain" onPress={() => goTo('/good')} />
+      {life?.years.length ? <Button title="Show me something good" icon="heart" kind="plain" onPress={() => goTo('/good')} /> : null}
       {/* how to reach a person now, when it is more than a hard day (ui/ask/Help.tsx) */}
       <Button title="I need urgent help" icon="phone" kind="outline" onPress={() => goTo('/help')} />
 
