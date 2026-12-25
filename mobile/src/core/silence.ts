@@ -9,13 +9,14 @@
 import { inCare } from './chapters.ts';
 import { fine } from './coming.ts';
 import { addDays, dayNumber, monthTitle } from './dates.ts';
-import { hurts, isDark, takesBack } from './gentle.ts';
+import { hurts, isDark } from './gentle.ts';
 import type { Life, Person } from './life.ts';
 import { mineKey, said, type Mine } from './mine.ts';
 import { ENOUGH } from './often.ts';
 import { ofParting } from './over.ts';
 import { nobody, stillInTouch, whoIs } from './people.ts';
 import { shortName } from './person.ts';
+import { quarrel } from './quarrel.ts';
 import { REPLIES_KEPT, SAID_KEPT, type FileLife } from './readers.ts';
 import { HEAVY } from './thisday.ts';
 import { addMonths, cutOff, endWith, quiet, STALE, type ChatEnds } from './today.ts';
@@ -92,21 +93,6 @@ export function business(mine: Mine, name: string, turns: readonly Turn[] = []):
 
 // ---------- how it ended ----------
 
-/** Words of a quarrel, in what somebody said to somebody. With gentle.ts (takesBack) and over.ts (ofParting). */
-const QUARREL = new RegExp(
-  [
-    "(?:don't|dont|do not|stop|never) (?:ever )?(?:write|writing|text|texting|call|calling|contact|contacting|message|messaging|talk|talking|speak) (?:to )?(?:me|us)", 'leave me alone', 'block(?:ed|ing)? (?:you|me)', "(?:don't|dont|do not|never) want to (?:see|hear|talk|speak)",
-    "(?:i'm|im|i am) (?:done|finished|through)(?: with (?:you|this|us)|[.!]|$)", 'hate you', 'how (?:could|dare) you', 'you (?:lied|betrayed|used me|always do this|never listen|hurt me|let me down)', 'f(?:uck|\\*+k?) (?:you|off)', 'go to hell', 'screw you', 'shut up', "(?:i'm|im|i am) (?:so )?(?:angry|mad|upset|furious|tired of (?:you|this))",
-    'not (?:ok|okay|fair) (?:to|of) (?:me|you)', 'the way you (?:talk|treat|spoke)', 'take care of yourself', 'have a (?:nice|good) life', 'all the best(?:,| then| to you|\\.?$)', "(?:it's|it is) (?:better|best) (?:if|that) we", "(?:shouldn't|should not|should stop) (?:be )?(?:talk|writ|text|see)", 'last (?:message|time i)', 'need (?:some )?(?:space|a break|distance|time apart)', 'lost (?:my )?trust',
-    'не (?:пиши|звони|смей|трогай|лезь)', '(?:больше|никогда) не (?:пиши|звони|хочу|буду)', 'отстань', 'отвали', 'оставь(?:те)? меня', 'с меня хватит', 'как ты (?:мог|могл)', 'ты (?:меня )?(?:обидел|предал|обманул|врал|соврал)', 'обид(?:но|ел|ела|а)(?!\\p{L})', 'ид(?:и|ите) (?:к ч[её]рту|нах|ты)', 'пош[её]л ты', 'пошла ты', 'ненавижу',
-    'заблокир\\p{L}*', 'не хочу (?:тебя|с тобой|об этом|общаться|разговаривать)', 'нам (?:лучше|не стоит|надо перестать)', 'не общаться', 'всего (?:тебе )?(?:хорошего|доброго|наилучшего)', 'удачи (?:тебе )?в жизни', 'достал[аи]?(?!\\p{L})', '(?:я )?зл(?:юсь|а|ой) на тебя',
-  ].map((one) => `(?<!${L})${one}`).join('|'),
-  'iu',
-);
-export const quarrel = (text: string): boolean => {
-  const words = text.replace(/[’‘]/gu, "'");
-  return QUARREL.test(words) || takesBack(words) || ofParting(words);
-};
 /** "We broke up": what we ended, not a friend's news. */
 const OURS = /(?<!\p{L})(?:we|we're|us|our|you|me|мы|нас|нам|нами|наш\p{L}*|ты|тебя|меня)(?!\p{L})/iu;
 

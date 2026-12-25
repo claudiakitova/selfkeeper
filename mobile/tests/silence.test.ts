@@ -10,7 +10,7 @@ import { Towns } from '../src/core/places.ts';
 import { quietKept, withEx } from '../src/core/people.ts';
 import { FileLife, SAID_KEPT } from '../src/core/readers.ts';
 import { withMaybeGone } from '../src/core/same.ts';
-import { business, kept, lastWrote, longSilences, longSilent, openings, quarrel, silenceWords, silentToday, timeWords, whereWeStopped, type Know, type Time } from '../src/core/silence.ts';
+import { business, kept, lastWrote, longSilences, longSilent, openings, silenceWords, silentToday, timeWords, whereWeStopped, type Know, type Time } from '../src/core/silence.ts';
 
 const towns = new Towns('');
 type Row = [day: string, by: 'me' | 'them', text: string];
@@ -76,7 +76,7 @@ test('nobody whose last words with me were a parting, a quarrel or something har
   for (const words of [
     "Please don't write to me anymore", 'I think it is better if we stop talking', 'Goodbye', "I'm done.", 'How could you say that', 'You lied to me', 'I need some space', 'It is over between us', 'Have a nice life', 'Leave me alone', 'We broke up',
     'Mom died yesterday', 'The funeral is on Friday', "I don't want to live", "I'm in the hospital",
-    'Не пиши мне больше', 'Как ты мог', 'Нам лучше не общаться', 'Мы расстались', 'Оставь меня в покое', 'Мне было очень обидно', 'Прощай',
+    'Не пиши мне больше', 'Забудь меня', 'Между нами всё кончено', 'Мне нужно время', 'Давай останемся друзьями', 'Ты меня подвела', 'Ну и живи как хочешь', 'Как ты мог', 'Нам лучше не общаться', 'Мы расстались', 'Оставь меня в покое', 'Мне было очень обидно', 'Прощай',
   ]) {
     assert.deepEqual(ending(['2024-06-10', 'them', words]), [], words);
     assert.deepEqual(ending(['2024-06-10', 'me', words], ['2024-06-11', 'them', 'Ok']), [], `${words}, then Ok`);
@@ -85,7 +85,6 @@ test('nobody whose last words with me were a parting, a quarrel or something har
   // we parted long before the last words: nobody told the app that this is an ex
   const before = [...years('2020-01-04', '2023-06-01'), ['2023-06-05', 'me', 'We broke up a year ago today'] as Row, ...years('2023-06-10', '2024-06-01')];
   assert.deepEqual(names(know({ Daniel: before })), []);
-  assert.equal(quarrel('I like it a lot'), false);
 });
 
 test('nobody I wrote to twice without an answer', () => {

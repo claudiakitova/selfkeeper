@@ -14,7 +14,8 @@ import { thingsOf } from './mine.ts';
 import { nobody, stillInTouch } from './people.ts';
 import { shortName } from './person.ts';
 import type { RawEvent } from './phone.ts';
-import { business, kept, quarrel, type Know, type Turn } from './silence.ts';
+import { quarrel } from './quarrel.ts';
+import { business, kept, type Know, type Turn } from './silence.ts';
 import { addMonths, endWith, type ChatEnds } from './today.ts';
 
 // ---------- what we could do ----------
