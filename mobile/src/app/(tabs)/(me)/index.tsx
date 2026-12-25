@@ -139,7 +139,7 @@ export default function Me() {
           <Card tint="accent">
             <T kind="subheading">No photos or chats yet</T>
             <T kind="small">My digital self starts with my photos. Then my chats, posts and music, a part at a time.</T>
-            <Button title="Add to my digital self" onPress={() => goTo('/more')} />
+            <Button title="Add to my digital self" icon="download" onPress={() => goTo('/more')} />
           </Card>
           <HardDay />
         </>

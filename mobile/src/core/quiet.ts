@@ -374,8 +374,12 @@ export function markOf(mine: Mine, { theme, since }: Pick<QuietTheme, 'theme' | 
   return { state: state === 'over' ? 'done' : state, day: state === 'again' ? said(mine, againKey(theme.id)) : null };
 }
 
-/** The one for My story: what I just answered, until its day is over, or else the biggest. One at a time. */
-export const oneQuiet = (all: readonly QuietTheme[], mine: Mine, today: string): QuietTheme | null => all.find((one) => markOf(mine, one, today).state !== 'open') ?? all[0] ?? null;
+/** The one for My story: one I'm picking up again, or else the biggest. One at a time, and none on the day I let one rest: I was told it won't come up, and the next one can wait. */
+export function oneQuiet(all: readonly QuietTheme[], mine: Mine, today: string): QuietTheme | null {
+  const said_ = all.find((one) => markOf(mine, one, today).state !== 'open');
+  if (said_) return markOf(mine, said_, today).state === 'done' ? null : said_;
+  return all[0] ?? null;
+}
 
 /** What "Pick it up again" on a day writes: my mark, and a plan of mine that Today and My 2027 show like any other. */
 export function pickUp(theme: Theme, day: string): { marks: [key: string, words: string][]; note: Note } {

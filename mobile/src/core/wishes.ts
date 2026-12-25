@@ -80,7 +80,7 @@ export function cameTrue(all: Wish[], today: string): CameTrue | null {
 
 /** "About a third of the big things I want happen within two years, and most of those in the first year." */
 export const cameTrueWords = ({ count, first }: CameTrue): string => `${shareWords(count)} of the big things I want happen within two years${first * 2 > count.yes ? ', and most of those in the first year' : ''}.`;
-export const cameTrueNote = ({ count, first, since }: CameTrue): string => `${count.yes} of ${count.all} since ${since}.${first ? ` ${first} of them in the first year.` : ''}`;
+export const cameTrueNote = ({ count, first }: CameTrue): string => `${count.yes} of the ${count.all} I wrote down more than two years ago.${first ? ` ${first} of them in the first year.` : ''}`;
 
 /** "October 2025" for a day of that month. */
 const monthOf = (time: string) => (time.length < 7 ? time : `${MONTH_NAMES[Number(time.slice(5, 7)) - 1]} ${time.slice(0, 4)}`);

@@ -68,7 +68,7 @@ export default function ToldPage() {
       {one && !held ? (
         <View style={{ gap: 4 }}>
           <Button title="Name another story" icon="plus" kind="plain" onPress={() => goTo({ pathname: '/told/[story]', params: { story: 'new' } })} />
-          <Button title="Remove it" label={`Remove “${one.story.name}”`} kind="quiet" onPress={() => remove(one.story)} />
+          <Button title="Remove this story" label={`Remove “${one.story.name}”`} kind="quiet" onPress={() => remove(one.story)} />
         </View>
       ) : null}
     </Screen>
@@ -164,7 +164,7 @@ function Told({ one: { story, times, here } }: { one: MyOwn }) {
           )}
         </Group>
       ) : null}
-      {rows.length > FIRST && !often ? <Button title={all ? 'Show fewer' : `Show all ${rows.length}`} kind="quiet" onPress={() => setAll(!all)} /> : null}
+      {rows.length > FIRST && !often ? <Button title={all ? 'Show fewer' : `Show all ${rows.length - just.length}`} kind="quiet" onPress={() => setAll(!all)} /> : null}
       {before.length && !often ? (
         <Fold title="What I took off this list" detail={before.length === 1 ? '1 day' : `${before.length} days`} icon="note" tint="plain">
           <Group>

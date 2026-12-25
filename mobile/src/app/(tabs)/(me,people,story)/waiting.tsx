@@ -303,8 +303,8 @@ function ChoreCard({
             ))}
           </Choices>
           <Small>
-            <Button title="Take it off my list" kind="quiet" onPress={onOff} />
-            {onOut ? <RemoveIt what={one.text} onPress={onOut} /> : null}
+            {/* my own words are removed; what a reminder brought is only taken off, and stays in Reminders */}
+            {onOut ? <RemoveIt what={one.text} onPress={onOut} /> : <Button title="Take it off this list" kind="quiet" onPress={onOff} />}
             <Button title="Leave it here" kind="quiet" onPress={() => setNot(false)} />
           </Small>
         </>

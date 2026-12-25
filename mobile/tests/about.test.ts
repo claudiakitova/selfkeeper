@@ -72,6 +72,7 @@ test('a home from this month or the last has no "as of": it is what I know now',
     source: 'from my homes, as of Aug 2025',
     then: 'In August 2025 I lived in Berlin.',
   });
+  assert.equal(homeLine(new Map([['2025-11', 'Berlin']]), '2026-01-05')?.then, 'I live in Berlin, as of November 2025.', 'two months ago is no reason to think I moved');
   assert.equal(homeLine(new Map([['2025-12', 'Berlin']]), '2026-01-05')?.then, undefined, 'December is last month in January');
   assert.equal(homeLine(new Map(), TODAY), null);
   // a month after today (a wrong clock in a photo) is not where I live

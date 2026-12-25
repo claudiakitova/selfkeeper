@@ -273,7 +273,8 @@ test('one at a time on My story: the one I just answered, or the biggest', () =>
   const { all } = look(files);
   assert.deepEqual(names(all), ['chess', 'cello']);
   assert.equal(oneQuiet(all, {}, TODAY)?.theme.id, 'chess');
-  assert.equal(oneQuiet(all, Object.fromEntries([doneWith('cello', TODAY)]), TODAY)?.theme.id, 'cello');
+  assert.equal(oneQuiet(all, Object.fromEntries([doneWith('cello', TODAY)]), TODAY), null); // I let it rest: it is gone, and no other one comes up that day
+  assert.equal(oneQuiet(all, Object.fromEntries(pickUp(all.find(({ theme }) => theme.id === 'cello')!.theme, addDays(TODAY, 1)).marks), TODAY)?.theme.id, 'cello');
   assert.equal(oneQuiet([], {}, TODAY), null);
 });
 

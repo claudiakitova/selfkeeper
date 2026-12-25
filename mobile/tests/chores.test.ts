@@ -182,7 +182,7 @@ test('the last time I did the same', () => {
   const mine = put(put({}, 'a', [...adding('Sew the button on the gray coat', '2026-01-01'), ['done', '2026-11-20'], ['minutes', '25']]), 'b', [...adding('Descale the kettle', '2024-01-01'), ['done', '2024-03-01'], ['minutes', '9']]);
   const all = (text: string) => read(put(mine, 'c', adding(text, TODAY)));
   const last = (text: string) => lastTime(all(text), all(text).find(({ id }) => id === 'c') as Chore, TODAY);
-  assert.equal(last('Sew a button on the coat'), 'The last time it took 25 minutes, in November.');
+  assert.equal(last('Sew a button on the coat'), 'Something like it took 25 minutes, in November.');
   assert.equal(last('Descale the kettle'), 'The last time it took 9 minutes, in March 2024.');
   assert.equal(last('Take the coat to the cleaner'), null);
   assert.equal(last('Paint the door'), null);

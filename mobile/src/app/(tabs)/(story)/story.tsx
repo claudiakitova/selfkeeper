@@ -86,7 +86,7 @@ export default function MyStory() {
             fills in year by year.
           </T>
           {!usesPhotos && canReadPhotos ? <Button title="Use my photos" icon="camera" onPress={startWithPhotos} /> : null}
-          <Button title="Add to my digital self" icon="download" kind="plain" onPress={() => goTo('/more')} />
+          <Button title="Add to my digital self" icon="download" kind={!usesPhotos && canReadPhotos ? 'plain' : 'primary'} onPress={() => goTo('/more')} />
           <Button title="Write a note" icon="note" kind="plain" onPress={() => goTo('/note')} />
         </Card>
       ) : view === 'trips' ? (

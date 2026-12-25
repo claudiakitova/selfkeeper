@@ -140,7 +140,9 @@ export function homeLine(homes: Map<string, string>, today: string): Draft | nul
   const place = homes.get(month) as string;
   const text = `I live in ${place}.`;
   if (month >= lastMonth(today)) return { text, source: 'from my homes' };
-  return { text, source: `from my homes, as of ${when(month)}`, then: `In ${monthTitle(month)} I lived in ${place}.` };
+  // "In November I lived in Berlin" sounds as if I had moved away since: it is said only of a home my data last saw over a year ago
+  const then = month >= `${Number(today.slice(0, 4)) - 1}${today.slice(4, 7)}` ? `I live in ${place}, as of ${monthTitle(month)}.` : `In ${monthTitle(month)} I lived in ${place}.`;
+  return { text, source: `from my homes, as of ${when(month)}`, then };
 }
 
 // ---------- my people: one list for Me, the hard day and People ----------

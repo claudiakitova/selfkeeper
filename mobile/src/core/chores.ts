@@ -155,7 +155,7 @@ export const typedMinutes = (words: string): number | null => (/^\d{1,4}$/.test(
 
 const SMALL = new Set('the a an my to of in on for and with at from it is his her our two three new old up out off мой моя мои на в и с для от по'.split(' '));
 const wordsOf = (text: string) => new Set(casefold(text).split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 2 && !SMALL.has(word)));
-/** The last time I did the same: "The last time it took 25 minutes, in March." The same words, or two that tell what it is. */
+/** The last time I did the same, or something like it: "The last time it took 25 minutes, in March." The same words, or two that tell what it is. */
 export function lastTime(all: Chore[], one: Chore, today: string): string | null {
   const mine = wordsOf(one.text);
   const same = doneChores(all).find((had) => {
@@ -167,7 +167,9 @@ export function lastTime(all: Chore[], one: Chore, today: string): string | null
   if (!same) return null;
   const on = same.done as string;
   const month = MONTH_NAMES[Number(on.slice(5, 7)) - 1];
-  return `The last time it took ${minutesWords(same.minutes as number).toLowerCase()}, in ${dayNumber(today) - dayNumber(on) > 300 ? `${month} ${on.slice(0, 4)}` : month}.`;
+  // the button on the gray coat was another button: it is only said to be like this one
+  const itself = [...wordsOf(same.text)].sort().join(' ') === [...mine].sort().join(' ');
+  return `${itself ? 'The last time it' : 'Something like it'} took ${minutesWords(same.minutes as number).toLowerCase()}, in ${dayNumber(today) - dayNumber(on) > 300 ? `${month} ${on.slice(0, 4)}` : month}.`;
 }
 
 /** Of what waited a month or longer, how many took under an hour. No count of a few, and none when most took longer: it is there to
