@@ -5,8 +5,8 @@
 // nothing is kept, my words stay in the field while I look at it, and the ways to reach a person now come first (ui/ask/Help.tsx).
 // Such words aren't kept half typed either, and never wait in the field for the next time: only I decide to keep them.
 
-import { Children, useCallback, useMemo, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Children, Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { AccessibilityInfo, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { apartIn, awayIn, dateIn, inDanger, inHurt, nextDay, partsOf, weekday, type Apart, type Field, type Part, type RowKey } from '../../core/ahead-me.ts';
 import { urgent } from '../../core/danger.ts';
@@ -16,13 +16,13 @@ import { MONTH_CHOICES } from '../../core/when.ts';
 import { Help } from '../ask/Help';
 import { langOf } from '../ask/say';
 import { goTo } from '../go';
-import { Button, Card, Icon, Label, T } from '../kit';
+import { Button, Card, Group, Icon, Label, Row, T } from '../kit';
 import { useLife } from '../LifeContext';
 import { Choice, Choices } from '../me/parts';
 import { useLeftTyped, useTyping } from '../me/typing';
 import { Problem } from '../story/when';
 import { useColors } from '../theme';
-import { Said } from './parts';
+import { DoneLine, RemovedRow, Said, UNDO_UNTIL } from './parts';
 
 /** Whether a thing of mine is kept apart (core/ahead-me.ts), in the life that is open. */
 export function useApart(): Apart {
@@ -57,10 +57,47 @@ export function useParts(kind: KindOfMine) {
   return { put, takeOut };
 }
 
+/** What I removed on this page, with the way back, until I leave it. `mine` still has it, so that a list made of it keeps the place;
+ * `is` tells it from the rest. */
+export function useRemoved(kind: KindOfMine) {
+  const { mine } = useLife();
+  const { put, takeOut } = useParts(kind);
+  const [gone, setGone] = useState<Record<string, Part[]>>({});
+  const withThem = useMemo(
+    () => ({ ...mine, ...Object.fromEntries(Object.entries(gone).flatMap(([id, parts]) => parts.map(([part, words]) => [mineKey.part(kind, id, part), words as string]))) }),
+    [mine, gone, kind],
+  );
+  return {
+    mine: withThem,
+    is: ({ id }: { id: string }) => Object.hasOwn(gone, id),
+    remove: ({ id }: { id: string }) => {
+      setGone({ ...gone, [id]: partsOf(mine, kind, id) });
+      takeOut(id);
+    },
+    undo: ({ id }: { id: string }) => {
+      const { [id]: parts, ...rest } = gone;
+      put(id, parts);
+      setGone(rest);
+    },
+  };
+}
+export type Removed = ReturnType<typeof useRemoved>;
+
+/** In place of a card I removed, outside a list. */
+export function RemovedCard({ one, gone }: { one: { id: string }; gone: Removed }) {
+  return <DoneLine title="I removed it." detail={UNDO_UNTIL} onUndo={() => gone.undo(one)} />;
+}
+
+/** Says aloud what came in place of what I tapped, for who doesn't see it come. */
+export function useSpoken(words: string) {
+  useEffect(() => AccessibilityInfo.announceForAccessibility(words), [words]);
+}
+
 /**
  * A field to write something down in, and the button that keeps it. `typing` names the field: what I type stays there when I
  * leave, until it is kept, unless it may mean that I'm in danger. `field` is what it asks for. `ready`: whatever else it needs is there; pressed without it, `missing`
- * is said. `onKeep` gets my words, and whether they were kept after the ways to get help had come first.
+ * is said. `once`: the button comes when I type, where nothing needs to be typed. `onClose` closes the field I opened, and what I
+ * typed waits there. `onKeep` gets my words, and whether they were kept after the ways to get help had come first.
  */
 export function Write({
   typing,
@@ -74,6 +111,9 @@ export function Write({
   ready = true,
   missing = '',
   optional,
+  once,
+  close = 'Not now',
+  onClose,
   onKeep,
   children,
 }: {
@@ -91,6 +131,9 @@ export function Write({
   missing?: string;
   /** can be kept empty */
   optional?: boolean;
+  once?: boolean;
+  close?: string;
+  onClose?: () => void;
   onKeep: (words: string, risky: boolean) => void;
   children?: ReactNode;
 }) {
@@ -144,9 +187,10 @@ export function Write({
         <>
           {children}
           <Problem words={problem && !ready ? problem : ''} />
-          <Button title={button} onPress={() => keep(false)} disabled={!words.trim() && !optional} />
+          {once && !words.trim() && !optional ? null : <Button title={button} onPress={() => keep(false)} disabled={!words.trim() && !optional} />}
         </>
       )}
+      {onClose ? <Button title={close} kind="quiet" onPress={onClose} /> : null}
     </View>
   );
 }
@@ -202,6 +246,64 @@ export function DayPick({ value, onChange, none }: { value: string | null; onCha
   );
 }
 
+/** The arrow of a row that opens in place. */
+export function Down({ open }: { open?: boolean }) {
+  const c = useColors();
+  return (
+    <View style={{ transform: [{ rotate: open ? '-90deg' : '90deg' }] }}>
+      <Icon name="chevron" size={13} color={c.faint} />
+    </View>
+  );
+}
+
+/** A list in which one opens in its place: rows, the card of the open one, rows. `card` is what stands there instead of a row, or null.
+ * `line` is the small line of a row. */
+export function InPlace<One extends { id: string }>({ some, title, line, card, gone, onOpen }: { some: One[]; title: (one: One) => string; line: (one: One) => string; card: (one: One) => ReactNode; gone?: Removed; onOpen: (one: One) => void }) {
+  const parts: ReactNode[] = [];
+  let rows: One[] = [];
+  const close = () => {
+    const these = rows;
+    if (these.length)
+      parts.push(
+        <Group key={`rows ${these[0].id}`}>
+          {these.map((one, i) => (
+            <Row key={one.id} title={title(one)} detail={line(one)} right={<Down />} arrow={false} last={i === these.length - 1} onPress={() => onOpen(one)} />
+          ))}
+        </Group>,
+      );
+    rows = [];
+  };
+  for (const one of some) {
+    // what I removed has a group of its own, so it stays the same while others open and close around it
+    const own = gone?.is(one) ? (
+      <Group>
+        <RemovedRow last onUndo={() => gone.undo(one)} />
+      </Group>
+    ) : (
+      card(one)
+    );
+    if (own) {
+      close();
+      parts.push(<Fragment key={one.id}>{own}</Fragment>);
+    } else rows.push(one);
+  }
+  close();
+  return <>{parts}</>;
+}
+
+/** Opens the rest of a longer list, and closes it again. `words` follow the number: "Show all 6 that happened". */
+export function ShowAll({ all, shown, every, words, onChange }: { all: number; shown: number; every: boolean; words?: string; onChange: (every: boolean) => void }) {
+  if (!every && shown >= all) return null;
+  return <Button title={every ? 'Show fewer' : ['Show all', all, words].filter(Boolean).join(' ')} kind="quiet" onPress={() => onChange(!every)} />;
+}
+/** How many of a list show at first: `first`, and as far as the last one that `must`. */
+export const upTo = <One,>(list: One[], first: number, must: (one: One) => boolean): number => Math.max(first, list.reduce((far, one, i) => (must(one) ? i + 1 : far), 0));
+
+/** Removes my own words. A page can have many such buttons, so a screen reader hears which one this is. */
+export function RemoveIt({ what, onPress }: { what: string; onPress: () => void }) {
+  return <Button title="Remove it" label={`Remove ${what}`} kind="quiet" onPress={onPress} />;
+}
+
 /** One of a list, in a row that opens in place: what it was, one soft line under it, and inside what I can still do with it. */
 export function OpenRow({ title, line, last, children }: { title: string; line: string; last: boolean; children: ReactNode }) {
   const c = useColors();
@@ -221,9 +323,7 @@ export function OpenRow({ title, line, last, children }: { title: string; line: 
             {line}
           </T>
         </View>
-        <View style={{ transform: [{ rotate: open ? '-90deg' : '90deg' }] }}>
-          <Icon name="chevron" size={13} color={c.faint} />
-        </View>
+        <Down open={open} />
       </Pressable>
       {open ? <View style={styles.inside}>{children}</View> : null}
     </View>
@@ -232,14 +332,14 @@ export function OpenRow({ title, line, last, children }: { title: string; line: 
 
 /** What I kept after the ways to get help had come first: my words, the way back to help, and removing it. It is nothing to do, to
  * plan, to put off or to count, so nothing else stands beside it. */
-export function OnlyMine({ on, words, out = 'Remove it', onOut }: { on: string; words: (string | null)[]; out?: string; onOut: () => void }) {
+export function OnlyMine({ on, words, out, onOut }: { on: string; words: (string | null)[]; out?: string; onOut: () => void }) {
   const { today } = useLife();
   return (
     <Card>
       <T kind="small" soft>{`I wrote it on ${dateIn(on, today)}`}</T>
       {words.map((one, i) => (one ? <Said key={i}>{one}</Said> : null))}
       <Button title="I’m having a hard day" kind="plain" onPress={() => goTo('/hard')} />
-      <Button title={out} kind="quiet" onPress={onOut} />
+      {out ? <Button title={out} kind="quiet" onPress={onOut} /> : <RemoveIt what={words[0] ?? ''} onPress={onOut} />}
     </Card>
   );
 }

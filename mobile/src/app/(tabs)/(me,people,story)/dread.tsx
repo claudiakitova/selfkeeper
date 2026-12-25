@@ -5,16 +5,16 @@
 // from "How was it really?" there, it begins with that one alone.
 
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { dateIn, dayAhead, RISKY } from '../../../core/ahead-me.ts';
 import { addDays } from '../../../core/dates.ts';
 import { answering, askedToday, better, betterWords, closedOnes, closedWords, closing, dreads, howLine, HOWS, onAnotherDay, openedApart, over, WORSE, type Dread, type How } from '../../../core/dread.ts';
-import { DoneLine, HowOften, Said } from '../../../ui/ahead/parts';
-import { DayPick, OnlyMine, OpenRow, Small, useApart, useParts, Write } from '../../../ui/ahead/writing';
+import { HowOften, RemovedRow, Said } from '../../../ui/ahead/parts';
+import { DayPick, OnlyMine, OpenRow, RemovedCard, RemoveIt, ShowAll, Small, upTo, useApart, useParts, useRemoved, Write } from '../../../ui/ahead/writing';
 import { goTo } from '../../../ui/go';
-import { Button, Card, Group, Heading, Icon, Label, Screen, T } from '../../../ui/kit';
+import { Button, Card, Group, Heading, Icon, Screen, T } from '../../../ui/kit';
 import { newId, useLife } from '../../../ui/LifeContext';
 import { Choice, Choices, Fold } from '../../../ui/me/parts';
 
@@ -25,22 +25,22 @@ const FIRST = 3;
 
 export default function DreadPage() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { mine, today } = useLife();
+  const { today } = useLife();
   const apart = useApart();
-  const { put, takeOut } = useParts('dread');
-  const all = useMemo(() => dreads(mine, today, apart), [mine, today, apart]);
+  const { put } = useParts('dread');
+  const gone = useRemoved('dread');
+  const all = useMemo(() => dreads(gone.mine, today, apart), [gone.mine, today, apart]); // with what I removed on this page
   const asked = askedToday(all, today);
   const [alone, setAlone] = useState(typeof id === 'string' && id !== '');
   const [answered, setAnswered] = useState<string | null>(null); // the one I'm answering, also once it has its answer
   const [writes, setWrites] = useState(false);
   const [kept, setKept] = useState<string | null>(null); // what I kept just now, after the help
-  const [took, setTook] = useState<{ back: () => void } | null>(null);
   const [every, setEvery] = useState(false);
 
   const now = all.find((one) => one.id === (answered ?? (alone ? id : asked?.id)) && !one.closed && !one.risky) ?? null;
   const only = alone && now !== null;
   const closed = closedOnes(all);
-  const count = better(all);
+  const count = better(all.filter((one) => !gone.is(one)));
   const past = over(all, today).filter((one) => one !== now);
   const back = openedApart(all).filter((one) => one !== now);
   const held = all.filter(({ risky }) => risky);
@@ -48,42 +48,44 @@ export default function DreadPage() {
   const putAway = all.filter((one) => one.apart && !one.risky && !one.closed && one !== now && !back.includes(one));
 
   // it asks on one day only: the first on which I see it
-  const first = asked && asked.asked === null ? asked.id : null;
+  const first = asked && asked.asked === null && !gone.is(asked) ? asked.id : null;
   useEffect(() => {
     if (first) put(first, [['asked', today]]);
   }, [first, put, today]);
 
-  const out = (one: Dread) => {
-    setTook({ back: takeOut(one.id) });
-    if (one.id === answered) setAnswered(null);
-  };
-  const mineOnly = (one: Dread) => <OnlyMine key={one.id} on={one.on} words={[one.text, one.line]} onOut={() => out(one)} />;
-  const opened = (one: Dread) => <Opened key={one.id} one={one} onAnswer={() => setAnswered(one.id)} onOut={() => out(one)} />;
+  /** One card, or in its place that I removed it. */
+  const inPlace = (one: Dread, card: ReactNode) => <Fragment key={one.id}>{gone.is(one) ? <RemovedCard one={one} gone={gone} /> : card}</Fragment>;
+  const mineOnly = (one: Dread) => inPlace(one, <OnlyMine on={one.on} words={[one.text, one.line]} onOut={() => gone.remove(one)} />);
+  const opened = (one: Dread) => inPlace(one, <Opened one={one} onAnswer={() => setAnswered(one.id)} onOut={() => gone.remove(one)} />);
+  const list = (some: Dread[]) => (
+    <Group>
+      {some.map((one, i) => (gone.is(one) ? <RemovedRow key={one.id} last={i === some.length - 1} onUndo={() => gone.undo(one)} /> : <Past key={one.id} one={one} last={i === some.length - 1} onOut={() => gone.remove(one)} />))}
+    </Group>
+  );
+  const some = every ? past : past.slice(0, upTo(past, FIRST, gone.is));
+  const empty = !closed.length && !now && !back.length && !onTop;
 
   return (
     <>
       <Stack.Screen options={{ title: only ? 'How was it really?' : 'What am I dreading?' }} />
       <Screen padTop={false}>
-        {onTop ? mineOnly(onTop) : null}
         {now ? opened(now) : null}
-        {took ? <DoneLine title="I took it out." onUndo={() => (took.back(), setTook(null))} /> : null}
         {only ? (
           <Button title={past.length ? 'See how the others went' : 'Write down something else'} kind="plain" onPress={() => (setAnswered(now.id), setAlone(false))} />
         ) : (
           <>
             {back.map(opened)}
-            {closed.map((one, i) => (
-              <Closed key={one.id} one={one} first={i === 0} onOut={() => out(one)} />
-            ))}
-            {writes || (!closed.length && !now && !back.length && !onTop) ? (
+            {closed.map((one, i) => inPlace(one, <Closed one={one} first={i === 0} onOut={() => gone.remove(one)} />))}
+            {onTop ? mineOnly(onTop) : null}
+            {writes || empty ? (
               <NewOne
                 first={!closed.length}
+                onNotNow={empty ? undefined : () => setWrites(false)}
                 onClose={(words, day, risky) => {
                   const next = newId();
                   put(next, [...closing(words, day, today), ...(risky ? [RISKY] : [])]);
                   setKept(risky ? next : null);
                   setWrites(false);
-                  setTook(null);
                 }}
               />
             ) : (
@@ -93,23 +95,13 @@ export default function DreadPage() {
             {past.length ? (
               <View style={styles.past}>
                 <Heading title={past.some(({ how }) => how) ? 'How they went' : 'The ones before'} />
-                <Group>
-                  {(every ? past : past.slice(0, FIRST)).map((one, i, shown) => (
-                    <Past key={one.id} one={one} last={i === shown.length - 1} onOut={() => out(one)} />
-                  ))}
-                </Group>
-                {past.length > FIRST ? <Button title={every ? 'Show fewer' : 'See all of them'} kind="quiet" onPress={() => setEvery(!every)} /> : null}
+                {list(some)}
+                <ShowAll all={past.length} shown={some.length} every={every} onChange={setEvery} />
               </View>
             ) : null}
             {putAway.length || held.some((one) => one !== onTop) ? (
               <Fold title="Kept apart" detail="Not counted, and never brought up" icon="lock" tint="plain">
-                {putAway.length ? (
-                  <Group>
-                    {putAway.map((one, i) => (
-                      <Past key={one.id} one={one} last={i === putAway.length - 1} onOut={() => out(one)} />
-                    ))}
-                  </Group>
-                ) : null}
+                {putAway.length ? list(putAway) : null}
                 {held.filter((one) => one !== onTop).map(mineOnly)}
               </Fold>
             ) : null}
@@ -121,7 +113,7 @@ export default function DreadPage() {
 }
 
 /** Something new, its day, and the button that closes it. */
-function NewOne({ first, onClose }: { first: boolean; onClose: (words: string, day: string, risky: boolean) => void }) {
+function NewOne({ first, onNotNow, onClose }: { first: boolean; onNotNow?: () => void; onClose: (words: string, day: string, risky: boolean) => void }) {
   const { today } = useLife();
   const [day, setDay] = useState<string | null>(null);
   const [none, setNone] = useState(false);
@@ -133,12 +125,13 @@ function NewOne({ first, onClose }: { first: boolean; onClose: (words: string, d
         typing="dread:new"
         field="dread"
         label="What am I dreading?"
-        placeholder="The presentation. They’ll ask about the budget and I’ll freeze."
+        placeholder="The driving test. I’ll stall at the first light."
         tall
-        button={until ? `Close it until ${until}` : 'Close it'}
+        button={until ? `Close it until ${until}` : 'Put it away'}
         anyway="Keep it all the same"
         ready={last !== null}
         missing="It needs its day, so it knows when to open."
+        onClose={onNotNow}
         onKeep={(words, risky) => onClose(words, last ?? today, risky)}
       >
         {first ? (
@@ -186,7 +179,7 @@ function Opened({ one, onAnswer, onOut }: { one: Dread; onAnswer: () => void; on
   const { put } = useParts('dread');
   return (
     <Card>
-      <Label>{`I wrote on ${dateIn(one.on, today)}`}</Label>
+      <T kind="small" soft>{`I wrote on ${dateIn(one.on, today)}`}</T>
       <Said>{one.text}</Said>
       <Answer one={one} onAnswer={onAnswer} />
       {one.apart || one.quiet ? (
@@ -200,14 +193,17 @@ function Opened({ one, onAnswer, onOut }: { one: Dread; onAnswer: () => void; on
   );
 }
 
-/** How it was, in one tap that is kept at once and can be changed or taken back, and one line about it if I like. */
+/** How it was, in one tap that is kept at once and can be changed or taken back, and one line about it if I like. A second tap on my
+ * answer takes only the answer back, never my line. */
 function Answer({ one, onAnswer }: { one: Dread; onAnswer?: () => void }) {
   const { put } = useParts('dread');
   const [writes, setWrites] = useState(false);
+  const [kept, setKept] = useState(false); // an answer I gave just now
   const still = one.apart || one.quiet; // no question
   const choose = (how: How) => {
     onAnswer?.();
-    put(one.id, one.how === how ? answering(null) : [['how', how]]);
+    put(one.id, answering(one.how === how ? null : how));
+    setKept(one.how !== how);
   };
   const line = (words: string, risky: boolean) => {
     onAnswer?.();
@@ -218,12 +214,19 @@ function Answer({ one, onAnswer }: { one: Dread; onAnswer?: () => void }) {
     <>
       {still ? null : (
         <>
-          <T kind="subheading">How was it really?</T>
+          <T kind="subheading" header>
+            How was it really?
+          </T>
           <Choices pick>
             {HOWS.map((how) => (
               <Choice key={how} title={how} on={one.how === how} onPress={() => choose(how)} />
             ))}
           </Choices>
+          {kept && one.how ? (
+            <T kind="small" soft>
+              Kept.
+            </T>
+          ) : null}
         </>
       )}
       {one.line && !writes ? (
@@ -232,10 +235,10 @@ function Answer({ one, onAnswer }: { one: Dread; onAnswer?: () => void }) {
           <Button title="Change my line" kind="quiet" onPress={() => setWrites(true)} />
         </>
       ) : one.how || still ? (
-        <Write typing={`dread:${one.id}:line`} field="line" label="One line about it, if I like" placeholder="One line, if I like" saved={one.line ?? ''} button="Keep it" anyway="Keep it all the same" optional={!!one.line} onKeep={line} />
+        <Write typing={`dread:${one.id}:line`} field="line" label="One line about it, if I like" placeholder="One line, if I like" saved={one.line ?? ''} button="Keep it" anyway="Keep it all the same" optional={!!one.line} once close="Leave it as it was" onClose={writes ? () => setWrites(false) : undefined} onKeep={line} />
       ) : (
         <T kind="small" soft>
-          It asks once. If I don’t answer, it doesn’t count.
+          I can leave this empty.
         </T>
       )}
       {one.how === WORSE && !still ? <Button title="I’m having a hard day" kind="plain" onPress={() => goTo('/hard')} /> : null}
@@ -243,7 +246,7 @@ function Answer({ one, onAnswer }: { one: Dread; onAnswer?: () => void }) {
   );
 }
 
-/** Another day for it, or taking it out: small, under the rest. */
+/** Another day for it, or removing it: small, under the rest. */
 function More({ one, onOut }: { one: Dread; onOut: () => void }) {
   const { today } = useLife();
   const { put } = useParts('dread');
@@ -253,14 +256,14 @@ function More({ one, onOut }: { one: Dread; onOut: () => void }) {
     return (
       <View style={{ gap: 12 }}>
         <DayPick value={day} onChange={setDay} />
-        <Button title={day ? `Close it until ${dayAhead(addDays(day, 1), today)}` : 'Close it'} disabled={!day} onPress={() => day && put(one.id, onAnotherDay(day))} />
+        <Button title={day ? `Close it until ${dayAhead(addDays(day, 1), today)}` : 'Put it away'} disabled={!day} onPress={() => day && put(one.id, onAnotherDay(day))} />
         <Button title="Leave it as it was" kind="quiet" onPress={() => setMoves(false)} />
       </View>
     );
   return (
     <Small>
       {one.how ? null : <Button title={one.closed ? 'It’s on another day' : 'It hasn’t happened yet'} kind="quiet" onPress={() => setMoves(true)} />}
-      <Button title="Take it out" kind="quiet" onPress={onOut} />
+      <RemoveIt what={one.text} onPress={onOut} />
     </Small>
   );
 }

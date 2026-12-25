@@ -45,9 +45,9 @@ const DAY = /^\d{4}-\d\d-\d\d$/;
 /** What to keep when I close it: it opens on the day after its own. */
 export const closing = (text: string, day: string, today: string): Part[] => [['text', text], ['on', today], ['day', day], ['opens', addDays(day, 1)]];
 /** It hasn't been yet: closed again until the day after the new day. */
-export const onAnotherDay = (day: string): Part[] => [['day', day], ['opens', addDays(day, 1)], ['asked', null], ['how', null], ['line', null]];
-/** My answer, or none any more. */
-export const answering = (how: How | null, line = ''): Part[] => [['how', how], ['line', how ? line.trim() || null : null]];
+export const onAnotherDay = (day: string): Part[] => [['day', day], ['opens', addDays(day, 1)], ['asked', null], ['how', null]];
+/** My answer, or null to take it back. The line I wrote about it is a part of its own and stays, unless it comes with another. */
+export const answering = (how: How | null, line?: string): Part[] => [['how', how], ...(line === undefined ? [] : [['line', line.trim() || null] as Part])];
 /** Everything I dreaded, the latest first. */
 export function dreads(mine: Mine, today: string, apart: Apart): Dread[] {
   const now = apart.mourning?.(today) ?? false;

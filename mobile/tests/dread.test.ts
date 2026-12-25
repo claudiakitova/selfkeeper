@@ -99,7 +99,10 @@ test('a death, an illness, or a time with care: it closes and comes back, but is
 
 test('everything can be taken back', () => {
   const start = put({}, 'a', closing('The talk', '2027-01-04', '2027-01-01'));
-  assert.deepEqual(put(put(start, 'a', answering(BETTER, ' Fine. ')), 'a', answering(null)), start);
+  assert.deepEqual(put(put(start, 'a', answering(BETTER)), 'a', answering(null)), start);
+  // a second tap takes back my answer only: the line I wrote is still there
+  const [still] = read(put(put(start, 'a', answering(BETTER, ' Fine. ')), 'a', answering(null)));
+  assert.deepEqual([still.how, still.line], [null, 'Fine.']);
   const answered = put(start, 'a', [['asked', '2027-01-05'], ...answering(BETTER, 'Fine.')]);
   const all = partsOf(answered, 'dread', 'a');
   const out = put(answered, 'a', all.map(([part]): Part => [part, null]));
@@ -108,7 +111,7 @@ test('everything can be taken back', () => {
   // it hasn't been yet: another day, closed again, and it will ask then
   const later = read(put(answered, 'a', onAnotherDay('2027-01-20')));
   assert.ok(later[0].closed);
-  assert.deepEqual([later[0].opens, later[0].asked, later[0].how], ['2027-01-21', null, null]);
+  assert.deepEqual([later[0].opens, later[0].asked, later[0].how, later[0].line], ['2027-01-21', null, null, 'Fine.']);
 });
 
 test('broken or half-kept things never break the page', () => {
