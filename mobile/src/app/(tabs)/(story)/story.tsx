@@ -1,5 +1,5 @@
-// My story: the past, in order. Years in chapters by where I lived, one picture each; trips and places are other views
-// of the same story. /story?view=trips and /story?view=places open the other two.
+// My story: my years, one line each, the newest first, under the places I lived. Trips and places are other views of the
+// same story, behind "Where I've been": /story?view=trips and /story?view=places.
 
 import { router, useLocalSearchParams } from 'expo-router';
 import { Linking, View } from 'react-native';
