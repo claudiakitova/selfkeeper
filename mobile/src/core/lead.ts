@@ -10,7 +10,7 @@
 // the screen's own choices, so ask.py has no twin of it. The rules that are about my data alone (where I was born,
 // the last time I saw someone, my best month and the rest) are answers.ts shapes, with their twins in answers.py.
 
-import { askedThen, asking, careHidden, inRussian, linesWith, monthNumber, stem, timesIn, words, type Answer, type Asking, type Entry, type Marks, type Time } from './ask.ts';
+import { askedThen, asking, CARE_LEFT_OUT, careHidden, inRussian, linesWith, monthNumber, stem, timesIn, words, type Answer, type Asking, type Entry, type Marks, type Time } from './ask.ts';
 import { myPeopleList } from './about.ts';
 import { danger, helpWords, hurtBy, urgent } from './danger.ts';
 import { caredBy, daysOf, touchesCare, type Dated } from './care.ts';
@@ -465,6 +465,9 @@ function sentences(text: string): string[] {
 
 /** A long counted sentence said by its most fitting part: "when was I happiest" by "My best months were ...". */
 export function shortened(text: string, q: Asking, russian: boolean): string {
+  // what it leaves out is said under the short sentence too
+  const without = Object.values(CARE_LEFT_OUT).find((line) => text.endsWith(` ${line}`));
+  if (without) return `${shortened(text.slice(0, -without.length - 1), q, russian)} ${without}`;
   if (text.split(/\s+/).length <= SHORT) return text;
   const parts = sentences(text);
   if (parts.length < 2) return text;

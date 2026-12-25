@@ -9,7 +9,7 @@
 // Phone only, like lead.ts: it speaks of the day's page, and it leaves out the times I handle with care, unless the
 // question says the day with its year.
 
-import { careHidden, datesIn, gender, monthNumber, outOfTouch, timesIn, type Entry, type Marks } from './ask.ts';
+import { CARE_IS_IN, CARE_LEFT_OUT, careHidden, datesIn, gender, monthNumber, outOfTouch, timesIn, type Entry, type Marks } from './ask.ts';
 import { careOf } from './chapters.ts';
 import { saidDates } from './coming.ts';
 import { addDays, count, dayNumber, joined, monthTitle, thousands, when } from './dates.ts';
@@ -926,17 +926,21 @@ function bestDay(question: string, said: string, life: LeadLife, marks: Marks, r
   if (best === worst || vague || times.length > 1 || whoElse(said.replace(TIME_SAID, ' '), null, () => null, DAY_WORDS) !== '') return null;
   const [time] = times as (typeof times[number] | undefined)[];
   const plain = /(?:19|20)\d\d/u.test(said);
-  const all = [...(life.months?.values() ?? [])].flatMap(({ moods }) => moods).flatMap(([day, mood]) => { const n = moodNumber(mood); return n === null ? [] : [{ day, mood: plainMood(mood), n }]; })
-    .filter(({ day }) => day <= life.today && (!time || (monthNumber(day) >= time[1] && monthNumber(day) <= time[2])) && (plain || !careOf(life.mine, day)));
+  const marked_ = [...(life.months?.values() ?? [])].flatMap(({ moods }) => moods).flatMap(([day, mood]) => { const n = moodNumber(mood); return n === null ? [] : [{ day, mood: plainMood(mood), n }]; })
+    .filter(({ day }) => day <= life.today && (!time || (monthNumber(day) >= time[1] && monthNumber(day) <= time[2])));
+  const all = plain ? marked_ : marked_.filter(({ day }) => !careOf(life.mine, day));
   const when_ = time ? (russian ? ` ${ru.during(time[1], time[2])}` : ` ${/ to /u.test(time[0]) ? 'from' : 'in'} ${time[0]}`) : '';
+  if (all.length < 2 && marked_.length > 1) return { kind: 'unknown', why: CARE_IS_IN[russian ? 'ru' : 'en'], rest: [], sure: true };
   if (all.length < 2) return { kind: 'unknown', why: russian ? `Настроение${when_} здесь не отмечено, поэтому ${best ? 'лучший' : 'худший'} день не назвать.` : `I have no moods marked here${when_}, so nothing says which day was my ${best ? 'best' : 'worst'}.`, rest: [], sure: true };
   const top = (best ? Math.max : Math.min)(...all.map(({ n }) => n));
   const days = all.filter(({ n }) => n === top).sort((a, b) => (a.day < b.day ? 1 : -1));
+  // a worst day in a time I handle with care isn't counted, and the answer says so (ask.ts: summary does the same for months)
+  const without = !best && marked_.length > all.length && marked_.some(({ day, n }) => n <= top && !all.some((one) => one.day === day)) ? ` ${CARE_LEFT_OUT[russian ? 'ru' : 'en']}` : '';
   const mood = days[0].mood;
   const marked = russian ? `Дней с настроением «${moodRu(mood)}»${when_}: ${days.length}` : `I marked ${days.length === 1 ? 'one day' : count(days.length, 'day')} as ${mood}${when_}`;
   if (!best) {
     const [{ day }] = days;
-    return { kind: 'answer', say: russian ? `${marked}, ${days.length === 1 ? 'это' : 'последний из них'} ${dateSaid(day, true)}.` : `${marked}${days.length === 1 ? ':' : ', the last of them'} ${when(day)}.`, from: 'counted', lines: [], rest: [], sure: true, day };
+    return { kind: 'answer', say: russian ? `${marked}, ${days.length === 1 ? 'это' : 'последний из них'} ${dateSaid(day, true)}.${without}` : `${marked}${days.length === 1 ? ':' : ', the last of them'} ${when(day)}.${without}`, from: 'counted', lines: [], rest: [], sure: true, day };
   }
   const out = marks.gone.size || marks.quiet.size ? (one: string) => outOfTouch(marks, one) : null;
   const held = holding(life, days.map(({ day }) => day), careHidden(marks, plain ? question : '', life.today), out);

@@ -30,8 +30,8 @@ test('the year that ends, only around New Year', () => {
   assert.equal(endingYear('2026-01-03'), '2025');
   assert.equal(endingYear('2026-01-04'), null);
   const days = Array.from({ length: 366 }, (_, i) => addDays('2025-06-01', i));
-  assert.deepEqual(days.filter((day) => end(day)), ['2025-12-30', '2025-12-31', '2026-01-01', '2026-01-02']);
-  for (const day of ['2025-12-31', '2026-01-01']) assert.equal(end(day)?.year, '2025', day);
+  assert.deepEqual(days.filter((day) => end(day)), Array.from({ length: 12 }, (_, i) => addDays('2025-12-30', i))); // until January 10
+  for (const day of ['2025-12-31', '2026-01-01', '2026-01-10']) assert.equal(end(day)?.year, '2025', day);
 });
 
 test('it is told in its own line with a picture, and leads to the next one', () => {

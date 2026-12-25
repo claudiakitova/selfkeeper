@@ -2110,7 +2110,7 @@ export function summary(found: Entry[], given: string, today?: string, marks: Ma
       }
     } else own.push(ru.fold(typed));
   });
-  return summarize(rest, {
+  const asks = {
     text: ru.fold(squash(reading.rest)),
     own,
     kinds: [...reading.kinds].sort(),
@@ -2128,8 +2128,21 @@ export function summary(found: Entry[], given: string, today?: string, marks: Ma
     top: ASKS_WHEN.test(casefold(question)) ? told(rank(found, question, 1, today)[0] ?? null, reading, names, alts) : null,
     chats,
     ...people,
-  });
+  };
+  const all = summarize(rest, asks);
+  // phone-only: "What was my worst month?" skips the months I handle with care and says so (the owner's decision, Dec 25,
+  // 2026), and so does every sentence that rests on my mood diary, unless the question names that time
+  const cared = (entry: Entry) => entry.kind === 'mood' && !!hidden?.(entry);
+  if (!all?.records.some(({ kind }) => kind === 'mood') || !rest.some(cared)) return all;
+  const without = summarize(rest.filter((entry) => !cared(entry)), asks);
+  if (!without?.records.some(({ kind }) => kind === 'mood')) return { text: CARE_IS_IN[russian ? 'ru' : 'en'], records: [], alone: true };
+  return without.text === all.text ? all : { ...without, text: `${without.text} ${CARE_LEFT_OUT[russian ? 'ru' : 'en']}` };
 }
+
+/** When there is nothing but such a time to answer with. */
+export const CARE_IS_IN = { en: 'That is from a time I handle with care. It is in My story.', ru: 'Это относится ко времени, к которому я отношусь бережно. Оно в «Моей истории».' };
+/** Under an answer that left out my moods from a time I handle with care. */
+export const CARE_LEFT_OUT = { en: 'The times I handle with care are left out.', ru: 'Время, к которому я отношусь бережно, сюда не входит.' };
 
 /** Words of a "when" question that a note needn't have: "when did I get my cat" is answered by "Adopted Pixel the cat"
  * (ask.py: LIGHT). */
