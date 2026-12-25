@@ -7,10 +7,11 @@ import { guessingDay } from '../../core/ahead.ts';
 import type { Mine } from '../../core/mine.ts';
 import type { Often } from '../../core/often.ts';
 import { cameBack, gather, quietNow, withMine, type QuietTheme } from '../../core/quiet.ts';
-import { inMyNotes, storiesOf, tellings, timesOf, type Story, type Times } from '../../core/retold.ts';
+import { heldBack, inMyNotes, onlyHere, storiesOf, tellings, timesOf, type Story, type Times } from '../../core/retold.ts';
 import { shiftsOf, type Shift } from '../../core/shifted.ts';
 import { useLife } from '../LifeContext';
 import { useSlowly } from './slowly';
+import { useApart } from './writing';
 
 /** My marks whose keys begin so, as one line: what was found is only good while they are the same. */
 const marksUnder = (mine: Mine, ...starts: string[]) => Object.keys(mine).filter((key) => starts.some((start) => key.startsWith(start))).sort().map((key) => `${key}=${mine[key]}`).join('\n');
@@ -41,13 +42,25 @@ export function useQuiet(): { all: QuietTheme[] | undefined; back: Often | null;
   return { all: themes ? (all ?? NOTHING) : undefined, back, day };
 }
 
+/** A story with its days. `here`: it stands only on its own page (core/retold.ts: onlyHere). */
+export type MyOwn = { story: Story; times: Times; here: boolean };
 /** Every story I named with its days, the latest named first. Undefined while they are looked for. */
-export function useStories(): { stories: { story: Story; times: Times }[] | undefined; day: string } {
+export function useStories(): { stories: MyOwn[] | undefined; day: string } {
   const { files, mine, notes } = useLife();
   const day = useLookingDay();
+  const apart = useApart();
   const named = useMemo(() => storiesOf(mine), [mine]);
-  const names = named.map(({ id, name }) => `${id} ${name}`).join('\n');
-  const found = useSlowly(files, `stories ${names}`, () => tellings(files, named));
-  const stories = useMemo(() => found && named.map((story) => ({ story, times: timesOf(story, [...(found.get(story.id) ?? []), ...inMyNotes(story, notes, mine)], mine, day) })), [found, named, notes, mine, day]);
+  const looked = useMemo(() => named.filter((story) => !heldBack(story)), [named]); // a name kept after help isn't looked for
+  const names = looked.map(({ id, name }) => `${id} ${name}`).join('\n');
+  const found = useSlowly(files, `stories ${names}`, () => tellings(files, looked));
+  const stories = useMemo(
+    () =>
+      found &&
+      named.map((story) => {
+        const times = timesOf(story, [...(found.get(story.id) ?? []), ...inMyNotes(story, notes, mine)], mine, day);
+        return { story, times, here: onlyHere(story, times, apart) };
+      }),
+    [found, named, notes, mine, day, apart],
+  );
   return { stories, day };
 }

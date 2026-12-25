@@ -1,24 +1,28 @@
-// A story I named: every day it was told in the words this phone keeps, the latest first, with who told it to whom and
-// how it begins, so the page reads like the story itself. A tap on a day opens the words whole. A line that isn't the story comes off, and the name comes off too; both have
-// Undo here. /told/new is the field to name one, with the stories I have. How they are found is in core/retold.ts.
+// A story I named: every day it was told in the words this phone keeps, the latest first, with who told it to whom and how it
+// begins, so the page reads like the story itself. A tap on a day opens the words whole. A day that isn't the story comes off, and
+// the story comes out; both have Undo here. /told/new is the field to name one, with the stories I have. How they are found, and
+// which of them stand only on their own page, is in core/retold.ts.
+//
+// The field looks for danger like every other one (ui/ahead/writing.tsx: Write). A name kept after the ways to get help is my words,
+// "I'm having a hard day" and "Take it out", and nothing else.
 
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { AccessibilityInfo, Keyboard, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Fragment, useState } from 'react';
+import { AccessibilityInfo, Keyboard, Pressable, StyleSheet, View } from 'react-native';
 
 import { when } from '../../../../core/dates.ts';
-import { forgetIt, keptWords, LONGEST, nameIt, notThatDay, sayAgain, sayer, tidy, timesWords, whoTold, type Story, type Times } from '../../../../core/retold.ts';
-import { useStories } from '../../../../ui/ahead/looking';
+import { everyDay, forgetIt, heldBack, keptWords, LONG, manyWords, nameIt, notThatDay, sayAgain, sayer, tidy, timesWords, whoTold, type Story, type Times } from '../../../../core/retold.ts';
+import { useStories, type MyOwn } from '../../../../ui/ahead/looking';
 import { DoneLine, Said } from '../../../../ui/ahead/parts';
+import { Write } from '../../../../ui/ahead/writing';
 import { goTo } from '../../../../ui/go';
 import { Button, Card, Group, Icon, Row, Screen, T } from '../../../../ui/kit';
 import { newId, useLife } from '../../../../ui/LifeContext';
-import { Section } from '../../../../ui/me/parts';
-import { useTyping } from '../../../../ui/me/typing';
+import { Fold, Section } from '../../../../ui/me/parts';
 import { Head } from '../../../../ui/story/rows';
 import { useColors } from '../../../../ui/theme';
 
-const FIRST = 5; // days shown before "See all 9"
+const FIRST = 5; // days shown before "Show all 9"
 
 export default function ToldPage() {
   const { story: id = '' } = useLocalSearchParams<{ story: string }>();
@@ -30,47 +34,77 @@ export default function ToldPage() {
     for (const [key, words] of marks) setMine(key, words);
   };
   const others = stories?.filter(({ story }) => story.id !== id) ?? [];
+  const [listed, apart] = [others.filter(({ here }) => !here), others.filter(({ here }) => here)];
+  const takeOut = (story: Story) => {
+    setGone(story);
+    write(forgetIt(story.id));
+    AccessibilityInfo.announceForAccessibility('I took it out.');
+  };
+  const held = one !== undefined && heldBack(one.story);
   return (
     <Screen padTop={false}>
       <Stack.Screen options={{ title: one ? 'A story we tell' : 'Stories we tell' }} />
       {!stories ? <T soft>Looking through my messages…</T> : null}
-      {one ? <Told key={id} story={one.story} times={one.times} /> : null}
-      {gone && !one ? <DoneLine title={`“${gone.name}” isn't a story here any more.`} detail="The messages stay as they are." onUndo={() => { write(sayAgain(gone)); setGone(null); }} /> : null}
+      {one && held ? <OnlyKept story={one.story} onOut={() => takeOut(one.story)} /> : null}
+      {one && !held ? <Told key={id} one={one} /> : null}
+      {gone && !one ? <DoneLine title="I took it out." detail="The messages stay as they are." onUndo={() => { write(sayAgain(gone)); setGone(null); }} /> : null}
       {stories && (id === 'new' || !one) ? <NameOne today={day} open={id === 'new'} /> : null}
-      {one ? (
+      {one && !held ? (
         <T kind="small" soft>
           {keptWords(files)}
         </T>
       ) : null}
-      {others.length ? (
+      {listed.length && !held ? (
         <>
           <Section>{one ? 'Other stories' : 'My stories'}</Section>
-          <Group>
-            {others.map(({ story, times }, i) => (
-              <Row key={story.id} title={story.name} detail={timesWords(times)} last={i === others.length - 1} onPress={() => goTo({ pathname: '/told/[story]', params: { story: story.id } })} />
-            ))}
-          </Group>
+          <Stories all={listed} />
         </>
       ) : null}
-      {one ? (
-        <View>
-          <Button title="Name another story" kind="quiet" onPress={() => goTo({ pathname: '/told/[story]', params: { story: 'new' } })} />
-          <Button
-            title="Take this name off"
-            kind="quiet"
-            onPress={() => {
-              setGone(one.story);
-              write(forgetIt(id));
-            }}
-          />
+      {apart.length && !one ? (
+        <Fold title="Kept apart" detail="Only here, never on My story" icon="lock" tint="plain">
+          <Stories all={apart} />
+        </Fold>
+      ) : null}
+      {one && !held ? (
+        <View style={{ gap: 4 }}>
+          <Button title="Name another story" icon="plus" kind="plain" onPress={() => goTo({ pathname: '/told/[story]', params: { story: 'new' } })} />
+          <Button title="Take it out" kind="quiet" onPress={() => takeOut(one.story)} />
         </View>
       ) : null}
     </Screen>
   );
 }
 
+function Stories({ all }: { all: MyOwn[] }) {
+  return (
+    <Group>
+      {all.map(({ story, times }, i) => (
+        <Row key={story.id} title={story.name} detail={heldBack(story) ? undefined : timesWords(times)} last={i === all.length - 1} onPress={() => goTo({ pathname: '/told/[story]', params: { story: story.id } })} />
+      ))}
+    </Group>
+  );
+}
+
+const Name = ({ story }: { story: Story }) => (
+  <Head>
+    <T kind={story.name.length > LONG ? 'heading' : 'display'}>{story.name}</T>
+  </Head>
+);
+
+/** A name that may mean I'm in danger: it is kept, and nothing is looked for, counted or said about it. */
+function OnlyKept({ story, onOut }: { story: Story; onOut: () => void }) {
+  return (
+    <>
+      <Name story={story} />
+      <T soft>It stands only here, never on My story.</T>
+      <Button title="I’m having a hard day" kind="plain" onPress={() => goTo('/hard')} />
+      <Button title="Take it out" kind="quiet" onPress={onOut} />
+    </>
+  );
+}
+
 /** The story: its name, how often and since when, and its days. */
-function Told({ story, times }: { story: Story; times: Times }) {
+function Told({ one: { story, times, here } }: { one: MyOwn }) {
   const { life, setMine } = useLife();
   const people = life?.people ?? [];
   const { days, left, often } = times;
@@ -78,54 +112,74 @@ function Told({ story, times }: { story: Story; times: Times }) {
   const [open, setOpen] = useState<string | null>(days[0]?.day ?? null); // the latest one is open: the words are what this is about
   const [off, setOff] = useState<string | null>(null); // the day I just took off
   const shown = all ? days : days.slice(0, FIRST);
+  // where the day I took off stood, so that its Undo stands there
+  const at = off ? days.filter(({ day }) => day > off).length : -1;
+  const some = at >= 0 && at <= shown.length ? [shown.slice(0, at), shown.slice(at)] : [shown];
   const takeOff = (day: string, away: boolean) => {
     const [key, words] = notThatDay(story, day, away);
     setMine(key, words);
     setOff(away ? day : null);
-    AccessibilityInfo.announceForAccessibility(away ? 'Taken off.' : 'Back on the list.');
+    AccessibilityInfo.announceForAccessibility(away ? 'Off the list.' : 'Back on the list.');
   };
+  const row = ({ day, told }: Times['days'][number], last: boolean) => (
+    <Day key={day} day={when(day)} who={[...new Set(told.map((one) => whoTold(one, people)))].join('. ')} begins={told[0]?.lines[0]?.text ?? ''} open={open === day} last={last} onPress={() => setOpen(open === day ? null : day)}>
+      {told.map((one, n) => (
+        <View key={n} style={{ gap: 6 }}>
+          {one.lines.map((line, k) => (
+            <View key={k} style={{ gap: 3 }}>
+              {one.where ? null : (
+                <T kind="tiny" soft>
+                  {sayer(line.by, people)}
+                </T>
+              )}
+              <Said>{line.text}</Said>
+            </View>
+          ))}
+        </View>
+      ))}
+      <View style={styles.under}>
+        {day.length === 10 ? <Button title="Open that day" kind="quiet" onPress={() => goTo({ pathname: '/day/[day]', params: { day } })} /> : null}
+        <Button title="Take it off this list" kind="quiet" onPress={() => takeOff(day, true)} />
+      </View>
+    </Day>
+  );
   return (
     <>
       <View style={{ gap: 4 }}>
-        <Head>
-          <T kind="display">{story.name}</T>
-        </Head>
+        <Name story={story} />
         <T soft>{`${timesWords(times)}.`}</T>
-        {!days.length ? <T soft>{"When it's told in a message I add, it shows up here."}</T> : null}
+        {!days.length ? <T soft>When it’s told in a message I add, it shows up here.</T> : null}
+        {!days.length && !left && manyWords(story.name) ? <T soft>A name with one or two words finds more.</T> : null}
         {often ? <T soft>One more word would find the story itself. I can name it again with two.</T> : null}
       </View>
-      {off ? <DoneLine title={`${when(off)} is off the list.`} onUndo={() => takeOff(off, false)} /> : null}
-      {days.length && !often ? (
-        <Group>
-          {shown.map(({ day, told }, i) => (
-            <Day key={day} day={when(day)} who={[...new Set(told.map((one) => whoTold(one, people)))].join('. ')} begins={told[0]?.lines[0]?.text ?? ''} open={open === day} last={i === shown.length - 1} onPress={() => setOpen(open === day ? null : day)}>
-              {told.map((one, n) => (
-                <View key={n} style={{ gap: 6 }}>
-                  {one.lines.map((line, k) => (
-                    <View key={k} style={{ gap: 3 }}>
-                      {one.where ? null : (
-                        <T kind="tiny" soft>
-                          {sayer(line.by, people)}
-                        </T>
-                      )}
-                      <Said>{line.text}</Said>
-                    </View>
-                  ))}
-                </View>
-              ))}
-              <View style={styles.under}>
-                {day.length === 10 ? <Button title="Open that day" kind="quiet" onPress={() => goTo({ pathname: '/day/[day]', params: { day } })} /> : null}
-                <Button title="This isn't the story" kind="quiet" onPress={() => takeOff(day, true)} />
-              </View>
-            </Day>
-          ))}
-        </Group>
+      {(days.length || off) && !often
+        ? some.map((part, i) => (
+            <Fragment key={i}>
+              {i && off ? <DoneLine title={`${when(off)} is off the list.`} onUndo={() => takeOff(off, false)} /> : null}
+              {part.length ? <Group>{part.map((one, n) => row(one, n === part.length - 1))}</Group> : null}
+            </Fragment>
+          ))
+        : null}
+      {days.length > FIRST && !often ? <Button title={all ? 'Show fewer' : `Show all ${days.length}`} kind="quiet" onPress={() => setAll(!all)} /> : null}
+      {story.not.size && !off ? (
+        <Button
+          title={story.not.size === 1 ? 'Bring back the day I took off' : `Bring back the ${story.not.size} days I took off`}
+          kind="quiet"
+          onPress={() => {
+            const [key, words] = everyDay(story);
+            setMine(key, words);
+          }}
+        />
       ) : null}
-      {days.length > FIRST && !often ? <Button title={all ? 'Show fewer' : `See all ${days.length}`} kind="quiet" onPress={() => setAll(!all)} /> : null}
+      {here ? (
+        <T kind="small" soft>
+          This one stands only here, never on My story.
+        </T>
+      ) : null}
       {left ? (
         <Card>
           <T kind="small" soft>
-            Some of it is with someone or from a time I keep apart, so it isn&apos;t on this page. Ask finds it.
+            Some of it is with someone or from a time I keep apart, so it isn’t on this page. Ask finds it.
           </T>
           <Button title="Ask about it" kind="quiet" onPress={() => goTo({ pathname: '/ask', params: { q: story.name } })} />
         </Card>
@@ -164,16 +218,12 @@ function Day({ day, who, begins, open, last, onPress, children }: { day: string;
 
 /** The field: a name, and the phone looks for it. */
 function NameOne({ today, open }: { today: string; open: boolean }) {
-  const { files, setMine, source } = useLife();
-  const c = useColors();
-  const { words, setWords, done } = useTyping('told-typing', 'new', '', source === 'sample');
-  const name = tidy(words);
-  const find = () => {
-    if (!name) return;
+  const { files, setMine } = useLife();
+  const keep = (words: string, risky: boolean) => {
+    if (!tidy(words)) return;
     Keyboard.dismiss();
     const id = newId();
-    for (const [key, said] of nameIt(id, name, today)) setMine(key, said);
-    done();
+    for (const [key, said] of nameIt(id, words, today, risky)) setMine(key, said);
     if (open) router.setParams({ story: id });
     else router.replace({ pathname: '/told/[story]', params: { story: id } });
   };
@@ -186,18 +236,7 @@ function NameOne({ today, open }: { today: string; open: boolean }) {
         <T kind="small" soft>
           I give it a name, and the phone finds every day it was told.
         </T>
-        <TextInput
-          value={words}
-          onChangeText={setWords}
-          placeholder="What we call it, like “the canoe”"
-          placeholderTextColor={c.soft}
-          accessibilityLabel="What we call it"
-          maxLength={LONGEST}
-          returnKeyType="search"
-          onSubmitEditing={find}
-          style={[styles.field, { color: c.ink, backgroundColor: c.field }]}
-        />
-        <Button title="Find it" disabled={!name} onPress={find} />
+        <Write typing="story:new" field="other" label="What we call it" placeholder="What we call it, like “the canoe”" button="Find it" anyway="Keep it all the same" onKeep={keep} />
       </Card>
       <T kind="small" soft>
         {keptWords(files)}
@@ -210,5 +249,4 @@ const styles = StyleSheet.create({
   day: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingHorizontal: 16, paddingVertical: 10 },
   words: { paddingHorizontal: 16, paddingBottom: 6, gap: 14 },
   under: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 22 },
-  field: { fontSize: 17, minHeight: 48, borderRadius: 14, borderCurve: 'continuous', paddingHorizontal: 14, paddingVertical: 11 },
 });

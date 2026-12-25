@@ -5,16 +5,18 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import type { Life, Note, Person } from '../src/core/life.ts';
+import { apartIn } from '../src/core/ahead-me.ts';
+import { buildLife, type Life, type Note, type Person } from '../src/core/life.ts';
 import { mineKey, type Mine } from '../src/core/mine.ts';
+import { Towns } from '../src/core/places.ts';
 import { FileLife, REPLIES_KEPT, SAID_KEPT, type Reply } from '../src/core/readers.ts';
-import { forgetIt, hasWords, inMyNotes, keptWords, lookFor, nameIt, notThatDay, sampleStories, sayAgain, storiesOf, tellings, tidy, timesOf, timesWords, TOO_MANY, whoTold, type Story, type Times } from '../src/core/retold.ts';
+import { everyDay, forgetIt, hardName, hasWords, heldBack, inMyNotes, keptWords, lookFor, manyWords, nameIt, notThatDay, onlyHere, rowWords, sampleStories, sayAgain, storiesOf, tellings, tidy, timesOf, timesWords, TOO_MANY, whoTold, type Story, type Times } from '../src/core/retold.ts';
 import type { Said } from '../src/core/said.ts';
 import { withMaybeGone } from '../src/core/same.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 
 const TODAY = '2026-12-10';
-const story = (name: string, id = 's1'): Story => ({ id, name, on: TODAY, not: new Set() });
+const story = (name: string, id = 's1'): Story => ({ id, name, on: TODAY, not: new Set(), apart: false });
 function made({ replies = [], said = [], notes = [], diary = [], posts = [] }: { replies?: Reply[]; said?: Said[]; notes?: [string, string, string][]; diary?: [string, string][]; posts?: [string, string, string][] }): FileLife {
   const files = new FileLife();
   files.replies = replies;
@@ -145,14 +147,69 @@ test('naming, a line that isn’t it, and taking the name off, each with its way
   write(sayAgain(before));
   assert.deepEqual(canoe(), before);
   assert.equal(tidy('  '), '');
-  assert.equal(tidy('x'.repeat(100)).length, 60);
+  assert.equal(tidy('x'.repeat(100)).length, 100); // my words are never cut
+  write([notThatDay(canoe(), '2021-05-02')]);
+  write([notThatDay(canoe(), '2021-06-02')]);
+  assert.deepEqual([...canoe().not], ['2021-05-02', '2021-06-02']);
+  write([everyDay(canoe())]);
+  assert.equal(find(files, canoe(), mine).days.length, 2);
+  // one kept after the ways to get help stays so when it comes back, and leaves nothing behind when it is out
+  write(nameIt('c', 'The bridge', TODAY, true));
+  const kept = storiesOf(mine).find(({ id }) => id === 'c')!;
+  assert.deepEqual([kept.apart, canoe().apart], [true, false]);
+  write(forgetIt('c'));
+  assert.ok(!Object.keys(mine).some((key) => key.startsWith('story:c:')));
+  write(sayAgain(kept));
+  assert.deepEqual(storiesOf(mine).find(({ id }) => id === 'c'), kept);
+});
+
+/** As My story asks it. */
+const here = (name: string, mine: Mine = {}, files = made({}), extra: Partial<Story> = {}) => {
+  const one = { ...story(name), ...extra };
+  const around = { life: { ...buildLife([], [], [], new Towns(''), files), people: PEOPLE }, files, mine, today: TODAY };
+  return onlyHere(one, find(files, one, mine), apartIn(around));
+};
+
+test('a name that may mean danger is only kept, and a hard one never stands on My story', () => {
+  for (const name of ['The night I wanted to die', 'When I took all the pills', 'The summer I didn’t want to live', 'Not wanting to be here', 'The night he hit me', 'Ночь, когда я хотела умереть']) assert.ok(heldBack(story(name)) && here(name), name);
+  for (const name of [
+    'The day I tried', 'The night I almost jumped', 'The night on the bridge', 'My last night', 'When I stopped eating', 'The goodbye letter', 'When Dad beat me', 'The night Grandpa died', 'Grandpa’s funeral', 'The service on Tuesday', 'Seeing him in the chapel', 'Christmas without him',
+    'Clearing out his flat', 'The wake', 'No heartbeat', 'Eleven weeks', 'The baby we lost', 'A room for the little one', 'Return the crib', 'Mom’s last summer', 'When Mom got sick', 'The scan on Thursday', 'It has a name now', 'Leo moved out', 'When Leo and I broke up', 'The last day at the studio',
+    'The day I lost my job', 'The accident', 'Поминки', 'Девять дней', 'Сорок дней', 'Кладбище', 'Когда мы расстались', 'Когда он меня ударил', 'Без него',
+  ]) assert.ok(hardName(name) && here(name), name);
+  // stories to laugh about, or to be told at dinner
+  for (const name of [
+    'The canoe', 'The night of the lost keys', 'The geese', 'Getting lost in Lisbon', 'The flood in the kitchen', 'The wedding cake', 'The day the cat ran away', 'The last train', 'The last day of school', 'The haunted house', 'The worst hotel in Rome', 'The scary clown', 'Three weeks in Japan',
+    'The bat in the bedroom', 'The boat that sank', 'Grandma’s soup', 'How we met', 'The wrong train', 'Каноэ', 'Потерянные ключи', 'Как мы заблудились', 'Последний поезд', 'Два билета у меня в кармане',
+  ]) assert.ok(!heldBack(story(name)) && !here(name), name);
+});
+
+test('nor does one that names someone I don’t bring up, was named in a time with care, or was kept after help', () => {
+  assert.ok(!here('Paul’s hat'));
+  assert.ok(here('Paul’s hat', { [mineKey.personGone('Paul Reed')]: 'yes' }));
+  assert.ok(here('Paul’s hat', { [mineKey.personQuiet('Paul Reed')]: 'yes' }));
+  assert.ok(here('The canoe', { [`care:${TODAY.slice(0, 7)}`]: 'yes' }));
+  assert.ok(here('The canoe', {}, made({}), { apart: true }));
+});
+
+test('an ordinary name whose days are hard stands only on its page too', () => {
+  const said = (...lines: string[]) => made({ said: lines.map((text, i): Said => [`202${i}-05-02`, 'Anna Berg', '', text]) });
+  assert.ok(here('The bridge', {}, said('the bridge, I wanted to kill myself', 'the bridge at night, all lights', 'that bridge again', 'the bridge in the rain')));
+  assert.ok(here('The blue dress', {}, said('I wore the blue dress to the funeral', 'the blue dress is at the back of the closet')));
+  assert.ok(!here('The canoe', {}, said('the canoe tipped over', 'we nearly died laughing, the canoe!', 'the canoe', 'canoe and geese', 'canoe, always the canoe')));
+});
+
+test('under a name on My story: how often it was told, or that it is a story', () => {
+  assert.equal(rowWords(find(made({}), story('The canoe'))), 'A story I named, not found yet');
+  assert.equal(rowWords(find(made({ said: [['2021-05-02', 'Anna Berg', '', 'the canoe']] }), story('The canoe'))), 'Found once, on May 2, 2021');
+  assert.deepEqual(['The canoe', 'The night of the lost keys', 'When the canoe turned over near the island'].map(manyWords), [false, false, true]);
 });
 
 test('how far the words go, and that older ones aren’t kept', () => {
   const files = made({ replies: [['2021-03-02', 'Anna Berg', 'a', 'b'], ['2026-11-02', 'Anna Berg', 'a', 'b']], said: [['2019-01-02', 'Anna Berg', '', 'c']] });
   assert.equal(keptWords(files), 'Looked for in my messages from January 2019 to November 2026, my notes, posts and diary.');
   files.replies = Array.from({ length: REPLIES_KEPT }, (_, i): Reply => [i ? '2026-11-02' : '2023-03-01', 'Anna Berg', 'a', 'b']);
-  assert.equal(keptWords(files), "Looked for in my messages from March 2023 to November 2026. This phone keeps only the latest ones, so what was told before isn't here.");
+  assert.equal(keptWords(files), "Looked for in my messages from March 2023 to November 2026. This phone keeps only the latest ones, so what was told before isn’t here.");
   files.said = Array.from({ length: SAID_KEPT }, (_, i): Said => [i ? '2026-10-02' : '2024-02-01', 'Anna Berg', '', 'c']);
   assert.match(keptWords(files), /^Looked for in my messages from February 2024 to November 2026\./);
   assert.equal(keptWords(made({})), '');
