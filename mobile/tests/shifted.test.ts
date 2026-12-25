@@ -195,6 +195,14 @@ test('one real search from the year, and nothing that isn’t for a screen someo
   ]) assert.equal(oneFrom(year([text]), '2026', nobody, {}), null, text);
 });
 
+test('what says it only in two words, or sounds like a dish: a prescription, a test, somebody who does not write', () => {
+  for (const text of [
+    'рецепт на антибиотики срок действия', 'электронный рецепт как получить', 'анализ крови расшифровка', 'группа крови', 'мрт головы цена', 'геморрой мазь', 'тест на отцовство', 'он мне не пишет', 'почему он молчит', 'я толстая', 'как уволиться', 'дом престарелых цены',
+    'prescription refill online', 'antibiotics and wine', 'blood test results', 'x-ray near me', 'mole changed color', 'why is he silent', 'does she like me', 'can’t sleep', 'nursing home prices', 'how to say no to my mother', 'yeast infection',
+  ]) assert.ok(isPrivate(text), text);
+  for (const text of ['рецепт пирога с вишней', 'как посадить тюльпаны', 'кровать из дерева', 'sourdough starter', 'yeast for bread', 'sweater pattern', 'treasure chests for kids', 'baldachin bed']) assert.ok(!isPrivate(text), text);
+});
+
 test('ordinary things are not private', () => {
   for (const text of ['how to center clay on a wheel', 'zug berlin krakau', 'wetter morgen in ulm', 'best museums in berlin', 'рецепт борща', 'расписание электричек', 'recette soupe à l’oignon', 'horarios del museo', 'tomato seedlings light', 'warsaw krakow train', 'how to fire clay', 'pottery wheel for a beginner'])
     assert.ok(!isPrivate(text) && forAnyone({}, text), text);

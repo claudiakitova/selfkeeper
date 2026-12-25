@@ -54,11 +54,19 @@ láska$ rozvod nevěr sex$ nahá právník soud$ policie válk volb sairau kipu$
 beteg fájdalom láz$ köhög orvos kórház terhes abortusz rák$ szorong magány öngyilk fogyás halál temetés pénz fizetés adó$ adós hitel lakbér munkanélk szerel válás$ szex meztelen ügyvéd rendőr háború választás хвороб біль$ болить гарячк лікар лікарн ліки$ вагітн аборт рак$ депресі тривог самотн самогуб схуднен смерт помер похорон гроші$ грошей$ зарплат подат борг$ кредит$ оренд безробіт
 звільнен кохан хлопець$ дівчин чоловік$ дружин розлучен зрад секс$ адвокат поліц притул церкв війн вибори$ мобіліз`,
 ].join(' ').split(/\s+/);
+/** What two words say together, or a word whose beginning is an everyday one's as well ("рецепт на" is a doctor's, "рецепт пирога" isn't). */
+const TOGETHER = [
+  'prescri', 'antib[iy]ot', 'antibiót', 'mris?$', 'x-?rays?$', 'ultrasound', 'colonosc', 'va[ck]c?in', 'vacuna', 'szczepi', 'impf', 'all?erg', 'diabet', 'asthma', 'cholest', 'gastrit', 'uti$', 'h(?:a?e)morrh', 'yeast infect', 'paternity', 'bald(?:ing|ness)?$', 'bad breath', 'night sweat', 'sweating', 'snor', 'moles?$',
+  'hearing (?:loss|aid|test)', 'heart (?:rac|rate|attack|palp|beat)', 'chest$', 'sugar level', 'blood', 'tired$', 'sleep(?:ing)?$', 'nursing home', 'borrow', 'say no$', '(?:hate|kill|hurt|harm) (?:myself|me)$', 'i am (?:fat|ugly|old|alone)$', 'blut(?:druck|test|wert)', 'ordonnance',
+  'why (?:is|does|did|do|doesn.?t|won.?t|am|are) (?:i|he|she|they|my)$', '(?:he|she) (?:does|do|did|is|was|has|never|ignor|like|love|text)', '(?:like|love|want|miss|text)s? me$', 'my (?:mother|mom|mum|father|dad|son|daughter|kid|child|baby)',
+  'рецепт\\p{L}* на$', 'рецептурн', 'электронн\\p{L}* рецепт', 'антибиот', 'анализы$', 'анализ\\p{L}* (?:кров|моч)', 'сда\\p{L}+ анализ', 'мрт$', 'кт$', 'рентген', 'флюорограф', 'прививк', 'вакцин', 'кров(?:ь|и|ью)$', 'давлени', 'аллерг', 'диабет', 'астм[аыу]$', 'холестерин', 'гастрит', 'цистит', 'геморр', 'молочниц', 'отцовств', 'облыс', 'лысе',
+  'изо рта', 'поте(?:ю|ет|ть)$', 'храп', 'родинк', 'микроза', 'занять (?:денег|у)$', 'одолж', 'престарел', 'сокращени', 'увол', 'я (?:толст|некрасив|стар|урод)', 'нравлюсь$', 'как отказать', 'молчит$', '(?:мне|меня) не (?:пишет|звонит|любит|хочет)', 'почему (?:я|он|она|муж|жена|мама|папа|сын|дочь|мой|моя)$',
+].map((one) => one.replace(/ /gu, '\\s+'));
 
 const ending = (word: string) => (word.endsWith('$') ? `${word.slice(0, -1)}(?!\\p{L})` : word);
 const words = [...new Set(PRIVATE)].map((word) => (word.startsWith('*') ? `\\p{L}*${ending(word.slice(1))}` : ending(word)));
 /** Read on small letters: a line's own are made small once, which is much quicker than a pattern that takes both. */
-const PRIVATE_RE = new RegExp(`(?<!\\p{L})(?:${words.join('|')})`, 'u');
+const PRIVATE_RE = new RegExp(`(?<!\\p{L})(?:${[...words, ...TOGETHER.map(ending)].join('|')})`, 'u');
 /** An address, a phone number, a login: nothing with a link, an @ or a long number. */
 const EXACT = /@|https?:|www\.|\d{3,}(?<!(?:19|20)\d\d)|\d(?:[ -]?\d){6,}/u;
 

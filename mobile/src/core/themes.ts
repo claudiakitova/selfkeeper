@@ -52,7 +52,7 @@ export const THEMES: readonly Theme[] = [
   { id: 'lego', name: 'Lego', everywhere: true, words: 'lego$ legos$ лего$' },
   // food
   { id: 'baking', name: 'Baking', words: 'baking$ sourdough$ bread+recipe cake+recipe cookie+recipe выпечк закваск испечь$ пеку$ испекл рецепт+торта рецепт+хлеба рецепт+пирога', not: 'soda powder' },
-  { id: 'cooking', name: 'Cooking', words: 'recipe$ recipes$ cookbook cooking$ рецепт$ рецепты$ рецептов$ кулинар', not: 'врач$ врача$ лекарств аптек очки$ очков$ disaster' },
+  { id: 'cooking', name: 'Cooking', words: 'recipe$ recipes$ cookbook cooking$ рецепт$ рецепты$ рецептов$ кулинар', not: 'врач$ врача$ лекарств аптек антибиот электронн рецептурн очки$ очков$ disaster' },
   // what grows, and what flies over it
   { id: 'garden', name: 'The garden', words: 'garden$ gardening$ gardener seedling flowerbed compost$ raised+bed raised+beds огород садоводств рассад грядк клумб', not: 'square$ beer botanical zoological kindergarten covent olive' },
   { id: 'houseplants', name: 'House plants', many: true, words: 'houseplant house+plant monstera succulent repotting$ repot$ комнатные+растен комнатных+растен монстер суккулент фикус' },
