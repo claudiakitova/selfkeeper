@@ -686,8 +686,8 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   const withMessages = useMemo(() => withShortcuts(files, shortcuts), [files, shortcuts]);
   const mineFiles = useMemo(() => withPhone(withMessages, fromPhone), [withMessages, fromPhone]);
   const allFiles = sample ? SAMPLE.files : mineFiles;
-  // both hand back the same files when nothing came in from Health, my calendar or a shortcut
-  const ownLife = settings.photos || !!downloads.length || mineFiles !== files || !!myNotes.length || !!myHomes.length || !!Object.keys(myWords).length;
+  // photos, a file, what came from the phone itself, or anything I typed
+  const ownLife = settings.photos || !!downloads.length || !!mineFiles.read.size || !!mineFiles.people.size || !!myNotes.length || !!myHomes.length || !!Object.keys(myWords).length;
   const startMyOwn = useCallback(async () => {
     // a no to my photos still leads to my own life, which opens empty with the other ways to begin: nothing happening
     // at all would leave me in somebody else's
