@@ -80,7 +80,7 @@ const FAR = 30; // months: further ahead than this from where my data ends, ther
 const YEARS = 3; // a guess about a day that comes once a year needs this many years to have been tried on
 const STEP_DAYS = 20; // a month counts for steps with this many days
 const MOST = 0.75; // a month of my chats is known when the people whose copies reach it hold this much of the year before
-const LEFT = 24; // months: a copy that ended longer ago than this is of a place I left, and the silence there is one
+export const LEFT = 24; // months: a copy that ended longer ago than this is of a place I left, and the silence there is one
 
 const ord = (month: string): number => Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1;
 const monthOf = (n: number): string => `${Math.floor(n / 12)}-${String((n % 12) + 1).padStart(2, '0')}`;
@@ -145,7 +145,7 @@ function mostReach(life: LifeRead, ends: Ends, day: string, since: number): bool
 /** The month my guesses start from: the last whole one that my copies reach with most of the people I write with. My
  * phone's own messages may come in every day while my Telegram ends in October. By February, only the people in the first
  * would look like the ones I write with now, and all the others would look silent. */
-function chatsUntil(life: LifeRead, today: string, ends: Ends): number | null {
+export function chatsUntil(life: LifeRead, today: string, ends: Ends): number | null {
   const whole = wholeMonth(life, today);
   if (whole === null) return null;
   for (let month = whole; month > whole - FAR; month -= 1) if (mostReach(life, ends, endOf(month), month - 11)) return month;
@@ -287,10 +287,10 @@ function round({ from, list }: Values, who: string | null, today: string, year: 
 
 /** `until` is the last month (as a place in `months`) that my copy of the chat with someone reaches: WhatsApp gives one chat
  * at a time, so one of them can end sooner than the rest. */
-type Talk = { from: number; months: ReadonlyMap<string, number>[]; until: (name: string) => number; goOn?: ReadonlySet<string> };
+export type Talk = { from: number; months: ReadonlyMap<string, number>[]; until: (name: string) => number; goOn?: ReadonlySet<string> };
 
 /** Who I wrote with one to one, month by month, up to the last whole month. */
-function talkOf(life: LifeRead, until: number, ends: Ends = null): Talk | null {
+export function talkOf(life: LifeRead, until: number, ends: Ends = null): Talk | null {
   const oneToOne = new Set(life.people.filter((p) => !p.group && !p.name.startsWith('an unknown ')).map((p) => p.name));
   const from = Math.min(...[...life.months].filter(([, view]) => view.talk.length).map(([month]) => ord(month)));
   if (!Number.isFinite(from) || until < from) return null;
