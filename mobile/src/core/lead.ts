@@ -31,6 +31,7 @@ import type { KeptKind } from './me.ts';
 import { aboutTheApp, asksForHelpNow, whatTheyHad } from './theapp.ts';
 import type { Ahead, Ends, Guess } from './ahead.ts';
 import { readSaid } from './said.ts';
+import { maybeGone } from './same.ts';
 import type { Pair } from './twin.ts';
 import { kinOf, kinWords } from './kin.ts';
 import { aboutLiving, atOnce, known, nextOf, NOT_YET, type Titles, type Told } from './known.ts';
@@ -541,12 +542,12 @@ const WRITE_TO = /(?<![\p{L}])(?:who\s+(?:should|could|can)\s+i\s+(?:call|write|
 export const asksWhoToWrite = (given: string) => WRITE_TO.test(given);
 
 /** Up to three people I could write to: the ones I chose as my people first, then the ones I wrote with latest, then
- * most. Never a group, an address or a number nobody has a name for (people.ts: nobody), someone I said has died,
- * or someone I keep out of Today: this is the app bringing them up. */
+ * most. Never a group, an address or a number nobody has a name for (people.ts: nobody), someone I said has died
+ * or a line of mine says so (over.ts), or someone I keep out of Today: this is the app bringing them up. */
 export function writeTo(life: Pick<LeadLife, 'people' | 'mine'>, marks: Marks, limit = 3): string[] {
   const close = (name: string) => (said(life.mine, mineKey.personClose(name)) ? 0 : 1);
   return life.people
-    .filter((person) => !person.group && !nobody(life.mine, person.name) && !marks.gone.has(person.name) && !marks.quiet.has(person.name))
+    .filter((person) => !person.group && !nobody(life.mine, person.name) && !marks.gone.has(person.name) && !marks.quiet.has(person.name) && !maybeGone(life.mine, person.name))
     .sort((a, b) => close(a.name) - close(b.name) || (a.last < b.last ? 1 : a.last > b.last ? -1 : 0) || b.messages - a.messages)
     .slice(0, limit)
     .map((person) => person.name);
@@ -560,7 +561,7 @@ export function writeTo(life: Pick<LeadLife, 'people' | 'mine'>, marks: Marks, l
 export function help(life: Pick<LeadLife, 'people' | 'mine' | 'months' | 'today' | 'phones'>, marks: Marks, hurt = false, who: string | null = null): Extract<Reply, { kind: 'help' }> {
   if (hurt) return { kind: 'help', call: [], near: [], hurt };
   const mine = myPeopleList({ months: life.months ?? new Map(), people: life.people as Life['people'] }, life.mine, life.today)
-    .filter((person) => !person.gone && !marks.gone.has(person.name) && !marks.quiet.has(person.name))
+    .filter((person) => !person.gone && !marks.gone.has(person.name) && !marks.quiet.has(person.name) && !maybeGone(life.mine, person.name))
     .map((person) => person.name);
   const names = [...new Set([...mine, ...writeTo(life, marks, Infinity)])];
   const typed = names.filter((name) => telLink(phoneOf(life.mine, name)));
@@ -648,7 +649,7 @@ function inTurns(kind: Quote[]): Quote[] {
 /** The kind lines a hard moment may get, from another place each time the app opens (each day without `life.told`). Never from someone
  * who has died or that I keep out of Today, never from a time I handle with care: nothing comes by surprise. */
 function kindLines(life: LeadLife, marks: Marks): Quote[] {
-  const allowed = kindWords(life.pairs).filter((one) => !marks.gone.has(one.who) && !marks.quiet.has(one.who) && !touchesCare(caredBy(marks), one));
+  const allowed = kindWords(life.pairs).filter((one) => !marks.gone.has(one.who) && !marks.quiet.has(one.who) && !maybeGone(life.mine, one.who) && !touchesCare(caredBy(marks), one));
   // what asks me something ("How are you, sweetheart?") waits for its turn after the others, and what is a little warm isn't needed when there is enough
   const asks = ({ said: words }: Quote) => /\?\s*$/u.test(words);
   const all = allowed.filter((one) => !asks(one));
@@ -1031,7 +1032,7 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
     // the newest of their kind words, and the next one when I type the name again
     const quote = nextOf(life.told, wordsFrom(theirs, alone, LINES, hide).filter((one) => warmth(one.said) > 1), lineKey) ?? wordsFrom(theirs, alone, 1, hide)[0];
     if (!quote && hide && wordsFrom(theirs, alone, 1).length) return { kind: 'unknown', why: inCareSaid(alone, russian, 'all'), rest: show(all.filter((entry) => entry.kind === 'person')) };
-    return { kind: 'held', quote: quote ?? null, note: null, writeTo: marks.gone.has(alone) ? writeTo(life, marks) : [alone, ...writeTo(life, marks).filter((name) => name !== alone)].slice(0, 3) };
+    return { kind: 'held', quote: quote ?? null, note: null, writeTo: marks.gone.has(alone) || maybeGone(life.mine, alone) ? writeTo(life, marks) : [alone, ...writeTo(life, marks).filter((name) => name !== alone)].slice(0, 3) };
   }
   if (asksWhoToWrite(given)) return { kind: 'held', quote: null, note: null, writeTo: writeTo(life, marks), open: true };
 

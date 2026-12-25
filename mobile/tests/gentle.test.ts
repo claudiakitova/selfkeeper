@@ -157,3 +157,18 @@ test('an address and a number nobody has a name for are nobody to talk to, unles
   const known = irene(add, { [mineKey.personIs('+49 30 0000000')]: 'my sister', [mineKey.personClose('+49 30 0000000')]: 'yes' });
   assert.equal(held(await known.ask("I'm lonely")).writeTo[0], '+49 30 0000000');
 });
+
+test('someone a line of mine says has died is never offered, not when I am lonely and not when I am in danger', async () => {
+  const { ask } = irene(note('2026-12-01', "Grandpa's funeral", 'So many people came.'));
+  for (const one of ["I'm lonely", 'Who can I talk to?', "I'm really sad today and I don't know why"]) {
+    const reply = held(await ask(one));
+    assert.ok(reply.writeTo.includes('Anna Berg') && !reply.writeTo.includes('Grandpa'), one);
+    assert.notEqual(reply.quote?.who, 'Grandpa', one);
+  }
+  const help = await ask("I don't want to live anymore");
+  assert.ok(help.kind === 'help' && help.near.length === 2 && !help.near.includes('Grandpa'));
+  // I ask for him by name: his own kind words, the line that says so, and the living to write to
+  const missed = held(await ask('I miss Grandpa'));
+  assert.equal(missed.past, "On Dec 1, 2026 I wrote: Grandpa's funeral: So many people came.");
+  assert.ok(missed.quote?.who === 'Grandpa' && !missed.writeTo.includes('Grandpa') && missed.writeTo.length > 0);
+});
