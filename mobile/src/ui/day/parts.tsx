@@ -71,11 +71,11 @@ export function WroteLine({ from, title, text, note }: { from: string; title: st
   const c = useColors();
   const body = (
     <View style={{ gap: 3 }}>
-      <T kind="tiny" soft style={{ fontWeight: '700', letterSpacing: 0.5 }}>
-        {from.toUpperCase()}
+      <T kind="tiny" soft style={{ fontWeight: '600' }}>
+        {from}
       </T>
       <T kind="body">
-        {title ? <T kind="body" style={{ fontWeight: '700' }}>{text ? `${title}: ` : title}</T> : null}
+        {title ? <T kind="body" style={{ fontWeight: '600' }}>{text ? `${title}: ` : title}</T> : null}
         {text}
       </T>
     </View>
@@ -216,7 +216,7 @@ export function NoteOfMonth({ note }: { note: Note }) {
         <Icon name="note" size={15} color={hue.note} />
       </View>
       <T kind="small" style={{ flex: 1 }}>
-        <T kind="small" style={{ fontWeight: '700' }}>
+        <T kind="small" style={{ fontWeight: '600' }}>
           {note.title}
         </T>
         {note.note ? `: ${note.note}` : ''}

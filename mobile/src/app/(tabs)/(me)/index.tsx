@@ -151,8 +151,8 @@ export default function Me() {
               <T lines={3}>{quietLine(ready.quiet)}</T>
             ) : memory ? (
               <>
-                <T kind="tiny" soft style={{ fontWeight: '700', letterSpacing: 0.6 }}>
-                  {memory.over.toUpperCase()}
+                <T kind="tiny" soft style={{ fontWeight: '600' }}>
+                  {memory.over}
                 </T>
                 <T lines={3}>{memory.title}</T>
                 {memory.detail ? (

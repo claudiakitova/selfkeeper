@@ -195,7 +195,7 @@ function ChoiceLine({ choice, last }: { choice: Choice; last: boolean }) {
             onPress={() => open(choice.day)}
             style={({ pressed }) => [styles.tap, { opacity: pressed ? 0.6 : 1 }]}
           >
-            <T kind="small" style={{ fontWeight: '700' }}>
+            <T kind="small" style={{ fontWeight: '600' }}>
               {when(choice.day)}
             </T>
             <T>{choice.text}</T>

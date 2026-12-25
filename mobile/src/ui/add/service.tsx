@@ -158,7 +158,7 @@ function Status({ tone, children }: { tone: Hue | null; children: string }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
       {tone ? <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: hue[tone] }} /> : null}
-      <T kind="tiny" style={tone ? { flex: 1, color: tone === 'trip' ? c.ink : hue[tone], fontWeight: '700' } : undefined} soft={!tone}>
+      <T kind="tiny" style={tone ? { flex: 1, color: tone === 'trip' ? c.ink : hue[tone], fontWeight: '600' } : undefined} soft={!tone}>
         {children}
       </T>
     </View>

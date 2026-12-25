@@ -108,8 +108,8 @@ function Line({ entry, n, last, big, lang }: { entry: Entry; n?: number; last?: 
       <View style={[styles.words, { borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line }]}>
         {n || day ? (
           <T kind="small">
-            {n ? <T kind="small" style={{ color: c.accent, fontWeight: '700' }}>{`[${n}]  `}</T> : null}
-            <T kind="small" style={{ fontWeight: '700' }}>
+            {n ? <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>{`[${n}]  `}</T> : null}
+            <T kind="small" style={{ fontWeight: '600' }}>
               {day}
             </T>
           </T>

@@ -124,7 +124,7 @@ export function PictureRow({
         ]}
       >
         <View style={{ flex: 1, gap: 2 }}>
-          <T kind="subheading" style={quiet ? { fontSize: 17, lineHeight: 22, fontWeight: '600' } : { fontSize: 19, lineHeight: 24, fontWeight: '700' }}>
+          <T kind="subheading" style={quiet ? { fontSize: 17, lineHeight: 22, fontWeight: '600' } : { fontSize: 19, lineHeight: 24, fontWeight: '600' }}>
             {title}
           </T>
           {line ? (

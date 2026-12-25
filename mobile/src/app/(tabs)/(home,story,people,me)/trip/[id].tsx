@@ -200,7 +200,7 @@ function WrittenList({ items }: { items: Written[] }) {
           {item.person ? (
             <T kind="small" soft>{`${item.person}${item.wrote ? `, ${item.wrote}` : ''}: ${cut(item.title, 160)}`}</T>
           ) : item.title ? (
-            <T kind="small" style={{ fontWeight: '700' }}>
+            <T kind="small" style={{ fontWeight: '600' }}>
               {item.title}
             </T>
           ) : null}
