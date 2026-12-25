@@ -18,6 +18,11 @@ test("what's coming up with somebody: only the dates with them in it", async () 
   // someone who has died has no dates to come, and it isn't said why
   for (const mark of ['gone']) await each(irene({ [`person:Grandpa:${mark}`]: 'yes' }), [["What's coming up with Grandpa?", `? ${NONE}`], ['Что впереди с дедушкой?', '? Здесь об этом ничего не сказано.']]);
   await each(small({ people: ['Anna Berg'], notes: [['2024-05-01', 'Bought a bike']] }), [["What's coming up with Anna?", /Anna/]]);
+  const lost = small({ notes: [['2022-11-05', 'Grandma died', 'We were all there.'], ['2021-09-21', 'Paul died'], ['2023-01-01', 'Rex the dog moved in']], people: ['Paul', 'Anna Berg'] });
+  for (const one of ["What's coming up with Grandma?", "what's coming up with my grandma", "What's coming up with Paul?", 'upcoming dates with Paul', 'Что впереди с бабушкой?']) {
+    const reply = await lost(one);
+    assert.ok(reply.kind === 'unknown' && !reply.plan && /^(?:Nothing here says so|Здесь об этом)/u.test(reply.why), `${one} ${JSON.stringify(reply)}`);
+  }
   // no person: a line for a day to come, or none
   await each(irene(), [["What's coming up with work?", NO_DATE], ["What's coming up with Bob?", NO_DATE], ['Что впереди с работой?', '? Впереди такой даты здесь нет.']]);
   await none(irene(), ["What's coming up for Leo's birthday?", 'What happened with Leo?', "What's new with Leo?", 'What did I plan with Leo?', "What's going on with Leo?", 'Did I have dates with Leo?', 'What was it like with Leo?', 'Days with Leo', "What's next with my health?", 'Что случилось с Лео?', 'Что нового у Лео?', 'Чем мы занимались с Лео?'], /years since I met Leo|будет 6 лет|no date ahead|Впереди такой/u);

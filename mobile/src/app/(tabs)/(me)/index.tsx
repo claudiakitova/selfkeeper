@@ -32,7 +32,7 @@ import { useLargeText } from '../../../ui/me/parts';
 import { useQuestions } from '../../../ui/me/questions';
 import { useTyping } from '../../../ui/me/typing';
 import { useColors } from '../../../ui/theme';
-import { datesOf } from '../../../ui/today/dates';
+import { datesOf, nearDates } from '../../../ui/today/dates';
 import { useNow } from '../../../ui/useNow';
 import { clock } from '../../../ui/usePhone';
 
@@ -69,7 +69,7 @@ export default function Me() {
   useEffect(() => {
     if (!life) return undefined;
     const wait = setTimeout(() => {
-      const soon = upcoming(life, today, 1, myMessages(files), files.me, datesOf(life, today, files), words)[0] ?? null;
+      const soon = upcoming(life, today, 1, myMessages(files), files.me, nearDates(life, today, files), words)[0] ?? null;
       setNear({ key, soon, ending: yearEnd(life, words, today, (id) => photos.get(id))?.year ?? null });
     }, 50);
     return () => clearTimeout(wait);

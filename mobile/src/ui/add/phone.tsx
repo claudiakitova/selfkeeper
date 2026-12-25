@@ -8,6 +8,7 @@ import { Alert, Linking, View } from 'react-native';
 
 import { KINDS, rowOf } from '../../core/bring.ts';
 import { count, when } from '../../core/dates.ts';
+import { fromReminders } from '../../core/mine.ts';
 import { useLife } from '../LifeContext';
 import { goTo } from '../go';
 import { Button, Card, Group, Icon, IconTile, Row, Screen, T, type IconName } from '../kit';
@@ -209,14 +210,14 @@ export function ContactsPage() {
         { icon: 'star', tint: 'trip', title: 'Birthdays, on their page and on Today', detail: on ? (n ? `Of ${count(n, 'person', 'people')} in my chats` : 'Nobody in my chats has one in my contacts') : null },
         { icon: 'phone', tint: 'people', title: 'Their number, to call them', detail: on ? (numbers ? `Of ${count(numbers, 'person', 'people')} in my chats` : 'Nobody in my chats has one in my contacts') : null },
       ]}
-      about="Only for the people I have chats with, when the name is the same in both. A birthday I add to a contact later comes in when I open Selfkeeper."
+      about="Shown only for the people I have chats with, when the name is the same in both. A birthday I add to a contact later comes in when I open Selfkeeper."
       asks="The phone asks next, and I can choose all my contacts or only some. Selfkeeper reads names, birthdays and numbers, nothing else. It changes nothing and sends them nowhere."
     />
   );
 }
 
 function FromPhone({ what, title, lines, about, asks, children }: { what: What; title: string; lines: Line[]; about: string; asks: string; children?: ReactNode }) {
-  const { phone, source } = useLife();
+  const { phone, source, mine, setMine } = useLife();
   const [problem, setProblem] = useState<string | null>(null);
   const name = ROWS[what].title;
   const on = phone.on[what];
@@ -225,11 +226,15 @@ function FromPhone({ what, title, lines, about, asks, children }: { what: What; 
     setProblem(null);
     setProblem(await phone.turnOn(what));
   };
+  const takeOut = () => {
+    phone.turnOff(what, false);
+    if (what === 'reminders') for (const key of fromReminders(mine)) setMine(key, null); // those I did something with on my list
+  };
   const turnOff = () =>
     Alert.alert(`Turn off ${name}?`, 'No new days come in. What came in so far can stay in my life, or go.', [
       { text: 'Leave it on', style: 'cancel' },
       { text: 'Turn off, keep what came in', onPress: () => phone.turnOff(what, true) },
-      { text: 'Turn off and take it out', style: 'destructive', onPress: () => phone.turnOff(what, false) },
+      { text: 'Turn off and take it out', style: 'destructive', onPress: takeOut },
     ]);
   if (source === 'sample' || !phone.can[what]) {
     return (

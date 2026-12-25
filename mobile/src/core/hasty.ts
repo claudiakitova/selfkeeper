@@ -12,6 +12,8 @@ const FORMS: Record<string, string> = {
   tmrw: 'tomorrow', tmr: 'tomorrow', tmrrw: 'tomorrow', tomorow: 'tomorrow', tommorow: 'tomorrow', tommorrow: 'tomorrow', tonite: 'tonight', yday: 'yesterday', yesturday: 'yesterday',
   bday: 'birthday', bdays: 'birthdays', birtday: 'birthday', birthdy: 'birthday', brithday: 'birthday', bithday: 'birthday', birhday: 'birthday',
   aniversary: 'anniversary', anniversery: 'anniversary', aniversery: 'anniversary', anniversay: 'anniversary',
+  happend: 'happened', hapened: 'happened', happned: 'happened', happpened: 'happened', remeber: 'remember', rember: 'remember',
+  januray: 'january', janurary: 'january', febuary: 'february', feburary: 'february', septemeber: 'september', ocotber: 'october', novemeber: 'november', decemeber: 'december',
   til: 'until', till: 'until', comin: 'coming', goin: 'going', doin: 'doing', gonna: 'going to', wanna: 'want to',
   wher: 'where', u: 'you', ur: 'your', r: 'are', pls: 'please', plz: 'please', abt: 'about', w: 'with',
   gramps: 'grandpa', tgt: 'together', tgthr: 'together', '2gether': 'together', togther: 'together', togehter: 'together', bf: 'boyfriend', gf: 'girlfriend',

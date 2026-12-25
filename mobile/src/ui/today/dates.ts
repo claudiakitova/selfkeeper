@@ -1,6 +1,7 @@
 // The birthdays and other days that come back every year, which read every line of a life: worked out once per life and
 // day, and shared by Me (its row to Today, and whether today belongs to someone I marked gone) and by Today itself.
 
+import { parted, withoutParted } from '../../core/lastwords.ts';
 import type { Life } from '../../core/life.ts';
 import type { FileLife } from '../../core/readers.ts';
 import { myMessages } from '../../core/said.ts';
@@ -14,4 +15,9 @@ export function datesOf(life: Life, today: string, files: Parameters<typeof myMe
   const dates = yearlyDates(life, today, myMessages(files), files.me);
   kept.set(life, { for: today, dates });
   return dates;
+}
+
+/** The same without the birthdays and years of someone whose last words with me were a quarrel: what may come up by itself. */
+export function nearDates(life: Life, today: string, files: Parameters<typeof datesOf>[2] & Pick<FileLife, 'talk'>): Coming[] {
+  return withoutParted(datesOf(life, today, files), life.people, (name) => parted(files, name, today));
 }

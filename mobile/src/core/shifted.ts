@@ -53,6 +53,8 @@ const BACK = 1 / 3; // of the way: more than this back again and it isn't one ch
 const MONTHS = 3; // a year with fewer months in it doesn't count
 const OLD = 12; // months: when my copies end before that, "now" isn't now
 export const MOST = 3; // this many are told
+/** What the page and its row are called. */
+export const CHANGED = 'What changed while I wasn’t looking';
 
 const sum = (values: number[]) => values.reduce((total, n) => total + n, 0);
 
@@ -177,7 +179,7 @@ export function* shiftsOf(files: Files, mine: Mine, today: string): Generator<vo
         short: name,
         measure: `Searches in ${name}, out of a hundred`,
         bars: bars.map(({ year, share }) => ({ year, n: hundred(share) })),
-        note: "Searches that are only a name don't count: they could be in any language.",
+        note: 'Searches that are only a name don’t count: they could be in any language.',
         over: (year) => `One from ${year}, in ${name}:`,
         from,
       });
@@ -288,7 +290,7 @@ function newToMe(files: Files, mine: Mine): Shift | null {
     short: up ? 'new music' : 'music I know',
     measure: 'Listening to artists new to me, out of a hundred minutes',
     bars: bars.map(({ year, share }) => ({ year, n: hundred(share) })),
-    note: "New to me: I wasn't playing them a year earlier.",
+    note: 'New to me: I wasn’t playing them a year earlier.',
     over: (year) => `New to me in ${year}:`,
     from: new Map([...minutes].map(([year, artists]) => [year, [...artists].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([artist]): [string, string] => [year, artist])])),
   };

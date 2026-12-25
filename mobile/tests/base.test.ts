@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { mineKey, thingsOf, withMine } from '../src/core/mine.ts';
+import { mineKey, thingsOf, withMine, fromReminders } from '../src/core/mine.ts';
 import { dotsOf, ENOUGH, often } from '../src/core/often.ts';
 import { todaysThing, type OneThing } from '../src/core/onething.ts';
 import { remindersWaiting } from '../src/core/phone.ts';
@@ -71,4 +71,10 @@ test('the file with what I typed has the new things in plain words, and brings t
   const page = typedFile({ mine, notes: [], homes: [] }, [], 'Irene Brooks', '2027-01-08');
   assert.match(page, /<h2>Big things I want<\/h2>\n<p><small>Mar 14, 2026<\/small><br><span class="words">A garden of my own\nAsk for prices/);
   assert.deepEqual(typedFrom(page)?.mine, mine);
+});
+
+test('taking my reminders out takes their words off my list too, and nothing I wrote myself', () => {
+  const mine = { 'chore:A-1:text': 'Return the kit', 'chore:A-1:from': 'reminders', 'chore:A-1:done': '2027-01-02', 'chore:A-12:text': 'Sew two buttons', 'chore:b:text': 'reminders', 'dread:x:from': 'reminders' };
+  assert.deepEqual(fromReminders(mine).sort(), ['chore:A-1:done', 'chore:A-1:from', 'chore:A-1:text']);
+  assert.deepEqual(fromReminders({}), []);
 });

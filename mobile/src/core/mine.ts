@@ -100,6 +100,13 @@ export function thingsOf(mine: Mine, kind: KindOfMine): { id: string; parts: Rec
   return [...out].map(([id, parts]) => ({ id, parts }));
 }
 
+/** Every key of what I did on On my list with something that came from my phone's reminders: with the first tap its words are kept
+ * among mine. "Turn off and take it out" empties them. */
+export const fromReminders = (mine: Mine): string[] => {
+  const from = Object.keys(mine).flatMap((key) => (mine[key] === 'reminders' ? (/^(chore:.+):from$/su.exec(key)?.[1] ?? []) : []));
+  return Object.keys(mine).filter((key) => from.some((one) => key.startsWith(`${one}:`)));
+};
+
 /** The store with one key set, or removed when the words are empty or null. Never changes the store it was given. */
 export function withMine(mine: Mine, key: string, words: string | null): Mine {
   const next: Mine = { ...mine };

@@ -31,25 +31,30 @@ export function irene(mine: Mine = {}, today = TODAY): Ask {
 
 type Line = [day: string, text: string];
 export type Made = {
-  notes?: [day: string, title: string, note?: string][]; posts?: Line[]; diary?: Line[]; calendar?: Line[]; searches?: Line[]; work?: Line[];
+  notes?: [day: string, title: string, note?: string][]; posts?: Line[]; diary?: Line[]; calendar?: Line[]; searches?: Line[]; asked?: Line[]; work?: Line[];
   /** a chat: what they wrote and what I answered, or what one of us wrote alone */
   replies?: [day: string, person: string, theirs: string, mine: string][]; said?: [day: string, chat: string, who: string, text: string][]; people?: string[];
+  /** a photo of a day and the town it was taken in, and the towns of a month from the location history */
+  photos?: Line[]; visits?: Line[]; homes?: [town: string, from: string, until: string][];
   mine?: Mine; today?: string;
 };
 /** Asking a small life of a few lines. */
-export function small({ notes = [], posts = [], diary = [], calendar = [], searches = [], work = [], said = [], people = [], mine = {}, today = TODAY, ...rest }: Made): Ask {
+export function small({ notes = [], posts = [], diary = [], calendar = [], searches = [], asked = [], work = [], said = [], people = [], photos = [], visits = [], homes = [], mine = {}, today = TODAY, ...rest }: Made): Ask {
   const f = new FileLife();
   const add = <T,>(map: Map<string, T[]>, key: string, item: T) => { if (!map.has(key)) map.set(key, []); map.get(key)?.push(item); };
   for (const [day, text] of posts) add(f.posts, day.slice(0, 7), [day, 'Facebook', text]);
   for (const [day, text] of diary) add(f.diary, day.slice(0, 7), [day, text]);
   for (const [day, title] of calendar) add(f.calendar, day.slice(0, 7), [day, title]);
   for (const [day, text] of searches) f.searches.set(day.slice(0, 7), new Map(f.searches.get(day.slice(0, 7))).set(text, 1));
+  for (const [day, title] of asked) add(f.asked, day.slice(0, 7), [day, title]);
   for (const [month, text] of work) add(f.work, month.slice(0, 7), [month, text]);
   f.replies.push(...(rest.replies ?? []));
   f.said.push(...said);
   for (const name of new Set([...people, ...(rest.replies ?? []).map(([, person]) => person), ...said.map(([, chat]) => chat)])) f.people.set(name, { first: '2019-01-01', last: '2026-12-01', messages: 100, mine: 50 });
+  for (const [month, town] of visits) f.visits.set(month, new Map(f.visits.get(month)).set(town, 1));
+  f.toldHomes.push(...homes);
   const own: Note[] = notes.map(([date, title, note = '']) => ({ id: `${date} ${title}`, date, title, note }));
-  const built = buildLife([], own, [], towns, f);
+  const built = buildLife(photos.map(([day, place], i) => ({ id: `p${i}`, day, place })), own, [], towns, f);
   const at = lifeToAsk({ life: built, files: f, notes: own, mine, today, name: 'Irene Brooks', records: records(f, built, own), pairs: pairs(f) });
   return async (question, before) => (await firstAnswer(question, at, before)).reply;
 }

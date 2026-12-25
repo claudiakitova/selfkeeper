@@ -612,10 +612,12 @@ function tell(one: Holds, asks: Asks, life: LeadLife, russian: boolean, none?: s
 }
 
 const CHATTY = new Set(['chat', 'AI chat', 'comment', 'searches', 'music', 'watched']);
-/** The lines under a day's answer: what I noted and planned before what was said in chats. */
+/** The title of an AI chat and what I searched for say the least of a day. */
+const TITLES = new Set(['AI chat', 'searches']);
+/** The lines under a day's answer: what I noted and planned before what was said in chats, and titles after all of it. */
 function linesOf({ entries }: Holds, used: Entry | null): Entry[] {
   const left = entries.filter((entry) => entry !== used);
-  return [...left.filter(({ kind }) => !CHATTY.has(kind)), ...left.filter(({ kind }) => CHATTY.has(kind))].slice(0, 30);
+  return [...left.filter(({ kind }) => !CHATTY.has(kind)), ...left.filter(({ kind }) => CHATTY.has(kind) && !TITLES.has(kind)), ...left.filter(({ kind }) => TITLES.has(kind))].slice(0, 30);
 }
 
 // ---------- the answer ----------

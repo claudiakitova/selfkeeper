@@ -23,13 +23,14 @@ import { readSaid } from './said.ts';
 import { casefold, squash } from './text.ts';
 import { aboutDayToCome, dayAsked, timeSlept, upper } from './theday.ts';
 import { HEAVY, mayMention, namesGone } from './thisday.ts';
-import { addMonths, quiet } from './today.ts';
+import { addMonths } from './today.ts';
 import { clearest, plainly as plainlyWell, type Clearest } from './well.ts';
 import * as ru from './words.ts';
 
 // ---------- how each is asked ----------
 
-const re = (pattern: string) => new RegExp(pattern, 'u');
+/** The end of a Russian word is Russian letters: any letter at all makes a pattern this long slow to build. */
+const re = (pattern: string) => new RegExp(pattern.replace(/(?<=[а-я)])\\p\{L\}/gu, '[а-я]'), 'u');
 export const START = "^(?:(?:so|and|but|well|ok|okay|hey|please|now|then|а|и|ну|так|пожалуйста|слушай) )*";
 /** The words a time is said with, after what is asked: "for the long weekend", "on New Year's Eve", "in 2027". */
 const TIME = `(?:today|tonight|tomorrow|this|next|the|coming|upcoming|my|our|on|in|for|over|during|at|after|before|of|a|long|free|days?|off|weekends?|weeks?|months?|years?|evening|morning|afternoon|night|holidays?|vacation|break|new|year's|eve|christmas|easter|halloween|thanksgiving|valentine's|birthday|spring|summer|autumn|fall|winter|${MONTH_NAMES.join('|').toLowerCase()}|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|\\d{1,4}(?:st|nd|rd|th)?)`;
@@ -154,8 +155,8 @@ const PRESENT_RU = [
 ];
 const LIKES_RU = re(`${START}(?:что|чего) (?:(?:сейчас|больше всего|обычно) )*(?:хочет|хочется|любит|нравится) ${WHO}(?: (?:на|к) .+)?$`);
 
-const WHOM = re(`${START}who(?:m)? (?:should|could|can|shall|might) (?:i|we) (?:see|meet(?: up)?(?: with)?|invite|visit|catch up with|hang out with|spend (?:more |some )?time with|reconnect with|get back in touch with|check in (?:on|with))(?: to (?:my|our|the|a) [\\p{L}'-]+(?: [\\p{L}'-]+)?)?${THEN}`);
-const WHOM_RU = re(`${START}${FIRST_RU}(?:кого|с кем|к кому) (?:(?:мне|нам|бы|стоит|лучше|можно) )*(?:увидеть|увидеться|встретиться|пригласить|позвать|навестить|повидать|повидаться|съездить|сходить в гости|провести (?:больше )?(?:время|времени))${THEN_RU}`);
+const WHOM = re(`${START}who(?:m)? (?:should|could|can|shall|might) (?:i|we) (?:see|meet(?: up)?(?: with)?|invite|visit|catch up with|hang out with|spend (?:more |some )?time with|reconnect with|get back in touch with|check in (?:on|with)|(?:have|get|grab|drink) (?:a |some )?(?:coffee|tea|lunch|dinner|brunch|breakfast|drinks?|beer|wine) with|go (?:out|for a walk|to the (?:movies|cinema|theater)) with)(?: to (?:my|our|the|a) [\\p{L}'-]+(?: [\\p{L}'-]+)?)?${THEN}`);
+const WHOM_RU = re(`${START}${FIRST_RU}(?:кого|с кем|к кому) (?:(?:мне|нам|бы|стоит|лучше|можно) )*(?:увидеть|увидеться|встретиться|пригласить|позвать|навестить|повидать|повидаться|съездить|сходить в (?:гости|кино|театр|кафе)|погулять|пообедать|поужинать|(?:выпить|попить) (?:кофе|чаю?|вина|пива)|провести (?:больше )?(?:время|времени))${THEN_RU}`);
 
 const NEXT_ONE = re(`${START}(?:(?:what|which)(?: (?:books?|shows?|series|movies?|films?))? (?:should|shall|could|can) (?:i|we) (?<verb>read|watch)|what to (?<to>read|watch)|(?:recommend|suggest)(?: me)? (?:an? |some )?(?:good )?(?<noun>books?|shows?|series|movies?|films?))(?: next| now| again| tonight| today| tomorrow| this weekend| on (?:my |a )?(?:vacation|trip|weekend|flight))*$`);
 const NEXT_ONE_RU = re(`${START}(?:что (?:(?:мне|нам|бы|такого|еще|дальше|можно) )*(?<verb>почитать|прочитать|посмотреть)|(?:посоветуй|предложи|подскажи)(?: мне)? (?:(?:хорош\\p{L}+|интересн\\p{L}+|какую-нибудь|какой-нибудь) )*(?<noun>книг\\p{L}|сериал\\p{L}*|фильм\\p{L}*))(?: (?:дальше|сегодня|вечером|на выходных|в отпуске|еще))*$`);
@@ -479,17 +480,18 @@ function present(said: string, tools: Tools, named: () => string | null): Reply 
   return { kind: 'unknown', why: said_([russian ? `${upper(ru.personRu(called))}: о желаниях в наших сообщениях ничего нет.` : `Nothing ${called} wrote here says ${likes ? 'so' : 'what to give'}.`, on]), rest: [], sure: true, ...plan };
 }
 
-/** "Who should I see?", «С кем встретиться?»: whom I write with most now, and who I haven't written with for long. */
+/** "Who should I see?", «С кем встретиться?»: whom I write with most now, and who I haven't written with for long. Nobody whose last
+ * words with me were a quarrel (lastwords.ts), and after a long silence only who Today and People would bring up (silence.ts). */
 function whom(said: string, tools: Tools): Reply | null {
   const { life, marks, russian } = tools;
   const found = (russian ? WHOM_RU : WHOM).exec(said);
   if (!found) return null;
-  const fine = (name: string) => !outOfTouch(marks, name) && !life.cut?.(name) && !name.startsWith('an unknown ') && !!life.people.find((one) => one.name === name && !one.group);
+  const fine = (name: string) => !outOfTouch(marks, name) && !life.cut?.(name) && !life.parted?.(name) && !name.startsWith('an unknown ') && !!life.people.find((one) => one.name === name && !one.group);
   const latest = [...(life.months?.keys() ?? [])].filter((month) => month <= life.today.slice(0, 7) && life.months!.get(month)!.talk.length).sort().slice(-3);
   const sums = new Map<string, number>();
   for (const month of latest) for (const [name, n] of life.months!.get(month)!.talk) if (fine(name)) sums.set(name, (sums.get(name) ?? 0) + n);
   const close = [...sums].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([name]) => name);
-  const far = quiet(life.people as Person[], life.ends ?? null).filter(({ name }) => fine(name) && !close.includes(name))[0];
+  const far = life.silent?.().find(({ name }) => fine(name) && !close.includes(name));
   if (!close.length && !far) return null;
   const calls = (name: string) => (russian ? ru.personRu(shortName({ name, group: false }, life.people as Person[])) : shortName({ name, group: false }, life.people as Person[]));
   const say = russian
