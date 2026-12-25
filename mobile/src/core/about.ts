@@ -50,6 +50,8 @@ export type AboutLine = { slot: string; text: string; source: string | null; min
 export type AboutInput = {
   life: Pick<Life, 'homes' | 'months' | 'people'> | null;
   work: FileLife['work'] | null;
+  /** what was read of each source (readers.ts), for whether the jobs came from LinkedIn */
+  read?: FileLife['read'];
   mine: Mine;
   today: string;
 };
@@ -290,7 +292,8 @@ function role(title: string): string {
  * the line is LinkedIn's until I say it is right; then it is "I work at ...". When the newest line says I left, nothing
  * is drafted: what I do now isn't in my data.
  */
-export function workLine(work: FileLife['work'] | null, asOf: string | null = null): Draft | null {
+export function workLine(work: FileLife['work'] | null, asOf: string | null = null, linked = true): Draft | null {
+  const by = linked ? 'LinkedIn says' : 'My list of jobs says'; // another program can hand over jobs too
   if (!work?.size) return null;
   const lines = [...work.values()].flat().sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
   const left = new Set<string>();
@@ -306,10 +309,10 @@ export function workLine(work: FileLife['work'] | null, asOf: string | null = nu
     if (left.has(company)) return null; // the newest job was left: what I do now isn't known
     const where = `${company}${title ? ` as ${role(title)}` : ''}.`;
     return {
-      text: `LinkedIn says I work at ${where}`,
+      text: `${by} I work at ${where}`,
       source: `started in ${when(day.slice(0, 7))}`,
       mine: `I work at ${where}`,
-      ...(asOf && day.slice(0, 7) <= asOf ? { then: `LinkedIn says that in ${monthTitle(asOf)} I worked at ${where}` } : {}),
+      ...(asOf && day.slice(0, 7) <= asOf ? { then: `${by} that in ${monthTitle(asOf)} I worked at ${where}` } : {}),
     };
   }
   return null;
@@ -362,7 +365,7 @@ export function mattersOffer(ownWords: OwnWord[], mine: Mine): Draft | null {
 }
 
 /** Every line the app can draft for this life. A slot the data can't support has no draft. */
-export function draftAbout({ life, work, mine, today }: AboutInput): Drafts {
+export function draftAbout({ life, work, read, mine, today }: AboutInput): Drafts {
   const drafts: Drafts = {};
   const home = life ? homeLine(life.homes, today) : null;
   if (home) drafts.home = home;
@@ -370,7 +373,7 @@ export function draftAbout({ life, work, mine, today }: AboutInput): Drafts {
   if (people) drafts.people = people;
   // what my data last knew is said with its time, like where I live
   const end = life ? latest(life.months.keys(), today) : null;
-  const job = workLine(work, end && end < lastMonth(today) ? end : null);
+  const job = workLine(work, end && end < lastMonth(today) ? end : null, read ? read.has('LinkedIn positions') : true);
   if (job) drafts.work = job;
   return drafts;
 }

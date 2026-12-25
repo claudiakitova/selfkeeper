@@ -79,12 +79,12 @@ function inRussianToo(line: AboutLine, life: Life, mine: Mine, today: string): s
     return said.flatMap(([word, all]) => (all.length ? [`${word}: ${ru.inWords([...all])}.`] : [])).join(' ') || null;
   }
   // what my data knew long ago is said with its month
-  const then = /^(?:LinkedIn says that in|In) (\p{L}+) (\d{4}) I /u.exec(line.text);
+  const then = /^(?:(?:LinkedIn|My list of jobs) says that in|In) (\p{L}+) (\d{4}) I /u.exec(line.text);
   const at = then ? ` (${ru.date(`${then[1]} ${then[2]}`)})` : '';
   const home = /I lived? in (.+)\.$/u.exec(line.text);
   if (line.slot === 'home' && home) return `Дом${at}: ${ru.placeRu(home[1])}.`;
   const work = /I work(?:ed)? at (.+?)(?: as an? (.+))?\.$/u.exec(line.text);
-  if (line.slot === 'work' && work) return `Работа по LinkedIn${at}: ${work[1]}${work[2] ? `, ${work[2]}` : ''}.`;
+  if (line.slot === 'work' && work) return `Работа по ${line.text.startsWith('My list') ? 'моему списку' : 'LinkedIn'}${at}: ${work[1]}${work[2] ? `, ${work[2]}` : ''}.`;
   return null;
 }
 
@@ -93,7 +93,7 @@ export function lifeToAsk({ life, files, notes, mine, today, name, records, pair
   const firsts = new Map(life.people.map((person) => [person.name, person.first]));
   const own = ownRecords(mine, askLife(life), (one) => firsts.get(one), today, files);
   // what I typed about myself comes before what my data says
-  const drafts = draftAbout({ life, work: files.work, mine, today });
+  const drafts = draftAbout({ life, work: files.work, read: files.read, mine, today });
   // a line my data drafted long ago is said with its time: "In August 2025 I lived in Berlin."
   const say = (line: AboutLine) => (line.mine ? line.text : (drafts[line.slot as Slot]?.then ?? line.text));
   const lines = aboutLines(drafts, mine).sort((a, b) => Number(!!b.mine) - Number(!!a.mine));

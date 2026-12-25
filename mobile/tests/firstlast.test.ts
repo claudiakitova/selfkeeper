@@ -190,3 +190,33 @@ test('homes: a line with the word "live" is not where I live, and a move is mine
   ]);
   assert.equal(await irene()('When did I move to Berlin?'), 'My data begins in January 2019, when Berlin was already my home.');
 });
+
+/** The app's made-up life with something else in its file. */
+type Sample = { photos: [id: string, day: string][]; files: { located: [string, [string, number][]][]; countries: [string, string][]; people: [string, object][]; read: [string, number][]; held: [string][] } };
+function changed(change: (data: Sample) => void) {
+  const data = JSON.parse(read('../src/data/sample-life.json').toString('utf8')) as Sample;
+  change(data);
+  const made = sampleFromJson(data);
+  const built = buildLife(made.photos, [], [], towns, made.files);
+  const at = lifeToAsk({ life: built, files: made.files, notes: [], mine: {}, today: TODAY, name: 'Irene Brooks', records: records(made.files, built), pairs: pairs(made.files) });
+  return async (question: string) => say((await firstAnswer(question, at)).reply);
+}
+
+test('where I was: a month with no photo says so, the file knows the country, and an address is no place', async () => {
+  const august = 'Where was I in August 2025?';
+  assert.equal(await irene()(august), 'In August 2025 I took no trips; home was Berlin.');
+  assert.equal(await changed((data) => { data.photos = data.photos.filter(([, day]) => !day.startsWith('2025-08')); })(august), 'Nothing here says where I was in August 2025. Home was Berlin.');
+  const countries = 'How many countries have I been to?';
+  assert.match(await changed(({ files: f }) => { f.located.push(['Toledo', [['2023-09-12', 2], ['2023-09-13', 1]]]); f.countries = [['Toledo', 'Spain']]; })(countries), /^I went to 5 countries on my trips: Poland, Portugal, Turkey, Spain and Japan\./);
+  assert.match(await changed(({ files: f }) => { f.located.push(['Boston', [['2023-09-12', 2]]], ['Pine Hollow Mill', [['2023-09-14', 2]]]); f.countries = [['Boston', 'United States'], ['Pine Hollow Mill', 'USA']]; })(countries), /^I went to 5 countries on my trips: Poland, Portugal, Turkey, United States and Japan\./);
+  const vienna = await changed(({ files: f }) => { f.located.push(['Vienna', [['2023-09-12', 2], ['2023-09-13', 1]]]); f.people.push(['vienna@hotel.example', { first: '2023-08-02', last: '2023-08-02', messages: 3, mine: 3 }]); })('When was I in Vienna?');
+  assert.equal(vienna, 'I was in Vienna from Sep 12 to 13, 2023.');
+});
+
+test('jobs from another program are not said to be from LinkedIn', async () => {
+  const other = changed(({ files: f }) => { f.read = f.read.map(([what, n]) => [what === 'LinkedIn positions' ? 'jobs' : what, n]); f.held = f.held.filter(([what]) => what !== 'LinkedIn positions'); });
+  for (const question of ['Where do I work?', 'Who am I?']) {
+    assert.match(await irene()(question), /LinkedIn says I work at Lumen Studio/, question);
+    assert.doesNotMatch(await other(question), /LinkedIn/, question);
+  }
+});

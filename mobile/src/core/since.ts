@@ -304,10 +304,10 @@ function told(start: Start, asked: Asked, life: LeadLife, russian: boolean): Rep
     // a job known only by its year: the years, and no count of months
     const [from, to] = [day.slice(0, 4), start.until?.slice(0, 4)];
     const say = to && asked.kind !== 'since' ? (russian ? `С ${from} по ${to} год, месяцы здесь не записаны.` : `From ${from} to ${to}. The months aren't here.`) : russian ? `В ${from} году, месяц здесь не записан.` : `In ${from}. The month isn't here.`;
-    return { kind: 'answer', say, from: line?.kind === 'LinkedIn' ? 'work' : 'counted', lines: line ? [line] : [], rest: [], sure: true };
+    return { kind: 'answer', say, from: line?.kind === 'LinkedIn' ? (line.list ? 'data' : 'work') : 'counted', lines: line ? [line] : [], rest: [], sure: true };
   }
   const more = note ? ` ${note}` : '';
-  const base = { kind: 'answer' as const, from: line ? (line.kind === 'LinkedIn' ? 'work' as const : line.kind === 'trip' ? 'trips' as const : line.kind === 'calendar' ? 'calendar' as const : 'counted' as const) : 'counted' as const, lines: line ? [line] : [], rest: [], sure: true as const };
+  const base = { kind: 'answer' as const, from: line ? (line.kind === 'LinkedIn' ? (line.list ? 'data' as const : 'work' as const) : line.kind === 'trip' ? 'trips' as const : line.kind === 'calendar' ? 'calendar' as const : 'counted' as const) : 'counted' as const, lines: line ? [line] : [], rest: [], sure: true as const };
   const opens = day.length === 10 ? { day } : { see: day };
   if (asked.round) {
     if (day.length !== 10 || asked.round < 1 || asked.round > 50000) return null;

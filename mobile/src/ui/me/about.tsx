@@ -27,7 +27,7 @@ export function useOwnWords(): { all: OwnWord[]; shown: OwnWord[] } {
 /** The drafts and the lines for the life that's open, worked out once per change. */
 export function useAbout(): { drafts: Drafts; lines: AboutLine[] } {
   const { life, files, mine, today } = useLife();
-  const drafts = useMemo(() => draftAbout({ life, work: files.work, mine, today }), [life, files, mine, today]);
+  const drafts = useMemo(() => draftAbout({ life, work: files.work, read: files.read, mine, today }), [life, files, mine, today]);
   const lines = useMemo(() => aboutLines(drafts, mine), [drafts, mine]);
   return { drafts, lines };
 }

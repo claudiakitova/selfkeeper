@@ -2753,8 +2753,8 @@ const work: Shape = (found, reading) => {
     const first = [left, ...(next ? [next.entry] : [])];
     const shown = [...first, ...[...lines].reverse().filter((entry) => !first.includes(entry))];
     const month = (entry: Entry) => ru.during(monthNumber(entry.day), monthNumber(entry.day));
-    if (russian) return { text: `По LinkedIn, работа в ${old.at} закончилась ${month(left)}${next ? `, а ${month(next.entry)} началась в ${next.at}` : ''}.`, records: shown };
-    return { text: `LinkedIn says I left ${old.at} in ${when(left.day)}${next ? `, and started at ${next.at} in ${when(next.entry.day)}` : ''}.`, records: shown };
+    if (russian) return { text: `По ${left.list ? 'моему списку работ' : 'LinkedIn'}, работа в ${old.at} закончилась ${month(left)}${next ? `, а ${month(next.entry)} началась в ${next.at}` : ''}.`, records: shown };
+    return { text: `${left.list ? 'My list of jobs says' : 'LinkedIn says'} I left ${old.at} in ${when(left.day)}${next ? `, and started at ${next.at} in ${when(next.entry.day)}` : ''}.`, records: shown };
   }
   const now = jobs.findLast((one) => !one.left);
   const before = jobs.filter((one) => one !== now).reverse().map((one) => one.at);
@@ -2765,7 +2765,7 @@ const work: Shape = (found, reading) => {
     return { text: russian ? `Моя последняя работа: ${last.at}, ${last.role}, до ${until.slice(-4)} года.` : `My last job was ${last.role} at ${last.at}, until ${until}.`, records };
   }
   const since = when(now.entry.day);
-  if (russian) return { text: `По LinkedIn, сейчас моя работа: ${now.at}, ${now.role}, с ${since.slice(-4)} года.${before.length ? ` До этого: ${ru.inWords(before)}.` : ''}`, records };
+  if (russian) return { text: `По ${now.entry.list ? 'моему списку работ' : 'LinkedIn'}, сейчас моя работа: ${now.at}, ${now.role}, с ${since.slice(-4)} года.${before.length ? ` До этого: ${ru.inWords(before)}.` : ''}`, records };
   return { text: `${now.entry.list ? 'My list of jobs says' : 'LinkedIn says'} I work at ${now.at} as ${now.role}, since ${since}.${before.length ? ` Before that: ${joined(before)}.` : ''}`, records };
 };
 

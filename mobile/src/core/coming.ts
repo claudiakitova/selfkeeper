@@ -283,7 +283,7 @@ function fromWork({ files, mine }: Known, from: string, until: string, notes: It
     if (!company || month.length < 7 || inCare(mine, month) || !fine(mine, company)) return [];
     return each(month.slice(0, 7), from, until).filter(({ n }) => n > 0 && !noted.has(month.slice(0, 7)) && (left.has(company) ? n % 10 === 0 : tells(n))).map(({ day, n }): Item => ({
       ...blank, key: `work ${company} ${day}`, kind: 'work', day: null, month: day, text: `${years(n)} since I started at ${company}`, ru: `будет ${yearsRu(n)} с начала работы: ${company}`,
-      why: `LinkedIn says I started in ${monthTitle(month)}${at?.[1] ? ` as ${at[1]}` : ''}.`, weight: 62,
+      why: `${files.read.has('LinkedIn positions') ? 'LinkedIn says' : 'My list of jobs says'} I started in ${monthTitle(month)}${at?.[1] ? ` as ${at[1]}` : ''}.`, weight: 62,
     }));
   });
 }

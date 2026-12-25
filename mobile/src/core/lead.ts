@@ -148,7 +148,7 @@ export const OWN = new Set(['my line', 'my answer', 'my words', 'my note', 'Keep
 /** Lines that are a count, never the answer by themselves. */
 const NEVER_LEAD = new Set(['person', 'mood', 'messages', 'searches', 'music', 'watched', 'time', 'sleep', 'steps', 'location history', 'period', 'AI chat']);
 
-function fromOf(kind: string): From {
+function fromOf({ kind, list }: Pick<Entry, 'kind' | 'list'>): From {
   if (kind === 'my note' || kind === 'Keep note') return 'note';
   if (kind === 'diary') return 'diary';
   if (kind === 'my line' || kind === 'my answer' || kind === 'my words') return 'mine';
@@ -157,7 +157,7 @@ function fromOf(kind: string): From {
   if (kind === 'trip') return 'trips';
   if (kind === 'calendar') return 'calendar';
   if (kind === 'contact') return 'contacts';
-  if (kind === 'LinkedIn') return 'work';
+  if (kind === 'LinkedIn') return list ? 'data' : 'work';
   if (kind === 'photos') return 'photos';
   return 'data';
 }
@@ -805,7 +805,7 @@ function myWordsAbout(life: LeadLife, topic: Set<string>[], who: string | null, 
   const [first, ...more] = [...own.slice(0, 4), ...told.slice(0, 4)];
   if (!first) return null;
   const say = own.length ? phrase(first, russian) : russian ? `${dateOf(sent[0].day, true)}, мои слова (${sent[0].person}): ${quoted(sent[0].said, true)}` : `I wrote to ${sent[0].person} on ${when(sent[0].day)}: “${sent[0].said}”`;
-  return { kind: 'answer', say, from: own.length ? fromOf(first.kind) : 'chats', lines: more.slice(0, 3), rest: others.filter((entry) => entry !== first && !more.slice(0, 3).includes(entry)) };
+  return { kind: 'answer', say, from: own.length ? fromOf(first) : 'chats', lines: more.slice(0, 3), rest: others.filter((entry) => entry !== first && !more.slice(0, 3).includes(entry)) };
 }
 
 /** The last or the first words this phone keeps from someone, or of mine to them: the ones asked about, and no others that say more. Null when
@@ -940,7 +940,7 @@ function personReply(life: LeadLife, marks: Marks, name: string, asks: 'who' | '
   // near lines are about them: how much we wrote, not other people's counts
   const near = [...new Set([...life.found.filter((entry) => entry.kind === 'person' && entry.text.startsWith(`${name}: `)), ...rest.filter((entry) => entry.text.includes(name))])];
   if (warm.length) return { kind: 'answer', say: said_(warm[0]), from: 'chats', lines: used.slice(1, 4), rest, tell };
-  if (lines.length) return { kind: 'answer', say: phrase(lines[0], russian), from: fromOf(lines[0].kind), lines: lines.slice(1), rest, tell };
+  if (lines.length) return { kind: 'answer', say: phrase(lines[0], russian), from: fromOf(lines[0]), lines: lines.slice(1), rest, tell };
   const left = from(all);
   if (left && theirs.length) return { kind: 'answer', say: said_(theirs[0]), from: 'chats', lines: theirs.slice(1, 4).map((quote) => asLine(quote, russian)), rest, tell }; // from another time
   const why = russian ? `Пока не записано, кто ${name} для меня.` : `I haven't said who ${name} is to me yet.`;
@@ -1086,7 +1086,7 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
   // a line of mine can't count: "how many bikes do I have" is not "Bought a bike"
   const own = found && !nameless(found) && !(COUNTS.test(given) && !/\d/u.test(found.text)) && !noThen(found, then, q, given, life, russian) ? found : null;
   if (a.kind === 'nothing') {
-    if (own) return { kind: 'answer', say: `${before(own)}${phrase(own, russian)}`, ...other(own), from: fromOf(own.kind), lines: [], rest: [] };
+    if (own) return { kind: 'answer', say: `${before(own)}${phrase(own, russian)}`, ...other(own), from: fromOf(own), lines: [], rest: [] };
     return { kind: 'unknown', why: russian ? 'Здесь об этом ничего не сказано.' : 'Nothing here says so.', rest: [] };
   }
   if (a.summary && a.alone) return { kind: 'unknown', why: a.summary, rest: [], ...(a.about ? { tell: a.about } : {}), ...(a.birthdayOf ? { birthdayOf: a.birthdayOf } : {}) };
@@ -1094,12 +1094,12 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
   const backing = a.summary ? a.top.slice(0, a.backed ?? a.top.length) : [];
   if (own && (!a.summary || (!a.whole && offTopic(q, look, backing)))) {
     const rest = all.filter((entry) => entry !== own);
-    return { kind: 'answer', say: `${before(own)}${phrase(own, russian)}`, ...other(own), from: fromOf(own.kind), lines: [], rest: show(rest), ...(a.summary ? { full: a.summary } : {}) };
+    return { kind: 'answer', say: `${before(own)}${phrase(own, russian)}`, ...other(own), from: fromOf(own), lines: [], rest: show(rest), ...(a.summary ? { full: a.summary } : {}) };
   }
   if (a.summary) {
     const say = timesIn(given, life.today).times.length > 1 ? a.summary : shortened(a.summary, q, russian); // each time its sentence
     const first = backing[0];
-    const from: From = first && quotes(a.summary, first) ? fromOf(first.kind) : 'counted';
+    const from: From = first && quotes(a.summary, first) ? fromOf(first) : 'counted';
     const lines = backing.slice(0, 3);
     return { kind: 'answer', say, from, lines: show(lines), rest: show(all.filter((entry) => !lines.includes(entry))), ...(say !== a.summary ? { full: a.summary } : {}), ...(a.time ? { see: a.time } : {}) };
   }
@@ -1124,7 +1124,7 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
     if (quitting && mine !== step && !REASON.test(mine.text)) return nothing();
     if (mine) {
       const lines = a.top.filter((entry) => entry !== mine && !NEVER_LEAD.has(entry.kind)).slice(0, 2);
-      return { kind: 'answer', say: phrase(mine, russian), from: fromOf(mine.kind), lines: show(lines), rest: show(all.filter((entry) => entry !== mine && !lines.includes(entry))) };
+      return { kind: 'answer', say: phrase(mine, russian), from: fromOf(mine), lines: show(lines), rest: show(all.filter((entry) => entry !== mine && !lines.includes(entry))) };
     }
   }
   // "when did I watch Pachinko" is not answered by the day I read the book
@@ -1142,5 +1142,5 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
   const none = noThen(top, then, q, given, life, russian);
   if (none) return { ...nothing(), why: none, sure: true, otherTime: true } as Reply;
   const lines = a.top.filter((entry) => entry !== top).slice(0, 2);
-  return { kind: 'answer', say: `${before(top)}${phrase(top, russian)}`, ...other(top), from: fromOf(top.kind), lines: show(lines), rest: show(all.filter((entry) => entry !== top && !lines.includes(entry))) };
+  return { kind: 'answer', say: `${before(top)}${phrase(top, russian)}`, ...other(top), from: fromOf(top), lines: show(lines), rest: show(all.filter((entry) => entry !== top && !lines.includes(entry))) };
 }
