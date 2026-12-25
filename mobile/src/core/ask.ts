@@ -2313,7 +2313,7 @@ function askedFor(found: Entry[], given: string, today?: string): (entry: Entry)
 /**
  * The lines an answer shows: a line from a time I handle with care that I didn't ask for is left out (`hide`), and the
  * line of someone I said has died says so. Nobody is left out of a line for a mark: what I ask is answered, about
- * anyone (the owner's decision, Dec 21, 2026; "Keep X out of Today" only means the app never brings X up by itself).
+ * anyone (the owner's decision, Dec 21, 2026; "Don't bring X up" only means the app never brings X up by itself).
  * The same line always comes back as the same object, so an answer's lists still share their lines.
  */
 function shownWith(marks: Marks, hide: ((entry: Entry) => boolean) | null) {

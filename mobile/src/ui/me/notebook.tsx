@@ -1,0 +1,158 @@
+// The open notebook on Me. On the left page this day, week or month in another year, on the right today, still empty,
+// with the sentence begun. What I write is kept as I type and is next year's left page. The left page opens its day.
+// On a day that belongs to someone I marked gone it holds only a calm line, and the way to their words (Today). With
+// large text or on a narrow phone the pages lie under each other.
+
+import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { AccessibilityInfo, Keyboard, Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+
+import { MONTH_NAMES } from '../../core/dates.ts';
+import { shorten } from '../../core/story.ts';
+import { keptLine, notebookTitle, type MemoryCard } from '../../core/thisday.ts';
+import { goTo } from '../go';
+import { Icon, T, Thumb } from '../kit';
+import { space, useColors } from '../theme';
+import { Link } from '../today/Memory';
+import { useDayLine } from './dayLine';
+import { useLargeText } from './parts';
+
+/** The most characters of one side of a talk or of a line: the whole of it is on its day's page. */
+const LONGEST = 110;
+const GAP = 10;
+/** A page narrower than this holds only a word or two on a line. */
+const NARROW = 150;
+
+/** `cards` is null while they are being found; `quiet` is the calm line for a day that belongs to someone I marked gone. */
+export function Notebook({ cards, quiet, today, sample, placeOf }: {
+  cards: MemoryCard[] | null;
+  quiet: string | null;
+  today: string;
+  sample: boolean;
+  placeOf: (id: string) => string | null | undefined;
+}) {
+  const c = useColors();
+  const large = useLargeText();
+  const { width } = useWindowDimensions();
+  const across = Math.min(width, 700) - 2 * space.gutter;
+  const half = Math.floor((across - GAP) / 2);
+  const under = large || half < NARROW;
+  const page = under ? across : half;
+  const [at, setAt] = useState(0);
+  const card = cards?.length ? cards[at % cards.length] : null;
+  const another = () => {
+    setAt(at + 1);
+    if (cards) AccessibilityInfo.announceForAccessibility(cards[(at + 1) % cards.length].label);
+  };
+  return (
+    <View style={{ flexDirection: under ? 'column' : 'row', gap: GAP, alignItems: 'stretch' }}>
+      <Page color={c.card} shadow={c.shadow} width={page}>
+        {quiet ? (
+          <>
+            <T style={{ flexGrow: 1 }}>{quiet}</T>
+            <Link title="Open this day" hint="Opens Today, quiet, with their words to me" onPress={() => goTo('/today')} />
+          </>
+        ) : card ? (
+          <>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={card.label}
+              accessibilityHint="Opens that day"
+              onPress={() => goTo({ pathname: '/day/[day]', params: { day: card.day } })}
+              style={({ pressed }) => ({ gap: 6, flexGrow: 1, opacity: pressed ? 0.6 : 1 })}
+            >
+              <T kind="small" soft style={{ fontWeight: '600' }}>
+                {notebookTitle(card)}
+              </T>
+              {card.kind === 'reply' ? (
+                <>
+                  <T>
+                    <T soft>{`${card.called}: `}</T>
+                    {shorten(card.theirs, LONGEST)}
+                  </T>
+                  <T>
+                    <T soft>Me: </T>
+                    {shorten(card.title, LONGEST)}
+                  </T>
+                </>
+              ) : (
+                <>
+                  {card.photoId ? <Thumb id={card.photoId} size={page - 28} height={Math.round((page - 28) * 0.62)} radius={12} sample={sample} place={placeOf(card.photoId)} /> : null}
+                  <T>{shorten(card.kind === 'diary' ? card.body : card.title, LONGEST)}</T>
+                </>
+              )}
+            </Pressable>
+            {cards && cards.length > 1 ? <Link title="Show another" hint="Shows this time in another year" onPress={another} /> : null}
+          </>
+        ) : cards ? (
+          <T kind="small" soft>
+            Nothing from other years near this day.
+          </T>
+        ) : null}
+      </Page>
+      <Today today={today} width={page} />
+    </View>
+  );
+}
+
+function Today({ today, width }: { today: string; width: number }) {
+  const c = useColors();
+  const { text, writing, focused, change, keep, focus, blur } = useDayLine(today);
+  const field = useRef<ComponentRef<typeof TextInput>>(null);
+  const has = !!text.trim();
+  const done = () => {
+    keep();
+    Keyboard.dismiss();
+    if (Platform.OS === 'web') field.current?.blur();
+  };
+  return (
+    <Page color={c.note} width={width}>
+      <T kind="small" soft style={{ fontWeight: '600' }}>{`${MONTH_NAMES[Number(today.slice(5, 7)) - 1]} ${Number(today.slice(8))}`}</T>
+      {/* the whole empty page is the field: a tap anywhere on it begins to write */}
+      <Pressable accessible={false} onPress={() => field.current?.focus()} style={{ flexGrow: 1 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, borderBottomWidth: has ? 0 : 1.5, borderBottomColor: c.accent }}>
+          <TextInput
+            ref={field}
+            style={[styles.input, { color: c.ink, minHeight: has ? 72 : 44 }]}
+            value={text}
+            onChangeText={change}
+            onFocus={focus}
+            onBlur={blur}
+            placeholder="Today I"
+            placeholderTextColor={c.soft}
+            accessibilityLabel="One line about today"
+            accessibilityHint="Kept as I type. Next year it shows under this year"
+            multiline
+            maxLength={400}
+            returnKeyType="done"
+            submitBehavior="blurAndSubmit"
+            onSubmitEditing={keep}
+          />
+          {has ? null : (
+            <View style={{ alignSelf: 'flex-start', paddingTop: 13 }}>
+              <Icon name="note" size={16} color={c.accent} />
+            </View>
+          )}
+        </View>
+        {has ? null : <View style={[styles.rule, { borderBottomColor: c.line }]} />}
+      </Pressable>
+      {focused && has ? (
+        <Link title="Done" onPress={done} />
+      ) : (
+        <T kind="tiny" soft>
+          {has ? keptLine(today) : 'It comes back next year.'}
+        </T>
+      )}
+      {writing || has ? <Link title="Write more" hint="Opens a longer note dated today" onPress={() => goTo({ pathname: '/note', params: { date: today } })} /> : null}
+    </Page>
+  );
+}
+
+function Page({ color, shadow, width, children }: { color: string; shadow?: string; width: number; children: ReactNode }) {
+  return <View style={[styles.page, { width, backgroundColor: color, boxShadow: shadow ?? 'none' }]}>{children}</View>;
+}
+
+const styles = StyleSheet.create({
+  page: { borderRadius: 20, borderCurve: 'continuous', paddingHorizontal: 14, paddingTop: 12, paddingBottom: 8, gap: 6, minHeight: 176 },
+  input: { flex: 1, fontSize: 17, lineHeight: 24, paddingVertical: 8, textAlignVertical: 'top' },
+  rule: { height: 34, borderBottomWidth: 1 },
+});

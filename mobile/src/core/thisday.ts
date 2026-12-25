@@ -214,6 +214,13 @@ function overOf(day: string, today: string, shift: number): string {
   return agoWords(day, today);
 }
 
+/** The head of the left page of Me's notebook, true to its date like `over`: "This week in 2022"; any other day is headed by its
+ * own date. */
+export function notebookTitle(card: { over: string; day: string }): string {
+  const time = / ago today$/.test(card.over) ? 'day' : / ago this (week|month)$/.exec(card.over)?.[1];
+  return time ? `This ${time} in ${card.day.slice(0, 4)}` : when(card.day);
+}
+
 /** Words closed with a full stop, unless they end with a mark of their own. */
 const ended = (words: string) => (/[.!?…]$/.test(words) ? words : `${words}.`);
 

@@ -28,7 +28,7 @@ export function letGo(given: string, people: LeadLife['people'], mine: Mine): Ex
       ? `Приложение уже не напоминает о человеке ${first} само. Эта отметка на странице ${first}.`
       : `The app doesn’t bring ${first} up by itself any more. The box for it is on ${first}’s page.`
     : russian
-      ? `На странице ${first} есть отметка «Keep ${first} out of Today». С ней приложение не будет само напоминать об этом человеке.`
-      : `On ${first}’s page I can tick “Keep ${first} out of Today”. Then the app won’t bring ${first} up by itself.`;
+      ? `На странице ${first} есть отметка «Don’t bring ${first} up». С ней приложение не будет само напоминать об этом человеке.`
+      : `On ${first}’s page I can tick “Don’t bring ${first} up”. Then the app won’t bring ${first} up by itself.`;
   return { kind: 'answer', say, from: 'app', lines: [], rest: [], sure: true, person: person.name };
 }

@@ -56,7 +56,7 @@ export type Reading = {
   chats?: Entry[];
   /** Phone-only (my marks, ask.ts: Marks): true for someone I said has died and didn't ask about by name. They are
    * left out of what suggests getting in touch: who I lost touch with, the next birthdays. Counted like anyone in
-   * most and least: by the owner's decision of Dec 21, 2026, "Keep X out of Today" only means the app never brings X up
+   * most and least: by the owner's decision of Dec 21, 2026, "Don't bring X up" only means the app never brings X up
    * by itself, so someone kept out of Today is never left out of an answer to what I asked. */
   leftOut?: (name: string) => boolean;
   /** Phone-only: for someone I said has died, the line that says so ("Grandpa died in March 2026."), else null */

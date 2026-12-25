@@ -1,17 +1,16 @@
-// About me on Me: a few short lines under my name that say who I am, each on its own line. A line the app worked out
-// shows where it came from and from when ("From my homes, as of Aug 2025"), and one quiet question under all of them
-// asks if they are right: asked once, not under every line. A tap opens a line to keep or fix; a line I wrote is mine
-// and shows plainly. With nothing to say yet, one sentence and one way to tell it. The lines come from core/about.ts;
-// nothing here reads every line of a life (homes by month, last year's talk and a few job lines).
+// About me on Me: up to three short lines under my name that say who I am, each on its own line, with where the app has
+// it from beside it. A tap opens a line to keep or fix; a line I wrote is mine and shows plainly. What isn't known yet
+// is an empty line that begins the sentence. The lines come from core/about.ts; nothing here reads every line of a life
+// (homes by month, last year's talk and a few job lines).
 
-import { useMemo } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { aboutLines, canAdd, draftAbout, firstEmpty, isGuess, ownWordsShown, readOwnWords, type AboutLine, type Drafts, type OwnWord } from '../../core/about.ts';
+import { aboutLines, BEGINS, canAdd, draftAbout, firstEmpty, isGuess, ownWordsShown, readOwnWords, shortLine, type AboutLine, type Drafts, type OwnWord, type Slot } from '../../core/about.ts';
 import { marked } from '../../core/mine.ts';
 import { notThisQuoteKey } from '../../core/think.ts';
 import { goTo } from '../go';
-import { Button, Card, Icon, T } from '../kit';
+import { Icon, T } from '../kit';
 import { useLife } from '../LifeContext';
 import { useColors } from '../theme';
 
@@ -32,73 +31,82 @@ export function useAbout(): { drafts: Drafts; lines: AboutLine[] } {
   return { drafts, lines };
 }
 
-const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
+/** How many lines Me shows at first; the rest are behind "More about me". */
+const FIRST = 3;
 
 const openLine = (slot?: string) => goTo(slot ? { pathname: '/about', params: { slot } } : '/about');
 
-/** The lines under my name, or, with none yet, the sentence that says so and the way to tell it. */
-export function AboutMe() {
+/** The lines under my name. What is known stands on a line with an arrow; a line still empty begins the sentence and has a
+ * pen, so it says by itself that it is mine to write. `naming` is the line for my name when nobody told it. */
+export function MyLines({ naming }: { naming: ReactNode }) {
   const c = useColors();
   const { mine } = useLife();
   const { drafts, lines } = useAbout();
-  if (!lines.length) {
-    const first = firstEmpty(drafts, mine);
-    return (
-      <Card>
-        <T kind="subheading">I don&apos;t know much about me yet</T>
-        <T kind="small" soft>
-          A few lines in my own words: where I live, my people, what I do, what matters to me.
-        </T>
-        <Button title="Tell it who I am" kind="quiet" icon="note" onPress={() => openLine(first ?? undefined)} />
-      </Card>
-    );
-  }
+  const [all, setAll] = useState(false);
+  const folds = lines.length >= FIRST; // three lines are enough to begin with: the rest, and an empty one, are a tap away
+  const empty = firstEmpty(drafts, mine);
   return (
-    <View style={{ gap: 2 }} accessibilityLabel="About me">
-      {lines.map((line) => (
-        <Pressable
-          key={line.slot}
-          accessibilityRole="button"
-          accessibilityLabel={line.mine ? `${line.text} In my words.` : `${line.text} ${capital(line.source ?? '')}.`}
-          accessibilityHint={line.mine ? 'Opens it to change or remove' : 'Opens it to keep it or fix it'}
-          onPress={() => openLine(line.slot)}
-          style={({ pressed }) => [styles.line, { backgroundColor: pressed ? c.field : 'transparent' }]}
-        >
-          <T kind="body">{line.text}</T>
-          {line.source ? (
-            <T kind="tiny" soft>
-              {capital(line.source)}
-            </T>
-          ) : null}
-        </Pressable>
-      ))}
-      <View style={styles.under}>
-        {lines.some(isGuess) ? (
-          <T kind="small" soft style={{ flexGrow: 1, flexShrink: 1, flexBasis: 170 }}>
-            Is this right? Tap a line to keep it or fix it.
-          </T>
-        ) : null}
-        {canAdd(lines) ? (
+    <View accessibilityLabel="About me">
+      {naming}
+      {(all ? lines : lines.slice(0, FIRST)).map((line) => {
+        const { text, from } = shortLine(line);
+        return (
           <Pressable
+            key={line.slot}
             accessibilityRole="button"
-            accessibilityLabel="Add a line about me"
-            onPress={() => openLine()}
-            hitSlop={6}
-            style={({ pressed }) => [styles.add, { opacity: pressed ? 0.6 : 1 }]}
+            accessibilityLabel={line.mine ? `${line.text} In my words.` : `${line.text} ${line.source ?? ''}.`}
+            accessibilityHint={isGuess(line) ? 'Opens it to keep it or fix it' : 'Opens it to change or remove'}
+            onPress={() => openLine(line.slot)}
+            style={({ pressed }) => [styles.line, { borderBottomColor: c.line, opacity: pressed ? 0.6 : 1 }]}
           >
-            <Icon name="plus" size={13} color={c.accent} />
-            <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
-              Add a line
-            </T>
+            {/* where it comes from stands beside it, or under it when there is no room */}
+            <View style={styles.words}>
+              <T style={{ flexGrow: 1, flexShrink: 1 }}>{text}</T>
+              {from ? (
+                <T kind="tiny" soft>
+                  {from}
+                </T>
+              ) : null}
+            </View>
+            <Icon name="chevron" size={13} color={c.accent} />
           </Pressable>
-        ) : null}
-      </View>
+        );
+      })}
+      {canAdd(lines) && (all || !folds) ? <EmptyLine words={empty && lines.length < FIRST ? BEGINS[empty as Slot] : 'Something else about me'} onPress={() => openLine(empty && lines.length < FIRST ? empty : undefined)} /> : null}
+      {folds && (lines.length > FIRST || canAdd(lines)) ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: all }}
+          onPress={() => setAll(!all)}
+          style={({ pressed }) => [styles.more, { opacity: pressed ? 0.6 : 1 }]}
+        >
+          <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
+            {all ? 'Less' : 'More about me'}
+          </T>
+          <View style={{ transform: [{ rotate: all ? '-90deg' : '90deg' }] }}>
+            <Icon name="chevron" size={12} color={c.accent} />
+          </View>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
 
+/** A line that is still mine to write: the words that begin it, and a pen. */
+export function EmptyLine({ words, onPress }: { words: string; onPress: () => void }) {
+  const c = useColors();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${words}. Not written yet`} onPress={onPress} style={({ pressed }) => [styles.line, { borderBottomColor: c.accent, opacity: pressed ? 0.6 : 1 }]}>
+      <T soft style={{ flex: 1 }}>
+        {words}
+      </T>
+      <Icon name="note" size={16} color={c.accent} />
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  line: { minHeight: 44, justifyContent: 'center', paddingVertical: 6, paddingHorizontal: 8, marginHorizontal: -8, borderRadius: 12 },
-  under: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14 },
-  add: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, borderBottomWidth: 1, paddingVertical: 8 },
+  words: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10 },
+  more: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, alignSelf: 'flex-start' },
 });

@@ -567,9 +567,9 @@ export function Marks({ person, ofMine }: { person: Person; ofMine: OfMine[] }) 
       )}
       {gone ? null : (
         <Tick
-          title={`Keep ${first} out of Today`}
+          title={`Don’t bring ${first} up`}
           on={quiet}
-          label={`Keep ${first} out of Today`}
+          label={`Don’t bring ${first} up`}
           detail={keepOutLine(first)}
           onPress={() => {
             for (const [key, words] of quietKept(mine, person.name, !quiet)) setMine(key, words);

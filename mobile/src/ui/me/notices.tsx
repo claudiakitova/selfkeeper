@@ -1,17 +1,14 @@
-// The notices a first screen needs, under the Ask field so they never push it down: photos I picked only, a file being
-// read, photos not added yet, and nothing with a date yet. A note I just saved, at the top. And one quiet line at the
-// bottom when my data is old or a copy I asked for may be ready, with a clear link to where I add it.
+// What My data has to say about what is in: photos I picked only, a file being read, photos not added yet, and that my
+// data is old or a copy I asked for may be ready, with a clear link to where I add it.
 
 import { Linking, Pressable, View } from 'react-native';
 
 import { thousands } from '../../core/dates.ts';
-import type { Note } from '../../core/life.ts';
-import { savedNote } from '../../core/today.ts';
 import { choosePhotos } from '../../data/photos';
 import { goTo } from '../go';
 import { Button, Card, Icon, Pill, T } from '../kit';
 import { useColors } from '../theme';
-import { Link } from './Memory';
+import { Link } from '../today/Memory';
 
 export function LimitedPhotos({ onPicked }: { onPicked: () => void }) {
   return (
@@ -51,17 +48,6 @@ export function AddPhotos({ onAdd }: { onAdd: () => void }) {
   );
 }
 
-export function NothingYet() {
-  return (
-    <Card>
-      <T kind="subheading">Nothing with a date yet</T>
-      <T kind="small" soft>
-        I add my chats, posts and music, or write a note of my own. My story starts with the first thing that has a date.
-      </T>
-    </Card>
-  );
-}
-
 /** A small link in the accent color with an arrow, at least a fingertip tall. */
 function LinkLine({ title, hint, onPress }: { title: string; hint: string; onPress: () => void }) {
   const c = useColors();
@@ -80,23 +66,7 @@ function LinkLine({ title, hint, onPress }: { title: string; hint: string; onPre
   );
 }
 
-/** Right after I save a note: what I saved, and a link to the day (or month) it belongs to. */
-export function Saved({ note, today }: { note: Note; today: string }) {
-  const said = savedNote(note, today);
-  const day = said.day;
-  const month = said.month;
-  const go = day ? () => goTo({ pathname: '/day/[day]', params: { day } }) : month ? () => goTo(`/month/${month}`) : null;
-  return (
-    <Card tint="note" style={{ gap: 2, paddingVertical: 12 }}>
-      <View accessibilityLiveRegion="polite">
-        <T kind="small">{said.line}</T>
-      </View>
-      {go && said.link ? <LinkLine title={said.link} hint="Opens where my note is" onPress={go} /> : null}
-    </Card>
-  );
-}
-
-/** The quiet line at the bottom of Today when my data stops long before today, and a clear link to where newer data
+/** The quiet line when my data stops long before today, and a clear link to where newer data
  * comes in, beside it when there is room. */
 export function DataEnds({ line }: { line: string }) {
   return <QuietLine line={line} link="Add newer data" />;

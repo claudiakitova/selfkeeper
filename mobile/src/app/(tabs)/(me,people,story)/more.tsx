@@ -5,7 +5,7 @@
 // When what is in is months old, the same page is about newer copies instead (ui/add/again.tsx): the one to start with,
 // how far each service goes, and what I wait for; services I never added are folded under them.
 
-import { type Href } from 'expo-router';
+import { type Href, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState, type ContextType, type ReactNode } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
@@ -32,7 +32,7 @@ export default function More() {
   const c = useColors();
   const [result, setResult] = useState<{ n: number; adding: Adding | null }>({ n: 0, adding: null });
   const [showSkipped, setShowSkipped] = useState(false);
-  const [chat, setChat] = useState(false);
+  const [chat, setChat] = useState(useLocalSearchParams<{ chat?: string }>().chat === '1');
   const sample = source === 'sample';
   const built = useMemo(() => building(life?.read ?? new Map(), usesPhotos, checklist), [life, usesPhotos, checklist]);
   const next = sample ? null : built.next;
