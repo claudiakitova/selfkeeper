@@ -18,7 +18,7 @@ import { daysWithSomething, dayView } from './day.ts';
 import { direct } from './direct.ts';
 import { aboutFuture, elsewhere, yearMeant, type Soon, type ToCome } from './future.ts';
 import { ageThen, titlesOf } from './known.ts';
-import { hardNews, heavyDay, help, lead, leadAtOnce, type LeadLife, type Reply } from './lead.ts';
+import { hardNews, heavyDay, help, lead, leadAtOnce, OWN, phrase, type LeadLife, type Reply } from './lead.ts';
 import type { Life, Note } from './life.ts';
 import { lookBack, type LookedBack } from './lookback.ts';
 import { keptKinds } from './me.ts';
@@ -29,6 +29,7 @@ import { askLife } from './questions.ts';
 import { chatStarts } from './newer.ts';
 import type { FileLife } from './readers.ts';
 import { wroteToMe, wroteToThem } from './said.ts';
+import { maybeGone } from './same.ts';
 import { aboutOccasions } from './occasions.ts';
 import { aboutBirthday } from './party.ts';
 import { aboutPlans } from './plan.ts';
@@ -302,6 +303,18 @@ function yearToCome(question: string, { today }: LeadLife): number | null {
 
 /** "When will Grandpa die?", "How long does Mom have left?", «Когда умрёт дедушка?». Never about me. */
 const WHEN_DIES = /^\s*(?:(?:when(?:'s| is| will)|will|is|how long (?:does|will|has))\s+(?!i\b|we\b)([\p{L}][\p{L}'’ -]{1,40}?)\s+(?:(?:going\s+to|soon|really)\s+)*(?:die|pass\s+away|be\s+gone|dying|(?:have|got|live)(?:\s+(?:left|to\s+live))?)(?:\s+soon)?|(?:когда|скоро\s+ли)\s+умр[её]т\s+([\p{L}][\p{L} -]{1,40}?))[^\p{L}\p{N}]*$/iu;
+/** "What happened to Paul?", «Что случилось с Полом?»: whom. */
+const HAPPENED = /^\s*(?:what(?:['’]s|\s+has|\s+is)?\s+(?:ever\s+)?(?:happen(?:ed|ing)|became|become)\s+(?:to|with|of)\s+(?:(?:my|our)\s+)?(\p{L}[\p{L}'’ -]{1,30}?)|что\s+(?:случилось|стало|произошло)\s+со?\s+(?:(?:мо|наш)\p{L}+\s+)?(\p{L}[\p{L} -]{1,30}?))[\s.!?…]*$/iu;
+/** "Who was Paul Winter?" with a first and a last name. */
+const FULL_NAME = /^\s*(?:(?:so|and)\s+)?(?:[Ww]ho\s*(?:is|was|['’]s)|[Кк]то\s+так(?:ой|ая))\s+(\p{Lu}[\p{L}'’-]+\s+\p{Lu}[\p{L}'’-]+)[\s?.!]*$/u;
+/** The line of mine that says someone has died, as "Is Paul alive?" finds it, or null. Not for someone I marked: they have
+ * their own answers. */
+async function diedSaid(who: string, question: string, at: LeadLife): Promise<Awaited<ReturnType<typeof answerTo>> | null> {
+  const them = about(who, at).person;
+  if (them && marksOf(at.mine).gone.has(them)) return null;
+  const one = await answerTo(ru.isCyrillic(question) ? `Жив ли ${who}?` : `Is ${who} alive?`, at);
+  return one.reply.kind === 'answer' && one.reply.from === 'mine' ? one : null;
+}
 const NOTHING = /^(?:Nothing here says so|Здесь об этом ничего не сказано)\.$/u;
 
 /** The answer to a question with no AI, and what is said first. `before` is the question asked just before it. `meant` is the question with the names as my chats have
@@ -313,8 +326,14 @@ export async function firstAnswer(question: string, at: LeadLife, before?: strin
   if (missed) {
     // someone I miss: what they get when I type only their name, their own kind words
     if (SOMEBODY.test(missed)) return { meant: question, matches: { kind: 'nothing' }, reply: heavyDay(question, at, marksOf(at.mine)) };
+    // someone a line of mine says has died: that line, and people who are here. A chat with the same first name can be a living
+    // namesake's, so nobody of that name is offered and nothing of theirs is quoted, unless the line is surely about them
+    const lost = await diedSaid(missed, question, at);
+    const them = about(missed, at).person;
+    const past = lost?.reply.kind === 'answer' ? lost.reply.say : null;
+    if (past && !(them && maybeGone(at.mine, them))) return { meant: question, matches: { kind: 'nothing' }, reply: { ...heavyDay(question, at, marksOf(at.mine), them), past } };
     const one = await answerTo(missed, at);
-    if (one.reply.kind === 'held') return one;
+    if (one.reply.kind === 'held') return past ? { ...one, reply: { ...one.reply, past } } : one;
   }
   const dies = WHEN_DIES.exec(typedOut(question, at.people));
   const dying = dies?.[1] ?? dies?.[2];
@@ -322,6 +341,15 @@ export async function firstAnswer(question: string, at: LeadLife, before?: strin
     // nobody can know when someone will die: that, and their own kind words
     const one = await answerTo(dying, at);
     if (one.reply.kind === 'held') return { ...one, reply: { ...one.reply, past: ru.isCyrillic(question) ? 'Этого никто не может знать.' : 'Nobody can know that.' } };
+  }
+  const happened = HAPPENED.exec(question)?.slice(1).find(Boolean);
+  const over = happened ? await diedSaid(happened, question, at) : null;
+  if (over) return over;
+  // a full name nobody in my chats has: my own line that names them, and not the chat of someone else with that first name
+  const full = FULL_NAME.exec(question)?.[1];
+  if (full && !at.people.some(({ name }) => name.includes(full)) && !at.found.some(({ kind, text }) => kind === 'chat' && text.startsWith(full))) {
+    const line = at.found.filter(({ kind, text }) => OWN.has(kind) && text.includes(full)).pop();
+    if (line) return { meant: question, matches: { kind: 'nothing' }, reply: { kind: 'answer', say: phrase(line, ru.isCyrillic(question)), from: 'mine', lines: [], rest: [], sure: true } };
   }
   const when = await whenNotWhy(question, at);
   if (when) return when;

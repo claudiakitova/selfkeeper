@@ -18,6 +18,7 @@ import { hurts } from './gentle.ts';
 import { isEx } from './kin.ts';
 import { marked, mineKey, said, saidUnder, withMine, type Mine } from './mine.ts';
 import { firstOf } from './names.ts';
+import { nobody } from './people.ts';
 import { mayMention } from './thisday.ts';
 import type { FileLife } from './readers.ts';
 
@@ -171,14 +172,14 @@ function chatsEnd(life: Pick<Life, 'months'>, today: string): string | null {
   return end && Number(end.slice(0, 4)) >= Number(now.slice(0, 4)) - CHAT_YEARS ? end : null;
 }
 
-/** The few I wrote with most in the twelve months that end with `end`, never a group chat, the most first. */
-function closest(life: Pick<Life, 'months'>, end: string): string[] {
+/** The few I wrote with most in the twelve months that end with `end`, never a group chat or a shop's address, the most first. */
+function closest(life: Pick<Life, 'months'>, mine: Mine, end: string): string[] {
   const talk = new Map<string, number>();
   for (const month of lastTwelve(end)) {
     for (const [name, n] of life.months.get(month)?.talk ?? []) talk.set(name, (talk.get(name) ?? 0) + n);
   }
   return [...talk]
-    .filter(([name, n]) => n >= ENOUGH && !name.endsWith(' (group)'))
+    .filter(([name, n]) => n >= ENOUGH && !name.endsWith(' (group)') && !nobody(mine, name))
     .sort((a, b) => b[1] - a[1])
     .slice(0, PEOPLE)
     .map(([name]) => name);
@@ -204,10 +205,10 @@ export function myPeopleList(life: Pick<Life, 'months' | 'people'> | null, mine:
   };
   const end = life ? chatsEnd(life, today) : null;
   // someone I call my ex isn't guessed to be mine: only I can put them here
-  if (life && end) for (const name of closest(life, end)) if (names.length < PEOPLE && !isEx(said(mine, mineKey.personIs(name)) ?? '')) add(name);
+  if (life && end) for (const name of closest(life, mine, end)) if (names.length < PEOPLE && !isEx(said(mine, mineKey.personIs(name)) ?? '')) add(name);
   const gone = new Set(saidUnder(mine, 'person:').flatMap(([id]) => (id.endsWith(':gone') ? [id.slice(0, -':gone'.length)] : [])));
   if (life && gone.size) {
-    for (const person of life.people) if (gone.has(person.name) && !person.group && closest(life, person.last.slice(0, 7)).includes(person.name)) add(person.name);
+    for (const person of life.people) if (gone.has(person.name) && !person.group && closest(life, mine, person.last.slice(0, 7)).includes(person.name)) add(person.name);
   }
   const shown = firstNames(names);
   return names.map((name) => ({

@@ -21,7 +21,7 @@ import type { Life, Person } from './life.ts';
 import { mineKey, said, saidUnder, type Mine } from './mine.ts';
 import { moodSaid, moodsOf } from './moods.ts';
 import { firstOf, wordOf } from './names.ts';
-import { calledNames, numberFor, phoneOf, theirWords, warmth, type Phones } from './people.ts';
+import { calledNames, nobody, numberFor, phoneOf, theirWords, warmth, type Phones } from './people.ts';
 import { theirDay, type TheirDay } from './theirday.ts';
 import { letGo } from './letgo.ts';
 import type { Sure } from './coming.ts';
@@ -473,10 +473,15 @@ depressed sleepy worn out drained hurt miserable blue sick grieving
 печально больно`.split(/\s+/),
 );
 
+/** "... and I don't know why", "for no reason", «и я не знаю почему», «без причины» at the end of what I feel: it asks nothing. */
+const NO_WHY =
+  /[\s,.!…-]+(?:(?:and|but|и|но|а)\s+)?(?:(?:i\s+)?(?:(?:honestly|really|just)\s+)?(?:do\s+not|don['’]?t|dont|can['’]?t)\s+(?:even\s+|really\s+)?(?:know|say|tell|understand|explain)\s+why|idk(?:\s+why)?|(?:i\s+)?(?:have\s+|['’]?ve\s+got\s+)?(?:absolutely\s+)?no\s+idea\s+why|(?:i['’]?m\s+)?not\s+(?:even\s+)?sure\s+why|(?:for|with)\s+no\s+(?:(?:real|good|particular|obvious)\s+)?reason(?:\s+at\s+all)?|without\s+(?:a|any)\s+reason|(?:я\s+)?(?:(?:сама?|даже|и)\s+)*не\s+(?:знаю|понимаю|пойму),?\s+(?:почему|отчего|с\s+чего)|непонятно,?\s+(?:почему|отчего)|без\s+(?:всякой\s+|видимой\s+)?причины|без\s+повода|просто\s+так|ни\s+с\s+того\s+ни\s+с\s+сего)[\s.!…]*$/iu;
+const withoutWhy = (given: string): string => given.replace(NO_WHY, '');
+
 /** Whether a question is a feeling, not a question: every word is a feeling or a small word around one ("so tired",
- * "мне грустно", "I feel lonely"). */
+ * "мне грустно", "I feel lonely", "I'm sad and I don't know why"). */
 export function isFeeling(given: string): boolean {
-  const said = given.toLocaleLowerCase().replace(/ё/gu, 'е').match(/[\p{L}'’-]+/gu) ?? [];
+  const said = withoutWhy(given).toLocaleLowerCase().replace(/ё/gu, 'е').match(/[\p{L}'’-]+/gu) ?? [];
   const left = said.filter((word) => !STILL.has(word));
   return left.length > 0 && left.length <= 3 && left.every((word) => FEELINGS.has(word));
 }
@@ -512,7 +517,7 @@ const HARD_NEWS = [
 const toldAs = (given: string) => (/\?\s*$/.test(given) ? '' : given.toLocaleLowerCase().replace(/[’‘]/gu, "'").replace(PUNCT, ' ').trim());
 
 /** Whether I tell how bad it is now, or something hard that has happened. A question ends with "?" or starts like one. */
-export const feelsNow = (given: string): boolean => FEELS_NOW.some((one) => one.test(toldAs(given)));
+export const feelsNow = (given: string): boolean => FEELS_NOW.some((one) => one.test(toldAs(given)) || one.test(toldAs(withoutWhy(given))));
 export const hardNews = (given: string): boolean => HARD_NEWS.some((one) => one.test(toldAs(given)));
 
 /** What hard news gets when nothing of mine tells of it: one sentence, my own note for such a day, and who I could write
@@ -530,17 +535,18 @@ export function nameAlone(q: Asking, given: string): string | null {
   return [...named][0];
 }
 
-const WRITE_TO = /(?<![\p{L}])(?:who\s+(?:should|could|can)\s+i\s+(?:call|write|text|talk|reach)|кому\s+(?:мне\s+)?(?:позвонить|написать))|^\s*(?:i\s+(?:really\s+|just\s+)?(?:need|want)\s+(?:to\s+talk\s+to\s+(?:someone|somebody|anyone)|someone\s+to\s+talk\s+to)|(?:мне\s+(?:нужно|надо)|я\s+хочу|хочу|хочется)\s+(?:с\s+кем-?\s?(?:то|нибудь)\s+)?поговорить(?:\s+с\s+кем-?\s?(?:то|нибудь))?)[\s.!]*$/iu;
+const WRITE_TO = /(?<![\p{L}])(?:who\s+(?:should|could|can)\s+i\s+(?:call|write|text|talk|reach)|кому\s+(?:мне\s+)?(?:можно\s+)?(?:позвонить|написать)|с\s+кем\s+(?:(?:мне|я|можно|могу|бы)\s+)*поговорить)|^\s*(?:i\s+(?:really\s+|just\s+)?(?:need|want)\s+(?:to\s+talk\s+to\s+(?:someone|somebody|anyone)|someone\s+to\s+talk\s+to)|(?:мне\s+(?:нужно|надо)|я\s+хочу|хочу|хочется)\s+(?:с\s+кем-?\s?(?:то|нибудь)\s+)?поговорить(?:\s+с\s+кем-?\s?(?:то|нибудь))?)[\s.!]*$/iu;
 
 /** Whether a question asks who to write to ("who should I call"). */
 export const asksWhoToWrite = (given: string) => WRITE_TO.test(given);
 
 /** Up to three people I could write to: the ones I chose as my people first, then the ones I wrote with latest, then
- * most. Never a group, someone I said has died, or someone I keep out of Today: this is the app bringing them up. */
+ * most. Never a group, an address or a number nobody has a name for (people.ts: nobody), someone I said has died,
+ * or someone I keep out of Today: this is the app bringing them up. */
 export function writeTo(life: Pick<LeadLife, 'people' | 'mine'>, marks: Marks, limit = 3): string[] {
   const close = (name: string) => (said(life.mine, mineKey.personClose(name)) ? 0 : 1);
   return life.people
-    .filter((person) => !person.group && !marks.gone.has(person.name) && !marks.quiet.has(person.name))
+    .filter((person) => !person.group && !nobody(life.mine, person.name) && !marks.gone.has(person.name) && !marks.quiet.has(person.name))
     .sort((a, b) => close(a.name) - close(b.name) || (a.last < b.last ? 1 : a.last > b.last ? -1 : 0) || b.messages - a.messages)
     .slice(0, limit)
     .map((person) => person.name);

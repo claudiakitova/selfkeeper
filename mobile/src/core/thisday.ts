@@ -13,7 +13,7 @@ import { touchesCare } from './care.ts';
 import { inCare } from './chapters.ts';
 import { addDays, count, dayNumber, SHORT, when } from './dates.ts';
 import { agoWords } from './day.ts';
-import { hurts } from './gentle.ts';
+import { hurts, isDark } from './gentle.ts';
 import { foldedWords, kinOf, kinWords, relationOf, whoIsMeant } from './kin.ts';
 import type { Life } from './life.ts';
 import { marked, mineKey, said, saidUnder, type Mine } from './mine.ts';
@@ -335,7 +335,7 @@ export function yearLines(
   const lines: YearLine[] = [];
   for (const year of coveredYears(life, mine, Number(today.slice(0, 4)))) {
     const card = lineOfYear(life, year, today, placeOf, of);
-    if (card) lines.push({ year: String(year), card });
+    if (card && !dark(card)) lines.push({ year: String(year), card });
   }
   return lines;
 }
@@ -360,7 +360,10 @@ function lowMonths(life: Life): Set<string> {
 /** Words of a hard time: a memory with one never leads when there is another. A note about a baby on the way is one of them,
  * because the app can't know how it ended ("Baby due", "12 week scan"). */
 export const HEAVY = /(?<!\p{L})(?:died|death|funeral|hospital|cancer|miscarr\p{L}*|stillb\p{L}+|ectopic|abortion\p{L}*|pregnan\p{L}*|ultrasound|baby(?: is)? due|due date|(?:\d{1,2}[- ]weeks?|dating|anatomy|baby) scan|lost (?:the|our|my|a) baby|hospice|ivf|chemo\p{L}*|divorce|suicid\p{L}*|выкидыш\p{L}*|беремен\p{L}*|аборт\p{L}*|узи|химиотерап\p{L}*|хоспис\p{L}*|умер(?:ла|ли)?|смерт\p{L}*|похорон\p{L}*|больниц\p{L}*|развод\p{L}*)(?!\p{L})/iu;
-const heavy = (life: Life, card: MemoryCard) => lowMonths(life).has(card.month) || HEAVY.test(`${card.title} ${card.theirs} ${card.body}`);
+const heavy = (life: Life, card: MemoryCard) => lowMonths(life).has(card.month) || HEAVY.test(`${card.title} ${card.theirs} ${card.body}`) || ((card.kind === 'note' || card.kind === 'line') && hurts(`${card.title} ${card.body}`));
+/** A line that tells of a wish not to live never comes up by itself, not even last: "I did not want to live", ten years ago
+ * today. It stays on its day's page and in Ask. */
+const dark = (card: MemoryCard) => [card.title, card.body, card.theirs].some((text) => !!text && isDark(text));
 
 /** The order memories lead in: this exact day first, then my own words, then a talk, then where I was and photos (away
  * from home first), the newer year first. */
@@ -415,7 +418,7 @@ export function memories(
         const pick = of(d);
         if (!pick) continue;
         const found = card(d, pick);
-        if (heavy(life, found)) continue;
+        if (heavy(life, found) || dark(found)) continue;
         if (pick.rank < RANK.place) return found;
         photo ??= found;
       }
@@ -430,6 +433,7 @@ export function memories(
     const day = addDays(today, -back);
     const near = coveredYears(life, mine, Number(day.slice(0, 4)))
       .flatMap((year) => lineOfYear(life, year, day, placeOf, of) ?? [])
+      .filter((card) => back > 0 || !dark(card)) // slow, so only for the day that is shown
       .sort((a, b) => leadOrder(life, a, b));
     // tomorrow's true date is kept for tomorrow, when there is anything else to tell
     const light = near.filter((card) => !heavy(life, card)).sort((a, b) => Number(a.shift === 1) - Number(b.shift === 1));

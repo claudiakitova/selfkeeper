@@ -3,6 +3,7 @@
 // tested in Node.
 
 import { count, joined, MONTH_NAMES, monthTitle, noteDate, span, when } from './dates.ts';
+import { hurts, isDark } from './gentle.ts';
 import { moodWords, mostCommon, whereLines, type MonthView, type Own, type Person, type YearView } from './life.ts';
 import { wordOf } from './names.ts';
 import { type Trip } from './places.ts';
@@ -169,14 +170,13 @@ export function shorten(text: string, length = LINE): string {
 }
 
 /** Joins parts with " · " while they fit; the first always shows, shortened if it must be. */
-function fit(parts: string[], length = LINE): string {
+function fit(parts: string[], length = LINE, may: (part: string) => boolean = () => true): string {
   const seen = new Set<string>();
   const unique = parts.map((p) => p.trim()).filter((p) => p && !seen.has(p.toLowerCase()) && seen.add(p.toLowerCase()));
-  if (!unique.length) return '';
-  let line = shorten(unique[0], length);
-  for (const part of unique.slice(1)) {
-    if (line.length + 3 + part.length > length) break;
-    line += ` · ${part}`;
+  let line = '';
+  for (const part of unique) {
+    if (line && line.length + 3 + part.length > length) break;
+    if (may(part)) line = line ? `${line} · ${part}` : shorten(part, length);
   }
   return line;
 }
@@ -231,8 +231,13 @@ const firstSentence = (line: string) => line.split(/\. (?=(?:A trip to|Trips to|
  * in order. Then the moves ("Moved to Lisbon"), what changed in my work and life (monthNews), then the trips, longest
  * first. If none of those, my lines about its days and what I said I watched and read then; and if nothing at all, the
  * first sentence of the year's line ("At home in Berlin"). Parts that don't fit in about two lines are left out, never cut.
+ * A wish not to live is never what a year was: such a note stays on its year's page.
  */
 export function yearLine(year: YearView, runs: Run[] = [], hidden: (month: string) => boolean = () => false): string {
+  return fit(yearParts(year, runs, hidden), LINE, (part) => !isDark(part));
+}
+
+function yearParts(year: YearView, runs: Run[], hidden: (month: string) => boolean): string[] {
   const parts: string[] = [];
   for (const note of year.yearNotes) parts.push(note.title);
   for (const month of year.months) for (const note of month.notes) parts.push(note.title);
@@ -242,12 +247,16 @@ export function yearLine(year: YearView, runs: Run[] = [], hidden: (month: strin
   for (const trip of trips) parts.push(tripName(trip));
   if (!parts.length) for (const own of [...year.months.flatMap((month) => month.own ?? []), ...(year.own ?? [])].slice(0, 5)) parts.push(ownSaid(own));
   if (!parts.length && year.line) parts.push(firstSentence(year.line));
-  return fit(parts);
+  return parts;
 }
 
-/** A year in one short line, the first part of yearLine. A move is never left out: when it isn't that first part, it is `moved`. */
+/** Whether a line of mine may stand for a year in the list I scroll through: nothing hard comes at me there. */
+export const mayStand = (text: string): boolean => !hurts(text) && !isDark(text);
+
+/** A year in one short line: the first part of yearLine that isn't about something hard, else where I lived. Its page tells
+ * all of it. A move is never left out: when it isn't that first part, it is `moved`. */
 export function yearSaid(year: YearView, runs: Run[] = [], hidden: (month: string) => boolean = () => false): { say: string; moved: string | null } {
-  const say = yearLine(year, runs, hidden).split(' · ')[0];
+  const say = shorten(yearParts(year, runs, hidden).find((part) => part.trim() && mayStand(part))?.trim() ?? (year.line ? firstSentence(year.line) : ''), LINE);
   const place = movesIn(year.year, runs, hidden).at(-1)?.place;
   return { say, moved: place && !say.startsWith('Moved to ') ? `Moved to ${place}` : null };
 }

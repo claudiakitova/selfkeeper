@@ -13,7 +13,7 @@
 import { birthdayIn, maybeBirthday } from './birthdays.ts';
 import { careWithin } from './chapters.ts';
 import { addDays, dayNumber, MONTH_NAMES, monthTitle, SHORT, span, thousands, when } from './dates.ts';
-import { hurts } from './gentle.ts';
+import { hurts, isDark } from './gentle.ts';
 import { isEx, kinOf, relationOf } from './kin.ts';
 import type { Life, Note } from './life.ts';
 import { mineKey, said, type Mine } from './mine.ts';
@@ -154,7 +154,9 @@ const SOME = { began: [12, 2], line: [6, 1] } as const;
 function fromNotes(known: Known, from: string, until: string): Item[] {
   const { life, mine } = known;
   const out: Item[] = [];
-  const some: { item: Item; sort: keyof typeof SOME; date: string; line: string }[] = [];
+  const some: { item: Item; sort: keyof typeof SOME; date: string; line: string; more: string }[] = [];
+  // the careful rules for a wish not to live are slow: they read only what is about to be chosen
+  const dark = (title: string, more: string) => isDark(title) || (!!more.trim() && isDark(more));
   const all: Note[] = [...life.months.values()].flatMap((month) => month.notes);
   for (const note of all) {
     const { date, title } = note;
@@ -176,18 +178,18 @@ function fromNotes(known: Known, from: string, until: string): Item[] {
       weight: WHOM.test(title) ? 93 : (big ? 90 : began ? 60 : 50) + (n % 10 === 0 ? 3 : n % 5 === 0 ? 2 : n === 1 ? 1 : 0),
     }));
     if (!big) {
-      some.push(...told.map((item) => ({ item, sort: began ? 'began' as const : 'line' as const, date, line: title })));
+      some.push(...told.map((item) => ({ item, sort: began ? 'began' as const : 'line' as const, date, line: title, more: note.note ?? '' })));
       continue;
     }
-    if (isOver(known, date, title)) continue;
+    if (isOver(known, date, title) || dark(title, note.note ?? '')) continue;
     out.push(...told);
     if (date.length === 10) out.push(...rounds(date, from, until, (n) => (what ? `${n} since ${what}` : `${line}, ${n} ago`), `«${line}»`, { ...base, key: `days ${date} ${title}`, weight: 65 }));
   }
   const taken = new Map<string, number>();
-  for (const { item, sort, date, line } of some.sort((a, b) => b.item.weight - a.item.weight || (a.item.key < b.item.key ? -1 : 1))) {
+  for (const { item, sort, date, line, more } of some.sort((a, b) => b.item.weight - a.item.weight || (a.item.key < b.item.key ? -1 : 1))) {
     const year = item.month?.slice(0, 4);
     const [inYear, inMonth] = [taken.get(`${sort} ${year}`) ?? 0, taken.get(`${sort} ${item.month}`) ?? 0];
-    if (inYear >= SOME[sort][0] || inMonth >= SOME[sort][1] || isOver(known, date, line)) continue;
+    if (inYear >= SOME[sort][0] || inMonth >= SOME[sort][1] || isOver(known, date, line) || dark(line, more)) continue;
     taken.set(`${sort} ${year}`, inYear + 1);
     taken.set(`${sort} ${item.month}`, inMonth + 1);
     out.push(item);
