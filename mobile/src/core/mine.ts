@@ -58,7 +58,7 @@ export const mineKey = {
  * - theme: a big theme that went quiet (`again`, a day, or `done`); `id` is the theme's. The plan to pick it up is a note of mine
  *   with the id "theme:<id>:<day>", a change I kept one with "shifted:<id>:<year>"
  * - story: a story I named (`name`, `on`, and `not`, the days that aren't it)
- * - noday: a plan with no day yet (`offered`, `day`, or `gone`)
+ * - noday: a plan with no day yet (`offered`, `day`, or `gone` and `back`)
  * - letter: someone I wrote to after a long silence (`on`)
  * `apart` on any of them: something hard, or about someone gone. It stays on its page, is not counted and never comes up.
  */

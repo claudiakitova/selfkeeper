@@ -10,6 +10,7 @@ import { buildLife, type Note } from '../src/core/life.ts';
 import type { Mine } from '../src/core/mine.ts';
 import { mineKey } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
+import { addDays } from '../src/core/dates.ts';
 import { againLine, cameBack, cameBackWords, daysToPick, doneThemes, doneWith, gather, lastOver, markOf, oneQuiet, pickUp, quietNow, quietTitle, unmark, withMine, type QuietTheme, type Themes } from '../src/core/quiet.ts';
 import { FileLife, type Reply } from '../src/core/readers.ts';
 import type { Said } from '../src/core/said.ts';

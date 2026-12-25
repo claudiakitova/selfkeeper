@@ -264,11 +264,11 @@ test('the count in words: from eight on, about everybody, and never when nobody 
   const some = (all: number, sameDay: number, later = 0) => silenceWords({ times: Array.from({ length: all }, (): Time => ({ name: 'Rosa', day: '2021-06-06', months: 5, after: 0 })), sameDay, later, since: null, until: '2026-12-05' });
   assert.equal(some(7, 5), null);
   assert.equal(some(9, 0), null);
-  assert.deepEqual(some(14, 8, 4), { words: 'After a long silence I wrote to someone 14 times, with a question or a few real sentences. 8 answered the same day.', note: '4 more wrote back later. Twice my chats have no answer. A call wouldn’t be in them.' });
+  assert.deepEqual(some(14, 8, 4), { words: 'After a long silence I wrote to someone 14 times, with a question or a few real sentences. 8 answered the same day.', note: '4 more wrote back later. Two times there is no answer in my chats. A call wouldn’t be in them.' });
   const old = { times: Array.from({ length: 8 }, (): Time => ({ name: 'Rosa', day: '2021-06-06', months: 5, after: 0 })), sameDay: 8, later: 0, since: null, until: '2026-03-05' };
   assert.equal(silenceWords(old, '2026-12-10')!.note, 'My chats here go to March 2026.');
   assert.equal(silenceWords(old, '2026-05-10')!.note, '');
-  assert.equal(some(9, 8)!.note, 'Once my chats have no answer. A call wouldn’t be in them.');
+  assert.equal(some(9, 8)!.note, 'One time there is no answer in my chats. A call wouldn’t be in them.');
   assert.equal(some(8, 8)!.words.endsWith('Everyone answered the same day.'), true);
   const say = (months: number, after: number | null) => timeWords({ name: 'Rosa Lind', day: '2021-06-06', months, after }, []);
   assert.deepEqual(say(5, 0), ['Rosa, after 5 months', 'the same day']);

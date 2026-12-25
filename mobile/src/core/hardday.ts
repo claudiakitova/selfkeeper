@@ -9,6 +9,7 @@ import { aboutLines, hiddenKey, myPeopleList, type Drafts, type MyPerson } from 
 import { MONTH_NAMES } from './dates.ts';
 import type { Life, Person } from './life.ts';
 import { marked, mineKey, said, saidUnder, type Mine } from './mine.ts';
+import { lostBy } from './over.ts';
 import { firstOf, wordOf } from './names.ts';
 import { alsoCalled, isGone, isQuiet, numberFor, phoneOf, type Phones } from './people.ts';
 import { names } from './person.ts';
@@ -70,7 +71,7 @@ function namedElsewhere(note: string, people: Pick<Person, 'name' | 'group'>[], 
   }
   const byFirst = new Map<string, string[]>();
   for (const person of people) {
-    if (person.group || isGone(mine, person.name)) continue;
+    if (person.group || isGone(mine, person.name) || lostBy(mine, person.name) === 'died') continue;
     const first = wordOf(person.name);
     if (person.name !== first && note.includes(person.name) && !known.has(person.name)) return person.name;
     if (!words.has(first)) continue;

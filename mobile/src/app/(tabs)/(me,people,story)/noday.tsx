@@ -168,7 +168,7 @@ function PickDay({ read, plan, who, taken, onOffered }: { read: Read; plan: NoDa
           </View>
         </>
       ) : (
-        <T kind="small" soft>{`I pick a day for ${who}.`}</T>
+        <T kind="small" soft>{`I tap a day, and see my words to ${who} before I send them.`}</T>
       )}
     </>
   );
