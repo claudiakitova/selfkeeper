@@ -365,10 +365,10 @@ test('what a month will be like, next month or any other', async () => {
 test('a season, the next few months and half a year are told by their dates, and a guess by their first month', async () => {
   const march = "On March 9 it's three years since I adopted Pixel the cat. Anna's birthday is on March 13. On March 14 it's six years since I met Leo.";
   for (const [question, say] of [
-    ['What will this summer be like?', "In June it's three years since I started at Lumen Studio. Grandpa turns 94 on June 18. On July 2 it's five years since Lisbon and Cascais."],
+    ['What will this summer be like?', "On June 3 it's three years since I started at Lumen Studio. Grandpa turns 94 on June 18. On July 2 it's five years since Lisbon and Cascais."],
     ['What will the fall of 2027 be like?', "On September 22 it's 2,000 days since I moved in with Leo. On October 6 it's two years since I started a pottery class."],
     ['What will the next three months be like?', march], ['What do the next months look like?', march], ["What's coming in the next few months?", march],
-    ['Что будет летом?', 'В июне будет 3 года с начала работы: Lumen Studio. 18 июня день рождения: дедушка, 94 года. 2 июля будет 5 лет поездке: Лиссабон и Кашкайш.'],
+    ['Что будет летом?', '3 июня будет 3 года с начала работы: Lumen Studio. 18 июня день рождения: дедушка, 94 года. 2 июля будет 5 лет поездке: Лиссабон и Кашкайш.'],
   ] as const) {
     const reply = await ask(question);
     assert.ok(reply.kind === 'answer' && reply.from === 'data' && reply.say === say, `${question} ${JSON.stringify(reply).slice(0, 300)}`);
@@ -600,7 +600,7 @@ test('what I wrote down for later comes first, and never from a time in care', a
 test('someone who has died is in no guess, and their birthday is no date to look forward to', async () => {
   for (const mark of ['gone', 'quiet']) {
     const june = await asker({ [`person:Grandpa:${mark}`]: 'yes' })('What will June be like?');
-    assert.ok(june.kind === 'answer' && june.say === "In June it's three years since I started at Lumen Studio.", JSON.stringify(june).slice(0, 200));
+    assert.ok(june.kind === 'answer' && june.say === "On June 3 it's three years since I started at Lumen Studio.", JSON.stringify(june).slice(0, 200));
     const spring = await asker({ [`person:Anna Berg:${mark}`]: 'yes' })('What will spring be like?');
     assert.ok(spring.kind === 'answer' && spring.say.includes("Mom's birthday is on May 9.") && !spring.say.includes('Anna'), JSON.stringify(spring).slice(0, 200));
     const year = await asker({ [`person:Anna Berg:${mark}`]: 'yes', [`person:Leo Hart:${mark}`]: 'yes' })("What's coming in 2027?");

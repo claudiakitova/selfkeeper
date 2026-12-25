@@ -9,11 +9,12 @@
 //
 // Phone-only.
 
-import { askedOf, jobs, moves, namesIt, pets, placeAsked, sameName, tellable, tidy, TRIP_STEMS, trips, wrote } from './again.ts';
+import { askedOf, jobs, moves, pets, placeAsked, sameName, tellable, tidy, TRIP_STEMS, trips, wrote } from './again.ts';
 import { asking, careHidden, words, type Entry, type Marks } from './ask.ts';
 import { sinceWhat } from './coming.ts';
 import { addDays, dayNumber, MONTH_NAMES, thousands } from './dates.ts';
 import { firstOf } from './names.ts';
+import { namesIt } from './jobday.ts';
 import type { LeadLife, Reply } from './lead.ts';
 import { saysMet, them } from './whose.ts';
 import * as ru from './words.ts';

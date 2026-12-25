@@ -377,11 +377,30 @@ def first_or_last(found, reading):
             [person["record"]])
 
 
+def place_words(names):
+    """The words of names of places as people type them: "krakow" for Kraków."""
+    return {ru.plain(word.casefold()) for name in names for word in WORD.findall(name)}
+
+
+def trips_to(every, rest):
+    """The trips to what is left of a question, and the names of it as the records write them: "trip to krakow" is the ones to
+    Kraków, not one whose note has the word. None when no trip has all of these words in its places and countries."""
+    asked = {ru.plain(word) for word in rest}
+    there = [trip for trip in every if asked <= place_words(trip["places"] + trip["countries"])]
+    named = list(dict.fromkeys(name for trip in there for name in trip["places"] + trip["countries"] if place_words([name]) & asked))
+    towns = [name for name in named if any(name in trip["places"] for trip in there)]  # "Reykjavik, Iceland" is one place
+    return (there, towns or named) if named else None
+
+
+TIME_IN = re.compile(r"\b(?:first|last|latest)\s+time\s+(?:(?:i|we)\s+(?:was|were|had\s+been)\s+)?in\b|\bwas\s+i\s+first\s+in\b")
+
+
 def trip_shape(found, reading):
     """My first, last, longest or shortest trip, how many trips, and the countries of my trips."""
     text = reading["text"]
     countries = re.search(r"\bcountr(?:y|ies)\b", text)
-    if not countries and "trip" not in reading["kinds"] and not re.search(r"\b(?:trips?|journeys?|cities\s+did\s+i\s+visit)\b", text):
+    been = TIME_IN.search(text)  # "my first time in Lisbon" is told by my trips
+    if not countries and "trip" not in reading["kinds"] and not been and not re.search(r"\b(?:trips?|journeys?|cities\s+did\s+i\s+visit)\b", text):
         return None
     if set(reading["kinds"]) - {"trip"} or reading["people"]:
         return None
@@ -410,8 +429,11 @@ def trip_shape(found, reading):
         return said, [trip["record"] for trip in every]
     # what's left of the question has to be in the trip: "my last trip to Lisbon" (not "my last trip with Leo")
     rest = leftover(reading, {"trip", "trips", "journey", "journeys", "visit", "visited"})
-    if rest:
-        every = [trip for trip in every if set(rest) <= {word.casefold() for word in WORD.findall(trip["record"]["text"])}]
+    to = trips_to(every, rest) if rest else None
+    if been and not to:  # "the first time in years"
+        return None
+    if to:
+        every = to[0]
     if re.search(r"\bhow\s+many\b|\bnumber\s+of\b", text):
         if rest:
             return None
@@ -420,12 +442,10 @@ def trip_shape(found, reading):
         said = f"I went on {count(len(every), 'trip')}{label}"
         said += f": {trip_said(every[0])}." if len(every) == 1 else f". The latest was {trip_said(every[-1])}."
         return capital(said), [trip["record"] for trip in reversed(every)]
-    if not every:
+    if not every or (rest and not to):
         return None
-    if rest:  # "my last trip to Lisbon": the places and countries the question names, as the records write them
-        named = [name for trip in every for name in trip["places"] + trip["countries"]
-                 if {word.casefold() for word in WORD.findall(name)} & set(rest)]
-        label = f" to {in_words(list(dict.fromkeys(named)))}{label}"
+    if to:
+        label = f" to {in_words(to[1])}{label}"
     for pattern, pick, word in ((r"\blongest\b", max, "longest"), (r"\bshortest\b", min, "shortest")):
         if re.search(pattern, text):
             days = pick(trip["days"] for trip in every)
@@ -1115,10 +1135,10 @@ def month_named(asked, russian):
     return [name.lower() for name in MONTH_NAMES].index(said.group(1))
 
 
-BIRTHDAY_FILLER = set("""whose who has have born coming come comes next upcoming soon up this week weekend month today tomorrow birthday
+BIRTHDAY_FILLER = set("""whose who has have born coming come comes next upcoming soon ahead up this week weekend month today tomorrow birthday
 birthdays january february march april may june july august september october november december""".split())
 BIRTHDAY_FILLER_RU = ("чьи", "чей", "чья", "кто", "кого", "есть", "день", "дня", "дни", "дней", "рожд", "родил", "следующ", "ближайш", "эт", "текущ",
-                      "недел", "месяц", "скоро", "будет", "будут", "сегодня", "завтра", "выходн")
+                      "недел", "месяц", "скоро", "впереди", "будет", "будут", "сегодня", "завтра", "выходн")
 
 
 def birthday(found, reading):
@@ -1130,7 +1150,7 @@ def birthday(found, reading):
     if len(reading["people"]) > 1:
         return None
     mine = re.search(r"\bmy\s+birthday\b|\bwas\s+i\s+born\b", text) or re.search(B + r"(?:мой\s+день\s+рождени|у\s+меня\s+день\s+рождени|я\s+родил)", text)
-    coming = re.search(r"\b(?:coming|next|upcoming|soon)\b", text) or re.search(B + r"(?:скоро|ближайш|следующ|будет)", text)
+    coming = re.search(r"\b(?:coming|next|upcoming|soon|ahead)\b", text) or re.search(B + r"(?:скоро|ближайш|следующ|впереди|будет)", text)
     asked_when = re.search(r"\bwhen\b|\bwhat\s+(?:day|date)\b|\bwhich\s+day\b", text) or re.search(B + r"(?:когда|какого\s+числа)", text)
     in_law = re.search(r"(?<!\w)((?:mother|father|sister|brother|son|daughter|mom|dad)[- ]in[- ]law)", reading.get("asked") or text)
     if in_law:
@@ -1723,14 +1743,14 @@ def photos_in_place(found, reading):
     photos_ = re.search(r"\b(?:photos?|pictures?)\b", text) or re.search(B + r"(?:фото|фотк|снимк|снимок)", text)
     if not counting or not photos_ or reading["people"] or reading["times"] or reading["vague"]:
         return None
-    rest = set(leftover(reading, {"photo", "photos", "picture", "pictures", "take", "took", "have", "has"}) if not russian else
-               leftover_ru(reading, COUNTED_RU))
+    rest = {ru.plain(word) for word in (leftover(reading, {"photo", "photos", "picture", "pictures", "take", "took", "have", "has"}) if not russian else
+                                        leftover_ru(reading, COUNTED_RU))}
     if not rest:
         return None
     named, label = set(), None
     for trip in trips(found):
         for country in trip["countries"]:
-            if {word.casefold() for word in WORD.findall(country)} <= rest:
+            if place_words([country]) <= rest:
                 named.update(trip["places"])
                 label = label or country
     lines, counts = [], {}
@@ -1740,7 +1760,7 @@ def photos_in_place(found, reading):
             continue
         for found_ in TAKEN.finditer(record["text"].split(", taken in ", 1)[1]):
             town = found_.group(1)
-            if town in named or {word.casefold() for word in WORD.findall(town)} <= rest:
+            if town in named or place_words([town]) <= rest:
                 if label is None:
                     label = town
                 counts[town] = counts.get(town, 0) + number(found_.group(2))
@@ -2547,17 +2567,15 @@ def at_place(found, reading):
         return None
     if counting and "trip" not in reading["kinds"] and not re.search(r"\b(?:trips?|visit\w*)\b", text):
         return None
-    if re.search(r"\b(?:first|last|latest|longest|shortest)\b", text) or re.search(B + r"(?:перв|последн|длинн|коротк)", text):
+    if re.search(r"\b(?:first|last|latest|longest|shortest)\b", text) or re.search(B + r"(?:перв|впервые|последн|длинн|коротк)", text):
         return None  # trip_shape says those
     time = reading["times"][0] if len(reading["times"]) == 1 else None
     if len(reading["times"]) > 1:
         return None
-    every = [trip for trip in trips(found) if (not time or inside(trip["record"], time[1], time[2]))
-             and set(rest) <= {word.casefold() for name in trip["places"] + trip["countries"] for word in WORD.findall(name)}]
-    if not every:
+    to = trips_to([trip for trip in trips(found) if not time or inside(trip["record"], time[1], time[2])], rest)
+    if not to:
         return None
-    named = list(dict.fromkeys(name for trip in every for name in trip["places"] + trip["countries"]
-                               if {word.casefold() for word in WORD.findall(name)} & set(rest)))
+    every, named = to
     label = in_words(named)
     records = [trip["record"] for trip in every]
     months = [months_of(trip["record"]["day"])[0] for trip in every]
@@ -2700,7 +2718,7 @@ def when_moved(found, reading):
         if said:
             runs.append((month_from(said.group(2)), said.group(1), record))
     runs.sort(key=lambda run: run[0])
-    there = [run for run in runs if run[1].casefold() in text]
+    there = [run for run in runs if ru.plain(run[1].casefold()) in ru.plain(text)]
     if not there:
         return None
     first, place, record = there[0]
@@ -3371,10 +3389,14 @@ TRIP_WORDS_RU = ("стран", "поездк", "поездок", "путешес
                  "отдыхал")
 
 
+TIME_IN_RU = re.compile(B + r"(?:перв\w*|последн\w*)\s+раз\s+(?:(?:я|мы)\s+)?(?:был\w*\s+)?(?:в|во|на)\s")
+
+
 def trip_ru(found, reading):
     text = reading["text"]
     countries = re.search(B + r"стран", text)
-    if not countries and "trip" not in reading["kinds"] and not re.search(B + r"(?:поездк|поездок|путешеств|отпуск|скольк\w*\s+(?:город|мест))", text):
+    if not countries and "trip" not in reading["kinds"] and not re.search(B + r"(?:поездк|поездок|путешеств|отпуск|скольк\w*\s+(?:город|мест))", text) \
+            and not TIME_IN_RU.search(text):
         return None
     if set(reading["kinds"]) - {"trip"} or reading["people"]:
         return None
@@ -3404,8 +3426,9 @@ def trip_ru(found, reading):
         return opening(time, f"в моих поездках {number_}: {ru.in_words([ru.place_ru(name) for name in names[:12]])}{' и другие' if len(names) > 12 else ''}."), \
             [trip["record"] for trip in every]
     rest = leftover_ru(reading, TRIP_WORDS_RU)
-    if rest:  # what's left has to be in the trip: "моя последняя поездка в Лиссабон" (read as "lisbon")
-        every = [trip for trip in every if set(rest) <= {word.casefold() for word in WORD.findall(trip["record"]["text"])}]
+    to = trips_to(every, rest) if rest else None  # "моя последняя поездка в Лиссабон" (read as "lisbon")
+    if to:
+        every = to[0]
     if re.search(B + r"сколько", text):
         if rest:
             return None
@@ -3415,13 +3438,9 @@ def trip_ru(found, reading):
             return opening(time, f"у меня 1 поездка: {trip_said_ru(every[0])}."), [every[0]["record"]]
         return opening(time, f"у меня {many(len(every), 'поездка', 'поездки', 'поездок')}. Последняя: {trip_said_ru(every[-1])}."), \
             [trip["record"] for trip in reversed(every)]
-    if not every:
+    if not every or (rest and not to):
         return None
-    label = ""
-    if rest:
-        named = [name for trip in every for name in trip["places"] + trip["countries"]
-                 if {word.casefold() for word in WORD.findall(name)} & set(rest)]
-        label = f" {ru.in_words([place_to(name) for name in dict.fromkeys(named)])}"
+    label = f" {ru.in_words([place_to(name) for name in to[1]])}" if to else ""
     if time:
         label += f" {said_during(time)}"
     for pattern, pick, one, several in ((r"(?:длинн|долг|продолжительн)", max, "Моя самая долгая поездка", "Мои самые долгие поездки"),

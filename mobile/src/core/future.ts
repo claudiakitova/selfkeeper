@@ -94,13 +94,13 @@ const ONLY_AHEAD = new Set(
   `a about ahead all am an and another any anything are as at be big bring brings can change changes come comes coming could describe destiny do does doing else everything
 expect for forecast forecasts foresee fortune from future give go goes going gonna guess guesses happen happening happens have hey hold holds how i imagine important in
 is it know left let lie lies life like likely ll look looking looks m make may me might more my myself new next now of ok on one our out outlook please predict predicting
-prediction predictions probably re s see shall shape should same show so some something special stay still store surprise tell that the thing things think this to turn up us we what where
-whether will with would year years you your
+prediction predictions probably re rest s see shall shape should same show so some something special stay still store surprise tell that the thing things think this to turn up us we what where
+whether will with would year years yet you your
 а бы будем будет будешь буду будут будущая будущего будущее будущей будущем в видишь во впереди вообще все выглядеть выглядит где год года годом году годы
 грядущем грядущий дай дальше для догадка догадки догадку другое думаешь еще ждать ждет ждут же жизни жизнь жизнью за знаешь и изменится к как какая какие каким какими каков какова
 каково какое какой лет ли меня мне мной мое моего моей моем моих может можешь можно мой мою моя мы на нам нас наш нибудь новом новый ну о об обо ожидает ожидать
 опиши от погадай покажи потом предскажи одно предсказание предсказания предсказать принесет про прогноз прогнозы произойдет пройдет расскажи с сделай скажи следующая
-следующего следующем следующий случится со спрогнозируй станет судьба судьбу судьбы так там то ты у угадай угадать чего чем чему что это я`.split(/\s+/),
+следующего следующем следующий случится со спрогнозируй станет судьба судьбу судьбы так там то ты у угадай угадать чего чем чему что это этого этом я конца осталось до`.split(/\s+/),
 );
 
 /** Whether a question is about the whole time ahead and nothing in particular: "Predict my 2027", "2027", "What does my
@@ -108,7 +108,7 @@ whether will with would year years you your
 export function asksAhead(q: string, year: number | null, today: string): boolean {
   const said = q.replace(/ё/gu, 'е');
   const now = Number(today.slice(0, 4));
-  if (year !== null && (year < now || (year === now && !FUTURE.test(q) && !A_GUESS.test(q) && !/\b(?:coming|ahead|left|happens|expect|in store)\b|впереди|ждать|осталось/u.test(q)))) return false; // "my 2026" is what it was
+  if (year !== null && (year < now || (year === now && !FUTURE.test(q) && !A_GUESS.test(q) && !/\b(?:coming|to come|ahead|left|happens|expect|in store)\b|впереди|(?<![а-яё])жд[её]т(?![а-яё])|ждать|осталось/u.test(q)))) return false; // "my 2026" is what it was
   if (ONLY_A_MONTH.test(q) || /\bmay (?:the )?\d{1,2}(?:st|nd|rd|th)?\b|\b\d{1,2}(?:st|nd|rd|th)?(?: of)? may\b/u.test(q)) return false; // "may" is a word of a guess too
   if (year === null && !AHEAD_NAMED.test(said) && !GUESS_ME.test(said) && !(FUTURE.test(q) && /\b(?:year|life|happen|things|everything|anything)\b|(?<![а-я])(?:год|жизн)/u.test(said))) return false;
   if (/\b(?:should|could|can) (?:i|we)\b(?! expect)/u.test(said)) return false; // "what should I do in 2027" is mine to decide
@@ -272,12 +272,15 @@ export function soonAsked(q: string, today: string): Soon | null {
 
 /** "Next year", "in the new year", «в новом году». */
 const NEXT_YEAR = /\bnext year\b|\b(?:in|for|of|over|during) (?:the|this) (?:new|coming) year\b(?! (?:eve|day))|следующ[а-яё]* год|(?<![а-яё])в(?: этом)? новом году(?![а-яё])/u;
-/** The year a question is about: written out, "next year", or "in 5 years". Null when it names none. */
+/** The year going on: "What is coming up this year?", asked on January 1 and on June 15, is about what is left of it. */
+const THIS_YEAR = /\bthis (?:whole |entire )?year\b|\b(?:by|before|until|till) (?:the )?end of the year\b|\brest of (?:the|this|my) year\b|(?<![а-яё])(?:в этом году|на этот год|за этот год|этого года|до конца года)(?![а-яё])/u;
+/** The year a question is about: written out, "this year", "next year", or "in 5 years". Null when it names none. */
 export function yearAsked(q: string, today: string): number | null {
   const now = Number(today.slice(0, 4));
   const written = /(?<!\d)(2\d{3})(?!\d)/.exec(q);
   if (written) return Number(written[1]);
   if (NEXT_YEAR.test(q)) return now + 1;
+  if (THIS_YEAR.test(q)) return now;
   const years = /\bin (\d{1,2}|a|one|two|three|five|ten|twenty) years?\b|через (\d{1,2})?\s?(?:год|года|лет)(?![а-яё])/u.exec(q);
   if (!years) return null;
   const NUMBERS: Record<string, number> = { a: 1, one: 1, two: 2, three: 3, five: 5, ten: 10, twenty: 20 };
@@ -365,6 +368,8 @@ function aboutEve(guesses: Guess[], life: LeadLife, russian: boolean): { say: st
 const known = (life: LeadLife, from: string, until: string, russian: boolean): string => saidDates(life.coming?.(from, until) ?? [], russian);
 const WRITTEN = (russian: boolean) => (russian ? 'Вот что записано на потом.' : 'This is what I wrote down for later.');
 
+/** Asks what comes, not what my life will be like. */
+const COMING = /\b(?:coming|ahead|in store|dates?)\b|впереди|(?<![а-яё])дат[аы]?(?![а-яё])/u;
 /** What I already know about the year asked about or, when none is named, about the twelve months to come: its dates, and what
  * I wrote down for it. Asked what is `next`, the nearest dates. */
 function knownAhead(life: LeadLife, year: number | null, next: boolean, russian: boolean): Answered {
@@ -919,8 +924,10 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
   if (!names && WHERE.test(q)) return { kind: 'answer', say: asNow(life, ahead, year ?? guessYear, russian), from: 'data', lines: [], rest: [], sure: true };
   if (!next && !whole && OF_MINE.test(q) && !YEAR_LIKE.test(q) && !far) return NOT_YET(russian);
   if (!next && !whole && !YEAR_LIKE.test(q) && !(far && /\b(?:where|what|how)\b|(?<![а-яё])(?:где|что|как|чем)(?![а-яё])/u.test(q))) return null;
-  // what would be if nothing changed is my data as it is, not a guess
+  // "What is coming up in 2028?": all the dates its page has, and not one of them with my life as it is now
+  if (far && COMING.test(q) && (life.coming?.(`${year}-01-01`, `${year}-12-31`) ?? []).length > 1) return knownAhead(life, year, next, russian);
   if (far) {
+    // what would be if nothing changed is my data as it is, not a guess
     const round = saidDates((life.coming?.(`${year}-01-01`, `${year}-12-31`) ?? []).filter(({ birthday }) => !birthday), russian, { most: 1, more: false });
     return { kind: 'answer', say: [round, asNow(life, ahead, year, russian)].filter(Boolean).join(' '), from: 'data', lines: planned(life, year), rest: [], sure: true, apart: true };
   }

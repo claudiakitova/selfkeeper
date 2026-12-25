@@ -6,7 +6,7 @@
 
 import { tidy } from './again.ts';
 import { careHidden, timesIn, words, type Entry, type Marks } from './ask.ts';
-import { joined, monthTitle, MONTH_NAMES } from './dates.ts';
+import { joined, monthTitle, MONTH_NAMES, thousands } from './dates.ts';
 import { hurts, isDark } from './gentle.ts';
 import type { LeadLife, Reply } from './lead.ts';
 import { HEAVY } from './thisday.ts';
@@ -32,9 +32,18 @@ const WHAT_RU = [
   re(`(?:покажи |какие (?:были |у меня )?)?(?:мои )?(?:последние )?(?:поисковые запросы|запросы в (?:гугл\\p{L}?|google|поиске)|мои запросы|история поиска)(?<time>(?:,? ${TIME_RU})*)`),
 ];
 const ONE = [
-  re(`(?:when|what day|did|have) (?:did )?i (?:ever |first |last |already )*(?:search(?:ed)?(?: for)?|googled?|look(?:ed)? up) (?!(?:to|from|at|and|into|in)(?!\\p{L}))(?<what>.+?)(?: online| on google)?`),
-  re(`(?:когда |искал[аи]? ли )?(?:я )?(?:когда-нибудь |в первый раз |впервые |в последний раз )?${GOOGLED} (?<what>.+?)`),
+  re(`(?:when|what day|did|have|(?<many>how (?:many times|often))|when was the (?:first|last) (?:time|day)(?: (?:that|when))?) (?:(?:did|have) )?i (?:ever |first |last |already |even |really )*(?:search(?:ed)?(?: for)?|googled?|look(?:ed)? up) (?!(?:to|from|at|and|into|in)(?!\\p{L}))(?<what>.+?)(?: online| on google)?`),
+  re(`(?:когда |искал[аи]? ли |(?<many>сколько раз ))?(?:я )?(?:когда-нибудь |в первый раз |впервые |в последний раз |хоть раз )?${GOOGLED} (?<what>.+?)`),
 ];
+/** What a question about a search ends with, and no search does: "a cello for the first time", «виолончель в последний раз». */
+const NOT_SEARCHED = /(?:^|[ ,]+)(?:for (?:the|my) (?:very )?(?:first|last) time|the (?:very )?(?:first|last) time|most recently|ever|at all|before|already|again|(?:в|за) (?:самый )?(?:первый|последний) раз|впервые|когда-нибудь|когда-либо|хоть раз|вообще|раньше)$/u;
+/** What it begins with: «искала ли я вообще цитру». */
+const NOT_YET_SEARCHED = /^(?:(?:ли|я|вообще|когда-нибудь|когда-либо|хоть раз|уже|раньше|ever|even|already) )+/u;
+function searchedFor(what: string): string {
+  let said = what.replace(NOT_YET_SEARCHED, '');
+  while (NOT_SEARCHED.test(said)) said = said.replace(NOT_SEARCHED, '');
+  return said;
+}
 
 const LISTED = 12; // searches of a month in one line
 const MONTHS_BELOW = 9; // lines under the answer
@@ -48,7 +57,8 @@ export function aboutSearches(question: string, life: LeadLife, marks: Marks, is
   const q = tidy(question);
   const russian = ru.isCyrillic(question);
   const all = (russian ? WHAT_RU : WHAT).map((one) => one.exec(q)?.groups).find(Boolean);
-  const what = all ? null : ONE[+russian].exec(q)?.groups?.what;
+  const asked = all ? null : ONE[+russian].exec(q)?.groups;
+  const what = asked ? searchedFor(asked.what) : null;
   if ((!all && !what) || !life.months) return null;
   // "lately" is what the newest of them are
   const { times, vague } = timesIn(q.replace(/(?<!\p{L})(?:lately|recently|недавно|в последнее время)(?!\p{L})/gu, ' '), life.today);
@@ -66,8 +76,14 @@ export function aboutSearches(question: string, life: LeadLife, marks: Marks, is
     // "Did I search for flights to Lisbon?": a search with all of these words
     const stems = words(what);
     if (!stems.length) return null;
-    const those = every.flatMap(({ month, searches }) => searches.filter(([query]) => { const said = new Set(words(query)); return stems.every((stem) => said.has(stem)); }).map(([query]) => ({ month, query }))).filter(({ month }) => !hide?.({ day: month }));
+    const those = every.flatMap(({ month, searches }) => searches.filter(([query]) => { const said = new Set(words(query)); return stems.every((stem) => said.has(stem)); }).map(([query, times_]) => ({ month, query, times_ }))).filter(({ month }) => !hide?.({ day: month }));
     if (!those.length) return none(russian ? 'Таких слов в моих запросах здесь нет.' : 'No search of mine here has these words.');
+    if (asked?.many && !those.some(({ query }) => isHard(query))) {
+      const n = those.reduce((sum, { times_ }) => sum + times_, 0);
+      const [newest, oldest] = [those[0].month, those[those.length - 1].month];
+      if (russian) return answered(`${ru.thousandsRu(n)} ${ru.plural(n, 'раз', 'раза', 'раз')}: ${newest === oldest ? `в ${label(newest)}` : `первый в ${label(oldest)}, последний в ${label(newest)}`}.`, { see: newest });
+      return answered(`${n === 1 ? 'Once' : n === 2 ? 'Twice' : `${thousands(n)} times`}, ${newest === oldest ? `in ${label(newest)}` : `first in ${label(oldest)} and last in ${label(newest)}`}.`, { see: newest });
+    }
     const one = (/\blast\b|последн/u.test(q) ? those : those.reverse()).find(({ query }) => !isHard(query));
     if (!one) return none(russian ? 'Мои запросы здесь есть в «Моей истории», по месяцам.' : 'My searches are in My story, month by month.');
     return answered(russian ? `Запрос ${quote(one.query)} был в ${label(one.month)}.` : `I searched for ${quote(one.query)} in ${label(one.month)}.`, { see: one.month });

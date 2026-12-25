@@ -68,8 +68,9 @@ const TO_LATIN = new Map<string, string>(Object.entries({'а': 'a', 'б': 'b', '
 /** Latin letters to Cyrillic: the longer spellings first ("shch" before "sh" before "s"). */
 const TO_CYRILLIC: [string, string][] = [['shch', 'щ'], ['zh', 'ж'], ['kh', 'х'], ['ts', 'ц'], ['ch', 'ч'], ['sh', 'ш'], ['yu', 'ю'], ['ya', 'я'], ['yo', 'е'], ['ye', 'е'], ['iu', 'ю'], ['a', 'а'], ['b', 'б'], ['c', 'к'], ['d', 'д'], ['e', 'е'], ['f', 'ф'], ['g', 'г'], ['h', 'х'], ['i', 'и'], ['j', 'дж'], ['k', 'к'], ['l', 'л'], ['m', 'м'], ['n', 'н'], ['o', 'о'], ['p', 'п'], ['q', 'к'], ['r', 'р'], ['s', 'с'], ['t', 'т'], ['u', 'у'], ['v', 'в'], ['w', 'в'], ['x', 'кс'], ['z', 'з']];
 
-/** A Latin word without its accents: "kraków" → "krakow". */
-export const plain = (word: string) => word.normalize('NFD').replace(/\p{M}/gu, '');
+const BARRED = new Map([['ł', 'l'], ['ø', 'o'], ['đ', 'd'], ['ð', 'd'], ['ı', 'i'], ['æ', 'ae'], ['œ', 'oe'], ['þ', 'th']]);
+/** A Latin word without its accents: "kraków" → "krakow", "łódź" → "lodz". */
+export const plain = (word: string) => (/^[\x00-\x7f]*$/.test(word) ? word : word.normalize('NFD').replace(/\p{M}/gu, '').replace(/[łøđðıæœþ]/gu, (letter) => BARRED.get(letter) ?? letter));
 
 /** A casefolded word in Latin letters, by the practical table above: "лео" → "leo", "щука" → "shchuka". */
 export function latin(word: string): string {
