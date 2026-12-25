@@ -140,9 +140,9 @@ test('ways to begin: from what we last wrote about, or plain ones, in the langua
     const one = know({ Daniel: [...OLD, ...rows] });
     return openings(one, one.life.people.find(({ name }) => name === 'Daniel')!);
   };
-  assert.deepEqual(at(['2024-06-10', 'them', 'The bike is fixed!']), ['Do you still ride a bike?', 'I was just reading our messages from 2024. How have you been?', 'How are you these days?']);
+  assert.deepEqual(at(['2024-06-10', 'them', 'The bike is fixed!']), ['Do you still ride a bike?', 'I was just reading our messages from 2024. How have you been?', 'What is new with you?']);
   assert.equal(at(['2024-06-10', 'them', 'Did you find the book?'])[0], 'My answer is very late. How are you?');
-  assert.deepEqual(at(['2024-06-10', 'them', 'Кино было отличное, а ты как?'], ['2024-06-11', 'me', 'Да, мне тоже понравилось, ты прав, надо ещё раз посмотреть его вместе с тобой и со всеми нашими']).slice(0, 2), ['Что хорошего смотришь?', 'Читаю нашу переписку, 2024 год. Как ты сейчас?']);
+  assert.deepEqual(at(['2024-06-10', 'them', 'Кино было отличное, а ты как?'], ['2024-06-11', 'me', 'Да, мне тоже понравилось, ты прав, надо ещё раз посмотреть его вместе с тобой и со всеми нашими']).slice(0, 2), ['Что хорошего смотришь?', 'Перечитываю нашу переписку за 2024 год. Как ты?']);
   assert.equal(at(['2024-06-10', 'me', 'Здравствуйте! Спасибо вам за книгу, я её уже прочитал от начала и до конца, и мне очень понравилось, а как вам?'])[0], 'Что сейчас читаете?');
   // a language the app has no words in: only my own words
   const german: Row[] = years('2020-01-04', '2024-06-01').map(([day, by]) => [day, by, by === 'me' ? 'Das ist schön' : 'Schau mal, der See']);
@@ -152,6 +152,64 @@ test('ways to begin: from what we last wrote about, or plain ones, in the langua
   const hard = at(['2024-06-10', 'them', 'The trip to the hospital was long']);
   assert.ok(!hard.some((words) => /anywhere/.test(words)));
   for (const words of [...hard, ...at()]) assert.ok(words.endsWith('?') && !words.includes('\u2014'), words);
+});
+
+const RUSSIAN = OLD.map(([day, by]): Row => [day, by, by === 'me' ? 'Мне тоже понравилось' : 'Посмотри, какой вид']);
+/** What the app offers to begin with when this was the last line between us. */
+const beginWith = (text: string, by: 'me' | 'them' = 'me', mine: Mine = {}) => {
+  const one = know({ Daniel: [...(/\p{Script=Cyrillic}/u.test(text) ? RUSSIAN : OLD), ['2024-06-10', by, text]] }, mine);
+  return openings(one, one.life.people.find(({ name }) => name === 'Daniel')!);
+};
+const PLAIN = ['I was just reading our messages from 2024. How have you been?', 'What is new with you?', 'Shall we catch up on the phone one of these days?'];
+const PLAIN_RU = ['Перечитываю нашу переписку за 2024 год. Как ты?', 'Что у тебя нового?', 'Созвонимся на днях?'];
+
+test('a way to begin follows from what we wrote about', () => {
+  for (const [begin, lines] of Object.entries({
+    'Are you free one of these weeks?': ['Are you free on Friday', "Let's grab a coffee soon", 'See you tomorrow!', 'We should catch up'],
+    'Do you still ride a bike?': ['I rode the bike to the lake', 'My bike is ready', 'We went cycling'],
+    'Have you seen anything good lately?': ['That film was so good', 'The new series is on tonight', 'We watched movies all night'],
+    'What are you reading these days?': ['I finished the book', 'Thank you for those books', 'She wrote a novel'],
+    'What are you listening to these days?': ['This song is for you', 'The concert was great', 'Their new album is out'],
+    'What do you cook these days?': ['Send me the recipe', 'I baked bread today', 'You cooked so well'],
+    'What is growing at your place now?': ['My garden is all green', 'We planted tomatoes', 'The roses are growing'],
+    'Have you been anywhere lately?': ['Our trip was wonderful', 'The flight to Rome is at nine', 'Back from vacation'],
+    'What are you working on these days?': ['I love my new job', 'Still at work', 'The new project starts in May'],
+    'Увидимся на днях?': ['Встретимся у метро', 'Пойдём на кофе', 'Увидимся в среду'],
+    'Ездишь ещё на велосипеде?': ['Я на велике', 'Купила новый велосипед', 'Катались на велосипедах'],
+    'Что хорошего смотришь?': ['Фильм был отличный', 'Мы смотрели кино', 'Досмотрела сериал'],
+    'Что сейчас читаешь?': ['Дочитала твою книгу', 'Какие книги ты привезла'],
+    'Что сейчас слушаешь?': ['Послушай эту песню', 'После концерта пошли гулять', 'Играла на гитаре'],
+    'Что сейчас готовишь?': ['Пришлю рецепт пирога', 'Испекла хлеб', 'Готовлю ужин'],
+    'Что у тебя сейчас растёт?': ['Весь день в огороде', 'Посадила помидоры', 'Розы зацвели'],
+    'Ездишь куда-нибудь?': ['Наша поездка была чудесной', 'Мы в отпуске', 'Купила билеты на поезд'],
+    'Над чем сейчас работаешь?': ['Я ещё на работе', 'Новый проект начинается в мае', 'Работаю до шести'],
+  })) for (const line of lines) assert.equal(beginWith(line)[0], begin, line);
+});
+
+test('a name, another meaning or a word inside another is no way to begin', () => {
+  for (const line of [
+    'I will book a table', 'Booked!', 'I am in Reading today', 'It works now', 'That works for me', 'Good job!', 'The internet is not working', 'I could work it out', 'The power plant is huge', 'Buy tomatoes and bread', 'Covent Garden at six', 'The kids are in kindergarten', 'Happy holidays!', 'Your ticket number is 12', 'A flight of stairs', 'The trip to the dentist took an hour',
+    'I found the photo album', 'A rubber band', 'Two gigs of data', 'Strawberry season is here', 'A series of meetings', 'A roll of film', 'The post office is closed', 'The studio has one window', 'It is baking outside', 'The cook was rude', 'My bike was stolen', 'I lost my job', 'I quit my job', 'We had to cancel the trip', "I don't read books", 'I never watch movies', 'I sold my guitar', 'Sugar free', 'The coffee machine is loud',
+  ]) assert.deepEqual(beginWith(line), PLAIN, line);
+  for (const line of [
+    'в сад бежит сам', 'племянник в саду ревёт', 'Наш сад закрыли на карантин', 'Роман передавал тебе привет', 'ничего не работает', 'Интернет опять не работает', 'Завтра контрольная работа', 'Лифт работает', 'Великий день', 'Куртка мне велика', 'Великолепно!', 'Врач выписал рецепт', 'Потеряла рецепт', 'Готовлю документы', 'Готовлю отчёт к среде', 'Купи помидоры', 'Дача показаний в десять', 'Едем на дачу',
+    'Отпускают в пять', 'Отпусти собаку', 'Учу билеты к экзамену', 'Военный билет нашёлся', 'Проектор готов', 'Альбом для рисования', 'Альбом с фотографиями', 'Трудовая книжка у меня', 'Записная книжка на столе', 'Читаю лекции по вторникам', 'Касса свободна', 'Студия на пятом этаже', 'Кинь ссылку', 'Кинотавр какой-то', 'Велик украли', 'Меня уволили с работы', 'Отпуск отменили', 'Поездку пришлось отменить', 'Не смотрю кино',
+  ]) assert.deepEqual(beginWith(line), PLAIN_RU, line);
+});
+
+test('three ways, and how they are is asked once among them', () => {
+  const HOW = /How are you|How have you been|Как (?:ты|вы)(?!\p{L})/u;
+  for (const line of ['My bike is ready', 'Look at this', 'Новый проект', 'Посмотри'])
+    for (const by of ['me', 'them'] as const)
+      for (const text of [line, `${line}?`]) {
+        for (const mine of [{}, { [mineKey.care('2024-06')]: 'yes' }]) {
+          const three = beginWith(text, by, mine);
+          assert.equal(three.length, 3, text);
+          assert.equal(new Set(three).size, 3, text);
+          assert.equal(three.filter((words) => HOW.test(words)).length, 1, `${text}: ${three.join(' ')}`);
+        }
+      }
+  assert.deepEqual(beginWith('Как твои дела?', 'them'), ['Отвечаю очень поздно. Как ты?', 'Что у тебя нового?', 'Созвонимся на днях?']);
 });
 
 // ---------- the other times ----------
