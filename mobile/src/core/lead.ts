@@ -78,6 +78,9 @@ export type LeadLife = {
   guessedAt?: (month: string) => Guess[];
   /** the dates between two days still to come that my data already knows (coming.ts), without my plans, which are lines */
   coming?: (from: string, until: string) => Sure[];
+  /** whether our last words were a quarrel, and who may come up after a long silence (lastwords.ts): for whom to see and write to */
+  parted?: (name: string) => boolean;
+  silent?: () => Person[];
   /** what the questions to offer about the year that comes are made from (future.ts: futureQuestions) */
   toCome?: () => ToCome;
   /** what I was already told when I asked for something I forgot (known.ts: forgotten) */
@@ -554,25 +557,32 @@ export const asksWhoToWrite = (given: string) => WRITE_TO.test(given);
 
 /** Up to three people I could write to: the ones I chose as my people first, then the ones I wrote with latest, then
  * most. Never a group, an address or a number nobody has a name for (people.ts: nobody), someone I said has died
- * or a line of mine says so (over.ts), or someone I keep out of Today: this is the app bringing them up. */
-export function writeTo(life: Pick<LeadLife, 'people' | 'mine'>, marks: Marks, limit = 3): string[] {
+ * or a line of mine says so (over.ts), someone I keep out of Today, or whoever never wants to hear from me again
+ * (lastwords.ts): this is the app bringing them up. */
+export function writeTo(life: Pick<LeadLife, 'people' | 'mine' | 'parted'>, marks: Marks, limit = 3): string[] {
   const close = (name: string) => (said(life.mine, mineKey.personClose(name)) ? 0 : 1);
-  return life.people
+  const all = life.people
     .filter((person) => !person.group && !nobody(life.mine, person.name) && !marks.gone.has(person.name) && !marks.quiet.has(person.name) && !maybeGone(life.mine, person.name))
-    .sort((a, b) => close(a.name) - close(b.name) || (a.last < b.last ? 1 : a.last > b.last ? -1 : 0) || b.messages - a.messages)
-    .slice(0, limit)
-    .map((person) => person.name);
+    .sort((a, b) => close(a.name) - close(b.name) || (a.last < b.last ? 1 : a.last > b.last ? -1 : 0) || b.messages - a.messages);
+  const out: string[] = [];
+  for (const { name } of all) {
+    if (out.length >= limit) break;
+    if (!life.parted?.(name)) out.push(name);
+  }
+  return out;
 }
 
 /** Who I can reach now: up to three people I can call (never someone who has died or that I keep out of Today), and when
  * there are none, two people I could write to. Nobody when someone `hurt`s me: it may be one of them. My people come first,
  * in the order Me and the hard day show them (about.ts: myPeopleList), then the others, the latest I wrote with first.
  * Whoever I typed a number for comes before a number from my contacts, and those are offered for my people only: a landlord
- * is in my contacts too. `who` wrote what I'm worried about: they come before everyone, with either number. */
-export function help(life: Pick<LeadLife, 'people' | 'mine' | 'months' | 'today' | 'phones'>, marks: Marks, hurt = false, who: string | null = null): Extract<Reply, { kind: 'help' }> {
+ * is in my contacts too. `who` wrote what I'm worried about: they come before everyone, with either number. After a quarrel
+ * that ended it (lastwords.ts) only somebody I chose myself stays: one of my people, or a number I typed. */
+export function help(life: Pick<LeadLife, 'people' | 'mine' | 'months' | 'today' | 'phones' | 'parted'>, marks: Marks, hurt = false, who: string | null = null): Extract<Reply, { kind: 'help' }> {
   if (hurt) return { kind: 'help', call: [], near: [], hurt };
+  const chosen = (name: string) => name === who || !!said(life.mine, mineKey.personClose(name)) || !!telLink(phoneOf(life.mine, name));
   const mine = myPeopleList({ months: life.months ?? new Map(), people: life.people as Life['people'] }, life.mine, life.today)
-    .filter((person) => !person.gone && !marks.gone.has(person.name) && !marks.quiet.has(person.name) && !maybeGone(life.mine, person.name))
+    .filter((person) => (chosen(person.name) || !life.parted?.(person.name)) && !person.gone && !marks.gone.has(person.name) && !marks.quiet.has(person.name) && !maybeGone(life.mine, person.name))
     .map((person) => person.name);
   const names = [...new Set([...mine, ...writeTo(life, marks, Infinity)])];
   const typed = names.filter((name) => telLink(phoneOf(life.mine, name)));
@@ -1046,7 +1056,7 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
     // the newest of their kind words, and the next one when I type the name again
     const quote = nextOf(life.told, wordsFrom(theirs, alone, LINES, hide).filter((one) => warmth(one.said) > 1), lineKey) ?? wordsFrom(theirs, alone, 1, hide)[0];
     if (!quote && hide && wordsFrom(theirs, alone, 1).length) return { kind: 'unknown', why: inCareSaid(alone, russian, 'all'), rest: show(all.filter((entry) => entry.kind === 'person')) };
-    return { kind: 'held', quote: quote ?? null, note: null, writeTo: marks.gone.has(alone) || maybeGone(life.mine, alone) ? writeTo(life, marks) : [alone, ...writeTo(life, marks).filter((name) => name !== alone)].slice(0, 3) };
+    return { kind: 'held', quote: quote ?? null, note: null, writeTo: marks.gone.has(alone) || maybeGone(life.mine, alone) || life.parted?.(alone) ? writeTo(life, marks) : [alone, ...writeTo(life, marks).filter((name) => name !== alone)].slice(0, 3) };
   }
   if (asksWhoToWrite(given)) return { kind: 'held', quote: null, note: null, writeTo: writeTo(life, marks), open: true };
 

@@ -29,6 +29,7 @@ import { keptKinds } from './me.ts';
 import { asMeant, namedPlainly, pointing } from './meant.ts';
 import { aboutJobStart } from './jobstart.ts';
 import { justTime } from './justtime.ts';
+import { lastWords } from './lastwords.ts';
 import { kinOf, kinWords } from './kin.ts';
 import type { Mine } from './mine.ts';
 import { notMine, onMine } from './mybirthday.ts';
@@ -121,7 +122,12 @@ export function lifeToAsk({ life, files, notes, mine, today, name, records, pair
   let year: Ahead | undefined;
   let next: ToCome | undefined;
   let toThem: Pair[] | null = null;
-  const guessed = () => (year ??= lookAhead(life, files, mine, guessFrom, ends));
+  const last = lastWords(life, files, mine, today, ends);
+  // nobody who never wants to hear from me again is somebody I'll write with, or somebody to lose
+  const with_ = (guesses: Guess[]) => guesses.filter((guess) => !('who' in guess && guess.who && [guess.who].flat().some(last.parted)));
+  const still = <T extends { name: string }>(some: T[]) => some.filter(({ name }) => !last.parted(name));
+  const aheadOf = (all: Ahead): Ahead => ({ ...all, guesses: with_(all.guesses), stay: all.stay && { ...all.stay, people: still(all.stay.people) }, ...(all.fewer ? { fewer: still(all.fewer) } : {}), ...(all.often ? { often: still(all.often) } : {}) });
+  const guessed = () => (year ??= aheadOf(lookAhead(life, files, mine, guessFrom, ends)));
   let looked: LookedBack | null | undefined;
   let months: Well | null | undefined;
   const byMonth = new Map<string, Guess[]>();
@@ -129,11 +135,12 @@ export function lifeToAsk({ life, files, notes, mine, today, name, records, pair
     const had = byMonth.get(month);
     if (had) return had;
     const own = guessed().guesses.filter((guess) => monthly(guess) && guess.at === month);
-    const found = own.length ? own : lookAtMonth(life, files, mine, guessFrom, month, ends).guesses;
+    const found = own.length ? own : with_(lookAtMonth(life, files, mine, guessFrom, month, ends).guesses);
     byMonth.set(month, found);
     return found;
   };
   return {
+    ...last,
     guessed,
     guessedAt,
     coming: (from, until) => sureDates(known, from, until, born).filter(({ kind }) => kind !== 'plan'),
@@ -596,8 +603,11 @@ function howItBegan(said: string, at: LeadLife, marks: Marks): Reply | null {
   return reply?.kind === 'answer' ? reply : null;
 }
 
+const FRIENDS = /(?<!\p{L})(?:best|closest|close|good)\s+(?:friends?|people)(?!\p{L})|(?<!\p{L})(?:лучш|близк|хорош)\p{L}+\s+(?:друз|друг|подруг|люд)\p{L}*/iu;
 async function answerTo(question: string, at: LeadLife, before?: string): Promise<{ meant: string; matches: Answer; reply: Reply }> {
   const marks = { ...marksOf(at.mine), cut: at.cut, missing: (russian: boolean) => elsewhere(at, russian) };
+  // a friend whose last words with me were a quarrel (lastwords.ts) is no best friend, however many messages we have
+  if (FRIENDS.test(question)) marks.gone = new Map([...marks.gone, ...at.people.filter(({ name, group }) => !group && at.parted?.(name)).map(({ name }): [string, string] => [name, name])]);
   const asked = sameWords(goingOn(typedOut(question, at.people), before ? yearToCome(before, at) : null), at.today, (who) => (about(who, at).person ? who : null));
   const plain = before ? asked : onMine(asked, () => about(asked, at).person);
   const typed = newsOf(achieved(direct(lastMonth(plain, at.today)), at), at, marks);
