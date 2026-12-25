@@ -10,6 +10,7 @@ import { mineKey, type Mine } from '../src/core/mine.ts';
 import { FileLife, REPLIES_KEPT, SAID_KEPT, type Reply } from '../src/core/readers.ts';
 import { forgetIt, hasWords, inMyNotes, keptWords, lookFor, nameIt, notThatDay, sampleStories, sayAgain, storiesOf, tellings, tidy, timesOf, timesWords, TOO_MANY, whoTold, type Story, type Times } from '../src/core/retold.ts';
 import type { Said } from '../src/core/said.ts';
+import { withMaybeGone } from '../src/core/same.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 
 const TODAY = '2026-12-10';
@@ -102,6 +103,10 @@ test('someone who has died or whom I keep out, and a time in care, stay out, and
   assert.deepEqual([days(gone), gone.left], [['2023-05-02', '2021-05-02'], true]); // my own words about him stay mine
   const quiet = find(files, story('The canoe'), { [mineKey.personQuiet('Paul Reed')]: 'yes' });
   assert.deepEqual([days(quiet), quiet.left], [['2021-05-02'], true]);
+  // a chat from another app may be with someone who died, under another name of theirs (LifeContext.tsx marks it)
+  const other = made({ said: [['2019-05-01', 'Paul', 'Paul', 'the canoe!'], ['2021-05-02', 'Anna Berg', '', 'the canoe']] });
+  const seen = withMaybeGone({ [mineKey.personGone('Paul Reed')]: 'yes' }, { people: [person('Paul'), person('Anna Berg')] } as Life);
+  assert.deepEqual([days(find(other, story('The canoe'))).length, days(find(other, story('The canoe'), seen)), find(other, story('The canoe'), seen).left], [2, ['2021-05-02'], true]);
   const care = find(files, story('The canoe'), { 'care:2021': 'yes' });
   assert.deepEqual([days(care).includes('2021-05-02'), care.left], [false, true]);
   // a story I named after him myself

@@ -13,6 +13,7 @@ import { Towns } from '../src/core/places.ts';
 import { againLine, cameBack, cameBackWords, daysToPick, doneThemes, doneWith, gather, lastOver, markOf, oneQuiet, pickUp, quietNow, quietTitle, unmark, withMine, type QuietTheme, type Themes } from '../src/core/quiet.ts';
 import { FileLife, type Reply } from '../src/core/readers.ts';
 import type { Said } from '../src/core/said.ts';
+import { withMaybeGone } from '../src/core/same.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
@@ -170,6 +171,11 @@ test('nor when it was someone’s who has died or whom I keep out', () => {
   const named: Said[] = [['2025-01-01', 'Paul Reed', '', 'hello'], ['2025-02-01', 'Paul Reed', '', 'hi'], ['2026-05-20', 'Anna Berg', '', 'cello duets with Paul on Friday']];
   assert.deepEqual(quiet({}, named), ['cello']);
   assert.deepEqual(quiet({ [mineKey.personGone('Paul Reed')]: 'yes' }, named), []);
+  // a chat from another app may be with someone who died, under another name of theirs (LifeContext.tsx marks it)
+  const other = made({ searches, said: said.map(([day, chat, ...rest]) => [day, chat === 'Paul Reed' ? 'Paul' : chat, ...rest] as Said) });
+  const { life, all } = look(other);
+  assert.deepEqual(names(all), ['cello']);
+  assert.deepEqual(names(look(other, withMaybeGone({ [mineKey.personGone('Paul Reed')]: 'yes' }, life)).all), []);
 });
 
 test('the last line shown is one for a screen someone else can see, or none', () => {
