@@ -1,5 +1,5 @@
 // "A big theme that went quiet": something that filled my searches, posts and notes for two years, and then stopped. The
-// last thing I wrote about it, "Pick it up again" with a day, and "I'm done with it", which never brings it up again.
+// last thing I wrote about it, "Pick it up again" with a day, and "Let it rest", which never brings it up again.
 //
 // Counted on the first of every month. Big: among the 15 biggest themes of the last 24 calendar months, in at
 // least EIGHT of them and in both years. Quiet: not among the 15 biggest of the last three; the one that is shown wasn't there
@@ -17,11 +17,12 @@
 //
 // Phone-only.
 
+import { hard } from './ahead-me.ts';
 import { inCare } from './chapters.ts';
 import { isOver, type Known } from './coming.ts';
 import { addDays, dayNumber, MONTH_NAMES, monthTitle, when } from './dates.ts';
 import type { Life, Note } from './life.ts';
-import { mineKey, said, thingsOf, type Mine } from './mine.ts';
+import { mineKey, said, saidUnder, thingsOf, type Mine } from './mine.ts';
 import { forAnyone } from './onscreen.ts';
 import { often, type Often } from './often.ts';
 import { ofParting } from './over.ts';
@@ -109,9 +110,11 @@ export function* gather(files: FileLife, today: string): Generator<void, Themes>
   const add = (source: string | null, day: string, kind: ThemeLine['kind'], text: string, to = '') => {
     if (dated(day) && day <= today && text) put(themes, source, { day, kind, to, text });
   };
+  let n = 0;
   for (const [month, queries] of files.searches) {
     let [other, told] = [0, 0];
     for (const query of queries.keys()) {
+      if (++n % EVERY === 0) yield;
       add('searches', month, 'search', query);
       const found = tongueOf(query);
       if (!found) continue;
@@ -119,32 +122,34 @@ export function* gather(files: FileLife, today: string): Generator<void, Themes>
       if ('tongue' in found && found.tongue !== 'en' && found.tongue !== 'ru') other += 1;
     }
     if (dated(month)) themes.other.set(ord(month), [other, told]);
+  }
+  for (const [source, day, kind, text, to] of otherLines(files)) {
+    if (++n % EVERY === 0) yield;
+    add(source, day, kind, text, to);
+  }
+  for (const { lines } of themes.came.values()) {
+    inOrder(lines);
     yield;
   }
-  for (const chats of files.asked.values()) for (const [day, title] of chats) add('AI chats', day, 'AI chat', title);
-  for (const posts of files.posts.values()) for (const [day, where, text] of posts) add(`${where} posts`, day, 'post', text);
-  yield;
-  for (const some of files.notes.values()) for (const [day, title, note] of some) add(OWN, day, 'note', note ? `${title}. ${note}` : title);
-  for (const lines of files.diary.values()) for (const [day, text] of lines) add('mood diary days', day, 'diary', text);
-  for (const lines of files.kept.values()) for (const [day, text] of lines) add('Keep notes', day, 'note', text);
-  for (const lines of files.stories.values()) for (const [day, text] of lines) add('Instagram stories', day, 'post', text);
-  for (const lines of files.comments.values()) for (const [day, where, text] of lines) add(`${where} comments`, day, 'comment', text);
-  yield;
-  // these can only say that it isn't quiet
-  for (const lines of files.calendar.values()) for (const [day, title] of lines) add(null, day, 'plan', title);
-  for (const lines of files.did.values()) for (const [day, , what] of lines) add(null, day, 'plan', what);
-  for (const [month, spent] of files.hours) for (const what of spent.keys()) add(null, month, 'plan', what);
-  let n = 0;
-  for (const [day, person, , reply] of files.replies) {
-    add(null, day, 'message', reply, person);
-    if (++n % 200 === 0) yield;
-  }
-  for (const [day, chat, by, text] of files.said) {
-    if (!by) add(null, day, 'message', text, chat);
-    if (++n % 200 === 0) yield;
-  }
-  for (const { lines } of themes.came.values()) inOrder(lines);
   return themes;
+}
+const EVERY = 200; // lines read in one step
+
+/** Everything but my searches. Without a source a line can only say that a theme isn't quiet. */
+function* otherLines(files: FileLife): Generator<[source: string | null, day: string, kind: ThemeLine['kind'], text: string, to?: string]> {
+  for (const chats of files.asked.values()) for (const [day, title] of chats) yield ['AI chats', day, 'AI chat', title];
+  for (const posts of files.posts.values()) for (const [day, where, text] of posts) yield [`${where} posts`, day, 'post', text];
+  for (const some of files.notes.values()) for (const [day, title, note] of some) yield [OWN, day, 'note', note ? `${title}. ${note}` : title];
+  for (const lines of files.diary.values()) for (const [day, text] of lines) yield ['mood diary days', day, 'diary', text];
+  for (const lines of files.kept.values()) for (const [day, text] of lines) yield ['Keep notes', day, 'note', text];
+  for (const lines of files.stories.values()) for (const [day, text] of lines) yield ['Instagram stories', day, 'post', text];
+  for (const lines of files.comments.values()) for (const [day, where, text] of lines) yield [`${where} comments`, day, 'comment', text];
+  for (const lines of files.calendar.values()) for (const [day, title] of lines) yield [null, day, 'plan', title];
+  for (const lines of files.did.values()) for (const [day, , what] of lines) yield [null, day, 'plan', what];
+  for (const [month, spent] of files.hours) for (const what of spent.keys()) yield [null, month, 'plan', what];
+  for (const [day, person, , reply] of files.replies) yield [null, day, 'message', reply, person];
+  // others' lines go by empty, so that they count as read
+  for (const [day, chat, by, text] of files.said) yield [null, day, 'message', by ? '' : text, chat];
 }
 
 /** The same with what I wrote here: my notes and my lines about a day. `from` stays as it is, so it can be used again. */
@@ -252,7 +257,11 @@ const SAID = [
 ].join('|');
 const WROTE = `${SAID}|${[
   `(?:${FAMILY}) died|in (?:the )?hospital|surgery|operation on my|chemo\\p{L}*|diagnos\\p{L}*|concussion|physio\\p{L}*|can't (?:play|run|walk) anymore|had to (?:sell|stop|quit|give up)`,
+  // as people write it down when they can't say it: "She is gone. I held her hand.", "It has a name now. MS."
+  `(?:(?:s?he|${FAMILY}) is|s?he's) gone|held (?:her|his) hand|heartbeat|has a name now|(?:the|his|her) wake|eulog\\p{L}*|(?:the|his|her) ashes|without (?:him|her|${FAMILY})|goodbye letters?`,
+  "moved out|lost my job|laid off|let me go|last day at(?! the)|(?:they|he|she) closed the (?:studio|office|shop|company|place)",
   'умер(?:ла|ли)?|(?:в|из) больниц\\p{L}*|операци(?:я|ю|и)|химиотерап\\p{L}*|диагноз\\p{L}*|перелом\\p{L}*|травм\\p{L}*|пришлось (?:продать|бросить)',
+  'девять дней|сорок дней|кладбищ\\p{L}*|не стало|съехал[аи]?|уволили|потерял[аи]? работу|без (?:мамы|папы|него|не[её])',
 ].join('|')}`;
 const [SAID_RE, WROTE_RE] = [SAID, WROTE].map((words) => new RegExp(`(?<!\\p{L})(?:${words})(?!\\p{L})`, 'iu'));
 const straight = (text: string) => text.replace(/[’‘]/gu, "'");
@@ -279,6 +288,9 @@ function stoppedHard({ life, files, mine, themes }: At, id: string, last: string
     const mineThen = [...(view?.notes ?? []).map(({ title, note }) => `${title}. ${note}`), ...[...(view?.diary ?? []), ...(view?.kept ?? []), ...(view?.calendar ?? [])].map(([, text]) => text), ...(view?.posts ?? []).map(([, , text]) => text)];
     if (mineThen.some(isHard) || [...(files.searches.get(key)?.keys() ?? [])].some(hardSaid)) return true;
   }
+  // what I wrote down on the pages about what is ahead of me, and beside a day: "Mom's funeral" among my dreads is a line of mine too
+  for (const kind of ['dread', 'wish', 'chore'] as const) for (const { parts } of thingsOf(mine, kind)) if ([parts.on, parts.day].some((day) => !!day && near(day)) && [parts.text, parts.line].some((text) => !!text && (isHard(text) || hard(text)))) return true;
+  if (saidUnder(mine, 'day:').some(([day, text]) => near(day) && isHard(text))) return true;
   // "duets with Dad": the last year of it names someone who has died or whom I keep out, or was with them, or tells itself why it stopped
   const year = addMonths(`${last.slice(0, 7)}-01`, -12);
   return themes.came.get(id)!.lines.some(({ day, to, text }) => day >= year && (namesGone(mine, text) || !mayMention(mine, text) || (to !== '' && !speaksToday(mine, to)) || isHard(text)));
@@ -321,7 +333,7 @@ function lastLine(at: At, id: string, since: string): ThemeLine | null {
   return wrote ?? lines.filter(({ kind }) => kind === 'search').slice(-TRIED).reverse().find(may) ?? null;
 }
 
-/** The big themes that are quiet now, the biggest first, without those I'm done with. The slow part is `gather`. */
+/** The big themes that are quiet now, the biggest first, without those I let rest. The slow part is `gather`. */
 export function quietNow(at: At): QuietTheme[] {
   const { themes, mine, today } = at;
   if (themes.first === Infinity) return [];
@@ -374,7 +386,7 @@ export const doneWith = (id: string, today: string): [key: string, words: string
 /** The marks to empty for "Undo" and "Bring it back". */
 export const unmark = (id: string): [key: string, words: string][] => [[doneKey(id), ''], [againKey(id), '']];
 
-/** The themes I said I'm done with, the latest first, to bring back. */
+/** The themes I let rest, the latest first, to bring back. */
 export function doneThemes(mine: Mine): Theme[] {
   return thingsOf(mine, 'theme')
     .flatMap(({ id, parts }) => (parts.done && themeOf(id) ? [{ theme: themeOf(id)!, day: parts.done }] : []))
@@ -391,13 +403,18 @@ export function daysToPick(today: string): [title: string, day: string][] {
 
 // ---------- in words ----------
 
-const month = (at: string, today: string) => (at.slice(0, 4) === today.slice(0, 4) ? MONTH_NAMES[Number(at.slice(5, 7)) - 1] : monthTitle(at));
+/** "May", also in January: with its year only when there was a May since. */
+const month = (at: string, today: string) => (ord(today) - ord(at) < 12 ? MONTH_NAMES[Number(at.slice(5, 7)) - 1] : monthTitle(at));
 /** "The cello has been quiet since May" */
 export const quietTitle = ({ theme, since }: Pick<QuietTheme, 'theme' | 'since'>, today: string): string => `${theme.name} ${theme.many ? 'have' : 'has'} been quiet since ${month(since, today)}`;
 export const BIG_LINE = 'One of my big themes of the last two years';
 /** "Again on Sunday, January 10" */
 export const againLine = (day: string): string => `Again on ${dateLabel(day)}`;
-export const DONE_LINE = "I'm done with it";
+/** The button, and what it says afterward: right for a cello, and for running after an illness. */
+export const LET_IT_REST = 'Let it rest';
+export const RESTING = 'I’m letting it rest';
+/** Where a theme's own page has its id: the page of those I let rest. */
+export const REST = 'rest';
 
 /** What stands over the last thing I wrote: "The last time I wrote about it, May 9, 2026, to Leo". */
 export function lastOver({ day, kind, to }: ThemeLine, people: Life['people'], today: string): string {

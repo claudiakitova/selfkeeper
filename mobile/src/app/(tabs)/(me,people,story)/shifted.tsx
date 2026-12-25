@@ -1,14 +1,15 @@
 // What changed while I wasn't looking: two or three slow changes in how I live, each one plain sentence, with a bar for
 // each year. Tapping a year shows one real thing of mine from it. "Keep this in my 2026" writes it down as a note of that
-// year, and the same place takes it out again. The rule for a change, and what is never shown, are in core/shifted.ts.
+// year, with Undo in its place, and later the same place takes it out again. The rule for a change, and what is never shown, are in core/shifted.ts.
 
 import { Stack } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
-import { goesUntil, lastYear, noteOf, oneFrom, type Shift } from '../../../core/shifted.ts';
+import type { Note } from '../../../core/life.ts';
+import { CHANGED, goesUntil, lastYear, noteOf, oneFrom, type Shift } from '../../../core/shifted.ts';
 import { Bars } from '../../../ui/ahead/bars';
-import { Said } from '../../../ui/ahead/parts';
+import { DoneLine, Said, UNDO_UNTIL } from '../../../ui/ahead/parts';
 import { useShifts } from '../../../ui/ahead/looking';
 import { goTo } from '../../../ui/go';
 import { Button, Card, Icon, Screen, T } from '../../../ui/kit';
@@ -17,22 +18,26 @@ import { Head } from '../../../ui/story/rows';
 import { useColors } from '../../../ui/theme';
 
 export default function Shifted() {
-  const { files } = useLife();
+  const { files, source } = useLife();
   const { found, day } = useShifts();
-  const until = found?.length ? goesUntil(found, files, day) : '';
+  // the made-up life ended a while ago, and says so where it began
+  const until = found?.length && source !== 'sample' ? goesUntil(found, files, day) : '';
   return (
     <Screen padTop={false}>
       <Stack.Screen options={{ title: 'What changed' }} />
-      <T kind="small" soft>
-        {found && !found.length ? '' : "Slow changes over years. I didn't notice them from one day to the next."}
-      </T>
+      <View style={{ gap: 4 }}>
+        <Head>
+          <T kind="display">{CHANGED}</T>
+        </Head>
+        {found && !found.length ? null : <T soft>Slow changes over years. I didn’t notice them from one day to the next.</T>}
+      </View>
       {!found ? <T soft>Looking over my years…</T> : null}
       {found?.map((shift) => <Change key={shift.id} shift={shift} />)}
       {found && !found.length ? (
         <Card>
           <T kind="subheading">Nothing here yet</T>
           <T soft>A change shows here when three years or more of my searches, my AI chats or my music tell of one.</T>
-          <Button title="Add to my digital self" kind="outline" onPress={() => goTo('/more')} />
+          <Button title="Add to my digital self" icon="download" onPress={() => goTo('/more')} />
         </Card>
       ) : null}
       {until ? (
@@ -52,44 +57,67 @@ function Change({ shift }: { shift: Shift }) {
   const [year, setYear] = useState(last);
   const one = useMemo(() => (life ? oneFrom(shift, year, life, mine) : null), [shift, year, life, mine]);
   const note = noteOf(shift);
-  const kept = notes.some(({ id }) => id === note.id);
+  const kept = notes.find(({ id }) => id === note.id);
+  const [just, setJust] = useState(false); // kept a moment ago: Undo, not "Remove it"
+  const [took, setTook] = useState<Note | null>(null); // as I had it, with what I may have changed in it
   return (
-    <Card>
-      <View style={{ gap: 3 }}>
-        <Head>
-          <T kind="heading">{shift.title}</T>
-        </Head>
-        <T kind="small" soft>
-          {shift.measure}
-        </T>
-      </View>
-      <Bars bars={shift.bars.map(({ year: at, n }) => ({ key: at, title: at, n, say: `${at}, ${n} out of a hundred` }))} chosen={year} onChoose={setYear} />
-      <View accessibilityLiveRegion="polite" style={{ gap: 6 }}>
-        {one ? (
-          <>
-            <T kind="small" soft>
-              {shift.over(year)}
-            </T>
-            <Said>{one}</Said>
-          </>
-        ) : null}
-      </View>
-      {shift.note ? (
-        <T kind="tiny" soft>
-          {shift.note}
-        </T>
-      ) : null}
-      {kept ? (
-        <View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Icon name="check" size={16} color={c.accent} />
-            <T kind="small">{`Kept in my ${last}.`}</T>
-          </View>
-          <Button title="Take it out" kind="quiet" onPress={() => deleteNote(note.id)} />
+    <>
+      <Card>
+        <View style={{ gap: 3 }}>
+          <Head>
+            <T kind="heading">{shift.title}</T>
+          </Head>
+          <T kind="small" soft>
+            {shift.measure}
+          </T>
         </View>
-      ) : (
-        <Button title={`Keep this in my ${last}`} kind="outline" onPress={() => saveNote(note)} />
-      )}
-    </Card>
+        <Bars bars={shift.bars.map(({ year: at, n }) => ({ key: at, title: at, n, say: `${at}, ${n} out of a hundred` }))} chosen={year} onChoose={setYear} />
+        <View accessibilityLiveRegion="polite" style={{ gap: 6 }}>
+          {one ? (
+            <>
+              <T kind="small" soft>
+                {shift.over(year)}
+              </T>
+              <Said>{one}</Said>
+            </>
+          ) : null}
+        </View>
+        {shift.note ? (
+          <T kind="tiny" soft>
+            {shift.note}
+          </T>
+        ) : null}
+        {kept || took ? null : (
+          <Button
+            title={`Keep this in my ${last}`}
+            label={`Keep “${shift.title}” in my ${last}`}
+            kind="plain"
+            onPress={() => {
+              saveNote(note);
+              setJust(true);
+            }}
+          />
+        )}
+        {kept && !just ? (
+          <View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Icon name="check" size={16} color={c.accent} />
+              <T kind="small">{`Kept in my ${last}.`}</T>
+            </View>
+            <Button
+              title="Remove it"
+              label={`Remove “${shift.title}” from my ${last}`}
+              kind="quiet"
+              onPress={() => {
+                setTook(kept);
+                deleteNote(note.id);
+              }}
+            />
+          </View>
+        ) : null}
+      </Card>
+      {kept && just ? <DoneLine title={`Kept in my ${last}.`} detail={shift.title} onUndo={() => (deleteNote(note.id), setJust(false))} /> : null}
+      {took && !kept ? <DoneLine title={`I removed it from my ${last}.`} detail={UNDO_UNTIL} onUndo={() => (saveNote(took), setTook(null))} /> : null}
+    </>
   );
 }

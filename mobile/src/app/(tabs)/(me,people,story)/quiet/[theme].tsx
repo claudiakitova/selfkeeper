@@ -1,18 +1,19 @@
 // A big theme that went quiet: the months it came up by half year, the last thing I wrote about it, and how often such a
-// theme came back in my own past. "Pick it up again" asks which day and makes a plan of mine; "I'm done with it" never
-// brings it up again. Both are undone in the same place, and the themes I'm done with wait at the end of the page. The
-// rules are in core/quiet.ts.
+// theme came back in my own past. "Pick it up again" asks which day and makes a plan of mine; "Let it rest" never brings it
+// up again. Both are undone in the same place. The themes I let rest wait at the end of the page, to bring back, and on a page
+// of their own, /quiet/rest, that My story opens from under my years. The rules are in core/quiet.ts.
 
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { AccessibilityInfo, View } from 'react-native';
+import { View } from 'react-native';
 
 import { monthTitle } from '../../../../core/dates.ts';
-import { againLine, BIG_LINE, cameBackWords, daysToPick, DONE_LINE, doneThemes, doneWith, lastOver, markOf, pickUp, planId, quietTitle, unmark, type QuietTheme } from '../../../../core/quiet.ts';
+import { againLine, BIG_LINE, cameBackWords, daysToPick, doneThemes, doneWith, lastOver, LET_IT_REST, markOf, pickUp, planId, quietTitle, REST, RESTING, unmark, type QuietTheme } from '../../../../core/quiet.ts';
+import type { Mine } from '../../../../core/mine.ts';
 import { inSentence, themeOf } from '../../../../core/themes.ts';
 import { Bars } from '../../../../ui/ahead/bars';
 import { useQuiet } from '../../../../ui/ahead/looking';
-import { DoneLine, HowOften, Said } from '../../../../ui/ahead/parts';
+import { DoneLine, HowOften, RemovedRow, Said } from '../../../../ui/ahead/parts';
 import { Button, Card, Group, Row, Screen, T } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
 import { Choice, Choices, Section } from '../../../../ui/me/parts';
@@ -24,6 +25,13 @@ export default function QuietPage() {
   const { all, back } = useQuiet();
   const theme = themeOf(id);
   const one = all?.find((some) => some.theme.id === id);
+  if (id === REST)
+    return (
+      <Screen padTop={false}>
+        <Stack.Screen options={{ title: 'What I let rest' }} />
+        <Resting but="" alone />
+      </Screen>
+    );
   return (
     <Screen padTop={false}>
       <Stack.Screen options={{ title: theme?.name ?? '' }} />
@@ -34,7 +42,7 @@ export default function QuietPage() {
           <T>{theme ? `Nothing to say about ${inSentence(theme)} now.` : 'Nothing here now.'}</T>
         </Card>
       ) : null}
-      {all ? <DoneWith but={one ? id : ''} /> : null}
+      {all ? <Resting but={one ? id : ''} /> : null}
     </Screen>
   );
 }
@@ -49,7 +57,6 @@ function Quiet({ one, back, count }: { one: QuietTheme; back: string | null; cou
     for (const [key, words] of marks) setMine(key, words);
     saveNote(note);
     setAsking(false);
-    AccessibilityInfo.announceForAccessibility(againLine(on));
   };
   const undo = () => {
     if (day) deleteNote(planId(theme.id, day));
@@ -71,11 +78,13 @@ function Quiet({ one, back, count }: { one: QuietTheme; back: string | null; cou
           <Said>{last.text}</Said>
         </Card>
       ) : null}
-      {state === 'again' ? <DoneLine title={`${againLine(day!)}.`} detail="It's a plan of mine now." onUndo={undo} /> : null}
-      {state === 'done' ? <DoneLine title={`${DONE_LINE}.`} detail="It won't come up again. Everything I wrote about it stays in my story." onUndo={undo} /> : null}
+      {state === 'again' ? <DoneLine title={`${againLine(day!)}.`} detail="It’s a plan of mine now." onUndo={undo} /> : null}
+      {state === 'done' ? <DoneLine title={`${RESTING}.`} detail="It won’t come up again. Everything I wrote about it stays in my story." onUndo={undo} /> : null}
       {state === 'open' && asking ? (
         <Card>
-          <T kind="subheading">Which day?</T>
+          <T kind="subheading" header>
+            Which day?
+          </T>
           <Choices>
             {daysToPick(today).map(([title, on]) => (
               <Choice key={title} title={title} label={`${title}, ${againLine(on).replace('Again on ', '')}`} onPress={() => pick(on)} />
@@ -88,7 +97,7 @@ function Quiet({ one, back, count }: { one: QuietTheme; back: string | null; cou
         <View style={{ gap: 10 }}>
           <Button title="Pick it up again" onPress={() => setAsking(true)} />
           <Button
-            title={DONE_LINE}
+            title={LET_IT_REST}
             kind="plain"
             onPress={() => {
               const [key, words] = doneWith(theme.id, today);
@@ -113,28 +122,38 @@ function Quiet({ one, back, count }: { one: QuietTheme; back: string | null; cou
   );
 }
 
-/** What I said I'm done with, to bring back. Not the one on the page, which has its own Undo. */
-function DoneWith({ but }: { but: string }) {
+/** What I let rest, to bring back. Not the one on the page (`but`), which has its own Undo. `alone`: on the page of its own. */
+function Resting({ but, alone }: { but: string; alone?: boolean }) {
   const { mine, setMine } = useLife();
   const c = useColors();
-  const done = doneThemes(mine).filter(({ id }) => id !== but);
-  if (!done.length) return null;
+  const [back, setBack] = useState<Mine>({}); // the marks of those I just brought back: each stays in its place, with Undo
+  const all = doneThemes({ ...mine, ...back }).filter(({ id }) => id !== but);
+  if (!all.length)
+    return alone ? (
+      <Card>
+        <T>Nothing here now.</T>
+      </Card>
+    ) : null;
+  const marks = (id: string) => unmark(id).map(([key]) => key);
+  const bring = (id: string) => {
+    setBack({ ...back, ...Object.fromEntries(marks(id).flatMap((key) => (mine[key] ? [[key, mine[key]]] : []))) });
+    for (const key of marks(id)) setMine(key, '');
+  };
+  const undo = (id: string) => {
+    for (const key of marks(id)) if (back[key]) setMine(key, back[key]);
+    setBack(Object.fromEntries(Object.entries(back).filter(([key]) => !marks(id).includes(key))));
+  };
   return (
     <>
-      <Section>{"I'm done with"}</Section>
+      {alone ? <T soft>They don’t come up again until I bring them back.</T> : <Section>What I let rest</Section>}
       <Group>
-        {done.map((theme, i) => (
-          <Row
-            key={theme.id}
-            title={theme.name}
-            right={<T style={{ color: c.accent }}>Bring back</T>}
-            arrow={false}
-            last={i === done.length - 1}
-            onPress={() => {
-              for (const [key, words] of unmark(theme.id)) setMine(key, words);
-            }}
-          />
-        ))}
+        {all.map(({ id, name }, i) =>
+          marks(id).some((key) => back[key]) ? (
+            <RemovedRow key={id} title={`${name} may come up again.`} last={i === all.length - 1} onUndo={() => undo(id)} />
+          ) : (
+            <Row key={id} title={name} right={<T style={{ color: c.accent, fontWeight: '600' }}>Bring back</T>} arrow={false} last={i === all.length - 1} onPress={() => bring(id)} />
+          ),
+        )}
       </Group>
     </>
   );
