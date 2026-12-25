@@ -7,6 +7,7 @@ import { guessingDay } from '../../core/ahead.ts';
 import type { Mine } from '../../core/mine.ts';
 import type { Often } from '../../core/often.ts';
 import { cameBack, gather, quietNow, withMine, type QuietTheme } from '../../core/quiet.ts';
+import { inMyNotes, storiesOf, tellings, timesOf, type Story, type Times } from '../../core/retold.ts';
 import { shiftsOf, type Shift } from '../../core/shifted.ts';
 import { useLife } from '../LifeContext';
 import { useSlowly } from './slowly';
@@ -38,4 +39,15 @@ export function useQuiet(): { all: QuietTheme[] | undefined; back: Often | null;
   const all = useMemo(() => (themes && life ? quietNow({ life, files, mine, today: day, themes }) : undefined), [themes, life, files, mine, day]);
   const back = useMemo(() => (themes && all?.length ? cameBack(themes, mine, day) : null), [themes, all, mine, day]);
   return { all: themes ? (all ?? NOTHING) : undefined, back, day };
+}
+
+/** Every story I named with its days, the latest named first. Undefined while they are looked for. */
+export function useStories(): { stories: { story: Story; times: Times }[] | undefined; day: string } {
+  const { files, mine, notes } = useLife();
+  const day = useLookingDay();
+  const named = useMemo(() => storiesOf(mine), [mine]);
+  const names = named.map(({ id, name }) => `${id} ${name}`).join('\n');
+  const found = useSlowly(files, `stories ${names}`, () => tellings(files, named));
+  const stories = useMemo(() => found && named.map((story) => ({ story, times: timesOf(story, [...(found.get(story.id) ?? []), ...inMyNotes(story, notes, mine)], mine, day) })), [found, named, notes, mine, day]);
+  return { stories, day };
 }

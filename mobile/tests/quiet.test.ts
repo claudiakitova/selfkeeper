@@ -106,6 +106,13 @@ test('a copy that ended isn’t a theme that went quiet', () => {
   assert.deepEqual(names(look(made({ searches: cello('2030-01', '2030-01'), posts })).all), ['cello']);
 });
 
+test('a theme that may go on in another language isn’t called quiet', () => {
+  const german = ['zug nach ulm', 'wetter morgen', 'fahrrad kaufen', 'rezept apfelkuchen'];
+  const life = (word: string) => Object.fromEntries(months('2021-01', '2026-11').map((month) => [month, month <= '2026-05' ? ['weather in ulm', 'train to bonn', ...(month >= '2024-01' ? [word] : [])] : german]));
+  assert.deepEqual(names(look(made({ searches: life('knitting for beginners') })).all), []); // "stricken" isn't in the list
+  assert.deepEqual(names(look(made({ searches: life('cello suite') })).all), ['cello']); // a cello is a cello
+});
+
 test('what sleeps every winter isn’t quiet', () => {
   const searches = Object.fromEntries(months('2021-01', '2026-12').map((month) => [month, ['train to ulm', ...(['03', '04', '05', '06', '07', '08'].includes(month.slice(5)) ? ['tomato seedlings', 'garden compost'] : [])]]));
   assert.deepEqual(names(look(made({ searches })).all), []);
