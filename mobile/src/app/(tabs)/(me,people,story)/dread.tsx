@@ -6,12 +6,12 @@
 
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 
 import { dateIn, dayAhead, RISKY } from '../../../core/ahead-me.ts';
 import { addDays } from '../../../core/dates.ts';
 import { answering, askedToday, better, betterWords, closedOnes, closedWords, closing, dreads, howLine, HOWS, onAnotherDay, openedApart, over, WORSE, type Dread, type How } from '../../../core/dread.ts';
-import { HowOften, RemovedRow, Said } from '../../../ui/ahead/parts';
+import { DoneLine, HowOften, RemovedRow, Said } from '../../../ui/ahead/parts';
 import { DayPick, OnlyMine, OpenRow, RemovedCard, RemoveIt, ShowAll, Small, upTo, useApart, useParts, useRemoved, Write } from '../../../ui/ahead/writing';
 import { goTo } from '../../../ui/go';
 import { Button, Card, Group, Heading, Icon, Screen, T } from '../../../ui/kit';
@@ -35,14 +35,16 @@ export default function DreadPage() {
   const [answered, setAnswered] = useState<string | null>(null); // the one I'm answering, also once it has its answer
   const [writes, setWrites] = useState(false);
   const [kept, setKept] = useState<string | null>(null); // what I kept just now, after the help
+  const [away, setAway] = useState<string[]>([]); // what I put away just now
   const [every, setEvery] = useState(false);
 
   const now = all.find((one) => one.id === (answered ?? (alone ? id : asked?.id)) && !one.closed && !one.risky) ?? null;
   const only = alone && now !== null;
   const closed = closedOnes(all);
   const count = better(all.filter((one) => !gone.is(one)));
-  const past = over(all, today).filter((one) => one !== now);
-  const back = openedApart(all).filter((one) => one !== now);
+  const unanswered = openedApart(all);
+  const back = all.filter((one) => one !== now && (unanswered.includes(one) || away.includes(one.id)));
+  const past = over(all, today).filter((one) => one !== now && !back.includes(one));
   const held = all.filter(({ risky }) => risky);
   const onTop = held.find((one) => one.id === kept || one.id === answered);
   const putAway = all.filter((one) => one.apart && !one.risky && !one.closed && one !== now && !back.includes(one));
@@ -56,7 +58,30 @@ export default function DreadPage() {
   /** One card, or in its place that I removed it. */
   const inPlace = (one: Dread, card: ReactNode) => <Fragment key={one.id}>{gone.is(one) ? <RemovedCard one={one} gone={gone} /> : card}</Fragment>;
   const mineOnly = (one: Dread) => inPlace(one, <OnlyMine on={one.on} words={[one.text, one.line]} onOut={() => gone.remove(one)} />);
-  const opened = (one: Dread) => inPlace(one, <Opened one={one} onAnswer={() => setAnswered(one.id)} onOut={() => gone.remove(one)} />);
+  const opened = (one: Dread) =>
+    inPlace(
+      one,
+      away.includes(one.id) ? (
+        <DoneLine
+          title="I put it away."
+          detail={one.apart ? 'Later it waits under “Kept apart”.' : 'Later it waits with the ones before.'}
+          onUndo={() => {
+            put(one.id, [['asked', null]]);
+            setAway(away.filter((other) => other !== one.id));
+          }}
+        />
+      ) : (
+        <Opened
+          one={one}
+          onAnswer={() => setAnswered(one.id)}
+          onAway={() => {
+            put(one.id, [['asked', today]]);
+            setAway([...away, one.id]);
+          }}
+          onOut={() => gone.remove(one)}
+        />
+      ),
+    );
   const list = (some: Dread[]) => (
     <Group>
       {some.map((one, i) => (gone.is(one) ? <RemovedRow key={one.id} last={i === some.length - 1} onUndo={() => gone.undo(one)} /> : <Past key={one.id} one={one} last={i === some.length - 1} onOut={() => gone.remove(one)} />))}
@@ -174,9 +199,8 @@ function Closed({ one, first, onOut }: { one: Dread; first: boolean; onOut: () =
 }
 
 /** One that is open: my words, and how it was. What is kept apart, or opens soon after a death, has no question: my words, room for a line, and to put it away. */
-function Opened({ one, onAnswer, onOut }: { one: Dread; onAnswer: () => void; onOut: () => void }) {
+function Opened({ one, onAnswer, onAway, onOut }: { one: Dread; onAnswer: () => void; onAway: () => void; onOut: () => void }) {
   const { today } = useLife();
-  const { put } = useParts('dread');
   return (
     <Card>
       <T kind="small" soft>{`I wrote on ${dateIn(one.on, today)}`}</T>
@@ -185,7 +209,7 @@ function Opened({ one, onAnswer, onOut }: { one: Dread; onAnswer: () => void; on
       {one.apart || one.quiet ? (
         <>
           <Button title="I’m having a hard day" kind="plain" onPress={() => goTo('/hard')} />
-          <Button title="Put it away" kind="quiet" onPress={() => put(one.id, [['asked', today]])} />
+          <Button title="Put it away" kind="quiet" onPress={onAway} />
         </>
       ) : null}
       <More one={one} onOut={onOut} />
@@ -204,6 +228,7 @@ function Answer({ one, onAnswer }: { one: Dread; onAnswer?: () => void }) {
     onAnswer?.();
     put(one.id, answering(one.how === how ? null : how));
     setKept(one.how !== how);
+    if (one.how !== how) AccessibilityInfo.announceForAccessibility('Kept.');
   };
   const line = (words: string, risky: boolean) => {
     onAnswer?.();

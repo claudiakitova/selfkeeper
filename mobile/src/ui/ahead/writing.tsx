@@ -154,6 +154,7 @@ export function Write({
     setHelp(false);
     setProblem('');
     onKeep(said, risky);
+    AccessibilityInfo.announceForAccessibility('Kept.'); // the button I pressed is gone by now
   };
   return (
     <View style={styles.write}>
