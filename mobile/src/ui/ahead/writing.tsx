@@ -2,7 +2,8 @@
 // putting it back, and what is kept apart.
 //
 // Writing goes through one door (`Write`). Before anything is kept it looks whether my words may mean that I'm in danger; then
-// nothing is kept yet, my words stay in the field, and the ways to reach a person now come first (ui/ask/Help.tsx).
+// nothing is kept, my words stay in the field while I look at it, and the ways to reach a person now come first (ui/ask/Help.tsx).
+// Such words aren't kept half typed either, and never wait in the field for the next time: only I decide to keep them.
 
 import { Children, useCallback, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
@@ -51,7 +52,7 @@ export function useParts(kind: KindOfMine) {
 
 /**
  * A field to write something down in, and the button that keeps it. `typing` names the field: what I type stays there when I
- * leave, until it is kept. `field` is what it asks for. `ready`: whatever else it needs is there; pressed without it, `missing`
+ * leave, until it is kept, unless it may mean that I'm in danger. `field` is what it asks for. `ready`: whatever else it needs is there; pressed without it, `missing`
  * is said. `onKeep` gets my words, and whether they were kept after the ways to get help had come first.
  */
 export function Write({
@@ -88,12 +89,13 @@ export function Write({
 }) {
   const { mine, source } = useLife();
   const c = useColors();
-  const { words, setWords, cameBack, done } = useTyping('ahead-typing', typing, saved, source === 'sample');
+  const held = useCallback((text: string) => inDanger(text, field, mine), [field, mine]);
+  const { words, setWords, cameBack, done } = useTyping('ahead-typing', typing, saved, source === 'sample', held);
   const [help, setHelp] = useState(false);
   const [problem, setProblem] = useState('');
   const keep = (risky: boolean) => {
     if (!words.trim() && !optional) return;
-    if (!risky && inDanger(words, field, mine)) return setHelp(true);
+    if (!risky && held(words)) return setHelp(true);
     if (!ready && !risky) return setProblem(missing);
     const said = words.trim();
     done();

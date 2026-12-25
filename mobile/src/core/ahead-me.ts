@@ -5,8 +5,8 @@
 // keep out of Today, or that falls in a time I handle with care. It is still mine and stays on its page, behind a row I open
 // myself. It is never brought up on Me, never asked about and never counted, and nothing cheerful is said about it.
 //
-// Words that may mean I'm in danger aren't kept as a plan or a wish at all until I say so: help comes first (`inDanger`, and
-// ui/ahead/care.tsx).
+// Words that may mean I'm in danger aren't kept at all, not even half typed, until I say so: help comes first (`inDanger`, and
+// ui/ahead/writing.tsx).
 //
 // Phone-only.
 
