@@ -798,8 +798,8 @@ def newest(found, reading):
 # «др Маши»); a note or post that wishes a named person ("Happy birthday, Mom.", «С днём рождения, мама!»); "Grandpa
 # turned 90" when the one who turned is a person I talk to or a family word; my own greeting in a chat, "Happy birthday,
 # Leo!" to Leo at once, "Happy birthday!" or "happy bday bro" when it comes on the same day in two years. Never a greeting
-# somebody sent me, and my own birthday never guessed: only a line that says "my birthday" is mine. No pattern runs on a
-# line without one of BIRTHDAY_WORDS.
+# somebody sent me, and my own birthday never guessed: only a line that says "my birthday" is mine, "My 34th birthday" and
+# "Turned 34 today" too. A line without one of BIRTHDAY_WORDS, or the first words of my own, is passed over at once.
 
 FAMILY = {}
 for _canon, _words in (("Mom", "mom mum mommy mother мама мамочка мамуля мам мамы маме мамин"),
@@ -816,7 +816,26 @@ BIRTHDAY_WORDS = ("birthday", "bday", "b-day", "hbd", "turned", "was born", "р�
 _LETTERS = r"[^\W\d_](?:[^\W\d_]|-)*"  # a word of letters and hyphens, as \p{L}[\p{L}-]* on the phone
 _NAME = r"(" + _LETTERS + r"(?:\s+" + _LETTERS + r")?)"
 _WHOLE_NAME = r"((?:[od]['’])?" + _LETTERS + r"\.?(?:\s+(?:[od]['’])?" + _LETTERS + r"\.?){0,2})"  # "Simon B.", "Mary Ann O'Neil"
-NAMED_BIRTHDAY = re.compile(r"^\s*" + _WHOLE_NAME + r"['’]s\s+(?:birthday|bday)(?!\w)|^\s*(my)\s+(?:birthday|bday)(?!\w)", re.IGNORECASE)
+NAMED_BIRTHDAY = re.compile(r"^\s*" + _WHOLE_NAME + r"['’]s\s+(?:birthday|bday)(?!\w)", re.IGNORECASE)
+# my own, said as mine: "My birthday", "My 34th birthday", «Мой 34-й день рождения», «Моё 34-летие». Not a line about it on another
+# day: "My birthday wish list", "My birthday is in two weeks". "Mom's 60th birthday" is Mom's.
+_AGE_TH = (r"(?:\d{1,3}(?:st|nd|rd|th)|(?:six|eigh)teenth|(?:twen|thir|for|fif|six|seven|eigh|nine)tieth"
+           r"|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)[\s-][^\W\d_]+)")
+MY_BIRTHDAY = re.compile(r"^\s*(?:(?:today\s+(?:is|was)\s+)?my\s+(?:" + _AGE_TH + r"\s+)?(?:birthday|bday)"
+                         r"|(?:сегодня\s+)?(?:мой\s+(?:\d{1,3}(?:\s*-?\s*(?:ый|ой|ий|й))?\s+)?(?:день\s+рождения|др)|мо[её]\s+\d{1,3}\s*-?\s*летие))(?!\w)", re.IGNORECASE)
+_DAYS_EN = r"(?:mon|tue|wed|thu|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)"
+ANOTHER_DAY = re.compile(r"\s+(?:(?:party|dinner|trip|cake|подарок|подарки)\s+)?(?:wish|list|gift|present|plan|idea|invit|menu|budget|to-?do|shopping|soon|next|last|coming"
+                         r"|tomorrow|yesterday|will|(?:is|was)\s+(?:in|on|coming|next|last|soon|tomorrow|yesterday|" + _DAYS_EN + r"|\d)"
+                         r"|in\s+(?:\d|an?\s|" + _DAYS_EN + r"|[^\W\d_]+\s+(?:days|weeks|months))|on\s+(?:the\s+)?(?:" + _DAYS_EN + r"|\d)"
+                         r"|скоро|через|завтра|вчера|был\s+вчера|будет|\d|в\s+(?:понедельник|вторник|сред|четверг|пятниц|суббот|воскресень|январ|феврал|март|апрел"
+                         r"|ма[ейя]|июн|июл|август|сентябр|октябр|ноябр|декабр)|план|список|идеи)", re.IGNORECASE)
+# "My 40th", "My 30th!" with nothing else, in my calendar, a note or my diary: the ages people name that way
+MY_ROUND = re.compile(r"^\s*my\s+(?:16th|18th|21st|[3-9]0th)\s*(?:$|[!.:]+(?!.*\b(?:run|race|marathon|parkrun|day|flight|book|country|concert|game|match)\b))", re.IGNORECASE)
+# "Turned 34 today", "I'm 34 today", «Мне сегодня 34»
+TURNED_TODAY = re.compile(r"^\s*(?:(?:i\s+|i['’]ve\s+)?(?:just\s+|finally\s+|officially\s+)?turned\s+\d{1,3}\s+today|i(?:['’]m|\s+am)\s+\d{2}\s+(?:years\s+old\s+)?today"
+                          r"|(?:сегодня\s+мне|мне\s+сегодня)\s+(?:исполнилось\s+)?\d{1,3}(?=\s*(?:$|[^\s\w]|лет|год)))(?!\w)", re.IGNORECASE)
+# the first words of such lines, for those with none of BIRTHDAY_WORDS
+MY_FIRST_WORDS = re.compile(r"\s*(?:my \d|i(?:['’]m| am) \d|сегодня мне|мне сегодня|мо[её] \d)", re.IGNORECASE)
 NAMED_BIRTHDAY_RU = re.compile(r"(?<!\w)(?:[Дд](?:ень|ня|нём|нем)\s+[Рр]ождения|[Дд][Рр])\s+(" + _LETTERS + ")")
 TURNED = re.compile(r"^\s*" + _NAME + r"\s+turned\s+\d+(?!\w)", re.IGNORECASE)
 TURNED_RU = re.compile(r"^\s*(" + _LETTERS + r")\s+исполнил(?:ось|ся|ась)\s+\d+", re.IGNORECASE)
@@ -933,16 +952,27 @@ def greetings(chats):
 MY_DAY = re.compile(r"\s*(?:(?:i|today i|я)\s+(?:turned\s+\d+|was\s+born|родил(?:ась|ся))|мне\s+исполнилось\s+\d+)(?!\w)", re.I)
 
 
+def maybe_birthday(text):
+    """True when the line has one of the words a birthday needs, or begins as my own does: the cheap test before any pattern."""
+    low = text.lower()
+    return any(word in low for word in BIRTHDAY_WORDS) or MY_FIRST_WORDS.match(text) is not None
+
+
 def birthday_in(record, known):
     """Whose birthday one line tells, as (who, how), or None. `known(name)` says whether a name is a person I talk to:
     "X turned 90" is a birthday only for them or a family word. how is "named", "wished", "turned" or "mine"."""
     text = record["text"]
-    if record["kind"] not in BIRTHDAY_KINDS or len(record["day"]) != 10 or not any(word in text.lower() for word in BIRTHDAY_WORDS):
+    if record["kind"] not in BIRTHDAY_KINDS or len(record["day"]) != 10 or not maybe_birthday(text):
         return None
+    mine = MY_BIRTHDAY.match(text)
+    if mine:
+        return None if ANOTHER_DAY.match(text[mine.end():]) else ("me", "mine")
+    if trust(record["kind"]) == 0 and MY_ROUND.match(text):
+        return "me", "mine"
+    if TURNED_TODAY.match(text):
+        return "me", "turned"
     named = NAMED_BIRTHDAY.match(text)
     if named:
-        if named.group(2):
-            return "me", "mine"
         name = " ".join(named.group(1).split())
         if family(name):
             return family(name), "named"
@@ -1106,7 +1136,7 @@ def birthday(found, reading):
     if in_law:
         whose = in_law.group(1).replace(" ", "-").replace("mom-", "mother-").replace("dad-", "father-")
         if any(record["kind"] in BIRTHDAY_KINDS and len(record["day"]) == 10 and whose in record["text"].casefold().replace(" ", "-")
-               and any(word in record["text"].lower() for word in BIRTHDAY_WORDS) for record in found):
+               and maybe_birthday(record["text"]) for record in found):
             return None
         return f"My {whose}'s birthday isn't in my data.", [], True
     name = reading["people"][0] if reading["people"] else "me" if mine else asked_about(reading)

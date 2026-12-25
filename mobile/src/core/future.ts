@@ -294,13 +294,14 @@ export function yearMeant(q: string, today: string): number | null {
 }
 
 /** What I wrote down for later, the soonest first: never a time I handle with care, nor a line that names someone who has died. */
-export function planned(life: LeadLife, year: number | null, soon: Soon | null = null): Entry[] {
+export const planned = (life: LeadLife, year: number | null, soon: Soon | null = null): Entry[] => ahead(life, year, soon).slice(0, 3);
+/** All of it. */
+export function ahead(life: LeadLife, year: number | null = null, soon: Soon | null = null): Entry[] {
   const within = (day: string) => (soon ? day >= soon.from.slice(0, day.length) && day <= soon.until.slice(0, day.length) && (day.length === 10 || soon.month !== null) : year === null || day.startsWith(String(year)));
   return life.found
     .filter((e) => PLAN_KINDS.has(e.kind) && (afterToday(e.day, life.today) || (soon !== null && e.day === life.today)) && within(e.day))
     .filter((e) => !inCare(life.mine, e.day) && !namesGone(life.mine, e.text))
-    .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0))
-    .slice(0, 3);
+    .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
 }
 
 const best = (guesses: Guess[]): Guess | undefined => [...guesses].sort((a, b) => b.score.right / b.score.of - a.score.right / a.score.of)[0];

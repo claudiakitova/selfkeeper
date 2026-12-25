@@ -14,9 +14,11 @@ const FORMS: Record<string, string> = {
   aniversary: 'anniversary', anniversery: 'anniversary', aniversery: 'anniversary', anniversay: 'anniversary',
   til: 'until', till: 'until', comin: 'coming', goin: 'going', doin: 'doing', gonna: 'going to', wanna: 'want to',
   wher: 'where', u: 'you', ur: 'your', r: 'are', pls: 'please', plz: 'please', abt: 'about', w: 'with',
-  gramps: 'grandpa',
+  gramps: 'grandpa', tgt: 'together', tgthr: 'together', '2gether': 'together', togther: 'together', togehter: 'together', bf: 'boyfriend', gf: 'girlfriend',
 };
-const WORD = /(?<![\p{L}\p{N}_'’&-])[\p{L}]+(?![\p{L}\p{N}_'’&-])/gu;
+/** "How long have me and leo been tg": a couple of letters that mean it only there; anywhere else it may be Telegram. */
+const TOGETHER = /(?<=(?<![\p{L}\p{N}_])(?:been|got|get|getting|are|we|were|be|back|living|live|lived)\s+)tg(?=[\s?.!]*(?:$|(?:for|since|now|in|on|until|with)(?![\p{L}\p{N}_])))/giu;
+const WORD = /(?<![\p{L}\p{N}_'’&-])(?:2gether|[\p{L}]+)(?![\p{L}\p{N}_'’&-])/gu;
 /** "grandpas birthday", "annas party": what my family or someone in my chats has, with no apostrophe. */
 const FAMILY = new Set('mom mum mother dad father grandpa grandma granny grandfather grandmother sister brother husband wife boyfriend girlfriend partner son daughter uncle aunt cousin nephew niece friend boss cat dog'.split(' '));
 const OWNERS = /(?<![\p{L}\p{N}_'’])(\p{L}{2,})(?=\s+(?:birthday|birthdays|party|wedding|funeral|name|age|number|address)(?![\p{L}\p{N}_]))/gu;
@@ -52,7 +54,7 @@ export function typedOut(question: string, people: { name: string }[]): string {
     const long = Object.hasOwn(FORMS, low) && !names.has(low) && !(word.length <= 3 && word === word.toUpperCase()) ? FORMS[low] : null;
     return long === null ? word : word[0] !== low[0] ? long[0].toUpperCase() + long.slice(1) : long;
   });
-  return written.replace(NEW_YEARS, "new year's").replace(OWNERS, (word) => owned(word, names)).replace(KIN_BIRTHDAY, "$1's").replace(REMIND, 'When is ')
+  return written.replace(TOGETHER, 'together').replace(NEW_YEARS, "new year's").replace(OWNERS, (word) => owned(word, names)).replace(KIN_BIRTHDAY, "$1's").replace(REMIND, 'When is ')
     .replace(BARE, (all, _mine, first, last) => (known(first) && (!last || known(last)) ? `When is ${all.trim().replace(/\W+$/u, '')}?` : all)).replace(MONTHS_BIRTHDAYS, 'Whose birthday is $1?')
     .replace(LAST_IN, 'When did I last go to ').replace(DOING, 'What will $1 do ')
     .replace(SINCE_A_DEATH, 'How long ago did $1 die?');
