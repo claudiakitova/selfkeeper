@@ -133,7 +133,7 @@ function Written({ text, sources, all, lang, note }: { text: string; sources: En
           <T>
             {text.split(/(\[\d+\])/).map((part, i) =>
               /^\[\d+\]$/.test(part) ? (
-                <T key={i} kind="small" style={{ color: c.accent, fontWeight: '700' }}>
+                <T key={i} kind="small" style={{ color: c.accent, fontWeight: '600' }}>
                   {part}
                 </T>
               ) : (

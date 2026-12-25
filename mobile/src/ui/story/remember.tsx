@@ -33,7 +33,7 @@ export function RememberedYear({ year, closed }: { year: PageYear; closed?: stri
         style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 2 }}
       >
         <Head>
-          <T kind="small" soft style={{ fontWeight: '700', letterSpacing: 0.4 }}>
+          <T kind="small" soft style={{ fontWeight: '600' }}>
             {year.year}
           </T>
         </Head>

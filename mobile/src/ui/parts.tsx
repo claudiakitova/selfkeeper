@@ -51,7 +51,7 @@ export function NoteLine({ note, showDate = true }: { note: Note; showDate?: boo
         <Icon name="note" size={15} color={hue.note} />
       </View>
       <T kind="small" style={{ flex: 1 }}>
-        <T kind="small" style={{ fontWeight: '700' }}>
+        <T kind="small" style={{ fontWeight: '600' }}>
           {note.title}
         </T>
         {note.note ? `: ${note.note}` : ''}

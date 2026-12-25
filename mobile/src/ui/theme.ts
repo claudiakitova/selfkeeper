@@ -92,14 +92,14 @@ export const space = { gutter: 20, gap: 14, radius: 22 };
 
 /** The phone's own font everywhere (San Francisco on an iPhone, Roboto on Android): sizes and weights make the order. */
 export const type = {
-  title: { fontSize: 32, lineHeight: 38, fontWeight: '700' as const, letterSpacing: -0.5 },
-  display: { fontSize: 26, lineHeight: 32, fontWeight: '700' as const, letterSpacing: -0.4 },
-  heading: { fontSize: 21, lineHeight: 27, fontWeight: '700' as const, letterSpacing: -0.3 },
+  title: { fontSize: 26, lineHeight: 32, fontWeight: '600' as const, letterSpacing: -0.3 },
+  display: { fontSize: 23, lineHeight: 29, fontWeight: '600' as const, letterSpacing: -0.2 },
+  heading: { fontSize: 19, lineHeight: 25, fontWeight: '600' as const, letterSpacing: -0.1 },
   subheading: { fontSize: 17, lineHeight: 22, fontWeight: '600' as const },
   body: { fontSize: 17, lineHeight: 24 },
   small: { fontSize: 15, lineHeight: 21 },
   tiny: { fontSize: 14, lineHeight: 19 },
-  number: { fontSize: 24, lineHeight: 28, fontWeight: '700' as const },
+  number: { fontSize: 21, lineHeight: 26, fontWeight: '600' as const },
 };
 
 /** How many times their size the big kinds may grow with the phone's text size. With the largest text an iPhone has,

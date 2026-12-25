@@ -24,8 +24,8 @@ import { space, useColors } from '../../../ui/theme';
 const gathered = new WeakMap<Life, Good[]>();
 /** The card I saw last, so the next opening doesn't begin with it. */
 let lastSeen: string | null = null;
-const LINE = 35;
-const BIG = { fontSize: 26, lineHeight: LINE };
+const LINE = 30;
+const BIG = { fontSize: 22, lineHeight: LINE };
 
 export default function SomethingGood() {
   const { life, files, photos, mine, setMine, today, source } = useLife();

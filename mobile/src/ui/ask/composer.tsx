@@ -143,7 +143,7 @@ export function DraftBar({
         style={[styles.open, { backgroundColor: c.card, borderColor: c.border, boxShadow: c.shadow }]}
       >
         <Icon name="message" size={15} color={c.accent} />
-        <T kind="small" style={{ color: c.accent, fontWeight: '700', flexShrink: 1 }}>
+        <T kind="small" style={{ color: c.accent, fontWeight: '600', flexShrink: 1 }}>
           {title}
         </T>
       </Pressable>

@@ -172,11 +172,11 @@ export function Heading({ title, detail, label, children }: { title: string; det
   );
 }
 
-/** A small heading over a group of things, like "TRIPS". */
+/** A small heading over a group of things, like "Trips". */
 export function Label({ children, color }: { children: string; color?: string }) {
   return (
-    <T kind="tiny" soft header style={[{ letterSpacing: 0.7, fontWeight: '700' }, color ? { color } : null]}>
-      {children.toUpperCase()}
+    <T kind="tiny" soft header style={[{ fontWeight: '600' }, color ? { color } : null]}>
+      {children}
     </T>
   );
 }
@@ -526,7 +526,7 @@ export function DateBadge({ month, day }: { month: string; day: string }) {
   const c = useColors();
   return (
     <View style={[styles.badge, { backgroundColor: c.card, borderColor: c.line }]}>
-      <Text style={[type.tiny, { color: c.accent, fontWeight: '700', fontSize: day ? 11 : 13, lineHeight: day ? 13 : 16 }]}>{month.toUpperCase()}</Text>
+      <Text style={[type.tiny, { color: c.accent, fontWeight: '600', fontSize: day ? 11 : 13, lineHeight: day ? 13 : 16 }]}>{month}</Text>
       {day ? <Text style={[type.number, { color: c.ink, fontSize: 19, lineHeight: 22 }]}>{day}</Text> : null}
     </View>
   );
