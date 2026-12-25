@@ -630,20 +630,6 @@ export const outOfTen = ({ right: r, of }: Fair): number => Math.round((r / of) 
 export const fairWords = (score: Fair, yearly = false): string =>
   yearly ? `Right in ${score.right} of my last ${score.of} years` : outOfTen(score) === 10 ? 'Right nearly every time' : `Right about ${outOfTen(score)} times in 10`;
 
-/** What a chance about someone rests on. "Right 9 times in 10" would say little here: when nearly everyone stays, a yes to
- * everyone is right as often. This says how it went with the people the chance was counted from. */
-export function likeWords(like?: Fair): string {
-  if (!like?.of) return '';
-  const n = outOfTen(like);
-  const often = like.of < LEAST_TRIES ? `stayed ${like.right} of ${like.of} times` : n === 10 ? 'stayed nearly every time' : n === 0 ? 'hardly ever stayed' : `stayed about ${n} ${n === 1 ? 'time' : 'times'} in 10`;
-  return `people I wrote with this often ${often}`;
-}
-/** The same for all of them: how many of the people I wrote with were still there that much later. */
-export function stayedWords(all?: Fair): string {
-  if (!all?.of) return '';
-  const n = outOfTen(all);
-  return `${n === 10 ? 'nearly everyone' : n === 0 ? 'hardly anyone' : `about ${n} in 10 people`} stayed that long`;
-}
 /** What the guesses need, for a life that is too short here (counted Dec 23, 2026, on a made-up life cut to its last
  * years and on invented people: from about 25 months, with regular photos too). */
 export const NEEDED = 'A little over two years of photos, chats or steps are usually enough for the first guesses, and three to four years of chats for who I’ll still be writing to.';

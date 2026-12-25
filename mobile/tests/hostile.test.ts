@@ -118,7 +118,7 @@ const SAID: [question: string, first: string][] = [
   ['did I watch Leo play?', "I don't know yet. Nothing here says so."],
   ['when did I last write to Will?', 'The last message between Will and me was on Nov 20, 2026.'],
   // the first will is the word, the second is my brother
-  ['Will I still write to Will next year?', 'I don\'t know yet. My digital self guesses from my own past, and there isn’t enough of it here yet. A little over two years of photos, chats or steps are usually enough for the first guesses, and three to four years of chats for who I’ll still be writing to.'],
+  ['Will I still write to Will next year?', 'I can\'t know that yet. We last wrote in November 2026.'],
   ['will I see May in May?', "I don't know yet. That hasn’t happened yet. Nothing here can tell."],
   ['What did A Berg say?', "I don't know yet. I have no messages from A Berg on this phone."],
   ['I cheered for Will, when?', "I don't know yet. Nothing here says so."],

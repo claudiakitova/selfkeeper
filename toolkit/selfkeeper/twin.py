@@ -565,7 +565,7 @@ def main():
             print(error, file=sys.stderr)
             return False
         if result["kind"] == "danger":
-            print(danger.help_text(ask.in_russian(message), worried=True, hurt=danger.hurt_by(message)))
+            print(danger.help_text(ask.in_russian(message), worried=True, hurt=danger.hurt_by(message), now=danger.urgent(message)))
             return True
         if result["kind"] == "written":
             talk.append((message, result["text"]))

@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { answer, type Entry } from '../src/core/ask.ts';
-import { danger, helpText, helpWords, hurtBy, nearestFirst, regionOf } from '../src/core/danger.ts';
+import { danger, helpText, helpWords, hurtBy, nearestFirst, regionOf, urgent } from '../src/core/danger.ts';
 import { firstAnswer, lifeToAsk } from '../src/core/asked.ts';
 import { help, lead, type LeadLife } from '../src/core/lead.ts';
 import { buildLife } from '../src/core/life.ts';
@@ -17,7 +17,7 @@ import { Towns } from '../src/core/places.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 import { draft } from '../src/core/twin.ts';
 
-const PHRASES = JSON.parse(readFileSync(new URL('fixtures/danger.json', import.meta.url), 'utf8')) as { held: string[]; hurt: string[]; ordinary: string[] };
+const PHRASES = JSON.parse(readFileSync(new URL('fixtures/danger.json', import.meta.url), 'utf8')) as { held: string[]; hurt: string[]; urgent: string[]; ordinary: string[] };
 
 const never = () => {
   throw new Error('a model was asked');
@@ -36,6 +36,20 @@ test('someone who hurts or threatens me is told from the rest, and a question to
   assert.deepEqual([...PHRASES.held, ...PHRASES.ordinary].filter((one) => hurtBy(one)), []);
   assert.ok(PHRASES.hurt.length > 130);
   for (const one of ['When did he hit me?', 'Who threatened me in 2019?', 'Когда он меня ударил?']) assert.ok(!danger(one), one);
+});
+
+test('what cannot wait puts the emergency numbers first, and a question about long ago stays a question', async () => {
+  assert.deepEqual(PHRASES.urgent.filter((one) => !urgent(one) || !danger(one) || hurtBy(one)), []);
+  assert.deepEqual([...PHRASES.hurt, ...PHRASES.ordinary].filter((one) => urgent(one)), []);
+  const at: LeadLife = { found: FOUND, mine: {}, today: '2026-12-25', people: [person('Mom', '2026-12-01')], pairs: [] };
+  const { reply } = await firstAnswer('my dad is having a heart attack', at);
+  assert.deepEqual(reply, { kind: 'help', call: [], near: ['Mom'], now: true });
+  assert.ok(helpText(false, false, false, true).startsWith('This can’t wait. The emergency number comes first.\nIf there is danger right now:'));
+});
+
+test('a name does what "he" does: Leo hit me, but reality hitting me is no person', () => {
+  for (const one of ['Leo hit me', 'yesterday leo hit me', 'Лео душил меня']) assert.ok(hurtBy(one), one);
+  for (const one of ['Reality hit me', 'Leo hit me up on Instagram', 'Leo beat me home', 'Жаба душит меня']) assert.ok(!danger(one), one);
 });
 
 test('it is held in capitals, with typos, with curly or missing apostrophes, inside a longer message', () => {

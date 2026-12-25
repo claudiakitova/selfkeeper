@@ -11,6 +11,7 @@ import { count, when, whole } from '../../core/dates.ts';
 import { sleepLine, stepsLine, type MonthView } from '../../core/life.ts';
 import { moodSaid } from '../../core/story.ts';
 import { goTo } from '../go';
+import { useLife } from '../LifeContext';
 import { Avatar, Icon, T } from '../kit';
 import { useColors } from '../theme';
 import { DayFolded, NoteOfMonth } from '../day/parts';
@@ -87,6 +88,7 @@ function Talked({ talk }: { talk: [string, number][] }) {
 
 /** `opened`: the time I handle with care that this month's page asked me about before it showed, if it did. */
 export function MonthParts({ month, opened }: { month: MonthView; opened?: string }) {
+  const { files } = useLife();
   const time = month.hours.filter(([, h]) => h >= 0.5).slice(0, 4);
   const captions = month.stories.filter(([, caption]) => caption);
   const where = month.places.length || month.visited.length;
@@ -128,9 +130,11 @@ export function MonthParts({ month, opened }: { month: MonthView; opened?: strin
           {month.work.map(([day, what]) => (
             <Fact key={day + what} label="work" icon="work" tint="work">
               {what}
-              <T kind="small" soft>
-                {' (LinkedIn)'}
-              </T>
+              {files.read.has('LinkedIn positions') ? (
+                <T kind="small" soft>
+                  {' (LinkedIn)'}
+                </T>
+              ) : null}
             </Fact>
           ))}
         </Section>

@@ -12,7 +12,7 @@
 
 import { askedThen, asking, careHidden, inRussian, linesWith, monthNumber, stem, timesIn, words, type Answer, type Asking, type Entry, type Marks, type Time } from './ask.ts';
 import { myPeopleList } from './about.ts';
-import { danger, helpWords, hurtBy } from './danger.ts';
+import { danger, helpWords, hurtBy, urgent } from './danger.ts';
 import { caredBy, daysOf, touchesCare, type Dated } from './care.ts';
 import { addDays, when } from './dates.ts';
 import type { DayView } from './day.ts';
@@ -30,7 +30,7 @@ import type { ToCome } from './future.ts';
 import type { KeptKind } from './me.ts';
 import { aboutTheApp, asksForHelpNow, whatTheyHad } from './theapp.ts';
 import type { Ahead, Ends, Guess } from './ahead.ts';
-import { readSaid } from './said.ts';
+import { readSaid, type Moment } from './said.ts';
 import { maybeGone } from './same.ts';
 import type { Pair } from './twin.ts';
 import { kinOf, kinWords } from './kin.ts';
@@ -69,6 +69,8 @@ export type LeadLife = {
   theirs?: Pair[];
   /** what I wrote to each of them, worked out when a question asks for it (said.ts: wroteToThem) */
   toThem?: () => Pair[];
+  /** everything this phone keeps of one chat, by the name in my chats, the latest first (said.ts: chatWith) */
+  talks?: (name: string) => Moment[];
   /** my digital self's guesses about the year ahead, worked out when a question asks for them (future.ts) */
   guessed?: () => Ahead;
   /** the same about one month still to come: "2027-02" */
@@ -133,7 +135,7 @@ export type Reply =
   | { kind: 'unknown'; why: string; rest: Entry[]; tell?: string; sure?: true; /** nothing here is from the time asked, and it says so */ otherTime?: true; plan?: string; /** the first words of a note that would answer it next time */ begin?: string; noteOn?: string; more?: true; /** whose birthday isn't here: a name, or "me" */ birthdayOf?: string }
   /** words that may mean someone is in danger (danger.ts): how to reach a person now, and nothing beside it. `call` are
    * people I can call, a number I typed before one from my contacts; `near` are people I could write to when no one has one */
-  | { kind: 'help'; call: { name: string; number: string }[]; near: string[]; /** someone hurts me: nobody of mine is named, and the lines are for that */ hurt?: true }
+  | { kind: 'help'; call: { name: string; number: string }[]; near: string[]; /** someone hurts me: nobody of mine is named, and the lines are for that */ hurt?: true; /** it can't wait: the emergency numbers come first */ now?: true }
   /** a feeling or a name alone: one kind line (theirs, or a note of mine), and the people I could write to */
   | { kind: 'held'; quote: Quote | null; note: string | null; writeTo: string[]; open?: boolean; /** hard news I told: one kind sentence, and nothing brought up beside it */ say?: string; /** what my own past says to it, above the kind line (dark.ts) */ past?: string; /** the way to a person now stays near */ urgent?: true };
 
@@ -146,7 +148,7 @@ export const OWN = new Set(['my line', 'my answer', 'my words', 'my note', 'Keep
 /** Lines that are a count, never the answer by themselves. */
 const NEVER_LEAD = new Set(['person', 'mood', 'messages', 'searches', 'music', 'watched', 'time', 'sleep', 'steps', 'location history', 'period', 'AI chat']);
 
-function fromOf(kind: string): From {
+function fromOf({ kind, list }: Pick<Entry, 'kind' | 'list'>): From {
   if (kind === 'my note' || kind === 'Keep note') return 'note';
   if (kind === 'diary') return 'diary';
   if (kind === 'my line' || kind === 'my answer' || kind === 'my words') return 'mine';
@@ -155,7 +157,7 @@ function fromOf(kind: string): From {
   if (kind === 'trip') return 'trips';
   if (kind === 'calendar') return 'calendar';
   if (kind === 'contact') return 'contacts';
-  if (kind === 'LinkedIn') return 'work';
+  if (kind === 'LinkedIn') return list ? 'data' : 'work';
   if (kind === 'photos') return 'photos';
   return 'data';
 }
@@ -243,7 +245,9 @@ function hits(q: Asking, look: Set<string>[], said: Set<string>): { n: number; m
 /** Whether the lines behind a counted sentence have none of the question's own words that are more than a name: the
  * sentence answers something next to what I asked ("когда я гулял с папой" counted as my steps). */
 function offTopic(q: Asking, look: Set<string>[], backing: Entry[]): boolean {
-  return !backing.some((entry) => hits(q, look, new Set(words(entry.text))).more);
+  // a home says where I live, and a trip which country, without those words in them
+  const also = (entry: Entry) => (entry.kind === 'home' ? ' live lived living home move moved city town жить жил жила живу дом город' : entry.kind === 'trip' ? ' country countries страна страны стран' : '');
+  return !backing.some((entry) => hits(q, look, new Set(words(entry.text + also(entry)))).more);
 }
 
 /** A line of my own that has every word the question asks about, one of them more than a name: "когда я гулял с папой"
@@ -333,6 +337,11 @@ function closeEnough(q: Asking, entry: Entry, look: Set<string>[]): boolean {
 /** "Why did I leave my job?", «почему я уволилась»: the last one LinkedIn says I left. */
 const LEFT_JOB = /\b(?:leave|left|leaving|quit|quitting)\s+(?:my|the|that)\s+(?:(?:last|old|previous)\s+)?job\b|(?<!\p{L})(?:уволил(?:ся|ась)|уш(?:[её]л|ла)\s+с\s+(?:(?:последней|прошлой|старой)\s+)?работы)(?!\p{L})/iu;
 
+/** "Why did I quit Corner Books": it asks about leaving. */
+const LEAVING = /\b(?:leave|left|leaving|quit|quitting|resign(?:ed)?)\b|(?<!\p{L})(?:уволил(?:ся|ась)|уш(?:[её]л|ла))(?!\p{L})/iu;
+/** What a line of mine about leaving a job says. */
+const REASON = /\b(?:quit|quitting|resign(?:ed|ing)?|leaving|left|last (?:day|week|month) (?:at|in|of)|laid off|fired|notice|because|so that)\b|(?<!\p{L})(?:уволил\p{L}*|увольня\p{L}*|уш(?:[её]л|ла)|последн\p{L}+ (?:день|недел\p{L}+)|потому что)(?!\p{L})/iu;
+
 /** Words that only hold one time against another: "did I sleep better in 2024 or 2025" is not about the line "felt better". */
 const COMPARED = new Set(`better worse best worst good bad happy sad change changed changing differ different difference лучше хуже изменился изменилась изменилось
 изменились поменялся поменялась поменялось поменяла поменял сменила сменил отличается отличаются разница`.split(/\s+/).map((word) => stem(word)));
@@ -414,6 +423,7 @@ export function phrase(entry: Entry, russian = false): string {
   if (entry.kind === 'trip') return entry.text.replace(TRIP_COUNTS, '');
   if (entry.kind === 'calendar') return russian ? `${day}, в моём календаре: ${entry.text}` : `${on} ${day}, my calendar says: ${entry.text}`;
   if (entry.kind === 'contact') return russian ? `${day}, в моих контактах: ${entry.text}` : `${on} ${day}, my contacts say: ${entry.text}`;
+  if (entry.kind === 'LinkedIn' && entry.list) return russian ? `${day}, из моего списка работ: ${entry.text}` : `${on} ${day}, my list of jobs says: ${entry.text}`;
   if (entry.kind === 'LinkedIn') return russian ? `${day}, LinkedIn: ${entry.text}` : `${on} ${day}, LinkedIn says: ${entry.text}`;
   return `${day}: ${clip(entry.text)}`;
 }
@@ -572,6 +582,9 @@ export function help(life: Pick<LeadLife, 'people' | 'mine' | 'months' | 'today'
   });
   return { kind: 'help', call: call.slice(0, 3), near: call.length ? [] : names.slice(0, 2) };
 }
+
+/** The help for what I typed: who `help` names, and whether the emergency numbers come first. */
+export const helpWith = (given: string, life: LeadLife, marks: Marks): Extract<Reply, { kind: 'help' }> => ({ ...help(life, marks, hurtBy(given)), ...(urgent(given) ? { now: true as const } : {}) });
 
 /** Their words to me, the newest first: the warm ones (people.ts: theirWords), and when there are few, their latest others
  * too. `out` leaves out what is from a time in care. */
@@ -792,7 +805,7 @@ function myWordsAbout(life: LeadLife, topic: Set<string>[], who: string | null, 
   const [first, ...more] = [...own.slice(0, 4), ...told.slice(0, 4)];
   if (!first) return null;
   const say = own.length ? phrase(first, russian) : russian ? `${dateOf(sent[0].day, true)}, мои слова (${sent[0].person}): ${quoted(sent[0].said, true)}` : `I wrote to ${sent[0].person} on ${when(sent[0].day)}: “${sent[0].said}”`;
-  return { kind: 'answer', say, from: own.length ? fromOf(first.kind) : 'chats', lines: more.slice(0, 3), rest: others.filter((entry) => entry !== first && !more.slice(0, 3).includes(entry)) };
+  return { kind: 'answer', say, from: own.length ? fromOf(first) : 'chats', lines: more.slice(0, 3), rest: others.filter((entry) => entry !== first && !more.slice(0, 3).includes(entry)) };
 }
 
 /** The last or the first words this phone keeps from someone, or of mine to them: the ones asked about, and no others that say more. Null when
@@ -927,7 +940,7 @@ function personReply(life: LeadLife, marks: Marks, name: string, asks: 'who' | '
   // near lines are about them: how much we wrote, not other people's counts
   const near = [...new Set([...life.found.filter((entry) => entry.kind === 'person' && entry.text.startsWith(`${name}: `)), ...rest.filter((entry) => entry.text.includes(name))])];
   if (warm.length) return { kind: 'answer', say: said_(warm[0]), from: 'chats', lines: used.slice(1, 4), rest, tell };
-  if (lines.length) return { kind: 'answer', say: phrase(lines[0], russian), from: fromOf(lines[0].kind), lines: lines.slice(1), rest, tell };
+  if (lines.length) return { kind: 'answer', say: phrase(lines[0], russian), from: fromOf(lines[0]), lines: lines.slice(1), rest, tell };
   const left = from(all);
   if (left && theirs.length) return { kind: 'answer', say: said_(theirs[0]), from: 'chats', lines: theirs.slice(1, 4).map((quote) => asLine(quote, russian)), rest, tell }; // from another time
   const why = russian ? `Пока не записано, кто ${name} для меня.` : `I haven't said who ${name} is to me yet.`;
@@ -948,7 +961,7 @@ function quotes(sentence: string, entry: Entry): boolean {
 /** What is answered with no search at all, or null: words that need a person now, my name, who I am, my age,
  * something I may have forgotten, a question about Selfkeeper itself, and a feeling, which is held. */
 export function leadAtOnce(given: string, life: LeadLife, marks: Marks): Reply | null {
-  if (danger(given) || aboutLiving(given) || asksForHelpNow(given)) return help(life, marks, hurtBy(given));
+  if (danger(given) || aboutLiving(given) || asksForHelpNow(given)) return helpWith(given, life, marks);
   const told = letGo(given, life.people, life.mine) ?? atOnce(given, life, marks, () => ownOf(life.found), phrase) ?? aboutTheApp(given, life.android, life.today) ?? (life.kept ? whatTheyHad(given, life.kept) : null);
   if (told) return told;
   if (feelsNow(given)) return heavyDay(given, life, marks);
@@ -1002,7 +1015,7 @@ function fits(q: Asking, look: Set<string>[], given: string, life: LeadLife): (e
  * 8. the closest line that isn't a count, when it's close enough; else "I don't know yet".
  */
 export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Reply {
-  if (danger(given) || aboutLiving(given)) return help(life, marks, hurtBy(given));
+  if (danger(given) || aboutLiving(given)) return helpWith(given, life, marks);
   if (a.kind === 'written') return { kind: 'written' };
   const russian = inRussian(given);
   const q = asking(life.found, given, life.today);
@@ -1073,7 +1086,7 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
   // a line of mine can't count: "how many bikes do I have" is not "Bought a bike"
   const own = found && !nameless(found) && !(COUNTS.test(given) && !/\d/u.test(found.text)) && !noThen(found, then, q, given, life, russian) ? found : null;
   if (a.kind === 'nothing') {
-    if (own) return { kind: 'answer', say: `${before(own)}${phrase(own, russian)}`, ...other(own), from: fromOf(own.kind), lines: [], rest: [] };
+    if (own) return { kind: 'answer', say: `${before(own)}${phrase(own, russian)}`, ...other(own), from: fromOf(own), lines: [], rest: [] };
     return { kind: 'unknown', why: russian ? 'Здесь об этом ничего не сказано.' : 'Nothing here says so.', rest: [] };
   }
   if (a.summary && a.alone) return { kind: 'unknown', why: a.summary, rest: [], ...(a.about ? { tell: a.about } : {}), ...(a.birthdayOf ? { birthdayOf: a.birthdayOf } : {}) };
@@ -1081,12 +1094,12 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
   const backing = a.summary ? a.top.slice(0, a.backed ?? a.top.length) : [];
   if (own && (!a.summary || (!a.whole && offTopic(q, look, backing)))) {
     const rest = all.filter((entry) => entry !== own);
-    return { kind: 'answer', say: `${before(own)}${phrase(own, russian)}`, ...other(own), from: fromOf(own.kind), lines: [], rest: show(rest), ...(a.summary ? { full: a.summary } : {}) };
+    return { kind: 'answer', say: `${before(own)}${phrase(own, russian)}`, ...other(own), from: fromOf(own), lines: [], rest: show(rest), ...(a.summary ? { full: a.summary } : {}) };
   }
   if (a.summary) {
     const say = timesIn(given, life.today).times.length > 1 ? a.summary : shortened(a.summary, q, russian); // each time its sentence
     const first = backing[0];
-    const from: From = first && quotes(a.summary, first) ? fromOf(first.kind) : 'counted';
+    const from: From = first && quotes(a.summary, first) ? fromOf(first) : 'counted';
     const lines = backing.slice(0, 3);
     return { kind: 'answer', say, from, lines: show(lines), rest: show(all.filter((entry) => !lines.includes(entry))), ...(say !== a.summary ? { full: a.summary } : {}), ...(a.time ? { see: a.time } : {}) };
   }
@@ -1103,9 +1116,15 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
     const until = step?.text.startsWith('Left ') ? `${step.day.slice(0, 7)}-99` : (step?.day ?? ''); // LinkedIn says only in which month I left
     const mine = (step && !OWN.has(step.kind) ? around.find((entry) => entry.day < until) : undefined) ?? around[0]; // a reason is from before
     if (!mine) return nothing();
+    // a line that is only from around then is no reason: it has to tell of leaving, or of the thing asked about
+    const quitting = !!step && !OWN.has(step.kind) && LEAVING.test(given);
+    if (quitting && !step!.text.startsWith('Left ')) { // the last line of leaving there, if there is one
+      return nothing();
+    }
+    if (quitting && mine !== step && !REASON.test(mine.text)) return nothing();
     if (mine) {
       const lines = a.top.filter((entry) => entry !== mine && !NEVER_LEAD.has(entry.kind)).slice(0, 2);
-      return { kind: 'answer', say: phrase(mine, russian), from: fromOf(mine.kind), lines: show(lines), rest: show(all.filter((entry) => entry !== mine && !lines.includes(entry))) };
+      return { kind: 'answer', say: phrase(mine, russian), from: fromOf(mine), lines: show(lines), rest: show(all.filter((entry) => entry !== mine && !lines.includes(entry))) };
     }
   }
   // "when did I watch Pachinko" is not answered by the day I read the book
@@ -1123,5 +1142,5 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
   const none = noThen(top, then, q, given, life, russian);
   if (none) return { ...nothing(), why: none, sure: true, otherTime: true } as Reply;
   const lines = a.top.filter((entry) => entry !== top).slice(0, 2);
-  return { kind: 'answer', say: `${before(top)}${phrase(top, russian)}`, ...other(top), from: fromOf(top.kind), lines: show(lines), rest: show(all.filter((entry) => entry !== top && !lines.includes(entry))) };
+  return { kind: 'answer', say: `${before(top)}${phrase(top, russian)}`, ...other(top), from: fromOf(top), lines: show(lines), rest: show(all.filter((entry) => entry !== top && !lines.includes(entry))) };
 }

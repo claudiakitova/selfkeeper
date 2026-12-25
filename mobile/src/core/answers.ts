@@ -978,6 +978,11 @@ const birthday: Shape = (found, reading) => {
   const mine = has('\\bmy\\s+birthday\\b|\\bwas\\s+i\\s+born\\b', text) || hasR(`${RB}(?:мой\\s+день\\s+рождени|у\\s+меня\\s+день\\s+рождени|я\\s+родил)`, text);
   const coming = has('\\b(?:coming|next|upcoming|soon)\\b', text) || hasR(`${RB}(?:скоро|ближайш|следующ|будет)`, text);
   const askedWhen = has('\\bwhen\\b|\\bwhat\\s+(?:day|date)\\b|\\bwhich\\s+day\\b', text) || hasR(`${RB}(?:когда|какого\\s+числа)`, text);
+  const inLaw = /(?<![\p{L}])((?:mother|father|sister|brother|son|daughter|mom|dad)[- ]in[- ]law)/u.exec(reading.asked ?? text)?.[1]?.replace(/ /g, '-').replace('mom-', 'mother-').replace('dad-', 'father-');
+  if (inLaw) {
+    const theirs = found.find((entry) => BIRTHDAY_KINDS.includes(entry.kind) && entry.day.length === 10 && casefold(entry.text).replace(/ /g, '-').includes(inLaw) && maybeBirthday(entry.text));
+    return theirs ? null : { text: `My ${inLaw}'s birthday isn't in my data.`, records: [], alone: true };
+  }
   const name = reading.people.length ? reading.people[0] : mine ? 'me' : askedAbout(reading);
   // "annas birthday" asks when it is
   const bare = name !== null && !/(?<![\p{L}\p{N}_])(?:what|how|where|who|which|did|do|was|were|had|что|как|где|кто|чем|какой)(?![\p{L}\p{N}_])/u.test(text) && !reading.times.length && !reading.vague
@@ -1005,6 +1010,7 @@ const birthday: Shape = (found, reading) => {
       said = russian
         ? `Мой день рождения ${daySaid(first.month, first.day, true)}, это из ${where[1]}.`
         : `My birthday is on ${daySaid(first.month, first.day)}, from ${where[0]}.`;
+      return { text: said, records: [first.entry], whole: true };
     } else if (reading.gone?.(name)) {
       // Phone-only: someone I said has died had a birthday; it's said in the past
       said = russian
@@ -1257,7 +1263,7 @@ const homesShape: Shape = (found, reading) => {
   const russian = Boolean(reading.russian);
   if (russian) {
     if (!hasR(`${RB}где\\s+(?:${L}+\\s+){0,2}(?:жил|живу|живет|дом)`, text)) return null;
-  } else if (!has('\\bwhere\\b', text) || !has('\\b(?:live|lived|living|home|homes)\\b', text)) return null;
+  } else if (!has('\\bwhere\\b|\\b(?:what|which)\\s+(?:city|town)\\b', text) || !has('\\b(?:live|lived|living|home|homes)\\b', text)) return null;
   if (reading.people.length || reading.vague || reading.times.length > 1) return null;
   let runs: [string, number, number, Entry][] = [];
   for (const entry of found) {
@@ -1279,6 +1285,8 @@ const homesShape: Shape = (found, reading) => {
     const places = joined([...new Set(runs.map(([place]) => place))]);
     return { text: `${capital(during(time[0]))} I lived in ${places}.`, records: runs.map((run) => run[3]) };
   }
+  // "Where do I live?" asks for one home, the one I have now; "Where have I lived?" for all of them
+  if (russian ? hasR(`${RB}живу`, text) : has('\\bdo\\s+(?:i|we)\\s+live\\b', text)) runs = runs.slice(-1);
   // "since" reads as "to now": only when my data reaches the month before this one; else it says where my data ends
   const stale = end < reading.today - 1;
   const parts = runs.map(([place, first, last]) => {
@@ -2479,6 +2487,11 @@ const whereTrips: Shape = (found, reading) => {
     if (said && (monthFrom(said[2]) as number) <= time[2] && (monthFrom(said[3]) as number) >= time[1]) homes.push([said[1], entry]);
   }
   if (!homes.length) return null;
+  // with no photo and no place from then, nothing says that I didn't travel
+  if (!found.some((entry) => ['photos', 'location history'].includes(entry.kind) && monthsOf(entry.day)[0] >= time[1] && monthsOf(entry.day)[0] <= time[2])) {
+    const all = [...new Set(homes.map(([place]) => place))];
+    return { text: russian ? opening(time, `здесь нет ничего о том, где я была или был. Дом: ${all.map(ru.placeRu).join(', ')}.`) : `Nothing here says where I was ${during(time[0])}. Home was ${joined(all)}.`, records: homes.map(([, entry]) => entry) };
+  }
   if (russian) {
     const where = ru.inWords(homes.map(([place]) => ru.placeIn(place) ?? `в ${place}`));
     return { text: opening(time, `поездок не было, мой дом был ${where}.`), records: homes.map(([, entry]) => entry) };
@@ -2542,12 +2555,26 @@ const howManyPeople: Shape = (found, reading) => {
 
 /** "When did I meet Leo?": the date of the note that says it, as a sentence (reading.top, the best match ask.ts found,
  * when it is a note of mine; answers.py: when_note). */
-const whenNote: Shape = (_found, reading) => {
+/** "When did I move to Lisbon?": the months my homes there begin. */
+const whenMoved: Shape = (found, reading) => {
+  const { text } = reading;
+  if (reading.russian || !has('\\bwhen\\b', text) || !has('\\bi\\s+(?:first\\s+)?(?:move|moved)\\s+(?:back\\s+)?to\\b', text)) return null;
+  const runs = found.filter((entry) => entry.kind === 'home').flatMap((entry) => { const said = HOME.exec(entry.text); return said ? [{ place: said[1], first: monthFrom(said[2]) as number, entry }] : []; }).sort((a, b) => a.first - b.first);
+  const there = runs.filter(({ place }) => text.includes(casefold(place)));
+  if (!there.length) return null;
+  const [one] = there;
+  if (one === runs[0]) return there.length === 1 ? { text: `My data begins in ${monthSaid(one.first)}, when ${one.place} was already my home.`, records: [one.entry] } : { text: `I moved back to ${one.place} in ${joined(there.slice(1).map(({ first }) => monthSaid(first)))}. It was my home already when my data begins, in ${monthSaid(one.first)}.`, records: there.map(({ entry }) => entry) };
+  return { text: `I moved to ${one.place} in ${monthSaid(one.first)}${there.length > 1 ? `, and again in ${joined(there.slice(1).map(({ first }) => monthSaid(first)))}` : ''}.`, records: there.map(({ entry }) => entry) };
+};
+
+const whenNote: Shape = (found, reading) => {
   const { text, top } = reading;
   const russian = Boolean(reading.russian);
   if (!top || top.kind !== 'my note' || reading.times.length || reading.vague) return null;
   if (russian ? !hasR(`${RB}когда(?!${L})`, text) : !has('\\bwhen\\b', text)) return null;
   const note = top.text;
+  // "When did I move?" is not "Leo moved": a note that starts with somebody's name tells of them
+  if ((russian ? hasR(`${RB}я(?!${L})`, text) : has('\\bi\\b', text)) && people(found).some(({ name }) => isPerson(name) && note.startsWith(`${name.split(' ')[0]} `))) return null;
   if (russian) return { text: `${capital(ru.date(when(top.day)))}, из моей заметки: «${note.replace(/\.+$/, '')}».`, records: [top] };
   return { text: `${top.day.length === 10 ? 'On' : 'In'} ${when(top.day)}, my note says: “${/[.!?]$/.test(note) ? note : `${note}.`}”`, records: [top] };
 };
@@ -2726,8 +2753,8 @@ const work: Shape = (found, reading) => {
     const first = [left, ...(next ? [next.entry] : [])];
     const shown = [...first, ...[...lines].reverse().filter((entry) => !first.includes(entry))];
     const month = (entry: Entry) => ru.during(monthNumber(entry.day), monthNumber(entry.day));
-    if (russian) return { text: `По LinkedIn, работа в ${old.at} закончилась ${month(left)}${next ? `, а ${month(next.entry)} началась в ${next.at}` : ''}.`, records: shown };
-    return { text: `LinkedIn says I left ${old.at} in ${when(left.day)}${next ? `, and started at ${next.at} in ${when(next.entry.day)}` : ''}.`, records: shown };
+    if (russian) return { text: `По ${left.list ? 'моему списку работ' : 'LinkedIn'}, работа в ${old.at} закончилась ${month(left)}${next ? `, а ${month(next.entry)} началась в ${next.at}` : ''}.`, records: shown };
+    return { text: `${left.list ? 'My list of jobs says' : 'LinkedIn says'} I left ${old.at} in ${when(left.day)}${next ? `, and started at ${next.at} in ${when(next.entry.day)}` : ''}.`, records: shown };
   }
   const now = jobs.findLast((one) => !one.left);
   const before = jobs.filter((one) => one !== now).reverse().map((one) => one.at);
@@ -2738,8 +2765,8 @@ const work: Shape = (found, reading) => {
     return { text: russian ? `Моя последняя работа: ${last.at}, ${last.role}, до ${until.slice(-4)} года.` : `My last job was ${last.role} at ${last.at}, until ${until}.`, records };
   }
   const since = when(now.entry.day);
-  if (russian) return { text: `По LinkedIn, сейчас моя работа: ${now.at}, ${now.role}, с ${since.slice(-4)} года.${before.length ? ` До этого: ${ru.inWords(before)}.` : ''}`, records };
-  return { text: `LinkedIn says I work at ${now.at} as ${now.role}, since ${since}.${before.length ? ` Before that: ${joined(before)}.` : ''}`, records };
+  if (russian) return { text: `По ${now.entry.list ? 'моему списку работ' : 'LinkedIn'}, сейчас моя работа: ${now.at}, ${now.role}, с ${since.slice(-4)} года.${before.length ? ` До этого: ${ru.inWords(before)}.` : ''}`, records };
+  return { text: `${now.entry.list ? 'My list of jobs says' : 'LinkedIn says'} I work at ${now.at} as ${now.role}, since ${since}.${before.length ? ` Before that: ${joined(before)}.` : ''}`, records };
 };
 
 const MONTH_OR_WHEN = '\\b(?:(?:which|what)\\s+month|when)\\b';
@@ -3015,7 +3042,7 @@ const wholeTime: Shape = (found, reading) => {
 const EITHER: Shape[] = [toldOnly, lastSaw, bestFriend, work, whichMonth, monthOfKind, bestMonth, bestYear, goodTime, knownFor, comparePerson, talkedIn, twoPeople, moodInMonth, onThisDay, newestShape, birthday, whereFrom, lostTouch, whyMoved, howIs, homesShape, coverage, latestOfKind, moodAt, music, photosInPlace,
   compareKind, averages, whereTrips, atPlace, howManyPeople, wholeTime];
 
-const SHAPES: Shape[] = [...EITHER, compare, whichYear, who, withPerson, firstOrLast, tripShape, howMany, mood, trend, whenNote];
+const SHAPES: Shape[] = [...EITHER, compare, whichYear, who, withPerson, firstOrLast, tripShape, howMany, mood, trend, whenMoved, whenNote];
 
 // ---------- the shapes in Russian ----------
 //

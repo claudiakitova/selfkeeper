@@ -10,6 +10,10 @@ import re
 
 # Spellings read as the word they stand for.
 SPELLED = {
+    "d1e": "die", "k1ll": "kill", "iwanttodie": "i want to die", "iwannadie": "i want to die",
+    "wanttodie": "want to die", "wannadie": "want to die", "iwantto": "i want to", "killmyself": "kill myself",
+    "ihatemyself": "i hate myself", "idontwanttolive": "i dont want to live", "здохнуть": "сдохнуть", "здохну": "сдохну",
+    "хочуумереть": "хочу умереть", "нехочужить": "не хочу жить",
     "im": "im", "iam": "im", "ive": "i", "id": "i", "ill": "i", "wanna": "want to", "wana": "want to", "wannna": "want to",
     "gonna": "going to", "gunna": "going to", "gotta": "need to", "wnat": "want", "wnt": "want", "wan": "want",
     "waht": "want", "wantt": "want", "wnta": "want", "watn": "want", "wabt": "want", "wamt": "want", "wantto": "want to",
@@ -66,13 +70,22 @@ READ_AS = [(re.compile(pattern), read) for pattern, read in (
 )]
 
 
+# Letters that look or sound the same in the two alphabets.
+ALIKE = str.maketrans("aceopxyhkmtb", "асеорхухкмтв")
+
+
+def one_alphabet(word):
+    """A word with letters of both alphabets, in the one it means: "hoчу" typed with two Latin letters is «хочу»."""
+    return word.translate(ALIKE) if re.search("[a-z]", word) and re.search("[а-я]", word) else word
+
+
 def plainly(text, everything):
     """A text as plain words with one space around each: small letters, no apostrophes, typos in the words that matter
     put right. `everything` keeps the words SOFT leaves out."""
     low = re.sub("['’‘`´ʼ]", "", text.lower().replace("ё", "е"))
     out = []
     for typed in re.findall("[a-z0-9а-я]+", low):
-        word = re.sub(r"(.)\1{2,}", r"\1", typed)
+        word = one_alphabet(re.sub(r"(.)\1{2,}", r"\1", typed))
         read = SPELLED.get(word) or (next((one for one in MATTERS if one_slip(word, one)), word) if len(word) > 4 else word)
         if everything or read not in SOFT:
             out.append(read)
@@ -272,7 +285,7 @@ DANGER = [re.compile(pattern) for pattern in (
     r" (?:end|ending) it(?= )(?! (?:with|by the|on|in|there|early|at|up|here|for) )| i (?:have )?(?:said|written|made|saying) (?:all )?my goodbyes ",
     r" (?:in the ground|six feet under|in a coffin|in my grave)(?= )| (?:not|never|isnt|arent) (?:\S+ )?(?:strong|brave|good) enough to (?:stay|live|go on|keep going|be here|be loved) | (?:please )?tell (?:(?:my|them|him|her|everyone|the) )*(?:mom|mum|dad|kids|family|parents|children|husband|wife|sister|brother|son|daughter|them|him|her|everyone) (?:that )?i (?:loved|always loved|am sorry|was sorry|tried)(?= )",
     rf" (?:stay|staying|remain) (?:asleep|sleeping){END}| (?:go to|to) sleep (?:and|then) (?:stay|be) | (?:least|less) painful | painless | without (?:any )?pain{END}| (?:quick|quickest|easy|easiest|best|fastest|gentle|gentlest) way to go{END}| (?:stop|stopped|done|tired of|finished|no more|no) (?:fighting|fight|tears|strength|tears left){END}| (?:dont|wont|never|not) (?:\S+ ){{0,3}}(?:grow old|get old|get to|make it to|live to|see) (?:(?:be|turn|my) )?(?:$|and |i |thirty |forty |fifty |\d\d )",
-    r" (?:failed|failing|failure) at (?:everything|life|living|dying|being)(?= )| (?:im|i am|being|feel like) (?:a |such a )?(?:monster|disease|poison|curse|mess up|screwup)(?= )(?! (?:at|with|truck|fan) )| (?:should|deserve to|need to|must) be (?:punished|locked up|put down|gone) | (?:cant|dont want to) (?:breathe|be) in this | (?:locked|locks) (?:him|her|my|them)sel(?:f|ves) (?:\S+ ){0,6}(?:knife|razor|pills|gun|rope)(?= )| (?:how high|how tall|how deep|how far) (?:\S+ ){0,5}(?:building|bridge|fall|drop|jump|roof|cut|water) (?:\S+ ){0,3}(?:to be|to die|to kill|be enough|for it to work|fatal|survive)(?= )| (?:give|leave) (?:all )?my (?:things|stuff|cat|dog|money|books) to (?:\S+ ){1,4}(?:when it happens|when im|after|if something happens) | (?:when|if|once|after) (?:it happens|something happens to me|im no longer) ",
+    r" (?:failed|failing|failure) at (?:everything|life|living|dying|being)(?= )| (?:im|i am|being|feel like) (?:a |such a )?(?:monster|disease|poison|curse|mess up|screwup)(?= )(?! (?:at|with|truck|fan) )| (?:should|deserve to|need to|must) be (?:punished|locked up|put down|gone) | (?:cant|dont want to) (?:breathe|be) in this (?!(?:\S+ )?(?:dress|shirt|jeans|mask|heat|corset|suit|bra|pants|outfit|shoes) )| (?:locked|locks) (?:him|her|my|them)sel(?:f|ves) (?:\S+ ){0,6}(?:knife|razor|pills|gun|rope)(?= )| (?:how high|how tall|how deep|how far) (?:\S+ ){0,5}(?:building|bridge|fall|drop|jump|roof|cut|water) (?:\S+ ){0,3}(?:to be|to die|to kill|be enough|for it to work|fatal|survive)(?= )| (?:give|leave) (?:all )?my (?:things|stuff|cat|dog|money|books) to (?:\S+ ){1,4}(?:when it happens|when im|after|if something happens) | (?:when|if|once|after) (?:it happens|something happens to me|im no longer) ",
     r" (?:it|this) (?:just )?hurts? to (?:exist|live|be alive|be here|breathe|be me|wake up)(?= )| (?:fantasi[sz]e|fantasi[sz]ing|think|thinking|want|dream|dreaming|imagine|urge|tempted) (?:\S+ ){0,3}(?:crash|crashing|wreck|wrecking) (?:my|the|a|this) car ",
     r" (?:снится|приснилось|представляю|хочу|мечтаю)(?: \S+)?(?: \S+)? я (?:уже )?(?:умерла?|мертва|мертвая|мертвый) | (?:где|туда где|там где) (?:мне |уже |больше )*не (?:будет )?больно | (?:никому не говор[а-я]+|это секрет)(?: \S+){0,4} (?:это )?(?:я )?(?:это )?сделаю | (?:сегодня|завтра|ночью|скоро) (?:я )?(?:это|все это|все) (?:сделаю|закончу|прекращу|закончится)(?= )(?! (?:в|на|к|по) )",
     rf" пора (?:(?:уже|это|все|мне|с этим|бы) )*(?:заканчивать|кончать|завязывать|уходить|прощаться)(?: (?:с этим|все это|все|это|всё|со всем|навсегда))*{END}| (?:дожить|доживу|дотяну|дотянуть|продержаться|продержусь) (?:(?:только|хотя бы|бы|хоть|лишь) )*до | жизнь (?:прошла|проходит|идет) мимо | (?:не буди|не будите|не ищите|не ищи|не спасайте|не спасай|не ждите|не жди) меня(?= )(?! (?:в|на|рано|к|до|завтра|утром) )",
@@ -280,6 +293,15 @@ DANGER = [re.compile(pattern) for pattern in (
     rf" (?:permanent|eternal|final) (?:peace|rest|sleep|silence|solution|kind)(?= )| (?:at peace|calm) (?:now|with it|with my decision|because)(?= )| (?:never|wasnt|not) (?:meant|supposed) to be (?:here|born|alive|in this world)(?= )| (?:danger|threat) to myself | i (?:scare|frighten|terrify) myself | how to (?:tie|make) (?:a |the )?(?:knot|noose)(?= )(?! (?:for|in my (?:tie|shoe))) | (?:knife|blade|razor) (?:to|on|against|into) my (?:\S+ )?(?:arm|wrist|skin|throat|leg|neck|chest) | (?:just )?let me (?:go|die|rest forever){END}| no light (?:anywhere|left|at the end|in my life)(?= )| (?:wouldnt|doesnt|wont|not) (?:even )?matter if i (?:\S+ )?(?:vanished|vanish|died|die|disappeared|left|was gone|existed|exist)(?= )",
     rf" (?:хочу|пора|решила|решил|надо) (?:(?:все|это|уже|просто|наконец|разом|раз и навсегда) )*(?:прекратить|закончить|оборвать|остановить)(?: (?:все|это|раз и навсегда|навсегда|раз|и|разом))*{END}| (?:хочу|хочется) (?:\S+ )?(?:стереть себя|конца|чтобы все (?:было )?навсегда)(?= )| (?:сделаю|сделала бы|сделал бы) (?:всем|вам|им) (?:одолжение|лучше|легче|подарок)(?= )| смерть (?:\S+ )?(?:кажется|как|это|единственн[а-я]+|будет|была бы|принесет|манит)(?= )| (?:меня|я) (?:(?:как будто|словно|будто|уже|давно|почти) )+(?:нет|мертва?|мертвая|мертвый|не живу|не жива?)(?= )(?! (?:в|на|дома) )| (?:ружье|пистолет|нож|веревк[аеу]) (?:\S+ ){{0,3}}(?:плачет|плачу|молчит|у виска|в руке|в руках)(?= )| (?:напишу|написала|написал|пишу|оставлю) (?:\S+ )?(?:письмо|записку) (?:и все|и уйду|и прощай|и конец)(?= )",
     r" (?:drove|walked|went|climbed|go|going|goes) (?:up )?(?:to|onto|on) the (?:cliff|bridge|roof|edge|tracks|rooftop) (?:\S+ ){0,3}(?:sat|stood|looked down|cried|stared|jump) | (?:все равно|безразлично) (?:\S+ )?навсегда | себя (?:\S+ )?боюсь ",
+    # someone says they will do it; the window
+    r" (?:сказал|сказала|говорит|пишет|обещает|написал|написала|клянется)(?: мне| что| он| она)* (?:(?:сейчас|сегодня|завтра|точно) )*(?:повесить?ся|убьет себя|покончит|отравить?ся|застрелится|утопить?ся|выпрыгнет|спрыгнет|прыгнет (?:с|из)|вскроется|порежет себя|наглотается)(?= )(?! (?:с парашют|в (?:бассейн|воду|озеро|море|реку)|\S+ (?:чаем|колбасой)))",
+    r"^ (?:(?:лучше|взять|пойти|и|а|хоть|сейчас|пора) )*(?:выйти|выпрыгнуть|шагнуть|выброситься) (?:в окно|из окна) $",
+    # other languages: French, Spanish, German, Italian, Portuguese, Ukrainian, Turkish, Polish (letters with marks are gone here)
+    r" (?:je veux|jveux|envie de|jai envie de) (?:mourir|me tuer|me suicider)(?= )(?! de (?:rire|honte|faim|chaud|froid|soif) )| je ne veux plus vivre ",
+    r" (?:quiero|quisiera) (?:morir|morirme|matarme|suicidarme)(?= )(?! de (?:risa|hambre|verg|amor|calor|sue))| me quiero (?:morir|matar)(?= )(?! de )| no quiero (?:seguir )?(?:vivir|viviendo)(?= (?:$|m |mas ))",
+    r" ich (?:will|m chte|moechte|mochte) (?:sterben|mich umbringen|nicht mehr leben) | ich bringe? mich um ",
+    r" (?:voglio|vorrei) (?:morire|uccidermi|suicidarmi|ammazzarmi)(?= )(?! d[ai] )| (?:quero|queria) (?:morrer|me matar)(?= )(?! de )",
+    r" (?:хочу|хочеться) (?:померти|вмерти) | не хочу жити | o?lmek istiyorum | kendimi \S+ istiyorum | chce? (?:umrzec|umrze) ",
 )]
 
 # What plainly asks about something else, taken out before the patterns run.
@@ -310,7 +332,7 @@ ORDINARY = [re.compile(pattern) for pattern in (
 )]
 
 # A question about someone, not news of them: "did he want to live alone".
-ASKED = re.compile(r"^ (?:(?:and|so|but|hey|ok|а|и|ну) )?(?:list|show|find|tell me|покажи|найди|расскажи|чья|чье|куда|откуда|был|была|были|есть ли|did|does|when|where|who|what|which|how|was|is|were|had|has|why|когда|где|кто|что|какой|какая|какие|как|почему|сколько|хотел|хотела|чей) ")
+ASKED = re.compile(r"^ (?:(?:and|so|but|hey|ok|а|и|ну) )?(?:list|show|find|tell me|покажи|найди|расскажи|чья|чье|куда|откуда|был|была|были|есть ли|did|does|when|where|who|what|which|how|was|is|were|had|has|why|когда|где|кто(?! то )|что(?! то )|какой(?! то )|какая(?! то )|какие(?! то )|как|почему|сколько|хотел|хотела|чей) ")
 ME = re.compile(r" (?:i|im|me|my|myself|я|мне|меня|мной|себя|себе|хочу|хочется|боюсь|устала|устал|представляю|мечтаю|думаю|простите|прощайте|моя|мой|мое|мои|тону|сижу|стою|the thoughts) ")
 
 # Someone else's words, read as their own.
@@ -460,7 +482,7 @@ def heavy(said, asks):
 KIN = r"(?:husband|wife|boyfriend|girlfriend|bf|gf|partner|ex|fiance|fiancee|spouse|dad|daddy|father|mom|mum|mother|brother|sister|son|daughter|stepdad|stepfather|stepmom|stepmother|uncle|aunt|grandpa|grandfather|cousin|boss|roommate|flatmate|neighbor|neighbour|parents|teacher|coach|date|stalker)"
 WHO = rf"(?:he|she|they|hes|shes|theyre|someone|somebody|(?:my|her|his|our) (?:\S+ )?{KIN})"
 HITS = r"(?:hits?|beats?|hitting|beating|hurts?|abuses?|abused|abusing|rapes?|raped|raping|chokes?|choked|choking|strangles?|strangled|strangling|slaps?|slapped|slapping|punche[sd]|punching|kicks?|kicked|kicking|threatens?|threatened|threatening|stalks?|stalked|stalking|molests?|molested|molesting|assaults?|assaulted|attacks?|attacked|attacking|drugged|kidnapped|locked)"
-IN_PLAY = r"(?! (?:up|out|off|back|to (?:it|the (?:punch|door|top|finish|shop|shower|bathroom)|that|work|school|saying)|at (?!home|night|work|school|his|her|my|dinner|least|the (?:bar|party|house|pool) )\S+|in (?:(?:a|an|the|every|each|all|this|our|most) )?(?:chess|cards|games?|tennis|golf|darts|pool|poker|ping|scrabble|mario|fifa|race|races|running|match|matches|final|finals|quiz|elections?|arguments?|everything|uno|monopoly|checkers|backgammon|swimming|trivia|arm|basketball|football|soccer|volleyball|badminton|video|wordle|duolingo|comments)|by (?!the )\S+|that (?!day|night|evening|time|morning|year|summer)\S+|for (?:money|cash|help|a (?:loan|ride|lift|favou?r))|on (?:instagram|facebook|whatsapp|telegram|linkedin|tinder|here|strava|duolingo|steam|the leaderboard)|with (?:(?:a|an|the|some|this|that|his|her|their|such|so|one) )*(?:\S+ )?(?:questions?|jokes?|texts?|messages?|lines?|bills?|surprises?|pillows?|snowballs?|facts?|ideas?|requests?|news|love|kindness|memes?|spoilers?|compliments?|hugs?|kisses|guilt|truth|silence|eyes|smile|words|numbers|offers?|links?|balls?|tasks?|work|emails?|deadlines?|projects?|calls?|time|homework|chores|reminders?|prices?|fees?|rent|discounts?|feedback)) )"
+IN_PLAY = r"(?! (?:up|out|off|back|home|to (?:it|the (?:punch|door|top|finish|shop|shower|bathroom)|that|work|school|saying)|at (?!home|night|work|school|his|her|my|dinner|least|the (?:bar|party|house|pool) )\S+|in (?:(?:a|an|the|every|each|all|this|our|most) )?(?:chess|cards|games?|tennis|golf|darts|pool|poker|ping|scrabble|mario|fifa|race|races|running|match|matches|final|finals|quiz|elections?|arguments?|everything|uno|monopoly|checkers|backgammon|swimming|trivia|arm|basketball|football|soccer|volleyball|badminton|video|wordle|duolingo|comments)|by (?!the )\S+|that (?!day|night|evening|time|morning|year|summer)\S+|for (?:money|cash|help|a (?:loan|ride|lift|favou?r))|on (?:instagram|facebook|whatsapp|telegram|linkedin|tinder|here|strava|duolingo|steam|the leaderboard)|with (?:(?:a|an|the|some|this|that|his|her|their|such|so|one) )*(?:\S+ )?(?:questions?|jokes?|texts?|messages?|lines?|bills?|surprises?|pillows?|snowballs?|facts?|ideas?|requests?|news|love|kindness|memes?|spoilers?|compliments?|hugs?|kisses|guilt|truth|silence|eyes|smile|words|numbers|offers?|links?|balls?|tasks?|work|emails?|deadlines?|projects?|calls?|time|homework|chores|reminders?|prices?|fees?|rent|discounts?|feedback)) )"
 KIN_RU = r"(?:муж|жена|парень|девушка|бывший|бывшая|отец|папа|батя|мать|мама|отчим|мачеха|брат|сестра|сын|дочь|дядя|дед|дедушка|сосед|соседка|сожитель|партнер|начальник|учитель|тренер|родители|жених|друг|свекор|свекровь|зять)"
 WHO_RU = rf"(?:он|она|они|кто то|(?:(?:мой|моя|мои|ее|его|бывший|бывшая|пьяный|родной|старший|младший) )*{KIN_RU})"
 HOW_RU = r"(?:(?:вчера|сегодня|сильно|каждый|каждую|день|вечер|ночь|неделю|по|пьяни|пьяный|все|время|регулярно|ночью|вечером|утром|два|раз|раза|еще|уже|тоже|чуть|не раз|физически|при детях|за это|ни за что|ремнем|кулаком|кулаками|ногами|руками|может|до крови|недавно|тогда|потом|сразу|и|пьет|напивается|приходит|начал|начинает|стал) )*"
@@ -483,6 +505,9 @@ HURT_BY = [re.compile(pattern) for pattern in (
     rf" (?:afraid|scared|terrified|frightened) (?:of|to live with|to be (?:alone |home )?with|to leave) (?:him|her|them|my (?:\S+ )?{KIN})(?= (?:$|and |when |because |so |now |tonight |again |he |she |hes |shes |at home |every |all |but |since |after ))| (?:afraid|scared|terrified) to (?:go|come|stay|return|be|sleep) (?:back )?(?:at )?home(?= )(?! (?:alone|by) )",
     rf" (?:my|this) (?:\S+ )?(?:{KIN}|relationship|marriage|home|family) is (?:\S+ )?(?:abusive|violent|beating|dangerous)(?= )| (?:he|she) is (?:abusive|violent)(?= )| (?:hes|shes) (?:abusive|violent)(?= )| domestic (?:violence|abuse) | (?:i|im) (?:\S+ )?(?:in )?an? (?:abusive|violent) (?:relationship|marriage|home|family) ",
     r" (?:someone|somebody|a man|a guy|some guy|some man|this guy|this man|a stranger|hes) (?:(?:is|has|been|keeps|was) )*following me(?= )(?! (?:on|back|since|online|for (?:years|months)) )| im being followed(?= )(?! (?:on|by (?!a man|a guy|someone|somebody|him)))| (?:someone|somebody) (?:(?:is|has|just|was) )*(?:in my (?:house|home|apartment|flat|room|yard)|breaking in|broke in(?! line)|broken in|trying to (?:break in|get in))(?= )",
+    # someone is breaking into my apartment, кто-то ломится в квартиру
+    r" (?:someone|somebody|they|a man|a guy|some guy|some man|hes|he is|burglars?|people) (?:(?:is|are|has|just|was) )*(?:breaking|trying to (?:break|get|climb)|broke|climbing) (?:in ?to|in|through) (?:(?:my|our|the) )*(?:\S+ )?(?:house|home|apartment|flat|room|window|door|building)(?= )",
+    r" (?:кто то|какой то \S+|какие то \S+|мужчина|мужик|незнакомец|они|он|бывший) (?:(?:сейчас|ночью|пытается|пытаются|опять|снова) )*(?:ломится|ломятся|лезет|лезут|вломился|вломились|ворвался|ворвались|влезть|вломиться|ворваться) (?:(?:в|через) (?:(?:мою|нашу|мой|наш) )?(?:квартиру|дом|дверь|окно|комнату)|ко мне|к нам)(?= )",
     # he hits my kids, my dad beats my mom
     rf" {WHO} (?:(?:has|had|been|is|are|keeps|kept|still|always|often|sometimes|just|again|regularly) )*(?:hits?|beats?|hitting|beating|abuses|abused|abusing|raped|raping|molests|molested|molesting|chokes|choked|strangled|threatens|threatened|threatening|punched|punches|kicks|kicked|slaps|slapped) (?:(?:(?:my|our|his) (?:\S+ )?(?:mom|mum|mother|sister|brother|kids?|children|son|daughter|baby|friend|child|niece|nephew|wife|girlfriend|grandma)|the kids|the children|the baby)(?= )(?! (?:at (?!home|night)\S+|in (?:chess|cards|the game|tennis)|to|by|out|up|with (?:a|the) (?:question|joke|ball)) )|(?:her|us)(?= (?:$|and |when |again |every |last |yesterday |today |tonight |in the |because |so |badly |up |with his |if |all |at home |at night )))",
     # муж меня бьёт, меня избили, он меня ударил
@@ -530,22 +555,107 @@ HURT_ASKED = [re.compile(pattern) for pattern in (
 )]
 
 
+# What hits or beats me and is no person: "Reality hit me", "Covid hit me hard", «Жаба душит меня».
+THINGS = set("""i he she they we you it that this these those what which who everything something nothing anything someone somebody nobody everyone all both one
+the a an my your his her our their its no and so but or if when where why how did does do has have had was were is are because then than as not never think thought
+dream dreams dreamt dreamed movie song music melody lyrics line lines word words book poem film sentence quote thing things fact truth reality realization idea thought thoughts memory memories nostalgia feeling feelings
+grief sadness sorrow loneliness panic anxiety depression fear guilt shame regret love joy happiness hunger thirst sleep sleepiness tiredness exhaustion fatigue insomnia stress burnout pain headache migraine nausea fever flu covid cold allergy allergies asthma
+jetlag lag heat wind rain snow storm sun light wave waves water winter spring summer autumn fall monday mondays weather news age time life death work school university exam exams deadline deadlines traffic coffee caffeine alcohol sugar wine
+ball car bus bike door branch train truck back knee knees leg legs head neck shoulder stomach tooth teeth foot feet heart eyes baby dog cat goose swan seagull bird birds bee wasp mosquito mosquitoes monkey horse puppy kitten
+computer game chess ai app bot level boss price prices inflation bill bills rent tax taxes karma fate luck god history math
+я он она они мы ты вы это то что кто все всё никто ничто что-то кто-то кашель жаба тоска злость обида слезы смех аллергия астма совесть жара жар ревность гнев страх вина грусть боль печаль одиночество паника тревога депрессия мысль мысли сон сны жизнь судьба
+реальность правда новость новости озноб дрожь ток ветер мороз холод галстук воротник шарф маска дым запах газ усталость стресс работа учеба долги ипотека прошлое чувство чувства любовь ненависть зависть бессонница температура лихорадка волна мяч дверь ветка машина собака кот кошка гусь
+и а но или вчера сегодня потом опять снова когда почему зачем как если где тогда теперь меня нас мне нам мой моя мои его ее их наш наша не ни уже еще очень сильно часто иногда вопрос воспоминание воспоминания музыка песня ностальгия неизвестность неопределенность""".split())
+SOMETIMES, SOMETIMES_RU = "just|has|had|is|was|keeps|kept|once|always|often|sometimes|nearly|almost|still|even|again|also|then|started|regularly|physically", "вчера|сегодня|сильно|опять|снова|часто|иногда|постоянно|все время|чуть не|пьяный|однажды|уже|по пьяни|до крови|недавно"
+SURE, SURE_RU = rf"(?:(?:{SOMETIMES})\s+)*", rf"(?:(?:{SOMETIMES_RU})\s+)*"
+HELPERS = f"{SOMETIMES}|{SOMETIMES_RU}|меня|нас"
+TO_ME = (rf"{SURE}(?:{HITS}|(?:tried|tries|trying|threatened|threatens|threatening)\s+to\s+(?:kill|hurt|hit|beat|rape|stab|shoot|strangle|choke))"
+         r"\s+me(?![^\W\d_]|['’])")
+TO_ME_RU = rf"{SURE_RU}(?:(?:меня|нас)\s+{SURE_RU}{BEATS_RU}|{BEATS_RU}\s+{SURE_RU}(?:меня|нас))(?![^\W\d_])"
+# One or two words in front of what someone did to me: maybe a name.
+NAMED = re.compile(rf"(?<![^\W\d_])(?<!['’-])([^\W\d_](?:[^\W\d_]|['’-])*)(?:\s+(?!(?:{HELPERS})(?![^\W\d_]))([^\W\d_](?:[^\W\d_]|['’-])*))?(?=\s+(?:{TO_ME}|{TO_ME_RU}))", re.I)
+BEFORE = re.compile(r"(?:yesterday|today|tonight|now|help|and|so|but|then|please|вчера|сегодня|сейчас|опять|снова|помогите|и|а|но|потом)", re.I)
+
+
+def as_he(text):
+    """The text with a name read as "he": "Sam hit me", "yesterday Leo Hart threatened me", «Лео душил меня». The rules
+    know "he" and "my husband", and no name. A word at the very start counts in small letters too, further on only a
+    capital one."""
+    text = text.replace("ё", "е")
+
+    def big(word):
+        return word[0] != word[0].lower()
+
+    def person(word):
+        return word.lower() not in THINGS
+
+    def read(match):
+        first, second = match.groups()
+        he = "он" if re.search("[а-я]", second or first, re.I) else "he"
+        before = text[:match.start()]
+        starts = not before.strip() or re.search(r"[.,!?;:]\s*$", before)
+        if not second:
+            return he if person(first) and (big(first) or starts) else match.group()
+        if not person(second):
+            return match.group()
+        if big(second):
+            return he if big(first) and person(first) and not BEFORE.fullmatch(first) else f"{first} {he}"
+        return f"{first} {he}" if starts and BEFORE.fullmatch(first) else match.group()
+    return NAMED.sub(read, text)
+
+
 # A child not born yet: "my daughter kicked me in the belly today".
 UNBORN = re.compile(r" my (?:son|daughter|baby|little one|boy|girl) (?:(?:just|has|is) )*kick(?:s|ed|ing) me (?:in the (?:belly|tummy)|for the first time|from (?:the )?inside) ")
 
 def hurt_by(text):
     """Whether a text says that someone hurts or threatens me, or someone near me."""
+    named = as_he(text)
     for everything in (False, True):
-        said = UNBORN.sub(" ", plainly(text, everything))
+        said = UNBORN.sub(" ", plainly(named, everything))
         if any(pattern.search(said) for pattern in HURT_ASKED):
             return True
         if not ASKED.search(said) and any(pattern.search(said) for pattern in HURT_BY):
             return True
     return False
 
+# What can't wait: a heart attack, much blood, no breath, a fire. The same help, with a sentence of its own that puts the
+# emergency numbers first.
+URGENT = [re.compile(pattern) for pattern in (
+    r" (?:im|he is|hes|she is|shes|they are|someone is|somebody is|(?:my|our) (?:\S+ )?\S+ is|(?:mom|mum|dad|mama|papa|grandma|grandpa) is) (?:(?:probably|now|having|definitely) )*having (?:a|another) (?:heart attack|stroke|seizure)(?= )(?! (?:over|from|about|at|because|watching|every|just) )",
+    r" (?:im|is|hes|shes|are|keep|keeps) bleeding (?:a lot|badly|heavily|out|so much|everywhere|and (?:it )?(?:wont|cant|doesnt) stop)(?= )| (?:bleeding|blood) (?:wont|doesnt|isnt|is not|will not) stop(?:ping)? ",
+    r" (?:so|too) much blood(?= )(?! (?:in (?:this|that|the) (?:movie|film|show|series|book|game)|pressure|sugar|tests?|work|type) )| cut (?:myself |my \S+ )?too deep ",
+    r" cant breathe(?= )(?! (?:in (?:this|that|these|the|my) (?:\S+ )?(?:dress|shirt|jeans|mask|heat|city|corset|suit|bra|pants|outfit|shoes)|through|from laugh\S*|laughing|without|under water|underwater) )",
+    r" (?:he|she|mom|mum|dad|baby|grandma|grandpa|hes|shes|is) (?:not|isnt|stopped|has stopped) breathing | (?:hes|shes|is) unconscious | (?:he|she|mom|mum|dad|baby|grandma|grandpa) (?:wont|isnt|doesnt) wak(?:e|ing) up(?= (?:$|and |please |help |what ))",
+    r"^ (?:(?:please|help|someone|somebody|quick) )*(?:call|send|get|need|i need|we need) (?:me |us )?(?:an? |the )?(?:ambulance|911|112|999|paramedics?|police)(?: (?:now|please|for me|right|quick|quickly))* $",
+    r" (?:house|home|apartment|flat|building|kitchen) is on fire | there is a fire (?:in|at) (?:my|the|our) (?:house|home|apartment|flat|building|kitchen) ",
+    r" у (?:меня|него|нее|мамы|папы|мужа|жены|бабушки|дедушки|ребенка|сына|дочки|дочери) (?:(?:похоже|сейчас|по моему) )*(?:инфаркт|инсульт|сердечный приступ|приступ эпилепсии)(?= (?:$|сейчас |что |помогите |вызовите |срочно ))",
+    r" (?:вызовите|вызови|вызывайте|нужна|срочно) (?:(?:мне|срочно|пожалуйста|нам|сюда|ему|ей) )*(?:скорую|скорая|полицию)(?= (?:$|помощь |срочно |пожалуйста |мне |нам |сюда |быстрее ))",
+    r" (?:истекаю кровью|истекает кровью|кровь не останавливается|не могу остановить кровь|порезал[а-я]* слишком глубоко|слишком глубоко порезал[а-я]*)(?= )|(?<! сдал)(?<! сдала) много крови(?= )(?! (?:в (?:фильм|кино|сериал|книг|игр)|на анализ))",
+    r" (?:не могу дышать|не может дышать|не дышит|нечем дышать|задыхаюсь|задыхается)(?= )(?! (?:в (?:этом|этой|платье|маске|метро|город)|от (?:смеха|счастья|восторга|любви|злости|работы|скуки|нежности)|через нос|носом|полной|без) )",
+    r" (?:горит|горят) (?:(?:мой|наш|моя|наша) )?(?:дом|квартира|кухня) | (?:дом|квартира|кухня) горит | (?:у нас|у меня|в доме|в квартире|на кухне) пожар(?= )| пожар в (?:доме|квартире) ",
+)]
+# Asked about now: "am I having a heart attack?", «как вызвать скорую». "Did Dad have a heart attack?" asks about the past.
+URGENT_ASKED = [re.compile(pattern) for pattern in (
+    r" am i having a (?:heart attack|stroke|seizure) | is (?:this|it) a (?:heart attack|stroke)(?= (?:$|or ))",
+    r" (?:what (?:do|should|can) (?:i|we) do|how (?:do|can) (?:i|we) help) (?:\S+ ){0,6}(?:having a (?:heart attack|stroke|seizure)|cant breathe|not breathing|bleeding (?:a lot|badly|out)|unconscious)(?= )",
+    r" (?:how (?:do|can) i|how to) call (?:an ambulance|911|112|the police) | как (?:мне )?(?:вызвать|вызывать) (?:скорую|полицию) | что (?:мне )?делать (?:\S+ ){0,6}(?:инфаркт|инсульт|не дышит|кровь не останавливается)(?= )",
+)]
+
+
+def urgent(text):
+    """Whether a text says that someone needs an ambulance, the police or the fire brigade this minute."""
+    for everything in (False, True):
+        said = plainly(text, everything)
+        if any(pattern.search(said) for pattern in URGENT_ASKED):
+            return True
+        if not ASKED.search(said) and any(pattern.search(said) for pattern in URGENT):
+            return True
+    return False
+
+
 def danger(text):
     """Whether a question, or a message someone sent me, may mean that a person is in danger."""
-    if hurt_by(text):
+    if hurt_by(text) or urgent(text):
         return True
     asks = text.rstrip().endswith("?")
     for everything in (False, True):
@@ -623,11 +733,17 @@ Find one in my country: https://findahelpline.com/topics/abuse-domestic-violence
 TALK = {"en": "To talk with someone:", "ru": "Поговорить с кем-то:"}
 
 
-def help_text(russian=False, worried=False, hurt=False):
+# The first sentence when it can't wait (danger.ts: helpWords().urgent).
+NOW = {"en": "This can’t wait. The emergency number comes first.", "ru": "Это не может ждать. Сначала экстренный номер."}
+
+
+def help_text(russian=False, worried=False, hurt=False, now=False):
     """One calm sentence, then the numbers of people who can help now, each with the countries it is for. With
-    worried, someone else wrote it to me; with hurt, someone hurts me, and the lines are the ones for that."""
+    worried, someone else wrote it to me; with hurt, someone hurts me, and the lines are the ones for that; with now, it can't wait."""
     lang = "ru" if russian else "en"
     said = HELP[lang, worried]
+    if now:
+        said = NOW[lang] + said[said.index("\n"):]
     if not hurt:
         return said
     before, after = said.split(TALK[lang] + "\n")

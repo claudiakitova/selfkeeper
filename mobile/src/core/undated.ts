@@ -41,7 +41,7 @@ export function saidItems(files: Files, mine: Mine): { item: Undated; when: When
   return out.sort((a, b) => (a.when.from < b.when.from ? -1 : a.when.from > b.when.from ? 1 : a.item.title.localeCompare(b.item.title)));
 }
 
-/** "132 shows and 331 books", or "" when everything has a date. With my words, without the ones I said when. */
+/** "12 shows and 30 books", or "" when everything has a date. With my words, without the ones I said when. */
 export function undatedLine(files: Files, mine: Mine = NOTHING_SAID): string {
   let shows = files.undatedShows.size;
   let books = files.undatedBooks.length;

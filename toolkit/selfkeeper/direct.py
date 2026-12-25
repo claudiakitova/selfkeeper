@@ -84,8 +84,41 @@ SINCE = re.compile(r"^\W*how\s+long\s+(?:(?:has|is)\s+it\s+(?:been\s+)?)?since\s
 ONCE = set("met began left moved started married graduated joined quit became".split())
 
 
-def direct(question):
+# "What day is it?", "What year is it?", "What time is it?", «Какое сегодня число?»: all of them want today.
+WHAT_DAY = re.compile(
+    r"^\W*(?:(?:what|which)\s+(?:day|date|month|year|time)\s+(?:is\s+it|it\s+is)|what(?:['’]?s|\s+is)\s+(?:the|today['’]?s)\s+(?:date|day|month|year|time))"
+    r"(?:\s+(?:now|today|again|please|right))*\W*$", re.I)
+WHAT_DAY_RU = re.compile(
+    r"^[\W\d_]*(?:а\s+)?(?:какое\s+(?:сегодня|сейчас)\s+число|какая\s+сегодня\s+дата|какой\s+(?:сейчас|сегодня|идет|идёт)\s+(?:год|месяц|день)"
+    r"|сколько\s+(?:сейчас\s+)?времени|который\s+час)[\W\d_]*$", re.I)
+# "When did Daniel and I stop writing?" is when we last wrote; "When did I stop writing to Daniel?" too.
+STOPPED = re.compile(
+    r"^\W*when\s+did\s+(.+?)\s+(?:stop|quit)\s+(?:talking|speaking|writing|texting|messaging|chatting)"
+    r"(?:\s+(?:to|with)\s+(?!each\s)(.+?))?(?:\s+(?:to|with)\s+each\s+other)?[\s?.!]*$", re.I)
+STOPPED_RU = re.compile(
+    r"^[\W\d_]*когда\s+(мы(?:\s+с[о]?\s+.+?)?|я)\s+переста(?:ли|ла|л)\s+(?:переписываться|общаться|писать|разговаривать|говорить)"
+    r"(?:\s+друг\s+другу)?(\s+.+?)?[\s?.!]*$", re.I)
+# "What did I even do last year?"
+EVEN = re.compile(r"\b(did|do|have|was|am|were|are)\s+(i|we)\s+even\s+(?=[^\W\d_])", re.I)
+
+
+def direct(asked):
     """The question itself, when it is told inside another sentence; as typed when it isn't."""
+    question = EVEN.sub(r"\1 \2 ", asked, count=1)
+    stopped = STOPPED.search(question)
+    if stopped and (stopped[2] or stopped[1].lower() not in ("i", "we")):  # else with whom isn't said
+        who, whom = stopped[1], stopped[2]
+        if whom and whom.lower() not in ("i", "me"):
+            return f"When did I last write to {whom if who.lower() in ('i', 'we') else who}?"
+        return f"When did {who} last write{' to me' if whom else ''}?"
+    stopped = STOPPED_RU.search(question)
+    if stopped and (stopped[2] or stopped[1].lower() not in ("я", "мы")):
+        rest = stopped[2] or ""
+        return f"Когда я последний раз писала{rest}?" if stopped[1].lower() == "я" else f"Когда {stopped[1]} последний раз переписывались{rest}?"
+    if WHAT_DAY.search(question):
+        return "What day is it today?"
+    if WHAT_DAY_RU.search(question):
+        return "Какой сегодня день?"
     since = SINCE.search(question)
     did = PAST.get(since[2].lower()) if since else None
     if did:

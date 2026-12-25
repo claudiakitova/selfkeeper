@@ -31,6 +31,8 @@ export type Entry = {
   moods?: [day: string, mood: string][];
   /** a chat: the day they wrote when I answered on another day, or null when it isn't known (theirday.ts) */
   wrote?: string | null;
+  /** a job that didn't come from LinkedIn */
+  list?: true;
   /** their words: the day I answered when it was another one */
   replied?: string;
 };
@@ -86,7 +88,7 @@ export function records(files: FileLife, life: Pick<Life, 'trips' | 'months'> & 
   for (const note of notes) add(note.date, 'my note', note.note ? `${note.title}: ${note.note}` : note.title);
   for (const items of files.notes.values()) for (const [day, title, note] of items) add(day, 'my note', note ? `${title}: ${note}` : title);
   for (const items of files.posts.values()) for (const [day, where, text] of items) add(day, `${where} post`, text);
-  for (const items of files.work.values()) for (const [day, text] of items) add(day, 'LinkedIn', text);
+  for (const items of files.work.values()) for (const [day, text] of items) { add(day, 'LinkedIn', text); if (!files.read.has('LinkedIn positions')) out[out.length - 1].list = true; }
   for (const items of files.calendar.values()) for (const [day, title] of items) add(day, 'calendar', title);
   for (const [person, day] of files.born) add(day, 'contact', person + CONTACT);
   for (const items of files.did.values()) for (const [day, kind, what] of items) add(day, kind, kind === 'reminder' ? `Done: ${what}` : what);
@@ -272,7 +274,7 @@ for (const [group, kinds] of [
     ['sleep'],
   ],
   ['walk walked walking steps step active activity exercise ходила ходил хожу шаги шаг шагов прохожу проходила проходил гуляла гулял', ['steps']],
-  ['period месячные цикл', ['period']],
+  ['period periods месячные месячных цикл', ['period']],
   [
     'mood moods feel felt feeling feelings happy happier happiest happiness unhappy sad sadder saddest ' +
       'sadness depressed anxious anxiety stressed stress lonely angry upset calm настроение чувствовала ' +
@@ -284,6 +286,7 @@ for (const [group, kinds] of [
   ['уволился уволилась уволиться уволили', ['LinkedIn']],
   ['photo photos picture pictures фото фотография фотографии фотка снимок снимки', ['photos']],
   ['note notes заметка заметок записала записал', ['my note', 'Keep note']],
+  ['diary journal дневник дневнике дневника', ['diary']],
   ['search searched google googled искала искал гуглила гуглил', ['searches']],
 ] as [string, string[]][]) {
   for (const word of group.split(' ')) HINTS.set(stem(word), kinds);
@@ -1217,7 +1220,7 @@ function personNames(found: Entry[]): Map<string, Set<string>> {
   for (const entry of found) {
     if (entry.kind !== 'person') continue;
     const name = entry.text.split(': first message')[0];
-    if (name.endsWith(' (group)') || name.startsWith('an unknown ')) continue;
+    if (name.endsWith(' (group)') || name.startsWith('an unknown ') || /\S@\S/u.test(name)) continue;
     for (const word of words(called(name))) {
       if (!out.has(word)) out.set(word, new Set());
       out.get(word)?.add(name);
@@ -2086,8 +2089,8 @@ export function summary(found: Entry[], given: string, today?: string, marks: Ma
   // decision, Dec 21, 2026: the mark only means the app never brings them up by itself). With no marks the reading is
   // the computer's.
   const asked = new Set(names.flatMap((each) => [...each]));
-  const people = marks.gone.size
-    ? { leftOut: (name: string) => marks.gone.has(name) && !asked.has(name), gone: (name: string) => goneSaid(marks, name) }
+  const people = marks.gone.size || marks.maybe?.size
+    ? { leftOut: (name: string) => (marks.gone.has(name) || !!marks.maybe?.has(name)) && !asked.has(name), gone: (name: string) => goneSaid(marks, name) }
     : {};
   const hidden = careHidden(marks, question, today);
   if (hidden) Object.assign(people, { hidden });
@@ -2256,6 +2259,8 @@ export type Marks = {
   gone: Map<string, string>;
   quiet: Set<string>;
   care: Set<string>;
+  /** the ones a line of mine says have died, which I marked nowhere (over.ts): a guess, so nothing is said of it, and they are only left out of lists */
+  maybe?: Set<string>;
   /** no mark of mine: whether my copy of the chat with someone ended while we still wrote (today.ts: cutOff) */
   cut?: (name: string) => boolean;
   /** nor this: my chats that go on in a file that isn't here, in a sentence, or "" (future.ts: elsewhere) */

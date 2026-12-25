@@ -1875,6 +1875,12 @@ def mood_words(days):
     return f"{', '.join(top[:-1])} and {top[-1]}, the same number of days each{count}"
 
 
+def newest_month(life):
+    """The newest month here with anything that has happened: a home with no end runs to it, not only to the last photo."""
+    every = (life.sent, life.talk, life.posts, life.steps, life.sleep, life.moods, life.music, life.diary, life.asked, life.photos)
+    return max((month for each in every for month in each if re.fullmatch(r"\d{4}-\d{2}", month)), default="")
+
+
 def where_lines(in_year, homes, trips):
     """Where a year was, in one or two sentences: the towns I lived in, in order, and its trips, the longest first ("At
     home in Berlin. A trip to Tokyo and Kyoto, 14 days."). Never by counting photos: two weeks away with a camera are
@@ -2002,7 +2008,7 @@ def render(life, title):
     body = [f"<header><h1>{html.escape(title)}</h1><p class=sum>{' · '.join(summary)}</p>",
             "<nav>" + " ".join(f"<a href='#y{year}'>{year}</a>" for year in years) + (" <a href='#people'>people</a>" if life.people else "")
             + "</nav></header>"]
-    homes = places.homes(life.located, life.told_homes)
+    homes = places.homes(life.located, life.told_homes, newest_month(life))
     for year in years:
         in_year = [month for month in months if month.startswith(year)]
         talk, music = Counter(), Counter()

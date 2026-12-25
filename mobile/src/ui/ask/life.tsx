@@ -39,7 +39,7 @@ export function LifeTurn({ asked, next, ask, tell }: { asked: Asked; next?: stri
       <Turn>
         <Mine>{asked.question}</Mine>
         <View aria-live="polite">
-          <Help lang={lang} hurt={Boolean(reply.hurt)} />
+          <Help lang={lang} hurt={Boolean(reply.hurt)} now={Boolean(reply.now)} />
         </View>
       </Turn>
     );

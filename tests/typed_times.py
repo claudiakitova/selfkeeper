@@ -5,6 +5,20 @@ TODAY = "2026-12-13"
 
 # a question told inside another sentence, and the question itself (direct.py): test_ask.py and the phone check them too
 INSIDE = {
+    "What day is it?": "What day is it today?",
+    "What's today's date?": "What day is it today?",
+    "What year is it now?": "What day is it today?",
+    "What day is it in Tokyo?": "What day is it in Tokyo?",
+    "Какое сегодня число?": "Какой сегодня день?",
+    "Какой сейчас год?": "Какой сегодня день?",
+    "When did Daniel and I stop writing?": "When did Daniel and I last write?",
+    "When did I stop writing to Daniel?": "When did I last write to Daniel?",
+    "When did Daniel stop talking to me?": "When did Daniel last write to me?",
+    "When did we stop talking?": "When did we stop talking?",
+    "When did I stop writing about work?": "When did I stop writing about work?",
+    "Когда мы с Лео перестали общаться?": "Когда мы с Лео последний раз переписывались?",
+    "Когда я перестала писать?": "Когда я перестала писать?",
+    "What did I even do last year?": "What did I do last year?",
     "Remind me when I met Leo": "When did I meet Leo",
     "Tell me what Leo said about dinner": "What did Leo say about dinner",
     "Can you tell me where I went in 2023?": "Where did I go in 2023?",

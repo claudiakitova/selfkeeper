@@ -185,7 +185,7 @@ export const daysBetween = (a: string, b: string): number => dayNumber(from1(b))
 
 const FIRST_DAY = /\bfirst (?:day|morning|shift)\b|\bday one\b|\b(?:started|joined|began)\b|(?<!\p{L})(?:перв\p{L}+ (?:рабоч\p{L}+ )?день|начал\p{L}*|вышл\p{L}* на|вышел на|устроил\p{L}*)/iu;
 /** A line of mine that a job began: "First day at the new job", "Got the job!", "Started at the bookshop". */
-const JOB_BEGAN = /\bfirst (?:day|week) (?:at|in|on) (?:the |my )?(?:new )?(?:job|work|office|team|company)\b|\b(?:started|starting|began) (?:(?:a|my|the) )?(?:new )?(?:\p{L}+ )?(?:job|work|position|role)\b|\bnew (?:\p{L}+ )?job\b|\bgot (?:the|a|my|this) (?:new |first )?(?:\p{L}+ )?job\b|^first \p{L}+ job\b|^(?:i )?(?:started|first day|joined) (?:work(?:ing)? )?(?:at|as) (?!(?:the |a |my )?(?:gym|school|colleges?|univers\p{L}*|courses?|class\p{L}*|yoga|pilates|club|choir|lessons?|training|therapy|new school)\b)|(?<!\p{L})(?:(?:перв\p{L}+ день|вышл\p{L}*|вышел) (?:на|в) (?:нов\p{L}+ )?(?:работ\p{L}*|офис\p{L}*)|нов\p{L}+ работ\p{L}*|устроил\p{L}* (?:на работу|в )|начал\p{L}* работать|перв\p{L}+ работ\p{L}*)/iu;
+const JOB_BEGAN = /\bfirst (?:day|week) (?:at|in|on) (?:the |my )?(?:new )?(?:job|work|office|team|company)\b|\b(?:started|starting|began) (?:(?:a|my|the) )?(?:new )?(?:\p{L}+ )?(?:job|work|position|role)\b(?! (?:late|early|again|today|by|around|at (?:\d|noon|dawn|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)))|\bnew (?:\p{L}+ )?job\b|\bgot (?:the|a|my|this) (?:new |first )?(?:\p{L}+ )?job\b|^first \p{L}+ job\b|^(?:i )?(?:started|first day|joined) (?:work(?:ing)? )?(?:at|as) (?!(?:the |a |my )?(?:gym|school|colleges?|univers\p{L}*|courses?|class\p{L}*|yoga|pilates|club|choir|lessons?|training|therapy|new school)\b)|(?<!\p{L})(?:(?:перв\p{L}+ день|вышл\p{L}*|вышел) (?:на|в) (?:нов\p{L}+ )?(?:работ\p{L}*|офис\p{L}*)|нов\p{L}+ работ\p{L}*|устроил\p{L}* (?:на работу|в )|начал\p{L}* работать|перв\p{L}+ работ\p{L}*)/iu;
 const STARTED = /^Started (?:as (.+?) )?at (.+)$/u;
 
 /** The words of a company's name that tell it from others: "Lumen" of "Lumen Studio". */
@@ -199,7 +199,9 @@ function apart(all: Event[], days = 45): Event[] {
   for (const one of [...all].sort((a, b) => (from1(a.day) < from1(b.day) ? 1 : -1))) {
     const same = out.find((had) => Math.abs(daysBetween(one.day, had.day)) <= days);
     if (!same) { out.push({ ...one, lines: [...one.lines] }); continue; }
-    if (one.day.length === 10 || same.day.length === 7) same.day = one.day; // the first of them
+    // the month a job's own line names stands: a line of mine gives it the day, never an earlier month
+    const [had, now] = [same.at !== undefined, one.at !== undefined];
+    if (had && !now ? one.day.slice(0, 7) === same.day.slice(0, 7) && one.day.length === 10 : one.day.length === 10 || same.day.length === 7 || (now && !had && one.day.slice(0, 7) !== same.day.slice(0, 7))) same.day = one.day; // the first of them
     same.at ??= one.at;
     same.lines.push(...one.lines);
   }

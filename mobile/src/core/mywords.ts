@@ -8,6 +8,7 @@ import { sameChats, type Entry, type Marks } from './ask.ts';
 import { marked, mineKey, saidUnder, type Mine } from './mine.ts';
 import { goneLine, goneWhen } from './people.ts';
 import type { FileLife } from './readers.ts';
+import { MAYBE_GONE } from './same.ts';
 import { askKey, questionById, type AskLife } from './questions.ts';
 import { saidItems } from './undated.ts';
 import { whenSaid } from './when.ts';
@@ -32,6 +33,8 @@ export function marksOf(mine: Mine | undefined): Marks {
       marks.gone.set(name, goneLine({ name, group: false }, goneWhen(mine, name)));
     } else if (rest.endsWith(':quiet')) marks.quiet.add(rest.slice(0, -':quiet'.length));
   }
+  const maybe = saidUnder(mine, MAYBE_GONE).map(([name]) => name);
+  if (maybe.length) marks.maybe = new Set(maybe);
   for (const [time] of saidUnder(mine, 'care:')) if (/^\d{4}(-\d{2})?$/.test(time)) marks.care.add(time);
   READ.set(mine, marks);
   return marks;

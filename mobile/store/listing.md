@@ -6,8 +6,6 @@ Copy these into App Store Connect. The limits are Apple's.
 
 Selfkeeper
 
-If the name is taken: **Selfkeeper: My Digital Self** (27).
-
 ## Subtitle (30)
 
 Reclaim your digital self
@@ -38,7 +36,7 @@ IN THE APP
 
 WHAT YOU ADD, AND HOW LONG IT TAKES
 Photos are enough to start. A photo gives a place only if the camera saved one.
-A WhatsApp chat can be added right away. For Google, Telegram, Facebook, Instagram, Spotify and others, you ask the company for a copy of your data, and Selfkeeper shows you the steps. Some copies are ready in minutes and most within a few days, but Instagram and Spotify can take up to a month. On iOS 26 and later, one shortcut brings in your iMessages and notes from the iPhone itself.
+A WhatsApp chat can be added right away. For Google, Telegram, Facebook, Instagram, Spotify and others, you ask the company for a copy of your data, and Selfkeeper shows you the steps. Some copies are ready in minutes and most within a few days, but Instagram and Spotify can take up to a month. On iOS 26 and later, one shortcut brings in your iMessages and notes from the iPhone itself. On iOS 27 it can also run whenever you open Selfkeeper, so new ones come in by themselves.
 You can also turn on Apple Health (sleep, steps, workouts, moods and period dates), Calendar, Reminders and Contacts (birthdays and phone numbers). Selfkeeper reads them and never changes them.
 
 PRIVACY
@@ -52,7 +50,7 @@ Selfkeeper is free and open source: github.com/claudiakitova/selfkeeper
 
 Apple also searches the name and the subtitle, so their words aren't repeated here.
 
-keeper,life,year,recap,future,twin,memories,timeline,diary,chat,history,stay,touch,data,ask,archive
+life,year,recap,future,twin,memories,timeline,diary,chat,history,stay,touch,data,ask,archive
 
 ## Category
 
@@ -68,15 +66,13 @@ Primary: Lifestyle. Secondary: Photo & Video.
 
 2026 Claudia Kitova
 
-## What's new (version 0.2.0)
+## What's new (version 0.2.1)
 
-My 2027, on Me, shows the dates you already know: birthdays, how many years it has been since you met someone, moved or took a trip, and what you planned. If you wrote something back then, it's under the date, and a tap shows the years before. Ask "What's coming in 2027?", "When is our anniversary?" or "How did it go last time I moved?" Ask "What was my most unusual month?" and it names the one that stood out.
+On iOS 27, new messages and notes can come in by themselves: the shortcut has an automation now, and once it is on, it runs whenever you open Selfkeeper.
 
-Health, Calendar, Reminders and Contacts can come in by themselves, so Today can show what's next, how you slept and whose birthday is near. You can send a chat to Selfkeeper straight from WhatsApp. On iOS 26 and later, one shortcut brings in your messages and notes from the iPhone itself, and Ask finds what anyone wrote to you.
+Ask answers more of the plain questions: "What was the last message in Book club?", "What does Grandpa write most?", "What did Leo and I write first?", "What day is it?" When you ask for a date to come and nothing here knows one, it says so before it tells you about the last time.
 
-Ask understands more questions and answers in a sentence: "What was my 2026 like?", "Who am I losing touch with?", "What does Google know about me?" If a question sounds like you may be in danger, it shows people to call and crisis lines.
-
-What you typed can be saved as one file and read back on another phone. A newer copy of your data no longer counts the same messages twice, and a very big file no longer closes the app.
+If something can't wait, like a heart attack, the emergency numbers come first. Someone who has died is no longer offered as a person to write to.
 
 ## Screenshots, in this order
 

@@ -155,17 +155,27 @@ function find({ asked, life, open, who, namesThem, question }: Look): Start | nu
     const at = home(question, life);
     if (at || !/(?<!\p{L})(?:у меня|у нас|с нами|со мной|with (?:me|us))(?!\p{L})/u.test(about)) return at;
   }
-  const work = jobs(life).filter(({ lines: all }) => all.every(open));
+  // a hard word in a line of mine from those weeks keeps that line back, not the job
+  const work = jobs(life).flatMap((job) => { const all = job.lines.filter(open); return all.length ? [{ ...job, lines: all }] : []; });
   const title = /(?<!\p{L})(?:been|was|as|am) (?:an? )?((?:\p{L}+ )?\p{L}+)$/u.exec(`${kind === 'span' ? 'was ' : ''}${about}`)?.[1];
   const company = work.find(({ at }) => at !== undefined && namesIt(about, at))
     ?? (kind === 'span' && title ? work.find(({ lines: all }) => all.some((entry) => entry.kind === 'LinkedIn' && words(title).length > 0 && words(title).every((stem) => words(entry.text.replace(/ at .+$/u, '')).includes(stem)))) : undefined);
   const working = /(?<!\p{L})(?:work\p{L}*|job|position|role|employ\p{L}*|работ\p{L}*|проработ\p{L}*|должност\p{L}*)(?!\p{L})/u.test(about);
   if (company?.at) {
-    const left = life.found.find((entry) => entry.kind === 'LinkedIn' && entry.text === `Left ${company.at}` && entry.day >= company.day.slice(0, 7));
+    // LinkedIn writes a line for each title: the newest "Left" is the one, and one from the month the newest title began is the older title's
+    const again = work.some((one) => one !== company && one.at === company.at);
+    const left = life.found.filter((entry) => entry.kind === 'LinkedIn' && entry.text === `Left ${company.at}` && (again ? entry.day.slice(0, 7) > company.day.slice(0, 7) : entry.day >= company.day.slice(0, 7))).pop();
     const its = company.lines.find(({ day }) => day === company.day);
     // "Left Studio Kran" is what a question about it asks to the end of, unless it asks how long ago it began
-    if (kind === 'since') return /(?<!\p{L})(?:left|quit|ушл\p{L}*|ушел|уволил\p{L}*)(?!\p{L})/u.test(about) ? line(left) : { day: company.day, line: its };
-    return { day: company.day, line: its, ...(left ? { until: left.day } : {}) };
+    if (kind === 'since') return /(?<!\p{L})(?:left|leave|leaving|quit|quitting|resign\p{L}*|ушл\p{L}*|ушел|уволил\p{L}*)(?!\p{L})/u.test(about) ? line(left) : { day: company.day, line: its };
+    // another title at the same place goes on from the one before, unless I had left for more than two months
+    let began = company;
+    for (const before of work.filter((one) => one.at === company.at && one.day < company.day)) {
+      const gone = life.found.filter((entry) => entry.kind === 'LinkedIn' && entry.text === `Left ${company.at}` && entry.day >= before.day.slice(0, 7) && entry.day <= began.day.slice(0, 7)).pop();
+      if (gone && dayNumber(day1(began.day)) - dayNumber(day1(gone.day)) > 62) break;
+      began = before;
+    }
+    return { day: began.day, line: began.lines.find(({ day }) => day === began.day) ?? its, ...(left ? { until: left.day } : {}) };
   }
   if (working && kind === 'state' && /(?<!\p{L})(?:this|my|current|same|new|here|there|now|эт\p{L}+|мо\p{L}+|нынешн\p{L}+|нов\p{L}+|здесь|тут|там|сво\p{L}+)(?!\p{L})/u.test(about)) return work[0] ? { day: work[0].day, line: work[0].lines.find(({ day }) => day === work[0].day) } : null;
   if (working && kind === 'state') return null;
@@ -220,15 +230,25 @@ const BEGAN = /^\W*(?:(?:i|we|my|our|a|the|today|finally|just|я|мы|мой|м�
 /** How long I have lived, or lived, in a town: from the homes I typed, else from where my photos say I lived. */
 function home(question: string, life: LeadLife): Start | null {
   const place = placeAsked(question);
-  const typed = (life.toldHomes ?? []).filter((one) => one.from && place.is(one.place)).sort((a, b) => (a.from < b.from ? 1 : -1))[0];
-  if (typed) return { day: typed.from.length === 4 ? `${typed.from}-01` : typed.from, ...(typed.until ? { until: typed.until } : {}) };
+  const [typed, ...others] = (life.toldHomes ?? []).filter((one) => one.from && place.is(one.place)).sort((a, b) => (a.from < b.from ? 1 : -1));
+  const russian = ru.isCyrillic(question);
+  const before = (spans: [from: string, until: string][]) => (spans.length ? { note: russian ? `Раньше тоже: ${spans.map(([from, until]) => `с ${full(from, true, true)} по ${full(until, true)}`).join('; ')}.` : `And before that ${spans.map(([from, until]) => `from ${full(from, false)} to ${full(until, false)}`).join(', and ')}.` } : {});
+  if (typed) return { day: typed.from.length === 4 ? `${typed.from}-01` : typed.from, ...before(others.filter(({ until }) => until && until <= typed.from).reverse().map(({ from, until }) => [from, until])), ...(typed.until ? { until: typed.until } : {}) };
   const months = [...(life.homes ?? [])].sort(([a], [b]) => (a < b ? -1 : 1));
   const at = months.map(([, town], n) => (place.is(town) ? n : -1)).filter((n) => n >= 0);
   if (!at.length) return null;
   let from = at[at.length - 1];
   const until = from;
   while (from > 0 && place.is(months[from - 1][1])) from -= 1;
-  return { day: months[from][0], ...(from === 0 ? { least: true as const } : {}), ...(until < months.length - 1 ? { until: months[until][0] } : {}) };
+  // I may have lived there before too
+  const earlier: [string, string][] = [];
+  for (let n = 0; n < from; n++) {
+    if (!place.is(months[n][1]) || (n > 0 && place.is(months[n - 1][1]))) continue;
+    let last = n;
+    while (place.is(months[last + 1][1])) last++;
+    earlier.push([months[n][0], months[last][0]]);
+  }
+  return { day: months[from][0], ...before(earlier), ...(from === 0 ? { least: true as const } : {}), ...(until < months.length - 1 ? { until: months[until][0] } : {}) };
 }
 
 // ---------- telling it ----------
@@ -263,6 +283,7 @@ export function howLong(from: string, to: string, unit: Unit, russian: boolean):
 
 /** "March 9, 2024", "June 2024"; «9 марта 2024», «июнь 2024» with its case by `ru_`. */
 function full(day: string, russian: boolean, of = false): string {
+  if (day.length === 4) return day;
   const month = Number(day.slice(5, 7)) - 1;
   if (day.length === 10) return russian ? `${Number(day.slice(8))} ${ru.OF_MONTHS[month]} ${day.slice(0, 4)}` : `${MONTH_NAMES[month]} ${Number(day.slice(8))}, ${day.slice(0, 4)}`;
   return russian ? `${of ? ru.OF_MONTHS[month] : ru.MONTHS[month]} ${day.slice(0, 4)}` : `${MONTH_NAMES[month]} ${day.slice(0, 4)}`;
@@ -279,8 +300,14 @@ function later(from: string, n: number, unit: Unit): string {
 
 function told(start: Start, asked: Asked, life: LeadLife, russian: boolean): Reply | null {
   const { day, line, note } = start;
+  if (day.length === 4 || start.until?.length === 4) {
+    // a job known only by its year: the years, and no count of months
+    const [from, to] = [day.slice(0, 4), start.until?.slice(0, 4)];
+    const say = to && asked.kind !== 'since' ? (russian ? `С ${from} по ${to} год, месяцы здесь не записаны.` : `From ${from} to ${to}. The months aren't here.`) : russian ? `В ${from} году, месяц здесь не записан.` : `In ${from}. The month isn't here.`;
+    return { kind: 'answer', say, from: line?.kind === 'LinkedIn' ? (line.list ? 'data' : 'work') : 'counted', lines: line ? [line] : [], rest: [], sure: true };
+  }
   const more = note ? ` ${note}` : '';
-  const base = { kind: 'answer' as const, from: line ? (line.kind === 'LinkedIn' ? 'work' as const : line.kind === 'trip' ? 'trips' as const : line.kind === 'calendar' ? 'calendar' as const : 'counted' as const) : 'counted' as const, lines: line ? [line] : [], rest: [], sure: true as const };
+  const base = { kind: 'answer' as const, from: line ? (line.kind === 'LinkedIn' ? (line.list ? 'data' as const : 'work' as const) : line.kind === 'trip' ? 'trips' as const : line.kind === 'calendar' ? 'calendar' as const : 'counted' as const) : 'counted' as const, lines: line ? [line] : [], rest: [], sure: true as const };
   const opens = day.length === 10 ? { day } : { see: day };
   if (asked.round) {
     if (day.length !== 10 || asked.round < 1 || asked.round > 50000) return null;

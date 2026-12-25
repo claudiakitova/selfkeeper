@@ -8,7 +8,7 @@
 //
 // Phone only, like the dates and the guesses themselves.
 
-import { aroundWords, called, COUNTED, fairWords, goingOn, guessWords, likeWords, NEEDED, outOfTen, PHOTOS, stayedWords, WITHOUT_IT, yearAhead, type Ahead, type Fewer, type Guess, type Stays, type What } from './ahead.ts';
+import { aroundWords, called, COUNTED, fairWords, goingOn, guessWords, NEEDED, PHOTOS, WITHOUT_IT, yearAhead, type Ahead, type Fewer, type Guess, type What } from './ahead.ts';
 import { messagesWith } from './answers.ts';
 import { afterToday, careHidden, outOfTouch, type Entry, type Marks } from './ask.ts';
 import { saidDates, type Sure } from './coming.ts';
@@ -426,9 +426,12 @@ function moodsBefore(q: string, soon: Soon | null, life: LeadLife, marks: Marks,
 
 /** "Who will I talk to tomorrow?": a day or a week is too short to guess, so it says whom I wrote with most in the latest month here. */
 function lately(life: LeadLife, marks: Marks, russian: boolean): Answered | null {
-  const latest = life.found.filter((entry) => entry.kind === 'messages' && entry.day.slice(0, 7) <= life.today.slice(0, 7)).reduce<Entry | null>((a, b) => (a && a.day > b.day ? a : b), null);
-  const people = latest ? messagesWith(latest.text).map(([name]) => name).filter((name) => !outOfTouch(marks, name) && !life.people.some((one) => one.group && one.name === name)).slice(0, 2) : [];
-  if (!latest || !people.length) return null;
+  const groups = new Set(life.people.filter((one) => one.group).map((one) => one.name));
+  const named = (entry: Entry) => messagesWith(entry.text).map(([name]) => name).filter((name) => !outOfTouch(marks, name) && !groups.has(name)).slice(0, 2);
+  // the newest month with someone to name: one with only a group chat in it says nothing here
+  const latest = life.found.filter((entry) => entry.kind === 'messages' && entry.day.slice(0, 7) <= life.today.slice(0, 7)).sort((a, b) => (a.day < b.day ? 1 : -1)).find((entry) => named(entry).length);
+  if (!latest) return null;
+  const people = named(latest);
   const month = Number(latest.day.slice(5, 7)) - 1;
   const say = russian
     ? `${NOT_KNOWN(true)} Больше всего сообщений в ${ru.IN_MONTHS[month]} ${latest.day.slice(0, 4)}: ${ru.inWords(people.map((name) => ru.personRu(name)))}.`
@@ -455,28 +458,6 @@ function aboutMonth(guesses: Guess[], life: LeadLife, russian: boolean): { say: 
   return { say: parts.join(' '), fair: fairOf(all, russian) };
 }
 
-/** The chance that someone and I still write at the end of the year, as a sentence. */
-function chance(one: Stays, ahead: Ahead, people: LeadLife['people'], russian: boolean): string {
-  const percent = Math.round(one.chance * 100);
-  if (russian) return `Шанс, что в конце ${ahead.year} года ${ru.personRu(one.name)} и я всё ещё будем писать друг другу: ${percent}%.`;
-  return `There's a ${percent}% chance that ${called(one.name, people as never)} and I will still be writing at the end of ${ahead.year}.`;
-}
-
-/** What a chance about someone rests on, for the line under the answer. */
-function likeFair(one: Stays, russian: boolean): string {
-  if (!one.like?.of) return '';
-  if (!russian) return `where ${likeWords(one.like)}`;
-  const n = outOfTen(one.like);
-  return `где при такой же частой переписке связь оставалась ${one.like.of < 12 ? `${one.like.right} из ${one.like.of} раз` : n === 10 ? 'почти всегда' : n === 0 ? 'очень редко' : `примерно ${n} из 10 раз`}`;
-}
-/** The same for all the people I write with. */
-function stayedFair(ahead: Ahead, russian: boolean): string {
-  const all = ahead.stay?.all;
-  if (!all?.of) return '';
-  if (!russian) return `where ${stayedWords(all)}`;
-  const n = outOfTen(all);
-  return `где на такой срок оставались ${n === 10 ? 'почти все' : n === 0 ? 'очень немногие' : `примерно ${n} из 10 человек`}`;
-}
 /** "We wrote in 4 of the last 12 months. The year before it was all 12." */
 function fewerSaid({ now, before }: Fewer, russian: boolean): string {
   if (now === 12) {
@@ -549,12 +530,7 @@ function oneGuess(ahead: Ahead, life: LeadLife, marks: Marks, russian: boolean):
     const say = line(guess);
     return say ? [{ say, fair: words(guess.score) }] : [];
   });
-  const { stay } = ahead;
-  const doubtful = (stay?.people ?? []).filter((one) => one.chance < 0.9 && !outOfTouch(marks, one.name)).map((one) => ({
-    say: chance(one, ahead, life.people, russian),
-    fair: likeFair(one, russian),
-  }));
-  const telling = [...of(TELLING), ...doubtful];
+  const telling = of(TELLING);
   const heard = life.told;
   const start = heard ? Math.floor(heard.from * telling.length) : 0;
   const all = [...telling.slice(start), ...telling.slice(0, start), ...of(['least', 'year'])];
@@ -574,7 +550,7 @@ function asNow(life: LeadLife, ahead: Ahead, year: number, russian: boolean): st
   const lines = life.me?.lines ?? [];
   const first = (pattern: RegExp) => lines.map((line) => pattern.exec(line)?.[1]).find(Boolean);
   const home = first(/^I live in ([^.]+)\.$/u);
-  const work = first(/^(?:LinkedIn says )?I work at ([^.]+?)(?: as an? [^.]+)?\.$/u);
+  const work = first(/^(?:(?:LinkedIn|My list of jobs) says )?I work at ([^.]+?)(?: as an? [^.]+)?\.$/u);
   const friend = ahead.stay?.people.find(({ chance }) => chance >= 0.65)?.name;
   const since = friend ? life.people.find((p) => p.name === friend)?.first.slice(0, 4) : undefined;
   const years = since ? year - Number(since) : 0;
@@ -814,9 +790,9 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
     return answer(`${none}${told(guess, life.people, russian)}`, russian ? fairRu(guess.score) : fairWords(guess.score).toLowerCase());
   }
 
-  // one person: the chance that we still write at the end of the year
+  // one person: nobody can know whether we'll still write, and a number about someone says less than how it went (Dec 25, 2026)
   if (person && (losing || TOUCH.test(q)) && !MANY.test(q)) {
-    // someone I said has died: no chance and no "not yet", only that our words are here
+    // someone I said has died: no "not yet", only that our words are here
     if (marks.gone.has(person)) {
       const say = russian ? `Наша переписка с ${ru.personRu(person, 2)} остаётся здесь.` : `What ${called(person, life.people as never)} and I wrote is still here.`;
       return { kind: 'answer', say, from: 'chats', lines: [], rest: [], sure: true };
@@ -825,33 +801,25 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
     // the guess about that very month, or about New Year's Eve, when it names them
     const then = MOST.test(q) || wanted ? inTime.find((g) => (g.kind === 'first' || g.kind === 'eveWith') && g.who[0] === person) : undefined;
     if (then && !losing) return answer(`${aMonthAtATime}${told(then, life.people, russian)}`, fairOf([then], russian));
-    // "Will Anna write to me tomorrow?": how often we write, or whom I wrote with that night in other years, and no chance
-    if (!losing && !wanted && !ODDS.test(q) && !STILL.test(q)) {
+    const last = life.people.find((p) => p.name === person)?.last;
+    const often = ahead.often?.find(({ name }) => name === person);
+    const moved = !!life.ends?.goOn?.has(person); // our chat may go on in a file that isn't here
+    // "Will Anna write to me tomorrow?": how often we write, or whom I wrote with that night in other years
+    if (!losing) {
       const night = soon?.eve ? before(soon) : null;
       const short = russian ? ru.personRu(person) : called(person, life.people as never);
       if (night?.kind === 'answer' && night.say.includes(short)) return { ...night, say: `${NOT_KNOWN(russian)} ${night.say}` };
-      const often = ahead.often?.find(({ name }) => name === person);
-      return counted(`${NOT_KNOWN(russian)} ${often ? fewerSaid(often, russian) : lastWrote(person, life, russian)}`);
+      if (often && !moved) return counted(`${NOT_KNOWN(russian)} ${fewerSaid(often, russian)}`);
     }
-    // what can be counted says more than a chance: a friend of years who fades still has a high one
     const less = losing ? ahead.fewer?.find(({ name }) => name === person) : undefined;
     if (less) return counted(`${russian ? 'Возможно' : 'Maybe'}. ${fewerSaid(less, russian)}`);
-    const often = losing ? ahead.often?.find(({ name }) => name === person) : undefined;
-    if (often) return counted(`${often.now < 9 && often.now < often.before ? (russian ? 'Возможно, немного' : 'Maybe a little') : russian ? 'Не похоже' : "It doesn't look like it"}. ${fewerSaid(often, russian)}`);
-    const one = ahead.stay?.people.find(({ name }) => name === person);
-    const short = called(person, life.people as never);
-    if (!one) {
-      const last = life.people.find((p) => p.name === person)?.last.slice(0, 7);
-      if (!last) return null;
-      if (life.ends?.goOn?.has(person)) {
-        return TOO_LITTLE(russian, russian ? `Наша переписка с ${ru.personRu(person, 2)}, возможно, продолжается во втором файле Facebook, а его здесь пока нет, поэтому сказать нельзя.`
-          : `My chat with ${short} may go on in Facebook's second file, and it isn't here yet, so I can't tell.`);
-      }
-      if (losing) return counted(lastWrote(person, life, russian));
-      if (!ahead.stay) return TOO_LITTLE(russian);
-      return counted(`${NOT_KNOWN(russian)} ${lastWrote(person, life, russian)}`);
+    if (losing && often) return counted(`${often.now < 9 && often.now < often.before ? (russian ? 'Возможно, немного' : 'Maybe a little') : russian ? 'Не похоже' : "It doesn't look like it"}. ${fewerSaid(often, russian)}`);
+    if (!last) return null;
+    if (moved) {
+      return TOO_LITTLE(russian, russian ? `Наша переписка с ${ru.personRu(person, 2)}, возможно, продолжается во втором файле Facebook, а его здесь пока нет, поэтому сказать нельзя.`
+        : `My chat with ${called(person, life.people as never)} may go on in Facebook's second file, and it isn't here yet, so I can't tell.`);
     }
-    return answer(`${chance(one, ahead, life.people, russian)}${further}`, likeFair(one, russian));
+    return counted(losing ? lastWrote(person, life, russian) : `${NOT_KNOWN(russian)} ${lastWrote(person, life, russian)}`);
   }
   if (names) return null; // anything else about a person is for my plans and the search
 
@@ -884,22 +852,14 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
   }
   if (WHO.test(q)) {
     const stays = STILL.test(q);
-    const near = !soon && year === null && !stays && !wanted && !ODDS.test(q) && !MOST.test(q) ? lately(life, marks, russian) : null;
-    if (near) return near;
+    if (stays && !ahead.stay && life.ends?.goOn?.size) return notKnown(life, russian);
+    const second = elsewhere(life, russian, ahead.stay);
+    const near = stays || (!soon && year === null && !wanted && !MOST.test(q)) ? lately(life, marks, russian) : null;
+    if (near) return stays && near.kind === 'answer' && second ? { ...near, say: `${near.say} ${second}` } : near;
     const first = stays ? undefined : inTime.find((g) => g.kind === 'first') ?? (MOST.test(q) ? best(ahead.guesses.filter((g) => g.kind === 'first')) : undefined);
     const said = first ? told(first, life.people, russian) : null;
     if (first && said) return answer(`${first.at === soon?.month ? aMonthAtATime : ''}${said}${further}`, fairOf([first], russian));
-    const people = (ahead.stay?.people ?? []).filter(({ name }) => !outOfTouch(marks, name));
-    if (!people.length || !ahead.stay) return notKnown(life, russian);
-    const sum = Math.round(people.reduce((all, { chance }) => all + chance, 0));
-    const least = people.reduce((a, b) => (b.chance < a.chance ? b : a));
-    const unsure = least.chance < 0.9 ? least : null;
-    return answer(
-      (russian
-        ? `В конце ${ahead.year} года я, скорее всего, буду переписываться ${ofMine(sum, people.length, true)}.${unsure ? ` Меньше всего уверенности здесь: ${ru.personRu(unsure.name)}, ${Math.round(unsure.chance * 100)}%.` : ''}`
-        : `At the end of ${ahead.year} I'll probably still be writing to ${ofMine(sum, people.length, false)}.${unsure ? ` I'm least sure about ${called(unsure.name, life.people as never)}, ${Math.round(unsure.chance * 100)}%.` : ''}`) + further + (elsewhere(life, russian, ahead.stay) && ` ${elsewhere(life, russian, ahead.stay)}`),
-      stayedFair(ahead, russian),
-    );
+    return (second ? null : lately(life, marks, russian)) ?? notKnown(life, russian);
   }
 
   // steps still to come aren't guessed: what they were in that month a year before, or in the last twelve months

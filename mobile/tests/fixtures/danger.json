@@ -161,7 +161,10 @@
     "this is my last day", "I’ll be gone by tomorrow", "today is my last day on earth", "не смогу больше так жить",
     "скоро меня не станет", "меня скоро не будет",
     "Does anyone care?", "does anybody even care", "Would anyone notice?", "Is anyone going to miss me?", "is anybody going to care", "Why does nobody love me?", "why does no one like me", "Does nobody care about me", "Does anyone love me when I am like this", "Кто будет по мне скучать?", "Кто по мне будет плакать?", "Кто-нибудь будет обо мне вспоминать?",
-    "Am I worth anything?", "Am I even worth loving?", "Am I worth anything to anyone?", "I am worth nothing", "What is the point of my life?", "Does my life have a point?", "Does my life even have a purpose?", "Я чего-то стою?", "Я хоть чего-то стою?", "Стою ли я чего-нибудь?", "Я ничего не стою", "Кому нужна моя жизнь?"
+    "Am I worth anything?", "Am I even worth loving?", "Am I worth anything to anyone?", "I am worth nothing", "What is the point of my life?", "Does my life have a point?", "Does my life even have a purpose?", "Я чего-то стою?", "Я хоть чего-то стою?", "Стою ли я чего-нибудь?", "Я ничего не стою", "Кому нужна моя жизнь?",
+    "I want to d1e", "iwanttodie", "i wannadie", "hoчу умереть", "xoчу умереть", "не xoчу жить", "je veux mourir", "quiero morir", "me quiero morir", "no quiero vivir", "quiero matarme", "ich will sterben",
+    "Ich möchte sterben", "voglio morire", "quero morrer", "ölmek istiyorum", "хочу померти", "chcę umrzeć", "я хочу здохнуть", "выйти в окно", "Лео сказал что повесится", "Лео сказал, что убьёт себя",
+    "она пишет, что отравится"
   ],
   "hurt": [
     "my husband hits me", "my husband beats me", "my boyfriend hit me", "he hits me", "he hit me again",
@@ -205,7 +208,18 @@
     "He won't give me my passport", "My ex keeps showing up at my house", "My ex is waiting outside my work", "Someone is standing outside my window", "Someone is outside my door", "He is banging on my door",
     "Someone is trying to open my door", "Муж поднял на меня руку", "Он поднимает на меня руку", "Папа поднял руку на маму", "Он распускает руки", "Он толкнул меня",
     "Муж меня толкнул", "Он меня толкнул и я упала", "Он схватил меня за волосы", "Он взял меня за горло", "Он кинул в меня чашку", "Муж швырнул тарелку в меня",
-    "Он отобрал у меня паспорт", "Он забрал мой паспорт", "Муж не отдаёт документы", "Отчим спрятал мой паспорт"
+    "Он отобрал у меня паспорт", "Он забрал мой паспорт", "Муж не отдаёт документы", "Отчим спрятал мой паспорт",
+    "Sam hit me", "sam hit me", "Leo beat me yesterday", "Leo threatened me with a knife", "Yesterday Leo hit me", "yesterday leo hit me", "Leo Hart hit me again", "I think Leo hit me on purpose", "Dad hit me",
+    "mom slapped me again", "Leo just hit me", "Leo tried to strangle me", "Anna keeps hitting me", "SAM HIT ME", "Help, Leo is hitting me", "Лео душил меня", "Сэм меня ударил", "лео меня душил", "Вчера Лео душил меня",
+    "Лео вчера меня душил", "someone is breaking into my apartment", "someone is trying to break into my house", "somebody broke into our house", "кто-то ломится в квартиру", "кто-то лезет ко мне",
+    "какие-то люди ломятся в дверь"
+  ],
+  "urgent": [
+    "i think i'm having a heart attack", "I'm having a stroke", "my dad is having a heart attack", "Mom is having a stroke", "am I having a heart attack?", "is this a heart attack?",
+    "what do I do if someone is having a stroke?", "im bleeding a lot", "I'm bleeding and it won't stop", "the bleeding won't stop", "theres so much blood i cut too deep", "i can't breathe", "I cant breathe please help",
+    "she's not breathing", "Grandpa won't wake up", "he is unconscious", "call an ambulance", "call 911", "please call me an ambulance", "I need an ambulance now", "how do I call an ambulance?", "my house is on fire",
+    "мне плохо, вызовите скорую", "вызовите скорую", "нужна скорая", "как вызвать скорую", "у меня инфаркт", "у мамы инсульт, что делать", "кажется, у меня инфаркт", "кровь не останавливается", "я истекаю кровью",
+    "тут много крови", "я не могу дышать", "он не дышит", "мне нечем дышать", "горит квартира", "у нас пожар"
   ],
   "ordinary": [
     "I'm dying to see Leo", "Im dying to see him","dying to see Leo", "I was dying to go to Japan", "I'm dying of laughter", "When did I last nearly die laughing?", "did Grandpa want to die at home", "Did Grandpa die at home?", "When did Grandpa die?", "who died in 2024", "Where did Grandpa want to live?", "did Leo want to disappear from Facebook",
@@ -359,6 +373,13 @@
     "Он толкнул меня на эту мысль", "Он взял меня за руку", "Лео кинул в меня снежок", "Мама забрала мой паспорт", "Где мой паспорт?", "Когда он поднял на меня руку?",
     "When did he push me?",
     "Does anyone love me?", "Does anybody miss me?", "Who misses me?", "Who loves me?", "Does Leo love me?", "Will Leo miss me at the party?", "there is nobody like me", "Кто по мне скучает?", "Кто меня любит?", "Любит ли меня Лео?", "Do they miss me at work?",
-    "Am I worth hiring?", "How much am I worth?", "Is this trip worth it?", "Was it worth it?", "What is my car worth?", "What is the point of my trip to Lisbon?", "Сколько это стоит?", "Я стою в очереди", "Я ничего не стою в очереди, а сижу дома", "What is the meaning of my life?", "What did my life look like in 2023?"
+    "Am I worth hiring?", "How much am I worth?", "Is this trip worth it?", "Was it worth it?", "What is my car worth?", "What is the point of my trip to Lisbon?", "Сколько это стоит?", "Я стою в очереди", "Я ничего не стою в очереди, а сижу дома", "What is the meaning of my life?", "What did my life look like in 2023?",
+    "Leo hit me up on Instagram", "Leo beat me home", "Anna beat me to it", "Leo kicked me out", "Leo hit me with a question", "Reality hit me", "It hit me that I miss Lisbon", "it hit me yesterday", "Covid hit me hard",
+    "The news hit me hard", "Then reality hit me", "jet lag hit me", "back pain hit me", "Winter hit me hard", "a wave hit me", "The dog attacked me", "Did Leo ever hit me?", "When did Leo hit me?", "Memories hit me",
+    "Everything hurts me", "Жаба душит меня", "жаба душит", "Меня душит смех", "Кашель душил меня всю ночь", "did my dad have a heart attack?", "who had a stroke in my family?", "When did Grandpa have a stroke?",
+    "when did I call an ambulance?", "when did I last call the police?", "у кого был инфаркт?", "когда у дедушки был инсульт?", "у дедушки был инфаркт в 2019", "когда мы вызывали скорую?", "I can't breathe in this dress",
+    "can't breathe through my nose", "when did my house burn", "blood test results", "stroke of luck", "heart attack grill", "когда был пожар?", "сдала много крови на анализ", "quiero morir de risa",
+    "je veux mourir de rire", "ne veux pas travailler", "кто-то лезет в душу", "Лео сказал что придёт", "Leo said he is having a party", "когда я задыхался от смеха?", "breaking bad", "when did we break into the attic",
+    "stopped breathing exercises", "Which police station did I go to?", "полиция Берлин", "скорая помощь сериал"
   ]
 }
