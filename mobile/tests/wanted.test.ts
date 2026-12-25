@@ -148,7 +148,7 @@ test("Irene's: three places, one she knows, and a count of her past", () => {
     assert.equal(beenThere(at, 'Tallinn'), 'Nothing here says I’ve been there.');
     const count = wentThere(at);
     assert.ok(count, today);
-    assert.match(wentWords(count), /about one time in (two|three)|half the time/, wentWords(count));
+    assert.match(wentWords(count), /about one time in (two|three)|about two times in five|half the time/, wentWords(count));
     assert.match(othersWords(count) ?? '', /one time in/);
   }
 });

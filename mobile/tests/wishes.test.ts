@@ -117,5 +117,5 @@ test("Irene's: enough old ones for a count, and some she wants now, whatever the
     assert.equal(wanted(all)[0].text, 'A garden of my own');
     for (const one of happened(all)) assert.ok(!/undefined/.test(happenedLine(one)));
   }
-  assert.equal(cameTrueWords(cameTrue(read(sampleWishes(TODAY)), TODAY)!), 'About a third of the big things I want happen within two years, and most of those in the first year.');
+  assert.equal(cameTrueWords(cameTrue(read(sampleWishes(TODAY)), TODAY)!), 'About two in five of the big things I want happen within two years, and most of those in the first year.');
 });

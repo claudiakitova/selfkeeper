@@ -96,8 +96,11 @@ test('days and shares in words', () => {
   assert.equal(yearLater('2024-02-29', 4), '2028-02-29');
   assert.equal(shareWords({ yes: 12, all: 36 }), 'About a third');
   assert.equal(shareWords({ yes: 5, all: 10 }), 'About half');
+  assert.equal(shareWords({ yes: 5, all: 13 }), 'About two in five');
+  assert.equal(shareWords({ yes: 6, all: 10 }), 'About three in five');
   assert.equal(shareWords({ yes: 9, all: 10 }), 'Most');
   assert.equal(timesWords({ yes: 8, all: 24 }), 'about one time in three');
+  assert.equal(timesWords({ yes: 8, all: 20 }), 'about two times in five');
   assert.equal(timesWords({ yes: 20, all: 600 }), 'about one time in thirty');
 });
 

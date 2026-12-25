@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 import type { Part } from '../src/core/ahead-me.ts';
 import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
-import { askOn, BORN_KEY, cameWords, hasNumbers, howWords, isDue, moveInvite, moveLine, moves, moveToday, myBirthYear, sampleMove, saidWords, saying, study, thenWords, waiting, type Says } from '../src/core/move.ts';
+import { askOn, askWords, BORN_KEY, cameWords, hasNumbers, howWords, isDue, moveInvite, moveLine, moves, moveToday, myBirthYear, sampleMove, saidWords, saying, study, thenWords, waiting, type Says } from '../src/core/move.ts';
 
 const TODAY = '2027-01-08';
 const put = (mine: Mine, id: string, parts: Part[]) => parts.reduce((now, [part, words]) => withMine(now, mineKey.part('move', id, part), words), mine);
@@ -15,7 +15,10 @@ test("the study's numbers, for my age group and my own answer", () => {
   assert.deepEqual([share(1990, 'yes'), share(1990, 'unsure'), share(1990, 'no')], [70, 53, 26]);
   assert.equal(study(2000, 'no', TODAY)?.words, 'Of people in their twenties who said no, about a third had a new address a year later.');
   assert.equal(study(1990, 'unsure', TODAY)?.words, 'Of people from 30 to 42 who didn’t know, about half had a new address about two years later.');
-  assert.match(study(1990, 'no', TODAY)?.note ?? '', /US study of people born 1980 to 1984/);
+  assert.match(study(1990, 'no', TODAY)?.note ?? '', /^26 of 100\. From the National Longitudinal Survey of Youth 1997, US Bureau of Labor Statistics: people born 1980 to 1984/);
+  // a year of birth can mean two ages: what it says is right for both
+  assert.match(study(1997, 'no', TODAY)?.note ?? '', /I turn 30 this year, so they stand for my age\./);
+  assert.ok(!/I turn/.test(`${study(1996, 'no', TODAY)?.note}${study(1998, 'no', TODAY)?.note}`));
 });
 
 test('no number outside 20 to 42, and none when I never said when I was born', () => {
@@ -40,6 +43,7 @@ test('it asks in a year, on one day only, and never says that I did not answer',
   let mine = put({}, 'a', saying('no', TODAY));
   assert.equal(moveLine(moves(mine, TODAY), TODAY), 'I said no on January 8');
   assert.equal(askOn(moves(mine, TODAY)[0]), '2028-01-08');
+  assert.equal(askWords(moves(mine, TODAY)[0], TODAY), 'On January 8, 2028, it asks me how it went.');
   assert.equal(moveToday(moves(mine, '2028-01-07'), '2028-01-07'), null);
   assert.equal(moveToday(moves(mine, '2028-01-20'), '2028-01-20')?.id, 'a');
   assert.equal(moveLine(moves(mine, '2028-01-20'), '2028-01-20'), 'A year has passed');
