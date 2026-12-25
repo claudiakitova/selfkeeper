@@ -69,10 +69,10 @@ export const thenWords = ({ said, came }: Move): string => `${SAID[said]}, and I
 
 // ---------- the study ----------
 
-type Group = { of: string; later: string; share: Record<Says, number> };
+type Group = { of: string; later: string; share: Record<Says, number>; note?: string };
 /** How many of a hundred had a new address. */
 const TWENTIES: Group = { of: 'Of people in their twenties', later: 'a year later', share: { yes: 68, no: 35, unsure: 49 } };
-const THIRTIES: Group = { of: 'Of people from 30 to 42', later: 'about two years later', share: { yes: 70, no: 26, unsure: 53 } };
+const THIRTIES: Group = { of: 'Of people from 30 to 42', later: 'about two years later', share: { yes: 70, no: 26, unsure: 53 }, note: ' At that age it asks them every two years.' };
 const WHO: Record<Says, string> = { yes: 'who said yes', no: 'who said no', unsure: 'who didn’t know' };
 
 /** My year of birth: what I said about where I was born, or the year I typed here. Never guessed. */
@@ -106,7 +106,7 @@ export function study(born: number | null, said: Says, today: string): { words: 
   return {
     words: `${group.of} ${WHO[said]}, ${share[0].toLowerCase()}${share.slice(1)} had a new address ${group.later}.`,
     count,
-    note: `${count.yes} of 100.${mine} From the National Longitudinal Survey of Youth 1997, US Bureau of Labor Statistics: people born 1980 to 1984, asked again and again since 1997. It is not about me. A move inside the same city counts.`,
+    note: `${count.yes} of 100.${mine} From the National Longitudinal Survey of Youth 1997, US Bureau of Labor Statistics: people born 1980 to 1984, asked again and again since 1997.${group.note ?? ''} It is not about me. A move inside the same city counts.`,
   };
 }
 

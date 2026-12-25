@@ -18,6 +18,9 @@ test("the study's numbers, for my age group and my own answer", () => {
   assert.match(study(1990, 'no', TODAY)?.note ?? '', /^26 of 100\. From the National Longitudinal Survey of Youth 1997, US Bureau of Labor Statistics: people born 1980 to 1984/);
   // a year of birth can mean two ages: what it says is right for both
   assert.match(study(1997, 'no', TODAY)?.note ?? '', /I turn 30 this year, so they stand for my age\./);
+  // why it answers with two years: at that age it asks every other year
+  assert.match(study(1990, 'no', TODAY)?.note ?? '', /At that age it asks them every two years\./);
+  assert.ok(!/every two years/.test(study(2002, 'no', TODAY)?.note ?? ''));
   assert.ok(!/I turn/.test(`${study(1996, 'no', TODAY)?.note}${study(1998, 'no', TODAY)?.note}`));
 });
 
