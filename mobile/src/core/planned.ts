@@ -17,6 +17,9 @@ type Dated = Pick<Note, 'id' | 'date'>;
 /** A plan one of the pages wrote. */
 export const byPage = ({ id }: Pick<Note, 'id'>): boolean => /^(?:noday-|place-|theme:)/u.test(id);
 
+/** Which plan with no day yet (noday.ts) a note gave a day to, or null. */
+export const noDayId = ({ id }: Pick<Note, 'id'>): string | null => (id.startsWith('noday-') ? id.slice('noday-'.length) : null);
+
 const SINCE = Date.UTC(2025, 0, 1);
 const UNTIL = Date.UTC(2050, 0, 1);
 /** The day a note of mine was first kept: its id begins with that moment (ui/LifeContext.tsx: newId). Null for any other id. */

@@ -84,7 +84,7 @@ function Plan({ read, plan, plans, onOff }: { read: Read; plan: NoDay; plans: No
   const { today } = read;
   const who = shortName({ name: plan.name, group: false }, read.life.people);
   const part = (name: 'offered' | 'day') => mineKey.part('noday', plan.id, name);
-  const noteId = `noday-${plan.id}`;
+  const noteId = `noday-${plan.id}`; // core/planned.ts reads it
   const { offered, agreed } = plan;
 
   const agree = (day: string) => {

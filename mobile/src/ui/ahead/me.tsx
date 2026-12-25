@@ -15,6 +15,7 @@ import { dreads } from '../../core/dread.ts';
 import type { Note } from '../../core/life.ts';
 import { meCard, mePages, type MeCard } from '../../core/me-ahead.ts';
 import { moves, myBirthYear } from '../../core/move.ts';
+import { noDayId } from '../../core/planned.ts';
 import { wantedLine } from '../../core/wanted.ts';
 import { wishes } from '../../core/wishes.ts';
 import { goTo } from '../go';
@@ -40,7 +41,7 @@ export function AheadOfMe({ quiet, children }: { quiet: boolean; children?: Reac
 }
 
 function Ahead({ children }: { children: ReactNode }) {
-  const { mine, notes, today, life, saveNote, deleteNote } = useLife();
+  const { mine, notes, everyNote, today, life, saveNote, deleteNote } = useLife();
   const [apart, away] = [useApart(), useAway()];
   const half = useHalfWritten();
   const chores = useChores();
@@ -49,6 +50,7 @@ function Ahead({ children }: { children: ReactNode }) {
   const { put: putDread } = useParts('dread');
   const { put: putMove } = useParts('move');
   const { put: putPlanned } = useParts('planned');
+  const { put: putNoDay } = useParts('noday');
   const [told, setTold] = useState<{ title: string; undo: () => void } | null>(null); // what I said about a plan just now
   // the way back stays until I leave Me
   useFocusEffect(useCallback(() => () => setTold(null), []));
@@ -56,7 +58,7 @@ function Ahead({ children }: { children: ReactNode }) {
   const [all, setAll] = useState(false);
 
   const mineNow = useMemo(() => ({ dreads: dreads(mine, today, apart), wishes: wishes(mine, today, apart, away), moves: moves(mine, today) }), [mine, today, apart, away]);
-  const card = meCard({ ...mineNow, chores, things, notes, mine, today }, skipped);
+  const card = meCard({ ...mineNow, chores, things, notes: everyNote, mine, today }, skipped);
   const pages = mePages({ ...mineNow, chores, places: places ? wantedLine(places, said) : null, born: myBirthYear(mine, notes), mine, today, half });
   const { rows, more } = rowsOf(pages, today, inCare(mine, today));
   // the places come a moment later: until then an empty page doesn't offer something it would take back
@@ -66,16 +68,19 @@ function Ahead({ children }: { children: ReactNode }) {
   const asked = ({ asks }: MeCard) => {
     if (asks) ({ dread: putDread, move: putMove, planned: putPlanned })[asks.kind](asks.id, [['asked', today]]);
   };
-  // yes makes it a note of mine like any other; no takes it out
+  // yes makes it a note of mine like any other; no takes it out, and what we said we'd do has no day again
   const answer = (plan: Note, yes: boolean) => {
     const id = newId();
     if (yes) saveNote({ ...plan, id });
     deleteNote(plan.id);
+    const said = noDayId(plan);
+    if (said && !yes) putNoDay(said, [['day', null]]);
     setTold({
       title: yes ? 'It’s in my story now.' : 'I took it out of my plans.',
       undo: () => {
         saveNote(plan);
         if (yes) deleteNote(id);
+        else if (said) putNoDay(said, [['day', plan.date]]);
         setTold(null);
       },
     });

@@ -5,14 +5,14 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { offNow, plansNow, writeNow, yearNow, type Read } from '../../core/ahead-people.ts';
-import { openPlans } from '../../core/noday.ts';
+import { openPlans, saidWhen } from '../../core/noday.ts';
 import type { OneThing } from '../../core/onething.ts';
 import { goTo } from '../go';
 import { Group, Row } from '../kit';
 import { SectionHeading } from '../person';
 import { usePeopleAhead } from './waiting';
 
-type Rows = { write: OneThing | null; plans: string };
+type Rows = { write: OneThing | null; plans: { title: string; detail: string } | null };
 const LATER = 400; // milliseconds, once the rows are there
 
 /** Works something out one step at a time, each a moment after the other: in a life of a thousand chats the page stays free to
@@ -38,7 +38,8 @@ function useSteps<Found extends object>(steps: ((read: Read) => Partial<Found>)[
   return found;
 }
 
-const NONE: Rows = { write: null, plans: '' };
+const NONE: Rows = { write: null, plans: null };
+const NO_DAY = 'Plans with no day yet';
 const ROWS: ((read: Read) => Partial<Rows>)[] = [
   (read) => ({ write: writeNow(read) }),
   (read) => {
@@ -46,8 +47,10 @@ const ROWS: ((read: Read) => Partial<Rows>)[] = [
     const open = openPlans(plans);
     const offered = plans.filter((one) => one.offered);
     // with nothing open, what I suggested, what has a day by now and what I took off is still one tap away
-    const others = offered.length ? `Waiting for an answer: ${offered.map(({ title }) => title).join(', ')}` : plans.length ? 'All of them have a day now' : offNow(read).length ? 'What I took off this list' : '';
-    return { plans: open.map(({ title }) => title).join(', ') || others };
+    if (open.length) return { plans: { title: NO_DAY, detail: open.map(({ title }) => title).join(', ') } };
+    if (offered.length) return { plans: { title: 'Waiting for an answer', detail: offered.map(({ title }) => title).join(', ') } };
+    if (plans.length) return { plans: { title: 'Plans with my people', detail: plans.map(({ title, agreed }) => `${title}, ${saidWhen(agreed as string, read.today)}`).join('. ') } };
+    return { plans: offNow(read).length ? { title: NO_DAY, detail: 'What I took off this list' } : null };
   },
 ];
 
@@ -60,7 +63,7 @@ export function WaitingForMe() {
       <SectionHeading title="I could write first" />
       <Group>
         {write ? <Row icon="message" tint="people" title={write.title} detail={write.detail.replace(/\.$/, '')} last={!plans} onPress={() => goTo({ pathname: '/silence', params: write.params })} /> : null}
-        {plans ? <Row icon="calendar" tint="people" title="Plans with no day yet" detail={plans} last onPress={() => goTo('/noday')} /> : null}
+        {plans ? <Row icon="calendar" tint="people" title={plans.title} detail={plans.detail} last onPress={() => goTo('/noday')} /> : null}
       </Group>
     </>
   );

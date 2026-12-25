@@ -7,7 +7,7 @@ import { buildLife, type Note } from '../src/core/life.ts';
 import type { Mine } from '../src/core/mine.ts';
 import { plans } from '../src/core/moments.ts';
 import { storyOf } from '../src/core/own.ts';
-import { byPage, keptOn, lived, plannedFor, toCome } from '../src/core/planned.ts';
+import { byPage, keptOn, lived, noDayId, plannedFor, toCome } from '../src/core/planned.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife } from '../src/core/readers.ts';
 import { memories, memoryWords } from '../src/core/thisday.ts';
@@ -52,6 +52,10 @@ test('a plan these pages wrote is never told as something that happened', () => 
   assert.ok(story([{ ...EXHIBITION, id: idOn(2027, 1, 10) }], '2027-01-10').includes('exhibition'));
   const notes = [note(idOn(2027, 1, 5), '2027-01-09', 'Dentist')];
   assert.equal(lived(notes, '2027-01-10'), notes, 'the same list, so that nothing is worked out again');
+  // one I typed myself is a plan on its day, and a note of mine the day after
+  assert.deepEqual(['2027-01-08', '2027-01-09', '2027-01-10'].map((day) => story(notes, day).includes('Dentist')), [false, false, true]);
+  assert.ok(story([note(idOn(2027, 1, 9), '2027-01-09', 'First snow')], '2027-01-09').includes('First snow'));
+  assert.deepEqual([noDayId(EXHIBITION), noDayId(TALLINN)], ['2026-11-24:exhibition:Mom', null]);
   assert.deepEqual([EXHIBITION, TALLINN, note('theme:cello:2027-01-10', '2027-01-10', 'The cello again')].map(byPage), [true, true, true]);
   assert.equal(byPage(note('shifted:Mom:2026', '2026', 'x')), false, 'a change I kept did happen');
 });
