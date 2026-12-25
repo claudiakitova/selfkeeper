@@ -27,11 +27,11 @@ It starts with your photos: from the day and place each one was taken, it works 
 Add a chat, and you can ask about people. "What did Grandpa write to me?" shows his words with their dates, and "When did I first write to Leo?" gives you the day. Under an answer you can see what it came from. If nothing you added has the answer, Selfkeeper says it doesn't know, and you can write it down for next time.
 
 IN THE APP
+• Me: a few lines about who you are, drafted from your life, for you to fix where they're wrong. Under them, a button to ask, and this week in another year beside your line about today.
+• Today: this day in your other years, birthdays coming up, and someone you haven't written to in a while. With Calendar, Reminders and Apple Health on, also what's next and how you slept.
 • My 2027: birthdays, how long it has been since you met someone, moved or took a trip, your plans and your calendar, with the days left until the nearest one. Photos with places, a few notes or a longer chat with a friend are enough for the first dates.
-• Today: a memory from around this date in another year, birthdays coming up, and someone you haven't written to in a while. With Calendar, Reminders and Apple Health on, also what's next and how you slept.
-• My story: your years and months, and a page for every trip. You can name the chapters.
+• My story: your years, as numbers filled with your photos, and a page for every trip.
 • People: a page for each person, with kind things they wrote to you. If you don't know what to write back, it finds how you answered a message like that before. On iPhones with Apple Intelligence it can draft the reply, and you send it yourself.
-• Me: a few lines about who you are, drafted from your life, for you to fix where they're wrong.
 • I'm having a hard day: a quiet page in large type with your people, one of them a tap away if you typed in their number or have it in Contacts, and a note you left yourself on a better day. Emergency numbers and crisis lines are there too.
 
 WHAT YOU ADD, AND HOW LONG IT TAKES
@@ -68,11 +68,15 @@ Primary: Lifestyle. Secondary: Photo & Video.
 
 ## What's new (version 0.2.1)
 
+There are three tabs now: Me, My story and People. Me shows who you are in a few lines, a button to ask, and a small notebook: this week in another year on one page, a line about today on the other. What was in Today is behind a row on Me.
+
+My story shows your years as numbers filled with your own photos. Next year is an outline, and it opens the dates you already know.
+
 On iOS 27, new messages and notes can come in by themselves: the shortcut has an automation now, and once it is on, it runs whenever you open Selfkeeper.
 
-Ask answers more of the plain questions: "What was the last message in Book club?", "What does Grandpa write most?", "What did Leo and I write first?", "What day is it?" When you ask for a date to come and nothing here knows one, it says so before it tells you about the last time.
+Ask answers more of the plain questions: "What was the last message in Book club?", "What does Grandpa write most?", "What did Leo and I write first?", "What day is it?" When you ask for a date to come and nothing here knows one, it says so before it tells you about the last time. "Will Leo and I still be writing?" no longer gets a percentage. It says in how many of the last twelve months you wrote.
 
-If something can't wait, like a heart attack, the emergency numbers come first. Someone who has died is no longer offered as a person to write to.
+If something can't wait, like a heart attack, the emergency numbers come first. Someone who has died, or someone you call your ex, is no longer offered as a person to write to.
 
 ## Screenshots, in this order
 
