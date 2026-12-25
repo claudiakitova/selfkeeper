@@ -279,7 +279,7 @@ test('one at a time on My story: the one I just answered, or the biggest', () =>
 
 test('three days to choose from, never the same one twice', () => {
   assert.deepEqual(daysToPick('2026-12-10'), [['Tomorrow', '2026-12-11'], ['Sunday', '2026-12-13'], ['Next Saturday', '2026-12-19']]); // a Thursday
-  assert.deepEqual(daysToPick('2026-12-12'), [['Tomorrow', '2026-12-13'], ['Sunday', '2026-12-20'], ['Next Saturday', '2026-12-26']]); // a Saturday
+  assert.deepEqual(daysToPick('2026-12-12'), [['Tomorrow', '2026-12-13'], ['Next Saturday', '2026-12-19'], ['Next Sunday', '2026-12-20']]); // a Saturday
   for (let i = 1; i <= 28; i++) assert.equal(new Set(daysToPick(`2026-12-${String(i).padStart(2, '0')}`).map(([, day]) => day)).size, 3);
 });
 

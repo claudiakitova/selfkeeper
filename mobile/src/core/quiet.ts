@@ -394,11 +394,13 @@ export function doneThemes(mine: Mine): Theme[] {
     .map(({ theme }) => theme);
 }
 
-/** "Tomorrow", the coming Sunday and the Saturday after the next: three days to choose from, never the same one twice. */
+/** Tomorrow, a Sunday and the Saturday of next week: three days to choose from, never the same one twice. "Next Saturday" is the same day here and on my list (chores.ts). */
 export function daysToPick(today: string): [title: string, day: string][] {
   const weekday = (day: string) => (((dayNumber(day) + 4) % 7) + 7) % 7; // Sunday is 0
   const next = (from: string, wanted: number) => { let day = from; while (weekday(day) !== wanted) day = addDays(day, 1); return day; };
-  return [['Tomorrow', addDays(today, 1)], ['Sunday', next(addDays(today, 2), 0)], ['Next Saturday', next(addDays(today, 8), 6)]];
+  const sunday = next(addDays(today, 2), 0);
+  const days: [string, string][] = [['Tomorrow', addDays(today, 1)], [sunday > addDays(today, 7) ? 'Next Sunday' : 'Sunday', sunday], ['Next Saturday', next(addDays(today, 7), 6)]];
+  return days.sort(([, a], [, b]) => (a < b ? -1 : 1));
 }
 
 // ---------- in words ----------

@@ -102,6 +102,9 @@ test('days and shares in words', () => {
   assert.equal(timesWords({ yes: 8, all: 24 }), 'about one time in three');
   assert.equal(timesWords({ yes: 8, all: 20 }), 'about two times in five');
   assert.equal(timesWords({ yes: 20, all: 600 }), 'about one time in thirty');
+  assert.equal(timesWords({ yes: 6, all: 87 }), 'about one time in fifteen');
+  assert.equal(timesWords({ yes: 1, all: 26 }), 'about one time in twenty-five');
+  assert.equal(timesWords({ yes: 2, all: 25 }), 'about one time in twelve');
 });
 
 test('the next time a day comes', () => {

@@ -121,11 +121,11 @@ export const again = (one: Chore): Part[] => [['done', null], ['gone', null], ['
 /** Whether the clock may have been left on: it ran for hours in one go. */
 export const leftOn = ({ running }: Chore, now: number): boolean => running !== null && now - running > FORGOTTEN * 60_000;
 
-/** The days it can come back on. Next Saturday is never tomorrow. */
+/** The days it can come back on: the coming Saturday, or the one after it when that is today or tomorrow. */
 export function comeBack(today: string): { title: string; day: string }[] {
   const weekday = (((dayNumber(today) + 4) % 7) + 7) % 7;
   const toSaturday = (6 - weekday + 7) % 7;
-  return [{ title: 'Tomorrow', day: addDays(today, 1) }, { title: 'Next Saturday', day: addDays(today, toSaturday < 2 ? toSaturday + 7 : toSaturday) }, { title: 'In a month', day: addDays(today, LONG) }];
+  return [{ title: 'Tomorrow', day: addDays(today, 1) }, toSaturday < 2 ? { title: 'Next Saturday', day: addDays(today, toSaturday + 7) } : { title: 'Saturday', day: addDays(today, toSaturday) }, { title: 'In a month', day: addDays(today, LONG) }];
 }
 
 // ---------- in words ----------

@@ -337,11 +337,12 @@ export function timesWords({ yes, all }: Often): string {
   const r = yes / all;
   if (r > 0.85) return 'nearly every time';
   if (r >= 0.22) return `about ${nearest(r)[2]}`;
-  const n = Math.round(all / Math.max(yes, 1));
-  const round = n > 100 ? 100 : n > 12 ? Math.round(n / 10) * 10 : n;
+  const n = all / Math.max(yes, 1);
+  // rounded once: 6 of 87 is one in fifteen, not one in twenty
+  const round = n > 100 ? 100 : n > 27 ? Math.round(n / 10) * 10 : n > 12.5 ? Math.round(n / 5) * 5 : Math.min(Math.round(n), 12);
   return `about one time in ${IN_WORDS[round] ?? round}`;
 }
-const IN_WORDS: Record<number, string> = { 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 9: 'nine', 10: 'ten', 11: 'eleven', 12: 'twelve', 20: 'twenty', 30: 'thirty', 40: 'forty', 50: 'fifty', 60: 'sixty', 70: 'seventy', 80: 'eighty', 90: 'ninety', 100: 'a hundred' };
+const IN_WORDS: Record<number, string> = { 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 9: 'nine', 10: 'ten', 11: 'eleven', 12: 'twelve', 15: 'fifteen', 20: 'twenty', 25: 'twenty-five', 30: 'thirty', 40: 'forty', 50: 'fifty', 60: 'sixty', 70: 'seventy', 80: 'eighty', 90: 'ninety', 100: 'a hundred' };
 
 /** A date as I said it, for a list: "January 8", "May 2024". */
 export const said = (day: string, today: string): string => (/^\d{4}(-\d\d(-\d\d)?)?$/.test(day) ? dateIn(day, today) : when(day));
