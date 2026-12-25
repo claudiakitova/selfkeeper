@@ -5,9 +5,9 @@ import { test } from 'node:test';
 
 import { buildLife } from '../src/core/life.ts';
 import { mineKey, type Mine } from '../src/core/mine.ts';
-import { eveningsFree, offerWords, planOf, plansWithoutDay, nextDays, saidWhen, type NoDay } from '../src/core/noday.ts';
+import { eveningsFree, offerWords, planOf, plansWithoutDay, nextDays, saidWhen, takenOff, type NoDay } from '../src/core/noday.ts';
 import { Towns } from '../src/core/places.ts';
-import { withEx } from '../src/core/people.ts';
+import { quietKept, withEx } from '../src/core/people.ts';
 import { FileLife } from '../src/core/readers.ts';
 import { withMaybeGone } from '../src/core/same.ts';
 
@@ -270,6 +270,20 @@ test('what I marked: offered, a day, or not a plan, each kept under the plan and
   assert.deepEqual(plansWithoutDay({ ...know, mine: { [part('offered')]: '2026-12-17' } }, TODAY).map((one) => [one.title, one.offered]), [['Coffee with Kai', '2026-12-17']]);
   assert.equal(planOf('2026-11-20:coffee:An:odd:name')?.name, 'An:odd:name');
   assert.equal(planOf('nonsense'), null);
+});
+
+test('what I took off the list can come back, also later and beside three newer ones', () => {
+  const chats = Object.fromEntries(['Kai', 'Ada', 'Bo', 'Cy', 'Di'].map((name, i) => [name, [...AROUND, [`2026-11-1${i}`, 'them', "Let's have coffee sometime"], [`2026-11-1${i}`, 'me', 'Yes!'], ...AFTER] as Row[]]));
+  const know = lifeOf(chats);
+  const mark = (name: string, i: number, part: string) => ({ [mineKey.part('noday', `2026-11-1${i}:coffee:${name}`, part)]: 'yes' });
+  const names = (mine: Mine) => [plansWithoutDay({ ...know, mine }, TODAY).map(({ name }) => name), takenOff({ ...know, mine }, TODAY).map(({ name }) => name)];
+  assert.deepEqual(names({}), [['Di', 'Cy', 'Bo'], []]);
+  const off = { ...mark('Kai', 0, 'gone'), ...mark('Cy', 3, 'gone') };
+  assert.deepEqual(names(off), [['Di', 'Bo', 'Ada'], ['Cy', 'Kai']]);
+  // Kai is older than the three shown: put back by hand, his plan is there all the same
+  assert.deepEqual(names({ ...mark('Kai', 0, 'back'), ...mark('Cy', 3, 'gone') }), [['Di', 'Bo', 'Ada', 'Kai'], ['Cy']]);
+  // nobody I lost, and nobody I keep out of Today, waits in that fold either
+  assert.deepEqual(names({ ...off, [mineKey.personGone('Cy')]: 'yes', ...(Object.fromEntries(quietKept({}, 'Kai', true).filter(([, words]) => words)) as Mine) })[1], []);
 });
 
 test('three at most, the newest first, and one of a kind with a person', () => {

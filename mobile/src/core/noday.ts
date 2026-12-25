@@ -155,8 +155,9 @@ const isYes = (text: string): boolean => {
 
 // ---------- the plans ----------
 
-/** `offered`: the day I offered, still waiting for an answer; `agreed`: the day we do it. */
-export type NoDay = { id: string; name: string; what: What; day: string; text: string; mine: boolean; title: string; russian: boolean; offered: string | null; agreed: string | null };
+/** `offered`: the day I offered, still waiting for an answer; `agreed`: the day we do it; `back`: I put it back on the list, so it
+ * stays there beside newer ones. */
+export type NoDay = { id: string; name: string; what: What; day: string; text: string; mine: boolean; title: string; russian: boolean; offered: string | null; agreed: string | null; back: boolean };
 
 const MONTHS = 4; // how far back
 const FRESH = 31; // days: an older copy can't say that nothing came of it
@@ -237,6 +238,14 @@ function inChats({ life, files, ends = null }: Know, today: string): Found[] {
 /** The plans with no day yet, the newest first, three at most; and the ones I offered a day for or that have one. `now`: the
  * day my chats are read from, when it isn't today (the made-up life). */
 export function plansWithoutDay(know: Knows, today: string, now = today): NoDay[] {
+  const found = plansIn(know, today, now, false);
+  let left = SHOWN;
+  return found.filter((one) => one.offered || one.agreed || one.back || (left -= 1) >= 0);
+}
+/** The ones I took off the list that would be on it otherwise, the newest first. */
+export const takenOff = (know: Knows, today: string, now = today): NoDay[] => plansIn(know, today, now, true);
+
+function plansIn(know: Knows, today: string, now: string, gone: boolean): NoDay[] {
   const { life, files, mine } = know;
   const { turns } = kept(files);
   const marks = new Map(thingsOf(mine, 'noday').map(({ id, parts }) => [id, parts]));
@@ -244,25 +253,24 @@ export function plansWithoutDay(know: Knows, today: string, now = today): NoDay[
   for (const { name, what, turn } of stillInTouch(inChats(know, now), (one) => one.name, mine)) {
     const { day, text } = turn;
     if (inCare(mine, day) || nobody(mine, name) || business(mine, name, turns.get(name)) || !fine(mine, text) || isDark(text) || written(know, day, what, name)) continue;
-    const one = made(life.people, { day, what, name }, turn, marks.get(idOf(day, what, name)), today);
+    const parts = marks.get(idOf(day, what, name));
+    const one = !!parts?.gone === gone ? made(life.people, { day, what, name }, turn, parts, today) : null;
     if (one) found.push(one);
   }
   // what I offered or agreed stays until its day, also when a newer copy of the chat has my offer in it
   for (const [id, parts] of marks) {
     const told = planOf(id);
-    if (!told || found.some((one) => one.id === id) || !(parts.offered || parts.day) || !stillInTouch([told], (one) => one.name, mine).length) continue;
+    if (!told || found.some((one) => one.id === id) || !(parts.offered || parts.day) || !!parts.gone !== gone || !stillInTouch([told], (one) => one.name, mine).length) continue;
     const one = made(life.people, told, turns.get(told.name)?.find(({ day, text }) => day === told.day && planIn(text) === told.what), parts, today);
     if (one) found.push(one);
   }
-  found.sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
-  let left = SHOWN;
-  return found.filter((one) => one.offered || one.agreed || (left -= 1) >= 0);
+  return found.sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
 }
 
-/** One plan with what I marked about it; null when I took it off, or when the day I offered or agreed on is over: we may
+/** One plan with what I marked about it; null when the day I offered or agreed on is over: we may
  * have met, so it isn't open again. */
 function made(people: Life['people'], told: { day: string; what: What; name: string }, turn: Turn | undefined, parts: Record<string, string> = {}, today: string): NoDay | null {
-  if (parts.gone || [parts.offered, parts.day].some((day) => day && day < today)) return null;
+  if ([parts.offered, parts.day].some((day) => day && day < today)) return null;
   const text = turn?.text ?? '';
   return {
     id: idOf(told.day, told.what, told.name),
@@ -273,6 +281,7 @@ function made(people: Life['people'], told: { day: string; what: What; name: str
     russian: /\p{Script=Cyrillic}/u.test(text),
     offered: parts.day ? null : (parts.offered ?? null),
     agreed: parts.day ?? null,
+    back: !!parts.back,
   };
 }
 

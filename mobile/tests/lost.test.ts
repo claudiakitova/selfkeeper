@@ -5,7 +5,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { peopleLine, type Drafts } from '../src/core/about.ts';
 import { sureDates } from '../src/core/coming.ts';
+import { hardDay } from '../src/core/hardday.ts';
 import { buildLife, type Note } from '../src/core/life.ts';
 import { withMine, mineKey, type KindOfMine, type Mine } from '../src/core/mine.ts';
 import { diedLately, lostBy, over, withDied } from '../src/core/over.ts';
@@ -122,6 +124,27 @@ test('nobody of them is offered to write to, and the date we moved in is no date
   assert.ok(dates(made(home, ends)).includes('Five years since I moved in with Leo'));
   assert.deepEqual(dates(made([...home, note('2026-06-14', 'Leo moved out')], ends)).filter((text) => text.includes('Leo')), []);
   assert.ok(dates(made([...home, note('2026-06-14', 'Anna moved out')], ends)).includes('Five years since I moved in with Leo'));
+});
+
+test('"My people" doesn’t name whom I lost, and says nothing about it', () => {
+  const ends = { Mom: '2026-12-11', Grandpa: '2026-12-11', 'Leo Hart': '2026-12-11' };
+  const add = (files: FileLife) => { for (const name of ['Grandpa', 'Leo Hart']) for (let i = 0; i < 90; i += 1) files.message('2026-11-19', name, i % 2 === 0); };
+  const line = ({ life, files }: Made, mine: Mine = {}) => peopleLine(life, withDied(mine, life, files), '2027-01-28');
+  const notes = [note('2026-12-12', 'Grandpa died'), note('2026-12-13', 'Leo and I broke up')];
+  assert.match(line(made([], ends, add))!.text, /Leo and Grandpa|Grandpa and Leo|Grandpa, Leo|Leo, Grandpa/u);
+  const lone = line(made(notes, ends, add))!;
+  assert.ok(!/Grandpa|Leo|remember/u.test(lone.text) && /Anna/u.test(lone.text) && /Mom/u.test(lone.text), lone.text);
+  assert.deepEqual(lone.people!.filter((name) => /Grandpa|Leo/u.test(name)), []);
+  // marked, they are remembered
+  assert.match(line(made(notes, ends, add), { [mineKey.personGone('Grandpa')]: 'yes' })!.text, /I remember Grandpa\.$/u);
+  // whom I chose: Grandpa isn't in the sentence and has his row on People; Leo stays, as an ex does
+  const chose = { [mineKey.personClose('Grandpa')]: 'yes', [mineKey.personClose('Leo Hart')]: 'yes', [mineKey.personClose('Anna Berg')]: 'yes' };
+  const mine = line(made(notes, ends, add), chose)!;
+  assert.equal(mine.text, 'My people: Leo and Anna.');
+  assert.deepEqual(mine.people, ['Grandpa', 'Leo Hart', 'Anna Berg']);
+  // on a hard day nobody is told to call him
+  const { life, files } = made(notes, ends, add);
+  assert.ok(!JSON.stringify(hardDay(life, withDied(chose, life, files), '2027-01-28', {} as Drafts)).includes('Grandpa'));
 });
 
 test('a death in the last three months, by a mark or by any line of mine', () => {
