@@ -32,7 +32,9 @@ export default function More() {
   const c = useColors();
   const [result, setResult] = useState<{ n: number; adding: Adding | null }>({ n: 0, adding: null });
   const [showSkipped, setShowSkipped] = useState(false);
-  const [chat, setChat] = useState(useLocalSearchParams<{ chat?: string }>().chat === '1');
+  // `first`: the service I came here for, open on top (People: "Add my chats")
+  const { chat: withChat, first } = useLocalSearchParams<{ chat?: string; first?: string }>();
+  const [chat, setChat] = useState(withChat === '1');
   const sample = source === 'sample';
   const built = useMemo(() => building(life?.read ?? new Map(), usesPhotos, checklist), [life, usesPhotos, checklist]);
   const next = sample ? null : built.next;
@@ -62,7 +64,9 @@ export default function More() {
   const last = sample
     ? 'When the file is on this phone, I tap Add the file below and pick it. In the made-up life the button is off.'
     : 'When the file is on this phone, I tap Add the file below and pick it.';
+  const cameFor = sample ? undefined : SOURCES.find((s) => s.id === first && !onTimeline(s));
   const card = (part: Part) => {
+    if (part.id === cameFor?.id) return null; // it is on top
     if (part.id === 'photos') return <PhotosCard key="photos" part={part} photos={life?.photos ?? 0} onRead={canReadPhotos && !sample ? startWithPhotos : undefined} />;
     const s = SOURCES.find((x) => x.id === part.id);
     return s ? <SourceCard key={s.id} source={s} read={onTimeline(s)} add={canAdd} last={last} /> : null;
@@ -100,6 +104,8 @@ export default function More() {
             <Steps source={askedFor} read={onTimeline(askedFor)} add={canAdd} last={last} />
           </Asking.Provider>
         </Card>
+      ) : cameFor ? (
+        <SourceCard source={cameFor} read={false} add={canAdd} last={last} startOpen />
       ) : null}
     </>
   );

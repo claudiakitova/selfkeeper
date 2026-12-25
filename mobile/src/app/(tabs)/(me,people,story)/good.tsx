@@ -18,6 +18,7 @@ import { Button, Group, Label, Row, Screen, T, Thumb } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { useOwnWords } from '../../../ui/me/about';
 import { Fold } from '../../../ui/me/parts';
+import { goTo } from '../../../ui/go';
 import { space, useColors } from '../../../ui/theme';
 
 /** What was gathered from a life, kept while that life is the one in use. */
@@ -65,7 +66,8 @@ export default function SomethingGood() {
     return (
       <Screen padTop={false}>
         {title}
-        <T style={BIG}>Nothing here yet.</T>
+        <T style={BIG}>I can write myself a few kind words, for a day like this one.</T>
+        <Button title="Write a note to myself" icon="note" onPress={() => goTo('/self')} />
         <T soft>When my photos or my chats are in, a good one from them shows here, one at a time.</T>
         {choices}
       </Screen>
