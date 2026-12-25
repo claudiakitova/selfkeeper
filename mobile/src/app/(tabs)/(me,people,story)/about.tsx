@@ -44,7 +44,7 @@ export default function AboutLine() {
     router.back();
   };
   const guess = draft && !words && draft.source !== CHOSEN;
-  // nothing is lost by hiding (it comes back from "Add a line"), so it doesn't ask first
+  // nothing is lost by hiding (it comes back from an empty line on Me), so it doesn't ask first
   const hide = () => {
     setMine(hiddenKey(slot), 'yes');
     done();
@@ -108,7 +108,7 @@ export default function AboutLine() {
           {draft ? <Button title="Hide this line" kind="quiet" onPress={hide} /> : null}
           {draft ? (
             <T kind="tiny" soft>
-              A hidden line doesn&apos;t show on Me. I can bring it back from &quot;Add a line&quot; on Me.
+              A hidden line doesn&apos;t show on Me. I can bring it back from an empty line there.
             </T>
           ) : null}
           {words && !draft ? <Button title="Remove this line" kind="quiet" onPress={remove} /> : null}

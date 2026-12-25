@@ -1,4 +1,4 @@
-// The stack of screens inside each tab. The folder's name lists the four tabs, so every screen here (a year, a month,
+// The stack of screens inside each tab. The folder's name lists the three tabs, so every screen here (a year, a month,
 // a person, Ask and the rest) exists in each of them: it opens inside the tab I'm in, and the tab bar stays. Each tab
 // starts on its own screen, which lives in its own folder beside this one.
 
@@ -11,15 +11,15 @@ import { useColors } from '../../../ui/theme';
 
 /** Where each tab starts. Me is the app's first screen (its index: the app opens there, at her word on Dec 13, 2026,
  * "it will be better if it opens on me, and me is the first tab"); the others start on the screen named after them.
- * A link from outside to a screen every tab has opens in the home folder, Today's, the first by the alphabet. */
+ * A link from outside to a screen every tab has opens in the first folder by the alphabet, Me's. */
 export const unstable_settings = {
-  anchor: 'today',
+  anchor: 'index',
   story: { anchor: 'story' },
   people: { anchor: 'people' },
   me: { anchor: 'index' },
 };
 
-const FIRST = ['index', 'today', 'story', 'people'];
+const FIRST = ['index', 'story', 'people'];
 
 export default function TabStack() {
   const c = useColors();
@@ -63,7 +63,7 @@ function Body() {
   useFirstScreenOnTabPress();
   return (
     <Stack
-      // a tab's own first screen (each tab has one of these four) has no header, and is "Back" to the screens over it
+      // a tab's own first screen (each tab has one of these three) has no header, and is "Back" to the screens over it
       screenOptions={({ route }) => ({
         headerStyle: { backgroundColor: c.bg },
         headerTintColor: c.accent,
@@ -79,6 +79,8 @@ function Body() {
       <Stack.Screen name="day/[day]" options={{ title: '' }} />
       <Stack.Screen name="trip/[id]" options={{ title: '' }} />
       <Stack.Screen name="person/[name]" options={{ title: '' }} />
+      <Stack.Screen name="today" options={{ title: 'Today' }} />
+      <Stack.Screen name="data" options={{ title: 'My data' }} />
       <Stack.Screen name="ask" options={{ title: 'Ask' }} />
       <Stack.Screen name="think" options={{ title: 'How I think' }} />
       <Stack.Screen name="well" options={{ title: 'What made me well' }} />

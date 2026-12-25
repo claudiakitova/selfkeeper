@@ -39,7 +39,7 @@ export function NameMarks({ who }: { who: string }) {
   };
   return (
     <View>
-      <Link title="Don’t show this again" hint={`Keeps ${name} out of Today`} onPress={() => say(mineKey.personQuiet(who), 'Kept')} />
+      <Link title="Don’t show this again" hint={`The app won’t bring ${name} up by itself`} onPress={() => say(mineKey.personQuiet(who), 'Kept')} />
     </View>
   );
 }

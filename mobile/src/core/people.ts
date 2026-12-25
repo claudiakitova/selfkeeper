@@ -41,13 +41,13 @@ export function goneWhen(mine: Mine, name: string): string | null {
   return words && words.toLowerCase() !== 'yes' ? words : null;
 }
 
-/** True when I asked to keep this person out of Today. */
+/** True when I ticked "Don't bring ... up" for this person (the box said "Keep ... out of Today" while Today was a tab). */
 export function isQuiet(mine: Mine, name: string): boolean {
   return marked(mine, mineKey.personQuiet(name));
 }
 
 /**
- * My words, with the box "Keep ... out of Today" ticked for everyone I call my ex. It is worked out each time and never
+ * My words, with the box "Don't bring ... up" ticked for everyone I call my ex. It is worked out each time and never
  * kept, so it holds for words I wrote long ago and goes when I change them. A tick I took off myself stays off.
  */
 export function withEx(mine: Mine): Mine {

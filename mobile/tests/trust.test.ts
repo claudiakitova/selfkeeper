@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { START_OVER, staysWords } from '../src/core/me.ts';
 
 const read = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
-const ME = 'app/(tabs)/(home,story,people,me)';
+const ME = 'app/(tabs)/(me,people,story)';
 const intro = read('ui/intro.tsx');
 const kept = read(`${ME}/kept.tsx`);
 const settings = read(`${ME}/settings.tsx`);

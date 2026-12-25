@@ -13,7 +13,7 @@ import { FileLife, type Reply } from '../src/core/readers.ts';
 import { myMessages, type Said } from '../src/core/said.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 import {
-  addMonths, backInTouch, copiesEnd, dataEnd, dataEndLine, dateLabel, greeted, greeting, howSoon, newNote, nextStep, keepOutLine, personNamed, QUESTION_LABEL, savedNote, strangersBorn, upcoming, yearlyDates, yearlyText,
+  addMonths, backInTouch, copiesEnd, dataEnd, dataEndLine, dateLabel, greeted, greeting, howSoon, nextStep, keepOutLine, personNamed, QUESTION_LABEL, strangersBorn, upcoming, yearlyDates, yearlyText,
 } from '../src/core/today.ts';
 import { askLife, cardToday } from '../src/core/questions.ts';
 
@@ -140,18 +140,6 @@ test('coming up: every row opens something', () => {
   }
   const [anna] = upcoming(life, '2027-03-10', 3, files.replies, files.me);
   assert.equal(anna.person, 'Anna Berg'); // opens her page
-});
-
-test('a note I just saved shows on Today, with its day to open', () => {
-  const notes = [
-    { id: 'a', date: '2021-03-14', title: 'Met Leo', note: '' },
-    { id: 'b', date: '2026-12-13', title: 'Snow at last', note: '' },
-  ];
-  assert.equal(newNote(new Set(['a', 'b']), notes), null);
-  assert.equal(newNote(new Set(['a']), notes)?.id, 'b');
-  assert.deepEqual(savedNote(notes[1], '2026-12-13'), { line: 'I saved my note: Snow at last.', link: "Open today's page", day: '2026-12-13', month: null });
-  assert.equal(savedNote(notes[0], '2026-12-13').link, 'Open Mar 14, 2021');
-  assert.equal(savedNote({ id: 'c', date: '2027-02', title: 'Japan again', note: '' }, '2026-12-13').link, 'Open February 2027');
 });
 
 test('someone to get back in touch with: by the end of my data, one to one, another each day and each time I open the app', () => {
@@ -285,8 +273,8 @@ test('large text: no line on Today or a day page is cut by a line limit, but the
   const files = [
     ...readdirSync(new URL('../src/ui/today/', import.meta.url)).map((f) => `../src/ui/today/${f}`),
     ...readdirSync(new URL('../src/ui/day/', import.meta.url)).map((f) => `../src/ui/day/${f}`),
-    '../src/app/(tabs)/(home)/today.tsx',
-    '../src/app/(tabs)/(home,story,people,me)/day/[day].tsx',
+    '../src/app/(tabs)/(me,people,story)/today.tsx',
+    '../src/app/(tabs)/(me,people,story)/day/[day].tsx',
   ];
   const cut: string[] = [];
   for (const file of files) {
@@ -306,7 +294,7 @@ test('the daily question is one row on Today, under its own name, and opens its 
   assert.equal(card.ask.words, 'Where was I born?');
 });
 
-test('"Keep Anna out of Today" says under it what it does, in one line', () => {
+test('"Don’t bring Anna up" says under it what it does, in one line', () => {
   assert.equal(keepOutLine('Anna'), 'The app won’t bring Anna up by itself. I can still find Anna anywhere.');
   assert.ok(!keepOutLine('Anna').includes('—'));
 });

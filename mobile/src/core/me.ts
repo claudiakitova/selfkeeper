@@ -394,9 +394,9 @@ export function soFarShown(sofar: Pick<SoFar, 'firstPhoto' | 'longestTrip' | 'cl
 // ---------- Me on a quiet day ----------
 
 /**
- * What Me shows under "Ask myself" today. On a day that belongs to someone I marked gone (thisday.ts: quietDays, the
- * same day Today shows its quiet card) Me is quiet too: no memory of another day, no question, only one calm line that
- * leads to Today. Until Me knows whether today is such a day (it needs the birthdays, worked out a moment after Me
+ * What the left page of Me's notebook shows today. On a day that belongs to someone I marked gone (thisday.ts: quietDays, the
+ * same day Today shows its quiet card) Me is quiet too: no memory of another day, no question, only one calm line and
+ * the way to Today. Until Me knows whether today is such a day (it needs the birthdays, worked out a moment after Me
  * shows, and only when anyone is marked gone) it keeps the memory's place empty and holds the question back, so neither
  * shows for a moment and then goes. `quiet` is null while that is being worked out.
  */
@@ -409,6 +409,18 @@ export function meToday<M>(
   if (quiet?.length) return { row: 'quiet', question: false };
   if (memory === undefined) return { row: 'wait', question: true };
   return { row: memory ? 'memory' : 'none', question: true };
+}
+
+/** What the row "Today" on Me says is behind it, at most two things: what is next in my calendar, the nearest birthday or plan, the
+ * year that is ending. With none of them, what is there on any day. */
+export function todayRow(has: { plan: { title: string; when: string } | null; soon: { text: string; when: string } | null; ending: string | null; years: boolean }): string {
+  const small = (words: string) => words[0].toLowerCase() + words.slice(1);
+  const parts: string[] = [];
+  if (has.plan) parts.push(`${has.plan.title}, ${small(has.plan.when)}`);
+  // the same dentist in my calendar and in a note of mine is said once
+  if (has.soon && has.soon.text.toLowerCase() !== has.plan?.title.toLowerCase()) parts.push(`${has.soon.text}, ${has.soon.when.replace(/^plan · /, '')}`);
+  if (has.ending) parts.push(`My ${has.ending} in a few lines`);
+  return parts.length ? parts.slice(0, 2).join(' · ') : has.years ? 'This day in my other years' : 'A question for me';
 }
 
 /** The calm line on Me on a quiet day: "Today I remember Grandpa." Names as I'd say them. */

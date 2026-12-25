@@ -29,7 +29,9 @@ export function Rows({ person, question }: { person: BackInTouch | null; questio
       {question ? (
         <Row title={question} detail={QUESTION_LABEL} hint="Opens the question, to answer it" onPress={() => goTo('/question' as Href)} last>
           <View accessible={false} style={styles.ask}>
-            <T style={styles.mark}>?</T>
+            <T style={styles.mark} most={1}>
+              ?
+            </T>
           </View>
         </Row>
       ) : null}
