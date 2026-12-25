@@ -3,7 +3,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { each, irene, none, small } from './small.ts';
+import type { Marks } from '../src/core/ask.ts';
+import { aboutSearches, hard } from '../src/core/searched.ts';
+import { each, irene, none, say, small, TODAY } from './small.ts';
 
 const MINE_ISNT = "? My own birthday isn't in my data.";
 
@@ -83,6 +85,41 @@ test('what I searched for most: one, two or three that tie, and with more of the
   await each(small({ searches: typed({ 'funeral flowers': 4, 'rye bread': 2 }) }), most('? My searches are in My story, month by month.', '? Мои запросы здесь есть в «Моей истории», по месяцам.'));
   await each(small({ searches: typed({ 'funeral flowers': 1, 'rye bread': 2 }) }), most('“rye bread” comes most, twice.', 'Чаще всего: «rye bread», 2 раза.'));
   await none(irene(), ['What did I do most in 2021?', 'Who did I write to most?', 'What was I looking for most in life?', 'What did Leo search for most?', 'my top photos', 'my most common words', 'What did I watch most?', 'Что я делала чаще всего?', 'Кому я чаще всего писала?'], /search|запрос|kettle/iu);
+});
+
+test('in a life with tens of thousands of searches only those an answer may name are read closely', () => {
+  // made-up: 25 years of months, 80 searches in each, one of them typed every month, and a hard one in each month
+  const months = new Map(Array.from({ length: 300 }, (_, m) => {
+    const month = `${2002 + Math.floor(m / 12)}-${String((m % 12) + 1).padStart(2, '0')}`;
+    const searches: [string, number][] = [['funeral flowers', 1], ['rye bread', 1], ...Array.from({ length: 78 }, (_, i): [string, number] => [`red shoes ${m} ${i}`, 1])];
+    return [month, { searches }] as const;
+  }));
+  const life = { months, today: TODAY, mine: {}, found: [], people: [] } as unknown as Parameters<typeof aboutSearches>[1];
+  const marks: Marks = { gone: new Map(), quiet: new Set(), care: new Set() };
+  /** What it says, and how many searches it read closely. */
+  const looked = (question: string, all = life): [string, number] => {
+    let n = 0;
+    const reply = aboutSearches(question, all, marks, (query) => { n += 1; return hard(query); });
+    return [reply ? say(reply) : '', n];
+  };
+  // "funeral flowers" and "rye bread" are both here 300 times: which comes most isn't said, and two are looked at
+  for (const [question, says, most] of [
+    ['What did I search for most?', /^\? My searches are in My story/, 3], ['Что я искала чаще всего?', /^\? Мои запросы здесь есть в «Моей истории»/, 3], ['What did I look up most in 2020?', /^\? My searches in 2020 are in My story/, 3],
+    ['What did I search for?', /^My latest searches here are from December 2026: “rye bread”, “red shoes 299 0”, .* And 74 more\.$/, 200], ['Что я гуглила?', /^Мои последние запросы, в декабре 2026 года: «rye bread»/, 200], ['What did I search for in March 2021?', /^In March 2021 I searched for “rye bread”/, 80],
+    ['Did I ever search for rye bread?', /^I searched for “rye bread” in January 2002\.$/, 1],
+  ] as [string, RegExp, number][]) {
+    const [told, n] = looked(question);
+    assert.match(told, says, question);
+    assert.ok(n <= most, `${question} ${n}`);
+  }
+  const clear = { ...life, months: new Map([...months].map(([month, { searches }]) => [month, { searches: searches.slice(1) }])) } as unknown as typeof life;
+  assert.deepEqual(looked('What did I search for most?', clear), ['“rye bread” comes most, 300 times.', 1]);
+  // that there is nothing else is only said after looking at all of them, and one that isn't hard is found at the very end
+  const dark = (last: string) => ({ ...life, months: new Map([...months.keys()].map((month, i) => [month, { searches: Array.from({ length: 5 }, (_, n): [string, number] => [i || n ? `funeral flowers ${i} ${n}` : last, 1]) }])) }) as unknown as typeof life;
+  assert.deepEqual(looked('What did I search for?', dark('funeral hats')), ['? My searches are in My story, month by month.', 1500]);
+  assert.equal(looked('What did I search for?', dark('red hats'))[0], 'My latest searches here are from January 2002: “red hats”.');
+  // a hard one isn't shown either when only some of its words were asked for
+  assert.equal(looked('Did I ever search for flowers?')[0], '? My searches are in My story, month by month.');
 });
 
 test('somebody who isn’t here isn’t counted with the others', async () => {

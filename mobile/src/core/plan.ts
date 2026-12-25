@@ -29,7 +29,8 @@ import * as ru from './words.ts';
 
 // ---------- how each is asked ----------
 
-const re = (pattern: string) => new RegExp(pattern, 'u');
+/** The end of a Russian word is Russian letters: any letter at all makes a pattern this long slow to build. */
+const re = (pattern: string) => new RegExp(pattern.replace(/(?<=[а-я)])\\p\{L\}/gu, '[а-я]'), 'u');
 export const START = "^(?:(?:so|and|but|well|ok|okay|hey|please|now|then|а|и|ну|так|пожалуйста|слушай) )*";
 /** The words a time is said with, after what is asked: "for the long weekend", "on New Year's Eve", "in 2027". */
 const TIME = `(?:today|tonight|tomorrow|this|next|the|coming|upcoming|my|our|on|in|for|over|during|at|after|before|of|a|long|free|days?|off|weekends?|weeks?|months?|years?|evening|morning|afternoon|night|holidays?|vacation|break|new|year's|eve|christmas|easter|halloween|thanksgiving|valentine's|birthday|spring|summer|autumn|fall|winter|${MONTH_NAMES.join('|').toLowerCase()}|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|\\d{1,4}(?:st|nd|rd|th)?)`;
