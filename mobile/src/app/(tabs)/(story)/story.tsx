@@ -8,7 +8,7 @@ import { careOf } from '../../../core/chapters.ts';
 import { thousands } from '../../../core/dates.ts';
 import { undatedLine } from '../../../core/undated.ts';
 import { choosePhotos } from '../../../data/photos';
-import { LookingBack } from '../../../ui/ahead/story';
+import { LookingBack, NameAStory } from '../../../ui/ahead/story';
 import { goTo } from '../../../ui/go';
 import { Button, Card, Screen, Segmented, T, Title } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
@@ -97,6 +97,7 @@ export default function MyStory() {
         <>
           <LookingBack />
           <YearNumbers life={life} />
+          <NameAStory />
         </>
       )}
 

@@ -324,7 +324,9 @@ export function oneFrom(shift: Shift, year: string, life: Pick<Life, 'people'>, 
     const { about, unknown } = everyday(text);
     if (about && unknown <= 3) picked.set(text, Math.min(words.length, 7) - unknown * 1.5);
   }
-  const best = [...picked].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, TRIED);
+  // what I looked up in this year only says more of it than what I look up every year
+  const others = new Set([...shift.from].flatMap(([when, some]) => (when === year ? [] : some.map(([, text]) => text).filter((text) => picked.has(text)))));
+  const best = [...picked].sort((a, b) => Number(others.has(a[0])) - Number(others.has(b[0])) || b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, TRIED);
   return best.map(([text]) => text).find((text) => forAnyone(mine, text) && !whoIn(text.toLowerCase()).length) ?? null;
 }
 
@@ -354,6 +356,7 @@ export function goesUntil(found: readonly Shift[], files: Files, today: string):
   ];
   const old = used.filter(([, end, on]) => on && end && end < today.slice(0, 7));
   if (!old.length) return '';
-  const [[first, end], ...others] = old;
-  return `M${first.slice(1)} here ${first === 'my music' ? 'goes' : 'go'} ${joined([`until ${monthTitle(end)}`, ...others.map(([what, till]) => `${what} until ${monthTitle(till)}`)])}.`;
+  const ends = [...new Set(old.map(([, end]) => end))].map((end) => ({ end, what: old.filter(([, till]) => till === end).map(([what]) => what) }));
+  const [{ end, what }, ...others] = ends;
+  return `M${joined(what).slice(1)} here ${what.length === 1 && what[0] === 'my music' ? 'goes' : 'go'} ${joined([`until ${monthTitle(end)}`, ...others.map((one) => `${joined(one.what)} until ${monthTitle(one.end)}`)])}.`;
 }

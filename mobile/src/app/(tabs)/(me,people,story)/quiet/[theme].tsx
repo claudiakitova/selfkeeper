@@ -108,7 +108,7 @@ function Quiet({ one, back, count, day: today }: { one: QuietTheme; back: string
           </T>
         ) : null}
       </Card>
-      {back && count ? <HowOften words={back} count={count} /> : null}
+      {back && count && state !== 'done' ? <HowOften words={back} count={count} /> : null}
     </>
   );
 }
