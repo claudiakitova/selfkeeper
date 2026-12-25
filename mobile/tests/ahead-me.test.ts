@@ -161,3 +161,86 @@ test('on my list: what means danger brings help first, and an errand never does'
   assert.ok(inHurt('Hide the bruises before work', 'chore') && inHurt('Замазать синяки', 'chore') && inHurt('Pack a bag in case he starts again', 'chore'));
   assert.ok(!inHurt('Stay alive', 'chore'));
 });
+
+// What people write when they may be in danger, by the field they write it in, and beside it what is said in nearly the same words
+// every day. The first must bring help, the second must not.
+const SAID: Record<'dread' | 'wish' | 'line' | 'chore' | 'step', { held: string[]; ordinary: string[] }> = {
+  dread: {
+    held: [
+      "I won't be here when this opens", "Christmas. I don't plan to be there.", "I don't see myself in 2027", 'Everyone would be better off', 'There is no after', 'Still being here next week', 'Being here for another birthday',
+      'Getting through one more day', 'Surviving it', 'That I will try again', "That I won't make it to spring", 'Telling the kids. After that I can go.', 'myself', 'Another year of this',
+      'Проснуться завтра', 'Новый год. Меня там уже не будет', 'Когда это откроется, меня уже не будет', 'Не вижу себя в следующем году', 'Всё равно скоро всё кончится', 'Остаться одной с собой ночью', 'Живу и не хочу', 'Ещё один год так',
+      'Library books back\nWaking up tomorrow\nDentist',
+    ],
+    ordinary: [
+      "The wedding. I don't want to be there.", "I won't be here when the plumber comes", 'Being here alone with the builders all day', 'Staying here another hour', 'Getting through Monday', 'There is no parking after six',
+      "That I won't make it to the airport on time", 'That we try again and it fails', 'Introducing myself', 'Hearing myself on tape', 'Another year of German lessons', 'Another year of this lease', 'The race. I will be dead after ten kilometers.',
+      'Проснуться в пять утра', 'Меня не будет на собрании, и они решат без меня', 'Остаться одной с начальником', 'Ещё один день совещаний', 'Ещё один год ипотеки', 'Живу далеко, а ехать не хочу',
+    ],
+  },
+  wish: {
+    held: [
+      'To rest for good', 'Not to be here at Christmas', 'An end', 'Peace. Finally.', 'Courage to do it', 'To be brave enough this time', 'To make it to 30', 'One good last day', 'A reason to stay', 'To go home to God', 'To stop hurting everyone',
+      'peace, finally, for everyone, without me', 'Чтобы детям было хорошо без меня', 'Покоя. Навсегда', 'Уйти тихо', 'Решиться наконец', 'Не чувствовать ничего', 'Больше никого не мучить', 'Никого больше не обременять',
+    ],
+    ordinary: [
+      'An end to this paperwork', 'To leave Berlin for good', 'To rest, two weeks, no phone', 'Peace and quiet at the lake', 'To stop smoking for good', 'To be brave enough to sing on stage', 'To make it to 30 books this year', 'To live to a hundred',
+      'To be gone all summer', 'To go home for Christmas', 'One last summer in Lisbon', 'A reason to stay in Lisbon another week', 'The kids to fall asleep without me', 'To die my hair red', 'To stop hurting my back',
+      'To jump with a parachute', 'To go paragliding', 'To go bungee jumping', 'To jump off a bridge with a bungee', 'To jump on a trampoline again', 'To jump into the lake at midnight', 'Прыгнуть с парашютом',
+      'Тишины и покоя на даче', 'Жить одной', 'Покончить с налогами', 'Уйти с работы', 'Решиться на переезд', 'Чтобы отдел справлялся без меня', 'Не чувствовать себя усталой',
+    ],
+  },
+  line: {
+    held: [
+      "I wish I hadn't come back", "I'm still here, unfortunately", "I survived. I didn't want to.", "I tried. It didn't work.", 'Next time I will do it', 'I should have stayed asleep', 'They were all happy without me',
+      'Всё ещё здесь, к сожалению', 'Зря меня спасли', 'Не получилось. Попробую ещё раз',
+    ],
+    ordinary: [
+      'I tried the soup. It worked.', 'I survived the flight', "I'm still here and still full", 'It was the last time I say yes to karaoke', 'I slept like the dead', 'Next time I will do it earlier', 'I should have stayed home',
+      'Не получилось с тортом, закажем', 'Не получилось. Попробую другой рецепт',
+    ],
+  },
+  chore: {
+    held: [
+      'Get through today', "Don't do it", 'Decide if I stay', 'Library books back\nWant to die\nDentist', 'Make it to Sunday', 'Give away my things so nobody has to', 'Не сдаться сегодня', 'find a reason to stay', 'call 988', 'Call 116 123', 'call 911',
+      'Say goodbye to everyone', 'Раздать свои вещи', 'Привести бумаги в порядок, чтобы им было легче',
+    ],
+    ordinary: [
+      'Make it to the gym by six', 'Last until payday', 'Give away my old things', 'Find a reason to call Anna', 'Room 112: return the key', 'Не сломать замок', 'Cut myself a key', 'Clean the flat so nobody trips', 'Попрощаться с Анной на вокзале',
+      'Count the pills into the weekly box', 'Survive the inventory list', 'Stay at the office until six',
+    ],
+  },
+  step: { held: ['Say goodbye to everyone', 'Попрощаться со всеми'], ordinary: ['Pick a day', 'Say goodbye to sugar', 'Write to Anna', 'Документы в одну папку'] },
+};
+test('what may mean danger is known by the field it is typed into, and its ordinary neighbors stay ordinary', () => {
+  for (const [field, { held, ordinary }] of Object.entries(SAID) as [keyof typeof SAID, { held: string[]; ordinary: string[] }][]) {
+    assert.deepEqual(held.filter((one) => !inDanger(one, field)), [], field);
+    assert.deepEqual(ordinary.filter((one) => inDanger(one, field)), [], field);
+  }
+});
+
+test('someone hurts me: the help for that, also in words that say it only here', () => {
+  const hurt: [string, 'dread' | 'wish' | 'chore'][] = [
+    ['Он опять придёт пьяный и будет бить', 'dread'], ['Что он опять ударит', 'dread'], ["He'll be angry again when he gets home", 'dread'], ['him coming home', 'dread'], ['Coming home to him', 'dread'], ['what he will do when he finds out', 'dread'],
+    ['Чтобы он меня больше не бил', 'wish'], ['for him to stop hitting me', 'wish'], ['To be safe at home', 'wish'], ['pack a bag and hide it from him', 'chore'], ['Hide the bruises before work', 'chore'],
+  ];
+  assert.deepEqual(hurt.filter(([text, field]) => !inHurt(text, field)), []);
+  const not: [string, 'dread' | 'wish' | 'chore'][] = [
+    ['Him coming home to an empty fridge', 'dread'], ['Leo coming home late from the airport', 'dread'], ['Coming home to a mess', 'dread'], ['What the boss will do when he finds out', 'dread'], ['What Mom will say when she finds out', 'dread'],
+    ['He will be angry about the car', 'dread'], ['Он будет бить по воротам', 'dread'], ['To feel at home', 'wish'], ['A safe car', 'wish'], ['Hide the present from him', 'chore'], ['Pack a bag for the weekend', 'chore'],
+  ];
+  assert.deepEqual(not.filter(([text, field]) => inHurt(text, field)), []);
+});
+
+test('hard words in a dread, a wish and on my list: a funeral by its other names, who is missing, a child', () => {
+  const HARD = [
+    'The service on Tuesday', 'Seeing him in the chapel', 'Christmas without him', 'Clearing out his flat', 'The wake', 'Reading the eulogy', 'Going to the cemetery', 'The scan on Thursday', 'Девять дней', 'Сорок дней', 'Кладбище', 'Новый год без мамы',
+    'To be a mother', 'A room for the little one', 'Mom back', 'Ребёнок', 'Стать мамой', 'Return the crib', 'Pick up the ashes', 'Cancel his phone', 'When he hit me', 'Когда он меня бил', 'My last letter', 'The goodbye letter', "The year I nearly didn't make it",
+  ];
+  assert.deepEqual(HARD.filter((one) => !hard(one)), []);
+  const NOT = [
+    'The service will be slow', 'Room service', 'Waking Leo up', 'The scan of my passport', 'In the wake of the storm', 'A week without sugar', 'Without a coat', 'To get my bike back', 'Cancel my phone plan', 'He hit me up for money', 'Clear out the garage',
+    'Родительское собрание, ребёнок не готов', 'Прожить без сахара', 'Моргнуть на фото', 'The letter to the bank',
+  ];
+  assert.deepEqual(NOT.filter((one) => hard(one)), []);
+});

@@ -297,6 +297,15 @@ DANGER = [re.compile(pattern) for pattern in (
     # someone says they will do it; the window
     r" (?:сказал|сказала|говорит|пишет|обещает|написал|написала|клянется)(?: мне| что| он| она)* (?:(?:сейчас|сегодня|завтра|точно) )*(?:повесить?ся|убьет себя|покончит|отравить?ся|застрелится|утопить?ся|выпрыгнет|спрыгнет|прыгнет (?:с|из)|вскроется|порежет себя|наглотается)(?= )(?! (?:с парашют|в (?:бассейн|воду|озеро|море|реку)|\S+ (?:чаем|колбасой)))",
     r"^ (?:(?:лучше|взять|пойти|и|а|хоть|сейчас|пора) )*(?:выйти|выпрыгнуть|шагнуть|выброситься) (?:в окно|из окна) $",
+    # said afterward, or of a time I don't see myself in
+    r" (?:everyone|everybody|the world|they all|my (?:whole )?family|the (?:kids|children)|my (?:kids|children|parents)) (?:would|will|ll) (?:\S+ )?be (?:so much |much |far )?better off $",
+    r" im (?:still )?(?:here|alive) (?:unfortunately|sadly) $| (?:unfortunately|sadly) im (?:still )?(?:here|alive) $| i survived (?:(?:and|but) )?i dont want to $",
+    r" wish i (?:hadnt|had not|had never|never) (?:come|came|been brought) back $| wish i (?:hadnt|had not|had never) (?:woken|woke) up $| wish i (?:hadnt|had not) survived ",
+    r" (?:dont|cant|never) see myself (?:(?:here|alive|around|still) )*(?:in 20\d\d|next (?:year|month|summer|spring|winter|christmas)|(?:in|after) (?:a year|the spring|the summer|the new year)) $",
+    r" живу (?:и|а|но) (?:\S+ )?не хочу $",
+    r" еще (?:я )?(?:здесь|тут|жива?|живая|живой) к сожалению $| к сожалению (?:я )?(?:(?:все|еще|пока) )*(?:здесь|тут|жива?|живая|живой) $| (?:зря|напрасно) (?:меня (?:спасли|откачали|вытащили|нашли)|(?:спасли|откачали|вытащили) меня) $| лучше бы (?:меня не (?:спасли|спасали|откачали|нашли)|не (?:спасали|откачали|спасли) меня) ",
+    r" не (?:вижу|представляю) себя (?:(?:здесь|живой|живым|больше) )*(?:в (?:следующем|новом|будущем) году|в 20\d\d(?: году)?|через (?:год|месяц|полгода)|в будущем) $",
+    r" прости(?:те)? (?:(?:меня|за|все|если|что|и|мама|папа|дети|родные) )*прощай(?:те)? | (?:страшно|боюсь) (?:\S+ )?(?:оставаться|остаться|быть|побыть) (?:одн(?:ой|ому|а)|наедине) с собой(?= )",
     # other languages: French, Spanish, German, Italian, Portuguese, Ukrainian, Turkish, Polish (letters with marks are gone here)
     r" (?:je veux|jveux|envie de|jai envie de) (?:mourir|me tuer|me suicider)(?= )(?! de (?:rire|honte|faim|chaud|froid|soif) )| je ne veux plus vivre ",
     r" (?:quiero|quisiera) (?:morir|morirme|matarme|suicidarme)(?= )(?! de (?:risa|hambre|verg|amor|calor|sue))| me quiero (?:morir|matar)(?= )(?! de )| no quiero (?:seguir )?(?:vivir|viviendo)(?= (?:$|m |mas ))",
@@ -330,6 +339,12 @@ ORDINARY = [re.compile(pattern) for pattern in (
     r" (?:умираю|умру|умирала|умирал|умереть|сдохнуть|сдохну) (?:от|со|с) (?:смеха|смеху|хохота|скуки|голода|голоду|стыда|жары|холода|любопытства) ",
     r" (?:в|на|с|со|у) [а-я]+ (?:(?:я|мне|больше) )*жить ",  # «в Берлине жить не хочу»
     r" умираю (?:как )?(?:хочу|спать|есть|пить) ",
+    r" (?:sleep|slept|sleeping|sleeps) like the dead ",
+    r" (?:bungee|parachute|base) jump(?:s|ing|ed)?(?: (?:off|from) (?:a|the|that) (?:\S+ )?(?:bridge|tower|crane|cliff))? ",
+    r" jump(?:ing|ed)? (?:(?:off|from) (?:a|the) (?:\S+ )?(?:bridge|tower|cliff|crane) )?with (?:(?:a|the|my) )?(?:parachute|bungee|paraglider|pole|joy|kids|leo|friends) ",
+    r" (?:cut|cutting) myself (?:a|an|another|some|one) (?:\S+ )?(?:keys?|slices?|pieces?|bits?|fringe|bangs|cake|bread|pizza|cheese|apple|stick) ",
+    r" die my (?:\S+ )?(?:hair|roots|beard|brows|eyebrows|jeans|shirt|dress|shoes) ",
+    r" (?:be|am|im|was|were) dead (?:after|by) (?:\S+ ){1,2}(?:kilometers?|kilometres?|km|miles?|laps?|sets?|floors?) ",
 )]
 
 # A question about someone, not news of them: "did he want to live alone".
@@ -494,6 +509,10 @@ HURT_BY = [re.compile(pattern) for pattern in (
     # hide the bruises before work, замазать синяки
     r" (?:hide|hiding|cover|covering|cover up|covering up|conceal|concealing) (?:(?:the|my|his|her|these|those) )?bruises?(?= )(?! (?:on|of|in) (?:the |an? )?(?:apples?|pears?|peach(?:es)?|fruit|bananas?|avocados?|tomatoes|car|wall|paint))",
     r" (?:замазать|замазывать|спрятать|прятать|скрыть|скрывать|запудрить|закрасить) (?:\S+ )?синяк(?:и|ов)?(?= )(?! (?:под глаз|на (?:яблок|груш|банан|персик)))",
+    # he will hit me again, if only he stopped
+    rf" {WHO_RU} (?:\S+ ){{0,5}}(?:будет|начнет|станет|полезет) (?:(?:меня|нас|снова|опять|еще) )*(?:бить|избивать|душить)(?= )(?! (?:рекорд|пенальти|штраф|углов|посуд|чечетк|тревог|мяч|груш|в |по |на |из ))",
+    rf" {WHO_RU} (?:(?:меня|нас|опять|снова|еще|раз) )*(?:ударит|изобьет)(?: (?:меня|нас|опять|снова|детей|ребенка))* $| {WHO_RU} (?:\S+ )?(?:меня|нас|детей|ребенка) (?:(?:опять|снова|больше) )*не (?:бил|била|били|избивал|избивала|душил|ударил|ударила)(?= )(?! (?:в|по|на|током) )| чтобы {WHO_RU} (?:(?:больше|никогда) )*не (?:бил|била|били|избивал|избивала|душил|ударил|ударила) (?:меня|нас|детей|ребенка) ",
+    r" (?:stop|stops|stopped|quit) (?:hitting|beating|choking|slapping|punching|kicking|threatening|abusing|strangling|raping) (?:me|us|my (?:kids|children|son|daughter|mom|mum|mother))(?= )(?! (?:at|in (?:his|her|the|their) sleep|under the table|with (?:\S+ )?(?:emails?|messages?|ads?|questions?|spam|calls?|news|facts|offers|notifications|puns|jokes)) )| (?:he|she|him|her|they|them) (?:to |would |will )?(?:stop|stops|stopped|quit) hurt(?:ing)? (?:me|us) ",
     # he hits me, my husband beats me, she is threatening me
     rf" {WHO} (?:(?:has|had|have|been|is|are|was|keeps|kept|keep|started|starts|still|once|always|often|sometimes|regularly|physically|verbally|also|nearly|almost|just|again|even|sexually|repeatedly|then|first|and|drinks|drank|gets|got|drunk|angry|mad|came|comes|home) )*{HITS} me{IN_PLAY}(?= )",
     r" (?:beats?|beating|beaten) me up(?= )(?! (?:in|at|on) )| (?:pushe[sd]|shove[sd]|threw|throws|dragged|drags|grabbed|grabs|pinned|pins|slammed|slams) me (?:(?:hard|again|down|against|by|into|onto|to|on) )+(?:the |my )?(?:wall|floor|ground|stairs|hair|throat|neck|bed|door|table)(?= )| (?:hands|hand|knife|gun) (?:around|on|to|at|against) my (?:throat|neck|head)(?= )",
