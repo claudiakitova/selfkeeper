@@ -171,7 +171,7 @@ function Closed({ one, first, onOut }: { one: Dread; first: boolean; onOut: () =
       ) : (
         <>
           {first ? (
-            <T soft>{one.apart ? 'Until then I don’t have to look at it.' : 'Then I say how it was. Until then I don’t have to look at it.'}</T>
+            <T soft>{one.apart || one.quiet ? 'Until then I don’t have to look at it.' : 'Then I say how it was. Until then I don’t have to look at it.'}</T>
           ) : null}
           <Button title="Open it again" kind="quiet" onPress={() => setOpen(true)} />
         </>
@@ -180,7 +180,7 @@ function Closed({ one, first, onOut }: { one: Dread; first: boolean; onOut: () =
   );
 }
 
-/** One that is open: my words, and how it was. What is kept apart has no question: my words, room for a line, and to put it away. */
+/** One that is open: my words, and how it was. What is kept apart, or opens soon after a death, has no question: my words, room for a line, and to put it away. */
 function Opened({ one, onAnswer, onOut }: { one: Dread; onAnswer: () => void; onOut: () => void }) {
   const { today } = useLife();
   const { put } = useParts('dread');
@@ -189,7 +189,7 @@ function Opened({ one, onAnswer, onOut }: { one: Dread; onAnswer: () => void; on
       <Label>{`I wrote on ${dateIn(one.on, today)}`}</Label>
       <Said>{one.text}</Said>
       <Answer one={one} onAnswer={onAnswer} />
-      {one.apart ? (
+      {one.apart || one.quiet ? (
         <>
           <Button title="I’m having a hard day" kind="plain" onPress={() => goTo('/hard')} />
           <Button title="Put it away" kind="quiet" onPress={() => put(one.id, [['asked', today]])} />
@@ -204,6 +204,7 @@ function Opened({ one, onAnswer, onOut }: { one: Dread; onAnswer: () => void; on
 function Answer({ one, onAnswer }: { one: Dread; onAnswer?: () => void }) {
   const { put } = useParts('dread');
   const [writes, setWrites] = useState(false);
+  const still = one.apart || one.quiet; // no question
   const choose = (how: How) => {
     onAnswer?.();
     put(one.id, one.how === how ? answering(null) : [['how', how]]);
@@ -215,7 +216,7 @@ function Answer({ one, onAnswer }: { one: Dread; onAnswer?: () => void }) {
   };
   return (
     <>
-      {one.apart ? null : (
+      {still ? null : (
         <>
           <T kind="subheading">How was it really?</T>
           <Choices pick>
@@ -230,14 +231,14 @@ function Answer({ one, onAnswer }: { one: Dread; onAnswer?: () => void }) {
           <T>{one.line}</T>
           <Button title="Change my line" kind="quiet" onPress={() => setWrites(true)} />
         </>
-      ) : one.how || one.apart ? (
+      ) : one.how || still ? (
         <Write typing={`dread:${one.id}:line`} field="line" label="One line about it, if I like" placeholder="One line, if I like" saved={one.line ?? ''} button="Keep it" anyway="Keep it all the same" optional={!!one.line} onKeep={line} />
       ) : (
         <T kind="small" soft>
           It asks once. If I don’t answer, it doesn’t count.
         </T>
       )}
-      {one.how === WORSE && !one.apart ? <Button title="I’m having a hard day" kind="plain" onPress={() => goTo('/hard')} /> : null}
+      {one.how === WORSE && !still ? <Button title="I’m having a hard day" kind="plain" onPress={() => goTo('/hard')} /> : null}
     </>
   );
 }

@@ -18,7 +18,7 @@ import { isDark } from './gentle.ts';
 import type { Life } from './life.ts';
 import { mineKey, type KindOfMine, type Mine } from './mine.ts';
 import type { Often } from './often.ts';
-import { ofParting } from './over.ts';
+import { diedLately, ofParting } from './over.ts';
 import { MAYBE_GONE } from './same.ts';
 import { HEAVY, marksOf, mayMention, namesGone } from './thisday.ts';
 
@@ -211,7 +211,10 @@ export function inDanger(text: string, field: Field = 'other', mine: Mine = {}):
 
 /** What the rules read of a life: my words with their marks, and the lines that say who has died since. Null before my life is read. */
 export type Around = { life: Life | null; files: Known['files']; mine: Mine; today: string };
-export type Apart = (text: string, ...days: (string | null | undefined)[]) => boolean;
+export type Apart = ((text: string, ...days: (string | null | undefined)[]) => boolean) & {
+  /** whether that day falls in the three months after a death I marked or wrote down (over.ts): then nothing I dreaded is asked about */
+  mourning?: (day: string) => boolean;
+};
 
 const asked = new WeakMap<object, { marks: string; told: Map<string, boolean> }>();
 const NOBODY = {};
@@ -243,7 +246,13 @@ export function awayIn({ life, files, mine, today }: Around): Apart {
 /** Tells whether a thing of mine is kept apart: by its words, or by what has happened since. */
 export function apartIn(around: Around): Apart {
   const away = awayIn(around);
-  return (text, ...days) => hard(text) || away(text, ...days);
+  const known = new Map<string, boolean>();
+  const mourning = (day: string): boolean => {
+    let is = known.get(day);
+    if (is === undefined) known.set(day, (is = diedLately({ ...around, today: day })));
+    return is;
+  };
+  return Object.assign((text: string, ...days: (string | null | undefined)[]) => hard(text) || away(text, ...days), { mourning });
 }
 
 // ---------- a thing of mine and its parts ----------
