@@ -23,7 +23,7 @@ import type { Hue } from '../theme';
 import { useChores } from './chores';
 import { useWaitingThings } from './waiting';
 import { useWanted } from './wanted';
-import { useApart, useAway, useParts } from './writing';
+import { useApart, useAway, useHalfWritten, useParts } from './writing';
 
 const LOOKS: Record<RowKey, { icon: IconName; tint: Hue; to: '/dread' | '/wishes' | '/wanted' | '/move' | '/waiting' }> = {
   dread: { icon: 'lock', tint: 'time', to: '/dread' },
@@ -40,6 +40,7 @@ export function AheadOfMe({ quiet, children }: { quiet: boolean; children?: Reac
 function Ahead({ children }: { children: ReactNode }) {
   const { mine, notes, today, life } = useLife();
   const [apart, away] = [useApart(), useAway()];
+  const half = useHalfWritten();
   const chores = useChores();
   const things = useWaitingThings();
   const { places, said } = useWanted();
@@ -50,7 +51,7 @@ function Ahead({ children }: { children: ReactNode }) {
 
   const mineNow = useMemo(() => ({ dreads: dreads(mine, today, apart), wishes: wishes(mine, today, apart, away), moves: moves(mine, today) }), [mine, today, apart, away]);
   const card = meCard({ ...mineNow, chores, things, mine, today }, skipped);
-  const pages = mePages({ ...mineNow, chores, places: places ? wantedLine(places, said) : null, born: myBirthYear(mine, notes), mine, today });
+  const pages = mePages({ ...mineNow, chores, places: places ? wantedLine(places, said) : null, born: myBirthYear(mine, notes), mine, today, half });
   const { rows, more } = rowsOf(pages, today, inCare(mine, today));
   // the places come a moment later: until then an empty page doesn't offer something it would take back
   const wait = !!life && places === null && pages.every(({ line }) => line === null);
