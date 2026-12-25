@@ -102,8 +102,8 @@ function Body() {
       <Stack.Screen name="wishes" options={{ title: 'Big things I want' }} />
       <Stack.Screen name="waiting" options={{ title: 'On my list' }} />
       <Stack.Screen name="silence" options={{ title: 'After a long silence' }} />
-      <Stack.Screen name="noday" options={{ title: 'No day yet' }} />
-      <Stack.Screen name="stay" options={{ title: 'A year later' }} />
+      <Stack.Screen name="noday" options={{ title: 'Plans with no day yet' }} />
+      <Stack.Screen name="stay" options={{ title: 'How many still write a year later' }} />
       <Stack.Screen name="shifted" options={{ title: 'What changed' }} />
       <Stack.Screen name="quiet/[theme]" options={{ title: '' }} />
       <Stack.Screen name="told/[story]" options={{ title: '' }} />
