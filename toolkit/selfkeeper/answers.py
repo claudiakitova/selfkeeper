@@ -352,6 +352,8 @@ def with_person(found, reading):
     low, high, lines = counted
     if not high[name]:
         return none_with(found, name, [time], [during(time[0])], False)
+    if not low[name]:
+        return None  # a month names only the people I wrote with most: "at least 0" says nothing
     least = "" if low[name] == high[name] else "at least "
     theirs = [record for record in lines if any(said == name for said, _ in items(record["text"]))]
     return f"{capital(during(time[0]))} {name} and I wrote {least}{count(low[name], 'message')} to each other{sides(reading)}.", theirs
@@ -2138,9 +2140,11 @@ def talked_only(reading):
     return not (leftover_ru(reading, TALK_RU + TALKED_RU, names) if reading.get("russian") else leftover(reading, CHANGED_WORDS | TALKED, names))
 
 
-def we_ru(name):
-    """"мы с мамой", or "Anna Berg и я" for a name that doesn't decline."""
-    return f"мы с {ru.person_ru(name, 2)}" if ru.declines(name) else f"{name} и я"
+def we_ru(name, say):
+    """A sentence on the two of us, with {we} in it: "Мы с мамой написали…", or "Катя Орлова: мы написали…" for a name that doesn't decline."""
+    if ru.declines(name):
+        return capital(say.replace("{we}", f"мы с {ru.person_ru(name, 2)}"))
+    return f"{name}: " + say.replace("{we}", "мы").replace(": ", ", ", 1)
 
 
 def by_month(found, name):
@@ -2200,26 +2204,26 @@ def compare_person(found, reading):
     if out_of:  # my chats don't reach one of the two times
         n, said = out_of
         if russian:
-            return f"{said[1]} {capital(labels[1 - n])} {we_ru(name)} написали друг другу {bounded_ru(low[1 - n], high[1 - n])}.", lines
+            return f"{said[1]} " + we_ru(name, f"{labels[1 - n]} {{we}} написали друг другу {bounded_ru(low[1 - n], high[1 - n])}."), lines
         return f"{said[0]} {capital(labels[1 - n])} {name} and I wrote {bounded(low[1 - n], high[1 - n])} to each other.", lines
     ends = cut_short(found, "messages", times[1], reading)
     ongoing = [bool(reading["times"]) and time[2] >= now for time in times]
     if low == high and low[0] == low[1]:
         if russian:
-            return f"{capital(we_ru(name))} писали друг другу поровну {labels[0]} и {labels[1]}: по {many(low[0], 'сообщению', 'сообщения', 'сообщений')}.{ends}", lines
+            return we_ru(name, f"{{we}} писали друг другу поровну {labels[0]} и {labels[1]}: по {many(low[0], 'сообщению', 'сообщения', 'сообщений')}.") + ends, lines
         return f"As many messages with {name} {labels[0]} as {labels[1]}: {low[0]:,} each.{ends}", lines
     most = 0 if low[0] > high[1] else 1 if low[1] > high[0] else None
     if most is None:  # a month names only the people I wrote with most, so neither number is sure
         a, b = (0, 1) if len(reading["times"]) == 2 else (1, 0)  # "do I talk to Leo less" is about now
         if russian:
-            return f"{capital(labels[a])} {we_ru(name)} написали друг другу {bounded_ru(low[a], high[a])}, {labels[b]} {bounded_ru(low[b], high[b], noun=False)}.{ends}", lines
+            return we_ru(name, f"{labels[a]} {{we}} написали друг другу {bounded_ru(low[a], high[a])}, {labels[b]} {bounded_ru(low[b], high[b], noun=False)}.") + ends, lines
         return f"{capital(labels[a])} {name} and I wrote {bounded(low[a], high[a])} to each other, and {labels[b]} {bounded(low[b], high[b], noun=False)}.{ends}", lines
     lead = most if len(reading["times"]) == 2 else 1  # "do I talk to Leo less" is about now
     other, more = 1 - lead, lead == most
     if russian:
         first = f"{('уже ' if more else 'пока ') if ongoing[lead] else ''}{bounded_ru(low[lead], high[lead], more)}"
         second = f"{'пока ' if ongoing[other] else ''}{bounded_ru(low[other], high[other], not more, not high[lead])}"
-        return f"{capital(we_ru(name))} {'больше' if more else 'меньше'} писали друг другу {labels[lead]}: {first}, а {labels[other]} {second}.{ends}", lines
+        return we_ru(name, f"{{we}} {'больше' if more else 'меньше'} писали друг другу {labels[lead]}: {first}, а {labels[other]} {second}.") + ends, lines
     first = f"{bounded(low[lead], high[lead], more)}{' so far' if ongoing[lead] else ''}"
     second = bounded(low[other], high[other], not more, not high[lead])
     return f"{name} and I wrote {'more' if more else 'less'} {labels[lead]}: {first}, against {second} {labels[other]}{' so far' if ongoing[other] else ''}.{ends}", lines
@@ -2328,8 +2332,8 @@ def talked_in(found, reading):
     if often and not reading["times"] and begin > time[1]:  # we began to write within those months
         then = f"с {ru.OF_MONTHS[begin % 12]} {begin // 12} года" if russian else f"since {month_said(begin)}"
     if russian:
-        said = f"{we_ru(name)} написали друг другу {bounded_ru(low, high)} {then}{each_}{sides(reading)}."
-        return (capital(said) if often else f"Да, {said}"), lines
+        said = we_ru(name, f"{{we}} написали друг другу {bounded_ru(low, high)} {then}{each_}{sides(reading)}.")
+        return (said if often else f"Да, м{said[1:]}" if ru.declines(name) else f"Да. {said}"), lines
     said = f"{name} and I wrote {bounded(low, high)} {then}{each_}{sides(reading)}."
     return (said if often else f"Yes, {said}"), lines
 
@@ -2444,20 +2448,20 @@ def best_year(found, reading):
                 latest = max(tied)
                 if russian:
                     each = many(len(tied), "год", "года", "лет") if by_year else many(len(tied), "месяц", "месяца", "месяцев")
-                    return (f"Больше всего {we_ru(name)} писали друг другу по {many(n, 'сообщению', 'сообщения', 'сообщений')}, и так было {each}. "
-                            f"Последний раз {f'в {latest} году' if by_year else ru.during(latest, latest)}."), records
+                    return (we_ru(name, f"больше всего {{we}} писали друг другу по {many(n, 'сообщению', 'сообщения', 'сообщений')}, и так было {each}.") +
+                            f" Последний раз {f'в {latest} году' if by_year else ru.during(latest, latest)}."), records
                 return (f"{name} and I wrote most in {count(len(tied), 'year' if by_year else 'month')}, {count(n, 'message')} each. "
                         f"The latest was {latest if by_year else month_said(latest)}."), records
             if russian:
                 then = f"в {ru.in_words([str(time) for time in tied])} годах" if by_year else ru.in_words([ru.during(time, time) for time in tied])
-                return f"Больше всего {we_ru(name)} писали друг другу {then}: по {many(n, 'сообщению', 'сообщения', 'сообщений')}.", records
+                return we_ru(name, f"больше всего {{we}} писали друг другу {then}: по {many(n, 'сообщению', 'сообщения', 'сообщений')}."), records
             return f"{name} and I wrote most in {in_words([str(time) if by_year else month_said(time) for time in tied])}: {count(n, 'message')} each.", records
         chosen = [time for time in sure(order, low, high) if low[time]]
         if not chosen:
             return None
         if russian:
             then = f"в {chosen[0]} году" if by_year else ru.during(chosen[0], chosen[0])
-            said = f"Больше всего {we_ru(name)} писали друг другу {then}: {many(low[chosen[0]], 'сообщение', 'сообщения', 'сообщений')}."
+            said = we_ru(name, f"больше всего {{we}} писали друг другу {then}: {many(low[chosen[0]], 'сообщение', 'сообщения', 'сообщений')}.")
             rest = [f"{time if by_year else ru.month_label(time)} ({ru.thousands_ru(low[time])})" for time in chosen[1:]]
         else:
             said = f"{name} and I wrote most in {chosen[0] if by_year else month_said(chosen[0])}: {count(low[chosen[0]], 'message')}."
@@ -2837,8 +2841,8 @@ def last_saw(found, reading):
     if home:
         day = when(home[-1]["day"])
         if russian:
-            home_with = f"Я живу с {ru.person_ru(name, 2)}" if ru.declines(name) else f"{name} и я живём вместе"
-            return f"{home_with}: мы съехались {ru.date(day)}.", [home[-1], person["record"]]
+            said = f"Я живу с {ru.person_ru(name, 2)}: мы съехались {ru.date(day)}." if ru.declines(name) else f"{name}: мы живём вместе, съехались {ru.date(day)}."
+            return said, [home[-1], person["record"]]
         return f"I live with {name}: we moved in together on {day}.", [home[-1], person["record"]]
     last = PERSON.match(person["record"]["text"]).group(3)
     records = ([notes[-1]] if notes else []) + [person["record"]]
@@ -3347,17 +3351,19 @@ def with_person_ru(found, reading):
         person = next((person for person in people(found) if person["name"] == name), None)
         if person is None:
             return None
-        return f"{f'Мы с {ru.person_ru(name, 2)}' if ru.declines(name) else f'{name} и я: мы'} написали друг другу {many(person['messages'], 'сообщение', 'сообщения', 'сообщений')}{sides(reading)}.", [person["record"]]
+        return we_ru(name, f"{{we}} написали друг другу {many(person['messages'], 'сообщение', 'сообщения', 'сообщений')}{sides(reading)}."), [person["record"]]
     counted = messages_between(found, time[1], time[2])
     if counted is None or name not in counted[0]:
         return None
     low, high, lines = counted
     if not high[name]:
         return none_with(found, name, [time], [said_during(time)], True)
+    if not low[name]:
+        return None  # "не меньше 0" says nothing
     number_ = many(low[name], "сообщение", "сообщения", "сообщений") if low[name] == high[name] \
         else "не меньше " + many(low[name], "сообщения", "сообщений", "сообщений")
     theirs = [record for record in lines if any(said == name for said, _ in items(record["text"]))]
-    return f"{capital(said_during(time))} {f'мы с {ru.person_ru(name, 2)}' if ru.declines(name) else f'{name} и я'} написали друг другу {number_}{sides(reading)}.", theirs
+    return we_ru(name, f"{said_during(time)} {{we}} написали друг другу {number_}{sides(reading)}."), theirs
 
 
 def first_or_last_ru(found, reading):

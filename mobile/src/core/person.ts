@@ -71,7 +71,7 @@ export function ourChat(person: Pick<Person, 'name' | 'first' | 'last' | 'messag
   const most = years.size > 2 && top[1] >= second[1] * 1.15 && !careOf(mine, top[0]) ? top[0] : null;
   if (russian) {
     const n = `${ru.thousandsRu(messages)} ${ru.plural(messages, 'сообщение', 'сообщения', 'сообщений')}`;
-    const us = !who ? 'Мы' : ru.declines(who) ? `Мы с ${ru.personRu(who, 2)}` : `${who} и я`;
+    const us = !who ? 'Мы' : ru.declines(who) ? `Мы с ${ru.personRu(who, 2)}` : `${who}: мы`;
     return `${us} написали друг другу ${n}${gone ? `, первое в ${ru.IN_MONTHS[m]} ${year}` : ` с ${ru.OF_MONTHS[m]} ${year}, последнее ${ru.date(when(last))}`}.${most ? ` Больше всего в ${most} году.` : ''}`;
   }
   const us = who ? `${who} and I` : 'We';

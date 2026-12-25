@@ -394,6 +394,7 @@ const withPerson: Shape = (found, reading) => {
   const counted = messagesBetween(found, time[1], time[2]);
   if (!counted || !counted.low.has(name)) return null;
   if (!counted.high.get(name)) return noneWith(found, name, [time], [during(time[0])], false);
+  if (!counted.low.get(name)) return null; // a month names only the people I wrote with most: "at least 0" says nothing
   const least = counted.low.get(name) === counted.high.get(name) ? '' : 'at least ';
   const theirs = counted.lines.filter((entry) => (items(entry.text) ?? []).some(([said]) => said === name));
   return {
@@ -1984,8 +1985,8 @@ const talkedOnly = (reading: Reading) =>
   onlyKinds(reading, ['person', 'messages']) &&
   !(reading.russian ? leftoverRu(reading, [...TALK_RU, ...TALKED_RU], reading.people) : leftover(reading, [...CHANGED_WORDS, ...TALKED], reading.people)).length;
 
-/** "мы с мамой", or "Anna Berg и я" for a name that doesn't decline. */
-const weRu = (name: string) => (ru.declines(name) ? `мы с ${ru.personRu(name, 2)}` : `${name} и я`);
+/** A sentence on the two of us: "Мы с мамой написали…", or "Катя Орлова: мы написали…" for a name that doesn't decline. */
+const weRu = (name: string, say: (we: string) => string) => (ru.declines(name) ? capital(say(`мы с ${ru.personRu(name, 2)}`)) : `${name}: ${say('мы').replace(': ', ', ')}`);
 
 /** A month with one person: at least and at most how many messages, and its line. */
 type With = [low: number, high: number, entry: Entry];
@@ -2120,8 +2121,8 @@ const talkedIn: Shape = (found, reading) => {
   if (often && !reading.times.length && begin > time[0]) then = russian ? `с ${ru.OF_MONTHS[begin % 12]} ${Math.floor(begin / 12)} года` : `since ${monthSaid(begin)}`; // we began to write within those months
   const ends = last < span[1] && last < Math.min(time[1], now) + (reading.times.length ? 0 : 1) ? ` ${russian ? ownCopyRu(name, last) : ownCopy(name, last)}` : '';
   if (russian) {
-    const said = `${weRu(name)} написали друг другу ${boundedRu(low, high)} ${then}${each}${sides(reading)}.${ends}`;
-    return { text: often ? capital(said) : `Да, ${said}`, records };
+    const said = weRu(name, (we) => `${we} написали друг другу ${boundedRu(low, high)} ${then}${each}${sides(reading)}.`);
+    return { text: `${often ? said : ru.declines(name) ? `Да, м${said.slice(1)}` : `Да. ${said}`}${ends}`, records };
   }
   const said = `${name} and I wrote ${bounded(low, high)} ${then}${each}${sides(reading)}.${ends}`;
   return { text: often ? said : `Yes, ${said}`, records };
@@ -2201,19 +2202,19 @@ const comparePerson: Shape = (found, reading) => {
   if (outOf) {
     // my chats don't reach one of the two times
     const n = 1 - outOf[0];
-    return { text: russian ? `${outOf[1]} ${capital(labels[n])} ${weRu(name)} написали друг другу ${boundedRu(low[n], high[n])}.` : `${outOf[1]} ${capital(labels[n])} ${name} and I wrote ${bounded(low[n], high[n])} to each other.`, records };
+    return { text: russian ? `${outOf[1]} ${weRu(name, (we) => `${labels[n]} ${we} написали друг другу ${boundedRu(low[n], high[n])}.`)}` : `${outOf[1]} ${capital(labels[n])} ${name} and I wrote ${bounded(low[n], high[n])} to each other.`, records };
   }
   const ends = last < span[1] && (!reading.times.length || last < Math.min(times[1][2], today) - 1) ? ` ${russian ? ownCopyRu(name, last) : ownCopy(name, last)}` : cutShort(found, 'messages', times[1], reading);
   const ongoing = times.map((time) => reading.times.length > 0 && time[2] >= today && !reading.gone?.(name)); // never "so far" of someone who has died
   if (low[0] === high[0] && low[1] === high[1] && low[0] === low[1]) {
-    if (russian) return { text: `${capital(weRu(name))} писали друг другу поровну ${labels[0]} и ${labels[1]}: по ${plenty(low[0], 'сообщению', 'сообщения', 'сообщений')}.${ends}`, records };
+    if (russian) return { text: `${weRu(name, (we) => `${we} писали друг другу поровну ${labels[0]} и ${labels[1]}: по ${plenty(low[0], 'сообщению', 'сообщения', 'сообщений')}.`)}${ends}`, records };
     return { text: `As many messages with ${name} ${labels[0]} as ${labels[1]}: ${thousands(low[0])} each.${ends}`, records };
   }
   const most = low[0] > high[1] ? 0 : low[1] > high[0] ? 1 : null;
   if (most === null) {
     // a month names only the people I wrote with most, so neither number is sure
     const [a, b] = reading.times.length === 2 ? [0, 1] : [1, 0]; // "do I talk to Leo less" is about now
-    if (russian) return { text: `${capital(labels[a])} ${weRu(name)} написали друг другу ${boundedRu(low[a], high[a])}, ${labels[b]} ${boundedRu(low[b], high[b], true, false)}.${ends}`, records };
+    if (russian) return { text: `${weRu(name, (we) => `${labels[a]} ${we} написали друг другу ${boundedRu(low[a], high[a])}, ${labels[b]} ${boundedRu(low[b], high[b], true, false)}.`)}${ends}`, records };
     return { text: `${capital(labels[a])} ${name} and I wrote ${bounded(low[a], high[a])} to each other, and ${labels[b]} ${bounded(low[b], high[b], true, false)}.${ends}`, records };
   }
   const lead = reading.times.length === 2 ? most : 1; // "do I talk to Leo less" is about now
@@ -2222,7 +2223,7 @@ const comparePerson: Shape = (found, reading) => {
   if (russian) {
     const first = `${ongoing[lead] ? (more ? 'уже ' : 'пока ') : ''}${boundedRu(low[lead], high[lead], more)}`;
     const second = `${ongoing[other] ? 'пока ' : ''}${boundedRu(low[other], high[other], !more, !high[lead])}`;
-    return { text: `${capital(weRu(name))} ${more ? 'больше' : 'меньше'} писали друг другу ${labels[lead]}: ${first}, а ${labels[other]} ${second}.${ends}`, records };
+    return { text: `${weRu(name, (we) => `${we} ${more ? 'больше' : 'меньше'} писали друг другу ${labels[lead]}: ${first}, а ${labels[other]} ${second}.`)}${ends}`, records };
   }
   const first = `${bounded(low[lead], high[lead], more)}${ongoing[lead] ? ' so far' : ''}`;
   const second = bounded(low[other], high[other], !more, !high[lead]);
@@ -2308,13 +2309,13 @@ const bestYear: Shape = (found, reading) => {
         const latest = Math.max(...tied);
         if (russian) {
           const each = byYear ? plenty(tied.length, 'год', 'года', 'лет') : plenty(tied.length, 'месяц', 'месяца', 'месяцев');
-          return { text: `Больше всего ${weRu(name)} писали друг другу по ${plenty(top, 'сообщению', 'сообщения', 'сообщений')}, и так было ${each}. Последний раз ${byYear ? `в ${latest} году` : ru.during(latest, latest)}.`, records: backing };
+          return { text: `${weRu(name, (we) => `больше всего ${we} писали друг другу по ${plenty(top, 'сообщению', 'сообщения', 'сообщений')}, и так было ${each}.`)} Последний раз ${byYear ? `в ${latest} году` : ru.during(latest, latest)}.`, records: backing };
         }
         return { text: `${name} and I wrote most in ${count(tied.length, byYear ? 'year' : 'month')}, ${count(top, 'message')} each. The latest was ${byYear ? latest : monthSaid(latest)}.`, records: backing };
       }
       if (russian) {
         const then = byYear ? `в ${ru.inWords(tied.map(String))} годах` : ru.inWords(tied.map((time) => ru.during(time, time)));
-        return { text: `Больше всего ${weRu(name)} писали друг другу ${then}: по ${plenty(top, 'сообщению', 'сообщения', 'сообщений')}.`, records: backing };
+        return { text: weRu(name, (we) => `больше всего ${we} писали друг другу ${then}: по ${plenty(top, 'сообщению', 'сообщения', 'сообщений')}.`), records: backing };
       }
       return { text: `${name} and I wrote most in ${joined(tied.map((time) => (byYear ? String(time) : monthSaid(time))))}: ${count(top, 'message')} each.`, records: backing };
     }
@@ -2323,7 +2324,7 @@ const bestYear: Shape = (found, reading) => {
     if (!chosen.length) return null;
     if (russian) {
       const then = byYear ? `в ${chosen[0]} году` : ru.during(chosen[0], chosen[0]);
-      said = `Больше всего ${weRu(name)} писали друг другу ${then}: ${plenty(lowOf(chosen[0]), 'сообщение', 'сообщения', 'сообщений')}.`;
+      said = weRu(name, (we) => `больше всего ${we} писали друг другу ${then}: ${plenty(lowOf(chosen[0]), 'сообщение', 'сообщения', 'сообщений')}.`);
       rest = chosen.slice(1).map((time) => `${byYear ? time : ru.monthLabel(time)} (${ru.thousandsRu(lowOf(time))})`);
     } else {
       said = `${name} and I wrote most in ${byYear ? chosen[0] : monthSaid(chosen[0])}: ${count(lowOf(chosen[0]), 'message')}.`;
@@ -2677,7 +2678,7 @@ const lastSaw: Shape = (found, reading) => {
   if (home) {
     const day = when(home.day);
     return {
-      text: russian ? `${ru.declines(name) ? `Я живу с ${ru.personRu(name, 2)}` : `${name} и я живём вместе`}: мы съехались ${ru.date(day)}.` : `I live with ${name}: we moved in together on ${day}.`,
+      text: russian ? ru.declines(name) ? `Я живу с ${ru.personRu(name, 2)}: мы съехались ${ru.date(day)}.` : `${name}: мы живём вместе, съехались ${ru.date(day)}.` : `I live with ${name}: we moved in together on ${day}.`,
       records: [home, person.entry],
     };
   }
@@ -3128,15 +3129,16 @@ const withPersonRu: Shape = (found, reading) => {
   if (time === false) return null;
   if (time === null) {
     const person = people(found).find((one) => one.name === name);
-    return person ? { text: `${ru.declines(name) ? `Мы с ${ru.personRu(name, 2)}` : `${name} и я: мы`} написали друг другу ${many(person.messages, ...MESSAGES_RU)}${sides(reading)}.`, records: [person.entry] } : null;
+    return person ? { text: weRu(name, (we) => `${we} написали друг другу ${many(person.messages, ...MESSAGES_RU)}${sides(reading)}.`), records: [person.entry] } : null;
   }
   const counted = messagesBetween(found, time[1], time[2]);
   if (!counted || !counted.low.has(name)) return null;
   if (!counted.high.get(name)) return noneWith(found, name, [time], [saidDuring(time)], true);
+  if (!counted.low.get(name)) return null; // "не меньше 0" says nothing
   const low = counted.low.get(name) as number;
   const number_ = low === counted.high.get(name) ? many(low, ...MESSAGES_RU) : `не меньше ${many(low, 'сообщения', 'сообщений', 'сообщений')}`;
   const theirs = counted.lines.filter((entry) => (items(entry.text) ?? []).some(([said]) => said === name));
-  return { text: `${capital(saidDuring(time))} ${ru.declines(name) ? `мы с ${ru.personRu(name, 2)}` : `${name} и я`} написали друг другу ${number_}${sides(reading)}.`, records: theirs };
+  return { text: weRu(name, (we) => `${saidDuring(time)} ${we} написали друг другу ${number_}${sides(reading)}.`), records: theirs };
 };
 
 const firstOrLastRu: Shape = (found, reading) => {

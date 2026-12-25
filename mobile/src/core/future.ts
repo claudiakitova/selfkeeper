@@ -329,7 +329,7 @@ function told(guess: Guess, people: LeadLife['people'], russian: boolean): strin
   if (guess.kind === 'round') {
     const who = guess.who && guess.who !== PHOTOS ? guess.who : null;
     const n = russian ? ru.thousandsRu(guess.n) : thousands(guess.n);
-    if (russian) return `Примерно ${ru.during(month, month)} будет ${who ? `сообщение номер ${n} в переписке с ${ru.personRu(who, 2)}` : guess.who ? `фото номер ${n}` : `моё сообщение номер ${n}`}.`;
+    if (russian) return `Примерно ${ru.during(month, month)} будет ${who ? `сообщение номер ${n} в переписке${ru.declines(who) ? ` с ${ru.personRu(who, 2)}` : `: ${who}`}` : guess.who ? `фото номер ${n}` : `моё сообщение номер ${n}`}.`;
     const around = aroundWords(guess.at, guess.at.slice(0, 4));
     return who ? `${around}, ${called(who, people as never)} and I will probably reach message number ${n}.` : `${around} I'll probably ${guess.who ? 'take my' : 'write my'} ${n}th ${guess.who ? 'photo' : 'message'}.`;
   }
@@ -800,7 +800,7 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
   if (person && (losing || TOUCH.test(q)) && !MANY.test(q)) {
     // someone I said has died: no "not yet", only that our words are here
     if (marks.gone.has(person)) {
-      const say = russian ? `Наша переписка с ${ru.personRu(person, 2)} остаётся здесь.` : `What ${called(person, life.people as never)} and I wrote is still here.`;
+      const say = russian ? (ru.declines(person) ? `Наша переписка с ${ru.personRu(person, 2)} остаётся здесь.` : `Наша переписка остаётся здесь: ${person}.`) : `What ${called(person, life.people as never)} and I wrote is still here.`;
       return { kind: 'answer', say, from: 'chats', lines: [], rest: [], sure: true };
     }
     if (marks.quiet.has(person)) return null;
@@ -822,7 +822,7 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
     if (losing && often) return counted(`${often.now < 9 && often.now < often.before ? (russian ? 'Возможно, немного' : 'Maybe a little') : russian ? 'Не похоже' : "It doesn't look like it"}. ${fewerSaid(often, russian)}`);
     if (!last) return null;
     if (moved) {
-      return TOO_LITTLE(russian, russian ? `Наша переписка с ${ru.personRu(person, 2)}, возможно, продолжается во втором файле Facebook, а его здесь пока нет, поэтому сказать нельзя.`
+      return TOO_LITTLE(russian, russian ? `${ru.declines(person) ? `Наша переписка с ${ru.personRu(person, 2)}` : `${person}: наша переписка`}, возможно, продолжается во втором файле Facebook, а его здесь пока нет, поэтому сказать нельзя.`
         : `My chat with ${called(person, life.people as never)} may go on in Facebook's second file, and it isn't here yet, so I can't tell.`);
     }
     return counted(losing ? lastWrote(person, life, russian) : `${NOT_KNOWN(russian)} ${lastWrote(person, life, russian)}`);

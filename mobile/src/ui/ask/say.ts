@@ -18,7 +18,7 @@ import {
 import { monthTitle } from '../../core/dates.ts';
 import type { Reply } from '../../core/lead.ts';
 import { casefold } from '../../core/text.ts';
-import { date, monthLabel } from '../../core/words.ts';
+import { date, declines, monthLabel, personRu } from '../../core/words.ts';
 
 export type Lang = 'en' | 'ru';
 
@@ -182,11 +182,11 @@ export function twinWords(lang: Lang, model: string, found: { loose?: boolean; l
     lookFor: ru
       ? 'Я ищу похожие сообщения среди тех, на которые у меня уже есть ответ. Другие слова или сообщение короче могут помочь.'
       : 'I look for messages like this one that I answered before. Other words, or a shorter message, may find one.',
-    wrote: (who: string | null) => (ru ? (who ? `Сообщение от ${who}` : 'Сообщение') : `${who ?? 'Someone'} wrote`),
+    wrote: (who: string | null) => (ru ? (who ? (declines(who) ? `Сообщение от ${personRu(who, 1)}` : `Сообщение: ${who}`) : 'Сообщение') : `${who ?? 'Someone'} wrote`),
     // `day` when it isn't the day I answered, which is said under my answer
     theyWrote: (who: string, said: string, day = '') => (ru ? `${who}${day && `, ${day}`}: ${said}` : `${who} wrote${day && ` on ${day}`}: ${said}`),
     answered: (day: string) => (ru ? `Мой ответ, ${day}` : `I answered, ${day}`),
-    myReply: (who: string | null) => (ru ? (who ? `Мой ответ для ${who}` : 'Мой ответ') : who ? `My reply to ${who}` : 'My reply'),
+    myReply: (who: string | null) => (ru ? (who ? (declines(who) ? `Мой ответ для ${personRu(who, 1)}` : `Мой ответ: ${who}`) : 'Мой ответ') : who ? `My reply to ${who}` : 'My reply'),
     written: ru
       ? `Написано ${model} на этом телефоне по моим ответам. Ничего не отправляется: поделиться или скопировать можно только своими руками.`
       : `Written by ${model} on this phone, from my own replies. Nothing is sent: I read it, then share or copy it myself.`,

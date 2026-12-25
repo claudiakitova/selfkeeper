@@ -623,9 +623,12 @@ export function wordsFrom(all: Pair[], name: string, limit = 3, out_: Hide = nul
  * careHidden). Null when no time is. */
 type Hide = ((one: Dated) => boolean) | null;
 
+/** Without a message from someone, or of mine to them. A Russian name (words.ts: declines) stands before the sentence. */
+const noneFrom = (name: string) => (ru.declines(name) ? `У меня нет сообщений от ${ru.personRu(name, 1)}.` : `${name}: сообщений мне здесь нет.`);
+const noneTo = (name: string) => (ru.declines(name) ? `На этом телефоне нет моих сообщений для ${ru.personRu(name, 1)}.` : `${name}: моих сообщений на этом телефоне нет.`);
 /** What a question about someone gets when all it would quote is from a time I handle with care: that it is, no word of it. */
 function inCareSaid(name: string, russian: boolean, which: 'all' | 'then' | 'about'): string {
-  if (russian) return `Сообщения от ${ru.personRu(name, 1)}${{ all: '', then: ' за это время', about: ' об этом' }[which]} относятся ко времени, к которому я отношусь бережно. Они в «Моей истории».`;
+  if (russian) return `${ru.declines(name) ? `Сообщения от ${ru.personRu(name, 1)}` : `${name}: сообщения`}${{ all: '', then: ' за это время', about: ' об этом' }[which]} относятся ко времени, к которому я отношусь бережно. Они в «Моей истории».`;
   return `What ${firstOf(name)} wrote to me${{ all: '', then: ' then', about: ' about that' }[which]} is from a time I handle with care. It is in My story.`;
 }
 
@@ -796,7 +799,7 @@ function myWordsTo(life: LeadLife, name: string, russian: boolean, others: Entry
   const to = (life.toThem?.() ?? []).filter((one) => one.person === name && !!one.said.trim());
   const rest = others.filter((entry) => !(entry.kind === 'chat' && entry.text.startsWith(`Me to ${name}: `)));
   const first = firstOf(name);
-  if (!to.length) return { kind: 'unknown', why: russian ? `На этом телефоне нет моих сообщений для ${name}.` : `I have no messages to ${name} on this phone.`, rest };
+  if (!to.length) return { kind: 'unknown', why: russian ? noneTo(name) : `I have no messages to ${name} on this phone.`, rest };
   const on = times.length ? to.filter(({ day }) => times.some(([, from, until]) => from <= monthNumber(day) && monthNumber(day) <= until)) : to;
   const some = (on.length ? on : to).filter((one) => isAbout(one.said, about));
   const shown = hide ? some.filter((one) => !hide(one)) : some;
@@ -842,10 +845,10 @@ function oneEnd(life: LeadLife, name: string, { last, mine }: End, topic: Set<st
   const before = began && began.length === 10 && began < day ? began : null;
   const which = russian ? `${last ? 'последн' : 'перв'}${several ? (last ? 'ие' : 'ые') : last ? 'ее' : 'ое'}` : last ? 'last' : 'first';
   const what = russian
-    ? `${which} ${mine ? `${several ? 'мои сообщения' : 'моё сообщение'} (${name})` : `${several ? 'сообщения' : 'сообщение'} от ${ru.personRu(name, 1)}`}${topic.length ? ' об этом' : ''}${times.length ? ' за то время' : ''}`
+    ? `${which} ${mine ? `${several ? 'мои сообщения' : 'моё сообщение'} (${name})` : `${several ? 'сообщения' : 'сообщение'}${ru.declines(name) ? ` от ${ru.personRu(name, 1)}` : ''}`}${topic.length ? ' об этом' : ''}${times.length ? ' за то время' : ''}`
     : `${times.length ? 'Of that time, the' : 'The'} ${which} ${several ? 'messages' : 'message'} ${mine ? `I wrote to ${name}` : `from ${name}`}${topic.length ? ' about that' : ''} here ${several ? 'are' : 'is'} from ${when(day)}`;
   const say = russian
-    ? `${dateOf(day, true)}, ${what}${several ? '. Одно из них' : ''}: ${quoted(one, true)}${before ? ` Переписка началась раньше, ${dateOf(before, true)}.` : ''}`
+    ? `${mine || ru.declines(name) ? `${dateOf(day, true)}, ${what}` : `${name}, ${what}, ${dateOf(day, true)}`}${several ? '. Одно из них' : ''}: ${quoted(one, true)}${before ? ` Переписка началась раньше, ${dateOf(before, true)}.` : ''}`
     : `${what}${several ? '. One of them' : ''}: “${one}”${before ? ` We first wrote on ${when(before)}.` : ''}`;
   return { kind: 'answer', say, from: 'chats', lines: more.slice(0, 3).map((text): Entry => (mine ? { day, kind: 'chat', text: `Me to ${name}: “${text}”` } : asLine({ who: name, said: text, day }, russian))), rest };
 }
@@ -877,7 +880,7 @@ function talkedAbout(life: LeadLife, name: string, russian: boolean, others: Ent
   if (!lines.length) {
     if (left) return { kind: 'unknown', why: russian ? 'Это относится ко времени, к которому я отношусь бережно. Оно в «Моей истории».' : 'That is from a time I handle with care. It is in My story.', rest };
     if (some) return { kind: 'unknown', why: russian ? `В нашей переписке этого нет (${name}).` : `Nothing ${firstOf(name)} and I wrote says that.`, rest };
-    if (side && !times.length) return { kind: 'unknown', why: russian ? (side === 'me' ? `На этом телефоне нет моих сообщений для ${name}.` : `У меня нет сообщений от ${name}.`) : side === 'me' ? `I have no messages to ${name} on this phone.` : `I have no messages from ${name} on this phone.`, rest };
+    if (side && !times.length) return { kind: 'unknown', why: russian ? (side === 'me' ? noneTo(name) : noneFrom(name)) : side === 'me' ? `I have no messages to ${name} on this phone.` : `I have no messages from ${name} on this phone.`, rest };
     return { kind: 'unknown', why: russian ? `Наших слов ${times.length ? 'за это время ' : ''}на этом телефоне нет (${name}).` : `This phone has nothing ${firstOf(name)} and I wrote${times.length ? ' then' : ''}.`, rest };
   }
   const telling = lines.filter((one) => one.says >= TELLING && one.said.length <= 240);
@@ -923,10 +926,10 @@ function personReply(life: LeadLife, marks: Marks, name: string, asks: 'who' | '
       const some = (then.length ? then : all).filter((pair) => pair.person === name && isAbout(pair.said, about));
       theirs = wordsFrom(some, name, 4, hide);
       if (!theirs.length && from(some)) return { kind: 'unknown', why: inCareSaid(name, russian, 'about'), rest };
-      if (!theirs.length) return { kind: 'unknown', why: russian ? `В сообщениях от ${ru.personRu(name, 1)} этого нет.` : `Nothing ${firstOf(name)} wrote to me says that.`, rest };
+      if (!theirs.length) return { kind: 'unknown', why: russian ? (ru.declines(name) ? `В сообщениях от ${ru.personRu(name, 1)} этого нет.` : `${name}: в сообщениях этого нет.`) : `Nothing ${firstOf(name)} wrote to me says that.`, rest };
     }
     if (!theirs.length && from(all)) return { kind: 'unknown', why: inCareSaid(name, russian, 'all'), rest };
-    if (!theirs.length) return { kind: 'unknown', why: russian ? `У меня нет сообщений от ${name}.` : `I have no messages from ${name} on this phone.`, rest };
+    if (!theirs.length) return { kind: 'unknown', why: russian ? noneFrom(name) : `I have no messages from ${name} on this phone.`, rest };
     return { kind: 'answer', say: said_(theirs[0]), from: 'chats', lines: theirs.slice(1, 4).map((quote) => asLine(quote, russian)), rest };
   }
   const gone = marks.gone.get(name) ?? null;

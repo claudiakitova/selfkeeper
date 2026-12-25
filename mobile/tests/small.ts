@@ -39,12 +39,14 @@ export type Made = {
   notes?: [day: string, title: string, note?: string][]; posts?: Line[]; diary?: Line[]; calendar?: Line[]; searches?: Line[]; asked?: Line[]; work?: Line[];
   /** a chat: what they wrote and what I answered, or what one of us wrote alone */
   replies?: [day: string, person: string, theirs: string, mine: string][]; said?: [day: string, chat: string, who: string, text: string][]; people?: string[];
+  /** how many messages there were with somebody in a month */
+  talk?: [month: string, name: string, n: number][];
   /** a photo of a day and the town it was taken in, and the towns of a month from the location history */
   photos?: Line[]; visits?: Line[]; homes?: [town: string, from: string, until: string][];
   mine?: Mine; today?: string;
 };
 /** Asking a small life of a few lines. */
-export function small({ notes = [], posts = [], diary = [], calendar = [], searches = [], asked = [], work = [], said = [], people = [], photos = [], visits = [], homes = [], mine = {}, today = TODAY, ...rest }: Made): Ask {
+export function small({ notes = [], posts = [], diary = [], calendar = [], searches = [], asked = [], work = [], said = [], people = [], photos = [], visits = [], homes = [], talk = [], mine = {}, today = TODAY, ...rest }: Made): Ask {
   const f = new FileLife();
   const add = <T,>(map: Map<string, T[]>, key: string, item: T) => { if (!map.has(key)) map.set(key, []); map.get(key)?.push(item); };
   for (const [day, text] of posts) add(f.posts, day.slice(0, 7), [day, 'Facebook', text]);
@@ -56,6 +58,7 @@ export function small({ notes = [], posts = [], diary = [], calendar = [], searc
   f.replies.push(...(rest.replies ?? []));
   f.said.push(...said);
   for (const name of new Set([...people, ...(rest.replies ?? []).map(([, person]) => person), ...said.map(([, chat]) => chat)])) f.people.set(name, { first: '2019-01-01', last: '2026-12-01', messages: 100, mine: 50 });
+  for (const [month, name, n] of talk) f.talk.set(month, new Map(f.talk.get(month)).set(name, n));
   for (const [month, town] of visits) f.visits.set(month, new Map(f.visits.get(month)).set(town, 1));
   f.toldHomes.push(...homes);
   const own: Note[] = notes.map(([date, title, note = '']) => ({ id: `${date} ${title}`, date, title, note }));

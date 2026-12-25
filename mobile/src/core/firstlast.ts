@@ -131,7 +131,7 @@ export function aboutFirstLast(question: string, life: LeadLife, marks: Marks, p
     const longer = again.filter(([key]) => key.includes(' ')); // "ok" says nothing, unless nothing else repeats
     const [top, second, ...more] = (longer.length ? longer : again).map(([, one]) => one);
     const one = name !== null && name !== 'everybody';
-    if (!top) return none(russian ? `Одни и те же слова в сообщениях ${one ? `от ${ru.personRu(name, 1)}` : name ? 'ко мне' : 'от моей семьи'} здесь не повторяются.` : one ? `No sentence of ${name}’s comes twice here.` : `No sentence comes twice in the messages ${name ? 'to me' : 'from my family'} here.`);
+    if (!top) return none(russian ? one && !ru.declines(name) ? `${name}: одни и те же слова в сообщениях здесь не повторяются.` : `Одни и те же слова в сообщениях ${one ? `от ${ru.personRu(name, 1)}` : name ? 'ко мне' : 'от моей семьи'} здесь не повторяются.` : one ? `No sentence of ${name}’s comes twice here.` : `No sentence comes twice in the messages ${name ? 'to me' : 'from my family'} here.`);
     const whose = one ? `Of ${name}’s messages here` : name ? 'Of all the messages to me here' : 'Of my family’s messages here';
     return told(russian ? `Чаще всего ${one ? `${ru.personRu(name)} пишет` : name ? 'мне пишут' : 'моя семья пишет'} ${quote(top.text)}, ${timesRu(top.n)}.${second ? ` Потом ${quote(second.text)}, ${timesRu(second.n)}.` : ''}`
       : `${whose}, ${quote(top.text)} comes most, ${count(top.n, 'time')}.${second ? ` Then ${quote(second.text)}, ${count(second.n, 'time')}.` : ''}`,
@@ -259,12 +259,12 @@ export function aboutFirstLast(question: string, life: LeadLife, marks: Marks, p
       // one line, or one of theirs with my answer: then it is known which came first. Of several from a day it isn't
       if (!before && !others.length) {
         const [one] = at.that[0].lines.filter(({ text }) => text.trim());
-        return told(russian ? `${one.by ? `Первое сообщение от ${ru.personRu(one.by, 1)}` : 'Первое сообщение моё'}, ${on(at.day)}: ${quote(one.text)}` : `${one.by ? firstOf(one.by) : 'I'} wrote first, on ${on(at.day)}: ${quote(one.text)}`);
+        return told(russian ? `${!one.by ? 'Первое сообщение моё' : ru.declines(one.by) ? `Первое сообщение от ${ru.personRu(one.by, 1)}` : `${one.by}, первое сообщение`}, ${on(at.day)}: ${quote(one.text)}` : `${one.by ? firstOf(one.by) : 'I'} wrote first, on ${on(at.day)}: ${quote(one.text)}`);
       }
       return told(russian ? `Переписка (${ru.personRu(name)}) началась ${on(before ?? at.day)}. Кто написал первым, здесь не видно.` : `The first messages between ${name} and me are from ${on(before ?? at.day)}. Which of us wrote first isn’t in my data.`, others.length || !before ? at.that.flatMap(({ lines }) => lines).slice(0, 3).map((one) => entry({ ...one, day: at.day }, name)) : []);
     }
     const say = russian
-      ? `${others.length ? 'Одни из первых' : 'Первые'} наших слов здесь, ${on(at.day)} (${ru.personRu(name)}). ${saidIn(at.that[0])}${before ? ` Переписка началась раньше, ${on(before)}.` : ''}`
+      ? `${others.length ? 'Одни из первых наших слов' : 'Наши первые слова'} здесь, ${on(at.day)} (${ru.personRu(name)}). ${saidIn(at.that[0])}${before ? ` Переписка началась раньше, ${on(before)}.` : ''}`
       : `The first words between ${name} and me here are from ${on(at.day)}. ${others.length ? 'Some of them: ' : ''}${saidIn(at.that[0])}${before ? ` We first wrote on ${on(before)}.` : ''}`;
     return told(say, others.flatMap(({ lines }) => lines).filter(({ text }) => text.trim()).slice(0, 3).map((one) => entry({ ...one, day: at.day }, name)));
   }
@@ -275,7 +275,7 @@ export function aboutFirstLast(question: string, life: LeadLife, marks: Marks, p
 
   if (promised) {
     const those = theirs.filter(({ text }) => PROMISE.test(text));
-    if (!those.length) return none(russian ? `Слова «обещаю» в сообщениях от ${ru.personRu(name, 1)} здесь нет.` : `No message from ${name} here says “I promise”.`);
+    if (!those.length) return none(russian ? (ru.declines(name) ? `Слова «обещаю» в сообщениях от ${ru.personRu(name, 1)} здесь нет.` : `${name}: слова «обещаю» в сообщениях здесь нет.`) : `No message from ${name} here says “I promise”.`);
     return told(russian ? `${on(those[0].day)}, ${ru.personRu(name)}: ${quote(those[0].text)}` : `On ${on(those[0].day)} ${name} wrote: ${quote(those[0].text)}`, those.slice(1, 4).map((one) => entry(one, name)));
   }
 

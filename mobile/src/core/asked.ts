@@ -530,7 +530,7 @@ async function stillHere(gone: string, russian: boolean, at: LeadLife): Promise<
   const { reply } = await answerTo(gone, at);
   if (reply.kind !== 'held') return null;
   const name = shortName({ name: gone, group: false }, at.people as unknown as Life['people']);
-  return { ...reply, past: russian ? `Наша переписка с ${ru.personRu(name, 2)} остаётся здесь.` : `What ${name} and I wrote is still here.`, urgent: true, person: gone };
+  return { ...reply, past: russian ? (ru.declines(name) ? `Наша переписка с ${ru.personRu(name, 2)} остаётся здесь.` : `Наша переписка остаётся здесь: ${name}.`) : `What ${name} and I wrote is still here.`, urgent: true, person: gone };
 }
 
 /** "When will I see Grandpa again?" about someone who has died (seethem.ts): their own kind words, that what we wrote is here, and the way
