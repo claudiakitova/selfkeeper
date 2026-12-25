@@ -79,9 +79,10 @@ export type Apart = (text: string, ...days: (string | null | undefined)[]) => bo
 const asked = new WeakMap<object, { marks: string; told: Map<string, boolean> }>();
 const NOBODY = {};
 
-/** Tells whether a thing of mine is kept apart, by its words and its days. The first day is when I wrote it. What was asked once is
- * remembered until my marks or my life change, so a page with a hundred things asks each of them once. */
-export function apartIn({ life, files, mine, today }: Around): Apart {
+/** Tells whether what has happened since keeps a thing of mine away: it names someone who has died or whom I keep out of Today, tells
+ * of what has ended, or falls in a time I handle with care. The first day is when I wrote it. What was asked once is remembered
+ * until my marks or my life change, so a page with a hundred things asks each of them once. */
+export function awayIn({ life, files, mine, today }: Around): Apart {
   const maybe = Object.keys(mine).filter((key) => key.startsWith(MAYBE_GONE)).join('\n');
   const marks = `${marksOf(mine)}\n${maybe}`;
   let had = asked.get(life ?? NOBODY);
@@ -92,7 +93,6 @@ export function apartIn({ life, files, mine, today }: Around): Apart {
     let is = told.get(key);
     if (is === undefined) {
       is =
-        hard(text) ||
         days.some((day) => !!day && inCare(mine, day)) ||
         !mayMention(mine, text) ||
         namesGone(mine, text) ||
@@ -101,6 +101,12 @@ export function apartIn({ life, files, mine, today }: Around): Apart {
     }
     return is;
   };
+}
+
+/** Tells whether a thing of mine is kept apart: by its words, or by what has happened since. */
+export function apartIn(around: Around): Apart {
+  const away = awayIn(around);
+  return (text, ...days) => hard(text) || away(text, ...days);
 }
 
 // ---------- a thing of mine and its parts ----------

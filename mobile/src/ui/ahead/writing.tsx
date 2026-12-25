@@ -7,7 +7,7 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
-import { apartIn, inDanger, nextDay, partsOf, weekday, type Apart, type Part } from '../../core/ahead-me.ts';
+import { apartIn, awayIn, inDanger, nextDay, partsOf, weekday, type Apart, type Part } from '../../core/ahead-me.ts';
 import { hurtBy, urgent } from '../../core/danger.ts';
 import { addDays } from '../../core/dates.ts';
 import { mineKey, type KindOfMine } from '../../core/mine.ts';
@@ -25,6 +25,11 @@ import { useColors } from '../theme';
 export function useApart(): Apart {
   const { life, files, mine, today } = useLife();
   return useMemo(() => apartIn({ life, files, mine, today }), [life, files, mine, today]);
+}
+/** The same, for what has happened since alone: whom it names, and a time with care. */
+export function useAway(): Apart {
+  const { life, files, mine, today } = useLife();
+  return useMemo(() => awayIn({ life, files, mine, today }), [life, files, mine, today]);
 }
 
 /** Keeps the parts of one thing, and takes a whole thing out with a way to put it back. */
