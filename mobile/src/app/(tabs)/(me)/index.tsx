@@ -133,12 +133,11 @@ export default function Me() {
         <>
           <AskMyself question={shows.question ? question : undefined} />
           <HardDay />
-          <Notebook key={key} cards={shows.row === 'wait' ? null : ready?.cards ?? null} quiet={shows.row === 'quiet' && ready ? quietLine(ready.quiet) : null} today={today} sample={sample} placeOf={placeOf} />
         </>
       ) : (
         <>
           <Card tint="accent">
-            <T kind="subheading">Nothing in yet</T>
+            <T kind="subheading">No photos or chats yet</T>
             <T kind="small">My digital self starts with my photos. Then my chats, posts and music, a part at a time.</T>
             <Button title="Add to my digital self" onPress={() => goTo('/more')} />
           </Card>
@@ -146,7 +145,9 @@ export default function Me() {
         </>
       )}
       {/* writing down what is ahead of me needs nothing of mine to be in: on the first evening it is what I can already do */}
-      <AheadOfMe quiet={hasData && !shows.question} />
+      <AheadOfMe quiet={hasData && !shows.question}>
+        {hasData ? <Notebook key={key} cards={shows.row === 'wait' ? null : ready?.cards ?? null} quiet={shows.row === 'quiet' && ready ? quietLine(ready.quiet) : null} today={today} sample={sample} placeOf={placeOf} /> : null}
+      </AheadOfMe>
       <Group>
         {hasData && shows.row !== 'quiet' ? <Row icon="calendar" tint="calendar" title="Today" detail={row} onPress={() => goTo('/today')} /> : null}
         <Row icon="diary" tint="note" title="How I think" detail="My big choices, in my own words" onPress={() => goTo('/think')} />

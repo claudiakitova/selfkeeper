@@ -110,3 +110,12 @@ test('a line is found by any of its words, in capitals, in Russian and at both e
   assert.deepEqual(mind.values.map((one) => one.text), ['I WANT a garden.', 'Мне важно быть дома.']);
   assert.deepEqual(mind.choices.map((one) => one.day), ['2024-02-02']);
 });
+
+test('a job that was taken away is no choice of mine (test_think.py has the same)', () => {
+  const entry = (day: string, kind: string, text: string): Entry => ({ day, kind, text });
+  const titles = (...found: Entry[]) => thinking(found).choices.map((one) => one.text);
+  for (const line of ['Lost my job.', 'We were laid off today', 'They closed the studio', 'Меня уволили', 'Мы попали под сокращение']) {
+    assert.deepEqual(titles(entry('2026-10-02', 'my note', line), entry('2026-10', 'LinkedIn', 'Left Lumen Studio'), entry('2022-03', 'LinkedIn', 'Left Studio Kran')), ['I left Studio Kran'], line);
+  }
+  assert.deepEqual(titles(entry('2026-10-02', 'my note', 'Fired up the old oven, and closed the curtains'), entry('2026-10', 'LinkedIn', 'Left Lumen Studio')), ['I left Lumen Studio']);
+});
