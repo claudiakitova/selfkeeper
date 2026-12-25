@@ -155,7 +155,7 @@ export const OWN = new Set(['my line', 'my answer', 'my words', 'my note', 'Keep
 /** Lines that are a count, never the answer by themselves. */
 const NEVER_LEAD = new Set(['person', 'mood', 'messages', 'searches', 'music', 'watched', 'time', 'sleep', 'steps', 'location history', 'period', 'AI chat']);
 
-function fromOf({ kind, list }: Pick<Entry, 'kind' | 'list'>): From {
+export function fromOf({ kind, list }: Pick<Entry, 'kind' | 'list'>): From {
   if (kind === 'my note' || kind === 'Keep note') return 'note';
   if (kind === 'diary') return 'diary';
   if (kind === 'my line' || kind === 'my answer' || kind === 'my words') return 'mine';

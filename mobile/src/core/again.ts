@@ -256,7 +256,11 @@ const bare = (text: string) => casefold(text.normalize('NFD').replace(/\p{M}/gu,
 let table: { names: string[]; ways: { stems: string[]; capital: boolean }[] }[] | null = null;
 const places = () => (table ??= ru.PLACES.map(([russian, english]) => ({
   names: english,
-  ways: [...english.map((name) => ({ stems: words(bare(name)), capital: false })), ...russian.map((name) => ({ stems: words(name.replace(/\*$/, '')), capital: name.endsWith('*') }))],
+  ways: [...english.map((name) => ({ stems: words(bare(name)), capital: false })), ...russian.flatMap((name) => {
+    const [plain, capital] = [name.replace(/\*$/, ''), name.endsWith('*')];
+    // «Краков» loses its end as if it were a case, and «в Кракове» keeps it
+    return [plain, ...(/[а-я]$/u.test(plain) && !/[аеиоуыэюяйь]$/u.test(plain) ? [`${plain}е`] : [])].map((way) => ({ stems: words(way), capital }));
+  })],
 })));
 
 /** Whether a question names a place: as the records write it, or by any name it has in the place table, in English or

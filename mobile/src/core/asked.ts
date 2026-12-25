@@ -6,7 +6,7 @@ import { aboutLines, bornYear, draftAbout, fileNotes, myPeopleList, type AboutLi
 import { answer, asking, careHidden, outOfTouch, timesIn, words as wordsIn, type Answer, type Entry, type Marks } from './ask.ts';
 import { birthdayTold } from './answers.ts';
 import { aboutAgain, tellable } from './again.ts';
-import { theirAge } from './ages.ts';
+import { ageOnTrip, theirAge } from './ages.ts';
 import { lookAhead, lookAtMonth, monthly, type Ahead, type Ends, type Guess } from './ahead.ts';
 import { whatChanged } from './changed.ts';
 import { isOver, sureDates, yearComing, type Ahead as InCalendar, type Known } from './coming.ts';
@@ -68,6 +68,8 @@ import { well, withMarks, type Well } from './well.ts';
 import { comingWith, untilThat } from './withthem.ts';
 import { begins, goingOn, typedOut } from './hasty.ts';
 import * as ru from './words.ts';
+import { daysOver } from './daysover.ts';
+import { aboutAiChats, aboutFirstWritten } from './wroteabout.ts';
 import { writtenDown } from './writedown.ts';
 
 export type Asks = {
@@ -687,7 +689,7 @@ async function answerTo(question: string, at: LeadLife, before?: string): Promis
     return before?.kind === 'answer' ? before : said;
   };
   // the note is called what I typed, not by the names in my chats
-  const reply = daysOld(meant, at, marks, person) ?? leadAtOnce(meant, at, marks) ?? writtenDown(question, at.found, marks, at.today) ?? aboutMyPages(meant, at, () => aboutPlans(meant, at, marks, person) ?? aboutSelf(meant, at, marks, person)) ?? (TOGETHER.test(meant) ? aboutHowLong(HOW_LONG_WE[+ru.isCyrillic(meant)], HOW_LONG_WE[+ru.isCyrillic(meant)], at, marks) : null) ?? aboutWords(meant, at, marks, (name) => about(name, at).person) ?? aboutFirstLast(meant, at, marks, person, typed) ?? aboutSearches(meant, at, marks) ?? aboutLately(meant, at, marks) ?? aboutWorkedMost(meant, at, marks) ?? aboutJobStart(meant, at, marks) ?? homeNow(meant, at) ?? myPeople(meant, at) ?? myPeriod(meant, at) ?? aboutHowLong(plain, meant, at, marks) ?? comingWith(meant, at, marks, person) ?? aboutOccasions(meant, at, person) ?? aboutBirthday(meant, at, marks, person) ?? aboutGifts(meant, at, marks, person) ?? aboutAgain(meant, at, marks) ?? howItBegan(meant, at, marks) ?? aboutPlans(meant, at, marks, person) ?? aboutSelf(meant, at, marks, person) ?? onlyMine(meant, at, marks) ?? aboutDark(meant, at, marks) ?? (person() ? null : whoIsHe(meant)) ?? aboutUsual(meant, at, marks) ?? reminder(question, at.today) ?? aboutSurprises(meant, at) ?? whatChanged(meant, at, marks) ?? theirAge(meant, at, marks, person) ?? aboutDayToCome(meant, at, marks, person) ?? ahead() ?? untilThat(meant, at) ?? aboutDay(meant, at, marks, person);
+  const reply = daysOld(meant, at, marks, person) ?? leadAtOnce(meant, at, marks) ?? writtenDown(question, at.found, marks, at.today) ?? aboutMyPages(meant, at, () => aboutPlans(meant, at, marks, person) ?? aboutSelf(meant, at, marks, person)) ?? (TOGETHER.test(meant) ? aboutHowLong(HOW_LONG_WE[+ru.isCyrillic(meant)], HOW_LONG_WE[+ru.isCyrillic(meant)], at, marks) : null) ?? aboutWords(meant, at, marks, (name) => about(name, at).person) ?? aboutFirstLast(meant, at, marks, person, typed) ?? aboutAiChats(meant, at, marks) ?? aboutFirstWritten(meant, at, marks, person) ?? aboutSearches(meant, at, marks) ?? aboutLately(meant, at, marks) ?? aboutWorkedMost(meant, at, marks) ?? aboutJobStart(meant, at, marks) ?? homeNow(meant, at) ?? myPeople(meant, at) ?? myPeriod(meant, at) ?? aboutHowLong(plain, meant, at, marks) ?? comingWith(meant, at, marks, person) ?? aboutOccasions(meant, at, person) ?? aboutBirthday(meant, at, marks, person) ?? aboutGifts(meant, at, marks, person) ?? aboutAgain(meant, at, marks) ?? howItBegan(meant, at, marks) ?? aboutPlans(meant, at, marks, person) ?? aboutSelf(meant, at, marks, person) ?? onlyMine(meant, at, marks) ?? aboutDark(meant, at, marks) ?? (person() ? null : whoIsHe(meant)) ?? aboutUsual(meant, at, marks) ?? reminder(question, at.today) ?? aboutSurprises(meant, at) ?? whatChanged(meant, at, marks) ?? ageOnTrip(meant, at, marks, person) ?? theirAge(meant, at, marks, person) ?? aboutDayToCome(meant, at, marks, person) ?? ahead() ?? untilThat(meant, at) ?? daysOver(meant, at) ?? aboutDay(meant, at, marks, person);
   if (reply) return { meant, matches: { kind: 'nothing' }, reply };
   const matches = await answer(at.found, meant, undefined, Infinity, 30, at.today, marks);
   const said_ = lead(matches, meant, at, marks);

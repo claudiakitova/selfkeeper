@@ -756,7 +756,7 @@ const COUNTED_WORDS = /\b(?:many|number|texts|get|got|gotten|receive|received)\b
 
 /** How many steps I walked, or how I slept: "How many steps did I walk on May 9?", "How did I sleep last week?", «Сколько я прошла вчера?». */
 const WALKED = /\b(?:steps?|walk(?:ed|ing)?|(?:most|least) active (?:week)?day)\b|(?<![а-яё])(?:шаг(?:а|ов|и|ам|ами|ах)?(?![а-яё])|сам[а-я]+ (?:активн|ленив)[а-я]+ д(?:ень|ня)|(?:сколько|много|мало|больше|меньше)(?![а-яё]).*(?:прош(?:ла|[её]л|ли)|ходил[аи]?|хожу)(?![а-яё])|(?:прош(?:ла|[её]л|ли)|ходил[аи]?|хожу)(?![а-яё]).*(?<![а-яё])(?:много|мало|больше|меньше)(?![а-яё]))/u;
-const SLEPT = /\b(?:sle(?:ep|pt|eping)|asleep|(?:long|short)est night)\b|(?<![а-яё])(?:сам[а-я]+ (?:длинн|коротк)[а-я]+ ночь|сон|сна|спал(?:а|ось|и)?|сплю|поспал[аи]?|выспал(?:ся|ась))(?![а-яё])/u;
+const SLEPT = /\b(?:sle(?:ep|pt|eping)|asleep|(?:(?:long|short)est|worst) night)\b|(?<![а-яё])(?:сам[а-я]+ (?:длинн|коротк)[а-я]+ ночь|ночь (?:была )?сам[а-я]+ (?:длинн|коротк)[а-я]+|худш[а-я]+ ночь|сон|сна|спал(?:а|ось|и)?|сплю|поспал[аи]?|выспал(?:ся|ась))(?![а-яё])/u;
 /** The hour something was, which neither has here. */
 const HOUR = /\b(?:when|(?:at )?what (?:time|hour))\b|(?<![а-яё])(?:когда|во сколько|в котором часу)(?![а-яё])/u;
 const TO_BED = /\b(?:go|going|went|gone|get|got) to (?:bed|sleep)\b|\b(?:wake|woke|waking|get|got) up\b|(?<![а-яё])(?:л[её]г(?:ла)? спать|легла|просну(?:лся|лась)|встал[аи]?|у?снул[аи]?|заснул[аи]?)(?![а-яё])/u;
@@ -766,8 +766,8 @@ lot lots more less fewer better worse longer shorter than compared normal usual 
 сколько много часов часа как хорошо плохо шаг шага шагов шаги прошла прошел прошёл прошли сделала сделал сделали ходила ходил сон сна спала спал спалось поспала поспал выспалась выспался всего среднем
 мало больше меньше лучше хуже дольше чем обычного обычном сплю спать легла лёг лег проснулась проснулся встала встал уснула уснул заснула заснул`.split(/\s+/),
 );
-const THE_MOST = /\b(?:most|best|longest)\b|(?<![а-яё])(?:больше|лучше|дольше) всего(?![а-яё])/u;
-const THE_LEAST = /\b(?:least|fewest|worst|shortest)\b|(?<![а-яё])(?:меньше|хуже) всего(?![а-яё])/u;
+const THE_MOST = /\b(?:most|best|longest)\b|(?<![а-яё])(?:(?:больше|лучше|дольше) всего|лучш(?:ая|ую|ий|ей) (?:ночь|сон))(?![а-яё])/u;
+const THE_LEAST = /\b(?:least|fewest|worst|shortest)\b|(?<![а-яё])(?:(?:меньше|хуже) всего|худш(?:ая|ую|ий|ей) (?:ночь|сон))(?![а-яё])/u;
 type Daily = 'steps' | 'sleep';
 /** Which of the two a question about a day asks for, when my life has any of it. */
 function dailyAsked(said: string, life: LeadLife): Daily | null {
@@ -905,11 +905,11 @@ function numbersOf(kind: Daily, { every, name, week, weekend, groups: all, itsel
   return answered(`${start.en} I walked ${count(sum, 'step')}, ${average} a day on average.${k < days ? ` ${k} of the ${days} days are here.` : ''}`, lines);
 }
 
-const WHICH_DAY = /\b(?:which|what) (?:day|night|date)\b(?! of the week)|\bin (?:a|one|1|a single|any) (?:day|night)\b|\brecord\b|\b(?:most|least) active day\b|\b(?:longest|shortest) (?:walk|sleep|night)\b|(?<![а-яё])(?:как(?:ой|ая|ую) (?:день|ночь)(?! недели)|рекорд[а-я]*|сам(?:ый|ая|ую) (?:активн|ленив|спокойн|длинн|коротк|долг)[а-я]+ (?:день|ночь)|за (?:один )?день)(?![а-яё])/u;
+const WHICH_DAY = /\b(?:which|what) (?:day|night|date)\b(?! of the week)|\bin (?:a|one|1|a single|any) (?:day|night)\b|\brecord\b|\b(?:most|least) active day\b|\b(?:longest|shortest|best|worst) (?:walk|sleep|night)\b(?! (?:month|week|year))|(?<![а-яё])(?:как(?:ой|ая|ую) (?:день|ночь)(?! недели)|рекорд[а-я]*|сам(?:ый|ая|ую) (?:активн|ленив|спокойн|длинн|коротк|долг)[а-я]+ (?:день|ночь)|(?:лучш|худш)[а-я]+ (?:ночь|сон)|ночь (?:была )?сам[а-я]+ (?:длинн|коротк)[а-я]+|за (?:один )?день)(?![а-яё])/u;
 const WHICH_WEEKDAY = /\b(?:which|what) (?:day of the week|weekday)\b|(?<![а-яё])как(?:ой|ие|им) (?:день|дни|дням) недели(?![а-яё])/u;
 const ON_WEEKENDS = /\bweekends\b|\b(?:do|am|does) (?:i|we)\b.*\bweekend\b|\busually\b.*\bweekend\b|\bweekend\b.*\busually\b|(?<![а-яё])(?:по выходным|в выходные обычно|обычно в выходные)(?![а-яё])/u;
 const TIME_SAID = new RegExp(`${B}(?:(?:in|of|during|over|for|since) )?(?:(?:this|last|past|the past) (?:year|month)|(?:19|20)\\d\\d|${ANY_MONTH})${E}|${B}(?:(?:в|за) )?(?:(?:эт|прошл)[а-я]+ (?:год|месяц)[а-я]*|(?:январ|феврал|март|апрел|ма|июн|июл|август|сентябр|октябр|ноябр|декабр)[еьй]?|года?|году)${E}`, 'gu');
-const OVER_DAYS = new Set(`record active day days night nights single one any ever high highest lowest which when date weekday weekdays weekend weekends week usually always time on in of than or during compared recorded
+const OVER_DAYS = new Set(`лучшая лучшую лучшей худшая худшую худшей лучший худший была у меня моя record active day days night nights single one any ever high highest lowest which when date weekday weekdays weekend weekends week usually always time on in of than or during compared recorded
 рекорд рекорду активный ленивый спокойный длинная короткая долгая самый самая самую день дни дням ночь недели неделю выходным выходные будням будни обычно хожу сплю когда по или чем какой какая какую какие каким какому шагам сну`.split(/\s+/));
 const WEEKDAYS_ON = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
 const WEEKDAYS_PO = ['воскресеньям', 'понедельникам', 'вторникам', 'средам', 'четвергам', 'пятницам', 'субботам'];
