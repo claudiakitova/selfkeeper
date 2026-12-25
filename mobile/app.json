@@ -20,11 +20,11 @@
         },
         "NSHealthShareUsageDescription": "Selfkeeper reads sleep, steps, workouts, mood and cycle to show them on the days of your life. It only reads, and nothing leaves your phone.",
         "NSHealthUpdateUsageDescription": "Selfkeeper never writes to Health.",
-        "NSCalendarsFullAccessUsageDescription": "Selfkeeper reads your events to show them on the days of your life, and what is next today. It changes nothing in your calendar and sends your events nowhere.",
-        "NSCalendarsUsageDescription": "Selfkeeper reads your events to show them on the days of your life, and what is next today. It changes nothing in your calendar and sends your events nowhere.",
-        "NSRemindersFullAccessUsageDescription": "Selfkeeper reads the reminders you ticked off to show them on the days of your life, the ones due today, and the ones without a date, to show you what has been waiting. It changes nothing in Reminders and sends them nowhere.",
-        "NSRemindersUsageDescription": "Selfkeeper reads the reminders you ticked off to show them on the days of your life, the ones due today, and the ones without a date, to show you what has been waiting. It changes nothing in Reminders and sends them nowhere.",
-        "NSContactsUsageDescription": "Selfkeeper reads the birthdays and phone numbers of the people in your chats, to show when their birthday is and to let you call them. It changes nothing in your contacts and sends them nowhere.",
+        "NSCalendarsFullAccessUsageDescription": "Selfkeeper reads your events to show them on the days of your life, what is next, the dates of the year ahead and which evenings are free. It changes nothing in your calendar and sends your events nowhere.",
+        "NSCalendarsUsageDescription": "Selfkeeper reads your events to show them on the days of your life, what is next, the dates of the year ahead and which evenings are free. It changes nothing in your calendar and sends your events nowhere.",
+        "NSRemindersFullAccessUsageDescription": "Selfkeeper reads the reminders you ticked off to show them on the days of your life, the ones due today or tomorrow, and the ones without a date, with the name of their list, to show you what has been waiting. It changes nothing in Reminders and sends them nowhere.",
+        "NSRemindersUsageDescription": "Selfkeeper reads the reminders you ticked off to show them on the days of your life, the ones due today or tomorrow, and the ones without a date, with the name of their list, to show you what has been waiting. It changes nothing in Reminders and sends them nowhere.",
+        "NSContactsUsageDescription": "Selfkeeper reads the names, birthdays and phone numbers in your contacts, to show the birthdays of the people in your chats and to let you call them. It changes nothing in your contacts and sends them nowhere.",
         "LSSupportsOpeningDocumentsInPlace": false,
         "CFBundleDocumentTypes": [
           {
