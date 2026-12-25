@@ -68,6 +68,7 @@ export default function HardDay() {
           ) : words ? (
             <Button title={`See what ${first.shown} wrote to me`} kind="plain" onPress={() => goTo({ pathname: '/person/[name]', params: { name: first.name, words: '1' } })} />
           ) : null}
+          {day.addNumber ? <Button title={`Add a number for ${day.addNumber.shown}`} icon="phone" kind="quiet" onPress={() => goTo({ pathname: '/person/[name]', params: { name: first.name, number: '1' } })} /> : null}
         </Card>
       ) : null}
       <OtherPeople people={day.others} remembered={day.remembered} onOpen={pageOf} />
@@ -94,7 +95,6 @@ export default function HardDay() {
           </T>
         )}
         <Button title={hasNotes ? 'Change my notes' : 'Write a note to myself'} kind="quiet" onPress={() => goTo('/self')} />
-        {day.addNumber ? <Button title={`Add a number for ${day.addNumber.shown}`} kind="quiet" onPress={() => pageOf(day.addNumber!.name)} /> : null}
       </View>
     </Screen>
   );

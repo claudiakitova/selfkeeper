@@ -45,8 +45,8 @@ test("my choice and the app's guess are told apart in words", () => {
   assert.ok(sofia?.chosen);
   assert.equal(ofMineLine(sofia, mine, 'Last in Aug 2025'), 'Last in Aug 2025');
   assert.equal(guessWords([sofia]), null);
-  assert.match(guessWords([sofia, guessed[0]]) as string, /^Selfkeeper guessed the one with Keep/);
-  assert.match(guessWords([sofia, ...guessed]) as string, /^Selfkeeper guessed the ones with Keep/);
+  assert.match(guessWords([sofia, guessed[0]]) as string, /^Selfkeeper guessed the one with “Yes, mine”/);
+  assert.match(guessWords([sofia, ...guessed]) as string, /^Selfkeeper guessed the ones with “Yes, mine”/);
   // her own page says the same; nothing for someone who is not one of them
   assert.equal(closeWords(guessed, guessed[0].person.name, false), undefined); // a guess asks one question instead
   assert.equal(closeWords(now(mine), 'Sofia Lind', false), undefined);

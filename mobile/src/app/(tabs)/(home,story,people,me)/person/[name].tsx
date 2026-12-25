@@ -97,7 +97,7 @@ function keep<K extends object, V>(map: WeakMap<K, V>, key: K, make: () => V): V
 }
 
 export default function PersonPage() {
-  const { name: asked, words: wordsFirst } = useLocalSearchParams<{ name: string; words?: string }>();
+  const { name: asked, words: wordsFirst, number: numberFirst } = useLocalSearchParams<{ name: string; words?: string; number?: string }>();
   const { life, files, ends, notes, mine, today } = useLife();
   // a name I joined to another one opens the page of the name I kept
   const name = asked ? keptName(mine, asked) : asked;
@@ -219,7 +219,7 @@ export default function PersonPage() {
       <View style={{ gap: 2 }}>
         <ChangeName key={`name:${person.name}`} life={life} person={person} />
         <WhoLine key={person.name} person={person} named={ready} />
-        <PhoneLine key={`phone:${person.name}`} person={person} />
+        <PhoneLine key={`phone:${person.name}`} person={person} startOpen={!!numberFirst} />
       </View>
       {gone ? (
         <T>{goneLine(person, goneWhen(mine, person.name))}</T>
@@ -241,6 +241,8 @@ export default function PersonPage() {
           </T>
         </View>
       ) : null}
+
+      <Marks key={person.name} person={person} ofMine={ofMine} />
 
       {wordsFirst ? null : theirs}
 
@@ -272,7 +274,6 @@ export default function PersonPage() {
         </Fold>
       ) : null}
 
-      <Marks key={person.name} person={person} ofMine={ofMine} />
       <View>
         <OtherNames key={`names:${person.name}`} person={person} />
         <SamePerson key={`same:${person.name}`} life={life} person={person} />

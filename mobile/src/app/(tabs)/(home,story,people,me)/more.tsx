@@ -20,7 +20,7 @@ import { askToRemove, CameIn, StoppedFiles } from '../../../ui/add/cards';
 import { FromThisPhone } from '../../../ui/add/phone';
 import { Asking, Steps, InRow, LOOK, PhotosCard, ReadingNow, SourceCard, useAsking } from '../../../ui/add/service';
 import { goTo } from '../../../ui/go';
-import { Button, Card, Group, IconTile, Label, Screen, T } from '../../../ui/kit';
+import { Button, Card, Group, Icon, IconTile, Label, Screen, T } from '../../../ui/kit';
 import { android } from '../../../ui/device';
 import { useLife, type Adding } from '../../../ui/LifeContext';
 import { Bar, Fold } from '../../../ui/me/parts';
@@ -32,6 +32,7 @@ export default function More() {
   const c = useColors();
   const [result, setResult] = useState<{ n: number; adding: Adding | null }>({ n: 0, adding: null });
   const [showSkipped, setShowSkipped] = useState(false);
+  const [chat, setChat] = useState(false);
   const sample = source === 'sample';
   const built = useMemo(() => building(life?.read ?? new Map(), usesPhotos, checklist), [life, usesPhotos, checklist]);
   const next = sample ? null : built.next;
@@ -147,6 +148,23 @@ export default function More() {
       ))}
     </Card>
   ) : null;
+  // WhatsApp hands over one chat at a time, so it is never finished: the way to the next chat stands outside what is in
+  const whatsapp = SOURCES.find((s) => s.id === 'whatsapp');
+  const another = whatsapp && onTimeline(whatsapp) ? (
+    <Card>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: chat }} onPress={() => setChat(!chat)} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+        <IconTile name={LOOK.whatsapp[0]} tint={LOOK.whatsapp[1]} size={36} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <T kind="subheading">Add another chat</T>
+          <T kind="small" soft>
+            WhatsApp hands over one chat at a time.
+          </T>
+        </View>
+        <Icon name="plus" size={16} color={c.accent} />
+      </Pressable>
+      {chat ? <Steps source={whatsapp} read add={canAdd} last={last} /> : null}
+    </Card>
+  ) : null;
   if (again) {
     const isIn = (s: Source) => built.parts.some((part) => part.id === s.id && part.state === 'in');
     const asked = waitingFor(checklist, isIn, now);
@@ -197,6 +215,7 @@ export default function More() {
             />
           </>
         ) : null}
+        {another}
         {started ? null : <FromThisPhone photos={usesPhotos} />}
         {waiting.length && !started ? (
           <>
@@ -321,6 +340,8 @@ export default function More() {
       ) : null}
 
       {addFile}
+
+      {another}
 
       <FromThisPhone photos={false} />
 

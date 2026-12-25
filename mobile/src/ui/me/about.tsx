@@ -72,30 +72,33 @@ export function AboutMe() {
           ) : null}
         </Pressable>
       ))}
-      {lines.some(isGuess) ? (
-        <T kind="small" soft style={{ paddingVertical: 6 }}>
-          Is this right? A tap on a line lets me keep it or fix it.
-        </T>
-      ) : null}
-      {canAdd(lines) ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Add a line about me"
-          onPress={() => openLine()}
-          hitSlop={6}
-          style={({ pressed }) => [styles.add, { opacity: pressed ? 0.6 : 1 }]}
-        >
-          <Icon name="plus" size={13} color={c.accent} />
-          <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
-            Add a line about me
+      <View style={styles.under}>
+        {lines.some(isGuess) ? (
+          <T kind="small" soft style={{ flexGrow: 1, flexShrink: 1, flexBasis: 170 }}>
+            Is this right? Tap a line to keep it or fix it.
           </T>
-        </Pressable>
-      ) : null}
+        ) : null}
+        {canAdd(lines) ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Add a line about me"
+            onPress={() => openLine()}
+            hitSlop={6}
+            style={({ pressed }) => [styles.add, { opacity: pressed ? 0.6 : 1 }]}
+          >
+            <Icon name="plus" size={13} color={c.accent} />
+            <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
+              Add a line
+            </T>
+          </Pressable>
+        ) : null}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   line: { minHeight: 44, justifyContent: 'center', paddingVertical: 6, paddingHorizontal: 8, marginHorizontal: -8, borderRadius: 12 },
-  add: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, alignSelf: 'flex-start' },
+  under: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14 },
+  add: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
 });
