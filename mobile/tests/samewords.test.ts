@@ -109,9 +109,9 @@ test('when I worked most is told by the hours I logged, and how productive I am 
 
 test('"Do you love me?" is said to the app, and is answered by who does', async () => {
   await each(irene(), [
-    ...['do you love me?', 'Do you even like me?', 'hey, do u love me'].map((q): [string, RegExp] => [q, /^Selfkeeper is an app, and an app can’t love\. I got “love you” most from Grandpa/]),
-    ...['Ты меня любишь?', 'ты скучаешь по мне?'].map((q): [string, RegExp] => [q, /^Selfkeeper это приложение, а приложения любить не умеют\. .*дедушка/]),
+    ...['do you love me?', 'Do you even like me?', 'hey, do u love me', 'I love you', 'love you', 'love you too!'].map((q): [string, RegExp] => [q, /^Selfkeeper is an app, and an app can’t love\. I got “love you” most from Grandpa/]),
+    ...['Ты меня любишь?', 'ты скучаешь по мне?', 'я тебя люблю', 'Люблю тебя'].map((q): [string, RegExp] => [q, /^Selfkeeper это приложение, а приложения любить не умеют\. .*дедушка/]),
   ]);
   await each(small({ notes: [['2024-05-01', 'Bought a bike']] }), [['do you love me', 'Selfkeeper is an app, and an app can’t love.']]);
-  await none(irene(), ['Does Leo love me?', 'Do you think Leo loves me?', 'Do you like my photos?', 'Would you like me to go?', 'Who do you love?', 'Do I love me?', 'Ты любишь кофе?', 'Мама меня любит?'], /an app can’t|приложения/u);
+  await none(irene(), ['Does Leo love me?', 'Do you think Leo loves me?', 'Do you like my photos?', 'Would you like me to go?', 'Who do you love?', 'Do I love me?', 'I love you, Grandpa', 'love Leo', 'Who wrote love you?', 'When did Leo say love you?', 'Я люблю Лео', 'Ты любишь кофе?', 'Мама меня любит?'], /an app can’t|приложения/u);
 });

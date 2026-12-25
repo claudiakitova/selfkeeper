@@ -31,6 +31,7 @@ import { aboutJobStart } from './jobstart.ts';
 import { justTime } from './justtime.ts';
 import { kinOf, kinWords } from './kin.ts';
 import type { Mine } from './mine.ts';
+import { notMine, onMine } from './mybirthday.ts';
 import { onlyMine } from './onlyme.ts';
 import { marksOf, ownRecords, withOwn } from './mywords.ts';
 import { askLife } from './questions.ts';
@@ -438,7 +439,7 @@ async function notHere(question: string, at: LeadLife): Promise<Reply | null> {
 }
 
 /** "Do you love me?", said to the app. */
-const APP_LOVES = /^\W*(?:(?:so|and|but|hey|well|selfkeeper)\W+)*(?:do|can|could|would)\s+(?:you|u)\s+(?:(?:even|really|still|also|ever)\s+)*(?:love|like|miss)\s+(?:me|us)\W*$|^[^\p{L}]*(?:(?:а|и|ну)\s+)*(?:ты\s+(?:меня\s+любишь|любишь\s+меня|по\s+мне\s+скучаешь|скучаешь\s+по\s+мне)|любишь\s+меня)[^\p{L}]*$/iu;
+const APP_LOVES = /^\W*(?:(?:hey|selfkeeper)\W+)*(?:i\s+)?(?:(?:really|also)\s+)?love\s+(?:you|u|ya)(?:\s+(?:too|so\s+much))?\W*$|^[^\p{L}]*(?:я\s+)?(?:тебя\s+люблю|люблю\s+тебя)[^\p{L}]*$|^\W*(?:(?:so|and|but|hey|well|selfkeeper)\W+)*(?:do|can|could|would)\s+(?:you|u)\s+(?:(?:even|really|still|also|ever)\s+)*(?:love|like|miss)\s+(?:me|us)\W*$|^[^\p{L}]*(?:(?:а|и|ну)\s+)*(?:ты\s+(?:меня\s+любишь|любишь\s+меня|по\s+мне\s+скучаешь|скучаешь\s+по\s+мне)|любишь\s+меня)[^\p{L}]*$/iu;
 
 /** "Tell me more", «Подробнее», and nothing else: more of whom or what the question before it was about, else that this is missing. */
 const MORE = /^\s*(?:(?:so|and|ok|okay|please|can\s+you)\s+)*(?:(?:tell|show|give)\s+me\s+|say\s+)?(?:some\s+|a\s+(?:bit|little)\s+)?more(?:\s+please)?[\s?.!]*$|^\s*(?:(?:а|и|ну)\s+)*(?:(?:расскажи|скажи|покажи)\s+(?:мне\s+)?)?(?:по)?(?:подробнее|больше|ещ[её])(?:\s+пожалуйста)?[\s?.!]*$/iu;
@@ -597,7 +598,8 @@ function howItBegan(said: string, at: LeadLife, marks: Marks): Reply | null {
 
 async function answerTo(question: string, at: LeadLife, before?: string): Promise<{ meant: string; matches: Answer; reply: Reply }> {
   const marks = { ...marksOf(at.mine), cut: at.cut, missing: (russian: boolean) => elsewhere(at, russian) };
-  const plain = sameWords(goingOn(typedOut(question, at.people), before ? yearToCome(before, at) : null), at.today, (who) => (about(who, at).person ? who : null));
+  const asked = sameWords(goingOn(typedOut(question, at.people), before ? yearToCome(before, at) : null), at.today, (who) => (about(who, at).person ? who : null));
+  const plain = before ? asked : onMine(asked, () => about(asked, at).person);
   const typed = newsOf(achieved(direct(lastMonth(plain, at.today)), at), at, marks);
   const meant = asMeant(before ? pointing(typed, about(before, at)) : typed, at.people, at.mine);
   const person = () => about(meant, at).person;
@@ -612,10 +614,12 @@ async function answerTo(question: string, at: LeadLife, before?: string): Promis
   if (reply) return { meant, matches: { kind: 'nothing' }, reply };
   const matches = await answer(at.found, meant, undefined, Infinity, 30, at.today, marks);
   const said_ = lead(matches, meant, at, marks);
-  const first = ageThen(meant, said_, at) ?? noneAhead(meant, said_, at) ?? withHome(said_, at.countries);
+  const first = (notMine(meant, said_, at) ? null : ageThen(meant, said_, at)) ?? noneAhead(meant, said_, at) ?? withHome(said_, at.countries);
   const whole = await wholeTold(meant, first, at, marks) ?? (await thatTime(meant, first, at, marks));
   if (whole) return { meant, matches, reply: whole };
   const day = thatDay(meant, at, marks);
+  const missing = day ? null : notMine(meant, first, at);
+  if (missing) return { meant, matches: { kind: 'nothing' }, reply: missing };
   if (!day || first.kind === 'help' || first.kind === 'held' || (first.kind === 'answer' ? WHOLE.has(first.from) : first.kind === 'unknown' && first.sure)) return { meant, matches, reply: first };
   const saidOn = (say: string) => day.days.find((one) => saysDay(say, one));
   const on = first.kind === 'answer' ? saidOn(first.say) : undefined;

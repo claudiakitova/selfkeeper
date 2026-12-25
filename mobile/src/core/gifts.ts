@@ -1,7 +1,7 @@
 // What I gave somebody, and what I got: "What did I get Leo for Christmas?", "What did Mom give me for New Year?", «Что я
 // подарила Лео на Новый год?». "Get" is a small word that thousands of messages have, so only a line about a gift answers:
 // one of mine, or one from our chat, from the weeks around that holiday. Without one it says that nothing here tells it.
-// A birthday has its own answer (party.ts), and so has what to give next (plan.ts). In English and Russian.
+// What I gave somebody for a birthday has its own answer (party.ts), and so has what to give next (plan.ts). In English and Russian.
 //
 // Phone-only.
 
@@ -26,6 +26,7 @@ const FOR: [pattern: string, en: string, russian: string][] = [
   ["(?:international )?women'?s day|march 8|8 марта|восьмое марта", "Women's Day", '8 Марта'],
   ["mother'?s day|день матери", "Mother's Day", 'День матери'],
   ["father'?s day|день отца", "Father's Day", 'День отца'],
+  ['my (?:(?:last|own|\\d{1,3}(?:st|nd|rd|th)) )*(?:birthday|b-?day)|(?:мой |прошлый )*день рождения', 'my birthday', 'день рождения'],
   ['easter|пасху', 'Easter', 'Пасху'],
   ['hanukkah|chanukah|хануку', 'Hanukkah', 'Хануку'],
   ["(?:our |the |my )?(?:wedding )?anniversary|(?:нашу )?годовщину", 'our anniversary', 'годовщину'],
@@ -56,6 +57,7 @@ const [GAVE_RU, GOT_RU, GOT_FROM_RU] = [
   re(`${GIFT_RU}(?: (?:мне|нам|(?:по)?дарили))+${TAIL_RU}`),
   re(`${GIFT_RU}(?= .*дарил)(?: (?:мне|нам|(?:по)?дарил[аи]?))*${TAIL_RU}(?: (?!(?:на|в|к|я|мы) )(\\p{L}[\\p{L}-]*(?: \\p{L}[\\p{L}-]*)??))(?: (?:мне|нам|(?:по)?дарил[аи]?))*${TAIL_RU}`),
 ];
+const A_DAY = new RegExp(`^${HOLIDAY}(?: ${TIME})?$`, 'u');
 const NOBODY = /^(?:he|she|they|him|her|them|it|you|i|we|me|someone|somebody|everyone|everybody|people|who|он|она|они|ему|ей|им|всем|кто|ты|тебе)$/u;
 
 /** A line that is about a gift, not "I'll be present" or "I bought milk". */
@@ -67,7 +69,8 @@ const TELLS = new Set(['diary', 'my line', 'my note', 'Keep note', 'Facebook pos
 type Asked = { mine: boolean; who: string | null; gifts?: true };
 function asks(q: string): Asked | null {
   const gave = GAVE.exec(q) ?? GAVE_AT_ALL.exec(q) ?? GAVE_RU.exec(q);
-  if (gave) return { mine: true, who: gave[1] ?? null };
+  // "What presents did I get for Christmas?" names a day, and nobody
+  if (gave && !(gave[1] && A_DAY.test(gave[1]))) return { mine: true, who: gave[1] ?? null };
   const gifts = GIFTS.exec(q);
   if (gifts) return { mine: !!gifts[1], who: null, gifts: true };
   const got = GOT_RU.exec(q) ?? GOT.exec(q) ?? GOT_FROM.exec(q) ?? GOT_FROM_RU.exec(q);
@@ -83,10 +86,12 @@ export function aboutGifts(question: string, all: LeadLife, marks: Marks, named:
   const name = asked.who ? named() : null;
   const occasion = FOR.find(([pattern]) => new RegExp(`(?<!\\p{L})(?:${pattern})(?!\\p{L})`, 'u').exec(q));
   if (!asked.who && !occasion && !asked.gifts) return null;
+  const birthday = occasion?.[1] === 'my birthday';
+  if (birthday && asked.mine) return null;
   // who isn't in my chats is called as I typed it
   const called = name ? firstOf(name) : (asked.who ?? '').replace(/^(?!my |our |his |her |their |the |мо|на)\p{Ll}/u, (letter) => letter.toUpperCase());
   const life = name ? askedOf(all, [name]) : all;
-  const times = occasion ? dayAsked(question, life.today) : null;
+  const times = occasion ? dayAsked(question, life.today, birthday ? (life.birthday?.('me') ?? null) : null) : null;
   const days = (times?.itself ?? times?.groups.flat() ?? []).map(dayNumber);
   const year = /\b(?:19|20)\d\d\b/u.exec(q)?.[0] ?? (/last year|прошлом году/u.test(q) ? String(Number(life.today.slice(0, 4)) - 1) : null);
   const word = occasion && !days.length ? new RegExp(`(?<!\\p{L})(?:${occasion[0].replace(/\(\?:our \|the[^)]*\)\?/gu, '')})(?!\\p{L})`, 'iu') : null;
