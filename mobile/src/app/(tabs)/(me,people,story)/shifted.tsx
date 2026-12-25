@@ -90,6 +90,7 @@ function Change({ shift }: { shift: Shift }) {
         {kept || took ? null : (
           <Button
             title={`Keep this in my ${last}`}
+            label={`Keep “${shift.title}” in my ${last}`}
             kind="plain"
             onPress={() => {
               saveNote(note);
@@ -105,6 +106,7 @@ function Change({ shift }: { shift: Shift }) {
             </View>
             <Button
               title="Remove it"
+              label={`Remove “${shift.title}” from my ${last}`}
               kind="quiet"
               onPress={() => {
                 setTook(kept);
