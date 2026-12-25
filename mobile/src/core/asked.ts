@@ -3,7 +3,7 @@
 // search (ask.ts) and what is said first (lead.ts). Phone-only.
 
 import { aboutLines, bornYear, draftAbout, fileNotes, myPeopleList, type AboutLine, type Slot } from './about.ts';
-import { answer, asking, careHidden, outOfTouch, timesIn, words as wordsIn, type Answer, type Entry, type Marks } from './ask.ts';
+import { afterToday, answer, asking, careHidden, outOfTouch, timesIn, words as wordsIn, type Answer, type Entry, type Marks } from './ask.ts';
 import { birthdayTold } from './answers.ts';
 import { aboutAgain, tellable } from './again.ts';
 import { ageOnTrip, theirAge } from './ages.ts';
@@ -12,7 +12,7 @@ import { whatChanged } from './changed.ts';
 import { isOver, sureDates, yearComing, type Ahead as InCalendar, type Known } from './coming.ts';
 import { countriesOf, withHome } from './countries.ts';
 import { danger, tells } from './danger.ts';
-import { joined, MONTH_NAMES, monthTitle } from './dates.ts';
+import { joined, MONTH_NAMES, monthTitle, when } from './dates.ts';
 import { aboutDark, unnamed, whoIsHe } from './dark.ts';
 import { daysWithSomething, dayView, longDate } from './day.ts';
 import { daysOld } from './daysold.ts';
@@ -21,6 +21,7 @@ import { aboutFirstLast } from './firstlast.ts';
 import { aboutFuture, elsewhere, yearMeant, type Soon, type ToCome } from './future.ts';
 import { ageThen, NOT_YET, titlesOf } from './known.ts';
 import { aboutGifts } from './gifts.ts';
+import { lived, toCome as planToCome } from './planned.ts';
 import { nobodyHere, reaching, theirPage } from './callthem.ts';
 import { toldHeavy } from './heavy.ts';
 import { hardNews, heavyDay, helpWith, lead, leadAtOnce, OWN, phrase, type LeadLife, type Reply } from './lead.ts';
@@ -62,7 +63,7 @@ import { cutOff } from './today.ts';
 import type { WaitingReminder } from './phone.ts';
 import type { ToldHome, Towns } from './places.ts';
 import type { Pair } from './twin.ts';
-import { casefold } from './text.ts';
+import { casefold, squash } from './text.ts';
 import { aboutUsual } from './usual.ts';
 import { deathIn, them } from './whose.ts';
 import { aboutWorkedMost } from './workmost.ts';
@@ -122,8 +123,22 @@ function inRussianToo(line: AboutLine, life: Life, mine: Mine, today: string): s
   return null;
 }
 
+/** The lines of my life with my plans marked, and without the plans of my pages whose day is over: nobody knows whether they happened. */
+function withPlans(records: Entry[], notes: Note[], today: string): Entry[] {
+  const line = ({ date, title, note }: Note) => `${date}|${squash(note ? `${title}: ${note}` : title)}`;
+  const plans = new Set(notes.filter((note) => planToCome(note, today)).map(line));
+  const kept = new Set(lived(notes, today));
+  const over = new Set(kept.size < notes.length ? notes.filter((note) => !kept.has(note)).map(line) : []);
+  if (!plans.size && !over.size) return records;
+  return records.flatMap((entry) => {
+    const key = entry.kind === 'my note' ? `${entry.day}|${entry.text}` : '';
+    return over.has(key) ? [] : plans.has(key) ? [{ ...entry, plan: true as const }] : [entry];
+  });
+}
+
 /** Everything the first answer needs, from my life and what I typed. */
-export function lifeToAsk({ life, files, notes, mine, today, name, records, pairs, guessFrom = today, ends = null, homes, events, reminders, towns, sample, placeOf = () => null }: Asks): LeadLife {
+export function lifeToAsk({ life, files, notes, mine, today, name, records: all, pairs, guessFrom = today, ends = null, homes, events, reminders, towns, sample, placeOf = () => null }: Asks): LeadLife {
+  const records = withPlans(all, notes, today);
   const firsts = new Map(life.people.map((person) => [person.name, person.first]));
   const own = ownRecords(mine, askLife(life), (one) => firsts.get(one), today, files);
   // what I typed about myself comes before what my data says
@@ -170,7 +185,12 @@ export function lifeToAsk({ life, files, notes, mine, today, name, records, pair
       }
       return months;
     },
-    dayOf: (day) => dayView(life, files, day, today, placeOf),
+    dayOf: (day) => {
+      // "What did I do today?": what I only planned for today isn't told as done
+      const view = dayView(life, files, day, today, placeOf);
+      const wrote = day === today ? view.wrote.filter(({ note }) => !note || !planToCome(note, today)) : view.wrote;
+      return wrote.length === view.wrote.length ? view : { ...view, wrote, empty: ![wrote, view.photoIds, view.places, view.calendar, view.did, view.also, view.replies].some((all) => all.length) && !view.trip };
+    },
     days: () => daysWithSomething(life, files, today, mine),
     birthday: (who) => birthdayTold(records, who, records.filter(({ kind }) => kind === 'chat')),
     phones: files.phones,
@@ -318,7 +338,11 @@ function whoIs(question: string, at: LeadLife): string {
   const person = who ? about(who, at).person : null;
   return person ? (ru.isCyrillic(question) ? `Расскажи про ${who}` : `Who is ${who}?`) : question;
 }
-const achieved = (question: string, at: LeadLife) => amI(howItIs(whoIs(said_(question), at)), at).replace(FREE, 'What are my plans for ').replace(FREE_RU, 'Какие у меня планы на ').replace(PLANNING, 'What are my plans').replace(PLANNING_RU, 'Какие у меня планы').replace(ACHIEVED, 'did I do').replace(ACHIEVED_RU, (_, who: string | undefined, end: string) => `Что ${who ?? 'я '}дела${/^(?:лся|г)$/u.test(end) ? 'л' : /ли/u.test(end) ? 'ли' : 'ла'}`);
+/** "What am I doing today?", «Что у меня сегодня?» on a day I have a plan for: "What are my plans for today?" */
+const TODAY_NOW = /^\W*(?:(?:so|and|but|well|hey)\s+)*(?:what(?:['’]?s|\s+is|\s+am\s+i|\s+are\s+we|\s+do\s+(?:i|we)\s+have)(?:\s+(?:doing|on|up|up\s+to|planned|going\s+on|happening|to\s+do|there|for\s+me|the\s+plan|my\s+plan))*(?:\s+for)?\s+(?:today|tonight)|(?:do\s+i\s+have\s+|is\s+there\s+)?anything\s+(?:on\s+|planned\s+|to\s+do\s+)?(?:for\s+)?(?:today|tonight))[\s?.!]*$/iu;
+const TODAY_NOW_RU = /^\W*(?:(?:а|и|ну|так)\s+)*(?:что\s+(?:(?:у\s+меня|у\s+нас|мне|там|я)\s+)*(?:(?:есть|запланировано|делаю|делать|нужно\s+(?:с)?делать|надо\s+(?:с)?делать)\s+)?(?:на\s+)?сегодня(?:\s+(?:у\s+меня|запланировано|по\s+плану|в\s+планах|делаю|делать|нужно\s+(?:с)?делать|надо\s+(?:с)?делать|есть))*|чем\s+я\s+(?:сегодня\s+)?(?:занимаюсь|занята?)(?:\s+сегодня)?|какие\s+(?:у\s+меня\s+)?дела\s+(?:на\s+)?сегодня)[\s?.!]*$/iu;
+const todayNow = (question: string, at: LeadLife) => (TODAY_NOW.test(question) || TODAY_NOW_RU.test(question)) && at.found.some(({ plan, day }) => plan && day === at.today) ? (ru.isCyrillic(question) ? 'Какие у меня планы на сегодня?' : 'What are my plans for today?') : question;
+const achieved = (question: string, at: LeadLife) => amI(howItIs(whoIs(said_(todayNow(question, at)), at)), at).replace(FREE, 'What are my plans for ').replace(FREE_RU, 'Какие у меня планы на ').replace(PLANNING, 'What are my plans').replace(PLANNING_RU, 'Какие у меня планы').replace(ACHIEVED, 'did I do').replace(ACHIEVED_RU, (_, who: string | undefined, end: string) => `Что ${who ?? 'я '}дела${/^(?:лся|г)$/u.test(end) ? 'л' : /ли/u.test(end) ? 'ли' : 'ла'}`);
 
 /** "What did I do in 2025?", «Что было прошлым летом?»: what that time was like, and then a line of mine from it, not that line alone. */
 const DID_THEN = /^(?:(?:so|and|but|well)\s+)*what\s+(?:did\s+(?:i|we)\s+do|have\s+(?:i|we)\s+(?:done|been\s+doing|been\s+up\s+to)|happened(?:\s+(?:to\s+me|in\s+my\s+life))?|was\s+(?:i|we)\s+(?:doing|up\s+to)|was\s+(?:going\s+on|important)|were\s+(?:the|my)\s+(?:highlights|(?:best|big)\s+(?:moments|parts|things)))\s+(?:of\s+)?(.+?)[\s?!.]*$/iu;
@@ -582,6 +606,29 @@ async function seeingTheLost(question: string, at: LeadLife, before?: string): P
   return { ...held, ...(line ? { past: phrase(line, russian) } : { say: _ }), urgent: true };
 }
 
+/** A question about what was: "When was I last at the dentist?", «Когда я была на выставке?». */
+const PAST = /\b(?:did|was|were|have|has|had|last)\b|(?<!\p{L})(?:был[аио]?|последн\p{L}+|\p{L}{2,}(?:ла|ли|лась|лись|лся))(?!\p{L})/iu;
+const AHEAD_KINDS = new Set(['my note', 'my line', 'my answer', 'Keep note', 'calendar']);
+const isAhead = (entry: Entry, today: string) => AHEAD_KINDS.has(entry.kind) && (entry.plan === true || afterToday(entry.day, today));
+/** The plan an answer tells as if it had happened, or null. An answer about what is ahead is `sure`, and stays. */
+function toldPlan(reply: Reply, at: LeadLife): Entry | null {
+  if (reply.kind !== 'answer' || reply.sure || !FROM_A_LINE.has(reply.from)) return null;
+  const said = (entry: Entry) => entry.text.length > 3 && reply.say.includes(entry.text.replace(/[.…]+$/u, ''));
+  return at.found.find((entry) => isAhead(entry, at.today) && said(entry)) ?? null;
+}
+/** The same life with nothing in it that is still ahead. Kept, so that its lines are read once. */
+const PAST_LIFE = new WeakMap<LeadLife, LeadLife>();
+function beforeNow(at: LeadLife): LeadLife {
+  let past = PAST_LIFE.get(at);
+  if (!past) PAST_LIFE.set(at, (past = { ...at, found: at.found.filter((entry) => !isAhead(entry, at.today)) }));
+  return past;
+}
+function stillPlanned(plan: Entry, today: string, russian: boolean): Reply {
+  const text = plan.text.replace(/[.…]+$/u, '');
+  const day = plan.day === today ? (russian ? 'сегодня' : 'today') : russian ? (plan.day.length === 10 ? ru.dayLabel(plan.day) : ru.date(when(plan.day))) : plan.day.length === 10 ? longDate(plan.day) : plan.day.length === 7 ? monthTitle(plan.day) : plan.day;
+  return { kind: 'answer', say: russian ? `Это запланировано на ${day}: «${text}».` : `It is planned for ${day}: “${text}”.`, from: 'mine', lines: [], rest: [], sure: true, open: 'ahead' };
+}
+
 /** "When did I start my diary?", "When did I start at Google?": what began. A line about something else that began is no answer. */
 const BEGAN = /^\W*(?:(?:so|and|but|well)\s+)*(?:when|what\s+(?:day|year|month)|(?:in|on)\s+(?:what|which)\s+(?:day|year|month))\s+did\s+(?:i|we)\s+(?:first\s+)?(?:start|begin|join|stop|quit|finish)\s+(.+?)[\s?.!]*$/iu;
 function beganElse(question: string, reply: Reply): boolean {
@@ -675,6 +722,15 @@ export async function firstAnswer(question: string, at: LeadLife, before?: strin
     const had = withYear(question, at, (q) => namesIn(q, at), true);
     const then = had === question ? null : await answerTo(had, at);
     if (then?.reply.kind === 'answer') asked = { ...then, reply: { ...then.reply, say: `${asked.reply.why} ${then.reply.say}` } };
+  }
+  // "When was I at the exhibition?" on the day of the plan, or before it: what was before, or that it is planned
+  const plan = toldPlan(asked.reply, at);
+  if (plan) {
+    // "What happened this year?" isn't about the plan it found
+    const its = new Set(wordsIn(plan.text));
+    const other = !wordsIn(question).some((word) => its.has(word));
+    const before = other || PAST.test(question) ? await answerTo(question, beforeNow(at)) : null;
+    asked = before && (other || (before.reply.kind === 'answer' && !before.reply.otherTime)) ? before : { ...asked, matches: { kind: 'nothing' }, reply: stillPlanned(plan, at.today, ru.isCyrillic(question)) };
   }
   // "Will I go to Lisbon with Grandpa?" about someone who has died: never that it hasn't happened yet
   if (asked.reply.kind === 'unknown' && Object.values(NOT_YET).includes(asked.reply.why)) {

@@ -496,7 +496,7 @@ type Holds = { day: string; view: DayView; people: string[]; entries: Entry[] };
 function holding(life: LeadLife, days: string[], hidden: ((entry: Entry) => boolean) | null, out: ((name: string) => boolean) | null = null): Map<string, Holds> {
   const wanted = new Map(days.map((day) => [day, { entries: [] as Entry[], people: new Map<string, number>() }]));
   for (const entry of life.found) {
-    if (entry.day.length !== 10 || entry.kind === 'person') continue;
+    if (entry.day.length !== 10 || entry.kind === 'person' || (entry.plan && entry.day === life.today)) continue; // a plan for today has not happened
     const at_ = wanted.get(entry.day) ?? (entry.wrote ? wanted.get(entry.wrote) : undefined);
     if (at_ && !hidden?.(entry) && !(out && entry.kind === 'chat' && out(chatOf(entry) ?? ''))) at_.entries.push(entry);
   }
@@ -1132,7 +1132,7 @@ const spanOf = ({ weekend, week, groups }: Pick<DayAsked, 'weekend' | 'week' | '
 /** That there is nothing from a day, or from some days that end with it, and the nearest day that has something: never one in care. */
 function nothingFrom(day: string, life: LeadLife, russian: boolean, span: Say | null = null): Reply {
   const away = (one: string) => Math.abs(dayNumber(one) - dayNumber(day));
-  const [nearest] = (life.days?.() ?? []).filter((one) => away(one) <= NEAR && !careOf(life.mine, one)).sort((a, b) => away(a) - away(b));
+  const [nearest] = (life.days?.() ?? []).filter((one) => away(one) <= NEAR && (one <= life.today || day > life.today) && !careOf(life.mine, one)).sort((a, b) => away(a) - away(b));
   const near = nearest ? holding(life, [nearest], null).get(nearest) : undefined;
   const time = span ? (russian ? span.ru : span.en) : day === life.today ? (russian ? 'сегодня' : 'today') : dateSaid(day, russian);
   const still = day === life.today && !/^the last/u.test(span?.en ?? '');

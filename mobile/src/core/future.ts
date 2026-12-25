@@ -302,7 +302,7 @@ export const planned = (life: LeadLife, year: number | null, soon: Soon | null =
 export function ahead(life: LeadLife, year: number | null = null, soon: Soon | null = null): Entry[] {
   const within = (day: string) => (soon ? day >= soon.from.slice(0, day.length) && day <= soon.until.slice(0, day.length) && (day.length === 10 || soon.month !== null) : year === null || day.startsWith(String(year)));
   return life.found
-    .filter((e) => PLAN_KINDS.has(e.kind) && (afterToday(e.day, life.today) || (soon !== null && e.day === life.today)) && within(e.day))
+    .filter((e) => PLAN_KINDS.has(e.kind) && (e.plan || afterToday(e.day, life.today) || (soon !== null && e.day === life.today && e.kind !== 'my note')) && within(e.day))
     .filter((e) => !inCare(life.mine, e.day) && !namesGone(life.mine, e.text))
     .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
 }
@@ -366,7 +366,17 @@ function aboutEve(guesses: Guess[], life: LeadLife, russian: boolean): { say: st
 
 /** The dates of a time ahead that I already know, in sentences, "" when there are none. */
 const known = (life: LeadLife, from: string, until: string, russian: boolean): string => saidDates(life.coming?.(from, until) ?? [], russian);
-const WRITTEN = (russian: boolean) => (russian ? 'Вот что записано на потом.' : 'This is what I wrote down for later.');
+const WRITTEN = (russian: boolean, soon: Soon | null = null) => (russian ? `Вот что записано на ${soon ? soon.ru : 'потом'}.` : `This is what I wrote down for ${soon ? soon.en : 'later'}.`);
+/** What I wrote down for later, and first what is for today or for this month: "Today: “The exhibition with Mom”." */
+function writtenAhead(lines: Entry[], today: string, russian: boolean, soon: Soon | null = null): string {
+  if (soon) return WRITTEN(russian, soon);
+  const named = (day: string) => lines.filter((e) => e.day === day).map(({ text }) => (russian ? `«${bareLine(text)}»` : `“${bareLine(text)}”`));
+  const [now, month] = [named(today), named(today.slice(0, 7))];
+  const said = [now.length ? `${russian ? 'Сегодня' : 'Today'}: ${russian ? ru.inWords(now) : joined(now)}.` : '', month.length ? `${russian ? 'В этом месяце' : 'This month'}: ${russian ? ru.inWords(month) : joined(month)}.` : ''].filter(Boolean);
+  if (!said.length) return WRITTEN(russian);
+  return [...said, ...(lines.length > now.length + month.length ? [russian ? 'А вот что записано на потом.' : 'And this is what I wrote down for later.'] : [])].join(' ');
+}
+const bareLine = (text: string) => text.trim().replace(/[.…]+$/u, '');
 
 /** Asks what comes, not what my life will be like. */
 const COMING = /\b(?:coming|ahead|in store|dates?)\b|впереди|(?<![а-яё])дат[аы]?(?![а-яё])/u;
@@ -745,7 +755,7 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
       const how = russian ? 'План можно записать заметкой с датой.' : 'A note with a date still to come is a plan.';
       return { kind: 'unknown', why: [russian ? `${later} пока ничего не записано.` : `I haven't written anything down ${later}.`, near, how].filter(Boolean).join(' '), rest: [], sure: true, plan: year !== null && year > now ? String(year) : addDays(life.today, 1) };
     }
-    return answer(russian ? 'Вот что записано на потом.' : 'This is what I wrote down for later.', null, lines);
+    return answer(writtenAhead(lines, life.today, russian, soon), null, lines);
   }
 
   if (!names && FUTURE.test(q) && STEPS_NOW.test(q) && NOW_OR_WEEK.test(q)) return stepsSoFar(life, /\bweek\b|недел/u.test(q), russian);
@@ -761,7 +771,7 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
     const first = sure ? `${sure} ` : '';
     const guess = !wanted ? null : soon.eve ? aboutEve(inTime, life, russian) : aboutMonth(inTime, life, russian);
     if (guess) return answer(`${first}${aMonthAtATime}${guess.say}`, guess.fair, lines);
-    if (lines.length) return answer(`${first}${WRITTEN(russian)}`, null, lines);
+    if (lines.length) return answer(`${first}${WRITTEN(russian, soon)}`, null, lines);
     if (sure) return { kind: 'answer', say: sure, from: 'data', lines: [], rest: [], sure: true, apart: true, plan: soon.month ?? soon.from };
     const none = russian ? `На ${soon.ru} пока ничего не записано${wanted ? ', и догадки у меня нет' : ''}.` : `I haven't written anything down for ${soon.en}${wanted ? ', and I have no guess for it' : ''}.`;
     const then = wanted ? null : before(soon); // what that time was like in other years

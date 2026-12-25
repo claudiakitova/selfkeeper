@@ -37,6 +37,8 @@ export type Entry = {
   replied?: string;
   /** a book: who wrote it */
   by?: string;
+  /** a note that is a plan: for a day to come, for today, or for this month (planned.ts: toCome) */
+  plan?: true;
 };
 
 export const NO_ANSWER = "The records don't say.";
