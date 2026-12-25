@@ -102,7 +102,7 @@ export function study(born: number | null, said: Says, today: string): { words: 
   const share = shareWords(count);
   const age = turning(born as number, today);
   // on the edge of a group I may still be a year younger than the people in it
-  const mine = age === 20 || age === 30 ? ` I turn ${age} this year, so they stand for my age.` : '';
+  const mine = age === 20 || age === 30 ? ` I turn ${age} this year, so I’m counted with them.` : '';
   return {
     words: `${group.of} ${WHO[said]}, ${share[0].toLowerCase()}${share.slice(1)} had a new address ${group.later}.`,
     count,
@@ -123,7 +123,7 @@ export function moveLine(all: Move[], today: string): string | null {
 }
 /** What the row offers, for someone the study has numbers for and for everybody else. */
 export const moveInvite = (born: number | null, today: string): string =>
-  groupOf(born, today) ? 'I answer first, then I see how it went for others' : 'I answer, and in a year I see how it went';
+  groupOf(born, today) ? 'I answer first, then I see how many others moved' : 'I answer, and in a year I see how it went';
 
 // ---------- Irene's ----------
 

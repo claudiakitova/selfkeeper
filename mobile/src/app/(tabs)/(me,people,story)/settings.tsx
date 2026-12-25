@@ -31,7 +31,7 @@ function writeToClaudia(): void {
 }
 
 export default function Settings() {
-  const { startAgain, source, usesPhotos, startWithSample, startWithPhotos, canReadPhotos, readAgain, look, changePrefs, locked } = useLife();
+  const { startAgain, source, usesPhotos, startWithSample, startMyOwn, ownLife, canReadPhotos, canAddFiles, readAgain, look, changePrefs, locked } = useLife();
   const [lockSaid, setLockSaid] = useState<string | null>(null);
   const setLock = async (on: boolean) => {
     if (on === locked) return;
@@ -117,12 +117,12 @@ export default function Settings() {
         </>
       ) : null}
 
-      {(sample && canReadPhotos) || !sample ? (
+      {!sample || canReadPhotos || canAddFiles || ownLife ? (
         <>
           <Section>Trying it out</Section>
           <Group>
-            {sample && canReadPhotos ? (
-              <Row icon="camera" tint="photo" title="My own life" detail="Leave the made-up life and read my photos" onPress={startWithPhotos} last />
+            {sample ? (
+              <Row icon={ownLife ? 'person' : 'camera'} tint="photo" title={ownLife ? 'Back to my own life' : 'Start with my own data'} detail={ownLife ? 'It is here as I left it' : 'Leave the made-up life and begin with my photos'} onPress={() => startMyOwn().then(() => router.navigate('/'))} last />
             ) : null}
             {!sample ? (
               <Row

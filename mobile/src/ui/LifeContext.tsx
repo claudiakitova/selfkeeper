@@ -135,6 +135,10 @@ type Value = {
   startWithPhotos: () => Promise<void>;
   startWithDownloads: () => Promise<void>;
   startWithSample: () => Promise<void>;
+  /** whether something of my own is here already, also while I look at the made-up life */
+  ownLife: boolean;
+  /** from the made-up life to mine: back to what is here, or to a new one that begins with my photos */
+  startMyOwn: () => Promise<void>;
   readAgain: () => Promise<void>;
   /** null when nothing was picked */
   addDownloads: () => Promise<Adding | null>;
@@ -682,6 +686,14 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   const withMessages = useMemo(() => withShortcuts(files, shortcuts), [files, shortcuts]);
   const mineFiles = useMemo(() => withPhone(withMessages, fromPhone), [withMessages, fromPhone]);
   const allFiles = sample ? SAMPLE.files : mineFiles;
+  // both hand back the same files when nothing came in from Health, my calendar or a shortcut
+  const ownLife = settings.photos || !!downloads.length || mineFiles !== files || !!myNotes.length || !!myHomes.length || !!Object.keys(myWords).length;
+  const startMyOwn = useCallback(async () => {
+    // a no to my photos still leads to my own life, which opens empty with the other ways to begin: nothing happening
+    // at all would leave me in somebody else's
+    if (!ownLife && canReadPhotos && ['all', 'limited'].includes(await askForPhotos())) await startWithPhotos();
+    else await startWithDownloads();
+  }, [ownLife, startWithDownloads, startWithPhotos]);
   // two names I said are one person are one person everywhere (core/same.ts); a string, so the life is rebuilt only
   // when a join changes
   const words = sample ? sampleWords : myWords;
@@ -856,6 +868,8 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     startWithPhotos,
     startWithDownloads,
     startWithSample,
+    ownLife,
+    startMyOwn,
     readAgain,
     addDownloads,
     addFromComputer,

@@ -95,7 +95,7 @@ test('when it happened, as I type it', () => {
 
 test('the line on Me says how many there are, and never which', () => {
   let mine = put({}, 'a', wishing('Leave Leo', '2027-01-02'));
-  assert.equal(wishesLine(read(mine)), 'One');
+  assert.equal(wishesLine(read(mine)), 'One so far');
   mine = put(mine, 'b', wishing('Tell my parents I am gay', '2026-12-02'));
   assert.equal(wishesLine(read(mine)), '2 of them');
 });

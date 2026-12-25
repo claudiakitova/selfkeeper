@@ -17,7 +17,7 @@ test("the study's numbers, for my age group and my own answer", () => {
   assert.equal(study(1990, 'unsure', TODAY)?.words, 'Of people from 30 to 42 who didn’t know, about half had a new address about two years later.');
   assert.match(study(1990, 'no', TODAY)?.note ?? '', /^26 of 100\. From the National Longitudinal Survey of Youth 1997, US Bureau of Labor Statistics: people born 1980 to 1984/);
   // a year of birth can mean two ages: what it says is right for both
-  assert.match(study(1997, 'no', TODAY)?.note ?? '', /I turn 30 this year, so they stand for my age\./);
+  assert.match(study(1997, 'no', TODAY)?.note ?? '', /I turn 30 this year, so I’m counted with them\./);
   // why it answers with two years: at that age it asks every other year
   assert.match(study(1990, 'no', TODAY)?.note ?? '', /At that age it asks them every two years\./);
   assert.ok(!/every two years/.test(study(2002, 'no', TODAY)?.note ?? ''));
@@ -31,7 +31,7 @@ test('no number outside 20 to 42, and none when I never said when I was born', (
   assert.equal(hasNumbers(null, TODAY), null);
   assert.equal(moveInvite(null, TODAY), 'I answer, and in a year I see how it went');
   assert.equal(moveInvite(1970, TODAY), 'I answer, and in a year I see how it went');
-  assert.equal(moveInvite(1990, TODAY), 'I answer first, then I see how it went for others');
+  assert.equal(moveInvite(1990, TODAY), 'I answer first, then I see how many others moved');
 });
 
 test('my birth year is what I said: with where I was born, or here', () => {

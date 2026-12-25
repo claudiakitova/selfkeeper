@@ -103,7 +103,7 @@ export const wishLine = ({ step, on }: Wish, today: string): string => (step ? `
  * thing I have told nobody. */
 export function wishesLine(all: Wish[]): string | null {
   const { length } = wanted(all);
-  return length ? (length === 1 ? 'One' : `${length} of them`) : null;
+  return length ? (length === 1 ? 'One so far' : `${length} of them`) : null;
 }
 export const WISHES_INVITE = 'Something I want, and one small first step';
 

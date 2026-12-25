@@ -210,7 +210,7 @@ test('an ordinary name whose days are hard stands only on its page too', () => {
 
 test('under a name on My story: how often it was told, or that it is a story', () => {
   assert.equal(rowWords(find(made({}), story('The canoe'))), 'A story I named, not found yet');
-  assert.equal(rowWords(find(made({ said: [['2021-05-02', 'Anna Berg', '', 'the canoe']] }), story('The canoe'))), 'Found once, on May 2, 2021');
+  assert.equal(rowWords(find(made({ said: [['2021-05-02', 'Anna Berg', '', 'the canoe']] }), story('The canoe'))), 'A story, found once, on May 2, 2021');
   assert.deepEqual(['The canoe', 'The night of the lost keys', 'When the canoe turned over near the island'].map(manyWords), [false, false, true]);
 });
 

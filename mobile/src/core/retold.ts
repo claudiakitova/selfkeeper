@@ -259,7 +259,7 @@ export function timesWords({ days, often }: Times): string {
 }
 
 /** The same under a name on My story, where no heading says that it is a story. */
-export const rowWords = (times: Times): string => (times.days.length ? timesWords(times) : 'A story I named, not found yet');
+export const rowWords = (times: Times): string => (times.days.length ? `A story, ${timesWords(times).replace(/^./u, (one) => one.toLowerCase())}` : 'A story I named, not found yet');
 
 /** Whether a name has so many words of its own that few messages have them all. */
 export const manyWords = (name: string): boolean => lookFor(name).length > 2;
