@@ -54,10 +54,11 @@ export const SYSTEM =
 
 /** The person's own account comes first when records are otherwise equal. "my line", "my answer" and "my words" are
  * what I typed on the phone (core/mywords.ts: ownRecords): phone-only, so the computer never has them and its order of
- * the other kinds is the same. */
+ * the other kinds is the same. The title of an AI chat says as little of a time as a search does, so both come after what I wrote,
+ * whom I wrote with and where I was. */
 export const KINDS = ['my note', 'my line', 'my answer', 'my words', 'diary', 'Facebook post', 'Instagram post', 'X post', 'Instagram story', 'comment', 'trip', 'home', 'calendar', 'contact',
-  'LinkedIn', 'book read', 'Keep note', 'workout', 'reminder', 'call', 'AI chat', 'chat', 'person', 'messages', 'photos', 'location history', 'period', 'mood', 'time',
-  'searches', 'music', 'watched', 'sleep', 'steps'];
+  'LinkedIn', 'book read', 'Keep note', 'workout', 'reminder', 'call', 'chat', 'person', 'messages', 'photos', 'location history', 'period', 'mood', 'time',
+  'AI chat', 'searches', 'music', 'watched', 'sleep', 'steps'];
 
 const kindIndex = (kind: string) => (KINDS.includes(kind) ? KINDS.indexOf(kind) : KINDS.length);
 

@@ -31,19 +31,20 @@ export function irene(mine: Mine = {}, today = TODAY): Ask {
 
 type Line = [day: string, text: string];
 export type Made = {
-  notes?: [day: string, title: string, note?: string][]; posts?: Line[]; diary?: Line[]; calendar?: Line[]; searches?: Line[]; work?: Line[];
+  notes?: [day: string, title: string, note?: string][]; posts?: Line[]; diary?: Line[]; calendar?: Line[]; searches?: Line[]; asked?: Line[]; work?: Line[];
   /** a chat: what they wrote and what I answered, or what one of us wrote alone */
   replies?: [day: string, person: string, theirs: string, mine: string][]; said?: [day: string, chat: string, who: string, text: string][]; people?: string[];
   mine?: Mine; today?: string;
 };
 /** Asking a small life of a few lines. */
-export function small({ notes = [], posts = [], diary = [], calendar = [], searches = [], work = [], said = [], people = [], mine = {}, today = TODAY, ...rest }: Made): Ask {
+export function small({ notes = [], posts = [], diary = [], calendar = [], searches = [], asked = [], work = [], said = [], people = [], mine = {}, today = TODAY, ...rest }: Made): Ask {
   const f = new FileLife();
   const add = <T,>(map: Map<string, T[]>, key: string, item: T) => { if (!map.has(key)) map.set(key, []); map.get(key)?.push(item); };
   for (const [day, text] of posts) add(f.posts, day.slice(0, 7), [day, 'Facebook', text]);
   for (const [day, text] of diary) add(f.diary, day.slice(0, 7), [day, text]);
   for (const [day, title] of calendar) add(f.calendar, day.slice(0, 7), [day, title]);
   for (const [day, text] of searches) f.searches.set(day.slice(0, 7), new Map(f.searches.get(day.slice(0, 7))).set(text, 1));
+  for (const [day, title] of asked) add(f.asked, day.slice(0, 7), [day, title]);
   for (const [month, text] of work) add(f.work, month.slice(0, 7), [month, text]);
   f.replies.push(...(rest.replies ?? []));
   f.said.push(...said);

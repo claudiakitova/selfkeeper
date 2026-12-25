@@ -34,6 +34,10 @@ const AS: [RegExp, string][] = [
   [re(`${LEAD}(?:who|whom|which\\s+(?:friends?|people))\\s+(?:did|have|had)\\s+(?:i|we)\\s+(?:(?:kind\\s+of|slowly|recently|since)\\s+)*(?:drift(?:ed)?(?:\\s+(?:apart|away))?|gr[eo]wn?\\s+(?:apart|away|distant)|lose|lost\\s+contact|lose\\s+contact|lost)(?:\\s+(?:from|with|touch\\s+with|contact\\s+with))+(?:\\s+(?:over\\s+the\\s+years|over\\s+time|lately|recently))?`), 'Who did I stop talking to?'],
   [re(`${LEAD}(?:who|which\\s+(?:friends?|people))\\s+(?:(?:has|have)\\s+)?drifted\\s+(?:away|apart|off)(?:\\s+from\\s+me)?`), 'Who did I stop talking to?'],
   [re(`${LEAD_RU}(?:от\\s+кого|с\\s+кем)\\s+(?:я|мы)\\s+(?:отдалил|отошл|отош[её]л|разош)\\p{L}*`), 'С кем я перестала общаться?'],
+  [re(`${LEAD}who\\s+(?:(?:do|did)n['’]?t\\s+i|do\\s+i\\s+(?:not|no\\s+longer)|am\\s+i\\s+(?:not|no\\s+longer))\\s+(?:talk(?:ing)?|speak(?:ing)?|writ(?:e|ing)|text(?:ing)?)(?:\\s+(?:to|with))?(?:\\s+(?:any\\s?more|now|these\\s+days))?`), 'Who did I stop talking to?'],
+  [re(`${LEAD_RU}(?:с\\s+кем|кому)\\s+(?:я|мы)\\s+(?:(?:больше|уже|давно)\\s+)+не\\s+(?:общ|переписыва|разговарива|пиш|дружу|дружим)\\p{L}*`), 'С кем я перестала общаться?'],
+  // where I began to live with somebody
+  [re(`${LEAD}when\\s+did\\s+(?:(?:i|we)\\s+)?(?:first\\s+)?(?:start|begin)\\s+(?:living|to\\s+live)\\s+with\\s+(?<who>[^?.!]+?)`), 'When did I move in with $<who>?'],
   // what was first written
   [re(`${LEAD}(?:(?:show|give|read)\\s+me\\s+|find\\s+|show\\s+)?(?:(?:the|my|our|some|very)\\s+)*(?:old(?:est)?|earliest)\\s+(?:messages?|texts?|chats?|conversations?)\\s+from\\s+(?<who>[^?.!]+?)`), 'What did $<who> write first?'],
   [re(`${LEAD}(?:(?:show|give|read)\\s+me\\s+|find\\s+|show\\s+)?(?:(?:the|my|our|some|very)\\s+)*(?:old(?:est)?|earliest)\\s+(?:messages?|texts?|chats?|conversations?)\\s+(?:with|between\\s+me\\s+and)\\s+(?<who>[^?.!]+?)`), 'What was our first message with $<who>?'],
@@ -45,6 +49,7 @@ const AS: [RegExp, string][] = [
 ];
 const SEEN_RU = [
   re(`${LEAD_RU}когда\\s+мы\\s+(?:(?:со?\\s+(?<a>[^?.!]+?)\\s+)?(?:в\\s+)?последний\\s+раз|последний\\s+раз)\\s+(?:со?\\s+(?<b>[^?.!]+?)\\s+)?(?:виделись|встречались|встретились|общались\\s+вживую)(?:\\s+со?\\s+(?<c>[^?.!]+?))?`),
+  re(`${LEAD_RU}когда\\s+(?:мы\\s+(?:со?\\s+(?<a>[^?.!]+?)\\s+)?(?:виделись|встречались|встретились)(?:\\s+со?\\s+(?<b>[^?.!]+?))?|я\\s+(?:видел[аи]?|встречал[аи]?)\\s+(?<c>[^?.!]+?))\\s+(?:в\\s+)?последний\\s+раз`),
   re(`${LEAD_RU}когда\\s+(?:в\\s+)?последний\\s+раз\\s+мы\\s+(?:со?\\s+(?<a>[^?.!]+?)\\s+)?(?:виделись|встречались)(?:\\s+со?\\s+(?<b>[^?.!]+?))?(?<c>)`),
 ];
 /** "What changed last month?": a month or a week is too short to be set against another, so it is told as what was in it. */

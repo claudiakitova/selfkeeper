@@ -11,6 +11,7 @@ import { Linking, View } from 'react-native';
 
 import { helpWords, nearestFirst, regionOf, type Way } from '../../core/danger.ts';
 import { telLink } from '../../core/call.ts';
+import { parted } from '../../core/lastwords.ts';
 import { help } from '../../core/lead.ts';
 import { marksOf } from '../../core/mywords.ts';
 import { goTo } from '../go';
@@ -28,7 +29,7 @@ const NO_PEOPLE: never[] = [];
 export function Help({ lang = 'en', worried = false, calm = true, came = false, hurt = false, now = false, who = null }: { lang?: Lang; worried?: boolean; calm?: boolean; came?: boolean; /** someone hurts me */ hurt?: boolean; /** it can't wait */ now?: boolean; /** who wrote the message I'm worried about: their number comes first */ who?: string | null }) {
   const { life, files, mine, today } = useLife();
   const say = helpWords(lang === 'ru');
-  const { call, near } = useMemo(() => help({ people: life?.people ?? NO_PEOPLE, months: life?.months, mine, today, phones: files.phones }, marksOf(mine), hurt && !worried, who), [life, files, mine, today, hurt, worried, who]);
+  const { call, near } = useMemo(() => help({ people: life?.people ?? NO_PEOPLE, months: life?.months, mine, today, phones: files.phones, parted: (name) => parted(files, name, today) }, marksOf(mine), hurt && !worried, who), [life, files, mine, today, hurt, worried, who]);
   const region = useMemo(() => regionOf(Intl.DateTimeFormat().resolvedOptions().timeZone ?? ''), []);
   return (
     <View style={{ gap: 14 }}>

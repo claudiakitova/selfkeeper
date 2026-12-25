@@ -53,7 +53,7 @@ SYSTEM = (
 
 # The person's own account comes first when records are otherwise equal.
 KINDS = ["my note", "diary", "Facebook post", "Instagram post", "X post", "Instagram story", "comment", "trip", "home", "calendar", "LinkedIn", "book read",
-         "Keep note", "call", "AI chat", "chat", "person", "messages", "photos", "location history", "period", "mood", "time", "searches", "music", "watched",
+         "Keep note", "call", "chat", "person", "messages", "photos", "location history", "period", "mood", "time", "AI chat", "searches", "music", "watched",
          "sleep", "steps"]
 
 

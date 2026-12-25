@@ -428,7 +428,7 @@ function moodsBefore(q: string, soon: Soon | null, life: LeadLife, marks: Marks,
 /** "Who will I talk to tomorrow?": a day or a week is too short to guess, so it says whom I wrote with most in the latest month here. */
 function lately(life: LeadLife, marks: Marks, russian: boolean): Answered | null {
   const groups = new Set(life.people.filter((one) => one.group).map((one) => one.name));
-  const named = (entry: Entry) => messagesWith(entry.text).map(([name]) => name).filter((name) => !outOfTouch(marks, name) && !groups.has(name)).slice(0, 2);
+  const named = (entry: Entry) => messagesWith(entry.text).map(([name]) => name).filter((name) => !outOfTouch(marks, name) && !groups.has(name) && !life.parted?.(name)).slice(0, 2);
   // the newest month with someone to name: one with only a group chat in it says nothing here
   const latest = life.found.filter((entry) => entry.kind === 'messages' && entry.day.slice(0, 7) <= life.today.slice(0, 7)).sort((a, b) => (a.day < b.day ? 1 : -1)).find((entry) => named(entry).length);
   if (!latest) return null;
@@ -830,7 +830,7 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
     if (fewer.length) return counted(fewerWords(fewer, life.people, russian));
     if (!ahead.stay && life.ends?.goOn?.size) return notKnown(life, russian);
     const silent = quiet(life.people as Person[], life.ends ?? null)
-      .filter(({ name, last }) => !outOfTouch(marks, name) && !inCare(life.mine, last) && last >= addMonths(life.today, -SILENT) && !isEx(said(life.mine, mineKey.personIs(name)) ?? ''))
+      .filter(({ name, last }) => !outOfTouch(marks, name) && !life.parted?.(name) && !inCare(life.mine, last) && last >= addMonths(life.today, -SILENT) && !isEx(said(life.mine, mineKey.personIs(name)) ?? ''))
       .sort((a, b) => (a.last < b.last ? 1 : -1)).slice(0, 2);
     if (silent.length) return counted(silent.map(({ name }, i) => `${i ? '' : russian ? 'Возможно: ' : 'Maybe '}${russian ? ru.personRu(name) : called(name, life.people as never)}. ${lastWrote(name, life, russian)}`).join(' '));
     const often = (ahead.often ?? []).filter(({ name }) => !outOfTouch(marks, name));

@@ -22,10 +22,12 @@ const WHAT = [
   re(`(?:what|what all|what things|which things|what stuff)(?: else)? (?:did|have|was|had|do|were) (?:i|we) (?:been )?(?:last |usually |even |just )?${VERB}${WEB}${MOST}(?<time>(?:,? ${TIME})*)`),
   re(`(?:(?:show(?: me)?|list|see|what (?:are|were|is|was)|what's|tell me) )?(?:all )?(?:of )?my (?:(?:last|latest|recent|old|google|web|internet|online) )*(?:searches|search history|search|google history)(?<time>(?:,? ${TIME})*)`),
   re(`what(?:'s| is| was) the (?:last|latest) thing (?:that )?i ${VERB}${WEB}(?<time>)`),
+  re(`(?:(?:show(?: me)?|list|what (?:are|were|is|was)|what's|tell me) )?my (?<most>(?:most|top)(?: (?:common|frequent|repeated|often))?) (?:(?:google|web|internet|online) )?search(?:es)?(?<time>(?:,? ${TIME})*)`),
 ];
 const GOOGLED = '(?:искал[аи]?|гугл(?:ил[аи]?|ю)|загугл\\p{L}+|погугл\\p{L}+|забивал[аи]?)';
 const WEB_RU = '(?: (?:в|на) (?:гугле|google|интернете|сети|поиске|поисковике))?';
 const WHAT_RU = [
+  re(`что (?:я |мы )?(?<most>(?:чаще|больше) всего) ${GOOGLED}${WEB_RU}(?<time>(?:,? ${TIME_RU})*)`),
   re(`что (?:я |мы )?(?:в последний раз |обычно |раньше )?${GOOGLED}${WEB_RU}(?<most> (?:чаще|больше) всего)?(?:,? (?:в последнее время|недавно|в последний раз))?(?<time>(?:,? ${TIME_RU})*)`),
   re(`(?:покажи |какие (?:были |у меня )?)?(?:мои )?(?:последние )?(?:поисковые запросы|запросы в (?:гугл\\p{L}?|google|поиске)|мои запросы|история поиска)(?<time>(?:,? ${TIME_RU})*)`),
 ];
@@ -34,9 +36,15 @@ const ONE = [
   re(`(?:когда |искал[аи]? ли )?(?:я )?(?:когда-нибудь |в первый раз |впервые |в последний раз )?${GOOGLED} (?<what>.+?)`),
 ];
 
-const hard = (query: string) => hurts(query) || HEAVY.test(query) || /symptom|diagnos|antidepress|симптом|диагноз|антидепресс/iu.test(query) || isDark(query);
+const LISTED = 12; // searches of a month in one line
+const MONTHS_BELOW = 9; // lines under the answer
 
-export function aboutSearches(question: string, life: LeadLife, marks: Marks): Reply | null {
+/** Whether a search is never listed. It reads one search closely, which takes time: a life has tens of thousands of them, so only those
+ * an answer may name are looked at. */
+export const hard = (query: string): boolean => hurts(query) || HEAVY.test(query) || /symptom|diagnos|antidepress|симптом|диагноз|антидепресс/iu.test(query) || isDark(query);
+
+/** `isHard` is given by a test, to count how many searches are looked at. */
+export function aboutSearches(question: string, life: LeadLife, marks: Marks, isHard: (query: string) => boolean = hard): Reply | null {
   const q = tidy(question);
   const russian = ru.isCyrillic(question);
   const all = (russian ? WHAT_RU : WHAT).map((one) => one.exec(q)?.groups).find(Boolean);
@@ -60,7 +68,8 @@ export function aboutSearches(question: string, life: LeadLife, marks: Marks): R
     if (!stems.length) return null;
     const those = every.flatMap(({ month, searches }) => searches.filter(([query]) => { const said = new Set(words(query)); return stems.every((stem) => said.has(stem)); }).map(([query]) => ({ month, query }))).filter(({ month }) => !hide?.({ day: month }));
     if (!those.length) return none(russian ? 'Таких слов в моих запросах здесь нет.' : 'No search of mine here has these words.');
-    const one = /\blast\b|последн/u.test(q) ? those[0] : those[those.length - 1];
+    const one = (/\blast\b|последн/u.test(q) ? those : those.reverse()).find(({ query }) => !isHard(query));
+    if (!one) return none(russian ? 'Мои запросы здесь есть в «Моей истории», по месяцам.' : 'My searches are in My story, month by month.');
     return answered(russian ? `Запрос ${quote(one.query)} был в ${label(one.month)}.` : `I searched for ${quote(one.query)} in ${label(one.month)}.`, { see: one.month });
   }
 
@@ -71,14 +80,43 @@ export function aboutSearches(question: string, life: LeadLife, marks: Marks): R
   if (!then.length) return none(russian ? `Поисковых запросов ${during} здесь нет.` : `No search of mine from ${name} is here.`);
   const free = then.filter(({ month }) => !hide?.({ day: month }));
   if (!free.length) return none(russian ? 'Это относится ко времени, к которому я отношусь бережно. Оно в «Моей истории».' : 'That is from a time I handle with care. It is in My story.');
-  const kind = free.map(({ month, searches }) => ({ month, queries: searches.filter(([query]) => !hard(query)) })).filter(({ queries }) => queries.length);
-  if (!kind.length) return none(russian ? `Мои запросы ${name ? during : 'здесь'} есть в «Моей истории», по месяцам.` : `My searches${name ? ` ${during}` : ''} are in My story, month by month.`);
+  const during_ = name ? ` ${during}` : '';
+  const inStory = () => none(russian ? `Мои запросы ${name ? during : 'здесь'} есть в «Моей истории», по месяцам.` : `My searches${during_} are in My story, month by month.`);
   if (all?.most) {
+    // Counted over all of that time, and only the first are looked at. Two or three that tie are all named, more than that and none
+    // of them stands out; where one of the first is a hard one, or only from a time I handle with care, it isn't said which comes most.
     const n = new Map<string, number>();
-    for (const { queries } of kind) for (const [query, times_] of queries) n.set(query, (n.get(query) ?? 0) + times_);
-    const [top, second] = [...n].sort((a, b) => b[1] - a[1]);
-    if (top[1] > 1 && top[1] > (second?.[1] ?? 0)) return answered(russian ? `Чаще всего${name ? ` ${during}` : ''}: ${quote(top[0])}, ${top[1]} ${ru.plural(top[1], 'раз', 'раза', 'раз')}.` : `${quote(top[0])} comes most${name ? ` ${during}` : ''}, ${top[1] === 2 ? 'twice' : `${top[1]} times`}.`);
+    for (const { searches } of then) for (const [query, times_] of searches) n.set(query.toLowerCase(), (n.get(query.toLowerCase()) ?? 0) + times_);
+    let most = 0;
+    for (const count of n.values()) if (count > most) most = count;
+    const first = [...n].filter(([, count]) => count === most).map(([query]) => query);
+    const often = russian ? `${most} ${ru.plural(most, 'раз', 'раза', 'раз')}` : most === 2 ? 'twice' : `${most} times`;
+    if (first.length > 3) {
+      if (most === 1) return answered(russian ? `Ни один запрос${during_} не выделяется: каждый был один раз.` : `No search stands out${during_}: each is here once.`);
+      return answered(russian ? `Ни один запрос${during_} не выделяется: ${first.length} ${ru.plural(first.length, 'запрос', 'запроса', 'запросов')} по ${often}.` : `No search stands out${during_}: ${first.length} of them come ${often} each.`);
+    }
+    // as I typed it, the newest spelling
+    const said = new Map<string, string>();
+    for (const { searches } of free) for (const [query] of searches) { const low = query.toLowerCase(); if (first.includes(low) && !said.has(low)) said.set(low, query); }
+    if (!first.every((query) => said.has(query) && !isHard(said.get(query)!))) return inStory();
+    if (most > 1) {
+      const names = list(first.map((query) => said.get(query)!));
+      if (first.length > 1) return answered(russian ? `Чаще всего${during_}: ${names}, по ${often}.` : `${names} come most${during_}, ${often} each.`);
+      return answered(russian ? `Чаще всего${during_}: ${names}, ${often}.` : `${names} comes most${during_}, ${often}.`);
+    }
   }
+  // from the newest month on, until there is enough to tell: all of the first month, which is counted, then a dozen of each of nine more
+  const kind: { month: string; queries: [string, number][] }[] = [];
+  for (const { month, searches } of free) {
+    const queries: [string, number][] = [];
+    for (const search of searches) {
+      if (kind.length && queries.length === LISTED) break;
+      if (!isHard(search[0])) queries.push(search);
+    }
+    if (queries.length) kind.push({ month, queries });
+    if (kind.length > MONTHS_BELOW) break;
+  }
+  if (!kind.length) return inStory();
   const [newest, ...before] = kind;
   const shown = newest.queries.slice(0, 5).map(([query]) => query);
   const more = newest.queries.length - shown.length;
@@ -87,6 +125,6 @@ export function aboutSearches(question: string, life: LeadLife, marks: Marks): R
   const say = russian
     ? `${one ? `Мои запросы в ${label(newest.month)}:` : `Мои последние запросы${name ? ` ${during}` : ''}, в ${label(newest.month)}:`} ${list(shown)}.${more_}`
     : `${one ? `In ${label(newest.month)} I searched for` : `My latest searches${name ? ` ${during}` : ' here'} are from ${name && /^\d{4}$/u.test(name) ? MONTH_NAMES[Number(newest.month.slice(5, 7)) - 1] : label(newest.month)}:`} ${list(shown)}.${more_}`;
-  const lines = before.map(({ month, queries }): Entry => ({ day: month, kind: 'searches', text: `Searched for ${queries.slice(0, 12).map(([query]) => query).join('; ')}` }));
-  return answered(say, { lines: lines.slice(0, 3), rest: lines.slice(3, 9), see: newest.month });
+  const lines = before.map(({ month, queries }): Entry => ({ day: month, kind: 'searches', text: `Searched for ${queries.slice(0, LISTED).map(([query]) => query).join('; ')}` }));
+  return answered(say, { lines: lines.slice(0, 3), rest: lines.slice(3, MONTHS_BELOW), see: newest.month });
 }

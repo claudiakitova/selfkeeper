@@ -2702,7 +2702,8 @@ const bestFriend: Shape = (found, reading) => {
       return { text: russian ? `По моим словам, ${said[1]}: «${said[2]}».` : `In my own words, ${said[1]} is “${said[2]}.”`, records: [entry] };
     }
   }
-  const most = people(found).filter((one) => isPerson(one.name)).sort((a, b) => b.messages - a.messages)[0];
+  // on the phone nobody who has died, or whose last words with me were a quarrel (asked.ts)
+  const most = people(found).filter((one) => isPerson(one.name) && !reading.leftOut?.(one.name)).sort((a, b) => b.messages - a.messages)[0];
   if (!most) return null;
   return {
     text: russian

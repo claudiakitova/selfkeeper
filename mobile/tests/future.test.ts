@@ -609,8 +609,9 @@ test('someone who has died is in no guess, and their birthday is no date to look
   const gone = asker({ 'person:Nina Vogel:gone': 'yes' });
   const who = await gone('Who will I still be writing to next year?');
   assert.ok(who.kind === 'answer' && !who.say.includes('Nina'));
-  // no chance and no "not yet" about them, only that our words are here
-  assert.equal(((await gone('Will I still write to Nina next year?')) as { say: string }).say, 'What Nina and I wrote is still here.');
+  // no chance and no "not yet" about them, only that our words are here, with their own (seethem.ts)
+  const still = await gone('Will I still write to Nina next year?');
+  assert.ok(still.kind === 'held' && still.past === 'What Nina and I wrote is still here.' && still.writeTo.length && !still.writeTo.includes('Nina Vogel'), JSON.stringify(still).slice(0, 300));
   assert.equal(((await gone('Мы с Ниной ещё будем переписываться?')) as { say: string }).say, 'Наша переписка с Nina Vogel остаётся здесь.');
 });
 
