@@ -9,13 +9,14 @@
 import { inCare } from './chapters.ts';
 import { fine } from './coming.ts';
 import { addDays, dayNumber, monthTitle } from './dates.ts';
-import { hurts, isDark, takesBack } from './gentle.ts';
+import { hurts, isDark } from './gentle.ts';
 import type { Life, Person } from './life.ts';
 import { mineKey, said, type Mine } from './mine.ts';
 import { ENOUGH } from './often.ts';
 import { ofParting } from './over.ts';
 import { nobody, stillInTouch, whoIs } from './people.ts';
 import { shortName } from './person.ts';
+import { quarrel } from './quarrel.ts';
 import { REPLIES_KEPT, SAID_KEPT, type FileLife } from './readers.ts';
 import { HEAVY } from './thisday.ts';
 import { addMonths, cutOff, endWith, quiet, STALE, type ChatEnds } from './today.ts';
@@ -92,21 +93,6 @@ export function business(mine: Mine, name: string, turns: readonly Turn[] = []):
 
 // ---------- how it ended ----------
 
-/** Words of a quarrel, in what somebody said to somebody. With gentle.ts (takesBack) and over.ts (ofParting). */
-const QUARREL = new RegExp(
-  [
-    "(?:don't|dont|do not|stop|never) (?:ever )?(?:write|writing|text|texting|call|calling|contact|contacting|message|messaging|talk|talking|speak) (?:to )?(?:me|us)", 'leave me alone', 'block(?:ed|ing)? (?:you|me)', "(?:don't|dont|do not|never) want to (?:see|hear|talk|speak)",
-    "(?:i'm|im|i am) (?:done|finished|through)(?: with (?:you|this|us)|[.!]|$)", 'hate you', 'how (?:could|dare) you', 'you (?:lied|betrayed|used me|always do this|never listen|hurt me|let me down)', 'f(?:uck|\\*+k?) (?:you|off)', 'go to hell', 'screw you', 'shut up', "(?:i'm|im|i am) (?:so )?(?:angry|mad|upset|furious|tired of (?:you|this))",
-    'not (?:ok|okay|fair) (?:to|of) (?:me|you)', 'the way you (?:talk|treat|spoke)', 'take care of yourself', 'have a (?:nice|good) life', 'all the best(?:,| then| to you|\\.?$)', "(?:it's|it is) (?:better|best) (?:if|that) we", "(?:shouldn't|should not|should stop) (?:be )?(?:talk|writ|text|see)", 'last (?:message|time i)', 'need (?:some )?(?:space|a break|distance|time apart)', 'lost (?:my )?trust',
-    'не (?:пиши|звони|смей|трогай|лезь)', '(?:больше|никогда) не (?:пиши|звони|хочу|буду)', 'отстань', 'отвали', 'оставь(?:те)? меня', 'с меня хватит', 'как ты (?:мог|могл)', 'ты (?:меня )?(?:обидел|предал|обманул|врал|соврал)', 'обид(?:но|ел|ела|а)(?!\\p{L})', 'ид(?:и|ите) (?:к ч[её]рту|нах|ты)', 'пош[её]л ты', 'пошла ты', 'ненавижу',
-    'заблокир\\p{L}*', 'не хочу (?:тебя|с тобой|об этом|общаться|разговаривать)', 'нам (?:лучше|не стоит|надо перестать)', 'не общаться', 'всего (?:тебе )?(?:хорошего|доброго|наилучшего)', 'удачи (?:тебе )?в жизни', 'достал[аи]?(?!\\p{L})', '(?:я )?зл(?:юсь|а|ой) на тебя',
-  ].map((one) => `(?<!${L})${one}`).join('|'),
-  'iu',
-);
-export const quarrel = (text: string): boolean => {
-  const words = text.replace(/[’‘]/gu, "'");
-  return QUARREL.test(words) || takesBack(words) || ofParting(words);
-};
 /** "We broke up": what we ended, not a friend's news. */
 const OURS = /(?<!\p{L})(?:we|we're|us|our|you|me|мы|нас|нам|нами|наш\p{L}*|ты|тебя|меня)(?!\p{L})/iu;
 
@@ -200,17 +186,35 @@ export function whereWeStopped({ files, mine }: Know, name: string): Turn[] {
 
 // ---------- a few ways to begin ----------
 
+/** What we last wrote about, and the question that follows from it. A word is in here only when it can hardly mean anything
+ * else: «Роман» is a name and «рецепт» a prescription, «сад» is where the children go, "book" is what I do with a table and
+ * "it works" is about no job. A question that could be wrong is worse than the plain "How have you been?", so what is
+ * said with one word alone elsewhere needs a second one beside it here. */
 const topics: [is: RegExp, en: string, ru: string, formal: string][] = [
-  [word(['free (?:this|next|on|tomorrow|tonight)', 'meet up', 'catch up', 'grab (?:a )?(?:coffee|lunch|dinner|drink|beer)', 'coffee', 'lunch', 'see you', 'встретимся', 'увидимся', 'встретиться', 'кофе', 'свобод(?:ен|на|ны)']), 'Are you free one of these weeks?', 'Увидимся на днях?', 'Увидимся на днях?'],
-  [word(['bikes?', 'cycling', 'велосипед\\p{L}*', 'велик\\p{L}*']), 'Do you still ride a bike?', 'Ездишь ещё на велосипеде?', 'Ездите ещё на велосипеде?'],
-  [word(['films?', 'movies?', 'cinema', 'series', 'season', 'фильм\\p{L}*', 'кино', 'сериал\\p{L}*']), 'Have you seen anything good lately?', 'Что хорошего смотришь?', 'Что хорошего смотрите?'],
-  [word(['books?', 'novel', 'reading', 'книг\\p{L}*', 'книж\\p{L}*', 'читаю', 'роман']), 'What are you reading these days?', 'Что сейчас читаешь?', 'Что сейчас читаете?'],
-  [word(['songs?', 'concerts?', 'album', 'gigs?', 'band', 'guitar', 'песн\\p{L}*', 'концерт\\p{L}*', 'альбом\\p{L}*', 'гитар\\p{L}*']), 'What are you listening to these days?', 'Что сейчас слушаешь?', 'Что сейчас слушаете?'],
-  [word(['recipes?', 'cook(?:ed|ing)?', 'bak(?:ed|ing)', 'рецепт\\p{L}*', 'готовлю', 'испек\\p{L}*', 'испёк']), 'What do you cook these days?', 'Что сейчас готовишь?', 'Что сейчас готовите?'],
-  [word(['garden', 'plants?', 'tomatoes', 'сад(?:а|у|ом)?', 'дач\\p{L}*', 'помидор\\p{L}*']), 'What is growing at your place now?', 'Что у тебя сейчас растёт?', 'Что у вас сейчас растёт?'],
-  [word(['trip', 'flights?', 'tickets?', 'travel\\p{L}*', 'vacation', 'holidays?', 'поездк\\p{L}*', 'билет\\p{L}*', 'отпуск\\p{L}*', 'путешеств\\p{L}*']), 'Have you been anywhere lately?', 'Куда сейчас ездишь?', 'Куда сейчас ездите?'],
-  [word(['work', 'job', 'office', 'projects?', 'studio', 'работ\\p{L}*', 'проект\\p{L}*', 'студи\\p{L}*']), 'What are you working on these days?', 'Над чем сейчас работаешь?', 'Над чем сейчас работаете?'],
+  [word(['(?:are|were|when are|if) you (?:\\p{L}+ )?free', 'free (?:this|next|on|tomorrow|tonight)', 'meet up', 'catch up(?! (?:on|with (?!you)))', '(?:grab|have|get|for) (?:a |some )?(?:coffee|lunch|dinner|drink|beer)(?: (?:with you|together|sometime|soon))?(?! (?:machine|filters?|table))', '(?:coffee|lunch|dinner) (?:with you|together|sometime|soon|next|on|tomorrow)', 'see you (?:soon|then|there|on|in|at|tomorrow|next|again|sometime)',
+    'встретимся', 'увидимся', 'встретиться', 'увидеться', 'повидаться', 'повидаемся', '(?:на|попить|выпить|попь[её]м|выпьем) кофе', 'кофе (?:с тобой|с вами|вместе|как-нибудь|на днях)', '(?:ты|вы) (?:\\p{L}+ )?свобод(?:ен|на|ны)']), 'Are you free one of these weeks?', 'Увидимся на днях?', 'Увидимся на днях?'],
+  [word(['(?:rid(?:e|es|ing)|rode) (?:\\p{L}+ )?(?:bikes?|bicycle)', '(?:my|the|your|new|old|by|our) (?:\\p{L}+ )?(?:bikes?|bicycle)(?! (?:shop|lane|rack|shed|path|race|thief))', 'bike (?:ride|tour|trip)', '(?:go|went|been|love|like) cycling', '(?:на|мой|твой|новый|старый|мо[её]м|тво[её]м) велосипед(?:а|е|ом)?', 'велосипед(?:а|ы|е|ом|ах)?', 'на велик(?:е|ах)?']), 'Do you still ride a bike?', 'Ездишь ещё на велосипеде?', 'Ездите ещё на велосипеде?'],
+  [word(['(?:a|the|that|this|good|great|new|old|your|favorite|which|what) (?:\\p{L}+ )?(?:film|movie)(?! (?:roll|camera|star))', 'movies', 'films(?! (?:it|the|a|us|me|him|her|them))', 'cinema', '(?:tv|new|the|this|that|whole|a (?:good|great|new)) series(?! of)', 'episodes?', 'фильм(?:а|у|ом|е|ы|ов|ам|ами|ах)?', '(?:в|про|смотр\\p{L}+) кино', 'кино (?:было|мне|нам|понравилось|отличное|хорошее)', 'сериал(?:а|у|ом|е|ы|ов|ам|ами|ах)?']), 'Have you seen anything good lately?', 'Что хорошего смотришь?', 'Что хорошего смотрите?'],
+  [word(['(?:the|this|that|your|a|another|good|great|new|favorite|which|what) (?:(?!guest|phone|check|address|recipe|log|exercise|visitor|cook)\\p{L}+ )?book(?! (?:a|an|the|it|us|me|tickets|shelf|club)(?!\\p{L}))', '(?:read|reading|these|those|good|new|of|my|your|the) (?:\\p{L}+ )?books', 'a novel', '(?<!(?:трудов|жалобн|телефонн|адресн|домов|гостев|красн)\\p{L}+ )книг(?:а|у|и|е|ой|ам|ами|ах)?(?! (?:жалоб|уч[её]та|отзывов|рецептов))']), 'What are you reading these days?', 'Что сейчас читаешь?', 'Что сейчас читаете?'],
+  [word(['songs?', '(?:the|a|this|that|next|last|great|their|your) (?:\\p{L}+ )?(?:concert|gig)', 'concerts', '(?:new|their|his|her|debut|first|last|latest|whole) album', '(?:the|your|a|their|new|my|favorite|this|that) band(?! (?:aid|saw))', 'guitar', 'песн(?:я|ю|и|ей|ям|ями|ях)', 'песен', '(?:на|был\\p{L}*|этот|их|после) концерт(?:а|е|у|ом|ы|ах)?', '(?:нов\\p{L}+|их|перв\\p{L}+|последн\\p{L}+|весь) альбом(?:а|е|у|ом)?(?! (?:для|с|фото\\p{L}*)(?!\\p{L}))', 'гитар(?:а|у|ы|е|ой)']), 'What are you listening to these days?', 'Что сейчас слушаешь?', 'Что сейчас слушаете?'],
+  [word(['recipes?(?! for (?:disaster|success|trouble))', '(?:i|we|you) (?:just |really |always )?(?:cooked|baked)', '(?:love|like|enjoy) (?:cooking|baking)', 'bak(?:e|ed|ing) (?:a |the |some |my |your )?(?:\\p{L}+ )?(?:bread|cakes?|cookies|pies?|buns|rolls)', '(?:пирог|торт|суп|борщ|соус|хлеб|салат|печень|блин|плов|варень)\\p{L}*[^.!?\\n]{0,30} рецепт(?:а|у|ом|е|ы|ов)?', 'рецепт(?:а|у|ом|е|ы|ов)? [^.!?\\n]{0,20}?(?<!\\p{L})(?:пирог|торт|суп|борщ|соус|хлеб|салат|печень|блин|плов|варень)\\p{L}*', 'готовлю (?:\\p{L}+ )?(?:ужин|обед|завтрак|суп|борщ|плов|пирог|торт|мясо|рыбу)', 'испекл[аи]', 'исп[её]к']), 'What do you cook these days?', 'Что сейчас готовишь?', 'Что сейчас готовите?'],
+  [word(['(?:my|your|our) (?:\\p{L}+ )?garden(?! (?:party|center|city|table|chairs?))', 'gardening', '(?:plant(?:ed|ing)?|grow(?:ing|n)?|grew) (?:\\p{L}+ ){0,2}(?:tomatoes|cucumbers|herbs|basil|flowers|roses|tulips|vegetables|seeds)', '(?:tomatoes|cucumbers|roses|tulips|flowers|seedlings) (?:\\p{L}+ ){0,2}(?:growing|grow|grew|came up|are ripe)', 'seedlings', '(?:в|на) (?:\\p{L}+ )?огород(?:е|у)', 'грядк(?:а|у|и|е|ах|ам)', 'теплиц(?:а|у|ы|е)', 'рассад(?:а|у|ы|е|ой)', 'посадил[аи]? (?:\\p{L}+ ){0,2}(?:помидор|огур|цвет|роз|тюльпан|клубник|зелень|кабач)\\p{L}*', '(?:помидор|огур|роз|тюльпан|клубник|кабач)\\p{L}* (?:\\p{L}+ ){0,2}(?:раст\\p{L}+|вырос\\p{L}*|взошл\\p{L}+|поспел\\p{L}*|зацвел\\p{L}*|зацвёл)']), 'What is growing at your place now?', 'Что у тебя сейчас растёт?', 'Что у вас сейчас растёт?'],
+  [word(['(?:your|our|my|the|this|next|last|weekend|road|long|short|whole) (?:\\p{L}+ )?trip(?! (?:to the (?:doctor|dentist|store|shop|vet|bank|office|er|clinic|supermarket|dump)|over|up)(?!\\p{L}))', 'flights? (?:to|from|home)', '(?:plane|train) tickets?', '(?:love|like|been|are|were|go|went) travel(?:l?ing)', 'travel(?:l?ed)? (?:to|through|around|across)', '(?:on|from|for|our|your|my|a) vacation',
+    '(?:наш\\p{L}+|тво\\p{L}+|ваш\\p{L}+|эт\\p{L}+|после|из|про|в) поездк(?:а|у|и|е|ой|ах)(?! (?:к врачу|на работу|в офис|в банк))', 'авиабилет\\p{L}*', 'билет(?:ы|а|ов)? на (?:самол[её]т|поезд|автобус|паром)', '(?:в|из|после|про|мой|твой|наш|был\\p{L}*) отпуск(?:а|е|у)?(?! по)', 'путешеств(?:ие|ия|ии|ий|иях|овать|уем|уешь|уете|овали)']), 'Have you been anywhere lately?', 'Ездишь куда-нибудь?', 'Ездите куда-нибудь?'],
+  [word(['(?:at|after|from) work(?! for)', '(?:my|your|a new|the new) (?:new )?job(?! (?:is to|as (?:a )?(?:mom|dad|friend|sister|brother)))', '(?:my|your|our|a new|the new|this|big) (?:\\p{L}+ )?project', '(?:in|at) the office', 'на работе', '(?:нов\\p{L}+|твоя|твоей|твою|моя|моей|мою|ваша|вашей) работ(?:а|у|е|ой)', 'работаю', '(?:мой|моего|мо[её]м|твой|твоего|тво[её]м|новый|нового|новом|наш|нашего|нашем|ваш|вашем|этот|этим|над) (?:\\p{L}+ )?проект(?:а|у|ом|е)?']), 'What are you working on these days?', 'Над чем сейчас работаешь?', 'Над чем сейчас работаете?'],
 ];
+/** What went wrong, what isn't so, what isn't done any more: no way to begin. */
+const NO_TOPIC = word(["\\p{L}+n't", 'dont', 'not', 'no', 'never', 'without', 'stole(?:n)?', 'sold', 'crash\\p{L}*', 'accident', 'broke', 'broken', 'fell', 'lost', 'lose', 'fired', 'laid off', 'quit', 'hate', 'awful', 'terrible', 'cancel\\p{L}*', 'refund\\p{L}*', 'missed', 'ill', 'sick', 'sad', 'unfortunately', 'sorry', 'unemployed', 'looking for (?:a )?(?:\\p{L}+ )?(?:job|work)',
+  'не', 'нет', 'никогда', 'без', 'украли', 'угнали', 'продал\\p{L}*', 'авари\\p{L}*', 'разби\\p{L}*', 'сломал\\p{L}*', 'упал\\p{L}*', 'потерял\\p{L}*', 'увол\\p{L}+', 'сократили', 'ищу работу', 'отмен\\p{L}+', 'к сожалению', 'увы', 'жаль', 'ужас\\p{L}*', 'ненавижу', 'надоел\\p{L}*', 'устал\\p{L}*', 'боле(?:ю|ет|ем|ла|л)', 'заболел\\p{L}*', 'груст\\p{L}*', 'плак\\p{L}*', 'плач\\p{L}*', 'извини\\p{L}*', 'прости\\p{L}*']);
+/** The question for a line we wrote, sentence by sentence; null when it is about nothing the app is sure of. */
+const topicOf = (text: string): (typeof topics)[number] | null => {
+  for (const said of text.replace(/[’‘]/gu, "'").split(/[.!?…\n]+/u).reverse()) {
+    if (NO_TOPIC.test(said)) continue;
+    const topic = topics.find(([is]) => is.test(said));
+    if (topic) return topic;
+  }
+  return null;
+};
 const ENGLISH = word(['the', 'you', 'is', 'are', 'to', 'and', 'it', 'how', 'what', 'i', "i'm", 'for', 'yes', 'ok', 'okay', 'thanks', 'hi', 'any']);
 const CYRILLIC = /\p{Script=Cyrillic}/gu;
 const FORMAL = /(?<!\p{L})(?:вы|вас|вам|вами|ваш\p{L}*|здравствуйте)(?!\p{L})/iu;
@@ -224,7 +228,8 @@ const theirQuestion = (turns: readonly Turn[]): boolean => {
 
 /**
  * Three ways to begin, in the language we wrote in: from what we last wrote about, or plain and general ones. A question
- * never says something about the person that I would have to know, and in a language the app has no words in there are none.
+ * never says something about the person that I would have to know, how they are is asked once among the three, and in a
+ * language the app has no words in there are none.
  */
 export function openings(know: Know, person: Pick<Person, 'name' | 'last'>): string[] {
   const { files, mine } = know;
@@ -241,16 +246,18 @@ export function openings(know: Know, person: Pick<Person, 'name' | 'last'>): str
   })();
   const pick = (en: string, ru: string, polite: string) => (russian ? (formal ? polite : ru) : en);
   const found: string[] = [];
-  if (theirQuestion(turns)) found.push(pick('My answer is very late. How are you?', 'Отвечаю очень поздно. Как ты?', 'Отвечаю очень поздно. Как вы?'));
+  const late = theirQuestion(turns);
+  if (late) found.push(pick('My answer is very late. How are you?', 'Отвечаю очень поздно. Как ты?', 'Отвечаю очень поздно. Как вы?'));
   for (const { text } of [...tail].reverse()) {
-    const topic = topics.find(([is]) => is.test(text));
+    const topic = topicOf(text);
     if (topic) {
       found.push(pick(topic[1], topic[2], topic[3]));
       break;
     }
   }
-  if (!inCare(mine, person.last)) found.push(pick(`I was just reading our messages from ${year}. How have you been?`, `Читаю нашу переписку, ${year} год. Как ты сейчас?`, `Читаю нашу переписку, ${year} год. Как вы сейчас?`));
-  found.push(pick('How are you these days?', 'Как ты сейчас?', 'Как вы сейчас?'), pick('What is new with you?', 'Что у тебя нового?', 'Что у вас нового?'));
+  if (!late && !inCare(mine, person.last)) found.push(pick(`I was just reading our messages from ${year}. How have you been?`, `Перечитываю нашу переписку за ${year} год. Как ты?`, `Перечитываю нашу переписку за ${year} год. Как вы?`));
+  else if (!late) found.push(pick('How are you these days?', 'Как ты сейчас?', 'Как вы сейчас?'));
+  found.push(pick('What is new with you?', 'Что у тебя нового?', 'Что у вас нового?'), pick('Shall we catch up on the phone one of these days?', 'Созвонимся на днях?', 'Созвонимся на днях?'));
   return [...new Set(found)].slice(0, 3);
 }
 

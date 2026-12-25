@@ -14,7 +14,8 @@ import { thingsOf } from './mine.ts';
 import { nobody, stillInTouch } from './people.ts';
 import { shortName } from './person.ts';
 import type { RawEvent } from './phone.ts';
-import { business, kept, quarrel, type Know, type Turn } from './silence.ts';
+import { quarrel } from './quarrel.ts';
+import { business, kept, type Know, type Turn } from './silence.ts';
 import { addMonths, endWith, type ChatEnds } from './today.ts';
 
 // ---------- what we could do ----------
@@ -49,7 +50,7 @@ const DOING = {
   games: { is: re(`board games?|game night|настолк${L}*`), title: 'Board games', en: 'Board games', ru: 'Настолки' },
   walk: { is: re(`walk|stroll|погулять|погуляем|прогуля${L}*|прогулк${L}*`), title: 'A walk', en: 'A walk', ru: 'Погуляем', vague: true },
   catchup: { is: re("catch(?:ing)? up(?! (?:on|to|with (?!you|each)))"), title: 'Catching up', en: 'Are you free', ru: 'Увидимся', vague: true },
-  meet: { is: re(`meet(?:ing)?(?: up)?|met|see each other|get together|hang(?:ing)? out|see you|встретиться|встретимся|встречу|встретились|увидеться|увидимся|увиделись|повидаться|повидаемся`), title: 'Meeting up', en: 'Are you free', ru: 'Увидимся', vague: true },
+  meet: { is: re(`meet(?:ing)?(?: up)?|met|see each other|get together|hang(?:ing)? out|see you|встретиться|встретимся|встречу|встретились|увидеться|увидимся|увиделись|повидаться|повидаемся|пересечься|пересеч[её]мся|собер[её]мся|посидеть|посидим`), title: 'Meeting up', en: 'Are you free', ru: 'Увидимся', vague: true },
 } satisfies Record<string, Doing>;
 type What = keyof typeof DOING;
 const WHATS = Object.keys(DOING) as What[];
@@ -65,13 +66,21 @@ const ANY = new RegExp(WHATS.map((what) => DOING[what].is.source).join('|'), 'iu
 const HOW = '(?:(?:really|finally|definitely|totally|still|also|just|all|both|actually|so) )*';
 const SHOULD = `we(?:'ve got to| ${HOW}(?:should|must|need to|have to|gotta|got to|ought to)) ${HOW}`;
 const COME = `you ${HOW}(?:should|must|have to|need to) ${HOW}come (?:over|by|round) for `;
-const LETS = `(?:let(?:'s| us|s)|we could|shall we|why don't we|(?:do you )?want to|wanna|would you like to|can we) ${HOW}`;
+const LETS = `(?:let(?:'s| us|s)|we could|shall we|why don't we|(?:do you )?want to|wanna|would you like to|can we|(?:how about|what do you say) we|i(?:'d| would) (?:love|like) to|it(?:'d| would) be (?:nice|great|lovely|good) to|(?:do you )?fancy to) ${HOW}`;
+/** "Fancy a coffee sometime?", "Are you up for a walk one of these days?" */
+const UP_FOR = '(?:(?:how|what) about|(?:do you |you )?fancy|(?:are you |you )?up for|(?:do you |you )?feel like) (?:(?:going (?:to|for|on)|getting|grabbing|having|seeing) )?';
 const GO = '(?:go (?=hiking)|(?:(?:go|come) (?:to|for|on|out for|see|to see|and see|have|get|grab)|get|grab|have|do|see|visit|catch|take) )';
 const THE = `(?:(?:an?|the|some|that|our|another|one more|this|your) )?(?:(?:nice|long|good|proper|real|quiet|new|old|big|little|quick|small|modern|art|science|classical) ){0,2}`;
-const END = `(?:\\s+(?:together|some ?time|some ?day|soon|again|one day|one of these days|finally|at some point|eventually|with you|you and me|too|вместе|как-нибудь|когда-нибудь|скоро|снова|опять|наконец|ещ[её] раз|с тобой|на днях|бы)(?!${L}))*(?=\\s*(?:$|[^\\p{L}\\p{N}\\s'"(-]))`;
-const DO_RU = `(?:сходи(?:ть|м)|пойти|пойд[её]м|попить|попь[её]м|выпить|выпьем|посидеть|посидим|съездить|съездим|поиграть|поиграем|устроить|устроим)`;
+const END = `(?:\\s+(?:together|some ?time|some ?day|soon|again|one day|one of these days|finally|at some point|eventually|with you|you and me|too|где-нибудь|(?:где-то )?в кафе|вместе|как-нибудь|когда-нибудь|скоро|снова|опять|наконец|ещ[её] раз|с тобой|на днях|бы)(?!${L}))*(?=\\s*(?:$|[^\\p{L}\\p{N}\\s'"(-]))`;
+const DO_RU = `(?:сходи(?:ть|м)|выбраться|выбер[её]мся|сгонять|сгоняем|заглянуть|заглянем|пойти|пойд[её]м|попить|попь[её]м|выпить|выпьем|посидеть|посидим|съездить|съездим|поиграть|поиграем|устроить|устроим)`;
 
-type Way = { should: RegExp; any: RegExp; bare: RegExp; it: RegExp };
+/** «Сходим как-нибудь в театр?», «В театр как-нибудь сходим?»: we will, with no «давай» before it. */
+const WE_RU = '(?:сходим|выбер[её]мся|сгоняем|заглянем|пойд[её]м|попь[её]м|выпьем|посидим|съездим|поиграем|устроим)';
+const OURS_RU = '(?:погуляем|прогуляемся|пообедаем|поужинаем|позавтракаем|встретимся|увидимся|повидаемся|пересеч[её]мся|собер[её]мся|посидим)';
+const LEAD_RU = '^[^\\p{L}]*(?:(?:а|и|ну|так|что|слушай(?:те)?|привет|эй|кстати)[^\\p{L}]+)*';
+const NO_DAY = '(?:как-нибудь|когда-нибудь|на днях)';
+
+type Way = { should: RegExp; /** "I owe you a dinner": of no day by itself */ owed: RegExp; any: RegExp; we: RegExp; bare: RegExp; it: RegExp; again: RegExp };
 const waysOf = new Map<What, Way>();
 /** The ways to ask for one of them, made once. */
 function ways(what: What): Way {
@@ -80,19 +89,29 @@ function ways(what: What): Way {
   const act = DOING[what].is.source; // with nothing of a word before or after it
   const [en, ru] = what === 'meet' || what === 'catchup' || what === 'walk'
     ? [what === 'walk' ? `(?:${GO}${THE})${act}` : act, `(?:${act}|${DO_RU} на ${act})`]
-    : [`${GO}${THE}${act}`, `(?:${DO_RU} (?:(?!за )\\p{L}+(?:-\\p{L}+)? )?(?:(?:в|во|на) )?${act}|(?:(?:в|во|на) )?${act} (?:\\p{L}+(?:-\\p{L}+)? )?${DO_RU}|${act.replace('кофе|', '')})`];
+    : [`${GO}${THE}${act}`, `(?:${DO_RU} (?:(?!за )\\p{L}+(?:-\\p{L}+)? )?(?:(?:в|во|на) )?${act}|(?:(?:в|во|на) )?${act} (?:\\p{L}+(?:-\\p{L}+)? )?${DO_RU}|(?<!(?:ть|ти|чь|ться|тись) (?:[\\p{L}-]+ ){0,3})${act.replace('кофе|', '')})`];
   const make = (source: string) => new RegExp(`(?<!${L})(?:${source})`, 'iu');
-  const between = `(?:[\\p{L}-]+ ){0,3}?`;
+  const between = `(?:[\\p{L}-]+ ){0,4}?`;
   way = {
-    should: make(`${SHOULD}${en}${END}|${COME}${THE}${act}${END}|i (?:still )?owe you ${THE}${act}${END}|(?:надо|нужно)(?! было)(?: бы)? ${between}${ru}${END}`),
-    any: make(`${LETS}${en}${END}|(?:how|what) about ${THE}${act}${END}|(?:давай(?:те)?|может(?: быть)?,?|хорошо бы|пора|хочу с тобой) ${between}${ru}${END}`),
-    bare: new RegExp(`^\\W*${THE}${act}\\s+(?:sometime|soon|one of these days|some ?day)\\W*$`, 'iu'),
+    should: make(`${SHOULD}${en}${END}|${COME}${THE}${act}${END}|(?:надо|нужно)(?! было)(?: бы)? ${between}${ru}${END}`),
+    owed: make(`i (?:still )?owe you ${THE}${act}${END}|с меня ${between}${act}${END}|я (?:вс[её] ещ[её] )?(?:(?:тебе|вам) )?долж(?:ен|на) (?:(?:тебе|вам) )?${between}${act}${END}`),
+    any: make(`${LETS}${en}${END}|${UP_FOR}${THE}${act}${END}|come (?:over|by|round) for ${THE}${act}${END}|(?:давай(?:те)?|может(?: быть)?,?|пора|стоит|вот бы|нам бы|хочу с тобой|хочу(?= [^.!?]*с тобой)|хочется|хотелось бы|было бы (?:здорово|хорошо|неплохо|классно|круто|чудесно)|(?:здорово|хорошо|неплохо)(?: было)? бы|хочешь|хотите|можно) ${between}${ru}${END}|` +
+      `(?:заходи|приходи|приезжай|забегай|заглядывай)(?:те)? ${between}на ${act}${END}`),
+    we: new RegExp(`${LEAD_RU}(?:(?:${NO_DAY} )?(?:мы )?${WE_RU} ${between}(?:(?:в|во|на) )?${act}${END}|${NO_DAY} (?:(?:в|во|на) )?${act} ${between}${WE_RU}${END}|(?:в|во|на) ${act} ${between}${WE_RU}${END}|(?:кофе|чаю?|кофейку) ${between}${WE_RU}${END}|(?:${NO_DAY} )?(?=${OURS_RU}(?!${L}))${act}${END}|${DO_RU} бы ${between}(?:(?:в|во|на) )?${act}${END}|(?:(?:в|во|на) )?${act} бы ${between}${DO_RU}${END})`, 'iu'),
+    bare: new RegExp(`^\\W*${THE}${act}\\s+(?:sometime|soon|one of these days|some ?day|как-нибудь|когда-нибудь)[^\\p{L}\\p{N}]*$`, 'iu'),
     // "There is a new exhibition. We should see it together"
     it: make(`(?:${SHOULD}|${LETS})(?:go )?(?:see|visit|go to) (?:it|that) (?:together|some ?time|soon|one day|one of these days)(?!${L})`),
+    // «Сто лет не были в кино, давай сходим»
+    again: make(`(?:давай(?:те)?|надо|нужно|может),? ${between}(?:сход(?:им|ить)|съезд(?:им|ить)|выбер[её]мся|выбраться|пойд[её]м)(?: (?:туда|вместе|снова|опять|уже))*${END}`),
   };
   waysOf.set(what, way);
   return way;
 }
+/** «Давно не виделись», "I haven't been in ages": it has a "not" in it and says that we want to. */
+const AGES = /(?<!\p{L})(?:(?:мы |я )?(?:(?:так|уже|очень|как|и) )*(?:давно|давненько|(?:сто|тысячу|тыщу) лет|(?:целую )?вечность)(?: (?:уже|мы|я|там|с тобой|друг друга|тебя|вас|нигде|никуда|так))* не \p{L}+(?: (?:там|туда|друг друга|с тобой|тебя|вас|вместе|нигде|никуда))*|long time,? no see|(?:(?:we|i) )?(?:haven't|have not) (?:seen (?:each other|you)|been(?: (?:there|to one|out|to the \p{L}+))?|met|done that|gone) (?:in|for) (?:ages|years|forever|so long|a long time|a while|too long))(?!\p{L})/giu;
+/** Ways of asking that have a "not" in them: "Why don't we", «Не хочешь как-нибудь». And of saying yes: «Почему бы и нет», "can't wait". */
+const ASKS_WITH_NOT: [RegExp, string][] = [[/why don't we/giu, 'shall we'], [/(?<!\p{L})не (хочешь|хотите|хочется)(?= )(?=[^.!]*\?)/giu, '$1'], [/(?<!\p{L})(?:а )?почему бы (?:нам )?не (?=\p{L}+ть)/giu, 'давай '], [/(?<!\p{L})(?:а )?не (\p{L}+(?:ть|ти)) ли (?:нам )?/giu, 'давай $1 ']];
+const YES_WITH_NOT = /(?<!\p{L})(?:почему бы (?:и )?нет|why not|can't wait|cannot wait|wouldn't miss it)(?!\p{L})/giu;
 /** "sometime", "again", «как-нибудь»: no day is meant. */
 const SOMETIME = re('some ?time|some ?day|one day|one of these days|soon|again|finally|at some point|eventually|still|как-нибудь|когда-нибудь|как-то|скоро|наконец(?:-то)?|снова|опять|ещ[её] раз|на днях|бы');
 
@@ -110,7 +129,7 @@ const TIMED = new RegExp(
 const WAITS = re('if|when|once|after|before|until|till|unless|whenever|as soon as|если|когда(?!-)|как только|после|пока|до того');
 const NOT = re("no|none|not|never|can't|cannot|won't|don't|dont|didn't|doesn't|couldn't|wouldn't|shouldn't|isn't|aren't|any ?more|less|without|instead|sadly|unfortunately|sorry|too bad|не|нет|никогда|нельзя|без|жаль|увы|вместо|извини\\p{L}*|прости\\p{L}*");
 const OVER = re("(?:should|could|would|must)(?:'ve| have| of) (?:gone|had|been|seen|done|met|taken|got\\p{L}*)|went|had|used to|надо было|нужно было|сходили|ходил[аи]?|был[аи]? в|break|at home|buy|bought|out of");
-const OTHERS = /(?<!\p{L})(?:with (?!you(?!r)|me(?!\p{L})|us(?!\p{L})|each)|without|(?:said|says|told|asked|asks|suggested|сказал\p{L}*|говорит|спросил\p{L}*|предложил\p{L}*)(?!\p{L})|с (?!тобой|вами|мной|удовольств|радост))/iu;
+const OTHERS = /(?<!\p{L})(?:with (?!you(?!r)|me(?!\p{L})|us(?!\p{L})|each)|without|(?:said|says|told|asked|asks|suggested|сказал\p{L}*|говорит|спросил\p{L}*|предложил\p{L}*)(?!\p{L})|с (?!тобой|вами|мной|меня|удовольств|радост|огромн|больш))/iu;
 const JOKE = /(?<!\p{L})(?:(?:ha){2,}\p{L}*|(?:he){2,}|lo+l|lmao|rofl|jk|kidding|joking|moon|mars|in (?:another|a different|my next) life|hundred years|a?(?:ха){2,}\p{L}*|ах(?:ах)+а?|хе(?:хе)+|лол|шучу|шутка|ржу|лет через|(?:другой|следующей) жизни|на луне|на марсе?|щас)(?!\p{L})|[😂🤣😜🤪🙃]/iu;
 /** Something that has to be done, or is wanted right now. */
 const ERRAND = re("urgent\\p{L}*|important|serious\\p{L}*|report|teacher|boss|clients?|papers|contract|sign|left|starving|hungry|важно|срочно|серь[её]зн\\p{L}*|документ\\p{L}*|подписать|голод\\p{L}*");
@@ -119,7 +138,8 @@ const HARDLY = re("maybe|perhaps|we'll see|we will see|we shall see|depends|migh
 const YES = new RegExp(
   `^[^\\p{L}👍❤😍🥰🤗]*(?:(?:oh|ah|aw+|ooh+|omg|hey|о|ой|ох) ?[,!]* ?)?(?:(?:${[
     'yes', 'yeah', 'yep', 'yup', 'ye+s+', 'for sure', 'me too', 'same', 'sure', 'of course', 'absolutely', 'definitely', 'gladly', 'totally', 'agreed', 'deal', 'great', 'good idea', 'love that', 'lovely', 'perfect', "i'd love", 'would love', "i'd like", 'we (?:really )?(?:should|do|must|have to)', 'you do', "let's", 'please', 'count me in', "i'm in", 'with pleasure', 'ok(?:ay)?', 'sounds (?:good|great|lovely|perfect)', 'any ?time',
-    'да', 'и я', 'я тоже', 'давай(?:те)?', 'конечно', 'обязательно', 'с (?:удовольствием|радостью)', 'хочу', 'ага', 'угу', `согласн${L}*`, 'точно', 'хорошо', 'ок(?:ей)?', 'договорились', 'отлично', 'супер', 'ура', 'непременно', 'надо', 'я за',
+    'why not', "can't wait", 'cannot wait', "wouldn't miss it", '(?:that|it|this)(?: would|\'d) be', 'would be', "i'm up for", 'long overdue', 'it\'s been too long', 'too long',
+    'да', 'и я', 'я тоже', 'и мне', 'мне тоже', 'приеду', 'приду', 'зайду', 'заеду', 'давай(?:те)?', 'почему бы (?:и )?нет', 'с (?:огромным|большим|большой|превеликим) (?:удовольствием|радостью)', 'давно пора', 'давно хочу', 'давно хотел[аи]?', 'пора', 'мечтаю', 'легко', 'ещ[её] бы', 'ид[её]т', 'я?(?: )?только за', 'двумя руками', 'обеими руками', 'очень (?:хочу|хочется|надо)', 'хочется', '(?:буду |очень )?рад[аы]?', '(?:это )?(?:было бы )?(?:здорово|классно|чудесно|прекрасно|замечательно|шикарно)', 'класс', '(?:отличная|хорошая|прекрасная|классная|чудесная) (?:идея|мысль)', 'сходим', 'пойд[её]м', 'встретимся', 'увидимся', 'само собой', 'безусловно', 'разумеется', 'естественно', 'зам[её]тано', 'поддерживаю', 'всегда за', 'конечно', 'обязательно', 'с (?:удовольствием|радостью)', 'хочу', 'ага', 'угу', `соглас(?:ен|н${L}*)`, 'точно', 'хорошо', 'ок(?:ей)?', 'договорились', 'отлично', 'супер', 'ура', 'непременно', 'надо', 'я за',
   ].join('|')})(?!${L})|[👍❤😍🥰🤗])`,
   'iu',
 );
@@ -133,24 +153,32 @@ const LONG = 220; // letters: a plan is said in a line, not in a letter
 
 const plain = (text: string): string => text.replace(/[’‘]/gu, "'");
 
+const WERE_THERE = re(`(?:давно|давненько|лет|вечность) (?:${L}+ ){0,2}не (?:был[аи]?|ходил[аи]?|выбирал${L}+)`);
+const NO_DAYS = re('как-нибудь|когда-нибудь|на днях');
+
 /** Whether a line asks the other to do something together, someday. */
 function planIn(text: string): What | null {
   if (text.length > LONG || !ANY.test(text)) return null;
-  const line = plain(text).replace(/\s+/gu, ' ').trim();
-  if (TIMED.test(line) || NOT.test(line.replace(/why don't we/giu, 'shall we')) || WAITS.test(line) || OVER.test(line) || ERRAND.test(line) || OTHERS.test(line) || JOKE.test(line) || MET.test(line)) return null;
-  const someday = SOMETIME.test(line);
+  const said = plain(text).replace(/\s+/gu, ' ').trim();
+  let line = said.replace(AGES, ' ').replace(/\s+/gu, ' ').trim();
+  const ages = line !== said;
+  for (const [ask, as] of ASKS_WITH_NOT) line = line.replace(ask, as);
+  if (TIMED.test(line) || NOT.test(line) || WAITS.test(line) || OVER.test(line) || ERRAND.test(line) || OTHERS.test(line) || JOKE.test(line) || MET.test(line)) return null;
+  const someday = ages || SOMETIME.test(line);
+  const noDay = NO_DAYS.test(line);
   return WHATS.find((what) => {
     if (!DOING[what].is.test(line)) return false;
-    const { should, any, bare, it } = ways(what);
-    return (should.test(line) && (someday || !doing(what).vague)) || (someday && (any.test(line) || bare.test(line))) || (SHOWN_ONCE.has(what) && it.test(line));
+    const { should, owed, any, we, bare, it, again } = ways(what);
+    const alone = (what !== 'meet' && what !== 'catchup') || line.includes('?'); // «Увидимся как-нибудь», "See you soon" are goodbyes
+    return (should.test(line) && (someday || !doing(what).vague)) || owed.test(line) || (someday && (any.test(line) || (alone && bare.test(line)))) || ((noDay || / бы(?!\p{L})/iu.test(line)) && alone && we.test(line)) || (SHOWN_ONCE.has(what) && (it.test(line) || (WERE_THERE.test(said) && again.test(line))));
   }) ?? null;
 }
 /** What can be "it": there to be seen. */
 const SHOWN_ONCE: ReadonlySet<What> = new Set(['museum', 'exhibition', 'movie', 'theater', 'opera', 'concert']);
 
 const isYes = (text: string): boolean => {
-  const line = plain(text);
-  return YES.test(line) && !NOT.test(line) && !TIMED.test(line) && !JOKE.test(line) && !HARDLY.test(line) && !WAITS.test(line) && !MET.test(line);
+  const line = plain(text).replace(AGES, ' ');
+  return YES.test(line) && !NOT.test(line.replace(YES_WITH_NOT, ' ')) && !TIMED.test(line) && !JOKE.test(line) && !HARDLY.test(line) && !WAITS.test(line) && !MET.test(line);
 };
 
 // ---------- the plans ----------
