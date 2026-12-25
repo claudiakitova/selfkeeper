@@ -15,6 +15,8 @@ import { mineKey, said, saidUnder } from './mine.ts';
 import { firstOf, wordOf } from './names.ts';
 import { goneWhen } from './people.ts';
 import { casefold } from './text.ts';
+import { letRest } from './themes.ts';
+import { mayMention, namesGone } from './thisday.ts';
 import { undatedItems } from './undated.ts';
 import { ageSaid, chatSaysDied, DEATH_WORDS, formsOf, MEETING_WORDS, saysDied, saysMet, them, type Them } from './whose.ts';
 import * as ru from './words.ts';
@@ -411,7 +413,7 @@ export function forgotten(life: LeadLife, marks: Marks, own: Entry[]): Entry | n
     if (entry.day > before || caredBy(marks)(entry.day)) return false;
     if (entry.text.split(/\s+/, 3).length < 3) return false;
     const low = entry.text.toLowerCase();
-    return !away.some((name) => low.includes(name)) && !hurts(entry.text);
+    return !away.some((name) => low.includes(name)) && !hurts(entry.text) && mayMention(life.mine, entry.text) && !letRest(life.mine, entry.text) && !namesGone(life.mine, entry.text);
   };
   // from the day's own place on, so a long life isn't read whole for one line
   const day = Math.floor(Date.parse(`${life.today}T00:00:00Z`) / 86400000);

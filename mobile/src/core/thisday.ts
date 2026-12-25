@@ -17,13 +17,14 @@ import { hurts, isDark } from './gentle.ts';
 import { glad } from './good.ts';
 import { foldedWords, kinOf, kinWords, relationOf, whoIsMeant } from './kin.ts';
 import type { Life } from './life.ts';
-import { marked, mineKey, said, saidUnder, type Mine } from './mine.ts';
+import { marked, mineKey, said, saidUnder, thingsOf, type Mine } from './mine.ts';
 import { allDays, momentsOn, type Moment, type Replied } from './moments.ts';
 import { alsoCalled, theirWords, warmth } from './people.ts';
 import { names, shortName } from './person.ts';
-import { joins, maybeGone, SAME } from './same.ts';
+import { joins, MAYBE_GONE, maybeGone, SAME } from './same.ts';
 import { endWith, personNamed, type ChatEnds } from './today.ts';
 import { firstOf, wordOf } from './names.ts';
+import { letRest } from './themes.ts';
 import { wroteOn, type TheirDay } from './theirday.ts';
 import { asPair, type Pair } from './twin.ts';
 import { well } from './well.ts';
@@ -104,7 +105,9 @@ export function speaksToday(mine: Mine, person: string): boolean {
 
 /** What names the people I marked, for gone and for quiet: their names (whole, first, the ones I
  * joined to them and the other ones I call them),
- * and the family words they go by ("Grandpa", «дедушка»), from the name itself or from who I said they are to me. */
+ * and the family words they go by ("Grandpa", «дедушка»), from the name itself or from who I said they are to me.
+ * Someone my own lines say I lost, whom I marked nowhere (over.ts: withDied), counts the same: who died as gone, and who
+ * left, or may have, as someone I keep out of Today. */
 type Named = { words: string[]; kin: Set<string> };
 const namedOf = new WeakMap<Mine, { gone: Named; quiet: Named }>();
 function markedNames(mine: Mine): { gone: Named; quiet: Named } {
@@ -112,11 +115,13 @@ function markedNames(mine: Mine): { gone: Named; quiet: Named } {
   if (!named) {
     named = { gone: { words: [], kin: new Set() }, quiet: { words: [], kin: new Set() } };
     let joined: [string, string][] | null = null;
+    const marks: [string, 'gone' | 'quiet'][] = saidUnder(mine, MAYBE_GONE).map(([name, lost]) => [name, lost === 'over' ? 'quiet' : 'gone']);
     for (const [id] of saidUnder(mine, 'person:')) {
       const mark = /:(gone|quiet)$/.exec(id);
-      if (!mark) continue;
-      const name = id.slice(0, -mark[0].length);
-      const to = named[mark[1] as 'gone' | 'quiet'];
+      if (mark) marks.push([id.slice(0, -mark[0].length), mark[1] as 'gone' | 'quiet']);
+    }
+    for (const [name, mark] of marks) {
+      const to = named[mark];
       joined ??= [...joins(mine)];
       const all = [name, ...alsoCalled(mine, name), ...joined.filter(([, kept]) => kept === name).map(([other]) => other)];
       const words = new Set(all.flatMap((n) => [n, wordOf(n)]).filter((word) => [...word].length >= 2));
@@ -188,7 +193,7 @@ type Pick = { rank: number; moment: Moment | null; line: string; photoIds: strin
 /** The best thing of one day, or null when it has nothing I'd keep. Chats with someone gone or quiet are left out. */
 function pickOf(life: Life, day: string, replies: Replied, mine: Mine): Pick | null {
   const line = linesOf(mine).get(day) ?? '';
-  let best: { rank: number; moment: Moment | null; worth: number } | null = line && mayMention(mine, line) ? { rank: RANK.line, moment: null, worth: 0 } : null;
+  let best: { rank: number; moment: Moment | null; worth: number } | null = line && mayMention(mine, line) && !letRest(mine, line) ? { rank: RANK.line, moment: null, worth: 0 } : null;
   let photoIds: string[] = [];
   let trip: Moment | null = null;
   for (const m of momentsOn(life, day, replies)) {
@@ -199,7 +204,7 @@ function pickOf(life: Life, day: string, replies: Replied, mine: Mine): Pick | n
     const worth = m.kind === 'reply' ? talkWorth(m.said ?? '', m.text) : 0;
     const rank = m.kind === 'photos' || m.kind === 'trip' ? RANK.place : m.kind === 'reply' && worth < 1 ? THIN_TALK : RANK[m.kind];
     if (rank === undefined) continue;
-    if (m.kind !== 'photos' && !mayMention(mine, m.text, m.said)) continue;
+    if (m.kind !== 'photos' && (!mayMention(mine, m.text, m.said) || letRest(mine, m.text) || letRest(mine, m.said ?? ''))) continue;
     if (!best || rank < best.rank || (rank === best.rank && worth > best.worth)) best = { rank, moment: m, worth };
   }
   return best && { rank: best.rank, moment: best.moment, line, photoIds, trip };
@@ -640,15 +645,17 @@ export function keptLine(today: string): string {
 }
 
 /**
- * The part of my words that changes what Today shows besides my line: who is gone or quiet, who they were to me, and
- * the years and months I handle with care. As one string, so typing the line about today never makes Today work its
+ * The part of my words that changes what Today shows besides my line: who is gone or quiet, also by my own lines alone
+ * (over.ts: withDied), who they were to me, and the years and months I handle with care. As one string, so typing the line about today never makes Today work its
  * slow parts out again.
  */
 export function marksOf(mine: Mine): string {
   const out: Mine = {};
   for (const [id, words] of saidUnder(mine, 'person:')) if (/:(gone|quiet|is|names)$/.test(id)) out[`person:${id}`] = words;
   for (const [time, words] of saidUnder(mine, 'care:')) out[mineKey.care(time)] = words;
+  for (const { id, parts } of thingsOf(mine, 'theme')) if (parts.done) out[mineKey.part('theme', id, 'done')] = parts.done;
   for (const [name, kept] of saidUnder(mine, SAME)) out[`${SAME}${name}`] = kept; // the other names they go by
+  for (const [name, lost] of saidUnder(mine, MAYBE_GONE)) out[`${MAYBE_GONE}${name}`] = lost;
   return JSON.stringify(out);
 }
 

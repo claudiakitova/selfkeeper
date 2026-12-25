@@ -51,8 +51,8 @@ export function moveToday(all: Move[], today: string): Move | null {
   return one && isDue(one, today) && (one.asked === null || one.asked === today) ? one : null;
 }
 
-/** "On January 5, 2028, it asks me how it went." */
-export const askWords = (one: Pick<Move, 'on'>, today: string): string => `On ${dateIn(askOn(one), today)}, it asks me how it went.`;
+/** "On January 5, 2028, it asks me how it went.": with its year on every day, or it reads like the day I said it. */
+export const askWords = (one: Pick<Move, 'on'>, today: string): string => `On ${dateIn(askOn(one), today).replace(/, \d{4}$/u, '')}, ${askOn(one).slice(0, 4)}, it asks me how it went.`;
 
 const SAID: Record<Says, string> = { yes: 'I said yes', no: 'I said no', unsure: 'I didn’t know' };
 export const saidWords = ({ said, on }: Move, today: string): string => `${SAID[said]} on ${dateIn(on, today)}`;
@@ -102,7 +102,7 @@ export function study(born: number | null, said: Says, today: string): { words: 
   const share = shareWords(count);
   const age = turning(born as number, today);
   // on the edge of a group I may still be a year younger than the people in it
-  const mine = age === 20 || age === 30 ? ` I turn ${age} this year, so they stand for my age.` : '';
+  const mine = age === 20 || age === 30 ? ` I turn ${age} this year, so I’m counted with them.` : '';
   return {
     words: `${group.of} ${WHO[said]}, ${share[0].toLowerCase()}${share.slice(1)} had a new address ${group.later}.`,
     count,
@@ -123,7 +123,7 @@ export function moveLine(all: Move[], today: string): string | null {
 }
 /** What the row offers, for someone the study has numbers for and for everybody else. */
 export const moveInvite = (born: number | null, today: string): string =>
-  groupOf(born, today) ? 'I answer first, then I see how it went for others' : 'I answer, and in a year I see how it went';
+  groupOf(born, today) ? 'I answer first, then I see how many others moved' : 'I answer, and in a year I see how it went';
 
 // ---------- Irene's ----------
 

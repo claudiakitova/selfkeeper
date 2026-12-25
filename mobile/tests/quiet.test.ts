@@ -10,6 +10,7 @@ import { buildLife, type Note } from '../src/core/life.ts';
 import type { Mine } from '../src/core/mine.ts';
 import { mineKey } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
+import { addDays } from '../src/core/dates.ts';
 import { againLine, cameBack, cameBackWords, daysToPick, doneThemes, doneWith, gather, lastOver, markOf, oneQuiet, pickUp, quietNow, quietTitle, unmark, withMine, type QuietTheme, type Themes } from '../src/core/quiet.ts';
 import { FileLife, type Reply } from '../src/core/readers.ts';
 import type { Said } from '../src/core/said.ts';
@@ -273,13 +274,14 @@ test('one at a time on My story: the one I just answered, or the biggest', () =>
   const { all } = look(files);
   assert.deepEqual(names(all), ['chess', 'cello']);
   assert.equal(oneQuiet(all, {}, TODAY)?.theme.id, 'chess');
-  assert.equal(oneQuiet(all, Object.fromEntries([doneWith('cello', TODAY)]), TODAY)?.theme.id, 'cello');
+  assert.equal(oneQuiet(all, Object.fromEntries([doneWith('cello', TODAY)]), TODAY), null); // I let it rest: it is gone, and no other one comes up that day
+  assert.equal(oneQuiet(all, Object.fromEntries(pickUp(all.find(({ theme }) => theme.id === 'cello')!.theme, addDays(TODAY, 1)).marks), TODAY)?.theme.id, 'cello');
   assert.equal(oneQuiet([], {}, TODAY), null);
 });
 
 test('three days to choose from, never the same one twice', () => {
   assert.deepEqual(daysToPick('2026-12-10'), [['Tomorrow', '2026-12-11'], ['Sunday', '2026-12-13'], ['Next Saturday', '2026-12-19']]); // a Thursday
-  assert.deepEqual(daysToPick('2026-12-12'), [['Tomorrow', '2026-12-13'], ['Sunday', '2026-12-20'], ['Next Saturday', '2026-12-26']]); // a Saturday
+  assert.deepEqual(daysToPick('2026-12-12'), [['Tomorrow', '2026-12-13'], ['Next Saturday', '2026-12-19'], ['Next Sunday', '2026-12-20']]); // a Saturday
   for (let i = 1; i <= 28; i++) assert.equal(new Set(daysToPick(`2026-12-${String(i).padStart(2, '0')}`).map(([, day]) => day)).size, 3);
 });
 

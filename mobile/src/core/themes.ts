@@ -14,6 +14,8 @@
 //
 // Phone-only.
 
+import { thingsOf, type Mine } from './mine.ts';
+
 export type Theme = {
   id: string;
   /** how a sentence begins: "The cello", "Board games" */
@@ -52,7 +54,7 @@ export const THEMES: readonly Theme[] = [
   { id: 'lego', name: 'Lego', everywhere: true, words: 'lego$ legos$ лего$' },
   // food
   { id: 'baking', name: 'Baking', words: 'baking$ sourdough$ bread+recipe cake+recipe cookie+recipe выпечк закваск испечь$ пеку$ испекл рецепт+торта рецепт+хлеба рецепт+пирога', not: 'soda powder' },
-  { id: 'cooking', name: 'Cooking', words: 'recipe$ recipes$ cookbook cooking$ рецепт$ рецепты$ рецептов$ кулинар', not: 'врач$ врача$ лекарств аптек очки$ очков$ disaster' },
+  { id: 'cooking', name: 'Cooking', words: 'recipe$ recipes$ cookbook cooking$ рецепт$ рецепты$ рецептов$ кулинар', not: 'врач$ врача$ лекарств аптек антибиот электронн рецептурн очки$ очков$ disaster' },
   // what grows, and what flies over it
   { id: 'garden', name: 'The garden', words: 'garden$ gardening$ gardener seedling flowerbed compost$ raised+bed raised+beds огород садоводств рассад грядк клумб', not: 'square$ beer botanical zoological kindergarten covent olive' },
   { id: 'houseplants', name: 'House plants', many: true, words: 'houseplant house+plant monstera succulent repotting$ repot$ комнатные+растен комнатных+растен монстер суккулент фикус' },
@@ -124,6 +126,14 @@ const learning: Theme[] = LANGUAGES.map(([id, name, english, russian]) => ({
 export const ALL: readonly Theme[] = [...THEMES, ...learning];
 const byId = new Map(ALL.map((theme) => [theme.id, theme]));
 export const themeOf = (id: string): Theme | null => byId.get(id) ?? null;
+
+const restOf = new WeakMap<Mine, Set<string>>();
+/** Whether a line is about something I let rest (quiet.ts): then it doesn't come up by itself. It stays where it is, and in Ask. */
+export function letRest(mine: Mine, text: string): boolean {
+  let rest = restOf.get(mine);
+  if (!rest) restOf.set(mine, (rest = new Set(thingsOf(mine, 'theme').flatMap(({ id, parts }) => (parts.done ? [id] : [])))));
+  return rest.size > 0 && themesIn(text).some((id) => rest.has(id));
+}
 /** "the cello", "board games": a name inside a sentence. Names of languages and "3D" stay as they are. */
 export const inSentence = ({ name }: Theme): string => (/^(?:The |[A-Z][a-z]+(?: |$))/u.test(name) && !name.startsWith('Lego') ? name[0].toLowerCase() + name.slice(1) : name);
 

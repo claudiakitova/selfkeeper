@@ -1,5 +1,5 @@
-// Around New Year: the year that is ending, told in its own line, beside the one that is coming. Today shows it for four
-// days, and for a week the first question under "Ask myself" is about it. Nothing when it could hurt: a time in that year
+// Around New Year: the year that is ending, told in its own line, beside the one that is coming. Today shows it from
+// Dec 30 to Jan 10, and from Dec 27 to Jan 3 the first question under "Ask myself" is about it. Nothing when it could hurt: a time in that year
 // I handle with care, someone who died in it, or someone marked gone when I didn't say when. Phone-only.
 
 import { leadOf, yearCover, type PhotoOf } from './story.ts';
@@ -25,9 +25,10 @@ export function kindYear(mine: Mine, year: string): boolean {
 
 export type YearEnd = { year: string; next: string; line: string; photoId: string | null };
 
-/** The card on Today from Dec 30 to Jan 2, or null. Its line names nobody I keep out of Today and no group. */
+/** The card on Today from Dec 30 to Jan 10, or null. Its line names nobody I keep out of Today and no group. */
 export function yearEnd(life: Pick<Life, 'years' | 'months' | 'homes'>, mine: Mine, today: string, photoOf: PhotoOf): YearEnd | null {
-  const key = today.slice(5) >= '12-30' || today.slice(5) <= '01-02' ? endingYear(today) : null;
+  const day = today.slice(5);
+  const key = day >= '12-30' ? today.slice(0, 4) : day <= '01-10' ? String(Number(today.slice(0, 4)) - 1) : null;
   const year = key ? life.years.find((one) => one.year === key) : undefined;
   if (!key || !year || !kindYear(mine, key)) return null;
   const months = year.months.map((month) => ({ ...month, talk: month.talk.filter(([name]) => !name.endsWith(' (group)') && !name.startsWith('an unknown ') && !outOfTouch(mine, name)) }));

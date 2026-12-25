@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
-import { answer, NO_MARKS, records, type Marks } from '../src/core/ask.ts';
+import { answer, CARE_IS_IN, CARE_LEFT_OUT, NO_MARKS, records, type Marks } from '../src/core/ask.ts';
+import { firstAnswer, lifeToAsk } from '../src/core/asked.ts';
 import { daysOf, touchesCare } from '../src/core/care.ts';
 import { inCare } from '../src/core/chapters.ts';
 import { careToAsk, carriedOpen, dayView, talkDays } from '../src/core/day.ts';
@@ -20,6 +21,7 @@ import { outOfCare, theirWords } from '../src/core/people.ts';
 import { lastReplies } from '../src/core/person.ts';
 import { Towns, type Trip } from '../src/core/places.ts';
 import { FileLife } from '../src/core/readers.ts';
+import { sampleFromJson } from '../src/core/sample.ts';
 import { memories, newMemories, weekInOtherYears, yearLines } from '../src/core/thisday.ts';
 import { tripPage } from '../src/core/trip.ts';
 import { pairs } from '../src/core/twin.ts';
@@ -132,4 +134,29 @@ test('when it is not known on which day they wrote, it can be the day before', (
   assert.deepEqual(daysOf({ day: '2025-08-01', wrote: null }), ['2025-08-01', '2025-07-31']);
   assert.ok(touchesCare(cared, { day: '2025-08-01', wrote: null }) && touchesCare(cared, { day: '2025-08-01', answered: true }));
   assert.ok(!touchesCare(cared, { day: '2025-08-02', wrote: null }) && !touchesCare(cared, { day: '2025-08-01' }));
+});
+
+test('my worst month skips the months I handle with care and says so, unless I name that time', async () => {
+  const { photos, files: hers } = sampleFromJson(JSON.parse(readFileSync(new URL('./fixtures/irene-2025.json', import.meta.url), 'utf8')));
+  const irene = buildLife(photos, [], [], towns, hers);
+  const [found, talks] = [records(hers, irene), pairs(hers)];
+  const said = async (question: string, ...times: string[]) => {
+    const mine: Mine = Object.fromEntries(times.map((time) => [mineKey.care(time), 'yes']));
+    const { reply } = await firstAnswer(question, lifeToAsk({ life: irene, files: hers, notes: [], mine, today: '2025-12-20', name: 'Irene Brooks', records: found, pairs: talks }));
+    return reply.kind === 'answer' ? reply.say : reply.kind === 'unknown' ? reply.why : reply.kind;
+  };
+  assert.equal(await said('What was my worst month?'), 'My lowest month was Dec 2023. Next come Jan 2025 and Nov 2023.');
+  assert.match(await said('What was my worst month?', '2023-12'), /^My lowest month was Jan 2025\. /);
+  for (const question of ['What was my worst month?', 'What were my worst months?', 'When was I happiest?', 'When did I feel worst?', 'when was i saddest?', 'was I happy in 2023?', 'What was my worst day?']) {
+    assert.ok(/2023/.test(await said(question)) || /worst day/.test(question), question);
+    const with_ = await said(question, '2023-12');
+    assert.ok(!/Dec(?:ember)? (?:\d+, )?2023/.test(with_) && with_.endsWith(` ${CARE_LEFT_OUT.en}`), `${question}: ${with_}`);
+  }
+  assert.ok((await said('Какой месяц был самым тяжёлым?', '2023-12')).endsWith(` ${CARE_LEFT_OUT.ru}`));
+  assert.ok(!/2023/.test(await said('What was my hardest year?', '2023')));
+  // nothing is said when nothing was left out, and a time I name is one I ask for
+  assert.equal(await said('What was my worst month?', '2024-08'), 'My lowest month was Dec 2023. Next come Jan 2025 and Nov 2023.');
+  assert.match(await said('What was my worst month in 2023?', '2023'), /^My lowest month was Dec 2023\. [^.]*\.$/);
+  // and when every month of my diary is such a time
+  for (const question of ['What was my worst month?', 'What was my worst day?']) assert.equal(await said(question, '2023', '2024', '2025'), CARE_IS_IN.en, question);
 });

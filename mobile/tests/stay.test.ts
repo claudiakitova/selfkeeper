@@ -6,7 +6,7 @@ import { buildLife } from '../src/core/life.ts';
 import { mineKey, type Mine } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife } from '../src/core/readers.ts';
-import { inTen, oftenWords, someAlone, someWords, stayNote, yearLater } from '../src/core/stay.ts';
+import { inTen, oftenWords, someAlone, someWords, STAY_LIMITS, stayNote, yearLater } from '../src/core/stay.ts';
 
 const towns = new Towns('');
 const monthOf = (n: number) => `${2020 + Math.floor(n / 12)}-${String((n % 12) + 1).padStart(2, '0')}`;
@@ -68,11 +68,12 @@ test('whoever has died is not somebody who stopped writing; nor is a group, a nu
 });
 
 test('the words: a share in ten, about nobody by name', () => {
-  assert.equal(oftenWords({ yes: 74, all: 121 }), 'We wrote in 9 or more of the last 12 months: about six in ten still wrote with me a year later.');
-  assert.equal(someWords({ yes: 31, all: 98 }), 'We wrote in 4 to 8 of them: about three in ten did.');
-  assert.equal(someAlone({ yes: 1, all: 98 }), 'We wrote in 4 to 8 of the last 12 months: fewer than one in ten still wrote with me a year later.');
+  assert.equal(oftenWords({ yes: 74, all: 121 }), 'Of the people I wrote with in 9 or more months of a year, about six in ten still wrote with me a year later.');
+  assert.equal(someWords({ yes: 31, all: 98 }), 'Of those with 4 to 8 months, about three in ten.');
+  assert.equal(someAlone({ yes: 1, all: 98 }), 'Of the people I wrote with in 4 to 8 months of a year, fewer than one in ten still wrote with me a year later.');
   assert.match(oftenWords({ yes: 99, all: 100 }), /nearly everyone still wrote/);
   assert.deepEqual(inTen({ yes: 99, all: 100 }), { yes: 9, all: 10 });
   assert.deepEqual(inTen({ yes: 100, all: 100 }), { yes: 10, all: 10 });
+  assert.match(STAY_LIMITS, /nobody can tell from this who stays\. Calls/);
   assert.match(stayNote({ from: '2019-02', until: '2026-11' }), /from February 2019 to November 2026/);
 });

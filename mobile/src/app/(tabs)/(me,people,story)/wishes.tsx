@@ -8,7 +8,7 @@ import { View } from 'react-native';
 import { dateIn, RISKY, type Part } from '../../../core/ahead-me.ts';
 import { cameTrue, cameTrueNote, cameTrueWords, happened, happenedLine, keptAway, letGo, now, stepping, whenHappened, wishes, wishing, wishLine, type Wish } from '../../../core/wishes.ts';
 import { DoneLine, HowOften, RemovedRow, Said, UNDO_UNTIL } from '../../../ui/ahead/parts';
-import { InPlace, OnlyMine, OpenRow, RemovedCard, RemoveIt, ShowAll, Small, upTo, useApart, useAway, useParts, useRemoved, useSpoken, Write } from '../../../ui/ahead/writing';
+import { InPlace, KeptLine, OnlyMine, OpenRow, RemovedCard, RemoveIt, ShowAll, Small, upTo, useApart, useAway, useParts, useRemoved, useSpoken, Write } from '../../../ui/ahead/writing';
 import { Button, Card, Group, Heading, Screen, T } from '../../../ui/kit';
 import { newId, useLife } from '../../../ui/LifeContext';
 import { Fold } from '../../../ui/me/parts';
@@ -30,6 +30,7 @@ export default function WishesPage() {
   const [again, setAgain] = useState<Record<string, Wish>>({}); // what I want again since just now, as it was before
   const [kept, setKept] = useState<string | null>(null); // what I kept just now, after the help
   const [writes, setWrites] = useState(false);
+  const [fresh, setFresh] = useState<string | null>(null); // the words I kept just now, where they are no longer on the screen
   const [everyCame, setEveryCame] = useState(false);
   const [every, setEvery] = useState(false);
 
@@ -117,12 +118,16 @@ export default function WishesPage() {
               put(id, [...wishing(words, today), ...(risky ? [RISKY] : [])]);
               setOpen(risky ? null : id);
               setKept(risky ? id : null);
+              setFresh(risky || list.length < 2 ? null : words);
               setWrites(false);
             }}
           />
         </Card>
       ) : (
-        <Button title="Write down another one" icon="plus" kind="plain" onPress={() => setWrites(true)} />
+        <>
+          <KeptLine words={fresh} />
+          <Button title="Write down another one" icon="plus" kind="plain" onPress={() => (setFresh(null), setWrites(true))} />
+        </>
       )}
 
       {count ? (

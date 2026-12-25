@@ -37,7 +37,7 @@ import { useNow } from '../../../ui/useNow';
 import { clock } from '../../../ui/usePhone';
 
 export default function Me() {
-  const { source, life, photos, files, ends, me, today, myNameTyped, changePrefs, mine, notes, canReadPhotos, startWithPhotos, phone, usesPhotos, access } = useLife();
+  const { source, life, photos, files, ends, me, today, myNameTyped, changePrefs, mine, notes, canReadPhotos, canAddFiles, ownLife, startMyOwn, phone, usesPhotos, access } = useLife();
   const sample = source === 'sample';
   const c = useColors();
   const large = useLargeText();
@@ -126,7 +126,7 @@ export default function Me() {
           </T>
         ) : null}
       </View>
-      {sample && canReadPhotos ? <Button title="Start with my own data" kind="plain" onPress={startWithPhotos} /> : null}
+      {sample && (canReadPhotos || canAddFiles || ownLife) ? <Button title={ownLife ? 'Back to my own life' : 'Start with my own data'} kind="plain" onPress={startMyOwn} /> : null}
       <MyLines naming={name ? null : <NameLine sample={sample} onKeep={(typed) => changePrefs({ name: typed })} />} />
 
       {hasData ? (
@@ -139,7 +139,7 @@ export default function Me() {
           <Card tint="accent">
             <T kind="subheading">No photos or chats yet</T>
             <T kind="small">My digital self starts with my photos. Then my chats, posts and music, a part at a time.</T>
-            <Button title="Add to my digital self" onPress={() => goTo('/more')} />
+            <Button title="Add to my digital self" icon="download" onPress={() => goTo('/more')} />
           </Card>
           <HardDay />
         </>

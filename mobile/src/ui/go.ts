@@ -5,6 +5,15 @@ import { router, type Href } from 'expo-router';
 
 const MOMENT = 500; // milliseconds
 let last = 0;
+let pressed = 0;
+
+/** For a button in a list that moves when I tap it: the second tap within a moment would land on another one's button. */
+export function firstTap(): boolean {
+  const now = Date.now();
+  if (now >= pressed && now - pressed < MOMENT) return false;
+  pressed = now;
+  return true;
+}
 
 export function goTo(where: Href): void {
   const now = Date.now();

@@ -11,10 +11,10 @@
 import { dateIn, dayAhead, type Apart, type Part } from './ahead-me.ts';
 import { everyday } from './everyday.ts';
 import { fine } from './coming.ts';
-import { addDays, dayNumber, MONTH_NAMES } from './dates.ts';
+import { addDays, dayNumber, localDay, MONTH_NAMES } from './dates.ts';
 import { mineKey, thingsOf, type Mine } from './mine.ts';
 import { often, type Often } from './often.ts';
-import type { OneThing } from './onething.ts';
+import { turnOf, type OneThing } from './onething.ts';
 import type { WaitingReminder } from './phone.ts';
 import { casefold, squash } from './text.ts';
 import { mayMention, namesGone } from './thisday.ts';
@@ -96,6 +96,9 @@ export const runningChore = (all: Chore[]): Chore | null => all.find(({ running,
 /** What I kept after the ways to get help had come first. */
 export const heldChores = (all: Chore[]): Chore[] => all.filter(({ risky }) => risky);
 
+/** The day the clock that runs was started. */
+export const startedOn = ({ running }: Pick<Chore, 'running'>): string => localDay(running ?? 0);
+
 // ---------- what I do with one ----------
 
 export const adding = (text: string, today: string): Part[] => [['text', text], ['on', today]];
@@ -121,11 +124,11 @@ export const again = (one: Chore): Part[] => [['done', null], ['gone', null], ['
 /** Whether the clock may have been left on: it ran for hours in one go. */
 export const leftOn = ({ running }: Chore, now: number): boolean => running !== null && now - running > FORGOTTEN * 60_000;
 
-/** The days it can come back on. Next Saturday is never tomorrow. */
+/** The days it can come back on: the coming Saturday, or the one after it when that is today or tomorrow. */
 export function comeBack(today: string): { title: string; day: string }[] {
   const weekday = (((dayNumber(today) + 4) % 7) + 7) % 7;
   const toSaturday = (6 - weekday + 7) % 7;
-  return [{ title: 'Tomorrow', day: addDays(today, 1) }, { title: 'Next Saturday', day: addDays(today, toSaturday < 2 ? toSaturday + 7 : toSaturday) }, { title: 'In a month', day: addDays(today, LONG) }];
+  return [{ title: 'Tomorrow', day: addDays(today, 1) }, toSaturday < 2 ? { title: 'Next Saturday', day: addDays(today, toSaturday + 7) } : { title: 'Saturday', day: addDays(today, toSaturday) }, { title: 'In a month', day: addDays(today, LONG) }];
 }
 
 // ---------- in words ----------
@@ -155,7 +158,7 @@ export const typedMinutes = (words: string): number | null => (/^\d{1,4}$/.test(
 
 const SMALL = new Set('the a an my to of in on for and with at from it is his her our two three new old up out off мой моя мои на в и с для от по'.split(' '));
 const wordsOf = (text: string) => new Set(casefold(text).split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 2 && !SMALL.has(word)));
-/** The last time I did the same: "The last time it took 25 minutes, in March." The same words, or two that tell what it is. */
+/** The last time I did the same, or something like it: "The last time it took 25 minutes, in March." The same words, or two that tell what it is. */
 export function lastTime(all: Chore[], one: Chore, today: string): string | null {
   const mine = wordsOf(one.text);
   const same = doneChores(all).find((had) => {
@@ -167,7 +170,9 @@ export function lastTime(all: Chore[], one: Chore, today: string): string | null
   if (!same) return null;
   const on = same.done as string;
   const month = MONTH_NAMES[Number(on.slice(5, 7)) - 1];
-  return `The last time it took ${minutesWords(same.minutes as number).toLowerCase()}, in ${dayNumber(today) - dayNumber(on) > 300 ? `${month} ${on.slice(0, 4)}` : month}.`;
+  // the button on the gray coat was another button: it is only said to be like this one
+  const itself = [...wordsOf(same.text)].sort().join(' ') === [...mine].sort().join(' ');
+  return `${itself ? 'The last time it' : 'Something like it'} took ${minutesWords(same.minutes as number).toLowerCase()}, in ${dayNumber(today) - dayNumber(on) > 300 ? `${month} ${on.slice(0, 4)}` : month}.`;
 }
 
 /** Of what waited a month or longer, how many took under an hour. No count of a few, and none when most took longer: it is there to
@@ -187,12 +192,15 @@ const may = (one: Chore, today: string) => one.plain && one.running === null && 
 
 /** The chores Me's one card can show, at most two a day so that a long list doesn't push out the rest: what came back today, then
  * others in turn. */
-export function choreThings(all: Chore[], today: string): OneThing[] {
+export function choreThings(all: Chore[], today: string, others = 0): OneThing[] {
   const some = openChores(all, today).filter((one) => may(one, today));
-  const back = some.filter((one) => one.back === today);
+  const back = some.filter((one) => one.back === today).slice(0, 2);
   const rest = some.filter((one) => one.back !== today);
-  const from = rest.length ? dayNumber(today) % rest.length : 0;
-  return [...back, ...rest.slice(from), ...rest.slice(0, from)].slice(0, 2).map((one) => ({
+  // two of them at a time, and the next two once everything on the card had its day (onething.ts): so each of them gets its turn
+  const two = Math.min(2, rest.length);
+  const from = two ? (Math.floor(turnOf(today) / (others + two)) * 2) % rest.length : 0;
+  return [...back, ...[...rest.slice(from), ...rest.slice(0, from)].slice(0, two)].map((one) => ({
+    ...(one.back === today ? { first: true as const } : {}),
     key: `chore:${one.id}`, title: one.text, detail: [`${sinceWords(one, today)}.`, lastTime(all, one, today)].filter(Boolean).join(' '), button: 'Open it', to: '/waiting', params: { id: one.id },
   }));
 }
@@ -200,7 +208,8 @@ export function choreThings(all: Chore[], today: string): OneThing[] {
 /** The row on Me: the one that waits longest by its name, when it is one Me may name, else since when it waits. Null when nothing
  * does. */
 export function waitingLine(all: Chore[], today: string): string | null {
-  if (runningChore(all)) return 'The clock is running';
+  const clock = runningChore(all);
+  if (clock) return startedOn(clock) < today ? `The clock is still running, since ${dateIn(startedOn(clock), today)}` : 'The clock is running';
   const waits = openChores(all, today).filter(({ apart }) => !apart);
   const [first] = waits;
   if (first?.plain) return `${first.text.trim().replace(/[.…]+$/u, '')}${waits.length > 1 ? `, and ${waits.length - 1} more` : ''}`;

@@ -14,8 +14,8 @@ import { AccessibilityInfo, Keyboard, Pressable, StyleSheet, View } from 'react-
 import { when } from '../../../../core/dates.ts';
 import { forgetIt, heldBack, keptWords, LONG, manyWords, nameIt, notThatDay, sayAgain, sayer, tidy, timesWords, whoTold, type Story, type TheDay } from '../../../../core/retold.ts';
 import { useStories, type MyOwn } from '../../../../ui/ahead/looking';
-import { DoneLine, RemovedRow, Said, UNDO_UNTIL } from '../../../../ui/ahead/parts';
-import { Write } from '../../../../ui/ahead/writing';
+import { BackRow, DoneLine, RemovedRow, Said, UNDO_UNTIL } from '../../../../ui/ahead/parts';
+import { Small, Write } from '../../../../ui/ahead/writing';
 import { goTo } from '../../../../ui/go';
 import { Button, Card, Group, Icon, Row, Screen, T } from '../../../../ui/kit';
 import { newId, useLife } from '../../../../ui/LifeContext';
@@ -68,7 +68,7 @@ export default function ToldPage() {
       {one && !held ? (
         <View style={{ gap: 4 }}>
           <Button title="Name another story" icon="plus" kind="plain" onPress={() => goTo({ pathname: '/told/[story]', params: { story: 'new' } })} />
-          <Button title="Remove it" label={`Remove “${one.story.name}”`} kind="quiet" onPress={() => remove(one.story)} />
+          <Button title="Remove this story" label={`Remove “${one.story.name}”`} kind="quiet" onPress={() => remove(one.story)} />
         </View>
       ) : null}
     </Screen>
@@ -106,7 +106,6 @@ function OnlyKept({ story, onRemove }: { story: Story; onRemove: () => void }) {
 /** The story: its name, how often and since when, and its days. */
 function Told({ one: { story, times, here } }: { one: MyOwn }) {
   const { life, setMine } = useLife();
-  const c = useColors();
   const people = life?.people ?? [];
   const { days, off, left, often } = times;
   const [all, setAll] = useState(false);
@@ -138,10 +137,10 @@ function Told({ one: { story, times, here } }: { one: MyOwn }) {
           ))}
         </View>
       ))}
-      <View style={styles.under}>
+      <Small>
         {day.length === 10 ? <Button title="Open that day" kind="quiet" onPress={() => goTo({ pathname: '/day/[day]', params: { day } })} /> : null}
         <Button title="Take it off this list" label={`Take ${when(day)} off this list`} kind="quiet" onPress={() => takeOff(day, true)} />
-      </View>
+      </Small>
     </Day>
   );
   return (
@@ -157,19 +156,19 @@ function Told({ one: { story, times, here } }: { one: MyOwn }) {
         <Group>
           {shown.map((one, i) =>
             just.includes(one.day) ? (
-              <RemovedRow key={one.day} title={`${when(one.day)} is off this list.`} last={i === shown.length - 1} onUndo={() => takeOff(one.day, false)} />
+              <RemovedRow key={one.day} title={`${when(one.day)} is off this list.`} detail="Later it waits under “What I took off this list”." last={i === shown.length - 1} onUndo={() => takeOff(one.day, false)} />
             ) : (
               row(one, i === shown.length - 1)
             ),
           )}
         </Group>
       ) : null}
-      {rows.length > FIRST && !often ? <Button title={all ? 'Show fewer' : `Show all ${rows.length}`} kind="quiet" onPress={() => setAll(!all)} /> : null}
+      {rows.length > FIRST && !often ? <Button title={all ? 'Show fewer' : `Show all ${rows.length - just.length}`} kind="quiet" onPress={() => setAll(!all)} /> : null}
       {before.length && !often ? (
         <Fold title="What I took off this list" detail={before.length === 1 ? '1 day' : `${before.length} days`} icon="note" tint="plain">
           <Group>
             {before.map(({ day, told }, i) => (
-              <Row key={day} title={begins(told[0]?.lines[0]?.text ?? '')} detail={`${when(day)} · ${whose(told)}`} right={<T style={{ color: c.accent, fontWeight: '600' }}>Bring back</T>} arrow={false} last={i === before.length - 1} onPress={() => takeOff(day, false)} />
+              <BackRow key={day} title={begins(told[0]?.lines[0]?.text ?? '')} detail={`${when(day)} · ${whose(told)}`} last={i === before.length - 1} onPress={() => takeOff(day, false)} />
             ))}
           </Group>
         </Fold>
@@ -253,5 +252,4 @@ function NameOne({ today, open }: { today: string; open: boolean }) {
 const styles = StyleSheet.create({
   day: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingHorizontal: 16, paddingVertical: 10 },
   words: { paddingHorizontal: 16, paddingBottom: 6, gap: 14 },
-  under: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 22 },
 });

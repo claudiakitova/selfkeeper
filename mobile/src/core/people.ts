@@ -408,7 +408,7 @@ export function howWeMet(life: Pick<Life, 'months'>, person: Named, mine: Mine =
 export type BeforeCall = {
   /** "Last time, Aug 21, 2025", or "We last wrote on Aug 28, 2025." when my last answer is older than that */
   last: string;
-  /** "Before that, on Aug 21, 2025:", over the words when they are older than our last message; null when they are from it */
+  /** "From Aug 21, 2025:", over the words when they are older than our last message; null when they are from it */
   before: string | null;
   /** "Anna wrote: Happy birthday!!" */
   theirs: string | null;
@@ -421,8 +421,8 @@ export type BeforeCall = {
 /**
  * What I'd want to remember before I call: the last thing we said and when, from my newest reply to them (`latest`, from
  * lastReplies), and how we met. When my newest reply is older than our last message, the words get a line of their own
- * with their date, so they are never taken for the last thing we wrote: "We last wrote on Jun 25, 2024." and then "Before
- * that, on Nov 17, 2023:". The life keeps only the messages I replied to, so the last one's words may not be there.
+ * with their date, so they are never taken for the last thing we wrote: "We last wrote on Jun 25, 2024." and then "From
+ * Nov 17, 2023:". The phone keeps only some of my answers, so we may well have written in between: it doesn't say "before that".
  */
 export function beforeCall(
   person: Named & Pick<Person, 'last'>,
@@ -435,7 +435,7 @@ export function beforeCall(
   const same = latest.day === person.last;
   return {
     last: same ? `Last time, ${when(latest.day)}` : `We last wrote on ${when(person.last)}.`,
-    before: same ? null : `Before that, on ${when(latest.day)}:`,
+    before: same ? null : `From ${when(latest.day)}:`,
     theirs: `${first} wrote${wroteOn(latest.day, latest.wrote)}: ${latest.said}`,
     mine: `I answered: ${latest.reply}`,
     met: metLine,

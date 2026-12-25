@@ -8,6 +8,7 @@ import { when } from './dates.ts';
 import { homeRuns, type Life, type MonthView, type Note, type Own, type YearView } from './life.ts';
 import { mineKey, said, saidUnder, type Mine } from './mine.ts';
 import { monthsBetween, type ToldHome } from './places.ts';
+import { byPage, toCome } from './planned.ts';
 import type { FileLife } from './readers.ts';
 import { saidItems } from './undated.ts';
 
@@ -84,6 +85,8 @@ export type Story = { life: Life; born: Born | null };
  * - where I lived ends today: a home I said I still live in runs to this month, one that starts later isn't there yet.
  * Years and months that don't change are the same objects as before.
  */
+const ahead = (note: Note, today: string): boolean => note.date > today || (byPage(note) && toCome(note, today));
+
 export function storyOf(life: Life, mine: Mine, own: Own[], told: ToldHome[], today: string): Story {
   const thisMonth = today.slice(0, 7);
   const born = bornOf(life, mine);
@@ -105,7 +108,7 @@ export function storyOf(life: Life, mine: Mine, own: Own[], told: ToldHome[], to
       touched.add(key.slice(0, 4));
       continue;
     }
-    if (key >= thisMonth && month.notes.some((note) => note.date > today)) month = { ...month, notes: month.notes.filter((note) => note.date <= today) };
+    if (key >= thisMonth && month.notes.some((note) => ahead(note, today))) month = { ...month, notes: month.notes.filter((note) => !ahead(note, today)) };
     const mineThen = mineIn.get(key);
     if (mineThen) month = { ...month, own: mineThen };
     if (month !== was) touched.add(key.slice(0, 4));

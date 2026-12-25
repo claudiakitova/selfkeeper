@@ -9,11 +9,11 @@ import { yearComing } from '../../../core/coming.ts';
 import { monthTitle } from '../../../core/dates.ts';
 import { thingsOf } from '../../../core/mine.ts';
 import { beenThere, cameWords, lines, othersWords, planId, planMonths, planNote, wentWords, type Decided, type WantedPlace } from '../../../core/wanted.ts';
-import { DoneLine, HowOften, RemovedRow } from '../../../ui/ahead/parts';
+import { BackRow, DoneLine, HowOften, RemovedRow } from '../../../ui/ahead/parts';
 import { useWanted } from '../../../ui/ahead/wanted.ts';
 import { InPlace, ShowAll, Small, useParts } from '../../../ui/ahead/writing';
 import { goTo } from '../../../ui/go';
-import { Button, Card, Group, Label, Row, Screen, T } from '../../../ui/kit';
+import { Button, Card, Group, Label, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { Choice, Choices, Fold } from '../../../ui/me/parts';
 
@@ -93,7 +93,7 @@ export default function WantedPage() {
               name in back ? (
                 <RemovedRow key={name} title={`I put ${name} back.`} last={i === left.length - 1} onUndo={() => notBack(name)} />
               ) : (
-                <Row key={name} title={name} last={i === left.length - 1} right={<Button title="Put it back" label={`Put ${name} back`} kind="quiet" onPress={() => putsBack(name)} />} />
+                <BackRow key={name} title={name} last={i === left.length - 1} onPress={() => putsBack(name)} />
               ),
             )}
           </Group>

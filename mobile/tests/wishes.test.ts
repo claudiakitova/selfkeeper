@@ -38,7 +38,7 @@ test('it counts within two years: one that took five happened, but not within tw
   const count = cameTrue(read(mine), TODAY);
   assert.deepEqual(count, { count: { yes: 6, all: 12 }, first: 0, since: '2018' });
   assert.equal(count && cameTrueWords(count), 'About half of the big things I want happen within two years.');
-  assert.equal(count && cameTrueNote(count), '6 of 12 since 2018.');
+  assert.equal(count && cameTrueNote(count), '6 of the 12 I wrote down more than two years ago.');
   assert.equal(happened(read(mine)).length, 9);
   // when I know only the month it happened
   assert.equal(cameTrue(read(many(10, '2018-05-10', '2020-05')), TODAY)?.count.yes, 10);
@@ -95,7 +95,7 @@ test('when it happened, as I type it', () => {
 
 test('the line on Me says how many there are, and never which', () => {
   let mine = put({}, 'a', wishing('Leave Leo', '2027-01-02'));
-  assert.equal(wishesLine(read(mine)), 'One');
+  assert.equal(wishesLine(read(mine)), 'One so far');
   mine = put(mine, 'b', wishing('Tell my parents I am gay', '2026-12-02'));
   assert.equal(wishesLine(read(mine)), '2 of them');
 });

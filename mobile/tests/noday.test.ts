@@ -5,9 +5,9 @@ import { test } from 'node:test';
 
 import { buildLife } from '../src/core/life.ts';
 import { mineKey, type Mine } from '../src/core/mine.ts';
-import { eveningsFree, offerWords, planOf, plansWithoutDay, nextDays, saidWhen, type NoDay } from '../src/core/noday.ts';
+import { eveningsFree, offerWords, planOf, plansWithoutDay, nextDays, saidWhen, takenOff, type NoDay } from '../src/core/noday.ts';
 import { Towns } from '../src/core/places.ts';
-import { withEx } from '../src/core/people.ts';
+import { quietKept, withEx } from '../src/core/people.ts';
 import { FileLife } from '../src/core/readers.ts';
 import { withMaybeGone } from '../src/core/same.ts';
 
@@ -63,6 +63,44 @@ const PLANS: [text: string, answer: string, title: string][] = [
   ['Надо сходить на выставку', 'Конечно', 'The exhibition with Kai'],
   ['Надо на концерт вместе сходить', 'Конечно', 'A concert with Kai'],
   ['Когда-нибудь надо вместе пообедать', 'Согласна', 'Lunch with Kai'],
+  // as people say it, with no «давай» before it, and with a "not" that means yes
+  ['Сходим как-нибудь в театр?', 'С удовольствием, сто лет не была', 'The theater with Kai'],
+  ['Пойдём как-нибудь на выставку?', 'Пойдём!', 'The exhibition with Kai'],
+  ['Кофе как-нибудь?', 'С большим удовольствием', 'Coffee with Kai'],
+  ['Давно не виделись, надо встретиться!', 'Да, давно пора', 'Meeting up with Kai'],
+  ['Сто лет не виделись! Давай встретимся', 'Давай!', 'Meeting up with Kai'],
+  ['В театр как-нибудь сходим?', 'Очень хочу', 'The theater with Kai'],
+  ['А как-нибудь на концерт сходим?', 'Легко', 'A concert with Kai'],
+  ['Выберемся как-нибудь в музей?', 'Почему бы и нет', 'The museum with Kai'],
+  ['Встретимся как-нибудь?', 'Конечно', 'Meeting up with Kai'],
+  ['Погуляем на днях?', 'Отличная идея', 'A walk with Kai'],
+  ['Пообедаем как-нибудь?', 'Я только за', 'Lunch with Kai'],
+  ['Не хочешь как-нибудь в кино сходить?', 'Хочу', 'A movie with Kai'],
+  ['Не сходить ли нам как-нибудь в оперу?', 'Было бы здорово', 'The opera with Kai'],
+  ['Почему бы нам не сходить как-нибудь в зоопарк?', 'Давай', 'The zoo with Kai'],
+  ['Надо как-нибудь пересечься', 'Надо!', 'Meeting up with Kai'],
+  ['Давай посидим где-нибудь на днях', 'Идёт', 'Meeting up with Kai'],
+  ['Сходить бы нам в театр', 'Ещё бы', 'The theater with Kai'],
+  ['Вот бы вместе на концерт сходить', 'Мечтаю', 'A concert with Kai'],
+  ['Заходи как-нибудь на чай', 'Обязательно зайду', 'Tea with Kai'],
+  ['Приходите как-нибудь на ужин', 'С радостью', 'Dinner with Kai'],
+  ['С меня кофе', 'Договорились', 'Coffee with Kai'],
+  ['Надо нам с тобой как-нибудь кофе выпить', 'Точно', 'Coffee with Kai'],
+  ['Хочу как-нибудь с тобой в музей', 'И я', 'The museum with Kai'],
+  ['Когда-нибудь мы сходим в эту оперу', 'Обязательно', 'The opera with Kai'],
+  ['Нам бы увидеться', 'Да!', 'Meeting up with Kai'],
+  ['Сто лет не были в кино, давай сходим', 'Согласен', 'A movie with Kai'],
+  ['Так давно тебя не видела, хочется увидеться', 'И мне', 'Meeting up with Kai'],
+  ['Может, сгоняем как-нибудь на концерт?', 'Давай!', 'A concert with Kai'],
+  ['Я тебе должна ужин', 'Да!', 'Dinner with Kai'],
+  ['Было бы здорово как-нибудь сходить в поход', 'Да, очень хочется', 'The hike with Kai'],
+  ['Fancy a coffee sometime?', 'Why not', 'Coffee with Kai'],
+  ['Are you up for a walk one of these days?', "I'd love that, haven't been out in ages", 'A walk with Kai'],
+  ['Long time no see! We should meet up', 'That would be lovely', 'Meeting up with Kai'],
+  ["We haven't seen each other in ages, let's have lunch", "Yes, can't wait", 'Lunch with Kai'],
+  ["I'd love to go to the theater with you sometime", 'Me too', 'The theater with Kai'],
+  ['Come over for dinner sometime', 'Gladly', 'Dinner with Kai'],
+  ['How about we go to the zoo sometime', 'Count me in', 'The zoo with Kai'],
 ];
 
 const NOT_PLANS: [text: string, answer: string, why: string][] = [
@@ -142,7 +180,39 @@ const NOT_PLANS: [text: string, answer: string, why: string][] = [
   ['We have to go to the museum again, the teacher wants a report', 'yes', 'school'],
   ['Надо скоро встретиться, это важно', 'да, хорошо', 'something hard'],
   ['Надо скоро встретиться с юристом', 'да', 'somebody else'],
+  ['Сходим в театр?', 'Давай', 'tonight'],
+  ['Сходим как-нибудь в театр с Леной?', 'Давай', 'a third person'],
+  ['Сходим в театр в субботу?', 'Давай', 'a weekday'],
+  ['Скоро пойдём в кино', 'Да', 'a day is known already'],
+  ['Концерт скоро', 'Да!', 'news'],
+  ['Концерт на днях', 'Да, жду', 'news'],
+  ['Кофе?', 'Давай', 'right now'],
+  ['Увидимся как-нибудь', 'Давай', 'a goodbye'],
+  ['See you soon!', 'Yes!', 'a goodbye'],
+  ['Надо убраться в театре', 'Да', 'work'],
+  ['Давно не был в театре', 'Я тоже', 'no plan'],
+  ['Мы давно не виделись', 'Да, давно', 'no plan'],
+  ['Сходили как-нибудь в музей?', 'Да', 'what they did'],
+  ['Заходи на чай', 'Иду', 'right now'],
+  ['С меня хватит', 'Да', 'something hard'],
+  ['Пора обедать', 'Да', 'right now'],
+  ['Пора в кино!', 'Да', 'right now'],
+  ['Хорошо в театре', 'Да', 'news'],
+  ['Сходим с тобой в аптеку?', 'Да', 'an errand'],
+  ['Как-нибудь расскажу про концерт', 'Да, расскажи', 'a story'],
+  ['Кофе как-нибудь сам сделаешь', 'Да', 'a kitchen'],
+  ['В театре давно не топят, надо сходить', 'Да', 'news'],
+  ['Как-нибудь сходим в поход, когда вернёшься', 'Да', 'not yet'],
+  ['Кофе на днях закончился', 'Да', 'shopping'],
+  ['Надо встретить тебя в театре?', 'Да', 'an errand'],
+  ['Fancy a coffee?', 'Yes', 'right now'],
+  ['Come over for dinner', 'Yes', 'right now'],
+  ["I haven't been to the theater in ages", 'Me too', 'no plan'],
   // no yes
+  ['Сходим как-нибудь в театр?', 'Не люблю театр', 'no'],
+  ['Сходим как-нибудь в театр?', 'Может быть', 'hardly'],
+  ['Сходим как-нибудь в театр?', 'Да я не хочу', 'no'],
+  ['Кофе как-нибудь?', 'Нет', 'no'],
   ["Let's have coffee sometime", "I can't, sorry", 'no'],
   ["Let's have coffee sometime", 'Maybe', 'hardly'],
   ["Let's have coffee sometime", "We'll see", 'hardly'],
@@ -270,6 +340,20 @@ test('what I marked: offered, a day, or not a plan, each kept under the plan and
   assert.deepEqual(plansWithoutDay({ ...know, mine: { [part('offered')]: '2026-12-17' } }, TODAY).map((one) => [one.title, one.offered]), [['Coffee with Kai', '2026-12-17']]);
   assert.equal(planOf('2026-11-20:coffee:An:odd:name')?.name, 'An:odd:name');
   assert.equal(planOf('nonsense'), null);
+});
+
+test('what I took off the list can come back, also later and beside three newer ones', () => {
+  const chats = Object.fromEntries(['Kai', 'Ada', 'Bo', 'Cy', 'Di'].map((name, i) => [name, [...AROUND, [`2026-11-1${i}`, 'them', "Let's have coffee sometime"], [`2026-11-1${i}`, 'me', 'Yes!'], ...AFTER] as Row[]]));
+  const know = lifeOf(chats);
+  const mark = (name: string, i: number, part: string) => ({ [mineKey.part('noday', `2026-11-1${i}:coffee:${name}`, part)]: 'yes' });
+  const names = (mine: Mine) => [plansWithoutDay({ ...know, mine }, TODAY).map(({ name }) => name), takenOff({ ...know, mine }, TODAY).map(({ name }) => name)];
+  assert.deepEqual(names({}), [['Di', 'Cy', 'Bo'], []]);
+  const off = { ...mark('Kai', 0, 'gone'), ...mark('Cy', 3, 'gone') };
+  assert.deepEqual(names(off), [['Di', 'Bo', 'Ada'], ['Cy', 'Kai']]);
+  // Kai is older than the three shown: put back by hand, his plan is there all the same
+  assert.deepEqual(names({ ...mark('Kai', 0, 'back'), ...mark('Cy', 3, 'gone') }), [['Di', 'Bo', 'Ada', 'Kai'], ['Cy']]);
+  // nobody I lost, and nobody I keep out of Today, waits in that fold either
+  assert.deepEqual(names({ ...off, [mineKey.personGone('Cy')]: 'yes', ...(Object.fromEntries(quietKept({}, 'Kai', true).filter(([, words]) => words)) as Mine) })[1], []);
 });
 
 test('three at most, the newest first, and one of a kind with a person', () => {

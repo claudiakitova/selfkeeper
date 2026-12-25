@@ -31,7 +31,7 @@ function writeToClaudia(): void {
 }
 
 export default function Settings() {
-  const { startAgain, source, usesPhotos, startWithSample, startWithPhotos, canReadPhotos, readAgain, look, changePrefs, locked } = useLife();
+  const { startAgain, source, usesPhotos, startWithSample, startMyOwn, ownLife, canReadPhotos, canAddFiles, readAgain, look, changePrefs, locked } = useLife();
   const [lockSaid, setLockSaid] = useState<string | null>(null);
   const setLock = async (on: boolean) => {
     if (on === locked) return;
@@ -41,10 +41,11 @@ export default function Settings() {
   };
   const sample = source === 'sample';
   const c = useColors();
+  const also = sample && ownLife ? 'My own life goes too, not only the made-up one. ' : '';
   const startOver = () =>
     Alert.alert(
       'Delete everything and start over?',
-      START_OVER,
+      also + START_OVER,
       [
         { text: 'Keep everything', style: 'cancel' },
         { text: 'Forget everything', style: 'destructive', onPress: () => void startAgain() },
@@ -117,12 +118,12 @@ export default function Settings() {
         </>
       ) : null}
 
-      {(sample && canReadPhotos) || !sample ? (
+      {!sample || canReadPhotos || canAddFiles || ownLife ? (
         <>
           <Section>Trying it out</Section>
           <Group>
-            {sample && canReadPhotos ? (
-              <Row icon="camera" tint="photo" title="My own life" detail="Leave the made-up life and read my photos" onPress={startWithPhotos} last />
+            {sample ? (
+              <Row icon={ownLife ? 'person' : 'camera'} tint="photo" title={ownLife ? 'Back to my own life' : 'Start with my own data'} detail={ownLife ? 'It is here as I left it' : 'Leave the made-up life and begin with my photos'} onPress={() => startMyOwn().then(() => router.navigate('/'))} last />
             ) : null}
             {!sample ? (
               <Row
@@ -150,7 +151,7 @@ export default function Settings() {
       <View style={{ gap: 10, marginTop: 28 }}>
         <Section>Start over</Section>
         <T kind="small" soft>
-          {START_OVER} What I typed can be saved as a file before that, under What&apos;s kept, and privacy. Selfkeeper asks me once more first.
+          {also}{START_OVER} What I typed can be saved as a file before that, under What&apos;s kept, and privacy. Selfkeeper asks me once more first.
         </T>
         <Pressable
           accessibilityRole="button"

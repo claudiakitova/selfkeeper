@@ -15,7 +15,7 @@ import {
 } from '../../../core/chores.ts';
 import { useChores } from '../../../ui/ahead/chores';
 import { DoneLine, HowOften, RemovedRow } from '../../../ui/ahead/parts';
-import { InPlace, OnlyMine, OpenRow, RemovedCard, RemoveIt, ShowAll, Small, upTo, useParts, useRemoved, useSpoken, Write } from '../../../ui/ahead/writing';
+import { InPlace, KeptLine, OnlyMine, OpenRow, RemovedCard, RemoveIt, ShowAll, Small, upTo, useParts, useRemoved, useSpoken, Write } from '../../../ui/ahead/writing';
 import { goTo } from '../../../ui/go';
 import { Button, Card, Group, Row, Screen, T } from '../../../ui/kit';
 import { newId, useLife } from '../../../ui/LifeContext';
@@ -43,6 +43,7 @@ export default function WaitingPage() {
   const [did, setDid] = useState<Record<string, Did>>({});
   const [kept, setKept] = useState<string | null>(null); // what I kept just now, after the help
   const [writes, setWrites] = useState(false);
+  const [fresh, setFresh] = useState<string | null>(null); // the words I kept just now, where they are no longer on the screen
   const [every, setEvery] = useState(false);
   const [everyDone, setEveryDone] = useState(false);
 
@@ -160,13 +161,17 @@ export default function WaitingPage() {
               const next = newId();
               put(next, [...adding(words, today), ...(risky ? [RISKY] : [])]);
               setKept(risky ? next : null);
+              setFresh(risky || list.length < 2 ? null : words);
               setOpen(risky ? null : next);
               setWrites(false);
             }}
           />
         </Card>
       ) : (
-        <Button title="Put another one on my list" icon="plus" kind="plain" onPress={() => setWrites(true)} />
+        <>
+          <KeptLine words={fresh} />
+          <Button title="Put another one on my list" icon="plus" kind="plain" onPress={() => (setFresh(null), setWrites(true))} />
+        </>
       )}
       {source === 'mine' && phone.can.reminders && !phone.on.reminders ? (
         <Group>
@@ -303,8 +308,8 @@ function ChoreCard({
             ))}
           </Choices>
           <Small>
-            <Button title="Take it off my list" kind="quiet" onPress={onOff} />
-            {onOut ? <RemoveIt what={one.text} onPress={onOut} /> : null}
+            {/* my own words are removed; what a reminder brought is only taken off, and stays in Reminders */}
+            {onOut ? <RemoveIt what={one.text} onPress={onOut} /> : <Button title="Take it off this list" kind="quiet" onPress={onOff} />}
             <Button title="Leave it here" kind="quiet" onPress={() => setNot(false)} />
           </Small>
         </>

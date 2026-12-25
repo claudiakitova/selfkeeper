@@ -9,7 +9,7 @@ import type { Ahead } from './coming.ts';
 import { addDays } from './dates.ts';
 import type { Life } from './life.ts';
 import type { Mine } from './mine.ts';
-import { openPlans, plansWithoutDay, saidWhen, type NoDay } from './noday.ts';
+import { openPlans, plansWithoutDay, saidWhen, takenOff, type NoDay } from './noday.ts';
 import type { OneThing } from './onething.ts';
 import { shortName } from './person.ts';
 import type { RawEvent } from './phone.ts';
@@ -47,6 +47,8 @@ export function noDayNow(read: Read): OneThing | null {
 }
 
 export const plansNow = (read: Read): NoDay[] => plansWithoutDay(read, read.today, read.now);
+/** What I took off that list, to put it back. */
+export const offNow = (read: Read): NoDay[] => takenOff(read, read.today, read.now);
 export const saidLine = (plan: Pick<NoDay, 'day'>, { today }: Pick<Read, 'today'>): string => `We said it on ${saidWhen(plan.day, today)}`;
 
 /** The other times I wrote first after a silence, and how many still wrote a year later. */

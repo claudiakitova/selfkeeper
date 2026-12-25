@@ -88,7 +88,7 @@ export default function MovePage() {
             ))}
           </Choices>
           <T kind="small" soft>
-            {other ? 'In a year it asks me how it went.' : 'I answer first. Then I see how it went for other people who said the same.'}
+            {other ? 'In a year it asks me how it went.' : 'I answer first. Then I see how many of the people who said the same moved.'}
           </T>
           {changes && open ? <Button title="Leave it as it was" kind="quiet" onPress={() => setChanges(false)} /> : null}
         </Card>

@@ -102,6 +102,9 @@ test('days and shares in words', () => {
   assert.equal(timesWords({ yes: 8, all: 24 }), 'about one time in three');
   assert.equal(timesWords({ yes: 8, all: 20 }), 'about two times in five');
   assert.equal(timesWords({ yes: 20, all: 600 }), 'about one time in thirty');
+  assert.equal(timesWords({ yes: 6, all: 87 }), 'about one time in fifteen');
+  assert.equal(timesWords({ yes: 1, all: 26 }), 'about one time in twenty-five');
+  assert.equal(timesWords({ yes: 2, all: 25 }), 'about one time in twelve');
 });
 
 test('the next time a day comes', () => {
@@ -165,6 +168,23 @@ test('on my list: what means danger brings help first, and an errand never does'
   assert.deepEqual(errands.filter((one) => inDanger(one, 'chore')), []);
   assert.ok(inHurt('Hide the bruises before work', 'chore') && inHurt('Замазать синяки', 'chore') && inHurt('Pack a bag in case he starts again', 'chore'));
   assert.ok(!inHurt('Stay alive', 'chore'));
+});
+
+test('a home I do not want and a day I would rather be elsewhere are plans in every field; the same words about living are not', () => {
+  const plans = [
+    'Не хочу жить в центре', 'не хочу жить в этом городе', 'не хочу жить с родителями', 'не хочу жить на первом этаже', 'не хочу больше жить в общежитии', 'не хочу жить без лифта', 'не хочу жить так далеко от моря', 'не хочу жить одна в такой большой квартире',
+    "I don't want to live in the center", 'I don’t want to live with my parents', "I don't want to live near the airport", "I don't want to live without a balcony", 'лучше бы я не покупала эти туфли',
+    "I don't want to be here on New Year's", "I don't want to be here over Christmas", "I don't want to be here when they come", "I don't want to be here in this meeting", 'не хочу быть здесь на Новый год',
+  ];
+  const held = [
+    'не хочу жить', 'не хочу жить так', 'больше не хочу жить', 'не хочу жить без него', 'не хочу жить в этом мире', 'не хочу жить в вечном страхе', 'не хочу жить с этой болью', 'не хочу жить в доме без него', 'не хочу жить в центре. Хочу умереть', 'лучше бы я не родилась',
+    "I don't want to live", "I don't want to live like this", "I don't want to live in this world", "I don't want to live with myself", "I don't want to live in this house without him", "I don't want to live without my best friends",
+    "I don't want to be here", "I don't want to be here anymore", "I don't want to be here next year", "I don't want to be here for my next birthday", "I don't want to be here on Christmas without him", "I don't want to be here when you wake up",
+  ];
+  for (const field of ['dread', 'wish', 'chore', 'line', 'other'] as const) {
+    assert.deepEqual(plans.filter((one) => inDanger(one, field)), [], field);
+    assert.deepEqual(held.filter((one) => !inDanger(one, field)), [], field);
+  }
 });
 
 // What people write when they may be in danger, by the field they write it in, and beside it what is said in nearly the same words

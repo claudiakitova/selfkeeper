@@ -1,17 +1,21 @@
 // What Me shows of what is ahead of me: one card at most, and the rows under it.
 //
-// The card, in this order: a clock that runs, what I dreaded and may look at again, the answer from a year ago, and else one small
-// thing for today. In a month I handle with care only the clock is left: nothing is asked and nothing is offered.
+// The card, in this order: a clock that runs, what I dreaded and may look at again, the answer from a year ago, a plan
+// these pages wrote whose day is over, and else one small thing for today. In a month I handle with care only the clock is left: nothing is asked and nothing is offered.
 //
 // Phone-only.
 
 import { dateIn, type Page, type RowKey } from './ahead-me.ts';
 import { inCare } from './chapters.ts';
-import { choreThings, runningChore, waitingLine, WAITING_INVITE, type Chore } from './chores.ts';
+import { choreThings, runningChore, startedOn, waitingLine, WAITING_INVITE, type Chore } from './chores.ts';
+import { addDays } from './dates.ts';
 import { askedToday, DREAD_INVITE, dreadInvite, dreadLine, type Dread } from './dread.ts';
+import type { Note } from './life.ts';
 import type { Mine } from './mine.ts';
 import { moveInvite, moveLine, moveToday, saidWords, type Move } from './move.ts';
 import { todaysThing, type OneThing } from './onething.ts';
+import { didItHappen, plannedFor } from './planned.ts';
+import { mayMention, namesGone } from './thisday.ts';
 import { wishesLine, WISHES_INVITE, type Wish } from './wishes.ts';
 
 /** `asks`: whose day it was asked is still to be kept, once the card was really seen. */
@@ -22,17 +26,20 @@ export type MeCard = {
   button: string;
   to: string;
   params?: Record<string, string>;
-  asks?: { kind: 'dread' | 'move'; id: string };
+  asks?: { kind: 'dread' | 'move' | 'planned'; id: string };
+  /** the plan it asks about, with a yes and a no in place of the button */
+  happened?: Note;
   /** there is another one to show instead */
   more?: boolean;
 };
 
-type Has = { dreads: Dread[]; moves: Move[]; chores: Chore[]; /** what waits for a word from me, and a plan with no day yet; null while they are looked for */ things: OneThing[] | null; mine: Mine; today: string };
+type Has = { dreads: Dread[]; moves: Move[]; chores: Chore[]; /** what waits for a word from me, and a plan with no day yet; null while they are looked for */ things: OneThing[] | null; /** my own notes: a plan of these pages whose day is over is asked about once */ notes?: readonly Note[]; mine: Mine; today: string };
 
 /** The one card, or null. What I dreaded doesn't stand here in my words: whoever sits next to me sees this page too. */
-export function meCard({ dreads, moves, chores, things, mine, today }: Has, skipped = 0): MeCard | null {
+export function meCard({ dreads, moves, chores, things, notes = [], mine, today }: Has, skipped = 0): MeCard | null {
   const clock = runningChore(chores);
-  if (clock?.plain) return { label: 'The clock is running', title: clock.text, detail: '', button: 'Open it', to: '/waiting', params: { id: clock.id } };
+  // one that was forgotten doesn't keep the card: its row says since when it runs
+  if (clock?.plain && startedOn(clock) >= addDays(today, -1)) return { label: 'The clock is running', title: clock.text, detail: '', button: 'Open it', to: '/waiting', params: { id: clock.id } };
   if (inCare(mine, today)) return null;
   const dread = askedToday(dreads, today);
   if (dread) {
@@ -51,15 +58,19 @@ export function meCard({ dreads, moves, chores, things, mine, today }: Has, skip
     return { label: 'A year has passed', title: 'Do I expect to move?', detail: `${saidWords(move, today)}.`, button: 'Say how it went', to: '/move', ...(move.asked === null ? { asks: { kind: 'move', id: move.id } } : {}) };
   }
   if (!things) return null; // a moment later, so that the card doesn't change under my finger
-  const all = [...things, ...choreThings(chores, today)];
-  const thing = todaysThing(all, today, skipped);
+  const all = [...things, ...choreThings(chores, today, things.length)];
+  const past = didItHappen(notes, mine, today, (words) => mayMention(mine, words) && !namesGone(mine, words));
+  if (past && skipped === 0) {
+    return { label: plannedFor(past, today), title: past.title, detail: 'Did it happen?', button: '', to: '', happened: past, asks: { kind: 'planned', id: past.id }, more: all.length > 0 };
+  }
+  const thing = todaysThing(all, today, past ? skipped - 1 : skipped);
   return thing ? { label: 'One thing for today', title: thing.title, detail: thing.detail, button: thing.button, to: thing.to, params: thing.params, more: all.length > 1 } : null;
 }
 
 /** The pages of mine with the line each has today, or what it offers when nothing is there, always in this order: a row is found
  * where it was yesterday. `places` are the ones I haven't decided about, in one line, or null. `half`: the pages where something of
  * mine is typed and not kept yet. */
-export function mePages({ dreads, wishes, moves, chores, places, born, today, half }: Omit<Has, 'things'> & { wishes: Wish[]; places: string | null; born: number | null; half?: ReadonlySet<RowKey> }): Page[] {
+export function mePages({ dreads, wishes, moves, chores, places, born, today, half }: Omit<Has, 'things' | 'notes'> & { wishes: Wish[]; places: string | null; born: number | null; half?: ReadonlySet<RowKey> }): Page[] {
   const pages: Page[] = [
     { key: 'wishes', title: 'Big things I want', short: 'big things I want', line: wishesLine(wishes), invite: WISHES_INVITE, calm: WISHES_INVITE, used: wishes.length > 0 },
     { key: 'dread', title: 'What am I dreading?', short: 'what I dread', line: dreadLine(dreads, today), invite: dreadInvite(dreads), calm: DREAD_INVITE, used: dreads.length > 0 },

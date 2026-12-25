@@ -12,15 +12,17 @@ import { useWindowDimensions, View } from 'react-native';
 import { namesOf, rowsOf, type RowKey } from '../../core/ahead-me.ts';
 import { inCare } from '../../core/chapters.ts';
 import { dreads } from '../../core/dread.ts';
+import type { Note } from '../../core/life.ts';
 import { meCard, mePages, type MeCard } from '../../core/me-ahead.ts';
 import { moves, myBirthYear } from '../../core/move.ts';
 import { wantedLine } from '../../core/wanted.ts';
 import { wishes } from '../../core/wishes.ts';
 import { goTo } from '../go';
 import { Button, Card, Group, Heading, Label, Row, T, type IconName } from '../kit';
-import { useLife } from '../LifeContext';
+import { newId, useLife } from '../LifeContext';
 import type { Hue } from '../theme';
 import { useChores } from './chores';
+import { DoneLine } from './parts';
 import { useWaitingThings } from './waiting';
 import { useWanted } from './wanted';
 import { useApart, useAway, useHalfWritten, useParts } from './writing';
@@ -38,7 +40,7 @@ export function AheadOfMe({ quiet, children }: { quiet: boolean; children?: Reac
 }
 
 function Ahead({ children }: { children: ReactNode }) {
-  const { mine, notes, today, life } = useLife();
+  const { mine, notes, today, life, saveNote, deleteNote } = useLife();
   const [apart, away] = [useApart(), useAway()];
   const half = useHalfWritten();
   const chores = useChores();
@@ -46,11 +48,15 @@ function Ahead({ children }: { children: ReactNode }) {
   const { places, said } = useWanted();
   const { put: putDread } = useParts('dread');
   const { put: putMove } = useParts('move');
+  const { put: putPlanned } = useParts('planned');
+  const [told, setTold] = useState<{ title: string; undo: () => void } | null>(null); // what I said about a plan just now
+  // the way back stays until I leave Me
+  useFocusEffect(useCallback(() => () => setTold(null), []));
   const [skipped, setSkipped] = useState(0);
   const [all, setAll] = useState(false);
 
   const mineNow = useMemo(() => ({ dreads: dreads(mine, today, apart), wishes: wishes(mine, today, apart, away), moves: moves(mine, today) }), [mine, today, apart, away]);
-  const card = meCard({ ...mineNow, chores, things, mine, today }, skipped);
+  const card = meCard({ ...mineNow, chores, things, notes, mine, today }, skipped);
   const pages = mePages({ ...mineNow, chores, places: places ? wantedLine(places, said) : null, born: myBirthYear(mine, notes), mine, today, half });
   const { rows, more } = rowsOf(pages, today, inCare(mine, today));
   // the places come a moment later: until then an empty page doesn't offer something it would take back
@@ -58,12 +64,27 @@ function Ahead({ children }: { children: ReactNode }) {
   const shown = all ? [...rows, ...more] : rows;
 
   const asked = ({ asks }: MeCard) => {
-    if (asks) (asks.kind === 'dread' ? putDread : putMove)(asks.id, [['asked', today]]);
+    if (asks) ({ dread: putDread, move: putMove, planned: putPlanned })[asks.kind](asks.id, [['asked', today]]);
+  };
+  // yes makes it a note of mine like any other; no takes it out
+  const answer = (plan: Note, yes: boolean) => {
+    const id = newId();
+    if (yes) saveNote({ ...plan, id });
+    deleteNote(plan.id);
+    setTold({
+      title: yes ? 'It’s in my story now.' : 'I took it out of my plans.',
+      undo: () => {
+        saveNote(plan);
+        if (yes) deleteNote(id);
+        setTold(null);
+      },
+    });
   };
 
   return (
     <>
-      {card ? (
+      {told ? <DoneLine title={told.title} onUndo={told.undo} /> : null}
+      {card && !told ? (
         <Seen onSeen={card.asks ? () => asked(card) : undefined}>
           <Card>
             <Label>{card.label}</Label>
@@ -73,7 +94,14 @@ function Ahead({ children }: { children: ReactNode }) {
                 {card.detail}
               </T>
             ) : null}
-            <Button title={card.button} kind="plain" onPress={() => goTo({ pathname: card.to, params: card.params } as Parameters<typeof goTo>[0])} />
+            {card.happened ? (
+              <>
+                <Button title="Yes, it did" kind="plain" onPress={() => answer(card.happened as Note, true)} />
+                <Button title="No, it didn’t" kind="plain" onPress={() => answer(card.happened as Note, false)} />
+              </>
+            ) : (
+              <Button title={card.button} kind="plain" onPress={() => goTo({ pathname: card.to, params: card.params } as Parameters<typeof goTo>[0])} />
+            )}
             {card.more ? <Button title="Show me something else" kind="quiet" onPress={() => setSkipped(skipped + 1)} /> : null}
           </Card>
         </Seen>

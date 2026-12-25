@@ -8,6 +8,7 @@ import {
   sinceWords, starting, stopping, takingOff, typedMinutes, underAnHour, underAnHourWords, waitedWords, waitingLine, type Chore,
 } from '../src/core/chores.ts';
 import { addDays } from '../src/core/dates.ts';
+import { todaysThing } from '../src/core/onething.ts';
 import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
 import type { WaitingReminder } from '../src/core/phone.ts';
 import { FileLife } from '../src/core/readers.ts';
@@ -154,10 +155,18 @@ test('the card on Me: only what has waited, two at most, another each day', () =
   const many = Array.from({ length: 40 }, (_, i): WaitingReminder => ({ id: `r${i}`, title: `Repair chair number ${i}`, since: '2026-10-01' }));
   const today = choreThings(read({}, many), TODAY).map(({ key }) => key);
   assert.equal(today.length, 2);
-  assert.notDeepEqual(choreThings(read({}, many, '2027-01-09'), '2027-01-09').map(({ key }) => key), today);
+  // on the card every one of them has its day, and none stands there two days in a row, however many there are and whatever else waits
+  for (const n of [2, 3, 4, 5, 6, 8]) for (const others of [0, 1, 2]) {
+    const else_ = Array.from({ length: others }, (_, i) => ({ key: `else${i}`, title: '', detail: '', button: '', to: '/' }));
+    const seen: string[] = [];
+    for (let i = 0, day = TODAY; i < n * 4; i += 1, day = addDays(day, 1)) seen.push(todaysThing([...else_, ...choreThings(read({}, many.slice(0, n), day), day, others)], day)!.key);
+    assert.equal(new Set(seen).size, n + others, `${n} chores, ${others} others: ${seen}`);
+    assert.ok(seen.every((key, i) => key !== seen[i - 1]), `${n} chores, ${others} others: ${seen}`);
+  }
   // what comes back today is first
   const back = put({}, 'r7', [['text', 'Repair chair number 7'], ['on', '2026-10-01'], ['from', 'reminders'], ['back', TODAY]]);
   assert.equal(choreThings(read(back, many), TODAY)[0].key, 'chore:r7');
+  assert.equal(todaysThing(choreThings(read(back, many), TODAY), TODAY)?.key, 'chore:r7');
 });
 
 test('what Ruth typed on her list is never the one thing for today, whoever typed it and however long it waits', () => {
@@ -182,7 +191,7 @@ test('the last time I did the same', () => {
   const mine = put(put({}, 'a', [...adding('Sew the button on the gray coat', '2026-01-01'), ['done', '2026-11-20'], ['minutes', '25']]), 'b', [...adding('Descale the kettle', '2024-01-01'), ['done', '2024-03-01'], ['minutes', '9']]);
   const all = (text: string) => read(put(mine, 'c', adding(text, TODAY)));
   const last = (text: string) => lastTime(all(text), all(text).find(({ id }) => id === 'c') as Chore, TODAY);
-  assert.equal(last('Sew a button on the coat'), 'The last time it took 25 minutes, in November.');
+  assert.equal(last('Sew a button on the coat'), 'Something like it took 25 minutes, in November.');
   assert.equal(last('Descale the kettle'), 'The last time it took 9 minutes, in March 2024.');
   assert.equal(last('Take the coat to the cleaner'), null);
   assert.equal(last('Paint the door'), null);

@@ -22,25 +22,29 @@ import { Choice, Choices, Section } from '../../../ui/me/parts';
 import { Loading } from '../../../ui/start';
 import { useColors } from '../../../ui/theme';
 
-type Found = { years: [year: string, dates: Sure[]][]; near: ReturnType<typeof countdown> };
-/** What is left of this year and all of the next one, and the nearest date of both. */
+type Found = { years: [year: string, dates: Sure[]][] };
+const FAR = 200; // days: a date further away than this isn't counted down to
+/** What is left of this year and all of the next one. */
 function find(known: KnownThen, born: string | null): Found {
   const now = Number(known.today.slice(0, 4));
   const quiet = (name: string) => parted(known.files, name, known.today);
   const years = [now, now + 1].map((year): [string, Sure[]] => [String(year), withoutParted(sureDates(known, `${year}-01-01`, `${year}-12-31`, born), known.life.people, quiet)]);
-  return { years, near: countdown(years.flatMap(([, dates]) => dates), known.today, true) };
+  return { years };
 }
 
 /** One year of it, with its lines: the first of the `wanted` that has any dates. A year with nothing left in it isn't offered:
  * in December that is this one, most of the time. */
-function pageOf(known: KnownThen, { years: all, near }: Found, wanted: (string | null | undefined)[]) {
+function pageOf(known: KnownThen, { years: all }: Found, wanted: (string | null | undefined)[]) {
   const years = all.filter(([, dates]) => dates.length).map(([year]) => year);
   const coming = yearComing(known.today);
   const year = [...wanted, coming].find((each) => !!each && years.includes(each)) ?? years[0] ?? coming;
   const dates = all.find(([each]) => each === year)?.[1] ?? [];
   const months = allMonths(dates, year, known.today);
+  // the nearest date of the year on the page: over 2028 it can't be a day of 2027
+  const first = countdown(dates, known.today, true);
+  const near = first && first.days <= FAR ? first : null;
   const empty = months.flatMap(({ month, dates: some }) => (month && !some.length ? [month] : []));
-  return { years, year, months, told: memories(known, dates, near?.date ?? null, empty) };
+  return { years, year, months, near, told: memories(known, dates, near?.date ?? null, empty) };
 }
 
 export default function MyYear() {
@@ -60,8 +64,7 @@ export default function MyYear() {
   const page = useMemo(() => (known && found ? pageOf(known, found, [chosen, asked]) : null), [known, found, chosen, asked]);
   const title = <Stack.Screen options={{ title: `My ${page?.year ?? yearComing(today)}` }} />;
   if (!known || !found || !page) return <>{title}<Loading /></>;
-  const { years, year, months, told } = page;
-  const { near } = found;
+  const { years, year, months, told, near } = page;
   const soon = near && (near.days === 0 ? 'Today' : near.days === 1 ? 'Tomorrow' : count(near.days, 'day'));
   const what = near && (near.days < 2 ? near.date.text : untilWords(near.date));
   // the name goes before what is there already, and the day after the year: birthdays.ts reads "Leo's birthday" as his

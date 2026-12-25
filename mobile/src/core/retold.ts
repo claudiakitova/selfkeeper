@@ -102,7 +102,7 @@ export const onlyHere = (story: Story, times: Pick<Times, 'hard'>, apart: Apart)
 // ---------- the words of a name ----------
 
 /** Words a name has around the thing itself: "the canoe story", «та ночь с каноэ». They are asked for only when there is nothing else. */
-const AROUND = new Set(words('story stories tale time times day night evening morning trip thing moment once summer winter weekend история истории рассказ случай раз день ночь вечер утро поездка лето зима момент помнишь remember'));
+const AROUND = new Set(words('story stories tale time times day night evening morning trip thing moment once summer winter weekend история истории рассказ случай раз день ночь вечер утро поездка лето зима момент помнишь remember very own наш наша наше наши нас нам нами мой моя мое мои свой своя свое свои тот та те этот эта эти самый самая самое самые'));
 /** For each word of a name that has to be there, its base forms: any of them will do. Empty when the name has no word to look for. */
 export function lookFor(name: string): string[][] {
   let own: string[][] = [];
@@ -116,6 +116,8 @@ export function lookFor(name: string): string[][] {
   if (!own.length) own = words(name).map((word) => [word]);
   // not the "s" of "Grandpa's"; and "keys" finds a key, which is too short for Ask to read as one word
   own = own.filter(([word]) => word.length > 1).map((some) => some.flatMap((word) => (/^[a-z]{3}$/.test(word) ? [word, `${word}s`] : /^[a-z]{3}s$/.test(word) ? [word, word.slice(0, 3)] : [word])));
+  // «с гусем» is the goose too: words.ts leaves that ending alone, as it is a verb's as well («едем»)
+  own = own.map((some) => [...new Set(some.flatMap((word) => (!/^[а-я]{3,}$/u.test(word) ? [word] : word.endsWith('ем') && word.length > 4 ? [word, word.slice(0, -2)] : [word, `${word}ем`])))]);
   const itself = own.filter(([word]) => !AROUND.has(word));
   return itself.length ? itself : own;
 }
@@ -257,7 +259,7 @@ export function timesWords({ days, often }: Times): string {
 }
 
 /** The same under a name on My story, where no heading says that it is a story. */
-export const rowWords = (times: Times): string => (times.days.length ? timesWords(times) : 'A story I named, not found yet');
+export const rowWords = (times: Times): string => (times.days.length ? `A story, ${timesWords(times).replace(/^./u, (one) => one.toLowerCase())}` : 'A story I named, not found yet');
 
 /** Whether a name has so many words of its own that few messages have them all. */
 export const manyWords = (name: string): boolean => lookFor(name).length > 2;

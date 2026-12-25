@@ -178,6 +178,7 @@ export function Write({
         placeholderTextColor={c.soft}
         multiline
         accessibilityLabel={label}
+        autoFocus={!!onClose /* I opened it to write */}
       />
       {help ? (
         <>
@@ -194,6 +195,11 @@ export function Write({
       {onClose ? <Button title={close} kind="quiet" onPress={onClose} /> : null}
     </View>
   );
+}
+
+/** Where I wrote it, once it is kept: the list it went to can be longer than the screen. */
+export function KeptLine({ words }: { words: string | null }) {
+  return words ? <T kind="small" soft>{`Kept: “${words.length > 80 ? `${words.slice(0, 77).trimEnd()}…` : words}”. It is in the list above.`}</T> : null;
 }
 
 /** A day still to come: today, tomorrow, the next days by their names, or a day and a month. `none` adds "I don't know yet". */

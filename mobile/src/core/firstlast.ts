@@ -9,7 +9,7 @@
 //
 // Phone-only.
 
-import { careHidden, outOfTouch, type Entry, type Marks } from './ask.ts';
+import { CARE_IS_IN, careHidden, outOfTouch, type Entry, type Marks } from './ask.ts';
 import { count, joined, thousands, when } from './dates.ts';
 import { kinOf } from './kin.ts';
 import { clip, type LeadLife, type Reply } from './lead.ts';
@@ -102,7 +102,7 @@ export function aboutFirstLast(question: string, life: LeadLife, marks: Marks, p
   const shown = (name: string) => name.replace(/ \(group\)$/u, '');
   const told = (say: string, lines: Entry[] = []): Reply => ({ kind: 'answer', say, from: 'chats', lines, rest: [], sure: true });
   const none = (why: string): Reply => ({ kind: 'unknown', why, rest: [], sure: true });
-  const inCare = () => none(russian ? 'Это относится ко времени, к которому я отношусь бережно. Оно в «Моей истории».' : 'That is from a time I handle with care. It is in My story.');
+  const inCare = () => none(CARE_IS_IN[russian ? 'ru' : 'en']);
   const entry = ({ day, by, text }: Line, chat: string): Entry => ({ day, kind: 'chat', text: `${by || (russian ? 'Я' : 'Me')}${chat.endsWith(' (group)') ? ` ${russian ? 'в' : 'in'} ${shown(chat)}` : ''}: ${quote(text)}` });
   /** "Leo wrote: “Hi” I answered: “Hello”" */
   const saidIn = ({ lines }: Moment) => lines.filter(({ text }) => text.trim()).map(({ by, text }, n) => (russian

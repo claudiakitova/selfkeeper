@@ -2,10 +2,11 @@
 // line that something is done, with Undo.
 
 import { useEffect, type ReactNode } from 'react';
-import { AccessibilityInfo, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
 
 import { dotsOf, type Often } from '../../core/often.ts';
-import { Button, Card, Row, T } from '../kit';
+import { Button, Card, T } from '../kit';
+import { useLargeText } from '../me/parts';
 import { useColors } from '../theme';
 
 /** A count as dots: the full ones are the cases where it came true. A screen reader hears the sentence beside it instead. */
@@ -68,16 +69,45 @@ export function DoneLine({ title, detail, onUndo }: { title: string; detail?: st
   );
 }
 
-/** What a row in a list becomes when I removed it: it stays in its place, where I tapped, with the way back, until I leave the page. */
-export function RemovedRow({ title = 'I removed it.', last, onUndo }: { title?: string; last?: boolean; onUndo: () => void }) {
+/** A row whose tap puts something back: its words, and beside them what the tap does. With large text that stands under them, or the
+ * words beside it break into pieces. */
+export function BackRow({ title, detail, back = 'Put it back', last, onPress }: { title: string; detail?: string; back?: string; last?: boolean; onPress: () => void }) {
   const c = useColors();
+  const large = useLargeText();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={[title, detail, back].filter(Boolean).join('. ')}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.row,
+        large ? { alignItems: 'stretch', gap: 6 } : { flexDirection: 'row', alignItems: 'center', gap: 12 },
+        { backgroundColor: pressed ? c.field : 'transparent', borderBottomColor: c.line, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth },
+      ]}
+    >
+      <View style={[large ? null : { flex: 1 }, { gap: 2 }]}>
+        <T>{title}</T>
+        {detail ? (
+          <T kind="small" soft>
+            {detail}
+          </T>
+        ) : null}
+      </View>
+      <T style={{ color: c.accent, fontWeight: '600' }}>{back}</T>
+    </Pressable>
+  );
+}
+
+/** What a row in a list becomes when I removed it: it stays in its place, where I tapped, with the way back, until I leave the page. */
+export function RemovedRow({ title = 'I removed it.', detail = UNDO_UNTIL, last, onUndo }: { title?: string; detail?: string; last?: boolean; onUndo: () => void }) {
   useSaid(title);
-  return <Row title={title} detail={UNDO_UNTIL} right={<T style={{ color: c.accent, fontWeight: '600' }}>Undo</T>} arrow={false} last={last} onPress={onUndo} />;
+  return <BackRow title={title} detail={detail} back="Undo" last={last} onPress={onUndo} />;
 }
 /** Under what I removed for good. */
 export const UNDO_UNTIL = 'I can undo this until I leave this page.';
 
 const styles = StyleSheet.create({
+  row: { minHeight: 44, paddingHorizontal: 16, paddingVertical: 12 },
   dots: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, maxWidth: 220 },
   dot: { width: 14, height: 14, borderRadius: 7, borderWidth: 1.5 },
   said: { borderRadius: 14, borderCurve: 'continuous', paddingHorizontal: 14, paddingVertical: 11 },

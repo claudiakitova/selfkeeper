@@ -36,6 +36,13 @@ const days = (times: Times) => times.days.map(({ day }) => day);
 const person = (name: string, group = false): Person => ({ name, first: '2019-01-01', last: '2026-12-01', messages: 90, mine: 40, busiest: '2024-01', group });
 const PEOPLE: Life['people'] = [person('Anna Berg'), person('Paul Reed'), person('Choir (group)', true)];
 
+test('a Russian name finds the story in any case, and "our" or "that very" is not looked for', () => {
+  const files = made({ said: [['2021-05-02', 'Anna Berg', '', 'опять этот гусь'], ['2022-06-03', 'Anna Berg', '', 'помнишь, как мы бежали за гусем?'], ['2023-07-04', 'Anna Berg', '', 'свадьба была в саду'], ['2024-08-05', 'Anna Berg', '', 'чемодан нашёлся']] });
+  for (const name of ['Гусь', 'История с гусем', 'Тот самый гусь', 'Наш гусь']) assert.equal(find(files, story(name)).days.length, 2, name);
+  assert.equal(find(files, story('Наша свадьба')).days.length, 1);
+  assert.equal(find(files, story('Тот самый чемодан')).days.length, 1);
+});
+
 test('every time the canoe was told, once per day, with who told it to whom', () => {
   const files = made({
     replies: [
@@ -203,7 +210,7 @@ test('an ordinary name whose days are hard stands only on its page too', () => {
 
 test('under a name on My story: how often it was told, or that it is a story', () => {
   assert.equal(rowWords(find(made({}), story('The canoe'))), 'A story I named, not found yet');
-  assert.equal(rowWords(find(made({ said: [['2021-05-02', 'Anna Berg', '', 'the canoe']] }), story('The canoe'))), 'Found once, on May 2, 2021');
+  assert.equal(rowWords(find(made({ said: [['2021-05-02', 'Anna Berg', '', 'the canoe']] }), story('The canoe'))), 'A story, found once, on May 2, 2021');
   assert.deepEqual(['The canoe', 'The night of the lost keys', 'When the canoe turned over near the island'].map(manyWords), [false, false, true]);
 });
 

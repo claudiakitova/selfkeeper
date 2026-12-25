@@ -59,7 +59,7 @@ export default function Silence() {
 function Nobody() {
   return (
     <>
-      <T>Nobody I wrote with has been silent for long.</T>
+      <T>There is nobody to suggest now.</T>
       <Button title="Add to my digital self" icon="download" onPress={() => goTo('/more')} />
     </>
   );
@@ -98,7 +98,7 @@ function Letter({ read, person }: { read: Read; person: Person }) {
   const words = typing.words.trim();
   const on = said(mine, key);
   const danger = useDanger(words || sent);
-  const help = danger ? <Help lang={langOf(words || sent)} hurt={hurtBy(words || sent)} now={urgent(words || sent)} /> : null;
+  const help = danger ? <Help writing lang={langOf(words || sent)} hurt={hurtBy(words || sent)} now={urgent(words || sent)} /> : null;
 
   const open = async () => {
     setFailed(false);

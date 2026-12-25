@@ -27,7 +27,7 @@ import { Bar, Fold } from '../../../ui/me/parts';
 import { useColors } from '../../../ui/theme';
 
 export default function More() {
-  const { checklist, life, source, usesPhotos, canAddFiles, canReadPhotos, startWithPhotos, addDownloads, importing, downloads, removeDownload, startWithDownloads, stops, mine, notes, homes, files, today, later, putOff, mark } =
+  const { checklist, life, source, usesPhotos, canAddFiles, canReadPhotos, startWithPhotos, addDownloads, importing, downloads, removeDownload, startMyOwn, ownLife, stops, mine, notes, homes, files, today, later, putOff, mark } =
     useLife();
   const c = useColors();
   const [result, setResult] = useState<{ n: number; adding: Adding | null }>({ n: 0, adding: null });
@@ -310,19 +310,18 @@ export default function More() {
         {sample ? (
           <>
             <T kind="small">
-              This is the made-up life, with everything added. My own starts with my photos, or with a file I downloaded. Irene stays
-              here to look at, under Me.
+              {`This is the made-up life, with everything added. ${ownLife ? 'My own is here as I left it.' : 'My own starts with my photos, or with a file I downloaded.'} Irene stays here to look at, in Settings.`}
             </T>
             {/* the one button that works here, so it's the one that stands out */}
             <Button
-              title="Start my own life"
-              icon={canReadPhotos ? 'camera' : undefined}
-              onPress={canReadPhotos ? startWithPhotos : startWithDownloads}
-              disabled={!canReadPhotos && !canAddFiles}
+              title={ownLife ? 'Back to my own life' : 'Start with my own data'}
+              icon={canReadPhotos && !ownLife ? 'camera' : undefined}
+              onPress={startMyOwn}
+              disabled={!canReadPhotos && !canAddFiles && !ownLife}
             />
-            {!canReadPhotos && !canAddFiles ? (
+            {!canReadPhotos && !canAddFiles && !ownLife ? (
               <T kind="tiny" soft>
-                Starting my own life works on a phone.
+                Starting with my own data works on a phone.
               </T>
             ) : null}
           </>

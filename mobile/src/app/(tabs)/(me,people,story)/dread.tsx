@@ -263,7 +263,7 @@ function Answer({ one, onAnswer }: { one: Dread; onAnswer?: () => void }) {
         <Write typing={`dread:${one.id}:line`} field="line" label="One line about it, if I like" placeholder="One line, if I like" saved={one.line ?? ''} button="Keep it" anyway="Keep it all the same" optional={!!one.line} once close="Leave it as it was" onClose={writes ? () => setWrites(false) : undefined} onKeep={line} />
       ) : (
         <T kind="small" soft>
-          I can leave this empty.
+          I don’t have to answer.
         </T>
       )}
       {one.how === WORSE && !still ? <Button title="I’m having a hard day" kind="plain" onPress={() => goTo('/hard')} /> : null}

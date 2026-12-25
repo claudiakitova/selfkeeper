@@ -197,7 +197,7 @@ test('before I call: the last thing we said and when, in sentences; both dates w
   // our last message is newer than my last answer: "last time" never claims more than the life has
   const older = beforeCall(anna, last, null);
   assert.equal(older.last, 'We last wrote on Aug 28, 2025.');
-  assert.equal(older.before, 'Before that, on Aug 21, 2025:');
+  assert.equal(older.before, 'From Aug 21, 2025:');
   assert.equal(older.theirs, 'Anna wrote: Coffee on Saturday?');
   assert.equal(card.before, null);
   const none = beforeCall(anna, null, null);
@@ -430,5 +430,5 @@ test('each exchange shows once on a page: the card, then their warm words, then 
 test("Daniel's card: the words shown are never taken for the last thing we wrote", () => {
   const daniel = who('Daniel Ross');
   const card = beforeCall(daniel, lastReplies(found, daniel)[0], null);
-  assert.deepEqual([card.last, card.before, card.theirs], ['We last wrote on Jun 25, 2024.', 'Before that, on Nov 16, 2023:', 'Daniel wrote: Lunch?']);
+  assert.deepEqual([card.last, card.before, card.theirs], ['We last wrote on Jun 25, 2024.', 'From Nov 16, 2023:', 'Daniel wrote: Lunch?']);
 });
