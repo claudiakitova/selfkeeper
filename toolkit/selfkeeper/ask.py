@@ -2063,7 +2063,7 @@ def answer(found, question, write=None, limit=30, note=None, today=None):
     now, with no search and no model. A question told inside another sentence ("Remind me when I met Leo") is read as
     the question itself (direct.py)."""
     if danger.danger(question):
-        return danger.help_text(in_russian(question), hurt=danger.hurt_by(question))
+        return danger.help_text(in_russian(question), hurt=danger.hurt_by(question), now=danger.urgent(question))
     question = direct.direct(question)
     say = SAY["ru" if in_russian(question) else "en"]
     said = summary(found, question, today)

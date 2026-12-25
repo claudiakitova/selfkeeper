@@ -12,7 +12,7 @@
 
 import { askedThen, asking, careHidden, inRussian, linesWith, monthNumber, stem, timesIn, words, type Answer, type Asking, type Entry, type Marks, type Time } from './ask.ts';
 import { myPeopleList } from './about.ts';
-import { danger, helpWords, hurtBy } from './danger.ts';
+import { danger, helpWords, hurtBy, urgent } from './danger.ts';
 import { caredBy, daysOf, touchesCare, type Dated } from './care.ts';
 import { addDays, when } from './dates.ts';
 import type { DayView } from './day.ts';
@@ -133,7 +133,7 @@ export type Reply =
   | { kind: 'unknown'; why: string; rest: Entry[]; tell?: string; sure?: true; /** nothing here is from the time asked, and it says so */ otherTime?: true; plan?: string; /** the first words of a note that would answer it next time */ begin?: string; noteOn?: string; more?: true; /** whose birthday isn't here: a name, or "me" */ birthdayOf?: string }
   /** words that may mean someone is in danger (danger.ts): how to reach a person now, and nothing beside it. `call` are
    * people I can call, a number I typed before one from my contacts; `near` are people I could write to when no one has one */
-  | { kind: 'help'; call: { name: string; number: string }[]; near: string[]; /** someone hurts me: nobody of mine is named, and the lines are for that */ hurt?: true }
+  | { kind: 'help'; call: { name: string; number: string }[]; near: string[]; /** someone hurts me: nobody of mine is named, and the lines are for that */ hurt?: true; /** it can't wait: the emergency numbers come first */ now?: true }
   /** a feeling or a name alone: one kind line (theirs, or a note of mine), and the people I could write to */
   | { kind: 'held'; quote: Quote | null; note: string | null; writeTo: string[]; open?: boolean; /** hard news I told: one kind sentence, and nothing brought up beside it */ say?: string; /** what my own past says to it, above the kind line (dark.ts) */ past?: string; /** the way to a person now stays near */ urgent?: true };
 
@@ -573,6 +573,9 @@ export function help(life: Pick<LeadLife, 'people' | 'mine' | 'months' | 'today'
   return { kind: 'help', call: call.slice(0, 3), near: call.length ? [] : names.slice(0, 2) };
 }
 
+/** The help for what I typed: who `help` names, and whether the emergency numbers come first. */
+export const helpWith = (given: string, life: LeadLife, marks: Marks): Extract<Reply, { kind: 'help' }> => ({ ...help(life, marks, hurtBy(given)), ...(urgent(given) ? { now: true as const } : {}) });
+
 /** Their words to me, the newest first: the warm ones (people.ts: theirWords), and when there are few, their latest others
  * too. `out` leaves out what is from a time in care. */
 export function wordsFrom(all: Pair[], name: string, limit = 3, out_: Hide = null): Quote[] {
@@ -948,7 +951,7 @@ function quotes(sentence: string, entry: Entry): boolean {
 /** What is answered with no search at all, or null: words that need a person now, my name, who I am, my age,
  * something I may have forgotten, a question about Selfkeeper itself, and a feeling, which is held. */
 export function leadAtOnce(given: string, life: LeadLife, marks: Marks): Reply | null {
-  if (danger(given) || aboutLiving(given) || asksForHelpNow(given)) return help(life, marks, hurtBy(given));
+  if (danger(given) || aboutLiving(given) || asksForHelpNow(given)) return helpWith(given, life, marks);
   const told = letGo(given, life.people, life.mine) ?? atOnce(given, life, marks, () => ownOf(life.found), phrase) ?? aboutTheApp(given, life.android, life.today) ?? (life.kept ? whatTheyHad(given, life.kept) : null);
   if (told) return told;
   if (feelsNow(given)) return heavyDay(given, life, marks);
@@ -1002,7 +1005,7 @@ function fits(q: Asking, look: Set<string>[], given: string, life: LeadLife): (e
  * 8. the closest line that isn't a count, when it's close enough; else "I don't know yet".
  */
 export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Reply {
-  if (danger(given) || aboutLiving(given)) return help(life, marks, hurtBy(given));
+  if (danger(given) || aboutLiving(given)) return helpWith(given, life, marks);
   if (a.kind === 'written') return { kind: 'written' };
   const russian = inRussian(given);
   const q = asking(life.found, given, life.today);

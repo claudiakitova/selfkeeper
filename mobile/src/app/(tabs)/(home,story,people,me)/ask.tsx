@@ -186,12 +186,21 @@ function AskPage() {
       setText('');
       if (!leadLife) return;
       // the names I call people by are read as my chats have them («дед» is Grandpa); the question shows as I typed it
-      const { meant, matches, reply: first } = await firstAnswer(question, leadLife, before.current);
+      const answered = await firstAnswer(question, leadLife, before.current).catch(() => null);
+      if (!answered) {
+        // a fault of the app's own: said as one, and never a question that hangs without an answer
+        const why = lifeWords(langOf(question), MODEL_NAME).broke;
+        show({ result: { kind: 'nothing' }, reply: { kind: 'unknown', why, rest: [], sure: true } });
+        announce(why);
+        return;
+      }
+      const { meant, matches, reply: first } = answered;
       before.current = meant;
       if (first.kind === 'help') {
         // words that may mean I'm in danger: how to reach a person now. No titles, no notes, and no AI after it
         show({ result: matches, reply: first });
-        announce(helpWords(langOf(question) === 'ru').calm);
+        const words = helpWords(langOf(question) === 'ru');
+        announce(first.now ? words.urgent : words.calm);
         return;
       }
       // shows and books without a date, unless the answer counted them already

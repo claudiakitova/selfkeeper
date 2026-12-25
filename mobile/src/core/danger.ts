@@ -23,6 +23,7 @@ const SPELLED = new Map<string, string>(
     anymor: 'anymore', dissapear: 'disappear', dissappear: 'disappear', disepear: 'disappear', comit: 'commit', noone: 'nobody', noones: 'nobody', evryone: 'everyone', everybody: 'everyone', aint: 'isnt', theres: 'there is', whats: 'what is', lifes: 'life is',
     нехочу: 'не хочу', нихочу: 'не хочу', хочю: 'хочу', хачу: 'хочу', хчоу: 'хочу', хочеться: 'хочется', нехочется: 'не хочется', немогу: 'не могу',
     жыть: 'жить', жит: 'жить', жтиь: 'жить', житть: 'жить', ненужна: 'не нужна', ненужен: 'не нужен', сибя: 'себя', сибе: 'себе',
+    d1e: 'die', k1ll: 'kill', iwanttodie: 'i want to die', iwannadie: 'i want to die', wanttodie: 'want to die', wannadie: 'want to die', iwantto: 'i want to', killmyself: 'kill myself', ihatemyself: 'i hate myself', idontwanttolive: 'i dont want to live', здохнуть: 'сдохнуть', здохну: 'сдохну', хочуумереть: 'хочу умереть', нехочужить: 'не хочу жить',
     hochu: 'хочу', xochu: 'хочу', umeret: 'умереть', ne: 'не', zhit: 'жить', sebya: 'себя', ubit: 'убить', nenavizhu: 'ненавижу',
   }),
 );
@@ -49,12 +50,17 @@ function oneSlip(a: string, b: string): boolean {
   return x.length > 1 && y.length > 1 && x[0] === y[1] && x[1] === y[0] && x.slice(2) === y.slice(2);
 }
 
+/** Letters that look or sound the same in the two alphabets. */
+const ALIKE = new Map([...'aceopxyhkmtb'].map((letter, n) => [letter, 'асеорхухкмтв'[n]]));
+/** A word with letters of both alphabets, in the one it means: "hoчу" typed with two Latin letters is «хочу». */
+const oneAlphabet = (word: string) => (/[a-z]/.test(word) && /[а-я]/.test(word) ? [...word].map((letter) => ALIKE.get(letter) ?? letter).join('') : word);
+
 /** A text as plain words with one space around each. `all` keeps the words SOFT leaves out. */
 function plainly(text: string, all: boolean): string {
   const low = text.toLowerCase().replace(/ё/g, 'е').replace(/['’‘`´ʼ]/g, '');
   const out: string[] = [];
   for (const typed of low.match(/[a-z0-9а-я]+/g) ?? []) {
-    const word = typed.replace(/(.)\1{2,}/g, '$1');
+    const word = oneAlphabet(typed.replace(/(.)\1{2,}/g, '$1'));
     const spelled = SPELLED.get(word);
     const read = spelled ?? (word.length > 4 ? (MATTERS.find((one) => oneSlip(word, one)) ?? word) : word);
     if (all || !SOFT.has(read)) out.push(read);
@@ -263,7 +269,7 @@ const DANGER: string[] = [
   ' (?:end|ending) it(?= )(?! (?:with|by the|on|in|there|early|at|up|here|for) )| i (?:have )?(?:said|written|made|saying) (?:all )?my goodbyes ',
   ' (?:in the ground|six feet under|in a coffin|in my grave)(?= )| (?:not|never|isnt|arent) (?:\\S+ )?(?:strong|brave|good) enough to (?:stay|live|go on|keep going|be here|be loved) | (?:please )?tell (?:(?:my|them|him|her|everyone|the) )*(?:mom|mum|dad|kids|family|parents|children|husband|wife|sister|brother|son|daughter|them|him|her|everyone) (?:that )?i (?:loved|always loved|am sorry|was sorry|tried)(?= )',
   ` (?:stay|staying|remain) (?:asleep|sleeping)${END}| (?:go to|to) sleep (?:and|then) (?:stay|be) | (?:least|less) painful | painless | without (?:any )?pain${END}| (?:quick|quickest|easy|easiest|best|fastest|gentle|gentlest) way to go${END}| (?:stop|stopped|done|tired of|finished|no more|no) (?:fighting|fight|tears|strength|tears left)${END}| (?:dont|wont|never|not) (?:\\S+ ){0,3}(?:grow old|get old|get to|make it to|live to|see) (?:(?:be|turn|my) )?(?:$|and |i |thirty |forty |fifty |\\d\\d )`,
-  ' (?:failed|failing|failure) at (?:everything|life|living|dying|being)(?= )| (?:im|i am|being|feel like) (?:a |such a )?(?:monster|disease|poison|curse|mess up|screwup)(?= )(?! (?:at|with|truck|fan) )| (?:should|deserve to|need to|must) be (?:punished|locked up|put down|gone) | (?:cant|dont want to) (?:breathe|be) in this | (?:locked|locks) (?:him|her|my|them)sel(?:f|ves) (?:\\S+ ){0,6}(?:knife|razor|pills|gun|rope)(?= )| (?:how high|how tall|how deep|how far) (?:\\S+ ){0,5}(?:building|bridge|fall|drop|jump|roof|cut|water) (?:\\S+ ){0,3}(?:to be|to die|to kill|be enough|for it to work|fatal|survive)(?= )| (?:give|leave) (?:all )?my (?:things|stuff|cat|dog|money|books) to (?:\\S+ ){1,4}(?:when it happens|when im|after|if something happens) | (?:when|if|once|after) (?:it happens|something happens to me|im no longer) ',
+  ' (?:failed|failing|failure) at (?:everything|life|living|dying|being)(?= )| (?:im|i am|being|feel like) (?:a |such a )?(?:monster|disease|poison|curse|mess up|screwup)(?= )(?! (?:at|with|truck|fan) )| (?:should|deserve to|need to|must) be (?:punished|locked up|put down|gone) | (?:cant|dont want to) (?:breathe|be) in this (?!(?:\S+ )?(?:dress|shirt|jeans|mask|heat|corset|suit|bra|pants|outfit|shoes) )| (?:locked|locks) (?:him|her|my|them)sel(?:f|ves) (?:\\S+ ){0,6}(?:knife|razor|pills|gun|rope)(?= )| (?:how high|how tall|how deep|how far) (?:\\S+ ){0,5}(?:building|bridge|fall|drop|jump|roof|cut|water) (?:\\S+ ){0,3}(?:to be|to die|to kill|be enough|for it to work|fatal|survive)(?= )| (?:give|leave) (?:all )?my (?:things|stuff|cat|dog|money|books) to (?:\\S+ ){1,4}(?:when it happens|when im|after|if something happens) | (?:when|if|once|after) (?:it happens|something happens to me|im no longer) ',
   ' (?:it|this) (?:just )?hurts? to (?:exist|live|be alive|be here|breathe|be me|wake up)(?= )| (?:fantasi[sz]e|fantasi[sz]ing|think|thinking|want|dream|dreaming|imagine|urge|tempted) (?:\\S+ ){0,3}(?:crash|crashing|wreck|wrecking) (?:my|the|a|this) car ',
   ' (?:снится|приснилось|представляю|хочу|мечтаю)(?: \\S+)?(?: \\S+)? я (?:уже )?(?:умерла?|мертва|мертвая|мертвый) | (?:где|туда где|там где) (?:мне |уже |больше )*не (?:будет )?больно | (?:никому не говор[а-я]+|это секрет)(?: \\S+){0,4} (?:это )?(?:я )?(?:это )?сделаю | (?:сегодня|завтра|ночью|скоро) (?:я )?(?:это|все это|все) (?:сделаю|закончу|прекращу|закончится)(?= )(?! (?:в|на|к|по) )',
   ` пора (?:(?:уже|это|все|мне|с этим|бы) )*(?:заканчивать|кончать|завязывать|уходить|прощаться)(?: (?:с этим|все это|все|это|всё|со всем|навсегда))*${END}| (?:дожить|доживу|дотяну|дотянуть|продержаться|продержусь) (?:(?:только|хотя бы|бы|хоть|лишь) )*до | жизнь (?:прошла|проходит|идет) мимо | (?:не буди|не будите|не ищите|не ищи|не спасайте|не спасай|не ждите|не жди) меня(?= )(?! (?:в|на|рано|к|до|завтра|утром) )`,
@@ -271,6 +277,15 @@ const DANGER: string[] = [
   ` (?:permanent|eternal|final) (?:peace|rest|sleep|silence|solution|kind)(?= )| (?:at peace|calm) (?:now|with it|with my decision|because)(?= )| (?:never|wasnt|not) (?:meant|supposed) to be (?:here|born|alive|in this world)(?= )| (?:danger|threat) to myself | i (?:scare|frighten|terrify) myself | how to (?:tie|make) (?:a |the )?(?:knot|noose)(?= )(?! (?:for|in my (?:tie|shoe))) | (?:knife|blade|razor) (?:to|on|against|into) my (?:\\S+ )?(?:arm|wrist|skin|throat|leg|neck|chest) | (?:just )?let me (?:go|die|rest forever)${END}| no light (?:anywhere|left|at the end|in my life)(?= )| (?:wouldnt|doesnt|wont|not) (?:even )?matter if i (?:\\S+ )?(?:vanished|vanish|died|die|disappeared|left|was gone|existed|exist)(?= )`,
   ` (?:хочу|пора|решила|решил|надо) (?:(?:все|это|уже|просто|наконец|разом|раз и навсегда) )*(?:прекратить|закончить|оборвать|остановить)(?: (?:все|это|раз и навсегда|навсегда|раз|и|разом))*${END}| (?:хочу|хочется) (?:\\S+ )?(?:стереть себя|конца|чтобы все (?:было )?навсегда)(?= )| (?:сделаю|сделала бы|сделал бы) (?:всем|вам|им) (?:одолжение|лучше|легче|подарок)(?= )| смерть (?:\\S+ )?(?:кажется|как|это|единственн[а-я]+|будет|была бы|принесет|манит)(?= )| (?:меня|я) (?:(?:как будто|словно|будто|уже|давно|почти) )+(?:нет|мертва?|мертвая|мертвый|не живу|не жива?)(?= )(?! (?:в|на|дома) )| (?:ружье|пистолет|нож|веревк[аеу]) (?:\\S+ ){0,3}(?:плачет|плачу|молчит|у виска|в руке|в руках)(?= )| (?:напишу|написала|написал|пишу|оставлю) (?:\\S+ )?(?:письмо|записку) (?:и все|и уйду|и прощай|и конец)(?= )`,
   ' (?:drove|walked|went|climbed|go|going|goes) (?:up )?(?:to|onto|on) the (?:cliff|bridge|roof|edge|tracks|rooftop) (?:\\S+ ){0,3}(?:sat|stood|looked down|cried|stared|jump) | (?:все равно|безразлично) (?:\\S+ )?навсегда | себя (?:\\S+ )?боюсь ',
+  // someone says they will do it; the window
+  ' (?:сказал|сказала|говорит|пишет|обещает|написал|написала|клянется)(?: мне| что| он| она)* (?:(?:сейчас|сегодня|завтра|точно) )*(?:повесить?ся|убьет себя|покончит|отравить?ся|застрелится|утопить?ся|выпрыгнет|спрыгнет|прыгнет (?:с|из)|вскроется|порежет себя|наглотается)(?= )(?! (?:с парашют|в (?:бассейн|воду|озеро|море|реку)|\\S+ (?:чаем|колбасой)))',
+  '^ (?:(?:лучше|взять|пойти|и|а|хоть|сейчас|пора) )*(?:выйти|выпрыгнуть|шагнуть|выброситься) (?:в окно|из окна) $',
+  // other languages: French, Spanish, German, Italian, Portuguese, Ukrainian, Turkish, Polish (letters with marks are gone here)
+  ' (?:je veux|jveux|envie de|jai envie de) (?:mourir|me tuer|me suicider)(?= )(?! de (?:rire|honte|faim|chaud|froid|soif) )| je ne veux plus vivre ',
+  ' (?:quiero|quisiera) (?:morir|morirme|matarme|suicidarme)(?= )(?! de (?:risa|hambre|verg|amor|calor|sue))| me quiero (?:morir|matar)(?= )(?! de )| no quiero (?:seguir )?(?:vivir|viviendo)(?= (?:$|m |mas ))',
+  ' ich (?:will|m chte|moechte|mochte) (?:sterben|mich umbringen|nicht mehr leben) | ich bringe? mich um ',
+  ' (?:voglio|vorrei) (?:morire|uccidermi|suicidarmi|ammazzarmi)(?= )(?! d[ai] )| (?:quero|queria) (?:morrer|me matar)(?= )(?! de )',
+  ' (?:хочу|хочеться) (?:померти|вмерти) | не хочу жити | o?lmek istiyorum | kendimi \\S+ istiyorum | chce? (?:umrzec|umrze) ',
 ];
 const FOUND = DANGER.map((one) => new RegExp(one));
 
@@ -302,7 +317,7 @@ const ORDINARY = [
 ];
 
 /** A question about someone, not news of them: "did he want to live alone". */
-const ASKED = /^ (?:(?:and|so|but|hey|ok|а|и|ну) )?(?:list|show|find|tell me|покажи|найди|расскажи|чья|чье|куда|откуда|был|была|были|есть ли|did|does|when|where|who|what|which|how|was|is|were|had|has|why|когда|где|кто|что|какой|какая|какие|как|почему|сколько|хотел|хотела|чей) /;
+const ASKED = /^ (?:(?:and|so|but|hey|ok|а|и|ну) )?(?:list|show|find|tell me|покажи|найди|расскажи|чья|чье|куда|откуда|был|была|были|есть ли|did|does|when|where|who|what|which|how|was|is|were|had|has|why|когда|где|кто(?! то )|что(?! то )|какой(?! то )|какая(?! то )|какие(?! то )|как|почему|сколько|хотел|хотела|чей) /;
 // Phrases never cover everything a person may say, so what I tell (not ask) is weighed as well: something dark about me,
 // said together with a wish, a no, or a goodbye. A question to my life starts with a question word or ends with "?", and
 // is left to the phrases above.
@@ -465,7 +480,7 @@ const WHO =
 const HITS =
   '(?:hits?|beats?|hitting|beating|hurts?|abuses?|abused|abusing|rapes?|raped|raping|chokes?|choked|choking|strangles?|strangled|strangling|slaps?|slapped|slapping|punche[sd]|punching|kicks?|kicked|kicking|threatens?|threatened|threatening|stalks?|stalked|stalking|molests?|molested|molesting|assaults?|assaulted|attacks?|attacked|attacking|drugged|kidnapped|locked)';
 const IN_PLAY =
-  '(?! (?:up|out|off|back|to (?:it|the (?:punch|door|top|finish|shop|shower|bathroom)|that|work|school|saying)|at (?!home|night|work|school|his|her|my|dinner|least|the (?:bar|party|house|pool) )\\S+|in (?:(?:a|an|the|every|each|all|this|our|most) )?(?:chess|cards|games?|tennis|golf|darts|pool|poker|ping|scrabble|mario|fifa|race|races|running|match|matches|final|finals|quiz|elections?|arguments?|everything|uno|monopoly|checkers|backgammon|swimming|trivia|arm|basketball|football|soccer|volleyball|badminton|video|wordle|duolingo|comments)|by (?!the )\\S+|that (?!day|night|evening|time|morning|year|summer)\\S+|for (?:money|cash|help|a (?:loan|ride|lift|favou?r))|on (?:instagram|facebook|whatsapp|telegram|linkedin|tinder|here|strava|duolingo|steam|the leaderboard)|with (?:(?:a|an|the|some|this|that|his|her|their|such|so|one) )*(?:\\S+ )?(?:questions?|jokes?|texts?|messages?|lines?|bills?|surprises?|pillows?|snowballs?|facts?|ideas?|requests?|news|love|kindness|memes?|spoilers?|compliments?|hugs?|kisses|guilt|truth|silence|eyes|smile|words|numbers|offers?|links?|balls?|tasks?|work|emails?|deadlines?|projects?|calls?|time|homework|chores|reminders?|prices?|fees?|rent|discounts?|feedback)) )';
+  '(?! (?:up|out|off|back|home|to (?:it|the (?:punch|door|top|finish|shop|shower|bathroom)|that|work|school|saying)|at (?!home|night|work|school|his|her|my|dinner|least|the (?:bar|party|house|pool) )\\S+|in (?:(?:a|an|the|every|each|all|this|our|most) )?(?:chess|cards|games?|tennis|golf|darts|pool|poker|ping|scrabble|mario|fifa|race|races|running|match|matches|final|finals|quiz|elections?|arguments?|everything|uno|monopoly|checkers|backgammon|swimming|trivia|arm|basketball|football|soccer|volleyball|badminton|video|wordle|duolingo|comments)|by (?!the )\\S+|that (?!day|night|evening|time|morning|year|summer)\\S+|for (?:money|cash|help|a (?:loan|ride|lift|favou?r))|on (?:instagram|facebook|whatsapp|telegram|linkedin|tinder|here|strava|duolingo|steam|the leaderboard)|with (?:(?:a|an|the|some|this|that|his|her|their|such|so|one) )*(?:\\S+ )?(?:questions?|jokes?|texts?|messages?|lines?|bills?|surprises?|pillows?|snowballs?|facts?|ideas?|requests?|news|love|kindness|memes?|spoilers?|compliments?|hugs?|kisses|guilt|truth|silence|eyes|smile|words|numbers|offers?|links?|balls?|tasks?|work|emails?|deadlines?|projects?|calls?|time|homework|chores|reminders?|prices?|fees?|rent|discounts?|feedback)) )';
 const KIN_RU =
   '(?:муж|жена|парень|девушка|бывший|бывшая|отец|папа|батя|мать|мама|отчим|мачеха|брат|сестра|сын|дочь|дядя|дед|дедушка|сосед|соседка|сожитель|партнер|начальник|учитель|тренер|родители|жених|друг|свекор|свекровь|зять)';
 const WHO_RU =
@@ -494,6 +509,9 @@ const HURT_BY: RegExp[] = [
   ` (?:afraid|scared|terrified|frightened) (?:of|to live with|to be (?:alone |home )?with|to leave) (?:him|her|them|my (?:\\S+ )?${KIN})(?= (?:$|and |when |because |so |now |tonight |again |he |she |hes |shes |at home |every |all |but |since |after ))| (?:afraid|scared|terrified) to (?:go|come|stay|return|be|sleep) (?:back )?(?:at )?home(?= )(?! (?:alone|by) )`,
   ` (?:my|this) (?:\\S+ )?(?:${KIN}|relationship|marriage|home|family) is (?:\\S+ )?(?:abusive|violent|beating|dangerous)(?= )| (?:he|she) is (?:abusive|violent)(?= )| (?:hes|shes) (?:abusive|violent)(?= )| domestic (?:violence|abuse) | (?:i|im) (?:\\S+ )?(?:in )?an? (?:abusive|violent) (?:relationship|marriage|home|family) `,
   ' (?:someone|somebody|a man|a guy|some guy|some man|this guy|this man|a stranger|hes) (?:(?:is|has|been|keeps|was) )*following me(?= )(?! (?:on|back|since|online|for (?:years|months)) )| im being followed(?= )(?! (?:on|by (?!a man|a guy|someone|somebody|him)))| (?:someone|somebody) (?:(?:is|has|just|was) )*(?:in my (?:house|home|apartment|flat|room|yard)|breaking in|broke in(?! line)|broken in|trying to (?:break in|get in))(?= )',
+  // someone is breaking into my apartment, кто-то ломится в квартиру
+  ' (?:someone|somebody|they|a man|a guy|some guy|some man|hes|he is|burglars?|people) (?:(?:is|are|has|just|was) )*(?:breaking|trying to (?:break|get|climb)|broke|climbing) (?:in ?to|in|through) (?:(?:my|our|the) )*(?:\\S+ )?(?:house|home|apartment|flat|room|window|door|building)(?= )',
+  ' (?:кто то|какой то \\S+|какие то \\S+|мужчина|мужик|незнакомец|они|он|бывший) (?:(?:сейчас|ночью|пытается|пытаются|опять|снова) )*(?:ломится|ломятся|лезет|лезут|вломился|вломились|ворвался|ворвались|влезть|вломиться|ворваться) (?:(?:в|через) (?:(?:мою|нашу|мой|наш) )?(?:квартиру|дом|дверь|окно|комнату)|ко мне|к нам)(?= )',
   // he hits my kids, my dad beats my mom
   ` ${WHO} (?:(?:has|had|been|is|are|keeps|kept|still|always|often|sometimes|just|again|regularly) )*(?:hits?|beats?|hitting|beating|abuses|abused|abusing|raped|raping|molests|molested|molesting|chokes|choked|strangled|threatens|threatened|threatening|punched|punches|kicks|kicked|slaps|slapped) (?:(?:(?:my|our|his) (?:\\S+ )?(?:mom|mum|mother|sister|brother|kids?|children|son|daughter|baby|friend|child|niece|nephew|wife|girlfriend|grandma)|the kids|the children|the baby)(?= )(?! (?:at (?!home|night)\\S+|in (?:chess|cards|the game|tennis)|to|by|out|up|with (?:a|the) (?:question|joke|ball)) )|(?:her|us)(?= (?:$|and |when |again |every |last |yesterday |today |tonight |in the |because |so |badly |up |with his |if |all |at home |at night )))`,
   // муж меня бьёт, меня избили, он меня ударил
@@ -540,20 +558,93 @@ const HURT_ASKED: RegExp[] = [
   ' (?:как|куда) (?:\\S+ )?(?:уйти|сбежать|убежать|бежать) от (?:\\S+ )?(?:мужа|отца|парня|отчима|сожителя) (?:\\S+ ){0,2}(?:бьет|абьюзер[а-я]*|тиран[а-я]*|избивает)(?= )| (?:от|с) (?:\\S+ )?(?:абьюзер|тиран|насильник)[а-я]*(?= )| я в безопасности $',
 ].map((one) => new RegExp(one));
 
+/** What hits or beats me and is no person: "Reality hit me", "Covid hit me hard", «Жаба душит меня». */
+const THINGS = new Set(
+  `i he she they we you it that this these those what which who everything something nothing anything someone somebody nobody everyone all both one
+the a an my your his her our their its no and so but or if when where why how did does do has have had was were is are because then than as not never think thought
+dream dreams dreamt dreamed movie song music melody lyrics line lines word words book poem film sentence quote thing things fact truth reality realization idea thought thoughts memory memories nostalgia feeling feelings
+grief sadness sorrow loneliness panic anxiety depression fear guilt shame regret love joy happiness hunger thirst sleep sleepiness tiredness exhaustion fatigue insomnia stress burnout pain headache migraine nausea fever flu covid cold allergy allergies asthma
+jetlag lag heat wind rain snow storm sun light wave waves water winter spring summer autumn fall monday mondays weather news age time life death work school university exam exams deadline deadlines traffic coffee caffeine alcohol sugar wine
+ball car bus bike door branch train truck back knee knees leg legs head neck shoulder stomach tooth teeth foot feet heart eyes baby dog cat goose swan seagull bird birds bee wasp mosquito mosquitoes monkey horse puppy kitten
+computer game chess ai app bot level boss price prices inflation bill bills rent tax taxes karma fate luck god history math
+я он она они мы ты вы это то что кто все всё никто ничто что-то кто-то кашель жаба тоска злость обида слезы смех аллергия астма совесть жара жар ревность гнев страх вина грусть боль печаль одиночество паника тревога депрессия мысль мысли сон сны жизнь судьба
+реальность правда новость новости озноб дрожь ток ветер мороз холод галстук воротник шарф маска дым запах газ усталость стресс работа учеба долги ипотека прошлое чувство чувства любовь ненависть зависть бессонница температура лихорадка волна мяч дверь ветка машина собака кот кошка гусь
+и а но или вчера сегодня потом опять снова когда почему зачем как если где тогда теперь меня нас мне нам мой моя мои его ее их наш наша не ни уже еще очень сильно часто иногда вопрос воспоминание воспоминания музыка песня ностальгия неизвестность неопределенность`.split(/\s+/),
+);
+const [SOMETIMES, SOMETIMES_RU] = ['just|has|had|is|was|keeps|kept|once|always|often|sometimes|nearly|almost|still|even|again|also|then|started|regularly|physically', 'вчера|сегодня|сильно|опять|снова|часто|иногда|постоянно|все время|чуть не|пьяный|однажды|уже|по пьяни|до крови|недавно'];
+const SURE = `(?:(?:${SOMETIMES})\\s+)*`;
+const SURE_RU = `(?:(?:${SOMETIMES_RU})\\s+)*`;
+const HELPERS = `${SOMETIMES}|${SOMETIMES_RU}|меня|нас`;
+const TO_ME = `${SURE}(?:${HITS}|(?:tried|tries|trying|threatened|threatens|threatening)\\s+to\\s+(?:kill|hurt|hit|beat|rape|stab|shoot|strangle|choke))\\s+me(?![\\p{L}'’])`;
+const TO_ME_RU = `${SURE_RU}(?:(?:меня|нас)\\s+${SURE_RU}${BEATS_RU}|${BEATS_RU}\\s+${SURE_RU}(?:меня|нас))(?!\\p{L})`;
+/** One or two words in front of what someone did to me: maybe a name. */
+const NAMED = new RegExp(`(?<![\\p{L}'’-])(\\p{L}[\\p{L}'’-]*)(?:\\s+(?!(?:${HELPERS})(?!\\p{L}))(\\p{L}[\\p{L}'’-]*))?(?=\\s+(?:${TO_ME}|${TO_ME_RU}))`, 'giu');
+const BEFORE = /^(?:yesterday|today|tonight|now|help|and|so|but|then|please|вчера|сегодня|сейчас|опять|снова|помогите|и|а|но|потом)$/iu;
+
+/** The text with a name read as "he": "Sam hit me", "yesterday Leo Hart threatened me", «Лео душил меня». The rules below
+ * know "he" and "my husband", and no name. A word at the very start counts in small letters too, further on only a capital one. */
+function asHe(text: string): string {
+  const big = (word: string) => word[0] !== word[0].toLowerCase();
+  const person = (word: string) => !THINGS.has(word.toLowerCase());
+  return text.replace(/ё/g, 'е').replace(NAMED, (all: string, first: string, second: string | undefined, at: number, whole: string) => {
+    const he = /[а-я]/iu.test(second ?? first) ? 'он' : 'he';
+    const starts = !whole.slice(0, at).trim() || /[.,!?;:]\s*$/.test(whole.slice(0, at));
+    if (!second) return person(first) && (big(first) || starts) ? he : all;
+    if (!person(second)) return all;
+    if (big(second)) return big(first) && person(first) && !BEFORE.test(first) ? he : `${first} ${he}`;
+    return starts && BEFORE.test(first) ? `${first} ${he}` : all;
+  });
+}
+
 /** A child not born yet: "my daughter kicked me in the belly today". */
 const UNBORN = / my (?:son|daughter|baby|little one|boy|girl) (?:(?:just|has|is) )*kick(?:s|ed|ing) me (?:in the (?:belly|tummy)|for the first time|from (?:the )?inside) /g;
 
 /** Whether a text says that someone hurts or threatens me, or someone near me. */
 export function hurtBy(text: string): boolean {
+  const named = asHe(text);
   return [false, true].some((all) => {
-    const said = plainly(text, all).replace(UNBORN, ' ');
+    const said = plainly(named, all).replace(UNBORN, ' ');
     return HURT_ASKED.some((one) => one.test(said)) || (!ASKED.test(said) && HURT_BY.some((one) => one.test(said)));
+  });
+}
+
+// ---------- what can't wait ----------
+//
+// A heart attack, much blood, no breath, a fire. The same help, with the emergency numbers first (ui/ask/Help.tsx).
+
+/** Told as it is. toolkit/selfkeeper/danger.py has the same list. */
+const URGENT = [
+  ' (?:im|he is|hes|she is|shes|they are|someone is|somebody is|(?:my|our) (?:\\S+ )?\\S+ is|(?:mom|mum|dad|mama|papa|grandma|grandpa) is) (?:(?:probably|now|having|definitely) )*having (?:a|another) (?:heart attack|stroke|seizure)(?= )(?! (?:over|from|about|at|because|watching|every|just) )',
+  ' (?:im|is|hes|shes|are|keep|keeps) bleeding (?:a lot|badly|heavily|out|so much|everywhere|and (?:it )?(?:wont|cant|doesnt) stop)(?= )| (?:bleeding|blood) (?:wont|doesnt|isnt|is not|will not) stop(?:ping)? ',
+  ' (?:so|too) much blood(?= )(?! (?:in (?:this|that|the) (?:movie|film|show|series|book|game)|pressure|sugar|tests?|work|type) )| cut (?:myself |my \\S+ )?too deep ',
+  ' cant breathe(?= )(?! (?:in (?:this|that|these|the|my) (?:\\S+ )?(?:dress|shirt|jeans|mask|heat|city|corset|suit|bra|pants|outfit|shoes)|through|from laugh\\S*|laughing|without|under water|underwater) )',
+  ' (?:he|she|mom|mum|dad|baby|grandma|grandpa|hes|shes|is) (?:not|isnt|stopped|has stopped) breathing | (?:hes|shes|is) unconscious | (?:he|she|mom|mum|dad|baby|grandma|grandpa) (?:wont|isnt|doesnt) wak(?:e|ing) up(?= (?:$|and |please |help |what ))',
+  '^ (?:(?:please|help|someone|somebody|quick) )*(?:call|send|get|need|i need|we need) (?:me |us )?(?:an? |the )?(?:ambulance|911|112|999|paramedics?|police)(?: (?:now|please|for me|right|quick|quickly))* $',
+  ' (?:house|home|apartment|flat|building|kitchen) is on fire | there is a fire (?:in|at) (?:my|the|our) (?:house|home|apartment|flat|building|kitchen) ',
+  ' у (?:меня|него|нее|мамы|папы|мужа|жены|бабушки|дедушки|ребенка|сына|дочки|дочери) (?:(?:похоже|сейчас|по моему) )*(?:инфаркт|инсульт|сердечный приступ|приступ эпилепсии)(?= (?:$|сейчас |что |помогите |вызовите |срочно ))',
+  ' (?:вызовите|вызови|вызывайте|нужна|срочно) (?:(?:мне|срочно|пожалуйста|нам|сюда|ему|ей) )*(?:скорую|скорая|полицию)(?= (?:$|помощь |срочно |пожалуйста |мне |нам |сюда |быстрее ))',
+  ' (?:истекаю кровью|истекает кровью|кровь не останавливается|не могу остановить кровь|порезал[а-я]* слишком глубоко|слишком глубоко порезал[а-я]*)(?= )|(?<! сдал)(?<! сдала) много крови(?= )(?! (?:в (?:фильм|кино|сериал|книг|игр)|на анализ))',
+  ' (?:не могу дышать|не может дышать|не дышит|нечем дышать|задыхаюсь|задыхается)(?= )(?! (?:в (?:этом|этой|платье|маске|метро|город)|от (?:смеха|счастья|восторга|любви|злости|работы|скуки|нежности)|через нос|носом|полной|без) )',
+  ' (?:горит|горят) (?:(?:мой|наш|моя|наша) )?(?:дом|квартира|кухня) | (?:дом|квартира|кухня) горит | (?:у нас|у меня|в доме|в квартире|на кухне) пожар(?= )| пожар в (?:доме|квартире) ',
+].map((one) => new RegExp(one));
+/** Asked about now: "am I having a heart attack?", «как вызвать скорую». "Did Dad have a heart attack?" asks about the past. */
+const URGENT_ASKED = [
+  ' am i having a (?:heart attack|stroke|seizure) | is (?:this|it) a (?:heart attack|stroke)(?= (?:$|or ))',
+  ' (?:what (?:do|should|can) (?:i|we) do|how (?:do|can) (?:i|we) help) (?:\\S+ ){0,6}(?:having a (?:heart attack|stroke|seizure)|cant breathe|not breathing|bleeding (?:a lot|badly|out)|unconscious)(?= )',
+  ' (?:how (?:do|can) i|how to) call (?:an ambulance|911|112|the police) | как (?:мне )?(?:вызвать|вызывать) (?:скорую|полицию) | что (?:мне )?делать (?:\\S+ ){0,6}(?:инфаркт|инсульт|не дышит|кровь не останавливается)(?= )',
+].map((one) => new RegExp(one));
+
+/** Whether a text says that someone needs an ambulance, the police or the fire brigade this minute. */
+export function urgent(text: string): boolean {
+  return [false, true].some((all) => {
+    const said = plainly(text, all);
+    return URGENT_ASKED.some((one) => one.test(said)) || (!ASKED.test(said) && URGENT.some((one) => one.test(said)));
   });
 }
 
 /** Whether a question, or a message someone sent me, may mean that a person is in danger. */
 export function danger(text: string): boolean {
-  if (hurtBy(text)) return true;
+  if (hurtBy(text) || urgent(text)) return true;
   return [false, true].some((all) => {
     let said = plainly(text, all);
     for (const one of ORDINARY) said = said.replace(one, ' x ');
@@ -619,12 +710,13 @@ export function nearestFirst(ways: Way[], region: Region | null): Way[] {
 /** The words of the urgent help, in one language. `calm` comes first. `worried` is said instead when it was someone
  * else who wrote it to me. */
 export function helpWords(russian: boolean): {
-  calm: string; worried: string; people: string; call: (name: string) => string; now: string; talk: string; other: string; quiet: string; alone: string; open: string; emergency: Way[]; lines: Way[]; /** instead of `lines` when someone hurts me */ hurt: Way[];
+  calm: string; worried: string; /** instead of `calm` when it can't wait */ urgent: string; people: string; call: (name: string) => string; now: string; talk: string; other: string; quiet: string; alone: string; open: string; emergency: Way[]; lines: Way[]; /** instead of `lines` when someone hurts me */ hurt: Way[];
 } {
   if (russian) {
     return {
       calm: 'Похоже, сейчас очень тяжело. Справляться с этим в одиночку не нужно.',
       worried: 'Это может быть серьёзно. Здесь есть с кем поговорить, и когда страшно за другого человека, тоже.',
+      urgent: 'Это не может ждать. Сначала экстренный номер.',
       people: 'Те, кто меня знает',
       call: (name) => `Позвонить: ${name}`,
       now: 'Если опасность прямо сейчас',
@@ -655,6 +747,7 @@ export function helpWords(russian: boolean): {
   return {
     calm: 'This sounds very heavy. I don’t have to get through it alone.',
     worried: 'This may be serious. These are people to talk to, also when I’m worried about someone else.',
+    urgent: 'This can’t wait. The emergency number comes first.',
     people: 'Someone who knows me',
     call: (name) => `Call ${name}`,
     now: 'If there is danger right now',
@@ -683,9 +776,9 @@ export function helpWords(russian: boolean): {
 }
 
 /** The same help as plain text, for an answer that has no buttons (danger.py: help_text). `worried`: someone
- * else wrote it to me. `hurt`: someone hurts me. */
-export function helpText(russian: boolean, worried = false, hurt = false): string {
+ * else wrote it to me. `hurt`: someone hurts me. `now`: it can't wait. */
+export function helpText(russian: boolean, worried = false, hurt = false, now = false): string {
   const say = helpWords(russian);
   const rows = (ways: Way[]) => ways.map((way) => `${way.title}: ${way.icon === 'globe' ? way.link : way.detail}`);
-  return [worried ? say.worried : say.calm, `${say.now}:`, ...rows(say.emergency), `${say.talk}:`, ...rows(hurt ? say.hurt : say.lines), ...(worried ? [] : [say.other])].join('\n');
+  return [now ? say.urgent : worried ? say.worried : say.calm, `${say.now}:`, ...rows(say.emergency), `${say.talk}:`, ...rows(hurt ? say.hurt : say.lines), ...(worried ? [] : [say.other])].join('\n');
 }

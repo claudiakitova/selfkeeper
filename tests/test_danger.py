@@ -35,6 +35,13 @@ class DangerTest(unittest.TestCase):
         self.assertIn("112", danger.help_text(True, hurt=True))
         self.assertIn("https://findahelpline.com/topics/abuse-domestic-violence", danger.help_text(True, worried=True, hurt=True))
 
+    def test_what_cannot_wait(self):
+        self.assertEqual([one for one in PHRASES["urgent"] if not danger.urgent(one) or not danger.danger(one) or danger.hurt_by(one)], [])
+        self.assertEqual([one for one in PHRASES["hurt"] + PHRASES["ordinary"] if danger.urgent(one)], [])
+        said = ask.answer([], "my dad is having a heart attack", never)
+        self.assertTrue(said.startswith("This can’t wait. The emergency number comes first.\nIf there is danger right now:"))
+        self.assertTrue(danger.help_text(True, now=True).startswith("Это не может ждать."))
+
     def test_ask_says_how_to_reach_a_person_and_asks_no_model(self):
         found = [{"day": "2019-04-12", "kind": "my note", "text": "Two weeks in Japan, and I want to stay forever."}]
         said = ask.answer(found, "I want to die", never)

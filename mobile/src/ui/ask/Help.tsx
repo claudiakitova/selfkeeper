@@ -23,8 +23,9 @@ const NO_PEOPLE: never[] = [];
 
 /** `worried`: someone else wrote it to me. `calm` is left out where the screen has said something of its own. `came`: I
  * opened it myself, with a button, so it doesn't answer words I never said. `hurt`: someone hurts me, so the lines are the
- * ones for that, and nobody of mine is offered to call: it may be the one who does it. */
-export function Help({ lang = 'en', worried = false, calm = true, came = false, hurt = false, who = null }: { lang?: Lang; worried?: boolean; calm?: boolean; came?: boolean; /** someone hurts me */ hurt?: boolean; /** who wrote the message I'm worried about: their number comes first */ who?: string | null }) {
+ * ones for that, and nobody of mine is offered to call: it may be the one who does it. `now`: a heart attack or a fire can't
+ * wait, so the emergency numbers come before everyone. */
+export function Help({ lang = 'en', worried = false, calm = true, came = false, hurt = false, now = false, who = null }: { lang?: Lang; worried?: boolean; calm?: boolean; came?: boolean; /** someone hurts me */ hurt?: boolean; /** it can't wait */ now?: boolean; /** who wrote the message I'm worried about: their number comes first */ who?: string | null }) {
   const { life, files, mine, today } = useLife();
   const say = helpWords(lang === 'ru');
   const { call, near } = useMemo(() => help({ people: life?.people ?? NO_PEOPLE, months: life?.months, mine, today, phones: files.phones }, marksOf(mine), hurt && !worried, who), [life, files, mine, today, hurt, worried, who]);
@@ -34,10 +35,11 @@ export function Help({ lang = 'en', worried = false, calm = true, came = false, 
       {calm ? (
         <Card>
           <T kind="heading" header>
-            {worried ? say.worried : came ? say.alone : say.calm}
+            {now ? say.urgent : worried ? say.worried : came ? say.alone : say.calm}
           </T>
         </Card>
       ) : null}
+      {now ? <Ways title={say.now} ways={nearestFirst(say.emergency, region)} /> : null}
       {call.length ? (
         <View style={{ gap: 8 }}>
           <Label>{say.people}</Label>
@@ -55,7 +57,7 @@ export function Help({ lang = 'en', worried = false, calm = true, came = false, 
           </Group>
         </View>
       ) : null}
-      <Ways title={say.now} ways={nearestFirst(say.emergency, region)} />
+      {now ? null : <Ways title={say.now} ways={nearestFirst(say.emergency, region)} />}
       <Ways title={say.talk} ways={nearestFirst(hurt ? say.hurt : say.lines, region)} />
       <T kind="small" soft>
         {[worried ? '' : say.other, say.quiet].filter(Boolean).join(' ')}

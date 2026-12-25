@@ -11,14 +11,14 @@ import { lookAhead, lookAtMonth, monthly, type Ahead, type Ends, type Guess } fr
 import { whatChanged } from './changed.ts';
 import { isOver, sureDates, yearComing, type Ahead as InCalendar, type Known } from './coming.ts';
 import { countriesOf, withHome } from './countries.ts';
-import { danger, hurtBy, tells } from './danger.ts';
+import { danger, tells } from './danger.ts';
 import { MONTH_NAMES } from './dates.ts';
 import { aboutDark, unnamed, whoIsHe } from './dark.ts';
 import { daysWithSomething, dayView } from './day.ts';
 import { direct } from './direct.ts';
 import { aboutFuture, elsewhere, yearMeant, type Soon, type ToCome } from './future.ts';
 import { ageThen, titlesOf } from './known.ts';
-import { hardNews, heavyDay, help, lead, leadAtOnce, OWN, phrase, type LeadLife, type Reply } from './lead.ts';
+import { hardNews, heavyDay, helpWith, lead, leadAtOnce, OWN, phrase, type LeadLife, type Reply } from './lead.ts';
 import type { Life, Note } from './life.ts';
 import { lookBack, type LookedBack } from './lookback.ts';
 import { keptKinds } from './me.ts';
@@ -321,7 +321,7 @@ const NOTHING = /^(?:Nothing here says so|Здесь об этом ничего 
  * them, for a model to be asked with. */
 export async function firstAnswer(question: string, at: LeadLife, before?: string): Promise<{ meant: string; matches: Answer; reply: Reply }> {
   // words that may mean I'm in danger are read as typed, with nothing put in and nothing taken out
-  if (danger(question)) return { meant: question, matches: { kind: 'nothing' }, reply: help(at, marksOf(at.mine), hurtBy(question)) };
+  if (danger(question)) return { meant: question, matches: { kind: 'nothing' }, reply: helpWith(question, at, marksOf(at.mine)) };
   const missed = I_MISS.exec(question)?.[1];
   if (missed) {
     // someone I miss: what they get when I type only their name, their own kind words
