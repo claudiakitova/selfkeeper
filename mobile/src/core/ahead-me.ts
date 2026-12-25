@@ -53,6 +53,18 @@ export function hard(text: string): boolean {
   return HARD.test(said) || A_CHILD.test(said) || HEAVY.test(said) || ofParting(said);
 }
 
+/** What comes after "I don't want to live" when it is about a home, and what doesn't though it begins the same way. */
+const A_HOME_RU =
+  '(?:(?:так |слишком |очень )?(?:во?|на|со?|у|рядом|вместе|далеко|недалеко|близко|высоко|низко|по|под|над|за|около|возле|напротив|отдельно|вдво[её]м|втро[её]м|без (?:балкона|интернета|машины|окон|лифта|ремонта|мебели|кухни|душа|ванной|воды|горячей|света|отопления|кондиционера|парковки|двора|сада|метро|магазинов|телефона|телевизора|холодильника|соседей|кота|кошки|собаки|животных|книг|музыки|моря|гор|леса|солнца|снега))|од(?:на|ин|ной|ному) (?:в|на)|от зарплаты)';
+const NOT_A_HOME_RU =
+  '(?:(?:од(?:на|ин|ной|ному) )?(?:в|на|по|под) (?:\\p{L}+ ){0,2}(?:мир[еу]|свет[еу]|тел[еу]|аду?|кошмаре?|страхе?|ужасе|боли|одиночестве|пустоте|тьме|темноте|мраке|мучени\\p{L}+|лжи|обмане|депресси\\p{L}*|отчаянии|земле|планете|реальности|таблетках|насилии|унижени\\p{L}+|позоре|стыде|войне|гнетом|дулом|инерции|привычке)|со? (?:\\p{L}+ )?(?:собой|болью|мысл\\p{L}+|чувств\\p{L}+|виной|стыдом|страхом|позором|памятью|пустотой|дырой|грузом|диагнозом|болезнью|тем)|со? (?:этим|этой|таким|такой|всем этим)(?! (?:человек|сосед|муж|женщин|парн|семь|людьми|собак|мужчин|дедом|бабк|свекров|кот|шум|ремонт|вид)\\p{L}*))';
+const A_HOME = '(?:in|at|with|near|next to|by|on|above|below|under|over|behind|beside|far|close|downtown|abroad|outside|inside|apart|together|off|across|around|without (?:(?:a|an) (?:\\p{L}+ )?(?:balcony|garden|garage|car|elevator|lift|kitchen|bathroom|bathtub|shower|yard|view|window|dishwasher|dryer|washer|fridge|heater|tv|phone|computer|dog|cat|pet|piano|bike|desk|bed|sofa|oven|roommate|lease)|(?:the|my) (?:car|phone|laptop|dog|cat|piano|books|music|garden|balcony|coffee|bike|tv|internet|sea|ocean|mountains|sun)|heating|wifi|internet|windows|furniture|electricity|hot water|running water))';
+const NOT_A_HOME =
+  "(?:(?:in|on|with|under|without) (?:\\p{L}+ ){0,2}(?:worlds?|earth|planet|body|skin|head|pain|fear|hell|darkness|dark|nightmare|agony|misery|shame|guilt|grief|despair|poverty|lie|lies|myself|purpose|reason|depression|thoughts?|memory|memories|illness|diagnosis|loneliness|emptiness|void)|with (?:it|this|that|what)(?! (?:man|woman|guy|family|roommate|flatmate|person|noise|dog|cat|view|smell|neighbou?r|people)))";
+/** What comes after "I don't want to be here" when it is about a plan: a day, a season, guests or a room. "Next year", "my next birthday" and "when you wake up" aren't in it. */
+const A_DAY = "(?:(?:mon|tues|wednes|thurs|fri|satur|sun)days?|january|february|march|april|may|june|july|august|september|october|november|december|spring|summer|autumn|fall|winter|christmas|xmas|new year(?:'?s)?|easter|thanksgiving|halloween|hanukkah|ramadan|diwali|valentine'?s|holidays?|weekends?)";
+const A_DAY_OR_PLACE =
+  `(?:(?:(?:on|over|at|in|for|during|until|till|before|after|by|around|through|this|next|the|early|late|all|a) )*(?:${A_DAY}|\\d{1,2}(?:st|nd|rd|th))|(?:(?:in|at|for|during|on) )(?:(?:this|that|the|a|my|our|his|her|their) )?(?:\\p{L}+ )?(?:meeting|party|wedding|audit|exam|class|lesson|course|office|room|shop|store|mall|town|city|village|hotel|flat|apartment|house|kitchen|queue|line|job|company|renovation|repairs?|visit|dinner|lunch|conference|concert|game|match|noise|rain|heat|cold)|(?:when|while|if|once|after|before|until) (?:\\p{L}+ ){1,4}(?:come|comes|coming|arrive|arrives|arriving|visit|visits|get here|gets here|move in|moves in|start|starts|paint|painting|drill|drilling|open|opens|close|closes))`;
 /** Said lightly every day, and about a thing or a blush: the phone that will die, "I'll die of shame". With a wish in it ("I want
  * to die of shame") nothing is taken lightly. */
 const LIGHTLY = [
@@ -65,6 +77,14 @@ const LIGHTLY = [
   /^[^\p{L}]*(?:я )?(?:хочу )?жить (?:одной|одному|отдельно)(?!\p{L})/giu,
   /(?<!\p{L})покончить с (?!собой|соб|жизн|этим|этой|всем|всей|ней|ним)\p{L}+/giu,
   /(?<!\p{L})умереть,? не встать(?!\p{L})/giu,
+  // «Не хочу жить в центре, с родителями, на первом этаже» is about a home. In this world, with this pain or without him it isn't
+  new RegExp(`(?<!\\p{L})не (?:хочу|хочется|хотел[аи]?|хотелось бы|буду|желаю|собираюсь)(?: (?:больше|дальше|я|мне|уже|совсем|вообще|бы))* жить(?= ${A_HOME_RU}(?!\\p{L}))(?! ${NOT_A_HOME_RU}(?!\\p{L}))(?![^.!?\\n]* без (?:него|не[её]|них|тебя|вас|надежды|любви|смысла|мамы|папы|мужа|жены|сына|дочери)(?!\\p{L}))`, 'giu'),
+  new RegExp(`(?<!\\p{L})(?:do(?:n'?t| not)|did(?:n'?t| not)|never|no longer) want(?:ed)? to live(?= ${A_HOME}(?!\\p{L}))(?! ${NOT_A_HOME}(?!\\p{L}))(?![^.!?\\n]* without (?:him|her|them|you|hope|love)(?!\\p{L}))`, 'giu'),
+  // "I don't want to be here on New Year's, when they come, in this meeting" is a plan. Alone, or next year, or without him it isn't
+  new RegExp(`(?<!\\p{L})(?:do(?:n'?t| not)|did(?:n'?t| not)|never|no longer) want(?:ed)? to be here(?= ${A_DAY_OR_PLACE}(?!\\p{L}))(?![^.!?\\n]* (?:without (?:him|her|them|you)|or ever|any ?more|alive)(?!\\p{L}))`, 'giu'),
+  // «Лучше бы я не покупала эти туфли», «лучше бы меня не звали»: only what was bought or who was asked, not my life
+  /(?<!\p{L})лучше бы? (?:я|меня) (?:\p{L}+ )?не (?!(?:род|рожд|рожа|сущ|жи|просып|просн|появ|выж|быт|был|дыш|спас|откач|наш|встреч|вида|знал)\p{L}*)(?=\p{L}+л[аи]?(?!\p{L}))/giu,
+  /(?<!(?:хочу|хочется|хотела|хотел) )(?<!\p{L})(?:умер|умр|умир|сдох|помер|помр|помир)\p{L}* (?:от|со) (?:смеху?|хохота|стыда|скуки|любопытства|зависти|умиления|жары|голода|счастья)(?!\p{L})/giu,
   /(?<!\p{L})cut(?:ting)? myself (?:a|an|another|some) (?:\p{L}+ )?(?:keys?|slices?|pieces?|bits?|cake|bread|pizza|cheese|apple|fringe|bangs)(?!\p{L})/giu,
 ];
 const lightly = (said: string): string => LIGHTLY.reduce((now, one) => now.replace(one, ' x '), said);
