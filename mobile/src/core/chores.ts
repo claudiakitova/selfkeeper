@@ -191,15 +191,18 @@ export function choreThings(all: Chore[], today: string): OneThing[] {
   }));
 }
 
-/** The row on Me: since when the oldest waits, never how many there are. Null when nothing does. */
+/** The row on Me: the one that waits longest by its name, when it is one Me may name, else since when it waits. Null when nothing
+ * does. */
 export function waitingLine(all: Chore[], today: string): string | null {
   if (runningChore(all)) return 'The clock is running';
-  const [first] = openChores(all, today).filter(({ apart }) => !apart);
+  const waits = openChores(all, today).filter(({ apart }) => !apart);
+  const [first] = waits;
+  if (first?.plain) return `${first.text.trim().replace(/[.…]+$/u, '')}${waits.length > 1 ? `, and ${waits.length - 1} more` : ''}`;
   if (first) return first.on === today ? 'Written down today' : `Waiting since ${dateIn(first.on, today)}`;
   const [next] = laterChores(all, today);
   return next ? `Back on ${dayAhead(next.back as string, today)}` : null;
 }
-export const WAITING_INVITE = 'Something that has waited, and a clock to see how long it takes';
+export const WAITING_INVITE = 'A chore I keep putting off, and how long it really takes';
 
 // ---------- Irene's ----------
 

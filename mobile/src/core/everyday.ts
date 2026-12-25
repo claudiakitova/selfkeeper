@@ -40,6 +40,7 @@ const NOT = any(
   goodbye|good-bye|farewell|last|final|finally|forever|for good|never|anymore|after|afterwards|before i|gone|nobody|no one|nothing|everyone|everybody|everything|anyone|all my|myself|alone|for them|in case|without|instead of me|sorry|forgive
   letters?|note to|will|testament|passwords?|accounts?|papers|documents?|beneficiar\\p{L}*|life insurance|power of attorney|notary|lawyer|court|police|custody
   cats?|dogs?|pets?|kitten|puppy|rabbit|parrot|hamster|vet|give away|giving away|give .+ (?:my|to)|rehome|his|her|hers|their|mom's|mum's|dad's|grand\\p{L}+'s
+  rings?|clean(?:ing)? out|clear(?:ing)? out|empty(?:ing)? (?:out|the (?!dishwasher|dryer|vacuum|trash|bins?(?!${L})|compost))|(?:the|an?) (?:flat|apartment)
   black (?:dress|suit)|suit for|flowers for|candles?|graves?|cemetery|urn|ashes|coffin|crib|cot|cradle|stroller|pram|nursery|baby|babies|diapers|toys
   doctor|clinic|hospital|pharmacy|pills?|tablets|meds|medicines?|medication|prescription|refill|therap\\p{L}*|tests?|scan|dentist|insulin|inhaler|vitamins?|wine|vodka|whiskey|beer|alcohol|cigarettes
   \\p{L}+'s (?:keys|things|stuff|clothes)|suicid\\p{L}*|kill\\p{L}*|die|dying|dead
@@ -51,6 +52,7 @@ const NOT_RU = any(
   прощ\\p{L}*|последн\\p{L}*|навсегда|насовсем|никогда|больше не|после|потом|на потом|чтобы|никому|никто|всем|всё|все|вс[её]х|один|одна|без|прости\\p{L}*|письм\\p{L}*|записк\\p{L}*|завещани\\p{L}*|парол\\p{L}*|бумаг\\p{L}*|документ\\p{L}*|аккаунт\\p{L}*
   кот\\p{L}{0,3}|кошк\\p{L}*|собак\\p{L}*|щен\\p{L}*|отдать|раздать|нотариус\\p{L}*|юрист\\p{L}*|адвокат\\p{L}*|суд\\p{L}{0,2}|полици\\p{L}*|его|е[её]|их|мамин\\p{L}*|папин\\p{L}*|бабушкин\\p{L}*|дедушкин\\p{L}*
   могил\\p{L}*|кладбищ\\p{L}*|венок|свеч\\p{L}*|урн\\p{L}*|кроватк\\p{L}*|коляск\\p{L}*|детск\\p{L}*|пел[её]нк\\p{L}*|игрушк\\p{L}*|врач\\p{L}*|аптек\\p{L}*|таблет\\p{L}*|лекарств\\p{L}*|рецепт\\p{L}*|анализ\\p{L}*|тест\\p{L}*|больниц\\p{L}*|вин[оа]|водк\\p{L}*|пив[оа]|сигарет\\p{L}*
+  кольц\\p{L}*|кольца|освободить|вывезти|разобрать (?:квартир|вещи|шкаф|комнат)\\p{L}*
   синяк\\p{L}*|замок|замки|вер[её]вк\\p{L}*|лезви\\p{L}*|бритв\\p{L}*|нож\\p{L}{0,2}|долг\\p{L}*|кредит\\p{L}*|штраф\\p{L}*|алимент\\p{L}*
   `,
 );

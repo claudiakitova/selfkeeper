@@ -99,14 +99,11 @@ export function whenHappened(year: string, month: string, today: string): { done
 
 export const wishLine = ({ step, on }: Wish, today: string): string => (step ? `My first step: ${step}` : `I wrote it on ${dateIn(on, today)}`);
 
-/** The line on Me: what I want now, by name only when it is one that may come up by itself (`may`). */
-export function wishesLine(all: Wish[], may: (text: string) => boolean): string | null {
-  const mine = wanted(all);
-  if (!mine.length) return null;
-  const named = mine.find(({ text }) => may(text) && text.length <= 44);
-  if (!named) return mine.length === 1 ? 'One' : `${mine.length} of them`;
-  const words = named.text.replace(/[.…]+$/u, '');
-  return mine.length === 1 ? words : `${words}, and ${mine.length - 1} more`;
+/** The line on Me: only how many there are, never one of them. Whoever sits next to me sees that page too, and a wish can be the
+ * thing I have told nobody. */
+export function wishesLine(all: Wish[]): string | null {
+  const { length } = wanted(all);
+  return length ? (length === 1 ? 'One' : `${length} of them`) : null;
 }
 export const WISHES_INVITE = 'Something I want, and one small first step';
 

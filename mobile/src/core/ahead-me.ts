@@ -344,23 +344,21 @@ export const said = (day: string, today: string): string => (/^\d{4}(-\d\d(-\d\d
 
 export type RowKey = 'dread' | 'wishes' | 'wanted' | 'move' | 'waiting';
 /** A page of mine as Me sees it. `line` is what it has to say today, null when I have nothing there that is still open. `invite` is
- * what the row says before I wrote anything; without one, the page has nothing to offer yet and Me doesn't name it. */
-export type Page = { key: RowKey; title: string; short: string; line: string | null; invite: string | null };
+ * what the row says before I wrote anything; without one, the page has nothing to offer yet and Me doesn't name it. `calm` is what it
+ * says in a time I handle with care: what the page is, and nothing of what is on it. `used`: something of mine is or was there. */
+export type Page = { key: RowKey; title: string; short: string; line: string | null; invite: string | null; calm: string; used: boolean };
 
-/** What Me shows of them. A page with something still open has its row. Of the others, one is offered on a page where nothing is
- * written down yet, another one each day, and the rest wait behind one row that names them (`more`). In a time I handle with
- * care nothing is offered. */
-export function rowsOf(pages: Page[], today: string, care = false): { rows: (Page & { detail: string })[]; more: (Page & { detail: string })[] } {
-  const known = pages.filter(({ line, invite }) => line !== null || invite !== null).map((page) => ({ ...page, detail: page.line ?? page.invite ?? '' }));
-  const rows = known.filter(({ line }) => line !== null);
-  let more = known.filter(({ line }) => line === null);
-  if (!rows.length && more.length && !care) {
-    const first = more[dayNumber(today) % more.length];
-    rows.push(first);
-    more = more.filter((page) => page !== first);
-  }
+/** What Me shows of them, in the order they come in. A page I have used has its row, and so has the first one I haven't, the same one
+ * every day until I use it; the rest wait behind one row that names them (`more`). In a time I handle with care nothing is offered,
+ * and no row says what is open. */
+export function rowsOf(pages: Page[], _today: string, care = false): { rows: (Page & { detail: string })[]; more: (Page & { detail: string })[] } {
+  const known = pages.filter(({ line, invite }) => line !== null || invite !== null).map((page) => ({ ...page, detail: care ? page.calm : (page.line ?? page.invite ?? '') }));
+  const mine = known.filter(({ line, used }) => line !== null || used);
+  const offered = care ? undefined : known.find((page) => !mine.includes(page));
+  const rows = known.filter((page) => mine.includes(page) || page === offered);
+  const more = known.filter((page) => !rows.includes(page));
   // one page alone takes no more room as itself than behind a row that names it
-  return more.length === 1 && rows.length ? { rows: [...rows, more[0]], more: [] } : { rows, more };
+  return more.length === 1 && rows.length ? { rows: known, more: [] } : { rows, more };
 }
 
 /** "Moving, big things I want and my list": what is behind the last row. */

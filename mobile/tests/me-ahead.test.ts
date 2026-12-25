@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { apartIn, awayIn, rowsOf } from '../src/core/ahead-me.ts';
+import { apartIn, awayIn, rowsOf, type RowKey } from '../src/core/ahead-me.ts';
 import { chores, sampleChores, sampleReminders } from '../src/core/chores.ts';
 import { addDays } from '../src/core/dates.ts';
 import { dreads, sampleDreads } from '../src/core/dread.ts';
@@ -16,11 +16,11 @@ import { sampleWishes, wishes } from '../src/core/wishes.ts';
 
 const TODAY = '2027-01-08';
 const files = new FileLife();
-function me(mine: Mine, waiting: WaitingReminder[] = [], today = TODAY, things: OneThing[] = []) {
+function me(mine: Mine, waiting: WaitingReminder[] = [], today = TODAY, things: OneThing[] = [], inCare = false) {
   const at = { life: null, files, mine, today };
   const [apart, away] = [apartIn(at), awayIn(at)];
   const has = { dreads: dreads(mine, today, apart), moves: moves(mine, today), chores: chores(mine, waiting, today, apart), mine, today };
-  return { card: (skipped = 0) => meCard({ ...has, things }, skipped), rows: rowsOf(mePages({ ...has, wishes: wishes(mine, today, apart, away), places: null, born: null }), today) };
+  return { card: (skipped = 0) => meCard({ ...has, things }, skipped), rows: rowsOf(mePages({ ...has, wishes: wishes(mine, today, apart, away), places: null, born: null }), today, inCare) };
 }
 const COAT: WaitingReminder = { id: 'r', title: 'Two buttons on the blue coat', since: '2026-10-18' };
 const DREAD: Mine = { 'dread:d:text': 'They will laugh at my talk', 'dread:d:on': '2027-01-02', 'dread:d:day': '2027-01-07', 'dread:d:opens': TODAY };
@@ -79,6 +79,23 @@ test('someone who has died, and someone I keep out, are never on Me', () => {
     assert.equal(card(), null, mark);
     assert.ok(!JSON.stringify(rows).includes('Viktor'), mark);
   }
+});
+
+test('in a month I handle with care no row says what is open, and no wish stands on Me on any day', () => {
+  const wishes: Mine = { 'wish:a:text': 'Leave Leo', 'wish:a:on': '2026-12-20', 'wish:b:text': 'Sleep with Kai', 'wish:b:on': '2026-12-21' };
+  const mine: Mine = { ...DREAD, ...MOVE, ...wishes, ...care };
+  const { rows, more } = me(mine, [COAT], TODAY, [], true).rows;
+  const said = [...rows, ...more].map(({ detail }) => detail).join('\n');
+  assert.ok(!/open|passed|waiting since|of them|One|button|\d/i.test(said.replace('One small', '').replace('one small', '')), said);
+  const calm = me({ ...wishes }).rows.rows;
+  assert.deepEqual(calm.map(({ key, detail }) => [key, detail])[0], ['wishes', '2 of them']);
+  assert.ok(!/Leo|Kai/.test(JSON.stringify(calm)));
+});
+
+test('a page I have half written on keeps its row', () => {
+  const pages = (half: RowKey[]) => rowsOf(mePages({ dreads: [], wishes: [], moves: [], chores: [], places: null, born: null, mine: {}, today: TODAY, half: new Set(half) }), TODAY).rows.map(({ key }) => key);
+  assert.deepEqual(pages([]), ['wishes']);
+  assert.deepEqual(pages(['waiting']), ['wishes', 'waiting']);
 });
 
 test('"Show me something else" goes through what is there and round again', () => {

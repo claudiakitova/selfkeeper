@@ -3,6 +3,7 @@
 // On the made-up life they are kept only until the app closes, like everything typed there. Every field of one store
 // shares one copy of it, written only when a field's words change (core/typing.ts).
 
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { type Typing } from '../../core/about.ts';
@@ -88,4 +89,26 @@ export function useTyping(name: string, key: string, saved: string, sample: bool
   }, [key]);
 
   return { words, setWords: change, cameBack, done };
+}
+
+/** Which of these fields, by their keys in one store and with a space between them, have words I typed and haven't kept. Looked at
+ * each time I come to the screen, and once more when the page I came from has closed. */
+export function useLeftTyped(name: string, keys: string, sample: boolean): string {
+  const [left, setLeft] = useState('');
+  useFocusEffect(
+    useCallback(() => {
+      let live = true;
+      const look = () =>
+        void typing.open(name, sample).then((kept) => {
+          if (live) setLeft(keys.split(' ').filter((key) => kept.left(key)?.trim()).join(' '));
+        });
+      look();
+      const again = setTimeout(look, 900);
+      return () => {
+        live = false;
+        clearTimeout(again);
+      };
+    }, [name, keys, sample]),
+  );
+  return left;
 }

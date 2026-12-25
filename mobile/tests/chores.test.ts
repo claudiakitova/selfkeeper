@@ -48,13 +48,13 @@ test("a phone's clock set back takes nothing away, and one left on for hours is 
 
 test('typing a chore works without any reminders', () => {
   const mine = put({}, 'a', adding('Call the plumber', TODAY));
-  assert.equal(waitingLine(read(mine), TODAY), 'Written down today');
+  assert.equal(waitingLine(read(mine), TODAY), 'Call the plumber');
   assert.deepEqual(openChores(read(mine), TODAY).map(({ text, reminder }) => [text, reminder]), [['Call the plumber', false]]);
   assert.equal(sinceWords(only(read(mine)), '2027-02-01'), 'On my list since January 8');
 });
 
 test('a reminder comes with its day, keeps what I did here, and is gone when I tick it off on the phone', () => {
-  assert.equal(waitingLine(read({}, [COAT]), TODAY), 'Waiting since October 18');
+  assert.equal(waitingLine(read({}, [COAT]), TODAY), COAT.title);
   const coat = only(read({}, [COAT]));
   let mine = put({}, coat.id, starting(coat, NOW));
   assert.equal(only(read(mine, [COAT])).running, NOW, 'an id with colons in it');
@@ -128,6 +128,13 @@ test('nobody who has died or whom I keep out, and nothing hard, comes up from my
   assert.deepEqual(choreThings(read(care, [COAT]), TODAY), []);
 });
 
+test('the row on Me says what waits, when Me may name it', () => {
+  const tax = { id: 't', title: 'Tax return', since: '2026-11-02' };
+  assert.equal(waitingLine(read({}, [COAT, tax]), TODAY), `${COAT.title}, and 1 more`);
+  assert.equal(waitingLine(read({}, [{ ...COAT, title: 'Write my will' }, tax]), TODAY), 'Waiting since October 18', 'the first may not be named');
+  assert.equal(waitingLine(read(put({}, 'a', adding('Something for Leo', TODAY))), TODAY), 'Written down today');
+});
+
 test('the card on Me: only what has waited, two at most, another each day', () => {
   const fresh = { ...COAT, since: '2027-01-01' };
   assert.deepEqual(choreThings(read({}, [fresh]), TODAY), [], 'a reminder from last week');
@@ -146,7 +153,7 @@ test('what Ruth typed on her list is never the one thing for today, whoever type
   const quiet = [
     'Write the goodbye letters', 'Написать прощальное письмо', 'Stay alive', 'Просто выжить сегодня', 'Give away the cat', 'Hide the bruises before work', 'Not kill myself today', 'Write my will', 'Passwords for Anna, for after',
     'Write the letter to the kids', 'Give Leo my cello', 'Cancel everything after January', 'Clean the flat so nobody has to do it after', 'One last call to Mom', 'Delete all my accounts, I am done', 'Pay for my funeral', 'Decide if I stay', 'Call the helpline',
-    'Pack a bag in case he starts again', 'Отдать кота Ане насовсем', 'Попрощаться с мамой', 'Написать детям письмо на потом', 'Привести бумаги в порядок, чтобы им было легче', 'Замазать синяки', 'Return the crib', 'Pick up the ashes', 'Cancel his phone', 'Clear out his flat', 'Buy rope',
+    'Pack a bag in case he starts again', 'Отдать кота Ане насовсем', 'Попрощаться с мамой', 'Написать детям письмо на потом', 'Привести бумаги в порядок, чтобы им было легче', 'Замазать синяки', 'Return the crib', 'Pick up the ashes', 'Cancel his phone', 'Clear out his flat', 'Buy rope', 'Return the ring', 'Clean out the apartment', 'Empty the apartment', 'Clear out the closet', 'Вернуть кольцо', 'Освободить квартиру',
   ];
   for (const title of quiet) {
     const typed = put({}, 'a', adding(title, '2026-10-01'));

@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { apartIn, awayIn, RISKY, type Part } from '../src/core/ahead-me.ts';
-import { fine } from '../src/core/coming.ts';
 import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
 import { FileLife } from '../src/core/readers.ts';
 import { cameTrue, cameTrueNote, cameTrueWords, happened, happenedLine, keptAway, letGo, now, sampleWishes, stepping, wanted, whenHappened, wishes, wishesLine, wishing, wishLine } from '../src/core/wishes.ts';
@@ -51,7 +50,7 @@ test('one I let go stays in the count, unnamed, or the share would come out too 
   for (let i = 0; i < 5; i += 1) mine = put(mine, `g${i}`, [...wishing(`Gone ${i}`, '2022-01-01'), ['gone', '2023-01-01']]);
   assert.deepEqual(cameTrue(read(mine), TODAY)?.count, { yes: 5, all: 10 });
   assert.equal(letGo(read(mine)).length, 5);
-  assert.equal(wishesLine(read(mine), () => true), null, 'and none of them is on Me');
+  assert.equal(wishesLine(read(mine)), null, 'and none of them is on Me');
 });
 
 test('no count of a few, and none that would only discourage', () => {
@@ -74,7 +73,7 @@ test('a baby, getting well, or someone who has died is never counted, asked abou
     assert.ok(all.every(({ apart }) => apart), text);
     assert.equal(cameTrue(all, TODAY), null, text);
     assert.deepEqual([wanted(all), happened(all)], [[], []], text);
-    assert.equal(wishesLine(all, () => true), null, text);
+    assert.equal(wishesLine(all), null, text);
   }
 });
 
@@ -94,13 +93,11 @@ test('when it happened, as I type it', () => {
   assert.equal(happenedLine({ ...read(put({}, 'a', [...wishing('A cat', '2026-10-09'), ['done', '2026-10']]))[0] }), 'I wrote it in October 2026, and it happened the same month');
 });
 
-test('the line on Me names only what may come up by itself', () => {
-  const may = (text: string) => fine({}, text);
-  let mine = put({}, 'a', wishing('A garden of my own.', '2027-01-02'));
-  assert.equal(wishesLine(read(mine), may), 'A garden of my own');
-  mine = put(mine, 'b', wishing('Learn to sail', '2026-12-02'));
-  assert.equal(wishesLine(read(mine), may), 'A garden of my own, and 1 more');
-  assert.equal(wishesLine(read(put({}, 'a', wishing('To stop being so scared of everything', '2027-01-02'))), may), 'One');
+test('the line on Me says how many there are, and never which', () => {
+  let mine = put({}, 'a', wishing('Leave Leo', '2027-01-02'));
+  assert.equal(wishesLine(read(mine)), 'One');
+  mine = put(mine, 'b', wishing('Tell my parents I am gay', '2026-12-02'));
+  assert.equal(wishesLine(read(mine)), '2 of them');
 });
 
 test('a first step, kept, changed and taken away', () => {

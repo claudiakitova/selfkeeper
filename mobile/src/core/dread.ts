@@ -116,8 +116,9 @@ export function dreadLine(all: Dread[], today: string): string | null {
 /** The row on Me when nothing is closed: how the others went, or what the page is for. */
 export function dreadInvite(all: Dread[]): string {
   const count = better(all);
-  return count ? `Of ${count.all} things, ${count.yes} went better than I wrote` : 'I write it down, and it stays closed until it is over';
+  return count ? `Of ${count.all} things, ${count.yes} went better than I wrote` : DREAD_INVITE;
 }
+export const DREAD_INVITE = 'I write it down, and it stays closed until it is over';
 
 // ---------- Irene's ----------
 

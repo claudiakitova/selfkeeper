@@ -115,35 +115,37 @@ test('the parts of one thing, not of another whose id begins the same', () => {
 
 // ---------- the rows on Me ----------
 
-const page = (key: Page['key'], line: string | null, invite: string | null): Page => ({ key, title: key, short: key, line, invite });
-const EMPTY = [page('dread', null, 'a'), page('wishes', null, 'b'), page('wanted', null, null), page('move', null, 'c'), page('waiting', null, 'd')];
+const page = (key: Page['key'], line: string | null, invite: string | null, used = line !== null): Page => ({ key, title: key, short: key, line, invite, calm: `calm ${key}`, used });
+const EMPTY = [page('wishes', null, 'a'), page('dread', null, 'b'), page('waiting', null, 'c'), page('move', null, 'd'), page('wanted', null, null)];
+const keys = (some: { key: string }[]) => some.map(({ key }) => key);
 
-test('the first day: one offer and one row for the rest, never five empty rows', () => {
-  const seen = new Set<string>();
+test('the first day: the same one offer every day, and one row for the rest, never five empty rows', () => {
   for (const day of ['2027-03-10', '2027-03-11', '2027-03-12', '2027-03-13']) {
     const { rows, more } = rowsOf(EMPTY, day);
-    assert.equal(rows.length, 1);
-    assert.equal(more.length, 3);
-    assert.ok(!more.some(({ key }) => key === 'wanted'), 'a page with nothing to offer is not named');
-    seen.add(rows[0].key);
+    assert.deepEqual([keys(rows), keys(more)], [['wishes'], ['dread', 'waiting', 'move']], 'a page with nothing to offer is not named');
   }
-  assert.equal(seen.size, 4, 'another one each day');
 });
 
-test('day 300: what is open has its row, and the rest waits behind one', () => {
-  const { rows, more } = rowsOf([page('dread', 'One closed', 'a'), page('wishes', 'A garden', 'b'), page('wanted', 'Lisbon', null), page('move', null, 'c'), page('waiting', null, 'd')], TODAY);
-  assert.deepEqual(rows.map(({ key, detail }) => [key, detail]), [['dread', 'One closed'], ['wishes', 'A garden'], ['wanted', 'Lisbon']]);
-  assert.deepEqual(more.map(({ key }) => key), ['move', 'waiting']);
-  // one page alone stands there itself
-  const one = rowsOf([page('dread', 'One closed', 'a'), page('move', null, 'c')], TODAY);
-  assert.deepEqual([one.rows.map(({ key }) => key), one.more], [['dread', 'move'], []]);
+test('what I have used keeps its row and its place, and the first I have not is offered', () => {
+  // half written, or all of it over: no line, and still its row
+  const { rows, more } = rowsOf([EMPTY[0], page('dread', null, 'b', true), ...EMPTY.slice(2)], TODAY);
+  assert.deepEqual([keys(rows), keys(more)], [['wishes', 'dread'], ['waiting', 'move']]);
+  const next = rowsOf([page('wishes', 'One', 'a'), page('dread', null, 'b', true), ...EMPTY.slice(2)], TODAY);
+  assert.deepEqual([keys(next.rows), keys(next.more)], [['wishes', 'dread', 'waiting', 'move'], []], 'one page alone stands there itself');
   assert.equal(namesOf([{ short: 'moving' }, { short: 'my list' }]), 'Moving and my list');
 });
 
-test('in a time I handle with care nothing is offered, and what is mine is still there', () => {
+test('day 300: what is open has its row with what it says', () => {
+  const { rows } = rowsOf([page('wishes', '3 of them', 'a'), page('dread', 'One closed', 'b'), EMPTY[2], EMPTY[3], page('wanted', 'Lisbon', null)], TODAY);
+  assert.deepEqual(rows.map(({ key, detail }) => [key, detail]).filter(([key]) => key !== 'waiting' && key !== 'move'), [['wishes', '3 of them'], ['dread', 'One closed'], ['wanted', 'Lisbon']]);
+});
+
+test('in a time I handle with care nothing is offered, and a row says only what its page is', () => {
   assert.deepEqual(rowsOf(EMPTY, TODAY, true).rows, []);
   assert.equal(rowsOf(EMPTY, TODAY, true).more.length, 4);
-  assert.equal(rowsOf([page('wishes', 'A garden', 'b'), ...EMPTY.slice(3)], TODAY, true).rows[0].key, 'wishes');
+  const { rows, more } = rowsOf([page('wishes', '3 of them', 'a'), page('dread', 'One is open again', 'b'), page('waiting', 'Sew the button', 'c'), EMPTY[3], page('wanted', 'Lisbon', null)], TODAY, true);
+  assert.deepEqual(keys(rows), ['wishes', 'dread', 'waiting', 'move', 'wanted']);
+  assert.ok([...rows, ...more].every(({ key, detail }) => detail === `calm ${key}`));
 });
 
 test('on my list: what means danger brings help first, and an errand never does', () => {

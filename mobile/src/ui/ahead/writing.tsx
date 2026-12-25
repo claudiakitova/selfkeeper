@@ -8,7 +8,7 @@
 import { Children, useCallback, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { apartIn, awayIn, dateIn, inDanger, inHurt, nextDay, partsOf, weekday, type Apart, type Field, type Part } from '../../core/ahead-me.ts';
+import { apartIn, awayIn, dateIn, inDanger, inHurt, nextDay, partsOf, weekday, type Apart, type Field, type Part, type RowKey } from '../../core/ahead-me.ts';
 import { urgent } from '../../core/danger.ts';
 import { addDays } from '../../core/dates.ts';
 import { mineKey, type KindOfMine } from '../../core/mine.ts';
@@ -19,7 +19,7 @@ import { goTo } from '../go';
 import { Button, Card, Icon, Label, T } from '../kit';
 import { useLife } from '../LifeContext';
 import { Choice, Choices } from '../me/parts';
-import { useTyping } from '../me/typing';
+import { useLeftTyped, useTyping } from '../me/typing';
 import { Problem } from '../story/when';
 import { useColors } from '../theme';
 import { Said } from './parts';
@@ -33,6 +33,13 @@ export function useApart(): Apart {
 export function useAway(): Apart {
   const { life, files, mine, today } = useLife();
   return useMemo(() => awayIn({ life, files, mine, today }), [life, files, mine, today]);
+}
+
+/** The pages where I began to write something new and haven't kept it: each keeps its row on Me (core/me-ahead.ts: `half`). */
+export function useHalfWritten(): ReadonlySet<RowKey> {
+  const { source } = useLife();
+  const left = useLeftTyped('ahead-typing', 'wish:new dread:new chore:new', source === 'sample');
+  return useMemo(() => new Set(left.split(' ').flatMap((key): RowKey[] => (key === 'wish:new' ? ['wishes'] : key === 'dread:new' ? ['dread'] : key === 'chore:new' ? ['waiting'] : []))), [left]);
 }
 
 /** Keeps the parts of one thing, and takes a whole thing out with a way to put it back. */
