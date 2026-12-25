@@ -99,7 +99,10 @@ test('a death, an illness, or a time with care: it closes and comes back, but is
 
 test('everything can be taken back', () => {
   const start = put({}, 'a', closing('The talk', '2027-01-04', '2027-01-01'));
-  assert.deepEqual(put(put(start, 'a', answering(BETTER, ' Fine. ')), 'a', answering(null)), start);
+  assert.deepEqual(put(put(start, 'a', answering(BETTER)), 'a', answering(null)), start);
+  // a second tap takes back my answer only: the line I wrote is still there
+  const [still] = read(put(put(start, 'a', answering(BETTER, ' Fine. ')), 'a', answering(null)));
+  assert.deepEqual([still.how, still.line], [null, 'Fine.']);
   const answered = put(start, 'a', [['asked', '2027-01-05'], ...answering(BETTER, 'Fine.')]);
   const all = partsOf(answered, 'dread', 'a');
   const out = put(answered, 'a', all.map(([part]): Part => [part, null]));
@@ -108,7 +111,7 @@ test('everything can be taken back', () => {
   // it hasn't been yet: another day, closed again, and it will ask then
   const later = read(put(answered, 'a', onAnotherDay('2027-01-20')));
   assert.ok(later[0].closed);
-  assert.deepEqual([later[0].opens, later[0].asked, later[0].how], ['2027-01-21', null, null]);
+  assert.deepEqual([later[0].opens, later[0].asked, later[0].how, later[0].line], ['2027-01-21', null, null, 'Fine.']);
 });
 
 test('broken or half-kept things never break the page', () => {
@@ -128,4 +131,48 @@ test("Irene's: one opens today, one stays closed, nine are over, whatever the da
     assert.equal(over(all, today).length, 9);
   }
   assert.ok(!/\u2014|!/.test(Object.values(sampleDreads(TODAY)).join(' ')));
+});
+
+test('kept after the help, it is only my words: never closed, asked about, listed or counted', () => {
+  const mine = put({}, 'a', [...closing("I won't be here when this opens", '2027-01-20', '2027-01-07'), RISKY]);
+  for (const today of [TODAY, '2027-01-21', '2027-03-01']) {
+    const all = read(mine, today);
+    assert.equal(all[0].risky, true);
+    assert.deepEqual([closedOnes(all), askedToday(all, today), openedApart(all), over(all, today), dreadLine(all, today)], [[], null, [], [], null]);
+  }
+  // also when it was the line after it that brought the help
+  const line = put({}, 'b', [...closing('Monday', '2027-01-04', '2027-01-01'), ['how', BETTER], ['line', 'I wish I had not come back'], RISKY]);
+  assert.deepEqual([over(read(line), TODAY), read(line)[0].risky], [[], true]);
+});
+
+test('for three months after a death nothing I dreaded is asked about: my words come back without the question, and there is no count', () => {
+  // told by a mark with its month, by a line on this page, or by one on my list
+  const told: Mine[] = [
+    { [mineKey.personGone('Viktor Novak')]: '2026-12' },
+    put({}, 'grief', closing("Mom's funeral", '2026-12-20', '2026-12-18')),
+    { [mineKey.part('chore', 'c', 'text')]: "Flowers for Grandpa's funeral", [mineKey.part('chore', 'c', 'on')]: '2026-12-19' },
+  ];
+  for (const loss of told) {
+    let mine = put(loss, 'a', closing('The presentation', addDays(TODAY, -1), '2027-01-02'));
+    for (let i = 0; i < 9; i += 1) mine = put(mine, `old${i}`, [...closing(`Thing ${i}`, `2026-0${i % 3 + 4}-1${i}`, '2026-04-01'), ['asked', '2026-07-01'], ...answering(BETTER)]);
+    const all = read(mine);
+    const one = all.find(({ id }) => id === 'a');
+    assert.ok(one?.quiet && !one.apart);
+    assert.equal(askedToday(all, TODAY), null);
+    assert.ok(openedApart(all).some(({ id }) => id === 'a'), 'it opens with my words');
+    assert.ok(!over(all, TODAY).some(({ id }) => id === 'a'), 'and stands there once');
+    assert.equal(better(all), null);
+    assert.notEqual(dreadLine(all, TODAY), 'One is open again');
+    // put away, it is one of the ones before, still without a question
+    const away = read(put(mine, 'a', [['asked', TODAY]]));
+    assert.ok(over(away, TODAY).some(({ id }) => id === 'a') && !openedApart(away).some(({ id }) => id === 'a'));
+    // months later what opened then is still not asked about, what opens now is, and the count is back
+    const later = '2027-06-01';
+    const then = read(put(mine, 'b', closing('The exam', '2027-05-31', '2027-05-20')), later);
+    assert.equal(then.find(({ id }) => id === 'a')?.quiet, true);
+    assert.equal(askedToday(then, later)?.id, 'b');
+    assert.equal(better(then)?.all, 9);
+  }
+  // a death long ago keeps nothing quiet
+  assert.equal(askedToday(read(put({ [mineKey.personGone('Viktor Novak')]: '2024-03' }, 'a', closing('The presentation', addDays(TODAY, -1), '2027-01-02'))), TODAY)?.id, 'a');
 });

@@ -100,10 +100,26 @@ function homeIn(life: Life, month: string): string | undefined {
   return home;
 }
 
+const been = new WeakMap<Life, Map<string, string[]>>();
+/** The towns I lived in and was in, in a month. Worked out once for each. */
+function whereIn({ life }: Looked, month: string): string[] {
+  let kept = been.get(life);
+  if (!kept) been.set(life, (kept = new Map()));
+  let all = kept.get(month);
+  if (!all) {
+    const there = life.trips.filter((trip) => trip.start <= `${month}-31` && trip.end >= `${month}-01`).flatMap(({ places }) => places);
+    kept.set(month, (all = [...new Set([homeIn(life, month) ?? [], there].flat())]));
+  }
+  return all;
+}
+
+/** The three months a list is made of, the last one last. */
+const threeMonths = (last: string) => Array.from({ length: MONTHS }, (_, i) => monthAfter(last, i - MONTHS + 1));
+
 /** What came up in the three months that end with `last`: the list, and the other places. Without where I lived or was then. */
 function listed(at: Looked, last: string): { top: Place[]; others: Place[] } {
   const { life, towns } = at;
-  const months = Array.from({ length: MONTHS }, (_, i) => monthAfter(last, i - MONTHS + 1));
+  const months = threeMonths(last);
   const all = new Map<string, Place>();
   for (const month of months)
     for (const [name, place] of monthOf(at, month)) {
@@ -112,9 +128,8 @@ function listed(at: Looked, last: string): { top: Place[]; others: Place[] } {
       else all.set(name, { ...place });
     }
   if (!all.size) return { top: [], others: [] };
-  const homes = [...new Set([...months, monthAfter(last, 1)].flatMap((month) => homeIn(life, month) ?? []))];
-  const [from, until] = [`${months[0]}-01`, `${last}-31`];
-  const places = [...all.values()].filter(({ at: where }) => !homes.some((home) => isNear(towns, home, where)) && !awayNear(life, towns, where, from, until));
+  const there = [...new Set([...months.flatMap((month) => whereIn(at, month)), homeIn(life, monthAfter(last, 1)) ?? []].flat())].flatMap((place) => [towns.where(place)].filter((one) => one !== null));
+  const places = [...all.values()].filter(({ at: where }) => !there.some((one) => near(one, where)));
   const score = (place: Place) => [monthsOf(place.came).length, place.came.reduce((sum, { times }) => sum + times, 0)];
   const ranked = places.map((place) => ({ place, score: score(place) })).sort((a, b) => b.score[0] - a.score[0] || b.score[1] - a.score[1] || (a.place.name < b.place.name ? -1 : 1));
   const top = ranked.filter(({ score: [months] }) => months >= TWICE).slice(0, TOP).map(({ place }) => place);
@@ -130,6 +145,17 @@ function lastMonth({ life, today, more = [] }: Looked): string | null {
   return last || null;
 }
 
+/** The same as `wantedPlaces`, with a stop after each month it reads. */
+export function* findPlaces(at: Looked): Generator<void, WantedPlace[]> {
+  const last = lastMonth(at);
+  if (last && last >= monthAfter(at.today.slice(0, 7), -HALF_YEAR))
+    for (const month of threeMonths(last)) {
+      monthOf(at, month);
+      yield;
+    }
+  return wantedPlaces(at);
+}
+
 /** The places that keep coming up now. None when my searches and posts end more than half a year ago: that isn't now. */
 export function wantedPlaces(at: Looked): WantedPlace[] {
   const last = lastMonth(at);
@@ -139,9 +165,11 @@ export function wantedPlaces(at: Looked): WantedPlace[] {
 
 // ---------- how often I went ----------
 
+export type Went = { top: Often; others: Often | null };
 /** How often I went within half a year to a place that kept coming up, and to any other I looked up. Null while there are too few
- * cases, or when it tells nothing: when I never went, or no more often than to the others. */
-export function wentThere(at: Looked): { top: Often; others: Often | null } | null {
+ * cases, or when it tells nothing: when I never went, or no more often than to the others. It reads all my years, so it stops after
+ * each month. */
+export function* wentThere(at: Looked): Generator<void, Went | null> {
   const { life, towns, mine } = at;
   const months = [...life.months.keys(), ...(at.more ?? []).map(([month]) => month)].sort();
   const located = [...life.months.values()].filter(({ places, visited }) => places.length || visited.length).map(({ month }) => month).sort().pop();
@@ -150,6 +178,7 @@ export function wentThere(at: Looked): { top: Often; others: Often | null } | nu
   const trips = life.trips.filter((trip) => !careWithin(mine, trip.start, trip.end));
   // the list on the first of `month`; half a year later is still in my data
   for (let month = monthAfter(months[0], MONTHS); monthAfter(month, HALF_YEAR) <= located; month = monthAfter(month, 1)) {
+    yield;
     const lists = listed(at, monthAfter(month, -1));
     const [from, until] = [`${month}-01`, `${monthAfter(month, HALF_YEAR)}-01`];
     const soon = trips.filter((trip) => trip.start >= from && trip.start < until);

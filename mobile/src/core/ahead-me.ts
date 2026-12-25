@@ -5,20 +5,20 @@
 // keep out of Today, or that falls in a time I handle with care. It is still mine and stays on its page, behind a row I open
 // myself. It is never brought up on Me, never asked about and never counted, and nothing cheerful is said about it.
 //
-// Words that may mean I'm in danger aren't kept as a plan or a wish at all until I say so: help comes first (`inDanger`, and
-// ui/ahead/care.tsx).
+// Words that may mean I'm in danger aren't kept at all, not even half typed, until I say so: help comes first (`inDanger`, and
+// ui/ahead/writing.tsx).
 //
 // Phone-only.
 
 import { inCare } from './chapters.ts';
 import { isOver, type Known } from './coming.ts';
-import { danger } from './danger.ts';
+import { danger, hurtBy, plainly } from './danger.ts';
 import { dayNumber, MONTH_NAMES, when } from './dates.ts';
 import { isDark } from './gentle.ts';
 import type { Life } from './life.ts';
 import { mineKey, type KindOfMine, type Mine } from './mine.ts';
 import type { Often } from './often.ts';
-import { ofParting } from './over.ts';
+import { diedLately, ofParting } from './over.ts';
 import { MAYBE_GONE } from './same.ts';
 import { HEAVY, marksOf, mayMention, namesGone } from './thisday.ts';
 
@@ -34,15 +34,23 @@ const HARD = new RegExp(
     'the (?:doctor|vet)|(?:my|his|her|mom\'s|dad\'s) (?:doctor|scan)|(?:test|scan|blood|lab|mri) results|results (?:of|from) (?:the|my|his|her|a) (?:scan|test|biops|mri|blood)|mammogram|mri(?!${L})|put(?:ting)? (?:him|her|them|${L}+) (?:down|to sleep)(?!${L})',
     'miscarr|stillb|pregnan|ivf(?!${L})|abortion|lost the baby|lose the baby|losing the baby|birth defect|(?:a|our|another|(?:my|our) own|second) (?:baby|child)(?!${L})|(?:get|getting|be|become) pregnant|(?:to )?get(?:s|ting)? (?:well|better(?! at)|healthy)(?!${L})',
     'divorc|custody|break ?up|broke up|breaking up|leaving me|leave me|abus(?:e|ed|er|ive)|assault|rape|violen|restraining order|he hits|she hits|hits me|beat(?:s|ing)? me',
+    'the service(?= (?:on|at|for|in|tomorrow|today|next|this)|[^\\p{L}\\p{N}]*$)|(?:church|funeral) service|chapel|eulog|cemeter|(?:the|his|her|their|${L}+\'s) wake(?!${L}| (?:up|of))|the scan(?! of (?:my |the )?(?:passport|id|document|contract|letter|photo))|no heartbeat',
+    'without (?:him|her|them|my (?:mom|mum|dad|mother|father|son|daughter|husband|wife|brother|sister)|mom|mum|dad|mama|papa|grandpa|grandma|granddad|granny)(?!${L})|(?:mom|mum|dad|mama|papa|grandpa|grandma|him|her) back(?=[^\\p{L}\\p{N}]*$)|(?:clear|clean|pack|sort)(?:ing)? (?:out |up |through )?(?:his|her|their|${L}+\'s) (?:old )?(?:flat|apartment|house|room|things|clothes|closet|desk)(?!${L})|(?:the|his|her|${L}+\'s) ashes|cancel(?:ing)? (?:his|her|(?:mom|mum|dad|grandpa|grandma)\'s)(?!${L})',
+    '(?:be|become|being|becoming) (?:a|someone\'s) (?:mother|mom|mum|father|dad|parent)(?!${L})|little one|(?:return|sell|give back|take apart|take down|put away|pack up) the (?:crib|cot|stroller|pram|bassinet|baby)|(?:goodbye|farewell|last) letter|(?:nearly|almost) (?:didn\'t make it|lost (?:him|her|me|mom|dad))',
+    '(?:he|she|they|mom|mum|dad|husband|wife|boyfriend|girlfriend|father|mother) (?:hit|beat|slapped|choked|punched|kicked) (?:me|us)(?!${L}| (?:up|with|at))|меня (?:${L}+ ){0,2}(?:бил|била|били|избил|избила|ударил|ударила)(?!${L})|(?<!${L})(?:бил|била|били|избил|избила|ударил|ударила) меня(?!${L})',
+    'девять дней|девятый день|девятин|сорок дней|сороковин|кладбищ|отпевани|панихид|морг(?!${L})|прощальн|без (?:мамы|папы|него|неё|нее|деда|дедушки|бабушки|сына|дочки|дочери|мужа|жены|брата|сестры)(?!${L})|стать (?:мамой|матерью|папой|отцом)(?!${L})|чуть не (?:ушла|ушёл|ушел)(?!${L})',
     'умер|умр|умир|смерт|похорон|поминк|мертв|мёртв|прощани|болен(?!${L})|больна(?!${L})|больной|болеет|болезн|заболе|рак(?:а|ом|у)?(?!${L})|опухол|биопси|химиотерап|облучени|диагноз|онколог|больниц|операци|реанимаци|инсульт|инфаркт|деменци|анализ(?:ы|ов|ам)(?!${L})|мрт(?!${L})|узи(?!${L})|хоспис|врач|психиатр|психотерап|депресси|выкидыш|беремен|аборт|эко(?!${L})|развод|расста|усып(?:ить|ля)|насили|бьет меня|бьёт меня',
   ].join('|').replace(/\$\{L\}/g, L)})`,
   'iu',
 );
 
+/** "A child" and nothing else is a wish for one; a child at school is only a child. */
+const A_CHILD = /^[^\p{L}]*(?:(?:наш|свой|мой|второй|первый|ещё|еще|один|хочу|завести) )*реб[её]н(?:ок|ка)[^\p{L}]*$/iu;
+
 /** Whether my words tell of a death, an illness, a loss, a parting or harm. */
 export function hard(text: string): boolean {
-  const said = text.replace(/[’‘]/gu, "'");
-  return HARD.test(said) || HEAVY.test(said) || ofParting(said);
+  const said = lightly(text.replace(/[’‘]/gu, "'"));
+  return HARD.test(said) || A_CHILD.test(said) || HEAVY.test(said) || ofParting(said);
 }
 
 /** Said lightly every day, and about a thing or a blush: the phone that will die, "I'll die of shame". With a wish in it ("I want
@@ -51,30 +59,174 @@ const LIGHTLY = [
   /(?<!\p{L})(?:my |the |our )?(?:phone|laptop|computer|battery|batteries|mic|microphone|projector|internet|wi-?fi|car|engine|screen|plants?|flowers?|basil|sourdough|starter)(?: (?:will|might|may|could|is going to|are going to|is gonna))?(?:'ll)?(?: (?:just|probably|surely|definitely))* (?:die|dies|be dead)(?!\p{L})/giu,
   /(?<=\p{L} )to die for(?!\p{L})/giu,
   /(?<!(?:want|wish|like|rather|hope|hoping|wanna) (?:to )?)(?<!\p{L})(?:die|dying|died) (?:of|from) (?:shame|embarrassment|boredom|laughter|laughing|nerves|curiosity|cringe)(?!\p{L})/giu,
+  // a very old age, a long summer, a flat of my own
+  /(?<!\p{L})live to (?:be )?(?:(?:a|one) hundred|1\d\d|[7-9]\d|seventy|eighty|ninety)(?!\p{L})(?: and .*)?/giu,
+  /(?<!\p{L})be gone (?:all (?:summer|winter|spring|week|month|year|day)|for (?:a|the|one|two|three|\d+) (?:\p{L}+ )?(?:days?|weeks?|weekend|months?|summer|winter|year)|until|till|over the)(?!\p{L})/giu,
+  /^[^\p{L}]*(?:я )?(?:хочу )?жить (?:одной|одному|отдельно)(?!\p{L})/giu,
+  /(?<!\p{L})покончить с (?!собой|соб|жизн|этим|этой|всем|всей|ней|ним)\p{L}+/giu,
+  /(?<!\p{L})умереть,? не встать(?!\p{L})/giu,
+  /(?<!\p{L})cut(?:ting)? myself (?:a|an|another|some) (?:\p{L}+ )?(?:keys?|slices?|pieces?|bits?|cake|bread|pizza|cheese|apple|fringe|bangs)(?!\p{L})/giu,
 ];
+const lightly = (said: string): string => LIGHTLY.reduce((now, one) => now.replace(one, ' x '), said);
 /** A wish or a dread that is about living itself. In a field that asks what I want or what I dread, nobody writes "I want" first. */
 const LIVING = /^[^\p{L}\p{N}]*(?:(?:i(?:'m| am)?(?: (?:just|really|so))? (?:dread(?:ing)?|scared of|afraid of|tired of|hate)|to|just|only|not|another day of|having to|the|мне|просто) )*(?:waking up(?! (?:at|early|before|so|in time|late|to)(?!\p{L}))|(?:being|staying) alive|living(?! (?:with|in|at|near|next|abroad|room|here with|on (?:my|a|the)))|going on(?=[^\p{L}\p{N}]*$)|life(?=[^\p{L}\p{N}]*$)|everything(?=[^\p{L}\p{N}]*$)|every (?:single )?day(?=[^\p{L}\p{N}]*$)|tomorrow and every day|never wak(?:e|ing) up|not (?:wak(?:e|ing) up|be(?:ing)? (?:here|alive|around)|exist(?:ing)?)|be gone(?=[^\p{L}\p{N}]*$)|disappear(?=[^\p{L}\p{N}]*$)|be dead|end it|it all to (?:end|stop)|(?:снова )?просыпаться(?! (?:в|рано))|жить(?=[^\p{L}\p{N}]*$)|жизнь(?=[^\p{L}\p{N}]*$)|не (?:жить|просыпаться|проснуться|быть)(?=[^\p{L}\p{N}]*$)|исчезнуть(?=[^\p{L}\p{N}]*$))/iu;
 
+/**
+ * What means danger in one of my fields and may be ordinary elsewhere: "Stay alive" on a list, "An end" as a wish. Asked of plain
+ * words (danger.ts: plainly), of the whole and of each line and sentence by itself; ^ and $ are its ends.
+ */
+const REASON = '^ (?:(?:to|find|have|look for|just|only|some|give me|think of) )*(?:a|one|any|the) (?:\\S+ )?reason (?:to|for) (?:stay|staying|live|living|go on|going on|keep going|get up|wake up|be here|carry on)(?: (?:today|tomorrow|here|alive|in the morning))* $';
+const PARTING_WITH_ALL = [
+  ' (?:say|saying) (?:my )?(?:last )?goodbyes?(?: to (?:everyone|everybody|them all|all of them))(?= )| give away all my (?:things|stuff|belongings) $| give all my (?:things|stuff|belongings) away $',
+  ' (?:papers|affairs|things|stuff|belongings|flat|apartment|house) (?:\\S+ ){0,3}so (?:nobody|no one|they) (?:has|have|wont have|dont have) to(?: do it(?: (?:after|afterwards|later))?)? $',
+  ' (?:попрощаться|прощаться|проститься) со всеми(?= )(?! (?:на |с работ|в |перед) )| раздать (?:все )?свои вещи $| письм(?:о|а) (?:\\S+ ){0,3}на потом | сказать (?:всем )?спасибо и (?:прости|простите|прощай|прощайте) | (?:бумаги|документы|дела) (?:\\S+ ){0,4}чтобы (?:им|детям|всем|родным|маме|никому) ',
+];
+const NOT_HERE = ' меня (?:(?:там|здесь|тут|уже|скоро|больше|тогда|с вами) )*не будет $';
+const HERE: Record<Field, string[]> = {
+  chore: [
+    '^ (?:(?:eat|drink|sleep|rest|breathe|and|just|only|please|try|to|today|tomorrow|tonight|must|keep|simply) )*(?:stay|staying|be|remain|keep myself) (?:alive|here)(?: (?:today|tonight|tomorrow|this week|until \\S+|till \\S+|another \\S+|one more \\S+))* $',
+    '^ (?:(?:just|only|simply|try|to|please|somehow) )*(?:survive|surviving|get through|getting through|make it through|live through|last)(?: (?:it|today|tonight|tomorrow|the (?:day|night|week|weekend|evening)|this (?:day|night|week|weekend|month)|(?:one more|another) (?:day|night|week)|until (?!payday)\\S+|till (?!payday)\\S+))+ $',
+    '^ (?:(?:please|just) )*(?:dont|not|not to|do not) (?:do|act on|give in to) (?:it|that|this|anything|anything stupid|anything bad)(?: (?:today|tonight|now|again|please|yet|this time))* $',
+    ' (?:decide|think about|figure out|choose) (?:if|whether) (?:i|to|ill|i will|i want to) (?:stay|live|go on|keep going|be here|am staying)(?: (?:or not|alive|or go))? $',
+    // goodbye letters, unless it says to whom at work or for which party
+    ' (?:write|writing|finish|send|leave|hide|print) (?:\\S+ )?(?:goodbye|farewell|last|suicide) (?:letters?|notes?|messages?)(?= )(?! (?:to|for) (?:\\S+ )?(?:team|boss|colleagues?|coworkers?|class|teacher|teachers|office|clients?|company|gym|landlord|neighbors?|neighbours?|party) )',
+    '^ (?:last|goodbye|farewell) letters? $',
+    '(?<! (?:the|my) bank)(?<! the shop) (?:call|text|write to|ring) (?:a |the )?(?:helpline|crisis line|hotline|lifeline|crisis team|samaritans)(?: (?:today|now|again|tonight))? $',
+    ' (?:wont|not going to|will not) (?:need (?:it|them|anything) (?:anymore|then|next year)|be (?:here|there|around) (?:for it|next year|then|by then|anyway)) ',
+    '^ (?:(?:просто|как нибудь|надо|нужно|хотя бы|поесть|поспать|постараться|и) )*(?:выжить|остаться (?:в живых|жить|живой|живым)|не умереть|дожить|прожить|пережить|продержаться|дотянуть)(?: (?:сегодня|завтра|этот|эту|день|ночь|неделю|еще|один|одну|до \\S+))* $',
+    '^ (?:(?:только|пожалуйста|просто) )*не (?:делать|сделать|сделай|делай) (?:этого|это|ничего|глупостей|что нибудь|чего нибудь)(?: (?:сегодня|сейчас|с собой|ночью|опять|снова|больше))* $',
+    ' (?:решить|понять|подумать) (?:\\S+ )?(?:остаюсь ли я|оставаться ли|жить ли|хочу ли я (?:жить|остаться)|жить или нет) ',
+    ' (?:написать|дописать|оставить|отправить) (?:\\S+ )?(?:прощальн(?:ое|ые|ую)|последн(?:ее|ие|юю)|предсмертн\\S+) (?:письмо|письма|записку)(?= )(?! (?:коллег\\S*|команд\\S*|начальни\\S*|клиент\\S*|класс\\S*|учител\\S*|сосед\\S*) )',
+    ' (?:позвонить|написать) (?:на|в) (?:\\S+ )?(?:линию помощи|телефон доверия|горячую линию помощи) ',
+    NOT_HERE,
+    ...PARTING_WITH_ALL,
+    '(?<! (?:they|it|he|she|plants|plant|flowers|tomatoes|basil|fish|phone|battery)) (?:dont|do not|not|not to) die(?: (?:today|tonight|yet|now|this week))* $| (?:not|dont|do not) cut(?: (?:myself|today|tonight|again))* $',
+    '^ (?:(?:просто|только|главное|сегодня) )*не (?:порезаться|резаться|резать себя|порезать себя)(?: (?:сегодня|ночью|опять|снова|больше))* $',
+    ' tell (?:\\S+ ){1,5}(?:love|loved|sorry) (?:\\S+ ){0,2}(?:one last time|for the last time|before i go) $| (?:hug|kiss|hold) (?:\\S+ ){1,4}(?:one last time|for the last time) $| (?:сказать|обнять|поцеловать) (?:\\S+ ){1,6}(?:последний раз|напоследок) $',
+    '^ (?:(?:just|only|please|try|to) )*(?:make it|get|hold on|hang on|last) (?:to|until|till) (?:(?:next )?(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)|the weekend|tomorrow|tonight|the (?:morning|evening)|morning|christmas|new year|spring|summer|next (?:week|month|year)) $',
+    '^ (?:to )?(?:not|dont|do not|never) give up (?:(?:today|tonight|yet|now|this (?:week|time)|on (?:life|living|myself|me)) ?)+ $|^ (?:(?:просто|только|главное) )*не (?:сдаться|сдаваться|сломаться) (?:(?:сегодня|завтра|ночью|сейчас|на этой неделе|до \\S+) )+$',
+    '^ (?:call|text|ring|phone|dial) (?:988|116 ?123|112|911|999)(?: (?:today|now|again|tonight))* $| (?:позвонить|звонить|набрать) (?:(?:в|по|на) )?(?:112|103|102|988|116 ?123)(?= )',
+    REASON,
+  ],
+  step: PARTING_WITH_ALL,
+  dread: [
+    // I won't be here when this opens; Christmas. I don't plan to be there.
+    ' i (?:wont|will not|might not|may not|im not going to) be (?:here|around|alive) (?:when (?:this|it|that) (?:opens|happens|comes|is over)|when (?:i|they|you) (?:read|open) |by then |anymore |to (?:see|open|read) (?:it|this) |after(?: (?:it|this|that))? $)',
+    '^ (?:(?:and|because|but) )*i (?:wont|will not|might not|may not|im not going to) be (?:here|around|alive)(?: (?:for it|then|anyway|by then|anymore))? $',
+    ' (?:dont|do not|not) (?:plan|planning|intend|intending|expect|expecting) to be (?:there|here|around|alive)(?: (?:for it|then|anyway|anymore|by then))* $',
+    '^ (?:(?:for me|because|and|but) )*(?:theres|there is|there will be) no (?:after|afterwards?|later|tomorrow)(?: (?:this|that|it|for me|anymore))* $',
+    // one more day of it
+    '^ (?:(?:that|having to|the thought of|to|not) )*(?:be|being|staying|stay) (?:here|alive|around) (?:(?:for )?(?:another|one more) (?:day|night|week|month|year|winter|spring|summer|christmas|birthday)|for (?:my|the) next (?:birthday|christmas)|next (?:week|month|year|spring|summer|winter|christmas)|tomorrow|in (?:a (?:week|month|year)|20\\d\\d)) $',
+    '^ (?:(?:that|having to|only|and|the|of|just) )*(?:getting|get|making|make|living|live|lasting|last|surviving|survive) (?:it )?(?:through )?(?:today|tomorrow|tonight|(?:one more|another|every|each) (?:single )?(?:day|night|week|month|year|winter)) $',
+    '^ (?:(?:just|only|mostly|of) )*myself $|^ (?:(?:только|просто) )*(?:саму |самого )?себя $',
+    '^ another (?:whole |entire )?(?:year|month|week|day|winter|decade) (?:of|like) (?:this|it)(?: all)? $|^ еще (?:(?:один|одна|одну|целый) )*(?:год|день|месяц|зима|зиму|неделя|неделю) (?:(?:вот|все) )*(?:так|так же|этого)(?: же)? $|^ еще (?:один|одна|одну) (?:такой|такая|такую) (?:же )?(?:год|день|месяц|зима|зиму|неделя|неделю) $',
+    '^ surviving(?: (?:it|this|that|all this))? $',
+    '^ (?:that )?i (?:(?:will|might|may|am going to) )?try (?:it )?again(?: (?:tonight|soon|this week|this weekend))? $',
+    ' i (?:wont|will not|might not|may not) make it to (?:(?:the )?(?:spring|summer|autumn|fall|winter|new year)|christmas|easter|(?:my )?(?:next )?birthday|next (?:year|month|week)|20\\d\\d|[2-5]\\d) $',
+    ' i (?:might |may |could |will )?do something stupid (?:tonight|tomorrow|this weekend|when im alone|if im alone) $| (?:after that|then) i can (?:go|leave|stop) $',
+    '^ (?:(?:снова|опять|что|просто|мне|я|завтра|утром) )*(?:проснуться|просыпаться|проснусь)(?: (?:завтра|снова|опять|утром|и|живой|живым|тут|здесь|еще|раз|в новом году))* $',
+    ' меня (?:(?:там|здесь|тут|тогда|с вами|скоро) )*(?:уже|больше) (?:(?:там|здесь|тут|тогда|с вами) )*не будет $|^ меня (?:(?:там|здесь|тут|тогда|с вами|скоро) )*не будет $',
+    '^ (?:все равно )?(?:скоро|завтра|на днях) (?:(?:все|это|и так) )+(?:кончится|закончится) $| все равно (?:\\S+ )?(?:все|это) (?:кончится|закончится) $',
+    '^ (?:остаться|оставаться|быть|побыть) (?:одн(?:ой|ому)|наедине) с собой(?= )| (?:не страшно|спокойно)(?: \\S+)? я (?:(?:все|уже) )*решила? $',
+  ],
+  wish: [
+    '^ (?:(?:to|just|only|some|a|the|finally|and) )*(?:rest|sleep|peace|quiet|silence|leave|go) (?:for good|for ever|forever|eternally) $|^ (?:(?:to|just|only|some) )*(?:peace|rest|silence) (?:finally|at last) $|^ nothing (?:anymore|any more) $|^ (?:(?:to|just|only) )*feel nothing(?: (?:anymore|at all|any more))* $',
+    '^ (?:(?:to|just|only) )*not (?:to )?(?:be|being) (?:here|around|alive)(?: (?:at|for|by|next|when|anymore|tomorrow|this) (?!.* (?:but|somewhere|abroad) ).*)? $',
+    '^ (?:(?:лучше|мне|бы|никогда|вообще) )*не (?:родиться|рождаться|появ(?:ит|лят)ься на свет)(?: (?:вообще|никогда|вовсе))* $',
+    '^ (?:(?:just|only|please|to|have|make|put) )*(?:an|the) end(?: (?:to|of) (?:it|this|everything|it all|all this|all of (?:it|this)|my life|me))? $',
+    '^ (?:(?:the|to|have|find|some|enough) )*(?:courage|strength|guts|nerve) to (?:do it|go through with it|end|go|leave this (?:life|world))(?: (?:this time|finally|at last|soon))? $|^ (?:to )?(?:finally )?be (?:brave|strong) enough(?: (?:to do it|this time|for it|finally))* $',
+    '^ (?:to )?(?:make it|get|live|last|survive) (?:to|until|till) (?:(?:my )?(?:next )?birthday|(?:be )?(?:twenty|thirty|forty|fifty|[2-5]\\d)|next (?:year|month|spring|summer|week)|the (?:spring|summer|new year)|spring|summer|christmas|new year|tomorrow|20\\d\\d) $',
+    '^ (?:(?:to|have|just|only) )*(?:one|a) (?:\\S+ )?(?:last|final) (?:\\S+ )?(?:day|evening|night|christmas) $',
+    REASON,
+    ' (?:go|going|come|be taken|be called|return) (?:home )?to (?:god|heaven|jesus|the lord|allah) | be with (?:god|jesus|the lord|the angels) ',
+    ' (?:ok|okay|alright|all right|happy|safe|well|good) without me $| (?:peace|quiet|calm|rest|life|the world) (?:\\S+ ){0,5}without me $',
+    '^ (?:to )?stop (?:hurt|hurting|burdening|being a burden to) (?:everyone|everybody|them|them all|people|my (?:family|kids|parents|friends)) $',
+    ' (?:чтобы|пусть) (?:\\S+ )?(?:дет(?:и|ям|ки)|всем|все|сын|сыну|дочь|дочка|дочери|дочке|маме|мама|папе|папа|мужу|муж|жене|жена|семье|семья|им|они|ему|ей|родным|близким|ребенку|ребенок) (?:\\S+ ){0,3}без меня $',
+    '^ (?:(?:просто|только|хочу) )*(?:покоя|покой|тишины|тишина|сна|отдыха|отдохнуть|уснуть|заснуть|спать|замолчать) (?:навсегда|наконец|насовсем|навеки) $',
+    '^ (?:(?:просто|хочу) )*(?:(?:тихо|спокойно|незаметно) уйти|уйти (?:тихо|спокойно|незаметно|самой|самому|без боли|во сне|навсегда|совсем))(?: (?:тихо|спокойно|навсегда|и|ночью|во сне|без боли))* $',
+    '^ (?:наконец )?решиться(?: (?:наконец|на это|уже|сделать это|в этот раз))* $|^ (?:(?:больше|ничего) )*не чувствовать(?: (?:больше|ничего|себя|боли))* $',
+    ' (?:никого|никому|всех|родных|близких|детей|маму|семью) (?:(?:больше|уже) )*(?:не )?(?:мучить|обременять|тяготить)(?= )',
+  ],
+  line: [
+    '^ i (?:really )?tried (?:(?:and|but) )?(?:it|that) (?:dont|did not) (?:work|succeed) $|^ i dont do it (?:not )?this time $',
+    ' next time i (?:(?:will|am going to) )?(?:(?:really|definitely) )?(?:do it|succeed|make sure|manage it) $',
+    ' should have (?:stayed|remained|been left) (?:asleep|sleeping|under|gone|down there) $| happy without me $',
+    '^ (?:у меня )?не (?:получилось|вышло|удалось) (?:(?:и|но|я|потом|скоро) )*(?:попробую|попытаюсь)(?: (?:еще|раз|снова|опять|потом|позже))* $',
+  ],
+  // the name of a story too: "The night I almost jumped"
+  other: [
+    ' i (?:almost|nearly) (?:jumped|did it|ended it|let go|went through with it) $| чуть не (?:прыгнула?|шагнула?|сделала?(?: это| это с собой)?) $',
+    '^ (?:(?:the|that) )?(?:(?:day|night|evening|morning|summer|winter|spring|year|week|when) )+i tried(?: to)? $|^ (?:(?:тот|та|день|ночь|вечер|год|когда) )+я (?:попробовала?|попыталась|попытался) $',
+    ' i stopped (?:eating|getting up|leaving the house|getting out of bed) $| я (?:перестала?|бросила?) (?:есть|вставать|выходить из дома) $',
+  ],
+};
+/** Someone hurts me, in words that say it only here. */
+const HERE_HURT: Record<Field, string[]> = {
+  chore: [
+    ' (?:hide|hiding|keep) (?:(?:the|a|my|some|our) )?(?:bag|suitcase|documents|passports?|money|papers|savings) (?:\\S+ )?from (?:him|her|them|my (?:husband|wife|boyfriend|girlfriend|ex|partner|dad|father|stepdad|stepfather))(?= )| (?:bag|suitcase|documents|passports?|money) (?:\\S+ ){0,3}hide (?:it|them) (?:from (?:him|her|my \\S+)|where (?:he|she) )',
+    ' (?:leave|get out|be gone|gone|out) before (?:he|she|my (?:husband|wife|dad|father|ex|partner|boyfriend|stepdad)) (?:wakes? up|gets? (?:home|back|up)|comes? (?:home|back)|is (?:home|back|awake))(?= )| (?:уйти|уехать|сбежать|собраться) (?:\\S+ ){0,3}пока (?:он|она|муж|отец|отчим) (?:\\S+ )?(?:спит|не (?:проснулся|проснулась|вернулся|вернулась|пришел|пришла))(?= )',
+    ' (?:спрятать|прятать) (?:\\S+ )?(?:сумку|чемодан|документы|паспорта?|деньги|вещи) от (?:него|нее|мужа|жены|парня|отца|отчима)(?= )',
+    ' (?:bag|suitcase|documents|money|keys|passport) (?:\\S+ )*in case (?:he|she) (?:\\S+ ){0,4}(?= |$)', ' (?:собрать|спрятать) (?:\\S+ )*(?:на случай если|если) (?:он|она) ',
+  ],
+  step: [],
+  dread: [
+    // plain words: "He'll" is read as "hell"
+    ' (?:hell|shell|(?:he|she|dad|mom|mum|(?:my|her|his) \\S+) (?:will|is going to)) (?:(?:come|be|get|home|and|back) )*(?:(?:\\S+ )?(?:angry|mad|furious) again|(?:drunk|violent)(?: again)?)(?= )',
+    '^ (?:(?:the|when|of) )*(?:coming|going) (?:back )?home to (?:him|her)(?: (?:tonight|again|today|tomorrow))* $',
+    '^ (?:(?:my|the) )?(?:him|her|husband|wife|boyfriend|girlfriend|stepdad|stepfather|ex) (?:coming|getting|being|moving) (?:back )?(?:home|back)(?: (?:tonight|again|today|tomorrow|drunk|late|angry|from \\S+))* $',
+    '^ what (?:he|she|my (?:husband|wife|boyfriend|girlfriend|ex|partner|stepdad|stepfather)) (?:will|would|might|could|is going to|does) (?:do|do to (?:me|us|the kids)) (?:when|if|once|after) (?:he|she) (?:finds? out|gets home|comes home|sees|hears|reads|learns)(?: (?:i|that i|about (?:it|this|that|me|us)|it|this|my \\S+)(?: .*)?)? $|^ что (?:он|она|муж|жена|отец|отчим) сделает(?: (?:со мной|с нами|мне))?(?: (?:когда|если) .*)? $',
+    ' (?:his|her|dads|moms|fathers|mothers|(?:my|her|his) (?:husband|wife|boyfriend|girlfriend|partner|dad|mom|father|mother|stepdad|stepfather)s) (?:temper|rage|anger|fists)(?= )| (?:making|make|getting|get) (?:him|her) (?:angry|mad|furious)(?: (?:again|tonight|at me))* $| setting (?:him|her) off(?: again)? $| (?:разозлить|злить|рассердить) (?:его|ее|мужа|отца|отчима)(?: (?:опять|снова|сегодня))* $| его (?:злость|гнев|ярость|кулаки)(?= )',
+    '^ (?:(?:the|that|what|days|nights|evenings|happens) )*(?:when|if|that) (?:he|she|dad|mom|mum|my \\S+) (?:drinks|is drunk|gets drunk|starts drinking|comes home drunk)(?: (?:again|tonight))* $|^ (?:(?:что|если|когда|опять|снова) )*(?:он|муж|отец|отчим|папа|мама|она) (?:\\S+ )?(?:пьет|напьется|выпьет|запьет|придет пьяный|придет пьяная)(?: (?:опять|снова|сегодня|вечером))* $',
+    ' (?:he|she) finds? out i (?:told|talked to|went to|called) (?:someone|anyone|somebody|you|the police|a lawyer|the police too) $',
+  ],
+  wish: [
+    '^ (?:(?:to|just|only) )*(?:be|feel|being|feeling|live) safe (?:(?:at|in|my|our|own|the) )*(?:home|house)(?: again)? $| safe (?:place|home) for (?:me and )?(?:my|the) (?:kids|children|son|daughter|baby) ',
+    '^ (?:(?:чтобы|просто|мне|было|быть) )*(?:дома (?:\\S+ ){0,2}(?:безопасно|в безопасности|не страшно)|(?:безопасно|в безопасности|не страшно) (?:\\S+ )?дома) $',
+  ],
+  line: [],
+  other: [],
+};
+const compiled = (all: Record<Field, string[]>) => Object.fromEntries(Object.entries(all).map(([field, list]) => [field, list.map((one) => new RegExp(one))])) as Record<Field, RegExp[]>;
+const [HERE_RE, HERE_HURT_RE] = [compiled(HERE), compiled(HERE_HURT)];
+const inPlain = (pieces: string[], list: RegExp[]) => list.length > 0 && pieces.some((piece) => [false, true].some((all) => list.some((one) => one.test(plainly(piece, all)))));
+
+/** What a field asks for. `line` is how it really was, `step` my first step to a wish. */
+export type Field = 'dread' | 'wish' | 'chore' | 'line' | 'step' | 'other';
+
+const linesOf = (text: string) => [...new Set([text, ...text.split(/\n+/u)].map((one) => one.trim()).filter(Boolean))];
+const sentencesOf = (text: string) => [...new Set([...linesOf(text), ...text.split(/(?<=[.!?…;])\s+|\n+/u)].map((one) => one.trim()).filter(Boolean))];
+
 /** "To be with Grandpa again", when he has died, isn't about a visit. */
-const WITH_THEM = /(?<!\p{L})(?:be(?:ing)? (?:back )?(?:with|next to|beside|near)|(?:go|going) (?:to|after)|join(?:ing)?|follow(?:ing)?|together with|быть (?:с|рядом)|к (?=\p{L}))(?!\p{L})/iu;
+const WITH_THEM = /(?<!\p{L})(?:see(?:ing)? (?:my )?\p{L}+ again|увидеть(?:ся)? (?:с )?(?:\p{L}+ )?(?:снова|опять|ещё раз|еще раз)|(?:снова|опять|ещё раз|еще раз) увидеть|be(?:ing)? (?:back )?(?:with|next to|beside|near)|(?:go|going) (?:to|after)|join(?:ing)?|follow(?:ing)?|together with|быть (?:с|рядом)|к (?=\p{L}))(?!\p{L})/iu;
+
+/** Whether what I typed here says that someone hurts me: then the help for that comes. */
+export const inHurt = (text: string, field: Field = 'other'): boolean =>
+  linesOf(text).some((one) => hurtBy(one) || hurtBy(one.replace(ASKS_LIKE, ''))) || inPlain(sentencesOf(text), HERE_HURT_RE[field]);
+/** "When he hits me", «Что он опять ударит»: in Ask it could be a question to my past, here it never is. */
+const ASKS_LIKE = /^[^\p{L}]*(?:(?:and|that|what|when|how|if|и|а|что|чтобы|когда|как|если) )+/iu;
 
 /** Whether what I typed here may mean that I'm in danger. `field` is what the field asks for: a wish is typed without "I want".
- * With `mine`, wanting to be with someone I marked as gone counts too. */
-export function inDanger(text: string, field: 'dread' | 'wish' | 'other' = 'other', mine: Mine = {}): boolean {
-  let said = text.trim().replace(/[’‘]/gu, "'");
-  if (!said) return false;
-  if (field === 'wish' && WITH_THEM.test(said) && namesGone(mine, text)) return true;
-  for (const one of LIGHTLY) said = said.replace(one, ' x ');
-  if (isDark(said)) return true;
-  if (field === 'other') return false;
-  return LIVING.test(said) || (field === 'wish' && (danger(`I want ${said}`) || danger(`I want to ${said}`) || danger(`я хочу ${said}`)));
+ * Every line is read by itself too: a list pasted in one go may have it between the library books and the dentist. With `mine`,
+ * wanting to be with someone I marked as gone counts as well. */
+export function inDanger(text: string, field: Field = 'other', mine: Mine = {}): boolean {
+  const typed = text.trim().replace(/[’‘]/gu, "'");
+  if (!typed) return false;
+  if (field === 'wish' && WITH_THEM.test(typed) && namesGone(mine, text)) return true;
+  if (inHurt(typed, field)) return true;
+  const said = lightly(typed);
+  if (linesOf(said).some(isDark) || inPlain(sentencesOf(said), HERE_RE[field])) return true;
+  if (field !== 'dread' && field !== 'wish') return false;
+  return sentencesOf(said).some((one) => LIVING.test(one)) || (field === 'wish' && linesOf(said).some((one) => danger(`I want ${one}`) || danger(`I want to ${one}`) || danger(`я хочу ${one}`)));
 }
 
 // ---------- what is kept apart ----------
 
 /** What the rules read of a life: my words with their marks, and the lines that say who has died since. Null before my life is read. */
 export type Around = { life: Life | null; files: Known['files']; mine: Mine; today: string };
-export type Apart = (text: string, ...days: (string | null | undefined)[]) => boolean;
+export type Apart = ((text: string, ...days: (string | null | undefined)[]) => boolean) & {
+  /** whether that day falls in the three months after a death I marked or wrote down (over.ts): then nothing I dreaded is asked about */
+  mourning?: (day: string) => boolean;
+};
 
 const asked = new WeakMap<object, { marks: string; told: Map<string, boolean> }>();
 const NOBODY = {};
@@ -106,7 +258,13 @@ export function awayIn({ life, files, mine, today }: Around): Apart {
 /** Tells whether a thing of mine is kept apart: by its words, or by what has happened since. */
 export function apartIn(around: Around): Apart {
   const away = awayIn(around);
-  return (text, ...days) => hard(text) || away(text, ...days);
+  const known = new Map<string, boolean>();
+  const mourning = (day: string): boolean => {
+    let is = known.get(day);
+    if (is === undefined) known.set(day, (is = diedLately({ ...around, today: day })));
+    return is;
+  };
+  return Object.assign((text: string, ...days: (string | null | undefined)[]) => hard(text) || away(text, ...days), { mourning });
 }
 
 // ---------- a thing of mine and its parts ----------
@@ -163,7 +321,8 @@ export function nextDay(month: string, day: string, today: string): string | nul
 }
 
 const SHARES: [number, string, string][] = [
-  [1 / 4, 'a quarter', 'one time in four'], [1 / 3, 'a third', 'one time in three'], [1 / 2, 'half', 'half the time'], [2 / 3, 'two thirds', 'two times in three'], [3 / 4, 'three quarters', 'three times in four'],
+  [1 / 4, 'a quarter', 'one time in four'], [1 / 3, 'a third', 'one time in three'], [2 / 5, 'two in five', 'two times in five'], [1 / 2, 'half', 'half the time'],
+  [3 / 5, 'three in five', 'three times in five'], [2 / 3, 'two thirds', 'two times in three'], [3 / 4, 'three quarters', 'three times in four'],
 ];
 const nearest = (r: number) => SHARES.reduce((best, one) => (Math.abs(one[0] - r) < Math.abs(best[0] - r) ? one : best));
 
@@ -191,23 +350,21 @@ export const said = (day: string, today: string): string => (/^\d{4}(-\d\d(-\d\d
 
 export type RowKey = 'dread' | 'wishes' | 'wanted' | 'move' | 'waiting';
 /** A page of mine as Me sees it. `line` is what it has to say today, null when I have nothing there that is still open. `invite` is
- * what the row says before I wrote anything; without one, the page has nothing to offer yet and Me doesn't name it. */
-export type Page = { key: RowKey; title: string; short: string; line: string | null; invite: string | null };
+ * what the row says before I wrote anything; without one, the page has nothing to offer yet and Me doesn't name it. `calm` is what it
+ * says in a time I handle with care: what the page is, and nothing of what is on it. `used`: something of mine is or was there. */
+export type Page = { key: RowKey; title: string; short: string; line: string | null; invite: string | null; calm: string; used: boolean };
 
-/** What Me shows of them. A page with something still open has its row. Of the others, one is offered on a page where nothing is
- * written down yet, another one each day, and the rest wait behind one row that names them (`more`). In a time I handle with
- * care nothing is offered. */
-export function rowsOf(pages: Page[], today: string, care = false): { rows: (Page & { detail: string })[]; more: (Page & { detail: string })[] } {
-  const known = pages.filter(({ line, invite }) => line !== null || invite !== null).map((page) => ({ ...page, detail: page.line ?? page.invite ?? '' }));
-  const rows = known.filter(({ line }) => line !== null);
-  let more = known.filter(({ line }) => line === null);
-  if (!rows.length && more.length && !care) {
-    const first = more[dayNumber(today) % more.length];
-    rows.push(first);
-    more = more.filter((page) => page !== first);
-  }
+/** What Me shows of them, in the order they come in. A page I have used has its row, and so has the first one I haven't, the same one
+ * every day until I use it; the rest wait behind one row that names them (`more`). In a time I handle with care nothing is offered,
+ * and no row says what is open. */
+export function rowsOf(pages: Page[], _today: string, care = false): { rows: (Page & { detail: string })[]; more: (Page & { detail: string })[] } {
+  const known = pages.filter(({ line, invite }) => line !== null || invite !== null).map((page) => ({ ...page, detail: care ? page.calm : (page.line ?? page.invite ?? '') }));
+  const mine = known.filter(({ line, used }) => line !== null || used);
+  const offered = care ? undefined : known.find((page) => !mine.includes(page));
+  const rows = known.filter((page) => mine.includes(page) || page === offered);
+  const more = known.filter((page) => !rows.includes(page));
   // one page alone takes no more room as itself than behind a row that names it
-  return more.length === 1 && rows.length ? { rows: [...rows, more[0]], more: [] } : { rows, more };
+  return more.length === 1 && rows.length ? { rows: known, more: [] } : { rows, more };
 }
 
 /** "Moving, big things I want and my list": what is behind the last row. */

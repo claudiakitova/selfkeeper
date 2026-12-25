@@ -51,6 +51,9 @@ export function moveToday(all: Move[], today: string): Move | null {
   return one && isDue(one, today) && (one.asked === null || one.asked === today) ? one : null;
 }
 
+/** "On January 5, 2028, it asks me how it went." */
+export const askWords = (one: Pick<Move, 'on'>, today: string): string => `On ${dateIn(askOn(one), today)}, it asks me how it went.`;
+
 const SAID: Record<Says, string> = { yes: 'I said yes', no: 'I said no', unsure: 'I didn’t know' };
 export const saidWords = ({ said, on }: Move, today: string): string => `${SAID[said]} on ${dateIn(on, today)}`;
 /** Late by more than two months, "now" is no longer the year I meant. */
@@ -66,10 +69,10 @@ export const thenWords = ({ said, came }: Move): string => `${SAID[said]}, and I
 
 // ---------- the study ----------
 
-type Group = { of: string; later: string; share: Record<Says, number> };
+type Group = { of: string; later: string; share: Record<Says, number>; note?: string };
 /** How many of a hundred had a new address. */
 const TWENTIES: Group = { of: 'Of people in their twenties', later: 'a year later', share: { yes: 68, no: 35, unsure: 49 } };
-const THIRTIES: Group = { of: 'Of people from 30 to 42', later: 'about two years later', share: { yes: 70, no: 26, unsure: 53 } };
+const THIRTIES: Group = { of: 'Of people from 30 to 42', later: 'about two years later', share: { yes: 70, no: 26, unsure: 53 }, note: ' At that age it asks them every two years.' };
 const WHO: Record<Says, string> = { yes: 'who said yes', no: 'who said no', unsure: 'who didn’t know' };
 
 /** My year of birth: what I said about where I was born, or the year I typed here. Never guessed. */
@@ -82,9 +85,11 @@ export const BORN_KEY = mineKey.part('move', 'me', 'born');
 
 function groupOf(born: number | null, today: string): Group | null {
   if (!born) return null;
-  const age = Number(today.slice(0, 4)) - born;
+  const age = turning(born, today);
   return age >= 20 && age <= 29 ? TWENTIES : age >= 30 && age <= 42 ? THIRTIES : null;
 }
+/** The age I have or reach this year: a year of birth alone says no more. */
+const turning = (born: number, today: string) => Number(today.slice(0, 4)) - born;
 
 /** Whether there are numbers for my age: null when I haven't said when I was born. */
 export const hasNumbers = (born: number | null, today: string): boolean | null => (born ? groupOf(born, today) !== null : null);
@@ -95,12 +100,18 @@ export function study(born: number | null, said: Says, today: string): { words: 
   if (!group) return null;
   const count = { yes: group.share[said], all: 100 };
   const share = shareWords(count);
+  const age = turning(born as number, today);
+  // on the edge of a group I may still be a year younger than the people in it
+  const mine = age === 20 || age === 30 ? ` I turn ${age} this year, so they stand for my age.` : '';
   return {
     words: `${group.of} ${WHO[said]}, ${share[0].toLowerCase()}${share.slice(1)} had a new address ${group.later}.`,
     count,
-    note: `${count.yes} of 100. It is a US study of people born 1980 to 1984, asked again and again since 1997, and not about me. A move inside the same city counts.`,
+    note: `${count.yes} of 100.${mine} From the National Longitudinal Survey of Youth 1997, US Bureau of Labor Statistics: people born 1980 to 1984, asked again and again since 1997.${group.note ?? ''} It is not about me. A move inside the same city counts.`,
   };
 }
+
+/** For someone the study has nobody for. A year of birth can mean two ages, so it says whom it asked, not how old I am. */
+export const NOBODY = 'The study I look this up in asked people from 20 to 42.';
 
 // ---------- on Me ----------
 

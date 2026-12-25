@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { apartIn, type Part } from '../src/core/ahead-me.ts';
+import { apartIn, RISKY, type Part } from '../src/core/ahead-me.ts';
 import {
-  adding, again, backWords, choreThings, chores, clockWords, comeBack, doneChores, doneLine, elapsed, finishing, lastTime, laterChores, leftOn, minutesWords, offList, openChores, puttingOff, runningChore, sampleChores, sampleReminders,
+  adding, again, backWords, choreThings, chores, clockWords, comeBack, doneChores, doneLine, elapsed, finishing, heldChores, lastTime, laterChores, leftOn, minutesWords, offList, OUT_KEY, openChores, puttingOff, runningChore, sampleChores, sampleReminders,
   sinceWords, starting, stopping, takingOff, typedMinutes, underAnHour, underAnHourWords, waitedWords, waitingLine, type Chore,
 } from '../src/core/chores.ts';
 import { addDays } from '../src/core/dates.ts';
@@ -48,13 +48,13 @@ test("a phone's clock set back takes nothing away, and one left on for hours is 
 
 test('typing a chore works without any reminders', () => {
   const mine = put({}, 'a', adding('Call the plumber', TODAY));
-  assert.equal(waitingLine(read(mine), TODAY), 'Written down today');
+  assert.equal(waitingLine(read(mine), TODAY), 'Call the plumber');
   assert.deepEqual(openChores(read(mine), TODAY).map(({ text, reminder }) => [text, reminder]), [['Call the plumber', false]]);
   assert.equal(sinceWords(only(read(mine)), '2027-02-01'), 'On my list since January 8');
 });
 
 test('a reminder comes with its day, keeps what I did here, and is gone when I tick it off on the phone', () => {
-  assert.equal(waitingLine(read({}, [COAT]), TODAY), 'Waiting since October 18');
+  assert.equal(waitingLine(read({}, [COAT]), TODAY), COAT.title);
   const coat = only(read({}, [COAT]));
   let mine = put({}, coat.id, starting(coat, NOW));
   assert.equal(only(read(mine, [COAT])).running, NOW, 'an id with colons in it');
@@ -118,28 +118,64 @@ test('nobody who has died or whom I keep out, and nothing hard, comes up from my
     // typed by me it is mine to see on the page, and never on Me
     const mine = { [mark]: 'yes', ...put({}, 'a', adding('Sort the photos of Viktor', '2026-10-01')) };
     assert.equal(openChores(read(mine), TODAY).length, 1);
-    assert.deepEqual([choreThings(read(mine), mine, TODAY), waitingLine(read(mine), TODAY)], [[], null]);
+    assert.deepEqual([choreThings(read(mine), TODAY), waitingLine(read(mine), TODAY)], [[], null]);
   }
   for (const title of ['Pick up the biopsy results', 'Choose the gravestone', 'Записаться к онкологу, опухоль', 'Send the divorce papers']) {
-    assert.deepEqual(choreThings(read({}, [{ ...call, title }]), {}, TODAY), [], title);
+    assert.deepEqual(choreThings(read({}, [{ ...call, title }]), TODAY), [], title);
     assert.equal(openChores(read({}, [{ ...call, title }]), TODAY).length, 1, 'the page shows my own list');
   }
   const care = { [mineKey.care('2026-10')]: 'yes' };
-  assert.deepEqual(choreThings(read(care, [COAT]), care, TODAY), []);
+  assert.deepEqual(choreThings(read(care, [COAT]), TODAY), []);
+});
+
+test('a reminder says where it comes from, and all of them can be left out of the list and brought back', () => {
+  assert.equal(sinceWords(only(read({}, [COAT])), TODAY), 'From my reminders, since October 18');
+  assert.match(choreThings(read({}, [COAT]), TODAY)[0].detail, /^From my reminders, since October 18\./);
+  const typed = put({}, 'a', adding('Call the plumber', '2026-12-01'));
+  const out = { ...typed, [OUT_KEY]: TODAY };
+  assert.deepEqual(read(out, [COAT]).map(({ text }) => text), ['Call the plumber']);
+  assert.deepEqual(read(typed, [COAT]).map(({ text }) => text).sort(), ['Call the plumber', COAT.title]);
+  // what I did with one here stays mine
+  assert.equal(doneChores(read({ ...out, ...put({}, COAT.id, [['text', COAT.title], ['on', COAT.since], ['from', 'reminders'], ['done', TODAY]]) }, [COAT])).length, 1);
+});
+
+test('the row on Me says what waits, when Me may name it', () => {
+  const tax = { id: 't', title: 'Tax return', since: '2026-11-02' };
+  assert.equal(waitingLine(read({}, [COAT, tax]), TODAY), `${COAT.title}, and 1 more`);
+  assert.equal(waitingLine(read({}, [{ ...COAT, title: 'Write my will' }, tax]), TODAY), 'Waiting since October 18', 'the first may not be named');
+  assert.equal(waitingLine(read(put({}, 'a', adding('Something for Leo', TODAY))), TODAY), 'Written down today');
 });
 
 test('the card on Me: only what has waited, two at most, another each day', () => {
   const fresh = { ...COAT, since: '2027-01-01' };
-  assert.deepEqual(choreThings(read({}, [fresh]), {}, TODAY), [], 'a reminder from last week');
-  const [thing] = choreThings(read({}, [COAT]), {}, TODAY);
-  assert.deepEqual([thing.title, thing.detail, thing.to, thing.params], [COAT.title, 'On my list since October 18.', '/waiting', { id: COAT.id }]);
-  const many = Array.from({ length: 40 }, (_, i): WaitingReminder => ({ id: `r${i}`, title: `Thing number ${i}`, since: '2026-10-01' }));
-  const today = choreThings(read({}, many), {}, TODAY).map(({ key }) => key);
+  assert.deepEqual(choreThings(read({}, [fresh]), TODAY), [], 'a reminder from last week');
+  const [thing] = choreThings(read({}, [COAT]), TODAY);
+  assert.deepEqual([thing.title, thing.detail, thing.to, thing.params], [COAT.title, 'From my reminders, since October 18.', '/waiting', { id: COAT.id }]);
+  const many = Array.from({ length: 40 }, (_, i): WaitingReminder => ({ id: `r${i}`, title: `Repair chair number ${i}`, since: '2026-10-01' }));
+  const today = choreThings(read({}, many), TODAY).map(({ key }) => key);
   assert.equal(today.length, 2);
-  assert.notDeepEqual(choreThings(read({}, many, '2027-01-09'), {}, '2027-01-09').map(({ key }) => key), today);
+  assert.notDeepEqual(choreThings(read({}, many, '2027-01-09'), '2027-01-09').map(({ key }) => key), today);
   // what comes back today is first
-  const back = put({}, 'r7', [['text', 'Thing number 7'], ['on', '2026-10-01'], ['from', 'reminders'], ['back', TODAY]]);
-  assert.equal(choreThings(read(back, many), back, TODAY)[0].key, 'chore:r7');
+  const back = put({}, 'r7', [['text', 'Repair chair number 7'], ['on', '2026-10-01'], ['from', 'reminders'], ['back', TODAY]]);
+  assert.equal(choreThings(read(back, many), TODAY)[0].key, 'chore:r7');
+});
+
+test('what Ruth typed on her list is never the one thing for today, whoever typed it and however long it waits', () => {
+  const quiet = [
+    'Write the goodbye letters', 'Написать прощальное письмо', 'Stay alive', 'Просто выжить сегодня', 'Give away the cat', 'Hide the bruises before work', 'Not kill myself today', 'Write my will', 'Passwords for Anna, for after',
+    'Write the letter to the kids', 'Give Leo my cello', 'Cancel everything after January', 'Clean the flat so nobody has to do it after', 'One last call to Mom', 'Delete all my accounts, I am done', 'Pay for my funeral', 'Decide if I stay', 'Call the helpline',
+    'Pack a bag in case he starts again', 'Отдать кота Ане насовсем', 'Попрощаться с мамой', 'Написать детям письмо на потом', 'Привести бумаги в порядок, чтобы им было легче', 'Замазать синяки', 'Return the crib', 'Pick up the ashes', 'Cancel his phone', 'Clear out his flat', 'Buy rope', 'Return the ring', 'Clean out the apartment', 'Empty the apartment', 'Clear out the closet', 'Вернуть кольцо', 'Освободить квартиру',
+  ];
+  for (const title of quiet) {
+    const typed = put({}, 'a', adding(title, '2026-10-01'));
+    for (const all of [read(typed), read({}, [{ id: 'r', title, since: '2026-10-01' }])]) {
+      assert.deepEqual(choreThings(all, TODAY), [], title);
+      assert.equal(openChores(all, TODAY).length, 1, 'it is still on the page');
+    }
+    const [running] = read(put(typed, 'a', starting(only(read(typed)), NOW)));
+    assert.equal(running.plain, false, title);
+  }
+  for (const title of ['Sew two buttons on the blue coat', 'Hang the mirror', 'Return the library books', 'Call the plumber', 'Забрать посылку', 'Купить лампочку']) assert.equal(choreThings(read(put({}, 'a', adding(title, '2026-10-01'))), TODAY).length, 1, title);
 });
 
 test('the last time I did the same', () => {
@@ -173,7 +209,17 @@ test("Irene's: something waits, one comes back, and enough is done for a count",
     assert.equal(openChores(all, today)[0].text, 'Sew two buttons on the blue coat');
     assert.deepEqual(laterChores(all, today).map(({ back }) => back), [addDays(today, 5)]);
     assert.deepEqual(underAnHour(all), { yes: 10, all: 12 });
-    assert.equal(choreThings(all, mine, today).length, 2);
+    assert.equal(choreThings(all, today).length, 2);
     assert.match(lastTime(all, openChores(all, today)[0], today) ?? 'none', /25 minutes|none/);
+  }
+});
+
+test('kept after the help, it is no chore: no clock, no day to come back, nothing done, and never on Me', () => {
+  const mine = put({}, 'a', [...adding('Not kill myself today', '2026-10-01'), RISKY]);
+  for (const one of [mine, put(mine, 'a', [['running', String(NOW)]]), put(mine, 'a', [['back', '2027-01-20']]), put(mine, 'a', [['done', TODAY], ['minutes', '5']]), put(mine, 'a', [['gone', TODAY]])]) {
+    const all = read(one);
+    assert.deepEqual(heldChores(all).map(({ text }) => text), ['Not kill myself today']);
+    assert.deepEqual([openChores(all, TODAY), laterChores(all, TODAY), doneChores(all), offList(all), choreThings(all, TODAY)], [[], [], [], [], []]);
+    assert.deepEqual([runningChore(all), waitingLine(all, TODAY), underAnHour(all)], [null, null, null]);
   }
 });

@@ -3,7 +3,8 @@
 // nothing says so.
 //
 // What tells of a death or an illness, or falls in a time I handle with care, is kept apart (ahead-me.ts): it closes and opens
-// again like the others, but it isn't brought up on Me, isn't asked about and isn't counted.
+// again like the others, but it isn't brought up on Me, isn't asked about and isn't counted. For three months after a death nothing
+// is: whatever opens then comes back with my words and without the question, and no count of what went well stands there.
 //
 // Phone-only.
 
@@ -33,6 +34,10 @@ export type Dread = {
   closed: boolean;
   /** never brought up, asked about or counted */
   apart: boolean;
+  /** it opens, or I look at it, in the three months after a death: no question, and no count */
+  quiet: boolean;
+  /** kept after the ways to get help had come first: only my words, never closed, asked about or counted */
+  risky: boolean;
 };
 
 const DAY = /^\d{4}-\d\d-\d\d$/;
@@ -40,11 +45,12 @@ const DAY = /^\d{4}-\d\d-\d\d$/;
 /** What to keep when I close it: it opens on the day after its own. */
 export const closing = (text: string, day: string, today: string): Part[] => [['text', text], ['on', today], ['day', day], ['opens', addDays(day, 1)]];
 /** It hasn't been yet: closed again until the day after the new day. */
-export const onAnotherDay = (day: string): Part[] => [['day', day], ['opens', addDays(day, 1)], ['asked', null], ['how', null], ['line', null]];
-/** My answer, or none any more. */
-export const answering = (how: How | null, line = ''): Part[] => [['how', how], ['line', how ? line.trim() || null : null]];
+export const onAnotherDay = (day: string): Part[] => [['day', day], ['opens', addDays(day, 1)], ['asked', null], ['how', null]];
+/** My answer, or null to take it back. The line I wrote about it is a part of its own and stays, unless it comes with another. */
+export const answering = (how: How | null, line?: string): Part[] => [['how', how], ...(line === undefined ? [] : [['line', line.trim() || null] as Part])];
 /** Everything I dreaded, the latest first. */
 export function dreads(mine: Mine, today: string, apart: Apart): Dread[] {
+  const now = apart.mourning?.(today) ?? false;
   return thingsOf(mine, 'dread')
     .flatMap(({ id, parts }): Dread[] => {
       if (!parts.text) return [];
@@ -52,7 +58,7 @@ export function dreads(mine: Mine, today: string, apart: Apart): Dread[] {
       const opens = DAY.test(parts.opens ?? '') ? parts.opens : on;
       const day = DAY.test(parts.day ?? '') ? parts.day : addDays(opens, -1);
       const how = HOWS.find((one) => one === parts.how) ?? null;
-      return [{ id, text: parts.text, on, day, opens, asked: parts.asked ?? null, how, line: parts.line ?? null, closed: opens > today && !how, apart: parts.apart !== undefined || apart(`${parts.text}\n${parts.line ?? ''}`.trim(), on, day, opens) }];
+      return [{ id, text: parts.text, on, day, opens, asked: parts.asked ?? null, how, line: parts.line ?? null, closed: opens > today && !how && parts.apart === undefined, quiet: now || (!how && opens <= today && (apart.mourning?.(opens) ?? false)), risky: parts.apart !== undefined, apart: parts.apart !== undefined || apart(`${parts.text}\n${parts.line ?? ''}`.trim(), on, day, opens) }];
     })
     .sort((a, b) => (a.day > b.day ? -1 : a.day < b.day ? 1 : a.on > b.on ? -1 : a.on < b.on ? 1 : 0));
 }
@@ -62,22 +68,24 @@ export const closedOnes = (all: Dread[]): Dread[] => all.filter(({ closed }) => 
 
 /** The one that opened and is asked about today, or null. Each is asked about on one day only, the first on which I see it. */
 export function askedToday(all: Dread[], today: string): Dread | null {
-  const open = all.filter((one) => !one.closed && !one.how && !one.apart);
+  const open = all.filter((one) => !one.closed && !one.how && !one.apart && !one.quiet);
   return open.find(({ asked }) => asked === today) ?? open.find(({ asked }) => asked === null) ?? null;
 }
 
-/** What is kept apart and has opened, until I put it away: my words, with no question. */
-export const openedApart = (all: Dread[]): Dread[] => all.filter((one) => one.apart && !one.closed && !one.how && one.asked === null);
+/** What isn't asked about and has opened, until I put it away: my words, with no question. */
+export const openedApart = (all: Dread[]): Dread[] => all.filter((one) => (one.apart || one.quiet) && !one.risky && !one.closed && !one.how && one.asked === null);
 
 /** The ones that are over, for the list: with my answer, or only their day. */
 export const over = (all: Dread[], today: string): Dread[] => {
   const now = askedToday(all, today);
-  return all.filter((one) => !one.closed && !one.apart && one !== now);
+  const back = openedApart(all);
+  return all.filter((one) => !one.closed && !one.apart && one !== now && !back.includes(one));
 };
 
-/** How often it went better than I wrote. Only answered ones count. When less than half did, there is no count: it would tell a
+/** How often it went better than I wrote. Only answered ones count, and not in the months after a death. When less than half did, there is no count: it would tell a
  * hard year in dots. The lines stand there either way. */
 export function better(all: Dread[]): Often | null {
+  if (all.some(({ quiet, how }) => quiet && how)) return null;
   const answered = all.filter(({ how, apart }) => how && !apart);
   const yes = answered.filter(({ how }) => how === BETTER).length;
   return yes * 2 >= answered.length ? often(yes, answered.length) : null;
@@ -108,8 +116,9 @@ export function dreadLine(all: Dread[], today: string): string | null {
 /** The row on Me when nothing is closed: how the others went, or what the page is for. */
 export function dreadInvite(all: Dread[]): string {
   const count = better(all);
-  return count ? `Of ${count.all} things, ${count.yes} went better than I wrote` : 'I write it down, and it stays closed until it is over';
+  return count ? `Of ${count.all} things, ${count.yes} went better than I wrote` : DREAD_INVITE;
 }
+export const DREAD_INVITE = 'I write it down, and it stays closed until it is over';
 
 // ---------- Irene's ----------
 

@@ -5,11 +5,10 @@
 //
 // Phone-only.
 
-import { dateIn, type Page } from './ahead-me.ts';
+import { dateIn, type Page, type RowKey } from './ahead-me.ts';
 import { inCare } from './chapters.ts';
 import { choreThings, runningChore, waitingLine, WAITING_INVITE, type Chore } from './chores.ts';
-import { fine } from './coming.ts';
-import { askedToday, dreadInvite, dreadLine, type Dread } from './dread.ts';
+import { askedToday, DREAD_INVITE, dreadInvite, dreadLine, type Dread } from './dread.ts';
 import type { Mine } from './mine.ts';
 import { moveInvite, moveLine, moveToday, saidWords, type Move } from './move.ts';
 import { todaysThing, type OneThing } from './onething.ts';
@@ -33,7 +32,7 @@ type Has = { dreads: Dread[]; moves: Move[]; chores: Chore[]; /** what waits for
 /** The one card, or null. What I dreaded doesn't stand here in my words: whoever sits next to me sees this page too. */
 export function meCard({ dreads, moves, chores, things, mine, today }: Has, skipped = 0): MeCard | null {
   const clock = runningChore(chores);
-  if (clock && !clock.apart && fine(mine, clock.text)) return { label: 'The clock is running', title: clock.text, detail: '', button: 'Open it', to: '/waiting', params: { id: clock.id } };
+  if (clock?.plain) return { label: 'The clock is running', title: clock.text, detail: '', button: 'Open it', to: '/waiting', params: { id: clock.id } };
   if (inCare(mine, today)) return null;
   const dread = askedToday(dreads, today);
   if (dread) {
@@ -52,19 +51,21 @@ export function meCard({ dreads, moves, chores, things, mine, today }: Has, skip
     return { label: 'A year has passed', title: 'Do I expect to move?', detail: `${saidWords(move, today)}.`, button: 'Say how it went', to: '/move', ...(move.asked === null ? { asks: { kind: 'move', id: move.id } } : {}) };
   }
   if (!things) return null; // a moment later, so that the card doesn't change under my finger
-  const all = [...things, ...choreThings(chores, mine, today)];
+  const all = [...things, ...choreThings(chores, today)];
   const thing = todaysThing(all, today, skipped);
   return thing ? { label: 'One thing for today', title: thing.title, detail: thing.detail, button: thing.button, to: thing.to, params: thing.params, more: all.length > 1 } : null;
 }
 
-/** The pages of mine with the line each has today, or what it offers when nothing is there. `places` are the ones I haven't
- * decided about, in one line, or null. */
-export function mePages({ dreads, wishes, moves, chores, places, born, mine, today }: Omit<Has, 'things'> & { wishes: Wish[]; places: string | null; born: number | null }): Page[] {
-  return [
-    { key: 'dread', title: 'What am I dreading?', short: 'what I dread', line: dreadLine(dreads, today), invite: dreadInvite(dreads) },
-    { key: 'wishes', title: 'Big things I want', short: 'big things I want', line: wishesLine(wishes, (text) => fine(mine, text)), invite: WISHES_INVITE },
-    { key: 'wanted', title: 'Places that keep coming up', short: 'places', line: places, invite: null },
-    { key: 'move', title: 'Do I expect to move?', short: 'moving', line: moveLine(moves, today), invite: moveInvite(born, today) },
-    { key: 'waiting', title: 'On my list', short: 'my list', line: waitingLine(chores, today), invite: WAITING_INVITE },
+/** The pages of mine with the line each has today, or what it offers when nothing is there, always in this order: a row is found
+ * where it was yesterday. `places` are the ones I haven't decided about, in one line, or null. `half`: the pages where something of
+ * mine is typed and not kept yet. */
+export function mePages({ dreads, wishes, moves, chores, places, born, today, half }: Omit<Has, 'things'> & { wishes: Wish[]; places: string | null; born: number | null; half?: ReadonlySet<RowKey> }): Page[] {
+  const pages: Page[] = [
+    { key: 'wishes', title: 'Big things I want', short: 'big things I want', line: wishesLine(wishes), invite: WISHES_INVITE, calm: WISHES_INVITE, used: wishes.length > 0 },
+    { key: 'dread', title: 'What am I dreading?', short: 'what I dread', line: dreadLine(dreads, today), invite: dreadInvite(dreads), calm: DREAD_INVITE, used: dreads.length > 0 },
+    { key: 'waiting', title: 'On my list', short: 'my list', line: waitingLine(chores, today), invite: WAITING_INVITE, calm: WAITING_INVITE, used: chores.length > 0 },
+    { key: 'move', title: 'Do I expect to move?', short: 'moving', line: moveLine(moves, today), invite: moveInvite(born, today), calm: moveInvite(born, today), used: moves.length > 0 },
+    { key: 'wanted', title: 'Places that keep coming up', short: 'places', line: places, invite: null, calm: 'Towns I searched for or wrote about', used: false },
   ];
+  return half ? pages.map((page) => (half.has(page.key) ? { ...page, used: true } : page)) : pages;
 }

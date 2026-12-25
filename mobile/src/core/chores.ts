@@ -9,6 +9,7 @@
 // Phone-only.
 
 import { dateIn, dayAhead, type Apart, type Part } from './ahead-me.ts';
+import { everyday } from './everyday.ts';
 import { fine } from './coming.ts';
 import { addDays, dayNumber, MONTH_NAMES } from './dates.ts';
 import { mineKey, thingsOf, type Mine } from './mine.ts';
@@ -41,7 +42,9 @@ export type Chore = {
   /** the day I took it off my list */
   gone: string | null;
   apart: boolean;
-  /** kept after the ways to get help had come first */
+  /** Me may name it: a plain everyday errand (core/everyday.ts), nothing hard, nobody I keep out */
+  plain: boolean;
+  /** kept after the ways to get help had come first: only my words, nothing to do, to time or to put off */
   risky: boolean;
 };
 
@@ -49,13 +52,19 @@ const DAY = /^\d{4}-\d\d-\d\d$/;
 const day = (words: string | undefined) => (words && DAY.test(words) ? words : null);
 const number = (words: string | undefined) => (words && /^\d{1,15}$/.test(words) ? Number(words) : null);
 
+/** I keep the reminders of my phone out of this list. What I finished or timed of them here stays. */
+export const OUT_KEY = mineKey.part('chore', 'reminders', 'out');
+export const remindersOut = (mine: Mine): boolean => !!mine[OUT_KEY];
+
 /** What is and was on my list, the longest waiting first. A reminder I ticked off or deleted on the phone is gone here too, unless
  * its clock runs or I finished it here. One that names someone who has died or whom I keep out isn't shown at all: it would come up
  * by itself. */
-export function chores(mine: Mine, waiting: readonly WaitingReminder[], today: string, apart: Apart): Chore[] {
+export function chores(mine: Mine, reminders: readonly WaitingReminder[], today: string, apart: Apart): Chore[] {
+  const waiting = remindersOut(mine) ? [] : reminders;
   const there = new Map(waiting.map((one) => [one.id, one]));
   const quiet = (text: string) => !mayMention(mine, text) || namesGone(mine, text);
   const all: Chore[] = [];
+  const put = (one: Omit<Chore, 'plain'>) => all.push({ ...one, plain: !one.apart && everyday(one.text) && fine(mine, one.text) });
   const typed = new Set<string>();
   for (const { id, parts } of thingsOf(mine, 'chore')) {
     const reminder = parts.from === 'reminders';
@@ -66,24 +75,26 @@ export function chores(mine: Mine, waiting: readonly WaitingReminder[], today: s
     const running = done ? null : number(parts.running);
     if (reminder && ((!there.has(id) && !done && running === null) || quiet(text))) continue;
     if (!reminder && !done && !parts.gone) typed.add(casefold(squash(text)));
-    all.push({ id, text, on, reminder, running, spent: number(parts.spent) ?? 0, minutes: number(parts.minutes), done, back: day(parts.back), gone: day(parts.gone), apart: parts.apart !== undefined || apart(text, on), risky: parts.apart !== undefined });
+    put({ id, text, on, reminder, running, spent: number(parts.spent) ?? 0, minutes: number(parts.minutes), done, back: day(parts.back), gone: day(parts.gone), apart: parts.apart !== undefined || apart(text, on), risky: parts.apart !== undefined });
   }
   const had = new Set(all.map(({ id }) => id));
   for (const { id, title, since } of waiting) {
     if (had.has(id) || typed.has(casefold(title)) || quiet(title)) continue;
-    all.push({ id, text: title, on: since, reminder: true, running: null, spent: 0, minutes: null, done: null, back: null, gone: null, apart: apart(title, since), risky: false });
+    put({ id, text: title, on: since, reminder: true, running: null, spent: 0, minutes: null, done: null, back: null, gone: null, apart: apart(title, since), risky: false });
   }
   return all.sort((a, b) => (a.on < b.on ? -1 : a.on > b.on ? 1 : 0));
 }
 
-const isOpen = ({ done, gone }: Chore) => !done && !gone;
+const isOpen = ({ done, gone, risky }: Chore) => !done && !gone && !risky;
 /** What waits now. */
 export const openChores = (all: Chore[], today: string): Chore[] => all.filter((one) => isOpen(one) && !(one.back && one.back > today && one.running === null));
 /** What is quiet until its day, the next to come back first. */
 export const laterChores = (all: Chore[], today: string): Chore[] => all.filter((one) => isOpen(one) && one.running === null && one.back !== null && one.back > today).sort((a, b) => ((a.back as string) < (b.back as string) ? -1 : 1));
-export const doneChores = (all: Chore[]): Chore[] => all.filter(({ done }) => done).sort((a, b) => ((a.done as string) > (b.done as string) ? -1 : 1));
-export const offList = (all: Chore[]): Chore[] => all.filter(({ gone, done }) => gone && !done);
-export const runningChore = (all: Chore[]): Chore | null => all.find(({ running }) => running !== null) ?? null;
+export const doneChores = (all: Chore[]): Chore[] => all.filter(({ done, risky }) => done && !risky).sort((a, b) => ((a.done as string) > (b.done as string) ? -1 : 1));
+export const offList = (all: Chore[]): Chore[] => all.filter(({ gone, done, risky }) => gone && !done && !risky);
+export const runningChore = (all: Chore[]): Chore | null => all.find(({ running, risky }) => running !== null && !risky) ?? null;
+/** What I kept after the ways to get help had come first. */
+export const heldChores = (all: Chore[]): Chore[] => all.filter(({ risky }) => risky);
 
 // ---------- what I do with one ----------
 
@@ -131,7 +142,8 @@ export function clockWords(ms: number): string {
   const [h, m, s] = [Math.floor(all / 3600), Math.floor(all / 60) % 60, all % 60];
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`;
 }
-export const sinceWords = ({ on }: Chore, today: string): string => (on === today ? 'On my list since today' : `On my list since ${dateIn(on, today)}`);
+/** Since when it waits, and where it comes from when I didn't type it here. */
+export const sinceWords = ({ on, reminder }: Pick<Chore, 'on' | 'reminder'>, today: string): string => `${reminder ? 'From my reminders,' : 'On my list'} since ${on === today ? 'today' : dateIn(on, today)}`;
 const waitedDays = ({ on, done }: Chore) => (done ? dayNumber(done) - dayNumber(on) : 0);
 /** "It had waited 82 days.", or nothing for one that didn't. */
 export const waitedWords = (one: Chore): string | null => (waitedDays(one) > 1 ? `It had waited ${waitedDays(one)} days.` : null);
@@ -169,13 +181,14 @@ export const underAnHourWords = ({ yes, all }: Often): string => `Of ${all} chor
 
 // ---------- on Me ----------
 
-/** What Me may bring up by itself: nothing hard, nobody I keep out, and a reminder only when it has waited a month. */
-const may = (one: Chore, mine: Mine, today: string) => !one.apart && one.running === null && fine(mine, one.text) && (one.back ? one.back <= today : dayNumber(today) - dayNumber(one.on) >= (one.reminder ? LONG : 1));
+/** What Me may bring up by itself: a plain errand, and a reminder only when it has waited a month. Anything else I wrote stays on
+ * the page and is never "one thing for today": nobody can tell from a line whether it is about a cat or about not being here. */
+const may = (one: Chore, today: string) => one.plain && one.running === null && (one.back ? one.back <= today : dayNumber(today) - dayNumber(one.on) >= (one.reminder ? LONG : 1));
 
 /** The chores Me's one card can show, at most two a day so that a long list doesn't push out the rest: what came back today, then
  * others in turn. */
-export function choreThings(all: Chore[], mine: Mine, today: string): OneThing[] {
-  const some = openChores(all, today).filter((one) => may(one, mine, today));
+export function choreThings(all: Chore[], today: string): OneThing[] {
+  const some = openChores(all, today).filter((one) => may(one, today));
   const back = some.filter((one) => one.back === today);
   const rest = some.filter((one) => one.back !== today);
   const from = rest.length ? dayNumber(today) % rest.length : 0;
@@ -184,15 +197,18 @@ export function choreThings(all: Chore[], mine: Mine, today: string): OneThing[]
   }));
 }
 
-/** The row on Me: since when the oldest waits, never how many there are. Null when nothing does. */
+/** The row on Me: the one that waits longest by its name, when it is one Me may name, else since when it waits. Null when nothing
+ * does. */
 export function waitingLine(all: Chore[], today: string): string | null {
   if (runningChore(all)) return 'The clock is running';
-  const [first] = openChores(all, today).filter(({ apart }) => !apart);
+  const waits = openChores(all, today).filter(({ apart }) => !apart);
+  const [first] = waits;
+  if (first?.plain) return `${first.text.trim().replace(/[.…]+$/u, '')}${waits.length > 1 ? `, and ${waits.length - 1} more` : ''}`;
   if (first) return first.on === today ? 'Written down today' : `Waiting since ${dateIn(first.on, today)}`;
   const [next] = laterChores(all, today);
   return next ? `Back on ${dayAhead(next.back as string, today)}` : null;
 }
-export const WAITING_INVITE = 'Something that has waited, and a clock to see how long it takes';
+export const WAITING_INVITE = 'A chore I keep putting off, and how long it really takes';
 
 // ---------- Irene's ----------
 
