@@ -28,6 +28,7 @@ import { lookBack, type LookedBack } from './lookback.ts';
 import { keptKinds } from './me.ts';
 import { asMeant, namedPlainly, pointing } from './meant.ts';
 import { aboutJobStart } from './jobstart.ts';
+import { justTime } from './justtime.ts';
 import { kinOf, kinWords } from './kin.ts';
 import type { Mine } from './mine.ts';
 import { onlyMine } from './onlyme.ts';
@@ -306,6 +307,21 @@ async function wholeTold(question: string, first: Reply, at: LeadLife, marks: Ma
     return { ...whole, say: mine ? `${whole.say} ${/[.!?…»”]$/u.test(mine.say) ? mine.say : `${mine.say}.`}` : whole.say, lines: whole.lines.filter((entry) => !same(entry)) };
   }
   return null;
+}
+
+/** "What happened a year ago in April?", «Что было год назад в апреле?»: when what is found first is a count, or nothing that says anything, a
+ * month is told as "What did I do last March?" is (theday.ts), and a longer time as "What was it like in 2021?". My own line stays. */
+async function thatTime(question: string, first: Reply, at: LeadLife, marks: Marks): Promise<Reply | null> {
+  if (first.kind === 'unknown' ? first.sure || !NOTHING.test(first.why) : first.kind !== 'answer' || first.sure || first.see || !['photos', 'counted', 'chats'].includes(first.from)) return null;
+  const { times } = timesIn(question, at.today);
+  if (times.length !== 1 || !justTime(question)) return null;
+  const russian = ru.isCyrillic(question);
+  const [label, from, until] = times[0];
+  const month = `${Math.floor(from / 12)}-${String((from % 12) + 1).padStart(2, '0')}`;
+  if (from === until) return aboutDay(russian ? `Что я делала ${ru.inMonth(from)}?` : `What did I do in ${monthTitle(month)}?`, at, marks);
+  const like = await answer(at.found, russian ? `Каким было время ${ru.during(from, until)}?` : `What was it like ${/ to /u.test(label) ? 'from' : 'in'} ${label}?`, undefined, Infinity, 30, at.today, marks);
+  const told = like.kind === 'found' && like.whole ? lead(like, question, at, marks) : null;
+  return told?.kind === 'answer' ? told : null;
 }
 
 /** "I miss Grandpa", «скучаю по дедушке»: whom, in the words typed. */
@@ -597,7 +613,7 @@ async function answerTo(question: string, at: LeadLife, before?: string): Promis
   const matches = await answer(at.found, meant, undefined, Infinity, 30, at.today, marks);
   const said_ = lead(matches, meant, at, marks);
   const first = ageThen(meant, said_, at) ?? noneAhead(meant, said_, at) ?? withHome(said_, at.countries);
-  const whole = await wholeTold(meant, first, at, marks);
+  const whole = await wholeTold(meant, first, at, marks) ?? (await thatTime(meant, first, at, marks));
   if (whole) return { meant, matches, reply: whole };
   const day = thatDay(meant, at, marks);
   if (!day || first.kind === 'help' || first.kind === 'held' || (first.kind === 'answer' ? WHOLE.has(first.from) : first.kind === 'unknown' && first.sure)) return { meant, matches, reply: first };

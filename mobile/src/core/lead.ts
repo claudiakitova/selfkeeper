@@ -33,6 +33,7 @@ import type { Ahead, Ends, Guess } from './ahead.ts';
 import { readSaid, type Moment } from './said.ts';
 import { maybeGone } from './same.ts';
 import type { Pair } from './twin.ts';
+import { justTime } from './justtime.ts';
 import { kinOf, kinWords } from './kin.ts';
 import { aboutLiving, atOnce, known, nextOf, NOT_YET, type Titles, type Told } from './known.ts';
 import { isEveryday, namedPlainly } from './meant.ts';
@@ -1129,8 +1130,11 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
   }
   // "when did I watch Pachinko" is not answered by the day I read the book
   const titles = q.kinds.has('watched') !== q.kinds.has('book read') ? (q.kinds.has('watched') ? 'watched' : 'book read') : null;
-  const near = compared ? [] : [...a.top, ...(titles ? all.filter((entry) => entry.kind === titles) : [])].filter((entry) => (!NEVER_LEAD.has(entry.kind) || entry.kind === titles) && closeEnough(q, entry, look));
-  const able = near.filter(can);
+  const leads = (entries: Entry[]) => (compared ? [] : entries.filter((entry) => (!NEVER_LEAD.has(entry.kind) || entry.kind === titles) && closeEnough(q, entry, look)));
+  const near = leads([...a.top, ...(titles ? all.filter((entry) => entry.kind === titles) : [])]);
+  // the first lines of a month may all be ones that never lead, or that don't fit: then the others found with them are looked through
+  const first = near.filter(can);
+  const able = first.length || !(q.timed && !q.own.length && justTime(given)) ? first : leads(all).filter(can);
   const ofThen = able.filter((entry) => !before(entry));
   const close = ofThen.length ? ofThen : able; // a line from the time asked goes before a closer one from another
   // only lines about something else have its words: the phone's AI doesn't answer from them either

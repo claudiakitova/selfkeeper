@@ -43,12 +43,14 @@ test('when I started my job is told by my job, and not by a class I started', as
 });
 
 test('my searches: the newest first or those of a month, and a hard one isn’t listed', async () => {
-  const last = 'My latest searches here are from May 2026: “train berlin krakow” and “quiet hotel krakow old town”.';
+  const last = 'My latest searches here are from November 2026: “gekochte eier wie lange haltbar”, “gebrauchtes bücherregal in der nähe”, “lebkuchen wie lange haltbar”, “dunkelgrün welche farbtöne” and “weihnachtsmarkt wo ist es ruhig”. And 1 more.';
   await each(irene(), [
     ...['What did I search for?', 'what did i google', 'my searches', 'What was the last thing I googled?', 'Show me my search history', 'What have I been searching for lately?'].map((q): [string, string] => [q, last]),
-    ['What did I search for in March 2021?', 'In March 2021 I searched for “birthday gift ideas for a friend” and “how to stop overthinking a text”.'], ['What did I look up in 2024?', 'My latest searches in 2024 are from June: “senior designer salary berlin” and “how to give notice politely”.'],
-    ['What did I search for in April 2021?', '? No search of mine from April 2021 is here.'], ['What did I search for most?', '“flights berlin lisbon” comes most, twice.'], ['Did I ever search for flights to Lisbon?', 'I searched for “flights berlin lisbon” in August 2021.'], ['Did I google purple elephants?', '? No search of mine here has these words.'],
-    ['Что я гуглила?', 'Мои последние запросы, в мае 2026 года: «train berlin krakow» и «quiet hotel krakow old town».'], ['Что я искала в марте 2021?', /^Мои запросы в марте 2021 года: «birthday gift ideas/], ['что я искала в интернете', /^Мои последние запросы/],
+    ['What did I search for in March 2021?', 'In March 2021 I searched for “birthday gift ideas for a friend”, “how to stop overthinking a text”, “wool yarn near me”, “rye sourdough” and “which camera lens for portraits”. And 8 more.'],
+    ['What did I look up in 2024?', 'My latest searches in 2024 are from December: “difference between offset and riso”, “trains this weekend”, “easy cello pieces”, “öffnungszeiten bibliothek” and “used bookshelf near me”. And 2 more.'],
+    ['What did I search for in April 2020?', '? No search of mine from April 2020 is here.'], ['Did I ever search for flights to Lisbon?', 'I searched for “flights berlin lisbon” in August 2021.'], ['Did I google purple elephants?', '? No search of mine here has these words.'],
+    ['Что я гуглила?', 'Мои последние запросы, в ноябре 2026 года: «gekochte eier wie lange haltbar», «gebrauchtes bücherregal in der nähe», «lebkuchen wie lange haltbar», «dunkelgrün welche farbtöne» и «weihnachtsmarkt wo ist es ruhig». И ещё 1.'],
+    ['Что я искала в марте 2021?', /^Мои запросы в марте 2021 года: «birthday gift ideas for a friend», .* И ещё 8\.$/], ['что я искала в интернете', /^Мои последние запросы/],
   ]);
   const ask = small({ searches: [['2025-03', 'how to bake bread'], ['2025-03', 'how to kill myself'], ['2025-04', 'funeral flowers'], ['2025-05', 'i feel so alone']] });
   await each(ask, [['What did I search for?', 'My latest searches here are from March 2025: “how to bake bread”.'], ['What did I search for in April 2025?', '? My searches in April 2025 are in My story, month by month.']]);
@@ -56,6 +58,31 @@ test('my searches: the newest first or those of a month, and a hard one isn’t 
   await each(small({ mine: { 'care:2025-03': 'yes' }, searches: [['2025-03', 'how to bake bread'], ['2024-03', 'cat names']] }), [['What did I search for?', 'My latest searches here are from March 2024: “cat names”.'], ['What did I search for in 2025?', '? That is from a time I handle with care. It is in My story.']]);
   await each(small({ notes: [['2024-05-01', 'Bought a bike']] }), [['What did I search for?', '? My searches aren’t here yet.'], ['Что я гуглила?', '? Моих поисковых запросов здесь пока нет.']]);
   await none(irene(), ['What was I looking for in Lisbon?', 'What did I do in March 2021?', 'Did I look up to Leo?', 'What did I find in Lisbon?', 'Что я нашла в Лиссабоне?', 'What did Leo search for?', 'When did I look for a job?', 'What am I looking for in life?'], /search|запрос/iu);
+});
+
+/** Searches with how many times each was typed, a month apart. */
+const typed = (some: Record<string, number>, year = 2025) => Object.entries(some).flatMap(([query, n]) => Array.from({ length: n }, (_, i): [string, string] => [`${year}-${String(i + 1).padStart(2, '0')}`, query]));
+
+test('what I searched for most: one, two or three that tie, and with more of them none stands out', async () => {
+  await each(irene(), [
+    ...['What did I search for most?', 'what did i google the most', 'What do I google most often?', 'my most common searches', 'my top searches'].map((q): [string, string] => [q, '“squeaky door what helps” and “descale a kettle with vinegar” come most, 6 times each.']),
+    ['What did I search for most in 2021?', '“jigsaw with a map” comes most in 2021, 5 times.'], ['What did I google most in March 2021?', 'No search stands out in March 2021: each is here once.'],
+    ...['Что я чаще всего гуглила?', 'что я искала чаще всего', 'Что я гуглила больше всего?'].map((q): [string, string] => [q, 'Чаще всего: «squeaky door what helps» и «descale a kettle with vinegar», по 6 раз.']),
+    ['Что я искала чаще всего в 2021 году?', 'Чаще всего в 2021 году: «jigsaw with a map», 5 раз.'], ['Что я искала чаще всего в марте 2021?', 'Ни один запрос в марте 2021 не выделяется: каждый был один раз.'],
+  ]);
+  const most = (says: string, ru_: string): [string, string][] => [['What did I search for most?', says], ['Что я искала чаще всего?', ru_]];
+  await each(small({ searches: typed({ 'rye bread': 3, 'cat names': 2 }) }), most('“rye bread” comes most, 3 times.', 'Чаще всего: «rye bread», 3 раза.'));
+  await each(small({ searches: typed({ 'rye bread': 2, 'cat names': 2, 'red shoes': 1 }) }), most('“rye bread” and “cat names” come most, twice each.', 'Чаще всего: «rye bread» и «cat names», по 2 раза.'));
+  await each(small({ searches: typed({ 'rye bread': 5, 'cat names': 5, 'red shoes': 5, soup: 1 }) }), most('“rye bread”, “cat names” and “red shoes” come most, 5 times each.', 'Чаще всего: «rye bread», «cat names» и «red shoes», по 5 раз.'));
+  await each(small({ searches: typed({ 'rye bread': 2, 'cat names': 2, 'red shoes': 2, soup: 2, tea: 1 }) }), most('No search stands out: 4 of them come twice each.', 'Ни один запрос не выделяется: 4 запроса по 2 раза.'));
+  // one search twice in other letters is one, and as I typed it last
+  await each(small({ searches: [['2025-01', 'Rye bread'], ['2025-02', 'rye bread'], ['2025-03', 'cat names']] }), most('“rye bread” comes most, twice.', 'Чаще всего: «rye bread», 2 раза.'));
+  // each once: three of them are simply told
+  await each(small({ searches: [['2025-01', 'rye bread'], ['2025-01', 'cat names']] }), most('My latest searches here are from January 2025: “rye bread” and “cat names”.', 'Мои последние запросы, в январе 2025 года: «rye bread» и «cat names».'));
+  // a hard one that comes most isn't named, and nothing else is said to come most in its place
+  await each(small({ searches: typed({ 'funeral flowers': 4, 'rye bread': 2 }) }), most('? My searches are in My story, month by month.', '? Мои запросы здесь есть в «Моей истории», по месяцам.'));
+  await each(small({ searches: typed({ 'funeral flowers': 1, 'rye bread': 2 }) }), most('“rye bread” comes most, twice.', 'Чаще всего: «rye bread», 2 раза.'));
+  await none(irene(), ['What did I do most in 2021?', 'Who did I write to most?', 'What was I looking for most in life?', 'What did Leo search for most?', 'my top photos', 'my most common words', 'What did I watch most?', 'Что я делала чаще всего?', 'Кому я чаще всего писала?'], /search|запрос|kettle/iu);
 });
 
 test('somebody who isn’t here isn’t counted with the others', async () => {

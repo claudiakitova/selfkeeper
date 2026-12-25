@@ -22,10 +22,12 @@ const WHAT = [
   re(`(?:what|what all|what things|which things|what stuff)(?: else)? (?:did|have|was|had|do|were) (?:i|we) (?:been )?(?:last |usually |even |just )?${VERB}${WEB}${MOST}(?<time>(?:,? ${TIME})*)`),
   re(`(?:(?:show(?: me)?|list|see|what (?:are|were|is|was)|what's|tell me) )?(?:all )?(?:of )?my (?:(?:last|latest|recent|old|google|web|internet|online) )*(?:searches|search history|search|google history)(?<time>(?:,? ${TIME})*)`),
   re(`what(?:'s| is| was) the (?:last|latest) thing (?:that )?i ${VERB}${WEB}(?<time>)`),
+  re(`(?:(?:show(?: me)?|list|what (?:are|were|is|was)|what's|tell me) )?my (?<most>(?:most|top)(?: (?:common|frequent|repeated|often))?) (?:(?:google|web|internet|online) )?search(?:es)?(?<time>(?:,? ${TIME})*)`),
 ];
 const GOOGLED = '(?:искал[аи]?|гугл(?:ил[аи]?|ю)|загугл\\p{L}+|погугл\\p{L}+|забивал[аи]?)';
 const WEB_RU = '(?: (?:в|на) (?:гугле|google|интернете|сети|поиске|поисковике))?';
 const WHAT_RU = [
+  re(`что (?:я |мы )?(?<most>(?:чаще|больше) всего) ${GOOGLED}${WEB_RU}(?<time>(?:,? ${TIME_RU})*)`),
   re(`что (?:я |мы )?(?:в последний раз |обычно |раньше )?${GOOGLED}${WEB_RU}(?<most> (?:чаще|больше) всего)?(?:,? (?:в последнее время|недавно|в последний раз))?(?<time>(?:,? ${TIME_RU})*)`),
   re(`(?:покажи |какие (?:были |у меня )?)?(?:мои )?(?:последние )?(?:поисковые запросы|запросы в (?:гугл\\p{L}?|google|поиске)|мои запросы|история поиска)(?<time>(?:,? ${TIME_RU})*)`),
 ];
@@ -74,10 +76,27 @@ export function aboutSearches(question: string, life: LeadLife, marks: Marks): R
   const kind = free.map(({ month, searches }) => ({ month, queries: searches.filter(([query]) => !hard(query)) })).filter(({ queries }) => queries.length);
   if (!kind.length) return none(russian ? `Мои запросы ${name ? during : 'здесь'} есть в «Моей истории», по месяцам.` : `My searches${name ? ` ${during}` : ''} are in My story, month by month.`);
   if (all?.most) {
+    // Counted over all of that time. Two or three that tie are all named, more than that and none of them stands out; where
+    // one of the first is a hard one, or only from a time I handle with care, nothing is said of which comes most.
     const n = new Map<string, number>();
-    for (const { queries } of kind) for (const [query, times_] of queries) n.set(query, (n.get(query) ?? 0) + times_);
-    const [top, second] = [...n].sort((a, b) => b[1] - a[1]);
-    if (top[1] > 1 && top[1] > (second?.[1] ?? 0)) return answered(russian ? `Чаще всего${name ? ` ${during}` : ''}: ${quote(top[0])}, ${top[1]} ${ru.plural(top[1], 'раз', 'раза', 'раз')}.` : `${quote(top[0])} comes most${name ? ` ${during}` : ''}, ${top[1] === 2 ? 'twice' : `${top[1]} times`}.`);
+    for (const { searches } of then) for (const [query, times_] of searches) n.set(query.toLowerCase(), (n.get(query.toLowerCase()) ?? 0) + times_);
+    const most = Math.max(...n.values());
+    const first = [...n].filter(([, count]) => count === most).map(([query]) => query);
+    const during_ = name ? ` ${during}` : '';
+    const often = russian ? `${most} ${ru.plural(most, 'раз', 'раза', 'раз')}` : most === 2 ? 'twice' : `${most} times`;
+    if (first.length > 3) {
+      if (most === 1) return answered(russian ? `Ни один запрос${during_} не выделяется: каждый был один раз.` : `No search stands out${during_}: each is here once.`);
+      return answered(russian ? `Ни один запрос${during_} не выделяется: ${first.length} ${ru.plural(first.length, 'запрос', 'запроса', 'запросов')} по ${often}.` : `No search stands out${during_}: ${first.length} of them come ${often} each.`);
+    }
+    // as I typed it, the newest spelling
+    const said = new Map<string, string>();
+    for (const { queries } of kind) for (const [query] of queries) if (!said.has(query.toLowerCase())) said.set(query.toLowerCase(), query);
+    if (!first.every((query) => said.has(query))) return none(russian ? `Мои запросы ${name ? during : 'здесь'} есть в «Моей истории», по месяцам.` : `My searches${during_} are in My story, month by month.`);
+    if (most > 1) {
+      const names = list(first.map((query) => said.get(query)!));
+      if (first.length > 1) return answered(russian ? `Чаще всего${during_}: ${names}, по ${often}.` : `${names} come most${during_}, ${often} each.`);
+      return answered(russian ? `Чаще всего${during_}: ${names}, ${often}.` : `${names} comes most${during_}, ${often}.`);
+    }
   }
   const [newest, ...before] = kind;
   const shown = newest.queries.slice(0, 5).map(([query]) => query);
