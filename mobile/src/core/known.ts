@@ -97,6 +97,13 @@ const DIED: RegExp[] = [
   `${B}(?:when|how|where)\\s+${WHO}\\s+(?:died|passed\\s+away)${E}`,
   `${B}${WHO}['’]s\\s+(?:death|funeral)${E}`,
 ].map(re);
+/** Whether a line gives the first name I asked about another last name: "Paul died: Paul Winter" says nothing of Paul Sommer. */
+export function ofAnother(text: string, asked: string): boolean {
+  const [first, ...rest] = asked.replace(/^(?:my|the)\s+/iu, '').split(/\s+/u).map((word) => casefold(word));
+  const last = rest.at(-1);
+  if (!last || casefold(text).includes(last)) return false;
+  return [...text.matchAll(/(\p{Lu}\p{L}+)\s+(?=\p{Lu}\p{Ll})/gu)].some((found) => casefold(found[1]) === first);
+}
 const DIED_RU: RegExp[] = [
   `${B}(?:умер(?:ла|ли)?|погиб(?:ла)?|скончал(?:ась|ся))\\s+(?:ли\\s+)?(?:мо[йяи]\\s+)?(\\p{L}+(?:\\s+\\p{Lu}\\p{L}*)?)`,
   `${B}(\\p{L}+)\\s+(?:ещё\\s+|еще\\s+|всё\\s+ещё\\s+|все\\s+еще\\s+)?(?:жива?|мертва?|умер(?:ла)?|погиб(?:ла)?)${E}`,
@@ -277,7 +284,7 @@ export function known(q: Asking, given: string, life: LeadLife, marks: Marks, re
     // "did Dad's dog die" is not about Dad
     const theirs = /['’]s\s+\p{L}/u.test(lost);
     const who_ = theirs ? null : name ? tools.them : them([lost.replace(/^(?:my|the)\s+/iu, '')]);
-    const evidence = who_ ? (tools.has(DEATH_WORDS).find((entry) => saysDied(entry.text, who_)) ?? tools.has(DEATH_WORDS, true).find((entry) => chatSaysDied(entry.text, who_))) : undefined;
+    const evidence = who_ ? (tools.has(DEATH_WORDS).find((entry) => saysDied(entry.text, who_) && !ofAnother(entry.text, lost)) ?? tools.has(DEATH_WORDS, true).find((entry) => chatSaysDied(entry.text, who_))) : undefined;
     if (evidence) return answered(tools.phrase(evidence, russian), evidence.kind === 'chat' ? 'chats' : 'mine', [], []);
     if (theirs) return unknown(`Nothing here says that ${lost} passed away.`);
     const last = name ? life.people.find((person) => person.name === name)?.last : null;

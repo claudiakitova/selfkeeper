@@ -13,6 +13,7 @@ import { telLink } from './call.ts';
 import { touchesCare, type Dated } from './care.ts';
 import { inCare } from './chapters.ts';
 import { when } from './dates.ts';
+import { realName } from './copies.ts';
 import { takesBack } from './gentle.ts';
 import { isEx } from './kin.ts';
 import type { Life, Person } from './life.ts';
@@ -109,6 +110,11 @@ export function numberWords(first: string): { add: string; field: string; once: 
     change: `Change the phone number for ${first}`,
   };
 }
+
+/** Whether a chat is with an address, a number nobody has a name for or an account that is gone ("support@printshop.example",
+ * "an unknown number"): nobody to write to when I'm lonely, and none of my people. Not when I told who it is. */
+export const nobody = (mine: Mine, name: string): boolean =>
+  (!realName(name) || name.startsWith('an unknown ') || /\S@\S+\.\S/u.test(name)) && !marked(mine, mineKey.personIs(name)) && !marked(mine, mineKey.personClose(name));
 
 /** The other names I call someone, as I typed them ("Ivan Petrovich, Gramps"), one by one. */
 export function alsoCalled(mine: Mine, name: string): string[] {

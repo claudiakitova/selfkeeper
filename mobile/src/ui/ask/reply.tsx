@@ -210,14 +210,14 @@ function Held({ reply, lang }: { reply: Extract<Reply, { kind: 'held' }>; lang: 
   const [open, setOpen] = useState(Boolean(reply.open));
   return (
     <>
-      {reply.say ? (
-        <Card>
-          <T kind="heading">{reply.say}</T>
-        </Card>
-      ) : null}
       {reply.past ? (
         <Card>
           <T kind="heading">{reply.past}</T>
+        </Card>
+      ) : null}
+      {reply.say ? (
+        <Card>
+          <T kind="heading">{reply.say}</T>
         </Card>
       ) : null}
       {reply.quote ? <QuoteCard quote={reply.quote} lang={lang} /> : null}

@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { careOf, chapterKey, chapterParts, chapterWords, inCare, openYear, ownOf, turned, yearsSpan } from '../../core/chapters.ts';
 import { homeRuns, type Life } from '../../core/life.ts';
-import { chapterLine, chapterTitle, ownSaid, shorten, yearPictures, yearSaid, type Chapter } from '../../core/story.ts';
+import { chapterLine, chapterTitle, mayStand, ownSaid, shorten, yearPictures, yearSaid, type Chapter } from '../../core/story.ts';
 import { undatedLine } from '../../core/undated.ts';
 import { goTo } from '../go';
 import { Icon, T } from '../kit';
@@ -53,14 +53,17 @@ export function YearNumbers({ life }: { life: Life }) {
     }
     return out;
   }, [plain, life, mine, photoOf, runs]);
-  /** The first thing I wrote in a run of years I remember, in my words. Never a line from a time I handle with care. */
+  /** The first thing I wrote in a run of years I remember, in my words. Never a line from a time I handle with care, nor one
+   * about something hard: that stays on the page of these years. */
   const firstNote = (years: string[]) => {
     for (const key of [...years].sort()) {
       if (careOf(mine, key)) continue;
       const year = book?.years.get(key);
-      const title = year?.yearNotes[0]?.title ?? year?.months.find((month) => month.notes.length && !careOf(mine, month.month))?.notes[0]?.title;
-      const own = year ? ownOf(year).find((one) => !careOf(mine, one.date)) : undefined;
-      if (title || own) return shorten(title || ownSaid(own!));
+      if (!year) continue;
+      const notes = [...year.yearNotes, ...year.months.filter((month) => !careOf(mine, month.month)).flatMap((month) => month.notes)].map((note) => note.title);
+      const own = ownOf(year).filter((one) => !careOf(mine, one.date)).map(ownSaid);
+      const say = [...notes, ...own].find((one) => one.trim() && mayStand(one));
+      if (say) return shorten(say);
     }
     return null;
   };

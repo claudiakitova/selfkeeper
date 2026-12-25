@@ -1,23 +1,41 @@
 // Words that keep a line out of what comes up by itself: a line with one of them isn't something good, and isn't what
 // matters to me, whatever else it says ("I want to disappear", "Love you, I'm so sorry about the funeral"). Leaving out
 // a line too many costs nothing; showing one of these on a bad day can hurt. In English and Russian, matched from the
-// start of a word. This list doesn't recognize someone who needs help: Ask does that by its own rules.
+// start of a word. This list doesn't recognize someone who needs help: Ask does that by its own rules (danger.ts). Those are
+// too slow for every line of a life, so where a line is about to come up by itself it is read by them too, at the very end.
+
+import { danger } from './danger.ts';
 
 const L = '\\p{L}';
+/** A wish not to live, also one from long ago: "I did not want to live", "I didn't want to be here anymore", «не хотела жить». */
+const WISH = [
+  "(?:did not|didn't|didnt|do not|don't|dont|not|never|no longer) want(?:ed|ing)? to (?:live|be here|be alive|be around|wake up|exist|go on)", "wish(?:ed|ing)? (?:that )?i (?:was|were|had|wasn't|weren't|hadn't|could)(?: never| not| just)*(?: been| be)? (?:born|here|alive|gone|asleep forever)",
+  'never (?:been |be )?born', 'better off without me', 'end(?:ed|ing)? (?:it all|my life|everything)', 'it all to (?:end|stop)', '(?:take|took|taking|taken) my (?:own )?life', '(?:cut|cutting|harm(?:ed|ing)?|burn(?:ed|t|ing)?) myself', 'self[- ]?harm', 'no (?:reason|point) (?:to|in) (?:live|living|go on|going on)', 'worth living', 'tired of (?:living|life)', 'overdos',
+  'не (?:хочу|хотел[аи]?|хотелось|хочется)(?: \\p{L}+)? (?:жить|просыпаться|существовать)', 'жить (?:\\p{L}+ )?не (?:хочу|хотел|хочется)', 'лучше бы (?:меня|я|мне) не', 'покончи', '(?:резал|порезал|режу)\\p{L}* себя', 'самоповрежд', '(?:нет|без|не вижу|не видел[аи]?) смысла жить', 'устал[аи]? жить', 'не проснуться',
+];
 const HURTS = [
+  ...WISH,
   // English
   'die\\b', 'died', 'dies\\b', 'dying', 'dead', 'death', 'kill', 'suicid', 'funeral', 'grief', 'griev', 'disappear', 'cry\\b', 'cried', 'crying', 'tears\\b', 'sad\\b', 'sadder',
   'sadness', 'lonely', 'alone', 'hopeless', 'depress', 'anxi', 'panic', 'afraid', 'scared', 'hospital', 'surgery', 'cancer', 'sick\\b', 'pain', 'hurt', 'worst', 'hate',
   'awful', 'terribl', 'horribl', 'sorry', 'divorc', 'broke up', 'break up', 'breakup', 'fired\\b', 'laid off', 'gave up', 'give up', 'giving up', "can't go on", 'rip\\b', 'rest in peace', 'condolence',
+  '(?:mini|micro)[- ]?stroke', '(?:had|having|has|a) (?:a |another )?stroke\\b', 'leuk(?:a)?emia', 'lymphoma', 'melanoma', 'sarcoma', 'carcinoma', 'metasta',
   // Russian
   'умер', 'умир', 'смерт', 'похорон', 'мертв', 'мёртв', 'убит', 'убить', 'исчезн', 'плач', 'плак', 'груст', 'печал', 'одинок', 'тоск', 'страшн', 'боюсь', 'больниц', 'операци',
-  'болит', 'больно', 'боль\\b', 'болею', 'ненави', 'ужас', 'прости', 'извини', 'развод', 'развел', 'развёл', 'уволили', 'не хочу жить', 'соболезн',
+  'болит', 'больно', 'боль\\b', 'болею', 'ненави', 'ужас', 'прости', 'извини', 'развод', 'развел', 'развёл', 'уволили', 'соболезн',
+  '(?:микро|пред|мини)?инсульт', '(?:микро)?инфаркт', 'лейкоз', 'лейкеми', 'лимфом', 'меланом', 'саркома', 'карцином', 'метастаз',
 ];
 // \b knows only Latin letters, so the end of a word is spelled out
-const HURTS_RE = new RegExp(`(?<!${L})(?:${HURTS.map((word) => word.replace('\\b', `(?!${L})`)).join('|')})`, 'iu');
+const oneOf = (words: string[]) => new RegExp(`(?<!${L})(?:${words.map((word) => word.replace('\\b', `(?!${L})`)).join('|')})`, 'iu');
+const HURTS_RE = oneOf(HURTS);
+const WISH_RE = oneOf(WISH);
 
 /** Whether a line speaks of something hard. */
 export const hurts = (text: string): boolean => HURTS_RE.test(text.replace(/’/g, "'"));
+
+/** Whether a line tells of a wish not to live, or of any danger Ask answers with help (danger.ts). It never comes up by
+ * itself, not even last. Slow: only for a line that is about to be shown. */
+export const isDark = (text: string): boolean => WISH_RE.test(text.replace(/’/g, "'")) || danger(text);
 
 // A kind word can be taken back in the same breath: "I don't love you", "Miss you but we can't", "Goodbye, darling", «Люблю тебя, но нам
 // лучше расстаться». Such a line isn't a kind one, and on a hard day it is the worst to be shown. As above, one too many costs nothing.
