@@ -12,19 +12,33 @@ import { SectionHeading } from '../person';
 import { usePeopleAhead } from './waiting';
 
 type Rows = { write: OneThing | null; plans: string[]; year: boolean };
-function rowsOf(read: Read): Rows {
-  const plans = plansNow(read);
-  const open = openPlans(plans);
-  // with nothing open, what I offered and what has a day by now is still one tap away
-  return { write: writeNow(read), plans: (open.length ? open : plans).map(({ title }) => title), year: yearNow(read) !== null };
-}
+const NONE: Rows = { write: null, plans: [], year: false };
+/** One row at a time, each a moment after the other: in a life of a thousand chats the page stays free to scroll. */
+const STEPS: ((read: Read) => Partial<Rows>)[] = [
+  (read) => ({ write: writeNow(read) }),
+  (read) => {
+    const plans = plansNow(read);
+    const open = openPlans(plans);
+    // with nothing open, what I offered and what has a day by now is still one tap away
+    return { plans: (open.length ? open : plans).map(({ title }) => title) };
+  },
+  (read) => ({ year: yearNow(read) !== null }),
+];
 
 export function WaitingForMe() {
   const read = usePeopleAhead();
   const [rows, setRows] = useState<Rows | null>(null);
   useEffect(() => {
     if (!read) return undefined;
-    const wait = setTimeout(() => setRows(rowsOf(read)), 0);
+    let wait: ReturnType<typeof setTimeout>;
+    const step = (at: number, sofar: Rows) => {
+      wait = setTimeout(() => {
+        const next = { ...sofar, ...STEPS[at](read) };
+        if (at + 1 < STEPS.length) step(at + 1, next);
+        else setRows(next); // all at once, so the page moves only one time
+      }, 0);
+    };
+    step(0, NONE);
     return () => clearTimeout(wait);
   }, [read]);
   if (!rows) return null;

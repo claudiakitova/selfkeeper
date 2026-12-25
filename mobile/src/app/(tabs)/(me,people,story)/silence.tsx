@@ -141,7 +141,7 @@ function OtherTimes({ read }: { read: Read }) {
     const wait = setTimeout(() => setTimes(timesNow(read)), 0);
     return () => clearTimeout(wait);
   }, [read]);
-  const words = times && silenceWords(times);
+  const words = times && silenceWords(times, read.now);
   if (!times || !words) return null;
   const n = count(times.times.length, 'time');
   return (

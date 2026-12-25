@@ -346,13 +346,14 @@ function silent({ talk }: Files, name: string, before: string, day: string): boo
 }
 
 /** The count in words, or null while there are too few times, or none of them was answered the same day: then it would only
- * hurt. It is about everybody, my own past, and never stands beside a name. */
-export function silenceWords({ times, sameDay, later, since }: Times): { words: string; note: string } | null {
+ * hurt. It is about everybody, my own past, and never stands beside a name. Chats that end long before `today` say so. */
+export function silenceWords({ times, sameDay, later, since, until }: Times, today = until): { words: string; note: string } | null {
   if (times.length < ENOUGH || !sameDay) return null;
   const from = since ? ` Counted since ${monthTitle(since.slice(0, 7))}: my own words go back no further on this phone.` : '';
+  const end = until < addMonths(today, -STALE) ? ` My chats here go to ${monthTitle(until.slice(0, 7))}.` : '';
   return {
     words: `After a long silence I wrote to someone ${times.length} times, with a question or a few real sentences. ${sameDay === times.length ? 'Everyone' : sameDay} answered the same day.`,
-    note: `${later ? `${later} more wrote back later.` : ''}${from}`.trim(),
+    note: `${later ? `${later} more wrote back later.` : ''}${from}${end}`.trim(),
   };
 }
 
