@@ -222,9 +222,14 @@ test('three days to choose from, never the same one twice', () => {
   for (let i = 1; i <= 28; i++) assert.equal(new Set(daysToPick(`2026-12-${String(i).padStart(2, '0')}`).map(([, day]) => day)).size, 3);
 });
 
-test('Irene has no theme that was big for two years, and nothing comes up', () => {
+test('Irene’s cello has been quiet since May, and seven of twelve such themes came back', () => {
   const { files } = sampleFromJson(JSON.parse(read('../src/data/sample-life.json').toString()));
   const { all, themes } = look(files, {}, '2026-12-01');
-  assert.deepEqual(names(all), []);
-  assert.equal(cameBack(themes, {}, '2026-12-01'), null);
+  assert.deepEqual(names(all), ['cello']);
+  assert.equal(quietTitle(all[0], '2026-12-01'), 'The cello has been quiet since May');
+  assert.deepEqual(all[0].bars.map(({ title, n }) => `${title}: ${n}`), ['Late 2024: 6', 'Early 2025: 4', 'Late 2025: 5', 'Early 2026: 5', 'Late 2026: 0']);
+  assert.deepEqual([all[0].last?.day, all[0].last?.text, all[0].until], ['2026-05-08', "The cello needs a new string. The shop by the canal has them.", null]);
+  assert.equal(cameBackWords(cameBack(themes, {}, '2026-12-01')!), '12 big themes of mine went quiet before. 7 were big again a year later.');
+  // and with a time around May that I handle with care, not a word
+  assert.deepEqual(names(look(files, { 'care:2026-05': 'yes' }, '2026-12-01').all), []);
 });

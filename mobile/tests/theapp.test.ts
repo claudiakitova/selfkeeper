@@ -97,12 +97,12 @@ test('a question about my life never lands here', () => {
 
 test('what each company had, from the copies I added', async () => {
   const google = await said('What does Google know about me?');
-  assert.match(google.say, /^At least this, when Google gave me my copy\. Where I was, Aug 2021 to Apr 2025\. 14 calendar events, .+ 18 Google searches, Mar 2021 to May 2026\.$/);
+  assert.match(google.say, /^At least this, when Google gave me my copy\. Where I was, Aug 2021 to Apr 2025\. 14 calendar events, .+ 624 Google searches, Jan 2021 to Nov 2026\.$/);
   assert.equal(google.open, 'kept');
   assert.match((await said('How much does Meta know about me?')).say, /^At least this, when Instagram and Facebook gave me my copy\. /);
   assert.match((await said('What do companies know about me?')).say, /^At least what was in the copies I got\. \d+ of them are here: Telegram, Instagram, /);
   assert.match((await said('Who has my data?')).say, /^At least what was in the copies I got\./);
-  assert.match((await said('Что Google знает обо мне?')).say, /^По крайней мере это было в моей копии из Google\. Мои места\. Календарь: 14\. Заметки: 4\. Поиск: 18\.$/);
+  assert.match((await said('Что Google знает обо мне?')).say, /^По крайней мере это было в моей копии из Google\. Мои места\. Календарь: 14\. Заметки: 4\. Поиск: 624\.$/);
   assert.equal(whatTheyHad('What does Netflix know about me?', () => [])!.open, 'more');
   for (const question of ['What does Leo know about me?', 'What do you know about me?', 'What does Google know about Leo?', 'Did Instagram have my photos?', 'What did they say about me?']) assert.equal(whatTheyHad(question, () => []), null, question);
 });

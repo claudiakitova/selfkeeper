@@ -163,9 +163,9 @@ test('forty thousand messages are looked through quickly', () => {
   assert.ok(performance.now() - began < 2500);
 });
 
-test('Irene’s sample names the canoe, which her chats don’t have yet', () => {
+test('Irene’s sample names the canoe, and nine days of hers tell of it', () => {
   const [one] = storiesOf(sampleStories(TODAY));
   assert.equal(one.name, 'The canoe');
   const { files } = sampleFromJson(JSON.parse(readFileSync(new URL('../src/data/sample-life.json', import.meta.url), 'utf8')));
-  assert.ok(timesWords(find(files, one)));
+  assert.equal(timesWords(find(files, one)), 'Told 9 times since 2019');
 });
