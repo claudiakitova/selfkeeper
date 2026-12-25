@@ -67,6 +67,7 @@ test('the left page of the notebook is headed true to its date', () => {
 
 test('a line about me is short on Me, with where it comes from beside it, and my own words stay as I wrote them', () => {
   assert.deepEqual(shortLine({ text: 'LinkedIn says I work at Lumen Studio as a senior designer.', source: 'from LinkedIn', mine: false }), { text: 'I work at Lumen Studio', from: 'LinkedIn' });
+  assert.deepEqual(shortLine({ text: 'My list of jobs says I work at Lumen Studio as a senior designer.', source: 'started in Jun 2024', mine: false }), { text: 'I work at Lumen Studio', from: 'my list of jobs' });
   assert.deepEqual(shortLine({ text: 'I live in Berlin.', source: 'from my homes', mine: false }), { text: 'I live in Berlin', from: 'from my homes' });
   assert.deepEqual(shortLine({ text: "I'm Pixel's person.", source: null, mine: true }), { text: "I'm Pixel's person.", from: null });
   // an empty line begins a sentence I can go on with

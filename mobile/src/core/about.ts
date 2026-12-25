@@ -438,8 +438,8 @@ export const BEGINS: Record<Slot, string> = { home: 'I live in', people: 'My peo
  * Lumen Studio", with LinkedIn beside it. The whole line is a tap away. Words of mine stay as I wrote them. */
 export function shortLine(line: Pick<AboutLine, 'text' | 'source' | 'mine'>): { text: string; from: string | null } {
   if (line.mine) return { text: line.text, from: null };
-  const says = /^(LinkedIn) says (I work(?:ed)? .+?)(?: as an? .+)?\.$/.exec(line.text);
-  return says ? { text: says[2], from: says[1] } : { text: line.text.replace(/\.$/, ''), from: line.source };
+  const says = /^(LinkedIn|My list of jobs) says (I work(?:ed)? .+?)(?: as an? .+)?\.$/.exec(line.text);
+  return says ? { text: says[2], from: says[1] === 'LinkedIn' ? says[1] : 'my list of jobs' } : { text: line.text.replace(/\.$/, ''), from: line.source };
 }
 
 /** Whether a slot is one the app can draft (and so can be hidden), not a line of my own. */

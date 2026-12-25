@@ -98,7 +98,7 @@ test('other chats keep their guesses, and the friends who only moved are neither
   const chances = ({ built, life, ends }: typeof alone) => lookAhead(built, life, {}, TODAY, ends).stay?.people.map(({ name }) => name).sort();
   assert.deepEqual(chances(both), chances(alone));
   assert.match(await both.say('Who did I stop writing to?'), /^I haven't written with Kim Dale since Jun \d+, 2022\.$/);
-  assert.match(await both.say('Who will I still be writing to in December?'), /^At the end of 2027 .* 3 Messenger chats may go on in Facebook's second file, and it isn't here yet\.$/);
+  assert.match(await both.say('Who will I still be writing to in December?'), /^I can't know that yet\. In December 2026 I wrote most with Eva and Max\. 3 Messenger chats may go on in Facebook's second file, and it isn't here yet\.$/);
   const stay = lookAhead(both.built, both.life, {}, TODAY, both.ends).stay!;
   assert.ok(stay.people.every(({ chance }) => chance > 0.8), JSON.stringify(stay.people));
 });
@@ -114,7 +114,7 @@ test('in March, with a newer download and the second file from December', async 
   assert.match(await say('Who did I stop writing to?'), /^I haven't written with Kim Dale since Jun \d+, 2022, or with Lea Moss since Jun \d, 2026\.$/);
   const people = lookAhead(built, life, {}, '2027-03-02', ends).stay!.people.map(({ name }) => name);
   assert.ok(people.includes('Zoe Park') && people.includes('Sam Reed') && !people.includes('Lea Moss'), people.join());
-  assert.doesNotMatch(await say('Who will I still be writing to in December?'), /second file/); // they have their guess
+  assert.match(await say('Who will I still be writing to in December?'), /^I can't know that yet\. In [A-Z][a-z]+ \d{4} I wrote most with [^.]+\.$/); // and nothing of the second file: what I have of them is new enough
   assert.equal(goingOn(ends), "2 Messenger chats may go on in a newer second file from Facebook, and it isn't here yet.");
 });
 

@@ -59,10 +59,10 @@ test('the year ahead, who I will still write to, and one person', async () => {
   const next = await ask("What's next?");
   assert.ok(next.kind === 'answer' && next.from === 'data' && next.say === NEXT, JSON.stringify(next));
   const who = await ask('Who will I still be writing to next year?');
-  assert.ok(who.kind === 'answer' && /least sure about Nina, \d\d%/.test(who.say));
+  assert.ok(who.kind === 'answer' && who.say === "I can't know that yet. In November 2026 I wrote most with Grandpa and Anna.", JSON.stringify(who));
   for (const question of ['Will I still write to Nina next year?', 'Буду ли я ещё писать Нине?']) {
     const reply = await ask(question);
-    assert.ok(reply.kind === 'answer' && /\d\d%/.test(reply.say) && reply.say.includes('Nina'), question);
+    assert.ok(reply.kind === 'answer' && reply.from === 'counted' && /^I can't know that yet\. We wrote in 6 of|^Этого пока никто не знает\. За последние 12 месяцев переписка была в 6/.test(reply.say), question);
   }
   const quiet = await ask('Will I still be friends with Daniel?');
   assert.ok(quiet.kind === 'answer' && quiet.say === "I can't know that yet. We last wrote in June 2024.");
@@ -119,13 +119,13 @@ test('one guess at a time, another each time I ask, and what to ask next', async
   const told: Told = { from: 0, lines: new Set() };
   const one = asker({}, [], told);
   const heard: string[] = [];
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 5; i++) {
     const reply = await one(i % 2 ? 'Predict something about me' : 'Make a prediction');
-    assert.ok(reply.kind === 'answer' && reply.from === 'guess' && /^(?:right |where people I wrote with this often )/.test(reply.fair ?? ''));
+    assert.ok(reply.kind === 'answer' && reply.from === 'guess' && /^right /.test(reply.fair ?? ''));
     heard.push(reply.say);
   }
-  assert.equal(new Set(heard).size, 6, heard.join(' | '));
-  assert.ok(heard.includes("There's a 44% chance that Nina and I will still be writing at the end of 2027."));
+  assert.equal(new Set(heard).size, 5, heard.join(' | '));
+  assert.ok(!heard.some((line) => line.includes('%')), heard.join(' | '));
   assert.ok(heard.includes("In January 2027 I'll probably write fewer messages than in January 2026, when it was 37."));
   // with every one of them told, it begins again, and what I may have forgotten is not told as heard
   for (let i = 0; i < 60; i++) assert.ok('say' in (await one('Tell my fortune')));
@@ -220,11 +220,11 @@ test('"next year" in January is the one that has just begun, and further than th
     assert.ok(reply.kind === 'answer' && reply.from === 'data' && /2027|in the next twelve months/.test(reply.say), `${question} ${JSON.stringify(reply)}`);
   }
   const leo = await january('Will Leo and I still be friends next year?');
-  assert.ok(leo.kind === 'answer' && leo.say === "There's a 96% chance that Leo and I will still be writing at the end of 2027.");
+  assert.ok(leo.kind === 'answer' && leo.say.startsWith("I can't know that yet. We wrote in "), JSON.stringify(leo));
   const far = await ask('Will Leo and I still be friends in 2035?');
-  assert.ok(far.kind === 'answer' && far.say === "There's a 96% chance that Leo and I will still be writing at the end of 2027. I can't guess further than that.");
+  assert.ok(far.kind === 'answer' && far.say === "I can't know that yet. We wrote in every one of the last 12 months, and of the 12 before.");
   const all = await ask('Who will I still be writing to in 2035?');
-  assert.ok(all.kind === 'answer' && all.say.endsWith("I'm least sure about Nina, 44%. I can't guess further than that."));
+  assert.ok(all.kind === 'answer' && all.say === "I can't know that yet. In November 2026 I wrote most with Grandpa and Anna.");
   const taken = await ask('How many photos will I take in 2030?');
   assert.ok(taken.kind === 'answer' && /^I'll take at least \d+ photos in 2027\. I can't guess further than that\.$/.test(taken.say));
   // a plan for next year is a plan for next year, in January too
@@ -255,13 +255,13 @@ test('with too little of my past here it says what a guess takes, never a line f
   assert.ok(reply.kind === 'answer' && /The rest is a guess\. I'll take at least \d+ photos in 2027\. Chats and steps would tell more\.$/.test(reply.say), JSON.stringify(reply).slice(0, 200));
 });
 
-test('beside a chance it says what the chance rests on, not how often a yes to everyone would be right', async () => {
-  const one = await ask('Will I still write to Nina next year?');
-  assert.ok(one.kind === 'answer' && one.fair === 'where people I wrote with this often stayed about 4 times in 10', JSON.stringify(one));
-  const all = await ask('Who will I still be writing to in 2027?');
-  assert.ok(all.kind === 'answer' && all.fair === 'where about 9 in 10 people stayed that long', JSON.stringify(all));
-  const russian = await ask('Буду ли я ещё писать Нине?');
-  assert.ok(russian.kind === 'answer' && russian.fair === 'где при такой же частой переписке связь оставалась примерно 4 из 10 раз');
+test('no answer puts a number on whether someone stays', async () => {
+  for (const question of ['Will Leo and I still be writing?', 'What are the odds that Leo and I will still be friends?', 'How likely is it that Nina and I still write in a year?', 'Predict if Nina and I will still be writing', 'Who will I still be writing to?', 'What are the chances that Mom still writes to me?', 'Мы с Лео будем ещё переписываться?', 'Какой шанс, что мы с Ниной ещё будем общаться?', 'С кем я буду переписываться в 2027?']) {
+    const reply = await ask(question);
+    const said = JSON.stringify(reply);
+    assert.ok(!/\d%|chance that|times in 10/.test(said), `${question} ${said.slice(0, 300)}`);
+    assert.ok(reply.kind === 'answer' && /^(?:I can't know that yet\.|Этого пока никто не знает\.) \S/.test(reply.say), `${question} ${said.slice(0, 300)}`);
+  }
 });
 
 test('a name close to a word of the question is not who it asks about', async () => {
@@ -445,14 +445,14 @@ test("New Year's Eve is a night of its own, not the whole new year", async () =>
   }
 });
 
-test('what is coming up, the chances with someone, and what is not guessed', async () => {
+test('what is coming up, the odds with someone, and what is not guessed', async () => {
   for (const [question, say] of [["What's coming up?", NEXT], ['What will I do next?', MONTHS], ["What do you think I'll do next?", MONTHS], ['Will things stay the same?', MONTHS], ['Will my life change in 2027?', YEAR]] as const) {
     const reply = await ask(question);
     assert.ok(reply.kind === 'answer' && reply.say === say, `${question} ${JSON.stringify(reply).slice(0, 200)}`);
   }
   for (const question of ['What are the odds I still talk to Nina in a year?', 'What are my chances of staying in touch with Nina?']) {
     const reply = await ask(question);
-    assert.ok(reply.kind === 'answer' && reply.say === "There's a 44% chance that Nina and I will still be writing at the end of 2027.", question);
+    assert.ok(reply.kind === 'answer' && reply.say === "I can't know that yet. We wrote in 6 of the last 12 months. The year before it was 2.", question);
   }
   for (const question of ['What will I read next year?', 'What will I watch next?', 'What book will I read next?']) {
     const reply = await ask(question);
@@ -484,7 +484,7 @@ test('from July on both years can be asked about, each by its own dates', async 
   assert.match(await say("What's left of 2027?"), /^On September 22 it's 2,000 days since I moved in with Leo\. On October 6 /);
   assert.match(await say('What will my 2028 be like?'), /^I already know \d+ dates in my 2028\. .*On March 14 it's seven years since I met Leo\. /);
   const next = await say('Who will I still be writing to next year?');
-  assert.ok(/2028/.test(next) && !/2027|can't guess further/.test(next), next);
+  assert.match(next, /^I can't know that yet\. In [A-Z][a-z]+ \d{4} I wrote most with /);
   assert.match(await say('What will my 2029 be like?'), /That is my life today, not a guess/);
 });
 
@@ -553,9 +553,8 @@ test('whether someone will write tomorrow is told by how often we write, never a
   assert.equal(await said('Will Daniel write to me tomorrow?'), "counted: I can't know that yet. We last wrote in June 2024.");
   assert.equal(await said('Who will write to me first?'), "counted: I can't know that yet. In November 2026 I wrote most with Grandpa and Anna.");
   for (const question of ['Who will I lose touch with?', 'Who will I stop talking to?']) assert.equal(await said(question), await said('Who am I losing touch with?'), question);
-  // a chance is for a question that asks for one
-  assert.match(await said('Will Nina and I still be writing next year?'), /^guess: There's a 44% chance/);
-  assert.match(await said('What are the odds that Nina and I will still be friends?'), /^guess: There's a 44% chance/);
+  // asked for the odds too: how it went, and no number about someone (Dec 25, 2026)
+  for (const question of ['Will Nina and I still be writing next year?', 'What are the odds that Nina and I will still be friends?']) assert.equal(await said(question), "counted: I can't know that yet. We wrote in 6 of the last 12 months. The year before it was 2.", question);
 });
 
 test("who will write to me on New Year's Eve is told by the years before", async () => {
@@ -618,7 +617,7 @@ test('someone who has died is in no guess, and their birthday is no date to look
 test('who I will still write to is about everyone, whatever month I name', async () => {
   for (const question of ['Who will I still be writing to in December?', 'Who will I still be writing to in December 2027?', "Who'll I still be writing to?", 'Кому я ещё буду писать в декабре?', 'С кем я всё ещё буду общаться в декабре?']) {
     const reply = await ask(question);
-    assert.ok(reply.kind === 'answer' && /5 (?:of the|из) 6/.test(reply.say), `${question} ${JSON.stringify(reply).slice(0, 200)}`);
+    assert.ok(reply.kind === 'answer' && /^(?:I can't know that yet\. In November 2026 I wrote most with|Этого пока никто не знает\. Больше всего сообщений в ноябре 2026: )/.test(reply.say), `${question} ${JSON.stringify(reply).slice(0, 200)}`);
   }
   const most = await ask('Who will I write to most in December?');
   assert.ok(most.kind === 'answer' && !most.say.includes('5 of the 6'));
@@ -646,21 +645,19 @@ test('a friend who is fading is named by what can be counted, when the chance st
 
 test('who the last one of them is, asked back after "5 of the 6 people"', async () => {
   const whole = await ask('Who will I still be writing to?');
-  assert.ok(whole.kind === 'answer' && whole.say.includes('5 of the 6 people'));
+  assert.ok(whole.kind === 'answer' && whole.say === "I can't know that yet. In November 2026 I wrote most with Grandpa and Anna.");
   for (const question of ["Who's the sixth?", 'Who’s the sixth?', 'Who is the 6th one?', "So who's the sixth person?"]) assert.deepEqual(await ask(question), whole, question);
   const russian = await ask('А кто шестой?');
-  assert.ok(russian.kind === 'answer' && russian.say.includes('44%'));
+  assert.ok(russian.kind === 'answer' && !russian.say.includes('%') && russian.say.startsWith('Этого пока никто не знает.'));
   for (const question of ["Who's the fifth?", 'Who is the first?', "Who's the 21st?", 'Who is the sixth sister?']) assert.equal((await ask(question)).kind, 'unknown', question);
 });
 
 test('when everybody stays it says all of them, not 5 of the 5', async () => {
   const all = asker({ 'person:Nina Vogel:gone': 'yes' });
-  const reply = await all('Who will I still be writing to?');
-  assert.ok(reply.kind === 'answer' && reply.say.startsWith("At the end of 2027 I'll probably still be writing to all 5 people I write with now."), JSON.stringify(reply));
-  const russian = await all('Кому я ещё буду писать?');
-  assert.ok(russian.kind === 'answer' && russian.say.startsWith('В конце 2027 года я, скорее всего, буду переписываться со всеми, с кем переписываюсь сейчас.'), JSON.stringify(russian));
-  const five = await ask('Кому я ещё буду писать?');
-  assert.ok(five.kind === 'answer' && five.say.startsWith('В конце 2027 года я, скорее всего, буду переписываться с 5 из 6 людей, с которыми переписываюсь сейчас.'));
+  const reply = await all('Predict my 2027');
+  assert.ok(reply.kind === 'answer' && reply.say.includes("In 2027 I'll probably still be writing to all 5 people I write with now."), JSON.stringify(reply));
+  const russian = await all('Предскажи мой 2027');
+  assert.ok(russian.kind === 'answer' && russian.say.includes('В 2027 году я, скорее всего, буду переписываться со всеми, с кем переписываюсь сейчас.'), JSON.stringify(russian));
 });
 
 test('who I am losing touch with is counted, never a chance, an introduction or a death', async () => {
