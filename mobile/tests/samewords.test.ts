@@ -25,8 +25,8 @@ test('a time that is over, somebody else’s, and a feeling are other questions'
 });
 
 test('who drifted away, what came first in a chat, when we saw each other', () => {
-  all(['Who did I drift from?', 'Who have I drifted apart from?', 'who did i drift away from', 'Which friends have I grown apart from?', 'Who have I lost touch with?', 'who drifted away from me'], 'Who did I stop talking to?');
-  all(['От кого я отдалилась?', 'с кем мы отдалились'], 'С кем я перестала общаться?');
+  all(['Who did I drift from?', 'Who have I drifted apart from?', 'who did i drift away from', 'Which friends have I grown apart from?', 'Who have I lost touch with?', 'who drifted away from me', "Who don't I talk to anymore?", 'who am i not talking to anymore'], 'Who did I stop talking to?');
+  all(['С кем я больше не общаюсь?', 'кому я больше не пишу', 'От кого я отдалилась?', 'с кем мы отдалились'], 'С кем я перестала общаться?');
   assert.equal(same('show me old messages from mom'), 'What did mom write first?');
   assert.equal(same('The oldest texts from Anna'), 'What did Anna write first?');
   assert.equal(same('old chats with Leo'), 'What was our first message with Leo?');
@@ -34,10 +34,11 @@ test('who drifted away, what came first in a chat, when we saw each other', () =
   assert.equal(same('show me my chat with Anna'), 'messages from Anna');
   all(['When did me and Anna last meet?', 'When did Anna and I last see each other?', 'when did we last meet with Anna'], 'When did I last see Anna?');
   assert.equal(same('Когда мы последний раз виделись с Лео?'), 'Когда я последний раз видела Лео?');
-  assert.equal(same('Когда мы с Лео последний раз виделись?'), 'Когда я последний раз видела Лео?');
+  all(['Когда мы с Лео последний раз виделись?', 'Когда мы с Лео виделись в последний раз?', 'когда я видела Лео в последний раз'], 'Когда я последний раз видела Лео?');
+  assert.equal(same('When did I start living with Leo?'), 'When did I move in with Leo?');
   all(['How long have we been dating?', 'how long have we been going out', 'How long have we been a couple?'], 'How long have we been together?');
   // others
-  all(['Who did I drift from in 2021?', 'Did I drift off?', 'Who did I lose?', 'What did I lose?', 'Who lost my keys?', 'old messages', 'old messages about coffee', 'old photos of mom', 'my oldest friend', 'show me old photos with Leo', 'old messages from the bank', 'show me my chat with Bob', 'When did we last meet?', 'When did we last eat together?',
+  all(['Who did I drift from in 2021?', 'Did I drift off?', 'Who did I lose?', 'What did I lose?', 'Who lost my keys?', 'old messages', 'old messages about coffee', 'old photos of mom', 'my oldest friend', 'show me old photos with Leo', 'old messages from the bank', 'show me my chat with Bob', 'When did we last meet?', 'When did I start living in Berlin?', 'Who do I talk to?', "Who didn't I invite?", 'С кем я больше всего общаюсь?', 'С кем я общаюсь?', 'Когда я видела море в последний раз?', 'When did we last eat together?',
     'When did Mom and Dad last meet?', 'How long have Mom and Dad been dating?', 'how long have we been going out of business', 'Кого я потеряла?', 'старые фото мамы', 'старые сообщения', 'Когда мы последний раз ссорились с Лео?', 'Когда мы последний раз виделись?', 'Когда последний раз шёл дождь?'], null);
 });
 
@@ -79,7 +80,7 @@ test('a question about who called whom, said as one about messages', () => {
 test('with no calls here that is said first, and then what our messages say', async () => {
   await each(irene(), [
     ['did i call mom on her birthday', 'My calls aren’t here. Nothing I wrote to Mom on May 9, 2026 is here. On May 9, 2021 I wrote: “С днём рождения, мама! Happy birthday, Mom.”'],
-    ['When did I last call Mom?', 'My calls aren’t here. The last message between Mom and me was on Nov 29, 2026.'], ['Did I call Mom yesterday?', '? My calls aren’t here.'], ['Did Dad call me?', '? My calls aren’t here.'], ['Show me my calls', '? My calls aren’t here.'],
+    ['When did I last call Mom?', 'My calls aren’t here. The last message between Mom and me was on Nov 29, 2026.'], ['Did I call Mom yesterday?', '? My calls aren’t here.'], ['Did I ever call Nina?', /^My calls aren’t here\. Nina Vogel and I wrote 136 messages/], ['Did Dad call me?', '? My calls aren’t here.'], ['Show me my calls', '? My calls aren’t here.'],
     ['Кто мне звонил вчера?', '? Моих звонков здесь нет.'], ['Я звонила маме на день рождения?', /^\? Моих звонков здесь нет\.$/],
   ]);
   await none(irene(), ['Did I call in sick?', 'What did I call my cat?', 'Who can I call?', 'Did I write to Mom on her birthday?', 'Кому мне позвонить?'], /calls aren’t|звонков/u);
@@ -104,4 +105,13 @@ test('when I worked most is told by the hours I logged, and how productive I am 
   await each(small({ notes: [['2025-10-06', 'Started a pottery class']] }), [['When am I most productive?', '? How productive I am isn’t kept anywhere here.'], ['When did I work the most?', '? My working hours aren’t here.'], ['Когда я больше всего работала?', '? Моих рабочих часов здесь нет.']]);
   await none(irene(), ['When did I start working?', 'Where did I work most?', 'Who did I work with most?', 'When did I walk the most?', 'When am I most happy?', 'When did I read the most?', 'Когда я начала работать?', 'Где я больше всего работала?', 'Когда я больше всего спала?'], /hours of work|working hours|рабочих часов|productive|Продуктивность/u);
   await none(irene({ 'care:2024-06': 'yes' }), ['When did I work the most?'], /June 2024/u);
+});
+
+test('"Do you love me?" is said to the app, and is answered by who does', async () => {
+  await each(irene(), [
+    ...['do you love me?', 'Do you even like me?', 'hey, do u love me'].map((q): [string, RegExp] => [q, /^Selfkeeper is an app, and an app can’t love\. I got “love you” most from Grandpa/]),
+    ...['Ты меня любишь?', 'ты скучаешь по мне?'].map((q): [string, RegExp] => [q, /^Selfkeeper это приложение, а приложения любить не умеют\. .*дедушка/]),
+  ]);
+  await each(small({ notes: [['2024-05-01', 'Bought a bike']] }), [['do you love me', 'Selfkeeper is an app, and an app can’t love.']]);
+  await none(irene(), ['Does Leo love me?', 'Do you think Leo loves me?', 'Do you like my photos?', 'Would you like me to go?', 'Who do you love?', 'Do I love me?', 'Ты любишь кофе?', 'Мама меня любит?'], /an app can’t|приложения/u);
 });

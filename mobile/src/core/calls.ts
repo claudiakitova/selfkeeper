@@ -9,7 +9,7 @@ import * as ru from './words.ts';
 const LEAD = '^\\s*(?:(?:so|and|but|well)\\s+)*';
 const OFTEN = '(?:(?:ever|last|really|usually|even|first|just|also|still|already)\\s+)*';
 const NAME = "(?:my\\s+)?\\p{L}[\\p{L}'’-]*(?:\\s+\\p{Lu}[\\p{L}'’-]*)?";
-const WHEN = "(?:\\s+(?:back|ever|yet|yesterday|today|tonight|recently|lately|then|more|often|a\\s+lot|every\\s+\\p{L}+|(?:the\\s+)?(?:last|this|other|past)\\s+\\p{L}+|(?:on|in|for|at|before|after|during|since|around)\\s+[\\p{L}\\p{N}'’,. ]+))*";
+const WHEN = "(?:\\s+(?:back|ever|yet|yesterday|today|tonight|recently|lately|then|more|often|a\\s+lot|every\\s+\\p{L}+|(?:the\\s+)?(?:last|this|other|past)\\s+\\p{L}+)){0,3}(?:\\s+(?:on|in|for|at|before|after|during|since|around)\\s[\\p{L}\\p{N}'’,. ]{1,60})?";
 /** Who, the calling, and whom with when. */
 const CALLED = new RegExp(`${LEAD}(?<how>(?:did|do|does|have|has|had)|when\\s+(?:did|do|does|have|has)|when\\s+was\\s+the\\s+last\\s+time|how\\s+(?:often|many\\s+times|much)\\s+(?:did|do|does|have|has))\\s+(?<who>${NAME}|i|we)\\s+(?<often>${OFTEN})(?<verb>call(?:ed)?|phoned?|rang|ring|facetimed?|video[\\s-]?call(?:ed)?)\\s+(?<whom>${NAME}|me)(?<when>${WHEN})[\\s?.!]*$`, 'u');
 const WHO_CALLED = new RegExp(`${LEAD}who\\s+(?<often>${OFTEN})(?:called|calls|phoned|rang)\\s+me(?<when>${WHEN}|\\s+(?:the\\s+)?most)[\\s?.!]*$`, 'iu');

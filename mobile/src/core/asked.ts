@@ -421,6 +421,9 @@ async function notHere(question: string, at: LeadLife): Promise<Reply | null> {
   return first.kind !== 'answer' ? null : { ...first, say: [first, ...others].map((one) => (one.kind === 'answer' ? one.say : '')).join(' ').trim(), lines: [first, ...others].flatMap((one) => (one.kind === 'answer' ? one.lines : [])) };
 }
 
+/** "Do you love me?", said to the app. */
+const APP_LOVES = /^\W*(?:(?:so|and|but|hey|well|selfkeeper)\W+)*(?:do|can|could|would)\s+(?:you|u)\s+(?:(?:even|really|still|also|ever)\s+)*(?:love|like|miss)\s+(?:me|us)\W*$|^[^\p{L}]*(?:(?:а|и|ну)\s+)*(?:ты\s+(?:меня\s+любишь|любишь\s+меня|по\s+мне\s+скучаешь|скучаешь\s+по\s+мне)|любишь\s+меня)[^\p{L}]*$/iu;
+
 /** "Tell me more", «Подробнее», and nothing else: more of whom or what the question before it was about, else that this is missing. */
 const MORE = /^\s*(?:(?:so|and|ok|okay|please|can\s+you)\s+)*(?:(?:tell|show|give)\s+me\s+|say\s+)?(?:some\s+|a\s+(?:bit|little)\s+)?more(?:\s+please)?[\s?.!]*$|^\s*(?:(?:а|и|ну)\s+)*(?:(?:расскажи|скажи|покажи)\s+(?:мне\s+)?)?(?:по)?(?:подробнее|больше|ещ[её])(?:\s+пожалуйста)?[\s?.!]*$/iu;
 function moreOf(question: string, at: LeadLife, before?: string): string | Reply {
@@ -451,7 +454,7 @@ async function aboutCalls(question: string, at: LeadLife): Promise<Awaited<Retur
   if (said.reply.kind === 'held') return said; // someone who has died: their own kind words
   // what the messages say only when they are what is told: an old note is no answer to it
   const told = said.reply.kind === 'answer' && (said.reply.from === 'chats' || said.reply.from === 'counted' || /^(?:Nothing I wrote|Моих сообщений)/u.test(said.reply.say)) ? said.reply : null;
-  return told ? { ...said, reply: { ...told, say: `${why} ${told.say}`, sure: true } } : none;
+  return told ? { ...said, reply: { ...told, say: `${why} ${told.say.replace(/^(?:Yes|No|Да|Нет), (.)/u, (_, letter: string) => letter.toUpperCase())}`, sure: true } } : none;
 }
 
 /** "Did Grandma love me?" about someone a line of mine says has died, whose chat isn't here: that, and what I wrote about them that
@@ -540,6 +543,12 @@ export async function firstAnswer(question: string, at: LeadLife, before?: strin
   const more = MORE.test(question) ? moreOf(question, at, before) : null;
   if (typeof more === 'string') return answerTo(more, at);
   if (more) return { meant: question, matches: { kind: 'nothing' }, reply: more };
+  if (APP_LOVES.test(question)) {
+    // an app can't, and who can is in my messages
+    const [who, russian] = [await answerTo(ru.isCyrillic(question) ? 'Кто меня любит?' : 'Who loves me?', at), ru.isCyrillic(question)];
+    const can = russian ? 'Selfkeeper это приложение, а приложения любить не умеют.' : 'Selfkeeper is an app, and an app can’t love.';
+    return { ...who, reply: who.reply.kind === 'answer' && who.reply.sure ? { ...who.reply, say: `${can} ${who.reply.say}` } : { kind: 'answer', say: can, from: 'app', lines: [], rest: [], sure: true } };
+  }
   const rang = await aboutCalls(question, at);
   if (rang) return rang;
   const lost = await aboutTheLost(question, at);

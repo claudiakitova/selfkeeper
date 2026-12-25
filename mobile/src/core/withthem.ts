@@ -10,10 +10,12 @@ import { saidDates } from './coming.ts';
 import { addDays, count, dayNumber } from './dates.ts';
 import { longDate } from './day.ts';
 import { ahead } from './future.ts';
-import { clip, type LeadLife, type Reply } from './lead.ts';
+import { kinOf, kinWords } from './kin.ts';
+import { clip, OWN, type LeadLife, type Reply } from './lead.ts';
 import { firstOf } from './names.ts';
 import { maybeGone } from './same.ts';
 import { upper } from './theday.ts';
+import { deathIn, them } from './whose.ts';
 import * as ru from './words.ts';
 
 const re = (text: string) => new RegExp(`^${text}$`, 'u');
@@ -33,12 +35,24 @@ const SOON = /(?<!\p{L})(?:coming(?: up)?|next|planned|ahead|soon|впереди
 /** Me, a feeling, or a day: other questions. */
 const NOBODY = /^(?:me|us|myself|you|it|this|that|life|my life|everything|him|her|them|the world|world|\p{L}*self|мной|нами|тобой|этим|миром|жизнью|моей жизнью|ним|ней|ними)$|(?:^| )(?:birthday|christmas|health|heart|feelings?|baby|pregnancy|treatment|therapy|здоровьем|сердцем|беременностью|лечением)(?: |$)/u;
 
+/** Whether a line of mine says that whoever is typed has died. */
+function diedHere(typed: string, life: LeadLife): boolean {
+  const names = typed.split(' ').filter((word) => word.length > 2 && !SMALL.has(words(word)[0] ?? ''));
+  if (!names.length || names.length > 2) return false;
+  const who = them([names.join(' '), ...names.flatMap((name) => { const kin = kinOf(name); return kin ? kinWords(kin) : []; })]);
+  return life.found.some(({ kind, text }) => OWN.has(kind) && (deathIn(text)?.(who) ?? false));
+}
+
 /** "What's coming up with Grandpa?": the birthday, the years since we met. `named` is the one person the question names. */
 export function comingWith(question: string, life: LeadLife, marks: Marks, named: () => string | null): Reply | null {
   const q = tidy(question);
   const russian = ru.isCyrillic(question);
+  if (q.length > 120) return null; // a story, and no question of a few words
   const whom = life.coming ? (russian ? WITH_RU : WITH).map((one) => one.exec(q)?.groups?.who).find(Boolean) : null;
   const who = whom ? named() : null;
+  const nothing = (): Reply => ({ kind: 'unknown', why: russian ? 'Здесь об этом ничего не сказано.' : 'Nothing here says so.', rest: [], sure: true });
+  // somebody a line of mine says has died, with no chat here or with a namesake's: no date, and no button to write one down
+  if (whom && !(who && maybeGone(life.mine, who)) && diedHere(whom, life)) return nothing();
   // "What's coming up with work?": a line I wrote down for later, and an old line that has the word "coming" in it is none
   if (whom && !who && SOON.test(q) && !NOBODY.test(whom)) {
     const stems = words(whom).filter((stem) => !SMALL.has(stem));
@@ -49,7 +63,7 @@ export function comingWith(question: string, life: LeadLife, marks: Marks, named
   // "What's planned for Leo's birthday?" is about a day, and not about Leo
   if (!who || !life.coming || !whom!.split(' ').every((word) => /^(?:my|me|and|i|us|both|мной|мо\p{L}+|и|нами)$/u.test(word) || sameName(who, word))) return null;
   // nobody is given the dates ahead of someone who has died
-  if (outOfTouch(marks, who) || maybeGone(life.mine, who)) return { kind: 'unknown', why: russian ? 'Здесь об этом ничего не сказано.' : 'Nothing here says so.', rest: [], sure: true };
+  if (outOfTouch(marks, who) || maybeGone(life.mine, who)) return nothing();
   const names = (text: string) => text.split(/[^\p{L}\p{N}]+/u).some((word) => word.length > 1 && sameName(who, word));
   const dates = life.coming(life.today, addDays(life.today, 365)).filter((one) => one.person === who || names(one.text));
   const lines = ahead(life).filter(({ text }) => names(text));
@@ -80,6 +94,7 @@ function written(what: string, life: LeadLife): LeadLife['found'][number] | unde
 export function untilThat(question: string, life: LeadLife): Reply | null {
   const q = tidy(question);
   const russian = ru.isCyrillic(question);
+  if (q.length > 120) return null;
   const what = (russian ? UNTIL_RU : [UNTIL]).map((one) => one.exec(q)?.groups?.what).find(Boolean);
   const only = what ? undefined : (russian ? WHEN_RU : WHEN).exec(q)?.groups?.what;
   if (only && !NOT_A_DATE.test(only)) {
