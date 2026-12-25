@@ -85,12 +85,14 @@ export function easter(year: number, orthodox = false): string {
 /** The holidays, with the days each is on in a year. A longer name stands before a shorter one inside it. New Year is a
  * night: the evening before the year, and its first day. «Рождество» is January 7, or December 25 when there is nothing. */
 const HOLIDAYS: [pattern: string, name: Say, on: (year: number) => string[]][] = [
-  ["new year'?s'? eve|nye", { en: "New Year's Eve", ru: '31 декабря' }, (y) => [iso(y, 12, 31), iso(y + 1, 1, 1)]], // its photos and wishes come after midnight
+  ['old new year|стар(?:ый|ого|ым|ому) нов(?:ый|ого|ым|ому) год(?:а|у|ом)?', { en: 'Old New Year', ru: 'Старый Новый год' }, (y) => [iso(y, 1, 14)]],
+  ["new year'?s?'? eve|nye", { en: "New Year's Eve", ru: '31 декабря' }, (y) => [iso(y, 12, 31), iso(y + 1, 1, 1)]], // its photos and wishes come after midnight
   ["new year'?s'? day", { en: "New Year's Day", ru: '1 января' }, (y) => [iso(y, 1, 1)]],
   ["new year(?:'?s)?|нов(?:ый|ого|ым|ому) год(?:а|у|ом)?|новогодн[а-я]+ ночь", { en: 'New Year', ru: 'Новый год' }, (y) => [iso(y - 1, 12, 31), iso(y, 1, 1)]],
   ['christmas eve|сочельник', { en: 'Christmas Eve', ru: 'Сочельник' }, (y) => [iso(y, 12, 24)]],
   ['christmas(?: day)?|католическ[а-я]+ рождеств[а-я]+', { en: 'Christmas', ru: 'Рождество' }, (y) => [iso(y, 12, 25), iso(y, 12, 24)]],
   ['рождеств(?:о|а|е|у|ом)', { en: 'Christmas', ru: 'Рождество' }, (y) => [iso(y, 1, 7), iso(y, 1, 6), iso(y - 1, 12, 25), iso(y - 1, 12, 24)]],
+  ["boxing day|(?:saint |st\\.? )stephen'?s day", { en: 'Boxing Day', ru: '26 декабря' }, (y) => [iso(y, 12, 26)]],
   ['easter(?: sunday)?', { en: 'Easter', ru: 'Пасха' }, (y) => [easter(y)]],
   ['пасх(?:а|у|и|е|ой)', { en: 'Easter', ru: 'Пасха' }, (y) => [easter(y, true)]],
   ['halloween|х[эе]лл?оуин[а-я]*', { en: 'Halloween', ru: 'Хэллоуин' }, (y) => [iso(y, 10, 31)]],
@@ -698,7 +700,9 @@ export function aboutDay(question: string, life: LeadLife, marks: Marks, named: 
 
   if (every) {
     const { en } = name as Say;
-    const all = groups.flatMap((group) => group.map((day) => here.get(day)).find(Boolean) ?? []);
+    // New Year's Eve is December 31. The first hours of January 1 are the same night, and are told only when no December 31 has anything
+    const eve = en === "New Year's Eve" ? groups.flatMap((group) => here.get(group[0]) ?? []) : [];
+    const all = eve.length ? eve : groups.flatMap((group) => group.map((day) => here.get(day)).find(Boolean) ?? []);
     if (!all.length) {
       return { kind: 'unknown', why: closed() ? (russian ? `Всё, что здесь есть за этот день, ${inCareToo(true)}` : `What I have from ${en} ${inCareToo(false)}`) : russian ? 'Ни за один год здесь нет ничего за этот день.' : `Nothing here is from ${en} in any year.`, rest: [], sure: true };
     }
@@ -708,18 +712,20 @@ export function aboutDay(question: string, life: LeadLife, marks: Marks, named: 
       const held = (asks === 'where' && whereSaid(one, russian)) || heldSaid(one, life, russian);
       return held ? { day: one.day, kind: 'day', text: russian ? upper(held) : `I ${held}` } : (line ?? one.entries[0]);
     };
-    const counted = USUALLY.test(said) && all.length >= 3 ? usually(all, asks, life, marks, en, russian) : null;
+    const night = en === "New Year's Eve" && !eve.length ? (russian ? 'За 31 декабря здесь нет ничего ни за один год. ' : 'Nothing here is from Dec 31 in any year. ') : '';
+    const counted = USUALLY.test(said) && all.length >= 3 && !night ? usually(all, asks, life, marks, en, russian) : null;
     if (counted) {
       const rows = (asks !== 'where' ? all : [...all.filter((one) => has(one, asks)), ...all.filter((one) => !has(one, asks))]).map(row).filter(Boolean);
       return { kind: 'answer', say: counted, from: 'counted', lines: rows.slice(0, 3), rest: rows.slice(3), sure: true };
     }
     const first = all.find((one) => has(one, asks)) ?? all[0];
     const others = all.filter((one) => one !== first).map(row).filter(Boolean);
-    return { kind: 'answer', say: tell(first, asks, life, russian).say, from: 'data', lines: others.slice(0, 3), rest: others.slice(3), sure: true, day: first.day };
+    return { kind: 'answer', say: `${night}${tell(first, asks, life, russian).say}`, from: 'data', lines: others.slice(0, 3), rest: others.slice(3), sure: true, day: first.day };
   }
 
   const held = days.flatMap((day) => here.get(day) ?? []);
   const one = held[0] ?? null;
+  const night = one && name?.en === "New Year's Eve" && one.day.endsWith('-01-01') ? (russian ? `За ${ru.date(when(addDays(one.day, -1)))} здесь ничего нет. ` : `Nothing here is from ${when(addDays(one.day, -1))}. `) : '';
   const byMonth = (reply: Reply): Reply => (counts && reply.kind === 'answer' ? countedByMonth(reply, (held[held.length - 1]?.day ?? days[0]).slice(0, 7), null, life, russian) : reply);
   if (!one && closed()) return { kind: 'answer', say: russian ? `Этот день ${inCareToo(true)}` : `${when(days[0])} ${inCareToo(false)}`, from: 'data', lines: [], rest: [], sure: true, day: days[0] };
   if (asked.loose && !held.length) return null;
@@ -729,7 +735,7 @@ export function aboutDay(question: string, life: LeadLife, marks: Marks, named: 
   const having = held.filter((each) => has(each, asks));
   const all = (asked.weekend && having.length ? having : [one]).map((each) => ({ each, ...tell(each, asks, life, russian, asked.weekend && weekendSaid(days[0], russian)) }));
   const lines = (asked.weekend ? held : [one]).flatMap((each) => linesOf(each, all.find((some) => some.each === each)?.used ?? null));
-  return byMonth({ kind: 'answer', say: all.map(({ say }) => say).join(' '), from: 'data', lines: lines.slice(0, 3), rest: lines.slice(3), sure: true, day: all[0].each.day });
+  return byMonth({ kind: 'answer', say: `${night}${all.map(({ say }) => say).join(' ')}`, from: 'data', lines: lines.slice(0, 3), rest: lines.slice(3), sure: true, day: all[0].each.day });
 }
 /** Whether this month has anything at all, a count that says no day too. */
 function someMonth(life: LeadLife): boolean {
@@ -1329,13 +1335,21 @@ function weekToCome({ groups: [days], rest }: DayAsked, plans: boolean, someone:
   return { kind: 'unknown', why: `${russian ? `На ${time.ru} пока ничего не записано.` : `I haven't written anything down for ${time.en}.`}${sure && ` ${sure}`}`, rest: [], sure: true, plan: left[0] };
 }
 
-const WHEN_IS = /^(?:when(?:'s| is| will)|что за день|когда)(?![\p{L}])/u;
+const WHEN_IS = /^(?:(?:and|so|а|и) )?(?:when(?:'s| is| will| does| do)|что за день|когда)(?![\p{L}])/u;
+/** "When does the new year start?", «Когда наступит Новый год?» */
+const COMES_ON = /(?<![\p{L}])(?:start|begin|come|fall|be|celebrated|наступ(?:ит|ает)|будет|отмечают|празднуют|начинается)(?: on)?(?![\p{L}])/gu;
+/** The day a question about a holiday means. New Year is two days here, its eve and January 1, and it is on January 1. */
+function dayOfIt({ name, next, every, groups }: DayAsked, today: string): string | null {
+  if (name?.en !== 'New Year') return next;
+  const first = every ? (today.endsWith('-01-01') ? today : `${Number(today.slice(0, 4)) + 1}-01-01`) : (groups[0]?.at(-1) ?? '');
+  return first >= today ? first : null;
+}
 /** "What day is it today?", "What day of the week was March 14, 2021?", "When is Easter?": what a calendar says. Null for anything else. */
 function dateOf(said: string, asked: DayAsked, someone: string | null, today: string, russian: boolean): string | null {
-  const { every, name, next, none } = asked;
-  const rest = asked.rest.replace(WEEKDAY_ASKED, ' ').replace(WHEN_IS, ' ');
+  const { every, name, none } = asked;
   const holiday = WHEN_IS.test(said) && !!name && !BIRTHDAY.test(said);
-  const day = every || holiday ? next : asked.groups.flat()[0];
+  const rest = asked.rest.replace(WEEKDAY_ASKED, ' ').replace(WHEN_IS, ' ').replace(holiday ? COMES_ON : /$^/u, ' ');
+  const day = every || holiday ? dayOfIt(asked, today) : asked.groups.flat()[0];
   if (none || !day || (!holiday && !WEEKDAY_ASKED.test(said)) || whoElse(rest, someone, () => null, COMING) !== '') return null;
   const long = russian ? `${ru.dayLabel(day)}, ${WEEKDAY_RU[weekdayOf(day)]}` : longDate(day);
   if (day === today) return russian ? `Сегодня ${long}.` : `Today is ${long}.`;
@@ -1346,8 +1360,7 @@ function dateOf(said: string, asked: DayAsked, someone: string | null, today: st
 /** "How many days until New Year?", «Сколько дней до моего дня рождения?» */
 const UNTIL = /^(?:and |so )?(?:how (?:many (?:more )?days|long|far|soon)(?: (?:is it|are|there|do i have|left|away|is there|to go))*(?: (?:until|till|til|to|before|is))|(?:а )?(?:сколько|через сколько)(?: (?:ещё|еще|осталось|дней|дня|времени))* (?:до|будет))(?![\p{L}])/u;
 function daysUntil(said: string, asked: DayAsked, someone: string | null, today: string, russian: boolean): string | null {
-  // New Year is two days here, its eve and January 1
-  const day = asked.name?.en === 'New Year' && !/\beve\b/u.test(said) ? (today.endsWith('-01-01') ? today : `${Number(today.slice(0, 4)) + 1}-01-01`) : asked.next;
+  const day = dayOfIt(asked, today);
   if (!day || !UNTIL.test(said) || whoElse(asked.rest.replace(UNTIL, ' '), someone, () => null, COMING) !== '') return null;
   const left = dayNumber(day) - dayNumber(today);
   if (russian) return left ? `Осталось ${left} ${ru.plural(left, 'день', 'дня', 'дней')}. ${asked.name ? `${upper(asked.name.ru)}: ` : ''}${ru.dayLabel(day)}, ${WEEKDAY_RU[weekdayOf(day)]}.` : 'Это сегодня.';
