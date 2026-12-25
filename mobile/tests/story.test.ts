@@ -33,8 +33,11 @@ import {
   yearHome,
   yearLead,
   yearLine,
+  homeForm,
+  homeFormText,
+  homeSaid,
+  monthNews,
 } from '../src/core/story.ts';
-import { homeForm, homeFormText, homeSaid, monthNews } from '../src/core/story.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));

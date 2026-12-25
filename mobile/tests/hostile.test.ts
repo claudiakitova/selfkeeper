@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { corrected, records, type Entry } from '../src/core/ask.ts';
+import { corrected, type Entry } from '../src/core/ask.ts';
 import { firstAnswer } from '../src/core/asked.ts';
 import { linesFor, pairsFor } from '../src/core/drafting.ts';
 import { mineKey } from '../src/core/mine.ts';

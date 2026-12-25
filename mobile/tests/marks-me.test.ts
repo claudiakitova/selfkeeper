@@ -46,7 +46,6 @@ mine = withMine(mine, mineKey.care(CARE_MONTH), 'yes');
 
 const marked = (name: string) => name === GONE || name === QUIET;
 const inMarkedTime = (day: string) => day.startsWith(CARE_YEAR) || day.startsWith(CARE_MONTH);
-const named = (text: string) => /Grandpa|Anna/.test(text);
 
 const OWN: OwnWord[] = [
   { day: '2025-02-01', text: 'I want to live near the sea.' },

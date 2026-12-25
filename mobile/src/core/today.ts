@@ -2,7 +2,7 @@
 // plan when it is near, and where my data ends. Also the questions and the example Ask can use (Today no longer shows
 // them: asking lives on Me). Plain rules, so they can be tested.
 
-import { addDays, count, dayNumber, MONTH_NAMES, monthTitle, when } from './dates.ts';
+import { addDays, count, dayNumber, MONTH_NAMES, when } from './dates.ts';
 import type { Life, Note, Person } from './life.ts';
 import { plans, type Replied } from './moments.ts';
 import { chatsEnd, firstName } from './person.ts';

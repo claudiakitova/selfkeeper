@@ -7,7 +7,6 @@ import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
 import { writeToday } from '../src/core/ahead-people.ts';
-import { records } from '../src/core/ask.ts';
 import { addDays } from '../src/core/dates.ts';
 import { careToAsk, daysWithSomething } from '../src/core/day.ts';
 import { buildLife } from '../src/core/life.ts';
@@ -31,7 +30,6 @@ const notes = [
 ];
 const life = buildLife(photos, notes, [], towns, files);
 const placeOf = (id: string) => photos.find((p) => p.id === id)?.place;
-const found = records(files, life, notes);
 
 // Grandpa has died; Anna is kept out of Today; 2021 and August 2023 are handled with care (and so is August 2027, a
 // month still to come)
