@@ -481,7 +481,7 @@ const A_TRIP_WITH = /(?<!\p{L})(?:trip|vacation|holiday|journey|travel\p{L}*|п�
 export const TRIP_STEMS = words('trip trips travel traveling travelling vacation holiday journey visit visiting visited flying flight fly flew going went go gone being been weekend week days time last next new second first long short big whole tour abroad there with family friends поездка поездки путешествие отпуск съездить съездила съездил ездила ездил поехать поехала поехал поеду поедем полет лечу полечу полететь слетать была был были неделя выходные дни раз прошлая последняя следующая новая вторая первая семьей друзьями');
 const GOING = /\b(?:trip|travel\w*|vacation|holiday|journey|visit\w*|fly|flying|flight|go|going|week|weekend|days)\b|(?<!\p{L})(?:поездк\p{L}*|путешеств\p{L}*|отпуск\p{L}*|поед\p{L}*|полет\p{L}*|полеч\p{L}*|съезж\p{L}*)/u;
 /** "Apr 5–18, 2025", from the trip's own line. */
-const whenSpan = ({ entry }: TripTold) => /, (\w{3} \d.*?, \d{4})(?:, \d+ days?)/u.exec(entry.text)?.[1] ?? when(entry.day);
+export const whenSpan = ({ entry }: TripTold) => /, (\w{3} \d.*?, \d{4})(?:, \d+ days?)/u.exec(entry.text)?.[1] ?? when(entry.day);
 
 // ---------- any other thing ----------
 
