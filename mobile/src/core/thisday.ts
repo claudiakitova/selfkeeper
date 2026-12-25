@@ -14,6 +14,7 @@ import { inCare } from './chapters.ts';
 import { addDays, count, dayNumber, SHORT, when } from './dates.ts';
 import { agoWords } from './day.ts';
 import { hurts, isDark } from './gentle.ts';
+import { glad } from './good.ts';
 import { foldedWords, kinOf, kinWords, relationOf, whoIsMeant } from './kin.ts';
 import type { Life } from './life.ts';
 import { marked, mineKey, said, saidUnder, type Mine } from './mine.ts';
@@ -368,6 +369,19 @@ function lowMonths(life: Life): Set<string> {
  * because the app can't know how it ended ("Baby due", "12 week scan"). */
 export const HEAVY = /(?<!\p{L})(?:died|death|funeral|hospital|cancer|miscarr\p{L}*|stillb\p{L}+|ectopic|abortion\p{L}*|pregnan\p{L}*|ultrasound|baby(?: is)? due|due date|(?:\d{1,2}[- ]weeks?|dating|anatomy|baby) scan|lost (?:the|our|my|a) baby|hospice|ivf|chemo\p{L}*|divorce|suicid\p{L}*|выкидыш\p{L}*|беремен\p{L}*|аборт\p{L}*|узи|химиотерап\p{L}*|хоспис\p{L}*|умер(?:ла|ли)?|смерт\p{L}*|похорон\p{L}*|больниц\p{L}*|развод\p{L}*)(?!\p{L})/iu;
 const heavy = (life: Life, card: MemoryCard) => lowMonths(life).has(card.month) || HEAVY.test(`${card.title} ${card.theirs} ${card.body}`) || ((card.kind === 'note' || card.kind === 'line') && hurts(`${card.title} ${card.body}`));
+/** Things I write down because they were good, besides glad words (good.ts). */
+const GLAD_THINGS = /(?<!\p{L})(?:adopt\p{L}*|birthday|cake|concert|danc\p{L}+|dinner|engaged|festival|finished|first (?:day|time|snow)|graduat\p{L}*|holiday|lunch|married|met|new (?:job|home|flat|apartment|bike|year)|opening|party|picnic|surprise|swam|together|trip|vacation|wedding|welcome\p{L}*|won|день рождения|концерт|праздник\p{L}*|свадьб\p{L}*|поженил\p{L}*|познаком\p{L}*|новый год|новоселье|отпуск\p{L}*|пикник\p{L}*|торт\p{L}*|вместе|первый (?:день|раз|снег)|закончил\p{L}*|выиграл\p{L}*)(?!\p{L})/iu;
+/** "The last dinner in our flat", "First New Year without him". */
+const LAST_ONE = /(?<!\p{L})(?:last|final|without|goodbye|no more|послед\p{L}*|без|прощ\p{L}*)(?!\p{L})/iu;
+const FRESH = 730; // days: two years
+/** Something of the last two years that may still be raw. "No heartbeat. Eleven weeks." and "It has a name now." have no word a list
+ * would know, so here it is the other way around: my own words from that time lead only when they say something glad. */
+function maybeRaw(card: MemoryCard, today: string): boolean {
+  if (dayNumber(today) - dayNumber(card.day) >= FRESH) return false;
+  const words = `${card.title} ${card.theirs} ${card.body}`;
+  if (card.kind === 'reply') return hurts(words);
+  return ['note', 'line', 'post', 'diary', 'kept', 'calendar'].includes(card.kind) && ((!glad(words) && !GLAD_THINGS.test(words)) || hurts(words) || LAST_ONE.test(words));
+}
 /** A line that tells of a wish not to live never comes up by itself, not even last: "I did not want to live", ten years ago
  * today. It stays on its day's page and in Ask. */
 const dark = (card: MemoryCard) => [card.title, card.body, card.theirs].some((text) => !!text && isDark(text));
@@ -393,7 +407,7 @@ const STRIDE = 7919;
 /**
  * The memories of this day, for Today's one card and Me's line: one card per year that has something, the best first
  * (this exact day, my own words, a talk told whole, the newer year). The first is never the one that led yesterday, and
- * never from one of my lowest months or about a hard time, when my life has anything else: then, or when this date has
+ * never from one of my lowest months, about a hard time or one that may still be raw (maybeRaw), when my life has anything else: then, or when this date has
  * nothing, one from this month in another year comes first, or from any earlier day. Never a time I handle with care,
  * nor anything that names someone who has died or whom I keep out of Today: on the list of years, which I open myself,
  * my own words about someone who died stay. `near` is true when any card is from another day of the year.
@@ -409,10 +423,10 @@ export function memories(
   // every day that may have something, only when this date has nothing: oldest first
   let all: string[] | null = null;
   const days = () => (all ??= [...new Set([...allDays(life, replies), ...linesOf(mine).keys()])].sort());
-  /** a memory from this month in other years, else from any day before yesterday; never `not` */
-  const elsewhere = (day: string, not: string | undefined): MemoryCard | null => {
+  /** a memory from this month in other years, else from any day before yesterday; never `not`, nor one of `near`, whose own date is about now */
+  const elsewhere = (day: string, near: MemoryCard[], not?: string): MemoryCard | null => {
     const year = day.slice(0, 4);
-    const past = days().filter((d) => d < addDays(day, -1) && d !== not);
+    const past = days().filter((d) => d < addDays(day, -1) && d !== not && !near.some((card) => card.day === d));
     const card = (d: string, pick: Pick) => {
       const at = dayNumber(`${year}${d.slice(4)}`) - dayNumber(day);
       return cardOf(life, d, pick, day, at || 1, placeOf);
@@ -425,7 +439,7 @@ export function memories(
         const pick = of(d);
         if (!pick) continue;
         const found = card(d, pick);
-        if (heavy(life, found) || dark(found)) continue;
+        if (heavy(life, found) || maybeRaw(found, day) || dark(found)) continue;
         if (pick.rank < RANK.place) return found;
         photo ??= found;
       }
@@ -443,12 +457,13 @@ export function memories(
       .filter((card) => back > 0 || !dark(card)) // slow, so only for the day that is shown
       .sort((a, b) => leadOrder(life, a, b));
     // tomorrow's true date is kept for tomorrow, when there is anything else to tell
-    const light = near.filter((card) => !heavy(life, card)).sort((a, b) => Number(a.shift === 1) - Number(b.shift === 1));
-    const hard = near.filter((card) => heavy(life, card));
+    const hides = (card: MemoryCard) => heavy(life, card) || maybeRaw(card, day);
+    const light = near.filter((card) => !hides(card)).sort((a, b) => Number(a.shift === 1) - Number(b.shift === 1));
+    const hard = near.filter(hides);
     const led = (card: MemoryCard | undefined) => !!card && card.day === before?.day && card.kind === before.kind;
     if (led(light[0]) && light.length > 1) light.push(light.shift() as MemoryCard);
     const early = light[0]?.shift === 1;
-    const other = !light.length || led(light[0]) || early ? (elsewhere(day, before?.day) ?? (light.length ? null : elsewhere(day, undefined))) : null; // the only one there is comes back
+    const other = !light.length || led(light[0]) || early ? (elsewhere(day, near, before?.day) ?? (light.length ? null : elsewhere(day, near))) : null; // the only one there is comes back
     const again = (card: MemoryCard) => !!other && card.day === other.day && card.kind === other.kind;
     cards = [...(other ? [other] : []), ...[...light, ...hard].filter((card) => !again(card))];
     if (!other && cards.length > 1 && led(cards[0])) cards.push(cards.shift() as MemoryCard);

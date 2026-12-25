@@ -133,7 +133,6 @@ export default function Me() {
         <>
           <AskMyself question={shows.question ? question : undefined} />
           <HardDay />
-          <Notebook key={key} cards={shows.row === 'wait' ? null : ready?.cards ?? null} quiet={shows.row === 'quiet' && ready ? quietLine(ready.quiet) : null} today={today} sample={sample} placeOf={placeOf} />
         </>
       ) : (
         <>
@@ -146,7 +145,9 @@ export default function Me() {
         </>
       )}
       {/* writing down what is ahead of me needs nothing of mine to be in: on the first evening it is what I can already do */}
-      <AheadOfMe quiet={hasData && !shows.question} />
+      <AheadOfMe quiet={hasData && !shows.question}>
+        {hasData ? <Notebook key={key} cards={shows.row === 'wait' ? null : ready?.cards ?? null} quiet={shows.row === 'quiet' && ready ? quietLine(ready.quiet) : null} today={today} sample={sample} placeOf={placeOf} /> : null}
+      </AheadOfMe>
       <Group>
         {hasData && shows.row !== 'quiet' ? <Row icon="calendar" tint="calendar" title="Today" detail={row} onPress={() => goTo('/today')} /> : null}
         <Row icon="diary" tint="note" title="How I think" detail="My big choices, in my own words" onPress={() => goTo('/think')} />
