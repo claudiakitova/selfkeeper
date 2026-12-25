@@ -476,7 +476,9 @@ export function bornYear(mine: Mine, notes: Pick<Note, 'date' | 'title' | 'note'
     const year = inWords(note.title) ?? (/^\d{4}/.test(note.date) ? note.date.slice(0, 4) : null);
     if (year && (!found || year < found)) found = year;
   }
-  return found;
+  // else the year I typed on the page about moving (move.ts), so that I say it once
+  const typed = said(mine, mineKey.part('move', 'me', 'born'));
+  return found ?? (typed && /^(19|20)\d\d$/.test(typed) ? typed : null);
 }
 
 /** The notes from my files as notes, for bornYear: they are few, kept by month. */

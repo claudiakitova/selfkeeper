@@ -342,7 +342,7 @@ function AskPage() {
   }, [found, lastAsked, marks, leadLife, today, asked, tries]);
   // the screen is named for what the box does now
   const mode = drafting ? (writeFirst && !said.length ? 'first' : 'reply') : 'ask';
-  const words = boxWords({ mode, writes: status === 'ready', person, drafted: said.length, asked: asked.length, listening });
+  const words = boxWords({ mode, writes: status === 'ready', person, drafted: said.length, asked: asked.length, listening, large });
   if (!life) return <Loading />;
   const turns = [
     ...asked.map((one) => ({ id: one.id, node: <LifeTurn asked={one} ask={ask} tell={tell} next={one === lastAsked && !said.some((s) => s.id > one.id) ? more : undefined} /> })),

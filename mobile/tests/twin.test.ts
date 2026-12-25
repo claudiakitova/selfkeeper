@@ -158,6 +158,12 @@ test('the reply box stays a reply box until I close it, and the screen says whic
   const ask = boxWords({ mode: 'ask', person: 'Leo Hart', drafted: 1, asked: 0 });
   assert.deepEqual([ask.title, ask.placeholder, ask.action], ['Ask', 'Ask something else', 'Ask']);
   assert.equal(boxWords({ mode: 'ask', person: null, drafted: 0, asked: 0 }).placeholder, 'Ask about my life');
+  // at the phone's largest text the field holds about nine letters: the hint is short there, and the name for a screen reader stays
+  for (const asked of [0, 2]) {
+    const big = boxWords({ mode: 'ask', person: null, drafted: 0, asked, large: true });
+    assert.ok(big.placeholder.startsWith('Ask') && big.placeholder.length <= 9, big.placeholder);
+    assert.equal(big.label, 'My question');
+  }
   // nothing is ever sent: no mode names its button "Send"
   for (const mode of ['ask', 'reply', 'first'] as const) {
     for (const drafted of [0, 1]) {

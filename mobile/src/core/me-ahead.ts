@@ -1,0 +1,70 @@
+// What Me shows of what is ahead of me: one card at most, and the rows under it.
+//
+// The card, in this order: a clock that runs, what I dreaded and may look at again, the answer from a year ago, and else one small
+// thing for today. In a month I handle with care only the clock is left: nothing is asked and nothing is offered.
+//
+// Phone-only.
+
+import { dateIn, type Page } from './ahead-me.ts';
+import { inCare } from './chapters.ts';
+import { choreThings, runningChore, waitingLine, WAITING_INVITE, type Chore } from './chores.ts';
+import { fine } from './coming.ts';
+import { askedToday, dreadInvite, dreadLine, type Dread } from './dread.ts';
+import type { Mine } from './mine.ts';
+import { moveInvite, moveLine, moveToday, saidWords, type Move } from './move.ts';
+import { todaysThing, type OneThing } from './onething.ts';
+import { wishesLine, WISHES_INVITE, type Wish } from './wishes.ts';
+
+/** `asks`: whose day it was asked is still to be kept, once the card was really seen. */
+export type MeCard = {
+  label: string;
+  title: string;
+  detail: string;
+  button: string;
+  to: string;
+  params?: Record<string, string>;
+  asks?: { kind: 'dread' | 'move'; id: string };
+  /** there is another one to show instead */
+  more?: boolean;
+};
+
+type Has = { dreads: Dread[]; moves: Move[]; chores: Chore[]; /** what waits for a word from me, and a plan with no day yet; null while they are looked for */ things: OneThing[] | null; mine: Mine; today: string };
+
+/** The one card, or null. What I dreaded doesn't stand here in my words: whoever sits next to me sees this page too. */
+export function meCard({ dreads, moves, chores, things, mine, today }: Has, skipped = 0): MeCard | null {
+  const clock = runningChore(chores);
+  if (clock && !clock.apart && fine(mine, clock.text)) return { label: 'The clock is running', title: clock.text, detail: '', button: 'Open it', to: '/waiting', params: { id: clock.id } };
+  if (inCare(mine, today)) return null;
+  const dread = askedToday(dreads, today);
+  if (dread) {
+    return {
+      label: dread.opens === today ? 'Opened today' : `Opened on ${dateIn(dread.opens, today)}`,
+      title: 'Something I dreaded is open again',
+      detail: `I wrote it on ${dateIn(dread.on, today)}.`,
+      button: 'How was it really?',
+      to: '/dread',
+      params: { id: dread.id },
+      ...(dread.asked === null ? { asks: { kind: 'dread', id: dread.id } } : {}),
+    };
+  }
+  const move = moveToday(moves, today);
+  if (move) {
+    return { label: 'A year has passed', title: 'Do I expect to move?', detail: `${saidWords(move, today)}.`, button: 'Say how it went', to: '/move', ...(move.asked === null ? { asks: { kind: 'move', id: move.id } } : {}) };
+  }
+  if (!things) return null; // a moment later, so that the card doesn't change under my finger
+  const all = [...things, ...choreThings(chores, mine, today)];
+  const thing = todaysThing(all, today, skipped);
+  return thing ? { label: 'One thing for today', title: thing.title, detail: thing.detail, button: thing.button, to: thing.to, params: thing.params, more: all.length > 1 } : null;
+}
+
+/** The pages of mine with the line each has today, or what it offers when nothing is there. `places` are the ones I haven't
+ * decided about, in one line, or null. */
+export function mePages({ dreads, wishes, moves, chores, places, born, mine, today }: Omit<Has, 'things'> & { wishes: Wish[]; places: string | null; born: number | null }): Page[] {
+  return [
+    { key: 'dread', title: 'What am I dreading?', short: 'what I dread', line: dreadLine(dreads, today), invite: dreadInvite(dreads) },
+    { key: 'wishes', title: 'Big things I want', short: 'big things I want', line: wishesLine(wishes, (text) => fine(mine, text)), invite: WISHES_INVITE },
+    { key: 'wanted', title: 'Places that keep coming up', short: 'places', line: places, invite: null },
+    { key: 'move', title: 'Do I expect to move?', short: 'moving', line: moveLine(moves, today), invite: moveInvite(born, today) },
+    { key: 'waiting', title: 'On my list', short: 'my list', line: waitingLine(chores, today), invite: WAITING_INVITE },
+  ];
+}

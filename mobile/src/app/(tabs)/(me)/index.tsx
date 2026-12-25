@@ -145,7 +145,8 @@ export default function Me() {
           <HardDay />
         </>
       )}
-      {hasData ? <AheadOfMe quiet={!shows.question} /> : null}
+      {/* writing down what is ahead of me needs nothing of mine to be in: on the first evening it is what I can already do */}
+      <AheadOfMe quiet={hasData && !shows.question} />
       <Group>
         {hasData && shows.row !== 'quiet' ? <Row icon="calendar" tint="calendar" title="Today" detail={row} onPress={() => goTo('/today')} /> : null}
         <Row icon="diary" tint="note" title="How I think" detail="My big choices, in my own words" onPress={() => goTo('/think')} />

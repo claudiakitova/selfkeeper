@@ -68,6 +68,20 @@ test('a wish not to live, and an illness written as one word, are something hard
   for (const line of ['I moved the desk to the window', 'I love where I live', 'We wanted to live by the sea', "Didn't want to leave Lisbon", 'First brush strokes in class', 'Moved in with Leo', 'Ended the year by the sea']) assert.ok(!hurts(line), line);
 });
 
+test('a job or a home that was lost never leads a day, and a job I quit is no date to look forward to', () => {
+  const lost = ['Lost my job', 'I lost the job today', 'Losing our house', 'Laid off after six years', 'Layoffs at the studio', 'I was made redundant', 'Evicted', 'They let me go', 'Robbed on the train', 'Потеряла работу', 'Лишился любимой работы', 'Меня сократили', 'Осталась без работы', 'Нас выселили'];
+  for (const line of lost) assert.ok(hurts(line), line);
+  const fine = ['Got lost in Lisbon', 'Lost track of time at the lake', 'Lost my heart to this city', 'My first job', 'New job at Lumen Studio', 'Let me go first', 'Work from home', 'Moved house', 'Первый день на новой работе', 'Работа над дипломом', 'Домашний хлеб', 'Нашла работу'];
+  for (const line of fine) assert.ok(!hurts(line), line);
+  const { life, files, mine } = irene(all(note('2022-01-20', 'Quit my job'), note('2022-01-21', 'Lost my job'), note('2022-01-22', 'Quit smoking')), {}, '2027-01-20');
+  const texts = sureDates({ life, files, mine, today: '2027-01-10' }, '2027-01-10', '2027-12-31', null).map((one) => one.text).join('\n');
+  assert.doesNotMatch(texts, /my job/i);
+  assert.match(texts, /smoking/i);
+  const cards = memories(life, '2027-01-21', () => undefined, files.replies, mine).cards;
+  assert.ok(cards.length > 1);
+  assert.doesNotMatch(cards[0].title, /Lost my job/);
+});
+
 test('it never comes up by itself: not as an anniversary, not on its own day, not as what a year was', () => {
   for (const [i, line] of DARK.entries()) {
     const day = '2022-01-07';
