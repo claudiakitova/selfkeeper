@@ -24,6 +24,10 @@ const MONTHS_RU = ['янв', 'фев', 'мар', 'апр', 'ма', 'июн', 'и
 const YEAR_RU = '(?!\\s+(?:\\d|прошл|это|того|позапрошл))';
 const THEN_RU = new RegExp(`${B}((?:в(?:о)?|за|весь|всю)\\s+)?(январ[ьея]|феврал[ьея]|март[еа]?|апрел[ьея]|ма[ейя]|июн[ьея]|июл[ьея]|август[еа]?|сентябр[ьея]|октябр[ьея]|ноябр[ьея]|декабр[ьея]|весной|летом|осенью|зимой|(?<=(?:за|всю|весь)\\s+)(?:весну|лето|осень|зиму))${E}${YEAR_RU}`, 'giu');
 
+/** "From April to June", «с апреля по июнь»: the year of the last of these months is what the search reads. */
+const RANGE = new RegExp(`${B}(?:from|between)\\s+(${MONTH_NAMES.join('|')})\\s+(?:to|till|until|through|and)\\s+(${MONTH_NAMES.join('|')})${E}${YEAR}`, 'iu');
+const RANGE_RU = new RegExp(`${B}(?:с|со)\\s+(января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)\\s+(?:по|до)\\s+(январ[ья]|феврал[ья]|марта?|апрел[ья]|ма[йя]|июн[ья]|июл[ья]|августа?|сентябр[ья]|октябр[ья]|ноябр[ья]|декабр[ья])${E}${YEAR_RU}`, 'iu');
+
 /** Not one time that is over: a habit, a choice among years, something still to come, or a time measured from it. */
 const OTHER = new RegExp(`${B}(?:when|usual(?:ly)?|normally|always|never|ever|every|each|often|which\\s+year|what\\s+year|years?|most|least|more|less|than|best|worst|better|first|last|next|this|since|until|till|before|after|between|do\\s+(?:i|we|you|they)|does|am|is|are|will|shall|should|would|could|can|gonna|going\\s+to|coming|birthdays?|if|why|how\\s+(?:was|were|did)\\s+(?:my\\s+|the\\s+)?(?:work|job))${E}|['’]ll${E}`, 'iu');
 const OTHER_RU = new RegExp(`${B}(?:когда|обычно|всегда|никогда|как правило|кажд\\p{L}+|часто|чаще|год\\p{L}*|лет|больше|меньше|чем|лучш\\p{L}+|худш\\p{L}+|перв\\p{L}+|последн\\p{L}+|следующ\\p{L}+|прошл(?:ый|ого|ом|ым|ая|ой|ую|ое)|эт(?:от|ом|им|ой|о|ого)|до|после|перед|между|буд\\p{L}+|если|почему|зачем|рождения)\\s`, 'iu');
@@ -52,7 +56,7 @@ function holds(found: LeadLife['found'], first: number, last: number): boolean {
 
 /** The year of the last one that has begun: the one going on only when there is something from it here already. With `had`, the last
  * one before that which has anything at all here. */
-function yearOf(first: number, length: number, winter: boolean, life: LeadLife, had: boolean): number | null {
+function yearOf(first: number, length: number, life: LeadLife, had: boolean): number | null {
   const now = Number(life.today.slice(0, 4)) * 12 + Number(life.today.slice(5, 7)) - 1;
   let begun = Math.floor(now / 12) * 12 + first;
   if (begun > now) begun -= 12;
@@ -64,7 +68,7 @@ function yearOf(first: number, length: number, winter: boolean, life: LeadLife, 
     begun = Number(newest.slice(0, 4)) * 12 + first - (Number(newest.slice(5, 7)) - 1 < first ? 12 : 0);
   }
   if (careWithin(life.mine, at(begun), at(begun + length - 1))) return null; // to say its year would be to ask for it: that stays mine to do
-  return Math.floor(begun / 12) + (winter ? 1 : 0); // "winter 2026" is the one that ended in it
+  return Math.floor((begun + length - 1) / 12); // "winter 2026" is the one that ended in it
 }
 const SEASONS: [RegExp, number][] = [[/^(?:spring|весн)/iu, 2], [/^(?:summer|лет)/iu, 5], [/^(?:fall|autumn|осен)/iu, 8], [/^(?:winter|зим)/iu, 11]];
 /** "May" and «мае» as 4. */
@@ -74,9 +78,9 @@ function numberOf(said: string): number {
 }
 const lastOf = (said: string, life: LeadLife, had: boolean): number | null => {
   const season = SEASONS.find(([is]) => is.test(said))?.[1];
-  if (season !== undefined) return yearOf(season, 3, season === 11, life, had);
+  if (season !== undefined) return yearOf(season, 3, life, had);
   const month = numberOf(said);
-  return month < 0 ? null : yearOf(month, 1, false, life, had);
+  return month < 0 ? null : yearOf(month, 1, life, had);
 };
 
 /** "Where was I in May?" as "Where was I in May 2026?". `named` are the words of the question that name somebody in my chats. With
@@ -88,7 +92,7 @@ export function withYear(question: string, life: LeadLife, named: (question: str
   const april = month?.[1]?.toLowerCase();
   if (month && !(april && life.people.some(({ name }) => name.toLowerCase().split(' ')[0] === april))) { // "How was June?" can be about June
     const [said, n] = [month[1] ?? month[2], numberOf(month[1] ?? month[2])];
-    const year = yearOf(n, 1, false, life, had);
+    const year = yearOf(n, 1, life, had);
     return year === null ? question : russian ? `Что я делала в ${ru.IN_MONTHS[n]} ${year}?` : `What did I do in ${said} ${year}?`;
   }
   const put = (whole: string, year: number | null) => (year === null ? question : question.replace(whole, `${whole} ${year}`));
@@ -96,9 +100,10 @@ export function withYear(question: string, life: LeadLife, named: (question: str
     const how = HOW_WAS.exec(question);
     if (how) return put(`${how[1]}${how[2]}`, lastOf(how[2], life, had));
   }
-  const all = [...question.matchAll(russian ? THEN_RU : THEN)];
-  if (all.length !== 1 || (russian && !all[0][1] && !/^(?:весной|летом|осенью|зимой)$/iu.test(all[0][2]))) return question;
-  const [whole, , said] = all[0];
+  const range = (russian ? RANGE_RU : RANGE).exec(question);
+  const all = range ? [range] : [...question.matchAll(russian ? THEN_RU : THEN)];
+  if (all.length !== 1 || (russian && !range && !all[0][1] && !/^(?:весной|летом|осенью|зимой)$/iu.test(all[0][2]))) return question;
+  const [whole, from, said] = all[0];
   const rest = question.replace(whole, ' ').replace(/\s+/gu, ' ');
   if (/\d/u.test(rest) || (russian ? OTHER_RU : OTHER).test(`${rest} `) || !(russian ? PAST_RU.test(rest) || MY_OWN_RU.test(rest) : PAST.test(rest) || MY_OWN.test(rest))) return question;
   const own = words(rest).filter((word) => !PLAIN.has(word));
@@ -107,5 +112,6 @@ export function withYear(question: string, life: LeadLife, named: (question: str
     const { place, names } = named(rest);
     if (place || !own.every((word) => names.has(word))) return question;
   }
+  if (range) return put(whole, yearOf(numberOf(from), ((numberOf(said) - numberOf(from) + 12) % 12) + 1, life, had));
   return put(whole, lastOf(said, life, had));
 }

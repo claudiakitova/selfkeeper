@@ -19,12 +19,14 @@ test('the last one that is over, or the one going on when it has something here'
   assert.equal(read('Где я была в мае?'), 'Где я была в мае 2026?');
   assert.equal(read('как я спала зимой'), 'как я спала зимой 2026');
   assert.equal(read('моё настроение в октябре'), 'моё настроение в октябре 2026');
+  assert.equal(read('What did I do from April to June?'), 'What did I do from April to June 2026?');
+  assert.equal(read('Что я делала с ноября по февраль?'), 'Что я делала с ноября по февраль 2026?'); // from November 2025
 });
 
 test('a question about every year, another time or something else keeps its words', () => {
   for (const question of [
     'When was I in Lisbon in summer?', 'How do I usually sleep in winter?', 'Do I travel in summer?', 'Which birthdays are in May?', "What's coming up in May?", 'What will I do in May?', 'Which year did I move in May?', 'Where was I in May 2023?', 'Where was I in the summer of 2021?',
-    'What happened with the canoe in July?', 'I may have been in Berlin', 'Did I sleep better in summer than in winter?', 'What did I do every May?', 'How was June?', 'What did I cook in May?', 'What did I do last May?', 'Where was I before June?', 'How was work in May?',
+    'What happened with the canoe in July?', 'I may have been in Berlin', 'Did I sleep better in summer than in winter?', 'What did I do every May?', 'How was June?', 'What did I cook in May?', 'What did I do last May?', 'Where was I before June?', 'What did I do from April to June 2024?', 'How was work in May?',
     'когда я была в Лиссабоне летом', 'как я обычно сплю зимой', 'у кого день рождения в мае', 'что будет в мае', 'что у меня в мае', 'где я была в мае 2023', 'что я делала каждым летом', 'что случилось с каноэ в июле', 'как я спала прошлым летом', 'что я делала до мая',
   ]) assert.equal(read(question), question);
 });
@@ -41,6 +43,7 @@ test('where I was, how I slept, what I read and searched for', async () => {
     ['что я искала в ноябре', /^Мои запросы в ноябре 2026 года/u],
     ['What did I read in August?', 'In August 2026 I read The Housekeeper and the Professor.'],
     ['What did Leo write in May?', /^Leo Hart wrote to me on May \d+, 2026/u],
+    ['Что я делала с апреля по июнь?', /^С апреля по июнь 2026 мой дом был в Берлине\. Поездка: Краков \(май\)/u],
     ['Who did I text in May?', /^In May 2026 I wrote with 5 people/u],
   ]);
 });
