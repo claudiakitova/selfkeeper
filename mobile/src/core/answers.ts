@@ -1012,7 +1012,7 @@ const birthday: Shape = (found, reading) => {
           records: [maybe.entry],
         };
       }
-      return { text: russian ? (ru.declines(name) ? `Дня рождения ${ru.personRu(name, 1)} нет в моих данных.` : `${name}: дня рождения нет в моих данных.`) : `${capital(whoSaid(name))}'s birthday isn't in my data.`, records: [], alone: true, birthdayOf: name };
+      return { text: russian ? ru.noBirthday(name) : `${capital(whoSaid(name))}'s birthday isn't in my data.`, records: [], alone: true, birthdayOf: name };
     }
     const [first] = told;
     const where = SOURCE.get(first.entry.kind) ?? ['my records', 'моих записей'];

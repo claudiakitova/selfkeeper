@@ -624,7 +624,13 @@ function linesOf({ entries }: Holds, used: Entry | null): Entry[] {
 
 const WEEKDAY_RU = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
 const wordsIn = (text: string) => text.match(/[\p{L}\p{N}']+/gu) ?? [];
-const isName = (name: string | null, word: string) => name !== null && ru.nameHas(name, word.replace(/'s$/u, ''));
+const isName = (name: string | null, word: string) => name !== null && (ru.nameHas(name, word.replace(/'s$/u, '')) || inACase(name, word));
+/** Whether a word is a Russian name in one of its cases: «светы» and «свете» are Света, «соколова» is Соколов. */
+const CASE = /^(?:[аяуюыие]|[оеы][ймю]|ого|ому|ую|ая|ых)$/u;
+const inACase = (name: string, word: string) => ru.isCyrillic(word) && wordsIn(casefold(name)).some((part) => {
+  const [stem, said] = [part.replace(/ё/gu, 'е').replace(/[аяьй]$/u, ''), word.replace(/ё/gu, 'е')];
+  return stem.length > 1 && ru.isCyrillic(part) && said.startsWith(stem) && CASE.test(said.slice(stem.length));
+});
 /** "I wrote to Anna on Christmas", but "at New Year". */
 const onDay = (name: string) => `${name === 'New Year' ? 'at' : 'on'} ${name}`;
 /** What a day is called after «за» and «на»: «Пасху», «мой день рождения». */
@@ -1291,7 +1297,7 @@ export function aboutDayToCome(question: string, life: LeadLife, marks: Marks, n
   if ((mine || someone) && !born) {
     if (whoElse(said.replace(UNTIL, ' ').replace(WEEK_BY, ' ').replace(MINE, ' ').replace(BIRTHDAY, ' '), someone, () => null, COMING) !== '') return null;
     const them = someone && callThem(life, [someone])[0];
-    return { kind: 'unknown', why: russian ? (them ? `Дня рождения (${ru.personRu(them)}) нет в моих данных.` : 'Моего дня рождения нет в моих данных.') : `${them ? `${them}'s` : 'My own'} birthday isn't in my data.`, rest: [], sure: true, birthdayOf: someone ?? 'me' };
+    return { kind: 'unknown', why: russian ? (them ? ru.noBirthday(them) : 'Моего дня рождения нет в моих данных.') : `${them ? `${them}'s` : 'My own'} birthday isn't in my data.`, rest: [], sure: true, birthdayOf: someone ?? 'me' };
   }
   const calendar = asked && (daysUntil(said, asked, someone, life.today, russian) ?? dateOf(said, asked, someone, life.today, russian));
   // a calendar knows it, not my data, unless it is somebody's birthday

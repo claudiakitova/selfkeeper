@@ -102,7 +102,7 @@ export function aboutBirthday(question: string, life: LeadLife, marks: Marks, na
   const whose = name === 'me' ? 'My' : `${short}'s`;
   if (!date) {
     if (name === 'me') return kind !== 'who' ? null : { kind: 'unknown', why: russian ? 'Моего дня рождения нет в моих данных.' : "My own birthday isn't in my data.", rest: [], sure: true, birthdayOf: 'me' };
-    return { kind: 'unknown', why: russian ? `Дня рождения (${ru.personRu(short)}) нет в моих данных.` : `${whose} birthday isn't in my data.`, rest: [], sure: true };
+    return { kind: 'unknown', why: russian ? ru.noBirthday(short) : `${whose} birthday isn't in my data.`, rest: [], sure: true };
   }
   const hide = careHidden(marks, question, life.today) as ((entry: Entry) => boolean) | null;
   const { times } = timesIn(question, life.today);

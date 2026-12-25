@@ -36,6 +36,20 @@ test('a family word is still put into cases', async () => {
   ]);
 });
 
+test('whose birthday is missing is said by the name, in every case it is asked in', async () => {
+  const missing = (name: string) => `? ${name}: дня рождения нет в моих данных.`;
+  await each(small(MADE), [
+    ['сколько дней до дня рождения светы', missing('Света')],
+    ['через сколько день рождения светы никитиной', missing('Света')],
+    ['через сколько день рождения кати', missing('Катя')],
+    ['поздравила ли я свету с днём рождения', missing('Света')],
+    ['сколько дней до дня рождения мамы', '? Дня рождения мамы нет в моих данных.'],
+    ['сколько дней до отпуска светы', '? Впереди такой даты здесь нет.'], // her name is no reason to speak of her birthday
+    ['сколько дней до дня рождения свиты', '? Впереди такой даты здесь нет.'], // nobody here has that name
+  ]);
+  await each(irene(), [['Сколько дней до дня рождения Лео?', '? Дня рождения Leo нет в моих данных.'], ['Сколько дней до дня рождения дедушки?', /^Осталось \d+ д/u]]);
+});
+
 test('no question gets a name in the nominative after a preposition', async () => {
   const ask = small(MADE);
   const wrong = /(?<!\p{L})(?:от|с|со|к|ко|о|об|про|у|для|без|из|за) (?:Света|Катя)(?!\p{L})/u;

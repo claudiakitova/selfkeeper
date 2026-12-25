@@ -986,6 +986,8 @@ export function personRu(name: string, kase: 0 | 1 | 2 = 0): string {
 /** Whether a name can stand in any case of a Russian sentence (words.py: declines): a family word, whose cases are
  * known, or a name in Latin letters, which has none. «Игорь Петров» can't, so the sentence is turned to need no case. */
 export const declines = (name: string) => Boolean(familyRu(name)) || !CYRILLIC.test(name);
+/** Whose birthday isn't in my data: «Дня рождения Leo нет в моих данных.», «Катя: дня рождения нет в моих данных.». */
+export const noBirthday = (name: string) => (declines(name) ? `Дня рождения ${personRu(name, 1)} нет в моих данных.` : `${name}: дня рождения нет в моих данных.`);
 
 /** An English place name, lowercased → its Russian name: "tokyo" → "Токио". */
 const RUSSIAN_PLACE = (() => {
