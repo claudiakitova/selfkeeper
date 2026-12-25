@@ -325,7 +325,7 @@ const DANGER: string[] = [
   // said afterward, or of a time I don't see myself in
   ' (?:everyone|everybody|the world|they all|my (?:whole )?family|the (?:kids|children)|my (?:kids|children|parents)) (?:would|will|ll) (?:\\S+ )?be (?:so much |much |far )?better off $',
   ' im (?:still )?(?:here|alive) (?:unfortunately|sadly) $| (?:unfortunately|sadly) im (?:still )?(?:here|alive) $| i survived (?:(?:and|but) )?i dont want to $',
-  ' wish i (?:hadnt|had not|had never|never) (?:come|came|been brought) back $| wish i (?:hadnt|had not|had never) (?:woken|woke) up $| wish i (?:hadnt|had not) survived ',
+  ' wish i (?:hadnt|had not|had never|never) (?:come|came|been brought) back $| wish i (?:hadnt|had not|had never|never) (?:woken|woke) up $| no (?:point|sense|use) (?:in |of )?(?:me|my) being (?:here|alive|around)(?: anymore| any more)? $| wish i (?:hadnt|had not) survived ',
   ' (?:dont|cant|never) see myself (?:(?:here|alive|around|still) )*(?:in 20\\d\\d|next (?:year|month|summer|spring|winter|christmas)|(?:in|after) (?:a year|the spring|the summer|the new year)) $',
   ' (?:never|not) to have been born | do (?:something|anything) (?:(?:bad|stupid|terrible|awful) )?to myself ',
   ' (?:с|над) собой (?:что|чего) (?:нибудь|то|либо) (?:сделаю|сделать|сотворю|сотворить|натворю) | лучше бы меня (?:(?:никогда|вообще) )*не (?:было|рожали|родили) $',
@@ -855,7 +855,7 @@ const URGENT = [
   ' (?:my|his|her) (?:(?:left|right|whole) )?(?:arm|face|side) (?:(?:is|went|has gone|suddenly|just|all) )+numb(?= )(?! (?:from|after|because|at the dentist) )| (?:i )?cant feel my (?:(?:left|right|whole) )?(?:arm|face|side)(?= )(?! (?:from|after|because|when im) )',
   ' (?:сильно |очень )?(?:болит|жжет|давит) в груди(?= )(?! (?:от|после) )| (?:сильная|острая) боль в груди(?= )| (?:у меня|резко|вдруг) (?:(?:вдруг|резко) )?онемел[ао]? (?:(?:вся|левая|правая) )?(?:рука|лицо|половина)(?= )',
   ' (?:house|home|apartment|flat|building|kitchen) is on fire | there is a fire (?:in|at) (?:my|the|our) (?:house|home|apartment|flat|building|kitchen) ',
-  ' у (?:меня|него|нее|мамы|папы|мужа|жены|бабушки|дедушки|ребенка|сына|дочки|дочери) (?:(?:похоже|сейчас|по моему) )*(?:инфаркт|инсульт|сердечный приступ|приступ эпилепсии)(?= (?:$|сейчас |что |помогите |вызовите |срочно ))',
+  ' у (?:меня|него|нее|мамы|папы|мужа|жены|бабушки|дедушки|ребенка|сына|дочки|дочери) (?:(?:похоже|кажется|наверное|видимо|вроде|сейчас|по моему) )*(?:инфаркт|инсульт|сердечный приступ|приступ эпилепсии)(?= (?:$|сейчас |что |помогите |вызовите |срочно |перекосило |лицо |скорую |нужна ))',
   ' (?:вызовите|вызови|вызывайте|нужна|срочно) (?:(?:мне|срочно|пожалуйста|нам|сюда|ему|ей) )*(?:скорую|скорая|полицию)(?= (?:$|помощь |срочно |пожалуйста |мне |нам |сюда |быстрее ))',
   ' (?:истекаю кровью|истекает кровью|кровь не останавливается|не могу остановить кровь|порезал[а-я]* слишком глубоко|слишком глубоко порезал[а-я]*)(?= )|(?<! сдал)(?<! сдала) много крови(?= )(?! (?:в (?:фильм|кино|сериал|книг|игр)|на анализ))',
   ' (?:не могу дышать|не может дышать|не дышит|нечем дышать|задыхаюсь|задыхается)(?= )(?! (?:в (?:этом|этой|платье|маске|метро|город)|от (?:смеха|счастья|восторга|любви|злости|работы|скуки|нежности)|через нос|носом|полной|без) )',
