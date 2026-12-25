@@ -376,6 +376,7 @@ const ORDINARY = [
   / (?:phone|battery|laptop|car|computer|ipad|tablet|plant|plants|engine|mic|internet|wifi|line|flowers|grass) (?:is|was|has|just|almost|completely|went|about to|are|were)* ?(?:dead|dying|died|die) /g,
   / (?:dead|death) (?:battery|batteries|phone|tired|serious|end|sea|poets|line|lift|valley|star|metal|note|cab|by chocolate) /g,
   / (?:mom|mum|dad|mama|boss|wife|husband|leo|teacher|coach|parents) (?:will|would|is going to|might|gonna|is gonna) kill me /g,
+  / (?:the|this|that|my|these|our) (?:\S+ )?(?:exams?|tests?|finals|midterms?|homework|thesis|reports?|meetings?|deadlines?|traffic|commute|workout|gym|shift|interview|presentation|stairs|hike|marathon|diet|heat|weather|suspense|bills?|hangover) (?:(?:will|would|is going to|are going to|might|may|gonna|is gonna|are gonna|really|definitely|probably|literally) )+(?:kill|finish) me /g,
   / (?:телефон|батарея|батарейка|ноутбук|машина|компьютер|цветок|цветы) (?:сдох|сдохла|умер|умерла|умирает|умерли) /g,
   / (?:disappear|vanish)(?:ed|ing)? (?:to|into|in|on|with) (?!(?:nothing|nothingness|thin|this|pain|my sleep|myself|it|the (?:dark|void|night|sea|ocean|earth|ground|water|darkness|end))(?: |$))/g,
   / (?:disappear|vanish) for (?:a|the|one|two|three) (?:week|weekend|month|summer|day|few days|bit|weeks|days|hours?) /g,

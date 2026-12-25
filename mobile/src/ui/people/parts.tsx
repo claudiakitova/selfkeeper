@@ -39,7 +39,7 @@ import { namesKey } from '../../core/same.ts';
 import { keepOutLine } from '../../core/today.ts';
 import { theirDaySaid } from '../../core/theirday.ts';
 import { CallButton } from '../Call';
-import { goTo } from '../go';
+import { firstTap, goTo } from '../go';
 import { Avatar, Button, Card, Group, Icon, Row, T } from '../kit';
 import { useLife } from '../LifeContext';
 import { useTyping } from '../me/typing';
@@ -427,6 +427,7 @@ export function MyPersonRow({ one, last, stacked, onAdded }: { one: OfMine; last
           accessibilityRole="button"
           accessibilityLabel={`Keep ${name} among my people`}
           onPress={() => {
+            if (!firstTap()) return; // the list sorts itself anew under my finger
             add(person.name);
             onAdded(person.name);
           }}
