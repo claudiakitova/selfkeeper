@@ -282,7 +282,7 @@ export function howLong(from: string, to: string, unit: Unit, russian: boolean):
 }
 
 /** "March 9, 2024", "June 2024"; «9 марта 2024», «июнь 2024» with its case by `ru_`. */
-function full(day: string, russian: boolean, of = false): string {
+export function full(day: string, russian: boolean, of = false): string {
   if (day.length === 4) return day;
   const month = Number(day.slice(5, 7)) - 1;
   if (day.length === 10) return russian ? `${Number(day.slice(8))} ${ru.OF_MONTHS[month]} ${day.slice(0, 4)}` : `${MONTH_NAMES[month]} ${Number(day.slice(8))}, ${day.slice(0, 4)}`;
@@ -290,7 +290,7 @@ function full(day: string, russian: boolean, of = false): string {
 }
 
 /** The day so many days, weeks, months or years after one. */
-function later(from: string, n: number, unit: Unit): string {
+export function later(from: string, n: number, unit: Unit): string {
   if (unit === 'day' || unit === 'week' || unit === null) return addDays(from, n * (unit === 'week' ? 7 : 1));
   const months = Number(from.slice(0, 4)) * 12 + Number(from.slice(5, 7)) - 1 + n * (unit === 'year' ? 12 : 1);
   const [year, month] = [Math.floor(months / 12), (months % 12) + 1];

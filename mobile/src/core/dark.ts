@@ -227,8 +227,9 @@ export function whoIsHe(question: string): Reply | null {
   return why ? { kind: 'unknown', why, rest: [], sure: true } : null;
 }
 
-/** Why a question has no answer when it's about "he", or about "my husband" and nothing here says who that is. Null for any other. */
-export function unnamed(question: string, mine: Mine = {}): string | null {
+/** Why a question has no answer when it's about "he", or about "my husband" and nothing here says who that is. Null for any other. `named`:
+ * the question names somebody too, and then "she" is that one: "Did Mom say when she arrives?". */
+export function unnamed(question: string, mine: Mine = {}, named = false): string | null {
   const russian = ru.isCyrillic(question);
   const [one] = rolesAsked(question, mine);
   if (one && (!russian || NAMED_RU[one.role])) {
@@ -237,6 +238,6 @@ export function unnamed(question: string, mine: Mine = {}): string | null {
     return russian ? `Здесь не сказано, кто ${NAMED_RU[one.role]}. Это можно указать на странице человека.` : `I haven’t said who my ${one.role} is. I can say it on that person’s page.`;
   }
   const he = (russian ? HE_RU : HE).exec(question);
-  if (!he) return null;
+  if (!he || named) return null;
   return russian ? `Здесь не видно, кто ${he[1] ? '«он»' : '«она»'}. С именем ответ может найтись.` : `Nothing here says who “${he[1] ? 'he' : 'she'}” is. With a name there may be an answer.`;
 }
