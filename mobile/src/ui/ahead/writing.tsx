@@ -7,8 +7,8 @@
 import { Children, useCallback, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { apartIn, awayIn, inDanger, nextDay, partsOf, weekday, type Apart, type Part } from '../../core/ahead-me.ts';
-import { hurtBy, urgent } from '../../core/danger.ts';
+import { apartIn, awayIn, inDanger, inHurt, nextDay, partsOf, weekday, type Apart, type Field, type Part } from '../../core/ahead-me.ts';
+import { urgent } from '../../core/danger.ts';
 import { addDays } from '../../core/dates.ts';
 import { mineKey, type KindOfMine } from '../../core/mine.ts';
 import { MONTH_CHOICES } from '../../core/when.ts';
@@ -68,7 +68,7 @@ export function Write({
   children,
 }: {
   typing: string;
-  field: 'dread' | 'wish' | 'other';
+  field: Field;
   label: string;
   placeholder: string;
   saved?: string;
@@ -126,7 +126,7 @@ export function Write({
       />
       {help ? (
         <>
-          <Help lang={langOf(words)} hurt={hurtBy(words)} now={urgent(words)} />
+          <Help lang={langOf(words)} hurt={inHurt(words, field)} now={urgent(words)} />
           <Button title={anyway} kind="quiet" onPress={() => keep(true)} />
         </>
       ) : (

@@ -9,6 +9,7 @@
 // Phone-only.
 
 import { dateIn, dayAhead, type Apart, type Part } from './ahead-me.ts';
+import { everyday } from './everyday.ts';
 import { fine } from './coming.ts';
 import { addDays, dayNumber, MONTH_NAMES } from './dates.ts';
 import { mineKey, thingsOf, type Mine } from './mine.ts';
@@ -41,6 +42,8 @@ export type Chore = {
   /** the day I took it off my list */
   gone: string | null;
   apart: boolean;
+  /** Me may name it: a plain everyday errand (core/everyday.ts), nothing hard, nobody I keep out */
+  plain: boolean;
   /** kept after the ways to get help had come first */
   risky: boolean;
 };
@@ -56,6 +59,7 @@ export function chores(mine: Mine, waiting: readonly WaitingReminder[], today: s
   const there = new Map(waiting.map((one) => [one.id, one]));
   const quiet = (text: string) => !mayMention(mine, text) || namesGone(mine, text);
   const all: Chore[] = [];
+  const put = (one: Omit<Chore, 'plain'>) => all.push({ ...one, plain: !one.apart && everyday(one.text) && fine(mine, one.text) });
   const typed = new Set<string>();
   for (const { id, parts } of thingsOf(mine, 'chore')) {
     const reminder = parts.from === 'reminders';
@@ -66,12 +70,12 @@ export function chores(mine: Mine, waiting: readonly WaitingReminder[], today: s
     const running = done ? null : number(parts.running);
     if (reminder && ((!there.has(id) && !done && running === null) || quiet(text))) continue;
     if (!reminder && !done && !parts.gone) typed.add(casefold(squash(text)));
-    all.push({ id, text, on, reminder, running, spent: number(parts.spent) ?? 0, minutes: number(parts.minutes), done, back: day(parts.back), gone: day(parts.gone), apart: parts.apart !== undefined || apart(text, on), risky: parts.apart !== undefined });
+    put({ id, text, on, reminder, running, spent: number(parts.spent) ?? 0, minutes: number(parts.minutes), done, back: day(parts.back), gone: day(parts.gone), apart: parts.apart !== undefined || apart(text, on), risky: parts.apart !== undefined });
   }
   const had = new Set(all.map(({ id }) => id));
   for (const { id, title, since } of waiting) {
     if (had.has(id) || typed.has(casefold(title)) || quiet(title)) continue;
-    all.push({ id, text: title, on: since, reminder: true, running: null, spent: 0, minutes: null, done: null, back: null, gone: null, apart: apart(title, since), risky: false });
+    put({ id, text: title, on: since, reminder: true, running: null, spent: 0, minutes: null, done: null, back: null, gone: null, apart: apart(title, since), risky: false });
   }
   return all.sort((a, b) => (a.on < b.on ? -1 : a.on > b.on ? 1 : 0));
 }
@@ -169,13 +173,14 @@ export const underAnHourWords = ({ yes, all }: Often): string => `Of ${all} chor
 
 // ---------- on Me ----------
 
-/** What Me may bring up by itself: nothing hard, nobody I keep out, and a reminder only when it has waited a month. */
-const may = (one: Chore, mine: Mine, today: string) => !one.apart && one.running === null && fine(mine, one.text) && (one.back ? one.back <= today : dayNumber(today) - dayNumber(one.on) >= (one.reminder ? LONG : 1));
+/** What Me may bring up by itself: a plain errand, and a reminder only when it has waited a month. Anything else I wrote stays on
+ * the page and is never "one thing for today": nobody can tell from a line whether it is about a cat or about not being here. */
+const may = (one: Chore, today: string) => one.plain && one.running === null && (one.back ? one.back <= today : dayNumber(today) - dayNumber(one.on) >= (one.reminder ? LONG : 1));
 
 /** The chores Me's one card can show, at most two a day so that a long list doesn't push out the rest: what came back today, then
  * others in turn. */
-export function choreThings(all: Chore[], mine: Mine, today: string): OneThing[] {
-  const some = openChores(all, today).filter((one) => may(one, mine, today));
+export function choreThings(all: Chore[], today: string): OneThing[] {
+  const some = openChores(all, today).filter((one) => may(one, today));
   const back = some.filter((one) => one.back === today);
   const rest = some.filter((one) => one.back !== today);
   const from = rest.length ? dayNumber(today) % rest.length : 0;

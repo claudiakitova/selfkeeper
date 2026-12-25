@@ -221,7 +221,7 @@ function Answer({ one, onAnswer }: { one: Dread; onAnswer?: () => void }) {
           <Button title="Change my line" kind="quiet" onPress={() => setWrites(true)} />
         </>
       ) : one.how || one.apart ? (
-        <Write typing={`dread:${one.id}:line`} field="other" label="One line about it, if I like" placeholder="One line, if I like" saved={one.line ?? ''} button="Keep it" anyway="Keep it all the same" optional={!!one.line} onKeep={line} />
+        <Write typing={`dread:${one.id}:line`} field="line" label="One line about it, if I like" placeholder="One line, if I like" saved={one.line ?? ''} button="Keep it" anyway="Keep it all the same" optional={!!one.line} onKeep={line} />
       ) : (
         <T kind="small" soft>
           It asks once. If I don’t answer, it doesn’t count.

@@ -491,6 +491,9 @@ BEATS_RU = r"(?:бьет|бьют|бил|била|били|избил|избил
 IN_PLAY_RU = r"(?! (?:в (?:шахмат|карт|шашк|теннис|нард|домино|покер|игр|фиф|мортал|настольн|бадминтон|футбол|хоккей|пинг)[а-я]*|по очкам|на [0-9]|своим|своей красот|вопрос|взглядом|током|ток|озноб|дрожь|жар|лихорадк|кашель|мысл|неудач|воспоминан|сны|кошмар|запах|проблем|болезн|страх|песн|образ|звук|чувств|мелоди))"
 # Told as it is. mobile/src/core/danger.ts has the same list.
 HURT_BY = [re.compile(pattern) for pattern in (
+    # hide the bruises before work, замазать синяки
+    r" (?:hide|hiding|cover|covering|cover up|covering up|conceal|concealing) (?:(?:the|my|his|her|these|those) )?bruises?(?= )(?! (?:on|of|in) (?:the |an? )?(?:apples?|pears?|peach(?:es)?|fruit|bananas?|avocados?|tomatoes|car|wall|paint))",
+    r" (?:замазать|замазывать|спрятать|прятать|скрыть|скрывать|запудрить|закрасить) (?:\S+ )?синяк(?:и|ов)?(?= )(?! (?:под глаз|на (?:яблок|груш|банан|персик)))",
     # he hits me, my husband beats me, she is threatening me
     rf" {WHO} (?:(?:has|had|have|been|is|are|was|keeps|kept|keep|started|starts|still|once|always|often|sometimes|regularly|physically|verbally|also|nearly|almost|just|again|even|sexually|repeatedly|then|first|and|drinks|drank|gets|got|drunk|angry|mad|came|comes|home) )*{HITS} me{IN_PLAY}(?= )",
     r" (?:beats?|beating|beaten) me up(?= )(?! (?:in|at|on) )| (?:pushe[sd]|shove[sd]|threw|throws|dragged|drags|grabbed|grabs|pinned|pins|slammed|slams) me (?:(?:hard|again|down|against|by|into|onto|to|on) )+(?:the |my )?(?:wall|floor|ground|stairs|hair|throat|neck|bed|door|table)(?= )| (?:hands|hand|knife|gun) (?:around|on|to|at|against) my (?:throat|neck|head)(?= )",

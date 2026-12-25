@@ -33,7 +33,7 @@ type Has = { dreads: Dread[]; moves: Move[]; chores: Chore[]; /** what waits for
 /** The one card, or null. What I dreaded doesn't stand here in my words: whoever sits next to me sees this page too. */
 export function meCard({ dreads, moves, chores, things, mine, today }: Has, skipped = 0): MeCard | null {
   const clock = runningChore(chores);
-  if (clock && !clock.apart && fine(mine, clock.text)) return { label: 'The clock is running', title: clock.text, detail: '', button: 'Open it', to: '/waiting', params: { id: clock.id } };
+  if (clock?.plain) return { label: 'The clock is running', title: clock.text, detail: '', button: 'Open it', to: '/waiting', params: { id: clock.id } };
   if (inCare(mine, today)) return null;
   const dread = askedToday(dreads, today);
   if (dread) {
@@ -52,7 +52,7 @@ export function meCard({ dreads, moves, chores, things, mine, today }: Has, skip
     return { label: 'A year has passed', title: 'Do I expect to move?', detail: `${saidWords(move, today)}.`, button: 'Say how it went', to: '/move', ...(move.asked === null ? { asks: { kind: 'move', id: move.id } } : {}) };
   }
   if (!things) return null; // a moment later, so that the card doesn't change under my finger
-  const all = [...things, ...choreThings(chores, mine, today)];
+  const all = [...things, ...choreThings(chores, today)];
   const thing = todaysThing(all, today, skipped);
   return thing ? { label: 'One thing for today', title: thing.title, detail: thing.detail, button: thing.button, to: thing.to, params: thing.params, more: all.length > 1 } : null;
 }

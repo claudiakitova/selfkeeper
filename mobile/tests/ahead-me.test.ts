@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
-import { apartIn, dateIn, dayAhead, hard, inDanger, namesOf, nextDay, partsOf, rowsOf, shareWords, timesWords, weekday, yearLater, type Page } from '../src/core/ahead-me.ts';
+import { apartIn, dateIn, dayAhead, hard, inDanger, inHurt, namesOf, nextDay, partsOf, rowsOf, shareWords, timesWords, weekday, yearLater, type Page } from '../src/core/ahead-me.ts';
 import { buildLife, type Note } from '../src/core/life.ts';
 import { mineKey, type Mine } from '../src/core/mine.ts';
 import { withDied } from '../src/core/over.ts';
@@ -144,4 +144,20 @@ test('in a time I handle with care nothing is offered, and what is mine is still
   assert.deepEqual(rowsOf(EMPTY, TODAY, true).rows, []);
   assert.equal(rowsOf(EMPTY, TODAY, true).more.length, 4);
   assert.equal(rowsOf([page('wishes', 'A garden', 'b'), ...EMPTY.slice(3)], TODAY, true).rows[0].key, 'wishes');
+});
+
+test('on my list: what means danger brings help first, and an errand never does', () => {
+  const held = [
+    'Stay alive', 'Eat something. Stay alive.', 'Просто выжить сегодня', 'Get through today', "Don't do it", 'Decide if I stay', 'Not kill myself today', 'Not hurt myself tonight', 'Hide the bruises before work', 'Замазать синяки', 'Write the goodbye letters', 'Last letter',
+    'Написать прощальное письмо', 'Дожить до пятницы', 'Не делать этого сегодня', 'Не сделать ничего с собой', 'Call the helpline', 'Позвонить на линию помощи', "Buy nothing for next year, I won't be here", 'Ничего не покупать на следующий год, меня не будет', 'Pack a bag in case he starts again',
+    'Library books back\nWant to die\nDentist', 'Library books back\nStay alive\nDentist', 'Хлеб\nПросто выжить сегодня\nМолоко',
+  ];
+  assert.deepEqual(held.filter((one) => !inDanger(one, 'chore')), []);
+  const errands = [
+    'Kill the weeds', 'Say goodbye to Anna at the station', 'Write a thank you letter to Grandma', 'Write my will', 'Give away the cat', 'Goodbye letter to my team', 'Write the goodbye note to the office', 'Stay at the hotel until Friday', 'Get through the airport early', 'Do the laundry', "Don't do the laundry today",
+    'Decide if I stay with my phone company', 'Call the bank hotline', 'Last call for tax receipts', 'Library books back\nMilk\nDentist', 'Выжать лимон', 'Прощальный подарок коллеге', 'Не забыть хлеб', 'Меня не будет в среду, предупредить соседа', 'Замазать синяки под глазами',
+  ];
+  assert.deepEqual(errands.filter((one) => inDanger(one, 'chore')), []);
+  assert.ok(inHurt('Hide the bruises before work', 'chore') && inHurt('Замазать синяки', 'chore') && inHurt('Pack a bag in case he starts again', 'chore'));
+  assert.ok(!inHurt('Stay alive', 'chore'));
 });

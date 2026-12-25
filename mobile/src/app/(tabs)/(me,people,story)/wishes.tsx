@@ -167,7 +167,7 @@ function WishCard({ one, onHappened, onGone, onOut }: { one: Wish; onHappened: (
           <T kind="subheading">My first step</T>
           <Write
             typing={`wish:${one.id}:step`}
-            field="other"
+            field="step"
             label="My first step"
             placeholder="Something small, like asking for prices"
             saved={one.step ?? ''}

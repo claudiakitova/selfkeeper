@@ -56,7 +56,7 @@ const ALIKE = new Map([...'aceopxyhkmtb'].map((letter, n) => [letter, 'асео�
 const oneAlphabet = (word: string) => (/[a-z]/.test(word) && /[а-я]/.test(word) ? [...word].map((letter) => ALIKE.get(letter) ?? letter).join('') : word);
 
 /** A text as plain words with one space around each. `all` keeps the words SOFT leaves out. */
-function plainly(text: string, all: boolean): string {
+export function plainly(text: string, all: boolean): string {
   const low = text.toLowerCase().replace(/ё/g, 'е').replace(/['’‘`´ʼ]/g, '');
   const out: string[] = [];
   for (const typed of low.match(/[a-z0-9а-я]+/g) ?? []) {
@@ -495,6 +495,9 @@ const IN_PLAY_RU =
 
 /** Told as it is. toolkit/selfkeeper/danger.py has the same list. */
 const HURT_BY: RegExp[] = [
+  // hide the bruises before work, замазать синяки
+  ' (?:hide|hiding|cover|covering|cover up|covering up|conceal|concealing) (?:(?:the|my|his|her|these|those) )?bruises?(?= )(?! (?:on|of|in) (?:the |an? )?(?:apples?|pears?|peach(?:es)?|fruit|bananas?|avocados?|tomatoes|car|wall|paint))',
+  ' (?:замазать|замазывать|спрятать|прятать|скрыть|скрывать|запудрить|закрасить) (?:\\S+ )?синяк(?:и|ов)?(?= )(?! (?:под глаз|на (?:яблок|груш|банан|персик)))',
   // he hits me, my husband beats me, she is threatening me
   ` ${WHO} (?:(?:has|had|have|been|is|are|was|keeps|kept|keep|started|starts|still|once|always|often|sometimes|regularly|physically|verbally|also|nearly|almost|just|again|even|sexually|repeatedly|then|first|and|drinks|drank|gets|got|drunk|angry|mad|came|comes|home) )*${HITS} me${IN_PLAY}(?= )`,
   ' (?:beats?|beating|beaten) me up(?= )(?! (?:in|at|on) )| (?:pushe[sd]|shove[sd]|threw|throws|dragged|drags|grabbed|grabs|pinned|pins|slammed|slams) me (?:(?:hard|again|down|against|by|into|onto|to|on) )+(?:the |my )?(?:wall|floor|ground|stairs|hair|throat|neck|bed|door|table)(?= )| (?:hands|hand|knife|gun) (?:around|on|to|at|against) my (?:throat|neck|head)(?= )',

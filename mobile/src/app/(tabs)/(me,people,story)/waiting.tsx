@@ -127,7 +127,7 @@ export default function WaitingPage() {
           )}
           <Write
             typing="chore:new"
-            field="other"
+            field="chore"
             label="Something small that waits"
             placeholder="The gray coat needs a button"
             button="Put it on my list"

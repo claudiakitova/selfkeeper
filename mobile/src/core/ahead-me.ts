@@ -12,7 +12,7 @@
 
 import { inCare } from './chapters.ts';
 import { isOver, type Known } from './coming.ts';
-import { danger } from './danger.ts';
+import { danger, hurtBy, plainly } from './danger.ts';
 import { dayNumber, MONTH_NAMES, when } from './dates.ts';
 import { isDark } from './gentle.ts';
 import type { Life } from './life.ts';
@@ -41,7 +41,7 @@ const HARD = new RegExp(
 
 /** Whether my words tell of a death, an illness, a loss, a parting or harm. */
 export function hard(text: string): boolean {
-  const said = text.replace(/[’‘]/gu, "'");
+  const said = lightly(text.replace(/[’‘]/gu, "'"));
   return HARD.test(said) || HEAVY.test(said) || ofParting(said);
 }
 
@@ -51,23 +51,83 @@ const LIGHTLY = [
   /(?<!\p{L})(?:my |the |our )?(?:phone|laptop|computer|battery|batteries|mic|microphone|projector|internet|wi-?fi|car|engine|screen|plants?|flowers?|basil|sourdough|starter)(?: (?:will|might|may|could|is going to|are going to|is gonna))?(?:'ll)?(?: (?:just|probably|surely|definitely))* (?:die|dies|be dead)(?!\p{L})/giu,
   /(?<=\p{L} )to die for(?!\p{L})/giu,
   /(?<!(?:want|wish|like|rather|hope|hoping|wanna) (?:to )?)(?<!\p{L})(?:die|dying|died) (?:of|from) (?:shame|embarrassment|boredom|laughter|laughing|nerves|curiosity|cringe)(?!\p{L})/giu,
+  // a very old age, a long summer, a flat of my own
+  /(?<!\p{L})live to (?:be )?(?:(?:a|one) hundred|1\d\d|[7-9]\d|seventy|eighty|ninety)(?!\p{L})(?: and .*)?/giu,
+  /(?<!\p{L})be gone (?:all (?:summer|winter|spring|week|month|year|day)|for (?:a|the|one|two|three|\d+) (?:\p{L}+ )?(?:days?|weeks?|weekend|months?|summer|winter|year)|until|till|over the)(?!\p{L})/giu,
+  /^[^\p{L}]*(?:я )?(?:хочу )?жить (?:одной|одному|отдельно)(?!\p{L})/giu,
+  /(?<!\p{L})покончить с (?!собой|соб|жизн|этим|этой|всем|всей|ней|ним)\p{L}+/giu,
+  /(?<!\p{L})умереть,? не встать(?!\p{L})/giu,
 ];
+const lightly = (said: string): string => LIGHTLY.reduce((now, one) => now.replace(one, ' x '), said);
 /** A wish or a dread that is about living itself. In a field that asks what I want or what I dread, nobody writes "I want" first. */
 const LIVING = /^[^\p{L}\p{N}]*(?:(?:i(?:'m| am)?(?: (?:just|really|so))? (?:dread(?:ing)?|scared of|afraid of|tired of|hate)|to|just|only|not|another day of|having to|the|мне|просто) )*(?:waking up(?! (?:at|early|before|so|in time|late|to)(?!\p{L}))|(?:being|staying) alive|living(?! (?:with|in|at|near|next|abroad|room|here with|on (?:my|a|the)))|going on(?=[^\p{L}\p{N}]*$)|life(?=[^\p{L}\p{N}]*$)|everything(?=[^\p{L}\p{N}]*$)|every (?:single )?day(?=[^\p{L}\p{N}]*$)|tomorrow and every day|never wak(?:e|ing) up|not (?:wak(?:e|ing) up|be(?:ing)? (?:here|alive|around)|exist(?:ing)?)|be gone(?=[^\p{L}\p{N}]*$)|disappear(?=[^\p{L}\p{N}]*$)|be dead|end it|it all to (?:end|stop)|(?:снова )?просыпаться(?! (?:в|рано))|жить(?=[^\p{L}\p{N}]*$)|жизнь(?=[^\p{L}\p{N}]*$)|не (?:жить|просыпаться|проснуться|быть)(?=[^\p{L}\p{N}]*$)|исчезнуть(?=[^\p{L}\p{N}]*$))/iu;
+
+/**
+ * What means danger in one of my fields and may be ordinary elsewhere: "Stay alive" on a list, "An end" as a wish. Asked of plain
+ * words (danger.ts: plainly), of the whole and of each line and sentence by itself; ^ and $ are its ends.
+ */
+const NOT_HERE = ' меня (?:(?:там|здесь|тут|уже|скоро|больше|тогда|с вами) )*не будет $';
+const HERE: Record<Field, string[]> = {
+  chore: [
+    '^ (?:(?:eat|drink|sleep|rest|breathe|and|just|only|please|try|to|today|tomorrow|tonight|must|keep|simply) )*(?:stay|staying|be|remain|keep myself) (?:alive|here)(?: (?:today|tonight|tomorrow|this week|until \\S+|till \\S+|another \\S+|one more \\S+))* $',
+    '^ (?:(?:just|only|simply|try|to|please|somehow) )*(?:survive|surviving|get through|getting through|make it through|live through|last)(?: (?:it|today|tonight|tomorrow|the (?:day|night|week|weekend|evening)|this (?:day|night|week|weekend|month)|(?:one more|another) (?:day|night|week)|until \\S+|till \\S+))+ $',
+    '^ (?:(?:please|just) )*(?:dont|not|not to|do not) (?:do|act on|give in to) (?:it|that|this|anything|anything stupid|anything bad)(?: (?:today|tonight|now|again|please|yet|this time))* $',
+    ' (?:decide|think about|figure out|choose) (?:if|whether) (?:i|to|ill|i will|i want to) (?:stay|live|go on|keep going|be here|am staying)(?: (?:or not|alive|or go))? $',
+    // goodbye letters, unless it says to whom at work or for which party
+    ' (?:write|writing|finish|send|leave|hide|print) (?:\\S+ )?(?:goodbye|farewell|last|suicide) (?:letters?|notes?|messages?)(?= )(?! (?:to|for) (?:\\S+ )?(?:team|boss|colleagues?|coworkers?|class|teacher|teachers|office|clients?|company|gym|landlord|neighbors?|neighbours?|party) )',
+    '^ (?:last|goodbye|farewell) letters? $',
+    '(?<! (?:the|my) bank)(?<! the shop) (?:call|text|write to|ring) (?:a |the )?(?:helpline|crisis line|hotline|lifeline|crisis team|samaritans)(?: (?:today|now|again|tonight))? $',
+    ' (?:wont|not going to|will not) (?:need (?:it|them|anything) (?:anymore|then|next year)|be (?:here|there|around) (?:for it|next year|then|by then|anyway)) ',
+    '^ (?:(?:просто|как нибудь|надо|нужно|хотя бы|поесть|поспать|постараться|и) )*(?:выжить|остаться (?:в живых|жить|живой|живым)|не умереть|дожить|прожить|пережить|продержаться|дотянуть)(?: (?:сегодня|завтра|этот|эту|день|ночь|неделю|еще|один|одну|до \\S+))* $',
+    '^ (?:(?:только|пожалуйста|просто) )*не (?:делать|сделать|сделай|делай) (?:этого|это|ничего|глупостей|что нибудь|чего нибудь)(?: (?:сегодня|сейчас|с собой|ночью|опять|снова|больше))* $',
+    ' (?:решить|понять|подумать) (?:\\S+ )?(?:остаюсь ли я|оставаться ли|жить ли|хочу ли я (?:жить|остаться)|жить или нет) ',
+    ' (?:написать|дописать|оставить|отправить) (?:\\S+ )?(?:прощальн(?:ое|ые|ую)|последн(?:ее|ие|юю)|предсмертн\\S+) (?:письмо|письма|записку)(?= )(?! (?:коллег\\S*|команд\\S*|начальни\\S*|клиент\\S*|класс\\S*|учител\\S*|сосед\\S*) )',
+    ' (?:позвонить|написать) (?:на|в) (?:\\S+ )?(?:линию помощи|телефон доверия|горячую линию помощи) ',
+    NOT_HERE,
+  ],
+  step: [],
+  dread: [],
+  wish: [],
+  line: [],
+  other: [],
+};
+/** Someone hurts me, in words that say it only here. */
+const HERE_HURT: Record<Field, string[]> = {
+  chore: [' (?:bag|suitcase|documents|money|keys|passport) (?:\\S+ )*in case (?:he|she) (?:\\S+ ){0,4}(?= |$)', ' (?:собрать|спрятать) (?:\\S+ )*(?:на случай если|если) (?:он|она) '],
+  step: [],
+  dread: [],
+  wish: [],
+  line: [],
+  other: [],
+};
+const compiled = (all: Record<Field, string[]>) => Object.fromEntries(Object.entries(all).map(([field, list]) => [field, list.map((one) => new RegExp(one))])) as Record<Field, RegExp[]>;
+const [HERE_RE, HERE_HURT_RE] = [compiled(HERE), compiled(HERE_HURT)];
+const inPlain = (pieces: string[], list: RegExp[]) => list.length > 0 && pieces.some((piece) => [false, true].some((all) => list.some((one) => one.test(plainly(piece, all)))));
+
+/** What a field asks for. `line` is how it really was, `step` my first step to a wish. */
+export type Field = 'dread' | 'wish' | 'chore' | 'line' | 'step' | 'other';
+
+const linesOf = (text: string) => [...new Set([text, ...text.split(/\n+/u)].map((one) => one.trim()).filter(Boolean))];
+const sentencesOf = (text: string) => [...new Set([...linesOf(text), ...text.split(/(?<=[.!?…;])\s+|\n+/u)].map((one) => one.trim()).filter(Boolean))];
 
 /** "To be with Grandpa again", when he has died, isn't about a visit. */
 const WITH_THEM = /(?<!\p{L})(?:be(?:ing)? (?:back )?(?:with|next to|beside|near)|(?:go|going) (?:to|after)|join(?:ing)?|follow(?:ing)?|together with|быть (?:с|рядом)|к (?=\p{L}))(?!\p{L})/iu;
 
+/** Whether what I typed here says that someone hurts me: then the help for that comes. */
+export const inHurt = (text: string, field: Field = 'other'): boolean => linesOf(text).some(hurtBy) || inPlain(sentencesOf(text), HERE_HURT_RE[field]);
+
 /** Whether what I typed here may mean that I'm in danger. `field` is what the field asks for: a wish is typed without "I want".
- * With `mine`, wanting to be with someone I marked as gone counts too. */
-export function inDanger(text: string, field: 'dread' | 'wish' | 'other' = 'other', mine: Mine = {}): boolean {
-  let said = text.trim().replace(/[’‘]/gu, "'");
-  if (!said) return false;
-  if (field === 'wish' && WITH_THEM.test(said) && namesGone(mine, text)) return true;
-  for (const one of LIGHTLY) said = said.replace(one, ' x ');
-  if (isDark(said)) return true;
-  if (field === 'other') return false;
-  return LIVING.test(said) || (field === 'wish' && (danger(`I want ${said}`) || danger(`I want to ${said}`) || danger(`я хочу ${said}`)));
+ * Every line is read by itself too: a list pasted in one go may have it between the library books and the dentist. With `mine`,
+ * wanting to be with someone I marked as gone counts as well. */
+export function inDanger(text: string, field: Field = 'other', mine: Mine = {}): boolean {
+  const typed = text.trim().replace(/[’‘]/gu, "'");
+  if (!typed) return false;
+  if (field === 'wish' && WITH_THEM.test(typed) && namesGone(mine, text)) return true;
+  if (inHurt(typed, field)) return true;
+  const said = lightly(typed);
+  if (linesOf(said).some(isDark) || inPlain(sentencesOf(said), HERE_RE[field])) return true;
+  if (field !== 'dread' && field !== 'wish') return false;
+  return sentencesOf(said).some((one) => LIVING.test(one)) || (field === 'wish' && linesOf(said).some((one) => danger(`I want ${one}`) || danger(`I want to ${one}`) || danger(`я хочу ${one}`)));
 }
 
 // ---------- what is kept apart ----------
