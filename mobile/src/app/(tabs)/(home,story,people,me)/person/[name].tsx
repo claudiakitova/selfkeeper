@@ -41,6 +41,7 @@ import {
   theirWordsKept,
   whenWeTalked,
   type Warm,
+  warmOfGone,
 } from '../../../../core/people.ts';
 import {
   birthdayLine,
@@ -184,7 +185,8 @@ export default function PersonPage() {
   // already shown moves
   const allWarm = keptWarm ?? (laterWarm?.who === person.name ? laterWarm.warm : null);
   // nothing from a year or a month I handle with care
-  const once = allWarm ? eachOnce(gone ? null : (replies[0] ?? null), outOfCare(allWarm, mine), replies) : null;
+  // someone who has died: their warm words only, no question of theirs and no answer of mine
+  const once = allWarm ? eachOnce(gone ? null : (replies[0] ?? null), gone ? warmOfGone(outOfCare(allWarm, mine)) : outOfCare(allWarm, mine), gone ? [] : replies) : null;
   const warm = once?.warm;
   const talked = whenWeTalked(person, years, months, mine);
 
@@ -268,9 +270,6 @@ export default function PersonPage() {
             </>
           ) : null}
         </Fold>
-      ) : ready && gone && years.length ? (
-        // someone who has died: the years we wrote, in words; no bars, no counts
-        <T soft>{talked.line}</T>
       ) : null}
 
       <Marks key={person.name} person={person} ofMine={ofMine} />

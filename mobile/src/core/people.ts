@@ -14,6 +14,7 @@ import { touchesCare, type Dated } from './care.ts';
 import { inCare } from './chapters.ts';
 import { when } from './dates.ts';
 import { takesBack } from './gentle.ts';
+import { isEx } from './kin.ts';
 import type { Life, Person } from './life.ts';
 import { marked, mineKey, said, saidUnder, type Mine } from './mine.ts';
 import { firstName, names, personLine, type Named } from './person.ts';
@@ -42,6 +43,27 @@ export function goneWhen(mine: Mine, name: string): string | null {
 /** True when I asked to keep this person out of Today. */
 export function isQuiet(mine: Mine, name: string): boolean {
   return marked(mine, mineKey.personQuiet(name));
+}
+
+/**
+ * My words, with the box "Keep ... out of Today" ticked for everyone I call my ex. It is worked out each time and never
+ * kept, so it holds for words I wrote long ago and goes when I change them. A tick I took off myself stays off.
+ */
+export function withEx(mine: Mine): Mine {
+  let out = mine;
+  for (const [rest, words] of saidUnder(mine, 'person:')) {
+    if (!rest.endsWith(':is') || !isEx(words)) continue;
+    const name = rest.slice(0, -':is'.length);
+    if (isQuiet(mine, name) || marked(mine, mineKey.personMayComeUp(name))) continue;
+    if (out === mine) out = { ...mine };
+    out[mineKey.personQuiet(name)] = 'yes';
+  }
+  return out;
+}
+
+/** What to keep when I tick or untick that box, for setMine one by one. */
+export function quietKept(mine: Mine, name: string, on: boolean): [key: string, words: string | null][] {
+  return [[mineKey.personQuiet(name), on ? 'yes' : null], [mineKey.personMayComeUp(name), !on && isEx(whoIs(mine, name) ?? '') ? 'yes' : null]];
 }
 
 /** True when nothing should suggest getting in touch with this person or count at them: they have died, or I keep them
@@ -431,6 +453,9 @@ export function eachOnce(card: Pair | null, warm: Warm[], replies: Pair[]): { wa
     replies: replies.filter((pair) => !shown.has(same(pair.said))).slice(0, REPLIES_SHOWN),
   };
 }
+
+/** What the page of someone who has died keeps of our chat: their warm words, without questions I can't answer any more. */
+export const warmOfGone = (warm: Warm[]): Warm[] => warm.filter((one) => !/\?[\s\p{P}\p{S}]*$/u.test(one.said));
 
 /** A sentence that ends: a period added when it has no end of its own. */
 function end(text: string): string {

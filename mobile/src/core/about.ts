@@ -15,6 +15,7 @@ import { dayNumber, joined, MONTH_NAMES, monthTitle, pad, when } from './dates.t
 import type { Life, Note } from './life.ts';
 import { inCare } from './chapters.ts';
 import { hurts } from './gentle.ts';
+import { isEx } from './kin.ts';
 import { marked, mineKey, said, saidUnder, withMine, type Mine } from './mine.ts';
 import { firstOf } from './names.ts';
 import { mayMention } from './thisday.ts';
@@ -202,7 +203,8 @@ export function myPeopleList(life: Pick<Life, 'months' | 'people'> | null, mine:
     if (!names.includes(name) && !marked(mine, notCloseKey(name))) names.push(name);
   };
   const end = life ? chatsEnd(life, today) : null;
-  if (life && end) for (const name of closest(life, end)) if (names.length < PEOPLE) add(name);
+  // someone I call my ex isn't guessed to be mine: only I can put them here
+  if (life && end) for (const name of closest(life, end)) if (names.length < PEOPLE && !isEx(said(mine, mineKey.personIs(name)) ?? '')) add(name);
   const gone = new Set(saidUnder(mine, 'person:').flatMap(([id]) => (id.endsWith(':gone') ? [id.slice(0, -':gone'.length)] : [])));
   if (life && gone.size) {
     for (const person of life.people) if (gone.has(person.name) && !person.group && closest(life, person.last.slice(0, 7)).includes(person.name)) add(person.name);

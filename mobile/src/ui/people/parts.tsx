@@ -27,6 +27,7 @@ import {
   numberProblem,
   numberWords,
   phoneOf,
+  quietKept,
   sourceWords,
   whoIs,
   whoSuggestions,
@@ -570,7 +571,9 @@ export function Marks({ person, ofMine }: { person: Person; ofMine: OfMine[] }) 
           on={quiet}
           label={`Keep ${first} out of Today`}
           detail={keepOutLine(first)}
-          onPress={() => setMine(mineKey.personQuiet(person.name), quiet ? null : 'yes')}
+          onPress={() => {
+            for (const [key, words] of quietKept(mine, person.name, !quiet)) setMine(key, words);
+          }}
         />
       )}
     </Group>

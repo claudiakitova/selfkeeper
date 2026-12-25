@@ -6,6 +6,7 @@
 import { AccessibilityInfo, View } from 'react-native';
 
 import { marked, mineKey } from '../../core/mine.ts';
+import { quietKept } from '../../core/people.ts';
 import { calledIn } from '../../core/today.ts';
 import { T } from '../kit';
 import { useLife } from '../LifeContext';
@@ -26,7 +27,7 @@ export function NameMarks({ who }: { who: string }) {
           hint={gone ? `Takes back that ${name} has passed away` : `Lets Selfkeeper bring ${name} up again`}
           onPress={() => {
             setMine(mineKey.personGone(who), null);
-            setMine(mineKey.personQuiet(who), null);
+            for (const [key, words] of quietKept(mine, who, false)) setMine(key, words);
           }}
         />
       </View>

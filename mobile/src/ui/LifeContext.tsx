@@ -42,6 +42,7 @@ import {
 import { askForPhotos, canReadPhotos, libraryFingerprint, photoAccess, readPhotos, type Access } from '../data/photos';
 import { withMine, type Mine } from '../core/mine.ts';
 import { withDied } from '../core/over.ts';
+import { withEx } from '../core/people.ts';
 import { forgetEverything, forgotten, load, save } from '../data/store';
 import { carryOver, hideJoined, joinSame, saidAbout, sameText, withMaybeGone } from '../core/same.ts';
 import { withTyped, type Typed } from '../core/typed.ts';
@@ -701,7 +702,8 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   );
   const shownMine = useMemo(() => {
     const shown = hideJoined(words, joinsText);
-    return life ? withDied(withMaybeGone(shown, life), life, fileLife) : shown;
+    const all = withEx(shown);
+    return life ? withDied(withMaybeGone(all, life), life, fileLife) : all;
   }, [words, joinsText, life, fileLife]);
   const photoMap = useMemo(() => new Map(photos.map((p) => [p.id, p] as const)), [photos]);
   const ends = useMemo(() => (sample ? null : chatEnds(fileLife, downloads, today, checklist)), [sample, fileLife, downloads, today, checklist]);
