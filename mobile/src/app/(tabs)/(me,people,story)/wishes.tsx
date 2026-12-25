@@ -2,101 +2,122 @@
 // years is counted from my own old ones (core/wishes.ts). A wish for a baby or for someone to get well stands among the others, but
 // it is never counted, asked about or shown on Me. Opened from Me.
 
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
-import { dateIn, RISKY } from '../../../core/ahead-me.ts';
+import { dateIn, RISKY, type Part } from '../../../core/ahead-me.ts';
 import { cameTrue, cameTrueNote, cameTrueWords, happened, happenedLine, keptAway, letGo, now, stepping, whenHappened, wishes, wishing, wishLine, type Wish } from '../../../core/wishes.ts';
-import { DoneLine, HowOften, Said } from '../../../ui/ahead/parts';
-import { OnlyMine, OpenRow, Small, useApart, useAway, useParts, Write } from '../../../ui/ahead/writing';
-import { Button, Card, Group, Heading, Label, Row, Screen, T } from '../../../ui/kit';
+import { DoneLine, HowOften, RemovedRow, Said, UNDO_UNTIL } from '../../../ui/ahead/parts';
+import { InPlace, OnlyMine, OpenRow, RemovedCard, RemoveIt, ShowAll, Small, upTo, useApart, useAway, useParts, useRemoved, useSpoken, Write } from '../../../ui/ahead/writing';
+import { Button, Card, Group, Heading, Screen, T } from '../../../ui/kit';
 import { newId, useLife } from '../../../ui/LifeContext';
 import { Fold } from '../../../ui/me/parts';
 import { MonthRow, Problem, YearField } from '../../../ui/story/when';
 
-/** This many of the ones that happened show at first, and this many of what I want. */
+/** This many of what I want show at first, and this many of the ones that happened when no count stands over them. */
 const FIRST = 5;
-
-type Did = { id: string; what: 'happened' | 'gone' } | { id: string; what: 'out'; back: () => void };
+const AGAIN = 'It’s with what I want again.';
 
 export default function WishesPage() {
-  const { mine, today } = useLife();
+  const { today } = useLife();
   const [apart, away] = [useApart(), useAway()];
-  const { put, takeOut } = useParts('wish');
-  const all = useMemo(() => wishes(mine, today, apart, away), [mine, today, apart, away]);
-  const count = useMemo(() => cameTrue(all, today), [all, today]);
+  const { put } = useParts('wish');
+  const gone = useRemoved('wish');
+  const all = useMemo(() => wishes(gone.mine, today, apart, away), [gone.mine, today, apart, away]); // with what I removed on this page
+  const count = cameTrue(all.filter((one) => !gone.is(one)), today);
   const [open, setOpen] = useState<string | null | undefined>(undefined); // undefined: the latest one
-  const [did, setDid] = useState<Did | null>(null);
+  const [did, setDid] = useState<Record<string, 'happened' | 'gone'>>({}); // what ended just now: it says so in its place
+  const [again, setAgain] = useState<Record<string, Wish>>({}); // what I want again since just now, as it was before
   const [kept, setKept] = useState<string | null>(null); // what I kept just now, after the help
   const [writes, setWrites] = useState(false);
-  const [list, setList] = useState(false);
+  const [everyCame, setEveryCame] = useState(false);
   const [every, setEvery] = useState(false);
-  const [everyWish, setEveryWish] = useState(false);
 
   const mineNow = now(all);
-  const came = happened(all);
-  const gone = letGo(all);
-  const apartOnes = keptAway(all);
-  const shown = open === undefined ? mineNow[0]?.id : open;
-  const place = mineNow.findIndex(({ id }) => id === shown); // the open one opens in its place in the list
-  const some = everyWish ? mineNow : mineNow.slice(0, Math.max(FIRST, place + 1));
-  const onTop = apartOnes.find((one) => one.risky && one.id === kept);
-  const rest = apartOnes.filter((one) => one !== onTop);
-  const last = did ? all.find(({ id }) => id === did.id) : undefined;
+  const list = all.filter((one) => mineNow.includes(one) || one.id === kept || (one.id in did && !one.away));
+  const shown = open === undefined ? list[0]?.id : open;
+  const stays = (one: Wish) => gone.is(one) || one.id === shown || one.id === kept || one.id in did;
+  const some = every ? list : list.slice(0, upTo(list, FIRST, stays));
+  const were = all.map((one) => again[one.id] ?? one);
+  const here = (one: Wish) => one.id in again || !list.some(({ id }) => id === one.id);
+  const came = happened(were).filter(here);
+  const once = letGo(were).filter(here);
+  const rest = keptAway(were).filter(here);
+  const cameSome = everyCame ? came : count ? [] : came.slice(0, upTo(came, FIRST, (one) => gone.is(one) || one.id in again));
 
-  const opens = (id: string) => {
-    setOpen(id);
-    setDid(null);
-  };
-  /** What I just did stands on top, and no other wish opens by itself under it. */
-  const ends = (one: Did) => {
+  /** What I just did is said in the place of the wish, and no other one opens by itself. */
+  const ends = (one: Wish, what: 'happened' | 'gone') => {
+    put(one.id, [[what === 'happened' ? 'done' : 'gone', today]]);
+    setDid({ ...did, [one.id]: what });
     setOpen(null);
-    setDid(one);
   };
-  const mineOnly = (one: Wish) => <OnlyMine key={one.id} on={one.on} words={[one.text, one.step]} onOut={() => ends({ id: one.id, what: 'out', back: takeOut(one.id) })} />;
-  const card = (one: Wish) => (
-    <WishCard
-      key={one.id}
-      one={one}
-      onHappened={() => (put(one.id, [['done', today]]), ends({ id: one.id, what: 'happened' }))}
-      onGone={() => (put(one.id, [['gone', today]]), ends({ id: one.id, what: 'gone' }))}
-      onRisky={() => setKept(one.id)}
-      onOut={() => ends({ id: one.id, what: 'out', back: takeOut(one.id) })}
-    />
-  );
+  const undoes = ({ id }: Wish, parts: Part[]) => {
+    const { [id]: _, ...others } = did;
+    put(id, parts);
+    setDid(others);
+    setOpen(id);
+  };
+  const wantAgain = (one: Wish) => {
+    put(one.id, [['done', null], ['gone', null]]);
+    if (!one.away) setAgain({ ...again, [one.id]: one });
+  };
+  const notAgain = ({ id }: Wish) => {
+    const { [id]: was, ...others } = again;
+    put(id, [['done', was.done], ['gone', was.gone]]);
+    setAgain(others);
+  };
+  const removes = (one: Wish) => {
+    if (one.id === shown) setOpen(null);
+    gone.remove(one);
+  };
+
+  /** The whole of one: what I just did with it, only my words, or the wish itself. */
+  const card = (one: Wish) =>
+    did[one.id] === 'gone' ? (
+      <DoneLine title={`I let it go: ${one.text}`} detail="It stays here as something I once wanted." onUndo={() => undoes(one, [['gone', null]])} />
+    ) : did[one.id] === 'happened' ? (
+      <Happened one={one} onDone={(done) => put(one.id, [['done', done]])} onUndo={() => undoes(one, [['done', null]])} />
+    ) : one.risky ? (
+      <OnlyMine on={one.on} words={[one.text, one.step]} onOut={() => removes(one)} />
+    ) : (
+      <WishCard one={one} onHappened={() => ends(one, 'happened')} onGone={() => ends(one, 'gone')} onAgain={() => wantAgain(one)} onRisky={() => setKept(one.id)} onOut={() => removes(one)} />
+    );
+  /** One that ended, in a row that opens, or in its place that I removed it or want it again. */
+  const row = (one: Wish, last: boolean, line: string, button: string): ReactNode =>
+    gone.is(one) ? (
+      <RemovedRow key={one.id} last={last} onUndo={() => gone.undo(one)} />
+    ) : one.id in again ? (
+      <RemovedRow key={one.id} title={AGAIN} last={last} onUndo={() => notAgain(one)} />
+    ) : (
+      <OpenRow key={one.id} title={one.text} line={line} last={last}>
+        <Small>
+          <Button title={button} kind="quiet" onPress={() => wantAgain(one)} />
+          <RemoveIt what={one.text} onPress={() => gone.remove(one)} />
+        </Small>
+      </OpenRow>
+    );
 
   return (
     <Screen padTop={false}>
-      {did?.what === 'out' ? (
-        <DoneLine title="I took it out." onUndo={() => (did.back(), setDid(null))} />
-      ) : did?.what === 'gone' && last?.gone ? (
-        <DoneLine title={`I let it go on ${dateIn(last.gone, today)}.`} detail="It stays here as something I once wanted." onUndo={() => (put(last.id, [['gone', null]]), setDid(null))} />
-      ) : did?.what === 'happened' && last?.done ? (
-        <Happened one={last} onDone={(done) => put(last.id, [['done', done]])} onUndo={() => (put(last.id, [['done', null]]), setDid(null))} />
-      ) : null}
+      <InPlace some={some} title={(one) => one.text} line={(one) => wishLine(one, today)} card={(one) => (stays(one) ? card(one) : null)} gone={gone} onOpen={(one) => setOpen(one.id)} />
+      <ShowAll all={list.length} shown={some.length} every={every} onChange={setEvery} />
 
-      {onTop ? mineOnly(onTop) : null}
-      <Rows some={place < 0 ? some : some.slice(0, place)} onOpen={opens} />
-      {place < 0 ? null : card(mineNow[place])}
-      {place < 0 ? null : <Rows some={some.slice(place + 1)} onOpen={opens} />}
-      {mineNow.length > some.length || (everyWish && mineNow.length > FIRST) ? <Button title={everyWish ? 'Show fewer' : 'See all of them'} kind="quiet" onPress={() => setEveryWish(!everyWish)} /> : null}
-
-      {writes || (!mineNow.length && !onTop) ? (
+      {writes || !list.length ? (
         <Card>
           <Write
             typing="wish:new"
             field="wish"
             label="A big thing I want"
-            placeholder="A garden of my own"
+            placeholder="A greenhouse full of tomatoes"
             button="Keep it"
             anyway="Keep it all the same"
+            onClose={list.length ? () => setWrites(false) : undefined}
             onKeep={(words, risky) => {
               const id = newId();
               put(id, [...wishing(words, today), ...(risky ? [RISKY] : [])]);
               setOpen(risky ? null : id);
               setKept(risky ? id : null);
               setWrites(false);
-              setDid(null);
             }}
           />
         </Card>
@@ -106,57 +127,34 @@ export default function WishesPage() {
 
       {count ? (
         <HowOften words={cameTrueWords(count)} count={count.count} note={cameTrueNote(count)}>
-          {came.length ? <Button title={list ? 'Close the list' : 'See some that happened'} kind="quiet" onPress={() => setList(!list)} /> : null}
+          {came.length ? <ShowAll all={came.length} shown={0} every={everyCame} words="that happened" onChange={setEveryCame} /> : null}
         </HowOften>
       ) : null}
-      {came.length && (list || !count) ? (
+      {cameSome.length ? (
         <View style={{ gap: 10 }}>
           {count ? null : <Heading title="What happened" />}
-          <Group>
-            {(every ? came : came.slice(0, FIRST)).map((one, i, some) => (
-              <OpenRow key={one.id} title={one.text} line={happenedLine(one)} last={i === some.length - 1}>
-                <Button title="It hasn’t happened" kind="quiet" onPress={() => put(one.id, [['done', null]])} />
-              </OpenRow>
-            ))}
-          </Group>
-          {came.length > FIRST ? <Button title={every ? 'Show fewer' : 'See all of them'} kind="quiet" onPress={() => setEvery(!every)} /> : null}
+          <Group>{cameSome.map((one, i) => row(one, i === cameSome.length - 1, happenedLine(one), 'It hasn’t happened'))}</Group>
+          {count ? null : <ShowAll all={came.length} shown={cameSome.length} every={everyCame} onChange={setEveryCame} />}
         </View>
       ) : null}
-      {gone.length ? (
+      {once.length ? (
         <Fold title="What I let go" detail="Things I once wanted" icon="archive" tint="plain">
-          <Group>
-            {gone.map((one, i) => (
-              <OpenRow key={one.id} title={one.text} line={`I let it go on ${dateIn(one.gone as string, today)}`} last={i === gone.length - 1}>
-                <Button title="I want it again" kind="quiet" onPress={() => put(one.id, [['gone', null]])} />
-              </OpenRow>
-            ))}
-          </Group>
+          <Group>{once.map((one, i) => row(one, i === once.length - 1, `I let it go on ${dateIn(one.gone as string, today)}`, 'I want it again'))}</Group>
         </Fold>
       ) : null}
       {rest.length ? (
         <Fold title="Kept apart" detail="Not counted, and never brought up" icon="lock" tint="plain">
-          {rest.map((one) => (one.risky ? mineOnly(one) : card(one)))}
+          {rest.map((one) => (
+            <Fragment key={one.id}>{gone.is(one) ? <RemovedCard one={one} gone={gone} /> : one.id in again ? <DoneLine title={AGAIN} detail={UNDO_UNTIL} onUndo={() => notAgain(one)} /> : card(one)}</Fragment>
+          ))}
         </Fold>
       ) : null}
     </Screen>
   );
 }
 
-/** Some of what I want, each with its first step, in rows that open. */
-function Rows({ some, onOpen }: { some: Wish[]; onOpen: (id: string) => void }) {
-  const { today } = useLife();
-  if (!some.length) return null;
-  return (
-    <Group>
-      {some.map((one, i) => (
-        <Row key={one.id} title={one.text} detail={wishLine(one, today)} last={i === some.length - 1} onPress={() => onOpen(one.id)} />
-      ))}
-    </Group>
-  );
-}
-
 /** What I want, my first step, and the two ways it can end. */
-function WishCard({ one, onHappened, onGone, onRisky, onOut }: { one: Wish; onHappened: () => void; onGone: () => void; onRisky: () => void; onOut: () => void }) {
+function WishCard({ one, onHappened, onGone, onAgain, onRisky, onOut }: { one: Wish; onHappened: () => void; onGone: () => void; onAgain: () => void; onRisky: () => void; onOut: () => void }) {
   const { today } = useLife();
   const { put } = useParts('wish');
   const [writes, setWrites] = useState(false);
@@ -164,7 +162,7 @@ function WishCard({ one, onHappened, onGone, onRisky, onOut }: { one: Wish; onHa
   const asks = writes || (!one.step && !one.apart && !over);
   return (
     <Card>
-      <Label>{`I wrote it on ${dateIn(one.on, today)}`}</Label>
+      <T kind="small" soft>{`I wrote it on ${dateIn(one.on, today)}`}</T>
       <T kind="heading" header>
         {one.text}
       </T>
@@ -180,6 +178,9 @@ function WishCard({ one, onHappened, onGone, onRisky, onOut }: { one: Wish; onHa
             button="Keep my first step"
             anyway="Keep it all the same"
             optional={!!one.step}
+            once
+            close="Leave it as it was"
+            onClose={writes ? () => setWrites(false) : undefined}
             onKeep={(words, risky) => {
               put(one.id, [...stepping(words, today), ...(risky ? [RISKY] : [])]);
               if (risky) onRisky();
@@ -196,15 +197,15 @@ function WishCard({ one, onHappened, onGone, onRisky, onOut }: { one: Wish; onHa
               {`Written down on ${dateIn(one.stepOn, today)}`}
             </T>
           ) : null}
-          {over ? null : <Button title="Change it" kind="quiet" onPress={() => setWrites(true)} />}
+          {over ? null : <Button title="Change it" label="Change my first step" kind="quiet" onPress={() => setWrites(true)} />}
         </>
       ) : null}
       {over || one.away ? null : <Button title="It happened" icon="check" kind="plain" onPress={onHappened} />}
       <Small>
-        {over || !one.away ? null : <Button title="It happened" kind="quiet" onPress={onHappened} />}
-        {over || one.away ? null : <Button title="I don’t want it anymore" kind="quiet" onPress={onGone} />}
-        {over ? <Button title={one.done ? 'It hasn’t happened' : 'I want it again'} kind="quiet" onPress={() => put(one.id, [['done', null], ['gone', null]])} /> : null}
-        <Button title="Take it out" kind="quiet" onPress={onOut} />
+        {over || !one.away ? null : <Button title="It happened" label={`It happened: ${one.text}`} kind="quiet" onPress={onHappened} />}
+        {over || one.away ? null : <Button title="I’m letting it go" kind="quiet" onPress={onGone} />}
+        {over ? <Button title={one.done ? 'It hasn’t happened' : 'I want it again'} label={`${one.done ? 'It hasn’t happened' : 'I want it again'}: ${one.text}`} kind="quiet" onPress={onAgain} /> : null}
+        <RemoveIt what={one.text} onPress={onOut} />
       </Small>
     </Card>
   );
@@ -217,6 +218,7 @@ function Happened({ one, onDone, onUndo }: { one: Wish; onDone: (done: string) =
   const [year, setYear] = useState('');
   const [month, setMonth] = useState('');
   const [problem, setProblem] = useState('');
+  useSpoken(`It happened: ${one.text}`);
   const keep = () => {
     const is = whenHappened(year, month, today);
     if ('problem' in is) return setProblem(is.problem);
