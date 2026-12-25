@@ -60,3 +60,19 @@ export function lastWords(life: Life, files: Files, mine: Mine, today: string, e
     silent: () => longSilent({ life, files, mine, ends }),
   };
 }
+
+/**
+ * Dates that may come up by themselves, without those of someone I parted from: "six years since I met Paul", Paul's birthday.
+ * What I put into my calendar or planned stays: I know of it, and want to be told. `isParted` is looked at only for who is named.
+ */
+export function withoutParted<Date_ extends { person: string | null; text: string; plan?: boolean; kind?: string }>(dates: Date_[], people: readonly { name: string; group: boolean }[], isParted: (name: string) => boolean): Date_[] {
+  const all = people.filter(({ group }) => !group).map(({ name }) => ({ name, first: name.split(' ')[0] }));
+  const named = (text: string): string[] => {
+    const whole = all.filter(({ name }) => text.includes(name));
+    if (whole.length) return whole.map(({ name }) => name);
+    // "Met Paul", with two people called so: when one of them is one I parted from, it isn't brought up
+    const said = new Set(text.split(/[^\p{L}\p{N}]+/u));
+    return all.filter(({ first }) => first.length > 1 && said.has(first)).map(({ name }) => name);
+  };
+  return dates.filter(({ person, text, plan, kind }) => plan || kind === 'calendar' || !(person ? [person] : named(text)).some(isParted));
+}

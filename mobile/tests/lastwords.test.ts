@@ -7,7 +7,7 @@ import { gunzipSync } from 'node:zlib';
 
 import { records } from '../src/core/ask.ts';
 import { firstAnswer, lifeToAsk } from '../src/core/asked.ts';
-import { parted } from '../src/core/lastwords.ts';
+import { parted, withoutParted } from '../src/core/lastwords.ts';
 import { buildLife } from '../src/core/life.ts';
 import type { Mine } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
@@ -115,4 +115,11 @@ test('no date ahead of somebody I parted from comes up by itself, and one I ask 
   const two = withPaul('2026-02-10', NEVER, {}, notes, ['Paul Sommer']);
   for (const question of ["What's coming up in February?", "What's coming up in May?", "What's coming in 2027?"]) assert.doesNotMatch(await two(question), /Paul/u, question);
   assert.match(await withPaul('2026-02-10', NEVER, {}, [['2021-05-02', 'Met Paul Sommer']], ['Paul Sommer'])("What's coming up in May?"), /six years since I met Paul Sommer/u);
+});
+
+test('dates that come up by themselves leave out whoever I parted from, and what I planned with them stays', () => {
+  const people = [{ name: PAUL, group: false }, { name: 'Paul and the rest', group: true }, { name: 'Anna Berg', group: false }];
+  const some = (all: { person: string | null; text: string; plan?: boolean; kind?: string }[]) => withoutParted(all, people, (name) => name === PAUL).map(({ text }) => text);
+  assert.deepEqual(some([{ person: PAUL, text: 'Paul turns 30' }, { person: null, text: 'six years since I met Paul' }, { person: 'Anna Berg', text: 'Anna turns 30' }, { person: null, text: 'Paula and I moved in' }]), ['Anna turns 30', 'Paula and I moved in']);
+  assert.deepEqual(some([{ person: null, text: 'Dinner with Paul', kind: 'calendar' }, { person: null, text: 'Return the ladder to Paul', plan: true }]), ['Dinner with Paul', 'Return the ladder to Paul']);
 });

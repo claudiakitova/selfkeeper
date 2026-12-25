@@ -9,7 +9,7 @@ import { aboutAgain, tellable } from './again.ts';
 import { theirAge } from './ages.ts';
 import { lookAhead, lookAtMonth, monthly, type Ahead, type Ends, type Guess } from './ahead.ts';
 import { whatChanged } from './changed.ts';
-import { isOver, sureDates, yearComing, type Ahead as InCalendar, type Known, type Sure } from './coming.ts';
+import { isOver, sureDates, yearComing, type Ahead as InCalendar, type Known } from './coming.ts';
 import { countriesOf, withHome } from './countries.ts';
 import { danger, tells } from './danger.ts';
 import { joined, MONTH_NAMES, monthTitle } from './dates.ts';
@@ -31,7 +31,7 @@ import { asMeant, namedPlainly, pointing } from './meant.ts';
 import { aboutJobStart } from './jobstart.ts';
 import { justTime } from './justtime.ts';
 import { seeing } from './seethem.ts';
-import { lastWords } from './lastwords.ts';
+import { lastWords, withoutParted } from './lastwords.ts';
 import { kinOf, kinWords } from './kin.ts';
 import type { Mine } from './mine.ts';
 import { notMine, onMine } from './mybirthday.ts';
@@ -654,19 +654,11 @@ const FRIENDS = /(?<!\p{L})(?:best|closest|close|good)\s+(?:friends?|people)(?!\
 /** "Whose birthday is next?" looks for somebody to think of; "Whose birthday is in February?" asks what is so. */
 const NEXT_BIRTHDAYS = /(?<!\p{L})(?:next|upcoming|coming|soon)(?!\p{L}).*(?:birthday|b-?day)|(?:birthday|b-?day).*(?<!\p{L})(?:next|upcoming|coming|soon)(?!\p{L})|(?:ближайш|следующ|скоро).*рожд|рожд.*(?:скоро|ближайш|следующ)/iu;
 /** My life without the dates ahead of someone whose last words with me were a quarrel: "six years since I met Paul". One I ask about by name stays. */
-function withoutParted(at: LeadLife, question: string): LeadLife {
+function unlessAsked(at: LeadLife, question: string): LeadLife {
   const { coming, parted } = at;
   if (!coming || !parted) return at;
-  const people = at.people.filter(({ group }) => !group).map(({ name }) => ({ name, first: name.split(' ')[0] }));
-  const them = (text: string): string[] => {
-    const whole = people.filter(({ name }) => text.includes(name));
-    if (whole.length) return whole.map(({ name }) => name);
-    // "Met Paul", with two people called so: when one of them is one I parted from, it isn't brought up
-    const said = new Set(text.split(/[^\p{L}\p{N}]+/u));
-    return people.filter(({ first }) => first.length > 1 && said.has(first)).map(({ name }) => name);
-  };
-  const gone = ({ person, text }: Sure) => (person ? [person] : them(text)).some((name) => parted(name) && about(question, at).person !== name);
-  return { ...at, coming: (from, until) => coming(from, until).filter((date) => !gone(date)) };
+  const gone = (name: string) => parted(name) && about(question, at).person !== name;
+  return { ...at, coming: (from, until) => withoutParted(coming(from, until), at.people, gone) };
 }
 async function answerTo(question: string, at: LeadLife, before?: string): Promise<{ meant: string; matches: Answer; reply: Reply }> {
   const marks = { ...marksOf(at.mine), cut: at.cut, missing: (russian: boolean) => elsewhere(at, russian) };
@@ -675,7 +667,7 @@ async function answerTo(question: string, at: LeadLife, before?: string): Promis
   const parted = () => at.people.filter(({ name, group }) => !group && at.parted?.(name)).map(({ name }) => name);
   if (FRIENDS.test(question)) marks.gone = new Map([...marks.gone, ...parted().map((name): [string, string] => [name, name])]);
   if (NEXT_BIRTHDAYS.test(question)) marks.maybe = new Set([...(marks.maybe ?? []), ...parted()]);
-  at = withoutParted(at, question);
+  at = unlessAsked(at, question);
   const asked = sameWords(goingOn(typedOut(question, at.people), before ? yearToCome(before, at) : null), at.today, (who) => (about(who, at).person ? who : null));
   const plain = before ? asked : onMine(asked, () => about(asked, at).person);
   const typed = newsOf(achieved(direct(lastMonth(plain, at.today)), at), at, marks);

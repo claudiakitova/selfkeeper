@@ -13,6 +13,7 @@ import { bornYear, fileNotes } from '../../../core/about.ts';
 import { allMonths, countdown, onDay, sureDates, untilWords, yearComing, type Sure } from '../../../core/coming.ts';
 import { count, MONTH_NAMES } from '../../../core/dates.ts';
 import { memories, timesBefore, type KnownThen } from '../../../core/lasttime.ts';
+import { parted, withoutParted } from '../../../core/lastwords.ts';
 import { goTo } from '../../../ui/go';
 import { Avatar, Button, Card, IconTile, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
@@ -25,7 +26,8 @@ type Found = { years: [year: string, dates: Sure[]][]; near: ReturnType<typeof c
 /** What is left of this year and all of the next one, and the nearest date of both. */
 function find(known: KnownThen, born: string | null): Found {
   const now = Number(known.today.slice(0, 4));
-  const years = [now, now + 1].map((year): [string, Sure[]] => [String(year), sureDates(known, `${year}-01-01`, `${year}-12-31`, born)]);
+  const quiet = (name: string) => parted(known.files, name, known.today);
+  const years = [now, now + 1].map((year): [string, Sure[]] => [String(year), withoutParted(sureDates(known, `${year}-01-01`, `${year}-12-31`, born), known.life.people, quiet)]);
   return { years, near: countdown(years.flatMap(([, dates]) => dates), known.today, true) };
 }
 
