@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { inDanger } from '../src/core/ahead-me.ts';
 import { buildLife } from '../src/core/life.ts';
 import { addDays } from '../src/core/dates.ts';
 import { mineKey, type Mine } from '../src/core/mine.ts';
@@ -206,16 +207,22 @@ test('the count in words: from eight on, about everybody, and never when nobody 
   const some = (all: number, sameDay: number, later = 0) => silenceWords({ times: Array.from({ length: all }, (): Time => ({ name: 'Rosa', day: '2021-06-06', months: 5, after: 0 })), sameDay, later, since: null, until: '2026-12-05' });
   assert.equal(some(7, 5), null);
   assert.equal(some(9, 0), null);
-  assert.deepEqual(some(14, 8, 4), { words: 'After a long silence I wrote to someone 14 times, with a question or a few real sentences. 8 answered the same day.', note: '4 more wrote back later.' });
+  assert.deepEqual(some(14, 8, 4), { words: 'After a long silence I wrote to someone 14 times, with a question or a few real sentences. 8 answered the same day.', note: '4 more wrote back later. Twice my chats have no answer. A call wouldn’t be in them.' });
   const old = { times: Array.from({ length: 8 }, (): Time => ({ name: 'Rosa', day: '2021-06-06', months: 5, after: 0 })), sameDay: 8, later: 0, since: null, until: '2026-03-05' };
   assert.equal(silenceWords(old, '2026-12-10')!.note, 'My chats here go to March 2026.');
   assert.equal(silenceWords(old, '2026-05-10')!.note, '');
+  assert.equal(some(9, 8)!.note, 'Once my chats have no answer. A call wouldn’t be in them.');
   assert.equal(some(8, 8)!.words.endsWith('Everyone answered the same day.'), true);
   const say = (months: number, after: number | null) => timeWords({ name: 'Rosa Lind', day: '2021-06-06', months, after }, []);
   assert.deepEqual(say(5, 0), ['Rosa, after 5 months', 'the same day']);
   assert.deepEqual(say(12, 1), ['Rosa, after a year', 'the next day']);
   assert.deepEqual(say(37, 21), ['Rosa, after 3 years', '3 weeks later']);
   assert.deepEqual(say(18, null), ['Rosa, after a year and a half', 'no written answer']);
+});
+
+test('words to a friend that sound as if I am in danger are heard, and ordinary ones are not', () => {
+  for (const words of ["I'm not doing well. I don't want to be here anymore", 'I don’t want to live anymore', 'Hi! It’s been a while. I want to die.', 'Привет. Я не хочу больше жить']) assert.equal(inDanger(words, 'other'), true, words);
+  for (const words of ['Do you still ride a bike?', 'How have you been?', 'I’m not doing well at work, can we talk?', 'I don’t want to go to that party alone', 'I missed you', 'Dying to see your new place!', 'Привет! Как ты?', 'Я скучаю по нашим прогулкам']) assert.equal(inDanger(words, 'other'), false, words);
 });
 
 test('a big life is read in a moment', () => {

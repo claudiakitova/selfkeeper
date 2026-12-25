@@ -2,15 +2,21 @@
 // button that opens my messages with them. Nothing is sent from here. Under it, how it went the other times I wrote first,
 // about everybody and never beside this name. "Don't bring Daniel up" is the same mark as on a person's page. Who can be
 // here at all is decided in core/silence.ts.
+//
+// When my words sound as if I'm in danger, the ways to reach a person now stand under the button (ui/ask/Help.tsx), which stays as
+// it is: writing to a friend is the best thing I can do then. My words stay on this phone while I haven't sent them, and are
+// forgotten as soon as I have, when I empty the field and when I don't want this name to come up.
 
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { AccessibilityInfo, StyleSheet, TextInput, View } from 'react-native';
 
+import { inDanger } from '../../../core/ahead-me.ts';
 import { timesNow, type Read } from '../../../core/ahead-people.ts';
-import { count, when } from '../../../core/dates.ts';
+import { helpWords, hurtBy, urgent } from '../../../core/danger.ts';
 import type { Person } from '../../../core/life.ts';
 import { mineKey, said } from '../../../core/mine.ts';
+import { saidWhen } from '../../../core/noday.ts';
 import { isGone, isQuiet, quietKept } from '../../../core/people.ts';
 import { shortName } from '../../../core/person.ts';
 import { maybeGone } from '../../../core/same.ts';
@@ -18,7 +24,10 @@ import { lastWrote, openings, silenceWords, silentToday, timeWords, whereWeStopp
 import { keepOutLine } from '../../../core/today.ts';
 import { DoneLine, HowOften, Said } from '../../../ui/ahead/parts';
 import { openMessages, sendLine, usePeopleAhead } from '../../../ui/ahead/waiting';
-import { Button, Chip, Label, Screen, T } from '../../../ui/kit';
+import { Help } from '../../../ui/ask/Help';
+import { langOf } from '../../../ui/ask/say';
+import { goTo } from '../../../ui/go';
+import { Button, Chip, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { useTyping } from '../../../ui/me/typing';
 import { QuietLink } from '../../../ui/people/parts';
@@ -41,10 +50,35 @@ export default function Silence() {
   return (
     <Screen padTop={false}>
       <Stack.Screen options={{ title: 'After a long silence' }} />
-      {person ? <Letter key={person.name} read={read} person={person} /> : <T>There is nobody to write to here right now.</T>}
+      {person ? <Letter key={person.name} read={read} person={person} /> : <Nobody />}
       <OtherTimes read={read} />
     </Screen>
   );
+}
+
+function Nobody() {
+  return (
+    <>
+      <T>Nobody I wrote with has been silent for long.</T>
+      <Button title="Add to my digital self" icon="download" onPress={() => goTo('/more')} />
+    </>
+  );
+}
+
+const PAUSE = 700; // milliseconds after the last letter
+/** Whether my words sound as if I'm in danger. Looked at when I pause: it takes a while, and must never hold up a letter. */
+function useDanger(words: string): boolean {
+  const { mine } = useLife();
+  const [danger, setDanger] = useState(false);
+  useEffect(() => {
+    const wait = setTimeout(() => setDanger(words !== '' && inDanger(words, 'other', mine)), words ? PAUSE : 0);
+    return () => clearTimeout(wait);
+  }, [words, mine]);
+  const calm = danger ? helpWords(langOf(words) === 'ru').calm : '';
+  useEffect(() => {
+    if (calm) AccessibilityInfo.announceForAccessibility(calm); // it comes under the button, where nobody listens for it
+  }, [calm]);
+  return danger;
 }
 
 function Letter({ read, person }: { read: Read; person: Person }) {
@@ -60,16 +94,36 @@ function Letter({ read, person }: { read: Read; person: Person }) {
   const stopped = useMemo(() => whereWeStopped(read, name), [read, name]);
   const begin = useMemo(() => openings(read, person), [read, person]);
   const next = useMemo(() => silentToday(read, today), [read, today]);
+  const [sent, setSent] = useState(''); // what I wrote just now: here until I leave the page, and nowhere else
   const words = typing.words.trim();
   const on = said(mine, key);
+  const danger = useDanger(words || sent);
+  const help = danger ? <Help lang={langOf(words || sent)} hurt={hurtBy(words || sent)} now={urgent(words || sent)} /> : null;
 
   const open = async () => {
     setFailed(false);
     const how = await openMessages(words);
     if (how === 'failed') setFailed(true);
-    else if (how === 'opened') setMine(key, today); // Undo is right there, when I sent nothing after all
+    else if (how === 'opened') {
+      setMine(key, today); // Undo is right there, when I sent nothing after all
+      forget();
+    }
   };
-  const quiet = (yes: boolean) => quietKept(mine, name, yes).forEach(([each, kept]) => setMine(each, kept));
+  /** Takes my words off the phone. The way back has them while I'm on this page. */
+  const forget = () => {
+    setSent(words);
+    typing.setWords('');
+    typing.done();
+  };
+  const back = () => {
+    if (sent) typing.setWords(sent);
+    setSent('');
+  };
+  const quiet = (yes: boolean) => {
+    quietKept(mine, name, yes).forEach(([each, kept]) => setMine(each, kept));
+    if (yes) forget();
+    else back();
+  };
   const another = next && next.name !== name ? <Button title="Someone else" kind="plain" onPress={() => router.setParams({ name: next.name })} /> : null;
 
   if (isQuiet(mine, name)) {
@@ -85,8 +139,9 @@ function Letter({ read, person }: { read: Read; person: Person }) {
     return (
       <>
         <TitleHeading title={name} />
-        <DoneLine title={`I wrote to ${first} ${on === today ? 'today' : `on ${when(on)}`}.`} onUndo={() => setMine(key, null)} />
-        {words ? <Said>{words}</Said> : null}
+        <DoneLine title={`I wrote to ${first} ${on === today ? 'today' : `on ${saidWhen(on, today)}`}.`} detail={sent ? 'My words aren’t kept here. I see them until I leave this page.' : undefined} onUndo={() => (back(), setMine(key, null))} />
+        {sent ? <Said>{sent}</Said> : null}
+        {help}
       </>
     );
   }
@@ -98,7 +153,7 @@ function Letter({ read, person }: { read: Read; person: Person }) {
           <SectionHeading title="Where we stopped" />
           {stopped.map((turn, i) => (
             <View key={i} style={{ gap: 5 }}>
-              <Label>{`${turn.mine ? 'Me' : first}, ${when(turn.day)}`}</Label>
+              <T kind="small" soft>{`${turn.mine ? 'Me' : first}, ${saidWhen(turn.day, today)}`}</T>
               <Said>{turn.text}</Said>
             </View>
           ))}
@@ -128,7 +183,8 @@ function Letter({ read, person }: { read: Read; person: Person }) {
           {sendLine(failed)}
         </T>
       </View>
-      <QuietLink title={`Don’t bring ${first} up`} onPress={() => quiet(true)} />
+      {help}
+      <QuietLink strong title={`Don’t bring ${first} up`} onPress={() => quiet(true)} />
     </>
   );
 }
@@ -143,13 +199,13 @@ function OtherTimes({ read }: { read: Read }) {
   }, [read]);
   const words = times && silenceWords(times, read.now);
   if (!times || !words) return null;
-  const n = count(times.times.length, 'time');
+  const answered = times.times.filter(({ after }) => after !== null); // no name stands beside "no answer"
   return (
     <HowOften words={words.words} count={{ yes: times.sameDay, all: times.times.length }} note={words.note || undefined}>
-      <Button title={all ? `Close the ${n}` : `See the ${n}`} kind="quiet" onPress={() => setAll(!all)} />
+      <Button title={all ? 'Show fewer' : `Show all ${answered.length} answers`} kind="quiet" onPress={() => setAll(!all)} />
       {all ? (
         <View style={{ gap: 10 }}>
-          {times.times.map((time) => {
+          {answered.map((time) => {
             const [who, how] = timeWords(time, read.life.people);
             return (
               <View key={`${time.day} ${time.name}`} accessible accessibilityLabel={`${who}: ${how}`} style={styles.time}>

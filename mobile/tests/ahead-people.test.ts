@@ -36,6 +36,7 @@ test('her page: where they stopped, ways to begin, and the count beside its list
   const times = timesNow(now);
   assert.deepEqual([times.times.length, times.sameDay, times.later], [14, 8, 5]);
   assert.match(silenceWords(times)!.words, /14 times.* 8 answered the same day\.$/);
+  assert.match(silenceWords(times)!.note, /^5 more wrote back later\. Once my chats have no answer\./);
   assert.ok(yearNow(now)?.often && yearNow(now)?.some);
   for (const today of ['2026-12-25', '2027-06-14']) assert.equal(eveningsFree(sampleEvenings(today), today).length, 4);
 });
