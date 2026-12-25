@@ -277,7 +277,7 @@ export function InPlace<One extends { id: string }>({ some, title, line, card, g
     // what I removed has a group of its own, so it stays the same while others open and close around it
     const own = gone?.is(one) ? (
       <Group>
-        <RemovedRow last onUndo={() => gone.undo(one)} />
+        <RemovedRow last onUndo={() => (gone.undo(one), onOpen(one))} />
       </Group>
     ) : (
       card(one)
