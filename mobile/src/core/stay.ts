@@ -73,12 +73,14 @@ function shareWords(share: Often): string {
   return part >= 0.95 ? 'nearly everyone' : part < 0.05 ? 'fewer than one in ten' : `about ${NUMBERS[inTen(share).yes]} in ten`;
 }
 
-export const oftenWords = (share: Often): string => `We wrote in 9 or more of the last 12 months: ${shareWords(share)} still wrote with me a year later.`;
-export const someWords = (share: Often): string => `We wrote in 4 to 8 of them: ${shareWords(share)} did.`;
-/** The second one alone, when the first isn't there. */
-export const someAlone = (share: Often): string => `We wrote in 4 to 8 of the last 12 months: ${shareWords(share)} still wrote with me a year later.`;
+/** The two sentences on the page, the second one also alone. */
+export const oftenWords = (share: Often): string => `Of the people I wrote with in 9 or more months of a year, ${shareWords(share)} still wrote with me a year later.`;
+export const someWords = (share: Often): string => `Of those with 4 to 8 months, ${shareWords(share)}.`;
+export const someAlone = (share: Often): string => `Of the people I wrote with in 4 to 8 months of a year, ${shareWords(share)} still wrote with me a year later.`;
+/** What the count can't say. */
+export const STAY_LIMITS = 'People stop writing for many reasons, and nobody can tell from this who stays. Calls and seeing each other aren’t in it.';
 
 const monthName = (month: string): string => `${MONTH_NAMES[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
 /** Where it comes from, and until when. */
 export const stayNote = ({ from, until }: Pick<YearLater, 'from' | 'until'>): string =>
-  `Counted every three months in my chats with one person at a time, from ${monthName(from)} to ${monthName(until)}. Seeing each other and calling aren't in it.`;
+  `Counted every three months in my chats with one person at a time, from ${monthName(from)} to ${monthName(until)}.`;

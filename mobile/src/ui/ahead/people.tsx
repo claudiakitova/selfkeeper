@@ -1,7 +1,8 @@
-// On People, under my people: who waits for a word from me, plans with no day yet, and how many still write a year later. Only
-// the rows there is something for: a life with few chats sees nothing here. Worked out a moment after People shows.
+// On People: under my people who I could write to first and the plans with no day yet, and at the end of the page how many still write a
+// year later. Only the rows there is something for: a life with few chats sees nothing here. Worked out a moment after People
+// shows, and not again with every letter I type somewhere.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { plansNow, writeNow, yearNow, type Read } from '../../core/ahead-people.ts';
 import { openPlans } from '../../core/noday.ts';
@@ -11,54 +12,66 @@ import { Group, Row } from '../kit';
 import { SectionHeading } from '../person';
 import { usePeopleAhead } from './waiting';
 
-type Rows = { write: OneThing | null; plans: string[]; year: boolean };
-const NONE: Rows = { write: null, plans: [], year: false };
-/** One row at a time, each a moment after the other: in a life of a thousand chats the page stays free to scroll. */
-const STEPS: ((read: Read) => Partial<Rows>)[] = [
+type Rows = { write: OneThing | null; plans: string[] };
+const LATER = 400; // milliseconds, once the rows are there
+
+/** Works something out one step at a time, each a moment after the other: in a life of a thousand chats the page stays free to
+ * scroll. All of it shows at once, so the page moves only one time. */
+function useSteps<Found extends object>(steps: ((read: Read) => Partial<Found>)[], none: Found): Found | null {
+  const read = usePeopleAhead();
+  const [found, setFound] = useState<Found | null>(null);
+  const shown = useRef(false);
+  useEffect(() => {
+    if (!read) return undefined;
+    let wait: ReturnType<typeof setTimeout>;
+    const step = (at: number, sofar: Found) => {
+      wait = setTimeout(() => {
+        const next = { ...sofar, ...steps[at](read) };
+        if (at + 1 < steps.length) return step(at + 1, next);
+        shown.current = true;
+        setFound(next);
+      }, at || !shown.current ? 0 : LATER);
+    };
+    step(0, none);
+    return () => clearTimeout(wait);
+  }, [read, steps, none]);
+  return found;
+}
+
+const NONE: Rows = { write: null, plans: [] };
+const ROWS: ((read: Read) => Partial<Rows>)[] = [
   (read) => ({ write: writeNow(read) }),
   (read) => {
     const plans = plansNow(read);
     const open = openPlans(plans);
-    // with nothing open, what I offered and what has a day by now is still one tap away
+    // with nothing open, what I suggested and what has a day by now is still one tap away
     return { plans: (open.length ? open : plans).map(({ title }) => title) };
   },
-  (read) => ({ year: yearNow(read) !== null }),
 ];
 
 export function WaitingForMe() {
-  const read = usePeopleAhead();
-  const [rows, setRows] = useState<Rows | null>(null);
-  useEffect(() => {
-    if (!read) return undefined;
-    let wait: ReturnType<typeof setTimeout>;
-    const step = (at: number, sofar: Rows) => {
-      wait = setTimeout(() => {
-        const next = { ...sofar, ...STEPS[at](read) };
-        if (at + 1 < STEPS.length) step(at + 1, next);
-        else setRows(next); // all at once, so the page moves only one time
-      }, 0);
-    };
-    step(0, NONE);
-    return () => clearTimeout(wait);
-  }, [read]);
-  if (!rows) return null;
-  const { write, plans, year } = rows;
+  const rows = useSteps(ROWS, NONE);
+  if (!rows || !(rows.write || rows.plans.length)) return null;
+  const { write, plans } = rows;
   return (
     <>
-      {write || plans.length ? (
-        <>
-          <SectionHeading title="Waiting for a word from me" />
-          <Group>
-            {write ? <Row icon="message" tint="people" title={write.title} detail={write.detail.replace(/\.$/, '')} last={!plans.length} onPress={() => goTo({ pathname: '/silence', params: write.params })} /> : null}
-            {plans.length ? <Row icon="calendar" tint="people" title="No day yet" detail={plans.join(', ')} last onPress={() => goTo('/noday')} /> : null}
-          </Group>
-        </>
-      ) : null}
-      {year ? (
-        <Group>
-          <Row icon="time" tint="people" title="Still writing a year later" detail="How it went in other years" last onPress={() => goTo('/stay')} />
-        </Group>
-      ) : null}
+      <SectionHeading title="I could write first" />
+      <Group>
+        {write ? <Row icon="message" tint="people" title={write.title} detail={write.detail.replace(/\.$/, '')} last={!plans.length} onPress={() => goTo({ pathname: '/silence', params: write.params })} /> : null}
+        {plans.length ? <Row icon="calendar" tint="people" title="Plans with no day yet" detail={plans.join(', ')} last onPress={() => goTo('/noday')} /> : null}
+      </Group>
     </>
+  );
+}
+
+const NO_YEAR = { year: false };
+const YEAR = [(read: Read) => ({ year: yearNow(read) !== null })];
+/** At the end of People: it is read once, not every week. */
+export function AYearLater() {
+  if (!useSteps(YEAR, NO_YEAR)?.year) return null;
+  return (
+    <Group>
+      <Row icon="time" tint="people" title="How many still write a year later" detail="A count over all my chats, no names" last onPress={() => goTo('/stay')} />
+    </Group>
   );
 }

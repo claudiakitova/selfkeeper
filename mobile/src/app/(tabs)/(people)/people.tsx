@@ -20,7 +20,7 @@ import { birthdaysFound, firstName, headingWords, latelyHeading, latelyInCare, s
 import { firstPart, guessWords, myPeopleNow, myPeopleWords, searchPeople } from '../../../core/mypeople.ts';
 import { isGone, numberFor, numberWords, stillInTouch } from '../../../core/people.ts';
 import { myMessages } from '../../../core/said.ts';
-import { WaitingForMe } from '../../../ui/ahead/people';
+import { AYearLater, WaitingForMe } from '../../../ui/ahead/people';
 import { goTo } from '../../../ui/go';
 import { Avatar, Button, Card, Group, IconTile, Label, Screen, Segmented, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
@@ -247,6 +247,7 @@ export default function People() {
         </>
       ) : null}
       {groups.length < found.groups.length ? <Button title={`Show all ${found.groups.length} group chats`} kind="plain" onPress={showAll} /> : null}
+      {!searching ? <AYearLater /> : null}
     </Screen>
   );
 }
