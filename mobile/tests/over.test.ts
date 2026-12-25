@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
 import { sureDates } from '../src/core/coming.ts';
+import { writeToday } from '../src/core/ahead-people.ts';
 import { buildLife, type Note } from '../src/core/life.ts';
 import { mineKey, type Mine } from '../src/core/mine.ts';
 import { over, whoIn, withDied } from '../src/core/over.ts';
@@ -14,7 +15,7 @@ import { Towns } from '../src/core/places.ts';
 import { FileLife } from '../src/core/readers.ts';
 import { maybeGone } from '../src/core/same.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
-import { backInTouch, upcoming } from '../src/core/today.ts';
+import { upcoming } from '../src/core/today.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
@@ -86,7 +87,7 @@ test('someone in my chats: kept out of all that comes up by itself, unless they 
   const { life, files } = made([note('2024-03-01', 'Viktor died')], (f) => { viktor(f); chat('Anna Berg', '2019-02-02', '2024-12-18')(f); f.born.set('Viktor Novak', '2024-12-30'); });
   const seen = withDied({}, life, files);
   assert.deepEqual(upcoming(life, '2024-12-24', 5, [], new Set(), undefined, seen), []);
-  assert.notEqual(backInTouch(life, '2024-12-24', seen)?.name, 'Viktor Novak');
+  assert.notEqual(writeToday({ life, files, mine: seen, ends: null, today: '2024-12-24', sample: false })?.params?.name, 'Viktor Novak');
   assert.equal(withDied(mine, made([], viktor).life), mine, 'the same words when there is no one');
 });
 

@@ -171,7 +171,7 @@ export function silentToday(know: Know, today: string): Person | null {
 
 /** "We last wrote in June 2024", said only while my copies reach the last three months; before that it is only the last
  * message I have. */
-export function lastWrote({ life, ends = null }: Know, person: Pick<Person, 'name' | 'last'>, today: string): string {
+export function lastWrote({ life, ends = null }: Pick<Know, 'life' | 'ends'>, person: Pick<Person, 'name' | 'last'>, today: string): string {
   const fresh = endWith(life.people, ends)(person.name) >= addMonths(today, -STALE);
   return `${fresh ? 'We last wrote in' : 'The last message I have is from'} ${monthTitle(person.last.slice(0, 7))}`;
 }

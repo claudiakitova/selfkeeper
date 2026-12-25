@@ -16,18 +16,18 @@ import { useQuiet, useShifts, useStories } from './looking';
 const STORIES = 2; // as many stand here; the others are behind "All our stories"
 
 export function LookingBack() {
-  const { mine } = useLife();
+  const { mine, today } = useLife();
   const { found } = useShifts();
-  const { all, day } = useQuiet();
+  const { all } = useQuiet();
   const { stories } = useStories();
-  const quiet = all ? oneQuiet(all, mine, day) : null;
-  const mark = quiet ? markOf(mine, quiet, day) : null;
+  const quiet = all ? oneQuiet(all, mine, today) : null;
+  const mark = quiet ? markOf(mine, quiet, today) : null;
 
   const back: Line[] = [];
   if (found?.length) back.push({ key: 'shifted', title: "What changed while I wasn't looking", detail: inShort(found), open: () => goTo('/shifted') });
   if (quiet && mark) {
     const detail = mark.state === 'again' ? againLine(mark.day!) : mark.state === 'done' ? DONE_LINE : BIG_LINE;
-    back.push({ key: 'quiet', title: quietTitle(quiet, day), detail, open: () => goTo({ pathname: '/quiet/[theme]', params: { theme: quiet.theme.id } }) });
+    back.push({ key: 'quiet', title: quietTitle(quiet, today), detail, open: () => goTo({ pathname: '/quiet/[theme]', params: { theme: quiet.theme.id } }) });
   }
 
   const told: Line[] = (stories ?? []).slice(0, STORIES).map(({ story, times }) => ({ key: story.id, title: story.name, detail: timesWords(times), open: () => goTo({ pathname: '/told/[story]', params: { story: story.id } }) }));

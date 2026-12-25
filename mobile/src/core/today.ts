@@ -337,33 +337,6 @@ export function upcoming(
     .map(({ at: _, ...item }) => item);
 }
 
-// ---------- someone to get back in touch with ----------
-
-/** `title` is what the row asks ("Write to Daniel Ross"), `detail` when we last wrote. */
-export type BackInTouch = { name: string; title: string; detail: string };
-
-/**
- * One person to get back in touch with: one to one, at least 50 messages, and the last one more than six months
- * before the end of my chats with them (not before today: when the copies are old, everyone would look lost, and photos
- * come in by themselves, so they say nothing about chats). Another one each day and each time I open the app (`turn`). Never
- * someone I marked gone or quiet (`mine`), nor one whose last message falls in a year or month I handle with care. Null
- * when nobody fits. `ends` is how far my chats go. "We last wrote in" is said only while they reach the last three
- * months; before that it is only the last message I have.
- */
-export function backInTouch(life: Life, today: string, mine: Mine = {}, ends: ChatEnds = null, turn = 0): BackInTouch | null {
-  // nor someone whose last message is in a time I handle with care: the line would name that month
-  const people = quiet(life.people, ends).filter((p) => speaksToday(mine, p.name) && !inCare(mine, p.last));
-  if (!people.length) return null;
-  const n = dayNumber(today) + turn;
-  const person = people[((n % people.length) + people.length) % people.length];
-  const fresh = endWith(life.people, ends)(person.name) >= addMonths(today, -STALE);
-  return {
-    name: person.name,
-    title: `Write to ${person.name}`,
-    detail: `${fresh ? 'We last wrote in' : 'The last message I have is from'} ${monthTitle(person.last.slice(0, 7))}`,
-  };
-}
-
 // ---------- where my data ends ----------
 
 /** After how many months what I added is old. */

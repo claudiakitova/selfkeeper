@@ -21,14 +21,14 @@ import { useColors } from '../../../../ui/theme';
 
 export default function QuietPage() {
   const { theme: id = '' } = useLocalSearchParams<{ theme: string }>();
-  const { all, back, day } = useQuiet();
+  const { all, back } = useQuiet();
   const theme = themeOf(id);
   const one = all?.find((some) => some.theme.id === id);
   return (
     <Screen padTop={false}>
       <Stack.Screen options={{ title: theme?.name ?? '' }} />
       {!all ? <T soft>Looking over my years…</T> : null}
-      {one ? <Quiet one={one} back={back ? cameBackWords(back) : null} count={back} day={day} /> : null}
+      {one ? <Quiet one={one} back={back ? cameBackWords(back) : null} count={back} /> : null}
       {all && !one ? (
         <Card>
           <T>{theme ? `Nothing to say about ${inSentence(theme)} now.` : 'Nothing here now.'}</T>
@@ -39,8 +39,8 @@ export default function QuietPage() {
   );
 }
 
-function Quiet({ one, back, count, day: today }: { one: QuietTheme; back: string | null; count: ReturnType<typeof useQuiet>['back']; day: string }) {
-  const { life, mine, setMine, saveNote, deleteNote } = useLife();
+function Quiet({ one, back, count }: { one: QuietTheme; back: string | null; count: ReturnType<typeof useQuiet>['back'] }) {
+  const { life, mine, today, setMine, saveNote, deleteNote } = useLife();
   const [asking, setAsking] = useState(false);
   const { theme, bars, last, until } = one;
   const { state, day } = markOf(mine, one, today);

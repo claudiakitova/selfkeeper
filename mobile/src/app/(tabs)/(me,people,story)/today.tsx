@@ -13,9 +13,10 @@ import type { Mine } from '../../../core/mine.ts';
 import { askLife, cardToday } from '../../../core/questions.ts';
 import { SAMPLE_PERSON } from '../../../core/sample.ts';
 import { anyoneGone, marksOf, memoryWords, quietDays, weekInOtherYears, yearLines } from '../../../core/thisday.ts';
-import { backInTouch, dateLabel, greeting, upcoming, type Coming } from '../../../core/today.ts';
+import { dateLabel, greeting, upcoming, type Coming } from '../../../core/today.ts';
 import { myMessages } from '../../../core/said.ts';
 import { yearEnd } from '../../../core/yearend.ts';
+import { useWaitingThings } from '../../../ui/ahead/waiting';
 import { goTo } from '../../../ui/go';
 import { Label, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
@@ -59,7 +60,8 @@ export default function Today() {
   const week = useMemo(() => (life && ready ? weekInOtherYears(life, today, placeOf, files.replies, words) : []), [life, ready, today, placeOf, files, words]);
 
   const soon = useMemo(() => (life && ready ? upcoming(life, today, 2, myMessages(files), files.me, ready.dates, marks) : []), [life, today, files, ready, marks]);
-  const lost = useMemo(() => (life && ready ? backInTouch(life, today, marks, chats, opens) : null), [life, today, ready, marks, chats, opens]);
+  // the one People names today, by the same careful rule (core/silence.ts)
+  const lost = useWaitingThings()?.find(({ key }) => key === 'write') ?? null;
   const quiet = useMemo(() => (life && ready ? quietDays(life, today, marks, files.replies, ready.dates, chats) : []), [life, today, marks, files, ready, chats]);
   const asks = useMemo(() => askLife(life, [...notes, ...fileNotes(files)]), [life, notes, files]);
   const begun = useBegun();
@@ -93,7 +95,7 @@ export default function Today() {
     );
   }
   // someone with a birthday or a plan coming is not also "someone to write to"
-  const person = lost && !soon.some((item) => item.person === lost.name) ? lost : null;
+  const person = lost && !soon.some((item) => item.person === lost.params?.name) ? lost : null;
   return (
     <Screen padTop={false}>
       {top}

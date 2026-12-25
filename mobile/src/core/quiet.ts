@@ -261,7 +261,8 @@ const hardSaid = (text: string) => SAID_RE.test(straight(text));
 /** In what I wrote down myself. */
 const isHard = (text: string) => WROTE_RE.test(straight(text)) || HEAVY.test(text) || ofParting(text);
 
-type At = Known & { themes: Themes };
+/** `now`: the day it is for me, when my life is read from another one (the made-up life ended a while ago). My answers have that day. */
+type At = Known & { themes: Themes; now?: string };
 /** Whether a theme stopped at a hard time, or was someone's I don't bring up: then nothing is said of it. */
 function stoppedHard({ life, files, mine, themes }: At, id: string, last: string): boolean {
   const [from, until] = [addMonths(`${last.slice(0, 7)}-01`, -1), addMonths(`${last.slice(0, 7)}-28`, LAST)];
@@ -334,7 +335,7 @@ export function quietNow(at: At): QuietTheme[] {
     const latest = lines[lines.length - 1].day;
     if (ord(latest) >= now - LAST) continue; // not once, in my messages either
     const since = latest.slice(0, 7);
-    if (marked(mine, id, since, today) === 'over' || stoppedHard(at, id, latest)) continue;
+    if (marked(mine, id, since, at.now ?? today) === 'over' || stoppedHard(at, id, latest)) continue;
     out.push({ theme, since, bars: halves(themes, id, now), last: lastLine(at, id, since), until: now < ord(today) ? monthOf(now - 1) : null, size: all.of(id, now - OVER, now - 1) });
   }
   return out.sort((a, b) => b.size - a.size || (a.theme.id < b.theme.id ? -1 : 1));

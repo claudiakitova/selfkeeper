@@ -1,29 +1,29 @@
-// The short group under the memory: someone to write to (their page, where I can draft the first message), and one question
+// The short group under the memory: someone to write to (the page with our last words, where I write mine), and one question
 // for me, which opens its own page.
 
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { Href } from 'expo-router';
 
-import type { BackInTouch } from '../../core/today.ts';
+import type { OneThing } from '../../core/onething.ts';
 import { QUESTION_LABEL } from '../../core/today.ts';
 import { goTo } from '../go';
 import { Avatar, Group, Icon, T } from '../kit';
 import { hue, useColors } from '../theme';
 
-export function Rows({ person, question }: { person: BackInTouch | null; question: string | null }) {
+export function Rows({ person, question }: { person: OneThing | null; question: string | null }) {
   if (!person && !question) return null;
   return (
     <Group>
       {person ? (
         <Row
           title={person.title}
-          detail={person.detail}
-          hint={`Opens my page about ${person.name}`}
-          onPress={() => goTo({ pathname: '/person/[name]', params: { name: person.name } })}
+          detail={person.detail.replace(/\.$/, '')}
+          hint="Opens our last words, and a place for mine"
+          onPress={() => goTo({ pathname: '/silence', params: person.params })}
           last={!question}
         >
-          <Avatar name={person.name} size={40} />
+          <Avatar name={person.params?.name ?? ''} size={40} />
         </Row>
       ) : null}
       {question ? (

@@ -15,7 +15,7 @@ export const mineKey = {
   personIs: (name: string) => `person:${name}:is`,
   /** this person has died: the value is when, as I said it ("March 2026"), or "yes" */
   personGone: (name: string) => `person:${name}:gone`,
-  /** keep this person out of Today and out of Get back in touch: "yes" */
+  /** keep this person out of whatever the app brings up by itself: "yes" */
   personQuiet: (name: string) => `person:${name}:quiet`,
   /** I call them my ex and still let the app bring them up: "yes" (core/people.ts withEx) */
   personMayComeUp: (name: string) => `person:${name}:may-come-up`,

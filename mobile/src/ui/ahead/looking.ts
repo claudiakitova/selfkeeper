@@ -32,11 +32,11 @@ export function useShifts(): { found: Shift[] | undefined; day: string } {
 const NOTHING: QuietTheme[] = [];
 /** The big themes that are quiet now, and how often such a theme came back. Undefined while they are looked for. */
 export function useQuiet(): { all: QuietTheme[] | undefined; back: Often | null; day: string } {
-  const { life, files, mine, notes } = useLife();
+  const { life, files, mine, notes, today } = useLife();
   const day = useLookingDay();
   const read = useSlowly(files, `themes ${day}`, () => gather(files, day));
   const themes = useMemo(() => (read ? withMine(read, notes, mine, day) : null), [read, notes, mine, day]);
-  const all = useMemo(() => (themes && life ? quietNow({ life, files, mine, today: day, themes }) : undefined), [themes, life, files, mine, day]);
+  const all = useMemo(() => (themes && life ? quietNow({ life, files, mine, today: day, now: today, themes }) : undefined), [themes, life, files, mine, day, today]);
   const back = useMemo(() => (themes && all?.length ? cameBack(themes, mine, day) : null), [themes, all, mine, day]);
   return { all: themes ? (all ?? NOTHING) : undefined, back, day };
 }

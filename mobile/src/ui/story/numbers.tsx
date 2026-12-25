@@ -5,6 +5,7 @@ import { useMemo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { careOf, chapterKey, chapterParts, chapterWords, inCare, openYear, ownOf, turned, yearsSpan } from '../../core/chapters.ts';
+import { yearComing } from '../../core/coming.ts';
 import { homeRuns, type Life } from '../../core/life.ts';
 import { chapterLine, chapterTitle, mayStand, ownSaid, shorten, yearPictures, yearSaid, type Chapter } from '../../core/story.ts';
 import { undatedLine } from '../../core/undated.ts';
@@ -68,7 +69,7 @@ export function YearNumbers({ life }: { life: Life }) {
     return null;
   };
   const only = story.length === 1;
-  const next = String(Number(today.slice(0, 4)) + 1);
+  const next = yearComing(today); // the year its page opens on: this one, and from November the next
   // that I was born, said once at the end, when its year has nothing else; never when I handle that year with care
   const born = told?.born && !life.years.some((year) => year.year === told.born?.year) && !careOf(mine, told.born.year || '0000') ? told.born : null;
   const place = (chapter: Chapter) => {
