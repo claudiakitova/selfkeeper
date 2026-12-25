@@ -1,6 +1,5 @@
-// The tab bar: the four places in Selfkeeper, always at the bottom. Me comes first and is where the app opens: who I
-// am and what Selfkeeper keeps. Then Today (what's worth a look today), My story (the past in order) and People (who
-// I talked to). Each tab has its own stack
+// The tab bar: the three places in Selfkeeper, always at the bottom. Me comes first and is where the app opens: who I am
+// and the notebook for today. Then My story (the past in order) and People (who I talked to). Each tab has its own stack
 // of screens (the folders in brackets), so a year, a month or a person opens inside its tab and the bar stays. Before
 // there's a life to show, the first screen or the photo reading takes the whole screen instead.
 
@@ -47,10 +46,6 @@ export default function TabsLayout() {
         <NativeTabs.Trigger name="(me)">
           <NativeTabs.Trigger.Icon sf={{ default: 'person.crop.circle', selected: 'person.crop.circle.fill' }} md="account_circle" />
           <NativeTabs.Trigger.Label>Me</NativeTabs.Trigger.Label>
-        </NativeTabs.Trigger>
-        <NativeTabs.Trigger name="(home)">
-          <NativeTabs.Trigger.Icon sf="calendar" md="today" />
-          <NativeTabs.Trigger.Label>Today</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="(story)">
           <NativeTabs.Trigger.Icon sf={{ default: 'book', selected: 'book.fill' }} md="auto_stories" />

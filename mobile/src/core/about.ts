@@ -428,6 +428,17 @@ export const ASKS: Record<Slot, { title: string; placeholder: string }> = {
   matters: { title: 'What matters to me', placeholder: 'Like: I want to make things, not just sell them.' },
 };
 
+/** How an empty line on Me begins, for me to go on: "I live in", with a pen beside it. */
+export const BEGINS: Record<Slot, string> = { home: 'I live in', people: 'My people are', work: 'I work as', matters: 'What matters to me is' };
+
+/** A line about me as Me shows it, in one glance: "LinkedIn says I work at Lumen Studio as a senior designer." is "I work at
+ * Lumen Studio", with LinkedIn beside it. The whole line is a tap away. Words of mine stay as I wrote them. */
+export function shortLine(line: Pick<AboutLine, 'text' | 'source' | 'mine'>): { text: string; from: string | null } {
+  if (line.mine) return { text: line.text, from: null };
+  const says = /^(LinkedIn) says (I work(?:ed)? .+?)(?: as an? .+)?\.$/.exec(line.text);
+  return says ? { text: says[2], from: says[1] } : { text: line.text.replace(/\.$/, ''), from: line.source };
+}
+
 /** Whether a slot is one the app can draft (and so can be hidden), not a line of my own. */
 export const isSlot = (slot: string): slot is Slot => (SLOTS as readonly string[]).includes(slot);
 

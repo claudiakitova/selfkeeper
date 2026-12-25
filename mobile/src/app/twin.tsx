@@ -8,5 +8,5 @@ export default function Twin() {
   const params: Record<string, string> = { reply: reply ?? '' };
   if (say !== undefined) params.say = say;
   if (first !== undefined) params.first = first;
-  return <Redirect href={{ pathname: '/(home)/ask', params }} />;
+  return <Redirect href={{ pathname: '/(me)/ask', params }} />;
 }

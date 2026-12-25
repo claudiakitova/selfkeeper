@@ -84,7 +84,7 @@ export function typedFile(typed: Typed, own: Entry[], who: string | null, today:
 <body>
 <h1>What I typed in Selfkeeper</h1>
 <p>${escaped(who ? `${who}, saved on ${when(today)}.` : `Saved on ${when(today)}.`)}</p>
-<p><small>Selfkeeper on another phone reads this file back: under Me, Add to my digital self, then Add files. It also has my marks, which don't show on this page. My photos and downloads aren't in it.</small></p>
+<p><small>Selfkeeper on another phone reads this file back: under Me, My data, Add to my digital self, then Add files. It also has my marks, which don't show on this page. My photos and downloads aren't in it.</small></p>
 ${all.length ? all.join('\n') : '<p>Nothing yet.</p>'}
 ${START}${data}${END}
 </body>

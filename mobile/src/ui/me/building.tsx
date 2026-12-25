@@ -1,10 +1,8 @@
 // Building my digital self: what is in, a thin bar once three services are, and the one next step with a button that goes there.
-// In the made-up life, a short notice that this is Irene instead.
 
 import { View } from 'react-native';
 
 import { inWords, showBar, type Building } from '../../core/progress.ts';
-import { SAMPLE_WORDS } from '../../core/sample.ts';
 import { nextStep } from '../../core/today.ts';
 import { goTo } from '../go';
 import { Card, Pill, T } from '../kit';
@@ -35,21 +33,6 @@ export function BuildingCard({ now, onPhotos }: { now: Building; onPhotos: (() =
         </View>
         <Pill title={step.button} onPress={go} />
       </View>
-    </Card>
-  );
-}
-
-export function SampleCard({ onStart }: { onStart: (() => void) | null }) {
-  return (
-    <Card tint="note" style={{ marginTop: 8, gap: 12 }}>
-      <T kind="small">
-        {SAMPLE_WORDS}
-      </T>
-      {onStart ? (
-        <View style={{ alignSelf: 'flex-start' }}>
-          <Pill title="Start with my own data" icon="camera" onPress={onStart} />
-        </View>
-      ) : null}
     </Card>
   );
 }

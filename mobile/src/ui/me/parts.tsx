@@ -1,17 +1,16 @@
-// The pieces Me, People, What made me well and What's kept share: my face and name, a progress bar, a person's row,
-// a row that opens in place, a heading a screen reader knows is one, a chip to tap or choose, and a field to find
+// The pieces Me, People, What made me well and What's kept share: a progress bar, a person's row, a row that opens in place, a heading a screen reader knows is one, a chip to tap or choose, and a field to find
 // someone by name.
 
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 
 import type { Person } from '../../core/life.ts';
-import { chatName, initials, personRowLine } from '../../core/me.ts';
+import { chatName, personRowLine } from '../../core/me.ts';
 import { isGone, whoIs } from '../../core/people.ts';
 import { goTo } from '../go';
 import { Avatar, Group, Icon, IconTile, Label, T, whole, type IconName } from '../kit';
 import { useLife } from '../LifeContext';
-import { hue, space, type, useColors, type Hue } from '../theme';
+import { space, type, useColors, type Hue } from '../theme';
 
 /** Text this much larger than usual, or more, is large text: rows put their parts under each other instead of side by
  * side, so words keep their width and never split in the middle. */
@@ -20,38 +19,6 @@ const LARGE = 1.5;
 /** Whether the phone is set to large text. */
 export function useLargeText(): boolean {
   return useWindowDimensions().fontScale >= LARGE;
-}
-
-/** My initials in a circle (a person's shape when there's no name), my name, and since when. With large text the name
- * goes under the circle, with the whole width for it. */
-export function Face({ name, sub }: { name: string | null; sub: string }) {
-  const size = 72;
-  const large = useLargeText();
-  return (
-    <View
-      style={[styles.face, large && { flexDirection: 'column', alignItems: 'flex-start' }]}
-      accessible
-      accessibilityRole="header"
-      accessibilityLabel={`${name ?? 'Me'}. ${sub}`}
-    >
-      <View style={[styles.circle, { width: size, height: size, borderRadius: size / 2, backgroundColor: hue.people }]}>
-        {name && initials(name) ? (
-          <Text allowFontScaling={false} style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 27 }}>
-            {whole(initials(name))}
-          </Text>
-        ) : (
-          <Icon name="person" size={34} color="#FFFFFF" />
-        )}
-      </View>
-      <View style={{ flex: large ? 0 : 1, gap: 2 }}>
-        {/* the whole name, on more lines when the text is large: never cut to "Irene No..." */}
-        <T kind="display">{name ?? 'Me'}</T>
-        <T kind="small" soft>
-          {sub}
-        </T>
-      </View>
-    </View>
-  );
 }
 
 /** How much is in: a terracotta bar on a pale one. */
@@ -217,8 +184,6 @@ export function FindField({ value, onChange, placeholder }: { value: string; onC
 }
 
 const styles = StyleSheet.create({
-  face: { flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 4 },
-  circle: { alignItems: 'center', justifyContent: 'center' },
   person: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 16 },
   personBody: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingRight: 16 },
   fold: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 13 },

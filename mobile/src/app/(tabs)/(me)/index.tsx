@@ -1,236 +1,238 @@
-// Me: the first screen, where the app opens. Who I am, not where my data came from. My name and since when (or when I
-// was born, if I said), then a few lines about me in my own words (drafted from my life until I fix them), then the
-// one main thing: the field where I ask myself (the only field for asking in the app). Under it one quiet line that
-// changes every day, a memory from this day in another year, which opens Today, and under it the
-// dates of the year ahead that I already know. Before them a quiet way in for a hard day (my notes to myself are written there, where they are read), and
-// something good to look at. Then how I think and what made me well; adding to my digital self, what Selfkeeper keeps, and settings, one row each. On the made-up life the
-// first thing under the name says that it is made up.
-// My life so far lives in My story and Draft my reply on a person's page: Me stays one calm screen. Dark mode and
-// starting over live in Settings, one tap down. No numbers here. Nothing on Me reads every line of a life: it is the
-// first screen at every start. On a day that belongs to someone I marked gone, Me is quiet like Today: no memory, no
-// question, one calm line that opens Today (core/me.ts: meToday). The memory and that day's check are worked out a
-// moment after Me shows. Their card is there from the start, always one height, and says so when there is nothing: so
-// the first paint is quick and no row moves under my thumb.
+// Me: the first page, and the one the app opens on. Who I am in a few lines, one button to ask myself with a question
+// ready under it, a quiet way in for a hard day, and an open notebook: this week in another year on the left, today on
+// the right (ui/me/notebook.tsx). Under it the way to the rest of today, to how I think and to what made me well.
+// Adding, what is in and what is kept are behind one button at the top, "My data", with a dot when something there
+// waits for me; settings have their own beside it. My 2027 leads My story, and something good is on the page for a hard
+// day. No numbers here. On a day that belongs to someone I marked gone the page is quiet: no memory, no question, one
+// calm line (core/me.ts: meToday). The memory and that check are worked out a moment after Me shows, and their page is
+// there from the start, so nothing moves under my thumb.
 
-import { router } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Pressable, TextInput, useWindowDimensions, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { bornYear, fileNotes, sinceWords } from '../../../core/about.ts';
-import { yearComing } from '../../../core/coming.ts';
-import type { Life } from '../../../core/life.ts';
-import { meToday, myName, progressLine, quietLine, topNumbers } from '../../../core/me.ts';
+import { meToday, myName, quietLine, todayRow, topNumbers } from '../../../core/me.ts';
 import type { Mine } from '../../../core/mine.ts';
-import { building } from '../../../core/progress.ts';
+import { firstOf } from '../../../core/names.ts';
+import { nextPlans } from '../../../core/phone.ts';
 import { SAMPLE_PERSON, SAMPLE_WORDS } from '../../../core/sample.ts';
-import { anyoneGone, marksOf, quietDays } from '../../../core/thisday.ts';
 import { myMessages } from '../../../core/said.ts';
-import { memories, yearlyDates, type Coming, type MemoryCard } from '../../../core/today.ts';
+import { anyoneGone, memoryWords, quietDays } from '../../../core/thisday.ts';
+import { dateLabel, memories, upcoming, type Coming, type MemoryCard } from '../../../core/today.ts';
 import { undatedLine } from '../../../core/undated.ts';
+import { yearEnd } from '../../../core/yearend.ts';
 import { goTo } from '../../../ui/go';
 import { Button, Card, Group, Icon, Pill, Row, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
-import { AboutMe } from '../../../ui/me/about';
+import { EmptyLine, MyLines } from '../../../ui/me/about';
+import { useNewer } from '../../../ui/me/newer';
+import { Notebook } from '../../../ui/me/notebook';
+import { useLargeText } from '../../../ui/me/parts';
+import { useQuestions } from '../../../ui/me/questions';
 import { useTyping } from '../../../ui/me/typing';
-import { Face, Section } from '../../../ui/me/parts';
 import { useColors } from '../../../ui/theme';
-import { AskField } from '../../../ui/today/AskField';
-
-/** The birthdays, which read every line: worked out once per life and day, and kept. */
-const yearly = new WeakMap<Life, { for: string; dates: Coming[] }>();
-function datesOf(life: Life, today: string, files: Parameters<typeof myMessages>[0] & { me: Set<string> }) {
-  const kept = yearly.get(life);
-  if (kept?.for === today) return kept;
-  const next = { for: today, dates: yearlyDates(life, today, myMessages(files), files.me) };
-  yearly.set(life, next);
-  return next;
-}
+import { datesOf } from '../../../ui/today/dates';
+import { useNow } from '../../../ui/useNow';
+import { clock } from '../../../ui/usePhone';
 
 export default function Me() {
-  const { source, usesPhotos, life, photos, files, ends, me, checklist, today, myNameTyped, changePrefs, mine: myWords, notes, canReadPhotos, startWithPhotos } = useLife();
+  const { source, life, photos, files, ends, me, today, myNameTyped, changePrefs, mine, notes, canReadPhotos, startWithPhotos, phone, usesPhotos, access } = useLife();
   const sample = source === 'sample';
   const c = useColors();
+  const large = useLargeText();
   // a list of books or shows without a date is something to ask about too, also once I've dated every one of them
   const hasData = topNumbers(life, 0).length > 0 || !!undatedLine(files);
-  const built = useMemo(() => building(life?.read ?? new Map(), usesPhotos, checklist), [life, usesPhotos, checklist]);
   const name = sample ? SAMPLE_PERSON : myName(myNameTyped ? [myNameTyped] : me, files.me);
   const placeOf = useCallback((id: string) => photos.get(id)?.place, [photos]);
-  // who is gone or quiet, as one string: typing my line about today doesn't set the quiet-day check off again
-  const marksKey = marksOf(myWords);
-  const gone = anyoneGone(myWords);
-  // the memory and whether today is a quiet day, a moment after Me shows: the memory builds the index of moments, and
-  // the quiet day needs the birthdays, which read every line (only when anyone is marked gone)
-  const [later, setLater] = useState<{ key: string; memory: MemoryCard | null; quiet: string[] | null } | null>(null);
-  const laterKey = life ? `${today}\n${marksKey}` : '';
+  // who is gone or quiet, the times in care and my lines about other days, as one string: typing my line about today
+  // sets nothing off again
+  const wordsKey = memoryWords(mine, today);
+  const words = useMemo(() => JSON.parse(wordsKey) as Mine, [wordsKey]);
+  const gone = anyoneGone(words);
+  const key = `${today}\n${wordsKey}`;
+  // the memory, and whether today is a quiet day: that needs the birthdays, which read every line
+  const [told, setTold] = useState<{ key: string; cards: MemoryCard[]; quiet: string[] } | null>(null);
   useEffect(() => {
     if (!life) return undefined;
-    let on = true;
     const wait = setTimeout(() => {
-      const memory = memories(life, today, placeOf, files.replies, myWords).cards[0] ?? null;
-      let quiet: string[] = [];
-      if (gone) {
-        const { dates } = datesOf(life, today, files);
-        quiet = quietDays(life, today, JSON.parse(marksKey) as Mine, [], dates, ends).map((day) => day.name);
-      }
-      if (on) setLater({ key: laterKey, memory, quiet });
+      const cards = memories(life, today, placeOf, files.replies, words).cards;
+      const quiet = gone ? quietDays(life, today, words, [], datesOf(life, today, files), ends).map((day) => day.name) : [];
+      setTold({ key, cards, quiet });
     }, 0);
-    return () => {
-      on = false;
-      clearTimeout(wait);
-    };
-  }, [life, today, placeOf, files, ends, myWords, gone, marksKey, laterKey]);
-  const ready = later?.key === laterKey ? later : null;
-  const shows = meToday(gone, ready ? ready.quiet : null, ready ? ready.memory : undefined);
-  const memory = shows.row === 'memory' ? ready?.memory ?? null : null;
+    return () => clearTimeout(wait);
+  }, [life, today, placeOf, files, ends, gone, words, key]);
+  const ready = told?.key === key ? told : null;
+  const shows = meToday(gone, ready ? ready.quiet : null, ready ? ready.cards[0] ?? null : undefined);
+  // what the row to Today says is behind it, once the page has settled
+  const [near, setNear] = useState<{ key: string; soon: Coming | null; ending: string | null } | null>(null);
+  useEffect(() => {
+    if (!life) return undefined;
+    const wait = setTimeout(() => {
+      const soon = upcoming(life, today, 1, myMessages(files), files.me, datesOf(life, today, files), words)[0] ?? null;
+      setNear({ key, soon, ending: yearEnd(life, words, today, (id) => photos.get(id))?.year ?? null });
+    }, 50);
+    return () => clearTimeout(wait);
+  }, [life, today, files, photos, words, key]);
+  const time = useNow();
+  const plan = useMemo(() => (sample ? null : nextPlans(phone.next, time, words, clock).plans[0] ?? null), [sample, phone, time, words]);
+  const row = todayRow({ plan, soon: near?.key === key ? near.soon : null, ending: near?.key === key ? near.ending : null, years: !!ready?.cards.length });
   // when I said I was born (my answer, or a note of mine that says so): my notes are few, never every line of a life
-  const born = useMemo(() => bornYear(myWords, [...notes, ...fileNotes(files)]), [myWords, notes, files]);
-  // my name, typed right here when Selfkeeper doesn't know it; what I typed is kept if I leave before Save
-  const [open, setOpen] = useState(false);
-  const { words: typed, setWords: setTyped, cameBack, done } = useTyping('me-typing', 'name', '', sample);
-  const naming = open || (cameBack && !name);
-  const keepName = () => {
-    if (typed.trim()) changePrefs({ name: typed.trim() });
-    done();
-    setOpen(false);
-  };
-
-  // a quiet way in for a day when memory or energy is low: right under Ask, before anything else asks for my eyes
-  const hardDay = (
-    <Group>
-      <Row
-        icon="heart"
-        tint="people"
-        title="I'm having a hard day"
-        detail="Who I am, who to call, my notes to myself"
-        onPress={() => goTo('/hard')}
-      />
-      <Row icon="photo" tint="photo" title="Something good" detail="Kind words, a photo or a trip, one at a time" onPress={() => goTo('/good')} last />
-    </Group>
-  );
+  const born = useMemo(() => bornYear(mine, [...notes, ...fileNotes(files)]), [mine, notes, files]);
+  const question = useQuestions()[0];
+  const { copy, old } = useNewer();
+  const waits = !!copy || !!old || (!sample && usesPhotos && access === 'limited');
 
   return (
     <Screen tab>
-      <Face name={name} sub={sinceWords(life?.years[0]?.year ?? null, born)} />
-      {!name && !naming ? (
-        <View style={{ alignSelf: 'flex-start' }}>
-          <Pill title="Add my name" onPress={() => setOpen(true)} />
+      <View style={[styles.top, large && { flexDirection: 'column', alignItems: 'flex-start' }]}>
+        <T kind="small" soft style={{ flex: large ? undefined : 1, fontWeight: '600' }}>
+          {dateLabel(today)}
+        </T>
+        <View style={styles.buttons}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={waits ? 'My data. Something there waits for me' : 'My data'}
+            accessibilityHint="Adding, what is in, and what is kept"
+            onPress={() => goTo('/data')}
+            style={({ pressed }) => [styles.round, { backgroundColor: c.card, boxShadow: c.shadow, opacity: pressed ? 0.75 : 1 }]}
+          >
+            <Icon name="lock" size={15} color={c.ink} />
+            <T kind="small" style={{ fontWeight: '600' }}>
+              My data
+            </T>
+            {waits ? <View style={[styles.dot, { backgroundColor: c.accent }]} /> : null}
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Settings"
+            onPress={() => goTo('/settings')}
+            style={({ pressed }) => [styles.round, styles.gear, { backgroundColor: c.card, boxShadow: c.shadow, opacity: pressed ? 0.75 : 1 }]}
+          >
+            <Icon name="gear" size={20} color={c.ink} />
+          </Pressable>
         </View>
-      ) : null}
-      {naming ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <TextInput
-            autoFocus
-            value={typed}
-            onChangeText={setTyped}
-            placeholder="My name"
-            placeholderTextColor={c.soft}
-            accessibilityLabel="My name"
-            returnKeyType="done"
-            onSubmitEditing={keepName}
-            style={{ flex: 1, minHeight: 48, borderRadius: 14, paddingHorizontal: 14, fontSize: 17, color: c.ink, backgroundColor: c.field, borderWidth: 1, borderColor: c.soft }}
-          />
-          <Pill title="Save" onPress={keepName} />
-        </View>
-      ) : null}
-      {sample ? (
-        <Card tint="note" style={{ gap: 2, paddingVertical: 12 }}>
-          <T kind="small">{SAMPLE_WORDS}</T>
-          {canReadPhotos ? <Button title="Start with my own data" kind="quiet" onPress={startWithPhotos} /> : null}
-        </Card>
-      ) : null}
-      <AboutMe />
+      </View>
+      <View style={{ gap: 2 }}>
+        <T kind="title" header>
+          {name ? `I'm ${firstOf(name)}.` : 'This is me'}
+        </T>
+        <T kind="small" soft>
+          {sinceWords(life?.years[0]?.year ?? null, born)}
+        </T>
+        {sample ? (
+          <T kind="small" soft>
+            {SAMPLE_WORDS}
+          </T>
+        ) : null}
+      </View>
+      {sample && canReadPhotos ? <Button title="Start with my own data" kind="plain" onPress={startWithPhotos} /> : null}
+      <MyLines naming={name ? null : <NameLine sample={sample} onKeep={(typed) => changePrefs({ name: typed })} />} />
 
       {hasData ? (
         <>
-          <AskField placeholder="Ask myself" />
-          {hardDay}
-          <DayCard
-            label={shows.row === 'quiet' && ready?.quiet ? quietLine(ready.quiet) : memory ? `${memory.over}. ${memory.title}. ${memory.detail}` : shows.row === 'none' ? NO_MEMORY : 'This day in other years'}
-          >
-            {shows.row === 'quiet' && ready?.quiet ? (
-              <T lines={3}>{quietLine(ready.quiet)}</T>
-            ) : memory ? (
-              <>
-                <T kind="tiny" soft style={{ fontWeight: '600' }}>
-                  {memory.over}
-                </T>
-                <T lines={3}>{memory.title}</T>
-                {memory.detail ? (
-                  <T kind="tiny" soft>
-                    {memory.detail}
-                  </T>
-                ) : null}
-              </>
-            ) : shows.row === 'none' ? (
-              <T kind="small" soft lines={3}>
-                {NO_MEMORY}
-              </T>
-            ) : null}
-          </DayCard>
-          <Group>
-            <Row icon="cake" tint="trip" title={`My ${yearComing(today)}`} detail="Birthdays, anniversaries and my plans" onPress={() => goTo('/ahead')} last />
-          </Group>
+          <AskMyself question={shows.question ? question : undefined} />
+          <HardDay />
+          <Notebook key={key} cards={shows.row === 'wait' ? null : ready?.cards ?? null} quiet={shows.row === 'quiet' && ready ? quietLine(ready.quiet) : null} today={today} sample={sample} placeOf={placeOf} />
         </>
       ) : (
-        <Card tint="accent">
-          <T kind="subheading">Nothing in yet</T>
-          <T kind="small">My digital self starts with my photos. Then my chats, posts and music, a part at a time.</T>
-          <Button title="Add to my digital self" onPress={() => goTo('/more')} />
-        </Card>
+        <>
+          <Card tint="accent">
+            <T kind="subheading">Nothing in yet</T>
+            <T kind="small">My digital self starts with my photos. Then my chats, posts and music, a part at a time.</T>
+            <Button title="Add to my digital self" onPress={() => goTo('/more')} />
+          </Card>
+          <HardDay />
+        </>
       )}
-      {hasData ? null : hardDay}
-
-      <Section>More about me</Section>
       <Group>
+        {hasData && shows.row !== 'quiet' ? <Row icon="calendar" tint="calendar" title="Today" detail={row} onPress={() => goTo('/today')} /> : null}
         <Row icon="diary" tint="note" title="How I think" detail="My big choices, in my own words" onPress={() => goTo('/think')} />
         <Row icon="heart" tint="mood" title="What made me well" detail="My best and lowest months" onPress={() => goTo('/well')} last />
-      </Group>
-
-      <Section>My data</Section>
-      <Group>
-        <Row icon="plus" tint="watch" title="Add to my digital self" detail={progressLine(built)} onPress={() => goTo('/more')} />
-        <Row icon="lock" tint="book" title="What's kept, and privacy" detail="Everything it read. Selfkeeper sends nothing" onPress={() => goTo('/kept')} />
-        <Row icon="moon" tint="plain" title="Settings" detail={!sample && usesPhotos ? 'Dark mode, my photos, starting over' : 'Dark mode, a lock, starting over'} onPress={() => goTo('/settings')} last />
       </Group>
     </Screen>
   );
 }
 
-const NO_MEMORY = 'Nothing from other years near this day.';
-
-/** The card under Ask that leads to Today: a memory, a quiet line, or that there is none. It is there from the first
- * moment with room for the usual memory, so what is under it seldom moves when the memory comes. The whole
- * words are on Today, one tap away, and a screen reader says them here. */
-function DayCard({ label, children }: { label: string; children: ReactNode }) {
+/** The one place for asking on this page: a button that opens Ask, and under it one question that is ready to tap. */
+function AskMyself({ question }: { question: string | undefined }) {
   const c = useColors();
-  const { fontScale } = useWindowDimensions();
+  return (
+    <View style={[styles.ask, { backgroundColor: c.accent }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Ask myself" accessibilityHint="Opens a place to type or say a question" onPress={() => goTo('/ask')} style={({ pressed }) => [styles.askRow, { opacity: pressed ? 0.75 : 1 }]}>
+        <T kind="subheading" style={{ flex: 1, color: c.onAccent }}>
+          Ask myself
+        </T>
+        <View style={[styles.go, { backgroundColor: c.onAccent }]}>
+          <Icon name="search" size={19} color={c.accent} />
+        </View>
+      </Pressable>
+      {question ? (
+        <Pressable accessibilityRole="button" onPress={() => goTo({ pathname: '/ask', params: { q: question } })} style={({ pressed }) => [styles.askRow, styles.ready, { borderTopColor: c.onAccent, opacity: pressed ? 0.75 : 1 }]}>
+          <T style={{ flex: 1, color: c.onAccent }}>{question}</T>
+          <Icon name="chevron" size={14} color={c.onAccent} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+/** A quiet way in for a day when memory or energy is low. */
+function HardDay() {
+  const c = useColors();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityHint="Opens Today"
-      onPress={() => router.navigate('/today')}
-      style={({ pressed }) => ({
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
-        // its small line, two lines of words and the small line under them, with room around; more when they need it
-        minHeight: Math.ceil((19 + 2 * 24 + 19) * fontScale) + 28,
-        paddingHorizontal: 14,
-        paddingVertical: 10,
-        borderRadius: 18,
-        borderCurve: 'continuous',
-        backgroundColor: c.note,
-        opacity: pressed ? 0.75 : 1,
-      })}
+      accessibilityHint="Who I am, who to call, something good, my notes to myself"
+      onPress={() => goTo('/hard')}
+      style={({ pressed }) => [styles.hard, { backgroundColor: c.field, opacity: pressed ? 0.75 : 1 }]}
     >
-      <View style={{ flex: 1, gap: 1 }}>{children}</View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-        <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
-          Today
-        </T>
-        <Icon name="chevron" size={13} color={c.accent} />
-      </View>
+      <Icon name="heart" size={17} color={c.ink} />
+      <T style={{ fontWeight: '600', flexShrink: 1 }}>I&apos;m having a hard day</T>
     </Pressable>
   );
 }
+
+/** My name, typed right here when Selfkeeper doesn't know it; what I typed is kept if I leave before Done. */
+function NameLine({ sample, onKeep }: { sample: boolean; onKeep: (name: string) => void }) {
+  const c = useColors();
+  const [open, setOpen] = useState(false);
+  const { words, setWords, cameBack, done } = useTyping('me-typing', 'name', '', sample);
+  if (!open && !cameBack) return <EmptyLine words="My name is" onPress={() => setOpen(true)} />;
+  const keep = () => {
+    if (words.trim()) onKeep(words.trim());
+    done();
+    setOpen(false);
+  };
+  return (
+    <View style={[styles.name, { borderBottomColor: c.accent }]}>
+      <TextInput
+        autoFocus
+        value={words}
+        onChangeText={setWords}
+        placeholder="My name"
+        placeholderTextColor={c.soft}
+        accessibilityLabel="My name"
+        returnKeyType="done"
+        onSubmitEditing={keep}
+        style={{ flex: 1, minHeight: 48, fontSize: 17, color: c.ink }}
+      />
+      <Pill title="Done" onPress={keep} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  // with large text the buttons go under the date
+  top: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  buttons: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  round: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, borderRadius: 22, paddingHorizontal: 16, flexShrink: 1 },
+  gear: { width: 44, height: 44, paddingHorizontal: 0, justifyContent: 'center', flexShrink: 0 },
+  // on the edge of the button, so it takes no room from the words
+  dot: { position: 'absolute', top: 1, right: 7, width: 10, height: 10, borderRadius: 5 },
+  ask: { borderRadius: 26, borderCurve: 'continuous', paddingLeft: 20, paddingRight: 10 },
+  askRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 8 },
+  ready: { borderTopWidth: StyleSheet.hairlineWidth, minHeight: 48, paddingRight: 12 },
+  go: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  hard: { flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'flex-start', minHeight: 46, borderRadius: 23, paddingHorizontal: 18, paddingVertical: 8, maxWidth: '100%' },
+  name: { flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 1, paddingBottom: 4 },
+});

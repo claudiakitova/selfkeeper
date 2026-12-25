@@ -38,7 +38,7 @@ export { memories, type MemoryCard } from './thisday.ts';
 export const QUESTION_LABEL = 'One question for me';
 
 /**
- * What "Keep Anna out of Today" does, in one line under its checkbox (Dec 21, 2026): the app never brings her up by
+ * What "Don't bring Anna up" does, in one line under its checkbox (Dec 21, 2026): the app never brings her up by
  * itself (Today, Me's memory and own sentence, the hard-day page, Something good, the daily question), and everywhere
  * I go or ask she shows like anyone else (My story, People, Me's "My people", What made me well, My life so far, Ask).
  */
@@ -429,29 +429,13 @@ function lastDay(life: Life, today: string, all: boolean, known: string[] = []):
 }
 
 /**
- * The quiet line at the bottom of Today when what I added stops more than three months before today: "What I added goes
+ * The quiet line on My data when what I added stops more than three months before today: "What I added goes
  * to Aug 28, 2025." Null when it's fresh or there's nothing. `end` is copiesEnd. After six months a card takes its place
  * (renew.ts: todayCard).
  */
 export function dataEndLine(end: string | null, today: string): string | null {
   if (!end || end >= addMonths(today, -STALE)) return null;
   return `What I added goes to ${when(end)}.`;
-}
-
-// ---------- a note I just saved ----------
-
-/** The note in `notes` that isn't in `known` (the notes Today had seen), the latest added; null when there's none. */
-export function newNote(known: ReadonlySet<string>, notes: Note[]): Note | null {
-  for (let i = notes.length - 1; i >= 0; i--) if (!known.has(notes[i].id) && !notes[i].removed) return notes[i];
-  return null;
-}
-
-/** What Today says right after I save a note, and where a tap takes me: the note's day, or its month or year. */
-export function savedNote(note: Note, today: string): { line: string; link: string; day: string | null; month: string | null } {
-  const line = `I saved my note: ${note.title}.`;
-  if (note.date.length === 10) return { line, link: note.date === today ? "Open today's page" : `Open ${when(note.date)}`, day: note.date, month: null };
-  if (note.date.length === 7) return { line, link: `Open ${monthTitle(note.date)}`, day: null, month: note.date };
-  return { line, link: '', day: null, month: null };
 }
 
 // ---------- the next step ----------

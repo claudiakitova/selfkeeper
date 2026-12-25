@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 const src = new URL('../src/', import.meta.url);
-const group = 'app/(tabs)/(home,story,people,me)/';
+const group = 'app/(tabs)/(me,people,story)/';
 const files = [
   ...readdirSync(new URL('ui/story/', src)).filter((f) => f.endsWith('.tsx')).map((f) => `ui/story/${f}`),
   'ui/parts.tsx',

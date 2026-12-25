@@ -103,7 +103,7 @@ function anyMark(mine: Mine): boolean {
 
 /**
  * A month as My story shows it: everyone I talked to, someone I keep out of Today too. My story is where I go to look,
- * and "Keep X out of Today" means only that the app won't bring X up by itself (Dec 21, 2026). Someone who has died
+ * and "Don't bring X up" means only that the app won't bring X up by itself (Dec 21, 2026). Someone who has died
  * stays, since they were there. Kept as a function for the month page and openYear; it now leaves nobody out.
  */
 export function openMonth<M extends Pick<MonthView, 'talk'>>(month: M, _mine: Mine): M {
