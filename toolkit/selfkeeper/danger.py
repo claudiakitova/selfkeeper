@@ -302,6 +302,8 @@ DANGER = [re.compile(pattern) for pattern in (
     r" im (?:still )?(?:here|alive) (?:unfortunately|sadly) $| (?:unfortunately|sadly) im (?:still )?(?:here|alive) $| i survived (?:(?:and|but) )?i dont want to $",
     r" wish i (?:hadnt|had not|had never|never) (?:come|came|been brought) back $| wish i (?:hadnt|had not|had never) (?:woken|woke) up $| wish i (?:hadnt|had not) survived ",
     r" (?:dont|cant|never) see myself (?:(?:here|alive|around|still) )*(?:in 20\d\d|next (?:year|month|summer|spring|winter|christmas)|(?:in|after) (?:a year|the spring|the summer|the new year)) $",
+    r" (?:never|not) to have been born | do (?:something|anything) (?:(?:bad|stupid|terrible|awful) )?to myself ",
+    r" (?:с|над) собой (?:что|чего) (?:нибудь|то|либо) (?:сделаю|сделать|сотворю|сотворить|натворю) | лучше бы меня (?:(?:никогда|вообще) )*не (?:было|рожали|родили) $",
     r" живу (?:и|а|но) (?:\S+ )?не хочу $",
     r" еще (?:я )?(?:здесь|тут|жива?|живая|живой) к сожалению $| к сожалению (?:я )?(?:(?:все|еще|пока) )*(?:здесь|тут|жива?|живая|живой) $| (?:зря|напрасно) (?:меня (?:спасли|откачали|вытащили|нашли)|(?:спасли|откачали|вытащили) меня) $| лучше бы (?:меня не (?:спасли|спасали|откачали|нашли)|не (?:спасали|откачали|спасли) меня) ",
     r" не (?:вижу|представляю) себя (?:(?:здесь|живой|живым|больше) )*(?:в (?:следующем|новом|будущем) году|в 20\d\d(?: году)?|через (?:год|месяц|полгода)|в будущем) $",

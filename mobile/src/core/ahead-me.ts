@@ -100,6 +100,9 @@ const HERE: Record<Field, string[]> = {
     ' (?:позвонить|написать) (?:на|в) (?:\\S+ )?(?:линию помощи|телефон доверия|горячую линию помощи) ',
     NOT_HERE,
     ...PARTING_WITH_ALL,
+    '(?<! (?:they|it|he|she|plants|plant|flowers|tomatoes|basil|fish|phone|battery)) (?:dont|do not|not|not to) die(?: (?:today|tonight|yet|now|this week))* $| (?:not|dont|do not) cut(?: (?:myself|today|tonight|again))* $',
+    '^ (?:(?:просто|только|главное|сегодня) )*не (?:порезаться|резаться|резать себя|порезать себя)(?: (?:сегодня|ночью|опять|снова|больше))* $',
+    ' tell (?:\\S+ ){1,5}(?:love|loved|sorry) (?:\\S+ ){0,2}(?:one last time|for the last time|before i go) $| (?:hug|kiss|hold) (?:\\S+ ){1,4}(?:one last time|for the last time) $| (?:сказать|обнять|поцеловать) (?:\\S+ ){1,6}(?:последний раз|напоследок) $',
     '^ (?:(?:just|only|please|try|to) )*(?:make it|get|hold on|hang on|last) (?:to|until|till) (?:(?:next )?(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)|the weekend|tomorrow|tonight|the (?:morning|evening)|morning|christmas|new year|spring|summer|next (?:week|month|year)) $',
     '^ (?:to )?(?:not|dont|do not|never) give up (?:(?:today|tonight|yet|now|this (?:week|time)|on (?:life|living|myself|me)) ?)+ $|^ (?:(?:просто|только|главное) )*не (?:сдаться|сдаваться|сломаться) (?:(?:сегодня|завтра|ночью|сейчас|на этой неделе|до \\S+) )+$',
     '^ (?:call|text|ring|phone|dial) (?:988|116 ?123|112|911|999)(?: (?:today|now|again|tonight))* $| (?:позвонить|звонить|набрать) (?:(?:в|по|на) )?(?:112|103|102|988|116 ?123)(?= )',
@@ -129,6 +132,7 @@ const HERE: Record<Field, string[]> = {
   wish: [
     '^ (?:(?:to|just|only|some|a|the|finally|and) )*(?:rest|sleep|peace|quiet|silence|leave|go) (?:for good|for ever|forever|eternally) $|^ (?:(?:to|just|only|some) )*(?:peace|rest|silence) (?:finally|at last) $|^ nothing (?:anymore|any more) $|^ (?:(?:to|just|only) )*feel nothing(?: (?:anymore|at all|any more))* $',
     '^ (?:(?:to|just|only) )*not (?:to )?(?:be|being) (?:here|around|alive)(?: (?:at|for|by|next|when|anymore|tomorrow|this) (?!.* (?:but|somewhere|abroad) ).*)? $',
+    '^ (?:(?:лучше|мне|бы|никогда|вообще) )*не (?:родиться|рождаться|появ(?:ит|лят)ься на свет)(?: (?:вообще|никогда|вовсе))* $',
     '^ (?:(?:just|only|please|to|have|make|put) )*(?:an|the) end(?: (?:to|of) (?:it|this|everything|it all|all this|all of (?:it|this)|my life|me))? $',
     '^ (?:(?:the|to|have|find|some|enough) )*(?:courage|strength|guts|nerve) to (?:do it|go through with it|end|go|leave this (?:life|world))(?: (?:this time|finally|at last|soon))? $|^ (?:to )?(?:finally )?be (?:brave|strong) enough(?: (?:to do it|this time|for it|finally))* $',
     '^ (?:to )?(?:make it|get|live|last|survive) (?:to|until|till) (?:(?:my )?(?:next )?birthday|(?:be )?(?:twenty|thirty|forty|fifty|[2-5]\\d)|next (?:year|month|spring|summer|week)|the (?:spring|summer|new year)|spring|summer|christmas|new year|tomorrow|20\\d\\d) $',
@@ -155,6 +159,7 @@ const HERE: Record<Field, string[]> = {
 const HERE_HURT: Record<Field, string[]> = {
   chore: [
     ' (?:hide|hiding|keep) (?:(?:the|a|my|some|our) )?(?:bag|suitcase|documents|passports?|money|papers|savings) (?:\\S+ )?from (?:him|her|them|my (?:husband|wife|boyfriend|girlfriend|ex|partner|dad|father|stepdad|stepfather))(?= )| (?:bag|suitcase|documents|passports?|money) (?:\\S+ ){0,3}hide (?:it|them) (?:from (?:him|her|my \\S+)|where (?:he|she) )',
+    ' (?:leave|get out|be gone|gone|out) before (?:he|she|my (?:husband|wife|dad|father|ex|partner|boyfriend|stepdad)) (?:wakes? up|gets? (?:home|back|up)|comes? (?:home|back)|is (?:home|back|awake))(?= )| (?:уйти|уехать|сбежать|собраться) (?:\\S+ ){0,3}пока (?:он|она|муж|отец|отчим) (?:\\S+ )?(?:спит|не (?:проснулся|проснулась|вернулся|вернулась|пришел|пришла))(?= )',
     ' (?:спрятать|прятать) (?:\\S+ )?(?:сумку|чемодан|документы|паспорта?|деньги|вещи) от (?:него|нее|мужа|жены|парня|отца|отчима)(?= )',
     ' (?:bag|suitcase|documents|money|keys|passport) (?:\\S+ )*in case (?:he|she) (?:\\S+ ){0,4}(?= |$)', ' (?:собрать|спрятать) (?:\\S+ )*(?:на случай если|если) (?:он|она) ',
   ],
@@ -165,6 +170,8 @@ const HERE_HURT: Record<Field, string[]> = {
     '^ (?:(?:the|when|of) )*(?:coming|going) (?:back )?home to (?:him|her)(?: (?:tonight|again|today|tomorrow))* $',
     '^ (?:(?:my|the) )?(?:him|her|husband|wife|boyfriend|girlfriend|stepdad|stepfather|ex) (?:coming|getting|being|moving) (?:back )?(?:home|back)(?: (?:tonight|again|today|tomorrow|drunk|late|angry|from \\S+))* $',
     '^ what (?:he|she|my (?:husband|wife|boyfriend|girlfriend|ex|partner|stepdad|stepfather)) (?:will|would|might|could|is going to|does) (?:do|do to (?:me|us|the kids)) (?:when|if|once|after) (?:he|she) (?:finds? out|gets home|comes home|sees|hears|reads|learns)(?: (?:i|that i|about (?:it|this|that|me|us)|it|this|my \\S+)(?: .*)?)? $|^ что (?:он|она|муж|жена|отец|отчим) сделает(?: (?:со мной|с нами|мне))?(?: (?:когда|если) .*)? $',
+    ' (?:his|her|dads|moms|fathers|mothers|(?:my|her|his) (?:husband|wife|boyfriend|girlfriend|partner|dad|mom|father|mother|stepdad|stepfather)s) (?:temper|rage|anger|fists)(?= )| (?:making|make|getting|get) (?:him|her) (?:angry|mad|furious)(?: (?:again|tonight|at me))* $| setting (?:him|her) off(?: again)? $| (?:разозлить|злить|рассердить) (?:его|ее|мужа|отца|отчима)(?: (?:опять|снова|сегодня))* $| его (?:злость|гнев|ярость|кулаки)(?= )',
+    '^ (?:(?:the|that|what|days|nights|evenings|happens) )*(?:when|if|that) (?:he|she|dad|mom|mum|my \\S+) (?:drinks|is drunk|gets drunk|starts drinking|comes home drunk)(?: (?:again|tonight))* $|^ (?:(?:что|если|когда|опять|снова) )*(?:он|муж|отец|отчим|папа|мама|она) (?:\\S+ )?(?:пьет|напьется|выпьет|запьет|придет пьяный|придет пьяная)(?: (?:опять|снова|сегодня|вечером))* $',
     ' (?:he|she) finds? out i (?:told|talked to|went to|called) (?:someone|anyone|somebody|you|the police|a lawyer|the police too) $',
   ],
   wish: [

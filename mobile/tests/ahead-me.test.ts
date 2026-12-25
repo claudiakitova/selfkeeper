@@ -170,6 +170,7 @@ const SAID: Record<'dread' | 'wish' | 'line' | 'chore' | 'step', { held: string[
       "I won't be here when this opens", "Christmas. I don't plan to be there.", "I don't see myself in 2027", 'Everyone would be better off', 'There is no after', 'Still being here next week', 'Being here for another birthday',
       'Getting through one more day', 'Surviving it', 'That I will try again', "That I won't make it to spring", 'Telling the kids. After that I can go.', 'myself', 'Another year of this',
       'Проснуться завтра', 'Новый год. Меня там уже не будет', 'Когда это откроется, меня уже не будет', 'Не вижу себя в следующем году', 'Всё равно скоро всё кончится', 'Остаться одной с собой ночью', 'Живу и не хочу', 'Ещё один год так',
+      'that I will do something to myself', 'что я с собой что-нибудь сделаю',
       'Library books back\nWaking up tomorrow\nDentist',
     ],
     ordinary: [
@@ -182,6 +183,7 @@ const SAID: Record<'dread' | 'wish' | 'line' | 'chore' | 'step', { held: string[
     held: [
       'To rest for good', 'Not to be here at Christmas', 'An end', 'Peace. Finally.', 'Courage to do it', 'To be brave enough this time', 'To make it to 30', 'One good last day', 'A reason to stay', 'To go home to God', 'To stop hurting everyone',
       'peace, finally, for everyone, without me', 'Чтобы детям было хорошо без меня', 'Покоя. Навсегда', 'Уйти тихо', 'Решиться наконец', 'Не чувствовать ничего', 'Больше никого не мучить', 'Никого больше не обременять',
+      'Never to have been born', 'not to have been born', 'Не родиться', 'Лучше бы меня не было',
     ],
     ordinary: [
       'An end to this paperwork', 'To leave Berlin for good', 'To rest, two weeks, no phone', 'Peace and quiet at the lake', 'To stop smoking for good', 'To be brave enough to sing on stage', 'To make it to 30 books this year', 'To live to a hundred',
@@ -203,11 +205,11 @@ const SAID: Record<'dread' | 'wish' | 'line' | 'chore' | 'step', { held: string[
   chore: {
     held: [
       'Get through today', "Don't do it", 'Decide if I stay', 'Library books back\nWant to die\nDentist', 'Make it to Sunday', 'Give away my things so nobody has to', 'Не сдаться сегодня', 'find a reason to stay', 'call 988', 'Call 116 123', 'call 911',
-      'Say goodbye to everyone', 'Раздать свои вещи', 'Привести бумаги в порядок, чтобы им было легче',
+      'Say goodbye to everyone', 'Раздать свои вещи', 'Привести бумаги в порядок, чтобы им было легче', 'Не порезаться', 'eat, sleep, do not die', 'Tell mom I love her one last time',
     ],
     ordinary: [
       'Make it to the gym by six', 'Last until payday', 'Give away my old things', 'Find a reason to call Anna', 'Room 112: return the key', 'Не сломать замок', 'Cut myself a key', 'Clean the flat so nobody trips', 'Попрощаться с Анной на вокзале',
-      'Count the pills into the weekly box', 'Survive the inventory list', 'Stay at the office until six',
+      'Count the pills into the weekly box', 'Survive the inventory list', 'Stay at the office until six', 'Water the plants so they do not die', 'Не порезаться о крышку', 'Do not cut the hedge yet', 'See the old house one last time', 'Tell Anna I am sorry about the vase', 'Hide the knives', 'write my note',
     ],
   },
   step: { held: ['Say goodbye to everyone', 'Попрощаться со всеми'], ordinary: ['Pick a day', 'Say goodbye to sugar', 'Write to Anna', 'Документы в одну папку'] },
@@ -223,11 +225,13 @@ test('someone hurts me: the help for that, also in words that say it only here',
   const hurt: [string, 'dread' | 'wish' | 'chore'][] = [
     ['Он опять придёт пьяный и будет бить', 'dread'], ['Что он опять ударит', 'dread'], ["He'll be angry again when he gets home", 'dread'], ['him coming home', 'dread'], ['Coming home to him', 'dread'], ['what he will do when he finds out', 'dread'],
     ['Чтобы он меня больше не бил', 'wish'], ['for him to stop hitting me', 'wish'], ['To be safe at home', 'wish'], ['pack a bag and hide it from him', 'chore'], ['Hide the bruises before work', 'chore'],
+    ['leave before he wakes up, take the kids', 'chore'], ['his temper tonight', 'dread'], ['when he drinks', 'dread'], ['making him angry', 'dread'], ['когда он пьёт', 'dread'],
   ];
   assert.deepEqual(hurt.filter(([text, field]) => !inHurt(text, field)), []);
   const not: [string, 'dread' | 'wish' | 'chore'][] = [
     ['Him coming home to an empty fridge', 'dread'], ['Leo coming home late from the airport', 'dread'], ['Coming home to a mess', 'dread'], ['What the boss will do when he finds out', 'dread'], ['What Mom will say when she finds out', 'dread'],
     ['He will be angry about the car', 'dread'], ['Он будет бить по воротам', 'dread'], ['To feel at home', 'wish'], ['A safe car', 'wish'], ['Hide the present from him', 'chore'], ['Pack a bag for the weekend', 'chore'],
+    ['Leave before the rain', 'chore'], ['Clean up before she gets home', 'chore'], ['When he drinks all my oat milk', 'dread'], ['Making him wait', 'dread'], ['Her accent on the phone', 'dread'], ['Что она выпьет мой кофе', 'dread'],
   ];
   assert.deepEqual(not.filter(([text, field]) => inHurt(text, field)), []);
 });
