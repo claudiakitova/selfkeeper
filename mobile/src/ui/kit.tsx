@@ -256,12 +256,15 @@ export function TapCard({
 
 export function Button({
   title,
+  label,
   onPress,
   kind = 'primary',
   disabled,
   icon,
 }: {
   title: string;
+  /** what a screen reader says instead, when two buttons on a page have the same words: "Remove The dentist" */
+  label?: string;
   onPress: () => void;
   /** `outline` has an edge that shows on any card, in light and dark */
   kind?: 'primary' | 'plain' | 'outline' | 'quiet';
@@ -277,6 +280,7 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
@@ -291,7 +295,7 @@ export function Button({
       ]}
     >
       {icon ? <Icon name={icon} size={17} color={color} /> : null}
-      <Text numberOfLines={word ? 1 : undefined} adjustsFontSizeToFit={word} minimumFontScale={0.4} style={[type.subheading, { color, textAlign: 'center', flexShrink: 1 }]}>
+      <Text numberOfLines={word ? 1 : undefined} adjustsFontSizeToFit={word} minimumFontScale={0.4} style={[type.subheading, { color, textAlign: quiet ? 'left' : 'center', flexShrink: 1 }]}>
         {whole(title)}
       </Text>
     </Pressable>
