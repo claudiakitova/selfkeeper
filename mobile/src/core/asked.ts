@@ -9,7 +9,7 @@ import { aboutAgain, tellable } from './again.ts';
 import { theirAge } from './ages.ts';
 import { lookAhead, lookAtMonth, monthly, type Ahead, type Ends, type Guess } from './ahead.ts';
 import { whatChanged } from './changed.ts';
-import { isOver, sureDates, yearComing, type Ahead as InCalendar, type Known } from './coming.ts';
+import { isOver, sureDates, yearComing, type Ahead as InCalendar, type Known, type Sure } from './coming.ts';
 import { countriesOf, withHome } from './countries.ts';
 import { danger, tells } from './danger.ts';
 import { joined, MONTH_NAMES, monthTitle } from './dates.ts';
@@ -24,6 +24,7 @@ import { aboutGifts } from './gifts.ts';
 import { hardNews, heavyDay, helpWith, lead, leadAtOnce, OWN, phrase, type LeadLife, type Reply } from './lead.ts';
 import type { Life, Note } from './life.ts';
 import { letGo, movesOn, partsFrom } from './letgo.ts';
+import { aboutLately, saysNoPlace } from './lately.ts';
 import { lookBack, type LookedBack } from './lookback.ts';
 import { keptKinds } from './me.ts';
 import { asMeant, namedPlainly, pointing } from './meant.ts';
@@ -650,10 +651,31 @@ function howItBegan(said: string, at: LeadLife, marks: Marks): Reply | null {
 }
 
 const FRIENDS = /(?<!\p{L})(?:best|closest|close|good)\s+(?:friends?|people)(?!\p{L})|(?<!\p{L})(?:лучш|близк|хорош)\p{L}+\s+(?:друз|друг|подруг|люд)\p{L}*/iu;
+/** "Whose birthday is next?" looks for somebody to think of; "Whose birthday is in February?" asks what is so. */
+const NEXT_BIRTHDAYS = /(?<!\p{L})(?:next|upcoming|coming|soon)(?!\p{L}).*(?:birthday|b-?day)|(?:birthday|b-?day).*(?<!\p{L})(?:next|upcoming|coming|soon)(?!\p{L})|(?:ближайш|следующ|скоро).*рожд|рожд.*(?:скоро|ближайш|следующ)/iu;
+/** My life without the dates ahead of someone whose last words with me were a quarrel: "six years since I met Paul". One I ask about by name stays. */
+function withoutParted(at: LeadLife, question: string): LeadLife {
+  const { coming, parted } = at;
+  if (!coming || !parted) return at;
+  const people = at.people.filter(({ group }) => !group).map(({ name }) => ({ name, first: name.split(' ')[0] }));
+  const them = (text: string): string[] => {
+    const whole = people.filter(({ name }) => text.includes(name));
+    if (whole.length) return whole.map(({ name }) => name);
+    // "Met Paul", with two people called so: when one of them is one I parted from, it isn't brought up
+    const said = new Set(text.split(/[^\p{L}\p{N}]+/u));
+    return people.filter(({ first }) => first.length > 1 && said.has(first)).map(({ name }) => name);
+  };
+  const gone = ({ person, text }: Sure) => (person ? [person] : them(text)).some((name) => parted(name) && about(question, at).person !== name);
+  return { ...at, coming: (from, until) => coming(from, until).filter((date) => !gone(date)) };
+}
 async function answerTo(question: string, at: LeadLife, before?: string): Promise<{ meant: string; matches: Answer; reply: Reply }> {
   const marks = { ...marksOf(at.mine), cut: at.cut, missing: (russian: boolean) => elsewhere(at, russian) };
-  // a friend whose last words with me were a quarrel (lastwords.ts) is no best friend, however many messages we have
-  if (FRIENDS.test(question)) marks.gone = new Map([...marks.gone, ...at.people.filter(({ name, group }) => !group && at.parted?.(name)).map(({ name }): [string, string] => [name, name])]);
+  // a friend whose last words with me were a quarrel (lastwords.ts) is no best friend, however many messages we have; and the next
+  // birthdays leave them out, and so do the dates ahead, unless the question names them
+  const parted = () => at.people.filter(({ name, group }) => !group && at.parted?.(name)).map(({ name }) => name);
+  if (FRIENDS.test(question)) marks.gone = new Map([...marks.gone, ...parted().map((name): [string, string] => [name, name])]);
+  if (NEXT_BIRTHDAYS.test(question)) marks.maybe = new Set([...(marks.maybe ?? []), ...parted()]);
+  at = withoutParted(at, question);
   const asked = sameWords(goingOn(typedOut(question, at.people), before ? yearToCome(before, at) : null), at.today, (who) => (about(who, at).person ? who : null));
   const plain = before ? asked : onMine(asked, () => about(asked, at).person);
   const typed = newsOf(achieved(direct(lastMonth(plain, at.today)), at), at, marks);
@@ -666,11 +688,11 @@ async function answerTo(question: string, at: LeadLife, before?: string): Promis
     return before?.kind === 'answer' ? before : said;
   };
   // the note is called what I typed, not by the names in my chats
-  const reply = daysOld(meant, at, marks, person) ?? leadAtOnce(meant, at, marks) ?? writtenDown(question, at.found, marks, at.today) ?? (TOGETHER.test(meant) ? aboutHowLong(HOW_LONG_WE[+ru.isCyrillic(meant)], HOW_LONG_WE[+ru.isCyrillic(meant)], at, marks) : null) ?? aboutWords(meant, at, marks, (name) => about(name, at).person) ?? aboutFirstLast(meant, at, marks, person, typed) ?? aboutSearches(meant, at, marks) ?? aboutWorkedMost(meant, at, marks) ?? aboutJobStart(meant, at, marks) ?? homeNow(meant, at) ?? myPeople(meant, at) ?? myPeriod(meant, at) ?? aboutHowLong(plain, meant, at, marks) ?? comingWith(meant, at, marks, person) ?? aboutOccasions(meant, at, person) ?? aboutBirthday(meant, at, marks, person) ?? aboutGifts(meant, at, marks, person) ?? aboutAgain(meant, at, marks) ?? howItBegan(meant, at, marks) ?? aboutPlans(meant, at, marks, person) ?? aboutSelf(meant, at, marks, person) ?? onlyMine(meant, at, marks) ?? aboutDark(meant, at, marks) ?? (person() ? null : whoIsHe(meant)) ?? aboutUsual(meant, at, marks) ?? reminder(question, at.today) ?? aboutSurprises(meant, at) ?? whatChanged(meant, at, marks) ?? theirAge(meant, at, marks, person) ?? aboutDayToCome(meant, at, marks, person) ?? ahead() ?? untilThat(meant, at) ?? aboutDay(meant, at, marks, person);
+  const reply = daysOld(meant, at, marks, person) ?? leadAtOnce(meant, at, marks) ?? writtenDown(question, at.found, marks, at.today) ?? (TOGETHER.test(meant) ? aboutHowLong(HOW_LONG_WE[+ru.isCyrillic(meant)], HOW_LONG_WE[+ru.isCyrillic(meant)], at, marks) : null) ?? aboutWords(meant, at, marks, (name) => about(name, at).person) ?? aboutFirstLast(meant, at, marks, person, typed) ?? aboutSearches(meant, at, marks) ?? aboutLately(meant, at, marks) ?? aboutWorkedMost(meant, at, marks) ?? aboutJobStart(meant, at, marks) ?? homeNow(meant, at) ?? myPeople(meant, at) ?? myPeriod(meant, at) ?? aboutHowLong(plain, meant, at, marks) ?? comingWith(meant, at, marks, person) ?? aboutOccasions(meant, at, person) ?? aboutBirthday(meant, at, marks, person) ?? aboutGifts(meant, at, marks, person) ?? aboutAgain(meant, at, marks) ?? howItBegan(meant, at, marks) ?? aboutPlans(meant, at, marks, person) ?? aboutSelf(meant, at, marks, person) ?? onlyMine(meant, at, marks) ?? aboutDark(meant, at, marks) ?? (person() ? null : whoIsHe(meant)) ?? aboutUsual(meant, at, marks) ?? reminder(question, at.today) ?? aboutSurprises(meant, at) ?? whatChanged(meant, at, marks) ?? theirAge(meant, at, marks, person) ?? aboutDayToCome(meant, at, marks, person) ?? ahead() ?? untilThat(meant, at) ?? aboutDay(meant, at, marks, person);
   if (reply) return { meant, matches: { kind: 'nothing' }, reply };
   const matches = await answer(at.found, meant, undefined, Infinity, 30, at.today, marks);
   const said_ = lead(matches, meant, at, marks);
-  const first = (notMine(meant, said_, at) ? null : ageThen(meant, said_, at)) ?? noneAhead(meant, said_, at) ?? withHome(said_, at.countries);
+  const first = (notMine(meant, said_, at) ? null : ageThen(meant, said_, at)) ?? noneAhead(meant, said_, at) ?? saysNoPlace(meant, said_, at.people.map(({ name }) => name)) ?? withHome(said_, at.countries);
   const whole = await wholeTold(meant, first, at, marks) ?? (await thatTime(meant, first, at, marks));
   if (whole) return { meant, matches, reply: whole };
   const day = thatDay(meant, at, marks);
