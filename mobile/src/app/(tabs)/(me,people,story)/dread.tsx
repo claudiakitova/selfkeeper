@@ -6,18 +6,17 @@
 
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { dateIn, dayAhead, RISKY } from '../../../core/ahead-me.ts';
 import { addDays } from '../../../core/dates.ts';
 import { answering, askedToday, better, betterWords, closedOnes, closedWords, closing, dreads, howLine, HOWS, onAnotherDay, openedApart, over, WORSE, type Dread, type How } from '../../../core/dread.ts';
 import { DoneLine, HowOften, Said } from '../../../ui/ahead/parts';
-import { DayPick, useApart, useParts, Write } from '../../../ui/ahead/writing';
+import { DayPick, OpenRow, Small, useApart, useParts, Write } from '../../../ui/ahead/writing';
 import { goTo } from '../../../ui/go';
 import { Button, Card, Group, Heading, Icon, Label, Screen, T } from '../../../ui/kit';
 import { newId, useLife } from '../../../ui/LifeContext';
 import { Choice, Choices, Fold } from '../../../ui/me/parts';
-import { useColors } from '../../../ui/theme';
 
 /** Until when a dread without a day is closed. */
 const A_MONTH = 30;
@@ -248,58 +247,25 @@ function More({ one, onOut }: { one: Dread; onOut: () => void }) {
       </View>
     );
   return (
-    <View style={styles.more}>
-      {one.how ? null : (
-        <View style={styles.small}>
-          <Button title={one.closed ? 'It’s on another day' : 'It hasn’t happened yet'} kind="quiet" onPress={() => setMoves(true)} />
-        </View>
-      )}
-      <View style={styles.small}>
-        <Button title="Take it out" kind="quiet" onPress={onOut} />
-      </View>
-    </View>
+    <Small>
+      {one.how ? null : <Button title={one.closed ? 'It’s on another day' : 'It hasn’t happened yet'} kind="quiet" onPress={() => setMoves(true)} />}
+      <Button title="Take it out" kind="quiet" onPress={onOut} />
+    </Small>
   );
 }
 
 /** One that is over, in a row that opens in place. */
 function Past({ one, last, onOut }: { one: Dread; last: boolean; onOut: () => void }) {
   const { today } = useLife();
-  const c = useColors();
-  const [open, setOpen] = useState(false);
   return (
-    <View style={{ borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        aria-expanded={open}
-        onPress={() => setOpen(!open)}
-        style={({ pressed }) => [styles.row, { backgroundColor: pressed ? c.field : 'transparent' }]}
-      >
-        <View style={{ flex: 1, gap: 2 }}>
-          <T>{one.text}</T>
-          <T kind="small" soft>
-            {howLine(one, today)}
-          </T>
-        </View>
-        <View style={{ transform: [{ rotate: open ? '-90deg' : '90deg' }] }}>
-          <Icon name="chevron" size={13} color={c.faint} />
-        </View>
-      </Pressable>
-      {open ? (
-        <View style={styles.inside}>
-          <Answer one={one} />
-          <More one={one} onOut={onOut} />
-        </View>
-      ) : null}
-    </View>
+    <OpenRow title={one.text} line={howLine(one, today)} last={last}>
+      <Answer one={one} />
+      <More one={one} onOut={onOut} />
+    </OpenRow>
   );
 }
 
 const styles = StyleSheet.create({
   past: { gap: 10, marginTop: 6 },
   closed: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  more: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 22 },
-  small: { maxWidth: '100%' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, paddingHorizontal: 16, paddingVertical: 12 },
-  inside: { gap: 12, paddingHorizontal: 16, paddingBottom: 14 },
 });
