@@ -10,7 +10,7 @@ import { withPhone } from '../core/phone.ts';
 import { withShortcuts } from '../core/shortcut.ts';
 import type { Towns } from '../core/places.ts';
 import { bump, FileLife, lifeFromJson, lifeToJson, READERS, readFiles } from '../core/readers.ts';
-import { sampleFromJson } from '../core/sample.ts';
+import { sampleFromJson, sampleMine } from '../core/sample.ts';
 import { whatCame, type Came } from '../core/came.ts';
 import type { Ends } from '../core/ahead.ts';
 import { chatEnds, whatIsNew, withoutArrived, type Newer } from '../core/newer.ts';
@@ -199,7 +199,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   const [problem, setProblem] = useState<string | null>(null);
   // The made-up life's notes and homes can be changed to try things out, but are never saved.
   const [myWords, setMyWords] = useState<Mine>({});
-  const [sampleWords, setSampleWords] = useState<Mine>({}); // tried on the made-up life: kept only until the app closes
+  const [sampleWords, setSampleWords] = useState<Mine>(() => sampleMine(localDay(Date.now()))); // tried on the made-up life: kept only until the app closes
   const [sampleNotes, setSampleNotes] = useState<Note[]>([]);
   const [sampleHomes, setSampleHomes] = useState<Home[]>([]);
   const reading = useRef(false);
@@ -785,7 +785,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     reading.current = false;
     setMyNotes([]);
     setMyWords((wordsNow.current = {}));
-    setSampleWords({});
+    setSampleWords(sampleMine(localDay(Date.now())));
     setMyHomes([]);
     setChecklist({});
     setDownloads([]);
@@ -806,7 +806,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     setDownloads([]);
     setMyNotes([]);
     setMyWords((wordsNow.current = {}));
-    setSampleWords({});
+    setSampleWords(sampleMine(localDay(Date.now())));
     setMyHomes([]);
     setChecklist({});
     setSampleNotes([]);

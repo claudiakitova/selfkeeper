@@ -104,6 +104,18 @@ public class PhoneRecordsModule: Module {
       return ["done": done, "due": due]
     }
 
+    // The reminders not done yet that have no day, each with the day it was made: "It has been on my list since October 18"
+    AsyncFunction("waitingReminders") { () async -> [[String: Any]] in
+      guard Self.access(.reminder) == "all" else { return [] }
+      let store = EKEventStore()
+      let lists = store.calendars(for: .reminder)
+      if lists.isEmpty { return [] }
+      return await Self.reminders(store, store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: lists)) { reminder in
+        guard reminder.dueDateComponents == nil, let made = reminder.creationDate else { return nil }
+        return ["id": reminder.calendarItemIdentifier, "title": reminder.title ?? "", "made": Self.ms(made)]
+      }
+    }
+
     // ---------- contacts ----------
 
     Function("contactsAccess") { () -> String in

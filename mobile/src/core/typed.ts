@@ -5,7 +5,7 @@
 import type { Entry } from './ask.ts';
 import { count, joined, when } from './dates.ts';
 import { noteKey, shownNotes, type Home, type Note } from './life.ts';
-import { said, saidUnder, type Mine } from './mine.ts';
+import { said, saidUnder, thingsOf, type KindOfMine, type Mine } from './mine.ts';
 import { OWN_KINDS, marksOf } from './mywords.ts';
 
 /** `name`: my own name, when I typed it (Settings). */
@@ -52,6 +52,9 @@ export function typedFile(typed: Typed, own: Entry[], who: string | null, today:
   const part = (title: string, lines: string[]) => (lines.length ? `<h2>${title}</h2>\n${lines.join('\n')}` : '');
   const person = (end: string) => saidUnder(mine, 'person:').flatMap(([rest, words]): [string, string][] => (rest.endsWith(end) ? [[rest.slice(0, -end.length), words]] : []));
   const about = saidUnder(mine, 'about:').map(([, words]) => words);
+  // a thing with its parts reads as its words, with the rest of what I said about it under them
+  const things = (kind: KindOfMine, main: string, ...rest: string[]) =>
+    thingsOf(mine, kind).flatMap(({ parts: one }) => (one[main] ? [line(one.on ? when(one.on) : '', [one[main], ...rest.map((part) => one[part] ?? '')].filter(Boolean).join('\n'))] : []));
   const notes = [...shownNotes(typed.notes)].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   const all = [
     part('About me', about.map((words) => line('', words))),
@@ -69,6 +72,11 @@ export function typedFile(typed: Typed, own: Entry[], who: string | null, today:
       ...saidUnder(mine, 'chapter:').map(([rest, words]) => line(when(rest.split(':')[0]), words)),
       ...saidUnder(mine, 'care:').filter(([, words]) => words !== 'yes').map(([time, words]) => line(when(time), words)),
     ]),
+    part('What I dreaded, and how it was', things('dread', 'text', 'how', 'line')),
+    part('Big things I want', things('wish', 'text', 'step')),
+    part('On my list', things('chore', 'text')),
+    part('Stories I named', things('story', 'name')),
+    part('Do I expect to move?', things('move', 'said', 'came')),
     part('Watched and read', [...of('watched'), ...of('book read')].map((entry) => line(when(entry.day), entry.text))),
   ].filter(Boolean);
   // "<" never stands in the data, so nothing I wrote can end it early

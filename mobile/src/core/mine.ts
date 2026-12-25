@@ -40,7 +40,24 @@ export const mineKey = {
   day: (day: string) => `day:${day}`,
   /** when I watched or read something no file has a date for: a year, a month or a day; `kind` is "show" or "book" */
   when: (kind: string, title: string) => `when:${kind}:${title}`,
+  /** something of mine with a few parts of its own (KINDS_OF_MINE), each part under its own key: "dread:k3x:text" */
+  part: (kind: KindOfMine, id: string, part: string) => `${kind}:${id}:${part}`,
 };
+
+/**
+ * What I write down about what is ahead of me, one thing at a time, each with a few parts:
+ * - dread: what I'm dreading (`text`, written `on`, `opens` on a day, then `how` it was and a `line` about it)
+ * - wish: a big thing I want (`text`, `on`, my first `step`, the day it is `done`, or the day I let it `gone`)
+ * - move: whether I expect to move (`said`, `on`, and `came`, how it went a year later)
+ * - chore: something that has waited (`text`, `on`, `minutes` it took, `done`, `back` on a day, or `gone`)
+ * - place: a place that keeps coming up (`plan`, the month I want to go, or `dream`); `id` is the place's name
+ * - theme: a big theme that went quiet (`again`, a day, or `done`); `id` is the theme's
+ * - story: a story I named (`name`, `on`)
+ * - noday: a plan with no day yet (`offered`, `day`, or `gone`)
+ * - letter: someone I wrote to after a long silence (`on`)
+ */
+export const KINDS_OF_MINE = ['dread', 'wish', 'move', 'chore', 'place', 'theme', 'story', 'noday', 'letter'] as const;
+export type KindOfMine = (typeof KINDS_OF_MINE)[number];
 
 /** What I said under a key, trimmed, or null. */
 export function said(mine: Mine, key: string): string | null {
@@ -60,6 +77,21 @@ export function saidUnder(mine: Mine, prefix: string): [id: string, words: strin
     if (value) out.push([key.slice(prefix.length), value]);
   }
   return out;
+}
+
+/** The things of one kind I wrote down, each with its parts, in the order kept. An id may have a colon in it (a name, a
+ * place); a part never does. */
+export function thingsOf(mine: Mine, kind: KindOfMine): { id: string; parts: Record<string, string> }[] {
+  const out = new Map<string, Record<string, string>>();
+  for (const [rest, words] of saidUnder(mine, `${kind}:`)) {
+    const cut = rest.lastIndexOf(':');
+    if (cut < 1) continue;
+    const id = rest.slice(0, cut);
+    const parts = out.get(id) ?? {};
+    parts[rest.slice(cut + 1)] = words;
+    out.set(id, parts);
+  }
+  return [...out].map(([id, parts]) => ({ id, parts }));
 }
 
 /** The store with one key set, or removed when the words are empty or null. Never changes the store it was given. */

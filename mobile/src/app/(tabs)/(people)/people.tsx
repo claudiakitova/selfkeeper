@@ -20,6 +20,7 @@ import { birthdaysFound, firstName, headingWords, latelyHeading, latelyInCare, s
 import { firstPart, guessWords, myPeopleNow, myPeopleWords, searchPeople } from '../../../core/mypeople.ts';
 import { isGone, numberFor, numberWords, stillInTouch } from '../../../core/people.ts';
 import { myMessages } from '../../../core/said.ts';
+import { WaitingForMe } from '../../../ui/ahead/people';
 import { goTo } from '../../../ui/go';
 import { Avatar, Button, Card, Group, IconTile, Label, Screen, Segmented, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
@@ -123,6 +124,8 @@ export default function People() {
           ) : null}
         </>
       ) : null}
+
+      {!searching ? <WaitingForMe /> : null}
 
       {/* one likely pair at a time: the same person under two names, joined only when I say yes */}
       {!searching ? <SameCard life={life} stacked={stacked} /> : null}

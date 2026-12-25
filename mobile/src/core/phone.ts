@@ -172,6 +172,10 @@ export function healthTogether(had: Health, now: Health, from: string | null): H
 /** What the module reads from Reminders: the ones I ticked off, and the ones not done yet that have a day. */
 export type RawReminders = { done: { title: string; at: number }[]; due: RawDue[] };
 export type RawDue = { title: string; at: number; allDay: boolean };
+/** A reminder not done yet that has no day, as the module gives it: `made` is when I wrote it down. */
+export type RawWaiting = { id: string; title: string; made: number };
+/** The same, with its day. */
+export type WaitingReminder = { id: string; title: string; since: string };
 /** A reminder I ticked off, on the day I did. */
 export type DoneReminder = [day: string, title: string];
 
@@ -208,6 +212,19 @@ export function dueSoon(due: RawDue[], now: number): RawEvent[] {
     if (day < today || day > tomorrow || !squash(title)) return [];
     return [{ calendar: 'reminders', title, from: at, until: dayStart(addDays(day, 1)), allDay, repeats: false, reminder: true }];
   });
+}
+
+/** The reminders that wait without a day, the oldest first; the same words twice count once, from the first time. */
+export function remindersWaiting(raw: RawWaiting[], today: string): WaitingReminder[] {
+  const seen = new Set<string>();
+  return raw
+    .flatMap(({ id, title, made }): WaitingReminder[] => {
+      const words = squash(title);
+      const since = localDay(made);
+      return id && words && since <= today ? [{ id, title: words, since }] : [];
+    })
+    .sort((a, b) => (a.since < b.since ? -1 : a.since > b.since ? 1 : 0))
+    .filter(({ title }) => !seen.has(casefold(title)) && seen.add(casefold(title)));
 }
 
 // ---------- contacts ----------

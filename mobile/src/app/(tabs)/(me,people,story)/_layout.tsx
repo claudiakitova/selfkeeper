@@ -96,6 +96,17 @@ function Body() {
       <Stack.Screen name="kept" options={{ title: "What's kept, and privacy" }} />
       <Stack.Screen name="remembered" options={{ title: 'People I remember' }} />
       <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+      <Stack.Screen name="wanted" options={{ title: 'Places that keep coming up' }} />
+      <Stack.Screen name="move" options={{ title: 'Do I expect to move?' }} />
+      <Stack.Screen name="dread" options={{ title: 'What am I dreading?' }} />
+      <Stack.Screen name="wishes" options={{ title: 'Big things I want' }} />
+      <Stack.Screen name="waiting" options={{ title: 'On my list' }} />
+      <Stack.Screen name="silence" options={{ title: 'After a long silence' }} />
+      <Stack.Screen name="noday" options={{ title: 'No day yet' }} />
+      <Stack.Screen name="stay" options={{ title: 'A year later' }} />
+      <Stack.Screen name="shifted" options={{ title: 'What changed' }} />
+      <Stack.Screen name="quiet/[theme]" options={{ title: '' }} />
+      <Stack.Screen name="told/[story]" options={{ title: '' }} />
     </Stack>
   );
 }

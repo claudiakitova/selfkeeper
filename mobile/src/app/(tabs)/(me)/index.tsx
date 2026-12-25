@@ -21,6 +21,7 @@ import { anyoneGone, memoryWords, quietDays } from '../../../core/thisday.ts';
 import { dateLabel, memories, upcoming, type Coming, type MemoryCard } from '../../../core/today.ts';
 import { undatedLine } from '../../../core/undated.ts';
 import { yearEnd } from '../../../core/yearend.ts';
+import { AheadOfMe } from '../../../ui/ahead/me';
 import { goTo } from '../../../ui/go';
 import { Button, Card, Group, Icon, Pill, Row, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
@@ -144,6 +145,7 @@ export default function Me() {
           <HardDay />
         </>
       )}
+      {hasData ? <AheadOfMe quiet={!shows.question} /> : null}
       <Group>
         {hasData && shows.row !== 'quiet' ? <Row icon="calendar" tint="calendar" title="Today" detail={row} onPress={() => goTo('/today')} /> : null}
         <Row icon="diary" tint="note" title="How I think" detail="My big choices, in my own words" onPress={() => goTo('/think')} />

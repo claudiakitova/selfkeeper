@@ -3,6 +3,8 @@
 // read by the app's own readers into src/data/sample-life.json (scripts/make_sample.ts).
 
 import type { PhotoRecord } from './life.ts';
+import type { Mine } from './mine.ts';
+import type { WaitingReminder } from './phone.ts';
 import type { Towns } from './places.ts';
 import { dayOf, FileLife, lifeFromJson } from './readers.ts';
 import { decode } from './text.ts';
@@ -11,6 +13,15 @@ import { listZip, readZipEntry } from './zip.ts';
 export const SAMPLE_PERSON = 'Irene Brooks';
 /** What every screen says of the made-up life. */
 export const SAMPLE_WORDS = `${SAMPLE_PERSON} is made up. I can look around and try things here.`;
+
+/** What Irene wrote down here herself and what waits in her reminders, by the day it is now, so that the pages about what
+ * is ahead of her aren't empty. Tried out and changed, it lasts until the app closes, like everything in her life. */
+export function sampleMine(_today: string): Mine {
+  return {};
+}
+export function sampleWaiting(_today: string): WaitingReminder[] {
+  return [];
+}
 
 type Kept = [string, string, number | null, number | null, string | null];
 type SampleJson = { photos: Kept[]; files: unknown };

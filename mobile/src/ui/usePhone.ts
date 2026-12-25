@@ -11,8 +11,8 @@ import { backHome, byItself, ended, givenUp, goesOn, halted, handedOver, KINDS, 
 import type { Ahead } from '../core/coming.ts';
 import { addDays, localDay, pad } from '../core/dates.ts';
 import {
-  calendarDays, calendarOn, calendarTogether, contactsKept, dayStart, dueSoon, eventsAhead, healthDays, healthFrom, healthTogether, NO_HEALTH, remindersDone, remindersFrom, remindersTogether,
-  type DoneReminder, type FromPhone, type Health, type PhoneCalendar, type PhoneContact, type PhoneEvent, type RawEvent,
+  calendarDays, calendarOn, calendarTogether, contactsKept, dayStart, dueSoon, eventsAhead, healthDays, healthFrom, healthTogether, NO_HEALTH, remindersDone, remindersFrom, remindersTogether, remindersWaiting,
+  type DoneReminder, type FromPhone, type Health, type PhoneCalendar, type PhoneContact, type PhoneEvent, type RawEvent, type WaitingReminder,
 } from '../core/phone.ts';
 import { handed, handedTogether, NOTHING_HANDED, thingsIn, type FromShortcuts } from '../core/shortcut.ts';
 import { canHandOver, clearHanded, hearBack, readHanded, writeWant } from '../data/shortcuts';
@@ -71,6 +71,8 @@ export type Phone = {
   next: RawEvent[];
   /** what my calendar has after today, to the end of next year */
   ahead: Ahead[];
+  /** the reminders that wait without a day; read each time, kept nowhere */
+  waiting: WaitingReminder[];
   /** asks the phone and reads everything; what went wrong, in a sentence, or null */
   turnOn: (what: What) => Promise<string | null>;
   /** `keep`: what came in stays in my life */
@@ -114,6 +116,7 @@ export function usePhone() {
   const [next, setNext] = useState<RawEvent[]>([]);
   const [later, setLater] = useState<ReturnType<typeof eventsAhead>>([]);
   const [due, setDue] = useState<RawEvent[]>([]);
+  const [waiting, setWaiting] = useState<WaitingReminder[]>([]);
   const [busy, setBusy] = useState<What | null>(null);
   const [coming, setComing] = useState<Kind | null>(null);
   const [show, setShow] = useState<Kind | null>(null);
@@ -214,7 +217,10 @@ export function usePhone() {
     async (whole: boolean) => {
       if (!phoneRecords) return;
       const deleted = forgotten();
-      if (phoneRecords.remindersAccess() !== 'all') return setDue([]);
+      if (phoneRecords.remindersAccess() !== 'all') {
+        setWaiting([]);
+        return setDue([]);
+      }
       const at = Date.now();
       const today = localDay(at);
       const from = whole ? null : remindersFrom(now.current.done, now.current.choices.ticked);
@@ -222,6 +228,10 @@ export function usePhone() {
       if (forgotten() !== deleted || !now.current.choices.reminders) return;
       const soon = dueSoon(raw.due, at);
       setDue((had) => (same(had, soon) ? had : soon));
+      // one that can't be read leaves the rest as it is
+      const left = remindersWaiting((await phoneRecords.waitingReminders?.().catch(() => [])) ?? [], today);
+      if (forgotten() !== deleted || !now.current.choices.reminders) return;
+      setWaiting((had) => (same(had, left) ? had : left));
       putDone(remindersTogether(now.current.done, remindersDone(raw.done, today), from));
       choose({ ticked: today });
     },
@@ -483,6 +493,7 @@ export function usePhone() {
       } else if (what === 'reminders') {
         choose({ reminders: false, ticked: null });
         setDue([]);
+        setWaiting([]);
         if (!keep) putDone([]);
       } else {
         choose({ contacts: false });
@@ -509,6 +520,7 @@ export function usePhone() {
     setNext([]);
     setLater([]);
     setDue([]);
+    setWaiting([]);
   }, [noPiece, shown]);
 
   const { calendars, chosen } = choices;
@@ -538,13 +550,14 @@ export function usePhone() {
       shown,
       dropShortcuts,
       next: [...next.filter((one) => calendarOn(one.calendar, calendars, chosen)), ...due],
+      waiting,
       ahead: later.filter(([, , id]) => calendarOn(id, calendars, chosen)).map(([day, title]) => [day, title]),
       turnOn,
       turnOff,
       showNight: (on) => choose({ night: on }),
       showCalendar: (id, on) => choose({ chosen: { ...now.current.choices.chosen, [id]: on } }),
     }),
-    [bring, busy, calendars, choices, choose, chosen, coming, contacts, done, dropShortcuts, due, from, health, later, next, shortcuts, show, shown, stopBringing, turnOff, turnOn],
+    [bring, busy, calendars, choices, choose, chosen, coming, contacts, done, dropShortcuts, due, from, health, later, next, shortcuts, show, shown, stopBringing, turnOff, turnOn, waiting],
   );
   return { phone, from, shortcuts, start, refresh, forget };
 }
