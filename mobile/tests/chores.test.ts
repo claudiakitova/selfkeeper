@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 import { apartIn, RISKY, type Part } from '../src/core/ahead-me.ts';
 import {
-  adding, again, backWords, choreThings, chores, clockWords, comeBack, doneChores, doneLine, elapsed, finishing, heldChores, lastTime, laterChores, leftOn, minutesWords, offList, openChores, puttingOff, runningChore, sampleChores, sampleReminders,
+  adding, again, backWords, choreThings, chores, clockWords, comeBack, doneChores, doneLine, elapsed, finishing, heldChores, lastTime, laterChores, leftOn, minutesWords, offList, OUT_KEY, openChores, puttingOff, runningChore, sampleChores, sampleReminders,
   sinceWords, starting, stopping, takingOff, typedMinutes, underAnHour, underAnHourWords, waitedWords, waitingLine, type Chore,
 } from '../src/core/chores.ts';
 import { addDays } from '../src/core/dates.ts';
@@ -128,6 +128,17 @@ test('nobody who has died or whom I keep out, and nothing hard, comes up from my
   assert.deepEqual(choreThings(read(care, [COAT]), TODAY), []);
 });
 
+test('a reminder says where it comes from, and all of them can be left out of the list and brought back', () => {
+  assert.equal(sinceWords(only(read({}, [COAT])), TODAY), 'From my reminders, since October 18');
+  assert.match(choreThings(read({}, [COAT]), TODAY)[0].detail, /^From my reminders, since October 18\./);
+  const typed = put({}, 'a', adding('Call the plumber', '2026-12-01'));
+  const out = { ...typed, [OUT_KEY]: TODAY };
+  assert.deepEqual(read(out, [COAT]).map(({ text }) => text), ['Call the plumber']);
+  assert.deepEqual(read(typed, [COAT]).map(({ text }) => text).sort(), ['Call the plumber', COAT.title]);
+  // what I did with one here stays mine
+  assert.equal(doneChores(read({ ...out, ...put({}, COAT.id, [['text', COAT.title], ['on', COAT.since], ['from', 'reminders'], ['done', TODAY]]) }, [COAT])).length, 1);
+});
+
 test('the row on Me says what waits, when Me may name it', () => {
   const tax = { id: 't', title: 'Tax return', since: '2026-11-02' };
   assert.equal(waitingLine(read({}, [COAT, tax]), TODAY), `${COAT.title}, and 1 more`);
@@ -139,7 +150,7 @@ test('the card on Me: only what has waited, two at most, another each day', () =
   const fresh = { ...COAT, since: '2027-01-01' };
   assert.deepEqual(choreThings(read({}, [fresh]), TODAY), [], 'a reminder from last week');
   const [thing] = choreThings(read({}, [COAT]), TODAY);
-  assert.deepEqual([thing.title, thing.detail, thing.to, thing.params], [COAT.title, 'On my list since October 18.', '/waiting', { id: COAT.id }]);
+  assert.deepEqual([thing.title, thing.detail, thing.to, thing.params], [COAT.title, 'From my reminders, since October 18.', '/waiting', { id: COAT.id }]);
   const many = Array.from({ length: 40 }, (_, i): WaitingReminder => ({ id: `r${i}`, title: `Repair chair number ${i}`, since: '2026-10-01' }));
   const today = choreThings(read({}, many), TODAY).map(({ key }) => key);
   assert.equal(today.length, 2);

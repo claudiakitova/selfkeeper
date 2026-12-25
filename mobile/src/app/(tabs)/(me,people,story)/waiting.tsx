@@ -1,7 +1,7 @@
 // On my list: one thing that has waited, and a clock to see how little it takes. What is here I typed, or it waits in my phone's
 // reminders without a day. The clock is the time it was started (core/chores.ts), so it counts on with the phone locked and the app
-// closed. Selfkeeper never changes a reminder, and says so once, when I finish one or take it off. Opened from Me; with `id`, at
-// that one.
+// closed. Selfkeeper never changes a reminder, and says so once, when I finish one or take it off. The reminders can be left out of
+// this list as a whole, at its end. Opened from Me; with `id`, at that one.
 
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -9,7 +9,7 @@ import { AppState, StyleSheet, TextInput, View } from 'react-native';
 
 import { inDanger, partsOf, RISKY, type Part } from '../../../core/ahead-me.ts';
 import {
-  adding, again, backWords, cleared, clockWords, comeBack, doneChores, doneLine, elapsed, finishing, heldChores, laterChores, lastTime, leftOn, minutesWords, offList, openChores, puttingOff, runningChore, sinceWords, starting, stopping, takingOff,
+  adding, again, backWords, cleared, clockWords, comeBack, doneChores, doneLine, elapsed, finishing, heldChores, laterChores, lastTime, leftOn, minutesWords, offList, openChores, OUT_KEY, puttingOff, remindersOut, runningChore, sinceWords, starting, stopping, takingOff,
   typedMinutes, underAnHour, underAnHourWords, waitedWords, type Chore,
 } from '../../../core/chores.ts';
 import { useChores } from '../../../ui/ahead/chores';
@@ -32,7 +32,7 @@ type Did = { what: 'done' | 'later' | 'off' | 'out'; id: string; ran?: number; b
 
 export default function WaitingPage() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { mine, today, source, phone } = useLife();
+  const { mine, setMine, today, source, phone } = useLife();
   const { put } = useParts('chore');
   const all = useChores();
   const [open, setOpen] = useState<string | null | undefined>(typeof id === 'string' && id ? id : undefined); // undefined: the first one
@@ -196,6 +196,16 @@ export default function WaitingPage() {
             <OnlyMine key={one.id} on={one.on} words={[one.text]} onOut={() => does(one, 'out', cleared)} />
           ))}
         </Fold>
+      ) : null}
+      {remindersOut(mine) ? (
+        <DoneLine title="My reminders aren’t on this list." detail="They stay in Reminders as they are." onUndo={() => setMine(OUT_KEY, null)} />
+      ) : waits.some(({ reminder }) => reminder) || later.some(({ reminder }) => reminder) ? (
+        <View>
+          <T kind="small" soft>
+            My reminders without a day wait here too.
+          </T>
+          <Button title="Leave my reminders out" kind="quiet" onPress={() => setMine(OUT_KEY, today)} />
+        </View>
       ) : null}
       {off.length ? (
         <Fold title="Off my list" detail="What I don’t have to do" icon="archive" tint="plain">

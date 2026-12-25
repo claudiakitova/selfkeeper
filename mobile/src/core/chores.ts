@@ -52,10 +52,15 @@ const DAY = /^\d{4}-\d\d-\d\d$/;
 const day = (words: string | undefined) => (words && DAY.test(words) ? words : null);
 const number = (words: string | undefined) => (words && /^\d{1,15}$/.test(words) ? Number(words) : null);
 
+/** I keep the reminders of my phone out of this list. What I finished or timed of them here stays. */
+export const OUT_KEY = mineKey.part('chore', 'reminders', 'out');
+export const remindersOut = (mine: Mine): boolean => !!mine[OUT_KEY];
+
 /** What is and was on my list, the longest waiting first. A reminder I ticked off or deleted on the phone is gone here too, unless
  * its clock runs or I finished it here. One that names someone who has died or whom I keep out isn't shown at all: it would come up
  * by itself. */
-export function chores(mine: Mine, waiting: readonly WaitingReminder[], today: string, apart: Apart): Chore[] {
+export function chores(mine: Mine, reminders: readonly WaitingReminder[], today: string, apart: Apart): Chore[] {
+  const waiting = remindersOut(mine) ? [] : reminders;
   const there = new Map(waiting.map((one) => [one.id, one]));
   const quiet = (text: string) => !mayMention(mine, text) || namesGone(mine, text);
   const all: Chore[] = [];
@@ -137,7 +142,8 @@ export function clockWords(ms: number): string {
   const [h, m, s] = [Math.floor(all / 3600), Math.floor(all / 60) % 60, all % 60];
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`;
 }
-export const sinceWords = ({ on }: Chore, today: string): string => (on === today ? 'On my list since today' : `On my list since ${dateIn(on, today)}`);
+/** Since when it waits, and where it comes from when I didn't type it here. */
+export const sinceWords = ({ on, reminder }: Pick<Chore, 'on' | 'reminder'>, today: string): string => `${reminder ? 'From my reminders,' : 'On my list'} since ${on === today ? 'today' : dateIn(on, today)}`;
 const waitedDays = ({ on, done }: Chore) => (done ? dayNumber(done) - dayNumber(on) : 0);
 /** "It had waited 82 days.", or nothing for one that didn't. */
 export const waitedWords = (one: Chore): string | null => (waitedDays(one) > 1 ? `It had waited ${waitedDays(one)} days.` : null);
