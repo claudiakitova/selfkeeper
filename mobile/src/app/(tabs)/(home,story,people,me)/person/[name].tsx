@@ -41,6 +41,7 @@ import {
   theirWordsKept,
   whenWeTalked,
   type Warm,
+  warmOfGone,
 } from '../../../../core/people.ts';
 import {
   birthdayLine,
@@ -96,7 +97,7 @@ function keep<K extends object, V>(map: WeakMap<K, V>, key: K, make: () => V): V
 }
 
 export default function PersonPage() {
-  const { name: asked, words: wordsFirst } = useLocalSearchParams<{ name: string; words?: string }>();
+  const { name: asked, words: wordsFirst, number: numberFirst } = useLocalSearchParams<{ name: string; words?: string; number?: string }>();
   const { life, files, ends, notes, mine, today } = useLife();
   // a name I joined to another one opens the page of the name I kept
   const name = asked ? keptName(mine, asked) : asked;
@@ -184,7 +185,8 @@ export default function PersonPage() {
   // already shown moves
   const allWarm = keptWarm ?? (laterWarm?.who === person.name ? laterWarm.warm : null);
   // nothing from a year or a month I handle with care
-  const once = allWarm ? eachOnce(gone ? null : (replies[0] ?? null), outOfCare(allWarm, mine), replies) : null;
+  // someone who has died: their warm words only, no question of theirs and no answer of mine
+  const once = allWarm ? eachOnce(gone ? null : (replies[0] ?? null), gone ? warmOfGone(outOfCare(allWarm, mine)) : outOfCare(allWarm, mine), gone ? [] : replies) : null;
   const warm = once?.warm;
   const talked = whenWeTalked(person, years, months, mine);
 
@@ -217,7 +219,7 @@ export default function PersonPage() {
       <View style={{ gap: 2 }}>
         <ChangeName key={`name:${person.name}`} life={life} person={person} />
         <WhoLine key={person.name} person={person} named={ready} />
-        <PhoneLine key={`phone:${person.name}`} person={person} />
+        <PhoneLine key={`phone:${person.name}`} person={person} startOpen={!!numberFirst} />
       </View>
       {gone ? (
         <T>{goneLine(person, goneWhen(mine, person.name))}</T>
@@ -239,6 +241,8 @@ export default function PersonPage() {
           </T>
         </View>
       ) : null}
+
+      <Marks key={person.name} person={person} ofMine={ofMine} />
 
       {wordsFirst ? null : theirs}
 
@@ -268,12 +272,8 @@ export default function PersonPage() {
             </>
           ) : null}
         </Fold>
-      ) : ready && gone && years.length ? (
-        // someone who has died: the years we wrote, in words; no bars, no counts
-        <T soft>{talked.line}</T>
       ) : null}
 
-      <Marks key={person.name} person={person} ofMine={ofMine} />
       <View>
         <OtherNames key={`names:${person.name}`} person={person} />
         <SamePerson key={`same:${person.name}`} life={life} person={person} />

@@ -17,6 +17,8 @@ export const mineKey = {
   personGone: (name: string) => `person:${name}:gone`,
   /** keep this person out of Today and out of Get back in touch: "yes" */
   personQuiet: (name: string) => `person:${name}:quiet`,
+  /** I call them my ex and still let the app bring them up: "yes" (core/people.ts withEx) */
+  personMayComeUp: (name: string) => `person:${name}:may-come-up`,
   /** the number I typed to call this person */
   personPhone: (name: string) => `person:${name}:phone`,
   /** one of my people, chosen by me: "yes" */

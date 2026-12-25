@@ -6,11 +6,11 @@
 
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, StyleSheet, TextInput, View } from 'react-native';
+import { AppState, Keyboard, StyleSheet, TextInput, View } from 'react-native';
 
 import { mineKey, said } from '../../core/mine.ts';
 import { keptLine } from '../../core/thisday.ts';
-import { Icon, T } from '../kit';
+import { Icon, Pill, T } from '../kit';
 import { useLife } from '../LifeContext';
 import { goTo } from '../go';
 import { useColors } from '../theme';
@@ -25,6 +25,7 @@ export function DayLine({ today }: { today: string }) {
   const [text, setText] = useState(() => said(mine, mineKey.day(today)) ?? '');
   // once I tapped the field, the way to a longer note stays, so a tap on it isn't lost when the field closes
   const [writing, setWriting] = useState(false);
+  const [focused, setFocused] = useState(false);
   // words typed and not kept yet, and the day they belong to (a line typed before midnight stays on its own day)
   const pending = useRef<{ day: string; words: string } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -70,8 +71,14 @@ export function DayLine({ today }: { today: string }) {
           style={[styles.input, { color: c.ink }]}
           value={text}
           onChangeText={change}
-          onFocus={() => setWriting(true)}
-          onBlur={keep}
+          onFocus={() => {
+            setWriting(true);
+            setFocused(true);
+          }}
+          onBlur={() => {
+            setFocused(false);
+            keep();
+          }}
           placeholder="One line about today"
           placeholderTextColor={c.soft}
           accessibilityLabel="One line about today"
@@ -82,6 +89,7 @@ export function DayLine({ today }: { today: string }) {
           submitBehavior="blurAndSubmit"
           onSubmitEditing={keep}
         />
+        {focused && text.trim() ? <Pill title="Done" onPress={() => { keep(); Keyboard.dismiss(); }} /> : null}
       </View>
       {text.trim() ? (
         <T kind="tiny" soft>

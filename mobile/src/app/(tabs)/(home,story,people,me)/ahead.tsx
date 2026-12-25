@@ -77,6 +77,7 @@ export default function MyYear() {
       ) : null}
       <T kind="display">Dates I already know</T>
       <T soft>From my own photos, chats, notes and calendar.</T>
+      <Button title="Write down a plan" icon="note" kind="outline" onPress={plan} />
       {near && soon && what ? (
         <Card tint="accent">
           <View accessible accessibilityLabel={`${soon}${near.days < 2 ? ':' : ''} ${what}. ${onDay(near.date, year)}${told.top ? `. ${told.top.whole}` : ''}`} style={{ gap: 10 }}>
@@ -113,7 +114,6 @@ export default function MyYear() {
         );
       })}
       <View style={{ marginTop: 14, gap: 12 }}>
-        <Button title="Write down a plan" icon="note" onPress={plan} />
         <Button title="Add a birthday" icon="cake" kind="quiet" onPress={birthday} />
       </View>
     </Screen>

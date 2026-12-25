@@ -27,6 +27,7 @@ import {
   numberProblem,
   numberWords,
   phoneOf,
+  quietKept,
   sourceWords,
   whoIs,
   whoSuggestions,
@@ -50,10 +51,10 @@ import { type, useColors } from '../theme';
  * field ("who is", "when they died"), so two fields on one page never write over each other's typing; `key` is the key
  * my words are kept under in mine.ts, so two people sharing a first name, or a name with a colon, never share typing.
  */
-export function useFieldTyping(store: string, key: string, saved: string) {
+export function useFieldTyping(store: string, key: string, saved: string, startOpen = false) {
   const { source } = useLife();
   const typing = useTyping(store, key, saved, source === 'sample');
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const [returned, setReturned] = useState(false);
   const settled = useRef(false); // once I kept or cancelled here, an old copy read late never reopens the field
   const { cameBack, setWords, done } = typing;
@@ -269,14 +270,14 @@ export function WhoLine({ person, named }: { person: Person; named: Entry[] | nu
  * can't be called is not saved, and says so; an empty field takes the number off. Nothing here for a group chat or for
  * someone who has died.
  */
-export function PhoneLine({ person }: { person: Person }) {
+export function PhoneLine({ person, startOpen }: { person: Person; /** from the hard day: the field is open already */ startOpen?: boolean }) {
   const { mine, setMine, files } = useLife();
   const first = firstName(person);
   const words = numberWords(first);
   const known = files.phones.get(person.name)?.filter((one) => !numberProblem(one)) ?? []; // from my contacts
   const key = mineKey.personPhone(person.name);
   const number = phoneOf(mine, person.name);
-  const field = useFieldTyping(PHONE_TYPING, key, number ?? '');
+  const field = useFieldTyping(PHONE_TYPING, key, number ?? '', startOpen && !number);
   if (person.group || isGone(mine, person.name)) return null;
 
   if (field.open) {
@@ -432,7 +433,7 @@ export function MyPersonRow({ one, last, stacked, onAdded }: { one: OfMine; last
           style={({ pressed }) => [styles.add, { backgroundColor: c.field, opacity: pressed ? 0.75 : 1 }]}
         >
           <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
-            Keep
+            Yes, mine
           </T>
         </Pressable>
       )}
@@ -570,7 +571,9 @@ export function Marks({ person, ofMine }: { person: Person; ofMine: OfMine[] }) 
           on={quiet}
           label={`Keep ${first} out of Today`}
           detail={keepOutLine(first)}
-          onPress={() => setMine(mineKey.personQuiet(person.name), quiet ? null : 'yes')}
+          onPress={() => {
+            for (const [key, words] of quietKept(mine, person.name, !quiet)) setMine(key, words);
+          }}
         />
       )}
     </Group>

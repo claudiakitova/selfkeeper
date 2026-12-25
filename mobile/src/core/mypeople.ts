@@ -46,8 +46,8 @@ export function ofMineLine({ person }: OfMine, mine: Mine, lastLine: string): st
 export function guessWords(people: OfMine[]): string | null {
   const guesses = people.filter((one) => !one.chosen).length;
   if (!guesses) return null;
-  if (guesses === people.length) return `Selfkeeper guessed ${guesses === 1 ? 'this one' : 'these'} from my last year of chats. Keep the ones that are right.`;
-  return `Selfkeeper guessed the ${guesses === 1 ? 'one' : 'ones'} with Keep from my last year of chats.`;
+  if (guesses === people.length) return `Selfkeeper guessed ${guesses === 1 ? 'this one' : 'these'} from my last year of chats. ${guesses === 1 ? 'Is it' : 'Are they'} right?`;
+  return `Selfkeeper guessed the ${guesses === 1 ? 'one' : 'ones'} with “Yes, mine” from my last year of chats.`;
 }
 
 /** The line under "One of my people" on the page of someone I chose. */
