@@ -97,7 +97,7 @@ test('what someone writes again and again is counted, and a promise is in their 
   await each(irene(), [
     ['Who wrote “love you” last?', /^Grandpa wrote it last, on Nov 23, 2026: “Love you, sweetheart”$/],
     ['What does Grandpa write most?', /^Of Grandpa’s messages here, “All good, the knee is better” comes most, 106 times\. Then “Come visit soon”/],
-    ['How often did Grandpa write “Come visit soon”?', /^Grandpa wrote it \d+ times here, first on Mar 7, 2020 and last on Nov 2, 2026\.$/],
+    ['How often did Grandpa write “Come visit soon”?', /^Grandpa wrote me “Come visit soon” 92 times here, 91 of them with nothing else, first on Mar 7, 2020 and last on Nov 2, 2026\.$/],
     ['How often did Grandpa write “purple elephants”?', '? No message from Grandpa here says “purple elephants”.'],
     // I promised her, she promised nothing
     ['What did Mom promise me?', '? No message from Mom here says “I promise”.'],
